@@ -67,6 +67,57 @@ describe("db", () => {
     assert.deepStrictEqual(await getAllTasks(), []);
   });
 
+  it("saveTask waits for the transaction to complete before resolving", async () => {
+    const originalIndexedDB = global.indexedDB;
+    let txCompleted = false;
+    try {
+      global.indexedDB = {
+        open: () => {
+          const request = {};
+          setTimeout(() => {
+            request.result = {
+              transaction: () => {
+                const tx = {
+                  objectStore: () => ({
+                    put: () => {
+                      const putRequest = {};
+                      setTimeout(() => {
+                        putRequest.onsuccess?.();
+                      }, 0);
+                      return putRequest;
+                    }
+                  }),
+                  oncomplete: null,
+                  onerror: null,
+                  onabort: null
+                };
+                setTimeout(() => {
+                  txCompleted = true;
+                  tx.oncomplete?.();
+                }, 10);
+                return tx;
+              },
+              close: () => {}
+            };
+            request.onsuccess?.();
+          }, 0);
+          return request;
+        }
+      };
+
+      let resolvedBeforeComplete = false;
+      const pending = saveTask({ id: "task-pending", title: "Pending commit" }).then(() => {
+        resolvedBeforeComplete = !txCompleted;
+      });
+
+      await pending;
+      assert.strictEqual(resolvedBeforeComplete, false);
+      assert.strictEqual(txCompleted, true);
+    } finally {
+      global.indexedDB = originalIndexedDB;
+    }
+  });
+
   it("saveTimeMap and deleteTimeMap round trip", async () => {
     const timeMap = { id: "tm-1", name: "Focus" };
     const saved = await saveTimeMap(timeMap);

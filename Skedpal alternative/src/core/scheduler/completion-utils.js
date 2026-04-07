@@ -130,3 +130,11 @@ export function isOccurrenceCompleted(store, occurrenceDate, repeat) {
   if (!window) {return false;}
   return store.dates.some((date) => date >= window.start && date <= window.end);
 }
+
+export function isCompletionRecordedInRange(store, rangeStart, rangeEnd) {
+  if (!store?.set) {return false;}
+  if (!(rangeStart instanceof Date) || Number.isNaN(rangeStart.getTime())) {return false;}
+  if (!(rangeEnd instanceof Date) || Number.isNaN(rangeEnd.getTime())) {return false;}
+  if (!store.dates?.length) {return false;}
+  return store.dates.some((date) => date >= rangeStart && date <= rangeEnd);
+}

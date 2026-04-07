@@ -115,6 +115,8 @@ describe("calendar task focus", () => {
     grid.setAttribute("data-test-skedpal", "calendar-grid");
     domRefs.calendarGrid = grid;
     state.calendarFocusTaskId = "";
+    state.calendarFocusOccurrenceId = "";
+    state.calendarFocusDateKey = "";
     state.calendarFocusBehavior = "auto";
     state.calendarFocusClearTimer = null;
     timeoutId = 0;
@@ -148,8 +150,53 @@ describe("calendar task focus", () => {
     assert.strictEqual(result, true);
     assert.strictEqual(block.attributes["data-calendar-focus"], "true");
     assert.strictEqual(state.calendarFocusTaskId, "task-1");
+    assert.strictEqual(state.calendarFocusOccurrenceId, "");
+    assert.strictEqual(state.calendarFocusDateKey, "");
     assert.strictEqual(state.calendarFocusBehavior, "smooth");
     assert.ok(Number.isInteger(state.calendarFocusClearTimer));
+  });
+
+  it("focuses the block matching the requested occurrence id", () => {
+    const stale = new FakeElement("div");
+    stale.setAttribute("data-event-task-id", "task-1");
+    stale.setAttribute("data-event-occurrence-id", "task-1-2026-04-09");
+    stale.setAttribute("data-event-start", "2026-04-09T14:00:00.000Z");
+    stale.scrollIntoView = () => {};
+    const current = new FakeElement("div");
+    current.setAttribute("data-event-task-id", "task-1");
+    current.setAttribute("data-event-occurrence-id", "task-1-2026-04-06");
+    current.setAttribute("data-event-start", "2026-04-06T14:00:00.000Z");
+    current.scrollIntoView = () => {};
+    grid.appendChild(stale);
+    grid.appendChild(current);
+
+    const result = focusCalendarEvent("task-1", {
+      occurrenceId: "task-1-2026-04-06",
+      behavior: "smooth"
+    });
+
+    assert.strictEqual(result, true);
+    assert.strictEqual(stale.attributes["data-calendar-focus"], undefined);
+    assert.strictEqual(current.attributes["data-calendar-focus"], "true");
+    assert.strictEqual(state.calendarFocusOccurrenceId, "task-1-2026-04-06");
+  });
+
+  it("does not focus a stale block when the requested date does not match", () => {
+    const stale = new FakeElement("div");
+    stale.setAttribute("data-event-task-id", "task-1");
+    stale.setAttribute("data-event-occurrence-id", "task-1-2026-04-09");
+    stale.setAttribute("data-event-start", "2026-04-09T14:00:00.000Z");
+    stale.scrollIntoView = () => {};
+    grid.appendChild(stale);
+
+    const result = focusCalendarEvent("task-1", {
+      dateKey: "2026-04-06",
+      behavior: "smooth"
+    });
+
+    assert.strictEqual(result, false);
+    assert.strictEqual(stale.attributes["data-calendar-focus"], undefined);
+    assert.strictEqual(state.calendarFocusTaskId, "");
   });
 
   it("allows highlighting without scroll when requested", () => {
@@ -180,6 +227,8 @@ describe("calendar task focus", () => {
 
     assert.ok(Number.isInteger(clearedTimeoutId));
     assert.strictEqual(state.calendarFocusTaskId, "");
+    assert.strictEqual(state.calendarFocusOccurrenceId, "");
+    assert.strictEqual(state.calendarFocusDateKey, "");
     assert.strictEqual(state.calendarFocusBehavior, "auto");
     assert.strictEqual(state.calendarFocusClearTimer, null);
   });

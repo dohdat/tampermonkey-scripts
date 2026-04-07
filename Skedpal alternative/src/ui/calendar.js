@@ -533,7 +533,9 @@ export async function renderCalendar(tasks = state.tasksCache) {
     focusCalendarEvent(state.calendarFocusTaskId, {
       behavior: state.calendarFocusBehavior || "auto",
       persist: false,
-      allowWithoutScroll: true
+      allowWithoutScroll: true,
+      occurrenceId: state.calendarFocusOccurrenceId || "",
+      dateKey: state.calendarFocusDateKey || ""
     });
   }
   if (!events.length) {

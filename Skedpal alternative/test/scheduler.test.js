@@ -346,6 +346,49 @@ describe("scheduler", () => {
     assert.ok(result.scheduled[0].start >= nextDayStart);
   });
 
+  it("schedules overdue completion-based daily repeats on the current day", () => {
+    const now = new Date(2026, 3, 6, 8, 0, 0, 0);
+    const timeMaps = [
+      {
+        id: "tm-all",
+        days: [0, 1, 2, 3, 4, 5, 6],
+        startTime: "09:00",
+        endTime: "10:00"
+      }
+    ];
+    const tasks = [
+      {
+        id: "completion-daily-overdue",
+        title: "Take out the trash",
+        durationMin: 15,
+        minBlockMin: 15,
+        timeMapIds: ["tm-all"],
+        repeatAnchor: new Date(2026, 3, 1, 8, 0, 0, 0),
+        completedOccurrences: ["2026-04-01"],
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 4,
+          dayMode: "completion"
+        }
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 7,
+      now
+    });
+
+    assert.strictEqual(result.scheduled.length, 1);
+    assert.strictEqual(result.scheduled[0].taskId, "completion-daily-overdue");
+    assert.strictEqual(result.scheduled[0].start.getFullYear(), 2026);
+    assert.strictEqual(result.scheduled[0].start.getMonth(), 3);
+    assert.strictEqual(result.scheduled[0].start.getDate(), 6);
+  });
+
   it("skips completed repeat occurrences", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [
@@ -2224,6 +2267,152 @@ describe("scheduler", () => {
     assert.strictEqual(result.scheduled.length, 1);
     assert.strictEqual(result.scheduled[0].taskId, "child-1");
     assert.ok(result.deferred.includes("child-2"));
+  });
+
+  it("advances a repeating sequential-single chain to the next unfinished child in the current parent cycle", () => {
+    const now = new Date(2026, 3, 7, 8, 0, 0, 0);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: [{ day: now.getDay(), startTime: "09:00", endTime: "12:00" }]
+      }
+    ];
+    const tasks = [
+      {
+        id: "parent",
+        title: "Washing clothes tasks",
+        subtaskScheduleMode: "sequential-single",
+        repeatAnchor: new Date(2026, 3, 6, 8, 0, 0, 0),
+        completedOccurrences: [],
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        }
+      },
+      {
+        id: "wash",
+        title: "Wash & dry clothes",
+        durationMin: 15,
+        minBlockMin: 15,
+        timeMapIds: ["tm-1"],
+        subtaskParentId: "parent",
+        order: 1,
+        repeatAnchor: new Date(2026, 0, 17, 8, 0, 0, 0),
+        completedOccurrences: ["2026-04-06"],
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        }
+      },
+      {
+        id: "fold",
+        title: "Fold clothes",
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: ["tm-1"],
+        subtaskParentId: "parent",
+        order: 2,
+        repeatAnchor: new Date(2026, 3, 6, 8, 0, 0, 0),
+        completedOccurrences: [],
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        }
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 14,
+      now
+    });
+
+    assert.strictEqual(result.scheduled.length, 1);
+    assert.strictEqual(result.scheduled[0].taskId, "fold");
+    assert.strictEqual(result.deferred.includes("fold"), false);
+    assert.strictEqual(result.unscheduled.includes("wash"), false);
+  });
+
+  it("schedules the first child in the next parent cycle after all sequential-single children are completed", () => {
+    const now = new Date(2026, 3, 7, 8, 0, 0, 0);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: [{ day: 2, startTime: "09:00", endTime: "12:00" }]
+      }
+    ];
+    const tasks = [
+      {
+        id: "parent",
+        title: "Washing clothes tasks",
+        subtaskScheduleMode: "sequential-single",
+        repeatAnchor: new Date(2026, 3, 7, 8, 0, 0, 0),
+        completedOccurrences: [],
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        }
+      },
+      {
+        id: "wash",
+        title: "Wash & dry clothes",
+        durationMin: 15,
+        minBlockMin: 15,
+        timeMapIds: ["tm-1"],
+        subtaskParentId: "parent",
+        order: 1,
+        repeatAnchor: new Date(2026, 0, 17, 8, 0, 0, 0),
+        completedOccurrences: ["2026-04-07"],
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        }
+      },
+      {
+        id: "fold",
+        title: "Fold clothes",
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: ["tm-1"],
+        subtaskParentId: "parent",
+        order: 2,
+        repeatAnchor: new Date(2026, 3, 7, 8, 0, 0, 0),
+        completedOccurrences: ["2026-04-07"],
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        }
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 14,
+      now
+    });
+
+    assert.strictEqual(result.scheduled.length, 1);
+    assert.strictEqual(result.scheduled[0].taskId, "wash");
+    assert.strictEqual(result.scheduled[0].start.getMonth(), 3);
+    assert.strictEqual(result.scheduled[0].start.getDate(), 14);
+    assert.ok(result.deferred.includes("fold"));
+    assert.strictEqual(result.unscheduled.includes("wash"), false);
   });
 
   it("skips scheduling parent tasks that have subtasks", () => {

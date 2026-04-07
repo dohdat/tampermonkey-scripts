@@ -114,6 +114,7 @@ export {
 };
 export { viewTaskOnCalendar } from "./task-calendar-actions.js";
 export { openRepeatCompleteModal, closeRepeatCompleteModal } from "./repeat-complete.js";
+import { refreshOpenRepeatCompleteModal } from "./repeat-complete.js";
 
 export async function handleRepeatOccurrenceComplete(taskId, occurrenceIso) {
   if (!taskId || !occurrenceIso) {return;}
@@ -159,6 +160,7 @@ export async function loadTasks() {
   renderTaskSectionOptions();
   renderTaskTimeMapOptions(timeMaps);
   renderTimeMapsAndTasks(timeMaps);
+  refreshOpenRepeatCompleteModal();
 }
 
 export async function duplicateTaskWithChildren(taskId) {

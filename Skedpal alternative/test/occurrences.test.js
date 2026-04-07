@@ -318,6 +318,61 @@ describe("scheduler occurrences", () => {
     assert.strictEqual(second[0].date.getFullYear(), 2027);
   });
 
+  it("advances repeating child occurrences to the next parent cycle after the current cycle is completed", () => {
+    const localNow = new Date(2026, 3, 7, 8, 0, 0, 0);
+    const parent = {
+      id: "parent",
+      title: "Washing clothes tasks",
+      subtaskScheduleMode: "sequential-single",
+      repeatAnchor: new Date(2026, 3, 7, 8, 0, 0, 0),
+      completedOccurrences: [],
+      repeat: {
+        type: "custom",
+        unit: "day",
+        interval: 7,
+        dayMode: "completion"
+      }
+    };
+    const wash = {
+      id: "wash",
+      title: "Wash & dry clothes",
+      subtaskParentId: "parent",
+      order: 1,
+      repeatAnchor: new Date(2026, 0, 17, 8, 0, 0, 0),
+      completedOccurrences: ["2026-04-07"],
+      repeat: {
+        type: "custom",
+        unit: "day",
+        interval: 7,
+        dayMode: "completion"
+      }
+    };
+    const fold = {
+      id: "fold",
+      title: "Fold clothes",
+      subtaskParentId: "parent",
+      order: 2,
+      repeatAnchor: new Date(2026, 3, 7, 8, 0, 0, 0),
+      completedOccurrences: ["2026-04-07"],
+      repeat: {
+        type: "custom",
+        unit: "day",
+        interval: 7,
+        dayMode: "completion"
+      }
+    };
+
+    const washOccurrences = getUpcomingOccurrences(wash, localNow, 1, 21, [parent, wash, fold]);
+    const foldOccurrences = getUpcomingOccurrences(fold, localNow, 1, 21, [parent, wash, fold]);
+
+    assert.strictEqual(washOccurrences.length, 1);
+    assert.strictEqual(washOccurrences[0].date.getMonth(), 3);
+    assert.strictEqual(washOccurrences[0].date.getDate(), 14);
+    assert.strictEqual(foldOccurrences.length, 1);
+    assert.strictEqual(foldOccurrences[0].date.getMonth(), 3);
+    assert.strictEqual(foldOccurrences[0].date.getDate(), 14);
+  });
+
   it("keeps occurrences when completed dates are invalid", () => {
     const task = {
       id: "t5b",
@@ -347,17 +402,35 @@ describe("scheduler occurrences", () => {
     assert.strictEqual(dates.length, 1);
   });
 
-  it("auto-advances completion-based daily repeats when the prior due day was missed", () => {
+  it("reschedules missed completion-based daily repeats to the current day", () => {
     const task = {
       id: "daily-completion-outstanding",
-      repeatAnchor: new Date("2026-01-01T00:00:00Z"),
+      repeatAnchor: new Date(2026, 0, 1, 8, 0, 0, 0),
       repeat: { type: "custom", unit: "day", interval: 2, dayMode: "completion" }
     };
-    const dates = buildOccurrenceDates(task, new Date("2026-01-10T00:00:00Z"), horizonEnd);
+    const dates = buildOccurrenceDates(task, new Date(2026, 0, 10, 12, 0, 0, 0), horizonEnd);
     assert.strictEqual(dates.length, 1);
     assert.strictEqual(dates[0].getFullYear(), 2026);
     assert.strictEqual(dates[0].getMonth(), 0);
     assert.strictEqual(dates[0].getDate(), 10);
+  });
+
+  it("keeps an overdue completion-based daily repeat on today instead of skipping to the next interval", () => {
+    const task = {
+      id: "daily-completion-overdue",
+      repeatAnchor: new Date("2026-04-01T08:00:00Z"),
+      completedOccurrences: ["2026-04-01"],
+      repeat: { type: "custom", unit: "day", interval: 4, dayMode: "completion" }
+    };
+    const dates = buildOccurrenceDates(
+      task,
+      new Date("2026-04-06T12:00:00Z"),
+      new Date("2026-04-20T23:59:59Z")
+    );
+    assert.strictEqual(dates.length, 1);
+    assert.strictEqual(dates[0].getFullYear(), 2026);
+    assert.strictEqual(dates[0].getMonth(), 3);
+    assert.strictEqual(dates[0].getDate(), 6);
   });
 
   it("advances completion-based daily repeats from the latest completion day", () => {
@@ -389,6 +462,70 @@ describe("scheduler occurrences", () => {
     };
     const dates = buildOccurrenceDates(task, new Date("2026-01-10T00:00:00Z"), new Date("2026-01-20T23:59:59Z"));
     assert.deepStrictEqual(dates, []);
+  });
+
+  it("uses the repeating parent cycle for completion-based daily subtasks", () => {
+    const localNow = new Date(2026, 3, 7, 12, 0, 0, 0);
+    const parent = {
+      id: "parent-repeat",
+      title: "Washing clothes tasks",
+      repeatAnchor: new Date(2026, 3, 6, 8, 0, 0, 0),
+      completedOccurrences: [],
+      repeat: {
+        type: "custom",
+        unit: "day",
+        interval: 7,
+        dayMode: "completion"
+      }
+    };
+    const wash = {
+      id: "wash-child",
+      title: "Wash & dry clothes",
+      subtaskParentId: "parent-repeat",
+      repeatAnchor: new Date(2026, 0, 17, 8, 0, 0, 0),
+      completedOccurrences: ["2026-04-06"],
+      repeat: {
+        type: "custom",
+        unit: "day",
+        interval: 7,
+        dayMode: "completion"
+      }
+    };
+    const fold = {
+      id: "fold-child",
+      title: "Fold clothes",
+      subtaskParentId: "parent-repeat",
+      repeatAnchor: new Date(2026, 3, 6, 8, 0, 0, 0),
+      completedOccurrences: [],
+      repeat: {
+        type: "custom",
+        unit: "day",
+        interval: 7,
+        dayMode: "completion"
+      }
+    };
+
+    const washUpcoming = getUpcomingOccurrences(
+      wash,
+      localNow,
+      2,
+      30,
+      [parent, wash, fold]
+    );
+    const foldUpcoming = getUpcomingOccurrences(
+      fold,
+      localNow,
+      2,
+      30,
+      [parent, wash, fold]
+    );
+
+    assert.strictEqual(washUpcoming.length, 1);
+    assert.strictEqual(washUpcoming[0].date.getMonth(), 3);
+    assert.strictEqual(washUpcoming[0].date.getDate(), 13);
+    assert.strictEqual(foldUpcoming.length, 1);
+    assert.strictEqual(foldUpcoming[0].date.getMonth(), 3);
+    assert.strictEqual(foldUpcoming[0].date.getDate(), 7);
   });
 
   it("uses yearly month/day fields when no range end is provided", () => {

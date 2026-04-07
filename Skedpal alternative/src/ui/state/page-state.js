@@ -39,6 +39,8 @@ export const state = {
   calendarExternalDeletedKeys: new Set(),
   calendarExternalAllowFetch: false,
   calendarFocusTaskId: "",
+  calendarFocusOccurrenceId: "",
+  calendarFocusDateKey: "",
   calendarFocusBehavior: "auto",
   calendarFocusClearTimer: null,
   bulkEditActive: false,

@@ -1,6 +1,8 @@
 import { DEFAULT_SCHEDULING_HORIZON_DAYS } from "../../data/db.js";
 import { getUpcomingOccurrences } from "../../core/scheduler.js";
 import { addDays, endOfDay } from "../../core/scheduler/date-utils.js";
+import { getOccurrenceEntries } from "../../core/scheduler/occurrences.js";
+import { getLocalDateKey } from "../../core/scheduler/date-utils.js";
 import { TASK_REPEAT_NONE, UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS } from "../constants.js";
 import { isOccurrenceWithinHorizon } from "./occurrence-horizon.js";
 import { findScheduledOccurrenceMatches } from "./occurrence-instance-matches.js";
@@ -62,6 +64,101 @@ export function buildChildrenByParent(tasks) {
   }, new Map());
 }
 
+function parseOrderValue(value) {
+  if (value === null || value === undefined) {return Number.NaN;}
+  if (typeof value === "string" && value.trim() === "") {return Number.NaN;}
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : Number.NaN;
+}
+
+function buildTaskIndexMap(tasks) {
+  return tasks.reduce((map, task, index) => {
+    if (task?.id) {
+      map.set(task.id, index);
+    }
+    return map;
+  }, new Map());
+}
+
+function compareSiblingOrder(a, b, indexById) {
+  const aOrder = parseOrderValue(a?.order);
+  const bOrder = parseOrderValue(b?.order);
+  const safeAOrder = Number.isFinite(aOrder) ? aOrder : Number.MAX_SAFE_INTEGER;
+  const safeBOrder = Number.isFinite(bOrder) ? bOrder : Number.MAX_SAFE_INTEGER;
+  if (safeAOrder !== safeBOrder) {
+    return safeAOrder - safeBOrder;
+  }
+  const aTitle = a?.title || "";
+  const bTitle = b?.title || "";
+  if (aTitle !== bTitle) {
+    return aTitle.localeCompare(bTitle);
+  }
+  return (indexById.get(a?.id) ?? Number.MAX_SAFE_INTEGER) - (indexById.get(b?.id) ?? Number.MAX_SAFE_INTEGER);
+}
+
+function buildFirstOccurrenceEntryMap(tasks, now, horizonEnd) {
+  const entriesById = new Map();
+  tasks.forEach((task) => {
+    if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return;}
+    const entries = getOccurrenceEntries(task, now, horizonEnd, tasks);
+    if (entries.length) {
+      entriesById.set(task.id, entries[0]);
+    }
+  });
+  return entriesById;
+}
+
+function getOccurrenceCycleKey(entry) {
+  return getLocalDateKey(entry?.cycleStart || entry?.date);
+}
+
+function resolveSequentialSingleParent(task, tasksById) {
+  if (!task?.subtaskParentId) {return null;}
+  const parentTask = tasksById.get(task.subtaskParentId);
+  if (!parentTask || parentTask.subtaskScheduleMode !== "sequential-single") {
+    return null;
+  }
+  return parentTask;
+}
+
+function buildOrderedSiblings(parentTask, childrenByParent, indexById) {
+  const siblings = [...(childrenByParent.get(parentTask.id) || [])].sort((a, b) =>
+    compareSiblingOrder(a, b, indexById)
+  );
+  return siblings;
+}
+
+function hasEarlierSiblingInSameCycle(task, siblings, taskCycleKey, firstEntryById) {
+  const taskIndex = siblings.findIndex((sibling) => sibling.id === task.id);
+  if (taskIndex <= 0) {return false;}
+  for (let index = 0; index < taskIndex; index += 1) {
+    const sibling = siblings[index];
+    const siblingEntry = firstEntryById.get(sibling.id);
+    if (!siblingEntry) {continue;}
+    if (getOccurrenceCycleKey(siblingEntry) === taskCycleKey) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isDeferredSequentialSingleOccurrence(
+  task,
+  firstEntry,
+  tasksById,
+  childrenByParent,
+  indexById,
+  firstEntryById
+) {
+  if (!firstEntry) {return false;}
+  const parentTask = resolveSequentialSingleParent(task, tasksById);
+  if (!parentTask) {return false;}
+  const taskCycleKey = getOccurrenceCycleKey(firstEntry);
+  if (!taskCycleKey) {return false;}
+  const siblings = buildOrderedSiblings(parentTask, childrenByParent, indexById);
+  return hasEarlierSiblingInSameCycle(task, siblings, taskCycleKey, firstEntryById);
+}
+
 export function buildDurationCalculator(childrenByParent) {
   const durationMemo = new Map();
   const computeTotalDuration = (task) => {
@@ -92,7 +189,8 @@ export function buildFirstOccurrenceOutOfRangeMap(tasks, settings) {
       task,
       now,
       1,
-      UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS
+      UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
+      tasks
     );
     if (!occurrences.length) {return;}
     if (!isOccurrenceWithinHorizon(task, occurrences[0].date, horizonEnd)) {
@@ -107,6 +205,11 @@ export function buildFirstOccurrenceUnscheduledMap(tasks, settings) {
   const horizonDays =
     Number(settings?.schedulingHorizonDays) || DEFAULT_SCHEDULING_HORIZON_DAYS;
   const horizonEnd = endOfDay(addDays(now, horizonDays));
+  const occurrenceHorizonEnd = endOfDay(addDays(now, UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS));
+  const tasksById = new Map(tasks.map((task) => [task.id, task]));
+  const childrenByParent = buildChildrenByParent(tasks);
+  const indexById = buildTaskIndexMap(tasks);
+  const firstEntryById = buildFirstOccurrenceEntryMap(tasks, now, occurrenceHorizonEnd);
   const unscheduledById = new Map();
   tasks.forEach((task) => {
     if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return;}
@@ -114,11 +217,24 @@ export function buildFirstOccurrenceUnscheduledMap(tasks, settings) {
       task,
       now,
       1,
-      UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS
+      UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
+      tasks
     );
     if (!occurrences.length) {return;}
     const first = occurrences[0];
     if (!isOccurrenceWithinHorizon(task, first.date, horizonEnd)) {return;}
+    if (
+      isDeferredSequentialSingleOccurrence(
+        task,
+        firstEntryById.get(task.id),
+        tasksById,
+        childrenByParent,
+        indexById,
+        firstEntryById
+      )
+    ) {
+      return;
+    }
     const matches = findScheduledOccurrenceMatches(task, first.date, first.occurrenceId, {
       allowCompletionFallback: true
     });

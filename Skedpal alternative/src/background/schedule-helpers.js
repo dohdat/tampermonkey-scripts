@@ -1,5 +1,5 @@
 import { getUpcomingOccurrences } from "../core/scheduler.js";
-import { buildOccurrenceDates } from "../core/scheduler/occurrences.js";
+import { getOccurrenceEntries } from "../core/scheduler/occurrences.js";
 import { addDays, endOfDay, startOfDay, startOfWeek } from "../core/scheduler/date-utils.js";
 import { normalizeTask } from "../core/scheduler/task-utils.js";
 import {
@@ -13,7 +13,7 @@ function isCompletionBasedDailyRepeat(task) {
   return task?.repeat?.unit === "day" && task?.repeat?.dayMode === "completion";
 }
 
-export function getExpectedOccurrenceCount(task, now, horizonDays) {
+export function getExpectedOccurrenceCount(task, now, horizonDays, allTasks = null) {
   if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return 0;}
   const safeHorizonDays = Number(horizonDays);
   const effectiveHorizonDays =
@@ -21,7 +21,7 @@ export function getExpectedOccurrenceCount(task, now, horizonDays) {
       ? safeHorizonDays
       : DEFAULT_SCHEDULING_HORIZON_DAYS;
   const cap = Math.max(FIFTY, effectiveHorizonDays * THREE);
-  return getUpcomingOccurrences(task, now, cap, effectiveHorizonDays).length;
+  return getUpcomingOccurrences(task, now, cap, effectiveHorizonDays, allTasks).length;
 }
 
 function resolveWindowStart(windowEnd, horizonDays) {
@@ -81,7 +81,7 @@ function resolveWeeklyAnyDeadline(repeat, occurrenceDate, horizonEnd) {
   return deadline;
 }
 
-export function getDueOccurrenceCount(task, now, horizonDays) {
+export function getDueOccurrenceCount(task, now, horizonDays, allTasks = null) {
   if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return 0;}
   const safeHorizonDays = Number(horizonDays);
   const effectiveHorizonDays =
@@ -93,7 +93,8 @@ export function getDueOccurrenceCount(task, now, horizonDays) {
     ? startOfDay(windowEnd)
     : resolveEffectiveStart(task, windowEnd, effectiveHorizonDays);
   const normalized = normalizeTask(task, effectiveStart, windowEnd);
-  const occurrences = buildOccurrenceDates(normalized, effectiveStart, windowEnd);
+  const occurrences = getOccurrenceEntries(task, effectiveStart, windowEnd, allTasks)
+    .map((entry) => entry.date);
   if (!occurrences.length) {return 0;}
   const completedStore = buildCompletedOccurrenceStore(task.completedOccurrences);
   return occurrences.filter((date) => {

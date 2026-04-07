@@ -44,6 +44,22 @@ function findCompletionFallbackMatches(task, instances, allowCompletionFallback)
   return instances.filter((instance) => Boolean(parseInstanceStart(instance)));
 }
 
+function findLatestCompletionFallbackMatches(instances, date) {
+  const targetMs = date instanceof Date ? date.getTime() : Number.NaN;
+  if (!Number.isFinite(targetMs)) {return [];}
+  const candidates = instances
+    .map((instance) => ({ instance, start: parseInstanceStart(instance) }))
+    .filter(({ start }) => start && start.getTime() <= targetMs);
+  if (!candidates.length) {return [];}
+  const latestDateKey = getLocalDateKey(
+    new Date(Math.max(...candidates.map(({ start }) => start.getTime())))
+  );
+  if (!latestDateKey) {return [];}
+  return candidates
+    .filter(({ start }) => getLocalDateKey(start) === latestDateKey)
+    .map(({ instance }) => instance);
+}
+
 export function findScheduledOccurrenceMatches(
   task,
   date,
@@ -57,5 +73,6 @@ export function findScheduledOccurrenceMatches(
   if (byDate.length) {return byDate;}
   const byRange = findRangeMatches(task, instances, date);
   if (byRange.length) {return byRange;}
-  return findCompletionFallbackMatches(task, instances, allowCompletionFallback);
+  const fallbackMatches = findCompletionFallbackMatches(task, instances, allowCompletionFallback);
+  return findLatestCompletionFallbackMatches(fallbackMatches, date);
 }

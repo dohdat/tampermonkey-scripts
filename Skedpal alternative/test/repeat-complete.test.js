@@ -102,6 +102,7 @@ describe("repeat complete modal", () => {
     domRefs.repeatCompleteModal.className = "";
     document.body.className = "";
     state.settingsCache = { ...state.settingsCache, schedulingHorizonDays: 14 };
+    state.tasksCache = [];
   });
 
   it("renders a collapsed completed section with recent entries", () => {
@@ -540,8 +541,8 @@ describe("repeat complete modal", () => {
     };
 
     try {
-      const fallbackStart = new Date(2026, 0, 9, 9, 0, 0, 0);
-      const fallbackEnd = new Date(2026, 0, 9, 10, 0, 0, 0);
+      const fallbackStart = new Date(2026, 0, 10, 9, 0, 0, 0);
+      const fallbackEnd = new Date(2026, 0, 10, 10, 0, 0, 0);
       const task = {
         id: "task-completion-scheduled",
         title: "Completion scheduled",
@@ -567,6 +568,54 @@ describe("repeat complete modal", () => {
       const times = findByTestId(domRefs.repeatCompleteList, "repeat-complete-time");
       assert.ok(times.length >= 1);
       assert.notStrictEqual(times[0].textContent, "Unscheduled");
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
+  it("clamps overdue completion-based daily repeats to today and ignores future stale blocks", () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate(2026, 3, 6, 12, 0, 0, 0);
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const task = {
+        id: "task-completion-overdue",
+        title: "Take out the trash",
+        repeatAnchor: new Date(2026, 3, 1, 8, 0, 0, 0),
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 4,
+          dayMode: "completion"
+        },
+        completedOccurrences: ["2026-04-01"],
+        scheduledInstances: [
+          {
+            start: new Date(2026, 3, 9, 7, 0, 0, 0).toISOString(),
+            end: new Date(2026, 3, 9, 7, 15, 0, 0).toISOString(),
+            occurrenceId: "task-completion-overdue-2026-04-09"
+          }
+        ]
+      };
+
+      openRepeatCompleteModal(task);
+
+      const labels = findByTestId(domRefs.repeatCompleteList, "repeat-complete-label");
+      const times = findByTestId(domRefs.repeatCompleteList, "repeat-complete-time");
+      assert.ok(labels.length >= 1);
+      assert.strictEqual(labels[0].textContent, "4/6/2026");
+      assert.strictEqual(times[0].textContent, "Unscheduled");
     } finally {
       global.Date = OriginalDate;
     }
@@ -617,4 +666,5 @@ describe("repeat complete modal", () => {
       global.Date = OriginalDate;
     }
   });
+
 });

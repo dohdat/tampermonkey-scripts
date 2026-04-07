@@ -74,20 +74,52 @@ async function getAll(storeName) {
 }
 
 async function putItem(storeName, value) {
-  const store = await getStore(storeName, "readwrite");
+  const db = await openDb();
   return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, "readwrite");
+    const store = tx.objectStore(storeName);
+    let requestError = null;
     const req = store.put(value);
-    req.onsuccess = () => resolve(value);
-    req.onerror = () => reject(req.error);
+    req.onerror = () => {
+      requestError = req.error;
+    };
+    tx.oncomplete = () => {
+      db.close();
+      resolve(value);
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error || requestError);
+    };
+    tx.onabort = () => {
+      db.close();
+      reject(tx.error || requestError || new Error("IndexedDB transaction aborted"));
+    };
   });
 }
 
 async function deleteItem(storeName, key) {
-  const store = await getStore(storeName, "readwrite");
+  const db = await openDb();
   return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, "readwrite");
+    const store = tx.objectStore(storeName);
+    let requestError = null;
     const req = store.delete(key);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
+    req.onerror = () => {
+      requestError = req.error;
+    };
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error || requestError);
+    };
+    tx.onabort = () => {
+      db.close();
+      reject(tx.error || requestError || new Error("IndexedDB transaction aborted"));
+    };
   });
 }
 

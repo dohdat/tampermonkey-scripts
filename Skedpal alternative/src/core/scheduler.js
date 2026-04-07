@@ -5,7 +5,7 @@ import {
   startOfWeek
 } from "./scheduler/date-utils.js";
 import {
-  buildOccurrenceDates,
+  getOccurrenceEntries,
   buildOccurrenceId,
   getUpcomingOccurrences
 } from "./scheduler/occurrences.js";
@@ -229,9 +229,9 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
         return;
       }
       const normalized = normalizeTask(task, now, horizonEnd);
-      const occurrenceDates = buildOccurrenceDates(normalized, now, horizonEnd);
+      const occurrenceEntries = getOccurrenceEntries(task, now, horizonEnd, tasks);
       const completedOccurrences = buildCompletedOccurrenceStore(task.completedOccurrences);
-      if (!occurrenceDates || occurrenceDates.length === 0) {
+      if (!occurrenceEntries || occurrenceEntries.length === 0) {
         if (normalized.deadline < now) {
           immediatelyUnscheduled.add(task.id);
         } else {
@@ -241,7 +241,8 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
       }
       const isRepeating = normalized.repeat && normalized.repeat.type !== "none";
       const hasExplicitDeadline = Boolean(task.deadline);
-      occurrenceDates.forEach((deadline, index) => {
+      occurrenceEntries.forEach((entry, index) => {
+        const deadline = entry.date;
         const occurrenceDate = deadline;
         if (isOccurrenceCompleted(completedOccurrences, occurrenceDate, normalized.repeat)) {
           return;
@@ -267,6 +268,7 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
           hasExplicitDeadline,
           isRepeating,
           repeatWindowDays,
+          occurrenceCycleStart: entry.cycleStart || null,
           occurrenceId: buildOccurrenceId(
             normalized.id || normalized.taskId || task.id,
             occurrenceDate,
@@ -447,8 +449,19 @@ function applySequentialCandidateOrdering(sortedCandidates, sequentialInfoById) 
     }
     groups.get(info.groupId).push({ candidate, flatIndex: info.flatIndex });
   });
+  function compareGroupEntries(a, b) {
+    const aCycle = a.candidate?.occurrenceCycleStart;
+    const bCycle = b.candidate?.occurrenceCycleStart;
+    if (aCycle instanceof Date && bCycle instanceof Date) {
+      const cycleComparison = compareNumeric(aCycle.getTime(), bCycle.getTime());
+      if (cycleComparison !== 0) {
+        return cycleComparison;
+      }
+    }
+    return compareSequentialIndex(a.flatIndex, b.flatIndex);
+  }
   groups.forEach((group, groupId) => {
-    group.sort((a, b) => compareSequentialIndex(a.flatIndex, b.flatIndex));
+    group.sort(compareGroupEntries);
     groups.set(
       groupId,
       {

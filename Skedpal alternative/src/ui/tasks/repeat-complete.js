@@ -138,7 +138,9 @@ function resolveProjectedCompletionStart(task, completedEntries, interval) {
     parseRepeatCompleteAnchor(task?.deadline) ||
     startOfLocalDay(new Date());
   const lastCompleted = completedEntries[0]?.date ? startOfLocalDay(completedEntries[0].date) : null;
-  return lastCompleted ? addLocalDays(lastCompleted, interval) : new Date(anchor);
+  const next = lastCompleted ? addLocalDays(lastCompleted, interval) : new Date(anchor);
+  const today = startOfLocalDay(new Date());
+  return next < today ? today : next;
 }
 
 function buildProjectedCompletionOccurrence(task, cursor, index) {
@@ -157,7 +159,13 @@ function shouldStopProjectedCompletion(occurrenceDate, limitDate, totalCount, ma
 
 function buildProjectedCompletionOccurrences(task, completedEntries) {
   if (!isCompletionBasedDailyRepeat(task)) {
-    return getUpcomingOccurrences(task, new Date(), REPEAT_COMPLETE_LOOKAHEAD_LIMIT, DAYS_PER_YEAR);
+    return getUpcomingOccurrences(
+      task,
+      new Date(),
+      REPEAT_COMPLETE_LOOKAHEAD_LIMIT,
+      DAYS_PER_YEAR,
+      state.tasksCache || []
+    );
   }
   const interval = Math.max(1, Number(task?.repeat?.interval) || 1);
   const limitDate = resolveProjectedCompletionLimitDate(task);
@@ -376,12 +384,17 @@ function appendCompletedSection({ task, completedEntries }) {
 }
 
 export function closeRepeatCompleteModal() {
-  if (repeatCompleteModal) {repeatCompleteModal.classList.add("hidden");}
+  if (repeatCompleteModal) {
+    repeatCompleteModal.classList.add("hidden");
+    delete repeatCompleteModal.dataset.repeatCompleteTaskId;
+  }
   document.body.classList.remove("modal-open");
 }
 
 export function openRepeatCompleteModal(task) {
   if (!repeatCompleteModal || !repeatCompleteList) {return;}
+  if (!task?.id) {return;}
+  repeatCompleteModal.dataset.repeatCompleteTaskId = task.id;
   repeatCompleteList.innerHTML = "";
   const horizonDays =
     Number(state.settingsCache?.schedulingHorizonDays) || DEFAULT_SCHEDULING_HORIZON_DAYS;
@@ -420,4 +433,16 @@ export function openRepeatCompleteModal(task) {
   appendCompletedSection({ task, completedEntries });
   repeatCompleteModal.classList.remove("hidden");
   document.body.classList.add("modal-open");
+}
+
+export function refreshOpenRepeatCompleteModal() {
+  if (!repeatCompleteModal || repeatCompleteModal.classList.contains("hidden")) {return;}
+  const taskId = repeatCompleteModal.dataset.repeatCompleteTaskId || "";
+  if (!taskId) {return;}
+  const task = (state.tasksCache || []).find((entry) => entry.id === taskId);
+  if (!task) {
+    closeRepeatCompleteModal();
+    return;
+  }
+  openRepeatCompleteModal(task);
 }

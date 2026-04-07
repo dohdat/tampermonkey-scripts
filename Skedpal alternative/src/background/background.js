@@ -86,6 +86,7 @@ function getScheduledOccurrenceCount(taskPlacements) {
 }
 
 function computeTaskScheduleMetrics({
+  tasks,
   task,
   taskPlacements,
   parentIds,
@@ -93,8 +94,8 @@ function computeTaskScheduleMetrics({
   now,
   horizonDays
 }) {
-  const expectedOccurrences = getExpectedOccurrenceCount(task, now, horizonDays);
-  const dueOccurrences = getDueOccurrenceCount(task, now, horizonDays);
+  const expectedOccurrences = getExpectedOccurrenceCount(task, now, horizonDays, tasks);
+  const dueOccurrences = getDueOccurrenceCount(task, now, horizonDays, tasks);
   const scheduledOccurrences = getScheduledOccurrenceCount(taskPlacements);
   const isDeferred = deferredIds.has(task.id);
   const isRepeating = task?.repeat && task.repeat.type !== TASK_REPEAT_NONE;
@@ -258,6 +259,7 @@ async function persistSchedule(tasks, placements, unscheduled, ignored, deferred
     task.scheduledTimeMapId = taskPlacements[0]?.timeMapId || null;
     task.scheduleStatus = resolveScheduleStatus(task, parentIds, ignored, taskPlacements);
     const metrics = computeTaskScheduleMetrics({
+      tasks,
       task,
       taskPlacements,
       parentIds,

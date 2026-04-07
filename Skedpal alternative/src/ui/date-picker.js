@@ -231,7 +231,13 @@ export function buildSuggestedQuickOptions(
   count = DATE_PICKER_SUGGESTED_COUNT
 ) {
   if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return [];}
-  const upcoming = getUpcomingOccurrences(task, now, count, DAYS_PER_YEAR);
+  const upcoming = getUpcomingOccurrences(
+    task,
+    now,
+    count,
+    DAYS_PER_YEAR,
+    pageState.tasksCache || []
+  );
   return upcoming.map(({ date }, index) => {
     const weekday = getWeekdayShortLabel(date.getDay());
     const label = index === 0 ? `Next ${weekday}` : `Then ${weekday}`;

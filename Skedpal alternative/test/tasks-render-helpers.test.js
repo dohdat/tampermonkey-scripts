@@ -168,4 +168,133 @@ describe("tasks render helpers", () => {
 
     assert.strictEqual(unscheduled.has("task-completion-fallback"), false);
   });
+
+  it("marks an overdue completion-based daily occurrence as unscheduled when only a future stale block exists", async () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate(2026, 3, 6, 12, 0, 0, 0);
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const { buildFirstOccurrenceUnscheduledMap } =
+        await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=3");
+
+      const task = {
+        id: "task-completion-future-stale",
+        repeatAnchor: new Date(2026, 3, 1, 8, 0, 0, 0),
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 4,
+          dayMode: "completion"
+        },
+        completedOccurrences: ["2026-04-01"],
+        scheduledInstances: [
+          {
+            start: new Date(2026, 3, 9, 7, 0, 0, 0).toISOString(),
+            end: new Date(2026, 3, 9, 7, 15, 0, 0).toISOString(),
+            occurrenceId: "task-completion-future-stale-2026-04-09"
+          }
+        ]
+      };
+
+      const unscheduled = buildFirstOccurrenceUnscheduledMap([task], {
+        schedulingHorizonDays: 14
+      });
+
+      assert.strictEqual(unscheduled.has("task-completion-future-stale"), true);
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
+  it("does not mark a deferred sequential-single child as first-occurrence unscheduled", async () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate(2026, 3, 7, 12, 0, 0, 0);
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const { buildFirstOccurrenceUnscheduledMap } =
+        await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=4");
+
+      const tasks = [
+        {
+          id: "parent",
+          title: "Washing clothes tasks",
+          subtaskScheduleMode: "sequential-single",
+          repeatAnchor: new Date(2026, 3, 7, 8, 0, 0, 0),
+          completedOccurrences: [],
+          repeat: {
+            type: "custom",
+            unit: "day",
+            interval: 7,
+            dayMode: "completion"
+          }
+        },
+        {
+          id: "wash",
+          title: "Wash & dry clothes",
+          subtaskParentId: "parent",
+          order: 1,
+          repeatAnchor: new Date(2026, 0, 17, 8, 0, 0, 0),
+          completedOccurrences: ["2026-04-07"],
+          repeat: {
+            type: "custom",
+            unit: "day",
+            interval: 7,
+            dayMode: "completion"
+          },
+          scheduledInstances: [
+            {
+              start: new Date(2026, 3, 14, 7, 0, 0, 0).toISOString(),
+              end: new Date(2026, 3, 14, 7, 15, 0, 0).toISOString(),
+              occurrenceId: "wash-2026-04-14"
+            }
+          ]
+        },
+        {
+          id: "fold",
+          title: "Fold clothes",
+          subtaskParentId: "parent",
+          order: 2,
+          repeatAnchor: new Date(2026, 3, 7, 8, 0, 0, 0),
+          completedOccurrences: ["2026-04-07"],
+          repeat: {
+            type: "custom",
+            unit: "day",
+            interval: 7,
+            dayMode: "completion"
+          },
+          scheduledInstances: []
+        }
+      ];
+
+      const unscheduled = buildFirstOccurrenceUnscheduledMap(tasks, {
+        schedulingHorizonDays: 14
+      });
+
+      assert.strictEqual(unscheduled.has("fold"), false);
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
 });

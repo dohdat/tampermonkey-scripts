@@ -27,7 +27,6 @@ import { filterPinnedInputs } from "./scheduler/pinned-filter-utils.js";
 import { runSchedulingLoop } from "./scheduler/schedule-loop.js";
 import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
-  FLEXIBLE_REPEAT_WINDOW_DAYS,
   INDEX_NOT_FOUND,
   MS_PER_DAY,
   MS_PER_MINUTE,
@@ -167,6 +166,10 @@ function clampDeadlineToHorizon(deadline, horizonEnd) {
 }
 
 function resolveWeeklyAnyDeadline(repeat, occurrenceDate, horizonEnd) {
+  if (repeat?.unit === "day" && repeat?.dayMode === "completion") {
+    const deadline = clampDeadlineToRepeatEnd(horizonEnd, repeat);
+    return deadline < occurrenceDate ? occurrenceDate : deadline;
+  }
   if (!repeat || repeat.unit !== "week" || repeat.weeklyMode !== "any") {
     return occurrenceDate;
   }
@@ -199,16 +202,10 @@ function alignStartToSchedulingStep(startMs) {
   return Math.ceil(startMs / SCHEDULING_STEP_MS) * SCHEDULING_STEP_MS;
 }
 
-function isFlexibleRepeat(candidate) {
-  return candidate.isRepeating && candidate.repeatWindowDays >= FLEXIBLE_REPEAT_WINDOW_DAYS;
-}
-
-function shouldPreferPriorityOrder(a, b) {
-  if (a.hasExplicitDeadline || b.hasExplicitDeadline) {return false;}
-  if (!a.isRepeating && !b.isRepeating) {return true;}
-  if (isFlexibleRepeat(a) && !b.isRepeating) {return true;}
-  if (isFlexibleRepeat(b) && !a.isRepeating) {return true;}
-  return false;
+function isOverdueCandidate(isRepeating, occurrenceStart, occurrenceDate, now) {
+  if (!(now instanceof Date) || Number.isNaN(now.getTime())) {return false;}
+  const comparisonDate = isRepeating ? occurrenceStart : occurrenceDate;
+  return comparisonDate instanceof Date && !Number.isNaN(comparisonDate.getTime()) && comparisonDate < now;
 }
 
 function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
@@ -266,6 +263,7 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
         candidates.push({
           ...normalized,
           hasExplicitDeadline,
+          isOverdue: isOverdueCandidate(isRepeating, occurrenceStart, occurrenceDate, now),
           isRepeating,
           repeatWindowDays,
           occurrenceCycleStart: entry.cycleStart || null,
@@ -408,25 +406,16 @@ function resolveOrderValue(value) {
 }
 
 function compareCandidateOrder(a, b) {
-  const comparisons = shouldPreferPriorityOrder(a, b)
-    ? [
-        () => compareNumeric(b.priority, a.priority),
-        () => compareNumeric(a.deadline, b.deadline),
-        () => compareNumeric(a.startFrom, b.startFrom),
-        () => (a.section || "").localeCompare(b.section || ""),
-        () => (a.subsection || "").localeCompare(b.subsection || ""),
-        () => compareNumeric(resolveOrderValue(a.order), resolveOrderValue(b.order)),
-        () => (a.title || "").localeCompare(b.title || "")
-      ]
-    : [
-        () => compareNumeric(a.deadline, b.deadline),
-        () => compareNumeric(b.priority, a.priority),
-        () => compareNumeric(a.startFrom, b.startFrom),
-        () => (a.section || "").localeCompare(b.section || ""),
-        () => (a.subsection || "").localeCompare(b.subsection || ""),
-        () => compareNumeric(resolveOrderValue(a.order), resolveOrderValue(b.order)),
-        () => (a.title || "").localeCompare(b.title || "")
-      ];
+  const comparisons = [
+    () => compareNumeric(Number(Boolean(b.isOverdue)), Number(Boolean(a.isOverdue))),
+    () => compareNumeric(b.priority, a.priority),
+    () => compareNumeric(a.deadline, b.deadline),
+    () => compareNumeric(a.startFrom, b.startFrom),
+    () => (a.section || "").localeCompare(b.section || ""),
+    () => (a.subsection || "").localeCompare(b.subsection || ""),
+    () => compareNumeric(resolveOrderValue(a.order), resolveOrderValue(b.order)),
+    () => (a.title || "").localeCompare(b.title || "")
+  ];
   for (const compare of comparisons) {
     const result = compare();
     if (result !== 0) {return result;}

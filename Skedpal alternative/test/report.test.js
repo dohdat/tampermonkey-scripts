@@ -183,6 +183,37 @@ describe("report", () => {
     assert.strictEqual(rows.length, 0);
   });
 
+  it("includes first-occurrence unscheduled repeat tasks even before they are missed", () => {
+    const now = new Date(2026, 3, 4, 12, 0, 0, 0);
+    const tasks = [
+      {
+        id: "t7b",
+        title: "Vacuum and mop",
+        scheduleStatus: "unscheduled",
+        missedCount: 0,
+        expectedCount: 0,
+        missedLastRun: 0,
+        priority: 3,
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 4,
+          dayMode: "completion"
+        },
+        repeatAnchor: new Date(2026, 3, 1, 8, 0, 0, 0).toISOString(),
+        completedOccurrences: ["2026-04-01"],
+        scheduledInstances: []
+      }
+    ];
+
+    const rows = getMissedTaskRows(tasks, { schedulingHorizonDays: 14 }, now);
+
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].id, "t7b");
+    assert.strictEqual(rows[0].firstOccurrenceUnscheduled, true);
+    assert.strictEqual(rows[0].missedLastRun, 0);
+  });
+
   it("includes missed tasks across status fallbacks", () => {
     const tasks = [
       {

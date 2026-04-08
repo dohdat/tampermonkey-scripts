@@ -205,6 +205,25 @@ function resolveOccurrenceTimeLabel({ task, date, occurrenceId, fallbackLabel, i
   return `${startLabel} - ${endLabel}`;
 }
 
+function resolveOccurrenceDisplayDate({ task, date, occurrenceId, isOutOfRange, isNext }) {
+  if (isOutOfRange) {
+    return date;
+  }
+  const matches = findScheduledOccurrenceMatches(task, date, occurrenceId, {
+    allowCompletionFallback: Boolean(isNext)
+  });
+  if (!matches.length) {
+    return date;
+  }
+  const starts = matches
+    .map((match) => new Date(match.start))
+    .filter((start) => !Number.isNaN(start.getTime()));
+  if (!starts.length) {
+    return date;
+  }
+  return new Date(Math.min(...starts.map((start) => start.getTime())));
+}
+
 function buildOccurrenceButton({
   task,
   date,
@@ -212,6 +231,13 @@ function buildOccurrenceButton({
   isNext,
   isOutOfRange
 }) {
+  const displayDate = resolveOccurrenceDisplayDate({
+    task,
+    date,
+    occurrenceId,
+    isOutOfRange,
+    isNext
+  });
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "repeat-complete-option";
@@ -233,7 +259,9 @@ function buildOccurrenceButton({
   const label = document.createElement("span");
   label.className = "repeat-complete-label";
   label.textContent =
-    buildYearlyRangeLabel(task, date) || formatDate(date) || date.toLocaleDateString();
+    buildYearlyRangeLabel(task, displayDate) ||
+    formatDate(displayDate) ||
+    displayDate.toLocaleDateString();
   label.setAttribute("data-test-skedpal", "repeat-complete-label");
   const time = document.createElement("span");
   time.className = "repeat-complete-time";
@@ -248,7 +276,7 @@ function buildOccurrenceButton({
   });
   const meta = document.createElement("span");
   meta.className = "repeat-complete-meta";
-  meta.textContent = date.toLocaleDateString(undefined, { weekday: "short" });
+  meta.textContent = displayDate.toLocaleDateString(undefined, { weekday: "short" });
   meta.setAttribute("data-test-skedpal", "repeat-complete-meta");
   details.appendChild(radio);
   details.appendChild(label);

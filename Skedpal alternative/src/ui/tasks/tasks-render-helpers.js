@@ -200,8 +200,7 @@ export function buildFirstOccurrenceOutOfRangeMap(tasks, settings) {
   return outOfRangeById;
 }
 
-export function buildFirstOccurrenceUnscheduledMap(tasks, settings) {
-  const now = new Date();
+export function buildFirstOccurrenceUnscheduledMap(tasks, settings, now = new Date()) {
   const horizonDays =
     Number(settings?.schedulingHorizonDays) || DEFAULT_SCHEDULING_HORIZON_DAYS;
   const horizonEnd = endOfDay(addDays(now, horizonDays));

@@ -573,6 +573,58 @@ describe("repeat complete modal", () => {
     }
   });
 
+  it("shows the matched scheduled day when a completion-based occurrence is moved later", () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate(2026, 3, 7, 23, 0, 0, 0);
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const movedStart = new OriginalDate(2026, 3, 9, 20, 30, 0, 0);
+      const movedEnd = new OriginalDate(2026, 3, 9, 21, 0, 0, 0);
+      const task = {
+        id: "task-completion-moved-later",
+        title: "Vacuum and mop",
+        repeatAnchor: new OriginalDate(2026, 3, 3, 8, 0, 0, 0),
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 4,
+          dayMode: "completion"
+        },
+        scheduledInstances: [
+          {
+            start: movedStart.toISOString(),
+            end: movedEnd.toISOString(),
+            occurrenceId: "task-completion-moved-later-2026-04-07"
+          }
+        ],
+        completedOccurrences: ["2026-04-03"]
+      };
+
+      openRepeatCompleteModal(task);
+
+      const labels = findByTestId(domRefs.repeatCompleteList, "repeat-complete-label");
+      const times = findByTestId(domRefs.repeatCompleteList, "repeat-complete-time");
+      const meta = findByTestId(domRefs.repeatCompleteList, "repeat-complete-meta");
+      assert.ok(labels.length >= 1);
+      assert.strictEqual(labels[0].textContent, "4/9/2026");
+      assert.strictEqual(times[0].textContent, "8:30 PM - 9:00 PM");
+      assert.strictEqual(meta[0].textContent, "Thu");
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
   it("clamps overdue completion-based daily repeats to today and ignores future stale blocks", () => {
     const OriginalDate = Date;
     const fixedNow = new OriginalDate(2026, 3, 6, 12, 0, 0, 0);

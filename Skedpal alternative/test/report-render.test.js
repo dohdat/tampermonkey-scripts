@@ -203,6 +203,54 @@ describe("report render", () => {
     assert.strictEqual(delayBtn, null);
   });
 
+  it("renders first-occurrence unscheduled issues in report rows", () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate(2026, 3, 4, 12, 0, 0, 0);
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+    try {
+      renderReport([
+        {
+          id: "t121",
+          title: "Vacuum and mop",
+          scheduleStatus: "unscheduled",
+          missedCount: 0,
+          expectedCount: 0,
+          missedLastRun: 0,
+          priority: 3,
+          durationMin: 30,
+          timeMapIds: [],
+          repeat: {
+            type: "custom",
+            unit: "day",
+            interval: 4,
+            dayMode: "completion"
+          },
+          repeatAnchor: new OriginalDate(2026, 3, 1, 8, 0, 0, 0).toISOString(),
+          completedOccurrences: ["2026-04-01"],
+          scheduledInstances: []
+        }
+      ]);
+      const row = findByTestAttr(domRefs.reportList, "report-missed-row");
+      const issue = findByTestAttr(domRefs.reportList, "report-missed-first-unscheduled");
+      assert.ok(row);
+      assert.ok(issue);
+      assert.strictEqual(issue.textContent, "First occurrence is unscheduled");
+      assert.strictEqual(domRefs.reportBadge.textContent, "1");
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
   it("does not render missed rows for future startFrom tasks", () => {
     const OriginalDate = Date;
     const fixedNow = new OriginalDate(Date.UTC(2026, 0, 5, 12, 0, 0));

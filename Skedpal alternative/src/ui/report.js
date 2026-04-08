@@ -24,6 +24,7 @@ import {
 import { state } from "./state/page-state.js";
 import { formatDateTime, normalizeTimeMap, renderInBatches } from "./utils.js";
 import { renderTaskCard } from "./tasks/task-card.js";
+import { buildFirstOccurrenceUnscheduledMap } from "./tasks/tasks-render-helpers.js";
 import { ensureExternalEvents } from "./calendar-external.js";
 import {
   addDays,
@@ -169,6 +170,9 @@ function shouldIncludeMissedTask(task, parentIds, nextChildByParent, now) {
   if (parentIds.has(task.id)) {return false;}
   if (isSequentialSingleBlocked(task, nextChildByParent)) {return false;}
   if (isRepeatOutsideHorizon(task)) {return false;}
+  if (task.firstOccurrenceUnscheduled && task.scheduleStatus === TASK_STATUS_UNSCHEDULED) {
+    return true;
+  }
   return shouldIncludeMissedByStatus(task);
 }
 
@@ -248,6 +252,36 @@ function formatMissedPercentage(missedCount, expectedCount) {
   return ` (${Math.round(ratio * ONE_HUNDRED)}%)`;
 }
 
+function buildFirstOccurrenceIssueLabel(row) {
+  if (!row.firstOccurrenceUnscheduled) {return null;}
+  const issueText = document.createElement("span");
+  issueText.className = "font-medium text-red-300";
+  issueText.setAttribute("data-test-skedpal", "report-missed-first-unscheduled");
+  issueText.textContent = "First occurrence is unscheduled";
+  return issueText;
+}
+
+function appendExpandedReportMeta(card, row, context) {
+  if (!context?.expandedTaskDetails?.has(row.id)) {return;}
+  const priorityValue = Number(row.priority) || 0;
+  const priorityMarkup = priorityValue
+    ? `Priority: <span class="priority-text" data-priority="${priorityValue}" data-test-skedpal="report-missed-priority-value">${priorityValue}</span>`
+    : "Priority: 0";
+  const meta = document.createElement("div");
+  meta.className = "mt-2 flex flex-wrap gap-2 text-xs text-slate-400";
+  meta.setAttribute("data-test-skedpal", "report-missed-meta");
+  meta.innerHTML = `
+    <span data-test-skedpal="report-missed-status">Status: ${row.status}</span>
+    <span data-test-skedpal="report-missed-priority">${priorityMarkup}</span>
+    <span data-test-skedpal="report-missed-deadline">Deadline: ${
+      row.deadline ? formatDateTime(row.deadline) : "None"
+    }</span>
+    <span data-test-skedpal="report-missed-section">Section: ${row.sectionLabel}</span>
+    <span data-test-skedpal="report-missed-subsection">Subsection: ${row.subsectionLabel}</span>
+  `;
+  card.appendChild(meta);
+}
+
 export function getTimeMapUsageRows(tasks = [], timeMaps = [], settings = state.settingsCache) {
   const { horizonStart, horizonEnd } = buildReportHorizonRange(settings);
   const scheduledIntervalsByTimeMap =
@@ -293,10 +327,16 @@ export function getMissedTaskRows(
   settings = state.settingsCache,
   now = new Date()
 ) {
+  const firstOccurrenceUnscheduledByTaskId = buildFirstOccurrenceUnscheduledMap(
+    tasks,
+    settings,
+    now
+  );
   const tasksWithMetrics = (tasks || []).map((task) => {
     const metrics = buildTaskReportMetrics(task, now, settings);
     return {
       ...task,
+      firstOccurrenceUnscheduled: firstOccurrenceUnscheduledByTaskId.has(task.id),
       expectedCount: metrics.expectedCount,
       missedLastRun: metrics.missedLastRun
     };
@@ -329,6 +369,7 @@ export function getMissedTaskRows(
         scheduledStart: task.scheduledStart || "",
         scheduledEnd: task.scheduledEnd || "",
         completed: Boolean(task.completed),
+        firstOccurrenceUnscheduled: Boolean(task.firstOccurrenceUnscheduled),
         sectionLabel: getSectionLabel(task.section, settings),
         subsectionLabel: getSubsectionLabel(task.section, task.subsection, settings),
         timeMapIds: getTaskTimeMapIds(task)
@@ -363,6 +404,8 @@ function buildReportRow(row, context) {
   const summaryText = document.createElement("span");
   summaryText.setAttribute("data-test-skedpal", "report-missed-summary-text");
   summaryText.textContent = missedBase;
+  const issueText = buildFirstOccurrenceIssueLabel(row);
+  if (issueText) {summaryRow.appendChild(issueText);}
   summaryRow.appendChild(summaryText);
   if (row.repeat && row.repeat.type !== TASK_REPEAT_NONE) {
     const delayBtn = document.createElement("button");
@@ -379,25 +422,7 @@ function buildReportRow(row, context) {
   if (actionsWrap) {
     actionsWrap.appendChild(summaryRow);
   }
-  const priorityValue = Number(row.priority) || 0;
-  const priorityMarkup = priorityValue
-    ? `Priority: <span class="priority-text" data-priority="${priorityValue}" data-test-skedpal="report-missed-priority-value">${priorityValue}</span>`
-    : "Priority: 0";
-  if (context?.expandedTaskDetails?.has(row.id)) {
-    const meta = document.createElement("div");
-    meta.className = "mt-2 flex flex-wrap gap-2 text-xs text-slate-400";
-    meta.setAttribute("data-test-skedpal", "report-missed-meta");
-    meta.innerHTML = `
-      <span data-test-skedpal="report-missed-status">Status: ${row.status}</span>
-      <span data-test-skedpal="report-missed-priority">${priorityMarkup}</span>
-      <span data-test-skedpal="report-missed-deadline">Deadline: ${
-        row.deadline ? formatDateTime(row.deadline) : "None"
-      }</span>
-      <span data-test-skedpal="report-missed-section">Section: ${row.sectionLabel}</span>
-      <span data-test-skedpal="report-missed-subsection">Subsection: ${row.subsectionLabel}</span>
-    `;
-    card.appendChild(meta);
-  }
+  appendExpandedReportMeta(card, row, context);
   return wrapper;
 }
 

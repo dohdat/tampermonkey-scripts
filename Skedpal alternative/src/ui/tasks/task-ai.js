@@ -5,6 +5,7 @@ import {
   GROQ_TASK_LIST_MAX_COMPLETION_TOKENS,
   GROQ_TASK_LIST_TEMPERATURE,
   GROQ_TASK_TITLE_GRAMMAR_MAX_COMPLETION_TOKENS,
+  GROQ_TASK_TITLE_GRAMMAR_REQUEST_ATTEMPTS,
   GROQ_TASK_TITLE_GRAMMAR_TEMPERATURE,
   INDEX_NOT_FOUND,
   TWO,
@@ -63,13 +64,14 @@ function buildTaskTitleGrammarMessages(title) {
     {
       role: "system",
       content:
-        "You rewrite task titles for grammar only. Keep original meaning. Return plain text only."
+        "You rewrite task titles for grammar only. Keep original meaning. Return only the corrected title as plain text."
     },
     {
       role: "user",
       content:
         `Fix grammar and punctuation for this task title without changing its intent. ` +
-        `Keep it concise and avoid adding context: "${title}"`
+        `Keep it concise. Do not add context, bullets, quotes, or explanations. ` +
+        `Return a single corrected title only: "${title}"`
     }
   ];
 }
@@ -178,17 +180,22 @@ async function requestGroqChatCompletionForModel({
   }
 
   const data = await response.json();
-  return data?.choices?.[0]?.message?.content || "";
+  const choice = data?.choices?.[0] || null;
+  return {
+    content: choice?.message?.content || "",
+    finishReason: typeof choice?.finish_reason === "string" ? choice.finish_reason : ""
+  };
 }
 
 async function requestGroqTaskListForModel(apiKey, title, model = GROQ_MODEL) {
-  return requestGroqChatCompletionForModel({
+  const result = await requestGroqChatCompletionForModel({
     apiKey,
     model,
     messages: buildTaskListMessages(title),
     temperature: GROQ_TASK_LIST_TEMPERATURE,
     maxCompletionTokens: GROQ_TASK_LIST_MAX_COMPLETION_TOKENS
   });
+  return result.content;
 }
 
 async function requestGroqTaskList(apiKey, title) {
@@ -197,20 +204,54 @@ async function requestGroqTaskList(apiKey, title) {
   );
 }
 
-async function requestGroqTaskTitleGrammarForModel(apiKey, title, model = GROQ_MODEL) {
+async function requestGroqTaskTitleGrammarForModel(
+  apiKey,
+  title,
+  model = GROQ_MODEL,
+  options = {}
+) {
   return requestGroqChatCompletionForModel({
     apiKey,
     model,
     messages: buildTaskTitleGrammarMessages(title),
     temperature: GROQ_TASK_TITLE_GRAMMAR_TEMPERATURE,
-    maxCompletionTokens: GROQ_TASK_TITLE_GRAMMAR_MAX_COMPLETION_TOKENS
+    maxCompletionTokens: Number.isFinite(options.maxCompletionTokens)
+      ? options.maxCompletionTokens
+      : GROQ_TASK_TITLE_GRAMMAR_MAX_COMPLETION_TOKENS
   });
 }
 
-async function requestGroqTaskTitleGrammar(apiKey, title) {
+async function requestGroqTaskTitleGrammar(apiKey, title, options = {}) {
   return requestGroqWithRateLimitFallback(
-    (model) => requestGroqTaskTitleGrammarForModel(apiKey, title, model)
+    (model) => requestGroqTaskTitleGrammarForModel(apiKey, title, model, options)
   );
+}
+
+function normalizeTaskTitleGrammarRequestResult(result) {
+  if (typeof result === "string") {
+    return { content: result, finishReason: "" };
+  }
+  return {
+    content: typeof result?.content === "string" ? result.content : "",
+    finishReason: typeof result?.finishReason === "string" ? result.finishReason : ""
+  };
+}
+
+function isTaskTitleGrammarResponseTruncated(result) {
+  return result?.finishReason === "length";
+}
+
+async function requestTaskTitleGrammarWithRetry(title, requestFn) {
+  let lastResult = { content: "", finishReason: "" };
+  for (let attempt = 1; attempt <= GROQ_TASK_TITLE_GRAMMAR_REQUEST_ATTEMPTS; attempt += 1) {
+    lastResult = normalizeTaskTitleGrammarRequestResult(
+      await requestFn(title, { attempt })
+    );
+    if (!isTaskTitleGrammarResponseTruncated(lastResult)) {
+      return lastResult;
+    }
+  }
+  return lastResult;
 }
 
 export async function fixTaskTitleGrammar(title, options = {}) {
@@ -221,9 +262,17 @@ export async function fixTaskTitleGrammar(title, options = {}) {
   if (!apiKey) {return fallbackTitle;}
   const requestFn = typeof options.requestFn === "function"
     ? options.requestFn
-    : (nextTitle) => requestGroqTaskTitleGrammar(apiKey, nextTitle);
-  const content = await requestFn(fallbackTitle);
-  return parseTaskTitleGrammarResponse(content, fallbackTitle);
+    : (nextTitle, requestOptions = {}) => requestGroqTaskTitleGrammar(apiKey, nextTitle, {
+      maxCompletionTokens:
+        requestOptions.attempt > 1
+          ? GROQ_TASK_TITLE_GRAMMAR_MAX_COMPLETION_TOKENS + nextTitle.length
+          : GROQ_TASK_TITLE_GRAMMAR_MAX_COMPLETION_TOKENS
+    });
+  const result = await requestTaskTitleGrammarWithRetry(fallbackTitle, requestFn);
+  if (isTaskTitleGrammarResponseTruncated(result)) {
+    return fallbackTitle;
+  }
+  return parseTaskTitleGrammarResponse(result.content, fallbackTitle);
 }
 
 function extractJsonCandidate(text) {

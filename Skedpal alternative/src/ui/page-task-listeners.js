@@ -23,6 +23,11 @@ import {
   handleAddTaskInputSelection,
   handleAddTaskLiteralClick
 } from "./tasks/task-add-row.js";
+import {
+  captureTitleInputSnapshot,
+  restoreTitleInputSnapshot,
+  showTaskTitleGrammarUndoBanner
+} from "./tasks/task-title-grammar-undo.js";
 import { initTaskTemplateSelect } from "./tasks/task-template-select.js";
 import { fixTaskTitleGrammar, initTaskListAssistant } from "./tasks/task-ai.js";
 import {
@@ -391,6 +396,7 @@ async function handleTaskTitleGrammarButtonClick(event) {
   }
   setTaskTitleGrammarButtonLoading(button, true);
   try {
+    const previousSnapshot = captureTitleInputSnapshot(domRefs.taskTitleInput);
     const fixedTitle = await fixTaskTitleGrammar(sourceTitle);
     const nextTitle = String(fixedTitle || "").trim();
     if (!nextTitle) {return;}
@@ -398,6 +404,16 @@ async function handleTaskTitleGrammarButtonClick(event) {
     updateTaskTitleHelper();
     updateTaskTitleConversionPreview();
     showTaskTitleGrammarSuccessFeedback(button);
+    showTaskTitleGrammarUndoBanner(() => {
+      restoreTitleInputSnapshot({
+        input: domRefs.taskTitleInput,
+        snapshot: previousSnapshot,
+        updatePreview: () => {
+          updateTaskTitleHelper();
+          updateTaskTitleConversionPreview();
+        }
+      });
+    });
   } catch (error) {
     console.error("Failed to fix task title grammar.", error);
   } finally {

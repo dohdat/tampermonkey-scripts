@@ -7,7 +7,8 @@ import {
   ADD_TASK_GRAMMAR_BUTTON_TEST_ID,
   ADD_TASK_GRAMMAR_WRAP_TEST_ID,
   ADD_TASK_INPUT_TEST_ID,
-  ADD_TASK_ROW_TEST_ID
+  ADD_TASK_ROW_TEST_ID,
+  domRefs
 } from "../src/ui/constants.js";
 import {
   buildAddTaskRow,
@@ -114,19 +115,28 @@ describe("task add row ui helpers", () => {
   beforeEach(() => {
     global.document = {
       createElement: (tagName) => new FakeElement(tagName),
-      querySelectorAll: () => []
+      querySelectorAll: () => [],
+      getElementById: () => null
     };
     global.HTMLElement = FakeElement;
     global.window = {
-      dispatchEvent: () => true
+      dispatchEvent: () => true,
+      setTimeout: () => 1,
+      clearTimeout: () => {}
     };
     global.Event = class {
       constructor(type) {
         this.type = type;
       }
     };
+    domRefs.notificationBanner = new FakeElement("div");
+    domRefs.notificationMessage = new FakeElement("div");
+    domRefs.notificationUndoButton = new FakeElement("button");
+    domRefs.notificationCloseButton = new FakeElement("button");
     state.settingsCache = { ...state.settingsCache, autoSortNewTasks: false };
     state.tasksCache = [];
+    state.notificationHideTimeout = null;
+    state.notificationUndoHandler = null;
   });
 
   afterEach(() => {
@@ -464,6 +474,42 @@ describe("task add row ui helpers", () => {
     assert.strictEqual(input.value, "Fix grammar quickly.");
     assert.strictEqual(event.preventDefaultCalled, true);
     assert.strictEqual(event.stopPropagationCalled, true);
+  });
+
+  it("shows undo and restores the previous quick-add title after grammar fixes", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    const preview = row.children[2];
+    row.dataset.addTaskActive = "true";
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    grammarButton.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input.value = "fix grammar quickly";
+    input.selectionStart = 0;
+    input.selectionEnd = input.value.length;
+
+    await handleAddTaskGrammarClick({
+      target: {
+        closest: (selector) => (selector === "[data-add-task-grammar-button]" ? grammarButton : null)
+      },
+      preventDefault() {},
+      stopPropagation() {}
+    }, {
+      fixGrammarFn: async () => "Fix grammar quickly."
+    });
+
+    assert.strictEqual(input.value, "Fix grammar quickly.");
+    assert.strictEqual(domRefs.notificationMessage.textContent, "Grammar fixed.");
+    assert.ok(typeof domRefs.notificationUndoButton.onclick === "function");
+
+    await domRefs.notificationUndoButton.onclick();
+    assert.strictEqual(input.value, "fix grammar quickly");
+    assert.strictEqual(input.selectionStart, 0);
+    assert.strictEqual(input.selectionEnd, "fix grammar quickly".length);
   });
 
   it("keeps focus when quick-add grammar button is clicked with empty text", async () => {

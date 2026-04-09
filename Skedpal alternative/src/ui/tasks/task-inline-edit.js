@@ -15,6 +15,11 @@ import {
 } from "../title-date-utils.js";
 import { state } from "../state/page-state.js";
 import { fixTaskTitleGrammar } from "./task-ai.js";
+import {
+  captureTitleInputSnapshot,
+  restoreTitleInputSnapshot,
+  showTaskTitleGrammarUndoBanner
+} from "./task-title-grammar-undo.js";
 
 const inlineTitleGrammarSuccessTimers = new WeakMap();
 const INLINE_GRAMMAR_DEFAULT_LABEL = "Fix grammar";
@@ -355,18 +360,61 @@ function applyInlineGrammarFixToInput(input, preview, fixedTitle) {
   return true;
 }
 
+async function undoInlineGrammarSnapshot(taskId, snapshot, input, preview, grammarBtn) {
+  if (!snapshot) {return;}
+  const isEditingCurrentInput = Boolean(input?.parentElement);
+  if (isEditingCurrentInput) {
+    restoreTitleInputSnapshot({
+      input,
+      snapshot,
+      restoreParsingState: ensureInlineTitleParsingState,
+      updatePreview: () => updateInlineTitleConversionPreview(input, preview)
+    });
+    clearInlineTitleGrammarSuccessFeedback(grammarBtn);
+    return;
+  }
+  const currentTask = state.tasksCache.find((entry) => entry?.id === taskId);
+  if (!currentTask) {return;}
+  const update = buildTitleUpdateFromInput({
+    task: currentTask,
+    inputValue: snapshot.value,
+    originalTitle: currentTask.title,
+    parsingActive: snapshot.parsingActive === true,
+    literals: parseTitleLiteralList(snapshot.titleLiterals),
+    maxLength: TASK_TITLE_MAX_LENGTH
+  });
+  if (!update.shouldSave) {return;}
+  /* c8 ignore next 10 */
+  const inlineEditHandlers = state.inlineTitleEditHandlers || await import("./tasks-actions.js");
+  const {
+    loadTasks,
+    updateParentTaskDescendants,
+    saveTask: saveTaskOverride
+  } = inlineEditHandlers;
+  await applyInlineTitleUpdate(currentTask, update, {
+    saveTaskFn: saveTaskOverride,
+    loadTasksFn: loadTasks,
+    updateDescendantsFn: updateParentTaskDescendants
+  });
+}
+
 async function runInlineTitleGrammarRequest({
+  taskId,
   sourceTitle,
   input,
   preview,
   grammarBtn
 }) {
+  const previousSnapshot = captureTitleInputSnapshot(input, { includeParsingActive: true });
   setInlineTitleGrammarButtonLoading(grammarBtn, true);
   try {
     const fixedTitle = await fixTaskTitleGrammar(sourceTitle);
     const didApply = applyInlineGrammarFixToInput(input, preview, fixedTitle);
     if (didApply) {
       showInlineTitleGrammarSuccessFeedback(grammarBtn);
+      showTaskTitleGrammarUndoBanner(() =>
+        undoInlineGrammarSnapshot(taskId, previousSnapshot, input, preview, grammarBtn)
+      );
     }
   } catch (error) {
     console.error("Failed to fix inline task title grammar.", error);
@@ -409,6 +457,7 @@ async function applyInlineTitleEditResult({
 }
 
 function createInlineTitleGrammarClickHandler({
+  task,
   input,
   preview,
   grammarBtn
@@ -421,6 +470,7 @@ function createInlineTitleGrammarClickHandler({
       return;
     }
     await runInlineTitleGrammarRequest({
+      taskId: task.id,
       sourceTitle,
       input,
       preview,
@@ -446,6 +496,7 @@ function startInlineTitleEdit(titleEl, task, options = {}) {
   let isDone = false;
 
   const handleInlineTitleGrammarClick = createInlineTitleGrammarClickHandler({
+    task,
     input,
     preview,
     grammarBtn

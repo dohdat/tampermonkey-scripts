@@ -251,6 +251,44 @@ describe("task ai parser", () => {
     assert.strictEqual(result, "Original Title");
   });
 
+  it("retries grammar fixes when the model reports a truncated response", async () => {
+    let callCount = 0;
+    const result = await fixTaskTitleGrammar("write report monday", {
+      apiKey: "test-key",
+      requestFn: async () => {
+        callCount += 1;
+        if (callCount === 1) {
+          return {
+            content: "Write report Mon",
+            finishReason: "length"
+          };
+        }
+        return {
+          content: "Write report Monday.",
+          finishReason: "stop"
+        };
+      }
+    });
+    assert.strictEqual(callCount, 2);
+    assert.strictEqual(result, "Write report Monday.");
+  });
+
+  it("returns the original title when every grammar retry is truncated", async () => {
+    let callCount = 0;
+    const result = await fixTaskTitleGrammar("write report monday", {
+      apiKey: "test-key",
+      requestFn: async () => {
+        callCount += 1;
+        return {
+          content: "Write report Mon",
+          finishReason: "length"
+        };
+      }
+    });
+    assert.strictEqual(callCount, 2);
+    assert.strictEqual(result, "write report monday");
+  });
+
   it("falls back to the original title when no key is provided", async () => {
     state.settingsCache = { groqApiKey: "" };
     global.window.prompt = () => "";

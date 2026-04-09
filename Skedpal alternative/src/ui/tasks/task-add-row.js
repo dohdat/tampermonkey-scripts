@@ -18,6 +18,11 @@ import {
 import { saveTask } from "../../data/db.js";
 import { state } from "../state/page-state.js";
 import { getSubsectionTemplate } from "../sections.js";
+import {
+  captureTitleInputSnapshot,
+  restoreTitleInputSnapshot,
+  showTaskTitleGrammarUndoBanner
+} from "./task-title-grammar-undo.js";
 import { maybeAutoSortSubsectionOnAdd } from "./task-auto-sort.js";
 import { fixTaskTitleGrammar } from "./task-ai.js";
 import {
@@ -494,6 +499,7 @@ export async function handleAddTaskGrammarClick(event, options = {}) {
     : fixTaskTitleGrammar;
   setAddTaskGrammarButtonLoading(grammarButton, true);
   try {
+    const previousSnapshot = captureTitleInputSnapshot(input);
     const fixedTitle = await fixGrammarFn(selectionContext.sourceTitle);
     const nextTitleSegment = String(fixedTitle || "").trim();
     if (!nextTitleSegment) {return true;}
@@ -505,6 +511,16 @@ export async function handleAddTaskGrammarClick(event, options = {}) {
     });
     updateAddTaskConversionPreview(input);
     syncAddTaskGrammarButtonState({ input, row, grammarButton });
+    showTaskTitleGrammarUndoBanner(() => {
+      restoreTitleInputSnapshot({
+        input,
+        snapshot: previousSnapshot,
+        updatePreview: () => {
+          updateAddTaskConversionPreview(input);
+          syncAddTaskGrammarButtonState({ input, row, grammarButton });
+        }
+      });
+    });
   } catch (error) {
     console.error("Failed to fix add task title grammar.", error);
   } finally {

@@ -1,5 +1,6 @@
 import assert from "assert";
 import { describe, it, beforeEach, afterEach } from "mocha";
+import { domRefs } from "../src/ui/constants.js";
 
 describe("inline edit parsing guard", () => {
   const originalDocument = global.document;
@@ -150,6 +151,8 @@ describe("inline edit parsing guard", () => {
     global.window = {
       addEventListener: () => {},
       removeEventListener: () => {},
+      setTimeout: () => 1,
+      clearTimeout: () => {},
       getComputedStyle: () => ({
         paddingLeft: "0",
         font: "12px sans-serif",
@@ -160,6 +163,10 @@ describe("inline edit parsing guard", () => {
         fontFamily: "sans-serif"
       })
     };
+    domRefs.notificationBanner = document.createElement("div");
+    domRefs.notificationMessage = document.createElement("div");
+    domRefs.notificationUndoButton = document.createElement("button");
+    domRefs.notificationCloseButton = document.createElement("button");
   });
 
   afterEach(() => {
@@ -395,6 +402,60 @@ describe("inline edit parsing guard", () => {
         preventDefault: () => {}
       });
       assert.strictEqual(input.value, "Fix grammar quickly.");
+    } finally {
+      global.fetch = previousFetch;
+    }
+  });
+
+  it("restores the previous inline title from the undo banner", async () => {
+    const { handleTaskTitleDoubleClick } = await import(
+      "../src/ui/tasks/task-inline-edit.js"
+    );
+    const { state } = await import("../src/ui/state/page-state.js");
+    const task = { id: "t-grammar-undo", title: "fix grammar quickly" };
+    state.tasksCache = [task];
+    state.settingsCache = { ...(state.settingsCache || {}), groqApiKey: "test-key" };
+    const previousFetch = global.fetch;
+    global.fetch = async () => ({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: "Fix grammar quickly." } }]
+      })
+    });
+
+    try {
+      const card = document.createElement("div");
+      card.dataset.taskId = task.id;
+      const row = document.createElement("div");
+      row.classList.add("task-title-row");
+      const titleEl = document.createElement("div");
+      titleEl.setAttribute("data-test-skedpal", "task-title");
+      const span = document.createElement("span");
+      titleEl.appendChild(span);
+      row.appendChild(titleEl);
+      card.appendChild(row);
+
+      handleTaskTitleDoubleClick({
+        target: span,
+        clientX: 0,
+        preventDefault: () => {},
+        stopPropagation: () => {}
+      });
+
+      const input = findByTestAttr(titleEl, "task-title-inline-input");
+      const grammarBtn = findByTestAttr(titleEl, "task-title-inline-grammar-btn");
+      assert.ok(input);
+      assert.ok(grammarBtn);
+
+      await grammarBtn.listeners.click({
+        type: "click",
+        preventDefault: () => {}
+      });
+      assert.strictEqual(input.value, "Fix grammar quickly.");
+      assert.strictEqual(domRefs.notificationMessage.textContent, "Grammar fixed.");
+
+      await domRefs.notificationUndoButton.onclick();
+      assert.strictEqual(input.value, "fix grammar quickly");
     } finally {
       global.fetch = previousFetch;
     }

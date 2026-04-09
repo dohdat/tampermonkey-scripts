@@ -1,6 +1,14 @@
 import { SIX_THOUSAND_FIVE_HUNDRED, domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 
+function setNotificationBannerPosition(banner, position = "bottom") {
+  if (!banner?.classList) {return;}
+  banner.classList.remove("notification-banner--top");
+  if (position === "top") {
+    banner.classList.add("notification-banner--top");
+  }
+}
+
 function getNotificationNodes() {
   const getById = typeof document?.getElementById === "function"
     ? (id) => document.getElementById(id)
@@ -34,6 +42,7 @@ export function hideNotificationBanner() {
   }
   const { banner, undoButton, closeButton } = getNotificationNodes();
   banner?.classList?.add("hidden");
+  setNotificationBannerPosition(banner);
   if (undoButton) {
     undoButton.disabled = false;
     undoButton.classList?.remove("hidden");
@@ -46,10 +55,11 @@ export function hideNotificationBanner() {
   state.notificationUndoHandler = null;
 }
 
-export function showUndoBanner(message, undoHandler) {
+export function showUndoBanner(message, undoHandler, options = {}) {
   const { banner, message: messageNode, undoButton, closeButton } = getNotificationNodes();
   if (!banner || !messageNode || !undoButton) {return;}
   hideNotificationBanner();
+  setNotificationBannerPosition(banner, options.position);
   messageNode.textContent = message;
   state.notificationUndoHandler = undoHandler;
   banner.classList?.remove("hidden");
@@ -80,6 +90,7 @@ export function showNotificationBanner(message, options = {}) {
   const { banner, message: messageNode, undoButton, closeButton } = getNotificationNodes();
   if (!banner || !messageNode) {return;}
   hideNotificationBanner();
+  setNotificationBannerPosition(banner, options.position);
   messageNode.textContent = message;
   if (undoButton) {
     undoButton.classList?.add("hidden");

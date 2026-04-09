@@ -146,6 +146,16 @@ describe("notifications", () => {
     assert.strictEqual(banner.classList.contains("hidden"), true);
   });
 
+  it("supports top-positioned banners", () => {
+    const banner = elements.get("notification-banner");
+
+    showUndoBanner("Saved!", () => {}, { position: "top" });
+    assert.strictEqual(banner.classList.contains("notification-banner--top"), true);
+
+    showNotificationBanner("Saved", { position: "bottom" });
+    assert.strictEqual(banner.classList.contains("notification-banner--top"), false);
+  });
+
   it("closes the undo banner when the close button is clicked", () => {
     showUndoBanner("Saved!", () => {});
     const banner = elements.get("notification-banner");

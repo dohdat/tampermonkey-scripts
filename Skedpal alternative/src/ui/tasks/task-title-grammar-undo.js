@@ -69,5 +69,7 @@ export function restoreTitleInputSnapshot({
 
 export function showTaskTitleGrammarUndoBanner(undoHandler) {
   if (typeof undoHandler !== "function") {return;}
-  showUndoBanner(TASK_TITLE_GRAMMAR_UNDO_BANNER_MESSAGE, undoHandler);
+  showUndoBanner(TASK_TITLE_GRAMMAR_UNDO_BANNER_MESSAGE, undoHandler, {
+    position: "top"
+  });
 }

@@ -19,36 +19,40 @@ import {
   syncSubsectionRepeatLabel
 } from "./repeat.js";
 
-const {
-  taskRepeatSelect,
-  taskRepeatUnit,
-  taskRepeatInterval,
-  taskRepeatDayMode,
-  taskRepeatWeekdays,
-  taskRepeatWeeklyModeAny,
-  taskRepeatWeeklyModeAll,
-  taskRepeatMonthlyMode,
-  taskRepeatMonthlyDay,
-  taskRepeatMonthlyNth,
-  taskRepeatMonthlyWeekday,
-  taskRepeatMonthlyRangeStart,
-  taskRepeatMonthlyRangeEnd,
-  taskRepeatYearlyRangeStart,
-  taskRepeatYearlyRangeEnd,
-  taskRepeatEndNever,
-  taskRepeatEndOn,
-  taskRepeatEndAfter,
-  taskRepeatEndDate,
-  taskRepeatEndCount,
-  repeatModalCloseBtns,
-  repeatModalSaveBtn
-} = domRefs;
+function getRepeatEventRefs() {
+  return {
+    taskRepeatSelect: domRefs.taskRepeatSelect,
+    taskRepeatUnit: domRefs.taskRepeatUnit,
+    taskRepeatInterval: domRefs.taskRepeatInterval,
+    taskRepeatDayMode: domRefs.taskRepeatDayMode,
+    taskRepeatWeekdays: domRefs.taskRepeatWeekdays,
+    taskRepeatWeeklyModeAny: domRefs.taskRepeatWeeklyModeAny,
+    taskRepeatWeeklyModeAll: domRefs.taskRepeatWeeklyModeAll,
+    taskRepeatMonthlyMode: domRefs.taskRepeatMonthlyMode,
+    taskRepeatMonthlyDay: domRefs.taskRepeatMonthlyDay,
+    taskRepeatMonthlyNth: domRefs.taskRepeatMonthlyNth,
+    taskRepeatMonthlyWeekday: domRefs.taskRepeatMonthlyWeekday,
+    taskRepeatMonthlyRangeStart: domRefs.taskRepeatMonthlyRangeStart,
+    taskRepeatMonthlyRangeEnd: domRefs.taskRepeatMonthlyRangeEnd,
+    taskRepeatYearlyRangeStart: domRefs.taskRepeatYearlyRangeStart,
+    taskRepeatYearlyRangeEnd: domRefs.taskRepeatYearlyRangeEnd,
+    taskRepeatEndNever: domRefs.taskRepeatEndNever,
+    taskRepeatEndOn: domRefs.taskRepeatEndOn,
+    taskRepeatEndAfter: domRefs.taskRepeatEndAfter,
+    taskRepeatEndDate: domRefs.taskRepeatEndDate,
+    taskRepeatEndCount: domRefs.taskRepeatEndCount,
+    repeatModalCloseBtns: domRefs.repeatModalCloseBtns || [],
+    repeatModalSaveBtn: domRefs.repeatModalSaveBtn
+  };
+}
 
 function getSubsectionRepeatSelect() {
   return domRefs.subsectionTaskRepeatSelect;
 }
 
 function handleTaskRepeatSelectChange() {
+  const { taskRepeatSelect } = getRepeatEventRefs();
+  if (!taskRepeatSelect) {return;}
   const value = taskRepeatSelect.value;
   const baseSelection =
     repeatStore.lastRepeatSelection?.type === "custom"
@@ -105,6 +109,8 @@ function handleSubsectionRepeatSelectChange() {
 }
 
 function handleRepeatUnitChange() {
+  const { taskRepeatUnit } = getRepeatEventRefs();
+  if (!taskRepeatUnit) {return;}
   const unit = taskRepeatUnit.value || "week";
   repeatStore.repeatState.unit = unit;
   if (unit === "week" && (!repeatStore.repeatState.weeklyDays || repeatStore.repeatState.weeklyDays.length === 0)) {
@@ -133,12 +139,16 @@ function handleRepeatUnitChange() {
 }
 
 function handleRepeatIntervalInput() {
+  const { taskRepeatInterval } = getRepeatEventRefs();
+  if (!taskRepeatInterval) {return;}
   const parsed = Math.max(1, Number(taskRepeatInterval.value) || 1);
   repeatStore.repeatState.interval = parsed;
   taskRepeatInterval.value = parsed;
 }
 
 function handleRepeatDayModeChange() {
+  const { taskRepeatDayMode } = getRepeatEventRefs();
+  if (!taskRepeatDayMode) {return;}
   repeatStore.repeatState.dayMode =
     taskRepeatDayMode.value === "completion" ? "completion" : "anchor";
 }
@@ -159,6 +169,8 @@ function handleRepeatWeekdaysClick(event) {
 }
 
 function handleRepeatWeeklyModeAnyChange() {
+  const { taskRepeatWeeklyModeAny } = getRepeatEventRefs();
+  if (!taskRepeatWeeklyModeAny) {return;}
   if (taskRepeatWeeklyModeAny.checked) {
     repeatStore.repeatState.weeklyMode = "any";
     renderRepeatUI();
@@ -166,6 +178,8 @@ function handleRepeatWeeklyModeAnyChange() {
 }
 
 function handleRepeatWeeklyModeAllChange() {
+  const { taskRepeatWeeklyModeAll } = getRepeatEventRefs();
+  if (!taskRepeatWeeklyModeAll) {return;}
   if (taskRepeatWeeklyModeAll.checked) {
     repeatStore.repeatState.weeklyMode = "all";
     renderRepeatUI();
@@ -173,21 +187,29 @@ function handleRepeatWeeklyModeAllChange() {
 }
 
 function handleRepeatMonthlyModeChange() {
+  const { taskRepeatMonthlyMode } = getRepeatEventRefs();
+  if (!taskRepeatMonthlyMode) {return;}
   repeatStore.repeatState.monthlyMode = taskRepeatMonthlyMode.value || "day";
   renderRepeatUI();
 }
 
 function handleRepeatMonthlyDayInput() {
+  const { taskRepeatMonthlyDay } = getRepeatEventRefs();
+  if (!taskRepeatMonthlyDay) {return;}
   const val = Math.min(THIRTY_ONE, Math.max(1, Number(taskRepeatMonthlyDay.value) || 1));
   repeatStore.repeatState.monthlyDay = val;
   taskRepeatMonthlyDay.value = val;
 }
 
 function handleRepeatMonthlyNthChange() {
+  const { taskRepeatMonthlyNth } = getRepeatEventRefs();
+  if (!taskRepeatMonthlyNth) {return;}
   repeatStore.repeatState.monthlyNth = Number(taskRepeatMonthlyNth.value) || 1;
 }
 
 function handleRepeatMonthlyWeekdayChange() {
+  const { taskRepeatMonthlyWeekday } = getRepeatEventRefs();
+  if (!taskRepeatMonthlyWeekday) {return;}
   repeatStore.repeatState.monthlyWeekday = Number(taskRepeatMonthlyWeekday.value) || 0;
 }
 
@@ -217,6 +239,8 @@ function resolveMonthlyRangeDateValue(value) {
 }
 
 function handleRepeatMonthlyRangeStartInput() {
+  const { taskRepeatMonthlyRangeStart, taskRepeatMonthlyRangeEnd } = getRepeatEventRefs();
+  if (!taskRepeatMonthlyRangeStart) {return;}
   const baseDate = getStartDate();
   const startValue = taskRepeatMonthlyRangeStart.value || "";
   const endValue = taskRepeatMonthlyRangeEnd?.value || "";
@@ -237,6 +261,8 @@ function handleRepeatMonthlyRangeStartInput() {
 }
 
 function handleRepeatMonthlyRangeEndInput() {
+  const { taskRepeatMonthlyRangeStart, taskRepeatMonthlyRangeEnd } = getRepeatEventRefs();
+  if (!taskRepeatMonthlyRangeEnd) {return;}
   const baseDate = getStartDate();
   const startValue = taskRepeatMonthlyRangeStart?.value || "";
   const endValue = taskRepeatMonthlyRangeEnd.value || "";
@@ -257,6 +283,8 @@ function handleRepeatMonthlyRangeEndInput() {
 }
 
 function handleRepeatYearlyRangeStartInput() {
+  const { taskRepeatYearlyRangeStart, taskRepeatYearlyRangeEnd } = getRepeatEventRefs();
+  if (!taskRepeatYearlyRangeStart) {return;}
   const baseDate = getStartDate();
   repeatStore.repeatState.yearlyRangeStartDate =
     taskRepeatYearlyRangeStart.value || getLocalDateKey(baseDate);
@@ -264,6 +292,8 @@ function handleRepeatYearlyRangeStartInput() {
 }
 
 function handleRepeatYearlyRangeEndInput() {
+  const { taskRepeatYearlyRangeStart, taskRepeatYearlyRangeEnd } = getRepeatEventRefs();
+  if (!taskRepeatYearlyRangeEnd) {return;}
   const baseDate = getStartDate();
   const endValue = taskRepeatYearlyRangeEnd.value || getLocalDateKey(baseDate);
   repeatStore.repeatState.yearlyRangeEndDate = endValue;
@@ -276,6 +306,12 @@ function handleRepeatYearlyRangeEndInput() {
 }
 
 function updateRepeatEnd() {
+  const {
+    taskRepeatEndAfter,
+    taskRepeatEndCount,
+    taskRepeatEndOn,
+    taskRepeatEndDate
+  } = getRepeatEventRefs();
   if (taskRepeatEndAfter.checked) {
     repeatStore.repeatState.end = {
       type: "after",
@@ -289,6 +325,8 @@ function updateRepeatEnd() {
 }
 
 function handleRepeatEndCountInput() {
+  const { taskRepeatEndCount } = getRepeatEventRefs();
+  if (!taskRepeatEndCount) {return;}
   taskRepeatEndCount.value = Math.max(1, Number(taskRepeatEndCount.value) || 1);
   updateRepeatEnd();
 }
@@ -306,6 +344,11 @@ function handleRepeatModalCloseClick() {
   } else {
     setRepeatFromSelection(repeatStore.repeatSelectionBeforeModal || { ...DEFAULT_TASK_REPEAT }, "task");
     const prev = repeatStore.repeatSelectionBeforeModal || { ...DEFAULT_TASK_REPEAT };
+    const { taskRepeatSelect } = getRepeatEventRefs();
+    if (!taskRepeatSelect) {
+      repeatStore.repeatTarget = "task";
+      return;
+    }
     taskRepeatSelect.value = prev.type === "custom" ? "custom" : TASK_REPEAT_NONE;
     syncRepeatSelectLabel();
   }
@@ -325,6 +368,12 @@ function handleRepeatModalSaveClick() {
   } else {
     repeatStore.lastRepeatSelection = repeat;
     setRepeatFromSelection(repeat, "task");
+    const { taskRepeatSelect } = getRepeatEventRefs();
+    if (!taskRepeatSelect) {
+      closeRepeatModal();
+      repeatStore.repeatTarget = "task";
+      return;
+    }
     taskRepeatSelect.value = "custom";
     syncRepeatSelectLabel();
   }
@@ -345,6 +394,7 @@ export function registerRepeatEventHandlers() {
 
 function registerRepeatSelectHandlers() {
   const cleanupFns = [];
+  const { taskRepeatSelect } = getRepeatEventRefs();
   if (taskRepeatSelect) {
     taskRepeatSelect.addEventListener("change", handleTaskRepeatSelectChange);
     cleanupFns.push(() =>
@@ -363,6 +413,7 @@ function registerRepeatSelectHandlers() {
 
 function registerRepeatUnitHandlers() {
   const cleanupFns = [];
+  const { taskRepeatUnit } = getRepeatEventRefs();
   if (taskRepeatUnit) {
     taskRepeatUnit.addEventListener("change", handleRepeatUnitChange);
     cleanupFns.push(() => taskRepeatUnit.removeEventListener("change", handleRepeatUnitChange));
@@ -372,6 +423,7 @@ function registerRepeatUnitHandlers() {
 
 function registerRepeatIntervalHandlers() {
   const cleanupFns = [];
+  const { taskRepeatInterval, taskRepeatDayMode } = getRepeatEventRefs();
   if (taskRepeatInterval) {
     taskRepeatInterval.addEventListener("input", handleRepeatIntervalInput);
     cleanupFns.push(() =>
@@ -389,6 +441,8 @@ function registerRepeatIntervalHandlers() {
 
 function registerRepeatWeeklyHandlers() {
   const cleanupFns = [];
+  const { taskRepeatWeekdays, taskRepeatWeeklyModeAny, taskRepeatWeeklyModeAll } =
+    getRepeatEventRefs();
   if (taskRepeatWeekdays) {
     taskRepeatWeekdays.addEventListener("click", handleRepeatWeekdaysClick);
     cleanupFns.push(() =>
@@ -412,6 +466,14 @@ function registerRepeatWeeklyHandlers() {
 
 function registerRepeatMonthlyHandlers() {
   const cleanupFns = [];
+  const {
+    taskRepeatMonthlyMode,
+    taskRepeatMonthlyDay,
+    taskRepeatMonthlyNth,
+    taskRepeatMonthlyWeekday,
+    taskRepeatMonthlyRangeStart,
+    taskRepeatMonthlyRangeEnd
+  } = getRepeatEventRefs();
   if (taskRepeatMonthlyMode) {
     taskRepeatMonthlyMode.addEventListener("change", handleRepeatMonthlyModeChange);
     cleanupFns.push(() =>
@@ -453,6 +515,7 @@ function registerRepeatMonthlyHandlers() {
 
 function registerRepeatYearlyHandlers() {
   const cleanupFns = [];
+  const { taskRepeatYearlyRangeStart, taskRepeatYearlyRangeEnd } = getRepeatEventRefs();
   if (taskRepeatYearlyRangeStart) {
     taskRepeatYearlyRangeStart.addEventListener("input", handleRepeatYearlyRangeStartInput);
     cleanupFns.push(() =>
@@ -470,6 +533,13 @@ function registerRepeatYearlyHandlers() {
 
 function registerRepeatEndHandlers() {
   const cleanupFns = [];
+  const {
+    taskRepeatEndNever,
+    taskRepeatEndOn,
+    taskRepeatEndAfter,
+    taskRepeatEndDate,
+    taskRepeatEndCount
+  } = getRepeatEventRefs();
   if (taskRepeatEndNever) {
     taskRepeatEndNever.addEventListener("change", updateRepeatEnd);
     cleanupFns.push(() => taskRepeatEndNever.removeEventListener("change", updateRepeatEnd));
@@ -508,6 +578,7 @@ function registerRepeatStateHandlers() {
 
 function registerRepeatModalHandlers() {
   const cleanupFns = [];
+  const { repeatModalCloseBtns, repeatModalSaveBtn } = getRepeatEventRefs();
   repeatModalCloseBtns.forEach((btn) => {
     btn.addEventListener("click", handleRepeatModalCloseClick);
     cleanupFns.push(() => btn.removeEventListener("click", handleRepeatModalCloseClick));

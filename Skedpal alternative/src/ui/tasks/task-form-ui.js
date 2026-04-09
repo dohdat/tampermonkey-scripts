@@ -291,6 +291,10 @@ function setTaskFormSectionFields(sectionId = "", subsectionId = "") {
   if (taskSubsectionSelect) {taskSubsectionSelect.value = subsectionId || "";}
 }
 
+function hasExistingTaskFormId() {
+  return Boolean(document.getElementById("task-id")?.value?.trim());
+}
+
 function setTaskSubtaskScheduleMode(mode) {
   if (taskSubtaskScheduleWrap) {
     taskSubtaskScheduleWrap.classList.add("hidden");
@@ -305,15 +309,46 @@ function resolveSubsectionTemplate(sectionId, subsectionId) {
   return getSubsectionTemplate(sectionId, subsectionId);
 }
 
-export function startTaskInSection(sectionId = "", subsectionId = "") {
-  resetTaskFormMode();
-  repeatStore.repeatTarget = "task";
+function applyTaskFormSubsectionTemplate(
+  sectionId = "",
+  subsectionId = "",
+  options = {}
+) {
+  const {
+    preserveTitle = false,
+    preserveLink = false
+  } = options;
   const template = resolveSubsectionTemplate(sectionId, subsectionId);
   const templateSubtaskScheduleMode = normalizeSubtaskScheduleMode(template?.subtaskScheduleMode);
-  setTaskFormBasics(buildTemplateFormValues(template));
+  const values = buildTemplateFormValues(template);
+  if (preserveTitle) {
+    values.title = taskTitleInput?.value || values.title;
+  }
+  if (preserveLink) {
+    values.link = taskLinkInput?.value || values.link;
+  }
+  setTaskFormBasics(values);
   setTaskFormSectionFields(sectionId, subsectionId);
   renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], template?.timeMapIds || []);
   setTaskSubtaskScheduleMode(templateSubtaskScheduleMode);
+}
+
+export function syncTaskFormWithSelectedSubsection() {
+  if (state.taskFormMode?.type || hasExistingTaskFormId()) {return false;}
+  const sectionId = taskSectionSelect?.value || "";
+  const subsectionId = taskSubsectionSelect?.value || "";
+  if (!sectionId || !subsectionId) {return false;}
+  applyTaskFormSubsectionTemplate(sectionId, subsectionId, {
+    preserveTitle: true,
+    preserveLink: true
+  });
+  return true;
+}
+
+export function startTaskInSection(sectionId = "", subsectionId = "") {
+  resetTaskFormMode();
+  repeatStore.repeatTarget = "task";
+  applyTaskFormSubsectionTemplate(sectionId, subsectionId);
   openTaskForm();
   switchView("tasks");
 }
@@ -323,6 +358,7 @@ export function openNewTaskWithDefaults(options = {}) {
   const { title = "", link = "" } = options;
   resetTaskForm(false);
   setTaskFormBasics({ title, link });
+  syncTaskFormWithSelectedSubsection();
   openTaskForm();
   switchView("tasks");
 }

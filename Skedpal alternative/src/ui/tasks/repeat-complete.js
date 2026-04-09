@@ -17,9 +17,15 @@ import { getDateParts } from "../repeat-yearly.js";
 import { state } from "../state/page-state.js";
 import { findScheduledOccurrenceMatches } from "./occurrence-instance-matches.js";
 import { isOccurrenceWithinHorizon } from "./occurrence-horizon.js";
-
-const { repeatCompleteModal, repeatCompleteList, repeatCompleteEmpty } = domRefs;
 const REPEAT_COMPLETE_LOOKAHEAD_LIMIT = TEN;
+
+function getRepeatCompleteRefs() {
+  return {
+    repeatCompleteModal: domRefs.repeatCompleteModal,
+    repeatCompleteList: domRefs.repeatCompleteList,
+    repeatCompleteEmpty: domRefs.repeatCompleteEmpty
+  };
+}
 
 function formatMonthRange(start, end) {
   if (!start || !end) {return "";}
@@ -359,6 +365,7 @@ function buildCompletedSeparator({ label, count, isCollapsed, controlsId }) {
 }
 
 function appendOutOfRangeSection({ task, outOfRange }) {
+  const { repeatCompleteList } = getRepeatCompleteRefs();
   if (!outOfRange.length || !repeatCompleteList) {return;}
   const firstOut = outOfRange[0].date;
   const lastOut = outOfRange[outOfRange.length - 1].date;
@@ -388,6 +395,7 @@ function appendOutOfRangeSection({ task, outOfRange }) {
 }
 
 function appendCompletedSection({ task, completedEntries }) {
+  const { repeatCompleteList } = getRepeatCompleteRefs();
   if (!completedEntries.length || !repeatCompleteList) {return;}
   const limited = completedEntries.slice(0, REPEAT_COMPLETE_COMPLETED_LIMIT);
   const first = limited[limited.length - 1]?.date || limited[0]?.date;
@@ -412,6 +420,7 @@ function appendCompletedSection({ task, completedEntries }) {
 }
 
 export function closeRepeatCompleteModal() {
+  const { repeatCompleteModal } = getRepeatCompleteRefs();
   if (repeatCompleteModal) {
     repeatCompleteModal.classList.add("hidden");
     delete repeatCompleteModal.dataset.repeatCompleteTaskId;
@@ -420,6 +429,7 @@ export function closeRepeatCompleteModal() {
 }
 
 export function openRepeatCompleteModal(task) {
+  const { repeatCompleteModal, repeatCompleteList, repeatCompleteEmpty } = getRepeatCompleteRefs();
   if (!repeatCompleteModal || !repeatCompleteList) {return;}
   if (!task?.id) {return;}
   repeatCompleteModal.dataset.repeatCompleteTaskId = task.id;
@@ -464,6 +474,7 @@ export function openRepeatCompleteModal(task) {
 }
 
 export function refreshOpenRepeatCompleteModal() {
+  const { repeatCompleteModal } = getRepeatCompleteRefs();
   if (!repeatCompleteModal || repeatCompleteModal.classList.contains("hidden")) {return;}
   const taskId = repeatCompleteModal.dataset.repeatCompleteTaskId || "";
   if (!taskId) {return;}

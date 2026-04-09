@@ -79,6 +79,7 @@ function buildCompletedIsoList(baseDate, count) {
 describe("repeat complete modal", () => {
   let openRepeatCompleteModal = null;
   let closeRepeatCompleteModal = null;
+  let refreshOpenRepeatCompleteModal = null;
 
   before(async () => {
     global.document = {
@@ -92,6 +93,7 @@ describe("repeat complete modal", () => {
     const module = await import("../src/ui/tasks/repeat-complete.js");
     openRepeatCompleteModal = module.openRepeatCompleteModal;
     closeRepeatCompleteModal = module.closeRepeatCompleteModal;
+    refreshOpenRepeatCompleteModal = module.refreshOpenRepeatCompleteModal;
   });
 
   beforeEach(() => {
@@ -717,6 +719,44 @@ describe("repeat complete modal", () => {
     } finally {
       global.Date = OriginalDate;
     }
+  });
+
+  it("returns early when refreshing a hidden repeat-complete modal", () => {
+    domRefs.repeatCompleteModal.className = "hidden";
+    assert.doesNotThrow(() => refreshOpenRepeatCompleteModal());
+  });
+
+  it("returns early when refreshing without a stored task id", () => {
+    domRefs.repeatCompleteModal.className = "";
+    delete domRefs.repeatCompleteModal.dataset.repeatCompleteTaskId;
+    assert.doesNotThrow(() => refreshOpenRepeatCompleteModal());
+  });
+
+  it("closes the repeat-complete modal when the stored task no longer exists", () => {
+    domRefs.repeatCompleteModal.className = "";
+    domRefs.repeatCompleteModal.dataset.repeatCompleteTaskId = "missing-task";
+    state.tasksCache = [];
+
+    refreshOpenRepeatCompleteModal();
+
+    assert.ok(domRefs.repeatCompleteModal.className.includes("hidden"));
+  });
+
+  it("refreshes the repeat-complete modal when the stored task still exists", () => {
+    const task = {
+      id: "task-refresh",
+      title: "Refresh modal",
+      startFrom: new Date(2026, 0, 5, 8, 0, 0, 0),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      completedOccurrences: []
+    };
+    state.tasksCache = [task];
+    domRefs.repeatCompleteModal.className = "";
+    domRefs.repeatCompleteModal.dataset.repeatCompleteTaskId = task.id;
+
+    refreshOpenRepeatCompleteModal();
+
+    assert.strictEqual(domRefs.repeatCompleteModal.dataset.repeatCompleteTaskId, task.id);
   });
 
 });

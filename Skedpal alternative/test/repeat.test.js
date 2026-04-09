@@ -963,6 +963,13 @@ describe("repeat utils", () => {
     assert.ok(customOpt);
   });
 
+  it("syncs subsection labels for saved non-custom repeats", () => {
+    repeatStore.subsectionRepeatSelection = { type: "none" };
+    syncSubsectionRepeatLabel();
+    const customOpt = domRefs.subsectionTaskRepeatSelect.querySelector('option[value="custom"]');
+    assert.strictEqual(customOpt.textContent, "Saved pattern");
+  });
+
   it("uses yearly range end dates when setting repeats", () => {
     setRepeatFromSelection({
       type: "custom",
@@ -973,6 +980,18 @@ describe("repeat utils", () => {
     });
     assert.strictEqual(repeatStore.repeatState.yearlyMonth, 3);
     assert.strictEqual(repeatStore.repeatState.yearlyDay, 14);
+  });
+
+  it("defaults repeat target when none is provided", () => {
+    repeatStore.repeatTarget = "";
+    setRepeatFromSelection({
+      type: "custom",
+      unit: "week",
+      interval: 1,
+      weeklyDays: [1],
+      end: { type: "never" }
+    });
+    assert.strictEqual(repeatStore.lastRepeatSelection.type, "custom");
   });
 
   it("syncs repeat end controls when dates are set", () => {
@@ -987,6 +1006,36 @@ describe("repeat utils", () => {
     assert.strictEqual(domRefs.taskRepeatEndCount.value, 2);
   });
 
+  it("omits UNTIL when the repeat end date is invalid", () => {
+    repeatStore.repeatState = {
+      unit: "week",
+      interval: 1,
+      weeklyDays: [1],
+      end: { type: "on", date: "bad-date" }
+    };
+    const built = buildRepeatFromState();
+    assert.strictEqual(built.rrule, "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO");
+  });
+
+  it("does not include dayMode for non-daily repeats", () => {
+    repeatStore.repeatState = {
+      unit: "week",
+      interval: 2,
+      weeklyDays: [1],
+      end: { type: "never" }
+    };
+    const built = buildRepeatFromState();
+    assert.strictEqual(Object.prototype.hasOwnProperty.call(built, "dayMode"), false);
+  });
+
+  it("returns a noop cleanup when the deadline input is missing", () => {
+    const originalDeadlineInput = domRefs.taskDeadlineInput;
+    domRefs.taskDeadlineInput = null;
+    const cleanup = enableDeadlinePicker();
+    assert.doesNotThrow(() => cleanup());
+    domRefs.taskDeadlineInput = originalDeadlineInput;
+  });
+
   it("handles showPicker errors without crashing", () => {
     let throws = 0;
     domRefs.taskDeadlineInput.showPicker = () => {
@@ -997,5 +1046,21 @@ describe("repeat utils", () => {
     assert.doesNotThrow(() => domRefs.taskDeadlineInput._handlers.click({ isTrusted: true }));
     assert.strictEqual(throws, 1);
     cleanup();
+  });
+
+  it("handles repeat modal task actions when the task repeat select is missing", () => {
+    const originalTaskRepeatSelect = domRefs.taskRepeatSelect;
+    domRefs.taskRepeatSelect = null;
+    const cleanup = registerRepeatEventHandlers();
+
+    repeatStore.repeatTarget = "task";
+    repeatStore.repeatSelectionBeforeModal = { type: "none" };
+    assert.doesNotThrow(() => domRefs.repeatModalCloseBtns[0]._handlers.click());
+
+    repeatStore.repeatTarget = "task";
+    assert.doesNotThrow(() => domRefs.repeatModalSaveBtn._handlers.click());
+
+    cleanup();
+    domRefs.taskRepeatSelect = originalTaskRepeatSelect;
   });
 });

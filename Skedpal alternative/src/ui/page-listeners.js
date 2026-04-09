@@ -30,6 +30,7 @@ import {
   closeSubsectionModal,
   handleSubsectionFormSubmit
 } from "./sections.js";
+import { syncTaskFormWithSelectedSubsection } from "./tasks/task-form-ui.js";
 import { handleSectionInputKeydown, handleSectionListClick } from "./section-inputs.js";
 import {
   updateFavoriteOrder,
@@ -72,6 +73,7 @@ const {
   sectionInput,
   sectionList,
   taskSectionSelect,
+  taskSubsectionSelect,
   navButtons,
   settingsToggleBtn,
   sidebarFavorites,
@@ -114,6 +116,11 @@ function handleSectionFormToggleClick() {
 
 function handleTaskSectionSelectChange() {
   renderTaskSubsectionOptions();
+  syncTaskFormWithSelectedSubsection();
+}
+
+function handleTaskSubsectionSelectChange() {
+  syncTaskFormWithSelectedSubsection();
 }
 
 function handleNavButtonClick(event) {
@@ -404,6 +411,12 @@ function registerSectionHandlers() {
     taskSectionSelect.addEventListener("change", handleTaskSectionSelectChange);
     cleanupFns.push(() =>
       taskSectionSelect.removeEventListener("change", handleTaskSectionSelectChange)
+    );
+  }
+  if (taskSubsectionSelect) {
+    taskSubsectionSelect.addEventListener("change", handleTaskSubsectionSelectChange);
+    cleanupFns.push(() =>
+      taskSubsectionSelect.removeEventListener("change", handleTaskSubsectionSelectChange)
     );
   }
   return () => {

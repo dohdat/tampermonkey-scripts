@@ -410,6 +410,25 @@ describe("sections ui", () => {
     assert.strictEqual(button.innerHTML.includes(">0<"), false);
   });
 
+  it("renders favorite subsections only when they have visible tasks", () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
+    ];
+    state.settingsCache.subsections = {
+      s1: [
+        { id: "sub1", name: "Deep", favorite: true, favoriteOrder: 1 },
+        { id: "sub2", name: "Empty", favorite: true, favoriteOrder: 2 }
+      ]
+    };
+    state.tasksCache = [{ id: "t1", section: "s1", subsection: "sub1", completed: false }];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    assert.ok(findByDataset(sidebar, "favKey", "subsection:s1:sub1"));
+    assert.strictEqual(findByDataset(sidebar, "favKey", "subsection:s1:sub2"), null);
+  });
+
   it("counts only parent tasks in favorite badges", () => {
     state.settingsCache.sections = [
       { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
@@ -439,6 +458,7 @@ describe("sections ui", () => {
       ]
     };
     state.settingsCache.favoriteSubsectionExpanded = { sub1: false };
+    state.tasksCache = [{ id: "t1", section: "s1", subsection: "sub2", completed: false }];
 
     favoritesModule.renderFavoriteShortcuts();
 
@@ -470,8 +490,8 @@ describe("sections ui", () => {
 
   it("auto-expands the most used favorites group", () => {
     state.settingsCache.sections = [
-      { id: "s1", name: "Work", favorite: true, favoriteOrder: 2 },
-      { id: "s2", name: "Personal", favorite: true, favoriteOrder: 1 }
+      { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 },
+      { id: "s2", name: "Personal", favorite: true, favoriteOrder: 2 }
     ];
     state.settingsCache.subsections = {
       s1: [],
@@ -891,6 +911,17 @@ describe("sections ui", () => {
     assert.strictEqual(state.settingsCache.favoriteSubsectionExpanded.sub1, true);
   });
 
+  it("ignores favorite expansion toggles without ids", async () => {
+    state.settingsCache.favoriteGroupExpanded = { s1: true };
+    state.settingsCache.favoriteSubsectionExpanded = { sub1: true };
+
+    await favoritesModule.toggleFavoriteGroup("");
+    await favoritesModule.toggleFavoriteSubsection("");
+
+    assert.deepStrictEqual(state.settingsCache.favoriteGroupExpanded, { s1: true });
+    assert.deepStrictEqual(state.settingsCache.favoriteSubsectionExpanded, { sub1: true });
+  });
+
   it("returns subsection templates when available", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.settingsCache.subsections = {
@@ -984,7 +1015,10 @@ describe("sections ui", () => {
       ],
       s2: []
     };
-    state.tasksCache = [];
+    state.tasksCache = [
+      { id: "t1", section: "s1", subsection: "sub-b", completed: false },
+      { id: "t2", section: "s1", subsection: "sub-a", completed: false }
+    ];
 
     favoritesModule.renderFavoriteShortcuts();
 

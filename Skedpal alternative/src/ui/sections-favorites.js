@@ -28,6 +28,7 @@ function getFavoriteGroups() {
   const favoriteSubsections = Object.entries(subsectionMap).flatMap(([sectionId, list]) =>
     (list || [])
       .filter((s) => s.favorite)
+      .filter((s) => hasVisibleTasksForFavoriteSubsection(sectionId, s.id, state.tasksCache || []))
       .map((s) => ({ ...s, sectionId, parentId: s.parentId || "" }))
   );
   if (!favoriteSections.length && !favoriteSubsections.length) {
@@ -158,6 +159,19 @@ function getTaskCountForFavorite(item, tasks) {
     ).length;
   }
   return visibleTasks.filter((task) => task.section === item.sectionId).length;
+}
+
+function hasVisibleTasksForFavoriteSubsection(sectionId, subsectionId, tasks) {
+  return (
+    getTaskCountForFavorite(
+      {
+        type: "subsection",
+        sectionId: sectionId || "",
+        subsectionId: subsectionId || ""
+      },
+      tasks
+    ) > 0
+  );
 }
 
 function buildFavoriteButton(item, options = {}) {

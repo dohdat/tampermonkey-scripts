@@ -82,6 +82,7 @@ import {
   openTemplateSubtaskEditor
 } from "./task-form-ui.js";
 import { closeRepeatCompleteModal } from "./repeat-complete.js";
+import { setRescheduleButtonsLoading } from "./reschedule-ui.js";
 
 const {
   taskTimeMapOptions,
@@ -517,10 +518,7 @@ export async function updateScheduleSummary() {
 }
 
 export async function handleReschedule() {
-  rescheduleButtons.forEach((btn) => {
-    btn.disabled = true;
-    btn.classList.add("opacity-60", "cursor-not-allowed");
-  });
+  setRescheduleButtonsLoading(rescheduleButtons, true);
   if (scheduleStatus) {
     scheduleStatus.textContent = "Scheduling...";
   }
@@ -553,10 +551,7 @@ export async function handleReschedule() {
       scheduleStatus.textContent = `Error: ${error.message}`;
     }
   } finally {
-    rescheduleButtons.forEach((btn) => {
-      btn.disabled = false;
-      btn.classList.remove("opacity-60", "cursor-not-allowed");
-    });
+    setRescheduleButtonsLoading(rescheduleButtons, false);
     await Promise.all([loadTasks(), updateScheduleSummary()]);
   }
 }

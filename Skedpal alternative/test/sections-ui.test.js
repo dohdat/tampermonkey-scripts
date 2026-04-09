@@ -137,6 +137,7 @@ const elementIds = [
   "subsection-name",
   "subsection-task-title",
   "subsection-task-link",
+  "subsection-task-template",
   "subsection-task-duration",
   "subsection-task-min-block",
   "subsection-task-priority",
@@ -164,6 +165,7 @@ const elementIds = [
 const elementMap = new Map(elementIds.map((id) => [id, new FakeElement("div")]));
 elementMap.set("task-section", new FakeElement("select"));
 elementMap.set("task-subsection", new FakeElement("select"));
+elementMap.set("subsection-task-template", new FakeElement("select"));
 elementMap.set("task-priority", new FakeElement("select"));
 elementMap.set("task-subtask-schedule", new FakeElement("select"));
 elementMap.set("task-template-select", new FakeElement("select"));
@@ -204,6 +206,7 @@ function installDomStubs() {
     dispatchEvent: () => {},
     scrollTo: () => {}
   };
+  global.requestAnimationFrame = (cb) => cb();
   global.confirm = () => true;
   global.alert = () => {};
   global.prompt = () => "";
@@ -231,6 +234,7 @@ function wireDomRefs() {
   domRefs.subsectionNameInput = elementMap.get("subsection-name");
   domRefs.subsectionTaskTitleInput = elementMap.get("subsection-task-title");
   domRefs.subsectionTaskLinkInput = elementMap.get("subsection-task-link");
+  domRefs.subsectionTaskTemplateSelect = elementMap.get("subsection-task-template");
   domRefs.subsectionTaskDurationInput = elementMap.get("subsection-task-duration");
   domRefs.subsectionTaskMinBlockInput = elementMap.get("subsection-task-min-block");
   domRefs.subsectionTaskPriorityInput = elementMap.get("subsection-task-priority");
@@ -619,6 +623,7 @@ describe("sections ui", () => {
 
   it("inherits parent subsection template when adding a child", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.taskTemplatesCache = [{ id: "tpl-1", title: "Bugfix Template" }];
     state.settingsCache.subsections = {
       s1: [
         {
@@ -627,6 +632,7 @@ describe("sections ui", () => {
           template: {
             title: "Template task",
             link: "https://example.com",
+            taskTemplateId: "tpl-1",
             durationMin: 45,
             minBlockMin: 60,
             priority: 1,
@@ -645,6 +651,7 @@ describe("sections ui", () => {
 
     assert.strictEqual(domRefs.subsectionTaskTitleInput.value, "Template task");
     assert.strictEqual(domRefs.subsectionTaskLinkInput.value, "https://example.com");
+    assert.strictEqual(domRefs.subsectionTaskTemplateSelect.value, "tpl-1");
     assert.strictEqual(domRefs.subsectionTaskDurationInput.value, 45);
     assert.strictEqual(domRefs.subsectionTaskMinBlockInput.value, 60);
     assert.strictEqual(domRefs.subsectionTaskPriorityInput.value, "1");
@@ -829,16 +836,19 @@ describe("sections ui", () => {
 
   it("saves edits when submitting an existing subsection form", async () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.taskTemplatesCache = [{ id: "tpl-1", title: "Default Template" }];
     state.settingsCache.subsections = {
       s1: [{ id: "sub1", name: "Deep", parentId: "" }]
     };
     sectionsModule.openSubsectionModal("s1", "", "sub1");
 
     domRefs.subsectionNameInput.value = "Deep Work";
+    domRefs.subsectionTaskTemplateSelect.value = "tpl-1";
 
     await sectionsModule.handleSubsectionFormSubmit();
 
     assert.strictEqual(state.settingsCache.subsections.s1[0].name, "Deep Work");
+    assert.strictEqual(state.settingsCache.subsections.s1[0].template.taskTemplateId, "tpl-1");
   });
 
   it("adds a new subsection when the form is not editing", async () => {
@@ -936,6 +946,7 @@ describe("sections ui", () => {
 
   it("syncs new task form values from the selected subsection template", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.taskTemplatesCache = [{ id: "tpl-1", title: "Planning Template" }];
     state.settingsCache.subsections = {
       s1: [
         {
@@ -944,6 +955,7 @@ describe("sections ui", () => {
           template: {
             title: "Template task",
             link: "https://example.com",
+            taskTemplateId: "tpl-1",
             durationMin: 45,
             minBlockMin: 30,
             priority: 2,
@@ -975,6 +987,7 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-deadline").value, "2026-01-10");
     assert.strictEqual(elementMap.get("task-start-from").value, "2026-01-05");
     assert.strictEqual(elementMap.get("task-subtask-schedule").value, "sequential");
+    assert.strictEqual(elementMap.get("task-template-select").value, "tpl-1");
   });
 
   it("does not sync subsection template values while editing an existing task", () => {

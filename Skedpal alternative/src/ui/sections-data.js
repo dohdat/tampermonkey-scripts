@@ -35,6 +35,7 @@ export function getSubsectionsFor(sectionId) {
     const template = {
       title: "",
       link: "",
+      taskTemplateId: "",
       durationMin: DEFAULT_TASK_DURATION_MIN,
       minBlockMin: DEFAULT_TASK_MIN_BLOCK_MIN,
       priority: DEFAULT_TASK_PRIORITY,

@@ -5,7 +5,7 @@ import {
   parseClipboardTaskTitles,
   buildQuickAddTaskPayloadsFromTitles
 } from "./task-add-row.js";
-import { saveTask } from "../../data/db.js";
+import { saveQuickAddTaskWithTemplate } from "./task-quick-add-template.js";
 import { state } from "../state/page-state.js";
 
 async function handleSubsectionInputSubmit(input) {
@@ -90,7 +90,11 @@ export async function handleTaskListInputPaste(event) {
   });
   if (!payloads.length) {return;}
   event.preventDefault();
-  await Promise.all(payloads.map((payload) => saveTask(payload)));
+  let taskSnapshot = Array.isArray(state.tasksCache) ? [...state.tasksCache] : [];
+  for (const payload of payloads) {
+    const createdTasks = await saveQuickAddTaskWithTemplate(payload, taskSnapshot);
+    taskSnapshot = [...taskSnapshot, ...createdTasks];
+  }
   collapseAddTaskRowForInput(input);
   window.dispatchEvent(new Event("skedpal:tasks-updated"));
 }

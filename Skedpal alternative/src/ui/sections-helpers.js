@@ -12,6 +12,7 @@ import { repeatStore } from "./repeat.js";
 export const DEFAULT_SUBSECTION_TEMPLATE = {
   title: "",
   link: "",
+  taskTemplateId: "",
   durationMin: DEFAULT_TASK_DURATION_MIN,
   minBlockMin: DEFAULT_TASK_MIN_BLOCK_MIN,
   priority: DEFAULT_TASK_PRIORITY,

@@ -15,7 +15,6 @@ import {
   plusIconSvg,
   sparklesIconSvg
 } from "../constants.js";
-import { saveTask } from "../../data/db.js";
 import { state } from "../state/page-state.js";
 import { getSubsectionTemplate } from "../sections.js";
 import {
@@ -23,6 +22,7 @@ import {
   restoreTitleInputSnapshot,
   showTaskTitleGrammarUndoBanner
 } from "./task-title-grammar-undo.js";
+import { saveQuickAddTaskWithTemplate } from "./task-quick-add-template.js";
 import { maybeAutoSortSubsectionOnAdd } from "./task-auto-sort.js";
 import { fixTaskTitleGrammar } from "./task-ai.js";
 import {
@@ -182,6 +182,7 @@ function resolveTemplateStartFrom(template) {
 function resolveTemplateLink(template) {
   return template?.link || "";
 }
+
 function resolveQuickAddDefaults(resolvedTemplate, settings) {
   return {
     durationMin: resolveNumber(
@@ -445,7 +446,7 @@ export async function handleAddTaskInputSubmit(input) {
     parentTask,
     titleLiterals: literals
   });
-  await saveTask(payload);
+  await saveQuickAddTaskWithTemplate(payload, state.tasksCache);
   await maybeAutoSortSubsectionOnAdd(payload.section, payload.subsection);
   collapseAddTaskRowForInput(input);
   window.dispatchEvent(new Event("skedpal:tasks-updated"));

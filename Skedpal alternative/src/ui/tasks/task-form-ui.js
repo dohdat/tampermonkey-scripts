@@ -162,6 +162,13 @@ function resetTaskTemplateSelect() {
   }
 }
 
+function setTaskTemplateSelection(templateId = "") {
+  if (!taskTemplateSelect) {return;}
+  const availableTemplates = Array.isArray(state.taskTemplatesCache) ? state.taskTemplatesCache : [];
+  const hasTemplate = availableTemplates.some((template) => template?.id === templateId);
+  taskTemplateSelect.value = hasTemplate ? templateId : "";
+}
+
 function setTaskFormSectionsVisible(visible) {
   if (taskSectionField) {taskSectionField.classList.toggle("hidden", !visible);}
   if (taskSubsectionField) {taskSubsectionField.classList.toggle("hidden", !visible);}
@@ -331,6 +338,7 @@ function applyTaskFormSubsectionTemplate(
   setTaskFormSectionFields(sectionId, subsectionId);
   renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], template?.timeMapIds || []);
   setTaskSubtaskScheduleMode(templateSubtaskScheduleMode);
+  setTaskTemplateSelection(template?.taskTemplateId || "");
 }
 
 export function syncTaskFormWithSelectedSubsection() {

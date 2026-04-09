@@ -252,6 +252,7 @@ export const domRefs = {
   subsectionNameInput: document.getElementById("subsection-name"),
   subsectionTaskTitleInput: document.getElementById("subsection-task-title"),
   subsectionTaskLinkInput: document.getElementById("subsection-task-link"),
+  subsectionTaskTemplateSelect: document.getElementById("subsection-task-template"),
   subsectionTaskDurationInput: document.getElementById("subsection-task-duration"),
   subsectionTaskMinBlockInput: document.getElementById("subsection-task-min-block"),
   subsectionTaskPriorityInput: document.getElementById("subsection-task-priority"),

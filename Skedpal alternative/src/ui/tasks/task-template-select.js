@@ -51,17 +51,42 @@ function buildTemplateOption(template) {
   return option;
 }
 
-function renderTemplateSelect(select, templates) {
+export function renderTaskTemplateSelect(
+  select,
+  templates,
+  {
+    placeholderText = "Choose a template...",
+    emptyText = "No templates available",
+    placeholderTestId = "task-template-select-placeholder",
+    emptyTestId = "task-template-select-empty",
+    optionTestId = "task-template-select-option",
+    selectedValue = ""
+  } = {}
+) {
+  if (!select) {return;}
   select.innerHTML = "";
-  select.appendChild(buildPlaceholderOption());
-  if (!templates.length) {
-    select.appendChild(buildEmptyOption());
+  const placeholder = buildPlaceholderOption();
+  placeholder.textContent = placeholderText;
+  placeholder.setAttribute("data-test-skedpal", placeholderTestId);
+  select.appendChild(placeholder);
+  const safeTemplates = Array.isArray(templates) ? templates : [];
+  if (!safeTemplates.length) {
+    const empty = buildEmptyOption();
+    empty.textContent = emptyText;
+    empty.setAttribute("data-test-skedpal", emptyTestId);
+    select.appendChild(empty);
+    select.value = "";
     return;
   }
-  sortTemplates(templates).forEach((template) => {
-    select.appendChild(buildTemplateOption(template));
+  sortTemplates(safeTemplates).forEach((template) => {
+    const option = buildTemplateOption(template);
+    option.setAttribute("data-test-skedpal", optionTestId);
+    select.appendChild(option);
   });
-  select.value = "";
+  select.value = selectedValue || "";
+  if (select.value !== (selectedValue || "")) {
+    select.value = "";
+  }
 }
 
 export function initTaskTemplateSelect() {
@@ -69,10 +94,10 @@ export function initTaskTemplateSelect() {
   if (!select) {return () => {};}
 
   const handleTemplatesUpdated = () => {
-    renderTemplateSelect(select, state.taskTemplatesCache || []);
+    renderTaskTemplateSelect(select, state.taskTemplatesCache || []);
   };
   const handleTemplatesLoaded = () => {
-    renderTemplateSelect(select, state.taskTemplatesCache || []);
+    renderTaskTemplateSelect(select, state.taskTemplatesCache || []);
   };
 
   const handleChange = () => {
@@ -81,7 +106,7 @@ export function initTaskTemplateSelect() {
     }
   };
 
-  renderTemplateSelect(select, state.taskTemplatesCache || []);
+  renderTaskTemplateSelect(select, state.taskTemplatesCache || []);
   select.addEventListener("change", handleChange);
   window.addEventListener("skedpal:templates-updated", handleTemplatesUpdated);
   window.addEventListener("skedpal:templates-loaded", handleTemplatesLoaded);

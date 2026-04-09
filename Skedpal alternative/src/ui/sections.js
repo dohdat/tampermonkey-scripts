@@ -19,6 +19,7 @@ import { repeatStore, setRepeatFromSelection, syncSubsectionRepeatLabel } from "
 import { renderTimeMapOptions, collectSelectedValues } from "./time-maps.js";
 import { renderFavoriteShortcuts } from "./sections-favorites.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
+import { renderTaskTemplateSelect } from "./tasks/task-template-select.js";
 import {
   DEFAULT_SUBSECTION_TEMPLATE,
   formatTemplateDate,
@@ -39,6 +40,7 @@ const {
   subsectionNameInput,
   subsectionTaskTitleInput,
   subsectionTaskLinkInput,
+  subsectionTaskTemplateSelect,
   subsectionTaskDurationInput,
   subsectionTaskMinBlockInput,
   subsectionTaskPriorityInput,
@@ -207,11 +209,23 @@ export function getSubsectionTemplate(sectionId, subsectionId) {
   return sub?.template || null;
 }
 
+function renderSubsectionTaskTemplateOptions(selectedTemplateId = "") {
+  renderTaskTemplateSelect(subsectionTaskTemplateSelect, state.taskTemplatesCache || [], {
+    placeholderText: "No default template",
+    emptyText: "No templates available",
+    placeholderTestId: "subsection-task-template-placeholder",
+    emptyTestId: "subsection-task-template-empty",
+    optionTestId: "subsection-task-template-option",
+    selectedValue: selectedTemplateId
+  });
+}
+
 function buildSubsectionTemplateFromInputs() {
   const repeat = resolveSubsectionRepeatSelection();
   return {
     title: getInputValue(subsectionTaskTitleInput, ""),
     link: getInputValue(subsectionTaskLinkInput, ""),
+    taskTemplateId: getInputValue(subsectionTaskTemplateSelect, ""),
     durationMin: getNumberInputValue(subsectionTaskDurationInput, DEFAULT_TASK_DURATION_MIN),
     minBlockMin: getNumberInputValue(subsectionTaskMinBlockInput, DEFAULT_TASK_MIN_BLOCK_MIN),
     priority: getNumberInputValue(subsectionTaskPriorityInput, DEFAULT_TASK_PRIORITY),
@@ -230,22 +244,30 @@ function resolveSubsectionTemplate(existing) {
   };
 }
 
-function applySubsectionTemplate(template) {
+function applySubsectionRepeatTemplate(template) {
+  const repeat = template.repeat || { ...DEFAULT_TASK_REPEAT };
+  setInputValue(subsectionTaskRepeatSelect, repeat.type === "custom" ? "custom" : TASK_REPEAT_NONE);
+  setRepeatFromSelection(repeat, "subsection");
+  syncSubsectionRepeatLabel();
+}
+
+function applySubsectionSchedulingTemplate(template) {
+  if (!subsectionTaskSubtaskScheduleSelect) {return;}
+  subsectionTaskSubtaskScheduleSelect.value = normalizeSubtaskScheduleMode(template.subtaskScheduleMode);
+}
+
+function applySubsectionTemplateFields(template) {
   setInputValue(subsectionTaskTitleInput, template.title || "");
   setInputValue(subsectionTaskLinkInput, template.link || "");
+  renderSubsectionTaskTemplateOptions(template.taskTemplateId || "");
   setInputValue(subsectionTaskDurationInput, template.durationMin || DEFAULT_TASK_DURATION_MIN);
   setInputValue(subsectionTaskMinBlockInput, template.minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
   setInputValue(subsectionTaskPriorityInput, String(template.priority || DEFAULT_TASK_PRIORITY));
   applyPrioritySelectColor(subsectionTaskPriorityInput);
   setInputValue(subsectionTaskDeadlineInput, formatTemplateDate(template.deadline));
   setInputValue(subsectionTaskStartFromInput, formatTemplateDate(template.startFrom));
-  const repeat = template.repeat || { ...DEFAULT_TASK_REPEAT };
-  setInputValue(subsectionTaskRepeatSelect, repeat.type === "custom" ? "custom" : TASK_REPEAT_NONE);
-  setRepeatFromSelection(repeat, "subsection");
-  syncSubsectionRepeatLabel();
-  if (subsectionTaskSubtaskScheduleSelect) {
-    subsectionTaskSubtaskScheduleSelect.value = normalizeSubtaskScheduleMode(template.subtaskScheduleMode);
-  }
+  applySubsectionRepeatTemplate(template);
+  applySubsectionSchedulingTemplate(template);
   renderTimeMapOptions(subsectionTimeMapOptions, template.timeMapIds || [], state.tasksTimeMapsCache);
 }
 
@@ -305,7 +327,7 @@ export function openSubsectionModal(sectionId, parentId = "", existingSubsection
   subsectionParentIdInput.value = parentId || existing?.parentId || "";
   subsectionNameInput.value = existing?.name || "";
   const template = resolveSubsectionTemplate(existing || parent);
-  applySubsectionTemplate(template);
+  applySubsectionTemplateFields(template);
   subsectionFormWrap.classList.remove("hidden");
   focusSubsectionNameInput();
 }

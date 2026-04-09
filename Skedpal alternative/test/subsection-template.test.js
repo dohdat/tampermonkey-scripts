@@ -59,6 +59,21 @@ describe("subsection templates", () => {
     assert.strictEqual(result[0].template.subtaskScheduleMode, "sequential");
   });
 
+  it("defaults and preserves subsection task template ids", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      subsections: {
+        s1: [
+          { id: "sub1", name: "Subsection" },
+          { id: "sub2", name: "Templated", template: { taskTemplateId: "tpl-1" } }
+        ]
+      }
+    };
+    const result = getSubsectionsFor("s1");
+    assert.strictEqual(result[0].template.taskTemplateId, "");
+    assert.strictEqual(result[1].template.taskTemplateId, "tpl-1");
+  });
+
   it("falls back to name-keyed subsections when id key is missing", () => {
     state.settingsCache = {
       ...state.settingsCache,

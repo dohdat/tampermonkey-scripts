@@ -1,5 +1,9 @@
 import assert from "assert";
+import "fake-indexeddb/auto.js";
 import { describe, it } from "mocha";
+import { beforeEach } from "mocha";
+import { DB_NAME } from "../src/constants.js";
+import { getAllTasks } from "../src/data/db.js";
 import {
   DEFAULT_TASK_DURATION_MIN,
   DEFAULT_TASK_MIN_BLOCK_MIN,
@@ -11,10 +15,28 @@ import {
   buildQuickAddTaskPayloadsFromTitles,
   parseClipboardTaskTitles
 } from "../src/ui/tasks/task-add-row.js";
+import {
+  buildQuickAddTemplateSubtasks,
+  saveQuickAddTaskWithTemplate
+} from "../src/ui/tasks/task-quick-add-template.js";
 import { parseLocalDateInput } from "../src/ui/utils.js";
 import { state } from "../src/ui/state/page-state.js";
 
+function clearDb(dbName) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(dbName);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => resolve();
+  });
+}
+
 describe("task add row helpers", () => {
+  beforeEach(async () => {
+    await clearDb(DB_NAME);
+    state.taskTemplatesCache = [];
+  });
+
   it("builds a quick-add payload with defaults and ordering", () => {
     const payload = buildQuickAddTaskPayload({
       id: "task-new",
@@ -126,6 +148,195 @@ describe("task add row helpers", () => {
     assert.deepStrictEqual(payload.timeMapIds, ["tm-template"]);
     assert.strictEqual(payload.deadline, parseLocalDateInput("2026-01-20"));
     state.settingsCache = previousSettings;
+  });
+
+  it("builds quick-add subtasks from a subsection default template", () => {
+    const previousSettings = state.settingsCache;
+    const previousTemplates = state.taskTemplatesCache;
+    state.settingsCache = {
+      ...state.settingsCache,
+      subsections: {
+        sectionX: [
+          {
+            id: "subX",
+            name: "Sub",
+            template: {
+              taskTemplateId: "tpl-1"
+            }
+          }
+        ]
+      }
+    };
+    state.taskTemplatesCache = [
+      {
+        id: "tpl-1",
+        title: "Parent template",
+        subtasks: [{ id: "tpl-sub-1", title: "Child template", durationMin: 15 }]
+      }
+    ];
+
+    const created = buildQuickAddTemplateSubtasks(
+      {
+        id: "task-parent",
+        title: "Parent task",
+        section: "sectionX",
+        subsection: "subX",
+        timeMapIds: ["tm-1"]
+      },
+      []
+    );
+
+    assert.strictEqual(created.length, 1);
+    assert.strictEqual(created[0].title, "Child template");
+    assert.strictEqual(created[0].subtaskParentId, "task-parent");
+    assert.strictEqual(created[0].section, "sectionX");
+    assert.strictEqual(created[0].subsection, "subX");
+    state.settingsCache = previousSettings;
+    state.taskTemplatesCache = previousTemplates;
+  });
+
+  it("returns no quick-add template subtasks when task location is missing", () => {
+    const created = buildQuickAddTemplateSubtasks({
+      id: "task-parent",
+      title: "Parent task",
+      section: "",
+      subsection: ""
+    });
+
+    assert.deepStrictEqual(created, []);
+  });
+
+  it("returns no quick-add template subtasks when the subsection template is unavailable", () => {
+    const previousSettings = state.settingsCache;
+    const previousTemplates = state.taskTemplatesCache;
+    state.settingsCache = {
+      ...state.settingsCache,
+      subsections: {
+        sectionX: [
+          {
+            id: "subX",
+            name: "Sub",
+            template: { taskTemplateId: "missing-template" }
+          }
+        ]
+      }
+    };
+    state.taskTemplatesCache = null;
+
+    const created = buildQuickAddTemplateSubtasks({
+      id: "task-parent",
+      title: "Parent task",
+      section: "sectionX",
+      subsection: "subX"
+    });
+
+    assert.deepStrictEqual(created, []);
+    state.settingsCache = previousSettings;
+    state.taskTemplatesCache = previousTemplates;
+  });
+
+  it("handles non-array task snapshots when building quick-add template subtasks", () => {
+    const previousSettings = state.settingsCache;
+    const previousTemplates = state.taskTemplatesCache;
+    state.settingsCache = {
+      ...state.settingsCache,
+      subsections: {
+        sectionX: [
+          {
+            id: "subX",
+            name: "Sub",
+            template: { taskTemplateId: "tpl-1" }
+          }
+        ]
+      }
+    };
+    state.taskTemplatesCache = [
+      {
+        id: "tpl-1",
+        title: "Parent template",
+        subtasks: [{ id: "tpl-sub-1", title: "Child template", durationMin: 15 }]
+      }
+    ];
+
+    const created = buildQuickAddTemplateSubtasks(
+      {
+        id: "task-parent",
+        title: "Parent task",
+        section: "sectionX",
+        subsection: "subX",
+        timeMapIds: ["tm-1"]
+      },
+      null
+    );
+
+    assert.strictEqual(created.length, 1);
+    assert.strictEqual(created[0].subtaskParentId, "task-parent");
+    state.settingsCache = previousSettings;
+    state.taskTemplatesCache = previousTemplates;
+  });
+
+  it("saves quick-add template subtasks when the subsection has a default template", async () => {
+    const previousSettings = state.settingsCache;
+    const previousTemplates = state.taskTemplatesCache;
+    state.settingsCache = {
+      ...state.settingsCache,
+      subsections: {
+        sectionX: [
+          {
+            id: "subX",
+            name: "Sub",
+            template: { taskTemplateId: "tpl-1" }
+          }
+        ]
+      }
+    };
+    state.taskTemplatesCache = [
+      {
+        id: "tpl-1",
+        title: "Parent template",
+        subtasks: [{ id: "tpl-sub-1", title: "Child template", durationMin: 15 }]
+      }
+    ];
+
+    const created = await saveQuickAddTaskWithTemplate(
+      {
+        id: "task-parent",
+        title: "Parent task",
+        section: "sectionX",
+        subsection: "subX",
+        timeMapIds: ["tm-1"]
+      },
+      []
+    );
+
+    const savedTasks = await getAllTasks();
+    assert.strictEqual(created.length, 2);
+    assert.ok(savedTasks.find((task) => task.id === "task-parent"));
+    assert.ok(savedTasks.find((task) => task.subtaskParentId === "task-parent"));
+    state.settingsCache = previousSettings;
+    state.taskTemplatesCache = previousTemplates;
+  });
+
+  it("returns only the parent when saving quick-add tasks without a default template", async () => {
+    const created = await saveQuickAddTaskWithTemplate(
+      {
+        id: "task-parent-no-template",
+        title: "Parent task",
+        section: "sectionX",
+        subsection: "subX",
+        timeMapIds: ["tm-1"]
+      },
+      []
+    );
+
+    const savedTasks = await getAllTasks();
+    assert.strictEqual(created.length, 1);
+    assert.strictEqual(savedTasks.filter((task) => task.id === "task-parent-no-template").length, 1);
+  });
+
+  it("returns an empty list when quick-add save is called without a task", async () => {
+    const created = await saveQuickAddTaskWithTemplate(null, []);
+    assert.deepStrictEqual(created, []);
   });
 
   it("builds payloads for parent tasks", () => {

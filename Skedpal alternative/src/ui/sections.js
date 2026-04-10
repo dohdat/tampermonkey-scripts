@@ -271,6 +271,10 @@ function cleanupSubsectionMinuteHelperListeners() { if (!subsectionMinuteHelperC
 
 function setupSubsectionMinuteHelperListeners() {
   cleanupSubsectionMinuteHelperListeners();
+  function syncSubsectionReminderDaysInput() {
+    if (!subsectionTaskReminderDaysInput?.value) {return;}
+    subsectionTaskReminderDaysInput.value = formatReminderDayValue(getReminderDayValues(subsectionTaskReminderDaysInput));
+  }
   const cleanupFns = [
     setupMinutesFieldControls({
       input: domRefs.subsectionTaskDurationInput,
@@ -283,6 +287,11 @@ function setupSubsectionMinuteHelperListeners() {
       decreaseBtn: domRefs.subsectionTaskMinBlockDecreaseBtn
     })
   ];
+  subsectionTaskReminderDaysInput?.addEventListener("blur", syncSubsectionReminderDaysInput);
+  subsectionTaskReminderDaysInput?.addEventListener("change", syncSubsectionReminderDaysInput);
+  cleanupFns.push(() => subsectionTaskReminderDaysInput?.removeEventListener("blur", syncSubsectionReminderDaysInput));
+  cleanupFns.push(() => subsectionTaskReminderDaysInput?.removeEventListener("change", syncSubsectionReminderDaysInput));
+  syncSubsectionReminderDaysInput();
   subsectionMinuteHelperCleanup = () => cleanupFns.forEach((cleanup) => cleanup());
 }
 

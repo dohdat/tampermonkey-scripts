@@ -660,7 +660,7 @@ describe("sections ui", () => {
     assert.strictEqual(domRefs.subsectionTaskPriorityInput.value, "1");
     assert.strictEqual(domRefs.subsectionTaskDeadlineInput.value, "2026-01-05");
     assert.strictEqual(domRefs.subsectionTaskStartFromInput.value, "2026-01-01");
-    assert.strictEqual(domRefs.subsectionTaskReminderDaysInput.value, "3");
+    assert.strictEqual(domRefs.subsectionTaskReminderDaysInput.value, "3 days");
     assert.strictEqual(domRefs.subsectionTaskSubtaskScheduleSelect.value, "sequential");
   });
 

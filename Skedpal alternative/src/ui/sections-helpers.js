@@ -54,14 +54,14 @@ export function getMinutesInputValue(input, fallback) {
 }
 
 export function getReminderDayValues(input) {
-  const value = Number(getInputValue(input, ""));
+  const value = Number(String(getInputValue(input, "")).trim().match(/^(\d+)/)?.[1] || "");
   return Number.isFinite(value) && value > 0 ? [value] : [];
 }
 
 export function formatReminderDayValue(reminderDays) {
   if (!Array.isArray(reminderDays) || !reminderDays.length) {return "";}
   const value = Number(reminderDays[0]);
-  return Number.isFinite(value) && value > 0 ? String(value) : "";
+  return Number.isFinite(value) && value > 0 ? `${value} day${value === 1 ? "" : "s"}` : "";
 }
 
 export function setInputValue(input, value) {

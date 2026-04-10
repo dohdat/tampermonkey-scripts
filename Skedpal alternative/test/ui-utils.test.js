@@ -4,6 +4,7 @@ import { setTimeout as realSetTimeout, clearTimeout as realClearTimeout } from "
 
 import {
   applyPrioritySelectColor,
+  buildOpenInNewTabIcon,
   buildInheritedSubtaskUpdate,
   getInheritedSubtaskFields,
   getCalendarSyncSettings,
@@ -110,6 +111,30 @@ describe("toggleClearButtonVisibility", () => {
   it("returns false when elements are missing", () => {
     const result = toggleClearButtonVisibility(null, null);
     assert.strictEqual(result, false);
+  });
+});
+
+describe("buildOpenInNewTabIcon", () => {
+  it("adds the shared hover hook class and test id", () => {
+    const originalDocument = global.document;
+    global.document = {
+      createElement: () => ({
+        className: "",
+        innerHTML: "",
+        attributes: {},
+        setAttribute(name, value) {
+          this.attributes[name] = value;
+        }
+      })
+    };
+
+    const icon = buildOpenInNewTabIcon("task-title-link-icon");
+
+    assert.ok(icon.className.includes("open-in-new-tab-icon"));
+    assert.strictEqual(icon.attributes["data-test-skedpal"], "task-title-link-icon");
+    assert.strictEqual(icon.attributes["aria-hidden"], "true");
+
+    global.document = originalDocument;
   });
 });
 

@@ -47,6 +47,8 @@ export const RESCHEDULE_BUTTON_LOADING_LABEL = "Rescheduling...";
 export const REPORT_TIMEMAP_ASSIGNED_PREVIEW_COUNT = THREE;
 export const REPORT_TIMEMAP_TASK_SEARCH_PLACEHOLDER = "Search tasks...";
 export const REPORT_TIMEMAP_SEARCH_DEBOUNCE_MS = 180;
+export const TIMEMAP_GROUP_REGULAR_LABEL = "Regular TimeMaps";
+export const TIMEMAP_GROUP_GOOGLE_CALENDAR_LABEL = "Google Calendar TimeMaps";
 export const REPORT_PRIORITY_RGB_VAR_BY_VALUE = {
   1: "--color-green-500-rgb",
   2: "--color-lime-400-rgb",

@@ -47,10 +47,16 @@ function buildExternalCalendarOption(calendar, selectedIds) {
   return label;
 }
 
-export function appendExternalCalendarOptions(container, selected = []) {
+export function getExternalCalendarOptionNodes(selected = []) {
   const calendars = resolveExternalCalendarOptions();
-  if (!calendars.length) {return;}
+  if (!calendars.length) {return [];}
   const selectedIds = new Set(Array.isArray(selected) ? selected : []);
+  return calendars.map((calendar) => buildExternalCalendarOption(calendar, selectedIds));
+}
+
+export function appendExternalCalendarOptions(container, selected = []) {
+  const optionNodes = getExternalCalendarOptionNodes(selected);
+  if (!optionNodes.length) {return;}
   const header = document.createElement("div");
   header.className = "mt-2";
   header.setAttribute("data-test-skedpal", "timemap-external-heading");
@@ -60,8 +66,8 @@ export function appendExternalCalendarOptions(container, selected = []) {
   headingLabel.setAttribute("data-test-skedpal", "timemap-external-heading-label");
   header.appendChild(headingLabel);
   container.appendChild(header);
-  calendars.forEach((calendar) => {
-    container.appendChild(buildExternalCalendarOption(calendar, selectedIds));
+  optionNodes.forEach((node) => {
+    container.appendChild(node);
   });
 }
 

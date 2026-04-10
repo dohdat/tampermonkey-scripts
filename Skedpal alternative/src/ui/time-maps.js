@@ -1,10 +1,18 @@
 import { getAllTasks, getAllTimeMaps, saveSettings, saveTask, saveTimeMap, deleteTimeMap } from "../data/db.js";
-import { dayOptions, domRefs, TIME_MAP_DEFAULT_END, TIME_MAP_DEFAULT_START } from "./constants.js";
+import {
+  dayOptions,
+  domRefs,
+  TIME_MAP_DEFAULT_END,
+  TIME_MAP_DEFAULT_START,
+  TIMEMAP_GROUP_GOOGLE_CALENDAR_LABEL,
+  TIMEMAP_GROUP_REGULAR_LABEL
+} from "./constants.js";
 import { isExternalCalendarTimeMapId, normalizeTimeMap, resolveTimeMapIdsAfterDelete, uuid } from "./utils.js";
 import { state } from "./state/page-state.js";
 import { themeColors } from "./theme.js";
 import { pickTimeMapColor } from "./time-map-colors.js";
-import { appendExternalCalendarOptions } from "./time-map-external-options.js";
+import { appendExternalCalendarOptions, getExternalCalendarOptionNodes } from "./time-map-external-options.js";
+import { buildTimeMapOptionLabel, buildTimeMapOptionSection } from "./time-map-option-groups.js";
 import { buildDefaultTimeMapRules, getDuplicatedRulesForAllDays, getTimeMapDayRowsList, sortTimeMapDayRows, syncTimeMapDaySelectOptions } from "./time-map-day-utils.js";
 import { createTimeBlock, minutesToTimeString, normalizeTimeRange, setupTimeMapTimelineInteractions, syncTimeMapTimelineHeader } from "./time-map-timeline.js";
 import { createTimeMapDayRow } from "./time-map-day-row.js";
@@ -226,34 +234,40 @@ export function renderTaskTimeMapOptions(
   }
   const selectedIds = new Set(Array.isArray(selected) ? selected : []);
   const hasExplicitSelection = Array.isArray(selected) && selected.length > 0;
-  timeMaps.forEach((tmRaw) => {
+  const regularOptionNodes = timeMaps.map((tmRaw) => {
     const tm = normalizeTimeMap(tmRaw);
     const id = `task-tm-${tm.id}`;
-    const label = document.createElement("label");
-    label.htmlFor = id;
-    label.className =
-      "flex items-center gap-2 rounded-lg border-slate-700 bg-slate-800/50 px-3 py-2 text-sm text-slate-100";
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.value = tm.id;
-    input.id = id;
-    input.checked = hasExplicitSelection ? selectedIds.has(tm.id) : tm.id === defaultTimeMapId;
-    input.className = "h-4 w-4 rounded border-slate-600 bg-slate-900 text-lime-400";
-    const text = document.createElement("span");
-    text.textContent = tm.name;
-    if (tm.color) {
-      text.style.color = tm.color;
-    }
-    const swatch = document.createElement("span");
-    swatch.className = "h-3 w-3 rounded-full border-slate-700";
-    swatch.style.backgroundColor = tm.color || themeColors.slate100;
-    swatch.style.borderColor = tm.color || themeColors.slate500;
-    label.appendChild(input);
-    label.appendChild(swatch);
-    label.appendChild(text);
-    taskTimeMapOptions.appendChild(label);
+    return buildTimeMapOptionLabel({
+      className: "flex items-center gap-2 rounded-lg border-slate-700 bg-slate-800/50 px-3 py-2 text-sm text-slate-100",
+      id,
+      checked: hasExplicitSelection ? selectedIds.has(tm.id) : tm.id === defaultTimeMapId,
+      value: tm.id,
+      name: tm.name,
+      color: tm.color,
+      testIdPrefix: "task-timemap"
+    });
   });
-  appendExternalCalendarOptions(taskTimeMapOptions, selected);
+  const externalOptionNodes = getExternalCalendarOptionNodes(selected);
+  if (!externalOptionNodes.length) {
+    regularOptionNodes.forEach((node) => {
+      taskTimeMapOptions.appendChild(node);
+    });
+    return;
+  }
+  taskTimeMapOptions.appendChild(
+    buildTimeMapOptionSection(
+      TIMEMAP_GROUP_REGULAR_LABEL,
+      "task-timemap-regular",
+      regularOptionNodes
+    )
+  );
+  taskTimeMapOptions.appendChild(
+    buildTimeMapOptionSection(
+      TIMEMAP_GROUP_GOOGLE_CALENDAR_LABEL,
+      "task-timemap-google-calendar",
+      externalOptionNodes
+    )
+  );
 }
 
 export function renderTimeMapOptions(
@@ -265,30 +279,38 @@ export function renderTimeMapOptions(
   container.innerHTML = "";
   const normalized = timeMaps.map(normalizeTimeMap);
   const selection = new Set(Array.isArray(selectedIds) ? selectedIds : []);
-  normalized.forEach((tm) => {
-    const label = document.createElement("label");
-    label.className =
-      "flex items-center gap-2 rounded-lg border-slate-800 bg-slate-950/80 px-3 py-2 text-xs text-slate-200";
-    label.setAttribute("data-test-skedpal", "timemap-option");
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.value = tm.id;
-    checkbox.checked = selection.has(tm.id);
-    checkbox.className = "h-4 w-4 rounded border-slate-700 bg-slate-900 text-lime-400";
-    checkbox.setAttribute("data-test-skedpal", "timemap-option-checkbox");
-    const colorDot = document.createElement("span");
-    colorDot.className = "h-3 w-3 rounded-full";
-    colorDot.setAttribute("data-test-skedpal", "timemap-option-color");
-    colorDot.style.backgroundColor = tm.color || themeColors.green500;
-    const name = document.createElement("span");
-    name.textContent = tm.name || "Unnamed TimeMap";
-    name.setAttribute("data-test-skedpal", "timemap-option-label");
-    label.appendChild(checkbox);
-    label.appendChild(colorDot);
-    label.appendChild(name);
-    container.appendChild(label);
+  const regularOptionNodes = normalized.map((tm) => {
+    const id = `tm-option-${tm.id}`;
+    return buildTimeMapOptionLabel({
+      className: "flex items-center gap-2 rounded-lg border-slate-800 bg-slate-950/80 px-3 py-2 text-xs text-slate-200",
+      id,
+      checked: selection.has(tm.id),
+      value: tm.id,
+      name: tm.name || "Unnamed TimeMap",
+      color: tm.color || themeColors.green500,
+      testIdPrefix: "timemap"
+    });
   });
-  appendExternalCalendarOptions(container, selectedIds);
+  const externalOptionNodes = getExternalCalendarOptionNodes(selectedIds);
+  if (!externalOptionNodes.length || !regularOptionNodes.length) {
+    regularOptionNodes.forEach((node) => {
+      container.appendChild(node);
+    });
+    if (externalOptionNodes.length) {
+      appendExternalCalendarOptions(container, selectedIds);
+    }
+    return;
+  }
+  container.appendChild(
+    buildTimeMapOptionSection(TIMEMAP_GROUP_REGULAR_LABEL, "timemap-regular", regularOptionNodes)
+  );
+  container.appendChild(
+    buildTimeMapOptionSection(
+      TIMEMAP_GROUP_GOOGLE_CALENDAR_LABEL,
+      "timemap-google-calendar",
+      externalOptionNodes
+    )
+  );
 }
 
 export function collectSelectedValues(container) {

@@ -132,6 +132,10 @@ function findFirst(root, predicate) {
   return null;
 }
 
+function findByTestAttr(root, value) {
+  return findFirst(root, (node) => node?.attributes?.["data-test-skedpal"] === value);
+}
+
 function createRow({
   day,
   blocks = []
@@ -493,6 +497,7 @@ describe("time maps", () => {
 
     renderTaskTimeMapOptions(timeMapsData, [], "tm-1");
     assert.strictEqual(elements.get("task-timemap-options").children.length, 1);
+    assert.ok(findByTestAttr(elements.get("task-timemap-options"), "task-timemap-option"));
 
     renderTaskTimeMapOptions([], [], "tm-1");
     assert.ok(elements.get("task-timemap-options").innerHTML.includes("Create TimeMaps first."));
@@ -525,11 +530,38 @@ describe("time maps", () => {
     const container = elements.get("task-timemap-options");
     renderTaskTimeMapOptions([{ id: "tm-a", name: "Alpha", color: "#123456" }], "tm-a", "");
     assert.strictEqual(container.children.length, 1);
+    assert.ok(findByTestAttr(container, "task-timemap-option-checkbox"));
 
     container.children = [];
     renderTaskTimeMapOptions([{ id: "tm-b", name: "Bravo" }], ["tm-b"], "");
-    const input = container.children[0].children[0];
+    const input = findByTestAttr(container, "task-timemap-option-checkbox");
     assert.strictEqual(input.checked, true);
+  });
+
+  it("separates regular and google calendar timemaps in task options", () => {
+    state.settingsCache = { ...state.settingsCache, googleCalendarIds: ["cal-1"] };
+    state.googleCalendarListCache = [
+      { id: "cal-1", summary: "Personal", backgroundColor: "#4285f4" }
+    ];
+    const container = elements.get("task-timemap-options");
+    renderTaskTimeMapOptions(
+      [{ id: "tm-regular", name: "Work", color: "#22c55e" }],
+      ["external-calendar:cal-1"],
+      ""
+    );
+    assert.strictEqual(container.children.length, 2);
+    assert.strictEqual(
+      findByTestAttr(container, "task-timemap-regular-heading")?.textContent,
+      "Regular TimeMaps"
+    );
+    assert.strictEqual(
+      findByTestAttr(container, "task-timemap-google-calendar-heading")?.textContent,
+      "Google Calendar TimeMaps"
+    );
+    assert.strictEqual(
+      findByTestAttr(container, "timemap-external-option-checkbox")?.checked,
+      true
+    );
   });
 
   it("renders fallback timemap content and handles missing lists", () => {

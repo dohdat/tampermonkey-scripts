@@ -50,7 +50,10 @@ function buildPendingOnceEntries(activeKeys, pendingDays) {
       days: day,
       repeatMode: ""
     })))
-    .map((day) => buildReminderEntry(day));
+    .map((day) => ({
+      ...buildReminderEntry(day),
+      isPending: true
+    }));
 }
 
 function buildPendingRepeatEntries(activeKeys, pendingRepeatDays) {
@@ -62,12 +65,13 @@ function buildPendingRepeatEntries(activeKeys, pendingRepeatDays) {
       days: day,
       repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
     })))
-    .map((day) =>
-      buildReminderEntry(day, new Date(), {
+    .map((day) => ({
+      ...buildReminderEntry(day, new Date(), {
         cadence: REMINDER_CADENCE_REPEAT,
         repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
-      })
-    );
+      }),
+      isPending: true
+    }));
 }
 
 export function buildReminderLabel(entry) {

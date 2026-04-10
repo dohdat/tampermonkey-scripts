@@ -72,6 +72,7 @@ describe("task reminder preview", () => {
         [5, REMINDER_CADENCE_REPEAT]
       ]
     );
+    assert.ok(result.pendingEntries.every((entry) => entry.isPending));
   });
 
   it("handles missing task and pending collections", () => {

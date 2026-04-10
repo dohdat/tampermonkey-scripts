@@ -13,10 +13,8 @@ import {
   REMINDER_REPEAT_MODE_LAST_REMINDER,
   SORT_AFTER,
   SORT_BEFORE,
-  removeIconSvg,
   domRefs
 } from "../constants.js";
-import { buildIconButton } from "../icon-button.js";
 import { state } from "../state/page-state.js";
 import { showNotificationBanner, hideNotificationBanner, showUndoBanner } from "../notifications.js";
 import {
@@ -26,9 +24,12 @@ import {
   mergeReminderEntries
 } from "./task-reminders-helpers.js";
 import {
-  buildPendingReminderEntries,
-  buildReminderLabel
+  buildPendingReminderEntries
 } from "./task-reminder-preview.js";
+import {
+  buildExistingReminderRow,
+  buildPendingReminderRow
+} from "./task-reminder-modal-rows.js";
 
 const SECONDS_PER_DAY = MS_PER_DAY / MS_PER_SECOND;
 const reminderDayButtons = new Map();
@@ -268,48 +269,10 @@ function renderExistingReminders(task) {
   taskReminderExistingList.innerHTML = "";
   taskReminderExistingEmpty.classList.add("hidden");
   reminders.forEach((entry) => {
-    const row = document.createElement("div");
-    row.className =
-      "task-reminder-row flex items-center justify-between gap-2 rounded-lg border-slate-800 bg-slate-950/60 px-3 py-2 text-xs text-slate-300";
-    row.setAttribute("data-test-skedpal", "task-reminder-existing-item");
-    const label = document.createElement("span");
-    label.textContent = buildReminderLabel(entry);
-    label.setAttribute("data-test-skedpal", "task-reminder-existing-label");
-    row.appendChild(label);
-    const removeBtn = buildIconButton({
-      label: "Remove reminder",
-      iconSvg: removeIconSvg,
-      className: "task-reminder-remove-btn",
-      dataset: { reminderRemoveId: entry.id },
-      testId: "task-reminder-remove",
-      iconTestId: "task-reminder-remove-icon",
-      labelTestId: "task-reminder-remove-label"
-    });
-    row.appendChild(removeBtn);
-    if (entry.dismissedAt) {
-      const dismissed = document.createElement("span");
-      dismissed.className = "text-slate-500";
-      dismissed.textContent = "Dismissed";
-      dismissed.setAttribute("data-test-skedpal", "task-reminder-existing-dismissed");
-      row.appendChild(dismissed);
-    }
-    taskReminderExistingList.appendChild(row);
+    taskReminderExistingList.appendChild(buildExistingReminderRow(entry));
   });
   pendingEntries.forEach((entry) => {
-    const row = document.createElement("div");
-    row.className =
-      "task-reminder-row task-reminder-row--pending flex items-center justify-between gap-2 rounded-lg border-slate-800 bg-slate-950/40 px-3 py-2 text-xs text-slate-300";
-    row.setAttribute("data-test-skedpal", "task-reminder-pending-item");
-    const label = document.createElement("span");
-    label.textContent = buildReminderLabel(entry);
-    label.setAttribute("data-test-skedpal", "task-reminder-pending-label");
-    row.appendChild(label);
-    const badge = document.createElement("span");
-    badge.className = "task-reminder-pending-badge";
-    badge.textContent = "Pending";
-    badge.setAttribute("data-test-skedpal", "task-reminder-pending-badge");
-    row.appendChild(badge);
-    taskReminderExistingList.appendChild(row);
+    taskReminderExistingList.appendChild(buildPendingReminderRow(entry));
   });
   const hasRows = Boolean(reminders.length || pendingEntries.length);
   taskReminderExistingList.classList.toggle("hidden", !hasRows);
@@ -496,19 +459,44 @@ function handleReminderInputChange() {
   syncReminderAddButtons();
 }
 
-async function handleReminderRemoveClick(event) {
-  const btn = event.target.closest("[data-reminder-remove-id]");
-  if (!btn || !reminderTargetId) {return;}
-  const reminderId = btn.dataset.reminderRemoveId || "";
-  if (!reminderId) {return;}
-  const task = state.tasksCache.find((entry) => entry.id === reminderTargetId);
+function removePendingReminderSelection(button) {
+  const pendingDay = Number(button?.dataset?.reminderPendingDay);
+  if (!Number.isFinite(pendingDay) || pendingDay <= 0) {return false;}
+  const cadence = button.dataset.reminderPendingCadence || "";
+  if (cadence === REMINDER_CADENCE_REPEAT) {
+    return selectedRepeatDays.delete(pendingDay);
+  }
+  const removed = selectedDays.delete(pendingDay);
+  if (removed) {
+    syncSelectedDayButtons();
+  }
+  return removed;
+}
+
+async function removeSavedReminder(taskId, reminderId) {
+  if (!taskId || !reminderId) {return;}
+  const task = state.tasksCache.find((entry) => entry.id === taskId);
   if (!task) {return;}
   const { reminders, removed } = removeReminderEntry(task.reminders || [], reminderId);
   if (!removed) {return;}
   await saveTask({ ...task, reminders });
   await reloadTasks();
-  const updatedTask = state.tasksCache.find((entry) => entry.id === reminderTargetId);
+  const updatedTask = state.tasksCache.find((entry) => entry.id === taskId);
   renderExistingReminders(updatedTask);
+}
+
+async function handleReminderRemoveClick(event) {
+  const btn = event.target.closest("[data-reminder-remove-id]");
+  const pendingBtn = event.target.closest("[data-reminder-pending-day]");
+  if (pendingBtn) {
+    if (removePendingReminderSelection(pendingBtn)) {
+      refreshReminderPreview();
+    }
+    return;
+  }
+  if (!btn || !reminderTargetId) {return;}
+  const reminderId = btn.dataset.reminderRemoveId || "";
+  await removeSavedReminder(reminderTargetId, reminderId);
 }
 
 function buildUpdatedTask(task, daysToAdd, repeatDaysToAdd) {

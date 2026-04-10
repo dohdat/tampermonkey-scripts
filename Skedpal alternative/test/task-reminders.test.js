@@ -307,6 +307,7 @@ describe("task reminders", () => {
         this.dataset = {};
         this.attributes = {};
         this.className = "";
+        this._innerHTML = "";
         this.textContent = "";
         this.value = "";
         this._listeners = new Map();
@@ -431,6 +432,17 @@ describe("task reminders", () => {
           },
           contains: (name) => this._classSet.has(name)
         };
+      }
+
+      set innerHTML(value) {
+        this._innerHTML = value;
+        if (value === "") {
+          this.children = [];
+        }
+      }
+
+      get innerHTML() {
+        return this._innerHTML;
       }
 
       appendChild(child) {
@@ -566,7 +578,23 @@ describe("task reminders", () => {
     assert.strictEqual(taskReminderCustomAdd.disabled, false);
     [...addHandlers][0]();
     assert.strictEqual(taskReminderCustomAdd.disabled, true);
-    assert.ok(findByTestAttr(taskReminderExistingList, "task-reminder-pending-item"));
+    const pendingRow = findByTestAttr(taskReminderExistingList, "task-reminder-pending-item");
+    assert.ok(pendingRow);
+    const pendingBadge = findByTestAttr(pendingRow, "task-reminder-pending-badge");
+    assert.strictEqual(pendingBadge?.textContent, "Unsaved");
+    const pendingRemoveBtn = findByTestAttr(pendingRow, "task-reminder-remove");
+    assert.ok(pendingRemoveBtn);
+    const removeHandlers = taskReminderExistingList._listeners.get("click");
+    [...removeHandlers][0]({
+      target: {
+        closest: (selector) => {
+          if (selector === "[data-reminder-pending-day]") {return pendingRemoveBtn;}
+          return null;
+        }
+      }
+    });
+    assert.strictEqual(findByTestAttr(taskReminderExistingList, "task-reminder-pending-item"), null);
+    assert.strictEqual(state.tasksCache[0].reminders.length, 6);
 
     assert.strictEqual(taskReminderRepeatAdd.disabled, true);
     taskReminderRepeatInput.value = "4";

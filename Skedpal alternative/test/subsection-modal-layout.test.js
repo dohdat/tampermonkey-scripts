@@ -36,6 +36,9 @@ describe("subsection modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="subsection-task-duration-decrease"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-min-block-increase"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-min-block-decrease"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-priority-dropdown"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-priority-trigger"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-priority-menu"'));
     assert.ok(markup.includes('type="text"'));
     assert.ok(markup.includes('inputmode="numeric"'));
     assert.ok(markup.includes('<option value="5">Urgent</option>'));
@@ -53,7 +56,10 @@ describe("subsection modal layout", () => {
     assert.ok(styles.includes(".timemap-pills label{opacity:.58;filter:grayscale(1) saturate(.2);"));
     assert.ok(styles.includes(".timemap-pills label:has(input:checked){opacity:1;filter:none;"));
     assert.ok(styles.includes(".subsection-modal__form select.field-input{color-scheme:dark}"));
+    assert.ok(styles.includes(".subsection-modal__form .priority-dropdown__trigger{min-height:calc(var(--space-2-5) + var(--size-4px));padding-top:var(--space-0-45);padding-bottom:var(--space-0-45);font-size:var(--font-size-sm);line-height:var(--line-height-tight);border-color:rgba(var(--color-slate-700-rgb),.85)!important;background:rgba(var(--color-slate-900-rgb),.92)}"));
     assert.ok(styles.includes(".subsection-modal__form select.field-input option,.subsection-modal__form select.field-input optgroup{background:var(--color-slate-900);color:var(--color-slate-200)}"));
+    assert.ok(styles.includes(".priority-dropdown__trigger{width:100%;display:flex;align-items:center;gap:var(--space-0-75);border:var(--size-1px) solid var(--color-slate-700)!important;"));
+    assert.ok(styles.includes(".priority-dropdown__option--active{border-color:var(--color-lime-400)!important;background:rgba(var(--color-slate-800-rgb),.9)}"));
     assert.ok(styles.includes(".field-clear-btn.hidden{display:none!important}"));
     assert.ok(styles.includes(".field-input--stepped{padding-right:34px}"));
     assert.ok(styles.includes(".field-stepper{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px}"));

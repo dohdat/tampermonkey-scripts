@@ -267,6 +267,18 @@ function applySubsectionRepeatTemplate(template) {
 
 function applySubsectionSchedulingTemplate(template) { if (!subsectionTaskSubtaskScheduleSelect) {return;} subsectionTaskSubtaskScheduleSelect.value = normalizeSubtaskScheduleMode(template.subtaskScheduleMode); }
 
+function notifySubsectionPriorityChange() {
+  if (!subsectionTaskPriorityInput) {return;}
+  if (typeof Event === "function") {
+    subsectionTaskPriorityInput.dispatchEvent(new Event("change", { bubbles: true }));
+    return;
+  }
+  const handler = subsectionTaskPriorityInput?._listeners?.change;
+  if (typeof handler === "function") {
+    handler();
+  }
+}
+
 function cleanupSubsectionMinuteHelperListeners() { if (!subsectionMinuteHelperCleanup) {return;} subsectionMinuteHelperCleanup(); subsectionMinuteHelperCleanup = null; }
 
 function setupSubsectionMinuteHelperListeners() {
@@ -303,6 +315,7 @@ function applySubsectionTemplateFields(template) {
   setMinutesInputValue(subsectionTaskMinBlockInput, template.minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
   setInputValue(subsectionTaskPriorityInput, String(template.priority || DEFAULT_TASK_PRIORITY));
   applyPrioritySelectColor(subsectionTaskPriorityInput);
+  notifySubsectionPriorityChange();
   setInputValue(subsectionTaskDeadlineInput, formatTemplateDate(template.deadline));
   setInputValue(subsectionTaskStartFromInput, formatTemplateDate(template.startFrom));
   setInputValue(subsectionTaskReminderDaysInput, formatReminderDayValue(template.reminderDays));

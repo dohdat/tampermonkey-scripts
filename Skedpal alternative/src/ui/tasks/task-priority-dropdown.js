@@ -8,14 +8,20 @@ const PRIORITY_META = {
 
 let taskPriorityDropdownCleanup = null;
 
-function resolvePriorityDropdown() {
-  const wrap = document.querySelector('[data-test-skedpal="task-priority-dropdown"]');
+function resolvePriorityDropdownFromWrap(wrap) {
   if (!wrap) {return null;}
-  const trigger = wrap.querySelector('[data-test-skedpal="task-priority-trigger"]');
-  const menu = wrap.querySelector('[data-test-skedpal="task-priority-menu"]');
-  const select = wrap.querySelector("#task-priority");
+  const trigger = wrap.querySelector(".priority-dropdown__trigger");
+  const menu = wrap.querySelector(".priority-dropdown__menu");
+  const select = wrap.querySelector("select.priority-select");
   if (!trigger || !menu || !select) {return null;}
   return { wrap, trigger, menu, select };
+}
+
+function resolvePriorityDropdowns() {
+  if (typeof document?.querySelectorAll !== "function") {return [];}
+  return [...document.querySelectorAll(".priority-dropdown")]
+    .map((wrap) => resolvePriorityDropdownFromWrap(wrap))
+    .filter(Boolean);
 }
 
 function setMenuOpen(nodes, open) {
@@ -35,10 +41,10 @@ function updateTriggerFromValue(nodes, value) {
   const label = option.querySelector(".priority-dropdown__label")?.textContent || fallback.label;
   const meta = option.querySelector(".priority-dropdown__meta")?.textContent || fallback.meta;
   const iconMarkup = option.querySelector(".priority-dropdown__icon")?.innerHTML || "";
-  const triggerIcon = nodes.trigger.querySelector('[data-test-skedpal="task-priority-trigger-icon"]');
-  const triggerLabel = nodes.trigger.querySelector('[data-test-skedpal="task-priority-trigger-label"]');
-  const triggerMeta = nodes.trigger.querySelector('[data-test-skedpal="task-priority-trigger-meta"]');
-  const triggerValue = nodes.trigger.querySelector('[data-test-skedpal="task-priority-trigger-value"]');
+  const triggerIcon = nodes.trigger.querySelector(".priority-dropdown__icon");
+  const triggerLabel = nodes.trigger.querySelector(".priority-dropdown__label");
+  const triggerMeta = nodes.trigger.querySelector(".priority-dropdown__meta");
+  const triggerValue = nodes.trigger.querySelector(".priority-dropdown__value");
   if (triggerIcon) {triggerIcon.innerHTML = iconMarkup;}
   if (triggerLabel) {triggerLabel.textContent = label;}
   if (triggerMeta) {triggerMeta.textContent = meta;}
@@ -50,21 +56,29 @@ function updateTriggerFromValue(nodes, value) {
   });
 }
 
+function closeOtherPriorityMenus(activeWrap = null) {
+  resolvePriorityDropdowns().forEach((nodes) => {
+    if (activeWrap && nodes.wrap === activeWrap) {return;}
+    setMenuOpen(nodes, false);
+  });
+}
+
 function handleTriggerClick(event) {
   const btn = event?.currentTarget;
-  const wrap = btn?.closest?.('[data-test-skedpal="task-priority-dropdown"]');
+  const wrap = btn?.closest?.(".priority-dropdown");
   if (!wrap) {return;}
-  const nodes = resolvePriorityDropdown();
+  const nodes = resolvePriorityDropdownFromWrap(wrap);
   if (!nodes) {return;}
   const open = nodes.trigger.getAttribute("aria-expanded") === "true";
+  closeOtherPriorityMenus(open ? null : wrap);
   setMenuOpen(nodes, !open);
 }
 
 function handleOptionClick(event) {
   const option = event?.currentTarget;
-  const wrap = option?.closest?.('[data-test-skedpal="task-priority-dropdown"]');
+  const wrap = option?.closest?.(".priority-dropdown");
   if (!wrap) {return;}
-  const nodes = resolvePriorityDropdown();
+  const nodes = resolvePriorityDropdownFromWrap(wrap);
   if (!nodes) {return;}
   const value = option.dataset.value || "";
   if (!value) {return;}
@@ -76,29 +90,26 @@ function handleOptionClick(event) {
 
 function handleSelectChange(event) {
   const select = event?.currentTarget;
-  const wrap = select?.closest?.('[data-test-skedpal="task-priority-dropdown"]');
+  const wrap = select?.closest?.(".priority-dropdown");
   if (!wrap) {return;}
-  const nodes = resolvePriorityDropdown();
+  const nodes = resolvePriorityDropdownFromWrap(wrap);
   if (!nodes) {return;}
   updateTriggerFromValue(nodes, select.value);
 }
 
 function handleDocumentClick(event) {
-  const nodes = resolvePriorityDropdown();
-  if (!nodes) {return;}
-  if (nodes.wrap.contains(event.target)) {return;}
-  setMenuOpen(nodes, false);
+  resolvePriorityDropdowns().forEach((nodes) => {
+    if (nodes.wrap.contains(event.target)) {return;}
+    setMenuOpen(nodes, false);
+  });
 }
 
 function handleDocumentKeydown(event) {
   if (event.key !== "Escape") {return;}
-  const nodes = resolvePriorityDropdown();
-  if (!nodes) {return;}
-  setMenuOpen(nodes, false);
+  closeOtherPriorityMenus();
 }
 
-function setupPriorityDropdown(nodes) {
-  const cleanupFns = [];
+function setupPriorityDropdown(nodes, cleanupFns) {
   nodes.wrap.dataset.priority = nodes.select.value || "3";
   updateTriggerFromValue(nodes, nodes.select.value || "3");
   const options = [...nodes.menu.querySelectorAll(".priority-dropdown__option")];
@@ -111,25 +122,23 @@ function setupPriorityDropdown(nodes) {
   });
   nodes.select.addEventListener("change", handleSelectChange);
   cleanupFns.push(() => nodes.select.removeEventListener("change", handleSelectChange));
+}
+
+export function initTaskPriorityDropdown() {
+  if (taskPriorityDropdownCleanup) {return taskPriorityDropdownCleanup;}
+  const nodesList = resolvePriorityDropdowns();
+  if (!nodesList.length) {return () => {};}
+  const cleanupFns = [];
+  nodesList.forEach((nodes) => setupPriorityDropdown(nodes, cleanupFns));
   document.addEventListener("click", handleDocumentClick);
   cleanupFns.push(() => document.removeEventListener("click", handleDocumentClick));
   document.addEventListener("keydown", handleDocumentKeydown);
   cleanupFns.push(() => document.removeEventListener("keydown", handleDocumentKeydown));
-
   function handlePageHide() {
     cleanupTaskPriorityDropdown();
   }
   window.addEventListener("pagehide", handlePageHide);
   cleanupFns.push(() => window.removeEventListener("pagehide", handlePageHide));
-
-  return cleanupFns;
-}
-
-export function initTaskPriorityDropdown() {
-  if (taskPriorityDropdownCleanup) {return taskPriorityDropdownCleanup;}
-  const nodes = resolvePriorityDropdown();
-  if (!nodes) {return () => {};}
-  const cleanupFns = setupPriorityDropdown(nodes);
   taskPriorityDropdownCleanup = () => {
     cleanupFns.forEach((fn) => fn());
     cleanupFns.length = 0;

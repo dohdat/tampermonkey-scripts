@@ -151,6 +151,7 @@ describe("inline edit parsing guard", () => {
     global.window = {
       addEventListener: () => {},
       removeEventListener: () => {},
+      open: () => null,
       setTimeout: () => 1,
       clearTimeout: () => {},
       getComputedStyle: () => ({
@@ -286,6 +287,8 @@ describe("inline edit parsing guard", () => {
     input.dispatchEvent({ type: "keydown", key: "Escape", preventDefault: () => {} });
     const restoredAnchor = findByTestAttr(titleEl, "task-title-link");
     assert.ok(restoredAnchor);
+    const restoredIcon = findByTestAttr(titleEl, "task-title-link-icon");
+    assert.ok(restoredIcon);
   });
 
   it("starts inline edit for plain titles without preventing default", async () => {
@@ -1080,6 +1083,41 @@ describe("inline edit parsing guard", () => {
     });
 
     assert.strictEqual(handled, false);
+  });
+
+  it("opens a new tab when the title link icon is clicked", async () => {
+    const { handleTaskTitleClick } = await import(
+      "../src/ui/tasks/task-inline-edit.js"
+    );
+    const titleEl = document.createElement("div");
+    titleEl.setAttribute("data-test-skedpal", "task-title");
+    const anchor = document.createElement("a");
+    anchor.href = "https://example.com";
+    const icon = document.createElement("span");
+    icon.setAttribute("data-test-skedpal", "task-title-link-icon");
+    anchor.appendChild(icon);
+    titleEl.appendChild(anchor);
+
+    let prevented = false;
+    let stopped = false;
+    let openedArgs = null;
+    global.window.open = (...args) => {
+      openedArgs = args;
+      return null;
+    };
+
+    const handled = handleTaskTitleClick({
+      target: icon,
+      metaKey: false,
+      ctrlKey: false,
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => { stopped = true; }
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(stopped, true);
+    assert.deepStrictEqual(openedArgs, ["https://example.com", "_blank", "noopener,noreferrer"]);
   });
 
   it("ignores clicks without anchors or outside titles", async () => {

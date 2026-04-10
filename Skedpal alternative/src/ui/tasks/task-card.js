@@ -10,6 +10,7 @@ import {
   editIconSvg,
   eyeIconSvg,
   eyeOffIconSvg,
+  openInNewTabIconSvg,
   plusIconSvg,
   reminderIconSvg,
   removeIconSvg,
@@ -43,8 +44,9 @@ function buildTitleMarkup(task) {
   if (!task.link) {
     return task.title;
   }
-  return `<a href="${task.link}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-lime-300 hover:text-lime-200 underline decoration-lime-400">
-          <span>${task.title}</span>
+  return `<a href="${task.link}" target="_blank" rel="noopener noreferrer" data-test-skedpal="task-title-link" class="inline-flex items-center gap-2 text-lime-300 hover:text-lime-200 underline decoration-lime-400">
+          <span data-test-skedpal="task-title-link-text">${task.title}</span>
+          <span data-test-skedpal="task-title-link-icon" aria-hidden="true" class="inline-flex shrink-0 items-center opacity-80">${openInNewTabIconSvg}</span>
         </a>`;
 }
 function applyTaskCardBaseStyles(taskCard, task, depth, timeMapById, options = {}) {

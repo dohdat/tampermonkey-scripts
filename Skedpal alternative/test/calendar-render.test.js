@@ -376,6 +376,8 @@ describe("calendar render", () => {
     assert.strictEqual(links.length, 1);
     assert.strictEqual(links[0].href, "https://cisco.webex.com");
     assert.strictEqual(links[0].textContent, "Join");
+    const linkIcons = findByTestId(events[0], "calendar-event-title-link-icon");
+    assert.strictEqual(linkIcons.length, 1);
   });
 
   it("strips UID from titles without links", async () => {

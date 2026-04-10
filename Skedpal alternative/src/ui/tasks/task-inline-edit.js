@@ -20,6 +20,7 @@ import {
   restoreTitleInputSnapshot,
   showTaskTitleGrammarUndoBanner
 } from "./task-title-grammar-undo.js";
+import { buildOpenInNewTabIcon } from "../utils.js";
 
 const inlineTitleGrammarSuccessTimers = new WeakMap();
 const INLINE_GRAMMAR_DEFAULT_LABEL = "Fix grammar";
@@ -73,10 +74,8 @@ function renderInlineTitleDisplay(titleEl, task, titleText) {
   anchor.className =
     "inline-flex items-center gap-2 text-lime-300 hover:text-lime-200 underline decoration-lime-400";
   anchor.setAttribute("data-test-skedpal", "task-title-link");
-  const textSpan = document.createElement("span");
-  textSpan.textContent = titleText;
-  textSpan.setAttribute("data-test-skedpal", "task-title-link-text");
-  anchor.appendChild(textSpan);
+  anchor.textContent = titleText;
+  anchor.appendChild(buildOpenInNewTabIcon("task-title-link-icon"));
   titleEl.appendChild(anchor);
 }
 
@@ -578,6 +577,18 @@ export function handleTaskTitleClick(event) {
   if (!anchor) {return false;}
   const titleEl = anchor.closest?.('[data-test-skedpal="task-title"]');
   if (!titleEl) {return false;}
+  const clickedOpenInNewTabIcon = Boolean(
+    event.target?.closest?.('[data-test-skedpal="task-title-link-icon"]')
+  );
+  if (clickedOpenInNewTabIcon) {
+    if (typeof window?.open === "function" && anchor.href) {
+      event.preventDefault();
+      event.stopPropagation();
+      window.open(anchor.href, "_blank", "noopener,noreferrer");
+      return true;
+    }
+    return false;
+  }
   if (event.metaKey || event.ctrlKey) {return false;}
   event.preventDefault();
   event.stopPropagation();

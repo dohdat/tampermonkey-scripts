@@ -280,6 +280,7 @@ describe("today view", () => {
     const link = findByTestAttr(todayList, "today-external-title-link");
     assert.ok(link);
     assert.strictEqual(link.textContent, "Sync");
+    assert.ok(findByTestAttr(todayList, "today-external-title-link-icon"));
   });
 
   it("applies external badge colors when provided", () => {

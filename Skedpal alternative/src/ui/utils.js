@@ -23,7 +23,8 @@ import {
   TWENTY_NINE,
   TWO,
   TASK_STATUS_UNSCHEDULED,
-  TASK_REPEAT_NONE
+  TASK_REPEAT_NONE,
+  openInNewTabIconSvg
 } from "./constants.js";
 import { DEFAULT_SCHEDULING_HORIZON_DAYS } from "../data/db.js";
 
@@ -356,6 +357,15 @@ export function toggleClearButtonVisibility(input, button) {
   const hasValue = Boolean((input.value || "").trim());
   button.classList.toggle("hidden", !hasValue);
   return hasValue;
+}
+
+export function buildOpenInNewTabIcon(testId = "open-in-new-tab-icon") {
+  const icon = document.createElement("span");
+  icon.className = "inline-flex shrink-0 items-center opacity-80";
+  icon.innerHTML = openInNewTabIconSvg;
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("data-test-skedpal", testId);
+  return icon;
 }
 
 export function getWeekdayShortLabel(day) {

@@ -20,6 +20,7 @@ import {
 } from "./constants.js";
 import { themeColors } from "./theme.js";
 import { state } from "./state/page-state.js";
+import { buildOpenInNewTabIcon } from "./utils.js";
 
 export const HOUR_HEIGHT = ONE_TWENTY;
 const EVENT_GUTTER = TWO;
@@ -234,12 +235,13 @@ function buildEventTitle(item) {
   const linkUrl = urlFromTitle || item.event.link || "";
   if (linkUrl) {
     const title = document.createElement("a");
-    title.className = "calendar-event-title calendar-event-title-link";
+    title.className = "calendar-event-title calendar-event-title-link inline-flex items-center gap-1.5";
     title.href = linkUrl;
     title.target = "_blank";
     title.rel = "noopener noreferrer";
     title.textContent = displayText || linkUrl || fallbackTitle;
     title.setAttribute("data-test-skedpal", "calendar-event-title-link");
+    title.appendChild(buildOpenInNewTabIcon("calendar-event-title-link-icon"));
     return title;
   }
   const title = document.createElement("div");

@@ -492,6 +492,7 @@ describe("task card", () => {
     const card = renderTaskCard(task, context);
     const title = findByTestAttr(card, "task-title");
     assert.ok(title.innerHTML.includes('href="https://example.com"'));
+    assert.ok(title.innerHTML.includes('data-test-skedpal="task-title-link-icon"'));
     const repeat = findByTestAttr(card, "task-repeat-value");
     const timeMaps = findByTestAttr(card, "task-timemaps");
     const unknownOption = findByTestAttr(card, "task-detail-timemap-option-missing");

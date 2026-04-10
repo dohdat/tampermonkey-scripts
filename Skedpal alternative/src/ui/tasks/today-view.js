@@ -10,7 +10,7 @@ import { ensureExternalEvents, getExternalEventsForRange } from "../calendar-ext
 import { formatEventTimeRange, getCalendarEventStyles } from "../calendar-render.js";
 import { renderTaskCard } from "./task-card.js";
 import { getSectionName, getSubsectionsFor } from "../sections-data.js";
-import { normalizeTimeMap } from "../utils.js";
+import { buildOpenInNewTabIcon, normalizeTimeMap } from "../utils.js";
 
 const URL_PATTERN = /https?:\/\/\S+/;
 const UID_PATTERN = /#?UID:[^\s]+/;
@@ -147,12 +147,13 @@ function buildExternalEventTitle(event) {
   if (linkUrl) {
     const title = document.createElement("a");
     title.className =
-      "min-w-0 truncate text-sm font-semibold text-lime-300 hover:text-lime-200 underline decoration-lime-400";
+      "inline-flex min-w-0 items-center gap-1.5 truncate text-sm font-semibold text-lime-300 hover:text-lime-200 underline decoration-lime-400";
     title.href = linkUrl;
     title.target = "_blank";
     title.rel = "noopener noreferrer";
     title.textContent = displayText || linkUrl || fallbackTitle;
     title.setAttribute("data-test-skedpal", "today-external-title-link");
+    title.appendChild(buildOpenInNewTabIcon("today-external-title-link-icon"));
     return title;
   }
   const title = document.createElement("div");

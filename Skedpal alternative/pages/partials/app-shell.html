@@ -65,16 +65,6 @@
         </span>
         <span class="sidebar-label" data-test-skedpal="nav-calendar">Calendar</span>
       </button>
-      <button class="nav-btn sidebar-link" data-view="today" type="button">
-        <span class="sidebar-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
-            <path d="M5 4h14M5 20h14M5 8h14M8 3v2M16 3v2" stroke-linecap="round" />
-            <rect x="5" y="7" width="14" height="13" rx="2" ry="2" />
-            <path d="M9.5 13.5 11 15l3.5-4" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </span>
-        <span class="sidebar-label" data-test-skedpal="nav-today">Today</span>
-      </button>
       <button class="nav-btn sidebar-link relative" data-view="report" type="button">
         <span class="sidebar-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -340,14 +330,6 @@
           </div>
         </div>
         <div id="task-list" class="grid gap-3" data-test-skedpal="task-list"></div>
-      </section>
-
-      <section id="today" class="view hidden space-y-3" data-test-skedpal="today-view">
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="text-base font-semibold" data-test-skedpal="today-title">Today</h3>
-          <span class="text-xs text-slate-400" data-test-skedpal="today-subtitle">Day snapshot</span>
-        </div>
-        <div id="today-list" class="grid gap-3" data-test-skedpal="today-list"></div>
       </section>
 
       <section id="calendar" class="view hidden space-y-3 min-w-0" data-test-skedpal="calendar-view">

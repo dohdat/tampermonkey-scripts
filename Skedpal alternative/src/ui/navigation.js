@@ -17,7 +17,6 @@ import { renderTasks } from "./tasks/tasks-render.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { isTypingTarget } from "./notifications.js";
 import { focusCalendarNow, renderCalendar } from "./calendar.js";
-import { refreshTodayView } from "./tasks/today-view.js";
 import {
   getActiveViewId,
   resolveCalendarAnchorDate,
@@ -145,16 +144,6 @@ function maybeUpdateViewUrl(updateUrl, currentView, resolvedTarget, historyMode)
   }
 }
 
-function maybeRefreshTodayView(resolvedTarget) {
-  if (resolvedTarget !== "today") {return;}
-  refreshTodayView(state.tasksCache, state.tasksTimeMapsCache, {
-    collapsedTasks: state.collapsedTasks,
-    expandedTaskDetails: state.expandedTaskDetails
-  }).catch((error) => {
-    console.warn("Failed to refresh today view external events.", error);
-  });
-}
-
 export function pushNavigation(filter) {
   state.navStack = state.navStack.slice(0, state.navIndex + 1);
   const snapshot = filter ? { ...filter } : null;
@@ -190,7 +179,6 @@ export function switchView(target, options = {}) {
   updateSplitToggleLabel();
   applyCalendarView(resolvedTarget, isCalendarSplit, nextCalendarAnchor, focusCalendar);
   maybeResetScroll(currentView, resolvedTarget);
-  maybeRefreshTodayView(resolvedTarget);
 }
 
 export function getZoomLabel() {

@@ -366,8 +366,13 @@ describe("task reminders", () => {
     const taskReminderDays = new FakeElement("div");
     const taskReminderCustomInput = new FakeElement("input");
     const taskReminderCustomAdd = new FakeElement("button");
+    const taskReminderRepeatInput = new FakeElement("input");
+    const taskReminderRepeatMode = new FakeElement("select");
+    taskReminderRepeatMode.value = "last-reminded";
+    const taskReminderRepeatAdd = new FakeElement("button");
     const taskReminderExistingWrap = new FakeElement("div");
     const taskReminderExistingList = new FakeElement("div");
+    const taskReminderExistingEmpty = new FakeElement("p");
     const taskReminderSaveBtn = new FakeElement("button");
     const closeBtn = new FakeElement("button");
 
@@ -375,8 +380,12 @@ describe("task reminders", () => {
     domRefs.taskReminderDays = taskReminderDays;
     domRefs.taskReminderCustomInput = taskReminderCustomInput;
     domRefs.taskReminderCustomAdd = taskReminderCustomAdd;
+    domRefs.taskReminderRepeatInput = taskReminderRepeatInput;
+    domRefs.taskReminderRepeatMode = taskReminderRepeatMode;
+    domRefs.taskReminderRepeatAdd = taskReminderRepeatAdd;
     domRefs.taskReminderExistingWrap = taskReminderExistingWrap;
     domRefs.taskReminderExistingList = taskReminderExistingList;
+    domRefs.taskReminderExistingEmpty = taskReminderExistingEmpty;
     domRefs.taskReminderSaveBtn = taskReminderSaveBtn;
     domRefs.taskReminderCloseButtons = [closeBtn];
 
@@ -386,7 +395,9 @@ describe("task reminders", () => {
     module.initTaskReminderModal();
     module.openTaskReminderModal("task-empty");
 
-    assert.strictEqual(taskReminderExistingWrap.classList.contains("hidden"), true);
+    assert.strictEqual(taskReminderExistingWrap.classList.contains("hidden"), false);
+    assert.strictEqual(taskReminderExistingList.classList.contains("hidden"), true);
+    assert.strictEqual(taskReminderExistingEmpty.classList.contains("hidden"), false);
 
     module.cleanupTaskReminderModal();
     global.document = originalDocument;
@@ -465,8 +476,13 @@ describe("task reminders", () => {
     const taskReminderDays = new FakeElement("div");
     const taskReminderCustomInput = new FakeElement("input");
     const taskReminderCustomAdd = new FakeElement("button");
+    const taskReminderRepeatInput = new FakeElement("input");
+    const taskReminderRepeatMode = new FakeElement("select");
+    taskReminderRepeatMode.value = "last-reminded";
+    const taskReminderRepeatAdd = new FakeElement("button");
     const taskReminderExistingWrap = new FakeElement("div");
     const taskReminderExistingList = new FakeElement("div");
+    const taskReminderExistingEmpty = new FakeElement("p");
     const taskReminderSaveBtn = new FakeElement("button");
     const closeBtn = new FakeElement("button");
 
@@ -474,8 +490,12 @@ describe("task reminders", () => {
     domRefs.taskReminderDays = taskReminderDays;
     domRefs.taskReminderCustomInput = taskReminderCustomInput;
     domRefs.taskReminderCustomAdd = taskReminderCustomAdd;
+    domRefs.taskReminderRepeatInput = taskReminderRepeatInput;
+    domRefs.taskReminderRepeatMode = taskReminderRepeatMode;
+    domRefs.taskReminderRepeatAdd = taskReminderRepeatAdd;
     domRefs.taskReminderExistingWrap = taskReminderExistingWrap;
     domRefs.taskReminderExistingList = taskReminderExistingList;
+    domRefs.taskReminderExistingEmpty = taskReminderExistingEmpty;
     domRefs.taskReminderSaveBtn = taskReminderSaveBtn;
     domRefs.taskReminderCloseButtons = [closeBtn];
 
@@ -534,6 +554,15 @@ describe("task reminders", () => {
     taskReminderCustomInput.value = "3";
     [...addHandlers][0]();
     assert.ok(findByTestAttr(taskReminderExistingList, "task-reminder-pending-item"));
+
+    taskReminderRepeatInput.value = "4";
+    const repeatHandlers = taskReminderRepeatAdd._listeners.get("click");
+    [...repeatHandlers][0]();
+    assert.ok(
+      [...taskReminderExistingList.children].some((row) =>
+        (row.children[0]?.textContent || "").includes("Every 4 days from last reminded day")
+      )
+    );
 
     module.cleanupTaskReminderModal();
     global.document = originalDocument;
@@ -635,6 +664,7 @@ describe("task reminders", () => {
     const taskReminderCustomAdd = new FakeElement("button");
     const taskReminderExistingWrap = new FakeElement("div");
     const taskReminderExistingList = new FakeElement("div");
+    const taskReminderExistingEmpty = new FakeElement("p");
     const taskReminderSaveBtn = new FakeElement("button");
     const closeBtn = new FakeElement("button");
 
@@ -644,6 +674,7 @@ describe("task reminders", () => {
     domRefs.taskReminderCustomAdd = taskReminderCustomAdd;
     domRefs.taskReminderExistingWrap = taskReminderExistingWrap;
     domRefs.taskReminderExistingList = taskReminderExistingList;
+    domRefs.taskReminderExistingEmpty = taskReminderExistingEmpty;
     domRefs.taskReminderSaveBtn = taskReminderSaveBtn;
     domRefs.taskReminderCloseButtons = [closeBtn];
 
@@ -764,6 +795,7 @@ describe("task reminders", () => {
     const taskReminderCustomAdd = new FakeElement("button");
     const taskReminderExistingWrap = new FakeElement("div");
     const taskReminderExistingList = new FakeElement("div");
+    const taskReminderExistingEmpty = new FakeElement("p");
     const taskReminderSaveBtn = new FakeElement("button");
     const closeBtn = new FakeElement("button");
 
@@ -773,6 +805,7 @@ describe("task reminders", () => {
     domRefs.taskReminderCustomAdd = taskReminderCustomAdd;
     domRefs.taskReminderExistingWrap = taskReminderExistingWrap;
     domRefs.taskReminderExistingList = taskReminderExistingList;
+    domRefs.taskReminderExistingEmpty = taskReminderExistingEmpty;
     domRefs.taskReminderSaveBtn = taskReminderSaveBtn;
     domRefs.taskReminderCloseButtons = [closeBtn];
 

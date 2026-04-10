@@ -1028,7 +1028,7 @@
           Remind me
         </h3>
         <p class="task-modal__subtitle" id="task-reminder-subtitle" data-test-skedpal="task-reminder-subtitle">
-          Select when you want a reminder.
+          Choose a quick reminder or add one-time and repeating reminders.
         </p>
       </div>
       <button
@@ -1056,29 +1056,46 @@
         <span class="sr-only" data-test-skedpal="modal-close-label">Close modal</span>
       </button>
     </div>
-    <div class="task-modal__form" data-test-skedpal="task-reminder-form">
-      <div class="space-y-2" data-test-skedpal="task-reminder-days-wrap">
-        <span class="field-label">Remind me in</span>
+    <div class="task-modal__form task-modal__form--task" data-test-skedpal="task-reminder-form">
+      <div
+        class="space-y-2 rounded-xl border border-slate-800/70 bg-slate-950/35 p-3"
+        data-test-skedpal="task-reminder-days-wrap"
+      >
+        <div class="flex items-center justify-between gap-2" data-test-skedpal="task-reminder-days-header">
+          <span class="field-label" data-test-skedpal="task-reminder-days-label">Quick reminders</span>
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-500" data-test-skedpal="task-reminder-days-badge">
+            One time
+          </span>
+        </div>
         <div
           id="task-reminder-days"
           class="flex flex-wrap gap-2"
           data-test-skedpal="task-reminder-days"
         ></div>
       </div>
-      <div class="mt-3 space-y-2" data-test-skedpal="task-reminder-custom-wrap">
-        <span class="field-label">Custom days</span>
-        <div class="flex flex-wrap items-center gap-2">
-          <input
-            id="task-reminder-custom"
-            type="number"
-            min="1"
-            class="field-input w-24"
-            placeholder="3"
-            data-test-skedpal="task-reminder-custom"
-          />
+      <div
+        class="space-y-1.5 rounded-xl border border-slate-800/70 bg-slate-950/35 p-2.5"
+        data-test-skedpal="task-reminder-custom-wrap"
+      >
+        <div class="flex items-center justify-between gap-2" data-test-skedpal="task-reminder-custom-header">
+          <span class="field-label" data-test-skedpal="task-reminder-custom-label">Custom days</span>
+          <span class="text-[10px] text-slate-500" data-test-skedpal="task-reminder-custom-hint">One time</span>
+        </div>
+        <div class="grid grid-cols-[72px_auto_1fr] items-center gap-2" data-test-skedpal="task-reminder-custom-inline">
+          <div class="w-[72px]" data-test-skedpal="task-reminder-custom-input-wrap">
+            <input
+              id="task-reminder-custom"
+              type="number"
+              min="1"
+              class="field-input field-input--compact"
+              placeholder="3"
+              data-test-skedpal="task-reminder-custom"
+            />
+          </div>
+          <span class="text-xs font-semibold text-slate-400 whitespace-nowrap" data-test-skedpal="task-reminder-custom-unit">days</span>
           <button
             type="button"
-            class="rounded-lg border-slate-700 px-3 py-1 text-xs font-semibold text-slate-200 hover:border-lime-400"
+            class="justify-self-end rounded-lg border-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-200 whitespace-nowrap hover:border-lime-400"
             id="task-reminder-custom-add"
             data-test-skedpal="task-reminder-custom-add"
           >
@@ -1086,13 +1103,64 @@
           </button>
         </div>
       </div>
-      <div class="mt-3 hidden" id="task-reminder-existing" data-test-skedpal="task-reminder-existing">
-        <span class="field-label">Existing reminders</span>
+      <div
+        class="space-y-1.5 rounded-xl border border-slate-800/70 bg-slate-950/35 p-2.5"
+        data-test-skedpal="task-reminder-repeat-wrap"
+      >
+        <div class="flex items-center justify-between gap-2" data-test-skedpal="task-reminder-repeat-header">
+          <span class="field-label" data-test-skedpal="task-reminder-repeat-label">Remind every</span>
+          <span class="text-[10px] text-slate-500" data-test-skedpal="task-reminder-repeat-hint">Repeats</span>
+        </div>
+        <div class="grid grid-cols-[72px_auto_1fr] items-center gap-2" data-test-skedpal="task-reminder-repeat-inline">
+          <div class="w-[72px]" data-test-skedpal="task-reminder-repeat-input-wrap">
+            <input
+              id="task-reminder-repeat-custom"
+              type="number"
+              min="1"
+              class="field-input field-input--compact"
+              placeholder="3"
+              data-test-skedpal="task-reminder-repeat-custom"
+            />
+          </div>
+          <span class="text-xs font-semibold text-slate-400 whitespace-nowrap" data-test-skedpal="task-reminder-repeat-unit">days</span>
+          <div class="min-w-0" data-test-skedpal="task-reminder-repeat-mode-wrap">
+            <select
+              id="task-reminder-repeat-mode"
+              class="field-input field-input--compact"
+              data-test-skedpal="task-reminder-repeat-mode"
+            >
+              <option value="last-reminded">From last reminded day</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end" data-test-skedpal="task-reminder-repeat-actions">
+          <button
+            type="button"
+            class="rounded-lg border-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-200 whitespace-nowrap hover:border-lime-400"
+            id="task-reminder-repeat-add"
+            data-test-skedpal="task-reminder-repeat-add"
+          >
+            Add
+          </button>
+        </div>
+      </div>
+      <div
+        class="space-y-2 rounded-xl border border-slate-800/70 bg-slate-950/25 p-3"
+        id="task-reminder-existing"
+        data-test-skedpal="task-reminder-existing"
+      >
+        <div class="flex items-center justify-between gap-2" data-test-skedpal="task-reminder-existing-header">
+          <span class="field-label">Current reminders</span>
+          <span class="text-[11px] text-slate-500" data-test-skedpal="task-reminder-existing-hint">Saved and pending</span>
+        </div>
         <div
           class="space-y-2"
           id="task-reminder-existing-list"
           data-test-skedpal="task-reminder-existing-list"
         ></div>
+        <p class="text-xs text-slate-500" id="task-reminder-existing-empty" data-test-skedpal="task-reminder-existing-empty">
+          No reminders yet. Add one above.
+        </p>
       </div>
       <div class="task-modal__actions">
         <button type="button" class="btn muted" data-reminder-modal-close>Cancel</button>

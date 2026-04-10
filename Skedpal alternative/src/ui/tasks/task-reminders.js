@@ -3,14 +3,14 @@ import {
   HALF,
   MS_PER_DAY,
   MS_PER_SECOND,
-  MINUTES_PER_HOUR,
   REMINDER_DAY_OPTIONS,
   REMINDER_PANEL_ANCHOR_OFFSET_PX,
   REMINDER_PANEL_FALLBACK_HEIGHT_PX,
   REMINDER_PANEL_FALLBACK_WIDTH_PX,
   REMINDER_PANEL_FOCUS_DELAY_MS,
   REMINDER_PANEL_PADDING_PX,
-  SECONDS_PER_MINUTE,
+  REMINDER_CADENCE_REPEAT,
+  REMINDER_REPEAT_MODE_LAST_REMINDER,
   SORT_AFTER,
   SORT_BEFORE,
   domRefs
@@ -18,15 +18,20 @@ import {
 import { state } from "../state/page-state.js";
 import { showNotificationBanner, hideNotificationBanner, showUndoBanner } from "../notifications.js";
 import {
-  buildReminderEntry,
   normalizeReminders,
-  removeReminderEntry
+  removeReminderEntry,
+  resolveReminderOnDismiss,
+  mergeReminderEntries
 } from "./task-reminders-helpers.js";
+import {
+  buildPendingReminderEntries,
+  buildReminderLabel
+} from "./task-reminder-preview.js";
 
-const DAY_MS = MS_PER_DAY;
-const SECONDS_PER_DAY = DAY_MS / MS_PER_SECOND;
+const SECONDS_PER_DAY = MS_PER_DAY / MS_PER_SECOND;
 const reminderDayButtons = new Map();
 const selectedDays = new Set();
+const selectedRepeatDays = new Set();
 let reminderTargetId = "";
 let reminderModalCleanup = null;
 let reminderAnchor = null;
@@ -97,9 +102,7 @@ function getReminderBannerNodes() {
 }
 
 function resetReminderBannerState() {
-  state.reminderBannerActive = false;
-  state.reminderBannerCount = 0;
-  state.reminderBannerDismissedCount = 0;
+  state.reminderBannerActive = false; state.reminderBannerCount = 0; state.reminderBannerDismissedCount = 0;
 }
 
 function clearReminderZoomAction() {
@@ -195,33 +198,6 @@ function getSecondsAsDays(seconds) {
   return value / SECONDS_PER_DAY;
 }
 
-function formatReminderOffsetLabel(days) {
-  if (!Number.isFinite(days) || days <= 0) {return "Soon";}
-  if (days < 1) {
-    const totalSeconds = Math.max(1, Math.round(days * SECONDS_PER_DAY));
-    if (totalSeconds < SECONDS_PER_MINUTE) {
-      return `In ${totalSeconds} second${totalSeconds === 1 ? "" : "s"}`;
-    }
-    const totalMinutes = Math.max(1, Math.round(totalSeconds / SECONDS_PER_MINUTE));
-    if (totalMinutes < MINUTES_PER_HOUR) {
-      return `In ${totalMinutes} minute${totalMinutes === 1 ? "" : "s"}`;
-    }
-    const totalHours = Math.max(1, Math.round(totalMinutes / MINUTES_PER_HOUR));
-    return `In ${totalHours} hour${totalHours === 1 ? "" : "s"}`;
-  }
-  return `In ${days} day${days === 1 ? "" : "s"}`;
-}
-
-function buildReminderLabel(entry) {
-  const date = new Date(entry.remindAt);
-  const isValid = !Number.isNaN(date.getTime());
-  const dateLabel = isValid ? date.toLocaleDateString() : "Unknown date";
-  const timeLabel = isValid
-    ? date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-    : "Unknown time";
-  return `${formatReminderOffsetLabel(entry.days)} at ${dateLabel} ${timeLabel}`;
-}
-
 function ensureReminderButtons() {
   const { taskReminderDays } = domRefs;
   if (!taskReminderDays || reminderDayButtons.size) {return;}
@@ -249,9 +225,14 @@ function syncSelectedDayButtons() {
 }
 
 function renderExistingReminders(task) {
-  const { taskReminderExistingWrap, taskReminderExistingList } = domRefs;
-  if (!taskReminderExistingWrap || !taskReminderExistingList) {return;}
-  const reminders = normalizeReminders(task?.reminders || []).sort((a, b) => {
+  const { taskReminderExistingWrap, taskReminderExistingList, taskReminderExistingEmpty } = domRefs;
+  if (!taskReminderExistingWrap || !taskReminderExistingList || !taskReminderExistingEmpty) {return;}
+  const { reminders, pendingEntries } = buildPendingReminderEntries(
+    task,
+    selectedDays,
+    selectedRepeatDays
+  );
+  reminders.sort((a, b) => {
     const aDismissed = Boolean(a.dismissedAt);
     const bDismissed = Boolean(b.dismissedAt);
     if (aDismissed !== bDismissed) {return aDismissed ? SORT_AFTER : SORT_BEFORE;}
@@ -262,17 +243,8 @@ function renderExistingReminders(task) {
     }
     return a.days - b.days;
   });
-  const pendingDays = Array.from(selectedDays || []);
-  const existingDays = new Set(reminders.map((entry) => entry.days));
-  const pendingEntries = pendingDays
-    .filter((day) => Number.isFinite(day) && day > 0 && !existingDays.has(day))
-    .sort((a, b) => a - b)
-    .map((day) => buildReminderEntry(day));
   taskReminderExistingList.innerHTML = "";
-  if (!reminders.length && !pendingEntries.length) {
-    taskReminderExistingWrap.classList.add("hidden");
-    return;
-  }
+  taskReminderExistingEmpty.classList.add("hidden");
   reminders.forEach((entry) => {
     const row = document.createElement("div");
     row.className =
@@ -314,11 +286,14 @@ function renderExistingReminders(task) {
     row.appendChild(badge);
     taskReminderExistingList.appendChild(row);
   });
-  taskReminderExistingWrap.classList.remove("hidden");
+  const hasRows = Boolean(reminders.length || pendingEntries.length);
+  taskReminderExistingList.classList.toggle("hidden", !hasRows);
+  taskReminderExistingEmpty.classList.toggle("hidden", hasRows);
 }
 
 function resetReminderSelection() {
   selectedDays.clear();
+  selectedRepeatDays.clear();
   syncSelectedDayButtons();
 }
 
@@ -403,7 +378,12 @@ function applyReminderPanelPosition(anchor) {
 }
 
 export function openTaskReminderModal(taskId, options = {}) {
-  const { taskReminderModal, taskReminderCustomInput } = domRefs;
+  const {
+    taskReminderModal,
+    taskReminderCustomInput,
+    taskReminderRepeatInput,
+    taskReminderRepeatMode
+  } = domRefs;
   if (!taskReminderModal) {return;}
   const task = state.tasksCache.find((entry) => entry.id === taskId);
   if (!task) {return;}
@@ -414,6 +394,12 @@ export function openTaskReminderModal(taskId, options = {}) {
   renderExistingReminders(task);
   if (taskReminderCustomInput) {
     taskReminderCustomInput.value = "";
+  }
+  if (taskReminderRepeatInput) {
+    taskReminderRepeatInput.value = "";
+  }
+  if (taskReminderRepeatMode) {
+    taskReminderRepeatMode.value = REMINDER_REPEAT_MODE_LAST_REMINDER;
   }
   taskReminderModal.classList.remove("hidden");
   document.body.classList.add("modal-open");
@@ -464,6 +450,19 @@ function handleReminderCustomAdd() {
   refreshReminderPreview();
 }
 
+function handleReminderRepeatAdd() {
+  const { taskReminderRepeatInput, taskReminderRepeatMode } = domRefs;
+  if (!taskReminderRepeatInput) {return;}
+  const day = Number(taskReminderRepeatInput.value);
+  if (!Number.isFinite(day) || day <= 0) {return;}
+  if (taskReminderRepeatMode && taskReminderRepeatMode.value !== REMINDER_REPEAT_MODE_LAST_REMINDER) {
+    return;
+  }
+  selectedRepeatDays.add(day);
+  taskReminderRepeatInput.value = "";
+  refreshReminderPreview();
+}
+
 async function handleReminderRemoveClick(event) {
   const btn = event.target.closest("[data-reminder-remove-id]");
   if (!btn || !reminderTargetId) {return;}
@@ -479,20 +478,23 @@ async function handleReminderRemoveClick(event) {
   renderExistingReminders(updatedTask);
 }
 
-function buildUpdatedTask(task, daysToAdd) {
+function buildUpdatedTask(task, daysToAdd, repeatDaysToAdd) {
   const now = new Date();
-  const existing = normalizeReminders(task.reminders || []);
-  const existingDays = new Set(
-    existing.filter((entry) => !entry.dismissedAt).map((entry) => entry.days)
+  const onceResult = mergeReminderEntries(task.reminders || [], daysToAdd, now);
+  const repeatResult = mergeReminderEntries(
+    onceResult.reminders,
+    repeatDaysToAdd,
+    now,
+    {
+      cadence: REMINDER_CADENCE_REPEAT,
+      repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
+    }
   );
-  const additions = daysToAdd
-    .filter((day) => !existingDays.has(day))
-    .map((day) => buildReminderEntry(day, now));
-  if (!additions.length) {return { task, changed: false };}
+  if (!onceResult.added && !repeatResult.added) {return { task, changed: false };}
   return {
     task: {
       ...task,
-      reminders: [...existing, ...additions]
+      reminders: repeatResult.reminders
     },
     changed: true
   };
@@ -509,11 +511,12 @@ async function handleReminderSave() {
     return;
   }
   const daysToAdd = Array.from(selectedDays).sort((a, b) => a - b);
-  if (!daysToAdd.length) {
+  const repeatDaysToAdd = Array.from(selectedRepeatDays).sort((a, b) => a - b);
+  if (!daysToAdd.length && !repeatDaysToAdd.length) {
     closeTaskReminderModal();
     return;
   }
-  const { task: updated, changed } = buildUpdatedTask(task, daysToAdd);
+  const { task: updated, changed } = buildUpdatedTask(task, daysToAdd, repeatDaysToAdd);
   if (changed) {
     await saveTask(updated);
     await reloadTasks();
@@ -527,10 +530,10 @@ export async function dismissOverdueTaskReminders(taskId) {
   if (!task) {return;}
   const overdue = getOverdueReminders(task);
   if (!overdue.length) {return;}
-  const nowIso = new Date().toISOString();
+  const now = new Date();
   const reminders = normalizeReminders(task.reminders || []).map((entry) =>
     overdue.find((overdueEntry) => overdueEntry.id === entry.id)
-      ? { ...entry, dismissedAt: nowIso }
+      ? resolveReminderOnDismiss(entry, now)
       : entry
   );
   await saveTask({ ...task, reminders });
@@ -542,6 +545,7 @@ export function initTaskReminderModal() {
     taskReminderModal,
     taskReminderDays,
     taskReminderCustomAdd,
+    taskReminderRepeatAdd,
     taskReminderExistingList,
     taskReminderSaveBtn,
     taskReminderCloseButtons
@@ -552,6 +556,7 @@ export function initTaskReminderModal() {
   taskReminderModal.addEventListener("click", handleReminderOverlayClick);
   taskReminderDays?.addEventListener("click", handleReminderDayClick);
   taskReminderCustomAdd?.addEventListener("click", handleReminderCustomAdd);
+  taskReminderRepeatAdd?.addEventListener("click", handleReminderRepeatAdd);
   taskReminderExistingList?.addEventListener("click", handleReminderRemoveClick);
   taskReminderSaveBtn?.addEventListener("click", handleReminderSave);
   taskReminderCloseButtons.forEach((btn) => btn.addEventListener("click", closeTaskReminderModal));
@@ -560,6 +565,7 @@ export function initTaskReminderModal() {
     taskReminderModal.removeEventListener("click", handleReminderOverlayClick);
     taskReminderDays?.removeEventListener("click", handleReminderDayClick);
     taskReminderCustomAdd?.removeEventListener("click", handleReminderCustomAdd);
+    taskReminderRepeatAdd?.removeEventListener("click", handleReminderRepeatAdd);
     taskReminderExistingList?.removeEventListener("click", handleReminderRemoveClick);
     taskReminderSaveBtn?.removeEventListener("click", handleReminderSave);
     taskReminderCloseButtons.forEach((btn) =>

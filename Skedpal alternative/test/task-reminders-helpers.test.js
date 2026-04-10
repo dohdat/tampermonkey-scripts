@@ -5,8 +5,13 @@ import {
   buildReminderEntry,
   mergeReminderEntries,
   normalizeReminders,
-  removeReminderEntry
+  removeReminderEntry,
+  resolveReminderOnDismiss
 } from "../src/ui/tasks/task-reminders-helpers.js";
+import {
+  REMINDER_CADENCE_REPEAT,
+  REMINDER_REPEAT_MODE_LAST_REMINDER
+} from "../src/constants.js";
 
 describe("task reminder helpers", () => {
   it("normalizes reminder entries and filters invalid records", () => {
@@ -32,6 +37,17 @@ describe("task reminder helpers", () => {
     assert.strictEqual(entry.remindAt, "2026-01-04T00:00:00.000Z");
   });
 
+  it("builds recurring reminder entries with repeat metadata", () => {
+    const now = new Date("2026-01-01T00:00:00.000Z");
+    const entry = buildReminderEntry(3, now, {
+      cadence: REMINDER_CADENCE_REPEAT,
+      repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
+    });
+    assert.strictEqual(entry.cadence, REMINDER_CADENCE_REPEAT);
+    assert.strictEqual(entry.repeatMode, REMINDER_REPEAT_MODE_LAST_REMINDER);
+    assert.strictEqual(entry.lastRemindedAt, "");
+  });
+
   it("merges reminder day values without duplicates and ignores dismissed only for collisions", () => {
     const now = new Date("2026-01-01T00:00:00.000Z");
     const existing = [
@@ -49,6 +65,55 @@ describe("task reminder helpers", () => {
     const merged = mergeReminderEntries(existing, [0, -1, "bad"]);
     assert.strictEqual(merged.added, false);
     assert.deepStrictEqual(merged.reminders.map((r) => r.id), ["r1"]);
+  });
+
+  it("allows recurring reminders with the same day count as one-time reminders", () => {
+    const now = new Date("2026-01-01T00:00:00.000Z");
+    const existing = [
+      { id: "r1", days: 2, remindAt: "2026-01-03T00:00:00.000Z", dismissedAt: "" }
+    ];
+    const merged = mergeReminderEntries(existing, [2], now, {
+      cadence: REMINDER_CADENCE_REPEAT,
+      repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
+    });
+    assert.strictEqual(merged.added, true);
+    assert.strictEqual(merged.reminders.length, 2);
+    assert.ok(
+      merged.reminders.some((entry) => entry.cadence === REMINDER_CADENCE_REPEAT && entry.days === 2)
+    );
+  });
+
+  it("reschedules recurring reminders from the last reminded day when dismissed", () => {
+    const now = new Date("2026-01-10T10:00:00.000Z");
+    const result = resolveReminderOnDismiss(
+      {
+        id: "r1",
+        days: 3,
+        remindAt: "2026-01-07T10:00:00.000Z",
+        createdAt: "2026-01-04T10:00:00.000Z",
+        cadence: REMINDER_CADENCE_REPEAT,
+        repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
+      },
+      now
+    );
+    assert.strictEqual(result.dismissedAt, "");
+    assert.strictEqual(result.lastRemindedAt, now.toISOString());
+    assert.strictEqual(result.remindAt, "2026-01-13T10:00:00.000Z");
+  });
+
+  it("dismisses one-time reminders without rescheduling them", () => {
+    const now = new Date("2026-01-10T10:00:00.000Z");
+    const result = resolveReminderOnDismiss(
+      {
+        id: "r1",
+        days: 3,
+        remindAt: "2026-01-07T10:00:00.000Z",
+        createdAt: "2026-01-04T10:00:00.000Z"
+      },
+      now
+    );
+    assert.strictEqual(result.dismissedAt, now.toISOString());
+    assert.strictEqual(result.remindAt, "2026-01-07T10:00:00.000Z");
   });
 
   it("removes a reminder entry by id", () => {

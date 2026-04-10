@@ -11,6 +11,10 @@ import {
   SUBTASK_SCHEDULE_SEQUENTIAL
 } from "../src/ui/constants.js";
 import {
+  REMINDER_CADENCE_REPEAT,
+  REMINDER_REPEAT_MODE_LAST_REMINDER
+} from "../src/constants.js";
+import {
   buildQuickAddTaskPayload,
   buildQuickAddTaskPayloadsFromTitles,
   parseClipboardTaskTitles
@@ -67,6 +71,7 @@ describe("task add row helpers", () => {
       priority: 5,
       deadline: "2026-01-10",
       startFrom: "2026-01-09",
+      reminderDays: [3],
       repeat: { type: "custom", interval: 2 },
       timeMapIds: ["tm-a"],
       subtaskScheduleMode: SUBTASK_SCHEDULE_SEQUENTIAL,
@@ -91,6 +96,10 @@ describe("task add row helpers", () => {
     assert.strictEqual(payload.subtaskScheduleMode, SUBTASK_SCHEDULE_SEQUENTIAL);
     assert.strictEqual(payload.deadline, parseLocalDateInput(template.deadline));
     assert.strictEqual(payload.startFrom, parseLocalDateInput(template.startFrom));
+    assert.strictEqual(payload.reminders.length, 1);
+    assert.strictEqual(payload.reminders[0].days, 3);
+    assert.strictEqual(payload.reminders[0].cadence, REMINDER_CADENCE_REPEAT);
+    assert.strictEqual(payload.reminders[0].repeatMode, REMINDER_REPEAT_MODE_LAST_REMINDER);
   });
 
   it("parses clipboard text into task titles", () => {
@@ -129,7 +138,8 @@ describe("task add row helpers", () => {
               minBlockMin: 20,
               priority: 4,
               timeMapIds: ["tm-template"],
-              deadline: "2026-01-20"
+              deadline: "2026-01-20",
+              reminderDays: [2]
             }
           }
         ]
@@ -147,7 +157,33 @@ describe("task add row helpers", () => {
     assert.strictEqual(payload.priority, 4);
     assert.deepStrictEqual(payload.timeMapIds, ["tm-template"]);
     assert.strictEqual(payload.deadline, parseLocalDateInput("2026-01-20"));
+    assert.strictEqual(payload.reminders.length, 1);
+    assert.strictEqual(payload.reminders[0].days, 2);
+    assert.strictEqual(payload.reminders[0].cadence, REMINDER_CADENCE_REPEAT);
     state.settingsCache = previousSettings;
+  });
+
+  it("merges subsection default reminders with parsed title reminders", () => {
+    const template = {
+      reminderDays: [3]
+    };
+    const payload = buildQuickAddTaskPayload({
+      id: "task-template-reminders",
+      title: "Template task remind me in 2 days",
+      sectionId: "section-b",
+      subsectionId: "sub-1",
+      tasks: [],
+      template,
+      settings: {}
+    });
+
+    const reminderDays = payload.reminders.map((entry) => entry.days).sort((a, b) => a - b);
+    assert.deepStrictEqual(reminderDays, [2, 3]);
+    const recurringReminder = payload.reminders.find((entry) => entry.days === 3);
+    const oneTimeReminder = payload.reminders.find((entry) => entry.days === 2);
+    assert.strictEqual(recurringReminder.cadence, REMINDER_CADENCE_REPEAT);
+    assert.strictEqual(recurringReminder.repeatMode, REMINDER_REPEAT_MODE_LAST_REMINDER);
+    assert.notStrictEqual(oneTimeReminder.cadence, REMINDER_CADENCE_REPEAT);
   });
 
   it("builds quick-add subtasks from a subsection default template", () => {

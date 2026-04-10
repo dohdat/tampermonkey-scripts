@@ -18,6 +18,7 @@ export const DEFAULT_SUBSECTION_TEMPLATE = {
   priority: DEFAULT_TASK_PRIORITY,
   deadline: "",
   startFrom: "",
+  reminderDays: [],
   repeat: { ...DEFAULT_TASK_REPEAT },
   timeMapIds: [],
   subtaskScheduleMode: SUBTASK_SCHEDULE_PARALLEL
@@ -44,6 +45,17 @@ export function getInputValue(input, fallback = "") {
 export function getNumberInputValue(input, fallback) {
   const value = Number(getInputValue(input, ""));
   return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+export function getReminderDayValues(input) {
+  const value = Number(getInputValue(input, ""));
+  return Number.isFinite(value) && value > 0 ? [value] : [];
+}
+
+export function formatReminderDayValue(reminderDays) {
+  if (!Array.isArray(reminderDays) || !reminderDays.length) {return "";}
+  const value = Number(reminderDays[0]);
+  return Number.isFinite(value) && value > 0 ? String(value) : "";
 }
 
 export function setInputValue(input, value) {

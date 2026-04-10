@@ -15,6 +15,7 @@ import {
   plusIconSvg,
   sparklesIconSvg
 } from "../constants.js";
+import { REMINDER_CADENCE_REPEAT, REMINDER_REPEAT_MODE_LAST_REMINDER } from "../../constants.js";
 import { state } from "../state/page-state.js";
 import { getSubsectionTemplate } from "../sections.js";
 import {
@@ -173,15 +174,9 @@ function resolveTemplateScheduleMode(template) {
     template?.subtaskScheduleMode || SUBTASK_SCHEDULE_PARALLEL
   );
 }
-function resolveTemplateDeadline(template) {
-  return parseLocalDateInput(template?.deadline || "");
-}
-function resolveTemplateStartFrom(template) {
-  return parseLocalDateInput(template?.startFrom || "");
-}
-function resolveTemplateLink(template) {
-  return template?.link || "";
-}
+function resolveTemplateDeadline(template) { return parseLocalDateInput(template?.deadline || ""); }
+function resolveTemplateStartFrom(template) { return parseLocalDateInput(template?.startFrom || ""); }
+function resolveTemplateLink(template) { return template?.link || ""; }
 
 function resolveQuickAddDefaults(resolvedTemplate, settings) {
   return {
@@ -342,7 +337,13 @@ function buildQuickAddPayload({
   const dateRange = resolveQuickAddDateRange(parsedStartFrom, parsedDeadline, defaults);
   const order = resolveQuickAddOrder(parentTask, inheritedSection, inheritedSubsection, tasks);
   const repeat = parsedRepeat || defaults.repeat;
-  const reminders = mergeReminderEntries([], parsedReminderDays || []).reminders;
+  const templateReminderDays = Array.isArray(resolvedTemplate?.reminderDays)
+    ? resolvedTemplate.reminderDays
+    : [];
+  const templateReminders = mergeReminderEntries([], templateReminderDays, new Date(), {
+    cadence: REMINDER_CADENCE_REPEAT, repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
+  }).reminders;
+  const reminders = mergeReminderEntries(templateReminders, parsedReminderDays || []).reminders;
   const basePayload = buildQuickAddBasePayload({
     id,
     title,

@@ -143,6 +143,7 @@ const elementIds = [
   "subsection-task-priority",
   "subsection-task-deadline",
   "subsection-task-start-from",
+  "subsection-task-reminder-days",
   "subsection-task-repeat",
   "subsection-task-subtask-schedule",
   "subsection-timemap-options",
@@ -240,6 +241,7 @@ function wireDomRefs() {
   domRefs.subsectionTaskPriorityInput = elementMap.get("subsection-task-priority");
   domRefs.subsectionTaskDeadlineInput = elementMap.get("subsection-task-deadline");
   domRefs.subsectionTaskStartFromInput = elementMap.get("subsection-task-start-from");
+  domRefs.subsectionTaskReminderDaysInput = elementMap.get("subsection-task-reminder-days");
   domRefs.subsectionTaskRepeatSelect = elementMap.get("subsection-task-repeat");
   domRefs.subsectionTaskSubtaskScheduleSelect = elementMap.get("subsection-task-subtask-schedule");
   domRefs.subsectionTimeMapOptions = elementMap.get("subsection-timemap-options");
@@ -638,6 +640,7 @@ describe("sections ui", () => {
             priority: 1,
             deadline: "2026-01-05T00:00:00.000Z",
             startFrom: "2026-01-01T00:00:00.000Z",
+            reminderDays: [3],
             repeat: { type: "none" },
             timeMapIds: ["tm-1"],
             subtaskScheduleMode: "sequential"
@@ -657,6 +660,7 @@ describe("sections ui", () => {
     assert.strictEqual(domRefs.subsectionTaskPriorityInput.value, "1");
     assert.strictEqual(domRefs.subsectionTaskDeadlineInput.value, "2026-01-05");
     assert.strictEqual(domRefs.subsectionTaskStartFromInput.value, "2026-01-01");
+    assert.strictEqual(domRefs.subsectionTaskReminderDaysInput.value, "3");
     assert.strictEqual(domRefs.subsectionTaskSubtaskScheduleSelect.value, "sequential");
   });
 
@@ -844,11 +848,13 @@ describe("sections ui", () => {
 
     domRefs.subsectionNameInput.value = "Deep Work";
     domRefs.subsectionTaskTemplateSelect.value = "tpl-1";
+    domRefs.subsectionTaskReminderDaysInput.value = "4";
 
     await sectionsModule.handleSubsectionFormSubmit();
 
     assert.strictEqual(state.settingsCache.subsections.s1[0].name, "Deep Work");
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.taskTemplateId, "tpl-1");
+    assert.deepStrictEqual(state.settingsCache.subsections.s1[0].template.reminderDays, [4]);
   });
 
   it("adds a new subsection when the form is not editing", async () => {

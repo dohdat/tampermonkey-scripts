@@ -22,9 +22,11 @@ import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { renderTaskTemplateSelect } from "./tasks/task-template-select.js";
 import {
   DEFAULT_SUBSECTION_TEMPLATE,
+  formatReminderDayValue,
   formatTemplateDate,
   getInputValue,
   getNumberInputValue,
+  getReminderDayValues,
   resolveSubsectionRepeatSelection,
   setInputValue
 } from "./sections-helpers.js";
@@ -46,6 +48,7 @@ const {
   subsectionTaskPriorityInput,
   subsectionTaskDeadlineInput,
   subsectionTaskStartFromInput,
+  subsectionTaskReminderDaysInput,
   subsectionTaskRepeatSelect,
   subsectionTaskSubtaskScheduleSelect,
   subsectionTimeMapOptions
@@ -232,6 +235,7 @@ function buildSubsectionTemplateFromInputs() {
     deadline: getInputValue(subsectionTaskDeadlineInput, ""),
     repeat,
     startFrom: getInputValue(subsectionTaskStartFromInput, ""),
+    reminderDays: getReminderDayValues(subsectionTaskReminderDaysInput),
     timeMapIds: collectSelectedValues(subsectionTimeMapOptions) || [],
     subtaskScheduleMode: normalizeSubtaskScheduleMode(subsectionTaskSubtaskScheduleSelect?.value)
   };
@@ -266,6 +270,7 @@ function applySubsectionTemplateFields(template) {
   applyPrioritySelectColor(subsectionTaskPriorityInput);
   setInputValue(subsectionTaskDeadlineInput, formatTemplateDate(template.deadline));
   setInputValue(subsectionTaskStartFromInput, formatTemplateDate(template.startFrom));
+  setInputValue(subsectionTaskReminderDaysInput, formatReminderDayValue(template.reminderDays));
   applySubsectionRepeatTemplate(template);
   applySubsectionSchedulingTemplate(template);
   renderTimeMapOptions(subsectionTimeMapOptions, template.timeMapIds || [], state.tasksTimeMapsCache);

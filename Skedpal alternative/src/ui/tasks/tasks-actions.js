@@ -14,6 +14,10 @@ import {
   domRefs
 } from "../constants.js";
 import {
+  REMINDER_CADENCE_REPEAT,
+  REMINDER_REPEAT_MODE_LAST_REMINDER
+} from "../../constants.js";
+import {
   getNextOrder,
   getNextSubtaskOrder,
   getContainerKey,
@@ -35,6 +39,7 @@ import {
 import { state } from "../state/page-state.js";
 import {
   ensureDefaultSectionsPresent,
+  getSubsectionTemplate,
   renderSections,
   renderTaskSectionOptions
 } from "../sections.js";
@@ -450,8 +455,28 @@ function applyParsedTitleUpdates(values, parsed) {
   return next;
 }
 
-function resolveParsedReminders(existingTask, parsed) {
+function resolveSubsectionTemplateReminderDays(sectionId, subsectionId) {
+  if (!sectionId || !subsectionId) {return [];}
+  const template = getSubsectionTemplate(sectionId, subsectionId);
+  return Array.isArray(template?.reminderDays) ? template.reminderDays : [];
+}
+
+function resolveParsedReminders(existingTask, parsed, values) {
   const reminderDays = parsed.reminderDays || [];
+  if (!existingTask) {
+    const subsectionReminderDays = resolveSubsectionTemplateReminderDays(
+      values.section,
+      values.subsection
+    );
+    const defaults = mergeReminderEntries([], subsectionReminderDays, new Date(), {
+      cadence: REMINDER_CADENCE_REPEAT,
+      repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
+    }).reminders;
+    if (!reminderDays.length) {
+      return defaults;
+    }
+    return mergeReminderEntries(defaults, reminderDays).reminders;
+  }
   if (!reminderDays.length) {
     return existingTask?.reminders || [];
   }
@@ -468,7 +493,7 @@ export async function handleTaskSubmit(event) {
   const parsed = parseTitleDates(values.title, { literals });
   values = applyParsedTitleUpdates(values, parsed);
   const { parentTask, existingTask, isParentTask } = getTaskFormContext(values);
-  const reminders = resolveParsedReminders(existingTask, parsed);
+  const reminders = resolveParsedReminders(existingTask, parsed, values);
   const isNewTask = !existingTask;
   const error = validateTaskForm(values);
   if (error) {

@@ -264,6 +264,7 @@ export const domRefs = {
   subsectionTaskPriorityInput: document.getElementById("subsection-task-priority"),
   subsectionTaskDeadlineInput: document.getElementById("subsection-task-deadline"),
   subsectionTaskStartFromInput: document.getElementById("subsection-task-start-from"),
+  subsectionTaskReminderDaysInput: document.getElementById("subsection-task-reminder-days"),
   subsectionTaskRepeatSelect: document.getElementById("subsection-task-repeat"),
   subsectionTaskSubtaskScheduleWrap: document.getElementById("subsection-task-subtask-schedule-wrap"),
   subsectionTaskSubtaskScheduleSelect: document.getElementById("subsection-task-subtask-schedule"),

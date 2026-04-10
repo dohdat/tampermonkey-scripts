@@ -214,6 +214,43 @@ describe("report", () => {
     assert.strictEqual(rows[0].missedLastRun, 0);
   });
 
+  it("includes first-occurrence unscheduled repeat tasks even when task status is scheduled", () => {
+    const now = new Date(2026, 3, 9, 12, 0, 0, 0);
+    const tasks = [
+      {
+        id: "repeat-scheduled-later",
+        title: "Leetcode",
+        scheduleStatus: "scheduled",
+        missedCount: 0,
+        expectedCount: 0,
+        missedLastRun: 0,
+        priority: 2,
+        repeat: {
+          type: "custom",
+          unit: "week",
+          interval: 1,
+          weeklyDays: [1, 2, 3, 4, 5]
+        },
+        repeatAnchor: new Date(2026, 3, 6, 8, 0, 0, 0).toISOString(),
+        completedOccurrences: [],
+        scheduledInstances: [
+          {
+            start: new Date(2026, 3, 10, 11, 15, 0, 0).toISOString(),
+            end: new Date(2026, 3, 10, 11, 45, 0, 0).toISOString(),
+            occurrenceId: "repeat-scheduled-later-2026-04-10"
+          }
+        ]
+      }
+    ];
+
+    const rows = getMissedTaskRows(tasks, { schedulingHorizonDays: 14 }, now);
+
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].id, "repeat-scheduled-later");
+    assert.strictEqual(rows[0].status, "scheduled");
+    assert.strictEqual(rows[0].firstOccurrenceUnscheduled, true);
+  });
+
   it("includes missed tasks across status fallbacks", () => {
     const tasks = [
       {

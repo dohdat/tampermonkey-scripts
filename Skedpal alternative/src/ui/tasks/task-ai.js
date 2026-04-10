@@ -9,10 +9,12 @@ import {
   GROQ_TASK_TITLE_GRAMMAR_TEMPERATURE,
   INDEX_NOT_FOUND,
   TWO,
+  removeIconSvg,
   domRefs
 } from "../constants.js";
 import { formatGroqErrorStatus } from "../groq-error-status.js";
 import { requestGroqWithRateLimitFallback } from "../groq-model-fallback.js";
+import { buildIconButton } from "../icon-button.js";
 import { state } from "../state/page-state.js";
 
 const {
@@ -392,12 +394,15 @@ function renderTaskList(tasks) {
     title.textContent = task.title;
     title.setAttribute("data-test-skedpal", `task-ai-task-title-${index}`);
 
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "task-ai-remove-btn";
-    removeBtn.dataset.taskAiRemove = String(index);
-    removeBtn.textContent = "Remove";
-    removeBtn.setAttribute("data-test-skedpal", `task-ai-task-remove-${index}`);
+    const removeBtn = buildIconButton({
+      label: "Remove suggestion",
+      iconSvg: removeIconSvg,
+      className: "task-ai-remove-btn",
+      dataset: { taskAiRemove: String(index) },
+      testId: `task-ai-task-remove-${index}`,
+      iconTestId: `task-ai-task-remove-icon-${index}`,
+      labelTestId: `task-ai-task-remove-label-${index}`
+    });
 
     titleRow.appendChild(title);
     titleRow.appendChild(removeBtn);
@@ -416,12 +421,15 @@ function renderTaskList(tasks) {
         sublabel.textContent = subtask;
         sublabel.setAttribute("data-test-skedpal", `task-ai-subtask-label-${index}-${subIndex}`);
 
-        const subremove = document.createElement("button");
-        subremove.type = "button";
-        subremove.className = "task-ai-remove-btn task-ai-remove-btn--sub";
-        subremove.dataset.taskAiSubremove = `${index}:${subIndex}`;
-        subremove.textContent = "Remove";
-        subremove.setAttribute("data-test-skedpal", `task-ai-subtask-remove-${index}-${subIndex}`);
+        const subremove = buildIconButton({
+          label: "Remove subtask suggestion",
+          iconSvg: removeIconSvg,
+          className: "task-ai-remove-btn task-ai-remove-btn--sub",
+          dataset: { taskAiSubremove: `${index}:${subIndex}` },
+          testId: `task-ai-subtask-remove-${index}-${subIndex}`,
+          iconTestId: `task-ai-subtask-remove-icon-${index}-${subIndex}`,
+          labelTestId: `task-ai-subtask-remove-label-${index}-${subIndex}`
+        });
 
         subitem.appendChild(sublabel);
         subitem.appendChild(subremove);

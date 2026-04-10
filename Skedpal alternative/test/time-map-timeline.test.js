@@ -143,7 +143,10 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(block.dataset.startMinute, "540");
     assert.strictEqual(block.dataset.endMinute, "720");
     const label = block.querySelector("[data-block-label]");
+    const removeBtn = block.children.find((child) => child?.dataset?.blockRemove === "true");
     assert.ok(label.textContent.includes("09:00"));
+    assert.strictEqual(removeBtn.title, "Remove time range");
+    assert.ok(removeBtn.children[0].innerHTML.includes("<svg"));
   });
 
   it("builds timelines with default blocks", () => {

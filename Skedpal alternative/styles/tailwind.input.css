@@ -225,9 +225,10 @@ body.modal-open{overflow:hidden}
 .timemap-block-handle{position:absolute;top:10%;bottom:10%;width:var(--size-6px);border-radius:var(--size-999px);background:rgba(var(--color-slate-900-rgb),.4);cursor:ew-resize}
 .timemap-block-handle--start{left:var(--size-2px)}
 .timemap-block-handle--end{right:var(--size-2px)}
-.timemap-block-remove{margin-left:auto;height:var(--size-16px);width:var(--size-16px);border-radius:var(--size-999px);border:var(--size-1px) solid rgba(var(--color-slate-900-rgb),.5);background:rgba(var(--color-slate-900-rgb),.65);color:var(--color-slate-100);font-size:var(--font-size-xxs);line-height:1;opacity:.75;display:flex;align-items:center;justify-content:center;transition:opacity var(--motion-base) ease,border-color var(--motion-base) ease}
+.timemap-block-remove{margin-left:auto;height:var(--size-16px);width:var(--size-16px);border-radius:var(--size-999px);border:var(--size-1px) solid rgba(var(--color-slate-900-rgb),.5);background:rgba(var(--color-slate-900-rgb),.65);color:var(--color-slate-100);line-height:1;opacity:.75;display:flex;align-items:center;justify-content:center;transition:opacity var(--motion-base) ease,border-color var(--motion-base) ease}
 .timemap-block-range:hover .timemap-block-remove{opacity:1}
 .timemap-block-remove:hover{border-color:var(--color-orange-400);color:var(--color-orange-300)}
+.timemap-block-remove svg{width:var(--size-10px);height:var(--size-10px)}
 [data-test-skedpal="timemap-day-rows-wrap"] .field-label{font-size:var(--font-size-xxs)}
 [data-test-skedpal="timemap-day-rows"]{gap:var(--space-0-2)}
 [data-test-skedpal="timemap-day-row"]{padding:var(--space-0-35)}
@@ -251,9 +252,10 @@ body.modal-open{overflow:hidden}
 .task-ai-list-item{display:flex;flex-direction:column;gap:var(--space-0-35)}
 .task-ai-list-title-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-0-45)}
 .task-ai-list-title{display:flex;align-items:center;gap:var(--space-0-35);font-weight:var(--font-weight-semibold)}
-.task-ai-remove-btn{border:var(--size-1px) solid var(--color-slate-600);border-radius:var(--size-999px);padding:var(--space-0-1) var(--space-0-45);font-size:var(--font-size-tw-10px);text-transform:uppercase;letter-spacing:var(--letter-spacing-wide);color:var(--color-slate-300);background:transparent;opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease}
+.task-ai-remove-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-24px);height:var(--size-24px);border:var(--size-1px) solid var(--color-slate-600);border-radius:var(--size-9999px);color:var(--color-slate-300);background:transparent;opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease,border-color var(--motion-base) ease,color var(--motion-base) ease}
 .task-ai-remove-btn:hover{border-color:var(--color-orange-400);color:var(--color-orange-300)}
-.task-ai-remove-btn--sub{font-size:var(--font-size-tw-11px)}
+.task-ai-remove-btn svg{width:var(--size-12px);height:var(--size-12px)}
+.task-ai-remove-btn--sub{width:var(--size-22px);height:var(--size-22px)}
 .task-ai-sublist{margin-left:var(--space-1);display:flex;flex-direction:column;gap:var(--space-0-25);font-size:var(--font-size-xs);color:var(--color-slate-300)}
 .task-ai-subitem{display:flex;align-items:center;justify-content:space-between;gap:var(--space-0-45)}
 .task-ai-list-item:hover .task-ai-remove-btn,
@@ -274,6 +276,12 @@ body.modal-open{overflow:hidden}
 .task-actions-menu-open .title-actions{opacity:1;pointer-events:auto}
 .title-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-26px);height:var(--size-26px);border-radius:var(--size-9999px);border:var(--size-1px) solid var(--color-slate-600);background:var(--color-slate-800);color:var(--color-slate-300)}
 .title-icon-btn:hover{border-color:var(--color-sky-400);color:var(--color-slate-200)}
+.title-icon-btn:disabled{opacity:.35;color:var(--color-slate-500)!important;border-color:rgba(var(--color-slate-600-rgb),.55)!important;background:rgba(var(--color-slate-800-rgb),.35)!important;filter:saturate(.35)}
+.title-icon-btn:disabled:hover{color:var(--color-slate-500)!important;border-color:rgba(var(--color-slate-600-rgb),.55)!important;background:rgba(var(--color-slate-800-rgb),.35)!important}
+.title-icon-btn--add{border-color:rgba(var(--color-lime-400-rgb),.45);background:rgba(var(--color-lime-400-rgb),.14);color:var(--color-lime-300);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.08)}
+.title-icon-btn--add:hover{border-color:rgba(var(--color-lime-400-rgb),.8);background:rgba(var(--color-lime-400-rgb),.22);color:var(--color-lime-200)}
+.title-icon-btn--add:disabled{opacity:.42;color:var(--color-slate-500)!important;border-color:rgba(var(--color-slate-600-rgb),.55)!important;background:rgba(var(--color-slate-800-rgb),.3)!important;box-shadow:none!important;filter:grayscale(1) saturate(.2)}
+.title-icon-btn--add:disabled:hover{color:var(--color-slate-500)!important;border-color:rgba(var(--color-slate-600-rgb),.55)!important;background:rgba(var(--color-slate-800-rgb),.3)!important}
 .favorite-active{border-color:var(--color-amber-400);color:var(--color-amber-400);background:var(--color-amber-900)}
 .task-complete-btn{border-color:rgba(var(--color-slate-600-rgb),.65);color:var(--color-slate-400);box-shadow:none;opacity:.55}
 .task-complete-btn:hover{border-color:rgba(var(--color-lime-400-rgb),.6);color:var(--color-lime-300);opacity:.9}
@@ -517,8 +525,9 @@ body.modal-open{overflow:hidden}
 .calendar-event-modal__detail-link--zoom:hover{color:var(--color-lime-300);border-color:var(--color-lime-400);background:rgba(var(--color-slate-800-rgb),.85)}
 .task-card--reminder-alert{animation:reminderCardPulse 1.2s ease-in-out infinite}
 .task-card--start-from-not-today{opacity:0.6}
-.task-reminder-remove-btn{border:var(--size-1px) solid var(--color-slate-600);border-radius:var(--size-999px);padding:var(--space-0-1) var(--space-0-45);font-size:var(--font-size-tw-10px);text-transform:uppercase;letter-spacing:var(--letter-spacing-wide);color:var(--color-slate-300);background:transparent;opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease}
+.task-reminder-remove-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-24px);height:var(--size-24px);border:var(--size-1px) solid var(--color-slate-600);border-radius:var(--size-9999px);color:var(--color-slate-300);background:transparent;opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease,border-color var(--motion-base) ease,color var(--motion-base) ease}
 .task-reminder-remove-btn:hover{border-color:var(--color-orange-400);color:var(--color-orange-300)}
+.task-reminder-remove-btn svg{width:var(--size-12px);height:var(--size-12px)}
 .task-reminder-row:hover .task-reminder-remove-btn,
 .task-reminder-row:focus-within .task-reminder-remove-btn{opacity:1;pointer-events:auto}
 @media (hover: none){.task-reminder-remove-btn{opacity:1;pointer-events:auto}}

@@ -493,7 +493,8 @@ describe("time maps", () => {
     state.settingsCache = { ...state.settingsCache, defaultTimeMapId: "tm-1" };
     renderTimeMaps(timeMapsData);
     assert.strictEqual(list.children.length, 1);
-    assert.ok(list.children[0].innerHTML.includes("Default"));
+    assert.strictEqual(findByTestAttr(list.children[0], "timemap-default")?.textContent, "Default");
+    assert.strictEqual(findByTestAttr(list.children[0], "timemap-delete")?.title, "Delete TimeMap");
 
     renderTaskTimeMapOptions(timeMapsData, [], "tm-1");
     assert.strictEqual(elements.get("task-timemap-options").children.length, 1);
@@ -571,7 +572,10 @@ describe("time maps", () => {
     domRefs.timeMapList = elements.get("timemap-list");
     renderTimeMaps([{ id: "tm-3", name: "Empty", rules: [] }]);
     assert.strictEqual(elements.get("timemap-list").children.length, 1);
-    assert.ok(elements.get("timemap-list").children[0].innerHTML.includes("No time ranges yet."));
+    assert.strictEqual(
+      findByTestAttr(elements.get("timemap-list").children[0], "timemap-rules")?.textContent,
+      "No time ranges yet."
+    );
 
     elements.get("timemap-list").children = [];
     renderTimeMaps([

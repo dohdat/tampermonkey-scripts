@@ -13,8 +13,10 @@ import {
   REMINDER_REPEAT_MODE_LAST_REMINDER,
   SORT_AFTER,
   SORT_BEFORE,
+  removeIconSvg,
   domRefs
 } from "../constants.js";
+import { buildIconButton } from "../icon-button.js";
 import { state } from "../state/page-state.js";
 import { showNotificationBanner, hideNotificationBanner, showUndoBanner } from "../notifications.js";
 import {
@@ -37,6 +39,26 @@ let reminderModalCleanup = null;
 let reminderAnchor = null;
 let reminderZoomCleanup = null;
 let reminderZoomTarget = null;
+
+function shouldEnableReminderAddButton(input) {
+  const value = Number(input?.value);
+  return Number.isFinite(value) && value > 0;
+}
+
+function syncReminderAddButtons() {
+  const {
+    taskReminderCustomInput,
+    taskReminderCustomAdd,
+    taskReminderRepeatInput,
+    taskReminderRepeatAdd
+  } = domRefs;
+  if (taskReminderCustomAdd) {
+    taskReminderCustomAdd.disabled = !shouldEnableReminderAddButton(taskReminderCustomInput);
+  }
+  if (taskReminderRepeatAdd) {
+    taskReminderRepeatAdd.disabled = !shouldEnableReminderAddButton(taskReminderRepeatInput);
+  }
+}
 
 async function reloadTasks() {
   const { loadTasks } = await import("./tasks-actions.js");
@@ -254,12 +276,15 @@ function renderExistingReminders(task) {
     label.textContent = buildReminderLabel(entry);
     label.setAttribute("data-test-skedpal", "task-reminder-existing-label");
     row.appendChild(label);
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "task-reminder-remove-btn";
-    removeBtn.dataset.reminderRemoveId = entry.id;
-    removeBtn.textContent = "Remove";
-    removeBtn.setAttribute("data-test-skedpal", "task-reminder-remove");
+    const removeBtn = buildIconButton({
+      label: "Remove reminder",
+      iconSvg: removeIconSvg,
+      className: "task-reminder-remove-btn",
+      dataset: { reminderRemoveId: entry.id },
+      testId: "task-reminder-remove",
+      iconTestId: "task-reminder-remove-icon",
+      labelTestId: "task-reminder-remove-label"
+    });
     row.appendChild(removeBtn);
     if (entry.dismissedAt) {
       const dismissed = document.createElement("span");
@@ -316,6 +341,7 @@ function closeTaskReminderModal() {
   reminderAnchor = null;
   resetReminderPanelPosition();
   resetReminderSelection();
+  syncReminderAddButtons();
 }
 
 function clamp(value, min, max) {
@@ -401,6 +427,7 @@ export function openTaskReminderModal(taskId, options = {}) {
   if (taskReminderRepeatMode) {
     taskReminderRepeatMode.value = REMINDER_REPEAT_MODE_LAST_REMINDER;
   }
+  syncReminderAddButtons();
   taskReminderModal.classList.remove("hidden");
   document.body.classList.add("modal-open");
   resetReminderPanelPosition();
@@ -446,6 +473,7 @@ function handleReminderCustomAdd() {
   if (!Number.isFinite(day) || day <= 0) {return;}
   selectedDays.add(day);
   taskReminderCustomInput.value = "";
+  syncReminderAddButtons();
   syncSelectedDayButtons();
   refreshReminderPreview();
 }
@@ -460,7 +488,12 @@ function handleReminderRepeatAdd() {
   }
   selectedRepeatDays.add(day);
   taskReminderRepeatInput.value = "";
+  syncReminderAddButtons();
   refreshReminderPreview();
+}
+
+function handleReminderInputChange() {
+  syncReminderAddButtons();
 }
 
 async function handleReminderRemoveClick(event) {
@@ -545,7 +578,9 @@ export function initTaskReminderModal() {
     taskReminderModal,
     taskReminderDays,
     taskReminderCustomAdd,
+    taskReminderCustomInput,
     taskReminderRepeatAdd,
+    taskReminderRepeatInput,
     taskReminderExistingList,
     taskReminderSaveBtn,
     taskReminderCloseButtons
@@ -555,16 +590,21 @@ export function initTaskReminderModal() {
   taskReminderModal.dataset.modalReady = "true";
   taskReminderModal.addEventListener("click", handleReminderOverlayClick);
   taskReminderDays?.addEventListener("click", handleReminderDayClick);
+  taskReminderCustomInput?.addEventListener("input", handleReminderInputChange);
   taskReminderCustomAdd?.addEventListener("click", handleReminderCustomAdd);
+  taskReminderRepeatInput?.addEventListener("input", handleReminderInputChange);
   taskReminderRepeatAdd?.addEventListener("click", handleReminderRepeatAdd);
   taskReminderExistingList?.addEventListener("click", handleReminderRemoveClick);
   taskReminderSaveBtn?.addEventListener("click", handleReminderSave);
   taskReminderCloseButtons.forEach((btn) => btn.addEventListener("click", closeTaskReminderModal));
   document.addEventListener("keydown", handleReminderKeydown);
+  syncReminderAddButtons();
   reminderModalCleanup = () => {
     taskReminderModal.removeEventListener("click", handleReminderOverlayClick);
     taskReminderDays?.removeEventListener("click", handleReminderDayClick);
+    taskReminderCustomInput?.removeEventListener("input", handleReminderInputChange);
     taskReminderCustomAdd?.removeEventListener("click", handleReminderCustomAdd);
+    taskReminderRepeatInput?.removeEventListener("input", handleReminderInputChange);
     taskReminderRepeatAdd?.removeEventListener("click", handleReminderRepeatAdd);
     taskReminderExistingList?.removeEventListener("click", handleReminderRemoveClick);
     taskReminderSaveBtn?.removeEventListener("click", handleReminderSave);

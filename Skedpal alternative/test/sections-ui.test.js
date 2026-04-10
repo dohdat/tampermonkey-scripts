@@ -320,6 +320,8 @@ describe("sections ui", () => {
     const customRemove = findByTestAttr(sectionList.children[1], "section-remove-btn");
     assert.ok(defaultRemove.classList.contains("hidden"));
     assert.strictEqual(customRemove.classList.contains("hidden"), false);
+    assert.strictEqual(customRemove.title, "Delete section");
+    assert.ok(customRemove.children[0].innerHTML.includes("<svg"));
   });
 
   it("toggles section form visibility and clears input", () => {

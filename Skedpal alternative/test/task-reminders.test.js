@@ -395,6 +395,8 @@ describe("task reminders", () => {
     module.initTaskReminderModal();
     module.openTaskReminderModal("task-empty");
 
+    assert.strictEqual(taskReminderCustomAdd.disabled, true);
+    assert.strictEqual(taskReminderRepeatAdd.disabled, true);
     assert.strictEqual(taskReminderExistingWrap.classList.contains("hidden"), false);
     assert.strictEqual(taskReminderExistingList.classList.contains("hidden"), true);
     assert.strictEqual(taskReminderExistingEmpty.classList.contains("hidden"), false);
@@ -531,6 +533,10 @@ describe("task reminders", () => {
 
     assert.strictEqual(taskReminderModal.classList.contains("hidden"), false);
     assert.strictEqual(taskReminderExistingList.children.length, 6);
+    const removeBtn = findByTestAttr(taskReminderExistingList, "task-reminder-remove");
+    assert.ok(removeBtn);
+    assert.strictEqual(removeBtn.title, "Remove reminder");
+    assert.ok(removeBtn.children[0].innerHTML.includes("<svg"));
     assert.ok(
       (taskReminderExistingList.children[0].children[0].textContent || "").includes("In 1 day")
     );
@@ -546,18 +552,29 @@ describe("task reminders", () => {
     );
     assert.ok(findByTestAttr(taskReminderExistingList, "task-reminder-existing-dismissed"));
 
+    assert.strictEqual(taskReminderCustomAdd.disabled, true);
     taskReminderCustomInput.value = "1";
+    [...(taskReminderCustomInput._listeners.get("input") || [])][0]();
+    assert.strictEqual(taskReminderCustomAdd.disabled, false);
     const addHandlers = taskReminderCustomAdd._listeners.get("click");
     [...addHandlers][0]();
+    assert.strictEqual(taskReminderCustomAdd.disabled, true);
     assert.strictEqual(findByTestAttr(taskReminderExistingList, "task-reminder-pending-item"), null);
 
     taskReminderCustomInput.value = "3";
+    [...(taskReminderCustomInput._listeners.get("input") || [])][0]();
+    assert.strictEqual(taskReminderCustomAdd.disabled, false);
     [...addHandlers][0]();
+    assert.strictEqual(taskReminderCustomAdd.disabled, true);
     assert.ok(findByTestAttr(taskReminderExistingList, "task-reminder-pending-item"));
 
+    assert.strictEqual(taskReminderRepeatAdd.disabled, true);
     taskReminderRepeatInput.value = "4";
+    [...(taskReminderRepeatInput._listeners.get("input") || [])][0]();
+    assert.strictEqual(taskReminderRepeatAdd.disabled, false);
     const repeatHandlers = taskReminderRepeatAdd._listeners.get("click");
     [...repeatHandlers][0]();
+    assert.strictEqual(taskReminderRepeatAdd.disabled, true);
     assert.ok(
       [...taskReminderExistingList.children].some((row) =>
         (row.children[0]?.textContent || "").includes("Every 4 days from last reminded day")

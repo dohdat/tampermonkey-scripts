@@ -8,8 +8,10 @@ import {
   TIME_MAP_DEFAULT_START,
   TIME_MAP_LABEL_HOURS,
   TIME_MAP_MINUTES_IN_DAY,
-  TIME_MAP_MINUTE_STEP
+  TIME_MAP_MINUTE_STEP,
+  removeIconSvg
 } from "./constants.js";
+import { buildIconButton } from "./icon-button.js";
 
 const clampNumber = (value, min, max) => Math.min(Math.max(value, min), max);
 const snapMinutes = (value) => Math.round(value / TIME_MAP_MINUTE_STEP) * TIME_MAP_MINUTE_STEP;
@@ -110,14 +112,15 @@ export function createTimeBlock(day, block = { startTime: TIME_MAP_DEFAULT_START
   label.setAttribute("data-block-label", "true");
   label.setAttribute("data-test-skedpal", "timemap-block-label");
 
-  const removeBtn = document.createElement("button");
-  removeBtn.type = "button";
-  removeBtn.title = "Remove time range";
-  removeBtn.className = "timemap-block-remove";
-  removeBtn.textContent = "x";
-  removeBtn.setAttribute("data-block-remove", "true");
-  removeBtn.setAttribute("data-test-skedpal", "timemap-block-remove");
-  removeBtn.setAttribute("aria-label", "Remove time range");
+  const removeBtn = buildIconButton({
+    label: "Remove time range",
+    iconSvg: removeIconSvg,
+    className: "timemap-block-remove",
+    dataset: { blockRemove: "true" },
+    testId: "timemap-block-remove",
+    iconTestId: "timemap-block-remove-icon",
+    labelTestId: "timemap-block-remove-label"
+  });
 
   wrapper.appendChild(startHandle);
   wrapper.appendChild(label);

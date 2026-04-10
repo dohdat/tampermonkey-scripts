@@ -5,9 +5,11 @@ import {
   DEFAULT_TASK_PRIORITY,
   DEFAULT_TASK_REPEAT,
   TASK_REPEAT_NONE,
+  removeIconSvg,
   domRefs
 } from "./constants.js";
 import { getNextFavoriteOrder, toggleFavoriteById } from "./favorites.js";
+import { buildIconButton } from "./icon-button.js";
 import {
   applyPrioritySelectColor,
   isStartAfterDeadline,
@@ -111,13 +113,17 @@ export function renderSections() {
     const label = document.createElement("span");
     label.textContent = getSectionName(section.id) || section.name;
     label.setAttribute("data-test-skedpal", "section-chip-name");
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.dataset.removeSection = section.id;
-    removeBtn.className =
-      "h-5 w-5 rounded-full border-slate-700 text-[10px] font-bold text-slate-300 hover:border-orange-400 hover:text-orange-300";
-    removeBtn.setAttribute("data-test-skedpal", "section-remove-btn");
-    removeBtn.textContent = "x";
+    const removeBtnLabel = "Delete section";
+    const removeBtn = buildIconButton({
+      label: removeBtnLabel,
+      iconSvg: removeIconSvg,
+      className:
+        "title-icon-btn h-5 w-5 border-slate-700 bg-transparent text-slate-300 hover:border-orange-400 hover:text-orange-300",
+      dataset: { removeSection: section.id },
+      testId: "section-remove-btn",
+      iconTestId: "section-remove-btn-icon",
+      labelTestId: "section-remove-btn-label"
+    });
     if (isDefault) {
       removeBtn.classList.add("hidden");
     }

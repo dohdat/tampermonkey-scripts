@@ -10,6 +10,7 @@ import {
 import { isExternalCalendarTimeMapId, normalizeTimeMap, resolveTimeMapIdsAfterDelete, uuid } from "./utils.js";
 import { state } from "./state/page-state.js";
 import { themeColors } from "./theme.js";
+import { buildTimeMapCard } from "./time-map-card.js";
 import { pickTimeMapColor } from "./time-map-colors.js";
 import { appendExternalCalendarOptions, getExternalCalendarOptionNodes } from "./time-map-external-options.js";
 import { buildTimeMapOptionLabel, buildTimeMapOptionSection } from "./time-map-option-groups.js";
@@ -148,45 +149,7 @@ export function renderTimeMaps(timeMaps) {
     const tm = normalizeTimeMap(tmRaw);
     const taskCount = usageCounts.get(tm.id) || 0;
     const isDefault = state.settingsCache.defaultTimeMapId === tm.id;
-    const editBtnBackground = tm.color || "transparent";
-    const editBtnBorder = tm.color || themeColors.slate500;
-    const editBtnColor = tm.color ? themeColors.slate800 : themeColors.slate100;
-    const card = document.createElement("div");
-    card.className = "rounded-xl border-slate-800 bg-slate-900/60 px-3 py-2 shadow";
-    card.setAttribute("data-test-skedpal", "timemap-card");
-    if (tm.color) {
-      card.style.borderColor = tm.color;
-      card.style.backgroundColor = `${tm.color}1a`;
-    }
-    const rulesText =
-      tm.rules
-        ?.map(
-          (r) =>
-            `${dayOptions.find((d) => d.value === Number(r.day))?.label || r.day}: ${r.startTime} - ${r.endTime}`
-        )
-        .join("; ") || "";
-    card.innerHTML = `
-      <div class="flex items-start justify-between gap-3" data-test-skedpal="timemap-card-header">
-        <div class="min-w-0" data-test-skedpal="timemap-title-block">
-          <div class="flex flex-wrap items-center gap-1.5" data-test-skedpal="timemap-title-row">
-            <span class="truncate text-sm font-semibold text-slate-100" data-test-skedpal="timemap-name">${tm.name}</span>
-            ${
-              isDefault
-                ? '<span class="rounded-full border-lime-400/60 bg-lime-400/10 px-2 py-0.5 text-[10px] font-semibold text-lime-300" data-test-skedpal="timemap-default">Default</span>'
-                : ""
-            }
-            <span class="rounded-full border-slate-700 bg-slate-800/70 px-2 py-0.5 text-[10px] font-semibold text-slate-200" data-test-skedpal="timemap-task-count">${taskCount}</span>
-          </div>
-        </div>
-        <div class="flex shrink-0 items-center gap-1" data-test-skedpal="timemap-actions">
-          <button style="background:${editBtnBackground};border-color:${editBtnBorder};color:${editBtnColor}" class="rounded-md px-2 py-0.5 text-[11px] font-semibold" data-edit="${tm.id}" data-test-skedpal="timemap-edit">Edit</button>
-          <button class="rounded-md border border-orange-400/60 px-2 py-0.5 text-[11px] font-semibold text-orange-300 hover:border-orange-400" data-delete="${tm.id}" data-test-skedpal="timemap-delete">Delete</button>
-        </div>
-      </div>
-      <div class="mt-1 truncate text-[11px] text-slate-400" data-test-skedpal="timemap-rules">
-        ${rulesText || "No time ranges yet."}
-      </div>
-    `;
+    const card = buildTimeMapCard(tm, { taskCount, isDefault });
     timeMapList.appendChild(card);
   });
 }

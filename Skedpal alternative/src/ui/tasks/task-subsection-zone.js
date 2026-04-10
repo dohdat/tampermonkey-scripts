@@ -1,4 +1,5 @@
-import { TASK_ZONE_CLASS } from "../constants.js";
+import { TASK_ZONE_CLASS, plusIconSvg } from "../constants.js";
+import { buildIconButton } from "../icon-button.js";
 import { sortTasksByOrder } from "../utils.js";
 import { renderTaskCards } from "./task-cards-render.js";
 import { registerTaskVirtualizer, shouldVirtualizeTaskList } from "./task-virtualization.js";
@@ -10,12 +11,30 @@ export function buildChildSubsectionInput(sub, sectionId, isNoSection) {
     "hidden flex flex-col gap-2 md:flex-row md:items-center";
   childSubsectionInputWrap.dataset.childSubsectionForm = sub.id;
   childSubsectionInputWrap.setAttribute("data-test-skedpal", "subsection-child-input-wrap");
-  childSubsectionInputWrap.innerHTML = `
-        <input data-child-subsection-input="${sub.id}" data-test-skedpal="subsection-child-input" placeholder="Add subsection" class="w-full rounded-lg border-slate-800 bg-slate-950/80 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-lime-400 focus:outline-none" />
-        <button type="button" data-submit-child-subsection="${sub.id}" data-parent-section="${
-          isNoSection ? "" : sectionId
-        }" data-test-skedpal="subsection-child-submit" class="rounded-lg border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-lime-400">Add</button>
-      `;
+  const input = document.createElement("input");
+  input.dataset.childSubsectionInput = sub.id;
+  input.setAttribute("data-test-skedpal", "subsection-child-input");
+  input.placeholder = "Add subsection";
+  input.className =
+    "w-full rounded-lg border-slate-800 bg-slate-950/80 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-lime-400 focus:outline-none";
+
+  const submitBtn = buildIconButton({
+    label: "Add subsection",
+    iconSvg: plusIconSvg,
+    className: "title-icon-btn shrink-0",
+    dataset: {
+      submitChildSubsection: sub.id,
+      parentSection: isNoSection ? "" : sectionId
+    },
+    testId: "subsection-child-submit",
+    iconTestId: "subsection-child-submit-icon",
+    labelTestId: "subsection-child-submit-label"
+  });
+  submitBtn.style.borderColor = "var(--color-lime-400)";
+  submitBtn.style.color = "var(--color-lime-400)";
+
+  childSubsectionInputWrap.appendChild(input);
+  childSubsectionInputWrap.appendChild(submitBtn);
   return childSubsectionInputWrap;
 }
 

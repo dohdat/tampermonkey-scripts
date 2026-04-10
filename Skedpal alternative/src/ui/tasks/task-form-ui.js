@@ -199,7 +199,27 @@ function setTaskFormMode(mode) {
 }
 
 export function resetTaskFormMode() {
+  state.taskTitleNeedsSubsectionPrefix = false;
   setTaskFormMode(null);
+}
+
+function mergeSubsectionTemplateTitle(templateTitle = "", currentTitle = "") {
+  const prefix = (templateTitle || "").trim();
+  const title = (currentTitle || "").trim();
+  if (!prefix) {return title;}
+  if (!title) {return prefix;}
+  if (title.toLowerCase().startsWith(prefix.toLowerCase())) {return title;}
+  return `${prefix} ${title}`.slice(0, TASK_TITLE_MAX_LENGTH);
+}
+
+function resolveSubsectionTemplateTitle(template, preserveTitle) {
+  if (!preserveTitle) {return template?.title || "";}
+  const currentTitle = taskTitleInput?.value || "";
+  if (!state.taskTitleNeedsSubsectionPrefix || !currentTitle || !template?.title) {
+    return currentTitle || template?.title || "";
+  }
+  state.taskTitleNeedsSubsectionPrefix = false;
+  return mergeSubsectionTemplateTitle(template.title, currentTitle);
 }
 
 function syncTaskLinkClear() {
@@ -321,9 +341,7 @@ function applyTaskFormSubsectionTemplate(
   const template = resolveSubsectionTemplate(sectionId, subsectionId);
   const templateSubtaskScheduleMode = normalizeSubtaskScheduleMode(template?.subtaskScheduleMode);
   const values = buildTemplateFormValues(template);
-  if (preserveTitle) {
-    values.title = taskTitleInput?.value || values.title;
-  }
+  values.title = resolveSubsectionTemplateTitle(template, preserveTitle);
   if (preserveLink) {
     values.link = taskLinkInput?.value || values.link;
   }
@@ -359,6 +377,7 @@ export function openNewTaskWithDefaults(options = {}) {
   const { title = "", link = "" } = options;
   resetTaskForm(false);
   setTaskFormBasics({ title, link });
+  state.taskTitleNeedsSubsectionPrefix = Boolean(title.trim());
   syncTaskFormWithSelectedSubsection();
   openTaskForm();
   switchView("tasks");

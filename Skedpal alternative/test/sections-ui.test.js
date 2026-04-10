@@ -201,10 +201,15 @@ function installDomStubs() {
     body: new FakeElement("body")
   };
   global.window = {
+    location: { href: "https://example.com/?view=tasks" },
     addEventListener: () => {},
     removeEventListener: () => {},
     dispatchEvent: () => {},
     scrollTo: () => {}
+  };
+  global.history = {
+    replaceState: () => {},
+    pushState: () => {}
   };
   global.requestAnimationFrame = (cb) => cb();
   global.confirm = () => true;
@@ -272,7 +277,10 @@ wireDomRefs();
 const sectionsModule = await import("../src/ui/sections.js");
 const favoritesModule = await import("../src/ui/sections-favorites.js");
 const sectionsDataModule = await import("../src/ui/sections-data.js");
-const { syncTaskFormWithSelectedSubsection } = await import("../src/ui/tasks/task-form-ui.js");
+const {
+  openNewTaskWithDefaults,
+  syncTaskFormWithSelectedSubsection
+} = await import("../src/ui/tasks/task-form-ui.js");
 
 describe("sections ui", () => {
   const originalLoadTasks = globalThis.__skedpalTestLoadTasks;
@@ -287,6 +295,7 @@ describe("sections ui", () => {
       sections: [],
       subsections: {}
     };
+    state.taskTitleNeedsSubsectionPrefix = false;
   });
 
   afterEach(() => {
@@ -1053,6 +1062,40 @@ describe("sections ui", () => {
     assert.strictEqual(applied, false);
     assert.strictEqual(elementMap.get("task-title").value, "Keep title");
     assert.strictEqual(elementMap.get("task-duration").value, "90");
+  });
+
+  it("merges the subsection default title into right-click create-task titles", () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.settingsCache.subsections = {
+      s1: [
+        {
+          id: "sub1",
+          name: "Deep",
+          template: {
+            title: "Focus",
+            durationMin: 45
+          }
+        }
+      ]
+    };
+    state.taskFormMode = null;
+    state.tasksTimeMapsCache = [];
+
+    openNewTaskWithDefaults({
+      title: "Review PR comments",
+      link: "https://example.com/pr/123"
+    });
+
+    elementMap.get("task-section").value = "s1";
+    elementMap.get("task-subsection").value = "sub1";
+
+    const applied = syncTaskFormWithSelectedSubsection();
+
+    assert.strictEqual(applied, true);
+    assert.strictEqual(elementMap.get("task-title").value, "Focus Review PR comments");
+    assert.strictEqual(elementMap.get("task-link").value, "https://example.com/pr/123");
+    assert.strictEqual(elementMap.get("task-duration").value, "45m");
+    assert.strictEqual(state.taskTitleNeedsSubsectionPrefix, false);
   });
 
   it("sorts favorite groups and subsections by label when orders match", () => {

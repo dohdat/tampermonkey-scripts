@@ -329,6 +329,40 @@ describe("task add row ui helpers", () => {
     assert.strictEqual(otherInput.dataset.titleLiterals, undefined);
   });
 
+  it("prefills quick-add input with the subsection default task title when activated", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      subsections: {
+        s1: [
+          {
+            id: "sub-1",
+            name: "Deep Work",
+            template: { title: "Focus" }
+          }
+        ]
+      }
+    };
+    const row = buildAddTaskRow({ sectionId: "s1", subsectionId: "sub-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarWrap.children[1]);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    button.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    global.document.querySelectorAll = () => [row];
+
+    const handled = handleAddTaskRowClick(button);
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(input.value, "Focus");
+    assert.strictEqual(input.selectionStart, "Focus".length);
+    assert.strictEqual(input.selectionEnd, "Focus".length);
+  });
+
   it("returns false when add-task row click does not resolve a row", () => {
     const button = new FakeElement("button");
     button.closest = () => null;
@@ -399,6 +433,46 @@ describe("task add row ui helpers", () => {
     assert.strictEqual(result, true);
     const tasks = await getAllTasks();
     const created = tasks.find((task) => task.title === "Write more tests");
+    assert.ok(created);
+    assert.strictEqual(created.section, "sec-1");
+    assert.strictEqual(created.subsection, "sub-1");
+    await Promise.all(tasks.map((task) => deleteTask(task.id)));
+  });
+
+  it("persists the subsection default title from quick-add when submitted unchanged", async () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      subsections: {
+        "sec-1": [
+          {
+            id: "sub-1",
+            name: "Deep Work",
+            template: { title: "Focus" }
+          }
+        ]
+      }
+    };
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarWrap.children[1]);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    button.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    global.document.querySelectorAll = () => [row];
+    state.tasksCache = [];
+
+    handleAddTaskRowClick(button);
+    const result = await handleAddTaskInputSubmit(input);
+
+    assert.strictEqual(result, true);
+    const tasks = await getAllTasks();
+    const created = tasks.find((task) => task.title === "Focus");
     assert.ok(created);
     assert.strictEqual(created.section, "sec-1");
     assert.strictEqual(created.subsection, "sub-1");

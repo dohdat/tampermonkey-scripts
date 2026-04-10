@@ -108,6 +108,13 @@ function collapseOtherAddTaskRows(activeRow) {
     collapseAddTaskRow(row);
   });
 }
+function resolveQuickAddDefaultTitle(sectionId = "", subsectionId = "") { return !sectionId || !subsectionId ? "" : (getSubsectionTemplate(sectionId, subsectionId)?.title || "").trim(); }
+function applyQuickAddDefaultTitle(input) {
+  const defaultTitle = !input || (input.value || "").trim()
+    ? ""
+    : resolveQuickAddDefaultTitle(input.dataset.addTaskSection || "", input.dataset.addTaskSubsection || "");
+  if (defaultTitle) {input.value = defaultTitle.slice(0, TASK_TITLE_MAX_LENGTH);}
+}
 function activateAddTaskRow(row) {
   if (!row) {return;}
   const { button, input, grammarWrap, grammarButton } = getRowParts(row);
@@ -119,7 +126,11 @@ function activateAddTaskRow(row) {
   input.classList.remove("hidden");
   grammarWrap?.classList.remove("hidden");
   setAddTaskGrammarButtonLoading(grammarButton, false);
+  applyQuickAddDefaultTitle(input);
+  updateAddTaskConversionPreview(input);
   input.focus();
+  const selectionEnd = input.value.length;
+  input.setSelectionRange?.(selectionEnd, selectionEnd);
   updateAddTaskGrammarButtonVisibility(input);
 }
 export function handleAddTaskRowClick(button) {
@@ -140,16 +151,14 @@ function resolveTemplateForLocation(sectionId, subsectionId, templateOverride) {
   return getSubsectionTemplate(sectionId, subsectionId);
 }
 function resolveTimeMapIds(template, settings) {
-  if (Array.isArray(template?.timeMapIds) && template.timeMapIds.length) {
-    return [...template.timeMapIds];
-  }
+  const ids = Array.isArray(template?.timeMapIds) && template.timeMapIds.length
+    ? [...template.timeMapIds]
+    : [];
   const defaultId = settings?.defaultTimeMapId;
+  if (ids.length) {return ids;}
   return defaultId ? [defaultId] : [];
 }
-function resolveNumber(value, fallback) {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
+function resolveNumber(value, fallback) { const parsed = Number(value); return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback; }
 function resolveQuickAddContext(sectionId, subsectionId, parentTask, template) {
   const inheritedSection = parentTask?.section || sectionId;
   const inheritedSubsection = parentTask?.subsection || subsectionId;
@@ -160,12 +169,7 @@ function resolveQuickAddContext(sectionId, subsectionId, parentTask, template) {
   );
   return { inheritedSection, inheritedSubsection, resolvedTemplate };
 }
-function resolveQuickAddOrder(parentTask, sectionId, subsectionId, tasks) {
-  if (parentTask) {
-    return getNextSubtaskOrder(parentTask, sectionId, subsectionId, tasks);
-  }
-  return getNextOrder(sectionId, subsectionId, tasks);
-}
+function resolveQuickAddOrder(parentTask, sectionId, subsectionId, tasks) { return parentTask ? getNextSubtaskOrder(parentTask, sectionId, subsectionId, tasks) : getNextOrder(sectionId, subsectionId, tasks); }
 function resolveTemplateRepeat(template) {
   return template?.repeat ? { ...template.repeat } : { ...DEFAULT_TASK_REPEAT };
 }
@@ -177,7 +181,6 @@ function resolveTemplateScheduleMode(template) {
 function resolveTemplateDeadline(template) { return parseLocalDateInput(template?.deadline || ""); }
 function resolveTemplateStartFrom(template) { return parseLocalDateInput(template?.startFrom || ""); }
 function resolveTemplateLink(template) { return template?.link || ""; }
-
 function resolveQuickAddDefaults(resolvedTemplate, settings) {
   return {
     durationMin: resolveNumber(
@@ -197,13 +200,10 @@ function resolveQuickAddDefaults(resolvedTemplate, settings) {
     link: resolveTemplateLink(resolvedTemplate)
   };
 }
-function normalizeOptionalString(value) {
-  return value || "";
-}
+function normalizeOptionalString(value) { return value || ""; }
 function normalizeClipboardTaskTitle(value) {
   const trimmed = (value || "").trim();
-  if (!trimmed) {return "";}
-  return trimmed.replace(CLIPBOARD_BULLET_REGEX, "").trim();
+  return trimmed ? trimmed.replace(CLIPBOARD_BULLET_REGEX, "").trim() : "";
 }
 function readTitleLiterals(input, value) {
   if (!input) {return [];}

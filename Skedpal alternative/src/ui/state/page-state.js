@@ -20,6 +20,7 @@ export const state = {
   notificationHideTimeout: null,
   notificationUndoHandler: null,
   taskTitleEditCleanup: null,
+  taskTitleNeedsSubsectionPrefix: false,
   settingsCleanup: null,
   pageCleanup: null,
   navStack: [],

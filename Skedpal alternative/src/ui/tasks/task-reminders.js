@@ -370,8 +370,7 @@ export function openTaskReminderModal(taskId, options = {}) {
   const {
     taskReminderModal,
     taskReminderCustomInput,
-    taskReminderRepeatInput,
-    taskReminderRepeatMode
+    taskReminderRepeatInput
   } = domRefs;
   if (!taskReminderModal) {return;}
   const task = state.tasksCache.find((entry) => entry.id === taskId);
@@ -386,9 +385,6 @@ export function openTaskReminderModal(taskId, options = {}) {
   }
   if (taskReminderRepeatInput) {
     taskReminderRepeatInput.value = "";
-  }
-  if (taskReminderRepeatMode) {
-    taskReminderRepeatMode.value = REMINDER_REPEAT_MODE_LAST_REMINDER;
   }
   syncReminderAddButtons();
   taskReminderModal.classList.remove("hidden");
@@ -442,13 +438,10 @@ function handleReminderCustomAdd() {
 }
 
 function handleReminderRepeatAdd() {
-  const { taskReminderRepeatInput, taskReminderRepeatMode } = domRefs;
+  const { taskReminderRepeatInput } = domRefs;
   if (!taskReminderRepeatInput) {return;}
   const day = Number(taskReminderRepeatInput.value);
   if (!Number.isFinite(day) || day <= 0) {return;}
-  if (taskReminderRepeatMode && taskReminderRepeatMode.value !== REMINDER_REPEAT_MODE_LAST_REMINDER) {
-    return;
-  }
   selectedRepeatDays.add(day);
   taskReminderRepeatInput.value = "";
   syncReminderAddButtons();

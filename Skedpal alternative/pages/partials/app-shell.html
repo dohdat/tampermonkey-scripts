@@ -267,27 +267,57 @@
             </label>
             <label class="field" data-test-skedpal="task-bulk-edit-duration-field">
               <span class="field-label text-[10px]">Duration</span>
-              <input
-                id="task-bulk-edit-duration"
-                type="number"
-                min="15"
-                step="15"
-                class="field-input text-[11px] py-1"
-                placeholder="Keep"
-                data-test-skedpal="task-bulk-edit-duration-input"
-              />
+              <div class="field-input-wrap" data-test-skedpal="task-bulk-edit-duration-wrap">
+                <input
+                  id="task-bulk-edit-duration"
+                  type="text"
+                  inputmode="numeric"
+                  class="field-input field-input--stepped text-[11px] py-1"
+                  placeholder="Keep"
+                  data-test-skedpal="task-bulk-edit-duration-input"
+                />
+                <div class="field-stepper" data-test-skedpal="task-bulk-edit-duration-stepper">
+                  <button
+                    type="button"
+                    class="field-stepper-btn field-stepper-btn--up"
+                    aria-label="Increase duration"
+                    data-test-skedpal="task-bulk-edit-duration-increase"
+                  ></button>
+                  <button
+                    type="button"
+                    class="field-stepper-btn field-stepper-btn--down"
+                    aria-label="Decrease duration"
+                    data-test-skedpal="task-bulk-edit-duration-decrease"
+                  ></button>
+                </div>
+              </div>
             </label>
             <label class="field" data-test-skedpal="task-bulk-edit-min-block-field">
               <span class="field-label text-[10px]">Min block</span>
-              <input
-                id="task-bulk-edit-min-block"
-                type="number"
-                min="15"
-                step="15"
-                class="field-input text-[11px] py-1"
-                placeholder="Keep"
-                data-test-skedpal="task-bulk-edit-min-block-input"
-              />
+              <div class="field-input-wrap" data-test-skedpal="task-bulk-edit-min-block-wrap">
+                <input
+                  id="task-bulk-edit-min-block"
+                  type="text"
+                  inputmode="numeric"
+                  class="field-input field-input--stepped text-[11px] py-1"
+                  placeholder="Keep"
+                  data-test-skedpal="task-bulk-edit-min-block-input"
+                />
+                <div class="field-stepper" data-test-skedpal="task-bulk-edit-min-block-stepper">
+                  <button
+                    type="button"
+                    class="field-stepper-btn field-stepper-btn--up"
+                    aria-label="Increase min block"
+                    data-test-skedpal="task-bulk-edit-min-block-increase"
+                  ></button>
+                  <button
+                    type="button"
+                    class="field-stepper-btn field-stepper-btn--down"
+                    aria-label="Decrease min block"
+                    data-test-skedpal="task-bulk-edit-min-block-decrease"
+                  ></button>
+                </div>
+              </div>
             </label>
             <label class="field" data-test-skedpal="task-bulk-edit-timemap-mode-field">
               <span class="field-label text-[10px]">TimeMaps</span>

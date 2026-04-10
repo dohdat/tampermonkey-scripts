@@ -301,26 +301,6 @@ export function isStartAfterDeadline(startFrom, deadline) {
   return new Date(startIso) > new Date(deadlineIso);
 }
 
-export function formatDurationShort(minutes) {
-  const mins = Number(minutes) || 0;
-  if (mins >= SIXTY) {
-    const hours = mins / SIXTY;
-    const rounded = Math.round(hours * TEN) / TEN;
-    return `${Number.isInteger(rounded) ? rounded : rounded}h`;
-  }
-  return `${Math.max(1, mins)}m`;
-}
-
-export function formatDurationLong(minutes) {
-  const mins = Math.max(0, Math.round(Number(minutes) || 0));
-  if (!mins) {return "0m";}
-  const hours = Math.floor(mins / SIXTY);
-  const remainder = mins % SIXTY;
-  if (!hours) {return `${remainder}m`;}
-  if (!remainder) {return `${hours}h`;}
-  return `${hours}h ${remainder}m`;
-}
-
 export function renderInBatches({
   items = [],
   batchSize = FORTY,

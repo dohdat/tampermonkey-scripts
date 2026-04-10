@@ -1,9 +1,9 @@
 const PRIORITY_META = {
-  "5": { label: "Critical", meta: "(Urgent)" },
-  "4": { label: "High", meta: "(Important)" },
-  "3": { label: "Medium", meta: "(Normal)" },
-  "2": { label: "Low", meta: "(Can wait)" },
-  "1": { label: "Very Low", meta: "(Minimal)" }
+  "5": { label: "Urgent", meta: "" },
+  "4": { label: "Important", meta: "" },
+  "3": { label: "Normal", meta: "" },
+  "2": { label: "Can wait", meta: "" },
+  "1": { label: "Minimal", meta: "" }
 };
 
 let taskPriorityDropdownCleanup = null;
@@ -145,4 +145,8 @@ export function cleanupTaskPriorityDropdown() {
 
 export function getPriorityMeta(value) {
   return PRIORITY_META[value] || PRIORITY_META["3"];
+}
+
+export function getPriorityLabel(value) {
+  return getPriorityMeta(value).label;
 }

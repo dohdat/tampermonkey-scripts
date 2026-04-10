@@ -11,6 +11,11 @@ import {
 import { showNotificationBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
 import { parseLocalDateInput } from "../utils.js";
+import {
+  formatMinutesInputValue,
+  parseMinutesInputValue
+} from "../duration-utils.js";
+import { setupMinutesFieldControls } from "../duration-stepper.js";
 import { collectSelectedValues, renderTimeMapOptions } from "../time-maps.js";
 import { getSelectedTaskCards } from "./task-selection-utils.js";
 
@@ -26,7 +31,11 @@ function getBulkEditNodes() {
     deadlineInput: domRefs.taskBulkEditDeadlineInput,
     startFromInput: domRefs.taskBulkEditStartFromInput,
     durationInput: domRefs.taskBulkEditDurationInput,
+    durationIncreaseBtn: domRefs.taskBulkEditDurationIncreaseBtn,
+    durationDecreaseBtn: domRefs.taskBulkEditDurationDecreaseBtn,
     minBlockInput: domRefs.taskBulkEditMinBlockInput,
+    minBlockIncreaseBtn: domRefs.taskBulkEditMinBlockIncreaseBtn,
+    minBlockDecreaseBtn: domRefs.taskBulkEditMinBlockDecreaseBtn,
     timeMapMode: domRefs.taskBulkEditTimeMapMode,
     timeMapOptions: domRefs.taskBulkEditTimeMapOptions
   };
@@ -75,6 +84,14 @@ function updateTimeMapMode(nodes) {
   setTimeMapOptionsEnabled(nodes.timeMapOptions, mode === TIME_MAP_MODE_REPLACE);
 }
 
+function syncBulkEditDurationHelper(nodes) {
+  formatMinutesInputValue(nodes?.durationInput, { allowBlank: true });
+}
+
+function syncBulkEditMinBlockHelper(nodes) {
+  formatMinutesInputValue(nodes?.minBlockInput, { allowBlank: true });
+}
+
 function resetBulkEditForm(nodes) {
   if (!nodes) {return;}
   if (nodes.priorityInput) {nodes.priorityInput.value = "";}
@@ -86,6 +103,8 @@ function resetBulkEditForm(nodes) {
   if (nodes.timeMapOptions) {
     renderTimeMapOptions(nodes.timeMapOptions, [], state.tasksTimeMapsCache || []);
   }
+  syncBulkEditDurationHelper(nodes);
+  syncBulkEditMinBlockHelper(nodes);
   updateTimeMapMode(nodes);
 }
 
@@ -155,6 +174,10 @@ function parseOptionalNumber(value) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) {return null;}
   return parsed;
+}
+
+function parseOptionalMinutes(value) {
+  return parseMinutesInputValue(value, { allowBlank: true });
 }
 
 function parseOptionalDate(value) {
@@ -232,8 +255,8 @@ function getBulkEditValues(nodes) {
     priority: parseOptionalNumber(priority),
     deadline: parseOptionalDate(nodes?.deadlineInput?.value || ""),
     startFrom: parseOptionalDate(nodes?.startFromInput?.value || ""),
-    durationMin: parseOptionalNumber(duration),
-    minBlockMin: parseOptionalNumber(minBlock),
+    durationMin: parseOptionalMinutes(duration),
+    minBlockMin: parseOptionalMinutes(minBlock),
     timeMapMode,
     timeMapIds
   };
@@ -327,6 +350,22 @@ function setupBulkEditListeners(nodes) {
       nodes.timeMapMode.removeEventListener("change", handleBulkEditTimeMapModeChange)
     );
   }
+  cleanupFns.push(
+    setupMinutesFieldControls({
+      input: nodes.durationInput,
+      increaseBtn: nodes.durationIncreaseBtn,
+      decreaseBtn: nodes.durationDecreaseBtn,
+      allowBlank: true
+    })
+  );
+  cleanupFns.push(
+    setupMinutesFieldControls({
+      input: nodes.minBlockInput,
+      increaseBtn: nodes.minBlockIncreaseBtn,
+      decreaseBtn: nodes.minBlockDecreaseBtn,
+      allowBlank: true
+    })
+  );
   if (domRefs.taskList) {
     domRefs.taskList.addEventListener("click", handleBulkEditSelectionUpdate);
     domRefs.taskList.addEventListener("keyup", handleBulkEditSelectionUpdate);

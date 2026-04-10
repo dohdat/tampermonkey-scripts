@@ -179,6 +179,7 @@ describe("report render", () => {
     assert.ok(row);
     assert.ok(meta);
     assert.ok(delayBtn);
+    assert.ok((meta.innerHTML || "").includes("Minimal"));
     assert.strictEqual(domRefs.reportBadge.textContent, "1");
     assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), false);
   });
@@ -364,6 +365,8 @@ describe("report render", () => {
       assert.ok((assignedTasks[1].style.backgroundColor || "").includes("--color-green-500-rgb"));
       assert.strictEqual(assignedTasks[0].dataset.reportTimemapTask, "t201");
       assert.strictEqual(assignedTasks[1].dataset.reportTimemapTask, "t200");
+      assert.strictEqual(assignedTasks[0].title, "Priority: Important - Open task in Tasks view");
+      assert.strictEqual(assignedTasks[1].title, "Priority: Minimal - Open task in Tasks view");
       assert.ok((meta.innerHTML || "").includes("report-timemap-over"));
     } finally {
       global.Date = OriginalDate;

@@ -41,12 +41,18 @@ import {
   uuid,
   formatDate,
   formatDateTime,
-  formatDurationLong,
-  formatDurationShort,
   formatOrdinal,
   formatRRuleDate,
   getContainerKey
 } from "../src/ui/utils.js";
+import {
+  formatDurationLong,
+  formatDurationShort,
+  formatMinutesInputValue,
+  parseMinutesInputValue,
+  setMinutesInputValue,
+  stepMinutesInputValue
+} from "../src/ui/duration-utils.js";
 import {
   EXTERNAL_CALENDAR_TIMEMAP_PREFIX,
   INDEX_NOT_FOUND,
@@ -64,6 +70,7 @@ function createInput(value = "") {
 function createButton() {
   const classes = new Set();
   return {
+    textContent: "",
     classList: {
       toggle: (name, force) => {
         if (force) {
@@ -71,6 +78,12 @@ function createButton() {
         } else {
           classes.delete(name);
         }
+      },
+      add: (name) => {
+        classes.add(name);
+      },
+      remove: (name) => {
+        classes.delete(name);
       },
       contains: (name) => classes.has(name)
     }
@@ -205,6 +218,38 @@ describe("url helpers", () => {
   it("returns default calendar view for unsupported values", () => {
     setUrl("https://example.com/?calendarView=year");
     assert.strictEqual(parseCalendarViewFromUrl("day"), "day");
+  });
+});
+
+describe("duration input helpers", () => {
+  it("parses minute input values from plain numbers and hour labels", () => {
+    assert.strictEqual(parseMinutesInputValue("90"), 90);
+    assert.strictEqual(parseMinutesInputValue("1h 30m"), 90);
+    assert.strictEqual(parseMinutesInputValue("1.5h"), 90);
+    assert.strictEqual(parseMinutesInputValue("1:15"), 75);
+    assert.strictEqual(parseMinutesInputValue(""), null);
+    assert.strictEqual(parseMinutesInputValue("", { allowBlank: true }), undefined);
+  });
+
+  it("formats minute inputs in place when the value is valid", () => {
+    const input = createInput("75");
+    const result = formatMinutesInputValue(input);
+    assert.strictEqual(result, 75);
+    assert.strictEqual(input.value, "1h 15m");
+  });
+
+  it("sets formatted minute values directly", () => {
+    const input = createInput("");
+    setMinutesInputValue(input, 150);
+    assert.strictEqual(input.value, "2h 30m");
+  });
+
+  it("steps minute inputs up and down in 15-minute increments", () => {
+    const input = createInput("1h 15m");
+    assert.strictEqual(stepMinutesInputValue(input, 1), 90);
+    assert.strictEqual(input.value, "1h 30m");
+    assert.strictEqual(stepMinutesInputValue(input, -1), 75);
+    assert.strictEqual(input.value, "1h 15m");
   });
 });
 

@@ -111,6 +111,8 @@ describe("calendar event modal details", () => {
     const zoomButton = findZoomButton(container, "subsection");
     assert.ok(zoomButton);
     assert.doesNotThrow(() => zoomButton.listeners.click({ currentTarget: zoomButton }));
+    const priorityRow = container.children.find((row) => row.children?.[0]?.textContent === "Priority");
+    assert.strictEqual(priorityRow?.children?.[1]?.textContent, "Can wait");
   });
 
   it("cleans up zoom listeners and renders external rows without links", () => {

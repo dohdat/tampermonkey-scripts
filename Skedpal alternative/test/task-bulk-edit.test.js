@@ -1,5 +1,5 @@
 import assert from "assert";
-import { describe, it } from "mocha";
+import { beforeEach, describe, it } from "mocha";
 import { TASK_STATUS_UNSCHEDULED } from "../src/constants.js";
 
 class FakeClassList {
@@ -123,20 +123,35 @@ const { buildBulkEditUpdates, openBulkEditBanner } = await import(
 const { domRefs } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
-domRefs.taskList = elements["task-list"];
-domRefs.taskBulkEditBanner = elements["task-bulk-edit-banner"];
-domRefs.taskBulkEditCount = elements["task-bulk-edit-count"];
-domRefs.taskBulkEditApplyBtn = elements["task-bulk-edit-apply"];
-domRefs.taskBulkEditCancelBtn = elements["task-bulk-edit-cancel"];
-domRefs.taskBulkEditPriorityInput = elements["task-bulk-edit-priority"];
-domRefs.taskBulkEditDeadlineInput = elements["task-bulk-edit-deadline"];
-domRefs.taskBulkEditStartFromInput = elements["task-bulk-edit-start-from"];
-domRefs.taskBulkEditDurationInput = elements["task-bulk-edit-duration"];
-domRefs.taskBulkEditMinBlockInput = elements["task-bulk-edit-min-block"];
-domRefs.taskBulkEditTimeMapMode = elements["task-bulk-edit-timemap-mode"];
-domRefs.taskBulkEditTimeMapOptions = elements["task-bulk-edit-timemap-options"];
-
 describe("task bulk edit", () => {
+  beforeEach(() => {
+    Object.values(elements).forEach((element) => {
+      element.value = "";
+      element.textContent = "";
+      element.innerHTML = "";
+      element.dataset = {};
+      element.listeners = {};
+      element.classList.values = new Set();
+    });
+    elements["task-list"].selectedCards = [];
+    domRefs.taskList = elements["task-list"];
+    domRefs.taskBulkEditBanner = elements["task-bulk-edit-banner"];
+    domRefs.taskBulkEditCount = elements["task-bulk-edit-count"];
+    domRefs.taskBulkEditApplyBtn = elements["task-bulk-edit-apply"];
+    domRefs.taskBulkEditCancelBtn = elements["task-bulk-edit-cancel"];
+    domRefs.taskBulkEditPriorityInput = elements["task-bulk-edit-priority"];
+    domRefs.taskBulkEditDeadlineInput = elements["task-bulk-edit-deadline"];
+    domRefs.taskBulkEditStartFromInput = elements["task-bulk-edit-start-from"];
+    domRefs.taskBulkEditDurationInput = elements["task-bulk-edit-duration"];
+    domRefs.taskBulkEditMinBlockInput = elements["task-bulk-edit-min-block"];
+    domRefs.taskBulkEditTimeMapMode = elements["task-bulk-edit-timemap-mode"];
+    domRefs.taskBulkEditTimeMapOptions = elements["task-bulk-edit-timemap-options"];
+    state.bulkEditCleanup = null;
+    state.bulkEditSelectionIds = [];
+    state.bulkEditActive = false;
+    state.sortableInstances = [];
+  });
+
   it("updates fields and clears scheduling metadata", () => {
     const task = {
       id: "task-1",
@@ -171,6 +186,20 @@ describe("task bulk edit", () => {
     assert.strictEqual(updates[0].scheduledEnd, null);
     assert.strictEqual(updates[0].scheduledTimeMapId, null);
     assert.deepStrictEqual(updates[0].scheduledInstances, []);
+  });
+
+  it("formats bulk edit duration and min block values inside the inputs", () => {
+    elements["task-list"].selectedCards = [{ dataset: { taskId: "task-1" } }];
+
+    openBulkEditBanner();
+
+    elements["task-bulk-edit-duration"].value = "90";
+    elements["task-bulk-edit-duration"].trigger("change");
+    elements["task-bulk-edit-min-block"].value = "45";
+    elements["task-bulk-edit-min-block"].trigger("change");
+
+    assert.strictEqual(elements["task-bulk-edit-duration"].value, "1h 30m");
+    assert.strictEqual(elements["task-bulk-edit-min-block"].value, "45m");
   });
 
   it("replaces timemaps when requested", () => {

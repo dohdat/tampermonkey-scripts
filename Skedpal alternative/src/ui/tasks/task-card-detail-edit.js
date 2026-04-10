@@ -1,4 +1,5 @@
 import { MINUTES_PER_HOUR, PRIORITY_MAX, PRIORITY_MIN } from "../constants.js";
+import { getPriorityLabel } from "./task-priority-dropdown.js";
 
 const durationOptions = [
   { label: "15m", value: 15 },
@@ -48,7 +49,7 @@ export function buildPriorityDetailItem({
   for (let priority = PRIORITY_MIN; priority <= PRIORITY_MAX; priority += 1) {
     const option = document.createElement("option");
     option.value = String(priority);
-    option.textContent = String(priority);
+    option.textContent = getPriorityLabel(priority);
     option.setAttribute("data-test-skedpal", `task-detail-priority-option-${priority}`);
     select.appendChild(option);
   }

@@ -10,11 +10,11 @@ import {
 } from "../constants.js";
 import {
   applyPrioritySelectColor,
-  formatDurationLong,
   normalizeSubtaskScheduleMode,
   toggleClearButtonVisibility,
   uuid
 } from "../utils.js";
+import { formatMinutesInputValue, setMinutesInputValue } from "../duration-utils.js";
 import {
   buildTitleConversionHighlightsHtml,
   parseTitleLiteralList,
@@ -45,7 +45,6 @@ const {
   taskLinkInput,
   taskLinkClearBtn,
   taskDurationInput,
-  taskDurationHelper,
   taskMinBlockInput,
   taskPriorityInput,
   taskParentIdInput,
@@ -220,15 +219,11 @@ function notifyPriorityChange() {
 }
 
 export function syncTaskDurationHelper() {
-  if (!taskDurationInput || !taskDurationHelper) {return;}
-  const minutes = Number(taskDurationInput.value);
-  if (!Number.isFinite(minutes) || minutes <= 0) {
-    taskDurationHelper.textContent = "";
-    taskDurationHelper.classList.add("hidden");
-    return;
-  }
-  taskDurationHelper.textContent = `= ${formatDurationLong(minutes)}`;
-  taskDurationHelper.classList.remove("hidden");
+  formatMinutesInputValue(taskDurationInput);
+}
+
+export function syncTaskMinBlockHelper() {
+  formatMinutesInputValue(taskMinBlockInput);
 }
 
 export function resetTaskForm(shouldClose = false) {
@@ -240,9 +235,8 @@ export function resetTaskForm(shouldClose = false) {
   setTaskTitleValue("");
   taskLinkInput.value = "";
   syncTaskLinkClear();
-  document.getElementById("task-duration").value = String(DEFAULT_TASK_DURATION_MIN);
-  syncTaskDurationHelper();
-  taskMinBlockInput.value = String(DEFAULT_TASK_MIN_BLOCK_MIN);
+  setMinutesInputValue(document.getElementById("task-duration"), DEFAULT_TASK_DURATION_MIN);
+  setMinutesInputValue(taskMinBlockInput, DEFAULT_TASK_MIN_BLOCK_MIN);
   document.getElementById("task-priority").value = String(DEFAULT_TASK_PRIORITY);
   applyPrioritySelectColor(taskPriorityInput);
   notifyPriorityChange();
@@ -280,9 +274,8 @@ function setTaskFormBasics({
   setTaskTitleValue(title);
   taskLinkInput.value = link;
   syncTaskLinkClear();
-  document.getElementById("task-duration").value = durationMin || String(DEFAULT_TASK_DURATION_MIN);
-  syncTaskDurationHelper();
-  taskMinBlockInput.value = minBlockMin || String(DEFAULT_TASK_MIN_BLOCK_MIN);
+  setMinutesInputValue(document.getElementById("task-duration"), durationMin || DEFAULT_TASK_DURATION_MIN);
+  setMinutesInputValue(taskMinBlockInput, minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
   document.getElementById("task-priority").value = String(priority || DEFAULT_TASK_PRIORITY);
   applyPrioritySelectColor(taskPriorityInput);
   notifyPriorityChange();
@@ -394,9 +387,8 @@ export function openTaskEdit(task, options = {}) {
   setTaskTitleValue(task.title);
   taskLinkInput.value = task.link || "";
   syncTaskLinkClear();
-  document.getElementById("task-duration").value = task.durationMin;
-  syncTaskDurationHelper();
-  taskMinBlockInput.value = task.minBlockMin || String(DEFAULT_TASK_MIN_BLOCK_MIN);
+  setMinutesInputValue(document.getElementById("task-duration"), task.durationMin);
+  setMinutesInputValue(taskMinBlockInput, task.minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
   document.getElementById("task-priority").value = String(task.priority);
   applyPrioritySelectColor(taskPriorityInput);
   notifyPriorityChange();

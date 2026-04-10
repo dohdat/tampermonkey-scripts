@@ -17,10 +17,10 @@ import {
 } from "../constants.js";
 import {
   formatDateTime,
-  formatDurationShort,
   isExternalCalendarTimeMapId,
   isStartFromNotToday
 } from "../utils.js";
+import { formatDurationShort } from "../duration-utils.js";
 import { getRepeatSummary } from "../repeat.js";
 import { themeColors } from "../theme.js";
 import { getOverdueReminders } from "./task-reminders.js";

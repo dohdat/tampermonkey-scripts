@@ -4,6 +4,7 @@ import {
   FOUR,
   HOURS_PER_DAY,
   MINUTES_PER_HOUR,
+  ONE,
   SIX_THOUSAND_FIVE_HUNDRED,
   SIXTEEN,
   TWO,
@@ -38,6 +39,8 @@ export const CALENDAR_ALL_DAY_LABEL = "All day";
 export const SETTINGS_TASK_ORGANIZATION_BATCH_SIZE = 20;
 export const SETTINGS_TASK_ORGANIZATION_CACHE_LIMIT = 500;
 export const SETTINGS_TASK_ORGANIZATION_LOADING_LABEL = "Reviewing...";
+export const DURATION_STEPPER_INCREMENT = ONE;
+export const DURATION_STEPPER_DECREMENT = -ONE;
 export const SETTINGS_TASK_ORGANIZATION_MAX_COMPLETION_TOKENS = 8192;
 export const SETTINGS_TASK_ORGANIZATION_REQUEST_TOKEN_BUDGET = SIX_THOUSAND_FIVE_HUNDRED;
 export const SETTINGS_TASK_ORGANIZATION_ESTIMATED_CHARS_PER_TOKEN = THREE;
@@ -154,7 +157,12 @@ export const domRefs = {
     ? document.querySelector("[data-test-skedpal='task-title-conversion-preview']")
     : null,
   taskDurationInput: document.getElementById("task-duration"),
-  taskDurationHelper: document.getElementById("task-duration-helper"),
+  taskDurationIncreaseBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='task-duration-increase']")
+    : null,
+  taskDurationDecreaseBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='task-duration-decrease']")
+    : null,
   taskDeadlineInput: document.getElementById("task-deadline"),
   taskStartFromInput: document.getElementById("task-start-from"),
   taskLinkInput: document.getElementById("task-link"),
@@ -167,13 +175,31 @@ export const domRefs = {
   taskBulkEditDeadlineInput: document.getElementById("task-bulk-edit-deadline"),
   taskBulkEditStartFromInput: document.getElementById("task-bulk-edit-start-from"),
   taskBulkEditDurationInput: document.getElementById("task-bulk-edit-duration"),
+  taskBulkEditDurationIncreaseBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='task-bulk-edit-duration-increase']")
+    : null,
+  taskBulkEditDurationDecreaseBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='task-bulk-edit-duration-decrease']")
+    : null,
   taskBulkEditMinBlockInput: document.getElementById("task-bulk-edit-min-block"),
+  taskBulkEditMinBlockIncreaseBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='task-bulk-edit-min-block-increase']")
+    : null,
+  taskBulkEditMinBlockDecreaseBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='task-bulk-edit-min-block-decrease']")
+    : null,
   taskBulkEditTimeMapMode: document.getElementById("task-bulk-edit-timemap-mode"),
   taskBulkEditTimeMapOptions: document.getElementById("task-bulk-edit-timemap-options"),
   taskLinkClearBtn: document.querySelector
     ? document.querySelector("[data-test-skedpal='task-link-clear']")
     : null,
   taskMinBlockInput: document.getElementById("task-min-block"),
+  taskMinBlockIncreaseBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='task-min-block-increase']")
+    : null,
+  taskMinBlockDecreaseBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='task-min-block-decrease']")
+    : null,
   taskParentIdInput: document.getElementById("task-parent-id"),
   taskSectionSelect: document.getElementById("task-section"),
   taskSubsectionSelect: document.getElementById("task-subsection"),
@@ -260,10 +286,28 @@ export const domRefs = {
   subsectionTaskLinkInput: document.getElementById("subsection-task-link"),
   subsectionTaskTemplateSelect: document.getElementById("subsection-task-template"),
   subsectionTaskDurationInput: document.getElementById("subsection-task-duration"),
+  subsectionTaskDurationIncreaseBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='subsection-task-duration-increase']")
+    : null,
+  subsectionTaskDurationDecreaseBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='subsection-task-duration-decrease']")
+    : null,
   subsectionTaskMinBlockInput: document.getElementById("subsection-task-min-block"),
+  subsectionTaskMinBlockIncreaseBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='subsection-task-min-block-increase']")
+    : null,
+  subsectionTaskMinBlockDecreaseBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='subsection-task-min-block-decrease']")
+    : null,
   subsectionTaskPriorityInput: document.getElementById("subsection-task-priority"),
   subsectionTaskDeadlineInput: document.getElementById("subsection-task-deadline"),
+  subsectionTaskDeadlineClearBtn: document.querySelector
+    ? document.querySelector('[data-test-skedpal="subsection-task-deadline-clear"]')
+    : null,
   subsectionTaskStartFromInput: document.getElementById("subsection-task-start-from"),
+  subsectionTaskStartFromClearBtn: document.querySelector
+    ? document.querySelector('[data-test-skedpal="subsection-task-start-from-clear"]')
+    : null,
   subsectionTaskReminderDaysInput: document.getElementById("subsection-task-reminder-days"),
   subsectionTaskRepeatSelect: document.getElementById("subsection-task-repeat"),
   subsectionTaskSubtaskScheduleWrap: document.getElementById("subsection-task-subtask-schedule-wrap"),
@@ -361,6 +405,12 @@ export const domRefs = {
   calendarCreateDate: document.getElementById("calendar-create-date"),
   calendarCreateTime: document.getElementById("calendar-create-time"),
   calendarCreateDuration: document.getElementById("calendar-create-duration"),
+  calendarCreateDurationIncreaseBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='calendar-create-duration-increase']")
+    : null,
+  calendarCreateDurationDecreaseBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='calendar-create-duration-decrease']")
+    : null,
   calendarCreateCalendarSelect: document.getElementById("calendar-create-calendar"),
   calendarCreateCloseButtons: [...document.querySelectorAll("[data-calendar-create-close]")]
 };

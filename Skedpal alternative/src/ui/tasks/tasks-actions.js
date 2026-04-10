@@ -30,6 +30,7 @@ import {
   parseLocalDateInput,
   resolveRepeatAnchor
 } from "../utils.js";
+import { parseMinutesInputValue } from "../duration-utils.js";
 import {
   formatLocalDateInputValue,
   parseTitleDates,
@@ -78,6 +79,7 @@ import {
   resetTaskForm,
   resetTaskFormMode,
   syncTaskDurationHelper,
+  syncTaskMinBlockHelper,
   startTaskInSection,
   openNewTaskWithDefaults,
   startSubtaskFromTask,
@@ -110,6 +112,7 @@ const {
 export {
   resetTaskForm,
   syncTaskDurationHelper,
+  syncTaskMinBlockHelper,
   startTaskInSection,
   openNewTaskWithDefaults,
   startSubtaskFromTask,
@@ -219,8 +222,9 @@ function getTaskFormValues() {
   return {
     id: document.getElementById("task-id").value || uuid(),
     title: document.getElementById("task-title").value.trim(),
-    durationMin: Number(document.getElementById("task-duration").value),
-    minBlockMin: Number(taskMinBlockInput.value) || DEFAULT_TASK_MIN_BLOCK_MIN,
+    durationMin: parseMinutesInputValue(document.getElementById("task-duration").value),
+    minBlockMin:
+      parseMinutesInputValue(taskMinBlockInput.value) || DEFAULT_TASK_MIN_BLOCK_MIN,
     priority: Number(document.getElementById("task-priority").value),
     deadline: taskDeadlineInput.value,
     startFrom: taskStartFromInput.value,

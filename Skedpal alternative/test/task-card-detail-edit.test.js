@@ -110,6 +110,8 @@ describe("task card detail edit builders", () => {
     });
 
     const select = result.item.valueEl.children[0];
+    assert.strictEqual(select.children[0].textContent, "Minimal");
+    assert.strictEqual(select.children[4].textContent, "Urgent");
     select.value = "3";
     const handlers = [...(select._handlers.get("change") || [])];
     await handlers[0]();

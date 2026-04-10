@@ -14,19 +14,23 @@ import {
   applyPrioritySelectColor,
   isStartAfterDeadline,
   normalizeSubtaskScheduleMode,
+  toggleClearButtonVisibility,
   uuid
 } from "./utils.js";
+import { setMinutesInputValue } from "./duration-utils.js";
 import { state } from "./state/page-state.js";
 import { repeatStore, setRepeatFromSelection, syncSubsectionRepeatLabel } from "./repeat.js";
 import { renderTimeMapOptions, collectSelectedValues } from "./time-maps.js";
 import { renderFavoriteShortcuts } from "./sections-favorites.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { renderTaskTemplateSelect } from "./tasks/task-template-select.js";
+import { setupMinutesFieldControls } from "./duration-stepper.js";
 import {
   DEFAULT_SUBSECTION_TEMPLATE,
   formatReminderDayValue,
   formatTemplateDate,
   getInputValue,
+  getMinutesInputValue,
   getNumberInputValue,
   getReminderDayValues,
   resolveSubsectionRepeatSelection,
@@ -49,7 +53,9 @@ const {
   subsectionTaskMinBlockInput,
   subsectionTaskPriorityInput,
   subsectionTaskDeadlineInput,
+  subsectionTaskDeadlineClearBtn,
   subsectionTaskStartFromInput,
+  subsectionTaskStartFromClearBtn,
   subsectionTaskReminderDaysInput,
   subsectionTaskRepeatSelect,
   subsectionTaskSubtaskScheduleSelect,
@@ -58,6 +64,7 @@ const {
 
 let editingSubsectionId = "";
 let editingSectionId = "";
+let subsectionMinuteHelperCleanup = null;
 
 async function runLoadTasks() {
   const testOverride = globalThis?.__skedpalTestLoadTasks;
@@ -235,8 +242,8 @@ function buildSubsectionTemplateFromInputs() {
     title: getInputValue(subsectionTaskTitleInput, ""),
     link: getInputValue(subsectionTaskLinkInput, ""),
     taskTemplateId: getInputValue(subsectionTaskTemplateSelect, ""),
-    durationMin: getNumberInputValue(subsectionTaskDurationInput, DEFAULT_TASK_DURATION_MIN),
-    minBlockMin: getNumberInputValue(subsectionTaskMinBlockInput, DEFAULT_TASK_MIN_BLOCK_MIN),
+    durationMin: getMinutesInputValue(subsectionTaskDurationInput, DEFAULT_TASK_DURATION_MIN),
+    minBlockMin: getMinutesInputValue(subsectionTaskMinBlockInput, DEFAULT_TASK_MIN_BLOCK_MIN),
     priority: getNumberInputValue(subsectionTaskPriorityInput, DEFAULT_TASK_PRIORITY),
     deadline: getInputValue(subsectionTaskDeadlineInput, ""),
     repeat,
@@ -248,10 +255,7 @@ function buildSubsectionTemplateFromInputs() {
 }
 
 function resolveSubsectionTemplate(existing) {
-  return {
-    ...DEFAULT_SUBSECTION_TEMPLATE,
-    ...(existing?.template || {})
-  };
+  return { ...DEFAULT_SUBSECTION_TEMPLATE, ...(existing?.template || {}) };
 }
 
 function applySubsectionRepeatTemplate(template) {
@@ -261,17 +265,33 @@ function applySubsectionRepeatTemplate(template) {
   syncSubsectionRepeatLabel();
 }
 
-function applySubsectionSchedulingTemplate(template) {
-  if (!subsectionTaskSubtaskScheduleSelect) {return;}
-  subsectionTaskSubtaskScheduleSelect.value = normalizeSubtaskScheduleMode(template.subtaskScheduleMode);
+function applySubsectionSchedulingTemplate(template) { if (!subsectionTaskSubtaskScheduleSelect) {return;} subsectionTaskSubtaskScheduleSelect.value = normalizeSubtaskScheduleMode(template.subtaskScheduleMode); }
+
+function cleanupSubsectionMinuteHelperListeners() { if (!subsectionMinuteHelperCleanup) {return;} subsectionMinuteHelperCleanup(); subsectionMinuteHelperCleanup = null; }
+
+function setupSubsectionMinuteHelperListeners() {
+  cleanupSubsectionMinuteHelperListeners();
+  const cleanupFns = [
+    setupMinutesFieldControls({
+      input: domRefs.subsectionTaskDurationInput,
+      increaseBtn: domRefs.subsectionTaskDurationIncreaseBtn,
+      decreaseBtn: domRefs.subsectionTaskDurationDecreaseBtn
+    }),
+    setupMinutesFieldControls({
+      input: domRefs.subsectionTaskMinBlockInput,
+      increaseBtn: domRefs.subsectionTaskMinBlockIncreaseBtn,
+      decreaseBtn: domRefs.subsectionTaskMinBlockDecreaseBtn
+    })
+  ];
+  subsectionMinuteHelperCleanup = () => cleanupFns.forEach((cleanup) => cleanup());
 }
 
 function applySubsectionTemplateFields(template) {
   setInputValue(subsectionTaskTitleInput, template.title || "");
   setInputValue(subsectionTaskLinkInput, template.link || "");
   renderSubsectionTaskTemplateOptions(template.taskTemplateId || "");
-  setInputValue(subsectionTaskDurationInput, template.durationMin || DEFAULT_TASK_DURATION_MIN);
-  setInputValue(subsectionTaskMinBlockInput, template.minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
+  setMinutesInputValue(subsectionTaskDurationInput, template.durationMin || DEFAULT_TASK_DURATION_MIN);
+  setMinutesInputValue(subsectionTaskMinBlockInput, template.minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
   setInputValue(subsectionTaskPriorityInput, String(template.priority || DEFAULT_TASK_PRIORITY));
   applyPrioritySelectColor(subsectionTaskPriorityInput);
   setInputValue(subsectionTaskDeadlineInput, formatTemplateDate(template.deadline));
@@ -280,6 +300,12 @@ function applySubsectionTemplateFields(template) {
   applySubsectionRepeatTemplate(template);
   applySubsectionSchedulingTemplate(template);
   renderTimeMapOptions(subsectionTimeMapOptions, template.timeMapIds || [], state.tasksTimeMapsCache);
+  syncSubsectionDateClearButtons();
+}
+
+export function syncSubsectionDateClearButtons() {
+  toggleClearButtonVisibility(subsectionTaskDeadlineInput, subsectionTaskDeadlineClearBtn);
+  toggleClearButtonVisibility(subsectionTaskStartFromInput, subsectionTaskStartFromClearBtn);
 }
 
 function hasInvalidSubsectionDates() {
@@ -340,6 +366,8 @@ export function openSubsectionModal(sectionId, parentId = "", existingSubsection
   const template = resolveSubsectionTemplate(existing || parent);
   applySubsectionTemplateFields(template);
   subsectionFormWrap.classList.remove("hidden");
+  setupSubsectionMinuteHelperListeners();
+  syncSubsectionDateClearButtons();
   focusSubsectionNameInput();
 }
 
@@ -518,6 +546,8 @@ export async function handleToggleSubsectionFavorite(sectionId, subsectionId) {
 
 export function closeSubsectionModal() {
   if (subsectionFormWrap) {subsectionFormWrap.classList.add("hidden");}
+  cleanupSubsectionMinuteHelperListeners();
+  syncSubsectionDateClearButtons();
   editingSubsectionId = "";
   editingSectionId = "";
   repeatStore.subsectionRepeatSelection = { ...DEFAULT_TASK_REPEAT };

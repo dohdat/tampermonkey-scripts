@@ -165,7 +165,7 @@ describe("calendar create modal", () => {
     await openCalendarCreateModal({ dayKey: "2026-01-08", startMinutes: 540 });
     assert.strictEqual(domRefs.calendarCreateDate.value, "2026-01-08");
     assert.strictEqual(domRefs.calendarCreateTime.value, "09:00");
-    assert.strictEqual(domRefs.calendarCreateDuration.value, "60");
+    assert.strictEqual(domRefs.calendarCreateDuration.value, "1h");
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "cal-1");
     assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), false);
     assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 1);
@@ -183,7 +183,7 @@ describe("calendar create modal", () => {
     assert.strictEqual(opened, true);
     assert.strictEqual(domRefs.calendarCreateDate.value, "2026-01-08");
     assert.strictEqual(domRefs.calendarCreateTime.value, "13:15");
-    assert.strictEqual(domRefs.calendarCreateDuration.value, "45");
+    assert.strictEqual(domRefs.calendarCreateDuration.value, "45m");
     assert.strictEqual(domRefs.calendarCreateTitle.value, "Planning sync");
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "cal-1");
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.disabled, true);

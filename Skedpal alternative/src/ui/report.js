@@ -24,6 +24,7 @@ import {
 import { state } from "./state/page-state.js";
 import { formatDateTime, normalizeTimeMap, renderInBatches } from "./utils.js";
 import { renderTaskCard } from "./tasks/task-card.js";
+import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
 import { buildFirstOccurrenceUnscheduledMap } from "./tasks/tasks-render-helpers.js";
 import { ensureExternalEvents } from "./calendar-external.js";
 import {
@@ -270,8 +271,8 @@ function appendExpandedReportMeta(card, row, context) {
   if (!context?.expandedTaskDetails?.has(row.id)) {return;}
   const priorityValue = Number(row.priority) || 0;
   const priorityMarkup = priorityValue
-    ? `Priority: <span class="priority-text" data-priority="${priorityValue}" data-test-skedpal="report-missed-priority-value">${priorityValue}</span>`
-    : "Priority: 0";
+    ? `Priority: <span class="priority-text" data-priority="${priorityValue}" data-test-skedpal="report-missed-priority-value">${getPriorityLabel(priorityValue)}</span>`
+    : "Priority: Normal";
   const meta = document.createElement("div");
   meta.className = "mt-2 flex flex-wrap gap-2 text-xs text-slate-400";
   meta.setAttribute("data-test-skedpal", "report-missed-meta");

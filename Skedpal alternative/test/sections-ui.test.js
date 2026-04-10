@@ -152,7 +152,6 @@ const elementIds = [
   "task-title",
   "task-link",
   "task-duration",
-  "task-duration-helper",
   "task-min-block",
   "task-priority",
   "task-deadline",
@@ -248,7 +247,6 @@ function wireDomRefs() {
   domRefs.taskTitleInput = elementMap.get("task-title");
   domRefs.taskLinkInput = elementMap.get("task-link");
   domRefs.taskDurationInput = elementMap.get("task-duration");
-  domRefs.taskDurationHelper = elementMap.get("task-duration-helper");
   domRefs.taskDeadlineInput = elementMap.get("task-deadline");
   domRefs.taskStartFromInput = elementMap.get("task-start-from");
   domRefs.taskPriorityInput = elementMap.get("task-priority");
@@ -657,8 +655,8 @@ describe("sections ui", () => {
     assert.strictEqual(domRefs.subsectionTaskTitleInput.value, "Template task");
     assert.strictEqual(domRefs.subsectionTaskLinkInput.value, "https://example.com");
     assert.strictEqual(domRefs.subsectionTaskTemplateSelect.value, "tpl-1");
-    assert.strictEqual(domRefs.subsectionTaskDurationInput.value, 45);
-    assert.strictEqual(domRefs.subsectionTaskMinBlockInput.value, 60);
+    assert.strictEqual(domRefs.subsectionTaskDurationInput.value, "45m");
+    assert.strictEqual(domRefs.subsectionTaskMinBlockInput.value, "1h");
     assert.strictEqual(domRefs.subsectionTaskPriorityInput.value, "1");
     assert.strictEqual(domRefs.subsectionTaskDeadlineInput.value, "2026-01-05");
     assert.strictEqual(domRefs.subsectionTaskStartFromInput.value, "2026-01-01");
@@ -859,6 +857,39 @@ describe("sections ui", () => {
     assert.deepStrictEqual(state.settingsCache.subsections.s1[0].template.reminderDays, [4]);
   });
 
+  it("formats subsection duration and min block values in the modal", () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.settingsCache.subsections = {
+      s1: [
+        {
+          id: "sub1",
+          name: "Deep",
+          parentId: "",
+          template: {
+            durationMin: 90,
+            minBlockMin: 45
+          }
+        }
+      ]
+    };
+
+    sectionsModule.openSubsectionModal("s1", "", "sub1");
+
+    assert.strictEqual(elementMap.get("subsection-task-duration").value, "1h 30m");
+    assert.strictEqual(elementMap.get("subsection-task-min-block").value, "45m");
+    assert.ok(elementMap.get("subsection-task-duration")._handlers.blur);
+    assert.ok(elementMap.get("subsection-task-duration")._handlers.change);
+    assert.ok(elementMap.get("subsection-task-min-block")._handlers.blur);
+    assert.ok(elementMap.get("subsection-task-min-block")._handlers.change);
+
+    sectionsModule.closeSubsectionModal();
+
+    assert.strictEqual(elementMap.get("subsection-task-duration")._handlers.blur, undefined);
+    assert.strictEqual(elementMap.get("subsection-task-duration")._handlers.change, undefined);
+    assert.strictEqual(elementMap.get("subsection-task-min-block")._handlers.blur, undefined);
+    assert.strictEqual(elementMap.get("subsection-task-min-block")._handlers.change, undefined);
+  });
+
   it("adds a new subsection when the form is not editing", async () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.settingsCache.subsections = { s1: [] };
@@ -989,8 +1020,8 @@ describe("sections ui", () => {
     assert.strictEqual(applied, true);
     assert.strictEqual(elementMap.get("task-title").value, "Original title");
     assert.strictEqual(elementMap.get("task-link").value, "https://old.example.com");
-    assert.strictEqual(elementMap.get("task-duration").value, 45);
-    assert.strictEqual(elementMap.get("task-min-block").value, 30);
+    assert.strictEqual(elementMap.get("task-duration").value, "45m");
+    assert.strictEqual(elementMap.get("task-min-block").value, "30m");
     assert.strictEqual(elementMap.get("task-priority").value, "2");
     assert.strictEqual(elementMap.get("task-deadline").value, "2026-01-10");
     assert.strictEqual(elementMap.get("task-start-from").value, "2026-01-05");

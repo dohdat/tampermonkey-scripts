@@ -15,6 +15,7 @@ import {
   TWO
 } from "./constants.js";
 import { getExternalEventsForRange } from "./calendar-external.js";
+import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
 
 export function parseTimeToMinutes(value) {
   if (!value || typeof value !== "string") {return 0;}
@@ -336,7 +337,7 @@ export function buildTimeMapAssignedTasksBlock(row) {
     taskBtn.dataset.sectionId = task.sectionId || "";
     taskBtn.dataset.subsectionId = task.subsectionId || "";
     taskBtn.dataset.priority = String(rawPriority);
-    taskBtn.title = `Priority ${rawPriority} - Open task in Tasks view`;
+    taskBtn.title = `Priority: ${getPriorityLabel(boundedPriority)} - Open task in Tasks view`;
     taskBtn.style.backgroundColor = `rgba(var(${priorityRgbVar}), .30)`;
     taskBtn.style.border = `1px solid rgba(var(${priorityRgbVar}), .78)`;
     const taskLabel = document.createElement("span");

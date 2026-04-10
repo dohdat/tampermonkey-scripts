@@ -8,6 +8,7 @@ import {
   TASK_REPEAT_NONE
 } from "./constants.js";
 import { repeatStore } from "./repeat.js";
+import { parseMinutesInputValue } from "./duration-utils.js";
 
 export const DEFAULT_SUBSECTION_TEMPLATE = {
   title: "",
@@ -44,6 +45,11 @@ export function getInputValue(input, fallback = "") {
 
 export function getNumberInputValue(input, fallback) {
   const value = Number(getInputValue(input, ""));
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+export function getMinutesInputValue(input, fallback) {
+  const value = parseMinutesInputValue(getInputValue(input, ""));
   return Number.isFinite(value) && value > 0 ? value : fallback;
 }
 

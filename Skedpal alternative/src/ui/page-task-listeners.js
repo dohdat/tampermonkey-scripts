@@ -33,7 +33,6 @@ import { fixTaskTitleGrammar, initTaskListAssistant } from "./tasks/task-ai.js";
 import {
   handleTaskSubmit,
   handleReschedule,
-  syncTaskDurationHelper,
   startTaskInSection
 } from "./tasks/tasks-actions.js";
 import { setZoomFilter } from "./navigation.js";
@@ -46,12 +45,12 @@ import { toDateInputValue } from "./date-picker-utils.js";
 import { updateTaskDetailField } from "./tasks/task-detail-updates.js";
 import { state } from "./state/page-state.js";
 import { renderReport } from "./report.js";
+import { setupMinutesFieldControls } from "./duration-stepper.js";
 
 const {
   taskToggle,
   taskLinkInput,
   taskLinkClearBtn,
-  taskDurationInput,
   taskPriorityInput,
   taskList,
   todayList,
@@ -338,11 +337,19 @@ function setupTaskDeadlineClear(cleanupFns) {
 }
 
 function setupTaskDuration(cleanupFns) {
-  if (!taskDurationInput) {return;}
-  taskDurationInput.addEventListener("input", syncTaskDurationHelper);
-  syncTaskDurationHelper();
-  cleanupFns.push(() =>
-    taskDurationInput.removeEventListener("input", syncTaskDurationHelper)
+  cleanupFns.push(
+    setupMinutesFieldControls({
+      input: domRefs.taskDurationInput,
+      increaseBtn: domRefs.taskDurationIncreaseBtn,
+      decreaseBtn: domRefs.taskDurationDecreaseBtn
+    })
+  );
+  cleanupFns.push(
+    setupMinutesFieldControls({
+      input: domRefs.taskMinBlockInput,
+      increaseBtn: domRefs.taskMinBlockIncreaseBtn,
+      decreaseBtn: domRefs.taskMinBlockDecreaseBtn
+    })
   );
 }
 

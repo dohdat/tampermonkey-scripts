@@ -16,6 +16,12 @@ import { state } from "./state/page-state.js";
 import { getDateFromDayKey, clampMinutes } from "./calendar-utils.js";
 import { showNotificationBanner } from "./notifications.js";
 import {
+  formatMinutesInputValue,
+  parseMinutesInputValue,
+  setMinutesInputValue
+} from "./duration-utils.js";
+import { setupMinutesFieldControls } from "./duration-stepper.js";
+import {
   sendExternalCreateRequest,
   sendExternalUpdateRequest
 } from "./calendar-external-events.js";
@@ -65,9 +71,13 @@ function parseTimeInput(value) {
 }
 
 function normalizeDuration(value) {
-  const duration = Number(value);
+  const duration = parseMinutesInputValue(value);
   if (!Number.isFinite(duration)) {return DEFAULT_DURATION_MIN;}
   return Math.max(MIN_DURATION_MIN, Math.round(duration));
+}
+
+function syncCalendarCreateDurationHelper() {
+  formatMinutesInputValue(domRefs.calendarCreateDuration);
 }
 
 function toValidDate(value) {
@@ -270,8 +280,9 @@ function applyModalDefaults(options) {
     calendarCreateTime.value = toInputTime(options.startMinutes);
   }
   if (calendarCreateDuration) {
-    calendarCreateDuration.value = String(DEFAULT_DURATION_MIN);
+    setMinutesInputValue(calendarCreateDuration, DEFAULT_DURATION_MIN);
   }
+  syncCalendarCreateDurationHelper();
 }
 
 export async function openCalendarCreateModal(options) {
@@ -312,8 +323,9 @@ export async function openCalendarEditModal(event) {
     startMinutes: defaults.startMinutes
   });
   if (domRefs.calendarCreateDuration) {
-    domRefs.calendarCreateDuration.value = String(defaults.durationMinutes);
+    setMinutesInputValue(domRefs.calendarCreateDuration, defaults.durationMinutes);
   }
+  syncCalendarCreateDurationHelper();
   if (calendarCreateTitle) {
     calendarCreateTitle.value = defaults.title;
   }
@@ -531,8 +543,7 @@ export function initCalendarCreateModal(options = {}) {
     calendarCreateCloseButtons,
     calendarCreateTitle,
     calendarCreateDate,
-    calendarCreateTime,
-    calendarCreateDuration
+    calendarCreateTime
   } = domRefs;
   if (!calendarCreateModal || !calendarCreateForm) {return;}
   if (calendarCreateModal.dataset.modalReady === "true") {return;}
@@ -542,7 +553,12 @@ export function initCalendarCreateModal(options = {}) {
   calendarCreateTitle?.addEventListener("input", handleDraftTitleInput);
   calendarCreateDate?.addEventListener("change", updateDraftFromInputs);
   calendarCreateTime?.addEventListener("change", updateDraftFromInputs);
-  calendarCreateDuration?.addEventListener("change", updateDraftFromInputs);
+  const cleanupDurationControls = setupMinutesFieldControls({
+    input: domRefs.calendarCreateDuration,
+    increaseBtn: domRefs.calendarCreateDurationIncreaseBtn,
+    decreaseBtn: domRefs.calendarCreateDurationDecreaseBtn,
+    onChange: updateDraftFromInputs
+  });
   calendarCreateCloseButtons.forEach((btn) => {
     btn.addEventListener("click", closeCalendarCreateModal);
   });
@@ -554,7 +570,7 @@ export function initCalendarCreateModal(options = {}) {
     calendarCreateTitle?.removeEventListener("input", handleDraftTitleInput);
     calendarCreateDate?.removeEventListener("change", updateDraftFromInputs);
     calendarCreateTime?.removeEventListener("change", updateDraftFromInputs);
-    calendarCreateDuration?.removeEventListener("change", updateDraftFromInputs);
+    cleanupDurationControls();
     calendarCreateCloseButtons.forEach((btn) => {
       btn.removeEventListener("click", closeCalendarCreateModal);
     });

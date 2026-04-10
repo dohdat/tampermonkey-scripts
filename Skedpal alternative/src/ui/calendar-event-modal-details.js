@@ -1,4 +1,5 @@
 import { state } from "./state/page-state.js";
+import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
 
 let detailZoomButtons = [];
 let detailZoomHandler = null;
@@ -54,7 +55,7 @@ function buildTaskDetailRows(task, eventMeta) {
     "Start from",
     task.startFrom ? new Date(task.startFrom).toLocaleDateString() : ""
   );
-  pushDetailRow(rows, "Priority", task.priority ? `${task.priority}` : "", {
+  pushDetailRow(rows, "Priority", task.priority ? getPriorityLabel(task.priority) : "", {
     priorityValue: Number(task.priority) || 0
   });
   pushDetailRow(rows, "Link", task.link || "", { isLink: true });

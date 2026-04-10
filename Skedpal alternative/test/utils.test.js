@@ -13,8 +13,6 @@ const {
   formatDateTime,
   formatDate,
   formatRRuleDate,
-  formatDurationShort,
-  formatDurationLong,
   getWeekdayShortLabel,
   getNthWeekday,
   formatOrdinal,
@@ -32,6 +30,7 @@ const {
   normalizeSubtaskScheduleMode,
   resolveTimeMapIdsAfterDelete
 } = await import("../src/ui/utils.js");
+const { formatDurationShort, formatDurationLong } = await import("../src/ui/duration-utils.js");
 const {
   buildTitleConversionPreviewHtml,
   buildTitleConversionHighlightsHtml,

@@ -51,20 +51,22 @@
       <input type="hidden" id="task-parent-id" />
       <div class="task-modal__body" data-test-skedpal="task-modal-body">
         <div class="task-modal__section task-modal__section--title" data-test-skedpal="task-modal-section-title">
-          <label class="field task-form-grid__full" data-test-skedpal="task-title-field">
-            <span class="field-label flex items-center gap-1" data-test-skedpal="task-title-label-row">
-              <span>
-                Title
-                <span class="field-label__required" data-test-skedpal="task-title-required">*</span>
-              </span>
+          <div class="field task-form-grid__full" data-test-skedpal="task-title-field">
+            <div class="flex items-center gap-2" data-test-skedpal="task-title-header">
+              <label for="task-title" class="field-label flex items-center gap-1 min-w-0" data-test-skedpal="task-title-label-row">
+                <span>
+                  Title
+                  <span class="field-label__required" data-test-skedpal="task-title-required">*</span>
+                </span>
+              </label>
               <button
                 type="button"
-                class="title-icon-btn ml-auto"
+                class="title-icon-btn ml-auto shrink-0"
                 title="Fix grammar"
                 aria-label="Fix grammar"
                 data-test-skedpal="task-title-grammar-btn"
               ></button>
-            </span>
+            </div>
             <div class="field-input-wrap" data-test-skedpal="task-title-input-wrap">
               <input
                 id="task-title"
@@ -79,7 +81,7 @@
               class="mt-1 h-3 w-full min-w-0 truncate text-[10px] text-slate-400 opacity-0 pointer-events-none pl-3"
               data-test-skedpal="task-title-conversion-preview"
             ></div>
-          </label>
+          </div>
           <label class="field task-form-grid__full mt-1" data-test-skedpal="task-link-inline-field">
             <span class="field-label text-[10px] text-slate-500" data-test-skedpal="task-link-inline-label">
               Link (optional)

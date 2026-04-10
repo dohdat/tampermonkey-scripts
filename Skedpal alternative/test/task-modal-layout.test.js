@@ -17,6 +17,8 @@ describe("task modal layout", () => {
     const markup = readProjectFile("pages", "partials", "modals.html");
 
     assert.ok(markup.includes('data-test-skedpal="task-modal-panel"'));
+    assert.ok(markup.includes('data-test-skedpal="task-title-header"'));
+    assert.ok(markup.includes('for="task-title"'));
     assert.ok(markup.includes('data-test-skedpal="task-priority-dropdown"'));
     assert.ok(markup.includes('data-test-skedpal="task-duration-stepper"'));
     assert.ok(markup.includes('data-test-skedpal="task-min-block-stepper"'));

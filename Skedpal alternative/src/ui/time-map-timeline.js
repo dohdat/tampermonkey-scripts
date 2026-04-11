@@ -3,6 +3,7 @@ import {
   MINUTES_PER_HOUR,
   ONE_HUNDRED,
   TIME_MAP_COMPACT_LABEL_THRESHOLD_PERCENT,
+  TWELVE,
   TWO,
   TIME_MAP_HANDLE_ICON_SVG,
   ZERO,
@@ -48,6 +49,19 @@ function buildTimeRangeLabel(startMinutes, endMinutes) {
   return `${minutesToTimeString(startMinutes)} - ${minutesToTimeString(endMinutes)}`;
 }
 
+function buildMeridiemTimeLabel(minutes) {
+  const value = minutesToTimeString(minutes);
+  const [hoursText, minuteText] = value.split(":");
+  const hours = Number(hoursText);
+  const displayHours = hours % TWELVE || TWELVE;
+  const suffix = hours >= TWELVE && hours < HOURS_PER_DAY ? "PM" : "AM";
+  return `${displayHours}:${minuteText} ${suffix}`;
+}
+
+function buildTooltipTimeRangeLabel(startMinutes, endMinutes) {
+  return `${buildMeridiemTimeLabel(startMinutes)} - ${buildMeridiemTimeLabel(endMinutes)}`;
+}
+
 function buildCompactTimeLabel(minutes) {
   const value = minutesToTimeString(minutes);
   return value.endsWith(":00") ? value.slice(0, TWO) : value;
@@ -90,7 +104,7 @@ function syncTimeBlockPosition(block) {
       ? buildCompactTimeRangeLabel(startMinutes, endMinutes)
       : fullLabel;
   }
-  block.title = fullLabel;
+  block.title = buildTooltipTimeRangeLabel(startMinutes, endMinutes);
 }
 
 export function setTimeBlockMinutes(block, startMinutes, endMinutes) {

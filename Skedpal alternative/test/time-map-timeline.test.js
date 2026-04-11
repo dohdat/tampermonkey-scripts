@@ -151,6 +151,7 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(block.dataset.blockCompact, "false");
     const label = block.querySelector("[data-block-label]");
     assert.ok(label.textContent.includes("09:00"));
+    assert.strictEqual(block.title, "9:00 AM - 2:00 PM");
     assert.strictEqual(
       block.children.some((child) => child?.dataset?.blockRemove === "true"),
       false
@@ -163,7 +164,7 @@ describe("time map timeline helpers", () => {
     const label = block.querySelector("[data-block-label]");
     assert.strictEqual(block.dataset.blockCompact, "true");
     assert.strictEqual(label.textContent, "20-22");
-    assert.strictEqual(block.title, "20:00 - 22:00");
+    assert.strictEqual(block.title, "8:00 PM - 10:00 PM");
   });
 
   it("keeps minute precision in compact labels when needed", () => {
@@ -172,7 +173,7 @@ describe("time map timeline helpers", () => {
     const label = block.querySelector("[data-block-label]");
     assert.strictEqual(block.dataset.blockCompact, "true");
     assert.strictEqual(label.textContent, "20:30-22:15");
-    assert.strictEqual(block.title, "20:30 - 22:15");
+    assert.strictEqual(block.title, "8:30 PM - 10:15 PM");
   });
 
   it("builds timelines with default blocks", () => {

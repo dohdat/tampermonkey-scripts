@@ -361,7 +361,7 @@ export function toggleClearButtonVisibility(input, button) {
 
 export function buildOpenInNewTabIcon(testId = "open-in-new-tab-icon") {
   const icon = document.createElement("span");
-  icon.className = "open-in-new-tab-icon inline-flex shrink-0 items-center opacity-80";
+  icon.className = "open-in-new-tab-icon inline-flex shrink-0 items-center";
   icon.innerHTML = openInNewTabIconSvg;
   icon.setAttribute("aria-hidden", "true");
   icon.setAttribute("data-test-skedpal", testId);

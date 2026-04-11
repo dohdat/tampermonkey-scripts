@@ -540,7 +540,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .calendar-event-icon svg{width:100%;height:100%}
 .calendar-event-title-link{color:var(--color-blue-400);text-decoration:underline;text-underline-offset:var(--size-2px)}
 .calendar-event-title-link:hover{color:var(--color-blue-300)}
-.open-in-new-tab-icon{transition:transform var(--motion-base) ease,opacity var(--motion-base) ease}
+.open-in-new-tab-icon{opacity:0;transition:transform var(--motion-base) ease,opacity var(--motion-base) ease}
 a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;transform:translate(1px,-1px)}
 .calendar-event-time{font-size:var(--font-size-xxs);color:var(--color-sky-200)}
 .calendar-event-modal__panel{max-width:var(--size-520px)}

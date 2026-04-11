@@ -46,7 +46,7 @@ function buildTitleMarkup(task) {
   }
   return `<a href="${task.link}" target="_blank" rel="noopener noreferrer" data-test-skedpal="task-title-link" class="inline-flex items-center gap-2 text-lime-300 hover:text-lime-200 underline decoration-lime-400">
           <span data-test-skedpal="task-title-link-text">${task.title}</span>
-          <span data-test-skedpal="task-title-link-icon" aria-hidden="true" class="open-in-new-tab-icon inline-flex shrink-0 items-center opacity-80">${openInNewTabIconSvg}</span>
+          <span data-test-skedpal="task-title-link-icon" aria-hidden="true" class="open-in-new-tab-icon inline-flex shrink-0 items-center">${openInNewTabIconSvg}</span>
         </a>`;
 }
 function applyTaskCardBaseStyles(taskCard, task, depth, timeMapById, options = {}) {

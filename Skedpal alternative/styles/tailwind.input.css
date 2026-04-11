@@ -242,7 +242,19 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 [data-test-skedpal="task-template-card"]:focus-within .task-template-actions,
 [data-test-skedpal="task-template-subtask-row"]:hover .task-template-subtask-actions,
 [data-test-skedpal="task-template-subtask-row"]:focus-within .task-template-subtask-actions{opacity:1;pointer-events:auto}
-@media (hover: none){.task-template-actions,.task-template-subtask-actions{opacity:1;pointer-events:auto}}
+[data-test-skedpal="task-templates-actions"] .title-icon-btn,
+[data-test-skedpal="timemaps-grid"] [data-test-skedpal="timemap-actions"] > .title-icon-btn,
+[data-test-skedpal="timemap-card"] [data-test-skedpal="timemap-actions"] .title-icon-btn{opacity:0;pointer-events:none;transition:opacity var(--motion-fast) ease}
+[data-test-skedpal="task-templates-grid"]:hover [data-test-skedpal="task-templates-actions"] .title-icon-btn,
+[data-test-skedpal="task-templates-grid"]:focus-within [data-test-skedpal="task-templates-actions"] .title-icon-btn,
+[data-test-skedpal="timemaps-grid"]:hover [data-test-skedpal="timemap-actions"] > .title-icon-btn,
+[data-test-skedpal="timemaps-grid"]:focus-within [data-test-skedpal="timemap-actions"] > .title-icon-btn,
+[data-test-skedpal="timemap-card"]:hover [data-test-skedpal="timemap-actions"] .title-icon-btn,
+[data-test-skedpal="timemap-card"]:focus-within [data-test-skedpal="timemap-actions"] .title-icon-btn,
+[data-test-skedpal="task-templates-actions"] .title-icon-btn:focus-visible,
+[data-test-skedpal="timemaps-grid"] [data-test-skedpal="timemap-actions"] > .title-icon-btn:focus-visible,
+[data-test-skedpal="timemap-card"] [data-test-skedpal="timemap-actions"] .title-icon-btn:focus-visible{opacity:1;pointer-events:auto}
+@media (hover: none){.task-template-actions,.task-template-subtask-actions,[data-test-skedpal="task-templates-actions"] .title-icon-btn,[data-test-skedpal="timemaps-grid"] [data-test-skedpal="timemap-actions"] > .title-icon-btn,[data-test-skedpal="timemap-card"] [data-test-skedpal="timemap-actions"] .title-icon-btn{opacity:1;pointer-events:auto}}
 .timemap-pills{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--size-240px),1fr));gap:var(--space-0-6)}
 .timemap-pills label{border:var(--size-1px) solid var(--color-slate-700)!important;background:var(--color-slate-800)!important;border-radius:var(--size-12px)!important;padding:var(--space-0-65) var(--space-0-85);display:flex;align-items:center;gap:var(--space-0-55);box-shadow:var(--shadow-timemap-pill)}
 .timemap-pills label{opacity:.58;filter:grayscale(1) saturate(.2);border-color:rgba(var(--color-slate-600-rgb),.5)!important;background:rgba(var(--color-slate-900-rgb),.45)!important;transition:opacity var(--motion-base) ease,filter var(--motion-base) ease,border-color var(--motion-base) ease,background-color var(--motion-base) ease}

@@ -284,12 +284,24 @@ function buildPinButton(event) {
   pinBtn.innerHTML = pinIconSvg;
   pinBtn.title = event?.pinned ? "Unpin task" : "Pin task";
   pinBtn.dataset.calendarEventPin = "true";
+  pinBtn.setAttribute("aria-label", event?.pinned ? "Unpin task" : "Pin task");
   pinBtn.setAttribute("aria-pressed", event?.pinned ? "true" : "false");
   pinBtn.setAttribute("data-test-skedpal", "calendar-event-pin");
   if (event?.pinned) {
     pinBtn.classList.add("calendar-event-pin--active");
   }
   return pinBtn;
+}
+
+function buildPinRibbon(event) {
+  const ribbon = document.createElement("div");
+  ribbon.className = "calendar-event-pin-ribbon";
+  ribbon.setAttribute("data-test-skedpal", "calendar-event-pin-ribbon");
+  if (event?.pinned) {
+    ribbon.classList.add("calendar-event-pin-ribbon--active");
+  }
+  ribbon.appendChild(buildPinButton(event));
+  return ribbon;
 }
 
 function buildResizeHandle() {
@@ -351,7 +363,7 @@ function buildCalendarEventBlock(item, timeMapColorById) {
     block.appendChild(buildExternalDeleteButton(item.event));
   } else {
     block.appendChild(buildCompleteButton(item.event));
-    block.appendChild(buildPinButton(item.event));
+    block.appendChild(buildPinRibbon(item.event));
   }
   block.appendChild(time);
   block.appendChild(buildResizeHandle());

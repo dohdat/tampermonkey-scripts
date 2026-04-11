@@ -236,8 +236,12 @@ describe("calendar render", () => {
 
     const events = findByTestId(domRefs.calendarGrid, "calendar-event");
     assert.strictEqual(events.length, 1);
+    const ribbons = findByTestId(events[0], "calendar-event-pin-ribbon");
+    assert.strictEqual(ribbons.length, 1);
+    assert.ok(ribbons[0].className.includes("calendar-event-pin-ribbon--active"));
     const pins = findByTestId(events[0], "calendar-event-pin");
     assert.strictEqual(pins.length, 1);
+    assert.strictEqual(pins[0].attributes["aria-label"], "Unpin task");
     assert.strictEqual(pins[0].attributes["aria-pressed"], "true");
     assert.ok(events[0].className.includes("calendar-event--pinned"));
   });

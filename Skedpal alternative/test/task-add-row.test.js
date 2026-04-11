@@ -394,6 +394,18 @@ describe("task add row helpers", () => {
     assert.strictEqual(payload.subsection, "sub-parent");
   });
 
+  it("defaults quick-add daily repeats to last completed day", () => {
+    const payload = buildQuickAddTaskPayload({
+      id: "task-repeat-daily",
+      title: "Stretch every 5 days",
+      tasks: []
+    });
+
+    assert.strictEqual(payload.repeat.unit, "day");
+    assert.strictEqual(payload.repeat.interval, 5);
+    assert.strictEqual(payload.repeat.dayMode, "completion");
+  });
+
   it("handles non-array task lists when building payloads", () => {
     const payloads = buildQuickAddTaskPayloadsFromTitles({
       titles: ["One", "", "Two"],

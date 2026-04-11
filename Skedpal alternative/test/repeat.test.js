@@ -122,6 +122,7 @@ domRefs.repeatModalCloseBtns = [new FakeElement("button"), new FakeElement("butt
 
 const repeat = await import("../src/ui/repeat.js");
 const {
+  defaultRepeatState,
   getRepeatSummary,
   buildRepeatFromState,
   repeatStore,
@@ -327,6 +328,10 @@ describe("repeat utils", () => {
   it("summarizes repeats with implicit defaults", () => {
     const summary = getRepeatSummary({ type: "custom", interval: 0 });
     assert.ok(summary.includes("Every 1 week"));
+  });
+
+  it("defaults new daily repeats to completion mode", () => {
+    assert.strictEqual(defaultRepeatState().dayMode, "completion");
   });
 
   it("builds rrule strings from state", () => {

@@ -1,5 +1,6 @@
 import {
   DEFAULT_TASK_REPEAT,
+  TASK_REPEAT_DAY_MODE_DEFAULT,
   TASK_REPEAT_NONE,
   TEN,
   domRefs
@@ -84,7 +85,7 @@ export function defaultRepeatState(startDate = getStartDate()) {
   return {
     unit: TASK_REPEAT_NONE,
     interval: 1,
-    dayMode: "anchor",
+    dayMode: TASK_REPEAT_DAY_MODE_DEFAULT,
     weeklyDays: [weekday],
     weeklyMode: "any",
     monthlyMode: "day",
@@ -207,7 +208,7 @@ export function renderRepeatUI(target = repeatStore.repeatTarget) {
   taskRepeatUnit.value = repeatState.unit === TASK_REPEAT_NONE ? "week" : repeatState.unit;
   taskRepeatInterval.value = repeatState.interval;
   taskRepeatDaySection.classList.toggle("hidden", repeatState.unit !== "day");
-  setInputValue(taskRepeatDayMode, repeatState.dayMode || "anchor");
+  setInputValue(taskRepeatDayMode, repeatState.dayMode || TASK_REPEAT_DAY_MODE_DEFAULT);
   taskRepeatWeeklySection.classList.toggle("hidden", repeatState.unit !== "week");
   taskRepeatMonthlySection.classList.toggle("hidden", repeatState.unit !== "month");
   taskRepeatYearlySection.classList.toggle("hidden", repeatState.unit !== "year");
@@ -264,7 +265,9 @@ function resolveRepeatInterval(repeat) {
   return Math.max(1, Number(repeat.interval) || 1);
 }
 function resolveDayMode(repeat, base) {
-  return repeat.dayMode === "completion" ? "completion" : base.dayMode;
+  if (repeat.dayMode === "anchor") {return "anchor";}
+  if (repeat.dayMode === "completion") {return "completion";}
+  return base.dayMode;
 }
 function resolveYearlyMonth(repeat, base) {
   const rangeParts = getDateParts(repeat.yearlyRangeEndDate);
@@ -403,7 +406,9 @@ export function buildRepeatFromState() {
     type: "custom",
     unit,
     interval,
-    ...(unit === "day" ? { dayMode: repeatState.dayMode || "anchor" } : {}),
+    ...(unit === "day"
+      ? { dayMode: repeatState.dayMode || TASK_REPEAT_DAY_MODE_DEFAULT }
+      : {}),
     weeklyDays: repeatState.weeklyDays,
     weeklyMode: repeatState.weeklyMode,
     monthlyMode: repeatState.monthlyMode,

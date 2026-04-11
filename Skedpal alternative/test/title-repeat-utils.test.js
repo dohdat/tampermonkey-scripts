@@ -74,6 +74,7 @@ describe("title repeat utils", () => {
     assert.strictEqual(parsed.hasRepeat, true);
     assert.strictEqual(parsed.repeat.unit, "day");
     assert.strictEqual(parsed.repeat.interval, 2);
+    assert.strictEqual(parsed.repeat.dayMode, "completion");
   });
 
   it("parses monthly ranges between days", () => {
@@ -125,6 +126,7 @@ describe("title repeat utils", () => {
     const parsed = parseTitleRepeat("repeat daily", new Date(2026, 0, 6));
     assert.strictEqual(parsed.hasRepeat, true);
     assert.strictEqual(parsed.repeat.unit, "day");
+    assert.strictEqual(parsed.repeat.dayMode, "completion");
   });
 
   it("returns no repeats when nothing matches", () => {

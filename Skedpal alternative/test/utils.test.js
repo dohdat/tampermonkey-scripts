@@ -252,6 +252,7 @@ describe("utils date parsing", () => {
     assert.strictEqual(parsed.title, "Water plants");
     assert.strictEqual(parsed.repeat.unit, "day");
     assert.strictEqual(parsed.repeat.interval, 1);
+    assert.strictEqual(parsed.repeat.dayMode, "completion");
   });
 
   it("extracts weekday repeat lists", () => {

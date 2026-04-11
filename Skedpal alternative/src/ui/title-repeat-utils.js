@@ -1,5 +1,15 @@
 import { parse as chronoParse } from "../../vendor/chrono-node/locales/en/index.js";
-import { FIVE, FOUR, ONE, SIX, THREE, THIRTY_ONE, TWO, ZERO } from "./constants.js";
+import {
+  FIVE,
+  FOUR,
+  ONE,
+  SIX,
+  TASK_REPEAT_DAY_MODE_DEFAULT,
+  THREE,
+  THIRTY_ONE,
+  TWO,
+  ZERO
+} from "./constants.js";
 const TITLE_KEYWORD_CLEANUP =
   /^(from|starting|start|beginning|begin|by|due|until|before|deadline)\b\s*/i;
 const TITLE_KEYWORD_TRAIL_CLEANUP =
@@ -162,7 +172,8 @@ function buildRepeatFromUnit(unit, interval, referenceDate) {
   return {
     ...base,
     unit,
-    interval: Math.max(ONE, Number(interval) || ONE)
+    interval: Math.max(ONE, Number(interval) || ONE),
+    ...(unit === "day" ? { dayMode: TASK_REPEAT_DAY_MODE_DEFAULT } : {})
   };
 }
 

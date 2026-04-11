@@ -1,0 +1,166 @@
+import "fake-indexeddb/auto.js";
+import assert from "assert";
+import { afterEach, beforeEach, describe, it } from "mocha";
+
+import {
+  clearAutoRescheduleAlarm,
+  isAutoRescheduleAlarm,
+  isAutoRescheduleEnabled,
+  scheduleAutoRescheduleAlarm,
+  syncAutoRescheduleAlarm,
+  syncAutoRescheduleAlarmFromSettings
+} from "../src/background/auto-reschedule.js";
+import {
+  AUTO_RESCHEDULE_ALARM_NAME,
+  AUTO_RESCHEDULE_INTERVAL_HOURS_LEGACY
+} from "../src/core/constants.js";
+import { DEFAULT_SETTINGS, getSettings, saveSettings } from "../src/data/db.js";
+
+describe("auto reschedule alarms", () => {
+  const originalChrome = globalThis.chrome;
+
+  beforeEach(async () => {
+    await saveSettings({ ...DEFAULT_SETTINGS });
+  });
+
+  afterEach(() => {
+    globalThis.chrome = originalChrome;
+  });
+
+  it("recognizes the auto reschedule flag", () => {
+    assert.strictEqual(isAutoRescheduleEnabled({ autoRescheduleIntervalHours: 3 }), true);
+    assert.strictEqual(isAutoRescheduleEnabled({ autoReschedule: true }), true);
+    assert.strictEqual(isAutoRescheduleEnabled({ autoRescheduleIntervalHours: 0 }), false);
+    assert.strictEqual(isAutoRescheduleEnabled({}), false);
+  });
+
+  it("schedules a recurring alarm when enabled", () => {
+    let created = null;
+    globalThis.chrome = {
+      alarms: {
+        create(name, info) {
+          created = { name, info };
+        }
+      }
+    };
+
+    const didSchedule = scheduleAutoRescheduleAlarm({ autoRescheduleIntervalHours: 3 }, 1000);
+
+    assert.strictEqual(didSchedule, true);
+    assert.deepStrictEqual(created, {
+      name: AUTO_RESCHEDULE_ALARM_NAME,
+      info: {
+        when: 1000 + (3 * 60 * 60 * 1000),
+        periodInMinutes: 180
+      }
+    });
+  });
+
+  it("clears the recurring alarm when disabled", () => {
+    let clearedName = null;
+    globalThis.chrome = {
+      alarms: {
+        clear(name) {
+          clearedName = name;
+        }
+      }
+    };
+
+    const didClear = clearAutoRescheduleAlarm();
+
+    assert.strictEqual(didClear, true);
+    assert.strictEqual(clearedName, AUTO_RESCHEDULE_ALARM_NAME);
+  });
+
+  it("syncs the alarm state from settings", () => {
+    const calls = [];
+    globalThis.chrome = {
+      alarms: {
+        create(name, info) {
+          calls.push({ type: "create", name, info });
+        },
+        clear(name) {
+          calls.push({ type: "clear", name });
+        }
+      }
+    };
+
+    const enabled = syncAutoRescheduleAlarm({ autoRescheduleIntervalHours: 4 }, 5000);
+    const disabled = syncAutoRescheduleAlarm({ autoRescheduleIntervalHours: 0 }, 5000);
+
+    assert.strictEqual(enabled, true);
+    assert.strictEqual(disabled, false);
+    assert.deepStrictEqual(calls, [
+      {
+        type: "create",
+        name: AUTO_RESCHEDULE_ALARM_NAME,
+        info: {
+          when: 5000 + (4 * 60 * 60 * 1000),
+          periodInMinutes: 240
+        }
+      },
+      {
+        type: "clear",
+        name: AUTO_RESCHEDULE_ALARM_NAME
+      }
+    ]);
+  });
+
+  it("reads persisted settings before syncing", async () => {
+    let created = null;
+    globalThis.chrome = {
+      alarms: {
+        create(name, info) {
+          created = { name, info };
+        },
+        clear() {
+          throw new Error("should not clear");
+        }
+      }
+    };
+    await saveSettings({ autoRescheduleIntervalHours: 5, autoReschedule: true });
+
+    const enabled = await syncAutoRescheduleAlarmFromSettings(2500);
+    const settings = await getSettings();
+
+    assert.strictEqual(enabled, true);
+    assert.strictEqual(settings.autoReschedule, true);
+    assert.strictEqual(settings.autoRescheduleIntervalHours, 5);
+    assert.deepStrictEqual(created, {
+      name: AUTO_RESCHEDULE_ALARM_NAME,
+      info: {
+        when: 2500 + (5 * 60 * 60 * 1000),
+        periodInMinutes: 300
+      }
+    });
+  });
+
+  it("maps legacy enabled settings to the old 2 hour interval", async () => {
+    let created = null;
+    globalThis.chrome = {
+      alarms: {
+        create(name, info) {
+          created = { name, info };
+        }
+      }
+    };
+    await saveSettings({ autoReschedule: true, autoRescheduleIntervalHours: 0 });
+
+    const enabled = await syncAutoRescheduleAlarmFromSettings(4000);
+
+    assert.strictEqual(enabled, true);
+    assert.deepStrictEqual(created, {
+      name: AUTO_RESCHEDULE_ALARM_NAME,
+      info: {
+        when: 4000 + (AUTO_RESCHEDULE_INTERVAL_HOURS_LEGACY * 60 * 60 * 1000),
+        periodInMinutes: AUTO_RESCHEDULE_INTERVAL_HOURS_LEGACY * 60
+      }
+    });
+  });
+
+  it("matches only the auto reschedule alarm name", () => {
+    assert.strictEqual(isAutoRescheduleAlarm({ name: AUTO_RESCHEDULE_ALARM_NAME }), true);
+    assert.strictEqual(isAutoRescheduleAlarm({ name: "different-alarm" }), false);
+    assert.strictEqual(isAutoRescheduleAlarm(null), false);
+  });
+});

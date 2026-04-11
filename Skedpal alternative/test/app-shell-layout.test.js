@@ -73,4 +73,13 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="timemap-timeline-header-track"'));
     assert.ok(markup.includes('data-test-skedpal="timemap-timeline-header-remove-spacer"'));
   });
+
+  it("includes an auto reschedule hours input in the settings row", () => {
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    assert.ok(markup.includes('id="auto-reschedule-hours"'));
+    assert.ok(markup.includes('data-test-skedpal="auto-reschedule-hours-input"'));
+    assert.ok(markup.includes("Auto reschedule every"));
+    assert.ok(!markup.includes('data-test-skedpal="auto-reschedule-tooltip"'));
+  });
 });

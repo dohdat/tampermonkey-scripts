@@ -1,0 +1,45 @@
+import { getSettings } from "../data/db.js";
+import { MINUTES_PER_HOUR, MS_PER_MINUTE } from "../constants.js";
+import { AUTO_RESCHEDULE_ALARM_NAME } from "../core/constants.js";
+import {
+  isAutoRescheduleEnabled,
+  resolveAutoRescheduleIntervalHours
+} from "../core/auto-reschedule.js";
+
+export { isAutoRescheduleEnabled } from "../core/auto-reschedule.js";
+
+export function isAutoRescheduleAlarm(alarm) {
+  return alarm?.name === AUTO_RESCHEDULE_ALARM_NAME;
+}
+
+export function scheduleAutoRescheduleAlarm(settings = {}, now = Date.now()) {
+  const intervalHours = resolveAutoRescheduleIntervalHours(settings);
+  if (intervalHours <= 0) {return false;}
+  const intervalMinutes = intervalHours * MINUTES_PER_HOUR;
+  if (!globalThis.chrome?.alarms?.create) {return false;}
+  chrome.alarms.create(AUTO_RESCHEDULE_ALARM_NAME, {
+    when: now + (intervalMinutes * MS_PER_MINUTE),
+    periodInMinutes: intervalMinutes
+  });
+  return true;
+}
+
+export function clearAutoRescheduleAlarm() {
+  if (!globalThis.chrome?.alarms?.clear) {return false;}
+  chrome.alarms.clear(AUTO_RESCHEDULE_ALARM_NAME);
+  return true;
+}
+
+export function syncAutoRescheduleAlarm(settings = {}, now = Date.now()) {
+  if (!isAutoRescheduleEnabled(settings)) {
+    clearAutoRescheduleAlarm();
+    return false;
+  }
+  scheduleAutoRescheduleAlarm(settings, now);
+  return true;
+}
+
+export async function syncAutoRescheduleAlarmFromSettings(now = Date.now()) {
+  const settings = await getSettings();
+  return syncAutoRescheduleAlarm(settings, now);
+}

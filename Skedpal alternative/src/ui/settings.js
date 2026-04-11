@@ -17,6 +17,15 @@ import {
   SIXTY,
   domRefs
 } from "./constants.js";
+import {
+  AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT,
+  AUTO_RESCHEDULE_INTERVAL_HOURS_MAX
+} from "../core/constants.js";
+import {
+  buildAutoRescheduleSettings,
+  normalizeAutoRescheduleIntervalHours,
+  resolveAutoRescheduleIntervalHours
+} from "../core/auto-reschedule.js";
 import { state } from "./state/page-state.js";
 import { normalizeHorizonDays, debounce } from "./utils.js";
 import { invalidateExternalEventsCache } from "./calendar-external.js";
@@ -41,8 +50,16 @@ const {
   backupTrimBtn,
   backupStatus,
   autoSortNewTasksCheckbox,
+  autoRescheduleHoursInput,
   taskBackgroundModeSelect
 } = domRefs;
+
+function syncBackgroundAutoRescheduleAlarm() {
+  if (!globalThis.chrome?.runtime?.sendMessage) {return;}
+  chrome.runtime.sendMessage({ type: "auto-reschedule-settings-updated" }, () => {
+    void chrome.runtime?.lastError;
+  });
+}
 
 function setBackupStatus(message) {
   if (!backupStatus) {return;}
@@ -92,6 +109,13 @@ function updateHorizonInputValue() {
 function updateAutoSortNewTasksToggle() {
   if (!autoSortNewTasksCheckbox) {return;}
   autoSortNewTasksCheckbox.checked = Boolean(state.settingsCache.autoSortNewTasks);
+}
+
+function updateAutoRescheduleInputValue() {
+  if (!autoRescheduleHoursInput) {return;}
+  autoRescheduleHoursInput.value = String(
+    resolveAutoRescheduleIntervalHours(state.settingsCache)
+  );
 }
 
 function applyCollapsedPreferences(settings) {
@@ -154,8 +178,8 @@ function initHorizonSettings(persistSettings) {
   horizonInput.addEventListener("change", persistSafely);
   return () => {
     horizonInput.removeEventListener("input", debouncedPersist);
-  horizonInput.removeEventListener("change", persistSafely);
-  debouncedPersist.cancel?.();
+    horizonInput.removeEventListener("change", persistSafely);
+    debouncedPersist.cancel?.();
   };
 }
 
@@ -172,6 +196,27 @@ function initAutoSortNewTasksSetting(persistSettingsSafely) {
   autoSortNewTasksCheckbox.addEventListener("change", handleChange);
   return () => {
     autoSortNewTasksCheckbox.removeEventListener("change", handleChange);
+  };
+}
+
+function initAutoRescheduleSetting(persistSettings) {
+  if (!autoRescheduleHoursInput) {return () => {};}
+  autoRescheduleHoursInput.min = String(AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT);
+  autoRescheduleHoursInput.max = String(AUTO_RESCHEDULE_INTERVAL_HOURS_MAX);
+  updateAutoRescheduleInputValue();
+  async function handleChange() {
+    const intervalHours = normalizeAutoRescheduleIntervalHours(autoRescheduleHoursInput.value);
+    autoRescheduleHoursInput.value = String(intervalHours);
+    try {
+      await persistSettings(buildAutoRescheduleSettings(intervalHours));
+      syncBackgroundAutoRescheduleAlarm();
+    } catch (error) {
+      console.warn("Failed to save auto-reschedule preference.", error);
+    }
+  }
+  autoRescheduleHoursInput.addEventListener("change", handleChange);
+  return () => {
+    autoRescheduleHoursInput.removeEventListener("change", handleChange);
   };
 }
 
@@ -294,7 +339,9 @@ async function applyBackupSnapshot(latest) {
   applyCollapsedPreferences(state.settingsCache);
   updateHorizonInputValue();
   updateAutoSortNewTasksToggle();
+  updateAutoRescheduleInputValue();
   updateCalendarStatusFromSettings();
+  syncBackgroundAutoRescheduleAlarm();
   invalidateExternalEventsCache();
   await loadTasks();
   await loadTaskTemplates();
@@ -472,6 +519,7 @@ export async function initSettings(prefetchedSettings) {
   }
   cleanupFns.push(initHorizonSettings(persistSettings));
   cleanupFns.push(initAutoSortNewTasksSetting(persistSettingsSafely));
+  cleanupFns.push(initAutoRescheduleSetting(persistSettings));
   cleanupFns.push(initTaskBackgroundSetting(persistSettingsSafely));
   cleanupFns.push(initTimeMapSectionToggle());
   cleanupFns.push(initGoogleCalendarSettings(persistSettingsSafely));

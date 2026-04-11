@@ -33,13 +33,20 @@ import {
   clearCachedAuthTokens
 } from "./google-calendar.js";
 import {
-  getCalendarSyncTargets,
   initCalendarSyncAlarms,
   resumeCalendarSyncJob,
   startCalendarSyncJob
 } from "./calendar-sync.js";
 import { buildCreateTaskUrl } from "./context-menu.js";
 import { buildSequentialSingleDeferredIds } from "./deferred-utils.js";
+import {
+  createAlarmHandler,
+  getCalendarSyncIdSet,
+  getCalendarTaskIdSet,
+  initializeBackgroundState,
+  syncAutoRescheduleAlarmFromSettings
+} from "./background-lifecycle.js";
+import { createSerializedAsyncRunner } from "./serialized-runner.js";
 import {
   getPrunableCompletedTaskIds,
   pruneSettingsCollapsedTasks,
@@ -325,24 +332,6 @@ function runBackgroundPrune() {
     });
 }
 
-function getCalendarTaskIdSet(settings) {
-  const ids = new Set();
-  const map = settings?.googleCalendarTaskSettings;
-  if (!map || typeof map !== "object") {
-    return ids;
-  }
-  Object.entries(map).forEach(([calendarId, entry]) => {
-    if (calendarId && entry?.treatAsTasks) {
-      ids.add(calendarId);
-    }
-  });
-  return ids;
-}
-
-function getCalendarSyncIdSet(settings) {
-  return new Set(getCalendarSyncTargets(settings).map((entry) => entry.calendarId));
-}
-
 async function runReschedule() {
   const now = new Date();
   let [tasks, timeMaps, settings] = await Promise.all([
@@ -424,10 +413,18 @@ async function runReschedule() {
     placements: scheduled.length
   };
 }
+const runRescheduleOnce = createSerializedAsyncRunner(runReschedule);
 
 function handleRescheduleMessage(_message, sendResponse) {
-  runReschedule()
+  runRescheduleOnce()
     .then((result) => sendResponse({ ok: true, ...result }))
+    .catch((error) => sendResponse({ ok: false, error: error.message }));
+  return true;
+}
+
+function handleAutoRescheduleSettingsUpdatedMessage(_message, sendResponse) {
+  syncAutoRescheduleAlarmFromSettings()
+    .then((enabled) => sendResponse({ ok: true, enabled }))
     .catch((error) => sendResponse({ ok: false, error: error.message }));
   return true;
 }
@@ -545,34 +542,27 @@ const MESSAGE_HANDLERS = {
   "calendar-update-event": handleCalendarUpdateMessage,
   "calendar-create-event": handleCalendarCreateMessage,
   "calendar-disconnect": handleCalendarDisconnectMessage,
+  "auto-reschedule-settings-updated": handleAutoRescheduleSettingsUpdatedMessage,
   ping: handlePingMessage
 };
 
 function handleRuntimeMessage(message, sendResponse) {
   const handler = message?.type ? MESSAGE_HANDLERS[message.type] : null;
-  if (!handler) {return false;}
-  return handler(message, sendResponse);
+  return handler ? handler(message, sendResponse) : false;
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   return handleRuntimeMessage(message, sendResponse);
 });
+const handleRuntimeInstalled = () =>
+  initializeBackgroundState({ ensureContextMenu, runBackgroundPrune, resumeCalendarSyncJob });
+const handleRuntimeStartup = () =>
+  initializeBackgroundState({ ensureContextMenu, runBackgroundPrune, resumeCalendarSyncJob });
+const handleAlarm = createAlarmHandler(runRescheduleOnce);
 
-chrome.runtime.onInstalled.addListener(() => {
-  ensureContextMenu();
-  runBackgroundPrune();
-  resumeCalendarSyncJob().catch((error) => {
-    console.warn("Failed to resume calendar sync.", error);
-  });
-});
-
-chrome.runtime.onStartup.addListener(() => {
-  ensureContextMenu();
-  runBackgroundPrune();
-  resumeCalendarSyncJob().catch((error) => {
-    console.warn("Failed to resume calendar sync.", error);
-  });
-});
+chrome.runtime.onInstalled.addListener(handleRuntimeInstalled);
+chrome.runtime.onStartup.addListener(handleRuntimeStartup);
+chrome.alarms?.onAlarm?.addListener(handleAlarm);
 
 function getTabTitle(tabId) {
   return new Promise((resolve) => {

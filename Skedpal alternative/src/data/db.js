@@ -4,6 +4,10 @@ import {
   DB_VERSION,
   DEFAULT_SCHEDULING_HORIZON_DAYS
 } from "../constants.js";
+import {
+  AUTO_RESCHEDULE_DEFAULT,
+  AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT
+} from "../core/constants.js";
 const DEFAULT_SECTIONS = [
   { id: "section-work-default", name: "Work" },
   { id: "section-personal-default", name: "Personal" }
@@ -12,6 +16,8 @@ const DEFAULT_SETTINGS = {
   schedulingHorizonDays: DEFAULT_SCHEDULING_HORIZON_DAYS,
   defaultTimeMapId: null,
   autoSortNewTasks: AUTO_SORT_NEW_TASKS_DEFAULT,
+  autoReschedule: AUTO_RESCHEDULE_DEFAULT,
+  autoRescheduleIntervalHours: AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT,
   googleCalendarIds: [],
   defaultGoogleCalendarId: "",
   googleCalendarTaskSettings: {},

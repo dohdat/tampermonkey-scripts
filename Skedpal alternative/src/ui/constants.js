@@ -339,6 +339,7 @@ export const domRefs = {
     : null,
   horizonInput: document.getElementById("horizon"),
   autoSortNewTasksCheckbox: document.getElementById("auto-sort-new-tasks"),
+  autoRescheduleHoursInput: document.getElementById("auto-reschedule-hours"),
   notificationBanner: document.getElementById("notification-banner"),
   notificationMessage: document.getElementById("notification-message"),
   notificationZoomButton: document.getElementById("notification-zoom"),

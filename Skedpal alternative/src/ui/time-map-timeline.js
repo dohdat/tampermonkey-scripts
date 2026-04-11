@@ -2,7 +2,9 @@ import {
   HOURS_PER_DAY,
   MINUTES_PER_HOUR,
   ONE_HUNDRED,
+  TIME_MAP_COMPACT_LABEL_THRESHOLD_PERCENT,
   TWO,
+  TIME_MAP_HANDLE_ICON_SVG,
   ZERO,
   TIME_MAP_DEFAULT_END,
   TIME_MAP_DEFAULT_START,
@@ -46,6 +48,15 @@ function buildTimeRangeLabel(startMinutes, endMinutes) {
   return `${minutesToTimeString(startMinutes)} - ${minutesToTimeString(endMinutes)}`;
 }
 
+function buildCompactTimeLabel(minutes) {
+  const value = minutesToTimeString(minutes);
+  return value.endsWith(":00") ? value.slice(0, TWO) : value;
+}
+
+function buildCompactTimeRangeLabel(startMinutes, endMinutes) {
+  return `${buildCompactTimeLabel(startMinutes)}-${buildCompactTimeLabel(endMinutes)}`;
+}
+
 export function syncTimeMapTimelineHeader() {
   const header = document.getElementById("timemap-timeline-header");
   if (!header) {return;}
@@ -67,13 +78,18 @@ function syncTimeBlockPosition(block) {
   const duration = Math.max(endMinutes - startMinutes, TIME_MAP_MINUTE_STEP);
   const left = (startMinutes / TIME_MAP_MINUTES_IN_DAY) * ONE_HUNDRED;
   const width = (duration / TIME_MAP_MINUTES_IN_DAY) * ONE_HUNDRED;
+  const isCompact = width < TIME_MAP_COMPACT_LABEL_THRESHOLD_PERCENT;
+  const fullLabel = buildTimeRangeLabel(startMinutes, endMinutes);
   block.style.left = `${left}%`;
   block.style.width = `${width}%`;
+  block.dataset.blockCompact = String(isCompact);
   const label = block.querySelector("[data-block-label]");
   if (label) {
-    label.textContent = buildTimeRangeLabel(startMinutes, endMinutes);
+    label.textContent = isCompact
+      ? buildCompactTimeRangeLabel(startMinutes, endMinutes)
+      : fullLabel;
   }
-  block.title = buildTimeRangeLabel(startMinutes, endMinutes);
+  block.title = fullLabel;
 }
 
 export function setTimeBlockMinutes(block, startMinutes, endMinutes) {
@@ -101,30 +117,21 @@ export function createTimeBlock(day, block = { startTime: TIME_MAP_DEFAULT_START
   startHandle.className = "timemap-block-handle timemap-block-handle--start";
   startHandle.setAttribute("data-timeline-handle", "start");
   startHandle.setAttribute("data-test-skedpal", "timemap-block-handle-start");
+  startHandle.innerHTML = TIME_MAP_HANDLE_ICON_SVG;
 
   const endHandle = document.createElement("span");
   endHandle.className = "timemap-block-handle timemap-block-handle--end";
   endHandle.setAttribute("data-timeline-handle", "end");
   endHandle.setAttribute("data-test-skedpal", "timemap-block-handle-end");
+  endHandle.innerHTML = TIME_MAP_HANDLE_ICON_SVG;
 
   const label = document.createElement("span");
   label.className = "timemap-block-label";
   label.setAttribute("data-block-label", "true");
   label.setAttribute("data-test-skedpal", "timemap-block-label");
 
-  const removeBtn = buildIconButton({
-    label: "Remove time range",
-    iconSvg: removeIconSvg,
-    className: "timemap-block-remove",
-    dataset: { blockRemove: "true" },
-    testId: "timemap-block-remove",
-    iconTestId: "timemap-block-remove-icon",
-    labelTestId: "timemap-block-remove-label"
-  });
-
   wrapper.appendChild(startHandle);
   wrapper.appendChild(label);
-  wrapper.appendChild(removeBtn);
   wrapper.appendChild(endHandle);
   setTimeBlockMinutes(wrapper, startMinutes, endMinutes);
   return wrapper;
@@ -142,7 +149,17 @@ export function createTimelineRow(
   timeline.dataset.timeline = day;
   timeline.setAttribute("data-test-skedpal", "timemap-timeline");
   timeline.appendChild(createTimeBlock(day, block));
+  const removeBtn = buildIconButton({
+    label: "Remove time range",
+    iconSvg: removeIconSvg,
+    className: "timemap-block-remove",
+    dataset: { blockRemove: "true" },
+    testId: "timemap-block-remove",
+    iconTestId: "timemap-block-remove-icon",
+    labelTestId: "timemap-block-remove-label"
+  });
   timelineRow.appendChild(timeline);
+  timelineRow.appendChild(removeBtn);
   return timelineRow;
 }
 

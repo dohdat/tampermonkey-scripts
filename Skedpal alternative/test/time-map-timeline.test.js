@@ -139,15 +139,35 @@ describe("time map timeline helpers", () => {
 
   it("creates timeline blocks with minutes metadata", () => {
     installDomStubs();
-    const block = createTimeBlock(1, { startTime: "09:00", endTime: "12:00" });
+    const block = createTimeBlock(1, { startTime: "09:00", endTime: "14:00" });
     assert.strictEqual(block.dataset.block, 1);
     assert.strictEqual(block.dataset.startMinute, "540");
-    assert.strictEqual(block.dataset.endMinute, "720");
+    assert.strictEqual(block.dataset.endMinute, "840");
+    assert.strictEqual(block.dataset.blockCompact, "false");
     const label = block.querySelector("[data-block-label]");
-    const removeBtn = block.children.find((child) => child?.dataset?.blockRemove === "true");
     assert.ok(label.textContent.includes("09:00"));
-    assert.strictEqual(removeBtn.title, "Remove time range");
-    assert.ok(removeBtn.children[0].innerHTML.includes("<svg"));
+    assert.strictEqual(
+      block.children.some((child) => child?.dataset?.blockRemove === "true"),
+      false
+    );
+  });
+
+  it("uses a compact label for short timeline windows", () => {
+    installDomStubs();
+    const block = createTimeBlock(1, { startTime: "20:00", endTime: "22:00" });
+    const label = block.querySelector("[data-block-label]");
+    assert.strictEqual(block.dataset.blockCompact, "true");
+    assert.strictEqual(label.textContent, "20-22");
+    assert.strictEqual(block.title, "20:00 - 22:00");
+  });
+
+  it("keeps minute precision in compact labels when needed", () => {
+    installDomStubs();
+    const block = createTimeBlock(1, { startTime: "20:30", endTime: "22:15" });
+    const label = block.querySelector("[data-block-label]");
+    assert.strictEqual(block.dataset.blockCompact, "true");
+    assert.strictEqual(label.textContent, "20:30-22:15");
+    assert.strictEqual(block.title, "20:30 - 22:15");
   });
 
   it("builds timelines with default blocks", () => {
@@ -155,10 +175,11 @@ describe("time map timeline helpers", () => {
     const timelineStack = createTimeline(1, []);
     assert.strictEqual(timelineStack.children.length, 1);
     const timelineRow = timelineStack.children[0];
-    assert.strictEqual(timelineRow.children.length, 1);
+    assert.strictEqual(timelineRow.children.length, 2);
     const timeline = timelineRow.children[0];
     assert.strictEqual(timeline.dataset.timeline, 1);
     assert.strictEqual(timeline.children.length, 1);
+    assert.strictEqual(timelineRow.children[1].dataset.blockRemove, "true");
   });
 
   it("creates a dedicated row per time range", () => {
@@ -170,8 +191,9 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(timelineStack.children.length, 2);
 
     const extraRow = createTimelineRow(1, { startTime: "16:00", endTime: "17:00" });
-    assert.strictEqual(extraRow.children.length, 1);
+    assert.strictEqual(extraRow.children.length, 2);
     assert.strictEqual(extraRow.children[0].children.length, 1);
+    assert.strictEqual(extraRow.children[1].title, "Remove time range");
   });
 
   it("syncs timeline headers when present or missing", () => {

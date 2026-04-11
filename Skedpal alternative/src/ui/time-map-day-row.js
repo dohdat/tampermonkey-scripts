@@ -1,87 +1,87 @@
-import { dayOptions, duplicateIconSvg, removeIconSvg } from "./constants.js";
+import { dayOptions, duplicateIconSvg, plusIconSvg } from "./constants.js";
 import { createTimeline } from "./time-map-timeline.js";
 
-function createCompactActionButton({
-  actionName,
-  label,
-  iconSvg,
-  hoverClassName
-}) {
+function createInlineActionButton({ actionName, label, iconSvg, testId }) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = `title-icon-btn border-slate-700 bg-slate-900/70 text-slate-300 ${hoverClassName}`;
+  button.className = "timemap-day-inline-action";
   button.title = label;
   button.setAttribute("aria-label", label);
-  button.setAttribute("data-test-skedpal", `timemap-day-${actionName}`);
+  button.setAttribute("data-test-skedpal", testId || `timemap-day-${actionName}`);
   button.setAttribute(`data-day-${actionName}`, "true");
 
   const icon = document.createElement("span");
-  icon.className = "pointer-events-none";
+  icon.className = "pointer-events-none timemap-day-inline-action__icon";
   icon.setAttribute("data-test-skedpal", `timemap-day-${actionName}-icon`);
   icon.innerHTML = iconSvg;
 
-  const srOnlyLabel = document.createElement("span");
-  srOnlyLabel.className = "sr-only";
-  srOnlyLabel.textContent = label;
-  srOnlyLabel.setAttribute("data-test-skedpal", `timemap-day-${actionName}-label`);
+  const text = document.createElement("span");
+  text.textContent = label;
+  text.setAttribute("data-test-skedpal", `timemap-day-${actionName}-label`);
 
   button.appendChild(icon);
-  button.appendChild(srOnlyLabel);
+  button.appendChild(text);
   return button;
 }
 
-function createDayHeader(day) {
-  const header = document.createElement("div");
-  header.className = "flex items-center justify-between gap-2";
-  header.setAttribute("data-test-skedpal", "timemap-day-header");
+function createDayLabel(day) {
   const label = document.createElement("span");
-  label.className = "text-sm font-semibold text-slate-100";
+  label.className = "timemap-day-label";
   label.textContent = dayOptions.find((opt) => opt.value === Number(day))?.label || String(day);
   label.setAttribute("data-test-skedpal", "timemap-day-label");
-  const actionGroup = document.createElement("div");
-  actionGroup.className = "flex items-center gap-1.5";
-  actionGroup.setAttribute("data-test-skedpal", "timemap-day-actions");
-  const duplicateDayBtn = createCompactActionButton({
-    actionName: "duplicate",
-    label: "Duplicate time ranges to all days",
-    iconSvg: duplicateIconSvg,
-    hoverClassName: "hover:border-lime-400 hover:text-lime-200"
-  });
-  const removeDayBtn = createCompactActionButton({
-    actionName: "remove",
-    label: "Remove day",
-    iconSvg: removeIconSvg,
-    hoverClassName: "hover:border-orange-400 hover:text-orange-300"
-  });
-  actionGroup.appendChild(duplicateDayBtn);
-  actionGroup.appendChild(removeDayBtn);
-  header.appendChild(label);
-  header.appendChild(actionGroup);
-  return header;
+  return label;
 }
 
-function createAddBlockButton(day) {
-  const addBlockBtn = document.createElement("button");
-  addBlockBtn.type = "button";
-  addBlockBtn.textContent = "Add time range";
-  addBlockBtn.className =
-    "mt-2 w-fit rounded-lg border-slate-700 px-3 py-1 text-xs font-semibold text-slate-200 hover:border-lime-400";
-  addBlockBtn.setAttribute("data-test-skedpal", "timemap-block-add");
+function createDayActions(day) {
+  const actions = document.createElement("div");
+  actions.className = "timemap-day-footer";
+  actions.setAttribute("data-test-skedpal", "timemap-day-actions");
+
+  const addBlockBtn = createInlineActionButton({
+    actionName: "block-add",
+    label: "Add time range",
+    iconSvg: plusIconSvg,
+    testId: "timemap-block-add"
+  });
   addBlockBtn.dataset.day = String(day);
   addBlockBtn.setAttribute("data-block-add", "true");
-  return addBlockBtn;
+
+  const duplicateDayBtn = createInlineActionButton({
+    actionName: "duplicate",
+    label: "Duplicate to all",
+    iconSvg: duplicateIconSvg
+  });
+
+  actions.appendChild(addBlockBtn);
+  actions.appendChild(duplicateDayBtn);
+  return actions;
+}
+
+function createDayBody(day, blocks) {
+  const body = document.createElement("div");
+  body.className = "timemap-day-body";
+  body.setAttribute("data-test-skedpal", "timemap-day-body");
+  body.appendChild(createTimeline(day, blocks));
+  body.appendChild(createDayActions(day));
+  return body;
+}
+
+function createDayLayout(day, blocks) {
+  const layout = document.createElement("div");
+  layout.className = "timemap-day-layout";
+  layout.setAttribute("data-test-skedpal", "timemap-day-header");
+  const label = createDayLabel(day);
+  const body = createDayBody(day, blocks);
+  layout.appendChild(label);
+  layout.appendChild(body);
+  return layout;
 }
 
 export function createTimeMapDayRow(day, blocks = []) {
   const row = document.createElement("div");
   row.dataset.dayRow = String(day);
-  row.className = "rounded-xl border-slate-700 bg-slate-900/60 p-3";
+  row.className = "timemap-day-row";
   row.setAttribute("data-test-skedpal", "timemap-day-row");
-  const header = createDayHeader(day);
-  const timeline = createTimeline(day, blocks);
-  const addBlockBtn = createAddBlockButton(day);
-  row.appendChild(header);
-  row.appendChild(timeline);
-  row.appendChild(addBlockBtn);
+  row.appendChild(createDayLayout(day, blocks));
   return row;
 }

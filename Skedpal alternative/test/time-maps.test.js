@@ -719,8 +719,6 @@ describe("time maps", () => {
     const addBlockBtn = new FakeElement("button");
     addBlockBtn.dataset.day = "1";
     addBlockBtn.closestResult = { "[data-day-row]": dayRow, "[data-block-add]": addBlockBtn };
-    const removeDayBtn = new FakeElement("button");
-    removeDayBtn.closestResult = { "[data-day-remove]": removeDayBtn, "[data-day-row]": dayRow };
     const duplicateDayBtn = new FakeElement("button");
     duplicateDayBtn.closestResult = {
       "[data-day-duplicate]": duplicateDayBtn,
@@ -729,7 +727,11 @@ describe("time maps", () => {
     const block = new FakeElement("div");
     block.dataset.block = "1";
     const removeBlockBtn = new FakeElement("button");
-    removeBlockBtn.closestResult = { "[data-block]": block, "[data-block-remove]": removeBlockBtn };
+    removeBlockBtn.closestResult = {
+      "[data-block]": block,
+      "[data-block-remove]": removeBlockBtn,
+      "[data-day-row]": dayRow
+    };
     timeline.appendChild(block);
 
     const cleanup = initTimeMapFormInteractions();
@@ -738,7 +740,6 @@ describe("time maps", () => {
     assert.strictEqual(timelineStack.children.length, 2);
     dayRows._handlers.click({ target: removeBlockBtn });
     dayRows._handlers.click({ target: duplicateDayBtn });
-    dayRows._handlers.click({ target: removeDayBtn });
     colorAutoAssign._handlers.click();
     cleanup();
   });
@@ -782,15 +783,12 @@ describe("time maps", () => {
       "[data-block-add]": addBlockNoTimeline,
       "[data-day-row]": { querySelector: () => null }
     };
-    const removeDayBtn = new FakeElement("button");
-    removeDayBtn.closestResult = { "[data-day-remove]": removeDayBtn };
     const removeBlockBtn = new FakeElement("button");
     removeBlockBtn.closestResult = { "[data-block-remove]": removeBlockBtn };
 
     const cleanup = initTimeMapFormInteractions();
     dayRows._handlers.click({ target: addBlockBtn });
     dayRows._handlers.click({ target: addBlockNoTimeline });
-    dayRows._handlers.click({ target: removeDayBtn });
     dayRows._handlers.click({ target: removeBlockBtn });
     addTimeMapDay(99);
     cleanup();
@@ -863,7 +861,8 @@ describe("time maps", () => {
     const removeBlockBtn = new FakeElement("button");
     removeBlockBtn.closestResult = {
       "[data-block]": block,
-      "[data-block-remove]": removeBlockBtn
+      "[data-block-remove]": removeBlockBtn,
+      "[data-day-row]": dayRow
     };
 
     timeline.appendChild(block);
@@ -875,7 +874,7 @@ describe("time maps", () => {
     const cleanup = initTimeMapFormInteractions();
     dayRows._handlers.click({ target: removeBlockBtn });
 
-    assert.strictEqual(timelineStack.children.length, 0);
+    assert.strictEqual(dayRows.children.length, 0);
 
     cleanup();
   });

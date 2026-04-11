@@ -16,8 +16,8 @@ import { appendExternalCalendarOptions, getExternalCalendarOptionNodes } from ".
 import { buildTimeMapOptionLabel, buildTimeMapOptionSection } from "./time-map-option-groups.js";
 import { setDisclosureButtonState } from "./task-templates-utils.js";
 import { buildDefaultTimeMapRules, getDuplicatedRulesForAllDays, getTimeMapDayRowsList, sortTimeMapDayRows, syncTimeMapDaySelectOptions } from "./time-map-day-utils.js";
+import { appendTimeMapBlockRow, removeTimeMapBlockRow } from "./time-map-row-actions.js";
 import {
-  createTimelineRow,
   minutesToTimeString,
   normalizeTimeRange,
   setupTimeMapTimelineInteractions,
@@ -57,31 +57,12 @@ function assignAutoUnusedTimeMapColor(seed = uuid()) {
 function handleTimeMapColorAutoAssignClick() {
   assignAutoUnusedTimeMapColor();
 }
-function handleRemoveDayClick(trigger) {
-  const row = trigger?.closest?.("[data-day-row]");
-  if (!row) {return;}
-  row.remove();
-  syncTimeMapDaySelectOptions(getTimeMapDaySelect(), getTimeMapDayRows());
-}
+
 function handleRemoveBlockClick(trigger) {
-  const blockRow = trigger?.closest?.("[data-block]");
-  if (!blockRow) {return;}
-  const timeline = blockRow.parentNode || blockRow.parentElement || null;
-  const timelineRow = timeline?.parentNode || timeline?.parentElement || null;
-  blockRow.remove();
-  if ((timeline?.children || []).length === 0) {
-    timelineRow?.remove?.();
-  }
+  removeTimeMapBlockRow(trigger, getTimeMapDaySelect, getTimeMapDayRows, syncTimeMapDaySelectOptions);
 }
 function handleAddBlockClick(trigger) {
-  const btn = trigger;
-  const day = btn?.dataset?.day;
-  if (!day) {return;}
-  const row = btn.closest?.("[data-day-row]");
-  const timelineStack = row?.querySelector?.(`[data-timeline-stack="${day}"]`);
-  if (!timelineStack) {return;}
-  timelineStack.appendChild(createTimelineRow(day));
-  row.appendChild(btn);
+  appendTimeMapBlockRow(trigger);
 }
 function handleTimeMapDayAddClick() {
   const timeMapDaySelect = getTimeMapDaySelect();
@@ -113,11 +94,6 @@ function handleTimeMapDayRowsClick(event) {
   if (duplicateDayBtn) {
     const dayRow = duplicateDayBtn.closest?.("[data-day-row]");
     duplicateTimeMapDayRangesAcrossAllDays(dayRow);
-    return;
-  }
-  const removeDayBtn = target.closest?.("[data-day-remove]");
-  if (removeDayBtn) {
-    handleRemoveDayClick(removeDayBtn);
     return;
   }
   const addBlockBtn = target.closest?.("[data-block-add]");

@@ -293,6 +293,89 @@ describe("tasks render helpers", () => {
       });
 
       assert.strictEqual(unscheduled.has("fold"), false);
+      assert.strictEqual(unscheduled.has("wash"), false);
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
+  it("does not mark a completed earlier sequential-single repeat child as unscheduled", async () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate(2026, 3, 11, 12, 0, 0, 0);
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const { buildFirstOccurrenceUnscheduledMap } =
+        await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=5");
+
+      const tasks = [
+        {
+          id: "parent",
+          title: "Washing clothes tasks",
+          subtaskScheduleMode: "sequential-single",
+          repeatAnchor: new Date(2026, 3, 11, 8, 0, 0, 0),
+          completedOccurrences: [],
+          repeat: {
+            type: "custom",
+            unit: "day",
+            interval: 7,
+            dayMode: "completion"
+          }
+        },
+        {
+          id: "wash",
+          title: "Wash & dry clothes",
+          subtaskParentId: "parent",
+          order: 1,
+          repeatAnchor: new Date(2026, 3, 11, 8, 0, 0, 0),
+          completedOccurrences: ["2026-04-11"],
+          repeat: {
+            type: "custom",
+            unit: "day",
+            interval: 7,
+            dayMode: "completion"
+          },
+          scheduledInstances: []
+        },
+        {
+          id: "fold",
+          title: "Fold clothes",
+          subtaskParentId: "parent",
+          order: 2,
+          repeatAnchor: new Date(2026, 3, 11, 8, 0, 0, 0),
+          completedOccurrences: [],
+          repeat: {
+            type: "custom",
+            unit: "day",
+            interval: 7,
+            dayMode: "completion"
+          },
+          scheduledInstances: [
+            {
+              start: new Date(2026, 3, 11, 18, 15, 0, 0).toISOString(),
+              end: new Date(2026, 3, 11, 18, 45, 0, 0).toISOString(),
+              occurrenceId: "fold-2026-04-11"
+            }
+          ]
+        }
+      ];
+
+      const unscheduled = buildFirstOccurrenceUnscheduledMap(tasks, {
+        schedulingHorizonDays: 14
+      });
+
+      assert.strictEqual(unscheduled.has("wash"), false);
+      assert.strictEqual(unscheduled.has("fold"), false);
     } finally {
       global.Date = OriginalDate;
     }

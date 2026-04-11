@@ -865,6 +865,68 @@ describe("report", () => {
     assert.strictEqual(rows[0].id, "child-1");
   });
 
+  it("excludes completed earlier sequential-single repeat children from report rows", () => {
+    const now = new Date(2026, 3, 11, 12, 0, 0, 0);
+    const rows = getMissedTaskRows(
+      [
+        {
+          id: "parent",
+          title: "Washing clothes tasks",
+          subtaskScheduleMode: "sequential-single",
+          repeatAnchor: new Date(2026, 3, 11, 8, 0, 0, 0),
+          repeat: {
+            type: "custom",
+            unit: "day",
+            interval: 7,
+            dayMode: "completion"
+          }
+        },
+        {
+          id: "wash",
+          title: "Wash & dry clothes",
+          subtaskParentId: "parent",
+          order: 1,
+          scheduleStatus: "scheduled",
+          repeatAnchor: new Date(2026, 3, 11, 8, 0, 0, 0),
+          completedOccurrences: ["2026-04-11"],
+          repeat: {
+            type: "custom",
+            unit: "day",
+            interval: 7,
+            dayMode: "completion"
+          },
+          scheduledInstances: []
+        },
+        {
+          id: "fold",
+          title: "Fold clothes",
+          subtaskParentId: "parent",
+          order: 2,
+          scheduleStatus: "scheduled",
+          repeatAnchor: new Date(2026, 3, 11, 8, 0, 0, 0),
+          completedOccurrences: [],
+          repeat: {
+            type: "custom",
+            unit: "day",
+            interval: 7,
+            dayMode: "completion"
+          },
+          scheduledInstances: [
+            {
+              start: new Date(2026, 3, 11, 18, 15, 0, 0).toISOString(),
+              end: new Date(2026, 3, 11, 18, 45, 0, 0).toISOString(),
+              occurrenceId: "fold-2026-04-11"
+            }
+          ]
+        }
+      ],
+      {},
+      now
+    );
+
+    assert.deepStrictEqual(rows, []);
+  });
+
   it("uses fallback labels for unknown section/subsection ids", () => {
     const rows = getMissedTaskRows(
       [

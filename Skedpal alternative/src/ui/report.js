@@ -10,7 +10,6 @@ import {
   TEN,
   TWO,
   deferIconSvg,
-  SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE,
   TASK_REPEAT_NONE,
   TASK_STATUS_IGNORED,
   TASK_STATUS_UNSCHEDULED,
@@ -43,6 +42,10 @@ import {
   startOfDay,
   sumIntervalsMinutes
 } from "./report-timemap-helpers.js";
+import {
+  buildSequentialSingleNextChildMap,
+  isSequentialSingleBlocked
+} from "./report-sequential.js";
 export { getUniqueAvailabilityMinutes };
 let reportRenderToken = 0;
 
@@ -85,46 +88,6 @@ function getMissedRate(row) {
     return row.missedLastRun / row.expectedCount;
   }
   return row.missedCount > 0 ? 1 : 0;
-}
-
-function buildSequentialSingleNextChildMap(tasks) {
-  const byParent = (tasks || []).reduce((map, task, index) => {
-    if (!task?.subtaskParentId) {return map;}
-    if (!map.has(task.subtaskParentId)) {map.set(task.subtaskParentId, []);}
-    map.get(task.subtaskParentId).push({
-      id: task.id,
-      order: Number(task.order),
-      completed: Boolean(task.completed),
-      index
-    });
-    return map;
-  }, new Map());
-  const parentModeById = (tasks || []).reduce((map, task) => {
-    if (!task?.id) {return map;}
-    map.set(task.id, task.subtaskScheduleMode || "");
-    return map;
-  }, new Map());
-  const nextChildByParent = new Map();
-  byParent.forEach((children, parentId) => {
-    if (parentModeById.get(parentId) !== SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE) {return;}
-    const active = children.filter((child) => !child.completed);
-    if (!active.length) {return;}
-    active.sort((a, b) => {
-      const aOrder = Number.isFinite(a.order) ? a.order : Number.MAX_SAFE_INTEGER;
-      const bOrder = Number.isFinite(b.order) ? b.order : Number.MAX_SAFE_INTEGER;
-      if (aOrder !== bOrder) {return aOrder - bOrder;}
-      return a.index - b.index;
-    });
-    nextChildByParent.set(parentId, active[0].id);
-  });
-  return nextChildByParent;
-}
-
-function isSequentialSingleBlocked(task, nextChildByParent) {
-  if (!task.subtaskParentId) {return false;}
-  if (!nextChildByParent?.has(task.subtaskParentId)) {return false;}
-  const nextChildId = nextChildByParent.get(task.subtaskParentId);
-  return Boolean(nextChildId && nextChildId !== task.id);
 }
 
 function shouldIncludeMissedByStatus(task) {
@@ -350,7 +313,7 @@ export function getMissedTaskRows(
   const parentIds = new Set(
     tasksWithMetrics.filter((task) => task.subtaskParentId).map((task) => task.subtaskParentId)
   );
-  const nextChildByParent = buildSequentialSingleNextChildMap(tasksWithMetrics);
+  const nextChildByParent = buildSequentialSingleNextChildMap(tasksWithMetrics, now);
   return tasksWithMetrics
     .filter((task) => shouldIncludeMissedTask(task, parentIds, nextChildByParent, now))
     .map((task) => {

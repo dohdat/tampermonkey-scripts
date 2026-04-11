@@ -6,6 +6,10 @@ import { getLocalDateKey } from "../../core/scheduler/date-utils.js";
 import { TASK_REPEAT_NONE, UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS } from "../constants.js";
 import { isOccurrenceWithinHorizon } from "./occurrence-horizon.js";
 import { findScheduledOccurrenceMatches } from "./occurrence-instance-matches.js";
+import {
+  buildSequentialSingleNextChildMap,
+  isSequentialSingleBlocked
+} from "../report-sequential.js";
 
 export function buildParentMap(tasks) {
   return tasks.reduce((map, task) => {
@@ -209,9 +213,11 @@ export function buildFirstOccurrenceUnscheduledMap(tasks, settings, now = new Da
   const childrenByParent = buildChildrenByParent(tasks);
   const indexById = buildTaskIndexMap(tasks);
   const firstEntryById = buildFirstOccurrenceEntryMap(tasks, now, occurrenceHorizonEnd);
+  const nextChildByParent = buildSequentialSingleNextChildMap(tasks, now);
   const unscheduledById = new Map();
   tasks.forEach((task) => {
     if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return;}
+    if (isSequentialSingleBlocked(task, nextChildByParent)) {return;}
     const occurrences = getUpcomingOccurrences(
       task,
       now,

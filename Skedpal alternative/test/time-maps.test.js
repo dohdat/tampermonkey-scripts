@@ -619,6 +619,7 @@ describe("time maps", () => {
     const dayRows = elements.get("timemap-day-rows");
     const sectionContent = elements.get("timemap-section-content");
     const sectionToggle = elements.get("timemap-section-toggle");
+    toggle.title = "New TimeMap";
     modal.classList.add("hidden");
     formWrap.classList.add("hidden");
     sectionContent.classList.add("hidden");
@@ -628,15 +629,15 @@ describe("time maps", () => {
     assert.strictEqual(modal.attributes["aria-hidden"], "false");
     assert.strictEqual(formWrap.classList.contains("hidden"), false);
     assert.strictEqual(sectionContent.classList.contains("hidden"), false);
-    assert.strictEqual(sectionToggle.textContent, "Collapse");
+    assert.strictEqual(sectionToggle.title, "Collapse TimeMaps");
     assert.strictEqual(sectionToggle.attributes["aria-expanded"], "true");
-    assert.strictEqual(toggle.textContent, "New TimeMap");
+    assert.strictEqual(toggle.title, "New TimeMap");
     assert.strictEqual(document.body.classList.contains("modal-open"), true);
     closeTimeMapForm();
     assert.strictEqual(modal.classList.contains("hidden"), true);
     assert.strictEqual(modal.attributes["aria-hidden"], "true");
     assert.strictEqual(formWrap.classList.contains("hidden"), true);
-    assert.strictEqual(toggle.textContent, "New TimeMap");
+    assert.strictEqual(toggle.title, "New TimeMap");
     assert.strictEqual(document.body.classList.contains("modal-open"), false);
 
     elements.get("timemap-id").value = "tm-1";

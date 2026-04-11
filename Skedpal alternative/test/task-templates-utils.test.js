@@ -2,6 +2,7 @@ import assert from "assert";
 import { describe, it } from "mocha";
 
 import {
+  setDisclosureButtonState,
   toggleTemplateSubtaskList,
   getNextTemplateOrder,
   getExpandedTemplateIds,
@@ -61,6 +62,27 @@ class FakeElement {
 }
 
 describe("task template utils", () => {
+  it("renders disclosure icon buttons with accessible labels", () => {
+    const button = new FakeElement();
+
+    setDisclosureButtonState(button, true, {
+      expandedLabel: "Collapse templates",
+      collapsedLabel: "Expand templates"
+    });
+    assert.strictEqual(button.title, "Collapse templates");
+    assert.strictEqual(button.attributes["aria-label"], "Collapse templates");
+    assert.strictEqual(button.attributes["aria-expanded"], "true");
+    assert.ok(button.innerHTML.includes("<svg"));
+
+    setDisclosureButtonState(button, false, {
+      expandedLabel: "Collapse templates",
+      collapsedLabel: "Expand templates"
+    });
+    assert.strictEqual(button.title, "Expand templates");
+    assert.strictEqual(button.attributes["aria-label"], "Expand templates");
+    assert.strictEqual(button.attributes["aria-expanded"], "false");
+  });
+
   it("toggles subtask list visibility and labels", () => {
     const card = new FakeElement();
     const subtaskList = new FakeElement();
@@ -69,8 +91,9 @@ describe("task template utils", () => {
     const button = new FakeElement();
 
     toggleTemplateSubtaskList(card, button);
-    assert.strictEqual(button.textContent, "Collapse");
+    assert.strictEqual(button.title, "Collapse");
     assert.strictEqual(button.attributes["aria-expanded"], "true");
+    assert.ok(button.innerHTML.includes("<svg"));
   });
 
   it("returns early when required nodes are missing", () => {
@@ -79,7 +102,7 @@ describe("task template utils", () => {
     card.queryResult = null;
     const button = new FakeElement();
     toggleTemplateSubtaskList(card, button);
-    assert.strictEqual(button.textContent, "");
+    assert.strictEqual(button.title, undefined);
   });
 
   it("computes next template order and expanded ids", () => {

@@ -58,7 +58,7 @@ function buildTimeMapActions(timeMap, editButtonStyle) {
   const editBtn = buildIconButton({
     label: "Edit TimeMap",
     iconSvg: editIconSvg,
-    className: "title-icon-btn",
+    className: "title-icon-btn timemap-edit-btn",
     dataset: { edit: timeMap.id },
     testId: "timemap-edit",
     iconTestId: "timemap-edit-icon",

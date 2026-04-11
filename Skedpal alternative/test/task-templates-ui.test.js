@@ -1,6 +1,7 @@
 import assert from "assert";
 import { describe, it } from "mocha";
 import {
+  setDisclosureButtonState,
   toggleTemplateSubtaskList,
   getExpandedTemplateIds,
   getNextTemplateOrder,
@@ -60,17 +61,17 @@ describe("task template ui", () => {
       querySelector: (selector) => (selector === "[data-template-subtask-list]" ? list : null)
     };
     const btn = new FakeElement();
-    btn.textContent = "Expand";
-    btn.setAttribute("aria-expanded", "false");
+    setDisclosureButtonState(btn, false);
 
     toggleTemplateSubtaskList(card, btn);
     assert.strictEqual(list.classList.contains("hidden"), false);
-    assert.strictEqual(btn.textContent, "Collapse");
+    assert.strictEqual(btn.title, "Collapse");
     assert.strictEqual(btn.attributes["aria-expanded"], "true");
+    assert.ok(btn.innerHTML.includes("<svg"));
 
     toggleTemplateSubtaskList(card, btn);
     assert.strictEqual(list.classList.contains("hidden"), true);
-    assert.strictEqual(btn.textContent, "Expand");
+    assert.strictEqual(btn.title, "Expand");
     assert.strictEqual(btn.attributes["aria-expanded"], "false");
   });
 

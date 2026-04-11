@@ -1,10 +1,27 @@
+import { caretDownIconSvg, caretRightIconSvg } from "./constants.js";
+
+export function setDisclosureButtonState(
+  button,
+  expanded,
+  {
+    expandedLabel = "Collapse",
+    collapsedLabel = "Expand"
+  } = {}
+) {
+  if (!button) {return;}
+  const label = expanded ? expandedLabel : collapsedLabel;
+  button.innerHTML = expanded ? caretDownIconSvg : caretRightIconSvg;
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-expanded", String(expanded));
+}
+
 export function toggleTemplateSubtaskList(card, btn) {
   if (!card || !btn) {return;}
   const subtaskList = card.querySelector?.("[data-template-subtask-list]");
   if (!subtaskList) {return;}
   const isHidden = subtaskList.classList.toggle("hidden");
-  btn.textContent = isHidden ? "Expand" : "Collapse";
-  btn.setAttribute("aria-expanded", String(!isHidden));
+  setDisclosureButtonState(btn, !isHidden);
 }
 
 export function getNextTemplateOrder(templates) {

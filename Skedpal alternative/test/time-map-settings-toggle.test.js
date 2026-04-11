@@ -78,14 +78,15 @@ describe("time map settings toggle", () => {
     cleanup = initTimeMapSectionToggle();
 
     assert.strictEqual(toggleBtn.dataset.collapsed, "false");
-    assert.strictEqual(toggleBtn.textContent, "Collapse");
+    assert.strictEqual(toggleBtn.title, "Collapse TimeMaps");
+    assert.ok(toggleBtn.innerHTML.includes("<svg"));
     const clickHandler = toggleBtn._listeners.get("click");
     assert.ok(clickHandler);
 
     clickHandler();
     assert.strictEqual(content._classSet.has("hidden"), true);
     assert.strictEqual(toggleBtn.dataset.collapsed, "true");
-    assert.strictEqual(toggleBtn.textContent, "Expand");
+    assert.strictEqual(toggleBtn.title, "Expand TimeMaps");
     assert.strictEqual(toggleBtn.attributes["aria-expanded"], "false");
 
     cleanup();

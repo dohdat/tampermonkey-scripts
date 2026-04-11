@@ -70,18 +70,19 @@ describe("settings timemap collapse", () => {
 
     const cleanup = initTimeMapSectionToggle();
     assert.strictEqual(content.classList.contains("hidden"), true);
-    assert.strictEqual(toggle.textContent, "Expand");
+    assert.strictEqual(toggle.title, "Expand TimeMaps");
     assert.strictEqual(toggle.attributes["aria-expanded"], "false");
+    assert.ok(toggle.innerHTML.includes("<svg"));
 
     toggle.listeners.click();
     assert.strictEqual(content.classList.contains("hidden"), false);
-    assert.strictEqual(toggle.textContent, "Collapse");
+    assert.strictEqual(toggle.title, "Collapse TimeMaps");
     assert.strictEqual(toggle.attributes["aria-expanded"], "true");
     assert.strictEqual(toggle.dataset.collapsed, "false");
 
     toggle.listeners.click();
     assert.strictEqual(content.classList.contains("hidden"), true);
-    assert.strictEqual(toggle.textContent, "Expand");
+    assert.strictEqual(toggle.title, "Expand TimeMaps");
     assert.strictEqual(toggle.attributes["aria-expanded"], "false");
     assert.strictEqual(toggle.dataset.collapsed, "true");
 

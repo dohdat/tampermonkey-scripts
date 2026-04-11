@@ -4,10 +4,19 @@ import {
   deleteTaskTemplate
 } from "../data/db.js";
 import Sortable from "../../vendor/sortable.esm.js";
-import { SORT_AFTER, TEMPLATE_SORTABLE_STYLE_ID, domRefs } from "./constants.js";
+import {
+  editIconSvg,
+  plusIconSvg,
+  removeIconSvg,
+  SORT_AFTER,
+  TEMPLATE_SORTABLE_STYLE_ID,
+  domRefs
+} from "./constants.js";
+import { buildIconButton } from "./icon-button.js";
 import { state } from "./state/page-state.js";
 import { openTemplateEditor, openTemplateSubtaskEditor } from "./tasks/tasks-actions.js";
 import {
+  setDisclosureButtonState,
   toggleTemplateSubtaskList,
   getExpandedTemplateIds,
   getTemplateCardFromNode
@@ -15,6 +24,22 @@ import {
 
 const SORT_BEFORE = -1;
 let templateSortableInstances = [];
+
+function buildTemplateActionButton({
+  label,
+  iconSvg,
+  dataset = {},
+  testId,
+  className = "title-icon-btn"
+}) {
+  return buildIconButton({
+    label,
+    iconSvg,
+    className,
+    dataset,
+    testId
+  });
+}
 
 function getTemplateTitle(template) {
   return template?.title || "Untitled template";
@@ -77,32 +102,29 @@ function buildSubtaskRow(subtask, templateId) {
   actions.className = "task-template-subtask-actions flex flex-wrap items-center gap-2";
   actions.setAttribute("data-test-skedpal", "task-template-subtask-actions");
 
-  const addChildBtn = document.createElement("button");
-  addChildBtn.type = "button";
-  addChildBtn.dataset.templateAddChildSubtask = subtask.id || "";
-  addChildBtn.dataset.templateId = templateId;
-  addChildBtn.className =
-    "rounded-lg border-slate-700 px-2 py-1 text-xs font-semibold text-slate-200 hover:border-lime-400";
-  addChildBtn.textContent = "Add subtask";
-  addChildBtn.setAttribute("data-test-skedpal", "task-template-subtask-add-child");
+  const addChildBtn = buildTemplateActionButton({
+    label: "Add subtask",
+    iconSvg: plusIconSvg,
+    dataset: { templateAddChildSubtask: subtask.id || "", templateId },
+    testId: "task-template-subtask-add-child",
+    className: "title-icon-btn title-icon-btn--add"
+  });
 
-  const editBtn = document.createElement("button");
-  editBtn.type = "button";
-  editBtn.dataset.templateSubtaskEdit = subtask.id || "";
-  editBtn.dataset.templateId = templateId;
-  editBtn.className =
-    "rounded-lg border-slate-700 px-2 py-1 text-xs font-semibold text-slate-200 hover:border-lime-400";
-  editBtn.textContent = "Edit";
-  editBtn.setAttribute("data-test-skedpal", "task-template-subtask-edit");
+  const editBtn = buildTemplateActionButton({
+    label: "Edit subtask",
+    iconSvg: editIconSvg,
+    dataset: { templateSubtaskEdit: subtask.id || "", templateId },
+    testId: "task-template-subtask-edit"
+  });
 
-  const removeBtn = document.createElement("button");
-  removeBtn.type = "button";
-  removeBtn.dataset.templateSubtaskDelete = subtask.id || "";
-  removeBtn.dataset.templateId = templateId;
-  removeBtn.className =
-    "rounded-lg border-slate-700 px-2 py-1 text-xs font-semibold text-slate-200 hover:border-orange-400";
-  removeBtn.textContent = "Remove";
-  removeBtn.setAttribute("data-test-skedpal", "task-template-subtask-delete");
+  const removeBtn = buildTemplateActionButton({
+    label: "Remove subtask",
+    iconSvg: removeIconSvg,
+    dataset: { templateSubtaskDelete: subtask.id || "", templateId },
+    testId: "task-template-subtask-delete",
+    className:
+      "title-icon-btn border-slate-700 bg-slate-800 text-slate-300 hover:border-orange-400 hover:text-orange-300"
+  });
 
   actions.appendChild(addChildBtn);
   actions.appendChild(editBtn);
@@ -208,42 +230,44 @@ function buildTemplateActions(template, subtaskCount, isExpanded) {
   const actions = document.createElement("div");
   actions.className = "task-template-actions flex flex-wrap items-center gap-2";
   actions.setAttribute("data-test-skedpal", "task-template-actions");
-  const addSubtaskBtn = document.createElement("button");
-  addSubtaskBtn.type = "button";
-  addSubtaskBtn.dataset.templateAddSubtask = template.id || "";
-  addSubtaskBtn.className =
-    "rounded-lg border-slate-700 px-3 py-1 text-xs font-semibold text-slate-200 hover:border-lime-400";
-  addSubtaskBtn.textContent = "Add subtask";
-  addSubtaskBtn.setAttribute("data-test-skedpal", "task-template-add-subtask");
+  const addSubtaskBtn = buildTemplateActionButton({
+    label: "Add subtask",
+    iconSvg: plusIconSvg,
+    dataset: { templateAddSubtask: template.id || "" },
+    testId: "task-template-add-subtask",
+    className: "title-icon-btn title-icon-btn--add"
+  });
 
-  const editBtn = document.createElement("button");
-  editBtn.type = "button";
-  editBtn.dataset.templateEdit = template.id || "";
-  editBtn.className =
-    "rounded-lg border-slate-700 px-3 py-1 text-xs font-semibold text-slate-200 hover:border-lime-400";
-  editBtn.textContent = "Edit";
-  editBtn.setAttribute("data-test-skedpal", "task-template-edit");
+  const editBtn = buildTemplateActionButton({
+    label: "Edit template",
+    iconSvg: editIconSvg,
+    dataset: { templateEdit: template.id || "" },
+    testId: "task-template-edit"
+  });
 
-  const deleteBtn = document.createElement("button");
-  deleteBtn.type = "button";
-  deleteBtn.dataset.templateDelete = template.id || "";
-  deleteBtn.className =
-    "rounded-lg border-slate-700 px-3 py-1 text-xs font-semibold text-slate-200 hover:border-orange-400";
-  deleteBtn.textContent = "Delete";
-  deleteBtn.setAttribute("data-test-skedpal", "task-template-delete");
+  const deleteBtn = buildTemplateActionButton({
+    label: "Delete template",
+    iconSvg: removeIconSvg,
+    dataset: { templateDelete: template.id || "" },
+    testId: "task-template-delete",
+    className:
+      "title-icon-btn border-slate-700 bg-slate-800 text-slate-300 hover:border-orange-400 hover:text-orange-300"
+  });
 
   actions.appendChild(addSubtaskBtn);
   actions.appendChild(editBtn);
   actions.appendChild(deleteBtn);
   if (subtaskCount > 0) {
-    const toggleBtn = document.createElement("button");
-    toggleBtn.type = "button";
-    toggleBtn.dataset.templateToggleSubtasks = template.id || "";
-    toggleBtn.className =
-      "rounded-lg border-slate-700 px-3 py-1 text-xs font-semibold text-slate-200 hover:border-lime-400";
-    toggleBtn.textContent = isExpanded ? "Collapse" : "Expand";
-    toggleBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
-    toggleBtn.setAttribute("data-test-skedpal", "task-template-toggle");
+    const toggleBtn = buildTemplateActionButton({
+      label: isExpanded ? "Collapse template subtasks" : "Expand template subtasks",
+      iconSvg: "",
+      dataset: { templateToggleSubtasks: template.id || "" },
+      testId: "task-template-toggle"
+    });
+    setDisclosureButtonState(toggleBtn, isExpanded, {
+      expandedLabel: "Collapse template subtasks",
+      collapsedLabel: "Expand template subtasks"
+    });
     actions.appendChild(toggleBtn);
   }
   return actions;
@@ -585,10 +609,16 @@ export function initTaskTemplates() {
   const handleToggleClick = () => {
     if (!taskTemplateListWrap || !taskTemplateToggleBtn) {return;}
     const isHidden = taskTemplateListWrap.classList.toggle("hidden");
-    taskTemplateToggleBtn.textContent = isHidden ? "Expand" : "Collapse";
-    taskTemplateToggleBtn.setAttribute("aria-expanded", String(!isHidden));
+    setDisclosureButtonState(taskTemplateToggleBtn, !isHidden, {
+      expandedLabel: "Collapse templates",
+      collapsedLabel: "Expand templates"
+    });
   };
   if (taskTemplateToggleBtn) {
+    setDisclosureButtonState(taskTemplateToggleBtn, !taskTemplateListWrap?.classList.contains("hidden"), {
+      expandedLabel: "Collapse templates",
+      collapsedLabel: "Expand templates"
+    });
     taskTemplateToggleBtn.addEventListener("click", handleToggleClick);
     cleanupFns.push(() => taskTemplateToggleBtn.removeEventListener("click", handleToggleClick));
   }

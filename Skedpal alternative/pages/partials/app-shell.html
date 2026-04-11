@@ -457,10 +457,14 @@
                 <button
                   id="section-add"
                   type="button"
-                  class="rounded-lg border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-lime-400"
+                  class="title-icon-btn title-icon-btn--add shrink-0"
                   data-test-skedpal="section-add"
+                  title="Add section"
+                  aria-label="Add section"
                 >
-                  Add section
+                  <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="section-add-icon">
+                    <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
+                  </svg>
                 </button>
               </div>
             </div>
@@ -478,19 +482,27 @@
                   <button
                     id="task-template-new"
                     type="button"
-                    class="rounded-lg border-lime-400/60 px-3 py-1.5 text-[11px] font-semibold text-lime-300 hover:border-lime-400"
+                    class="title-icon-btn title-icon-btn--add"
                     data-test-skedpal="task-template-new"
+                    title="New template"
+                    aria-label="New template"
                   >
-                    New template
+                    <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="task-template-new-icon">
+                      <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
+                    </svg>
                   </button>
                   <button
                     id="task-template-toggle"
                     type="button"
-                    class="rounded-lg border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-lime-400"
+                    class="title-icon-btn"
                     data-test-skedpal="task-template-toggle"
                     aria-expanded="false"
+                    title="Expand templates"
+                    aria-label="Expand templates"
                   >
-                  Expand
+                    <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" data-test-skedpal="task-template-toggle-icon">
+                      <path d="m8 5 5 5-5 5" stroke-linecap="round" stroke-linejoin="round"></path>
+                    </svg>
                   </button>
                 </div>
               </div>
@@ -530,21 +542,29 @@
                 <p class="text-xs text-slate-400" data-test-skedpal="timemaps-subtitle">Control when tasks can be scheduled.</p>
                 <div class="flex flex-wrap items-center gap-2" data-test-skedpal="timemap-actions">
                   <button
+                    id="timemap-toggle"
+                    class="title-icon-btn title-icon-btn--add"
+                    type="button"
+                    data-test-skedpal="timemap-toggle"
+                    title="New TimeMap"
+                    aria-label="New TimeMap"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="timemap-toggle-icon">
+                      <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
+                    </svg>
+                  </button>
+                  <button
                     id="timemap-section-toggle"
-                    class="rounded-lg border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-lime-400"
+                    class="title-icon-btn"
                     type="button"
                     data-test-skedpal="timemap-section-toggle"
                     aria-expanded="false"
+                    title="Expand TimeMaps"
+                    aria-label="Expand TimeMaps"
                   >
-                    Expand
-                  </button>
-                  <button
-                    id="timemap-toggle"
-                    class="rounded-lg border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-lime-400"
-                    type="button"
-                    data-test-skedpal="timemap-toggle"
-                  >
-                    New TimeMap
+                    <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" data-test-skedpal="timemap-section-toggle-icon">
+                      <path d="m8 5 5 5-5 5" stroke-linecap="round" stroke-linejoin="round"></path>
+                    </svg>
                   </button>
                 </div>
               </div>

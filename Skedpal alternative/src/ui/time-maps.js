@@ -14,6 +14,7 @@ import { buildTimeMapCard } from "./time-map-card.js";
 import { pickTimeMapColor } from "./time-map-colors.js";
 import { appendExternalCalendarOptions, getExternalCalendarOptionNodes } from "./time-map-external-options.js";
 import { buildTimeMapOptionLabel, buildTimeMapOptionSection } from "./time-map-option-groups.js";
+import { setDisclosureButtonState } from "./task-templates-utils.js";
 import { buildDefaultTimeMapRules, getDuplicatedRulesForAllDays, getTimeMapDayRowsList, sortTimeMapDayRows, syncTimeMapDaySelectOptions } from "./time-map-day-utils.js";
 import { createTimeBlock, minutesToTimeString, normalizeTimeRange, setupTimeMapTimelineInteractions, syncTimeMapTimelineHeader } from "./time-map-timeline.js";
 import { createTimeMapDayRow } from "./time-map-day-row.js";
@@ -22,7 +23,6 @@ const getTimeMapList = () => domRefs.timeMapList;
 const getTimeMapDayRows = () => domRefs.timeMapDayRows;
 const getTimeMapModal = () => domRefs.timeMapModal;
 const getTimeMapFormWrap = () => domRefs.timeMapFormWrap;
-const getTimeMapToggle = () => domRefs.timeMapToggle;
 const getTaskTimeMapOptions = () => domRefs.taskTimeMapOptions;
 const getTimeMapColorInput = () => domRefs.timeMapColorInput;
 const getTimeMapColorSwatch = () => domRefs.timeMapColorSwatch;
@@ -439,9 +439,11 @@ function ensureTimeMapSectionExpanded() {
   if (!timeMapSectionContent) {return;}
   timeMapSectionContent.classList.remove("hidden");
   if (!timeMapSectionToggleBtn) {return;}
-  timeMapSectionToggleBtn.textContent = "Collapse";
-  timeMapSectionToggleBtn.setAttribute("aria-expanded", "true");
   timeMapSectionToggleBtn.dataset.collapsed = "false";
+  setDisclosureButtonState(timeMapSectionToggleBtn, true, {
+    expandedLabel: "Collapse TimeMaps",
+    collapsedLabel: "Expand TimeMaps"
+  });
 }
 
 export function initTimeMapFormInteractions() {
@@ -464,23 +466,15 @@ export function initTimeMapFormInteractions() {
 export function openTimeMapForm() {
   const timeMapModal = getTimeMapModal();
   const timeMapFormWrap = getTimeMapFormWrap();
-  const timeMapToggle = getTimeMapToggle();
   ensureDefaultTimeMapDayRows(getTimeMapDayRows());
   ensureTimeMapSectionExpanded();
   showTimeMapModal(timeMapModal, timeMapFormWrap);
-  if (timeMapToggle) {
-    timeMapToggle.textContent = "New TimeMap";
-  }
 }
 
 export function closeTimeMapForm() {
   const timeMapModal = getTimeMapModal();
   const timeMapFormWrap = getTimeMapFormWrap();
-  const timeMapToggle = getTimeMapToggle();
   hideTimeMapModal(timeMapModal, timeMapFormWrap);
-  if (timeMapToggle) {
-    timeMapToggle.textContent = "New TimeMap";
-  }
 }
 
 async function handleTimeMapEdit(editId, timeMaps) {

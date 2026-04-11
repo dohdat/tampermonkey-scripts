@@ -66,7 +66,7 @@ function sortTemplates(list) {
 function renderEmptyTemplateList(container) {
   const empty = document.createElement("div");
   empty.className =
-    "flex items-center justify-center rounded-xl border-dashed border-slate-700 bg-slate-900/60 px-3 py-4 text-sm text-slate-400";
+    "flex items-center justify-center rounded-xl border-dashed border-slate-700 bg-slate-900/60 px-3 py-3 text-sm text-slate-400";
   empty.textContent = "No task templates yet.";
   empty.setAttribute("data-test-skedpal", "task-template-empty");
   container.appendChild(empty);
@@ -75,31 +75,31 @@ function renderEmptyTemplateList(container) {
 function buildSubtaskRow(subtask, templateId) {
   const row = document.createElement("div");
   row.className =
-    "group flex flex-wrap items-center justify-between gap-2 rounded-xl border-slate-800 bg-slate-950/60 px-3 py-2 text-sm text-slate-200";
+    "group grid gap-1.5 rounded-xl border border-slate-800/70 bg-slate-950/60 px-2.5 py-1.5 text-sm text-slate-200 md:grid-cols-[minmax(0,1fr)_auto] md:items-center";
   row.setAttribute("data-test-skedpal", "task-template-subtask-row");
   row.setAttribute("data-template-subtask-row", "true");
   row.dataset.subtaskId = subtask.id || "";
 
   const content = document.createElement("div");
-  content.className = "flex flex-wrap items-center gap-2";
+  content.className = "flex min-w-0 items-center gap-1.5";
   content.setAttribute("data-test-skedpal", "task-template-subtask-content");
 
   const dragHandle = document.createElement("button");
   dragHandle.type = "button";
   dragHandle.className =
-    "cursor-grab rounded-lg border-slate-800 px-2 py-1 text-xs font-semibold text-slate-400 opacity-0 transition group-hover:opacity-100 hover:border-lime-400 hover:text-lime-300";
+    "cursor-grab rounded-lg border border-slate-800 px-1.5 py-0.5 text-xs font-semibold text-slate-400 opacity-0 transition group-hover:opacity-100 hover:border-lime-400 hover:text-lime-300";
   dragHandle.setAttribute("aria-label", "Drag subtask");
   dragHandle.innerHTML = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path d="M7 4.5a1.25 1.25 0 1 1-2.5 0A1.25 1.25 0 0 1 7 4.5ZM7 10a1.25 1.25 0 1 1-2.5 0A1.25 1.25 0 0 1 7 10Zm-1.25 6.75a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5ZM15.5 4.5a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0ZM14.25 11.25a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Zm1.25 4a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Z"></path></svg>`;
   dragHandle.setAttribute("data-template-subtask-drag-handle", "true");
   dragHandle.setAttribute("data-test-skedpal", "task-template-subtask-drag-handle");
 
   const label = document.createElement("div");
-  label.className = "text-sm font-semibold text-slate-100";
+  label.className = "min-w-0 break-words text-sm font-semibold leading-tight text-slate-100";
   label.textContent = getTemplateTitle(subtask);
   label.setAttribute("data-test-skedpal", "task-template-subtask-title");
 
   const actions = document.createElement("div");
-  actions.className = "task-template-subtask-actions flex flex-wrap items-center gap-2";
+  actions.className = "task-template-subtask-actions flex flex-wrap items-center gap-1";
   actions.setAttribute("data-test-skedpal", "task-template-subtask-actions");
 
   const addChildBtn = buildTemplateActionButton({
@@ -186,7 +186,7 @@ function renderSubtaskTree(container, templateId, subtasks) {
     const children = childrenByParent.get(subtask.id) || [];
     if (children.length) {
       const childWrap = document.createElement("div");
-      childWrap.className = "ml-4 space-y-2 border-l border-slate-800/60 pl-4";
+      childWrap.className = "ml-3 space-y-1.5 border-l border-slate-800/60 pl-3";
       childWrap.setAttribute("data-test-skedpal", "task-template-subtask-children");
       childWrap.setAttribute("data-template-subtask-container", "true");
       childWrap.dataset.parentSubtaskId = subtask.id || "";
@@ -201,23 +201,23 @@ function renderSubtaskTree(container, templateId, subtasks) {
 
 function buildTemplateTitle(template, subtaskCount) {
   const titleWrap = document.createElement("div");
-  titleWrap.className = "group flex flex-wrap items-center gap-2";
+  titleWrap.className = "group flex min-w-0 items-center gap-1.5";
   titleWrap.setAttribute("data-test-skedpal", "task-template-title-wrap");
   const dragHandle = document.createElement("button");
   dragHandle.type = "button";
   dragHandle.className =
-    "cursor-grab rounded-lg border-slate-700 px-2 py-1 text-xs font-semibold text-slate-300 opacity-0 transition group-hover:opacity-100 hover:border-lime-400 hover:text-lime-300";
+    "cursor-grab rounded-lg border border-slate-700 px-1.5 py-0.5 text-xs font-semibold text-slate-300 opacity-0 transition group-hover:opacity-100 hover:border-lime-400 hover:text-lime-300";
   dragHandle.setAttribute("aria-label", "Drag template");
   dragHandle.innerHTML = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path d="M7 4.5a1.25 1.25 0 1 1-2.5 0A1.25 1.25 0 0 1 7 4.5ZM7 10a1.25 1.25 0 1 1-2.5 0A1.25 1.25 0 0 1 7 10Zm-1.25 6.75a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5ZM15.5 4.5a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0ZM14.25 11.25a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Zm1.25 4a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Z"></path></svg>`;
   dragHandle.setAttribute("data-template-drag-handle", "true");
   dragHandle.setAttribute("data-test-skedpal", "task-template-drag-handle");
   const title = document.createElement("span");
-  title.className = "text-base font-semibold text-slate-100";
+  title.className = "min-w-0 truncate text-sm font-semibold text-slate-100";
   title.textContent = getTemplateTitle(template);
   title.setAttribute("data-test-skedpal", "task-template-title");
   const count = document.createElement("span");
   count.className =
-    "rounded-full border-slate-700 bg-slate-800/70 px-2 py-1 text-xs font-semibold text-slate-200";
+    "rounded-full border border-slate-700 bg-slate-800/70 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-slate-200";
   count.textContent = `${subtaskCount} ${subtaskCount === 1 ? "subtask" : "subtasks"}`;
   count.setAttribute("data-test-skedpal", "task-template-subtask-count");
   titleWrap.appendChild(dragHandle);
@@ -228,7 +228,7 @@ function buildTemplateTitle(template, subtaskCount) {
 
 function buildTemplateActions(template, subtaskCount, isExpanded) {
   const actions = document.createElement("div");
-  actions.className = "task-template-actions flex flex-wrap items-center gap-2";
+  actions.className = "task-template-actions flex flex-wrap items-center gap-1";
   actions.setAttribute("data-test-skedpal", "task-template-actions");
   const addSubtaskBtn = buildTemplateActionButton({
     label: "Add subtask",
@@ -276,7 +276,7 @@ function buildTemplateActions(template, subtaskCount, isExpanded) {
 function buildTemplateSubtaskList(template, isExpanded) {
   if (!Array.isArray(template.subtasks) || template.subtasks.length === 0) {return null;}
   const subtaskList = document.createElement("div");
-  subtaskList.className = `grid gap-2${isExpanded ? "" : " hidden"}`;
+  subtaskList.className = `grid gap-1.5${isExpanded ? "" : " hidden"}`;
   subtaskList.dataset.templateSubtaskList = template.id || "";
   subtaskList.dataset.templateId = template.id || "";
   subtaskList.dataset.parentSubtaskId = "";
@@ -288,13 +288,13 @@ function buildTemplateSubtaskList(template, isExpanded) {
 
 function buildTemplateCard(template, isExpanded) {
   const card = document.createElement("div");
-  card.className = "rounded-2xl border-slate-800 bg-slate-900/70 p-4 shadow space-y-3";
+  card.className = "space-y-2 rounded-2xl border border-slate-800 bg-slate-900/70 p-3 shadow-sm";
   card.setAttribute("data-test-skedpal", "task-template-card");
   card.setAttribute("data-template-card", "true");
   card.dataset.templateId = template.id || "";
 
   const header = document.createElement("div");
-  header.className = "flex flex-wrap items-center justify-between gap-2";
+  header.className = "grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-center";
   header.setAttribute("data-test-skedpal", "task-template-header");
 
   const subtaskCount = (template.subtasks || []).length;

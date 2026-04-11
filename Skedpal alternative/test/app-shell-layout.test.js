@@ -21,4 +21,20 @@ describe("app shell layout", () => {
     assert.ok(!markup.includes('data-test-skedpal="today-view"'));
     assert.ok(!markup.includes('data-test-skedpal="today-list"'));
   });
+
+  it("keeps the task templates settings area compact", () => {
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    assert.ok(markup.includes('id="settings-task-templates" class="px-4 py-2.5"'));
+    assert.ok(
+      markup.includes(
+        'class="grid gap-2 md:grid-cols-[160px_minmax(0,1fr)_auto] md:items-center" data-test-skedpal="task-templates-grid"'
+      )
+    );
+    assert.ok(
+      markup.includes('class="max-w-xl text-xs leading-tight text-slate-400" data-test-skedpal="task-templates-subtitle"')
+    );
+    assert.ok(markup.includes('id="task-template-list-wrap" class="hidden mt-2"'));
+    assert.ok(markup.includes('id="task-template-list" class="grid gap-2"'));
+  });
 });

@@ -675,6 +675,164 @@ describe("repeat complete modal", () => {
     }
   });
 
+  it("uses the repeating parent cycle when projecting completion-based subtask occurrences", () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate(2026, 3, 11, 12, 0, 0, 0);
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const parent = {
+        id: "parent-repeat",
+        title: "Washing clothes tasks",
+        repeatAnchor: new Date(2026, 3, 6, 8, 0, 0, 0),
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        },
+        completedOccurrences: []
+      };
+      const task = {
+        id: "fold-child",
+        title: "Fold clothes",
+        subtaskParentId: "parent-repeat",
+        repeatAnchor: new Date(2026, 3, 11, 8, 0, 0, 0),
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        },
+        completedOccurrences: ["2026-04-11"],
+        scheduledInstances: []
+      };
+      state.tasksCache = [parent, task];
+
+      openRepeatCompleteModal(task);
+
+      const options = findByTestId(domRefs.repeatCompleteList, "repeat-complete-option");
+      const availableLabels = options.map((option) =>
+        findByTestId(option, "repeat-complete-label")[0]?.textContent || ""
+      );
+      const availableTimes = options.map((option) =>
+        findByTestId(option, "repeat-complete-time")[0]?.textContent || ""
+      );
+      assert.ok(availableLabels.includes("4/13/2026"));
+      assert.ok(!availableLabels.includes("4/18/2026"));
+      assert.strictEqual(availableTimes[0], "Unscheduled");
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
+  it("falls back to the task's own completion chain when the parent repeat does not match", () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate(2026, 3, 11, 12, 0, 0, 0);
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      state.tasksCache = [
+        {
+          id: "parent-mismatch",
+          title: "Laundry parent",
+          repeatAnchor: new Date(2026, 3, 6, 8, 0, 0, 0),
+          repeat: {
+            type: "custom",
+            unit: "week",
+            interval: 1
+          }
+        }
+      ];
+      const task = {
+        id: "fold-fallback",
+        title: "Fold clothes",
+        subtaskParentId: "parent-mismatch",
+        repeatAnchor: new Date(2026, 3, 11, 8, 0, 0, 0),
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        },
+        completedOccurrences: ["2026-04-11"],
+        scheduledInstances: []
+      };
+
+      openRepeatCompleteModal(task);
+
+      const options = findByTestId(domRefs.repeatCompleteList, "repeat-complete-option");
+      const availableLabels = options.map((option) =>
+        findByTestId(option, "repeat-complete-label")[0]?.textContent || ""
+      );
+      assert.ok(availableLabels.includes("4/18/2026"));
+      assert.ok(!availableLabels.includes("4/13/2026"));
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
+  it("uses today as the fallback anchor for completion-based daily repeats without an anchor", () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate(2026, 3, 11, 12, 0, 0, 0);
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const task = {
+        id: "anchor-fallback",
+        title: "Anchor fallback",
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 3,
+          dayMode: "completion"
+        },
+        completedOccurrences: [],
+        scheduledInstances: []
+      };
+
+      openRepeatCompleteModal(task);
+
+      const options = findByTestId(domRefs.repeatCompleteList, "repeat-complete-option");
+      const availableLabels = options.map((option) =>
+        findByTestId(option, "repeat-complete-label")[0]?.textContent || ""
+      );
+      assert.ok(availableLabels.includes("4/11/2026"));
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
   it("stops projecting completion-based daily repeats after the end date", () => {
     const OriginalDate = Date;
     const fixedNow = new OriginalDate(2026, 0, 10, 12, 0, 0, 0);

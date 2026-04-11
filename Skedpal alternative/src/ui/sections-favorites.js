@@ -1,7 +1,7 @@
 import { saveSettings } from "../data/db.js";
 import { buildFavoriteKey, applyFavoriteOrder } from "./favorites.js";
 import { getSectionName } from "./sections-data.js";
-import { getSectionColorMap, getSubsectionDescendantIds } from "./utils.js";
+import { getSectionColorMap, getSubsectionDescendantIds, isStartFromNotToday } from "./utils.js";
 import { state } from "./state/page-state.js";
 import { themeColors } from "./theme.js";
 import { FOURTEEN, domRefs } from "./constants.js";
@@ -22,13 +22,16 @@ function sortFavoriteItems(items = []) {
 }
 
 function getFavoriteGroups() {
+  const tasks = state.tasksCache || [];
   const sections = state.settingsCache.sections || [];
-  const favoriteSections = sections.filter((s) => s.favorite);
+  const favoriteSections = sections
+    .filter((s) => s.favorite)
+    .filter((s) => hasRelevantTasksForFavoriteSection(s.id, tasks));
   const subsectionMap = state.settingsCache.subsections || {};
   const favoriteSubsections = Object.entries(subsectionMap).flatMap(([sectionId, list]) =>
     (list || [])
       .filter((s) => s.favorite)
-      .filter((s) => hasVisibleTasksForFavoriteSubsection(sectionId, s.id, state.tasksCache || []))
+      .filter((s) => hasRelevantTasksForFavoriteSubsection(sectionId, s.id, tasks))
       .map((s) => ({ ...s, sectionId, parentId: s.parentId || "" }))
   );
   if (!favoriteSections.length && !favoriteSubsections.length) {
@@ -96,7 +99,7 @@ function getFavoriteGroups() {
 
 function buildGroupUsageMap(groups) {
   const usageBySection = new Map();
-  state.tasksCache.forEach((task) => {
+  (state.tasksCache || []).forEach((task) => {
     const sectionId = task.section || "";
     usageBySection.set(sectionId, (usageBySection.get(sectionId) || 0) + 1);
   });
@@ -148,29 +151,58 @@ function resolveExpandedSubsections(items) {
 }
 
 function getTaskCountForFavorite(item, tasks) {
-  if (!item || !Array.isArray(tasks)) {return 0;}
-  const visibleTasks = tasks.filter((task) => !task.completed && !task.subtaskParentId);
+  if (!item) {return 0;}
+  return getFavoriteTasks(item, tasks).length;
+}
+
+function getActiveFavoriteTasks(tasks, includeSubtasks = false) {
+  if (!Array.isArray(tasks)) {return [];}
+  return tasks.filter((task) => !task.completed && (includeSubtasks || !task.subtaskParentId));
+}
+
+function getFavoriteTasks(item, tasks, { includeSubtasks = false } = {}) {
+  const visibleTasks = getActiveFavoriteTasks(tasks, includeSubtasks);
   if (item.type === "subsection") {
     const subsectionList = state.settingsCache.subsections?.[item.sectionId] || [];
     const descendantIds = getSubsectionDescendantIds(subsectionList, item.subsectionId);
-    if (!descendantIds.size) {return 0;}
+    if (!descendantIds.size) {return [];}
     return visibleTasks.filter(
       (task) => task.section === item.sectionId && descendantIds.has(task.subsection)
-    ).length;
+    );
   }
-  return visibleTasks.filter((task) => task.section === item.sectionId).length;
+  return visibleTasks.filter((task) => task.section === item.sectionId);
 }
 
-function hasVisibleTasksForFavoriteSubsection(sectionId, subsectionId, tasks) {
+function isFutureOnlyTask(task, referenceDate = new Date()) {
+  return isStartFromNotToday(task?.startFrom, referenceDate);
+}
+
+function hasRelevantTasksForFavorite(item, tasks) {
+  return getFavoriteTasks(item, tasks, { includeSubtasks: true }).some(
+    (task) => !isFutureOnlyTask(task)
+  );
+}
+
+function hasRelevantTasksForFavoriteSection(sectionId, tasks) {
+  return hasRelevantTasksForFavorite(
+    {
+      type: "section",
+      sectionId: sectionId || ""
+    },
+    tasks
+  );
+}
+
+function hasRelevantTasksForFavoriteSubsection(sectionId, subsectionId, tasks) {
   return (
-    getTaskCountForFavorite(
+    hasRelevantTasksForFavorite(
       {
         type: "subsection",
         sectionId: sectionId || "",
         subsectionId: subsectionId || ""
       },
       tasks
-    ) > 0
+    )
   );
 }
 
@@ -330,12 +362,19 @@ export function renderFavoriteShortcuts() {
   sidebarFavorites.innerHTML = "";
   sidebarFavorites.classList.remove("hidden");
   const groups = getFavoriteGroups();
+  const sections = state.settingsCache.sections || [];
+  const subsectionMap = state.settingsCache.subsections || {};
+  const hasConfiguredFavorites =
+    sections.some((section) => section.favorite) ||
+    Object.values(subsectionMap).some((list) => (list || []).some((subsection) => subsection.favorite));
 
   if (!groups.length) {
     const empty = document.createElement("li");
     empty.className = "sidebar-fav-empty";
     empty.setAttribute("data-test-skedpal", "sidebar-fav-empty");
-    empty.textContent = "No favorites yet";
+    empty.textContent = hasConfiguredFavorites
+      ? "No favorites available right now"
+      : "No favorites yet";
     sidebarFavorites.appendChild(empty);
     return;
   }

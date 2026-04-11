@@ -122,6 +122,15 @@ function findByDataset(root, key, value) {
   return null;
 }
 
+function createScheduledTask(partial = {}, date = new Date()) {
+  return {
+    completed: false,
+    scheduleStatus: "scheduled",
+    scheduledStart: date.toISOString(),
+    ...partial
+  };
+}
+
 const elementIds = [
   "section-list",
   "section-new-name",
@@ -295,6 +304,7 @@ describe("sections ui", () => {
       sections: [],
       subsections: {}
     };
+    state.tasksCache = [];
     state.taskTitleNeedsSubsectionPrefix = false;
   });
 
@@ -400,6 +410,10 @@ describe("sections ui", () => {
     state.settingsCache.subsections = {
       s1: [{ id: "sub1", name: "Deep", favorite: true, favoriteOrder: 3 }]
     };
+    state.tasksCache = [
+      createScheduledTask({ id: "t1", section: "s1", subsection: "sub1" }),
+      createScheduledTask({ id: "t2", section: "s2" })
+    ];
 
     favoritesModule.renderFavoriteShortcuts();
     assert.strictEqual(sidebar.children.length, 2);
@@ -409,23 +423,167 @@ describe("sections ui", () => {
     assert.ok(findByTestAttr(row, "sidebar-fav-button"));
   });
 
-  it("hides zero-count favorite badges while keeping spacing", () => {
+  it("keeps favorites visible when tasks are only scheduled in the future", () => {
     state.settingsCache.sections = [
       { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
     ];
     state.settingsCache.subsections = { s1: [] };
-    state.tasksCache = [];
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    state.tasksCache = [
+      createScheduledTask({ id: "t1", section: "s1" }, tomorrow)
+    ];
 
     favoritesModule.renderFavoriteShortcuts();
 
     const sidebar = elementMap.get("sidebar-favorites");
-    const row = findByTestAttr(sidebar, "sidebar-fav-row");
-    const button = findByTestAttr(row, "sidebar-fav-button");
-    assert.ok(button.innerHTML.includes("sidebar-fav-count--empty"));
-    assert.strictEqual(button.innerHTML.includes(">0<"), false);
+    assert.ok(findByDataset(sidebar, "favKey", "section:s1"));
   });
 
-  it("renders favorite subsections only when they have visible tasks", () => {
+  it("hides favorites when all tasks start in the future", () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Long Term Tasks", favorite: true, favoriteOrder: 1 }
+    ];
+    state.settingsCache.subsections = { s1: [] };
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    state.tasksCache = [
+      {
+        id: "t1",
+        section: "s1",
+        completed: false,
+        scheduleStatus: "unscheduled",
+        startFrom: tomorrow.toISOString()
+      }
+    ];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    const empty = findByTestAttr(sidebar, "sidebar-fav-empty");
+    assert.ok(empty);
+    assert.strictEqual(empty.textContent, "No favorites available right now");
+    assert.strictEqual(findByDataset(sidebar, "favKey", "section:s1"), null);
+  });
+
+  it("keeps a favorite section visible when another subsection has a non-future task", () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
+    ];
+    state.settingsCache.subsections = {
+      s1: [
+        { id: "sub1", name: "Future", favorite: true, favoriteOrder: 1 },
+        { id: "sub2", name: "Current", favorite: true, favoriteOrder: 2 }
+      ]
+    };
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    state.tasksCache = [
+      createScheduledTask({ id: "t1", section: "s1", subsection: "sub1" }, tomorrow),
+      createScheduledTask({ id: "t2", section: "s1", subsection: "sub2" })
+    ];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    assert.ok(findByDataset(sidebar, "favKey", "section:s1"));
+    assert.ok(findByDataset(sidebar, "favKey", "subsection:s1:sub2"));
+    assert.ok(findByDataset(sidebar, "favKey", "subsection:s1:sub1"));
+  });
+
+  it("keeps favorites visible when only a child task is non-future", () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
+    ];
+    state.settingsCache.subsections = {
+      s1: [{ id: "sub1", name: "Story/Bug fixes", favorite: true, favoriteOrder: 1 }]
+    };
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    state.tasksCache = [
+      {
+        id: "parent",
+        section: "s1",
+        subsection: "sub1",
+        completed: false,
+        scheduleStatus: "unscheduled",
+        startFrom: tomorrow.toISOString()
+      },
+      createScheduledTask({
+        id: "child",
+        section: "s1",
+        subsection: "sub1",
+        subtaskParentId: "parent"
+      })
+    ];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    assert.ok(findByDataset(sidebar, "favKey", "section:s1"));
+    assert.ok(findByDataset(sidebar, "favKey", "subsection:s1:sub1"));
+  });
+
+  it("keeps favorites visible for unscheduled tasks", () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
+    ];
+    state.settingsCache.subsections = { s1: [] };
+    state.tasksCache = [
+      { id: "t1", section: "s1", completed: false, scheduleStatus: "unscheduled" }
+    ];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    assert.ok(findByDataset(sidebar, "favKey", "section:s1"));
+  });
+
+  it("keeps favorites visible when schedule metadata is malformed", () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
+    ];
+    state.settingsCache.subsections = { s1: [] };
+    state.tasksCache = [
+      {
+        id: "t1",
+        section: "s1",
+        completed: false,
+        scheduleStatus: "scheduled",
+        scheduledInstances: [{}, { start: "bad-date" }],
+        scheduledStart: ""
+      }
+    ];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    assert.ok(findByDataset(sidebar, "favKey", "section:s1"));
+  });
+
+  it("keeps favorites visible when a scheduled instance is today", () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
+    ];
+    state.settingsCache.subsections = { s1: [] };
+    state.tasksCache = [
+      {
+        id: "t1",
+        section: "s1",
+        completed: false,
+        scheduleStatus: "scheduled",
+        scheduledInstances: [{ start: new Date().toISOString() }],
+        scheduledStart: null
+      }
+    ];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    assert.ok(findByDataset(sidebar, "favKey", "section:s1"));
+  });
+
+  it("renders favorite subsections when they are not future-gated by startFrom", () => {
     state.settingsCache.sections = [
       { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
     ];
@@ -435,7 +593,19 @@ describe("sections ui", () => {
         { id: "sub2", name: "Empty", favorite: true, favoriteOrder: 2 }
       ]
     };
-    state.tasksCache = [{ id: "t1", section: "s1", subsection: "sub1", completed: false }];
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    state.tasksCache = [
+      createScheduledTask({ id: "t1", section: "s1", subsection: "sub1" }),
+      {
+        id: "t2",
+        section: "s1",
+        subsection: "sub2",
+        completed: false,
+        scheduleStatus: "unscheduled",
+        startFrom: tomorrow.toISOString()
+      }
+    ];
 
     favoritesModule.renderFavoriteShortcuts();
 
@@ -450,8 +620,8 @@ describe("sections ui", () => {
     ];
     state.settingsCache.subsections = { s1: [] };
     state.tasksCache = [
-      { id: "t1", section: "s1", completed: false },
-      { id: "t2", section: "s1", completed: false, subtaskParentId: "t1" }
+      createScheduledTask({ id: "t1", section: "s1" }),
+      createScheduledTask({ id: "t2", section: "s1", subtaskParentId: "t1" })
     ];
 
     favoritesModule.renderFavoriteShortcuts();
@@ -473,7 +643,7 @@ describe("sections ui", () => {
       ]
     };
     state.settingsCache.favoriteSubsectionExpanded = { sub1: false };
-    state.tasksCache = [{ id: "t1", section: "s1", subsection: "sub2", completed: false }];
+    state.tasksCache = [createScheduledTask({ id: "t1", section: "s1", subsection: "sub2" })];
 
     favoritesModule.renderFavoriteShortcuts();
 
@@ -492,6 +662,7 @@ describe("sections ui", () => {
       { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
     ];
     state.settingsCache.subsections = { s1: [] };
+    state.tasksCache = [createScheduledTask({ id: "t1", section: "s1" })];
 
     favoritesModule.renderFavoriteShortcuts();
 
@@ -514,9 +685,9 @@ describe("sections ui", () => {
     };
     state.settingsCache.favoriteGroupExpanded = {};
     state.tasksCache = [
-      { id: "t1", section: "s2" },
-      { id: "t2", section: "s2" },
-      { id: "t3", section: "s1" }
+      createScheduledTask({ id: "t1", section: "s2" }),
+      createScheduledTask({ id: "t2", section: "s2" }),
+      createScheduledTask({ id: "t3", section: "s1" })
     ];
 
     favoritesModule.renderFavoriteShortcuts();
@@ -954,6 +1125,10 @@ describe("sections ui", () => {
     };
     state.settingsCache.favoriteGroupExpanded = {};
     state.settingsCache.favoriteSubsectionExpanded = {};
+    state.tasksCache = [
+      createScheduledTask({ id: "t1", section: "s1", subsection: "sub1" }),
+      createScheduledTask({ id: "t2", section: "s2" })
+    ];
 
     await favoritesModule.updateFavoriteOrder(["section:s2", "section:s1", "subsection:s1:sub1"]);
 
@@ -961,6 +1136,17 @@ describe("sections ui", () => {
     assert.strictEqual(state.settingsCache.sections[1].favoriteOrder, 1);
     assert.strictEqual(state.settingsCache.subsections.s1[0].favoriteOrder, 3);
     assert.ok(elementMap.get("sidebar-favorites").children.length > 0);
+
+    await favoritesModule.toggleFavoriteGroup("s1");
+    await favoritesModule.toggleFavoriteSubsection("sub1");
+
+    assert.strictEqual(state.settingsCache.favoriteGroupExpanded.s1, true);
+    assert.strictEqual(state.settingsCache.favoriteSubsectionExpanded.sub1, true);
+  });
+
+  it("initializes favorite expansion state maps when missing", async () => {
+    state.settingsCache.favoriteGroupExpanded = null;
+    state.settingsCache.favoriteSubsectionExpanded = null;
 
     await favoritesModule.toggleFavoriteGroup("s1");
     await favoritesModule.toggleFavoriteSubsection("sub1");
@@ -1111,8 +1297,9 @@ describe("sections ui", () => {
       s2: []
     };
     state.tasksCache = [
-      { id: "t1", section: "s1", subsection: "sub-b", completed: false },
-      { id: "t2", section: "s1", subsection: "sub-a", completed: false }
+      createScheduledTask({ id: "t1", section: "s1", subsection: "sub-b" }),
+      createScheduledTask({ id: "t2", section: "s1", subsection: "sub-a" }),
+      createScheduledTask({ id: "t3", section: "s2" })
     ];
 
     favoritesModule.renderFavoriteShortcuts();
@@ -1191,6 +1378,7 @@ describe("sections ui", () => {
     ];
     state.settingsCache.subsections = { s1: [] };
     state.settingsCache.favoriteGroupExpanded = { s1: false };
+    state.tasksCache = [createScheduledTask({ id: "t1", section: "s1" })];
 
     favoritesModule.renderFavoriteShortcuts();
 
@@ -1210,8 +1398,8 @@ describe("sections ui", () => {
       ]
     };
     state.tasksCache = [
-      { id: "t1", section: "s1", subsection: "sub1", completed: false },
-      { id: "t2", section: "s1", subsection: "sub2", completed: false }
+      createScheduledTask({ id: "t1", section: "s1", subsection: "sub1" }),
+      createScheduledTask({ id: "t2", section: "s1", subsection: "sub2" })
     ];
 
     favoritesModule.renderFavoriteShortcuts();
@@ -1224,7 +1412,7 @@ describe("sections ui", () => {
     assert.ok(button.innerHTML.includes(">2<"));
   });
 
-  it("treats missing task caches as empty counts", () => {
+  it("treats missing task caches as no favorites scheduled today", () => {
     state.settingsCache.sections = [
       { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
     ];
@@ -1234,9 +1422,39 @@ describe("sections ui", () => {
     favoritesModule.renderFavoriteShortcuts();
 
     const sidebar = elementMap.get("sidebar-favorites");
-    const row = findByDataset(sidebar, "favKey", "section:s1");
-    const button = findByTestAttr(row, "sidebar-fav-button");
-    assert.ok(button.innerHTML.includes("sidebar-fav-count--empty"));
+    const empty = findByTestAttr(sidebar, "sidebar-fav-empty");
+    assert.ok(empty);
+    assert.strictEqual(empty.textContent, "No favorites available right now");
+  });
+
+  it("shows the scheduled-today empty state for subsection-only favorites", () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work", favorite: false, favoriteOrder: null }
+    ];
+    state.settingsCache.subsections = {
+      s1: [{ id: "sub1", name: "Later", favorite: true, favoriteOrder: 1 }]
+    };
+    state.tasksCache = [];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    const empty = findByTestAttr(sidebar, "sidebar-fav-empty");
+    assert.ok(empty);
+    assert.strictEqual(empty.textContent, "No favorites available right now");
+  });
+
+  it("falls back cleanly when favorite config collections are missing", () => {
+    state.settingsCache.sections = null;
+    state.settingsCache.subsections = null;
+    state.tasksCache = [];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    const empty = findByTestAttr(sidebar, "sidebar-fav-empty");
+    assert.ok(empty);
+    assert.strictEqual(empty.textContent, "No favorites yet");
   });
 
   it("fills defaults when sections and subsections are missing", async () => {

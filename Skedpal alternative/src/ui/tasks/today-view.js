@@ -1,8 +1,4 @@
 import {
-  END_OF_DAY_HOUR,
-  END_OF_DAY_MINUTE,
-  END_OF_DAY_MS,
-  END_OF_DAY_SECOND,
   TASK_STATUS_SCHEDULED,
   domRefs
 } from "../constants.js";
@@ -11,47 +7,13 @@ import { formatEventTimeRange, getCalendarEventStyles } from "../calendar-render
 import { renderTaskCard } from "./task-card.js";
 import { getSectionName, getSubsectionsFor } from "../sections-data.js";
 import { buildOpenInNewTabIcon, normalizeTimeMap } from "../utils.js";
+import { getDayRange, getTaskStartInRange } from "./task-schedule-range.js";
 
 const URL_PATTERN = /https?:\/\/\S+/;
 const UID_PATTERN = /#?UID:[^\s]+/;
 
-function startOfDay(date) {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-function endOfDay(date) {
-  const d = new Date(date);
-  d.setHours(END_OF_DAY_HOUR, END_OF_DAY_MINUTE, END_OF_DAY_SECOND, END_OF_DAY_MS);
-  return d;
-}
-
 export function getTodayRange(date = new Date()) {
-  const dayStart = startOfDay(date);
-  const dayEnd = endOfDay(date);
-  return { start: dayStart, end: dayEnd, days: 1 };
-}
-
-function getTodayStart(task, dayStart, dayEnd) {
-  const instances = Array.isArray(task.scheduledInstances)
-    ? task.scheduledInstances
-    : [];
-  const todayInstance = instances
-    .map((instance) => {
-      const start = instance?.start ? new Date(instance.start) : null;
-      return start && !Number.isNaN(start) ? start : null;
-    })
-    .filter(Boolean)
-    .find((start) => start >= dayStart && start <= dayEnd);
-  if (todayInstance) {return todayInstance;}
-  if (task.scheduledStart) {
-    const start = new Date(task.scheduledStart);
-    if (!Number.isNaN(start) && start >= dayStart && start <= dayEnd) {
-      return start;
-    }
-  }
-  return null;
+  return getDayRange(date);
 }
 
 function buildTodayTaskEntries(tasks, dayStart, dayEnd) {
@@ -59,7 +21,7 @@ function buildTodayTaskEntries(tasks, dayStart, dayEnd) {
     .filter((task) => !task.completed && task.scheduleStatus === TASK_STATUS_SCHEDULED)
     .map((task) => ({
       task,
-      todayStart: getTodayStart(task, dayStart, dayEnd)
+      todayStart: getTaskStartInRange(task, dayStart, dayEnd)
     }))
     .filter((entry) => entry.todayStart)
     .sort((a, b) => a.todayStart - b.todayStart)

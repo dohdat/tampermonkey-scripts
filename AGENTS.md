@@ -56,3 +56,10 @@ function setupResizeListener() {
 - Scheduling changes keep deadline/priority/TimeMap rules intact; background service worker remains lightweight.
 - Tailwind rebuilt when HTML changes affect styles; generated CSS not edited by hand.
 
+## Commit Message
+- Always include a suggested commit message when making changes.
+- Keep messages short, descriptive, and scoped to the change.
+- Format: `<type>: <what changed>`
+
+Example:
+- `fix(favorites): hide sections with only future-scheduled tasks`

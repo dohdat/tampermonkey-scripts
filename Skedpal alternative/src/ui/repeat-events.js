@@ -146,6 +146,20 @@ function handleRepeatIntervalInput() {
   taskRepeatInterval.value = parsed;
 }
 
+function selectRepeatIntervalValue() {
+  const { taskRepeatInterval } = getRepeatEventRefs();
+  if (!taskRepeatInterval || typeof taskRepeatInterval.select !== "function") {return;}
+  taskRepeatInterval.select();
+}
+
+function handleRepeatIntervalFocus() {
+  selectRepeatIntervalValue();
+}
+
+function handleRepeatIntervalClick() {
+  selectRepeatIntervalValue();
+}
+
 function handleRepeatDayModeChange() {
   const { taskRepeatDayMode } = getRepeatEventRefs();
   if (!taskRepeatDayMode) {return;}
@@ -426,8 +440,16 @@ function registerRepeatIntervalHandlers() {
   const { taskRepeatInterval, taskRepeatDayMode } = getRepeatEventRefs();
   if (taskRepeatInterval) {
     taskRepeatInterval.addEventListener("input", handleRepeatIntervalInput);
+    taskRepeatInterval.addEventListener("focus", handleRepeatIntervalFocus);
+    taskRepeatInterval.addEventListener("click", handleRepeatIntervalClick);
     cleanupFns.push(() =>
       taskRepeatInterval.removeEventListener("input", handleRepeatIntervalInput)
+    );
+    cleanupFns.push(() =>
+      taskRepeatInterval.removeEventListener("focus", handleRepeatIntervalFocus)
+    );
+    cleanupFns.push(() =>
+      taskRepeatInterval.removeEventListener("click", handleRepeatIntervalClick)
     );
   }
   if (taskRepeatDayMode) {

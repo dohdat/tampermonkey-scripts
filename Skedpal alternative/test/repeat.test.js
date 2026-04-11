@@ -68,6 +68,10 @@ class FakeElement {
   focus() {
     this._focused = true;
   }
+
+  select() {
+    this._selected = true;
+  }
 }
 
 global.document = {
@@ -714,6 +718,18 @@ describe("repeat utils", () => {
     assert.strictEqual(domRefs.taskRepeatInterval.value, 1);
   });
 
+  it("selects the repeat interval value on focus and click", () => {
+    registerRepeatEventHandlers();
+
+    domRefs.taskRepeatInterval._selected = false;
+    domRefs.taskRepeatInterval._handlers.focus();
+    assert.strictEqual(domRefs.taskRepeatInterval._selected, true);
+
+    domRefs.taskRepeatInterval._selected = false;
+    domRefs.taskRepeatInterval._handlers.click();
+    assert.strictEqual(domRefs.taskRepeatInterval._selected, true);
+  });
+
   it("updates daily mode from the repeat modal", () => {
     registerRepeatEventHandlers();
     domRefs.taskRepeatDayMode.value = "completion";
@@ -776,6 +792,8 @@ describe("repeat utils", () => {
     cleanup();
     assert.strictEqual(domRefs.taskRepeatSelect._handlers.change, undefined);
     assert.strictEqual(domRefs.taskRepeatEndDate._handlers.input, undefined);
+    assert.strictEqual(domRefs.taskRepeatInterval._handlers.focus, undefined);
+    assert.strictEqual(domRefs.taskRepeatInterval._handlers.click, undefined);
   });
 
   it("handles repeat end count changes", () => {

@@ -588,7 +588,6 @@
                         <h4 id="timemap-modal-title" class="text-base font-semibold" data-test-skedpal="timemap-form-title">Define available windows</h4>
                       </div>
                       <div class="flex items-center gap-2" data-test-skedpal="timemap-form-header-actions">
-                        <button id="timemap-reset" type="button" class="text-sm text-lime-300 hover:text-lime-200" data-test-skedpal="timemap-reset">Reset</button>
                         <button
                           class="modal-close-btn"
                           type="button"
@@ -684,31 +683,47 @@
                         ></div>
                         <div id="timemap-day-rows" class="grid gap-2" data-test-skedpal="timemap-day-rows"></div>
                       </div>
-                      <div class="flex flex-wrap items-center gap-2" data-test-skedpal="timemap-form-actions">
-                        <button
-                          class="rounded-lg border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-lime-400"
-                          type="button"
-                          id="timemap-cancel"
-                          data-timemap-modal-close
-                          data-test-skedpal="timemap-cancel"
+                      <div class="space-y-3" data-test-skedpal="timemap-form-actions">
+                        <label
+                          class="flex w-full items-center gap-3 rounded-xl border border-slate-800 bg-slate-800/70 px-4 py-3 text-sm font-semibold text-slate-200"
+                          data-test-skedpal="timemap-set-default-label"
                         >
-                          Cancel
-                        </button>
-                        <button
-                          class="rounded-lg border-lime-400/60 px-4 py-2 text-sm font-semibold text-lime-300 hover:border-lime-400"
-                          type="button"
-                          id="timemap-set-default"
-                          data-test-skedpal="timemap-set-default"
-                        >
-                          Set as default
-                        </button>
-                        <button
-                          class="rounded-lg bg-lime-400 px-4 py-2 text-sm font-semibold text-slate-900 shadow hover:bg-lime-300"
-                          type="submit"
-                          data-test-skedpal="timemap-save"
-                        >
-                          Save TimeMap
-                        </button>
+                          <input
+                            id="timemap-set-default"
+                            type="checkbox"
+                            class="h-4 w-4 rounded border-slate-600 bg-black accent-lime-400"
+                            data-test-skedpal="timemap-set-default"
+                          />
+                          <span data-test-skedpal="timemap-set-default-text">Set as default for all new TimeMaps</span>
+                        </label>
+                        <div class="flex flex-wrap items-center justify-between gap-3" data-test-skedpal="timemap-form-actions-row">
+                          <button
+                            class="rounded-lg border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-lime-400"
+                            type="button"
+                            id="timemap-cancel"
+                            data-timemap-modal-close
+                            data-test-skedpal="timemap-cancel"
+                          >
+                            Cancel
+                          </button>
+                          <div class="ml-auto flex flex-wrap items-center justify-end gap-2" data-test-skedpal="timemap-form-actions-right">
+                            <button
+                              id="timemap-reset"
+                              type="button"
+                              class="rounded-lg border-slate-700 px-4 py-2 text-sm font-semibold text-lime-300 hover:border-lime-400 hover:text-lime-200"
+                              data-test-skedpal="timemap-reset"
+                            >
+                              Reset
+                            </button>
+                            <button
+                              class="rounded-lg bg-lime-400 px-4 py-2 text-sm font-semibold text-slate-900 shadow hover:bg-lime-300"
+                              type="submit"
+                              data-test-skedpal="timemap-save"
+                            >
+                              Save TimeMap
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     </form>
                   </div>

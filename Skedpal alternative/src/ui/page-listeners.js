@@ -3,7 +3,6 @@ import {
   resetTimeMapForm,
   initTimeMapFormInteractions,
   handleTimeMapSubmit,
-  handleSetDefaultTimeMap,
   handleTimeMapListClick,
   openTimeMapForm,
   closeTimeMapForm
@@ -384,15 +383,10 @@ export function registerEventListeners() {
 function registerTimeMapHandlers() {
   const cleanupFns = [];
   const timeMapForm = document.getElementById("timemap-form");
-  const timeMapSetDefault = document.getElementById("timemap-set-default");
   const timeMapReset = document.getElementById("timemap-reset");
   if (timeMapForm) {
     timeMapForm.addEventListener("submit", handleTimeMapSubmit);
     cleanupFns.push(() => timeMapForm.removeEventListener("submit", handleTimeMapSubmit));
-  }
-  if (timeMapSetDefault) {
-    timeMapSetDefault.addEventListener("click", handleSetDefaultTimeMap);
-    cleanupFns.push(() => timeMapSetDefault.removeEventListener("click", handleSetDefaultTimeMap));
   }
   if (timeMapReset) {
     timeMapReset.addEventListener("click", resetTimeMapForm);

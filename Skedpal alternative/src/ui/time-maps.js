@@ -16,7 +16,13 @@ import { appendExternalCalendarOptions, getExternalCalendarOptionNodes } from ".
 import { buildTimeMapOptionLabel, buildTimeMapOptionSection } from "./time-map-option-groups.js";
 import { setDisclosureButtonState } from "./task-templates-utils.js";
 import { buildDefaultTimeMapRules, getDuplicatedRulesForAllDays, getTimeMapDayRowsList, sortTimeMapDayRows, syncTimeMapDaySelectOptions } from "./time-map-day-utils.js";
-import { createTimeBlock, minutesToTimeString, normalizeTimeRange, setupTimeMapTimelineInteractions, syncTimeMapTimelineHeader } from "./time-map-timeline.js";
+import {
+  createTimelineRow,
+  minutesToTimeString,
+  normalizeTimeRange,
+  setupTimeMapTimelineInteractions,
+  syncTimeMapTimelineHeader
+} from "./time-map-timeline.js";
 import { createTimeMapDayRow } from "./time-map-day-row.js";
 import { initTimeMapModalInteractions, showTimeMapModal, hideTimeMapModal } from "./time-map-modal.js";
 const getTimeMapList = () => domRefs.timeMapList;
@@ -31,6 +37,7 @@ const getTimeMapDaySelect = () => domRefs.timeMapDaySelect;
 const getTimeMapDayAdd = () => domRefs.timeMapDayAdd;
 const getTimeMapSectionContent = () => domRefs.timeMapSectionContent;
 const getTimeMapSectionToggleBtn = () => domRefs.timeMapSectionToggleBtn;
+const getTimeMapSetDefaultInput = () => document.getElementById("timemap-set-default");
 
 function syncTimeMapColorSwatch(color) {
   const swatch = getTimeMapColorSwatch();
@@ -59,16 +66,22 @@ function handleRemoveDayClick(trigger) {
 function handleRemoveBlockClick(trigger) {
   const blockRow = trigger?.closest?.("[data-block]");
   if (!blockRow) {return;}
+  const timeline = blockRow.parentNode || blockRow.parentElement || null;
+  const timelineRow = timeline?.parentNode || timeline?.parentElement || null;
   blockRow.remove();
+  if ((timeline?.children || []).length === 0) {
+    timelineRow?.remove?.();
+  }
 }
 function handleAddBlockClick(trigger) {
   const btn = trigger;
   const day = btn?.dataset?.day;
   if (!day) {return;}
   const row = btn.closest?.("[data-day-row]");
-  const timeline = row?.querySelector?.(`[data-timeline="${day}"]`);
-  if (!timeline) {return;}
-  timeline.appendChild(createTimeBlock(day));
+  const timelineStack = row?.querySelector?.(`[data-timeline-stack="${day}"]`);
+  if (!timelineStack) {return;}
+  timelineStack.appendChild(createTimelineRow(day));
+  row.appendChild(btn);
 }
 function handleTimeMapDayAddClick() {
   const timeMapDaySelect = getTimeMapDaySelect();
@@ -317,6 +330,7 @@ export function getTimeMapFormData() {
   const name = document.getElementById("timemap-name").value.trim();
   const timeMapColorInput = getTimeMapColorInput();
   const timeMapDayRows = getTimeMapDayRows();
+  const timeMapSetDefaultInput = getTimeMapSetDefaultInput();
   if (!timeMapColorInput || !timeMapDayRows) {return null;}
   let color = (timeMapColorInput.value || "").trim();
   const isPlaceholder = color.toLowerCase() === "#000000";
@@ -335,7 +349,7 @@ export function getTimeMapFormData() {
     timeMapColorInput.value = color;
   }
   syncTimeMapColorSwatch(color);
-  return { id, name, rules, color };
+  return { id, name, rules, color, setAsDefault: Boolean(timeMapSetDefaultInput?.checked) };
 }
 
 export function addTimeMapDay(day) {
@@ -369,19 +383,29 @@ export async function handleTimeMapSubmit(event) {
   event.preventDefault();
   const timeMap = getTimeMapFormData();
   if (!timeMap) {return;}
-  await saveTimeMap(timeMap);
+  const { setAsDefault, ...timeMapPayload } = timeMap;
+  await saveTimeMap(timeMapPayload);
+  const currentDefaultTimeMapId = state.settingsCache.defaultTimeMapId;
+  let nextDefaultTimeMapId = currentDefaultTimeMapId;
+  if (setAsDefault) {
+    nextDefaultTimeMapId = timeMapPayload.id;
+  } else if (currentDefaultTimeMapId === timeMapPayload.id) {
+    nextDefaultTimeMapId = null;
+  }
+  const defaultChanged = nextDefaultTimeMapId !== currentDefaultTimeMapId;
+  if (defaultChanged) {
+    state.settingsCache = {
+      ...state.settingsCache,
+      defaultTimeMapId: nextDefaultTimeMapId
+    };
+    await saveSettings(state.settingsCache);
+  }
   resetTimeMapForm();
   closeTimeMapForm();
-  await loadTimeMaps();
-}
-
-export async function handleSetDefaultTimeMap(event) {
-  event.preventDefault();
-  const timeMap = getTimeMapFormData();
-  if (!timeMap) {return;}
-  await saveTimeMap(timeMap);
-  state.settingsCache = { ...state.settingsCache, defaultTimeMapId: timeMap.id };
-  await saveSettings(state.settingsCache);
+  if (!defaultChanged) {
+    await loadTimeMaps();
+    return;
+  }
   const { loadTasks } = await import("./tasks/tasks-actions.js");
   await Promise.all([loadTimeMaps(), loadTasks()]);
 }
@@ -391,11 +415,15 @@ export function resetTimeMapForm() {
   document.getElementById("timemap-name").value = "";
   const timeMapColorInput = getTimeMapColorInput();
   const timeMapDayRows = getTimeMapDayRows();
+  const timeMapSetDefaultInput = getTimeMapSetDefaultInput();
   if (timeMapColorInput) {
     assignAutoUnusedTimeMapColor();
   }
   if (timeMapDayRows) {
     renderDayRows(timeMapDayRows, buildDefaultTimeMapRules());
+  }
+  if (timeMapSetDefaultInput) {
+    timeMapSetDefaultInput.checked = false;
   }
 }
 
@@ -484,6 +512,7 @@ async function handleTimeMapEdit(editId, timeMaps) {
   document.getElementById("timemap-name").value = tm.name;
   const timeMapColorInput = getTimeMapColorInput();
   const timeMapDayRows = getTimeMapDayRows();
+  const timeMapSetDefaultInput = getTimeMapSetDefaultInput();
   if (timeMapColorInput) {
     const color = tm.color || pickTimeMapColor(timeMaps, `${tm.id}:${tm.name}`);
     timeMapColorInput.value = color;
@@ -491,6 +520,9 @@ async function handleTimeMapEdit(editId, timeMaps) {
   }
   if (timeMapDayRows) {
     renderDayRows(timeMapDayRows, tm.rules);
+  }
+  if (timeMapSetDefaultInput) {
+    timeMapSetDefaultInput.checked = state.settingsCache.defaultTimeMapId === tm.id;
   }
   openTimeMapForm();
   const { switchView } = await import("./navigation.js");

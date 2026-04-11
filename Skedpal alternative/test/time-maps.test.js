@@ -115,6 +115,10 @@ class FakeElement {
       const value = selector.split('"')[1];
       return findFirst(this, (node) => node.dataset?.dayRow === value);
     }
+    if (selector?.startsWith("[data-timeline-stack=")) {
+      const value = selector.split('"')[1];
+      return findFirst(this, (node) => node.dataset?.timelineStack === value);
+    }
     if (selector?.startsWith("[data-timeline=")) {
       const value = selector.split('"')[1];
       return findFirst(this, (node) => node.dataset?.timeline === value);
@@ -178,6 +182,7 @@ elements.set("timemap-modal", new FakeElement("div"));
 elements.set("timemap-list", new FakeElement("div"));
 elements.set("timemap-form-wrap", new FakeElement("div"));
 elements.set("timemap-toggle", new FakeElement("button"));
+elements.set("timemap-set-default", new FakeElement("input"));
 elements.set("task-timemap-options", new FakeElement("div"));
 
 function installDomStubs() {
@@ -363,7 +368,8 @@ describe("time maps", () => {
       id: "tm-uuid",
       name: "Work",
       rules: [{ day: 1, startTime: "09:00", endTime: "12:00" }],
-      color: "#22c55e"
+      color: "#22c55e",
+      setAsDefault: false
     });
 
     alertMessage = "";
@@ -642,10 +648,27 @@ describe("time maps", () => {
 
     elements.get("timemap-id").value = "tm-1";
     elements.get("timemap-name").value = "Work";
+    elements.get("timemap-set-default").checked = true;
     resetTimeMapForm();
     assert.strictEqual(elements.get("timemap-id").value, "");
     assert.strictEqual(elements.get("timemap-name").value, "");
+    assert.strictEqual(elements.get("timemap-set-default").checked, false);
     assert.strictEqual(dayRows.children.length, dayOptions.length);
+  });
+
+  it("includes the default checkbox state in time map form data", () => {
+    elements.get("timemap-name").value = "Defaultable";
+    elements.get("timemap-color").value = "#22c55e";
+    elements.get("timemap-set-default").checked = true;
+    elements.get("timemap-day-rows").querySelectorAll = () => [
+      createRow({
+        day: 1,
+        blocks: [{ startMinute: 540, endMinute: 720 }]
+      })
+    ];
+
+    const data = getTimeMapFormData();
+    assert.strictEqual(data?.setAsDefault, true);
   });
 
   it("duplicates the current time range to all days", () => {
@@ -683,9 +706,14 @@ describe("time maps", () => {
 
     const dayRow = new FakeElement("div");
     dayRow.dataset.dayRow = "1";
+    const timelineStack = new FakeElement("div");
+    timelineStack.dataset.timelineStack = "1";
+    const timelineRow = new FakeElement("div");
     const timeline = new FakeElement("div");
     timeline.dataset.timeline = "1";
-    dayRow.appendChild(timeline);
+    timelineRow.appendChild(timeline);
+    timelineStack.appendChild(timelineRow);
+    dayRow.appendChild(timelineStack);
     dayRows.appendChild(dayRow);
 
     const addBlockBtn = new FakeElement("button");
@@ -707,6 +735,7 @@ describe("time maps", () => {
     const cleanup = initTimeMapFormInteractions();
     dayRows._handlers.click({ target: {} });
     dayRows._handlers.click({ target: addBlockBtn });
+    assert.strictEqual(timelineStack.children.length, 2);
     dayRows._handlers.click({ target: removeBlockBtn });
     dayRows._handlers.click({ target: duplicateDayBtn });
     dayRows._handlers.click({ target: removeDayBtn });
@@ -764,6 +793,90 @@ describe("time maps", () => {
     dayRows._handlers.click({ target: removeDayBtn });
     dayRows._handlers.click({ target: removeBlockBtn });
     addTimeMapDay(99);
+    cleanup();
+  });
+
+  it("adds a separate timeline row when adding another time range", () => {
+    global.Element = FakeElement;
+    global.window = {
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+
+    const dayRows = new FakeElement("div");
+    const dayAdd = new FakeElement("button");
+    const colorAutoAssign = elements.get("timemap-color-auto-assign");
+    domRefs.timeMapDayRows = dayRows;
+    domRefs.timeMapDayAdd = dayAdd;
+    domRefs.timeMapColorAutoAssignBtn = colorAutoAssign;
+    domRefs.timeMapDaySelect = new FakeElement("select");
+
+    const dayRow = new FakeElement("div");
+    dayRow.dataset.dayRow = "1";
+    const timelineStack = new FakeElement("div");
+    timelineStack.dataset.timelineStack = "1";
+    const firstTimelineRow = new FakeElement("div");
+    const firstTimeline = new FakeElement("div");
+    firstTimeline.dataset.timeline = "1";
+    firstTimelineRow.appendChild(firstTimeline);
+    timelineStack.appendChild(firstTimelineRow);
+    const addBlockBtn = new FakeElement("button");
+    addBlockBtn.dataset.day = "1";
+    addBlockBtn.closestResult = { "[data-day-row]": dayRow, "[data-block-add]": addBlockBtn };
+    dayRow.appendChild(timelineStack);
+    dayRow.appendChild(addBlockBtn);
+    dayRows.appendChild(dayRow);
+
+    const cleanup = initTimeMapFormInteractions();
+    dayRows._handlers.click({ target: addBlockBtn });
+
+    assert.strictEqual(timelineStack.children.length, 2);
+    assert.strictEqual(dayRow.children[dayRow.children.length - 1], addBlockBtn);
+
+    cleanup();
+  });
+
+  it("removes the whole timeline row when its last block is deleted", () => {
+    global.Element = FakeElement;
+    global.window = {
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+
+    const dayRows = new FakeElement("div");
+    const dayAdd = new FakeElement("button");
+    const colorAutoAssign = elements.get("timemap-color-auto-assign");
+    domRefs.timeMapDayRows = dayRows;
+    domRefs.timeMapDayAdd = dayAdd;
+    domRefs.timeMapColorAutoAssignBtn = colorAutoAssign;
+    domRefs.timeMapDaySelect = new FakeElement("select");
+
+    const dayRow = new FakeElement("div");
+    dayRow.dataset.dayRow = "1";
+    const timelineStack = new FakeElement("div");
+    timelineStack.dataset.timelineStack = "1";
+    const timelineRow = new FakeElement("div");
+    const timeline = new FakeElement("div");
+    timeline.dataset.timeline = "1";
+    const block = new FakeElement("div");
+    block.dataset.block = "1";
+    const removeBlockBtn = new FakeElement("button");
+    removeBlockBtn.closestResult = {
+      "[data-block]": block,
+      "[data-block-remove]": removeBlockBtn
+    };
+
+    timeline.appendChild(block);
+    timelineRow.appendChild(timeline);
+    timelineStack.appendChild(timelineRow);
+    dayRow.appendChild(timelineStack);
+    dayRows.appendChild(dayRow);
+
+    const cleanup = initTimeMapFormInteractions();
+    dayRows._handlers.click({ target: removeBlockBtn });
+
+    assert.strictEqual(timelineStack.children.length, 0);
+
     cleanup();
   });
 

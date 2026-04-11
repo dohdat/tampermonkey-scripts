@@ -130,7 +130,10 @@ export function createTimeBlock(day, block = { startTime: TIME_MAP_DEFAULT_START
   return wrapper;
 }
 
-export function createTimeline(day, blocks) {
+export function createTimelineRow(
+  day,
+  block = { startTime: TIME_MAP_DEFAULT_START, endTime: TIME_MAP_DEFAULT_END }
+) {
   const timelineRow = document.createElement("div");
   timelineRow.className = "timemap-timeline-row";
   timelineRow.setAttribute("data-test-skedpal", "timemap-timeline-row");
@@ -138,13 +141,23 @@ export function createTimeline(day, blocks) {
   timeline.className = "timemap-timeline";
   timeline.dataset.timeline = day;
   timeline.setAttribute("data-test-skedpal", "timemap-timeline");
-  if (blocks.length > 0) {
-    blocks.forEach((block) => timeline.appendChild(createTimeBlock(day, block)));
-  } else {
-    timeline.appendChild(createTimeBlock(day));
-  }
+  timeline.appendChild(createTimeBlock(day, block));
   timelineRow.appendChild(timeline);
   return timelineRow;
+}
+
+export function createTimeline(day, blocks) {
+  const timelineStack = document.createElement("div");
+  timelineStack.className = "grid gap-2";
+  timelineStack.dataset.timelineStack = String(day);
+  timelineStack.setAttribute("data-test-skedpal", "timemap-timeline-stack");
+  const safeBlocks = Array.isArray(blocks) && blocks.length
+    ? blocks
+    : [{ startTime: TIME_MAP_DEFAULT_START, endTime: TIME_MAP_DEFAULT_END }];
+  safeBlocks.forEach((block) => {
+    timelineStack.appendChild(createTimelineRow(day, block));
+  });
+  return timelineStack;
 }
 
 function getEventTargetElement(event) {

@@ -37,4 +37,30 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('id="task-template-list-wrap" class="hidden mt-2"'));
     assert.ok(markup.includes('id="task-template-list" class="grid gap-2"'));
   });
+
+  it("uses a checkbox default control and reordered TimeMap footer actions", () => {
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    assert.ok(markup.includes('id="timemap-set-default"'));
+    assert.ok(markup.includes('type="checkbox"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-set-default-label"'));
+    assert.ok(
+      markup.includes(
+        'class="flex w-full items-center gap-3 rounded-xl border border-slate-800 bg-slate-800/70 px-4 py-3 text-sm font-semibold text-slate-200"'
+      )
+    );
+    assert.ok(markup.includes("Set as default for all new TimeMaps"));
+    assert.ok(markup.includes('data-test-skedpal="timemap-form-actions-row"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-form-actions-right"'));
+
+    const cancelIndex = markup.indexOf('data-test-skedpal="timemap-cancel"');
+    const defaultIndex = markup.indexOf('data-test-skedpal="timemap-set-default"');
+    const resetIndex = markup.indexOf('data-test-skedpal="timemap-reset"');
+    const saveIndex = markup.indexOf('data-test-skedpal="timemap-save"');
+
+    assert.ok(cancelIndex !== -1 && defaultIndex !== -1 && resetIndex !== -1 && saveIndex !== -1);
+    assert.ok(defaultIndex < cancelIndex);
+    assert.ok(cancelIndex < resetIndex);
+    assert.ok(resetIndex < saveIndex);
+  });
 });

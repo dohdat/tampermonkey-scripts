@@ -3,6 +3,7 @@ import { afterEach, describe, it } from "mocha";
 import {
   createTimeBlock,
   createTimeline,
+  createTimelineRow,
   minutesToTimeString,
   normalizeTimeRange,
   setupTimeMapTimelineInteractions,
@@ -151,11 +152,26 @@ describe("time map timeline helpers", () => {
 
   it("builds timelines with default blocks", () => {
     installDomStubs();
-    const timelineRow = createTimeline(1, []);
+    const timelineStack = createTimeline(1, []);
+    assert.strictEqual(timelineStack.children.length, 1);
+    const timelineRow = timelineStack.children[0];
     assert.strictEqual(timelineRow.children.length, 1);
     const timeline = timelineRow.children[0];
     assert.strictEqual(timeline.dataset.timeline, 1);
     assert.strictEqual(timeline.children.length, 1);
+  });
+
+  it("creates a dedicated row per time range", () => {
+    installDomStubs();
+    const timelineStack = createTimeline(1, [
+      { startTime: "09:00", endTime: "12:00" },
+      { startTime: "13:00", endTime: "15:00" }
+    ]);
+    assert.strictEqual(timelineStack.children.length, 2);
+
+    const extraRow = createTimelineRow(1, { startTime: "16:00", endTime: "17:00" });
+    assert.strictEqual(extraRow.children.length, 1);
+    assert.strictEqual(extraRow.children[0].children.length, 1);
   });
 
   it("syncs timeline headers when present or missing", () => {

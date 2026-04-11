@@ -63,4 +63,14 @@ describe("app shell layout", () => {
     assert.ok(cancelIndex < resetIndex);
     assert.ok(resetIndex < saveIndex);
   });
+
+  it("aligns the TimeMap timeline header to the track grid", () => {
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    assert.ok(markup.includes('data-test-skedpal="timemap-timeline-header"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-timeline-header-day-spacer"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-timeline-header-body"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-timeline-header-track"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-timeline-header-remove-spacer"'));
+  });
 });

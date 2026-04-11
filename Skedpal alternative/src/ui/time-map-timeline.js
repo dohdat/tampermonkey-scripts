@@ -60,14 +60,15 @@ function buildCompactTimeRangeLabel(startMinutes, endMinutes) {
 export function syncTimeMapTimelineHeader() {
   const header = document.getElementById("timemap-timeline-header");
   if (!header) {return;}
-  header.innerHTML = "";
+  const track = header.querySelector?.("[data-test-skedpal='timemap-timeline-header-track']") || header;
+  track.innerHTML = "";
   TIME_MAP_LABEL_HOURS.forEach((hour) => {
     const tick = document.createElement("span");
     tick.className = "timemap-timeline-tick";
     tick.style.left = `${(hour / HOURS_PER_DAY) * ONE_HUNDRED}%`;
     tick.textContent = String(hour).padStart(TWO, "0");
     tick.setAttribute("data-test-skedpal", "timemap-timeline-tick");
-    header.appendChild(tick);
+    track.appendChild(tick);
   });
 }
 

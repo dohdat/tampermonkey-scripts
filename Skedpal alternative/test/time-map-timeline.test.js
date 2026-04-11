@@ -55,6 +55,11 @@ class FakeElement {
     if (selector === "[data-block-label]") {
       return this.children.find((child) => child?.dataset?.blockLabel) || null;
     }
+    if (selector === "[data-test-skedpal='timemap-timeline-header-track']") {
+      return this.children.find(
+        (child) => child?.attributes?.["data-test-skedpal"] === "timemap-timeline-header-track"
+      ) || null;
+    }
     return null;
   }
 
@@ -198,12 +203,15 @@ describe("time map timeline helpers", () => {
 
   it("syncs timeline headers when present or missing", () => {
     const header = new FakeElement("div");
+    const headerTrack = new FakeElement("div");
+    headerTrack.setAttribute("data-test-skedpal", "timemap-timeline-header-track");
+    header.appendChild(headerTrack);
     global.document = {
       createElement: (tag) => new FakeElement(tag),
       getElementById: (id) => (id === "timemap-timeline-header" ? header : null)
     };
     syncTimeMapTimelineHeader();
-    assert.strictEqual(header.children.length, TIME_MAP_LABEL_HOURS.length);
+    assert.strictEqual(headerTrack.children.length, TIME_MAP_LABEL_HOURS.length);
 
     global.document = {
       createElement: (tag) => new FakeElement(tag),

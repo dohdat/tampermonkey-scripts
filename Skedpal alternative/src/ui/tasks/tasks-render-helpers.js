@@ -3,6 +3,7 @@ import { getUpcomingOccurrences } from "../../core/scheduler.js";
 import { addDays, endOfDay } from "../../core/scheduler/date-utils.js";
 import { getOccurrenceEntries } from "../../core/scheduler/occurrences.js";
 import { getLocalDateKey } from "../../core/scheduler/date-utils.js";
+import { resolveOccurrenceDueDate } from "../../background/schedule-helpers.js";
 import { TASK_REPEAT_NONE, UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS } from "../constants.js";
 import { isOccurrenceWithinHorizon } from "./occurrence-horizon.js";
 import { findScheduledOccurrenceMatches } from "./occurrence-instance-matches.js";
@@ -228,6 +229,7 @@ export function buildFirstOccurrenceUnscheduledMap(tasks, settings, now = new Da
     if (!occurrences.length) {return;}
     const first = occurrences[0];
     if (!isOccurrenceWithinHorizon(task, first.date, horizonEnd)) {return;}
+    if (shouldDelayFirstOccurrenceUnscheduledWarning(task, first.date, now, horizonEnd)) {return;}
     if (
       isDeferredSequentialSingleOccurrence(
         task,
@@ -248,6 +250,18 @@ export function buildFirstOccurrenceUnscheduledMap(tasks, settings, now = new Da
     }
   });
   return unscheduledById;
+}
+
+function shouldDelayFirstOccurrenceUnscheduledWarning(task, occurrenceDate, now, horizonEnd) {
+  const repeat = task?.repeat;
+  if (!repeat || repeat.unit !== "week" || repeat.weeklyMode !== "any") {
+    return false;
+  }
+  const dueDate = resolveOccurrenceDueDate(repeat, occurrenceDate, horizonEnd);
+  if (!(dueDate instanceof Date) || Number.isNaN(dueDate.getTime())) {
+    return false;
+  }
+  return dueDate > now;
 }
 
 function buildSubsectionSortButton({ subsectionId, sectionId, themeColors, icons }) {

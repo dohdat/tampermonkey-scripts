@@ -251,6 +251,35 @@ describe("report", () => {
     assert.strictEqual(rows[0].firstOccurrenceUnscheduled, true);
   });
 
+  it("does not include weekly-any tasks before the selected week window is due", () => {
+    const now = new Date(2026, 3, 9, 12, 0, 0, 0);
+    const tasks = [
+      {
+        id: "weekly-any-pending",
+        title: "Connected awards ($100)",
+        scheduleStatus: "unscheduled",
+        missedCount: 0,
+        expectedCount: 0,
+        missedLastRun: 0,
+        priority: 3,
+        repeat: {
+          type: "custom",
+          unit: "week",
+          interval: 12,
+          weeklyDays: [0, 1, 2, 3, 4, 5, 6],
+          weeklyMode: "any"
+        },
+        repeatAnchor: new Date(2026, 1, 13, 9, 0, 0, 0).toISOString(),
+        completedOccurrences: ["2026-02-14T07:59:59.999Z"],
+        scheduledInstances: []
+      }
+    ];
+
+    const rows = getMissedTaskRows(tasks, { schedulingHorizonDays: 21 }, now);
+
+    assert.strictEqual(rows.length, 0);
+  });
+
   it("includes missed tasks across status fallbacks", () => {
     const tasks = [
       {

@@ -81,6 +81,10 @@ function resolveWeeklyAnyDeadline(repeat, occurrenceDate, horizonEnd) {
   return deadline;
 }
 
+export function resolveOccurrenceDueDate(repeat, occurrenceDate, horizonEnd) {
+  return resolveWeeklyAnyDeadline(repeat, occurrenceDate, horizonEnd);
+}
+
 export function getDueOccurrenceCount(task, now, horizonDays, allTasks = null) {
   if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return 0;}
   const safeHorizonDays = Number(horizonDays);
@@ -98,7 +102,7 @@ export function getDueOccurrenceCount(task, now, horizonDays, allTasks = null) {
   if (!occurrences.length) {return 0;}
   const completedStore = buildCompletedOccurrenceStore(task.completedOccurrences);
   return occurrences.filter((date) => {
-    const dueDate = resolveWeeklyAnyDeadline(normalized.repeat, date, windowEnd);
+    const dueDate = resolveOccurrenceDueDate(normalized.repeat, date, windowEnd);
     if (dueDate > windowEnd) {return false;}
     return !isOccurrenceCompleted(completedStore, date, normalized.repeat);
   }).length;

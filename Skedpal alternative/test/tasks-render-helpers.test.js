@@ -169,6 +169,49 @@ describe("tasks render helpers", () => {
     assert.strictEqual(unscheduled.has("task-completion-fallback"), false);
   });
 
+  it("does not mark weekly-any tasks as first-occurrence unscheduled before the selected week ends", async () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate(2026, 3, 9, 12, 0, 0, 0);
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const { buildFirstOccurrenceUnscheduledMap } =
+        await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=2b");
+
+      const task = {
+        id: "task-weekly-any-pending",
+        repeatAnchor: new Date(2026, 1, 13, 9, 0, 0, 0).toISOString(),
+        repeat: {
+          type: "custom",
+          unit: "week",
+          interval: 12,
+          weeklyDays: [0, 1, 2, 3, 4, 5, 6],
+          weeklyMode: "any"
+        },
+        completedOccurrences: ["2026-02-14T07:59:59.999Z"],
+        scheduledInstances: []
+      };
+
+      const unscheduled = buildFirstOccurrenceUnscheduledMap([task], {
+        schedulingHorizonDays: 21
+      });
+
+      assert.strictEqual(unscheduled.has("task-weekly-any-pending"), false);
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
   it("marks an overdue completion-based daily occurrence as unscheduled when only a future stale block exists", async () => {
     const OriginalDate = Date;
     const fixedNow = new OriginalDate(2026, 3, 6, 12, 0, 0, 0);

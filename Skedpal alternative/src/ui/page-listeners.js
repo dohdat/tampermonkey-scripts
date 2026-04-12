@@ -9,20 +9,9 @@ import {
 } from "./time-maps.js";
 import { setRepeatFromSelection } from "./repeat.js";
 import { registerRepeatEventHandlers } from "./repeat-events.js";
-import {
-  handleRepeatOccurrenceComplete,
-  closeRepeatCompleteModal,
-  openTaskEditById,
-  cleanupTasksUpdatedListener
-} from "./tasks/tasks-actions.js";
-import {
-  handleRepeatCompleteConfirm,
-  handleRepeatCompleteListClick
-} from "./tasks/repeat-complete-list-click.js";
-import {
-  handleTaskListInputKeydown,
-  handleTaskListInputPaste
-} from "./tasks/task-list-inputs.js";
+import { handleRepeatOccurrenceComplete, closeRepeatCompleteModal, openTaskEditById, cleanupTasksUpdatedListener } from "./tasks/tasks-actions.js";
+import { handleRepeatCompleteConfirm, handleRepeatCompleteListClick } from "./tasks/repeat-complete-list-click.js";
+import { handleTaskListInputKeydown, handleTaskListInputPaste } from "./tasks/task-list-inputs.js";
 import { initTaskReminderModal, cleanupTaskReminderModal } from "./tasks/task-reminders.js";
 import { registerTaskFormHandlers } from "./page-task-listeners.js";
 import {
@@ -61,15 +50,8 @@ import { initTaskModalSections } from "./task-modal-sections.js";
 import { initTaskPriorityDropdown } from "./tasks/task-priority-dropdown.js";
 import { initTaskDeleteShortcut } from "./tasks/task-delete-shortcut.js";
 import { cleanupCalendarView } from "./calendar.js";
-import {
-  hideNotificationBanner,
-  isNotificationBannerVisible,
-  openLatestNotification
-} from "./notifications.js";
-import {
-  closeTaskOrganizationModal,
-  handleTaskOrganizationModalClick
-} from "./settings-task-organization.js";
+import { handleNotificationCenterClick, handleNotificationCenterDocumentClick, handleNotificationCenterEscape, handleNotificationToggleClick } from "./notification-center-listeners.js";
+import { closeTaskOrganizationModal, handleTaskOrganizationModalClick } from "./settings-task-organization.js";
 import { registerTaskCompletionSoundPriming } from "./task-completion-sound.js";
 
 const {
@@ -101,7 +83,8 @@ const {
   subsectionTaskStartFromClearBtn,
   taskOrganizationModalCloseBtns,
   taskOrganizationModalOutput,
-  notificationToggleButton
+  notificationToggleButton,
+  notificationCenterPanel
 } = domRefs;
 
 function handleTimeMapCancelClick() {
@@ -172,18 +155,6 @@ function handleNavButtonClick(event) {
 
 function handleSettingsToggleClick() {
   switchView("settings");
-}
-
-async function handleNotificationToggleClick() {
-  if (isNotificationBannerVisible(domRefs.notificationBanner)) {
-    hideNotificationBanner();
-    return;
-  }
-  const { openReminderNotifications } = await import("./tasks/task-reminders.js");
-  if (openReminderNotifications({ force: true })) {
-    return;
-  }
-  openLatestNotification();
 }
 
 async function handleFavoritesClick(event) {
@@ -313,6 +284,9 @@ async function handleTaskListTabIndent(event) {
 }
 
 function handleDocumentKeydown(event) {
+  if (handleNotificationCenterEscape(event)) {
+    return;
+  }
   if (!taskFormWrap) {return;}
   if (event.key === "Escape" && !taskFormWrap.classList.contains("hidden")) {
     closeTaskForm();
@@ -460,6 +434,16 @@ function registerNavigationHandlers() {
       notificationToggleButton.removeEventListener("click", handleNotificationToggleClick)
     );
   }
+  if (notificationCenterPanel) {
+    notificationCenterPanel.addEventListener("click", handleNotificationCenterClick);
+    cleanupFns.push(() =>
+      notificationCenterPanel.removeEventListener("click", handleNotificationCenterClick)
+    );
+  }
+  document.addEventListener("mousedown", handleNotificationCenterDocumentClick);
+  cleanupFns.push(() =>
+    document.removeEventListener("mousedown", handleNotificationCenterDocumentClick)
+  );
   window.addEventListener("popstate", applyNavigationFromUrl);
   cleanupFns.push(() => window.removeEventListener("popstate", applyNavigationFromUrl));
   return () => {

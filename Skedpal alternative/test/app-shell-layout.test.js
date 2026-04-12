@@ -89,16 +89,25 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="notification-toggle"'));
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-icon"'));
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-badge"'));
+    assert.ok(markup.includes('data-test-skedpal="notification-center-panel"'));
+    assert.ok(markup.includes('data-test-skedpal="notification-center-tab-notifications"'));
+    assert.ok(markup.includes('data-test-skedpal="notification-center-tab-activities"'));
     assert.ok(markup.includes('aria-label="Notifications"'));
     const brandRowIndex = markup.indexOf('data-test-skedpal="sidebar-brand-row"');
     const brandIndex = markup.indexOf('data-test-skedpal="sidebar-brand"');
     const notificationIndex = markup.indexOf('data-test-skedpal="notification-toggle"');
+    const panelIndex = markup.indexOf('data-test-skedpal="notification-center-panel"');
     const tasksButtonIndex = markup.indexOf('data-test-skedpal="nav-tasks-button"');
     assert.ok(
-      brandRowIndex !== -1 && brandIndex !== -1 && notificationIndex !== -1 && tasksButtonIndex !== -1
+      brandRowIndex !== -1 &&
+      brandIndex !== -1 &&
+      notificationIndex !== -1 &&
+      panelIndex !== -1 &&
+      tasksButtonIndex !== -1
     );
     assert.ok(brandRowIndex < brandIndex);
     assert.ok(brandIndex < notificationIndex);
+    assert.ok(notificationIndex < panelIndex);
     assert.ok(notificationIndex < tasksButtonIndex);
   });
 });

@@ -1,5 +1,5 @@
 import assert from "assert";
-import { describe, it } from "mocha";
+import { beforeEach, describe, it } from "mocha";
 
 import {
   buildReminderEntry,
@@ -11,6 +11,12 @@ import { state } from "../src/ui/state/page-state.js";
 import { domRefs } from "../src/ui/constants.js";
 
 describe("task reminders", () => {
+  beforeEach(() => {
+    state.notificationCenterOpen = false;
+    state.notificationCenterTab = "notifications";
+    state.notificationActivityItems = [];
+  });
+
   it("shows a notification banner when overdue reminders exist", async () => {
     const originalDocument = global.document;
     global.document = {

@@ -1,6 +1,10 @@
 import { SIX_THOUSAND_FIVE_HUNDRED, domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 
+const NOTIFICATION_CENTER_TAB_NOTIFICATIONS = "notifications";
+const NOTIFICATION_CENTER_TAB_ACTIVITIES = "activities";
+const NOTIFICATION_ACTIVITY_LIMIT = 12;
+
 function setNotificationBannerPosition(banner, position = "bottom") {
   if (!banner?.classList) {return;}
   banner.classList.remove("notification-banner--top");
@@ -31,6 +35,20 @@ function getNotificationToggleNodes() {
   };
 }
 
+function getNotificationCenterNodes() {
+  const getById = typeof document?.getElementById === "function"
+    ? (id) => document.getElementById(id)
+    : () => null;
+  return {
+    panel: getById("notification-center-panel") || domRefs.notificationCenterPanel,
+    content: getById("notification-center-content") || domRefs.notificationCenterContent,
+    notificationsTab: getById("notification-center-tab-notifications") ||
+      domRefs.notificationCenterNotificationsTab,
+    activitiesTab: getById("notification-center-tab-activities") ||
+      domRefs.notificationCenterActivitiesTab
+  };
+}
+
 function setNodeAttribute(node, name, value) {
   if (!node) {return;}
   if (typeof node.setAttribute === "function") {
@@ -55,13 +73,267 @@ function toggleNodeClass(node, className, force) {
   }
 }
 
+function clearNodeChildren(node) {
+  if (!node) {return;}
+  if (typeof node.replaceChildren === "function") {
+    node.replaceChildren();
+    return;
+  }
+  node.children = [];
+  node.textContent = "";
+}
+
+function appendActivity(message, kind = "info") {
+  const text = String(message || "").trim();
+  if (!text) {return;}
+  const latest = state.notificationActivityItems?.[0];
+  if (latest?.message === text && latest?.kind === kind) {return;}
+  const nextItems = [
+    {
+      id: `activity-${Date.now()}-${kind}`,
+      kind,
+      message: text,
+      createdAt: new Date().toISOString()
+    },
+    ...(state.notificationActivityItems || [])
+  ];
+  state.notificationActivityItems = nextItems.slice(0, NOTIFICATION_ACTIVITY_LIMIT);
+}
+
+function getOverdueReminderEntries(tasks = state.tasksCache) {
+  const nowTime = Date.now();
+  const entries = [];
+  (tasks || []).forEach((task) => {
+    if (task?.completed) {return;}
+    const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
+    let overdueCount = 0;
+    let earliestTime = Number.POSITIVE_INFINITY;
+    reminders.forEach((entry) => {
+      if (!entry || entry.dismissedAt) {return;}
+      const remindTime = Date.parse(entry.remindAt);
+      if (!Number.isFinite(remindTime) || remindTime > nowTime) {return;}
+      overdueCount += 1;
+      earliestTime = Math.min(earliestTime, remindTime);
+    });
+    if (overdueCount <= 0) {return;}
+    entries.push({
+      id: task?.id || `reminder-${entries.length}`,
+      title: task?.title || "Untitled task",
+      message: `${overdueCount} overdue reminder${overdueCount === 1 ? "" : "s"}`,
+      createdAt: Number.isFinite(earliestTime) ? new Date(earliestTime).toISOString() : ""
+    });
+  });
+  if (!entries.length && Number(state.reminderBannerCount) > 0) {
+    const count = Number(state.reminderBannerCount);
+    entries.push({
+      id: "reminder-summary",
+      title: "Overdue reminders",
+      message: `You have ${count} overdue reminder${count === 1 ? "" : "s"}.`,
+      createdAt: ""
+    });
+  }
+  return entries.sort((a, b) => {
+    const left = Date.parse(a.createdAt || "") || Number.POSITIVE_INFINITY;
+    const right = Date.parse(b.createdAt || "") || Number.POSITIVE_INFINITY;
+    return left - right;
+  });
+}
+
+function getNotificationCenterItems() {
+  const items = [...getOverdueReminderEntries()];
+  const { banner, message } = getNotificationNodes();
+  const bannerMessage = String(message?.textContent || "").trim();
+  if (isNotificationBannerVisible(banner) && bannerMessage) {
+    items.unshift({
+      id: "active-banner",
+      title: "Latest alert",
+      message: bannerMessage,
+      createdAt: new Date().toISOString()
+    });
+  }
+  return items;
+}
+
+function formatActivityTime(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {return "";}
+  return date.toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit"
+  });
+}
+
+function buildNotificationCenterEmptyState(title, subtitle) {
+  const wrap = document.createElement("div");
+  wrap.className = "notification-center__empty";
+  wrap.setAttribute("data-test-skedpal", "notification-center-empty");
+
+  const art = document.createElement("div");
+  art.className = "notification-center__empty-art";
+  art.setAttribute("data-test-skedpal", "notification-center-empty-art");
+  art.innerHTML = `
+    <svg viewBox="0 0 120 120" width="120" height="120" fill="none" xmlns="http://www.w3.org/2000/svg" data-test-skedpal="notification-center-empty-icon">
+      <path d="M28 42c12-18 52-20 64-6 9 10 4 24-5 31-9 7-10 17-26 21-16 4-37-6-41-20-4-14-2-15 8-26Z" fill="rgba(var(--color-slate-700-rgb),0.38)"></path>
+      <path d="M59 38c4-2 11-2 15 0l11 6c3 2 5 5 5 9v7c0 5-2 8-5 10l-11 6c-4 2-11 2-15 0l-11-6c-3-2-5-5-5-10v-7c0-4 2-7 5-9l11-6Z" fill="rgba(var(--color-slate-800-rgb),0.9)" stroke="rgba(var(--color-slate-600-rgb),0.85)"></path>
+      <path d="M51 51c0-8 6-13 13-13h1l13 27h-14c-7 0-13-6-13-14Z" fill="var(--color-blue-400)"></path>
+      <path d="M60 34v-6M50 37l-4-5M71 36l4-5" stroke="var(--color-blue-400)" stroke-width="3" stroke-linecap="round"></path>
+      <path d="M59 69c0 6 4 11 10 12" stroke="var(--color-slate-200)" stroke-width="4" stroke-linecap="round"></path>
+    </svg>
+  `;
+
+  const heading = document.createElement("div");
+  heading.className = "notification-center__empty-title";
+  heading.textContent = title;
+  heading.setAttribute("data-test-skedpal", "notification-center-empty-title");
+
+  const text = document.createElement("div");
+  text.className = "notification-center__empty-subtitle";
+  text.textContent = subtitle;
+  text.setAttribute("data-test-skedpal", "notification-center-empty-subtitle");
+
+  wrap.appendChild(art);
+  wrap.appendChild(heading);
+  wrap.appendChild(text);
+  return wrap;
+}
+
+function buildNotificationCenterItem(item, index) {
+  const wrap = document.createElement("div");
+  wrap.className = "notification-center__item";
+  wrap.setAttribute("data-test-skedpal", "notification-center-item");
+
+  const title = document.createElement("div");
+  title.className = "notification-center__item-title";
+  title.textContent = item.title || "Notification";
+  title.setAttribute("data-test-skedpal", `notification-center-item-title-${index}`);
+
+  const message = document.createElement("div");
+  message.className = "notification-center__item-message";
+  message.textContent = item.message || "";
+  message.setAttribute("data-test-skedpal", `notification-center-item-message-${index}`);
+
+  wrap.appendChild(title);
+  wrap.appendChild(message);
+  return wrap;
+}
+
+function buildNotificationCenterActivityItem(item, index) {
+  const wrap = document.createElement("div");
+  wrap.className = "notification-center__item";
+  wrap.setAttribute("data-test-skedpal", "notification-center-activity-item");
+
+  const meta = document.createElement("div");
+  meta.className = "notification-center__item-meta";
+  meta.textContent = formatActivityTime(item.createdAt) || "Just now";
+  meta.setAttribute("data-test-skedpal", `notification-center-activity-meta-${index}`);
+
+  const message = document.createElement("div");
+  message.className = "notification-center__item-message";
+  message.textContent = item.message || "";
+  message.setAttribute("data-test-skedpal", `notification-center-activity-message-${index}`);
+
+  wrap.appendChild(meta);
+  wrap.appendChild(message);
+  return wrap;
+}
+
+function renderNotificationCenterContent() {
+  const { content } = getNotificationCenterNodes();
+  if (!content || typeof document?.createElement !== "function") {return;}
+  clearNodeChildren(content);
+  if (state.notificationCenterTab === NOTIFICATION_CENTER_TAB_ACTIVITIES) {
+    const activities = state.notificationActivityItems || [];
+    if (!activities.length) {
+      content.appendChild(
+        buildNotificationCenterEmptyState(
+          "No activity yet",
+          "Recent alerts and undo messages will appear here"
+        )
+      );
+      return;
+    }
+    activities.forEach((item, index) => {
+      content.appendChild(buildNotificationCenterActivityItem(item, index));
+    });
+    return;
+  }
+  const items = getNotificationCenterItems();
+  if (!items.length) {
+    content.appendChild(
+      buildNotificationCenterEmptyState(
+        "No notifications",
+        "Shared list messages will appear here"
+      )
+    );
+    return;
+  }
+  items.forEach((item, index) => {
+    content.appendChild(buildNotificationCenterItem(item, index));
+  });
+}
+
+function syncNotificationCenterTabs() {
+  const { panel, notificationsTab, activitiesTab } = getNotificationCenterNodes();
+  if (panel) {
+    toggleNodeClass(panel, "hidden", !state.notificationCenterOpen);
+    setNodeAttribute(panel, "aria-hidden", state.notificationCenterOpen ? "false" : "true");
+  }
+  const showNotifications = state.notificationCenterTab !== NOTIFICATION_CENTER_TAB_ACTIVITIES;
+  if (notificationsTab) {
+    toggleNodeClass(notificationsTab, "notification-center__tab--active", showNotifications);
+    setNodeAttribute(notificationsTab, "aria-pressed", showNotifications ? "true" : "false");
+  }
+  if (activitiesTab) {
+    toggleNodeClass(activitiesTab, "notification-center__tab--active", !showNotifications);
+    setNodeAttribute(activitiesTab, "aria-pressed", showNotifications ? "false" : "true");
+  }
+}
+
+export function isNotificationCenterOpen() {
+  return Boolean(state.notificationCenterOpen);
+}
+
+export function setNotificationCenterTab(tab) {
+  if (
+    tab !== NOTIFICATION_CENTER_TAB_NOTIFICATIONS &&
+    tab !== NOTIFICATION_CENTER_TAB_ACTIVITIES
+  ) {
+    return;
+  }
+  state.notificationCenterTab = tab;
+  syncNotificationCenterTabs();
+  renderNotificationCenterContent();
+}
+
+export function openNotificationCenter(options = {}) {
+  state.notificationCenterOpen = true;
+  if (options.tab) {
+    setNotificationCenterTab(options.tab);
+  } else {
+    syncNotificationCenterTabs();
+    renderNotificationCenterContent();
+  }
+  syncNotificationToggleState();
+}
+
+export function closeNotificationCenter() {
+  if (!state.notificationCenterOpen) {return;}
+  state.notificationCenterOpen = false;
+  syncNotificationCenterTabs();
+  syncNotificationToggleState();
+}
+
 export function isNotificationBannerVisible(banner = getNotificationNodes().banner) {
   return Boolean(banner?.classList && !banner.classList.contains("hidden"));
 }
 
 export function syncNotificationToggleState() {
   const { button, badge } = getNotificationToggleNodes();
-  const active = isNotificationBannerVisible() || Number(state.reminderBannerCount) > 0;
+  const active = (
+    state.notificationCenterOpen ||
+    isNotificationBannerVisible() ||
+    Number(state.reminderBannerCount) > 0
+  );
   if (button) {
     setNodeAttribute(button, "aria-pressed", active ? "true" : "false");
     toggleNodeClass(button, "border-lime-400", active);
@@ -70,6 +342,10 @@ export function syncNotificationToggleState() {
   }
   if (badge) {
     toggleNodeClass(badge, "hidden", !active);
+  }
+  syncNotificationCenterTabs();
+  if (state.notificationCenterOpen) {
+    renderNotificationCenterContent();
   }
 }
 
@@ -114,6 +390,7 @@ export function showUndoBanner(message, undoHandler, options = {}) {
   hideNotificationBanner();
   setNotificationBannerPosition(banner, options.position);
   messageNode.textContent = message;
+  appendActivity(message, "undo");
   state.notificationUndoHandler = undoHandler;
   state.notificationRestoreHandler = () => showUndoBanner(message, undoHandler, options);
   banner.classList?.remove("hidden");
@@ -147,6 +424,7 @@ export function showNotificationBanner(message, options = {}) {
   hideNotificationBanner();
   setNotificationBannerPosition(banner, options.position);
   messageNode.textContent = message;
+  appendActivity(message, "notification");
   state.notificationRestoreHandler = () => showNotificationBanner(message, {
     ...options,
     autoHideMs: 0

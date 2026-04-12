@@ -34,8 +34,14 @@ class FakeElement {
   }
 
   appendChild(child) {
+    child.parentElement = this;
     this.children.push(child);
     return child;
+  }
+
+  replaceChildren(...children) {
+    this.children = [];
+    children.forEach((child) => this.appendChild(child));
   }
 
   setAttribute(name, value) {
@@ -62,9 +68,26 @@ elements.set("notification-undo", new FakeElement("button"));
 elements.set("notification-close", new FakeElement("button"));
 elements.set("notification-toggle", new FakeElement("button"));
 elements.set("notification-toggle-badge", new FakeElement("span"));
+elements.set("notification-center-panel", new FakeElement("div"));
+elements.set("notification-center-content", new FakeElement("div"));
+elements.set("notification-center-tab-notifications", new FakeElement("button"));
+elements.set("notification-center-tab-activities", new FakeElement("button"));
+
+function findByTestId(root, testId) {
+  const matches = [];
+  const visit = (node) => {
+    if (node?.attributes?.["data-test-skedpal"] === testId) {
+      matches.push(node);
+    }
+    (node?.children || []).forEach(visit);
+  };
+  visit(root);
+  return matches;
+}
 
 function installDomStubs() {
   global.document = {
+    createElement: (tagName) => new FakeElement(tagName),
     querySelectorAll: () => [],
     getElementById: (id) => {
       if (!elements.has(id)) {
@@ -86,27 +109,42 @@ installDomStubs();
 
 const notifications = await import("../src/ui/notifications.js");
 const {
+  closeNotificationCenter,
+  isNotificationCenterOpen,
   isTypingTarget,
+  openNotificationCenter,
   hideNotificationBanner,
   openLatestNotification,
+  setNotificationCenterTab,
   showNotificationBanner,
   showUndoBanner,
   syncNotificationToggleState
 } =
   notifications;
+const { domRefs } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
 describe("notifications", () => {
   beforeEach(() => {
     installDomStubs();
+    elements.set("notification-center-panel", new FakeElement("div"));
+    elements.set("notification-center-content", new FakeElement("div"));
+    elements.set("notification-center-tab-notifications", new FakeElement("button"));
+    elements.set("notification-center-tab-activities", new FakeElement("button"));
     elements.get("notification-banner").classList.remove("hidden");
     elements.get("notification-message").textContent = "";
     elements.get("notification-undo").disabled = false;
     elements.get("notification-toggle-badge").classList.add("hidden");
+    elements.get("notification-center-panel").classList.add("hidden");
+    elements.get("notification-center-content").replaceChildren();
     state.notificationHideTimeout = null;
     state.notificationUndoHandler = null;
     state.notificationRestoreHandler = null;
+    state.notificationCenterOpen = false;
+    state.notificationCenterTab = "notifications";
+    state.notificationActivityItems = [];
     state.reminderBannerCount = 0;
+    state.tasksCache = [];
   });
 
   it("detects typing targets", () => {
@@ -238,5 +276,238 @@ describe("notifications", () => {
     assert.strictEqual(openLatestNotification(), true);
     assert.strictEqual(banner.classList.contains("hidden"), false);
     assert.strictEqual(message.textContent, "Saved");
+  });
+
+  it("opens the notification center with an empty state", () => {
+    const panel = elements.get("notification-center-panel");
+    const content = elements.get("notification-center-content");
+    const button = elements.get("notification-toggle");
+
+    openNotificationCenter({ tab: "notifications" });
+
+    const empty = findByTestId(content, "notification-center-empty");
+    const emptyTitle = findByTestId(content, "notification-center-empty-title");
+    assert.strictEqual(panel.classList.contains("hidden"), false);
+    assert.strictEqual(button.attributes["aria-pressed"], "true");
+    assert.strictEqual(empty.length, 1);
+    assert.strictEqual(emptyTitle[0].textContent, "No notifications");
+  });
+
+  it("renders activities inside the notification center", () => {
+    const content = elements.get("notification-center-content");
+
+    showNotificationBanner("Saved");
+    openNotificationCenter({ tab: "activities" });
+
+    const activity = findByTestId(content, "notification-center-activity-item");
+    const activityMessage = findByTestId(content, "notification-center-activity-message-0");
+    assert.strictEqual(activity.length, 1);
+    assert.strictEqual(activityMessage[0].textContent, "Saved");
+
+    setNotificationCenterTab("notifications");
+    closeNotificationCenter();
+    assert.strictEqual(elements.get("notification-center-panel").classList.contains("hidden"), true);
+  });
+
+  it("renders reminder summaries and empty activities states in the notification center", () => {
+    const content = elements.get("notification-center-content");
+
+    state.reminderBannerCount = 2;
+    openNotificationCenter({ tab: "notifications" });
+
+    const items = findByTestId(content, "notification-center-item");
+    const messages = findByTestId(content, "notification-center-item-message-0");
+    assert.strictEqual(items.length, 1);
+    assert.strictEqual(messages[0].textContent, "You have 2 overdue reminders.");
+
+    setNotificationCenterTab("activities");
+    const emptyTitle = findByTestId(content, "notification-center-empty-title");
+    assert.strictEqual(emptyTitle[0].textContent, "No activity yet");
+  });
+
+  it("renders overdue reminder tasks and ignores invalid tab changes", () => {
+    const content = elements.get("notification-center-content");
+    const now = new Date();
+    const past = new Date(now.getTime() - 3600000).toISOString();
+    const olderPast = new Date(now.getTime() - 7200000).toISOString();
+    const future = new Date(now.getTime() + 3600000).toISOString();
+
+    state.tasksCache = [
+      { id: "done", title: "Done", completed: true, reminders: [{ remindAt: past }] },
+      { id: "skip", title: "Skip", reminders: [{ remindAt: future }, { remindAt: past, dismissedAt: past }] },
+      { id: "task-1", title: "Standup", reminders: [{ remindAt: past, dismissedAt: "" }] },
+      { id: "task-2", title: "Deep work", reminders: [{ remindAt: olderPast, dismissedAt: "" }] }
+    ];
+
+    content.replaceChildren = undefined;
+    content.children = [new FakeElement("div")];
+    content.textContent = "stale";
+    openNotificationCenter();
+    assert.strictEqual(isNotificationCenterOpen(), true);
+    setNotificationCenterTab("bogus");
+
+    const items = findByTestId(content, "notification-center-item");
+    const titles = findByTestId(content, "notification-center-item-title-0");
+    assert.strictEqual(items.length, 2);
+    assert.strictEqual(titles[0].textContent, "Deep work");
+  });
+
+  it("deduplicates activities and handles undo failures", async () => {
+    const content = elements.get("notification-center-content");
+    const undoButton = elements.get("notification-undo");
+    const banner = elements.get("notification-banner");
+    const originalConsoleError = console.error;
+    console.error = () => {};
+
+    showNotificationBanner("Saved");
+    showNotificationBanner("Saved");
+    showUndoBanner("Revert changes", async () => {
+      throw new Error("Undo failed");
+    });
+    await undoButton.onclick();
+    showUndoBanner("Retry changes", async () => {});
+    global.__testTimeout?.();
+
+    openNotificationCenter({ tab: "activities" });
+    const activityItems = findByTestId(content, "notification-center-activity-item");
+    const activityMessages = findByTestId(content, "notification-center-activity-message-0");
+    assert.ok(activityItems.length >= 1);
+    assert.strictEqual(activityMessages[0].textContent, "Retry changes");
+    assert.strictEqual(banner.classList.contains("hidden"), true);
+    console.error = originalConsoleError;
+  });
+
+  it("renders active banner entries and handles invalid activity timestamps", () => {
+    const content = elements.get("notification-center-content");
+
+    showNotificationBanner("Heads up", { autoHideMs: 0 });
+    openNotificationCenter({ tab: "notifications" });
+    let titles = findByTestId(content, "notification-center-item-title-0");
+    let messages = findByTestId(content, "notification-center-item-message-0");
+    assert.strictEqual(titles[0].textContent, "Latest alert");
+    assert.strictEqual(messages[0].textContent, "Heads up");
+
+    state.notificationActivityItems = [
+      {
+        id: "manual-1",
+        kind: "notification",
+        message: "Manual item",
+        createdAt: "not-a-date"
+      }
+    ];
+    openNotificationCenter({ tab: "activities" });
+    const meta = findByTestId(content, "notification-center-activity-meta-0");
+    assert.strictEqual(meta[0].textContent, "Just now");
+  });
+
+  it("renders fallback reminder entries, singular summaries, and blank activities", () => {
+    const content = elements.get("notification-center-content");
+    const now = new Date();
+    const past = new Date(now.getTime() - 3600000).toISOString();
+
+    state.tasksCache = [
+      {
+        reminders: [
+          { remindAt: past, dismissedAt: "" },
+          { remindAt: past, dismissedAt: "" }
+        ]
+      }
+    ];
+    openNotificationCenter({ tab: "notifications" });
+    let titles = findByTestId(content, "notification-center-item-title-0");
+    let messages = findByTestId(content, "notification-center-item-message-0");
+    assert.strictEqual(titles[0].textContent, "Untitled task");
+    assert.strictEqual(messages[0].textContent, "2 overdue reminders");
+
+    state.tasksCache = [];
+    state.reminderBannerCount = 1;
+    openNotificationCenter({ tab: "notifications" });
+    titles = findByTestId(content, "notification-center-item-title-0");
+    messages = findByTestId(content, "notification-center-item-message-0");
+    assert.strictEqual(titles[0].textContent, "Overdue reminders");
+    assert.strictEqual(messages[0].textContent, "You have 1 overdue reminder.");
+
+    showNotificationBanner("   ", { autoHideMs: 0 });
+    state.notificationActivityItems = null;
+    openNotificationCenter({ tab: "activities" });
+    const emptyTitle = findByTestId(content, "notification-center-empty-title");
+    assert.strictEqual(emptyTitle[0].textContent, "No activity yet");
+  });
+
+  it("supports notification center fallback DOM helpers", () => {
+    const panel = elements.get("notification-center-panel");
+    const button = elements.get("notification-toggle");
+    const badge = elements.get("notification-toggle-badge");
+    const notificationsTab = elements.get("notification-center-tab-notifications");
+    const activitiesTab = elements.get("notification-center-tab-activities");
+
+    panel.setAttribute = undefined;
+    button.setAttribute = undefined;
+    notificationsTab.setAttribute = undefined;
+    activitiesTab.setAttribute = undefined;
+    panel.classList.toggle = undefined;
+    button.classList.toggle = undefined;
+    badge.classList.toggle = undefined;
+    notificationsTab.classList.toggle = undefined;
+    activitiesTab.classList.toggle = undefined;
+
+    openNotificationCenter({ tab: "activities" });
+    assert.strictEqual(panel.attributes["aria-hidden"], "false");
+    assert.strictEqual(button.attributes["aria-pressed"], "true");
+    assert.strictEqual(badge.classList.contains("hidden"), false);
+    assert.strictEqual(
+      notificationsTab.classList.contains("notification-center__tab--active"),
+      false
+    );
+    assert.strictEqual(
+      activitiesTab.classList.contains("notification-center__tab--active"),
+      true
+    );
+
+    closeNotificationCenter();
+    closeNotificationCenter();
+    assert.strictEqual(panel.attributes["aria-hidden"], "true");
+  });
+
+  it("tolerates missing document helper functions and DOM refs", () => {
+    const originalDocument = global.document;
+    const originals = {
+      notificationBanner: domRefs.notificationBanner,
+      notificationMessage: domRefs.notificationMessage,
+      notificationUndoButton: domRefs.notificationUndoButton,
+      notificationCloseButton: domRefs.notificationCloseButton,
+      notificationToggleButton: domRefs.notificationToggleButton,
+      notificationToggleBadge: domRefs.notificationToggleBadge,
+      notificationCenterPanel: domRefs.notificationCenterPanel,
+      notificationCenterContent: domRefs.notificationCenterContent,
+      notificationCenterNotificationsTab: domRefs.notificationCenterNotificationsTab,
+      notificationCenterActivitiesTab: domRefs.notificationCenterActivitiesTab
+    };
+    global.document = {};
+    domRefs.notificationBanner = {};
+    domRefs.notificationMessage = null;
+    domRefs.notificationUndoButton = null;
+    domRefs.notificationCloseButton = null;
+    domRefs.notificationToggleButton = {};
+    domRefs.notificationToggleBadge = {};
+    domRefs.notificationCenterPanel = null;
+    domRefs.notificationCenterContent = null;
+    domRefs.notificationCenterNotificationsTab = null;
+    domRefs.notificationCenterActivitiesTab = null;
+
+    try {
+      state.notificationCenterOpen = true;
+      assert.doesNotThrow(() => hideNotificationBanner());
+      assert.doesNotThrow(() => syncNotificationToggleState());
+      assert.doesNotThrow(() => openNotificationCenter());
+    } finally {
+      global.document = originalDocument;
+      Object.assign(domRefs, originals);
+    }
+  });
+
+  it("returns false when there is no stored notification to reopen", () => {
+    state.notificationRestoreHandler = null;
+    assert.strictEqual(openLatestNotification(), false);
   });
 });

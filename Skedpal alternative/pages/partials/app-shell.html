@@ -1,6 +1,6 @@
 <div class="app-shell min-h-screen bg-[radial-gradient(circle_at_10%_10%,rgba(var(--color-green-500-rgb),0.08),transparent_32%),radial-gradient(circle_at_80%_0%,rgba(var(--color-blue-500-rgb),0.08),transparent_35%)]" data-test-skedpal="app-shell">
   <aside class="sidebar" aria-label="Primary navigation" id="sidebar" data-test-skedpal="sidebar">
-    <div class="flex items-center justify-between gap-3" data-test-skedpal="sidebar-brand-row">
+    <div class="relative flex items-center justify-between gap-3" data-test-skedpal="sidebar-brand-row">
       <div class="sidebar-brand" data-test-skedpal="sidebar-brand">
         <span class="sidebar-mark" aria-hidden="true">
           <svg viewBox="0 0 64 64" width="26" height="26" fill="none">
@@ -47,6 +47,40 @@
         ></span>
         <span class="sr-only" data-test-skedpal="notification-toggle-label">Notifications</span>
       </button>
+      <div
+        id="notification-center-panel"
+        class="notification-center hidden"
+        role="dialog"
+        aria-label="Notification center"
+        aria-hidden="true"
+        data-test-skedpal="notification-center-panel"
+      >
+        <div class="notification-center__tabs" data-test-skedpal="notification-center-tabs">
+          <button
+            id="notification-center-tab-notifications"
+            type="button"
+            class="notification-center__tab"
+            data-notification-center-tab="notifications"
+            data-test-skedpal="notification-center-tab-notifications"
+          >
+            Notifications
+          </button>
+          <button
+            id="notification-center-tab-activities"
+            type="button"
+            class="notification-center__tab"
+            data-notification-center-tab="activities"
+            data-test-skedpal="notification-center-tab-activities"
+          >
+            Activities
+          </button>
+        </div>
+        <div
+          id="notification-center-content"
+          class="notification-center__content"
+          data-test-skedpal="notification-center-content"
+        ></div>
+      </div>
     </div>
     <div class="sidebar-nav" role="navigation" aria-label="Main">
       <button

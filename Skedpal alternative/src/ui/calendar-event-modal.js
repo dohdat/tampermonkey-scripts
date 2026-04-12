@@ -89,16 +89,15 @@ async function zoomFromModal(sectionId, subsectionId, type) {
     closeCalendarEventModal();
     return;
   }
-  const { setZoomFilter, switchView } = await import("./navigation.js");
-  switchView("tasks");
+  const { navigateToZoomFilter } = await import("./navigation.js");
   if (type === "subsection") {
-    setZoomFilter({
+    navigateToZoomFilter({
       type: "subsection",
       sectionId,
       subsectionId: subsectionId || ""
     });
   } else {
-    setZoomFilter({ type: "section", sectionId });
+    navigateToZoomFilter({ type: "section", sectionId });
   }
   closeCalendarEventModal();
 }
@@ -116,8 +115,8 @@ async function zoomTaskFromModal(task) {
     closeCalendarEventModal();
     return;
   }
-  const { setZoomFilter } = await import("./navigation.js");
-  setZoomFilter(payload);
+  const { navigateToZoomFilter } = await import("./navigation.js");
+  navigateToZoomFilter(payload);
   closeCalendarEventModal();
 }
 

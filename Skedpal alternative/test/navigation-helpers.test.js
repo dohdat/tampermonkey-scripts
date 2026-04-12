@@ -4,6 +4,7 @@ import { describe, it } from "mocha";
 const {
   getActiveViewId,
   resolveCalendarAnchorDate,
+  resolveZoomHistoryMode,
   shouldResetScroll
 } = await import("../src/ui/navigation-helpers.js");
 
@@ -45,5 +46,16 @@ describe("navigation helpers", () => {
     assert.strictEqual(resolved.getMonth(), now.getMonth());
     assert.strictEqual(resolved.getDate(), now.getDate());
     assert.strictEqual(resolveCalendarAnchorDate(null, "tasks", true, "tasks"), null);
+  });
+
+  it("replaces the zoom URL update after cross-view jumps", () => {
+    assert.strictEqual(resolveZoomHistoryMode("calendar", true, "push"), "replace");
+    assert.strictEqual(resolveZoomHistoryMode("settings", true, "push"), "replace");
+  });
+
+  it("preserves zoom history mode when already in tasks or not updating the URL", () => {
+    assert.strictEqual(resolveZoomHistoryMode("tasks", true, "push"), "push");
+    assert.strictEqual(resolveZoomHistoryMode("calendar", false, "push"), "push");
+    assert.strictEqual(resolveZoomHistoryMode("calendar", true, "replace"), "replace");
   });
 });

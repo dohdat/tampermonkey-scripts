@@ -20,6 +20,7 @@ import { focusCalendarNow, renderCalendar } from "./calendar.js";
 import {
   getActiveViewId,
   resolveCalendarAnchorDate,
+  resolveZoomHistoryMode,
   shouldResetScroll
 } from "./navigation-helpers.js";
 
@@ -213,6 +214,16 @@ export function setZoomFilter(filter, options = {}) {
   renderTasks(state.tasksCache, state.tasksTimeMapsCache);
   renderBreadcrumb();
   if (record) {pushNavigation(filter);}
+}
+
+export function navigateToZoomFilter(filter, options = {}) {
+  const { record = true, updateUrl = true, historyMode = "push" } = options;
+  const currentView = getActiveViewId(getViews());
+  const zoomHistoryMode = resolveZoomHistoryMode(currentView, updateUrl, historyMode);
+  if (currentView !== "tasks") {
+    switchView("tasks", { focusCalendar: false, updateUrl, historyMode });
+  }
+  setZoomFilter(filter, { record, updateUrl, historyMode: zoomHistoryMode });
 }
 
 function maybeExpandZoomedTask(filter) {

@@ -17,7 +17,7 @@ import {
   handleRemoveSection,
   handleRemoveSubsection
 } from "../sections.js";
-import { setZoomFilter, switchView } from "../navigation.js";
+import { navigateToZoomFilter, setZoomFilter } from "../navigation.js";
 import {
   openRepeatCompleteModal,
   loadTasks,
@@ -195,7 +195,7 @@ function handleZoomAction(action) {
     {
       when: action.zoomTaskId !== undefined,
       run: () =>
-        setZoomFilter({
+        navigateToZoomFilter({
           type: "task",
           taskId: action.zoomTaskId,
           sectionId: action.zoomSectionId || "",
@@ -205,7 +205,7 @@ function handleZoomAction(action) {
     {
       when: action.hasZoomSubAttr && action.zoomSubsectionId !== "",
       run: () =>
-        setZoomFilter({
+        navigateToZoomFilter({
           type: "subsection",
           sectionId: action.zoomSectionId || "",
           subsectionId: action.zoomSubsectionId || ""
@@ -213,12 +213,11 @@ function handleZoomAction(action) {
     },
     {
       when: action.zoomSectionId !== undefined && action.hasZoomSubAttr,
-      run: () => setZoomFilter({ type: "section", sectionId: action.zoomSectionId || "" })
+      run: () => navigateToZoomFilter({ type: "section", sectionId: action.zoomSectionId || "" })
     }
   ];
   const match = handlers.find((handler) => handler.when);
   if (!match) {return false;}
-  switchView("tasks");
   match.run();
   return true;
 }

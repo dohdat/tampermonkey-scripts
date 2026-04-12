@@ -45,7 +45,7 @@ import {
   applyNavigationFromUrl,
   handleNavigationShortcuts,
   handleNavigationMouseButtons,
-  setZoomFilter,
+  navigateToZoomFilter,
   switchView,
   goHome
 } from "./navigation.js";
@@ -183,11 +183,10 @@ async function handleFavoritesClick(event) {
   const type = btn.dataset.favType;
   const sectionId = btn.dataset.sectionId || "";
   const subsectionId = btn.dataset.subsectionId || "";
-  switchView("tasks");
   if (type === "subsection") {
-    setZoomFilter({ type: "subsection", sectionId, subsectionId });
+    navigateToZoomFilter({ type: "subsection", sectionId, subsectionId });
   } else {
-    setZoomFilter({ type: "section", sectionId });
+    navigateToZoomFilter({ type: "section", sectionId });
   }
 }
 

@@ -26,3 +26,11 @@ export function resolveCalendarAnchorDate(
   }
   return null;
 }
+
+export function resolveZoomHistoryMode(currentView, updateUrl, historyMode) {
+  if (!updateUrl) {return historyMode;}
+  if (currentView !== "tasks" && historyMode === "push") {
+    return "replace";
+  }
+  return historyMode;
+}

@@ -2,7 +2,11 @@ import assert from "assert";
 import { describe, it, before, beforeEach } from "mocha";
 
 import { state } from "../src/ui/state/page-state.js";
-import { domRefs, REPEAT_COMPLETE_COMPLETED_LIMIT } from "../src/ui/constants.js";
+import {
+  domRefs,
+  REPEAT_COMPLETE_COMPLETED_LIMIT,
+  REPEAT_COMPLETE_PREVIEW_LIMIT
+} from "../src/ui/constants.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -12,7 +16,9 @@ class FakeElement {
     this.attributes = {};
     this.className = "";
     this.textContent = "";
+    this.innerHTML = "";
     this.id = "";
+    this.disabled = false;
     this.classList = {
       add: (...names) => {
         const current = new Set(this.className.split(" ").filter(Boolean));
@@ -41,6 +47,9 @@ class FakeElement {
   appendChild(child) {
     child.parentElement = this;
     this.children.push(child);
+    if (child?.textContent) {
+      this.textContent += child.textContent;
+    }
     return child;
   }
 
@@ -59,7 +68,7 @@ function findByTestId(root, testId) {
     if (node?.attributes?.["data-test-skedpal"] === testId) {
       matches.push(node);
     }
-    (node?.children || []).forEach(visit);
+    Array.from(node?.children || []).forEach(visit);
   };
   visit(root);
   return matches;
@@ -80,6 +89,8 @@ describe("repeat complete modal", () => {
   let openRepeatCompleteModal = null;
   let closeRepeatCompleteModal = null;
   let refreshOpenRepeatCompleteModal = null;
+  let setRepeatCompleteSelection = null;
+  let getRepeatCompleteSelection = null;
 
   before(async () => {
     global.document = {
@@ -89,11 +100,14 @@ describe("repeat complete modal", () => {
     domRefs.repeatCompleteModal = new FakeElement("div");
     domRefs.repeatCompleteList = new FakeElement("div");
     domRefs.repeatCompleteEmpty = new FakeElement("div");
+    domRefs.repeatCompleteConfirmBtn = new FakeElement("button");
     state.settingsCache = { ...state.settingsCache, schedulingHorizonDays: 14 };
     const module = await import("../src/ui/tasks/repeat-complete.js");
     openRepeatCompleteModal = module.openRepeatCompleteModal;
     closeRepeatCompleteModal = module.closeRepeatCompleteModal;
     refreshOpenRepeatCompleteModal = module.refreshOpenRepeatCompleteModal;
+    setRepeatCompleteSelection = module.setRepeatCompleteSelection;
+    getRepeatCompleteSelection = module.getRepeatCompleteSelection;
   });
 
   beforeEach(() => {
@@ -102,6 +116,9 @@ describe("repeat complete modal", () => {
     domRefs.repeatCompleteEmpty.children = [];
     domRefs.repeatCompleteEmpty.className = "";
     domRefs.repeatCompleteModal.className = "";
+    domRefs.repeatCompleteConfirmBtn.className = "";
+    domRefs.repeatCompleteConfirmBtn.textContent = "";
+    domRefs.repeatCompleteConfirmBtn.disabled = false;
     document.body.className = "";
     state.settingsCache = { ...state.settingsCache, schedulingHorizonDays: 14 };
     state.tasksCache = [];
@@ -128,12 +145,66 @@ describe("repeat complete modal", () => {
       "repeat-complete-completed-wrap"
     );
     assert.strictEqual(wraps.length, 1);
-    assert.ok(wraps[0].className.includes("hidden"));
+    assert.strictEqual(wraps[0].className.includes("hidden"), true);
     const rows = findByTestId(
       domRefs.repeatCompleteList,
       "repeat-complete-completed-option"
     );
     assert.strictEqual(rows.length, REPEAT_COMPLETE_COMPLETED_LIMIT);
+    assert.strictEqual(domRefs.repeatCompleteConfirmBtn.disabled, false);
+  });
+
+  it("selects the first available occurrence by default", () => {
+    const task = {
+      id: "task-default-select",
+      title: "Repeat task",
+      startFrom: new Date(2026, 0, 5, 8, 0, 0, 0),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      completedOccurrences: []
+    };
+
+    openRepeatCompleteModal(task);
+
+    const options = findByTestId(domRefs.repeatCompleteList, "repeat-complete-option");
+    assert.ok(options.length >= 1);
+    assert.ok(options[0].className.includes("repeat-complete-option--selected"));
+    assert.strictEqual(
+      domRefs.repeatCompleteModal.dataset.repeatCompleteSelectedTask,
+      task.id
+    );
+    assert.strictEqual(domRefs.repeatCompleteConfirmBtn.disabled, false);
+  });
+
+  it("supports array-like DOM children when syncing the default selection", () => {
+    const originalAppendChild = FakeElement.prototype.appendChild;
+    FakeElement.prototype.appendChild = function appendChild(child) {
+      child.parentElement = this;
+      const nextChildren = Array.from(this.children || []);
+      nextChildren.push(child);
+      this.children = {
+        length: nextChildren.length,
+        item(index) {
+          return nextChildren[index] || null;
+        },
+        ...nextChildren
+      };
+      return child;
+    };
+
+    try {
+      const task = {
+        id: "task-html-collection",
+        title: "Repeat task",
+        startFrom: new Date(2026, 0, 5, 8, 0, 0, 0),
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        completedOccurrences: []
+      };
+
+      assert.doesNotThrow(() => openRepeatCompleteModal(task));
+      assert.strictEqual(domRefs.repeatCompleteConfirmBtn.disabled, false);
+    } finally {
+      FakeElement.prototype.appendChild = originalAppendChild;
+    }
   });
 
   it("renders a remove action only for the most recent completed entry", () => {
@@ -183,6 +254,32 @@ describe("repeat complete modal", () => {
     assert.ok(separators[0].textContent.includes("2025-Jan 2026"));
   });
 
+  it("renders completed separator text once without a time icon", () => {
+    const task = {
+      id: "task-separator-copy",
+      title: "Repeat task",
+      startFrom: new Date(2026, 0, 5, 20, 0, 0, 0),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      completedOccurrences: [new Date(2026, 0, 10, 23, 59, 59, 999).toISOString()]
+    };
+
+    openRepeatCompleteModal(task);
+
+    const separators = findByTestId(
+      domRefs.repeatCompleteList,
+      "repeat-complete-completed-separator"
+    );
+    const timeIcons = findByTestId(domRefs.repeatCompleteList, "repeat-complete-time-icon");
+
+    assert.strictEqual(separators.length, 1);
+    assert.strictEqual(separators[0].children.length, 1);
+    assert.strictEqual(
+      separators[0].textContent,
+      "Completed Jan 2026 (1 occurrence)"
+    );
+    assert.strictEqual(timeIcons.length, 0);
+  });
+
   it("shows the empty state when no occurrences are available", () => {
     domRefs.repeatCompleteEmpty.className = "hidden";
     const task = {
@@ -215,6 +312,23 @@ describe("repeat complete modal", () => {
       "repeat-complete-out-of-range"
     );
     assert.strictEqual(outOfRange.length, 1);
+    const rows = findByTestId(outOfRange[0], "repeat-complete-option");
+    assert.strictEqual(rows.length, REPEAT_COMPLETE_PREVIEW_LIMIT);
+  });
+
+  it("shows only the first three available occurrences", () => {
+    const task = {
+      id: "task-available-preview",
+      title: "Repeat task",
+      startFrom: new Date(2026, 0, 5, 8, 0, 0, 0),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      completedOccurrences: []
+    };
+
+    openRepeatCompleteModal(task);
+
+    const options = findByTestId(domRefs.repeatCompleteList, "repeat-complete-option");
+    assert.strictEqual(options.length, REPEAT_COMPLETE_PREVIEW_LIMIT);
   });
 
   it("keeps overlapping yearly ranges in the available section", () => {
@@ -292,6 +406,34 @@ describe("repeat complete modal", () => {
     closeRepeatCompleteModal();
     assert.ok(domRefs.repeatCompleteModal.className.includes("hidden"));
     assert.strictEqual(document.body.className.includes("modal-open"), false);
+  });
+
+  it("clears the selected occurrence and disables confirm when selection is reset", () => {
+    const task = {
+      id: "task-reset-selection",
+      title: "Reset selection",
+      startFrom: new Date(2026, 0, 5, 8, 0, 0, 0),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      completedOccurrences: []
+    };
+
+    openRepeatCompleteModal(task);
+    setRepeatCompleteSelection("", "");
+
+    assert.deepStrictEqual(getRepeatCompleteSelection(), { taskId: "", occurrenceIso: "" });
+    assert.strictEqual(domRefs.repeatCompleteConfirmBtn.disabled, true);
+  });
+
+  it("returns an empty selection when the modal ref is unavailable", () => {
+    const originalModal = domRefs.repeatCompleteModal;
+    domRefs.repeatCompleteModal = null;
+
+    try {
+      assert.deepStrictEqual(getRepeatCompleteSelection(), { taskId: "", occurrenceIso: "" });
+      assert.doesNotThrow(() => setRepeatCompleteSelection("task-1", "2026-01-05T23:59:59.999Z"));
+    } finally {
+      domRefs.repeatCompleteModal = originalModal;
+    }
   });
 
   it("uses scheduled instance times when available", () => {
@@ -646,7 +788,7 @@ describe("repeat complete modal", () => {
       assert.ok(labels.length >= 1);
       assert.strictEqual(labels[0].textContent, "4/9/2026");
       assert.strictEqual(times[0].textContent, "8:30 PM - 9:00 PM");
-      assert.strictEqual(meta[0].textContent, "Thu");
+      assert.strictEqual(meta[0].textContent, "THU");
     } finally {
       global.Date = OriginalDate;
     }

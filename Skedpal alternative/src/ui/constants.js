@@ -57,6 +57,7 @@ export const REPORT_TIMEMAP_SEARCH_DEBOUNCE_MS = 180;
 export const TIMEMAP_GROUP_REGULAR_LABEL = "Regular TimeMaps";
 export const TIMEMAP_GROUP_GOOGLE_CALENDAR_LABEL = "Google Calendar TimeMaps";
 export const REPEAT_COMPLETE_REMOVE_LATEST_LABEL = "Remove latest completed occurrence";
+export const REPEAT_COMPLETE_CONFIRM_LABEL = "Confirm Selection";
 export const REPORT_PRIORITY_RGB_VAR_BY_VALUE = {
   1: "--color-green-500-rgb",
   2: "--color-lime-400-rgb",
@@ -93,6 +94,7 @@ export const unscheduledIconSvg = `<svg aria-hidden="true" viewBox="0 0 14 14" w
 export const subtaskIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 4v12"></path><path d="M9 8h6l-2.5-2.5M15 8l-2.5 2.5"></path></svg>`;
 export const checkboxIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7" stroke="currentColor" fill="none"></circle></svg>`;
 export const checkboxCheckedIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7" stroke="currentColor" fill="none"></circle><path d="m6.5 10 2.2 2.2 4.8-4.9" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
+export const clockIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"></circle><path d="M10 6.7v3.7l2.5 1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
 export const bulletIconSvg = `<svg aria-hidden="true" viewBox="0 0 8 8" width="8" height="8" fill="currentColor"><circle cx="4" cy="4" r="3"></circle></svg>`;
 export const caretDownIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 7 5 5 5-5" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
 export const caretRightIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m8 5 5 5-5 5" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
@@ -274,6 +276,7 @@ export const domRefs = {
   repeatCompleteModal: document.getElementById("repeat-complete-modal"),
   repeatCompleteList: document.getElementById("repeat-complete-list"),
   repeatCompleteEmpty: document.getElementById("repeat-complete-empty"),
+  repeatCompleteConfirmBtn: document.getElementById("repeat-complete-confirm"),
   repeatCompleteCloseBtns: [...document.querySelectorAll("[data-repeat-complete-close]")],
   taskOrganizationModal: document.getElementById("task-organization-modal"),
   taskOrganizationModalTitle: document.getElementById("task-organization-modal-title"),

@@ -15,7 +15,10 @@ import {
   openTaskEditById,
   cleanupTasksUpdatedListener
 } from "./tasks/tasks-actions.js";
-import { handleRepeatCompleteListClick } from "./tasks/repeat-complete-list-click.js";
+import {
+  handleRepeatCompleteConfirm,
+  handleRepeatCompleteListClick
+} from "./tasks/repeat-complete-list-click.js";
 import {
   handleTaskListInputKeydown,
   handleTaskListInputPaste
@@ -83,6 +86,7 @@ const {
   taskList,
   timeMapList,
   repeatCompleteList,
+  repeatCompleteConfirmBtn,
   repeatCompleteCloseBtns,
   subsectionTaskPriorityInput,
   subsectionTaskDeadlineInput,
@@ -541,6 +545,12 @@ function registerModalHandlers() {
     repeatCompleteList.addEventListener("click", handleRepeatCompleteListClick);
     cleanupFns.push(() =>
       repeatCompleteList.removeEventListener("click", handleRepeatCompleteListClick)
+    );
+  }
+  if (repeatCompleteConfirmBtn) {
+    repeatCompleteConfirmBtn.addEventListener("click", handleRepeatCompleteConfirm);
+    cleanupFns.push(() =>
+      repeatCompleteConfirmBtn.removeEventListener("click", handleRepeatCompleteConfirm)
     );
   }
   taskOrganizationModalCloseBtns.forEach((btn) => {

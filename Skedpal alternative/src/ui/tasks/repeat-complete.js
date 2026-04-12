@@ -8,26 +8,100 @@ import {
   END_OF_DAY_SECOND,
   REPEAT_COMPLETE_COMPLETED_ID,
   REPEAT_COMPLETE_COMPLETED_LIMIT,
-  REPEAT_COMPLETE_REMOVE_LATEST_LABEL,
+  REPEAT_COMPLETE_CONFIRM_LABEL,
   REPEAT_COMPLETE_OUT_OF_RANGE_ID,
+  REPEAT_COMPLETE_PREVIEW_LIMIT,
   TEN,
-  domRefs,
-  removeIconSvg
+  domRefs
 } from "../constants.js";
-import { formatDate, getLocalDateKey } from "../utils.js";
-import { getDateParts } from "../repeat-yearly.js";
+import { getLocalDateKey } from "../utils.js";
 import { state } from "../state/page-state.js";
-import { findScheduledOccurrenceMatches } from "./occurrence-instance-matches.js";
 import { isOccurrenceWithinHorizon } from "./occurrence-horizon.js";
-import { buildIconButton } from "../icon-button.js";
 import { buildCompletedOccurrenceEntries } from "./repeat-complete-history.js";
+import {
+  buildCompletedOccurrenceRow,
+  buildCompletedSeparator,
+  buildOccurrenceButton,
+  buildOutOfRangeSeparator
+} from "./repeat-complete-render.js";
 const REPEAT_COMPLETE_LOOKAHEAD_LIMIT = TEN;
 
 function getRepeatCompleteRefs() {
   return {
     repeatCompleteModal: domRefs.repeatCompleteModal,
     repeatCompleteList: domRefs.repeatCompleteList,
-    repeatCompleteEmpty: domRefs.repeatCompleteEmpty
+    repeatCompleteEmpty: domRefs.repeatCompleteEmpty,
+    repeatCompleteConfirmBtn: domRefs.repeatCompleteConfirmBtn
+  };
+}
+
+function collectRepeatCompleteSelectableOptions(root) {
+  const options = [];
+  const visit = (node) => {
+    if (!node) {return;}
+    if (node.dataset?.repeatCompleteSelectable) {
+      options.push(node);
+    }
+    Array.from(node.children || []).forEach(visit);
+  };
+  visit(root);
+  return options;
+}
+
+function resetRepeatCompleteSelection() {
+  const { repeatCompleteModal, repeatCompleteConfirmBtn } = getRepeatCompleteRefs();
+  if (repeatCompleteModal) {
+    delete repeatCompleteModal.dataset.repeatCompleteSelectedTask;
+    delete repeatCompleteModal.dataset.repeatCompleteSelectedDate;
+  }
+  if (repeatCompleteConfirmBtn) {
+    repeatCompleteConfirmBtn.disabled = true;
+    repeatCompleteConfirmBtn.textContent = REPEAT_COMPLETE_CONFIRM_LABEL;
+  }
+}
+
+function syncRepeatCompleteSelectionUi() {
+  const { repeatCompleteModal, repeatCompleteList, repeatCompleteConfirmBtn } = getRepeatCompleteRefs();
+  if (!repeatCompleteModal || !repeatCompleteList) {return;}
+  const selectedTask = repeatCompleteModal.dataset.repeatCompleteSelectedTask || "";
+  const selectedDate = repeatCompleteModal.dataset.repeatCompleteSelectedDate || "";
+  collectRepeatCompleteSelectableOptions(repeatCompleteList).forEach((option) => {
+    const isSelected =
+      option.dataset.repeatCompleteTask === selectedTask &&
+      option.dataset.repeatCompleteDate === selectedDate;
+    option.classList.toggle("repeat-complete-option--selected", isSelected);
+    option.setAttribute("aria-pressed", String(isSelected));
+    const radio = option.children?.[0]?.children?.[0];
+    if (radio?.classList) {
+      radio.classList.toggle("repeat-complete-radio--selected", isSelected);
+    }
+  });
+  if (repeatCompleteConfirmBtn) {
+    repeatCompleteConfirmBtn.textContent = REPEAT_COMPLETE_CONFIRM_LABEL;
+    repeatCompleteConfirmBtn.disabled = !(selectedTask && selectedDate);
+  }
+}
+
+export function setRepeatCompleteSelection(taskId, occurrenceIso) {
+  const { repeatCompleteModal } = getRepeatCompleteRefs();
+  if (!repeatCompleteModal) {return;}
+  if (!taskId || !occurrenceIso) {
+    resetRepeatCompleteSelection();
+    return;
+  }
+  repeatCompleteModal.dataset.repeatCompleteSelectedTask = taskId;
+  repeatCompleteModal.dataset.repeatCompleteSelectedDate = occurrenceIso;
+  syncRepeatCompleteSelectionUi();
+}
+
+export function getRepeatCompleteSelection() {
+  const { repeatCompleteModal } = getRepeatCompleteRefs();
+  if (!repeatCompleteModal) {
+    return { taskId: "", occurrenceIso: "" };
+  }
+  return {
+    taskId: repeatCompleteModal.dataset.repeatCompleteSelectedTask || "",
+    occurrenceIso: repeatCompleteModal.dataset.repeatCompleteSelectedDate || ""
   };
 }
 
@@ -44,30 +118,6 @@ function formatMonthRange(start, end) {
     return `${startMonth}-${endMonth} ${startYear}`;
   }
   return `${startMonth} ${startYear}-${endMonth} ${endYear}`;
-}
-
-function isMonthDayAfter(start, end) {
-  if (start.month !== end.month) {
-    return start.month > end.month;
-  }
-  return start.day > end.day;
-}
-
-function buildYearlyRangeLabel(task, date) {
-  const repeat = task?.repeat;
-  if (!repeat || repeat.unit !== "year") {return "";}
-  if (!repeat.yearlyRangeStartDate || !repeat.yearlyRangeEndDate) {return "";}
-  const startParts = getDateParts(repeat.yearlyRangeStartDate);
-  const endParts = getDateParts(repeat.yearlyRangeEndDate);
-  if (!startParts || !endParts) {return "";}
-  const endYear = date.getFullYear();
-  const startYear = isMonthDayAfter(startParts, endParts) ? endYear - 1 : endYear;
-  const startDate = new Date(startYear, startParts.month - 1, startParts.day);
-  const endDate = new Date(endYear, endParts.month - 1, endParts.day);
-  const startLabel = formatDate(startDate);
-  const endLabel = formatDate(endDate);
-  if (!startLabel || !endLabel) {return "";}
-  return `${startLabel} - ${endLabel}`;
 }
 
 function isCompletionBasedDailyRepeat(task) {
@@ -278,203 +328,6 @@ function buildProjectedCompletionOccurrences(task, completedEntries) {
   return projected;
 }
 
-function resolveOccurrenceTimeLabel({ task, date, occurrenceId, fallbackLabel, isOutOfRange, isNext }) {
-  if (isOutOfRange) {
-    return "Out of range";
-  }
-  const matches = findScheduledOccurrenceMatches(task, date, occurrenceId, {
-    allowCompletionFallback: Boolean(isNext)
-  });
-  if (!matches.length) {
-    return fallbackLabel;
-  }
-  const starts = matches.map((m) => new Date(m.start));
-  const ends = matches.map((m) => new Date(m.end));
-  const minStart = new Date(Math.min(...starts.map((d) => d.getTime())));
-  const maxEnd = new Date(Math.max(...ends.map((d) => d.getTime())));
-  const startLabel = minStart.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const endLabel = maxEnd.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return `${startLabel} - ${endLabel}`;
-}
-
-function resolveOccurrenceDisplayDate({ task, date, occurrenceId, isOutOfRange, isNext }) {
-  if (isOutOfRange) {
-    return date;
-  }
-  const matches = findScheduledOccurrenceMatches(task, date, occurrenceId, {
-    allowCompletionFallback: Boolean(isNext)
-  });
-  if (!matches.length) {
-    return date;
-  }
-  const starts = matches
-    .map((match) => new Date(match.start))
-    .filter((start) => !Number.isNaN(start.getTime()));
-  if (!starts.length) {
-    return date;
-  }
-  return new Date(Math.min(...starts.map((start) => start.getTime())));
-}
-
-function buildOccurrenceButton({
-  task,
-  date,
-  occurrenceId,
-  isNext,
-  isOutOfRange
-}) {
-  const displayDate = resolveOccurrenceDisplayDate({
-    task,
-    date,
-    occurrenceId,
-    isOutOfRange,
-    isNext
-  });
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "repeat-complete-option";
-  if (isOutOfRange) {
-    btn.classList.add("repeat-complete-option--out-of-range");
-  }
-  btn.dataset.repeatCompleteTask = task.id;
-  btn.dataset.repeatCompleteDate = date.toISOString();
-  btn.setAttribute("data-test-skedpal", "repeat-complete-option");
-  const details = document.createElement("span");
-  details.className = "repeat-complete-details";
-  details.setAttribute("data-test-skedpal", "repeat-complete-details");
-  const radio = document.createElement("span");
-  radio.className = "repeat-complete-radio";
-  if (isNext) {
-    radio.classList.add("repeat-complete-radio--next");
-  }
-  radio.setAttribute("data-test-skedpal", "repeat-complete-radio");
-  const label = document.createElement("span");
-  label.className = "repeat-complete-label";
-  label.textContent =
-    buildYearlyRangeLabel(task, displayDate) ||
-    formatDate(displayDate) ||
-    displayDate.toLocaleDateString();
-  label.setAttribute("data-test-skedpal", "repeat-complete-label");
-  const time = document.createElement("span");
-  time.className = "repeat-complete-time";
-  time.setAttribute("data-test-skedpal", "repeat-complete-time");
-  time.textContent = resolveOccurrenceTimeLabel({
-    task,
-    date,
-    occurrenceId,
-    fallbackLabel: "Unscheduled",
-    isOutOfRange,
-    isNext
-  });
-  const meta = document.createElement("span");
-  meta.className = "repeat-complete-meta";
-  meta.textContent = displayDate.toLocaleDateString(undefined, { weekday: "short" });
-  meta.setAttribute("data-test-skedpal", "repeat-complete-meta");
-  const side = document.createElement("span");
-  side.className = "flex items-center gap-2 shrink-0";
-  side.setAttribute("data-test-skedpal", "repeat-complete-side");
-  details.appendChild(radio);
-  details.appendChild(label);
-  details.appendChild(time);
-  if (isNext) {
-    const next = document.createElement("span");
-    next.className = "repeat-complete-badge";
-    next.textContent = "Next";
-    next.setAttribute("data-test-skedpal", "repeat-complete-next");
-    details.appendChild(next);
-  }
-  side.appendChild(meta);
-  btn.appendChild(details);
-  btn.appendChild(side);
-  return btn;
-}
-
-function buildRemoveLatestCompletedButton({ task, date }) {
-  const button = buildIconButton({
-    label: REPEAT_COMPLETE_REMOVE_LATEST_LABEL,
-    iconSvg: removeIconSvg,
-    className:
-      "title-icon-btn h-5 w-5 border-slate-700 bg-transparent text-slate-300 hover:border-orange-400 hover:text-orange-300 shrink-0",
-    dataset: {
-      repeatCompleteRemoveTask: task.id,
-      repeatCompleteRemoveDate: date.toISOString()
-    },
-    testId: "repeat-complete-remove-latest"
-  });
-  return button;
-}
-
-function buildCompletedOccurrenceRow({ task, date, canRemove }) {
-  const row = document.createElement("div");
-  row.className = "repeat-complete-option";
-  row.setAttribute("data-test-skedpal", "repeat-complete-completed-option");
-  const details = document.createElement("span");
-  details.className = "repeat-complete-details";
-  details.setAttribute("data-test-skedpal", "repeat-complete-details");
-  const radio = document.createElement("span");
-  radio.className = "repeat-complete-radio";
-  radio.setAttribute("data-test-skedpal", "repeat-complete-radio");
-  const label = document.createElement("span");
-  label.className = "repeat-complete-label";
-  label.textContent =
-    buildYearlyRangeLabel(task, date) || formatDate(date) || date.toLocaleDateString();
-  label.setAttribute("data-test-skedpal", "repeat-complete-label");
-  const time = document.createElement("span");
-  time.className = "repeat-complete-time";
-  time.textContent = resolveOccurrenceTimeLabel({
-    task,
-    date,
-    occurrenceId: "",
-    fallbackLabel: "Completed",
-    isOutOfRange: false
-  });
-  time.setAttribute("data-test-skedpal", "repeat-complete-time");
-  const meta = document.createElement("span");
-  meta.className = "repeat-complete-meta";
-  meta.textContent = date.toLocaleDateString(undefined, { weekday: "short" });
-  meta.setAttribute("data-test-skedpal", "repeat-complete-meta");
-  const side = document.createElement("span");
-  side.className = "flex items-center gap-2 shrink-0";
-  side.setAttribute("data-test-skedpal", "repeat-complete-side");
-  details.appendChild(radio);
-  details.appendChild(label);
-  details.appendChild(time);
-  side.appendChild(meta);
-  if (canRemove) {
-    side.appendChild(buildRemoveLatestCompletedButton({ task, date }));
-  }
-  row.appendChild(details);
-  row.appendChild(side);
-  return row;
-}
-
-function buildOutOfRangeSeparator({ label, count, isCollapsed, controlsId }) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "repeat-complete-separator";
-  button.classList.toggle("repeat-complete-separator--open", !isCollapsed);
-  button.setAttribute("data-test-skedpal", "repeat-complete-separator");
-  button.dataset.repeatCompleteSeparator = "true";
-  button.setAttribute("aria-expanded", String(!isCollapsed));
-  button.setAttribute("aria-controls", controlsId);
-  const suffix = count === 1 ? "occurrence" : "occurrences";
-  button.textContent = `${label} - Out of range (${count} ${suffix})`;
-  return button;
-}
-
-function buildCompletedSeparator({ label, count, isCollapsed, controlsId }) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "repeat-complete-separator";
-  button.classList.toggle("repeat-complete-separator--open", !isCollapsed);
-  button.setAttribute("data-test-skedpal", "repeat-complete-completed-separator");
-  button.dataset.repeatCompleteSeparator = "true";
-  button.setAttribute("aria-expanded", String(!isCollapsed));
-  button.setAttribute("aria-controls", controlsId);
-  const suffix = count === 1 ? "occurrence" : "occurrences";
-  button.textContent = `${label} - Completed (${count} ${suffix})`;
-  return button;
-}
 
 function appendOutOfRangeSection({ task, outOfRange }) {
   const { repeatCompleteList } = getRepeatCompleteRefs();
@@ -493,13 +346,14 @@ function appendOutOfRangeSection({ task, outOfRange }) {
   outOfRangeWrap.className = "repeat-complete-out-of-range hidden";
   outOfRangeWrap.setAttribute("data-test-skedpal", "repeat-complete-out-of-range");
   repeatCompleteList.appendChild(separator);
-  outOfRange.forEach(({ date, occurrenceId }) => {
+  outOfRange.slice(0, REPEAT_COMPLETE_PREVIEW_LIMIT).forEach(({ date, occurrenceId }) => {
     const btn = buildOccurrenceButton({
       task,
       date,
       occurrenceId,
       isNext: false,
-      isOutOfRange: true
+      isOutOfRange: true,
+      isSelected: false
     });
     outOfRangeWrap.appendChild(btn);
   });
@@ -513,14 +367,15 @@ function appendCompletedSection({ task, completedEntries }) {
   const first = limited[limited.length - 1]?.date || limited[0]?.date;
   const last = limited[0]?.date || limited[limited.length - 1]?.date;
   const label = formatMonthRange(first, last) || "Previous";
+  const isCollapsed = true;
   const completedWrap = document.createElement("div");
   completedWrap.id = REPEAT_COMPLETE_COMPLETED_ID;
-  completedWrap.className = "repeat-complete-out-of-range hidden";
+  completedWrap.className = `repeat-complete-out-of-range${isCollapsed ? " hidden" : ""}`;
   completedWrap.setAttribute("data-test-skedpal", "repeat-complete-completed-wrap");
   const separator = buildCompletedSeparator({
     label,
     count: completedEntries.length,
-    isCollapsed: true,
+    isCollapsed,
     controlsId: REPEAT_COMPLETE_COMPLETED_ID
   });
   repeatCompleteList.appendChild(separator);
@@ -537,6 +392,7 @@ export function closeRepeatCompleteModal() {
     repeatCompleteModal.classList.add("hidden");
     delete repeatCompleteModal.dataset.repeatCompleteTaskId;
   }
+  resetRepeatCompleteSelection();
   document.body.classList.remove("modal-open");
 }
 
@@ -554,6 +410,7 @@ export function openRepeatCompleteModal(task) {
   horizonEnd.setHours(END_OF_DAY_HOUR, END_OF_DAY_MINUTE, END_OF_DAY_SECOND, END_OF_DAY_MS);
   const completedEntries = buildCompletedOccurrenceEntries(task);
   const occurrences = buildProjectedCompletionOccurrences(task, completedEntries);
+  let defaultSelection = null;
   if (!occurrences.length) {
     repeatCompleteEmpty?.classList.remove("hidden");
   } else {
@@ -568,19 +425,31 @@ export function openRepeatCompleteModal(task) {
         inRange.push(entry);
       }
     });
-    inRange.forEach(({ date, occurrenceId }, index) => {
+    inRange.slice(0, REPEAT_COMPLETE_PREVIEW_LIMIT).forEach(({ date, occurrenceId }, index) => {
+      if (!defaultSelection) {
+        defaultSelection = { taskId: task.id, occurrenceIso: date.toISOString() };
+      }
       const btn = buildOccurrenceButton({
         task,
         date,
         occurrenceId,
         isNext: index === 0,
-        isOutOfRange: false
+        isOutOfRange: false,
+        isSelected: index === 0
       });
       repeatCompleteList.appendChild(btn);
     });
+    if (!defaultSelection && outOfRange[0]) {
+      defaultSelection = { taskId: task.id, occurrenceIso: outOfRange[0].date.toISOString() };
+    }
     appendOutOfRangeSection({ task, outOfRange });
   }
   appendCompletedSection({ task, completedEntries });
+  if (defaultSelection) {
+    setRepeatCompleteSelection(defaultSelection.taskId, defaultSelection.occurrenceIso);
+  } else {
+    resetRepeatCompleteSelection();
+  }
   repeatCompleteModal.classList.remove("hidden");
   document.body.classList.add("modal-open");
 }

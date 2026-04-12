@@ -1,4 +1,8 @@
 import {
+  getRepeatCompleteSelection,
+  setRepeatCompleteSelection
+} from "./repeat-complete.js";
+import {
   handleRepeatOccurrenceComplete,
   handleRepeatOccurrenceRemove
 } from "./tasks-actions.js";
@@ -36,10 +40,16 @@ export async function handleRepeatCompleteListClick(event) {
     toggleRepeatCompleteSection(separator);
     return;
   }
-  const completeBtn = target.closest("[data-repeat-complete-date]");
-  if (!completeBtn) {return;}
-  await handleRepeatOccurrenceComplete(
-    completeBtn.dataset.repeatCompleteTask || "",
-    completeBtn.dataset.repeatCompleteDate || ""
+  const optionBtn = target.closest("[data-repeat-complete-selectable]");
+  if (!optionBtn) {return;}
+  setRepeatCompleteSelection(
+    optionBtn.dataset.repeatCompleteTask || "",
+    optionBtn.dataset.repeatCompleteDate || ""
   );
+}
+
+export async function handleRepeatCompleteConfirm() {
+  const selection = getRepeatCompleteSelection();
+  if (!selection.taskId || !selection.occurrenceIso) {return;}
+  await handleRepeatOccurrenceComplete(selection.taskId, selection.occurrenceIso);
 }

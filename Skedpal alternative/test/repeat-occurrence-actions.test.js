@@ -1,12 +1,18 @@
 import assert from "assert";
-import { describe, it } from "mocha";
+import { beforeEach, describe, it } from "mocha";
 
 import {
   handleRepeatOccurrenceCompleteAction,
-  handleRepeatOccurrenceRemoveAction
+  handleRepeatOccurrenceRemoveAction,
+  queueRepeatOccurrenceReschedule,
+  resetQueuedRepeatOccurrenceRescheduleForTest
 } from "../src/ui/tasks/repeat-occurrence-actions.js";
 
 describe("repeat occurrence actions", () => {
+  beforeEach(() => {
+    resetQueuedRepeatOccurrenceRescheduleForTest();
+  });
+
   it("returns early when completion input is missing or the task cannot be found", async () => {
     const callOrder = [];
 
@@ -89,14 +95,10 @@ describe("repeat occurrence actions", () => {
     assert.deepStrictEqual(callOrder, ["close"]);
   });
 
-  it("refreshes immediately before waiting on repeat occurrence removal rescheduling", async () => {
+  it("queues repeat occurrence removal rescheduling after the immediate refresh", async () => {
     const callOrder = [];
-    const deferred = {};
-    deferred.promise = new Promise((resolve) => {
-      deferred.resolve = resolve;
-    });
 
-    const removal = handleRepeatOccurrenceRemoveAction({
+    await handleRepeatOccurrenceRemoveAction({
       taskId: "task-repeat",
       occurrenceIso: "2026-04-10T23:59:59.999Z",
       tasksCache: [
@@ -111,33 +113,21 @@ describe("repeat occurrence actions", () => {
         callOrder.push("save");
       },
       requestBackgroundReschedule: async () => {
-        callOrder.push("reschedule-start");
-        await deferred.promise;
-        callOrder.push("reschedule-end");
+        callOrder.push("reschedule");
       },
       loadTasks: async () => {
         callOrder.push("load");
+      },
+      scheduleRepeatOccurrenceReschedule: () => {
+        callOrder.push("queue");
+        return true;
       },
       showUndoBanner: () => {
         callOrder.push("undo");
       }
     });
 
-    await Promise.resolve();
-    await Promise.resolve();
-    assert.deepStrictEqual(callOrder, ["save", "load", "reschedule-start"]);
-
-    deferred.resolve();
-    await removal;
-
-    assert.deepStrictEqual(callOrder, [
-      "save",
-      "load",
-      "reschedule-start",
-      "reschedule-end",
-      "load",
-      "undo"
-    ]);
+    assert.deepStrictEqual(callOrder, ["save", "load", "queue", "undo"]);
   });
 
   it("removes immediately without rescheduling for non-repeating tasks and supports undo", async () => {
@@ -187,14 +177,11 @@ describe("repeat occurrence actions", () => {
     ]);
   });
 
-  it("refreshes immediately before waiting on repeat occurrence completion rescheduling", async () => {
+  it("queues repeat occurrence completion rescheduling after the immediate refresh", async () => {
     const callOrder = [];
-    const deferred = {};
-    deferred.promise = new Promise((resolve) => {
-      deferred.resolve = resolve;
-    });
+    let undoHandler = null;
 
-    const completion = handleRepeatOccurrenceCompleteAction({
+    await handleRepeatOccurrenceCompleteAction({
       taskId: "task-repeat",
       occurrenceIso: "2026-04-10T23:59:59.999Z",
       tasksCache: [
@@ -209,9 +196,7 @@ describe("repeat occurrence actions", () => {
         callOrder.push("save");
       },
       requestBackgroundReschedule: async () => {
-        callOrder.push("reschedule-start");
-        await deferred.promise;
-        callOrder.push("reschedule-end");
+        callOrder.push("reschedule");
       },
       loadTasks: async () => {
         callOrder.push("load");
@@ -219,26 +204,28 @@ describe("repeat occurrence actions", () => {
       closeRepeatCompleteModal: () => {
         callOrder.push("close");
       },
-      showUndoBanner: () => {
+      scheduleRepeatOccurrenceReschedule: () => {
+        callOrder.push("queue");
+        return true;
+      },
+      showUndoBanner: (_message, handler) => {
         callOrder.push("undo");
+        undoHandler = handler;
       }
     });
 
-    await Promise.resolve();
-    await Promise.resolve();
-    assert.deepStrictEqual(callOrder, ["save", "load", "close", "reschedule-start"]);
+    assert.deepStrictEqual(callOrder, ["save", "load", "close", "queue", "undo"]);
 
-    deferred.resolve();
-    await completion;
+    await undoHandler?.();
 
     assert.deepStrictEqual(callOrder, [
       "save",
       "load",
       "close",
-      "reschedule-start",
-      "reschedule-end",
-      "load",
-      "undo"
+      "queue",
+      "undo",
+      "save",
+      "load"
     ]);
   });
 
@@ -275,5 +262,114 @@ describe("repeat occurrence actions", () => {
     ]);
 
     assert.deepStrictEqual(callOrder, []);
+  });
+
+  it("does not queue repeat occurrence rescheduling for non-repeating tasks", () => {
+    const queued = queueRepeatOccurrenceReschedule(
+      { id: "task-once", title: "One-time task" },
+      async () => {},
+      async () => {}
+    );
+
+    assert.strictEqual(queued, false);
+  });
+
+  it("runs queued repeat occurrence rescheduling immediately when timers are unavailable", async () => {
+    const originalSetTimeout = global.setTimeout;
+    const callOrder = [];
+    const task = {
+      id: "task-repeat",
+      title: "Repeat task",
+      repeat: { type: "custom", unit: "day", interval: 1 }
+    };
+
+    try {
+      global.setTimeout = undefined;
+
+      queueRepeatOccurrenceReschedule(task, async () => {
+        callOrder.push("reschedule");
+      }, async () => {
+        callOrder.push("load");
+      });
+
+      await new Promise((resolve) => originalSetTimeout(resolve, 0));
+
+      assert.deepStrictEqual(callOrder, ["reschedule", "load"]);
+    } finally {
+      global.setTimeout = originalSetTimeout;
+    }
+  });
+
+  it("clears any pending queued repeat occurrence reschedule timer on reset", () => {
+    const originalSetTimeout = global.setTimeout;
+    const originalClearTimeout = global.clearTimeout;
+    const task = {
+      id: "task-repeat",
+      title: "Repeat task",
+      repeat: { type: "custom", unit: "day", interval: 1 }
+    };
+    const cleared = [];
+
+    try {
+      global.setTimeout = () => 42;
+      global.clearTimeout = (id) => {
+        cleared.push(id);
+      };
+
+      queueRepeatOccurrenceReschedule(task, async () => {}, async () => {}, { debounceMs: 5 });
+      resetQueuedRepeatOccurrenceRescheduleForTest();
+
+      assert.deepStrictEqual(cleared, [42]);
+    } finally {
+      global.setTimeout = originalSetTimeout;
+      global.clearTimeout = originalClearTimeout;
+    }
+  });
+
+  it("debounces queued repeat occurrence reschedules into one trailing refresh", async () => {
+    const originalSetTimeout = global.setTimeout;
+    const originalClearTimeout = global.clearTimeout;
+    const callOrder = [];
+    const task = {
+      id: "task-repeat",
+      title: "Repeat task",
+      repeat: { type: "custom", unit: "day", interval: 1 }
+    };
+    let nextTimerId = 0;
+    const timers = new Map();
+
+    try {
+      global.setTimeout = (callback) => {
+        const id = ++nextTimerId;
+        timers.set(id, callback);
+        return id;
+      };
+      global.clearTimeout = (id) => {
+        timers.delete(id);
+      };
+
+      queueRepeatOccurrenceReschedule(task, async () => {
+        callOrder.push("reschedule");
+      }, async () => {
+        callOrder.push("load");
+      }, { debounceMs: 5 });
+      queueRepeatOccurrenceReschedule(task, async () => {
+        callOrder.push("reschedule");
+      }, async () => {
+        callOrder.push("load");
+      }, { debounceMs: 5 });
+
+      assert.strictEqual(timers.size, 1);
+
+      const [[timerId, callback]] = timers.entries();
+      timers.delete(timerId);
+      callback();
+      await new Promise((resolve) => originalSetTimeout(resolve, 0));
+
+      assert.deepStrictEqual(callOrder, ["reschedule", "load"]);
+    } finally {
+      global.setTimeout = originalSetTimeout;
+      global.clearTimeout = originalClearTimeout;
+    }
   });
 });

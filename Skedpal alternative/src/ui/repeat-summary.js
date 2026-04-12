@@ -1,4 +1,5 @@
-import { formatDate, getWeekdayShortLabel } from "./utils.js";
+import { TASK_REPEAT_NONE } from "../constants.js";
+import { formatDate, formatOrdinal, getWeekdayShortLabel } from "./utils.js";
 
 export function resolveWeeklyDays(repeat, fallback) {
   if (Array.isArray(repeat.weeklyDays)) {return repeat.weeklyDays;}
@@ -27,6 +28,20 @@ export function buildWeeklySummaryPart(repeat, unit, fallbackDays) {
   return `on ${labels.join(", ")}`;
 }
 
+export function buildMonthlySummaryPart(repeat, unit) {
+  if (unit !== "month") {return "";}
+  if (repeat.monthlyMode === "range") {
+    const start = repeat.monthlyRangeStart || 1;
+    const end = repeat.monthlyRangeEnd || start;
+    return `between day ${start} and day ${end}`;
+  }
+  if (repeat.monthlyMode === "nth") {
+    const weekdayLabel = getWeekdayShortLabel(repeat.monthlyWeekday);
+    return `on the ${formatOrdinal(repeat.monthlyNth || 1)} ${weekdayLabel}`;
+  }
+  return `on day ${repeat.monthlyDay || 1}`;
+}
+
 export function buildYearlySummaryPart(repeat, unit) {
   if (unit !== "year") {return "";}
   if (repeat.yearlyRangeStartDate && repeat.yearlyRangeEndDate) {
@@ -43,4 +58,20 @@ export function buildRepeatEndPart(end) {
     return `for ${end.count} time${end.count > 1 ? "s" : ""}`;
   }
   return "";
+}
+
+export function buildRepeatSummary(repeat, fallbackWeeklyDays = []) {
+  if (!repeat || repeat.type === TASK_REPEAT_NONE) {return "Does not repeat";}
+  const unit = repeat.unit || "week";
+  const interval = Math.max(1, Number(repeat.interval) || 1);
+  const end = repeat.end || { type: "never" };
+  const parts = [
+    buildRepeatFrequencyPart(unit, interval),
+    buildDailySummaryPart(repeat, unit),
+    buildWeeklySummaryPart(repeat, unit, fallbackWeeklyDays),
+    buildMonthlySummaryPart(repeat, unit),
+    buildYearlySummaryPart(repeat, unit),
+    buildRepeatEndPart(end)
+  ].filter(Boolean);
+  return parts.join(", ") || "Custom repeat";
 }

@@ -8,6 +8,8 @@ global.document = {
 };
 
 const {
+  buildMonthlySummaryPart,
+  buildRepeatSummary,
   buildRepeatEndPart,
   buildRepeatFrequencyPart,
   buildWeeklySummaryPart,
@@ -51,11 +53,38 @@ describe("repeat summary helpers", () => {
     assert.strictEqual(buildYearlySummaryPart({}, "month"), "");
   });
 
+  it("builds monthly summary parts for each mode", () => {
+    assert.strictEqual(buildMonthlySummaryPart({ monthlyMode: "day", monthlyDay: 4 }, "month"), "on day 4");
+    assert.strictEqual(
+      buildMonthlySummaryPart({ monthlyMode: "range", monthlyRangeStart: 2, monthlyRangeEnd: 6 }, "month"),
+      "between day 2 and day 6"
+    );
+    assert.strictEqual(
+      buildMonthlySummaryPart({ monthlyMode: "nth", monthlyNth: 2, monthlyWeekday: 2 }, "month"),
+      "on the 2nd Tue"
+    );
+  });
+
   it("builds repeat end labels for on-date and after-count", () => {
     const onDate = buildRepeatEndPart({ type: "on", date: "2026-04-09" });
     assert.ok(onDate.startsWith("until "));
     assert.strictEqual(buildRepeatEndPart({ type: "after", count: 1 }), "for 1 time");
     assert.strictEqual(buildRepeatEndPart({ type: "after", count: 3 }), "for 3 times");
     assert.strictEqual(buildRepeatEndPart({ type: "never" }), "");
+  });
+
+  it("builds full repeat summaries and falls back for disabled repeats", () => {
+    assert.strictEqual(buildRepeatSummary(null), "Does not repeat");
+    assert.strictEqual(
+      buildRepeatSummary({
+        type: "custom",
+        unit: "week",
+        interval: 2,
+        weeklyDays: [1, 3],
+        weeklyMode: "all",
+        end: { type: "after", count: 3 }
+      }),
+      "Every 2 weeks, on Mon, Wed, for 3 times"
+    );
   });
 });

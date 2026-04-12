@@ -1,5 +1,6 @@
 import { THIRTY_ONE, TWO, dayOptions } from "./constants.js";
 import { formatOrdinal, getNthWeekday } from "./utils.js";
+export { buildMonthlySummaryPart } from "./repeat-summary.js";
 
 function pad2(value) {
   return String(value).padStart(TWO, "0");
@@ -40,21 +41,6 @@ export function normalizeMonthlyRange(repeatState, baseDate) {
   if (!repeatState.monthlyRangeEndDate) {
     repeatState.monthlyRangeEndDate = buildMonthDateValue(baseDate, end);
   }
-}
-
-export function buildMonthlySummaryPart(repeat, unit) {
-  if (unit !== "month") {return "";}
-  if (repeat.monthlyMode === "range") {
-    const start = repeat.monthlyRangeStart || 1;
-    const end = repeat.monthlyRangeEnd || start;
-    return `between day ${start} and day ${end}`;
-  }
-  if (repeat.monthlyMode === "nth") {
-    const weekdayLabel =
-      dayOptions.find((d) => d.value === repeat.monthlyWeekday)?.label || "";
-    return `on the ${formatOrdinal(repeat.monthlyNth || 1)} ${weekdayLabel}`;
-  }
-  return `on day ${repeat.monthlyDay || 1}`;
 }
 
 export function syncMonthlyModeText(repeatState, monthlyModeSelect) {

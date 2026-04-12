@@ -1,3 +1,5 @@
+import { TASK_REPEAT_NONE } from "../constants.js";
+import { buildRepeatSummary } from "./repeat-summary.js";
 import { state } from "./state/page-state.js";
 import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
 
@@ -28,6 +30,19 @@ function getTimeMapColor(timeMapId) {
   return timeMap?.color || "";
 }
 
+function getTaskDurationLabel(task) {
+  return task.durationMin ? `${task.durationMin} min` : "";
+}
+
+function getTaskDateLabel(value) {
+  return value ? new Date(value).toLocaleDateString() : "";
+}
+
+function getTaskRepeatScheduleLabel(task) {
+  if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return "";}
+  return buildRepeatSummary(task.repeat, []);
+}
+
 function pushDetailRow(rows, label, value, extra = {}) {
   if (!value) {return;}
   rows.push({ label, value, ...extra });
@@ -48,13 +63,10 @@ function buildTaskDetailRows(task, eventMeta) {
     sectionId: task.section || "",
     subsectionId: task.subsection || ""
   });
-  pushDetailRow(rows, "Duration", task.durationMin ? `${task.durationMin} min` : "");
-  pushDetailRow(rows, "Deadline", task.deadline ? new Date(task.deadline).toLocaleDateString() : "");
-  pushDetailRow(
-    rows,
-    "Start from",
-    task.startFrom ? new Date(task.startFrom).toLocaleDateString() : ""
-  );
+  pushDetailRow(rows, "Duration", getTaskDurationLabel(task));
+  pushDetailRow(rows, "Deadline", getTaskDateLabel(task.deadline));
+  pushDetailRow(rows, "Start from", getTaskDateLabel(task.startFrom));
+  pushDetailRow(rows, "Repeat schedule", getTaskRepeatScheduleLabel(task));
   pushDetailRow(rows, "Priority", task.priority ? getPriorityLabel(task.priority) : "", {
     priorityValue: Number(task.priority) || 0
   });

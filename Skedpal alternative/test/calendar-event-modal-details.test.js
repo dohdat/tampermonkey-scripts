@@ -65,7 +65,10 @@ describe("calendar event modal details", () => {
 
   beforeEach(async () => {
     global.document = {
-      createElement: (tagName) => new FakeElement(tagName)
+      createElement: (tagName) => new FakeElement(tagName),
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: () => null
     };
 
     ({ state } = await import("../src/ui/state/page-state.js"));
@@ -113,6 +116,32 @@ describe("calendar event modal details", () => {
     assert.doesNotThrow(() => zoomButton.listeners.click({ currentTarget: zoomButton }));
     const priorityRow = container.children.find((row) => row.children?.[0]?.textContent === "Priority");
     assert.strictEqual(priorityRow?.children?.[1]?.textContent, "Can wait");
+  });
+
+  it("renders the repeat schedule for repeating tasks", () => {
+    const container = new FakeElement("div");
+    renderTaskDetailRows(
+      {
+        id: "task-1",
+        section: "section-1",
+        repeat: {
+          type: "custom",
+          unit: "week",
+          interval: 2,
+          weeklyDays: [1, 3],
+          weeklyMode: "all"
+        }
+      },
+      { timeMapId: "tm-1" },
+      container,
+      null
+    );
+
+    const repeatRow = container.children.find(
+      (row) => row.children?.[0]?.textContent === "Repeat schedule"
+    );
+    assert.ok(repeatRow);
+    assert.strictEqual(repeatRow.children?.[1]?.textContent, "Every 2 weeks, on Mon, Wed");
   });
 
   it("cleans up zoom listeners and renders external rows without links", () => {

@@ -625,13 +625,13 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-modal__actions .modal-close-btn{width:var(--size-26px);height:var(--size-26px);border-radius:var(--size-999px);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.7);background:rgba(var(--color-slate-900-rgb),.45)}
 .calendar-event-modal__complete{display:inline-flex;align-items:center;gap:var(--space-0-4);font-size:var(--font-size-sm);color:var(--color-slate-200)}
 .calendar-event-modal__complete input{accent-color:var(--color-lime-400)}
-.calendar-event-modal__details{display:grid;gap:var(--space-0-5);font-size:var(--font-size-sm-plus);color:var(--color-slate-200)}
-.calendar-event-modal__detail-row{display:grid;grid-template-columns:var(--size-110px) 1fr;gap:var(--space-0-5);align-items:center}
-.calendar-event-modal__detail-label{font-size:var(--font-size-xxs);text-transform:uppercase;letter-spacing:var(--letter-spacing-wide);color:var(--color-slate-400)}
-.calendar-event-modal__detail-value{color:var(--color-slate-200)}
+.calendar-event-modal__details{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:var(--space-0-75);row-gap:var(--space-0-5);align-items:baseline;font-size:var(--font-size-sm-plus);color:var(--color-slate-200)}
+.calendar-event-modal__detail-row{display:contents}
+.calendar-event-modal__detail-label{display:block;min-width:0;align-self:baseline;font-size:var(--font-size-xxs);line-height:var(--line-height-base);text-transform:uppercase;letter-spacing:var(--letter-spacing-wide);color:var(--color-slate-400)}
+.calendar-event-modal__detail-value{display:block;min-width:0;align-self:baseline;line-height:var(--line-height-base);color:var(--color-slate-200)}
 .calendar-event-modal__detail-link{color:var(--color-blue-400);text-decoration:underline;text-underline-offset:var(--size-2px)}
 .calendar-event-modal__detail-link:hover{color:var(--color-blue-300)}
-.calendar-event-modal__detail-link--zoom{display:inline-flex;justify-self:start;align-items:center;gap:var(--space-0-25);padding:0;border:0;background:none;color:var(--color-slate-200);text-align:left;text-decoration:none}
+.calendar-event-modal__detail-link--zoom{display:flex;justify-self:start;align-items:center;gap:var(--space-0-25);width:100%;padding:0;border:0;background:none;color:var(--color-slate-200);text-align:left;text-decoration:none}
 .calendar-event-modal__detail-link--zoom:hover{color:var(--color-lime-300);background:none}
 .task-card--reminder-alert{animation:reminderCardPulse 1.2s ease-in-out infinite}
 .task-card--completed{border-color:rgba(var(--color-lime-400-rgb),.4);background:linear-gradient(135deg,rgba(var(--color-slate-900-rgb),.78),rgba(var(--color-green-500-rgb),.08));opacity:.86}

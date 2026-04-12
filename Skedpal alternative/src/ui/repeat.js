@@ -9,7 +9,6 @@ import { formatRRuleDate, getNthWeekday } from "./utils.js";
 export { registerRepeatEventHandlers } from "./repeat-events.js";
 import {
   buildMonthlyRule,
-  buildMonthlySummaryPart,
   normalizeMonthlyRange,
   resolveMonthlyDay,
   resolveMonthlyMode,
@@ -21,11 +20,7 @@ import {
   syncMonthlyRangeInputs
 } from "./repeat-monthly.js";
 import {
-  buildRepeatEndPart,
-  buildDailySummaryPart,
-  buildRepeatFrequencyPart,
-  buildWeeklySummaryPart,
-  buildYearlySummaryPart,
+  buildRepeatSummary,
   resolveWeeklyDays
 } from "./repeat-summary.js";
 import { getDateParts, syncYearlyRangeInputs } from "./repeat-yearly.js";
@@ -124,18 +119,7 @@ function isRepeatDisabled(repeat) {
 }
 export function getRepeatSummary(repeat) {
   if (isRepeatDisabled(repeat)) {return "Does not repeat";}
-  const unit = repeat.unit || "week";
-  const interval = Math.max(1, Number(repeat.interval) || 1);
-  const end = repeat.end || { type: "never" };
-  const parts = [
-    buildRepeatFrequencyPart(unit, interval),
-    buildDailySummaryPart(repeat, unit),
-    buildWeeklySummaryPart(repeat, unit, []),
-    buildMonthlySummaryPart(repeat, unit),
-    buildYearlySummaryPart(repeat, unit),
-    buildRepeatEndPart(end)
-  ].filter(Boolean);
-  return parts.join(", ") || "Custom repeat";
+  return buildRepeatSummary(repeat, []);
 }
 function syncRepeatEndControls(repeatState) {
   const {

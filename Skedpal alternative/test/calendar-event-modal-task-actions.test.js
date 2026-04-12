@@ -126,6 +126,86 @@ describe("calendar event modal task actions", () => {
     assert.strictEqual(dispatchedEvents[0]?.type, "skedpal:tasks-updated");
   });
 
+  it("uses the defer path when the chosen date is on or after the scheduled day", async () => {
+    const result = await actions.deferScheduledTaskToDate({
+      task: {
+        id: "task-defer-later",
+        title: "Prep",
+        scheduleStatus: "scheduled",
+        scheduledStart: "2026-04-13T17:00:00.000Z",
+        scheduledEnd: "2026-04-13T18:00:00.000Z",
+        scheduledTimeMapId: "tm-1",
+        scheduledInstances: [
+          {
+            start: "2026-04-13T17:00:00.000Z",
+            end: "2026-04-13T18:00:00.000Z",
+            timeMapId: "tm-1",
+            occurrenceId: "occ-later"
+          }
+        ]
+      },
+      eventMeta: {
+        taskId: "task-defer-later",
+        occurrenceId: "occ-later",
+        timeMapId: "tm-1",
+        start: new Date(2026, 3, 13, 10, 0, 0, 0),
+        end: new Date(2026, 3, 13, 11, 0, 0, 0)
+      },
+      dateValue: "2026-04-15",
+      timeMaps: [buildTimeMap("tm-1", 1, "09:00", "12:00")],
+      tasks: [],
+      externalEvents: []
+    });
+
+    assert.strictEqual(result.ok, true);
+    assert.strictEqual(result.mode, "defer");
+    assert.strictEqual(result.updated.scheduleStatus, TASK_STATUS_UNSCHEDULED);
+    assert.deepStrictEqual(result.updated.scheduledInstances, []);
+  });
+
+  it("uses the pin path when deferring to a day before the scheduled day", async () => {
+    const task = {
+      id: "task-defer-earlier",
+      title: "Prep",
+      timeMapIds: ["tm-1"],
+      scheduleStatus: "scheduled",
+      scheduledInstances: [
+        {
+          start: new Date(2026, 3, 13, 10, 0, 0, 0).toISOString(),
+          end: new Date(2026, 3, 13, 11, 0, 0, 0).toISOString(),
+          timeMapId: "tm-1",
+          occurrenceId: "occ-earlier",
+          pinned: false
+        }
+      ]
+    };
+    const eventMeta = {
+      taskId: "task-defer-earlier",
+      occurrenceId: "occ-earlier",
+      timeMapId: "tm-1",
+      start: new Date(2026, 3, 13, 10, 0, 0, 0),
+      end: new Date(2026, 3, 13, 11, 0, 0, 0)
+    };
+
+    const result = await actions.deferScheduledTaskToDate({
+      task,
+      eventMeta,
+      dateValue: "2026-04-11",
+      timeMaps: [buildTimeMap("tm-1", 6, "09:00", "12:00")],
+      tasks: [task],
+      externalEvents: [],
+      now: new Date(2026, 3, 10, 9, 0, 0, 0)
+    });
+
+    assert.strictEqual(result.ok, true);
+    assert.strictEqual(result.mode, "pin");
+    assert.strictEqual(result.updated.scheduledInstances[0].pinned, true);
+    assert.strictEqual(
+      result.updated.scheduledInstances[0].start,
+      new Date(2026, 3, 11, 10, 0, 0, 0).toISOString()
+    );
+  });
+
   it("returns false when pinning without a valid task, event, or date", async () => {
     const task = { id: "task-4", title: "Prep" };
     const eventMeta = {

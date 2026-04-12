@@ -47,6 +47,17 @@ function parseSelectedDate(dateValue) {
   return Number.isNaN(selectedDate.getTime()) ? null : selectedDate;
 }
 
+function getLocalDayStart(date) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {return null;}
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
+}
+
+function shouldUsePinPathForDeferredDate(eventMeta, selectedDate) {
+  const scheduledDay = getLocalDayStart(eventMeta?.start);
+  if (!scheduledDay || !(selectedDate instanceof Date)) {return false;}
+  return selectedDate.getTime() < scheduledDay.getTime();
+}
+
 export async function pinTaskOccurrenceToDate({
   task,
   eventMeta,
@@ -82,4 +93,38 @@ export async function pinTaskOccurrenceToDate({
   }
   emitTasksUpdated();
   return { ok: true, updated: refreshedTask, tasks: refreshedTasks };
+}
+
+export async function deferScheduledTaskToDate({
+  task,
+  eventMeta,
+  dateValue,
+  timeMaps,
+  tasks,
+  externalEvents,
+  now = new Date()
+}) {
+  if (!task) {
+    return { ok: false, updated: null, tasks: null, mode: "defer" };
+  }
+  const selectedDate = parseSelectedDate(dateValue);
+  if (shouldUsePinPathForDeferredDate(eventMeta, selectedDate)) {
+    const result = await pinTaskOccurrenceToDate({
+      task,
+      eventMeta,
+      dateValue,
+      timeMaps,
+      tasks,
+      externalEvents,
+      now
+    });
+    return { ...result, mode: "pin" };
+  }
+  const updated = await deferTaskToDate(task, dateValue);
+  return {
+    ok: Boolean(updated),
+    updated,
+    tasks: null,
+    mode: "defer"
+  };
 }

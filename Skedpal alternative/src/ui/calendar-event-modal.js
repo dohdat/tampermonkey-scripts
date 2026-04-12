@@ -41,7 +41,7 @@ import {
 } from "./calendar-event-modal-ui.js";
 import { showNotificationBanner } from "./notifications.js";
 import {
-  deferTaskToDate,
+  deferScheduledTaskToDate,
   pinTaskOccurrenceToDate,
   toggleTaskCompletionFallback
 } from "./calendar-event-modal-task-actions.js";
@@ -430,10 +430,41 @@ function handlePinAction() {
   calendarEventModalPinInput.dispatchEvent(new Event("click", { bubbles: true }));
 }
 
-function handleDeferChange(event) {
-  if (!event?.target?.value) {return;}
-  deferTaskToDate(activeTask, event.target.value);
+async function applyTaskDateActionResult(result) {
+  if (!result?.ok || !result.updated) {return false;}
+  state.tasksCache = Array.isArray(result.tasks)
+    ? result.tasks
+    : state.tasksCache.map((task) => (task.id === result.updated.id ? result.updated : task));
+  if (typeof window !== "undefined" && typeof window.__skedpalRenderCalendar === "function") {
+    await window.__skedpalRenderCalendar(state.tasksCache);
+  } else {
+    const { renderCalendar } = await import("./calendar.js");
+    await renderCalendar(state.tasksCache);
+  }
   closeCalendarEventModal();
+  return true;
+}
+
+async function handleDeferChange(event) {
+  if (!event?.target?.value || !activeTask) {return;}
+  const result = await deferScheduledTaskToDate({
+    task: activeTask,
+    eventMeta: activeEventMeta,
+    dateValue: event.target.value,
+    timeMaps: state.tasksTimeMapsCache,
+    tasks: state.tasksCache,
+    externalEvents: state.calendarExternalEvents,
+    now: new Date()
+  });
+  if (!result.ok || !result.updated) {
+    if (result.mode === "pin") {
+      showNotificationBanner("No available slot on that day within this task's TimeMaps.", {
+        autoHideMs: 3500
+      });
+    }
+    return;
+  }
+  await applyTaskDateActionResult(result);
 }
 
 async function handlePinChange(event) {
@@ -453,16 +484,7 @@ async function handlePinChange(event) {
     });
     return;
   }
-  state.tasksCache = Array.isArray(result.tasks)
-    ? result.tasks
-    : state.tasksCache.map((task) => (task.id === result.updated.id ? result.updated : task));
-  if (typeof window !== "undefined" && typeof window.__skedpalRenderCalendar === "function") {
-    await window.__skedpalRenderCalendar(state.tasksCache);
-  } else {
-    const { renderCalendar } = await import("./calendar.js");
-    await renderCalendar(state.tasksCache);
-  }
-  closeCalendarEventModal();
+  await applyTaskDateActionResult(result);
 }
 
 function handleCalendarEventActionClick(event) {

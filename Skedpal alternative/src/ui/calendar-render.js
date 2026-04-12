@@ -233,21 +233,28 @@ function buildEventTitle(item) {
     : cleanedTitle;
   const fallbackTitle = displayText || "(No title)";
   const linkUrl = urlFromTitle || item.event.link || "";
+  const title = document.createElement("div");
+  title.className = "calendar-event-title inline-flex items-center gap-1.5";
+  title.setAttribute("data-test-skedpal", "calendar-event-title");
   if (linkUrl) {
-    const title = document.createElement("a");
-    title.className = "calendar-event-title calendar-event-title-link inline-flex items-center gap-1.5";
-    title.href = linkUrl;
-    title.target = "_blank";
-    title.rel = "noopener noreferrer";
-    title.textContent = displayText || linkUrl || fallbackTitle;
-    title.setAttribute("data-test-skedpal", "calendar-event-title-link");
-    title.appendChild(buildOpenInNewTabIcon("calendar-event-title-link-icon"));
+    const titleTextNode = document.createElement("span");
+    titleTextNode.className = "calendar-event-title-link calendar-event-title-link-text";
+    titleTextNode.textContent = displayText || linkUrl || fallbackTitle;
+    titleTextNode.setAttribute("data-test-skedpal", "calendar-event-title-link-text");
+    title.appendChild(titleTextNode);
+    const titleLink = document.createElement("a");
+    titleLink.className = "calendar-event-title-link inline-flex items-center shrink-0";
+    titleLink.href = linkUrl;
+    titleLink.target = "_blank";
+    titleLink.rel = "noopener noreferrer";
+    titleLink.title = "Open in new tab";
+    titleLink.setAttribute("aria-label", "Open link in new tab");
+    titleLink.setAttribute("data-test-skedpal", "calendar-event-title-link");
+    titleLink.appendChild(buildOpenInNewTabIcon("calendar-event-title-link-icon"));
+    title.appendChild(titleLink);
     return title;
   }
-  const title = document.createElement("div");
-  title.className = "calendar-event-title";
   title.textContent = fallbackTitle;
-  title.setAttribute("data-test-skedpal", "calendar-event-title");
   return title;
 }
 

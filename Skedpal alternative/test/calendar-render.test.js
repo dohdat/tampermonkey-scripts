@@ -176,9 +176,15 @@ describe("calendar render", () => {
     assert.strictEqual(events[0].dataset.eventOccurrenceId, "occ-1");
     const resizeHandles = findByTestId(events[0], "calendar-event-resize-handle");
     assert.strictEqual(resizeHandles.length, 1);
+    const titles = findByTestId(events[0], "calendar-event-title");
+    assert.strictEqual(titles.length, 1);
+    const linkText = findByTestId(events[0], "calendar-event-title-link-text");
+    assert.strictEqual(linkText.length, 1);
+    assert.strictEqual(linkText[0].textContent, "Focus block");
     const links = findByTestId(events[0], "calendar-event-title-link");
     assert.strictEqual(links.length, 1);
     assert.strictEqual(links[0].target, "_blank");
+    assert.strictEqual(links[0].textContent, "");
   });
 
   it("renders a hover-only complete control for task events", async () => {
@@ -376,10 +382,15 @@ describe("calendar render", () => {
 
     const events = findByTestId(domRefs.calendarGrid, "calendar-event");
     assert.strictEqual(events.length, 1);
+    const titles = findByTestId(events[0], "calendar-event-title");
+    assert.strictEqual(titles.length, 1);
+    const linkText = findByTestId(events[0], "calendar-event-title-link-text");
+    assert.strictEqual(linkText.length, 1);
+    assert.strictEqual(linkText[0].textContent, "Join");
     const links = findByTestId(events[0], "calendar-event-title-link");
     assert.strictEqual(links.length, 1);
     assert.strictEqual(links[0].href, "https://cisco.webex.com");
-    assert.strictEqual(links[0].textContent, "Join");
+    assert.strictEqual(links[0].textContent, "");
     const linkIcons = findByTestId(events[0], "calendar-event-title-link-icon");
     assert.strictEqual(linkIcons.length, 1);
   });

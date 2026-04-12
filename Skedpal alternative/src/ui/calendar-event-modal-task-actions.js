@@ -2,6 +2,10 @@ import { TASK_STATUS_COMPLETED, TASK_STATUS_UNSCHEDULED } from "./constants.js";
 import { getAllTasks, saveTask } from "../data/db.js";
 import { parseLocalDateInput } from "./utils.js";
 import { buildPinnedTaskForDate } from "./calendar-event-pin.js";
+import {
+  canRequestBackgroundReschedule,
+  requestBackgroundReschedule
+} from "./background-reschedule.js";
 
 export function emitTasksUpdated() {
   window.dispatchEvent(new Event("skedpal:tasks-updated"));
@@ -41,25 +45,6 @@ function parseSelectedDate(dateValue) {
   if (!parsed) {return null;}
   const selectedDate = new Date(parsed);
   return Number.isNaN(selectedDate.getTime()) ? null : selectedDate;
-}
-
-function canRequestBackgroundReschedule() {
-  return Boolean(globalThis.chrome?.runtime?.sendMessage);
-}
-
-function requestBackgroundReschedule() {
-  if (!canRequestBackgroundReschedule()) {
-    return Promise.resolve(null);
-  }
-  return new Promise((resolve) => {
-    chrome.runtime.sendMessage({ type: "reschedule" }, (response) => {
-      if (chrome.runtime?.lastError) {
-        resolve({ ok: false, error: chrome.runtime.lastError.message });
-        return;
-      }
-      resolve(response || null);
-    });
-  });
 }
 
 export async function pinTaskOccurrenceToDate({

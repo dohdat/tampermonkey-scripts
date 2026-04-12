@@ -7,6 +7,7 @@ import {
 import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
   DEFAULT_TASK_REPEAT,
+  TASK_REPEAT_NONE,
   TASK_DURATION_STEP_MIN,
   TASK_STATUS_IGNORED,
   TASK_STATUS_SCHEDULED,
@@ -90,6 +91,7 @@ import {
 } from "./task-form-ui.js";
 import { closeRepeatCompleteModal } from "./repeat-complete.js";
 import { setRescheduleButtonsLoading } from "./reschedule-ui.js";
+import { requestBackgroundReschedule } from "../background-reschedule.js";
 
 const {
   taskTimeMapOptions,
@@ -125,6 +127,10 @@ export { viewTaskOnCalendar } from "./task-calendar-actions.js";
 export { openRepeatCompleteModal, closeRepeatCompleteModal } from "./repeat-complete.js";
 import { refreshOpenRepeatCompleteModal } from "./repeat-complete.js";
 
+function isRepeatingTask(task) {
+  return Boolean(task?.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE);
+}
+
 export async function handleRepeatOccurrenceComplete(taskId, occurrenceIso) {
   if (!taskId || !occurrenceIso) {return;}
   const task = state.tasksCache.find((t) => t.id === taskId);
@@ -143,6 +149,9 @@ export async function handleRepeatOccurrenceComplete(taskId, occurrenceIso) {
     completedAt: task.completedAt || null,
     scheduleStatus: task.scheduleStatus || TASK_STATUS_UNSCHEDULED
   });
+  if (isRepeatingTask(task)) {
+    await requestBackgroundReschedule();
+  }
   await loadTasks();
   closeRepeatCompleteModal();
   const dateLabel = formatDate(occurrenceIso) || new Date(occurrenceIso).toLocaleDateString();

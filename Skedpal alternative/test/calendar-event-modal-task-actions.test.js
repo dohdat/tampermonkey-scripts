@@ -1,10 +1,21 @@
 import "fake-indexeddb/auto.js";
 import assert from "assert";
-import { beforeEach, describe, it } from "mocha";
+import { afterEach, beforeEach, describe, it } from "mocha";
 
 const { DB_NAME, TASK_STATUS_COMPLETED, TASK_STATUS_UNSCHEDULED } =
   await import("../src/constants.js");
 const { getAllTasks } = await import("../src/data/db.js");
+const {
+  resetTaskCompletionSoundContext
+} = await import("../src/ui/task-completion-sound.js");
+
+function createAudioLog() {
+  return {
+    starts: [],
+    stops: [],
+    resumeCalls: 0
+  };
+}
 
 function clearDb(dbName) {
   return new Promise((resolve) => {
@@ -17,10 +28,55 @@ function clearDb(dbName) {
 
 function installWindowStub() {
   const dispatched = [];
+  const audioLog = createAudioLog();
   global.window = {
     dispatchEvent: (event) => {
       dispatched.push(event);
       return true;
+    },
+    AudioContext: class {
+      constructor() {
+        this.state = "running";
+        this.currentTime = 0;
+        this.destination = {};
+      }
+
+      createOscillator() {
+        return {
+          type: "sine",
+          frequency: {
+            setValueAtTime: () => {},
+            exponentialRampToValueAtTime: () => {}
+          },
+          connect: () => {},
+          disconnect: () => {},
+          start: (time) => {
+            audioLog.starts.push(time);
+          },
+          stop: (time) => {
+            audioLog.stops.push(time);
+          }
+        };
+      }
+
+      createGain() {
+        return {
+          gain: {
+            setValueAtTime: () => {},
+            exponentialRampToValueAtTime: () => {}
+          },
+          connect: () => {},
+          disconnect: () => {}
+        };
+      }
+
+      async resume() {
+        audioLog.resumeCalls += 1;
+      }
+
+      close() {
+        return Promise.resolve();
+      }
     }
   };
   global.Event = class Event {
@@ -28,7 +84,7 @@ function installWindowStub() {
       this.type = type;
     }
   };
-  return dispatched;
+  return { dispatched, audioLog };
 }
 
 function buildTimeMap(id, day, startTime, endTime) {
@@ -41,12 +97,18 @@ function buildTimeMap(id, day, startTime, endTime) {
 describe("calendar event modal task actions", () => {
   let actions = null;
   let dispatchedEvents = null;
+  let audioLog = null;
 
   beforeEach(async () => {
     await clearDb(DB_NAME);
-    dispatchedEvents = installWindowStub();
+    resetTaskCompletionSoundContext();
+    ({ dispatched: dispatchedEvents, audioLog } = installWindowStub());
     delete global.chrome;
     actions = await import("../src/ui/calendar-event-modal-task-actions.js");
+  });
+
+  afterEach(() => {
+    resetTaskCompletionSoundContext();
   });
 
   it("returns early when toggling completion without a task", async () => {
@@ -71,6 +133,7 @@ describe("calendar event modal task actions", () => {
     assert.strictEqual(task.scheduleStatus, TASK_STATUS_COMPLETED);
     assert.ok(task.completedAt);
     assert.strictEqual(dispatchedEvents[0]?.type, "skedpal:tasks-updated");
+    assert.ok(audioLog.starts.length > 0);
   });
 
   it("toggles a completed task back to unscheduled", async () => {
@@ -88,6 +151,7 @@ describe("calendar event modal task actions", () => {
     assert.strictEqual(task.completed, false);
     assert.strictEqual(task.completedAt, null);
     assert.strictEqual(task.scheduleStatus, TASK_STATUS_UNSCHEDULED);
+    assert.strictEqual(audioLog.starts.length, 0);
   });
 
   it("returns null when deferring without a task", async () => {

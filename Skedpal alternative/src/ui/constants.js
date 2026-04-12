@@ -58,6 +58,24 @@ export const TIMEMAP_GROUP_REGULAR_LABEL = "Regular TimeMaps";
 export const TIMEMAP_GROUP_GOOGLE_CALENDAR_LABEL = "Google Calendar TimeMaps";
 export const REPEAT_COMPLETE_REMOVE_LATEST_LABEL = "Remove latest completed occurrence";
 export const REPEAT_COMPLETE_CONFIRM_LABEL = "Confirm Selection";
+export const TASK_COMPLETE_SOUND_NOTE_E5 = 659.25;
+export const TASK_COMPLETE_SOUND_NOTE_G5 = 783.99;
+export const TASK_COMPLETE_SOUND_NOTE_C6 = 1046.5;
+export const TASK_COMPLETE_SOUND_GAIN = 0.035;
+export const TASK_COMPLETE_SOUND_MIN_GAIN = 0.0001;
+export const TASK_COMPLETE_SOUND_NOTE_MS = 140;
+export const TASK_COMPLETE_SOUND_STAGGER_MS = 85;
+export const TASK_COMPLETE_SOUND_ATTACK_MS = 18;
+export const TASK_COMPLETE_SOUND_RELEASE_MS = 220;
+export const TASK_COMPLETE_SOUND_START_DELAY_S = ZERO;
+export const TASK_COMPLETE_SOUND_PITCH_BEND_RATIO = 1.02;
+export const TASK_COMPLETE_FEEDBACK_TITLE_DELAY_MS = 220;
+export const TASK_COMPLETE_FEEDBACK_HOLD_MS = 680;
+export const TASK_COMPLETE_SOUND_NOTES = Object.freeze([
+  TASK_COMPLETE_SOUND_NOTE_E5,
+  TASK_COMPLETE_SOUND_NOTE_G5,
+  TASK_COMPLETE_SOUND_NOTE_C6
+]);
 export const REPORT_PRIORITY_RGB_VAR_BY_VALUE = {
   1: "--color-green-500-rgb",
   2: "--color-lime-400-rgb",

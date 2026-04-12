@@ -65,6 +65,7 @@ import {
   closeTaskOrganizationModal,
   handleTaskOrganizationModalClick
 } from "./settings-task-organization.js";
+import { registerTaskCompletionSoundPriming } from "./task-completion-sound.js";
 
 const {
   timeMapFormWrap,
@@ -330,6 +331,7 @@ export function registerEventListeners() {
     registerKeyboardHandlers(),
     registerCustomEventHandlers(),
     registerRepeatEventHandlers(),
+    registerTaskCompletionSoundPriming(),
     cleanupCalendarView,
     cleanupTasksUpdatedListener
   ];

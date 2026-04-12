@@ -38,6 +38,11 @@ import { computeSingleExpandedCollapsedSet } from "./task-collapse-utils.js";
 import { openBulkEditBanner } from "./task-bulk-edit.js";
 import { closeTaskActionMenus, handleTaskMenuToggle } from "./task-list-menu.js";
 import { reviewTaskOrganizationScope } from "../settings-task-organization.js";
+import { playTaskCompletionSound } from "../task-completion-sound.js";
+import {
+  triggerTaskCompletionFeedback,
+  waitForTaskCompletionFeedback
+} from "./task-completion-feedback.js";
 export { handleTaskTitleClick, handleTaskTitleDoubleClick } from "./task-inline-edit.js";
 
 function runTaskDetailCleanup(taskId) {
@@ -153,7 +158,7 @@ function parseTaskListClick(btn) {
   };
 }
 
-async function handleTaskComplete(completeTaskId) {
+async function handleTaskComplete(completeTaskId, completeBtn = null) {
   const affected = getTaskAndDescendants(completeTaskId, state.tasksCache);
   const target = affected[0];
   if (!target) {return;}
@@ -178,6 +183,11 @@ async function handleTaskComplete(completeTaskId) {
       scheduleStatus: updatedStatus
     };
   });
+  if (completed) {
+    const shouldHoldForFeedback = triggerTaskCompletionFeedback(completeBtn);
+    void playTaskCompletionSound();
+    await waitForTaskCompletionFeedback(shouldHoldForFeedback);
+  }
   await Promise.all(updates.map((t) => saveTask(t)));
   await loadTasks();
   const name = target.title || "Untitled task";
@@ -472,9 +482,9 @@ export async function deleteTasksWithUndo(taskIds = []) {
   return true;
 }
 
-async function handleCompleteAction(action) {
+async function handleCompleteAction(action, btn) {
   if (action.completeTaskId === undefined) {return false;}
-  await handleTaskComplete(action.completeTaskId);
+  await handleTaskComplete(action.completeTaskId, btn);
   closeTaskActionMenus();
   return true;
 }
@@ -519,7 +529,7 @@ export async function handleTaskListClick(event, options = {}) {
   const handlers = [
     () => handleAddTaskRowClick(btn),
     () => handleTaskMenuToggle(action, btn),
-    () => handleCompleteAction(action),
+    () => handleCompleteAction(action, btn),
     () => handleZoomActionWithClose(action),
     () => handleChildSubsectionActions(action, btn),
     () => handleTaskOrganizationReviewAction(action, btn),

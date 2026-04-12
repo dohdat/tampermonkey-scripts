@@ -6,6 +6,7 @@ import {
   canRequestBackgroundReschedule,
   requestBackgroundReschedule
 } from "./background-reschedule.js";
+import { playTaskCompletionSound } from "./task-completion-sound.js";
 
 export function emitTasksUpdated() {
   window.dispatchEvent(new Event("skedpal:tasks-updated"));
@@ -14,6 +15,9 @@ export function emitTasksUpdated() {
 export async function toggleTaskCompletionFallback(task) {
   if (!task) {return;}
   const completed = !task.completed;
+  if (completed) {
+    void playTaskCompletionSound();
+  }
   await saveTask({
     ...task,
     completed,

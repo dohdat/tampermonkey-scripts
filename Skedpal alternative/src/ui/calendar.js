@@ -64,6 +64,8 @@ import {
   buildEmptyState,
   renderCalendarGrid
 } from "./calendar-render.js";
+import { playTaskCompletionSound } from "./task-completion-sound.js";
+import { triggerCalendarCompletionFeedback } from "./tasks/task-completion-feedback.js";
 
 let nowIndicatorTimer = null;
 let calendarViewInitialized = false;
@@ -149,9 +151,11 @@ function getOccurrenceIsoFromMeta(eventMeta) {
   return occurrenceDate.toISOString();
 }
 
-export async function completeScheduledTask(eventMeta) {
+export async function completeScheduledTask(eventMeta, options = {}) {
+  const { completeBtn = null } = options;
   const task = state.tasksCache.find((candidate) => candidate.id === eventMeta.taskId);
   if (!task) {return;}
+  triggerCalendarCompletionFeedback(completeBtn);
   if (task.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE) {
     const occurrenceIso = getOccurrenceIsoFromMeta(eventMeta);
     if (!occurrenceIso) {return;}
@@ -177,6 +181,7 @@ export async function completeScheduledTask(eventMeta) {
       scheduleStatus
     };
   });
+  void playTaskCompletionSound();
   await Promise.all(updates.map((item) => saveTask(item)));
   emitTasksUpdated();
   const name = task.title || "Untitled task";
@@ -215,7 +220,7 @@ function handleCalendarActionButtons(event) {
     if (!block) {return true;}
     const eventMeta = getEventMetaFromBlock(block);
     if (!eventMeta) {return true;}
-    completeScheduledTask(eventMeta);
+    completeScheduledTask(eventMeta, { completeBtn });
     return true;
   }
   return false;

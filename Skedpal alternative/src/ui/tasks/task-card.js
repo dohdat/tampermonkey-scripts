@@ -28,6 +28,7 @@ import { getOverdueReminders } from "./task-reminders.js";
 import { applyTaskBackgroundStyle } from "./task-card-styles.js";
 import { buildSummaryIconFlags, buildTaskSummaryRow } from "./task-card-summary.js";
 import { buildDetailItemElement, buildTaskMeta } from "./task-card-detail-meta.js";
+import { applyCompletedTaskVisualState } from "./task-completion-feedback.js";
 import { state } from "../state/page-state.js";
 
 
@@ -65,6 +66,9 @@ function applyTaskCardBaseStyles(taskCard, task, depth, timeMapById, options = {
     taskCard.style.borderStyle = "dashed";
   }
   applyTaskBackgroundStyle(taskCard, task, timeMapById);
+  if (task.completed) {
+    taskCard.classList.add("task-card--completed");
+  }
 }
 function buildTaskTitleText(task, titleMarkup, isSubtask) {
   const titleTextWrap = document.createElement("div");
@@ -75,9 +79,7 @@ function buildTaskTitleText(task, titleMarkup, isSubtask) {
   }
   titleTextWrap.innerHTML = titleMarkup;
   if (task.completed) {
-    titleTextWrap.style.opacity = "0.8";
-    titleTextWrap.style.textDecoration = "line-through";
-    titleTextWrap.style.textDecorationColor = themeColors.green500;
+    titleTextWrap.classList.add("task-title-text--completed");
   }
   return titleTextWrap;
 }
@@ -472,6 +474,11 @@ export function renderTaskCard(task, context) {
     showUnscheduledIcon
   });
   taskCard.appendChild(header);
+  if (task.completed) {
+    const titleTextWrap = header.querySelector?.('[data-test-skedpal="task-title"]') || null;
+    const completeBtn = header.querySelector?.('[data-test-skedpal="task-complete-btn"]') || null;
+    applyCompletedTaskVisualState(taskCard, titleTextWrap, completeBtn);
+  }
   maybeAppendTaskDetails(
     taskCard,
     task,

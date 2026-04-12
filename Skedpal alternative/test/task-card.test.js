@@ -145,7 +145,8 @@ describe("task card", () => {
     const card = renderTaskCard(task, context);
     const title = findByTestAttr(card, "task-title");
     const completeBtn = findByTestAttr(card, "task-complete-btn");
-    assert.strictEqual(title.style.textDecoration, "line-through");
+    assert.strictEqual(card.classList.contains("task-card--completed"), true);
+    assert.strictEqual(title.classList.contains("task-title-text--completed"), true);
     assert.strictEqual(completeBtn.classList.contains("task-complete-btn--checked"), true);
   });
 

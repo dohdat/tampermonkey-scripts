@@ -1,6 +1,7 @@
 import { TASK_REPEAT_NONE, TASK_STATUS_UNSCHEDULED } from "../constants.js";
 import { formatDate } from "../utils.js";
 import { removeCompletedOccurrenceEntries } from "./repeat-complete-history.js";
+import { playTaskCompletionSound } from "../task-completion-sound.js";
 
 function isRepeatingTask(task) {
   return Boolean(task?.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE);
@@ -48,6 +49,7 @@ export async function handleRepeatOccurrenceCompleteAction({
     return;
   }
   completedOccurrences.add(occurrenceIso);
+  void playTaskCompletionSound();
   await saveTask(buildRepeatOccurrenceSavePayload(task, Array.from(completedOccurrences)));
   await loadTasks();
   closeRepeatCompleteModal();

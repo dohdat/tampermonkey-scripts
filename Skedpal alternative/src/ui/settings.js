@@ -517,6 +517,10 @@ export async function initSettings(prefetchedSettings) {
     state.settingsCleanup();
     state.settingsCleanup = null;
   }
+  if (typeof state.taskTemplatesCleanup === "function") {
+    state.taskTemplatesCleanup();
+    state.taskTemplatesCleanup = null;
+  }
   cleanupFns.push(initHorizonSettings(persistSettings));
   cleanupFns.push(initAutoSortNewTasksSetting(persistSettingsSafely));
   cleanupFns.push(initAutoRescheduleSetting(persistSettings));
@@ -527,5 +531,9 @@ export async function initSettings(prefetchedSettings) {
   state.taskTemplatesCleanup = initTaskTemplates();
   state.settingsCleanup = () => {
     cleanupFns.forEach((cleanup) => cleanup?.());
+    if (typeof state.taskTemplatesCleanup === "function") {
+      state.taskTemplatesCleanup();
+      state.taskTemplatesCleanup = null;
+    }
   };
 }

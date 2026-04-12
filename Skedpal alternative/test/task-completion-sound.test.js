@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, it } from "mocha";
 import {
   primeTaskCompletionSound,
   playTaskCompletionSound,
+  registerTaskCompletionSoundPriming,
   resetTaskCompletionSoundContext
 } from "../src/ui/task-completion-sound.js";
 import { TASK_COMPLETE_SOUND_NOTES } from "../src/ui/constants.js";
@@ -132,6 +133,26 @@ function installAudioContextStub(log) {
   };
 }
 
+function installPrimingWindowStub(log, options = {}) {
+  const listeners = {};
+  global.window = {
+    AudioContext: options.includeAudioContext === false
+      ? undefined
+      : class {
+        constructor() {
+          return new FakeAudioContext(log);
+        }
+      },
+    _listeners: listeners,
+    addEventListener(type, handler) {
+      listeners[type] = handler;
+    },
+    removeEventListener(type) {
+      delete listeners[type];
+    }
+  };
+}
+
 describe("task completion sound", () => {
   const originalWindow = global.window;
 
@@ -249,5 +270,37 @@ describe("task completion sound", () => {
     await playTaskCompletionSound();
 
     assert.doesNotThrow(() => resetTaskCompletionSoundContext());
+  });
+
+  it("removes priming listeners after audio is primed", async () => {
+    const log = createSoundLog("suspended");
+    installPrimingWindowStub(log);
+
+    const cleanup = registerTaskCompletionSoundPriming();
+
+    assert.strictEqual(typeof global.window._listeners.pointerdown, "function");
+    assert.strictEqual(typeof global.window._listeners.keydown, "function");
+
+    global.window._listeners.pointerdown();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.strictEqual(global.window._listeners.pointerdown, undefined);
+    assert.strictEqual(global.window._listeners.keydown, undefined);
+
+    cleanup();
+  });
+
+  it("returns a cleanup that removes priming listeners when audio is unavailable", () => {
+    installPrimingWindowStub(null, { includeAudioContext: false });
+
+    const cleanup = registerTaskCompletionSoundPriming();
+
+    assert.strictEqual(typeof global.window._listeners.pointerdown, "function");
+    assert.strictEqual(typeof global.window._listeners.keydown, "function");
+
+    cleanup();
+
+    assert.strictEqual(global.window._listeners.pointerdown, undefined);
+    assert.strictEqual(global.window._listeners.keydown, undefined);
   });
 });

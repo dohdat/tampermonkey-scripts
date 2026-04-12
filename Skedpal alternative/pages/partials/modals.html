@@ -1230,6 +1230,13 @@
           <button
             type="button"
             class="calendar-event-modal__icon-btn"
+            data-calendar-event-action="pin"
+            data-test-skedpal="calendar-event-modal-pin"
+            aria-label="Pin task to date"
+          ></button>
+          <button
+            type="button"
+            class="calendar-event-modal__icon-btn"
             data-calendar-event-action="edit"
             data-test-skedpal="calendar-event-modal-edit"
             aria-label="Edit task"
@@ -1247,6 +1254,13 @@
               class="calendar-event-modal__defer-input"
               data-date-picker="true"
               data-test-skedpal="calendar-event-modal-defer-date"
+            />
+            <input
+              id="calendar-event-modal-pin-date"
+              type="text"
+              class="calendar-event-modal__defer-input"
+              data-date-picker="true"
+              data-test-skedpal="calendar-event-modal-pin-date"
             />
         </div>
         <button

@@ -1,0 +1,100 @@
+import { TASK_STATUS_COMPLETED, TASK_STATUS_UNSCHEDULED } from "./constants.js";
+import { getAllTasks, saveTask } from "../data/db.js";
+import { parseLocalDateInput } from "./utils.js";
+import { buildPinnedTaskForDate } from "./calendar-event-pin.js";
+
+export function emitTasksUpdated() {
+  window.dispatchEvent(new Event("skedpal:tasks-updated"));
+}
+
+export async function toggleTaskCompletionFallback(task) {
+  if (!task) {return;}
+  const completed = !task.completed;
+  await saveTask({
+    ...task,
+    completed,
+    completedAt: completed ? new Date().toISOString() : null,
+    scheduleStatus: completed ? TASK_STATUS_COMPLETED : TASK_STATUS_UNSCHEDULED
+  });
+  emitTasksUpdated();
+}
+
+export async function deferTaskToDate(task, dateValue) {
+  if (!task) {return null;}
+  const parsed = parseLocalDateInput(dateValue);
+  const updated = {
+    ...task,
+    startFrom: parsed,
+    scheduleStatus: TASK_STATUS_UNSCHEDULED,
+    scheduledStart: null,
+    scheduledEnd: null,
+    scheduledTimeMapId: null,
+    scheduledInstances: []
+  };
+  await saveTask(updated);
+  emitTasksUpdated();
+  return updated;
+}
+
+function parseSelectedDate(dateValue) {
+  const parsed = parseLocalDateInput(dateValue);
+  if (!parsed) {return null;}
+  const selectedDate = new Date(parsed);
+  return Number.isNaN(selectedDate.getTime()) ? null : selectedDate;
+}
+
+function canRequestBackgroundReschedule() {
+  return Boolean(globalThis.chrome?.runtime?.sendMessage);
+}
+
+function requestBackgroundReschedule() {
+  if (!canRequestBackgroundReschedule()) {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: "reschedule" }, (response) => {
+      if (chrome.runtime?.lastError) {
+        resolve({ ok: false, error: chrome.runtime.lastError.message });
+        return;
+      }
+      resolve(response || null);
+    });
+  });
+}
+
+export async function pinTaskOccurrenceToDate({
+  task,
+  eventMeta,
+  dateValue,
+  timeMaps,
+  tasks,
+  externalEvents,
+  now = new Date()
+}) {
+  const selectedDate = parseSelectedDate(dateValue);
+  if (!task || !eventMeta || !selectedDate) {
+    return { ok: false, updated: null };
+  }
+  const updated = buildPinnedTaskForDate({
+    task,
+    eventMeta,
+    selectedDate,
+    timeMaps,
+    tasks,
+    externalEvents,
+    now
+  });
+  if (!updated) {
+    return { ok: false, updated: null };
+  }
+  await saveTask(updated);
+  let refreshedTasks = null;
+  let refreshedTask = updated;
+  if (canRequestBackgroundReschedule()) {
+    await requestBackgroundReschedule();
+    refreshedTasks = await getAllTasks();
+    refreshedTask = refreshedTasks.find((entry) => entry.id === updated.id) || updated;
+  }
+  emitTasksUpdated();
+  return { ok: true, updated: refreshedTask, tasks: refreshedTasks };
+}

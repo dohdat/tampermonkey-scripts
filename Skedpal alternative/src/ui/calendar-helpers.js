@@ -124,7 +124,18 @@ export function getScheduledEvents(tasks) {
   return events;
 }
 
-export function buildUpdatedTaskForDrag(task, eventMeta, newStart, newEnd) {
+function buildDraggedInstanceUpdate(instance, newStart, newEnd, options = {}) {
+  return {
+    ...instance,
+    start: newStart.toISOString(),
+    end: newEnd.toISOString(),
+    timeMapId: options.timeMapId || instance.timeMapId || "",
+    occurrenceId: options.occurrenceId || instance.occurrenceId || null,
+    pinned: true
+  };
+}
+
+export function buildUpdatedTaskForDrag(task, eventMeta, newStart, newEnd, options = {}) {
   if (!task || !eventMeta || !(newStart instanceof Date) || !(newEnd instanceof Date)) {
     return null;
   }
@@ -134,12 +145,12 @@ export function buildUpdatedTaskForDrag(task, eventMeta, newStart, newEnd) {
   if (!instances.length) {return null;}
   const targetIndex = resolveInstanceIndex(instances, eventMeta);
   if (targetIndex < 0 || !instances[targetIndex]) {return null;}
-  instances[targetIndex] = {
-    ...instances[targetIndex],
-    start: newStart.toISOString(),
-    end: newEnd.toISOString(),
-    pinned: true
-  };
+  instances[targetIndex] = buildDraggedInstanceUpdate(
+    instances[targetIndex],
+    newStart,
+    newEnd,
+    options
+  );
   const { scheduledStart, scheduledEnd, scheduledTimeMapId } = buildScheduleBounds(instances);
   return {
     ...task,

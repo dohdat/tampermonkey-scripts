@@ -1,0 +1,351 @@
+import "fake-indexeddb/auto.js";
+import assert from "assert";
+import { beforeEach, describe, it } from "mocha";
+
+const { DB_NAME, TASK_STATUS_COMPLETED, TASK_STATUS_UNSCHEDULED } =
+  await import("../src/constants.js");
+const { getAllTasks } = await import("../src/data/db.js");
+
+function clearDb(dbName) {
+  return new Promise((resolve) => {
+    const request = indexedDB.deleteDatabase(dbName);
+    request.onsuccess = () => resolve();
+    request.onerror = () => resolve();
+    request.onblocked = () => resolve();
+  });
+}
+
+function installWindowStub() {
+  const dispatched = [];
+  global.window = {
+    dispatchEvent: (event) => {
+      dispatched.push(event);
+      return true;
+    }
+  };
+  global.Event = class Event {
+    constructor(type) {
+      this.type = type;
+    }
+  };
+  return dispatched;
+}
+
+function buildTimeMap(id, day, startTime, endTime) {
+  return {
+    id,
+    rules: [{ day, startTime, endTime }]
+  };
+}
+
+describe("calendar event modal task actions", () => {
+  let actions = null;
+  let dispatchedEvents = null;
+
+  beforeEach(async () => {
+    await clearDb(DB_NAME);
+    dispatchedEvents = installWindowStub();
+    delete global.chrome;
+    actions = await import("../src/ui/calendar-event-modal-task-actions.js");
+  });
+
+  it("returns early when toggling completion without a task", async () => {
+    await actions.toggleTaskCompletionFallback(null);
+
+    const saved = await getAllTasks();
+    assert.strictEqual(saved.find((task) => task.id === "missing-task"), undefined);
+    assert.deepStrictEqual(dispatchedEvents, []);
+  });
+
+  it("toggles a task complete and emits an update event", async () => {
+    await actions.toggleTaskCompletionFallback({
+      id: "task-1",
+      title: "Prep",
+      completed: false
+    });
+
+    const saved = await getAllTasks();
+    const task = saved.find((entry) => entry.id === "task-1");
+    assert.ok(task);
+    assert.strictEqual(task.completed, true);
+    assert.strictEqual(task.scheduleStatus, TASK_STATUS_COMPLETED);
+    assert.ok(task.completedAt);
+    assert.strictEqual(dispatchedEvents[0]?.type, "skedpal:tasks-updated");
+  });
+
+  it("toggles a completed task back to unscheduled", async () => {
+    await actions.toggleTaskCompletionFallback({
+      id: "task-2",
+      title: "Prep",
+      completed: true,
+      completedAt: new Date("2026-04-10T12:00:00.000Z").toISOString(),
+      scheduleStatus: TASK_STATUS_COMPLETED
+    });
+
+    const saved = await getAllTasks();
+    const task = saved.find((entry) => entry.id === "task-2");
+    assert.ok(task);
+    assert.strictEqual(task.completed, false);
+    assert.strictEqual(task.completedAt, null);
+    assert.strictEqual(task.scheduleStatus, TASK_STATUS_UNSCHEDULED);
+  });
+
+  it("returns null when deferring without a task", async () => {
+    const updated = await actions.deferTaskToDate(null, "2026-04-20");
+
+    assert.strictEqual(updated, null);
+    assert.strictEqual((await getAllTasks()).find((task) => task.id === "missing-task"), undefined);
+  });
+
+  it("defers a task to the selected local date and clears scheduling fields", async () => {
+    const updated = await actions.deferTaskToDate(
+      {
+        id: "task-3",
+        title: "Prep",
+        scheduleStatus: "scheduled",
+        scheduledStart: "2026-04-11T16:00:00.000Z",
+        scheduledEnd: "2026-04-11T17:00:00.000Z",
+        scheduledTimeMapId: "tm-1",
+        scheduledInstances: [{ start: "2026-04-11T16:00:00.000Z", end: "2026-04-11T17:00:00.000Z" }]
+      },
+      "2026-04-20"
+    );
+
+    assert.ok(updated);
+    assert.strictEqual(updated.scheduleStatus, TASK_STATUS_UNSCHEDULED);
+    assert.strictEqual(updated.startFrom, new Date(2026, 3, 20, 0, 0, 0, 0).toISOString());
+    assert.strictEqual(updated.scheduledStart, null);
+    assert.strictEqual(updated.scheduledEnd, null);
+    assert.strictEqual(updated.scheduledTimeMapId, null);
+    assert.deepStrictEqual(updated.scheduledInstances, []);
+
+    const saved = await getAllTasks();
+    const task = saved.find((entry) => entry.id === "task-3");
+    assert.ok(task);
+    assert.strictEqual(task.startFrom, updated.startFrom);
+    assert.strictEqual(dispatchedEvents[0]?.type, "skedpal:tasks-updated");
+  });
+
+  it("returns false when pinning without a valid task, event, or date", async () => {
+    const task = { id: "task-4", title: "Prep" };
+    const eventMeta = {
+      taskId: "task-4",
+      start: new Date(2026, 3, 11, 9, 0, 0, 0),
+      end: new Date(2026, 3, 11, 10, 0, 0, 0)
+    };
+
+    const result = await actions.pinTaskOccurrenceToDate({
+      task,
+      eventMeta,
+      dateValue: "not-a-date",
+      timeMaps: [],
+      tasks: [],
+      externalEvents: []
+    });
+
+    assert.deepStrictEqual(result, { ok: false, updated: null });
+    assert.strictEqual((await getAllTasks()).find((entry) => entry.id === "task-4"), undefined);
+  });
+
+  it("returns false when no valid pin slot exists on the selected date", async () => {
+    const task = {
+      id: "task-5",
+      title: "Prep",
+      timeMapIds: ["tm-1"],
+      scheduleStatus: "scheduled",
+      scheduledInstances: [
+        {
+          start: new Date(2026, 3, 11, 10, 0, 0, 0).toISOString(),
+          end: new Date(2026, 3, 11, 11, 30, 0, 0).toISOString(),
+          timeMapId: "tm-1",
+          occurrenceId: "occ-1"
+        }
+      ]
+    };
+    const eventMeta = {
+      taskId: "task-5",
+      occurrenceId: "occ-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 3, 11, 10, 0, 0, 0),
+      end: new Date(2026, 3, 11, 11, 30, 0, 0)
+    };
+
+    const result = await actions.pinTaskOccurrenceToDate({
+      task,
+      eventMeta,
+      dateValue: "2026-04-20",
+      timeMaps: [buildTimeMap("tm-1", 1, "09:00", "10:00")],
+      tasks: [task],
+      externalEvents: [],
+      now: new Date(2026, 3, 12, 9, 0, 0, 0)
+    });
+
+    assert.deepStrictEqual(result, { ok: false, updated: null });
+    assert.strictEqual((await getAllTasks()).find((entry) => entry.id === "task-5"), undefined);
+    assert.deepStrictEqual(dispatchedEvents, []);
+  });
+
+  it("pins a task occurrence to the best slot on the selected date and persists it", async () => {
+    const task = {
+      id: "task-6",
+      title: "Prep",
+      timeMapIds: ["tm-1"],
+      scheduleStatus: "scheduled",
+      scheduledInstances: [
+        {
+          start: new Date(2026, 3, 11, 10, 0, 0, 0).toISOString(),
+          end: new Date(2026, 3, 11, 11, 0, 0, 0).toISOString(),
+          timeMapId: "tm-1",
+          occurrenceId: "occ-1",
+          pinned: false
+        }
+      ]
+    };
+    const otherTask = {
+      id: "task-7",
+      title: "Busy",
+      scheduleStatus: "scheduled",
+      scheduledInstances: [
+        {
+          start: new Date(2026, 3, 20, 10, 0, 0, 0).toISOString(),
+          end: new Date(2026, 3, 20, 11, 0, 0, 0).toISOString(),
+          timeMapId: "tm-1",
+          occurrenceId: "occ-2"
+        }
+      ]
+    };
+    const eventMeta = {
+      taskId: "task-6",
+      occurrenceId: "occ-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 3, 11, 10, 0, 0, 0),
+      end: new Date(2026, 3, 11, 11, 0, 0, 0)
+    };
+
+    const result = await actions.pinTaskOccurrenceToDate({
+      task,
+      eventMeta,
+      dateValue: "2026-04-20",
+      timeMaps: [buildTimeMap("tm-1", 1, "09:00", "12:00")],
+      tasks: [task, otherTask],
+      externalEvents: [],
+      now: new Date(2026, 3, 12, 9, 0, 0, 0)
+    });
+
+    assert.strictEqual(result.ok, true);
+    assert.ok(result.updated);
+    assert.strictEqual(result.updated.scheduledInstances[0].pinned, true);
+    assert.strictEqual(
+      result.updated.scheduledInstances[0].start,
+      new Date(2026, 3, 20, 10, 0, 0, 0).toISOString()
+    );
+
+    const saved = await getAllTasks();
+    const pinnedTask = saved.find((entry) => entry.id === "task-6");
+    assert.ok(pinnedTask);
+    assert.strictEqual(
+      pinnedTask.scheduledInstances[0].start,
+      result.updated.scheduledInstances[0].start
+    );
+    assert.strictEqual(dispatchedEvents[0]?.type, "skedpal:tasks-updated");
+  });
+
+  it("requests a background reschedule after pinning when the runtime is available", async () => {
+    let sentMessage = null;
+    global.chrome = {
+      runtime: {
+        lastError: null,
+        sendMessage: (message, callback) => {
+          sentMessage = message;
+          callback({ ok: true });
+        }
+      }
+    };
+    const task = {
+      id: "task-8",
+      title: "Prep",
+      timeMapIds: ["tm-1"],
+      scheduleStatus: "scheduled",
+      scheduledInstances: [
+        {
+          start: new Date(2026, 3, 11, 10, 0, 0, 0).toISOString(),
+          end: new Date(2026, 3, 11, 11, 0, 0, 0).toISOString(),
+          timeMapId: "tm-1",
+          occurrenceId: "occ-1",
+          pinned: false
+        }
+      ]
+    };
+    const eventMeta = {
+      taskId: "task-8",
+      occurrenceId: "occ-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 3, 11, 10, 0, 0, 0),
+      end: new Date(2026, 3, 11, 11, 0, 0, 0)
+    };
+
+    const result = await actions.pinTaskOccurrenceToDate({
+      task,
+      eventMeta,
+      dateValue: "2026-04-20",
+      timeMaps: [buildTimeMap("tm-1", 1, "09:00", "12:00")],
+      tasks: [task],
+      externalEvents: [],
+      now: new Date(2026, 3, 12, 9, 0, 0, 0)
+    });
+
+    assert.deepStrictEqual(sentMessage, { type: "reschedule" });
+    assert.ok(Array.isArray(result.tasks));
+    assert.strictEqual(result.updated.id, "task-8");
+  });
+
+  it("keeps the pinned task when background reschedule reports a runtime error", async () => {
+    global.chrome = {
+      runtime: {
+        lastError: null,
+        sendMessage: (_message, callback) => {
+          global.chrome.runtime.lastError = { message: "scheduler unavailable" };
+          callback(null);
+          global.chrome.runtime.lastError = null;
+        }
+      }
+    };
+    const task = {
+      id: "task-9",
+      title: "Prep",
+      timeMapIds: ["tm-1"],
+      scheduleStatus: "scheduled",
+      scheduledInstances: [
+        {
+          start: new Date(2026, 3, 11, 10, 0, 0, 0).toISOString(),
+          end: new Date(2026, 3, 11, 11, 0, 0, 0).toISOString(),
+          timeMapId: "tm-1",
+          occurrenceId: "occ-1",
+          pinned: false
+        }
+      ]
+    };
+    const eventMeta = {
+      taskId: "task-9",
+      occurrenceId: "occ-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 3, 11, 10, 0, 0, 0),
+      end: new Date(2026, 3, 11, 11, 0, 0, 0)
+    };
+
+    const result = await actions.pinTaskOccurrenceToDate({
+      task,
+      eventMeta,
+      dateValue: "2026-04-20",
+      timeMaps: [buildTimeMap("tm-1", 1, "09:00", "12:00")],
+      tasks: [task],
+      externalEvents: [],
+      now: new Date(2026, 3, 12, 9, 0, 0, 0)
+    });
+
+    assert.strictEqual(result.ok, true);
+    assert.ok(Array.isArray(result.tasks));
+    assert.strictEqual(result.updated.id, "task-9");
+    assert.strictEqual(result.updated.scheduledInstances[0].pinned, true);
+  });
+});

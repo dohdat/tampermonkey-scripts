@@ -1,7 +1,5 @@
 import {
   TASK_REPEAT_NONE,
-  TASK_STATUS_COMPLETED,
-  TASK_STATUS_UNSCHEDULED,
   CALENDAR_EVENT_MODAL_EXTERNAL_EYEBROW,
   END_OF_DAY_HOUR,
   END_OF_DAY_MINUTE,
@@ -13,11 +11,11 @@ import {
   removeIconSvg,
   zoomInIconSvg,
   deferIconSvg,
-  checkboxIconSvg
+  checkboxIconSvg,
+  pinIconSvg
 } from "./constants.js";
 import { state } from "./state/page-state.js";
-import { saveTask } from "../data/db.js";
-import { parseLocalDateInput } from "./utils.js";
+import { getLocalDateKey } from "./utils.js";
 import {
   resolveCalendarEventAction,
   setActionButtonVisibility
@@ -32,6 +30,21 @@ import {
   renderExternalDetailRows,
   renderTaskDetailRows
 } from "./calendar-event-modal-details.js";
+import {
+  resolveCalendarModalRef,
+  setCalendarActionInputVisibility,
+  setCalendarModalChecked,
+  setCalendarModalEyebrow,
+  setCalendarModalText,
+  setCalendarModalToolbarVisibility,
+  setCalendarModalValue
+} from "./calendar-event-modal-ui.js";
+import { showNotificationBanner } from "./notifications.js";
+import {
+  deferTaskToDate,
+  pinTaskOccurrenceToDate,
+  toggleTaskCompletionFallback
+} from "./calendar-event-modal-task-actions.js";
 
 let activeTask = null;
 let activeEventMeta = null;
@@ -39,10 +52,6 @@ let activeExternalEvent = null;
 let activeExternalAnchor = null;
 let calendarEventModalInitializedFor = null;
 let calendarEventModalCleanupFns = [];
-function resolveRef(current, id) {
-  if (current) {return current;}
-  return document.getElementById(id);
-}
 
 function formatTimeRange(start, end) {
   const startLabel = start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -129,6 +138,9 @@ function setActionButtonIcons() {
     } else if (button.dataset.calendarEventAction === "defer") {
       button.innerHTML = deferIconSvg;
       button.title = "Defer";
+    } else if (button.dataset.calendarEventAction === "pin") {
+      button.innerHTML = pinIconSvg;
+      button.title = "Pin to date";
     } else if (button.dataset.calendarEventAction === "edit") {
       button.innerHTML = editIconSvg;
       button.title = "Edit";
@@ -148,38 +160,6 @@ function triggerTaskButton(selector) {
   return true;
 }
 
-function emitTasksUpdated() {
-  window.dispatchEvent(new Event("skedpal:tasks-updated"));
-}
-
-async function fallbackCompleteToggle() {
-  if (!activeTask) {return;}
-  const completed = !activeTask.completed;
-  await saveTask({
-    ...activeTask,
-    completed,
-    completedAt: completed ? new Date().toISOString() : null,
-    scheduleStatus: completed ? TASK_STATUS_COMPLETED : TASK_STATUS_UNSCHEDULED
-  });
-  emitTasksUpdated();
-}
-
-async function fallbackDefer(dateValue) {
-  if (!activeTask) {return;}
-  const parsed = parseLocalDateInput(dateValue);
-  await saveTask({
-    ...activeTask,
-    startFrom: parsed,
-    scheduleStatus: TASK_STATUS_UNSCHEDULED,
-    scheduledStart: null,
-    scheduledEnd: null,
-    scheduledTimeMapId: null,
-    scheduledInstances: []
-  });
-  emitTasksUpdated();
-}
-
-
 export function closeCalendarEventModal() {
   const calendarEventModal = domRefs.calendarEventModal;
   if (!calendarEventModal) {return;}
@@ -194,63 +174,20 @@ export function closeCalendarEventModal() {
   activeExternalAnchor = null;
 }
 
-function setModalText(ref, fallbackId, value) {
-  const node = resolveRef(ref, fallbackId);
-  if (node) {
-    node.textContent = value;
-  }
-}
-
-function setModalValue(ref, fallbackId, value) {
-  const node = resolveRef(ref, fallbackId);
-  if (node) {
-    node.value = value;
-  }
-}
-
-function setModalChecked(ref, fallbackId, checked) {
-  const node = resolveRef(ref, fallbackId);
-  if (node) {
-    node.checked = checked;
-  }
-}
-
-function setModalEyebrow(text) {
-  const node = resolveRef(domRefs.calendarEventModalEyebrow, "calendar-event-modal-eyebrow");
-  if (node) {
-    const shouldShow = Boolean(text);
-    node.textContent = text || "";
-    node.classList.toggle("hidden", !shouldShow);
-    node.hidden = !shouldShow;
-    if (node.style) {
-      node.style.display = shouldShow ? "" : "none";
-    }
-  }
-}
-
-function setModalToolbarVisibility(visible) {
-  const node = resolveRef(domRefs.calendarEventModalToolbar, "calendar-event-modal-toolbar");
-  if (!node) {return;}
-  node.classList.toggle("hidden", !visible);
-  node.hidden = !visible;
-  if (node.style) {
-    node.style.display = visible ? "" : "none";
-  }
-}
-
 function setDeferInputVisibility(visible) {
-  const input = resolveRef(
+  setCalendarActionInputVisibility(
     domRefs.calendarEventModalDeferInput,
-    "calendar-event-modal-defer-date"
+    "calendar-event-modal-defer-date",
+    visible
   );
-  if (!input) {return;}
-  input.classList.toggle("hidden", !visible);
-  input.setAttribute("aria-hidden", visible ? "false" : "true");
-  input.disabled = !visible;
-  input.hidden = !visible;
-  if (input.style) {
-    input.style.display = visible ? "" : "none";
-  }
+}
+
+function setPinInputVisibility(visible) {
+  setCalendarActionInputVisibility(
+    domRefs.calendarEventModalPinInput,
+    "calendar-event-modal-pin-date",
+    visible
+  );
 }
 
 function showCalendarEventModal(calendarEventModal) {
@@ -260,29 +197,34 @@ function showCalendarEventModal(calendarEventModal) {
 }
 
 function applyCalendarEventModalFields(task, eventMeta) {
-  setModalText(
+  setCalendarModalText(
     domRefs.calendarEventModalTitle,
     "calendar-event-modal-title",
     task.title || "Untitled task"
   );
   if (eventMeta.start && eventMeta.end) {
-    setModalText(
+    setCalendarModalText(
       domRefs.calendarEventModalTime,
       "calendar-event-modal-time",
       formatCalendarEventWindow(eventMeta.start, eventMeta.end)
     );
   }
-  setModalChecked(
+  setCalendarModalChecked(
     domRefs.calendarEventModalComplete,
     "calendar-event-modal-complete-checkbox",
     Boolean(task.completed)
   );
-  setModalValue(
+  setCalendarModalValue(
     domRefs.calendarEventModalDeferInput,
     "calendar-event-modal-defer-date",
     task.startFrom ? task.startFrom.slice(0, TEN) : ""
   );
-  const calendarEventModalDetails = resolveRef(
+  setCalendarModalValue(
+    domRefs.calendarEventModalPinInput,
+    "calendar-event-modal-pin-date",
+    eventMeta.start ? getLocalDateKey(eventMeta.start) : ""
+  );
+  const calendarEventModalDetails = resolveCalendarModalRef(
     domRefs.calendarEventModalDetails,
     "calendar-event-modal-details"
   );
@@ -334,7 +276,10 @@ function handleCalendarModalOutsideClick(event) {
 }
 
 export function openCalendarEventModal(eventMeta, anchorEl = null) {
-  const calendarEventModal = resolveRef(domRefs.calendarEventModal, "calendar-event-modal");
+  const calendarEventModal = resolveCalendarModalRef(
+    domRefs.calendarEventModal,
+    "calendar-event-modal"
+  );
   if (!calendarEventModal || !eventMeta) {return;}
   const task = state.tasksCache.find((entry) => entry.id === eventMeta.taskId);
   if (!task) {return;}
@@ -342,53 +287,63 @@ export function openCalendarEventModal(eventMeta, anchorEl = null) {
   activeEventMeta = eventMeta;
   activeExternalEvent = null;
   activeExternalAnchor = null;
-  setModalEyebrow("");
-  setModalToolbarVisibility(true);
+  setCalendarModalEyebrow(domRefs.calendarEventModalEyebrow, "");
+  setCalendarModalToolbarVisibility(domRefs.calendarEventModalToolbar, true);
   const actionButtons = getCalendarEventActionButtons(calendarEventModal);
   setActionButtonVisibility(actionButtons, {
     complete: true,
     zoom: true,
     defer: true,
+    pin: true,
     edit: true,
     delete: true
   });
   setDeferInputVisibility(true);
+  setPinInputVisibility(true);
   applyCalendarEventModalFields(task, eventMeta);
   showCalendarEventModal(calendarEventModal);
   scheduleModalPosition(anchorEl);
 }
 
 export function openExternalEventModal(event, anchorEl = null) {
-  const calendarEventModal = resolveRef(domRefs.calendarEventModal, "calendar-event-modal");
+  const calendarEventModal = resolveCalendarModalRef(
+    domRefs.calendarEventModal,
+    "calendar-event-modal"
+  );
   if (!calendarEventModal || !event) {return;}
   activeTask = null;
   activeEventMeta = null;
   activeExternalEvent = event;
   activeExternalAnchor = anchorEl;
-  setModalEyebrow(CALENDAR_EVENT_MODAL_EXTERNAL_EYEBROW);
-  setModalToolbarVisibility(true);
+  setCalendarModalEyebrow(
+    domRefs.calendarEventModalEyebrow,
+    CALENDAR_EVENT_MODAL_EXTERNAL_EYEBROW
+  );
+  setCalendarModalToolbarVisibility(domRefs.calendarEventModalToolbar, true);
   const actionButtons = getCalendarEventActionButtons(calendarEventModal);
   setActionButtonVisibility(actionButtons, {
     complete: false,
     zoom: false,
     defer: false,
+    pin: false,
     edit: true,
     delete: true
   });
   setDeferInputVisibility(false);
-  setModalText(
+  setPinInputVisibility(false);
+  setCalendarModalText(
     domRefs.calendarEventModalTitle,
     "calendar-event-modal-title",
     event.title || "Calendar event"
   );
   if (event.start && event.end) {
-    setModalText(
+    setCalendarModalText(
       domRefs.calendarEventModalTime,
       "calendar-event-modal-time",
       formatCalendarEventWindow(event.start, event.end)
     );
   }
-  const calendarEventModalDetails = resolveRef(
+  const calendarEventModalDetails = resolveCalendarModalRef(
     domRefs.calendarEventModalDetails,
     "calendar-event-modal-details"
   );
@@ -419,7 +374,7 @@ function handleCompleteAction() {
   }
   const handled = triggerTaskButton(`[data-complete-task="${activeTask.id}"]`);
   if (!handled) {
-    fallbackCompleteToggle();
+    toggleTaskCompletionFallback(activeTask);
   }
   closeCalendarEventModal();
 }
@@ -458,7 +413,7 @@ function handleDeleteAction() {
 }
 
 function handleDeferAction() {
-  const calendarEventModalDeferInput = resolveRef(
+  const calendarEventModalDeferInput = resolveCalendarModalRef(
     domRefs.calendarEventModalDeferInput,
     "calendar-event-modal-defer-date"
   );
@@ -466,9 +421,47 @@ function handleDeferAction() {
   calendarEventModalDeferInput.dispatchEvent(new Event("click", { bubbles: true }));
 }
 
+function handlePinAction() {
+  const calendarEventModalPinInput = resolveCalendarModalRef(
+    domRefs.calendarEventModalPinInput,
+    "calendar-event-modal-pin-date"
+  );
+  if (!calendarEventModalPinInput) {return;}
+  calendarEventModalPinInput.dispatchEvent(new Event("click", { bubbles: true }));
+}
+
 function handleDeferChange(event) {
   if (!event?.target?.value) {return;}
-  fallbackDefer(event.target.value);
+  deferTaskToDate(activeTask, event.target.value);
+  closeCalendarEventModal();
+}
+
+async function handlePinChange(event) {
+  if (!event?.target?.value || !activeTask || !activeEventMeta) {return;}
+  const result = await pinTaskOccurrenceToDate({
+    task: activeTask,
+    eventMeta: activeEventMeta,
+    dateValue: event.target.value,
+    timeMaps: state.tasksTimeMapsCache,
+    tasks: state.tasksCache,
+    externalEvents: state.calendarExternalEvents,
+    now: new Date()
+  });
+  if (!result.ok || !result.updated) {
+    showNotificationBanner("No available slot on that day within this task's TimeMaps.", {
+      autoHideMs: 3500
+    });
+    return;
+  }
+  state.tasksCache = Array.isArray(result.tasks)
+    ? result.tasks
+    : state.tasksCache.map((task) => (task.id === result.updated.id ? result.updated : task));
+  if (typeof window !== "undefined" && typeof window.__skedpalRenderCalendar === "function") {
+    await window.__skedpalRenderCalendar(state.tasksCache);
+  } else {
+    const { renderCalendar } = await import("./calendar.js");
+    await renderCalendar(state.tasksCache);
+  }
   closeCalendarEventModal();
 }
 
@@ -481,6 +474,7 @@ function handleCalendarEventActionClick(event) {
     onComplete: handleCompleteAction,
     onZoom: handleZoomAction,
     onDefer: handleDeferAction,
+    onPin: handlePinAction,
     onEdit: handleEditAction,
     onDelete: handleDeleteAction,
     onExternalEdit: handleExternalEditAction,
@@ -558,7 +552,10 @@ export function cleanupCalendarEventModal() {
 }
 
 export function initCalendarEventModal() {
-  const calendarEventModal = resolveRef(domRefs.calendarEventModal, "calendar-event-modal");
+  const calendarEventModal = resolveCalendarModalRef(
+    domRefs.calendarEventModal,
+    "calendar-event-modal"
+  );
   if (!calendarEventModal) {return;}
   if (calendarEventModalInitializedFor === calendarEventModal) {return;}
   if (calendarEventModalInitializedFor && calendarEventModalInitializedFor !== calendarEventModal) {
@@ -568,13 +565,17 @@ export function initCalendarEventModal() {
   resetCalendarEventModalListeners();
   const calendarEventModalCloseButtons = getCalendarEventCloseButtons(calendarEventModal);
   const calendarEventModalActionButtons = getCalendarEventActionButtons(calendarEventModal);
-  const calendarEventModalComplete = resolveRef(
+  const calendarEventModalComplete = resolveCalendarModalRef(
     domRefs.calendarEventModalComplete,
     "calendar-event-modal-complete-checkbox"
   );
-  const calendarEventModalDeferInput = resolveRef(
+  const calendarEventModalDeferInput = resolveCalendarModalRef(
     domRefs.calendarEventModalDeferInput,
     "calendar-event-modal-defer-date"
+  );
+  const calendarEventModalPinInput = resolveCalendarModalRef(
+    domRefs.calendarEventModalPinInput,
+    "calendar-event-modal-pin-date"
   );
   if (!calendarEventModal) {return;}
   setActionButtonIcons();
@@ -600,6 +601,12 @@ export function initCalendarEventModal() {
     calendarEventModalDeferInput.addEventListener("change", handleDeferChange);
     calendarEventModalCleanupFns.push(() => {
       calendarEventModalDeferInput.removeEventListener("change", handleDeferChange);
+    });
+  }
+  if (calendarEventModalPinInput) {
+    calendarEventModalPinInput.addEventListener("change", handlePinChange);
+    calendarEventModalCleanupFns.push(() => {
+      calendarEventModalPinInput.removeEventListener("change", handlePinChange);
     });
   }
   document.addEventListener("click", handleCalendarModalOutsideClick);

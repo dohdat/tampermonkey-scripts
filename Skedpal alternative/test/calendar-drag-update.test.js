@@ -149,6 +149,43 @@ describe("calendar drag updates", () => {
     assert.strictEqual(updated.scheduledInstances[0].pinned, true);
   });
 
+  it("accepts occurrence and timemap overrides when provided", () => {
+    const task = {
+      id: "task-override",
+      scheduleStatus: "scheduled",
+      scheduledInstances: [
+        {
+          start: "2026-01-10T09:00:00.000Z",
+          end: "2026-01-10T09:30:00.000Z",
+          timeMapId: "tm-3",
+          occurrenceId: "occ-old",
+          pinned: false
+        }
+      ]
+    };
+    const eventMeta = {
+      taskId: "task-override",
+      occurrenceId: "occ-old",
+      instanceIndex: 0,
+      start: new Date("2026-01-10T09:00:00.000Z"),
+      end: new Date("2026-01-10T09:30:00.000Z")
+    };
+    const updated = buildUpdatedTaskForDrag(
+      task,
+      eventMeta,
+      new Date("2026-01-11T08:00:00.000Z"),
+      new Date("2026-01-11T08:30:00.000Z"),
+      {
+        occurrenceId: "occ-new",
+        timeMapId: "tm-4"
+      }
+    );
+
+    assert.ok(updated);
+    assert.strictEqual(updated.scheduledInstances[0].occurrenceId, "occ-new");
+    assert.strictEqual(updated.scheduledInstances[0].timeMapId, "tm-4");
+  });
+
   it("formats reschedule messages defensively", () => {
     const message = formatRescheduledMessage(new Date("2026-01-08T16:00:00"));
     assert.ok(message.startsWith("Event rescheduled to "));

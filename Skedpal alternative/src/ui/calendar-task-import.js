@@ -5,6 +5,7 @@ import {
   TASK_STATUS_COMPLETED,
   TASK_STATUS_UNSCHEDULED
 } from "./constants.js";
+import { GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS } from "../core/constants.js";
 import { getNextOrder, normalizeSubtaskScheduleMode } from "./utils.js";
 
 function getCalendarTaskSettingsMap(settings) {
@@ -12,19 +13,37 @@ function getCalendarTaskSettingsMap(settings) {
   return source && typeof source === "object" ? source : {};
 }
 
+function normalizeTaskLookbackDays(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0
+    ? parsed
+    : GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS;
+}
+
 export function getCalendarTaskSettings(settings, calendarId) {
   if (!calendarId) {
-    return { treatAsTasks: false, sectionId: "", subsectionId: "" };
+    return {
+      treatAsTasks: false,
+      sectionId: "",
+      subsectionId: "",
+      taskLookbackDays: GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS
+    };
   }
   const map = getCalendarTaskSettingsMap(settings);
   const entry = map[calendarId];
   if (!entry || typeof entry !== "object") {
-    return { treatAsTasks: false, sectionId: "", subsectionId: "" };
+    return {
+      treatAsTasks: false,
+      sectionId: "",
+      subsectionId: "",
+      taskLookbackDays: GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS
+    };
   }
   return {
     treatAsTasks: Boolean(entry.treatAsTasks),
     sectionId: entry.sectionId || "",
-    subsectionId: entry.subsectionId || ""
+    subsectionId: entry.subsectionId || "",
+    taskLookbackDays: normalizeTaskLookbackDays(entry.taskLookbackDays)
   };
 }
 
@@ -154,11 +173,17 @@ function toDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function shouldCreateTaskForEvent(event, now = new Date()) {
+function shouldCreateTaskForEvent(
+  event,
+  now = new Date(),
+  lookbackDays = GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS
+) {
   const eventEnd = toDate(event?.end);
   const current = toDate(now);
   if (!eventEnd || !current) {return true;}
-  return eventEnd > current;
+  const lookbackWindowStart = new Date(current.getTime());
+  lookbackWindowStart.setDate(lookbackWindowStart.getDate() - Math.max(0, Number(lookbackDays) || 0));
+  return eventEnd > lookbackWindowStart;
 }
 
 function resolveReminders(existingTask) {
@@ -273,7 +298,9 @@ function buildCalendarTaskUpdateForEvent(event, settings, tasksSnapshot, tasksBy
   const taskSettings = getCalendarTaskSettings(settings, calendarId);
   if (!taskSettings.treatAsTasks) {return null;}
   const existingTask = tasksById.get(buildGoogleCalendarTaskId(calendarId, event.id));
-  if (!existingTask && !shouldCreateTaskForEvent(event, now)) {return null;}
+  if (!existingTask && !shouldCreateTaskForEvent(event, now, taskSettings.taskLookbackDays)) {
+    return null;
+  }
   const order = resolveTaskOrder(existingTask, taskSettings, tasksSnapshot);
   const payload = buildCalendarTaskPayload({
     event,

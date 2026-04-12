@@ -7,6 +7,7 @@ import {
   getCalendarTaskCalendarIds,
   getCalendarTaskSettings
 } from "../src/ui/calendar-task-import.js";
+import { GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS } from "../src/core/constants.js";
 import { TASK_STATUS_COMPLETED } from "../src/ui/constants.js";
 
 describe("calendar task import", () => {
@@ -32,7 +33,22 @@ describe("calendar task import", () => {
     assert.deepStrictEqual(getCalendarTaskSettings(settings, ""), {
       treatAsTasks: false,
       sectionId: "",
-      subsectionId: ""
+      subsectionId: "",
+      taskLookbackDays: GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS
+    });
+  });
+
+  it("uses the configured task lookback when present", () => {
+    const settings = {
+      googleCalendarTaskSettings: {
+        "cal-1": { treatAsTasks: true, taskLookbackDays: 2 }
+      }
+    };
+    assert.deepStrictEqual(getCalendarTaskSettings(settings, "cal-1"), {
+      treatAsTasks: true,
+      sectionId: "",
+      subsectionId: "",
+      taskLookbackDays: 2
     });
   });
 
@@ -144,7 +160,7 @@ describe("calendar task import", () => {
     assert.strictEqual(treatedCalendarIds.size, 0);
   });
 
-  it("does not recreate new task imports for events that already ended", () => {
+  it("imports new tasks for events that ended within the lookback window", () => {
     const now = new Date("2026-01-12T12:00:00Z");
     const start = new Date("2026-01-12T08:00:00Z");
     const end = new Date("2026-01-12T09:00:00Z");
@@ -165,8 +181,61 @@ describe("calendar task import", () => {
       tasks: [],
       now
     });
+    assert.strictEqual(tasksToSave.length, 1);
+    assert.ok(treatedCalendarIds.has("cal-3"));
+    assert.strictEqual(tasksToSave[0].title, "Already over");
+  });
+
+  it("does not recreate new task imports for events older than the lookback window", () => {
+    const start = new Date("2026-01-01T08:00:00Z");
+    const end = new Date("2026-01-01T09:00:00Z");
+    const { tasksToSave, treatedCalendarIds } = buildCalendarTaskUpdates({
+      events: [
+        {
+          id: "evt-too-old",
+          calendarId: "cal-3",
+          title: "Too old",
+          link: "",
+          start,
+          end
+        }
+      ],
+      settings: {
+        googleCalendarTaskSettings: { "cal-3": { treatAsTasks: true } }
+      },
+      tasks: [],
+      now: new Date(
+        end.getTime() + (GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS + 1) * 24 * 60 * 60 * 1000
+      )
+    });
     assert.strictEqual(tasksToSave.length, 0);
     assert.strictEqual(treatedCalendarIds.size, 0);
+  });
+
+  it("uses a calendar-specific lookback window when importing ended events", () => {
+    const start = new Date("2026-01-01T08:00:00Z");
+    const end = new Date("2026-01-01T09:00:00Z");
+    const now = new Date("2026-01-05T12:00:00Z");
+    const { tasksToSave } = buildCalendarTaskUpdates({
+      events: [
+        {
+          id: "evt-custom-lookback",
+          calendarId: "cal-9",
+          title: "Within custom lookback",
+          link: "",
+          start,
+          end
+        }
+      ],
+      settings: {
+        googleCalendarTaskSettings: {
+          "cal-9": { treatAsTasks: true, taskLookbackDays: 5 }
+        }
+      },
+      tasks: [],
+      now
+    });
+    assert.strictEqual(tasksToSave.length, 1);
   });
 
   it("still updates existing imported tasks for events that already ended", () => {

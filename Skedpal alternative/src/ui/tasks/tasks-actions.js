@@ -91,6 +91,10 @@ import { closeRepeatCompleteModal } from "./repeat-complete.js";
 import { setRescheduleButtonsLoading } from "./reschedule-ui.js";
 import { requestBackgroundReschedule } from "../background-reschedule.js";
 import {
+  cancelQueuedTasksUpdatedRefresh,
+  queueTasksUpdatedRefresh
+} from "./tasks-updated-refresh.js";
+import {
   handleRepeatOccurrenceCompleteAction,
   handleRepeatOccurrenceRemoveAction
 } from "./repeat-occurrence-actions.js";
@@ -588,7 +592,7 @@ export async function handleReschedule() {
 }
 
 function handleTasksUpdated() {
-  loadTasks().then(updateScheduleSummary);
+  queueTasksUpdatedRefresh(loadTasks, updateScheduleSummary);
 }
 
 let tasksUpdatedCleanup = null;
@@ -598,6 +602,7 @@ function initTasksUpdatedListener() {
   window.addEventListener("skedpal:tasks-updated", handleTasksUpdated);
   tasksUpdatedCleanup = () => {
     window.removeEventListener("skedpal:tasks-updated", handleTasksUpdated);
+    cancelQueuedTasksUpdatedRefresh();
   };
 }
 

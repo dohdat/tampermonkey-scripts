@@ -607,8 +607,8 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-modal__detail-value{color:var(--color-slate-200)}
 .calendar-event-modal__detail-link{color:var(--color-blue-400);text-decoration:underline;text-underline-offset:var(--size-2px)}
 .calendar-event-modal__detail-link:hover{color:var(--color-blue-300)}
-.calendar-event-modal__detail-link--zoom{display:inline-flex;align-items:center;gap:var(--space-0-25);padding:var(--space-0-15) var(--space-0-55);border-radius:var(--size-999px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.6);background:rgba(var(--color-slate-800-rgb),.6);color:var(--color-slate-100);text-decoration:none}
-.calendar-event-modal__detail-link--zoom:hover{color:var(--color-lime-300);border-color:var(--color-lime-400);background:rgba(var(--color-slate-800-rgb),.85)}
+.calendar-event-modal__detail-link--zoom{display:inline-flex;justify-self:start;align-items:center;gap:var(--space-0-25);padding:0;border:0;background:none;color:var(--color-slate-200);text-align:left;text-decoration:none}
+.calendar-event-modal__detail-link--zoom:hover{color:var(--color-lime-300);background:none}
 .task-card--reminder-alert{animation:reminderCardPulse 1.2s ease-in-out infinite}
 .task-card--start-from-not-today{opacity:0.6}
 .task-reminder-remove-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-24px);height:var(--size-24px);border:var(--size-1px) solid var(--color-slate-600);border-radius:var(--size-9999px);color:var(--color-slate-300);background:transparent;opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease,border-color var(--motion-base) ease,color var(--motion-base) ease}

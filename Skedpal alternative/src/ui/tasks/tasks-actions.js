@@ -176,6 +176,7 @@ export async function loadTasks() {
   renderTaskTimeMapOptions(timeMaps);
   renderTimeMapsAndTasks(timeMaps);
   refreshOpenRepeatCompleteModal();
+  return tasks;
 }
 
 export async function duplicateTaskWithChildren(taskId) {
@@ -533,12 +534,12 @@ export async function handleTaskSubmit(event) {
   requestCreateTaskOverlayClose();
 }
 
-export async function updateScheduleSummary() {
-  const [tasks] = await Promise.all([getAllTasks()]);
-  const scheduled = tasks.filter((t) => t.scheduleStatus === TASK_STATUS_SCHEDULED).length;
-  const unscheduled = tasks.filter((t) => t.scheduleStatus === TASK_STATUS_UNSCHEDULED).length;
-  const ignored = tasks.filter((t) => t.scheduleStatus === TASK_STATUS_IGNORED).length;
-  const lastRun = tasks.reduce((latest, t) => {
+export async function updateScheduleSummary(tasks = state.tasksCache) {
+  const taskList = Array.isArray(tasks) ? tasks : [];
+  const scheduled = taskList.filter((t) => t.scheduleStatus === TASK_STATUS_SCHEDULED).length;
+  const unscheduled = taskList.filter((t) => t.scheduleStatus === TASK_STATUS_UNSCHEDULED).length;
+  const ignored = taskList.filter((t) => t.scheduleStatus === TASK_STATUS_IGNORED).length;
+  const lastRun = taskList.reduce((latest, t) => {
     if (!t.lastScheduledRun) {return latest;}
     return latest ? Math.max(latest, new Date(t.lastScheduledRun)) : new Date(t.lastScheduledRun);
   }, null);
@@ -587,7 +588,8 @@ export async function handleReschedule() {
     }
   } finally {
     setRescheduleButtonsLoading(rescheduleButtons, false);
-    await Promise.all([loadTasks(), updateScheduleSummary()]);
+    const tasks = await loadTasks();
+    await updateScheduleSummary(tasks);
   }
 }
 

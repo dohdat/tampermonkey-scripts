@@ -21,12 +21,14 @@ describe("tasks updated refresh", () => {
   it("runs the queued refresh immediately when timers are unavailable", async () => {
     const originalSetTimeout = global.setTimeout;
     const callOrder = [];
+    const loadedTasks = [{ id: "task-1" }];
 
     try {
       global.setTimeout = undefined;
 
       queueTasksUpdatedRefresh(async () => {
         callOrder.push("load");
+        return loadedTasks;
       }, async () => {
         callOrder.push("summary");
       });
@@ -34,6 +36,26 @@ describe("tasks updated refresh", () => {
       await new Promise((resolve) => originalSetTimeout(resolve, 0));
 
       assert.deepStrictEqual(callOrder, ["load", "summary"]);
+    } finally {
+      global.setTimeout = originalSetTimeout;
+    }
+  });
+
+  it("passes the loaded task list into the summary refresh", async () => {
+    const originalSetTimeout = global.setTimeout;
+    const loadedTasks = [{ id: "task-1" }];
+    let receivedTasks = null;
+
+    try {
+      global.setTimeout = undefined;
+
+      queueTasksUpdatedRefresh(async () => loadedTasks, async (tasks) => {
+        receivedTasks = tasks;
+      });
+
+      await new Promise((resolve) => originalSetTimeout(resolve, 0));
+
+      assert.strictEqual(receivedTasks, loadedTasks);
     } finally {
       global.setTimeout = originalSetTimeout;
     }

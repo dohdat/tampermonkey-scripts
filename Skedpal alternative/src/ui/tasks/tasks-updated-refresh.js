@@ -5,7 +5,7 @@ let tasksUpdatedRefreshTimer = null;
 function runTasksUpdatedRefresh(loadTasks, updateScheduleSummary) {
   Promise.resolve()
     .then(() => loadTasks?.())
-    .then(() => updateScheduleSummary?.())
+    .then((tasks) => updateScheduleSummary?.(tasks))
     .catch((error) => {
       console.warn("Failed to refresh task views after update.", error);
     });

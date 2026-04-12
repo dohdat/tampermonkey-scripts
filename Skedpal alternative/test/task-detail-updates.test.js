@@ -54,7 +54,7 @@ describe("task detail updates", () => {
     await updateTaskDetailField(null, { title: "noop" });
   });
 
-  it("propagates inherited fields to descendants and dispatches updates", async () => {
+  it("propagates inherited fields to descendants and updates the cache without dispatching", async () => {
     const parent = {
       id: "parent",
       title: "Parent task",
@@ -90,7 +90,9 @@ describe("task detail updates", () => {
     assert.strictEqual(savedParent.section, "s2");
     assert.strictEqual(savedChild.section, "s2");
     assert.strictEqual(savedChild.priority, 5);
-    assert.strictEqual(dispatched, "skedpal:tasks-updated");
+    assert.strictEqual(dispatched, "");
+    assert.strictEqual(state.tasksCache.find((entry) => entry.id === "parent")?.section, "s2");
+    assert.strictEqual(state.tasksCache.find((entry) => entry.id === "child")?.priority, 5);
   });
 
   it("auto sorts the task subsection when priority changes", async () => {

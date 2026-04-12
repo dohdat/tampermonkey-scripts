@@ -1,5 +1,5 @@
 import { TASK_STATUS_COMPLETED, TASK_STATUS_UNSCHEDULED } from "./constants.js";
-import { getAllTasks, saveTask } from "../data/db.js";
+import { saveTask } from "../data/db.js";
 import { parseLocalDateInput } from "./utils.js";
 import { buildPinnedTaskForDate } from "./calendar-event-pin.js";
 import {
@@ -88,15 +88,11 @@ export async function pinTaskOccurrenceToDate({
     return { ok: false, updated: null };
   }
   await saveTask(updated);
-  let refreshedTasks = null;
-  let refreshedTask = updated;
   if (canRequestBackgroundReschedule()) {
     await requestBackgroundReschedule();
-    refreshedTasks = await getAllTasks();
-    refreshedTask = refreshedTasks.find((entry) => entry.id === updated.id) || updated;
   }
   emitTasksUpdated();
-  return { ok: true, updated: refreshedTask, tasks: refreshedTasks };
+  return { ok: true, updated };
 }
 
 export async function deferScheduledTaskToDate({

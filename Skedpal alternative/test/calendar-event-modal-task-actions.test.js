@@ -439,7 +439,7 @@ describe("calendar event modal task actions", () => {
     });
 
     assert.deepStrictEqual(sentMessage, { type: "reschedule" });
-    assert.ok(Array.isArray(result.tasks));
+    assert.strictEqual(result.tasks, undefined);
     assert.strictEqual(result.updated.id, "task-8");
   });
 
@@ -488,7 +488,7 @@ describe("calendar event modal task actions", () => {
     });
 
     assert.strictEqual(result.ok, true);
-    assert.ok(Array.isArray(result.tasks));
+    assert.strictEqual(result.tasks, undefined);
     assert.strictEqual(result.updated.id, "task-9");
     assert.strictEqual(result.updated.scheduledInstances[0].pinned, true);
   });

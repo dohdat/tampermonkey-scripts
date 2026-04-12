@@ -480,6 +480,7 @@ function handleCalendarWeekClick() { setCalendarViewMode("week"); }
 
 function updateViewToggle(viewMode) {
   const { calendarDayBtn, calendarThreeBtn, calendarWeekBtn } = domRefs;
+  if (domRefs.appMainContent) {domRefs.appMainContent.dataset.calendarViewMode = viewMode || "day";}
   if (calendarDayBtn) {
     calendarDayBtn.classList.toggle("calendar-view-btn--active", viewMode === "day");
   }

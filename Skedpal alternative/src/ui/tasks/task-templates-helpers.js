@@ -37,6 +37,7 @@ function normalizeTemplateInput(template) {
     priority: toPositiveNumberOr(safe.priority, DEFAULT_TASK_PRIORITY),
     deadline: orFallback(safe.deadline, null),
     startFrom: orFallback(safe.startFrom, null),
+    streakEnabled: Boolean(safe.streakEnabled),
     repeat: orFallback(safe.repeat, { ...DEFAULT_TASK_REPEAT }),
     timeMapIds: toArray(safe.timeMapIds),
     subtaskParentId: orFallback(safe.subtaskParentId, null),
@@ -103,7 +104,12 @@ function applyTemplateParentMapping(createdMeta) {
   });
 }
 
+function resolveTemplateStreakEnabled(template, repeat) {
+  return Boolean(template.streakEnabled && repeat?.type !== DEFAULT_TASK_REPEAT.type);
+}
+
 function buildTaskFromTemplate(template, overrides) {
+  const repeat = template.repeat || { ...DEFAULT_TASK_REPEAT };
   return {
     id: overrides.id,
     title: template.title || "Untitled task",
@@ -112,6 +118,7 @@ function buildTaskFromTemplate(template, overrides) {
     priority: template.priority,
     deadline: template.deadline || null,
     startFrom: template.startFrom || null,
+    streakEnabled: resolveTemplateStreakEnabled(template, repeat),
     link: template.link || "",
     timeMapIds: Array.isArray(template.timeMapIds) ? [...template.timeMapIds] : [],
     section: overrides.sectionId || "",
@@ -119,7 +126,7 @@ function buildTaskFromTemplate(template, overrides) {
     order: overrides.order,
     subtaskParentId: overrides.subtaskParentId || null,
     subtaskScheduleMode: normalizeSubtaskScheduleMode(template.subtaskScheduleMode),
-    repeat: template.repeat || { ...DEFAULT_TASK_REPEAT },
+    repeat,
     completed: false,
     completedAt: null,
     completedOccurrences: [],

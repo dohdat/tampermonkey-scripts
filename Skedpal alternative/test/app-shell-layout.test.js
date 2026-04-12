@@ -82,4 +82,23 @@ describe("app shell layout", () => {
     assert.ok(markup.includes("Auto reschedule every"));
     assert.ok(!markup.includes('data-test-skedpal="auto-reschedule-tooltip"'));
   });
+
+  it("includes a notification icon to the right of the sidebar brand", () => {
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    assert.ok(markup.includes('data-test-skedpal="notification-toggle"'));
+    assert.ok(markup.includes('data-test-skedpal="notification-toggle-icon"'));
+    assert.ok(markup.includes('data-test-skedpal="notification-toggle-badge"'));
+    assert.ok(markup.includes('aria-label="Notifications"'));
+    const brandRowIndex = markup.indexOf('data-test-skedpal="sidebar-brand-row"');
+    const brandIndex = markup.indexOf('data-test-skedpal="sidebar-brand"');
+    const notificationIndex = markup.indexOf('data-test-skedpal="notification-toggle"');
+    const tasksButtonIndex = markup.indexOf('data-test-skedpal="nav-tasks-button"');
+    assert.ok(
+      brandRowIndex !== -1 && brandIndex !== -1 && notificationIndex !== -1 && tasksButtonIndex !== -1
+    );
+    assert.ok(brandRowIndex < brandIndex);
+    assert.ok(brandIndex < notificationIndex);
+    assert.ok(notificationIndex < tasksButtonIndex);
+  });
 });

@@ -144,6 +144,50 @@ describe("calendar event modal details", () => {
     assert.strictEqual(repeatRow.children?.[1]?.textContent, "Every 2 weeks, on Mon, Wed");
   });
 
+  it("renders the repeat count row for streak-enabled repeating tasks", () => {
+    const container = new FakeElement("div");
+    const now = new Date();
+    const yesterday = new Date(now);
+    yesterday.setDate(yesterday.getDate() - 1);
+    renderTaskDetailRows(
+      {
+        id: "task-1",
+        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" },
+        streakEnabled: true,
+        completedOccurrences: [yesterday.toISOString(), now.toISOString()]
+      },
+      { timeMapId: "tm-1" },
+      container,
+      null
+    );
+
+    const trackRow = container.children.find((row) => row.children?.[0]?.textContent === "Track");
+    assert.ok(trackRow);
+    assert.ok(trackRow.children?.[1]?.textContent.includes("Current 2"));
+    assert.ok(trackRow.children?.[1]?.textContent.includes("Best 2"));
+  });
+
+  it("omits the repeat count row when repeat tracking is disabled", () => {
+    const container = new FakeElement("div");
+    const now = new Date();
+    const yesterday = new Date(now);
+    yesterday.setDate(yesterday.getDate() - 1);
+    renderTaskDetailRows(
+      {
+        id: "task-1",
+        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" },
+        streakEnabled: false,
+        completedOccurrences: [yesterday.toISOString(), now.toISOString()]
+      },
+      { timeMapId: "tm-1" },
+      container,
+      null
+    );
+
+    const trackRow = container.children.find((row) => row.children?.[0]?.textContent === "Track");
+    assert.strictEqual(trackRow, undefined);
+  });
+
   it("cleans up zoom listeners and renders external rows without links", () => {
     const container = new FakeElement("div");
     renderTaskDetailRows(

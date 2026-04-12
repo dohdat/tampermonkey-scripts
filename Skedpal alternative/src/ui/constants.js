@@ -112,6 +112,7 @@ export const sortIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="1
 export const deferIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="14" height="13" rx="2"></rect><path d="M6.5 2.5v3M13.5 2.5v3M3 8h14"></path><path d="M10 11v3m0 0 1.5-1.5M10 14l-1.5-1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
 export const outOfRangeIconSvg = `<svg aria-hidden="true" viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4v6M6.5 4v6M10 4v6" stroke-linecap="round"></path><path d="M11.25 4.5 13 7 11.25 9.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
 export const unscheduledIconSvg = `<svg aria-hidden="true" viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="2.5" width="11" height="10" rx="2"></rect><path d="M1.5 5h11" stroke-linecap="round"></path><path d="M4 1.5v2M10 1.5v2" stroke-linecap="round"></path><path d="M7 7v2.5M7 10.8v0.6" stroke-linecap="round"></path></svg>`;
+export const streakIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M11.2 2.8c.4 2.2-.8 3.9-2.1 5.1-1 1-1.8 2.1-1.8 3.6 0 1.9 1.2 3.6 3.3 3.6 2.4 0 4-1.8 4-4.6 0-2.5-1.1-4.5-3.4-7.7Z" stroke-linejoin="round"></path><path d="M8.4 11.8c-.8.7-1.2 1.5-1.2 2.4 0 1.8 1.2 3 2.9 3 1.9 0 3.1-1.3 3.1-3.5 0-1-.3-1.9-1-2.9-.3.9-.8 1.7-1.5 2.2-.5-.5-.8-1.2-.8-2 0-.6.1-.9.3-1.4-.7.3-1.3 1-1.8 2.2Z" stroke-linejoin="round"></path></svg>`;
 export const subtaskIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 4v12"></path><path d="M9 8h6l-2.5-2.5M15 8l-2.5 2.5"></path></svg>`;
 export const checkboxIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7" stroke="currentColor" fill="none"></circle></svg>`;
 export const checkboxCheckedIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7" stroke="currentColor" fill="none"></circle><path d="m6.5 10 2.2 2.2 4.8-4.9" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
@@ -242,6 +243,8 @@ export const domRefs = {
   taskSubtaskScheduleWrap: document.getElementById("task-subtask-schedule-wrap"),
   taskSubtaskScheduleSelect: document.getElementById("task-subtask-schedule"),
   taskRepeatSelect: document.getElementById("task-repeat"),
+  taskStreakEnabledWrap: document.getElementById("task-streak-enabled-wrap"),
+  taskStreakEnabledInput: document.getElementById("task-streak-enabled"),
   taskAiButton: document.getElementById("task-ai-generate"),
   taskAiStatus: document.getElementById("task-ai-status"),
   taskAiOutput: document.getElementById("task-ai-output"),
@@ -366,6 +369,8 @@ export const domRefs = {
   horizonInput: document.getElementById("horizon"),
   autoSortNewTasksCheckbox: document.getElementById("auto-sort-new-tasks"),
   autoRescheduleHoursInput: document.getElementById("auto-reschedule-hours"),
+  notificationToggleButton: document.getElementById("notification-toggle"),
+  notificationToggleBadge: document.getElementById("notification-toggle-badge"),
   notificationBanner: document.getElementById("notification-banner"),
   notificationMessage: document.getElementById("notification-message"),
   notificationZoomButton: document.getElementById("notification-zoom"),

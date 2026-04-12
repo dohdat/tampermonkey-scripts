@@ -402,6 +402,7 @@ describe("getInheritedSubtaskFields", () => {
       minBlockMin: 45,
       deadline: "2026-01-06T00:00:00.000Z",
       startFrom: "2026-01-05T00:00:00.000Z",
+      streakEnabled: false,
       repeat: { type: "weekly", interval: 2 },
       subtaskScheduleMode: "sequential"
     });

@@ -17,6 +17,7 @@ describe("task form helpers", () => {
     assert.strictEqual(values.durationMin, 30);
     assert.strictEqual(values.minBlockMin, 15);
     assert.strictEqual(values.priority, 3);
+    assert.strictEqual(values.streakEnabled, false);
     assert.deepStrictEqual(values.repeat, { type: "none" });
   });
 
@@ -36,6 +37,7 @@ describe("task form helpers", () => {
     const values = buildSubtaskFormValues(parentTask);
 
     assert.strictEqual(values.link, "");
+    assert.strictEqual(values.streakEnabled, false);
   });
 
   it("requires a subsection before saving a task", () => {

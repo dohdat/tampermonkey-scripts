@@ -8,6 +8,7 @@ import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
   DEFAULT_TASK_REPEAT,
   TASK_DURATION_STEP_MIN,
+  TASK_REPEAT_NONE,
   TASK_STATUS_IGNORED,
   TASK_STATUS_SCHEDULED,
   TASK_STATUS_UNSCHEDULED,
@@ -111,6 +112,7 @@ const {
   taskSubtaskScheduleSelect,
   taskSubtaskScheduleWrap,
   taskRepeatSelect,
+  taskStreakEnabledInput,
   taskTemplateSelect,
   scheduleStatus,
   rescheduleButtons,
@@ -240,7 +242,8 @@ function getTaskFormValues() {
     section: taskSectionSelect.value || (state.settingsCache.sections || [])[0]?.id || "",
     subsection: taskSubsectionSelect.value || "",
     parentId: (taskParentIdInput.value || "").trim(),
-    templateId: taskTemplateSelect?.value || ""
+    templateId: taskTemplateSelect?.value || "",
+    streakEnabled: Boolean(taskStreakEnabledInput?.checked)
   };
 }
 
@@ -291,6 +294,7 @@ function resolveTaskSubtaskScheduleMode(existingTask, isParentTask) {
 }
 function buildTaskPayload(values, existingTask, parentTask, isParentTask, order, reminders) {
   const repeat = resolveTaskRepeatSelection();
+  const streakEnabled = Boolean(values.streakEnabled && repeat?.type !== TASK_REPEAT_NONE);
   const subtaskScheduleMode = resolveTaskSubtaskScheduleMode(existingTask, isParentTask);
   const deadline = parseLocalDateInput(values.deadline);
   const startFrom = parseLocalDateInput(values.startFrom);
@@ -316,6 +320,7 @@ function buildTaskPayload(values, existingTask, parentTask, isParentTask, order,
     order,
     subtaskScheduleMode,
     repeat,
+    streakEnabled,
     reminders: Array.isArray(reminders) ? reminders : existingTask?.reminders || [],
     completed: existingTask?.completed || false,
     completedAt: existingTask?.completedAt || null,

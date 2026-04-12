@@ -24,9 +24,14 @@ import {
 import { formatDurationShort } from "../duration-utils.js";
 import { getRepeatSummary } from "../repeat.js";
 import { themeColors } from "../theme.js";
+import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
 import { getOverdueReminders } from "./task-reminders.js";
 import { applyTaskBackgroundStyle } from "./task-card-styles.js";
-import { buildSummaryIconFlags, buildTaskSummaryRow } from "./task-card-summary.js";
+import {
+  buildRepeatStreakBadge,
+  buildSummaryIconFlags,
+  buildTaskSummaryRow
+} from "./task-card-summary.js";
 import { buildDetailItemElement, buildTaskMeta } from "./task-card-detail-meta.js";
 import { applyCompletedTaskVisualState } from "./task-completion-feedback.js";
 import { state } from "../state/page-state.js";
@@ -295,6 +300,15 @@ function buildTaskHeader(task, options) {
   } else {
     actionsWrap.appendChild(durationPill);
   }
+  const streakBadge = buildRepeatStreakBadge(options.streak);
+  const titleActions = actionsWrap.querySelector?.('[data-test-skedpal="task-title-actions"]') || null;
+  if (streakBadge) {
+    if (titleActions) {
+      actionsWrap.insertBefore(streakBadge, titleActions);
+    } else {
+      actionsWrap.appendChild(streakBadge);
+    }
+  }
   if (!options.hideSummaryRow) {
     const summaryRow = buildTaskSummaryRow(task, {
       showOutOfRangeIcon: options.showOutOfRangeIcon,
@@ -401,6 +415,7 @@ function maybeAppendTaskDetails(
   task,
   timeMapOptions,
   repeatSummary,
+  streak,
   detailsOpen,
   disableInteractions
 ) {
@@ -408,7 +423,7 @@ function maybeAppendTaskDetails(
   const detailsWrap = document.createElement("div");
   detailsWrap.className = "task-details";
   detailsWrap.setAttribute("data-test-skedpal", "task-details");
-  const { meta, cleanup } = buildTaskMeta(task, timeMapOptions, repeatSummary, {
+  const { meta, cleanup } = buildTaskMeta(task, timeMapOptions, repeatSummary, streak, {
     disableInteractions
   });
   detailsWrap.appendChild(meta);
@@ -448,6 +463,7 @@ export function renderTaskCard(task, context) {
   const displayDurationMin = hasChildren ? computeTotalDuration(task) : baseDurationMin;
   const timeMapOptions = buildTimeMapOptions(task, timeMapById);
   const repeatSummary = getRepeatSummary(task.repeat);
+  const streak = getRepeatStreak(task);
   const taskCard = buildTaskCardShell(task, { depth, timeMapById });
   const titleMarkup = buildTitleMarkup(task);
   const detailsOpen = expandedTaskDetails.has(task.id);
@@ -468,6 +484,7 @@ export function renderTaskCard(task, context) {
     titleMarkup,
     detailsOpen,
     displayDurationMin,
+    streak,
     hideSummaryRow,
     showFutureStartIcon,
     showOutOfRangeIcon,
@@ -484,6 +501,7 @@ export function renderTaskCard(task, context) {
     task,
     timeMapOptions,
     repeatSummary,
+    streak,
     detailsOpen,
     disableInteractions
   );

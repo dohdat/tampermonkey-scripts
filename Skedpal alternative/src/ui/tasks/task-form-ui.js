@@ -3,6 +3,7 @@ import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
   DEFAULT_TASK_PRIORITY,
   DEFAULT_TASK_REPEAT,
+  DEFAULT_TASK_STREAK_ENABLED,
   SUBTASK_SCHEDULE_PARALLEL,
   TASK_TITLE_MAX_LENGTH,
   TEN,
@@ -60,6 +61,7 @@ const {
   taskModalSubtitle,
   taskModalSubmit,
   taskTemplateSelect,
+  taskStreakEnabledInput,
   taskTitleHelper,
   taskTitleConversionPreview
 } = domRefs;
@@ -226,6 +228,12 @@ function syncTaskLinkClear() {
   toggleClearButtonVisibility(taskLinkInput, taskLinkClearBtn);
 }
 
+function setCheckboxValue(input, checked) {
+  if (input) {
+    input.checked = Boolean(checked);
+  }
+}
+
 function notifyPriorityChange() {
   if (!taskPriorityInput) {return;}
   if (typeof Event === "function") {
@@ -262,6 +270,7 @@ export function resetTaskForm(shouldClose = false) {
   notifyPriorityChange();
   taskDeadlineInput.value = "";
   taskStartFromInput.value = "";
+  setCheckboxValue(taskStreakEnabledInput, DEFAULT_TASK_STREAK_ENABLED);
   setRepeatFromSelection({ ...DEFAULT_TASK_REPEAT }, "task");
   renderTaskSectionOptions();
   renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], []);
@@ -286,7 +295,8 @@ function setTaskFormBasics({
   priority = DEFAULT_TASK_PRIORITY,
   deadline = "",
   startFrom = "",
-  repeat = { ...DEFAULT_TASK_REPEAT }
+  repeat = { ...DEFAULT_TASK_REPEAT },
+  streakEnabled = DEFAULT_TASK_STREAK_ENABLED
 }) {
   resetTaskTemplateSelect();
   document.getElementById("task-id").value = id;
@@ -301,6 +311,7 @@ function setTaskFormBasics({
   notifyPriorityChange();
   taskDeadlineInput.value = deadline ? deadline.slice(0, TEN) : "";
   taskStartFromInput.value = startFrom ? startFrom.slice(0, TEN) : "";
+  setCheckboxValue(taskStreakEnabledInput, streakEnabled);
   setRepeatFromSelection(repeat, "task");
 }
 
@@ -414,6 +425,7 @@ export function openTaskEdit(task, options = {}) {
   taskDeadlineInput.value = task.deadline ? task.deadline.slice(0, TEN) : "";
   taskStartFromInput.value = task.startFrom ? task.startFrom.slice(0, TEN) : "";
   taskParentIdInput.value = task.subtaskParentId || "";
+  setCheckboxValue(taskStreakEnabledInput, task.streakEnabled);
   setRepeatFromSelection(task.repeat, "task");
   renderTaskSectionOptions(task.section);
   renderTaskSubsectionOptions(task.subsection);

@@ -85,9 +85,11 @@ describe("task form helpers", () => {
     const templateValues = buildTemplateFormValues({});
     assert.strictEqual(templateValues.title, "");
     assert.ok(templateValues.durationMin);
+    assert.strictEqual(templateValues.streakEnabled, false);
 
     const subtaskValues = buildSubtaskFormValues({ id: "task-1", title: "" });
     assert.strictEqual(subtaskValues.title, "");
     assert.ok(subtaskValues.minBlockMin);
+    assert.strictEqual(subtaskValues.streakEnabled, false);
   });
 });

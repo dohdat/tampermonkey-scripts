@@ -180,6 +180,7 @@ describe("repeat occurrence actions", () => {
   it("queues repeat occurrence completion rescheduling after the immediate refresh", async () => {
     const callOrder = [];
     let undoHandler = null;
+    let bannerMessage = "";
 
     await handleRepeatOccurrenceCompleteAction({
       taskId: "task-repeat",
@@ -188,8 +189,10 @@ describe("repeat occurrence actions", () => {
         {
           id: "task-repeat",
           title: "Repeat task",
+          streakEnabled: true,
           repeat: { type: "custom", unit: "day", interval: 1 },
-          completedOccurrences: []
+          repeatAnchor: "2026-04-09T08:00:00.000Z",
+          completedOccurrences: ["2026-04-09"]
         }
       ],
       saveTask: async () => {
@@ -208,13 +211,15 @@ describe("repeat occurrence actions", () => {
         callOrder.push("queue");
         return true;
       },
-      showUndoBanner: (_message, handler) => {
+      showUndoBanner: (message, handler) => {
         callOrder.push("undo");
+        bannerMessage = message;
         undoHandler = handler;
       }
     });
 
     assert.deepStrictEqual(callOrder, ["save", "load", "close", "queue", "undo"]);
+    assert.ok(bannerMessage.includes("Streak: 2."));
 
     await undoHandler?.();
 
@@ -227,6 +232,35 @@ describe("repeat occurrence actions", () => {
       "save",
       "load"
     ]);
+  });
+
+  it("omits the streak suffix when repeat streak tracking is disabled", async () => {
+    let bannerMessage = "";
+
+    await handleRepeatOccurrenceCompleteAction({
+      taskId: "task-repeat-disabled",
+      occurrenceIso: "2026-04-10T23:59:59.999Z",
+      tasksCache: [
+        {
+          id: "task-repeat-disabled",
+          title: "Repeat task",
+          streakEnabled: false,
+          repeat: { type: "custom", unit: "day", interval: 1 },
+          repeatAnchor: "2026-04-09T08:00:00.000Z",
+          completedOccurrences: ["2026-04-09"]
+        }
+      ],
+      saveTask: async () => {},
+      requestBackgroundReschedule: async () => {},
+      loadTasks: async () => {},
+      closeRepeatCompleteModal: () => {},
+      scheduleRepeatOccurrenceReschedule: () => true,
+      showUndoBanner: (message) => {
+        bannerMessage = message;
+      }
+    });
+
+    assert.strictEqual(bannerMessage.includes("Streak:"), false);
   });
 
   it("returns early when removal input is missing, the task is missing, or no marker changes", async () => {

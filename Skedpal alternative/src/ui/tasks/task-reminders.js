@@ -16,7 +16,12 @@ import {
   domRefs
 } from "../constants.js";
 import { state } from "../state/page-state.js";
-import { showNotificationBanner, hideNotificationBanner, showUndoBanner } from "../notifications.js";
+import {
+  showNotificationBanner,
+  hideNotificationBanner,
+  showUndoBanner,
+  syncNotificationToggleState
+} from "../notifications.js";
 import {
   normalizeReminders,
   removeReminderEntry,
@@ -84,6 +89,7 @@ export function renderTaskReminderBadge(tasks = state.tasksCache) {
     (total, task) => total + getOverdueReminders(task).length,
     0
   );
+  state.reminderBannerCount = overdueCount;
   if (taskReminderBadge) {
     taskReminderBadge.textContent = "";
     taskReminderBadge.classList.add("hidden");
@@ -125,7 +131,9 @@ function getReminderBannerNodes() {
 }
 
 function resetReminderBannerState() {
-  state.reminderBannerActive = false; state.reminderBannerCount = 0; state.reminderBannerDismissedCount = 0;
+  state.reminderBannerActive = false;
+  state.reminderBannerCount = 0;
+  state.reminderBannerDismissedCount = 0;
 }
 
 function clearReminderZoomAction() {
@@ -140,7 +148,10 @@ function clearReminderZoomAction() {
 }
 
 function hideReminderBanner() {
-  if (!state.reminderBannerActive) {return;}
+  if (!state.reminderBannerActive) {
+    syncNotificationToggleState();
+    return;
+  }
   resetReminderBannerState();
   clearReminderZoomAction();
   hideNotificationBanner();
@@ -176,21 +187,34 @@ function showReminderBanner(overdueCount, nodes, zoomTarget) {
     };
   }
   setReminderZoomAction(nodes.zoomButton, zoomTarget);
+  syncNotificationToggleState();
 }
 
-function renderReminderBanner(overdueCount, zoomTarget) {
+function renderReminderBanner(overdueCount, zoomTarget, { force = false } = {}) {
   const nodes = getReminderBannerNodes();
-  if (!nodes.banner || !nodes.message) {return;}
+  if (!nodes.banner || !nodes.message) {return false;}
   if (overdueCount <= 0) {
     hideReminderBanner();
-    return;
+    return false;
   }
   const bannerVisible = !nodes.banner.classList.contains("hidden");
-  if (!shouldShowReminderBanner(overdueCount, bannerVisible)) {
+  if (!force && !shouldShowReminderBanner(overdueCount, bannerVisible)) {
     clearReminderZoomAction();
-    return;
+    syncNotificationToggleState();
+    return false;
   }
   showReminderBanner(overdueCount, nodes, zoomTarget);
+  return true;
+}
+
+export function openReminderNotifications({ force = false } = {}) {
+  const overdueCount = (state.tasksCache || []).reduce(
+    (total, task) => total + getOverdueReminders(task).length,
+    0
+  );
+  state.reminderBannerCount = overdueCount;
+  const zoomTarget = overdueCount > 0 ? findOverdueReminderTarget(state.tasksCache) : null;
+  return renderReminderBanner(overdueCount, zoomTarget, { force });
 }
 
 function setReminderZoomAction(button, target) {

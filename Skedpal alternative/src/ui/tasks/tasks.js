@@ -3,6 +3,7 @@ import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
   DEFAULT_TASK_PRIORITY,
   DEFAULT_TASK_REPEAT,
+  DEFAULT_TASK_STREAK_ENABLED,
   TASK_STATUS_UNSCHEDULED
 } from "../constants.js";
 import {
@@ -309,6 +310,11 @@ function applyTaskDefaults(task) {
     },
     { key: "subtaskParentId", value: null, condition: (t) => t.subtaskParentId === undefined },
     { key: "startFrom", value: null, condition: (t) => t.startFrom === undefined },
+    {
+      key: "streakEnabled",
+      value: DEFAULT_TASK_STREAK_ENABLED,
+      condition: (t) => t.streakEnabled === undefined
+    },
     { key: "completed", value: false, condition: (t) => t.completed === undefined },
     { key: "completedAt", value: null, condition: (t) => t.completedAt === undefined }
   ];

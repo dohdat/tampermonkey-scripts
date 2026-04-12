@@ -1,4 +1,5 @@
 import { TASK_REPEAT_NONE } from "../constants.js";
+import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { buildRepeatSummary } from "./repeat-summary.js";
 import { state } from "./state/page-state.js";
 import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
@@ -43,6 +44,20 @@ function getTaskRepeatScheduleLabel(task) {
   return buildRepeatSummary(task.repeat, []);
 }
 
+function getTaskTrackLabel(task) {
+  const streak = getRepeatStreak(task);
+  if (!streak?.shouldDisplay) {return "";}
+  const segments = [`Current ${streak.current}`, `Best ${Math.max(streak.best, streak.current)}`];
+  if (streak.isAtRisk) {
+    segments.push("Due today");
+  } else if (streak.hasOpenCycle && streak.dueAt) {
+    segments.push(`Due ${new Date(streak.dueAt).toLocaleDateString()}`);
+  } else if (streak.best > 0 && streak.current === 0) {
+    segments.push("Reset");
+  }
+  return segments.join(" | ");
+}
+
 function pushDetailRow(rows, label, value, extra = {}) {
   if (!value) {return;}
   rows.push({ label, value, ...extra });
@@ -67,6 +82,7 @@ function buildTaskDetailRows(task, eventMeta) {
   pushDetailRow(rows, "Deadline", getTaskDateLabel(task.deadline));
   pushDetailRow(rows, "Start from", getTaskDateLabel(task.startFrom));
   pushDetailRow(rows, "Repeat schedule", getTaskRepeatScheduleLabel(task));
+  pushDetailRow(rows, "Track", getTaskTrackLabel(task));
   pushDetailRow(rows, "Priority", task.priority ? getPriorityLabel(task.priority) : "", {
     priorityValue: Number(task.priority) || 0
   });

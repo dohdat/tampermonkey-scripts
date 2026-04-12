@@ -214,6 +214,7 @@ export function getInheritedSubtaskFields(parentTask) {
     minBlockMin: Number(parentTask.minBlockMin) || 0,
     deadline: parentTask.deadline || null,
     startFrom: parentTask.startFrom || null,
+    streakEnabled: Boolean(parentTask.streakEnabled),
     repeat: parentTask.repeat || { ...DEFAULT_TASK_REPEAT },
     subtaskScheduleMode: normalizeSubtaskScheduleMode(parentTask.subtaskScheduleMode)
   };

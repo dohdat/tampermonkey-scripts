@@ -3,6 +3,7 @@ import {
   TASK_REPEAT_NONE,
   TASK_STATUS_UNSCHEDULED
 } from "../constants.js";
+import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
 import { formatDate } from "../utils.js";
 import { removeCompletedOccurrenceEntries } from "./repeat-complete-history.js";
 import { playTaskCompletionSound } from "../task-completion-sound.js";
@@ -89,12 +90,15 @@ export async function handleRepeatOccurrenceCompleteAction({
   }
   completedOccurrences.add(occurrenceIso);
   void playTaskCompletionSound();
-  await saveTask(buildRepeatOccurrenceSavePayload(task, Array.from(completedOccurrences)));
+  const nextTask = buildRepeatOccurrenceSavePayload(task, Array.from(completedOccurrences));
+  await saveTask(nextTask);
   await loadTasks();
   closeRepeatCompleteModal();
   scheduleRepeatOccurrenceReschedule(task, requestBackgroundReschedule, loadTasks);
   const dateLabel = formatOccurrenceDateLabel(occurrenceIso);
-  showUndoBanner(`Completed "${task.title}" on ${dateLabel}.`, async () => {
+  const streak = getRepeatStreak(nextTask, { now: new Date(occurrenceIso) });
+  const streakSuffix = streak.shouldDisplay && streak.current > 0 ? ` Streak: ${streak.current}.` : "";
+  showUndoBanner(`Completed "${task.title}" on ${dateLabel}.${streakSuffix}`, async () => {
     await saveTask(previous);
     await loadTasks();
   });

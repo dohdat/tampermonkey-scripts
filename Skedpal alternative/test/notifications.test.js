@@ -60,6 +60,8 @@ elements.set("notification-banner", new FakeElement("div"));
 elements.set("notification-message", new FakeElement("div"));
 elements.set("notification-undo", new FakeElement("button"));
 elements.set("notification-close", new FakeElement("button"));
+elements.set("notification-toggle", new FakeElement("button"));
+elements.set("notification-toggle-badge", new FakeElement("span"));
 
 function installDomStubs() {
   global.document = {
@@ -83,7 +85,14 @@ function installDomStubs() {
 installDomStubs();
 
 const notifications = await import("../src/ui/notifications.js");
-const { isTypingTarget, hideNotificationBanner, showNotificationBanner, showUndoBanner } =
+const {
+  isTypingTarget,
+  hideNotificationBanner,
+  openLatestNotification,
+  showNotificationBanner,
+  showUndoBanner,
+  syncNotificationToggleState
+} =
   notifications;
 const { state } = await import("../src/ui/state/page-state.js");
 
@@ -93,8 +102,11 @@ describe("notifications", () => {
     elements.get("notification-banner").classList.remove("hidden");
     elements.get("notification-message").textContent = "";
     elements.get("notification-undo").disabled = false;
+    elements.get("notification-toggle-badge").classList.add("hidden");
     state.notificationHideTimeout = null;
     state.notificationUndoHandler = null;
+    state.notificationRestoreHandler = null;
+    state.reminderBannerCount = 0;
   });
 
   it("detects typing targets", () => {
@@ -190,5 +202,41 @@ describe("notifications", () => {
     assert.strictEqual(banner.classList.contains("hidden"), false);
     closeButton.onclick();
     assert.strictEqual(banner.classList.contains("hidden"), true);
+  });
+
+  it("syncs the header notification toggle state", () => {
+    const button = elements.get("notification-toggle");
+    const badge = elements.get("notification-toggle-badge");
+    const banner = elements.get("notification-banner");
+
+    banner.classList.add("hidden");
+    syncNotificationToggleState();
+    assert.strictEqual(button.attributes["aria-pressed"], "false");
+    assert.strictEqual(badge.classList.contains("hidden"), true);
+
+    showNotificationBanner("Saved");
+    assert.strictEqual(button.attributes["aria-pressed"], "true");
+    assert.strictEqual(badge.classList.contains("hidden"), false);
+
+    hideNotificationBanner();
+    state.reminderBannerCount = 2;
+    syncNotificationToggleState();
+    assert.strictEqual(button.attributes["aria-pressed"], "true");
+    assert.strictEqual(badge.classList.contains("hidden"), false);
+  });
+
+  it("reopens the latest stored notification", () => {
+    const banner = elements.get("notification-banner");
+    const message = elements.get("notification-message");
+
+    showNotificationBanner("Saved", { autoHideMs: 2000 });
+    hideNotificationBanner();
+
+    banner.classList.add("hidden");
+    message.textContent = "";
+
+    assert.strictEqual(openLatestNotification(), true);
+    assert.strictEqual(banner.classList.contains("hidden"), false);
+    assert.strictEqual(message.textContent, "Saved");
   });
 });

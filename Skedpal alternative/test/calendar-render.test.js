@@ -216,6 +216,127 @@ describe("calendar render", () => {
     assert.ok(events[0].className.includes("calendar-event--task"));
   });
 
+  it("renders repeat count badges for streak-enabled repeating task events", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const now = new Date();
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const yesterday = new Date(now);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const start = new Date(
+      tomorrow.getFullYear(),
+      tomorrow.getMonth(),
+      tomorrow.getDate(),
+      9,
+      0,
+      0
+    );
+    const end = new Date(
+      tomorrow.getFullYear(),
+      tomorrow.getMonth(),
+      tomorrow.getDate(),
+      10,
+      0,
+      0
+    );
+    state.calendarAnchorDate = new Date(
+      tomorrow.getFullYear(),
+      tomorrow.getMonth(),
+      tomorrow.getDate(),
+      0,
+      0,
+      0
+    );
+    const tasks = [
+      {
+        id: "task-streak",
+        title: "Morning review",
+        scheduleStatus: "scheduled",
+        streakEnabled: true,
+        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" },
+        completedOccurrences: [yesterday.toISOString(), now.toISOString()],
+        scheduledInstances: [
+          {
+            start: start.toISOString(),
+            end: end.toISOString(),
+            timeMapId: "tm-1",
+            occurrenceId: "occ-streak"
+          }
+        ]
+      }
+    ];
+    state.tasksTimeMapsCache = [{ id: "tm-1", color: "#22c55e" }];
+
+    await renderCalendar(tasks);
+
+    const events = findByTestId(domRefs.calendarGrid, "calendar-event");
+    assert.strictEqual(events.length, 1);
+    const track = findByTestId(events[0], "calendar-event-streak");
+    const trackValue = findByTestId(events[0], "calendar-event-streak-value");
+    assert.strictEqual(track.length, 1);
+    assert.strictEqual(trackValue.length, 1);
+    assert.strictEqual(trackValue[0].textContent, "2");
+  });
+
+  it("omits repeat count badges when repeat tracking is disabled", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const now = new Date();
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const yesterday = new Date(now);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const start = new Date(
+      tomorrow.getFullYear(),
+      tomorrow.getMonth(),
+      tomorrow.getDate(),
+      9,
+      0,
+      0
+    );
+    const end = new Date(
+      tomorrow.getFullYear(),
+      tomorrow.getMonth(),
+      tomorrow.getDate(),
+      10,
+      0,
+      0
+    );
+    state.calendarAnchorDate = new Date(
+      tomorrow.getFullYear(),
+      tomorrow.getMonth(),
+      tomorrow.getDate(),
+      0,
+      0,
+      0
+    );
+    const tasks = [
+      {
+        id: "task-no-streak",
+        title: "Morning review",
+        scheduleStatus: "scheduled",
+        streakEnabled: false,
+        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" },
+        completedOccurrences: [yesterday.toISOString(), now.toISOString()],
+        scheduledInstances: [
+          {
+            start: start.toISOString(),
+            end: end.toISOString(),
+            timeMapId: "tm-1",
+            occurrenceId: "occ-no-streak"
+          }
+        ]
+      }
+    ];
+    state.tasksTimeMapsCache = [{ id: "tm-1", color: "#22c55e" }];
+
+    await renderCalendar(tasks);
+
+    const events = findByTestId(domRefs.calendarGrid, "calendar-event");
+    assert.strictEqual(events.length, 1);
+    const track = findByTestId(events[0], "calendar-event-streak");
+    assert.strictEqual(track.length, 0);
+  });
+
   it("renders pin actions for task events", async () => {
     const { domRefs, renderCalendar } = testRefs;
     const start = new Date(2026, 0, 6, 11, 0, 0);

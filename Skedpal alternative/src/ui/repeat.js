@@ -35,6 +35,8 @@ function getRepeatRefs() {
   return {
     taskDeadlineInput: domRefs.taskDeadlineInput,
     taskRepeatSelect: domRefs.taskRepeatSelect,
+    taskStreakEnabledWrap: domRefs.taskStreakEnabledWrap,
+    taskStreakEnabledInput: domRefs.taskStreakEnabledInput,
     taskRepeatUnit: domRefs.taskRepeatUnit,
     taskRepeatInterval: domRefs.taskRepeatInterval,
     taskRepeatDayMode: domRefs.taskRepeatDayMode,
@@ -160,6 +162,15 @@ function syncRepeatTargetSelect(target) {
     syncSubsectionRepeatLabel();
   }
 }
+
+function syncTaskStreakEnabledControl() {
+  const { taskStreakEnabledWrap, taskStreakEnabledInput } = getRepeatRefs();
+  if (!taskStreakEnabledWrap || !taskStreakEnabledInput) {return;}
+  const isRepeating = repeatStore.lastRepeatSelection?.type === "custom";
+  taskStreakEnabledWrap.classList.toggle("hidden", !isRepeating);
+  taskStreakEnabledInput.disabled = !isRepeating;
+}
+
 export function renderRepeatUI(target = repeatStore.repeatTarget) {
   const {
     taskRepeatUnit,
@@ -218,6 +229,7 @@ export function renderRepeatUI(target = repeatStore.repeatTarget) {
   syncYearlyRangeInputs(repeatState, getStartDate(), taskRepeatYearlyRangeStart, taskRepeatYearlyRangeEnd);
   syncRepeatEndControls(repeatState);
   syncRepeatTargetSelect(target);
+  syncTaskStreakEnabledControl();
 }
 function resolveRepeatUnit(repeat) {
   if (repeat.unit) {return repeat.unit;}

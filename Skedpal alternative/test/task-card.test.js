@@ -504,6 +504,105 @@ describe("task card", () => {
     assert.ok(unknownOption.textContent.includes("Unknown"));
   });
 
+  it("shows a repeat streak badge and streak detail for active repeating tasks", () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate("2026-04-12T09:00:00.000Z");
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const task = {
+        id: "t-streak",
+        title: "Daily workout",
+        durationMin: 45,
+        timeMapIds: ["tm-1"],
+        completed: false,
+        streakEnabled: true,
+        repeatAnchor: "2026-04-10T08:00:00.000Z",
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        completedOccurrences: ["2026-04-10", "2026-04-11"]
+      };
+      const context = {
+        tasks: [task],
+        timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+        collapsedTasks: new Set(),
+        expandedTaskDetails: new Set([task.id]),
+        computeTotalDuration: () => 0,
+        getTaskDepthById: () => 0,
+        getSectionName: () => "",
+        getSubsectionName: () => ""
+      };
+
+      const card = renderTaskCard(task, context);
+      const badge = findByTestAttr(card, "task-repeat-streak");
+      const value = findByTestAttr(card, "task-repeat-streak-value");
+      const detail = findByTestAttr(card, "task-streak");
+
+      assert.ok(badge);
+      assert.ok(value.textContent.includes("2 streak"));
+      assert.ok(detail);
+      assert.ok(detail.textContent.includes("Current 2"));
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
+  it("hides streak UI for repeating tasks when streak tracking is disabled", () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate("2026-04-12T09:00:00.000Z");
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const task = {
+        id: "t-streak-disabled",
+        title: "Daily workout",
+        durationMin: 45,
+        timeMapIds: ["tm-1"],
+        completed: false,
+        streakEnabled: false,
+        repeatAnchor: "2026-04-10T08:00:00.000Z",
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        completedOccurrences: ["2026-04-10", "2026-04-11"]
+      };
+      const context = {
+        tasks: [task],
+        timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+        collapsedTasks: new Set(),
+        expandedTaskDetails: new Set([task.id]),
+        computeTotalDuration: () => 0,
+        getTaskDepthById: () => 0,
+        getSectionName: () => "",
+        getSubsectionName: () => ""
+      };
+
+      const card = renderTaskCard(task, context);
+
+      assert.strictEqual(findByTestAttr(card, "task-repeat-streak"), null);
+      assert.strictEqual(findByTestAttr(card, "task-streak"), null);
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
   it("renders custom duration options and multi-timemap indicator", () => {
     const task = {
       id: "t-multi",

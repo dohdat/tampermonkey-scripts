@@ -1,4 +1,9 @@
-import { DEFAULT_TASK_REPEAT, TASK_REPEAT_NONE, reminderIconSvg } from "../constants.js";
+import {
+  DEFAULT_TASK_REPEAT,
+  TASK_REPEAT_NONE,
+  reminderIconSvg,
+  streakIconSvg
+} from "../constants.js";
 import { applyPrioritySelectColor, formatDateTime } from "../utils.js";
 import { buildReminderDetailItem } from "./task-card-details.js";
 import {
@@ -163,7 +168,11 @@ function appendRepeatDetailItem(meta, task, repeatSummary, cleanupFns, disableIn
     iconSvg: detailRepeatIconSvg,
     repeatSummary,
     isRepeating,
-    onClear: () => updateTaskDetailField(task, { repeat: { ...DEFAULT_TASK_REPEAT } }),
+    onClear: () =>
+      updateTaskDetailField(task, {
+        repeat: { ...DEFAULT_TASK_REPEAT },
+        streakEnabled: false
+      }),
     disableInteractions
   });
   meta.appendChild(repeatDetail.item);
@@ -172,7 +181,38 @@ function appendRepeatDetailItem(meta, task, repeatSummary, cleanupFns, disableIn
   }
 }
 
-export function buildTaskMeta(task, timeMapOptions, repeatSummary, { disableInteractions = false } = {}) {
+function formatStreakValue(streak) {
+  if (!streak) {return "No streak yet";}
+  const segments = [`Current ${streak.current}`, `Best ${Math.max(streak.best, streak.current)}`];
+  if (streak.isAtRisk) {
+    segments.push("Due today");
+  } else if (streak.hasOpenCycle && streak.dueAt) {
+    segments.push(`Due ${new Date(streak.dueAt).toLocaleDateString()}`);
+  } else if (streak.best > 0 && streak.current === 0) {
+    segments.push("Reset");
+  }
+  return segments.join(" | ");
+}
+
+function appendStreakDetailItem(meta, task, streak) {
+  if (!streak?.shouldDisplay) {return;}
+  const { item, valueEl } = buildDetailItemElement({
+    key: "streak",
+    label: "Streak",
+    iconSvg: streakIconSvg,
+    valueTestId: "task-streak"
+  });
+  valueEl.textContent = formatStreakValue(streak);
+  meta.appendChild(item);
+}
+
+export function buildTaskMeta(
+  task,
+  timeMapOptions,
+  repeatSummary,
+  streak,
+  { disableInteractions = false } = {}
+) {
   const meta = document.createElement("div");
   meta.className = "task-details__grid";
   meta.setAttribute("data-test-skedpal", "task-meta");
@@ -185,6 +225,7 @@ export function buildTaskMeta(task, timeMapOptions, repeatSummary, { disableInte
   appendPriorityDetailItem(meta, task, cleanupFns, disableInteractions);
   appendTimeMapsDetailItem(meta, task, timeMapOptions, cleanupFns, disableInteractions);
   appendRepeatDetailItem(meta, task, repeatSummary, cleanupFns, disableInteractions);
+  appendStreakDetailItem(meta, task, streak);
   return {
     meta,
     cleanup: () => {

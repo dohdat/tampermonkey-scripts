@@ -36,6 +36,7 @@ describe("task template payload helpers", () => {
       durationMin: 30,
       minBlockMin: 15,
       priority: 3,
+      streakEnabled: true,
       deadline: "2026-01-12",
       startFrom: "2026-01-10",
       timeMapIds: ["tm-1"]
@@ -47,6 +48,7 @@ describe("task template payload helpers", () => {
     });
 
     assert.strictEqual(payload.order, 7);
+    assert.strictEqual(payload.streakEnabled, true);
     assert.strictEqual(payload.subtaskScheduleMode, SUBTASK_SCHEDULE_SEQUENTIAL);
     assert.deepStrictEqual(payload.subtasks, existing.subtasks);
   });
@@ -60,6 +62,7 @@ describe("task template payload helpers", () => {
       durationMin: 25,
       minBlockMin: 15,
       priority: 2,
+      streakEnabled: false,
       deadline: "",
       startFrom: "",
       timeMapIds: []
@@ -81,6 +84,7 @@ describe("task template payload helpers", () => {
       durationMin: 20,
       minBlockMin: 10,
       priority: 1,
+      streakEnabled: false,
       deadline: "",
       startFrom: "",
       timeMapIds: []
@@ -102,6 +106,7 @@ describe("task template payload helpers", () => {
       durationMin: 20,
       minBlockMin: 10,
       priority: 1,
+      streakEnabled: true,
       deadline: "",
       startFrom: "",
       timeMapIds: []
@@ -116,6 +121,7 @@ describe("task template payload helpers", () => {
     );
 
     assert.strictEqual(payload.subtaskParentId, "parent-1");
+    assert.strictEqual(payload.streakEnabled, true);
     assert.strictEqual(payload.subtaskScheduleMode, SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE);
   });
 
@@ -127,6 +133,7 @@ describe("task template payload helpers", () => {
       durationMin: 15,
       minBlockMin: 5,
       priority: 1,
+      streakEnabled: false,
       deadline: "",
       startFrom: "",
       timeMapIds: []
@@ -150,6 +157,7 @@ describe("task template payload helpers", () => {
       durationMin: 15,
       minBlockMin: 5,
       priority: 1,
+      streakEnabled: false,
       deadline: "",
       startFrom: "",
       timeMapIds: []
@@ -173,6 +181,7 @@ describe("task template payload helpers", () => {
       durationMin: 10,
       minBlockMin: 5,
       priority: 1,
+      streakEnabled: false,
       deadline: "",
       startFrom: "",
       timeMapIds: []
@@ -191,6 +200,7 @@ describe("task template payload helpers", () => {
       durationMin: 10,
       minBlockMin: 5,
       priority: 1,
+      streakEnabled: false,
       deadline: "",
       startFrom: "",
       timeMapIds: []

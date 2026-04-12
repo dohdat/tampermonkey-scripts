@@ -62,6 +62,11 @@ import { initTaskPriorityDropdown } from "./tasks/task-priority-dropdown.js";
 import { initTaskDeleteShortcut } from "./tasks/task-delete-shortcut.js";
 import { cleanupCalendarView } from "./calendar.js";
 import {
+  hideNotificationBanner,
+  isNotificationBannerVisible,
+  openLatestNotification
+} from "./notifications.js";
+import {
   closeTaskOrganizationModal,
   handleTaskOrganizationModalClick
 } from "./settings-task-organization.js";
@@ -95,7 +100,8 @@ const {
   subsectionTaskStartFromInput,
   subsectionTaskStartFromClearBtn,
   taskOrganizationModalCloseBtns,
-  taskOrganizationModalOutput
+  taskOrganizationModalOutput,
+  notificationToggleButton
 } = domRefs;
 
 function handleTimeMapCancelClick() {
@@ -166,6 +172,18 @@ function handleNavButtonClick(event) {
 
 function handleSettingsToggleClick() {
   switchView("settings");
+}
+
+async function handleNotificationToggleClick() {
+  if (isNotificationBannerVisible(domRefs.notificationBanner)) {
+    hideNotificationBanner();
+    return;
+  }
+  const { openReminderNotifications } = await import("./tasks/task-reminders.js");
+  if (openReminderNotifications({ force: true })) {
+    return;
+  }
+  openLatestNotification();
 }
 
 async function handleFavoritesClick(event) {
@@ -434,6 +452,12 @@ function registerNavigationHandlers() {
     settingsToggleBtn.addEventListener("click", handleSettingsToggleClick);
     cleanupFns.push(() =>
       settingsToggleBtn.removeEventListener("click", handleSettingsToggleClick)
+    );
+  }
+  if (notificationToggleButton) {
+    notificationToggleButton.addEventListener("click", handleNotificationToggleClick);
+    cleanupFns.push(() =>
+      notificationToggleButton.removeEventListener("click", handleNotificationToggleClick)
     );
   }
   window.addEventListener("popstate", applyNavigationFromUrl);

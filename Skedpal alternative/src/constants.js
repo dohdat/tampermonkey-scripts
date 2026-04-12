@@ -2,6 +2,7 @@ export const DEFAULT_TASK_DURATION_MIN = 30;
 export const DEFAULT_TASK_MIN_BLOCK_MIN = 15;
 export const TASK_DURATION_STEP_MIN = 15;
 export const DEFAULT_TASK_PRIORITY = 3;
+export const DEFAULT_TASK_STREAK_ENABLED = false;
 export const INDEX_NOT_FOUND = -1;
 export const AUTO_SORT_NEW_TASKS_DEFAULT = false;
 

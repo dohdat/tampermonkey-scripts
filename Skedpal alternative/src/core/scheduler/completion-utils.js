@@ -123,12 +123,22 @@ export function isOccurrenceCompleted(store, occurrenceDate, repeat) {
     return true;
   }
   if (!store.dates?.length) {return false;}
-  const window =
-    getWeeklyAnyWindow(repeat, occurrenceDate) ||
-    getMonthlyRangeWindow(repeat, occurrenceDate) ||
-    getYearlyRangeWindow(repeat, occurrenceDate);
+  const window = getOccurrenceCompletionWindow(repeat, occurrenceDate);
   if (!window) {return false;}
   return store.dates.some((date) => date >= window.start && date <= window.end);
+}
+
+export function getOccurrenceCompletionWindow(repeat, occurrenceDate) {
+  if (!occurrenceDate || Number.isNaN(occurrenceDate.getTime())) {return null;}
+  return (
+    getWeeklyAnyWindow(repeat, occurrenceDate) ||
+    getMonthlyRangeWindow(repeat, occurrenceDate) ||
+    getYearlyRangeWindow(repeat, occurrenceDate) ||
+    {
+      start: startOfDay(occurrenceDate),
+      end: endOfDay(occurrenceDate)
+    }
+  );
 }
 
 export function isCompletionRecordedInRange(store, rangeStart, rangeEnd) {

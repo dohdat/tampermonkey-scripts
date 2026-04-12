@@ -18,7 +18,10 @@ describe("task reminders", () => {
       querySelector: () => null,
       getElementById: () => null
     };
-    const { renderTaskReminderBadge } = await import("../src/ui/tasks/task-reminders.js");
+    const {
+      openReminderNotifications,
+      renderTaskReminderBadge
+    } = await import("../src/ui/tasks/task-reminders.js");
     global.document = originalDocument;
 
     class FakeElement {
@@ -61,15 +64,28 @@ describe("task reminders", () => {
     const zoomButton = new FakeElement();
     const undoButton = new FakeElement();
     const closeButton = new FakeElement();
+    const toggleButton = new FakeElement();
+    const toggleBadge = new FakeElement();
     domRefs.taskReminderBadge = badge;
     domRefs.notificationBanner = banner;
     domRefs.notificationMessage = message;
     domRefs.notificationZoomButton = zoomButton;
     domRefs.notificationUndoButton = undoButton;
     domRefs.notificationCloseButton = closeButton;
+    domRefs.notificationToggleButton = toggleButton;
+    domRefs.notificationToggleBadge = toggleBadge;
     const past = new Date(Date.now() - 86400000).toISOString();
     state.reminderBannerActive = false;
+    state.reminderBannerCount = 0;
     state.reminderBannerDismissedCount = 0;
+    state.tasksCache = [
+      {
+        id: "task-zoom",
+        section: "section-1",
+        subsection: "sub-1",
+        reminders: [{ id: "r1", days: 1, remindAt: past, dismissedAt: "" }]
+      }
+    ];
     renderTaskReminderBadge([
       {
         id: "task-zoom",
@@ -84,6 +100,12 @@ describe("task reminders", () => {
     assert.strictEqual(message.textContent, "You have 1 overdue reminder.");
     assert.strictEqual(zoomButton.classList.contains("hidden"), false);
     assert.strictEqual(zoomButton._listeners.get("click")?.size, 1);
+    assert.strictEqual(toggleBadge.classList.contains("hidden"), false);
+
+    closeButton.onclick?.();
+    assert.strictEqual(banner.classList.contains("hidden"), true);
+    assert.strictEqual(openReminderNotifications({ force: true }), true);
+    assert.strictEqual(banner.classList.contains("hidden"), false);
 
     renderTaskReminderBadge([
       {
@@ -146,13 +168,18 @@ describe("task reminders", () => {
     const message = new FakeElement();
     const undoButton = new FakeElement();
     const closeButton = new FakeElement();
+    const toggleButton = new FakeElement();
+    const toggleBadge = new FakeElement();
     domRefs.notificationBanner = banner;
     domRefs.notificationMessage = message;
     domRefs.notificationUndoButton = undoButton;
     domRefs.notificationCloseButton = closeButton;
+    domRefs.notificationToggleButton = toggleButton;
+    domRefs.notificationToggleBadge = toggleBadge;
 
     const past = new Date(Date.now() - 86400000).toISOString();
     state.reminderBannerActive = false;
+    state.reminderBannerCount = 0;
     state.reminderBannerDismissedCount = 0;
     banner.classList.remove("hidden");
     message.textContent = "Existing notice";
@@ -164,6 +191,7 @@ describe("task reminders", () => {
     state.reminderBannerDismissedCount = 1;
     renderTaskReminderBadge([{ reminders: [{ id: "r1", days: 1, remindAt: past, dismissedAt: "" }] }]);
     assert.strictEqual(banner.classList.contains("hidden"), true);
+    assert.strictEqual(toggleBadge.classList.contains("hidden"), false);
 
     state.reminderBannerDismissedCount = 0;
     renderTaskReminderBadge([{ reminders: [{ id: "r1", days: 1, remindAt: past, dismissedAt: "" }] }]);
@@ -179,6 +207,7 @@ describe("task reminders", () => {
     renderTaskReminderBadge([]);
     assert.strictEqual(banner.classList.contains("hidden"), true);
     assert.strictEqual(state.reminderBannerDismissedCount, 0);
+    assert.strictEqual(toggleBadge.classList.contains("hidden"), true);
   });
 
   it("keeps the zoom button hidden when no task id is available", async () => {

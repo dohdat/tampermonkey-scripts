@@ -1,0 +1,107 @@
+import assert from "assert";
+import { afterEach, beforeEach, describe, it } from "mocha";
+
+import {
+  buildRepeatStreakBadge,
+  buildSummaryIconFlags,
+  buildTaskSummaryRow
+} from "../src/ui/tasks/task-card-summary.js";
+
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = tagName.toUpperCase();
+    this.children = [];
+    this.dataset = {};
+    this.attributes = {};
+    this.className = "";
+    this.textContent = "";
+    this.innerHTML = "";
+    this.style = {};
+  }
+
+  appendChild(child) {
+    this.children.push(child);
+    return child;
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+    if (name.startsWith("data-")) {
+      const key = name
+        .slice(5)
+        .split("-")
+        .map((part, index) => (index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)))
+        .join("");
+      this.dataset[key] = String(value);
+    }
+  }
+}
+
+const originalDocument = global.document;
+
+describe("task card summary", () => {
+  beforeEach(() => {
+    global.document = {
+      createElement: (tagName) => new FakeElement(tagName)
+    };
+  });
+
+  afterEach(() => {
+    global.document = originalDocument;
+  });
+
+  it("returns null when no summary content is available", () => {
+    const row = buildTaskSummaryRow({ id: "t1" });
+    assert.strictEqual(row, null);
+  });
+
+  it("suppresses summary icons for repeating parent tasks", () => {
+    const flags = buildSummaryIconFlags(
+      {
+        id: "parent",
+        repeat: { type: "custom", unit: "week", interval: 1 }
+      },
+      {
+        hasChildren: true,
+        now: new Date("2026-04-12T09:00:00.000Z"),
+        context: {
+          firstOccurrenceOutOfRangeByTaskId: new Map([["parent", true]]),
+          firstOccurrenceUnscheduledByTaskId: new Map([["parent", true]])
+        }
+      }
+    );
+
+    assert.deepStrictEqual(flags, {
+      showFutureStartIcon: false,
+      showOutOfRangeIcon: false,
+      showUnscheduledIcon: false
+    });
+  });
+
+  it("builds streak badges for due-soon and steady streaks", () => {
+    const dueSoon = buildRepeatStreakBadge({
+      current: 4,
+      shouldDisplay: true,
+      isAtRisk: false,
+      hasOpenCycle: true,
+      dueAt: "2026-04-15T23:59:59.999Z"
+    });
+    const steady = buildRepeatStreakBadge({
+      current: 7,
+      shouldDisplay: true,
+      isAtRisk: false,
+      hasOpenCycle: false,
+      dueAt: null
+    });
+
+    assert.ok(dueSoon);
+    assert.ok(dueSoon.title.includes("Due"));
+    assert.ok(steady);
+    assert.strictEqual(steady.title, "Streak 7.");
+  });
+
+  it("returns null when there is no active streak to display", () => {
+    assert.strictEqual(buildRepeatStreakBadge({ current: 0 }), null);
+    assert.strictEqual(buildRepeatStreakBadge({ current: 4, shouldDisplay: false }), null);
+  });
+});

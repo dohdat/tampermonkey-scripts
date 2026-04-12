@@ -61,6 +61,16 @@ class FakeElement {
 
 const originalDocument = global.document;
 
+function findByTestAttr(root, value) {
+  if (!root) {return null;}
+  if (root.dataset?.testSkedpal === value) {return root;}
+  for (const child of root.children || []) {
+    const found = findByTestAttr(child, value);
+    if (found) {return found;}
+  }
+  return null;
+}
+
 describe("task card detail meta", () => {
   beforeEach(() => {
     global.document = {
@@ -103,6 +113,7 @@ describe("task card detail meta", () => {
       task,
       [{ id: "tm-1", label: "Focus" }],
       "Does not repeat",
+      null,
       { disableInteractions: true }
     );
     assert.strictEqual(meta.dataset.testSkedpal, "task-meta");
@@ -119,12 +130,86 @@ describe("task card detail meta", () => {
       durationMin: 30,
       priority: 2,
       timeMapIds: ["tm-1"],
+      streakEnabled: true,
       repeat: { type: "custom", unit: "week" },
       reminders: []
     };
-    const { meta, cleanup } = buildTaskMeta(task, [{ id: "tm-1", label: "Focus" }], "Every week");
+    const { meta, cleanup } = buildTaskMeta(
+      task,
+      [{ id: "tm-1", label: "Focus" }],
+      "Every week",
+      {
+        current: 4,
+        best: 7,
+        dueAt: new Date("2026-02-16T23:59:59.999Z"),
+        hasOpenCycle: true,
+        isAtRisk: false,
+        shouldDisplay: true
+      }
+    );
     assert.strictEqual(meta.dataset.testSkedpal, "task-meta");
     assert.ok(meta.children.length >= 4);
+    assert.ok(meta.children.some((child) => child.dataset.testSkedpal === "task-detail-streak"));
     assert.doesNotThrow(() => cleanup());
+  });
+
+  it("omits streak detail when streak tracking is disabled", () => {
+    const task = {
+      id: "task-3",
+      durationMin: 30,
+      priority: 2,
+      timeMapIds: ["tm-1"],
+      streakEnabled: false,
+      repeat: { type: "custom", unit: "week" },
+      reminders: []
+    };
+    const { meta } = buildTaskMeta(
+      task,
+      [{ id: "tm-1", label: "Focus" }],
+      "Every week",
+      {
+        current: 0,
+        best: 0,
+        shouldDisplay: false
+      }
+    );
+
+    assert.strictEqual(
+      meta.children.some((child) => child.dataset.testSkedpal === "task-detail-streak"),
+      false
+    );
+  });
+
+  it("shows reset streak copy and wires repeat clear actions", () => {
+    const task = {
+      id: "task-4",
+      durationMin: 30,
+      priority: 2,
+      timeMapIds: ["tm-1"],
+      streakEnabled: true,
+      repeat: { type: "custom", unit: "week" },
+      reminders: []
+    };
+    const { meta } = buildTaskMeta(
+      task,
+      [{ id: "tm-1", label: "Focus" }],
+      "Every week",
+      {
+        current: 0,
+        best: 5,
+        shouldDisplay: true
+      }
+    );
+
+    const streak = findByTestAttr(meta, "task-streak");
+    const clearBtn = findByTestAttr(meta, "task-repeat-clear");
+
+    assert.ok(streak.textContent.includes("Reset"));
+    assert.ok(clearBtn);
+    assert.doesNotThrow(() =>
+      clearBtn._handlers.get("click").values().next().value({
+        preventDefault() {}
+      })
+    );
   });
 });

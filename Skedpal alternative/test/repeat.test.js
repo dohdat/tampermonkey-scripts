@@ -89,6 +89,8 @@ const initRef = (key, tag = "div") => {
 initRef("taskDeadlineInput", "input");
 initRef("taskStartFromInput", "input");
 initRef("taskRepeatSelect", "select");
+initRef("taskStreakEnabledWrap", "div");
+initRef("taskStreakEnabledInput", "input");
 initRef("taskRepeatCustom", "div");
 initRef("taskRepeatUnit", "select");
 initRef("taskRepeatInterval", "input");
@@ -180,6 +182,8 @@ describe("repeat utils", () => {
       "taskDeadlineInput",
       "taskStartFromInput",
       "taskRepeatSelect",
+      "taskStreakEnabledWrap",
+      "taskStreakEnabledInput",
       "taskRepeatCustom",
       "taskRepeatUnit",
       "taskRepeatInterval",
@@ -420,6 +424,28 @@ describe("repeat utils", () => {
     assert.strictEqual(domRefs.taskRepeatDaySection.classList.contains("hidden"), false);
     assert.strictEqual(domRefs.taskRepeatDayMode.value, "completion");
     assert.strictEqual(domRefs.taskRepeatWeeklySection.classList.contains("hidden"), true);
+  });
+
+  it("shows and enables the streak toggle when the task repeat is enabled", () => {
+    setRepeatFromSelection({
+      type: "custom",
+      unit: "week",
+      interval: 1,
+      weeklyDays: [1],
+      end: { type: "never" }
+    });
+
+    assert.strictEqual(domRefs.taskStreakEnabledWrap.classList.contains("hidden"), false);
+    assert.strictEqual(domRefs.taskStreakEnabledInput.disabled, false);
+  });
+
+  it("hides and disables the streak toggle when the task repeat is disabled", () => {
+    domRefs.taskStreakEnabledInput.checked = true;
+    setRepeatFromSelection({ type: "none" });
+
+    assert.strictEqual(domRefs.taskStreakEnabledWrap.classList.contains("hidden"), true);
+    assert.strictEqual(domRefs.taskStreakEnabledInput.disabled, true);
+    assert.strictEqual(domRefs.taskStreakEnabledInput.checked, true);
   });
 
   it("keeps weekly mode counts at one per week", () => {

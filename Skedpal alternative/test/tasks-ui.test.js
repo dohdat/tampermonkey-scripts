@@ -242,6 +242,7 @@ describe("task defaults", () => {
     assert.strictEqual(normalized[0].minBlockMin, 15);
     assert.strictEqual(normalized[0].subtaskParentId, null);
     assert.strictEqual(normalized[0].startFrom, null);
+    assert.strictEqual(normalized[0].streakEnabled, false);
     assert.strictEqual(normalized[0].completed, false);
     assert.strictEqual(normalized[0].completedAt, null);
     assert.deepStrictEqual(normalized[0].completedOccurrences, []);
@@ -269,6 +270,7 @@ describe("task defaults", () => {
         order: "3",
         reminders: [{ id: "r1", days: 1 }],
         completedOccurrences: ["2026-01-01"],
+        streakEnabled: true,
         repeat: { type: "custom", unit: "week" },
         scheduleStatus: "scheduled"
       }
@@ -277,6 +279,7 @@ describe("task defaults", () => {
     assert.strictEqual(normalized[0].order, 3);
     assert.deepStrictEqual(normalized[0].reminders, [{ id: "r1", days: 1 }]);
     assert.deepStrictEqual(normalized[0].completedOccurrences, ["2026-01-01"]);
+    assert.strictEqual(normalized[0].streakEnabled, true);
     assert.deepStrictEqual(normalized[0].repeat, { type: "custom", unit: "week" });
     assert.strictEqual(normalized[0].scheduleStatus, "scheduled");
   });

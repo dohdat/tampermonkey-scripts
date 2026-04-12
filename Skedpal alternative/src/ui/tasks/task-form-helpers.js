@@ -3,6 +3,7 @@ import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
   DEFAULT_TASK_PRIORITY,
   DEFAULT_TASK_REPEAT,
+  DEFAULT_TASK_STREAK_ENABLED,
   TASK_DURATION_STEP_MIN,
   TASK_TITLE_MAX_LENGTH
 } from "../constants.js";
@@ -35,7 +36,8 @@ export function buildTemplateFormValues(template) {
     priority: template?.priority || DEFAULT_TASK_PRIORITY,
     deadline: template?.deadline || "",
     startFrom: template?.startFrom || "",
-    repeat: template?.repeat || { ...DEFAULT_TASK_REPEAT }
+    repeat: template?.repeat || { ...DEFAULT_TASK_REPEAT },
+    streakEnabled: Boolean(template?.streakEnabled ?? DEFAULT_TASK_STREAK_ENABLED)
   };
 }
 
@@ -50,7 +52,8 @@ export function buildSubtaskFormValues(task) {
     priority: task.priority || DEFAULT_TASK_PRIORITY,
     deadline: task.deadline || "",
     startFrom: task.startFrom || "",
-    repeat: task.repeat || { ...DEFAULT_TASK_REPEAT }
+    repeat: task.repeat || { ...DEFAULT_TASK_REPEAT },
+    streakEnabled: Boolean(task?.streakEnabled ?? DEFAULT_TASK_STREAK_ENABLED)
   };
 }
 

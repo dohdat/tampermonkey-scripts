@@ -14,6 +14,7 @@ function resolveTemplateSubtaskParentId(parentId, existingSubtask) {
 
 export function buildTemplatePayload(values, existing = null, options = {}) {
   const repeat = repeatStore.lastRepeatSelection || { ...DEFAULT_TASK_REPEAT };
+  const streakEnabled = Boolean(values.streakEnabled && repeat?.type !== DEFAULT_TASK_REPEAT.type);
   return {
     id: values.id,
     title: values.title,
@@ -24,6 +25,7 @@ export function buildTemplatePayload(values, existing = null, options = {}) {
     deadline: parseLocalDateInput(values.deadline),
     startFrom: parseLocalDateInput(values.startFrom),
     timeMapIds: values.timeMapIds,
+    streakEnabled,
     repeat,
     subtaskScheduleMode: normalizeSubtaskScheduleMode(options.subtaskScheduleMode),
     subtasks: existing?.subtasks || [],
@@ -42,6 +44,7 @@ export function buildTemplateSubtaskPayload(
   existingSubtask,
   subtaskScheduleMode
 ) {
+  const repeat = getTemplateRepeatSelection();
   return {
     id: subtaskId || values.id,
     title: values.title,
@@ -52,7 +55,8 @@ export function buildTemplateSubtaskPayload(
     deadline: parseLocalDateInput(values.deadline),
     startFrom: parseLocalDateInput(values.startFrom),
     timeMapIds: values.timeMapIds,
-    repeat: getTemplateRepeatSelection(),
+    streakEnabled: Boolean(values.streakEnabled && repeat?.type !== DEFAULT_TASK_REPEAT.type),
+    repeat,
     subtaskScheduleMode: normalizeSubtaskScheduleMode(subtaskScheduleMode),
     subtaskParentId: resolveTemplateSubtaskParentId(parentId, existingSubtask)
   };

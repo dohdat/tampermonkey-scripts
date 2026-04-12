@@ -46,6 +46,19 @@ export function isCompletedOccurrence(start, completedOccurrences) {
   return completedOccurrences.has(occurrenceIso);
 }
 
+function resolveCalendarTaskRepeatFields(task) {
+  return {
+    repeat: task.repeat || null,
+    streakEnabled: Boolean(task.streakEnabled),
+    completedOccurrences: Array.isArray(task.completedOccurrences)
+      ? [...task.completedOccurrences]
+      : [],
+    repeatAnchor: task.repeatAnchor || null,
+    startFrom: task.startFrom || null,
+    deadline: task.deadline || null
+  };
+}
+
 export function buildScheduledEvent(task, instance, index, completedOccurrences) {
   const dates = parseInstanceDates(instance);
   if (!dates) {return null;}
@@ -55,6 +68,7 @@ export function buildScheduledEvent(task, instance, index, completedOccurrences)
     title: task.title || "Untitled task",
     link: task.link || "",
     priority: Number(task.priority) || 0,
+    ...resolveCalendarTaskRepeatFields(task),
     pinned: Boolean(instance?.pinned),
     start: dates.start,
     end: dates.end,

@@ -16,8 +16,10 @@ import {
   TWO_FIFTY_FIVE,
   removeIconSvg,
   pinIconSvg,
-  checkboxIconSvg
+  checkboxIconSvg,
+  streakIconSvg
 } from "./constants.js";
+import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { themeColors } from "./theme.js";
 import { state } from "./state/page-state.js";
 import { buildOpenInNewTabIcon } from "./utils.js";
@@ -319,6 +321,45 @@ function buildResizeHandle() {
   return handle;
 }
 
+function buildCalendarEventTrackTitle(streak) {
+  if (!streak?.current) {return "";}
+  if (streak.isAtRisk) {
+    return `Current ${streak.current}. Complete today to keep it going.`;
+  }
+  if (streak.hasOpenCycle && streak.dueAt) {
+    return `Current ${streak.current}. Due ${new Date(streak.dueAt).toLocaleDateString()}.`;
+  }
+  return `Current ${streak.current}.`;
+}
+
+function buildCalendarEventTrack(streak) {
+  if (!streak?.shouldDisplay || !streak?.current) {return null;}
+  const badge = document.createElement("div");
+  badge.className = "calendar-event-streak";
+  badge.setAttribute("data-test-skedpal", "calendar-event-streak");
+  badge.title = buildCalendarEventTrackTitle(streak);
+  badge.style.display = "inline-flex";
+  badge.style.alignItems = "center";
+  badge.style.gap = "0.2rem";
+  badge.style.marginTop = "0.15rem";
+  badge.style.fontSize = "11px";
+  badge.style.fontWeight = "600";
+  badge.style.lineHeight = "1";
+  badge.style.color = streak.isAtRisk ? themeColors.red400 : themeColors.amber400;
+
+  const icon = document.createElement("span");
+  icon.setAttribute("data-test-skedpal", "calendar-event-streak-icon");
+  icon.innerHTML = streakIconSvg;
+
+  const value = document.createElement("span");
+  value.setAttribute("data-test-skedpal", "calendar-event-streak-value");
+  value.textContent = String(streak.current);
+
+  badge.appendChild(icon);
+  badge.appendChild(value);
+  return badge;
+}
+
 function buildCalendarEventBlock(item, timeMapColorById) {
   const top = (item.startMinutes / MINUTES_PER_HOUR) * HOUR_HEIGHT;
   const height = Math.max(
@@ -357,6 +398,7 @@ function buildCalendarEventBlock(item, timeMapColorById) {
   }
   block.setAttribute("data-test-skedpal", "calendar-event");
   const title = buildEventTitle(item);
+  const track = source === "task" ? buildCalendarEventTrack(getRepeatStreak(item.event)) : null;
   if (source === "external") {
     const icon = buildExternalEventIcon();
     title.prepend(icon);
@@ -366,6 +408,9 @@ function buildCalendarEventBlock(item, timeMapColorById) {
   time.textContent = formatEventTimeRange(item.eventStart, item.eventEnd);
   time.setAttribute("data-test-skedpal", "calendar-event-time");
   block.appendChild(title);
+  if (track) {
+    block.appendChild(track);
+  }
   if (source === "external") {
     block.appendChild(buildExternalDeleteButton(item.event));
   } else {

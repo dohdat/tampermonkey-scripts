@@ -16,6 +16,8 @@ describe("task template helpers", () => {
     const template = {
       title: "Parent template",
       durationMin: 30,
+      streakEnabled: true,
+      repeat: { type: "custom", unit: "week", interval: 1 },
       minBlockMin: 30,
       priority: 3,
       timeMapIds: ["tm-1"],
@@ -35,6 +37,7 @@ describe("task template helpers", () => {
     assert.strictEqual(tasks[0].id, "t-1");
     assert.strictEqual(tasks[0].section, "sec-1");
     assert.strictEqual(tasks[0].subsection, "sub-1");
+    assert.strictEqual(tasks[0].streakEnabled, true);
     assert.strictEqual(tasks[1].subtaskParentId, "t-1");
     assert.deepStrictEqual(tasks[1].timeMapIds, ["tm-1"]);
   });
@@ -231,8 +234,9 @@ describe("task template helpers", () => {
       deadline: "2026-01-24T00:00:00.000Z",
       startFrom: "2026-01-09T00:00:00.000Z",
       durationMin: 90,
+      streakEnabled: true,
       subtaskScheduleMode: "sequential",
-      repeat: { type: "weekly", interval: 1 }
+      repeat: { type: "custom", unit: "week", interval: 1 }
     };
     const tasks = buildSubtasksFromTemplateForParent(template, parentTask, [], nextId);
     assert.strictEqual(tasks.length, 1);
@@ -244,8 +248,9 @@ describe("task template helpers", () => {
     assert.strictEqual(tasks[0].deadline, "2026-01-24T00:00:00.000Z");
     assert.strictEqual(tasks[0].startFrom, "2026-01-09T00:00:00.000Z");
     assert.strictEqual(tasks[0].durationMin, 90);
+    assert.strictEqual(tasks[0].streakEnabled, true);
     assert.strictEqual(tasks[0].subtaskScheduleMode, "sequential");
-    assert.deepStrictEqual(tasks[0].repeat, { type: "weekly", interval: 1 });
+    assert.deepStrictEqual(tasks[0].repeat, { type: "custom", unit: "week", interval: 1 });
   });
 
   it("returns empty when templates or parents are missing", () => {

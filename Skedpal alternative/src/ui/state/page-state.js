@@ -19,6 +19,7 @@ export const state = {
   draggingTaskId: null,
   notificationHideTimeout: null,
   notificationUndoHandler: null,
+  notificationRestoreHandler: null,
   taskTitleEditCleanup: null,
   taskTitleNeedsSubsectionPrefix: false,
   settingsCleanup: null,

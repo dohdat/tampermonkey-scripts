@@ -61,6 +61,7 @@ describe("task add row helpers", () => {
     assert.strictEqual(payload.durationMin, DEFAULT_TASK_DURATION_MIN);
     assert.strictEqual(payload.minBlockMin, DEFAULT_TASK_MIN_BLOCK_MIN);
     assert.strictEqual(payload.priority, DEFAULT_TASK_PRIORITY);
+    assert.strictEqual(payload.streakEnabled, false);
     assert.deepStrictEqual(payload.timeMapIds, ["tm-default"]);
   });
 
@@ -72,6 +73,7 @@ describe("task add row helpers", () => {
       deadline: "2026-01-10",
       startFrom: "2026-01-09",
       reminderDays: [3],
+      streakEnabled: true,
       repeat: { type: "custom", interval: 2 },
       timeMapIds: ["tm-a"],
       subtaskScheduleMode: SUBTASK_SCHEDULE_SEQUENTIAL,
@@ -91,6 +93,7 @@ describe("task add row helpers", () => {
     assert.strictEqual(payload.minBlockMin, 30);
     assert.strictEqual(payload.priority, 5);
     assert.strictEqual(payload.link, "https://example.com/task");
+    assert.strictEqual(payload.streakEnabled, true);
     assert.deepStrictEqual(payload.timeMapIds, ["tm-a"]);
     assert.deepStrictEqual(payload.repeat, template.repeat);
     assert.strictEqual(payload.subtaskScheduleMode, SUBTASK_SCHEDULE_SEQUENTIAL);

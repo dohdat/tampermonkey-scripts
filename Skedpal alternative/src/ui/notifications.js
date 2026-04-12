@@ -21,6 +21,58 @@ function getNotificationNodes() {
   };
 }
 
+function getNotificationToggleNodes() {
+  const getById = typeof document?.getElementById === "function"
+    ? (id) => document.getElementById(id)
+    : () => null;
+  return {
+    button: getById("notification-toggle") || domRefs.notificationToggleButton,
+    badge: getById("notification-toggle-badge") || domRefs.notificationToggleBadge
+  };
+}
+
+function setNodeAttribute(node, name, value) {
+  if (!node) {return;}
+  if (typeof node.setAttribute === "function") {
+    node.setAttribute(name, value);
+    return;
+  }
+  if (node.attributes) {
+    node.attributes[name] = value;
+  }
+}
+
+function toggleNodeClass(node, className, force) {
+  if (!node?.classList) {return;}
+  if (typeof node.classList.toggle === "function") {
+    node.classList.toggle(className, force);
+    return;
+  }
+  if (force) {
+    node.classList.add?.(className);
+  } else {
+    node.classList.remove?.(className);
+  }
+}
+
+export function isNotificationBannerVisible(banner = getNotificationNodes().banner) {
+  return Boolean(banner?.classList && !banner.classList.contains("hidden"));
+}
+
+export function syncNotificationToggleState() {
+  const { button, badge } = getNotificationToggleNodes();
+  const active = isNotificationBannerVisible() || Number(state.reminderBannerCount) > 0;
+  if (button) {
+    setNodeAttribute(button, "aria-pressed", active ? "true" : "false");
+    toggleNodeClass(button, "border-lime-400", active);
+    toggleNodeClass(button, "bg-lime-400/10", active);
+    toggleNodeClass(button, "text-lime-300", active);
+  }
+  if (badge) {
+    toggleNodeClass(badge, "hidden", !active);
+  }
+}
+
 export function isTypingTarget(target) {
   if (!target) {return false;}
   const tag = target.tagName;
@@ -53,6 +105,7 @@ export function hideNotificationBanner() {
     closeButton.onclick = null;
   }
   state.notificationUndoHandler = null;
+  syncNotificationToggleState();
 }
 
 export function showUndoBanner(message, undoHandler, options = {}) {
@@ -62,6 +115,7 @@ export function showUndoBanner(message, undoHandler, options = {}) {
   setNotificationBannerPosition(banner, options.position);
   messageNode.textContent = message;
   state.notificationUndoHandler = undoHandler;
+  state.notificationRestoreHandler = () => showUndoBanner(message, undoHandler, options);
   banner.classList?.remove("hidden");
   undoButton.classList?.remove("hidden");
   undoButton.disabled = false;
@@ -83,6 +137,7 @@ export function showUndoBanner(message, undoHandler, options = {}) {
   state.notificationHideTimeout = window.setTimeout(() => {
     hideNotificationBanner();
   }, SIX_THOUSAND_FIVE_HUNDRED);
+  syncNotificationToggleState();
 }
 
 export function showNotificationBanner(message, options = {}) {
@@ -92,6 +147,10 @@ export function showNotificationBanner(message, options = {}) {
   hideNotificationBanner();
   setNotificationBannerPosition(banner, options.position);
   messageNode.textContent = message;
+  state.notificationRestoreHandler = () => showNotificationBanner(message, {
+    ...options,
+    autoHideMs: 0
+  });
   if (undoButton) {
     undoButton.classList?.add("hidden");
     undoButton.disabled = true;
@@ -109,4 +168,11 @@ export function showNotificationBanner(message, options = {}) {
       hideNotificationBanner();
     }, autoHideMs);
   }
+  syncNotificationToggleState();
+}
+
+export function openLatestNotification() {
+  if (typeof state.notificationRestoreHandler !== "function") {return false;}
+  state.notificationRestoreHandler();
+  return true;
 }

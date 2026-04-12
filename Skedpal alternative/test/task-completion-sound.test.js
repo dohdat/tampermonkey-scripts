@@ -7,7 +7,10 @@ import {
   registerTaskCompletionSoundPriming,
   resetTaskCompletionSoundContext
 } from "../src/ui/task-completion-sound.js";
-import { TASK_COMPLETE_SOUND_NOTES } from "../src/ui/constants.js";
+import {
+  TASK_COMPLETE_SOUND_IDLE_RESET_MS,
+  TASK_COMPLETE_SOUND_NOTES
+} from "../src/ui/constants.js";
 
 class FakeAudioParam {
   constructor(log, key) {
@@ -155,6 +158,8 @@ function installPrimingWindowStub(log, options = {}) {
 
 describe("task completion sound", () => {
   const originalWindow = global.window;
+  const originalSetTimeout = globalThis.setTimeout;
+  const originalClearTimeout = globalThis.clearTimeout;
 
   beforeEach(() => {
     resetTaskCompletionSoundContext();
@@ -163,6 +168,8 @@ describe("task completion sound", () => {
   afterEach(() => {
     resetTaskCompletionSoundContext();
     global.window = originalWindow;
+    globalThis.setTimeout = originalSetTimeout;
+    globalThis.clearTimeout = originalClearTimeout;
   });
 
   it("returns false when audio is unavailable", async () => {
@@ -260,6 +267,52 @@ describe("task completion sound", () => {
     resetTaskCompletionSoundContext();
 
     assert.strictEqual(log.closeCalls, 1);
+  });
+
+  it("closes the shared audio context after it sits idle", async () => {
+    const log = createSoundLog("running");
+    let capturedCallback = null;
+    let capturedDelay = null;
+    installAudioContextStub(log);
+    globalThis.setTimeout = (callback, delay) => {
+      capturedCallback = callback;
+      capturedDelay = delay;
+      return { id: "idle-reset" };
+    };
+    globalThis.clearTimeout = () => {};
+
+    const result = await playTaskCompletionSound();
+
+    assert.strictEqual(result, true);
+    assert.strictEqual(capturedDelay, TASK_COMPLETE_SOUND_IDLE_RESET_MS);
+    assert.strictEqual(typeof capturedCallback, "function");
+    assert.strictEqual(log.closeCalls, 0);
+
+    capturedCallback();
+
+    assert.strictEqual(log.closeCalls, 1);
+  });
+
+  it("clears the pending idle reset before rescheduling it", async () => {
+    const log = createSoundLog("running");
+    const scheduledTimers = [];
+    const clearedTimers = [];
+    installAudioContextStub(log);
+    globalThis.setTimeout = (callback, delay) => {
+      const timer = { id: scheduledTimers.length + 1, callback, delay };
+      scheduledTimers.push(timer);
+      return timer;
+    };
+    globalThis.clearTimeout = (timer) => {
+      clearedTimers.push(timer);
+    };
+
+    await playTaskCompletionSound();
+    await playTaskCompletionSound();
+
+    assert.strictEqual(scheduledTimers.length, 2);
+    assert.strictEqual(scheduledTimers[0].delay, TASK_COMPLETE_SOUND_IDLE_RESET_MS);
+    assert.deepStrictEqual(clearedTimers, [scheduledTimers[0]]);
   });
 
   it("ignores audio context close errors during reset", async () => {

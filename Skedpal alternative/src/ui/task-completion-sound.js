@@ -2,6 +2,7 @@ import {
   MS_PER_SECOND,
   TASK_COMPLETE_SOUND_ATTACK_MS,
   TASK_COMPLETE_SOUND_GAIN,
+  TASK_COMPLETE_SOUND_IDLE_RESET_MS,
   TASK_COMPLETE_SOUND_MIN_GAIN,
   TASK_COMPLETE_SOUND_NOTE_MS,
   TASK_COMPLETE_SOUND_NOTES,
@@ -12,6 +13,25 @@ import {
 } from "./constants.js";
 
 let audioContextRef = null;
+let audioContextIdleResetTimer = null;
+
+function clearAudioContextIdleResetTimer() {
+  if (!audioContextIdleResetTimer || typeof globalThis.clearTimeout !== "function") {return;}
+  globalThis.clearTimeout(audioContextIdleResetTimer);
+  audioContextIdleResetTimer = null;
+}
+
+function scheduleAudioContextIdleReset() {
+  clearAudioContextIdleResetTimer();
+  if (!audioContextRef || typeof globalThis.setTimeout !== "function") {return;}
+  audioContextIdleResetTimer = globalThis.setTimeout(() => {
+    audioContextIdleResetTimer = null;
+    resetTaskCompletionSoundContext();
+  }, TASK_COMPLETE_SOUND_IDLE_RESET_MS);
+  if (audioContextIdleResetTimer && typeof audioContextIdleResetTimer.unref === "function") {
+    audioContextIdleResetTimer.unref();
+  }
+}
 
 function getAudioContextConstructor() {
   if (typeof window === "undefined") {return null;}
@@ -105,17 +125,24 @@ function scheduleNote(audioContext, frequency, index) {
 export async function playTaskCompletionSound() {
   const audioContext = getAudioContext();
   if (!audioContext) {return false;}
+  clearAudioContextIdleResetTimer();
   if (!(await resumeAudioContext(audioContext))) {return false;}
   TASK_COMPLETE_SOUND_NOTES.forEach((frequency, index) => {
     scheduleNote(audioContext, frequency, index);
   });
+  scheduleAudioContextIdleReset();
   return true;
 }
 
 export async function primeTaskCompletionSound() {
   const audioContext = getAudioContext();
   if (!audioContext) {return false;}
-  return resumeAudioContext(audioContext);
+  clearAudioContextIdleResetTimer();
+  const resumed = await resumeAudioContext(audioContext);
+  if (resumed) {
+    scheduleAudioContextIdleReset();
+  }
+  return resumed;
 }
 
 export function registerTaskCompletionSoundPriming() {
@@ -152,6 +179,7 @@ export function registerTaskCompletionSoundPriming() {
 }
 
 export function resetTaskCompletionSoundContext() {
+  clearAudioContextIdleResetTimer();
   if (audioContextRef && typeof audioContextRef.close === "function") {
     try {
       const closeResult = audioContextRef.close();

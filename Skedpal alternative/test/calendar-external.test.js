@@ -48,6 +48,27 @@ async function resetStores() {
   db.close();
 }
 
+async function withMockedNow(isoString, callback) {
+  const RealDate = globalThis.Date;
+  const fixedNow = new RealDate(isoString);
+  class MockDate extends RealDate {
+    constructor(...args) {
+      super(...(args.length ? args : [fixedNow.toISOString()]));
+    }
+    static now() {
+      return fixedNow.getTime();
+    }
+  }
+  MockDate.parse = RealDate.parse;
+  MockDate.UTC = RealDate.UTC;
+  globalThis.Date = MockDate;
+  try {
+    return await callback();
+  } finally {
+    globalThis.Date = RealDate;
+  }
+}
+
 describe("calendar external events", () => {
   const originalChrome = globalThis.chrome;
   let originalWarn = null;
@@ -941,99 +962,109 @@ describe("calendar external events", () => {
   });
 
   it("creates calendar tasks when treating calendars as tasks", async () => {
-    const previousWindow = globalThis.window;
-    let dispatched = false;
-    globalThis.window = {
-      dispatchEvent: () => {
-        dispatched = true;
+    await withMockedNow("2026-01-06T00:00:00Z", async () => {
+      const previousWindow = globalThis.window;
+      let dispatched = false;
+      try {
+        globalThis.window = {
+          dispatchEvent: () => {
+            dispatched = true;
+          }
+        };
+        state.settingsCache = {
+          ...state.settingsCache,
+          googleCalendarIds: ["calendar-1"],
+          googleCalendarTaskSettings: {
+            "calendar-1": { treatAsTasks: true, sectionId: "sec-1", subsectionId: "sub-1" }
+          },
+          sections: [{ id: "sec-1", name: "Work" }],
+          subsections: { "sec-1": [{ id: "sub-1", name: "Ops" }] }
+        };
+        globalThis.chrome = {
+          runtime: {
+            lastError: null,
+            sendMessage: (_msg, cb) => {
+              cb({
+                ok: true,
+                events: [
+                  {
+                    id: "evt-task",
+                    calendarId: "calendar-1",
+                    title: "Imported",
+                    start: range.start.toISOString(),
+                    end: range.end.toISOString()
+                  }
+                ]
+              });
+            }
+          }
+        };
+        await ensureExternalEvents(range, viewMode);
+        assert.strictEqual(dispatched, true);
+      } finally {
+        globalThis.window = previousWindow;
       }
-    };
-    state.settingsCache = {
-      ...state.settingsCache,
-      googleCalendarIds: ["calendar-1"],
-      googleCalendarTaskSettings: {
-        "calendar-1": { treatAsTasks: true, sectionId: "sec-1", subsectionId: "sub-1" }
-      },
-      sections: [{ id: "sec-1", name: "Work" }],
-      subsections: { "sec-1": [{ id: "sub-1", name: "Ops" }] }
-    };
-    globalThis.chrome = {
-      runtime: {
-        lastError: null,
-        sendMessage: (_msg, cb) => {
-          cb({
-            ok: true,
-            events: [
-              {
-                id: "evt-task",
-                calendarId: "calendar-1",
-                title: "Imported",
-                start: range.start.toISOString(),
-                end: range.end.toISOString()
-              }
-            ]
-          });
-        }
-      }
-    };
-    await ensureExternalEvents(range, viewMode);
-    assert.strictEqual(dispatched, true);
-    globalThis.window = previousWindow;
+    });
   });
 
   it("auto sorts newly imported calendar tasks when enabled", async () => {
-    const previousWindow = globalThis.window;
-    globalThis.window = { dispatchEvent: () => {} };
-    const existingTask = {
-      id: "existing-low",
-      title: "Existing low",
-      section: "sec-1",
-      subsection: "sub-1",
-      order: 1,
-      priority: 1
-    };
-    await saveTask(existingTask);
-    state.tasksCache = [existingTask];
-    state.settingsCache = {
-      ...state.settingsCache,
-      autoSortNewTasks: true,
-      googleCalendarIds: ["calendar-1"],
-      googleCalendarTaskSettings: {
-        "calendar-1": { treatAsTasks: true, sectionId: "sec-1", subsectionId: "sub-1" }
-      },
-      sections: [{ id: "sec-1", name: "Work" }],
-      subsections: { "sec-1": [{ id: "sub-1", name: "Ops" }] }
-    };
-    globalThis.chrome = {
-      runtime: {
-        lastError: null,
-        sendMessage: (_msg, cb) => {
-          cb({
-            ok: true,
-            events: [
-              {
-                id: "evt-task",
-                calendarId: "calendar-1",
-                title: "Imported high",
-                start: range.start.toISOString(),
-                end: range.end.toISOString()
-              }
-            ]
-          });
-        }
+    await withMockedNow("2026-01-06T00:00:00Z", async () => {
+      const previousWindow = globalThis.window;
+      try {
+        globalThis.window = { dispatchEvent: () => {} };
+        const existingTask = {
+          id: "existing-low",
+          title: "Existing low",
+          section: "sec-1",
+          subsection: "sub-1",
+          order: 1,
+          priority: 1
+        };
+        await saveTask(existingTask);
+        state.tasksCache = [existingTask];
+        state.settingsCache = {
+          ...state.settingsCache,
+          autoSortNewTasks: true,
+          googleCalendarIds: ["calendar-1"],
+          googleCalendarTaskSettings: {
+            "calendar-1": { treatAsTasks: true, sectionId: "sec-1", subsectionId: "sub-1" }
+          },
+          sections: [{ id: "sec-1", name: "Work" }],
+          subsections: { "sec-1": [{ id: "sub-1", name: "Ops" }] }
+        };
+        globalThis.chrome = {
+          runtime: {
+            lastError: null,
+            sendMessage: (_msg, cb) => {
+              cb({
+                ok: true,
+                events: [
+                  {
+                    id: "evt-task",
+                    calendarId: "calendar-1",
+                    title: "Imported high",
+                    start: range.start.toISOString(),
+                    end: range.end.toISOString()
+                  }
+                ]
+              });
+            }
+          }
+        };
+
+        await ensureExternalEvents(range, viewMode);
+
+        const tasks = await getAllTasks();
+        const importedTask = tasks.find((task) => task.externalEventId === "evt-task");
+        const persistedExistingTask = tasks.find((task) => task.id === existingTask.id);
+        assert.ok(importedTask);
+        assert.ok(persistedExistingTask);
+        assert.strictEqual(importedTask.order, 1);
+        assert.strictEqual(persistedExistingTask.order, 2);
+      } finally {
+        globalThis.window = previousWindow;
       }
-    };
-
-    await ensureExternalEvents(range, viewMode);
-
-    const tasks = await getAllTasks();
-    const importedTask = tasks.find((task) => task.externalEventId === "evt-task");
-    const persistedExistingTask = tasks.find((task) => task.id === existingTask.id);
-    assert.ok(importedTask);
-    assert.ok(persistedExistingTask);
-    assert.strictEqual(importedTask.order, 1);
-    assert.strictEqual(persistedExistingTask.order, 2);
-    globalThis.window = previousWindow;
+    });
   });
 
   it("returns false when removing cache without a key", async () => {

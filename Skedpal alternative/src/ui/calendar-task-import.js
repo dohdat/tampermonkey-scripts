@@ -149,6 +149,18 @@ function isValidCalendarEvent(event) {
   return Boolean(event?.id && event?.calendarId && event?.start && event?.end);
 }
 
+function toDate(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function shouldCreateTaskForEvent(event, now = new Date()) {
+  const eventEnd = toDate(event?.end);
+  const current = toDate(now);
+  if (!eventEnd || !current) {return true;}
+  return eventEnd > current;
+}
+
 function resolveReminders(existingTask) {
   return Array.isArray(existingTask?.reminders) ? existingTask.reminders : [];
 }
@@ -255,12 +267,13 @@ function resolveTaskOrder(existingTask, taskSettings, tasksSnapshot) {
   return existingTask?.order ?? getNextOrder(section, subsection, tasksSnapshot);
 }
 
-function buildCalendarTaskUpdateForEvent(event, settings, tasksSnapshot, tasksById) {
+function buildCalendarTaskUpdateForEvent(event, settings, tasksSnapshot, tasksById, now) {
   const calendarId = event?.calendarId || "";
   if (!calendarId) {return null;}
   const taskSettings = getCalendarTaskSettings(settings, calendarId);
   if (!taskSettings.treatAsTasks) {return null;}
   const existingTask = tasksById.get(buildGoogleCalendarTaskId(calendarId, event.id));
+  if (!existingTask && !shouldCreateTaskForEvent(event, now)) {return null;}
   const order = resolveTaskOrder(existingTask, taskSettings, tasksSnapshot);
   const payload = buildCalendarTaskPayload({
     event,
@@ -277,7 +290,8 @@ function buildCalendarTaskUpdateForEvent(event, settings, tasksSnapshot, tasksBy
 export function buildCalendarTaskUpdates({
   events = [],
   settings = {},
-  tasks = []
+  tasks = [],
+  now = new Date()
 } = {}) {
   const tasksToSave = [];
   const treatedCalendarIds = new Set();
@@ -289,7 +303,8 @@ export function buildCalendarTaskUpdates({
       event,
       settings,
       tasksSnapshot,
-      tasksById
+      tasksById,
+      now
     );
     if (!update) {return;}
     treatedCalendarIds.add(update.calendarId);

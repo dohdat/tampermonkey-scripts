@@ -66,7 +66,8 @@ describe("calendar task import", () => {
         }
       ],
       settings,
-      tasks: []
+      tasks: [],
+      now: new Date("2026-01-09T12:00:00Z")
     });
     assert.strictEqual(tasksToSave.length, 1);
     assert.ok(treatedCalendarIds.has("cal-1"));
@@ -141,6 +142,66 @@ describe("calendar task import", () => {
     });
     assert.strictEqual(tasksToSave.length, 0);
     assert.strictEqual(treatedCalendarIds.size, 0);
+  });
+
+  it("does not recreate new task imports for events that already ended", () => {
+    const now = new Date("2026-01-12T12:00:00Z");
+    const start = new Date("2026-01-12T08:00:00Z");
+    const end = new Date("2026-01-12T09:00:00Z");
+    const { tasksToSave, treatedCalendarIds } = buildCalendarTaskUpdates({
+      events: [
+        {
+          id: "evt-past",
+          calendarId: "cal-3",
+          title: "Already over",
+          link: "",
+          start,
+          end
+        }
+      ],
+      settings: {
+        googleCalendarTaskSettings: { "cal-3": { treatAsTasks: true } }
+      },
+      tasks: [],
+      now
+    });
+    assert.strictEqual(tasksToSave.length, 0);
+    assert.strictEqual(treatedCalendarIds.size, 0);
+  });
+
+  it("still updates existing imported tasks for events that already ended", () => {
+    const now = new Date("2026-01-12T12:00:00Z");
+    const start = new Date("2026-01-12T08:00:00Z");
+    const end = new Date("2026-01-12T09:00:00Z");
+    const existingTask = {
+      id: buildGoogleCalendarTaskId("cal-3", "evt-past"),
+      title: "Before update",
+      externalTitle: "Before update",
+      timeMapIds: ["tm-1"],
+      completed: false,
+      scheduleStatus: "unscheduled"
+    };
+    const { tasksToSave, treatedCalendarIds } = buildCalendarTaskUpdates({
+      events: [
+        {
+          id: "evt-past",
+          calendarId: "cal-3",
+          title: "After update",
+          link: "",
+          start,
+          end
+        }
+      ],
+      settings: {
+        googleCalendarTaskSettings: { "cal-3": { treatAsTasks: true } }
+      },
+      tasks: [existingTask],
+      now
+    });
+    assert.strictEqual(tasksToSave.length, 1);
+    assert.ok(treatedCalendarIds.has("cal-3"));
+    assert.strictEqual(tasksToSave[0].title, "After update");
+    assert.strictEqual(tasksToSave[0].externalTitle, "After update");
   });
 
   it("preserves schedule fields for completed tasks", () => {
@@ -233,6 +294,82 @@ describe("calendar task import", () => {
     });
     assert.strictEqual(tasksToSave.length, 1);
     assert.deepStrictEqual(tasksToSave[0].timeMapIds, ["tm-default"]);
+  });
+
+  it("skips saving when an imported task is unchanged", () => {
+    const start = new Date("2026-01-16T09:00:00Z");
+    const end = new Date("2026-01-16T10:00:00Z");
+    const taskId = buildGoogleCalendarTaskId("cal-7", "evt-unchanged");
+    const existingTask = {
+      id: taskId,
+      title: "Stable",
+      externalTitle: "Stable",
+      durationMin: null,
+      minBlockMin: null,
+      priority: 3,
+      deadline: null,
+      startFrom: null,
+      link: "",
+      section: "",
+      subsection: "",
+      timeMapIds: [],
+      scheduleStatus: "unscheduled"
+    };
+    const { tasksToSave } = buildCalendarTaskUpdates({
+      events: [
+        {
+          id: "evt-unchanged",
+          calendarId: "cal-7",
+          title: "Stable",
+          link: "",
+          start,
+          end
+        }
+      ],
+      settings: {
+        googleCalendarTaskSettings: { "cal-7": { treatAsTasks: true } }
+      },
+      tasks: [existingTask]
+    });
+    assert.strictEqual(tasksToSave.length, 0);
+  });
+
+  it("skips saving when missing time map ids normalize to the same empty list", () => {
+    const start = new Date("2026-01-17T09:00:00Z");
+    const end = new Date("2026-01-17T10:00:00Z");
+    const taskId = buildGoogleCalendarTaskId("cal-8", "evt-empty-maps");
+    const existingTask = {
+      id: taskId,
+      title: "Stable missing maps",
+      externalTitle: "Stable missing maps",
+      durationMin: null,
+      minBlockMin: null,
+      priority: 3,
+      deadline: null,
+      startFrom: null,
+      link: "",
+      section: "",
+      subsection: "",
+      timeMapIds: null,
+      scheduleStatus: "unscheduled"
+    };
+    const { tasksToSave } = buildCalendarTaskUpdates({
+      events: [
+        {
+          id: "evt-empty-maps",
+          calendarId: "cal-8",
+          title: "Stable missing maps",
+          link: "",
+          start,
+          end
+        }
+      ],
+      settings: {
+        googleCalendarTaskSettings: { "cal-8": { treatAsTasks: true } }
+      },
+      tasks: [existingTask]
+    });
+    assert.strictEqual(tasksToSave.length, 0);
   });
 
   it("preserves user title overrides for calendar tasks", () => {

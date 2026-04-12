@@ -408,13 +408,17 @@ function buildCalendarEventBlock(item, timeMapColorById) {
   time.textContent = formatEventTimeRange(item.eventStart, item.eventEnd);
   time.setAttribute("data-test-skedpal", "calendar-event-time");
   block.appendChild(title);
-  if (track) {
-    block.appendChild(track);
-  }
   if (source === "external") {
     block.appendChild(buildExternalDeleteButton(item.event));
   } else {
     block.appendChild(buildCompleteButton(item.event));
+    if (track) {
+      const trackWrap = document.createElement("div");
+      trackWrap.className = "calendar-event-streak-wrap";
+      trackWrap.setAttribute("data-test-skedpal", "calendar-event-streak-wrap");
+      trackWrap.appendChild(track);
+      block.appendChild(trackWrap);
+    }
     block.appendChild(buildPinRibbon(item.event));
   }
   block.appendChild(time);

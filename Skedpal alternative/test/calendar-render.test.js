@@ -271,11 +271,16 @@ describe("calendar render", () => {
 
     const events = findByTestId(domRefs.calendarGrid, "calendar-event");
     assert.strictEqual(events.length, 1);
+    const trackWrap = findByTestId(events[0], "calendar-event-streak-wrap");
     const track = findByTestId(events[0], "calendar-event-streak");
     const trackValue = findByTestId(events[0], "calendar-event-streak-value");
+    const ribbons = findByTestId(events[0], "calendar-event-pin-ribbon");
+    assert.strictEqual(trackWrap.length, 1);
     assert.strictEqual(track.length, 1);
     assert.strictEqual(trackValue.length, 1);
     assert.strictEqual(trackValue[0].textContent, "2");
+    assert.strictEqual(ribbons.length, 1);
+    assert.strictEqual(events[0].children.indexOf(trackWrap[0]) + 1, events[0].children.indexOf(ribbons[0]));
   });
 
   it("omits repeat count badges when repeat tracking is disabled", async () => {

@@ -11,11 +11,9 @@ import {
   removeIconSvg,
   zoomInIconSvg,
   deferIconSvg,
-  checkboxIconSvg,
-  pinIconSvg
+  checkboxIconSvg
 } from "./constants.js";
 import { state } from "./state/page-state.js";
-import { getLocalDateKey } from "./utils.js";
 import {
   resolveCalendarEventAction,
   setActionButtonVisibility
@@ -42,7 +40,6 @@ import {
 import { showNotificationBanner } from "./notifications.js";
 import {
   deferScheduledTaskToDate,
-  pinTaskOccurrenceToDate,
   toggleTaskCompletionFallback
 } from "./calendar-event-modal-task-actions.js";
 
@@ -138,9 +135,6 @@ function setActionButtonIcons() {
     } else if (button.dataset.calendarEventAction === "defer") {
       button.innerHTML = deferIconSvg;
       button.title = "Defer";
-    } else if (button.dataset.calendarEventAction === "pin") {
-      button.innerHTML = pinIconSvg;
-      button.title = "Pin to date";
     } else if (button.dataset.calendarEventAction === "edit") {
       button.innerHTML = editIconSvg;
       button.title = "Edit";
@@ -182,14 +176,6 @@ function setDeferInputVisibility(visible) {
   );
 }
 
-function setPinInputVisibility(visible) {
-  setCalendarActionInputVisibility(
-    domRefs.calendarEventModalPinInput,
-    "calendar-event-modal-pin-date",
-    visible
-  );
-}
-
 function showCalendarEventModal(calendarEventModal) {
   if (calendarEventModal?.classList) {
     calendarEventModal.classList.remove("hidden");
@@ -218,11 +204,6 @@ function applyCalendarEventModalFields(task, eventMeta) {
     domRefs.calendarEventModalDeferInput,
     "calendar-event-modal-defer-date",
     task.startFrom ? task.startFrom.slice(0, TEN) : ""
-  );
-  setCalendarModalValue(
-    domRefs.calendarEventModalPinInput,
-    "calendar-event-modal-pin-date",
-    eventMeta.start ? getLocalDateKey(eventMeta.start) : ""
   );
   const calendarEventModalDetails = resolveCalendarModalRef(
     domRefs.calendarEventModalDetails,
@@ -294,12 +275,10 @@ export function openCalendarEventModal(eventMeta, anchorEl = null) {
     complete: true,
     zoom: true,
     defer: true,
-    pin: true,
     edit: true,
     delete: true
   });
   setDeferInputVisibility(true);
-  setPinInputVisibility(true);
   applyCalendarEventModalFields(task, eventMeta);
   showCalendarEventModal(calendarEventModal);
   scheduleModalPosition(anchorEl);
@@ -325,12 +304,10 @@ export function openExternalEventModal(event, anchorEl = null) {
     complete: false,
     zoom: false,
     defer: false,
-    pin: false,
     edit: true,
     delete: true
   });
   setDeferInputVisibility(false);
-  setPinInputVisibility(false);
   setCalendarModalText(
     domRefs.calendarEventModalTitle,
     "calendar-event-modal-title",
@@ -421,15 +398,6 @@ function handleDeferAction() {
   calendarEventModalDeferInput.dispatchEvent(new Event("click", { bubbles: true }));
 }
 
-function handlePinAction() {
-  const calendarEventModalPinInput = resolveCalendarModalRef(
-    domRefs.calendarEventModalPinInput,
-    "calendar-event-modal-pin-date"
-  );
-  if (!calendarEventModalPinInput) {return;}
-  calendarEventModalPinInput.dispatchEvent(new Event("click", { bubbles: true }));
-}
-
 async function applyTaskDateActionResult(result) {
   if (!result?.ok || !result.updated) {return false;}
   state.tasksCache = Array.isArray(result.tasks)
@@ -467,26 +435,6 @@ async function handleDeferChange(event) {
   await applyTaskDateActionResult(result);
 }
 
-async function handlePinChange(event) {
-  if (!event?.target?.value || !activeTask || !activeEventMeta) {return;}
-  const result = await pinTaskOccurrenceToDate({
-    task: activeTask,
-    eventMeta: activeEventMeta,
-    dateValue: event.target.value,
-    timeMaps: state.tasksTimeMapsCache,
-    tasks: state.tasksCache,
-    externalEvents: state.calendarExternalEvents,
-    now: new Date()
-  });
-  if (!result.ok || !result.updated) {
-    showNotificationBanner("No available slot on that day within this task's TimeMaps.", {
-      autoHideMs: 3500
-    });
-    return;
-  }
-  await applyTaskDateActionResult(result);
-}
-
 function handleCalendarEventActionClick(event) {
   const btn = event?.currentTarget || this;
   const action = btn?.dataset?.calendarEventAction;
@@ -496,7 +444,6 @@ function handleCalendarEventActionClick(event) {
     onComplete: handleCompleteAction,
     onZoom: handleZoomAction,
     onDefer: handleDeferAction,
-    onPin: handlePinAction,
     onEdit: handleEditAction,
     onDelete: handleDeleteAction,
     onExternalEdit: handleExternalEditAction,
@@ -595,10 +542,6 @@ export function initCalendarEventModal() {
     domRefs.calendarEventModalDeferInput,
     "calendar-event-modal-defer-date"
   );
-  const calendarEventModalPinInput = resolveCalendarModalRef(
-    domRefs.calendarEventModalPinInput,
-    "calendar-event-modal-pin-date"
-  );
   if (!calendarEventModal) {return;}
   setActionButtonIcons();
   calendarEventModalCloseButtons.forEach((btn) => {
@@ -623,12 +566,6 @@ export function initCalendarEventModal() {
     calendarEventModalDeferInput.addEventListener("change", handleDeferChange);
     calendarEventModalCleanupFns.push(() => {
       calendarEventModalDeferInput.removeEventListener("change", handleDeferChange);
-    });
-  }
-  if (calendarEventModalPinInput) {
-    calendarEventModalPinInput.addEventListener("change", handlePinChange);
-    calendarEventModalCleanupFns.push(() => {
-      calendarEventModalPinInput.removeEventListener("change", handlePinChange);
     });
   }
   document.addEventListener("click", handleCalendarModalOutsideClick);

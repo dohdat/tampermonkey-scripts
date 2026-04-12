@@ -28,7 +28,6 @@ export function resolveCalendarEventAction(action, options = {}) {
     onComplete,
     onZoom,
     onDefer,
-    onPin,
     onEdit,
     onDelete,
     onExternalEdit,
@@ -44,7 +43,6 @@ export function resolveCalendarEventAction(action, options = {}) {
     complete: onComplete,
     zoom: onZoom,
     defer: onDefer,
-    pin: onPin,
     edit: onEdit,
     delete: onDelete
   };

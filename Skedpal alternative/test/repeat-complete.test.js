@@ -136,6 +136,31 @@ describe("repeat complete modal", () => {
     assert.strictEqual(rows.length, REPEAT_COMPLETE_COMPLETED_LIMIT);
   });
 
+  it("renders a remove action only for the most recent completed entry", () => {
+    const latest = new Date(2026, 0, 10, 23, 59, 59, 999);
+    const task = {
+      id: "task-remove-latest",
+      title: "Repeat task",
+      startFrom: new Date(2026, 0, 5, 8, 0, 0, 0),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      completedOccurrences: [
+        latest.toISOString(),
+        new Date(2026, 0, 9, 23, 59, 59, 999).toISOString(),
+        new Date(2026, 0, 8, 23, 59, 59, 999).toISOString()
+      ]
+    };
+
+    openRepeatCompleteModal(task);
+
+    const removeButtons = findByTestId(
+      domRefs.repeatCompleteList,
+      "repeat-complete-remove-latest"
+    );
+    assert.strictEqual(removeButtons.length, 1);
+    assert.strictEqual(removeButtons[0].dataset.repeatCompleteRemoveTask, task.id);
+    assert.strictEqual(removeButtons[0].dataset.repeatCompleteRemoveDate, latest.toISOString());
+  });
+
   it("formats completed section ranges across different years", () => {
     const task = {
       id: "task-cross-year",

@@ -7,7 +7,6 @@ import {
 import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
   DEFAULT_TASK_REPEAT,
-  TASK_REPEAT_NONE,
   TASK_DURATION_STEP_MIN,
   TASK_STATUS_IGNORED,
   TASK_STATUS_SCHEDULED,
@@ -23,7 +22,6 @@ import {
   getNextSubtaskOrder,
   getContainerKey,
   getTaskAndDescendants,
-  formatDate,
   getInheritedSubtaskFields,
   isStartAfterDeadline,
   normalizeTimeMap,
@@ -92,6 +90,10 @@ import {
 import { closeRepeatCompleteModal } from "./repeat-complete.js";
 import { setRescheduleButtonsLoading } from "./reschedule-ui.js";
 import { requestBackgroundReschedule } from "../background-reschedule.js";
+import {
+  handleRepeatOccurrenceCompleteAction,
+  handleRepeatOccurrenceRemoveAction
+} from "./repeat-occurrence-actions.js";
 
 const {
   taskTimeMapOptions,
@@ -127,37 +129,28 @@ export { viewTaskOnCalendar } from "./task-calendar-actions.js";
 export { openRepeatCompleteModal, closeRepeatCompleteModal } from "./repeat-complete.js";
 import { refreshOpenRepeatCompleteModal } from "./repeat-complete.js";
 
-function isRepeatingTask(task) {
-  return Boolean(task?.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE);
+export async function handleRepeatOccurrenceComplete(taskId, occurrenceIso) {
+  await handleRepeatOccurrenceCompleteAction({
+    taskId,
+    occurrenceIso,
+    tasksCache: state.tasksCache,
+    saveTask,
+    requestBackgroundReschedule,
+    loadTasks,
+    closeRepeatCompleteModal,
+    showUndoBanner
+  });
 }
 
-export async function handleRepeatOccurrenceComplete(taskId, occurrenceIso) {
-  if (!taskId || !occurrenceIso) {return;}
-  const task = state.tasksCache.find((t) => t.id === taskId);
-  if (!task) {return;}
-  const previous = JSON.parse(JSON.stringify(task));
-  const completedOccurrences = new Set(task.completedOccurrences || []);
-  if (completedOccurrences.has(occurrenceIso)) {
-    closeRepeatCompleteModal();
-    return;
-  }
-  completedOccurrences.add(occurrenceIso);
-  await saveTask({
-    ...task,
-    completedOccurrences: Array.from(completedOccurrences),
-    completed: false,
-    completedAt: task.completedAt || null,
-    scheduleStatus: task.scheduleStatus || TASK_STATUS_UNSCHEDULED
-  });
-  if (isRepeatingTask(task)) {
-    await requestBackgroundReschedule();
-  }
-  await loadTasks();
-  closeRepeatCompleteModal();
-  const dateLabel = formatDate(occurrenceIso) || new Date(occurrenceIso).toLocaleDateString();
-  showUndoBanner(`Completed "${task.title}" on ${dateLabel}.`, async () => {
-    await saveTask(previous);
-    await loadTasks();
+export async function handleRepeatOccurrenceRemove(taskId, occurrenceIso) {
+  await handleRepeatOccurrenceRemoveAction({
+    taskId,
+    occurrenceIso,
+    tasksCache: state.tasksCache,
+    saveTask,
+    requestBackgroundReschedule,
+    loadTasks,
+    showUndoBanner
   });
 }
 

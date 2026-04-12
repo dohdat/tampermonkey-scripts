@@ -8,15 +8,19 @@ import {
   END_OF_DAY_SECOND,
   REPEAT_COMPLETE_COMPLETED_ID,
   REPEAT_COMPLETE_COMPLETED_LIMIT,
+  REPEAT_COMPLETE_REMOVE_LATEST_LABEL,
   REPEAT_COMPLETE_OUT_OF_RANGE_ID,
   TEN,
-  domRefs
+  domRefs,
+  removeIconSvg
 } from "../constants.js";
-import { formatDate, getLocalDateKey, parseLocalDateInput } from "../utils.js";
+import { formatDate, getLocalDateKey } from "../utils.js";
 import { getDateParts } from "../repeat-yearly.js";
 import { state } from "../state/page-state.js";
 import { findScheduledOccurrenceMatches } from "./occurrence-instance-matches.js";
 import { isOccurrenceWithinHorizon } from "./occurrence-horizon.js";
+import { buildIconButton } from "../icon-button.js";
+import { buildCompletedOccurrenceEntries } from "./repeat-complete-history.js";
 const REPEAT_COMPLETE_LOOKAHEAD_LIMIT = TEN;
 
 function getRepeatCompleteRefs() {
@@ -64,33 +68,6 @@ function buildYearlyRangeLabel(task, date) {
   const endLabel = formatDate(endDate);
   if (!startLabel || !endLabel) {return "";}
   return `${startLabel} - ${endLabel}`;
-}
-
-const localDateKeyPattern = /^\d{4}-\d{2}-\d{2}$/;
-
-function parseCompletedOccurrenceDate(value) {
-  if (!value) {return null;}
-  if (typeof value === "string" && localDateKeyPattern.test(value)) {
-    const iso = parseLocalDateInput(value);
-    return iso ? new Date(iso) : null;
-  }
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function buildCompletedOccurrenceEntries(task) {
-  const entries = [];
-  const seenKeys = new Set();
-  (task?.completedOccurrences || []).forEach((value) => {
-    const date = parseCompletedOccurrenceDate(value);
-    if (!date) {return;}
-    const key = getLocalDateKey(date);
-    if (!key || seenKeys.has(key)) {return;}
-    seenKeys.add(key);
-    entries.push({ date, key });
-  });
-  entries.sort((a, b) => b.date.getTime() - a.date.getTime());
-  return entries;
 }
 
 function isCompletionBasedDailyRepeat(task) {
@@ -393,6 +370,9 @@ function buildOccurrenceButton({
   meta.className = "repeat-complete-meta";
   meta.textContent = displayDate.toLocaleDateString(undefined, { weekday: "short" });
   meta.setAttribute("data-test-skedpal", "repeat-complete-meta");
+  const side = document.createElement("span");
+  side.className = "flex items-center gap-2 shrink-0";
+  side.setAttribute("data-test-skedpal", "repeat-complete-side");
   details.appendChild(radio);
   details.appendChild(label);
   details.appendChild(time);
@@ -403,12 +383,28 @@ function buildOccurrenceButton({
     next.setAttribute("data-test-skedpal", "repeat-complete-next");
     details.appendChild(next);
   }
+  side.appendChild(meta);
   btn.appendChild(details);
-  btn.appendChild(meta);
+  btn.appendChild(side);
   return btn;
 }
 
-function buildCompletedOccurrenceRow({ task, date }) {
+function buildRemoveLatestCompletedButton({ task, date }) {
+  const button = buildIconButton({
+    label: REPEAT_COMPLETE_REMOVE_LATEST_LABEL,
+    iconSvg: removeIconSvg,
+    className:
+      "title-icon-btn h-5 w-5 border-slate-700 bg-transparent text-slate-300 hover:border-orange-400 hover:text-orange-300 shrink-0",
+    dataset: {
+      repeatCompleteRemoveTask: task.id,
+      repeatCompleteRemoveDate: date.toISOString()
+    },
+    testId: "repeat-complete-remove-latest"
+  });
+  return button;
+}
+
+function buildCompletedOccurrenceRow({ task, date, canRemove }) {
   const row = document.createElement("div");
   row.className = "repeat-complete-option";
   row.setAttribute("data-test-skedpal", "repeat-complete-completed-option");
@@ -437,11 +433,18 @@ function buildCompletedOccurrenceRow({ task, date }) {
   meta.className = "repeat-complete-meta";
   meta.textContent = date.toLocaleDateString(undefined, { weekday: "short" });
   meta.setAttribute("data-test-skedpal", "repeat-complete-meta");
+  const side = document.createElement("span");
+  side.className = "flex items-center gap-2 shrink-0";
+  side.setAttribute("data-test-skedpal", "repeat-complete-side");
   details.appendChild(radio);
   details.appendChild(label);
   details.appendChild(time);
+  side.appendChild(meta);
+  if (canRemove) {
+    side.appendChild(buildRemoveLatestCompletedButton({ task, date }));
+  }
   row.appendChild(details);
-  row.appendChild(meta);
+  row.appendChild(side);
   return row;
 }
 
@@ -521,8 +524,8 @@ function appendCompletedSection({ task, completedEntries }) {
     controlsId: REPEAT_COMPLETE_COMPLETED_ID
   });
   repeatCompleteList.appendChild(separator);
-  limited.forEach(({ date }) => {
-    const row = buildCompletedOccurrenceRow({ task, date });
+  limited.forEach(({ date }, index) => {
+    const row = buildCompletedOccurrenceRow({ task, date, canRemove: index === 0 });
     completedWrap.appendChild(row);
   });
   repeatCompleteList.appendChild(completedWrap);

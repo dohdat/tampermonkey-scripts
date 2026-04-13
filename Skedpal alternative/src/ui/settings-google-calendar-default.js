@@ -6,7 +6,7 @@ const { googleCalendarList } = domRefs;
 export function buildCalendarDefaultToggle(entry, selectedIds, defaultId) {
   const calendarName = entry?.summary || entry?.id || "calendar";
   const toggleLabel = document.createElement("label");
-  toggleLabel.className = "flex items-center gap-2 text-xs text-slate-300";
+  toggleLabel.className = "flex items-center justify-center text-xs text-slate-300";
   toggleLabel.setAttribute("data-test-skedpal", "google-calendar-default-toggle-label");
   toggleLabel.title = `Set ${calendarName} as the default calendar`;
 
@@ -24,6 +24,7 @@ export function buildCalendarDefaultToggle(entry, selectedIds, defaultId) {
 
   const toggleText = document.createElement("span");
   toggleText.textContent = "Default";
+  toggleText.className = "sr-only";
   toggleText.setAttribute("data-test-skedpal", "google-calendar-default-toggle-text");
 
   toggleLabel.appendChild(toggle);

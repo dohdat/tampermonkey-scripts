@@ -24,7 +24,7 @@ function normalizeSyncDays(value) {
 function buildCalendarSyncToggle(entry, calendarTaskSettings) {
   const calendarName = entry?.summary || entry?.id || "calendar";
   const syncToggleLabel = document.createElement("label");
-  syncToggleLabel.className = "flex items-center gap-2 text-xs text-slate-300";
+  syncToggleLabel.className = "flex items-center justify-center text-xs text-slate-300";
   syncToggleLabel.setAttribute("data-test-skedpal", "google-calendar-sync-toggle-label");
   syncToggleLabel.title = `Sync scheduled events from ${calendarName}`;
 
@@ -40,6 +40,7 @@ function buildCalendarSyncToggle(entry, calendarTaskSettings) {
 
   const syncToggleText = document.createElement("span");
   syncToggleText.textContent = "Sync";
+  syncToggleText.className = "sr-only";
   syncToggleText.setAttribute("data-test-skedpal", "google-calendar-sync-toggle-text");
 
   syncToggleLabel.appendChild(syncToggle);

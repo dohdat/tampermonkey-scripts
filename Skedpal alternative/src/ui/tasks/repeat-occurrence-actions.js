@@ -4,7 +4,6 @@ import {
   TASK_STATUS_UNSCHEDULED
 } from "../constants.js";
 import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
-import { formatDate } from "../utils.js";
 import { removeCompletedOccurrenceEntries } from "./repeat-complete-history.js";
 import { playTaskCompletionSound } from "../task-completion-sound.js";
 
@@ -24,8 +23,9 @@ function buildRepeatOccurrenceSavePayload(task, completedOccurrences) {
   };
 }
 
-function formatOccurrenceDateLabel(occurrenceIso) {
-  return formatDate(occurrenceIso) || new Date(occurrenceIso).toLocaleDateString();
+function formatCompletionCountLabel(count, action) {
+  const completionCount = Math.max(1, Number(count) || 1);
+  return `${completionCount} completion${completionCount === 1 ? "" : "s"} ${action}`;
 }
 
 function runQueuedRepeatOccurrenceReschedule(requestBackgroundReschedule, loadTasks) {
@@ -95,10 +95,9 @@ export async function handleRepeatOccurrenceCompleteAction({
   await loadTasks();
   closeRepeatCompleteModal();
   scheduleRepeatOccurrenceReschedule(task, requestBackgroundReschedule, loadTasks);
-  const dateLabel = formatOccurrenceDateLabel(occurrenceIso);
   const streak = getRepeatStreak(nextTask, { now: new Date(occurrenceIso) });
   const streakSuffix = streak.shouldDisplay && streak.current > 0 ? ` Streak: ${streak.current}.` : "";
-  showUndoBanner(`Completed "${task.title}" on ${dateLabel}.${streakSuffix}`, async () => {
+  showUndoBanner(`${formatCompletionCountLabel(1, "added")}.${streakSuffix}`, async () => {
     await saveTask(previous);
     await loadTasks();
   });
@@ -131,8 +130,7 @@ export async function handleRepeatOccurrenceRemoveAction({
   await saveTask(buildRepeatOccurrenceSavePayload(task, nextCompletedOccurrences));
   await loadTasks();
   scheduleRepeatOccurrenceReschedule(task, requestBackgroundReschedule, loadTasks);
-  const dateLabel = formatOccurrenceDateLabel(occurrenceIso);
-  showUndoBanner(`Removed latest completion for "${task.title}" on ${dateLabel}.`, async () => {
+  showUndoBanner(`${formatCompletionCountLabel(1, "removed")}.`, async () => {
     await saveTask(previous);
     await loadTasks();
   });

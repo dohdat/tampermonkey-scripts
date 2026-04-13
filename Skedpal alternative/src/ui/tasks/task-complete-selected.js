@@ -14,6 +14,11 @@ function cloneTask(task) {
   return JSON.parse(JSON.stringify(task));
 }
 
+function formatTaskCountLabel(count, action) {
+  const taskCount = Math.max(1, Number(count) || 1);
+  return `${taskCount} task${taskCount === 1 ? "" : "s"} ${action}`;
+}
+
 export function buildSelectedTaskCompletionPlan(taskIds = [], tasks = [], options = {}) {
   const repeatNoneValue = options.repeatNoneValue || TASK_REPEAT_NONE;
   const rootIds = [...new Set(taskIds.filter(Boolean))];
@@ -59,14 +64,8 @@ export function buildSelectedTaskCompletionPlan(taskIds = [], tasks = [], option
   };
 }
 
-function buildCompletionHeadline(plan, tasks = []) {
-  if (plan.eligibleRootIds.length === 1) {
-    const target = tasks.find((task) => task.id === plan.eligibleRootIds[0]);
-    const name = target?.title || "Untitled task";
-    const extra = plan.snapshots.length > 1 ? ` and ${plan.snapshots.length - 1} subtasks` : "";
-    return `Completed "${name}"${extra}.`;
-  }
-  return `Completed ${plan.eligibleRootIds.length} tasks.`;
+function buildCompletionHeadline(plan) {
+  return formatTaskCountLabel(plan.eligibleRootIds.length, "completed");
 }
 
 function buildRepeatSkipMessage(plan) {
@@ -109,7 +108,7 @@ function handleNoEligibleCompletionPlan(plan, tasks, options = {}) {
   return null;
 }
 
-async function applySelectedTaskCompletion(plan, tasks, options = {}) {
+async function applySelectedTaskCompletion(plan, options = {}) {
   const persistTask = options.saveTask || saveTask;
   const reloadTasks = options.loadTasks || loadTasks;
   const undoBanner = options.showUndoBanner || showUndoBanner;
@@ -119,7 +118,7 @@ async function applySelectedTaskCompletion(plan, tasks, options = {}) {
   await Promise.all(plan.updates.map((task) => persistTask(task)));
   void playCompletionSound();
   await reloadTasks();
-  undoBanner(buildCompletionHeadline(plan, tasks), async () => {
+  undoBanner(buildCompletionHeadline(plan), async () => {
     await Promise.all(plan.snapshots.map((task) => persistTask(task)));
     await reloadTasks();
   });
@@ -137,5 +136,5 @@ export async function completeSelectedTasks(options = {}) {
   if (!plan.rootIds.length) {return false;}
   const noEligibleResult = handleNoEligibleCompletionPlan(plan, tasks, options);
   if (noEligibleResult !== null) {return noEligibleResult;}
-  return applySelectedTaskCompletion(plan, tasks, options);
+  return applySelectedTaskCompletion(plan, options);
 }

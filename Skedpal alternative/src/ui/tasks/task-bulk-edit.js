@@ -371,7 +371,7 @@ async function handleBulkEditApplyClick() {
   const { loadTasks } = await import("./tasks-actions.js");
   await loadTasks();
   closeBulkEditBanner();
-  showNotificationBanner(`Updated ${updates.length} task${updates.length === 1 ? "" : "s"}.`, {
+  showNotificationBanner(`${updates.length} task${updates.length === 1 ? "" : "s"} updated`, {
     autoHideMs: 2500
   });
 }

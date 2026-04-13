@@ -147,7 +147,7 @@ describe("task title grammar undo helpers", () => {
     assert.strictEqual(domRefs.notificationMessage.textContent, "Grammar fixed.");
     assert.strictEqual(
       domRefs.notificationBanner.classList.contains("notification-banner--top"),
-      true
+      false
     );
     assert.ok(typeof domRefs.notificationUndoButton.onclick === "function");
 

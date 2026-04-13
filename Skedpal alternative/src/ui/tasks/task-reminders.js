@@ -635,8 +635,7 @@ export async function clearTaskReminders(taskId) {
   const snapshot = JSON.parse(JSON.stringify(task));
   await saveTask({ ...task, reminders: [] });
   await reloadTasks();
-  const name = task.title || "Untitled task";
-  showUndoBanner(`Cleared reminders for "${name}".`, async () => {
+  showUndoBanner("Reminders cleared", async () => {
     await saveTask(snapshot);
     await reloadTasks();
   });

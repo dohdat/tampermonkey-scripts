@@ -158,6 +158,11 @@ function getOccurrenceIsoFromMeta(eventMeta) {
   return occurrenceDate.toISOString();
 }
 
+function formatTaskCountLabel(count, action) {
+  const taskCount = Math.max(1, Number(count) || 1);
+  return `${taskCount} task${taskCount === 1 ? "" : "s"} ${action}`;
+}
+
 export async function completeScheduledTask(eventMeta, options = {}) {
   const { completeBtn = null } = options;
   const task = state.tasksCache.find((candidate) => candidate.id === eventMeta.taskId);
@@ -191,8 +196,7 @@ export async function completeScheduledTask(eventMeta, options = {}) {
   void playTaskCompletionSound();
   await Promise.all(updates.map((item) => saveTask(item)));
   emitTasksUpdated();
-  const name = task.title || "Untitled task";
-  showUndoBanner(`Completed "${name}".`, async () => {
+  showUndoBanner(formatTaskCountLabel(1, "completed"), async () => {
     await Promise.all(snapshots.map((snap) => saveTask(snap)));
     emitTasksUpdated();
   });

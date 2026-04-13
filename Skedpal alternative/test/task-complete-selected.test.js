@@ -97,7 +97,7 @@ describe("task complete selected", () => {
     assert.strictEqual(saved.every((task) => task.completed), true);
     assert.strictEqual(soundCalls, 1);
     assert.strictEqual(loadCalls, 1);
-    assert.strictEqual(notificationMessage, 'Completed "Alpha" and 1 subtasks.');
+    assert.strictEqual(notificationMessage, "1 task completed");
 
     await undoHandler();
 
@@ -125,7 +125,7 @@ describe("task complete selected", () => {
       showNotificationBanner: () => {}
     });
 
-    assert.strictEqual(bannerMessage, "Completed 2 tasks.");
+    assert.strictEqual(bannerMessage, "2 tasks completed");
   });
 
   it("can complete tasks without an injected notification handler", async () => {
@@ -145,6 +145,29 @@ describe("task complete selected", () => {
       });
 
       assert.strictEqual(result, true);
+    } finally {
+      global.window = originalWindow;
+    }
+  });
+
+  it("can show the fallback notification banner when repeating roots are skipped", async () => {
+    const tasks = [
+      { id: "repeat-no-notify-1", title: "Repeat 1", completed: false, repeat: { type: "daily" } },
+      { id: "repeat-no-notify-2", title: "Repeat 2", completed: false, repeat: { type: "weekly" } }
+    ];
+    const originalWindow = global.window;
+    global.window = {
+      ...(originalWindow || {}),
+      setTimeout: () => 0
+    };
+
+    try {
+      const result = await completeSelectedTasks({
+        tasks,
+        rootTaskIds: ["repeat-no-notify-1", "repeat-no-notify-2"]
+      });
+
+      assert.strictEqual(result, false);
     } finally {
       global.window = originalWindow;
     }

@@ -45,6 +45,11 @@ import {
 } from "./task-completion-feedback.js";
 export { handleTaskTitleClick, handleTaskTitleDoubleClick } from "./task-inline-edit.js";
 
+function formatTaskCountLabel(count, action) {
+  const taskCount = Math.max(1, Number(count) || 1);
+  return `${taskCount} task${taskCount === 1 ? "" : "s"} ${action}`;
+}
+
 function runTaskDetailCleanup(taskId) {
   if (!taskId) {return;}
   const cleanup = state.taskDetailCleanup.get(taskId);
@@ -190,10 +195,8 @@ async function handleTaskComplete(completeTaskId, completeBtn = null) {
   }
   await Promise.all(updates.map((t) => saveTask(t)));
   await loadTasks();
-  const name = target.title || "Untitled task";
-  const extra = updates.length > 1 ? ` and ${updates.length - 1} subtasks` : "";
   showUndoBanner(
-    `${completed ? "Completed" : "Marked incomplete"} "${name}"${extra}.`,
+    formatTaskCountLabel(1, completed ? "completed" : "marked incomplete"),
     async () => {
       await Promise.all(snapshots.map((snap) => saveTask(snap)));
       await loadTasks();
@@ -450,9 +453,7 @@ async function deleteTaskWithUndo(taskId) {
   await Promise.all(affected.map((t) => deleteTask(t.id)));
   await loadTasks();
   if (!snapshot.length) {return;}
-  const name = snapshot[0].title || "Untitled task";
-  const extra = snapshot.length > 1 ? ` and ${snapshot.length - 1} subtasks` : "";
-  showUndoBanner(`Deleted "${name}"${extra}.`, async () => {
+  showUndoBanner(formatTaskCountLabel(1, "deleted"), async () => {
     await Promise.all(snapshot.map((t) => saveTask(t)));
     await loadTasks();
   });
@@ -471,10 +472,7 @@ export async function deleteTasksWithUndo(taskIds = []) {
   if (!snapshot.length) {return false;}
   await Promise.all(snapshot.map((task) => deleteTask(task.id)));
   await loadTasks();
-  const headline =
-    rootIds.length === 1
-      ? `Deleted "${snapshot[0]?.title || "Untitled task"}".`
-      : `Deleted ${rootIds.length} tasks.`;
+  const headline = formatTaskCountLabel(rootIds.length, "deleted");
   showUndoBanner(headline, async () => {
     await Promise.all(snapshot.map((task) => saveTask(task)));
     await loadTasks();

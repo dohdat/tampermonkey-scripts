@@ -219,6 +219,7 @@ describe("repeat occurrence actions", () => {
     });
 
     assert.deepStrictEqual(callOrder, ["save", "load", "close", "queue", "undo"]);
+    assert.strictEqual(bannerMessage.startsWith("1 completion added."), true);
     assert.ok(bannerMessage.includes("Streak: 2."));
 
     await undoHandler?.();
@@ -260,6 +261,7 @@ describe("repeat occurrence actions", () => {
       }
     });
 
+    assert.strictEqual(bannerMessage, "1 completion added.");
     assert.strictEqual(bannerMessage.includes("Streak:"), false);
   });
 

@@ -5,6 +5,7 @@ const {
   getActiveViewId,
   resolveCalendarAnchorDate,
   resolveZoomHistoryMode,
+  shouldReplayViewAnimation,
   shouldResetScroll
 } = await import("../src/ui/navigation-helpers.js");
 
@@ -32,6 +33,13 @@ describe("navigation helpers", () => {
   it("identifies when scroll should reset", () => {
     assert.strictEqual(shouldResetScroll("calendar", "tasks"), true);
     assert.strictEqual(shouldResetScroll("tasks", "calendar"), false);
+  });
+
+  it("replays view animation when the target stayed visible across a top-level switch", () => {
+    assert.strictEqual(shouldReplayViewAnimation("tasks", "calendar", true, true), true);
+    assert.strictEqual(shouldReplayViewAnimation("calendar", "tasks", false, true), false);
+    assert.strictEqual(shouldReplayViewAnimation("tasks", "tasks", true, true), false);
+    assert.strictEqual(shouldReplayViewAnimation("tasks", "calendar", true, false), false);
   });
 
   it("resolves anchor dates for split calendar navigation", () => {

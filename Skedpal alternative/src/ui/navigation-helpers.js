@@ -7,6 +7,15 @@ export function shouldResetScroll(previousView, nextView) {
   return previousView === "calendar" && nextView === "tasks";
 }
 
+export function shouldReplayViewAnimation(currentView, nextView, targetWasVisible, targetIsVisible) {
+  return Boolean(
+    currentView &&
+    currentView !== nextView &&
+    targetWasVisible &&
+    targetIsVisible
+  );
+}
+
 export function resolveCalendarAnchorDate(
   calendarAnchorDate,
   resolvedTarget,

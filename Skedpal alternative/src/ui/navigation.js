@@ -21,6 +21,7 @@ import {
   getActiveViewId,
   resolveCalendarAnchorDate,
   resolveZoomHistoryMode,
+  shouldReplayViewAnimation,
   shouldResetScroll
 } from "./navigation-helpers.js";
 
@@ -69,6 +70,21 @@ function applyViewVisibility(views, resolvedTarget, showCalendarSplit) {
     const active = view.id === resolvedTarget || (showCalendarSplit && view.id === "calendar");
     view.classList.toggle("hidden", !active);
   });
+}
+
+function buildViewVisibilityMap(views) {
+  return views.reduce((map, view) => {
+    if (!view?.id) {return map;}
+    map.set(view.id, !view.classList.contains("hidden"));
+    return map;
+  }, new Map());
+}
+
+function replayViewAnimation(view) {
+  if (!view || view.classList.contains("hidden") || !view.style) {return;}
+  view.style.animation = "none";
+  void view.offsetWidth;
+  view.style.animation = "";
 }
 
 function updateNavButtonState(navButtons, resolvedTarget) {
@@ -166,6 +182,7 @@ export function switchView(target, options = {}) {
   setActiveViewShell(resolvedTarget);
   const isCalendarSplit = shouldShowCalendarSplit(resolvedTarget);
   const currentView = getActiveViewId(views);
+  const previousVisibility = buildViewVisibilityMap(views);
   const nextCalendarAnchor = resolveCalendarAnchorDate(
     calendarAnchorDate,
     resolvedTarget,
@@ -174,6 +191,17 @@ export function switchView(target, options = {}) {
   );
   maybeClearZoomFilterForView(resolvedTarget);
   applyViewVisibility(views, resolvedTarget, isCalendarSplit);
+  const targetView = views.find((view) => view.id === resolvedTarget) || null;
+  if (
+    shouldReplayViewAnimation(
+      currentView,
+      resolvedTarget,
+      previousVisibility.get(resolvedTarget),
+      targetView && !targetView.classList.contains("hidden")
+    )
+  ) {
+    replayViewAnimation(targetView);
+  }
   updateNavButtonState(navButtons, resolvedTarget);
   maybeUpdateViewUrl(updateUrl, currentView, resolvedTarget, historyMode);
   updateSplitControls(resolvedTarget, isCalendarSplit);

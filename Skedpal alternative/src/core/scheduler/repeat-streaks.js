@@ -1,4 +1,4 @@
-import { MS_PER_DAY, TASK_REPEAT_NONE } from "../../constants.js";
+import { MS_PER_DAY, MS_PER_HOUR, SIX, TASK_REPEAT_NONE, TWO } from "../../constants.js";
 import { addDays, endOfDay, getLocalDateKey, startOfDay } from "./date-utils.js";
 import {
   buildCompletedOccurrenceStore,
@@ -6,6 +6,9 @@ import {
   isOccurrenceCompleted
 } from "./completion-utils.js";
 import { getOccurrenceEntries } from "./occurrences.js";
+
+const STREAK_AT_RISK_WINDOW_MS = SIX * MS_PER_HOUR;
+const STREAK_LAST_CHANCE_WINDOW_MS = TWO * MS_PER_HOUR;
 
 function isRepeatingTask(task) {
   return Boolean(task?.repeat && task.repeat.type !== TASK_REPEAT_NONE);
@@ -50,6 +53,53 @@ function getHistoricalCycleEntries(task, now) {
     .sort((a, b) => a.cycleStart.getTime() - b.cycleStart.getTime());
 }
 
+function buildIdleStreak() {
+  return {
+    current: 0,
+    best: 0,
+    dueAt: null,
+    hasOpenCycle: false,
+    isAtRisk: false,
+    isLastChance: false,
+    status: "idle"
+  };
+}
+
+function getStreakUrgency(current, dueAt, hasOpenCycle, now) {
+  if (
+    current <= 0 ||
+    !hasOpenCycle ||
+    !(dueAt instanceof Date) ||
+    Number.isNaN(dueAt.getTime())
+  ) {
+    return {
+      isAtRisk: false,
+      isLastChance: false,
+      status: "active"
+    };
+  }
+  const msUntilDue = dueAt.getTime() - now.getTime();
+  if (msUntilDue <= STREAK_LAST_CHANCE_WINDOW_MS) {
+    return {
+      isAtRisk: true,
+      isLastChance: true,
+      status: "last-chance"
+    };
+  }
+  if (msUntilDue <= STREAK_AT_RISK_WINDOW_MS) {
+    return {
+      isAtRisk: true,
+      isLastChance: false,
+      status: "at-risk"
+    };
+  }
+  return {
+    isAtRisk: false,
+    isLastChance: false,
+    status: "active"
+  };
+}
+
 function buildDailyCompletionStreak(task, now) {
   const store = buildCompletedOccurrenceStore(task?.completedOccurrences);
   const uniqueDays = Array.from(
@@ -60,14 +110,7 @@ function buildDailyCompletionStreak(task, now) {
     )
   ).sort();
   if (!uniqueDays.length) {
-    return {
-      current: 0,
-      best: 0,
-      dueAt: null,
-      hasOpenCycle: false,
-      isAtRisk: false,
-      status: "idle"
-    };
+    return buildIdleStreak();
   }
   const interval = Math.max(1, Number(task?.repeat?.interval) || 1);
   let best = 0;
@@ -89,17 +132,18 @@ function buildDailyCompletionStreak(task, now) {
   const dueAt = lastCompletedDay ? endOfDay(addDays(lastCompletedDay, interval)) : null;
   const hasOpenCycle = Boolean(dueAt && startOfDay(now) <= dueAt);
   const current = hasOpenCycle ? currentRun : 0;
-  const isAtRisk = Boolean(current > 0 && dueAt && getLocalDateKey(dueAt) === getLocalDateKey(now));
+  const urgency = getStreakUrgency(current, dueAt, hasOpenCycle, now);
   let status = "broken";
   if (current > 0) {
-    status = isAtRisk ? "at-risk" : "active";
+    status = urgency.status;
   }
   return {
     current,
     best,
     dueAt,
     hasOpenCycle,
-    isAtRisk,
+    isAtRisk: urgency.isAtRisk,
+    isLastChance: urgency.isLastChance,
     status
   };
 }
@@ -131,11 +175,13 @@ function buildScheduledRepeatStreak(task, now) {
   });
 
   let status = "idle";
+  let isAtRisk = false;
+  let isLastChance = false;
   if (current > 0) {
-    status =
-      hasOpenCycle && dueAt && getLocalDateKey(dueAt) === getLocalDateKey(now)
-        ? "at-risk"
-        : "active";
+    const urgency = getStreakUrgency(current, dueAt, hasOpenCycle, now);
+    status = urgency.status;
+    isAtRisk = urgency.isAtRisk;
+    isLastChance = urgency.isLastChance;
   } else if (best > 0) {
     status = "broken";
   }
@@ -145,7 +191,8 @@ function buildScheduledRepeatStreak(task, now) {
     best,
     dueAt,
     hasOpenCycle,
-    isAtRisk: status === "at-risk",
+    isAtRisk,
+    isLastChance,
     status
   };
 }
@@ -153,12 +200,7 @@ function buildScheduledRepeatStreak(task, now) {
 export function getRepeatStreak(task, options = {}) {
   if (!isRepeatingTask(task) || !isStreakEnabled(task)) {
     return {
-      current: 0,
-      best: 0,
-      dueAt: null,
-      hasOpenCycle: false,
-      isAtRisk: false,
-      status: "idle",
+      ...buildIdleStreak(),
       shouldDisplay: false
     };
   }

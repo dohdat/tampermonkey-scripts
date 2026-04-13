@@ -78,11 +78,28 @@ describe("task card summary", () => {
     });
   });
 
-  it("builds streak badges for due-soon and steady streaks", () => {
+  it("builds streak badges for at-risk, last-chance, and steady streaks", () => {
+    const atRisk = buildRepeatStreakBadge({
+      current: 4,
+      shouldDisplay: true,
+      isAtRisk: true,
+      isLastChance: false,
+      hasOpenCycle: true,
+      dueAt: "2026-04-15T23:59:59.999Z"
+    });
+    const lastChance = buildRepeatStreakBadge({
+      current: 5,
+      shouldDisplay: true,
+      isAtRisk: true,
+      isLastChance: true,
+      hasOpenCycle: true,
+      dueAt: "2026-04-15T23:59:59.999Z"
+    });
     const dueSoon = buildRepeatStreakBadge({
       current: 4,
       shouldDisplay: true,
       isAtRisk: false,
+      isLastChance: false,
       hasOpenCycle: true,
       dueAt: "2026-04-15T23:59:59.999Z"
     });
@@ -90,10 +107,15 @@ describe("task card summary", () => {
       current: 7,
       shouldDisplay: true,
       isAtRisk: false,
+      isLastChance: false,
       hasOpenCycle: false,
       dueAt: null
     });
 
+    assert.ok(atRisk);
+    assert.ok(atRisk.title.includes("At risk"));
+    assert.ok(lastChance);
+    assert.ok(lastChance.title.includes("Last chance"));
     assert.ok(dueSoon);
     assert.ok(dueSoon.title.includes("Due"));
     assert.ok(steady);

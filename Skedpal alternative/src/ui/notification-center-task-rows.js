@@ -3,6 +3,7 @@ import {
   TASK_STATUS_UNSCHEDULED,
   deferIconSvg
 } from "./constants.js";
+import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { state } from "./state/page-state.js";
 import { getMissedTaskRows } from "./report.js";
 import { renderTaskCard } from "./tasks/task-card.js";
@@ -13,6 +14,14 @@ function formatMissedTaskMessage(row) {
     return `Missed ${row.missedLastRun} of ${row.expectedCount}`;
   }
   return `Missed ${row.missedCount}`;
+}
+
+function shouldIncludeMissedTaskRow(row) {
+  if (!row) {return false;}
+  if (row.expectedCount > 0) {
+    return Number(row.missedLastRun) > 0;
+  }
+  return Number(row.missedCount) > 0;
 }
 
 function getSectionLabel(sectionId, settings = state.settingsCache) {
@@ -42,6 +51,10 @@ function toText(value, fallback = "") {
 
 function getReminderSummaryText(overdueCount) {
   return `${overdueCount} overdue reminder${overdueCount === 1 ? "" : "s"}`;
+}
+
+function getStreakSummaryText(streak) {
+  return streak?.isLastChance ? "Last chance" : "At risk";
 }
 
 export function buildNotificationTaskRowContext(rows) {
@@ -142,10 +155,41 @@ function buildReminderNotificationRow(task, overdueCount, earliestTime) {
   };
 }
 
-export function getNotificationTaskRows(tasks = state.tasksCache) {
+function appendNotificationSummary(existing, summaryText) {
+  if (!existing || !summaryText) {return;}
+  const summaries = Array.isArray(existing.notificationSummaryTexts)
+    ? existing.notificationSummaryTexts
+    : [];
+  if (summaries.includes(summaryText)) {return;}
+  existing.notificationSummaryTexts = [...summaries, summaryText];
+}
+
+function setEarlierNotificationCreatedAt(existing, createdAt) {
+  if (!existing || !createdAt) {return;}
+  const nextTime = Date.parse(createdAt);
+  const currentTime = Date.parse(existing.notificationCreatedAt || "");
+  if (!Number.isFinite(nextTime)) {return;}
+  if (!Number.isFinite(currentTime) || nextTime < currentTime) {
+    existing.notificationCreatedAt = createdAt;
+  }
+}
+
+export function getAtRiskStreakCount(tasks = state.tasksCache, options = {}) {
+  const now = options.now instanceof Date ? options.now : new Date(options.now || Date.now());
+  return (tasks || []).reduce((count, task) => {
+    if (task?.completed) {return count;}
+    const streak = getRepeatStreak(task, { now });
+    return streak.isAtRisk ? count + 1 : count;
+  }, 0);
+}
+
+export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) {
   const rows = [];
   const rowsById = new Map();
+  const now = options.now instanceof Date ? options.now : new Date(options.now || Date.now());
+  const nowTime = now.getTime();
   getMissedTaskRows(tasks, state.settingsCache).forEach((row) => {
+    if (!shouldIncludeMissedTaskRow(row)) {return;}
     const entry = {
       ...row,
       notificationSummaryTexts: [formatMissedTaskMessage(row)],
@@ -154,7 +198,6 @@ export function getNotificationTaskRows(tasks = state.tasksCache) {
     rows.push(entry);
     rowsById.set(entry.id, entry);
   });
-  const nowTime = Date.now();
   (tasks || []).forEach((task) => {
     if (task?.completed) {return;}
     const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
@@ -170,15 +213,38 @@ export function getNotificationTaskRows(tasks = state.tasksCache) {
     if (overdueCount <= 0) {return;}
     const existing = rowsById.get(task?.id || "");
     if (existing) {
-      existing.notificationSummaryTexts = [
-        ...(existing.notificationSummaryTexts || []),
-        getReminderSummaryText(overdueCount)
-      ];
+      appendNotificationSummary(existing, getReminderSummaryText(overdueCount));
+      setEarlierNotificationCreatedAt(
+        existing,
+        Number.isFinite(earliestTime) ? new Date(earliestTime).toISOString() : ""
+      );
       return;
     }
     const reminderRow = buildReminderNotificationRow(task, overdueCount, earliestTime);
     rows.push(reminderRow);
     rowsById.set(reminderRow.id, reminderRow);
+  });
+  (tasks || []).forEach((task) => {
+    if (task?.completed) {return;}
+    const streak = getRepeatStreak(task, { now });
+    if (!streak.isAtRisk) {return;}
+    const summaryText = getStreakSummaryText(streak);
+    const createdAt = streak.dueAt instanceof Date ? streak.dueAt.toISOString() : "";
+    const existing = rowsById.get(task?.id || "");
+    if (existing) {
+      appendNotificationSummary(existing, summaryText);
+      setEarlierNotificationCreatedAt(existing, createdAt);
+      return;
+    }
+    const streakRow = {
+      ...buildReminderNotificationRow(task, 0, Number.NaN),
+      notificationSummaryTexts: [summaryText],
+      notificationCreatedAt: createdAt
+    };
+    rows.push(streakRow);
+    if (task?.id) {
+      rowsById.set(task.id, streakRow);
+    }
   });
   return rows;
 }

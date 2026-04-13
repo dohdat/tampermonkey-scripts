@@ -72,6 +72,14 @@ function findByTestId(root, testId) {
   return matches;
 }
 
+function toLocalDateKey(date) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0")
+  ].join("-");
+}
+
 function installDomStubs() {
   global.document = {
     createElement: (tagName) => new FakeElement(tagName),
@@ -91,6 +99,7 @@ installDomStubs();
 const {
   buildNotificationCenterTaskRow,
   buildNotificationTaskRowContext,
+  getAtRiskStreakCount,
   getNotificationTaskRows
 } = await import("../src/ui/notification-center-task-rows.js");
 const { state } = await import("../src/ui/state/page-state.js");
@@ -178,5 +187,105 @@ describe("notification center task rows", () => {
     assert.strictEqual(reminderOnlyRow.status, "unscheduled");
     assert.strictEqual(reminderOnlyRow.sectionLabel, "No section");
     assert.strictEqual(reminderOnlyRow.subsectionLabel, "No subsection");
+  });
+
+  it("adds and merges at-risk streak summaries for streak-enabled repeat tasks", () => {
+    const now = new Date(2026, 3, 12, 19, 0, 0);
+    const yesterday = new Date(2026, 3, 11, 9, 0, 0);
+    const pastReminder = new Date(now.getTime() - 3600000).toISOString();
+    const rows = getNotificationTaskRows([
+      {
+        id: "streak-task",
+        title: "Daily check-in",
+        scheduleStatus: "unscheduled",
+        priority: 1,
+        durationMin: 20,
+        timeMapIds: [],
+        section: "sec-1",
+        subsection: "sub-1",
+        streakEnabled: true,
+        repeatAnchor: yesterday.toISOString(),
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        completedOccurrences: [toLocalDateKey(yesterday)],
+        reminders: [{ remindAt: pastReminder, dismissedAt: "" }]
+      }
+    ], { now });
+
+    assert.strictEqual(rows.length, 1);
+    assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
+      "1 overdue reminder",
+      "At risk"
+    ]);
+  });
+
+  it("skips missed notification rows when the missed count is zero", () => {
+    const rows = getNotificationTaskRows([
+      {
+        id: "expected-only",
+        title: "Expected only",
+        scheduleStatus: "unscheduled",
+        missedCount: 0,
+        expectedCount: 0,
+        missedLastRun: 0,
+        priority: 1,
+        durationMin: 20,
+        timeMapIds: [],
+        repeat: { type: "none" }
+      }
+    ]);
+
+    assert.strictEqual(rows.length, 0);
+  });
+
+  it("counts only open at-risk streak tasks", () => {
+    const now = new Date(2026, 3, 12, 19, 0, 0);
+    const yesterday = new Date(2026, 3, 11, 9, 0, 0);
+    const twoDaysAgo = new Date(2026, 3, 10, 9, 0, 0);
+
+    const count = getAtRiskStreakCount([
+      {
+        id: "at-risk",
+        streakEnabled: true,
+        repeatAnchor: yesterday.toISOString(),
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        completedOccurrences: ["2026-04-11"]
+      },
+      {
+        id: "broken",
+        streakEnabled: true,
+        repeatAnchor: twoDaysAgo.toISOString(),
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        completedOccurrences: ["2026-04-10"]
+      },
+      {
+        id: "done",
+        completed: true,
+        streakEnabled: true,
+        repeatAnchor: yesterday.toISOString(),
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        completedOccurrences: ["2026-04-11"]
+      }
+    ], { now });
+
+    assert.strictEqual(count, 1);
+  });
+
+  it("builds fallback last-chance streak rows without task ids", () => {
+    const now = new Date(2026, 3, 12, 22, 30, 0);
+    const yesterday = new Date(2026, 3, 11, 9, 0, 0);
+
+    const rows = getNotificationTaskRows([
+      {
+        streakEnabled: true,
+        repeatAnchor: yesterday.toISOString(),
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        completedOccurrences: [toLocalDateKey(yesterday)]
+      }
+    ], { now: now.toISOString() });
+
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].title, "Untitled task");
+    assert.strictEqual(rows[0].status, "unscheduled");
+    assert.deepStrictEqual(rows[0].notificationSummaryTexts, ["Last chance"]);
   });
 });

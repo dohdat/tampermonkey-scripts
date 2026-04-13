@@ -106,8 +106,11 @@ export function buildTaskSummaryRow(task, options = {}) {
 
 function buildRepeatStreakTitle(streak) {
   if (!streak?.current) {return "";}
+  if (streak.isLastChance) {
+    return `Streak ${streak.current}. Last chance.`;
+  }
   if (streak.isAtRisk) {
-    return `Streak ${streak.current}. Complete today to keep it alive.`;
+    return `Streak ${streak.current}. At risk.`;
   }
   if (streak.hasOpenCycle && streak.dueAt) {
     return `Streak ${streak.current}. Due ${new Date(streak.dueAt).toLocaleDateString()}.`;
@@ -122,9 +125,12 @@ export function buildRepeatStreakBadge(streak) {
     "inline-flex items-center gap-1 rounded-full border px-2 py-1 text-xs font-semibold";
   badge.setAttribute("data-test-skedpal", "task-repeat-streak");
   badge.title = buildRepeatStreakTitle(streak);
-  badge.style.borderColor = streak.isAtRisk ? themeColors.red400 : themeColors.amber400;
-  badge.style.color = streak.isAtRisk ? themeColors.red400 : themeColors.amber400;
-  badge.style.backgroundColor = streak.isAtRisk ? `${themeColors.red400}1a` : `${themeColors.amber400}1a`;
+  const accentColor = streak.isLastChance
+    ? themeColors.red400
+    : themeColors.amber400;
+  badge.style.borderColor = accentColor;
+  badge.style.color = accentColor;
+  badge.style.backgroundColor = `${accentColor}1a`;
 
   const icon = document.createElement("span");
   icon.setAttribute("data-test-skedpal", "task-repeat-streak-icon");

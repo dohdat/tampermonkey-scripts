@@ -3,6 +3,7 @@ import { state } from "./state/page-state.js";
 import {
   buildNotificationCenterTaskRow,
   buildNotificationTaskRowContext,
+  getAtRiskStreakCount,
   getNotificationTaskRows
 } from "./notification-center-task-rows.js";
 
@@ -168,7 +169,7 @@ function getOverdueReminderEntries(tasks = state.tasksCache) {
 }
 
 function getNotificationIssueCount() {
-  return getMissedTaskEntries().length + getOverdueReminderCount();
+  return getMissedTaskEntries().length + getOverdueReminderCount() + getAtRiskStreakCount();
 }
 
 function getNotificationCenterItems() {

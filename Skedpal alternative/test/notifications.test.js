@@ -111,6 +111,14 @@ function findByTestId(root, testId) {
   return matches;
 }
 
+function toLocalDateKey(date) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0")
+  ].join("-");
+}
+
 function installDomStubs() {
   global.document = {
     createElement: (tagName) => new FakeElement(tagName),
@@ -506,6 +514,43 @@ describe("notifications", () => {
     assert.strictEqual(cards[0].dataset.taskId, "missed-1");
     assert.strictEqual(summaries[0].textContent, "Missed 3");
     assert.strictEqual(badge.textContent, "1");
+  });
+
+  it("renders at-risk streak tasks in notifications and counts them on the bell", () => {
+    const content = elements.get("notification-center-content");
+    const badge = elements.get("notification-toggle-badge");
+    const now = new Date(2026, 3, 12, 19, 0, 0);
+    const originalDateNow = Date.now;
+    const yesterday = new Date(2026, 3, 11, 9, 0, 0);
+
+    try {
+      Date.now = () => now.getTime();
+      state.settingsCache = { sections: [], subsections: {}, schedulingHorizonDays: 14 };
+      state.tasksCache = [
+        {
+          id: "streak-1",
+          title: "Workout",
+          scheduleStatus: "unscheduled",
+          priority: 1,
+          durationMin: 30,
+          timeMapIds: [],
+          streakEnabled: true,
+          repeatAnchor: yesterday.toISOString(),
+          repeat: { type: "custom", unit: "day", interval: 1 },
+          completedOccurrences: [toLocalDateKey(yesterday)]
+        }
+      ];
+
+      openNotificationCenter({ tab: "notifications" });
+      const cards = findByTestId(content, "task-card");
+      const summaries = findByTestId(content, "notification-center-task-summary-text-0");
+      assert.strictEqual(cards.length, 1);
+      assert.strictEqual(cards[0].dataset.taskId, "streak-1");
+      assert.strictEqual(summaries[0].textContent, "At risk");
+      assert.strictEqual(badge.textContent, "1");
+    } finally {
+      Date.now = originalDateNow;
+    }
   });
 
   it("supports notification center fallback DOM helpers", () => {

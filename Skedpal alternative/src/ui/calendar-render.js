@@ -323,8 +323,11 @@ function buildResizeHandle() {
 
 function buildCalendarEventTrackTitle(streak) {
   if (!streak?.current) {return "";}
+  if (streak.isLastChance) {
+    return `Current ${streak.current}. Last chance.`;
+  }
   if (streak.isAtRisk) {
-    return `Current ${streak.current}. Complete today to keep it going.`;
+    return `Current ${streak.current}. At risk.`;
   }
   if (streak.hasOpenCycle && streak.dueAt) {
     return `Current ${streak.current}. Due ${new Date(streak.dueAt).toLocaleDateString()}.`;
@@ -345,7 +348,7 @@ function buildCalendarEventTrack(streak) {
   badge.style.fontSize = "11px";
   badge.style.fontWeight = "600";
   badge.style.lineHeight = "1";
-  badge.style.color = streak.isAtRisk ? themeColors.red400 : themeColors.amber400;
+  badge.style.color = streak.isLastChance ? themeColors.red400 : themeColors.amber400;
 
   const icon = document.createElement("span");
   icon.setAttribute("data-test-skedpal", "calendar-event-streak-icon");

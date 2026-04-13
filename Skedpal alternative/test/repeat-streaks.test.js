@@ -22,23 +22,42 @@ describe("repeat streaks", () => {
     );
   });
 
-  it("tracks an active daily streak and marks it at risk on the due day", () => {
+  it("tracks an active daily streak and marks it at risk in the last 6 hours", () => {
     const streak = getRepeatStreak(
       {
         id: "daily",
         streakEnabled: true,
-        repeatAnchor: "2026-04-10T08:00:00.000Z",
+        repeatAnchor: new Date(2026, 3, 10, 8, 0, 0),
         repeat: { type: "custom", unit: "day", interval: 1 },
         completedOccurrences: ["2026-04-10", "2026-04-11"]
       },
-      { now: new Date("2026-04-12T09:00:00.000Z") }
+      { now: new Date(2026, 3, 12, 19, 0, 0) }
     );
 
     assert.strictEqual(streak.current, 2);
     assert.strictEqual(streak.best, 2);
     assert.strictEqual(streak.status, "at-risk");
     assert.strictEqual(streak.isAtRisk, true);
+    assert.strictEqual(streak.isLastChance, false);
     assert.strictEqual(streak.shouldDisplay, true);
+  });
+
+  it("marks an active streak as last chance in the final 2 hours", () => {
+    const streak = getRepeatStreak(
+      {
+        id: "daily-last-chance",
+        streakEnabled: true,
+        repeatAnchor: new Date(2026, 3, 11, 8, 0, 0),
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        completedOccurrences: ["2026-04-11"]
+      },
+      { now: new Date(2026, 3, 12, 22, 30, 0) }
+    );
+
+    assert.strictEqual(streak.current, 1);
+    assert.strictEqual(streak.status, "last-chance");
+    assert.strictEqual(streak.isAtRisk, true);
+    assert.strictEqual(streak.isLastChance, true);
   });
 
   it("resets a scheduled streak after a missed closed cycle", () => {

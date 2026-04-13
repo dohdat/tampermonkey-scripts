@@ -184,8 +184,10 @@ function appendRepeatDetailItem(meta, task, repeatSummary, cleanupFns, disableIn
 function formatStreakValue(streak) {
   if (!streak) {return "No streak yet";}
   const segments = [`Current ${streak.current}`, `Best ${Math.max(streak.best, streak.current)}`];
-  if (streak.isAtRisk) {
-    segments.push("Due today");
+  if (streak.isLastChance) {
+    segments.push("Last chance");
+  } else if (streak.isAtRisk) {
+    segments.push("At risk");
   } else if (streak.hasOpenCycle && streak.dueAt) {
     segments.push(`Due ${new Date(streak.dueAt).toLocaleDateString()}`);
   } else if (streak.best > 0 && streak.current === 0) {

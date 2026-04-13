@@ -1197,6 +1197,33 @@ describe("sections ui", () => {
     assert.strictEqual(subsectionList.classList.contains("hidden"), false);
   });
 
+  it("renders larger favorite disclosure icons", () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
+    ];
+    state.settingsCache.subsections = {
+      s1: [
+        { id: "sub1", name: "Deep", favorite: true, favoriteOrder: 2 },
+        { id: "sub2", name: "Nested", parentId: "sub1", favorite: true, favoriteOrder: 3 }
+      ]
+    };
+    state.tasksCache = [
+      createScheduledTask({ id: "t1", section: "s1", subsection: "sub1" }),
+      createScheduledTask({ id: "t2", section: "s1", subsection: "sub2" })
+    ];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    const groupToggle = findByTestAttr(sidebar, "sidebar-fav-group-toggle");
+    const subsectionToggle = findByDataset(sidebar, "subsectionId", "sub1");
+
+    assert.ok(groupToggle.innerHTML.includes('width="18"'));
+    assert.ok(groupToggle.innerHTML.includes('height="18"'));
+    assert.ok(subsectionToggle.innerHTML.includes('width="16"'));
+    assert.ok(subsectionToggle.innerHTML.includes('height="16"'));
+  });
+
   it("animates favorite disclosure when measurable content heights are available", async () => {
     state.settingsCache.sections = [
       { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }

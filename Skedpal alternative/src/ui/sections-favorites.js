@@ -388,7 +388,7 @@ function buildFavoriteButton(item, options = {}) {
     ? `
       <span class="sidebar-fav-sub-toggle" data-test-skedpal="sidebar-fav-sub-toggle" data-fav-sub-toggle="${item.subsectionId}">
         <span class="sidebar-fav-sub-chevron" aria-hidden="true">
-          <svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6">
             <path d="m6 8 4 4 4-4" stroke-linecap="round" stroke-linejoin="round"></path>
           </svg>
         </span>
@@ -483,7 +483,7 @@ function buildFavoriteGroup(group, expanded, expandedSubsections) {
       <span class="sidebar-fav-group-chevron" data-test-skedpal="sidebar-fav-group-chevron" data-fav-toggle="${
         group.sectionId
       }" aria-hidden="true">
-        <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
           <path d="m6 8 4 4 4-4" stroke-linecap="round" stroke-linejoin="round"></path>
         </svg>
       </span>

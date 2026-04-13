@@ -27,6 +27,10 @@ describe("animation styles", () => {
     assert.ok(css.includes(".sidebar-fav-group-list,.sidebar-fav-sub-list{"));
     assert.ok(css.includes("transition:max-height var(--motion-fast) ease,opacity var(--motion-fast) ease,transform var(--motion-fast) ease"));
     assert.ok(css.includes(".sidebar-fav-group-list[data-collapsed=\"true\"],.sidebar-fav-sub-list[data-collapsed=\"true\"]{opacity:0;transform:translateY(-4px)}"));
+    assert.ok(css.includes(".sidebar-fav-group-chevron{display:flex;align-items:center;justify-content:center;flex:0 0 var(--size-20px);width:var(--size-20px);height:var(--size-20px);color:var(--color-slate-300);opacity:0;transition:transform var(--motion-fast) ease,opacity var(--motion-fast) ease,color var(--motion-fast) ease}"));
+    assert.ok(css.includes(".sidebar-fav-group-header:hover .sidebar-fav-group-chevron,.sidebar-fav-group-header:focus-visible .sidebar-fav-group-chevron{color:var(--color-slate-100);opacity:1}"));
+    assert.ok(css.includes(".sidebar-fav-sub-toggle{display:flex;align-items:center;justify-content:center;flex:0 0 var(--size-20px);width:var(--size-20px);height:var(--size-20px);color:var(--color-slate-300);opacity:0;transition:opacity var(--motion-fast) ease,color var(--motion-fast) ease}"));
+    assert.ok(css.includes(".sidebar-fav-item:hover .sidebar-fav-sub-toggle,.sidebar-fav-item:focus-visible .sidebar-fav-sub-toggle{color:var(--color-slate-100);opacity:1}"));
   });
 
   it("disables the added UI animations when reduced motion is requested", () => {

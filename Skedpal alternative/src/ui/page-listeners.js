@@ -48,6 +48,7 @@ import {
 } from "./notification-center-listeners.js";
 import { closeTaskOrganizationModal, handleTaskOrganizationModalClick } from "./settings-task-organization.js";
 import { registerTaskCompletionSoundPriming } from "./task-completion-sound.js";
+import { initTooltipController } from "./tooltip.js";
 
 const {
   timeMapFormWrap,
@@ -321,6 +322,7 @@ export function registerEventListeners() {
     registerListHandlers(),
     registerSubsectionHandlers(),
     registerModalHandlers(),
+    initTooltipController(),
     registerKeyboardHandlers(),
     registerCustomEventHandlers(),
     registerRepeatEventHandlers(),

@@ -46,8 +46,18 @@ body.modal-open{overflow:hidden}
 @keyframes taskCompleteRipple{0%{opacity:.55;transform:translate(-50%,-50%) scale(.38)}72%{opacity:.18;transform:translate(-50%,-50%) scale(1.55)}100%{opacity:0;transform:translate(-50%,-50%) scale(2.15)}}
 @keyframes notificationCenterIn{0%{opacity:0;transform:translateX(64%) translateY(-8px) scale(.985)}100%{opacity:1;transform:translateX(64%) translateY(0) scale(1)}}
 @keyframes appViewIn{0%{opacity:0;transform:translateY(12px) scale(.994)}100%{opacity:1;transform:translateY(0) scale(1)}}
+.ui-tooltip{position:fixed;left:0;top:0;z-index:var(--z-tooltip);max-width:min(240px,calc(100vw - var(--space-2)));padding:var(--space-0-45) var(--space-0-65);border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.18);border-radius:var(--size-12px);background:linear-gradient(180deg,rgba(var(--color-slate-800-rgb),.98),rgba(var(--color-slate-980-rgb),.98));color:var(--color-slate-100);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);letter-spacing:var(--letter-spacing-tight);line-height:1.25;box-shadow:var(--shadow-tooltip);opacity:0;visibility:hidden;pointer-events:none;backdrop-filter:blur(var(--blur-calendar));-webkit-backdrop-filter:blur(var(--blur-calendar));transform:translate3d(0,6px,0) scale(.96);transform-origin:center top;transition:opacity var(--motion-medium) cubic-bezier(.2,.9,.2,1),transform var(--motion-medium) cubic-bezier(.2,.9,.2,1),visibility 0s linear var(--motion-medium)}
+.ui-tooltip--visible{opacity:1;visibility:visible;transition-delay:0s}
+.ui-tooltip[data-placement="top"]{transform:translate3d(0,6px,0) scale(.96);transform-origin:center bottom}
+.ui-tooltip[data-placement="bottom"]{transform:translate3d(0,-6px,0) scale(.96);transform-origin:center top}
+.ui-tooltip[data-placement="top"].ui-tooltip--visible,.ui-tooltip[data-placement="bottom"].ui-tooltip--visible{transform:translate3d(0,0,0) scale(1)}
+.ui-tooltip__label{position:relative;z-index:1;overflow-wrap:anywhere}
+.ui-tooltip__arrow{position:absolute;left:var(--skedpal-tooltip-arrow-left,50%);width:var(--size-10px);height:var(--size-10px);border-radius:var(--size-2px);border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.18);background:rgba(var(--color-slate-980-rgb),.98);transform:translateX(-50%) rotate(45deg)}
+.ui-tooltip[data-placement="top"] .ui-tooltip__arrow{bottom:calc(var(--size-6px) * -1);border-top-color:transparent;border-left-color:transparent}
+.ui-tooltip[data-placement="bottom"] .ui-tooltip__arrow{top:calc(var(--size-6px) * -1);border-right-color:transparent;border-bottom-color:transparent}
 @media (prefers-reduced-motion: reduce){
   :root{--motion-fast:0s;--motion-base:0s;--motion-ui:0s;--motion-medium:0s;--motion-slow:0s}
+  .ui-tooltip,
   .task-modal,
   .task-modal .task-modal__panel,
   .calendar-event-modal__panel,

@@ -246,6 +246,7 @@ export const themeVars = {
   "--shadow-now-dot": "0 0 10px rgba(var(--color-red-400-rgb), .6)",
   "--shadow-float": "0 6px 12px rgba(var(--color-slate-800-rgb), .45)",
   "--shadow-float-lg": "0 16px 24px rgba(var(--color-slate-800-rgb), .6)",
+  "--shadow-tooltip": "0 18px 30px rgba(var(--color-black-rgb), .38),0 0 0 1px rgba(var(--color-slate-400-rgb), .08)",
   "--motion-fast": ".14s",
   "--motion-base": ".15s",
   "--motion-ui": ".16s",
@@ -256,7 +257,8 @@ export const themeVars = {
   "--z-modal": "40",
   "--z-toolbar": "5",
   "--z-drag": "6",
-  "--z-banner": "50"
+  "--z-banner": "50",
+  "--z-tooltip": "60"
 };
 
 export function applyTheme(target = typeof document !== "undefined" ? document.documentElement : null) {

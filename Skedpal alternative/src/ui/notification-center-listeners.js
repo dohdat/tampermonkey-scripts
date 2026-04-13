@@ -8,6 +8,25 @@ import {
 import { handleReportDelayClick } from "./report-delay.js";
 import { state } from "./state/page-state.js";
 
+const NOTIFICATION_CLOSE_DATASET_KEYS = [
+  "zoomSection",
+  "zoomSubsection",
+  "zoomTask",
+  "viewCalendarTask",
+  "addSection",
+  "addSubsection",
+  "toggleSubsection",
+  "addChildSubsection",
+  "editSection",
+  "editSubsection",
+  "reviewSectionOrganization",
+  "reviewSubsectionOrganization",
+  "edit",
+  "bulkEdit",
+  "remindTask",
+  "addSubtask"
+];
+
 function closeNotificationTaskMenus(root, exceptTaskId = "") {
   const menus = root?.querySelectorAll?.("[data-task-menu]") || [];
   menus.forEach((menu) => {
@@ -62,6 +81,23 @@ function handleNotificationTaskZoom(event) {
   return true;
 }
 
+export function shouldCloseNotificationCenterForButton(button) {
+  const dataset = button?.dataset || {};
+  return NOTIFICATION_CLOSE_DATASET_KEYS.some((key) => dataset[key] !== undefined);
+}
+
+export async function dispatchNotificationCenterTaskButtonClick(
+  event,
+  button,
+  handleTaskClick
+) {
+  if (shouldCloseNotificationCenterForButton(button)) {
+    closeNotificationCenter();
+  }
+  await handleTaskClick(event, { switchView: false });
+  syncNotificationToggleState();
+}
+
 export function handleNotificationToggleClick() {
   if (isNotificationCenterOpen()) {
     closeNotificationCenter();
@@ -91,12 +127,12 @@ export async function handleNotificationCenterClick(event) {
   const button = event.target?.closest?.("button");
   if (!button) {return;}
   const { handleTaskListClick } = await import("./tasks/task-list-actions.js");
-  await handleTaskListClick(event, { switchView: false });
-  syncNotificationToggleState();
+  await dispatchNotificationCenterTaskButtonClick(event, button, handleTaskListClick);
 }
 
 export function handleNotificationCenterDoubleClick(event) {
   if (handleNotificationTaskZoom(event)) {
+    closeNotificationCenter();
     syncNotificationToggleState();
   }
 }

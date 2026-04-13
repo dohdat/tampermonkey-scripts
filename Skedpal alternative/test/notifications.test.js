@@ -233,6 +233,12 @@ describe("notifications", () => {
     assert.strictEqual(banner.classList.contains("notification-banner--top"), false);
   });
 
+  it("can skip activity tracking for undo banners", () => {
+    showUndoBanner("Grammar fixed.", () => {}, { trackActivity: false });
+
+    assert.deepStrictEqual(state.notificationActivityItems, []);
+  });
+
   it("closes the undo banner when the close button is clicked", () => {
     showUndoBanner("Saved!", () => {});
     const banner = elements.get("notification-banner");
@@ -278,10 +284,12 @@ describe("notifications", () => {
     syncNotificationToggleState();
     assert.strictEqual(button.attributes["aria-pressed"], "false");
     assert.strictEqual(badge.classList.contains("hidden"), true);
+    assert.strictEqual(button.classList.contains("bg-lime-400/10"), false);
 
     showNotificationBanner("Saved");
     assert.strictEqual(button.attributes["aria-pressed"], "true");
     assert.strictEqual(badge.classList.contains("hidden"), true);
+    assert.strictEqual(button.classList.contains("bg-lime-400/10"), false);
 
     hideNotificationBanner();
     state.reminderBannerCount = 2;
@@ -289,6 +297,11 @@ describe("notifications", () => {
     assert.strictEqual(button.attributes["aria-pressed"], "true");
     assert.strictEqual(badge.classList.contains("hidden"), false);
     assert.strictEqual(badge.textContent, "2");
+    assert.strictEqual(button.classList.contains("bg-lime-400/10"), false);
+
+    state.notificationCenterOpen = true;
+    syncNotificationToggleState();
+    assert.strictEqual(button.classList.contains("bg-lime-400/10"), true);
   });
 
   it("reopens the latest stored notification", () => {

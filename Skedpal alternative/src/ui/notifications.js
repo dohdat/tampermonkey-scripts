@@ -377,7 +377,7 @@ export function syncNotificationToggleState() {
   if (button) {
     setNodeAttribute(button, "aria-pressed", active ? "true" : "false");
     toggleNodeClass(button, "border-lime-400", active);
-    toggleNodeClass(button, "bg-lime-400/10", active);
+    toggleNodeClass(button, "bg-lime-400/10", state.notificationCenterOpen);
     toggleNodeClass(button, "text-lime-300", active);
   }
   if (badge) {
@@ -439,7 +439,9 @@ export function showUndoBanner(message, undoHandler, options = {}) {
   hideNotificationBanner();
   setNotificationBannerPosition(banner, options.position);
   messageNode.textContent = message;
-  appendActivity(message, "undo");
+  if (options.trackActivity !== false) {
+    appendActivity(message, "undo");
+  }
   state.notificationUndoHandler = undoHandler;
   state.notificationRestoreHandler = () => showUndoBanner(message, undoHandler, options);
   banner.classList?.remove("hidden");

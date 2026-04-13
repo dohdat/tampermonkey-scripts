@@ -134,11 +134,13 @@ function buildClosestTarget(matches = {}) {
 installDomStubs();
 
 const {
+  dispatchNotificationCenterTaskButtonClick,
   handleNotificationCenterClick,
   handleNotificationCenterDocumentClick,
   handleNotificationCenterDoubleClick,
   handleNotificationCenterEscape,
-  handleNotificationToggleClick
+  handleNotificationToggleClick,
+  shouldCloseNotificationCenterForButton
 } = await import("../src/ui/notification-center-listeners.js");
 const { domRefs } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
@@ -236,11 +238,12 @@ describe("notification center listeners", () => {
     assert.strictEqual(state.expandedTaskDetails.has("task-2"), false);
   });
 
-  it("dispatches a focus event when a notification task row is double-clicked", () => {
+  it("dispatches a focus event and closes the center when a notification task row is double-clicked", () => {
     const card = new FakeElement("div");
     card.dataset.taskId = "task-3";
     card.dataset.sectionId = "sec-1";
     card.dataset.subsectionId = "sub-1";
+    state.notificationCenterOpen = true;
 
     handleNotificationCenterDoubleClick({
       target: buildClosestTarget({
@@ -254,6 +257,64 @@ describe("notification center listeners", () => {
       sectionId: "sec-1",
       subsectionId: "sub-1"
     });
+    assert.strictEqual(state.notificationCenterOpen, false);
+  });
+
+  it("closes only for notification actions that focus tasks or open modals", () => {
+    const editButton = new FakeElement("button");
+    editButton.dataset.edit = "task-4";
+    const remindButton = new FakeElement("button");
+    remindButton.dataset.remindTask = "task-4";
+    const zoomButton = new FakeElement("button");
+    zoomButton.dataset.zoomTask = "task-4";
+    const menuToggleButton = new FakeElement("button");
+    menuToggleButton.dataset.taskMenuToggle = "task-4";
+    const detailsButton = new FakeElement("button");
+    detailsButton.dataset.toggleTaskDetails = "task-4";
+    const completeButton = new FakeElement("button");
+    completeButton.dataset.completeTask = "task-4";
+
+    assert.strictEqual(shouldCloseNotificationCenterForButton(editButton), true);
+    assert.strictEqual(shouldCloseNotificationCenterForButton(remindButton), true);
+    assert.strictEqual(shouldCloseNotificationCenterForButton(zoomButton), true);
+    assert.strictEqual(shouldCloseNotificationCenterForButton(menuToggleButton), false);
+    assert.strictEqual(shouldCloseNotificationCenterForButton(detailsButton), false);
+    assert.strictEqual(shouldCloseNotificationCenterForButton(completeButton), false);
+  });
+
+  it("dispatches shared task button clicks without closing for non-modal actions", async () => {
+    state.notificationCenterOpen = true;
+    const neutralButton = new FakeElement("button");
+    let receivedOptions = null;
+
+    await dispatchNotificationCenterTaskButtonClick(
+      { target: neutralButton },
+      neutralButton,
+      async (_event, options) => {
+        receivedOptions = options;
+      }
+    );
+
+    assert.strictEqual(state.notificationCenterOpen, true);
+    assert.deepStrictEqual(receivedOptions, { switchView: false });
+  });
+
+  it("closes before dispatching shared task button clicks for modal actions", async () => {
+    state.notificationCenterOpen = true;
+    const editButton = new FakeElement("button");
+    editButton.dataset.edit = "task-5";
+    let callCount = 0;
+
+    await dispatchNotificationCenterTaskButtonClick(
+      { target: editButton },
+      editButton,
+      async () => {
+        callCount += 1;
+      }
+    );
+
+    assert.strictEqual(callCount, 1);
+    assert.strictEqual(state.notificationCenterOpen, false);
   });
 
   it("opens the task actions menu from a notification row", () => {

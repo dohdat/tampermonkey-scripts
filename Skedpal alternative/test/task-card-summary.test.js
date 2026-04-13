@@ -120,6 +120,7 @@ describe("task card summary", () => {
     assert.ok(dueSoon.title.includes("Due"));
     assert.ok(steady);
     assert.strictEqual(steady.title, "Streak 7.");
+    assert.strictEqual(steady.children[1].textContent, "7");
   });
 
   it("returns null when there is no active streak to display", () => {

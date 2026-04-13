@@ -548,7 +548,7 @@ describe("task card", () => {
       const detail = findByTestAttr(card, "task-streak");
 
       assert.ok(badge);
-      assert.ok(value.textContent.includes("2 streak"));
+      assert.strictEqual(value.textContent, "2");
       assert.ok(detail);
       assert.ok(detail.textContent.includes("Current 2"));
     } finally {

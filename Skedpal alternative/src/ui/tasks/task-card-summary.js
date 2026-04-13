@@ -138,7 +138,7 @@ export function buildRepeatStreakBadge(streak) {
 
   const label = document.createElement("span");
   label.setAttribute("data-test-skedpal", "task-repeat-streak-value");
-  label.textContent = `${streak.current} streak`;
+  label.textContent = String(streak.current);
 
   badge.appendChild(icon);
   badge.appendChild(label);

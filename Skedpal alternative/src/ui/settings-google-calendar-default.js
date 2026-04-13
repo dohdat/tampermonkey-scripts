@@ -4,9 +4,11 @@ import { state } from "./state/page-state.js";
 const { googleCalendarList } = domRefs;
 
 export function buildCalendarDefaultToggle(entry, selectedIds, defaultId) {
+  const calendarName = entry?.summary || entry?.id || "calendar";
   const toggleLabel = document.createElement("label");
   toggleLabel.className = "flex items-center gap-2 text-xs text-slate-300";
   toggleLabel.setAttribute("data-test-skedpal", "google-calendar-default-toggle-label");
+  toggleLabel.title = `Set ${calendarName} as the default calendar`;
 
   const toggle = document.createElement("input");
   toggle.type = "radio";
@@ -17,6 +19,8 @@ export function buildCalendarDefaultToggle(entry, selectedIds, defaultId) {
   toggle.checked = Boolean(entry.id && entry.id === defaultId);
   toggle.disabled = !selectedIds.includes(entry.id);
   toggle.setAttribute("data-test-skedpal", "google-calendar-default-toggle");
+  toggle.title = `Set ${calendarName} as the default calendar`;
+  toggle.setAttribute("aria-label", `Set ${calendarName} as the default calendar`);
 
   const toggleText = document.createElement("span");
   toggleText.textContent = "Default";

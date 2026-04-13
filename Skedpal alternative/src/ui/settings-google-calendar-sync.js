@@ -22,9 +22,11 @@ function normalizeSyncDays(value) {
 }
 
 function buildCalendarSyncToggle(entry, calendarTaskSettings) {
+  const calendarName = entry?.summary || entry?.id || "calendar";
   const syncToggleLabel = document.createElement("label");
   syncToggleLabel.className = "flex items-center gap-2 text-xs text-slate-300";
   syncToggleLabel.setAttribute("data-test-skedpal", "google-calendar-sync-toggle-label");
+  syncToggleLabel.title = `Sync scheduled events from ${calendarName}`;
 
   const syncToggle = document.createElement("input");
   syncToggle.type = "checkbox";
@@ -33,6 +35,8 @@ function buildCalendarSyncToggle(entry, calendarTaskSettings) {
   syncToggle.dataset.calendarId = entry.id || "";
   syncToggle.checked = Boolean(calendarTaskSettings.syncScheduledEvents);
   syncToggle.setAttribute("data-test-skedpal", "google-calendar-sync-toggle");
+  syncToggle.title = `Sync scheduled events from ${calendarName}`;
+  syncToggle.setAttribute("aria-label", `Sync scheduled events from ${calendarName}`);
 
   const syncToggleText = document.createElement("span");
   syncToggleText.textContent = "Sync";
@@ -44,6 +48,7 @@ function buildCalendarSyncToggle(entry, calendarTaskSettings) {
 }
 
 function buildCalendarSyncDaysField(entry, calendarTaskSettings) {
+  const calendarName = entry?.summary || entry?.id || "calendar";
   const daysField = document.createElement("label");
   daysField.className = "flex flex-col gap-1";
   daysField.setAttribute("data-test-skedpal", "google-calendar-sync-days-field");
@@ -62,6 +67,8 @@ function buildCalendarSyncDaysField(entry, calendarTaskSettings) {
   daysInput.dataset.calendarSyncDays = "true";
   daysInput.dataset.calendarId = entry.id || "";
   daysInput.setAttribute("data-test-skedpal", "google-calendar-sync-days-input");
+  daysInput.title = `Number of days to sync from ${calendarName}`;
+  daysInput.setAttribute("aria-label", `Sync window in days for ${calendarName}`);
 
   daysField.appendChild(daysLabel);
   daysField.appendChild(daysInput);

@@ -88,6 +88,7 @@ function buildSubtaskRow(subtask, templateId) {
   dragHandle.type = "button";
   dragHandle.className =
     "cursor-grab rounded-lg border border-slate-800 px-1.5 py-0.5 text-xs font-semibold text-slate-400 opacity-0 transition group-hover:opacity-100 hover:border-lime-400 hover:text-lime-300";
+  dragHandle.title = "Drag subtask";
   dragHandle.setAttribute("aria-label", "Drag subtask");
   dragHandle.innerHTML = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path d="M7 4.5a1.25 1.25 0 1 1-2.5 0A1.25 1.25 0 0 1 7 4.5ZM7 10a1.25 1.25 0 1 1-2.5 0A1.25 1.25 0 0 1 7 10Zm-1.25 6.75a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5ZM15.5 4.5a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0ZM14.25 11.25a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Zm1.25 4a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Z"></path></svg>`;
   dragHandle.setAttribute("data-template-subtask-drag-handle", "true");
@@ -97,6 +98,7 @@ function buildSubtaskRow(subtask, templateId) {
   label.className = "min-w-0 break-words text-sm font-semibold leading-tight text-slate-100";
   label.textContent = getTemplateTitle(subtask);
   label.setAttribute("data-test-skedpal", "task-template-subtask-title");
+  label.title = label.textContent;
 
   const actions = document.createElement("div");
   actions.className = "task-template-subtask-actions flex flex-wrap items-center gap-1";
@@ -207,6 +209,7 @@ function buildTemplateTitle(template, subtaskCount) {
   dragHandle.type = "button";
   dragHandle.className =
     "cursor-grab rounded-lg border border-slate-700 px-1.5 py-0.5 text-xs font-semibold text-slate-300 opacity-0 transition group-hover:opacity-100 hover:border-lime-400 hover:text-lime-300";
+  dragHandle.title = "Drag template";
   dragHandle.setAttribute("aria-label", "Drag template");
   dragHandle.innerHTML = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path d="M7 4.5a1.25 1.25 0 1 1-2.5 0A1.25 1.25 0 0 1 7 4.5ZM7 10a1.25 1.25 0 1 1-2.5 0A1.25 1.25 0 0 1 7 10Zm-1.25 6.75a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5ZM15.5 4.5a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0ZM14.25 11.25a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Zm1.25 4a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Z"></path></svg>`;
   dragHandle.setAttribute("data-template-drag-handle", "true");
@@ -215,6 +218,7 @@ function buildTemplateTitle(template, subtaskCount) {
   title.className = "min-w-0 truncate text-sm font-semibold text-slate-100";
   title.textContent = getTemplateTitle(template);
   title.setAttribute("data-test-skedpal", "task-template-title");
+  title.title = title.textContent;
   const count = document.createElement("span");
   count.className =
     "rounded-full border border-slate-700 bg-slate-800/70 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-slate-200";

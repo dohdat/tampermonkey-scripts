@@ -28,6 +28,7 @@ function buildTimeMapTitleBlock(timeMap, taskCount, isDefault) {
   name.className = "truncate text-sm font-semibold text-slate-100";
   name.textContent = timeMap.name;
   name.setAttribute("data-test-skedpal", "timemap-name");
+  name.title = timeMap.name || "Untitled TimeMap";
   titleRow.appendChild(name);
 
   if (isDefault) {
@@ -110,6 +111,7 @@ export function buildTimeMapCard(timeMap, { taskCount = 0, isDefault = false } =
   rules.className = "mt-1 truncate text-[11px] text-slate-400";
   rules.textContent = buildRulesText(timeMap) || "No time ranges yet.";
   rules.setAttribute("data-test-skedpal", "timemap-rules");
+  rules.title = rules.textContent;
   card.appendChild(rules);
 
   return card;

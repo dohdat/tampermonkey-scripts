@@ -499,8 +499,13 @@ describe("time maps", () => {
     state.settingsCache = { ...state.settingsCache, defaultTimeMapId: "tm-1" };
     renderTimeMaps(timeMapsData);
     assert.strictEqual(list.children.length, 1);
+    assert.strictEqual(findByTestAttr(list.children[0], "timemap-name")?.title, "Work");
     assert.strictEqual(findByTestAttr(list.children[0], "timemap-default")?.textContent, "Default");
     assert.strictEqual(findByTestAttr(list.children[0], "timemap-delete")?.title, "Delete TimeMap");
+    assert.strictEqual(
+      findByTestAttr(list.children[0], "timemap-rules")?.title,
+      "Mon: 09:00 - 11:00"
+    );
 
     renderTaskTimeMapOptions(timeMapsData, [], "tm-1");
     assert.strictEqual(elements.get("task-timemap-options").children.length, 1);
@@ -580,6 +585,10 @@ describe("time maps", () => {
     assert.strictEqual(elements.get("timemap-list").children.length, 1);
     assert.strictEqual(
       findByTestAttr(elements.get("timemap-list").children[0], "timemap-rules")?.textContent,
+      "No time ranges yet."
+    );
+    assert.strictEqual(
+      findByTestAttr(elements.get("timemap-list").children[0], "timemap-rules")?.title,
       "No time ranges yet."
     );
 

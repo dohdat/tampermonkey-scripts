@@ -27,22 +27,10 @@ function setCalendarStatus(message) {
   googleCalendarStatus.textContent = message;
 }
 export function updateCalendarStatusFromSettings() {
-  const ids = Array.isArray(state.settingsCache.googleCalendarIds)
-    ? state.settingsCache.googleCalendarIds
-    : [];
-  if (ids.length) {
-    setCalendarStatus(`Selected ${ids.length} calendar(s).`);
-    return;
-  }
-  setCalendarStatus("Connect to load your calendars.");
+  const ids = Array.isArray(state.settingsCache.googleCalendarIds) ? state.settingsCache.googleCalendarIds : [];
+  setCalendarStatus(ids.length ? `Selected ${ids.length} calendar(s).` : "Connect to load your calendars.");
 }
-function formatCalendarMeta(entry) {
-  const parts = [];
-  if (entry.primary) {parts.push("Primary");}
-  if (entry.accessRole) {parts.push(entry.accessRole);}
-  if (entry.id) {parts.push(entry.id);}
-  return parts.filter(Boolean).join(" | ");
-}
+function formatCalendarMeta(entry) { return [entry.primary ? "Primary" : "", entry.accessRole || "", entry.id || ""].filter(Boolean).join(" | "); }
 function getCalendarTaskSettingsById(settings) {
   const source = settings?.googleCalendarTaskSettings;
   return source && typeof source === "object" ? source : {};
@@ -86,9 +74,7 @@ function resolveCalendarTaskSetting(settings, calendarId) {
 }
 function createSectionOption(value, label, selected, testId) {
   const option = document.createElement("option");
-  option.value = value;
-  option.textContent = label;
-  option.selected = Boolean(selected);
+  option.value = value; option.textContent = label; option.selected = Boolean(selected);
   option.setAttribute("data-test-skedpal", testId);
   return option;
 }
@@ -99,10 +85,10 @@ function buildCalendarSectionSelect(calendarId, selectedSectionId = "") {
   select.dataset.calendarTaskSection = "true";
   select.dataset.calendarId = calendarId || "";
   select.setAttribute("data-test-skedpal", "google-calendar-task-section-select");
+  select.title = "Choose the default section for imported calendar tasks";
+  select.setAttribute("aria-label", "Default section for imported calendar tasks");
   const sections = state.settingsCache.sections || [];
-  select.appendChild(
-    createSectionOption("", "No section", !selectedSectionId, "google-calendar-task-section-option")
-  );
+  select.appendChild(createSectionOption("", "No section", !selectedSectionId, "google-calendar-task-section-option"));
   sections.forEach((section) => {
     const label = getSectionName(section.id) || section.name || "Untitled section";
     const option = createSectionOption(
@@ -122,6 +108,8 @@ function buildCalendarSubsectionSelect(calendarId, sectionId, selectedSubsection
   select.dataset.calendarTaskSubsection = "true";
   select.dataset.calendarId = calendarId || "";
   select.setAttribute("data-test-skedpal", "google-calendar-task-subsection-select");
+  select.title = "Choose the default subsection for imported calendar tasks";
+  select.setAttribute("aria-label", "Default subsection for imported calendar tasks");
   updateCalendarSubsectionOptions(select, sectionId, selectedSubsectionId);
   return select;
 }
@@ -155,12 +143,8 @@ function updateCalendarSubsectionOptions(select, sectionId, selectedSubsectionId
       addOptions(sub.id, depth + 1);
     });
   };
-  if (safeSectionId) {
-    addOptions();
-  }
-  if (!select.value) {
-    select.value = "";
-  }
+  if (safeSectionId) {addOptions();}
+  if (!select.value) {select.value = "";}
 }
 function setCalendarTaskControlsEnabled(row, enabled) {
   if (!row) {return;}
@@ -179,6 +163,7 @@ function setCalendarTaskControlsEnabled(row, enabled) {
   });
 }
 function buildCalendarCheckbox(entry, selectedIds) {
+  const calendarName = entry?.summary || entry?.id || "calendar";
   const checkbox = document.createElement("input");
   checkbox.type = "checkbox";
   checkbox.className = "h-3.5 w-3.5 accent-lime-400";
@@ -187,6 +172,8 @@ function buildCalendarCheckbox(entry, selectedIds) {
   checkbox.dataset.calendarId = entry.id || "";
   checkbox.checked = selectedIds.includes(entry.id);
   checkbox.setAttribute("data-test-skedpal", "google-calendar-checkbox");
+  checkbox.title = `Select ${calendarName}`;
+  checkbox.setAttribute("aria-label", `Select ${calendarName}`);
   return checkbox;
 }
 function buildCalendarColor(entry) {
@@ -206,18 +193,21 @@ function buildCalendarMetaDetails(entry) {
   name.className = "text-[13px] font-semibold text-slate-100";
   name.textContent = entry.summary || entry.id || "Untitled calendar";
   name.setAttribute("data-test-skedpal", "google-calendar-name");
+  name.title = name.textContent;
   const meta = document.createElement("span");
   meta.className = "text-[11px] text-slate-400";
   meta.textContent = formatCalendarMeta(entry);
   meta.setAttribute("data-test-skedpal", "google-calendar-meta");
-  details.appendChild(name);
-  details.appendChild(meta);
+  meta.title = meta.textContent;
+  details.appendChild(name); details.appendChild(meta);
   return details;
 }
 function buildCalendarTaskToggle(entry, calendarTaskSettings) {
+  const calendarName = entry?.summary || entry?.id || "calendar";
   const taskToggleLabel = document.createElement("label");
   taskToggleLabel.className = "flex items-center gap-2 text-xs text-slate-300";
   taskToggleLabel.setAttribute("data-test-skedpal", "google-calendar-task-toggle-label");
+  taskToggleLabel.title = `Treat events from ${calendarName} as tasks`;
   const taskToggle = document.createElement("input");
   taskToggle.type = "checkbox";
   taskToggle.className = "h-3.5 w-3.5 accent-lime-400";
@@ -225,6 +215,8 @@ function buildCalendarTaskToggle(entry, calendarTaskSettings) {
   taskToggle.dataset.calendarId = entry.id || "";
   taskToggle.checked = Boolean(calendarTaskSettings.treatAsTasks);
   taskToggle.setAttribute("data-test-skedpal", "google-calendar-task-toggle");
+  taskToggle.title = `Treat events from ${calendarName} as tasks`;
+  taskToggle.setAttribute("aria-label", `Treat events from ${calendarName} as tasks`);
   const taskToggleText = document.createElement("span");
   taskToggleText.textContent = "Tasks";
   taskToggleText.setAttribute("data-test-skedpal", "google-calendar-task-toggle-text");
@@ -271,14 +263,13 @@ function buildCalendarTaskSelectRow(entry, calendarTaskSettings) {
 function buildCalendarTaskOptions(entry, calendarTaskSettings) {
   const advanced = document.createElement("details");
   advanced.className = "rounded-lg border border-slate-800/70 bg-slate-950/40 px-2 py-2";
-  advanced.open = Boolean(
-    calendarTaskSettings.treatAsTasks || calendarTaskSettings.syncScheduledEvents
-  );
+  advanced.open = Boolean(calendarTaskSettings.treatAsTasks || calendarTaskSettings.syncScheduledEvents);
   advanced.setAttribute("data-test-skedpal", "google-calendar-advanced");
   const summary = document.createElement("summary");
   summary.className = "cursor-pointer list-none text-xs text-slate-400 hover:text-slate-200";
   summary.textContent = "Advanced";
   summary.setAttribute("data-test-skedpal", "google-calendar-advanced-summary");
+  summary.title = "Show advanced calendar settings";
   const content = document.createElement("div");
   content.className = "mt-2 flex flex-col gap-2";
   content.setAttribute("data-test-skedpal", "google-calendar-advanced-content");

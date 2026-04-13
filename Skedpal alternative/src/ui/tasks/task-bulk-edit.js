@@ -21,6 +21,53 @@ import { getSelectedTaskCards, refreshTaskSelectionUi } from "./task-selection-u
 import { hideTaskFloatingPanel, showTaskFloatingPanel } from "./task-floating-panel.js";
 
 let bulkEditFallbackId = "";
+let bulkEditReturnFocusTarget = null;
+
+function getBulkEditTriggerButtons() {
+  return [
+    domRefs.taskSelectionDateBtn,
+    domRefs.taskSelectionPriorityBtn,
+    domRefs.taskSelectionEditBtn
+  ].filter(Boolean);
+}
+
+function syncBulkEditTriggerButtons(isOpen) {
+  getBulkEditTriggerButtons().forEach((button) => {
+    button.setAttribute("aria-expanded", isOpen ? "true" : "false");
+  });
+}
+
+function isFocusableElement(node) {
+  return Boolean(node && typeof node.focus === "function");
+}
+
+function resolveBulkEditReturnFocusTarget(options = {}) {
+  if (isFocusableElement(options.triggerElement)) {
+    return options.triggerElement;
+  }
+  const activeElement = document?.activeElement;
+  return isFocusableElement(activeElement) ? activeElement : null;
+}
+
+function focusTaskListFallback() {
+  if (!isFocusableElement(domRefs.taskList)) {return;}
+  domRefs.taskList.focus({ preventScroll: true });
+}
+
+function shouldRestoreBulkEditFocus(nodes, restoreFocus) {
+  if (restoreFocus) {return true;}
+  const activeElement = document?.activeElement;
+  if (!activeElement) {return false;}
+  return Boolean(nodes?.banner?.contains?.(activeElement));
+}
+
+function restoreBulkEditFocusTarget() {
+  if (isFocusableElement(bulkEditReturnFocusTarget)) {
+    bulkEditReturnFocusTarget.focus({ preventScroll: true });
+    return;
+  }
+  focusTaskListFallback();
+}
 
 function resolveBulkEditFocusTarget(nodes, focusField = "") {
   if (!nodes) {return null;}
@@ -276,11 +323,13 @@ function getBulkEditValues(nodes) {
   return values;
 }
 
-function closeBulkEditBanner() {
+export function closeBulkEditBanner(options = {}) {
   const nodes = getBulkEditNodes();
+  const shouldRestoreFocus = shouldRestoreBulkEditFocus(nodes, Boolean(options.restoreFocus));
   if (nodes.banner) {
     hideTaskFloatingPanel(nodes.banner);
   }
+  syncBulkEditTriggerButtons(false);
   setTaskSortablesEnabled(true);
   state.bulkEditActive = false;
   bulkEditFallbackId = "";
@@ -290,6 +339,10 @@ function closeBulkEditBanner() {
   }
   state.bulkEditCleanup = null;
   refreshTaskSelectionUi();
+  if (shouldRestoreFocus) {
+    restoreBulkEditFocusTarget();
+  }
+  bulkEditReturnFocusTarget = null;
 }
 
 function handleBulkEditCancelClick() {
@@ -348,6 +401,26 @@ function handleBulkEditPageHide() {
   closeBulkEditBanner();
 }
 
+function initializeBulkEditSelectionIds() {
+  const initialIds = getSelectedTaskIds();
+  if (initialIds.length) {
+    state.bulkEditSelectionIds = initialIds;
+    return;
+  }
+  state.bulkEditSelectionIds = bulkEditFallbackId ? [bulkEditFallbackId] : [];
+}
+
+function focusOpenedBulkEditBanner(nodes, focusField = "") {
+  const focusTarget = resolveBulkEditFocusTarget(nodes, focusField);
+  if (focusTarget && typeof focusTarget.focus === "function") {
+    focusTarget.focus({ preventScroll: true });
+    return;
+  }
+  if (nodes.banner && typeof nodes.banner.focus === "function") {
+    nodes.banner.focus({ preventScroll: true });
+  }
+}
+
 function setupBulkEditListeners(nodes) {
   const cleanupFns = [];
   if (nodes.cancelBtn) {
@@ -401,18 +474,13 @@ export function openBulkEditBanner(fallbackTaskId = "", options = {}) {
   const nodes = getBulkEditNodes();
   if (!nodes.banner) {return;}
   bulkEditFallbackId = fallbackTaskId || "";
+  bulkEditReturnFocusTarget = resolveBulkEditReturnFocusTarget(options);
   resetBulkEditForm(nodes);
-  const initialIds = getSelectedTaskIds();
-  if (initialIds.length) {
-    state.bulkEditSelectionIds = initialIds;
-  } else if (bulkEditFallbackId) {
-    state.bulkEditSelectionIds = [bulkEditFallbackId];
-  } else {
-    state.bulkEditSelectionIds = [];
-  }
+  initializeBulkEditSelectionIds();
   const count = updateBulkEditCount(nodes, state.bulkEditSelectionIds);
   if (count === 0) {return;}
   showTaskFloatingPanel(nodes.banner);
+  syncBulkEditTriggerButtons(true);
   setTaskSortablesEnabled(false);
   state.bulkEditActive = true;
   refreshTaskSelectionUi();
@@ -420,8 +488,5 @@ export function openBulkEditBanner(fallbackTaskId = "", options = {}) {
     state.bulkEditCleanup();
   }
   state.bulkEditCleanup = setupBulkEditListeners(nodes);
-  const focusTarget = resolveBulkEditFocusTarget(nodes, options.focusField || "");
-  if (focusTarget && typeof focusTarget.focus === "function") {
-    focusTarget.focus({ preventScroll: true });
-  }
+  focusOpenedBulkEditBanner(nodes, options.focusField || "");
 }

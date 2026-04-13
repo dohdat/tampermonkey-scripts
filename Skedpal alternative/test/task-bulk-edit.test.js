@@ -7,12 +7,12 @@ class FakeClassList {
     this.values = new Set();
   }
 
-  add(name) {
-    this.values.add(name);
+  add(...names) {
+    names.forEach((name) => this.values.add(name));
   }
 
-  remove(name) {
-    this.values.delete(name);
+  remove(...names) {
+    names.forEach((name) => this.values.delete(name));
   }
 
   toggle(name, force) {
@@ -47,6 +47,7 @@ class FakeElement {
     this.innerHTML = "";
     this.closestResult = {};
     this.focusCalls = 0;
+    this.attributes = {};
   }
 
   addEventListener(type, handler) {
@@ -73,6 +74,7 @@ class FakeElement {
 
   focus() {
     this.focusCalls += 1;
+    global.document.activeElement = this;
   }
 
   querySelectorAll() {
@@ -81,6 +83,18 @@ class FakeElement {
 
   closest(selector) {
     return this.closestResult?.[selector] || null;
+  }
+
+  contains(node) {
+    return node === this;
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = value;
+  }
+
+  getAttribute(name) {
+    return this.attributes[name] || null;
   }
 }
 
@@ -111,6 +125,7 @@ const elements = {
 };
 
 global.document = {
+  activeElement: null,
   getElementById: (id) => elements[id] || null,
   querySelector: () => null,
   querySelectorAll: () => [],
@@ -122,7 +137,7 @@ global.window = {
   removeEventListener: () => {}
 };
 
-const { buildBulkEditUpdates, openBulkEditBanner } = await import(
+const { buildBulkEditUpdates, closeBulkEditBanner, openBulkEditBanner } = await import(
   "../src/ui/tasks/task-bulk-edit.js"
 );
 const { domRefs } = await import("../src/ui/constants.js");
@@ -136,6 +151,7 @@ describe("task bulk edit", () => {
       element.innerHTML = "";
       element.dataset = {};
       element.listeners = {};
+      element.attributes = {};
       element.classList.values = new Set();
       element.focusCalls = 0;
     });
@@ -152,10 +168,14 @@ describe("task bulk edit", () => {
     domRefs.taskBulkEditMinBlockInput = elements["task-bulk-edit-min-block"];
     domRefs.taskBulkEditTimeMapMode = elements["task-bulk-edit-timemap-mode"];
     domRefs.taskBulkEditTimeMapOptions = elements["task-bulk-edit-timemap-options"];
+    domRefs.taskSelectionDateBtn = new FakeElement();
+    domRefs.taskSelectionPriorityBtn = new FakeElement();
+    domRefs.taskSelectionEditBtn = new FakeElement();
     state.bulkEditCleanup = null;
     state.bulkEditSelectionIds = [];
     state.bulkEditActive = false;
     state.sortableInstances = [];
+    global.document.activeElement = null;
   });
 
   it("updates fields and clears scheduling metadata", () => {
@@ -363,6 +383,24 @@ describe("task bulk edit", () => {
     assert.strictEqual(elements["task-bulk-edit-deadline"].focusCalls, 1);
     assert.strictEqual(elements["task-bulk-edit-priority"].focusCalls, 0);
     elements["task-bulk-edit-cancel"].click();
+  });
+
+  it("moves focus into bulk edit and restores the trigger on close", () => {
+    const selectedCard = new FakeElement();
+    const trigger = domRefs.taskSelectionEditBtn;
+    selectedCard.dataset.taskId = "task-keyboard";
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+
+    openBulkEditBanner("task-keyboard", { triggerElement: trigger });
+
+    assert.strictEqual(elements["task-bulk-edit-banner"].focusCalls, 1);
+    assert.strictEqual(trigger.getAttribute("aria-expanded"), "true");
+
+    closeBulkEditBanner({ restoreFocus: true });
+
+    assert.strictEqual(trigger.focusCalls, 1);
+    assert.strictEqual(trigger.getAttribute("aria-expanded"), "false");
   });
 
   it("falls back to the clicked task when nothing is selected", () => {

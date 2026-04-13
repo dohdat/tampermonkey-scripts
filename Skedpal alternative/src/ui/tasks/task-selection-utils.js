@@ -72,6 +72,20 @@ function updateSelectionCountLabel(count) {
   domRefs.taskSelectionCount.textContent = `${count} selected`;
 }
 
+function focusTaskList() {
+  if (!domRefs.taskList || typeof domRefs.taskList.focus !== "function") {return;}
+  domRefs.taskList.focus({ preventScroll: true });
+}
+
+function shouldRestoreTaskSelectionFocus() {
+  const activeElement = document?.activeElement;
+  if (!activeElement) {return false;}
+  return Boolean(
+    domRefs.taskSelectionBanner?.contains?.(activeElement) ||
+    domRefs.taskBulkEditBanner?.contains?.(activeElement)
+  );
+}
+
 export function refreshTaskSelectionUi() {
   const selectedIds = pruneSelectionState();
   const count = selectedIds.length;
@@ -154,8 +168,12 @@ export function syncTaskSelectionToDom() {
 }
 
 export function clearTaskSelection(options = {}) {
-  const { keepAnchor = false } = options;
+  const { keepAnchor = false, restoreFocus = false } = options;
+  const shouldRestoreFocus = restoreFocus || shouldRestoreTaskSelectionFocus();
   replaceSelectedTaskIds([], keepAnchor ? state.taskSelectionAnchorId : "");
+  if (shouldRestoreFocus) {
+    focusTaskList();
+  }
 }
 
 export function selectSingleTask(taskId) {
@@ -196,6 +214,11 @@ export function selectTaskRange(taskId, options = {}) {
     ? [...new Set([...ensureSelectionSet(), ...rangeIds])]
     : rangeIds;
   return replaceSelectedTaskIds(nextIds, anchorId);
+}
+
+export function selectAllVisibleTasks() {
+  const visibleIds = getVisibleTaskIds();
+  return replaceSelectedTaskIds(visibleIds, visibleIds[0] || "");
 }
 
 export function handleTaskSelectionClick(event) {

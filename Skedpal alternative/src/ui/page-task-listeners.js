@@ -35,7 +35,7 @@ import {
   handleReschedule,
   startTaskInSection
 } from "./tasks/tasks-actions.js";
-import { openBulkEditBanner } from "./tasks/task-bulk-edit.js";
+import { closeBulkEditBanner, openBulkEditBanner } from "./tasks/task-bulk-edit.js";
 import { setZoomFilter } from "./navigation.js";
 import {
   applyPrioritySelectColor,
@@ -51,7 +51,9 @@ import {
   clearTaskSelection,
   handleTaskSelectionDocumentClick,
   handleTaskSelectionClick,
-  refreshTaskSelectionUi
+  getSelectedTaskIds,
+  refreshTaskSelectionUi,
+  selectAllVisibleTasks
 } from "./tasks/task-selection-utils.js";
 import { deleteSelectedTasks } from "./tasks/task-delete-selected.js";
 import { completeSelectedTasks } from "./tasks/task-complete-selected.js";
@@ -129,16 +131,24 @@ function handleTaskToggleClick() {
   startTaskInSection();
 }
 
-function handleTaskSelectionDateClick() {
-  openBulkEditBanner("", { focusField: "deadline" });
+function handleTaskSelectionDateClick(event) {
+  openBulkEditBanner("", {
+    focusField: "deadline",
+    triggerElement: event?.currentTarget || null
+  });
 }
 
-function handleTaskSelectionPriorityClick() {
-  openBulkEditBanner("", { focusField: "priority" });
+function handleTaskSelectionPriorityClick(event) {
+  openBulkEditBanner("", {
+    focusField: "priority",
+    triggerElement: event?.currentTarget || null
+  });
 }
 
-function handleTaskSelectionEditClick() {
-  openBulkEditBanner();
+function handleTaskSelectionEditClick(event) {
+  openBulkEditBanner("", {
+    triggerElement: event?.currentTarget || null
+  });
 }
 
 async function handleTaskSelectionCompleteClick() {
@@ -155,6 +165,38 @@ function handleTaskSelectionClearClick() {
 
 function handleDocumentTaskSelectionClick(event) {
   handleTaskSelectionDocumentClick(event);
+}
+
+function isEditableTaskSelectionShortcutTarget(target) {
+  if (!target) {return false;}
+  if (target.isContentEditable) {return true;}
+  const tagName = typeof target.tagName === "string" ? target.tagName.toUpperCase() : "";
+  return tagName === "INPUT" || tagName === "TEXTAREA" || tagName === "SELECT";
+}
+
+function isSelectAllTaskSelectionShortcut(event) {
+  if (!event) {return false;}
+  if (event.altKey || event.shiftKey) {return false;}
+  if (!(event.ctrlKey || event.metaKey)) {return false;}
+  return event.key === "a" || event.key === "A";
+}
+
+function handleDocumentTaskSelectionKeydown(event) {
+  if (isSelectAllTaskSelectionShortcut(event)) {
+    if (isEditableTaskSelectionShortcutTarget(event.target)) {return;}
+    event.preventDefault();
+    selectAllVisibleTasks();
+    return;
+  }
+  if (event?.key !== "Escape") {return;}
+  if (state.bulkEditActive) {
+    event.preventDefault();
+    closeBulkEditBanner({ restoreFocus: true });
+    return;
+  }
+  if (getSelectedTaskIds().length === 0) {return;}
+  event.preventDefault();
+  clearTaskSelection({ restoreFocus: true });
 }
 
 async function handleTaskListClickEvent(event) {
@@ -469,6 +511,10 @@ function setupTaskSelectionDocumentClick(cleanupFns) {
   document.addEventListener("click", handleDocumentTaskSelectionClick);
   cleanupFns.push(() =>
     document.removeEventListener("click", handleDocumentTaskSelectionClick)
+  );
+  document.addEventListener("keydown", handleDocumentTaskSelectionKeydown);
+  cleanupFns.push(() =>
+    document.removeEventListener("keydown", handleDocumentTaskSelectionKeydown)
   );
 }
 

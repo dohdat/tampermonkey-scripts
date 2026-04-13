@@ -11,6 +11,7 @@ import {
   handleTaskSelectionDocumentClick,
   handleTaskSelectionClick,
   refreshTaskSelectionUi,
+  selectAllVisibleTasks,
   selectSingleTask,
   selectTaskRange,
   syncTaskSelectionToDom,
@@ -22,12 +23,12 @@ class FakeClassList {
     this.values = new Set();
   }
 
-  add(name) {
-    this.values.add(name);
+  add(...names) {
+    names.forEach((name) => this.values.add(name));
   }
 
-  remove(name) {
-    this.values.delete(name);
+  remove(...names) {
+    names.forEach((name) => this.values.delete(name));
   }
 
   toggle(name, force) {
@@ -61,6 +62,11 @@ function createFakeCard(taskId) {
 
 function createTaskList(cards) {
   return {
+    focusCalls: 0,
+    focus() {
+      this.focusCalls += 1;
+      global.document.activeElement = this;
+    },
     querySelectorAll: (selector) => {
       if (selector === "[data-task-id]") {return cards;}
       if (selector === ".sortable-selected[data-task-id]") {
@@ -94,14 +100,20 @@ function createTarget({
   };
 }
 
+global.document = {
+  activeElement: null
+};
+
 describe("task selection utils", () => {
   beforeEach(() => {
     domRefs.taskList = null;
     domRefs.taskSelectionBanner = { classList: new FakeClassList() };
     domRefs.taskSelectionCount = { textContent: "" };
+    domRefs.taskBulkEditBanner = { contains: () => false };
     state.taskSelectionIds = new Set();
     state.taskSelectionAnchorId = "";
     state.bulkEditActive = false;
+    global.document.activeElement = null;
   });
 
   it("returns empty selections when the task list is missing", () => {
@@ -203,6 +215,17 @@ describe("task selection utils", () => {
 
     assert.deepStrictEqual([...state.taskSelectionIds], ["t1"]);
     assert.strictEqual(state.taskSelectionAnchorId, "t1");
+  });
+
+  it("selects all visible task cards on the page", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2"), createFakeCard("t3")];
+    domRefs.taskList = createTaskList(cards);
+
+    selectAllVisibleTasks();
+
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2", "t3"]);
+    assert.strictEqual(state.taskSelectionAnchorId, "t1");
+    assert.strictEqual(domRefs.taskSelectionCount.textContent, "3 selected");
   });
 
   it("uses the Sortable selection API when it is available", () => {
@@ -423,5 +446,25 @@ describe("task selection utils", () => {
     assert.deepStrictEqual([...state.taskSelectionIds], []);
     assert.strictEqual(cards[0].classList.contains("sortable-selected"), false);
     assert.strictEqual(cards[1].classList.contains("sortable-selected"), false);
+  });
+
+  it("restores focus to the task list when clearing from floating controls", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    const taskList = createTaskList(cards);
+    const selectionBanner = {
+      classList: new FakeClassList(),
+      contains: (node) => node === selectionBanner
+    };
+    domRefs.taskList = taskList;
+    domRefs.taskSelectionBanner = selectionBanner;
+
+    toggleTaskSelection("t1");
+    toggleTaskSelection("t2");
+    global.document.activeElement = selectionBanner;
+
+    clearTaskSelection();
+
+    assert.strictEqual(taskList.focusCalls, 1);
+    assert.strictEqual(global.document.activeElement, taskList);
   });
 });

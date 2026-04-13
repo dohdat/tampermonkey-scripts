@@ -70,9 +70,14 @@ function buildCalendarSyncDaysField(entry, calendarTaskSettings) {
   daysInput.setAttribute("data-test-skedpal", "google-calendar-sync-days-input");
   daysInput.title = `Number of days to sync from ${calendarName}`;
   daysInput.setAttribute("aria-label", `Sync window in days for ${calendarName}`);
+  const daysHint = document.createElement("span");
+  daysHint.className = "text-[10px] text-slate-500";
+  daysHint.textContent = "Turn off Sync to disable.";
+  daysHint.setAttribute("data-test-skedpal", "google-calendar-sync-days-hint");
 
   daysField.appendChild(daysLabel);
   daysField.appendChild(daysInput);
+  daysField.appendChild(daysHint);
   return daysField;
 }
 

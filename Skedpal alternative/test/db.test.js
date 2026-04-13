@@ -174,6 +174,24 @@ describe("db", () => {
     assert.deepStrictEqual(settings.subsections, DEFAULT_SETTINGS.subsections);
   });
 
+  it("persists google calendar timemap visibility settings", async () => {
+    await saveSettings({
+      googleCalendarTaskSettings: {
+        "cal-1": {
+          treatAsTasks: true,
+          showInAllowedTimeMaps: false,
+          syncScheduledEvents: true,
+          syncDays: 7
+        }
+      }
+    });
+    const settings = await getSettings();
+    assert.strictEqual(
+      settings.googleCalendarTaskSettings["cal-1"]?.showInAllowedTimeMaps,
+      false
+    );
+  });
+
   it("saveBackup stores and returns the latest snapshot", async () => {
     const snapshot = {
       createdAt: "2026-01-08T12:00:00.000Z",

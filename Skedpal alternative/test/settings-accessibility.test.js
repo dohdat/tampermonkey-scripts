@@ -67,6 +67,8 @@ describe("settings accessibility", () => {
 
     assert.ok(googleCalendarSource.includes('checkbox.title = `Select ${calendarName}`;'));
     assert.ok(googleCalendarSource.includes('taskToggle.title = `Treat events from ${calendarName} as tasks`;'));
+    assert.ok(googleCalendarSource.includes('timeMapToggle.title = `Show ${calendarName} in allowed timemaps`;'));
+    assert.ok(googleCalendarSource.includes('timeMapToggle.dataset.calendarTimemapToggle = "true";'));
     assert.ok(googleCalendarSource.includes('summary.title = "Show advanced calendar settings";'));
     assert.ok(googleCalendarDefaultSource.includes('toggle.title = `Set ${calendarName} as the default calendar`;'));
     assert.ok(googleCalendarSyncSource.includes('syncToggle.title = `Sync scheduled events from ${calendarName}`;'));

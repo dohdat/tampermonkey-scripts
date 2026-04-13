@@ -4,22 +4,10 @@ import { invalidateExternalEventsCache } from "./calendar-external.js";
 import { saveCalendarListCache } from "./calendar-list-cache.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { normalizeHorizonDays } from "./utils.js";
-import {
-  buildCalendarSyncDaysField,
-  buildCalendarSyncToggle,
-  getMaxSyncDays,
-  handleCalendarSyncDaysChange,
-  handleCalendarSyncToggleChange,
-  resolveCalendarSyncToggleTarget,
-  setCalendarSyncControlsEnabled
-} from "./settings-google-calendar-sync.js";
-import {
-  buildCalendarDefaultToggle,
-  getDefaultCalendarId,
-  handleCalendarDefaultToggleChange,
-  resolveCalendarDefaultToggleTarget,
-  updateDefaultCalendarToggles
-} from "./settings-google-calendar-default.js";
+import { refreshOpenTimeMapOptionUIs } from "./time-maps.js";
+import { getCalendarTaskSettingsById, resolveCalendarTaskSetting } from "./settings-google-calendar-task-settings.js";
+import { buildCalendarSyncDaysField, buildCalendarSyncToggle, getMaxSyncDays, handleCalendarSyncDaysChange, handleCalendarSyncToggleChange, setCalendarSyncControlsEnabled } from "./settings-google-calendar-sync.js";
+import { buildCalendarDefaultToggle, getDefaultCalendarId, handleCalendarDefaultToggleChange, updateDefaultCalendarToggles } from "./settings-google-calendar-default.js";
 const { googleCalendarConnectBtn, googleCalendarRefreshBtn, googleCalendarDisconnectBtn, googleCalendarStatus, googleCalendarList } = domRefs;
 function getRuntime() { return globalThis.chrome?.runtime || null; }
 function setCalendarStatus(message) {
@@ -31,47 +19,6 @@ export function updateCalendarStatusFromSettings() {
   setCalendarStatus(ids.length ? `Selected ${ids.length} calendar(s).` : "Connect to load your calendars.");
 }
 function formatCalendarMeta(entry) { return [entry.primary ? "Primary" : "", entry.accessRole || "", entry.id || ""].filter(Boolean).join(" | "); }
-function getCalendarTaskSettingsById(settings) {
-  const source = settings?.googleCalendarTaskSettings;
-  return source && typeof source === "object" ? source : {};
-}
-function normalizeCalendarTaskSetting(setting) {
-  const maxSyncDays = getMaxSyncDays();
-  if (!setting || typeof setting !== "object") {
-    return {
-      treatAsTasks: false,
-      sectionId: "",
-      subsectionId: "",
-      syncScheduledEvents: false,
-      syncDays: maxSyncDays
-    };
-  }
-  return {
-    treatAsTasks: Boolean(setting.treatAsTasks),
-    sectionId: setting.sectionId || "",
-    subsectionId: setting.subsectionId || "",
-    syncScheduledEvents: Boolean(setting.syncScheduledEvents),
-    syncDays: normalizeHorizonDays(
-      setting.syncDays,
-      GOOGLE_CALENDAR_SYNC_MIN_DAYS,
-      maxSyncDays,
-      maxSyncDays
-    )
-  };
-}
-function resolveCalendarTaskSetting(settings, calendarId) {
-  if (!calendarId) {
-    return {
-      treatAsTasks: false,
-      sectionId: "",
-      subsectionId: "",
-      syncScheduledEvents: false,
-      syncDays: getMaxSyncDays()
-    };
-  }
-  const settingsMap = getCalendarTaskSettingsById(settings);
-  return normalizeCalendarTaskSetting(settingsMap[calendarId]);
-}
 function createSectionOption(value, label, selected, testId) {
   const option = document.createElement("option");
   option.value = value; option.textContent = label; option.selected = Boolean(selected);
@@ -224,6 +171,28 @@ function buildCalendarTaskToggle(entry, calendarTaskSettings) {
   taskToggleLabel.appendChild(taskToggleText);
   return taskToggleLabel;
 }
+function buildCalendarTimeMapToggle(entry, calendarTaskSettings) {
+  const calendarName = entry?.summary || entry?.id || "calendar";
+  const timeMapToggleLabel = document.createElement("label");
+  timeMapToggleLabel.className = "flex items-center gap-2 text-xs text-slate-300";
+  timeMapToggleLabel.setAttribute("data-test-skedpal", "google-calendar-timemap-toggle-label");
+  timeMapToggleLabel.title = `Show ${calendarName} in allowed timemaps`;
+  const timeMapToggle = document.createElement("input");
+  timeMapToggle.type = "checkbox";
+  timeMapToggle.className = "h-3.5 w-3.5 accent-lime-400";
+  timeMapToggle.dataset.calendarTimemapToggle = "true";
+  timeMapToggle.dataset.calendarId = entry.id || "";
+  timeMapToggle.checked = calendarTaskSettings.showInAllowedTimeMaps !== false;
+  timeMapToggle.setAttribute("data-test-skedpal", "google-calendar-timemap-toggle");
+  timeMapToggle.title = `Show ${calendarName} in allowed timemaps`;
+  timeMapToggle.setAttribute("aria-label", `Show ${calendarName} in allowed timemaps`);
+  const timeMapToggleText = document.createElement("span");
+  timeMapToggleText.textContent = "TimeMaps";
+  timeMapToggleText.setAttribute("data-test-skedpal", "google-calendar-timemap-toggle-text");
+  timeMapToggleLabel.appendChild(timeMapToggle);
+  timeMapToggleLabel.appendChild(timeMapToggleText);
+  return timeMapToggleLabel;
+}
 function buildCalendarTaskSelectRow(entry, calendarTaskSettings) {
   const selectRow = document.createElement("div");
   selectRow.className = "grid gap-2 md:grid-cols-2";
@@ -305,6 +274,7 @@ function buildCalendarRow(entry, selectedIds, calendarTaskSettings) {
   controls.appendChild(defaultToggle);
   controls.appendChild(buildCalendarSyncToggle(entry, calendarTaskSettings));
   controls.appendChild(buildCalendarTaskToggle(entry, calendarTaskSettings));
+  controls.appendChild(buildCalendarTimeMapToggle(entry, calendarTaskSettings));
   header.appendChild(left);
   header.appendChild(controls);
   row.appendChild(header);
@@ -326,7 +296,11 @@ function renderCalendarList(calendars, selectedIds) {
   }
   const fragment = document.createDocumentFragment();
   calendars.forEach((entry) => {
-    const calendarTaskSettings = resolveCalendarTaskSetting(state.settingsCache, entry.id || "");
+    const calendarTaskSettings = resolveCalendarTaskSetting(
+      state.settingsCache,
+      entry.id || "",
+      getMaxSyncDays()
+    );
     fragment.appendChild(buildCalendarRow(entry, selectedIds, calendarTaskSettings));
   });
   googleCalendarList.appendChild(fragment);
@@ -381,7 +355,11 @@ function applyInitialCalendarStatus() {
 function createCalendarTaskSettingsUpdater(persistSettingsSafely) {
   return (calendarId, updates) => {
     if (!calendarId) {return;}
-    const current = resolveCalendarTaskSetting(state.settingsCache, calendarId);
+    const current = resolveCalendarTaskSetting(
+      state.settingsCache,
+      calendarId,
+      getMaxSyncDays()
+    );
     const maxSyncDays = getMaxSyncDays();
     const next = {
       ...current,
@@ -423,6 +401,7 @@ function handleCalendarSelectionChange(persistSettingsSafely) {
   );
   updateDefaultCalendarToggles(ids, defaultGoogleCalendarId);
   invalidateExternalEventsCache();
+  refreshOpenTimeMapOptionUIs();
   setCalendarStatus(ids.length ? `Selected ${ids.length} calendar(s).` : "No calendars selected.");
 }
 function handleCalendarTaskToggleChange(target, updateCalendarTaskSettings) {
@@ -430,6 +409,13 @@ function handleCalendarTaskToggleChange(target, updateCalendarTaskSettings) {
   const row = target?.closest?.("[data-calendar-id]");
   setCalendarTaskControlsEnabled(row, Boolean(target?.checked));
   updateCalendarTaskSettings(calendarId, { treatAsTasks: Boolean(target?.checked) });
+}
+function handleCalendarTimeMapToggleChange(target, updateCalendarTaskSettings) {
+  const calendarId = target?.dataset?.calendarId || "";
+  updateCalendarTaskSettings(calendarId, {
+    showInAllowedTimeMaps: Boolean(target?.checked)
+  });
+  refreshOpenTimeMapOptionUIs();
 }
 function handleCalendarTaskSectionChange(target, updateCalendarTaskSettings) {
   const calendarId = target?.dataset?.calendarId || "";
@@ -446,13 +432,6 @@ function handleCalendarTaskSubsectionChange(target, updateCalendarTaskSettings) 
   const calendarId = target?.dataset?.calendarId || "";
   updateCalendarTaskSettings(calendarId, { subsectionId: target?.value || "" });
 }
-function resolveCalendarTaskToggleTarget(target) {
-  if (!target) {return null;}
-  if (target.matches?.("input[data-calendar-task-toggle]")) {return target;}
-  const label = target.closest?.("[data-test-skedpal='google-calendar-task-toggle-label']");
-  if (!label) {return null;}
-  return label.querySelector?.("input[data-calendar-task-toggle]") || null;
-}
 function createCalendarListChangeHandler(persistSettingsSafely, updateCalendarTaskSettings) {
   function handleCalendarListChange(event) {
     const target = event?.target;
@@ -467,6 +446,10 @@ function createCalendarListChangeHandler(persistSettingsSafely, updateCalendarTa
     }
     if (target.matches?.("input[data-calendar-task-toggle]")) {
       handleCalendarTaskToggleChange(target, updateCalendarTaskSettings);
+      return;
+    }
+    if (target.matches?.("input[data-calendar-timemap-toggle]")) {
+      handleCalendarTimeMapToggleChange(target, updateCalendarTaskSettings);
       return;
     }
     if (target.matches?.("select[data-calendar-task-section]")) {
@@ -486,25 +469,6 @@ function createCalendarListChangeHandler(persistSettingsSafely, updateCalendarTa
     }
   }
   return handleCalendarListChange;
-}
-function createCalendarListClickHandler(persistSettingsSafely, updateCalendarTaskSettings) {
-  function handleCalendarListClick(event) {
-    const defaultToggle = resolveCalendarDefaultToggleTarget(event?.target);
-    if (defaultToggle) {
-      handleCalendarDefaultToggleChange(defaultToggle, persistSettingsSafely);
-      return;
-    }
-    const toggle = resolveCalendarTaskToggleTarget(event?.target);
-    if (toggle) {
-      handleCalendarTaskToggleChange(toggle, updateCalendarTaskSettings);
-      return;
-    }
-    const syncToggle = resolveCalendarSyncToggleTarget(event?.target);
-    if (syncToggle) {
-      handleCalendarSyncToggleChange(syncToggle, updateCalendarTaskSettings);
-    }
-  }
-  return handleCalendarListClick;
 }
 function createCalendarConnectHandler() {
   async function handleCalendarConnect() {
@@ -563,13 +527,12 @@ function addListener(cleanupFns, node, eventName, handler) {
   node.addEventListener(eventName, handler);
   cleanupFns.push(() => node.removeEventListener(eventName, handler));
 }
-function attachCalendarListeners(onConnect, onDisconnect, onListChange, onListClick) {
+function attachCalendarListeners(onConnect, onDisconnect, onListChange) {
   const cleanupFns = [];
   addListener(cleanupFns, googleCalendarConnectBtn, "click", onConnect);
   addListener(cleanupFns, googleCalendarRefreshBtn, "click", onConnect);
   addListener(cleanupFns, googleCalendarDisconnectBtn, "click", onDisconnect);
   addListener(cleanupFns, googleCalendarList, "change", onListChange);
-  addListener(cleanupFns, googleCalendarList, "click", onListClick);
   return () => {
     cleanupFns.forEach((cleanup) => cleanup());
   };
@@ -581,11 +544,7 @@ export function initGoogleCalendarSettings(persistSettingsSafely) {
     persistSettingsSafely,
     updateCalendarTaskSettings
   );
-  const onListClick = createCalendarListClickHandler(
-    persistSettingsSafely,
-    updateCalendarTaskSettings
-  );
   const onConnect = createCalendarConnectHandler();
   const onDisconnect = createCalendarDisconnectHandler(persistSettingsSafely);
-  return attachCalendarListeners(onConnect, onDisconnect, onListChange, onListClick);
+  return attachCalendarListeners(onConnect, onDisconnect, onListChange);
 }

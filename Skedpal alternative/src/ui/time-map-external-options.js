@@ -2,22 +2,42 @@ import { EXTERNAL_CALENDAR_TIMEMAP_PREFIX } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { themeColors } from "./theme.js";
 
-function resolveExternalCalendarOptions() {
+function getSelectedExternalCalendarIds(selected = []) {
+  const values = Array.isArray(selected) ? selected : [];
+  return new Set(
+    values
+      .filter((value) => typeof value === "string" && value.startsWith(EXTERNAL_CALENDAR_TIMEMAP_PREFIX))
+      .map((value) => value.slice(EXTERNAL_CALENDAR_TIMEMAP_PREFIX.length))
+      .filter(Boolean)
+  );
+}
+
+function shouldShowCalendarInAllowedTimeMaps(calendarId) {
+  if (!calendarId) {return false;}
+  const settingsMap = state.settingsCache?.googleCalendarTaskSettings;
+  const setting = settingsMap && typeof settingsMap === "object" ? settingsMap[calendarId] : null;
+  return setting?.showInAllowedTimeMaps !== false;
+}
+
+function resolveExternalCalendarOptions(selected = []) {
   const selectedIds = Array.isArray(state.settingsCache?.googleCalendarIds)
     ? state.settingsCache.googleCalendarIds
     : [];
   if (!selectedIds.length) {return [];}
+  const selectedExternalCalendarIds = getSelectedExternalCalendarIds(selected);
   const calendarList = Array.isArray(state.googleCalendarListCache)
     ? state.googleCalendarListCache
     : [];
-  return selectedIds.map((id) => {
+  return selectedIds
+    .filter((id) => shouldShowCalendarInAllowedTimeMaps(id) || selectedExternalCalendarIds.has(id))
+    .map((id) => {
     const entry = calendarList.find((calendar) => calendar.id === id);
     return {
       id,
       name: entry?.summary || id,
       color: entry?.backgroundColor || ""
     };
-  });
+    });
 }
 
 function buildExternalCalendarOption(calendar, selectedIds) {
@@ -48,7 +68,7 @@ function buildExternalCalendarOption(calendar, selectedIds) {
 }
 
 export function getExternalCalendarOptionNodes(selected = []) {
-  const calendars = resolveExternalCalendarOptions();
+  const calendars = resolveExternalCalendarOptions(selected);
   if (!calendars.length) {return [];}
   const selectedIds = new Set(Array.isArray(selected) ? selected : []);
   return calendars.map((calendar) => buildExternalCalendarOption(calendar, selectedIds));

@@ -113,4 +113,42 @@ describe("time map external options", () => {
     const label = findFirstByText(container, "cal-3");
     assert.ok(label);
   });
+
+  it("hides calendars excluded from allowed timemaps", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      googleCalendarIds: ["cal-1", "cal-2"],
+      googleCalendarTaskSettings: {
+        "cal-1": { showInAllowedTimeMaps: false },
+        "cal-2": { showInAllowedTimeMaps: true }
+      }
+    };
+    state.googleCalendarListCache = [
+      { id: "cal-1", summary: "Hidden calendar", backgroundColor: "#112233" },
+      { id: "cal-2", summary: "Visible calendar", backgroundColor: "#445566" }
+    ];
+    const container = new FakeElement("div");
+    appendExternalCalendarOptions(container, []);
+    assert.ok(findFirstByText(container, "Hidden calendar") === null);
+    assert.ok(findFirstByText(container, "Visible calendar"));
+  });
+
+  it("keeps hidden calendars visible when they are already selected", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      googleCalendarIds: ["cal-1"],
+      googleCalendarTaskSettings: {
+        "cal-1": { showInAllowedTimeMaps: false }
+      }
+    };
+    state.googleCalendarListCache = [
+      { id: "cal-1", summary: "Pinned hidden calendar", backgroundColor: "#112233" }
+    ];
+    const container = new FakeElement("div");
+    appendExternalCalendarOptions(container, [`${EXTERNAL_CALENDAR_TIMEMAP_PREFIX}cal-1`]);
+    const input = findFirstByTag(container, "INPUT");
+    assert.ok(input);
+    assert.strictEqual(input.checked, true);
+    assert.ok(findFirstByText(container, "Pinned hidden calendar"));
+  });
 });

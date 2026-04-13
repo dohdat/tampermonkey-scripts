@@ -101,6 +101,9 @@ class FakeElement {
       if (selector === "input[type='checkbox']" && node.tagName === "INPUT") {
         matches.push(node);
       }
+      if (selector === "input[type='checkbox']:checked" && node.tagName === "INPUT" && node.checked) {
+        matches.push(node);
+      }
       if (selector === "[data-block]" && node.dataset?.block !== undefined) {
         matches.push(node);
       }
@@ -232,6 +235,7 @@ const {
   renderTimeMaps,
   renderTaskTimeMapOptions,
   renderTimeMapOptions,
+  refreshOpenTimeMapOptionUIs,
   initTimeMapFormInteractions,
   openTimeMapForm,
   closeTimeMapForm,
@@ -574,6 +578,73 @@ describe("time maps", () => {
       findByTestAttr(container, "timemap-external-option-checkbox")?.checked,
       true
     );
+  });
+
+  it("omits hidden google calendar timemaps from new task options", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      googleCalendarIds: ["cal-1"],
+      googleCalendarTaskSettings: {
+        "cal-1": { showInAllowedTimeMaps: false }
+      }
+    };
+    state.googleCalendarListCache = [
+      { id: "cal-1", summary: "Personal", backgroundColor: "#4285f4" }
+    ];
+    const container = elements.get("task-timemap-options");
+    renderTaskTimeMapOptions([{ id: "tm-regular", name: "Work", color: "#22c55e" }], [], "");
+    assert.strictEqual(container.children.length, 1);
+    assert.strictEqual(
+      findByTestAttr(container, "task-timemap-google-calendar-heading"),
+      null
+    );
+    assert.strictEqual(findByTestAttr(container, "timemap-external-option"), null);
+  });
+
+  it("refreshes mounted timemap option UIs after google calendar setting changes", () => {
+    const taskContainer = elements.get("task-timemap-options");
+    const bulkContainer = new FakeElement("div");
+    const subsectionContainer = new FakeElement("div");
+    domRefs.taskBulkEditTimeMapOptions = bulkContainer;
+    domRefs.subsectionTimeMapOptions = subsectionContainer;
+    state.settingsCache = {
+      ...state.settingsCache,
+      googleCalendarIds: ["cal-1", "cal-2"],
+      googleCalendarTaskSettings: {
+        "cal-1": { showInAllowedTimeMaps: true },
+        "cal-2": { showInAllowedTimeMaps: true }
+      }
+    };
+    state.googleCalendarListCache = [
+      { id: "cal-1", summary: "My tasks", backgroundColor: "#4285f4" },
+      { id: "cal-2", summary: "Skedpal", backgroundColor: "#22c55e" }
+    ];
+
+    renderTaskTimeMapOptions([{ id: "tm-regular", name: "Work", color: "#22c55e" }], [], "");
+    renderTimeMapOptions(
+      bulkContainer,
+      ["external-calendar:cal-1"],
+      [{ id: "tm-regular", name: "Work", color: "#22c55e" }]
+    );
+    renderTimeMapOptions(
+      subsectionContainer,
+      [],
+      [{ id: "tm-regular", name: "Work", color: "#22c55e" }]
+    );
+
+    state.settingsCache = {
+      ...state.settingsCache,
+      googleCalendarTaskSettings: {
+        "cal-1": { showInAllowedTimeMaps: false },
+        "cal-2": { showInAllowedTimeMaps: false }
+      }
+    };
+
+    refreshOpenTimeMapOptionUIs([{ id: "tm-regular", name: "Work", color: "#22c55e" }]);
+
+    assert.strictEqual(findByTestAttr(taskContainer, "timemap-external-option"), null);
+    assert.ok(findByTestAttr(bulkContainer, "timemap-external-option"));
+    assert.strictEqual(findByTestAttr(subsectionContainer, "timemap-external-option"), null);
   });
 
   it("renders fallback timemap content and handles missing lists", () => {

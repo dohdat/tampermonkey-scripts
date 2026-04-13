@@ -265,6 +265,20 @@ export function renderTimeMapOptions(
   );
 }
 
+export function refreshOpenTimeMapOptionUIs(timeMaps = state.tasksTimeMapsCache || []) {
+  renderTaskTimeMapOptions(timeMaps, collectSelectedValues(getTaskTimeMapOptions()));
+  renderTimeMapOptions(
+    domRefs.taskBulkEditTimeMapOptions,
+    collectSelectedValues(domRefs.taskBulkEditTimeMapOptions),
+    timeMaps
+  );
+  renderTimeMapOptions(
+    domRefs.subsectionTimeMapOptions,
+    collectSelectedValues(domRefs.subsectionTimeMapOptions),
+    timeMaps
+  );
+}
+
 export function collectSelectedValues(container) {
   if (!container?.querySelectorAll) {return [];}
   return [...container.querySelectorAll("input[type='checkbox']:checked")].map((el) => {

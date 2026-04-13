@@ -57,6 +57,10 @@ function findZoomButton(container, type) {
   return null;
 }
 
+function findRowByLabel(container, labelText) {
+  return container.children.find((row) => row.children?.[0]?.textContent === labelText);
+}
+
 describe("calendar event modal details", () => {
   let state = null;
   let renderTaskDetailRows = null;
@@ -167,6 +171,93 @@ describe("calendar event modal details", () => {
     assert.ok(trackRow.children?.[1]?.textContent.includes("Best 2"));
   });
 
+  it("renders a last-chance streak label when the open cycle is nearly due", () => {
+    const originalNow = Date.now;
+    const now = new Date("2026-04-13T22:30:00");
+    Date.now = () => now.getTime();
+
+    try {
+      const container = new FakeElement("div");
+      const yesterday = new Date(now);
+      yesterday.setDate(yesterday.getDate() - 1);
+      renderTaskDetailRows(
+        {
+          id: "task-1",
+          repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" },
+          streakEnabled: true,
+          completedOccurrences: [yesterday.toISOString()]
+        },
+        { timeMapId: "tm-1" },
+        container,
+        null
+      );
+
+      const trackRow = container.children.find((row) => row.children?.[0]?.textContent === "Track");
+      assert.ok(trackRow);
+      assert.ok(trackRow.children?.[1]?.textContent.includes("Last chance"));
+    } finally {
+      Date.now = originalNow;
+    }
+  });
+
+  it("renders an at-risk streak label before the last-chance window", () => {
+    const originalNow = Date.now;
+    const now = new Date("2026-04-13T18:30:00");
+    Date.now = () => now.getTime();
+
+    try {
+      const container = new FakeElement("div");
+      const yesterday = new Date(now);
+      yesterday.setDate(yesterday.getDate() - 1);
+      renderTaskDetailRows(
+        {
+          id: "task-1",
+          repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" },
+          streakEnabled: true,
+          completedOccurrences: [yesterday.toISOString()]
+        },
+        { timeMapId: "tm-1" },
+        container,
+        null
+      );
+
+      const trackRow = container.children.find((row) => row.children?.[0]?.textContent === "Track");
+      assert.ok(trackRow);
+      assert.ok(trackRow.children?.[1]?.textContent.includes("At risk"));
+    } finally {
+      Date.now = originalNow;
+    }
+  });
+
+  it("renders a reset streak label when the streak is broken", () => {
+    const originalNow = Date.now;
+    const now = new Date("2026-04-13T12:00:00");
+    Date.now = () => now.getTime();
+
+    try {
+      const container = new FakeElement("div");
+      const twoDaysAgo = new Date(now);
+      twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
+      renderTaskDetailRows(
+        {
+          id: "task-1",
+          repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" },
+          streakEnabled: true,
+          completedOccurrences: [twoDaysAgo.toISOString()]
+        },
+        { timeMapId: "tm-1" },
+        container,
+        null
+      );
+
+      const trackRow = container.children.find((row) => row.children?.[0]?.textContent === "Track");
+      assert.ok(trackRow);
+      assert.ok(trackRow.children?.[1]?.textContent.includes("Reset"));
+    } finally {
+      Date.now = originalNow;
+    }
+  });
+
   it("omits the repeat count row when repeat tracking is disabled", () => {
     const container = new FakeElement("div");
     const now = new Date();
@@ -223,6 +314,138 @@ describe("calendar event modal details", () => {
     assert.strictEqual(hasAnchors, false);
   });
 
+  it("renders compact link labels while preserving full link targets", () => {
+    const container = new FakeElement("div");
+    const fullLink =
+      "https://www.google.com/calendar/event?eid=cWh2OGNpYXV4cmFyZTB1cWFlNHN2NmdyNWs";
+
+    renderExternalDetailRows(
+      {
+        id: "event-1",
+        calendarId: "cal-1",
+        link: fullLink
+      },
+      container
+    );
+
+    const linkRow = findRowByLabel(container, "Link");
+    const linkValue = linkRow?.children?.[1];
+    assert.ok(linkValue);
+    assert.strictEqual(linkValue.tagName, "A");
+    assert.strictEqual(linkValue.href, fullLink);
+    assert.strictEqual(linkValue.textContent, "google.com/calendar/event");
+    assert.strictEqual(linkValue.title, fullLink);
+  });
+
+  it("renders separate meeting and calendar links for external events when both exist", () => {
+    const container = new FakeElement("div");
+    const meetingLink = "https://cisco.webex.com/cisco/j.php?MTID=meeting123";
+    const calendarLink = "https://calendar.google.com/calendar/event?eid=external123";
+
+    renderExternalDetailRows(
+      {
+        id: "event-1",
+        calendarId: "cal-1",
+        title: `[Cisco] Review ${meetingLink} #UID:abc123`,
+        link: calendarLink
+      },
+      container
+    );
+
+    const meetingRow = findRowByLabel(container, "Meeting");
+    const calendarRow = findRowByLabel(container, "Calendar Link");
+    const eventIdRow = findRowByLabel(container, "Event ID");
+    assert.ok(meetingRow);
+    assert.ok(calendarRow);
+    assert.strictEqual(eventIdRow, undefined);
+    assert.strictEqual(meetingRow.children?.[1]?.href, meetingLink);
+    assert.strictEqual(meetingRow.children?.[1]?.textContent, "cisco.webex.com/cisco/j.php");
+    assert.strictEqual(calendarRow.children?.[1]?.href, calendarLink);
+    assert.strictEqual(calendarRow.children?.[1]?.textContent, "calendar.google.com/calendar/event");
+  });
+
+  it("deduplicates external links when the title link matches the calendar link", () => {
+    const container = new FakeElement("div");
+    const sharedLink = "https://calendar.google.com/calendar/event?eid=shared123";
+
+    renderExternalDetailRows(
+      {
+        id: "event-1",
+        calendarId: "cal-1",
+        title: `Calendar event ${sharedLink}`,
+        link: sharedLink
+      },
+      container
+    );
+
+    assert.ok(findRowByLabel(container, "Link"));
+    assert.strictEqual(findRowByLabel(container, "Meeting"), undefined);
+    assert.strictEqual(findRowByLabel(container, "Calendar Link"), undefined);
+  });
+
+  it("uses only the hostname when a link has no meaningful path", () => {
+    const container = new FakeElement("div");
+    const fullLink = "https://example.com?source=calendar";
+
+    renderExternalDetailRows(
+      {
+        id: "event-1",
+        calendarId: "cal-1",
+        link: fullLink
+      },
+      container
+    );
+
+    const linkRow = findRowByLabel(container, "Link");
+    const linkValue = linkRow?.children?.[1];
+    assert.ok(linkValue);
+    assert.strictEqual(linkValue.textContent, "example.com");
+    assert.strictEqual(linkValue.title, fullLink);
+  });
+
+  it("falls back to a compact truncated label for invalid links", () => {
+    const container = new FakeElement("div");
+    const invalidLink = "not-a-valid-link-value-that-should-still-render-compactly-in-the-modal";
+
+    renderTaskDetailRows(
+      {
+        id: "task-1",
+        section: "section-1",
+        link: invalidLink
+      },
+      { timeMapId: "tm-1" },
+      container,
+      null
+    );
+
+    const linkRow = findRowByLabel(container, "Link");
+    const linkValue = linkRow?.children?.[1];
+    assert.ok(linkValue);
+    assert.strictEqual(linkValue.tagName, "A");
+    assert.strictEqual(linkValue.href, invalidLink);
+    assert.ok(linkValue.textContent.length <= 36);
+    assert.ok(linkValue.textContent.includes("..."));
+    assert.ok(linkValue.textContent.startsWith("not-a-valid-link"));
+    assert.ok(linkValue.textContent.endsWith("the-modal"));
+    assert.strictEqual(linkValue.title, invalidLink);
+  });
+
+  it("omits empty external metadata rows and keeps the compact link row", () => {
+    const container = new FakeElement("div");
+    renderExternalDetailRows(
+      {
+        id: "",
+        calendarId: "",
+        link: "https://example.com"
+      },
+      container
+    );
+
+    assert.strictEqual(container.children.length, 1);
+    assert.strictEqual(container.children[0]?.children?.[0]?.textContent, "Link");
+    assert.strictEqual(container.children[0]?.children?.[1]?.textContent, "example.com");
+  });
+
   it("invokes the zoom handler with section metadata", () => {
     const container = new FakeElement("div");
     let zoomed = null;
@@ -246,6 +469,25 @@ describe("calendar event modal details", () => {
       sectionId: "section-1",
       subsectionId: "sub-1"
     });
+  });
+
+  it("ignores malformed zoom click payloads", () => {
+    const container = new FakeElement("div");
+    renderTaskDetailRows(
+      {
+        id: "task-1",
+        section: "section-1",
+        subsection: "sub-1"
+      },
+      { timeMapId: "tm-1" },
+      container,
+      () => {}
+    );
+
+    const zoomButton = findZoomButton(container, "subsection");
+    assert.ok(zoomButton);
+    assert.doesNotThrow(() => zoomButton.listeners.click({ currentTarget: {} }));
+    assert.doesNotThrow(() => zoomButton.listeners.click({ currentTarget: { dataset: {} } }));
   });
 
   it("returns early when the external container is missing", () => {

@@ -1,6 +1,5 @@
 import {
   TASK_REPEAT_NONE,
-  CALENDAR_EVENT_MODAL_EXTERNAL_EYEBROW,
   END_OF_DAY_HOUR,
   END_OF_DAY_MINUTE,
   END_OF_DAY_MS,
@@ -28,6 +27,7 @@ import {
   renderExternalDetailRows,
   renderTaskDetailRows
 } from "./calendar-event-modal-details.js";
+import { parseExternalEventTitle } from "./calendar-external-title.js";
 import {
   resolveCalendarModalRef,
   setCalendarActionInputVisibility,
@@ -293,10 +293,7 @@ export function openExternalEventModal(event, anchorEl = null) {
   activeEventMeta = null;
   activeExternalEvent = event;
   activeExternalAnchor = anchorEl;
-  setCalendarModalEyebrow(
-    domRefs.calendarEventModalEyebrow,
-    CALENDAR_EVENT_MODAL_EXTERNAL_EYEBROW
-  );
+  setCalendarModalEyebrow(domRefs.calendarEventModalEyebrow, "");
   setCalendarModalToolbarVisibility(domRefs.calendarEventModalToolbar, true);
   const actionButtons = getCalendarEventActionButtons(calendarEventModal);
   setActionButtonVisibility(actionButtons, {
@@ -307,10 +304,11 @@ export function openExternalEventModal(event, anchorEl = null) {
     delete: true
   });
   setDeferInputVisibility(false);
+  const { displayTitle } = parseExternalEventTitle(event.title || "");
   setCalendarModalText(
     domRefs.calendarEventModalTitle,
     "calendar-event-modal-title",
-    event.title || "Calendar event"
+    displayTitle || "Calendar event"
   );
   if (event.start && event.end) {
     setCalendarModalText(

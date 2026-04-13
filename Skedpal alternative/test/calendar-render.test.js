@@ -521,6 +521,39 @@ describe("calendar render", () => {
     assert.strictEqual(linkIcons.length, 1);
   });
 
+  it("falls back to no-title when cleanup removes the raw external title", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const start = new Date(2026, 0, 6, 12, 0, 0);
+    const end = new Date(2026, 0, 6, 13, 0, 0);
+    state.calendarExternalEvents = [
+      {
+        id: "ext-4",
+        calendarId: "cal-4",
+        title: "https://cisco.webex.com #UID:abc123",
+        link: "https://calendar.google.com/event?eid=ext-4",
+        start,
+        end,
+        source: "external"
+      }
+    ];
+
+    const range = getCalendarRange(state.calendarAnchorDate, state.calendarViewMode);
+    const bufferedRange = buildBufferedRange(range);
+    state.calendarExternalRange = bufferedRange;
+    state.calendarExternalRangeKey = buildRangeKey(
+      bufferedRange,
+      state.calendarViewMode,
+      state.settingsCache.googleCalendarIds
+    );
+    await renderCalendar([]);
+
+    const events = findByTestId(domRefs.calendarGrid, "calendar-event");
+    assert.strictEqual(events.length, 1);
+    const linkText = findByTestId(events[0], "calendar-event-title-link-text");
+    assert.strictEqual(linkText.length, 1);
+    assert.strictEqual(linkText[0].textContent, "https://cisco.webex.com");
+  });
+
   it("strips UID from titles without links", async () => {
     const { domRefs, renderCalendar } = testRefs;
     const start = new Date(2026, 0, 6, 15, 0, 0);

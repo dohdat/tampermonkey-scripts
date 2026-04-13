@@ -32,6 +32,7 @@ export const dayOptions = [
 export const TIME_MAP_MINUTES_IN_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR;
 export const TIME_MAP_MINUTE_STEP = FIFTEEN;
 export const CALENDAR_CREATE_CLICK_STEP_MINUTES = 30;
+export const CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH = 36;
 export const TASK_REPEAT_DAY_MODE_DEFAULT = "completion";
 export const TIME_MAP_DEFAULT_START = "09:00";
 export const TIME_MAP_DEFAULT_END = "12:00";

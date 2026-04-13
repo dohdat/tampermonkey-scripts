@@ -22,14 +22,13 @@ import {
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { themeColors } from "./theme.js";
 import { state } from "./state/page-state.js";
+import { parseExternalEventTitle } from "./calendar-external-title.js";
 import { buildOpenInNewTabIcon } from "./utils.js";
 
 export const HOUR_HEIGHT = ONE_TWENTY;
 const EVENT_GUTTER = TWO;
 const EVENT_EDGE_INSET = EIGHT;
 const EVENT_OVERLAP_INSET = FOUR;
-const URL_PATTERN = /https?:\/\/\S+/;
-const UID_PATTERN = /#?UID:[^\s]+/;
 
 export function formatEventTimeRange(start, end) {
   const startLabel = start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -226,15 +225,10 @@ function applyEventDataset(block, item) {
 }
 
 function buildEventTitle(item) {
-  const titleText = item.event.title || "";
-  const cleanedTitle = titleText.replace(UID_PATTERN, "").trim();
-  const urlMatch = cleanedTitle.match(URL_PATTERN);
-  const urlFromTitle = urlMatch ? urlMatch[0] : "";
-  const displayText = urlFromTitle
-    ? cleanedTitle.replace(URL_PATTERN, "").trim()
-    : cleanedTitle;
+  const { displayTitle, embeddedUrl } = parseExternalEventTitle(item.event.title || "");
+  const displayText = displayTitle;
   const fallbackTitle = displayText || "(No title)";
-  const linkUrl = urlFromTitle || item.event.link || "";
+  const linkUrl = embeddedUrl || item.event.link || "";
   const title = document.createElement("div");
   title.className = "calendar-event-title inline-flex items-center gap-1.5";
   title.setAttribute("data-test-skedpal", "calendar-event-title");

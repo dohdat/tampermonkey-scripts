@@ -1,7 +1,9 @@
 import { TASK_REPEAT_NONE } from "../constants.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
+import { parseExternalEventTitle } from "./calendar-external-title.js";
 import { buildRepeatSummary } from "./repeat-summary.js";
 import { state } from "./state/page-state.js";
+import { CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, THREE, TWO } from "./constants.js";
 import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
 
 let detailZoomButtons = [];
@@ -65,6 +67,49 @@ function pushDetailRow(rows, label, value, extra = {}) {
   rows.push({ label, value, ...extra });
 }
 
+function truncateMiddle(value, maxLength = CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH) {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text || text.length <= maxLength) {return text;}
+  const ellipsis = "...";
+  if (maxLength <= ellipsis.length) {return text.slice(0, maxLength);}
+  const visibleCount = Math.max(maxLength - ellipsis.length, 0);
+  const startLength = Math.ceil((visibleCount * TWO) / THREE);
+  const endLength = Math.max(visibleCount - startLength, 0);
+  return `${text.slice(0, startLength)}${ellipsis}${text.slice(text.length - endLength)}`;
+}
+
+function getCompactLinkLabel(value) {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) {return "";}
+  try {
+    const url = new URL(text);
+    const hostname = (url.hostname || "").replace(/^www\./i, "");
+    const pathSegments = url.pathname
+      .split("/")
+      .filter(Boolean)
+      .slice(0, TWO)
+      .join("/");
+    let compactValue = text;
+    if (hostname) {
+      compactValue = pathSegments ? `${hostname}/${pathSegments}` : hostname;
+    }
+    return truncateMiddle(compactValue);
+  } catch {
+    return truncateMiddle(text);
+  }
+}
+
+function applyLinkValueAttributes(node, row, index) {
+  if (!node || !row?.isLink) {return;}
+  node.href = row.value;
+  node.target = "_blank";
+  node.rel = "noopener noreferrer";
+  node.textContent = getCompactLinkLabel(row.value);
+  node.title = row.value;
+  node.setAttribute("aria-label", `Open ${row.label.toLowerCase()}: ${row.value}`);
+  node.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
+}
+
 function buildTaskDetailRows(task, eventMeta) {
   const rows = [];
   pushDetailRow(rows, "TimeMap", getTimeMapLabel(eventMeta?.timeMapId), {
@@ -92,11 +137,33 @@ function buildTaskDetailRows(task, eventMeta) {
   return rows;
 }
 
+function normalizeComparableUrl(value) {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) {return "";}
+  try {
+    const url = new URL(text);
+    url.hash = "";
+    return url.toString();
+  } catch {
+    return text;
+  }
+}
+
 function buildExternalDetailRows(event) {
   const rows = [];
+  const { embeddedUrl: meetingLink } = parseExternalEventTitle(event?.title || "");
+  const calendarLink = typeof event?.link === "string" ? event.link.trim() : "";
+  const hasDistinctLinks =
+    meetingLink &&
+    calendarLink &&
+    normalizeComparableUrl(meetingLink) !== normalizeComparableUrl(calendarLink);
   pushDetailRow(rows, "Calendar", event.calendarId || "");
-  pushDetailRow(rows, "Event ID", event.id || "");
-  pushDetailRow(rows, "Link", event.link || "", { isLink: true });
+  if (hasDistinctLinks) {
+    pushDetailRow(rows, "Meeting", meetingLink, { isLink: true });
+    pushDetailRow(rows, "Calendar Link", calendarLink, { isLink: true });
+  } else {
+    pushDetailRow(rows, "Link", meetingLink || calendarLink, { isLink: true });
+  }
   return rows;
 }
 
@@ -141,9 +208,6 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
     if (row.isLink) {
       value = document.createElement("a");
       value.className = "calendar-event-modal__detail-value calendar-event-modal__detail-link";
-      value.href = row.value;
-      value.target = "_blank";
-      value.rel = "noopener noreferrer";
     } else if (row.zoomType) {
       value = document.createElement("button");
       value.type = "button";
@@ -158,8 +222,12 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
       value = document.createElement("span");
       value.className = "calendar-event-modal__detail-value";
     }
-    value.textContent = row.value;
-    value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
+    if (row.isLink) {
+      applyLinkValueAttributes(value, row, index);
+    } else {
+      value.textContent = row.value;
+      value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
+    }
     if (row.priorityValue) {
       value.classList.add("priority-text");
       value.dataset.priority = String(row.priorityValue);
@@ -189,15 +257,16 @@ export function renderExternalDetailRows(event, container) {
     if (row.isLink) {
       value = document.createElement("a");
       value.className = "calendar-event-modal__detail-value calendar-event-modal__detail-link";
-      value.href = row.value;
-      value.target = "_blank";
-      value.rel = "noopener noreferrer";
     } else {
       value = document.createElement("span");
       value.className = "calendar-event-modal__detail-value";
     }
-    value.textContent = row.value || "";
-    value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
+    if (row.isLink) {
+      applyLinkValueAttributes(value, row, index);
+    } else {
+      value.textContent = row.value || "";
+      value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
+    }
     wrap.appendChild(label);
     wrap.appendChild(value);
     container.appendChild(wrap);

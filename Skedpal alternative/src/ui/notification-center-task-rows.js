@@ -183,12 +183,20 @@ export function getAtRiskStreakCount(tasks = state.tasksCache, options = {}) {
   }, 0);
 }
 
+function shouldSuppressMissedSummaryForTask(task, now) {
+  if (!task || task.completed) {return false;}
+  const streak = getRepeatStreak(task, { now });
+  return streak.isAtRisk;
+}
+
 export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) {
   const rows = [];
   const rowsById = new Map();
   const now = options.now instanceof Date ? options.now : new Date(options.now || Date.now());
   const nowTime = now.getTime();
-  getMissedTaskRows(tasks, state.settingsCache).forEach((row) => {
+  getMissedTaskRows(tasks, state.settingsCache, now).forEach((row) => {
+    const task = (tasks || []).find((entry) => entry?.id && entry.id === row.id) || null;
+    if (shouldSuppressMissedSummaryForTask(task, now)) {return;}
     if (!shouldIncludeMissedTaskRow(row)) {return;}
     const entry = {
       ...row,

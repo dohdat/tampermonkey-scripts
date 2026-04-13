@@ -591,7 +591,7 @@ describe("calendar event modal", () => {
     const externalEvent = {
       id: "ext-1",
       calendarId: "cal-1",
-      title: "External meeting",
+      title: "External meeting https://cisco.webex.com #UID:ext-1",
       link: "https://calendar.google.com/event?eid=ext-1",
       start: new Date(2026, 0, 8, 8, 0, 0),
       end: new Date(2026, 0, 8, 9, 0, 0)
@@ -599,9 +599,9 @@ describe("calendar event modal", () => {
 
     openExternalEventModal(externalEvent);
 
-    assert.strictEqual(refs.eyebrow.textContent, "Google Calendar");
-    assert.strictEqual(refs.eyebrow.className.includes("hidden"), false);
-    assert.strictEqual(refs.eyebrow.hidden, false);
+    assert.strictEqual(refs.eyebrow.textContent, "");
+    assert.strictEqual(refs.eyebrow.className.includes("hidden"), true);
+    assert.strictEqual(refs.eyebrow.hidden, true);
     assert.strictEqual(refs.toolbar.className.includes("hidden"), false);
     assert.strictEqual(refs.toolbar.hidden, false);
     assert.ok(refs.actions[0].className.includes("hidden"));
@@ -614,6 +614,21 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.actions[4].className.includes("hidden"), false);
     assert.strictEqual(refs.title.textContent, "External meeting");
     assert.ok(refs.details.children.length > 0);
+  });
+
+  it("falls back to a generic modal title when cleanup removes the raw external title", () => {
+    const externalEvent = {
+      id: "ext-2",
+      calendarId: "cal-1",
+      title: "https://cisco.webex.com #UID:ext-2",
+      link: "https://calendar.google.com/event?eid=ext-2",
+      start: new Date(2026, 0, 8, 8, 0, 0),
+      end: new Date(2026, 0, 8, 9, 0, 0)
+    };
+
+    openExternalEventModal(externalEvent);
+
+    assert.strictEqual(refs.title.textContent, "Calendar event");
   });
 
   it("returns early when modal refs are missing", () => {

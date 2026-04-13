@@ -595,6 +595,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-shell"]{display:flex;flex-direction:column;max-height:calc(100vh - var(--space-6))}
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-grid"]{flex:1;overflow-y:auto}
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-title"]{display:none}
+[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-view-day-only"]{display:none}
 [data-test-skedpal="calendar-grid"]{scrollbar-width:none;-ms-overflow-style:none}
 [data-test-skedpal="calendar-grid"]::-webkit-scrollbar{width:0;height:0}
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-shell"][data-view-mode="day"]{max-width:100%}

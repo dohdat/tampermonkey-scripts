@@ -1,15 +1,12 @@
 import {
-  FORTY,
   HOURS_PER_DAY,
   INDEX_NOT_FOUND,
   MINUTES_PER_HOUR,
   MS_PER_MINUTE,
   ONE_HUNDRED,
   PERCENT_LABEL_CAP,
-  REPORT_MISSED_FILL_COLOR,
   TEN,
   TWO,
-  deferIconSvg,
   TASK_REPEAT_NONE,
   TASK_STATUS_IGNORED,
   TASK_STATUS_UNSCHEDULED,
@@ -21,9 +18,6 @@ import {
   getExpectedOccurrenceCount
 } from "../background/schedule-helpers.js";
 import { state } from "./state/page-state.js";
-import { formatDateTime, normalizeTimeMap, renderInBatches } from "./utils.js";
-import { renderTaskCard } from "./tasks/task-card.js";
-import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
 import { buildFirstOccurrenceUnscheduledMap } from "./tasks/tasks-render-helpers.js";
 import { ensureExternalEvents } from "./calendar-external.js";
 import {
@@ -47,7 +41,6 @@ import {
   isSequentialSingleBlocked
 } from "./report-sequential.js";
 export { getUniqueAvailabilityMinutes };
-let reportRenderToken = 0;
 
 function buildReportHorizonRange(settings) {
   const horizonDays =
@@ -180,75 +173,11 @@ function buildTaskReportMetrics(task, now, settings) {
   };
 }
 
-function getMissedFillPercent(row) {
-  if (row.expectedCount > 0) {
-    return Math.min(
-      ONE_HUNDRED,
-      Math.max(0, (row.missedLastRun / row.expectedCount) * ONE_HUNDRED)
-    );
-  }
-  return row.missedCount > 0 ? ONE_HUNDRED : 0;
-}
-
 function isStartFromInFuture(task, now) {
   if (!task?.startFrom) {return false;}
   const startFrom = new Date(task.startFrom);
   if (Number.isNaN(startFrom.getTime())) {return false;}
   return startFrom > now;
-}
-
-function buildReportTaskContext(rows, timeMaps, expandedTaskDetails) {
-  const timeMapById = new Map(
-    (timeMaps || []).map((timeMap) => [timeMap.id, normalizeTimeMap(timeMap)])
-  );
-  return {
-    tasks: rows,
-    timeMapById,
-    collapsedTasks: new Set(),
-    expandedTaskDetails:
-      expandedTaskDetails instanceof Set ? expandedTaskDetails : new Set(),
-    hideSummaryRow: true,
-    computeTotalDuration: (task) => getTaskNumber(task.durationMin),
-    getTaskDepthById: () => 0,
-    getSectionName: () => "",
-    getSubsectionName: () => ""
-  };
-}
-
-function formatMissedPercentage(missedCount, expectedCount) {
-  if (!expectedCount || expectedCount <= 0) {return "";}
-  const ratio = Math.min(1, Math.max(0, missedCount / expectedCount));
-  return ` (${Math.round(ratio * ONE_HUNDRED)}%)`;
-}
-
-function buildFirstOccurrenceIssueLabel(row) {
-  if (!row.firstOccurrenceUnscheduled) {return null;}
-  const issueText = document.createElement("span");
-  issueText.className = "font-medium text-red-300";
-  issueText.setAttribute("data-test-skedpal", "report-missed-first-unscheduled");
-  issueText.textContent = "First occurrence is unscheduled";
-  return issueText;
-}
-
-function appendExpandedReportMeta(card, row, context) {
-  if (!context?.expandedTaskDetails?.has(row.id)) {return;}
-  const priorityValue = Number(row.priority) || 0;
-  const priorityMarkup = priorityValue
-    ? `Priority: <span class="priority-text" data-priority="${priorityValue}" data-test-skedpal="report-missed-priority-value">${getPriorityLabel(priorityValue)}</span>`
-    : "Priority: Normal";
-  const meta = document.createElement("div");
-  meta.className = "mt-2 flex flex-wrap gap-2 text-xs text-slate-400";
-  meta.setAttribute("data-test-skedpal", "report-missed-meta");
-  meta.innerHTML = `
-    <span data-test-skedpal="report-missed-status">Status: ${row.status}</span>
-    <span data-test-skedpal="report-missed-priority">${priorityMarkup}</span>
-    <span data-test-skedpal="report-missed-deadline">Deadline: ${
-      row.deadline ? formatDateTime(row.deadline) : "None"
-    }</span>
-    <span data-test-skedpal="report-missed-section">Section: ${row.sectionLabel}</span>
-    <span data-test-skedpal="report-missed-subsection">Subsection: ${row.subsectionLabel}</span>
-  `;
-  card.appendChild(meta);
 }
 
 export function getTimeMapUsageRows(tasks = [], timeMaps = [], settings = state.settingsCache) {
@@ -345,54 +274,6 @@ export function getMissedTaskRows(
       };
     })
     .sort(compareMissedTaskRows);
-}
-
-function buildReportRow(row, context) {
-  const card = renderTaskCard(row, context);
-  const wrapper = document.createElement("div");
-  wrapper.setAttribute("data-test-skedpal", "report-missed-row");
-  wrapper.appendChild(card);
-  const fillPercent = getMissedFillPercent(row);
-  if (fillPercent > 0) {
-    card.style.backgroundImage =
-      `linear-gradient(90deg, ${REPORT_MISSED_FILL_COLOR} ${fillPercent}%, rgba(0, 0, 0, 0) ${fillPercent}%)`;
-  }
-  const missedBase = row.expectedCount
-    ? `Missed: ${row.missedLastRun} of ${row.expectedCount}${formatMissedPercentage(
-        row.missedLastRun,
-        row.expectedCount
-      )}`
-    : `Missed: ${row.missedCount}`;
-  const summaryRow = document.createElement("div");
-  summaryRow.className = "task-summary-row";
-  summaryRow.setAttribute("data-test-skedpal", "report-missed-summary");
-  summaryRow.style.display = "flex";
-  summaryRow.style.alignItems = "center";
-  summaryRow.style.marginLeft = "auto";
-  summaryRow.style.gap = "0.35rem";
-  const summaryText = document.createElement("span");
-  summaryText.setAttribute("data-test-skedpal", "report-missed-summary-text");
-  summaryText.textContent = missedBase;
-  const issueText = buildFirstOccurrenceIssueLabel(row);
-  if (issueText) {summaryRow.appendChild(issueText);}
-  summaryRow.appendChild(summaryText);
-  if (row.repeat && row.repeat.type !== TASK_REPEAT_NONE) {
-    const delayBtn = document.createElement("button");
-    delayBtn.type = "button";
-    delayBtn.className = "title-icon-btn";
-    delayBtn.title = "Delay occurrence";
-    delayBtn.setAttribute("aria-label", "Delay occurrence");
-    delayBtn.setAttribute("data-test-skedpal", "report-missed-delay");
-    delayBtn.dataset.reportDelay = row.id;
-    delayBtn.innerHTML = deferIconSvg;
-    summaryRow.appendChild(delayBtn);
-  }
-  const actionsWrap = card.querySelector(".task-actions-wrap");
-  if (actionsWrap) {
-    actionsWrap.appendChild(summaryRow);
-  }
-  appendExpandedReportMeta(card, row, context);
-  return wrapper;
 }
 
 function formatMinutesSummary(scheduledMinutes, capacityMinutes) {
@@ -534,7 +415,6 @@ export function renderReport(tasks = state.tasksCache) {
       renderReport(state.tasksCache);
     }
   });
-  const renderToken = ++reportRenderToken;
   reportList.innerHTML = "";
   const usageRows = getTimeMapUsageRows(
     tasks,
@@ -557,33 +437,8 @@ export function renderReport(tasks = state.tasksCache) {
     })
   );
   restoreReportTimeMapSearchFocus(reportList, searchFocusState);
-  const rows = getMissedTaskRows(tasks, state.settingsCache);
-  const reportContext = buildReportTaskContext(
-    rows,
-    state.tasksTimeMapsCache,
-    state.expandedTaskDetails
-  );
   if (reportBadge) {
     reportBadge.textContent = "";
     reportBadge.classList.toggle("hidden", true);
   }
-  if (!rows.length) {
-    const empty = document.createElement("div");
-    empty.className =
-      "rounded-2xl border-dashed border-slate-800 bg-slate-900/50 p-4 text-sm text-slate-400";
-    empty.setAttribute("data-test-skedpal", "report-empty");
-    empty.textContent = "No missed tasks yet.";
-    reportList.appendChild(empty);
-    return;
-  }
-  renderInBatches({
-    items: rows,
-    batchSize: FORTY,
-    shouldCancel: () => renderToken !== reportRenderToken,
-    renderBatch: (batch) => {
-      const fragment = document.createDocumentFragment();
-      batch.forEach((row) => fragment.appendChild(buildReportRow(row, reportContext)));
-      reportList.appendChild(fragment);
-    }
-  });
 }

@@ -1,9 +1,230 @@
-import { domRefs } from "../constants.js";
+import { Sortable } from "../../../vendor/sortable.esm.js";
+import {
+  TASK_CARD_SELECTOR,
+  TASK_SELECTED_CLASS,
+  TASK_SELECTION_MIN_COUNT,
+  domRefs
+} from "../constants.js";
 import { state } from "../state/page-state.js";
+import { hideTaskFloatingPanel, showTaskFloatingPanel } from "./task-floating-panel.js";
+
+function ensureSelectionSet() {
+  if (!(state.taskSelectionIds instanceof Set)) {
+    state.taskSelectionIds = new Set(state.taskSelectionIds || []);
+  }
+  return state.taskSelectionIds;
+}
+
+function getTaskIdFromCard(card) {
+  return card?.dataset?.taskId || "";
+}
+
+function getTaskCards() {
+  if (!domRefs.taskList?.querySelectorAll) {return [];}
+  return [...domRefs.taskList.querySelectorAll(TASK_CARD_SELECTOR)];
+}
+
+function getVisibleTaskIds() {
+  return getTaskCards().map(getTaskIdFromCard).filter(Boolean);
+}
+
+function pruneSelectionState() {
+  const visibleIds = new Set(getVisibleTaskIds());
+  const nextIds = [...ensureSelectionSet()].filter((taskId) => visibleIds.has(taskId));
+  state.taskSelectionIds = new Set(nextIds);
+  if (state.taskSelectionAnchorId && !state.taskSelectionIds.has(state.taskSelectionAnchorId)) {
+    state.taskSelectionAnchorId = nextIds[nextIds.length - 1] || "";
+  }
+  return nextIds;
+}
+
+function toggleTaskCardClass(card, selected) {
+  card?.classList?.[selected ? "add" : "remove"]?.(TASK_SELECTED_CLASS);
+}
+
+function applyTaskCardSelection(card, selected) {
+  if (!card) {return;}
+  const sortableUtils = Sortable?.utils;
+  const canUseSortableApi =
+    sortableUtils &&
+    typeof sortableUtils.select === "function" &&
+    typeof sortableUtils.deselect === "function" &&
+    card.parentNode;
+  if (canUseSortableApi) {
+    if (selected) {
+      sortableUtils.select(card);
+    } else {
+      sortableUtils.deselect(card);
+    }
+  }
+  toggleTaskCardClass(card, selected);
+}
+
+function syncCardsToSelectionSet() {
+  const selectedIds = ensureSelectionSet();
+  getTaskCards().forEach((card) => {
+    applyTaskCardSelection(card, selectedIds.has(getTaskIdFromCard(card)));
+  });
+}
+
+function updateSelectionCountLabel(count) {
+  if (!domRefs.taskSelectionCount) {return;}
+  domRefs.taskSelectionCount.textContent = `${count} selected`;
+}
+
+export function refreshTaskSelectionUi() {
+  const selectedIds = pruneSelectionState();
+  const count = selectedIds.length;
+  updateSelectionCountLabel(count);
+  if (!domRefs.taskSelectionBanner) {return count;}
+  const showBanner = count >= TASK_SELECTION_MIN_COUNT && !state.bulkEditActive;
+  if (showBanner) {
+    showTaskFloatingPanel(domRefs.taskSelectionBanner);
+  } else {
+    hideTaskFloatingPanel(domRefs.taskSelectionBanner);
+  }
+  return count;
+}
+
+function replaceSelectedTaskIds(taskIds, anchorId = undefined) {
+  state.taskSelectionIds = new Set(taskIds.filter(Boolean));
+  if (anchorId !== undefined) {
+    state.taskSelectionAnchorId = anchorId || "";
+  } else if (state.taskSelectionAnchorId && !state.taskSelectionIds.has(state.taskSelectionAnchorId)) {
+    const nextIds = [...state.taskSelectionIds];
+    state.taskSelectionAnchorId = nextIds[nextIds.length - 1] || "";
+  }
+  syncCardsToSelectionSet();
+  refreshTaskSelectionUi();
+  return [...state.taskSelectionIds];
+}
+
+function getClosestTarget(target, selector) {
+  if (!target || typeof target.closest !== "function") {return null;}
+  return target.closest(selector);
+}
+
+function isSelectionInteractiveTarget(target) {
+  if (!target) {return false;}
+  if (target.isContentEditable) {return true;}
+  return Boolean(getClosestTarget(target, "button, a, input, textarea, select, label"));
+}
+
+function resolveSelectionTargetFromEvent(event) {
+  const target = event?.target || null;
+  const taskCard = getClosestTarget(target, '[data-test-skedpal="task-card"]');
+  return {
+    target,
+    taskCard,
+    taskId: getTaskIdFromCard(taskCard)
+  };
+}
+
+function applySelectionGesture(taskId, event) {
+  if (!taskId) {return false;}
+  if (event.shiftKey) {
+    selectTaskRange(taskId, { append: Boolean(event.metaKey || event.ctrlKey) });
+    return true;
+  }
+  if (event.metaKey || event.ctrlKey) {
+    toggleTaskSelection(taskId);
+    return true;
+  }
+  selectSingleTask(taskId);
+  return true;
+}
 
 export function getSelectedTaskCards() {
-  if (!domRefs.taskList) {return [];}
-  return [...domRefs.taskList.querySelectorAll(".sortable-selected[data-task-id]")];
+  const selectedIds = ensureSelectionSet();
+  if (selectedIds.size > 0) {
+    return getTaskCards().filter((card) => selectedIds.has(getTaskIdFromCard(card)));
+  }
+  if (!domRefs.taskList?.querySelectorAll) {return [];}
+  return [...domRefs.taskList.querySelectorAll(`.${TASK_SELECTED_CLASS}[data-task-id]`)];
+}
+
+export function getSelectedTaskIds() {
+  return pruneSelectionState();
+}
+
+export function syncTaskSelectionToDom() {
+  pruneSelectionState();
+  syncCardsToSelectionSet();
+  return refreshTaskSelectionUi();
+}
+
+export function clearTaskSelection(options = {}) {
+  const { keepAnchor = false } = options;
+  replaceSelectedTaskIds([], keepAnchor ? state.taskSelectionAnchorId : "");
+}
+
+export function selectSingleTask(taskId) {
+  if (!taskId) {
+    clearTaskSelection();
+    return [];
+  }
+  return replaceSelectedTaskIds([taskId], taskId);
+}
+
+export function toggleTaskSelection(taskId) {
+  if (!taskId) {return getSelectedTaskIds();}
+  const nextIds = new Set(ensureSelectionSet());
+  if (nextIds.has(taskId)) {
+    nextIds.delete(taskId);
+  } else {
+    nextIds.add(taskId);
+  }
+  const nextArray = [...nextIds];
+  const nextAnchorId = nextIds.has(taskId) ? taskId : nextArray[nextArray.length - 1] || "";
+  return replaceSelectedTaskIds(nextArray, nextAnchorId);
+}
+
+export function selectTaskRange(taskId, options = {}) {
+  const { append = false } = options;
+  if (!taskId) {return getSelectedTaskIds();}
+  const orderedIds = getVisibleTaskIds();
+  const anchorId = state.taskSelectionAnchorId || taskId;
+  const anchorIndex = orderedIds.indexOf(anchorId);
+  const targetIndex = orderedIds.indexOf(taskId);
+  if (anchorIndex < 0 || targetIndex < 0) {
+    return selectSingleTask(taskId);
+  }
+  const start = Math.min(anchorIndex, targetIndex);
+  const end = Math.max(anchorIndex, targetIndex);
+  const rangeIds = orderedIds.slice(start, end + 1);
+  const nextIds = append
+    ? [...new Set([...ensureSelectionSet(), ...rangeIds])]
+    : rangeIds;
+  return replaceSelectedTaskIds(nextIds, anchorId);
+}
+
+export function handleTaskSelectionClick(event) {
+  const { target, taskCard, taskId } = resolveSelectionTargetFromEvent(event);
+  if (!taskCard) {
+    if (getSelectedTaskIds().length > 0) {
+      clearTaskSelection();
+    }
+    return false;
+  }
+  if (event?.defaultPrevented || isSelectionInteractiveTarget(target)) {
+    return false;
+  }
+  return applySelectionGesture(taskId, event);
+}
+
+function shouldIgnoreTaskSelectionDocumentClick(target) {
+  if (getClosestTarget(target, '[data-test-skedpal="task-card"]')) {return true;}
+  if (getClosestTarget(target, '[data-test-skedpal="task-selection-banner"]')) {return true;}
+  if (getClosestTarget(target, '[data-test-skedpal="task-bulk-edit-banner"]')) {return true;}
+  return false;
+}
+
+export function handleTaskSelectionDocumentClick(event) {
+  if (getSelectedTaskIds().length === 0) {return false;}
+  const target = event?.target || null;
+  if (shouldIgnoreTaskSelectionDocumentClick(target)) {return false;}
+  clearTaskSelection();
+  return true;
 }
 
 export function getSelectedRootTaskIds(cards, tasks = state.tasksCache) {

@@ -46,6 +46,7 @@ class FakeElement {
     this.textContent = "";
     this.innerHTML = "";
     this.closestResult = {};
+    this.focusCalls = 0;
   }
 
   addEventListener(type, handler) {
@@ -68,6 +69,10 @@ class FakeElement {
     if (typeof this.listeners.click === "function") {
       this.listeners.click();
     }
+  }
+
+  focus() {
+    this.focusCalls += 1;
   }
 
   querySelectorAll() {
@@ -132,6 +137,7 @@ describe("task bulk edit", () => {
       element.dataset = {};
       element.listeners = {};
       element.classList.values = new Set();
+      element.focusCalls = 0;
     });
     elements["task-list"].selectedCards = [];
     domRefs.taskList = elements["task-list"];
@@ -344,6 +350,19 @@ describe("task bulk edit", () => {
     elements["task-bulk-edit-cancel"].click();
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), true);
     assert.strictEqual(sortableState.disabled, false);
+  });
+
+  it("focuses the requested field when opening from a direct action", () => {
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-focus";
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+
+    openBulkEditBanner("task-focus", { focusField: "deadline" });
+
+    assert.strictEqual(elements["task-bulk-edit-deadline"].focusCalls, 1);
+    assert.strictEqual(elements["task-bulk-edit-priority"].focusCalls, 0);
+    elements["task-bulk-edit-cancel"].click();
   });
 
   it("falls back to the clicked task when nothing is selected", () => {

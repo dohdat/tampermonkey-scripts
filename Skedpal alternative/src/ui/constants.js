@@ -57,6 +57,7 @@ export const REPORT_TIMEMAP_TASK_SEARCH_PLACEHOLDER = "Search tasks...";
 export const REPORT_TIMEMAP_SEARCH_DEBOUNCE_MS = 180;
 export const FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS = 220;
 export const CALENDAR_VIEW_MODE_ANIMATION_MS = 180;
+export const TASK_FLOATING_PANEL_ANIMATION_MS = 160;
 export const TIMEMAP_GROUP_REGULAR_LABEL = "Regular TimeMaps";
 export const TIMEMAP_GROUP_GOOGLE_CALENDAR_LABEL = "Google Calendar TimeMaps";
 export const REPEAT_COMPLETE_REMOVE_LATEST_LABEL = "Remove latest completed occurrence";
@@ -124,6 +125,9 @@ export const zoomInIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width=
 export const zoomOutIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 10h4m2 1a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-2.5 3.5L17 17"></path></svg>`;
 export const plusIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 4v12M4 10h12" stroke-linecap="round"></path></svg>`;
 export const sortIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v12"></path><path d="m4 6 2-2 2 2"></path><path d="M14 16V4"></path><path d="m12 14 2 2 2-2"></path></svg>`;
+export const priorityFlagIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v14"></path><path d="M6 4.5h7l-1.5 2.6L13 9.5H6Z"></path></svg>`;
+export const moreHorizontalIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><circle cx="5" cy="10" r="1.5"></circle><circle cx="10" cy="10" r="1.5"></circle><circle cx="15" cy="10" r="1.5"></circle></svg>`;
+export const closeIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 5 15 15"></path><path d="M15 5 5 15"></path></svg>`;
 export const deferIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="14" height="13" rx="2"></rect><path d="M6.5 2.5v3M13.5 2.5v3M3 8h14"></path><path d="M10 11v3m0 0 1.5-1.5M10 14l-1.5-1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
 export const outOfRangeIconSvg = `<svg aria-hidden="true" viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4v6M6.5 4v6M10 4v6" stroke-linecap="round"></path><path d="M11.25 4.5 13 7 11.25 9.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
 export const unscheduledIconSvg = `<svg aria-hidden="true" viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="2.5" width="11" height="10" rx="2"></rect><path d="M1.5 5h11" stroke-linecap="round"></path><path d="M4 1.5v2M10 1.5v2" stroke-linecap="round"></path><path d="M7 7v2.5M7 10.8v0.6" stroke-linecap="round"></path></svg>`;
@@ -147,6 +151,9 @@ export const TASK_ZONE_CLASS = "task-drop-zone";
 export const TASK_PLACEHOLDER_CLASS = "task-drop-placeholder";
 export const TASK_SORT_GROUP = "tasks-board";
 export const TASK_SORTABLE_STYLE_ID = "task-sortable-styles";
+export const TASK_CARD_SELECTOR = "[data-task-id]";
+export const TASK_SELECTED_CLASS = "sortable-selected";
+export const TASK_SELECTION_MIN_COUNT = TWO;
 export const SUBTASK_ORDER_OFFSET = 0.01;
 export const sortableHighlightClasses = ["ring-1", "ring-lime-400/50"];
 
@@ -160,6 +167,14 @@ export const domRefs = {
   sidebarToggleBtn: document.getElementById("sidebar-toggle"),
   sidebarBackdrop: document.getElementById("sidebar-backdrop"),
   taskList: document.getElementById("task-list"),
+  taskSelectionBanner: document.getElementById("task-selection-banner"),
+  taskSelectionCount: document.getElementById("task-selection-count"),
+  taskSelectionDateBtn: document.getElementById("task-selection-date"),
+  taskSelectionPriorityBtn: document.getElementById("task-selection-priority"),
+  taskSelectionEditBtn: document.getElementById("task-selection-more"),
+  taskSelectionCompleteBtn: document.getElementById("task-selection-complete"),
+  taskSelectionDeleteBtn: document.getElementById("task-selection-delete"),
+  taskSelectionClearBtn: document.getElementById("task-selection-clear"),
   todayList: document.getElementById("today-list"),
   navBreadcrumb: document.getElementById("nav-breadcrumb"),
   sidebarFavorites: document.getElementById("sidebar-favorites"),

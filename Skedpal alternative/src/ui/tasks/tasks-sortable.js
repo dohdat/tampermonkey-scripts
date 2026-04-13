@@ -2,6 +2,7 @@ import Sortable, { MultiDrag } from "../../../vendor/sortable.esm.js";
 import { INDEX_NOT_FOUND, domRefs } from "../constants.js";
 import {
   TASK_PLACEHOLDER_CLASS,
+  TASK_SELECTED_CLASS,
   TASK_SORTABLE_STYLE_ID,
   TASK_SORT_GROUP,
   TASK_ZONE_CLASS,
@@ -19,6 +20,7 @@ import { state } from "../state/page-state.js";
 import { saveTask } from "../../data/db.js";
 import { computeTaskReorderUpdates, computeTaskReorderUpdatesForMultiple } from "./tasks.js";
 import { scheduleTaskVirtualizationUpdate } from "./task-virtualization.js";
+import { syncTaskSelectionToDom } from "./task-selection-utils.js";
 const { taskList } = domRefs;
 let multiDragMounted = false;
 export function toggleZoneHighlight(zone, shouldHighlight) {
@@ -52,7 +54,7 @@ export function ensureSortableStyles() {
   style.textContent = `
 .sortable-ghost { opacity: 0.6; }
 .sortable-drag { opacity: 0.8; }
-.sortable-selected {
+.${TASK_SELECTED_CLASS} {
   box-shadow: 0 0 0 1px rgba(var(--color-lime-400-rgb), 0.6);
   outline: 2px solid rgba(var(--color-lime-400-rgb), 0.35);
   outline-offset: 2px;
@@ -316,7 +318,7 @@ export function setupTaskSortables() {
       handle: undefined,
       filter: `.${TASK_PLACEHOLDER_CLASS}, button, a, input, textarea, select, label`,
       multiDrag: true,
-      selectedClass: "sortable-selected",
+      selectedClass: TASK_SELECTED_CLASS,
       multiDragKey: "Shift",
       ghostClass: "sortable-ghost",
       chosenClass: "sortable-chosen",
@@ -358,6 +360,7 @@ export function setupTaskSortables() {
     });
     state.sortableInstances.push(sortable);
   });
+  syncTaskSelectionToDom();
   if (state.bulkEditActive) {
     setTaskSortablesEnabled(false);
   }

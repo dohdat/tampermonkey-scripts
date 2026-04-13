@@ -1,34 +1,427 @@
 import assert from "assert";
-import { describe, it } from "mocha";
+import { beforeEach, describe, it } from "mocha";
+import { Sortable } from "../vendor/sortable.esm.js";
 
 import { domRefs } from "../src/ui/constants.js";
-import { getSelectedRootTaskIds, getSelectedTaskCards } from "../src/ui/tasks/task-selection-utils.js";
+import { state } from "../src/ui/state/page-state.js";
+import {
+  clearTaskSelection,
+  getSelectedRootTaskIds,
+  getSelectedTaskCards,
+  handleTaskSelectionDocumentClick,
+  handleTaskSelectionClick,
+  refreshTaskSelectionUi,
+  selectSingleTask,
+  selectTaskRange,
+  syncTaskSelectionToDom,
+  toggleTaskSelection
+} from "../src/ui/tasks/task-selection-utils.js";
+
+class FakeClassList {
+  constructor() {
+    this.values = new Set();
+  }
+
+  add(name) {
+    this.values.add(name);
+  }
+
+  remove(name) {
+    this.values.delete(name);
+  }
+
+  toggle(name, force) {
+    if (force === undefined) {
+      if (this.values.has(name)) {
+        this.values.delete(name);
+        return false;
+      }
+      this.values.add(name);
+      return true;
+    }
+    if (force) {
+      this.values.add(name);
+      return true;
+    }
+    this.values.delete(name);
+    return false;
+  }
+
+  contains(name) {
+    return this.values.has(name);
+  }
+}
+
+function createFakeCard(taskId) {
+  return {
+    dataset: { taskId },
+    classList: new FakeClassList()
+  };
+}
+
+function createTaskList(cards) {
+  return {
+    querySelectorAll: (selector) => {
+      if (selector === "[data-task-id]") {return cards;}
+      if (selector === ".sortable-selected[data-task-id]") {
+        return cards.filter((card) => card.classList.contains("sortable-selected"));
+      }
+      return [];
+    }
+  };
+}
+
+function createTarget({
+  card = null,
+  interactive = false,
+  selectionBanner = false,
+  bulkEditBanner = false
+} = {}) {
+  return {
+    closest: (selector) => {
+      if (selector === '[data-test-skedpal="task-card"]') {return card;}
+      if (selector === '[data-test-skedpal="task-selection-banner"]') {
+        return selectionBanner ? {} : null;
+      }
+      if (selector === '[data-test-skedpal="task-bulk-edit-banner"]') {
+        return bulkEditBanner ? {} : null;
+      }
+      if (selector === "button, a, input, textarea, select, label") {
+        return interactive ? {} : null;
+      }
+      return null;
+    }
+  };
+}
 
 describe("task selection utils", () => {
-  it("returns empty selections when the task list is missing", () => {
+  beforeEach(() => {
     domRefs.taskList = null;
+    domRefs.taskSelectionBanner = { classList: new FakeClassList() };
+    domRefs.taskSelectionCount = { textContent: "" };
+    state.taskSelectionIds = new Set();
+    state.taskSelectionAnchorId = "";
+    state.bulkEditActive = false;
+  });
+
+  it("returns empty selections when the task list is missing", () => {
     assert.deepStrictEqual(getSelectedTaskCards(), []);
   });
 
-  it("returns selected task cards from the DOM", () => {
-    const cards = [{ id: 1 }, { id: 2 }];
-    domRefs.taskList = {
-      querySelectorAll: () => cards
+  it("normalizes legacy array selection state during sync", () => {
+    const cards = [createFakeCard("t1")];
+    domRefs.taskList = createTaskList(cards);
+    state.taskSelectionIds = ["t1"];
+
+    syncTaskSelectionToDom();
+
+    assert.strictEqual(state.taskSelectionIds instanceof Set, true);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1"]);
+  });
+
+  it("returns selected task cards from selection state", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    state.taskSelectionIds = new Set(["t2"]);
+    assert.deepStrictEqual(getSelectedTaskCards(), [cards[1]]);
+  });
+
+  it("falls back to DOM-selected cards when selection state is empty", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    cards[0].classList.add("sortable-selected");
+    domRefs.taskList = createTaskList(cards);
+
+    assert.deepStrictEqual(getSelectedTaskCards(), [cards[0]]);
+  });
+
+  it("clears empty single-task selections without crashing", () => {
+    const cards = [createFakeCard("t1")];
+    domRefs.taskList = createTaskList(cards);
+    assert.deepStrictEqual(selectSingleTask(""), []);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+  });
+
+  it("selects a range from the current anchor", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2"), createFakeCard("t3")];
+    domRefs.taskList = createTaskList(cards);
+
+    toggleTaskSelection("t1");
+    selectTaskRange("t3");
+
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2", "t3"]);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+    assert.strictEqual(domRefs.taskSelectionCount.textContent, "3 selected");
+    assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), false);
+  });
+
+  it("appends range selections when requested", () => {
+    const cards = [
+      createFakeCard("t1"),
+      createFakeCard("t2"),
+      createFakeCard("t3"),
+      createFakeCard("t4")
+    ];
+    domRefs.taskList = createTaskList(cards);
+
+    toggleTaskSelection("t1");
+    toggleTaskSelection("t4");
+    state.taskSelectionAnchorId = "t1";
+    selectTaskRange("t3", { append: true });
+
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t4", "t2", "t3"]);
+  });
+
+  it("toggles an existing selection off and resets the anchor", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+
+    toggleTaskSelection("t1");
+    toggleTaskSelection("t1");
+
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(state.taskSelectionAnchorId, "");
+  });
+
+  it("falls back to single selection when the range anchor is missing", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    state.taskSelectionAnchorId = "missing-task";
+
+    selectTaskRange("t2");
+
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t2"]);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+  });
+
+  it("syncs selection to the rendered task list and prunes hidden ids", () => {
+    const cards = [createFakeCard("t1")];
+    domRefs.taskList = createTaskList(cards);
+    state.taskSelectionIds = new Set(["t1", "t2"]);
+    state.taskSelectionAnchorId = "t2";
+
+    syncTaskSelectionToDom();
+
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1"]);
+    assert.strictEqual(state.taskSelectionAnchorId, "t1");
+  });
+
+  it("uses the Sortable selection API when it is available", () => {
+    const cards = [createFakeCard("t1")];
+    cards[0].parentNode = {};
+    domRefs.taskList = createTaskList(cards);
+
+    const originalSelect = Sortable.utils.select;
+    const originalDeselect = Sortable.utils.deselect;
+    let selectCalls = 0;
+    let deselectCalls = 0;
+    Sortable.utils.select = () => {
+      selectCalls += 1;
     };
-    assert.deepStrictEqual(getSelectedTaskCards(), cards);
+    Sortable.utils.deselect = () => {
+      deselectCalls += 1;
+    };
+
+    try {
+      toggleTaskSelection("t1");
+      toggleTaskSelection("t1");
+    } finally {
+      Sortable.utils.select = originalSelect;
+      Sortable.utils.deselect = originalDeselect;
+    }
+
+    assert.strictEqual(selectCalls > 0, true);
+    assert.strictEqual(deselectCalls > 0, true);
+  });
+
+  it("hides the selection banner while bulk edit is active", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+
+    toggleTaskSelection("t1");
+    toggleTaskSelection("t2");
+    state.bulkEditActive = true;
+    refreshTaskSelectionUi();
+
+    assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), true);
+    assert.strictEqual(domRefs.taskSelectionCount.textContent, "2 selected");
+  });
+
+  it("returns the current count when the selection banner is missing", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    domRefs.taskSelectionBanner = null;
+
+    toggleTaskSelection("t1");
+    const count = refreshTaskSelectionUi();
+
+    assert.strictEqual(count, 1);
+  });
+
+  it("ignores interactive click targets when selecting", () => {
+    const card = createFakeCard("t1");
+    domRefs.taskList = createTaskList([card]);
+    const handled = handleTaskSelectionClick({
+      target: createTarget({ card, interactive: true }),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      defaultPrevented: false
+    });
+
+    assert.strictEqual(handled, false);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+  });
+
+  it("ignores default-prevented selection clicks", () => {
+    const card = createFakeCard("t1");
+    domRefs.taskList = createTaskList([card]);
+
+    const handled = handleTaskSelectionClick({
+      target: createTarget({ card }),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      defaultPrevented: true
+    });
+
+    assert.strictEqual(handled, false);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+  });
+
+  it("handles task card clicks and clears selection on empty-space clicks", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+
+    handleTaskSelectionClick({
+      target: createTarget({ card: cards[0] }),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      defaultPrevented: false
+    });
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1"]);
+
+    handleTaskSelectionClick({
+      target: createTarget(),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      defaultPrevented: false
+    });
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+  });
+
+  it("handles modifier-based task card clicks", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2"), createFakeCard("t3")];
+    domRefs.taskList = createTaskList(cards);
+
+    handleTaskSelectionClick({
+      target: createTarget({ card: cards[0] }),
+      ctrlKey: true,
+      metaKey: false,
+      shiftKey: false,
+      defaultPrevented: false
+    });
+    handleTaskSelectionClick({
+      target: createTarget({ card: cards[2] }),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: true,
+      defaultPrevented: false
+    });
+
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2", "t3"]);
+  });
+
+  it("clears selection when clicking away from tasks and selection controls", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    toggleTaskSelection("t1");
+    toggleTaskSelection("t2");
+
+    const handled = handleTaskSelectionDocumentClick({
+      target: createTarget()
+    });
+
+    assert.strictEqual(handled, true);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+  });
+
+  it("does nothing on document clicks when no tasks are selected", () => {
+    const cards = [createFakeCard("t1")];
+    domRefs.taskList = createTaskList(cards);
+
+    const handled = handleTaskSelectionDocumentClick({
+      target: createTarget()
+    });
+
+    assert.strictEqual(handled, false);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+  });
+
+  it("keeps selection when the document click lands on a task card", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    toggleTaskSelection("t1");
+    toggleTaskSelection("t2");
+
+    const handled = handleTaskSelectionDocumentClick({
+      target: createTarget({ card: cards[0] })
+    });
+
+    assert.strictEqual(handled, false);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2"]);
+  });
+
+  it("keeps selection when clicking within the floating selection bar", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    toggleTaskSelection("t1");
+    toggleTaskSelection("t2");
+
+    const handled = handleTaskSelectionDocumentClick({
+      target: createTarget({ selectionBanner: true })
+    });
+
+    assert.strictEqual(handled, false);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2"]);
+  });
+
+  it("keeps selection when clicking inside the bulk edit panel", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    toggleTaskSelection("t1");
+    toggleTaskSelection("t2");
+
+    const handled = handleTaskSelectionDocumentClick({
+      target: createTarget({ bulkEditBanner: true })
+    });
+
+    assert.strictEqual(handled, false);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2"]);
   });
 
   it("filters out selected descendants when parents are selected", () => {
     const parentCard = { dataset: { taskId: "p1" } };
     const childCard = { dataset: { taskId: "c1" } };
-    domRefs.taskList = {
-      querySelectorAll: () => [parentCard, childCard]
-    };
     const tasks = [
       { id: "p1" },
       { id: "c1", subtaskParentId: "p1" }
     ];
     const roots = getSelectedRootTaskIds([parentCard, childCard], tasks);
     assert.deepStrictEqual(roots, ["p1"]);
+  });
+
+  it("clears all selection state and classes", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+
+    toggleTaskSelection("t1");
+    toggleTaskSelection("t2");
+    clearTaskSelection();
+
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), false);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), false);
   });
 });

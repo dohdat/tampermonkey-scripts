@@ -17,9 +17,22 @@ import {
 } from "../duration-utils.js";
 import { setupMinutesFieldControls } from "../duration-stepper.js";
 import { collectSelectedValues, renderTimeMapOptions } from "../time-maps.js";
-import { getSelectedTaskCards } from "./task-selection-utils.js";
+import { getSelectedTaskCards, refreshTaskSelectionUi } from "./task-selection-utils.js";
+import { hideTaskFloatingPanel, showTaskFloatingPanel } from "./task-floating-panel.js";
 
 let bulkEditFallbackId = "";
+
+function resolveBulkEditFocusTarget(nodes, focusField = "") {
+  if (!nodes) {return null;}
+  const focusMap = {
+    deadline: nodes.deadlineInput,
+    priority: nodes.priorityInput,
+    startFrom: nodes.startFromInput,
+    duration: nodes.durationInput,
+    minBlock: nodes.minBlockInput
+  };
+  return focusMap[focusField] || null;
+}
 
 function getBulkEditNodes() {
   return {
@@ -266,7 +279,7 @@ function getBulkEditValues(nodes) {
 function closeBulkEditBanner() {
   const nodes = getBulkEditNodes();
   if (nodes.banner) {
-    nodes.banner.classList.add("hidden");
+    hideTaskFloatingPanel(nodes.banner);
   }
   setTaskSortablesEnabled(true);
   state.bulkEditActive = false;
@@ -276,6 +289,7 @@ function closeBulkEditBanner() {
     state.bulkEditCleanup();
   }
   state.bulkEditCleanup = null;
+  refreshTaskSelectionUi();
 }
 
 function handleBulkEditCancelClick() {
@@ -383,7 +397,7 @@ function setupBulkEditListeners(nodes) {
   };
 }
 
-export function openBulkEditBanner(fallbackTaskId = "") {
+export function openBulkEditBanner(fallbackTaskId = "", options = {}) {
   const nodes = getBulkEditNodes();
   if (!nodes.banner) {return;}
   bulkEditFallbackId = fallbackTaskId || "";
@@ -398,11 +412,16 @@ export function openBulkEditBanner(fallbackTaskId = "") {
   }
   const count = updateBulkEditCount(nodes, state.bulkEditSelectionIds);
   if (count === 0) {return;}
-  nodes.banner.classList.remove("hidden");
+  showTaskFloatingPanel(nodes.banner);
   setTaskSortablesEnabled(false);
   state.bulkEditActive = true;
+  refreshTaskSelectionUi();
   if (typeof state.bulkEditCleanup === "function") {
     state.bulkEditCleanup();
   }
   state.bulkEditCleanup = setupBulkEditListeners(nodes);
+  const focusTarget = resolveBulkEditFocusTarget(nodes, options.focusField || "");
+  if (focusTarget && typeof focusTarget.focus === "function") {
+    focusTarget.focus({ preventScroll: true });
+  }
 }

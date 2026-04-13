@@ -247,8 +247,107 @@
       >
       <section id="tasks" class="view space-y-3 min-w-0 tasks-layout-tight" data-test-skedpal="tasks-view">
         <div
+          class="pointer-events-none fixed inset-x-3 bottom-3 z-30 flex flex-col gap-2 md:left-1/2 md:right-auto md:w-[min(42rem,calc(100vw-2rem))] md:-translate-x-1/2"
+          data-test-skedpal="task-floating-panels"
+        >
+        <div
+          id="task-selection-banner"
+          class="hidden pointer-events-auto rounded-2xl border border-slate-800/80 bg-slate-950/95 px-2 py-2 opacity-0 translate-y-2 scale-[0.98] shadow-[0_24px_60px_rgba(15,23,42,0.45)] transition-[opacity,transform] duration-150 ease-out will-change-transform backdrop-blur"
+          data-test-skedpal="task-selection-banner"
+        >
+          <div class="flex flex-wrap items-center gap-1" data-test-skedpal="task-selection-header">
+            <button
+              id="task-selection-clear"
+              type="button"
+              class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-transparent text-slate-300 transition hover:bg-slate-800 hover:text-white"
+              aria-label="Clear selection"
+              data-test-skedpal="task-selection-clear"
+            >
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <path d="M5 5 15 15"></path>
+                <path d="M15 5 5 15"></path>
+              </svg>
+            </button>
+            <span
+              id="task-selection-count"
+              class="min-w-[5.5rem] px-2 text-sm font-semibold text-white"
+              role="status"
+              aria-live="polite"
+              data-test-skedpal="task-selection-count"
+            >
+              0 selected
+            </span>
+            <div class="ml-auto flex flex-wrap items-center gap-1" data-test-skedpal="task-selection-actions">
+              <button
+                id="task-selection-date"
+                type="button"
+                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                data-test-skedpal="task-selection-date"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="3" y="4" width="14" height="13" rx="2"></rect>
+                  <path d="M6.5 2.5v3M13.5 2.5v3M3 8h14"></path>
+                </svg>
+                <span data-test-skedpal="task-selection-date-label">Date</span>
+              </button>
+              <button
+                id="task-selection-priority"
+                type="button"
+                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                data-test-skedpal="task-selection-priority"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 3v14"></path>
+                  <path d="M6 4.5h7l-1.5 2.6L13 9.5H6Z"></path>
+                </svg>
+                <span data-test-skedpal="task-selection-priority-label">Priority</span>
+              </button>
+              <button
+                id="task-selection-complete"
+                type="button"
+                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                data-test-skedpal="task-selection-complete"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m4.5 10 3.2 3.2L15.5 5.8"></path>
+                </svg>
+                <span data-test-skedpal="task-selection-complete-label">Complete</span>
+              </button>
+              <button
+                id="task-selection-delete"
+                type="button"
+                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-red-500/10 hover:text-red-200"
+                data-test-skedpal="task-selection-delete"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6.5 6.5v7"></path>
+                  <path d="M10 6.5v7"></path>
+                  <path d="M13.5 6.5v7"></path>
+                  <path d="M4.5 5.5h11"></path>
+                  <path d="M7.5 3.5h5"></path>
+                  <path d="M5.5 5.5 6.2 15a1 1 0 0 0 1 .9h5.6a1 1 0 0 0 1-.9l.7-9.5"></path>
+                </svg>
+                <span data-test-skedpal="task-selection-delete-label">Delete</span>
+              </button>
+              <button
+                id="task-selection-more"
+                type="button"
+                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                data-test-skedpal="task-selection-more"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="currentColor">
+                  <circle cx="5" cy="10" r="1.5"></circle>
+                  <circle cx="10" cy="10" r="1.5"></circle>
+                  <circle cx="15" cy="10" r="1.5"></circle>
+                </svg>
+                <span data-test-skedpal="task-selection-more-label">More</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div
           id="task-bulk-edit-banner"
-          class="hidden sticky top-4 z-20 rounded-xl border-slate-800 bg-slate-950/90 px-3 py-2 shadow-lg backdrop-blur"
+          class="hidden pointer-events-auto max-h-[min(72vh,34rem)] overflow-y-auto rounded-xl border-slate-800 bg-slate-950/90 px-3 py-2 opacity-0 translate-y-2 scale-[0.98] shadow-lg transition-[opacity,transform] duration-150 ease-out will-change-transform backdrop-blur"
           data-test-skedpal="task-bulk-edit-banner"
         >
           <div class="flex flex-wrap items-center gap-2" data-test-skedpal="task-bulk-edit-header">
@@ -397,6 +496,7 @@
               data-test-skedpal="task-bulk-edit-timemap-options"
             ></div>
           </div>
+        </div>
         </div>
         <div id="task-list" class="grid gap-3" data-test-skedpal="task-list"></div>
       </section>

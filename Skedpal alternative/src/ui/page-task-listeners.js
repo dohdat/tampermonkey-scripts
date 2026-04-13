@@ -35,6 +35,7 @@ import {
   handleReschedule,
   startTaskInSection
 } from "./tasks/tasks-actions.js";
+import { openBulkEditBanner } from "./tasks/task-bulk-edit.js";
 import { setZoomFilter } from "./navigation.js";
 import {
   applyPrioritySelectColor,
@@ -46,6 +47,14 @@ import { state } from "./state/page-state.js";
 import { renderReport } from "./report.js";
 import { setupMinutesFieldControls } from "./duration-stepper.js";
 import { handleReportDelayClick } from "./report-delay.js";
+import {
+  clearTaskSelection,
+  handleTaskSelectionDocumentClick,
+  handleTaskSelectionClick,
+  refreshTaskSelectionUi
+} from "./tasks/task-selection-utils.js";
+import { deleteSelectedTasks } from "./tasks/task-delete-selected.js";
+import { completeSelectedTasks } from "./tasks/task-complete-selected.js";
 
 const {
   taskToggle,
@@ -120,7 +129,36 @@ function handleTaskToggleClick() {
   startTaskInSection();
 }
 
+function handleTaskSelectionDateClick() {
+  openBulkEditBanner("", { focusField: "deadline" });
+}
+
+function handleTaskSelectionPriorityClick() {
+  openBulkEditBanner("", { focusField: "priority" });
+}
+
+function handleTaskSelectionEditClick() {
+  openBulkEditBanner();
+}
+
+async function handleTaskSelectionCompleteClick() {
+  await completeSelectedTasks();
+}
+
+async function handleTaskSelectionDeleteClick() {
+  await deleteSelectedTasks();
+}
+
+function handleTaskSelectionClearClick() {
+  clearTaskSelection();
+}
+
+function handleDocumentTaskSelectionClick(event) {
+  handleTaskSelectionDocumentClick(event);
+}
+
 async function handleTaskListClickEvent(event) {
+  if (handleTaskSelectionClick(event)) {return;}
   if (handleTaskTitleClick(event)) {return;}
   if (await handleAddTaskGrammarClick(event)) {return;}
   if (handleAddTaskLiteralClick(event)) {return;}
@@ -411,7 +449,33 @@ function setupTaskToggle(cleanupFns) {
   cleanupFns.push(() => taskToggle.removeEventListener("click", handleTaskToggleClick));
 }
 
+function setupTaskSelectionBar(cleanupFns) {
+  const selectionControls = [
+    [domRefs.taskSelectionDateBtn, handleTaskSelectionDateClick],
+    [domRefs.taskSelectionPriorityBtn, handleTaskSelectionPriorityClick],
+    [domRefs.taskSelectionEditBtn, handleTaskSelectionEditClick],
+    [domRefs.taskSelectionCompleteBtn, handleTaskSelectionCompleteClick],
+    [domRefs.taskSelectionDeleteBtn, handleTaskSelectionDeleteClick],
+    [domRefs.taskSelectionClearBtn, handleTaskSelectionClearClick]
+  ];
+  selectionControls.forEach(([element, handler]) => {
+    if (!element) {return;}
+    element.addEventListener("click", handler);
+    cleanupFns.push(() => element.removeEventListener("click", handler));
+  });
+}
+
+function setupTaskSelectionDocumentClick(cleanupFns) {
+  document.addEventListener("click", handleDocumentTaskSelectionClick);
+  cleanupFns.push(() =>
+    document.removeEventListener("click", handleDocumentTaskSelectionClick)
+  );
+}
+
 function setupTaskLists(cleanupFns) {
+  refreshTaskSelectionUi();
+  setupTaskSelectionBar(cleanupFns);
+  setupTaskSelectionDocumentClick(cleanupFns);
   if (taskList) {
     taskList.addEventListener("click", handleTaskListClickEvent);
     taskList.addEventListener("dblclick", handleTaskListDoubleClickEvent);

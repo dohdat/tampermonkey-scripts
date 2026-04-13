@@ -17,6 +17,8 @@ export const state = {
   taskMenuCleanup: null,
   taskMenuOpenId: "",
   draggingTaskId: null,
+  taskSelectionIds: new Set(),
+  taskSelectionAnchorId: "",
   notificationHideTimeout: null,
   notificationUndoHandler: null,
   notificationRestoreHandler: null,

@@ -18,11 +18,8 @@ import {
 } from "./sections.js";
 import { syncTaskFormWithSelectedSubsection } from "./tasks/task-form-ui.js";
 import { handleSectionInputKeydown, handleSectionListClick } from "./section-inputs.js";
-import {
-  updateFavoriteOrder,
-  toggleFavoriteGroup,
-  toggleFavoriteSubsection
-} from "./sections-favorites.js";
+import { updateFavoriteOrder, toggleFavoriteGroup, toggleFavoriteSubsection } from "./sections-favorites.js";
+import { cleanupFavoriteDoubleClickState, handleFavoriteExpandableClick } from "./favorites-double-click.js";
 import {
   applyNavigationFromUrl,
   handleNavigationShortcuts,
@@ -169,14 +166,20 @@ async function handleFavoritesClick(event) {
   }
   const btn = event.target.closest("[data-fav-jump]");
   if (!btn) {return;}
-  const type = btn.dataset.favType;
-  const sectionId = btn.dataset.sectionId || "";
-  const subsectionId = btn.dataset.subsectionId || "";
-  if (type === "subsection") {
-    navigateToZoomFilter({ type: "subsection", sectionId, subsectionId });
-  } else {
-    navigateToZoomFilter({ type: "section", sectionId });
+  const navigateToFavorite = () => {
+    const type = btn.dataset.favType;
+    const sectionId = btn.dataset.sectionId || "";
+    const subsectionId = btn.dataset.subsectionId || "";
+    navigateToZoomFilter(
+      type === "subsection"
+        ? { type, sectionId, subsectionId }
+        : { type: "section", sectionId }
+    );
+  };
+  if (await handleFavoriteExpandableClick(event, navigateToFavorite)) {
+    return;
   }
+  navigateToFavorite();
 }
 
 function handleFavoritesDragStart(event) {
@@ -476,6 +479,7 @@ function registerFavoritesHandlers() {
     cleanupFns.push(() =>
       sidebarFavorites.removeEventListener("dragend", handleFavoritesDragEnd)
     );
+    cleanupFns.push(() => cleanupFavoriteDoubleClickState());
   }
   return () => {
     cleanupFns.forEach((cleanup) => cleanup());

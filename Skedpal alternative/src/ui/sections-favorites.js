@@ -4,12 +4,165 @@ import { getSectionName } from "./sections-data.js";
 import { getSectionColorMap, getSubsectionDescendantIds, isStartFromNotToday } from "./utils.js";
 import { state } from "./state/page-state.js";
 import { themeColors } from "./theme.js";
-import { FOURTEEN, domRefs } from "./constants.js";
+import { FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS, FOURTEEN, domRefs } from "./constants.js";
 
 const { sidebarFavorites } = domRefs;
 
 function normalizeFavoriteOrder(order) {
   return Number.isFinite(order) ? order : Number.MAX_SAFE_INTEGER;
+}
+
+function findNodeByDataset(root, key, value) {
+  if (!root) {return null;}
+  if (root.dataset?.[key] === value) {return root;}
+  for (const child of root.children || []) {
+    const match = findNodeByDataset(child, key, value);
+    if (match) {return match;}
+  }
+  return null;
+}
+
+function findNodeByTestAttr(root, value) {
+  if (!root) {return null;}
+  if (root.attributes?.["data-test-skedpal"] === value) {return root;}
+  for (const child of root.children || []) {
+    const match = findNodeByTestAttr(child, value);
+    if (match) {return match;}
+  }
+  return null;
+}
+
+function clearFavoriteAnimation(list) {
+  const cleanup = list?._favoriteAnimationCleanup;
+  if (typeof cleanup === "function") {
+    cleanup();
+  }
+}
+
+function setFavoriteDisclosureState(toggleNode, listNode, expanded) {
+  toggleNode?.classList?.toggle("is-collapsed", !expanded);
+  toggleNode?.setAttribute?.("aria-expanded", expanded ? "true" : "false");
+  if (!listNode) {return;}
+  clearFavoriteAnimation(listNode);
+  listNode.dataset.collapsed = expanded ? "false" : "true";
+  listNode.setAttribute("aria-hidden", expanded ? "false" : "true");
+  listNode.classList.toggle("hidden", !expanded);
+  listNode.hidden = !expanded;
+  listNode.style.maxHeight = "";
+  listNode.style.opacity = "";
+  listNode.style.transform = "";
+  listNode.style.overflow = "";
+  listNode.style.willChange = "";
+}
+
+function getFavoriteDisclosureHeight(listNode) {
+  if (!listNode) {return 0;}
+  const initialHeight = Number(listNode.scrollHeight);
+  if (Number.isFinite(initialHeight) && initialHeight > 0) {
+    return initialHeight;
+  }
+
+  const wasHidden = listNode.classList?.contains?.("hidden");
+  const wasHiddenAttr = Boolean(listNode.hidden);
+  if (!wasHidden && !wasHiddenAttr) {
+    return 0;
+  }
+
+  const previousVisibility = listNode.style.visibility;
+  const previousPosition = listNode.style.position;
+  const previousPointerEvents = listNode.style.pointerEvents;
+  const previousMaxHeight = listNode.style.maxHeight;
+  const previousOpacity = listNode.style.opacity;
+  const previousTransform = listNode.style.transform;
+  const previousOverflow = listNode.style.overflow;
+
+  listNode.classList?.remove?.("hidden");
+  listNode.hidden = false;
+  listNode.style.visibility = "hidden";
+  listNode.style.position = "absolute";
+  listNode.style.pointerEvents = "none";
+  listNode.style.maxHeight = "none";
+  listNode.style.opacity = "1";
+  listNode.style.transform = "translateY(0)";
+  listNode.style.overflow = "visible";
+
+  const measuredHeight = Number(listNode.scrollHeight);
+
+  if (wasHidden) {
+    listNode.classList?.add?.("hidden");
+  }
+  listNode.hidden = wasHiddenAttr;
+  listNode.style.visibility = previousVisibility;
+  listNode.style.position = previousPosition;
+  listNode.style.pointerEvents = previousPointerEvents;
+  listNode.style.maxHeight = previousMaxHeight;
+  listNode.style.opacity = previousOpacity;
+  listNode.style.transform = previousTransform;
+  listNode.style.overflow = previousOverflow;
+
+  return Number.isFinite(measuredHeight) && measuredHeight > 0 ? measuredHeight : 0;
+}
+
+function canAnimateFavoriteDisclosure(listNode, contentHeight) {
+  return Boolean(listNode && contentHeight > 0 && typeof requestAnimationFrame === "function");
+}
+
+function animateFavoriteDisclosure(toggleNode, listNode, expanded) {
+  const contentHeight = getFavoriteDisclosureHeight(listNode);
+  if (!canAnimateFavoriteDisclosure(listNode, contentHeight)) {
+    setFavoriteDisclosureState(toggleNode, listNode, expanded);
+    return;
+  }
+  clearFavoriteAnimation(listNode);
+  toggleNode?.classList?.toggle("is-collapsed", !expanded);
+  toggleNode?.setAttribute?.("aria-expanded", expanded ? "true" : "false");
+  listNode.classList.remove("hidden");
+  listNode.hidden = false;
+  listNode.dataset.collapsed = expanded ? "false" : "true";
+  listNode.setAttribute("aria-hidden", expanded ? "false" : "true");
+  listNode.style.overflow = "hidden";
+  listNode.style.willChange = "max-height, opacity, transform";
+
+  let rafId = null;
+  let timeoutId = null;
+  const cleanup = () => {
+    listNode.removeEventListener?.("transitionend", handleTransitionEnd);
+    if (rafId !== null && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(rafId);
+    }
+    if (timeoutId !== null) {
+      clearTimeout(timeoutId);
+    }
+    listNode._favoriteAnimationCleanup = null;
+  };
+  const finish = () => {
+    cleanup();
+    if (!expanded) {
+      listNode.classList.add("hidden");
+      listNode.hidden = true;
+    }
+    listNode.style.maxHeight = "";
+    listNode.style.opacity = "";
+    listNode.style.transform = "";
+    listNode.style.overflow = "";
+    listNode.style.willChange = "";
+  };
+  const handleTransitionEnd = (event) => {
+    if (event?.target && event.target !== listNode) {return;}
+    finish();
+  };
+
+  listNode._favoriteAnimationCleanup = cleanup;
+  listNode.style.maxHeight = expanded ? "0px" : `${contentHeight}px`;
+  listNode.style.opacity = expanded ? "0" : "1";
+  listNode.style.transform = expanded ? "translateY(-4px)" : "translateY(0)";
+  listNode.addEventListener?.("transitionend", handleTransitionEnd);
+  rafId = requestAnimationFrame(() => {
+    listNode.style.maxHeight = expanded ? `${listNode.scrollHeight}px` : "0px";
+    listNode.style.opacity = expanded ? "1" : "0";
+    listNode.style.transform = expanded ? "translateY(0)" : "translateY(-4px)";
+  });
+  timeoutId = setTimeout(finish, FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS);
 }
 
 function sortFavoriteItems(items = []) {
@@ -302,12 +455,10 @@ function renderFavoriteSubsectionNode(node, expandedMap, depth = 0) {
     list.className = "sidebar-fav-sub-list";
     list.setAttribute("data-test-skedpal", "sidebar-fav-sub-list");
     list.dataset.favSubList = node.item.subsectionId;
-    if (!expanded) {
-      list.classList.add("hidden");
-    }
     node.children.forEach((child) => {
       list.appendChild(renderFavoriteSubsectionNode(child, expandedMap, depth + 1));
     });
+    setFavoriteDisclosureState(findNodeByDataset(row, "subsectionId", node.item.subsectionId), list, expanded);
     row.appendChild(list);
   }
   return row;
@@ -342,10 +493,6 @@ function buildFavoriteGroup(group, expanded, expandedSubsections) {
   list.className = "sidebar-fav-group-list";
   list.setAttribute("data-test-skedpal", "sidebar-fav-group-list");
   list.dataset.favGroupList = group.sectionId;
-  if (!expanded) {
-    list.classList.add("hidden");
-    header.classList.add("is-collapsed");
-  }
   const sectionItems = group.items.filter((item) => item.type === "section");
   const subsectionItems = group.items.filter((item) => item.type === "subsection");
   sortFavoriteItems(sectionItems).forEach((item) => list.appendChild(buildFavoriteRow(item)));
@@ -353,6 +500,7 @@ function buildFavoriteGroup(group, expanded, expandedSubsections) {
   subsectionTree.forEach((node) => {
     list.appendChild(renderFavoriteSubsectionNode(node, expandedSubsections));
   });
+  setFavoriteDisclosureState(header, list, expanded);
   wrapper.appendChild(list);
   return wrapper;
 }
@@ -402,8 +550,15 @@ export async function toggleFavoriteGroup(sectionId) {
   const expanded = { ...(state.settingsCache.favoriteGroupExpanded || {}) };
   expanded[sectionId] = !expanded[sectionId];
   state.settingsCache = { ...state.settingsCache, favoriteGroupExpanded: expanded };
+  const wrapper = findNodeByDataset(sidebarFavorites, "favGroup", sectionId);
+  const header = findNodeByTestAttr(wrapper, "sidebar-fav-group-toggle");
+  const list = findNodeByDataset(wrapper, "favGroupList", sectionId);
+  if (header && list) {
+    animateFavoriteDisclosure(header, list, Boolean(expanded[sectionId]));
+  } else {
+    renderFavoriteShortcuts();
+  }
   await saveSettings(state.settingsCache);
-  renderFavoriteShortcuts();
 }
 
 export async function toggleFavoriteSubsection(subsectionId) {
@@ -411,6 +566,12 @@ export async function toggleFavoriteSubsection(subsectionId) {
   const expanded = { ...(state.settingsCache.favoriteSubsectionExpanded || {}) };
   expanded[subsectionId] = !expanded[subsectionId];
   state.settingsCache = { ...state.settingsCache, favoriteSubsectionExpanded: expanded };
+  const button = findNodeByDataset(sidebarFavorites, "subsectionId", subsectionId);
+  const list = findNodeByDataset(sidebarFavorites, "favSubList", subsectionId);
+  if (button && list) {
+    animateFavoriteDisclosure(button, list, Boolean(expanded[subsectionId]));
+  } else {
+    renderFavoriteShortcuts();
+  }
   await saveSettings(state.settingsCache);
-  renderFavoriteShortcuts();
 }

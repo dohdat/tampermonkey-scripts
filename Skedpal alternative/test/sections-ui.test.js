@@ -1152,6 +1152,180 @@ describe("sections ui", () => {
     assert.strictEqual(state.settingsCache.favoriteSubsectionExpanded.sub1, true);
   });
 
+  it("updates favorites disclosure state in place when expanding", async () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
+    ];
+    state.settingsCache.subsections = {
+      s1: [
+        { id: "sub1", name: "Deep", favorite: true, favoriteOrder: 2 },
+        { id: "sub2", name: "Nested", parentId: "sub1", favorite: true, favoriteOrder: 3 }
+      ]
+    };
+    state.settingsCache.favoriteGroupExpanded = { s1: false };
+    state.settingsCache.favoriteSubsectionExpanded = { sub1: false };
+    state.tasksCache = [
+      createScheduledTask({ id: "t1", section: "s1", subsection: "sub1" }),
+      createScheduledTask({ id: "t2", section: "s1", subsection: "sub2" })
+    ];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    const groupToggle = findByTestAttr(sidebar, "sidebar-fav-group-toggle");
+    const groupList = findByDataset(sidebar, "favGroupList", "s1");
+    const subsectionToggle = findByDataset(sidebar, "subsectionId", "sub1");
+    const subsectionList = findByDataset(sidebar, "favSubList", "sub1");
+
+    assert.strictEqual(groupToggle.attributes["aria-expanded"], "false");
+    assert.strictEqual(groupList.dataset.collapsed, "true");
+    assert.strictEqual(groupList.classList.contains("hidden"), true);
+    assert.strictEqual(subsectionToggle.attributes["aria-expanded"], "false");
+    assert.strictEqual(subsectionList.dataset.collapsed, "true");
+    assert.strictEqual(subsectionList.classList.contains("hidden"), true);
+
+    await favoritesModule.toggleFavoriteGroup("s1");
+    await favoritesModule.toggleFavoriteSubsection("sub1");
+
+    assert.strictEqual(groupToggle.attributes["aria-expanded"], "true");
+    assert.strictEqual(groupToggle.classList.contains("is-collapsed"), false);
+    assert.strictEqual(groupList.dataset.collapsed, "false");
+    assert.strictEqual(groupList.classList.contains("hidden"), false);
+    assert.strictEqual(subsectionToggle.attributes["aria-expanded"], "true");
+    assert.strictEqual(subsectionToggle.classList.contains("is-collapsed"), false);
+    assert.strictEqual(subsectionList.dataset.collapsed, "false");
+    assert.strictEqual(subsectionList.classList.contains("hidden"), false);
+  });
+
+  it("animates favorite disclosure when measurable content heights are available", async () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
+    ];
+    state.settingsCache.subsections = {
+      s1: [
+        { id: "sub1", name: "Deep", favorite: true, favoriteOrder: 2 },
+        { id: "sub2", name: "Nested", parentId: "sub1", favorite: true, favoriteOrder: 3 }
+      ]
+    };
+    state.settingsCache.favoriteGroupExpanded = { s1: true };
+    state.settingsCache.favoriteSubsectionExpanded = { sub1: false };
+    state.tasksCache = [
+      createScheduledTask({ id: "t1", section: "s1", subsection: "sub1" }),
+      createScheduledTask({ id: "t2", section: "s1", subsection: "sub2" })
+    ];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    const groupToggle = findByTestAttr(sidebar, "sidebar-fav-group-toggle");
+    const groupList = findByDataset(sidebar, "favGroupList", "s1");
+    const subsectionToggle = findByDataset(sidebar, "subsectionId", "sub1");
+    const subsectionList = findByDataset(sidebar, "favSubList", "sub1");
+    groupList.scrollHeight = 120;
+    subsectionList.scrollHeight = 80;
+
+    const originalSetTimeout = global.setTimeout;
+    const originalClearTimeout = global.clearTimeout;
+    const scheduled = [];
+    global.setTimeout = (callback) => {
+      const timer = { callback, cancelled: false };
+      scheduled.push(timer);
+      return timer;
+    };
+    global.clearTimeout = (timer) => {
+      if (timer) {
+        timer.cancelled = true;
+      }
+    };
+
+    try {
+      await favoritesModule.toggleFavoriteGroup("s1");
+
+      assert.strictEqual(groupToggle.attributes["aria-expanded"], "false");
+      assert.strictEqual(groupList.dataset.collapsed, "true");
+      assert.strictEqual(groupList.style.maxHeight, "0px");
+      assert.ok(groupList._handlers.transitionend);
+
+      groupList._handlers.transitionend({ target: {} });
+      assert.strictEqual(groupList.classList.contains("hidden"), false);
+
+      groupList._handlers.transitionend({ target: groupList });
+      assert.strictEqual(groupList.classList.contains("hidden"), true);
+      assert.strictEqual(groupList._handlers.transitionend, undefined);
+
+      await favoritesModule.toggleFavoriteSubsection("sub1");
+
+      assert.strictEqual(subsectionToggle.attributes["aria-expanded"], "true");
+      assert.strictEqual(subsectionList.dataset.collapsed, "false");
+      assert.strictEqual(subsectionList.style.maxHeight, "80px");
+      assert.ok(subsectionList._handlers.transitionend);
+
+      subsectionList._handlers.transitionend({ target: subsectionList });
+      assert.strictEqual(subsectionList.classList.contains("hidden"), false);
+      assert.strictEqual(subsectionList._handlers.transitionend, undefined);
+      assert.ok(scheduled.some((timer) => timer.cancelled));
+    } finally {
+      global.setTimeout = originalSetTimeout;
+      global.clearTimeout = originalClearTimeout;
+    }
+  });
+
+  it("animates favorite expansion after measuring a hidden list", async () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
+    ];
+    state.settingsCache.subsections = { s1: [] };
+    state.settingsCache.favoriteGroupExpanded = { s1: false };
+    state.tasksCache = [
+      createScheduledTask({ id: "t1", section: "s1" })
+    ];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    const groupToggle = findByTestAttr(sidebar, "sidebar-fav-group-toggle");
+    const groupList = findByDataset(sidebar, "favGroupList", "s1");
+
+    Object.defineProperty(groupList, "scrollHeight", {
+      configurable: true,
+      get() {
+        return this.classList.contains("hidden") ? 0 : 96;
+      }
+    });
+
+    const originalSetTimeout = global.setTimeout;
+    const originalClearTimeout = global.clearTimeout;
+    const scheduled = [];
+    global.setTimeout = (callback) => {
+      const timer = { callback, cancelled: false };
+      scheduled.push(timer);
+      return timer;
+    };
+    global.clearTimeout = (timer) => {
+      if (timer) {
+        timer.cancelled = true;
+      }
+    };
+
+    try {
+      await favoritesModule.toggleFavoriteGroup("s1");
+
+      assert.strictEqual(groupToggle.attributes["aria-expanded"], "true");
+      assert.strictEqual(groupList.classList.contains("hidden"), false);
+      assert.strictEqual(groupList.style.maxHeight, "96px");
+      assert.ok(groupList._handlers.transitionend);
+
+      groupList._handlers.transitionend({ target: groupList });
+      assert.strictEqual(groupList.style.maxHeight, "");
+      assert.strictEqual(groupList._handlers.transitionend, undefined);
+      assert.ok(scheduled.some((timer) => timer.cancelled));
+    } finally {
+      global.setTimeout = originalSetTimeout;
+      global.clearTimeout = originalClearTimeout;
+      delete groupList.scrollHeight;
+    }
+  });
+
   it("resolves favorite double click toggles for groups and subsections", () => {
     const groupToggle = favoritesDoubleClickModule.getFavoriteDoubleClickToggle({
       target: createClosestTarget({

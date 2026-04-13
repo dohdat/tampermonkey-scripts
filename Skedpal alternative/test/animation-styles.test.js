@@ -24,6 +24,9 @@ describe("animation styles", () => {
     assert.ok(css.includes(".task-modal .task-modal__panel{animation:taskModalPanelIn"));
     assert.ok(css.includes(".view:not(.hidden){animation:appViewIn"));
     assert.ok(css.includes(".notification-center{"));
+    assert.ok(css.includes(".sidebar-fav-group-list,.sidebar-fav-sub-list{"));
+    assert.ok(css.includes("transition:max-height var(--motion-fast) ease,opacity var(--motion-fast) ease,transform var(--motion-fast) ease"));
+    assert.ok(css.includes(".sidebar-fav-group-list[data-collapsed=\"true\"],.sidebar-fav-sub-list[data-collapsed=\"true\"]{opacity:0;transform:translateY(-4px)}"));
   });
 
   it("disables the added UI animations when reduced motion is requested", () => {

@@ -57,6 +57,7 @@ export const REPORT_TIMEMAP_TASK_SEARCH_PLACEHOLDER = "Search tasks...";
 export const REPORT_TIMEMAP_SEARCH_DEBOUNCE_MS = 180;
 export const FAVORITE_DOUBLE_CLICK_DETAIL = TWO;
 export const FAVORITE_DOUBLE_CLICK_WINDOW_MS = 220;
+export const FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS = 220;
 export const TIMEMAP_GROUP_REGULAR_LABEL = "Regular TimeMaps";
 export const TIMEMAP_GROUP_GOOGLE_CALENDAR_LABEL = "Google Calendar TimeMaps";
 export const REPEAT_COMPLETE_REMOVE_LATEST_LABEL = "Remove latest completed occurrence";

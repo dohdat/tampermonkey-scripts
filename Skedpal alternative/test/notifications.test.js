@@ -39,6 +39,17 @@ class FakeElement {
     return child;
   }
 
+  insertBefore(child, referenceNode) {
+    child.parentElement = this;
+    const index = this.children.indexOf(referenceNode);
+    if (index === -1) {
+      this.children.push(child);
+      return child;
+    }
+    this.children.splice(index, 0, child);
+    return child;
+  }
+
   replaceChildren(...children) {
     this.children = [];
     children.forEach((child) => this.appendChild(child));
@@ -52,7 +63,22 @@ class FakeElement {
     this._handlers[type] = handler;
   }
 
-  querySelector() {
+  querySelector(selector) {
+    if (!selector) {return null;}
+    if (selector.startsWith(".")) {
+      const className = selector.slice(1);
+      if ((this.className || "").split(" ").includes(className)) {
+        return this;
+      }
+    }
+    const dataTestMatch = selector.match(/^\[data-test-skedpal=["'](.+)["']\]$/);
+    if (dataTestMatch && this.attributes["data-test-skedpal"] === dataTestMatch[1]) {
+      return this;
+    }
+    for (const child of this.children) {
+      const match = child.querySelector?.(selector);
+      if (match) {return match;}
+    }
     return null;
   }
 
@@ -103,6 +129,7 @@ function installDomStubs() {
     }
   };
   global.clearTimeout = () => {};
+  global.requestAnimationFrame = (cb) => cb();
 }
 
 installDomStubs();
@@ -254,13 +281,14 @@ describe("notifications", () => {
 
     showNotificationBanner("Saved");
     assert.strictEqual(button.attributes["aria-pressed"], "true");
-    assert.strictEqual(badge.classList.contains("hidden"), false);
+    assert.strictEqual(badge.classList.contains("hidden"), true);
 
     hideNotificationBanner();
     state.reminderBannerCount = 2;
     syncNotificationToggleState();
     assert.strictEqual(button.attributes["aria-pressed"], "true");
     assert.strictEqual(badge.classList.contains("hidden"), false);
+    assert.strictEqual(badge.textContent, "2");
   });
 
   it("reopens the latest stored notification", () => {
@@ -311,6 +339,7 @@ describe("notifications", () => {
 
   it("renders reminder summaries and empty activities states in the notification center", () => {
     const content = elements.get("notification-center-content");
+    const badge = elements.get("notification-toggle-badge");
 
     state.reminderBannerCount = 2;
     openNotificationCenter({ tab: "notifications" });
@@ -319,6 +348,7 @@ describe("notifications", () => {
     const messages = findByTestId(content, "notification-center-item-message-0");
     assert.strictEqual(items.length, 1);
     assert.strictEqual(messages[0].textContent, "You have 2 overdue reminders.");
+    assert.strictEqual(badge.textContent, "2");
 
     setNotificationCenterTab("activities");
     const emptyTitle = findByTestId(content, "notification-center-empty-title");
@@ -327,6 +357,7 @@ describe("notifications", () => {
 
   it("renders overdue reminder tasks and ignores invalid tab changes", () => {
     const content = elements.get("notification-center-content");
+    const badge = elements.get("notification-toggle-badge");
     const now = new Date();
     const past = new Date(now.getTime() - 3600000).toISOString();
     const olderPast = new Date(now.getTime() - 7200000).toISOString();
@@ -346,10 +377,11 @@ describe("notifications", () => {
     assert.strictEqual(isNotificationCenterOpen(), true);
     setNotificationCenterTab("bogus");
 
-    const items = findByTestId(content, "notification-center-item");
-    const titles = findByTestId(content, "notification-center-item-title-0");
-    assert.strictEqual(items.length, 2);
-    assert.strictEqual(titles[0].textContent, "Deep work");
+    const rows = findByTestId(content, "notification-center-task-row");
+    const cards = findByTestId(content, "task-card");
+    assert.strictEqual(rows.length, 2);
+    assert.strictEqual(cards.length, 2);
+    assert.strictEqual(badge.textContent, "2");
   });
 
   it("deduplicates activities and handles undo failures", async () => {
@@ -414,16 +446,16 @@ describe("notifications", () => {
       }
     ];
     openNotificationCenter({ tab: "notifications" });
-    let titles = findByTestId(content, "notification-center-item-title-0");
-    let messages = findByTestId(content, "notification-center-item-message-0");
-    assert.strictEqual(titles[0].textContent, "Untitled task");
-    assert.strictEqual(messages[0].textContent, "2 overdue reminders");
+    let cards = findByTestId(content, "task-card");
+    let summaries = findByTestId(content, "notification-center-task-summary-text-0");
+    assert.strictEqual(cards.length, 1);
+    assert.strictEqual(summaries[0].textContent, "2 overdue reminders");
 
     state.tasksCache = [];
     state.reminderBannerCount = 1;
     openNotificationCenter({ tab: "notifications" });
-    titles = findByTestId(content, "notification-center-item-title-0");
-    messages = findByTestId(content, "notification-center-item-message-0");
+    const titles = findByTestId(content, "notification-center-item-title-0");
+    const messages = findByTestId(content, "notification-center-item-message-0");
     assert.strictEqual(titles[0].textContent, "Overdue reminders");
     assert.strictEqual(messages[0].textContent, "You have 1 overdue reminder.");
 
@@ -432,6 +464,35 @@ describe("notifications", () => {
     openNotificationCenter({ tab: "activities" });
     const emptyTitle = findByTestId(content, "notification-center-empty-title");
     assert.strictEqual(emptyTitle[0].textContent, "No activity yet");
+  });
+
+  it("renders missed tasks in notifications and counts them on the bell", () => {
+    const content = elements.get("notification-center-content");
+    const badge = elements.get("notification-toggle-badge");
+
+    state.settingsCache = { sections: [], subsections: {}, schedulingHorizonDays: 14 };
+    state.tasksCache = [
+      {
+        id: "missed-1",
+        title: "Fix backlog",
+        scheduleStatus: "unscheduled",
+        missedCount: 3,
+        missedLastRun: 0,
+        expectedCount: 0,
+        priority: 1,
+        durationMin: 30,
+        timeMapIds: [],
+        repeat: { type: "none" }
+      }
+    ];
+
+    openNotificationCenter({ tab: "notifications" });
+    const cards = findByTestId(content, "task-card");
+    const summaries = findByTestId(content, "notification-center-task-summary-text-0");
+    assert.strictEqual(cards.length, 1);
+    assert.strictEqual(cards[0].dataset.taskId, "missed-1");
+    assert.strictEqual(summaries[0].textContent, "Missed 3");
+    assert.strictEqual(badge.textContent, "1");
   });
 
   it("supports notification center fallback DOM helpers", () => {
@@ -450,6 +511,7 @@ describe("notifications", () => {
     badge.classList.toggle = undefined;
     notificationsTab.classList.toggle = undefined;
     activitiesTab.classList.toggle = undefined;
+    state.reminderBannerCount = 1;
 
     openNotificationCenter({ tab: "activities" });
     assert.strictEqual(panel.attributes["aria-hidden"], "false");

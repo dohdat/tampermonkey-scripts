@@ -1,9 +1,15 @@
 import { SIX_THOUSAND_FIVE_HUNDRED, domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
+import {
+  buildNotificationCenterTaskRow,
+  buildNotificationTaskRowContext,
+  getNotificationTaskRows
+} from "./notification-center-task-rows.js";
 
 const NOTIFICATION_CENTER_TAB_NOTIFICATIONS = "notifications";
 const NOTIFICATION_CENTER_TAB_ACTIVITIES = "activities";
 const NOTIFICATION_ACTIVITY_LIMIT = 12;
+const NOTIFICATION_BADGE_CAP = 99;
 
 function setNotificationBannerPosition(banner, position = "bottom") {
   if (!banner?.classList) {return;}
@@ -100,6 +106,28 @@ function appendActivity(message, kind = "info") {
   state.notificationActivityItems = nextItems.slice(0, NOTIFICATION_ACTIVITY_LIMIT);
 }
 
+function getMissedTaskEntries(tasks = state.tasksCache) {
+  return getNotificationTaskRows(tasks).filter((row) =>
+    Array.isArray(row.notificationSummaryTexts) &&
+    row.notificationSummaryTexts.some((text) => text.startsWith("Missed "))
+  );
+}
+
+function getOverdueReminderCount(tasks = state.tasksCache) {
+  let count = 0;
+  (tasks || []).forEach((task) => {
+    if (task?.completed) {return;}
+    const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
+    reminders.forEach((entry) => {
+      if (!entry || entry.dismissedAt) {return;}
+      const remindTime = Date.parse(entry.remindAt);
+      if (!Number.isFinite(remindTime) || remindTime > Date.now()) {return;}
+      count += 1;
+    });
+  });
+  return count || Number(state.reminderBannerCount) || 0;
+}
+
 function getOverdueReminderEntries(tasks = state.tasksCache) {
   const nowTime = Date.now();
   const entries = [];
@@ -139,8 +167,12 @@ function getOverdueReminderEntries(tasks = state.tasksCache) {
   });
 }
 
+function getNotificationIssueCount() {
+  return getMissedTaskEntries().length + getOverdueReminderCount();
+}
+
 function getNotificationCenterItems() {
-  const items = [...getOverdueReminderEntries()];
+  const items = getOverdueReminderEntries().filter((entry) => entry.id === "reminder-summary");
   const { banner, message } = getNotificationNodes();
   const bannerMessage = String(message?.textContent || "").trim();
   if (isNotificationBannerVisible(banner) && bannerMessage) {
@@ -257,8 +289,9 @@ function renderNotificationCenterContent() {
     });
     return;
   }
+  const taskRows = getNotificationTaskRows();
   const items = getNotificationCenterItems();
-  if (!items.length) {
+  if (!taskRows.length && !items.length) {
     content.appendChild(
       buildNotificationCenterEmptyState(
         "No notifications",
@@ -270,6 +303,12 @@ function renderNotificationCenterContent() {
   items.forEach((item, index) => {
     content.appendChild(buildNotificationCenterItem(item, index));
   });
+  if (taskRows.length) {
+    const context = buildNotificationTaskRowContext(taskRows);
+    taskRows.forEach((row) => {
+      content.appendChild(buildNotificationCenterTaskRow(row, context));
+    });
+  }
 }
 
 function syncNotificationCenterTabs() {
@@ -329,10 +368,11 @@ export function isNotificationBannerVisible(banner = getNotificationNodes().bann
 
 export function syncNotificationToggleState() {
   const { button, badge } = getNotificationToggleNodes();
+  const issueCount = getNotificationIssueCount();
   const active = (
     state.notificationCenterOpen ||
     isNotificationBannerVisible() ||
-    Number(state.reminderBannerCount) > 0
+    issueCount > 0
   );
   if (button) {
     setNodeAttribute(button, "aria-pressed", active ? "true" : "false");
@@ -341,7 +381,16 @@ export function syncNotificationToggleState() {
     toggleNodeClass(button, "text-lime-300", active);
   }
   if (badge) {
-    toggleNodeClass(badge, "hidden", !active);
+    const showCount = issueCount > 0;
+    let badgeText = "";
+    if (showCount) {
+      badgeText = issueCount > NOTIFICATION_BADGE_CAP
+        ? `${NOTIFICATION_BADGE_CAP}+`
+        : String(issueCount);
+    }
+    badge.textContent = badgeText;
+    toggleNodeClass(badge, "hidden", !showCount);
+    toggleNodeClass(badge, "inline-flex", showCount);
   }
   syncNotificationCenterTabs();
   if (state.notificationCenterOpen) {

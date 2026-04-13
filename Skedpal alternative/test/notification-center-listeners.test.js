@@ -7,6 +7,8 @@ class FakeElement {
     this.children = [];
     this.dataset = {};
     this.attributes = {};
+    this.id = "";
+    this.className = "";
     this.textContent = "";
     this._classSet = new Set(["hidden"]);
     this.classList = {
@@ -36,8 +38,60 @@ class FakeElement {
     children.forEach((child) => this.appendChild(child));
   }
 
+  matches(selector) {
+    if (!selector) {return false;}
+    if (selector.startsWith("#")) {
+      return this.id === selector.slice(1);
+    }
+    if (selector.startsWith(".")) {
+      return (this.className || "").split(" ").includes(selector.slice(1));
+    }
+    const dataAttrMatch = selector.match(/^\[([a-zA-Z0-9-]+)(?:=["'](.+)["'])?\]$/);
+    if (dataAttrMatch) {
+      const [, attrName, attrValue] = dataAttrMatch;
+      const resolvedValue = this.attributes[attrName] ?? this.dataset?.[attrName.replace(/^data-/, "").replace(/-([a-z])/g, (_, char) => char.toUpperCase())];
+      if (attrValue === undefined) {
+        return resolvedValue !== undefined;
+      }
+      return resolvedValue === attrValue;
+    }
+    return false;
+  }
+
   setAttribute(name, value) {
     this.attributes[name] = value;
+    if (name === "id") {
+      this.id = value;
+    }
+  }
+
+  click() {
+    this.clicked = true;
+  }
+
+  closest(selector) {
+    let node = this;
+    while (node) {
+      if (node.matches?.(selector)) {return node;}
+      node = node.parentElement || null;
+    }
+    return null;
+  }
+
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+
+  querySelectorAll(selector) {
+    const matches = [];
+    const visit = (node) => {
+      if (node !== this && node.matches?.(selector)) {
+        matches.push(node);
+      }
+      (node.children || []).forEach(visit);
+    };
+    visit(this);
+    return matches;
   }
 }
 
@@ -54,9 +108,19 @@ function installDomStubs() {
     }
   };
   global.window = {
-    setTimeout: () => 1
+    setTimeout: () => 1,
+    dispatchEvent: (event) => {
+      global.__lastDispatchedEvent = event;
+      return true;
+    }
   };
   global.clearTimeout = () => {};
+  global.CustomEvent = class CustomEvent {
+    constructor(type, options = {}) {
+      this.type = type;
+      this.detail = options.detail;
+    }
+  };
 }
 
 function buildClosestTarget(matches = {}) {
@@ -72,9 +136,11 @@ installDomStubs();
 const {
   handleNotificationCenterClick,
   handleNotificationCenterDocumentClick,
+  handleNotificationCenterDoubleClick,
   handleNotificationCenterEscape,
   handleNotificationToggleClick
 } = await import("../src/ui/notification-center-listeners.js");
+const { domRefs } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
 describe("notification center listeners", () => {
@@ -90,13 +156,18 @@ describe("notification center listeners", () => {
     elements.set("notification-center-content", new FakeElement());
     elements.set("notification-center-tab-notifications", new FakeElement("button"));
     elements.set("notification-center-tab-activities", new FakeElement("button"));
+    elements.set("report-delay-date", new FakeElement("input"));
+    domRefs.reportDelayInput = elements.get("report-delay-date");
     state.notificationCenterOpen = false;
     state.notificationCenterTab = "notifications";
     state.notificationActivityItems = [];
     state.reminderBannerCount = 0;
+    state.tasksCache = [];
+    state.expandedTaskDetails = new Set();
+    global.__lastDispatchedEvent = null;
   });
 
-  it("opens the notification center from the toggle", () => {
+  it("toggles the notification center from the toggle", () => {
     handleNotificationToggleClick();
 
     assert.strictEqual(state.notificationCenterOpen, true);
@@ -104,6 +175,14 @@ describe("notification center listeners", () => {
     assert.strictEqual(
       elements.get("notification-center-panel").classList.contains("hidden"),
       false
+    );
+
+    handleNotificationToggleClick();
+
+    assert.strictEqual(state.notificationCenterOpen, false);
+    assert.strictEqual(
+      elements.get("notification-center-panel").classList.contains("hidden"),
+      true
     );
   });
 
@@ -120,6 +199,90 @@ describe("notification center listeners", () => {
     });
 
     assert.strictEqual(state.notificationCenterTab, "activities");
+  });
+
+  it("opens the report delay picker from notification task rows", () => {
+    const delayButton = new FakeElement("button");
+    delayButton.dataset.reportDelay = "task-1";
+    state.tasksCache = [{ id: "task-1", repeatAnchor: "2026-04-12T08:00:00.000Z" }];
+
+    handleNotificationCenterClick({
+      target: buildClosestTarget({
+        "[data-report-delay]": delayButton
+      })
+    });
+
+    const delayInput = elements.get("report-delay-date");
+    assert.strictEqual(delayInput.dataset.reportDelayTask, "task-1");
+    assert.strictEqual(delayInput.value, "2026-04-12");
+  });
+
+  it("toggles notification task details in place", () => {
+    const detailsButton = new FakeElement("button");
+    detailsButton.dataset.toggleTaskDetails = "task-2";
+
+    handleNotificationCenterClick({
+      target: buildClosestTarget({
+        "[data-toggle-task-details]": detailsButton
+      })
+    });
+    assert.strictEqual(state.expandedTaskDetails.has("task-2"), true);
+
+    handleNotificationCenterClick({
+      target: buildClosestTarget({
+        "[data-toggle-task-details]": detailsButton
+      })
+    });
+    assert.strictEqual(state.expandedTaskDetails.has("task-2"), false);
+  });
+
+  it("dispatches a focus event when a notification task row is double-clicked", () => {
+    const card = new FakeElement("div");
+    card.dataset.taskId = "task-3";
+    card.dataset.sectionId = "sec-1";
+    card.dataset.subsectionId = "sub-1";
+
+    handleNotificationCenterDoubleClick({
+      target: buildClosestTarget({
+        "[data-test-skedpal=\"task-card\"]": card
+      })
+    });
+
+    assert.strictEqual(global.__lastDispatchedEvent?.type, "skedpal:notification-task-focus");
+    assert.deepStrictEqual(global.__lastDispatchedEvent?.detail, {
+      taskId: "task-3",
+      sectionId: "sec-1",
+      subsectionId: "sub-1"
+    });
+  });
+
+  it("opens the task actions menu from a notification row", () => {
+    const panel = elements.get("notification-center-panel");
+    panel.id = "notification-center-panel";
+    const card = new FakeElement("div");
+    card.setAttribute("data-test-skedpal", "task-card");
+    const actionsWrap = new FakeElement("div");
+    actionsWrap.className = "task-actions-wrap";
+    const toggle = new FakeElement("button");
+    toggle.dataset.taskMenuToggle = "task-4";
+    toggle.setAttribute("data-task-menu-toggle", "task-4");
+    const menu = new FakeElement("div");
+    menu.dataset.taskMenu = "task-4";
+    menu.setAttribute("data-task-menu", "task-4");
+    actionsWrap.appendChild(toggle);
+    actionsWrap.appendChild(menu);
+    card.appendChild(actionsWrap);
+    panel.appendChild(card);
+
+    handleNotificationCenterClick({ target: toggle });
+    assert.strictEqual(menu.classList.contains("hidden"), false);
+    assert.strictEqual(actionsWrap.classList.contains("task-actions-menu-open"), true);
+    assert.strictEqual(toggle.attributes["aria-expanded"], "true");
+
+    handleNotificationCenterClick({ target: toggle });
+    assert.strictEqual(menu.classList.contains("hidden"), true);
+    assert.strictEqual(actionsWrap.classList.contains("task-actions-menu-open"), false);
+    assert.strictEqual(toggle.attributes["aria-expanded"], "false");
   });
 
   it("closes only for outside document clicks", () => {

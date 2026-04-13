@@ -150,7 +150,7 @@ describe("report render", () => {
     state.reportTimeMapTaskSearch = "";
   });
 
-  it("renders an empty report state and hides the badge", () => {
+  it("renders an empty report state and keeps the badge hidden", () => {
     renderReport([]);
     const empty = findByTestAttr(domRefs.reportList, "report-empty");
     assert.ok(empty);
@@ -158,7 +158,7 @@ describe("report render", () => {
     assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), true);
   });
 
-  it("renders missed rows and badge count", () => {
+  it("renders missed rows without surfacing a report badge count", () => {
     const task = {
       id: "t100",
       title: "Missed task",
@@ -180,8 +180,8 @@ describe("report render", () => {
     assert.ok(meta);
     assert.ok(delayBtn);
     assert.ok((meta.innerHTML || "").includes("Minimal"));
-    assert.strictEqual(domRefs.reportBadge.textContent, "1");
-    assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), false);
+    assert.strictEqual(domRefs.reportBadge.textContent, "");
+    assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), true);
   });
 
   it("does not render delay action for non-repeating tasks", () => {
@@ -246,7 +246,8 @@ describe("report render", () => {
       assert.ok(row);
       assert.ok(issue);
       assert.strictEqual(issue.textContent, "First occurrence is unscheduled");
-      assert.strictEqual(domRefs.reportBadge.textContent, "1");
+      assert.strictEqual(domRefs.reportBadge.textContent, "");
+      assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), true);
     } finally {
       global.Date = OriginalDate;
     }

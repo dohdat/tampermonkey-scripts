@@ -2,18 +2,103 @@ import {
   closeNotificationCenter,
   isNotificationCenterOpen,
   openNotificationCenter,
-  setNotificationCenterTab
+  setNotificationCenterTab,
+  syncNotificationToggleState
 } from "./notifications.js";
+import { handleReportDelayClick } from "./report-delay.js";
+import { state } from "./state/page-state.js";
+
+function closeNotificationTaskMenus(root, exceptTaskId = "") {
+  const menus = root?.querySelectorAll?.("[data-task-menu]") || [];
+  menus.forEach((menu) => {
+    const taskId = menu?.dataset?.taskMenu || "";
+    if (exceptTaskId && taskId === exceptTaskId) {return;}
+    menu.classList?.add("hidden");
+    menu.closest?.(".task-actions-wrap")?.classList?.remove("task-actions-menu-open");
+    const toggleBtn = root?.querySelector?.(`[data-task-menu-toggle="${taskId}"]`) || null;
+    toggleBtn?.setAttribute?.("aria-expanded", "false");
+  });
+}
+
+function handleNotificationTaskMenuToggle(event) {
+  const btn = event.target?.closest?.("[data-task-menu-toggle]");
+  const taskId = btn?.dataset?.taskMenuToggle || "";
+  if (!taskId) {return false;}
+  const panel = btn.closest?.("#notification-center-panel") || null;
+  const card = btn.closest?.('[data-test-skedpal="task-card"]') || null;
+  const menu = card?.querySelector?.(`[data-task-menu="${taskId}"]`) || null;
+  if (!menu) {return false;}
+  const willShow = menu.classList?.contains?.("hidden");
+  closeNotificationTaskMenus(panel, willShow ? taskId : "");
+  menu.classList?.toggle?.("hidden", !willShow);
+  menu.closest?.(".task-actions-wrap")?.classList?.toggle?.("task-actions-menu-open", willShow);
+  btn.setAttribute?.("aria-expanded", willShow ? "true" : "false");
+  return true;
+}
+
+function handleNotificationTaskDetailsToggle(event) {
+  const btn = event.target?.closest?.("[data-toggle-task-details]");
+  const taskId = btn?.dataset?.toggleTaskDetails || "";
+  if (!taskId) {return false;}
+  if (state.expandedTaskDetails.has(taskId)) {
+    state.expandedTaskDetails.delete(taskId);
+  } else {
+    state.expandedTaskDetails = new Set([taskId]);
+  }
+  return true;
+}
+
+function handleNotificationTaskZoom(event) {
+  const card = event.target?.closest?.('[data-test-skedpal="task-card"]');
+  const taskId = card?.dataset?.taskId || "";
+  if (!taskId) {return false;}
+  window.dispatchEvent(new CustomEvent("skedpal:notification-task-focus", {
+    detail: {
+      taskId,
+      sectionId: card.dataset.sectionId || "",
+      subsectionId: card.dataset.subsectionId || ""
+    }
+  }));
+  return true;
+}
 
 export function handleNotificationToggleClick() {
+  if (isNotificationCenterOpen()) {
+    closeNotificationCenter();
+    return;
+  }
   openNotificationCenter({ tab: "notifications" });
 }
 
-export function handleNotificationCenterClick(event) {
+export async function handleNotificationCenterClick(event) {
   const tabButton = event.target?.closest?.("[data-notification-center-tab]");
   const tab = tabButton?.dataset?.notificationCenterTab || "";
-  if (!tab) {return;}
-  setNotificationCenterTab(tab);
+  if (tab) {
+    setNotificationCenterTab(tab);
+    return;
+  }
+  if (handleNotificationTaskMenuToggle(event)) {
+    return;
+  }
+  if (handleReportDelayClick(event)) {
+    syncNotificationToggleState();
+    return;
+  }
+  if (handleNotificationTaskDetailsToggle(event)) {
+    syncNotificationToggleState();
+    return;
+  }
+  const button = event.target?.closest?.("button");
+  if (!button) {return;}
+  const { handleTaskListClick } = await import("./tasks/task-list-actions.js");
+  await handleTaskListClick(event, { switchView: false });
+  syncNotificationToggleState();
+}
+
+export function handleNotificationCenterDoubleClick(event) {
+  if (handleNotificationTaskZoom(event)) {
+    syncNotificationToggleState();
+  }
 }
 
 export function handleNotificationCenterDocumentClick(event) {

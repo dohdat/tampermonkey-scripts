@@ -1,12 +1,5 @@
 import { DEFAULT_TASK_REPEAT, HALF, domRefs } from "./constants.js";
-import {
-  resetTimeMapForm,
-  initTimeMapFormInteractions,
-  handleTimeMapSubmit,
-  handleTimeMapListClick,
-  openTimeMapForm,
-  closeTimeMapForm
-} from "./time-maps.js";
+import { resetTimeMapForm, initTimeMapFormInteractions, handleTimeMapSubmit, handleTimeMapListClick, openTimeMapForm, closeTimeMapForm } from "./time-maps.js";
 import { setRepeatFromSelection } from "./repeat.js";
 import { registerRepeatEventHandlers } from "./repeat-events.js";
 import { handleRepeatOccurrenceComplete, closeRepeatCompleteModal, openTaskEditById, cleanupTasksUpdatedListener } from "./tasks/tasks-actions.js";
@@ -50,7 +43,13 @@ import { initTaskModalSections } from "./task-modal-sections.js";
 import { initTaskPriorityDropdown } from "./tasks/task-priority-dropdown.js";
 import { initTaskDeleteShortcut } from "./tasks/task-delete-shortcut.js";
 import { cleanupCalendarView } from "./calendar.js";
-import { handleNotificationCenterClick, handleNotificationCenterDocumentClick, handleNotificationCenterEscape, handleNotificationToggleClick } from "./notification-center-listeners.js";
+import {
+  handleNotificationCenterClick,
+  handleNotificationCenterDocumentClick,
+  handleNotificationCenterDoubleClick,
+  handleNotificationCenterEscape,
+  handleNotificationToggleClick
+} from "./notification-center-listeners.js";
 import { closeTaskOrganizationModal, handleTaskOrganizationModalClick } from "./settings-task-organization.js";
 import { registerTaskCompletionSoundPriming } from "./task-completion-sound.js";
 
@@ -253,7 +252,6 @@ function handleSubsectionDeadlineClearClick() {
   subsectionTaskDeadlineInput.dispatchEvent(new Event("change", { bubbles: true }));
   subsectionTaskDeadlineInput.focus();
 }
-
 function syncSubsectionStartFromClear() {
   syncSubsectionDateClearButtons();
 }
@@ -305,7 +303,11 @@ function handleTaskEditEvent(event) {
   const shouldSwitch = detail.switchView !== false;
   openTaskEditById(detail.taskId, { switchView: shouldSwitch });
 }
-
+function handleNotificationTaskFocusEvent(event) {
+  const detail = event?.detail || {};
+  if (!detail.taskId) {return;}
+  navigateToZoomFilter({ type: "task", taskId: detail.taskId, sectionId: detail.sectionId || "", subsectionId: detail.subsectionId || "" });
+}
 export function registerEventListeners() {
   if (typeof state.pageCleanup === "function") {
     state.pageCleanup();
@@ -436,8 +438,12 @@ function registerNavigationHandlers() {
   }
   if (notificationCenterPanel) {
     notificationCenterPanel.addEventListener("click", handleNotificationCenterClick);
+    notificationCenterPanel.addEventListener("dblclick", handleNotificationCenterDoubleClick);
     cleanupFns.push(() =>
       notificationCenterPanel.removeEventListener("click", handleNotificationCenterClick)
+    );
+    cleanupFns.push(() =>
+      notificationCenterPanel.removeEventListener("dblclick", handleNotificationCenterDoubleClick)
     );
   }
   document.addEventListener("mousedown", handleNotificationCenterDocumentClick);
@@ -616,6 +622,8 @@ function registerCustomEventHandlers() {
   );
   window.addEventListener("skedpal:task-edit", handleTaskEditEvent);
   cleanupFns.push(() => window.removeEventListener("skedpal:task-edit", handleTaskEditEvent));
+  window.addEventListener("skedpal:notification-task-focus", handleNotificationTaskFocusEvent);
+  cleanupFns.push(() => window.removeEventListener("skedpal:notification-task-focus", handleNotificationTaskFocusEvent));
   return () => {
     cleanupFns.forEach((cleanup) => cleanup());
   };

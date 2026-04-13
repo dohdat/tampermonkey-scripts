@@ -15,6 +15,7 @@ describe("task reminders", () => {
     state.notificationCenterOpen = false;
     state.notificationCenterTab = "notifications";
     state.notificationActivityItems = [];
+    state.tasksCache = [];
   });
 
   it("shows a notification banner when overdue reminders exist", async () => {

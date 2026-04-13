@@ -564,8 +564,8 @@ export function renderReport(tasks = state.tasksCache) {
     state.expandedTaskDetails
   );
   if (reportBadge) {
-    reportBadge.textContent = rows.length ? String(rows.length) : "";
-    reportBadge.classList.toggle("hidden", rows.length === 0);
+    reportBadge.textContent = "";
+    reportBadge.classList.toggle("hidden", true);
   }
   if (!rows.length) {
     const empty = document.createElement("div");

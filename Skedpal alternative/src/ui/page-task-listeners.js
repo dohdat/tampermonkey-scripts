@@ -41,11 +41,11 @@ import {
   parseLocalDateInput,
   toggleClearButtonVisibility
 } from "./utils.js";
-import { toDateInputValue } from "./date-picker-utils.js";
 import { updateTaskDetailField } from "./tasks/task-detail-updates.js";
 import { state } from "./state/page-state.js";
 import { renderReport } from "./report.js";
 import { setupMinutesFieldControls } from "./duration-stepper.js";
+import { handleReportDelayClick } from "./report-delay.js";
 
 const {
   taskToggle,
@@ -161,27 +161,6 @@ function handleReportListDoubleClickEvent(event) {
     sectionId: card.dataset.sectionId || "",
     subsectionId: card.dataset.subsectionId || ""
   });
-}
-
-function resolveReportDelayAnchor(task) {
-  if (!task) {return new Date();}
-  const anchorValue = task.repeatAnchor || task.startFrom || task.deadline || null;
-  const anchorDate = anchorValue ? new Date(anchorValue) : null;
-  return anchorDate && !Number.isNaN(anchorDate.getTime()) ? anchorDate : new Date();
-}
-
-function handleReportDelayClick(event) {
-  const btn = event.target.closest?.("[data-report-delay]");
-  if (!btn) {return false;}
-  if (!reportDelayInput) {return true;}
-  const taskId = btn.dataset.reportDelay || "";
-  const task = state.tasksCache.find((entry) => entry.id === taskId);
-  if (!task) {return true;}
-  const anchorDate = resolveReportDelayAnchor(task);
-  reportDelayInput.dataset.reportDelayTask = taskId;
-  reportDelayInput.value = toDateInputValue(anchorDate);
-  reportDelayInput.click();
-  return true;
 }
 
 function handleReportTimeMapTaskClick(event) {

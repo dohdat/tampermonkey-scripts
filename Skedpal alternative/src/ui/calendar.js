@@ -1,10 +1,8 @@
 import {
-  DAYS_PER_WEEK,
   MINUTES_PER_HOUR,
   MS_PER_MINUTE,
   SPLIT_VIEW_FOCUS_OFFSET_PX,
   SPLIT_VIEW_FOCUS_PADDING_PX,
-  THREE,
   END_OF_DAY_HOUR,
   END_OF_DAY_MINUTE,
   END_OF_DAY_MS,
@@ -20,10 +18,18 @@ import { state } from "./state/page-state.js";
 import {
   addCalendarDays,
   getCalendarRange,
-  getCalendarTitle,
   getDayKey
 } from "./calendar-utils.js";
 import { parseCalendarViewFromUrl, updateUrlWithCalendarView } from "./utils.js";
+import {
+  animateCalendarGridTransition,
+  applyCalendarViewModeAnimation,
+  clearCalendarViewModeAnimation,
+  getActiveCalendarViewMode,
+  getCalendarViewStep,
+  updateCalendarTitle,
+  updateViewToggle
+} from "./calendar-view-ui.js";
 import {
   buildEventMetaFromDataset,
   buildUpdatedTaskForPin,
@@ -405,35 +411,25 @@ function handleCalendarGridClick(event) {
   openCalendarCreateFromClick(event);
 }
 
-function updateCalendarTitle(viewMode) {
-  const { calendarTitle } = domRefs;
-  if (!calendarTitle) {return;}
-  calendarTitle.textContent = getCalendarTitle(state.calendarAnchorDate, viewMode);
-}
-
-function getActiveCalendarViewMode() {
-  return isCalendarSplitVisible() ? "day" : (state.calendarViewMode || "week");
-}
-
-function getViewStep(viewMode) {
-  if (viewMode === "day") {return 1;}
-  if (viewMode === "three") {return THREE;}
-  return DAYS_PER_WEEK;
-}
 function setCalendarViewMode(viewMode) {
+  const previousViewMode = state.calendarViewMode || "day";
+  if (previousViewMode === viewMode) {return;}
+  applyCalendarViewModeAnimation(previousViewMode, viewMode, isCalendarSplitVisible());
   state.calendarViewMode = viewMode;
   updateUrlWithCalendarView(viewMode);
   state.calendarExternalAllowFetch = true;
   renderCalendar();
 }
 function handleCalendarPrevClick() {
-  const step = -getViewStep(getActiveCalendarViewMode());
+  animateCalendarGridTransition("backward", isCalendarSplitVisible());
+  const step = -getCalendarViewStep(getActiveCalendarViewMode(isCalendarSplitVisible()));
   state.calendarAnchorDate = addCalendarDays(state.calendarAnchorDate, step);
   state.calendarExternalAllowFetch = true;
   renderCalendar();
 }
 function handleCalendarNextClick() {
-  const step = getViewStep(getActiveCalendarViewMode());
+  animateCalendarGridTransition("forward", isCalendarSplitVisible());
+  const step = getCalendarViewStep(getActiveCalendarViewMode(isCalendarSplitVisible()));
   state.calendarAnchorDate = addCalendarDays(state.calendarAnchorDate, step);
   state.calendarExternalAllowFetch = true;
   renderCalendar();
@@ -479,23 +475,6 @@ function handleCalendarDayClick() { setCalendarViewMode("day"); }
 function handleCalendarThreeClick() { setCalendarViewMode("three"); }
 function handleCalendarWeekClick() { setCalendarViewMode("week"); }
 
-function updateViewToggle(viewMode) {
-  const { calendarDayBtn, calendarThreeBtn, calendarWeekBtn } = domRefs;
-  if (domRefs.appMainContent) {domRefs.appMainContent.dataset.calendarViewMode = viewMode || "day";}
-  if (calendarDayBtn) {
-    calendarDayBtn.classList.toggle("calendar-view-btn--active", viewMode === "day");
-  }
-  if (calendarThreeBtn) {
-    calendarThreeBtn.classList.toggle(
-      "calendar-view-btn--active",
-      viewMode === "three"
-    );
-  }
-  if (calendarWeekBtn) {
-    calendarWeekBtn.classList.toggle("calendar-view-btn--active", viewMode === "week");
-  }
-}
-
 export function focusCalendarNow(options = {}) {
   const { behavior = "auto", block = "center" } = options;
   const calendarGrid = domRefs.calendarGrid || document.getElementById("calendar-grid");
@@ -517,7 +496,7 @@ export function focusCalendarNow(options = {}) {
 }
 
 export async function renderCalendar(tasks = state.tasksCache) {
-  const viewMode = getActiveCalendarViewMode();
+  const viewMode = getActiveCalendarViewMode(isCalendarSplitVisible());
   const range = getCalendarRange(state.calendarAnchorDate, viewMode);
   await hydrateExternalEvents(range, viewMode, CALENDAR_UI_EXTERNAL_FETCH_OPTIONS);
   const scheduledEvents = getScheduledEvents(tasks);
@@ -582,6 +561,7 @@ export function cleanupCalendarView() {
     clearInterval(nowIndicatorTimer);
     nowIndicatorTimer = null;
   }
+  clearCalendarViewModeAnimation();
   cleanupCalendarDragHandlers();
   cleanupCalendarCreateModal();
   cleanupCalendarEventModal();

@@ -139,6 +139,8 @@ function matchesSelector(node, selector) {
 const elements = new Map();
 elements.set("calendar-grid", new FakeElement("div"));
 elements.set("calendar-title", new FakeElement("div"));
+elements.set("calendar-prev", new FakeElement("button"));
+elements.set("calendar-next", new FakeElement("button"));
 elements.set("calendar-day", new FakeElement("button"));
 elements.set("calendar-three", new FakeElement("button"));
 elements.set("calendar-week", new FakeElement("button"));
@@ -146,6 +148,8 @@ elements.set("tasks-calendar-split", new FakeElement("div"));
 elements.set("app-header", new FakeElement("div"));
 elements.get("calendar-grid").setAttribute("data-test-skedpal", "calendar-grid");
 elements.get("calendar-title").setAttribute("data-test-skedpal", "calendar-title");
+elements.get("calendar-prev").setAttribute("data-test-skedpal", "calendar-prev");
+elements.get("calendar-next").setAttribute("data-test-skedpal", "calendar-next");
 elements.get("calendar-day").setAttribute("data-test-skedpal", "calendar-day");
 elements.get("calendar-three").setAttribute("data-test-skedpal", "calendar-three");
 elements.get("calendar-week").setAttribute("data-test-skedpal", "calendar-week");
@@ -156,7 +160,9 @@ function installDomStubs() {
   global.document = {
     createElement: (tag) => new FakeElement(tag),
     createTextNode: (text) => ({ nodeType: 3, textContent: text }),
-    getElementById: (id) => elements.get(id) || null
+    getElementById: (id) => elements.get(id) || null,
+    addEventListener: () => {},
+    removeEventListener: () => {}
   };
 }
 
@@ -166,6 +172,8 @@ const { state } = await import("../src/ui/state/page-state.js");
 const { getCalendarRange } = await import("../src/ui/calendar-utils.js");
 domRefs.calendarGrid = elements.get("calendar-grid");
 domRefs.calendarTitle = elements.get("calendar-title");
+domRefs.calendarPrevBtn = elements.get("calendar-prev");
+domRefs.calendarNextBtn = elements.get("calendar-next");
 domRefs.calendarDayBtn = elements.get("calendar-day");
 domRefs.calendarThreeBtn = elements.get("calendar-three");
 domRefs.calendarWeekBtn = elements.get("calendar-week");
@@ -177,26 +185,95 @@ const {
   focusCalendarNow,
   focusCalendarEvent,
   renderCalendar,
-  initCalendarView
+  initCalendarView,
+  cleanupCalendarView
 } = calendar;
 const { ensureExternalEvents } = await import("../src/ui/calendar-external.js");
+const {
+  animateCalendarGridTransition,
+  clearCalendarViewModeAnimation,
+  getActiveCalendarViewMode,
+  getCalendarViewStep,
+  updateCalendarTitle
+} = await import("../src/ui/calendar-view-ui.js");
+
+function withCalendarTimerStubs(run) {
+  const originalWindow = globalThis.window;
+  const originalSetInterval = globalThis.setInterval;
+  const originalClearInterval = globalThis.clearInterval;
+  const originalSetTimeout = globalThis.setTimeout;
+  const originalClearTimeout = globalThis.clearTimeout;
+  const timeoutFns = [];
+
+  globalThis.window = globalThis.window || globalThis;
+  globalThis.window.addEventListener = () => {};
+  globalThis.window.removeEventListener = () => {};
+  globalThis.setInterval = () => 1;
+  globalThis.clearInterval = () => {};
+  globalThis.setTimeout = (handler) => {
+    timeoutFns.push(handler);
+    return timeoutFns.length;
+  };
+  globalThis.clearTimeout = () => {};
+  globalThis.window.setInterval = globalThis.setInterval;
+  globalThis.window.clearInterval = globalThis.clearInterval;
+  globalThis.window.setTimeout = globalThis.setTimeout;
+  globalThis.window.clearTimeout = globalThis.clearTimeout;
+
+  try {
+    run(timeoutFns);
+  } finally {
+    cleanupCalendarView();
+    globalThis.window = originalWindow;
+    globalThis.setInterval = originalSetInterval;
+    globalThis.clearInterval = originalClearInterval;
+    globalThis.setTimeout = originalSetTimeout;
+    globalThis.clearTimeout = originalClearTimeout;
+  }
+}
 
 describe("calendar view", () => {
   beforeEach(() => {
     installDomStubs();
+    globalThis.window = globalThis.window || {};
+    globalThis.window.location = globalThis.window.location || { href: "https://example.com/" };
+    globalThis.window.history = globalThis.window.history || {
+      replaceState: () => {},
+      pushState: () => {}
+    };
+    globalThis.window.setTimeout = globalThis.setTimeout;
+    globalThis.window.clearTimeout = globalThis.clearTimeout;
+    globalThis.window.addEventListener = globalThis.window.addEventListener || (() => {});
+    globalThis.window.removeEventListener = globalThis.window.removeEventListener || (() => {});
     domRefs.calendarGrid = elements.get("calendar-grid");
     domRefs.calendarTitle = elements.get("calendar-title");
+    domRefs.calendarPrevBtn = elements.get("calendar-prev");
+    domRefs.calendarNextBtn = elements.get("calendar-next");
     domRefs.calendarDayBtn = elements.get("calendar-day");
     domRefs.calendarThreeBtn = elements.get("calendar-three");
     domRefs.calendarWeekBtn = elements.get("calendar-week");
     domRefs.tasksCalendarSplitWrap = elements.get("tasks-calendar-split");
     domRefs.calendarGrid.children = [];
+    domRefs.calendarGrid._handlers = {};
+    domRefs.calendarGrid._classSet = new Set();
+    delete domRefs.calendarGrid.dataset.viewTransitionDirection;
     domRefs.calendarGrid.querySelectorAll = FakeElement.prototype.querySelectorAll;
     domRefs.calendarGrid.querySelector = FakeElement.prototype.querySelector;
+    domRefs.calendarDayBtn._handlers = {};
+    domRefs.calendarDayBtn._classSet = new Set();
+    domRefs.calendarPrevBtn._handlers = {};
+    domRefs.calendarPrevBtn._classSet = new Set();
+    domRefs.calendarNextBtn._handlers = {};
+    domRefs.calendarNextBtn._classSet = new Set();
+    domRefs.calendarThreeBtn._handlers = {};
+    domRefs.calendarThreeBtn._classSet = new Set();
+    domRefs.calendarWeekBtn._handlers = {};
+    domRefs.calendarWeekBtn._classSet = new Set();
     domRefs.tasksCalendarSplitWrap.dataset.split = "false";
     domRefs.appHeader = elements.get("app-header");
     state.calendarAnchorDate = new Date(2026, 0, 6);
     state.calendarViewMode = "week";
+    state.calendarViewAnimationTimeout = null;
     state.tasksTimeMapsCache = [];
     state.calendarExternalEvents = [];
     state.calendarExternalRangeKey = "";
@@ -205,6 +282,7 @@ describe("calendar view", () => {
     state.calendarFocusTaskId = "";
     state.calendarFocusBehavior = "auto";
     state.calendarFocusClearTimer = null;
+    cleanupCalendarView();
   });
 
   it("returns false when no grid is available for focus", () => {
@@ -374,6 +452,70 @@ describe("calendar view", () => {
     assert.strictEqual(state.calendarExternalPendingKey, "");
     globalThis.chrome = originalChrome;
     console.warn = originalWarn;
+  });
+
+  it("animates the calendar grid when switching view modes", () => {
+    withCalendarTimerStubs((timeoutFns) => {
+      state.calendarViewMode = "day";
+      initCalendarView();
+      domRefs.calendarThreeBtn._handlers.click();
+
+      assert.strictEqual(domRefs.calendarGrid.classList.contains("calendar-grid--view-transition"), true);
+      assert.strictEqual(domRefs.calendarGrid.dataset.viewTransitionDirection, "forward");
+      assert.strictEqual(timeoutFns.length, 1);
+
+      timeoutFns[0]();
+
+      assert.strictEqual(domRefs.calendarGrid.classList.contains("calendar-grid--view-transition"), false);
+      assert.strictEqual(domRefs.calendarGrid.dataset.viewTransitionDirection, undefined);
+    });
+  });
+
+  it("animates the calendar grid when navigating to previous and next ranges", () => {
+    withCalendarTimerStubs((timeoutFns) => {
+      state.calendarViewMode = "week";
+      initCalendarView();
+      domRefs.calendarNextBtn._handlers.click();
+
+      assert.strictEqual(domRefs.calendarGrid.dataset.viewTransitionDirection, "forward");
+      assert.strictEqual(domRefs.calendarGrid.classList.contains("calendar-grid--view-transition"), true);
+
+      timeoutFns.shift()();
+      domRefs.calendarPrevBtn._handlers.click();
+
+      assert.strictEqual(domRefs.calendarGrid.dataset.viewTransitionDirection, "backward");
+      assert.strictEqual(domRefs.calendarGrid.classList.contains("calendar-grid--view-transition"), true);
+    });
+  });
+
+  it("covers calendar view helper branches", () => {
+    assert.strictEqual(getCalendarViewStep("day"), 1);
+    assert.strictEqual(getCalendarViewStep("three"), 3);
+    assert.strictEqual(getCalendarViewStep("week"), 7);
+    state.calendarViewMode = "";
+    assert.strictEqual(getActiveCalendarViewMode(false), "week");
+    assert.strictEqual(getActiveCalendarViewMode(true), "day");
+    domRefs.calendarTitle = null;
+    updateCalendarTitle("day");
+  });
+
+  it("clears pending animation timers and respects split mode", () => {
+    let clearedTimeoutId = null;
+    const originalClearTimeout = globalThis.clearTimeout;
+    globalThis.clearTimeout = (timeoutId) => {
+      clearedTimeoutId = timeoutId;
+    };
+
+    state.calendarViewAnimationTimeout = 42;
+    clearCalendarViewModeAnimation();
+    assert.strictEqual(clearedTimeoutId, 42);
+    assert.strictEqual(state.calendarViewAnimationTimeout, null);
+
+    domRefs.calendarGrid.offsetWidth = 12;
+    animateCalendarGridTransition("forward", true);
+    assert.strictEqual(domRefs.calendarGrid.classList.contains("calendar-grid--view-transition"), false);
+
+    globalThis.clearTimeout = originalClearTimeout;
   });
 
   it("initializes the calendar view once", () => {

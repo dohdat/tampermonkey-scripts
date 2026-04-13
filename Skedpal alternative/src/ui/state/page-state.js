@@ -33,6 +33,7 @@ export const state = {
   taskDeleteShortcutCleanup: null,
   tasksCalendarSplit: true,
   calendarViewMode: "day",
+  calendarViewAnimationTimeout: null,
   calendarAnchorDate: new Date(),
   calendarExternalEvents: [],
   googleCalendarListCache: [],

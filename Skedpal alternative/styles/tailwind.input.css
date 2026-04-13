@@ -46,6 +46,8 @@ body.modal-open{overflow:hidden}
 @keyframes taskCompleteRipple{0%{opacity:.55;transform:translate(-50%,-50%) scale(.38)}72%{opacity:.18;transform:translate(-50%,-50%) scale(1.55)}100%{opacity:0;transform:translate(-50%,-50%) scale(2.15)}}
 @keyframes notificationCenterIn{0%{opacity:0;transform:translateX(64%) translateY(-8px) scale(.985)}100%{opacity:1;transform:translateX(64%) translateY(0) scale(1)}}
 @keyframes appViewIn{0%{opacity:0;transform:translateY(12px) scale(.994)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes calendarViewModeForward{0%{opacity:.56;transform:translate3d(16px,0,0) scale(.992)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes calendarViewModeBackward{0%{opacity:.56;transform:translate3d(-16px,0,0) scale(.992)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
 .ui-tooltip{position:fixed;left:0;top:0;z-index:var(--z-tooltip);max-width:min(240px,calc(100vw - var(--space-2)));padding:var(--space-0-45) var(--space-0-65);border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.18);border-radius:var(--size-12px);background:linear-gradient(180deg,rgba(var(--color-slate-800-rgb),.98),rgba(var(--color-slate-980-rgb),.98));color:var(--color-slate-100);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);letter-spacing:var(--letter-spacing-tight);line-height:1.25;box-shadow:var(--shadow-tooltip);opacity:0;visibility:hidden;pointer-events:none;backdrop-filter:blur(var(--blur-calendar));-webkit-backdrop-filter:blur(var(--blur-calendar));transform:translate3d(0,6px,0) scale(.96);transform-origin:center top;transition:opacity var(--motion-medium) cubic-bezier(.2,.9,.2,1),transform var(--motion-medium) cubic-bezier(.2,.9,.2,1),visibility 0s linear var(--motion-medium)}
 .ui-tooltip--visible{opacity:1;visibility:visible;transition-delay:0s}
 .ui-tooltip[data-placement="top"]{transform:translate3d(0,6px,0) scale(.96);transform-origin:center bottom}
@@ -65,6 +67,10 @@ body.modal-open{overflow:hidden}
   .task-reminder-modal .task-modal__panel,
   .notification-center,
   .view,
+  .calendar-grid--view-transition .calendar-grid-header,
+  .calendar-grid--view-transition .calendar-all-day-row,
+  .calendar-grid--view-transition .calendar-grid-body,
+  .calendar-grid--view-transition .calendar-empty,
   .task-card--reminder-alert,
   .task-card--completing,
   .task-complete-btn--checking::after,
@@ -570,6 +576,21 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 
 /* Calendar view */
 .calendar-grid{--calendar-toolbar-height:var(--size-60px);display:flex;flex-direction:column;gap:0;border-radius:var(--size-16px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb), .6);overflow:visible}
+.calendar-grid--view-transition .calendar-grid-header,
+.calendar-grid--view-transition .calendar-all-day-row,
+.calendar-grid--view-transition .calendar-grid-body,
+.calendar-grid--view-transition .calendar-empty{will-change:transform,opacity;animation-duration:var(--calendar-view-transition-ms,180ms);animation-timing-function:cubic-bezier(.2,.8,.2,1);animation-fill-mode:both}
+.calendar-grid--view-transition[data-view-transition-direction="forward"] .calendar-grid-header,
+.calendar-grid--view-transition[data-view-transition-direction="forward"] .calendar-all-day-row,
+.calendar-grid--view-transition[data-view-transition-direction="forward"] .calendar-grid-body,
+.calendar-grid--view-transition[data-view-transition-direction="forward"] .calendar-empty{animation-name:calendarViewModeForward}
+.calendar-grid--view-transition[data-view-transition-direction="backward"] .calendar-grid-header,
+.calendar-grid--view-transition[data-view-transition-direction="backward"] .calendar-all-day-row,
+.calendar-grid--view-transition[data-view-transition-direction="backward"] .calendar-grid-body,
+.calendar-grid--view-transition[data-view-transition-direction="backward"] .calendar-empty{animation-name:calendarViewModeBackward}
+.calendar-grid--view-transition .calendar-all-day-row{animation-delay:18ms}
+.calendar-grid--view-transition .calendar-grid-body,
+.calendar-grid--view-transition .calendar-empty{animation-delay:28ms}
 [data-test-skedpal="tasks-calendar-split"][data-split="true"]{display:grid;gap:var(--space-1);align-items:start}
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-shell"]{display:flex;flex-direction:column;max-height:calc(100vh - var(--space-6))}
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-grid"]{flex:1;overflow-y:auto}
@@ -596,7 +617,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 [data-test-skedpal="calendar-next"]{display:inline-flex;align-items:center;justify-content:center;min-height:var(--size-35px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.72);background:rgba(var(--color-slate-950-rgb),.38);color:var(--color-slate-100);font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);line-height:1;letter-spacing:var(--letter-spacing-tight);box-shadow:0 8px 20px rgba(var(--color-black-rgb),.18);transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,color var(--motion-base) ease,transform var(--motion-base) ease}
 [data-test-skedpal="calendar-today"]{padding:0 var(--space-1);min-width:calc(var(--size-35px) * 2)}
 [data-test-skedpal="calendar-prev"],
-[data-test-skedpal="calendar-next"]{width:var(--size-35px);padding:0;font-size:var(--size-18px)}
+[data-test-skedpal="calendar-next"]{width:var(--size-35px);height:var(--size-35px);min-width:var(--size-35px);padding:0;flex:0 0 var(--size-35px);border-radius:var(--size-9999px);font-size:16px;line-height:0;letter-spacing:0}
 [data-test-skedpal="calendar-today"]:hover,
 [data-test-skedpal="calendar-prev"]:hover,
 [data-test-skedpal="calendar-next"]:hover{border-color:rgba(var(--color-lime-400-rgb),.72);background:rgba(var(--color-lime-400-rgb),.08);color:var(--color-lime-200);transform:translateY(calc(var(--size-1px) * -1))}

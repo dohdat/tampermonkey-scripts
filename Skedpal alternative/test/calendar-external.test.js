@@ -13,6 +13,7 @@ import {
 } from "../src/constants.js";
 import { GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS } from "../src/core/constants.js";
 import { getAllTasks, saveCalendarCacheEntry, saveTask } from "../src/data/db.js";
+import { buildBufferedExternalRange } from "../src/ui/calendar-external-range.js";
 import {
   ensureExternalEvents,
   getExternalEventsForRange,
@@ -91,6 +92,7 @@ describe("calendar external events", () => {
     end: new Date(range.end.getTime() + CALENDAR_EXTERNAL_BUFFER_HOURS * MS_PER_HOUR),
     days: range.days
   };
+  const calendarUiBufferedRange = buildBufferedExternalRange(range, 0, { calendarUi: true });
   const defaultTaskBufferedRange = {
     start: new Date(
       bufferedRange.start.getTime() - GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS * MS_PER_DAY
@@ -592,6 +594,50 @@ describe("calendar external events", () => {
     const updated = await ensureExternalEvents(range, viewMode);
     assert.strictEqual(updated, true);
     assert.strictEqual(called, 0);
+  });
+
+  it("reuses the same fetch window across calendar ui day and three-day views", async () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      googleCalendarIds: ["calendar-1"]
+    };
+    const threeDayRange = {
+      start: new Date("2026-01-07T00:00:00Z"),
+      end: new Date("2026-01-10T00:00:00Z"),
+      days: 3
+    };
+    let called = 0;
+    globalThis.chrome = {
+      runtime: {
+        lastError: null,
+        sendMessage: (_msg, cb) => {
+          called += 1;
+          cb({
+            ok: true,
+            events: [
+              {
+                id: "evt-1",
+                title: "Busy",
+                link: "",
+                calendarId: "calendar-1",
+                start: "2026-01-07T10:00:00Z",
+                end: "2026-01-07T11:00:00Z"
+              }
+            ]
+          });
+        }
+      }
+    };
+
+    const firstUpdated = await ensureExternalEvents(range, "day", { calendarUi: true });
+    await ensureExternalEvents(threeDayRange, "three", { calendarUi: true });
+
+    assert.strictEqual(firstUpdated, true);
+    assert.strictEqual(called, 1);
+    assert.strictEqual(
+      state.calendarExternalRangeKey,
+      buildKey(calendarUiBufferedRange, "calendar-ui", ["calendar-1"])
+    );
   });
 
   it("returns true when syncing without an active range", async () => {

@@ -72,6 +72,7 @@ let calendarViewInitialized = false;
 const pendingExternalDeleteKeys = new Set();
 const externalDeleteQueue = [];
 let externalDeleteQueueRunning = false;
+const CALENDAR_UI_EXTERNAL_FETCH_OPTIONS = Object.freeze({ calendarUi: true });
 
 function getEventMetaFromBlock(block) {
   if (!block?.dataset) {return null;}
@@ -518,7 +519,7 @@ export function focusCalendarNow(options = {}) {
 export async function renderCalendar(tasks = state.tasksCache) {
   const viewMode = getActiveCalendarViewMode();
   const range = getCalendarRange(state.calendarAnchorDate, viewMode);
-  await hydrateExternalEvents(range, viewMode);
+  await hydrateExternalEvents(range, viewMode, CALENDAR_UI_EXTERNAL_FETCH_OPTIONS);
   const scheduledEvents = getScheduledEvents(tasks);
   const externalEvents = getExternalEventsForRange(range, viewMode);
   const events = [...scheduledEvents, ...externalEvents].filter(
@@ -549,7 +550,7 @@ export async function renderCalendar(tasks = state.tasksCache) {
   }
   if (isCalendarVisible() && state.calendarExternalAllowFetch) {
     state.calendarExternalAllowFetch = false;
-    ensureExternalEvents(range, viewMode)
+    ensureExternalEvents(range, viewMode, CALENDAR_UI_EXTERNAL_FETCH_OPTIONS)
       .then((updated) => {
         if (updated) {
           renderCalendar(tasks);

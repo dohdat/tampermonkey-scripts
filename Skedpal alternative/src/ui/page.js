@@ -38,6 +38,7 @@ async function hydrate() {
   const viewMode = state.calendarViewMode || "day";
   const range = getCalendarRange(state.calendarAnchorDate, viewMode);
   const refreshPromise = refreshExternalEvents(range, viewMode, {
+    calendarUi: true,
     allowStateUpdate: isCalendarView || isCalendarSplit
   }).catch((error) => {
     console.warn("Failed to refresh external calendar events on load.", error);

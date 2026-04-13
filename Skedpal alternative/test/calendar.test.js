@@ -39,8 +39,13 @@ describe("calendar helpers", () => {
     const anchor = new Date(2026, 0, 7, 10, 0, 0);
     const dayTitle = getCalendarTitle(anchor, "day");
     const weekTitle = getCalendarTitle(anchor, "week");
-    assert.ok(dayTitle.includes("2026"));
-    assert.ok(weekTitle.includes("2026"));
+    assert.strictEqual(dayTitle, anchor.toLocaleDateString(undefined, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric"
+    }));
+    assert.strictEqual(weekTitle, anchor.toLocaleDateString(undefined, { month: "long", year: "numeric" }));
   });
 
   it("formats calendar titles for three day range", () => {

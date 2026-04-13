@@ -42,9 +42,14 @@ describe("calendar utils", () => {
     const dayTitle = getCalendarTitle(anchor, "day");
     const threeTitle = getCalendarTitle(anchor, "three");
     const defaultTitle = getCalendarTitle(anchor, "week");
-    assert.ok(dayTitle.includes("2026"));
+    assert.strictEqual(dayTitle, anchor.toLocaleDateString(undefined, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric"
+    }));
     assert.ok(threeTitle.includes(" - "));
-    assert.ok(defaultTitle.includes("2026"));
+    assert.strictEqual(defaultTitle, anchor.toLocaleDateString(undefined, { month: "long", year: "numeric" }));
   });
 
   it("returns stable day keys and parses day keys safely", () => {

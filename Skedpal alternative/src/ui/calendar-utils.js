@@ -48,8 +48,8 @@ export function getCalendarTitle(anchorDate, viewMode) {
   const anchor = clampDate(anchorDate);
   if (viewMode === "day") {
     return anchor.toLocaleDateString(undefined, {
-      weekday: "long",
-      month: "long",
+      weekday: "short",
+      month: "short",
       day: "numeric",
       year: "numeric"
     });

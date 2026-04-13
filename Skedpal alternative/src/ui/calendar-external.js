@@ -6,14 +6,16 @@ import {
 } from "../data/db.js";
 import {
   CALENDAR_EVENTS_CACHE_PREFIX,
-  CALENDAR_EXTERNAL_BUFFER_HOURS,
   CALENDAR_EXTERNAL_CACHE_TTL_MS,
   CALENDAR_EXTERNAL_PREFETCH_DELAY_MS,
-  MS_PER_DAY,
-  MS_PER_HOUR
+  MS_PER_DAY
 } from "../constants.js";
 import { GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS } from "../core/constants.js";
 import { state } from "./state/page-state.js";
+import {
+  buildBufferedExternalRange,
+  getExternalCacheViewMode
+} from "./calendar-external-range.js";
 import {
   buildCalendarTaskUpdates,
   getCalendarTaskCalendarIds
@@ -26,24 +28,24 @@ const memoryCache = new Map();
 let fetchChain = Promise.resolve();
 let prefetchTimeoutId = null;
 
-function buildCalendarIdsKey(calendarIds) {
-  if (!Array.isArray(calendarIds)) {return "all";}
-  return calendarIds.filter(Boolean).sort().join(",") || "none";
-}
-
-function buildCacheKey(range, viewMode, calendarIds) {
-  if (!range?.start || !range?.end) {return "";}
-  const idsKey = buildCalendarIdsKey(calendarIds);
-  const mode = viewMode || "week";
-  return `${CALENDAR_EVENTS_CACHE_PREFIX}${mode}:${range.start.toISOString()}_${range.end.toISOString()}_${idsKey}`;
-}
-
-function normalizeRange(range) {
+function normalizeCacheRange(range) {
   if (!range?.start || !range?.end) {return null;}
   const start = range.start instanceof Date ? range.start : new Date(range.start);
   const end = range.end instanceof Date ? range.end : new Date(range.end);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {return null;}
   return { start, end, days: range.days };
+}
+
+function buildCalendarIdsKey(calendarIds) {
+  if (!Array.isArray(calendarIds)) {return "all";}
+  return calendarIds.filter(Boolean).sort().join(",") || "none";
+}
+
+function buildCacheKey(range, viewMode, calendarIds, options = {}) {
+  if (!range?.start || !range?.end) {return "";}
+  const idsKey = buildCalendarIdsKey(calendarIds);
+  const mode = getExternalCacheViewMode(viewMode, options);
+  return `${CALENDAR_EVENTS_CACHE_PREFIX}${mode}:${range.start.toISOString()}_${range.end.toISOString()}_${idsKey}`;
 }
 
 function getTaskImportLookbackDays(calendarIds) {
@@ -61,17 +63,9 @@ function getTaskImportLookbackDays(calendarIds) {
   }, 0);
 }
 
-function buildBufferedRange(range, calendarIds = null) {
-  const normalized = normalizeRange(range);
-  if (!normalized) {return null;}
-  const bufferMs = CALENDAR_EXTERNAL_BUFFER_HOURS * MS_PER_HOUR;
+function buildBufferedRange(range, calendarIds = null, options = {}) {
   const lookbackDays = getTaskImportLookbackDays(calendarIds);
-  const lookbackMs = lookbackDays * MS_PER_DAY;
-  return {
-    start: new Date(normalized.start.getTime() - bufferMs - lookbackMs),
-    end: new Date(normalized.end.getTime() + bufferMs),
-    days: normalized.days
-  };
+  return buildBufferedExternalRange(range, lookbackDays, options);
 }
 
 function serializeEvent(event) {
@@ -104,7 +98,7 @@ function coerceEvents(events) {
 
 function normalizeCacheEntry(entry) {
   if (!entry?.key || !entry.range?.start || !entry.range?.end) {return null;}
-  const range = normalizeRange(entry.range);
+  const range = normalizeCacheRange(entry.range);
   if (!range) {return null;}
   return {
     ...entry,
@@ -281,9 +275,9 @@ function getRangeDays(range) {
 }
 
 function addDays(date, days) {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d;
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return next;
 }
 
 function buildAdjacentRange(range, offsetDays) {
@@ -295,7 +289,7 @@ function buildAdjacentRange(range, offsetDays) {
   };
 }
 
-function schedulePrefetch(range, viewMode) {
+function schedulePrefetch(range, viewMode, options = {}) {
   if (!range?.start || !range?.end) {return;}
   if (prefetchTimeoutId) {
     clearTimeout(prefetchTimeoutId);
@@ -305,7 +299,7 @@ function schedulePrefetch(range, viewMode) {
     const rangeDays = getRangeDays(range);
     const nextRange = buildAdjacentRange(range, rangeDays);
     if (nextRange) {
-      void prefetchExternalEvents(nextRange, viewMode);
+      void prefetchExternalEvents(nextRange, viewMode, options);
     }
   }, CALENDAR_EXTERNAL_PREFETCH_DELAY_MS);
 }
@@ -402,11 +396,11 @@ function resolveCachedStateUsage(cached, key) {
   return { cacheIsFresh, shouldApply };
 }
 
-export function getExternalEventsForRange(range, viewMode = "week") {
+export function getExternalEventsForRange(range, viewMode = "week", options = {}) {
   if (!range?.start || !range?.end) {return [];}
   const calendarIds = getSelectedCalendarIds();
-  const buffered = buildBufferedRange(range, calendarIds);
-  const key = buildCacheKey(buffered, viewMode, calendarIds);
+  const buffered = buildBufferedRange(range, calendarIds, options);
+  const key = buildCacheKey(buffered, viewMode, calendarIds, options);
   const matchesKey = key && state.calendarExternalRangeKey === key;
   const overlaps = hasExternalRangeOverlap(range);
   const events = filterExternalEventsForDisplay(state.calendarExternalEvents || []);
@@ -462,10 +456,10 @@ export async function primeExternalEventsOnLoad(range, viewMode = "week") {
   return hydrateExternalEvents(range, viewMode);
 }
 
-export async function hydrateExternalEvents(range, viewMode = "week") {
+export async function hydrateExternalEvents(range, viewMode = "week", options = {}) {
   const calendarIds = getSelectedCalendarIds();
-  const buffered = buildBufferedRange(range, calendarIds);
-  const key = buildCacheKey(buffered, viewMode, calendarIds);
+  const buffered = buildBufferedRange(range, calendarIds, options);
+  const key = buildCacheKey(buffered, viewMode, calendarIds, options);
   if (!key || state.calendarExternalRangeKey === key) {return false;}
   const cached = await getCacheEntry(key);
   if (!cached || !isCacheFresh(cached)) {return false;}
@@ -479,7 +473,8 @@ async function applyExternalEventsUpdate({
   calendarIdsKey,
   existingEntry,
   response,
-  allowStateUpdate
+  allowStateUpdate,
+  options = {}
 }) {
   const updatedAt = new Date().toISOString();
   const updates = coerceEvents(response.events || []);
@@ -490,7 +485,9 @@ async function applyExternalEventsUpdate({
     : updates.filter((event) => event.end > fetchRange.start && event.start < fetchRange.end);
   const filteredEvents = filterLocallyDeletedExternalEvents(mergedEvents);
   const entry = {
-    key: existingEntry?.key || buildCacheKey(fetchRange, viewMode, getSelectedCalendarIds()),
+    key:
+      existingEntry?.key
+      || buildCacheKey(fetchRange, viewMode, getSelectedCalendarIds(), options),
     viewMode,
     calendarIdsKey,
     range: fetchRange,
@@ -532,12 +529,13 @@ async function fetchExternalEvents({
   viewMode,
   calendarIds,
   existingEntry,
-  allowStateUpdate
+  allowStateUpdate,
+  options = {}
 }) {
   const runtime = getRuntime();
-  const fetchRange = buildBufferedRange(range, calendarIds);
+  const fetchRange = buildBufferedRange(range, calendarIds, options);
   const calendarIdsKey = buildCalendarIdsKey(calendarIds);
-  const key = buildCacheKey(fetchRange, viewMode, calendarIds);
+  const key = buildCacheKey(fetchRange, viewMode, calendarIds, options);
   if (!runtime?.sendMessage || !fetchRange) {
     return handleExternalFetchUnavailable(fetchRange, key, allowStateUpdate);
   }
@@ -557,7 +555,8 @@ async function fetchExternalEvents({
       calendarIdsKey,
       existingEntry,
       response,
-      allowStateUpdate
+      allowStateUpdate,
+      options
     });
     await syncCalendarTasksFromEvents(response.events);
     if (allowStateUpdate && state.calendarExternalRangeKey === updatedEntry.key) {
@@ -573,11 +572,11 @@ async function fetchExternalEvents({
   }
 }
 
-async function prefetchExternalEvents(range, viewMode) {
+async function prefetchExternalEvents(range, viewMode, options = {}) {
   const calendarIds = getSelectedCalendarIds();
-  const fetchRange = buildBufferedRange(range, calendarIds);
+  const fetchRange = buildBufferedRange(range, calendarIds, options);
   if (!fetchRange) {return false;}
-  const key = buildCacheKey(fetchRange, viewMode, calendarIds);
+  const key = buildCacheKey(fetchRange, viewMode, calendarIds, options);
   if (shouldSkipFetch(key)) {return false;}
   const cached = await getCacheEntry(key);
   if (cached && isCacheFresh(cached)) {return false;}
@@ -587,17 +586,18 @@ async function prefetchExternalEvents(range, viewMode) {
       viewMode,
       calendarIds,
       existingEntry: cached,
-      allowStateUpdate: false
+      allowStateUpdate: false,
+      options
     })
   );
   return true;
 }
 
-export async function ensureExternalEvents(range, viewMode = "week") {
+export async function ensureExternalEvents(range, viewMode = "week", options = {}) {
   const calendarIds = getSelectedCalendarIds();
-  const fetchRange = buildBufferedRange(range, calendarIds);
+  const fetchRange = buildBufferedRange(range, calendarIds, options);
   if (!fetchRange) {return false;}
-  const key = buildCacheKey(fetchRange, viewMode, calendarIds);
+  const key = buildCacheKey(fetchRange, viewMode, calendarIds, options);
   if (shouldSkipFetch(key)) {return false;}
 
   let stateUpdated = false;
@@ -608,7 +608,7 @@ export async function ensureExternalEvents(range, viewMode = "week") {
     stateUpdated = true;
   }
   if (cacheIsFresh) {
-    schedulePrefetch(range, viewMode);
+    schedulePrefetch(range, viewMode, options);
     return stateUpdated;
   }
 
@@ -618,18 +618,19 @@ export async function ensureExternalEvents(range, viewMode = "week") {
       viewMode,
       calendarIds,
       existingEntry: cached,
-      allowStateUpdate: true
+      allowStateUpdate: true,
+      options
     })
   );
-  schedulePrefetch(range, viewMode);
+  schedulePrefetch(range, viewMode, options);
   return Boolean(result?.updated) || stateUpdated;
 }
 
 export async function refreshExternalEvents(range, viewMode = "week", options = {}) {
   const calendarIds = getSelectedCalendarIds();
-  const fetchRange = buildBufferedRange(range, calendarIds);
+  const fetchRange = buildBufferedRange(range, calendarIds, options);
   if (!fetchRange) {return false;}
-  const key = buildCacheKey(fetchRange, viewMode, calendarIds);
+  const key = buildCacheKey(fetchRange, viewMode, calendarIds, options);
   if (shouldSkipFetch(key)) {return false;}
   const cached = await getCacheEntry(key);
   const result = await enqueueFetch(() =>
@@ -638,7 +639,8 @@ export async function refreshExternalEvents(range, viewMode = "week", options = 
       viewMode,
       calendarIds,
       existingEntry: cached,
-      allowStateUpdate: Boolean(options.allowStateUpdate)
+      allowStateUpdate: Boolean(options.allowStateUpdate),
+      options
     })
   );
   return Boolean(result?.updated);

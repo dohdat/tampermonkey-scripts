@@ -50,8 +50,8 @@ function buildTitleMarkup(task) {
   if (!task.link) {
     return task.title;
   }
-  return `<a href="${task.link}" target="_blank" rel="noopener noreferrer" data-test-skedpal="task-title-link" class="inline-flex items-center gap-2 text-lime-300 hover:text-lime-200 underline decoration-lime-400">
-          <span data-test-skedpal="task-title-link-text">${task.title}</span>
+  return `<a href="${task.link}" target="_blank" rel="noopener noreferrer" data-test-skedpal="task-title-link" class="task-title-link inline-flex items-center gap-2 text-lime-300 hover:text-lime-200 underline decoration-lime-400">
+          <span data-test-skedpal="task-title-link-text" class="task-title-link-text">${task.title}</span>
           <span data-test-skedpal="task-title-link-icon" aria-hidden="true" class="open-in-new-tab-icon inline-flex shrink-0 items-center">${openInNewTabIconSvg}</span>
         </a>`;
 }
@@ -79,6 +79,7 @@ function buildTaskTitleText(task, titleMarkup, isSubtask) {
   const titleTextWrap = document.createElement("div");
   titleTextWrap.className = "task-title-text";
   titleTextWrap.setAttribute("data-test-skedpal", "task-title");
+  titleTextWrap.setAttribute("title", task.title || "");
   if (isSubtask) {
     titleTextWrap.classList.add("task-title-text--subtask");
   }
@@ -290,25 +291,12 @@ function buildTaskHeader(task, options) {
   const header = document.createElement("div");
   header.className = "task-title-row title-hover-group";
   const { titleWrap, displayDurationMin, detailsOpen } = buildTitleWrap(task, options);
-  const actionsWrap = buildTaskTitleActions(task, detailsOpen);
-  actionsWrap.style.flex = "1";
-  actionsWrap.style.flexWrap = "wrap";
-  actionsWrap.style.justifyContent = "flex-start";
   const durationPill = buildTaskDurationPill(displayDurationMin, options.isSubtask);
-  if (actionsWrap.firstChild) {
-    actionsWrap.insertBefore(durationPill, actionsWrap.firstChild);
-  } else {
-    actionsWrap.appendChild(durationPill);
-  }
   const streakBadge = buildRepeatStreakBadge(options.streak);
-  const titleActions = actionsWrap.querySelector?.('[data-test-skedpal="task-title-actions"]') || null;
-  if (streakBadge) {
-    if (titleActions) {
-      actionsWrap.insertBefore(streakBadge, titleActions);
-    } else {
-      actionsWrap.appendChild(streakBadge);
-    }
-  }
+  const titleCluster = document.createElement("div");
+  titleCluster.className = "task-title-cluster";
+  titleCluster.setAttribute("data-test-skedpal", "task-title-cluster");
+  const actionsWrap = buildTaskTitleActions(task, detailsOpen);
   if (!options.hideSummaryRow) {
     const summaryRow = buildTaskSummaryRow(task, {
       showOutOfRangeIcon: options.showOutOfRangeIcon,
@@ -319,7 +307,12 @@ function buildTaskHeader(task, options) {
       actionsWrap.appendChild(summaryRow);
     }
   }
-  header.appendChild(titleWrap);
+  titleCluster.appendChild(titleWrap);
+  titleCluster.appendChild(durationPill);
+  if (streakBadge) {
+    titleCluster.appendChild(streakBadge);
+  }
+  header.appendChild(titleCluster);
   header.appendChild(actionsWrap);
   return header;
 }

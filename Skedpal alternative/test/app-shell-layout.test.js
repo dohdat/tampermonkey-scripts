@@ -13,6 +13,31 @@ function readProjectFile(...segments) {
 }
 
 describe("app shell layout", () => {
+  it("switches the sidebar into overlay mode below the wide-layout breakpoint", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes("@media (max-width:109.375rem){")
+    );
+    assert.ok(
+      css.includes(".sidebar{position:fixed;left:0;top:0;z-index:var(--z-modal);transform:translateX(-110%)}")
+    );
+    assert.ok(
+      css.includes("@media (min-width:109.4375rem){.notification-banner{left:var(--space-1);width:calc(var(--app-sidebar-width) - var(--space-2));min-width:0;max-width:calc(var(--app-sidebar-width) - var(--space-2))}}")
+    );
+  });
+
+  it("enforces a minimum width for the split calendar layout", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"]{display:grid;gap:var(--space-1);align-items:start;min-width:90.625rem}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="app-main-content"][data-split="true"]{max-width:100%;overflow-x:auto}')
+    );
+  });
+
   it("omits the unused Today navigation and view", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 

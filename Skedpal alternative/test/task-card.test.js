@@ -118,7 +118,16 @@ describe("task card", () => {
     assert.strictEqual(card.attributes["data-test-skedpal"], "task-card");
     assert.strictEqual(card.dataset.taskId, "t1");
     const duration = findByTestAttr(card, "task-duration");
+    const titleCluster = findByTestAttr(card, "task-title-cluster");
+    const actionsWrap = findByTestAttr(card, "task-actions-wrap");
+    const titleWrap = findByTestAttr(card, "task-title-wrap");
     assert.strictEqual(duration.textContent, "30m");
+    assert.strictEqual(actionsWrap.style.flexWrap, undefined);
+    assert.strictEqual(actionsWrap.style.flex, undefined);
+    assert.strictEqual(card.children[0].children[0], titleCluster);
+    assert.strictEqual(titleCluster.children[0], titleWrap);
+    assert.strictEqual(titleCluster.children[1], duration);
+    assert.strictEqual(card.children[0].children[1], actionsWrap);
   });
 
   it("marks completed tasks visually", () => {
@@ -148,6 +157,33 @@ describe("task card", () => {
     assert.strictEqual(card.classList.contains("task-card--completed"), true);
     assert.strictEqual(title.classList.contains("task-title-text--completed"), true);
     assert.strictEqual(completeBtn.classList.contains("task-complete-btn--checked"), true);
+  });
+
+  it("handles empty task titles without expanding the card", () => {
+    const task = {
+      id: "t-empty-title",
+      title: "",
+      durationMin: 20,
+      minBlockMin: 20,
+      timeMapIds: ["tm-1"],
+      completed: false,
+      scheduleStatus: "unscheduled"
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    const title = findByTestAttr(card, "task-title");
+    assert.strictEqual(title.attributes.title, "");
+    assert.strictEqual(title.textContent, "");
   });
 
   it("dims tasks when start-from is in the future", () => {
@@ -492,7 +528,9 @@ describe("task card", () => {
 
     const card = renderTaskCard(task, context);
     const title = findByTestAttr(card, "task-title");
+    assert.strictEqual(title.attributes.title, task.title);
     assert.ok(title.innerHTML.includes('href="https://example.com"'));
+    assert.ok(title.innerHTML.includes('class="task-title-link-text"'));
     assert.ok(title.innerHTML.includes('data-test-skedpal="task-title-link-icon"'));
     const repeat = findByTestAttr(card, "task-repeat-value");
     const timeMaps = findByTestAttr(card, "task-timemaps");
@@ -546,11 +584,15 @@ describe("task card", () => {
       const badge = findByTestAttr(card, "task-repeat-streak");
       const value = findByTestAttr(card, "task-repeat-streak-value");
       const detail = findByTestAttr(card, "task-streak");
+      const titleCluster = findByTestAttr(card, "task-title-cluster");
+      const duration = findByTestAttr(card, "task-duration");
 
       assert.ok(badge);
       assert.strictEqual(value.textContent, "2");
       assert.ok(detail);
       assert.ok(detail.textContent.includes("Current 2"));
+      assert.strictEqual(titleCluster.children[1], duration);
+      assert.strictEqual(titleCluster.children[2], badge);
     } finally {
       global.Date = OriginalDate;
     }

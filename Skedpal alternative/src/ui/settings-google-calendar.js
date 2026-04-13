@@ -141,8 +141,7 @@ function buildCalendarMetaDetails(entry) {
   name.textContent = entry.summary || entry.id || "Untitled calendar";
   name.setAttribute("data-test-skedpal", "google-calendar-name");
   name.title = name.textContent;
-  details.appendChild(name);
-  return details;
+  details.appendChild(name); return details;
 }
 function buildCalendarTaskToggle(entry, calendarTaskSettings) {
   const calendarName = entry?.summary || entry?.id || "calendar";
@@ -394,6 +393,7 @@ function createCalendarTaskSettingsUpdater(persistSettingsSafely) {
       { googleCalendarTaskSettings: settingsMap },
       "Failed to save calendar task settings."
     );
+    renderCalendarList(state.googleCalendarListCache, Array.isArray(state.settingsCache.googleCalendarIds) ? state.settingsCache.googleCalendarIds : []);
   };
 }
 function handleCalendarSelectionChange(persistSettingsSafely) {
@@ -414,8 +414,7 @@ function handleCalendarSelectionChange(persistSettingsSafely) {
   setCalendarStatus(ids.length ? `Selected ${ids.length} calendar(s).` : "No calendars selected.");
 }
 function handleCalendarTaskToggleChange(target, updateCalendarTaskSettings) {
-  const calendarId = target?.dataset?.calendarId || "";
-  const row = target?.closest?.("[data-calendar-id]");
+  const calendarId = target?.dataset?.calendarId || ""; const row = target?.closest?.("[data-calendar-id]");
   setCalendarTaskControlsEnabled(row, Boolean(target?.checked));
   if (target?.checked) {row.dataset.calendarExpanded = "true";}
   syncCalendarAdvancedState(row);
@@ -588,6 +587,7 @@ function attachCalendarListeners(onConnect, onDisconnect, onListChange, onListCl
 }
 export function initGoogleCalendarSettings(persistSettingsSafely) {
   applyInitialCalendarStatus();
+  if (state.googleCalendarListCache?.length) {renderCalendarList(state.googleCalendarListCache, Array.isArray(state.settingsCache.googleCalendarIds) ? state.settingsCache.googleCalendarIds : []);}
   const updateCalendarTaskSettings = createCalendarTaskSettingsUpdater(persistSettingsSafely);
   const onListChange = createCalendarListChangeHandler(
     persistSettingsSafely,

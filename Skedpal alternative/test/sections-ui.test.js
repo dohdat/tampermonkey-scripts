@@ -122,12 +122,6 @@ function findByDataset(root, key, value) {
   return null;
 }
 
-function createClosestTarget(matches = {}) {
-  return {
-    closest: (selector) => matches[selector] || null
-  };
-}
-
 function createScheduledTask(partial = {}, date = new Date()) {
   return {
     completed: false,
@@ -291,7 +285,6 @@ function wireDomRefs() {
 wireDomRefs();
 const sectionsModule = await import("../src/ui/sections.js");
 const favoritesModule = await import("../src/ui/sections-favorites.js");
-const favoritesDoubleClickModule = await import("../src/ui/favorites-double-click.js");
 const sectionsDataModule = await import("../src/ui/sections-data.js");
 const {
   openNewTaskWithDefaults,
@@ -316,7 +309,6 @@ describe("sections ui", () => {
   });
 
   afterEach(() => {
-    favoritesDoubleClickModule.cleanupFavoriteDoubleClickState();
     if (originalLoadTasks === undefined) {
       delete globalThis.__skedpalTestLoadTasks;
     } else {
@@ -1351,104 +1343,6 @@ describe("sections ui", () => {
       global.clearTimeout = originalClearTimeout;
       delete groupList.scrollHeight;
     }
-  });
-
-  it("resolves favorite double click toggles for groups and subsections", () => {
-    const groupToggle = favoritesDoubleClickModule.getFavoriteDoubleClickToggle({
-      target: createClosestTarget({
-        ".sidebar-fav-group-header": { dataset: { sectionId: "s1" } }
-      })
-    });
-    const subsectionToggle = favoritesDoubleClickModule.getFavoriteDoubleClickToggle({
-      target: createClosestTarget({
-        "[data-fav-button='true']": {
-          dataset: { subsectionId: "sub1" },
-          classList: { contains: (name) => name === "has-children" },
-          getAttribute: () => "true"
-        }
-      })
-    });
-    const leafToggle = favoritesDoubleClickModule.getFavoriteDoubleClickToggle({
-      target: createClosestTarget({
-        "[data-fav-button='true']": {
-          dataset: { subsectionId: "sub2" },
-          classList: { contains: () => false },
-          getAttribute: () => null
-        }
-      })
-    });
-
-    assert.deepStrictEqual(groupToggle, { type: "group", id: "s1" });
-    assert.deepStrictEqual(subsectionToggle, { type: "subsection", id: "sub1" });
-    assert.strictEqual(leafToggle, null);
-  });
-
-  it("cancels expandable favorite navigation on double click and only toggles", async () => {
-    state.settingsCache.sections = [
-      { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
-    ];
-    state.settingsCache.subsections = {
-      s1: [{ id: "sub1", name: "Deep", favorite: true, favoriteOrder: 2 }]
-    };
-    state.settingsCache.favoriteGroupExpanded = {};
-    state.settingsCache.favoriteSubsectionExpanded = {};
-    state.tasksCache = [
-      createScheduledTask({ id: "t1", section: "s1", subsection: "sub1" })
-    ];
-
-    const originalSetTimeout = globalThis.setTimeout;
-    const originalClearTimeout = globalThis.clearTimeout;
-    const scheduled = [];
-    globalThis.setTimeout = (callback) => {
-      const timer = { callback, cancelled: false };
-      scheduled.push(timer);
-      return timer;
-    };
-    globalThis.clearTimeout = (timer) => {
-      if (timer) {
-        timer.cancelled = true;
-      }
-    };
-
-    let prevented = false;
-    let navigated = false;
-    const firstClickHandled = await favoritesDoubleClickModule.handleFavoriteExpandableClick({
-      detail: 1,
-      target: createClosestTarget({
-        ".sidebar-fav-group-header": { dataset: { sectionId: "s1" } }
-      }),
-      preventDefault: () => {
-        prevented = true;
-      },
-      stopPropagation: () => {}
-    }, () => {
-      navigated = true;
-    });
-    const secondClickHandled = await favoritesDoubleClickModule.handleFavoriteExpandableClick({
-      detail: 2,
-      target: createClosestTarget({
-        ".sidebar-fav-group-header": { dataset: { sectionId: "s1" } }
-      }),
-      preventDefault: () => {
-        prevented = true;
-      },
-      stopPropagation: () => {}
-    });
-
-    scheduled.forEach((timer) => {
-      if (!timer.cancelled) {
-        timer.callback();
-      }
-    });
-
-    globalThis.setTimeout = originalSetTimeout;
-    globalThis.clearTimeout = originalClearTimeout;
-
-    assert.strictEqual(firstClickHandled, true);
-    assert.strictEqual(secondClickHandled, true);
-    assert.strictEqual(prevented, true);
-    assert.strictEqual(navigated, false);
-    assert.strictEqual(state.settingsCache.favoriteGroupExpanded.s1, true);
   });
 
   it("initializes favorite expansion state maps when missing", async () => {

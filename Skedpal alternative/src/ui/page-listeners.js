@@ -19,7 +19,6 @@ import {
 import { syncTaskFormWithSelectedSubsection } from "./tasks/task-form-ui.js";
 import { handleSectionInputKeydown, handleSectionListClick } from "./section-inputs.js";
 import { updateFavoriteOrder, toggleFavoriteGroup, toggleFavoriteSubsection } from "./sections-favorites.js";
-import { cleanupFavoriteDoubleClickState, handleFavoriteExpandableClick } from "./favorites-double-click.js";
 import {
   applyNavigationFromUrl,
   handleNavigationShortcuts,
@@ -176,9 +175,6 @@ async function handleFavoritesClick(event) {
         : { type: "section", sectionId }
     );
   };
-  if (await handleFavoriteExpandableClick(event, navigateToFavorite)) {
-    return;
-  }
   navigateToFavorite();
 }
 
@@ -479,7 +475,6 @@ function registerFavoritesHandlers() {
     cleanupFns.push(() =>
       sidebarFavorites.removeEventListener("dragend", handleFavoritesDragEnd)
     );
-    cleanupFns.push(() => cleanupFavoriteDoubleClickState());
   }
   return () => {
     cleanupFns.forEach((cleanup) => cleanup());

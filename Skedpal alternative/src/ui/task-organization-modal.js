@@ -46,6 +46,8 @@ function buildPanelUi(panel) {
 
   const status = document.createElement("div");
   status.className = "text-xs text-slate-400";
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
   status.setAttribute("data-test-skedpal", "task-organization-status");
 
   const output = document.createElement("div");
@@ -234,6 +236,8 @@ function buildSuggestionItem(suggestion, index, includeActions) {
     acceptBtn.type = "button";
     acceptBtn.className = buildSuggestionActionButtonClass("accept");
     acceptBtn.textContent = "Accept";
+    acceptBtn.title = "Accept suggestion";
+    acceptBtn.setAttribute("aria-label", "Accept suggestion");
     acceptBtn.dataset.taskOrganizationAction = "accept";
     acceptBtn.dataset.taskId = suggestion.taskId;
     acceptBtn.disabled = state.taskOrganizationBusy;
@@ -243,6 +247,8 @@ function buildSuggestionItem(suggestion, index, includeActions) {
     rejectBtn.type = "button";
     rejectBtn.className = buildSuggestionActionButtonClass("reject");
     rejectBtn.textContent = "Reject";
+    rejectBtn.title = "Reject suggestion";
+    rejectBtn.setAttribute("aria-label", "Reject suggestion");
     rejectBtn.dataset.taskOrganizationAction = "reject";
     rejectBtn.dataset.taskId = suggestion.taskId;
     rejectBtn.disabled = state.taskOrganizationBusy;

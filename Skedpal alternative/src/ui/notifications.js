@@ -56,6 +56,15 @@ function getNotificationCenterNodes() {
   };
 }
 
+function buildNotificationToggleLabel(issueCount) {
+  if (issueCount <= 0) {return "Notifications";}
+  const labelCount = issueCount > NOTIFICATION_BADGE_CAP
+    ? `${NOTIFICATION_BADGE_CAP}+`
+    : String(issueCount);
+  const noun = issueCount === 1 ? "alert" : "alerts";
+  return `Notifications (${labelCount} ${noun})`;
+}
+
 function setNodeAttribute(node, name, value) {
   if (!node) {return;}
   if (typeof node.setAttribute === "function") {
@@ -377,6 +386,9 @@ export function syncNotificationToggleState() {
   );
   if (button) {
     setNodeAttribute(button, "aria-pressed", active ? "true" : "false");
+    const buttonLabel = buildNotificationToggleLabel(issueCount);
+    setNodeAttribute(button, "aria-label", buttonLabel);
+    setNodeAttribute(button, "title", buttonLabel);
     toggleNodeClass(button, "border-lime-400", active);
     toggleNodeClass(button, "bg-lime-400/10", state.notificationCenterOpen);
     toggleNodeClass(button, "text-lime-300", active);

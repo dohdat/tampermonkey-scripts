@@ -291,11 +291,14 @@ describe("notifications", () => {
     banner.classList.add("hidden");
     syncNotificationToggleState();
     assert.strictEqual(button.attributes["aria-pressed"], "false");
+    assert.strictEqual(button.attributes["aria-label"], "Notifications");
+    assert.strictEqual(button.attributes.title, "Notifications");
     assert.strictEqual(badge.classList.contains("hidden"), true);
     assert.strictEqual(button.classList.contains("bg-lime-400/10"), false);
 
     showNotificationBanner("Saved");
     assert.strictEqual(button.attributes["aria-pressed"], "true");
+    assert.strictEqual(button.attributes["aria-label"], "Notifications");
     assert.strictEqual(badge.classList.contains("hidden"), true);
     assert.strictEqual(button.classList.contains("bg-lime-400/10"), false);
 
@@ -303,6 +306,8 @@ describe("notifications", () => {
     state.reminderBannerCount = 2;
     syncNotificationToggleState();
     assert.strictEqual(button.attributes["aria-pressed"], "true");
+    assert.strictEqual(button.attributes["aria-label"], "Notifications (2 alerts)");
+    assert.strictEqual(button.attributes.title, "Notifications (2 alerts)");
     assert.strictEqual(badge.classList.contains("hidden"), false);
     assert.strictEqual(badge.textContent, "2");
     assert.strictEqual(button.classList.contains("bg-lime-400/10"), false);

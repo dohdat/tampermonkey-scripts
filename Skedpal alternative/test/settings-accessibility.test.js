@@ -15,6 +15,7 @@ function readProjectFile(...segments) {
 describe("settings accessibility", () => {
   it("includes accessible titles and live status regions in settings markup", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
+    const modalsMarkup = readProjectFile("pages", "partials", "modals.html");
 
     assert.ok(markup.includes('data-test-skedpal="section-form-toggle"'));
     assert.ok(markup.includes('title="Add a new section"'));
@@ -36,6 +37,16 @@ describe("settings accessibility", () => {
     assert.ok(markup.includes('title="Scheduling horizon in days"'));
     assert.ok(markup.includes('data-test-skedpal="auto-sort-new-tasks-checkbox"'));
     assert.ok(markup.includes('title="Automatically sort new tasks"'));
+    assert.ok(markup.includes('data-test-skedpal="notification-center-tab-notifications"'));
+    assert.ok(markup.includes('title="Show notifications"'));
+    assert.ok(markup.includes('data-test-skedpal="notification-center-tab-activities"'));
+    assert.ok(markup.includes('title="Show activities"'));
+    assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-count"'));
+    assert.ok(markup.includes('role="status"'));
+    assert.ok(markup.includes('data-test-skedpal="scheduled-summary"'));
+    assert.ok(modalsMarkup.includes('data-test-skedpal="task-organization-modal-status"'));
+    assert.ok(modalsMarkup.includes('role="status"'));
+    assert.ok(modalsMarkup.includes('aria-live="polite"'));
   });
 
   it("keeps dynamic settings controls labeled in source", () => {
@@ -51,6 +62,8 @@ describe("settings accessibility", () => {
       "settings-google-calendar-sync.js"
     );
     const templateSource = readProjectFile("src", "ui", "task-templates.js");
+    const taskOrganizationSource = readProjectFile("src", "ui", "task-organization-modal.js");
+    const notificationSource = readProjectFile("src", "ui", "notifications.js");
 
     assert.ok(googleCalendarSource.includes('checkbox.title = `Select ${calendarName}`;'));
     assert.ok(googleCalendarSource.includes('taskToggle.title = `Treat events from ${calendarName} as tasks`;'));
@@ -62,5 +75,11 @@ describe("settings accessibility", () => {
     assert.ok(templateSource.includes('dragHandle.title = "Drag template";'));
     assert.ok(templateSource.includes("title.title = title.textContent;"));
     assert.ok(templateSource.includes("label.title = label.textContent;"));
+    assert.ok(taskOrganizationSource.includes('status.setAttribute("role", "status");'));
+    assert.ok(taskOrganizationSource.includes('status.setAttribute("aria-live", "polite");'));
+    assert.ok(taskOrganizationSource.includes('acceptBtn.title = "Accept suggestion";'));
+    assert.ok(taskOrganizationSource.includes('rejectBtn.title = "Reject suggestion";'));
+    assert.ok(notificationSource.includes('return `Notifications (${labelCount} ${noun})`;'));
+    assert.ok(notificationSource.includes('setNodeAttribute(button, "aria-label", buttonLabel);'));
   });
 });

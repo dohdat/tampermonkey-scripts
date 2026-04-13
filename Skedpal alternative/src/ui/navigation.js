@@ -21,6 +21,7 @@ import {
   getActiveViewId,
   resolveCalendarAnchorDate,
   resolveZoomHistoryMode,
+  shouldDockCalendarSidebarToggle,
   shouldReplayViewAnimation,
   shouldResetScroll
 } from "./navigation-helpers.js";
@@ -43,22 +44,35 @@ function setHidden(node, hidden) {
   node.classList.toggle("hidden", Boolean(hidden));
 }
 
-function relocateCalendarSplitToggle(showCalendarSplit) {
+function relocateToolbarButton(button, dockSlot, fallbackParent, shouldDock) {
+  if (!button) {return;}
+  if (shouldDock && dockSlot) {
+    if (button.parentElement !== dockSlot) {
+      dockSlot.appendChild(button);
+    }
+    return;
+  }
+  if (fallbackParent && button.parentElement !== fallbackParent) {
+    fallbackParent.appendChild(button);
+  }
+}
+
+function relocateCalendarToolbarButtons(resolvedTarget, showCalendarSplit) {
   const {
+    sidebarToggleBtn,
+    appHeaderSidebarToggleSlot,
+    calendarSidebarToggleSlot,
     tasksCalendarToggleBtn,
     calendarSplitToggleSlot,
     floatingActions
   } = domRefs;
-  if (!tasksCalendarToggleBtn) {return;}
-  if (showCalendarSplit && calendarSplitToggleSlot) {
-    if (tasksCalendarToggleBtn.parentElement !== calendarSplitToggleSlot) {
-      calendarSplitToggleSlot.appendChild(tasksCalendarToggleBtn);
-    }
-    return;
-  }
-  if (floatingActions && tasksCalendarToggleBtn.parentElement !== floatingActions) {
-    floatingActions.appendChild(tasksCalendarToggleBtn);
-  }
+  relocateToolbarButton(
+    sidebarToggleBtn,
+    calendarSidebarToggleSlot,
+    appHeaderSidebarToggleSlot,
+    shouldDockCalendarSidebarToggle(resolvedTarget)
+  );
+  relocateToolbarButton(tasksCalendarToggleBtn, calendarSplitToggleSlot, floatingActions, showCalendarSplit);
 }
 
 function shouldShowCalendarSplit(resolvedTarget) {
@@ -112,7 +126,7 @@ function updateSplitControls(resolvedTarget, showCalendarSplit) {
   setHidden(calendarViewDayOnly, !(resolvedTarget === "calendar" && !showCalendarSplit));
   setSplitFlag(floatingActions, showCalendarSplit);
   setHidden(navBreadcrumb, resolvedTarget === "calendar");
-  relocateCalendarSplitToggle(showCalendarSplit);
+  relocateCalendarToolbarButtons(resolvedTarget, showCalendarSplit);
 }
 
 function updateSplitToggleLabel() {

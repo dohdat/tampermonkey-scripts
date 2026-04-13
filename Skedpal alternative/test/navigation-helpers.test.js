@@ -5,6 +5,7 @@ const {
   getActiveViewId,
   resolveCalendarAnchorDate,
   resolveZoomHistoryMode,
+  shouldDockCalendarSidebarToggle,
   shouldReplayViewAnimation,
   shouldResetScroll
 } = await import("../src/ui/navigation-helpers.js");
@@ -65,5 +66,11 @@ describe("navigation helpers", () => {
     assert.strictEqual(resolveZoomHistoryMode("tasks", true, "push"), "push");
     assert.strictEqual(resolveZoomHistoryMode("calendar", false, "push"), "push");
     assert.strictEqual(resolveZoomHistoryMode("calendar", true, "replace"), "replace");
+  });
+
+  it("docks the sidebar toggle only on the standalone calendar view", () => {
+    assert.strictEqual(shouldDockCalendarSidebarToggle("calendar"), true);
+    assert.strictEqual(shouldDockCalendarSidebarToggle("tasks"), false);
+    assert.strictEqual(shouldDockCalendarSidebarToggle("report"), false);
   });
 });

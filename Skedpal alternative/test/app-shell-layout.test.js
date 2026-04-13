@@ -108,6 +108,37 @@ describe("app shell layout", () => {
     assert.ok(!markup.includes('data-test-skedpal="auto-reschedule-tooltip"'));
   });
 
+  it("includes a calendar toolbar slot for the sidebar toggle on narrow layouts", () => {
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    assert.ok(markup.includes('data-test-skedpal="calendar-sidebar-toggle-slot"'));
+    const toolbarIndex = markup.indexOf('data-test-skedpal="calendar-toolbar"');
+    const sidebarSlotIndex = markup.indexOf('data-test-skedpal="calendar-sidebar-toggle-slot"');
+    const todayIndex = markup.indexOf('data-test-skedpal="calendar-today"');
+    assert.ok(toolbarIndex !== -1 && sidebarSlotIndex !== -1 && todayIndex !== -1);
+    assert.ok(toolbarIndex < sidebarSlotIndex);
+    assert.ok(sidebarSlotIndex < todayIndex);
+  });
+
+  it("keeps the shared sidebar toggle in a left-side header slot outside the calendar view", () => {
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    assert.ok(markup.includes('data-test-skedpal="app-header-sidebar-toggle-slot"'));
+    const headerMainIndex = markup.indexOf('data-test-skedpal="app-header-main"');
+    const headerSlotIndex = markup.indexOf('data-test-skedpal="app-header-sidebar-toggle-slot"');
+    const toggleIndex = markup.indexOf('data-test-skedpal="sidebar-toggle"');
+    const breadcrumbIndex = markup.indexOf('data-test-skedpal="nav-breadcrumb"');
+    assert.ok(
+      headerMainIndex !== -1 &&
+      headerSlotIndex !== -1 &&
+      toggleIndex !== -1 &&
+      breadcrumbIndex !== -1
+    );
+    assert.ok(headerMainIndex < headerSlotIndex);
+    assert.ok(headerSlotIndex < toggleIndex);
+    assert.ok(toggleIndex < breadcrumbIndex);
+  });
+
   it("includes a notification icon to the right of the sidebar brand", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 

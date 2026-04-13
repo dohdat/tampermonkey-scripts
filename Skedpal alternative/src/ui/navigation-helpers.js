@@ -43,3 +43,7 @@ export function resolveZoomHistoryMode(currentView, updateUrl, historyMode) {
   }
   return historyMode;
 }
+
+export function shouldDockCalendarSidebarToggle(resolvedTarget) {
+  return resolvedTarget === "calendar";
+}

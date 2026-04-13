@@ -238,11 +238,6 @@ function buildCalendarTaskOptions(entry, calendarTaskSettings) {
   advanced.appendChild(content);
   return advanced;
 }
-function hasCalendarAdvancedSettings(calendarTaskSettings) {
-  return Boolean(
-    calendarTaskSettings?.treatAsTasks || calendarTaskSettings?.syncScheduledEvents
-  );
-}
 function syncCalendarAdvancedState(row) {
   if (!row) {return;}
   const syncToggle = row.querySelector?.("input[data-calendar-sync-toggle]");
@@ -255,10 +250,10 @@ function syncCalendarAdvancedState(row) {
   setCalendarAdvancedExpanded(row, expanded, enabled);
 }
 function buildCalendarRow(entry, selectedIds, calendarTaskSettings) {
-  const expanded = hasCalendarAdvancedSettings(calendarTaskSettings);
+  const expanded = false;
   const row = document.createElement("div");
   row.className =
-    "rounded-2xl border border-slate-800 bg-slate-950/60 px-3 py-3 text-slate-200 transition hover:border-lime-400/60";
+    "group rounded-2xl border border-slate-800 bg-slate-950/60 px-3 py-3 text-slate-200 transition hover:border-lime-400/60";
   row.setAttribute("data-test-skedpal", "google-calendar-row");
   row.dataset.calendarId = entry.id || "";
   row.dataset.calendarExpanded = expanded ? "true" : "false";
@@ -393,7 +388,6 @@ function createCalendarTaskSettingsUpdater(persistSettingsSafely) {
       { googleCalendarTaskSettings: settingsMap },
       "Failed to save calendar task settings."
     );
-    renderCalendarList(state.googleCalendarListCache, Array.isArray(state.settingsCache.googleCalendarIds) ? state.settingsCache.googleCalendarIds : []);
   };
 }
 function handleCalendarSelectionChange(persistSettingsSafely) {

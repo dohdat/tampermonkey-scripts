@@ -74,6 +74,8 @@ describe("settings accessibility", () => {
     assert.ok(googleCalendarSource.includes('taskToggle.title = `Treat events from ${calendarName} as tasks`;'));
     assert.ok(googleCalendarSource.includes('timeMapToggle.title = `Show ${calendarName} in allowed timemaps`;'));
     assert.ok(googleCalendarSource.includes('timeMapToggle.dataset.calendarTimemapToggle = "true";'));
+    assert.ok(googleCalendarSource.includes("const expanded = false;"));
+    assert.ok(!googleCalendarSource.includes("persistSettingsSafely(\n      { googleCalendarTaskSettings: settingsMap },\n      \"Failed to save calendar task settings.\"\n    );\n    renderCalendarList("));
     assert.ok(googleCalendarLayoutSource.includes('data-test-skedpal", "google-calendar-list-header"'));
     assert.ok(googleCalendarLayoutSource.includes('data-test-skedpal", "google-calendar-advanced-toggle"'));
     assert.ok(googleCalendarLayoutSource.includes('data-test-skedpal", "google-calendar-remove-button"'));

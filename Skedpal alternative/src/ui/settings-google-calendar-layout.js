@@ -33,7 +33,7 @@ export function buildCalendarAdvancedToggle(expanded) {
   const button = document.createElement("button");
   button.type = "button";
   button.className =
-    "inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-800 bg-slate-900/80 text-slate-400 transition hover:border-lime-400 hover:text-lime-200";
+    "pointer-events-none inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-800 bg-slate-900/80 text-slate-400 opacity-0 transition group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 hover:border-lime-400 hover:text-lime-200";
   button.dataset.calendarAdvancedToggle = "true";
   button.setAttribute("data-test-skedpal", "google-calendar-advanced-toggle");
   button.setAttribute(
@@ -53,7 +53,7 @@ export function buildCalendarRemoveButton(calendarName) {
   const button = document.createElement("button");
   button.type = "button";
   button.className =
-    "inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-800 bg-slate-900/80 text-slate-500 transition hover:border-orange-400 hover:text-orange-300";
+    "pointer-events-none inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-800 bg-slate-900/80 text-slate-500 opacity-0 transition group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 hover:border-orange-400 hover:text-orange-300";
   button.dataset.calendarRemoveButton = "true";
   button.setAttribute("data-test-skedpal", "google-calendar-remove-button");
   button.setAttribute("aria-label", `Remove ${calendarName} from this app`);

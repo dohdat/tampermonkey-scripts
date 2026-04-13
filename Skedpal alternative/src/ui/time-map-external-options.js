@@ -1,6 +1,7 @@
 import { EXTERNAL_CALENDAR_TIMEMAP_PREFIX } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { themeColors } from "./theme.js";
+import { isGoogleCalendarHidden } from "./settings-google-calendar-task-settings.js";
 
 function getSelectedExternalCalendarIds(selected = []) {
   const values = Array.isArray(selected) ? selected : [];
@@ -14,6 +15,7 @@ function getSelectedExternalCalendarIds(selected = []) {
 
 function shouldShowCalendarInAllowedTimeMaps(calendarId) {
   if (!calendarId) {return false;}
+  if (isGoogleCalendarHidden(state.settingsCache, calendarId)) {return false;}
   const settingsMap = state.settingsCache?.googleCalendarTaskSettings;
   const setting = settingsMap && typeof settingsMap === "object" ? settingsMap[calendarId] : null;
   return setting?.showInAllowedTimeMaps !== false;

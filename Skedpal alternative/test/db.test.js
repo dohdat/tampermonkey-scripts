@@ -176,6 +176,7 @@ describe("db", () => {
 
   it("persists google calendar timemap visibility settings", async () => {
     await saveSettings({
+      hiddenGoogleCalendarIds: ["cal-hidden"],
       googleCalendarTaskSettings: {
         "cal-1": {
           treatAsTasks: true,
@@ -190,6 +191,7 @@ describe("db", () => {
       settings.googleCalendarTaskSettings["cal-1"]?.showInAllowedTimeMaps,
       false
     );
+    assert.deepStrictEqual(settings.hiddenGoogleCalendarIds, ["cal-hidden"]);
   });
 
   it("saveBackup stores and returns the latest snapshot", async () => {

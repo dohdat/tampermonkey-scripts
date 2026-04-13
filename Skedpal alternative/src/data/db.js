@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS = {
   googleCalendarIds: [],
   defaultGoogleCalendarId: "",
   googleCalendarTaskSettings: {},
+  hiddenGoogleCalendarIds: [],
   favoriteGroupExpanded: {},
   collapsedSections: [],
   collapsedSubsections: [],

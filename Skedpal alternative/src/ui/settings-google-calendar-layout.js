@@ -1,3 +1,5 @@
+import { removeIconSvg } from "./constants.js";
+
 function buildCalendarColumnHeader(label, testId) {
   const header = document.createElement("span");
   header.className = "text-[10px] font-semibold uppercase tracking-[0.24em] text-slate-500";
@@ -9,7 +11,7 @@ function buildCalendarColumnHeader(label, testId) {
 export function buildCalendarListHeader() {
   const header = document.createElement("div");
   header.className =
-    "hidden items-center gap-2 px-3 pb-1 text-center md:grid md:grid-cols-[minmax(0,1fr)_64px_64px_64px_84px_28px]";
+    "hidden items-center gap-2 px-3 pb-1 text-center md:grid md:grid-cols-[minmax(0,1fr)_64px_64px_64px_84px_36px_36px]";
   header.setAttribute("data-test-skedpal", "google-calendar-list-header");
   const source = buildCalendarColumnHeader("Source calendar", "google-calendar-header-source");
   source.classList.add("text-left");
@@ -21,6 +23,9 @@ export function buildCalendarListHeader() {
   const spacer = document.createElement("span");
   spacer.setAttribute("data-test-skedpal", "google-calendar-header-spacer");
   header.appendChild(spacer);
+  const spacerSecondary = document.createElement("span");
+  spacerSecondary.setAttribute("data-test-skedpal", "google-calendar-header-action-spacer");
+  header.appendChild(spacerSecondary);
   return header;
 }
 
@@ -41,6 +46,19 @@ export function buildCalendarAdvancedToggle(expanded) {
   button
     .querySelector?.("[data-test-skedpal='google-calendar-advanced-toggle-icon']")
     ?.classList.toggle("rotate-180", expanded);
+  return button;
+}
+
+export function buildCalendarRemoveButton(calendarName) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className =
+    "inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-800 bg-slate-900/80 text-slate-500 transition hover:border-orange-400 hover:text-orange-300";
+  button.dataset.calendarRemoveButton = "true";
+  button.setAttribute("data-test-skedpal", "google-calendar-remove-button");
+  button.setAttribute("aria-label", `Remove ${calendarName} from this app`);
+  button.title = `Remove ${calendarName} from this app`;
+  button.innerHTML = `<span data-test-skedpal="google-calendar-remove-icon">${removeIconSvg}</span>`;
   return button;
 }
 

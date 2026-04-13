@@ -151,4 +151,18 @@ describe("time map external options", () => {
     assert.strictEqual(input.checked, true);
     assert.ok(findFirstByText(container, "Pinned hidden calendar"));
   });
+
+  it("omits calendars removed from the app", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      googleCalendarIds: ["cal-1"],
+      hiddenGoogleCalendarIds: ["cal-1"]
+    };
+    state.googleCalendarListCache = [
+      { id: "cal-1", summary: "Removed calendar", backgroundColor: "#112233" }
+    ];
+    const container = new FakeElement("div");
+    appendExternalCalendarOptions(container, []);
+    assert.strictEqual(container.children.length, 0);
+  });
 });

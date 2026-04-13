@@ -76,7 +76,9 @@ describe("settings accessibility", () => {
     assert.ok(googleCalendarSource.includes('timeMapToggle.dataset.calendarTimemapToggle = "true";'));
     assert.ok(googleCalendarLayoutSource.includes('data-test-skedpal", "google-calendar-list-header"'));
     assert.ok(googleCalendarLayoutSource.includes('data-test-skedpal", "google-calendar-advanced-toggle"'));
+    assert.ok(googleCalendarLayoutSource.includes('data-test-skedpal", "google-calendar-remove-button"'));
     assert.ok(googleCalendarLayoutSource.includes('Expand advanced calendar settings'));
+    assert.ok(googleCalendarLayoutSource.includes("Remove ${calendarName} from this app"));
     assert.ok(googleCalendarDefaultSource.includes('toggle.title = `Set ${calendarName} as the default calendar`;'));
     assert.ok(googleCalendarSyncSource.includes('syncToggle.title = `Sync scheduled events from ${calendarName}`;'));
     assert.ok(googleCalendarSyncSource.includes('daysInput.title = `Number of days to sync from ${calendarName}`;'));

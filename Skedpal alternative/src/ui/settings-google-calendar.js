@@ -5,8 +5,8 @@ import { saveCalendarListCache } from "./calendar-list-cache.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { normalizeHorizonDays } from "./utils.js";
 import { refreshOpenTimeMapOptionUIs } from "./time-maps.js";
-import { buildCalendarListHeader, buildCalendarAdvancedToggle, setCalendarAdvancedExpanded } from "./settings-google-calendar-layout.js";
-import { getCalendarTaskSettingsById, resolveCalendarTaskSetting } from "./settings-google-calendar-task-settings.js";
+import { buildCalendarListHeader, buildCalendarAdvancedToggle, buildCalendarRemoveButton, setCalendarAdvancedExpanded } from "./settings-google-calendar-layout.js";
+import { buildHiddenGoogleCalendarSettingsPatch, filterVisibleGoogleCalendars, formatLoadedCalendarStatus, getCalendarTaskSettingsById, resolveCalendarTaskSetting } from "./settings-google-calendar-task-settings.js";
 import { buildCalendarSyncDaysField, buildCalendarSyncToggle, getMaxSyncDays, handleCalendarSyncDaysChange, handleCalendarSyncToggleChange as handleCalendarSyncSettingToggleChange, setCalendarSyncControlsEnabled } from "./settings-google-calendar-sync.js";
 import { buildCalendarDefaultToggle, getDefaultCalendarId, handleCalendarDefaultToggleChange, updateDefaultCalendarToggles } from "./settings-google-calendar-default.js";
 const { googleCalendarConnectBtn, googleCalendarRefreshBtn, googleCalendarDisconnectBtn, googleCalendarStatus, googleCalendarList } = domRefs;
@@ -19,7 +19,6 @@ export function updateCalendarStatusFromSettings() {
   const ids = Array.isArray(state.settingsCache.googleCalendarIds) ? state.settingsCache.googleCalendarIds : [];
   setCalendarStatus(ids.length ? `Selected ${ids.length} calendar(s).` : "Connect to load your calendars.");
 }
-function formatCalendarMeta(entry) { return [entry.primary ? "Primary" : "", entry.accessRole || "", entry.id || ""].filter(Boolean).join(" | "); }
 function createSectionOption(value, label, selected, testId) {
   const option = document.createElement("option");
   option.value = value; option.textContent = label; option.selected = Boolean(selected);
@@ -142,12 +141,7 @@ function buildCalendarMetaDetails(entry) {
   name.textContent = entry.summary || entry.id || "Untitled calendar";
   name.setAttribute("data-test-skedpal", "google-calendar-name");
   name.title = name.textContent;
-  const meta = document.createElement("span");
-  meta.className = "text-[11px] text-slate-400";
-  meta.textContent = formatCalendarMeta(entry);
-  meta.setAttribute("data-test-skedpal", "google-calendar-meta");
-  meta.title = meta.textContent;
-  details.appendChild(name); details.appendChild(meta);
+  details.appendChild(name);
   return details;
 }
 function buildCalendarTaskToggle(entry, calendarTaskSettings) {
@@ -271,7 +265,7 @@ function buildCalendarRow(entry, selectedIds, calendarTaskSettings) {
   row.dataset.calendarExpanded = expanded ? "true" : "false";
   const header = document.createElement("div");
   header.className =
-    "grid gap-3 md:grid-cols-[minmax(0,1fr)_64px_64px_64px_84px_28px] md:items-center";
+    "grid gap-3 md:grid-cols-[minmax(0,1fr)_64px_64px_64px_84px_36px_36px] md:items-center";
   header.setAttribute("data-test-skedpal", "google-calendar-row-header");
   const left = document.createElement("div");
   left.className = "flex min-w-0 items-center gap-3";
@@ -290,6 +284,7 @@ function buildCalendarRow(entry, selectedIds, calendarTaskSettings) {
   header.appendChild(buildCalendarTaskToggle(entry, calendarTaskSettings));
   header.appendChild(buildCalendarTimeMapToggle(entry, calendarTaskSettings));
   header.appendChild(buildCalendarAdvancedToggle(expanded));
+  header.appendChild(buildCalendarRemoveButton(entry.summary || entry.id || "calendar"));
   row.appendChild(header);
   row.appendChild(buildCalendarTaskOptions(entry, calendarTaskSettings));
   setCalendarTaskControlsEnabled(row, Boolean(calendarTaskSettings.treatAsTasks));
@@ -299,8 +294,9 @@ function buildCalendarRow(entry, selectedIds, calendarTaskSettings) {
 }
 function renderCalendarList(calendars, selectedIds) {
   if (!googleCalendarList) {return;}
+  const visibleCalendars = filterVisibleGoogleCalendars(state.settingsCache, calendars);
   googleCalendarList.innerHTML = "";
-  if (!calendars.length) {
+  if (!visibleCalendars.length) {
     const empty = document.createElement("div");
     empty.className = "rounded-xl border-dashed border-slate-800 bg-slate-950/40 px-3 py-2 text-xs text-slate-400";
     empty.textContent = "No calendars found.";
@@ -310,7 +306,7 @@ function renderCalendarList(calendars, selectedIds) {
   }
   googleCalendarList.appendChild(buildCalendarListHeader());
   const fragment = document.createDocumentFragment();
-  calendars.forEach((entry) => {
+  visibleCalendars.forEach((entry) => {
     const calendarTaskSettings = resolveCalendarTaskSetting(
       state.settingsCache,
       entry.id || "",
@@ -363,9 +359,7 @@ function applyInitialCalendarStatus() {
   const initialSelectedIds = Array.isArray(state.settingsCache.googleCalendarIds)
     ? state.settingsCache.googleCalendarIds
     : [];
-  if (googleCalendarStatus && initialSelectedIds.length) {
-    setCalendarStatus(`Selected ${initialSelectedIds.length} calendar(s).`);
-  }
+  if (googleCalendarStatus && initialSelectedIds.length) {setCalendarStatus(`Selected ${initialSelectedIds.length} calendar(s).`);}
 }
 function createCalendarTaskSettingsUpdater(persistSettingsSafely) {
   return (calendarId, updates) => {
@@ -449,6 +443,33 @@ function handleCalendarTaskSubsectionChange(target, updateCalendarTaskSettings) 
   const calendarId = target?.dataset?.calendarId || "";
   updateCalendarTaskSettings(calendarId, { subsectionId: target?.value || "" });
 }
+function handleCalendarRemoveClick(target, persistSettingsSafely) {
+  const row = target?.closest?.("[data-calendar-id]");
+  const calendarId = row?.dataset?.calendarId || "";
+  if (!calendarId) {return;}
+  const calendarName =
+    row?.querySelector?.("[data-test-skedpal='google-calendar-name']")?.textContent ||
+    calendarId;
+  if (
+    typeof window !== "undefined" &&
+    typeof window.confirm === "function" &&
+    !window.confirm(
+      `Remove ${calendarName} from this app? This only hides it locally and clears its sync settings.`
+    )
+  ) {return;}
+  const nextPartial = buildHiddenGoogleCalendarSettingsPatch(state.settingsCache, calendarId);
+  const nextSettings = { ...state.settingsCache, ...nextPartial };
+  const visibleCalendars = filterVisibleGoogleCalendars(nextSettings, state.googleCalendarListCache);
+  persistSettingsSafely(nextPartial, "Failed to remove Google calendar.");
+  state.googleCalendarListCache = visibleCalendars;
+  saveCalendarListCache(visibleCalendars).catch((error) => {
+    console.warn("Failed to cache filtered calendar list.", error);
+  });
+  renderCalendarList(visibleCalendars, nextPartial.googleCalendarIds || []);
+  invalidateExternalEventsCache();
+  refreshOpenTimeMapOptionUIs();
+  setCalendarStatus(formatLoadedCalendarStatus(visibleCalendars, nextPartial.googleCalendarIds || []));
+}
 function resolveCalendarListChangeActions(persistSettingsSafely, updateCalendarTaskSettings) {
   return [
     ["input[data-calendar-select]", () => handleCalendarSelectionChange(persistSettingsSafely)],
@@ -491,8 +512,13 @@ function createCalendarListChangeHandler(persistSettingsSafely, updateCalendarTa
   }
   return handleCalendarListChange;
 }
-function createCalendarListClickHandler() {
+function createCalendarListClickHandler(persistSettingsSafely) {
   function handleCalendarListClick(event) {
+    const removeButton = event?.target?.closest?.("[data-calendar-remove-button]");
+    if (removeButton) {
+      handleCalendarRemoveClick(removeButton, persistSettingsSafely);
+      return;
+    }
     const toggle = event?.target?.closest?.("[data-calendar-advanced-toggle]");
     if (!toggle) {return;}
     handleCalendarAdvancedToggleClick(toggle);
@@ -507,21 +533,15 @@ function createCalendarConnectHandler() {
       const selection = Array.isArray(state.settingsCache.googleCalendarIds)
         ? state.settingsCache.googleCalendarIds
         : [];
-      state.googleCalendarListCache = calendars;
-      saveCalendarListCache(calendars).catch((error) => {
+      const visibleCalendars = filterVisibleGoogleCalendars(state.settingsCache, calendars);
+      const visibleCalendarIds = new Set(visibleCalendars.map((entry) => entry.id).filter(Boolean));
+      const visibleSelection = selection.filter((id) => visibleCalendarIds.has(id));
+      state.googleCalendarListCache = visibleCalendars;
+      saveCalendarListCache(visibleCalendars).catch((error) => {
         console.warn("Failed to cache calendar list.", error);
       });
-      renderCalendarList(calendars, selection);
-      setCalendarStatus(
-        calendars.length
-          ? `Loaded ${calendars.length} calendar(s).`
-          : "No calendars available."
-      );
-      if (selection.length) {
-        setCalendarStatus(
-          `Loaded ${calendars.length} calendar(s). Selected ${selection.length}.`
-        );
-      }
+      renderCalendarList(visibleCalendars, visibleSelection);
+      setCalendarStatus(formatLoadedCalendarStatus(visibleCalendars, visibleSelection));
     } catch (error) {
       console.warn("Failed to load Google calendars.", error);
       const message =
@@ -553,8 +573,7 @@ function createCalendarDisconnectHandler(persistSettingsSafely) {
 }
 function addListener(cleanupFns, node, eventName, handler) {
   if (!node || !handler) {return;}
-  node.addEventListener(eventName, handler);
-  cleanupFns.push(() => node.removeEventListener(eventName, handler));
+  node.addEventListener(eventName, handler); cleanupFns.push(() => node.removeEventListener(eventName, handler));
 }
 function attachCalendarListeners(onConnect, onDisconnect, onListChange, onListClick) {
   const cleanupFns = [];
@@ -574,7 +593,7 @@ export function initGoogleCalendarSettings(persistSettingsSafely) {
     persistSettingsSafely,
     updateCalendarTaskSettings
   );
-  const onListClick = createCalendarListClickHandler();
+  const onListClick = createCalendarListClickHandler(persistSettingsSafely);
   const onConnect = createCalendarConnectHandler();
   const onDisconnect = createCalendarDisconnectHandler(persistSettingsSafely);
   return attachCalendarListeners(onConnect, onDisconnect, onListChange, onListClick);

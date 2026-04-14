@@ -122,9 +122,13 @@ describe("task card", () => {
     const actionsWrap = findByTestAttr(card, "task-actions-wrap");
     const titleActions = findByTestAttr(card, "task-title-actions");
     const titleWrap = findByTestAttr(card, "task-title-wrap");
+    const completeIconDefault = findByTestAttr(card, "task-complete-icon-default");
+    const completeIconHover = findByTestAttr(card, "task-complete-icon-hover");
     assert.strictEqual(duration.textContent, "30m");
     assert.strictEqual(actionsWrap.style.flexWrap, undefined);
     assert.strictEqual(actionsWrap.style.flex, undefined);
+    assert.ok(completeIconDefault);
+    assert.ok(completeIconHover);
     assert.strictEqual(card.children[0].children[0], titleCluster);
     assert.strictEqual(titleCluster.children[0], titleWrap);
     assert.strictEqual(titleCluster.children[1], duration);
@@ -193,9 +197,12 @@ describe("task card", () => {
     const card = renderTaskCard(task, context);
     const title = findByTestAttr(card, "task-title");
     const completeBtn = findByTestAttr(card, "task-complete-btn");
+    const checkedIcon = findByTestAttr(card, "task-complete-icon-checked");
     assert.strictEqual(card.classList.contains("task-card--completed"), true);
     assert.strictEqual(title.classList.contains("task-title-text--completed"), true);
     assert.strictEqual(completeBtn.classList.contains("task-complete-btn--checked"), true);
+    assert.ok(checkedIcon);
+    assert.strictEqual(findByTestAttr(card, "task-complete-icon-hover"), null);
   });
 
   it("handles empty task titles without expanding the card", () => {

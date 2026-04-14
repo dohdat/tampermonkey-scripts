@@ -441,6 +441,14 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-complete-btn:hover{border-color:rgba(var(--color-lime-400-rgb),.6);color:var(--color-lime-300);opacity:.9}
 .task-complete-btn--checked{border-color:rgba(var(--color-green-400-rgb),.35);background:rgba(var(--color-emerald-900-rgb),.5);color:var(--color-green-300);box-shadow:none;opacity:.8}
 .task-complete-btn--checked:hover{border-color:rgba(var(--color-lime-400-rgb),.6);color:var(--color-lime-200);opacity:1}
+.task-complete-btn__icon{display:inline-flex;align-items:center;justify-content:center;transition:opacity var(--motion-base) ease,transform var(--motion-base) ease}
+.task-complete-btn__icon svg{width:var(--size-16px);height:var(--size-16px)}
+.task-complete-btn__icon--default{opacity:1;transform:scale(1)}
+.task-complete-btn__icon--hover{position:absolute;inset:0;opacity:0;transform:scale(.72)}
+.task-complete-btn:hover .task-complete-btn__icon--default,
+.task-complete-btn:focus-visible .task-complete-btn__icon--default{opacity:0;transform:scale(.82)}
+.task-complete-btn:hover .task-complete-btn__icon--hover,
+.task-complete-btn:focus-visible .task-complete-btn__icon--hover{opacity:1;transform:scale(1)}
 .task-collapse-btn{border-color:rgba(var(--color-slate-600-rgb),.65);color:var(--color-slate-400);box-shadow:none;opacity:.55}
 .task-collapse-btn:hover{border-color:rgba(var(--color-lime-400-rgb),.6);color:var(--color-lime-300);opacity:.9}
 .task-title-row{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:var(--space-0-3);min-width:0}

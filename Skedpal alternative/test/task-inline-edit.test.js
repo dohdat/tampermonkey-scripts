@@ -531,6 +531,113 @@ describe("inline edit parsing guard", () => {
     }
   });
 
+  it("uses Tab to trigger inline grammar fix once, then allows normal tabbing", async () => {
+    const { handleTaskTitleDoubleClick } = await import(
+      "../src/ui/tasks/task-inline-edit.js"
+    );
+    const { state } = await import("../src/ui/state/page-state.js");
+    const task = { id: "t-grammar-tab", title: "fix grammar quickly" };
+    state.tasksCache = [task];
+    state.settingsCache = { ...(state.settingsCache || {}), groqApiKey: "test-key" };
+    const previousFetch = global.fetch;
+    global.fetch = async () => ({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: "Fix grammar quickly." } }]
+      })
+    });
+
+    try {
+      const card = document.createElement("div");
+      card.dataset.taskId = task.id;
+      const row = document.createElement("div");
+      row.classList.add("task-title-row");
+      const titleEl = document.createElement("div");
+      titleEl.setAttribute("data-test-skedpal", "task-title");
+      row.appendChild(titleEl);
+      card.appendChild(row);
+
+      handleTaskTitleDoubleClick({
+        target: titleEl,
+        clientX: 0,
+        preventDefault: () => {},
+        stopPropagation: () => {}
+      });
+
+      const input = findByTestAttr(titleEl, "task-title-inline-input");
+      const grammarBtn = findByTestAttr(titleEl, "task-title-inline-grammar-btn");
+      assert.ok(input);
+      assert.ok(grammarBtn);
+
+      let firstPrevented = false;
+      await input.listeners.keydown({
+        type: "keydown",
+        key: "Tab",
+        preventDefault: () => { firstPrevented = true; }
+      });
+      assert.strictEqual(firstPrevented, true);
+      assert.strictEqual(input.value, "Fix grammar quickly.");
+      assert.strictEqual(grammarBtn.dataset.success, "true");
+
+      let secondPrevented = false;
+      await input.listeners.keydown({
+        type: "keydown",
+        key: "Tab",
+        preventDefault: () => { secondPrevented = true; }
+      });
+      assert.strictEqual(secondPrevented, false);
+    } finally {
+      global.fetch = previousFetch;
+    }
+  });
+
+  it("ignores inline grammar Tab shortcuts for empty or modified-tab key presses", async () => {
+    const { handleTaskTitleDoubleClick } = await import(
+      "../src/ui/tasks/task-inline-edit.js"
+    );
+    const { state } = await import("../src/ui/state/page-state.js");
+    const task = { id: "t-grammar-tab-ignore", title: "fix grammar quickly" };
+    state.tasksCache = [task];
+
+    const card = document.createElement("div");
+    card.dataset.taskId = task.id;
+    const row = document.createElement("div");
+    row.classList.add("task-title-row");
+    const titleEl = document.createElement("div");
+    titleEl.setAttribute("data-test-skedpal", "task-title");
+    row.appendChild(titleEl);
+    card.appendChild(row);
+
+    handleTaskTitleDoubleClick({
+      target: titleEl,
+      clientX: 0,
+      preventDefault: () => {},
+      stopPropagation: () => {}
+    });
+
+    const input = findByTestAttr(titleEl, "task-title-inline-input");
+    assert.ok(input);
+
+    input.value = "   ";
+    let emptyPrevented = false;
+    await input.listeners.keydown({
+      type: "keydown",
+      key: "Tab",
+      preventDefault: () => { emptyPrevented = true; }
+    });
+    assert.strictEqual(emptyPrevented, false);
+
+    input.value = "fix grammar quickly";
+    let shiftPrevented = false;
+    await input.listeners.keydown({
+      type: "keydown",
+      key: "Tab",
+      shiftKey: true,
+      preventDefault: () => { shiftPrevented = true; }
+    });
+    assert.strictEqual(shiftPrevented, false);
+  });
+
   it("restores the previous inline title from the undo banner", async () => {
     const { handleTaskTitleDoubleClick } = await import(
       "../src/ui/tasks/task-inline-edit.js"

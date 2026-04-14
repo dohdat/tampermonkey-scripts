@@ -102,6 +102,16 @@ function buildTaskCollapseButton(task, isCollapsed) {
   collapseTaskBtn.innerHTML = isCollapsed ? caretRightIconSvg : caretDownIconSvg;
   return collapseTaskBtn;
 }
+
+function buildTaskCompleteIcon(testId, iconSvg, extraClass = "") {
+  const icon = document.createElement("span");
+  icon.className = `task-complete-btn__icon ${extraClass}`.trim();
+  icon.setAttribute("data-test-skedpal", testId);
+  icon.setAttribute("aria-hidden", "true");
+  icon.innerHTML = iconSvg;
+  return icon;
+}
+
 function buildTaskCompleteButton(task) {
   const completeBtn = document.createElement("button");
   completeBtn.type = "button";
@@ -111,9 +121,30 @@ function buildTaskCompleteButton(task) {
   completeBtn.title = task.completed ? "Mark incomplete" : "Mark completed";
   completeBtn.setAttribute("aria-label", task.completed ? "Mark incomplete" : "Mark completed");
   completeBtn.setAttribute("aria-pressed", task.completed ? "true" : "false");
-  completeBtn.innerHTML = task.completed ? checkboxCheckedIconSvg : checkboxIconSvg;
   if (task.completed) {
     completeBtn.classList.add("task-complete-btn--checked");
+    completeBtn.appendChild(
+      buildTaskCompleteIcon(
+        "task-complete-icon-checked",
+        checkboxCheckedIconSvg,
+        "task-complete-btn__icon--checked"
+      )
+    );
+  } else {
+    completeBtn.appendChild(
+      buildTaskCompleteIcon(
+        "task-complete-icon-default",
+        checkboxIconSvg,
+        "task-complete-btn__icon--default"
+      )
+    );
+    completeBtn.appendChild(
+      buildTaskCompleteIcon(
+        "task-complete-icon-hover",
+        checkboxCheckedIconSvg,
+        "task-complete-btn__icon--hover"
+      )
+    );
   }
   return completeBtn;
 }

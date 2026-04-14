@@ -298,6 +298,16 @@ function setInlineTitleGrammarButtonLoading(button, isLoading) {
   button.setAttribute("aria-busy", isLoading ? "true" : "false");
 }
 
+function shouldUseTabForInlineGrammar(event, grammarBtn, input) {
+  if (event?.key !== "Tab" || event?.shiftKey || event?.altKey || event?.metaKey || event?.ctrlKey) {
+    return false;
+  }
+  if (!grammarBtn || grammarBtn.dataset?.loading === "true" || grammarBtn.dataset?.success === "true") {
+    return false;
+  }
+  return Boolean(String(input?.value || "").trim());
+}
+
 function applyInlineGrammarFixToInput(input, preview, fixedTitle) {
   const nextTitle = String(fixedTitle || "").trim().slice(0, TASK_TITLE_MAX_LENGTH);
   if (!nextTitle) {return false;}
@@ -512,13 +522,16 @@ function startInlineTitleEdit(titleEl, task, options = {}) {
     });
   }
 
-  function handleInlineTitleKeydown(event) {
+  async function handleInlineTitleKeydown(event) {
     if (event.key === "Enter") {
       event.preventDefault();
       finishInlineEdit(true);
     } else if (event.key === "Escape") {
       event.preventDefault();
       finishInlineEdit(false);
+    } else if (shouldUseTabForInlineGrammar(event, grammarBtn, input)) {
+      event.preventDefault();
+      await handleInlineTitleGrammarClick(event);
     }
   }
 

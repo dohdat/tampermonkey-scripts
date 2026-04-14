@@ -16,13 +16,13 @@ import { buildIconButton } from "../icon-button.js";
 import { renderTaskCards } from "./task-cards-render.js";
 import { sortTasksByOrder, normalizeTimeMap, getSubsectionDescendantIds, renderInBatches } from "../utils.js";
 import { state } from "../state/page-state.js";
-import { getSubsectionsFor, getSectionName } from "../sections-data.js";
 import { destroyTaskSortables, setupTaskSortables } from "./tasks-sortable.js";
 import { destroySectionSortables, setupSectionSortables } from "../sections-sortable.js";
 import { themeColors } from "../theme.js";
 import { destroyTaskVirtualizers, initializeTaskVirtualizers } from "./task-virtualization.js";
 import { buildChildSubsectionInput, buildSubsectionZone } from "./task-subsection-zone.js";
 import { buildZoomTaskZone } from "./tasks-zoom-zone.js";
+import { buildRenderSectionsList, buildSectionNameLookup, buildSubsectionChildrenIndex, buildSubsectionNameLookup, getSectionNameFromLookup, getSubsectionNameFromLookup, buildTaskSectionIndex } from "./task-render-indexes.js";
 import {
   buildParentMap,
   buildTaskDepthGetter,
@@ -37,7 +37,6 @@ import {
 } from "./tasks-render-helpers.js";
 const { taskList } = domRefs;
 let taskRenderToken = 0;
-
 function buildZoomTaskIds(baseTasks) {
   if (state.zoomFilter?.type !== "task") {
     return null;
@@ -90,13 +89,7 @@ function filterTasksByZoom(baseTasks, hasCollapsedAncestor) {
   }
   return visible;
 }
-
-function getSubsectionName(sectionId, subsectionId) {
-  const subs = getSubsectionsFor(sectionId);
-  return subs.find((s) => s.id === subsectionId)?.name || "";
-}
-
-function buildTaskCardContext(baseTasks, timeMapById, computeTotalDuration, getTaskDepthById) {
+function buildTaskCardContext(baseTasks, timeMapById, computeTotalDuration, getTaskDepthById, nameLookups) {
   return {
     tasks: baseTasks,
     timeMapById,
@@ -112,8 +105,9 @@ function buildTaskCardContext(baseTasks, timeMapById, computeTotalDuration, getT
       baseTasks,
       state.settingsCache
     ),
-    getSectionName,
-    getSubsectionName
+    getSectionName: (sectionId) => getSectionNameFromLookup(nameLookups.section, sectionId),
+    getSubsectionName: (sectionId, subsectionId) =>
+      getSubsectionNameFromLookup(nameLookups.subsection, sectionId, subsectionId)
   };
 }
 
@@ -132,31 +126,7 @@ function renderZoomTasks(filteredTasks, context, renderToken, zoomMeta) {
   );
   taskList.appendChild(zone);
 }
-
-function buildSectionsList(sections, filteredTasks) {
-  const seenSectionIds = new Set(sections.map((s) => s.id));
-  const missingSections = [];
-  filteredTasks.forEach((t) => {
-    if (t.section && !seenSectionIds.has(t.section)) {
-      seenSectionIds.add(t.section);
-      missingSections.push({ id: t.section, name: "Untitled section", favorite: false });
-    }
-  });
-  const hasUnsectioned = filteredTasks.some((t) => !t.section);
-  const relevantSectionIds = new Set(
-    filteredTasks.map((t) => (t.section === undefined ? "" : t.section || ""))
-  );
-  if (state.zoomFilter?.type === "section") {relevantSectionIds.add(state.zoomFilter.sectionId || "");}
-  if (state.zoomFilter?.type === "subsection") {relevantSectionIds.add(state.zoomFilter.sectionId || "");}
-  if (state.zoomFilter?.type === "task") {relevantSectionIds.add(state.zoomFilter.sectionId || "");}
-  return [
-    ...sections,
-    ...missingSections,
-    ...(hasUnsectioned || sections.length === 0 ? [{ id: "", name: "No section" }] : [])
-  ].filter((s) => (state.zoomFilter ? relevantSectionIds.has(s.id || "") : true));
-}
-
-function buildSectionHeader(section, options) {
+function buildSectionHeader(section, options, getSectionName) {
   const { isNoSection, isCollapsed } = options;
   const header = document.createElement("div");
   header.className = "flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/60 pb-1";
@@ -238,14 +208,13 @@ function buildSectionSubsectionInput(sectionId) {
   subsectionInputWrap.appendChild(submitBtn);
   return subsectionInputWrap;
 }
-
-function buildSubsections(section, sectionTasks) {
+function buildSubsections(section, sectionSubsectionIds, getSubsectionName) {
   const isNoSection = !section.id;
   const subsectionMap = state.settingsCache.subsections || {};
   const subsections = !isNoSection
     ? [...(subsectionMap[section.id] || [])].map((s) => ({ favorite: false, parentId: "", ...s }))
     : [];
-  const taskSubsections = Array.from(new Set(sectionTasks.map((t) => t.subsection).filter(Boolean)));
+  const taskSubsections = [...(sectionSubsectionIds || new Set())];
   taskSubsections.forEach((subId) => {
     if (subsections.find((s) => s.id === subId)) {return;}
     if (subId) {
@@ -430,15 +399,24 @@ function renderSubsection(sub, section, sectionTasks, context, options) {
 }
 
 function renderSectionCard(section, context, options) {
-  const { filteredTasks, suppressPlaceholders, renderToken } = options;
-  const isNoSection = !section.id;
-  const sectionTasks = getSectionTasks(filteredTasks, section, isNoSection);
+  const {
+    sectionTaskIndex,
+    suppressPlaceholders,
+    renderToken,
+    getSectionName,
+    getSubsectionName
+  } = options;
+  const sectionId = section.id || "";
+  const isNoSection = !sectionId;
+  const sectionTasks = sectionTaskIndex.sectionTasks.get(sectionId) || [];
+  const ungroupedTasks = sectionTaskIndex.ungroupedTasks.get(sectionId) || [];
+  const sectionSubsectionIds = sectionTaskIndex.subsectionIds.get(sectionId) || new Set();
   const isSubsectionZoom = isSubsectionZoomed(section.id);
   const card = buildSectionCardContainer(section, isSubsectionZoom);
   const isCollapsed = state.collapsedSections.has(section.id);
   const enableVirtualization = true;
   if (!isSubsectionZoom) {
-    card.appendChild(buildSectionHeader(section, { isNoSection, isCollapsed }));
+    card.appendChild(buildSectionHeader(section, { isNoSection, isCollapsed }, getSectionName));
   }
   const sectionBody = document.createElement("div");
   sectionBody.dataset.sectionBody = section.id;
@@ -446,9 +424,13 @@ function renderSectionCard(section, context, options) {
   if (!isNoSection) {
     sectionBody.appendChild(buildSectionSubsectionInput(section.id));
   }
-  const { subsections, taskSubsections } = buildSubsections(section, sectionTasks);
+  const { subsections, taskSubsections } = buildSubsections(
+    section,
+    sectionSubsectionIds,
+    getSubsectionName
+  );
   const filteredSubs = filterSubsectionsForZoom(subsections, taskSubsections, section.id);
-  appendUngroupedTasks(sectionBody, sectionTasks, isNoSection, context, renderToken);
+  appendUngroupedTasks(sectionBody, ungroupedTasks, isNoSection, context, renderToken);
   appendSubsections(sectionBody, filteredSubs, section, sectionTasks, context, {
     isNoSection,
     suppressPlaceholders,
@@ -459,10 +441,6 @@ function renderSectionCard(section, context, options) {
   });
   card.appendChild(sectionBody);
   return card;
-}
-
-function getSectionTasks(filteredTasks, section, isNoSection) {
-  return filteredTasks.filter((t) => (isNoSection ? !t.section : t.section === section.id));
 }
 
 function isSubsectionZoomed(sectionId) {
@@ -478,19 +456,19 @@ function buildSectionCardContainer(section, isSubsectionZoom) {
   return card;
 }
 
-function appendUngroupedTasks(sectionBody, sectionTasks, isNoSection, context, renderToken) {
-  const ungroupedTasks = sortTasksByOrder(sectionTasks.filter((t) => !t.subsection));
+function appendUngroupedTasks(sectionBody, ungroupedTasks, isNoSection, context, renderToken) {
+  const orderedUngroupedTasks = sortTasksByOrder(ungroupedTasks);
   if (isNoSection) {
     const ungroupedZone = buildUngroupedZone(context, {
       dropSection: "",
       dropSubsection: "",
-      ungroupedTasks
+      ungroupedTasks: orderedUngroupedTasks
     }, renderToken);
     sectionBody.appendChild(ungroupedZone);
     return;
   }
-  if (ungroupedTasks.length > 0) {
-    renderTaskCards(sectionBody, ungroupedTasks, context, {
+  if (orderedUngroupedTasks.length > 0) {
+    renderTaskCards(sectionBody, orderedUngroupedTasks, context, {
       renderToken,
       batchSize: 30,
       shouldCancel: buildShouldCancel(renderToken)
@@ -507,8 +485,8 @@ function appendSubsections(sectionBody, filteredSubs, section, sectionTasks, con
     enableVirtualization,
     isSectionCollapsed
   } = options;
-  const buildChildren = (parentId = "") =>
-    filteredSubs.filter((s) => (s.parentId || "") === (parentId || ""));
+  const subsectionChildrenIndex = buildSubsectionChildrenIndex(filteredSubs);
+  const buildChildren = (parentId = "") => subsectionChildrenIndex.get(parentId || "") || [];
   const subsectionContainer = document.createElement("div");
   subsectionContainer.className = "space-y-2";
   subsectionContainer.dataset.subsectionContainer = "true";
@@ -547,6 +525,38 @@ function appendSubsections(sectionBody, filteredSubs, section, sectionTasks, con
   });
   sectionBody.appendChild(subsectionContainer);
 }
+
+function renderSectionBatch(batch, context, options) {
+  const fragment = document.createDocumentFragment();
+  batch.forEach((section) => {
+    fragment.appendChild(renderSectionCard(section, context, options));
+  });
+  taskList.appendChild(fragment);
+}
+
+function finalizeSectionRender(renderToken) {
+  if (renderToken !== taskRenderToken) {return;}
+  initializeTaskVirtualizers();
+  setupTaskSortables();
+  setupSectionSortables(taskList);
+}
+
+function renderEmptyTasksState() {
+  taskList.innerHTML =
+    '<div class="flex items-center justify-center rounded-xl border-dashed border-slate-700 bg-slate-900/60 px-3 py-4 text-sm text-slate-400">No sections yet. Add a section to begin.</div>';
+}
+
+function renderTaskZoomView(baseTasks, filteredTasks, context, renderToken) {
+  const zoomTask = baseTasks.find((task) => task.id === state.zoomFilter?.taskId) || null;
+  renderZoomTasks(filteredTasks, context, renderToken, {
+    sectionId: state.zoomFilter.sectionId || zoomTask?.section || "",
+    subsectionId: state.zoomFilter.subsectionId || zoomTask?.subsection || "",
+    parentId: state.zoomFilter.taskId || ""
+  });
+  initializeTaskVirtualizers();
+  setupTaskSortables();
+}
+
 export function renderTasks(tasks, timeMaps) {
   destroyTaskSortables();
   destroySectionSortables();
@@ -561,48 +571,41 @@ export function renderTasks(tasks, timeMaps) {
   const childrenByParent = buildChildrenByParent(baseTasks);
   const computeTotalDuration = buildDurationCalculator(childrenByParent);
   const filteredTasks = filterTasksByZoom(baseTasks, hasCollapsedAncestor);
-  const context = buildTaskCardContext(baseTasks, timeMapById, computeTotalDuration, getTaskDepthById);
+  const nameLookups = {
+    section: buildSectionNameLookup(state.settingsCache.sections || []),
+    subsection: buildSubsectionNameLookup(state.settingsCache.subsections || {})
+  };
+  const sectionTaskIndex = buildTaskSectionIndex(filteredTasks);
+  const context = buildTaskCardContext(
+    baseTasks,
+    timeMapById,
+    computeTotalDuration,
+    getTaskDepthById,
+    nameLookups
+  );
   if (state.zoomFilter?.type === "task") {
-    const zoomTask = baseTasks.find((task) => task.id === state.zoomFilter?.taskId) || null;
-    renderZoomTasks(filteredTasks, context, renderToken, {
-      sectionId: state.zoomFilter.sectionId || zoomTask?.section || "",
-      subsectionId: state.zoomFilter.subsectionId || zoomTask?.subsection || "",
-      parentId: state.zoomFilter.taskId || ""
-    });
-    initializeTaskVirtualizers();
-    setupTaskSortables();
+    renderTaskZoomView(baseTasks, filteredTasks, context, renderToken);
     return;
   }
   const suppressPlaceholders = Boolean(state.zoomFilter);
   const sections = [...(state.settingsCache.sections || [])];
-  const allSections = buildSectionsList(sections, filteredTasks);
+  const allSections = buildRenderSectionsList(sections, filteredTasks, state.zoomFilter);
   if (allSections.length === 0) {
-    taskList.innerHTML =
-      '<div class="flex items-center justify-center rounded-xl border-dashed border-slate-700 bg-slate-900/60 px-3 py-4 text-sm text-slate-400">No sections yet. Add a section to begin.</div>';
+    renderEmptyTasksState();
     return;
   }
+  const sectionRenderOptions = {
+    sectionTaskIndex,
+    suppressPlaceholders,
+    renderToken,
+    getSectionName: context.getSectionName,
+    getSubsectionName: context.getSubsectionName
+  };
   renderInBatches({
     items: allSections,
     batchSize: 3,
     shouldCancel: () => renderToken !== taskRenderToken,
-    renderBatch: (batch) => {
-      const fragment = document.createDocumentFragment();
-      batch.forEach((section) => {
-        fragment.appendChild(
-          renderSectionCard(section, context, {
-            filteredTasks,
-            suppressPlaceholders,
-            renderToken
-          })
-        );
-      });
-      taskList.appendChild(fragment);
-    },
-    onComplete: () => {
-      if (renderToken !== taskRenderToken) {return;}
-      initializeTaskVirtualizers();
-      setupTaskSortables();
-      setupSectionSortables(taskList);
-    }
+    renderBatch: (batch) => renderSectionBatch(batch, context, sectionRenderOptions),
+    onComplete: () => finalizeSectionRender(renderToken)
   });
 }

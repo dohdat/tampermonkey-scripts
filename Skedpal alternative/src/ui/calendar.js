@@ -62,7 +62,7 @@ import {
   buildExternalEventMeta,
   sendExternalDeleteRequest
 } from "./calendar-external-events.js";
-import { saveTask } from "../data/db.js";
+import { saveTask, saveTasks } from "../data/db.js";
 import { getTaskAndDescendants } from "./utils.js";
 import { showNotificationBanner, showUndoBanner } from "./notifications.js";
 import {
@@ -194,10 +194,10 @@ export async function completeScheduledTask(eventMeta, options = {}) {
     };
   });
   void playTaskCompletionSound();
-  await Promise.all(updates.map((item) => saveTask(item)));
+  await saveTasks(updates);
   emitTasksUpdated();
   showUndoBanner(formatTaskCountLabel(1, "completed"), async () => {
-    await Promise.all(snapshots.map((snap) => saveTask(snap)));
+    await saveTasks(snapshots);
     emitTasksUpdated();
   });
 }

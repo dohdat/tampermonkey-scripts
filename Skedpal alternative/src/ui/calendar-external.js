@@ -2,7 +2,7 @@ import {
   getCalendarCacheEntry,
   saveCalendarCacheEntry,
   deleteCalendarCacheEntry,
-  saveTask
+  saveTasks
 } from "../data/db.js";
 import {
   CALENDAR_EVENTS_CACHE_PREFIX,
@@ -325,7 +325,7 @@ async function syncCalendarTasksFromEvents(events) {
   });
   if (!tasksToSave.length) {return;}
   const existingTaskIds = new Set((state.tasksCache || []).map((task) => task.id).filter(Boolean));
-  await Promise.all(tasksToSave.map((task) => saveTask(task)));
+  await saveTasks(tasksToSave);
   const autoSortTargets = [];
   const autoSortTargetKeys = new Set();
   tasksToSave.forEach((task) => {

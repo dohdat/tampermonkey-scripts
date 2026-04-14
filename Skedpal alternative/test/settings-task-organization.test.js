@@ -699,7 +699,7 @@ describe("task organization review", () => {
     ]);
   });
 
-  it("counts active subtasks in sparse leaf subsection context", async () => {
+  it("counts only parent tasks in sparse leaf subsection context", async () => {
     await saveTask({
       id: "task-parent",
       title: "File W-2",
@@ -745,7 +745,14 @@ describe("task organization review", () => {
     const sectionCatalog = extractSectionCatalogFromPrompt(payloadText);
     const homeCatalog = sectionCatalog.find((section) => section.name === "Home");
 
-    assert.deepStrictEqual(homeCatalog?.sparseLeafSubsections || [], []);
+    assert.deepStrictEqual(homeCatalog?.sparseLeafSubsections || [], [
+      {
+        name: "Bathroom",
+        parentName: "Cleaning",
+        taskCount: 1,
+        siblingLeafSubsections: []
+      }
+    ]);
   });
 
   it("limits subsection-scope section catalog entries to the selected subtree", async () => {

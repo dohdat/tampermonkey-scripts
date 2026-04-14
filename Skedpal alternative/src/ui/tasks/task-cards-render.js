@@ -26,6 +26,19 @@ export function buildFutureTaskZoneId(sectionId = "", subsectionId = "") {
   return `section:${safeSectionId}|subsection:${safeSubsectionId}`;
 }
 
+function countFutureTaskGroups(tasks, separatorIndex) {
+  if (!Array.isArray(tasks) || separatorIndex === INDEX_NOT_FOUND || separatorIndex < 0) {
+    return 0;
+  }
+  const futureTasks = tasks.slice(separatorIndex);
+  if (!futureTasks.length) {return 0;}
+  const futureTaskIds = new Set(futureTasks.map((task) => task?.id).filter(Boolean));
+  return futureTasks.reduce((count, task) => {
+    if (!task) {return count;}
+    return task.subtaskParentId && futureTaskIds.has(task.subtaskParentId) ? count : count + 1;
+  }, 0);
+}
+
 function hideFutureTaskCard(card) {
   if (!card?.dataset?.taskId) {return;}
   card.hidden = true;
@@ -116,8 +129,7 @@ export function renderTaskCards(container, tasks, context, options = {}) {
     ? getFutureTaskSeparatorIndex(sorted, now)
     : INDEX_NOT_FOUND;
   const separatorIndex = rawSeparatorIndex > 0 ? rawSeparatorIndex : INDEX_NOT_FOUND;
-  const futureTaskCount =
-    separatorIndex === INDEX_NOT_FOUND ? 0 : Math.max(0, sorted.length - separatorIndex);
+  const futureTaskCount = countFutureTaskGroups(sorted, separatorIndex);
   if (sorted.length <= batchSize) {
     appendRenderedTaskBatch(container, sorted, context, separatorIndex, 0, {
       futureStartZoneId,

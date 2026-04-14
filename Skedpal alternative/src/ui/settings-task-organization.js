@@ -95,6 +95,7 @@ function buildSparseLeafSubsections(
 
   (scopedTasks || []).forEach((task) => {
     if (task?.section !== sectionId) {return;}
+    if (task?.subtaskParentId) {return;}
     const subsectionId = task?.subsection || "";
     if (!subsectionId) {return;}
     taskCountBySubsection.set(subsectionId, (taskCountBySubsection.get(subsectionId) || 0) + 1);

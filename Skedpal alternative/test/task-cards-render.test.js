@@ -289,6 +289,78 @@ describe("task cards render", () => {
     assert.strictEqual(container.children[2].classList.contains("hidden"), true);
   });
 
+  it("counts only future root task groups when collapsed", () => {
+    const container = new FakeElement();
+    const tasks = [
+      {
+        id: "t-parent-today",
+        title: "Today",
+        order: 1,
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: [],
+        startFrom: "2026-04-14T00:00:00.000Z"
+      },
+      {
+        id: "t-parent-future",
+        title: "Future parent",
+        order: 2,
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: [],
+        startFrom: "2026-04-16T00:00:00.000Z"
+      },
+      {
+        id: "t-child-a",
+        title: "Child A",
+        order: 2.01,
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: [],
+        subtaskParentId: "t-parent-future",
+        startFrom: "2026-04-16T00:00:00.000Z"
+      },
+      {
+        id: "t-child-b",
+        title: "Child B",
+        order: 2.02,
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: [],
+        subtaskParentId: "t-parent-future",
+        startFrom: "2026-04-16T00:00:00.000Z"
+      },
+      {
+        id: "t-second-future",
+        title: "Second future root",
+        order: 3,
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: [],
+        startFrom: "2026-04-17T00:00:00.000Z"
+      }
+    ];
+
+    renderTaskCards(container, tasks, buildContext(tasks), {
+      batchSize: 10,
+      showFutureStartSeparator: true,
+      futureStartZoneId: buildFutureTaskZoneId("section-1", "sub-1"),
+      futureStartCollapsed: true,
+      now: new Date("2026-04-14T12:00:00.000Z")
+    });
+
+    assert.strictEqual(container.children[1].attributes["aria-expanded"], "false");
+    assert.strictEqual(container.children[1].children[0].children[0].textContent, "2 tasks");
+    assert.strictEqual(container.children[2].dataset.taskId, "t-parent-future");
+    assert.strictEqual(container.children[3].dataset.taskId, "t-child-a");
+    assert.strictEqual(container.children[4].dataset.taskId, "t-child-b");
+    assert.strictEqual(container.children[5].dataset.taskId, "t-second-future");
+    assert.strictEqual(container.children[2].hidden, true);
+    assert.strictEqual(container.children[3].hidden, true);
+    assert.strictEqual(container.children[4].hidden, true);
+    assert.strictEqual(container.children[5].hidden, true);
+  });
+
   it("renders only the caret inside the separator pill when expanded", () => {
     const container = new FakeElement();
     const tasks = [

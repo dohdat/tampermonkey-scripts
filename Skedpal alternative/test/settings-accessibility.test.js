@@ -27,6 +27,9 @@ describe("settings accessibility", () => {
     assert.ok(markup.includes('title="Refresh Google Calendar list"'));
     assert.ok(markup.includes('data-test-skedpal="google-calendar-disconnect"'));
     assert.ok(markup.includes('title="Disconnect Google Calendar"'));
+    assert.ok(markup.includes('data-test-skedpal="google-calendar-section-toggle"'));
+    assert.ok(markup.includes('title="Expand Google Calendar"'));
+    assert.ok(markup.includes('data-test-skedpal="google-calendar-section-content"'));
     assert.ok(markup.includes('data-test-skedpal="backup-now"'));
     assert.ok(markup.includes('title="Create a backup now"'));
     assert.ok(markup.includes('data-test-skedpal="backup-import"'));
@@ -66,6 +69,11 @@ describe("settings accessibility", () => {
       "ui",
       "settings-google-calendar-sync.js"
     );
+    const googleCalendarToggleSource = readProjectFile(
+      "src",
+      "ui",
+      "settings-google-calendar-toggle.js"
+    );
     const templateSource = readProjectFile("src", "ui", "task-templates.js");
     const taskOrganizationSource = readProjectFile("src", "ui", "task-organization-modal.js");
     const notificationSource = readProjectFile("src", "ui", "notifications.js");
@@ -76,6 +84,8 @@ describe("settings accessibility", () => {
     assert.ok(googleCalendarSource.includes('timeMapToggle.dataset.calendarTimemapToggle = "true";'));
     assert.ok(googleCalendarSource.includes("const expanded = false;"));
     assert.ok(!googleCalendarSource.includes("persistSettingsSafely(\n      { googleCalendarTaskSettings: settingsMap },\n      \"Failed to save calendar task settings.\"\n    );\n    renderCalendarList("));
+    assert.ok(googleCalendarToggleSource.includes('expandedLabel: "Collapse Google Calendar"'));
+    assert.ok(googleCalendarToggleSource.includes('collapsedLabel: "Expand Google Calendar"'));
     assert.ok(googleCalendarLayoutSource.includes('data-test-skedpal", "google-calendar-list-header"'));
     assert.ok(googleCalendarLayoutSource.includes('data-test-skedpal", "google-calendar-advanced-toggle"'));
     assert.ok(googleCalendarLayoutSource.includes('data-test-skedpal", "google-calendar-remove-button"'));

@@ -32,6 +32,7 @@ import { invalidateExternalEventsCache } from "./calendar-external.js";
 import { loadTasks, updateScheduleSummary, renderTimeMapsAndTasks } from "./tasks/tasks-actions.js";
 import { initTaskTemplates, loadTaskTemplates } from "./task-templates.js";
 import { initTimeMapSectionToggle } from "./time-map-settings-toggle.js";
+import { initGoogleCalendarSectionToggle } from "./settings-google-calendar-toggle.js";
 import { buildBackupExportPayload, parseBackupImportJson } from "./backup-transfer.js";
 import { runAutomaticBackupIfDue } from "./backup-auto.js";
 import { loadCalendarListCache } from "./calendar-list-cache.js";
@@ -526,6 +527,7 @@ export async function initSettings(prefetchedSettings) {
   cleanupFns.push(initAutoRescheduleSetting(persistSettings));
   cleanupFns.push(initTaskBackgroundSetting(persistSettingsSafely));
   cleanupFns.push(initTimeMapSectionToggle());
+  cleanupFns.push(initGoogleCalendarSectionToggle());
   cleanupFns.push(initGoogleCalendarSettings(persistSettingsSafely));
   cleanupFns.push(initBackupSettings());
   state.taskTemplatesCleanup = initTaskTemplates();

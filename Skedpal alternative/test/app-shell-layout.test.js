@@ -166,4 +166,20 @@ describe("app shell layout", () => {
     assert.ok(notificationIndex < panelIndex);
     assert.ok(notificationIndex < tasksButtonIndex);
   });
+
+  it("keeps the Google Calendar disclosure toggle at the far right of the settings actions", () => {
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    assert.ok(
+      markup.includes(
+        'class="ml-auto flex flex-wrap items-center justify-end gap-2" data-test-skedpal="google-calendar-actions"'
+      )
+    );
+    const actionsIndex = markup.indexOf('data-test-skedpal="google-calendar-actions"');
+    const disconnectIndex = markup.indexOf('data-test-skedpal="google-calendar-disconnect"');
+    const toggleIndex = markup.indexOf('data-test-skedpal="google-calendar-section-toggle"');
+    assert.ok(actionsIndex !== -1 && disconnectIndex !== -1 && toggleIndex !== -1);
+    assert.ok(actionsIndex < disconnectIndex);
+    assert.ok(disconnectIndex < toggleIndex);
+  });
 });

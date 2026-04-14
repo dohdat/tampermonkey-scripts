@@ -441,6 +441,8 @@ export const domRefs = {
   googleCalendarConnectBtn: document.getElementById("google-calendar-connect"),
   googleCalendarRefreshBtn: document.getElementById("google-calendar-refresh"),
   googleCalendarDisconnectBtn: document.getElementById("google-calendar-disconnect"),
+  googleCalendarSectionToggleBtn: document.getElementById("google-calendar-section-toggle"),
+  googleCalendarSectionContent: document.getElementById("google-calendar-section-content"),
   googleCalendarStatus: document.getElementById("google-calendar-status"),
   googleCalendarList: document.getElementById("google-calendar-list"),
   backupNowBtn: document.getElementById("backup-now"),

@@ -258,7 +258,7 @@ export const themeVars = {
   "--z-toolbar": "5",
   "--z-drag": "6",
   "--z-banner": "50",
-  "--z-tooltip": "60"
+  "--z-tooltip": "1200"
 };
 
 export function applyTheme(target = typeof document !== "undefined" ? document.documentElement : null) {

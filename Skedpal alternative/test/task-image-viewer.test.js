@@ -355,6 +355,9 @@ const {
   buildTaskImageViewerPlaceholderDataUrl,
   buildTaskImageViewerSubtitle
 } = await import("../src/ui/tasks/task-image-viewer-render.js");
+const { findTaskImageViewerNodesByTestAttr } = await import(
+  "../src/ui/tasks/task-image-viewer-dom.js"
+);
 const { state } = await import("../src/ui/state/page-state.js");
 
 describe("task image viewer", () => {
@@ -2029,6 +2032,28 @@ describe("task image viewer", () => {
 
     assert.ok(decodedPlaceholder.includes(">Attachment<"));
     assert.ok(decodedPlaceholder.includes(">No preview available<"));
+  });
+
+  it("finds all matching viewer nodes by data-test attribute", () => {
+    const root = new FakeElement("div");
+    const first = new FakeElement("button");
+    const second = new FakeElement("button");
+    const third = new FakeElement("button");
+
+    first.setAttribute("data-test-skedpal", "task-image-viewer-download");
+    second.setAttribute("data-test-skedpal", "task-image-viewer-download");
+    third.setAttribute("data-test-skedpal", "task-image-viewer-delete");
+
+    root.appendChild(first);
+    root.appendChild(new FakeElement("div")).appendChild(second);
+    root.appendChild(third);
+
+    const matches = findTaskImageViewerNodesByTestAttr(root, "task-image-viewer-download");
+
+    assert.strictEqual(matches.length, 2);
+    assert.strictEqual(matches[0], first);
+    assert.strictEqual(matches[1], second);
+    assert.deepStrictEqual(findTaskImageViewerNodesByTestAttr(null, "task-image-viewer-download"), []);
   });
 });
 

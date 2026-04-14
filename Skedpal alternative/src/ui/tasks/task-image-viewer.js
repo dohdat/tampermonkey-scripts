@@ -2,6 +2,7 @@ import { getTaskImagesByTaskId } from "../../data/db.js";
 import {
   ESC_KEY,
   ONE,
+  TASK_IMAGE_DELETED_LABEL,
   TASK_IMAGE_DOWNLOAD_LABEL,
   TASK_IMAGE_DELETE_LABEL,
   TASK_IMAGE_DELETING_LABEL,
@@ -11,8 +12,13 @@ import {
   downloadIconSvg,
   removeIconSvg
 } from "../constants.js";
+import { showUndoBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
-import { removeTaskImageAttachment, sortTaskImages } from "./task-images.js";
+import {
+  removeTaskImageAttachment,
+  restoreTaskImageAttachment,
+  sortTaskImages
+} from "./task-images.js";
 
 const viewerState = {
   cleanupFns: [],
@@ -464,6 +470,45 @@ function dispatchTaskImageViewerTaskUpdate() {
   window.dispatchEvent(new Event("skedpal:tasks-updated"));
 }
 
+async function syncTaskImageViewerStateFromStorage(options = {}) {
+  const { preferredTaskImageId = "" } = options;
+  if (!viewerState.taskId || !viewerState.refs) {return;}
+  const task =
+    state.tasksCache.find((entry) => entry?.id === viewerState.taskId) || buildViewerFallbackTask();
+  const previousActiveTaskImageId = getActiveTaskImage()?.id || "";
+  const taskImages = sortTaskImages(task, await getTaskImagesByTaskId(viewerState.taskId));
+  /* c8 ignore next 3 */
+  if (!taskImages.length) {
+    closeTaskImageViewer();
+    return;
+  }
+  /* c8 ignore next */
+  viewerState.taskTitle = task.title || viewerState.taskTitle;
+  viewerState.taskImages = taskImages;
+  const nextActiveTaskImageId = [preferredTaskImageId, previousActiveTaskImageId].find((id) =>
+    taskImages.some((taskImage) => taskImage?.id === id)
+  );
+  const nextActiveIndex = taskImages.findIndex(
+    (taskImage) => taskImage?.id === nextActiveTaskImageId
+  );
+  viewerState.activeIndex = nextActiveIndex >= 0 ? nextActiveIndex : 0;
+  renderTaskImageViewer();
+}
+
+function showTaskImageDeleteUndo(taskSnapshot, taskImage) {
+  if (!taskSnapshot?.id || !taskImage?.id) {return;}
+  showUndoBanner(TASK_IMAGE_DELETED_LABEL, async () => {
+    const restore = await restoreTaskImageAttachment(taskSnapshot, taskImage);
+    dispatchTaskImageViewerTaskUpdate();
+    /* c8 ignore next 5 */
+    if (viewerState.taskId === taskSnapshot.id) {
+      await syncTaskImageViewerStateFromStorage({
+        preferredTaskImageId: restore?.restoredTaskImage?.id || taskImage.id
+      });
+    }
+  });
+}
+
 async function handleTaskImageViewerDeleteClick() {
   const current = getActiveTaskImage();
   if (!current?.id || viewerState.isDeleting) {return;}
@@ -472,16 +517,20 @@ async function handleTaskImageViewerDeleteClick() {
   try {
     const task =
       state.tasksCache.find((entry) => entry?.id === viewerState.taskId) || buildViewerFallbackTask();
+    const taskSnapshot = JSON.parse(JSON.stringify(task));
+    const taskImageSnapshot = JSON.parse(JSON.stringify(current));
     const result = await removeTaskImageAttachment(task, current.id);
     viewerState.taskTitle = result?.updatedTask?.title || viewerState.taskTitle;
     viewerState.taskImages = viewerState.taskImages.filter((taskImage) => taskImage?.id !== current.id);
     if (!viewerState.taskImages.length) {
       closeTaskImageViewer();
       dispatchTaskImageViewerTaskUpdate();
+      showTaskImageDeleteUndo(taskSnapshot, taskImageSnapshot);
       return;
     }
     viewerState.activeIndex = Math.min(viewerState.activeIndex, viewerState.taskImages.length - 1);
     dispatchTaskImageViewerTaskUpdate();
+    showTaskImageDeleteUndo(taskSnapshot, taskImageSnapshot);
   } catch (error) {
     console.error("Failed to delete task attachment.", error);
   } finally {

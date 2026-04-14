@@ -8,6 +8,10 @@ import {
   getClipboardImageFiles,
   getNavigatorClipboardImageFiles
 } from "./task-images.js";
+import {
+  attemptClipboardTaskImageAttachment,
+  resolveClipboardImageFiles
+} from "./task-image-paste.js";
 
 function createInlineTitlePasteStatus(titleEl) {
   const status = document.createElement("div");
@@ -35,88 +39,6 @@ function setInlineTitlePasteStatus(status, message) {
   status.classList.remove("opacity-0", "pointer-events-none");
 }
 
-async function attachClipboardFiles({
-  activeTask,
-  imageFiles,
-  attachTaskImagesFn,
-  onTaskUpdate
-}) {
-  /* c8 ignore next 3 */
-  if (!imageFiles.length) {return { result: null, nextTask: activeTask };}
-  const result = await attachTaskImagesFn(activeTask, imageFiles);
-  const nextTask = result?.updatedTask || activeTask;
-  if (result?.updatedTask) {
-    onTaskUpdate?.(nextTask);
-  }
-  return { result, nextTask };
-}
-
-function shouldRetryClipboardAttachment(error, result) {
-  if ((result?.taskImages || []).length) {return false;}
-  if (!error) {return true;}
-  const message = String(error?.message || "");
-  return /filereader|image read/i.test(message);
-}
-
-function clipboardDataHasImageHints(clipboardData) {
-  const hasImageItems = Array.from(clipboardData?.items || []).some((item) =>
-    String(item?.type || "").startsWith("image/")
-  );
-  if (hasImageItems) {return true;}
-  return Array.from(clipboardData?.files || []).some((file) =>
-    String(file?.type || "").startsWith("image/")
-  );
-}
-
-async function resolveInlineClipboardImageFiles({
-  clipboardData,
-  getClipboardImageFilesFn,
-  getNavigatorClipboardImageFilesFn
-}) {
-  const imageFiles = getClipboardImageFilesFn(clipboardData);
-  if (imageFiles.length) {return imageFiles;}
-  if (!clipboardDataHasImageHints(clipboardData)) {return [];}
-  return getNavigatorClipboardImageFilesFn();
-}
-
-async function attemptInlineClipboardAttachment({
-  activeTask,
-  imageFiles,
-  attachTaskImagesFn,
-  onTaskUpdate,
-  getNavigatorClipboardImageFilesFn
-}) {
-  let result = null;
-  let attachError = null;
-  try {
-    const attachment = await attachClipboardFiles({
-      activeTask,
-      imageFiles,
-      attachTaskImagesFn,
-      onTaskUpdate
-    });
-    result = attachment.result;
-    activeTask = attachment.nextTask;
-  } catch (error) {
-    attachError = error;
-  }
-  if (shouldRetryClipboardAttachment(attachError, result)) {
-    const fallbackImageFiles = await getNavigatorClipboardImageFilesFn();
-    if (fallbackImageFiles.length) {
-      attachError = null;
-      const fallbackAttachment = await attachClipboardFiles({
-        activeTask,
-        imageFiles: fallbackImageFiles,
-        attachTaskImagesFn,
-        onTaskUpdate
-      });
-      result = fallbackAttachment.result;
-      activeTask = fallbackAttachment.nextTask;
-    }
-  }
-  return { result, attachError, activeTask };
-}
-
 export function createInlineTitleImagePasteController({
   titleEl,
   task,
@@ -131,7 +53,7 @@ export function createInlineTitleImagePasteController({
   const pasteStatus = createInlineTitlePasteStatus(titleEl);
 
   async function handlePaste(event) {
-    const imageFiles = await resolveInlineClipboardImageFiles({
+    const imageFiles = await resolveClipboardImageFiles({
       clipboardData: event.clipboardData,
       getClipboardImageFilesFn,
       getNavigatorClipboardImageFilesFn
@@ -141,7 +63,7 @@ export function createInlineTitleImagePasteController({
     isPending = true;
     setInlineTitlePasteStatus(pasteStatus.status, TASK_IMAGE_ATTACHING_LABEL);
     try {
-      const attachment = await attemptInlineClipboardAttachment({
+      const attachment = await attemptClipboardTaskImageAttachment({
         activeTask,
         imageFiles,
         attachTaskImagesFn,

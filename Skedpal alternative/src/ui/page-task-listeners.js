@@ -57,6 +57,7 @@ import {
 } from "./tasks/task-selection-utils.js";
 import { deleteSelectedTasks } from "./tasks/task-delete-selected.js";
 import { completeSelectedTasks } from "./tasks/task-complete-selected.js";
+import { createSelectedTaskImagePasteController } from "./tasks/task-selection-image-paste.js";
 
 const {
   taskToggle,
@@ -74,6 +75,7 @@ let reportTimeMapSearchDebounceTimer = null;
 const taskTitleGrammarSuccessTimers = new WeakMap();
 const TASK_TITLE_GRAMMAR_DEFAULT_LABEL = "Fix grammar";
 const TASK_TITLE_GRAMMAR_SUCCESS_LABEL = "Grammar fixed";
+const taskSelectionImagePasteController = createSelectedTaskImagePasteController();
 
 function clearReportTimeMapSearchDebounceTimer() {
   if (!reportTimeMapSearchDebounceTimer) {return;}
@@ -165,6 +167,10 @@ function handleTaskSelectionClearClick() {
 
 function handleDocumentTaskSelectionClick(event) {
   handleTaskSelectionDocumentClick(event);
+}
+
+function handleDocumentTaskSelectionPaste(event) {
+  void taskSelectionImagePasteController.handlePaste(event);
 }
 
 function isEditableTaskSelectionShortcutTarget(target) {
@@ -515,6 +521,10 @@ function setupTaskSelectionDocumentClick(cleanupFns) {
   document.addEventListener("keydown", handleDocumentTaskSelectionKeydown);
   cleanupFns.push(() =>
     document.removeEventListener("keydown", handleDocumentTaskSelectionKeydown)
+  );
+  document.addEventListener("paste", handleDocumentTaskSelectionPaste);
+  cleanupFns.push(() =>
+    document.removeEventListener("paste", handleDocumentTaskSelectionPaste)
   );
 }
 

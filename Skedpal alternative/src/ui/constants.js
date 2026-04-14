@@ -152,9 +152,11 @@ export const GRAMMAR_FIX_SUCCESS_FEEDBACK_MS = 1200;
 export const TASK_IMAGE_ATTACHING_LABEL = "Attaching image...";
 export const TASK_IMAGE_ATTACH_SUCCESS_LABEL = "Attachment added.";
 export const TASK_IMAGE_ATTACH_ERROR_LABEL = "Couldn't attach image.";
+export const TASK_IMAGE_ATTACH_SINGLE_SELECT_LABEL = "Select one task to paste an attachment.";
 export const TASK_IMAGE_DOWNLOAD_LABEL = "Download attachment";
 export const TASK_IMAGE_DELETE_LABEL = "Delete attachment";
 export const TASK_IMAGE_DELETING_LABEL = "Deleting attachment...";
+export const TASK_IMAGE_DELETED_LABEL = "Attachment deleted.";
 
 export const TASK_ZONE_CLASS = "task-drop-zone";
 export const TASK_PLACEHOLDER_CLASS = "task-drop-placeholder";

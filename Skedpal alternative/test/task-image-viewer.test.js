@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { beforeEach, describe, it } from "mocha";
-import { saveTaskImage } from "../src/data/db.js";
+import { getTaskImagesByTaskId, saveTaskImage } from "../src/data/db.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -89,6 +89,8 @@ function installDomStubs() {
         delete windowListeners[type];
       }
     },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
     listeners: windowListeners
   };
   return { body, windowListeners };
@@ -105,6 +107,7 @@ function findByTestAttr(root, value) {
 }
 
 installDomStubs();
+const { domRefs } = await import("../src/ui/constants.js");
 
 const {
   attachTaskImages,
@@ -112,6 +115,7 @@ const {
   getNavigatorClipboardImageFiles,
   removeTaskImageAttachment,
   readTaskImageFileAsDataUrl,
+  restoreTaskImageAttachment,
   sortTaskImages
 } = await import("../src/ui/tasks/task-images.js");
 const { createInlineTitleImagePasteController } = await import(
@@ -126,6 +130,10 @@ describe("task image viewer", () => {
   beforeEach(() => {
     installDomStubs();
     state.tasksCache = [];
+    domRefs.notificationBanner = new FakeElement("div");
+    domRefs.notificationMessage = new FakeElement("div");
+    domRefs.notificationUndoButton = new FakeElement("button");
+    domRefs.notificationCloseButton = new FakeElement("button");
     cleanupTaskImageViewer();
   });
 
@@ -414,6 +422,83 @@ describe("task image viewer", () => {
     );
   });
 
+  it("returns early when restoring attachments without enough context", async () => {
+    assert.deepStrictEqual(
+      await restoreTaskImageAttachment(null, { id: "img-missing" }),
+      { updatedTask: null, restoredTaskImage: null }
+    );
+    const task = { id: "task-restore-no-image", title: "Restore skip", imageIds: ["img-1"] };
+    assert.deepStrictEqual(
+      await restoreTaskImageAttachment(task, null),
+      { updatedTask: task, restoredTaskImage: null }
+    );
+  });
+
+  it("restores attachment ids using snapshot order and appends missing current ids", async () => {
+    state.tasksCache = [{
+      id: "task-restore-order",
+      title: "Restore order",
+      imageIds: ["img-current-only"]
+    }];
+
+    const restored = await restoreTaskImageAttachment(
+      {
+        id: "task-restore-order",
+        title: "Restore order snapshot",
+        imageIds: ["img-snapshot-1", "img-snapshot-2"]
+      },
+      {
+        id: "img-restored",
+        taskId: "task-restore-order",
+        type: "image/png",
+        name: "restored.png",
+        dataUrl: "data:image/png;base64,restored",
+        createdAt: "2026-04-14T00:00:00.000Z"
+      },
+      {
+        saveTaskFn: async () => {},
+        saveTaskImageFn: async () => {}
+      }
+    );
+
+    assert.deepStrictEqual(
+      restored.updatedTask.imageIds,
+      ["img-snapshot-1", "img-snapshot-2", "img-current-only", "img-restored"]
+    );
+    assert.deepStrictEqual(
+      state.tasksCache[0].imageIds,
+      ["img-snapshot-1", "img-snapshot-2", "img-current-only", "img-restored"]
+    );
+  });
+
+  it("restores attachments when the task cache is unavailable", async () => {
+    state.tasksCache = null;
+
+    const restored = await restoreTaskImageAttachment(
+      {
+        id: "task-restore-no-cache",
+        title: "Restore no cache",
+        imageIds: ["img-restore-no-cache"]
+      },
+      {
+        id: "img-restore-no-cache",
+        taskId: "task-restore-no-cache",
+        type: "image/png",
+        name: "restore-no-cache.png",
+        dataUrl: "data:image/png;base64,restore-no-cache",
+        createdAt: "2026-04-14T00:00:00.000Z"
+      },
+      {
+        saveTaskFn: async () => {},
+        saveTaskImageFn: async () => {}
+      }
+    );
+
+    assert.deepStrictEqual(restored.updatedTask.imageIds, ["img-restore-no-cache"]);
+    assert.strictEqual(Array.isArray(state.tasksCache), true);
+    assert.strictEqual(state.tasksCache[0].id, "task-restore-no-cache");
+  });
+
   it("adds attached tasks into an empty tasks cache", async () => {
     state.tasksCache = null;
     const task = { id: "task-cache-append", title: "Cache append" };
@@ -681,6 +766,48 @@ describe("task image viewer", () => {
     assert.ok(subtitle.textContent.includes("1 of 1"));
     assert.ok(subtitle.textContent.includes("Delete attachment"));
     assert.deepStrictEqual(state.tasksCache[0].imageIds, ["img-delete-2"]);
+    assert.strictEqual(domRefs.notificationMessage.textContent, "Attachment deleted.");
+    assert.strictEqual(typeof domRefs.notificationUndoButton.onclick, "function");
+  });
+
+  it("restores a deleted attachment from the undo banner and refreshes the viewer", async () => {
+    const { body } = installDomStubs();
+    const task = {
+      id: "task-image-delete-undo",
+      title: "Delete attachment undo",
+      imageIds: ["img-delete-undo-1", "img-delete-undo-2"]
+    };
+    state.tasksCache = [task];
+
+    await attachTaskImages(task, [
+      { type: "image/png", name: "first.png" },
+      { type: "image/png", name: "second.png" }
+    ], {
+      createIdFn: (() => {
+        const ids = ["img-delete-undo-1", "img-delete-undo-2"];
+        return () => ids.shift();
+      })(),
+      readImageFn: async (file) =>
+        file.name === "first.png"
+          ? "data:image/png;base64,first"
+          : "data:image/png;base64,second"
+    });
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+
+    const title = findByTestAttr(body, "task-image-viewer-title");
+    const image = findByTestAttr(body, "task-image-viewer-image");
+    const thumbs = findByTestAttr(body, "task-image-viewer-thumbs");
+    const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
+
+    await deleteBtn.listeners.click();
+    await domRefs.notificationUndoButton.onclick();
+
+    assert.deepStrictEqual(state.tasksCache[0].imageIds, ["img-delete-undo-1", "img-delete-undo-2"]);
+    assert.strictEqual((await getTaskImagesByTaskId(task.id)).length, 2);
+    assert.strictEqual(title.textContent, "first.png");
+    assert.strictEqual(image.src, "data:image/png;base64,first");
+    assert.strictEqual(thumbs.children.length, 2);
   });
 
   it("ignores repeat delete clicks while deleting and keeps the fallback title for empty tasks", async () => {
@@ -784,6 +911,35 @@ describe("task image viewer", () => {
 
     assert.strictEqual(overlay.classList.contains("hidden"), true);
     assert.deepStrictEqual(state.tasksCache[0].imageIds, []);
+  });
+
+  it("restores the last deleted attachment from undo after the viewer closes", async () => {
+    const { body } = installDomStubs();
+    const task = {
+      id: "task-delete-last-undo",
+      title: "Last attachment undo",
+      imageIds: ["img-last-undo"]
+    };
+    state.tasksCache = [task];
+
+    await attachTaskImages(task, [{ type: "image/png", name: "last.png" }], {
+      createIdFn: () => "img-last-undo",
+      readImageFn: async () => "data:image/png;base64,last-undo"
+    });
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+
+    const overlay = findByTestAttr(body, "task-image-viewer");
+    const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
+
+    await deleteBtn.listeners.click();
+    assert.strictEqual(overlay.classList.contains("hidden"), true);
+
+    await domRefs.notificationUndoButton.onclick();
+
+    assert.deepStrictEqual(state.tasksCache[0].imageIds, ["img-last-undo"]);
+    assert.strictEqual((await getTaskImagesByTaskId(task.id)).length, 1);
+    assert.strictEqual(overlay.classList.contains("hidden"), true);
   });
 
   it("deletes with a fallback task snapshot and dispatches a task refresh event", async () => {

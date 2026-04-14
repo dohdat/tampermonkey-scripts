@@ -178,6 +178,25 @@ describe("task floating panel", () => {
     );
   });
 
+  it("returns null styles when the visible pane width collapses", () => {
+    assert.strictEqual(
+      resolveTaskFloatingPanelContainerStyles({
+        isSplit: true,
+        tasksRect: { left: 320, right: 320, width: 0 },
+        viewportWidth: 1280
+      }),
+      null
+    );
+    assert.strictEqual(
+      resolveTaskFloatingPanelContainerStyles({
+        isSplit: true,
+        tasksRect: { left: 48, right: 648, width: 600 },
+        viewportWidth: null
+      }),
+      null
+    );
+  });
+
   it("clips floating panel styles to the visible task pane", () => {
     const styles = resolveTaskFloatingPanelContainerStyles({
       isSplit: true,
@@ -219,6 +238,23 @@ describe("task floating panel", () => {
     });
   });
 
+  it("falls back to the banner parent element when the shared panel ref is missing", () => {
+    const fallbackContainer = new FakeElement();
+    domRefs.taskFloatingPanels = null;
+    domRefs.taskSelectionBanner = { parentElement: fallbackContainer };
+    domRefs.tasksCalendarSplitWrap.dataset.split = "true";
+
+    syncTaskFloatingPanelContainer();
+
+    assert.deepStrictEqual(fallbackContainer.style, {
+      left: "60px",
+      right: "auto",
+      width: "576px",
+      maxWidth: "576px",
+      transform: "none"
+    });
+  });
+
   it("registers and cleans up viewport listeners", () => {
     const cleanup = initTaskFloatingPanelPositioning();
 
@@ -232,6 +268,10 @@ describe("task floating panel", () => {
     assert.strictEqual(global.window.listeners.resize, undefined);
     assert.strictEqual(global.window.listeners.scroll, undefined);
     assert.strictEqual(domRefs.appMainContent.listeners.scroll, undefined);
+  });
+
+  it("cleans up safely when no positioning listeners were initialized", () => {
+    cleanupTaskFloatingPanelPositioning();
   });
 
   it("can reinitialize after direct cleanup", () => {

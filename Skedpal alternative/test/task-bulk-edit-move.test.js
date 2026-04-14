@@ -67,6 +67,10 @@ describe("task bulk edit move helpers", () => {
       section: null,
       subsection: null
     });
+    assert.deepStrictEqual(decodeBulkEditMoveTarget(JSON.stringify({ section: "a" })), {
+      section: null,
+      subsection: null
+    });
     assert.deepStrictEqual(decodeBulkEditMoveTarget(JSON.stringify(["only-one"])), {
       section: null,
       subsection: null
@@ -106,6 +110,28 @@ describe("task bulk edit move helpers", () => {
     assert.strictEqual(select.children[5].textContent, "Untitled section");
     assert.strictEqual(select.children[6].textContent, "-- Errands");
     assert.strictEqual(select.value, "");
+  });
+
+  it("renders untitled subsections and tolerates non-array section data", () => {
+    const select = new FakeSelect();
+
+    renderBulkEditMoveOptions(select, {
+      sections: "invalid",
+      subsections: {}
+    });
+    assert.strictEqual(select.children.length, 2);
+    assert.strictEqual(select.children[0].textContent, "Keep");
+    assert.strictEqual(select.children[1].textContent, "No section");
+
+    const secondSelect = new FakeSelect();
+    renderBulkEditMoveOptions(secondSelect, {
+      sections: [{ id: "section-a", name: "Work" }],
+      subsections: {
+        "section-a": [{ id: "child", name: "", parentId: "" }]
+      }
+    });
+    assert.strictEqual(secondSelect.children[3].textContent, "-- Untitled subsection");
+    assert.strictEqual(secondSelect.children[3].disabled, false);
   });
 
   it("handles missing select targets safely", () => {
@@ -152,6 +178,19 @@ describe("task bulk edit move helpers", () => {
     );
     assert.strictEqual(cleared.section, "");
     assert.strictEqual(cleared.subsection, "");
+  });
+
+  it("treats missing current task section values as empty strings", () => {
+    const task = {};
+    const next = {};
+
+    assert.strictEqual(
+      applyBulkEditMoveUpdate(next, task, {
+        section: "",
+        subsection: ""
+      }),
+      false
+    );
   });
 
   it("validates malformed destinations", () => {

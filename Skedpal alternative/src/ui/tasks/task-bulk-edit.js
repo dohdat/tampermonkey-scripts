@@ -10,7 +10,7 @@ import {
 } from "../constants.js";
 import { showNotificationBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
-import { parseLocalDateInput, toggleClearButtonVisibility } from "../utils.js";
+import { parseLocalDateInput } from "../utils.js";
 import {
   formatMinutesInputValue,
   parseMinutesInputValue
@@ -28,6 +28,9 @@ import { hideTaskFloatingPanel, showTaskFloatingPanel } from "./task-floating-pa
 
 let bulkEditFallbackId = "";
 let bulkEditReturnFocusTarget = null;
+const BULK_EDIT_DATE_MODE_KEEP = "keep";
+const BULK_EDIT_DATE_MODE_CLEAR = "clear";
+const BULK_EDIT_DATE_MODE_SET = "set";
 
 function getBulkEditTriggerButtons() {
   return [
@@ -161,9 +164,32 @@ function syncBulkEditMinBlockHelper(nodes) {
   formatMinutesInputValue(nodes?.minBlockInput, { allowBlank: true });
 }
 
+export function getBulkEditDateMode(input) {
+  return input?.dataset?.bulkEditDateMode || BULK_EDIT_DATE_MODE_KEEP;
+}
+
+export function setBulkEditDateMode(input, mode) {
+  if (!input?.dataset) {return;}
+  input.dataset.bulkEditDateMode = mode;
+  input.placeholder = mode === BULK_EDIT_DATE_MODE_CLEAR ? "Clear" : "Keep";
+}
+
+export function syncBulkEditDateField(input, clearButton) {
+  if (!input || !clearButton) {return;}
+  const hasValue = Boolean((input.value || "").trim());
+  clearButton.classList.remove("hidden");
+  if (hasValue && getBulkEditDateMode(input) !== BULK_EDIT_DATE_MODE_SET) {
+    setBulkEditDateMode(input, BULK_EDIT_DATE_MODE_SET);
+    return;
+  }
+  if (!hasValue && getBulkEditDateMode(input) === BULK_EDIT_DATE_MODE_SET) {
+    setBulkEditDateMode(input, BULK_EDIT_DATE_MODE_KEEP);
+  }
+}
+
 function syncBulkEditDateClearButtons(nodes) {
-  toggleClearButtonVisibility(nodes?.deadlineInput, nodes?.deadlineClearBtn);
-  toggleClearButtonVisibility(nodes?.startFromInput, nodes?.startFromClearBtn);
+  syncBulkEditDateField(nodes?.deadlineInput, nodes?.deadlineClearBtn);
+  syncBulkEditDateField(nodes?.startFromInput, nodes?.startFromClearBtn);
 }
 
 function resetBulkEditScalarInputs(nodes) {
@@ -173,6 +199,8 @@ function resetBulkEditScalarInputs(nodes) {
   if (nodes.durationInput) {nodes.durationInput.value = "";}
   if (nodes.minBlockInput) {nodes.minBlockInput.value = "";}
   if (nodes.timeMapMode) {nodes.timeMapMode.value = TIME_MAP_MODE_KEEP;}
+  setBulkEditDateMode(nodes.deadlineInput, BULK_EDIT_DATE_MODE_KEEP);
+  setBulkEditDateMode(nodes.startFromInput, BULK_EDIT_DATE_MODE_KEEP);
 }
 
 function resetBulkEditForm(nodes) {
@@ -266,6 +294,13 @@ function parseOptionalDate(value) {
   return parseLocalDateInput(value);
 }
 
+export function parseBulkEditDateInput(input) {
+  const mode = getBulkEditDateMode(input);
+  if (mode === BULK_EDIT_DATE_MODE_CLEAR) {return null;}
+  if (mode === BULK_EDIT_DATE_MODE_KEEP) {return undefined;}
+  return parseOptionalDate(input?.value || "");
+}
+
 function validatePriority(values) {
   if (values.priority === undefined) {return "";}
   if (!Number.isFinite(values.priority)) {
@@ -300,7 +335,10 @@ function validateMinBlock(values) {
 }
 
 function validateDates(values) {
-  if (values.deadline === null || values.startFrom === null) {
+  if (
+    (values.deadlineMode === BULK_EDIT_DATE_MODE_SET && values.deadline === null) ||
+    (values.startFromMode === BULK_EDIT_DATE_MODE_SET && values.startFrom === null)
+  ) {
     return "Enter a valid date or leave the field blank.";
   }
   if (
@@ -313,7 +351,7 @@ function validateDates(values) {
   return "";
 }
 
-function validateBulkEditValues(values) {
+export function validateBulkEditValues(values) {
   const priorityError = validatePriority(values);
   if (priorityError) {return priorityError;}
   const durationError = validateDuration(values);
@@ -337,8 +375,10 @@ function getBulkEditValues(nodes) {
       : [];
   const values = {
     priority: parseOptionalNumber(priority),
-    deadline: parseOptionalDate(nodes?.deadlineInput?.value || ""),
-    startFrom: parseOptionalDate(nodes?.startFromInput?.value || ""),
+    deadline: parseBulkEditDateInput(nodes?.deadlineInput),
+    deadlineMode: getBulkEditDateMode(nodes?.deadlineInput),
+    startFrom: parseBulkEditDateInput(nodes?.startFromInput),
+    startFromMode: getBulkEditDateMode(nodes?.startFromInput),
     durationMin: parseOptionalMinutes(duration),
     minBlockMin: parseOptionalMinutes(minBlock),
     section: moveTarget.section,
@@ -425,19 +465,32 @@ function handleBulkEditTimeMapModeChange() {
 
 function handleBulkEditDeadlineInputChange() {
   const nodes = getBulkEditNodes();
-  toggleClearButtonVisibility(nodes?.deadlineInput, nodes?.deadlineClearBtn);
+  if (!nodes?.deadlineInput) {return;}
+  const hasValue = Boolean((nodes.deadlineInput.value || "").trim());
+  setBulkEditDateMode(
+    nodes.deadlineInput,
+    hasValue ? BULK_EDIT_DATE_MODE_SET : BULK_EDIT_DATE_MODE_KEEP
+  );
+  syncBulkEditDateField(nodes.deadlineInput, nodes?.deadlineClearBtn);
 }
 
 function handleBulkEditStartFromInputChange() {
   const nodes = getBulkEditNodes();
-  toggleClearButtonVisibility(nodes?.startFromInput, nodes?.startFromClearBtn);
+  if (!nodes?.startFromInput) {return;}
+  const hasValue = Boolean((nodes.startFromInput.value || "").trim());
+  setBulkEditDateMode(
+    nodes.startFromInput,
+    hasValue ? BULK_EDIT_DATE_MODE_SET : BULK_EDIT_DATE_MODE_KEEP
+  );
+  syncBulkEditDateField(nodes.startFromInput, nodes?.startFromClearBtn);
 }
 
 function handleBulkEditDeadlineClearClick() {
   const nodes = getBulkEditNodes();
   if (!nodes?.deadlineInput) {return;}
   nodes.deadlineInput.value = "";
-  toggleClearButtonVisibility(nodes.deadlineInput, nodes.deadlineClearBtn);
+  setBulkEditDateMode(nodes.deadlineInput, BULK_EDIT_DATE_MODE_CLEAR);
+  syncBulkEditDateField(nodes.deadlineInput, nodes.deadlineClearBtn);
   nodes.deadlineInput.focus({ preventScroll: true });
 }
 
@@ -445,7 +498,8 @@ function handleBulkEditStartFromClearClick() {
   const nodes = getBulkEditNodes();
   if (!nodes?.startFromInput) {return;}
   nodes.startFromInput.value = "";
-  toggleClearButtonVisibility(nodes.startFromInput, nodes.startFromClearBtn);
+  setBulkEditDateMode(nodes.startFromInput, BULK_EDIT_DATE_MODE_CLEAR);
+  syncBulkEditDateField(nodes.startFromInput, nodes.startFromClearBtn);
   nodes.startFromInput.focus({ preventScroll: true });
 }
 

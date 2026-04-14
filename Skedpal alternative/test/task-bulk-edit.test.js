@@ -150,7 +150,16 @@ global.window = {
   removeEventListener: () => {}
 };
 
-const { buildBulkEditUpdates, closeBulkEditBanner, openBulkEditBanner } = await import(
+const {
+  buildBulkEditUpdates,
+  closeBulkEditBanner,
+  getBulkEditDateMode,
+  openBulkEditBanner,
+  parseBulkEditDateInput,
+  setBulkEditDateMode,
+  syncBulkEditDateField,
+  validateBulkEditValues
+} = await import(
   "../src/ui/tasks/task-bulk-edit.js"
 );
 const { domRefs } = await import("../src/ui/constants.js");
@@ -277,6 +286,126 @@ describe("task bulk edit", () => {
     assert.strictEqual(updates[0].section, "section-b");
     assert.strictEqual(updates[0].subsection, "sub-2");
     assert.strictEqual(updates[0].scheduleStatus, TASK_STATUS_UNSCHEDULED);
+  });
+
+  it("clears existing start and deadline values when explicitly requested", () => {
+    const task = {
+      id: "task-clear-dates",
+      priority: 3,
+      deadline: "2026-04-20T00:00:00.000Z",
+      startFrom: "2026-04-10T00:00:00.000Z",
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: [],
+      scheduleStatus: "scheduled",
+      scheduledStart: "2026-04-12T10:00:00.000Z",
+      scheduledEnd: "2026-04-12T10:30:00.000Z",
+      scheduledTimeMapId: "tm-1",
+      scheduledInstances: [{ start: "2026-04-12T10:00:00.000Z" }]
+    };
+    const values = {
+      priority: undefined,
+      deadline: null,
+      startFrom: null,
+      durationMin: undefined,
+      minBlockMin: undefined,
+      timeMapMode: "keep",
+      timeMapIds: []
+    };
+
+    const { updates, changed } = buildBulkEditUpdates([task], ["task-clear-dates"], values);
+
+    assert.strictEqual(changed, true);
+    assert.strictEqual(updates.length, 1);
+    assert.strictEqual(updates[0].deadline, null);
+    assert.strictEqual(updates[0].startFrom, null);
+    assert.strictEqual(updates[0].scheduleStatus, TASK_STATUS_UNSCHEDULED);
+  });
+
+  it("parses bulk edit date modes distinctly for keep, clear, and set", () => {
+    const input = new FakeElement();
+    input.dataset = {};
+
+    assert.strictEqual(getBulkEditDateMode(input), "keep");
+    assert.strictEqual(parseBulkEditDateInput(input), undefined);
+
+    setBulkEditDateMode(input, "clear");
+    assert.strictEqual(input.placeholder, "Clear");
+    assert.strictEqual(parseBulkEditDateInput(input), null);
+
+    input.value = "2026-04-14";
+    setBulkEditDateMode(input, "set");
+    assert.strictEqual(input.placeholder, "Keep");
+    assert.strictEqual(
+      new Date(parseBulkEditDateInput(input)).toISOString().slice(0, 10),
+      "2026-04-14"
+    );
+  });
+
+  it("resets bulk edit date mode back to keep when a set value is erased", () => {
+    const input = new FakeElement();
+    const clearButton = new FakeElement();
+    input.dataset = {};
+    input.value = "2026-04-14";
+
+    syncBulkEditDateField(input, clearButton);
+    assert.strictEqual(getBulkEditDateMode(input), "set");
+    assert.strictEqual(clearButton.classList.contains("hidden"), false);
+
+    input.value = "";
+    syncBulkEditDateField(input, clearButton);
+    assert.strictEqual(getBulkEditDateMode(input), "keep");
+    assert.strictEqual(input.placeholder, "Keep");
+  });
+
+  it("handles bulk edit date helpers safely for missing nodes and invalid dates", () => {
+    assert.strictEqual(getBulkEditDateMode(null), "keep");
+    assert.doesNotThrow(() => setBulkEditDateMode(null, "clear"));
+    assert.doesNotThrow(() => syncBulkEditDateField(null, new FakeElement()));
+    assert.doesNotThrow(() => syncBulkEditDateField(new FakeElement(), null));
+
+    const input = new FakeElement();
+    input.dataset = {};
+    input.value = "2026-13-40";
+    setBulkEditDateMode(input, "set");
+
+    assert.strictEqual(parseBulkEditDateInput(input), null);
+  });
+
+  it("allows explicit clear date mode while still rejecting invalid set mode", () => {
+    assert.strictEqual(
+      validateBulkEditValues({
+        priority: undefined,
+        deadline: null,
+        deadlineMode: "clear",
+        startFrom: null,
+        startFromMode: "clear",
+        durationMin: undefined,
+        minBlockMin: undefined,
+        section: undefined,
+        subsection: undefined,
+        timeMapMode: "keep",
+        timeMapIds: []
+      }),
+      ""
+    );
+
+    assert.strictEqual(
+      validateBulkEditValues({
+        priority: undefined,
+        deadline: null,
+        deadlineMode: "set",
+        startFrom: undefined,
+        startFromMode: "keep",
+        durationMin: undefined,
+        minBlockMin: undefined,
+        section: undefined,
+        subsection: undefined,
+        timeMapMode: "keep",
+        timeMapIds: []
+      }),
+      "Enter a valid date or leave the field blank."
+    );
   });
 
   it("formats bulk edit duration and min block values inside the inputs", () => {
@@ -490,7 +619,7 @@ describe("task bulk edit", () => {
     elements["task-bulk-edit-cancel"].click();
   });
 
-  it("shows bulk edit date clear buttons and clears the input value", () => {
+  it("keeps bulk edit date clear buttons visible and marks explicit clear mode", () => {
     const selectedCard = new FakeElement();
     selectedCard.dataset.taskId = "task-clear";
     elements["task-list"].selectedCards = [selectedCard];
@@ -500,33 +629,22 @@ describe("task bulk edit", () => {
 
     assert.strictEqual(
       elements["task-bulk-edit-deadline-clear"].classList.contains("hidden"),
-      true
-    );
-    elements["task-bulk-edit-deadline"].value = "2026-04-14";
-    elements["task-bulk-edit-deadline"].trigger("input");
-    assert.strictEqual(
-      elements["task-bulk-edit-deadline-clear"].classList.contains("hidden"),
       false
     );
+    assert.strictEqual(elements["task-bulk-edit-deadline"].placeholder, "Keep");
+    elements["task-bulk-edit-deadline"].value = "2026-04-14";
+    elements["task-bulk-edit-deadline"].trigger("input");
     elements["task-bulk-edit-deadline-clear"].click();
     assert.strictEqual(elements["task-bulk-edit-deadline"].value, "");
-    assert.strictEqual(
-      elements["task-bulk-edit-deadline-clear"].classList.contains("hidden"),
-      true
-    );
+    assert.strictEqual(elements["task-bulk-edit-deadline"].placeholder, "Clear");
+    assert.strictEqual(elements["task-bulk-edit-deadline-clear"].classList.contains("hidden"), false);
 
     elements["task-bulk-edit-start-from"].value = "2026-04-15";
     elements["task-bulk-edit-start-from"].trigger("change");
-    assert.strictEqual(
-      elements["task-bulk-edit-start-from-clear"].classList.contains("hidden"),
-      false
-    );
     elements["task-bulk-edit-start-from-clear"].click();
     assert.strictEqual(elements["task-bulk-edit-start-from"].value, "");
-    assert.strictEqual(
-      elements["task-bulk-edit-start-from-clear"].classList.contains("hidden"),
-      true
-    );
+    assert.strictEqual(elements["task-bulk-edit-start-from"].placeholder, "Clear");
+    assert.strictEqual(elements["task-bulk-edit-start-from-clear"].classList.contains("hidden"), false);
 
     elements["task-bulk-edit-cancel"].click();
   });
@@ -547,6 +665,53 @@ describe("task bulk edit", () => {
 
     assert.strictEqual(trigger.focusCalls, 1);
     assert.strictEqual(trigger.getAttribute("aria-expanded"), "false");
+  });
+
+  it("refreshes bulk edit selection from task-list events and closes when it empties", () => {
+    const firstCard = new FakeElement();
+    const secondCard = new FakeElement();
+    firstCard.dataset.taskId = "task-a";
+    secondCard.dataset.taskId = "task-b";
+    elements["task-list"].selectedCards = [firstCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+
+    openBulkEditBanner("");
+    assert.deepStrictEqual(state.bulkEditSelectionIds, ["task-a"]);
+
+    elements["task-list"].selectedCards = [secondCard];
+    elements["task-list"].trigger("click");
+    assert.deepStrictEqual(state.bulkEditSelectionIds, ["task-b"]);
+    assert.strictEqual(elements["task-bulk-edit-count"].textContent, "1 selected");
+
+    elements["task-list"].selectedCards = [];
+    elements["task-list"].trigger("keyup");
+    assert.deepStrictEqual(state.bulkEditSelectionIds, []);
+    assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), true);
+  });
+
+  it("closes bulk edit on pagehide", () => {
+    const windowListeners = {};
+    global.window = {
+      addEventListener: (type, handler) => {
+        windowListeners[type] = handler;
+      },
+      removeEventListener: (type, handler) => {
+        if (windowListeners[type] === handler) {
+          delete windowListeners[type];
+        }
+      }
+    };
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-pagehide";
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+
+    openBulkEditBanner("task-pagehide");
+    assert.strictEqual(typeof windowListeners.pagehide, "function");
+
+    windowListeners.pagehide();
+
+    assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), true);
   });
 
   it("falls back to the clicked task when nothing is selected", () => {
@@ -586,6 +751,7 @@ describe("task bulk edit", () => {
 
     elements["task-bulk-edit-duration"].value = "";
     elements["task-bulk-edit-deadline"].value = "2026-13-40";
+    elements["task-bulk-edit-deadline"].trigger("input");
     elements["task-bulk-edit-apply"].click();
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
 

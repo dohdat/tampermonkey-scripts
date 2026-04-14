@@ -154,7 +154,8 @@ function createRow({
         return blocks.map((block) => ({
           dataset: {
             startMinute: block.startMinute,
-            endMinute: block.endMinute
+            endMinute: block.endMinute,
+            blockMode: block.mode
           },
           querySelector: (inputSelector) => {
             if (inputSelector === "input[data-start-for]") {
@@ -285,7 +286,7 @@ describe("time maps", () => {
         createRow({
           day: 2,
           blocks: [
-            { startMinute: 540, endMinute: 720 },
+            { startMinute: 540, endMinute: 720, mode: "fallback" },
             { startMinute: 780, endMinute: 720 }
           ]
         }),
@@ -297,8 +298,8 @@ describe("time maps", () => {
     };
     const rules = collectTimeMapRules(container);
     assert.deepStrictEqual(rules, [
-      { day: 1, startTime: "10:00", endTime: "11:00" },
-      { day: 2, startTime: "09:00", endTime: "12:00" }
+      { day: 1, startTime: "10:00", endTime: "11:00", mode: "regular" },
+      { day: 2, startTime: "09:00", endTime: "12:00", mode: "fallback" }
     ]);
   });
 
@@ -325,7 +326,9 @@ describe("time maps", () => {
       ]
     };
     const rules = collectTimeMapRules(container);
-    assert.deepStrictEqual(rules, [{ day: 2, startTime: "08:00", endTime: "10:30" }]);
+    assert.deepStrictEqual(rules, [
+      { day: 2, startTime: "08:00", endTime: "10:30", mode: "regular" }
+    ]);
   });
 
   it("collects rules with fallback time strings", () => {
@@ -371,7 +374,7 @@ describe("time maps", () => {
     assert.deepStrictEqual(data, {
       id: "tm-uuid",
       name: "Work",
-      rules: [{ day: 1, startTime: "09:00", endTime: "12:00" }],
+      rules: [{ day: 1, startTime: "09:00", endTime: "12:00", mode: "regular" }],
       color: "#22c55e",
       setAsDefault: false
     });
@@ -665,9 +668,18 @@ describe("time maps", () => {
 
     elements.get("timemap-list").children = [];
     renderTimeMaps([
-      { id: "tm-4", name: "Fallback", rules: [{ day: 9, startTime: "09:00", endTime: "11:00" }] }
+      {
+        id: "tm-4",
+        name: "Fallback",
+        rules: [{ day: 9, startTime: "09:00", endTime: "11:00", mode: "fallback" }]
+      }
     ]);
     assert.strictEqual(elements.get("timemap-list").children.length, 1);
+    assert.ok(
+      findByTestAttr(elements.get("timemap-list").children[0], "timemap-rules")?.textContent.includes(
+        "(Fallback)"
+      )
+    );
   });
 
   it("counts timemap usage excluding external ids", () => {

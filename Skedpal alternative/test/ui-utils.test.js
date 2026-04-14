@@ -300,10 +300,11 @@ describe("ids, formatting, and time maps", () => {
   it("normalizes time maps from rules or days", () => {
     const normalizedRules = normalizeTimeMap({ rules: [{ day: "2", startTime: "08:00", endTime: "10:00" }] });
     assert.strictEqual(normalizedRules.rules[0].day, 2);
+    assert.strictEqual(normalizedRules.rules[0].mode, "regular");
     const normalizedDays = normalizeTimeMap({ days: ["1", 3], startTime: "07:00", endTime: "09:00" });
     assert.deepStrictEqual(normalizedDays.rules, [
-      { day: 1, startTime: "07:00", endTime: "09:00" },
-      { day: 3, startTime: "07:00", endTime: "09:00" }
+      { day: 1, startTime: "07:00", endTime: "09:00", mode: "regular" },
+      { day: 3, startTime: "07:00", endTime: "09:00", mode: "regular" }
     ]);
   });
 

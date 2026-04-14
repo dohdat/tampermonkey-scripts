@@ -1,8 +1,10 @@
 import {
   dayOptions,
   editIconSvg,
-  removeIconSvg
+  removeIconSvg,
+  TIME_MAP_RULE_FALLBACK_SUFFIX
 } from "./constants.js";
+import { TIME_MAP_RULE_MODE_FALLBACK } from "../constants.js";
 import { buildIconButton } from "./icon-button.js";
 import { themeColors } from "./theme.js";
 
@@ -10,7 +12,7 @@ function buildRulesText(timeMap) {
   return timeMap.rules
     ?.map(
       (rule) =>
-        `${dayOptions.find((day) => day.value === Number(rule.day))?.label || rule.day}: ${rule.startTime} - ${rule.endTime}`
+        `${dayOptions.find((day) => day.value === Number(rule.day))?.label || rule.day}: ${rule.startTime} - ${rule.endTime}${rule?.mode === TIME_MAP_RULE_MODE_FALLBACK ? TIME_MAP_RULE_FALLBACK_SUFFIX : ""}`
     )
     .join("; ") || "";
 }

@@ -1,10 +1,12 @@
 import { dayOptions, TIME_MAP_DEFAULT_END, TIME_MAP_DEFAULT_START } from "./constants.js";
+import { TIME_MAP_RULE_MODE_REGULAR } from "../constants.js";
 
 export function buildDefaultTimeMapRules() {
   return dayOptions.map((day) => ({
     day: day.value,
     startTime: TIME_MAP_DEFAULT_START,
-    endTime: TIME_MAP_DEFAULT_END
+    endTime: TIME_MAP_DEFAULT_END,
+    mode: TIME_MAP_RULE_MODE_REGULAR
   }));
 }
 
@@ -72,7 +74,8 @@ function buildDuplicatedRulesForAllDays(sourceRules) {
     sourceRules.map((rule) => ({
       day: day.value,
       startTime: rule.startTime,
-      endTime: rule.endTime
+      endTime: rule.endTime,
+      mode: rule.mode || TIME_MAP_RULE_MODE_REGULAR
     }))
   );
 }

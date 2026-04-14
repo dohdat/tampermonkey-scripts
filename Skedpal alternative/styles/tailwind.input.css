@@ -372,6 +372,8 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .timemap-timeline{position:relative;height:var(--size-35px);border-radius:var(--size-999px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.28);background:rgba(var(--color-slate-700-rgb),.44);overflow:hidden}
 .timemap-block-range{position:absolute;top:var(--size-2px);bottom:var(--size-2px);border-radius:var(--size-6px);background:rgba(var(--color-lime-400-rgb),.94);border:var(--size-1px) solid rgba(var(--color-lime-300-rgb),.32);color:var(--color-slate-980);display:flex;align-items:center;justify-content:center;gap:var(--space-0-35);padding:0 var(--space-1-35);box-shadow:none;cursor:grab;user-select:none;touch-action:none;overflow:hidden}
 .timemap-block-range:hover{filter:none;background:rgba(var(--color-lime-400-rgb),.94);border-color:rgba(var(--color-lime-300-rgb),.48)}
+.timemap-block-range--fallback{background:rgba(var(--color-amber-400-rgb),.92);border-color:rgba(var(--color-amber-300-rgb),.4);color:var(--color-slate-980)}
+.timemap-block-range--fallback:hover{background:rgba(var(--color-amber-400-rgb),.92);border-color:rgba(var(--color-amber-300-rgb),.56)}
 .timemap-block--dragging{cursor:grabbing;filter:none;opacity:1}
 .timemap-block-label{font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);letter-spacing:var(--letter-spacing-tight);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .timemap-block-range[data-block-compact="true"]{padding:0 var(--space-0-45)}

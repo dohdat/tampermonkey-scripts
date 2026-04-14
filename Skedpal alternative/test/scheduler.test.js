@@ -98,6 +98,81 @@ describe("scheduler", () => {
     assert.strictEqual(slot.end.getMinutes(), 0);
   });
 
+  it("prefers regular timemap windows before fallback windows", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: [
+          { day: now.getDay(), startTime: "09:00", endTime: "10:00", mode: "regular" },
+          { day: now.getDay(), startTime: "10:00", endTime: "11:00", mode: "fallback" }
+        ]
+      }
+    ];
+    const tasks = [
+      {
+        id: "prefer-regular",
+        title: "Prefer regular",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59)
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    assert.strictEqual(result.scheduled.length, 1);
+    assert.strictEqual(result.scheduled[0].taskId, "prefer-regular");
+    assert.strictEqual(result.scheduled[0].start.getHours(), 9);
+    assert.strictEqual(result.scheduled[0].end.getHours(), 10);
+  });
+
+  it("uses fallback timemap windows when regular windows cannot fit the task", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: [
+          { day: now.getDay(), startTime: "09:00", endTime: "10:00", mode: "regular" },
+          { day: now.getDay(), startTime: "10:00", endTime: "11:00", mode: "fallback" }
+        ]
+      }
+    ];
+    const busy = [
+      { start: shiftDate(now, 0, 9, 0), end: shiftDate(now, 0, 10, 0) }
+    ];
+    const tasks = [
+      {
+        id: "needs-fallback",
+        title: "Needs fallback",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59)
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy,
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    assert.strictEqual(result.scheduled.length, 1);
+    assert.strictEqual(result.scheduled[0].taskId, "needs-fallback");
+    assert.strictEqual(result.scheduled[0].start.getHours(), 10);
+    assert.strictEqual(result.scheduled[0].end.getHours(), 11);
+  });
+
   it("keeps pinned placements and avoids rescheduling them", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [

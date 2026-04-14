@@ -25,6 +25,10 @@ import {
 } from "./time-map-timeline.js";
 import { createTimeMapDayRow } from "./time-map-day-row.js";
 import { initTimeMapModalInteractions, showTimeMapModal, hideTimeMapModal } from "./time-map-modal.js";
+import {
+  TIME_MAP_RULE_MODE_FALLBACK,
+  TIME_MAP_RULE_MODE_REGULAR
+} from "../constants.js";
 const getTimeMapList = () => domRefs.timeMapList;
 const getTimeMapDayRows = () => domRefs.timeMapDayRows;
 const getTimeMapModal = () => domRefs.timeMapModal;
@@ -79,7 +83,8 @@ function duplicateTimeMapDayRangesAcrossAllDays(dayRow) {
     sourceRules.map((rule) => ({
       day: day.value,
       startTime: rule.startTime,
-      endTime: rule.endTime
+      endTime: rule.endTime,
+      mode: rule.mode || TIME_MAP_RULE_MODE_REGULAR
     }))
   );
   renderDayRows(timeMapDayRows, duplicatedRules);
@@ -292,6 +297,9 @@ export function collectTimeMapRules(container) {
   container.querySelectorAll("[data-day-row]").forEach((row) => {
     const day = Number(row.dataset.dayRow);
     row.querySelectorAll("[data-block]").forEach((blockRow) => {
+      const mode = blockRow?.dataset?.blockMode === TIME_MAP_RULE_MODE_FALLBACK
+        ? TIME_MAP_RULE_MODE_FALLBACK
+        : TIME_MAP_RULE_MODE_REGULAR;
       const startMinutes = Number(blockRow.dataset.startMinute);
       const endMinutes = Number(blockRow.dataset.endMinute);
       let startTime = "";
@@ -308,7 +316,7 @@ export function collectTimeMapRules(container) {
         endTime = end?.value || TIME_MAP_DEFAULT_END;
       }
       if (startTime && endTime && startTime < endTime) {
-        rules.push({ day, startTime, endTime });
+        rules.push({ day, startTime, endTime, mode });
       }
     });
   });

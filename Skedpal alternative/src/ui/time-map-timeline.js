@@ -2,6 +2,7 @@ import {
   HOURS_PER_DAY,
   MINUTES_PER_HOUR,
   ONE_HUNDRED,
+  TIME_MAP_RULE_FALLBACK_SUFFIX,
   TIME_MAP_COMPACT_LABEL_THRESHOLD_PERCENT,
   TWELVE,
   TWO,
@@ -14,10 +15,20 @@ import {
   TIME_MAP_MINUTE_STEP,
   removeIconSvg
 } from "./constants.js";
+import {
+  TIME_MAP_RULE_MODE_FALLBACK,
+  TIME_MAP_RULE_MODE_REGULAR
+} from "../constants.js";
 import { buildIconButton } from "./icon-button.js";
 
 const clampNumber = (value, min, max) => Math.min(Math.max(value, min), max);
 const snapMinutes = (value) => Math.round(value / TIME_MAP_MINUTE_STEP) * TIME_MAP_MINUTE_STEP;
+
+function normalizeTimeMapRuleMode(mode) {
+  return mode === TIME_MAP_RULE_MODE_FALLBACK
+    ? TIME_MAP_RULE_MODE_FALLBACK
+    : TIME_MAP_RULE_MODE_REGULAR;
+}
 
 export function timeStringToMinutes(value, fallback) {
   if (!value) {return fallback;}
@@ -38,10 +49,9 @@ export function minutesToTimeString(value) {
 export function normalizeTimeRange(startMinutes, endMinutes) {
   const minDuration = TIME_MAP_MINUTE_STEP;
   let start = snapMinutes(clampNumber(startMinutes, ZERO, TIME_MAP_MINUTES_IN_DAY - minDuration));
-  let end = snapMinutes(clampNumber(endMinutes, start + minDuration, TIME_MAP_MINUTES_IN_DAY));
-  if (end - start < minDuration) {
-    end = clampNumber(start + minDuration, minDuration, TIME_MAP_MINUTES_IN_DAY);
-  }
+  const minimumEnd = clampNumber(start + minDuration, minDuration, TIME_MAP_MINUTES_IN_DAY);
+  let end = snapMinutes(clampNumber(endMinutes, minimumEnd, TIME_MAP_MINUTES_IN_DAY));
+  end = Math.max(end, minimumEnd);
   return { start, end };
 }
 
@@ -60,6 +70,11 @@ function buildMeridiemTimeLabel(minutes) {
 
 function buildTooltipTimeRangeLabel(startMinutes, endMinutes) {
   return `${buildMeridiemTimeLabel(startMinutes)} - ${buildMeridiemTimeLabel(endMinutes)}`;
+}
+
+function buildTimeBlockTitle(startMinutes, endMinutes, mode) {
+  const suffix = mode === TIME_MAP_RULE_MODE_FALLBACK ? TIME_MAP_RULE_FALLBACK_SUFFIX : "";
+  return `${buildTooltipTimeRangeLabel(startMinutes, endMinutes)}${suffix}`;
 }
 
 function buildCompactTimeLabel(minutes) {
@@ -104,7 +119,11 @@ function syncTimeBlockPosition(block) {
       ? buildCompactTimeRangeLabel(startMinutes, endMinutes)
       : fullLabel;
   }
-  block.title = buildTooltipTimeRangeLabel(startMinutes, endMinutes);
+  block.title = buildTimeBlockTitle(
+    startMinutes,
+    endMinutes,
+    normalizeTimeMapRuleMode(block.dataset.blockMode)
+  );
 }
 
 export function setTimeBlockMinutes(block, startMinutes, endMinutes) {
@@ -114,7 +133,22 @@ export function setTimeBlockMinutes(block, startMinutes, endMinutes) {
   syncTimeBlockPosition(block);
 }
 
-export function createTimeBlock(day, block = { startTime: TIME_MAP_DEFAULT_START, endTime: TIME_MAP_DEFAULT_END }) {
+export function setTimeBlockMode(block, mode) {
+  if (!block) {return;}
+  const normalizedMode = normalizeTimeMapRuleMode(mode);
+  block.dataset.blockMode = normalizedMode;
+  block.classList.toggle(
+    "timemap-block-range--fallback",
+    normalizedMode === TIME_MAP_RULE_MODE_FALLBACK
+  );
+  syncTimeBlockPosition(block);
+}
+
+export function createTimeBlock(day, block = {
+  startTime: TIME_MAP_DEFAULT_START,
+  endTime: TIME_MAP_DEFAULT_END,
+  mode: TIME_MAP_RULE_MODE_REGULAR
+}) {
   const startMinutes = timeStringToMinutes(
     block.startTime,
     timeStringToMinutes(TIME_MAP_DEFAULT_START, ZERO)
@@ -149,12 +183,17 @@ export function createTimeBlock(day, block = { startTime: TIME_MAP_DEFAULT_START
   wrapper.appendChild(label);
   wrapper.appendChild(endHandle);
   setTimeBlockMinutes(wrapper, startMinutes, endMinutes);
+  setTimeBlockMode(wrapper, block?.mode);
   return wrapper;
 }
 
 export function createTimelineRow(
   day,
-  block = { startTime: TIME_MAP_DEFAULT_START, endTime: TIME_MAP_DEFAULT_END }
+  block = {
+    startTime: TIME_MAP_DEFAULT_START,
+    endTime: TIME_MAP_DEFAULT_END,
+    mode: TIME_MAP_RULE_MODE_REGULAR
+  }
 ) {
   const timelineRow = document.createElement("div");
   timelineRow.className = "timemap-timeline-row";
@@ -163,7 +202,8 @@ export function createTimelineRow(
   timeline.className = "timemap-timeline";
   timeline.dataset.timeline = day;
   timeline.setAttribute("data-test-skedpal", "timemap-timeline");
-  timeline.appendChild(createTimeBlock(day, block));
+  const timeBlock = createTimeBlock(day, block);
+  timeline.appendChild(timeBlock);
   const removeBtn = buildIconButton({
     label: "Remove time range",
     iconSvg: removeIconSvg,
@@ -201,7 +241,9 @@ function getEventTargetElement(event) {
 function resolveDragTarget(event) {
   if (event.pointerType === "mouse" && event.button !== ZERO) {return null;}
   const target = getEventTargetElement(event);
-  if (!target || target.closest?.("[data-block-remove]")) {return null;}
+  if (!target || target.closest?.("[data-block-remove]")) {
+    return null;
+  }
   const block = target.closest?.("[data-block]");
   const timeline = target.closest?.("[data-timeline]");
   if (!block || !timeline) {return null;}
@@ -291,9 +333,29 @@ export function setupTimeMapTimelineInteractions(container) {
     window.addEventListener("pointercancel", handlePointerUp);
   }
 
+  function handleTimelineDoubleClick(event) {
+    const target = getEventTargetElement(event);
+    if (!target || target.closest?.("[data-block-remove]")) {return;}
+    toggleTimeBlockMode(target);
+  }
+
   container.addEventListener("pointerdown", handlePointerDown);
+  container.addEventListener("dblclick", handleTimelineDoubleClick);
   return () => {
     container.removeEventListener("pointerdown", handlePointerDown);
+    container.removeEventListener("dblclick", handleTimelineDoubleClick);
     clearActiveDrag();
   };
+}
+
+export function toggleTimeBlockMode(trigger) {
+  const block = trigger?.dataset?.block !== undefined
+    ? trigger
+    : trigger?.closest?.("[data-block]") || null;
+  if (!block) {return null;}
+  const nextMode = normalizeTimeMapRuleMode(block.dataset.blockMode) === TIME_MAP_RULE_MODE_FALLBACK
+    ? TIME_MAP_RULE_MODE_REGULAR
+    : TIME_MAP_RULE_MODE_FALLBACK;
+  setTimeBlockMode(block, nextMode);
+  return nextMode;
 }

@@ -1,15 +1,37 @@
 import { addDays, parseTime } from "./date-utils.js";
+import {
+  TIME_MAP_RULE_MODE_FALLBACK,
+  TIME_MAP_RULE_MODE_REGULAR
+} from "../../constants.js";
+
+function normalizeTimeMapRuleMode(mode) {
+  return mode === TIME_MAP_RULE_MODE_FALLBACK
+    ? TIME_MAP_RULE_MODE_FALLBACK
+    : TIME_MAP_RULE_MODE_REGULAR;
+}
 
 function normalizeTimeMap(timeMap) {
   if (Array.isArray(timeMap.rules) && timeMap.rules.length > 0) {
-    return { ...timeMap, rules: timeMap.rules.map((r) => ({ ...r, day: Number(r.day) })) };
+    return {
+      ...timeMap,
+      rules: timeMap.rules.map((r) => ({
+        ...r,
+        day: Number(r.day),
+        mode: normalizeTimeMapRuleMode(r?.mode)
+      }))
+    };
   }
   const days = timeMap.days || [];
   const startTime = timeMap.startTime || "09:00";
   const endTime = timeMap.endTime || "12:00";
   return {
     ...timeMap,
-    rules: days.map((day) => ({ day: Number(day), startTime, endTime }))
+    rules: days.map((day) => ({
+      day: Number(day),
+      startTime,
+      endTime,
+      mode: TIME_MAP_RULE_MODE_REGULAR
+    }))
   };
 }
 
@@ -44,7 +66,12 @@ export function buildWindows(timeMaps, now, horizonEnd) {
         if (start < now && now < end) {
           start.setTime(now.getTime());
         }
-        windows.push({ start, end, timeMapId: timeMap.id });
+        windows.push({
+          start,
+          end,
+          timeMapId: timeMap.id,
+          timeMapMode: normalizeTimeMapRuleMode(rule?.mode)
+        });
       }
     });
   });

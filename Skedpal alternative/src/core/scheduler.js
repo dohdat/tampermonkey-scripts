@@ -27,6 +27,7 @@ import { filterPinnedInputs } from "./scheduler/pinned-filter-utils.js";
 import { runSchedulingLoop } from "./scheduler/schedule-loop.js";
 import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
+  TIME_MAP_RULE_MODE_FALLBACK,
   INDEX_NOT_FOUND,
   MS_PER_DAY,
   MS_PER_MINUTE,
@@ -386,12 +387,25 @@ function placeTaskInMultipleSlots(task, freeSlots, now) {
   return { success: true, placements, nextSlots: slots };
 }
 
-function placeTaskInSlots(task, freeSlots, now, options = {}) {
+function attemptPlaceTaskInSlots(task, freeSlots, now, options = {}) {
   const requireSingleBlock = Boolean(options.requireSingleBlock);
   if (requireSingleBlock) {
     return placeTaskInSingleSlot(task, freeSlots, now);
   }
   return placeTaskInMultipleSlots(task, freeSlots, now);
+}
+
+function getRegularSlots(freeSlots) {
+  return freeSlots.filter((slot) => slot?.timeMapMode !== TIME_MAP_RULE_MODE_FALLBACK);
+}
+
+function placeTaskInSlots(task, freeSlots, now, options = {}) {
+  const regularSlots = getRegularSlots(freeSlots);
+  const primaryResult = attemptPlaceTaskInSlots(task, regularSlots, now, options);
+  if (primaryResult.success || regularSlots.length === freeSlots.length) {
+    return primaryResult;
+  }
+  return attemptPlaceTaskInSlots(task, freeSlots, now, options);
 }
 
 function compareNumeric(aValue, bValue) {

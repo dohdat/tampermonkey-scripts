@@ -8,6 +8,7 @@ import {
   normalizeTimeRange,
   setupTimeMapTimelineInteractions,
   syncTimeMapTimelineHeader,
+  toggleTimeBlockMode,
   timeStringToMinutes
 } from "../src/ui/time-map-timeline.js";
 import {
@@ -15,6 +16,10 @@ import {
   TIME_MAP_MINUTES_IN_DAY,
   TIME_MAP_MINUTE_STEP
 } from "../src/ui/constants.js";
+import {
+  TIME_MAP_RULE_MODE_FALLBACK,
+  TIME_MAP_RULE_MODE_REGULAR
+} from "../src/constants.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -31,6 +36,22 @@ class FakeElement {
     this.classList = {
       add: (...names) => names.forEach((name) => this._classSet.add(name)),
       remove: (...names) => names.forEach((name) => this._classSet.delete(name)),
+      toggle: (name, force) => {
+        if (force === undefined) {
+          if (this._classSet.has(name)) {
+            this._classSet.delete(name);
+            return false;
+          }
+          this._classSet.add(name);
+          return true;
+        }
+        if (force) {
+          this._classSet.add(name);
+          return true;
+        }
+        this._classSet.delete(name);
+        return false;
+      },
       contains: (name) => this._classSet.has(name)
     };
   }
@@ -146,6 +167,7 @@ describe("time map timeline helpers", () => {
     installDomStubs();
     const block = createTimeBlock(1, { startTime: "09:00", endTime: "14:00" });
     assert.strictEqual(block.dataset.block, 1);
+    assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_REGULAR);
     assert.strictEqual(block.dataset.startMinute, "540");
     assert.strictEqual(block.dataset.endMinute, "840");
     assert.strictEqual(block.dataset.blockCompact, "false");
@@ -200,6 +222,65 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(extraRow.children.length, 2);
     assert.strictEqual(extraRow.children[0].children.length, 1);
     assert.strictEqual(extraRow.children[1].title, "Remove time range");
+  });
+
+  it("tracks and toggles fallback mode on time blocks", () => {
+    installDomStubs();
+    const block = createTimeBlock(1, {
+      startTime: "16:00",
+      endTime: "17:00",
+      mode: TIME_MAP_RULE_MODE_FALLBACK
+    });
+
+    assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_FALLBACK);
+    assert.strictEqual(block.title, "4:00 PM - 5:00 PM (Fallback)");
+
+    const toggledMode = toggleTimeBlockMode(block);
+    assert.strictEqual(toggledMode, TIME_MAP_RULE_MODE_REGULAR);
+    assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_REGULAR);
+
+    const revertedMode = toggleTimeBlockMode(block);
+    assert.strictEqual(revertedMode, TIME_MAP_RULE_MODE_FALLBACK);
+    assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_FALLBACK);
+  });
+
+  it("toggles fallback mode on block double click and cleans up the listener", () => {
+    const originalElement = global.Element;
+    installDomStubs();
+    const container = new FakeElement("div");
+    const timeline = new FakeElement("div");
+    timeline.dataset.timeline = "mon";
+    const block = createTimeBlock("mon", {
+      startTime: "09:00",
+      endTime: "10:00",
+      mode: TIME_MAP_RULE_MODE_REGULAR
+    });
+    timeline.appendChild(block);
+    container.appendChild(timeline);
+
+    global.Element = FakeElement;
+    global.window = {
+      _handlers: new Map(),
+      addEventListener(type, handler) {
+        if (!this._handlers.has(type)) {
+          this._handlers.set(type, new Set());
+        }
+        this._handlers.get(type).add(handler);
+      },
+      removeEventListener(type, handler) {
+        this._handlers.get(type)?.delete(handler);
+      }
+    };
+
+    const cleanup = setupTimeMapTimelineInteractions(container);
+    const doubleClickHandlers = [...(container._handlers.get("dblclick") || [])];
+    doubleClickHandlers[0]({ type: "dblclick", target: block });
+
+    assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_FALLBACK);
+
+    cleanup();
+    assert.strictEqual((container._handlers.get("dblclick") || new Set()).size, 0);
+    global.Element = originalElement;
   });
 
   it("syncs timeline headers when present or missing", () => {

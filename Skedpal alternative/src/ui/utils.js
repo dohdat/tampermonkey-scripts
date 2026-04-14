@@ -24,6 +24,8 @@ import {
   TWO,
   TASK_STATUS_UNSCHEDULED,
   TASK_REPEAT_NONE,
+  TIME_MAP_RULE_MODE_FALLBACK,
+  TIME_MAP_RULE_MODE_REGULAR,
   openInNewTabIconSvg
 } from "./constants.js";
 import { DEFAULT_SCHEDULING_HORIZON_DAYS } from "../data/db.js";
@@ -121,15 +123,31 @@ export function uuid() {
 }
 
 export function normalizeTimeMap(timeMap) {
+  const normalizeRuleMode = (mode) =>
+    mode === TIME_MAP_RULE_MODE_FALLBACK
+      ? TIME_MAP_RULE_MODE_FALLBACK
+      : TIME_MAP_RULE_MODE_REGULAR;
   if (Array.isArray(timeMap.rules) && timeMap.rules.length > 0) {
-    return { ...timeMap, rules: timeMap.rules.map((r) => ({ ...r, day: Number(r.day) })) };
+    return {
+      ...timeMap,
+      rules: timeMap.rules.map((r) => ({
+        ...r,
+        day: Number(r.day),
+        mode: normalizeRuleMode(r?.mode)
+      }))
+    };
   }
   const days = timeMap.days || [];
   const startTime = timeMap.startTime || "09:00";
   const endTime = timeMap.endTime || "12:00";
   return {
     ...timeMap,
-    rules: days.map((day) => ({ day: Number(day), startTime, endTime }))
+    rules: days.map((day) => ({
+      day: Number(day),
+      startTime,
+      endTime,
+      mode: TIME_MAP_RULE_MODE_REGULAR
+    }))
   };
 }
 

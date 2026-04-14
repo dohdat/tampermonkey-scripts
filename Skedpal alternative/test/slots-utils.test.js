@@ -30,6 +30,7 @@ describe("slots utils", () => {
     );
     assert.strictEqual(windows.length, 1);
     assert.strictEqual(windows[0].timeMapId, "tm-1");
+    assert.strictEqual(windows[0].timeMapMode, "regular");
     assert.strictEqual(windows[0].start.getTime(), now.getTime());
     assert.strictEqual(windows[0].end.getHours(), 12);
     assert.strictEqual(windows[0].end.getMinutes(), 0);
@@ -51,10 +52,29 @@ describe("slots utils", () => {
       horizonEnd
     );
     assert.strictEqual(windows.length, 1);
+    assert.strictEqual(windows[0].timeMapMode, "regular");
     assert.strictEqual(windows[0].start.getHours(), 9);
     assert.strictEqual(windows[0].start.getMinutes(), 0);
     assert.strictEqual(windows[0].end.getHours(), 10);
     assert.strictEqual(windows[0].end.getMinutes(), 0);
+  });
+
+  it("preserves fallback rule modes when building windows", () => {
+    const now = new Date(2026, 0, 5, 8, 0, 0, 0);
+    const horizonEnd = new Date(2026, 0, 5, 23, 0, 0, 0);
+    const windows = buildWindows(
+      [
+        {
+          id: "tm-fallback",
+          rules: [{ day: 1, startTime: "10:00", endTime: "11:00", mode: "fallback" }]
+        }
+      ],
+      now,
+      horizonEnd
+    );
+
+    assert.strictEqual(windows.length, 1);
+    assert.strictEqual(windows[0].timeMapMode, "fallback");
   });
 
   it("removes busy blocks from slots and keeps remaining fragments sorted", () => {

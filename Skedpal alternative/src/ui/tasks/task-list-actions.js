@@ -167,6 +167,7 @@ function parseTaskListClick(btn) {
     viewTaskAttachmentsId: btn.dataset.viewTaskAttachments,
     toggleTaskDetailsId: btn.dataset.toggleTaskDetails,
     toggleTaskCollapseId: btn.dataset.toggleTaskCollapse,
+    toggleFutureStartCollapseId: btn.dataset.toggleFutureStartCollapse,
     addTaskRow: btn.dataset.addTaskRow
   };
 }
@@ -385,6 +386,19 @@ function handleCollapseActions(btn, action) {
           state.tasksCache
         );
         persistCollapsedState("collapsedTasks", state.collapsedTasks);
+      }
+    },
+    {
+      when: action.toggleFutureStartCollapseId !== undefined,
+      run: () => {
+        toggleSetEntry(
+          state.collapsedFutureTaskZones,
+          action.toggleFutureStartCollapseId || ""
+        );
+        persistCollapsedState(
+          "collapsedFutureTaskZones",
+          state.collapsedFutureTaskZones
+        );
       }
     }
   ];

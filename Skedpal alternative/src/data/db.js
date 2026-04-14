@@ -26,6 +26,7 @@ const DEFAULT_SETTINGS = {
   collapsedSections: [],
   collapsedSubsections: [],
   collapsedTasks: [],
+  collapsedFutureTaskZones: [],
   lastPrunedAt: null,
   groqApiKey: "",
   taskBackgroundMode: "priority",

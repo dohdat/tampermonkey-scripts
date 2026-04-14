@@ -183,6 +183,7 @@ describe("task subsection zone", () => {
         zone.children[0].children[2].attributes["data-test-skedpal"],
         "task-future-start-separator"
       );
+      assert.strictEqual(zone.children[0].children[2].attributes["aria-expanded"], "true");
       assert.strictEqual(zone.children[0].children[3].dataset.taskId, "task-2");
     } finally {
       global.Date = OriginalDate;

@@ -1,7 +1,12 @@
 import { TASK_ZONE_CLASS, plusIconSvg } from "../constants.js";
+import { state } from "../state/page-state.js";
 import { buildIconButton } from "../icon-button.js";
 import { sortTasksByOrder } from "../utils.js";
-import { getFutureTaskSeparatorIndex, renderTaskCards } from "./task-cards-render.js";
+import {
+  buildFutureTaskZoneId,
+  getFutureTaskSeparatorIndex,
+  renderTaskCards
+} from "./task-cards-render.js";
 import { registerTaskVirtualizer, shouldVirtualizeTaskList } from "./task-virtualization.js";
 import { buildAddTaskRow } from "./task-add-row.js";
 
@@ -63,6 +68,8 @@ function shouldUseSubsectionVirtualization({
 function renderSubsectionTaskList(subZoneList, subTasks, context, options) {
   const { enableVirtualization, isCollapsed, renderToken, shouldCancel } = options;
   const shouldShowFutureStartSeparator = getFutureTaskSeparatorIndex(subTasks) > 0;
+  const futureStartZoneId = buildFutureTaskZoneId(context.sectionId, context.subsectionId);
+  const futureStartCollapsed = state.collapsedFutureTaskZones.has(futureStartZoneId);
   if (shouldUseSubsectionVirtualization({
     enableVirtualization,
     isCollapsed,
@@ -76,7 +83,9 @@ function renderSubsectionTaskList(subZoneList, subTasks, context, options) {
     renderToken,
     batchSize: 30,
     shouldCancel,
-    showFutureStartSeparator: shouldShowFutureStartSeparator
+    showFutureStartSeparator: shouldShowFutureStartSeparator,
+    futureStartZoneId,
+    futureStartCollapsed
   });
   return shouldShowFutureStartSeparator;
 }
@@ -122,7 +131,11 @@ export function buildSubsectionZone(
   subZoneList.classList.add(TASK_ZONE_CLASS);
   subZoneList.setAttribute("data-test-skedpal", "subsection-task-zone");
   const subTasks = sortTasksByOrder(sectionTasks.filter((t) => t.subsection === sub.id));
-  renderSubsectionTaskList(subZoneList, subTasks, context, {
+  renderSubsectionTaskList(subZoneList, subTasks, {
+    ...context,
+    sectionId: isNoSection ? "" : sectionId,
+    subsectionId: sub.id
+  }, {
     enableVirtualization,
     isCollapsed,
     renderToken,

@@ -63,6 +63,7 @@ function installDomStubs() {
 installDomStubs();
 
 const {
+  buildFutureTaskZoneId,
   getFutureTaskSeparatorIndex,
   renderTaskCards
 } = await import("../src/ui/tasks/task-cards-render.js");
@@ -110,6 +111,20 @@ describe("task cards render", () => {
     );
   });
 
+  it("skips null task entries when scanning for the future-start separator", () => {
+    const now = new Date("2026-04-14T12:00:00.000Z");
+    assert.strictEqual(
+      getFutureTaskSeparatorIndex(
+        [
+          null,
+          { id: "future-start", startFrom: "2026-04-16T00:00:00.000Z" }
+        ],
+        now
+      ),
+      1
+    );
+  });
+
   it("finds the first upcoming task from a future start-from date", () => {
     const now = new Date("2026-04-14T12:00:00.000Z");
     assert.strictEqual(
@@ -121,6 +136,13 @@ describe("task cards render", () => {
         now
       ),
       1
+    );
+  });
+
+  it("builds a stable future-task zone id when section or subsection is missing", () => {
+    assert.strictEqual(
+      buildFutureTaskZoneId("", ""),
+      "section:__none__|subsection:__none__"
     );
   });
 
@@ -194,7 +216,8 @@ describe("task cards render", () => {
 
       renderTaskCards(container, tasks, buildContext(tasks), {
         batchSize: 5,
-        showFutureStartSeparator: true
+        showFutureStartSeparator: true,
+        futureStartZoneId: buildFutureTaskZoneId("section-1", "sub-1")
       });
 
       assert.strictEqual(container.children.length, 3);
@@ -203,11 +226,112 @@ describe("task cards render", () => {
         container.children[1].attributes["data-test-skedpal"],
         "task-future-start-separator"
       );
-      assert.strictEqual(container.children[1].children.length, 0);
+      assert.strictEqual(container.children[1].attributes["aria-expanded"], "true");
+      assert.strictEqual(
+        container.children[1].dataset.toggleFutureStartCollapse,
+        buildFutureTaskZoneId("section-1", "sub-1")
+      );
+      assert.strictEqual(container.children[1].children.length, 1);
+      assert.strictEqual(
+        container.children[1].children[0].attributes["data-test-skedpal"],
+        "task-future-start-separator-pill"
+      );
+      assert.strictEqual(container.children[1].children[0].children.length, 1);
       assert.strictEqual(container.children[2].dataset.taskId, "t6");
     } finally {
       global.Date = OriginalDate;
     }
+  });
+
+  it("hides future-start tasks when the separator is collapsed", () => {
+    const container = new FakeElement();
+    const tasks = [
+      {
+        id: "t9",
+        title: "Today",
+        order: 1,
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: [],
+        startFrom: "2026-04-14T00:00:00.000Z"
+      },
+      {
+        id: "t10",
+        title: "Later",
+        order: 2,
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: [],
+        startFrom: "2026-04-16T00:00:00.000Z"
+      }
+    ];
+
+    renderTaskCards(container, tasks, buildContext(tasks), {
+      batchSize: 5,
+      showFutureStartSeparator: true,
+      futureStartZoneId: buildFutureTaskZoneId("section-1", "sub-1"),
+      futureStartCollapsed: true,
+      now: new Date("2026-04-14T12:00:00.000Z")
+    });
+
+    assert.strictEqual(container.children[1].attributes["aria-expanded"], "false");
+    assert.strictEqual(
+      container.children[1].children[0].children[0].attributes["data-test-skedpal"],
+      "task-future-start-separator-summary"
+    );
+    assert.strictEqual(container.children[1].children[0].children[0].textContent, "1 task");
+    assert.strictEqual(
+      container.children[1].children[0].children[1].attributes["data-test-skedpal"],
+      "task-future-start-separator-icon"
+    );
+    assert.strictEqual(container.children[2].hidden, true);
+    assert.strictEqual(container.children[2].attributes["aria-hidden"], "true");
+    assert.strictEqual(container.children[2].classList.contains("hidden"), true);
+  });
+
+  it("renders only the caret inside the separator pill when expanded", () => {
+    const container = new FakeElement();
+    const tasks = [
+      {
+        id: "t11",
+        title: "Today",
+        order: 1,
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: [],
+        startFrom: "2026-04-14T00:00:00.000Z"
+      },
+      {
+        id: "t12",
+        title: "Tomorrow",
+        order: 2,
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: [],
+        startFrom: "2026-04-16T00:00:00.000Z"
+      },
+      {
+        id: "t13",
+        title: "Next week",
+        order: 3,
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: [],
+        startFrom: "2026-04-17T00:00:00.000Z"
+      }
+    ];
+
+    renderTaskCards(container, tasks, buildContext(tasks), {
+      batchSize: 5,
+      showFutureStartSeparator: true,
+      futureStartZoneId: buildFutureTaskZoneId("section-1", "sub-1"),
+      now: new Date("2026-04-14T12:00:00.000Z")
+    });
+
+    assert.strictEqual(
+      container.children[1].children[0].children[0].attributes["data-test-skedpal"],
+      "task-future-start-separator-icon"
+    );
   });
 
   it("skips the separator when every task starts later", () => {

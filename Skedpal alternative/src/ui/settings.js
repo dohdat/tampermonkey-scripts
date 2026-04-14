@@ -126,9 +126,13 @@ function applyCollapsedPreferences(settings) {
     ? settings.collapsedSubsections
     : [];
   const tasks = Array.isArray(settings?.collapsedTasks) ? settings.collapsedTasks : [];
+  const futureTaskZones = Array.isArray(settings?.collapsedFutureTaskZones)
+    ? settings.collapsedFutureTaskZones
+    : [];
   state.collapsedSections = new Set(sections.filter(Boolean));
   state.collapsedSubsections = new Set(subsections.filter(Boolean));
   state.collapsedTasks = new Set(tasks.filter(Boolean));
+  state.collapsedFutureTaskZones = new Set(futureTaskZones.filter(Boolean));
 }
 
 function createSettingsPersistor() {

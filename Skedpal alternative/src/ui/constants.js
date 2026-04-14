@@ -195,6 +195,8 @@ export const TASK_SELECTED_CLASS = "sortable-selected";
 export const TASK_SELECTION_MIN_COUNT = TWO;
 export const SUBTASK_ORDER_OFFSET = 0.01;
 export const sortableHighlightClasses = ["ring-1", "ring-lime-400/50"];
+export const TASK_FUTURE_START_COLLAPSE_LABEL = "Collapse future-start tasks";
+export const TASK_FUTURE_START_EXPAND_LABEL = "Expand future-start tasks";
 
 export const domRefs = {
   views: [...document.querySelectorAll(".view")],

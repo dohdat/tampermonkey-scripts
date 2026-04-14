@@ -12,6 +12,7 @@ export const state = {
   collapsedSections: new Set(),
   collapsedSubsections: new Set(),
   collapsedTasks: new Set(),
+  collapsedFutureTaskZones: new Set(),
   expandedTaskDetails: new Set(),
   taskDetailCleanup: new Map(),
   taskMenuCleanup: null,

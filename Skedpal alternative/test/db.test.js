@@ -189,6 +189,10 @@ describe("db", () => {
     assert.deepStrictEqual(settings.collapsedSections, DEFAULT_SETTINGS.collapsedSections);
     assert.deepStrictEqual(settings.collapsedSubsections, DEFAULT_SETTINGS.collapsedSubsections);
     assert.deepStrictEqual(settings.collapsedTasks, DEFAULT_SETTINGS.collapsedTasks);
+    assert.deepStrictEqual(
+      settings.collapsedFutureTaskZones,
+      DEFAULT_SETTINGS.collapsedFutureTaskZones
+    );
     assert.strictEqual(settings.autoSortNewTasks, DEFAULT_SETTINGS.autoSortNewTasks);
     assert.strictEqual(settings.autoReschedule, DEFAULT_SETTINGS.autoReschedule);
     assert.strictEqual(

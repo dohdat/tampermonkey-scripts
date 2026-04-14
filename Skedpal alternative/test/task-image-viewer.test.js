@@ -88,6 +88,10 @@ class FakeElement {
     this.listeners[event.type]?.(event);
     return true;
   }
+
+  click() {
+    return this.dispatchEvent({ type: "click", preventDefault() {} });
+  }
 }
 
 function extractCaptionText(markup, testId) {
@@ -136,8 +140,12 @@ function renderFakeLightGallery(instance, body) {
     instance.closeGallery();
   });
   const fullscreenBtn = createLightGalleryButton("lg-fullscreen lg-icon", "Toggle fullscreen", () => {});
-  const zoomInBtn = createLightGalleryButton("lg-zoom-in lg-icon", "Zoom in", () => {});
-  const zoomOutBtn = createLightGalleryButton("lg-zoom-out lg-icon", "Zoom out", () => {});
+  const zoomInBtn = createLightGalleryButton("lg-zoom-in lg-icon", "Zoom in", () => {
+    instance.zoomInCount += 1;
+  });
+  const zoomOutBtn = createLightGalleryButton("lg-zoom-out lg-icon", "Zoom out", () => {
+    instance.zoomOutCount += 1;
+  });
 
   toolbar.appendChild(counter);
   toolbar.appendChild(zoomInBtn);
@@ -222,6 +230,8 @@ function createFakeLightGalleryFactory(body) {
       index: 0,
       isOpen: false,
       container: null,
+      zoomInCount: 0,
+      zoomOutCount: 0,
       refresh(items) {
         this.galleryItems = items || this.galleryItems;
         if (this.isOpen) {
@@ -274,6 +284,7 @@ function createFakeLightGalleryFactory(body) {
     };
 
     host.dispatchEvent({ type: "lgInit", detail: { instance } });
+    global.window.__lastLightGalleryInstance = instance;
     return instance;
   };
 }
@@ -1920,6 +1931,57 @@ describe("task image viewer", () => {
     assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,single-step");
   });
 
+  it("uses wheel input to zoom instead of paging slides", async () => {
+    const { body } = installDomStubs();
+    const task = {
+      id: "task-wheel-zoom",
+      title: "Wheel zoom",
+      imageIds: ["img-wheel-1", "img-wheel-2"]
+    };
+    state.tasksCache = [task];
+
+    await attachTaskImages(task, [
+      { type: "image/png", name: "first.png" },
+      { type: "image/png", name: "second.png" }
+    ], {
+      createIdFn: (() => {
+        const ids = ["img-wheel-1", "img-wheel-2"];
+        return () => ids.shift();
+      })(),
+      readImageFn: async (file) =>
+        file.name === "first.png"
+          ? "data:image/png;base64,wheel-1"
+          : "data:image/png;base64,wheel-2"
+    });
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+
+    const panel = findByTestAttr(body, "task-image-viewer-panel");
+    const instance = global.window.__lastLightGalleryInstance;
+    let prevented = 0;
+
+    panel.dispatchEvent({
+      type: "wheel",
+      deltaY: -120,
+      preventDefault() {
+        prevented += 1;
+      }
+    });
+    panel.dispatchEvent({
+      type: "wheel",
+      deltaY: 120,
+      preventDefault() {
+        prevented += 1;
+      }
+    });
+
+    assert.strictEqual(instance.index, 0);
+    assert.strictEqual(instance.zoomInCount, 1);
+    assert.strictEqual(instance.zoomOutCount, 1);
+    assert.strictEqual(prevented, 2);
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,wheel-1");
+  });
+
   it("renders stored attachments even when the image payload is blank", async () => {
     const { body } = installDomStubs();
     const task = {
@@ -1952,6 +2014,15 @@ describe("task image viewer", () => {
     assert.strictEqual(fullPageBtn.disabled, true);
     assert.strictEqual(downloadBtn.disabled, true);
     assert.strictEqual(placeholderThumb.attributes["data-task-image-viewer-placeholder"], "true");
+    findByTestAttr(body, "task-image-viewer-panel").dispatchEvent({
+      type: "wheel",
+      deltaY: -120,
+      preventDefault() {
+        throw new Error("wheel should not zoom placeholder previews");
+      }
+    });
+    assert.strictEqual(global.window.__lastLightGalleryInstance.zoomInCount, 0);
+    assert.strictEqual(global.window.__lastLightGalleryInstance.zoomOutCount, 0);
     await downloadBtn.listeners.click();
     assert.strictEqual(findByTestAttr(body, "task-image-viewer-download-link"), null);
   });

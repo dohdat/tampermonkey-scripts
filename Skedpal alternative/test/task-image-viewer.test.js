@@ -54,6 +54,10 @@ class FakeElement {
     }
   }
 
+  getAttribute(name) {
+    return this.attributes[name] ?? null;
+  }
+
   addEventListener(type, handler) {
     this.listeners[type] = handler;
   }
@@ -721,6 +725,10 @@ describe("task image viewer", () => {
     const subtitle = findByTestAttr(body, "task-image-viewer-subtitle");
     const filmstrip = findByTestAttr(body, "task-image-viewer-filmstrip");
     const thumbs = findByTestAttr(body, "task-image-viewer-thumbs");
+    const actionWrap = findByTestAttr(body, "task-image-viewer-actions");
+    const actionSeparator = findByTestAttr(body, "task-image-viewer-action-separator");
+    const zoomInBtn = findByTestAttr(body, "task-image-viewer-zoom-in");
+    const zoomOutBtn = findByTestAttr(body, "task-image-viewer-zoom-out");
     const downloadBtn = findByTestAttr(body, "task-image-viewer-download");
     const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
     const deleteAllBtn = findByTestAttr(body, "task-image-viewer-delete-all");
@@ -735,6 +743,10 @@ describe("task image viewer", () => {
     assert.ok(subtitle);
     assert.ok(filmstrip);
     assert.ok(thumbs);
+    assert.ok(actionWrap);
+    assert.ok(actionSeparator);
+    assert.ok(zoomInBtn);
+    assert.ok(zoomOutBtn);
     assert.ok(downloadBtn);
     assert.ok(deleteBtn);
     assert.ok(deleteAllBtn);
@@ -747,6 +759,9 @@ describe("task image viewer", () => {
     assert.strictEqual(deleteBtn.children.length, 2);
     assert.strictEqual(deleteAllBtn.children.length, 2);
     assert.strictEqual(nextBtn.children.length, 2);
+    assert.strictEqual(actionWrap.children[0], zoomInBtn);
+    assert.strictEqual(actionWrap.children[1], zoomOutBtn);
+    assert.strictEqual(actionWrap.children[3], actionSeparator);
     assert.strictEqual(overlay.classList.contains("hidden"), false);
     assert.strictEqual(title.textContent, "first.png");
     assert.strictEqual(image.src, "data:image/png;base64,first");
@@ -791,6 +806,66 @@ describe("task image viewer", () => {
     });
     assert.strictEqual(overlay.classList.contains("hidden"), true);
     closeTaskImageViewer();
+  });
+
+  it("supports zoom controls and full page mode in the attachment viewer", async () => {
+    const { body } = installDomStubs();
+    const task = {
+      id: "task-image-viewer-zoom",
+      title: "Viewer zoom task",
+      imageIds: ["img-view-zoom-1", "img-view-zoom-2"]
+    };
+    state.tasksCache = [task];
+
+    await attachTaskImages(task, [
+      { type: "image/png", name: "zoom-first.png" },
+      { type: "image/png", name: "zoom-second.png" }
+    ], {
+      createIdFn: (() => {
+        const ids = ["img-view-zoom-1", "img-view-zoom-2"];
+        return () => ids.shift();
+      })(),
+      readImageFn: async (file) =>
+        file.name === "zoom-first.png"
+          ? "data:image/png;base64,zoom-first"
+          : "data:image/png;base64,zoom-second"
+    });
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+
+    const panel = findByTestAttr(body, "task-image-viewer-panel");
+    const image = findByTestAttr(body, "task-image-viewer-image");
+    const zoomOutBtn = findByTestAttr(body, "task-image-viewer-zoom-out");
+    const zoomInBtn = findByTestAttr(body, "task-image-viewer-zoom-in");
+    const fullPageBtn = findByTestAttr(body, "task-image-viewer-full-page");
+    const fullPageIcon = findByTestAttr(body, "task-image-viewer-full-page-icon");
+    const nextBtn = findByTestAttr(body, "task-image-viewer-next");
+    const enterFullPageIcon = fullPageIcon.innerHTML;
+
+    assert.strictEqual(zoomOutBtn.disabled, false);
+    zoomInBtn.dispatchEvent({ type: "click" });
+    assert.strictEqual(image.style.width, "125%");
+    assert.strictEqual(zoomOutBtn.disabled, false);
+
+    zoomInBtn.dispatchEvent({ type: "click" });
+    assert.strictEqual(image.style.width, "150%");
+    assert.strictEqual(image.style.width, "150%");
+    assert.strictEqual(zoomInBtn.disabled, true);
+
+    fullPageBtn.dispatchEvent({ type: "click" });
+    assert.strictEqual(panel.classList.contains("task-image-viewer__panel--full-page"), true);
+    assert.strictEqual(fullPageBtn.title, "Exit full page view");
+    assert.notStrictEqual(fullPageIcon.innerHTML, enterFullPageIcon);
+
+    nextBtn.dispatchEvent({ type: "click" });
+    assert.strictEqual(image.style.width, "");
+    assert.strictEqual(panel.classList.contains("task-image-viewer__panel--full-page"), false);
+    assert.strictEqual(fullPageBtn.title, "Open full page view");
+    assert.strictEqual(zoomInBtn.disabled, false);
+
+    zoomOutBtn.dispatchEvent({ type: "click" });
+    assert.strictEqual(image.style.width, "75%");
+    assert.strictEqual(zoomOutBtn.disabled, false);
   });
 
   it("downloads the active attachment from the viewer", async () => {
@@ -1683,9 +1758,15 @@ describe("task image viewer", () => {
     assert.strictEqual(await openTaskImageViewer(task.id), true);
 
     const image = findByTestAttr(body, "task-image-viewer-image");
+    const zoomOutBtn = findByTestAttr(body, "task-image-viewer-zoom-out");
+    const zoomInBtn = findByTestAttr(body, "task-image-viewer-zoom-in");
+    const fullPageBtn = findByTestAttr(body, "task-image-viewer-full-page");
     const downloadBtn = findByTestAttr(body, "task-image-viewer-download");
     const placeholder = findByTestAttr(body, "task-image-viewer-thumb-placeholder-0");
     assert.strictEqual(image.src, "");
+    assert.strictEqual(zoomOutBtn.disabled, true);
+    assert.strictEqual(zoomInBtn.disabled, true);
+    assert.strictEqual(fullPageBtn.disabled, true);
     assert.strictEqual(downloadBtn.disabled, true);
     assert.ok(placeholder);
     await downloadBtn.listeners.click();

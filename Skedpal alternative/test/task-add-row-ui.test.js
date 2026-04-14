@@ -363,6 +363,40 @@ describe("task add row ui helpers", () => {
     assert.strictEqual(input.selectionEnd, "Focus".length);
   });
 
+  it("does not prefill the subsection default title for subtask quick add", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      subsections: {
+        "sec-1": [
+          {
+            id: "sub-1",
+            name: "Deep Work",
+            template: { title: "Focus" }
+          }
+        ]
+      }
+    };
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1", parentId: "parent-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarWrap.children[1]);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    button.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    global.document.querySelectorAll = () => [row];
+
+    const handled = handleAddTaskRowClick(button);
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(input.value, "");
+    assert.strictEqual(input.selectionStart, 0);
+    assert.strictEqual(input.selectionEnd, 0);
+  });
+
   it("returns false when add-task row click does not resolve a row", () => {
     const button = new FakeElement("button");
     button.closest = () => null;

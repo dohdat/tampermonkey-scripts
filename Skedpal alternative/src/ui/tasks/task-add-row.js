@@ -53,9 +53,7 @@ import { mergeReminderEntries } from "./task-reminders-helpers.js";
 const CLIPBOARD_LINE_REGEX = /\r?\n/;
 const CLIPBOARD_BULLET_REGEX = /^(?:[-*]|\d+[).])\s+/;
 function getRowParts(row) {
-  if (!row) {
-    return { button: null, input: null, grammarWrap: null, grammarButton: null };
-  }
+  if (!row) {return { button: null, input: null, grammarWrap: null, grammarButton: null };}
   return {
     button: row.querySelector?.("[data-add-task-button]") || null,
     input: row.querySelector?.("[data-add-task-input]") || null,
@@ -108,11 +106,15 @@ function collapseOtherAddTaskRows(activeRow) {
     collapseAddTaskRow(row);
   });
 }
-function resolveQuickAddDefaultTitle(sectionId = "", subsectionId = "") { return !sectionId || !subsectionId ? "" : (getSubsectionTemplate(sectionId, subsectionId)?.title || "").trim(); }
+function resolveQuickAddDefaultTitle(sectionId = "", subsectionId = "", parentId = "") {
+  return parentId || !sectionId || !subsectionId ? "" : (getSubsectionTemplate(sectionId, subsectionId)?.title || "").trim();
+}
 function applyQuickAddDefaultTitle(input) {
-  const defaultTitle = !input || (input.value || "").trim()
-    ? ""
-    : resolveQuickAddDefaultTitle(input.dataset.addTaskSection || "", input.dataset.addTaskSubsection || "");
+  const defaultTitle = !input || (input.value || "").trim() ? "" : resolveQuickAddDefaultTitle(
+    input.dataset.addTaskSection || "",
+    input.dataset.addTaskSubsection || "",
+    input.dataset.addTaskParent || ""
+  );
   if (defaultTitle) {input.value = defaultTitle.slice(0, TASK_TITLE_MAX_LENGTH);}
 }
 function activateAddTaskRow(row) {

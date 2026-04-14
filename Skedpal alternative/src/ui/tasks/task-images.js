@@ -177,13 +177,34 @@ export async function removeTaskImageAttachment(task, taskImageId, options = {})
   return { updatedTask, removedTaskImageId: taskImageId };
 }
 
-function buildRestoredTaskImageIds(taskSnapshot, currentTask, taskImageId) {
+export async function removeAllTaskImageAttachments(task, options = {}) {
+  if (!task?.id) {
+    return { updatedTask: task || null, removedTaskImageIds: [] };
+  }
+  const removedTaskImageIds = Array.isArray(task.imageIds)
+    ? task.imageIds.filter(Boolean)
+    : [];
+  if (!removedTaskImageIds.length) {
+    return { updatedTask: task, removedTaskImageIds: [] };
+  }
+  const dependencies = resolveTaskImageDependencies(options);
+  const updatedTask = { ...task, imageIds: [] };
+  await dependencies.saveTaskFn(updatedTask);
+  await Promise.all(removedTaskImageIds.map((taskImageId) => dependencies.deleteTaskImageFn(taskImageId)));
+  mergeTaskIntoCache(updatedTask);
+  return { updatedTask, removedTaskImageIds };
+}
+
+function buildRestoredTaskImageIds(taskSnapshot, currentTask, taskImageIds) {
   const snapshotIds = Array.isArray(taskSnapshot?.imageIds)
     ? taskSnapshot.imageIds.filter(Boolean)
     : [];
   const currentIds = Array.isArray(currentTask?.imageIds)
     ? currentTask.imageIds.filter(Boolean)
     : [];
+  const restoredIds = Array.isArray(taskImageIds)
+    ? taskImageIds.filter(Boolean)
+    : [taskImageIds].filter(Boolean);
   const orderedIds = [];
 
   snapshotIds.forEach((id) => {
@@ -196,9 +217,11 @@ function buildRestoredTaskImageIds(taskSnapshot, currentTask, taskImageId) {
       orderedIds.push(id);
     }
   });
-  if (taskImageId && !orderedIds.includes(taskImageId)) {
-    orderedIds.push(taskImageId);
-  }
+  restoredIds.forEach((taskImageId) => {
+    if (!orderedIds.includes(taskImageId)) {
+      orderedIds.push(taskImageId);
+    }
+  });
   return orderedIds;
 }
 
@@ -220,4 +243,27 @@ export async function restoreTaskImageAttachment(taskSnapshot, taskImage, option
   await dependencies.saveTaskFn(updatedTask);
   mergeTaskIntoCache(updatedTask);
   return { updatedTask, restoredTaskImage: taskImage };
+}
+
+export async function restoreTaskImageAttachments(taskSnapshot, taskImages, options = {}) {
+  const restoredTaskImages = Array.isArray(taskImages) ? taskImages.filter((taskImage) => taskImage?.id) : [];
+  if (!taskSnapshot?.id || !restoredTaskImages.length) {
+    return { updatedTask: taskSnapshot || null, restoredTaskImages: [] };
+  }
+  const dependencies = resolveTaskImageDependencies(options);
+  const currentTask = Array.isArray(state.tasksCache)
+    ? state.tasksCache.find((entry) => entry?.id === taskSnapshot.id) || taskSnapshot
+    : taskSnapshot;
+  const updatedTask = {
+    ...currentTask,
+    imageIds: buildRestoredTaskImageIds(
+      taskSnapshot,
+      currentTask,
+      restoredTaskImages.map((taskImage) => taskImage.id)
+    )
+  };
+  await Promise.all(restoredTaskImages.map((taskImage) => dependencies.saveTaskImageFn(taskImage)));
+  await dependencies.saveTaskFn(updatedTask);
+  mergeTaskIntoCache(updatedTask);
+  return { updatedTask, restoredTaskImages };
 }

@@ -3,19 +3,25 @@ import {
   ESC_KEY,
   ONE,
   TASK_IMAGE_DELETED_LABEL,
+  TASK_IMAGE_DELETED_ALL_LABEL,
   TASK_IMAGE_DOWNLOAD_LABEL,
+  TASK_IMAGE_DELETE_ALL_LABEL,
   TASK_IMAGE_DELETE_LABEL,
+  TASK_IMAGE_DELETING_ALL_LABEL,
   TASK_IMAGE_DELETING_LABEL,
   caretLeftIconSvg,
   caretRightIconSvg,
   closeIconSvg,
   downloadIconSvg,
+  removeAllIconSvg,
   removeIconSvg
 } from "../constants.js";
 import { showUndoBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
 import {
+  removeAllTaskImageAttachments,
   removeTaskImageAttachment,
+  restoreTaskImageAttachments,
   restoreTaskImageAttachment,
   sortTaskImages
 } from "./task-images.js";
@@ -28,7 +34,8 @@ const viewerState = {
   taskTitle: "",
   taskImages: [],
   activeIndex: 0,
-  isDeleting: false
+  isDeleting: false,
+  deleteAction: ""
 };
 
 function createViewerIconButton({ testId, label, iconSvg, className = "" }) {
@@ -38,17 +45,14 @@ function createViewerIconButton({ testId, label, iconSvg, className = "" }) {
   button.setAttribute("data-test-skedpal", testId);
   button.setAttribute("aria-label", label);
   button.title = label;
-
   const icon = document.createElement("span");
   icon.className = "task-image-viewer__icon";
   icon.innerHTML = iconSvg || "";
   icon.setAttribute("data-test-skedpal", `${testId}-icon`);
-
   const srLabel = document.createElement("span");
   srLabel.className = "sr-only";
   srLabel.textContent = label;
   srLabel.setAttribute("data-test-skedpal", `${testId}-label`);
-
   button.appendChild(icon);
   button.appendChild(srLabel);
   return { button, srLabel };
@@ -58,23 +62,18 @@ function buildTaskImageViewerHeader() {
   const header = document.createElement("div");
   header.className = "task-image-viewer__header";
   header.setAttribute("data-test-skedpal", "task-image-viewer-header");
-
   const titleWrap = document.createElement("div");
   titleWrap.className = "task-image-viewer__title-wrap";
   titleWrap.setAttribute("data-test-skedpal", "task-image-viewer-title-wrap");
-
   const title = document.createElement("div");
   title.className = "task-image-viewer__title";
   title.setAttribute("data-test-skedpal", "task-image-viewer-title");
-
   const subtitle = document.createElement("div");
   subtitle.className = "task-image-viewer__subtitle";
   subtitle.setAttribute("data-test-skedpal", "task-image-viewer-subtitle");
-
   const actionWrap = document.createElement("div");
   actionWrap.className = "task-image-viewer__actions";
   actionWrap.setAttribute("data-test-skedpal", "task-image-viewer-actions");
-
   const { button: downloadBtn, srLabel: downloadLabel } = createViewerIconButton({
     testId: "task-image-viewer-download",
     label: TASK_IMAGE_DOWNLOAD_LABEL,
@@ -86,37 +85,32 @@ function buildTaskImageViewerHeader() {
     iconSvg: removeIconSvg,
     className: "task-image-viewer__icon-btn--danger"
   });
+  const { button: deleteAllBtn, srLabel: deleteAllLabel } = createViewerIconButton({
+    testId: "task-image-viewer-delete-all",
+    label: TASK_IMAGE_DELETE_ALL_LABEL,
+    iconSvg: removeAllIconSvg,
+    className: "task-image-viewer__icon-btn--danger"
+  });
   const { button: closeBtn } = createViewerIconButton({
     testId: "task-image-viewer-close",
     label: "Close attachment viewer",
     iconSvg: closeIconSvg
   });
-
   titleWrap.appendChild(title);
   titleWrap.appendChild(subtitle);
   actionWrap.appendChild(downloadBtn);
   actionWrap.appendChild(deleteBtn);
+  actionWrap.appendChild(deleteAllBtn);
   actionWrap.appendChild(closeBtn);
   header.appendChild(titleWrap);
   header.appendChild(actionWrap);
-
-  return {
-    header,
-    title,
-    subtitle,
-    downloadBtn,
-    downloadLabel,
-    deleteBtn,
-    deleteLabel,
-    closeBtn
-  };
+  return { header, title, subtitle, downloadBtn, downloadLabel, deleteBtn, deleteLabel, deleteAllBtn, deleteAllLabel, closeBtn };
 }
 
 function buildTaskImageViewerStage() {
   const stage = document.createElement("div");
   stage.className = "task-image-viewer__stage";
   stage.setAttribute("data-test-skedpal", "task-image-viewer-stage");
-
   const { button: prevBtn } = createViewerIconButton({
     testId: "task-image-viewer-prev",
     label: "Previous attachment",
@@ -129,19 +123,15 @@ function buildTaskImageViewerStage() {
     iconSvg: caretRightIconSvg,
     className: "task-image-viewer__nav-btn task-image-viewer__nav-btn--next"
   });
-
   const canvas = document.createElement("div");
   canvas.className = "task-image-viewer__canvas";
   canvas.setAttribute("data-test-skedpal", "task-image-viewer-canvas");
-
   const imageWrap = document.createElement("div");
   imageWrap.className = "task-image-viewer__image-wrap";
   imageWrap.setAttribute("data-test-skedpal", "task-image-viewer-image-wrap");
-
   const image = document.createElement("img");
   image.className = "task-image-viewer__image";
   image.setAttribute("data-test-skedpal", "task-image-viewer-image");
-
   imageWrap.appendChild(image);
   canvas.appendChild(imageWrap);
   stage.appendChild(prevBtn);
@@ -155,11 +145,9 @@ function buildTaskImageViewerFilmstrip() {
   const filmstrip = document.createElement("div");
   filmstrip.className = "task-image-viewer__filmstrip";
   filmstrip.setAttribute("data-test-skedpal", "task-image-viewer-filmstrip");
-
   const thumbs = document.createElement("div");
   thumbs.className = "task-image-viewer__thumbs";
   thumbs.setAttribute("data-test-skedpal", "task-image-viewer-thumbs");
-
   filmstrip.appendChild(thumbs);
   return { filmstrip, thumbs };
 }
@@ -185,20 +173,12 @@ function buildTaskImageViewerDom() {
   document.body?.appendChild(overlay);
 
   return {
-    overlay,
-    panel,
-    title: headerRefs.title,
-    subtitle: headerRefs.subtitle,
-    downloadBtn: headerRefs.downloadBtn,
-    downloadLabel: headerRefs.downloadLabel,
-    deleteBtn: headerRefs.deleteBtn,
-    deleteLabel: headerRefs.deleteLabel,
-    closeBtn: headerRefs.closeBtn,
-    prevBtn: stageRefs.prevBtn,
-    nextBtn: stageRefs.nextBtn,
-    imageWrap: stageRefs.imageWrap,
-    image: stageRefs.image,
-    filmstrip: filmstripRefs.filmstrip,
+    overlay, panel, title: headerRefs.title, subtitle: headerRefs.subtitle,
+    downloadBtn: headerRefs.downloadBtn, downloadLabel: headerRefs.downloadLabel,
+    deleteBtn: headerRefs.deleteBtn, deleteLabel: headerRefs.deleteLabel,
+    deleteAllBtn: headerRefs.deleteAllBtn, deleteAllLabel: headerRefs.deleteAllLabel,
+    closeBtn: headerRefs.closeBtn, prevBtn: stageRefs.prevBtn, nextBtn: stageRefs.nextBtn,
+    imageWrap: stageRefs.imageWrap, image: stageRefs.image, filmstrip: filmstripRefs.filmstrip,
     thumbs: filmstripRefs.thumbs
   };
 }
@@ -226,6 +206,11 @@ function ensureTaskImageViewerDom() {
   viewerState.refs.deleteBtn.addEventListener("click", handleTaskImageViewerDeleteClick);
   viewerState.cleanupFns.push(() =>
     viewerState.refs?.deleteBtn?.removeEventListener("click", handleTaskImageViewerDeleteClick)
+  );
+
+  viewerState.refs.deleteAllBtn.addEventListener("click", handleTaskImageViewerDeleteAllClick);
+  viewerState.cleanupFns.push(() =>
+    viewerState.refs?.deleteAllBtn?.removeEventListener("click", handleTaskImageViewerDeleteAllClick)
   );
 
   viewerState.refs.prevBtn.addEventListener("click", handleTaskImageViewerPrevClick);
@@ -321,38 +306,47 @@ function renderTaskImageViewerThumbnails() {
   });
 }
 
+function getTaskImageViewerButtonState(current) {
+  const isDeleting = viewerState.isDeleting;
+  return {
+    disableNav: viewerState.taskImages.length <= 1 || isDeleting,
+    disableDownload: !current?.dataUrl || isDeleting,
+    disableDelete: !current || isDeleting,
+    disableDeleteAll: !viewerState.taskImages.length || isDeleting
+  };
+}
+
+function syncTaskImageViewerButton(button, labelRef, disabled, label) {
+  button.disabled = disabled;
+  button.classList.toggle("task-image-viewer__icon-btn--disabled", disabled);
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  if (labelRef) {labelRef.textContent = label;}
+}
+
 function syncTaskImageViewerButtons() {
   const refs = viewerState.refs;
   if (!refs) {return;}
   const current = getActiveTaskImage();
-  const hasMultiple = viewerState.taskImages.length > 1;
-  const hasCurrent = Boolean(current);
-  const disableNav = !hasMultiple || viewerState.isDeleting;
-  const disableDelete = !hasCurrent || viewerState.isDeleting;
-  const disableDownload = !current?.dataUrl || viewerState.isDeleting;
-
+  const { disableNav, disableDownload, disableDelete, disableDeleteAll } =
+    getTaskImageViewerButtonState(current);
   refs.prevBtn.disabled = disableNav;
   refs.nextBtn.disabled = disableNav;
-  refs.downloadBtn.disabled = disableDownload;
-  refs.deleteBtn.disabled = disableDelete;
-
   refs.prevBtn.classList.toggle("task-image-viewer__icon-btn--disabled", disableNav);
   refs.nextBtn.classList.toggle("task-image-viewer__icon-btn--disabled", disableNav);
-  refs.downloadBtn.classList.toggle("task-image-viewer__icon-btn--disabled", disableDownload);
-  refs.deleteBtn.classList.toggle("task-image-viewer__icon-btn--disabled", disableDelete);
-
-  refs.downloadBtn.title = TASK_IMAGE_DOWNLOAD_LABEL;
-  refs.downloadBtn.setAttribute("aria-label", TASK_IMAGE_DOWNLOAD_LABEL);
-  if (refs.downloadLabel) {
-    refs.downloadLabel.textContent = TASK_IMAGE_DOWNLOAD_LABEL;
-  }
-
-  const deleteLabel = viewerState.isDeleting ? TASK_IMAGE_DELETING_LABEL : TASK_IMAGE_DELETE_LABEL;
-  refs.deleteBtn.title = deleteLabel;
-  refs.deleteBtn.setAttribute("aria-label", deleteLabel);
-  if (refs.deleteLabel) {
-    refs.deleteLabel.textContent = deleteLabel;
-  }
+  syncTaskImageViewerButton(refs.downloadBtn, refs.downloadLabel, disableDownload, TASK_IMAGE_DOWNLOAD_LABEL);
+  syncTaskImageViewerButton(
+    refs.deleteBtn,
+    refs.deleteLabel,
+    disableDelete,
+    viewerState.deleteAction === "single" ? TASK_IMAGE_DELETING_LABEL : TASK_IMAGE_DELETE_LABEL
+  );
+  syncTaskImageViewerButton(
+    refs.deleteAllBtn,
+    refs.deleteAllLabel,
+    disableDeleteAll,
+    viewerState.deleteAction === "all" ? TASK_IMAGE_DELETING_ALL_LABEL : TASK_IMAGE_DELETE_ALL_LABEL
+  );
 }
 
 function renderTaskImageViewer() {
@@ -408,6 +402,7 @@ export function closeTaskImageViewer() {
   viewerState.taskImages = [];
   viewerState.activeIndex = 0;
   viewerState.isDeleting = false;
+  viewerState.deleteAction = "";
   document.body?.classList?.remove("modal-open");
   detachTaskImageViewerKeydown();
 }
@@ -501,7 +496,7 @@ function showTaskImageDeleteUndo(taskSnapshot, taskImage) {
     const restore = await restoreTaskImageAttachment(taskSnapshot, taskImage);
     dispatchTaskImageViewerTaskUpdate();
     /* c8 ignore next 5 */
-    if (viewerState.taskId === taskSnapshot.id) {
+  if (viewerState.taskId === taskSnapshot.id) {
       await syncTaskImageViewerStateFromStorage({
         preferredTaskImageId: restore?.restoredTaskImage?.id || taskImage.id
       });
@@ -509,10 +504,20 @@ function showTaskImageDeleteUndo(taskSnapshot, taskImage) {
   });
 }
 
+function showTaskImagesDeleteUndo(taskSnapshot, taskImages) {
+  const restoredTaskImages = Array.isArray(taskImages) ? taskImages.filter((taskImage) => taskImage?.id) : [];
+  if (!taskSnapshot?.id || !restoredTaskImages.length) {return;}
+  showUndoBanner(TASK_IMAGE_DELETED_ALL_LABEL, async () => {
+    await restoreTaskImageAttachments(taskSnapshot, restoredTaskImages);
+    dispatchTaskImageViewerTaskUpdate();
+  });
+}
+
 async function handleTaskImageViewerDeleteClick() {
   const current = getActiveTaskImage();
   if (!current?.id || viewerState.isDeleting) {return;}
   viewerState.isDeleting = true;
+  viewerState.deleteAction = "single";
   renderTaskImageViewer();
   try {
     const task =
@@ -535,6 +540,33 @@ async function handleTaskImageViewerDeleteClick() {
     console.error("Failed to delete task attachment.", error);
   } finally {
     viewerState.isDeleting = false;
+    viewerState.deleteAction = "";
+    if (viewerState.refs && !viewerState.refs.overlay.classList.contains("hidden")) {
+      renderTaskImageViewer();
+    }
+  }
+}
+
+async function handleTaskImageViewerDeleteAllClick() {
+  if (!viewerState.taskImages.length || viewerState.isDeleting) {return;}
+  viewerState.isDeleting = true;
+  viewerState.deleteAction = "all";
+  renderTaskImageViewer();
+  try {
+    const task =
+      state.tasksCache.find((entry) => entry?.id === viewerState.taskId) || buildViewerFallbackTask();
+    const taskSnapshot = JSON.parse(JSON.stringify(task));
+    const taskImageSnapshots = viewerState.taskImages.map((taskImage) => JSON.parse(JSON.stringify(taskImage)));
+    const result = await removeAllTaskImageAttachments(task);
+    viewerState.taskTitle = result?.updatedTask?.title || viewerState.taskTitle;
+    closeTaskImageViewer();
+    dispatchTaskImageViewerTaskUpdate();
+    showTaskImagesDeleteUndo(taskSnapshot, taskImageSnapshots);
+  } catch (error) {
+    console.error("Failed to delete all task attachments.", error);
+  } finally {
+    viewerState.isDeleting = false;
+    viewerState.deleteAction = "";
     if (viewerState.refs && !viewerState.refs.overlay.classList.contains("hidden")) {
       renderTaskImageViewer();
     }
@@ -589,6 +621,7 @@ export async function openTaskImageViewer(taskId) {
   viewerState.taskImages = taskImages;
   viewerState.activeIndex = 0;
   viewerState.isDeleting = false;
+  viewerState.deleteAction = "";
   renderTaskImageViewer();
   refs.overlay.classList.remove("hidden");
   refs.overlay.classList.add("flex");
@@ -609,4 +642,5 @@ export function cleanupTaskImageViewer() {
   viewerState.taskImages = [];
   viewerState.activeIndex = 0;
   viewerState.isDeleting = false;
+  viewerState.deleteAction = "";
 }

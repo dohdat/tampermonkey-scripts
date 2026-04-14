@@ -120,6 +120,7 @@ export const duplicateIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" wid
 export const reminderIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5.5 8.5a4.5 4.5 0 0 1 9 0v3.2l1.3 2.1a1 1 0 0 1-.85 1.5H5.05a1 1 0 0 1-.85-1.5l1.3-2.1V8.5Z"></path><path d="M8 16.5a2 2 0 0 0 4 0" stroke-linecap="round"></path></svg>`;
 export const calendarIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="14" height="13" rx="2"></rect><path d="M6.5 2.5v3M13.5 2.5v3M3 8h14"></path></svg>`;
 export const removeIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h12"></path><path d="M8 6v9m4-9v9"></path><path d="M7 6V4.5A1.5 1.5 0 0 1 8.5 3h3A1.5 1.5 0 0 1 13 4.5V6"></path><path d="M5 6v9.5A1.5 1.5 0 0 0 6.5 17h7A1.5 1.5 0 0 0 15 15.5V6"></path></svg>`;
+export const removeAllIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h8"></path><path d="M8.5 6V4.7A1.2 1.2 0 0 1 9.7 3.5h.6a1.2 1.2 0 0 1 1.2 1.2V6"></path><path d="M6.7 6v7.6a1.2 1.2 0 0 0 1.2 1.2h4.2a1.2 1.2 0 0 0 1.2-1.2V6"></path><path d="M9.2 8.2v4.4M10.8 8.2v4.4"></path><path d="M3 8.2h2.2M4.1 7.1v2.2"></path><path d="M2.9 12.4h2.4"></path></svg>`;
 export const pinIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 3.5h8v3.2l-2 1.3v3.2l2 1.3V16l-4-2-4 2v-3.5l2-1.3V8l-2-1.3V3.5Z"></path><path d="M10 14v3.5" stroke-linecap="round"></path></svg>`;
 export const favoriteIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path d="m10 2.5 2.1 4.25 4.65.68-3.37 3.28.79 4.61L10 13.8 5.83 15.3l.79-4.61L3.25 7.43l4.65-.68Z"/></svg>`;
 export const zoomInIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 4h2m0 0v2m0-2V2m0 2h2m1 5a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-2.5 3.5L17 17"></path></svg>`;
@@ -162,6 +163,9 @@ export const TASK_IMAGE_DOWNLOAD_LABEL = "Download attachment";
 export const TASK_IMAGE_DELETE_LABEL = "Delete attachment";
 export const TASK_IMAGE_DELETING_LABEL = "Deleting attachment...";
 export const TASK_IMAGE_DELETED_LABEL = "Attachment deleted.";
+export const TASK_IMAGE_DELETE_ALL_LABEL = "Delete all attachments";
+export const TASK_IMAGE_DELETING_ALL_LABEL = "Deleting attachments...";
+export const TASK_IMAGE_DELETED_ALL_LABEL = "Attachments deleted.";
 
 export const TASK_ZONE_CLASS = "task-drop-zone";
 export const TASK_PLACEHOLDER_CLASS = "task-drop-placeholder";

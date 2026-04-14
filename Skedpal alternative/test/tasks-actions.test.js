@@ -36,6 +36,7 @@ describe("task form helpers", () => {
 
     const values = buildSubtaskFormValues(parentTask);
 
+    assert.strictEqual(values.title, "");
     assert.strictEqual(values.link, "");
     assert.strictEqual(values.streakEnabled, false);
   });

@@ -45,7 +45,7 @@ export function buildSubtaskFormValues(task) {
   return {
     id: "",
     parentId: task.id,
-    title: task.title || "",
+    title: "",
     link: "",
     durationMin: task.durationMin || DEFAULT_TASK_DURATION_MIN,
     minBlockMin: task.minBlockMin || task.durationMin || DEFAULT_TASK_MIN_BLOCK_MIN,

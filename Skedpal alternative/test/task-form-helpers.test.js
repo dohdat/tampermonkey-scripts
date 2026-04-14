@@ -87,7 +87,7 @@ describe("task form helpers", () => {
     assert.ok(templateValues.durationMin);
     assert.strictEqual(templateValues.streakEnabled, false);
 
-    const subtaskValues = buildSubtaskFormValues({ id: "task-1", title: "" });
+    const subtaskValues = buildSubtaskFormValues({ id: "task-1", title: "Parent title" });
     assert.strictEqual(subtaskValues.title, "");
     assert.ok(subtaskValues.minBlockMin);
     assert.strictEqual(subtaskValues.streakEnabled, false);

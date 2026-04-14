@@ -120,6 +120,7 @@ describe("task card", () => {
     const duration = findByTestAttr(card, "task-duration");
     const titleCluster = findByTestAttr(card, "task-title-cluster");
     const actionsWrap = findByTestAttr(card, "task-actions-wrap");
+    const titleActions = findByTestAttr(card, "task-title-actions");
     const titleWrap = findByTestAttr(card, "task-title-wrap");
     assert.strictEqual(duration.textContent, "30m");
     assert.strictEqual(actionsWrap.style.flexWrap, undefined);
@@ -127,6 +128,7 @@ describe("task card", () => {
     assert.strictEqual(card.children[0].children[0], titleCluster);
     assert.strictEqual(titleCluster.children[0], titleWrap);
     assert.strictEqual(titleCluster.children[1], duration);
+    assert.strictEqual(titleCluster.children[2], titleActions);
     assert.strictEqual(card.children[0].children[1], actionsWrap);
   });
 

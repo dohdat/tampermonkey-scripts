@@ -250,9 +250,6 @@ function buildDetailsToggleButton(taskId, detailsOpen) {
 }
 
 function buildTaskTitleActions(task, detailsOpen) {
-  const actionsWrap = document.createElement("div");
-  actionsWrap.className = "task-actions-wrap relative";
-  actionsWrap.setAttribute("data-test-skedpal", "task-actions-wrap");
   const titleActions = document.createElement("div");
   titleActions.className = "title-actions task-title-actions";
   titleActions.setAttribute("data-test-skedpal", "task-title-actions");
@@ -266,7 +263,16 @@ function buildTaskTitleActions(task, detailsOpen) {
   menuWrap.appendChild(menu);
   titleActions.appendChild(menuWrap);
   titleActions.appendChild(detailsToggleBtn);
-  actionsWrap.appendChild(titleActions);
+  return titleActions;
+}
+
+function buildTaskSummaryWrap(summaryRow) {
+  const actionsWrap = document.createElement("div");
+  actionsWrap.className = "task-actions-wrap relative";
+  actionsWrap.setAttribute("data-test-skedpal", "task-actions-wrap");
+  if (summaryRow) {
+    actionsWrap.appendChild(summaryRow);
+  }
   return actionsWrap;
 }
 
@@ -296,22 +302,22 @@ function buildTaskHeader(task, options) {
   const titleCluster = document.createElement("div");
   titleCluster.className = "task-title-cluster";
   titleCluster.setAttribute("data-test-skedpal", "task-title-cluster");
-  const actionsWrap = buildTaskTitleActions(task, detailsOpen);
+  const titleActions = buildTaskTitleActions(task, detailsOpen);
+  let summaryRow = null;
   if (!options.hideSummaryRow) {
-    const summaryRow = buildTaskSummaryRow(task, {
+    summaryRow = buildTaskSummaryRow(task, {
       showOutOfRangeIcon: options.showOutOfRangeIcon,
       showUnscheduledIcon: options.showUnscheduledIcon,
       showFutureStartIcon: options.showFutureStartIcon
     });
-    if (summaryRow) {
-      actionsWrap.appendChild(summaryRow);
-    }
   }
+  const actionsWrap = buildTaskSummaryWrap(summaryRow);
   titleCluster.appendChild(titleWrap);
   titleCluster.appendChild(durationPill);
   if (streakBadge) {
     titleCluster.appendChild(streakBadge);
   }
+  titleCluster.appendChild(titleActions);
   header.appendChild(titleCluster);
   header.appendChild(actionsWrap);
   return header;

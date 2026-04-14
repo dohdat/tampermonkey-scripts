@@ -145,7 +145,8 @@ export function openSectionForm() {
     sectionFormRow.classList.remove("hidden");
   }
   if (sectionFormToggle) {
-    sectionFormToggle.textContent = "Hide section form";
+    sectionFormToggle.title = "Hide section form";
+    sectionFormToggle.setAttribute("aria-label", "Hide section form");
   }
   sectionInput?.focus();
 }
@@ -155,7 +156,8 @@ export function closeSectionForm() {
     sectionFormRow.classList.add("hidden");
   }
   if (sectionFormToggle) {
-    sectionFormToggle.textContent = "Add section";
+    sectionFormToggle.title = "Add a new section";
+    sectionFormToggle.setAttribute("aria-label", "Add a new section");
   }
   if (sectionInput) {
     sectionInput.value = "";

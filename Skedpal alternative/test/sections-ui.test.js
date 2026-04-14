@@ -350,11 +350,13 @@ describe("sections ui", () => {
 
     sectionsModule.openSectionForm();
     assert.strictEqual(formRow.classList.contains("hidden"), false);
-    assert.strictEqual(toggle.textContent, "Hide section form");
+    assert.strictEqual(toggle.title, "Hide section form");
+    assert.strictEqual(toggle.attributes["aria-label"], "Hide section form");
 
     sectionsModule.closeSectionForm();
     assert.strictEqual(formRow.classList.contains("hidden"), true);
-    assert.strictEqual(toggle.textContent, "Add section");
+    assert.strictEqual(toggle.title, "Add a new section");
+    assert.strictEqual(toggle.attributes["aria-label"], "Add a new section");
     assert.strictEqual(input.value, "");
   });
 

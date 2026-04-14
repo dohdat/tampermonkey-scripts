@@ -4,6 +4,9 @@
   "version": "1.0.0",
   "description": "Capture Slack sync requests and copy ready-to-paste variables for external-script.js.",
   "permissions": [
+    "activeTab",
+    "debugger",
+    "scripting",
     "storage",
     "webRequest",
     "cookies"

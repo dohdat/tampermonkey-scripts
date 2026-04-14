@@ -131,6 +131,8 @@ export const themeVars = {
   "--color-priority-5": themeColors.orange500,
   "--color-red-400": themeColors.red400,
   "--color-red-400-rgb": "248, 113, 113",
+  "--color-red-600": themeColors.red600,
+  "--color-red-600-rgb": "220, 38, 39",
   "--color-cyan-400": themeColors.cyan400,
   "--color-cyan-400-rgb": "34, 211, 238",
   "--color-purple-500": themeColors.purple500,

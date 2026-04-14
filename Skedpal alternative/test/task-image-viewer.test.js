@@ -985,6 +985,9 @@ describe("task image viewer", () => {
     assert.ok(downloadBtn);
     assert.ok(deleteBtn);
     assert.ok(deleteAllBtn);
+    assert.ok(deleteBtn.className.includes("task-image-viewer__custom-btn--danger"));
+    assert.ok(deleteAllBtn.className.includes("task-image-viewer__custom-btn--danger"));
+    assert.ok(!downloadBtn.className.includes("task-image-viewer__custom-btn--danger"));
     assert.ok(downloadIcon);
     assert.ok(deleteIcon);
     assert.ok(deleteAllIcon);

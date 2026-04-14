@@ -5,7 +5,7 @@ Manual, deterministic task scheduler that mirrors SkedPal rules and writes to Go
 ### Features
 - Tasks stay flexible until scheduled; carry duration (15m increments), deadline, priority, allowed TimeMaps.
 - TimeMaps define per-day availability blocks (each day can have its own start/end); scheduler only places tasks within these blocks.
-- Scheduler horizon defaults to 14 days; tasks beyond the horizon are ignored.
+- Scheduler horizon defaults to 14 days; tasks that cannot start within the horizon are ignored, while active tasks can still be placed inside the horizon even if their deadline is later.
 - Runs on demand: deletes previously scheduled task events, pulls FreeBusy, and fills the earliest valid free blocks (deadline asc, priority desc).
 - IndexedDB persistence (tasks, timemaps, settings); dark-mode UI with Tasks, TimeMaps, Schedule pages.
 - Tailwind styling compiled locally to `styles/tailwind.css` (no CDN at runtime).
@@ -26,7 +26,7 @@ Manual, deterministic task scheduler that mirrors SkedPal rules and writes to Go
 - **Tasks tab:** Add tasks with duration (15m multiples), priority, deadline, and allowed TimeMaps.
 - **Schedule tab:** Adjust horizon if needed, then click **Reschedule Now**.
   - Flow: delete prior `source=personal-skedpal` events -> call FreeBusy -> schedule -> create events with `extendedProperties.private.source = personal-skedpal`.
-- Tasks with deadlines outside the horizon are marked ignored; others that cannot fit remain unscheduled.
+- Tasks that stay outside the horizon are marked ignored; active tasks with later deadlines can still be scheduled into the current horizon, and tasks that cannot fit remain unscheduled.
 
 ### Notes
 - No background automation; scheduling only happens on button press.

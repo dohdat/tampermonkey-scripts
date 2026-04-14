@@ -1061,6 +1061,38 @@ describe("scheduler", () => {
     assert.ok(result.ignored.includes("ended-repeat"));
   });
 
+  it("schedules active tasks with deadlines beyond the horizon", () => {
+    const now = nextWeekday(new Date(2026, 3, 14), 2);
+    const timeMaps = [
+      { id: "tm-1", rules: [{ day: now.getDay(), startTime: "18:00", endTime: "22:00" }] }
+    ];
+    const tasks = [
+      {
+        id: "starts-today",
+        title: "Starts today",
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: ["tm-1"],
+        startFrom: shiftDate(now, 0, 0, 0),
+        deadline: shiftDate(now, 28, 23, 59)
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 14,
+      now
+    });
+
+    assert.strictEqual(result.ignored.includes("starts-today"), false);
+    assert.strictEqual(result.unscheduled.includes("starts-today"), false);
+    assert.strictEqual(result.scheduled.length, 1);
+    assert.strictEqual(result.scheduled[0].taskId, "starts-today");
+    assert.strictEqual(toLocalDateKey(result.scheduled[0].start), toLocalDateKey(now));
+  });
+
   it("normalizes duration/min block and uses full window", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 2);
     const timeMaps = [

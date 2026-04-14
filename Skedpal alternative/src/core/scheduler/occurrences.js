@@ -27,6 +27,9 @@ function buildNonRepeatOccurrences(task, now, horizonEnd) {
   if (!task.deadline || Number.isNaN(task.deadline)) {
     return [horizonEnd];
   }
+  if (task.deadline > horizonEnd && task.startFrom <= horizonEnd) {
+    return [horizonEnd];
+  }
   return [];
 }
 

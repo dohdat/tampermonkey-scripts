@@ -186,7 +186,6 @@ export const TASK_IMAGE_DELETED_LABEL = "Attachment deleted.";
 export const TASK_IMAGE_DELETE_ALL_LABEL = "Delete all attachments";
 export const TASK_IMAGE_DELETING_ALL_LABEL = "Deleting attachments...";
 export const TASK_IMAGE_DELETED_ALL_LABEL = "Attachments deleted.";
-
 export const TASK_ZONE_CLASS = "task-drop-zone";
 export const TASK_PLACEHOLDER_CLASS = "task-drop-placeholder";
 export const TASK_SORT_GROUP = "tasks-board";

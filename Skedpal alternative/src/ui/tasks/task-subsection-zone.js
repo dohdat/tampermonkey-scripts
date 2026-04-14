@@ -1,7 +1,7 @@
 import { TASK_ZONE_CLASS, plusIconSvg } from "../constants.js";
 import { buildIconButton } from "../icon-button.js";
 import { sortTasksByOrder } from "../utils.js";
-import { renderTaskCards } from "./task-cards-render.js";
+import { getFutureTaskSeparatorIndex, renderTaskCards } from "./task-cards-render.js";
 import { registerTaskVirtualizer, shouldVirtualizeTaskList } from "./task-virtualization.js";
 import { buildAddTaskRow } from "./task-add-row.js";
 
@@ -38,6 +38,67 @@ export function buildChildSubsectionInput(sub, sectionId, isNoSection) {
   return childSubsectionInputWrap;
 }
 
+function buildSubsectionAddTaskRow(showAddTaskRow, isNoSection, sectionId, subsectionId) {
+  if (!showAddTaskRow) {return null;}
+  return buildAddTaskRow({
+    sectionId: isNoSection ? "" : sectionId,
+    subsectionId
+  });
+}
+
+function shouldUseSubsectionVirtualization({
+  enableVirtualization,
+  isCollapsed,
+  taskCount,
+  shouldShowFutureStartSeparator
+}) {
+  return (
+    enableVirtualization &&
+    !isCollapsed &&
+    shouldVirtualizeTaskList(taskCount) &&
+    !shouldShowFutureStartSeparator
+  );
+}
+
+function renderSubsectionTaskList(subZoneList, subTasks, context, options) {
+  const { enableVirtualization, isCollapsed, renderToken, shouldCancel } = options;
+  const shouldShowFutureStartSeparator = getFutureTaskSeparatorIndex(subTasks) > 0;
+  if (shouldUseSubsectionVirtualization({
+    enableVirtualization,
+    isCollapsed,
+    taskCount: subTasks.length,
+    shouldShowFutureStartSeparator
+  })) {
+    registerTaskVirtualizer({ listEl: subZoneList, tasks: subTasks, context });
+    return shouldShowFutureStartSeparator;
+  }
+  renderTaskCards(subZoneList, subTasks, context, {
+    renderToken,
+    batchSize: 30,
+    shouldCancel,
+    showFutureStartSeparator: shouldShowFutureStartSeparator
+  });
+  return shouldShowFutureStartSeparator;
+}
+
+function findFutureSeparatorNode(container) {
+  return Array.from(container.children || []).find(
+    (child) =>
+      child?.getAttribute?.("data-test-skedpal") === "task-future-start-separator" ||
+      child?.dataset?.testSkedpal === "task-future-start-separator"
+  ) || null;
+}
+
+function placeSubsectionAddTaskRow(subZone, subZoneList, addTaskRow) {
+  if (!addTaskRow) {return;}
+  const separatorNode = findFutureSeparatorNode(subZoneList);
+  if (separatorNode) {
+    subZoneList.insertBefore(addTaskRow, separatorNode);
+    return;
+  }
+  subZone.appendChild(addTaskRow);
+}
+
 export function buildSubsectionZone(
   sub,
   sectionId,
@@ -49,6 +110,7 @@ export function buildSubsectionZone(
   options = {}
 ) {
   const { enableVirtualization, isCollapsed, shouldCancel, showAddTaskRow } = options;
+  const addTaskRow = buildSubsectionAddTaskRow(showAddTaskRow, isNoSection, sectionId, sub.id);
   const subZone = document.createElement("div");
   subZone.className =
     "rounded-lg border-dashed border-slate-700 bg-slate-900/40 px-2 py-2 space-y-2";
@@ -60,27 +122,13 @@ export function buildSubsectionZone(
   subZoneList.classList.add(TASK_ZONE_CLASS);
   subZoneList.setAttribute("data-test-skedpal", "subsection-task-zone");
   const subTasks = sortTasksByOrder(sectionTasks.filter((t) => t.subsection === sub.id));
-  if (
-    enableVirtualization &&
-    !isCollapsed &&
-    shouldVirtualizeTaskList(subTasks.length)
-  ) {
-    registerTaskVirtualizer({ listEl: subZoneList, tasks: subTasks, context });
-  } else {
-    renderTaskCards(subZoneList, subTasks, context, {
-      renderToken,
-      batchSize: 30,
-      shouldCancel
-    });
-  }
+  renderSubsectionTaskList(subZoneList, subTasks, context, {
+    enableVirtualization,
+    isCollapsed,
+    renderToken,
+    shouldCancel
+  });
   subZone.appendChild(subZoneList);
-  if (showAddTaskRow) {
-    subZone.appendChild(
-      buildAddTaskRow({
-        sectionId: isNoSection ? "" : sectionId,
-        subsectionId: sub.id
-      })
-    );
-  }
+  placeSubsectionAddTaskRow(subZone, subZoneList, addTaskRow);
   return subZone;
 }

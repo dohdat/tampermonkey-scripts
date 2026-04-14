@@ -1,0 +1,191 @@
+import assert from "assert";
+import { beforeEach, describe, it } from "mocha";
+
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = tagName.toUpperCase();
+    this.children = [];
+    this.dataset = {};
+    this.attributes = {};
+    this.className = "";
+    this.textContent = "";
+    this.innerHTML = "";
+    this.style = {};
+    this._classSet = new Set();
+    this.classList = {
+      add: (...names) => names.forEach((name) => this._classSet.add(name)),
+      remove: (...names) => names.forEach((name) => this._classSet.delete(name)),
+      contains: (name) => this._classSet.has(name)
+    };
+  }
+
+  appendChild(child) {
+    if (child?.tagName === "FRAGMENT") {
+      (child.children || []).forEach((nested) => this.appendChild(nested));
+      return child;
+    }
+    this.children.push(child);
+    return child;
+  }
+
+  insertBefore(child, referenceNode) {
+    const index = this.children.indexOf(referenceNode);
+    if (index === -1) {
+      return this.appendChild(child);
+    }
+    this.children.splice(index, 0, child);
+    return child;
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = value;
+    if (name.startsWith("data-")) {
+      const key = name
+        .slice(5)
+        .replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+      this.dataset[key] = value;
+    }
+  }
+
+  getAttribute(name) {
+    return this.attributes[name];
+  }
+}
+
+function installDomStubs() {
+  global.document = {
+    createElement: (tag) => new FakeElement(tag),
+    createDocumentFragment: () => new FakeElement("fragment"),
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    getElementById: () => null
+  };
+  if (typeof global.requestAnimationFrame !== "function") {
+    global.requestAnimationFrame = (callback) => callback();
+  }
+}
+
+installDomStubs();
+
+const { buildSubsectionZone } = await import("../src/ui/tasks/task-subsection-zone.js");
+
+function buildContext(tasks) {
+  return {
+    tasks,
+    timeMapById: new Map(),
+    collapsedTasks: new Set(),
+    expandedTaskDetails: new Set(),
+    computeTotalDuration: () => 0,
+    getTaskDepthById: () => 0,
+    getSectionName: () => "",
+    getSubsectionName: () => ""
+  };
+}
+
+describe("task subsection zone", () => {
+  beforeEach(() => {
+    installDomStubs();
+  });
+
+  it("renders the quick add row after the task list when no separator is present", () => {
+    const tasks = [
+      {
+        id: "task-1",
+        title: "Task",
+        subsection: "sub-1",
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: []
+      }
+    ];
+
+    const zone = buildSubsectionZone(
+      { id: "sub-1", name: "Subsection" },
+      "section-1",
+      false,
+      tasks,
+      buildContext(tasks),
+      false,
+      1,
+      {
+        enableVirtualization: false,
+        isCollapsed: false,
+        shouldCancel: null,
+        showAddTaskRow: true
+      }
+    );
+
+    assert.strictEqual(zone.children[0].attributes["data-test-skedpal"], "subsection-task-zone");
+    assert.strictEqual(zone.children[1].attributes["data-test-skedpal"], "task-add-row");
+  });
+
+  it("renders the quick add row above the future separator inside the list", () => {
+    const OriginalDate = global.Date;
+    const fixedNow = new OriginalDate("2026-04-14T12:00:00.000Z");
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const tasks = [
+        {
+          id: "task-1",
+          title: "Today task",
+          order: 1,
+          subsection: "sub-1",
+          startFrom: "2026-04-14T00:00:00.000Z",
+          durationMin: 30,
+          minBlockMin: 15,
+          timeMapIds: []
+        },
+        {
+          id: "task-2",
+          title: "Future task",
+          order: 2,
+          subsection: "sub-1",
+          startFrom: "2026-04-28T00:00:00.000Z",
+          durationMin: 30,
+          minBlockMin: 15,
+          timeMapIds: []
+        }
+      ];
+
+      const zone = buildSubsectionZone(
+        { id: "sub-1", name: "Subsection" },
+        "section-1",
+        false,
+        tasks,
+        buildContext(tasks),
+        false,
+        1,
+        {
+          enableVirtualization: false,
+          isCollapsed: false,
+          shouldCancel: null,
+          showAddTaskRow: true
+        }
+      );
+
+      assert.strictEqual(zone.children.length, 1);
+      assert.strictEqual(zone.children[0].attributes["data-test-skedpal"], "subsection-task-zone");
+      assert.strictEqual(zone.children[0].children[0].dataset.taskId, "task-1");
+      assert.strictEqual(zone.children[0].children[1].attributes["data-test-skedpal"], "task-add-row");
+      assert.strictEqual(
+        zone.children[0].children[2].attributes["data-test-skedpal"],
+        "task-future-start-separator"
+      );
+      assert.strictEqual(zone.children[0].children[3].dataset.taskId, "task-2");
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+});

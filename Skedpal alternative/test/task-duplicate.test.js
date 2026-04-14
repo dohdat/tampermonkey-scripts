@@ -11,7 +11,7 @@ global.crypto = {
   })()
 };
 
-const { buildDuplicateTasks } = await import("../src/ui/tasks/task-duplicate.js");
+const { buildDuplicateTasks, saveDuplicatedTaskTree } = await import("../src/ui/tasks/task-duplicate.js");
 const { getTaskAndDescendants } = await import("../src/ui/utils.js");
 
 function resetUuidCounter() {
@@ -106,5 +106,71 @@ describe("task duplication", () => {
     assert.strictEqual(dupLoose.subtaskParentId, dupRoot.id);
     assert.strictEqual(dupLoose.section, "");
     assert.strictEqual(dupLoose.subsection, "");
+  });
+
+  it("auto sorts the duplicate subsection before reloading tasks", async () => {
+    const tasks = [
+      {
+        id: "task-1",
+        title: "Original",
+        section: "s1",
+        subsection: "sub1",
+        order: 1,
+        priority: 3,
+        completed: false
+      }
+    ];
+    const saved = [];
+    const calls = [];
+
+    const duplicates = await saveDuplicatedTaskTree("task-1", tasks, {
+      saveTask: async (task) => {
+        saved.push(task);
+      },
+      maybeAutoSortSubsectionOnAdd: async (sectionId, subsectionId) => {
+        calls.push(`sort:${sectionId}:${subsectionId}`);
+      },
+      loadTasks: async () => {
+        calls.push("load");
+      }
+    });
+
+    assert.strictEqual(duplicates.length, 1);
+    assert.strictEqual(saved.length, 1);
+    assert.deepStrictEqual(calls, ["sort:s1:sub1", "load"]);
+  });
+
+  it("skips duplicate work when the task is missing", async () => {
+    const calls = [];
+    const duplicates = await saveDuplicatedTaskTree("missing", [], {
+      saveTask: async () => {
+        calls.push("save");
+      },
+      maybeAutoSortSubsectionOnAdd: async () => {
+        calls.push("sort");
+      },
+      loadTasks: async () => {
+        calls.push("load");
+      }
+    });
+
+    assert.deepStrictEqual(duplicates, []);
+    assert.deepStrictEqual(calls, []);
+  });
+
+  it("skips duplicate work when save or reload handlers are unavailable", async () => {
+    const tasks = [
+      { id: "task-1", title: "Original", section: "s1", subsection: "sub1", order: 1, completed: false }
+    ];
+
+    const missingSave = await saveDuplicatedTaskTree("task-1", tasks, {
+      loadTasks: async () => {}
+    });
+    const missingLoad = await saveDuplicatedTaskTree("task-1", tasks, {
+      saveTask: async () => {}
+    });
+
+    assert.deepStrictEqual(missingSave, []);
+    assert.deepStrictEqual(missingLoad, []);
   });
 });

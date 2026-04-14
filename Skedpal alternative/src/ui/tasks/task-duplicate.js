@@ -1,5 +1,5 @@
 import { TASK_STATUS_UNSCHEDULED } from "../constants.js";
-import { getNextOrder, getNextSubtaskOrder, uuid } from "../utils.js";
+import { getNextOrder, getNextSubtaskOrder, getTaskAndDescendants, uuid } from "../utils.js";
 
 function buildDuplicateMap(tasksToClone) {
   const map = new Map();
@@ -75,4 +75,55 @@ export function buildDuplicateTasks(originals, tasksCache) {
     tasksWithNew.push(clone);
     return clone;
   });
+}
+
+function resolveDuplicateTaskDeps(deps = {}) {
+  return {
+    getTaskAndDescendantsFn: deps.getTaskAndDescendants || getTaskAndDescendants,
+    buildDuplicateTasksFn: deps.buildDuplicateTasks || buildDuplicateTasks,
+    saveTaskFn: deps.saveTask,
+    loadTasksFn: deps.loadTasks,
+    maybeAutoSortSubsectionOnAddFn: deps.maybeAutoSortSubsectionOnAdd
+  };
+}
+
+function buildDuplicateSavePlan(taskId, tasksCache, deps = {}) {
+  const {
+    getTaskAndDescendantsFn,
+    buildDuplicateTasksFn,
+    saveTaskFn,
+    loadTasksFn,
+    maybeAutoSortSubsectionOnAddFn
+  } = resolveDuplicateTaskDeps(deps);
+  if (!taskId || typeof saveTaskFn !== "function" || typeof loadTasksFn !== "function") {
+    return null;
+  }
+  const originals = getTaskAndDescendantsFn(taskId, tasksCache);
+  if (!originals.length) {return null;}
+  const duplicates = buildDuplicateTasksFn(originals, tasksCache);
+  if (!duplicates.length) {return null;}
+  return {
+    duplicates,
+    saveTaskFn,
+    loadTasksFn,
+    maybeAutoSortSubsectionOnAddFn
+  };
+}
+
+export async function saveDuplicatedTaskTree(taskId, tasksCache, deps = {}) {
+  const plan = buildDuplicateSavePlan(taskId, tasksCache, deps);
+  if (!plan) {return [];}
+  const {
+    duplicates,
+    saveTaskFn,
+    loadTasksFn,
+    maybeAutoSortSubsectionOnAddFn
+  } = plan;
+  await Promise.all(duplicates.map((task) => saveTaskFn(task)));
+  const rootDuplicate = duplicates[0] || null;
+  if (rootDuplicate) {
+    await maybeAutoSortSubsectionOnAddFn?.(rootDuplicate.section || "", rootDuplicate.subsection || "");
+  }
+  await loadTasksFn();
+  return duplicates;
 }

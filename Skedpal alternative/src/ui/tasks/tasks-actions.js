@@ -46,7 +46,7 @@ import { buildTimeMapsWithUsageCounts, renderTaskTimeMapOptions, renderTimeMaps,
 import { ensureTaskIds, migrateSectionsAndTasks } from "./tasks.js";
 import { maybeAutoSortSubsectionOnAdd } from "./task-auto-sort.js";
 import { showUndoBanner } from "../notifications.js";
-import { buildDuplicateTasks } from "./task-duplicate.js";
+import { saveDuplicatedTaskTree } from "./task-duplicate.js";
 import { repeatStore, setRepeatFromSelection, syncRepeatSelectLabel } from "../repeat.js";
 import {
   hasValidTimeMapSelection,
@@ -177,12 +177,11 @@ export async function loadTasks(options = {}) {
 }
 
 export async function duplicateTaskWithChildren(taskId) {
-  if (!taskId) {return;}
-  const originals = getTaskAndDescendants(taskId, state.tasksCache);
-  if (!originals.length) {return;}
-  const duplicates = buildDuplicateTasks(originals, state.tasksCache);
-  await Promise.all(duplicates.map((task) => saveTask(task)));
-  await loadTasks();
+  await saveDuplicatedTaskTree(taskId, state.tasksCache, {
+    saveTask,
+    loadTasks,
+    maybeAutoSortSubsectionOnAdd
+  });
 }
 
 export async function applyTaskTemplateToSubsection(templateId, sectionId = "", subsectionId = "") {

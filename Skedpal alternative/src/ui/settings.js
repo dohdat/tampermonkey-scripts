@@ -351,7 +351,7 @@ async function applyBackupSnapshot(latest) {
   updateCalendarStatusFromSettings();
   syncBackgroundAutoRescheduleAlarm();
   invalidateExternalEventsCache();
-  await loadTasks();
+  await loadTasks({ reloadTimeMaps: true, renderTimeMapList: true });
   await loadTaskTemplates();
   await updateScheduleSummary();
 }

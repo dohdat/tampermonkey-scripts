@@ -3,7 +3,7 @@ import {
   getAllTimeMaps,
   getSettings,
   saveSettings,
-  saveTask,
+  saveTasks,
   deleteTask,
   DEFAULT_SCHEDULING_HORIZON_DAYS
 } from "../data/db.js";
@@ -284,8 +284,8 @@ async function persistSchedule(tasks, placements, unscheduled, ignored, deferred
     task.scheduledCount = metrics.scheduledOccurrences;
     task.missedLastRun = metrics.missedOccurrences;
     task.lastScheduledRun = timestamp;
-    await saveTask(task);
   }
+  await saveTasks(tasks);
 }
 
 async function runCompletedTaskPrune(tasks, settings, now) {

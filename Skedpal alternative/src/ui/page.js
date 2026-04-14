@@ -1,5 +1,5 @@
 import { domRefs } from "./constants.js";
-import { renderDayRows, loadTimeMaps } from "./time-maps.js";
+import { renderDayRows } from "./time-maps.js";
 import { initSettings } from "./settings.js";
 import { loadTaskTemplates } from "./task-templates.js";
 import {
@@ -26,12 +26,11 @@ import { registerEventListeners } from "./page-listeners.js";
 async function hydrate() {
   renderDayRows(domRefs.timeMapDayRows);
   await initSettings();
-  await loadTimeMaps();
   const initialZoom = parseZoomFromUrl();
   if (initialZoom) {
     state.zoomFilter = initialZoom;
   }
-  await loadTasks();
+  await loadTasks({ reloadTimeMaps: true, renderTimeMapList: true });
   await loadTaskTemplates();
   const isCalendarView = domRefs.appShell?.dataset?.activeView === "calendar";
   const isCalendarSplit = domRefs.tasksCalendarSplitWrap?.dataset?.split === "true";

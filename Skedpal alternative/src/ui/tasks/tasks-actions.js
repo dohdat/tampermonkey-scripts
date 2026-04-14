@@ -14,10 +14,7 @@ import {
   TASK_STATUS_UNSCHEDULED,
   domRefs
 } from "../constants.js";
-import {
-  REMINDER_CADENCE_REPEAT,
-  REMINDER_REPEAT_MODE_LAST_REMINDER
-} from "../../constants.js";
+import { REMINDER_CADENCE_REPEAT, REMINDER_REPEAT_MODE_LAST_REMINDER } from "../../constants.js";
 import {
   getNextOrder,
   getNextSubtaskOrder,
@@ -45,13 +42,9 @@ import {
   renderTaskSectionOptions
 } from "../sections.js";
 import { renderFavoriteShortcuts } from "../sections-favorites.js";
-import { renderTaskTimeMapOptions, collectSelectedValues } from "../time-maps.js";
-import { renderTasks } from "./tasks-render.js";
-import { refreshTodayView, renderTodayView } from "./today-view.js";
-import { renderCalendar } from "../calendar.js";
+import { buildTimeMapsWithUsageCounts, renderTaskTimeMapOptions, renderTimeMaps, collectSelectedValues } from "../time-maps.js";
 import { ensureTaskIds, migrateSectionsAndTasks } from "./tasks.js";
 import { maybeAutoSortSubsectionOnAdd } from "./task-auto-sort.js";
-import { renderBreadcrumb } from "../navigation.js";
 import { showUndoBanner } from "../notifications.js";
 import { buildDuplicateTasks } from "./task-duplicate.js";
 import { repeatStore, setRepeatFromSelection, syncRepeatSelectLabel } from "../repeat.js";
@@ -60,8 +53,6 @@ import {
   resolveSavedSubtaskScheduleMode,
   validateTaskForm
 } from "./task-form-helpers.js";
-import { renderReport } from "../report.js";
-import { renderTaskReminderBadge } from "./task-reminders.js";
 import { mergeReminderEntries } from "./task-reminders-helpers.js";
 import { requestCreateTaskOverlayClose } from "../overlay-messaging.js";
 import { buildTasksFromAiList } from "./task-ai-helpers.js";
@@ -91,14 +82,9 @@ import {
 import { closeRepeatCompleteModal } from "./repeat-complete.js";
 import { setRescheduleButtonsLoading } from "./reschedule-ui.js";
 import { requestBackgroundReschedule } from "../background-reschedule.js";
-import {
-  cancelQueuedTasksUpdatedRefresh,
-  queueTasksUpdatedRefresh
-} from "./tasks-updated-refresh.js";
-import {
-  handleRepeatOccurrenceCompleteAction,
-  handleRepeatOccurrenceRemoveAction
-} from "./repeat-occurrence-actions.js";
+import { cancelQueuedTasksUpdatedRefresh, queueTasksUpdatedRefresh } from "./tasks-updated-refresh.js";
+import { handleRepeatOccurrenceCompleteAction, handleRepeatOccurrenceRemoveAction } from "./repeat-occurrence-actions.js";
+import { renderTimeMapsAndTasks } from "./task-view-refresh.js";
 
 const {
   taskTimeMapOptions,
@@ -133,6 +119,7 @@ export {
 };
 export { viewTaskOnCalendar } from "./task-calendar-actions.js";
 export { openRepeatCompleteModal, closeRepeatCompleteModal } from "./repeat-complete.js";
+export { renderTimeMapsAndTasks } from "./task-view-refresh.js";
 import { refreshOpenRepeatCompleteModal } from "./repeat-complete.js";
 
 export async function handleRepeatOccurrenceComplete(taskId, occurrenceIso) {
@@ -160,8 +147,13 @@ export async function handleRepeatOccurrenceRemove(taskId, occurrenceIso) {
   });
 }
 
-export async function loadTasks() {
-  const [tasksRaw, timeMapsRaw] = await Promise.all([getAllTasks(), getAllTimeMaps()]);
+export async function loadTasks(options = {}) {
+  const shouldReloadTimeMaps =
+    Boolean(options.reloadTimeMaps) || !(state.tasksTimeMapsCache || []).length;
+  const [tasksRaw, timeMapsRaw] = await Promise.all([
+    getAllTasks(),
+    shouldReloadTimeMaps ? getAllTimeMaps() : Promise.resolve(state.tasksTimeMapsCache)
+  ]);
   const tasksWithIds = await ensureTaskIds(tasksRaw);
   const { tasks, settings: normalizedSettings } = await migrateSectionsAndTasks(
     tasksWithIds,
@@ -176,6 +168,9 @@ export async function loadTasks() {
   renderFavoriteShortcuts();
   renderTaskSectionOptions();
   renderTaskTimeMapOptions(timeMaps);
+  if (options.renderTimeMapList) {
+    renderTimeMaps(buildTimeMapsWithUsageCounts(tasks, timeMaps));
+  }
   renderTimeMapsAndTasks(timeMaps);
   refreshOpenRepeatCompleteModal();
   return tasks;
@@ -206,25 +201,6 @@ export async function applyTaskTemplateToSubsection(templateId, sectionId = "", 
   await Promise.all(newTasks.map((task) => saveTask(task)));
   await loadTasks();
   return true;
-}
-export function renderTimeMapsAndTasks(timeMaps) {
-  renderTasks(state.tasksCache, timeMaps);
-  renderBreadcrumb();
-  const todayOptions = {
-    collapsedTasks: state.collapsedTasks,
-    expandedTaskDetails: state.expandedTaskDetails
-  };
-  const isTodayActive = domRefs.appShell?.dataset?.activeView === "today";
-  if (isTodayActive) {
-    refreshTodayView(state.tasksCache, timeMaps, todayOptions).catch((error) => {
-      console.warn("Failed to refresh today view external events.", error);
-    });
-  } else {
-    renderTodayView(state.tasksCache, timeMaps, todayOptions);
-  }
-  renderCalendar(state.tasksCache);
-  renderReport(state.tasksCache);
-  renderTaskReminderBadge(state.tasksCache);
 }
 
 function getTaskFormValues() {

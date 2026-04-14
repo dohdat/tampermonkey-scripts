@@ -19,6 +19,7 @@ import {
   saveCalendarCacheEntry,
   saveSettings,
   saveTask,
+  saveTasks,
   saveTaskImage,
   saveTaskTemplate,
   saveTimeMap,
@@ -77,6 +78,16 @@ describe("db", () => {
     assert.deepStrictEqual(await getAllTasks(), [task]);
     await deleteTask(task.id);
     assert.deepStrictEqual(await getAllTasks(), []);
+  });
+
+  it("saveTasks writes multiple tasks in a single call", async () => {
+    const tasks = [
+      { id: "task-1", title: "Write tests" },
+      { id: "task-2", title: "Review tests" }
+    ];
+    const saved = await saveTasks(tasks);
+    assert.deepStrictEqual(saved, tasks);
+    assert.deepStrictEqual(await getAllTasks(), tasks);
   });
 
   it("saveTaskImage and deleteTaskImage round trip", async () => {

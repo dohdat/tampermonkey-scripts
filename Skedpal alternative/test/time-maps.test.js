@@ -228,6 +228,7 @@ domRefs.timeMapToggle = elements.get("timemap-toggle");
 domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
 const timeMaps = await import("../src/ui/time-maps.js");
 const {
+  buildTimeMapsWithUsageCounts,
   collectSelectedValues,
   collectTimeMapRules,
   getTimeMapFormData,
@@ -708,6 +709,26 @@ describe("time maps", () => {
     const counts = getTimeMapUsageCounts(tasks);
     assert.strictEqual(counts.get("tm-1"), 1);
     assert.strictEqual(counts.get("tm-2"), 2);
+  });
+
+  it("builds time map usage rows from cached tasks", () => {
+    const tasks = [
+      { id: "t1", timeMapIds: ["tm-2"] },
+      { id: "t2", timeMapIds: ["tm-1", "external-calendar:cal-1"] },
+      { id: "t3", timeMapIds: ["tm-1"], subtaskParentId: "t2" }
+    ];
+    const rows = buildTimeMapsWithUsageCounts(tasks, [
+      { id: "tm-1", name: "Alpha" },
+      { id: "tm-2", name: "Bravo" }
+    ]);
+
+    assert.deepStrictEqual(
+      rows.map((row) => ({ id: row.id, taskCount: row.taskCount })),
+      [
+        { id: "tm-1", taskCount: 1 },
+        { id: "tm-2", taskCount: 1 }
+      ]
+    );
   });
 
   it("opens, closes, and resets the time map form", () => {

@@ -160,8 +160,8 @@ export function getTimeMapUsageCounts(tasks) {
   });
   return usageCounts;
 }
-export async function loadTimeMaps() {
-  const [timeMapsRaw, tasks] = await Promise.all([getAllTimeMaps(), getAllTasks()]);
+
+export function buildTimeMapsWithUsageCounts(tasks, timeMapsRaw = state.tasksTimeMapsCache || []) {
   const timeMaps = timeMapsRaw.map(normalizeTimeMap);
   const usageCounts = getTimeMapUsageCounts(tasks);
   const timeMapsWithCounts = timeMaps.map((tm) => ({
@@ -172,6 +172,23 @@ export async function loadTimeMaps() {
     if (b.taskCount !== a.taskCount) {return b.taskCount - a.taskCount;}
     return (a.name || "").localeCompare(b.name || "");
   });
+  return timeMapsWithCounts;
+}
+
+export async function loadTimeMaps(options = {}) {
+  let tasks = [];
+  if (Array.isArray(options.tasks)) {
+    tasks = options.tasks;
+  } else if (Array.isArray(state.tasksCache)) {
+    tasks = state.tasksCache;
+  }
+  const shouldLoadTasks = !tasks.length && Boolean(options.reloadTasks);
+  const [timeMapsRaw, resolvedTasks] = await Promise.all([
+    getAllTimeMaps(),
+    shouldLoadTasks ? getAllTasks() : Promise.resolve(tasks)
+  ]);
+  const timeMaps = timeMapsRaw.map(normalizeTimeMap);
+  const timeMapsWithCounts = buildTimeMapsWithUsageCounts(resolvedTasks, timeMaps);
   state.tasksTimeMapsCache = timeMaps;
   renderTimeMaps(timeMapsWithCounts);
   renderTaskTimeMapOptions(timeMaps);
@@ -400,12 +417,12 @@ export async function handleTimeMapSubmit(event) {
   }
   resetTimeMapForm();
   closeTimeMapForm();
+  const { loadTasks } = await import("./tasks/tasks-actions.js");
   if (!defaultChanged) {
-    await loadTimeMaps();
+    await loadTasks({ reloadTimeMaps: true, renderTimeMapList: true });
     return;
   }
-  const { loadTasks } = await import("./tasks/tasks-actions.js");
-  await Promise.all([loadTimeMaps(), loadTasks()]);
+  await loadTasks({ reloadTimeMaps: true, renderTimeMapList: true });
 }
 
 export function resetTimeMapForm() {
@@ -585,7 +602,7 @@ async function handleTimeMapDelete(deleteId) {
     await Promise.all(updates);
   }
   const { loadTasks } = await import("./tasks/tasks-actions.js");
-  await Promise.all([loadTimeMaps(), loadTasks()]);
+  await loadTasks({ reloadTimeMaps: true, renderTimeMapList: true });
 }
 
 export async function handleTimeMapListClick(event, timeMaps) {

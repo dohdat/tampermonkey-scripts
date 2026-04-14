@@ -57,3 +57,92 @@ export function getSubsectionsFor(sectionId) {
     };
   });
 }
+
+function buildReferenceCandidates(value) {
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+    return [value];
+  }
+  return [value, `https://${value}`];
+}
+
+function normalizeReferenceHost(rawHost = "") {
+  const host = (rawHost || "").replace(/^www\./i, "").toLowerCase();
+  if (host === "slack.com" || host.endsWith(".slack.com")) {
+    return "slack.com";
+  }
+  return host;
+}
+
+function normalizeParsedReferenceUrl(url) {
+  const host = normalizeReferenceHost(url.hostname || "");
+  const path = (url.pathname || "").replace(/\/+$/u, "");
+  const search = url.search || "";
+  return `${host}${path === "/" ? "" : path}${search}`;
+}
+
+function parseReferenceCandidate(candidate) {
+  try {
+    return normalizeParsedReferenceUrl(new URL(candidate));
+  } catch {
+    return "";
+  }
+}
+
+function parseReferenceLink(rawValue) {
+  const value = String(rawValue || "").trim();
+  if (!value) {return "";}
+  const candidates = buildReferenceCandidates(value);
+  for (const candidate of candidates) {
+    const normalized = parseReferenceCandidate(candidate);
+    if (normalized) {
+      return normalized;
+    }
+  }
+  return normalizeReferenceHost(value).replace(/\/+$/u, "").toLowerCase();
+}
+
+function hasReferenceMatch(targetValue, referenceValue) {
+  if (!targetValue || !referenceValue) {return false;}
+  if (targetValue === referenceValue) {return true;}
+  if (!targetValue.startsWith(referenceValue)) {return false;}
+  const boundary = targetValue.charAt(referenceValue.length);
+  return boundary === "/" || boundary === "?" || boundary === "&" || boundary === "#";
+}
+
+function getReferenceMatchScore(referenceLink, targetLink) {
+  const targetValue = parseReferenceLink(targetLink);
+  const referenceValue = parseReferenceLink(referenceLink);
+  if (!hasReferenceMatch(targetValue, referenceValue)) {return 0;}
+  return referenceValue.length;
+}
+
+export function findSubsectionMatchByReferenceLink(targetLink = "") {
+  if (!parseReferenceLink(targetLink)) {return null;}
+  const sections = Array.isArray(state.settingsCache.sections) ? state.settingsCache.sections : [];
+  let bestMatch = null;
+
+  sections.forEach((section) => {
+    const subsectionList = getSubsectionsFor(section.id);
+    const parentIds = new Set(
+      subsectionList.map((subsection) => subsection.parentId || "").filter(Boolean)
+    );
+    subsectionList.forEach((subsection) => {
+      if (parentIds.has(subsection.id)) {return;}
+      const score = getReferenceMatchScore(subsection?.template?.link, targetLink);
+      if (!score) {return;}
+      if (!bestMatch || score > bestMatch.score) {
+        bestMatch = {
+          sectionId: section.id,
+          subsectionId: subsection.id,
+          score
+        };
+      }
+    });
+  });
+
+  if (!bestMatch) {return null;}
+  return {
+    sectionId: bestMatch.sectionId,
+    subsectionId: bestMatch.subsectionId
+  };
+}

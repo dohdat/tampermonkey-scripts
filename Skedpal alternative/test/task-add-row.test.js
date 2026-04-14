@@ -92,7 +92,7 @@ describe("task add row helpers", () => {
     assert.strictEqual(payload.durationMin, 45);
     assert.strictEqual(payload.minBlockMin, 30);
     assert.strictEqual(payload.priority, 5);
-    assert.strictEqual(payload.link, "https://example.com/task");
+    assert.strictEqual(payload.link, "");
     assert.strictEqual(payload.streakEnabled, true);
     assert.deepStrictEqual(payload.timeMapIds, ["tm-a"]);
     assert.deepStrictEqual(payload.repeat, template.repeat);

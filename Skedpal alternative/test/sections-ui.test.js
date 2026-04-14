@@ -1381,6 +1381,128 @@ describe("sections ui", () => {
     assert.strictEqual(sectionsModule.getSubsectionTemplate("s1", "missing"), null);
   });
 
+  it("matches the most specific leaf subsection by reference link", () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work" },
+      { id: "s2", name: "Personal" }
+    ];
+    state.settingsCache.subsections = {
+      s1: [
+        {
+          id: "sub-parent",
+          name: "GitHub",
+          template: { link: "https://github.com/openai" }
+        },
+        {
+          id: "sub-prs",
+          name: "PRs",
+          parentId: "sub-parent",
+          template: { link: "github.com/openai/openai/pull" }
+        },
+        {
+          id: "sub-repo",
+          name: "Repo",
+          template: { link: "https://github.com/openai/openai" }
+        }
+      ],
+      s2: [
+        {
+          id: "sub-other",
+          name: "Docs",
+          template: { link: "https://example.com/docs" }
+        }
+      ]
+    };
+
+    const match = sectionsModule.findSubsectionMatchByReferenceLink(
+      "https://github.com/openai/openai/pull/123/files"
+    );
+
+    assert.deepStrictEqual(match, {
+      sectionId: "s1",
+      subsectionId: "sub-prs"
+    });
+    assert.strictEqual(
+      sectionsModule.findSubsectionMatchByReferenceLink("https://example.com/elsewhere"),
+      null
+    );
+  });
+
+  it("ignores partial reference-link matches and supports plain-text fallbacks", () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.settingsCache.subsections = {
+      s1: [
+        {
+          id: "sub-a",
+          name: "Pulls",
+          template: { link: "https://example.com/pr" }
+        },
+        {
+          id: "sub-b",
+          name: "Plain text",
+          template: { link: "repo queue" }
+        },
+        {
+          id: "sub-c",
+          name: "Search",
+          template: { link: "https://example.com/search?q=abc" }
+        }
+      ]
+    };
+
+    assert.strictEqual(sectionsModule.findSubsectionMatchByReferenceLink(""), null);
+    assert.strictEqual(
+      sectionsModule.findSubsectionMatchByReferenceLink("https://example.com/product/123"),
+      null
+    );
+    assert.deepStrictEqual(
+      sectionsModule.findSubsectionMatchByReferenceLink("repo queue/123"),
+      {
+        sectionId: "s1",
+        subsectionId: "sub-b"
+      }
+    );
+    assert.deepStrictEqual(
+      sectionsModule.findSubsectionMatchByReferenceLink(
+        "https://example.com/search?q=abc&tab=open"
+      ),
+      {
+        sectionId: "s1",
+        subsectionId: "sub-c"
+      }
+    );
+    assert.deepStrictEqual(
+      sectionsModule.findSubsectionMatchByReferenceLink("https://example.com/search?q=abc"),
+      {
+        sectionId: "s1",
+        subsectionId: "sub-c"
+      }
+    );
+  });
+
+  it("matches Slack workspace links against app.slack.com subsection references", () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.settingsCache.subsections = {
+      s1: [
+        {
+          id: "sub-slack",
+          name: "Slack messages",
+          template: { link: "https://app.slack.com/" }
+        }
+      ]
+    };
+
+    assert.deepStrictEqual(
+      sectionsModule.findSubsectionMatchByReferenceLink(
+        "https://splunk.slack.com/archives/C071YKSMQ4X/p1776104663042989"
+      ),
+      {
+        sectionId: "s1",
+        subsectionId: "sub-slack"
+      }
+    );
+  });
+
   it("syncs new task form values from the selected subsection template", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.taskTemplatesCache = [{ id: "tpl-1", title: "Planning Template" }];
@@ -1427,6 +1549,37 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-template-select").value, "tpl-1");
   });
 
+  it("does not copy subsection reference links into new task links", () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.settingsCache.subsections = {
+      s1: [
+        {
+          id: "sub1",
+          name: "Deep",
+          template: {
+            title: "Template task",
+            link: "https://example.com/reference",
+            durationMin: 45
+          }
+        }
+      ]
+    };
+    state.taskFormMode = null;
+    state.tasksTimeMapsCache = [];
+
+    elementMap.get("task-id").value = "";
+    elementMap.get("task-title").value = "Original title";
+    elementMap.get("task-link").value = "";
+    elementMap.get("task-section").value = "s1";
+    elementMap.get("task-subsection").value = "sub1";
+
+    const applied = syncTaskFormWithSelectedSubsection();
+
+    assert.strictEqual(applied, true);
+    assert.strictEqual(elementMap.get("task-link").value, "");
+    assert.strictEqual(elementMap.get("task-duration").value, "45m");
+  });
+
   it("does not sync subsection template values while editing an existing task", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.settingsCache.subsections = {
@@ -1462,6 +1615,7 @@ describe("sections ui", () => {
           name: "Deep",
           template: {
             title: "Focus",
+            link: "https://example.com/pr",
             durationMin: 45
           }
         }
@@ -1475,12 +1629,8 @@ describe("sections ui", () => {
       link: "https://example.com/pr/123"
     });
 
-    elementMap.get("task-section").value = "s1";
-    elementMap.get("task-subsection").value = "sub1";
-
-    const applied = syncTaskFormWithSelectedSubsection();
-
-    assert.strictEqual(applied, true);
+    assert.strictEqual(elementMap.get("task-section").value, "s1");
+    assert.strictEqual(elementMap.get("task-subsection").value, "sub1");
     assert.strictEqual(elementMap.get("task-title").value, "Focus Review PR comments");
     assert.strictEqual(elementMap.get("task-link").value, "https://example.com/pr/123");
     assert.strictEqual(elementMap.get("task-duration").value, "45m");

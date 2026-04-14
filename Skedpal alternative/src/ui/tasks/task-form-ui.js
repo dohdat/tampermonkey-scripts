@@ -26,6 +26,7 @@ import { state } from "../state/page-state.js";
 import {
   renderTaskSectionOptions,
   renderTaskSubsectionOptions,
+  findSubsectionMatchByReferenceLink,
   getSubsectionTemplate
 } from "../sections.js";
 import { renderTaskTimeMapOptions } from "../time-maps.js";
@@ -353,14 +354,19 @@ function applyTaskFormSubsectionTemplate(
   const templateSubtaskScheduleMode = normalizeSubtaskScheduleMode(template?.subtaskScheduleMode);
   const values = buildTemplateFormValues(template);
   values.title = resolveSubsectionTemplateTitle(template, preserveTitle);
-  if (preserveLink) {
-    values.link = taskLinkInput?.value || values.link;
-  }
+  values.link = preserveLink ? taskLinkInput?.value || "" : "";
   setTaskFormBasics(values);
   setTaskFormSectionFields(sectionId, subsectionId);
   renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], template?.timeMapIds || []);
   setTaskSubtaskScheduleMode(templateSubtaskScheduleMode);
   setTaskTemplateSelection(template?.taskTemplateId || "");
+}
+
+function applyAutoDetectedSubsectionForLink(link = "") {
+  const match = findSubsectionMatchByReferenceLink(link);
+  if (!match) {return false;}
+  setTaskFormSectionFields(match.sectionId, match.subsectionId);
+  return true;
 }
 
 export function syncTaskFormWithSelectedSubsection() {
@@ -388,6 +394,7 @@ export function openNewTaskWithDefaults(options = {}) {
   const { title = "", link = "" } = options;
   resetTaskForm(false);
   setTaskFormBasics({ title, link });
+  applyAutoDetectedSubsectionForLink(link);
   state.taskTitleNeedsSubsectionPrefix = Boolean(title.trim());
   syncTaskFormWithSelectedSubsection();
   openTaskForm();

@@ -180,7 +180,6 @@ function resolveTemplateScheduleMode(template) {
 }
 function resolveTemplateDeadline(template) { return parseLocalDateInput(template?.deadline || ""); }
 function resolveTemplateStartFrom(template) { return parseLocalDateInput(template?.startFrom || ""); }
-function resolveTemplateLink(template) { return template?.link || ""; }
 function resolveQuickAddDefaults(resolvedTemplate, settings) {
   return {
     durationMin: resolveNumber(
@@ -197,8 +196,7 @@ function resolveQuickAddDefaults(resolvedTemplate, settings) {
     repeat: resolveTemplateRepeat(resolvedTemplate),
     subtaskScheduleMode: resolveTemplateScheduleMode(resolvedTemplate),
     deadline: resolveTemplateDeadline(resolvedTemplate),
-    startFrom: resolveTemplateStartFrom(resolvedTemplate),
-    link: resolveTemplateLink(resolvedTemplate)
+    startFrom: resolveTemplateStartFrom(resolvedTemplate)
   };
 }
 function normalizeOptionalString(value) { return value || ""; }
@@ -277,7 +275,7 @@ function buildQuickAddBasePayload({
     priority: defaults.priority,
     deadline: dateRange.deadline,
     startFrom: dateRange.startFrom,
-    link: defaults.link,
+    link: "",
     timeMapIds: defaults.timeMapIds,
     section: normalizeOptionalString(inheritedSection),
     subsection: normalizeOptionalString(inheritedSubsection),

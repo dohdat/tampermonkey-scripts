@@ -37,6 +37,8 @@ import {
   setInputValue
 } from "./sections-helpers.js";
 
+export { findSubsectionMatchByReferenceLink } from "./sections-data.js";
+
 const {
   sectionList,
   sectionInput,

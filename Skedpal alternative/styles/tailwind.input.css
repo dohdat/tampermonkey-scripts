@@ -421,6 +421,9 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-title-text--subtask{font-size:var(--font-size-sm)}
 .task-actions-wrap{display:flex;align-items:center;gap:var(--space-0-3);margin-left:auto;flex:0 0 auto;min-width:0;flex-wrap:nowrap;justify-content:flex-end}
 .task-title-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--space-0-3);margin-left:var(--space-0-2);justify-content:flex-start}
+.task-title-hover-actions{display:inline-flex;align-items:center;gap:var(--space-0-3)}
+.task-attachments-btn{width:auto;min-width:var(--size-26px);padding:0 var(--space-0-35);gap:var(--space-0-25)}
+.task-attachments-btn-count{display:inline-flex;align-items:center;justify-content:center;min-width:var(--size-16px);height:var(--size-16px);padding:0 var(--space-0-2);border-radius:var(--size-9999px);background:rgba(var(--color-lime-400-rgb),.16);color:var(--color-lime-200);font-size:10px;line-height:1;font-weight:var(--font-weight-semibold)}
 .task-title-row--stacked{flex-wrap:wrap;align-items:flex-start}
 .task-title-row--stacked .task-title-main{flex:1 1 100%}
 .task-title-row--stacked .task-title-actions{flex-basis:auto;margin-left:0;justify-content:flex-start}

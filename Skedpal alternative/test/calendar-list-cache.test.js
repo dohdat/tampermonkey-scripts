@@ -2,7 +2,7 @@ import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { beforeEach, describe, it } from "mocha";
 
-import { CALENDAR_LIST_CACHE_KEY } from "../src/constants.js";
+import { CALENDAR_LIST_CACHE_KEY, DB_VERSION } from "../src/constants.js";
 import { getCalendarCacheEntry, saveCalendarCacheEntry } from "../src/data/db.js";
 import { loadCalendarListCache, saveCalendarListCache } from "../src/ui/calendar-list-cache.js";
 
@@ -10,7 +10,7 @@ const DB_NAME = "personal-skedpal";
 
 function openRawDb() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 4);
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });

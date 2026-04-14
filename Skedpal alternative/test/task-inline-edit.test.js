@@ -1,3 +1,4 @@
+import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { describe, it, beforeEach, afterEach } from "mocha";
 import { domRefs } from "../src/ui/constants.js";
@@ -351,6 +352,66 @@ describe("inline edit parsing guard", () => {
 
     const grammarBtn = findByTestAttr(titleEl, "task-title-inline-grammar-btn");
     assert.ok(grammarBtn);
+  });
+
+  it("attaches pasted clipboard images during inline title edit", async () => {
+    const { handleTaskTitleDoubleClick } = await import(
+      "../src/ui/tasks/task-inline-edit.js"
+    );
+    const { getTaskImagesByTaskId } = await import("../src/data/db.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const originalFileReader = global.FileReader;
+    const task = { id: "t-inline-image-paste", title: "Paste image" };
+    state.tasksCache = [task];
+
+    global.FileReader = class {
+      readAsDataURL() {
+        this.result = "data:image/png;base64,clip";
+        this.onload?.();
+      }
+    };
+
+    try {
+      const card = document.createElement("div");
+      card.dataset.taskId = task.id;
+      const row = document.createElement("div");
+      row.classList.add("task-title-row");
+      const titleEl = document.createElement("div");
+      titleEl.setAttribute("data-test-skedpal", "task-title");
+      row.appendChild(titleEl);
+      card.appendChild(row);
+
+      handleTaskTitleDoubleClick({
+        target: titleEl,
+        clientX: 0,
+        preventDefault: () => {},
+        stopPropagation: () => {}
+      });
+
+      const input = findByTestAttr(titleEl, "task-title-inline-input");
+      const status = findByTestAttr(titleEl, "task-title-inline-paste-status");
+      assert.ok(input);
+      assert.ok(status);
+
+      let prevented = false;
+      await input.listeners.paste({
+        clipboardData: {
+          items: [{
+            type: "image/png",
+            getAsFile: () => ({ type: "image/png", name: "clip.png" })
+          }]
+        },
+        preventDefault: () => { prevented = true; }
+      });
+
+      assert.strictEqual(prevented, true);
+      assert.strictEqual(status.textContent, "Attachment added.");
+      assert.strictEqual(Array.isArray(state.tasksCache[0].imageIds), true);
+      assert.strictEqual(state.tasksCache[0].imageIds.length, 1);
+      assert.strictEqual((await getTaskImagesByTaskId(task.id)).length, 1);
+    } finally {
+      global.FileReader = originalFileReader;
+    }
   });
 
   it("hides task duration and title actions while inline editing, then restores them", async () => {

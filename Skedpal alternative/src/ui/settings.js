@@ -1,5 +1,6 @@
 import {
   getAllTasks,
+  getAllTaskImages,
   getAllTaskTemplates,
   getAllTimeMaps,
   getSettings,
@@ -282,8 +283,9 @@ async function runAutomaticBackupForSettings() {
 }
 
 async function createBackupSnapshot() {
-  const [tasks, timeMaps, settings, taskTemplates] = await Promise.all([
+  const [tasks, taskImages, timeMaps, settings, taskTemplates] = await Promise.all([
     getAllTasks(),
+    getAllTaskImages(),
     getAllTimeMaps(),
     getSettings(),
     getAllTaskTemplates()
@@ -291,6 +293,7 @@ async function createBackupSnapshot() {
   return {
     createdAt: new Date().toISOString(),
     tasks,
+    taskImages,
     timeMaps,
     settings,
     taskTemplates

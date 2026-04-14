@@ -132,6 +132,43 @@ describe("task card", () => {
     assert.strictEqual(card.children[0].children[1], actionsWrap);
   });
 
+  it("renders an attachment button when the task has stored images", () => {
+    const task = {
+      id: "t-attachments",
+      title: "With attachment",
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: ["tm-1"],
+      imageIds: ["img-1"],
+      completed: false,
+      scheduleStatus: "unscheduled"
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    const attachmentsBtn = findByTestAttr(card, "task-attachments-btn");
+    const attachmentsCount = findByTestAttr(card, "task-attachments-count");
+    const titleActions = findByTestAttr(card, "task-title-actions");
+    const hoverActions = findByTestAttr(card, "task-title-hover-actions");
+    assert.ok(attachmentsBtn);
+    assert.ok(attachmentsCount);
+    assert.ok(titleActions);
+    assert.ok(hoverActions);
+    assert.strictEqual(attachmentsBtn.dataset.viewTaskAttachments, task.id);
+    assert.strictEqual(attachmentsCount.textContent, "1");
+    assert.strictEqual(titleActions.children[0], attachmentsBtn);
+    assert.strictEqual(titleActions.children[1], hoverActions);
+  });
+
   it("marks completed tasks visually", () => {
     const task = {
       id: "t2",
@@ -379,6 +416,42 @@ describe("task card", () => {
     assert.strictEqual(cleanupCalled, false);
     assert.strictEqual(state.taskDetailCleanup.get(task.id), cleanupSpy);
     assert.ok(prioritySelect.listeners.change);
+  });
+
+  it("replaces existing detail cleanup handlers during interactive renders", () => {
+    const task = {
+      id: "t-detail-cleanup-replace",
+      title: "Cleanup replace",
+      durationMin: 30,
+      minBlockMin: 15,
+      timeMapIds: ["tm-1"],
+      completed: false,
+      priority: 2,
+      deadline: new Date(2026, 0, 2, 12, 0).toISOString(),
+      startFrom: new Date(2026, 0, 1, 8, 0).toISOString()
+    };
+    state.expandedTaskDetails = new Set([task.id]);
+    let cleanupCalled = false;
+    const cleanupSpy = () => {
+      cleanupCalled = true;
+    };
+    state.taskDetailCleanup = new Map([[task.id, cleanupSpy]]);
+
+    const context = {
+      tasks: [task],
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus", color: "#22c55e" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: state.expandedTaskDetails,
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    renderTaskCard(task, context);
+
+    assert.strictEqual(cleanupCalled, true);
+    assert.notStrictEqual(state.taskDetailCleanup.get(task.id), cleanupSpy);
   });
 
   it("clears inherited start-from values for child tasks", async () => {

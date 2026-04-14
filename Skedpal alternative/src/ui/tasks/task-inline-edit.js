@@ -1,7 +1,6 @@
 import { saveTask } from "../../data/db.js";
 import {
   GRAMMAR_FIX_SUCCESS_FEEDBACK_MS,
-  INDEX_NOT_FOUND,
   TASK_TITLE_MAX_LENGTH,
   grammarSuccessIconSvg,
   sparklesIconSvg
@@ -15,6 +14,8 @@ import {
 } from "../title-date-utils.js";
 import { state } from "../state/page-state.js";
 import { fixTaskTitleGrammar } from "./task-ai.js";
+import { applyInlineTitleCaret, setInlineTitleRowEditing } from "./task-inline-edit-dom.js";
+import { createInlineTitleImagePasteController } from "./task-inline-edit-images.js";
 import {
   captureTitleInputSnapshot,
   restoreTitleInputSnapshot,
@@ -102,51 +103,6 @@ function restoreInlineTitle(titleEl, task, originalTitle) {
   delete titleEl.dataset.inlineEditingTaskId;
 }
 
-function getInputClickX(input, clientX) {
-  if (!input || !Number.isFinite(clientX)) {return null;}
-  const rect = input.getBoundingClientRect();
-  const styles = window.getComputedStyle(input);
-  const paddingLeft = Number.parseFloat(styles.paddingLeft) || 0;
-  const scrollLeft = input.scrollLeft || 0;
-  return clientX - rect.left - paddingLeft + scrollLeft;
-}
-
-function getTextMeasureContext(input) {
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {return null;}
-  const styles = window.getComputedStyle(input);
-  ctx.font =
-    styles.font ||
-    `${styles.fontStyle} ${styles.fontVariant} ${styles.fontWeight} ${styles.fontSize} ${styles.fontFamily}`;
-  return ctx;
-}
-
-function resolveCaretIndexFromPoint(input, clientX) {
-  const clickX = getInputClickX(input, clientX);
-  if (clickX === null) {return INDEX_NOT_FOUND;}
-  if (clickX <= 0) {return 0;}
-  const ctx = getTextMeasureContext(input);
-  if (!ctx) {return INDEX_NOT_FOUND;}
-  const text = input.value || "";
-  let width = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    width += ctx.measureText(text[i]).width;
-    if (width >= clickX) {
-      return i;
-    }
-  }
-  return text.length;
-}
-
-function applyInlineTitleCaret(input, clientX) {
-  if (!input) {return;}
-  const fallbackIndex = input.value.length;
-  const caretIndex = resolveCaretIndexFromPoint(input, clientX);
-  const safeIndex = caretIndex === INDEX_NOT_FOUND ? fallbackIndex : caretIndex;
-  input.setSelectionRange(safeIndex, safeIndex);
-}
-
 function applyInlineTitleEditingStyles(titleEl) {
   if (!titleEl) {return;}
   setInlineTitleRowEditing(titleEl, true);
@@ -160,57 +116,6 @@ function applyInlineTitleEditingStyles(titleEl) {
   titleEl.style.maxHeight = "none";
   titleEl.style.webkitLineClamp = "unset";
   titleEl.style.webkitBoxOrient = "unset";
-}
-
-function findDescendantByTestId(root, testId) {
-  if (!root || !testId) {return null;}
-  const selector = `[data-test-skedpal="${testId}"]`;
-  if (typeof root.querySelector === "function") {
-    const found = root.querySelector(selector);
-    if (found) {return found;}
-  }
-  const rootTestId = root.getAttribute?.("data-test-skedpal") || root.attributes?.["data-test-skedpal"];
-  if (rootTestId === testId) {
-    return root;
-  }
-  const children = Array.from(root.children || []);
-  for (const child of children) {
-    const found = findDescendantByTestId(child, testId);
-    if (found) {return found;}
-  }
-  return null;
-}
-
-function syncInlineTitleAuxiliaryVisibility(row, isEditing) {
-  if (!row) {return;}
-  [
-    "task-title-actions",
-    "task-duration",
-    "task-repeat-streak",
-    "task-actions-wrap",
-    "task-summary-row"
-  ].forEach((testId) => {
-    const element = findDescendantByTestId(row, testId);
-    if (!element) {return;}
-    if (isEditing) {
-      element.dataset.inlineEditPrevDisplay = element.style.display || "";
-      element.style.display = "none";
-      return;
-    }
-    if (Object.prototype.hasOwnProperty.call(element.dataset || {}, "inlineEditPrevDisplay")) {
-      element.style.display = element.dataset.inlineEditPrevDisplay || "";
-      delete element.dataset.inlineEditPrevDisplay;
-      return;
-    }
-    element.style.display = "";
-  });
-}
-
-function setInlineTitleRowEditing(titleEl, isEditing) {
-  const row = titleEl?.closest?.(".task-title-row");
-  if (!row) {return;}
-  row.classList.toggle("task-title-row--editing", Boolean(isEditing));
-  syncInlineTitleAuxiliaryVisibility(row, isEditing);
 }
 
 function updateInlineTitleConversionPreview(input, preview) {
@@ -472,18 +377,26 @@ async function applyInlineTitleEditResult({
   titleEl,
   task,
   originalTitle,
-  input
+  input,
+  hasTaskImageChanges = false
 }) {
+  const currentTask = state.tasksCache.find((entry) => entry?.id === task?.id) || task;
   setInlineTitleRowEditing(titleEl, false);
   if (!shouldSave) {
     clearInlineTitleParsingState(input);
-    restoreInlineTitle(titleEl, task, originalTitle);
+    restoreInlineTitle(titleEl, currentTask, currentTask?.title || originalTitle);
+    if (hasTaskImageChanges) {
+      await reloadInlineTitleTasks();
+    }
     return;
   }
-  const update = resolveInlineTitleUpdate(task, input, originalTitle);
+  const update = resolveInlineTitleUpdate(currentTask, input, originalTitle);
   clearInlineTitleParsingState(input);
   if (!update.shouldSave) {
-    restoreInlineTitle(titleEl, task, originalTitle);
+    restoreInlineTitle(titleEl, currentTask, currentTask?.title || originalTitle);
+    if (hasTaskImageChanges) {
+      await reloadInlineTitleTasks();
+    }
     return;
   }
   /* c8 ignore next 10 */
@@ -493,11 +406,47 @@ async function applyInlineTitleEditResult({
     updateParentTaskDescendants,
     saveTask: saveTaskOverride
   } = inlineEditHandlers;
-  await applyInlineTitleUpdate(task, update, {
+  await applyInlineTitleUpdate(currentTask, update, {
     saveTaskFn: saveTaskOverride,
     loadTasksFn: loadTasks,
     updateDescendantsFn: updateParentTaskDescendants
   });
+}
+
+async function reloadInlineTitleTasks() {
+  /* c8 ignore next 8 */
+  const inlineEditHandlers = state.inlineTitleEditHandlers || await import("./tasks-actions.js");
+  await inlineEditHandlers.loadTasks?.();
+}
+
+function registerInlineTitleEditListeners({
+  input,
+  grammarBtn,
+  pasteController,
+  handleInlineTitleKeydown,
+  handleInlineTitleBlur,
+  handleInlineTitlePointerDown,
+  handleInlineTitleGrammarClick
+}) {
+  const handleInlineTitleInput = pasteController.handleInput;
+  const handleInlineTitlePaste = pasteController.handlePaste;
+  input.addEventListener("input", handleInlineTitleInput);
+  input.addEventListener("keydown", handleInlineTitleKeydown);
+  input.addEventListener("blur", handleInlineTitleBlur);
+  input.addEventListener("pointerdown", handleInlineTitlePointerDown);
+  input.addEventListener("paste", handleInlineTitlePaste);
+  grammarBtn.addEventListener("pointerdown", handleInlineTitleGrammarPointerDown);
+  grammarBtn.addEventListener("click", handleInlineTitleGrammarClick);
+
+  return () => {
+    input.removeEventListener("input", handleInlineTitleInput);
+    input.removeEventListener("keydown", handleInlineTitleKeydown);
+    input.removeEventListener("blur", handleInlineTitleBlur);
+    input.removeEventListener("pointerdown", handleInlineTitlePointerDown);
+    input.removeEventListener("paste", handleInlineTitlePaste);
+    grammarBtn.removeEventListener("pointerdown", handleInlineTitleGrammarPointerDown);
+    grammarBtn.removeEventListener("click", handleInlineTitleGrammarClick);
+  };
 }
 
 function createInlineTitleGrammarClickHandler({
@@ -530,39 +479,36 @@ function handleInlineTitleGrammarPointerDown(event) {
 function startInlineTitleEdit(titleEl, task, options = {}) {
   if (!titleEl || !task) {return;}
   cleanupInlineTitleEdit();
+  let activeTask = task;
   const originalTitle = task.title || "";
   applyInlineTitleEditingStyles(titleEl);
-  const { input, grammarBtn, preview, cleanupPreview } = createInlineTitleEditingNodes(
+  const { input, grammarBtn, preview, cleanupPreview } =
+    createInlineTitleEditingNodes(titleEl, task.id, originalTitle);
+  const pasteController = createInlineTitleImagePasteController({
     titleEl,
-    task.id,
-    originalTitle
-  );
-  let isDone = false;
-
-  const handleInlineTitleGrammarClick = createInlineTitleGrammarClickHandler({
-    task,
-    input,
-    preview,
-    grammarBtn
+    task: activeTask,
+    onTaskUpdate: (updatedTask) => { activeTask = updatedTask; }
   });
+  let isDone = false;
+  const handleInlineTitleGrammarClick =
+    createInlineTitleGrammarClickHandler({ task: activeTask, input, preview, grammarBtn });
+  let removeListeners = () => {};
 
   async function finishInlineEdit(shouldSave) {
     if (isDone) {return;}
     isDone = true;
-    input.removeEventListener("keydown", handleInlineTitleKeydown);
-    input.removeEventListener("blur", handleInlineTitleBlur);
-    input.removeEventListener("pointerdown", handleInlineTitlePointerDown);
-    grammarBtn.removeEventListener("pointerdown", handleInlineTitleGrammarPointerDown);
-    grammarBtn.removeEventListener("click", handleInlineTitleGrammarClick);
+    removeListeners();
     clearInlineTitleGrammarSuccessFeedback(grammarBtn);
     cleanupInlineTitleEdit();
+    pasteController.cleanup();
     cleanupPreview();
     await applyInlineTitleEditResult({
       shouldSave,
       titleEl,
-      task,
+      task: activeTask,
       originalTitle,
-      input
+      input,
+      hasTaskImageChanges: pasteController.hasChanges()
     });
   }
 
@@ -577,6 +523,7 @@ function startInlineTitleEdit(titleEl, task, options = {}) {
   }
 
   function handleInlineTitleBlur() {
+    if (pasteController.isPending()) {return;}
     finishInlineEdit(true);
   }
 
@@ -584,19 +531,21 @@ function startInlineTitleEdit(titleEl, task, options = {}) {
     if (event.target !== input) {return;}
     applyInlineTitleCaret(input, event.clientX);
   }
-
-  input.addEventListener("keydown", handleInlineTitleKeydown);
-  input.addEventListener("blur", handleInlineTitleBlur);
-  input.addEventListener("pointerdown", handleInlineTitlePointerDown);
-  grammarBtn.addEventListener("pointerdown", handleInlineTitleGrammarPointerDown);
-  grammarBtn.addEventListener("click", handleInlineTitleGrammarClick);
+  removeListeners = registerInlineTitleEditListeners({
+    input,
+    grammarBtn,
+    pasteController,
+    handleInlineTitleKeydown,
+    handleInlineTitleBlur,
+    handleInlineTitlePointerDown,
+    handleInlineTitleGrammarClick
+  });
 
   state.taskTitleEditCleanup = () => {
     if (!isDone) {
       finishInlineEdit(false);
     }
   };
-
   input.focus();
   applyInlineTitleCaret(input, options.clientX);
 }

@@ -168,7 +168,7 @@ export const CREATE_TASK_MENU_ID = "skedpal-create-task";
 export const CREATE_TASK_OVERLAY_SCRIPT = "src/content/create-task-overlay.js";
 export const GOOGLE_API_BASE = "https://www.googleapis.com/calendar/v3";
 export const DB_NAME = "personal-skedpal";
-export const DB_VERSION = 4;
+export const DB_VERSION = 6;
 export const DEFAULT_CALENDAR_IDS = [
   "951d3b2328ace2ababeb5e28228a9bcefa20851a5de9e810dfd8e4ad49277d3c@group.calendar.google.com",
   "dohdat@gmail.com"

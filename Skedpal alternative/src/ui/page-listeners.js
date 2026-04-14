@@ -39,6 +39,7 @@ import { initTaskModalSections } from "./task-modal-sections.js";
 import { initTaskPriorityDropdown } from "./tasks/task-priority-dropdown.js";
 import { initTaskDeleteShortcut } from "./tasks/task-delete-shortcut.js";
 import { cleanupCalendarView } from "./calendar.js";
+import { cleanupTaskImageViewer } from "./tasks/task-image-viewer.js";
 import {
   handleNotificationCenterClick,
   handleNotificationCenterDocumentClick,
@@ -330,6 +331,7 @@ export function registerEventListeners() {
     registerRepeatEventHandlers(),
     registerTaskCompletionSoundPriming(),
     cleanupCalendarView,
+    cleanupTaskImageViewer,
     cleanupTasksUpdatedListener
   ];
 

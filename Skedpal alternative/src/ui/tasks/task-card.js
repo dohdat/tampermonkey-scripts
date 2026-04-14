@@ -11,6 +11,7 @@ import {
   eyeIconSvg,
   eyeOffIconSvg,
   openInNewTabIconSvg,
+  paperclipIconSvg,
   plusIconSvg,
   reminderIconSvg,
   removeIconSvg,
@@ -249,20 +250,54 @@ function buildDetailsToggleButton(taskId, detailsOpen) {
   return detailsToggleBtn;
 }
 
+function buildTaskAttachmentsButton(task) {
+  const imageIds = Array.isArray(task?.imageIds) ? task.imageIds.filter(Boolean) : [];
+  if (!imageIds.length) {return null;}
+  const attachmentCount = imageIds.length;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.viewTaskAttachments = task.id;
+  button.className = "title-icon-btn task-attachments-btn";
+  button.title = `View ${attachmentCount} attachment${attachmentCount === 1 ? "" : "s"}`;
+  button.setAttribute(
+    "aria-label",
+    `View ${attachmentCount} attachment${attachmentCount === 1 ? "" : "s"}`
+  );
+  button.setAttribute("data-test-skedpal", "task-attachments-btn");
+  const icon = document.createElement("span");
+  icon.setAttribute("data-test-skedpal", "task-attachments-icon");
+  icon.innerHTML = paperclipIconSvg;
+  const count = document.createElement("span");
+  count.className = "task-attachments-btn-count";
+  count.setAttribute("data-test-skedpal", "task-attachments-count");
+  count.textContent = String(attachmentCount);
+  button.appendChild(icon);
+  button.appendChild(count);
+  return button;
+}
+
 function buildTaskTitleActions(task, detailsOpen) {
   const titleActions = document.createElement("div");
-  titleActions.className = "title-actions task-title-actions";
+  titleActions.className = "task-title-actions";
   titleActions.setAttribute("data-test-skedpal", "task-title-actions");
+  const hoverActions = document.createElement("div");
+  hoverActions.className = "title-actions task-title-hover-actions";
+  hoverActions.setAttribute("data-test-skedpal", "task-title-hover-actions");
   const menuWrap = document.createElement("div");
   menuWrap.className = "relative inline-flex";
   menuWrap.setAttribute("data-test-skedpal", "task-actions-menu-wrap");
   const menu = buildTaskActionsMenu(task);
   const menuToggleBtn = buildMenuToggleButton(task.id, menu.id);
+  const attachmentsBtn = buildTaskAttachmentsButton(task);
   const detailsToggleBtn = buildDetailsToggleButton(task.id, detailsOpen);
   menuWrap.appendChild(menuToggleBtn);
   menuWrap.appendChild(menu);
-  titleActions.appendChild(menuWrap);
-  titleActions.appendChild(detailsToggleBtn);
+  hoverActions.appendChild(menuWrap);
+  if (attachmentsBtn) {
+    titleActions.appendChild(attachmentsBtn);
+  }
+  hoverActions.appendChild(detailsToggleBtn);
+  titleActions.appendChild(hoverActions);
   return titleActions;
 }
 

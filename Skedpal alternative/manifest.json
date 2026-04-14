@@ -16,6 +16,7 @@
   },
   "permissions": [
     "alarms",
+    "clipboardRead",
     "identity",
     "storage",
     "contextMenus",

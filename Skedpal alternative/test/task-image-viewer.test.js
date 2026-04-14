@@ -1,0 +1,1250 @@
+import "fake-indexeddb/auto.js";
+import assert from "assert";
+import { beforeEach, describe, it } from "mocha";
+import { saveTaskImage } from "../src/data/db.js";
+
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = tagName.toUpperCase();
+    this.children = [];
+    this.parentElement = null;
+    this.attributes = {};
+    this.dataset = {};
+    this.className = "";
+    this.style = {};
+    this.textContent = "";
+    this.innerHTML = "";
+    this.listeners = {};
+    this._classSet = new Set();
+    this.classList = {
+      add: (...names) => names.forEach((name) => this._classSet.add(name)),
+      remove: (...names) => names.forEach((name) => this._classSet.delete(name)),
+      toggle: (name, force) => {
+        if (force === undefined) {
+          if (this._classSet.has(name)) {this._classSet.delete(name);}
+          else {this._classSet.add(name);}
+          return;
+        }
+        if (force) {this._classSet.add(name);}
+        else {this._classSet.delete(name);}
+      },
+      contains: (name) => this._classSet.has(name)
+    };
+  }
+
+  appendChild(child) {
+    child.parentElement = this;
+    this.children.push(child);
+    return child;
+  }
+
+  remove() {
+    if (!this.parentElement) {return;}
+    this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
+    this.parentElement = null;
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+    if (name.startsWith("data-")) {
+      const key = name
+        .slice(5)
+        .replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase());
+      this.dataset[key] = String(value);
+    }
+  }
+
+  addEventListener(type, handler) {
+    this.listeners[type] = handler;
+  }
+
+  removeEventListener(type, handler) {
+    if (this.listeners[type] === handler) {
+      delete this.listeners[type];
+    }
+  }
+
+  dispatchEvent(event) {
+    this.listeners[event.type]?.(event);
+    return true;
+  }
+}
+
+function installDomStubs() {
+  const body = new FakeElement("body");
+  const windowListeners = {};
+  global.document = {
+    body,
+    createElement: (tagName) => new FakeElement(tagName),
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    getElementById: () => null
+  };
+  global.window = {
+    addEventListener: (type, handler) => {
+      windowListeners[type] = handler;
+    },
+    removeEventListener: (type, handler) => {
+      if (windowListeners[type] === handler) {
+        delete windowListeners[type];
+      }
+    },
+    listeners: windowListeners
+  };
+  return { body, windowListeners };
+}
+
+function findByTestAttr(root, value) {
+  if (!root) {return null;}
+  if (root.attributes?.["data-test-skedpal"] === value) {return root;}
+  for (const child of root.children || []) {
+    const found = findByTestAttr(child, value);
+    if (found) {return found;}
+  }
+  return null;
+}
+
+installDomStubs();
+
+const {
+  attachTaskImages,
+  getClipboardImageFiles,
+  getNavigatorClipboardImageFiles,
+  removeTaskImageAttachment,
+  readTaskImageFileAsDataUrl,
+  sortTaskImages
+} = await import("../src/ui/tasks/task-images.js");
+const { createInlineTitleImagePasteController } = await import(
+  "../src/ui/tasks/task-inline-edit-images.js"
+);
+const { openTaskImageViewer, closeTaskImageViewer, cleanupTaskImageViewer } = await import(
+  "../src/ui/tasks/task-image-viewer.js"
+);
+const { state } = await import("../src/ui/state/page-state.js");
+
+describe("task image viewer", () => {
+  beforeEach(() => {
+    installDomStubs();
+    state.tasksCache = [];
+    cleanupTaskImageViewer();
+  });
+
+  it("stores task images separately and updates task image ids", async () => {
+    const task = { id: "task-image-attach", title: "Attach image" };
+    const result = await attachTaskImages(task, [{ type: "image/png", name: "clip.png" }], {
+      createIdFn: () => "img-attach-1",
+      readImageFn: async () => "data:image/png;base64,attach",
+      saveTaskFn: async () => {},
+      saveTaskImageFn: async () => {}
+    });
+
+    assert.strictEqual(result.updatedTask.imageIds.length, 1);
+    assert.strictEqual(result.updatedTask.imageIds[0], "img-attach-1");
+    assert.strictEqual(result.taskImages[0].taskId, task.id);
+    assert.strictEqual(result.taskImages[0].dataUrl, "data:image/png;base64,attach");
+  });
+
+  it("builds fallback image names and skips empty image reads", async () => {
+    const task = { id: "task-image-fallback", title: "Fallback image" };
+    const withFallbackName = await attachTaskImages(task, [{ type: "image/png" }], {
+      createIdFn: () => "img-fallback-name",
+      readImageFn: async () => "data:image/png;base64,fallback",
+      saveTaskFn: async () => {},
+      saveTaskImageFn: async () => {}
+    });
+    assert.ok(withFallbackName.taskImages[0].name.startsWith("Clipboard image"));
+
+    const skipped = await attachTaskImages(task, [{ type: "image/png" }], {
+      readImageFn: async () => "",
+      saveTaskFn: async () => {},
+      saveTaskImageFn: async () => {}
+    });
+    assert.deepStrictEqual(skipped.taskImages, []);
+  });
+
+  it("rejects attachment reads when FileReader is unavailable", async () => {
+    const originalFileReader = global.FileReader;
+    delete global.FileReader;
+    try {
+      await assert.rejects(
+        () => attachTaskImages(
+          { id: "task-image-reader", title: "Needs reader" },
+          [{ type: "image/png" }],
+          {
+            saveTaskFn: async () => {},
+            saveTaskImageFn: async () => {}
+          }
+        ),
+        /FileReader unavailable/
+      );
+    } finally {
+      global.FileReader = originalFileReader;
+    }
+  });
+
+  it("returns clipboard image files from items or direct file lists", () => {
+    const fromItems = getClipboardImageFiles({
+      items: [
+        { type: "text/plain", getAsFile: () => null },
+        {
+          type: "image/png",
+          getAsFile: () => ({ type: "image/png", name: "item.png" })
+        }
+      ]
+    });
+    assert.strictEqual(fromItems.length, 1);
+    assert.strictEqual(fromItems[0].name, "item.png");
+
+    const fromFiles = getClipboardImageFiles({
+      files: [
+        { type: "image/jpeg", name: "file.jpg" },
+        { type: "text/plain", name: "skip.txt" }
+      ]
+    });
+    assert.strictEqual(fromFiles.length, 1);
+    assert.strictEqual(fromFiles[0].name, "file.jpg");
+  });
+
+  it("returns an empty data url for non-image files", async () => {
+    assert.strictEqual(
+      await readTaskImageFileAsDataUrl({ type: "text/plain", name: "notes.txt" }),
+      ""
+    );
+  });
+
+  it("rejects image reads when file reading fails", async () => {
+    const originalFileReader = global.FileReader;
+    global.FileReader = class {
+      constructor() {
+        this.error = new Error("Image read failed");
+      }
+
+      readAsDataURL() {
+        this.onerror?.();
+      }
+    };
+
+    try {
+      await assert.rejects(
+        () => readTaskImageFileAsDataUrl({ type: "image/png", name: "broken.png" }),
+        /Image read failed/
+      );
+    } finally {
+      global.FileReader = originalFileReader;
+    }
+  });
+
+  it("returns no clipboard files when image items cannot produce files", () => {
+    const files = getClipboardImageFiles({
+      items: [{
+        type: "image/png"
+      }]
+    });
+    assert.deepStrictEqual(files, []);
+  });
+
+  it("returns no navigator clipboard files when clipboard read is unavailable", async () => {
+    const originalNavigator = global.navigator;
+    global.navigator = {};
+    try {
+      assert.deepStrictEqual(await getNavigatorClipboardImageFiles(), []);
+    } finally {
+      global.navigator = originalNavigator;
+    }
+  });
+
+  it("reads image blobs from navigator clipboard when available", async () => {
+    const originalNavigator = global.navigator;
+    global.navigator = {
+      clipboard: {
+        read: async () => [{
+          types: ["image/png"],
+          getType: async () => ({ type: "image/png", size: 10 })
+        }]
+      }
+    };
+    try {
+      const files = await getNavigatorClipboardImageFiles();
+      assert.strictEqual(files.length, 1);
+      assert.strictEqual(files[0].type, "image/png");
+      assert.ok(String(files[0].name || "").includes("clipboard-image-"));
+    } finally {
+      global.navigator = originalNavigator;
+    }
+  });
+
+  it("uses the File constructor for navigator clipboard images when available", async () => {
+    const originalNavigator = global.navigator;
+    const originalFile = global.File;
+    global.File = class {
+      constructor(parts, name, options) {
+        this.parts = parts;
+        this.name = name;
+        this.type = options.type;
+        this.lastModified = options.lastModified;
+      }
+    };
+    global.navigator = {
+      clipboard: {
+        read: async () => [{
+          types: ["image/jpeg"],
+          getType: async () => ({ type: "image/jpeg", size: 5 })
+        }]
+      }
+    };
+    try {
+      const files = await getNavigatorClipboardImageFiles();
+      assert.strictEqual(files.length, 1);
+      assert.ok(files[0] instanceof global.File);
+      assert.strictEqual(files[0].type, "image/jpeg");
+    } finally {
+      global.navigator = originalNavigator;
+      global.File = originalFile;
+    }
+  });
+
+  it("returns no navigator clipboard files when clipboard read fails", async () => {
+    const originalNavigator = global.navigator;
+    global.navigator = {
+      clipboard: {
+        read: async () => {
+          throw new Error("Clipboard denied");
+        }
+      }
+    };
+    try {
+      assert.deepStrictEqual(await getNavigatorClipboardImageFiles(), []);
+    } finally {
+      global.navigator = originalNavigator;
+    }
+  });
+
+  it("returns no navigator clipboard files when the clipboard is empty", async () => {
+    const originalNavigator = global.navigator;
+    global.navigator = {
+      clipboard: {
+        read: async () => []
+      }
+    };
+    try {
+      assert.deepStrictEqual(await getNavigatorClipboardImageFiles(), []);
+    } finally {
+      global.navigator = originalNavigator;
+    }
+  });
+
+  it("skips navigator clipboard items without usable image blobs", async () => {
+    const originalNavigator = global.navigator;
+    global.navigator = {
+      clipboard: {
+        read: async () => [
+          {
+            types: ["text/plain"],
+            getType: async () => ({ type: "text/plain" })
+          },
+          {
+            types: ["image/png"]
+          },
+          {
+            types: ["image/png"],
+            getType: async () => null
+          }
+        ]
+      }
+    };
+    try {
+      assert.deepStrictEqual(await getNavigatorClipboardImageFiles(), []);
+    } finally {
+      global.navigator = originalNavigator;
+    }
+  });
+
+  it("skips navigator clipboard items without image metadata", async () => {
+    const originalNavigator = global.navigator;
+    global.navigator = {
+      clipboard: {
+        read: async () => [{}]
+      }
+    };
+    try {
+      assert.deepStrictEqual(await getNavigatorClipboardImageFiles(), []);
+    } finally {
+      global.navigator = originalNavigator;
+    }
+  });
+
+  it("sorts task images by task image ids before created time", () => {
+    const task = { imageIds: ["img-2", "img-1"] };
+    const sorted = sortTaskImages(task, [
+      { id: "img-1", createdAt: "2026-04-13T11:00:00.000Z" },
+      { id: "img-2", createdAt: "2026-04-13T12:00:00.000Z" },
+      { id: "img-3", createdAt: "2026-04-13T10:00:00.000Z" }
+    ]);
+    assert.deepStrictEqual(sorted.map((entry) => entry.id), ["img-2", "img-1", "img-3"]);
+  });
+
+  it("sorts safely when task image inputs are missing", () => {
+    assert.deepStrictEqual(sortTaskImages(null, null), []);
+  });
+
+  it("no-ops when attachments are missing or not images", async () => {
+    const noTask = await attachTaskImages(null, [{ type: "image/png" }], {});
+    assert.strictEqual(noTask.updatedTask, null);
+    assert.deepStrictEqual(noTask.taskImages, []);
+
+    const task = { id: "task-no-image", title: "No image" };
+    const noImages = await attachTaskImages(task, [{ type: "text/plain" }], {});
+    assert.strictEqual(noImages.updatedTask, task);
+    assert.deepStrictEqual(noImages.taskImages, []);
+
+    const noFileList = await attachTaskImages(task, null, {});
+    assert.strictEqual(noFileList.updatedTask, task);
+    assert.deepStrictEqual(noFileList.taskImages, []);
+  });
+
+  it("returns the original task when removing attachments without enough context", async () => {
+    assert.deepStrictEqual(
+      await removeTaskImageAttachment(null, "img-missing"),
+      { updatedTask: null, removedTaskImageId: "" }
+    );
+    const task = { id: "task-remove-no-id", title: "Remove skip", imageIds: ["img-1"] };
+    assert.deepStrictEqual(
+      await removeTaskImageAttachment(task, ""),
+      { updatedTask: task, removedTaskImageId: "" }
+    );
+  });
+
+  it("adds attached tasks into an empty tasks cache", async () => {
+    state.tasksCache = null;
+    const task = { id: "task-cache-append", title: "Cache append" };
+    const result = await attachTaskImages(task, [{ type: "image/png", name: "cache.png" }], {
+      createIdFn: () => "img-cache-append",
+      readImageFn: async () => "data:image/png;base64,cache",
+      saveTaskFn: async () => {},
+      saveTaskImageFn: async () => {}
+    });
+
+    assert.strictEqual(result.updatedTask.imageIds[0], "img-cache-append");
+    assert.strictEqual(Array.isArray(state.tasksCache), true);
+    assert.strictEqual(state.tasksCache.length, 1);
+    assert.strictEqual(state.tasksCache[0].id, task.id);
+  });
+
+  it("opens a task attachment viewer and navigates between images", async () => {
+    const { body, windowListeners } = installDomStubs();
+    const task = {
+      id: "task-image-viewer",
+      title: "Viewer task",
+      imageIds: ["img-view-1", "img-view-2"]
+    };
+    state.tasksCache = [task];
+
+    await attachTaskImages(task, [
+      { type: "image/png", name: "first.png" },
+      { type: "image/png", name: "second.png" }
+    ], {
+      createIdFn: (() => {
+        const ids = ["img-view-1", "img-view-2"];
+        return () => ids.shift();
+      })(),
+      readImageFn: async (file) =>
+        file.name === "first.png"
+          ? "data:image/png;base64,first"
+          : "data:image/png;base64,second"
+    });
+
+    const opened = await openTaskImageViewer(task.id);
+    assert.strictEqual(opened, true);
+
+    const overlay = findByTestAttr(body, "task-image-viewer");
+    const image = findByTestAttr(body, "task-image-viewer-image");
+    const subtitle = findByTestAttr(body, "task-image-viewer-subtitle");
+    const downloadBtn = findByTestAttr(body, "task-image-viewer-download");
+    const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
+    const downloadIcon = findByTestAttr(body, "task-image-viewer-download-icon");
+    const deleteIcon = findByTestAttr(body, "task-image-viewer-delete-icon");
+    const nextBtn = findByTestAttr(body, "task-image-viewer-next");
+    const nextIcon = findByTestAttr(body, "task-image-viewer-next-icon");
+    assert.ok(overlay);
+    assert.ok(image);
+    assert.ok(subtitle);
+    assert.ok(downloadBtn);
+    assert.ok(deleteBtn);
+    assert.ok(downloadIcon);
+    assert.ok(deleteIcon);
+    assert.ok(nextIcon);
+    assert.strictEqual(downloadBtn.children.length, 2);
+    assert.strictEqual(deleteBtn.children.length, 2);
+    assert.strictEqual(nextBtn.children.length, 2);
+    assert.strictEqual(overlay.classList.contains("hidden"), false);
+    assert.strictEqual(image.src, "data:image/png;base64,first");
+    assert.ok(subtitle.textContent.includes("1 of 2"));
+
+    nextBtn.dispatchEvent({ type: "click" });
+    assert.strictEqual(image.src, "data:image/png;base64,second");
+    assert.ok(subtitle.textContent.includes("2 of 2"));
+
+    const prevBtn = findByTestAttr(body, "task-image-viewer-prev");
+    const prevIcon = findByTestAttr(body, "task-image-viewer-prev-icon");
+    assert.ok(prevIcon);
+    assert.strictEqual(prevBtn.children.length, 2);
+    prevBtn.dispatchEvent({ type: "click" });
+    assert.strictEqual(image.src, "data:image/png;base64,first");
+
+    windowListeners.keydown({
+      key: "ArrowRight",
+      preventDefault: () => {}
+    });
+    assert.strictEqual(image.src, "data:image/png;base64,second");
+    windowListeners.keydown({
+      key: "ArrowLeft",
+      preventDefault: () => {}
+    });
+    assert.strictEqual(image.src, "data:image/png;base64,first");
+
+    windowListeners.keydown({
+      key: "Escape",
+      preventDefault: () => {}
+    });
+    assert.strictEqual(overlay.classList.contains("hidden"), true);
+    closeTaskImageViewer();
+  });
+
+  it("downloads the active attachment from the viewer", async () => {
+    const { body } = installDomStubs();
+    const originalCreateElement = global.document.createElement;
+    const createdLinks = [];
+    global.document.createElement = (tagName) => {
+      const element = originalCreateElement(tagName);
+      if (String(tagName).toLowerCase() === "a") {
+        element.click = () => {
+          element.clicked = true;
+        };
+        createdLinks.push(element);
+      }
+      return element;
+    };
+    const task = {
+      id: "task-image-download",
+      title: "Download attachment",
+      imageIds: ["img-download"]
+    };
+    state.tasksCache = [task];
+
+    try {
+      await attachTaskImages(task, [{ type: "image/png", name: "receipt.png" }], {
+        createIdFn: () => "img-download",
+        readImageFn: async () => "data:image/png;base64,download"
+      });
+
+      assert.strictEqual(await openTaskImageViewer(task.id), true);
+
+      const downloadBtn = findByTestAttr(body, "task-image-viewer-download");
+      await downloadBtn.listeners.click();
+
+      assert.strictEqual(createdLinks.length, 1);
+      assert.strictEqual(createdLinks[0].href, "data:image/png;base64,download");
+      assert.strictEqual(createdLinks[0].download, "receipt.png");
+      assert.strictEqual(createdLinks[0].clicked, true);
+      assert.strictEqual(body.children.includes(createdLinks[0]), false);
+    } finally {
+      global.document.createElement = originalCreateElement;
+    }
+  });
+
+  it("downloads without link.click and sanitizes fallback filenames", async () => {
+    const { body } = installDomStubs();
+    const originalCreateElement = global.document.createElement;
+    const createdLinks = [];
+    global.document.createElement = (tagName) => {
+      const element = originalCreateElement(tagName);
+      if (String(tagName).toLowerCase() === "a") {
+        createdLinks.push(element);
+      }
+      return element;
+    };
+    const task = {
+      id: "task-image-download-sanitize",
+      title: "Download sanitize",
+      imageIds: ["img-download-sanitize"]
+    };
+    state.tasksCache = [task];
+
+    try {
+      await attachTaskImages(task, [{ type: "image/png", name: "bad:/name?.png" }], {
+        createIdFn: () => "img-download-sanitize",
+        readImageFn: async () => "data:image/png;base64,sanitize"
+      });
+
+      assert.strictEqual(await openTaskImageViewer(task.id), true);
+
+      const downloadBtn = findByTestAttr(body, "task-image-viewer-download");
+      await downloadBtn.listeners.click();
+
+      assert.strictEqual(createdLinks.length, 1);
+      assert.strictEqual(createdLinks[0].download, "bad-name-.png");
+      assert.strictEqual(body.children.includes(createdLinks[0]), false);
+    } finally {
+      global.document.createElement = originalCreateElement;
+    }
+  });
+
+  it("downloads with a default filename when the attachment name is blank", async () => {
+    const { body } = installDomStubs();
+    const originalCreateElement = global.document.createElement;
+    const createdLinks = [];
+    global.document.createElement = (tagName) => {
+      const element = originalCreateElement(tagName);
+      if (String(tagName).toLowerCase() === "a") {
+        createdLinks.push(element);
+      }
+      return element;
+    };
+    const task = {
+      id: "task-image-download-default-name",
+      title: "Default download name",
+      imageIds: ["img-download-default-name"]
+    };
+    state.tasksCache = [task];
+
+    try {
+      await attachTaskImages(task, [{ type: "image/png", name: "   " }], {
+        createIdFn: () => "img-download-default-name",
+        readImageFn: async () => "data:image/png;base64,default-name"
+      });
+
+      assert.strictEqual(await openTaskImageViewer(task.id), true);
+
+      const downloadBtn = findByTestAttr(body, "task-image-viewer-download");
+      await downloadBtn.listeners.click();
+
+      assert.strictEqual(createdLinks.length, 1);
+      assert.ok(createdLinks[0].download.startsWith("Clipboard image"));
+    } finally {
+      global.document.createElement = originalCreateElement;
+    }
+  });
+
+  it("deletes the active attachment from the viewer and updates task image ids", async () => {
+    const { body } = installDomStubs();
+    const task = {
+      id: "task-image-delete",
+      title: "Delete attachment",
+      imageIds: ["img-delete-1", "img-delete-2"]
+    };
+    state.tasksCache = [task];
+
+    await attachTaskImages(task, [
+      { type: "image/png", name: "first.png" },
+      { type: "image/png", name: "second.png" }
+    ], {
+      createIdFn: (() => {
+        const ids = ["img-delete-1", "img-delete-2"];
+        return () => ids.shift();
+      })(),
+      readImageFn: async (file) =>
+        file.name === "first.png"
+          ? "data:image/png;base64,first"
+          : "data:image/png;base64,second"
+    });
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+
+    const image = findByTestAttr(body, "task-image-viewer-image");
+    const subtitle = findByTestAttr(body, "task-image-viewer-subtitle");
+    const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
+    assert.strictEqual(image.src, "data:image/png;base64,first");
+
+    await deleteBtn.listeners.click();
+
+    assert.strictEqual(image.src, "data:image/png;base64,second");
+    assert.strictEqual(subtitle.textContent, "1 of 1 • second.png");
+    assert.deepStrictEqual(state.tasksCache[0].imageIds, ["img-delete-2"]);
+  });
+
+  it("ignores repeat delete clicks while deleting and keeps the fallback title for empty tasks", async () => {
+    const { body } = installDomStubs();
+    const task = {
+      id: "task-image-delete-inflight",
+      title: "",
+      imageIds: ["img-delete-inflight-1", "img-delete-inflight-2"]
+    };
+    state.tasksCache = [task];
+
+    await attachTaskImages(task, [
+      { type: "image/png", name: "first.png" },
+      { type: "image/png", name: "second.png" }
+    ], {
+      createIdFn: (() => {
+        const ids = ["img-delete-inflight-1", "img-delete-inflight-2"];
+        return () => ids.shift();
+      })(),
+      readImageFn: async (file) =>
+        file.name === "first.png"
+          ? "data:image/png;base64,inflight-first"
+          : "data:image/png;base64,inflight-second"
+    });
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+
+    const title = findByTestAttr(body, "task-image-viewer-title");
+    const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
+    const deleteLabel = findByTestAttr(body, "task-image-viewer-delete-label");
+    const firstDelete = deleteBtn.listeners.click();
+
+    assert.strictEqual(deleteBtn.disabled, true);
+    assert.strictEqual(deleteBtn.attributes["aria-label"], "Deleting attachment...");
+    assert.strictEqual(deleteLabel.textContent, "Deleting attachment...");
+
+    await deleteBtn.listeners.click();
+    await firstDelete;
+
+    assert.strictEqual(title.textContent, "Task attachment");
+    assert.deepStrictEqual(state.tasksCache[0].imageIds, ["img-delete-inflight-2"]);
+  });
+
+  it("returns false when opening the viewer without a matching task or attachments", async () => {
+    assert.strictEqual(await openTaskImageViewer(""), false);
+    state.tasksCache = [];
+    assert.strictEqual(await openTaskImageViewer("missing-task"), false);
+
+    state.tasksCache = [{ id: "task-no-attachments", title: "No attachments", imageIds: [] }];
+    assert.strictEqual(await openTaskImageViewer("task-no-attachments"), false);
+  });
+
+  it("handles single-image viewers and closes from overlay or close button", async () => {
+    const { body } = installDomStubs();
+    const task = { id: "task-single-image", title: "Single attachment", imageIds: ["img-single"] };
+    state.tasksCache = [task];
+
+    await attachTaskImages(task, [{ type: "image/png", name: "single.png" }], {
+      createIdFn: () => "img-single",
+      readImageFn: async () => "data:image/png;base64,single"
+    });
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+
+    const overlay = findByTestAttr(body, "task-image-viewer");
+    const panel = findByTestAttr(body, "task-image-viewer-panel");
+    const closeBtn = findByTestAttr(body, "task-image-viewer-close");
+    const prevBtn = findByTestAttr(body, "task-image-viewer-prev");
+    const nextBtn = findByTestAttr(body, "task-image-viewer-next");
+    assert.strictEqual(prevBtn.disabled, true);
+    assert.strictEqual(nextBtn.disabled, true);
+
+    overlay.dispatchEvent({ type: "click", target: panel });
+    assert.strictEqual(overlay.classList.contains("hidden"), false);
+    overlay.dispatchEvent({ type: "click", target: overlay });
+    assert.strictEqual(overlay.classList.contains("hidden"), true);
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+    closeBtn.dispatchEvent({ type: "click" });
+    assert.strictEqual(overlay.classList.contains("hidden"), true);
+  });
+
+  it("closes the viewer after deleting the last attachment", async () => {
+    const { body } = installDomStubs();
+    const task = { id: "task-delete-last", title: "Last attachment", imageIds: ["img-last"] };
+    state.tasksCache = [task];
+
+    await attachTaskImages(task, [{ type: "image/png", name: "last.png" }], {
+      createIdFn: () => "img-last",
+      readImageFn: async () => "data:image/png;base64,last"
+    });
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+
+    const overlay = findByTestAttr(body, "task-image-viewer");
+    const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
+
+    await deleteBtn.listeners.click();
+
+    assert.strictEqual(overlay.classList.contains("hidden"), true);
+    assert.deepStrictEqual(state.tasksCache[0].imageIds, []);
+  });
+
+  it("deletes with a fallback task snapshot and dispatches a task refresh event", async () => {
+    const { body } = installDomStubs();
+    const dispatchedEvents = [];
+    global.window.dispatchEvent = (event) => {
+      dispatchedEvents.push(event.type);
+      return true;
+    };
+    const task = { id: "task-delete-fallback", title: "Fallback delete", imageIds: ["img-fallback-delete"] };
+    state.tasksCache = [task];
+
+    await attachTaskImages(task, [{ type: "image/png", name: "fallback.png" }], {
+      createIdFn: () => "img-fallback-delete",
+      readImageFn: async () => "data:image/png;base64,fallback"
+    });
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+    state.tasksCache = [];
+
+    const overlay = findByTestAttr(body, "task-image-viewer");
+    const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
+    await deleteBtn.listeners.click();
+
+    assert.strictEqual(overlay.classList.contains("hidden"), true);
+    assert.deepStrictEqual(dispatchedEvents, ["skedpal:tasks-updated"]);
+  });
+
+  it("keeps the viewer open when deleting an attachment throws", async () => {
+    const { body } = installDomStubs();
+    const originalConsoleError = console.error;
+    const originalEvent = global.Event;
+    global.window.dispatchEvent = () => true;
+    const task = {
+      id: "task-delete-error",
+      title: "Delete error",
+      imageIds: ["img-delete-error-1", "img-delete-error-2"]
+    };
+    state.tasksCache = [task];
+
+    await attachTaskImages(task, [
+      { type: "image/png", name: "error-1.png" },
+      { type: "image/png", name: "error-2.png" }
+    ], {
+      createIdFn: (() => {
+        const ids = ["img-delete-error-1", "img-delete-error-2"];
+        return () => ids.shift();
+      })(),
+      readImageFn: async (file) =>
+        file.name === "error-1.png"
+          ? "data:image/png;base64,error-1"
+          : "data:image/png;base64,error-2"
+    });
+
+    const errors = [];
+    console.error = (...args) => {
+      errors.push(args);
+    };
+    delete global.Event;
+
+    try {
+      assert.strictEqual(await openTaskImageViewer(task.id), true);
+      const overlay = findByTestAttr(body, "task-image-viewer");
+      const image = findByTestAttr(body, "task-image-viewer-image");
+      const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
+
+      await deleteBtn.listeners.click();
+
+      assert.strictEqual(overlay.classList.contains("hidden"), false);
+      assert.strictEqual(image.src, "data:image/png;base64,error-2");
+      assert.strictEqual(errors.length > 0, true);
+      assert.deepStrictEqual(state.tasksCache[0].imageIds, ["img-delete-error-2"]);
+    } finally {
+      console.error = originalConsoleError;
+      global.Event = originalEvent;
+    }
+  });
+
+  it("uses a fallback viewer title when the task title is empty", async () => {
+    const { body } = installDomStubs();
+    const task = { id: "task-empty-viewer-title", title: "", imageIds: ["img-empty-title"] };
+    state.tasksCache = [task];
+
+    await attachTaskImages(task, [{ type: "image/png", name: "viewer.png" }], {
+      createIdFn: () => "img-empty-title",
+      readImageFn: async () => "data:image/png;base64,viewer"
+    });
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+    const title = findByTestAttr(body, "task-image-viewer-title");
+    assert.strictEqual(title.textContent, "Task attachment");
+  });
+
+  it("shows attachment errors when inline paste saves no images or throws", async () => {
+    const originalFileReader = global.FileReader;
+    const titleEl = document.createElement("div");
+    titleEl.setAttribute("data-test-skedpal", "task-title");
+
+    global.FileReader = class {
+      readAsDataURL() {
+        this.result = "";
+        this.onload?.();
+      }
+    };
+
+    try {
+      const emptyController = createInlineTitleImagePasteController({
+        titleEl,
+        task: { id: "task-inline-empty", title: "Empty image" }
+      });
+      await emptyController.handlePaste({
+        clipboardData: {
+          items: [{
+            type: "image/png",
+            getAsFile: () => ({ type: "image/png", name: "empty.png" })
+          }]
+        },
+        preventDefault: () => {}
+      });
+      const status = findByTestAttr(titleEl, "task-title-inline-paste-status");
+      assert.strictEqual(status.textContent, "Couldn't attach image.");
+      emptyController.handleInput();
+      assert.strictEqual(status.textContent, "");
+
+      delete global.FileReader;
+      const errorTitleEl = document.createElement("div");
+      errorTitleEl.setAttribute("data-test-skedpal", "task-title");
+      const errorController = createInlineTitleImagePasteController({
+        titleEl: errorTitleEl,
+        task: { id: "task-inline-error", title: "Error image" }
+      });
+      await errorController.handlePaste({
+        clipboardData: {
+          items: [{
+            type: "image/png",
+            getAsFile: () => ({ type: "image/png", name: "error.png" })
+          }]
+        },
+        preventDefault: () => {}
+      });
+      const errorStatus = findByTestAttr(errorTitleEl, "task-title-inline-paste-status");
+      assert.strictEqual(errorStatus.textContent, "Couldn't attach image.");
+    } finally {
+      global.FileReader = originalFileReader;
+    }
+  });
+
+  it("ignores non-image clipboard pastes and updates inline edit state after a successful paste", async () => {
+    const originalFileReader = global.FileReader;
+    const titleEl = document.createElement("div");
+    titleEl.setAttribute("data-test-skedpal", "task-title");
+    const task = { id: "task-inline-success", title: "Paste success" };
+    state.tasksCache = [task];
+
+    let finishRead = null;
+    global.FileReader = class {
+      readAsDataURL() {
+        finishRead = () => {
+          this.result = "data:image/png;base64,success";
+          this.onload?.();
+        };
+      }
+    };
+
+    try {
+      const updatedTasks = [];
+      const controller = createInlineTitleImagePasteController({
+        titleEl,
+        task,
+        onTaskUpdate: (updatedTask) => updatedTasks.push(updatedTask)
+      });
+      const status = findByTestAttr(titleEl, "task-title-inline-paste-status");
+      let prevented = false;
+
+      await controller.handlePaste({
+        clipboardData: {
+          items: [{ type: "text/plain", getAsFile: () => null }]
+        },
+        preventDefault: () => {
+          prevented = true;
+        }
+      });
+
+      assert.strictEqual(prevented, false);
+      assert.strictEqual(status.textContent, "");
+      assert.strictEqual(controller.hasChanges(), false);
+      assert.strictEqual(controller.getTask().id, task.id);
+
+      const pastePromise = controller.handlePaste({
+        clipboardData: {
+          items: [{
+            type: "image/png",
+            getAsFile: () => ({ type: "image/png", name: "success.png" })
+          }]
+        },
+        preventDefault: () => {
+          prevented = true;
+        }
+      });
+
+      await Promise.resolve();
+      assert.strictEqual(controller.isPending(), true);
+      controller.handleInput();
+      assert.strictEqual(status.textContent, "Attaching image...");
+
+      finishRead?.();
+      await pastePromise;
+
+      assert.strictEqual(prevented, true);
+      assert.strictEqual(status.textContent, "Attachment added.");
+      assert.strictEqual(controller.hasChanges(), true);
+      assert.strictEqual(updatedTasks.length, 1);
+      assert.strictEqual(controller.getTask().imageIds.length, 1);
+
+      controller.cleanup();
+      assert.strictEqual(findByTestAttr(titleEl, "task-title-inline-paste-status"), null);
+    } finally {
+      global.FileReader = originalFileReader;
+    }
+  });
+
+  it("shows an inline paste error when attachment results omit stored images", async () => {
+    const titleEl = document.createElement("div");
+    titleEl.setAttribute("data-test-skedpal", "task-title");
+    const task = { id: "task-inline-missing-images", title: "Missing images" };
+    let updatedTask = null;
+
+    const controller = createInlineTitleImagePasteController({
+      titleEl,
+      task,
+      onTaskUpdate: (nextTask) => {
+        updatedTask = nextTask;
+      },
+      attachTaskImagesFn: async (activeTask) => ({
+        updatedTask: { ...activeTask, imageIds: ["img-missing"] }
+      })
+    });
+
+    await controller.handlePaste({
+      clipboardData: {
+        items: [{
+          type: "image/png",
+          getAsFile: () => ({ type: "image/png", name: "missing.png" })
+        }]
+      },
+      preventDefault: () => {}
+    });
+
+    const status = findByTestAttr(titleEl, "task-title-inline-paste-status");
+    assert.strictEqual(status.textContent, "Couldn't attach image.");
+    assert.deepStrictEqual(updatedTask?.imageIds, ["img-missing"]);
+    assert.strictEqual(controller.hasChanges(), false);
+  });
+
+  it("falls back to navigator clipboard images when the paste payload cannot be attached", async () => {
+    const titleEl = document.createElement("div");
+    titleEl.setAttribute("data-test-skedpal", "task-title");
+    const task = { id: "task-inline-fallback", title: "Fallback attach" };
+    const attachedFiles = [];
+
+    const controller = createInlineTitleImagePasteController({
+      titleEl,
+      task,
+      getClipboardImageFilesFn: () => [{ type: "image/png", name: "broken.png" }],
+      getNavigatorClipboardImageFilesFn: async () => [{ type: "image/png", name: "fallback.png" }],
+      attachTaskImagesFn: async (_task, imageFiles) => {
+        attachedFiles.push(imageFiles.map((file) => file.name));
+        if (imageFiles[0]?.name === "broken.png") {
+          throw new Error("Image read failed");
+        }
+        return {
+          updatedTask: { ...task, imageIds: ["img-fallback"] },
+          taskImages: [{ id: "img-fallback" }]
+        };
+      }
+    });
+
+    await controller.handlePaste({
+      clipboardData: {
+        items: [{
+          type: "image/png",
+          getAsFile: () => ({ type: "image/png", name: "broken.png" })
+        }]
+      },
+      preventDefault: () => {}
+    });
+
+    const status = findByTestAttr(titleEl, "task-title-inline-paste-status");
+    assert.deepStrictEqual(attachedFiles, [["broken.png"], ["fallback.png"]]);
+    assert.strictEqual(status.textContent, "Attachment added.");
+    assert.strictEqual(controller.hasChanges(), true);
+  });
+
+  it("uses navigator fallback when clipboard files hint at an image but no direct file is available", async () => {
+    const titleEl = document.createElement("div");
+    titleEl.setAttribute("data-test-skedpal", "task-title");
+    const task = { id: "task-inline-file-hint", title: "File hint" };
+    let attachedCount = 0;
+
+    const controller = createInlineTitleImagePasteController({
+      titleEl,
+      task,
+      getClipboardImageFilesFn: () => [],
+      getNavigatorClipboardImageFilesFn: async () => [{ type: "image/png", name: "hint.png" }],
+      attachTaskImagesFn: async (activeTask, imageFiles) => {
+        attachedCount += imageFiles.length;
+        return {
+          updatedTask: { ...activeTask, imageIds: ["img-file-hint"] },
+          taskImages: [{ id: "img-file-hint" }]
+        };
+      }
+    });
+
+    await controller.handlePaste({
+      clipboardData: {
+        files: [{ type: "image/png", name: "clipboard.png" }]
+      },
+      preventDefault: () => {}
+    });
+
+    assert.strictEqual(attachedCount, 1);
+    assert.strictEqual(controller.hasChanges(), true);
+  });
+
+  it("uses navigator fallback when clipboard items hint at an image but expose no file", async () => {
+    const titleEl = document.createElement("div");
+    titleEl.setAttribute("data-test-skedpal", "task-title");
+    const task = { id: "task-inline-item-hint", title: "Item hint" };
+    let attachedCount = 0;
+
+    const controller = createInlineTitleImagePasteController({
+      titleEl,
+      task,
+      getClipboardImageFilesFn: () => [],
+      getNavigatorClipboardImageFilesFn: async () => [{ type: "image/png", name: "item-hint.png" }],
+      attachTaskImagesFn: async (activeTask, imageFiles) => {
+        attachedCount += imageFiles.length;
+        return {
+          updatedTask: { ...activeTask, imageIds: ["img-item-hint"] },
+          taskImages: [{ id: "img-item-hint" }]
+        };
+      }
+    });
+
+    await controller.handlePaste({
+      clipboardData: {
+        items: [{ type: "image/png" }]
+      },
+      preventDefault: () => {}
+    });
+
+    assert.strictEqual(attachedCount, 1);
+    assert.strictEqual(controller.hasChanges(), true);
+  });
+
+  it("does not retry navigator fallback for non-reader attachment errors", async () => {
+    const titleEl = document.createElement("div");
+    titleEl.setAttribute("data-test-skedpal", "task-title");
+    const task = { id: "task-inline-no-retry", title: "No retry" };
+    let attempts = 0;
+
+    const controller = createInlineTitleImagePasteController({
+      titleEl,
+      task,
+      getClipboardImageFilesFn: () => [{ type: "image/png", name: "broken.png" }],
+      getNavigatorClipboardImageFilesFn: async () => [{ type: "image/png", name: "fallback.png" }],
+      attachTaskImagesFn: async () => {
+        attempts += 1;
+        throw new Error("QuotaExceededError");
+      }
+    });
+
+    await controller.handlePaste({
+      clipboardData: {
+        items: [{ type: "image/png" }]
+      },
+      preventDefault: () => {}
+    });
+
+    const status = findByTestAttr(titleEl, "task-title-inline-paste-status");
+    assert.strictEqual(attempts, 1);
+    assert.strictEqual(status.textContent, "Couldn't attach image.");
+  });
+
+  it("reuses the viewer keydown listener and ignores hidden-viewer key presses", async () => {
+    const { body, windowListeners } = installDomStubs();
+    const task = {
+      id: "task-viewer-reopen",
+      title: "Viewer reopen",
+      imageIds: ["img-reopen-1", "img-reopen-2"]
+    };
+    state.tasksCache = [task];
+
+    await attachTaskImages(task, [
+      { type: "image/png", name: "first.png" },
+      { type: "image/png", name: "second.png" }
+    ], {
+      createIdFn: (() => {
+        const ids = ["img-reopen-1", "img-reopen-2"];
+        return () => ids.shift();
+      })(),
+      readImageFn: async (file) =>
+        file.name === "first.png"
+          ? "data:image/png;base64,first"
+          : "data:image/png;base64,second"
+    });
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+    const firstKeydownHandler = windowListeners.keydown;
+    assert.ok(firstKeydownHandler);
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+    assert.strictEqual(windowListeners.keydown, firstKeydownHandler);
+
+    const overlay = findByTestAttr(body, "task-image-viewer");
+    closeTaskImageViewer();
+    assert.strictEqual(overlay.classList.contains("hidden"), true);
+
+    let prevented = false;
+    firstKeydownHandler({
+      key: "ArrowRight",
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+    assert.strictEqual(prevented, false);
+  });
+
+  it("keeps single-image viewers on the same attachment when stepping", async () => {
+    const { body } = installDomStubs();
+    const task = {
+      id: "task-single-step",
+      title: "Single step",
+      imageIds: ["img-single-step"]
+    };
+    state.tasksCache = [task];
+
+    await saveTaskImage({
+      id: "img-single-step",
+      taskId: task.id,
+      type: "image/png",
+      name: "",
+      dataUrl: "data:image/png;base64,single-step",
+      createdAt: "2026-04-13T00:00:00.000Z"
+    });
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+
+    const image = findByTestAttr(body, "task-image-viewer-image");
+    const subtitle = findByTestAttr(body, "task-image-viewer-subtitle");
+    const prevBtn = findByTestAttr(body, "task-image-viewer-prev");
+    const nextBtn = findByTestAttr(body, "task-image-viewer-next");
+
+    assert.strictEqual(subtitle.textContent, "1 of 1 • Attachment");
+    prevBtn.dispatchEvent({ type: "click" });
+    nextBtn.dispatchEvent({ type: "click" });
+    assert.strictEqual(image.src, "data:image/png;base64,single-step");
+  });
+
+  it("renders stored attachments even when the image payload is blank", async () => {
+    const { body } = installDomStubs();
+    const task = {
+      id: "task-blank-image",
+      title: "Blank image",
+      imageIds: ["img-blank-image"]
+    };
+    state.tasksCache = [task];
+
+    await saveTaskImage({
+      id: "img-blank-image",
+      taskId: task.id,
+      type: "image/png",
+      name: "blank.png",
+      dataUrl: "",
+      createdAt: "2026-04-13T00:00:00.000Z"
+    });
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+
+    const image = findByTestAttr(body, "task-image-viewer-image");
+    const downloadBtn = findByTestAttr(body, "task-image-viewer-download");
+    assert.strictEqual(image.src, "");
+    assert.strictEqual(downloadBtn.disabled, true);
+    await downloadBtn.listeners.click();
+    assert.strictEqual(body.children.length > 1, false);
+  });
+});

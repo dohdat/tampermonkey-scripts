@@ -25,7 +25,15 @@ import {
   syncExternalEventsCache
 } from "../src/ui/calendar-external.js";
 
-const STORES = ["tasks", "timemaps", "settings", "backups", "task-templates", "calendar-cache"];
+const STORES = [
+  "tasks",
+  "timemaps",
+  "settings",
+  "backups",
+  "task-templates",
+  "calendar-cache",
+  "task-images"
+];
 
 function openRawDb() {
   return new Promise((resolve, reject) => {

@@ -1,4 +1,10 @@
-import { saveSettings, saveTask, deleteTask } from "../../data/db.js";
+import {
+  saveSettings,
+  saveTask,
+  deleteTask,
+  getTaskImagesByTaskId,
+  saveTaskImage
+} from "../../data/db.js";
 import {
   TASK_REPEAT_NONE,
   TASK_STATUS_COMPLETED,
@@ -39,6 +45,7 @@ import { openBulkEditBanner } from "./task-bulk-edit.js";
 import { closeTaskActionMenus, handleTaskMenuToggle } from "./task-list-menu.js";
 import { reviewTaskOrganizationScope } from "../settings-task-organization.js";
 import { playTaskCompletionSound } from "../task-completion-sound.js";
+import { openTaskImageViewer } from "./task-image-viewer.js";
 import {
   triggerTaskCompletionFeedback,
   waitForTaskCompletionFeedback
@@ -157,6 +164,7 @@ function parseTaskListClick(btn) {
     dismissReminderTaskId: btn.dataset.dismissReminder,
     clearRemindersTaskId: btn.dataset.clearReminders,
     addSubtaskId: btn.dataset.addSubtask,
+    viewTaskAttachmentsId: btn.dataset.viewTaskAttachments,
     toggleTaskDetailsId: btn.dataset.toggleTaskDetails,
     toggleTaskCollapseId: btn.dataset.toggleTaskCollapse,
     addTaskRow: btn.dataset.addTaskRow
@@ -425,6 +433,10 @@ async function handleTaskActions(action, options = {}) {
       run: () => clearTaskReminders(action.clearRemindersTaskId)
     },
     {
+      when: Boolean(action.viewTaskAttachmentsId),
+      run: () => openTaskImageViewer(action.viewTaskAttachmentsId)
+    },
+    {
       when: action.addSubtaskId !== undefined,
       run: () => handleAddSubtaskAction(action.addSubtaskId, options)
     },
@@ -450,11 +462,15 @@ function handleAddSubtaskAction(taskId, options = {}) {
 async function deleteTaskWithUndo(taskId) {
   const affected = getTaskAndDescendants(taskId, state.tasksCache);
   const snapshot = affected.map((t) => JSON.parse(JSON.stringify(t)));
+  const taskImageSnapshot = (
+    await Promise.all(affected.map((task) => getTaskImagesByTaskId(task.id)))
+  ).flat();
   await Promise.all(affected.map((t) => deleteTask(t.id)));
   await loadTasks();
   if (!snapshot.length) {return;}
   showUndoBanner(formatTaskCountLabel(1, "deleted"), async () => {
     await Promise.all(snapshot.map((t) => saveTask(t)));
+    await Promise.all(taskImageSnapshot.map((taskImage) => saveTaskImage(taskImage)));
     await loadTasks();
   });
 }
@@ -469,12 +485,16 @@ export async function deleteTasksWithUndo(taskIds = []) {
     });
   });
   const snapshot = [...affectedById.values()].map((t) => JSON.parse(JSON.stringify(t)));
+  const taskImageSnapshot = (
+    await Promise.all(snapshot.map((task) => getTaskImagesByTaskId(task.id)))
+  ).flat();
   if (!snapshot.length) {return false;}
   await Promise.all(snapshot.map((task) => deleteTask(task.id)));
   await loadTasks();
   const headline = formatTaskCountLabel(rootIds.length, "deleted");
   showUndoBanner(headline, async () => {
     await Promise.all(snapshot.map((task) => saveTask(task)));
+    await Promise.all(taskImageSnapshot.map((taskImage) => saveTaskImage(taskImage)));
     await loadTasks();
   });
   return true;
@@ -521,7 +541,10 @@ async function handleTaskActionsWithClose(action, options = {}) {
   return handled;
 }
 export async function handleTaskListClick(event, options = {}) {
-  const btn = event.target.closest("button");
+  const btn =
+    event.target.closest?.("[data-view-task-attachments]") ||
+    event.target.closest?.("button") ||
+    null;
   if (!btn) {return;}
   const action = parseTaskListClick(btn);
   const handlers = [

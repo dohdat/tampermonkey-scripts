@@ -49,7 +49,8 @@ function buildDuplicateTask(original, parentId, order, newId) {
     scheduledTimeMapId: null,
     scheduledInstances: [],
     lastScheduledRun: null,
-    reminders: []
+    reminders: [],
+    imageIds: []
   };
 }
 

@@ -5,9 +5,11 @@ import {
   DEFAULT_SETTINGS,
   deleteCalendarCacheEntry,
   deleteTask,
+  deleteTaskImage,
   deleteTimeMap,
   getCalendarCacheEntry,
   getAllTasks,
+  getAllTaskImages,
   getAllTaskTemplates,
   getAllTimeMaps,
   getLatestBackup,
@@ -17,18 +19,28 @@ import {
   saveCalendarCacheEntry,
   saveSettings,
   saveTask,
+  saveTaskImage,
   saveTaskTemplate,
   saveTimeMap,
   deleteTaskTemplate,
   trimTaskCollection
 } from "../src/data/db.js";
+import { DB_VERSION } from "../src/constants.js";
 
 const DB_NAME = "personal-skedpal";
-const STORES = ["tasks", "timemaps", "settings", "backups", "task-templates", "calendar-cache"];
+const STORES = [
+  "tasks",
+  "timemaps",
+  "settings",
+  "backups",
+  "task-templates",
+  "calendar-cache",
+  "task-images"
+];
 
 function openRawDb() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 4);
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
@@ -65,6 +77,38 @@ describe("db", () => {
     assert.deepStrictEqual(await getAllTasks(), [task]);
     await deleteTask(task.id);
     assert.deepStrictEqual(await getAllTasks(), []);
+  });
+
+  it("saveTaskImage and deleteTaskImage round trip", async () => {
+    const taskImage = {
+      id: "img-1",
+      taskId: "task-1",
+      name: "clipboard.png",
+      type: "image/png",
+      dataUrl: "data:image/png;base64,abc",
+      createdAt: "2026-04-13T21:00:00.000Z"
+    };
+    const saved = await saveTaskImage(taskImage);
+    assert.deepStrictEqual(saved, taskImage);
+    assert.deepStrictEqual(await getAllTaskImages(), [taskImage]);
+    await deleteTaskImage(taskImage.id);
+    assert.deepStrictEqual(await getAllTaskImages(), []);
+  });
+
+  it("deleteTask also removes stored task images", async () => {
+    await saveTask({ id: "task-image-parent", title: "With image" });
+    await saveTaskImage({
+      id: "img-delete-parent",
+      taskId: "task-image-parent",
+      name: "clipboard.png",
+      type: "image/png",
+      dataUrl: "data:image/png;base64,abc",
+      createdAt: "2026-04-13T21:00:00.000Z"
+    });
+
+    await deleteTask("task-image-parent");
+
+    assert.deepStrictEqual(await getAllTaskImages(), []);
   });
 
   it("saveTask waits for the transaction to complete before resolving", async () => {
@@ -198,6 +242,14 @@ describe("db", () => {
     const snapshot = {
       createdAt: "2026-01-08T12:00:00.000Z",
       tasks: [{ id: "task-1", title: "Backup task" }],
+      taskImages: [{
+        id: "img-backup",
+        taskId: "task-1",
+        name: "backup.png",
+        type: "image/png",
+        dataUrl: "data:image/png;base64,backup",
+        createdAt: "2026-01-08T12:00:00.000Z"
+      }],
       timeMaps: [{ id: "tm-1", name: "Backup map" }],
       settings: { ...DEFAULT_SETTINGS, schedulingHorizonDays: 21 }
     };
@@ -206,17 +258,34 @@ describe("db", () => {
     assert.ok(latest);
     assert.strictEqual(latest.createdAt, snapshot.createdAt);
     assert.deepStrictEqual(latest.tasks, snapshot.tasks);
+    assert.deepStrictEqual(latest.taskImages, snapshot.taskImages);
     assert.deepStrictEqual(latest.timeMaps, snapshot.timeMaps);
     assert.strictEqual(latest.settings.schedulingHorizonDays, 21);
   });
 
   it("restoreBackup replaces tasks, timemaps, and settings", async () => {
     await saveTask({ id: "task-old", title: "Old task" });
+    await saveTaskImage({
+      id: "img-old",
+      taskId: "task-old",
+      name: "old.png",
+      type: "image/png",
+      dataUrl: "data:image/png;base64,old",
+      createdAt: "2026-01-08T12:00:00.000Z"
+    });
     await saveTimeMap({ id: "tm-old", name: "Old map" });
     await saveSettings({ schedulingHorizonDays: 5, defaultTimeMapId: "tm-old" });
     const snapshot = {
       createdAt: "2026-01-08T14:00:00.000Z",
       tasks: [{ id: "task-new", title: "New task" }],
+      taskImages: [{
+        id: "img-new",
+        taskId: "task-new",
+        name: "new.png",
+        type: "image/png",
+        dataUrl: "data:image/png;base64,new",
+        createdAt: "2026-01-08T14:00:00.000Z"
+      }],
       timeMaps: [{ id: "tm-new", name: "New map" }],
       settings: {
         ...DEFAULT_SETTINGS,
@@ -227,6 +296,7 @@ describe("db", () => {
     };
     await restoreBackup(snapshot);
     assert.deepStrictEqual(await getAllTasks(), snapshot.tasks);
+    assert.deepStrictEqual(await getAllTaskImages(), snapshot.taskImages);
     assert.deepStrictEqual(await getAllTimeMaps(), snapshot.timeMaps);
     const settings = await getSettings();
     assert.strictEqual(settings.schedulingHorizonDays, 30);
@@ -264,6 +334,14 @@ describe("db", () => {
   it("trimTaskCollection removes completed and deleted tasks while preserving active parents", async () => {
     await saveTask({ id: "done-1", title: "Done", completed: true });
     await saveTask({ id: "deleted-1", title: "Deleted", deleted: true });
+    await saveTaskImage({
+      id: "img-done-1",
+      taskId: "done-1",
+      name: "done.png",
+      type: "image/png",
+      dataUrl: "data:image/png;base64,done",
+      createdAt: "2026-01-08T14:00:00.000Z"
+    });
     await saveTask({ id: "parent-1", title: "Parent", completed: true });
     await saveTask({
       id: "child-1",
@@ -285,6 +363,7 @@ describe("db", () => {
     assert.ok(ids.has("active-1"));
     assert.ok(!ids.has("done-1"));
     assert.ok(!ids.has("deleted-1"));
+    assert.deepStrictEqual(await getAllTaskImages(), []);
     const settings = await getSettings();
     assert.deepStrictEqual(settings.collapsedTasks, ["active-1"]);
   });

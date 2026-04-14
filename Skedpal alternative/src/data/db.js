@@ -59,24 +59,50 @@ function openDb() {
       if (!db.objectStoreNames.contains("calendar-cache")) {
         db.createObjectStore("calendar-cache", { keyPath: "key" });
       }
+      if (!db.objectStoreNames.contains("task-images")) {
+        const taskImages = db.createObjectStore("task-images", { keyPath: "id" });
+        taskImages.createIndex("taskId", "taskId", { unique: false });
+      }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onblocked = () =>
+      reject(new Error("IndexedDB upgrade blocked. Close other SkedPal extension pages and retry."));
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => {
+        db.close();
+      };
+      resolve(db);
+    };
     request.onerror = () => reject(request.error);
   });
 }
 
-async function getStore(storeName, mode = "readonly") {
-  const db = await openDb();
-  const tx = db.transaction(storeName, mode);
-  return tx.objectStore(storeName);
-}
-
 async function getAll(storeName) {
-  const store = await getStore(storeName);
+  const db = await openDb();
   return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, "readonly");
+    const store = tx.objectStore(storeName);
+    let result = [];
     const req = store.getAll();
-    req.onsuccess = () => resolve(req.result || []);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      result = req.result || [];
+    };
+    req.onerror = () => {
+      db.close();
+      reject(req.error);
+    };
+    tx.oncomplete = () => {
+      db.close();
+      resolve(result);
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error || req.error);
+    };
+    tx.onabort = () => {
+      db.close();
+      reject(tx.error || req.error || new Error("IndexedDB transaction aborted"));
+    };
   });
 }
 
@@ -105,6 +131,36 @@ async function putItem(storeName, value) {
   });
 }
 
+async function getAllByIndex(storeName, indexName, value) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, "readonly");
+    const store = tx.objectStore(storeName);
+    const index = store.index(indexName);
+    let result = [];
+    const req = index.getAll(value);
+    req.onsuccess = () => {
+      result = req.result || [];
+    };
+    req.onerror = () => {
+      db.close();
+      reject(req.error);
+    };
+    tx.oncomplete = () => {
+      db.close();
+      resolve(result);
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error || req.error);
+    };
+    tx.onabort = () => {
+      db.close();
+      reject(tx.error || req.error || new Error("IndexedDB transaction aborted"));
+    };
+  });
+}
+
 async function deleteItem(storeName, key) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
@@ -126,6 +182,60 @@ async function deleteItem(storeName, key) {
     tx.onabort = () => {
       db.close();
       reject(tx.error || requestError || new Error("IndexedDB transaction aborted"));
+    };
+  });
+}
+
+async function deleteTaskImagesForTaskIds(taskIds = []) {
+  const ids = [...new Set((Array.isArray(taskIds) ? taskIds : []).filter(Boolean))];
+  if (!ids.length) {return null;}
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("task-images", "readwrite");
+    const store = tx.objectStore("task-images");
+    const index = store.index("taskId");
+    let settled = false;
+    let pending = ids.length;
+    let readsComplete = false;
+
+    function maybeFinishReads() {
+      pending -= 1;
+      readsComplete = pending === 0;
+    }
+
+    ids.forEach((taskId) => {
+      const req = index.getAll(taskId);
+      req.onsuccess = () => {
+        (req.result || []).forEach((entry) => {
+          if (entry?.id) {
+            store.delete(entry.id);
+          }
+        });
+        maybeFinishReads();
+      };
+      req.onerror = () => {
+        if (settled) {return;}
+        settled = true;
+        reject(req.error);
+      };
+    });
+
+    tx.onerror = () => {
+      if (settled) {return;}
+      settled = true;
+      reject(tx.error);
+    };
+    tx.onabort = () => {
+      if (settled) {return;}
+      settled = true;
+      reject(tx.error || new Error("Task image delete aborted"));
+    };
+    tx.oncomplete = () => {
+      db.close();
+      if (!settled && readsComplete) {
+        settled = true;
+        resolve();
+      }
     };
   });
 }
@@ -165,14 +275,34 @@ export async function saveTask(task) {
 }
 
 export async function deleteTask(id) {
-  return deleteItem("tasks", id);
+  await deleteItem("tasks", id);
+  await deleteTaskImagesForTaskIds([id]);
+}
+
+export async function getAllTaskImages() {
+  return getAll("task-images");
+}
+
+export async function getTaskImagesByTaskId(taskId) {
+  if (!taskId) {return [];}
+  return getAllByIndex("task-images", "taskId", taskId);
+}
+
+export async function saveTaskImage(taskImage) {
+  return putItem("task-images", taskImage);
+}
+
+export async function deleteTaskImage(id) {
+  return deleteItem("task-images", id);
 }
 
 export async function trimTaskCollection() {
   const db = await openDb();
-  const tx = db.transaction(["tasks", "settings"], "readwrite");
+  const tx = db.transaction(["tasks", "settings", "task-images"], "readwrite");
   const tasksStore = tx.objectStore("tasks");
   const settingsStore = tx.objectStore("settings");
+  const taskImagesStore = tx.objectStore("task-images");
+  const taskImagesIndex = taskImagesStore.index("taskId");
   const tasks = await new Promise((resolve, reject) => {
     const req = tasksStore.getAll();
     req.onsuccess = () => resolve(req.result || []);
@@ -196,6 +326,22 @@ export async function trimTaskCollection() {
   removedIds.forEach((id) => {
     tasksStore.delete(id);
   });
+  await Promise.all(
+    [...removedIds].map((taskId) =>
+      new Promise((resolve, reject) => {
+        const req = taskImagesIndex.getAll(taskId);
+        req.onsuccess = () => {
+          (req.result || []).forEach((entry) => {
+            if (entry?.id) {
+              taskImagesStore.delete(entry.id);
+            }
+          });
+          resolve();
+        };
+        req.onerror = () => reject(req.error);
+      })
+    )
+  );
   const nextSettings = pruneCollapsedTasks(settings, removedIds);
   if (nextSettings !== settings) {
     settingsStore.put({ id: "settings", value: nextSettings });
@@ -238,13 +384,31 @@ export async function deleteTimeMap(id) {
 }
 
 export async function getSettings() {
-  const store = await getStore("settings");
+  const db = await openDb();
   return new Promise((resolve, reject) => {
+    const tx = db.transaction("settings", "readonly");
+    const store = tx.objectStore("settings");
+    let result = { ...DEFAULT_SETTINGS };
     const req = store.get("settings");
     req.onsuccess = () => {
-      resolve({ ...DEFAULT_SETTINGS, ...(req.result?.value || {}) });
+      result = { ...DEFAULT_SETTINGS, ...(req.result?.value || {}) };
     };
-    req.onerror = () => reject(req.error);
+    req.onerror = () => {
+      db.close();
+      reject(req.error);
+    };
+    tx.oncomplete = () => {
+      db.close();
+      resolve(result);
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error || req.error);
+    };
+    tx.onabort = () => {
+      db.close();
+      reject(tx.error || req.error || new Error("IndexedDB transaction aborted"));
+    };
   });
 }
 
@@ -257,20 +421,60 @@ export async function saveBackup(snapshot) {
 }
 
 export async function getLatestBackup() {
-  const store = await getStore("backups");
+  const db = await openDb();
   return new Promise((resolve, reject) => {
+    const tx = db.transaction("backups", "readonly");
+    const store = tx.objectStore("backups");
+    let result = null;
     const req = store.get("latest");
-    req.onsuccess = () => resolve(req.result || null);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      result = req.result || null;
+    };
+    req.onerror = () => {
+      db.close();
+      reject(req.error);
+    };
+    tx.oncomplete = () => {
+      db.close();
+      resolve(result);
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error || req.error);
+    };
+    tx.onabort = () => {
+      db.close();
+      reject(tx.error || req.error || new Error("IndexedDB transaction aborted"));
+    };
   });
 }
 
 export async function getCalendarCacheEntry(key) {
-  const store = await getStore("calendar-cache");
+  const db = await openDb();
   return new Promise((resolve, reject) => {
+    const tx = db.transaction("calendar-cache", "readonly");
+    const store = tx.objectStore("calendar-cache");
+    let result = null;
     const req = store.get(key);
-    req.onsuccess = () => resolve(req.result || null);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      result = req.result || null;
+    };
+    req.onerror = () => {
+      db.close();
+      reject(req.error);
+    };
+    tx.oncomplete = () => {
+      db.close();
+      resolve(result);
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error || req.error);
+    };
+    tx.onabort = () => {
+      db.close();
+      reject(tx.error || req.error || new Error("IndexedDB transaction aborted"));
+    };
   });
 }
 
@@ -287,15 +491,20 @@ export async function restoreBackup(snapshot) {
     throw new Error("No backup available.");
   }
   const db = await openDb();
-  const tx = db.transaction(["tasks", "timemaps", "settings", "task-templates"], "readwrite");
+  const tx = db.transaction(
+    ["tasks", "timemaps", "settings", "task-templates", "task-images"],
+    "readwrite"
+  );
   const tasksStore = tx.objectStore("tasks");
   const timeMapsStore = tx.objectStore("timemaps");
   const settingsStore = tx.objectStore("settings");
   const templatesStore = tx.objectStore("task-templates");
+  const taskImagesStore = tx.objectStore("task-images");
   tasksStore.clear();
   timeMapsStore.clear();
   settingsStore.clear();
   templatesStore.clear();
+  taskImagesStore.clear();
   (snapshot.tasks || []).forEach((task) => {
     tasksStore.put(task);
   });
@@ -304,6 +513,9 @@ export async function restoreBackup(snapshot) {
   });
   (snapshot.taskTemplates || []).forEach((template) => {
     templatesStore.put(template);
+  });
+  (snapshot.taskImages || []).forEach((taskImage) => {
+    taskImagesStore.put(taskImage);
   });
   settingsStore.put({
     id: "settings",

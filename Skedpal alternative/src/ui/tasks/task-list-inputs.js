@@ -1,5 +1,6 @@
 import { handleAddSubsection } from "../sections.js";
 import {
+  handleAddTaskInputTabGrammar,
   handleAddTaskInputSubmit,
   collapseAddTaskRowForInput,
   parseClipboardTaskTitles,
@@ -55,6 +56,7 @@ export async function handleTaskListInputKeydown(event) {
     collapseAddTaskRowForInput(input);
     return;
   }
+  if (await handleAddTaskInputTabGrammar(event)) {return;}
   if (event.key !== "Enter") {return;}
   if (input.matches("[data-add-task-input]")) {
     event.preventDefault();

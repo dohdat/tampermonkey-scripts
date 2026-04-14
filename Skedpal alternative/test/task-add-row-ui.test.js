@@ -14,6 +14,7 @@ import {
   buildAddTaskRow,
   collapseAddTaskRowForInput,
   handleAddTaskGrammarClick,
+  handleAddTaskInputTabGrammar,
   handleAddTaskInputSubmit,
   handleAddTaskInputConversion,
   handleAddTaskInputSelection,
@@ -582,6 +583,76 @@ describe("task add row ui helpers", () => {
     assert.strictEqual(input.value, "Fix grammar quickly.");
     assert.strictEqual(event.preventDefaultCalled, true);
     assert.strictEqual(event.stopPropagationCalled, true);
+  });
+
+  it("uses Tab to fix quick-add grammar once per current title", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    row.dataset.addTaskActive = "true";
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    input._closest.set("[data-add-task-row]", row);
+    input._matches.add("[data-add-task-input]");
+    grammarButton.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input.value = "fix grammar quickly";
+
+    let firstPrevented = false;
+    const firstHandled = await handleAddTaskInputTabGrammar({
+      target: input,
+      key: "Tab",
+      preventDefault: () => { firstPrevented = true; }
+    }, {
+      fixGrammarFn: async () => "Fix grammar quickly."
+    });
+
+    let secondPrevented = false;
+    const secondHandled = await handleAddTaskInputTabGrammar({
+      target: input,
+      key: "Tab",
+      preventDefault: () => { secondPrevented = true; }
+    }, {
+      fixGrammarFn: async () => "Should not run"
+    });
+
+    assert.strictEqual(firstHandled, true);
+    assert.strictEqual(firstPrevented, true);
+    assert.strictEqual(input.value, "Fix grammar quickly.");
+    assert.strictEqual(grammarButton.dataset.lastGrammarValue, "Fix grammar quickly.");
+    assert.strictEqual(secondHandled, false);
+    assert.strictEqual(secondPrevented, false);
+  });
+
+  it("ignores quick-add Tab grammar for empty or modified key presses", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    input._closest.set("[data-add-task-row]", row);
+    input._matches.add("[data-add-task-input]");
+    grammarButton.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input.value = "   ";
+
+    assert.strictEqual(await handleAddTaskInputTabGrammar({
+      target: input,
+      key: "Tab",
+      preventDefault() {}
+    }, {
+      fixGrammarFn: async () => "Should not run"
+    }), false);
+
+    input.value = "fix grammar";
+    assert.strictEqual(await handleAddTaskInputTabGrammar({
+      target: input,
+      key: "Tab",
+      shiftKey: true,
+      preventDefault() {}
+    }, {
+      fixGrammarFn: async () => "Should not run"
+    }), false);
   });
 
   it("shows undo and restores the previous quick-add title after grammar fixes", async () => {

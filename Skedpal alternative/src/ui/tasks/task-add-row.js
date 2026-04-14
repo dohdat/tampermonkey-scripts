@@ -457,15 +457,13 @@ export async function handleAddTaskInputSubmit(input) {
 }
 export function handleAddTaskInputConversion(event) {
   const input = event.target;
-  if (!(input instanceof HTMLElement)) {return;}
-  if (!input.matches("[data-add-task-input]")) {return;}
-  updateAddTaskConversionPreview(input);
-  updateAddTaskGrammarButtonVisibility(input);
+  if (input instanceof HTMLElement && input.matches("[data-add-task-input]")) {
+    updateAddTaskConversionPreview(input);
+    updateAddTaskGrammarButtonVisibility(input);
+  }
 }
 export function handleAddTaskInputSelection(event) {
-  const input = resolveAddTaskInputFromEventTarget(event.target);
-  if (!input) {return;}
-  updateAddTaskGrammarButtonVisibility(input);
+  const input = resolveAddTaskInputFromEventTarget(event.target); if (input) {updateAddTaskGrammarButtonVisibility(input);}
 }
 export function handleAddTaskLiteralClick(event) {
   const target = event.target;
@@ -483,6 +481,18 @@ export function handleAddTaskLiteralClick(event) {
   event.stopPropagation();
   return true;
 }
+function isPlainTabKey(event) { return event?.key === "Tab" && !event?.shiftKey && !event?.altKey && !event?.metaKey && !event?.ctrlKey; }
+function shouldUseTabForAddTaskGrammar(event, input, grammarButton, value) {
+  if (!(input instanceof HTMLElement) || !input.matches("[data-add-task-input]") || !isPlainTabKey(event)) {return false;}
+  return !!(grammarButton && grammarButton.dataset?.loading !== "true" && value && grammarButton.dataset?.lastGrammarValue !== value);
+}
+export async function handleAddTaskInputTabGrammar(event, options = {}) {
+  const input = event?.target;
+  const grammarButton = input?.closest?.("[data-add-task-row]")?.querySelector?.("[data-add-task-grammar-button]");
+  const value = String(input?.value || "").trim();
+  if (!shouldUseTabForAddTaskGrammar(event, input, grammarButton, value)) {return false;}
+  return handleAddTaskGrammarClick({ target: { closest: (selector) => selector === "[data-add-task-grammar-button]" ? grammarButton : null }, preventDefault: () => event.preventDefault(), stopPropagation: () => event.stopPropagation?.() }, options);
+}
 export async function handleAddTaskGrammarClick(event, options = {}) {
   const target = event.target;
   const grammarButton = target?.closest?.("[data-add-task-grammar-button]");
@@ -498,21 +508,15 @@ export async function handleAddTaskGrammarClick(event, options = {}) {
     syncAddTaskGrammarButtonState({ input, row, grammarButton });
     return true;
   }
-  const fixGrammarFn = typeof options.fixGrammarFn === "function"
-    ? options.fixGrammarFn
-    : fixTaskTitleGrammar;
+  const fixGrammarFn = typeof options.fixGrammarFn === "function" ? options.fixGrammarFn : fixTaskTitleGrammar;
   setAddTaskGrammarButtonLoading(grammarButton, true);
   try {
     const previousSnapshot = captureTitleInputSnapshot(input);
     const fixedTitle = await fixGrammarFn(selectionContext.sourceTitle);
     const nextTitleSegment = String(fixedTitle || "").trim();
     if (!nextTitleSegment) {return true;}
-    applyAddTaskGrammarReplacement({
-      input,
-      context: selectionContext,
-      nextTitleSegment,
-      maxTitleLength: TASK_TITLE_MAX_LENGTH
-    });
+    applyAddTaskGrammarReplacement({ input, context: selectionContext, nextTitleSegment, maxTitleLength: TASK_TITLE_MAX_LENGTH });
+    grammarButton.dataset.lastGrammarValue = String(input.value || "").trim();
     updateAddTaskConversionPreview(input);
     syncAddTaskGrammarButtonState({ input, row, grammarButton });
     showTaskTitleGrammarUndoBanner(() => {
@@ -534,11 +538,7 @@ export async function handleAddTaskGrammarClick(event, options = {}) {
   }
   return true;
 }
-export function buildAddTaskRow({
-  sectionId = "",
-  subsectionId = "",
-  parentId = ""
-} = {}) {
+export function buildAddTaskRow({ sectionId = "", subsectionId = "", parentId = "" } = {}) {
   const row = document.createElement("div");
   row.className =
     "task-add-row group opacity-40 transition-opacity hover:opacity-90 focus-within:opacity-100";

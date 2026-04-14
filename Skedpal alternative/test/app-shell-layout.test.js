@@ -27,6 +27,17 @@ describe("app shell layout", () => {
     );
   });
 
+  it("keeps the reminder modal above the desktop sidebar layer", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes(".task-reminder-modal{z-index:calc(var(--z-modal) + 5);justify-content:flex-end;align-items:flex-start;background:transparent;backdrop-filter:none}")
+    );
+    assert.ok(
+      css.includes(".sidebar{width:var(--app-sidebar-width);background:linear-gradient(180deg,var(--color-slate-900),var(--color-slate-950));border-right:var(--size-1px) solid var(--color-slate-850);padding:var(--space-1-5) var(--space-1);display:flex;flex-direction:column;gap:var(--space-1-5);box-shadow:var(--shadow-sidebar);position:sticky;top:0;z-index:calc(var(--z-modal) + 3);height:100vh;overflow:visible;isolation:isolate;transition:transform var(--motion-slow) ease}")
+    );
+  });
+
   it("enforces a minimum width for the split calendar layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const markup = readProjectFile("pages", "partials", "app-shell.html");

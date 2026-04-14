@@ -27,13 +27,27 @@ const NOTIFICATION_CLOSE_DATASET_KEYS = [
   "addSubtask"
 ];
 
+function getNotificationTaskMenuOpenContainers(menu) {
+  const containers = [
+    menu?.closest?.(".task-actions-wrap") || null,
+    menu?.closest?.(".title-hover-group") || null
+  ].filter(Boolean);
+  return [...new Set(containers)];
+}
+
+function setNotificationTaskMenuOpenState(menu, isOpen) {
+  getNotificationTaskMenuOpenContainers(menu).forEach((container) => {
+    container.classList?.toggle?.("task-actions-menu-open", isOpen);
+  });
+}
+
 function closeNotificationTaskMenus(root, exceptTaskId = "") {
   const menus = root?.querySelectorAll?.("[data-task-menu]") || [];
   menus.forEach((menu) => {
     const taskId = menu?.dataset?.taskMenu || "";
     if (exceptTaskId && taskId === exceptTaskId) {return;}
     menu.classList?.add("hidden");
-    menu.closest?.(".task-actions-wrap")?.classList?.remove("task-actions-menu-open");
+    setNotificationTaskMenuOpenState(menu, false);
     const toggleBtn = root?.querySelector?.(`[data-task-menu-toggle="${taskId}"]`) || null;
     toggleBtn?.setAttribute?.("aria-expanded", "false");
   });
@@ -50,7 +64,7 @@ function handleNotificationTaskMenuToggle(event) {
   const willShow = menu.classList?.contains?.("hidden");
   closeNotificationTaskMenus(panel, willShow ? taskId : "");
   menu.classList?.toggle?.("hidden", !willShow);
-  menu.closest?.(".task-actions-wrap")?.classList?.toggle?.("task-actions-menu-open", willShow);
+  setNotificationTaskMenuOpenState(menu, willShow);
   btn.setAttribute?.("aria-expanded", willShow ? "true" : "false");
   return true;
 }

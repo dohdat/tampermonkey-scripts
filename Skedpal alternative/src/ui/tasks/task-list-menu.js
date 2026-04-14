@@ -1,5 +1,19 @@
 import { state } from "../state/page-state.js";
 
+function getTaskMenuOpenContainers(menu) {
+  const containers = [
+    menu?.closest?.(".task-actions-wrap") || null,
+    menu?.closest?.(".title-hover-group") || null
+  ].filter(Boolean);
+  return [...new Set(containers)];
+}
+
+function setTaskMenuOpenState(menu, isOpen) {
+  getTaskMenuOpenContainers(menu).forEach((container) => {
+    container.classList?.toggle?.("task-actions-menu-open", isOpen);
+  });
+}
+
 function cleanupTaskMenuListeners() {
   if (typeof state.taskMenuCleanup !== "function") {return;}
   state.taskMenuCleanup();
@@ -81,11 +95,10 @@ function toggleTaskActionMenu(taskId, options = {}) {
   const toggleBtn =
     options.toggleBtn || document.querySelector?.(`[data-task-menu-toggle="${taskId}"]`);
   if (!menu) {return;}
-  const actionsWrap = menu.closest?.(".task-actions-wrap");
   const willShow = menu.classList.contains("hidden");
   closeTaskActionMenus(taskId);
   menu.classList.toggle("hidden", !willShow);
-  actionsWrap?.classList.toggle("task-actions-menu-open", willShow);
+  setTaskMenuOpenState(menu, willShow);
   toggleBtn?.setAttribute("aria-expanded", willShow ? "true" : "false");
   if (willShow) {
     setupTaskMenuListeners(taskId, options);
@@ -99,7 +112,7 @@ export function closeTaskActionMenus(exceptTaskId = "") {
   menus.forEach((menu) => {
     if (exceptTaskId && menu.dataset.taskMenu === exceptTaskId) {return;}
     menu.classList.add("hidden");
-    menu.closest?.(".task-actions-wrap")?.classList.remove("task-actions-menu-open");
+    setTaskMenuOpenState(menu, false);
     const toggleBtn = document.querySelector?.(`[data-task-menu-toggle="${menu.dataset.taskMenu}"]`);
     toggleBtn?.setAttribute("aria-expanded", "false");
   });

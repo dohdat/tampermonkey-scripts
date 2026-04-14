@@ -31,6 +31,7 @@ const { state } = await import("../src/ui/state/page-state.js");
 describe("task selection image paste", () => {
   beforeEach(() => {
     installDomStubs();
+    state.tasksCache = [];
   });
 
   it("attaches clipboard images to a single selected task", async () => {
@@ -151,6 +152,198 @@ describe("task selection image paste", () => {
     assert.deepStrictEqual(notifications, []);
   });
 
+  it("attaches a pasted link to a single selected task and restores it on undo", async () => {
+    const notifications = [];
+    const saveCalls = [];
+    const dispatchedEvents = [];
+    const task = { id: "task-selected-link", title: "Selected link task", link: "" };
+    state.tasksCache = [task];
+    let undoMessage = "";
+    let undoHandler = null;
+
+    const controller = createSelectedTaskImagePasteController({
+      getSelectedTaskIdsFn: () => [task.id],
+      getTaskByIdFn: () => task,
+      showNotificationBannerFn: (message, options) => {
+        notifications.push({ message, options });
+      },
+      showUndoBannerFn: (message, handler) => {
+        undoMessage = message;
+        undoHandler = handler;
+      },
+      getClipboardImageFilesFn: () => [],
+      saveTaskFn: async (updatedTask) => {
+        saveCalls.push({ ...updatedTask });
+      },
+      dispatchTasksUpdatedFn: () => {
+        dispatchedEvents.push("skedpal:tasks-updated");
+      }
+    });
+
+    let prevented = false;
+    const handled = await controller.handlePaste({
+      target: { tagName: "DIV" },
+      clipboardData: {
+        items: [{ type: "text/plain" }],
+        getData: (type) => {
+          if (type === "text/uri-list") {
+            return "# comment\nhttps://example.com/page";
+          }
+          if (type === "text/plain") {
+            return "Ignored plain text";
+          }
+          return "";
+        }
+      },
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(prevented, true);
+    assert.deepStrictEqual(
+      notifications.map((entry) => entry.message),
+      ["Attaching link..."]
+    );
+    assert.strictEqual(undoMessage, "Link attached.");
+    assert.strictEqual(typeof undoHandler, "function");
+    assert.deepStrictEqual(dispatchedEvents, ["skedpal:tasks-updated"]);
+    assert.strictEqual(saveCalls.length, 1);
+    assert.strictEqual(saveCalls[0].link, "https://example.com/page");
+    assert.strictEqual(state.tasksCache[0].link, "https://example.com/page");
+
+    await undoHandler();
+
+    assert.strictEqual(saveCalls.length, 2);
+    assert.strictEqual(saveCalls[1].link, "");
+    assert.strictEqual(state.tasksCache[0].link, "");
+    assert.deepStrictEqual(dispatchedEvents, [
+      "skedpal:tasks-updated",
+      "skedpal:tasks-updated"
+    ]);
+  });
+
+  it("ignores pasted text that is not a valid http link", async () => {
+    const notifications = [];
+    const controller = createSelectedTaskImagePasteController({
+      getSelectedTaskIdsFn: () => ["task-no-link"],
+      showNotificationBannerFn: (message) => {
+        notifications.push(message);
+      },
+      getClipboardImageFilesFn: () => []
+    });
+
+    let prevented = false;
+    const handled = await controller.handlePaste({
+      target: { tagName: "DIV" },
+      clipboardData: {
+        items: [{ type: "text/plain" }],
+        getData: (type) => {
+          if (type === "text/plain") {
+            return "not a link";
+          }
+          return "";
+        }
+      },
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, false);
+    assert.strictEqual(prevented, false);
+    assert.deepStrictEqual(notifications, []);
+  });
+
+  it("ignores pasted links that do not use http or https", async () => {
+    const controller = createSelectedTaskImagePasteController({
+      getSelectedTaskIdsFn: () => ["task-non-http-link"],
+      getClipboardImageFilesFn: () => []
+    });
+
+    let prevented = false;
+    const handled = await controller.handlePaste({
+      target: { tagName: "DIV" },
+      clipboardData: {
+        items: [{ type: "text/plain" }],
+        getData: (type) => {
+          if (type === "text/plain") {
+            return "mailto:test@example.com";
+          }
+          return "";
+        }
+      },
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, false);
+    assert.strictEqual(prevented, false);
+  });
+
+  it("attaches a pasted link from the generic text clipboard fallback", async () => {
+    const task = { id: "task-text-fallback-link", title: "Text fallback task", link: "" };
+    const saveCalls = [];
+
+    const controller = createSelectedTaskImagePasteController({
+      getSelectedTaskIdsFn: () => [task.id],
+      getTaskByIdFn: () => task,
+      showNotificationBannerFn: () => {},
+      showUndoBannerFn: () => {},
+      getClipboardImageFilesFn: () => [],
+      saveTaskFn: async (updatedTask) => {
+        saveCalls.push({ ...updatedTask });
+      }
+    });
+
+    const handled = await controller.handlePaste({
+      target: { tagName: "DIV" },
+      clipboardData: {
+        items: [{ type: "text/plain" }],
+        getData: (type) => {
+          if (type === "text/plain") {
+            return "";
+          }
+          if (type === "text") {
+            return "https://example.com/from-text";
+          }
+          return "";
+        }
+      },
+      preventDefault: () => {}
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(saveCalls.length, 1);
+    assert.strictEqual(saveCalls[0].link, "https://example.com/from-text");
+    assert.strictEqual(state.tasksCache.length, 1);
+    assert.strictEqual(state.tasksCache[0].id, task.id);
+    assert.strictEqual(state.tasksCache[0].link, "https://example.com/from-text");
+  });
+
+  it("ignores selected-task link paste when clipboard text access is unavailable", async () => {
+    const controller = createSelectedTaskImagePasteController({
+      getSelectedTaskIdsFn: () => ["task-missing-clipboard-data"],
+      getClipboardImageFilesFn: () => []
+    });
+
+    let prevented = false;
+    const handled = await controller.handlePaste({
+      target: { tagName: "DIV" },
+      clipboardData: {
+        items: [{ type: "text/plain" }]
+      },
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, false);
+    assert.strictEqual(prevented, false);
+  });
+
   it("returns without intercepting when no task is selected", async () => {
     const controller = createSelectedTaskImagePasteController({
       getSelectedTaskIdsFn: () => [],
@@ -198,6 +391,42 @@ describe("task selection image paste", () => {
     assert.strictEqual(
       notifications[0].message,
       "Select one task to paste an attachment."
+    );
+  });
+
+  it("requires exactly one selected task for link paste", async () => {
+    const notifications = [];
+    const controller = createSelectedTaskImagePasteController({
+      getSelectedTaskIdsFn: () => ["task-1", "task-2"],
+      showNotificationBannerFn: (message, options) => {
+        notifications.push({ message, options });
+      },
+      getClipboardImageFilesFn: () => []
+    });
+
+    let prevented = false;
+    const handled = await controller.handlePaste({
+      target: { tagName: "DIV" },
+      clipboardData: {
+        items: [{ type: "text/plain" }],
+        getData: (type) => {
+          if (type === "text/plain") {
+            return "https://example.com/multi";
+          }
+          return "";
+        }
+      },
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(notifications.length, 1);
+    assert.strictEqual(
+      notifications[0].message,
+      "Select one task to paste a link."
     );
   });
 
@@ -296,6 +525,53 @@ describe("task selection image paste", () => {
       assert.deepStrictEqual(
         notifications.map((entry) => entry.message),
         ["Attaching image...", "Couldn't attach image."]
+      );
+      assert.strictEqual(errors.length > 0, true);
+    } finally {
+      console.error = originalConsoleError;
+    }
+  });
+
+  it("shows an error when selected task link attachment fails", async () => {
+    const originalConsoleError = console.error;
+    const notifications = [];
+    const errors = [];
+    const task = { id: "task-link-error", title: "Selected link error", link: "" };
+    console.error = (...args) => {
+      errors.push(args);
+    };
+
+    try {
+      const controller = createSelectedTaskImagePasteController({
+        getSelectedTaskIdsFn: () => [task.id],
+        getTaskByIdFn: () => task,
+        showNotificationBannerFn: (message, options) => {
+          notifications.push({ message, options });
+        },
+        getClipboardImageFilesFn: () => [],
+        saveTaskFn: async () => {
+          throw new Error("Link save failed");
+        }
+      });
+
+      const handled = await controller.handlePaste({
+        target: { tagName: "DIV" },
+        clipboardData: {
+          items: [{ type: "text/plain" }],
+          getData: (type) => {
+            if (type === "text/plain") {
+              return "https://example.com/fail";
+            }
+            return "";
+          }
+        },
+        preventDefault: () => {}
+      });
+
+      assert.strictEqual(handled, true);
+      assert.deepStrictEqual(
+        notifications.map((entry) => entry.message),
+        ["Attaching link...", "Couldn't attach link."]
       );
       assert.strictEqual(errors.length > 0, true);
     } finally {

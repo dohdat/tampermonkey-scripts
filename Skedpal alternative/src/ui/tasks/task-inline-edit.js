@@ -162,10 +162,55 @@ function applyInlineTitleEditingStyles(titleEl) {
   titleEl.style.webkitBoxOrient = "unset";
 }
 
+function findDescendantByTestId(root, testId) {
+  if (!root || !testId) {return null;}
+  const selector = `[data-test-skedpal="${testId}"]`;
+  if (typeof root.querySelector === "function") {
+    const found = root.querySelector(selector);
+    if (found) {return found;}
+  }
+  const rootTestId = root.getAttribute?.("data-test-skedpal") || root.attributes?.["data-test-skedpal"];
+  if (rootTestId === testId) {
+    return root;
+  }
+  const children = Array.from(root.children || []);
+  for (const child of children) {
+    const found = findDescendantByTestId(child, testId);
+    if (found) {return found;}
+  }
+  return null;
+}
+
+function syncInlineTitleAuxiliaryVisibility(row, isEditing) {
+  if (!row) {return;}
+  [
+    "task-title-actions",
+    "task-duration",
+    "task-repeat-streak",
+    "task-actions-wrap",
+    "task-summary-row"
+  ].forEach((testId) => {
+    const element = findDescendantByTestId(row, testId);
+    if (!element) {return;}
+    if (isEditing) {
+      element.dataset.inlineEditPrevDisplay = element.style.display || "";
+      element.style.display = "none";
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(element.dataset || {}, "inlineEditPrevDisplay")) {
+      element.style.display = element.dataset.inlineEditPrevDisplay || "";
+      delete element.dataset.inlineEditPrevDisplay;
+      return;
+    }
+    element.style.display = "";
+  });
+}
+
 function setInlineTitleRowEditing(titleEl, isEditing) {
   const row = titleEl?.closest?.(".task-title-row");
   if (!row) {return;}
   row.classList.toggle("task-title-row--editing", Boolean(isEditing));
+  syncInlineTitleAuxiliaryVisibility(row, isEditing);
 }
 
 function updateInlineTitleConversionPreview(input, preview) {

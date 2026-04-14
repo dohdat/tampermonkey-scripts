@@ -353,6 +353,66 @@ describe("inline edit parsing guard", () => {
     assert.ok(grammarBtn);
   });
 
+  it("hides task duration and title actions while inline editing, then restores them", async () => {
+    const { handleTaskTitleDoubleClick } = await import(
+      "../src/ui/tasks/task-inline-edit.js"
+    );
+    const { state } = await import("../src/ui/state/page-state.js");
+    const task = { id: "t-inline-hide-controls", title: "Hide controls" };
+    state.tasksCache = [task];
+
+    const card = document.createElement("div");
+    card.dataset.taskId = task.id;
+    const row = document.createElement("div");
+    row.classList.add("task-title-row");
+    const titleEl = document.createElement("div");
+    titleEl.setAttribute("data-test-skedpal", "task-title");
+    const span = document.createElement("span");
+    titleEl.appendChild(span);
+    const duration = document.createElement("span");
+    duration.setAttribute("data-test-skedpal", "task-duration");
+    const actions = document.createElement("div");
+    actions.setAttribute("data-test-skedpal", "task-title-actions");
+    const streak = document.createElement("span");
+    streak.setAttribute("data-test-skedpal", "task-repeat-streak");
+    const summaryWrap = document.createElement("div");
+    summaryWrap.setAttribute("data-test-skedpal", "task-actions-wrap");
+    const summaryRow = document.createElement("div");
+    summaryRow.setAttribute("data-test-skedpal", "task-summary-row");
+    summaryWrap.appendChild(summaryRow);
+    row.appendChild(titleEl);
+    row.appendChild(duration);
+    row.appendChild(actions);
+    row.appendChild(streak);
+    row.appendChild(summaryWrap);
+    card.appendChild(row);
+
+    handleTaskTitleDoubleClick({
+      target: span,
+      clientX: 0,
+      preventDefault: () => {},
+      stopPropagation: () => {}
+    });
+
+    assert.strictEqual(row.classList.contains("task-title-row--editing"), true);
+    assert.strictEqual(duration.style.display, "none");
+    assert.strictEqual(actions.style.display, "none");
+    assert.strictEqual(streak.style.display, "none");
+    assert.strictEqual(summaryWrap.style.display, "none");
+    assert.strictEqual(summaryRow.style.display, "none");
+
+    const input = findByTestAttr(titleEl, "task-title-inline-input");
+    assert.ok(input);
+    input.dispatchEvent({ type: "keydown", key: "Escape", preventDefault: () => {} });
+
+    assert.strictEqual(row.classList.contains("task-title-row--editing"), false);
+    assert.strictEqual(duration.style.display, "");
+    assert.strictEqual(actions.style.display, "");
+    assert.strictEqual(streak.style.display, "");
+    assert.strictEqual(summaryWrap.style.display, "");
+    assert.strictEqual(summaryRow.style.display, "");
+  });
+
   it("applies grammar fix from the inline grammar icon", async () => {
     const { handleTaskTitleDoubleClick } = await import(
       "../src/ui/tasks/task-inline-edit.js"

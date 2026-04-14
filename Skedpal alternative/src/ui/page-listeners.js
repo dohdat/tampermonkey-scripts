@@ -2,7 +2,7 @@ import { DEFAULT_TASK_REPEAT, HALF, domRefs } from "./constants.js";
 import { resetTimeMapForm, initTimeMapFormInteractions, handleTimeMapSubmit, handleTimeMapListClick, openTimeMapForm, closeTimeMapForm } from "./time-maps.js";
 import { setRepeatFromSelection } from "./repeat.js";
 import { registerRepeatEventHandlers } from "./repeat-events.js";
-import { handleRepeatOccurrenceComplete, closeRepeatCompleteModal, openTaskEditById, cleanupTasksUpdatedListener } from "./tasks/tasks-actions.js";
+import { handleRepeatOccurrenceComplete, closeRepeatCompleteModal, openTaskEditById, cleanupTasksUpdatedListener, loadTasks } from "./tasks/tasks-actions.js";
 import { handleRepeatCompleteConfirm, handleRepeatCompleteListClick } from "./tasks/repeat-complete-list-click.js";
 import { handleTaskListInputKeydown, handleTaskListInputPaste } from "./tasks/task-list-inputs.js";
 import { initTaskReminderModal, cleanupTaskReminderModal } from "./tasks/task-reminders.js";
@@ -51,7 +51,8 @@ import { closeTaskOrganizationModal, handleTaskOrganizationModalClick } from "./
 import { registerTaskCompletionSoundPriming } from "./task-completion-sound.js";
 import { initTooltipController } from "./tooltip.js";
 import { initTaskFloatingPanelPositioning } from "./tasks/task-floating-panel.js";
-
+const handleTaskListKeydownEvent = (event) => handleTaskListInputKeydown(event, { refreshTasksFn: loadTasks });
+const handleTaskListPasteEvent = (event) => handleTaskListInputPaste(event, { refreshTasksFn: loadTasks });
 const {
   timeMapFormWrap,
   timeMapToggle,
@@ -151,10 +152,7 @@ function handleNavButtonClick(event) {
   }
 }
 
-function handleSettingsToggleClick() {
-  switchView("settings");
-}
-
+function handleSettingsToggleClick() { switchView("settings"); }
 async function handleFavoritesClick(event) {
   const toggleBtn = event.target.closest("[data-fav-toggle]");
   if (toggleBtn) {
@@ -530,10 +528,10 @@ function registerListHandlers() {
     );
   }
   if (taskList) {
-    taskList.addEventListener("keydown", handleTaskListInputKeydown);
-    cleanupFns.push(() => taskList.removeEventListener("keydown", handleTaskListInputKeydown));
-    taskList.addEventListener("paste", handleTaskListInputPaste);
-    cleanupFns.push(() => taskList.removeEventListener("paste", handleTaskListInputPaste));
+    taskList.addEventListener("keydown", handleTaskListKeydownEvent);
+    cleanupFns.push(() => taskList.removeEventListener("keydown", handleTaskListKeydownEvent));
+    taskList.addEventListener("paste", handleTaskListPasteEvent);
+    cleanupFns.push(() => taskList.removeEventListener("paste", handleTaskListPasteEvent));
   }
   return () => {
     cleanupFns.forEach((cleanup) => cleanup());

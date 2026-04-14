@@ -16,12 +16,14 @@ import {
   handleAddTaskGrammarClick,
   handleAddTaskInputTabGrammar,
   handleAddTaskInputSubmit,
+  buildQuickAddTaskPayloadsFromTitles,
   handleAddTaskInputConversion,
   handleAddTaskInputSelection,
   handleAddTaskRowClick,
   handleAddTaskLiteralClick,
   parseClipboardTaskTitles
 } from "../src/ui/tasks/task-add-row.js";
+import { handleTaskListInputKeydown, handleTaskListInputPaste } from "../src/ui/tasks/task-list-inputs.js";
 import { deleteTask, getAllTasks } from "../src/data/db.js";
 import { state } from "../src/ui/state/page-state.js";
 
@@ -474,6 +476,79 @@ describe("task add row ui helpers", () => {
     await Promise.all(tasks.map((task) => deleteTask(task.id)));
   });
 
+  it("refreshes task cache immediately after quick-add submit", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input.dataset.addTaskSection = "sec-1";
+    input.dataset.addTaskSubsection = "sub-1";
+    input.value = "Refresh immediately";
+    state.tasksCache = [];
+    let refreshCalls = 0;
+
+    const result = await handleAddTaskInputSubmit(input, {
+      refreshTasksFn: async () => {
+        refreshCalls += 1;
+        state.tasksCache = await getAllTasks();
+      }
+    });
+
+    assert.strictEqual(result, true);
+    assert.strictEqual(refreshCalls, 1);
+    assert.strictEqual(state.tasksCache.some((task) => task.title === "Refresh immediately"), true);
+    await Promise.all(state.tasksCache.map((task) => deleteTask(task.id)));
+    state.tasksCache = [];
+  });
+
+  it("submits quick-add input from Enter keydown and refreshes immediately", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input._matches.add("[data-add-task-input]");
+    input.dataset.addTaskSection = "sec-1";
+    input.dataset.addTaskSubsection = "sub-1";
+    input.value = "Keyboard quick add";
+    state.tasksCache = [];
+    let refreshCalls = 0;
+
+    await handleTaskListInputKeydown(
+      {
+        key: "Enter",
+        target: input,
+        preventDefault() {}
+      },
+      {
+        refreshTasksFn: async () => {
+          refreshCalls += 1;
+          state.tasksCache = await getAllTasks();
+        }
+      }
+    );
+
+    assert.strictEqual(refreshCalls, 1);
+    assert.strictEqual(state.tasksCache.some((task) => task.title === "Keyboard quick add"), true);
+    await Promise.all(state.tasksCache.map((task) => deleteTask(task.id)));
+    state.tasksCache = [];
+  });
+
   it("persists the subsection default title from quick-add when submitted unchanged", async () => {
     state.settingsCache = {
       ...state.settingsCache,
@@ -545,6 +620,393 @@ describe("task add row ui helpers", () => {
     assert.ok(created);
     assert.strictEqual(created.subtaskParentId, "parent-1");
     await Promise.all(tasks.map((task) => deleteTask(task.id)));
+  });
+
+  it("refreshes task cache immediately after pasting multiple quick-add tasks", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input._matches.add("[data-add-task-input]");
+    input.dataset.addTaskSection = "sec-1";
+    input.dataset.addTaskSubsection = "sub-1";
+    state.tasksCache = [];
+    const originalCrypto = global.crypto;
+    global.crypto = {
+      randomUUID: (() => {
+        let counter = 0;
+        return () => {
+          counter += 1;
+          return `quick-add-${counter}`;
+        };
+      })()
+    };
+    let refreshCalls = 0;
+    const dispatched = [];
+    global.window.dispatchEvent = (event) => {
+      dispatched.push(event.type);
+      return true;
+    };
+
+    await handleTaskListInputPaste(
+      {
+        target: input,
+        clipboardData: {
+          getData: () =>
+            "[!] Review and prioritize urgent emails\n[!] Submit weekly project report to manager\n[ ] Prepare slides for team meeting\n[ ] Call client for feedback on new proposal"
+        },
+        preventDefault() {}
+      },
+      {
+        refreshTasksFn: async () => {
+          refreshCalls += 1;
+          state.tasksCache = await getAllTasks();
+        }
+      }
+    );
+
+    assert.strictEqual(refreshCalls, 1);
+    assert.strictEqual(state.tasksCache.length, 4);
+    assert.deepStrictEqual(
+      state.tasksCache.map((task) => task.title),
+      buildQuickAddTaskPayloadsFromTitles({
+        titles: [
+          "[!] Review and prioritize urgent emails",
+          "[!] Submit weekly project report to manager",
+          "[ ] Prepare slides for team meeting",
+          "[ ] Call client for feedback on new proposal"
+        ],
+        sectionId: "sec-1",
+        subsectionId: "sub-1",
+        tasks: []
+      }).map((task) => task.title)
+    );
+    assert.deepStrictEqual(dispatched, ["skedpal:tasks-updated"]);
+    await Promise.all(state.tasksCache.map((task) => deleteTask(task.id)));
+    state.tasksCache = [];
+    global.crypto = originalCrypto;
+  });
+
+  it("collapses add-task input on Escape keydown", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input._matches.add("[data-add-task-input]");
+    input.value = "Hide me";
+    let prevented = false;
+
+    await handleTaskListInputKeydown({
+      key: "Escape",
+      target: input,
+      preventDefault() {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(input.classList.contains("hidden"), true);
+  });
+
+  it("handles empty subsection input on Enter without adding a subsection", async () => {
+    const input = new FakeElement("input");
+    input._matches.add("[data-subsection-input]");
+    input.dataset.subsectionInput = "sec-1";
+    input.value = "   ";
+    let prevented = false;
+
+    await handleTaskListInputKeydown({
+      key: "Enter",
+      target: input,
+      preventDefault() {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(input.value, "   ");
+  });
+
+  it("handles empty child subsection input on Enter without adding a subsection", async () => {
+    const input = new FakeElement("input");
+    input._matches.add("[data-child-subsection-input]");
+    input.dataset.childSubsectionInput = "sub-1";
+    input.value = "   ";
+    let prevented = false;
+
+    await handleTaskListInputKeydown({
+      key: "Enter",
+      target: input,
+      preventDefault() {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(input.value, "   ");
+  });
+
+  it("submits a subsection input on Enter when a value is present", async () => {
+    const input = new FakeElement("input");
+    const wrap = new FakeElement("div");
+    wrap.classList.remove("hidden");
+    input._matches.add("[data-subsection-input]");
+    input.dataset.subsectionInput = "section-work-default";
+    input.value = "Inbox";
+    input.closest = (selector) =>
+      selector === '[data-subsection-form="section-work-default"]' ? wrap : null;
+    global.__skedpalTestLoadTasks = async () => {};
+
+    await handleTaskListInputKeydown({
+      key: "Enter",
+      target: input,
+      preventDefault() {}
+    });
+
+    assert.strictEqual(input.value, "");
+    assert.strictEqual(wrap.classList.contains("hidden"), true);
+    delete global.__skedpalTestLoadTasks;
+  });
+
+  it("submits a child subsection input on Enter when a value is present", async () => {
+    const input = new FakeElement("input");
+    const wrap = new FakeElement("div");
+    const card = new FakeElement("div");
+    const sectionCard = new FakeElement("div");
+    sectionCard.dataset.sectionCard = "section-work-default";
+    card.closest = (selector) => (selector === "[data-section-card]" ? sectionCard : null);
+    input._matches.add("[data-child-subsection-input]");
+    input.dataset.childSubsectionInput = "sub-parent";
+    input.value = "Urgent";
+    input.closest = (selector) => {
+      if (selector === '[data-subsection-card="sub-parent"]') {return card;}
+      if (selector === '[data-child-subsection-form="sub-parent"]') {return wrap;}
+      return null;
+    };
+    global.__skedpalTestLoadTasks = async () => {};
+
+    await handleTaskListInputKeydown({
+      key: "Enter",
+      target: input,
+      preventDefault() {}
+    });
+
+    assert.strictEqual(input.value, "");
+    assert.strictEqual(wrap.classList.contains("hidden"), true);
+    delete global.__skedpalTestLoadTasks;
+  });
+
+  it("ignores single-line clipboard pastes for quick-add batching", async () => {
+    const input = new FakeElement("input");
+    input._matches.add("[data-add-task-input]");
+    let prevented = false;
+    let refreshCalls = 0;
+
+    await handleTaskListInputPaste(
+      {
+        target: input,
+        clipboardData: { getData: () => "Only one task" },
+        preventDefault() {
+          prevented = true;
+        }
+      },
+      {
+        refreshTasksFn: async () => {
+          refreshCalls += 1;
+        }
+      }
+    );
+
+    assert.strictEqual(prevented, false);
+    assert.strictEqual(refreshCalls, 0);
+  });
+
+  it("ignores quick-add paste events from non-task inputs", async () => {
+    const input = new FakeElement("input");
+    let prevented = false;
+    let refreshCalls = 0;
+
+    await handleTaskListInputPaste(
+      {
+        target: input,
+        clipboardData: { getData: () => "First task\nSecond task" },
+        preventDefault() {
+          prevented = true;
+        }
+      },
+      {
+        refreshTasksFn: async () => {
+          refreshCalls += 1;
+        }
+      }
+    );
+
+    assert.strictEqual(prevented, false);
+    assert.strictEqual(refreshCalls, 0);
+  });
+
+  it("prepends the current input value to pasted task batches when it differs", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input._matches.add("[data-add-task-input]");
+    input.dataset.addTaskSection = "sec-1";
+    input.dataset.addTaskSubsection = "sub-1";
+    input.value = "Prepended task";
+    state.tasksCache = [];
+    const originalCrypto = global.crypto;
+    global.crypto = {
+      randomUUID: (() => {
+        let counter = 0;
+        return () => {
+          counter += 1;
+          return `quick-batch-${counter}`;
+        };
+      })()
+    };
+
+    await handleTaskListInputPaste(
+      {
+        target: input,
+        clipboardData: { getData: () => "Second task\nThird task" },
+        preventDefault() {}
+      },
+      {
+        refreshTasksFn: async () => {
+          state.tasksCache = await getAllTasks();
+        }
+      }
+    );
+
+    assert.deepStrictEqual(
+      state.tasksCache.map((task) => task.title),
+      ["Prepended task", "Second task", "Third task"]
+    );
+    await Promise.all(state.tasksCache.map((task) => deleteTask(task.id)));
+    state.tasksCache = [];
+    global.crypto = originalCrypto;
+  });
+
+  it("does not duplicate the current input when it matches the first pasted task", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input._matches.add("[data-add-task-input]");
+    input.dataset.addTaskSection = "sec-1";
+    input.dataset.addTaskSubsection = "sub-1";
+    input.value = "Same first task";
+    state.tasksCache = [];
+    const originalCrypto = global.crypto;
+    global.crypto = {
+      randomUUID: (() => {
+        let counter = 0;
+        return () => {
+          counter += 1;
+          return `quick-match-${counter}`;
+        };
+      })()
+    };
+
+    await handleTaskListInputPaste(
+      {
+        target: input,
+        clipboardData: { getData: () => "Same first task\nSecond task" },
+        preventDefault() {}
+      },
+      {
+        refreshTasksFn: async () => {
+          state.tasksCache = await getAllTasks();
+        }
+      }
+    );
+
+    assert.deepStrictEqual(
+      state.tasksCache.map((task) => task.title),
+      ["Same first task", "Second task"]
+    );
+    await Promise.all(state.tasksCache.map((task) => deleteTask(task.id)));
+    state.tasksCache = [];
+    global.crypto = originalCrypto;
+  });
+
+  it("refreshes pasted quick-add tasks immediately without section context", async () => {
+    const row = buildAddTaskRow({});
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input._matches.add("[data-add-task-input]");
+    state.tasksCache = null;
+    const originalCrypto = global.crypto;
+    global.crypto = {
+      randomUUID: (() => {
+        let counter = 0;
+        return () => {
+          counter += 1;
+          return `quick-root-${counter}`;
+        };
+      })()
+    };
+    const dispatched = [];
+    global.window.dispatchEvent = (event) => {
+      dispatched.push(event.type);
+      return true;
+    };
+
+    await handleTaskListInputPaste({
+      target: input,
+      clipboardData: { getData: () => "Inbox task\nFollow up task" },
+      preventDefault() {}
+    });
+
+    const tasks = await getAllTasks();
+    assert.deepStrictEqual(tasks.map((task) => task.title), ["Inbox task", "Follow up task"]);
+    assert.strictEqual(tasks.every((task) => !task.section && !task.subsection), true);
+    assert.deepStrictEqual(dispatched, ["skedpal:tasks-updated"]);
+    await Promise.all(tasks.map((task) => deleteTask(task.id)));
+    state.tasksCache = [];
+    global.crypto = originalCrypto;
   });
 
   it("applies grammar fixes from the quick-add grammar button", async () => {

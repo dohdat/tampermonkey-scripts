@@ -52,7 +52,7 @@ import {
 import { mergeReminderEntries } from "./task-reminders-helpers.js";
 const CLIPBOARD_LINE_REGEX = /\r?\n/;
 const CLIPBOARD_BULLET_REGEX = /^(?:[-*]|\d+[).])\s+/;
-function getRowParts(row) {
+async function noopAsync() {} function getRowParts(row) {
   if (!row) {return { button: null, input: null, grammarWrap: null, grammarButton: null };}
   return {
     button: row.querySelector?.("[data-add-task-button]") || null,
@@ -427,8 +427,7 @@ export function buildQuickAddTaskPayloadsFromTitles({
   });
   return payloads;
 }
-export async function handleAddTaskInputSubmit(input) {
-  if (!input) {return false;}
+export async function handleAddTaskInputSubmit(input, { refreshTasksFn = noopAsync } = {}) { if (!input) {return false;}
   const rawTitle = input.value || "";
   if (!rawTitle.trim()) {
     collapseAddTaskRowForInput(input);
@@ -451,6 +450,7 @@ export async function handleAddTaskInputSubmit(input) {
   });
   await saveQuickAddTaskWithTemplate(payload, state.tasksCache);
   await maybeAutoSortSubsectionOnAdd(payload.section, payload.subsection);
+  await refreshTasksFn();
   collapseAddTaskRowForInput(input);
   window.dispatchEvent(new Event("skedpal:tasks-updated"));
   return true;

@@ -173,4 +173,44 @@ describe("task duplication", () => {
     assert.deepStrictEqual(missingSave, []);
     assert.deepStrictEqual(missingLoad, []);
   });
+
+  it("reloads duplicates when auto-sort is unavailable", async () => {
+    const tasks = [
+      { id: "task-1", title: "Original", section: "", subsection: "", order: 1, completed: false }
+    ];
+    const calls = [];
+
+    const duplicates = await saveDuplicatedTaskTree("task-1", tasks, {
+      saveTask: async () => {
+        calls.push("save");
+      },
+      loadTasks: async () => {
+        calls.push("load");
+      }
+    });
+
+    assert.strictEqual(duplicates.length, 1);
+    assert.deepStrictEqual(calls, ["save", "load"]);
+  });
+
+  it("skips duplicate work when duplicate generation returns nothing", async () => {
+    const tasks = [
+      { id: "task-1", title: "Original", section: "s1", subsection: "sub1", order: 1, completed: false }
+    ];
+    const calls = [];
+
+    const duplicates = await saveDuplicatedTaskTree("task-1", tasks, {
+      getTaskAndDescendants: () => tasks,
+      buildDuplicateTasks: () => [],
+      saveTask: async () => {
+        calls.push("save");
+      },
+      loadTasks: async () => {
+        calls.push("load");
+      }
+    });
+
+    assert.deepStrictEqual(duplicates, []);
+    assert.deepStrictEqual(calls, []);
+  });
 });

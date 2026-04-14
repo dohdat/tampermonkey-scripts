@@ -7,7 +7,10 @@ import {
   buildQuickAddTaskPayloadsFromTitles
 } from "./task-add-row.js";
 import { saveQuickAddTaskWithTemplate } from "./task-quick-add-template.js";
+import { maybeAutoSortSubsectionOnAdd } from "./task-auto-sort.js";
 import { state } from "../state/page-state.js";
+
+async function noopAsync() {}
 
 async function handleSubsectionInputSubmit(input) {
   const sectionId = input.dataset.subsectionInput || "";
@@ -48,7 +51,7 @@ function getAddTaskInputContext(input) {
   return { sectionId, subsectionId, parentTask };
 }
 
-export async function handleTaskListInputKeydown(event) {
+export async function handleTaskListInputKeydown(event, options = {}) {
   const input = event.target;
   if (!(input instanceof HTMLElement)) {return;}
   if (event.key === "Escape" && input.matches("[data-add-task-input]")) {
@@ -60,7 +63,7 @@ export async function handleTaskListInputKeydown(event) {
   if (event.key !== "Enter") {return;}
   if (input.matches("[data-add-task-input]")) {
     event.preventDefault();
-    await handleAddTaskInputSubmit(input);
+    await handleAddTaskInputSubmit(input, options);
     return;
   }
   if (input.matches("[data-subsection-input]")) {
@@ -74,7 +77,7 @@ export async function handleTaskListInputKeydown(event) {
   }
 }
 
-export async function handleTaskListInputPaste(event) {
+export async function handleTaskListInputPaste(event, { refreshTasksFn = noopAsync } = {}) {
   const input = event.target;
   if (!(input instanceof HTMLElement)) {return;}
   if (!input.matches("[data-add-task-input]")) {return;}
@@ -97,6 +100,9 @@ export async function handleTaskListInputPaste(event) {
     const createdTasks = await saveQuickAddTaskWithTemplate(payload, taskSnapshot);
     taskSnapshot = [...taskSnapshot, ...createdTasks];
   }
+  const firstPayload = payloads[0];
+  await maybeAutoSortSubsectionOnAdd(firstPayload.section || "", firstPayload.subsection || "");
+  await refreshTasksFn();
   collapseAddTaskRowForInput(input);
   window.dispatchEvent(new Event("skedpal:tasks-updated"));
 }

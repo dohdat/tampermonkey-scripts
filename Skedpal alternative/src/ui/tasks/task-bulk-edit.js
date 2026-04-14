@@ -10,7 +10,7 @@ import {
 } from "../constants.js";
 import { showNotificationBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
-import { parseLocalDateInput } from "../utils.js";
+import { parseLocalDateInput, toggleClearButtonVisibility } from "../utils.js";
 import {
   formatMinutesInputValue,
   parseMinutesInputValue
@@ -89,7 +89,9 @@ function getBulkEditNodes() {
     cancelBtn: domRefs.taskBulkEditCancelBtn,
     priorityInput: domRefs.taskBulkEditPriorityInput,
     deadlineInput: domRefs.taskBulkEditDeadlineInput,
+    deadlineClearBtn: domRefs.taskBulkEditDeadlineClearBtn,
     startFromInput: domRefs.taskBulkEditStartFromInput,
+    startFromClearBtn: domRefs.taskBulkEditStartFromClearBtn,
     durationInput: domRefs.taskBulkEditDurationInput,
     durationIncreaseBtn: domRefs.taskBulkEditDurationIncreaseBtn,
     durationDecreaseBtn: domRefs.taskBulkEditDurationDecreaseBtn,
@@ -152,6 +154,11 @@ function syncBulkEditMinBlockHelper(nodes) {
   formatMinutesInputValue(nodes?.minBlockInput, { allowBlank: true });
 }
 
+function syncBulkEditDateClearButtons(nodes) {
+  toggleClearButtonVisibility(nodes?.deadlineInput, nodes?.deadlineClearBtn);
+  toggleClearButtonVisibility(nodes?.startFromInput, nodes?.startFromClearBtn);
+}
+
 function resetBulkEditForm(nodes) {
   if (!nodes) {return;}
   if (nodes.priorityInput) {nodes.priorityInput.value = "";}
@@ -165,6 +172,7 @@ function resetBulkEditForm(nodes) {
   }
   syncBulkEditDurationHelper(nodes);
   syncBulkEditMinBlockHelper(nodes);
+  syncBulkEditDateClearButtons(nodes);
   updateTimeMapMode(nodes);
 }
 
@@ -397,6 +405,32 @@ function handleBulkEditTimeMapModeChange() {
   updateTimeMapMode(nodes);
 }
 
+function handleBulkEditDeadlineInputChange() {
+  const nodes = getBulkEditNodes();
+  toggleClearButtonVisibility(nodes?.deadlineInput, nodes?.deadlineClearBtn);
+}
+
+function handleBulkEditStartFromInputChange() {
+  const nodes = getBulkEditNodes();
+  toggleClearButtonVisibility(nodes?.startFromInput, nodes?.startFromClearBtn);
+}
+
+function handleBulkEditDeadlineClearClick() {
+  const nodes = getBulkEditNodes();
+  if (!nodes?.deadlineInput) {return;}
+  nodes.deadlineInput.value = "";
+  toggleClearButtonVisibility(nodes.deadlineInput, nodes.deadlineClearBtn);
+  nodes.deadlineInput.focus({ preventScroll: true });
+}
+
+function handleBulkEditStartFromClearClick() {
+  const nodes = getBulkEditNodes();
+  if (!nodes?.startFromInput) {return;}
+  nodes.startFromInput.value = "";
+  toggleClearButtonVisibility(nodes.startFromInput, nodes.startFromClearBtn);
+  nodes.startFromInput.focus({ preventScroll: true });
+}
+
 function handleBulkEditPageHide() {
   closeBulkEditBanner();
 }
@@ -435,6 +469,38 @@ function setupBulkEditListeners(nodes) {
     nodes.timeMapMode.addEventListener("change", handleBulkEditTimeMapModeChange);
     cleanupFns.push(() =>
       nodes.timeMapMode.removeEventListener("change", handleBulkEditTimeMapModeChange)
+    );
+  }
+  if (nodes.deadlineInput) {
+    nodes.deadlineInput.addEventListener("input", handleBulkEditDeadlineInputChange);
+    nodes.deadlineInput.addEventListener("change", handleBulkEditDeadlineInputChange);
+    cleanupFns.push(() =>
+      nodes.deadlineInput.removeEventListener("input", handleBulkEditDeadlineInputChange)
+    );
+    cleanupFns.push(() =>
+      nodes.deadlineInput.removeEventListener("change", handleBulkEditDeadlineInputChange)
+    );
+  }
+  if (nodes.deadlineClearBtn) {
+    nodes.deadlineClearBtn.addEventListener("click", handleBulkEditDeadlineClearClick);
+    cleanupFns.push(() =>
+      nodes.deadlineClearBtn.removeEventListener("click", handleBulkEditDeadlineClearClick)
+    );
+  }
+  if (nodes.startFromInput) {
+    nodes.startFromInput.addEventListener("input", handleBulkEditStartFromInputChange);
+    nodes.startFromInput.addEventListener("change", handleBulkEditStartFromInputChange);
+    cleanupFns.push(() =>
+      nodes.startFromInput.removeEventListener("input", handleBulkEditStartFromInputChange)
+    );
+    cleanupFns.push(() =>
+      nodes.startFromInput.removeEventListener("change", handleBulkEditStartFromInputChange)
+    );
+  }
+  if (nodes.startFromClearBtn) {
+    nodes.startFromClearBtn.addEventListener("click", handleBulkEditStartFromClearClick);
+    cleanupFns.push(() =>
+      nodes.startFromClearBtn.removeEventListener("click", handleBulkEditStartFromClearClick)
     );
   }
   cleanupFns.push(

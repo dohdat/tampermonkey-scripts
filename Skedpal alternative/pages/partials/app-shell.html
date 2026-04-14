@@ -419,25 +419,75 @@
             </label>
             <label class="field" data-test-skedpal="task-bulk-edit-deadline-field">
               <span class="field-label text-[10px]">Deadline</span>
-              <input
-                id="task-bulk-edit-deadline"
-                type="text"
-                class="field-input text-[11px] py-1"
-                placeholder="Keep"
-                data-date-picker="true"
-                data-test-skedpal="task-bulk-edit-deadline-input"
-              />
+              <div class="field-input-wrap" data-test-skedpal="task-bulk-edit-deadline-wrap">
+                <input
+                  id="task-bulk-edit-deadline"
+                  type="text"
+                  class="field-input field-input--clearable text-[11px] py-1"
+                  placeholder="Keep"
+                  data-date-picker="true"
+                  data-test-skedpal="task-bulk-edit-deadline-input"
+                />
+                <button
+                  type="button"
+                  class="modal-close-btn field-clear-btn hidden"
+                  aria-label="Clear bulk edit deadline"
+                  data-test-skedpal="task-bulk-edit-deadline-clear"
+                >
+                  <svg
+                    class="modal-close-icon"
+                    aria-hidden="true"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    data-test-skedpal="modal-close-icon"
+                  >
+                    <path
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M6 18 17.94 6M18 18 6.06 6"
+                    ></path>
+                  </svg>
+                  <span class="sr-only" data-test-skedpal="modal-close-label">Clear date</span>
+                </button>
+              </div>
             </label>
             <label class="field" data-test-skedpal="task-bulk-edit-start-from-field">
               <span class="field-label text-[10px]">Start</span>
-              <input
-                id="task-bulk-edit-start-from"
-                type="text"
-                class="field-input text-[11px] py-1"
-                placeholder="Keep"
-                data-date-picker="true"
-                data-test-skedpal="task-bulk-edit-start-from-input"
-              />
+              <div class="field-input-wrap" data-test-skedpal="task-bulk-edit-start-from-wrap">
+                <input
+                  id="task-bulk-edit-start-from"
+                  type="text"
+                  class="field-input field-input--clearable text-[11px] py-1"
+                  placeholder="Keep"
+                  data-date-picker="true"
+                  data-test-skedpal="task-bulk-edit-start-from-input"
+                />
+                <button
+                  type="button"
+                  class="modal-close-btn field-clear-btn hidden"
+                  aria-label="Clear bulk edit start date"
+                  data-test-skedpal="task-bulk-edit-start-from-clear"
+                >
+                  <svg
+                    class="modal-close-icon"
+                    aria-hidden="true"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    data-test-skedpal="modal-close-icon"
+                  >
+                    <path
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M6 18 17.94 6M18 18 6.06 6"
+                    ></path>
+                  </svg>
+                  <span class="sr-only" data-test-skedpal="modal-close-label">Clear date</span>
+                </button>
+              </div>
             </label>
             <label class="field" data-test-skedpal="task-bulk-edit-duration-field">
               <span class="field-label text-[10px]">Duration</span>

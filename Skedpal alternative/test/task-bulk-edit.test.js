@@ -48,6 +48,7 @@ class FakeElement {
     this.closestResult = {};
     this.focusCalls = 0;
     this.attributes = {};
+    this.style = {};
   }
 
   addEventListener(type, handler) {
@@ -117,7 +118,9 @@ const elements = {
   "task-bulk-edit-cancel": new FakeElement(),
   "task-bulk-edit-priority": new FakeElement(),
   "task-bulk-edit-deadline": new FakeElement(),
+  "task-bulk-edit-deadline-clear": new FakeElement(),
   "task-bulk-edit-start-from": new FakeElement(),
+  "task-bulk-edit-start-from-clear": new FakeElement(),
   "task-bulk-edit-duration": new FakeElement(),
   "task-bulk-edit-min-block": new FakeElement(),
   "task-bulk-edit-timemap-mode": new FakeElement(),
@@ -129,7 +132,9 @@ global.document = {
   getElementById: (id) => elements[id] || null,
   querySelector: () => null,
   querySelectorAll: () => [],
-  createElement: () => new FakeElement()
+  createElement: () => new FakeElement(),
+  addEventListener: () => {},
+  removeEventListener: () => {}
 };
 
 global.window = {
@@ -163,7 +168,9 @@ describe("task bulk edit", () => {
     domRefs.taskBulkEditCancelBtn = elements["task-bulk-edit-cancel"];
     domRefs.taskBulkEditPriorityInput = elements["task-bulk-edit-priority"];
     domRefs.taskBulkEditDeadlineInput = elements["task-bulk-edit-deadline"];
+    domRefs.taskBulkEditDeadlineClearBtn = elements["task-bulk-edit-deadline-clear"];
     domRefs.taskBulkEditStartFromInput = elements["task-bulk-edit-start-from"];
+    domRefs.taskBulkEditStartFromClearBtn = elements["task-bulk-edit-start-from-clear"];
     domRefs.taskBulkEditDurationInput = elements["task-bulk-edit-duration"];
     domRefs.taskBulkEditMinBlockInput = elements["task-bulk-edit-min-block"];
     domRefs.taskBulkEditTimeMapMode = elements["task-bulk-edit-timemap-mode"];
@@ -382,6 +389,47 @@ describe("task bulk edit", () => {
 
     assert.strictEqual(elements["task-bulk-edit-deadline"].focusCalls, 1);
     assert.strictEqual(elements["task-bulk-edit-priority"].focusCalls, 0);
+    elements["task-bulk-edit-cancel"].click();
+  });
+
+  it("shows bulk edit date clear buttons and clears the input value", () => {
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-clear";
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+
+    openBulkEditBanner("task-clear");
+
+    assert.strictEqual(
+      elements["task-bulk-edit-deadline-clear"].classList.contains("hidden"),
+      true
+    );
+    elements["task-bulk-edit-deadline"].value = "2026-04-14";
+    elements["task-bulk-edit-deadline"].trigger("input");
+    assert.strictEqual(
+      elements["task-bulk-edit-deadline-clear"].classList.contains("hidden"),
+      false
+    );
+    elements["task-bulk-edit-deadline-clear"].click();
+    assert.strictEqual(elements["task-bulk-edit-deadline"].value, "");
+    assert.strictEqual(
+      elements["task-bulk-edit-deadline-clear"].classList.contains("hidden"),
+      true
+    );
+
+    elements["task-bulk-edit-start-from"].value = "2026-04-15";
+    elements["task-bulk-edit-start-from"].trigger("change");
+    assert.strictEqual(
+      elements["task-bulk-edit-start-from-clear"].classList.contains("hidden"),
+      false
+    );
+    elements["task-bulk-edit-start-from-clear"].click();
+    assert.strictEqual(elements["task-bulk-edit-start-from"].value, "");
+    assert.strictEqual(
+      elements["task-bulk-edit-start-from-clear"].classList.contains("hidden"),
+      true
+    );
+
     elements["task-bulk-edit-cancel"].click();
   });
 

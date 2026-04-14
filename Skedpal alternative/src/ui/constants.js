@@ -233,7 +233,13 @@ export const domRefs = {
   taskBulkEditCancelBtn: document.getElementById("task-bulk-edit-cancel"),
   taskBulkEditPriorityInput: document.getElementById("task-bulk-edit-priority"),
   taskBulkEditDeadlineInput: document.getElementById("task-bulk-edit-deadline"),
+  taskBulkEditDeadlineClearBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='task-bulk-edit-deadline-clear']")
+    : null,
   taskBulkEditStartFromInput: document.getElementById("task-bulk-edit-start-from"),
+  taskBulkEditStartFromClearBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='task-bulk-edit-start-from-clear']")
+    : null,
   taskBulkEditDurationInput: document.getElementById("task-bulk-edit-duration"),
   taskBulkEditDurationIncreaseBtn: document.querySelector
     ? document.querySelector("[data-test-skedpal='task-bulk-edit-duration-increase']")

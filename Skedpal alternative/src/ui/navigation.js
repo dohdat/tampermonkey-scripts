@@ -6,6 +6,7 @@
 } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { saveSettings } from "../data/db.js";
+import { renderReportIfVisible } from "./report.js";
 import {
   parseCalendarViewFromUrl,
   parseViewFromUrl,
@@ -196,6 +197,7 @@ export function switchView(target, options = {}) {
   const allowedViews = navButtons.map((btn) => btn.dataset.view);
   const resolvedTarget = allowedViews.includes(target) ? target : "tasks";
   setActiveViewShell(resolvedTarget);
+  renderReportIfVisible(state.tasksCache);
   const isCalendarSplit = shouldShowCalendarSplit(resolvedTarget);
   const currentView = getActiveViewId(views);
   const previousVisibility = buildViewVisibilityMap(views);

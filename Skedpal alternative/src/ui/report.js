@@ -442,3 +442,13 @@ export function renderReport(tasks = state.tasksCache) {
     reportBadge.classList.toggle("hidden", true);
   }
 }
+
+export function isReportViewActive() {
+  return domRefs.appShell?.dataset?.activeView === "report";
+}
+
+export function renderReportIfVisible(tasks = state.tasksCache) {
+  if (!isReportViewActive()) {return false;}
+  renderReport(tasks);
+  return true;
+}

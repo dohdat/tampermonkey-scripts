@@ -122,7 +122,7 @@ elements.set("[data-test-skedpal='nav-report-badge']", new FakeElement("span"));
 
 installDomStubs(elements);
 
-const { renderReport } = await import("../src/ui/report.js");
+const { renderReport, renderReportIfVisible } = await import("../src/ui/report.js");
 const { domRefs } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const {
@@ -138,6 +138,7 @@ describe("report render", () => {
     installDomStubs(elements);
     domRefs.reportList = elements.get("report-list");
     domRefs.reportBadge = elements.get("[data-test-skedpal='nav-report-badge']");
+    domRefs.appShell = new FakeElement("div");
     domRefs.reportList.children = [];
     domRefs.reportBadge.textContent = "";
     domRefs.reportBadge.classList.remove("hidden");
@@ -156,6 +157,17 @@ describe("report render", () => {
     assert.ok(card);
     assert.strictEqual(domRefs.reportBadge.textContent, "");
     assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), true);
+  });
+
+  it("renders only when the report view is active", () => {
+    domRefs.appShell.dataset.activeView = "tasks";
+    assert.strictEqual(renderReportIfVisible([]), false);
+    assert.strictEqual(domRefs.reportList.children.length, 0);
+
+    domRefs.appShell.dataset.activeView = "report";
+    assert.strictEqual(renderReportIfVisible([]), true);
+    const card = findByTestAttr(domRefs.reportList, "report-timemap-card");
+    assert.ok(card);
   });
 
   it("does not render missed-task rows in the report", () => {

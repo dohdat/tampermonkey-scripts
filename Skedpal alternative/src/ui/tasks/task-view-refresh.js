@@ -2,7 +2,7 @@ import { domRefs } from "../constants.js";
 import { state } from "../state/page-state.js";
 import { renderBreadcrumb } from "../navigation.js";
 import { renderCalendar } from "../calendar.js";
-import { renderReport } from "../report.js";
+import { renderReportIfVisible } from "../report.js";
 import { renderTaskReminderBadge } from "./task-reminders.js";
 import { renderTasks } from "./tasks-render.js";
 import { refreshTodayView, renderTodayView } from "./today-view.js";
@@ -23,6 +23,6 @@ export function renderTimeMapsAndTasks(timeMaps) {
     renderTodayView(state.tasksCache, timeMaps, todayOptions);
   }
   renderCalendar(state.tasksCache);
-  renderReport(state.tasksCache);
+  renderReportIfVisible(state.tasksCache);
   renderTaskReminderBadge(state.tasksCache);
 }

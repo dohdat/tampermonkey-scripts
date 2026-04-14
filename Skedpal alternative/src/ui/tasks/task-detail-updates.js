@@ -92,7 +92,7 @@ async function refreshTaskViewsFromCache() {
   const [
     { domRefs },
     { renderBreadcrumb },
-    { renderReport },
+    { renderReportIfVisible },
     { renderCalendar },
     { renderTaskReminderBadge },
     { renderTasks },
@@ -128,6 +128,6 @@ async function refreshTaskViewsFromCache() {
   if (domRefs.calendarGrid) {
     await renderCalendar(state.tasksCache);
   }
-  renderReport(state.tasksCache);
+  renderReportIfVisible(state.tasksCache);
   renderTaskReminderBadge(state.tasksCache);
 }

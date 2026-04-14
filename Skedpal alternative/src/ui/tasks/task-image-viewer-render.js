@@ -1,3 +1,26 @@
+import { TASK_IMAGE_VIEWER_PLACEHOLDER_LABEL } from "../constants.js";
+
+const TASK_IMAGE_VIEWER_PLACEHOLDER_WIDTH = 960;
+const TASK_IMAGE_VIEWER_PLACEHOLDER_HEIGHT = 720;
+const TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_MULTIPLIER = 2;
+const TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_X = 140;
+const TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_Y = 120;
+const TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_WIDTH =
+  TASK_IMAGE_VIEWER_PLACEHOLDER_WIDTH -
+  (TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_X * TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_MULTIPLIER);
+const TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_HEIGHT =
+  TASK_IMAGE_VIEWER_PLACEHOLDER_HEIGHT -
+  (TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_Y * TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_MULTIPLIER);
+
+function escapeTaskImageViewerHtml(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function formatTaskImageViewerTimestamp(value) {
   const date = value ? new Date(value) : null;
   if (!(date instanceof Date) || Number.isNaN(date?.getTime?.())) {return "";}
@@ -9,58 +32,69 @@ function formatTaskImageViewerTimestamp(value) {
   });
 }
 
-export function buildTaskImageViewerSubtitle(taskImage, viewerState) {
+export function buildTaskImageViewerSubtitle(
+  taskImage,
+  viewerState,
+  slideIndex = viewerState.activeIndex
+) {
   if (!taskImage) {return "No attachments";}
-  const countLabel = `${viewerState.activeIndex + 1} of ${viewerState.taskImages.length}`;
+  const countLabel = `${slideIndex + 1} of ${viewerState.taskImages.length}`;
   const titleLabel = viewerState.taskTitle || "Task attachment";
   const timestampLabel = formatTaskImageViewerTimestamp(taskImage.createdAt);
   return timestampLabel
-    ? `${countLabel} • ${titleLabel} • ${timestampLabel}`
-    : `${countLabel} • ${titleLabel}`;
+    ? `${countLabel} - ${titleLabel} - ${timestampLabel}`
+    : `${countLabel} - ${titleLabel}`;
 }
 
-export function clearTaskImageViewerThumbnails(thumbs) {
-  if (!thumbs?.children?.length) {return;}
-  [...thumbs.children].forEach((child) => child?.remove?.());
+export function buildTaskImageViewerCaptionHtml(
+  taskImage,
+  viewerState,
+  slideIndex = viewerState.activeIndex
+) {
+  const title = escapeTaskImageViewerHtml(taskImage?.name || "Attachment");
+  const subtitle = escapeTaskImageViewerHtml(
+    buildTaskImageViewerSubtitle(taskImage, viewerState, slideIndex)
+  );
+
+  return [
+    '<div class="task-image-viewer__caption" data-test-skedpal="task-image-viewer-caption">',
+    `<div class="task-image-viewer__caption-title" data-test-skedpal="task-image-viewer-title">${title}</div>`,
+    `<div class="task-image-viewer__caption-subtitle" data-test-skedpal="task-image-viewer-subtitle">${subtitle}</div>`,
+    "</div>"
+  ].join("");
 }
 
-function buildTaskImageViewerThumbnail(taskImage, index, activeIndex) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className =
-    index === activeIndex
-      ? "task-image-viewer__thumb task-image-viewer__thumb--active"
-      : "task-image-viewer__thumb";
-  button.setAttribute("data-test-skedpal", `task-image-viewer-thumb-${index}`);
-  button.setAttribute("data-task-image-viewer-thumb-index", String(index));
-  button.setAttribute("aria-label", `Open attachment ${index + 1}`);
-  button.title = taskImage?.name || `Attachment ${index + 1}`;
-  if (index === activeIndex) {
-    button.setAttribute("aria-current", "true");
-  }
+export function buildTaskImageViewerPlaceholderDataUrl(taskImage) {
+  const title = escapeTaskImageViewerHtml(taskImage?.name || "Attachment");
+  const label = escapeTaskImageViewerHtml(TASK_IMAGE_VIEWER_PLACEHOLDER_LABEL);
+  const svg = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${TASK_IMAGE_VIEWER_PLACEHOLDER_WIDTH}" height="${TASK_IMAGE_VIEWER_PLACEHOLDER_HEIGHT}" viewBox="0 0 ${TASK_IMAGE_VIEWER_PLACEHOLDER_WIDTH} ${TASK_IMAGE_VIEWER_PLACEHOLDER_HEIGHT}">`,
+    '<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">',
+    '<stop offset="0%" stop-color="#0f172a" /><stop offset="100%" stop-color="#020617" />',
+    "</linearGradient></defs>",
+    `<rect width="${TASK_IMAGE_VIEWER_PLACEHOLDER_WIDTH}" height="${TASK_IMAGE_VIEWER_PLACEHOLDER_HEIGHT}" fill="url(#bg)" />`,
+    `<rect x="${TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_X}" y="${TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_Y}" width="${TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_WIDTH}" height="${TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_HEIGHT}" rx="28" fill="rgba(15,23,42,.68)" stroke="rgba(148,163,184,.28)" />`,
+    `<text x="50%" y="46%" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, sans-serif" font-size="36" font-weight="700">${title}</text>`,
+    `<text x="50%" y="55%" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="24">${label}</text>`,
+    "</svg>"
+  ].join("");
 
-  if (taskImage?.dataUrl) {
-    const image = document.createElement("img");
-    image.className = "task-image-viewer__thumb-image";
-    image.src = taskImage.dataUrl;
-    image.alt = taskImage?.name || `Attachment ${index + 1}`;
-    image.setAttribute("data-test-skedpal", `task-image-viewer-thumb-image-${index}`);
-    button.appendChild(image);
-  } else {
-    const placeholder = document.createElement("span");
-    placeholder.className = "task-image-viewer__thumb-placeholder";
-    placeholder.textContent = "No preview";
-    placeholder.setAttribute("data-test-skedpal", `task-image-viewer-thumb-placeholder-${index}`);
-    button.appendChild(placeholder);
-  }
-
-  return button;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
 
-export function renderTaskImageViewerThumbnails(refs, taskImages, activeIndex) {
-  if (!refs?.thumbs) {return;}
-  clearTaskImageViewerThumbnails(refs.thumbs);
-  taskImages.forEach((taskImage, index) => {
-    refs.thumbs.appendChild(buildTaskImageViewerThumbnail(taskImage, index, activeIndex));
+export function buildTaskImageViewerGalleryItems(taskImages, viewerState) {
+  return taskImages.map((taskImage, index) => {
+    const hasPreview = Boolean(taskImage?.dataUrl);
+    const placeholderDataUrl = buildTaskImageViewerPlaceholderDataUrl(taskImage);
+
+    return {
+      src: hasPreview ? taskImage.dataUrl : placeholderDataUrl,
+      thumb: hasPreview ? taskImage.dataUrl : placeholderDataUrl,
+      subHtml: buildTaskImageViewerCaptionHtml(taskImage, viewerState, index),
+      download: hasPreview ? taskImage.name || "attachment" : false,
+      downloadUrl: hasPreview ? taskImage.dataUrl : false,
+      taskImageId: taskImage?.id || "",
+      hasPreview
+    };
   });
 }

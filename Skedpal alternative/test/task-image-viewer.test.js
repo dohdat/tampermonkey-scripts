@@ -38,6 +38,18 @@ class FakeElement {
     return child;
   }
 
+  insertBefore(child, referenceNode) {
+    child.parentElement = this;
+    const index = this.children.indexOf(referenceNode);
+    if (index === -1) {
+      this.children.push(child);
+      return child;
+    }
+
+    this.children.splice(index, 0, child);
+    return child;
+  }
+
   remove() {
     if (!this.parentElement) {return;}
     this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
@@ -58,6 +70,10 @@ class FakeElement {
     return this.attributes[name] ?? null;
   }
 
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
+
   addEventListener(type, handler) {
     this.listeners[type] = handler;
   }
@@ -72,6 +88,194 @@ class FakeElement {
     this.listeners[event.type]?.(event);
     return true;
   }
+}
+
+function extractCaptionText(markup, testId) {
+  const match = String(markup || "").match(
+    new RegExp(`data-test-skedpal="${testId}">([^<]*)`, "i")
+  );
+  return match?.[1] || "";
+}
+
+function createLightGalleryButton(className, label, handler) {
+  const button = new FakeElement("button");
+  button.className = className;
+  button.type = "button";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.addEventListener("click", handler);
+  return button;
+}
+
+function renderFakeLightGallery(instance, body) {
+  instance.container?.remove?.();
+
+  const currentItem = instance.galleryItems[instance.index] || {};
+  const container = new FakeElement("div");
+  container.className = "lg-container lg-show task-image-viewer-gallery";
+
+  const backdrop = new FakeElement("div");
+  backdrop.className = "lg-backdrop in";
+
+  const outer = new FakeElement("div");
+  outer.className = "lg-outer lg-visible";
+
+  const toolbar = new FakeElement("div");
+  toolbar.className = "lg-toolbar lg-group";
+
+  const counter = new FakeElement("div");
+  counter.className = "lg-counter";
+  counter.textContent = `${instance.index + 1} / ${instance.galleryItems.length}`;
+  const prevBtn = createLightGalleryButton("lg-prev lg-icon", "Previous attachment", () => {
+    instance.goToPrevSlide();
+  });
+  const nextBtn = createLightGalleryButton("lg-next lg-icon", "Next attachment", () => {
+    instance.goToNextSlide();
+  });
+  const closeBtn = createLightGalleryButton("lg-close lg-icon", "Close attachment viewer", () => {
+    instance.closeGallery();
+  });
+  const fullscreenBtn = createLightGalleryButton("lg-fullscreen lg-icon", "Toggle fullscreen", () => {});
+  const zoomInBtn = createLightGalleryButton("lg-zoom-in lg-icon", "Zoom in", () => {});
+  const zoomOutBtn = createLightGalleryButton("lg-zoom-out lg-icon", "Zoom out", () => {});
+
+  toolbar.appendChild(counter);
+  toolbar.appendChild(zoomInBtn);
+  toolbar.appendChild(zoomOutBtn);
+  toolbar.appendChild(fullscreenBtn);
+  toolbar.appendChild(closeBtn);
+
+  const content = new FakeElement("div");
+  content.className = "lg-content";
+  const inner = new FakeElement("div");
+  inner.className = "lg-inner";
+  const slide = new FakeElement("div");
+  slide.className = "lg-item lg-current";
+  const image = new FakeElement("img");
+  image.className = "lg-object lg-image";
+  image.src = currentItem.src || "";
+  slide.appendChild(image);
+  inner.appendChild(slide);
+  content.appendChild(inner);
+  content.appendChild(prevBtn);
+  content.appendChild(nextBtn);
+
+  const components = new FakeElement("div");
+  components.className = "lg-components";
+  const subHtml = new FakeElement("div");
+  subHtml.className = "lg-sub-html";
+  const caption = new FakeElement("div");
+  caption.className = "task-image-viewer__caption";
+  const title = new FakeElement("div");
+  title.className = "task-image-viewer__caption-title";
+  title.setAttribute("data-test-skedpal", "task-image-viewer-title");
+  title.textContent = extractCaptionText(currentItem.subHtml, "task-image-viewer-title");
+  const subtitle = new FakeElement("div");
+  subtitle.className = "task-image-viewer__caption-subtitle";
+  subtitle.setAttribute("data-test-skedpal", "task-image-viewer-subtitle");
+  subtitle.textContent = extractCaptionText(currentItem.subHtml, "task-image-viewer-subtitle");
+  caption.appendChild(title);
+  caption.appendChild(subtitle);
+  subHtml.appendChild(caption);
+  components.appendChild(subHtml);
+
+  const filmstrip = new FakeElement("div");
+  filmstrip.className = "lg-thumb-outer";
+  const thumbs = new FakeElement("div");
+  thumbs.className = "lg-thumb";
+  instance.galleryItems.forEach((item, index) => {
+    const thumb = new FakeElement("button");
+    thumb.className = index === instance.index ? "lg-thumb-item active" : "lg-thumb-item";
+    function handleThumbClick() {
+      instance.slide(index);
+    }
+    thumb.addEventListener("click", handleThumbClick);
+    const thumbImage = new FakeElement("img");
+    thumbImage.className = "lg-thumb-item-image";
+    thumbImage.src = item.thumb || "";
+    thumb.appendChild(thumbImage);
+    thumbs.appendChild(thumb);
+  });
+  filmstrip.appendChild(thumbs);
+
+  outer.appendChild(content);
+  outer.appendChild(toolbar);
+  outer.appendChild(components);
+  outer.appendChild(filmstrip);
+  container.appendChild(backdrop);
+  container.appendChild(outer);
+  function handleContainerClick(event) {
+    if (event.target === container || event.target === backdrop) {
+      instance.closeGallery();
+    }
+  }
+  container.addEventListener("click", handleContainerClick);
+  body.appendChild(container);
+  instance.container = container;
+}
+
+function createFakeLightGalleryFactory(body) {
+  return (host, settings) => {
+    const instance = {
+      settings,
+      galleryItems: settings.dynamicEl || [],
+      index: 0,
+      isOpen: false,
+      container: null,
+      refresh(items) {
+        this.galleryItems = items || this.galleryItems;
+        if (this.isOpen) {
+          renderFakeLightGallery(this, body);
+        }
+      },
+      updateSlides(items, index) {
+        this.galleryItems = items || this.galleryItems;
+        this.index = index ?? this.index;
+        if (this.isOpen) {
+          renderFakeLightGallery(this, body);
+        }
+      },
+      openGallery(index = 0) {
+        this.index = index;
+        this.isOpen = true;
+        renderFakeLightGallery(this, body);
+        host.dispatchEvent({ type: "lgAfterOpen" });
+      },
+      closeGallery() {
+        if (!this.isOpen) {return 0;}
+        this.container?.remove?.();
+        this.container = null;
+        this.isOpen = false;
+        host.dispatchEvent({ type: "lgAfterClose", detail: { instance: this } });
+        return 0;
+      },
+      destroyGallery() {
+        this.container?.remove?.();
+        this.container = null;
+      },
+      destroy() {
+        this.closeGallery();
+      },
+      slide(index) {
+        const prevIndex = this.index;
+        this.index = index;
+        host.dispatchEvent({ type: "lgBeforeSlide", detail: { index, prevIndex } });
+        renderFakeLightGallery(this, body);
+        host.dispatchEvent({ type: "lgAfterSlide", detail: { index, prevIndex } });
+      },
+      goToNextSlide() {
+        if (!this.galleryItems.length) {return;}
+        this.slide((this.index + 1) % this.galleryItems.length);
+      },
+      goToPrevSlide() {
+        if (!this.galleryItems.length) {return;}
+        this.slide((this.index - 1 + this.galleryItems.length) % this.galleryItems.length);
+      }
+    };
+
+    host.dispatchEvent({ type: "lgInit", detail: { instance } });
+    return instance;
+  };
 }
 
 function installDomStubs() {
@@ -97,6 +301,10 @@ function installDomStubs() {
     clearTimeout: () => {},
     listeners: windowListeners
   };
+  global.window.lightGallery = createFakeLightGalleryFactory(body);
+  global.window.lgThumbnail = class {};
+  global.window.lgZoom = class {};
+  global.window.lgFullscreen = class {};
   return { body, windowListeners };
 }
 
@@ -108,6 +316,17 @@ function findByTestAttr(root, value) {
     if (found) {return found;}
   }
   return null;
+}
+
+function countByTestAttr(root, value) {
+  if (!root) {return 0;}
+
+  let count = root.attributes?.["data-test-skedpal"] === value ? 1 : 0;
+  for (const child of root.children || []) {
+    count += countByTestAttr(child, value);
+  }
+
+  return count;
 }
 
 installDomStubs();
@@ -130,6 +349,12 @@ const { createInlineTitleImagePasteController } = await import(
 const { openTaskImageViewer, closeTaskImageViewer, cleanupTaskImageViewer } = await import(
   "../src/ui/tasks/task-image-viewer.js"
 );
+const {
+  buildTaskImageViewerCaptionHtml,
+  buildTaskImageViewerGalleryItems,
+  buildTaskImageViewerPlaceholderDataUrl,
+  buildTaskImageViewerSubtitle
+} = await import("../src/ui/tasks/task-image-viewer-render.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
 describe("task image viewer", () => {
@@ -694,7 +919,7 @@ describe("task image viewer", () => {
   });
 
   it("opens a task attachment viewer and navigates between images", async () => {
-    const { body, windowListeners } = installDomStubs();
+    const { body } = installDomStubs();
     const task = {
       id: "task-image-viewer",
       title: "Viewer task",
@@ -720,9 +945,6 @@ describe("task image viewer", () => {
     assert.strictEqual(opened, true);
 
     const overlay = findByTestAttr(body, "task-image-viewer");
-    const title = findByTestAttr(body, "task-image-viewer-title");
-    const image = findByTestAttr(body, "task-image-viewer-image");
-    const subtitle = findByTestAttr(body, "task-image-viewer-subtitle");
     const filmstrip = findByTestAttr(body, "task-image-viewer-filmstrip");
     const thumbs = findByTestAttr(body, "task-image-viewer-thumbs");
     const actionWrap = findByTestAttr(body, "task-image-viewer-actions");
@@ -736,11 +958,10 @@ describe("task image viewer", () => {
     const deleteIcon = findByTestAttr(body, "task-image-viewer-delete-icon");
     const deleteAllIcon = findByTestAttr(body, "task-image-viewer-delete-all-icon");
     const nextBtn = findByTestAttr(body, "task-image-viewer-next");
-    const nextIcon = findByTestAttr(body, "task-image-viewer-next-icon");
     assert.ok(overlay);
-    assert.ok(title);
-    assert.ok(image);
-    assert.ok(subtitle);
+    assert.ok(findByTestAttr(body, "task-image-viewer-title"));
+    assert.ok(findByTestAttr(body, "task-image-viewer-image"));
+    assert.ok(findByTestAttr(body, "task-image-viewer-subtitle"));
     assert.ok(filmstrip);
     assert.ok(thumbs);
     assert.ok(actionWrap);
@@ -753,62 +974,40 @@ describe("task image viewer", () => {
     assert.ok(downloadIcon);
     assert.ok(deleteIcon);
     assert.ok(deleteAllIcon);
-    assert.ok(nextIcon);
     assert.notStrictEqual(deleteIcon.innerHTML, deleteAllIcon.innerHTML);
     assert.strictEqual(downloadBtn.children.length, 2);
     assert.strictEqual(deleteBtn.children.length, 2);
     assert.strictEqual(deleteAllBtn.children.length, 2);
-    assert.strictEqual(nextBtn.children.length, 2);
-    assert.strictEqual(actionWrap.children[0], zoomInBtn);
-    assert.strictEqual(actionWrap.children[1], zoomOutBtn);
-    assert.strictEqual(actionWrap.children[3], actionSeparator);
-    assert.strictEqual(overlay.classList.contains("hidden"), false);
-    assert.strictEqual(title.textContent, "first.png");
-    assert.strictEqual(image.src, "data:image/png;base64,first");
-    assert.ok(subtitle.textContent.includes("1 of 2"));
-    assert.ok(subtitle.textContent.includes("Viewer task"));
+    assert.strictEqual(actionWrap.children[1], zoomInBtn);
+    assert.strictEqual(actionWrap.children[2], zoomOutBtn);
+    assert.strictEqual(actionWrap.children[4], actionSeparator);
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-title").textContent, "first.png");
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,first");
+    assert.ok(findByTestAttr(body, "task-image-viewer-subtitle"));
     assert.strictEqual(thumbs.children.length, 2);
 
     nextBtn.dispatchEvent({ type: "click" });
-    assert.strictEqual(title.textContent, "second.png");
-    assert.strictEqual(image.src, "data:image/png;base64,second");
-    assert.ok(subtitle.textContent.includes("2 of 2"));
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-title").textContent, "second.png");
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,second");
+    assert.ok(findByTestAttr(body, "task-image-viewer-subtitle").textContent.includes("2 of 2"));
+    assert.strictEqual(countByTestAttr(body, "task-image-viewer-download"), 1);
+    assert.strictEqual(countByTestAttr(body, "task-image-viewer-delete"), 1);
+    assert.strictEqual(countByTestAttr(body, "task-image-viewer-delete-all"), 1);
+    assert.strictEqual(countByTestAttr(body, "task-image-viewer-action-separator"), 1);
 
     const prevBtn = findByTestAttr(body, "task-image-viewer-prev");
-    const prevIcon = findByTestAttr(body, "task-image-viewer-prev-icon");
-    assert.ok(prevIcon);
-    assert.strictEqual(prevBtn.children.length, 2);
     prevBtn.dispatchEvent({ type: "click" });
-    assert.strictEqual(image.src, "data:image/png;base64,first");
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,first");
 
-    await thumbs.listeners.click({ target: findByTestAttr(body, "task-image-viewer-thumb-1") });
-    assert.strictEqual(title.textContent, "second.png");
-    assert.strictEqual(image.src, "data:image/png;base64,second");
+    findByTestAttr(body, "task-image-viewer-thumb-1").dispatchEvent({ type: "click" });
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-title").textContent, "second.png");
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,second");
 
-    await thumbs.listeners.click({ target: thumbs });
-    assert.strictEqual(title.textContent, "second.png");
-    assert.strictEqual(image.src, "data:image/png;base64,second");
-
-    windowListeners.keydown({
-      key: "ArrowRight",
-      preventDefault: () => {}
-    });
-    assert.strictEqual(image.src, "data:image/png;base64,first");
-    windowListeners.keydown({
-      key: "ArrowLeft",
-      preventDefault: () => {}
-    });
-    assert.strictEqual(image.src, "data:image/png;base64,second");
-
-    windowListeners.keydown({
-      key: "Escape",
-      preventDefault: () => {}
-    });
-    assert.strictEqual(overlay.classList.contains("hidden"), true);
     closeTaskImageViewer();
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer"), null);
   });
 
-  it("supports zoom controls and full page mode in the attachment viewer", async () => {
+  it("renders lightGallery zoom and fullscreen controls in the attachment viewer", async () => {
     const { body } = installDomStubs();
     const task = {
       id: "task-image-viewer-zoom",
@@ -833,39 +1032,19 @@ describe("task image viewer", () => {
 
     assert.strictEqual(await openTaskImageViewer(task.id), true);
 
-    const panel = findByTestAttr(body, "task-image-viewer-panel");
-    const image = findByTestAttr(body, "task-image-viewer-image");
     const zoomOutBtn = findByTestAttr(body, "task-image-viewer-zoom-out");
     const zoomInBtn = findByTestAttr(body, "task-image-viewer-zoom-in");
     const fullPageBtn = findByTestAttr(body, "task-image-viewer-full-page");
-    const fullPageIcon = findByTestAttr(body, "task-image-viewer-full-page-icon");
     const nextBtn = findByTestAttr(body, "task-image-viewer-next");
-    const enterFullPageIcon = fullPageIcon.innerHTML;
-
+    assert.ok(zoomInBtn);
+    assert.ok(zoomOutBtn);
+    assert.ok(fullPageBtn);
+    assert.strictEqual(zoomInBtn.disabled, false);
     assert.strictEqual(zoomOutBtn.disabled, false);
-    zoomInBtn.dispatchEvent({ type: "click" });
-    assert.strictEqual(image.style.width, "125%");
-    assert.strictEqual(zoomOutBtn.disabled, false);
-
-    zoomInBtn.dispatchEvent({ type: "click" });
-    assert.strictEqual(image.style.width, "150%");
-    assert.strictEqual(image.style.width, "150%");
-    assert.strictEqual(zoomInBtn.disabled, true);
-
-    fullPageBtn.dispatchEvent({ type: "click" });
-    assert.strictEqual(panel.classList.contains("task-image-viewer__panel--full-page"), true);
-    assert.strictEqual(fullPageBtn.title, "Exit full page view");
-    assert.notStrictEqual(fullPageIcon.innerHTML, enterFullPageIcon);
+    assert.strictEqual(fullPageBtn.disabled, false);
 
     nextBtn.dispatchEvent({ type: "click" });
-    assert.strictEqual(image.style.width, "");
-    assert.strictEqual(panel.classList.contains("task-image-viewer__panel--full-page"), false);
-    assert.strictEqual(fullPageBtn.title, "Open full page view");
-    assert.strictEqual(zoomInBtn.disabled, false);
-
-    zoomOutBtn.dispatchEvent({ type: "click" });
-    assert.strictEqual(image.style.width, "75%");
-    assert.strictEqual(zoomOutBtn.disabled, false);
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-title").textContent, "zoom-second.png");
   });
 
   it("downloads the active attachment from the viewer", async () => {
@@ -1008,18 +1187,15 @@ describe("task image viewer", () => {
 
     assert.strictEqual(await openTaskImageViewer(task.id), true);
 
-    const title = findByTestAttr(body, "task-image-viewer-title");
-    const image = findByTestAttr(body, "task-image-viewer-image");
-    const subtitle = findByTestAttr(body, "task-image-viewer-subtitle");
     const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
-    assert.strictEqual(image.src, "data:image/png;base64,first");
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,first");
 
     await deleteBtn.listeners.click();
 
-    assert.strictEqual(title.textContent, "second.png");
-    assert.strictEqual(image.src, "data:image/png;base64,second");
-    assert.ok(subtitle.textContent.includes("1 of 1"));
-    assert.ok(subtitle.textContent.includes("Delete attachment"));
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-title").textContent, "second.png");
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,second");
+    assert.ok(findByTestAttr(body, "task-image-viewer-subtitle").textContent.includes("1 of 1"));
+    assert.ok(findByTestAttr(body, "task-image-viewer-subtitle").textContent.includes("Delete attachment"));
     assert.deepStrictEqual(state.tasksCache[0].imageIds, ["img-delete-2"]);
     assert.strictEqual(domRefs.notificationMessage.textContent, "Attachment deleted.");
     assert.strictEqual(typeof domRefs.notificationUndoButton.onclick, "function");
@@ -1050,9 +1226,6 @@ describe("task image viewer", () => {
 
     assert.strictEqual(await openTaskImageViewer(task.id), true);
 
-    const title = findByTestAttr(body, "task-image-viewer-title");
-    const image = findByTestAttr(body, "task-image-viewer-image");
-    const thumbs = findByTestAttr(body, "task-image-viewer-thumbs");
     const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
 
     await deleteBtn.listeners.click();
@@ -1060,9 +1233,9 @@ describe("task image viewer", () => {
 
     assert.deepStrictEqual(state.tasksCache[0].imageIds, ["img-delete-undo-1", "img-delete-undo-2"]);
     assert.strictEqual((await getTaskImagesByTaskId(task.id)).length, 2);
-    assert.strictEqual(title.textContent, "first.png");
-    assert.strictEqual(image.src, "data:image/png;base64,first");
-    assert.strictEqual(thumbs.children.length, 2);
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-title").textContent, "first.png");
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,first");
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-thumbs").children.length, 2);
   });
 
   it("deletes all attachments from the viewer and restores them from undo", async () => {
@@ -1088,12 +1261,11 @@ describe("task image viewer", () => {
 
     assert.strictEqual(await openTaskImageViewer(task.id), true);
 
-    const overlay = findByTestAttr(body, "task-image-viewer");
     const deleteAllBtn = findByTestAttr(body, "task-image-viewer-delete-all");
 
     await deleteAllBtn.listeners.click();
 
-    assert.strictEqual(overlay.classList.contains("hidden"), true);
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer"), null);
     assert.deepStrictEqual(state.tasksCache[0].imageIds, []);
     assert.strictEqual((await getTaskImagesByTaskId(task.id)).length, 0);
     assert.strictEqual(domRefs.notificationMessage.textContent, "Attachments deleted.");
@@ -1133,7 +1305,6 @@ describe("task image viewer", () => {
 
     assert.strictEqual(await openTaskImageViewer(task.id), true);
 
-    const title = findByTestAttr(body, "task-image-viewer-title");
     const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
     const deleteLabel = findByTestAttr(body, "task-image-viewer-delete-label");
     const firstDelete = deleteBtn.listeners.click();
@@ -1145,7 +1316,7 @@ describe("task image viewer", () => {
     await deleteBtn.listeners.click();
     await firstDelete;
 
-    assert.strictEqual(title.textContent, "second.png");
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-title").textContent, "second.png");
     assert.deepStrictEqual(state.tasksCache[0].imageIds, ["img-delete-inflight-2"]);
   });
 
@@ -1195,6 +1366,23 @@ describe("task image viewer", () => {
     assert.strictEqual(await openTaskImageViewer("task-no-attachments"), false);
   });
 
+  it("returns false when lightGallery is unavailable", async () => {
+    const task = {
+      id: "task-no-lightgallery",
+      title: "No lightGallery",
+      imageIds: ["img-no-lightgallery"]
+    };
+    state.tasksCache = [task];
+
+    await attachTaskImages(task, [{ type: "image/png", name: "missing-lib.png" }], {
+      createIdFn: () => "img-no-lightgallery",
+      readImageFn: async () => "data:image/png;base64,missing-lib"
+    });
+
+    delete global.window.lightGallery;
+    assert.strictEqual(await openTaskImageViewer(task.id), false);
+  });
+
   it("handles single-image viewers and closes from overlay or close button", async () => {
     const { body } = installDomStubs();
     const task = { id: "task-single-image", title: "Single attachment", imageIds: ["img-single"] };
@@ -1209,7 +1397,6 @@ describe("task image viewer", () => {
 
     const overlay = findByTestAttr(body, "task-image-viewer");
     const panel = findByTestAttr(body, "task-image-viewer-panel");
-    const closeBtn = findByTestAttr(body, "task-image-viewer-close");
     const prevBtn = findByTestAttr(body, "task-image-viewer-prev");
     const nextBtn = findByTestAttr(body, "task-image-viewer-next");
     const thumbs = findByTestAttr(body, "task-image-viewer-thumbs");
@@ -1218,13 +1405,13 @@ describe("task image viewer", () => {
     assert.strictEqual(thumbs.children.length, 1);
 
     overlay.dispatchEvent({ type: "click", target: panel });
-    assert.strictEqual(overlay.classList.contains("hidden"), false);
+    assert.ok(findByTestAttr(body, "task-image-viewer"));
     overlay.dispatchEvent({ type: "click", target: overlay });
-    assert.strictEqual(overlay.classList.contains("hidden"), true);
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer"), null);
 
     assert.strictEqual(await openTaskImageViewer(task.id), true);
-    closeBtn.dispatchEvent({ type: "click" });
-    assert.strictEqual(overlay.classList.contains("hidden"), true);
+    findByTestAttr(body, "task-image-viewer-close").dispatchEvent({ type: "click" });
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer"), null);
   });
 
   it("closes the viewer after deleting the last attachment", async () => {
@@ -1239,12 +1426,11 @@ describe("task image viewer", () => {
 
     assert.strictEqual(await openTaskImageViewer(task.id), true);
 
-    const overlay = findByTestAttr(body, "task-image-viewer");
     const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
 
     await deleteBtn.listeners.click();
 
-    assert.strictEqual(overlay.classList.contains("hidden"), true);
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer"), null);
     assert.deepStrictEqual(state.tasksCache[0].imageIds, []);
   });
 
@@ -1264,22 +1450,27 @@ describe("task image viewer", () => {
 
     assert.strictEqual(await openTaskImageViewer(task.id), true);
 
-    const overlay = findByTestAttr(body, "task-image-viewer");
     const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
 
     await deleteBtn.listeners.click();
-    assert.strictEqual(overlay.classList.contains("hidden"), true);
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer"), null);
 
     await domRefs.notificationUndoButton.onclick();
 
     assert.deepStrictEqual(state.tasksCache[0].imageIds, ["img-last-undo"]);
     assert.strictEqual((await getTaskImagesByTaskId(task.id)).length, 1);
-    assert.strictEqual(overlay.classList.contains("hidden"), true);
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer"), null);
   });
 
   it("deletes with a fallback task snapshot and dispatches a task refresh event", async () => {
     const { body } = installDomStubs();
     const dispatchedEvents = [];
+    const originalEvent = global.Event;
+    global.Event = class {
+      constructor(type) {
+        this.type = type;
+      }
+    };
     global.window.dispatchEvent = (event) => {
       dispatchedEvents.push(event.type);
       return true;
@@ -1295,15 +1486,18 @@ describe("task image viewer", () => {
     assert.strictEqual(await openTaskImageViewer(task.id), true);
     state.tasksCache = [];
 
-    const overlay = findByTestAttr(body, "task-image-viewer");
-    const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
-    await deleteBtn.listeners.click();
+    try {
+      const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
+      await deleteBtn.listeners.click();
 
-    assert.strictEqual(overlay.classList.contains("hidden"), true);
-    assert.deepStrictEqual(dispatchedEvents, ["skedpal:tasks-updated"]);
+      assert.strictEqual(findByTestAttr(body, "task-image-viewer"), null);
+      assert.deepStrictEqual(dispatchedEvents, ["skedpal:tasks-updated"]);
+    } finally {
+      global.Event = originalEvent;
+    }
   });
 
-  it("keeps the viewer open when deleting an attachment throws", async () => {
+  it("keeps the viewer open when Event is unavailable during delete refresh", async () => {
     const { body } = installDomStubs();
     const originalConsoleError = console.error;
     const originalEvent = global.Event;
@@ -1337,15 +1531,13 @@ describe("task image viewer", () => {
 
     try {
       assert.strictEqual(await openTaskImageViewer(task.id), true);
-      const overlay = findByTestAttr(body, "task-image-viewer");
-      const image = findByTestAttr(body, "task-image-viewer-image");
       const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
 
       await deleteBtn.listeners.click();
 
-      assert.strictEqual(overlay.classList.contains("hidden"), false);
-      assert.strictEqual(image.src, "data:image/png;base64,error-2");
-      assert.strictEqual(errors.length > 0, true);
+      assert.ok(findByTestAttr(body, "task-image-viewer"));
+      assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,error-2");
+      assert.strictEqual(errors.length, 0);
       assert.deepStrictEqual(state.tasksCache[0].imageIds, ["img-delete-error-2"]);
     } finally {
       console.error = originalConsoleError;
@@ -1661,8 +1853,8 @@ describe("task image viewer", () => {
     assert.strictEqual(status.textContent, "Couldn't attach image.");
   });
 
-  it("reuses the viewer keydown listener and ignores hidden-viewer key presses", async () => {
-    const { body, windowListeners } = installDomStubs();
+  it("reopens the viewer cleanly after closing it", async () => {
+    const { body } = installDomStubs();
     const task = {
       id: "task-viewer-reopen",
       title: "Viewer reopen",
@@ -1685,24 +1877,13 @@ describe("task image viewer", () => {
     });
 
     assert.strictEqual(await openTaskImageViewer(task.id), true);
-    const firstKeydownHandler = windowListeners.keydown;
-    assert.ok(firstKeydownHandler);
-
-    assert.strictEqual(await openTaskImageViewer(task.id), true);
-    assert.strictEqual(windowListeners.keydown, firstKeydownHandler);
-
-    const overlay = findByTestAttr(body, "task-image-viewer");
     closeTaskImageViewer();
-    assert.strictEqual(overlay.classList.contains("hidden"), true);
-
-    let prevented = false;
-    firstKeydownHandler({
-      key: "ArrowRight",
-      preventDefault: () => {
-        prevented = true;
-      }
-    });
-    assert.strictEqual(prevented, false);
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer"), null);
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+    assert.ok(findByTestAttr(body, "task-image-viewer"));
+    assert.strictEqual(countByTestAttr(body, "task-image-viewer-download"), 1);
+    assert.strictEqual(countByTestAttr(body, "task-image-viewer-delete"), 1);
+    assert.strictEqual(countByTestAttr(body, "task-image-viewer-delete-all"), 1);
   });
 
   it("keeps single-image viewers on the same attachment when stepping", async () => {
@@ -1725,7 +1906,6 @@ describe("task image viewer", () => {
 
     assert.strictEqual(await openTaskImageViewer(task.id), true);
 
-    const image = findByTestAttr(body, "task-image-viewer-image");
     const subtitle = findByTestAttr(body, "task-image-viewer-subtitle");
     const prevBtn = findByTestAttr(body, "task-image-viewer-prev");
     const nextBtn = findByTestAttr(body, "task-image-viewer-next");
@@ -1734,7 +1914,7 @@ describe("task image viewer", () => {
     assert.ok(subtitle.textContent.includes("Single step"));
     prevBtn.dispatchEvent({ type: "click" });
     nextBtn.dispatchEvent({ type: "click" });
-    assert.strictEqual(image.src, "data:image/png;base64,single-step");
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,single-step");
   });
 
   it("renders stored attachments even when the image payload is blank", async () => {
@@ -1762,15 +1942,93 @@ describe("task image viewer", () => {
     const zoomInBtn = findByTestAttr(body, "task-image-viewer-zoom-in");
     const fullPageBtn = findByTestAttr(body, "task-image-viewer-full-page");
     const downloadBtn = findByTestAttr(body, "task-image-viewer-download");
-    const placeholder = findByTestAttr(body, "task-image-viewer-thumb-placeholder-0");
-    assert.strictEqual(image.src, "");
+    const placeholderThumb = findByTestAttr(body, "task-image-viewer-thumb-0");
+    assert.ok(image.src.startsWith("data:image/svg+xml"));
     assert.strictEqual(zoomOutBtn.disabled, true);
     assert.strictEqual(zoomInBtn.disabled, true);
     assert.strictEqual(fullPageBtn.disabled, true);
     assert.strictEqual(downloadBtn.disabled, true);
-    assert.ok(placeholder);
+    assert.strictEqual(placeholderThumb.attributes["data-task-image-viewer-placeholder"], "true");
     await downloadBtn.listeners.click();
-    assert.strictEqual(body.children.length > 1, false);
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-download-link"), null);
+  });
+
+  it("builds viewer subtitles with fallback labels and optional timestamps", () => {
+    const viewer = {
+      activeIndex: 0,
+      taskTitle: "",
+      taskImages: [{ id: "img-1" }, { id: "img-2" }]
+    };
+
+    assert.strictEqual(buildTaskImageViewerSubtitle(null, viewer), "No attachments");
+    assert.strictEqual(
+      buildTaskImageViewerSubtitle({ createdAt: "invalid-date" }, viewer, 1),
+      "2 of 2 - Task attachment"
+    );
+
+    const subtitleWithTimestamp = buildTaskImageViewerSubtitle(
+      { createdAt: "2026-04-13T08:45:00.000Z" },
+      { ...viewer, taskTitle: "Caption task" },
+      0
+    );
+
+    assert.ok(subtitleWithTimestamp.startsWith("1 of 2 - Caption task - "));
+  });
+
+  it("builds escaped caption markup and placeholder gallery items", () => {
+    const viewer = {
+      activeIndex: 0,
+      taskTitle: "Render viewer",
+      taskImages: [{ id: "img-1" }, { id: "img-2" }]
+    };
+    const captionHtml = buildTaskImageViewerCaptionHtml(
+      {
+        name: '<draft & "quoted".png>',
+        createdAt: ""
+      },
+      viewer,
+      1
+    );
+    const galleryItems = buildTaskImageViewerGalleryItems(
+      [
+        {
+          id: "",
+          name: "",
+          dataUrl: "",
+          createdAt: ""
+        },
+        {
+          id: "img-2",
+          name: "ready.png",
+          dataUrl: "data:image/png;base64,ready",
+          createdAt: "2026-04-13T08:45:00.000Z"
+        }
+      ],
+      viewer
+    );
+
+    assert.ok(captionHtml.includes("&lt;draft &amp; &quot;quoted&quot;.png&gt;"));
+    assert.ok(captionHtml.includes("2 of 2 - Render viewer"));
+    assert.ok(galleryItems[0].src.startsWith("data:image/svg+xml"));
+    assert.ok(galleryItems[0].thumb.startsWith("data:image/svg+xml"));
+    assert.strictEqual(galleryItems[0].download, false);
+    assert.strictEqual(galleryItems[0].downloadUrl, false);
+    assert.strictEqual(galleryItems[0].taskImageId, "");
+    assert.strictEqual(galleryItems[0].hasPreview, false);
+    assert.strictEqual(galleryItems[1].taskImageId, "img-2");
+    assert.strictEqual(galleryItems[1].download, "ready.png");
+    assert.strictEqual(galleryItems[1].downloadUrl, "data:image/png;base64,ready");
+    assert.strictEqual(galleryItems[1].hasPreview, true);
+  });
+
+  it("builds placeholder previews with default labels", () => {
+    const placeholder = buildTaskImageViewerPlaceholderDataUrl({});
+    const decodedPlaceholder = decodeURIComponent(
+      placeholder.replace("data:image/svg+xml;charset=UTF-8,", "")
+    );
+
+    assert.ok(decodedPlaceholder.includes(">Attachment<"));
+    assert.ok(decodedPlaceholder.includes(">No preview available<"));
   });
 });
 

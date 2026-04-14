@@ -49,6 +49,8 @@ class FakeElement {
     this.focusCalls = 0;
     this.attributes = {};
     this.style = {};
+    this.children = [];
+    this.disabled = false;
   }
 
   addEventListener(type, handler) {
@@ -90,6 +92,11 @@ class FakeElement {
     return node === this;
   }
 
+  appendChild(node) {
+    this.children.push(node);
+    return node;
+  }
+
   setAttribute(name, value) {
     this.attributes[name] = value;
   }
@@ -124,6 +131,7 @@ const elements = {
   "task-bulk-edit-duration": new FakeElement(),
   "task-bulk-edit-min-block": new FakeElement(),
   "task-bulk-edit-timemap-mode": new FakeElement(),
+  "task-bulk-edit-move-to": new FakeElement(),
   "task-bulk-edit-timemap-options": new FakeElement()
 };
 
@@ -150,6 +158,19 @@ const { state } = await import("../src/ui/state/page-state.js");
 
 describe("task bulk edit", () => {
   beforeEach(() => {
+    global.document = {
+      activeElement: null,
+      getElementById: (id) => elements[id] || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => new FakeElement(),
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+    global.window = {
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
     Object.values(elements).forEach((element) => {
       element.value = "";
       element.textContent = "";
@@ -159,6 +180,8 @@ describe("task bulk edit", () => {
       element.attributes = {};
       element.classList.values = new Set();
       element.focusCalls = 0;
+      element.children = [];
+      element.disabled = false;
     });
     elements["task-list"].selectedCards = [];
     domRefs.taskList = elements["task-list"];
@@ -174,6 +197,7 @@ describe("task bulk edit", () => {
     domRefs.taskBulkEditDurationInput = elements["task-bulk-edit-duration"];
     domRefs.taskBulkEditMinBlockInput = elements["task-bulk-edit-min-block"];
     domRefs.taskBulkEditTimeMapMode = elements["task-bulk-edit-timemap-mode"];
+    domRefs.taskBulkEditMoveToInput = elements["task-bulk-edit-move-to"];
     domRefs.taskBulkEditTimeMapOptions = elements["task-bulk-edit-timemap-options"];
     domRefs.taskSelectionDateBtn = new FakeElement();
     domRefs.taskSelectionPriorityBtn = new FakeElement();
@@ -182,6 +206,7 @@ describe("task bulk edit", () => {
     state.bulkEditSelectionIds = [];
     state.bulkEditActive = false;
     state.sortableInstances = [];
+    state.settingsCache = { ...state.settingsCache, sections: [], subsections: {} };
     global.document.activeElement = null;
   });
 
@@ -219,6 +244,39 @@ describe("task bulk edit", () => {
     assert.strictEqual(updates[0].scheduledEnd, null);
     assert.strictEqual(updates[0].scheduledTimeMapId, null);
     assert.deepStrictEqual(updates[0].scheduledInstances, []);
+  });
+
+  it("moves tasks to a selected destination", () => {
+    const task = {
+      id: "task-move",
+      section: "section-a",
+      subsection: "",
+      priority: 3,
+      deadline: null,
+      startFrom: null,
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: []
+    };
+    const values = {
+      priority: undefined,
+      deadline: undefined,
+      startFrom: undefined,
+      durationMin: undefined,
+      minBlockMin: undefined,
+      section: "section-b",
+      subsection: "sub-2",
+      timeMapMode: "keep",
+      timeMapIds: []
+    };
+
+    const { updates, changed } = buildBulkEditUpdates([task], ["task-move"], values);
+
+    assert.strictEqual(changed, true);
+    assert.strictEqual(updates.length, 1);
+    assert.strictEqual(updates[0].section, "section-b");
+    assert.strictEqual(updates[0].subsection, "sub-2");
+    assert.strictEqual(updates[0].scheduleStatus, TASK_STATUS_UNSCHEDULED);
   });
 
   it("formats bulk edit duration and min block values inside the inputs", () => {
@@ -377,6 +435,46 @@ describe("task bulk edit", () => {
     elements["task-bulk-edit-cancel"].click();
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), true);
     assert.strictEqual(sortableState.disabled, false);
+  });
+
+  it("renders move destinations when opening bulk edit", () => {
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-destination";
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [
+        { id: "section-a", name: "Work" },
+        { id: "section-b", name: "Home" }
+      ],
+      subsections: {
+        "section-a": [
+          { id: "sub-parent", name: "Projects", parentId: "" },
+          { id: "sub-leaf", name: "Planning", parentId: "sub-parent" }
+        ],
+        "section-b": []
+      }
+    };
+
+    openBulkEditBanner("task-destination");
+
+    assert.strictEqual(elements["task-bulk-edit-move-to"].children.length, 6);
+    assert.strictEqual(elements["task-bulk-edit-move-to"].children[0].textContent, "Keep");
+    assert.strictEqual(elements["task-bulk-edit-move-to"].children[1].textContent, "No section");
+    assert.strictEqual(elements["task-bulk-edit-move-to"].children[2].textContent, "Work");
+    assert.strictEqual(
+      elements["task-bulk-edit-move-to"].children[3].textContent,
+      "-- Projects"
+    );
+    assert.strictEqual(elements["task-bulk-edit-move-to"].children[3].disabled, true);
+    assert.strictEqual(
+      elements["task-bulk-edit-move-to"].children[4].textContent,
+      "-- -- Planning"
+    );
+    assert.strictEqual(elements["task-bulk-edit-move-to"].children[5].textContent, "Home");
+
+    elements["task-bulk-edit-cancel"].click();
   });
 
   it("focuses the requested field when opening from a direct action", () => {

@@ -360,7 +360,7 @@
         </div>
         <div
           id="task-bulk-edit-banner"
-          class="hidden pointer-events-auto max-h-[min(72vh,34rem)] overflow-y-auto rounded-xl border-slate-800 bg-slate-950/90 px-3 py-2 opacity-0 translate-y-2 scale-[0.98] shadow-lg transition-[opacity,transform] duration-150 ease-out will-change-transform backdrop-blur"
+          class="hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-y-auto rounded-xl border-slate-800 bg-slate-950/90 px-3 py-2 opacity-0 translate-y-2 scale-[0.98] shadow-lg transition-[opacity,transform] duration-150 ease-out will-change-transform backdrop-blur"
           role="dialog"
           aria-label="Bulk edit selected tasks"
           tabindex="-1"
@@ -401,8 +401,8 @@
               </button>
             </div>
           </div>
-          <div class="mt-2 flex flex-wrap items-end gap-2" data-test-skedpal="task-bulk-edit-fields">
-            <label class="field" data-test-skedpal="task-bulk-edit-priority-field">
+          <div class="mt-2 grid items-end gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6" data-test-skedpal="task-bulk-edit-fields">
+            <label class="field min-w-0" data-test-skedpal="task-bulk-edit-priority-field">
               <span class="field-label text-[10px]">Priority</span>
               <select
                 id="task-bulk-edit-priority"
@@ -417,7 +417,7 @@
                 <option value="1">Minimal</option>
               </select>
             </label>
-            <label class="field" data-test-skedpal="task-bulk-edit-deadline-field">
+            <label class="field min-w-0" data-test-skedpal="task-bulk-edit-deadline-field">
               <span class="field-label text-[10px]">Deadline</span>
               <div class="field-input-wrap" data-test-skedpal="task-bulk-edit-deadline-wrap">
                 <input
@@ -453,7 +453,7 @@
                 </button>
               </div>
             </label>
-            <label class="field" data-test-skedpal="task-bulk-edit-start-from-field">
+            <label class="field min-w-0" data-test-skedpal="task-bulk-edit-start-from-field">
               <span class="field-label text-[10px]">Start</span>
               <div class="field-input-wrap" data-test-skedpal="task-bulk-edit-start-from-wrap">
                 <input
@@ -489,7 +489,7 @@
                 </button>
               </div>
             </label>
-            <label class="field" data-test-skedpal="task-bulk-edit-duration-field">
+            <label class="field min-w-0" data-test-skedpal="task-bulk-edit-duration-field">
               <span class="field-label text-[10px]">Duration</span>
               <div class="field-input-wrap" data-test-skedpal="task-bulk-edit-duration-wrap">
                 <input
@@ -516,7 +516,7 @@
                 </div>
               </div>
             </label>
-            <label class="field" data-test-skedpal="task-bulk-edit-min-block-field">
+            <label class="field min-w-0" data-test-skedpal="task-bulk-edit-min-block-field">
               <span class="field-label text-[10px]">Min block</span>
               <div class="field-input-wrap" data-test-skedpal="task-bulk-edit-min-block-wrap">
                 <input
@@ -543,7 +543,7 @@
                 </div>
               </div>
             </label>
-            <label class="field" data-test-skedpal="task-bulk-edit-timemap-mode-field">
+            <label class="field min-w-0" data-test-skedpal="task-bulk-edit-timemap-mode-field">
               <span class="field-label text-[10px]">TimeMaps</span>
               <select
                 id="task-bulk-edit-timemap-mode"
@@ -552,6 +552,16 @@
               >
                 <option value="keep">Keep</option>
                 <option value="replace">Replace</option>
+              </select>
+            </label>
+            <label class="field min-w-0" data-test-skedpal="task-bulk-edit-move-to-field">
+              <span class="field-label text-[10px]">Move to</span>
+              <select
+                id="task-bulk-edit-move-to"
+                class="field-input text-[11px] py-1"
+                data-test-skedpal="task-bulk-edit-move-to-input"
+              >
+                <option value="">Keep</option>
               </select>
             </label>
           </div>

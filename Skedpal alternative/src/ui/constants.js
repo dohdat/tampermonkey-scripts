@@ -255,6 +255,7 @@ export const domRefs = {
     ? document.querySelector("[data-test-skedpal='task-bulk-edit-min-block-decrease']")
     : null,
   taskBulkEditTimeMapMode: document.getElementById("task-bulk-edit-timemap-mode"),
+  taskBulkEditMoveToInput: document.getElementById("task-bulk-edit-move-to"),
   taskBulkEditTimeMapOptions: document.getElementById("task-bulk-edit-timemap-options"),
   taskLinkClearBtn: document.querySelector
     ? document.querySelector("[data-test-skedpal='task-link-clear']")
@@ -419,6 +420,9 @@ export const domRefs = {
   floatingActions: document.querySelector
     ? document.querySelector("[data-test-skedpal='floating-actions']")
     : null,
+  taskFloatingPanels: document.querySelector
+    ? document.querySelector("[data-test-skedpal='task-floating-panels']")
+    : null,
   appHeaderMain: document.querySelector
     ? document.querySelector("[data-test-skedpal='app-header-main']")
     : null,
@@ -426,6 +430,7 @@ export const domRefs = {
     ? document.querySelector("[data-test-skedpal='app-header-sidebar-toggle-slot']")
     : null,
   tasksCalendarSplitWrap: document.getElementById("tasks-calendar-split"),
+  tasksView: document.getElementById("tasks"),
   tasksCalendarToggleBtn: document.querySelector
     ? document.querySelector("[data-test-skedpal='view-calendar-btn']")
     : null,

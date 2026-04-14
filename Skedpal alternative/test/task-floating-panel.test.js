@@ -1,10 +1,5 @@
 import assert from "assert";
-import { afterEach, describe, it } from "mocha";
-
-import {
-  hideTaskFloatingPanel,
-  showTaskFloatingPanel
-} from "../src/ui/tasks/task-floating-panel.js";
+import { afterEach, beforeEach, describe, it } from "mocha";
 
 class FakeClassList {
   constructor(initialValues = []) {
@@ -24,6 +19,50 @@ class FakeClassList {
   }
 }
 
+class FakeElement {
+  constructor() {
+    this.dataset = {};
+    this.style = {};
+    this.listeners = {};
+    this.parentElement = null;
+  }
+
+  addEventListener(type, handler) {
+    this.listeners[type] = handler;
+  }
+
+  removeEventListener(type, handler) {
+    if (this.listeners[type] === handler) {
+      delete this.listeners[type];
+    }
+  }
+}
+
+function installDomStubs() {
+  global.document = {
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => []
+  };
+  global.window = {
+    innerWidth: 1280,
+    listeners: {},
+    addEventListener(type, handler) {
+      this.listeners[type] = handler;
+    },
+    removeEventListener(type, handler) {
+      if (this.listeners[type] === handler) {
+        delete this.listeners[type];
+      }
+    },
+    requestAnimationFrame(handler) {
+      handler();
+      return 1;
+    },
+    cancelAnimationFrame() {}
+  };
+}
+
 function createFakePanel(initialValues = ["hidden", "opacity-0", "translate-y-2", "scale-[0.98]"]) {
   return {
     classList: new FakeClassList(initialValues),
@@ -34,13 +73,39 @@ function createFakePanel(initialValues = ["hidden", "opacity-0", "translate-y-2"
   };
 }
 
+installDomStubs();
+const { domRefs } = await import("../src/ui/constants.js");
+const {
+  cleanupTaskFloatingPanelPositioning,
+  hideTaskFloatingPanel,
+  initTaskFloatingPanelPositioning,
+  resolveTaskFloatingPanelContainerStyles,
+  showTaskFloatingPanel,
+  syncTaskFloatingPanelContainer
+} = await import("../src/ui/tasks/task-floating-panel.js");
+
 describe("task floating panel", () => {
-  const originalWindow = global.window;
   const originalSetTimeout = global.setTimeout;
   const originalClearTimeout = global.clearTimeout;
 
+  beforeEach(() => {
+    installDomStubs();
+    domRefs.taskSelectionBanner = null;
+    domRefs.taskBulkEditBanner = null;
+    domRefs.taskFloatingPanels = new FakeElement();
+    domRefs.tasksCalendarSplitWrap = new FakeElement();
+    domRefs.tasksView = new FakeElement();
+    domRefs.appMainContent = new FakeElement();
+    domRefs.tasksCalendarSplitWrap.dataset.split = "false";
+    domRefs.tasksView.getBoundingClientRect = () => ({
+      left: 48,
+      right: 648,
+      width: 600
+    });
+  });
+
   afterEach(() => {
-    global.window = originalWindow;
+    cleanupTaskFloatingPanelPositioning();
     global.setTimeout = originalSetTimeout;
     global.clearTimeout = originalClearTimeout;
   });
@@ -87,7 +152,9 @@ describe("task floating panel", () => {
     assert.strictEqual(panel.classList.contains("hidden"), false);
     assert.strictEqual(panel.classList.contains("opacity-0"), true);
 
-    rafQueue.shift()?.();
+    while (rafQueue.length > 0) {
+      rafQueue.shift()?.();
+    }
     assert.strictEqual(panel.classList.contains("opacity-100"), true);
     assert.strictEqual(panel.classList.contains("translate-y-0"), true);
 
@@ -98,5 +165,82 @@ describe("task floating panel", () => {
     const pendingHide = [...timeouts.values()][0];
     pendingHide?.();
     assert.strictEqual(panel.classList.contains("hidden"), true);
+  });
+
+  it("returns null styles outside split view", () => {
+    assert.strictEqual(
+      resolveTaskFloatingPanelContainerStyles({
+        isSplit: false,
+        tasksRect: { left: 48, right: 648, width: 600 },
+        viewportWidth: 1280
+      }),
+      null
+    );
+  });
+
+  it("clips floating panel styles to the visible task pane", () => {
+    const styles = resolveTaskFloatingPanelContainerStyles({
+      isSplit: true,
+      tasksRect: { left: -96, right: 264, width: 360 },
+      viewportWidth: 480
+    });
+
+    assert.deepStrictEqual(styles, {
+      left: "12px",
+      right: "auto",
+      width: "240px",
+      maxWidth: "240px",
+      transform: "none"
+    });
+  });
+
+  it("applies and clears inline styles as split mode changes", () => {
+    domRefs.tasksCalendarSplitWrap.dataset.split = "true";
+
+    syncTaskFloatingPanelContainer();
+
+    assert.deepStrictEqual(domRefs.taskFloatingPanels.style, {
+      left: "60px",
+      right: "auto",
+      width: "576px",
+      maxWidth: "576px",
+      transform: "none"
+    });
+
+    domRefs.tasksCalendarSplitWrap.dataset.split = "false";
+    syncTaskFloatingPanelContainer();
+
+    assert.deepStrictEqual(domRefs.taskFloatingPanels.style, {
+      left: "",
+      right: "",
+      width: "",
+      maxWidth: "",
+      transform: ""
+    });
+  });
+
+  it("registers and cleans up viewport listeners", () => {
+    const cleanup = initTaskFloatingPanelPositioning();
+
+    assert.strictEqual(typeof global.window.listeners.resize, "function");
+    assert.strictEqual(typeof global.window.listeners.scroll, "function");
+    assert.strictEqual(typeof domRefs.appMainContent.listeners.scroll, "function");
+    assert.strictEqual(typeof cleanup, "function");
+
+    cleanupTaskFloatingPanelPositioning();
+
+    assert.strictEqual(global.window.listeners.resize, undefined);
+    assert.strictEqual(global.window.listeners.scroll, undefined);
+    assert.strictEqual(domRefs.appMainContent.listeners.scroll, undefined);
+  });
+
+  it("can reinitialize after direct cleanup", () => {
+    const cleanup = initTaskFloatingPanelPositioning();
+
+    cleanup();
+    const nextCleanup = initTaskFloatingPanelPositioning();
+
+    assert.notStrictEqual(nextCleanup, cleanup);
+    assert.strictEqual(typeof global.window.listeners.resize, "function");
   });
 });

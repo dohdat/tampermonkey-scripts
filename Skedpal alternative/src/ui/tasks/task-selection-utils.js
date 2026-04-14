@@ -222,6 +222,7 @@ export function selectAllVisibleTasks() {
 }
 
 export function handleTaskSelectionClick(event) {
+  if (state.bulkEditActive) {return false;}
   const { target, taskCard, taskId } = resolveSelectionTargetFromEvent(event);
   if (!taskCard) {
     if (getSelectedTaskIds().length > 0) {
@@ -244,6 +245,7 @@ function shouldIgnoreTaskSelectionDocumentClick(target) {
 
 export function handleTaskSelectionDocumentClick(event) {
   if (getSelectedTaskIds().length === 0) {return false;}
+  if (state.bulkEditActive) {return false;}
   const target = event?.target || null;
   if (shouldIgnoreTaskSelectionDocumentClick(target)) {return false;}
   clearTaskSelection();

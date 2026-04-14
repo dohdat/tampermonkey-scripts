@@ -1,5 +1,5 @@
 import assert from "assert";
-import { beforeEach, describe, it } from "mocha";
+import { afterEach, beforeEach, describe, it } from "mocha";
 import { Sortable } from "../vendor/sortable.esm.js";
 
 import { domRefs } from "../src/ui/constants.js";
@@ -105,7 +105,10 @@ global.document = {
 };
 
 describe("task selection utils", () => {
+  const originalWindow = global.window;
+
   beforeEach(() => {
+    global.window = {};
     domRefs.taskList = null;
     domRefs.taskSelectionBanner = { classList: new FakeClassList() };
     domRefs.taskSelectionCount = { textContent: "" };
@@ -114,6 +117,10 @@ describe("task selection utils", () => {
     state.taskSelectionAnchorId = "";
     state.bulkEditActive = false;
     global.document.activeElement = null;
+  });
+
+  afterEach(() => {
+    global.window = originalWindow;
   });
 
   it("returns empty selections when the task list is missing", () => {
@@ -418,6 +425,40 @@ describe("task selection utils", () => {
 
     const handled = handleTaskSelectionDocumentClick({
       target: createTarget({ bulkEditBanner: true })
+    });
+
+    assert.strictEqual(handled, false);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2"]);
+  });
+
+  it("keeps selection on outside document clicks while bulk edit is active", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    toggleTaskSelection("t1");
+    toggleTaskSelection("t2");
+    state.bulkEditActive = true;
+
+    const handled = handleTaskSelectionDocumentClick({
+      target: createTarget()
+    });
+
+    assert.strictEqual(handled, false);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2"]);
+  });
+
+  it("keeps selection on task-list empty clicks while bulk edit is active", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    toggleTaskSelection("t1");
+    toggleTaskSelection("t2");
+    state.bulkEditActive = true;
+
+    const handled = handleTaskSelectionClick({
+      target: createTarget(),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      defaultPrevented: false
     });
 
     assert.strictEqual(handled, false);

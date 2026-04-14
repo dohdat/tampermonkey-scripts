@@ -17,6 +17,7 @@ import { renderTasks } from "./tasks/tasks-render.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { isTypingTarget } from "./notifications.js";
 import { focusCalendarNow, renderCalendar } from "./calendar.js";
+import { syncTaskFloatingPanelContainer } from "./tasks/task-floating-panel.js";
 import {
   getActiveViewId,
   resolveCalendarAnchorDate,
@@ -127,6 +128,7 @@ function updateSplitControls(resolvedTarget, showCalendarSplit) {
   setSplitFlag(floatingActions, showCalendarSplit);
   setHidden(navBreadcrumb, resolvedTarget === "calendar");
   relocateCalendarToolbarButtons(resolvedTarget, showCalendarSplit);
+  syncTaskFloatingPanelContainer();
 }
 
 function updateSplitToggleLabel() {

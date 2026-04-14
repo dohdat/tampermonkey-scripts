@@ -29,6 +29,7 @@ describe("app shell layout", () => {
 
   it("enforces a minimum width for the split calendar layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
 
     assert.ok(
       css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"]{display:grid;gap:var(--space-1);align-items:start;min-width:90.625rem}')
@@ -36,6 +37,12 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes('[data-test-skedpal="app-main-content"][data-split="true"]{max-width:100%;overflow-x:auto}')
     );
+    assert.ok(
+      markup.includes('class="hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-y-auto rounded-xl border-slate-800 bg-slate-950/90 px-3 py-2 opacity-0 translate-y-2 scale-[0.98] shadow-lg transition-[opacity,transform] duration-150 ease-out will-change-transform backdrop-blur"')
+    );
+    assert.ok(markup.includes('data-test-skedpal="task-floating-panels"'));
+    assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-field"'));
+    assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-input"'));
   });
 
   it("omits the unused Today navigation and view", () => {

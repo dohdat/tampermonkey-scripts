@@ -17,6 +17,12 @@ import {
 } from "../duration-utils.js";
 import { setupMinutesFieldControls } from "../duration-stepper.js";
 import { collectSelectedValues, renderTimeMapOptions } from "../time-maps.js";
+import {
+  applyBulkEditMoveUpdate,
+  decodeBulkEditMoveTarget,
+  renderBulkEditMoveOptions,
+  validateBulkEditMoveTarget
+} from "./task-bulk-edit-move.js";
 import { getSelectedTaskCards, refreshTaskSelectionUi } from "./task-selection-utils.js";
 import { hideTaskFloatingPanel, showTaskFloatingPanel } from "./task-floating-panel.js";
 
@@ -99,6 +105,7 @@ function getBulkEditNodes() {
     minBlockIncreaseBtn: domRefs.taskBulkEditMinBlockIncreaseBtn,
     minBlockDecreaseBtn: domRefs.taskBulkEditMinBlockDecreaseBtn,
     timeMapMode: domRefs.taskBulkEditTimeMapMode,
+    moveToInput: domRefs.taskBulkEditMoveToInput,
     timeMapOptions: domRefs.taskBulkEditTimeMapOptions
   };
 }
@@ -159,14 +166,19 @@ function syncBulkEditDateClearButtons(nodes) {
   toggleClearButtonVisibility(nodes?.startFromInput, nodes?.startFromClearBtn);
 }
 
-function resetBulkEditForm(nodes) {
-  if (!nodes) {return;}
+function resetBulkEditScalarInputs(nodes) {
   if (nodes.priorityInput) {nodes.priorityInput.value = "";}
   if (nodes.deadlineInput) {nodes.deadlineInput.value = "";}
   if (nodes.startFromInput) {nodes.startFromInput.value = "";}
   if (nodes.durationInput) {nodes.durationInput.value = "";}
   if (nodes.minBlockInput) {nodes.minBlockInput.value = "";}
   if (nodes.timeMapMode) {nodes.timeMapMode.value = TIME_MAP_MODE_KEEP;}
+}
+
+function resetBulkEditForm(nodes) {
+  if (!nodes) {return;}
+  resetBulkEditScalarInputs(nodes);
+  if (nodes.moveToInput) {renderBulkEditMoveOptions(nodes.moveToInput, state.settingsCache);}
   if (nodes.timeMapOptions) {
     renderTimeMapOptions(nodes.timeMapOptions, [], state.tasksTimeMapsCache || []);
   }
@@ -215,6 +227,7 @@ function buildBulkEditUpdateForTask(task, values) {
   changed = applyScalarUpdate(next, task, "durationMin", values.durationMin) || changed;
   changed = applyScalarUpdate(next, task, "minBlockMin", values.minBlockMin) || changed;
   changed = applyTimeMapUpdate(next, task, values) || changed;
+  changed = applyBulkEditMoveUpdate(next, task, values) || changed;
   if (!changed) {return null;}
   return {
     ...next,
@@ -307,6 +320,8 @@ function validateBulkEditValues(values) {
   if (durationError) {return durationError;}
   const minBlockError = validateMinBlock(values);
   if (minBlockError) {return minBlockError;}
+  const moveError = validateBulkEditMoveTarget(values);
+  if (moveError) {return moveError;}
   return validateDates(values);
 }
 
@@ -314,6 +329,7 @@ function getBulkEditValues(nodes) {
   const priority = nodes?.priorityInput?.value || "";
   const duration = nodes?.durationInput?.value || "";
   const minBlock = nodes?.minBlockInput?.value || "";
+  const moveTarget = decodeBulkEditMoveTarget(nodes?.moveToInput?.value || "");
   const timeMapMode = nodes?.timeMapMode?.value || TIME_MAP_MODE_KEEP;
   const timeMapIds =
     timeMapMode === TIME_MAP_MODE_REPLACE && nodes?.timeMapOptions
@@ -325,6 +341,8 @@ function getBulkEditValues(nodes) {
     startFrom: parseOptionalDate(nodes?.startFromInput?.value || ""),
     durationMin: parseOptionalMinutes(duration),
     minBlockMin: parseOptionalMinutes(minBlock),
+    section: moveTarget.section,
+    subsection: moveTarget.subsection,
     timeMapMode,
     timeMapIds
   };

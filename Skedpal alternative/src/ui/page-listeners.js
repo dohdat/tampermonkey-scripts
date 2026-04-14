@@ -49,6 +49,7 @@ import {
 import { closeTaskOrganizationModal, handleTaskOrganizationModalClick } from "./settings-task-organization.js";
 import { registerTaskCompletionSoundPriming } from "./task-completion-sound.js";
 import { initTooltipController } from "./tooltip.js";
+import { initTaskFloatingPanelPositioning } from "./tasks/task-floating-panel.js";
 
 const {
   timeMapFormWrap,
@@ -323,6 +324,7 @@ export function registerEventListeners() {
     registerSubsectionHandlers(),
     registerModalHandlers(),
     initTooltipController(),
+    initTaskFloatingPanelPositioning(),
     registerKeyboardHandlers(),
     registerCustomEventHandlers(),
     registerRepeatEventHandlers(),

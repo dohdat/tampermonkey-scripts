@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Slack Sync Capture</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body data-test-skedpal="slack-sync-popup">
+  <main class="popup" data-test-skedpal="popup-shell">
+    <h1 class="title" data-test-skedpal="popup-title">Slack Sync Capture</h1>
+    <p class="status" id="status" data-test-skedpal="capture-status">No Slack request captured yet.</p>
+    <dl class="meta" data-test-skedpal="capture-meta">
+      <div class="meta-row" data-test-skedpal="capture-view-row">
+        <dt>View</dt>
+        <dd id="viewValue">Not captured</dd>
+      </div>
+      <div class="meta-row" data-test-skedpal="capture-action-row">
+        <dt>Action</dt>
+        <dd id="actionValue">Not captured</dd>
+      </div>
+      <div class="meta-row" data-test-skedpal="capture-buttons-row">
+        <dt>Buttons</dt>
+        <dd id="buttonValue">No button IDs yet</dd>
+      </div>
+    </dl>
+    <div class="actions" data-test-skedpal="popup-actions">
+      <button id="copyVariablesButton" class="primary" data-test-skedpal="copy-variables-button" type="button">Copy Variables</button>
+      <button id="copyDebugButton" data-test-skedpal="copy-debug-button" type="button">Copy Debug</button>
+      <button id="clearButton" data-test-skedpal="clear-button" type="button">Clear</button>
+    </div>
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

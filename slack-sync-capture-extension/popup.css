@@ -1,0 +1,66 @@
+body {
+  margin: 0;
+  font: 13px/1.4 "Segoe UI", sans-serif;
+  background: #101418;
+  color: #e7eef6;
+}
+
+.popup {
+  width: 320px;
+  padding: 16px;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.status {
+  margin: 0 0 12px;
+  color: #9ab3c9;
+}
+
+.meta {
+  margin: 0 0 16px;
+  padding: 0;
+}
+
+.meta-row {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.meta-row dt {
+  font-weight: 600;
+}
+
+.meta-row dd {
+  margin: 0;
+  color: #c4d1dc;
+  word-break: break-word;
+}
+
+.actions {
+  display: grid;
+  gap: 8px;
+}
+
+button {
+  border: 1px solid #314252;
+  background: #18212a;
+  color: #e7eef6;
+  padding: 9px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button.primary {
+  background: #1f6feb;
+  border-color: #1f6feb;
+}
+
+button:hover {
+  filter: brightness(1.08);
+}

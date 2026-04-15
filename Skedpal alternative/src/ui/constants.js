@@ -57,6 +57,8 @@ export const REPORT_TIMEMAP_ASSIGNED_PREVIEW_COUNT = THREE;
 export const REPORT_REPEAT_TASK_PREVIEW_COUNT = THREE;
 export const REPORT_TIMEMAP_TASK_SEARCH_PLACEHOLDER = "Search tasks...";
 export const REPORT_TIMEMAP_SEARCH_DEBOUNCE_MS = 180;
+export const REPORT_SECTION_TIMEMAPS = "timemaps";
+export const REPORT_SECTION_REPEATS = "repeats";
 export const REPORT_TIMEMAP_SEARCH_IGNORED_WORDS = Object.freeze([
   "a",
   "an",
@@ -65,6 +67,16 @@ export const REPORT_TIMEMAP_SEARCH_IGNORED_WORDS = Object.freeze([
   "of",
   "the",
   "to"
+]);
+export const REPORT_SECTION_OPTIONS = Object.freeze([
+  {
+    id: REPORT_SECTION_TIMEMAPS,
+    label: "TimeMaps"
+  },
+  {
+    id: REPORT_SECTION_REPEATS,
+    label: "Repeats"
+  }
 ]);
 export const FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS = 220;
 export const CALENDAR_VIEW_MODE_ANIMATION_MS = 180;

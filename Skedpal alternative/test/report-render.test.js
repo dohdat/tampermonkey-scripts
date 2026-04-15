@@ -127,7 +127,11 @@ elements.set("[data-test-skedpal='nav-report-badge']", new FakeElement("span"));
 installDomStubs(elements);
 
 const { buildRepeatScheduleCard } = await import("../src/ui/report-repeat-card.js");
-const { renderReport, renderReportIfVisible } = await import("../src/ui/report.js");
+const {
+  renderReport,
+  renderReportIfVisible,
+  setActiveReportSection
+} = await import("../src/ui/report.js");
 const { domRefs } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const {
@@ -150,21 +154,52 @@ describe("report render", () => {
     domRefs.reportBadge.classList.remove("hidden");
     state.tasksTimeMapsCache = [];
     state.expandedTaskDetails = new Set();
+    state.reportActiveSection = "timemaps";
     state.reportTimeMapTaskSearch = "";
   });
 
   afterEach(() => {
+    state.reportActiveSection = "timemaps";
     state.reportTimeMapTaskSearch = "";
   });
 
   it("renders the timemap report card and keeps the badge hidden", () => {
     renderReport([]);
+    const layout = findByTestAttr(domRefs.reportList, "report-section-layout");
+    const nav = findByTestAttr(domRefs.reportList, "report-section-nav");
     const card = findByTestAttr(domRefs.reportList, "report-timemap-card");
     const repeatCard = findByTestAttr(domRefs.reportList, "report-repeat-card");
+    const sectionButtons = findAllByTestAttr(domRefs.reportList, "report-section-button");
+    assert.ok(layout);
+    assert.ok(nav);
     assert.ok(card);
-    assert.ok(repeatCard);
+    assert.strictEqual(repeatCard, null);
+    assert.strictEqual(sectionButtons.length, 2);
+    assert.strictEqual(sectionButtons[0].dataset.reportSection, "timemaps");
+    assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "true");
+    assert.strictEqual(sectionButtons[1].dataset.reportSection, "repeats");
+    assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
     assert.strictEqual(domRefs.reportBadge.textContent, "");
     assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), true);
+  });
+
+  it("renders only the repeat report section when repeats is active", () => {
+    state.reportActiveSection = "repeats";
+    renderReport([
+      {
+        id: "r1",
+        title: "Weekly review",
+        priority: 3,
+        repeat: { type: "custom", unit: "week" }
+      }
+    ]);
+    const timemapCard = findByTestAttr(domRefs.reportList, "report-timemap-card");
+    const repeatCard = findByTestAttr(domRefs.reportList, "report-repeat-card");
+    const sectionButtons = findAllByTestAttr(domRefs.reportList, "report-section-button");
+    assert.strictEqual(timemapCard, null);
+    assert.ok(repeatCard);
+    assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "true");
   });
 
   it("renders only when the report view is active", () => {
@@ -194,15 +229,14 @@ describe("report render", () => {
     renderReport([task]);
     const row = findByTestAttr(domRefs.reportList, "report-missed-row");
     const card = findByTestAttr(domRefs.reportList, "report-timemap-card");
-    const repeatCard = findByTestAttr(domRefs.reportList, "report-repeat-card");
     assert.strictEqual(row, null);
     assert.ok(card);
-    assert.ok(repeatCard);
     assert.strictEqual(domRefs.reportBadge.textContent, "");
     assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), true);
   });
 
   it("renders repeat schedule groups with their tasks", () => {
+    state.reportActiveSection = "repeats";
     renderReport([
       {
         id: "repeat-1",
@@ -356,6 +390,7 @@ describe("report render", () => {
   });
 
   it("renders a repeat empty state when there are no repeating tasks", () => {
+    state.reportActiveSection = "repeats";
     renderReport([
       {
         id: "single-task",
@@ -583,6 +618,13 @@ describe("report render", () => {
       doesReportTimeMapTaskMatchSearch("Clean the bathtub", "kitchen bathtub"),
       false
     );
+  });
+
+  it("normalizes invalid report sections back to timemaps", () => {
+    state.reportActiveSection = "repeats";
+    const didChange = setActiveReportSection("not-real");
+    assert.strictEqual(didChange, true);
+    assert.strictEqual(state.reportActiveSection, "timemaps");
   });
 
   it("builds assigned-task map with fallback id and title", () => {

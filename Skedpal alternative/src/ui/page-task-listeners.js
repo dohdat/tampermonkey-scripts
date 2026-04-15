@@ -44,7 +44,7 @@ import {
 } from "./utils.js";
 import { updateTaskDetailField } from "./tasks/task-detail-updates.js";
 import { state } from "./state/page-state.js";
-import { renderReport } from "./report.js";
+import { renderReport, setActiveReportSection } from "./report.js";
 import { setupMinutesFieldControls } from "./duration-stepper.js";
 import { handleReportDelayClick } from "./report-delay.js";
 import {
@@ -247,6 +247,7 @@ function handleTodayListDoubleClickEvent(event) {
 }
 
 async function handleReportListClickEvent(event) {
+  if (handleReportSectionClick(event)) {return;}
   if (handleReportDelayClick(event)) {return;}
   if (handleReportTimeMapMoreToggleClick(event)) {return;}
   if (handleReportTimeMapTaskClick(event)) {return;}
@@ -267,6 +268,15 @@ function handleReportListDoubleClickEvent(event) {
     sectionId: card.dataset.sectionId || "",
     subsectionId: card.dataset.subsectionId || ""
   });
+}
+
+function handleReportSectionClick(event) {
+  const button = event.target.closest?.("[data-report-section]");
+  if (!button) {return false;}
+  const sectionId = button.dataset.reportSection || "";
+  if (!setActiveReportSection(sectionId)) {return true;}
+  renderReport(state.tasksCache);
+  return true;
 }
 
 function handleReportTimeMapSearchInputEvent(event) {

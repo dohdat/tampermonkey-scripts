@@ -85,7 +85,7 @@ describe("app shell layout", () => {
     assert.ok(
       markup.includes('class="max-w-xl text-xs leading-tight text-slate-400" data-test-skedpal="task-templates-subtitle"')
     );
-    assert.ok(markup.includes('id="task-template-list-wrap" class="hidden mt-2"'));
+    assert.ok(markup.includes('id="task-template-list-wrap" class="mt-2"'));
     assert.ok(markup.includes('id="task-template-list" class="grid gap-2"'));
   });
 
@@ -136,6 +136,17 @@ describe("app shell layout", () => {
     assert.ok(defaultIndex < cancelIndex);
     assert.ok(cancelIndex < resetIndex);
     assert.ok(resetIndex < saveIndex);
+  });
+
+  it("defaults templates and timemaps open in settings panels", () => {
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    assert.ok(markup.includes('id="task-template-list-wrap" class="mt-2"'));
+    assert.ok(
+      markup.includes(
+        'id="timemap-section-content" class="mt-3 space-y-3" data-test-skedpal="timemap-section-content"'
+      )
+    );
   });
 
   it("aligns the TimeMap timeline header to the track grid", () => {

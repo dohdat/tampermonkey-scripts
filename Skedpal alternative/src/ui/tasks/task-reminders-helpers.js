@@ -117,3 +117,59 @@ export function removeReminderEntry(reminders = [], reminderId = "") {
   const filtered = reminders.filter((entry) => entry?.id !== reminderId);
   return { reminders: filtered, removed: filtered.length !== reminders.length };
 }
+
+export function buildReminderTaskUpdate(
+  task,
+  reminderDays = [],
+  repeatReminderDays = [],
+  now = new Date()
+) {
+  if (!task) {return { task: null, changed: false };}
+  const onceResult = mergeReminderEntries(task.reminders || [], reminderDays, now);
+  const repeatResult = mergeReminderEntries(
+    onceResult.reminders,
+    repeatReminderDays,
+    now,
+    {
+      cadence: REMINDER_CADENCE_REPEAT,
+      repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
+    }
+  );
+  if (!onceResult.added && !repeatResult.added) {
+    return { task, changed: false };
+  }
+  return {
+    task: {
+      ...task,
+      reminders: repeatResult.reminders
+    },
+    changed: true
+  };
+}
+
+export function buildReminderTaskUpdates(
+  tasks = [],
+  taskIds = [],
+  reminderDays = [],
+  repeatReminderDays = [],
+  now = new Date()
+) {
+  const uniqueIds = [...new Set((taskIds || []).filter(Boolean))];
+  if (!uniqueIds.length) {
+    return { updates: [], changed: false };
+  }
+  const byId = new Map((tasks || []).map((task) => [task.id, task]));
+  const updates = uniqueIds
+    .map((taskId) => buildReminderTaskUpdate(
+      byId.get(taskId),
+      reminderDays,
+      repeatReminderDays,
+      now
+    ))
+    .filter(({ task, changed }) => Boolean(task) && changed)
+    .map(({ task }) => task);
+  return {
+    updates,
+    changed: updates.length > 0
+  };
+}

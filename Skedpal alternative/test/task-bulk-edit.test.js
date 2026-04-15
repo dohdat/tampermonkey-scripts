@@ -121,6 +121,8 @@ const elements = {
   "task-list": new FakeTaskList(),
   "task-bulk-edit-banner": new FakeElement(),
   "task-bulk-edit-count": new FakeElement(),
+  "task-bulk-edit-duplicate": new FakeElement(),
+  "task-bulk-edit-reminder": new FakeElement(),
   "task-bulk-edit-apply": new FakeElement(),
   "task-bulk-edit-cancel": new FakeElement(),
   "task-bulk-edit-priority": new FakeElement(),
@@ -162,6 +164,10 @@ const {
 } = await import(
   "../src/ui/tasks/task-bulk-edit.js"
 );
+const {
+  runBulkEditDuplicateAction,
+  runBulkEditReminderAction
+} = await import("../src/ui/tasks/task-bulk-edit-actions.js");
 const { domRefs } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
@@ -196,6 +202,8 @@ describe("task bulk edit", () => {
     domRefs.taskList = elements["task-list"];
     domRefs.taskBulkEditBanner = elements["task-bulk-edit-banner"];
     domRefs.taskBulkEditCount = elements["task-bulk-edit-count"];
+    domRefs.taskBulkEditDuplicateBtn = elements["task-bulk-edit-duplicate"];
+    domRefs.taskBulkEditReminderBtn = elements["task-bulk-edit-reminder"];
     domRefs.taskBulkEditApplyBtn = elements["task-bulk-edit-apply"];
     domRefs.taskBulkEditCancelBtn = elements["task-bulk-edit-cancel"];
     domRefs.taskBulkEditPriorityInput = elements["task-bulk-edit-priority"];
@@ -217,6 +225,64 @@ describe("task bulk edit", () => {
     state.sortableInstances = [];
     state.settingsCache = { ...state.settingsCache, sections: [], subsections: {} };
     global.document.activeElement = null;
+  });
+
+  it("duplicates selected tasks from the bulk edit actions", async () => {
+    const notices = [];
+    let closed = 0;
+
+    const duplicated = await runBulkEditDuplicateAction(["task-1", "task-2"], {
+      duplicateTaskTrees: async () => ({
+        rootIds: ["task-1", "task-2"],
+        duplicates: [{ id: "copy-1" }, { id: "copy-2" }]
+      }),
+      closeBulkEditBanner: () => {
+        closed += 1;
+      },
+      showNotificationBanner: (message) => {
+        notices.push(message);
+      },
+      loadTasks: async () => {},
+      maybeAutoSortSubsectionOnAdd: async () => {}
+    });
+
+    assert.strictEqual(duplicated, true);
+    assert.strictEqual(closed, 1);
+    assert.deepStrictEqual(notices, ["2 tasks duplicated"]);
+  });
+
+  it("shows a notification when bulk duplicate has nothing to copy", async () => {
+    const notices = [];
+
+    const duplicated = await runBulkEditDuplicateAction(["task-1"], {
+      duplicateTaskTrees: async () => ({
+        rootIds: [],
+        duplicates: []
+      }),
+      showNotificationBanner: (message) => {
+        notices.push(message);
+      },
+      loadTasks: async () => {},
+      maybeAutoSortSubsectionOnAdd: async () => {}
+    });
+
+    assert.strictEqual(duplicated, false);
+    assert.deepStrictEqual(notices, ["No tasks to duplicate."]);
+  });
+
+  it("opens the bulk reminder editor from the bulk edit actions", () => {
+    let openedWith = null;
+
+    const opened = runBulkEditReminderAction(["task-7", "task-8"], { clientX: 24 }, {
+      openBulkTaskReminderModal: (taskIds, options) => {
+        openedWith = { taskIds, options };
+        return true;
+      }
+    });
+
+    assert.strictEqual(opened, true);
+    assert.deepStrictEqual(openedWith.taskIds, ["task-7", "task-8"]);
+    assert.strictEqual(openedWith.options.event.clientX, 24);
   });
 
   it("updates fields and clears scheduling metadata", () => {

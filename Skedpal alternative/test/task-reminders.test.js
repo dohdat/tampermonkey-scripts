@@ -2,6 +2,8 @@ import assert from "assert";
 import { beforeEach, describe, it } from "mocha";
 
 import {
+  buildReminderTaskUpdate,
+  buildReminderTaskUpdates,
   buildReminderEntry,
   mergeReminderEntries,
   normalizeReminders,
@@ -16,6 +18,61 @@ describe("task reminders", () => {
     state.notificationCenterTab = "notifications";
     state.notificationActivityItems = [];
     state.tasksCache = [];
+  });
+
+  it("builds a reminder update only when new reminder days are added", () => {
+    const now = new Date("2026-04-15T12:00:00.000Z");
+    const task = {
+      id: "task-1",
+      reminders: [
+        {
+          id: "existing-once",
+          days: 2,
+          remindAt: "2026-04-17T12:00:00.000Z",
+          cadence: "once"
+        }
+      ]
+    };
+
+    const unchanged = buildReminderTaskUpdate(task, [2], [], now);
+    assert.strictEqual(unchanged.changed, false);
+
+    const updated = buildReminderTaskUpdate(task, [3], [5], now);
+    assert.strictEqual(updated.changed, true);
+    assert.strictEqual(updated.task.reminders.length, 3);
+    assert.ok(updated.task.reminders.some((entry) => entry.days === 3));
+    assert.ok(updated.task.reminders.some((entry) => entry.days === 5 && entry.cadence === "repeat"));
+  });
+
+  it("builds reminder updates across multiple selected tasks", () => {
+    const now = new Date("2026-04-15T12:00:00.000Z");
+    const tasks = [
+      {
+        id: "task-1",
+        reminders: []
+      },
+      {
+        id: "task-2",
+        reminders: [
+          {
+            id: "existing",
+            days: 4,
+            remindAt: "2026-04-19T12:00:00.000Z",
+            cadence: "once"
+          }
+        ]
+      }
+    ];
+
+    const result = buildReminderTaskUpdates(tasks, ["task-1", "task-2", "task-1"], [4], [7], now);
+
+    assert.strictEqual(result.changed, true);
+    assert.strictEqual(result.updates.length, 2);
+    assert.ok(result.updates.every((task) => task.reminders.some((entry) => entry.days === 7)));
+    assert.strictEqual(
+      result.updates.find((task) => task.id === "task-2").reminders.filter((entry) => entry.days === 4).length,
+      1
+    );
   });
 
   it("shows a notification banner when overdue reminders exist", async () => {

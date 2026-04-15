@@ -58,6 +58,10 @@ import {
 import { deleteSelectedTasks } from "./tasks/task-delete-selected.js";
 import { completeSelectedTasks } from "./tasks/task-complete-selected.js";
 import { createSelectedTaskImagePasteController } from "./tasks/task-selection-image-paste.js";
+import {
+  runBulkEditDuplicateAction,
+  runBulkEditReminderAction
+} from "./tasks/task-bulk-edit-actions.js";
 
 const {
   taskToggle,
@@ -151,6 +155,14 @@ function handleTaskSelectionEditClick(event) {
   openBulkEditBanner("", {
     triggerElement: event?.currentTarget || null
   });
+}
+
+async function handleTaskSelectionDuplicateClick() {
+  await runBulkEditDuplicateAction(getSelectedTaskIds());
+}
+
+function handleTaskSelectionReminderClick(event) {
+  runBulkEditReminderAction(getSelectedTaskIds(), event);
 }
 
 async function handleTaskSelectionCompleteClick() {
@@ -501,6 +513,8 @@ function setupTaskSelectionBar(cleanupFns) {
   const selectionControls = [
     [domRefs.taskSelectionDateBtn, handleTaskSelectionDateClick],
     [domRefs.taskSelectionPriorityBtn, handleTaskSelectionPriorityClick],
+    [domRefs.taskSelectionDuplicateBtn, handleTaskSelectionDuplicateClick],
+    [domRefs.taskSelectionReminderBtn, handleTaskSelectionReminderClick],
     [domRefs.taskSelectionEditBtn, handleTaskSelectionEditClick],
     [domRefs.taskSelectionCompleteBtn, handleTaskSelectionCompleteClick],
     [domRefs.taskSelectionDeleteBtn, handleTaskSelectionDeleteClick],

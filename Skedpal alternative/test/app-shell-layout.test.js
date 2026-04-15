@@ -54,6 +54,14 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-floating-panels"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-field"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-input"'));
+    assert.ok(markup.includes('data-test-skedpal="task-selection-duplicate"'));
+    assert.ok(markup.includes('data-test-skedpal="task-selection-reminder"'));
+    const priorityIndex = markup.indexOf('data-test-skedpal="task-selection-priority"');
+    const duplicateIndex = markup.indexOf('data-test-skedpal="task-selection-duplicate"');
+    const reminderIndex = markup.indexOf('data-test-skedpal="task-selection-reminder"');
+    assert.ok(priorityIndex !== -1 && duplicateIndex !== -1 && reminderIndex !== -1);
+    assert.ok(priorityIndex < duplicateIndex);
+    assert.ok(duplicateIndex < reminderIndex);
   });
 
   it("omits the unused Today navigation and view", () => {

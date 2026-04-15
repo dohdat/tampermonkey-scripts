@@ -23,7 +23,10 @@ import {
   renderBulkEditMoveOptions,
   validateBulkEditMoveTarget
 } from "./task-bulk-edit-move.js";
-import { getSelectedTaskCards, refreshTaskSelectionUi } from "./task-selection-utils.js";
+import {
+  getSelectedTaskCards,
+  refreshTaskSelectionUi
+} from "./task-selection-utils.js";
 import { hideTaskFloatingPanel, showTaskFloatingPanel } from "./task-floating-panel.js";
 
 let bulkEditFallbackId = "";
@@ -527,54 +530,37 @@ function focusOpenedBulkEditBanner(nodes, focusField = "") {
   }
 }
 
+function addBulkEditListener(cleanupFns, element, type, handler) {
+  if (!element) {return;}
+  element.addEventListener(type, handler);
+  cleanupFns.push(() => element.removeEventListener(type, handler));
+}
+
+function setupBulkEditDateListeners(cleanupFns, input, inputHandler, clearBtn, clearHandler) {
+  addBulkEditListener(cleanupFns, input, "input", inputHandler);
+  addBulkEditListener(cleanupFns, input, "change", inputHandler);
+  addBulkEditListener(cleanupFns, clearBtn, "click", clearHandler);
+}
+
 function setupBulkEditListeners(nodes) {
   const cleanupFns = [];
-  if (nodes.cancelBtn) {
-    nodes.cancelBtn.addEventListener("click", handleBulkEditCancelClick);
-    cleanupFns.push(() => nodes.cancelBtn.removeEventListener("click", handleBulkEditCancelClick));
-  }
-  if (nodes.applyBtn) {
-    nodes.applyBtn.addEventListener("click", handleBulkEditApplyClick);
-    cleanupFns.push(() => nodes.applyBtn.removeEventListener("click", handleBulkEditApplyClick));
-  }
-  if (nodes.timeMapMode) {
-    nodes.timeMapMode.addEventListener("change", handleBulkEditTimeMapModeChange);
-    cleanupFns.push(() =>
-      nodes.timeMapMode.removeEventListener("change", handleBulkEditTimeMapModeChange)
-    );
-  }
-  if (nodes.deadlineInput) {
-    nodes.deadlineInput.addEventListener("input", handleBulkEditDeadlineInputChange);
-    nodes.deadlineInput.addEventListener("change", handleBulkEditDeadlineInputChange);
-    cleanupFns.push(() =>
-      nodes.deadlineInput.removeEventListener("input", handleBulkEditDeadlineInputChange)
-    );
-    cleanupFns.push(() =>
-      nodes.deadlineInput.removeEventListener("change", handleBulkEditDeadlineInputChange)
-    );
-  }
-  if (nodes.deadlineClearBtn) {
-    nodes.deadlineClearBtn.addEventListener("click", handleBulkEditDeadlineClearClick);
-    cleanupFns.push(() =>
-      nodes.deadlineClearBtn.removeEventListener("click", handleBulkEditDeadlineClearClick)
-    );
-  }
-  if (nodes.startFromInput) {
-    nodes.startFromInput.addEventListener("input", handleBulkEditStartFromInputChange);
-    nodes.startFromInput.addEventListener("change", handleBulkEditStartFromInputChange);
-    cleanupFns.push(() =>
-      nodes.startFromInput.removeEventListener("input", handleBulkEditStartFromInputChange)
-    );
-    cleanupFns.push(() =>
-      nodes.startFromInput.removeEventListener("change", handleBulkEditStartFromInputChange)
-    );
-  }
-  if (nodes.startFromClearBtn) {
-    nodes.startFromClearBtn.addEventListener("click", handleBulkEditStartFromClearClick);
-    cleanupFns.push(() =>
-      nodes.startFromClearBtn.removeEventListener("click", handleBulkEditStartFromClearClick)
-    );
-  }
+  addBulkEditListener(cleanupFns, nodes.cancelBtn, "click", handleBulkEditCancelClick);
+  addBulkEditListener(cleanupFns, nodes.applyBtn, "click", handleBulkEditApplyClick);
+  addBulkEditListener(cleanupFns, nodes.timeMapMode, "change", handleBulkEditTimeMapModeChange);
+  setupBulkEditDateListeners(
+    cleanupFns,
+    nodes.deadlineInput,
+    handleBulkEditDeadlineInputChange,
+    nodes.deadlineClearBtn,
+    handleBulkEditDeadlineClearClick
+  );
+  setupBulkEditDateListeners(
+    cleanupFns,
+    nodes.startFromInput,
+    handleBulkEditStartFromInputChange,
+    nodes.startFromClearBtn,
+    handleBulkEditStartFromClearClick
+  );
   cleanupFns.push(
     setupMinutesFieldControls({
       input: nodes.durationInput,

@@ -1,16 +1,10 @@
 import { saveTask } from "../../data/db.js";
 import {
-  HALF,
   MS_PER_DAY,
   MS_PER_SECOND,
   REMINDER_DAY_OPTIONS,
-  REMINDER_PANEL_ANCHOR_OFFSET_PX,
-  REMINDER_PANEL_FALLBACK_HEIGHT_PX,
-  REMINDER_PANEL_FALLBACK_WIDTH_PX,
   REMINDER_PANEL_FOCUS_DELAY_MS,
-  REMINDER_PANEL_PADDING_PX,
   REMINDER_CADENCE_REPEAT,
-  REMINDER_REPEAT_MODE_LAST_REMINDER,
   SORT_AFTER,
   SORT_BEFORE,
   domRefs
@@ -24,9 +18,9 @@ import {
 } from "../notifications.js";
 import {
   normalizeReminders,
+  buildReminderTaskUpdates,
   removeReminderEntry,
   resolveReminderOnDismiss,
-  mergeReminderEntries
 } from "./task-reminders-helpers.js";
 import {
   buildPendingReminderEntries
@@ -35,16 +29,25 @@ import {
   buildExistingReminderRow,
   buildPendingReminderRow
 } from "./task-reminder-modal-rows.js";
+import {
+  applyReminderPanelPosition,
+  resetReminderPanelPosition,
+  resolveReminderAnchorFromEvent
+} from "./task-reminder-modal-position.js";
 
 const SECONDS_PER_DAY = MS_PER_DAY / MS_PER_SECOND;
 const reminderDayButtons = new Map();
 const selectedDays = new Set();
 const selectedRepeatDays = new Set();
-let reminderTargetId = "";
+let reminderTargetIds = [];
 let reminderModalCleanup = null;
 let reminderAnchor = null;
 let reminderZoomCleanup = null;
 let reminderZoomTarget = null;
+const REMINDER_MODAL_DEFAULT_TITLE = "Remind me";
+const REMINDER_MODAL_DEFAULT_SUBTITLE =
+  "Choose a quick reminder or add one-time and repeating reminders.";
+const REMINDER_MODAL_DEFAULT_SAVE_LABEL = "Save reminders";
 
 function shouldEnableReminderAddButton(input) {
   const value = Number(input?.value);
@@ -309,101 +312,93 @@ function resetReminderSelection() {
   syncSelectedDayButtons();
 }
 
-function getReminderTargetTask() {
-  if (!reminderTargetId) {return null;}
-  return state.tasksCache.find((entry) => entry.id === reminderTargetId) || null;
+function setReminderTargetIds(taskIds = []) { reminderTargetIds = [...new Set((taskIds || []).filter(Boolean))]; }
+function getReminderTargetIds() { return Array.isArray(reminderTargetIds) ? reminderTargetIds.filter(Boolean) : []; }
+function isBulkReminderMode() { return getReminderTargetIds().length > 1; }
+function getPrimaryReminderTargetId() { return getReminderTargetIds()[0] || ""; }
+
+function setReminderModalCopy({
+  title = REMINDER_MODAL_DEFAULT_TITLE,
+  subtitle = REMINDER_MODAL_DEFAULT_SUBTITLE,
+  saveLabel = REMINDER_MODAL_DEFAULT_SAVE_LABEL
+} = {}) {
+  if (domRefs.taskReminderTitle) {domRefs.taskReminderTitle.textContent = title;}
+  if (domRefs.taskReminderSubtitle) {domRefs.taskReminderSubtitle.textContent = subtitle;}
+  if (domRefs.taskReminderSaveBtn) {domRefs.taskReminderSaveBtn.textContent = saveLabel;}
+}
+
+function getReminderTargetTasks() {
+  const targetIds = new Set(getReminderTargetIds());
+  if (!targetIds.size) {return [];}
+  return (state.tasksCache || []).filter((entry) => targetIds.has(entry.id));
+}
+
+function renderBulkReminderPreview(tasks) {
+  const { taskReminderExistingWrap, taskReminderExistingList, taskReminderExistingEmpty } = domRefs;
+  if (!taskReminderExistingWrap || !taskReminderExistingList || !taskReminderExistingEmpty) {return;}
+  const { pendingEntries } = buildPendingReminderEntries(
+    { reminders: [] },
+    selectedDays,
+    selectedRepeatDays
+  );
+  taskReminderExistingWrap.classList.remove("hidden");
+  taskReminderExistingList.innerHTML = "";
+  pendingEntries.forEach((entry) => taskReminderExistingList.appendChild(buildPendingReminderRow(entry)));
+  const hasRows = pendingEntries.length > 0;
+  taskReminderExistingList.classList.toggle("hidden", !hasRows);
+  taskReminderExistingEmpty.textContent = hasRows
+    ? ""
+    : `Add reminders to apply them to ${tasks.length} selected task${tasks.length === 1 ? "" : "s"}. Existing reminders stay unchanged.`;
+  taskReminderExistingEmpty.classList.toggle("hidden", hasRows);
 }
 
 function refreshReminderPreview() {
-  const task = getReminderTargetTask();
-  if (!task) {return;}
-  renderExistingReminders(task);
+  const tasks = getReminderTargetTasks();
+  if (!tasks.length) {return;}
+  if (isBulkReminderMode()) {
+    renderBulkReminderPreview(tasks);
+    return;
+  }
+  renderExistingReminders(tasks[0]);
 }
 
 function closeTaskReminderModal() {
   const { taskReminderModal } = domRefs;
   if (taskReminderModal) {taskReminderModal.classList.add("hidden");}
   document.body.classList.remove("modal-open");
-  reminderTargetId = "";
+  setReminderTargetIds([]);
   reminderAnchor = null;
   resetReminderPanelPosition();
   resetReminderSelection();
+  setReminderModalCopy();
   syncReminderAddButtons();
 }
 
-function clamp(value, min, max) {
-  return Math.min(Math.max(value, min), max);
-}
-
-function getReminderPanel() {
-  const { taskReminderModal } = domRefs;
-  return taskReminderModal?.querySelector?.('[data-test-skedpal="task-reminder-panel"]') || null;
-}
-
-function resetReminderPanelPosition() {
-  const panel = getReminderPanel();
-  if (!panel) {return;}
-  panel.style.position = "";
-  panel.style.left = "";
-  panel.style.top = "";
-  panel.style.right = "";
-  panel.style.transform = "";
-  panel.style.margin = "";
-}
-
-function resolveAnchorFromEvent(event) {
-  if (!event) {return null;}
-  const { clientX, clientY } = event;
-  if (Number.isFinite(clientX) && Number.isFinite(clientY)) {
-    return { x: clientX, y: clientY };
-  }
-  const hasHTMLElement = typeof HTMLElement !== "undefined";
-  const target = hasHTMLElement && event.target instanceof HTMLElement ? event.target : null;
-  const rect = target?.getBoundingClientRect?.();
-  if (!rect) {return null;}
-  return { x: rect.left + rect.width * HALF, y: rect.top + rect.height * HALF };
-}
-
-function applyReminderPanelPosition(anchor) {
-  const panel = getReminderPanel();
-  if (!panel || !anchor) {return;}
-  const rect = panel.getBoundingClientRect();
-  const panelWidth = rect.width || REMINDER_PANEL_FALLBACK_WIDTH_PX;
-  const panelHeight = rect.height || REMINDER_PANEL_FALLBACK_HEIGHT_PX;
-  const maxLeft = window.innerWidth - panelWidth - REMINDER_PANEL_PADDING_PX;
-  const maxTop = window.innerHeight - panelHeight - REMINDER_PANEL_PADDING_PX;
-  const left = clamp(
-    anchor.x - panelWidth * HALF,
-    REMINDER_PANEL_PADDING_PX,
-    Math.max(REMINDER_PANEL_PADDING_PX, maxLeft)
-  );
-  const top = clamp(
-    anchor.y - REMINDER_PANEL_ANCHOR_OFFSET_PX,
-    REMINDER_PANEL_PADDING_PX,
-    Math.max(REMINDER_PANEL_PADDING_PX, maxTop)
-  );
-  panel.style.position = "fixed";
-  panel.style.left = `${left}px`;
-  panel.style.top = `${top}px`;
-  panel.style.right = "auto";
-  panel.style.transform = "translate(0, 0)";
-  panel.style.margin = "0";
-}
-
-export function openTaskReminderModal(taskId, options = {}) {
+function openReminderModalWithTargets(taskIds, options = {}) {
   const {
     taskReminderModal,
     taskReminderCustomInput,
     taskReminderRepeatInput
   } = domRefs;
-  if (!taskReminderModal) {return;}
-  const task = state.tasksCache.find((entry) => entry.id === taskId);
-  if (!task) {return;}
-  reminderTargetId = taskId;
-  reminderAnchor = resolveAnchorFromEvent(options.event);
+  if (!taskReminderModal) {return false;}
+  const targets = [...new Set((taskIds || []).filter(Boolean))];
+  const tasks = (state.tasksCache || []).filter((entry) => targets.includes(entry.id));
+  if (!tasks.length) {return false;}
+  setReminderTargetIds(tasks.map((task) => task.id));
+  reminderAnchor = resolveReminderAnchorFromEvent(options.event);
   ensureReminderButtons();
   resetReminderSelection();
-  renderExistingReminders(task);
+  if (tasks.length > 1) {
+    setReminderModalCopy({
+      title: "Add reminders",
+      subtitle: `Applies new reminders to ${tasks.length} selected tasks. Existing reminders stay unchanged.`,
+      saveLabel: "Add reminders"
+    });
+    renderBulkReminderPreview(tasks);
+  } else {
+    setReminderModalCopy();
+    renderExistingReminders(tasks[0]);
+  }
   if (taskReminderCustomInput) {
     taskReminderCustomInput.value = "";
   }
@@ -420,6 +415,15 @@ export function openTaskReminderModal(taskId, options = {}) {
   setTimeout(() => {
     taskReminderCustomInput?.focus?.();
   }, REMINDER_PANEL_FOCUS_DELAY_MS);
+  return true;
+}
+
+export function openTaskReminderModal(taskId, options = {}) {
+  return openReminderModalWithTargets([taskId], options);
+}
+
+export function openBulkTaskReminderModal(taskIds, options = {}) {
+  return openReminderModalWithTargets(taskIds, options);
 }
 
 function handleReminderOverlayClick(event) {
@@ -511,40 +515,19 @@ async function handleReminderRemoveClick(event) {
     }
     return;
   }
-  if (!btn || !reminderTargetId) {return;}
+  const targetId = getPrimaryReminderTargetId();
+  if (!btn || !targetId || isBulkReminderMode()) {return;}
   const reminderId = btn.dataset.reminderRemoveId || "";
-  await removeSavedReminder(reminderTargetId, reminderId);
-}
-
-function buildUpdatedTask(task, daysToAdd, repeatDaysToAdd) {
-  const now = new Date();
-  const onceResult = mergeReminderEntries(task.reminders || [], daysToAdd, now);
-  const repeatResult = mergeReminderEntries(
-    onceResult.reminders,
-    repeatDaysToAdd,
-    now,
-    {
-      cadence: REMINDER_CADENCE_REPEAT,
-      repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
-    }
-  );
-  if (!onceResult.added && !repeatResult.added) {return { task, changed: false };}
-  return {
-    task: {
-      ...task,
-      reminders: repeatResult.reminders
-    },
-    changed: true
-  };
+  await removeSavedReminder(targetId, reminderId);
 }
 
 async function handleReminderSave() {
-  if (!reminderTargetId) {
+  const targetIds = getReminderTargetIds();
+  if (!targetIds.length) {
     closeTaskReminderModal();
     return;
   }
-  const task = state.tasksCache.find((entry) => entry.id === reminderTargetId);
-  if (!task) {
+  if (!getReminderTargetTasks().length) {
     closeTaskReminderModal();
     return;
   }
@@ -554,10 +537,21 @@ async function handleReminderSave() {
     closeTaskReminderModal();
     return;
   }
-  const { task: updated, changed } = buildUpdatedTask(task, daysToAdd, repeatDaysToAdd);
+  const { updates, changed } = buildReminderTaskUpdates(
+    state.tasksCache,
+    targetIds,
+    daysToAdd,
+    repeatDaysToAdd
+  );
   if (changed) {
-    await saveTask(updated);
+    await Promise.all(updates.map((task) => saveTask(task)));
     await reloadTasks();
+    if (targetIds.length > 1) {
+      showNotificationBanner(
+        `Reminders added to ${updates.length} task${updates.length === 1 ? "" : "s"}.`,
+        { autoHideMs: 2500 }
+      );
+    }
   }
   closeTaskReminderModal();
 }

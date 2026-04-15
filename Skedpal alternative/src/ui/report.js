@@ -122,8 +122,7 @@ function isOutOfRangeRepeatTask(task, expectedCount) {
 function isRepeatOutsideHorizon(task) {
   const repeat = task?.repeat;
   if (!repeat || repeat.type === TASK_REPEAT_NONE) {return false;}
-  const expectedCount = Number(task.expectedCount) || 0;
-  return expectedCount === 0;
+  return (Number(task.expectedCount) || 0) === 0;
 }
 
 function shouldIncludeMissedTask(task, parentIds, nextChildByParent, now) {
@@ -155,13 +154,9 @@ function compareMissedTaskRows(a, b) {
   return a.title.localeCompare(b.title);
 }
 
-function getTaskTitle(task) { return task.title || "Untitled task"; }
-function getTaskStatus(task) { return task.scheduleStatus || TASK_STATUS_UNSCHEDULED; }
-function getTaskNumber(value) { return Number(value) || 0; }
-function getTaskDeadline(task) { return task.deadline || ""; }
-function getTaskSection(task) { return task.section || ""; }
-function getTaskSubsection(task) { return task.subsection || ""; }
-function getTaskTimeMapIds(task) { return Array.isArray(task.timeMapIds) ? task.timeMapIds : []; }
+function getTaskTitle(task) { return task.title || "Untitled task"; } function getTaskStatus(task) { return task.scheduleStatus || TASK_STATUS_UNSCHEDULED; }
+function getTaskNumber(value) { return Number(value) || 0; } function getTaskDeadline(task) { return task.deadline || ""; } function getTaskSection(task) { return task.section || ""; }
+function getTaskSubsection(task) { return task.subsection || ""; } function getTaskTimeMapIds(task) { return Array.isArray(task.timeMapIds) ? task.timeMapIds : []; }
 
 function getRepeatTypeLabel(repeat) {
   if (!repeat || repeat.type === TASK_REPEAT_NONE) {return "";}
@@ -294,7 +289,11 @@ export function getMissedTaskRows(
     .sort(compareMissedTaskRows);
 }
 
+function getRepeatTaskInterval(task) { const interval = Number(task?.repeatInterval); return Number.isFinite(interval) && interval > 0 ? interval : 1; }
+
 function compareRepeatScheduleTasks(a, b) {
+  const intervalDiff = getRepeatTaskInterval(b) - getRepeatTaskInterval(a);
+  if (intervalDiff) {return intervalDiff;}
   const priorityDiff = (Number(b?.priority) || 0) - (Number(a?.priority) || 0);
   if (priorityDiff) {return priorityDiff;}
   return getTaskTitle(a).localeCompare(getTaskTitle(b));
@@ -329,6 +328,7 @@ export function getRepeatScheduleRows(tasks = []) {
       id: task.id || "",
       title: getTaskTitle(task),
       priority: Number(task.priority) || 0,
+      repeatInterval: Number(task.repeat?.interval) || 1,
       repeatSummary: buildRepeatSummary(task.repeat, [])
     });
     row.taskCount += 1;

@@ -447,14 +447,14 @@ describe("report", () => {
       {
         id: "repeat-a",
         title: "Morning walk",
-        priority: 1,
+        priority: 5,
         repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" }
       },
       {
         id: "repeat-b",
         title: "Stretch",
-        priority: 4,
-        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" }
+        priority: 1,
+        repeat: { type: "custom", unit: "day", interval: 60, dayMode: "completion" }
       },
       {
         id: "repeat-c",

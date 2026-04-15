@@ -5,6 +5,7 @@ import {
   MS_PER_MINUTE,
   ONE_HUNDRED,
   PERCENT_LABEL_CAP,
+  REPORT_PRIORITY_RGB_VAR_BY_VALUE,
   REPORT_REPEAT_TASK_PREVIEW_COUNT,
   TEN,
   TWO,
@@ -13,6 +14,7 @@ import {
   TASK_STATUS_UNSCHEDULED,
   domRefs
 } from "./constants.js";
+import { PRIORITY_MAX, PRIORITY_MIN } from "../constants.js";
 import { DEFAULT_SCHEDULING_HORIZON_DAYS } from "../data/db.js";
 import {
   getDueOccurrenceCount,
@@ -42,6 +44,7 @@ import {
   isSequentialSingleBlocked
 } from "./report-sequential.js";
 import { buildRepeatSummary } from "./repeat-summary.js";
+import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
 export { getUniqueAvailabilityMinutes };
 
 function buildReportHorizonRange(settings) {
@@ -487,15 +490,24 @@ function buildRepeatScheduleRow(row) {
   count.textContent = `${row.taskCount} task${row.taskCount === 1 ? "" : "s"}`;
 
   const buildRepeatTaskButton = (task) => {
+    const rawPriority = Number(task.priority) || 0;
+    const boundedPriority = Math.min(PRIORITY_MAX, Math.max(PRIORITY_MIN, rawPriority));
+    const repeatSummary = task.repeatSummary || "Repeat schedule";
+    const priorityRgbVar =
+      REPORT_PRIORITY_RGB_VAR_BY_VALUE[boundedPriority] || "--color-slate-400-rgb";
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className =
-      "inline-flex max-w-full items-center rounded bg-slate-950/60 px-2 py-1 text-xs text-slate-100 transition-colors hover:border-lime-400/70 hover:bg-slate-900/80";
+      "inline-flex max-w-full items-center rounded px-2 py-1 text-xs text-slate-100 transition-colors hover:brightness-110";
     btn.setAttribute("data-test-skedpal", "report-repeat-task");
     btn.setAttribute("data-report-repeat-task", task.id || "");
-    btn.setAttribute("data-skedpal-tooltip", task.repeatSummary || "Repeat schedule");
+    btn.setAttribute("data-skedpal-tooltip", repeatSummary);
     btn.dataset.repeatTaskId = task.id || "";
-    btn.setAttribute("aria-label", `Open task in Tasks view: ${task.title}`);
+    btn.dataset.priority = String(rawPriority);
+    btn.title = repeatSummary;
+    btn.setAttribute("aria-label", `${task.title} - ${repeatSummary} - Priority: ${getPriorityLabel(boundedPriority)}`);
+    btn.style.backgroundColor = `rgba(var(${priorityRgbVar}), .30)`;
+    btn.style.border = `1px solid rgba(var(${priorityRgbVar}), .78)`;
     const label = document.createElement("span");
     label.className = "truncate";
     label.setAttribute("data-test-skedpal", "report-repeat-task-label");

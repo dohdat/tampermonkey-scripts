@@ -1,11 +1,11 @@
-import { setZoomFilter } from "./navigation.js";
+import { navigateToZoomFilter } from "./navigation.js";
 import { state } from "./state/page-state.js";
 
 function focusTaskFromReport(taskId) {
   if (!taskId) {return true;}
   const task = state.tasksCache.find((entry) => entry.id === taskId);
   if (!task) {return true;}
-  setZoomFilter({
+  navigateToZoomFilter({
     type: "task",
     taskId,
     sectionId: task.section || "",

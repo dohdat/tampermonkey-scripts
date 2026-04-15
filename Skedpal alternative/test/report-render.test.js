@@ -251,6 +251,10 @@ describe("report render", () => {
       taskChips.map((chip) => chip.dataset.repeatTaskId),
       ["repeat-2", "repeat-4", "repeat-1", "repeat-5", "repeat-3"]
     );
+    assert.strictEqual(taskChips[0].dataset.priority, "5");
+    assert.ok((taskChips[0].style.backgroundColor || "").includes("--color-orange-500-rgb"));
+    assert.ok((taskChips[1].style.backgroundColor || "").includes("--color-amber-400-rgb"));
+    assert.strictEqual(taskChips[0].title, "Every 1 day, from last completed day");
     assert.strictEqual(
       taskChips[0].attributes["data-skedpal-tooltip"],
       "Every 1 day, from last completed day"

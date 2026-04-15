@@ -60,6 +60,7 @@ describe("navigation helpers", () => {
   it("replaces the zoom URL update after cross-view jumps", () => {
     assert.strictEqual(resolveZoomHistoryMode("calendar", true, "push"), "replace");
     assert.strictEqual(resolveZoomHistoryMode("settings", true, "push"), "replace");
+    assert.strictEqual(resolveZoomHistoryMode("report", true, "push"), "replace");
   });
 
   it("preserves zoom history mode when already in tasks or not updating the URL", () => {

@@ -304,6 +304,7 @@ function compareRepeatScheduleRows(a, b) {
 function shouldIncludeRepeatScheduleTask(task) {
   if (!task) {return false;}
   if (task.completed) {return false;}
+  if (task.subtaskParentId) {return false;}
   if (!task.repeat || task.repeat.type === TASK_REPEAT_NONE) {return false;}
   return true;
 }

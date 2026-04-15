@@ -463,6 +463,13 @@ describe("report", () => {
         repeat: { type: "custom", unit: "week", interval: 1, weeklyDays: [1, 3] }
       },
       {
+        id: "repeat-child",
+        title: "Child repeat",
+        subtaskParentId: "repeat-c",
+        priority: 5,
+        repeat: { type: "custom", unit: "week", interval: 8, weeklyDays: [1, 3] }
+      },
+      {
         id: "done-repeat",
         title: "Archived repeat",
         completed: true,

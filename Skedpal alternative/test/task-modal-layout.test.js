@@ -37,5 +37,13 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".priority-dropdown__trigger:focus-visible{outline:none;border-color:var(--color-lime-400)!important;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb), .35),0 var(--size-10px) var(--size-30px) rgba(var(--color-black-rgb), .25)}"));
     assert.ok(styles.includes("select.field-input{-webkit-appearance:none;-moz-appearance:none;appearance:none;"));
     assert.ok(styles.includes("select.field-input option,select.field-input optgroup{background:var(--color-slate-900);color:var(--color-slate-200)}"));
+    assert.ok(styles.includes(".btn:disabled{cursor:not-allowed;opacity:.5;box-shadow:none}"));
+    assert.ok(styles.includes(".btn.primary:disabled{background:var(--color-slate-700);border-color:var(--color-slate-700);color:var(--color-slate-400)}"));
+  });
+
+  it("starts the reminder modal save action disabled in the source markup", () => {
+    const markup = readProjectFile("pages", "partials", "modals.html");
+
+    assert.ok(markup.includes('id="task-reminder-save" data-test-skedpal="task-reminder-save" disabled'));
   });
 });

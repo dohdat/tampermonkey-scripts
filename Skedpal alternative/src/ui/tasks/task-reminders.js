@@ -34,6 +34,10 @@ import {
   resetReminderPanelPosition,
   resolveReminderAnchorFromEvent
 } from "./task-reminder-modal-position.js";
+import {
+  shouldEnableReminderAddButton,
+  shouldEnableReminderSaveButton
+} from "./task-reminder-modal-state.js";
 
 const SECONDS_PER_DAY = MS_PER_DAY / MS_PER_SECOND;
 const reminderDayButtons = new Map();
@@ -49,24 +53,31 @@ const REMINDER_MODAL_DEFAULT_SUBTITLE =
   "Choose a quick reminder or add one-time and repeating reminders.";
 const REMINDER_MODAL_DEFAULT_SAVE_LABEL = "Save reminders";
 
-function shouldEnableReminderAddButton(input) {
-  const value = Number(input?.value);
-  return Number.isFinite(value) && value > 0;
-}
-
 function syncReminderAddButtons() {
-  const {
-    taskReminderCustomInput,
-    taskReminderCustomAdd,
-    taskReminderRepeatInput,
-    taskReminderRepeatAdd
-  } = domRefs;
+  const { taskReminderCustomInput, taskReminderCustomAdd, taskReminderRepeatInput, taskReminderRepeatAdd } = domRefs;
   if (taskReminderCustomAdd) {
     taskReminderCustomAdd.disabled = !shouldEnableReminderAddButton(taskReminderCustomInput);
   }
   if (taskReminderRepeatAdd) {
     taskReminderRepeatAdd.disabled = !shouldEnableReminderAddButton(taskReminderRepeatInput);
   }
+}
+
+function syncReminderSaveButton() {
+  const { taskReminderSaveBtn } = domRefs;
+  if (!taskReminderSaveBtn) {return;}
+  const targetIds = getReminderTargetIds();
+  const targetTasks = getReminderTargetTasks();
+  if (!targetIds.length || !targetTasks.length) {
+    taskReminderSaveBtn.disabled = true;
+    return;
+  }
+  taskReminderSaveBtn.disabled = !shouldEnableReminderSaveButton(
+    state.tasksCache,
+    targetIds,
+    selectedDays,
+    selectedRepeatDays
+  );
 }
 
 async function reloadTasks() {
@@ -133,11 +144,7 @@ function getReminderBannerNodes() {
   };
 }
 
-function resetReminderBannerState() {
-  state.reminderBannerActive = false;
-  state.reminderBannerCount = 0;
-  state.reminderBannerDismissedCount = 0;
-}
+function resetReminderBannerState() { state.reminderBannerActive = false; state.reminderBannerCount = 0; state.reminderBannerDismissedCount = 0; }
 
 function clearReminderZoomAction() {
   if (typeof reminderZoomCleanup === "function") {
@@ -242,11 +249,7 @@ async function handleReminderZoomClick() {
   });
 }
 
-function getSecondsAsDays(seconds) {
-  const value = Number(seconds);
-  if (!Number.isFinite(value) || value <= 0) {return null;}
-  return value / SECONDS_PER_DAY;
-}
+function getSecondsAsDays(seconds) { const value = Number(seconds); return Number.isFinite(value) && value > 0 ? value / SECONDS_PER_DAY : null; }
 
 function ensureReminderButtons() {
   const { taskReminderDays } = domRefs;
@@ -313,9 +316,7 @@ function resetReminderSelection() {
 }
 
 function setReminderTargetIds(taskIds = []) { reminderTargetIds = [...new Set((taskIds || []).filter(Boolean))]; }
-function getReminderTargetIds() { return Array.isArray(reminderTargetIds) ? reminderTargetIds.filter(Boolean) : []; }
-function isBulkReminderMode() { return getReminderTargetIds().length > 1; }
-function getPrimaryReminderTargetId() { return getReminderTargetIds()[0] || ""; }
+function getReminderTargetIds() { return Array.isArray(reminderTargetIds) ? reminderTargetIds.filter(Boolean) : []; } function isBulkReminderMode() { return getReminderTargetIds().length > 1; } function getPrimaryReminderTargetId() { return getReminderTargetIds()[0] || ""; }
 
 function setReminderModalCopy({
   title = REMINDER_MODAL_DEFAULT_TITLE,
@@ -327,11 +328,7 @@ function setReminderModalCopy({
   if (domRefs.taskReminderSaveBtn) {domRefs.taskReminderSaveBtn.textContent = saveLabel;}
 }
 
-function getReminderTargetTasks() {
-  const targetIds = new Set(getReminderTargetIds());
-  if (!targetIds.size) {return [];}
-  return (state.tasksCache || []).filter((entry) => targetIds.has(entry.id));
-}
+function getReminderTargetTasks() { const targetIds = new Set(getReminderTargetIds()); return targetIds.size ? (state.tasksCache || []).filter((entry) => targetIds.has(entry.id)) : []; }
 
 function renderBulkReminderPreview(tasks) {
   const { taskReminderExistingWrap, taskReminderExistingList, taskReminderExistingEmpty } = domRefs;
@@ -354,12 +351,17 @@ function renderBulkReminderPreview(tasks) {
 
 function refreshReminderPreview() {
   const tasks = getReminderTargetTasks();
-  if (!tasks.length) {return;}
+  if (!tasks.length) {
+    syncReminderSaveButton();
+    return;
+  }
   if (isBulkReminderMode()) {
     renderBulkReminderPreview(tasks);
+    syncReminderSaveButton();
     return;
   }
   renderExistingReminders(tasks[0]);
+  syncReminderSaveButton();
 }
 
 function closeTaskReminderModal() {
@@ -372,6 +374,7 @@ function closeTaskReminderModal() {
   resetReminderSelection();
   setReminderModalCopy();
   syncReminderAddButtons();
+  syncReminderSaveButton();
 }
 
 function openReminderModalWithTargets(taskIds, options = {}) {
@@ -406,6 +409,7 @@ function openReminderModalWithTargets(taskIds, options = {}) {
     taskReminderRepeatInput.value = "";
   }
   syncReminderAddButtons();
+  syncReminderSaveButton();
   taskReminderModal.classList.remove("hidden");
   document.body.classList.add("modal-open");
   resetReminderPanelPosition();
@@ -413,18 +417,18 @@ function openReminderModalWithTargets(taskIds, options = {}) {
     applyReminderPanelPosition(reminderAnchor);
   });
   setTimeout(() => {
+    if (typeof taskReminderRepeatInput?.focus === "function") {
+      taskReminderRepeatInput.focus();
+      return;
+    }
     taskReminderCustomInput?.focus?.();
   }, REMINDER_PANEL_FOCUS_DELAY_MS);
   return true;
 }
 
-export function openTaskReminderModal(taskId, options = {}) {
-  return openReminderModalWithTargets([taskId], options);
-}
+export function openTaskReminderModal(taskId, options = {}) { return openReminderModalWithTargets([taskId], options); }
 
-export function openBulkTaskReminderModal(taskIds, options = {}) {
-  return openReminderModalWithTargets(taskIds, options);
-}
+export function openBulkTaskReminderModal(taskIds, options = {}) { return openReminderModalWithTargets(taskIds, options); }
 
 function handleReminderOverlayClick(event) {
   if (event.target === domRefs.taskReminderModal) {
@@ -476,9 +480,7 @@ function handleReminderRepeatAdd() {
   refreshReminderPreview();
 }
 
-function handleReminderInputChange() {
-  syncReminderAddButtons();
-}
+function handleReminderInputChange() { syncReminderAddButtons(); syncReminderSaveButton(); }
 
 function removePendingReminderSelection(button) {
   const pendingDay = Number(button?.dataset?.reminderPendingDay);
@@ -598,6 +600,7 @@ export function initTaskReminderModal() {
   taskReminderCloseButtons.forEach((btn) => btn.addEventListener("click", closeTaskReminderModal));
   document.addEventListener("keydown", handleReminderKeydown);
   syncReminderAddButtons();
+  syncReminderSaveButton();
   reminderModalCleanup = () => {
     taskReminderModal.removeEventListener("click", handleReminderOverlayClick);
     taskReminderDays?.removeEventListener("click", handleReminderDayClick);

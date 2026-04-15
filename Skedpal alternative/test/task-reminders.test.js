@@ -459,8 +459,16 @@ describe("task reminders", () => {
     const taskReminderModal = new FakeElement("div");
     const taskReminderDays = new FakeElement("div");
     const taskReminderCustomInput = new FakeElement("input");
+    taskReminderCustomInput.focusCount = 0;
+    taskReminderCustomInput.focus = () => {
+      taskReminderCustomInput.focusCount += 1;
+    };
     const taskReminderCustomAdd = new FakeElement("button");
     const taskReminderRepeatInput = new FakeElement("input");
+    taskReminderRepeatInput.focusCount = 0;
+    taskReminderRepeatInput.focus = () => {
+      taskReminderRepeatInput.focusCount += 1;
+    };
     const taskReminderRepeatMode = new FakeElement("select");
     taskReminderRepeatMode.value = "last-reminded";
     const taskReminderRepeatAdd = new FakeElement("button");
@@ -491,6 +499,7 @@ describe("task reminders", () => {
 
     assert.strictEqual(taskReminderCustomAdd.disabled, true);
     assert.strictEqual(taskReminderRepeatAdd.disabled, true);
+    assert.strictEqual(taskReminderSaveBtn.disabled, true);
     assert.strictEqual(taskReminderExistingWrap.classList.contains("hidden"), false);
     assert.strictEqual(taskReminderExistingList.classList.contains("hidden"), true);
     assert.strictEqual(taskReminderExistingEmpty.classList.contains("hidden"), false);
@@ -582,8 +591,16 @@ describe("task reminders", () => {
     taskReminderModal.classList.add("hidden");
     const taskReminderDays = new FakeElement("div");
     const taskReminderCustomInput = new FakeElement("input");
+    taskReminderCustomInput.focusCount = 0;
+    taskReminderCustomInput.focus = () => {
+      taskReminderCustomInput.focusCount += 1;
+    };
     const taskReminderCustomAdd = new FakeElement("button");
     const taskReminderRepeatInput = new FakeElement("input");
+    taskReminderRepeatInput.focusCount = 0;
+    taskReminderRepeatInput.focus = () => {
+      taskReminderRepeatInput.focusCount += 1;
+    };
     const taskReminderRepeatMode = new FakeElement("select");
     taskReminderRepeatMode.value = "last-reminded";
     const taskReminderRepeatAdd = new FakeElement("button");
@@ -637,6 +654,8 @@ describe("task reminders", () => {
     module.openTaskReminderModal("task-1");
 
     assert.strictEqual(taskReminderModal.classList.contains("hidden"), false);
+    assert.strictEqual(taskReminderRepeatInput.focusCount, 1);
+    assert.strictEqual(taskReminderCustomInput.focusCount, 0);
     assert.strictEqual(taskReminderExistingList.children.length, 6);
     const removeBtn = findByTestAttr(taskReminderExistingList, "task-reminder-remove");
     assert.ok(removeBtn);
@@ -658,19 +677,24 @@ describe("task reminders", () => {
     assert.ok(findByTestAttr(taskReminderExistingList, "task-reminder-existing-dismissed"));
 
     assert.strictEqual(taskReminderCustomAdd.disabled, true);
+    assert.strictEqual(taskReminderSaveBtn.disabled, true);
     taskReminderCustomInput.value = "1";
     [...(taskReminderCustomInput._listeners.get("input") || [])][0]();
     assert.strictEqual(taskReminderCustomAdd.disabled, false);
+    assert.strictEqual(taskReminderSaveBtn.disabled, true);
     const addHandlers = taskReminderCustomAdd._listeners.get("click");
     [...addHandlers][0]();
     assert.strictEqual(taskReminderCustomAdd.disabled, true);
+    assert.strictEqual(taskReminderSaveBtn.disabled, true);
     assert.strictEqual(findByTestAttr(taskReminderExistingList, "task-reminder-pending-item"), null);
 
     taskReminderCustomInput.value = "3";
     [...(taskReminderCustomInput._listeners.get("input") || [])][0]();
     assert.strictEqual(taskReminderCustomAdd.disabled, false);
+    assert.strictEqual(taskReminderSaveBtn.disabled, true);
     [...addHandlers][0]();
     assert.strictEqual(taskReminderCustomAdd.disabled, true);
+    assert.strictEqual(taskReminderSaveBtn.disabled, false);
     const pendingRow = findByTestAttr(taskReminderExistingList, "task-reminder-pending-item");
     assert.ok(pendingRow);
     const pendingBadge = findByTestAttr(pendingRow, "task-reminder-pending-badge");
@@ -688,19 +712,170 @@ describe("task reminders", () => {
     });
     assert.strictEqual(findByTestAttr(taskReminderExistingList, "task-reminder-pending-item"), null);
     assert.strictEqual(state.tasksCache[0].reminders.length, 6);
+    assert.strictEqual(taskReminderSaveBtn.disabled, true);
 
     assert.strictEqual(taskReminderRepeatAdd.disabled, true);
     taskReminderRepeatInput.value = "4";
     [...(taskReminderRepeatInput._listeners.get("input") || [])][0]();
     assert.strictEqual(taskReminderRepeatAdd.disabled, false);
+    assert.strictEqual(taskReminderSaveBtn.disabled, true);
     const repeatHandlers = taskReminderRepeatAdd._listeners.get("click");
     [...repeatHandlers][0]();
     assert.strictEqual(taskReminderRepeatAdd.disabled, true);
+    assert.strictEqual(taskReminderSaveBtn.disabled, false);
     assert.ok(
       [...taskReminderExistingList.children].some((row) =>
         (row.children[0]?.textContent || "").includes("Every 4 days from last reminded day")
       )
     );
+
+    module.cleanupTaskReminderModal();
+    global.document = originalDocument;
+    global.setTimeout = originalSetTimeout;
+  });
+
+  it("keeps the reminder save button disabled in bulk mode until there is a real change", async () => {
+    class FakeElement {
+      constructor(tagName = "div") {
+        this.tagName = tagName.toUpperCase();
+        this.children = [];
+        this.dataset = {};
+        this.attributes = {};
+        this.className = "";
+        this.textContent = "";
+        this.value = "";
+        this._listeners = new Map();
+        this._classSet = new Set();
+        this.classList = {
+          add: (...names) => names.forEach((n) => this._classSet.add(n)),
+          remove: (...names) => names.forEach((n) => this._classSet.delete(n)),
+          toggle: (name, force) => {
+            if (force === undefined) {
+              if (this._classSet.has(name)) {this._classSet.delete(name);}
+              else {this._classSet.add(name);}
+              return;
+            }
+            if (force) {this._classSet.add(name);}
+            else {this._classSet.delete(name);}
+          },
+          contains: (name) => this._classSet.has(name)
+        };
+      }
+
+      set innerHTML(value) {
+        this._innerHTML = value;
+        if (value === "") {
+          this.children = [];
+        }
+      }
+
+      get innerHTML() {
+        return this._innerHTML;
+      }
+
+      appendChild(child) {
+        this.children.push(child);
+        return child;
+      }
+
+      setAttribute(name, value) {
+        this.attributes[name] = value;
+      }
+
+      addEventListener(type, handler) {
+        if (!this._listeners.has(type)) {
+          this._listeners.set(type, new Set());
+        }
+        this._listeners.get(type).add(handler);
+      }
+
+      removeEventListener(type, handler) {
+        this._listeners.get(type)?.delete(handler);
+      }
+
+      focus() {}
+    }
+
+    const originalDocument = global.document;
+    const originalSetTimeout = global.setTimeout;
+    global.document = {
+      body: new FakeElement("body"),
+      createElement: (tag) => new FakeElement(tag),
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+    global.document.body.classList = {
+      add: () => {},
+      remove: () => {}
+    };
+    global.setTimeout = (handler) => {
+      handler();
+      return 0;
+    };
+
+    const taskReminderModal = new FakeElement("div");
+    taskReminderModal.classList.add("hidden");
+    const taskReminderDays = new FakeElement("div");
+    const taskReminderCustomInput = new FakeElement("input");
+    taskReminderCustomInput.focusCount = 0;
+    taskReminderCustomInput.focus = () => {
+      taskReminderCustomInput.focusCount += 1;
+    };
+    const taskReminderCustomAdd = new FakeElement("button");
+    const taskReminderRepeatInput = new FakeElement("input");
+    taskReminderRepeatInput.focusCount = 0;
+    taskReminderRepeatInput.focus = () => {
+      taskReminderRepeatInput.focusCount += 1;
+    };
+    const taskReminderRepeatMode = new FakeElement("select");
+    taskReminderRepeatMode.value = "last-reminded";
+    const taskReminderRepeatAdd = new FakeElement("button");
+    const taskReminderExistingWrap = new FakeElement("div");
+    const taskReminderExistingList = new FakeElement("div");
+    const taskReminderExistingEmpty = new FakeElement("p");
+    const taskReminderSaveBtn = new FakeElement("button");
+    const closeBtn = new FakeElement("button");
+
+    domRefs.taskReminderModal = taskReminderModal;
+    domRefs.taskReminderDays = taskReminderDays;
+    domRefs.taskReminderCustomInput = taskReminderCustomInput;
+    domRefs.taskReminderCustomAdd = taskReminderCustomAdd;
+    domRefs.taskReminderRepeatInput = taskReminderRepeatInput;
+    domRefs.taskReminderRepeatMode = taskReminderRepeatMode;
+    domRefs.taskReminderRepeatAdd = taskReminderRepeatAdd;
+    domRefs.taskReminderExistingWrap = taskReminderExistingWrap;
+    domRefs.taskReminderExistingList = taskReminderExistingList;
+    domRefs.taskReminderExistingEmpty = taskReminderExistingEmpty;
+    domRefs.taskReminderSaveBtn = taskReminderSaveBtn;
+    domRefs.taskReminderCloseButtons = [closeBtn];
+
+    state.tasksCache = [
+      {
+        id: "task-1",
+        reminders: [{ id: "r1", days: 2, remindAt: "2026-01-12T10:00:00.000Z", dismissedAt: "" }]
+      },
+      {
+        id: "task-2",
+        reminders: [{ id: "r2", days: 2, remindAt: "2026-01-12T10:00:00.000Z", dismissedAt: "" }]
+      }
+    ];
+
+    const module = await import("../src/ui/tasks/task-reminders.js");
+    module.initTaskReminderModal();
+    module.openBulkTaskReminderModal(["task-1", "task-2"]);
+
+    assert.strictEqual(taskReminderSaveBtn.disabled, true);
+    taskReminderCustomInput.value = "2";
+    [...(taskReminderCustomInput._listeners.get("input") || [])][0]();
+    assert.strictEqual(taskReminderSaveBtn.disabled, true);
+    [...(taskReminderCustomAdd._listeners.get("click") || [])][0]();
+    assert.strictEqual(taskReminderSaveBtn.disabled, true);
+
+    taskReminderCustomInput.value = "5";
+    [...(taskReminderCustomInput._listeners.get("input") || [])][0]();
+    assert.strictEqual(taskReminderSaveBtn.disabled, true);
+    [...(taskReminderCustomAdd._listeners.get("click") || [])][0]();
+    assert.strictEqual(taskReminderSaveBtn.disabled, false);
 
     module.cleanupTaskReminderModal();
     global.document = originalDocument;

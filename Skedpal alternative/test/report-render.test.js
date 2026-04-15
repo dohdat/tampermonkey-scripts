@@ -155,11 +155,13 @@ describe("report render", () => {
     state.tasksTimeMapsCache = [];
     state.expandedTaskDetails = new Set();
     state.reportActiveSection = "timemaps";
+    state.reportExpandedRepeatSchedules = new Set();
     state.reportTimeMapTaskSearch = "";
   });
 
   afterEach(() => {
     state.reportActiveSection = "timemaps";
+    state.reportExpandedRepeatSchedules = new Set();
     state.reportTimeMapTaskSearch = "";
   });
 
@@ -307,6 +309,14 @@ describe("report render", () => {
       previewChips.map((chip) => chip.dataset.repeatTaskId),
       ["repeat-2", "repeat-4", "repeat-6"]
     );
+    assert.deepStrictEqual(
+      previewChips.map((chip) => chip.dataset.reportRepeatDropTask),
+      ["repeat-2", "repeat-4", "repeat-6"]
+    );
+    assert.deepStrictEqual(
+      previewChips.map((chip) => chip.draggable),
+      [true, true, true]
+    );
     assert.deepStrictEqual(weeklyLabels.map((chip) => chip.textContent), ["Weekly cleanup"]);
     assert.strictEqual(previewChips[0].dataset.priority, "5");
     assert.ok((previewChips[0].style.backgroundColor || "").includes("--color-orange-500-rgb"));
@@ -340,6 +350,10 @@ describe("report render", () => {
     assert.deepStrictEqual(
       findAllByTestAttr(moreGroupLists[2], "report-repeat-task-label").map((chip) => chip.textContent),
       ["Kitchen reset"]
+    );
+    assert.deepStrictEqual(
+      moreGroupLists.map((group) => group.dataset.reportRepeatDropTask),
+      ["repeat-2", "repeat-6", "repeat-7"]
     );
   });
 
@@ -382,8 +396,85 @@ describe("report render", () => {
     );
   });
 
+  it("falls back to an empty repeat schedule label on toggle metadata", () => {
+    const card = buildRepeatScheduleCard([
+      {
+        scheduleLabel: "",
+        taskCount: 4,
+        tasks: [
+          { id: "repeat-a", title: "Alpha", priority: 5, repeatSummary: "Every 60 days" },
+          { id: "repeat-b", title: "Beta", priority: 4, repeatSummary: "Every 30 days" },
+          { id: "repeat-c", title: "Gamma", priority: 3, repeatSummary: "Every 14 days" },
+          { id: "repeat-d", title: "Delta", priority: 2, repeatSummary: "Every 7 days" }
+        ]
+      }
+    ]);
+    const toggle = findByTestAttr(card, "report-repeat-more-toggle");
+    assert.ok(toggle);
+    assert.strictEqual(toggle.attributes["data-report-repeat-schedule"], "");
+    assert.strictEqual(toggle.dataset.reportRepeatSchedule, "");
+  });
+
+  it("keeps repeat groups expanded when the schedule is stored in state", () => {
+    state.reportActiveSection = "repeats";
+    state.reportExpandedRepeatSchedules = new Set(["From last completed day"]);
+    renderReport([
+      {
+        id: "repeat-1",
+        title: "Monthly review",
+        priority: 2,
+        repeat: { type: "custom", unit: "day", interval: 30, dayMode: "completion" }
+      },
+      {
+        id: "repeat-2",
+        title: "Quarterly planning",
+        priority: 5,
+        repeat: { type: "custom", unit: "day", interval: 60, dayMode: "completion" }
+      },
+      {
+        id: "repeat-4",
+        title: "Bi-monthly chores",
+        priority: 4,
+        repeat: { type: "custom", unit: "day", interval: 60, dayMode: "completion" }
+      },
+      {
+        id: "repeat-5",
+        title: "Pay utilities",
+        priority: 1,
+        repeat: { type: "custom", unit: "day", interval: 30, dayMode: "completion" }
+      },
+      {
+        id: "repeat-6",
+        title: "Water plants",
+        priority: 3,
+        repeat: { type: "custom", unit: "day", interval: 30, dayMode: "completion" }
+      },
+      {
+        id: "repeat-7",
+        title: "Kitchen reset",
+        priority: 5,
+        repeat: { type: "custom", unit: "day", interval: 7, dayMode: "completion" }
+      }
+    ]);
+    const moreToggle = findByTestAttr(domRefs.reportList, "report-repeat-more-toggle");
+    const previewList = findByTestAttr(domRefs.reportList, "report-repeat-preview");
+    const moreList = findByTestAttr(domRefs.reportList, "report-repeat-more-list");
+    assert.ok(moreToggle);
+    assert.strictEqual(moreToggle.textContent, "Show less");
+    assert.strictEqual(moreToggle.attributes["aria-expanded"], "true");
+    assert.strictEqual(previewList.classList.contains("hidden"), true);
+    assert.strictEqual(moreList.classList.contains("hidden"), false);
+  });
+
   it("renders the repeat card empty state directly", () => {
     const card = buildRepeatScheduleCard([]);
+    const empty = findByTestAttr(card, "report-repeat-empty");
+    assert.ok(empty);
+    assert.strictEqual(empty.textContent, "No repeating tasks.");
+  });
+
+  it("renders the repeat card empty state for missing rows input", () => {
+    const card = buildRepeatScheduleCard(null);
     const empty = findByTestAttr(card, "report-repeat-empty");
     assert.ok(empty);
     assert.strictEqual(empty.textContent, "No repeating tasks.");

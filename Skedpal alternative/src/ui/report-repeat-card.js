@@ -16,9 +16,12 @@ function buildRepeatTaskButton(task) {
     "inline-flex max-w-full items-center rounded px-2 py-1 text-xs text-slate-100 transition-colors hover:brightness-110";
   btn.setAttribute("data-test-skedpal", "report-repeat-task");
   btn.setAttribute("data-report-repeat-task", task.id || "");
+  btn.setAttribute("data-report-repeat-drop-task", task.id || "");
   btn.setAttribute("data-skedpal-tooltip", repeatSummary);
   btn.dataset.repeatTaskId = task.id || "";
   btn.dataset.priority = String(rawPriority);
+  btn.dataset.reportRepeatDropTask = task.id || "";
+  btn.draggable = Boolean(task.id);
   btn.title = repeatSummary;
   btn.setAttribute("aria-label", `${task.title} - ${repeatSummary} - Priority: ${getPriorityLabel(boundedPriority)}`);
   btn.style.backgroundColor = `rgba(var(${priorityRgbVar}), .30)`;
@@ -59,8 +62,11 @@ function buildRepeatMoreList(tasksToGroup) {
     label.setAttribute("data-test-skedpal", "report-repeat-more-group-label");
     label.textContent = group.repeatSummary;
     const tasks = document.createElement("div");
-    tasks.className = "flex flex-wrap items-center gap-2";
+    tasks.className =
+      "flex flex-wrap items-center gap-2 rounded-lg border border-transparent px-2 py-2 transition-colors";
     tasks.setAttribute("data-test-skedpal", "report-repeat-more-group-list");
+    tasks.setAttribute("data-report-repeat-drop-task", group.tasks[0]?.id || "");
+    tasks.dataset.reportRepeatDropTask = group.tasks[0]?.id || "";
     group.tasks.forEach((task) => {
       tasks.appendChild(buildRepeatTaskButton(task));
     });
@@ -72,6 +78,7 @@ function buildRepeatMoreList(tasksToGroup) {
 }
 
 function buildRepeatScheduleRow(row) {
+  const isExpanded = Boolean(row.isExpanded);
   const item = document.createElement("div");
   item.className = "rounded-xl border-slate-800 bg-slate-950/50 p-3";
   item.setAttribute("data-test-skedpal", "report-repeat-row");
@@ -112,11 +119,16 @@ function buildRepeatScheduleRow(row) {
       "justify-self-start rounded border-slate-700 bg-slate-900/50 px-1.5 py-0.5 text-xs text-slate-300 hover:border-lime-400/70";
     toggleBtn.setAttribute("data-test-skedpal", "report-repeat-more-toggle");
     toggleBtn.setAttribute("data-report-repeat-more-toggle", "true");
-    toggleBtn.setAttribute("aria-expanded", "false");
+    toggleBtn.setAttribute("data-report-repeat-schedule", row.scheduleLabel || "");
+    toggleBtn.dataset.reportRepeatSchedule = row.scheduleLabel || "";
+    toggleBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
     toggleBtn.dataset.hiddenCount = String(hiddenTasks.length);
-    toggleBtn.textContent = `+${hiddenTasks.length} more`;
+    toggleBtn.textContent = isExpanded ? "Show less" : `+${hiddenTasks.length} more`;
     moreWrap.appendChild(toggleBtn);
-    moreWrap.appendChild(buildRepeatMoreList(row.tasks));
+    const moreList = buildRepeatMoreList(row.tasks);
+    moreList.classList.toggle("hidden", !isExpanded);
+    previewList.classList.toggle("hidden", isExpanded);
+    moreWrap.appendChild(moreList);
     tasks.appendChild(moreWrap);
   }
 
@@ -127,7 +139,10 @@ function buildRepeatScheduleRow(row) {
   return item;
 }
 
-export function buildRepeatScheduleCard(rows) {
+export function buildRepeatScheduleCard(rows, options = {}) {
+  const expandedSchedules = options.expandedSchedules instanceof Set
+    ? options.expandedSchedules
+    : new Set();
   const card = document.createElement("div");
   card.className = "rounded-2xl border-slate-800 bg-slate-900/70 p-4 shadow";
   card.setAttribute("data-test-skedpal", "report-repeat-card");
@@ -158,7 +173,10 @@ export function buildRepeatScheduleCard(rows) {
   list.className = "mt-3 grid gap-2";
   list.setAttribute("data-test-skedpal", "report-repeat-list");
   rows.forEach((row) => {
-    list.appendChild(buildRepeatScheduleRow(row));
+    list.appendChild(buildRepeatScheduleRow({
+      ...row,
+      isExpanded: expandedSchedules.has(row.scheduleLabel)
+    }));
   });
   card.appendChild(list);
   return card;

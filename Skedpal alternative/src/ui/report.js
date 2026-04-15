@@ -563,7 +563,9 @@ export function renderReport(tasks = state.tasksCache) {
   const repeatScheduleRows = getRepeatScheduleRows(tasks);
   const activeSectionId = getActiveReportSection();
   const sectionCard = activeSectionId === REPORT_SECTION_REPEATS
-    ? buildRepeatScheduleCard(repeatScheduleRows)
+    ? buildRepeatScheduleCard(repeatScheduleRows, {
+      expandedSchedules: state.reportExpandedRepeatSchedules
+    })
     : buildTimeMapUsageCard(usageRows, {
       uniqueAvailabilityMinutes,
       horizonStart,

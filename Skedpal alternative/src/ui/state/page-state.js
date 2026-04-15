@@ -60,6 +60,7 @@ export const state = {
   reminderBannerCount: 0,
   reminderBannerDismissedCount: 0,
   reportActiveSection: "timemaps",
+  reportExpandedRepeatSchedules: new Set(),
   reportTimeMapTaskSearch: "",
   taskOrganizationSuggestions: [],
   taskOrganizationSuggestionCache: new Map(),

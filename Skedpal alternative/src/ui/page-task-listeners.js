@@ -63,6 +63,12 @@ import {
   runBulkEditReminderAction
 } from "./tasks/task-bulk-edit-actions.js";
 import {
+  clearReportRepeatDragState,
+  handleReportRepeatTaskDragEnd,
+  handleReportRepeatTaskDragLeave,
+  handleReportRepeatTaskDragOver,
+  handleReportRepeatTaskDragStart,
+  handleReportRepeatTaskDrop,
   handleReportRepeatMoreToggleClick,
   handleReportRepeatTaskClick,
   handleReportTimeMapMoreToggleClick,
@@ -563,6 +569,11 @@ function setupTaskLists(cleanupFns) {
     reportList.addEventListener("click", handleReportListClickEvent);
     reportList.addEventListener("dblclick", handleReportListDoubleClickEvent);
     reportList.addEventListener("input", handleReportTimeMapSearchInputEvent);
+    reportList.addEventListener("dragstart", handleReportRepeatTaskDragStart);
+    reportList.addEventListener("dragover", handleReportRepeatTaskDragOver);
+    reportList.addEventListener("dragleave", handleReportRepeatTaskDragLeave);
+    reportList.addEventListener("drop", handleReportRepeatTaskDrop);
+    reportList.addEventListener("dragend", handleReportRepeatTaskDragEnd);
     cleanupFns.push(() => reportList.removeEventListener("click", handleReportListClickEvent));
     cleanupFns.push(() =>
       reportList.removeEventListener("dblclick", handleReportListDoubleClickEvent)
@@ -570,6 +581,22 @@ function setupTaskLists(cleanupFns) {
     cleanupFns.push(() =>
       reportList.removeEventListener("input", handleReportTimeMapSearchInputEvent)
     );
+    cleanupFns.push(() =>
+      reportList.removeEventListener("dragstart", handleReportRepeatTaskDragStart)
+    );
+    cleanupFns.push(() =>
+      reportList.removeEventListener("dragover", handleReportRepeatTaskDragOver)
+    );
+    cleanupFns.push(() =>
+      reportList.removeEventListener("dragleave", handleReportRepeatTaskDragLeave)
+    );
+    cleanupFns.push(() =>
+      reportList.removeEventListener("drop", handleReportRepeatTaskDrop)
+    );
+    cleanupFns.push(() =>
+      reportList.removeEventListener("dragend", handleReportRepeatTaskDragEnd)
+    );
+    cleanupFns.push(() => clearReportRepeatDragState());
     cleanupFns.push(() => clearReportTimeMapSearchDebounceTimer());
   }
 }

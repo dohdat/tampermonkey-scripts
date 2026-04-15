@@ -59,6 +59,13 @@ export const REPORT_TIMEMAP_TASK_SEARCH_PLACEHOLDER = "Search tasks...";
 export const REPORT_TIMEMAP_SEARCH_DEBOUNCE_MS = 180;
 export const REPORT_SECTION_TIMEMAPS = "timemaps";
 export const REPORT_SECTION_REPEATS = "repeats";
+export const SETTINGS_SECTION_SECTIONS = "sections";
+export const SETTINGS_SECTION_TEMPLATES = "templates";
+export const SETTINGS_SECTION_COLORS = "colors";
+export const SETTINGS_SECTION_TIMEMAPS = "timemaps";
+export const SETTINGS_SECTION_CALENDAR = "calendar";
+export const SETTINGS_SECTION_BACKUP = "backup";
+export const SETTINGS_SECTION_RESCHEDULE = "reschedule";
 export const REPORT_TIMEMAP_SEARCH_IGNORED_WORDS = Object.freeze([
   "a",
   "an",
@@ -77,6 +84,15 @@ export const REPORT_SECTION_OPTIONS = Object.freeze([
     id: REPORT_SECTION_REPEATS,
     label: "Repeats"
   }
+]);
+export const SETTINGS_SECTION_OPTIONS = Object.freeze([
+  { id: SETTINGS_SECTION_SECTIONS, label: "Sections" },
+  { id: SETTINGS_SECTION_TEMPLATES, label: "Templates" },
+  { id: SETTINGS_SECTION_COLORS, label: "Colors" },
+  { id: SETTINGS_SECTION_TIMEMAPS, label: "TimeMaps" },
+  { id: SETTINGS_SECTION_CALENDAR, label: "Calendar" },
+  { id: SETTINGS_SECTION_BACKUP, label: "Backup" },
+  { id: SETTINGS_SECTION_RESCHEDULE, label: "Reschedule" }
 ]);
 export const FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS = 220;
 export const CALENDAR_VIEW_MODE_ANIMATION_MS = 180;
@@ -244,6 +260,7 @@ export const domRefs = {
   navBreadcrumb: document.getElementById("nav-breadcrumb"),
   sidebarFavorites: document.getElementById("sidebar-favorites"),
   settingsToggleBtn: document.getElementById("settings-toggle-btn"),
+  settingsView: document.getElementById("settings"),
   timeMapList: document.getElementById("timemap-list"),
   timeMapDayRows: document.getElementById("timemap-day-rows"),
   timeMapDaySelect: document.getElementById("timemap-day-select"),

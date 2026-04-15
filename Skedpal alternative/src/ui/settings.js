@@ -41,6 +41,7 @@ import {
   initGoogleCalendarSettings,
   updateCalendarStatusFromSettings
 } from "./settings-google-calendar.js";
+import { initSettingsSectionNav } from "./settings-section-nav.js";
 
 const {
   horizonInput,
@@ -533,6 +534,7 @@ export async function initSettings(prefetchedSettings) {
   cleanupFns.push(initAutoSortNewTasksSetting(persistSettingsSafely));
   cleanupFns.push(initAutoRescheduleSetting(persistSettings));
   cleanupFns.push(initTaskBackgroundSetting(persistSettingsSafely));
+  cleanupFns.push(initSettingsSectionNav());
   cleanupFns.push(initTimeMapSectionToggle());
   cleanupFns.push(initGoogleCalendarSectionToggle());
   cleanupFns.push(initGoogleCalendarSettings(persistSettingsSafely));

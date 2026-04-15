@@ -1,0 +1,122 @@
+import assert from "assert";
+import { describe, it, beforeEach } from "mocha";
+
+class FakeItem {
+  constructor(keyName, keyValue) {
+    this.dataset = { [keyName]: keyValue };
+    this.attributes = {};
+    this.className = "";
+    this.hidden = false;
+    this._classSet = new Set();
+    this.classList = {
+      toggle: (name, force) => {
+        if (name !== "hidden") {return;}
+        this.hidden = Boolean(force);
+        if (this.hidden) {this._classSet.add(name);}
+        else {this._classSet.delete(name);}
+      }
+    };
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = value;
+  }
+}
+
+class FakeSettingsView {
+  constructor(buttons, panels) {
+    this.buttons = buttons;
+    this.panels = panels;
+    this.listeners = {};
+  }
+
+  querySelectorAll(selector) {
+    if (selector === "[data-settings-section]") {return this.buttons;}
+    if (selector === "[data-settings-panel]") {return this.panels;}
+    return [];
+  }
+
+  addEventListener(type, handler) {
+    this.listeners[type] = handler;
+  }
+
+  removeEventListener(type, handler) {
+    if (this.listeners[type] === handler) {
+      delete this.listeners[type];
+    }
+  }
+}
+
+global.document = {
+  querySelectorAll: () => [],
+  getElementById: () => null,
+  querySelector: () => null
+};
+
+const { domRefs } = await import("../src/ui/constants.js");
+const { state } = await import("../src/ui/state/page-state.js");
+const {
+  initSettingsSectionNav,
+  setActiveSettingsSection,
+  syncSettingsSectionNav
+} = await import("../src/ui/settings-section-nav.js");
+
+describe("settings section nav", () => {
+  let buttons;
+  let panels;
+  let settingsView;
+
+  beforeEach(() => {
+    buttons = [
+      new FakeItem("settingsSection", "sections"),
+      new FakeItem("settingsSection", "backup"),
+      new FakeItem("settingsSection", "reschedule")
+    ];
+    panels = [
+      new FakeItem("settingsPanel", "sections"),
+      new FakeItem("settingsPanel", "backup"),
+      new FakeItem("settingsPanel", "reschedule")
+    ];
+    settingsView = new FakeSettingsView(buttons, panels);
+    domRefs.settingsView = settingsView;
+    state.settingsActiveSection = "sections";
+  });
+
+  it("shows only the active settings panel", () => {
+    state.settingsActiveSection = "backup";
+    syncSettingsSectionNav(settingsView);
+
+    assert.strictEqual(buttons[0].attributes["aria-pressed"], "false");
+    assert.strictEqual(buttons[1].attributes["aria-pressed"], "true");
+    assert.strictEqual(buttons[2].attributes["aria-pressed"], "false");
+    assert.strictEqual(panels[0].hidden, true);
+    assert.strictEqual(panels[1].hidden, false);
+    assert.strictEqual(panels[2].hidden, true);
+  });
+
+  it("falls back to the sections panel for invalid values", () => {
+    const didChange = setActiveSettingsSection("not-real");
+    syncSettingsSectionNav(settingsView);
+
+    assert.strictEqual(didChange, false);
+    assert.strictEqual(state.settingsActiveSection, "sections");
+    assert.strictEqual(buttons[0].attributes["aria-pressed"], "true");
+    assert.strictEqual(panels[0].hidden, false);
+  });
+
+  it("updates the active section when a nav button is clicked", () => {
+    const cleanup = initSettingsSectionNav();
+    settingsView.listeners.click({
+      target: {
+        closest: (selector) => (selector === "[data-settings-section]" ? buttons[2] : null)
+      }
+    });
+
+    assert.strictEqual(state.settingsActiveSection, "reschedule");
+    assert.strictEqual(buttons[2].attributes["aria-pressed"], "true");
+    assert.strictEqual(panels[2].hidden, false);
+
+    cleanup();
+    assert.strictEqual(settingsView.listeners.click, undefined);
+  });
+});

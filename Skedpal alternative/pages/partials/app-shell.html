@@ -702,9 +702,80 @@
       </section>
 
       <section id="settings" class="view hidden space-y-3" data-test-skedpal="settings-view">
-        <div class="rounded-2xl border-slate-800 bg-slate-900/70 shadow-lg" data-test-skedpal="settings-compact-card">
-          <div class="divide-y divide-slate-800/70" data-test-skedpal="settings-compact-rows">
-            <div class="group px-4 py-3" data-test-skedpal="settings-sections">
+        <div class="grid gap-3 md:grid-cols-[180px_1fr] md:items-start" data-test-skedpal="settings-section-layout">
+          <div
+            class="rounded-2xl border-slate-800 bg-slate-900/50 p-2 shadow-lg"
+            data-test-skedpal="settings-section-sidebar"
+          >
+            <div class="grid gap-2" data-test-skedpal="settings-section-nav">
+              <button
+                type="button"
+                class="w-full rounded-xl border-lime-400/60 bg-lime-400/10 px-3 py-2 text-left text-sm font-semibold text-lime-200"
+                data-test-skedpal="settings-section-button"
+                data-settings-section="sections"
+                aria-pressed="true"
+              >
+                Sections
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-xl border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
+                data-test-skedpal="settings-section-button"
+                data-settings-section="templates"
+                aria-pressed="false"
+              >
+                Templates
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-xl border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
+                data-test-skedpal="settings-section-button"
+                data-settings-section="colors"
+                aria-pressed="false"
+              >
+                Colors
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-xl border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
+                data-test-skedpal="settings-section-button"
+                data-settings-section="timemaps"
+                aria-pressed="false"
+              >
+                TimeMaps
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-xl border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
+                data-test-skedpal="settings-section-button"
+                data-settings-section="calendar"
+                aria-pressed="false"
+              >
+                Calendar
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-xl border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
+                data-test-skedpal="settings-section-button"
+                data-settings-section="backup"
+                aria-pressed="false"
+              >
+                Backup
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-xl border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
+                data-test-skedpal="settings-section-button"
+                data-settings-section="reschedule"
+                aria-pressed="false"
+              >
+                Reschedule
+              </button>
+            </div>
+          </div>
+          <div class="rounded-2xl border-slate-800 bg-slate-900/70 shadow-lg" data-test-skedpal="settings-compact-card">
+            <div class="divide-y divide-slate-800/70" data-test-skedpal="settings-compact-rows">
+            <div class="group px-4 py-3" data-test-skedpal="settings-sections" data-settings-panel="sections">
               <div class="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="settings-sections-grid">
                 <div data-test-skedpal="sections-title-block">
                   <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="nav-sections">Sections</p>
@@ -749,7 +820,7 @@
               </div>
             </div>
 
-            <div id="settings-task-templates" class="px-4 py-2.5" data-test-skedpal="settings-task-templates">
+            <div id="settings-task-templates" class="hidden px-4 py-2.5" data-test-skedpal="settings-task-templates" data-settings-panel="templates">
               <div class="grid gap-2 md:grid-cols-[160px_minmax(0,1fr)_auto] md:items-center" data-test-skedpal="task-templates-grid">
                 <div class="space-y-0.5" data-test-skedpal="task-templates-title-block">
                   <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="task-templates-eyebrow">Task Templates</p>
@@ -791,7 +862,7 @@
               </div>
             </div>
 
-            <div class="px-4 py-3" data-test-skedpal="settings-task-background">
+            <div class="hidden px-4 py-3" data-test-skedpal="settings-task-background" data-settings-panel="colors">
               <div class="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="task-background-grid">
                 <div data-test-skedpal="task-background-title-block">
                   <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="task-background-eyebrow">Color Source</p>
@@ -815,7 +886,7 @@
               </div>
             </div>
 
-            <div class="px-4 py-3" data-test-skedpal="settings-timemaps">
+            <div class="hidden px-4 py-3" data-test-skedpal="settings-timemaps" data-settings-panel="timemaps">
               <div class="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="timemaps-grid">
                 <div data-test-skedpal="timemaps-title-block">
                   <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="nav-timemaps">Availability Maps</p>
@@ -1046,7 +1117,7 @@
               </div>
             </div>
 
-            <div class="group px-4 py-3" data-test-skedpal="settings-google-calendar">
+            <div class="group hidden px-4 py-3" data-test-skedpal="settings-google-calendar" data-settings-panel="calendar">
               <div class="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="google-calendar-grid">
                 <div class="flex w-full items-center gap-2" data-test-skedpal="google-calendar-title-row">
                   <div data-test-skedpal="google-calendar-title-block">
@@ -1112,7 +1183,7 @@
               </div>
             </div>
 
-            <div class="px-4 py-3" data-test-skedpal="settings-backup">
+            <div class="hidden px-4 py-3" data-test-skedpal="settings-backup" data-settings-panel="backup">
               <div class="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="backup-grid">
                 <div data-test-skedpal="backup-title-block">
                   <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="backup-eyebrow">Backup</p>
@@ -1183,7 +1254,8 @@
               />
             </div>
 
-            <div class="px-4 py-3" data-test-skedpal="settings-reschedule">
+              <div class="hidden divide-y divide-slate-800/70" data-test-skedpal="settings-reschedule-panel" data-settings-panel="reschedule">
+                <div class="px-4 py-3" data-test-skedpal="settings-reschedule">
               <div class="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="reschedule-grid">
                 <div data-test-skedpal="reschedule-title-block">
                   <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="reschedule-eyebrow">Reschedule</p>
@@ -1234,13 +1306,15 @@
               </div>
             </div>
 
-            <div
-              id="scheduled-summary"
-              class="px-4 py-3"
-              role="status"
-              aria-live="polite"
-              data-test-skedpal="scheduled-summary"
-            ></div>
+                <div
+                  id="scheduled-summary"
+                  class="px-4 py-3"
+                  role="status"
+                  aria-live="polite"
+                  data-test-skedpal="scheduled-summary"
+                ></div>
+              </div>
+            </div>
           </div>
         </div>
       </section>

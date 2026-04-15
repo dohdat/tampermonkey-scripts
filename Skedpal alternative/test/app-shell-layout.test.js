@@ -76,7 +76,7 @@ describe("app shell layout", () => {
   it("keeps the task templates settings area compact", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 
-    assert.ok(markup.includes('id="settings-task-templates" class="px-4 py-2.5"'));
+    assert.ok(markup.includes('id="settings-task-templates" class="hidden px-4 py-2.5"'));
     assert.ok(
       markup.includes(
         'class="grid gap-2 md:grid-cols-[160px_minmax(0,1fr)_auto] md:items-center" data-test-skedpal="task-templates-grid"'
@@ -87,6 +87,29 @@ describe("app shell layout", () => {
     );
     assert.ok(markup.includes('id="task-template-list-wrap" class="hidden mt-2"'));
     assert.ok(markup.includes('id="task-template-list" class="grid gap-2"'));
+  });
+
+  it("splits settings into a left nav with single-section panels", () => {
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    assert.ok(markup.includes('data-test-skedpal="settings-section-layout"'));
+    assert.ok(markup.includes('data-test-skedpal="settings-section-sidebar"'));
+    assert.ok(markup.includes('data-test-skedpal="settings-section-nav"'));
+    assert.ok(markup.includes('data-settings-section="sections"'));
+    assert.ok(markup.includes('data-settings-section="templates"'));
+    assert.ok(markup.includes('data-settings-section="colors"'));
+    assert.ok(markup.includes('data-settings-section="timemaps"'));
+    assert.ok(markup.includes('data-settings-section="calendar"'));
+    assert.ok(markup.includes('data-settings-section="backup"'));
+    assert.ok(markup.includes('data-settings-section="reschedule"'));
+    assert.ok(markup.includes('data-settings-panel="sections"'));
+    assert.ok(markup.includes('data-settings-panel="templates"'));
+    assert.ok(markup.includes('data-settings-panel="colors"'));
+    assert.ok(markup.includes('data-settings-panel="timemaps"'));
+    assert.ok(markup.includes('data-settings-panel="calendar"'));
+    assert.ok(markup.includes('data-settings-panel="backup"'));
+    assert.ok(markup.includes('data-settings-panel="reschedule"'));
+    assert.ok(markup.includes('data-test-skedpal="settings-reschedule-panel"'));
   });
 
   it("uses a checkbox default control and reordered TimeMap footer actions", () => {

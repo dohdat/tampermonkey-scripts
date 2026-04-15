@@ -5,6 +5,7 @@ import {
   MS_PER_MINUTE,
   ONE_HUNDRED,
   PERCENT_LABEL_CAP,
+  REPORT_SECTION_REMINDERS,
   REPORT_SECTION_OPTIONS,
   REPORT_SECTION_REPEATS,
   REPORT_SECTION_TIMEMAPS,
@@ -45,13 +46,19 @@ import {
   isSequentialSingleBlocked
 } from "./report-sequential.js";
 import { buildRepeatScheduleCard } from "./report-repeat-card.js";
+import { buildReminderScheduleCard } from "./report-reminder-card.js";
+import { getReminderScheduleRows } from "./report-reminder-helpers.js";
 import { buildRepeatSummary } from "./repeat-summary.js";
 export { getUniqueAvailabilityMinutes };
 
 function getActiveReportSection() {
-  return state.reportActiveSection === REPORT_SECTION_REPEATS
-    ? REPORT_SECTION_REPEATS
-    : REPORT_SECTION_TIMEMAPS;
+  if (state.reportActiveSection === REPORT_SECTION_REPEATS) {
+    return REPORT_SECTION_REPEATS;
+  }
+  if (state.reportActiveSection === REPORT_SECTION_REMINDERS) {
+    return REPORT_SECTION_REMINDERS;
+  }
+  return REPORT_SECTION_TIMEMAPS;
 }
 
 export function setActiveReportSection(sectionId) {
@@ -561,18 +568,26 @@ export function renderReport(tasks = state.tasksCache) {
     horizonEnd
   );
   const repeatScheduleRows = getRepeatScheduleRows(tasks);
+  const reminderScheduleRows = getReminderScheduleRows(tasks);
   const activeSectionId = getActiveReportSection();
-  const sectionCard = activeSectionId === REPORT_SECTION_REPEATS
-    ? buildRepeatScheduleCard(repeatScheduleRows, {
+  let sectionCard = null;
+  if (activeSectionId === REPORT_SECTION_REPEATS) {
+    sectionCard = buildRepeatScheduleCard(repeatScheduleRows, {
       expandedSchedules: state.reportExpandedRepeatSchedules
-    })
-    : buildTimeMapUsageCard(usageRows, {
+    });
+  } else if (activeSectionId === REPORT_SECTION_REMINDERS) {
+    sectionCard = buildReminderScheduleCard(reminderScheduleRows, {
+      expandedSchedules: state.reportExpandedReminderSchedules
+    });
+  } else {
+    sectionCard = buildTimeMapUsageCard(usageRows, {
       uniqueAvailabilityMinutes,
       horizonStart,
       horizonEnd,
       taskSearchQuery: state.reportTimeMapTaskSearch || "",
       taskSearchSuggestions
     });
+  }
   reportList.appendChild(buildReportSectionLayout(activeSectionId, sectionCard));
   restoreReportTimeMapSearchFocus(reportList, searchFocusState);
   if (reportBadge) {

@@ -62,6 +62,7 @@ export const REPORT_REPEAT_DROP_TARGET_OUTLINE = "2px solid rgba(163, 230, 53, 0
 export const REPORT_REPEAT_DROP_TARGET_OUTLINE_OFFSET = "2px";
 export const REPORT_SECTION_TIMEMAPS = "timemaps";
 export const REPORT_SECTION_REPEATS = "repeats";
+export const REPORT_SECTION_REMINDERS = "reminders";
 export const SETTINGS_SECTION_SECTIONS = "sections";
 export const SETTINGS_SECTION_TEMPLATES = "templates";
 export const SETTINGS_SECTION_COLORS = "colors";
@@ -86,6 +87,10 @@ export const REPORT_SECTION_OPTIONS = Object.freeze([
   {
     id: REPORT_SECTION_REPEATS,
     label: "Repeats"
+  },
+  {
+    id: REPORT_SECTION_REMINDERS,
+    label: "Reminders"
   }
 ]);
 export const SETTINGS_SECTION_OPTIONS = Object.freeze([

@@ -127,6 +127,11 @@ elements.set("[data-test-skedpal='nav-report-badge']", new FakeElement("span"));
 installDomStubs(elements);
 
 const { buildRepeatScheduleCard } = await import("../src/ui/report-repeat-card.js");
+const { buildReminderScheduleCard } = await import("../src/ui/report-reminder-card.js");
+const {
+  formatReminderDaysLabel,
+  getReminderScheduleRows
+} = await import("../src/ui/report-reminder-helpers.js");
 const {
   renderReport,
   renderReportIfVisible,
@@ -156,12 +161,14 @@ describe("report render", () => {
     state.expandedTaskDetails = new Set();
     state.reportActiveSection = "timemaps";
     state.reportExpandedRepeatSchedules = new Set();
+    state.reportExpandedReminderSchedules = new Set();
     state.reportTimeMapTaskSearch = "";
   });
 
   afterEach(() => {
     state.reportActiveSection = "timemaps";
     state.reportExpandedRepeatSchedules = new Set();
+    state.reportExpandedReminderSchedules = new Set();
     state.reportTimeMapTaskSearch = "";
   });
 
@@ -176,11 +183,13 @@ describe("report render", () => {
     assert.ok(nav);
     assert.ok(card);
     assert.strictEqual(repeatCard, null);
-    assert.strictEqual(sectionButtons.length, 2);
+    assert.strictEqual(sectionButtons.length, 3);
     assert.strictEqual(sectionButtons[0].dataset.reportSection, "timemaps");
     assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "true");
     assert.strictEqual(sectionButtons[1].dataset.reportSection, "repeats");
     assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[2].dataset.reportSection, "reminders");
+    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
     assert.strictEqual(domRefs.reportBadge.textContent, "");
     assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), true);
   });
@@ -202,6 +211,38 @@ describe("report render", () => {
     assert.ok(repeatCard);
     assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "false");
     assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "true");
+    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
+  });
+
+  it("renders only the reminder report section when reminders is active", () => {
+    state.reportActiveSection = "reminders";
+    renderReport([
+      {
+        id: "task-reminder-1",
+        title: "Pay rent",
+        priority: 4,
+        reminders: [
+          {
+            id: "rem-1",
+            days: 3,
+            remindAt: "2026-01-08T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: ""
+          }
+        ]
+      }
+    ]);
+    const timemapCard = findByTestAttr(domRefs.reportList, "report-timemap-card");
+    const repeatCard = findByTestAttr(domRefs.reportList, "report-repeat-card");
+    const reminderCard = findByTestAttr(domRefs.reportList, "report-reminder-card");
+    const sectionButtons = findAllByTestAttr(domRefs.reportList, "report-section-button");
+    assert.strictEqual(timemapCard, null);
+    assert.strictEqual(repeatCard, null);
+    assert.ok(reminderCard);
+    assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "true");
   });
 
   it("renders only when the report view is active", () => {
@@ -471,6 +512,441 @@ describe("report render", () => {
     const empty = findByTestAttr(card, "report-repeat-empty");
     assert.ok(empty);
     assert.strictEqual(empty.textContent, "No repeating tasks.");
+  });
+
+  it("renders reminder groups with their tasks", () => {
+    state.reportActiveSection = "reminders";
+    renderReport([
+      {
+        id: "reminder-1",
+        title: "Pay rent",
+        priority: 5,
+        reminders: [
+          {
+            id: "rem-1",
+            days: 3,
+            remindAt: "2026-01-08T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: ""
+          }
+        ]
+      },
+      {
+        id: "reminder-2",
+        title: "Refill meds",
+        priority: 3,
+        reminders: [
+          {
+            id: "rem-2",
+            days: 1,
+            remindAt: "2026-01-06T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: ""
+          }
+        ]
+      },
+      {
+        id: "reminder-3",
+        title: "Change AC filter",
+        priority: 2,
+        reminders: [
+          {
+            id: "rem-3",
+            days: 7,
+            remindAt: "2026-01-12T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "repeat",
+            repeatMode: "last-reminded"
+          }
+        ]
+      },
+      {
+        id: "reminder-4",
+        title: "File receipts",
+        priority: 4,
+        reminders: [
+          {
+            id: "rem-4",
+            days: 14,
+            remindAt: "2026-01-19T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "repeat",
+            repeatMode: "last-reminded"
+          }
+        ]
+      },
+      {
+        id: "reminder-5",
+        title: "Book dentist",
+        priority: 1,
+        reminders: [
+          {
+            id: "rem-5",
+            days: 2,
+            remindAt: "2026-01-07T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: ""
+          }
+        ]
+      },
+      {
+        id: "reminder-6",
+        title: "Renew passport",
+        priority: 2,
+        reminders: [
+          {
+            id: "rem-6",
+            days: 5,
+            remindAt: "2026-01-10T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: ""
+          }
+        ]
+      },
+      {
+        id: "reminder-7",
+        title: "Water plants",
+        priority: 2,
+        reminders: [
+          {
+            id: "rem-7",
+            days: 30,
+            remindAt: "2026-02-04T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: "",
+            dismissedAt: "2026-01-05T12:30:00.000Z"
+          }
+        ]
+      }
+    ]);
+    const reminderCard = findByTestAttr(domRefs.reportList, "report-reminder-card");
+    const schedulerLabels = findAllByTestAttr(domRefs.reportList, "report-reminder-scheduler");
+    const counts = findAllByTestAttr(domRefs.reportList, "report-reminder-count");
+    const previews = findAllByTestAttr(domRefs.reportList, "report-reminder-preview");
+    const previewLabels = findAllByTestAttr(previews[0], "report-reminder-task-label");
+    const previewChips = findAllByTestAttr(previews[0], "report-reminder-task");
+    const moreToggle = findByTestAttr(domRefs.reportList, "report-reminder-more-toggle");
+    const moreList = findByTestAttr(domRefs.reportList, "report-reminder-more-list");
+    const moreGroupLabels = findAllByTestAttr(domRefs.reportList, "report-reminder-more-group-label");
+    assert.ok(reminderCard);
+    assert.deepStrictEqual(
+      schedulerLabels.map((item) => item.textContent),
+      ["One-time reminders", "Repeating reminders"]
+    );
+    assert.deepStrictEqual(counts.map((item) => item.textContent), ["4 reminders", "2 reminders"]);
+    assert.deepStrictEqual(
+      previewLabels.map((item) => item.textContent),
+      ["Refill meds", "Book dentist", "Pay rent"]
+    );
+    assert.deepStrictEqual(
+      previewChips.map((chip) => chip.dataset.reminderTaskId),
+      ["reminder-2", "reminder-5", "reminder-1"]
+    );
+    assert.strictEqual(previewChips[0].title, "In 1 day");
+    assert.strictEqual(previewChips[1].title, "In 2 days");
+    assert.strictEqual(previewChips[2].title, "In 3 days");
+    assert.ok(moreToggle);
+    assert.ok(moreList);
+    assert.strictEqual(moreToggle.textContent, "+1 more");
+    assert.deepStrictEqual(
+      moreGroupLabels.map((item) => item.textContent),
+      ["In 1 day", "In 2 days", "In 3 days", "In 5 days"]
+    );
+  });
+
+  it("renders reminder empty state when there are no active reminders", () => {
+    state.reportActiveSection = "reminders";
+    renderReport([
+      {
+        id: "reminder-none",
+        title: "No reminder task",
+        reminders: []
+      }
+    ]);
+    const reminderEmpty = findByTestAttr(domRefs.reportList, "report-reminder-empty");
+    assert.ok(reminderEmpty);
+    assert.strictEqual(reminderEmpty.textContent, "No active reminders.");
+  });
+
+  it("renders reminder card empty state directly", () => {
+    const card = buildReminderScheduleCard([]);
+    const empty = findByTestAttr(card, "report-reminder-empty");
+    assert.ok(empty);
+    assert.strictEqual(empty.textContent, "No active reminders.");
+  });
+
+  it("renders reminder card empty state for missing rows input", () => {
+    const card = buildReminderScheduleCard(null);
+    const empty = findByTestAttr(card, "report-reminder-empty");
+    assert.ok(empty);
+    assert.strictEqual(empty.textContent, "No active reminders.");
+  });
+
+  it("renders reminder chip fallback values", () => {
+    const card = buildReminderScheduleCard([
+      {
+        scheduleLabel: "One-time reminders",
+        taskCount: 4,
+        tasks: [
+          { id: "reminder-a", title: "Alpha", priority: 5, reminderSummary: "In 1 day" },
+          { id: "reminder-b", title: "Beta", priority: 4, reminderSummary: "In 2 days" },
+          { id: "reminder-c", title: "Gamma", priority: 3, reminderSummary: "In 3 days" },
+          { title: "Delta" }
+        ]
+      }
+    ], {
+      expandedSchedules: new Set(["One-time reminders"])
+    });
+    const chips = findAllByTestAttr(card, "report-reminder-task");
+    const labels = findAllByTestAttr(card, "report-reminder-task-label");
+    const deltaIndex = labels.findIndex((item) => item.textContent === "Delta");
+    assert.ok(card);
+    assert.strictEqual(chips[deltaIndex].dataset.reminderTaskId, "");
+    assert.strictEqual(chips[deltaIndex].dataset.priority, "0");
+    assert.strictEqual(chips[deltaIndex].title, "Reminder");
+    assert.strictEqual(chips[deltaIndex].attributes["data-skedpal-tooltip"], "Reminder");
+    assert.ok((chips[deltaIndex].style.backgroundColor || "").includes("--color-green-500-rgb"));
+  });
+
+  it("falls back to an empty reminder schedule label on toggle metadata", () => {
+    const card = buildReminderScheduleCard([
+      {
+        scheduleLabel: "",
+        taskCount: 4,
+        tasks: [
+          { id: "reminder-a", title: "Alpha", priority: 5, reminderSummary: "In 1 day" },
+          { id: "reminder-b", title: "Beta", priority: 4, reminderSummary: "In 2 days" },
+          { id: "reminder-c", title: "Gamma", priority: 3, reminderSummary: "In 3 days" },
+          { id: "reminder-d", title: "Delta", priority: 2, reminderSummary: "In 4 days" }
+        ]
+      }
+    ]);
+    const toggle = findByTestAttr(card, "report-reminder-more-toggle");
+    assert.ok(toggle);
+    assert.strictEqual(toggle.attributes["data-report-reminder-schedule"], "");
+    assert.strictEqual(toggle.dataset.reportReminderSchedule, "");
+  });
+
+  it("keeps reminder groups expanded when the schedule is stored in state", () => {
+    state.reportActiveSection = "reminders";
+    state.reportExpandedReminderSchedules = new Set(["One-time reminders"]);
+    renderReport([
+      {
+        id: "reminder-1",
+        title: "Pay rent",
+        priority: 5,
+        reminders: [
+          {
+            id: "rem-1",
+            days: 3,
+            remindAt: "2026-01-08T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: ""
+          }
+        ]
+      },
+      {
+        id: "reminder-2",
+        title: "Refill meds",
+        priority: 3,
+        reminders: [
+          {
+            id: "rem-2",
+            days: 1,
+            remindAt: "2026-01-06T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: ""
+          }
+        ]
+      },
+      {
+        id: "reminder-5",
+        title: "Book dentist",
+        priority: 1,
+        reminders: [
+          {
+            id: "rem-5",
+            days: 2,
+            remindAt: "2026-01-07T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: ""
+          }
+        ]
+      },
+      {
+        id: "reminder-7",
+        title: "Renew passport",
+        priority: 2,
+        reminders: [
+          {
+            id: "rem-7",
+            days: 5,
+            remindAt: "2026-01-10T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: ""
+          }
+        ]
+      }
+    ]);
+    const moreToggle = findByTestAttr(domRefs.reportList, "report-reminder-more-toggle");
+    const previewList = findByTestAttr(domRefs.reportList, "report-reminder-preview");
+    const moreList = findByTestAttr(domRefs.reportList, "report-reminder-more-list");
+    assert.ok(moreToggle);
+    assert.strictEqual(moreToggle.textContent, "Show less");
+    assert.strictEqual(moreToggle.attributes["aria-expanded"], "true");
+    assert.strictEqual(previewList.classList.contains("hidden"), true);
+    assert.strictEqual(moreList.classList.contains("hidden"), false);
+  });
+
+  it("builds reminder schedule rows from active reminders only", () => {
+    const rows = getReminderScheduleRows([
+      {
+        id: "task-a",
+        title: "Alpha",
+        priority: 4,
+        reminders: [
+          {
+            id: "ra",
+            days: 2,
+            remindAt: "2026-01-07T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: ""
+          },
+          {
+            id: "rb",
+            days: 7,
+            remindAt: "2026-01-12T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "repeat",
+            repeatMode: "last-reminded"
+          }
+        ]
+      },
+      {
+        id: "task-b",
+        title: "Beta",
+        priority: 2,
+        completed: true,
+        reminders: [
+          {
+            id: "rc",
+            days: 1,
+            remindAt: "2026-01-06T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: ""
+          }
+        ]
+      }
+    ]);
+    assert.deepStrictEqual(
+      rows.map((row) => row.scheduleLabel),
+      ["One-time reminders", "Repeating reminders"]
+    );
+    assert.deepStrictEqual(
+      rows[0].tasks.map((task) => task.reminderSummary),
+      ["In 2 days"]
+    );
+    assert.deepStrictEqual(
+      rows[1].tasks.map((task) => task.reminderSummary),
+      ["Every 7 days, from last reminded day"]
+    );
+  });
+
+  it("sorts reminder rows by title when timing, days, and priority match", () => {
+    const rows = getReminderScheduleRows([
+      {
+        id: "task-b",
+        title: "Beta",
+        priority: 4,
+        reminders: [
+          {
+            id: "rb",
+            days: 2,
+            remindAt: "2026-01-07T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: ""
+          }
+        ]
+      },
+      {
+        id: "task-a",
+        title: "Alpha",
+        priority: 4,
+        reminders: [
+          {
+            id: "ra",
+            days: 2,
+            remindAt: "2026-01-07T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: ""
+          }
+        ]
+      }
+    ]);
+    assert.deepStrictEqual(
+      rows[0].tasks.map((task) => task.title),
+      ["Alpha", "Beta"]
+    );
+  });
+
+  it("uses fallback reminder task fields and skips subtasks", () => {
+    const rows = getReminderScheduleRows([
+      {
+        id: "",
+        title: "",
+        reminders: [
+          {
+            id: "fallback-reminder",
+            days: 1,
+            remindAt: "2026-01-06T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: ""
+          }
+        ]
+      },
+      {
+        id: "subtask-reminder",
+        title: "Child reminder",
+        subtaskParentId: "parent-task",
+        reminders: [
+          {
+            id: "subtask-reminder-entry",
+            days: 2,
+            remindAt: "2026-01-07T12:00:00.000Z",
+            createdAt: "2026-01-05T12:00:00.000Z",
+            cadence: "once",
+            repeatMode: ""
+          }
+        ]
+      }
+    ]);
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].tasks.length, 1);
+    assert.strictEqual(rows[0].tasks[0].id, "");
+    assert.strictEqual(rows[0].tasks[0].title, "Untitled task");
+    assert.strictEqual(rows[0].tasks[0].priority, 0);
+  });
+
+  it("formats reminder summaries across fallback, minute, hour, day, and repeat labels", () => {
+    assert.strictEqual(formatReminderDaysLabel(0, "In"), "Soon");
+    assert.strictEqual(formatReminderDaysLabel(0, "Every"), "Repeats soon");
+    assert.strictEqual(formatReminderDaysLabel(1 / 48, "In"), "In 30 minutes");
+    assert.strictEqual(formatReminderDaysLabel(0.5, "Every"), "Every 12 hours");
+    assert.strictEqual(formatReminderDaysLabel(2, "In"), "In 2 days");
   });
 
   it("renders the repeat card empty state for missing rows input", () => {

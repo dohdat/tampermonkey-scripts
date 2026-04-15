@@ -64,6 +64,8 @@ import {
 } from "./tasks/task-bulk-edit-actions.js";
 import {
   clearReportRepeatDragState,
+  handleReportReminderMoreToggleClick,
+  handleReportReminderTaskClick,
   handleReportRepeatTaskDragEnd,
   handleReportRepeatTaskDragLeave,
   handleReportRepeatTaskDragOver,
@@ -257,6 +259,8 @@ async function handleReportListClickEvent(event) {
   if (handleReportDelayClick(event)) {return;}
   if (handleReportTimeMapMoreToggleClick(event)) {return;}
   if (handleReportTimeMapTaskClick(event)) {return;}
+  if (handleReportReminderMoreToggleClick(event)) {return;}
+  if (handleReportReminderTaskClick(event)) {return;}
   if (handleReportRepeatMoreToggleClick(event)) {return;}
   if (handleReportRepeatTaskClick(event)) {return;}
   if (handleTaskTitleClick(event)) {return;}

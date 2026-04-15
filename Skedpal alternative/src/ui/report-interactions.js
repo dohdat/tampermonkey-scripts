@@ -104,6 +104,14 @@ export function handleReportRepeatTaskClick(event) {
   );
 }
 
+export function handleReportReminderTaskClick(event) {
+  const btn = event.target.closest?.("[data-report-reminder-task]");
+  if (!btn) {return false;}
+  return focusTaskFromReport(
+    btn.dataset.reminderTaskId || btn.getAttribute("data-report-reminder-task") || ""
+  );
+}
+
 export function handleReportRepeatMoreToggleClick(event) {
   const btn = event.target.closest?.("[data-report-repeat-more-toggle]");
   if (!btn) {return false;}
@@ -125,6 +133,32 @@ export function handleReportRepeatMoreToggleClick(event) {
       state.reportExpandedRepeatSchedules.add(scheduleLabel);
     } else {
       state.reportExpandedRepeatSchedules.delete(scheduleLabel);
+    }
+  }
+  return true;
+}
+
+export function handleReportReminderMoreToggleClick(event) {
+  const btn = event.target.closest?.("[data-report-reminder-more-toggle]");
+  if (!btn) {return false;}
+  const wrap = btn.closest?.('[data-test-skedpal="report-reminder-more"]');
+  const tasksWrap = wrap?.closest?.('[data-test-skedpal="report-reminder-tasks"]');
+  const previewList = tasksWrap?.querySelector?.('[data-test-skedpal="report-reminder-preview"]');
+  const moreList = wrap?.querySelector?.('[data-test-skedpal="report-reminder-more-list"]');
+  if (!moreList) {return true;}
+  const hiddenCount = Number(btn.dataset.hiddenCount) || 0;
+  const scheduleLabel = btn.dataset.reportReminderSchedule || "";
+  const isExpanded = btn.getAttribute("aria-expanded") === "true";
+  const nextExpanded = !isExpanded;
+  btn.setAttribute("aria-expanded", nextExpanded ? "true" : "false");
+  btn.textContent = nextExpanded ? "Show less" : `+${hiddenCount} more`;
+  previewList?.classList.toggle("hidden", nextExpanded);
+  moreList.classList.toggle("hidden", !nextExpanded);
+  if (scheduleLabel) {
+    if (nextExpanded) {
+      state.reportExpandedReminderSchedules.add(scheduleLabel);
+    } else {
+      state.reportExpandedReminderSchedules.delete(scheduleLabel);
     }
   }
   return true;

@@ -62,6 +62,12 @@ import {
   runBulkEditDuplicateAction,
   runBulkEditReminderAction
 } from "./tasks/task-bulk-edit-actions.js";
+import {
+  handleReportRepeatMoreToggleClick,
+  handleReportRepeatTaskClick,
+  handleReportTimeMapMoreToggleClick,
+  handleReportTimeMapTaskClick
+} from "./report-interactions.js";
 
 const {
   taskToggle,
@@ -244,6 +250,8 @@ async function handleReportListClickEvent(event) {
   if (handleReportDelayClick(event)) {return;}
   if (handleReportTimeMapMoreToggleClick(event)) {return;}
   if (handleReportTimeMapTaskClick(event)) {return;}
+  if (handleReportRepeatMoreToggleClick(event)) {return;}
+  if (handleReportRepeatTaskClick(event)) {return;}
   if (handleTaskTitleClick(event)) {return;}
   await handleTaskListClick(event, { switchView: false });
 }
@@ -259,37 +267,6 @@ function handleReportListDoubleClickEvent(event) {
     sectionId: card.dataset.sectionId || "",
     subsectionId: card.dataset.subsectionId || ""
   });
-}
-
-function handleReportTimeMapTaskClick(event) {
-  const btn = event.target.closest?.("[data-report-timemap-task]");
-  if (!btn) {return false;}
-  const taskId = btn.dataset.reportTimemapTask || "";
-  if (!taskId) {return true;}
-  const task = state.tasksCache.find((entry) => entry.id === taskId);
-  if (!task) {return true;}
-  setZoomFilter({
-    type: "task",
-    taskId,
-    sectionId: task.section || "",
-    subsectionId: task.subsection || ""
-  });
-  return true;
-}
-
-function handleReportTimeMapMoreToggleClick(event) {
-  const btn = event.target.closest?.("[data-report-timemap-more-toggle]");
-  if (!btn) {return false;}
-  const wrap = btn.closest?.('[data-test-skedpal="report-timemap-assigned-more"]');
-  const moreList = wrap?.querySelector?.('[data-test-skedpal="report-timemap-assigned-more-list"]');
-  if (!moreList) {return true;}
-  const hiddenCount = Number(btn.dataset.hiddenCount) || 0;
-  const isExpanded = btn.getAttribute("aria-expanded") === "true";
-  const nextExpanded = !isExpanded;
-  btn.setAttribute("aria-expanded", nextExpanded ? "true" : "false");
-  btn.textContent = nextExpanded ? "Show less" : `+${hiddenCount} more`;
-  moreList.classList.toggle("hidden", !nextExpanded);
-  return true;
 }
 
 function handleReportTimeMapSearchInputEvent(event) {

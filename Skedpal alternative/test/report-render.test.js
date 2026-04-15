@@ -154,7 +154,9 @@ describe("report render", () => {
   it("renders the timemap report card and keeps the badge hidden", () => {
     renderReport([]);
     const card = findByTestAttr(domRefs.reportList, "report-timemap-card");
+    const repeatCard = findByTestAttr(domRefs.reportList, "report-repeat-card");
     assert.ok(card);
+    assert.ok(repeatCard);
     assert.strictEqual(domRefs.reportBadge.textContent, "");
     assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), true);
   });
@@ -186,10 +188,92 @@ describe("report render", () => {
     renderReport([task]);
     const row = findByTestAttr(domRefs.reportList, "report-missed-row");
     const card = findByTestAttr(domRefs.reportList, "report-timemap-card");
+    const repeatCard = findByTestAttr(domRefs.reportList, "report-repeat-card");
     assert.strictEqual(row, null);
     assert.ok(card);
+    assert.ok(repeatCard);
     assert.strictEqual(domRefs.reportBadge.textContent, "");
     assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), true);
+  });
+
+  it("renders repeat schedule groups with their tasks", () => {
+    renderReport([
+      {
+        id: "repeat-1",
+        title: "Daily planning",
+        priority: 2,
+        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" }
+      },
+      {
+        id: "repeat-2",
+        title: "Inbox review",
+        priority: 5,
+        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" }
+      },
+      {
+        id: "repeat-4",
+        title: "Hydrate",
+        priority: 4,
+        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" }
+      },
+      {
+        id: "repeat-5",
+        title: "Journal",
+        priority: 1,
+        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" }
+      },
+      {
+        id: "repeat-3",
+        title: "Weekly cleanup",
+        priority: 3,
+        repeat: { type: "custom", unit: "week", interval: 1, weeklyDays: [1, 5] }
+      }
+    ]);
+    const repeatCard = findByTestAttr(domRefs.reportList, "report-repeat-card");
+    const schedulerLabels = findAllByTestAttr(domRefs.reportList, "report-repeat-scheduler");
+    const counts = findAllByTestAttr(domRefs.reportList, "report-repeat-count");
+    const taskChips = findAllByTestAttr(domRefs.reportList, "report-repeat-task");
+    const taskLabels = findAllByTestAttr(domRefs.reportList, "report-repeat-task-label");
+    const more = findByTestAttr(domRefs.reportList, "report-repeat-more");
+    const moreToggle = findByTestAttr(domRefs.reportList, "report-repeat-more-toggle");
+    const moreList = findByTestAttr(domRefs.reportList, "report-repeat-more-list");
+    assert.ok(repeatCard);
+    assert.strictEqual(schedulerLabels.length, 2);
+    assert.strictEqual(schedulerLabels[0].textContent, "From last completed day");
+    assert.strictEqual(counts[0].textContent, "4 tasks");
+    assert.strictEqual(counts[1].textContent, "1 task");
+    assert.strictEqual(schedulerLabels[1].textContent, "Weekly");
+    assert.deepStrictEqual(
+      taskLabels.map((chip) => chip.textContent),
+      ["Inbox review", "Hydrate", "Daily planning", "Journal", "Weekly cleanup"]
+    );
+    assert.deepStrictEqual(
+      taskChips.map((chip) => chip.dataset.repeatTaskId),
+      ["repeat-2", "repeat-4", "repeat-1", "repeat-5", "repeat-3"]
+    );
+    assert.strictEqual(
+      taskChips[0].attributes["data-skedpal-tooltip"],
+      "Every 1 day, from last completed day"
+    );
+    assert.ok(more);
+    assert.ok(moreToggle);
+    assert.ok(moreList);
+    assert.strictEqual(moreToggle.textContent, "+1 more");
+    assert.ok((moreList.className || "").includes("hidden"));
+  });
+
+  it("renders a repeat empty state when there are no repeating tasks", () => {
+    renderReport([
+      {
+        id: "single-task",
+        title: "One-off",
+        scheduleStatus: "scheduled",
+        repeat: { type: "none" }
+      }
+    ]);
+    const repeatEmpty = findByTestAttr(domRefs.reportList, "report-repeat-empty");
+    assert.ok(repeatEmpty);
+    assert.strictEqual(repeatEmpty.textContent, "No repeating tasks.");
   });
 
   it("renders timemap usage rows when data is available", () => {

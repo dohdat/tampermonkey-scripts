@@ -5,6 +5,7 @@ import {
   MS_PER_MINUTE,
   ONE_HUNDRED,
   PERCENT_LABEL_CAP,
+  REPORT_REPEAT_TASK_PREVIEW_COUNT,
   TEN,
   TWO,
   TASK_REPEAT_NONE,
@@ -40,6 +41,7 @@ import {
   buildSequentialSingleNextChildMap,
   isSequentialSingleBlocked
 } from "./report-sequential.js";
+import { buildRepeatSummary } from "./repeat-summary.js";
 export { getUniqueAvailabilityMinutes };
 
 function buildReportHorizonRange(settings) {
@@ -158,6 +160,19 @@ function getTaskSection(task) { return task.section || ""; }
 function getTaskSubsection(task) { return task.subsection || ""; }
 function getTaskTimeMapIds(task) { return Array.isArray(task.timeMapIds) ? task.timeMapIds : []; }
 
+function getRepeatTypeLabel(repeat) {
+  if (!repeat || repeat.type === TASK_REPEAT_NONE) {return "";}
+  const unit = repeat.unit || "week";
+  if (unit === "day" && repeat.dayMode === "completion") {
+    return "From last completed day";
+  }
+  if (unit === "day") {return "Daily";}
+  if (unit === "week") {return "Weekly";}
+  if (unit === "month") {return "Monthly";}
+  if (unit === "year") {return "Yearly";}
+  return "Custom repeat";
+}
+
 function buildTaskReportMetrics(task, now, settings) {
   const isRepeating = Boolean(task?.repeat && task.repeat.type !== TASK_REPEAT_NONE);
   if (!isRepeating) {
@@ -274,6 +289,53 @@ export function getMissedTaskRows(
       };
     })
     .sort(compareMissedTaskRows);
+}
+
+function compareRepeatScheduleTasks(a, b) {
+  const priorityDiff = (Number(b?.priority) || 0) - (Number(a?.priority) || 0);
+  if (priorityDiff) {return priorityDiff;}
+  return getTaskTitle(a).localeCompare(getTaskTitle(b));
+}
+
+function compareRepeatScheduleRows(a, b) {
+  if (b.taskCount !== a.taskCount) {return b.taskCount - a.taskCount;}
+  return a.scheduleLabel.localeCompare(b.scheduleLabel);
+}
+
+function shouldIncludeRepeatScheduleTask(task) {
+  if (!task) {return false;}
+  if (task.completed) {return false;}
+  if (!task.repeat || task.repeat.type === TASK_REPEAT_NONE) {return false;}
+  return true;
+}
+
+export function getRepeatScheduleRows(tasks = []) {
+  const rowsBySchedule = new Map();
+  (tasks || []).forEach((task) => {
+    if (!shouldIncludeRepeatScheduleTask(task)) {return;}
+    const scheduleLabel = getRepeatTypeLabel(task.repeat);
+    if (!rowsBySchedule.has(scheduleLabel)) {
+      rowsBySchedule.set(scheduleLabel, {
+        scheduleLabel,
+        taskCount: 0,
+        tasks: []
+      });
+    }
+    const row = rowsBySchedule.get(scheduleLabel);
+    row.tasks.push({
+      id: task.id || "",
+      title: getTaskTitle(task),
+      priority: Number(task.priority) || 0,
+      repeatSummary: buildRepeatSummary(task.repeat, [])
+    });
+    row.taskCount += 1;
+  });
+  return Array.from(rowsBySchedule.values())
+    .map((row) => ({
+      ...row,
+      tasks: row.tasks.sort(compareRepeatScheduleTasks)
+    }))
+    .sort(compareRepeatScheduleRows);
 }
 
 function formatMinutesSummary(scheduledMinutes, capacityMinutes) {
@@ -405,6 +467,119 @@ function buildTimeMapUsageCard(rows, options = {}) {
   return card;
 }
 
+function buildRepeatScheduleRow(row) {
+  const item = document.createElement("div");
+  item.className = "rounded-xl border-slate-800 bg-slate-950/50 p-3";
+  item.setAttribute("data-test-skedpal", "report-repeat-row");
+
+  const header = document.createElement("div");
+  header.className = "flex flex-wrap items-center justify-between gap-2";
+  header.setAttribute("data-test-skedpal", "report-repeat-row-header");
+
+  const scheduler = document.createElement("div");
+  scheduler.className = "text-sm font-semibold text-slate-100";
+  scheduler.setAttribute("data-test-skedpal", "report-repeat-scheduler");
+  scheduler.textContent = row.scheduleLabel;
+
+  const count = document.createElement("div");
+  count.className = "text-xs text-slate-400";
+  count.setAttribute("data-test-skedpal", "report-repeat-count");
+  count.textContent = `${row.taskCount} task${row.taskCount === 1 ? "" : "s"}`;
+
+  const buildRepeatTaskButton = (task) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className =
+      "inline-flex max-w-full items-center rounded bg-slate-950/60 px-2 py-1 text-xs text-slate-100 transition-colors hover:border-lime-400/70 hover:bg-slate-900/80";
+    btn.setAttribute("data-test-skedpal", "report-repeat-task");
+    btn.setAttribute("data-report-repeat-task", task.id || "");
+    btn.setAttribute("data-skedpal-tooltip", task.repeatSummary || "Repeat schedule");
+    btn.dataset.repeatTaskId = task.id || "";
+    btn.setAttribute("aria-label", `Open task in Tasks view: ${task.title}`);
+    const label = document.createElement("span");
+    label.className = "truncate";
+    label.setAttribute("data-test-skedpal", "report-repeat-task-label");
+    label.textContent = task.title;
+    btn.appendChild(label);
+    return btn;
+  };
+
+  const tasks = document.createElement("div");
+  tasks.className = "mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-300";
+  tasks.setAttribute("data-test-skedpal", "report-repeat-tasks");
+  const previewTasks = row.tasks.slice(0, REPORT_REPEAT_TASK_PREVIEW_COUNT);
+  const hiddenTasks = row.tasks.slice(REPORT_REPEAT_TASK_PREVIEW_COUNT);
+  previewTasks.forEach((task) => {
+    tasks.appendChild(buildRepeatTaskButton(task));
+  });
+  if (hiddenTasks.length) {
+    const moreWrap = document.createElement("div");
+    moreWrap.className = "inline-block";
+    moreWrap.setAttribute("data-test-skedpal", "report-repeat-more");
+    const toggleBtn = document.createElement("button");
+    toggleBtn.type = "button";
+    toggleBtn.className =
+      "rounded border-slate-700 bg-slate-900/50 px-1.5 py-0.5 text-xs text-slate-300 hover:border-lime-400/70";
+    toggleBtn.setAttribute("data-test-skedpal", "report-repeat-more-toggle");
+    toggleBtn.setAttribute("data-report-repeat-more-toggle", "true");
+    toggleBtn.setAttribute("aria-expanded", "false");
+    toggleBtn.dataset.hiddenCount = String(hiddenTasks.length);
+    toggleBtn.textContent = `+${hiddenTasks.length} more`;
+    const moreList = document.createElement("div");
+    moreList.className = "mt-2 hidden flex flex-wrap items-center gap-2";
+    moreList.setAttribute("data-test-skedpal", "report-repeat-more-list");
+    hiddenTasks.forEach((task) => {
+      moreList.appendChild(buildRepeatTaskButton(task));
+    });
+    moreWrap.appendChild(toggleBtn);
+    moreWrap.appendChild(moreList);
+    tasks.appendChild(moreWrap);
+  }
+
+  header.appendChild(scheduler);
+  header.appendChild(count);
+  item.appendChild(header);
+  item.appendChild(tasks);
+  return item;
+}
+
+function buildRepeatScheduleCard(rows) {
+  const card = document.createElement("div");
+  card.className = "rounded-2xl border-slate-800 bg-slate-900/70 p-4 shadow";
+  card.setAttribute("data-test-skedpal", "report-repeat-card");
+
+  const header = document.createElement("div");
+  header.className = "text-base font-semibold text-slate-100";
+  header.setAttribute("data-test-skedpal", "report-repeat-title");
+  header.textContent = "Repeat schedules";
+
+  const subtitle = document.createElement("div");
+  subtitle.className = "mt-1 text-xs text-slate-400";
+  subtitle.setAttribute("data-test-skedpal", "report-repeat-subtitle");
+  subtitle.textContent = "Grouped by repeat type so similar schedulers stay together.";
+
+  card.appendChild(header);
+  card.appendChild(subtitle);
+
+  if (!(rows || []).length) {
+    const empty = document.createElement("div");
+    empty.className = "mt-3 text-sm text-slate-400";
+    empty.setAttribute("data-test-skedpal", "report-repeat-empty");
+    empty.textContent = "No repeating tasks.";
+    card.appendChild(empty);
+    return card;
+  }
+
+  const list = document.createElement("div");
+  list.className = "mt-3 grid gap-2";
+  list.setAttribute("data-test-skedpal", "report-repeat-list");
+  rows.forEach((row) => {
+    list.appendChild(buildRepeatScheduleRow(row));
+  });
+  card.appendChild(list);
+  return card;
+}
+
 export function renderReport(tasks = state.tasksCache) {
   const { reportList, reportBadge } = domRefs;
   if (!reportList) {return;}
@@ -427,6 +602,7 @@ export function renderReport(tasks = state.tasksCache) {
     horizonStart,
     horizonEnd
   );
+  const repeatScheduleRows = getRepeatScheduleRows(tasks);
   reportList.appendChild(
     buildTimeMapUsageCard(usageRows, {
       uniqueAvailabilityMinutes,
@@ -436,6 +612,7 @@ export function renderReport(tasks = state.tasksCache) {
       taskSearchSuggestions
     })
   );
+  reportList.appendChild(buildRepeatScheduleCard(repeatScheduleRows));
   restoreReportTimeMapSearchFocus(reportList, searchFocusState);
   if (reportBadge) {
     reportBadge.textContent = "";

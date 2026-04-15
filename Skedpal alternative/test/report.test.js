@@ -2,6 +2,7 @@ import assert from "assert";
 import { describe, it } from "mocha";
 import {
   getMissedTaskRows,
+  getRepeatScheduleRows,
   getTimeMapUsageRows,
   getUniqueAvailabilityMinutes
 } from "../src/ui/report.js";
@@ -439,6 +440,53 @@ describe("report", () => {
     const rows = getMissedTaskRows(tasks, settings, now);
 
     assert.strictEqual(rows.length, 0);
+  });
+
+  it("groups active repeating tasks by repeat schedule summary", () => {
+    const rows = getRepeatScheduleRows([
+      {
+        id: "repeat-a",
+        title: "Morning walk",
+        priority: 1,
+        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" }
+      },
+      {
+        id: "repeat-b",
+        title: "Stretch",
+        priority: 4,
+        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" }
+      },
+      {
+        id: "repeat-c",
+        title: "Review budget",
+        priority: 2,
+        repeat: { type: "custom", unit: "week", interval: 1, weeklyDays: [1, 3] }
+      },
+      {
+        id: "done-repeat",
+        title: "Archived repeat",
+        completed: true,
+        repeat: { type: "custom", unit: "week", interval: 1, weeklyDays: [5] }
+      },
+      {
+        id: "one-off",
+        title: "One-off task",
+        repeat: { type: "none" }
+      }
+    ]);
+
+    assert.strictEqual(rows.length, 2);
+    assert.strictEqual(rows[0].scheduleLabel, "From last completed day");
+    assert.strictEqual(rows[0].taskCount, 2);
+    assert.deepStrictEqual(
+      rows[0].tasks.map((task) => task.title),
+      ["Stretch", "Morning walk"]
+    );
+    assert.strictEqual(rows[1].scheduleLabel, "Weekly");
+    assert.deepStrictEqual(
+      rows[1].tasks.map((task) => task.id),
+      ["repeat-c"]
+    );
   });
 
   it("builds timemap usage rows from scheduled instances", () => {

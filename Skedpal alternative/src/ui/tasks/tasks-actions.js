@@ -81,7 +81,6 @@ import {
 } from "./task-form-ui.js";
 import { closeRepeatCompleteModal } from "./repeat-complete.js";
 import { setRescheduleButtonsLoading } from "./reschedule-ui.js";
-import { requestBackgroundReschedule } from "../background-reschedule.js";
 import { cancelQueuedTasksUpdatedRefresh, queueTasksUpdatedRefresh } from "./tasks-updated-refresh.js";
 import { handleRepeatOccurrenceCompleteAction, handleRepeatOccurrenceRemoveAction } from "./repeat-occurrence-actions.js";
 import { renderTimeMapsAndTasks } from "./task-view-refresh.js";
@@ -128,7 +127,6 @@ export async function handleRepeatOccurrenceComplete(taskId, occurrenceIso) {
     occurrenceIso,
     tasksCache: state.tasksCache,
     saveTask,
-    requestBackgroundReschedule,
     loadTasks,
     closeRepeatCompleteModal,
     showUndoBanner
@@ -141,7 +139,6 @@ export async function handleRepeatOccurrenceRemove(taskId, occurrenceIso) {
     occurrenceIso,
     tasksCache: state.tasksCache,
     saveTask,
-    requestBackgroundReschedule,
     loadTasks,
     showUndoBanner
   });

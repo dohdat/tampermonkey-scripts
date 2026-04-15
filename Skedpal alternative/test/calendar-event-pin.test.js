@@ -14,6 +14,34 @@ function buildTimeMap(id, day, startTime, endTime) {
   };
 }
 
+function buildScheduledTask({
+  id,
+  title,
+  priority = 3,
+  timeMapIds = ["tm-1"],
+  start,
+  end,
+  occurrenceId,
+  pinned = false
+}) {
+  return {
+    id,
+    title,
+    priority,
+    timeMapIds,
+    scheduleStatus: "scheduled",
+    scheduledInstances: [
+      {
+        start: start.toISOString(),
+        end: end.toISOString(),
+        timeMapId: timeMapIds[0],
+        occurrenceId,
+        pinned
+      }
+    ]
+  };
+}
+
 describe("calendar event pin", () => {
   it("prefers the current event time on the selected date when the slot is free", () => {
     const task = {
@@ -103,6 +131,114 @@ describe("calendar event pin", () => {
     assert.strictEqual(placement.end.getHours(), 10);
   });
 
+  it("ignores external busy blocks created by SkedPal calendar sync", () => {
+    const task = {
+      id: "task-1",
+      title: "Prep",
+      timeMapIds: ["tm-1"],
+      scheduledInstances: [
+        {
+          start: new Date(2026, 0, 5, 10, 0, 0, 0).toISOString(),
+          end: new Date(2026, 0, 5, 11, 0, 0, 0).toISOString(),
+          timeMapId: "tm-1",
+          occurrenceId: "occ-1",
+          pinned: false
+        }
+      ]
+    };
+    const eventMeta = {
+      taskId: "task-1",
+      occurrenceId: "occ-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 5, 10, 0, 0, 0),
+      end: new Date(2026, 0, 5, 11, 0, 0, 0)
+    };
+    const selectedDate = new Date(2026, 0, 12, 0, 0, 0, 0);
+    const externalEvents = [
+      {
+        id: "evt-sync-1",
+        calendarId: "cal-1",
+        start: new Date(2026, 0, 12, 10, 0, 0, 0),
+        end: new Date(2026, 0, 12, 11, 0, 0, 0),
+        extendedProperties: {
+          private: {
+            skedpalSource: "personal-skedpal",
+            skedpalInstanceId: "task-1:occ-1"
+          }
+        }
+      }
+    ];
+
+    const placement = findBestPinnedPlacement({
+      task,
+      eventMeta,
+      selectedDate,
+      timeMaps: [buildTimeMap("tm-1", 1, "09:00", "12:00")],
+      tasks: [task],
+      externalEvents,
+      now: new Date(2026, 0, 10, 9, 0, 0, 0)
+    });
+
+    assert.ok(placement);
+    assert.strictEqual(placement.start.getHours(), 10);
+    assert.strictEqual(placement.end.getHours(), 11);
+  });
+
+  it("ignores all-day and transparent external events when pinning", () => {
+    const task = {
+      id: "task-1",
+      title: "Prep",
+      timeMapIds: ["tm-1"],
+      scheduledInstances: [
+        {
+          start: new Date(2026, 0, 5, 10, 0, 0, 0).toISOString(),
+          end: new Date(2026, 0, 5, 11, 0, 0, 0).toISOString(),
+          timeMapId: "tm-1",
+          occurrenceId: "occ-1",
+          pinned: false
+        }
+      ]
+    };
+    const eventMeta = {
+      taskId: "task-1",
+      occurrenceId: "occ-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 5, 10, 0, 0, 0),
+      end: new Date(2026, 0, 5, 11, 0, 0, 0)
+    };
+    const selectedDate = new Date(2026, 0, 12, 0, 0, 0, 0);
+    const externalEvents = [
+      {
+        id: "all-day",
+        calendarId: "cal-1",
+        allDay: true,
+        start: new Date(2026, 0, 12, 0, 0, 0, 0),
+        end: new Date(2026, 0, 13, 0, 0, 0, 0)
+      },
+      {
+        id: "transparent",
+        calendarId: "cal-1",
+        isBlocking: false,
+        start: new Date(2026, 0, 12, 10, 0, 0, 0),
+        end: new Date(2026, 0, 12, 11, 0, 0, 0)
+      }
+    ];
+
+    const placement = findBestPinnedPlacement({
+      task,
+      eventMeta,
+      selectedDate,
+      timeMaps: [buildTimeMap("tm-1", 1, "09:00", "12:00")],
+      tasks: [task],
+      externalEvents,
+      now: new Date(2026, 0, 10, 9, 0, 0, 0)
+    });
+
+    assert.ok(placement);
+    assert.strictEqual(placement.start.getHours(), 10);
+    assert.strictEqual(placement.end.getHours(), 11);
+  });
+
   it("ignores unpinned task events because the scheduler can move them later", () => {
     const task = {
       id: "task-1",
@@ -153,6 +289,118 @@ describe("calendar event pin", () => {
     assert.ok(placement);
     assert.strictEqual(placement.start.getHours(), 10);
     assert.strictEqual(placement.end.getHours(), 11);
+  });
+
+  it("finds the best remaining slot for a backup-like same-priority evening schedule", () => {
+    const timeMapId = "tm-evening";
+    const task = {
+      id: "vacuum-and-mop",
+      title: "Vacuum and mop",
+      priority: 3,
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: [timeMapId],
+      scheduledInstances: [
+        {
+          start: new Date(2026, 3, 16, 18, 0, 0, 0).toISOString(),
+          end: new Date(2026, 3, 16, 18, 30, 0, 0).toISOString(),
+          timeMapId,
+          occurrenceId: "vacuum-and-mop-2026-04-16",
+          pinned: false
+        }
+      ]
+    };
+    const eventMeta = {
+      taskId: task.id,
+      occurrenceId: "vacuum-and-mop-2026-04-16",
+      timeMapId,
+      start: new Date(2026, 3, 16, 18, 0, 0, 0),
+      end: new Date(2026, 3, 16, 18, 30, 0, 0)
+    };
+    const tasks = [
+      task,
+      buildScheduledTask({
+        id: "water-change",
+        title: "Water change",
+        start: new Date(2026, 3, 15, 17, 0, 0, 0),
+        end: new Date(2026, 3, 15, 17, 30, 0, 0),
+        occurrenceId: "water-change-2026-04-15",
+        timeMapIds: [timeMapId]
+      }),
+      buildScheduledTask({
+        id: "cut-nails",
+        title: "Cut nails",
+        start: new Date(2026, 3, 15, 17, 30, 0, 0),
+        end: new Date(2026, 3, 15, 18, 0, 0, 0),
+        occurrenceId: "cut-nails-2026-04-15",
+        timeMapIds: [timeMapId]
+      }),
+      buildScheduledTask({
+        id: "clean-cabinet-1",
+        title: "Clean cabinet 1",
+        priority: 2,
+        start: new Date(2026, 3, 15, 18, 30, 0, 0),
+        end: new Date(2026, 3, 15, 19, 0, 0, 0),
+        occurrenceId: "clean-cabinet-1-2026-04-15",
+        timeMapIds: [timeMapId]
+      }),
+      buildScheduledTask({
+        id: "clean-cabinet-2",
+        title: "Clean cabinet 2",
+        start: new Date(2026, 3, 15, 19, 0, 0, 0),
+        end: new Date(2026, 3, 15, 19, 30, 0, 0),
+        occurrenceId: "clean-cabinet-2-2026-04-15",
+        timeMapIds: [timeMapId]
+      }),
+      buildScheduledTask({
+        id: "clean-office-items",
+        title: "Clean office items",
+        start: new Date(2026, 3, 15, 20, 0, 0, 0),
+        end: new Date(2026, 3, 15, 20, 30, 0, 0),
+        occurrenceId: "clean-office-items-2026-04-15",
+        timeMapIds: [timeMapId]
+      }),
+      buildScheduledTask({
+        id: "clean-room",
+        title: "Clean room",
+        start: new Date(2026, 3, 15, 20, 30, 0, 0),
+        end: new Date(2026, 3, 15, 21, 0, 0, 0),
+        occurrenceId: "clean-room-2026-04-15",
+        timeMapIds: [timeMapId]
+      }),
+      buildScheduledTask({
+        id: "amazon-prime",
+        title: "Amazon Prime",
+        start: new Date(2026, 3, 15, 21, 0, 0, 0),
+        end: new Date(2026, 3, 15, 21, 30, 0, 0),
+        occurrenceId: "amazon-prime-2026-04-15",
+        timeMapIds: [timeMapId]
+      }),
+      buildScheduledTask({
+        id: "tool-box",
+        title: "Tool box",
+        start: new Date(2026, 3, 15, 21, 30, 0, 0),
+        end: new Date(2026, 3, 15, 22, 0, 0, 0),
+        occurrenceId: "tool-box-2026-04-15",
+        timeMapIds: [timeMapId]
+      })
+    ];
+
+    const placement = findBestPinnedPlacement({
+      task,
+      eventMeta,
+      selectedDate: new Date(2026, 3, 15, 0, 0, 0, 0),
+      timeMaps: [buildTimeMap(timeMapId, 3, "17:00", "23:00")],
+      tasks,
+      externalEvents: [],
+      now: new Date(2026, 3, 15, 16, 30, 0, 0)
+    });
+
+    assert.ok(placement);
+    assert.strictEqual(placement.start.getHours(), 18);
+    assert.strictEqual(placement.start.getMinutes(), 0);
+    assert.strictEqual(placement.end.getHours(), 18);
+    assert.strictEqual(placement.end.getMinutes(), 30);
   });
 
   it("falls back to the event timemap when the task has no assigned timemap ids", () => {
@@ -502,6 +750,42 @@ describe("calendar event pin", () => {
       tasks: [task],
       externalEvents: [],
       now: new Date(2026, 0, 12, 23, 59, 59, 999)
+    });
+
+    assert.strictEqual(placement, null);
+  });
+
+  it("returns null once less than a full block remains in the selected day's window", () => {
+    const task = {
+      id: "task-evening",
+      title: "Evening task",
+      timeMapIds: ["tm-1"],
+      scheduledInstances: [
+        {
+          start: new Date(2026, 3, 16, 18, 0, 0, 0).toISOString(),
+          end: new Date(2026, 3, 16, 18, 30, 0, 0).toISOString(),
+          timeMapId: "tm-1",
+          occurrenceId: "occ-evening",
+          pinned: false
+        }
+      ]
+    };
+    const eventMeta = {
+      taskId: "task-evening",
+      occurrenceId: "occ-evening",
+      timeMapId: "tm-1",
+      start: new Date(2026, 3, 16, 18, 0, 0, 0),
+      end: new Date(2026, 3, 16, 18, 30, 0, 0)
+    };
+
+    const placement = findBestPinnedPlacement({
+      task,
+      eventMeta,
+      selectedDate: new Date(2026, 3, 15, 0, 0, 0, 0),
+      timeMaps: [buildTimeMap("tm-1", 3, "17:00", "23:00")],
+      tasks: [task],
+      externalEvents: [],
+      now: new Date(2026, 3, 15, 22, 31, 0, 0)
     });
 
     assert.strictEqual(placement, null);

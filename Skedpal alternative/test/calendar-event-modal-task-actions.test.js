@@ -94,6 +94,34 @@ function buildTimeMap(id, day, startTime, endTime) {
   };
 }
 
+function buildScheduledTask({
+  id,
+  title,
+  priority = 3,
+  timeMapId,
+  start,
+  end,
+  occurrenceId,
+  pinned = false
+}) {
+  return {
+    id,
+    title,
+    priority,
+    timeMapIds: timeMapId ? [timeMapId] : [],
+    scheduleStatus: "scheduled",
+    scheduledInstances: [
+      {
+        start: start.toISOString(),
+        end: end.toISOString(),
+        timeMapId: timeMapId || "",
+        occurrenceId,
+        pinned
+      }
+    ]
+  };
+}
+
 describe("calendar event modal task actions", () => {
   let actions = null;
   let dispatchedEvents = null;
@@ -267,6 +295,104 @@ describe("calendar event modal task actions", () => {
     assert.strictEqual(
       result.updated.scheduledInstances[0].start,
       new Date(2026, 3, 11, 10, 0, 0, 0).toISOString()
+    );
+  });
+
+  it("pins a backup-like repeating task into the best remaining slot on today", async () => {
+    const timeMapId = "tm-evening";
+    const task = {
+      id: "vacuum-and-mop",
+      title: "Vacuum and mop",
+      durationMin: 30,
+      minBlockMin: 30,
+      priority: 3,
+      timeMapIds: [timeMapId],
+      repeat: {
+        type: "custom",
+        unit: "day",
+        interval: 4,
+        dayMode: "completion"
+      },
+      repeatAnchor: new Date(2026, 3, 11, 0, 0, 0, 0).toISOString(),
+      completedOccurrences: [
+        "2026-04-11T06:59:59.999Z",
+        "2026-04-13T06:59:59.999Z"
+      ],
+      scheduleStatus: "scheduled",
+      scheduledInstances: [
+        {
+          start: new Date(2026, 3, 16, 18, 0, 0, 0).toISOString(),
+          end: new Date(2026, 3, 16, 18, 30, 0, 0).toISOString(),
+          timeMapId,
+          occurrenceId: "vacuum-and-mop-2026-04-16",
+          pinned: false
+        }
+      ]
+    };
+    const eventMeta = {
+      taskId: task.id,
+      occurrenceId: "vacuum-and-mop-2026-04-16",
+      timeMapId,
+      start: new Date(2026, 3, 16, 18, 0, 0, 0),
+      end: new Date(2026, 3, 16, 18, 30, 0, 0)
+    };
+    const tasks = [
+      task,
+      buildScheduledTask({
+        id: "water-change",
+        title: "Water change",
+        timeMapId,
+        start: new Date(2026, 3, 15, 17, 0, 0, 0),
+        end: new Date(2026, 3, 15, 17, 30, 0, 0),
+        occurrenceId: "water-change-2026-04-15"
+      }),
+      buildScheduledTask({
+        id: "cut-nails",
+        title: "Cut nails",
+        timeMapId,
+        start: new Date(2026, 3, 15, 17, 30, 0, 0),
+        end: new Date(2026, 3, 15, 18, 0, 0, 0),
+        occurrenceId: "cut-nails-2026-04-15"
+      }),
+      buildScheduledTask({
+        id: "clean-cabinet-1",
+        title: "Clean cabinet 1",
+        priority: 2,
+        timeMapId,
+        start: new Date(2026, 3, 15, 18, 30, 0, 0),
+        end: new Date(2026, 3, 15, 19, 0, 0, 0),
+        occurrenceId: "clean-cabinet-1-2026-04-15"
+      }),
+      buildScheduledTask({
+        id: "clean-cabinet-2",
+        title: "Clean cabinet 2",
+        timeMapId,
+        start: new Date(2026, 3, 15, 19, 0, 0, 0),
+        end: new Date(2026, 3, 15, 19, 30, 0, 0),
+        occurrenceId: "clean-cabinet-2-2026-04-15"
+      })
+    ];
+
+    const result = await actions.deferScheduledTaskToDate({
+      task,
+      eventMeta,
+      dateValue: "2026-04-15",
+      timeMaps: [buildTimeMap(timeMapId, 3, "17:00", "23:00")],
+      tasks,
+      externalEvents: [],
+      now: new Date(2026, 3, 15, 16, 30, 0, 0)
+    });
+
+    assert.strictEqual(result.ok, true);
+    assert.strictEqual(result.mode, "pin");
+    assert.strictEqual(result.updated.scheduledInstances[0].pinned, true);
+    assert.strictEqual(
+      result.updated.scheduledInstances[0].start,
+      new Date(2026, 3, 15, 18, 0, 0, 0).toISOString()
+    );
+    assert.strictEqual(
+      result.updated.scheduledInstances[0].end,
+      new Date(2026, 3, 15, 18, 30, 0, 0).toISOString()
     );
   });
 

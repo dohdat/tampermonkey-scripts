@@ -73,11 +73,9 @@ export async function handleRepeatOccurrenceCompleteAction({
   occurrenceIso,
   tasksCache,
   saveTask,
-  requestBackgroundReschedule,
   loadTasks,
   closeRepeatCompleteModal,
   showUndoBanner,
-  scheduleRepeatOccurrenceReschedule = queueRepeatOccurrenceReschedule
 }) {
   if (!taskId || !occurrenceIso) {return;}
   const task = tasksCache.find((entry) => entry.id === taskId);
@@ -94,7 +92,6 @@ export async function handleRepeatOccurrenceCompleteAction({
   await saveTask(nextTask);
   await loadTasks();
   closeRepeatCompleteModal();
-  scheduleRepeatOccurrenceReschedule(task, requestBackgroundReschedule, loadTasks);
   const streak = getRepeatStreak(nextTask, { now: new Date(occurrenceIso) });
   const streakSuffix = streak.shouldDisplay && streak.current > 0 ? ` Streak: ${streak.current}.` : "";
   showUndoBanner(`${formatCompletionCountLabel(1, "added")}.${streakSuffix}`, async () => {
@@ -108,10 +105,8 @@ export async function handleRepeatOccurrenceRemoveAction({
   occurrenceIso,
   tasksCache,
   saveTask,
-  requestBackgroundReschedule,
   loadTasks,
   showUndoBanner,
-  scheduleRepeatOccurrenceReschedule = queueRepeatOccurrenceReschedule
 }) {
   if (!taskId || !occurrenceIso) {return;}
   const task = tasksCache.find((entry) => entry.id === taskId);
@@ -129,7 +124,6 @@ export async function handleRepeatOccurrenceRemoveAction({
   }
   await saveTask(buildRepeatOccurrenceSavePayload(task, nextCompletedOccurrences));
   await loadTasks();
-  scheduleRepeatOccurrenceReschedule(task, requestBackgroundReschedule, loadTasks);
   showUndoBanner(`${formatCompletionCountLabel(1, "removed")}.`, async () => {
     await saveTask(previous);
     await loadTasks();

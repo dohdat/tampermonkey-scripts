@@ -5,7 +5,13 @@ import {
   buildCompletedOccurrenceStore,
   isOccurrenceCompleted
 } from "../core/scheduler/completion-utils.js";
-import { DAYS_PER_YEAR, TASK_REPEAT_NONE } from "../constants.js";
+import {
+  DAYS_PER_YEAR,
+  GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY,
+  GOOGLE_CALENDAR_SKEDPAL_SOURCE,
+  GOOGLE_CALENDAR_SKEDPAL_SOURCE_KEY,
+  TASK_REPEAT_NONE
+} from "../constants.js";
 import { buildUpdatedTaskForDrag, getScheduledEvents } from "./calendar-helpers.js";
 import { getLocalDateKey } from "./utils.js";
 
@@ -55,6 +61,9 @@ function buildTaskBusyBlocks(tasks, eventMeta) {
 
 function buildExternalBusyBlocks(externalEvents) {
   return (Array.isArray(externalEvents) ? externalEvents : [])
+    .filter((event) => event?.allDay !== true)
+    .filter((event) => event?.isBlocking !== false)
+    .filter((event) => !isSkedpalManagedExternalEvent(event))
     .map((event) => {
       const start = parseDateValue(event?.start);
       const end = parseDateValue(event?.end);
@@ -66,6 +75,13 @@ function buildExternalBusyBlocks(externalEvents) {
       };
     })
     .filter(Boolean);
+}
+
+function isSkedpalManagedExternalEvent(event) {
+  const privateProps = event?.extendedProperties?.private;
+  if (!privateProps || typeof privateProps !== "object") {return false;}
+  if (privateProps[GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY]) {return true;}
+  return privateProps[GOOGLE_CALENDAR_SKEDPAL_SOURCE_KEY] === GOOGLE_CALENDAR_SKEDPAL_SOURCE;
 }
 
 function buildDayWindows(timeMaps, selectedDate, now) {

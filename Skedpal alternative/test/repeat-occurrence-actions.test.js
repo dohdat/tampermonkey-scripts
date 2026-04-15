@@ -95,7 +95,7 @@ describe("repeat occurrence actions", () => {
     assert.deepStrictEqual(callOrder, ["close"]);
   });
 
-  it("queues repeat occurrence removal rescheduling after the immediate refresh", async () => {
+  it("removes a completed occurrence without auto-rescheduling", async () => {
     const callOrder = [];
 
     await handleRepeatOccurrenceRemoveAction({
@@ -118,16 +118,12 @@ describe("repeat occurrence actions", () => {
       loadTasks: async () => {
         callOrder.push("load");
       },
-      scheduleRepeatOccurrenceReschedule: () => {
-        callOrder.push("queue");
-        return true;
-      },
       showUndoBanner: () => {
         callOrder.push("undo");
       }
     });
 
-    assert.deepStrictEqual(callOrder, ["save", "load", "queue", "undo"]);
+    assert.deepStrictEqual(callOrder, ["save", "load", "undo"]);
   });
 
   it("removes immediately without rescheduling for non-repeating tasks and supports undo", async () => {
@@ -177,7 +173,7 @@ describe("repeat occurrence actions", () => {
     ]);
   });
 
-  it("queues repeat occurrence completion rescheduling after the immediate refresh", async () => {
+  it("adds a completed occurrence without auto-rescheduling", async () => {
     const callOrder = [];
     let undoHandler = null;
     let bannerMessage = "";
@@ -207,10 +203,6 @@ describe("repeat occurrence actions", () => {
       closeRepeatCompleteModal: () => {
         callOrder.push("close");
       },
-      scheduleRepeatOccurrenceReschedule: () => {
-        callOrder.push("queue");
-        return true;
-      },
       showUndoBanner: (message, handler) => {
         callOrder.push("undo");
         bannerMessage = message;
@@ -218,7 +210,7 @@ describe("repeat occurrence actions", () => {
       }
     });
 
-    assert.deepStrictEqual(callOrder, ["save", "load", "close", "queue", "undo"]);
+    assert.deepStrictEqual(callOrder, ["save", "load", "close", "undo"]);
     assert.strictEqual(bannerMessage.startsWith("1 completion added."), true);
     assert.ok(bannerMessage.includes("Streak: 2."));
 
@@ -228,7 +220,6 @@ describe("repeat occurrence actions", () => {
       "save",
       "load",
       "close",
-      "queue",
       "undo",
       "save",
       "load"
@@ -255,7 +246,6 @@ describe("repeat occurrence actions", () => {
       requestBackgroundReschedule: async () => {},
       loadTasks: async () => {},
       closeRepeatCompleteModal: () => {},
-      scheduleRepeatOccurrenceReschedule: () => true,
       showUndoBanner: (message) => {
         bannerMessage = message;
       }

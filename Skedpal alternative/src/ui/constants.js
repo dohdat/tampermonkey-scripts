@@ -57,6 +57,15 @@ export const REPORT_TIMEMAP_ASSIGNED_PREVIEW_COUNT = THREE;
 export const REPORT_REPEAT_TASK_PREVIEW_COUNT = THREE;
 export const REPORT_TIMEMAP_TASK_SEARCH_PLACEHOLDER = "Search tasks...";
 export const REPORT_TIMEMAP_SEARCH_DEBOUNCE_MS = 180;
+export const REPORT_TIMEMAP_SEARCH_IGNORED_WORDS = Object.freeze([
+  "a",
+  "an",
+  "and",
+  "for",
+  "of",
+  "the",
+  "to"
+]);
 export const FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS = 220;
 export const CALENDAR_VIEW_MODE_ANIMATION_MS = 180;
 export const TASK_FLOATING_PANEL_ANIMATION_MS = 160;

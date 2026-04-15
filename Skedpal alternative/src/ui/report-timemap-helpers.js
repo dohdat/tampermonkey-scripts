@@ -10,12 +10,16 @@ import {
   PRIORITY_MIN,
   REPORT_TIMEMAP_ASSIGNED_PREVIEW_COUNT,
   REPORT_PRIORITY_RGB_VAR_BY_VALUE,
+  REPORT_TIMEMAP_SEARCH_IGNORED_WORDS,
   REPORT_TIMEMAP_TASK_SEARCH_PLACEHOLDER,
   TASK_STATUS_COMPLETED,
   TWO
 } from "./constants.js";
 import { getExternalEventsForRange } from "./calendar-external.js";
 import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
+
+const REPORT_TIMEMAP_SEARCH_NORMALIZE_REGEX = /[^a-z0-9]+/gi;
+const reportTimeMapIgnoredSearchWordSet = new Set(REPORT_TIMEMAP_SEARCH_IGNORED_WORDS);
 
 export function parseTimeToMinutes(value) {
   if (!value || typeof value !== "string") {return 0;}
@@ -75,6 +79,31 @@ export function restoreReportTimeMapSearchFocus(reportList, focusState) {
   ) {
     searchInput.setSelectionRange(focusState.selectionStart, focusState.selectionEnd);
   }
+}
+
+export function normalizeReportTimeMapSearchText(value = "") {
+  return String(value || "")
+    .toLowerCase()
+    .replace(REPORT_TIMEMAP_SEARCH_NORMALIZE_REGEX, " ")
+    .trim();
+}
+
+export function tokenizeReportTimeMapSearchText(value = "") {
+  const normalized = normalizeReportTimeMapSearchText(value);
+  if (!normalized) {return [];}
+  return normalized
+    .split(/\s+/)
+    .filter((token) => token && !reportTimeMapIgnoredSearchWordSet.has(token));
+}
+
+export function doesReportTimeMapTaskMatchSearch(taskTitle = "", searchQuery = "") {
+  const queryTokens = tokenizeReportTimeMapSearchText(searchQuery);
+  if (!queryTokens.length) {return true;}
+  const titleTokens = tokenizeReportTimeMapSearchText(taskTitle);
+  if (!titleTokens.length) {return false;}
+  return queryTokens.every((queryToken) =>
+    titleTokens.some((titleToken) => titleToken.includes(queryToken))
+  );
 }
 
 export function buildTimeMapRulesByDay(timeMap) {

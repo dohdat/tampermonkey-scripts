@@ -135,6 +135,7 @@ const {
   buildTimeMapAssignedTasksBlock,
   buildTimeMapTaskSearchSuggestions,
   captureReportTimeMapSearchFocus,
+  doesReportTimeMapTaskMatchSearch,
   restoreReportTimeMapSearchFocus
 } = await import("../src/ui/report-timemap-helpers.js");
 
@@ -497,6 +498,26 @@ describe("report render", () => {
     assert.strictEqual(assignedLabels[0].textContent, "Beta task");
   });
 
+  it("matches report task search across filler words between terms", () => {
+    state.reportTimeMapTaskSearch = "clean bathtub";
+    state.tasksTimeMapsCache = [{ id: "tm-search-gap", name: "Search gap", rules: [] }];
+    renderReport([
+      {
+        id: "tbath",
+        title: "Clean the bathtub",
+        priority: 2,
+        scheduleStatus: "scheduled",
+        timeMapIds: ["tm-search-gap"]
+      }
+    ]);
+    const assignedLabels = findAllByTestAttr(
+      domRefs.reportList,
+      "report-timemap-assigned-task-label"
+    );
+    assert.strictEqual(assignedLabels.length, 1);
+    assert.strictEqual(assignedLabels[0].textContent, "Clean the bathtub");
+  });
+
   it("renders helper empty state when assigned task list is empty", () => {
     const block = buildTimeMapAssignedTasksBlock({ assignedTasks: [] });
     const empty = findByTestAttr(block, "report-timemap-assigned-empty");
@@ -547,6 +568,21 @@ describe("report render", () => {
       { id: "d", title: "Delta", timeMapIds: ["tm1"], priority: 5 }
     ]);
     assert.deepStrictEqual(suggestions, ["Delta", "Alpha"]);
+  });
+
+  it("matches report search tokens while ignoring filler words and punctuation", () => {
+    assert.strictEqual(
+      doesReportTimeMapTaskMatchSearch("Clean the bathtub", "clean bathtub"),
+      true
+    );
+    assert.strictEqual(
+      doesReportTimeMapTaskMatchSearch("Plan, review, and ship", "plan ship"),
+      true
+    );
+    assert.strictEqual(
+      doesReportTimeMapTaskMatchSearch("Clean the bathtub", "kitchen bathtub"),
+      false
+    );
   });
 
   it("builds assigned-task map with fallback id and title", () => {

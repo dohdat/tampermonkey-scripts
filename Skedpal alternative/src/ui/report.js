@@ -28,6 +28,7 @@ import {
   buildTimeMapAssignedTasksBlock,
   buildTimeMapUsageSearchInput,
   captureReportTimeMapSearchFocus,
+  doesReportTimeMapTaskMatchSearch,
   getTimeMapCapacityMinutes,
   restoreReportTimeMapSearchFocus,
   buildScheduledIntervalsByTimeMap,
@@ -196,7 +197,7 @@ export function getTimeMapUsageRows(tasks = [], timeMaps = [], settings = state.
     buildScheduledIntervalsByTimeMap(tasks, horizonStart, horizonEnd);
   const externalIntervalsByTimeMap =
     buildExternalIntervalsByTimeMap(timeMaps, horizonStart, horizonEnd);
-  const taskSearch = String(state.reportTimeMapTaskSearch || "").trim().toLowerCase();
+  const taskSearch = String(state.reportTimeMapTaskSearch || "");
   const assignedTasksByTimeMap = buildAssignedTasksByTimeMap(tasks);
   return (timeMaps || []).map((timeMap) => {
     const capacityMinutes = getTimeMapCapacityMinutes(timeMap, horizonStart, horizonEnd);
@@ -205,7 +206,7 @@ export function getTimeMapUsageRows(tasks = [], timeMaps = [], settings = state.
     const scheduledMinutes =
       sumIntervalsMinutes([...scheduledIntervals, ...externalIntervals]);
     const assignedTasks = (assignedTasksByTimeMap.get(timeMap.id) || []).filter((task) =>
-      !taskSearch || task.title.toLowerCase().includes(taskSearch)
+      doesReportTimeMapTaskMatchSearch(task.title, taskSearch)
     );
     const percent = capacityMinutes > 0
       ? Math.round((scheduledMinutes / capacityMinutes) * ONE_HUNDRED)

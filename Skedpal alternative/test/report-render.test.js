@@ -64,6 +64,10 @@ class FakeElement {
         return this;
       }
     }
+    const testAttrMatch = selector.match(/^\[data-test-skedpal="(.+)"\]$/);
+    if (testAttrMatch && this.attributes?.["data-test-skedpal"] === testAttrMatch[1]) {
+      return this;
+    }
     for (const child of this.children) {
       const match = child.querySelector?.(selector);
       if (match) {return match;}
@@ -122,6 +126,7 @@ elements.set("[data-test-skedpal='nav-report-badge']", new FakeElement("span"));
 
 installDomStubs(elements);
 
+const { buildRepeatScheduleCard } = await import("../src/ui/report-repeat-card.js");
 const { renderReport, renderReportIfVisible } = await import("../src/ui/report.js");
 const { domRefs } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
@@ -200,27 +205,39 @@ describe("report render", () => {
     renderReport([
       {
         id: "repeat-1",
-        title: "Daily planning",
+        title: "Monthly review",
         priority: 2,
-        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" }
+        repeat: { type: "custom", unit: "day", interval: 30, dayMode: "completion" }
       },
       {
         id: "repeat-2",
-        title: "Inbox review",
+        title: "Quarterly planning",
         priority: 5,
-        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" }
+        repeat: { type: "custom", unit: "day", interval: 60, dayMode: "completion" }
       },
       {
         id: "repeat-4",
-        title: "Hydrate",
+        title: "Bi-monthly chores",
         priority: 4,
-        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" }
+        repeat: { type: "custom", unit: "day", interval: 60, dayMode: "completion" }
       },
       {
         id: "repeat-5",
-        title: "Journal",
+        title: "Pay utilities",
         priority: 1,
-        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" }
+        repeat: { type: "custom", unit: "day", interval: 30, dayMode: "completion" }
+      },
+      {
+        id: "repeat-6",
+        title: "Water plants",
+        priority: 3,
+        repeat: { type: "custom", unit: "day", interval: 30, dayMode: "completion" }
+      },
+      {
+        id: "repeat-7",
+        title: "Kitchen reset",
+        priority: 5,
+        repeat: { type: "custom", unit: "day", interval: 7, dayMode: "completion" }
       },
       {
         id: "repeat-3",
@@ -232,38 +249,109 @@ describe("report render", () => {
     const repeatCard = findByTestAttr(domRefs.reportList, "report-repeat-card");
     const schedulerLabels = findAllByTestAttr(domRefs.reportList, "report-repeat-scheduler");
     const counts = findAllByTestAttr(domRefs.reportList, "report-repeat-count");
-    const taskChips = findAllByTestAttr(domRefs.reportList, "report-repeat-task");
-    const taskLabels = findAllByTestAttr(domRefs.reportList, "report-repeat-task-label");
+    const previews = findAllByTestAttr(domRefs.reportList, "report-repeat-preview");
+    const previewChips = findAllByTestAttr(previews[0], "report-repeat-task");
+    const previewLabels = findAllByTestAttr(previews[0], "report-repeat-task-label");
+    const weeklyLabels = findAllByTestAttr(previews[1], "report-repeat-task-label");
     const more = findByTestAttr(domRefs.reportList, "report-repeat-more");
     const moreToggle = findByTestAttr(domRefs.reportList, "report-repeat-more-toggle");
     const moreList = findByTestAttr(domRefs.reportList, "report-repeat-more-list");
+    const moreGroupLabels = findAllByTestAttr(domRefs.reportList, "report-repeat-more-group-label");
+    const moreGroupLists = findAllByTestAttr(domRefs.reportList, "report-repeat-more-group-list");
     assert.ok(repeatCard);
     assert.strictEqual(schedulerLabels.length, 2);
     assert.strictEqual(schedulerLabels[0].textContent, "From last completed day");
-    assert.strictEqual(counts[0].textContent, "4 tasks");
+    assert.strictEqual(counts[0].textContent, "6 tasks");
     assert.strictEqual(counts[1].textContent, "1 task");
     assert.strictEqual(schedulerLabels[1].textContent, "Weekly");
     assert.deepStrictEqual(
-      taskLabels.map((chip) => chip.textContent),
-      ["Inbox review", "Hydrate", "Daily planning", "Journal", "Weekly cleanup"]
+      previewLabels.map((chip) => chip.textContent),
+      ["Quarterly planning", "Bi-monthly chores", "Water plants"]
     );
     assert.deepStrictEqual(
-      taskChips.map((chip) => chip.dataset.repeatTaskId),
-      ["repeat-2", "repeat-4", "repeat-1", "repeat-5", "repeat-3"]
+      previewChips.map((chip) => chip.dataset.repeatTaskId),
+      ["repeat-2", "repeat-4", "repeat-6"]
     );
-    assert.strictEqual(taskChips[0].dataset.priority, "5");
-    assert.ok((taskChips[0].style.backgroundColor || "").includes("--color-orange-500-rgb"));
-    assert.ok((taskChips[1].style.backgroundColor || "").includes("--color-amber-400-rgb"));
-    assert.strictEqual(taskChips[0].title, "Every 1 day, from last completed day");
+    assert.deepStrictEqual(weeklyLabels.map((chip) => chip.textContent), ["Weekly cleanup"]);
+    assert.strictEqual(previewChips[0].dataset.priority, "5");
+    assert.ok((previewChips[0].style.backgroundColor || "").includes("--color-orange-500-rgb"));
+    assert.ok((previewChips[1].style.backgroundColor || "").includes("--color-amber-400-rgb"));
+    assert.strictEqual(previewChips[0].title, "Every 60 days, from last completed day");
     assert.strictEqual(
-      taskChips[0].attributes["data-skedpal-tooltip"],
-      "Every 1 day, from last completed day"
+      previewChips[0].attributes["data-skedpal-tooltip"],
+      "Every 60 days, from last completed day"
     );
     assert.ok(more);
     assert.ok(moreToggle);
     assert.ok(moreList);
-    assert.strictEqual(moreToggle.textContent, "+1 more");
+    assert.strictEqual(moreToggle.textContent, "+3 more");
     assert.ok((moreList.className || "").includes("hidden"));
+    assert.deepStrictEqual(
+      moreGroupLabels.map((group) => group.textContent),
+      [
+        "Every 60 days, from last completed day",
+        "Every 30 days, from last completed day",
+        "Every 7 days, from last completed day"
+      ]
+    );
+    assert.deepStrictEqual(
+      findAllByTestAttr(moreGroupLists[0], "report-repeat-task-label").map((chip) => chip.textContent),
+      ["Quarterly planning", "Bi-monthly chores"]
+    );
+    assert.deepStrictEqual(
+      findAllByTestAttr(moreGroupLists[1], "report-repeat-task-label").map((chip) => chip.textContent),
+      ["Water plants", "Monthly review", "Pay utilities"]
+    );
+    assert.deepStrictEqual(
+      findAllByTestAttr(moreGroupLists[2], "report-repeat-task-label").map((chip) => chip.textContent),
+      ["Kitchen reset"]
+    );
+  });
+
+  it("renders grouped expanded repeat tasks with fallback values", () => {
+    const card = buildRepeatScheduleCard([
+      {
+        scheduleLabel: "From last completed day",
+        taskCount: 4,
+        tasks: [
+          { id: "repeat-a", title: "Alpha", priority: 5, repeatSummary: "Every 60 days, from last completed day" },
+          { id: "repeat-b", title: "Beta", priority: 4, repeatSummary: "Every 30 days, from last completed day" },
+          { id: "repeat-c", title: "Gamma preview", priority: 3, repeatSummary: "Every 14 days, from last completed day" },
+          { title: "Gamma" },
+          { id: "repeat-d", title: "Delta", priority: 2, repeatSummary: "Every 30 days, from last completed day" }
+        ]
+      }
+    ]);
+    const chips = findAllByTestAttr(card, "report-repeat-task");
+    const labels = findAllByTestAttr(card, "report-repeat-task-label");
+    const groupLabels = findAllByTestAttr(card, "report-repeat-more-group-label");
+    const gammaIndex = labels.findIndex((chip) => chip.textContent === "Gamma");
+    assert.ok(card);
+    assert.strictEqual(chips[gammaIndex].dataset.repeatTaskId, "");
+    assert.strictEqual(chips[gammaIndex].dataset.priority, "0");
+    assert.strictEqual(chips[gammaIndex].title, "Repeat schedule");
+    assert.strictEqual(chips[gammaIndex].attributes["data-skedpal-tooltip"], "Repeat schedule");
+    assert.ok((chips[gammaIndex].style.backgroundColor || "").includes("--color-green-500-rgb"));
+    assert.deepStrictEqual(
+      labels.map((chip) => chip.textContent),
+      ["Alpha", "Beta", "Gamma preview", "Alpha", "Beta", "Delta", "Gamma preview", "Gamma"]
+    );
+    assert.deepStrictEqual(
+      groupLabels.map((group) => group.textContent),
+      [
+        "Every 60 days, from last completed day",
+        "Every 30 days, from last completed day",
+        "Every 14 days, from last completed day",
+        "Repeat schedule"
+      ]
+    );
+  });
+
+  it("renders the repeat card empty state directly", () => {
+    const card = buildRepeatScheduleCard([]);
+    const empty = findByTestAttr(card, "report-repeat-empty");
+    assert.ok(empty);
+    assert.strictEqual(empty.textContent, "No repeating tasks.");
   });
 
   it("renders a repeat empty state when there are no repeating tasks", () => {

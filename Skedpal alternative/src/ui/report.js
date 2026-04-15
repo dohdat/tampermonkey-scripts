@@ -5,8 +5,6 @@ import {
   MS_PER_MINUTE,
   ONE_HUNDRED,
   PERCENT_LABEL_CAP,
-  REPORT_PRIORITY_RGB_VAR_BY_VALUE,
-  REPORT_REPEAT_TASK_PREVIEW_COUNT,
   TEN,
   TWO,
   TASK_REPEAT_NONE,
@@ -14,7 +12,6 @@ import {
   TASK_STATUS_UNSCHEDULED,
   domRefs
 } from "./constants.js";
-import { PRIORITY_MAX, PRIORITY_MIN } from "../constants.js";
 import { DEFAULT_SCHEDULING_HORIZON_DAYS } from "../data/db.js";
 import {
   getDueOccurrenceCount,
@@ -43,8 +40,8 @@ import {
   buildSequentialSingleNextChildMap,
   isSequentialSingleBlocked
 } from "./report-sequential.js";
+import { buildRepeatScheduleCard } from "./report-repeat-card.js";
 import { buildRepeatSummary } from "./repeat-summary.js";
-import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
 export { getUniqueAvailabilityMinutes };
 
 function buildReportHorizonRange(settings) {
@@ -465,128 +462,6 @@ function buildTimeMapUsageCard(rows, options = {}) {
   list.setAttribute("data-test-skedpal", "report-timemap-list");
   visibleRows.forEach((row) => {
     list.appendChild(buildTimeMapUsageRow(row));
-  });
-  card.appendChild(list);
-  return card;
-}
-
-function buildRepeatScheduleRow(row) {
-  const item = document.createElement("div");
-  item.className = "rounded-xl border-slate-800 bg-slate-950/50 p-3";
-  item.setAttribute("data-test-skedpal", "report-repeat-row");
-
-  const header = document.createElement("div");
-  header.className = "flex flex-wrap items-center justify-between gap-2";
-  header.setAttribute("data-test-skedpal", "report-repeat-row-header");
-
-  const scheduler = document.createElement("div");
-  scheduler.className = "text-sm font-semibold text-slate-100";
-  scheduler.setAttribute("data-test-skedpal", "report-repeat-scheduler");
-  scheduler.textContent = row.scheduleLabel;
-
-  const count = document.createElement("div");
-  count.className = "text-xs text-slate-400";
-  count.setAttribute("data-test-skedpal", "report-repeat-count");
-  count.textContent = `${row.taskCount} task${row.taskCount === 1 ? "" : "s"}`;
-
-  const buildRepeatTaskButton = (task) => {
-    const rawPriority = Number(task.priority) || 0;
-    const boundedPriority = Math.min(PRIORITY_MAX, Math.max(PRIORITY_MIN, rawPriority));
-    const repeatSummary = task.repeatSummary || "Repeat schedule";
-    const priorityRgbVar =
-      REPORT_PRIORITY_RGB_VAR_BY_VALUE[boundedPriority] || "--color-slate-400-rgb";
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className =
-      "inline-flex max-w-full items-center rounded px-2 py-1 text-xs text-slate-100 transition-colors hover:brightness-110";
-    btn.setAttribute("data-test-skedpal", "report-repeat-task");
-    btn.setAttribute("data-report-repeat-task", task.id || "");
-    btn.setAttribute("data-skedpal-tooltip", repeatSummary);
-    btn.dataset.repeatTaskId = task.id || "";
-    btn.dataset.priority = String(rawPriority);
-    btn.title = repeatSummary;
-    btn.setAttribute("aria-label", `${task.title} - ${repeatSummary} - Priority: ${getPriorityLabel(boundedPriority)}`);
-    btn.style.backgroundColor = `rgba(var(${priorityRgbVar}), .30)`;
-    btn.style.border = `1px solid rgba(var(${priorityRgbVar}), .78)`;
-    const label = document.createElement("span");
-    label.className = "truncate";
-    label.setAttribute("data-test-skedpal", "report-repeat-task-label");
-    label.textContent = task.title;
-    btn.appendChild(label);
-    return btn;
-  };
-
-  const tasks = document.createElement("div");
-  tasks.className = "mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-300";
-  tasks.setAttribute("data-test-skedpal", "report-repeat-tasks");
-  const previewTasks = row.tasks.slice(0, REPORT_REPEAT_TASK_PREVIEW_COUNT);
-  const hiddenTasks = row.tasks.slice(REPORT_REPEAT_TASK_PREVIEW_COUNT);
-  previewTasks.forEach((task) => {
-    tasks.appendChild(buildRepeatTaskButton(task));
-  });
-  if (hiddenTasks.length) {
-    const moreWrap = document.createElement("div");
-    moreWrap.className = "inline-block";
-    moreWrap.setAttribute("data-test-skedpal", "report-repeat-more");
-    const toggleBtn = document.createElement("button");
-    toggleBtn.type = "button";
-    toggleBtn.className =
-      "rounded border-slate-700 bg-slate-900/50 px-1.5 py-0.5 text-xs text-slate-300 hover:border-lime-400/70";
-    toggleBtn.setAttribute("data-test-skedpal", "report-repeat-more-toggle");
-    toggleBtn.setAttribute("data-report-repeat-more-toggle", "true");
-    toggleBtn.setAttribute("aria-expanded", "false");
-    toggleBtn.dataset.hiddenCount = String(hiddenTasks.length);
-    toggleBtn.textContent = `+${hiddenTasks.length} more`;
-    const moreList = document.createElement("div");
-    moreList.className = "mt-2 hidden flex flex-wrap items-center gap-2";
-    moreList.setAttribute("data-test-skedpal", "report-repeat-more-list");
-    hiddenTasks.forEach((task) => {
-      moreList.appendChild(buildRepeatTaskButton(task));
-    });
-    moreWrap.appendChild(toggleBtn);
-    moreWrap.appendChild(moreList);
-    tasks.appendChild(moreWrap);
-  }
-
-  header.appendChild(scheduler);
-  header.appendChild(count);
-  item.appendChild(header);
-  item.appendChild(tasks);
-  return item;
-}
-
-function buildRepeatScheduleCard(rows) {
-  const card = document.createElement("div");
-  card.className = "rounded-2xl border-slate-800 bg-slate-900/70 p-4 shadow";
-  card.setAttribute("data-test-skedpal", "report-repeat-card");
-
-  const header = document.createElement("div");
-  header.className = "text-base font-semibold text-slate-100";
-  header.setAttribute("data-test-skedpal", "report-repeat-title");
-  header.textContent = "Repeat schedules";
-
-  const subtitle = document.createElement("div");
-  subtitle.className = "mt-1 text-xs text-slate-400";
-  subtitle.setAttribute("data-test-skedpal", "report-repeat-subtitle");
-  subtitle.textContent = "Grouped by repeat type so similar schedulers stay together.";
-
-  card.appendChild(header);
-  card.appendChild(subtitle);
-
-  if (!(rows || []).length) {
-    const empty = document.createElement("div");
-    empty.className = "mt-3 text-sm text-slate-400";
-    empty.setAttribute("data-test-skedpal", "report-repeat-empty");
-    empty.textContent = "No repeating tasks.";
-    card.appendChild(empty);
-    return card;
-  }
-
-  const list = document.createElement("div");
-  list.className = "mt-3 grid gap-2";
-  list.setAttribute("data-test-skedpal", "report-repeat-list");
-  rows.forEach((row) => {
-    list.appendChild(buildRepeatScheduleRow(row));
   });
   card.appendChild(list);
   return card;

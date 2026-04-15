@@ -47,6 +47,8 @@ export function handleReportRepeatMoreToggleClick(event) {
   const btn = event.target.closest?.("[data-report-repeat-more-toggle]");
   if (!btn) {return false;}
   const wrap = btn.closest?.('[data-test-skedpal="report-repeat-more"]');
+  const tasksWrap = wrap?.closest?.('[data-test-skedpal="report-repeat-tasks"]');
+  const previewList = tasksWrap?.querySelector?.('[data-test-skedpal="report-repeat-preview"]');
   const moreList = wrap?.querySelector?.('[data-test-skedpal="report-repeat-more-list"]');
   if (!moreList) {return true;}
   const hiddenCount = Number(btn.dataset.hiddenCount) || 0;
@@ -54,6 +56,7 @@ export function handleReportRepeatMoreToggleClick(event) {
   const nextExpanded = !isExpanded;
   btn.setAttribute("aria-expanded", nextExpanded ? "true" : "false");
   btn.textContent = nextExpanded ? "Show less" : `+${hiddenCount} more`;
+  previewList?.classList.toggle("hidden", nextExpanded);
   moreList.classList.toggle("hidden", !nextExpanded);
   return true;
 }

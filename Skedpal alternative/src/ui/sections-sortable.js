@@ -1,6 +1,6 @@
 import Sortable from "../../vendor/sortable.esm.js";
 import { saveSettings } from "../data/db.js";
-import { caretRightIconSvg } from "./constants.js";
+import { ONE_HUNDRED, caretRightIconSvg } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { renderSections, renderTaskSectionOptions } from "./sections.js";
 import { renderFavoriteShortcuts } from "./sections-favorites.js";
@@ -181,7 +181,7 @@ export function setupSectionSortables(taskList) {
   const sectionCards = taskList.querySelectorAll("[data-section-card]");
   if (!sectionCards.length) {return;}
   const sectionSortable = new Sortable(taskList, {
-    animation: 150,
+    animation: ONE_HUNDRED,
     draggable: "[data-section-card]",
     handle: "[data-section-drag-handle]",
     forceFallback: true,
@@ -201,7 +201,7 @@ export function setupSectionSortables(taskList) {
         pull: true,
         put: true
       },
-      animation: 150,
+      animation: ONE_HUNDRED,
       draggable: "[data-subsection-card]",
       handle: "[data-subsection-drag-handle]",
       forceFallback: true,

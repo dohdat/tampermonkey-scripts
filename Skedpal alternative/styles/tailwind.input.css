@@ -79,23 +79,23 @@ body.modal-open{overflow:hidden}
 .task-modal .task-modal__panel{animation:taskModalPanelIn var(--motion-ui) ease-out}
 .calendar-event-modal-overlay{background:transparent;backdrop-filter:none;pointer-events:none}
 .calendar-event-modal__panel{pointer-events:auto}
-@keyframes calendarModalIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-.calendar-event-modal__panel{animation:calendarModalIn .18s ease-out}
+@keyframes calendarModalIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.calendar-event-modal__panel{animation:calendarModalIn var(--motion-ui) ease-out}
 @keyframes modalOverlayFadeIn{from{opacity:0}to{opacity:1}}
-@keyframes taskModalPanelIn{from{opacity:0;transform:translateY(14px) scale(.992)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes taskModalPanelIn{from{opacity:0;transform:translateY(8px) scale(.996)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes reminderBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.85)}}
 @keyframes reminderCardPulse{0%,100%{background-color:rgba(var(--color-slate-800-rgb), .7)}50%{background-color:rgba(var(--color-red-400-rgb), .16)}}
-@keyframes taskCompleteCardFlash{0%{transform:scale(1) translateY(0);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow);border-color:rgba(var(--color-lime-400-rgb),.18)}22%{transform:scale(.984) translateY(1px);box-shadow:0 0 0 1px rgba(var(--color-lime-400-rgb),.34),0 12px 24px rgba(var(--color-green-500-rgb),.08)}62%{transform:scale(1.012) translateY(-1px);box-shadow:0 0 0 1px rgba(var(--color-lime-400-rgb),.4),0 20px 36px rgba(var(--color-green-500-rgb),.14)}100%{transform:scale(1) translateY(0);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow);border-color:rgba(var(--color-lime-400-rgb),.4)}}
-@keyframes taskCompleteCheckPop{0%{transform:scale(.78)}28%{transform:scale(1.22)}58%{transform:scale(.94)}100%{transform:scale(1)}}
-@keyframes taskCompleteRipple{0%{opacity:.55;transform:translate(-50%,-50%) scale(.38)}72%{opacity:.18;transform:translate(-50%,-50%) scale(1.55)}100%{opacity:0;transform:translate(-50%,-50%) scale(2.15)}}
-@keyframes notificationCenterIn{0%{opacity:0;transform:translateX(64%) translateY(-8px) scale(.985)}100%{opacity:1;transform:translateX(64%) translateY(0) scale(1)}}
-@keyframes appViewIn{0%{opacity:0;transform:translateY(12px) scale(.994)}100%{opacity:1;transform:translateY(0) scale(1)}}
-@keyframes calendarViewModeForward{0%{opacity:.56;transform:translate3d(16px,0,0) scale(.992)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
-@keyframes calendarViewModeBackward{0%{opacity:.56;transform:translate3d(-16px,0,0) scale(.992)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
-.ui-tooltip{position:fixed;left:0;top:0;z-index:var(--z-tooltip);max-width:min(240px,calc(100vw - var(--space-2)));padding:var(--space-0-45) var(--space-0-65);border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.18);border-radius:var(--size-12px);background:linear-gradient(180deg,rgba(var(--color-slate-800-rgb),.98),rgba(var(--color-slate-980-rgb),.98));color:var(--color-slate-100);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);letter-spacing:var(--letter-spacing-tight);line-height:1.25;box-shadow:var(--shadow-tooltip);opacity:0;visibility:hidden;pointer-events:none;backdrop-filter:blur(var(--blur-calendar));-webkit-backdrop-filter:blur(var(--blur-calendar));transform:translate3d(0,6px,0) scale(.96);transform-origin:center top;transition:opacity var(--motion-medium) cubic-bezier(.2,.9,.2,1),transform var(--motion-medium) cubic-bezier(.2,.9,.2,1),visibility 0s linear var(--motion-medium)}
+@keyframes taskCompleteCardFlash{0%{transform:scale(1) translateY(0);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow);border-color:rgba(var(--color-lime-400-rgb),.18)}22%{transform:scale(.992) translateY(1px);box-shadow:0 0 0 1px rgba(var(--color-lime-400-rgb),.34),0 12px 24px rgba(var(--color-green-500-rgb),.08)}62%{transform:scale(1.006) translateY(-1px);box-shadow:0 0 0 1px rgba(var(--color-lime-400-rgb),.4),0 20px 36px rgba(var(--color-green-500-rgb),.14)}100%{transform:scale(1) translateY(0);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow);border-color:rgba(var(--color-lime-400-rgb),.4)}}
+@keyframes taskCompleteCheckPop{0%{transform:scale(.88)}28%{transform:scale(1.08)}58%{transform:scale(.97)}100%{transform:scale(1)}}
+@keyframes taskCompleteRipple{0%{opacity:.42;transform:translate(-50%,-50%) scale(.55)}72%{opacity:.14;transform:translate(-50%,-50%) scale(1.25)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}}
+@keyframes notificationCenterIn{0%{opacity:0;transform:translateX(64%) translateY(-4px) scale(.992)}100%{opacity:1;transform:translateX(64%) translateY(0) scale(1)}}
+@keyframes appViewIn{0%{opacity:0;transform:translateY(6px) scale(.997)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes calendarViewModeForward{0%{opacity:.7;transform:translate3d(8px,0,0) scale(.996)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes calendarViewModeBackward{0%{opacity:.7;transform:translate3d(-8px,0,0) scale(.996)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+.ui-tooltip{position:fixed;left:0;top:0;z-index:var(--z-tooltip);max-width:min(240px,calc(100vw - var(--space-2)));padding:var(--space-0-45) var(--space-0-65);border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.18);border-radius:var(--size-12px);background:linear-gradient(180deg,rgba(var(--color-slate-800-rgb),.98),rgba(var(--color-slate-980-rgb),.98));color:var(--color-slate-100);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);letter-spacing:var(--letter-spacing-tight);line-height:1.25;box-shadow:var(--shadow-tooltip);opacity:0;visibility:hidden;pointer-events:none;backdrop-filter:blur(var(--blur-calendar));-webkit-backdrop-filter:blur(var(--blur-calendar));transform:translate3d(0,3px,0) scale(.985);transform-origin:center top;transition:opacity var(--motion-medium) cubic-bezier(.2,.9,.2,1),transform var(--motion-medium) cubic-bezier(.2,.9,.2,1),visibility 0s linear var(--motion-medium)}
 .ui-tooltip--visible{opacity:1;visibility:visible;transition-delay:0s}
-.ui-tooltip[data-placement="top"]{transform:translate3d(0,6px,0) scale(.96);transform-origin:center bottom}
-.ui-tooltip[data-placement="bottom"]{transform:translate3d(0,-6px,0) scale(.96);transform-origin:center top}
+.ui-tooltip[data-placement="top"]{transform:translate3d(0,3px,0) scale(.985);transform-origin:center bottom}
+.ui-tooltip[data-placement="bottom"]{transform:translate3d(0,-3px,0) scale(.985);transform-origin:center top}
 .ui-tooltip[data-placement="top"].ui-tooltip--visible,.ui-tooltip[data-placement="bottom"].ui-tooltip--visible{transform:translate3d(0,0,0) scale(1)}
 .ui-tooltip__label{position:relative;z-index:1;overflow-wrap:anywhere}
 .ui-tooltip__arrow{position:absolute;left:var(--skedpal-tooltip-arrow-left,50%);width:var(--size-10px);height:var(--size-10px);border-radius:var(--size-2px);border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.18);background:rgba(var(--color-slate-980-rgb),.98);transform:translateX(-50%) rotate(45deg)}
@@ -683,7 +683,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .calendar-grid--view-transition .calendar-grid-header,
 .calendar-grid--view-transition .calendar-all-day-row,
 .calendar-grid--view-transition .calendar-grid-body,
-.calendar-grid--view-transition .calendar-empty{will-change:transform,opacity;animation-duration:var(--calendar-view-transition-ms,180ms);animation-timing-function:cubic-bezier(.2,.8,.2,1);animation-fill-mode:both}
+.calendar-grid--view-transition .calendar-empty{will-change:transform,opacity;animation-duration:var(--calendar-view-transition-ms,120ms);animation-timing-function:cubic-bezier(.2,.8,.2,1);animation-fill-mode:both}
 .calendar-grid--view-transition[data-view-transition-direction="forward"] .calendar-grid-header,
 .calendar-grid--view-transition[data-view-transition-direction="forward"] .calendar-all-day-row,
 .calendar-grid--view-transition[data-view-transition-direction="forward"] .calendar-grid-body,

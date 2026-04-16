@@ -6,6 +6,7 @@ import {
 import Sortable from "../../vendor/sortable.esm.js";
 import {
   editIconSvg,
+  ONE_HUNDRED,
   plusIconSvg,
   removeIconSvg,
   SORT_AFTER,
@@ -444,7 +445,7 @@ function setupTemplateSortables(list) {
   if (typeof window === "undefined" || typeof document === "undefined") {return;}
   ensureTemplateSortableStyles();
   const listSortable = new Sortable(list, {
-    animation: 150,
+    animation: ONE_HUNDRED,
     draggable: "[data-template-id]",
     handle: "[data-template-drag-handle]",
     ghostClass: "template-sortable-ghost",
@@ -462,7 +463,7 @@ function setupTemplateSortables(list) {
         pull: true,
         put: true
       },
-      animation: 150,
+      animation: ONE_HUNDRED,
       draggable: "[data-template-subtask-node]",
       handle: "[data-template-subtask-drag-handle]",
       ghostClass: "template-sortable-ghost",

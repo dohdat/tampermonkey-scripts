@@ -83,7 +83,7 @@ export function focusCalendarEventBlock(eventBlock, options = {}) {
   eventBlock.style.boxShadow = baseShadow;
   eventBlock.style.zIndex = "6";
   eventBlock.style.filter = "brightness(1.05)";
-  eventBlock.style.transition = "box-shadow 240ms ease, outline-color 240ms ease, filter 240ms ease";
+  eventBlock.style.transition = `box-shadow ${ONE_TWENTY}ms ease, outline-color ${ONE_TWENTY}ms ease, filter ${ONE_TWENTY}ms ease`;
   if (pulse) {
     const pulseShadow = [
       `0 0 0 ${FOUR}px ${toRgba(focusOutlineColor, OPACITY_EIGHTY)}`,

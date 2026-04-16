@@ -1,5 +1,5 @@
 import Sortable, { MultiDrag } from "../../../vendor/sortable.esm.js";
-import { INDEX_NOT_FOUND, domRefs } from "../constants.js";
+import { INDEX_NOT_FOUND, ONE_HUNDRED, domRefs } from "../constants.js";
 import {
   TASK_PLACEHOLDER_CLASS,
   TASK_SELECTED_CLASS,
@@ -313,7 +313,7 @@ export function setupTaskSortables() {
   zones.forEach((zone) => {
     const sortable = new Sortable(zone, {
       group: { name: TASK_SORT_GROUP, pull: true, put: true },
-      animation: 150,
+      animation: ONE_HUNDRED,
       draggable: "[data-task-id]",
       handle: undefined,
       filter: `.${TASK_PLACEHOLDER_CLASS}, button, a, input, textarea, select, label`,

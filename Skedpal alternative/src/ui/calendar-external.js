@@ -28,6 +28,13 @@ const memoryCache = new Map();
 let fetchChain = Promise.resolve();
 let prefetchTimeoutId = null;
 
+export function cancelExternalEventsPrefetch() {
+  if (!prefetchTimeoutId) {return false;}
+  clearTimeout(prefetchTimeoutId);
+  prefetchTimeoutId = null;
+  return true;
+}
+
 function normalizeCacheRange(range) {
   if (!range?.start || !range?.end) {return null;}
   const start = range.start instanceof Date ? range.start : new Date(range.start);
@@ -291,9 +298,7 @@ function buildAdjacentRange(range, offsetDays) {
 
 function schedulePrefetch(range, viewMode, options = {}) {
   if (!range?.start || !range?.end) {return;}
-  if (prefetchTimeoutId) {
-    clearTimeout(prefetchTimeoutId);
-  }
+  cancelExternalEventsPrefetch();
   prefetchTimeoutId = setTimeout(() => {
     prefetchTimeoutId = null;
     const rangeDays = getRangeDays(range);
@@ -422,10 +427,7 @@ export function invalidateExternalEventsCache() {
   memoryCache.clear();
   pendingFetches.clear();
   fetchChain = Promise.resolve();
-  if (prefetchTimeoutId) {
-    clearTimeout(prefetchTimeoutId);
-    prefetchTimeoutId = null;
-  }
+  cancelExternalEventsPrefetch();
 }
 
 export async function syncExternalEventsCache(events) {

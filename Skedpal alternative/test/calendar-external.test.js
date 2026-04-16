@@ -15,6 +15,7 @@ import { GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS } from "../src/core/constants
 import { getAllTasks, saveCalendarCacheEntry, saveTask } from "../src/data/db.js";
 import { buildBufferedExternalRange } from "../src/ui/calendar-external-range.js";
 import {
+  cancelExternalEventsPrefetch,
   ensureExternalEvents,
   getExternalEventsForRange,
   invalidateExternalEventsCache,
@@ -861,6 +862,44 @@ describe("calendar external events", () => {
       await ensureExternalEvents(range, viewMode);
       await new Promise((resolve) => originalSetTimeout(resolve, 0));
       assert.ok(called >= 0);
+    } finally {
+      globalThis.setTimeout = originalSetTimeout;
+      globalThis.clearTimeout = originalClearTimeout;
+    }
+  });
+
+  it("cancels a scheduled prefetch timer", async () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      googleCalendarIds: ["calendar-1"]
+    };
+    const cacheKey = buildKey(bufferedRange, viewMode, state.settingsCache.googleCalendarIds);
+    await saveCalendarCacheEntry({
+      key: cacheKey,
+      viewMode,
+      calendarIdsKey: "calendar-1",
+      range: {
+        start: bufferedRange.start.toISOString(),
+        end: bufferedRange.end.toISOString()
+      },
+      events: [],
+      syncTokensByCalendar: {},
+      updatedAt: new Date().toISOString()
+    });
+    const originalSetTimeout = globalThis.setTimeout;
+    const originalClearTimeout = globalThis.clearTimeout;
+    let clearedTimerId = null;
+    globalThis.setTimeout = () => 42;
+    globalThis.clearTimeout = (timerId) => {
+      clearedTimerId = timerId;
+    };
+
+    try {
+      await ensureExternalEvents(range, viewMode);
+
+      assert.strictEqual(cancelExternalEventsPrefetch(), true);
+      assert.strictEqual(clearedTimerId, 42);
+      assert.strictEqual(cancelExternalEventsPrefetch(), false);
     } finally {
       globalThis.setTimeout = originalSetTimeout;
       globalThis.clearTimeout = originalClearTimeout;

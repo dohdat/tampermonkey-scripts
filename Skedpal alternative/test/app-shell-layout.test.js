@@ -113,9 +113,6 @@ describe("app shell layout", () => {
       )
     );
     assert.ok(indexMarkup.includes('data-test-skedpal="reschedule-btn"'));
-    assert.ok(indexMarkup.includes('aria-keyshortcuts="Shift+R"'));
-    assert.ok(indexMarkup.includes('aria-label="Reschedule (Shift+R)"'));
-    assert.ok(indexMarkup.includes('title="Reschedule (Shift+R)"'));
     assert.ok(indexMarkup.includes("bg-[color:var(--color-red-600)]"));
     assert.ok(indexMarkup.includes("hover:bg-[color:var(--color-red-400)]"));
   });

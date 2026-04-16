@@ -31,6 +31,10 @@ function createGlobalSearchControls(overrides = {}) {
       const { openNewTaskWithDefaults } = await import("./tasks/task-form-ui.js");
       return openNewTaskWithDefaults();
     },
+    handleReschedule: async () => {
+      const { handleReschedule } = await import("./tasks/tasks-actions.js");
+      return handleReschedule();
+    },
     resetTimeMapForm: async () => {
       const { resetTimeMapForm } = await import("./time-maps.js");
       return resetTimeMapForm();
@@ -74,6 +78,9 @@ async function openReportSection(sectionId, controls) {
 const GLOBAL_SEARCH_COMMAND_HANDLERS = Object.freeze({
   "new-task": async (_payload, controls) => {
     await controls.openNewTaskWithDefaults();
+  },
+  reschedule: async (_payload, controls) => {
+    await controls.handleReschedule();
   },
   "new-template": async (_payload, controls) => {
     await openSettingsSection("templates", controls);

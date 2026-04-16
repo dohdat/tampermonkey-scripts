@@ -33,6 +33,7 @@ const SEARCH_SCORE_BONUS = Object.freeze({
   tokenTitleContains: 35,
   tokenFallback: 12
 });
+const SEARCH_WEIGHT_TOP_BOOST = 30;
 const SEARCH_WEIGHT_PRIMARY_BOOST = 20;
 const SEARCH_WEIGHT_SECONDARY_BOOST = 10;
 
@@ -104,6 +105,17 @@ function getSubsectionName(settings = {}, sectionId = "", subsectionId = "") {
 
 function buildCommandEntries() {
   return [
+    buildGlobalSearchEntry({
+      id: "command:reschedule",
+      kind: "command",
+      group: "Commands",
+      title: "Reschedule",
+      subtitle: "Run the scheduler now",
+      iconSvg: calendarIconSvg,
+      keywords: "reschedule schedule scheduler run now refresh planning command",
+      weight: SEARCH_WEIGHT_BASE.command + SEARCH_WEIGHT_TOP_BOOST,
+      payload: { commandId: "reschedule" }
+    }),
     buildGlobalSearchEntry({
       id: "command:new-task",
       kind: "command",

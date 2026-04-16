@@ -247,6 +247,7 @@ describe("global search", () => {
     assert.ok(entries.some((entry) => entry.kind === "template" && entry.title === "Weekly review"));
     assert.ok(entries.some((entry) => entry.kind === "timemap" && entry.title === "Deep Work"));
     assert.ok(entries.some((entry) => entry.kind === "settings-section" && entry.title === "Templates"));
+    assert.ok(entries.some((entry) => entry.id === "command:reschedule" && entry.title === "Reschedule"));
   });
 
   it("does not index completed tasks", () => {
@@ -513,6 +514,7 @@ describe("global search", () => {
         ]),
       openTemplateEditor: async (template) => calls.push(["template", template?.id || null]),
       openNewTaskWithDefaults: async () => calls.push(["new-task"]),
+      handleReschedule: async () => calls.push(["reschedule"]),
       resetTimeMapForm: async () => calls.push(["reset-timemap"]),
       openTimeMapForm: async () => calls.push(["open-timemap"]),
       setActiveSettingsSection: async (sectionId) => calls.push(["settings-section", sectionId]),
@@ -522,6 +524,7 @@ describe("global search", () => {
     };
 
     await activateGlobalSearchEntry({ kind: "command", payload: { commandId: "new-task" } }, overrides);
+    await activateGlobalSearchEntry({ kind: "command", payload: { commandId: "reschedule" } }, overrides);
     await activateGlobalSearchEntry({ kind: "command", payload: { commandId: "new-template" } }, overrides);
     await activateGlobalSearchEntry({ kind: "command", payload: { commandId: "new-timemap" } }, overrides);
     await activateGlobalSearchEntry({ kind: "view", payload: { viewId: "tasks" } }, overrides);
@@ -548,6 +551,7 @@ describe("global search", () => {
     assert.strictEqual(unknown, false);
     assert.deepStrictEqual(calls, [
       ["new-task"],
+      ["reschedule"],
       ["settings-section", "templates"],
       ["switch-view", "settings"],
       ["sync-settings"],
@@ -586,6 +590,7 @@ describe("global search", () => {
     const unmatched = filterGlobalSearchEntries(entries, "not-a-real-search-target");
 
     assert.ok(suggestions.length <= 18);
+    assert.strictEqual(suggestions[0]?.id, "command:reschedule");
     assert.strictEqual(unmatched.length, 0);
   });
 

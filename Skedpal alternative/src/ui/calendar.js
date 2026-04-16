@@ -44,6 +44,7 @@ import {
 import {
   ensureExternalEvents,
   hydrateExternalEvents,
+  cancelExternalEventsPrefetch,
   markExternalEventsCacheDirty,
   syncExternalEventsCache
 } from "./calendar-external.js";
@@ -60,9 +61,7 @@ import {
 import { saveTask, saveTasks } from "../data/db.js";
 import { getTaskAndDescendants } from "./utils.js";
 import { showNotificationBanner, showUndoBanner } from "./notifications.js";
-import {
-  HOUR_HEIGHT
-} from "./calendar-render.js";
+import { HOUR_HEIGHT } from "./calendar-render.js";
 import {
   buildCalendarRenderSignature,
   renderCalendarFrame
@@ -145,7 +144,6 @@ function runNextExternalDelete() {
 }
 
 function emitTasksUpdated() { window.dispatchEvent(new Event("skedpal:tasks-updated")); }
-
 function getOccurrenceIsoFromMeta(eventMeta) {
   if (!eventMeta?.start) {return null;}
   const occurrenceDate = new Date(eventMeta.start);
@@ -407,6 +405,7 @@ export function syncCalendarViewRuntime() {
     return;
   }
   stopNowIndicatorTimer();
+  cancelExternalEventsPrefetch();
   cleanupCalendarDragHandlers();
 }
 function handleCalendarEventClick(event) {
@@ -590,6 +589,7 @@ export function cleanupCalendarView() {
   calendarWeekBtn?.removeEventListener("click", handleCalendarWeekClick);
   calendarRenderVersion += 1;
   stopNowIndicatorTimer();
+  cancelExternalEventsPrefetch();
   clearCalendarViewModeAnimation();
   cleanupCalendarDragHandlers();
   cleanupCalendarCreateModal();

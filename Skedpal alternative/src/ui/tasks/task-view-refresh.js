@@ -7,6 +7,13 @@ import { renderTaskReminderBadge } from "./task-reminders.js";
 import { renderTasks } from "./tasks-render.js";
 import { refreshTodayView, renderTodayView } from "./today-view.js";
 
+export function shouldRefreshVisibleCalendar() {
+  return (
+    domRefs.tasksCalendarSplitWrap?.dataset?.split === "true" ||
+    domRefs.appShell?.dataset?.activeView === "calendar"
+  );
+}
+
 export function renderTimeMapsAndTasks(timeMaps) {
   renderTasks(state.tasksCache, timeMaps);
   renderBreadcrumb();
@@ -22,7 +29,9 @@ export function renderTimeMapsAndTasks(timeMaps) {
   } else {
     renderTodayView(state.tasksCache, timeMaps, todayOptions);
   }
-  renderCalendar(state.tasksCache);
+  if (shouldRefreshVisibleCalendar()) {
+    renderCalendar(state.tasksCache);
+  }
   renderReportIfVisible(state.tasksCache);
   renderTaskReminderBadge(state.tasksCache);
 }

@@ -350,16 +350,21 @@ function applyTaskFormSubsectionTemplate(
     preserveTitle = false,
     preserveLink = false
   } = options;
+  const parentId = (taskParentIdInput?.value || "").trim();
+  const shouldApplyTaskTemplate = !parentId;
   const template = resolveSubsectionTemplate(sectionId, subsectionId);
   const templateSubtaskScheduleMode = normalizeSubtaskScheduleMode(template?.subtaskScheduleMode);
   const values = buildTemplateFormValues(template);
+  values.parentId = parentId;
   values.title = resolveSubsectionTemplateTitle(template, preserveTitle);
   values.link = preserveLink ? taskLinkInput?.value || "" : "";
   setTaskFormBasics(values);
   setTaskFormSectionFields(sectionId, subsectionId);
   renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], template?.timeMapIds || []);
   setTaskSubtaskScheduleMode(templateSubtaskScheduleMode);
-  setTaskTemplateSelection(template?.taskTemplateId || "");
+  setTaskTemplateSelection(
+    shouldApplyTaskTemplate ? template?.taskTemplateId || "" : ""
+  );
 }
 
 function applyAutoDetectedSubsectionForLink(link = "") {

@@ -1660,6 +1660,38 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-duration").value, "90");
   });
 
+  it("does not apply the subsection default task template to new subtasks", () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.taskTemplatesCache = [{ id: "tpl-1", title: "Planning Template" }];
+    state.settingsCache.subsections = {
+      s1: [
+        {
+          id: "sub1",
+          name: "Deep",
+          template: {
+            title: "Template task",
+            taskTemplateId: "tpl-1",
+            durationMin: 45
+          }
+        }
+      ]
+    };
+    state.taskFormMode = null;
+    state.tasksTimeMapsCache = [];
+
+    elementMap.get("task-id").value = "";
+    elementMap.get("task-parent-id").value = "parent-1";
+    elementMap.get("task-title").value = "";
+    elementMap.get("task-section").value = "s1";
+    elementMap.get("task-subsection").value = "sub1";
+
+    const applied = syncTaskFormWithSelectedSubsection();
+
+    assert.strictEqual(applied, true);
+    assert.strictEqual(elementMap.get("task-duration").value, "45m");
+    assert.strictEqual(elementMap.get("task-template-select").value, "");
+  });
+
   it("merges the subsection default title into right-click create-task titles", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.settingsCache.subsections = {

@@ -5,7 +5,7 @@ import { uuid } from "../utils.js";
 import { buildSubtasksFromTemplateForParent } from "./task-templates-helpers.js";
 
 function resolveSubsectionTaskTemplate(task) {
-  if (!task?.section || !task?.subsection) {return null;}
+  if (!task?.section || !task?.subsection || task?.subtaskParentId) {return null;}
   const subsectionTemplate = getSubsectionTemplate(task.section, task.subsection);
   const taskTemplateId = subsectionTemplate?.taskTemplateId || "";
   if (!taskTemplateId) {return null;}

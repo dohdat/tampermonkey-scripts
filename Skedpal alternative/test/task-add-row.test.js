@@ -274,6 +274,43 @@ describe("task add row helpers", () => {
     state.taskTemplatesCache = previousTemplates;
   });
 
+  it("does not build quick-add template subtasks for subtasks", () => {
+    const previousSettings = state.settingsCache;
+    const previousTemplates = state.taskTemplatesCache;
+    state.settingsCache = {
+      ...state.settingsCache,
+      subsections: {
+        sectionX: [
+          {
+            id: "subX",
+            name: "Sub",
+            template: { taskTemplateId: "tpl-1" }
+          }
+        ]
+      }
+    };
+    state.taskTemplatesCache = [
+      {
+        id: "tpl-1",
+        title: "Parent template",
+        subtasks: [{ id: "tpl-sub-1", title: "Child template", durationMin: 15 }]
+      }
+    ];
+
+    const created = buildQuickAddTemplateSubtasks({
+      id: "task-subtask",
+      title: "Subtask",
+      section: "sectionX",
+      subsection: "subX",
+      subtaskParentId: "parent-task",
+      timeMapIds: ["tm-1"]
+    });
+
+    assert.deepStrictEqual(created, []);
+    state.settingsCache = previousSettings;
+    state.taskTemplatesCache = previousTemplates;
+  });
+
   it("handles non-array task snapshots when building quick-add template subtasks", () => {
     const previousSettings = state.settingsCache;
     const previousTemplates = state.taskTemplatesCache;

@@ -27,7 +27,6 @@ import {
   switchView,
   goHome
 } from "./navigation.js";
-import { invalidateExternalEventsCache } from "./calendar-external.js";
 import { applyPrioritySelectColor, updateUrlWithCalendarView } from "./utils.js";
 import { closeTaskForm } from "./ui.js";
 import { indentTaskUnderPrevious, outdentTask } from "./tasks/tasks-sortable.js";
@@ -51,6 +50,7 @@ import { closeTaskOrganizationModal, handleTaskOrganizationModalClick } from "./
 import { registerTaskCompletionSoundPriming } from "./task-completion-sound.js";
 import { initTooltipController } from "./tooltip.js";
 import { initTaskFloatingPanelPositioning } from "./tasks/task-floating-panel.js";
+import { prepareViewStateForNavigation } from "./navigation-helpers.js";
 const handleTaskListKeydownEvent = (event) => handleTaskListInputKeydown(event, { refreshTasksFn: loadTasks });
 const handleTaskListPasteEvent = (event) => handleTaskListInputPaste(event, { refreshTasksFn: loadTasks });
 const {
@@ -143,11 +143,8 @@ function handleNavButtonClick(event) {
     goHome();
     return;
   }
-  if (view === "calendar") {
-    invalidateExternalEventsCache();
-    state.calendarExternalAllowFetch = true;
-  }
   if (view) {
+    prepareViewStateForNavigation(view);
     switchView(view);
   }
 }

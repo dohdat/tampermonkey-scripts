@@ -1,3 +1,5 @@
+import { state } from "./state/page-state.js";
+
 export function getActiveViewId(views = []) {
   const activeView = views.find((view) => !view?.classList?.contains?.("hidden"));
   return activeView?.id || "";
@@ -46,4 +48,10 @@ export function resolveZoomHistoryMode(currentView, updateUrl, historyMode) {
 
 export function shouldDockCalendarSidebarToggle(resolvedTarget) {
   return resolvedTarget === "calendar";
+}
+
+export function prepareViewStateForNavigation(resolvedTarget) {
+  if (resolvedTarget !== "calendar") {return false;}
+  state.calendarExternalAllowFetch = true;
+  return true;
 }

@@ -3,12 +3,14 @@ import { describe, it } from "mocha";
 
 const {
   getActiveViewId,
+  prepareViewStateForNavigation,
   resolveCalendarAnchorDate,
   resolveZoomHistoryMode,
   shouldDockCalendarSidebarToggle,
   shouldReplayViewAnimation,
   shouldResetScroll
 } = await import("../src/ui/navigation-helpers.js");
+const { state } = await import("../src/ui/state/page-state.js");
 
 class FakeElement {
   constructor(id = "", hidden = false) {
@@ -73,5 +75,26 @@ describe("navigation helpers", () => {
     assert.strictEqual(shouldDockCalendarSidebarToggle("calendar"), true);
     assert.strictEqual(shouldDockCalendarSidebarToggle("tasks"), false);
     assert.strictEqual(shouldDockCalendarSidebarToggle("report"), false);
+  });
+
+  it("arms calendar refreshes without clearing cached external events on navigation", () => {
+    const originalEvents = [{ id: "ext-1", calendarId: "cal-1" }];
+    const originalRange = {
+      start: new Date("2026-04-15T00:00:00.000Z"),
+      end: new Date("2026-04-22T00:00:00.000Z")
+    };
+    state.calendarExternalAllowFetch = false;
+    state.calendarExternalRangeKey = "calendar-ui:key";
+    state.calendarExternalPendingKey = "pending:key";
+    state.calendarExternalEvents = originalEvents;
+    state.calendarExternalRange = originalRange;
+
+    assert.strictEqual(prepareViewStateForNavigation("calendar"), true);
+    assert.strictEqual(state.calendarExternalAllowFetch, true);
+    assert.strictEqual(state.calendarExternalRangeKey, "calendar-ui:key");
+    assert.strictEqual(state.calendarExternalPendingKey, "pending:key");
+    assert.strictEqual(state.calendarExternalEvents, originalEvents);
+    assert.strictEqual(state.calendarExternalRange, originalRange);
+    assert.strictEqual(prepareViewStateForNavigation("tasks"), false);
   });
 });

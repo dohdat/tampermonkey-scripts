@@ -26,14 +26,11 @@ import {
   applyCalendarViewModeAnimation,
   clearCalendarViewModeAnimation,
   getActiveCalendarViewMode,
-  getCalendarViewStep,
-  updateCalendarTitle,
-  updateViewToggle
+  getCalendarViewStep
 } from "./calendar-view-ui.js";
 import {
   buildEventMetaFromDataset,
-  buildUpdatedTaskForPin,
-  getScheduledEvents
+  buildUpdatedTaskForPin
 } from "./calendar-helpers.js";
 export { buildUpdatedTaskForDrag, formatRescheduledMessage } from "./calendar-helpers.js";
 export { buildExternalUpdatePayload } from "./calendar-drag.js";
@@ -46,12 +43,10 @@ import {
 } from "./calendar-event-modal.js";
 import {
   ensureExternalEvents,
-  getExternalEventsForRange,
   hydrateExternalEvents,
   markExternalEventsCacheDirty,
   syncExternalEventsCache
 } from "./calendar-external.js";
-import { focusCalendarEvent } from "./calendar-task-focus.js";
 import { ensureCalendarDragHandlers, cleanupCalendarDragHandlers } from "./calendar-drag.js";
 import {
   initCalendarCreateModal,
@@ -66,15 +61,18 @@ import { saveTask, saveTasks } from "../data/db.js";
 import { getTaskAndDescendants } from "./utils.js";
 import { showNotificationBanner, showUndoBanner } from "./notifications.js";
 import {
-  HOUR_HEIGHT,
-  buildEmptyState,
-  renderCalendarGrid
+  HOUR_HEIGHT
 } from "./calendar-render.js";
+import {
+  buildCalendarRenderSignature,
+  renderCalendarFrame
+} from "./calendar-frame.js";
 import { playTaskCompletionSound } from "./task-completion-sound.js";
 import { triggerCalendarCompletionFeedback } from "./tasks/task-completion-feedback.js";
 
 let nowIndicatorTimer = null;
 let calendarViewInitialized = false;
+let calendarRenderVersion = 0;
 const pendingExternalDeleteKeys = new Set();
 const externalDeleteQueue = [];
 let externalDeleteQueueRunning = false;
@@ -146,9 +144,7 @@ function runNextExternalDelete() {
     });
 }
 
-function emitTasksUpdated() {
-  window.dispatchEvent(new Event("skedpal:tasks-updated"));
-}
+function emitTasksUpdated() { window.dispatchEvent(new Event("skedpal:tasks-updated")); }
 
 function getOccurrenceIsoFromMeta(eventMeta) {
   if (!eventMeta?.start) {return null;}
@@ -238,9 +234,7 @@ function handleCalendarActionButtons(event) {
 }
 
 function setDeleteButtonState(button, disabled) {
-  if (!button) {return;}
-  button.disabled = Boolean(disabled);
-  button.classList.toggle("opacity-60", Boolean(disabled));
+  if (!button) {return;} button.disabled = Boolean(disabled); button.classList.toggle("opacity-60", Boolean(disabled));
 }
 
 function removeExternalEvent(payload) {
@@ -377,6 +371,44 @@ function updateNowIndicator() {
   todayCol.appendChild(indicator);
 }
 
+function stopNowIndicatorTimer() {
+  if (!nowIndicatorTimer) {return;}
+  clearInterval(nowIndicatorTimer);
+  nowIndicatorTimer = null;
+}
+
+function ensureNowIndicatorTimer() {
+  if (nowIndicatorTimer || typeof window === "undefined") {return;}
+  nowIndicatorTimer = window.setInterval(() => {
+    if (!isCalendarVisible()) {
+      stopNowIndicatorTimer();
+      return;
+    }
+    updateNowIndicator();
+  }, MS_PER_MINUTE);
+}
+
+function getCurrentCalendarRenderSignature() {
+  const splitVisible = isCalendarSplitVisible();
+  const viewMode = getActiveCalendarViewMode(splitVisible);
+  const range = getCalendarRange(state.calendarAnchorDate, viewMode);
+  return buildCalendarRenderSignature(viewMode, range, splitVisible);
+}
+
+export function syncCalendarViewRuntime() {
+  if (!calendarViewInitialized) {return;}
+  if (isCalendarVisible()) {
+    ensureNowIndicatorTimer();
+    ensureCalendarDragHandlers({
+      onRender: renderCalendar,
+      onEventClick: handleCalendarGridClick
+    });
+    updateNowIndicator();
+    return;
+  }
+  stopNowIndicatorTimer();
+  cleanupCalendarDragHandlers();
+}
 function handleCalendarEventClick(event) {
   if (event.target?.closest?.("a")) {return;}
   if (handleCalendarActionButtons(event)) {return;}
@@ -502,40 +534,35 @@ export function focusCalendarNow(options = {}) {
 export async function renderCalendar(tasks = state.tasksCache) {
   const viewMode = getActiveCalendarViewMode(isCalendarSplitVisible());
   const range = getCalendarRange(state.calendarAnchorDate, viewMode);
-  await hydrateExternalEvents(range, viewMode, CALENDAR_UI_EXTERNAL_FETCH_OPTIONS);
-  const scheduledEvents = getScheduledEvents(tasks);
-  const externalEvents = getExternalEventsForRange(range, viewMode);
-  const events = [...scheduledEvents, ...externalEvents].filter(
-    (event) => event.end > range.start && event.start < range.end
-  );
-  const timeMapColorById = new Map(
-    (state.tasksTimeMapsCache || [])
-      .filter((timeMap) => timeMap?.id && timeMap?.color)
-      .map((timeMap) => [timeMap.id, timeMap.color])
-  );
-  updateCalendarTitle(viewMode);
-  updateViewToggle(viewMode);
-  renderCalendarGrid(range, events, timeMapColorById, domRefs.calendarGrid, {
-    splitView: isCalendarSplitVisible()
-  });
-  updateNowIndicator();
-  if (state.calendarFocusTaskId) {
-    focusCalendarEvent(state.calendarFocusTaskId, {
-      behavior: state.calendarFocusBehavior || "auto",
-      persist: false,
-      allowWithoutScroll: true,
-      occurrenceId: state.calendarFocusOccurrenceId || "",
-      dateKey: state.calendarFocusDateKey || ""
-    });
+  const splitVisible = isCalendarSplitVisible();
+  const renderVersion = ++calendarRenderVersion;
+  const requestedSignature = buildCalendarRenderSignature(viewMode, range, splitVisible);
+  renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
+  syncCalendarViewRuntime();
+  const hydrated = await hydrateExternalEvents(range, viewMode, CALENDAR_UI_EXTERNAL_FETCH_OPTIONS);
+  if (
+    hydrated &&
+    renderVersion === calendarRenderVersion &&
+    requestedSignature === getCurrentCalendarRenderSignature()
+  ) {
+    renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
   }
-  if (!events.length) {
-    domRefs.calendarGrid?.appendChild(buildEmptyState());
+  if (
+    renderVersion !== calendarRenderVersion ||
+    requestedSignature !== getCurrentCalendarRenderSignature()
+  ) {
+    return;
   }
   if (isCalendarVisible() && state.calendarExternalAllowFetch) {
     state.calendarExternalAllowFetch = false;
     ensureExternalEvents(range, viewMode, CALENDAR_UI_EXTERNAL_FETCH_OPTIONS)
       .then((updated) => {
-        if (updated) {
+        if (
+          updated &&
+          calendarViewInitialized &&
+          renderVersion === calendarRenderVersion &&
+          requestedSignature === getCurrentCalendarRenderSignature()
+        ) {
           renderCalendar(tasks);
         }
       })
@@ -561,10 +588,8 @@ export function cleanupCalendarView() {
   calendarDayBtn?.removeEventListener("click", handleCalendarDayClick);
   calendarThreeBtn?.removeEventListener("click", handleCalendarThreeClick);
   calendarWeekBtn?.removeEventListener("click", handleCalendarWeekClick);
-  if (nowIndicatorTimer) {
-    clearInterval(nowIndicatorTimer);
-    nowIndicatorTimer = null;
-  }
+  calendarRenderVersion += 1;
+  stopNowIndicatorTimer();
   clearCalendarViewModeAnimation();
   cleanupCalendarDragHandlers();
   cleanupCalendarCreateModal();
@@ -603,18 +628,9 @@ export function initCalendarView() {
   if (calendarThreeBtn) {
     calendarThreeBtn.addEventListener("click", handleCalendarThreeClick);
   }
-  if (calendarWeekBtn) {
-    calendarWeekBtn.addEventListener("click", handleCalendarWeekClick);
-  }
-  if (nowIndicatorTimer) {
-    clearInterval(nowIndicatorTimer);
-  }
-  nowIndicatorTimer = window.setInterval(updateNowIndicator, MS_PER_MINUTE);
+  if (calendarWeekBtn) { calendarWeekBtn.addEventListener("click", handleCalendarWeekClick); }
   renderCalendar();
-  ensureCalendarDragHandlers({
-    onRender: renderCalendar,
-    onEventClick: handleCalendarGridClick
-  });
   initCalendarCreateModal({ onRender: renderCalendar });
   initCalendarEventModal();
+  syncCalendarViewRuntime();
 }

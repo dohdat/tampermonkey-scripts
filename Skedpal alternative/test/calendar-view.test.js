@@ -1,3 +1,4 @@
+import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { describe, it, beforeEach } from "mocha";
 
@@ -146,6 +147,7 @@ elements.set("calendar-three", new FakeElement("button"));
 elements.set("calendar-week", new FakeElement("button"));
 elements.set("tasks-calendar-split", new FakeElement("div"));
 elements.set("app-header", new FakeElement("div"));
+elements.set("app-shell", new FakeElement("div"));
 elements.get("calendar-grid").setAttribute("data-test-skedpal", "calendar-grid");
 elements.get("calendar-title").setAttribute("data-test-skedpal", "calendar-title");
 elements.get("calendar-prev").setAttribute("data-test-skedpal", "calendar-prev");
@@ -155,12 +157,15 @@ elements.get("calendar-three").setAttribute("data-test-skedpal", "calendar-three
 elements.get("calendar-week").setAttribute("data-test-skedpal", "calendar-week");
 elements.get("tasks-calendar-split").setAttribute("data-test-skedpal", "tasks-calendar-split");
 elements.get("app-header").setAttribute("data-test-skedpal", "app-header");
+elements.get("app-shell").setAttribute("data-test-skedpal", "app-shell");
 
 function installDomStubs() {
   global.document = {
     createElement: (tag) => new FakeElement(tag),
     createTextNode: (text) => ({ nodeType: 3, textContent: text }),
     getElementById: (id) => elements.get(id) || null,
+    querySelectorAll: () => [],
+    querySelector: () => null,
     addEventListener: () => {},
     removeEventListener: () => {}
   };
@@ -179,6 +184,7 @@ domRefs.calendarThreeBtn = elements.get("calendar-three");
 domRefs.calendarWeekBtn = elements.get("calendar-week");
 domRefs.tasksCalendarSplitWrap = elements.get("tasks-calendar-split");
 domRefs.appHeader = elements.get("app-header");
+domRefs.appShell = elements.get("app-shell");
 
 const calendar = await import("../src/ui/calendar.js");
 const {
@@ -186,9 +192,11 @@ const {
   focusCalendarEvent,
   renderCalendar,
   initCalendarView,
-  cleanupCalendarView
+  cleanupCalendarView,
+  syncCalendarViewRuntime
 } = calendar;
 const { ensureExternalEvents } = await import("../src/ui/calendar-external.js");
+const { buildCalendarRenderSignature } = await import("../src/ui/calendar-frame.js");
 const {
   animateCalendarGridTransition,
   clearCalendarViewModeAnimation,
@@ -241,6 +249,7 @@ describe("calendar view", () => {
       replaceState: () => {},
       pushState: () => {}
     };
+    globalThis.history = globalThis.window.history;
     globalThis.window.setTimeout = globalThis.setTimeout;
     globalThis.window.clearTimeout = globalThis.clearTimeout;
     globalThis.window.addEventListener = globalThis.window.addEventListener || (() => {});
@@ -253,6 +262,7 @@ describe("calendar view", () => {
     domRefs.calendarThreeBtn = elements.get("calendar-three");
     domRefs.calendarWeekBtn = elements.get("calendar-week");
     domRefs.tasksCalendarSplitWrap = elements.get("tasks-calendar-split");
+    domRefs.appShell = elements.get("app-shell");
     domRefs.calendarGrid.children = [];
     domRefs.calendarGrid._handlers = {};
     domRefs.calendarGrid._classSet = new Set();
@@ -271,6 +281,7 @@ describe("calendar view", () => {
     domRefs.calendarWeekBtn._classSet = new Set();
     domRefs.tasksCalendarSplitWrap.dataset.split = "false";
     domRefs.appHeader = elements.get("app-header");
+    domRefs.appShell.dataset.activeView = "tasks";
     state.calendarAnchorDate = new Date(2026, 0, 6);
     state.calendarViewMode = "week";
     state.calendarViewAnimationTimeout = null;
@@ -382,6 +393,26 @@ describe("calendar view", () => {
     assert.ok(empty);
   });
 
+  it("renders the calendar frame synchronously before async hydration settles", async () => {
+    state.calendarViewMode = "week";
+    domRefs.appShell.dataset.activeView = "calendar";
+
+    const renderPromise = renderCalendar([]);
+
+    assert.ok(domRefs.calendarGrid.children.length > 0);
+    assert.strictEqual(domRefs.calendarTitle.textContent.includes("2026"), true);
+    assert.strictEqual(domRefs.calendarWeekBtn.classList.contains("calendar-view-btn--active"), true);
+    assert.strictEqual(domRefs.calendarDayBtn.classList.contains("calendar-view-btn--active"), false);
+    assert.strictEqual(domRefs.calendarThreeBtn.classList.contains("calendar-view-btn--active"), false);
+
+    await renderPromise;
+  });
+
+  it("builds a fallback render signature without a full range", () => {
+    assert.strictEqual(buildCalendarRenderSignature("day", null, true), "day::split");
+    assert.strictEqual(buildCalendarRenderSignature("", null, false), "week::full");
+  });
+
   it("keeps the now indicator in timed day columns when all-day events exist", async () => {
     state.calendarViewMode = "day";
     state.calendarAnchorDate = new Date();
@@ -436,6 +467,26 @@ describe("calendar view", () => {
     assert.strictEqual(Boolean(empty), false);
     const blocks = domRefs.calendarGrid.querySelectorAll('[data-test-skedpal="calendar-event"]');
     assert.ok(blocks.length >= 2);
+  });
+
+  it("applies focus state while rendering scheduled events", async () => {
+    state.calendarViewMode = "day";
+    state.calendarFocusTaskId = "task-focus";
+    const anchor = new Date(2026, 0, 10, 12, 0, 0, 0);
+    state.calendarAnchorDate = new Date(anchor);
+    const task = {
+      id: "task-focus",
+      title: "Focused",
+      scheduledInstances: [
+        { start: new Date(anchor.getTime() - 30 * 60000).toISOString(), end: anchor.toISOString() }
+      ],
+      scheduleStatus: "scheduled"
+    };
+
+    await renderCalendar([task]);
+
+    const blocks = domRefs.calendarGrid.querySelectorAll('[data-test-skedpal="calendar-event"]');
+    assert.strictEqual(blocks.length > 0, true);
   });
 
   it("rerenders when external fetch signals updates", async () => {
@@ -563,5 +614,57 @@ describe("calendar view", () => {
     globalThis.window = originalWindow;
     globalThis.setInterval = originalSetInterval;
     globalThis.clearInterval = originalClearInterval;
+  });
+
+  it("tears down calendar runtime listeners when the view becomes hidden", () => {
+    const originalWindow = globalThis.window;
+    const originalSetInterval = globalThis.setInterval;
+    const originalClearInterval = globalThis.clearInterval;
+    const intervalIds = [];
+    const clearedIds = [];
+
+    globalThis.window = {
+      location: { href: "https://example.com/?view=calendar&calendarView=week" },
+      listeners: {},
+      addEventListener(type, handler) {
+        this.listeners[type] = handler;
+      },
+      removeEventListener(type, handler) {
+        if (this.listeners[type] === handler) {
+          delete this.listeners[type];
+        }
+      }
+    };
+    globalThis.setInterval = () => {
+      const nextId = intervalIds.length + 1;
+      intervalIds.push(nextId);
+      return nextId;
+    };
+    globalThis.clearInterval = (intervalId) => {
+      clearedIds.push(intervalId);
+    };
+    globalThis.window.setInterval = globalThis.setInterval;
+    globalThis.window.clearInterval = globalThis.clearInterval;
+    domRefs.appShell.dataset.activeView = "calendar";
+
+    try {
+      initCalendarView();
+
+      assert.strictEqual(typeof globalThis.window.listeners.pointermove, "function");
+      assert.strictEqual(intervalIds.length > 0, true);
+
+      domRefs.appShell.dataset.activeView = "tasks";
+      syncCalendarViewRuntime();
+
+      assert.strictEqual(globalThis.window.listeners.pointermove, undefined);
+      assert.strictEqual(globalThis.window.listeners.pointerup, undefined);
+      assert.strictEqual(globalThis.window.listeners.pointercancel, undefined);
+      assert.strictEqual(clearedIds.length > 0, true);
+    } finally {
+      cleanupCalendarView();
+      globalThis.window = originalWindow;
+      globalThis.setInterval = originalSetInterval;
+      globalThis.clearInterval = originalClearInterval;
+    }
   });
 });

@@ -141,6 +141,8 @@ export const TASK_ACTION_MENU_VIEWPORT_PADDING_PX = EIGHT;
 export const TASK_ACTION_MENU_POINTER_OFFSET_PX = FOUR;
 export const TASK_ACTION_MENU_FALLBACK_WIDTH_PX = 176;
 export const TASK_ACTION_MENU_FALLBACK_HEIGHT_PX = 220;
+export const UI_GLOBAL_SEARCH_RESULT_LIMIT = 40, UI_GLOBAL_SEARCH_SUGGESTION_LIMIT = 18;
+export const UI_GLOBAL_SEARCH_GROUP_ORDER = Object.freeze(["Commands", "Navigation", "Tasks", "Sections", "Templates", "TimeMaps", "Settings", "Reports"]);
 export const TASK_COMPLETE_SOUND_NOTES = Object.freeze([
   TASK_COMPLETE_SOUND_NOTE_E5,
   TASK_COMPLETE_SOUND_NOTE_G5,
@@ -179,6 +181,7 @@ export const fullPageEnterIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20"
 export const fullPageExitIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7H3.5V3.5"></path><path d="M13 7h3.5V3.5"></path><path d="M7 13H3.5v3.5"></path><path d="M13 13h3.5v3.5"></path></svg>`;
 export const plusIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 4v12M4 10h12" stroke-linecap="round"></path></svg>`;
 export const minusIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10h12" stroke-linecap="round"></path></svg>`;
+export const searchIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="4.75"></circle><path d="m12 12 4 4"></path></svg>`;
 export const sortIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v12"></path><path d="m4 6 2-2 2 2"></path><path d="M14 16V4"></path><path d="m12 14 2 2 2-2"></path></svg>`;
 export const priorityFlagIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v14"></path><path d="M6 4.5h7l-1.5 2.6L13 9.5H6Z"></path></svg>`;
 export const priorityFlagFilledIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M4.75 2.75v13.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M6 4h8.1c.45 0 .72.5.47.88L12.95 7.4l1.62 2.52c.25.39-.02.88-.47.88H6Z" fill="currentColor"></path></svg>`;
@@ -246,18 +249,14 @@ export const TASK_SELECTED_CLASS = "sortable-selected";
 export const TASK_SELECTION_MIN_COUNT = TWO;
 export const SUBTASK_ORDER_OFFSET = 0.01;
 export const sortableHighlightClasses = ["ring-1", "ring-lime-400/50"];
-export const TASK_FUTURE_START_COLLAPSE_LABEL = "Collapse future-start tasks";
-export const TASK_FUTURE_START_EXPAND_LABEL = "Expand future-start tasks";
-
+export const TASK_FUTURE_START_COLLAPSE_LABEL = "Collapse future-start tasks", TASK_FUTURE_START_EXPAND_LABEL = "Expand future-start tasks";
 export const domRefs = {
   views: [...document.querySelectorAll(".view")],
   navButtons: [...document.querySelectorAll(".nav-btn")],
-  appShell: document.querySelector
-    ? document.querySelector("[data-test-skedpal='app-shell']")
-    : null,
-  sidebar: document.getElementById("sidebar"),
-  sidebarToggleBtn: document.getElementById("sidebar-toggle"),
-  sidebarBackdrop: document.getElementById("sidebar-backdrop"),
+  appShell: document.querySelector ? document.querySelector("[data-test-skedpal='app-shell']") : null,
+  sidebar: document.getElementById("sidebar"), sidebarToggleBtn: document.getElementById("sidebar-toggle"),
+  sidebarBackdrop: document.getElementById("sidebar-backdrop"), globalSearchTrigger: document.getElementById("global-search-trigger"),
+  globalSearchModal: document.getElementById("global-search-modal"), globalSearchInput: document.getElementById("global-search-input"), globalSearchResults: document.getElementById("global-search-results"),
   taskList: document.getElementById("task-list"),
   taskSelectionBanner: document.getElementById("task-selection-banner"),
   taskSelectionCount: document.getElementById("task-selection-count"),

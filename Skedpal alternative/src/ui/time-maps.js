@@ -544,6 +544,11 @@ async function handleTimeMapEdit(editId, timeMaps) {
   switchView("settings");
 }
 
+export async function openTimeMapEditById(timeMapId, timeMaps = state.tasksTimeMapsCache || []) {
+  if (!timeMapId) {return;}
+  await handleTimeMapEdit(timeMapId, timeMaps);
+}
+
 async function handleTimeMapDelete(deleteId) {
   const confirmRemove = confirm("Delete this TimeMap? Tasks using it will be updated.");
   if (!confirmRemove) {return;}

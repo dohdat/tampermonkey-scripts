@@ -84,6 +84,22 @@ describe("app shell layout", () => {
     assert.ok(!markup.includes('data-test-skedpal="today-list"'));
   });
 
+  it("includes a sidebar search trigger and global search modal", () => {
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    assert.ok(markup.includes('id="global-search-trigger"'));
+    assert.ok(markup.includes('data-test-skedpal="global-search-trigger"'));
+    assert.ok(markup.includes('data-test-skedpal="global-search-trigger-shortcut"'));
+    assert.ok(markup.includes('id="global-search-modal"'));
+    assert.ok(markup.includes('data-test-skedpal="global-search-modal"'));
+    assert.ok(markup.includes('id="global-search-input"'));
+    assert.ok(markup.includes('data-test-skedpal="global-search-results"'));
+    const searchIndex = markup.indexOf('data-test-skedpal="global-search-trigger"');
+    const tasksIndex = markup.indexOf('data-test-skedpal="nav-tasks-button"');
+    assert.ok(searchIndex !== -1 && tasksIndex !== -1);
+    assert.ok(searchIndex < tasksIndex);
+  });
+
   it("keeps the task templates settings area compact", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 

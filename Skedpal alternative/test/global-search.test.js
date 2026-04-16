@@ -1,0 +1,771 @@
+import assert from "assert";
+import { afterEach, beforeEach, describe, it } from "mocha";
+
+class FakeClassList {
+  constructor() {
+    this.values = new Set();
+  }
+
+  add(...names) {
+    names.forEach((name) => this.values.add(name));
+  }
+
+  remove(...names) {
+    names.forEach((name) => this.values.delete(name));
+  }
+
+  toggle(name, force) {
+    if (force === undefined) {
+      if (this.values.has(name)) {
+        this.values.delete(name);
+        return false;
+      }
+      this.values.add(name);
+      return true;
+    }
+    if (force) {
+      this.values.add(name);
+      return true;
+    }
+    this.values.delete(name);
+    return false;
+  }
+
+  contains(name) {
+    return this.values.has(name);
+  }
+}
+
+function matchesDataSelector(node, selector) {
+  const match = selector.match(/^\[data-([a-z0-9-]+)(?:=["']?([^"'\]]+)["']?)?\]$/i);
+  if (!match) {return false;}
+  const attrName = `data-${match[1]}`;
+  if (!(attrName in (node.attributes || {}))) {return false;}
+  if (match[2] === undefined) {return true;}
+  return node.attributes[attrName] === match[2];
+}
+
+function findByTestAttr(root, value) {
+  if (!root) {return null;}
+  if (root.attributes?.["data-test-skedpal"] === value) {return root;}
+  for (const child of root.children || []) {
+    const found = findByTestAttr(child, value);
+    if (found) {return found;}
+  }
+  return null;
+}
+
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = tagName.toUpperCase();
+    this.children = [];
+    this.dataset = {};
+    this.attributes = {};
+    this.listeners = {};
+    this.parentElement = null;
+    this.className = "";
+    this.textContent = "";
+    this.innerHTML = "";
+    this.style = {};
+    this.value = "";
+    this.classList = new FakeClassList();
+  }
+
+  appendChild(child) {
+    child.parentElement = this;
+    this.children.push(child);
+    return child;
+  }
+
+  replaceChildren(...nodes) {
+    this.children = [];
+    nodes.forEach((node) => this.appendChild(node));
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+  }
+
+  getAttribute(name) {
+    return this.attributes[name];
+  }
+
+  addEventListener(type, handler) {
+    this.listeners[type] = handler;
+  }
+
+  removeEventListener(type, handler) {
+    if (this.listeners[type] === handler) {
+      delete this.listeners[type];
+    }
+  }
+
+  focus() {
+    global.document.activeElement = this;
+  }
+
+  select() {
+    this._selected = true;
+  }
+
+  scrollIntoView() {
+    this._scrolled = true;
+  }
+
+  closest(selector) {
+    let current = this;
+    while (current) {
+      if (matchesDataSelector(current, selector)) {
+        return current;
+      }
+      current = current.parentElement;
+    }
+    return null;
+  }
+}
+
+function createHandledEvent(overrides = {}) {
+  return {
+    preventDefault: () => {},
+    stopPropagation: () => {},
+    stopImmediatePropagation: () => {},
+    ...overrides
+  };
+}
+
+class FakeDocument {
+  constructor() {
+    this.listeners = {};
+    this.body = new FakeElement("body");
+    this.activeElement = null;
+  }
+
+  createElement(tagName) {
+    return new FakeElement(tagName);
+  }
+
+  addEventListener(type, handler) {
+    this.listeners[type] = handler;
+  }
+
+  removeEventListener(type, handler) {
+    if (this.listeners[type] === handler) {
+      delete this.listeners[type];
+    }
+  }
+
+  querySelectorAll() {
+    return [];
+  }
+
+  querySelector() {
+    return null;
+  }
+
+  getElementById() {
+    return null;
+  }
+}
+
+const previousDocument = global.document;
+const importDocument = new FakeDocument();
+const importElementMap = new Map();
+function getImportElement(key) {
+  if (!importElementMap.has(key)) {
+    importElementMap.set(key, new FakeElement("div"));
+  }
+  return importElementMap.get(key);
+}
+global.document = {
+  listeners: importDocument.listeners,
+  body: importDocument.body,
+  activeElement: importDocument.activeElement,
+  addEventListener: importDocument.addEventListener.bind(importDocument),
+  removeEventListener: importDocument.removeEventListener.bind(importDocument),
+  querySelectorAll: () => [],
+  querySelector: (selector) => getImportElement(`selector:${selector}`),
+  getElementById: (id) => getImportElement(`id:${id}`),
+  createElement: (tagName) => new FakeElement(tagName)
+};
+
+const { domRefs } = await import("../src/ui/constants.js");
+const { state } = await import("../src/ui/state/page-state.js");
+const { activateGlobalSearchEntry } = await import("../src/ui/global-search-actions.js");
+const {
+  buildGlobalSearchEntries,
+  filterGlobalSearchEntries,
+  groupGlobalSearchEntries
+} = await import("../src/ui/global-search-index.js");
+const { initGlobalSearch } = await import("../src/ui/global-search.js");
+
+describe("global search", () => {
+  beforeEach(() => {
+    state.tasksCache = [
+      {
+        id: "task-1",
+        title: "Laundry",
+        section: "home",
+        subsection: "cleaning",
+        priority: 3,
+        deleted: false
+      }
+    ];
+    state.taskTemplatesCache = [
+      {
+        id: "template-1",
+        title: "Weekly review",
+        subtasks: [{ id: "sub-1", title: "Check projects" }]
+      }
+    ];
+    state.tasksTimeMapsCache = [{ id: "timemap-1", name: "Deep Work" }];
+    state.settingsCache = {
+      sections: [{ id: "home", name: "Home" }],
+      subsections: {
+        home: [{ id: "cleaning", name: "Cleaning" }]
+      }
+    };
+  });
+
+  afterEach(() => {
+    global.document = previousDocument;
+    domRefs.globalSearchTrigger = null;
+    domRefs.globalSearchModal = null;
+    domRefs.globalSearchInput = null;
+    domRefs.globalSearchResults = null;
+    domRefs.settingsView = null;
+  });
+
+  it("indexes tasks, templates, settings, and timemaps", () => {
+    const entries = buildGlobalSearchEntries({
+      tasks: state.tasksCache,
+      templates: state.taskTemplatesCache,
+      settings: state.settingsCache,
+      timeMaps: state.tasksTimeMapsCache
+    });
+
+    assert.ok(entries.some((entry) => entry.kind === "task" && entry.title === "Laundry"));
+    assert.ok(entries.some((entry) => entry.kind === "template" && entry.title === "Weekly review"));
+    assert.ok(entries.some((entry) => entry.kind === "timemap" && entry.title === "Deep Work"));
+    assert.ok(entries.some((entry) => entry.kind === "settings-section" && entry.title === "Templates"));
+  });
+
+  it("does not index completed tasks", () => {
+    const entries = buildGlobalSearchEntries({
+      tasks: [
+        ...state.tasksCache,
+        {
+          id: "task-complete",
+          title: "Done already",
+          section: "home",
+          subsection: "cleaning",
+          priority: 2,
+          completed: true,
+          deleted: false
+        }
+      ],
+      templates: state.taskTemplatesCache,
+      settings: state.settingsCache,
+      timeMaps: state.tasksTimeMapsCache
+    });
+
+    assert.strictEqual(entries.some((entry) => entry.id === "task:task-complete"), false);
+    assert.ok(entries.some((entry) => entry.id === "task:task-1"));
+  });
+
+  it("handles null collections when building the global search index", () => {
+    const entries = buildGlobalSearchEntries({
+      tasks: null,
+      templates: null,
+      settings: {},
+      timeMaps: null
+    });
+
+    assert.ok(entries.some((entry) => entry.kind === "command"));
+    assert.ok(entries.some((entry) => entry.kind === "view"));
+    assert.strictEqual(entries.some((entry) => entry.kind === "task"), false);
+    assert.strictEqual(entries.some((entry) => entry.kind === "template"), false);
+    assert.strictEqual(entries.some((entry) => entry.kind === "timemap"), false);
+  });
+
+  it("filters and groups results by query", () => {
+    const entries = buildGlobalSearchEntries({
+      tasks: state.tasksCache,
+      templates: state.taskTemplatesCache,
+      settings: state.settingsCache,
+      timeMaps: state.tasksTimeMapsCache
+    });
+
+    const filtered = filterGlobalSearchEntries(entries, "laundry");
+    const groups = groupGlobalSearchEntries(filtered);
+
+    assert.strictEqual(filtered[0].title, "Laundry");
+    assert.strictEqual(groups[0].group, "Tasks");
+  });
+
+  it("uses fallback labels for sparse data and excludes deleted tasks", () => {
+    const entries = buildGlobalSearchEntries({
+      tasks: [
+        { id: "task-2", title: "Plan trip", section: "unknown", subsection: "missing", priority: 2, deleted: false },
+        { id: "task-3", title: "Loose note", section: "", subsection: "", priority: 0, deleted: false },
+        { id: "task-4", title: "Deleted task", section: "unknown", subsection: "", priority: 1, deleted: true }
+      ],
+      templates: [{ id: "template-2", title: "Starter", subtasks: [] }],
+      settings: {
+        sections: [{ id: "blank-section", name: "" }],
+        subsections: {
+          "blank-section": [{ id: "blank-subsection", name: "" }]
+        }
+      },
+      timeMaps: []
+    });
+
+    assert.strictEqual(entries.some((entry) => entry.id === "task:task-4"), false);
+    assert.strictEqual(
+      entries.find((entry) => entry.id === "task:task-2")?.subtitle,
+      "Untitled section / Untitled subsection"
+    );
+    assert.strictEqual(entries.find((entry) => entry.id === "task:task-3")?.subtitle, "No section");
+    assert.strictEqual(entries.find((entry) => entry.id === "template:template-2")?.subtitle, "Template");
+    assert.strictEqual(
+      entries.find((entry) => entry.id === "subsection:blank-section:blank-subsection")?.title,
+      "Untitled subsection"
+    );
+  });
+
+  it("uses fallback labels for untitled templates and timemaps", () => {
+    const entries = buildGlobalSearchEntries({
+      tasks: [],
+      templates: [{ subtasks: null }],
+      settings: {},
+      timeMaps: [{}]
+    });
+
+    assert.strictEqual(
+      entries.find((entry) => entry.kind === "template")?.title,
+      "Untitled template"
+    );
+    assert.strictEqual(
+      entries.find((entry) => entry.kind === "template")?.subtitle,
+      "Template"
+    );
+    assert.strictEqual(
+      entries.find((entry) => entry.kind === "timemap")?.title,
+      "Untitled TimeMap"
+    );
+    assert.strictEqual(
+      entries.find((entry) => entry.kind === "timemap")?.subtitle,
+      "Availability map"
+    );
+  });
+
+  it("returns false for unsupported global search activations and empty groups", async () => {
+    assert.strictEqual(await activateGlobalSearchEntry(null), false);
+    assert.strictEqual(
+      await activateGlobalSearchEntry({ kind: "command", payload: { commandId: "missing-command" } }, {}),
+      false
+    );
+    assert.deepStrictEqual(groupGlobalSearchEntries([]), []);
+  });
+
+  it("keeps stable ordering for tied scores and covers contains and fallback token matches", () => {
+    const entries = [
+      {
+        id: "entry-1",
+        group: "Tasks",
+        title: "Alpha Beta",
+        searchText: "alpha beta tasks",
+        titleSearchText: "alpha beta",
+        weight: 100
+      },
+      {
+        id: "entry-2",
+        group: "Tasks",
+        title: "Beta Alpha",
+        searchText: "beta alpha tasks",
+        titleSearchText: "beta alpha",
+        weight: 100
+      },
+      {
+        id: "entry-3",
+        group: "Tasks",
+        title: "Gamma",
+        searchText: "gamma tasks",
+        titleSearchText: "gamma",
+        weight: 100
+      }
+    ];
+
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries(entries, "pha", 10).map((entry) => entry.id),
+      ["entry-1", "entry-2"]
+    );
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries(entries, "tasks", 3).map((entry) => entry.id),
+      ["entry-1", "entry-2", "entry-3"]
+    );
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries(entries, "alpha", 2).map((entry) => entry.id),
+      ["entry-1", "entry-2"]
+    );
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries(entries, "alpha beta", 1).map((entry) => entry.id),
+      ["entry-1"]
+    );
+  });
+
+  it("prioritizes exact and prefix title matches and handles missing search metadata", () => {
+    const entries = [
+      {
+        id: "exact",
+        group: "Tasks",
+        title: "Laundry",
+        searchText: "laundry tasks",
+        titleSearchText: "laundry",
+        weight: 10
+      },
+      {
+        id: "prefix",
+        group: "Tasks",
+        title: "Laundry Room",
+        searchText: "laundry room tasks",
+        titleSearchText: "laundry room",
+        weight: 10
+      },
+      {
+        id: "keyword-only",
+        group: "Tasks",
+        title: "Other",
+        searchText: "hidden-keyword tasks",
+        titleSearchText: "",
+        weight: 10
+      },
+      {
+        id: "missing-search",
+        group: "Tasks",
+        title: "Hidden",
+        searchText: "",
+        titleSearchText: "",
+        weight: 0
+      }
+    ];
+
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries(entries, "laundry", 2).map((entry) => entry.id),
+      ["exact", "prefix"]
+    );
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries(entries, "hidden-keyword", 2).map((entry) => entry.id),
+      ["keyword-only"]
+    );
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries([entries[3]], "hidden", 2).map((entry) => entry.id),
+      []
+    );
+  });
+
+  it("routes settings and timemap entries through the right actions", async () => {
+    const calls = [];
+    const settingsEntry = {
+      kind: "settings-section",
+      payload: { sectionId: "backup" }
+    };
+    const timeMapEntry = {
+      kind: "timemap",
+      payload: { timeMapId: "timemap-1" }
+    };
+
+    await activateGlobalSearchEntry(settingsEntry, {
+      setActiveSettingsSection: (sectionId) => calls.push(["settings-section", sectionId]),
+      switchView: (viewId) => calls.push(["switch-view", viewId]),
+      syncSettingsSectionNav: () => calls.push(["sync-settings"])
+    });
+
+    await activateGlobalSearchEntry(timeMapEntry, {
+      setActiveSettingsSection: (sectionId) => calls.push(["settings-section", sectionId]),
+      switchView: (viewId) => calls.push(["switch-view", viewId]),
+      syncSettingsSectionNav: () => calls.push(["sync-settings"]),
+      openTimeMapEditById: async (timeMapId) => calls.push(["timemap", timeMapId])
+    });
+
+    assert.deepStrictEqual(calls, [
+      ["settings-section", "backup"],
+      ["switch-view", "settings"],
+      ["sync-settings"],
+      ["settings-section", "timemaps"],
+      ["switch-view", "settings"],
+      ["sync-settings"],
+      ["timemap", "timemap-1"]
+    ]);
+  });
+
+  it("routes commands, view jumps, zoom targets, templates, and report sections", async () => {
+    const calls = [];
+    const overrides = {
+      goHome: async () => calls.push(["go-home"]),
+      switchView: async (viewId) => calls.push(["switch-view", viewId]),
+      navigateToZoomFilter: async (filter) => calls.push(["zoom", filter.type, filter.sectionId || "", filter.subsectionId || ""]),
+      openTaskEditById: async (taskId, options) => calls.push(["task", taskId, options.switchView]),
+      openTemplateEditor: async (template) => calls.push(["template", template?.id || null]),
+      openNewTaskWithDefaults: async () => calls.push(["new-task"]),
+      resetTimeMapForm: async () => calls.push(["reset-timemap"]),
+      openTimeMapForm: async () => calls.push(["open-timemap"]),
+      setActiveSettingsSection: async (sectionId) => calls.push(["settings-section", sectionId]),
+      syncSettingsSectionNav: async () => calls.push(["sync-settings"]),
+      setActiveReportSection: async (sectionId) => calls.push(["report-section", sectionId]),
+      findTemplateById: (templateId) => ({ id: templateId })
+    };
+
+    await activateGlobalSearchEntry({ kind: "command", payload: { commandId: "new-task" } }, overrides);
+    await activateGlobalSearchEntry({ kind: "command", payload: { commandId: "new-template" } }, overrides);
+    await activateGlobalSearchEntry({ kind: "command", payload: { commandId: "new-timemap" } }, overrides);
+    await activateGlobalSearchEntry({ kind: "view", payload: { viewId: "tasks" } }, overrides);
+    await activateGlobalSearchEntry({ kind: "view", payload: { viewId: "calendar" } }, overrides);
+    await activateGlobalSearchEntry({ kind: "section", payload: { sectionId: "home" } }, overrides);
+    await activateGlobalSearchEntry(
+      { kind: "subsection", payload: { sectionId: "home", subsectionId: "cleaning" } },
+      overrides
+    );
+    await activateGlobalSearchEntry({ kind: "task", payload: { taskId: "task-1" } }, overrides);
+    await activateGlobalSearchEntry({ kind: "template", payload: { templateId: "template-1" } }, overrides);
+    await activateGlobalSearchEntry({ kind: "report-section", payload: { sectionId: "repeats" } }, overrides);
+
+    const invalidView = await activateGlobalSearchEntry({ kind: "view", payload: {} }, overrides);
+    const unknown = await activateGlobalSearchEntry({ kind: "missing", payload: {} }, overrides);
+
+    assert.strictEqual(invalidView, false);
+    assert.strictEqual(unknown, false);
+    assert.deepStrictEqual(calls, [
+      ["new-task"],
+      ["settings-section", "templates"],
+      ["switch-view", "settings"],
+      ["sync-settings"],
+      ["template", null],
+      ["settings-section", "timemaps"],
+      ["switch-view", "settings"],
+      ["sync-settings"],
+      ["reset-timemap"],
+      ["open-timemap"],
+      ["go-home"],
+      ["switch-view", "calendar"],
+      ["zoom", "section", "home", ""],
+      ["zoom", "subsection", "home", "cleaning"],
+      ["task", "task-1", true],
+      ["settings-section", "templates"],
+      ["switch-view", "settings"],
+      ["sync-settings"],
+      ["template", "template-1"],
+      ["report-section", "repeats"],
+      ["switch-view", "report"]
+    ]);
+  });
+
+  it("limits empty-query suggestions and returns no matches for unknown queries", () => {
+    const entries = buildGlobalSearchEntries({
+      tasks: [
+        ...state.tasksCache,
+        { id: "task-2", title: "Read book", section: "", subsection: "", priority: 1, deleted: false }
+      ],
+      templates: state.taskTemplatesCache,
+      settings: state.settingsCache,
+      timeMaps: state.tasksTimeMapsCache
+    });
+
+    const suggestions = filterGlobalSearchEntries(entries, "");
+    const unmatched = filterGlobalSearchEntries(entries, "not-a-real-search-target");
+
+    assert.ok(suggestions.length <= 18);
+    assert.strictEqual(unmatched.length, 0);
+  });
+
+  it("opens and closes the modal from ctrl+k with listener cleanup", () => {
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+
+    assert.strictEqual(typeof fakeDocument.listeners.keydown, "function");
+
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "k", ctrlKey: true }));
+
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.strictEqual(fakeDocument.body.classList.contains("modal-open"), true);
+    assert.strictEqual(fakeDocument.activeElement, input);
+    assert.ok(results.children.length > 0);
+    assert.ok(findByTestAttr(results, "global-search-result")?.className.includes("px-2 py-1.5"));
+    assert.ok(findByTestAttr(results, "global-search-result-icon")?.className.includes("h-8 w-8"));
+    assert.strictEqual(findByTestAttr(results, "global-search-result-group"), null);
+    assert.strictEqual(findByTestAttr(results, "global-search-result-subtitle"), null);
+
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "Escape" }));
+
+    assert.strictEqual(modal.classList.contains("hidden"), true);
+    assert.strictEqual(fakeDocument.body.classList.contains("modal-open"), false);
+
+    cleanup();
+
+    assert.strictEqual(trigger.listeners.click, undefined);
+    assert.strictEqual(modal.listeners.click, undefined);
+    assert.strictEqual(input.listeners.input, undefined);
+    assert.strictEqual(results.listeners.click, undefined);
+    assert.strictEqual(fakeDocument.listeners.keydown, undefined);
+  });
+
+  it("keeps the modal open for inside clicks, focuses when reopened, and renders empty input matches", () => {
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+
+    trigger.listeners.click(createHandledEvent());
+    modal.listeners.click({ target: new FakeElement("div") });
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+
+    fakeDocument.activeElement = null;
+    trigger.listeners.click(createHandledEvent());
+    assert.strictEqual(fakeDocument.activeElement, input);
+
+    input.listeners.input({ currentTarget: { value: "no-match-value" } });
+    assert.strictEqual(findByTestAttr(results, "global-search-empty")?.textContent, "No matching results.");
+
+    modal.listeners.click({ target: modal });
+    assert.strictEqual(modal.classList.contains("hidden"), true);
+
+    cleanup();
+  });
+
+  it("supports arrow navigation, enter on empty results, and existing body locks", () => {
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+    fakeDocument.body.classList.add("modal-open");
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "k", ctrlKey: true }));
+    fakeDocument.activeElement = null;
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "k", ctrlKey: true }));
+    assert.strictEqual(fakeDocument.activeElement, input);
+
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "ArrowDown" }));
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "ArrowUp" }));
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "Tab" }));
+
+    input.listeners.input({ currentTarget: { value: "still-no-match" } });
+    results.listeners.click({
+      target: {
+        closest: () => ({ dataset: { globalSearchEntryId: "missing-entry" } })
+      }
+    });
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "Enter" }));
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "Escape" }));
+    assert.strictEqual(fakeDocument.body.classList.contains("modal-open"), true);
+
+    cleanup();
+  });
+
+  it("returns a noop cleanup when search refs are missing", () => {
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+    domRefs.globalSearchTrigger = null;
+    domRefs.globalSearchModal = null;
+    domRefs.globalSearchInput = null;
+    domRefs.globalSearchResults = null;
+
+    const cleanup = initGlobalSearch();
+
+    assert.strictEqual(typeof cleanup, "function");
+    cleanup();
+    assert.deepStrictEqual(fakeDocument.listeners, {});
+  });
+
+  it("handles minimal events and fallback result clearing without replaceChildren", () => {
+    const fakeDocument = new FakeDocument();
+    fakeDocument.body = {};
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const results = new FakeElement("div");
+    results.replaceChildren = undefined;
+    results.children.push(new FakeElement("div"));
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+
+    trigger.listeners.click({});
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.ok(results.children.length > 0);
+
+    modal.listeners.click({ target: modal });
+    assert.strictEqual(modal.classList.contains("hidden"), true);
+    assert.strictEqual(results.innerHTML, "");
+
+    cleanup();
+  });
+
+  it("ignores non-shortcut keys and non-result clicks", () => {
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "k" }));
+    assert.strictEqual(modal.classList.contains("hidden"), true);
+
+    trigger.listeners.click(createHandledEvent());
+    results.listeners.click({
+      target: {
+        closest: () => null
+      }
+    });
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+
+    cleanup();
+  });
+});

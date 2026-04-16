@@ -90,6 +90,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('id="global-search-trigger"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-trigger"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-trigger-shortcut"'));
+    assert.ok(markup.includes('class="nav-btn sidebar-link sidebar-search-trigger"'));
     assert.ok(markup.includes('id="global-search-modal"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-modal"'));
     assert.ok(markup.includes('id="global-search-input"'));
@@ -98,6 +99,17 @@ describe("app shell layout", () => {
     const tasksIndex = markup.indexOf('data-test-skedpal="nav-tasks-button"');
     assert.ok(searchIndex !== -1 && tasksIndex !== -1);
     assert.ok(searchIndex < tasksIndex);
+  });
+
+  it("uses a compact sidebar search trigger style", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes('.sidebar-search-trigger{gap:var(--space-0-6);padding:var(--space-0-55) var(--space-0-75);border-radius:var(--size-12px);background:rgba(var(--color-slate-900-rgb), .18);font-size:var(--font-size-sm)}')
+    );
+    assert.ok(
+      css.includes('.sidebar-search-trigger [data-test-skedpal="global-search-trigger-shortcut"]{min-height:var(--size-18px);padding:0 var(--space-0-35);font-size:var(--font-size-xxs);letter-spacing:normal}')
+    );
   });
 
   it("keeps the task templates settings area compact", () => {

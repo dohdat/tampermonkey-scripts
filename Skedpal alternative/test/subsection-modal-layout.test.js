@@ -41,9 +41,9 @@ describe("subsection modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="subsection-task-priority-menu"'));
     assert.ok(markup.includes('type="text"'));
     assert.ok(markup.includes('inputmode="numeric"'));
-    assert.ok(markup.includes('<option value="5">Urgent</option>'));
-    assert.ok(markup.includes('<option value="4">Important</option>'));
-    assert.ok(markup.includes('<option value="3" selected>Normal</option>'));
+    assert.ok(markup.includes('<option value="5">Priority 1</option>'));
+    assert.ok(markup.includes('<option value="4">Priority 2</option>'));
+    assert.ok(markup.includes('<option value="3" selected>Priority 3</option>'));
   });
 
   it("defines subsection-specific layout styles for the redesigned modal", () => {

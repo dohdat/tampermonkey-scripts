@@ -64,6 +64,17 @@ describe("app shell layout", () => {
     assert.ok(duplicateIndex < reminderIndex);
   });
 
+  it("uses shared priority labels in the bulk edit select", () => {
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    assert.ok(markup.includes('<option value="5">Priority 1</option>'));
+    assert.ok(markup.includes('<option value="4">Priority 2</option>'));
+    assert.ok(markup.includes('<option value="3">Priority 3</option>'));
+    assert.ok(markup.includes('<option value="2">Priority 4</option>'));
+    assert.ok(markup.includes('<option value="1">Priority 5</option>'));
+    assert.ok(!markup.includes('<option value="5">Urgent</option>'));
+  });
+
   it("omits the unused Today navigation and view", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 

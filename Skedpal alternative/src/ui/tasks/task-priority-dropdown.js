@@ -1,9 +1,9 @@
 const PRIORITY_META = {
-  "5": { label: "Urgent", meta: "" },
-  "4": { label: "Important", meta: "" },
-  "3": { label: "Normal", meta: "" },
-  "2": { label: "Can wait", meta: "" },
-  "1": { label: "Minimal", meta: "" }
+  "5": { label: "Priority 1", shortLabel: "P1", meta: "" },
+  "4": { label: "Priority 2", shortLabel: "P2", meta: "" },
+  "3": { label: "Priority 3", shortLabel: "P3", meta: "" },
+  "2": { label: "Priority 4", shortLabel: "P4", meta: "" },
+  "1": { label: "Priority 5", shortLabel: "P5", meta: "" }
 };
 
 let taskPriorityDropdownCleanup = null;
@@ -34,21 +34,24 @@ function setOptionSelected(option, selected) {
   option.classList.toggle("priority-dropdown__option--active", selected);
 }
 
-function updateTriggerFromValue(nodes, value) {
-  const option = nodes.menu.querySelector(`[data-value="${value}"]`);
-  if (!option) {return;}
-  const fallback = PRIORITY_META[value] || PRIORITY_META["3"];
-  const label = option.querySelector(".priority-dropdown__label")?.textContent || fallback.label;
-  const meta = option.querySelector(".priority-dropdown__meta")?.textContent || fallback.meta;
+function updatePriorityTriggerContent(nodes, fallback, option) {
   const iconMarkup = option.querySelector(".priority-dropdown__icon")?.innerHTML || "";
+  const meta = option.querySelector(".priority-dropdown__meta")?.textContent || fallback.meta;
   const triggerIcon = nodes.trigger.querySelector(".priority-dropdown__icon");
   const triggerLabel = nodes.trigger.querySelector(".priority-dropdown__label");
   const triggerMeta = nodes.trigger.querySelector(".priority-dropdown__meta");
   const triggerValue = nodes.trigger.querySelector(".priority-dropdown__value");
   if (triggerIcon) {triggerIcon.innerHTML = iconMarkup;}
-  if (triggerLabel) {triggerLabel.textContent = label;}
+  if (triggerLabel) {triggerLabel.textContent = fallback.shortLabel || fallback.label;}
   if (triggerMeta) {triggerMeta.textContent = meta;}
-  if (triggerValue) {triggerValue.textContent = value;}
+  if (triggerValue) {triggerValue.textContent = "";}
+}
+
+function updateTriggerFromValue(nodes, value) {
+  const option = nodes.menu.querySelector(`[data-value="${value}"]`);
+  if (!option) {return;}
+  const fallback = PRIORITY_META[value] || PRIORITY_META["3"];
+  updatePriorityTriggerContent(nodes, fallback, option);
   nodes.wrap.dataset.priority = value;
   const options = [...nodes.menu.querySelectorAll(".priority-dropdown__option")];
   options.forEach((opt) => {
@@ -158,4 +161,8 @@ export function getPriorityMeta(value) {
 
 export function getPriorityLabel(value) {
   return getPriorityMeta(value).label;
+}
+
+export function getPriorityShortLabel(value) {
+  return getPriorityMeta(value).shortLabel || getPriorityMeta(value).label;
 }

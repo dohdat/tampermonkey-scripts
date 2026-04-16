@@ -67,13 +67,25 @@ describe("task action menu submenus", () => {
     const toggle = findByTestAttr(wrap, "task-menu-priority");
     const urgentOption = findByTestAttr(wrap, "task-menu-priority-option-5");
     const normalOption = findByTestAttr(wrap, "task-menu-priority-option-3");
+    const urgentLabel = findByTestAttr(wrap, "task-menu-priority-option-5-label");
+    const normalLabel = findByTestAttr(wrap, "task-menu-priority-option-3-label");
+    const normalIcon = findByTestAttr(wrap, "task-menu-priority-option-3-icon");
+    const normalCheck = findByTestAttr(wrap, "task-menu-priority-option-3-check");
 
     assert.ok(toggle);
     assert.strictEqual(toggle.style.color, undefined);
+    assert.ok(toggle.innerHTML.includes("P3"));
     assert.ok(urgentOption);
     assert.ok(normalOption);
+    assert.strictEqual(urgentLabel?.textContent, "Priority 1");
+    assert.strictEqual(normalLabel?.textContent, "Priority 3");
     assert.strictEqual(urgentOption.style.color, UI_PRIORITY_COLOR_HEX_BY_VALUE[5]);
     assert.strictEqual(normalOption.style.color, UI_PRIORITY_COLOR_HEX_BY_VALUE[3]);
+    assert.ok(normalIcon?.innerHTML.includes('width="16"'));
+    assert.ok(normalIcon?.innerHTML.includes('fill="currentColor"'));
+    assert.ok(normalCheck);
+    assert.strictEqual(normalCheck?.style.color, "#f8fafc");
+    assert.strictEqual(findByTestAttr(wrap, "task-menu-priority-option-5-check"), null);
   });
 
   it("includes custom duration values in the duration submenu", () => {
@@ -87,18 +99,30 @@ describe("task action menu submenus", () => {
     assert.strictEqual(customDurationOption.textContent, "25m");
   });
 
-  it("falls back to generic move summaries when section metadata is unavailable", () => {
+  it("keeps the move row clean and marks the current destination inside the submenu", () => {
     const [wrap] = buildMoveTaskMenuItem(
       {
         id: "task-3",
-        section: "missing-section",
-        subsection: ""
+        section: "section-a",
+        subsection: "sub-leaf"
       },
-      { sections: null }
+      {
+        sections: [{ id: "section-a", name: "Work" }],
+        subsections: {
+          "section-a": [
+            { id: "sub-parent", name: "Projects", parentId: "" },
+            { id: "sub-leaf", name: "Planning", parentId: "sub-parent" }
+          ]
+        }
+      }
     );
     const toggle = findByTestAttr(wrap, "task-menu-move");
+    const currentDestination = findByTestAttr(wrap, "task-bulk-edit-move-to-option-subsection-check");
 
     assert.ok(toggle);
-    assert.ok(toggle.innerHTML.includes("Section"));
+    assert.ok(!toggle.innerHTML.includes("Work / Projects / Planning"));
+    assert.ok(currentDestination);
+    assert.strictEqual(currentDestination.style.color, "#f8fafc");
+    assert.ok(currentDestination.innerHTML.includes("path"));
   });
 });

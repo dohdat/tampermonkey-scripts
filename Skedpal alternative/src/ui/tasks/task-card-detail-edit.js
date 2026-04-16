@@ -46,7 +46,7 @@ export function buildPriorityDetailItem({
   const select = document.createElement("select");
   select.className = "task-detail-select priority-select";
   select.setAttribute("data-test-skedpal", "task-detail-priority-select");
-  for (let priority = PRIORITY_MIN; priority <= PRIORITY_MAX; priority += 1) {
+  for (let priority = PRIORITY_MAX; priority >= PRIORITY_MIN; priority -= 1) {
     const option = document.createElement("option");
     option.value = String(priority);
     option.textContent = getPriorityLabel(priority);

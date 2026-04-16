@@ -119,7 +119,7 @@ describe("calendar event modal details", () => {
     assert.ok(zoomButton);
     assert.doesNotThrow(() => zoomButton.listeners.click({ currentTarget: zoomButton }));
     const priorityRow = container.children.find((row) => row.children?.[0]?.textContent === "Priority");
-    assert.strictEqual(priorityRow?.children?.[1]?.textContent, "Can wait");
+    assert.strictEqual(priorityRow?.children?.[1]?.textContent, "Priority 4");
   });
 
   it("renders the repeat schedule for repeating tasks", () => {

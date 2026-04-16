@@ -1051,7 +1051,7 @@ describe("task card", () => {
     assert.strictEqual(card.classList.contains("task-card--reminder-alert"), true);
   });
 
-  it("renders move submenu summaries and disables parent subsection destinations", () => {
+  it("renders move submenu checkmarks and disables parent subsection destinations", () => {
     const previousSettings = state.settingsCache;
     state.settingsCache = {
       ...previousSettings,
@@ -1087,16 +1087,18 @@ describe("task card", () => {
       const card = renderTaskCard(task, context);
       const moveBtn = findByTestAttr(card, "task-menu-move");
       const firstMoveSubsection = findByTestAttr(card, "task-bulk-edit-move-to-option-subsection");
+      const currentMoveCheck = findByTestAttr(card, "task-bulk-edit-move-to-option-subsection-check");
       assert.ok(moveBtn);
-      assert.ok(moveBtn.innerHTML.includes("Work / Projects / Planning"));
+      assert.ok(!moveBtn.innerHTML.includes("Work / Projects / Planning"));
       assert.ok(firstMoveSubsection);
       assert.strictEqual(firstMoveSubsection.disabled, true);
+      assert.ok(currentMoveCheck);
     } finally {
       state.settingsCache = previousSettings;
     }
   });
 
-  it("renders no-section move summaries and includes custom duration submenu values", () => {
+  it("keeps move rows summary-free and includes custom duration submenu values", () => {
     const task = {
       id: "t-custom-duration",
       title: "Custom duration",
@@ -1122,7 +1124,7 @@ describe("task card", () => {
     const customDurationOption = findByTestAttr(card, "task-menu-duration-option-25");
 
     assert.ok(moveBtn);
-    assert.ok(moveBtn.innerHTML.includes("No section"));
+    assert.ok(!moveBtn.innerHTML.includes("No section"));
     assert.ok(customDurationOption);
     assert.strictEqual(customDurationOption.textContent, "25m");
   });

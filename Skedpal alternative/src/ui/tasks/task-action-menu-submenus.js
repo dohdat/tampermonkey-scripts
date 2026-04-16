@@ -15,6 +15,8 @@ import {
   UI_PRIORITY_COLOR_HEX_BY_VALUE,
   caretRightIconSvg,
   clockIconSvg,
+  grammarSuccessIconSvg,
+  priorityFlagFilledIconSvg,
   priorityFlagIconSvg,
   sortIconSvg
 } from "../constants.js";
@@ -24,7 +26,7 @@ import {
   buildBulkEditMoveOptionDefs,
   encodeBulkEditMoveTarget
 } from "./task-bulk-edit-move.js";
-import { getPriorityLabel } from "./task-priority-dropdown.js";
+import { getPriorityLabel, getPriorityShortLabel } from "./task-priority-dropdown.js";
 
 const TASK_MENU_PANEL_MAX_HEIGHT_PX = 220;
 const TASK_MENU_SUBMENU_MIN_WIDTH_PX = 220;
@@ -126,7 +128,8 @@ function buildTaskActionSubmenuOptionButton({
   active = false,
   disabled = false,
   indentLevel = 0,
-  color = ""
+  color = "",
+  contentNode = null
 }) {
   const btn = document.createElement("button");
   btn.type = "button";
@@ -140,6 +143,10 @@ function buildTaskActionSubmenuOptionButton({
   btn.textContent = label;
   btn.disabled = disabled;
   btn.style.paddingLeft = `${EIGHT + indentLevel * TWELVE}px`;
+  if (contentNode) {
+    btn.textContent = "";
+    btn.appendChild(contentNode);
+  }
   if (color) {
     btn.style.color = color;
   }
@@ -155,40 +162,6 @@ function buildTaskActionSubmenuOptionButton({
   return btn;
 }
 
-function buildTaskMenuMoveSubsectionMap(sectionId, settings = {}) {
-  const subsectionList = Array.isArray(settings?.subsections?.[sectionId])
-    ? settings.subsections[sectionId]
-    : [];
-  return new Map(
-    subsectionList.filter((entry) => entry?.id).map((entry) => [entry.id, entry])
-  );
-}
-
-function buildTaskMenuMoveSubsectionLabels(sectionId, subsectionId, settings = {}) {
-  const labels = [];
-  const subsectionById = buildTaskMenuMoveSubsectionMap(sectionId, settings);
-  let currentId = subsectionId || "";
-  while (currentId) {
-    const current = subsectionById.get(currentId);
-    if (!current) {break;}
-    labels.unshift(current.name || "Untitled subsection");
-    currentId = current.parentId || "";
-  }
-  return labels;
-}
-
-function buildTaskMenuMoveSummary(task, settings = {}) {
-  const sectionId = task.section || "";
-  const subsectionId = task.subsection || "";
-  if (!sectionId) {return "No section";}
-  const sections = Array.isArray(settings.sections) ? settings.sections : [];
-  const section = sections.find((entry) => entry?.id === sectionId);
-  const sectionLabel = section?.name || "Section";
-  const subsectionLabels = buildTaskMenuMoveSubsectionLabels(sectionId, subsectionId, settings);
-  if (!subsectionLabels.length) {return sectionLabel;}
-  return `${sectionLabel} / ${subsectionLabels.join(" / ")}`;
-}
-
 function getMoveTaskMenuOptionIndent(label = "") {
   const matches = String(label).match(/^(--\s)+/);
   if (!matches) {return 0;}
@@ -199,6 +172,69 @@ function getMoveTaskMenuOptionLabel(label = "") {
   return String(label).replace(/^(--\s)+/, "");
 }
 
+function buildMoveTaskMenuOptionContent(label, testAttr, active = false) {
+  const content = document.createElement("span");
+  content.className = "flex w-full items-center justify-between gap-2";
+
+  const text = document.createElement("span");
+  text.className = "min-w-0 flex-1";
+  if (testAttr) {
+    text.setAttribute("data-test-skedpal", `${testAttr}-label`);
+  }
+  text.textContent = label;
+  content.appendChild(text);
+
+  if (active) {
+    const check = document.createElement("span");
+    check.className = "inline-flex shrink-0 items-center justify-center";
+    check.setAttribute("aria-hidden", "true");
+    if (testAttr) {
+      check.setAttribute("data-test-skedpal", `${testAttr}-check`);
+    }
+    check.style.color = themeColors.slate100;
+    check.innerHTML = grammarSuccessIconSvg;
+    content.appendChild(check);
+  }
+
+  return content;
+}
+
+function buildPriorityTaskMenuOptionContent(priority, active = false) {
+  const content = document.createElement("span");
+  content.className = "flex w-full items-center justify-between gap-2";
+  content.setAttribute("data-test-skedpal", `task-menu-priority-option-${priority}-content`);
+
+  const leading = document.createElement("span");
+  leading.className = "flex min-w-0 flex-1 items-center gap-2";
+  leading.setAttribute("data-test-skedpal", `task-menu-priority-option-${priority}-leading`);
+
+  const icon = document.createElement("span");
+  icon.className = "inline-flex h-4 w-4 shrink-0 items-center justify-center";
+  icon.setAttribute("data-test-skedpal", `task-menu-priority-option-${priority}-icon`);
+  icon.innerHTML = priorityFlagFilledIconSvg;
+
+  const label = document.createElement("span");
+  label.className = "min-w-0 flex-1";
+  label.setAttribute("data-test-skedpal", `task-menu-priority-option-${priority}-label`);
+  label.textContent = getPriorityLabel(priority);
+
+  leading.appendChild(icon);
+  leading.appendChild(label);
+  content.appendChild(leading);
+
+  if (active) {
+    const check = document.createElement("span");
+    check.className = "inline-flex shrink-0 items-center justify-center";
+    check.setAttribute("aria-hidden", "true");
+    check.setAttribute("data-test-skedpal", `task-menu-priority-option-${priority}-check`);
+    check.style.color = themeColors.slate100;
+    check.innerHTML = grammarSuccessIconSvg;
+    content.appendChild(check);
+  }
+
+  return content;
+}
+
 export function buildPriorityTaskMenuItem(task) {
   const currentPriority = Number(task.priority) || DEFAULT_TASK_PRIORITY;
   const toggle = buildTaskActionSubmenuToggle({
@@ -206,7 +242,7 @@ export function buildPriorityTaskMenuItem(task) {
     panelKey: "priority",
     iconSvg: priorityFlagIconSvg,
     testAttr: "task-menu-priority",
-    summary: getPriorityLabel(currentPriority)
+    summary: getPriorityShortLabel(currentPriority)
   });
   const options = [FIVE, FOUR, THREE, TWO, ONE].map((priority) =>
     buildTaskActionSubmenuOptionButton({
@@ -217,7 +253,8 @@ export function buildPriorityTaskMenuItem(task) {
       },
       testAttr: `task-menu-priority-option-${priority}`,
       active: priority === currentPriority,
-      color: UI_PRIORITY_COLOR_HEX_BY_VALUE[priority] || ""
+      color: UI_PRIORITY_COLOR_HEX_BY_VALUE[priority] || "",
+      contentNode: buildPriorityTaskMenuOptionContent(priority, priority === currentPriority)
     })
   );
   const panel = buildTaskActionSubmenuPanel("priority", "task-menu-priority-panel", options);
@@ -281,7 +318,12 @@ export function buildMoveTaskMenuItem(task, settings = {}) {
         testAttr: optionDef.testId,
         active: optionDef.value === currentMoveValue,
         disabled: optionDef.disabled,
-        indentLevel: getMoveTaskMenuOptionIndent(optionDef.label)
+        indentLevel: getMoveTaskMenuOptionIndent(optionDef.label),
+        contentNode: buildMoveTaskMenuOptionContent(
+          getMoveTaskMenuOptionLabel(optionDef.label),
+          optionDef.testId,
+          optionDef.value === currentMoveValue
+        )
       })
     );
   moveOptions.forEach((option, index) => {
@@ -305,8 +347,7 @@ export function buildMoveTaskMenuItem(task, settings = {}) {
     label: "Move to",
     panelKey: "move",
     iconSvg: sortIconSvg,
-    testAttr: "task-menu-move",
-    summary: buildTaskMenuMoveSummary(task, settings)
+    testAttr: "task-menu-move"
   });
   const panel = buildTaskActionSubmenuPanel(
     "move",

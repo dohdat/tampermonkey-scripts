@@ -312,6 +312,7 @@ button.priority-dropdown__trigger:not(:hover):not(:focus-visible):not([aria-expa
 .priority-dropdown__label{font-weight:var(--font-weight-semibold);color:var(--color-slate-100)}
 .priority-dropdown__meta{font-size:var(--font-size-xs);color:var(--color-slate-400)}
 .priority-dropdown__value{font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);padding:0 var(--space-0-35);border-radius:var(--size-999px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.6);color:var(--color-slate-200)}
+.priority-dropdown__value:empty{display:none}
 .priority-dropdown__caret{margin-left:auto;display:flex;align-items:center;justify-content:center}
 .priority-dropdown__caret svg{width:var(--size-12px);height:var(--size-12px);transition:transform var(--motion-base) ease}
 .priority-dropdown__trigger[aria-expanded="true"] .priority-dropdown__caret svg{transform:rotate(180deg)}

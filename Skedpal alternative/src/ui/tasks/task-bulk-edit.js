@@ -88,7 +88,8 @@ function resolveBulkEditFocusTarget(nodes, focusField = "") {
     priority: nodes.priorityInput,
     startFrom: nodes.startFromInput,
     duration: nodes.durationInput,
-    minBlock: nodes.minBlockInput
+    minBlock: nodes.minBlockInput,
+    moveTo: nodes.moveToInput
   };
   return focusMap[focusField] || null;
 }

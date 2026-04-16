@@ -1,4 +1,18 @@
 import { state } from "../state/page-state.js";
+import {
+  caretDownIconSvg,
+  caretRightIconSvg,
+  TASK_ACTION_MENU_FALLBACK_HEIGHT_PX,
+  TASK_ACTION_MENU_FALLBACK_WIDTH_PX,
+  TASK_ACTION_MENU_POINTER_OFFSET_PX,
+  TASK_ACTION_MENU_VIEWPORT_PADDING_PX,
+  UI_TOOLTIP_DEFAULT_VIEWPORT_HEIGHT_PX,
+  UI_TOOLTIP_DEFAULT_VIEWPORT_WIDTH_PX
+} from "../constants.js";
+import { resetTaskMenuMovePanelFilter } from "./task-menu-move-search.js";
+import { selectSingleTask } from "./task-selection-utils.js";
+
+const TASK_ACTION_SUBMENU_OFFSET_PX = 6;
 
 function getTaskMenuOpenContainers(menu) {
   const containers = [
@@ -14,11 +28,172 @@ function setTaskMenuOpenState(menu, isOpen) {
   });
 }
 
+function resetTaskActionMenuPosition(menu) {
+  if (!menu?.style) {return;}
+  menu.style.position = "";
+  menu.style.left = "";
+  menu.style.top = "";
+  menu.style.marginTop = "";
+}
+
+function getTaskActionMenuSize(menu) {
+  const rect = typeof menu?.getBoundingClientRect === "function"
+    ? menu.getBoundingClientRect()
+    : null;
+  const width = rect?.width || menu?.offsetWidth || TASK_ACTION_MENU_FALLBACK_WIDTH_PX;
+  const height = rect?.height || menu?.offsetHeight || TASK_ACTION_MENU_FALLBACK_HEIGHT_PX;
+  return { width, height };
+}
+
+function getTaskActionMenuViewport() {
+  const docEl = document?.documentElement || null;
+  return {
+    width: window?.innerWidth || docEl?.clientWidth || UI_TOOLTIP_DEFAULT_VIEWPORT_WIDTH_PX,
+    height: window?.innerHeight || docEl?.clientHeight || UI_TOOLTIP_DEFAULT_VIEWPORT_HEIGHT_PX
+  };
+}
+
+function clampTaskActionMenuCoordinate(value, size, viewportSize) {
+  const min = TASK_ACTION_MENU_VIEWPORT_PADDING_PX;
+  const max = Math.max(min, viewportSize - size - TASK_ACTION_MENU_VIEWPORT_PADDING_PX);
+  return Math.min(Math.max(value, min), max);
+}
+
+function applyTaskActionMenuPosition(menu, position = null) {
+  if (!menu) {return;}
+  if (!position || position.type !== "pointer") {
+    resetTaskActionMenuPosition(menu);
+    return;
+  }
+  const { width, height } = getTaskActionMenuSize(menu);
+  const viewport = getTaskActionMenuViewport();
+  const rawLeft = Number(position.x) + TASK_ACTION_MENU_POINTER_OFFSET_PX;
+  const rawTop = Number(position.y) + TASK_ACTION_MENU_POINTER_OFFSET_PX;
+  menu.style.position = "fixed";
+  menu.style.left = `${clampTaskActionMenuCoordinate(rawLeft, width, viewport.width)}px`;
+  menu.style.top = `${clampTaskActionMenuCoordinate(rawTop, height, viewport.height)}px`;
+  menu.style.marginTop = "0";
+}
+
+function getTaskActionSubmenuSize(panel) {
+  const rect = typeof panel?.getBoundingClientRect === "function"
+    ? panel.getBoundingClientRect()
+    : null;
+  return {
+    width: rect?.width || panel?.offsetWidth || TASK_ACTION_MENU_FALLBACK_WIDTH_PX,
+    height: rect?.height || panel?.offsetHeight || TASK_ACTION_MENU_FALLBACK_HEIGHT_PX
+  };
+}
+
+function getTaskActionToggleRect(toggleBtn) {
+  const rect = typeof toggleBtn?.getBoundingClientRect === "function"
+    ? toggleBtn.getBoundingClientRect()
+    : null;
+  return {
+    left: rect?.left || 0,
+    top: rect?.top || 0,
+    width: rect?.width || toggleBtn?.offsetWidth || 0,
+    height: rect?.height || toggleBtn?.offsetHeight || 0
+  };
+}
+
+function positionTaskActionSubmenu(panel, toggleBtn) {
+  if (!panel?.style || !toggleBtn) {return;}
+  const viewport = getTaskActionMenuViewport();
+  const panelSize = getTaskActionSubmenuSize(panel);
+  const toggleRect = getTaskActionToggleRect(toggleBtn);
+  const openLeft =
+    toggleRect.left +
+      toggleRect.width +
+      TASK_ACTION_SUBMENU_OFFSET_PX +
+      panelSize.width >
+    viewport.width - TASK_ACTION_MENU_VIEWPORT_PADDING_PX;
+  const desiredTop = clampTaskActionMenuCoordinate(
+    toggleRect.top,
+    panelSize.height,
+    viewport.height
+  );
+  panel.style.left = openLeft ? "auto" : `calc(100% + ${TASK_ACTION_SUBMENU_OFFSET_PX}px)`;
+  panel.style.right = openLeft ? `calc(100% + ${TASK_ACTION_SUBMENU_OFFSET_PX}px)` : "auto";
+  panel.style.top = `${desiredTop - toggleRect.top}px`;
+}
+
+function focusTaskActionSubmenuSearchInput(panel) {
+  const searchInput =
+    panel?.querySelector?.('[data-test-skedpal="task-menu-move-search"]') || null;
+  if (typeof searchInput?.focus !== "function") {return;}
+  searchInput.focus();
+}
+
+function resolveTaskContextMenuTarget(event) {
+  const taskCard = event?.target?.closest?.('[data-test-skedpal="task-card"]') || null;
+  const taskId = taskCard?.dataset?.taskId || "";
+  if (!taskId) {return null;}
+  const menu = taskCard.querySelector?.(`[data-task-menu="${taskId}"]`) || null;
+  const toggleBtn = taskCard.querySelector?.(`[data-task-menu-toggle="${taskId}"]`) || null;
+  if (!menu || !toggleBtn) {return null;}
+  return { taskId, menu, toggleBtn };
+}
+
 function cleanupTaskMenuListeners() {
   if (typeof state.taskMenuCleanup !== "function") {return;}
   state.taskMenuCleanup();
   state.taskMenuCleanup = null;
   state.taskMenuOpenId = "";
+}
+
+function setTaskActionSubmenuToggleState(toggleBtn, isOpen) {
+  if (!toggleBtn) {return;}
+  toggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+  toggleBtn.classList?.toggle?.("task-actions-submenu-toggle-open", isOpen);
+  const caret = toggleBtn.querySelector?.("[data-task-menu-panel-caret]") || null;
+  if (caret) {
+    caret.innerHTML = isOpen ? caretDownIconSvg : caretRightIconSvg;
+  }
+}
+
+export function closeTaskActionSubmenus(menu, exceptPanelKey = "") {
+  if (!menu?.querySelectorAll) {return false;}
+  let closedAny = false;
+  const panels = menu.querySelectorAll("[data-task-menu-panel]") || [];
+  panels.forEach((panel) => {
+    const panelKey = panel.dataset.taskMenuPanel || "";
+    const shouldStayOpen = exceptPanelKey && panelKey === exceptPanelKey;
+    const isOpen = !panel.classList.contains("hidden");
+    panel.classList.toggle("hidden", !shouldStayOpen);
+    const toggleBtn =
+      menu.querySelector?.(`[data-task-menu-panel-toggle="${panelKey}"]`) || null;
+    setTaskActionSubmenuToggleState(toggleBtn, shouldStayOpen);
+    if (isOpen && !shouldStayOpen) {
+      closedAny = true;
+    }
+  });
+  return closedAny;
+}
+
+function toggleTaskActionSubmenu(menu, panelKey) {
+  if (!menu || !panelKey) {return false;}
+  const panel = menu.querySelector?.(`[data-task-menu-panel="${panelKey}"]`) || null;
+  const toggleBtn = menu.querySelector?.(`[data-task-menu-panel-toggle="${panelKey}"]`) || null;
+  if (!panel || !toggleBtn) {return false;}
+  const shouldOpen = panel.classList.contains("hidden");
+  closeTaskActionSubmenus(menu, shouldOpen ? panelKey : "");
+  panel.classList.toggle("hidden", !shouldOpen);
+  setTaskActionSubmenuToggleState(toggleBtn, shouldOpen);
+  if (shouldOpen) {
+    resetTaskMenuMovePanelFilter(panel);
+    positionTaskActionSubmenu(panel, toggleBtn);
+    focusTaskActionSubmenuSearchInput(panel);
+  }
+  return true;
+}
+
+export function handleTaskMenuPanelToggle(action, btn) {
+  const panelKey = action.taskMenuPanelToggleId || btn?.dataset?.taskMenuPanelToggle || "";
+  if (!panelKey) {return false;}
+  const menu = btn?.closest?.("[data-task-menu]") || null;
+  if (!menu) {return false;}
+  return toggleTaskActionSubmenu(menu, panelKey);
 }
 
 function createTaskMenuHandlers(taskId, options = {}) {
@@ -34,7 +209,9 @@ function createTaskMenuHandlers(taskId, options = {}) {
   function getMenuActionButton(menu, key) {
     const keyMap = {
       e: "task-menu-edit",
-      b: "task-menu-bulk-edit",
+      p: "task-menu-priority",
+      u: "task-menu-duration",
+      m: "task-menu-move",
       d: "task-menu-duplicate",
       r: "task-menu-remind",
       a: "task-menu-add-subtask",
@@ -50,11 +227,7 @@ function createTaskMenuHandlers(taskId, options = {}) {
     const toggleBtn =
       scopedToggle || document.querySelector?.(`[data-task-menu-toggle="${taskId}"]`);
     const target = event.target;
-    if (!menu || !toggleBtn) {
-      closeTaskActionMenus();
-      return;
-    }
-    if (menu.contains(target) || toggleBtn.contains(target)) {return;}
+    if (menu && toggleBtn && (menu.contains(target) || toggleBtn.contains(target))) {return;}
     closeTaskActionMenus();
   }
 
@@ -64,6 +237,10 @@ function createTaskMenuHandlers(taskId, options = {}) {
     const menu = scopedMenu || document.querySelector?.(`[data-task-menu="${taskId}"]`);
     if (!menu || menu.classList.contains("hidden")) {return;}
     if (key === "escape") {
+      if (closeTaskActionSubmenus(menu)) {
+        event.preventDefault();
+        return;
+      }
       closeTaskActionMenus();
       return;
     }
@@ -89,29 +266,63 @@ function setupTaskMenuListeners(taskId, options = {}) {
   state.taskMenuOpenId = taskId;
 }
 
-function toggleTaskActionMenu(taskId, options = {}) {
-  if (!taskId) {return;}
-  const menu = options.menu || document.querySelector?.(`[data-task-menu="${taskId}"]`);
-  const toggleBtn =
-    options.toggleBtn || document.querySelector?.(`[data-task-menu-toggle="${taskId}"]`);
-  if (!menu) {return;}
-  const willShow = menu.classList.contains("hidden");
+function resolveTaskMenuElements(taskId, options = {}) {
+  return {
+    menu: options.menu || document.querySelector?.(`[data-task-menu="${taskId}"]`),
+    toggleBtn:
+      options.toggleBtn || document.querySelector?.(`[data-task-menu-toggle="${taskId}"]`)
+  };
+}
+
+export function openTaskActionMenu(taskId, options = {}) {
+  if (!taskId) {return false;}
+  const { menu, toggleBtn } = resolveTaskMenuElements(taskId, options);
+  if (!menu) {return false;}
   closeTaskActionMenus(taskId);
-  menu.classList.toggle("hidden", !willShow);
-  setTaskMenuOpenState(menu, willShow);
-  toggleBtn?.setAttribute("aria-expanded", willShow ? "true" : "false");
-  if (willShow) {
-    setupTaskMenuListeners(taskId, options);
-  } else {
-    cleanupTaskMenuListeners();
+  closeTaskActionSubmenus(menu);
+  menu.classList.remove("hidden");
+  applyTaskActionMenuPosition(menu, options.position || null);
+  setTaskMenuOpenState(menu, true);
+  toggleBtn?.setAttribute("aria-expanded", "true");
+  setupTaskMenuListeners(taskId, { ...options, menu, toggleBtn });
+  return true;
+}
+
+function toggleTaskActionMenu(taskId, options = {}) {
+  if (!taskId) {return false;}
+  const { menu, toggleBtn } = resolveTaskMenuElements(taskId, options);
+  if (!menu) {return false;}
+  if (menu.classList.contains("hidden")) {
+    return openTaskActionMenu(taskId, { ...options, menu, toggleBtn });
   }
+  closeTaskActionMenus();
+  return true;
+}
+
+export function handleTaskContextMenu(event) {
+  if (state.bulkEditActive) {return false;}
+  const target = resolveTaskContextMenuTarget(event);
+  if (!target) {return false;}
+  event.preventDefault?.();
+  selectSingleTask(target.taskId);
+  return openTaskActionMenu(target.taskId, {
+    menu: target.menu,
+    toggleBtn: target.toggleBtn,
+    position: {
+      type: "pointer",
+      x: Number(event?.clientX) || 0,
+      y: Number(event?.clientY) || 0
+    }
+  });
 }
 
 export function closeTaskActionMenus(exceptTaskId = "") {
   const menus = document.querySelectorAll?.("[data-task-menu]") || [];
   menus.forEach((menu) => {
     if (exceptTaskId && menu.dataset.taskMenu === exceptTaskId) {return;}
+    closeTaskActionSubmenus(menu);
     menu.classList.add("hidden");
+    resetTaskActionMenuPosition(menu);
     setTaskMenuOpenState(menu, false);
     const toggleBtn = document.querySelector?.(`[data-task-menu-toggle="${menu.dataset.taskMenu}"]`);
     toggleBtn?.setAttribute("aria-expanded", "false");

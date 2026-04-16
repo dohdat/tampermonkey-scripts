@@ -104,9 +104,6 @@ function replaceSelectedTaskIds(taskIds, anchorId = undefined) {
   state.taskSelectionIds = new Set(taskIds.filter(Boolean));
   if (anchorId !== undefined) {
     state.taskSelectionAnchorId = anchorId || "";
-  } else if (state.taskSelectionAnchorId && !state.taskSelectionIds.has(state.taskSelectionAnchorId)) {
-    const nextIds = [...state.taskSelectionIds];
-    state.taskSelectionAnchorId = nextIds[nextIds.length - 1] || "";
   }
   syncCardsToSelectionSet();
   refreshTaskSelectionUi();

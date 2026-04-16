@@ -293,6 +293,20 @@ describe("tooltip controller", () => {
     assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
   });
 
+  it("skips tooltip rendering for inputs that opt out via data-skedpal-tooltip-ignore", () => {
+    initTooltipController();
+    const input = global.document.createElement("input");
+    input.setAttribute("aria-label", "Type to search destinations");
+    input.setAttribute("data-skedpal-tooltip-ignore", "true");
+    global.document.body.appendChild(input);
+
+    global.document._dispatch("focusin", { target: input });
+
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.ok(tooltip);
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+  });
+
   it("supports aria-label tooltips on links with href values", () => {
     initTooltipController();
     const link = global.document.createElement("a");

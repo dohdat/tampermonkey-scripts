@@ -1,6 +1,13 @@
 import assert from "assert";
-import { beforeEach, describe, it } from "mocha";
-import { closeTaskActionMenus, handleTaskMenuToggle } from "../src/ui/tasks/task-list-menu.js";
+import { afterEach, beforeEach, describe, it } from "mocha";
+import {
+  closeTaskActionMenus,
+  handleTaskMenuPanelToggle,
+  handleTaskContextMenu,
+  handleTaskMenuToggle,
+  openTaskActionMenu
+} from "../src/ui/tasks/task-list-menu.js";
+import { domRefs } from "../src/ui/constants.js";
 import { state } from "../src/ui/state/page-state.js";
 
 class FakeElement {
@@ -10,6 +17,7 @@ class FakeElement {
     this.parentElement = null;
     this.dataset = {};
     this.attributes = {};
+    this.style = {};
     this._className = "";
     this.listeners = {};
     this.clickCount = 0;
@@ -46,6 +54,7 @@ class FakeElement {
 
   appendChild(child) {
     child.parentElement = this;
+    child.parentNode = this;
     this.children.push(child);
     return child;
   }
@@ -123,6 +132,10 @@ class FakeElement {
 function installDomStub(root) {
   const listeners = new Map();
   global.HTMLElement = FakeElement;
+  global.window = {
+    innerWidth: 1280,
+    innerHeight: 720
+  };
   global.document = {
     addEventListener: (type, handler) => {
       listeners.set(type, handler);
@@ -133,7 +146,11 @@ function installDomStub(root) {
       }
     },
     querySelector: (selector) => root.querySelector(selector),
-    querySelectorAll: (selector) => root.querySelectorAll(selector)
+    querySelectorAll: (selector) => root.querySelectorAll(selector),
+    documentElement: {
+      clientWidth: 1280,
+      clientHeight: 720
+    }
   };
   return listeners;
 }
@@ -142,6 +159,7 @@ function buildTaskMenuDom() {
   const root = new FakeElement("div");
   const card = new FakeElement("div");
   card.setAttribute("data-test-skedpal", "task-card");
+  card.setAttribute("data-task-id", "task-1");
   const hoverGroup = new FakeElement("div");
   hoverGroup.className = "title-hover-group";
   const titleActions = new FakeElement("div");
@@ -195,6 +213,23 @@ describe("task list menu", () => {
   beforeEach(() => {
     state.taskMenuCleanup = null;
     state.taskMenuOpenId = "";
+    state.taskSelectionIds = new Set();
+    state.taskSelectionAnchorId = "";
+    state.bulkEditActive = false;
+    domRefs.taskList = null;
+    domRefs.taskSelectionBanner = null;
+    domRefs.taskSelectionCount = null;
+  });
+
+  afterEach(() => {
+    state.taskMenuCleanup = null;
+    state.taskMenuOpenId = "";
+    state.taskSelectionIds = new Set();
+    state.taskSelectionAnchorId = "";
+    state.bulkEditActive = false;
+    domRefs.taskList = null;
+    domRefs.taskSelectionBanner = null;
+    domRefs.taskSelectionCount = null;
   });
 
   it("keeps the title hover group active while the menu is open", () => {
@@ -233,10 +268,41 @@ describe("task list menu", () => {
     assert.strictEqual(handleTaskMenuToggle({}, toggle), false);
   });
 
+  it("keeps the requested menu open when closing all except one task id", () => {
+    const { root, hoverGroup, toggle, menu } = buildTaskMenuDom();
+    installDomStub(root);
+
+    assert.strictEqual(handleTaskMenuToggle({ taskMenuToggleId: "task-1" }, toggle), true);
+    assert.strictEqual(menu.classList.contains("hidden"), false);
+    assert.strictEqual(typeof state.taskMenuCleanup, "function");
+
+    closeTaskActionMenus("task-1");
+
+    assert.strictEqual(menu.classList.contains("hidden"), false);
+    assert.strictEqual(hoverGroup.classList.contains("task-actions-menu-open"), true);
+    assert.strictEqual(typeof state.taskMenuCleanup, "function");
+
+    closeTaskActionMenus();
+    assert.strictEqual(menu.classList.contains("hidden"), true);
+    assert.strictEqual(state.taskMenuCleanup, null);
+  });
+
   it("supports fallback lookup plus keyboard and outside-click dismissal", () => {
-    const { root, hoverGroup, menu } = buildTaskMenuDom();
+    const { root, hoverGroup, toggle, menu } = buildTaskMenuDom();
     const deleteButton = new FakeElement("button");
     deleteButton.setAttribute("data-test-skedpal", "task-menu-delete");
+    const editButton = new FakeElement("button");
+    editButton.setAttribute("data-test-skedpal", "task-menu-edit");
+    const priorityButton = new FakeElement("button");
+    priorityButton.setAttribute("data-test-skedpal", "task-menu-priority");
+    const durationButton = new FakeElement("button");
+    durationButton.setAttribute("data-test-skedpal", "task-menu-duration");
+    const moveButton = new FakeElement("button");
+    moveButton.setAttribute("data-test-skedpal", "task-menu-move");
+    menu.appendChild(editButton);
+    menu.appendChild(priorityButton);
+    menu.appendChild(durationButton);
+    menu.appendChild(moveButton);
     menu.appendChild(deleteButton);
     const insideTarget = new FakeElement("span");
     menu.appendChild(insideTarget);
@@ -274,6 +340,54 @@ describe("task list menu", () => {
     assert.strictEqual(editablePrevented, false);
     assert.strictEqual(deleteButton.clickCount, 1);
 
+    let bulkPrevented = false;
+    keydownHandler({
+      key: "b",
+      target: new FakeElement("div"),
+      preventDefault() {
+        bulkPrevented = true;
+      }
+    });
+    assert.strictEqual(bulkPrevented, false);
+    assert.strictEqual(editButton.clickCount, 0);
+    assert.strictEqual(priorityButton.clickCount, 0);
+    assert.strictEqual(durationButton.clickCount, 0);
+    assert.strictEqual(moveButton.clickCount, 0);
+    assert.strictEqual(deleteButton.clickCount, 1);
+
+    let priorityPrevented = false;
+    keydownHandler({
+      key: "p",
+      target: new FakeElement("div"),
+      preventDefault() {
+        priorityPrevented = true;
+      }
+    });
+    assert.strictEqual(priorityPrevented, true);
+    assert.strictEqual(priorityButton.clickCount, 1);
+
+    let durationPrevented = false;
+    keydownHandler({
+      key: "u",
+      target: new FakeElement("div"),
+      preventDefault() {
+        durationPrevented = true;
+      }
+    });
+    assert.strictEqual(durationPrevented, true);
+    assert.strictEqual(durationButton.clickCount, 1);
+
+    let movePrevented = false;
+    keydownHandler({
+      key: "m",
+      target: new FakeElement("div"),
+      preventDefault() {
+        movePrevented = true;
+      }
+    });
+    assert.strictEqual(movePrevented, true);
+    assert.strictEqual(moveButton.clickCount, 1);
+
     keydownHandler({
       key: "q",
       target: new FakeElement("div"),
@@ -282,18 +396,184 @@ describe("task list menu", () => {
       }
     });
     assert.strictEqual(deleteButton.clickCount, 1);
+    assert.strictEqual(priorityButton.clickCount, 1);
+    assert.strictEqual(durationButton.clickCount, 1);
+    assert.strictEqual(moveButton.clickCount, 1);
 
     pointerdownHandler({ target: insideTarget });
     assert.strictEqual(menu.classList.contains("hidden"), false);
 
+    pointerdownHandler({ target: toggle });
+    assert.strictEqual(menu.classList.contains("hidden"), false);
+
     pointerdownHandler({ target: new FakeElement("div") });
     assert.strictEqual(menu.classList.contains("hidden"), true);
+
+    keydownHandler({ key: "x", target: new FakeElement("div") });
+    assert.strictEqual(deleteButton.clickCount, 1);
 
     handleTaskMenuToggle({ taskMenuToggleId: "task-1" });
     assert.strictEqual(menu.classList.contains("hidden"), false);
     keydownHandler({ key: "Escape", target: new FakeElement("div") });
     assert.strictEqual(menu.classList.contains("hidden"), true);
     assert.strictEqual(hoverGroup.classList.contains("task-actions-menu-open"), false);
+  });
+
+  it("opens one submenu panel at a time and closes it before the full menu on escape", () => {
+    const { root, menu } = buildTaskMenuDom();
+    const priorityButton = new FakeElement("button");
+    priorityButton.setAttribute("data-test-skedpal", "task-menu-priority");
+    priorityButton.setAttribute("data-task-menu-panel-toggle", "priority");
+    const priorityCaret = new FakeElement("span");
+    priorityCaret.setAttribute("data-task-menu-panel-caret", "true");
+    priorityButton.appendChild(priorityCaret);
+    const priorityPanel = new FakeElement("div");
+    priorityPanel.setAttribute("data-task-menu-panel", "priority");
+    priorityPanel.classList.add("hidden");
+    const moveButton = new FakeElement("button");
+    moveButton.setAttribute("data-test-skedpal", "task-menu-move");
+    moveButton.setAttribute("data-task-menu-panel-toggle", "move");
+    const moveCaret = new FakeElement("span");
+    moveCaret.setAttribute("data-task-menu-panel-caret", "true");
+    moveButton.appendChild(moveCaret);
+    const movePanel = new FakeElement("div");
+    movePanel.setAttribute("data-task-menu-panel", "move");
+    movePanel.classList.add("hidden");
+    const moveSearch = new FakeElement("input");
+    moveSearch.setAttribute("data-test-skedpal", "task-menu-move-search");
+    moveSearch.focusCount = 0;
+    moveSearch.focus = () => {
+      moveSearch.focusCount += 1;
+    };
+    movePanel.appendChild(moveSearch);
+    menu.appendChild(priorityButton);
+    menu.appendChild(priorityPanel);
+    menu.appendChild(moveButton);
+    menu.appendChild(movePanel);
+    const listeners = installDomStub(root);
+
+    assert.strictEqual(handleTaskMenuToggle({ taskMenuToggleId: "task-1" }), true);
+    menu.style.position = "fixed";
+    menu.style.left = "980px";
+    menu.style.top = "450px";
+    priorityButton.getBoundingClientRect = () => ({ left: 980, top: 450, width: 180, height: 28 });
+    priorityPanel.getBoundingClientRect = () => ({ width: 220, height: 180 });
+    moveButton.getBoundingClientRect = () => ({ left: 520, top: 450, width: 180, height: 28 });
+    movePanel.getBoundingClientRect = () => ({ width: 220, height: 180 });
+    assert.strictEqual(handleTaskMenuPanelToggle({ taskMenuPanelToggleId: "priority" }, priorityButton), true);
+    assert.strictEqual(priorityPanel.classList.contains("hidden"), false);
+    assert.strictEqual(priorityButton.attributes["aria-expanded"], "true");
+    assert.strictEqual(menu.style.left, "980px");
+    assert.strictEqual(menu.style.top, "450px");
+    assert.strictEqual(priorityPanel.style.left, "auto");
+    assert.strictEqual(priorityPanel.style.right, "calc(100% + 6px)");
+    assert.strictEqual(priorityPanel.style.top, "0px");
+    assert.notStrictEqual(priorityCaret.innerHTML, "");
+
+    assert.strictEqual(handleTaskMenuPanelToggle({ taskMenuPanelToggleId: "priority" }, priorityButton), true);
+    assert.strictEqual(priorityPanel.classList.contains("hidden"), true);
+    assert.strictEqual(priorityButton.attributes["aria-expanded"], "false");
+
+    assert.strictEqual(handleTaskMenuPanelToggle({ taskMenuPanelToggleId: "move" }, moveButton), true);
+    assert.strictEqual(priorityPanel.classList.contains("hidden"), true);
+    assert.strictEqual(movePanel.classList.contains("hidden"), false);
+    assert.strictEqual(priorityButton.attributes["aria-expanded"], "false");
+    assert.strictEqual(moveButton.attributes["aria-expanded"], "true");
+    assert.strictEqual(movePanel.style.left, "calc(100% + 6px)");
+    assert.strictEqual(movePanel.style.right, "auto");
+    assert.strictEqual(movePanel.style.top, "0px");
+    assert.strictEqual(moveSearch.focusCount, 1);
+    assert.notStrictEqual(priorityCaret.innerHTML, moveCaret.innerHTML);
+
+    const keydownHandler = listeners.get("keydown");
+    keydownHandler({
+      key: "Escape",
+      target: new FakeElement("div"),
+      preventDefault() {}
+    });
+    assert.strictEqual(menu.classList.contains("hidden"), false);
+    assert.strictEqual(movePanel.classList.contains("hidden"), true);
+    assert.strictEqual(moveButton.attributes["aria-expanded"], "false");
+
+    keydownHandler({ key: "Escape", target: new FakeElement("div") });
+    assert.strictEqual(menu.classList.contains("hidden"), true);
+  });
+
+  it("returns false when a submenu toggle cannot resolve a menu panel", () => {
+    const strayButton = new FakeElement("button");
+    strayButton.setAttribute("data-task-menu-panel-toggle", "priority");
+
+    assert.strictEqual(handleTaskMenuPanelToggle({}, strayButton), false);
+    assert.strictEqual(
+      handleTaskMenuPanelToggle({ taskMenuPanelToggleId: "priority" }, strayButton),
+      false
+    );
+  });
+
+  it("returns false when a submenu toggle is inside a menu without a matching panel", () => {
+    const menu = new FakeElement("div");
+    menu.setAttribute("data-task-menu", "task-1");
+    const toggle = new FakeElement("button");
+    toggle.setAttribute("data-task-menu-panel-toggle", "priority");
+    menu.appendChild(toggle);
+
+    assert.strictEqual(
+      handleTaskMenuPanelToggle({ taskMenuPanelToggleId: "priority" }, toggle),
+      false
+    );
+  });
+
+  it("repositions a submenu upward when the parent row is near the viewport bottom", () => {
+    const { root, menu } = buildTaskMenuDom();
+    const durationButton = new FakeElement("button");
+    durationButton.setAttribute("data-test-skedpal", "task-menu-duration");
+    durationButton.setAttribute("data-task-menu-panel-toggle", "duration");
+    const durationPanel = new FakeElement("div");
+    durationPanel.setAttribute("data-task-menu-panel", "duration");
+    durationPanel.classList.add("hidden");
+    menu.appendChild(durationButton);
+    menu.appendChild(durationPanel);
+    installDomStub(root);
+
+    assert.strictEqual(handleTaskMenuToggle({ taskMenuToggleId: "task-1" }), true);
+    durationButton.getBoundingClientRect = () => ({ left: 320, top: 690, width: 180, height: 28 });
+    durationPanel.getBoundingClientRect = () => ({ width: 220, height: 180 });
+
+    assert.strictEqual(
+      handleTaskMenuPanelToggle({ taskMenuPanelToggleId: "duration" }, durationButton),
+      true
+    );
+    assert.strictEqual(durationPanel.style.left, "calc(100% + 6px)");
+    assert.strictEqual(durationPanel.style.right, "auto");
+    assert.strictEqual(durationPanel.style.top, "-158px");
+  });
+
+  it("uses submenu offset sizes when bounding rects are unavailable", () => {
+    const { root, menu } = buildTaskMenuDom();
+    const priorityButton = new FakeElement("button");
+    priorityButton.setAttribute("data-test-skedpal", "task-menu-priority");
+    priorityButton.setAttribute("data-task-menu-panel-toggle", "priority");
+    const priorityPanel = new FakeElement("div");
+    priorityPanel.setAttribute("data-task-menu-panel", "priority");
+    priorityPanel.classList.add("hidden");
+    priorityButton.getBoundingClientRect = undefined;
+    priorityButton.offsetWidth = 120;
+    priorityButton.offsetHeight = 24;
+    priorityPanel.getBoundingClientRect = undefined;
+    priorityPanel.offsetWidth = 210;
+    priorityPanel.offsetHeight = 200;
+    menu.appendChild(priorityButton);
+    menu.appendChild(priorityPanel);
+    installDomStub(root);
+
+    assert.strictEqual(handleTaskMenuToggle({ taskMenuToggleId: "task-1" }), true);
+    assert.strictEqual(
+      handleTaskMenuPanelToggle({ taskMenuPanelToggleId: "priority" }, priorityButton),
+      true
+    );
+    assert.strictEqual(priorityPanel.style.left, "calc(100% + 6px)");
+    assert.strictEqual(priorityPanel.style.right, "auto");
+    assert.strictEqual(priorityPanel.style.top, "8px");
   });
 
   it("falls back to document lookup when the toggle button is outside a task card", () => {
@@ -309,5 +589,160 @@ describe("task list menu", () => {
 
     assert.strictEqual(menu.classList.contains("hidden"), true);
     assert.strictEqual(hoverGroup.classList.contains("task-actions-menu-open"), false);
+  });
+
+  it("returns false for invalid context-menu and open-menu targets", () => {
+    const { root } = buildTaskMenuDom();
+    installDomStub(root);
+
+    let prevented = false;
+    state.bulkEditActive = true;
+    assert.strictEqual(handleTaskContextMenu({
+      target: new FakeElement("div"),
+      preventDefault() {
+        prevented = true;
+      }
+    }), false);
+    assert.strictEqual(prevented, false);
+
+    state.bulkEditActive = false;
+    assert.strictEqual(handleTaskContextMenu({ target: new FakeElement("div") }), false);
+    assert.strictEqual(openTaskActionMenu(""), false);
+
+    global.document.querySelector = () => null;
+    assert.strictEqual(openTaskActionMenu("task-1"), false);
+  });
+
+  it("returns false when a task card cannot resolve its menu controls on right-click", () => {
+    const { root, card } = buildTaskMenuDom();
+    installDomStub(root);
+    card.querySelector = () => null;
+
+    let prevented = false;
+    const handled = handleTaskContextMenu({
+      target: card,
+      preventDefault() {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, false);
+    assert.strictEqual(prevented, false);
+  });
+
+  it("selects the task and keeps the menu open on right-click", () => {
+    const { root, card, hoverGroup, toggle, menu } = buildTaskMenuDom();
+    installDomStub(root);
+    domRefs.taskList = {
+      querySelectorAll: (selector) => {
+        if (selector === "[data-task-id]") {return [card];}
+        if (selector === ".sortable-selected[data-task-id]") {
+          return card.classList.contains("sortable-selected") ? [card] : [];
+        }
+        return [];
+      }
+    };
+
+    assert.strictEqual(handleTaskMenuToggle({ taskMenuToggleId: "task-1" }, toggle), true);
+    assert.strictEqual(menu.classList.contains("hidden"), false);
+
+    let prevented = false;
+    const handled = handleTaskContextMenu({
+      target: card,
+      clientX: 340,
+      clientY: 180,
+      preventDefault() {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(menu.classList.contains("hidden"), false);
+    assert.strictEqual(hoverGroup.classList.contains("task-actions-menu-open"), true);
+    assert.strictEqual(toggle.attributes["aria-expanded"], "true");
+    assert.strictEqual(menu.style.position, "fixed");
+    assert.strictEqual(menu.style.left, "344px");
+    assert.strictEqual(menu.style.top, "184px");
+    assert.strictEqual(menu.style.marginTop, "0");
+    assert.deepStrictEqual([...state.taskSelectionIds], ["task-1"]);
+
+    handleTaskMenuToggle({ taskMenuToggleId: "task-1" }, toggle);
+    assert.strictEqual(menu.classList.contains("hidden"), true);
+    assert.strictEqual(menu.style.position, "");
+    assert.strictEqual(menu.style.left, "");
+    assert.strictEqual(menu.style.top, "");
+    assert.strictEqual(menu.style.marginTop, "");
+
+    handleTaskMenuToggle({ taskMenuToggleId: "task-1" }, toggle);
+    assert.strictEqual(menu.classList.contains("hidden"), false);
+    assert.strictEqual(menu.style.position, "");
+    assert.strictEqual(menu.style.left, "");
+    assert.strictEqual(menu.style.top, "");
+    assert.strictEqual(menu.style.marginTop, "");
+  });
+
+  it("clamps the right-click menu position to the viewport", () => {
+    const { root, card, menu } = buildTaskMenuDom();
+    installDomStub(root);
+    menu.getBoundingClientRect = () => ({ width: 176, height: 220 });
+    domRefs.taskList = {
+      querySelectorAll: () => [card]
+    };
+
+    const handled = handleTaskContextMenu({
+      target: card,
+      clientX: 1260,
+      clientY: 710,
+      preventDefault() {}
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(menu.style.left, "1096px");
+    assert.strictEqual(menu.style.top, "492px");
+  });
+
+  it("uses fallback viewport sizing and clamps the right-click menu to the top-left edge", () => {
+    const { root, card, menu } = buildTaskMenuDom();
+    installDomStub(root);
+    global.window.innerWidth = 0;
+    global.window.innerHeight = 0;
+    global.document.documentElement.clientWidth = 0;
+    global.document.documentElement.clientHeight = 0;
+    menu.getBoundingClientRect = undefined;
+    menu.offsetWidth = 0;
+    menu.offsetHeight = 0;
+    domRefs.taskList = {
+      querySelectorAll: () => [card]
+    };
+
+    const handled = handleTaskContextMenu({
+      target: card,
+      clientX: -40,
+      clientY: -25,
+      preventDefault() {}
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(menu.style.left, "8px");
+    assert.strictEqual(menu.style.top, "8px");
+  });
+
+  it("falls back to zero pointer coordinates when a right-click event omits them", () => {
+    const { root, card, menu } = buildTaskMenuDom();
+    installDomStub(root);
+    menu.getBoundingClientRect = () => ({ width: 176, height: 220 });
+    domRefs.taskList = {
+      querySelectorAll: () => [card]
+    };
+
+    const handled = handleTaskContextMenu({
+      target: card,
+      preventDefault() {}
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(menu.style.left, "8px");
+    assert.strictEqual(menu.style.top, "8px");
   });
 });

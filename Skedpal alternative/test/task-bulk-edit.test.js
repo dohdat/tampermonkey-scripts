@@ -685,6 +685,32 @@ describe("task bulk edit", () => {
     elements["task-bulk-edit-cancel"].click();
   });
 
+  it("focuses the move destination field when opening the move action", () => {
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-move-focus";
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+
+    openBulkEditBanner("task-move-focus", { focusField: "moveTo" });
+
+    assert.strictEqual(elements["task-bulk-edit-move-to"].focusCalls, 1);
+    assert.strictEqual(elements["task-bulk-edit-banner"].focusCalls, 0);
+    elements["task-bulk-edit-cancel"].click();
+  });
+
+  it("focuses the duration field when opening the duration action", () => {
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-duration-focus";
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+
+    openBulkEditBanner("task-duration-focus", { focusField: "duration" });
+
+    assert.strictEqual(elements["task-bulk-edit-duration"].focusCalls, 1);
+    assert.strictEqual(elements["task-bulk-edit-banner"].focusCalls, 0);
+    elements["task-bulk-edit-cancel"].click();
+  });
+
   it("keeps bulk edit date clear buttons visible and marks explicit clear mode", () => {
     const selectedCard = new FakeElement();
     selectedCard.dataset.taskId = "task-clear";

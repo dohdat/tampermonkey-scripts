@@ -1,0 +1,127 @@
+import "fake-indexeddb/auto.js";
+import assert from "assert";
+import { afterEach, beforeEach, describe, it } from "mocha";
+
+function installDomStubs() {
+  global.document = {
+    querySelectorAll: () => [],
+    getElementById: () => null,
+    querySelector: () => null
+  };
+}
+
+installDomStubs();
+
+const { DB_NAME } = await import("../src/constants.js");
+const { getAllTasks, saveTask } = await import("../src/data/db.js");
+const { state } = await import("../src/ui/state/page-state.js");
+const {
+  applyTaskMenuDurationUpdate,
+  applyTaskMenuMoveUpdate,
+  applyTaskMenuPriorityUpdate
+} = await import("../src/ui/tasks/task-menu-action-updates.js");
+
+function clearDb() {
+  return new Promise((resolve) => {
+    const request = indexedDB.deleteDatabase(DB_NAME);
+    request.onsuccess = () => resolve();
+    request.onerror = () => resolve();
+    request.onblocked = () => resolve();
+  });
+}
+
+describe("task menu action updates", () => {
+  beforeEach(async () => {
+    await clearDb();
+    installDomStubs();
+    state.tasksCache = [];
+  });
+
+  afterEach(async () => {
+    await clearDb();
+  });
+
+  it("updates task priority and duration directly from the menu", async () => {
+    const task = {
+      id: "task-menu-update",
+      title: "Menu update",
+      priority: 2,
+      durationMin: 30,
+      section: "section-a",
+      subsection: ""
+    };
+    state.tasksCache = [task];
+    await saveTask(task);
+
+    assert.strictEqual(await applyTaskMenuPriorityUpdate(task.id, "5"), true);
+    assert.strictEqual(await applyTaskMenuDurationUpdate(task.id, "90"), true);
+
+    const saved = await getAllTasks();
+    const updated = saved.find((entry) => entry.id === task.id);
+    assert.strictEqual(updated?.priority, 5);
+    assert.strictEqual(updated?.durationMin, 90);
+    assert.strictEqual(state.tasksCache.find((entry) => entry.id === task.id)?.priority, 5);
+  });
+
+  it("moves a task to a new section and subsection from the menu", async () => {
+    const task = {
+      id: "task-menu-move",
+      title: "Move me",
+      priority: 3,
+      durationMin: 45,
+      section: "section-a",
+      subsection: ""
+    };
+    state.tasksCache = [task];
+    await saveTask(task);
+
+    const moved = await applyTaskMenuMoveUpdate(task.id, JSON.stringify(["section-b", "sub-2"]));
+
+    assert.strictEqual(moved, true);
+    const saved = await getAllTasks();
+    const updated = saved.find((entry) => entry.id === task.id);
+    assert.strictEqual(updated?.section, "section-b");
+    assert.strictEqual(updated?.subsection, "sub-2");
+  });
+
+  it("supports moving a task to no section and rejects empty task ids", async () => {
+    const task = {
+      id: "task-menu-no-section",
+      title: "Clear move",
+      priority: 3,
+      durationMin: 30,
+      section: "section-a",
+      subsection: "sub-1"
+    };
+    state.tasksCache = [task];
+    await saveTask(task);
+
+    assert.strictEqual(await applyTaskMenuPriorityUpdate("", "5"), false);
+    assert.strictEqual(
+      await applyTaskMenuMoveUpdate(task.id, JSON.stringify(["", "ignored"])),
+      true
+    );
+
+    const saved = await getAllTasks();
+    const updated = saved.find((entry) => entry.id === task.id);
+    assert.strictEqual(updated?.section, "");
+    assert.strictEqual(updated?.subsection, "");
+  });
+
+  it("returns false for invalid menu update payloads", async () => {
+    const task = {
+      id: "task-menu-invalid",
+      title: "Invalid",
+      priority: 1,
+      durationMin: 15,
+      section: "",
+      subsection: ""
+    };
+    state.tasksCache = [task];
+    await saveTask(task);
+
+    assert.strictEqual(await applyTaskMenuPriorityUpdate(task.id, "bad"), false);
+    assert.strictEqual(await applyTaskMenuDurationUpdate("missing", "30"), false);
+    assert.strictEqual(await applyTaskMenuMoveUpdate(task.id, "not-json"), false);
+  });
+});

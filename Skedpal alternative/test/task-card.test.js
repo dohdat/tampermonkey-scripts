@@ -1030,8 +1030,101 @@ describe("task card", () => {
 
     const card = renderTaskCard(task, context);
     const remindBtn = findByTestAttr(card, "task-menu-remind");
+    const priorityBtn = findByTestAttr(card, "task-menu-priority");
+    const priorityPanel = findByTestAttr(card, "task-menu-priority-panel");
+    const durationBtn = findByTestAttr(card, "task-menu-duration");
+    const durationPanel = findByTestAttr(card, "task-menu-duration-panel");
+    const moveBtn = findByTestAttr(card, "task-menu-move");
+    const movePanel = findByTestAttr(card, "task-menu-move-panel");
+    const moveSearch = findByTestAttr(card, "task-menu-move-search");
     assert.ok(remindBtn);
+    assert.ok(priorityBtn);
+    assert.ok(priorityPanel);
+    assert.ok(durationBtn);
+    assert.ok(durationPanel);
+    assert.ok(moveBtn);
+    assert.ok(movePanel);
+    assert.ok(moveSearch);
+    assert.strictEqual(priorityBtn.dataset.taskMenuPanelToggle, "priority");
+    assert.strictEqual(durationBtn.dataset.taskMenuPanelToggle, "duration");
+    assert.strictEqual(moveBtn.dataset.taskMenuPanelToggle, "move");
     assert.strictEqual(card.classList.contains("task-card--reminder-alert"), true);
+  });
+
+  it("renders move submenu summaries and disables parent subsection destinations", () => {
+    const previousSettings = state.settingsCache;
+    state.settingsCache = {
+      ...previousSettings,
+      sections: [{ id: "section-a", name: "Work" }],
+      subsections: {
+        "section-a": [
+          { id: "sub-parent", name: "Projects", parentId: "" },
+          { id: "sub-leaf", name: "Planning", parentId: "sub-parent" }
+        ]
+      }
+    };
+    const task = {
+      id: "t-move-menu",
+      title: "Move menu",
+      durationMin: 30,
+      timeMapIds: ["tm-1"],
+      completed: false,
+      section: "section-a",
+      subsection: "sub-leaf"
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    try {
+      const card = renderTaskCard(task, context);
+      const moveBtn = findByTestAttr(card, "task-menu-move");
+      const firstMoveSubsection = findByTestAttr(card, "task-bulk-edit-move-to-option-subsection");
+      assert.ok(moveBtn);
+      assert.ok(moveBtn.innerHTML.includes("Work / Projects / Planning"));
+      assert.ok(firstMoveSubsection);
+      assert.strictEqual(firstMoveSubsection.disabled, true);
+    } finally {
+      state.settingsCache = previousSettings;
+    }
+  });
+
+  it("renders no-section move summaries and includes custom duration submenu values", () => {
+    const task = {
+      id: "t-custom-duration",
+      title: "Custom duration",
+      durationMin: 25,
+      timeMapIds: ["tm-1"],
+      completed: false,
+      section: "",
+      subsection: ""
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    const moveBtn = findByTestAttr(card, "task-menu-move");
+    const customDurationOption = findByTestAttr(card, "task-menu-duration-option-25");
+
+    assert.ok(moveBtn);
+    assert.ok(moveBtn.innerHTML.includes("No section"));
+    assert.ok(customDurationOption);
+    assert.strictEqual(customDurationOption.textContent, "25m");
   });
 
   it("hides reminder alert when dismissed", () => {

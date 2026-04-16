@@ -41,8 +41,17 @@ import {
 } from "./task-reminders.js";
 import { handleAddTaskRowClick } from "./task-add-row.js";
 import { computeSingleExpandedCollapsedSet } from "./task-collapse-utils.js";
-import { openBulkEditBanner } from "./task-bulk-edit.js";
-import { closeTaskActionMenus, handleTaskMenuToggle } from "./task-list-menu.js";
+import {
+  closeTaskActionMenus,
+  handleTaskMenuPanelToggle,
+  handleTaskMenuToggle
+} from "./task-list-menu.js";
+import {
+  applyTaskMenuDurationUpdate,
+  applyTaskMenuMoveUpdate,
+  applyTaskMenuPriorityUpdate
+} from "./task-menu-action-updates.js";
+import { handleTaskMenuMoveSearchInput } from "./task-menu-move-search.js";
 import { reviewTaskOrganizationScope } from "../settings-task-organization.js";
 import { playTaskCompletionSound } from "../task-completion-sound.js";
 import { openTaskImageViewer } from "./task-image-viewer.js";
@@ -56,7 +65,6 @@ function formatTaskCountLabel(count, action) {
   const taskCount = Math.max(1, Number(count) || 1);
   return `${taskCount} task${taskCount === 1 ? "" : "s"} ${action}`;
 }
-
 function runTaskDetailCleanup(taskId) {
   if (!taskId) {return;}
   const cleanup = state.taskDetailCleanup.get(taskId);
@@ -107,7 +115,6 @@ function tryZoomSectionContainer(target) {
   setZoomFilter({ type: "section", sectionId });
   return true;
 }
-
 export function handleTaskContainerDoubleClick(event) {
   const target = event.target;
   if (shouldIgnoreContainerZoom(target)) {return;}
@@ -129,7 +136,6 @@ function collapseOtherTaskDetails(taskId) {
     }
   });
 }
-
 function parseTaskListClick(btn) {
   return {
     taskMenuToggleId: btn.dataset.taskMenuToggle,
@@ -157,7 +163,13 @@ function parseTaskListClick(btn) {
     reviewSectionOrganizationId: btn.dataset.reviewSectionOrganization,
     reviewSubsectionOrganizationId: btn.dataset.reviewSubsectionOrganization,
     editId: btn.dataset.edit,
-    bulkEditId: btn.dataset.bulkEdit,
+    taskMenuPanelToggleId: btn.dataset.taskMenuPanelToggle,
+    setTaskPriorityId: btn.dataset.setTaskPriority,
+    priorityValue: btn.dataset.priorityValue,
+    setTaskDurationId: btn.dataset.setTaskDuration,
+    durationValue: btn.dataset.durationValue,
+    setTaskMoveId: btn.dataset.setTaskMove,
+    moveValue: btn.dataset.moveValue,
     deleteId: btn.dataset.delete,
     duplicateTaskId: btn.dataset.duplicateTask,
     remindTaskId: btn.dataset.remindTask,
@@ -243,7 +255,6 @@ function handleZoomAction(action) {
   match.run();
   return true;
 }
-
 async function handleChildSubsectionSubmit(btn, submitChildSubsectionId) {
   const card = btn.closest(`[data-subsection-card="${submitChildSubsectionId}"]`);
   const form = card?.querySelector(`[data-child-subsection-form="${submitChildSubsectionId}"]`);
@@ -287,7 +298,6 @@ async function handleSubsectionActions(action) {
   }
   return false;
 }
-
 async function sortSubsectionTasksByPriority(sectionId, subsectionId) {
   if (!sectionId || !subsectionId) {return false;}
   const { updates, changed } = computeSubsectionPrioritySortUpdates(
@@ -408,6 +418,7 @@ function handleCollapseActions(btn, action) {
   renderTimeMapsAndTasks(state.tasksTimeMapsCache);
   return true;
 }
+
 async function handleTaskActions(action, options = {}) {
   const handlers = [
     {
@@ -423,8 +434,16 @@ async function handleTaskActions(action, options = {}) {
       run: () => openTaskEditById(action.editId, { switchView: options.switchView !== false })
     },
     {
-      when: Boolean(action.bulkEditId),
-      run: () => openBulkEditBanner(action.bulkEditId)
+      when: Boolean(action.setTaskPriorityId),
+      run: () => applyTaskMenuPriorityUpdate(action.setTaskPriorityId, action.priorityValue)
+    },
+    {
+      when: Boolean(action.setTaskDurationId),
+      run: () => applyTaskMenuDurationUpdate(action.setTaskDurationId, action.durationValue)
+    },
+    {
+      when: Boolean(action.setTaskMoveId),
+      run: () => applyTaskMenuMoveUpdate(action.setTaskMoveId, action.moveValue)
     },
     {
       when: Boolean(action.viewCalendarTaskId),
@@ -464,8 +483,6 @@ async function handleTaskActions(action, options = {}) {
   await match.run();
   return true;
 }
-
-
 function handleAddSubtaskAction(taskId, options = {}) {
   const parentTask = state.tasksCache.find((t) => t.id === taskId);
   if (parentTask) {
@@ -541,6 +558,7 @@ async function handleChildSubsectionActions(action, btn) {
   }
   return false;
 }
+
 async function handleSectionSubsectionActions(action) {
   if (await handleSectionActions(action)) {return true;}
   if (await handleSubsectionActions(action)) {return true;}
@@ -554,6 +572,7 @@ async function handleTaskActionsWithClose(action, options = {}) {
   }
   return handled;
 }
+
 export async function handleTaskListClick(event, options = {}) {
   const btn =
     event.target.closest?.("[data-view-task-attachments]") ||
@@ -564,6 +583,7 @@ export async function handleTaskListClick(event, options = {}) {
   const handlers = [
     () => handleAddTaskRowClick(btn),
     () => handleTaskMenuToggle(action, btn),
+    () => handleTaskMenuPanelToggle(action, btn),
     () => handleCompleteAction(action, btn),
     () => handleZoomActionWithClose(action),
     () => handleChildSubsectionActions(action, btn),
@@ -571,10 +591,14 @@ export async function handleTaskListClick(event, options = {}) {
     () => handleSectionSubsectionActions(action),
     () => handleSubsectionSortAction(action),
     () => handleCollapseActions(btn, action),
-    () => handleTaskActionsWithClose(action, { ...options, event })
+    () => handleTaskActionsWithClose(action, { ...options, event, triggerElement: btn })
   ];
   for (const handler of handlers) {
     const handled = await handler();
     if (handled) {return;}
   }
+}
+
+export function handleTaskListInput(event) {
+  return handleTaskMenuMoveSearchInput(event);
 }

@@ -36,6 +36,11 @@ import {
 import { buildDetailItemElement, buildTaskMeta } from "./task-card-detail-meta.js";
 import { applyCompletedTaskVisualState } from "./task-completion-feedback.js";
 import { state } from "../state/page-state.js";
+import {
+  buildDurationTaskMenuItem,
+  buildMoveTaskMenuItem,
+  buildPriorityTaskMenuItem
+} from "./task-action-menu-submenus.js";
 
 
 function resolveExternalCalendarLabel(timeMapId) {
@@ -210,7 +215,7 @@ function buildTaskActionButton({ label, dataset, iconSvg, testAttr, color }) {
 function buildTaskActionsMenu(task) {
   const menu = document.createElement("div");
   menu.className =
-    "task-actions-menu absolute left-0 top-full z-20 mt-2 hidden w-44 rounded-xl border-slate-800 bg-slate-950/90 p-2 text-xs text-slate-200 shadow-lg";
+    "task-actions-menu absolute left-0 top-full z-20 mt-2 hidden w-56 rounded-xl border-slate-800 bg-slate-950/90 p-2 text-xs text-slate-200 shadow-lg";
   menu.dataset.taskMenu = task.id;
   menu.id = `task-actions-menu-${task.id}`;
   menu.setAttribute("role", "menu");
@@ -228,40 +233,32 @@ function buildTaskActionsMenu(task) {
       label: "Duplicate (D)",
       dataset: { duplicateTask: task.id },
       iconSvg: duplicateIconSvg,
-      testAttr: "task-menu-duplicate",
-      color: themeColors.blue500
+      testAttr: "task-menu-duplicate"
     }),
     buildTaskActionButton({
       taskId: task.id,
       label: "Remind me (R)",
       dataset: { remindTask: task.id },
       iconSvg: reminderIconSvg,
-      testAttr: "task-menu-remind",
-      color: themeColors.amber400
+      testAttr: "task-menu-remind"
     }),
     buildTaskActionButton({
       taskId: task.id,
       label: "Edit (E)",
       dataset: { edit: task.id },
       iconSvg: editIconSvg,
-      testAttr: "task-menu-edit",
-      color: themeColors.green500
+      testAttr: "task-menu-edit"
     }),
-    buildTaskActionButton({
-      taskId: task.id,
-      label: "Bulk Edit (B)",
-      dataset: { bulkEdit: task.id },
-      iconSvg: editIconSvg,
-      testAttr: "task-menu-bulk-edit",
-      color: themeColors.lime400
-    }),
+    ...buildPriorityTaskMenuItem(task),
+    ...buildDurationTaskMenuItem(task),
+    ...buildMoveTaskMenuItem(task, state.settingsCache),
     buildTaskActionButton({
       taskId: task.id,
       label: "Delete (X)",
       dataset: { delete: task.id },
       iconSvg: removeIconSvg,
       testAttr: "task-menu-delete",
-      color: themeColors.orange500
+      color: themeColors.red600
     })
   ];
   menuItems.forEach((btn) => menu.appendChild(btn));

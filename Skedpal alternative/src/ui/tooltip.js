@@ -58,6 +58,9 @@ function isInteractiveTooltipElement(element) {
 
 function readTooltipPayload(element) {
   if (!isElementLike(element)) {return null;}
+  if (normalizeTooltipText(element.getAttribute("data-skedpal-tooltip-ignore")) === "true") {
+    return null;
+  }
   const title = normalizeTooltipText(element.getAttribute("title"));
   if (title) {
     return { source: "title", text: title };

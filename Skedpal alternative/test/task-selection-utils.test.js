@@ -235,6 +235,15 @@ describe("task selection utils", () => {
     assert.strictEqual(domRefs.taskSelectionCount.textContent, "3 selected");
   });
 
+  it("returns an empty selection when selecting all with no visible tasks", () => {
+    domRefs.taskList = createTaskList([]);
+
+    selectAllVisibleTasks();
+
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(state.taskSelectionAnchorId, "");
+  });
+
   it("uses the Sortable selection API when it is available", () => {
     const cards = [createFakeCard("t1")];
     cards[0].parentNode = {};
@@ -476,6 +485,19 @@ describe("task selection utils", () => {
     assert.deepStrictEqual(roots, ["p1"]);
   });
 
+  it("keeps selected descendants when no selected ancestors are present", () => {
+    const childCard = { dataset: { taskId: "c1" } };
+    const tasks = [
+      { id: "gp1" },
+      { id: "p1", subtaskParentId: "gp1" },
+      { id: "c1", subtaskParentId: "p1" }
+    ];
+
+    const roots = getSelectedRootTaskIds([childCard], tasks);
+
+    assert.deepStrictEqual(roots, ["c1"]);
+  });
+
   it("clears all selection state and classes", () => {
     const cards = [createFakeCard("t1"), createFakeCard("t2")];
     domRefs.taskList = createTaskList(cards);
@@ -502,6 +524,25 @@ describe("task selection utils", () => {
     toggleTaskSelection("t1");
     toggleTaskSelection("t2");
     global.document.activeElement = selectionBanner;
+
+    clearTaskSelection();
+
+    assert.strictEqual(taskList.focusCalls, 1);
+    assert.strictEqual(global.document.activeElement, taskList);
+  });
+
+  it("restores focus to the task list when clearing from the bulk edit banner", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    const taskList = createTaskList(cards);
+    const bulkEditBanner = {
+      contains: (node) => node === bulkEditBanner
+    };
+    domRefs.taskList = taskList;
+    domRefs.taskBulkEditBanner = bulkEditBanner;
+
+    toggleTaskSelection("t1");
+    toggleTaskSelection("t2");
+    global.document.activeElement = bulkEditBanner;
 
     clearTaskSelection();
 

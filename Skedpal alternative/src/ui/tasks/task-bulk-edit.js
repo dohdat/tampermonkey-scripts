@@ -10,7 +10,7 @@ import {
 } from "../constants.js";
 import { showNotificationBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
-import { parseLocalDateInput } from "../utils.js";
+import { getTaskAndDescendants, parseLocalDateInput } from "../utils.js";
 import {
   formatMinutesInputValue,
   parseMinutesInputValue
@@ -271,12 +271,47 @@ function buildBulkEditUpdateForTask(task, values) {
   };
 }
 
+function getBulkEditRootTaskIds(taskIds = [], tasks = []) {
+  const uniqueIds = [...new Set((taskIds || []).filter(Boolean))];
+  if (!uniqueIds.length) {return [];}
+  const selectedIds = new Set(uniqueIds);
+  const byId = new Map((tasks || []).map((task) => [task.id, task]));
+  return uniqueIds.filter((taskId) => {
+    let parentId = byId.get(taskId)?.subtaskParentId || "";
+    while (parentId) {
+      if (selectedIds.has(parentId)) {return false;}
+      parentId = byId.get(parentId)?.subtaskParentId || "";
+    }
+    return true;
+  });
+}
+
+function expandBulkEditTaskIds(tasks = [], taskIds = []) {
+  const rootIds = getBulkEditRootTaskIds(taskIds, tasks);
+  if (!rootIds.length) {return [];}
+  const expandedIds = [];
+  const seenIds = new Set();
+  rootIds.forEach((taskId) => {
+    getTaskAndDescendants(taskId, tasks).forEach((task) => {
+      if (!task?.id || seenIds.has(task.id)) {return;}
+      seenIds.add(task.id);
+      expandedIds.push(task.id);
+    });
+  });
+  return expandedIds;
+}
+
 export function buildBulkEditUpdates(tasks, taskIds, values) {
   if (!Array.isArray(taskIds) || taskIds.length === 0) {
     return { updates: [], changed: false };
   }
-  const byId = new Map((tasks || []).map((task) => [task.id, task]));
-  const updates = taskIds
+  const taskList = Array.isArray(tasks) ? tasks : [];
+  const expandedIds = expandBulkEditTaskIds(taskList, taskIds);
+  if (!expandedIds.length) {
+    return { updates: [], changed: false };
+  }
+  const byId = new Map(taskList.map((task) => [task.id, task]));
+  const updates = expandedIds
     .map((taskId) => buildBulkEditUpdateForTask(byId.get(taskId), values))
     .filter(Boolean);
   return { updates, changed: updates.length > 0 };

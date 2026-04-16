@@ -354,6 +354,168 @@ describe("task bulk edit", () => {
     assert.strictEqual(updates[0].scheduleStatus, TASK_STATUS_UNSCHEDULED);
   });
 
+  it("applies bulk edit updates to selected parent descendants", () => {
+    const tasks = [
+      {
+        id: "parent",
+        priority: 2,
+        deadline: null,
+        startFrom: null,
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: ["tm-1"]
+      },
+      {
+        id: "child",
+        subtaskParentId: "parent",
+        priority: 1,
+        deadline: null,
+        startFrom: null,
+        durationMin: 15,
+        minBlockMin: 15,
+        timeMapIds: ["tm-2"]
+      },
+      {
+        id: "grandchild",
+        subtaskParentId: "child",
+        priority: 1,
+        deadline: null,
+        startFrom: null,
+        durationMin: 15,
+        minBlockMin: 15,
+        timeMapIds: ["tm-3"]
+      }
+    ];
+    const values = {
+      priority: 4,
+      deadline: "2026-01-05T00:00:00.000Z",
+      startFrom: "2026-01-03T00:00:00.000Z",
+      durationMin: 60,
+      minBlockMin: 45,
+      timeMapMode: "replace",
+      timeMapIds: ["tm-9"]
+    };
+
+    const { updates, changed } = buildBulkEditUpdates(tasks, ["parent"], values);
+
+    assert.strictEqual(changed, true);
+    assert.deepStrictEqual(
+      updates.map((task) => task.id),
+      ["parent", "child", "grandchild"]
+    );
+    updates.forEach((task) => {
+      assert.strictEqual(task.priority, 4);
+      assert.strictEqual(task.deadline, "2026-01-05T00:00:00.000Z");
+      assert.strictEqual(task.startFrom, "2026-01-03T00:00:00.000Z");
+      assert.strictEqual(task.durationMin, 60);
+      assert.strictEqual(task.minBlockMin, 45);
+      assert.deepStrictEqual(task.timeMapIds, ["tm-9"]);
+      assert.strictEqual(task.scheduleStatus, TASK_STATUS_UNSCHEDULED);
+    });
+  });
+
+  it("deduplicates descendant updates when parent and child are both selected", () => {
+    const tasks = [
+      {
+        id: "parent",
+        priority: 2,
+        deadline: null,
+        startFrom: null,
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: []
+      },
+      {
+        id: "child",
+        subtaskParentId: "parent",
+        priority: 1,
+        deadline: null,
+        startFrom: null,
+        durationMin: 15,
+        minBlockMin: 15,
+        timeMapIds: []
+      },
+      {
+        id: "sibling",
+        priority: 3,
+        deadline: null,
+        startFrom: null,
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: []
+      }
+    ];
+    const values = {
+      priority: 5,
+      deadline: undefined,
+      startFrom: undefined,
+      durationMin: undefined,
+      minBlockMin: undefined,
+      timeMapMode: "keep",
+      timeMapIds: []
+    };
+
+    const { updates, changed } = buildBulkEditUpdates(tasks, ["parent", "child"], values);
+
+    assert.strictEqual(changed, true);
+    assert.deepStrictEqual(
+      updates.map((task) => task.id),
+      ["parent", "child"]
+    );
+  });
+
+  it("applies bulk edit updates to a selected child and its own descendants", () => {
+    const tasks = [
+      {
+        id: "parent",
+        priority: 2,
+        deadline: null,
+        startFrom: null,
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: []
+      },
+      {
+        id: "child",
+        subtaskParentId: "parent",
+        priority: 1,
+        deadline: null,
+        startFrom: null,
+        durationMin: 15,
+        minBlockMin: 15,
+        timeMapIds: []
+      },
+      {
+        id: "grandchild",
+        subtaskParentId: "child",
+        priority: 1,
+        deadline: null,
+        startFrom: null,
+        durationMin: 15,
+        minBlockMin: 15,
+        timeMapIds: []
+      }
+    ];
+    const values = {
+      priority: 3,
+      deadline: undefined,
+      startFrom: undefined,
+      durationMin: 45,
+      minBlockMin: undefined,
+      timeMapMode: "keep",
+      timeMapIds: []
+    };
+
+    const { updates, changed } = buildBulkEditUpdates(tasks, ["child"], values);
+
+    assert.strictEqual(changed, true);
+    assert.deepStrictEqual(
+      updates.map((task) => task.id),
+      ["child", "grandchild"]
+    );
+    assert.strictEqual(updates.some((task) => task.id === "parent"), false);
+  });
+
   it("clears existing start and deadline values when explicitly requested", () => {
     const task = {
       id: "task-clear-dates",
@@ -779,6 +941,21 @@ describe("task bulk edit", () => {
     elements["task-list"].trigger("keyup");
     assert.deepStrictEqual(state.bulkEditSelectionIds, []);
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), true);
+  });
+
+  it("falls back to the original task during selection refresh when no cards remain selected", () => {
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-fallback-refresh";
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+
+    openBulkEditBanner("task-fallback-refresh");
+    elements["task-list"].selectedCards = [];
+    elements["task-list"].trigger("click");
+
+    assert.deepStrictEqual(state.bulkEditSelectionIds, ["task-fallback-refresh"]);
+    assert.strictEqual(elements["task-bulk-edit-count"].textContent, "1 selected");
+    elements["task-bulk-edit-cancel"].click();
   });
 
   it("closes bulk edit on pagehide", () => {

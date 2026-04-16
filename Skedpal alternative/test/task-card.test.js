@@ -1034,20 +1034,41 @@ describe("task card", () => {
     const priorityPanel = findByTestAttr(card, "task-menu-priority-panel");
     const durationBtn = findByTestAttr(card, "task-menu-duration");
     const durationPanel = findByTestAttr(card, "task-menu-duration-panel");
+    const minDurationBtn = findByTestAttr(card, "task-menu-min-duration");
+    const minDurationPanel = findByTestAttr(card, "task-menu-min-duration-panel");
     const moveBtn = findByTestAttr(card, "task-menu-move");
     const movePanel = findByTestAttr(card, "task-menu-move-panel");
     const moveSearch = findByTestAttr(card, "task-menu-move-search");
+    const menu = findByTestAttr(card, "task-actions-menu");
     assert.ok(remindBtn);
     assert.ok(priorityBtn);
     assert.ok(priorityPanel);
     assert.ok(durationBtn);
     assert.ok(durationPanel);
+    assert.ok(minDurationBtn);
+    assert.ok(minDurationPanel);
     assert.ok(moveBtn);
     assert.ok(movePanel);
     assert.ok(moveSearch);
+    assert.ok(menu);
     assert.strictEqual(priorityBtn.dataset.taskMenuPanelToggle, "priority");
     assert.strictEqual(durationBtn.dataset.taskMenuPanelToggle, "duration");
+    assert.strictEqual(minDurationBtn.dataset.taskMenuPanelToggle, "min-duration");
     assert.strictEqual(moveBtn.dataset.taskMenuPanelToggle, "move");
+    assert.deepStrictEqual(
+      Array.from(menu.children).map((node) => node.attributes?.["data-test-skedpal"]),
+      [
+        "task-menu-add-subtask",
+        "task-menu-edit",
+        "task-menu-priority-wrap",
+        "task-menu-duration-wrap",
+        "task-menu-min-duration-wrap",
+        "task-menu-move-wrap",
+        "task-menu-duplicate",
+        "task-menu-remind",
+        "task-menu-delete"
+      ]
+    );
     assert.strictEqual(card.classList.contains("task-card--reminder-alert"), true);
   });
 
@@ -1122,11 +1143,14 @@ describe("task card", () => {
     const card = renderTaskCard(task, context);
     const moveBtn = findByTestAttr(card, "task-menu-move");
     const customDurationOption = findByTestAttr(card, "task-menu-duration-option-25");
+    const minDurationOption = findByTestAttr(card, "task-menu-min-duration-option-25");
 
     assert.ok(moveBtn);
     assert.ok(!moveBtn.innerHTML.includes("No section"));
     assert.ok(customDurationOption);
+    assert.ok(minDurationOption);
     assert.strictEqual(customDurationOption.textContent, "25m");
+    assert.strictEqual(minDurationOption.textContent, "25m");
   });
 
   it("hides reminder alert when dismissed", () => {

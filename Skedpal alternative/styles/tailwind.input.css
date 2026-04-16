@@ -307,7 +307,7 @@ button.priority-dropdown__trigger:not(:hover):not(:focus-visible):not([aria-expa
 .priority-dropdown__trigger:hover,.priority-dropdown__trigger[aria-expanded="true"]{border-color:var(--color-lime-400)!important}
 .priority-dropdown__trigger:focus-visible{outline:none;border-color:var(--color-lime-400)!important;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb), .35),0 var(--size-10px) var(--size-30px) rgba(var(--color-black-rgb), .25)}
 .priority-dropdown__icon{height:var(--size-24px);width:var(--size-24px);border-radius:var(--size-8px);display:flex;align-items:center;justify-content:center;background:rgba(var(--color-slate-700-rgb),.5);color:var(--color-slate-200)}
-.priority-dropdown__icon svg{width:var(--size-12px);height:var(--size-12px)}
+.priority-dropdown__icon svg{width:var(--size-16px);height:var(--size-16px)}
 .priority-dropdown__text{display:flex;align-items:baseline;gap:var(--space-0-35);flex:1}
 .priority-dropdown__label{font-weight:var(--font-weight-semibold);color:var(--color-slate-100)}
 .priority-dropdown__meta{font-size:var(--font-size-xs);color:var(--color-slate-400)}
@@ -318,7 +318,7 @@ button.priority-dropdown__trigger:not(:hover):not(:focus-visible):not([aria-expa
 .priority-dropdown__trigger[aria-expanded="true"] .priority-dropdown__caret svg{transform:rotate(180deg)}
 .priority-dropdown--compact .priority-dropdown__trigger{padding:var(--space-0-45) var(--space-0-75);font-size:var(--font-size-sm)}
 .priority-dropdown--compact .priority-dropdown__icon{width:var(--size-18px);height:var(--size-18px);border-radius:var(--size-6px)}
-.priority-dropdown--compact .priority-dropdown__icon svg{width:var(--size-10px);height:var(--size-10px)}
+.priority-dropdown--compact .priority-dropdown__icon svg{width:var(--size-14px);height:var(--size-14px)}
 .priority-dropdown--compact .priority-dropdown__text{gap:var(--space-0-25)}
 .priority-dropdown--compact .priority-dropdown__value{font-size:var(--font-size-xs)}
 .priority-dropdown--compact .priority-dropdown__caret svg{width:var(--size-10px);height:var(--size-10px)}

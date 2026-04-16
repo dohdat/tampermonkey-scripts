@@ -17,6 +17,7 @@ const { getAllTasks, saveTask } = await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const {
   applyTaskMenuDurationUpdate,
+  applyTaskMenuMinDurationUpdate,
   applyTaskMenuMoveUpdate,
   applyTaskMenuPriorityUpdate
 } = await import("../src/ui/tasks/task-menu-action-updates.js");
@@ -41,12 +42,13 @@ describe("task menu action updates", () => {
     await clearDb();
   });
 
-  it("updates task priority and duration directly from the menu", async () => {
+  it("updates task priority, duration, and min duration directly from the menu", async () => {
     const task = {
       id: "task-menu-update",
       title: "Menu update",
       priority: 2,
       durationMin: 30,
+      minBlockMin: 15,
       section: "section-a",
       subsection: ""
     };
@@ -55,11 +57,13 @@ describe("task menu action updates", () => {
 
     assert.strictEqual(await applyTaskMenuPriorityUpdate(task.id, "5"), true);
     assert.strictEqual(await applyTaskMenuDurationUpdate(task.id, "90"), true);
+    assert.strictEqual(await applyTaskMenuMinDurationUpdate(task.id, "45"), true);
 
     const saved = await getAllTasks();
     const updated = saved.find((entry) => entry.id === task.id);
     assert.strictEqual(updated?.priority, 5);
     assert.strictEqual(updated?.durationMin, 90);
+    assert.strictEqual(updated?.minBlockMin, 45);
     assert.strictEqual(state.tasksCache.find((entry) => entry.id === task.id)?.priority, 5);
   });
 
@@ -122,6 +126,7 @@ describe("task menu action updates", () => {
 
     assert.strictEqual(await applyTaskMenuPriorityUpdate(task.id, "bad"), false);
     assert.strictEqual(await applyTaskMenuDurationUpdate("missing", "30"), false);
+    assert.strictEqual(await applyTaskMenuMinDurationUpdate(task.id, "bad"), false);
     assert.strictEqual(await applyTaskMenuMoveUpdate(task.id, "not-json"), false);
   });
 });

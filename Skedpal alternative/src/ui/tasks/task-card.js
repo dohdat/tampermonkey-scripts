@@ -38,6 +38,7 @@ import { applyCompletedTaskVisualState } from "./task-completion-feedback.js";
 import { state } from "../state/page-state.js";
 import {
   buildDurationTaskMenuItem,
+  buildMinDurationTaskMenuItem,
   buildMoveTaskMenuItem,
   buildPriorityTaskMenuItem
 } from "./task-action-menu-submenus.js";
@@ -230,6 +231,17 @@ function buildTaskActionsMenu(task) {
     }),
     buildTaskActionButton({
       taskId: task.id,
+      label: "Edit (E)",
+      dataset: { edit: task.id },
+      iconSvg: editIconSvg,
+      testAttr: "task-menu-edit"
+    }),
+    ...buildPriorityTaskMenuItem(task),
+    ...buildDurationTaskMenuItem(task),
+    ...buildMinDurationTaskMenuItem(task),
+    ...buildMoveTaskMenuItem(task, state.settingsCache),
+    buildTaskActionButton({
+      taskId: task.id,
       label: "Duplicate (D)",
       dataset: { duplicateTask: task.id },
       iconSvg: duplicateIconSvg,
@@ -242,16 +254,6 @@ function buildTaskActionsMenu(task) {
       iconSvg: reminderIconSvg,
       testAttr: "task-menu-remind"
     }),
-    buildTaskActionButton({
-      taskId: task.id,
-      label: "Edit (E)",
-      dataset: { edit: task.id },
-      iconSvg: editIconSvg,
-      testAttr: "task-menu-edit"
-    }),
-    ...buildPriorityTaskMenuItem(task),
-    ...buildDurationTaskMenuItem(task),
-    ...buildMoveTaskMenuItem(task, state.settingsCache),
     buildTaskActionButton({
       taskId: task.id,
       label: "Delete (X)",

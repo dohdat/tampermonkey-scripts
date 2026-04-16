@@ -211,6 +211,7 @@ function createTaskMenuHandlers(taskId, options = {}) {
       e: "task-menu-edit",
       p: "task-menu-priority",
       u: "task-menu-duration",
+      n: "task-menu-min-duration",
       m: "task-menu-move",
       d: "task-menu-duplicate",
       r: "task-menu-remind",

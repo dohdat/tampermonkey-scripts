@@ -13,6 +13,7 @@ class FakeElement {
     this.innerHTML = "";
     this.style = {};
     this.disabled = false;
+    this.title = "";
   }
 
   appendChild(child) {
@@ -50,6 +51,7 @@ installDomStubs();
 
 const {
   buildDurationTaskMenuItem,
+  buildMinDurationTaskMenuItem,
   buildMoveTaskMenuItem,
   buildPriorityTaskMenuItem
 } = await import("../src/ui/tasks/task-action-menu-submenus.js");
@@ -73,6 +75,7 @@ describe("task action menu submenus", () => {
     const normalCheck = findByTestAttr(wrap, "task-menu-priority-option-3-check");
 
     assert.ok(toggle);
+    assert.strictEqual(toggle.title, "");
     assert.strictEqual(toggle.style.color, undefined);
     assert.ok(toggle.innerHTML.includes("P3"));
     assert.ok(urgentOption);
@@ -97,6 +100,24 @@ describe("task action menu submenus", () => {
 
     assert.ok(customDurationOption);
     assert.strictEqual(customDurationOption.textContent, "25m");
+  });
+
+  it("uses the same option set as duration for min duration and keeps the current value active", () => {
+    const [wrap] = buildMinDurationTaskMenuItem({
+      id: "task-2b",
+      durationMin: 45,
+      minBlockMin: 30
+    });
+    const minDurationToggle = findByTestAttr(wrap, "task-menu-min-duration");
+    const activeMinDuration = findByTestAttr(wrap, "task-menu-min-duration-option-30");
+    const tooLargeOption = findByTestAttr(wrap, "task-menu-min-duration-option-60");
+
+    assert.ok(minDurationToggle);
+    assert.ok(minDurationToggle.innerHTML.includes("30m"));
+    assert.ok(activeMinDuration);
+    assert.strictEqual(activeMinDuration.attributes["aria-pressed"], "true");
+    assert.ok(tooLargeOption);
+    assert.strictEqual(tooLargeOption.textContent, "1h");
   });
 
   it("keeps the move row clean and marks the current destination inside the submenu", () => {

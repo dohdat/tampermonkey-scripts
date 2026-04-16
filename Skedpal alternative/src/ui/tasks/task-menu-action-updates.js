@@ -44,6 +44,18 @@ export async function applyTaskMenuDurationUpdate(taskId, durationValue) {
   return updateTaskFromMenu(taskId, { durationMin });
 }
 
+export async function applyTaskMenuMinDurationUpdate(taskId, minDurationValue) {
+  const task = findTaskInCache(taskId);
+  const minBlockMin = parseTaskMenuNumber(minDurationValue);
+  if (!task || !Number.isFinite(minBlockMin)) {return false;}
+  const durationMin = Number(task.durationMin);
+  const nextMinBlockMin =
+    Number.isFinite(durationMin) && durationMin > 0
+      ? Math.min(minBlockMin, durationMin)
+      : minBlockMin;
+  return updateTaskFromMenu(taskId, { minBlockMin: nextMinBlockMin });
+}
+
 export async function applyTaskMenuMoveUpdate(taskId, moveValue) {
   const updates = buildTaskMoveUpdates(moveValue);
   if (!updates) {return false;}

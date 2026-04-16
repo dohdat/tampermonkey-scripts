@@ -48,6 +48,7 @@ import {
 } from "./task-list-menu.js";
 import {
   applyTaskMenuDurationUpdate,
+  applyTaskMenuMinDurationUpdate,
   applyTaskMenuMoveUpdate,
   applyTaskMenuPriorityUpdate
 } from "./task-menu-action-updates.js";
@@ -168,6 +169,8 @@ function parseTaskListClick(btn) {
     priorityValue: btn.dataset.priorityValue,
     setTaskDurationId: btn.dataset.setTaskDuration,
     durationValue: btn.dataset.durationValue,
+    setTaskMinDurationId: btn.dataset.setTaskMinDuration,
+    minDurationValue: btn.dataset.minDurationValue,
     setTaskMoveId: btn.dataset.setTaskMove,
     moveValue: btn.dataset.moveValue,
     deleteId: btn.dataset.delete,
@@ -440,6 +443,11 @@ async function handleTaskActions(action, options = {}) {
     {
       when: Boolean(action.setTaskDurationId),
       run: () => applyTaskMenuDurationUpdate(action.setTaskDurationId, action.durationValue)
+    },
+    {
+      when: Boolean(action.setTaskMinDurationId),
+      run: () =>
+        applyTaskMenuMinDurationUpdate(action.setTaskMinDurationId, action.minDurationValue)
     },
     {
       when: Boolean(action.setTaskMoveId),

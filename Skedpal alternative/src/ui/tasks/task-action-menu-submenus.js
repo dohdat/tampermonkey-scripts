@@ -1,5 +1,6 @@
 import {
   DEFAULT_TASK_DURATION_MIN,
+  DEFAULT_TASK_MIN_BLOCK_MIN,
   DEFAULT_TASK_PRIORITY,
   EIGHT,
   FIFTEEN,
@@ -30,6 +31,7 @@ import { getPriorityLabel, getPriorityShortLabel } from "./task-priority-dropdow
 
 const TASK_MENU_PANEL_MAX_HEIGHT_PX = 220;
 const TASK_MENU_SUBMENU_MIN_WIDTH_PX = 220;
+const taskMenuMinDurationIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="12" height="4" rx="1.5"></rect><rect x="4" y="11" width="12" height="4" rx="1.5"></rect></svg>`;
 const TASK_MENU_DURATION_VALUES = Object.freeze([
   FIFTEEN,
   DEFAULT_TASK_DURATION_MIN,
@@ -62,7 +64,6 @@ function buildTaskActionSubmenuToggle({
   btn.setAttribute("aria-expanded", "false");
   btn.className =
     "flex w-full items-center gap-2 rounded-lg border-slate-800 px-2 py-1 text-left text-xs text-slate-200 hover:border-lime-400";
-  btn.title = label;
   btn.setAttribute("data-test-skedpal", testAttr);
   if (color) {
     btn.style.color = color;
@@ -281,6 +282,39 @@ function buildDurationTaskMenuOptions(task) {
   );
 }
 
+function getTaskMenuMinDuration(task) {
+  const currentDuration = Number(task.durationMin) || DEFAULT_TASK_DURATION_MIN;
+  const currentMinBlock = Number(task.minBlockMin);
+  if (Number.isFinite(currentMinBlock) && currentMinBlock > 0) {
+    return Math.min(currentMinBlock, currentDuration);
+  }
+  return Math.min(DEFAULT_TASK_MIN_BLOCK_MIN, currentDuration);
+}
+
+function buildMinDurationTaskMenuOptions(task) {
+  const currentDuration = Number(task.durationMin) || DEFAULT_TASK_DURATION_MIN;
+  const currentMinDuration = getTaskMenuMinDuration(task);
+  const optionValues = [...TASK_MENU_DURATION_VALUES];
+  if (!optionValues.includes(currentDuration)) {
+    optionValues.push(currentDuration);
+  }
+  if (!optionValues.includes(currentMinDuration)) {
+    optionValues.push(currentMinDuration);
+  }
+  optionValues.sort((a, b) => a - b);
+  return optionValues.map((duration) =>
+    buildTaskActionSubmenuOptionButton({
+      label: formatDurationShort(duration),
+      dataset: {
+        setTaskMinDuration: task.id,
+        minDurationValue: String(duration)
+      },
+      testAttr: `task-menu-min-duration-option-${duration}`,
+      active: duration === currentMinDuration
+    })
+  );
+}
+
 export function buildDurationTaskMenuItem(task) {
   const toggle = buildTaskActionSubmenuToggle({
     label: "Duration",
@@ -295,6 +329,23 @@ export function buildDurationTaskMenuItem(task) {
     buildDurationTaskMenuOptions(task)
   );
   return buildTaskActionSubmenuItem(toggle, panel, "duration");
+}
+
+export function buildMinDurationTaskMenuItem(task) {
+  const currentMinDuration = getTaskMenuMinDuration(task);
+  const toggle = buildTaskActionSubmenuToggle({
+    label: "Min duration",
+    panelKey: "min-duration",
+    iconSvg: taskMenuMinDurationIconSvg,
+    testAttr: "task-menu-min-duration",
+    summary: formatDurationShort(currentMinDuration)
+  });
+  const panel = buildTaskActionSubmenuPanel(
+    "min-duration",
+    "task-menu-min-duration-panel",
+    buildMinDurationTaskMenuOptions(task)
+  );
+  return buildTaskActionSubmenuItem(toggle, panel, "min-duration");
 }
 
 export function buildMoveTaskMenuItem(task, settings = {}) {

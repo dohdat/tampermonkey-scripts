@@ -121,7 +121,12 @@ async function handleSubsectionEntry(payload, controls) {
 }
 
 async function handleTaskEntry(payload, controls) {
-  await controls.openTaskEditById(payload.taskId || "", { switchView: true });
+  await controls.navigateToZoomFilter({
+    type: "task",
+    taskId: payload.taskId || "",
+    sectionId: payload.sectionId || "",
+    subsectionId: payload.subsectionId || ""
+  });
   return true;
 }
 

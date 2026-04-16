@@ -503,8 +503,14 @@ describe("global search", () => {
     const overrides = {
       goHome: async () => calls.push(["go-home"]),
       switchView: async (viewId) => calls.push(["switch-view", viewId]),
-      navigateToZoomFilter: async (filter) => calls.push(["zoom", filter.type, filter.sectionId || "", filter.subsectionId || ""]),
-      openTaskEditById: async (taskId, options) => calls.push(["task", taskId, options.switchView]),
+      navigateToZoomFilter: async (filter) =>
+        calls.push([
+          "zoom",
+          filter.type,
+          filter.sectionId || "",
+          filter.subsectionId || "",
+          filter.taskId || ""
+        ]),
       openTemplateEditor: async (template) => calls.push(["template", template?.id || null]),
       openNewTaskWithDefaults: async () => calls.push(["new-task"]),
       resetTimeMapForm: async () => calls.push(["reset-timemap"]),
@@ -525,7 +531,13 @@ describe("global search", () => {
       { kind: "subsection", payload: { sectionId: "home", subsectionId: "cleaning" } },
       overrides
     );
-    await activateGlobalSearchEntry({ kind: "task", payload: { taskId: "task-1" } }, overrides);
+    await activateGlobalSearchEntry(
+      {
+        kind: "task",
+        payload: { taskId: "task-1", sectionId: "home", subsectionId: "cleaning" }
+      },
+      overrides
+    );
     await activateGlobalSearchEntry({ kind: "template", payload: { templateId: "template-1" } }, overrides);
     await activateGlobalSearchEntry({ kind: "report-section", payload: { sectionId: "repeats" } }, overrides);
 
@@ -547,9 +559,9 @@ describe("global search", () => {
       ["open-timemap"],
       ["go-home"],
       ["switch-view", "calendar"],
-      ["zoom", "section", "home", ""],
-      ["zoom", "subsection", "home", "cleaning"],
-      ["task", "task-1", true],
+      ["zoom", "section", "home", "", ""],
+      ["zoom", "subsection", "home", "cleaning", ""],
+      ["zoom", "task", "home", "cleaning", "task-1"],
       ["settings-section", "templates"],
       ["switch-view", "settings"],
       ["sync-settings"],

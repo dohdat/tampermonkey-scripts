@@ -70,8 +70,15 @@ export function ensureSortableStyles() {
 }
 
 export function getDropBeforeId(element) {
-  const nextTask = element?.nextElementSibling?.closest?.("[data-task-id]");
-  return nextTask ? nextTask.dataset.taskId : null;
+  let node = element?.nextElementSibling || null;
+  while (node) {
+    const taskId = node.dataset?.taskId;
+    if (taskId) {
+      return taskId;
+    }
+    node = node.nextElementSibling || null;
+  }
+  return null;
 }
 function findAdjacentTaskIdExcluding(card, direction, excludedIds) {
   if (!card) {return "";}

@@ -4,6 +4,23 @@ import { describe, it } from "mocha";
 const { buildInheritedSubtaskUpdate } = await import("../src/ui/utils.js");
 const { computeTaskReorderUpdatesForMultiple } = await import("../src/ui/tasks/tasks.js");
 
+function installTasksSortableDomStubs() {
+  global.document = {
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    getElementById: () => null,
+    createElement: () => ({}),
+    head: { appendChild: () => {} }
+  };
+}
+
+class FakeSortableNode {
+  constructor(dataset = {}) {
+    this.dataset = dataset;
+    this.nextElementSibling = null;
+  }
+}
+
 describe("task sortable", () => {
   it("inherits parent fields when becoming a subtask", () => {
     const parent = {
@@ -110,5 +127,20 @@ describe("task sortable", () => {
     const result = computeTaskReorderUpdatesForMultiple(tasks, ["t1", "t2"], "s1", "", null);
     assert.strictEqual(result.changed, false);
     assert.strictEqual(result.updates.length, 0);
+  });
+
+  it("finds the next task id when a future-start separator sits below the drop point", async () => {
+    installTasksSortableDomStubs();
+    const { getDropBeforeId } = await import("../src/ui/tasks/tasks-sortable.js");
+    const draggedTask = new FakeSortableNode({ taskId: "task-1" });
+    const addRow = new FakeSortableNode({ testSkedpal: "task-add-row" });
+    const separator = new FakeSortableNode({ testSkedpal: "task-future-start-separator" });
+    const futureTask = new FakeSortableNode({ taskId: "task-future-1" });
+
+    draggedTask.nextElementSibling = addRow;
+    addRow.nextElementSibling = separator;
+    separator.nextElementSibling = futureTask;
+
+    assert.strictEqual(getDropBeforeId(draggedTask), "task-future-1");
   });
 });

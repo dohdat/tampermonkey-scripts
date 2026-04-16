@@ -3,6 +3,7 @@ import {
   TASK_COMPLETE_FEEDBACK_TITLE_DELAY_MS,
   TASK_COMPLETE_FEEDBACK_HOLD_MS
 } from "../constants.js";
+import { areAnimationsEnabled } from "../theme.js";
 
 function addClass(node, className) {
   node?.classList?.add?.(className);
@@ -65,6 +66,9 @@ export function triggerTaskCompletionFeedback(completeBtn) {
 }
 
 function prefersReducedMotion() {
+  if (!areAnimationsEnabled(globalThis.document?.documentElement || null)) {
+    return true;
+  }
   return globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
 }
 

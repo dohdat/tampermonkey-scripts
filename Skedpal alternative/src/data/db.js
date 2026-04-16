@@ -16,6 +16,7 @@ const DEFAULT_SETTINGS = {
   schedulingHorizonDays: DEFAULT_SCHEDULING_HORIZON_DAYS,
   defaultTimeMapId: null,
   autoSortNewTasks: AUTO_SORT_NEW_TASKS_DEFAULT,
+  animationsEnabled: true,
   autoReschedule: AUTO_RESCHEDULE_DEFAULT,
   autoRescheduleIntervalHours: AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT,
   googleCalendarIds: [],

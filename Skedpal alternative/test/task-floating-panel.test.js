@@ -167,6 +167,44 @@ describe("task floating panel", () => {
     assert.strictEqual(panel.classList.contains("hidden"), true);
   });
 
+  it("shows and hides immediately when animations are disabled in settings", () => {
+    let didScheduleHide = false;
+    global.document.documentElement = {
+      dataset: { animationsEnabled: "false" }
+    };
+    global.window = {
+      innerWidth: 1280,
+      listeners: {},
+      addEventListener(type, handler) {
+        this.listeners[type] = handler;
+      },
+      removeEventListener(type, handler) {
+        if (this.listeners[type] === handler) {
+          delete this.listeners[type];
+        }
+      },
+      requestAnimationFrame(handler) {
+        handler();
+        return 1;
+      },
+      cancelAnimationFrame() {}
+    };
+    global.setTimeout = () => {
+      didScheduleHide = true;
+      return 1;
+    };
+
+    const panel = createFakePanel();
+
+    showTaskFloatingPanel(panel);
+    hideTaskFloatingPanel(panel);
+
+    assert.strictEqual(panel.classList.contains("hidden"), true);
+    assert.strictEqual(panel.classList.contains("opacity-0"), true);
+    assert.strictEqual(panel.attributes["aria-hidden"], "true");
+    assert.strictEqual(didScheduleHide, false);
+  });
+
   it("returns null styles outside split view", () => {
     assert.strictEqual(
       resolveTaskFloatingPanelContainerStyles({

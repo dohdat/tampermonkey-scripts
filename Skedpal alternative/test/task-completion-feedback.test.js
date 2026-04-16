@@ -159,6 +159,34 @@ describe("task completion feedback", () => {
     }
   });
 
+  it("applies the task strike-through immediately when animations are disabled in settings", () => {
+    const originalDocument = globalThis.document;
+    const originalMatchMedia = globalThis.matchMedia;
+    const taskCard = new FakeElement("div");
+    taskCard.setAttribute("data-test-skedpal", "task-card");
+    const title = new FakeElement("div");
+    title.setAttribute("data-test-skedpal", "task-title");
+    const completeBtn = new FakeElement("button");
+    taskCard.appendChild(title);
+    taskCard.appendChild(completeBtn);
+
+    globalThis.document = {
+      documentElement: {
+        dataset: { animationsEnabled: "false" }
+      }
+    };
+    globalThis.matchMedia = () => ({ matches: false });
+
+    try {
+      triggerTaskCompletionFeedback(completeBtn);
+
+      assert.strictEqual(title.classList.contains("task-title-text--completed"), true);
+    } finally {
+      globalThis.document = originalDocument;
+      globalThis.matchMedia = originalMatchMedia;
+    }
+  });
+
   it("applies the task strike-through immediately when timers are unavailable", () => {
     const originalMatchMedia = globalThis.matchMedia;
     const originalSetTimeout = globalThis.setTimeout;
@@ -223,6 +251,35 @@ describe("task completion feedback", () => {
       assert.strictEqual(result, false);
       assert.strictEqual(didScheduleTimeout, false);
     } finally {
+      globalThis.matchMedia = originalMatchMedia;
+      globalThis.setTimeout = originalSetTimeout;
+    }
+  });
+
+  it("skips the wait when animations are disabled in settings", async () => {
+    const originalDocument = globalThis.document;
+    const originalMatchMedia = globalThis.matchMedia;
+    const originalSetTimeout = globalThis.setTimeout;
+    let didScheduleTimeout = false;
+
+    globalThis.document = {
+      documentElement: {
+        dataset: { animationsEnabled: "false" }
+      }
+    };
+    globalThis.matchMedia = () => ({ matches: false });
+    globalThis.setTimeout = () => {
+      didScheduleTimeout = true;
+      return 1;
+    };
+
+    try {
+      const result = await waitForTaskCompletionFeedback(true);
+
+      assert.strictEqual(result, false);
+      assert.strictEqual(didScheduleTimeout, false);
+    } finally {
+      globalThis.document = originalDocument;
       globalThis.matchMedia = originalMatchMedia;
       globalThis.setTimeout = originalSetTimeout;
     }

@@ -9,6 +9,7 @@ import {
 } from "./constants.js";
 import { getCalendarTitle } from "./calendar-utils.js";
 import { state } from "./state/page-state.js";
+import { areAnimationsEnabled } from "./theme.js";
 
 const CALENDAR_VIEW_ANIMATION_ORDER = Object.freeze({
   day: ZERO,
@@ -67,6 +68,10 @@ export function clearCalendarViewModeAnimation() {
 export function animateCalendarGridTransition(direction, isSplitVisible) {
   const { calendarGrid } = domRefs;
   if (!calendarGrid || isSplitVisible) {return;}
+  if (!areAnimationsEnabled(globalThis.document?.documentElement || null)) {
+    clearCalendarViewModeAnimation();
+    return;
+  }
   clearCalendarViewModeAnimation();
   calendarGrid.style?.setProperty?.(
     "--calendar-view-transition-ms",

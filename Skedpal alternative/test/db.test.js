@@ -205,6 +205,7 @@ describe("db", () => {
       DEFAULT_SETTINGS.collapsedFutureTaskZones
     );
     assert.strictEqual(settings.autoSortNewTasks, DEFAULT_SETTINGS.autoSortNewTasks);
+    assert.strictEqual(settings.animationsEnabled, DEFAULT_SETTINGS.animationsEnabled);
     assert.strictEqual(settings.autoReschedule, DEFAULT_SETTINGS.autoReschedule);
     assert.strictEqual(
       settings.autoRescheduleIntervalHours,
@@ -223,6 +224,7 @@ describe("db", () => {
     assert.deepStrictEqual(settings.googleCalendarIds, DEFAULT_SETTINGS.googleCalendarIds);
     assert.deepStrictEqual(settings.googleCalendarTaskSettings, DEFAULT_SETTINGS.googleCalendarTaskSettings);
     assert.strictEqual(settings.autoSortNewTasks, DEFAULT_SETTINGS.autoSortNewTasks);
+    assert.strictEqual(settings.animationsEnabled, DEFAULT_SETTINGS.animationsEnabled);
     assert.strictEqual(settings.autoReschedule, DEFAULT_SETTINGS.autoReschedule);
     assert.strictEqual(
       settings.autoRescheduleIntervalHours,
@@ -251,6 +253,14 @@ describe("db", () => {
       false
     );
     assert.deepStrictEqual(settings.hiddenGoogleCalendarIds, ["cal-hidden"]);
+  });
+
+  it("persists the animations setting override", async () => {
+    await saveSettings({ animationsEnabled: false });
+
+    const settings = await getSettings();
+
+    assert.strictEqual(settings.animationsEnabled, false);
   });
 
   it("saveBackup stores and returns the latest snapshot", async () => {

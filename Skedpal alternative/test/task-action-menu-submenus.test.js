@@ -1,6 +1,7 @@
 import assert from "assert";
 import { beforeEach, describe, it } from "mocha";
 import { UI_PRIORITY_COLOR_HEX_BY_VALUE } from "../src/ui/constants.js";
+import { themeColors } from "../src/ui/theme.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -87,7 +88,7 @@ describe("task action menu submenus", () => {
     assert.ok(normalIcon?.innerHTML.includes('width="16"'));
     assert.ok(normalIcon?.innerHTML.includes('fill="currentColor"'));
     assert.ok(normalCheck);
-    assert.strictEqual(normalCheck?.style.color, "#f8fafc");
+    assert.strictEqual(normalCheck?.style.color, themeColors.slate100);
     assert.strictEqual(findByTestAttr(wrap, "task-menu-priority-option-5-check"), null);
   });
 
@@ -143,7 +144,7 @@ describe("task action menu submenus", () => {
     assert.ok(toggle);
     assert.ok(!toggle.innerHTML.includes("Work / Projects / Planning"));
     assert.ok(currentDestination);
-    assert.strictEqual(currentDestination.style.color, "#f8fafc");
+    assert.strictEqual(currentDestination.style.color, themeColors.slate100);
     assert.ok(currentDestination.innerHTML.includes("path"));
   });
 });

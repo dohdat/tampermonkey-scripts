@@ -614,7 +614,9 @@ describe("global search", () => {
     assert.strictEqual(fakeDocument.activeElement, input);
     assert.ok(results.children.length > 0);
     assert.ok(findByTestAttr(results, "global-search-result")?.className.includes("px-2 py-1.5"));
+    assert.ok(findByTestAttr(results, "global-search-result")?.className.includes("global-search-result"));
     assert.ok(findByTestAttr(results, "global-search-result-icon")?.className.includes("h-8 w-8"));
+    assert.ok(findByTestAttr(results, "global-search-result-icon")?.className.includes("global-search-result-icon"));
     assert.strictEqual(findByTestAttr(results, "global-search-result-group"), null);
     assert.strictEqual(findByTestAttr(results, "global-search-result-subtitle"), null);
 

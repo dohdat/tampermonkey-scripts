@@ -1,3 +1,5 @@
+import { applyTheme } from "../src/ui/theme.js";
+
 async function loadPartial(targetId, url) {
   const target = document.getElementById(targetId);
   if (!target) {return;}
@@ -8,6 +10,7 @@ async function loadPartial(targetId, url) {
 
 (async () => {
   try {
+    applyTheme();
     await Promise.all([
       loadPartial("app-shell-root", "./partials/app-shell.html"),
       loadPartial("modals-root", "./partials/modals.html")

@@ -42,6 +42,7 @@ import {
   updateCalendarStatusFromSettings
 } from "./settings-google-calendar.js";
 import { initSettingsSectionNav } from "./settings-section-nav.js";
+import { applyAnimationsSetting } from "./theme.js";
 
 const {
   horizonInput,
@@ -53,6 +54,7 @@ const {
   backupTrimBtn,
   backupStatus,
   autoSortNewTasksCheckbox,
+  animationsEnabledCheckbox,
   autoRescheduleHoursInput,
   taskBackgroundModeSelect
 } = domRefs;
@@ -112,6 +114,18 @@ function updateHorizonInputValue() {
 function updateAutoSortNewTasksToggle() {
   if (!autoSortNewTasksCheckbox) {return;}
   autoSortNewTasksCheckbox.checked = Boolean(state.settingsCache.autoSortNewTasks);
+}
+
+function applyAnimationsPreference() {
+  applyAnimationsSetting(
+    globalThis.document?.documentElement || null,
+    state.settingsCache.animationsEnabled !== false
+  );
+}
+
+function updateAnimationsEnabledToggle() {
+  if (!animationsEnabledCheckbox) {return;}
+  animationsEnabledCheckbox.checked = state.settingsCache.animationsEnabled !== false;
 }
 
 function updateAutoRescheduleInputValue() {
@@ -203,6 +217,28 @@ function initAutoSortNewTasksSetting(persistSettingsSafely) {
   autoSortNewTasksCheckbox.addEventListener("change", handleChange);
   return () => {
     autoSortNewTasksCheckbox.removeEventListener("change", handleChange);
+  };
+}
+
+function initAnimationsSetting(persistSettingsSafely) {
+  if (!animationsEnabledCheckbox) {
+    applyAnimationsPreference();
+    return () => {};
+  }
+  updateAnimationsEnabledToggle();
+  applyAnimationsPreference();
+  const handleChange = () => {
+    const enabled = Boolean(animationsEnabledCheckbox.checked);
+    state.settingsCache = { ...state.settingsCache, animationsEnabled: enabled };
+    applyAnimationsPreference();
+    persistSettingsSafely(
+      { animationsEnabled: enabled },
+      "Failed to save animation preference."
+    );
+  };
+  animationsEnabledCheckbox.addEventListener("change", handleChange);
+  return () => {
+    animationsEnabledCheckbox.removeEventListener("change", handleChange);
   };
 }
 
@@ -348,6 +384,8 @@ async function applyBackupSnapshot(latest) {
   applyCollapsedPreferences(state.settingsCache);
   updateHorizonInputValue();
   updateAutoSortNewTasksToggle();
+  updateAnimationsEnabledToggle();
+  applyAnimationsPreference();
   updateAutoRescheduleInputValue();
   updateCalendarStatusFromSettings();
   syncBackgroundAutoRescheduleAlarm();
@@ -454,6 +492,8 @@ async function handleBackupTrimClick() {
     const result = await trimTaskCollection();
     state.settingsCache = { ...DEFAULT_SETTINGS, ...(result.settings || {}) };
     applyCollapsedPreferences(state.settingsCache);
+    updateAnimationsEnabledToggle();
+    applyAnimationsPreference();
     await loadTasks();
     await updateScheduleSummary();
     const removed = result.removedCount || 0;
@@ -513,6 +553,7 @@ function initBackupSettings() {
 export async function initSettings(prefetchedSettings) {
   const settings = prefetchedSettings || (await getSettings());
   state.settingsCache = { ...DEFAULT_SETTINGS, ...settings };
+  applyAnimationsPreference();
   try {
     state.googleCalendarListCache = await loadCalendarListCache();
   } catch (error) {
@@ -532,6 +573,7 @@ export async function initSettings(prefetchedSettings) {
   }
   cleanupFns.push(initHorizonSettings(persistSettings));
   cleanupFns.push(initAutoSortNewTasksSetting(persistSettingsSafely));
+  cleanupFns.push(initAnimationsSetting(persistSettingsSafely));
   cleanupFns.push(initAutoRescheduleSetting(persistSettings));
   cleanupFns.push(initTaskBackgroundSetting(persistSettingsSafely));
   cleanupFns.push(initSettingsSectionNav());

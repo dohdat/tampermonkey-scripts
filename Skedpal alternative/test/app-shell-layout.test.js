@@ -95,10 +95,26 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="global-search-modal"'));
     assert.ok(markup.includes('id="global-search-input"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-results"'));
+    assert.ok(markup.includes('class="global-search-panel w-full max-w-2xl overflow-hidden rounded-2xl backdrop-blur"'));
+    assert.ok(markup.includes('class="global-search-input w-full border-0 bg-transparent px-0 py-0 text-base focus:outline-none"'));
     const searchIndex = markup.indexOf('data-test-skedpal="global-search-trigger"');
     const tasksIndex = markup.indexOf('data-test-skedpal="nav-tasks-button"');
     assert.ok(searchIndex !== -1 && tasksIndex !== -1);
     assert.ok(searchIndex < tasksIndex);
+  });
+
+  it("uses a neutral shell gradient and a red floating reschedule button", () => {
+    const shellMarkup = readProjectFile("pages", "partials", "app-shell.html");
+    const indexMarkup = readProjectFile("pages", "index.html");
+
+    assert.ok(
+      shellMarkup.includes(
+        'bg-[radial-gradient(circle_at_16%_10%,rgba(var(--color-white-rgb),0.03),transparent_26%),radial-gradient(circle_at_82%_0%,rgba(var(--color-red-400-rgb),0.05),transparent_32%),linear-gradient(180deg,var(--color-slate-900)_0%,var(--color-slate-950)_100%)]'
+      )
+    );
+    assert.ok(indexMarkup.includes('data-test-skedpal="reschedule-btn"'));
+    assert.ok(indexMarkup.includes("bg-[color:var(--color-red-600)]"));
+    assert.ok(indexMarkup.includes("hover:bg-[color:var(--color-red-400)]"));
   });
 
   it("uses a compact sidebar search trigger style", () => {
@@ -109,6 +125,12 @@ describe("app shell layout", () => {
     );
     assert.ok(
       css.includes('.sidebar-search-trigger [data-test-skedpal="global-search-trigger-shortcut"]{min-height:var(--size-18px);padding:0 var(--space-0-35);font-size:var(--font-size-xxs);letter-spacing:normal}')
+    );
+    assert.ok(
+      css.includes('.global-search-panel{border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.92);background:linear-gradient(180deg,rgba(var(--color-slate-900-rgb),.94),rgba(var(--color-slate-980-rgb),.98));box-shadow:0 var(--size-24px) var(--size-48px) rgba(var(--color-black-rgb),.42)}')
+    );
+    assert.ok(
+      css.includes('.global-search-result--active{border-color:rgba(var(--color-lime-400-rgb),.72);background:linear-gradient(90deg,rgba(var(--color-lime-400-rgb),.1),rgba(var(--color-lime-400-rgb),.03));color:var(--color-slate-100)}')
     );
   });
 

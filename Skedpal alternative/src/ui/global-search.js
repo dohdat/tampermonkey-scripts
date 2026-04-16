@@ -60,16 +60,15 @@ function createGlobalSearchResultButton(entry, active) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = active
-    ? "flex w-full items-center gap-2 rounded-lg border border-lime-400/70 bg-lime-400/10 px-2 py-1.5 text-left text-slate-100"
-    : "flex w-full items-center gap-2 rounded-lg border border-transparent px-2 py-1.5 text-left text-slate-200 hover:border-slate-700 hover:bg-slate-900/80";
+    ? "global-search-result global-search-result--active flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left"
+    : "global-search-result flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left";
   button.dataset.globalSearchEntryId = entry.id;
   button.setAttribute("data-global-search-entry-id", entry.id);
   button.setAttribute("data-test-skedpal", "global-search-result");
   button.setAttribute("aria-selected", active ? "true" : "false");
 
   const iconWrap = document.createElement("span");
-  iconWrap.className =
-    "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-slate-900/90 text-slate-300";
+  iconWrap.className = "global-search-result-icon inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg";
   iconWrap.setAttribute("aria-hidden", "true");
   iconWrap.setAttribute("data-test-skedpal", "global-search-result-icon");
   iconWrap.innerHTML = entry.iconSvg || searchIconSvg;
@@ -91,13 +90,13 @@ function createGlobalSearchResultButton(entry, active) {
 
 function createGlobalSearchGroup(controller, group) {
   const section = document.createElement("section");
-  section.className = "px-1 py-1";
+  section.className = "global-search-group px-1 py-1";
   section.dataset.globalSearchGroup = group.group;
   section.setAttribute("data-global-search-group", group.group);
   section.setAttribute("data-test-skedpal", "global-search-group");
 
   const label = document.createElement("div");
-  label.className = "px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500";
+  label.className = "global-search-group-label px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.18em]";
   label.textContent = group.group;
   label.setAttribute("data-test-skedpal", "global-search-group-label");
   section.appendChild(label);
@@ -116,7 +115,7 @@ function createGlobalSearchGroup(controller, group) {
 
 function renderEmptyGlobalSearchState(resultsNode) {
   const empty = document.createElement("div");
-  empty.className = "px-4 py-8 text-center text-sm text-slate-400";
+  empty.className = "global-search-empty px-4 py-8 text-center text-sm";
   empty.textContent = "No matching results.";
   empty.setAttribute("data-test-skedpal", "global-search-empty");
   resultsNode.appendChild(empty);

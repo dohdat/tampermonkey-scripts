@@ -1,9 +1,9 @@
 export const themeColors = {
-  slate100: "#f8fafc",
-  slate400: "#94a3b8",
-  slate500: "#334155",
-  slate800: "#0f172a",
-  slate950: "#020618",
+  slate100: "#f5f5f5",
+  slate400: "#a1a1aa",
+  slate500: "#52525b",
+  slate800: "#27272a",
+  slate950: "#18181b",
 
   lime100: "#d9f99d",
   lime400: "#a3e635",
@@ -70,7 +70,7 @@ export const themeVars = {
   "--color-black-rgb": "0, 0, 0",
   "--color-white-rgb": "255, 255, 255",
   "--color-slate-980": themeColors.slate950,
-  "--color-slate-980-rgb": "2, 6, 23",
+  "--color-slate-980-rgb": "24, 24, 27",
   "--color-slate-950": themeColors.slate950,
   "--color-slate-900": themeColors.slate800,
   "--color-slate-850": themeColors.slate800,
@@ -83,11 +83,11 @@ export const themeVars = {
   "--color-slate-300": themeColors.slate100,
   "--color-slate-200": themeColors.slate100,
   "--color-slate-100": themeColors.slate100,
-  "--color-slate-800-rgb": "15, 23, 42",
-  "--color-slate-700-rgb": "51, 65, 85",
-  "--color-slate-600-rgb": "51, 65, 85",
-  "--color-slate-500-rgb": "51, 65, 85",
-  "--color-slate-400-rgb": "148, 163, 184",
+  "--color-slate-800-rgb": "39, 39, 42",
+  "--color-slate-700-rgb": "82, 82, 91",
+  "--color-slate-600-rgb": "82, 82, 91",
+  "--color-slate-500-rgb": "82, 82, 91",
+  "--color-slate-400-rgb": "161, 161, 170",
   "--color-lime-400": themeColors.lime400,
   "--color-lime-300": themeColors.lime100,
   "--color-lime-200": themeColors.lime100,
@@ -262,6 +262,20 @@ export const themeVars = {
   "--z-banner": "50",
   "--z-tooltip": "1200"
 };
+
+export function areAnimationsEnabled(
+  target = typeof document !== "undefined" ? document.documentElement : null
+) {
+  return target?.dataset?.animationsEnabled !== "false";
+}
+
+export function applyAnimationsSetting(
+  target = typeof document !== "undefined" ? document.documentElement : null,
+  animationsEnabled = true
+) {
+  if (!target?.dataset) {return;}
+  target.dataset.animationsEnabled = animationsEnabled === false ? "false" : "true";
+}
 
 export function applyTheme(target = typeof document !== "undefined" ? document.documentElement : null) {
   if (!target || !target.ownerDocument) {return;}

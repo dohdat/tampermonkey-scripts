@@ -1291,6 +1291,60 @@ describe("sections ui", () => {
     }
   });
 
+  it("toggles favorite disclosure immediately when animations are disabled in settings", async () => {
+    const originalDocument = global.document;
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
+    ];
+    state.settingsCache.subsections = {
+      s1: [
+        { id: "sub1", name: "Deep", favorite: true, favoriteOrder: 2 },
+        { id: "sub2", name: "Nested", parentId: "sub1", favorite: true, favoriteOrder: 3 }
+      ]
+    };
+    state.settingsCache.favoriteGroupExpanded = { s1: true };
+    state.settingsCache.favoriteSubsectionExpanded = { sub1: false };
+    state.tasksCache = [
+      createScheduledTask({ id: "t1", section: "s1", subsection: "sub1" }),
+      createScheduledTask({ id: "t2", section: "s1", subsection: "sub2" })
+    ];
+
+    global.document = {
+      ...originalDocument,
+      documentElement: {
+        dataset: { animationsEnabled: "false" }
+      }
+    };
+
+    try {
+      favoritesModule.renderFavoriteShortcuts();
+
+      const sidebar = elementMap.get("sidebar-favorites");
+      const groupToggle = findByTestAttr(sidebar, "sidebar-fav-group-toggle");
+      const groupList = findByDataset(sidebar, "favGroupList", "s1");
+      const subsectionToggle = findByDataset(sidebar, "subsectionId", "sub1");
+      const subsectionList = findByDataset(sidebar, "favSubList", "sub1");
+      groupList.scrollHeight = 120;
+      subsectionList.scrollHeight = 80;
+
+      await favoritesModule.toggleFavoriteGroup("s1");
+      await favoritesModule.toggleFavoriteSubsection("sub1");
+
+      assert.strictEqual(groupToggle.attributes["aria-expanded"], "false");
+      assert.strictEqual(groupList.dataset.collapsed, "true");
+      assert.strictEqual(groupList.classList.contains("hidden"), true);
+      assert.strictEqual(groupList.style.maxHeight, "");
+      assert.strictEqual(groupList._handlers.transitionend, undefined);
+      assert.strictEqual(subsectionToggle.attributes["aria-expanded"], "true");
+      assert.strictEqual(subsectionList.dataset.collapsed, "false");
+      assert.strictEqual(subsectionList.classList.contains("hidden"), false);
+      assert.strictEqual(subsectionList.style.maxHeight, "");
+      assert.strictEqual(subsectionList._handlers.transitionend, undefined);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
   it("animates favorite expansion after measuring a hidden list", async () => {
     state.settingsCache.sections = [
       { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }

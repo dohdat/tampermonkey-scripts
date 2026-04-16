@@ -518,6 +518,35 @@ describe("calendar view", () => {
     globalThis.clearTimeout = originalClearTimeout;
   });
 
+  it("skips calendar grid transitions when animations are disabled in settings", () => {
+    const originalDocument = globalThis.document;
+    const originalSetTimeout = globalThis.setTimeout;
+    let didScheduleTimeout = false;
+
+    globalThis.document = {
+      ...originalDocument,
+      documentElement: {
+        dataset: { animationsEnabled: "false" }
+      }
+    };
+    globalThis.setTimeout = () => {
+      didScheduleTimeout = true;
+      return 1;
+    };
+
+    try {
+      animateCalendarGridTransition("forward", false);
+
+      assert.strictEqual(domRefs.calendarGrid.classList.contains("calendar-grid--view-transition"), false);
+      assert.strictEqual(domRefs.calendarGrid.dataset.viewTransitionDirection, undefined);
+      assert.strictEqual(state.calendarViewAnimationTimeout, null);
+      assert.strictEqual(didScheduleTimeout, false);
+    } finally {
+      globalThis.document = originalDocument;
+      globalThis.setTimeout = originalSetTimeout;
+    }
+  });
+
   it("initializes the calendar view once", () => {
     const originalWindow = globalThis.window;
     const originalSetInterval = globalThis.setInterval;

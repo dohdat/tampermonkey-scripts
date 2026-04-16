@@ -1,12 +1,17 @@
 import assert from "assert";
 import { describe, it } from "mocha";
 
-import { applyTheme } from "../src/ui/theme.js";
+import {
+  applyAnimationsSetting,
+  applyTheme,
+  areAnimationsEnabled
+} from "../src/ui/theme.js";
 
 class FakeElement {
   constructor(tagName = "div") {
     this.tagName = tagName.toUpperCase();
     this.children = [];
+    this.dataset = {};
     this.id = "";
     this.textContent = "";
     this.ownerDocument = null;
@@ -74,5 +79,19 @@ describe("theme", () => {
     const style = doc.getElementById("skedpal-theme");
     assert.ok(style);
     global.document = originalDocument;
+  });
+
+  it("tracks whether animations are enabled on the root element", () => {
+    const doc = buildDocumentStub();
+
+    assert.strictEqual(areAnimationsEnabled(doc.documentElement), true);
+
+    applyAnimationsSetting(doc.documentElement, false);
+    assert.strictEqual(doc.documentElement.dataset.animationsEnabled, "false");
+    assert.strictEqual(areAnimationsEnabled(doc.documentElement), false);
+
+    applyAnimationsSetting(doc.documentElement, true);
+    assert.strictEqual(doc.documentElement.dataset.animationsEnabled, "true");
+    assert.strictEqual(areAnimationsEnabled(doc.documentElement), true);
   });
 });

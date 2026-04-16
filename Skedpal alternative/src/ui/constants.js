@@ -493,14 +493,13 @@ export const domRefs = {
   scheduleSummary: document.getElementById("scheduled-summary"),
   reportList: document.getElementById("report-list"),
   reportDelayInput: document.getElementById("report-delay-date"),
-  reportBadge: document.querySelector
-    ? document.querySelector("[data-test-skedpal='nav-report-badge']")
-    : null,
+  reportBadge: document.querySelector ? document.querySelector("[data-test-skedpal='nav-report-badge']") : null,
   taskReminderBadge: document.querySelector
     ? document.querySelector("[data-test-skedpal='nav-tasks-reminder-badge']")
     : null,
   horizonInput: document.getElementById("horizon"),
   autoSortNewTasksCheckbox: document.getElementById("auto-sort-new-tasks"),
+  animationsEnabledCheckbox: document.getElementById("animations-enabled"),
   autoRescheduleHoursInput: document.getElementById("auto-reschedule-hours"),
   notificationToggleButton: document.getElementById("notification-toggle"),
   notificationToggleBadge: document.getElementById("notification-toggle-badge"),

@@ -1,4 +1,5 @@
 import { TASK_FLOATING_PANEL_ANIMATION_MS, domRefs } from "../constants.js";
+import { areAnimationsEnabled } from "../theme.js";
 
 const TASK_FLOATING_PANEL_VISIBLE_CLASSES = ["opacity-100", "translate-y-0", "scale-100"];
 const TASK_FLOATING_PANEL_HIDDEN_CLASSES = ["opacity-0", "translate-y-2", "scale-[0.98]"];
@@ -33,6 +34,9 @@ function clearTaskFloatingPanelHideTimer(panel) {
 }
 
 function canAnimateTaskFloatingPanel() {
+  if (!areAnimationsEnabled(globalThis.document?.documentElement || null)) {
+    return false;
+  }
   return typeof window !== "undefined" &&
     typeof window.requestAnimationFrame === "function" &&
     typeof globalThis.setTimeout === "function";

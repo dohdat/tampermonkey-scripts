@@ -3,7 +3,7 @@ import { buildFavoriteKey, applyFavoriteOrder } from "./favorites.js";
 import { getSectionName } from "./sections-data.js";
 import { getSectionColorMap, getSubsectionDescendantIds, isStartFromNotToday } from "./utils.js";
 import { state } from "./state/page-state.js";
-import { themeColors } from "./theme.js";
+import { areAnimationsEnabled, themeColors } from "./theme.js";
 import { FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS, FOURTEEN, domRefs } from "./constants.js";
 
 const { sidebarFavorites } = domRefs;
@@ -104,6 +104,9 @@ function getFavoriteDisclosureHeight(listNode) {
 }
 
 function canAnimateFavoriteDisclosure(listNode, contentHeight) {
+  if (!areAnimationsEnabled(globalThis.document?.documentElement || null)) {
+    return false;
+  }
   return Boolean(listNode && contentHeight > 0 && typeof requestAnimationFrame === "function");
 }
 

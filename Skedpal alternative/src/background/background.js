@@ -47,7 +47,7 @@ import {
 } from "./background-lifecycle.js";
 import { createSerializedAsyncRunner } from "./serialized-runner.js";
 import {
-  getPrunableCompletedTaskIds,
+  getPrunableTaskIds,
   pruneSettingsCollapsedTasks,
   shouldRunDailyPrune
 } from "./prune.js";
@@ -284,7 +284,7 @@ async function runCompletedTaskPrune(tasks, settings, now) {
   if (!shouldRunDailyPrune(settings?.lastPrunedAt, now)) {
     return { remaining: tasks, settings, prunedCount: 0 };
   }
-  const prunableIds = getPrunableCompletedTaskIds(
+  const prunableIds = getPrunableTaskIds(
     tasks,
     COMPLETED_TASK_RETENTION_DAYS,
     now

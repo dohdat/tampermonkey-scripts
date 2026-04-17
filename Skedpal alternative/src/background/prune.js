@@ -32,6 +32,12 @@ function isCompletedTaskPrunable(task, retentionMs, nowMs, protectedIds) {
   return nowMs - completedMs >= retentionMs;
 }
 
+function isDeletedTaskPrunable(task, protectedIds) {
+  if (!task?.id) {return false;}
+  if (protectedIds.has(task.id)) {return false;}
+  return Boolean(task.deleted || task.isDeleted || task.deletedAt || task.deletedOn);
+}
+
 function markProtectedAncestors(tasks) {
   const byId = new Map(tasks.map((task) => [task.id, task]));
   const protectedIds = new Set();
@@ -46,7 +52,7 @@ function markProtectedAncestors(tasks) {
   return protectedIds;
 }
 
-export function getPrunableCompletedTaskIds(tasks, retentionDays, now = new Date()) {
+export function getPrunableTaskIds(tasks, retentionDays, now = new Date()) {
   if (!Array.isArray(tasks) || tasks.length === 0) {return [];}
   const retentionMs = getRetentionMs(retentionDays);
   if (retentionMs === 0) {return [];}
@@ -55,12 +61,17 @@ export function getPrunableCompletedTaskIds(tasks, retentionDays, now = new Date
   const protectedIds = markProtectedAncestors(tasks);
   const prunable = [];
   for (const task of tasks) {
-    if (isCompletedTaskPrunable(task, retentionMs, nowMs, protectedIds)) {
+    if (
+      isDeletedTaskPrunable(task, protectedIds) ||
+      isCompletedTaskPrunable(task, retentionMs, nowMs, protectedIds)
+    ) {
       prunable.push(task.id);
     }
   }
   return prunable;
 }
+
+export const getPrunableCompletedTaskIds = getPrunableTaskIds;
 
 export function pruneSettingsCollapsedTasks(settings, removedTaskIds) {
   if (!settings || !Array.isArray(settings.collapsedTasks)) {return settings;}

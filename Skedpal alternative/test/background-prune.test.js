@@ -2,7 +2,7 @@ import assert from "assert";
 import { describe, it } from "mocha";
 import {
   COMPLETED_TASK_RETENTION_DAYS,
-  getPrunableCompletedTaskIds,
+  getPrunableTaskIds,
   pruneSettingsCollapsedTasks,
   shouldRunDailyPrune
 } from "../src/background/prune.js";
@@ -29,7 +29,7 @@ describe("background prune helpers", () => {
       }
     ];
 
-    const result = getPrunableCompletedTaskIds(
+    const result = getPrunableTaskIds(
       tasks,
       COMPLETED_TASK_RETENTION_DAYS,
       now
@@ -47,7 +47,7 @@ describe("background prune helpers", () => {
       }
     ];
 
-    const result = getPrunableCompletedTaskIds(
+    const result = getPrunableTaskIds(
       tasks,
       COMPLETED_TASK_RETENTION_DAYS,
       now
@@ -70,7 +70,54 @@ describe("background prune helpers", () => {
       }
     ];
 
-    const result = getPrunableCompletedTaskIds(
+    const result = getPrunableTaskIds(
+      tasks,
+      COMPLETED_TASK_RETENTION_DAYS,
+      now
+    );
+
+    assert.deepStrictEqual(result, []);
+  });
+
+  it("prunes soft-deleted tasks on the daily pass without waiting for retention", () => {
+    const tasks = [
+      {
+        id: "deleted-flag",
+        deleted: true
+      },
+      {
+        id: "deleted-at",
+        deletedAt: "2026-02-15T11:59:00.000Z"
+      },
+      {
+        id: "active",
+        completed: false
+      }
+    ];
+
+    const result = getPrunableTaskIds(
+      tasks,
+      COMPLETED_TASK_RETENTION_DAYS,
+      now
+    );
+
+    assert.deepStrictEqual(result, ["deleted-flag", "deleted-at"]);
+  });
+
+  it("protects deleted ancestors of active subtasks", () => {
+    const tasks = [
+      {
+        id: "parent",
+        deleted: true
+      },
+      {
+        id: "child",
+        completed: false,
+        subtaskParentId: "parent"
+      }
+    ];
+
+    const result = getPrunableTaskIds(
       tasks,
       COMPLETED_TASK_RETENTION_DAYS,
       now
@@ -117,8 +164,8 @@ describe("background prune helpers", () => {
         completedAt: "2026-01-01T12:00:00.000Z"
       }
     ];
-    assert.deepStrictEqual(getPrunableCompletedTaskIds(tasks, "nope", now), []);
-    assert.deepStrictEqual(getPrunableCompletedTaskIds(tasks, 0, now), []);
+    assert.deepStrictEqual(getPrunableTaskIds(tasks, "nope", now), []);
+    assert.deepStrictEqual(getPrunableTaskIds(tasks, 0, now), []);
   });
 
   it("returns empty when the current time is invalid", () => {
@@ -129,7 +176,7 @@ describe("background prune helpers", () => {
         completedAt: "2026-01-01T12:00:00.000Z"
       }
     ];
-    assert.deepStrictEqual(getPrunableCompletedTaskIds(tasks, COMPLETED_TASK_RETENTION_DAYS, "bad"), []);
+    assert.deepStrictEqual(getPrunableTaskIds(tasks, COMPLETED_TASK_RETENTION_DAYS, "bad"), []);
   });
 
   it("returns settings unchanged when prune inputs are incomplete", () => {

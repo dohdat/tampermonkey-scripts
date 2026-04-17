@@ -798,9 +798,14 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .calendar-event-title{font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:var(--line-height-snug)}
 .calendar-event--task .calendar-event-title,.calendar-event--task .calendar-event-time{padding-right:calc(var(--size-30px) + var(--size-30px) + var(--space-1-25));padding-left:calc(var(--size-20px) + var(--space-0-15))}
 .calendar-event-icon{display:inline-flex;align-items:center;justify-content:center;width:var(--size-12px);height:var(--size-12px);margin-right:var(--space-0-35);opacity:.85;flex:0 0 auto}
+.calendar-event-icon--video{width:var(--size-16px);height:var(--size-16px);opacity:1}
 .calendar-event-icon svg{width:100%;height:100%}
 .calendar-event-title-link{color:var(--color-blue-400);text-decoration:underline;text-underline-offset:var(--size-2px)}
 .calendar-event-title-link:hover{color:var(--color-blue-300)}
+.calendar-event-action-link{opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease}
+.calendar-event:hover .calendar-event-action-link,.calendar-event:focus-within .calendar-event-action-link,.calendar-event-action-link:focus-visible{opacity:.9;pointer-events:auto}
+.calendar-event-action-link:hover{opacity:1}
+@media (hover: none){.calendar-event-action-link{opacity:.9;pointer-events:auto}}
 .open-in-new-tab-icon{opacity:0;transition:transform var(--motion-base) ease,opacity var(--motion-base) ease}
 .calendar-event:hover .open-in-new-tab-icon,
 .calendar-event-title-link:hover .open-in-new-tab-icon,

@@ -42,6 +42,7 @@ export const TIME_MAP_LABEL_HOURS = [ZERO, FOUR, EIGHT, TWELVE, SIXTEEN, TWENTY,
 export const TIME_MAP_HANDLE_ICON_SVG = "<svg aria-hidden=\"true\" viewBox=\"0 0 12 12\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\"><path d=\"M4 3.25v5.5\"></path><path d=\"M8 3.25v5.5\"></path></svg>";
 export const DATE_PICKER_SUGGESTED_COUNT = THREE;
 export const CALENDAR_ALL_DAY_LABEL = "All day";
+export const VIDEO_MEETING_HOST_PATTERNS = Object.freeze([/(^|\.)webex\.com$/i, /(^|\.)zoom\.us$/i, /(^|\.)meet\.google\.com$/i, /(^|\.)teams\.microsoft\.com$/i, /(^|\.)teams\.live\.com$/i, /(^|\.)meet\.jit\.si$/i, /(^|\.)jitsi\.org$/i, /(^|\.)whereby\.com$/i, /(^|\.)gotomeeting\.com$/i, /(^|\.)bluejeans\.com$/i, /(^|\.)ringcentral\.com$/i, /(^|\.)8x8\.vc$/i, /(^|\.)chime\.aws$/i]);
 export const SETTINGS_TASK_ORGANIZATION_BATCH_SIZE = 20;
 export const SETTINGS_TASK_ORGANIZATION_CACHE_LIMIT = 500;
 export const SETTINGS_TASK_ORGANIZATION_LOADING_LABEL = "Reviewing...";
@@ -205,6 +206,7 @@ export const paperclipIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" wid
 export const homeIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 9.5 10 3l7 6.5" stroke-linecap="round" stroke-linejoin="round"></path><path d="M5.5 9.5V16a1 1 0 0 0 1 1H13a1 1 0 0 0 1-1V9.5" stroke-linecap="round"></path></svg>`;
 export const sparklesIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m10 2.5 1.2 3.3L14.5 7l-3.3 1.2L10 11.5 8.8 8.2 5.5 7l3.3-1.2L10 2.5Z"></path><path d="m15.2 11.8.7 2 .1.1 2 .7-2 .7-.1.1-.7 2-.7-2-.1-.1-2-.7 2-.7.1-.1.7-2Z"></path><path d="m4.8 11.2.8 2.2.1.1 2.2.8-2.2.8-.1.1-.8 2.2-.8-2.2-.1-.1-2.2-.8 2.2-.8.1-.1.8-2.2Z"></path></svg>`;
 export const openInNewTabIconSvg = `<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h3.5v3.5"></path><path d="M13 3 7.75 8.25"></path><path d="M7 4H4.75A1.75 1.75 0 0 0 3 5.75v5.5C3 12.216 3.784 13 4.75 13h5.5A1.75 1.75 0 0 0 12 11.25V9"></path></svg>`;
+export const videoMeetingIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="currentColor"><path d="M3.75 5.5A2.25 2.25 0 0 1 6 3.25h5.1a2.25 2.25 0 0 1 2.25 2.25v1.1l2.78-1.6a1.25 1.25 0 0 1 1.87 1.09v7.82A1.25 1.25 0 0 1 16.13 15l-2.78-1.6v1.1a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V5.5Z"></path></svg>`;
 export const grammarSuccessIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 10.3 3.2 3.2L15.5 5.7"></path></svg>`;
 export const GRAMMAR_FIX_SUCCESS_FEEDBACK_MS = 1200;
 export const TASK_IMAGE_ATTACHING_LABEL = "Attaching image...";

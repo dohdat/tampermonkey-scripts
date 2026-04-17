@@ -17,12 +17,13 @@ import {
   removeIconSvg,
   pinIconSvg,
   checkboxIconSvg,
-  streakIconSvg
+  streakIconSvg,
+  videoMeetingIconSvg
 } from "./constants.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { themeColors } from "./theme.js";
 import { state } from "./state/page-state.js";
-import { parseExternalEventTitle } from "./calendar-external-title.js";
+import { isVideoMeetingUrl, parseExternalEventTitle } from "./calendar-external-title.js";
 import { buildOpenInNewTabIcon } from "./utils.js";
 
 export const HOUR_HEIGHT = ONE_TWENTY;
@@ -224,35 +225,59 @@ function applyEventDataset(block, item) {
   return source;
 }
 
+function getEmbeddedMeetingUrl(url) {
+  return isVideoMeetingUrl(url) ? url : "";
+}
+function resolveExternalEventLinks(event, embeddedUrl) {
+  const rawExternalLink = typeof event?.link === "string" ? event.link.trim() : "";
+  const embeddedMeetingUrl = getEmbeddedMeetingUrl(embeddedUrl);
+  const linkedMeetingUrl = embeddedMeetingUrl ? "" : getEmbeddedMeetingUrl(rawExternalLink);
+  const meetingUrl = embeddedMeetingUrl || linkedMeetingUrl;
+  const calendarUrl = rawExternalLink && rawExternalLink !== meetingUrl ? rawExternalLink : "";
+  return { calendarUrl, meetingUrl };
+}
+
 function getEventTitleMeta(item) {
   const { displayTitle, embeddedUrl } = parseExternalEventTitle(item.event.title || "");
-  const displayText = displayTitle;
-  const fallbackTitle = displayText || "(No title)";
-  const linkUrl = embeddedUrl || item.event.link || "";
-  return { displayText, fallbackTitle, linkUrl };
+  const source = item.event?.source || "task";
+  let calendarUrl = item.event.link || "";
+  let meetingUrl = "";
+  if (source === "external") {
+    const resolvedLinks = resolveExternalEventLinks(item.event, embeddedUrl);
+    calendarUrl = resolvedLinks.calendarUrl;
+    meetingUrl = resolvedLinks.meetingUrl;
+  }
+  const fallbackTitle = displayTitle || meetingUrl || calendarUrl || "(No title)";
+  return { calendarUrl, fallbackTitle, meetingUrl };
 }
 
 function buildEventTitle(item) {
-  const { displayText, fallbackTitle, linkUrl } = getEventTitleMeta(item);
+  const { calendarUrl, fallbackTitle, meetingUrl } = getEventTitleMeta(item);
   const title = document.createElement("div");
   title.className = "calendar-event-title inline-flex items-center gap-1.5";
   title.setAttribute("data-test-skedpal", "calendar-event-title");
-  if (linkUrl) {
+  const hasActionLinks = Boolean(calendarUrl || meetingUrl);
+  if (hasActionLinks) {
     const titleTextNode = document.createElement("span");
     titleTextNode.className = "calendar-event-title-link calendar-event-title-link-text";
-    titleTextNode.textContent = displayText || linkUrl || fallbackTitle;
+    titleTextNode.textContent = fallbackTitle;
     titleTextNode.setAttribute("data-test-skedpal", "calendar-event-title-link-text");
     title.appendChild(titleTextNode);
-    const titleLink = document.createElement("a");
-    titleLink.className = "calendar-event-title-link inline-flex items-center shrink-0";
-    titleLink.href = linkUrl;
-    titleLink.target = "_blank";
-    titleLink.rel = "noopener noreferrer";
-    titleLink.setAttribute("aria-label", "Open link in new tab");
-    titleLink.setAttribute("data-skedpal-tooltip", "Open in new tab");
-    titleLink.setAttribute("data-test-skedpal", "calendar-event-title-link");
-    titleLink.appendChild(buildOpenInNewTabIcon("calendar-event-title-link-icon"));
-    title.appendChild(titleLink);
+    if (meetingUrl) {
+      title.appendChild(buildVideoMeetingLink(meetingUrl));
+    }
+    if (calendarUrl) {
+      const titleLink = document.createElement("a");
+      titleLink.className = "calendar-event-title-link calendar-event-action-link inline-flex items-center shrink-0";
+      titleLink.href = calendarUrl;
+      titleLink.target = "_blank";
+      titleLink.rel = "noopener noreferrer";
+      titleLink.setAttribute("aria-label", "Open link in new tab");
+      titleLink.setAttribute("data-skedpal-tooltip", "Open in new tab");
+      titleLink.setAttribute("data-test-skedpal", "calendar-event-title-link");
+      titleLink.appendChild(buildOpenInNewTabIcon("calendar-event-title-link-icon"));
+      title.appendChild(titleLink);
+    }
     return title;
   }
   title.textContent = fallbackTitle;
@@ -595,4 +620,23 @@ function buildExternalEventIcon() {
     <path fill="#1A73E8" d="M28 42v-6h12v6z"></path>
   </svg>`;
   return icon;
+}
+
+function buildVideoMeetingIcon() {
+  const icon = document.createElement("span");
+  icon.className = "calendar-event-icon calendar-event-icon--video"; icon.setAttribute("data-test-skedpal", "calendar-event-video-icon");
+  icon.innerHTML = videoMeetingIconSvg;
+  return icon;
+}
+
+function buildVideoMeetingLink(url) {
+  const link = document.createElement("a");
+  link.className = "calendar-event-title-link calendar-event-action-link inline-flex items-center shrink-0";
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.setAttribute("aria-label", "Open video call");
+  link.setAttribute("data-skedpal-tooltip", "Open video call"); link.setAttribute("data-test-skedpal", "calendar-event-video-link");
+  link.appendChild(buildVideoMeetingIcon());
+  return link;
 }

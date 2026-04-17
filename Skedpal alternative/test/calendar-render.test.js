@@ -530,10 +530,19 @@ describe("calendar render", () => {
     assert.strictEqual(linkText[0].textContent, "Join");
     const links = findByTestId(events[0], "calendar-event-title-link");
     assert.strictEqual(links.length, 1);
-    assert.strictEqual(links[0].href, "https://cisco.webex.com");
+    assert.strictEqual(links[0].href, "https://calendar.google.com/event?eid=ext-2");
     assert.strictEqual(links[0].textContent, "");
     const linkIcons = findByTestId(events[0], "calendar-event-title-link-icon");
     assert.strictEqual(linkIcons.length, 1);
+    const videoLinks = findByTestId(events[0], "calendar-event-video-link");
+    assert.strictEqual(videoLinks.length, 1);
+    assert.strictEqual(videoLinks[0].href, "https://cisco.webex.com");
+    assert.strictEqual(videoLinks[0].attributes["data-skedpal-tooltip"], "Open video call");
+    const videoIcons = findByTestId(events[0], "calendar-event-video-icon");
+    assert.strictEqual(videoIcons.length, 1);
+    assert.strictEqual(titles[0].children[1], linkText[0]);
+    assert.strictEqual(titles[0].children[2], videoLinks[0]);
+    assert.strictEqual(titles[0].children[3], links[0]);
   });
 
   it("falls back to no-title when cleanup removes the raw external title", async () => {
@@ -567,6 +576,19 @@ describe("calendar render", () => {
     const linkText = findByTestId(events[0], "calendar-event-title-link-text");
     assert.strictEqual(linkText.length, 1);
     assert.strictEqual(linkText[0].textContent, "https://cisco.webex.com");
+    const links = findByTestId(events[0], "calendar-event-title-link");
+    assert.strictEqual(links.length, 1);
+    assert.strictEqual(links[0].href, "https://calendar.google.com/event?eid=ext-4");
+    const videoLinks = findByTestId(events[0], "calendar-event-video-link");
+    assert.strictEqual(videoLinks.length, 1);
+    assert.strictEqual(videoLinks[0].href, "https://cisco.webex.com");
+    const videoIcons = findByTestId(events[0], "calendar-event-video-icon");
+    assert.strictEqual(videoIcons.length, 1);
+    const titles = findByTestId(events[0], "calendar-event-title");
+    assert.strictEqual(titles.length, 1);
+    assert.strictEqual(titles[0].children[1], linkText[0]);
+    assert.strictEqual(titles[0].children[2], videoLinks[0]);
+    assert.strictEqual(titles[0].children[3], links[0]);
   });
 
   it("strips UID from titles without links", async () => {
@@ -599,6 +621,83 @@ describe("calendar render", () => {
     const titles = findByTestId(events[0], "calendar-event-title");
     assert.strictEqual(titles.length, 1);
     assert.strictEqual(titles[0].textContent, "Focus time");
+    const videoIcons = findByTestId(events[0], "calendar-event-video-icon");
+    assert.strictEqual(videoIcons.length, 0);
+  });
+
+  it("shows only the video icon when the external event link is itself a meeting url", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const start = new Date(2026, 0, 6, 16, 0, 0);
+    const end = new Date(2026, 0, 6, 17, 0, 0);
+    state.calendarExternalEvents = [
+      {
+        id: "ext-5",
+        calendarId: "cal-5",
+        title: "Design review",
+        link: "https://company.zoom.us/j/123456789",
+        start,
+        end,
+        source: "external"
+      }
+    ];
+
+    const range = getCalendarRange(state.calendarAnchorDate, state.calendarViewMode);
+    const bufferedRange = buildBufferedRange(range);
+    state.calendarExternalRange = bufferedRange;
+    state.calendarExternalRangeKey = buildRangeKey(
+      bufferedRange,
+      state.calendarViewMode,
+      state.settingsCache.googleCalendarIds
+    );
+    await renderCalendar([]);
+
+    const events = findByTestId(domRefs.calendarGrid, "calendar-event");
+    assert.strictEqual(events.length, 1);
+    const titleLinks = findByTestId(events[0], "calendar-event-title-link");
+    assert.strictEqual(titleLinks.length, 0);
+    const videoLinks = findByTestId(events[0], "calendar-event-video-link");
+    assert.strictEqual(videoLinks.length, 1);
+    assert.strictEqual(videoLinks[0].href, "https://company.zoom.us/j/123456789");
+    const videoIcons = findByTestId(events[0], "calendar-event-video-icon");
+    assert.strictEqual(videoIcons.length, 1);
+    const titles = findByTestId(events[0], "calendar-event-title");
+    const linkText = findByTestId(events[0], "calendar-event-title-link-text");
+    assert.strictEqual(titles.length, 1);
+    assert.strictEqual(linkText.length, 1);
+    assert.strictEqual(titles[0].children[1], linkText[0]);
+    assert.strictEqual(titles[0].children[2], videoLinks[0]);
+  });
+
+  it("does not show the video icon for non-meeting external links", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const start = new Date(2026, 0, 6, 17, 0, 0);
+    const end = new Date(2026, 0, 6, 18, 0, 0);
+    state.calendarExternalEvents = [
+      {
+        id: "ext-6",
+        calendarId: "cal-6",
+        title: "Calendar event",
+        link: "https://calendar.google.com/calendar/event?eid=ext-6",
+        start,
+        end,
+        source: "external"
+      }
+    ];
+
+    const range = getCalendarRange(state.calendarAnchorDate, state.calendarViewMode);
+    const bufferedRange = buildBufferedRange(range);
+    state.calendarExternalRange = bufferedRange;
+    state.calendarExternalRangeKey = buildRangeKey(
+      bufferedRange,
+      state.calendarViewMode,
+      state.settingsCache.googleCalendarIds
+    );
+    await renderCalendar([]);
+
+    const events = findByTestId(domRefs.calendarGrid, "calendar-event");
+    assert.strictEqual(events.length, 1);
+    const videoIcons = findByTestId(events[0], "calendar-event-video-icon");
+    assert.strictEqual(videoIcons.length, 0);
   });
 
   it("skips scheduled instances that are already completed", async () => {

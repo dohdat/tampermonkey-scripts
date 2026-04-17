@@ -387,6 +387,7 @@ describe("getInheritedSubtaskFields", () => {
     const parent = {
       section: "s1",
       subsection: "sub1",
+      durationMin: 90,
       timeMapIds: ["tm-1"],
       priority: 4,
       minBlockMin: 45,
@@ -398,6 +399,7 @@ describe("getInheritedSubtaskFields", () => {
     assert.deepStrictEqual(getInheritedSubtaskFields(parent), {
       section: "s1",
       subsection: "sub1",
+      durationMin: 90,
       timeMapIds: ["tm-1"],
       priority: 4,
       minBlockMin: 45,
@@ -438,6 +440,7 @@ describe("subtask inheritance updates", () => {
       id: "parent-1",
       section: "s1",
       subsection: "sub1",
+      durationMin: 60,
       timeMapIds: ["tm-1"],
       priority: 2,
       minBlockMin: 15,
@@ -450,6 +453,7 @@ describe("subtask inheritance updates", () => {
     const update = buildInheritedSubtaskUpdate(child, parent);
     assert.strictEqual(update.subtaskParentId, "parent-1");
     assert.strictEqual(update.scheduleStatus, TASK_STATUS_UNSCHEDULED);
+    assert.strictEqual(update.durationMin, 60);
     assert.deepStrictEqual(update.timeMapIds, ["tm-1"]);
   });
 

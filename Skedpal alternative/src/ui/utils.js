@@ -222,18 +222,25 @@ export function getCalendarSyncSettings(settings = {}) {
   }, {});
 }
 
+function normalizeInheritedString(value) {return value || "";}
+function normalizeInheritedNumber(value) {return Number(value) || 0;}
+function normalizeInheritedDate(value) {return value || null;}
+function cloneInheritedTimeMapIds(value) {return Array.isArray(value) ? [...value] : [];}
+function normalizeInheritedRepeat(value) {return value || { ...DEFAULT_TASK_REPEAT };}
+
 export function getInheritedSubtaskFields(parentTask) {
   if (!parentTask) {return {};}
   return {
-    section: parentTask.section || "",
-    subsection: parentTask.subsection || "",
-    timeMapIds: Array.isArray(parentTask.timeMapIds) ? [...parentTask.timeMapIds] : [],
-    priority: Number(parentTask.priority) || 0,
-    minBlockMin: Number(parentTask.minBlockMin) || 0,
-    deadline: parentTask.deadline || null,
-    startFrom: parentTask.startFrom || null,
+    section: normalizeInheritedString(parentTask.section),
+    subsection: normalizeInheritedString(parentTask.subsection),
+    durationMin: normalizeInheritedNumber(parentTask.durationMin),
+    timeMapIds: cloneInheritedTimeMapIds(parentTask.timeMapIds),
+    priority: normalizeInheritedNumber(parentTask.priority),
+    minBlockMin: normalizeInheritedNumber(parentTask.minBlockMin),
+    deadline: normalizeInheritedDate(parentTask.deadline),
+    startFrom: normalizeInheritedDate(parentTask.startFrom),
     streakEnabled: Boolean(parentTask.streakEnabled),
-    repeat: parentTask.repeat || { ...DEFAULT_TASK_REPEAT },
+    repeat: normalizeInheritedRepeat(parentTask.repeat),
     subtaskScheduleMode: normalizeSubtaskScheduleMode(parentTask.subtaskScheduleMode)
   };
 }

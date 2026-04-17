@@ -27,6 +27,7 @@ describe("task sortable", () => {
       id: "parent-1",
       section: "section-1",
       subsection: "subsection-1",
+      durationMin: 90,
       timeMapIds: ["tm-1"],
       priority: 4,
       minBlockMin: 45,
@@ -38,6 +39,7 @@ describe("task sortable", () => {
     const child = {
       id: "child-1",
       title: "Child",
+      durationMin: 30,
       timeMapIds: ["tm-2"],
       priority: 1,
       minBlockMin: 15,
@@ -57,6 +59,7 @@ describe("task sortable", () => {
     assert.strictEqual(updated.subtaskParentId, "parent-1");
     assert.strictEqual(updated.section, "section-1");
     assert.strictEqual(updated.subsection, "subsection-1");
+    assert.strictEqual(updated.durationMin, 90);
     assert.deepStrictEqual(updated.timeMapIds, ["tm-1"]);
     assert.strictEqual(updated.priority, 4);
     assert.strictEqual(updated.minBlockMin, 45);

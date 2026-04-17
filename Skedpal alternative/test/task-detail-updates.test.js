@@ -59,6 +59,7 @@ describe("task detail updates", () => {
       id: "parent",
       title: "Parent task",
       section: "s1",
+      durationMin: 30,
       timeMapIds: ["tm-1"],
       priority: 3,
       minBlockMin: 45
@@ -68,6 +69,7 @@ describe("task detail updates", () => {
       subtaskParentId: "parent",
       title: "Child task",
       section: "old",
+      durationMin: 15,
       timeMapIds: ["tm-old"],
       priority: 1,
       minBlockMin: 15
@@ -82,16 +84,18 @@ describe("task detail updates", () => {
       }
     };
 
-    await updateTaskDetailField(parent, { section: "s2", priority: 5 });
+    await updateTaskDetailField(parent, { section: "s2", durationMin: 60, priority: 5 });
 
     const tasks = await getAllTasks();
     const savedParent = tasks.find((task) => task.id === "parent");
     const savedChild = tasks.find((task) => task.id === "child");
     assert.strictEqual(savedParent.section, "s2");
     assert.strictEqual(savedChild.section, "s2");
+    assert.strictEqual(savedChild.durationMin, 60);
     assert.strictEqual(savedChild.priority, 5);
     assert.strictEqual(dispatched, "");
     assert.strictEqual(state.tasksCache.find((entry) => entry.id === "parent")?.section, "s2");
+    assert.strictEqual(state.tasksCache.find((entry) => entry.id === "child")?.durationMin, 60);
     assert.strictEqual(state.tasksCache.find((entry) => entry.id === "child")?.priority, 5);
   });
 

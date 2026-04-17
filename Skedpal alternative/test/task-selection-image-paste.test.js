@@ -390,7 +390,7 @@ describe("task selection image paste", () => {
     assert.strictEqual(notifications.length, 1);
     assert.strictEqual(
       notifications[0].message,
-      "Select one task to paste an attachment."
+      "Select one task."
     );
   });
 
@@ -426,7 +426,7 @@ describe("task selection image paste", () => {
     assert.strictEqual(notifications.length, 1);
     assert.strictEqual(
       notifications[0].message,
-      "Select one task to paste a link."
+      "Select one task."
     );
   });
 
@@ -456,7 +456,7 @@ describe("task selection image paste", () => {
     assert.strictEqual(prevented, true);
     assert.deepStrictEqual(
       notifications.map((entry) => entry.message),
-      ["Couldn't attach image."]
+      ["Image failed."]
     );
   });
 
@@ -486,7 +486,7 @@ describe("task selection image paste", () => {
     assert.strictEqual(handled, true);
     assert.deepStrictEqual(
       notifications.map((entry) => entry.message),
-      ["Attaching image...", "Couldn't attach image."]
+      ["Attaching image...", "Image failed."]
     );
   });
 
@@ -524,7 +524,7 @@ describe("task selection image paste", () => {
       assert.strictEqual(handled, true);
       assert.deepStrictEqual(
         notifications.map((entry) => entry.message),
-        ["Attaching image...", "Couldn't attach image."]
+        ["Attaching image...", "Image failed."]
       );
       assert.strictEqual(errors.length > 0, true);
     } finally {
@@ -571,7 +571,7 @@ describe("task selection image paste", () => {
       assert.strictEqual(handled, true);
       assert.deepStrictEqual(
         notifications.map((entry) => entry.message),
-        ["Attaching link...", "Couldn't attach link."]
+        ["Attaching link...", "Link failed."]
       );
       assert.strictEqual(errors.length > 0, true);
     } finally {

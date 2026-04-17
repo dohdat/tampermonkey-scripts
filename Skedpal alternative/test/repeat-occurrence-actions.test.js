@@ -211,8 +211,7 @@ describe("repeat occurrence actions", () => {
     });
 
     assert.deepStrictEqual(callOrder, ["save", "load", "close", "undo"]);
-    assert.strictEqual(bannerMessage.startsWith("1 completion added."), true);
-    assert.ok(bannerMessage.includes("Streak: 2."));
+    assert.strictEqual(bannerMessage, "1 completion added");
 
     await undoHandler?.();
 
@@ -226,7 +225,7 @@ describe("repeat occurrence actions", () => {
     ]);
   });
 
-  it("omits the streak suffix when repeat streak tracking is disabled", async () => {
+  it("keeps repeat completion banners short", async () => {
     let bannerMessage = "";
 
     await handleRepeatOccurrenceCompleteAction({
@@ -251,8 +250,7 @@ describe("repeat occurrence actions", () => {
       }
     });
 
-    assert.strictEqual(bannerMessage, "1 completion added.");
-    assert.strictEqual(bannerMessage.includes("Streak:"), false);
+    assert.strictEqual(bannerMessage, "1 completion added");
   });
 
   it("returns early when removal input is missing, the task is missing, or no marker changes", async () => {

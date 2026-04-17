@@ -157,7 +157,27 @@ const {
 } =
   notifications;
 const { domRefs } = await import("../src/ui/constants.js");
+const {
+  TASK_IMAGE_DELETED_ALL_LABEL,
+  TASK_IMAGE_DELETED_LABEL,
+  TASK_LINK_ATTACHED_LABEL
+} = await import("../src/ui/constants.js");
+const {
+  TASK_TITLE_GRAMMAR_UNDO_BANNER_MESSAGE
+} = await import("../src/constants.js");
+const { formatRescheduledMessage } = await import("../src/ui/calendar-helpers.js");
+const {
+  buildUnscheduledCalendarMessage
+} = await import("../src/ui/tasks/task-calendar-feedback.js");
 const { state } = await import("../src/ui/state/page-state.js");
+
+function countWords(message) {
+  return String(message || "")
+    .trim()
+    .split(/\s+/u)
+    .filter(Boolean)
+    .length;
+}
 
 describe("notifications", () => {
   beforeEach(() => {
@@ -278,6 +298,40 @@ describe("notifications", () => {
     assert.strictEqual(undoButton.disabled, true);
     assert.strictEqual(closeButton.classList.contains("hidden"), false);
     assert.ok(state.notificationHideTimeout);
+  });
+
+  it("does not truncate banner messages at runtime", () => {
+    const longMessage = "One two three four";
+
+    showNotificationBanner(longMessage, { autoHideMs: 0 });
+    assert.strictEqual(elements.get("notification-message").textContent, longMessage);
+
+    showUndoBanner(longMessage, () => {});
+    assert.strictEqual(elements.get("notification-message").textContent, longMessage);
+  });
+
+  it("keeps shared banner copy within three words", () => {
+    const bannerMessages = [
+      formatRescheduledMessage(new Date("2026-01-08T16:00:00")),
+      buildUnscheduledCalendarMessage(new Date("2026-04-07T12:00:00")),
+      TASK_TITLE_GRAMMAR_UNDO_BANNER_MESSAGE,
+      TASK_LINK_ATTACHED_LABEL,
+      TASK_IMAGE_DELETED_LABEL,
+      TASK_IMAGE_DELETED_ALL_LABEL,
+      "Undo failed.",
+      "Update failed.",
+      "Delete failed.",
+      "No slot available.",
+      "No duplicates.",
+      "No changes.",
+      "Already complete.",
+      "1 overdue reminder",
+      "2 tasks reminded"
+    ];
+
+    bannerMessages.forEach((message) => {
+      assert.ok(countWords(message) <= 3, `expected <= 3 words: ${message}`);
+    });
   });
 
   it("closes the banner when the close button is clicked", () => {

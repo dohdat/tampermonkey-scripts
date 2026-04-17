@@ -1,11 +1,7 @@
 import {
-  TASK_IMAGE_ATTACH_ERROR_LABEL,
-  TASK_IMAGE_ATTACH_SINGLE_SELECT_LABEL,
   TASK_IMAGE_ATTACH_SUCCESS_LABEL,
   TASK_IMAGE_ATTACHING_LABEL,
   TASK_LINK_ATTACHED_LABEL,
-  TASK_LINK_ATTACH_ERROR_LABEL,
-  TASK_LINK_ATTACH_SINGLE_SELECT_LABEL,
   TASK_LINK_ATTACHING_LABEL
 } from "../constants.js";
 import { saveTask } from "../../data/db.js";
@@ -21,6 +17,11 @@ import {
   attemptClipboardTaskImageAttachment,
   resolveClipboardImageFiles
 } from "./task-image-paste.js";
+
+const TASK_IMAGE_ATTACH_ERROR_BANNER_LABEL = "Image failed.";
+const TASK_IMAGE_ATTACH_SINGLE_SELECT_BANNER_LABEL = "Select one task.";
+const TASK_LINK_ATTACH_ERROR_BANNER_LABEL = "Link failed.";
+const TASK_LINK_ATTACH_SINGLE_SELECT_BANNER_LABEL = "Select one task.";
 
 function isEditablePasteTarget(target) {
   if (!target) {return false;}
@@ -161,8 +162,8 @@ async function processSelectedTaskImagePaste({
     selectedTaskIds,
     getTaskByIdFn,
     showNotificationBannerFn,
-    singleSelectLabel: TASK_IMAGE_ATTACH_SINGLE_SELECT_LABEL,
-    errorLabel: TASK_IMAGE_ATTACH_ERROR_LABEL
+    singleSelectLabel: TASK_IMAGE_ATTACH_SINGLE_SELECT_BANNER_LABEL,
+    errorLabel: TASK_IMAGE_ATTACH_ERROR_BANNER_LABEL
   });
   if (!task) {return true;}
 
@@ -178,7 +179,7 @@ async function processSelectedTaskImagePaste({
       throw attachment.attachError;
     }
     if (!(attachment.result?.taskImages || []).length) {
-      showAttachError(showNotificationBannerFn, TASK_IMAGE_ATTACH_ERROR_LABEL);
+      showAttachError(showNotificationBannerFn, TASK_IMAGE_ATTACH_ERROR_BANNER_LABEL);
       return true;
     }
     dispatchTasksUpdatedFn();
@@ -188,7 +189,7 @@ async function processSelectedTaskImagePaste({
     return true;
   } catch (error) {
     console.error("Failed to attach pasted task image to selected task.", error);
-    showAttachError(showNotificationBannerFn, TASK_IMAGE_ATTACH_ERROR_LABEL);
+    showAttachError(showNotificationBannerFn, TASK_IMAGE_ATTACH_ERROR_BANNER_LABEL);
     return true;
   }
 }
@@ -210,8 +211,8 @@ async function processSelectedTaskLinkPaste({
     selectedTaskIds,
     getTaskByIdFn,
     showNotificationBannerFn,
-    singleSelectLabel: TASK_LINK_ATTACH_SINGLE_SELECT_LABEL,
-    errorLabel: TASK_LINK_ATTACH_ERROR_LABEL
+    singleSelectLabel: TASK_LINK_ATTACH_SINGLE_SELECT_BANNER_LABEL,
+    errorLabel: TASK_LINK_ATTACH_ERROR_BANNER_LABEL
   });
   if (!task) {return true;}
 
@@ -227,7 +228,7 @@ async function processSelectedTaskLinkPaste({
     return true;
   } catch (error) {
     console.error("Failed to attach pasted task link to selected task.", error);
-    showAttachError(showNotificationBannerFn, TASK_LINK_ATTACH_ERROR_LABEL);
+    showAttachError(showNotificationBannerFn, TASK_LINK_ATTACH_ERROR_BANNER_LABEL);
     return true;
   }
 }

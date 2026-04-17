@@ -23,7 +23,7 @@ describe("app shell layout", () => {
       css.includes(".sidebar{position:fixed;left:0;top:0;z-index:var(--z-modal);transform:translateX(-110%)}")
     );
     assert.ok(
-      css.includes("@media (min-width:109.4375rem){.notification-banner{left:var(--space-1);width:min(640px,calc(100vw - var(--space-2)));min-width:0;max-width:min(640px,calc(100vw - var(--space-2)))}}")
+      css.includes("@media (min-width:109.4375rem){.notification-banner{left:var(--space-1);width:calc(var(--app-sidebar-width) - var(--space-2));min-width:0;max-width:calc(var(--app-sidebar-width) - var(--space-2))}}")
     );
   });
 

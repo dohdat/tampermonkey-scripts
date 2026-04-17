@@ -172,7 +172,7 @@ describe("task reminders", () => {
     assert.strictEqual(badge.classList.contains("hidden"), true);
     assert.strictEqual(badge.textContent, "");
     assert.strictEqual(banner.classList.contains("hidden"), false);
-    assert.strictEqual(message.textContent, "You have 1 overdue reminder.");
+    assert.strictEqual(message.textContent, "1 overdue reminder");
     assert.strictEqual(zoomButton.classList.contains("hidden"), false);
     assert.strictEqual(zoomButton._listeners.get("click")?.size, 1);
     assert.strictEqual(toggleBadge.classList.contains("hidden"), false);
@@ -191,7 +191,7 @@ describe("task reminders", () => {
       }
     ]);
     assert.strictEqual(banner.classList.contains("hidden"), true);
-    assert.strictEqual(message.textContent, "You have 1 overdue reminder.");
+    assert.strictEqual(message.textContent, "1 overdue reminder");
     assert.strictEqual(zoomButton.classList.contains("hidden"), true);
     assert.strictEqual(zoomButton._listeners.get("click")?.size || 0, 0);
 
@@ -203,7 +203,7 @@ describe("task reminders", () => {
       }
     ]);
     assert.strictEqual(banner.classList.contains("hidden"), true);
-    assert.strictEqual(message.textContent, "You have 1 overdue reminder.");
+    assert.strictEqual(message.textContent, "1 overdue reminder");
     assert.strictEqual(zoomButton.classList.contains("hidden"), true);
     if (global.document) {
       global.document.getElementById = originalGetElementById;
@@ -278,7 +278,7 @@ describe("task reminders", () => {
     state.reminderBannerDismissedCount = 0;
     renderTaskReminderBadge([{ reminders: [{ id: "r1", days: 1, remindAt: past, dismissedAt: "" }] }]);
     assert.strictEqual(banner.classList.contains("hidden"), false);
-    assert.strictEqual(message.textContent, "You have 1 overdue reminder.");
+    assert.strictEqual(message.textContent, "1 overdue reminder");
 
     closeButton.onclick?.();
     assert.strictEqual(state.reminderBannerDismissedCount, 1);
@@ -421,7 +421,7 @@ describe("task reminders", () => {
     ]);
 
     assert.strictEqual(banner.classList.contains("hidden"), false);
-    assert.strictEqual(message.textContent, "You have 1 overdue reminder.");
+    assert.strictEqual(message.textContent, "1 overdue reminder");
     if (global.document) {
       global.document.getElementById = originalGetElementById;
     }

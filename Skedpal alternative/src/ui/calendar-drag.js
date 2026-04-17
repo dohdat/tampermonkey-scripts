@@ -376,7 +376,7 @@ async function handleCalendarDragEnd() {
           showNotificationBanner("Changes reverted.", { autoHideMs: TWO_THOUSAND_FIVE_HUNDRED });
         } catch (error) {
           console.warn("Failed to undo external calendar update.", error);
-          showNotificationBanner("Unable to undo changes.", {
+          showNotificationBanner("Undo failed.", {
             autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
           });
         }
@@ -384,7 +384,7 @@ async function handleCalendarDragEnd() {
       return;
     } catch (error) {
       console.warn("Failed to update external calendar event.", error);
-      showNotificationBanner("Failed to update Google Calendar event.", {
+      showNotificationBanner("Update failed.", {
         autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
       });
     }
@@ -440,7 +440,7 @@ async function handleCalendarResizeEnd() {
           showNotificationBanner("Changes reverted.", { autoHideMs: TWO_THOUSAND_FIVE_HUNDRED });
         } catch (error) {
           console.warn("Failed to undo external calendar update.", error);
-          showNotificationBanner("Unable to undo changes.", {
+          showNotificationBanner("Undo failed.", {
             autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
           });
         }
@@ -448,7 +448,7 @@ async function handleCalendarResizeEnd() {
       return;
     } catch (error) {
       console.warn("Failed to update external calendar event.", error);
-      showNotificationBanner("Failed to update Google Calendar event.", {
+      showNotificationBanner("Update failed.", {
         autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
       });
     }

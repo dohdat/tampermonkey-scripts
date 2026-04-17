@@ -395,17 +395,17 @@ function buildCreatePayload() {
   } = domRefs;
   const calendarId = getActiveCalendarId();
   if (!calendarId) {
-    return { error: "Select a calendar first." };
+    return { error: "Select calendar." };
   }
   const title = calendarCreateTitle?.value?.trim() || "";
   const dateValue = calendarCreateDate?.value || "";
   const timeValue = calendarCreateTime?.value || "";
   if (!dateValue || !timeValue) {
-    return { error: "Pick a start date and time." };
+    return { error: "Pick date/time." };
   }
   const minutes = parseTimeInput(timeValue);
   if (!Number.isFinite(minutes)) {
-    return { error: "Invalid start time." };
+    return { error: "Invalid time." };
   }
   const date = new Date(`${dateValue}T00:00:00`);
   if (Number.isNaN(date.getTime())) {
@@ -475,7 +475,7 @@ async function handleCalendarCreateSubmit(event) {
     return;
   }
   const isEditMode = Boolean(editExternalEventMeta?.eventId && editExternalEventMeta?.calendarId);
-  showNotificationBanner(isEditMode ? "Saving event..." : "Creating event...");
+  showNotificationBanner(isEditMode ? "Saving..." : "Creating...");
   try {
     if (isEditMode) {
       await submitUpdatePayload({
@@ -499,10 +499,10 @@ async function handleCalendarCreateSubmit(event) {
     });
   } catch (error) {
     const defaultMessage = isEditMode
-      ? "Failed to update Google Calendar event."
-      : "Failed to create Google Calendar event.";
+      ? "Update failed."
+      : "Create failed.";
     console.warn(defaultMessage, error);
-    showNotificationBanner(error?.message || defaultMessage, {
+    showNotificationBanner(defaultMessage, {
       autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
     });
   }

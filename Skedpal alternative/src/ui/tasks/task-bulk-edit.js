@@ -401,7 +401,11 @@ export function validateBulkEditValues(values) {
   if (moveError) {return moveError;}
   return validateDates(values);
 }
-
+export function buildBulkEditBannerMessage(error) {
+  if (typeof error !== "string" || !error) {return "Fix inputs.";}
+  const match = [["Priority", "Fix priority."], ["Duration", "Fix duration."], ["Min block", "Fix min block."]].find(([label]) => error.startsWith(label));
+  return match?.[1] || (error.includes("date") || error.includes("deadline") ? "Fix dates." : "Fix inputs.");
+}
 function getBulkEditValues(nodes) {
   const priority = nodes?.priorityInput?.value || "";
   const duration = nodes?.durationInput?.value || "";
@@ -464,12 +468,12 @@ async function handleBulkEditApplyClick() {
   const values = getBulkEditValues(nodes);
   const error = validateBulkEditValues(values);
   if (error) {
-    showNotificationBanner(error, { autoHideMs: 3500 });
+    showNotificationBanner(buildBulkEditBannerMessage(error), { autoHideMs: 3500 });
     return;
   }
   const { updates, changed } = buildBulkEditUpdates(state.tasksCache, targetIds, values);
   if (!changed) {
-    showNotificationBanner("No changes to apply.", { autoHideMs: 2500 });
+    showNotificationBanner("No changes.", { autoHideMs: 2500 });
     return;
   }
   await Promise.all(updates.map((task) => saveTask(task)));

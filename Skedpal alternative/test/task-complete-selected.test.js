@@ -250,7 +250,7 @@ describe("task complete selected", () => {
     assert.strictEqual(result, true);
     assert.deepStrictEqual(saved, ["task-4"]);
     assert.strictEqual(
-      notifications.includes("Skipped 1 repeating task. Complete it individually."),
+      notifications.includes("1 repeat skipped"),
       true
     );
   });
@@ -271,7 +271,7 @@ describe("task complete selected", () => {
     });
 
     assert.strictEqual(result, false);
-    assert.deepStrictEqual(notifications, ["Skipped 2 repeating tasks. Complete them individually."]);
+    assert.deepStrictEqual(notifications, ["2 repeats skipped"]);
   });
 
   it("notifies when selected roots are already complete", async () => {
@@ -287,7 +287,7 @@ describe("task complete selected", () => {
     });
 
     assert.strictEqual(result, false);
-    assert.deepStrictEqual(notifications, ["Selected tasks are already complete."]);
+    assert.deepStrictEqual(notifications, ["Already complete."]);
   });
 
   it("returns false when no selected roots are available", async () => {

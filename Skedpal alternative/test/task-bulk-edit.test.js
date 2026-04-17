@@ -153,6 +153,7 @@ global.window = {
 };
 
 const {
+  buildBulkEditBannerMessage,
   buildBulkEditUpdates,
   closeBulkEditBanner,
   getBulkEditDateMode,
@@ -267,7 +268,7 @@ describe("task bulk edit", () => {
     });
 
     assert.strictEqual(duplicated, false);
-    assert.deepStrictEqual(notices, ["No tasks to duplicate."]);
+    assert.deepStrictEqual(notices, ["No duplicates."]);
   });
 
   it("opens the bulk reminder editor from the bulk edit actions", () => {
@@ -634,6 +635,17 @@ describe("task bulk edit", () => {
       }),
       "Enter a valid date or leave the field blank."
     );
+  });
+
+  it("maps bulk edit validation errors to short banner copy", () => {
+    assert.strictEqual(buildBulkEditBannerMessage("Priority must be a number between 1 and 5."), "Fix priority.");
+    assert.strictEqual(buildBulkEditBannerMessage("Duration must be a number."), "Fix duration.");
+    assert.strictEqual(buildBulkEditBannerMessage("Min block length must be a number."), "Fix min block.");
+    assert.strictEqual(buildBulkEditBannerMessage("Enter a valid date or leave the field blank."), "Fix dates.");
+    assert.strictEqual(buildBulkEditBannerMessage("Start from cannot be after deadline."), "Fix dates.");
+    assert.strictEqual(buildBulkEditBannerMessage("Something else broke."), "Fix inputs.");
+    assert.strictEqual(buildBulkEditBannerMessage(""), "Fix inputs.");
+    assert.strictEqual(buildBulkEditBannerMessage(null), "Fix inputs.");
   });
 
   it("formats bulk edit duration and min block values inside the inputs", () => {
@@ -1046,9 +1058,12 @@ describe("task bulk edit", () => {
     openBulkEditBanner("task-11");
 
     elements["task-bulk-edit-start-from"].value = "2026-01-10";
+    elements["task-bulk-edit-start-from"].trigger("input");
     elements["task-bulk-edit-deadline"].value = "2026-01-01";
+    elements["task-bulk-edit-deadline"].trigger("input");
     elements["task-bulk-edit-apply"].click();
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
+    assert.strictEqual(domRefs.notificationMessage.textContent, "Fix dates.");
     elements["task-bulk-edit-cancel"].click();
   });
 
@@ -1250,6 +1265,7 @@ describe("task bulk edit", () => {
     elements["task-bulk-edit-timemap-mode"].value = "";
     elements["task-bulk-edit-apply"].click();
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
+    assert.strictEqual(domRefs.notificationMessage.textContent, "No changes.");
     elements["task-bulk-edit-cancel"].click();
   });
   it("toggles timemap wrap visibility based on mode", () => {

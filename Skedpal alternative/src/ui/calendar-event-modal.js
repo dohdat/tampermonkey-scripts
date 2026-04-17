@@ -430,7 +430,7 @@ async function handleDeferChange(event) {
   });
   if (!result.ok || !result.updated) {
     if (result.mode === "pin") {
-      showNotificationBanner("No available slot on that day within this task's TimeMaps.", {
+      showNotificationBanner("No slot available.", {
         autoHideMs: 3500
       });
     }

@@ -220,7 +220,7 @@ async function handleTaskComplete(completeTaskId, completeBtn = null) {
   await Promise.all(updates.map((t) => saveTask(t)));
   await loadTasks();
   showUndoBanner(
-    formatTaskCountLabel(1, completed ? "completed" : "marked incomplete"),
+    formatTaskCountLabel(1, completed ? "completed" : "reopened"),
     async () => {
       await Promise.all(snapshots.map((snap) => saveTask(snap)));
       await loadTasks();

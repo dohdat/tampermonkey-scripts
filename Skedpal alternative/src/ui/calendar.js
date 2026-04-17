@@ -314,7 +314,7 @@ export async function deleteExternalEvent(deleteBtn) {
       restoreExternalEvent(removed);
       renderCalendar();
       console.warn("Failed to delete Google Calendar event.", error);
-      showNotificationBanner(error?.message || "Failed to delete Google Calendar event.", {
+      showNotificationBanner("Delete failed.", {
         autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
       });
     } finally {

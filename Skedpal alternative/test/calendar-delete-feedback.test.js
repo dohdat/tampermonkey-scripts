@@ -193,7 +193,7 @@ describe("calendar external delete feedback", () => {
 
     assert.strictEqual(state.calendarExternalEvents.length, 1);
     assert.strictEqual(state.calendarExternalEvents[0].id, "evt-1");
-    assert.strictEqual(nodes.message.textContent, "Delete failed");
+    assert.strictEqual(nodes.message.textContent, "Delete failed.");
     assert.strictEqual(button.disabled, false);
   });
 

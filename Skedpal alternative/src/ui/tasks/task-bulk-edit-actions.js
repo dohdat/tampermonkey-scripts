@@ -46,7 +46,7 @@ export async function runBulkEditDuplicateAction(taskIds, deps = {}) {
     maybeAutoSortSubsectionOnAdd: maybeAutoSortSubsectionOnAddFn
   });
   if (!rootIds.length) {
-    showNotificationBannerFn("No tasks to duplicate.", { autoHideMs: 2500 });
+    showNotificationBannerFn("No duplicates.", { autoHideMs: 2500 });
     return false;
   }
   closeBulkEditBannerFn?.();

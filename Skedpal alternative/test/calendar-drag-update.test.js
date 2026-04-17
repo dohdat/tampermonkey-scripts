@@ -188,8 +188,7 @@ describe("calendar drag updates", () => {
 
   it("formats reschedule messages defensively", () => {
     const message = formatRescheduledMessage(new Date("2026-01-08T16:00:00"));
-    assert.ok(message.startsWith("Event rescheduled to "));
-    assert.ok(message.includes(","));
-    assert.strictEqual(formatRescheduledMessage(null), "Event rescheduled.");
+    assert.strictEqual(message, "Event moved.");
+    assert.strictEqual(formatRescheduledMessage(null), "Event moved.");
   });
 });

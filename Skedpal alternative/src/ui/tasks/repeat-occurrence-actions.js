@@ -3,7 +3,6 @@ import {
   TASK_REPEAT_NONE,
   TASK_STATUS_UNSCHEDULED
 } from "../constants.js";
-import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
 import { removeCompletedOccurrenceEntries } from "./repeat-complete-history.js";
 import { playTaskCompletionSound } from "../task-completion-sound.js";
 
@@ -92,9 +91,7 @@ export async function handleRepeatOccurrenceCompleteAction({
   await saveTask(nextTask);
   await loadTasks();
   closeRepeatCompleteModal();
-  const streak = getRepeatStreak(nextTask, { now: new Date(occurrenceIso) });
-  const streakSuffix = streak.shouldDisplay && streak.current > 0 ? ` Streak: ${streak.current}.` : "";
-  showUndoBanner(`${formatCompletionCountLabel(1, "added")}.${streakSuffix}`, async () => {
+  showUndoBanner(formatCompletionCountLabel(1, "added"), async () => {
     await saveTask(previous);
     await loadTasks();
   });
@@ -124,7 +121,7 @@ export async function handleRepeatOccurrenceRemoveAction({
   }
   await saveTask(buildRepeatOccurrenceSavePayload(task, nextCompletedOccurrences));
   await loadTasks();
-  showUndoBanner(`${formatCompletionCountLabel(1, "removed")}.`, async () => {
+  showUndoBanner(formatCompletionCountLabel(1, "removed"), async () => {
     await saveTask(previous);
     await loadTasks();
   });

@@ -71,7 +71,7 @@ function buildCompletionHeadline(plan) {
 function buildRepeatSkipMessage(plan) {
   if (!plan.repeatRootIds.length) {return "";}
   const count = plan.repeatRootIds.length;
-  return `Skipped ${count} repeating task${count === 1 ? "" : "s"}. Complete ${count === 1 ? "it" : "them"} individually.`;
+  return `${count} repeat${count === 1 ? "" : "s"} skipped`;
 }
 
 function resolveSelectedCompletionContext(options = {}) {
@@ -101,7 +101,7 @@ function handleNoEligibleCompletionPlan(plan, tasks, options = {}) {
       return false;
     }
     if (plan.alreadyCompletedRootIds.length) {
-      notify("Selected tasks are already complete.", { autoHideMs: 2500 });
+      notify("Already complete.", { autoHideMs: 2500 });
     }
     return false;
   }

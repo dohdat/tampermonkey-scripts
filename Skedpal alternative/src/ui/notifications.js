@@ -511,7 +511,7 @@ export function showUndoBanner(message, undoHandler, options = {}) {
   if (!banner || !messageNode || !undoButton) {return;}
   hideNotificationBanner();
   setNotificationBannerPosition(banner, options.position);
-  messageNode.textContent = message;
+  messageNode.textContent = String(message || "");
   if (options.trackActivity !== false) {
     appendActivity(message, "undo");
   }
@@ -547,7 +547,7 @@ export function showNotificationBanner(message, options = {}) {
   if (!banner || !messageNode) {return;}
   hideNotificationBanner();
   setNotificationBannerPosition(banner, options.position);
-  messageNode.textContent = message;
+  messageNode.textContent = String(message || "");
   appendActivity(message, "notification");
   state.notificationRestoreHandler = () => showNotificationBanner(message, {
     ...options,

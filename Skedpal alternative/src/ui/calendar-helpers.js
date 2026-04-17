@@ -195,16 +195,8 @@ export function buildUpdatedTaskForPin(task, eventMeta, pinned) {
 }
 
 export function formatRescheduledMessage(startDate) {
-  if (!(startDate instanceof Date)) {return "Event rescheduled.";}
-  const dateLabel = startDate.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric"
-  });
-  const timeLabel = startDate.toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit"
-  });
-  return `Event rescheduled to ${dateLabel}, ${timeLabel}`;
+  if (!(startDate instanceof Date)) {return "Event moved.";}
+  return "Event moved.";
 }
 
 export function parseEventMetaDates(dataset) {

@@ -185,7 +185,7 @@ function dismissReminderBanner(overdueCount) {
 
 function showReminderBanner(overdueCount, nodes, zoomTarget) {
   const suffix = overdueCount === 1 ? "" : "s";
-  showNotificationBanner(`You have ${overdueCount} overdue reminder${suffix}.`);
+  showNotificationBanner(`${overdueCount} overdue reminder${suffix}`);
   state.reminderBannerActive = true;
   state.reminderBannerCount = overdueCount;
   if (nodes.undoButton) {
@@ -549,10 +549,9 @@ async function handleReminderSave() {
     await Promise.all(updates.map((task) => saveTask(task)));
     await reloadTasks();
     if (targetIds.length > 1) {
-      showNotificationBanner(
-        `Reminders added to ${updates.length} task${updates.length === 1 ? "" : "s"}.`,
-        { autoHideMs: 2500 }
-      );
+      showNotificationBanner(`${updates.length} task${updates.length === 1 ? "" : "s"} reminded`, {
+        autoHideMs: 2500
+      });
     }
   }
   closeTaskReminderModal();

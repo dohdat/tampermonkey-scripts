@@ -110,7 +110,7 @@ describe("task bulk edit actions", () => {
     assert.strictEqual(typeof receivedDeps.saveTask, "function");
     assert.strictEqual(typeof receivedDeps.loadTasks, "function");
     assert.strictEqual(typeof receivedDeps.maybeAutoSortSubsectionOnAdd, "function");
-    assert.deepStrictEqual(notices, ["No tasks to duplicate."]);
+    assert.deepStrictEqual(notices, ["No duplicates."]);
   });
 
   it("duplicates successfully without requiring a close callback", async () => {
@@ -191,7 +191,7 @@ describe("task bulk edit actions", () => {
     });
 
     assert.strictEqual(duplicated, false);
-    assert.strictEqual(notificationMessage.textContent, "No tasks to duplicate.");
+    assert.strictEqual(notificationMessage.textContent, "No duplicates.");
   });
 
   it("opens the real bulk reminder modal from the selection action", () => {

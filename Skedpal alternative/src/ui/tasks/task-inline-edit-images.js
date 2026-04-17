@@ -45,7 +45,8 @@ export function createInlineTitleImagePasteController({
   onTaskUpdate,
   attachTaskImagesFn = attachTaskImages,
   getClipboardImageFilesFn = getClipboardImageFiles,
-  getNavigatorClipboardImageFilesFn = getNavigatorClipboardImageFiles
+  getNavigatorClipboardImageFilesFn = getNavigatorClipboardImageFiles,
+  logError = console.error
 }) {
   let activeTask = task;
   let isPending = false;
@@ -82,7 +83,9 @@ export function createInlineTitleImagePasteController({
         setInlineTitlePasteStatus(pasteStatus.status, TASK_IMAGE_ATTACH_ERROR_LABEL);
       }
     } catch (error) {
-      console.error("Failed to attach pasted task image.", error);
+      if (typeof logError === "function") {
+        logError("Failed to attach pasted task image.", error);
+      }
       setInlineTitlePasteStatus(pasteStatus.status, TASK_IMAGE_ATTACH_ERROR_LABEL);
     } finally {
       isPending = false;

@@ -106,8 +106,9 @@ export function getClipboardImageFiles(clipboardData) {
   return Array.from(clipboardData?.files || []).filter(isImageFile);
 }
 
-export async function getNavigatorClipboardImageFiles() {
+export async function getNavigatorClipboardImageFiles(options = {}) {
   if (typeof navigator?.clipboard?.read !== "function") {return [];}
+  const logWarn = typeof options.logWarn === "function" ? options.logWarn : console.warn;
   try {
     const clipboardItems = await navigator.clipboard.read();
     const imageFiles = [];
@@ -122,7 +123,7 @@ export async function getNavigatorClipboardImageFiles() {
     }
     return imageFiles.filter(isImageFile);
   } catch (error) {
-    console.warn("Failed to read clipboard images from navigator clipboard.", error);
+    logWarn("Failed to read clipboard images from navigator clipboard.", error);
     return [];
   }
 }

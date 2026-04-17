@@ -566,7 +566,7 @@ describe("task image viewer", () => {
       }
     };
     try {
-      assert.deepStrictEqual(await getNavigatorClipboardImageFiles(), []);
+      assert.deepStrictEqual(await getNavigatorClipboardImageFiles({ logWarn: () => {} }), []);
     } finally {
       global.navigator = originalNavigator;
     }
@@ -1615,7 +1615,8 @@ describe("task image viewer", () => {
       errorTitleEl.setAttribute("data-test-skedpal", "task-title");
       const errorController = createInlineTitleImagePasteController({
         titleEl: errorTitleEl,
-        task: { id: "task-inline-error", title: "Error image" }
+        task: { id: "task-inline-error", title: "Error image" },
+        logError: () => {}
       });
       await errorController.handlePaste({
         clipboardData: {
@@ -1852,6 +1853,7 @@ describe("task image viewer", () => {
       task,
       getClipboardImageFilesFn: () => [{ type: "image/png", name: "broken.png" }],
       getNavigatorClipboardImageFilesFn: async () => [{ type: "image/png", name: "fallback.png" }],
+      logError: () => {},
       attachTaskImagesFn: async () => {
         attempts += 1;
         throw new Error("QuotaExceededError");

@@ -470,7 +470,10 @@ function handleCalendarEventClick(event) {
   if (!calendarClickHandler) {return;}
   if (lastDragMoved && Date.now() - lastDragCompletedAt < TWO_FIFTY) {return;}
   if (lastResizeMoved && Date.now() - lastResizeCompletedAt < TWO_FIFTY) {return;}
-  calendarClickHandler(event);
+  const handled = calendarClickHandler(event);
+  if (event?.type === "contextmenu" && handled) {
+    event.preventDefault?.();
+  }
 }
 
 export function ensureCalendarDragHandlers(options = {}) {
@@ -483,6 +486,7 @@ export function ensureCalendarDragHandlers(options = {}) {
   calendarGrid.setAttribute("data-test-skedpal", "calendar-grid");
   calendarGrid.addEventListener("pointerdown", handleCalendarPointerDown);
   calendarGrid.addEventListener("click", handleCalendarEventClick);
+  calendarGrid.addEventListener("contextmenu", handleCalendarEventClick);
   window.addEventListener("pointermove", handleCalendarPointerMove);
   window.addEventListener("pointerup", handleCalendarPointerEnd);
   window.addEventListener("pointercancel", handleCalendarPointerEnd);
@@ -492,6 +496,7 @@ export function ensureCalendarDragHandlers(options = {}) {
     clearResizeState();
     calendarGrid.removeEventListener("pointerdown", handleCalendarPointerDown);
     calendarGrid.removeEventListener("click", handleCalendarEventClick);
+    calendarGrid.removeEventListener("contextmenu", handleCalendarEventClick);
     window.removeEventListener("pointermove", handleCalendarPointerMove);
     window.removeEventListener("pointerup", handleCalendarPointerEnd);
     window.removeEventListener("pointercancel", handleCalendarPointerEnd);

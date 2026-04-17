@@ -432,9 +432,9 @@ function handleCalendarGridClick(event) {
   const block = event.target.closest?.(".calendar-event");
   if (block) {
     handleCalendarEventClick(event);
-    return;
+    return true;
   }
-  openCalendarCreateFromClick(event);
+  return openCalendarCreateFromClick(event);
 }
 
 function setCalendarViewMode(viewMode) {

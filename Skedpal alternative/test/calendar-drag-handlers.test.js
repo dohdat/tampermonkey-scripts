@@ -145,9 +145,11 @@ describe("calendar drag handlers", () => {
       onEventClick: () => {}
     });
     assert.strictEqual(calendarGrid.dataset.dragReady, "true");
+    assert.ok(calendarGrid._handlers.get("contextmenu")?.size);
 
     cleanupCalendarDragHandlers();
     assert.strictEqual(calendarGrid.dataset.dragReady, "false");
+    assert.strictEqual(calendarGrid._handlers.get("contextmenu")?.size || 0, 0);
   });
 
   it("returns null payloads for invalid day keys", async () => {
@@ -398,6 +400,45 @@ describe("calendar drag handlers", () => {
     Date.now = () => fixedNow + 500;
     click({});
     assert.strictEqual(clickCount, 1);
+
+    cleanupCalendarDragHandlers();
+  });
+
+  it("prevents the native context menu only when the grid handler opens a modal", async () => {
+    const { domRefs } = await import("../src/ui/constants.js");
+    const calendarGrid = new FakeElement("div");
+    calendarGrid.setAttribute("data-test-skedpal", "calendar-grid");
+    domRefs.calendarGrid = calendarGrid;
+
+    const {
+      ensureCalendarDragHandlers,
+      cleanupCalendarDragHandlers
+    } = await import("../src/ui/calendar-drag.js?ui=calendar-drag-contextmenu");
+
+    let handled = true;
+    ensureCalendarDragHandlers({
+      onEventClick: () => handled
+    });
+
+    const contextmenu = [...calendarGrid._handlers.get("contextmenu")][0];
+    let prevented = false;
+    contextmenu({
+      type: "contextmenu",
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+    assert.strictEqual(prevented, true);
+
+    handled = false;
+    prevented = false;
+    contextmenu({
+      type: "contextmenu",
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+    assert.strictEqual(prevented, false);
 
     cleanupCalendarDragHandlers();
   });

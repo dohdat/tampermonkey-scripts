@@ -175,6 +175,13 @@ describe("notifications", () => {
     state.notificationHideTimeout = null;
     state.notificationUndoHandler = null;
     state.notificationRestoreHandler = null;
+    state.rescheduleFallbackNoticeHydrated = true;
+    state.rescheduleFallbackNoticeActive = false;
+    state.rescheduleFallbackNoticeCount = 0;
+    state.rescheduleFallbackNoticeMessage = "";
+    state.rescheduleFallbackNoticeTaskIds = [];
+    state.rescheduleFallbackNoticeSignature = "";
+    state.rescheduleFallbackNoticeDismissedSignature = "";
     state.notificationCenterOpen = false;
     state.notificationCenterTab = "notifications";
     state.notificationActivityItems = [];
@@ -315,6 +322,37 @@ describe("notifications", () => {
     state.notificationCenterOpen = true;
     syncNotificationToggleState();
     assert.strictEqual(button.classList.contains("bg-lime-400/10"), true);
+  });
+
+  it("counts active fallback notices in the badge and notification center", () => {
+    const badge = elements.get("notification-toggle-badge");
+    const content = elements.get("notification-center-content");
+
+    state.rescheduleFallbackNoticeActive = true;
+    state.rescheduleFallbackNoticeCount = 1;
+    state.rescheduleFallbackNoticeMessage = "Fallback TimeMap windows were used for 1 task.";
+    state.rescheduleFallbackNoticeTaskIds = ["parent-a"];
+    state.tasksCache = [
+      { id: "parent-a", title: "Parent A", section: "sec-1", subsection: "sub-1" },
+      { id: "child-a", title: "Child A", subtaskParentId: "parent-a", section: "sec-1", subsection: "sub-1" }
+    ];
+
+    syncNotificationToggleState();
+    assert.strictEqual(badge.classList.contains("hidden"), false);
+    assert.strictEqual(badge.textContent, "1");
+
+    openNotificationCenter({ tab: "notifications" });
+    const title = findByTestId(content, "notification-center-item-title-0");
+    const itemBadge = findByTestId(content, "notification-center-item-badge-0");
+    const dismissButton = findByTestId(content, "notification-center-item-dismiss-0");
+    const message = findByTestId(content, "notification-center-item-message-0");
+    const focusButton = findByTestId(content, "notification-center-item-focus-0-0");
+    assert.strictEqual(title[0].textContent, "Fallback TimeMaps");
+    assert.strictEqual(itemBadge[0].textContent, "1");
+    assert.strictEqual(dismissButton[0].textContent, "Dismiss");
+    assert.strictEqual(message[0].textContent, "Fallback TimeMap windows were used for 1 task.");
+    assert.strictEqual(focusButton[0].textContent, "Parent A");
+    assert.strictEqual(focusButton[0].dataset.taskId, "parent-a");
   });
 
   it("reopens the latest stored notification", () => {

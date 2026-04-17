@@ -19,6 +19,7 @@ import {
   END_OF_DAY_MS,
   END_OF_DAY_SECOND,
   TASK_REPEAT_NONE,
+  TIME_MAP_RULE_MODE_FALLBACK,
   TASK_STATUS_IGNORED,
   TASK_STATUS_SCHEDULED,
   TASK_STATUS_UNSCHEDULED
@@ -332,6 +333,20 @@ function runBackgroundPrune() {
     });
 }
 
+function buildFallbackSchedulingStats(scheduledPlacements = []) {
+  const fallbackPlacements = scheduledPlacements.filter(
+    (placement) => placement?.timeMapMode === TIME_MAP_RULE_MODE_FALLBACK
+  );
+  const fallbackTaskIds = [...new Set(fallbackPlacements.map((placement) => placement.taskId))]
+    .filter(Boolean)
+    .sort();
+  return {
+    fallbackPlacements: fallbackPlacements.length,
+    fallbackTaskCount: fallbackTaskIds.length,
+    fallbackTaskIds
+  };
+}
+
 async function runReschedule() {
   const now = new Date();
   let [tasks, timeMaps, settings] = await Promise.all([
@@ -405,12 +420,14 @@ async function runReschedule() {
   await startCalendarSyncJob({ tasks, timeMaps, settings, now });
 
   const scheduledTaskCount = new Set(scheduled.map((p) => p.taskId)).size;
+  const fallbackStats = buildFallbackSchedulingStats(scheduled);
 
   return {
     scheduled: scheduledTaskCount,
     unscheduled: unscheduled.length,
     ignored: ignored.length,
-    placements: scheduled.length
+    placements: scheduled.length,
+    ...fallbackStats
   };
 }
 const runRescheduleOnce = createSerializedAsyncRunner(runReschedule);

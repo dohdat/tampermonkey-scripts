@@ -130,6 +130,7 @@ describe("scheduler", () => {
 
     assert.strictEqual(result.scheduled.length, 1);
     assert.strictEqual(result.scheduled[0].taskId, "prefer-regular");
+    assert.strictEqual(result.scheduled[0].timeMapMode, "regular");
     assert.strictEqual(result.scheduled[0].start.getHours(), 9);
     assert.strictEqual(result.scheduled[0].end.getHours(), 10);
   });
@@ -169,6 +170,7 @@ describe("scheduler", () => {
 
     assert.strictEqual(result.scheduled.length, 1);
     assert.strictEqual(result.scheduled[0].taskId, "needs-fallback");
+    assert.strictEqual(result.scheduled[0].timeMapMode, "fallback");
     assert.strictEqual(result.scheduled[0].start.getHours(), 10);
     assert.strictEqual(result.scheduled[0].end.getHours(), 11);
   });

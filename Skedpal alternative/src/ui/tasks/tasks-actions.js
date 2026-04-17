@@ -66,6 +66,7 @@ import {
   buildTasksFromTemplate,
   buildSubtasksFromTemplateForParent
 } from "./task-templates-helpers.js";
+import { maybeShowRescheduleFallbackNotification } from "./reschedule-fallback-notice.js";
 import {
   resetTaskForm,
   resetTaskFormMode,
@@ -530,6 +531,18 @@ export async function updateScheduleSummary(tasks = state.tasksCache) {
   `;
 }
 
+function buildRescheduleStatusMessage(response = {}) {
+  const blockInfo =
+    typeof response.placements === "number" ? ` (${response.placements} blocks)` : "";
+  const fallbackTaskCount = Number(response.fallbackTaskCount) || 0;
+  const fallbackInfo = fallbackTaskCount
+    ? ` Fallback TimeMap windows used for ${fallbackTaskCount} task${
+      fallbackTaskCount === 1 ? "" : "s"
+    }.`
+    : "";
+  return `Scheduled ${response.scheduled}${blockInfo}, unscheduled ${response.unscheduled}, ignored ${response.ignored}.${fallbackInfo}`;
+}
+
 export async function handleReschedule() {
   setRescheduleButtonsLoading(rescheduleButtons, true);
   if (scheduleStatus) {
@@ -553,12 +566,10 @@ export async function handleReschedule() {
     if (!response?.ok) {
       throw new Error(response?.error || "Scheduling failed");
     }
-    const blockInfo =
-      typeof response.placements === "number" ? ` (${response.placements} blocks)` : "";
     if (scheduleStatus) {
-      scheduleStatus.textContent =
-        `Scheduled ${response.scheduled}${blockInfo}, unscheduled ${response.unscheduled}, ignored ${response.ignored}.`;
+      scheduleStatus.textContent = buildRescheduleStatusMessage(response);
     }
+    maybeShowRescheduleFallbackNotification(response);
   } catch (error) {
     if (scheduleStatus) {
       scheduleStatus.textContent = `Error: ${error.message}`;

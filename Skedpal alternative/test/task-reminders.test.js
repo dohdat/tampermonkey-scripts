@@ -18,6 +18,13 @@ describe("task reminders", () => {
     state.notificationCenterTab = "notifications";
     state.notificationActivityItems = [];
     state.tasksCache = [];
+    state.rescheduleFallbackNoticeHydrated = true;
+    state.rescheduleFallbackNoticeActive = false;
+    state.rescheduleFallbackNoticeCount = 0;
+    state.rescheduleFallbackNoticeMessage = "";
+    state.rescheduleFallbackNoticeTaskIds = [];
+    state.rescheduleFallbackNoticeSignature = "";
+    state.rescheduleFallbackNoticeDismissedSignature = "";
   });
 
   it("builds a reminder update only when new reminder days are added", () => {
@@ -87,6 +94,10 @@ describe("task reminders", () => {
       renderTaskReminderBadge
     } = await import("../src/ui/tasks/task-reminders.js");
     global.document = originalDocument;
+    const originalGetElementById = global.document?.getElementById;
+    if (global.document) {
+      global.document.getElementById = () => null;
+    }
 
     class FakeElement {
       constructor() {
@@ -194,6 +205,9 @@ describe("task reminders", () => {
     assert.strictEqual(banner.classList.contains("hidden"), true);
     assert.strictEqual(message.textContent, "You have 1 overdue reminder.");
     assert.strictEqual(zoomButton.classList.contains("hidden"), true);
+    if (global.document) {
+      global.document.getElementById = originalGetElementById;
+    }
   });
 
   it("respects existing notification banners and dismissal state", async () => {
@@ -205,6 +219,10 @@ describe("task reminders", () => {
     };
     const { renderTaskReminderBadge } = await import("../src/ui/tasks/task-reminders.js");
     global.document = originalDocument;
+    const originalGetElementById = global.document?.getElementById;
+    if (global.document) {
+      global.document.getElementById = () => null;
+    }
 
     class FakeElement {
       constructor() {
@@ -272,6 +290,9 @@ describe("task reminders", () => {
     assert.strictEqual(banner.classList.contains("hidden"), true);
     assert.strictEqual(state.reminderBannerDismissedCount, 0);
     assert.strictEqual(toggleBadge.classList.contains("hidden"), true);
+    if (global.document) {
+      global.document.getElementById = originalGetElementById;
+    }
   });
 
   it("keeps the zoom button hidden when no task id is available", async () => {
@@ -283,6 +304,10 @@ describe("task reminders", () => {
     };
     const { renderTaskReminderBadge } = await import("../src/ui/tasks/task-reminders.js");
     global.document = originalDocument;
+    const originalGetElementById = global.document?.getElementById;
+    if (global.document) {
+      global.document.getElementById = () => null;
+    }
 
     class FakeElement {
       constructor() {
@@ -338,6 +363,9 @@ describe("task reminders", () => {
     assert.strictEqual(banner.classList.contains("hidden"), false);
     assert.strictEqual(zoomButton.classList.contains("hidden"), true);
     assert.strictEqual(zoomButton._listeners.get("click")?.size || 0, 0);
+    if (global.document) {
+      global.document.getElementById = originalGetElementById;
+    }
   });
 
   it("shows reminder banners even when the zoom button is missing", async () => {
@@ -349,6 +377,10 @@ describe("task reminders", () => {
     };
     const { renderTaskReminderBadge } = await import("../src/ui/tasks/task-reminders.js");
     global.document = originalDocument;
+    const originalGetElementById = global.document?.getElementById;
+    if (global.document) {
+      global.document.getElementById = () => null;
+    }
 
     class FakeElement {
       constructor() {
@@ -390,6 +422,9 @@ describe("task reminders", () => {
 
     assert.strictEqual(banner.classList.contains("hidden"), false);
     assert.strictEqual(message.textContent, "You have 1 overdue reminder.");
+    if (global.document) {
+      global.document.getElementById = originalGetElementById;
+    }
   });
 
   it("hides the existing reminder list when empty", async () => {

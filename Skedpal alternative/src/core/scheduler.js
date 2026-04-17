@@ -318,6 +318,7 @@ function placeTaskInSingleSlot(task, freeSlots, now) {
       taskId: task.id,
       occurrenceId: task.occurrenceId,
       timeMapId: slot.timeMapId,
+      timeMapMode: slot.timeMapMode,
       start: new Date(slotStartMs),
       end: new Date(slotStartMs + task.durationMs)
     };
@@ -361,6 +362,7 @@ function placeTaskInMultipleSlots(task, freeSlots, now) {
       taskId: task.id,
       occurrenceId: task.occurrenceId,
       timeMapId: slot.timeMapId,
+      timeMapMode: slot.timeMapMode,
       start: new Date(slotStartMs),
       end: new Date(slotStartMs + chunkMs)
     };

@@ -5,6 +5,7 @@ import {
   setNotificationCenterTab,
   syncNotificationToggleState
 } from "./notifications.js";
+import { dismissRescheduleFallbackNotification } from "./tasks/reschedule-fallback-notice.js";
 import { handleReportDelayClick } from "./report-delay.js";
 import { state } from "./state/page-state.js";
 
@@ -95,6 +96,22 @@ function handleNotificationTaskZoom(event) {
   return true;
 }
 
+function handleNotificationItemFocus(event) {
+  const button = event.target?.closest?.("[data-focus-notification-task]");
+  const taskId = button?.dataset?.taskId || button?.dataset?.focusNotificationTask || "";
+  if (!taskId) {return false;}
+  window.dispatchEvent(new CustomEvent("skedpal:notification-task-focus", {
+    detail: {
+      taskId,
+      sectionId: button.dataset.sectionId || "",
+      subsectionId: button.dataset.subsectionId || ""
+    }
+  }));
+  closeNotificationCenter();
+  syncNotificationToggleState();
+  return true;
+}
+
 export function shouldCloseNotificationCenterForButton(button) {
   const dataset = button?.dataset || {};
   return NOTIFICATION_CLOSE_DATASET_KEYS.some((key) => dataset[key] !== undefined);
@@ -125,6 +142,14 @@ export async function handleNotificationCenterClick(event) {
   const tab = tabButton?.dataset?.notificationCenterTab || "";
   if (tab) {
     setNotificationCenterTab(tab);
+    return;
+  }
+  const dismissFallbackButton = event.target?.closest?.("[data-dismiss-reschedule-fallback]");
+  if (dismissFallbackButton) {
+    dismissRescheduleFallbackNotification();
+    return;
+  }
+  if (handleNotificationItemFocus(event)) {
     return;
   }
   if (handleNotificationTaskMenuToggle(event)) {

@@ -163,6 +163,13 @@ describe("notification center listeners", () => {
     state.notificationCenterOpen = false;
     state.notificationCenterTab = "notifications";
     state.notificationActivityItems = [];
+    state.rescheduleFallbackNoticeHydrated = true;
+    state.rescheduleFallbackNoticeActive = false;
+    state.rescheduleFallbackNoticeCount = 0;
+    state.rescheduleFallbackNoticeMessage = "";
+    state.rescheduleFallbackNoticeTaskIds = [];
+    state.rescheduleFallbackNoticeSignature = "";
+    state.rescheduleFallbackNoticeDismissedSignature = "";
     state.reminderBannerCount = 0;
     state.tasksCache = [];
     state.expandedTaskDetails = new Set();
@@ -236,6 +243,50 @@ describe("notification center listeners", () => {
       })
     });
     assert.strictEqual(state.expandedTaskDetails.has("task-2"), false);
+  });
+
+  it("dismisses a fallback notification from the notification center", () => {
+    state.rescheduleFallbackNoticeActive = true;
+    state.rescheduleFallbackNoticeCount = 2;
+    state.rescheduleFallbackNoticeMessage = "Fallback TimeMap windows were used for 2 tasks.";
+    state.rescheduleFallbackNoticeSignature = "task-a|task-b";
+    const dismissButton = new FakeElement("button");
+    dismissButton.dataset.dismissRescheduleFallback = "true";
+    dismissButton.setAttribute("data-dismiss-reschedule-fallback", "true");
+
+    handleNotificationCenterClick({
+      target: buildClosestTarget({
+        "[data-dismiss-reschedule-fallback]": dismissButton
+      })
+    });
+
+    assert.strictEqual(state.rescheduleFallbackNoticeActive, false);
+    assert.strictEqual(state.rescheduleFallbackNoticeCount, 0);
+    assert.strictEqual(state.rescheduleFallbackNoticeDismissedSignature, "task-a|task-b");
+  });
+
+  it("focuses a fallback parent task from the notification center", () => {
+    state.notificationCenterOpen = true;
+    const focusButton = new FakeElement("button");
+    focusButton.dataset.focusNotificationTask = "task-parent";
+    focusButton.dataset.taskId = "task-parent";
+    focusButton.dataset.sectionId = "sec-1";
+    focusButton.dataset.subsectionId = "sub-1";
+    focusButton.setAttribute("data-focus-notification-task", "task-parent");
+
+    handleNotificationCenterClick({
+      target: buildClosestTarget({
+        "[data-focus-notification-task]": focusButton
+      })
+    });
+
+    assert.strictEqual(global.__lastDispatchedEvent?.type, "skedpal:notification-task-focus");
+    assert.deepStrictEqual(global.__lastDispatchedEvent?.detail, {
+      taskId: "task-parent",
+      sectionId: "sec-1",
+      subsectionId: "sub-1"
+    });
+    assert.strictEqual(state.notificationCenterOpen, false);
   });
 
   it("dispatches a focus event and closes the center when a notification task row is double-clicked", () => {

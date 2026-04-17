@@ -1,4 +1,5 @@
 import { SIX_THOUSAND_FIVE_HUNDRED, domRefs } from "./constants.js";
+import { buildRescheduleFallbackNotificationItem } from "./reschedule-fallback-notification.js";
 import { state } from "./state/page-state.js";
 import {
   buildNotificationCenterTaskRow,
@@ -178,11 +179,18 @@ function getOverdueReminderEntries(tasks = state.tasksCache) {
 }
 
 function getNotificationIssueCount() {
-  return getMissedTaskEntries().length + getOverdueReminderCount() + getAtRiskStreakCount();
+  return getMissedTaskEntries().length +
+    getOverdueReminderCount() +
+    getAtRiskStreakCount() +
+    (state.rescheduleFallbackNoticeActive ? Number(state.rescheduleFallbackNoticeCount) || 0 : 0);
 }
 
 function getNotificationCenterItems() {
   const items = getOverdueReminderEntries().filter((entry) => entry.id === "reminder-summary");
+  const fallbackItem = buildRescheduleFallbackNotificationItem();
+  if (fallbackItem) {
+    items.unshift(fallbackItem);
+  }
   const { banner, message } = getNotificationNodes();
   const bannerMessage = String(message?.textContent || "").trim();
   if (isNotificationBannerVisible(banner) && bannerMessage) {
@@ -241,21 +249,72 @@ function buildNotificationCenterEmptyState(title, subtitle) {
 
 function buildNotificationCenterItem(item, index) {
   const wrap = document.createElement("div");
-  wrap.className = "notification-center__item";
+  wrap.className = `notification-center__item${
+    item.variant ? ` notification-center__item--${item.variant}` : ""
+  }`;
   wrap.setAttribute("data-test-skedpal", "notification-center-item");
+
+  const header = document.createElement("div");
+  header.className = "notification-center__item-header";
+  header.setAttribute("data-test-skedpal", `notification-center-item-header-${index}`);
+
+  const titleWrap = document.createElement("div");
+  titleWrap.className = "notification-center__item-title-wrap";
+  titleWrap.setAttribute("data-test-skedpal", `notification-center-item-title-wrap-${index}`);
 
   const title = document.createElement("div");
   title.className = "notification-center__item-title";
   title.textContent = item.title || "Notification";
   title.setAttribute("data-test-skedpal", `notification-center-item-title-${index}`);
+  titleWrap.appendChild(title);
+
+  if (Number(item.count) > 0) {
+    const badge = document.createElement("span");
+    badge.className = "notification-center__item-badge";
+    badge.textContent = String(item.count);
+    badge.setAttribute("data-test-skedpal", `notification-center-item-badge-${index}`);
+    titleWrap.appendChild(badge);
+  }
+
+  header.appendChild(titleWrap);
+
+  if (item.dismissible) {
+    const dismissButton = document.createElement("button");
+    dismissButton.type = "button";
+    dismissButton.className = "notification-center__item-dismiss";
+    dismissButton.textContent = "Dismiss";
+    dismissButton.dataset.dismissRescheduleFallback = "true";
+    dismissButton.setAttribute("data-dismiss-reschedule-fallback", "true");
+    dismissButton.setAttribute("data-test-skedpal", `notification-center-item-dismiss-${index}`);
+    header.appendChild(dismissButton);
+  }
 
   const message = document.createElement("div");
   message.className = "notification-center__item-message";
   message.textContent = item.message || "";
   message.setAttribute("data-test-skedpal", `notification-center-item-message-${index}`);
 
-  wrap.appendChild(title);
+  wrap.appendChild(header);
   wrap.appendChild(message);
+  if (Array.isArray(item.affectedTasks) && item.affectedTasks.length) {
+    const tasks = document.createElement("div");
+    tasks.className = "notification-center__item-actions";
+    tasks.setAttribute("data-test-skedpal", `notification-center-item-actions-${index}`);
+    item.affectedTasks.forEach((task, taskIndex) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "notification-center__item-link";
+      button.textContent = task.title || "Untitled task";
+      button.dataset.focusNotificationTask = task.id || "";
+      button.dataset.taskId = task.id || "";
+      button.dataset.sectionId = task.sectionId || "";
+      button.dataset.subsectionId = task.subsectionId || "";
+      button.setAttribute("data-focus-notification-task", task.id || "");
+      button.setAttribute("data-test-skedpal", `notification-center-item-focus-${index}-${taskIndex}`);
+      tasks.appendChild(button);
+    });
+    wrap.appendChild(tasks);
+  }
   return wrap;
 }
 
@@ -404,6 +463,7 @@ export function syncNotificationToggleState() {
     badge.textContent = badgeText;
     toggleNodeClass(badge, "hidden", !showCount);
     toggleNodeClass(badge, "inline-flex", showCount);
+    toggleNodeClass(badge, "bg-[color:var(--color-red-600)]", showCount);
   }
   syncNotificationCenterTabs();
   if (state.notificationCenterOpen) {

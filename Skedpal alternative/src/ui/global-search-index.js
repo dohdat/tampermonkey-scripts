@@ -361,6 +361,37 @@ export function buildGlobalSearchEntries({
   ];
 }
 
+export function invalidateGlobalSearchEntriesCache() {
+  state.globalSearchEntriesCache = null;
+}
+
+export function getCachedGlobalSearchEntries({
+  tasks = state.tasksCache,
+  templates = state.taskTemplatesCache,
+  settings = state.settingsCache,
+  timeMaps = state.tasksTimeMapsCache
+} = {}) {
+  const cached = state.globalSearchEntriesCache;
+  if (
+    cached?.entries &&
+    cached.tasks === tasks &&
+    cached.templates === templates &&
+    cached.settings === settings &&
+    cached.timeMaps === timeMaps
+  ) {
+    return cached.entries;
+  }
+  const entries = buildGlobalSearchEntries({ tasks, templates, settings, timeMaps });
+  state.globalSearchEntriesCache = {
+    entries,
+    tasks,
+    templates,
+    settings,
+    timeMaps
+  };
+  return entries;
+}
+
 function getExactMatchBonus(titleText, normalizedQuery) {
   if (titleText === normalizedQuery) {return SEARCH_SCORE_BONUS.exactTitle;}
   if (titleText.startsWith(normalizedQuery)) {return SEARCH_SCORE_BONUS.titlePrefix;}

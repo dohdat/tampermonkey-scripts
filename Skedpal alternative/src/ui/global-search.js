@@ -1,7 +1,7 @@
 import { domRefs, searchIconSvg } from "./constants.js";
 import { activateGlobalSearchEntry } from "./global-search-actions.js";
 import {
-  buildGlobalSearchEntries,
+  getCachedGlobalSearchEntries,
   filterGlobalSearchEntries,
   groupGlobalSearchEntries
 } from "./global-search-index.js";
@@ -126,7 +126,7 @@ function ensureGlobalSearchActiveResultVisible(controller) {
 }
 
 function syncGlobalSearchResults(controller, query = "") {
-  controller.currentEntries = filterGlobalSearchEntries(buildGlobalSearchEntries(), query);
+  controller.currentEntries = filterGlobalSearchEntries(getCachedGlobalSearchEntries(), query);
   if (!controller.currentEntries.some((entry) => entry.id === controller.activeEntryId)) {
     controller.activeEntryId = controller.currentEntries[0]?.id || "";
   }

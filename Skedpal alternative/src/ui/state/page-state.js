@@ -6,6 +6,7 @@ export const state = {
   tasksTimeMapsCache: [],
   tasksCache: [],
   taskTemplatesCache: [],
+  globalSearchEntriesCache: null,
   taskFormMode: null,
   taskAiList: [],
   zoomFilter: null,

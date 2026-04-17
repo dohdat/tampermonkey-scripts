@@ -193,6 +193,8 @@ const { state } = await import("../src/ui/state/page-state.js");
 const { activateGlobalSearchEntry } = await import("../src/ui/global-search-actions.js");
 const {
   buildGlobalSearchEntries,
+  getCachedGlobalSearchEntries,
+  invalidateGlobalSearchEntriesCache,
   filterGlobalSearchEntries,
   groupGlobalSearchEntries
 } = await import("../src/ui/global-search-index.js");
@@ -200,6 +202,7 @@ const { initGlobalSearch } = await import("../src/ui/global-search.js");
 
 describe("global search", () => {
   beforeEach(() => {
+    invalidateGlobalSearchEntriesCache();
     state.tasksCache = [
       {
         id: "task-1",
@@ -224,10 +227,13 @@ describe("global search", () => {
         home: [{ id: "cleaning", name: "Cleaning" }]
       }
     };
+    state.globalSearchEntriesCache = null;
   });
 
   afterEach(() => {
     global.document = previousDocument;
+    invalidateGlobalSearchEntriesCache();
+    state.globalSearchEntriesCache = null;
     domRefs.globalSearchTrigger = null;
     domRefs.globalSearchModal = null;
     domRefs.globalSearchInput = null;
@@ -301,6 +307,40 @@ describe("global search", () => {
 
     assert.strictEqual(filtered[0].title, "Laundry");
     assert.strictEqual(groups[0].group, "Tasks");
+  });
+
+  it("caches entries until task, template, settings, or timemap refs change", () => {
+    const first = getCachedGlobalSearchEntries();
+    const second = getCachedGlobalSearchEntries();
+
+    assert.strictEqual(first, second);
+
+    state.tasksCache = [...state.tasksCache, {
+      id: "task-2",
+      title: "Inbox zero",
+      section: "home",
+      subsection: "",
+      priority: 1,
+      deleted: false
+    }];
+
+    const third = getCachedGlobalSearchEntries();
+
+    assert.notStrictEqual(third, first);
+    assert.ok(third.some((entry) => entry.id === "task:task-2"));
+  });
+
+  it("supports explicit global search cache invalidation for in-place updates", () => {
+    const first = getCachedGlobalSearchEntries();
+
+    state.tasksCache[0].title = "Laundry room";
+    const cached = getCachedGlobalSearchEntries();
+    invalidateGlobalSearchEntriesCache();
+    const refreshed = getCachedGlobalSearchEntries();
+
+    assert.strictEqual(cached, first);
+    assert.notStrictEqual(refreshed, first);
+    assert.ok(refreshed.some((entry) => entry.title === "Laundry room"));
   });
 
   it("uses fallback labels for sparse data and excludes deleted tasks", () => {

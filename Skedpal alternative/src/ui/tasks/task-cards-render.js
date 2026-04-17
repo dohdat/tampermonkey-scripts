@@ -15,28 +15,76 @@ function isTaskStartingInFuture(task, now = new Date()) {
   return isStartFromNotToday(task.startFrom, now);
 }
 
-export function getFutureTaskSeparatorIndex(tasks, now = new Date()) {
-  if (!Array.isArray(tasks) || tasks.length < TWO) {return INDEX_NOT_FOUND;}
-  return tasks.findIndex((task) => isTaskStartingInFuture(task, now));
-}
-
 export function buildFutureTaskZoneId(sectionId = "", subsectionId = "") {
   const safeSectionId = sectionId || "__none__";
   const safeSubsectionId = subsectionId || "__none__";
   return `section:${safeSectionId}|subsection:${safeSubsectionId}`;
 }
 
-function countFutureTaskGroups(tasks, separatorIndex) {
-  if (!Array.isArray(tasks) || separatorIndex === INDEX_NOT_FOUND || separatorIndex < 0) {
-    return 0;
+function getTaskRootId(task, tasksById) {
+  if (!task?.id) {return "";}
+  let currentId = task.id;
+  let parentId = task.subtaskParentId || "";
+  const visited = new Set([task.id]);
+  while (parentId && tasksById.has(parentId) && !visited.has(parentId)) {
+    visited.add(parentId);
+    currentId = parentId;
+    parentId = tasksById.get(parentId)?.subtaskParentId || "";
   }
-  const futureTasks = tasks.slice(separatorIndex);
-  if (!futureTasks.length) {return 0;}
-  const futureTaskIds = new Set(futureTasks.map((task) => task?.id).filter(Boolean));
-  return futureTasks.reduce((count, task) => {
-    if (!task) {return count;}
-    return task.subtaskParentId && futureTaskIds.has(task.subtaskParentId) ? count : count + 1;
-  }, 0);
+  return currentId;
+}
+
+function partitionTasksByFutureStart(tasks, now = new Date()) {
+  const safeTasks = Array.isArray(tasks) ? tasks.filter(Boolean) : [];
+  const sorted = sortTasksByHierarchy(safeTasks);
+  if (sorted.length < TWO) {
+    return {
+      orderedTasks: sorted,
+      separatorIndex: INDEX_NOT_FOUND,
+      futureTaskCount: 0
+    };
+  }
+  const tasksById = new Map(sorted.map((task) => [task?.id, task]));
+  const groups = [];
+  const groupsByRootId = new Map();
+
+  sorted.forEach((task) => {
+    if (!task) {return;}
+    const rootId = getTaskRootId(task, tasksById);
+    if (!groupsByRootId.has(rootId)) {
+      const group = {
+        rootId,
+        tasks: [],
+        isFuture: false
+      };
+      groupsByRootId.set(rootId, group);
+      groups.push(group);
+    }
+    const group = groupsByRootId.get(rootId);
+    group.tasks.push(task);
+    group.isFuture = group.isFuture || isTaskStartingInFuture(task, now);
+  });
+
+  const futureGroups = groups.filter((group) => group.isFuture);
+  const nonFutureGroups = groups.filter((group) => !group.isFuture);
+  if (!futureGroups.length || !nonFutureGroups.length) {
+    return {
+      orderedTasks: sorted,
+      separatorIndex: INDEX_NOT_FOUND,
+      futureTaskCount: 0
+    };
+  }
+
+  const orderedTasks = [...nonFutureGroups, ...futureGroups].flatMap((group) => group.tasks);
+  return {
+    orderedTasks,
+    separatorIndex: nonFutureGroups.reduce((count, group) => count + group.tasks.length, 0),
+    futureTaskCount: futureGroups.length
+  };
+}
+
+export function getFutureTaskSeparatorIndex(tasks, now = new Date()) {
+  return partitionTasksByFutureStart(tasks, now).separatorIndex;
 }
 
 function hideFutureTaskCard(card) {
@@ -114,8 +162,8 @@ function appendRenderedTaskBatch(
 }
 
 export function renderTaskCards(container, tasks, context, options = {}) {
-  const sorted = sortTasksByHierarchy(tasks);
-  if (!sorted.length) {return;}
+  const hierarchySorted = sortTasksByHierarchy(tasks);
+  if (!hierarchySorted.length) {return;}
   const {
     batchSize = FORTY,
     shouldCancel,
@@ -125,22 +173,27 @@ export function renderTaskCards(container, tasks, context, options = {}) {
     futureStartCollapsed = false
   } = options;
   const cancelCheck = typeof shouldCancel === "function" ? shouldCancel : null;
-  const rawSeparatorIndex = showFutureStartSeparator
-    ? getFutureTaskSeparatorIndex(sorted, now)
+  const partition = showFutureStartSeparator
+    ? partitionTasksByFutureStart(hierarchySorted, now)
+    : {
+      orderedTasks: hierarchySorted,
+      separatorIndex: INDEX_NOT_FOUND,
+      futureTaskCount: 0
+    };
+  const separatorIndex = partition.separatorIndex > 0
+    ? partition.separatorIndex
     : INDEX_NOT_FOUND;
-  const separatorIndex = rawSeparatorIndex > 0 ? rawSeparatorIndex : INDEX_NOT_FOUND;
-  const futureTaskCount = countFutureTaskGroups(sorted, separatorIndex);
-  if (sorted.length <= batchSize) {
-    appendRenderedTaskBatch(container, sorted, context, separatorIndex, 0, {
+  if (partition.orderedTasks.length <= batchSize) {
+    appendRenderedTaskBatch(container, partition.orderedTasks, context, separatorIndex, 0, {
       futureStartZoneId,
       futureStartCollapsed,
-      futureTaskCount
+      futureTaskCount: partition.futureTaskCount
     });
     return;
   }
   let renderedCount = 0;
   renderInBatches({
-    items: sorted,
+    items: partition.orderedTasks,
     batchSize,
     shouldCancel: cancelCheck,
     renderBatch: (batch) => {
@@ -148,7 +201,7 @@ export function renderTaskCards(container, tasks, context, options = {}) {
       appendRenderedTaskBatch(fragment, batch, context, separatorIndex, renderedCount, {
         futureStartZoneId,
         futureStartCollapsed,
-        futureTaskCount
+        futureTaskCount: partition.futureTaskCount
       });
       renderedCount += batch.length;
       container.appendChild(fragment);

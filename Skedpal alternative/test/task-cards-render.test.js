@@ -117,6 +117,7 @@ describe("task cards render", () => {
       getFutureTaskSeparatorIndex(
         [
           null,
+          { id: "today", startFrom: "2026-04-14T00:00:00.000Z" },
           { id: "future-start", startFrom: "2026-04-16T00:00:00.000Z" }
         ],
         now
@@ -136,6 +137,21 @@ describe("task cards render", () => {
         now
       ),
       1
+    );
+  });
+
+  it("places the separator before the reordered future-start task groups", () => {
+    const now = new Date("2026-04-14T12:00:00.000Z");
+    assert.strictEqual(
+      getFutureTaskSeparatorIndex(
+        [
+          { id: "today-1", order: 1, startFrom: "2026-04-14T00:00:00.000Z" },
+          { id: "future", order: 2, startFrom: "2026-04-21T00:00:00.000Z" },
+          { id: "today-2", order: 3, startFrom: "2026-04-14T00:00:00.000Z" }
+        ],
+        now
+      ),
+      2
     );
   });
 
@@ -241,6 +257,55 @@ describe("task cards render", () => {
     } finally {
       global.Date = OriginalDate;
     }
+  });
+
+  it("keeps later non-future tasks above the separator", () => {
+    const container = new FakeElement();
+    const tasks = [
+      {
+        id: "t14",
+        title: "Today first",
+        order: 1,
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: [],
+        startFrom: "2026-04-14T00:00:00.000Z"
+      },
+      {
+        id: "t15",
+        title: "Future middle",
+        order: 2,
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: [],
+        startFrom: "2026-04-21T00:00:00.000Z"
+      },
+      {
+        id: "t16",
+        title: "Today last",
+        order: 3,
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: [],
+        startFrom: "2026-04-14T00:00:00.000Z"
+      }
+    ];
+
+    renderTaskCards(container, tasks, buildContext(tasks), {
+      batchSize: 5,
+      showFutureStartSeparator: true,
+      futureStartZoneId: buildFutureTaskZoneId("section-1", "sub-1"),
+      now: new Date("2026-04-14T12:00:00.000Z")
+    });
+
+    assert.strictEqual(container.children.length, 4);
+    assert.strictEqual(container.children[0].dataset.taskId, "t14");
+    assert.strictEqual(container.children[1].dataset.taskId, "t16");
+    assert.strictEqual(
+      container.children[2].attributes["data-test-skedpal"],
+      "task-future-start-separator"
+    );
+    assert.strictEqual(container.children[3].dataset.taskId, "t15");
   });
 
   it("hides future-start tasks when the separator is collapsed", () => {

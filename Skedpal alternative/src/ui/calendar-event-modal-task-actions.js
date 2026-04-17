@@ -1,5 +1,6 @@
 import { TASK_STATUS_COMPLETED, TASK_STATUS_UNSCHEDULED } from "./constants.js";
 import { saveTask } from "../data/db.js";
+import { persistGoogleCalendarTaskCompletionSettings } from "./google-calendar-task-completion-settings.js";
 import { parseLocalDateInput } from "./utils.js";
 import { buildPinnedTaskForDate } from "./calendar-event-pin.js";
 import {
@@ -18,12 +19,14 @@ export async function toggleTaskCompletionFallback(task) {
   if (completed) {
     void playTaskCompletionSound();
   }
-  await saveTask({
+  const updatedTask = {
     ...task,
     completed,
     completedAt: completed ? new Date().toISOString() : null,
     scheduleStatus: completed ? TASK_STATUS_COMPLETED : TASK_STATUS_UNSCHEDULED
-  });
+  };
+  await saveTask(updatedTask);
+  await persistGoogleCalendarTaskCompletionSettings([updatedTask]);
   emitTasksUpdated();
 }
 

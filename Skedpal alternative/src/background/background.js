@@ -51,6 +51,7 @@ import {
   pruneSettingsCollapsedTasks,
   shouldRunDailyPrune
 } from "./prune.js";
+import { pruneGoogleCalendarTaskStateSettings } from "../core/google-calendar-task-completions.js";
 
 function getMissedOccurrences(expectedOccurrences, scheduledOccurrences, isDeferred) {
   if (isDeferred) {return 0;}
@@ -294,7 +295,10 @@ async function runCompletedTaskPrune(tasks, settings, now) {
     await Promise.all(prunableIds.map((id) => deleteTask(id)));
     removedIds = new Set(prunableIds);
   }
-  const nextSettings = pruneSettingsCollapsedTasks(settings, removedIds);
+  const nextSettings = pruneGoogleCalendarTaskStateSettings(
+    pruneSettingsCollapsedTasks(settings, removedIds),
+    now
+  );
   const updatedSettings = {
     ...nextSettings,
     lastPrunedAt: now.toISOString()

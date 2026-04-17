@@ -23,6 +23,8 @@ const DEFAULT_SETTINGS = {
   defaultGoogleCalendarId: "",
   googleCalendarTaskSettings: {},
   hiddenGoogleCalendarIds: [],
+  completedGoogleCalendarTasks: {},
+  deletedGoogleCalendarTasks: {},
   favoriteGroupExpanded: {},
   collapsedSections: [],
   collapsedSubsections: [],

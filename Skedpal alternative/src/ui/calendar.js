@@ -15,11 +15,8 @@ import {
   domRefs
 } from "./constants.js";
 import { state } from "./state/page-state.js";
-import {
-  addCalendarDays,
-  getCalendarRange,
-  getDayKey
-} from "./calendar-utils.js";
+import { persistGoogleCalendarTaskCompletionSettings } from "./google-calendar-task-completion-settings.js";
+import { addCalendarDays, getCalendarRange, getDayKey } from "./calendar-utils.js";
 import { parseCalendarViewFromUrl, updateUrlWithCalendarView } from "./utils.js";
 import {
   animateCalendarGridTransition,
@@ -28,10 +25,7 @@ import {
   getActiveCalendarViewMode,
   getCalendarViewStep
 } from "./calendar-view-ui.js";
-import {
-  buildEventMetaFromDataset,
-  buildUpdatedTaskForPin
-} from "./calendar-helpers.js";
+import { buildEventMetaFromDataset, buildUpdatedTaskForPin } from "./calendar-helpers.js";
 export { buildUpdatedTaskForDrag, formatRescheduledMessage } from "./calendar-helpers.js";
 export { buildExternalUpdatePayload } from "./calendar-drag.js";
 export { focusCalendarEvent } from "./calendar-task-focus.js";
@@ -62,13 +56,9 @@ import { saveTask, saveTasks } from "../data/db.js";
 import { getTaskAndDescendants } from "./utils.js";
 import { showNotificationBanner, showUndoBanner } from "./notifications.js";
 import { HOUR_HEIGHT } from "./calendar-render.js";
-import {
-  buildCalendarRenderSignature,
-  renderCalendarFrame
-} from "./calendar-frame.js";
+import { buildCalendarRenderSignature, renderCalendarFrame } from "./calendar-frame.js";
 import { playTaskCompletionSound } from "./task-completion-sound.js";
 import { triggerCalendarCompletionFeedback } from "./tasks/task-completion-feedback.js";
-
 let nowIndicatorTimer = null;
 let calendarViewInitialized = false;
 let calendarRenderVersion = 0;
@@ -189,13 +179,14 @@ export async function completeScheduledTask(eventMeta, options = {}) {
   });
   void playTaskCompletionSound();
   await saveTasks(updates);
+  await persistGoogleCalendarTaskCompletionSettings(updates);
   emitTasksUpdated();
   showUndoBanner(formatTaskCountLabel(1, "completed"), async () => {
     await saveTasks(snapshots);
+    await persistGoogleCalendarTaskCompletionSettings(snapshots);
     emitTasksUpdated();
   });
 }
-
 function handleCalendarActionButtons(event) {
   const target = event?.target;
   if (!target) {return false;}
@@ -529,7 +520,6 @@ export function focusCalendarNow(options = {}) {
   indicator.scrollIntoView({ block, inline: "nearest", behavior });
   return true;
 }
-
 export async function renderCalendar(tasks = state.tasksCache) {
   const viewMode = getActiveCalendarViewMode(isCalendarSplitVisible());
   const range = getCalendarRange(state.calendarAnchorDate, viewMode);

@@ -303,6 +303,103 @@ describe("calendar task import", () => {
     assert.strictEqual(payload.scheduledEnd, existingTask.scheduledEnd);
   });
 
+  it("does not recreate trimmed imported tasks that were remembered as completed", () => {
+    const start = new Date("2026-01-13T10:00:00Z");
+    const end = new Date("2026-01-13T11:00:00Z");
+    const taskId = buildGoogleCalendarTaskId("cal-4", "evt-remembered");
+    const { tasksToSave } = buildCalendarTaskUpdates({
+      events: [
+        {
+          id: "evt-remembered",
+          calendarId: "cal-4",
+          title: "Done elsewhere",
+          link: "",
+          start,
+          end
+        }
+      ],
+      settings: {
+        completedGoogleCalendarTasks: {
+          [taskId]: "2026-01-13T11:30:00.000Z"
+        },
+        googleCalendarTaskSettings: { "cal-4": { treatAsTasks: true } }
+      },
+      tasks: [],
+      now: new Date("2026-01-14T12:00:00Z")
+    });
+
+    assert.strictEqual(tasksToSave.length, 0);
+  });
+
+  it("does not recreate trimmed imported tasks that were remembered as deleted", () => {
+    const start = new Date("2026-01-13T10:00:00Z");
+    const end = new Date("2026-01-13T11:00:00Z");
+    const taskId = buildGoogleCalendarTaskId("cal-4", "evt-deleted");
+    const { tasksToSave } = buildCalendarTaskUpdates({
+      events: [
+        {
+          id: "evt-deleted",
+          calendarId: "cal-4",
+          title: "Deleted elsewhere",
+          link: "",
+          start,
+          end
+        }
+      ],
+      settings: {
+        deletedGoogleCalendarTasks: {
+          [taskId]: "2026-01-13T11:30:00.000Z"
+        },
+        googleCalendarTaskSettings: { "cal-4": { treatAsTasks: true } }
+      },
+      tasks: [],
+      now: new Date("2026-01-14T12:00:00Z")
+    });
+
+    assert.strictEqual(tasksToSave.length, 0);
+  });
+
+  it("reapplies remembered completion to an existing imported task", () => {
+    const start = new Date("2026-01-13T10:00:00Z");
+    const end = new Date("2026-01-13T11:00:00Z");
+    const taskId = buildGoogleCalendarTaskId("cal-4", "evt-existing");
+    const { tasksToSave } = buildCalendarTaskUpdates({
+      events: [
+        {
+          id: "evt-existing",
+          calendarId: "cal-4",
+          title: "Done elsewhere",
+          link: "",
+          start,
+          end
+        }
+      ],
+      settings: {
+        completedGoogleCalendarTasks: {
+          [taskId]: "2026-01-13T11:30:00.000Z"
+        },
+        googleCalendarTaskSettings: { "cal-4": { treatAsTasks: true } }
+      },
+      tasks: [
+        {
+          id: taskId,
+          title: "Done elsewhere",
+          externalTitle: "Done elsewhere",
+          completed: false,
+          completedAt: null,
+          scheduleStatus: "unscheduled",
+          timeMapIds: []
+        }
+      ],
+      now: new Date("2026-01-14T12:00:00Z")
+    });
+
+    assert.strictEqual(tasksToSave.length, 1);
+    assert.strictEqual(tasksToSave[0].completed, true);
+    assert.strictEqual(tasksToSave[0].completedAt, "2026-01-13T11:30:00.000Z");
+    assert.strictEqual(tasksToSave[0].scheduleStatus, TASK_STATUS_COMPLETED);
+  });
+
   it("updates tasks when time map defaults change", () => {
     const start = new Date("2026-01-14T07:00:00Z");
     const end = new Date("2026-01-14T08:00:00Z");

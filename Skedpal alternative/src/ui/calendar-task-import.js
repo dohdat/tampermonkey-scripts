@@ -6,6 +6,10 @@ import {
   TASK_STATUS_UNSCHEDULED
 } from "./constants.js";
 import { GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS } from "../core/constants.js";
+import {
+  getCompletedGoogleCalendarTaskTimestamp,
+  getDeletedGoogleCalendarTaskTimestamp
+} from "../core/google-calendar-task-completions.js";
 import { getNextOrder, normalizeSubtaskScheduleMode } from "./utils.js";
 
 function getCalendarTaskSettingsMap(settings) {
@@ -143,6 +147,33 @@ function resolveRepeat(existingTask, defaults) {
   return existingTask?.repeat ? { ...existingTask.repeat } : defaults.repeat;
 }
 
+function buildRememberedCompletedTask(existingTask, completedAt) {
+  if (!completedAt) {return existingTask;}
+  return {
+    ...(existingTask || {}),
+    completed: true,
+    completedAt,
+    scheduleStatus: TASK_STATUS_COMPLETED,
+    scheduledStart: existingTask?.scheduledStart || null,
+    scheduledEnd: existingTask?.scheduledEnd || null,
+    scheduledTimeMapId: existingTask?.scheduledTimeMapId || null,
+    scheduledInstances: Array.isArray(existingTask?.scheduledInstances)
+      ? existingTask.scheduledInstances
+      : []
+  };
+}
+
+function resolveImportedTaskState(taskId, settings, tasksById, now) {
+  const existingTask = tasksById.get(taskId);
+  const rememberedCompletedAt = getCompletedGoogleCalendarTaskTimestamp(settings, taskId, now);
+  const rememberedDeletedAt = getDeletedGoogleCalendarTaskTimestamp(settings, taskId, now);
+  return {
+    existingTask,
+    effectiveExistingTask: buildRememberedCompletedTask(existingTask, rememberedCompletedAt),
+    skipCreate: !existingTask && Boolean(rememberedCompletedAt || rememberedDeletedAt)
+  };
+}
+
 function resolveSubtaskScheduleMode(existingTask, defaults) {
   return normalizeSubtaskScheduleMode(
     existingTask?.subtaskScheduleMode || defaults.subtaskScheduleMode
@@ -264,6 +295,15 @@ function normalizeTimeMapIdList(value) {
   return Array.isArray(value) ? value : [];
 }
 
+function normalizeCompletionComparisonValue(task) {
+  return {
+    completed: Boolean(task?.completed),
+    completedAt: task?.completedAt || null,
+    scheduleStatus: task?.scheduleStatus ||
+      (task?.completed ? TASK_STATUS_COMPLETED : TASK_STATUS_UNSCHEDULED)
+  };
+}
+
 function hasCalendarTaskChanged(existingTask, nextTask) {
   if (!existingTask || !nextTask) {return true;}
   const fields = [
@@ -279,6 +319,15 @@ function hasCalendarTaskChanged(existingTask, nextTask) {
     "subsection"
   ];
   if (fields.some((field) => existingTask[field] !== nextTask[field])) {
+    return true;
+  }
+  const existingCompletion = normalizeCompletionComparisonValue(existingTask);
+  const nextCompletion = normalizeCompletionComparisonValue(nextTask);
+  if (
+    existingCompletion.completed !== nextCompletion.completed ||
+    existingCompletion.completedAt !== nextCompletion.completedAt ||
+    existingCompletion.scheduleStatus !== nextCompletion.scheduleStatus
+  ) {
     return true;
   }
   const existingTimeMaps = normalizeTimeMapIdList(existingTask.timeMapIds).join(",");
@@ -297,17 +346,24 @@ function buildCalendarTaskUpdateForEvent(event, settings, tasksSnapshot, tasksBy
   if (!calendarId) {return null;}
   const taskSettings = getCalendarTaskSettings(settings, calendarId);
   if (!taskSettings.treatAsTasks) {return null;}
-  const existingTask = tasksById.get(buildGoogleCalendarTaskId(calendarId, event.id));
+  const taskId = buildGoogleCalendarTaskId(calendarId, event.id);
+  const { existingTask, effectiveExistingTask, skipCreate } = resolveImportedTaskState(
+    taskId,
+    settings,
+    tasksById,
+    now
+  );
+  if (skipCreate) {return null;}
   if (!existingTask && !shouldCreateTaskForEvent(event, now, taskSettings.taskLookbackDays)) {
     return null;
   }
-  const order = resolveTaskOrder(existingTask, taskSettings, tasksSnapshot);
+  const order = resolveTaskOrder(effectiveExistingTask, taskSettings, tasksSnapshot);
   const payload = buildCalendarTaskPayload({
     event,
     settings,
     sectionId: taskSettings.sectionId || "",
     subsectionId: taskSettings.subsectionId || "",
-    existingTask,
+    existingTask: effectiveExistingTask,
     order
   });
   if (!payload) {return null;}

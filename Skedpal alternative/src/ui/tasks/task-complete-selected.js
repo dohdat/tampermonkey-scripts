@@ -7,6 +7,7 @@ import { showNotificationBanner, showUndoBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
 import { getTaskAndDescendants } from "../utils.js";
 import { playTaskCompletionSound } from "../task-completion-sound.js";
+import { persistGoogleCalendarTaskCompletionSettings } from "../google-calendar-task-completion-settings.js";
 import { loadTasks, openRepeatCompleteModal } from "./tasks-actions.js";
 import { getSelectedRootTaskIds, getSelectedTaskCards } from "./task-selection-utils.js";
 
@@ -111,15 +112,20 @@ function handleNoEligibleCompletionPlan(plan, tasks, options = {}) {
 async function applySelectedTaskCompletion(plan, options = {}) {
   const persistTask = options.saveTask || saveTask;
   const reloadTasks = options.loadTasks || loadTasks;
+  const persistCalendarTaskCompletionSettings =
+    options.persistGoogleCalendarTaskCompletionSettings ||
+    persistGoogleCalendarTaskCompletionSettings;
   const undoBanner = options.showUndoBanner || showUndoBanner;
   const notify = options.showNotificationBanner || showNotificationBanner;
   const playCompletionSound = options.playTaskCompletionSound || playTaskCompletionSound;
 
   await Promise.all(plan.updates.map((task) => persistTask(task)));
+  await persistCalendarTaskCompletionSettings(plan.updates);
   void playCompletionSound();
   await reloadTasks();
   undoBanner(buildCompletionHeadline(plan), async () => {
     await Promise.all(plan.snapshots.map((task) => persistTask(task)));
+    await persistCalendarTaskCompletionSettings(plan.snapshots);
     await reloadTasks();
   });
 

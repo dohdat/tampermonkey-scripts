@@ -89,7 +89,8 @@ describe("task complete selected", () => {
         notificationMessage = message;
         undoHandler = undo;
       },
-      showNotificationBanner: () => {}
+      showNotificationBanner: () => {},
+      persistGoogleCalendarTaskCompletionSettings: async () => {}
     });
 
     assert.strictEqual(result, true);
@@ -122,7 +123,8 @@ describe("task complete selected", () => {
       showUndoBanner: (message) => {
         bannerMessage = message;
       },
-      showNotificationBanner: () => {}
+      showNotificationBanner: () => {},
+      persistGoogleCalendarTaskCompletionSettings: async () => {}
     });
 
     assert.strictEqual(bannerMessage, "2 tasks completed");
@@ -141,7 +143,8 @@ describe("task complete selected", () => {
         tasks,
         rootTaskIds: ["task-no-notify"],
         saveTask: async () => {},
-        loadTasks: async () => {}
+        loadTasks: async () => {},
+        persistGoogleCalendarTaskCompletionSettings: async () => {}
       });
 
       assert.strictEqual(result, true);
@@ -199,7 +202,8 @@ describe("task complete selected", () => {
       loadTasks: async () => {},
       playTaskCompletionSound: () => {},
       showUndoBanner: () => {},
-      showNotificationBanner: () => {}
+      showNotificationBanner: () => {},
+      persistGoogleCalendarTaskCompletionSettings: async () => {}
     });
 
     assert.strictEqual(result, true);

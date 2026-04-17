@@ -11,7 +11,7 @@ export async function deleteSelectedTasks(options = {}) {
   }
   const deleteTasksWithUndo =
     options.deleteTasksWithUndo ||
-    (await import("./task-list-actions.js")).deleteTasksWithUndo;
+    (await import("./task-delete-actions.js")).deleteTasksWithUndo;
   await deleteTasksWithUndo(rootTaskIds);
   return true;
 }

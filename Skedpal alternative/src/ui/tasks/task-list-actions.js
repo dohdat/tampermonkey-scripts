@@ -1,9 +1,6 @@
 import {
-  saveSettings,
   saveTask,
-  deleteTask,
-  getTaskImagesByTaskId,
-  saveTaskImage
+  saveSettings
 } from "../../data/db.js";
 import {
   TASK_REPEAT_NONE,
@@ -55,7 +52,9 @@ import {
 import { handleTaskMenuMoveSearchInput } from "./task-menu-move-search.js";
 import { reviewTaskOrganizationScope } from "../settings-task-organization.js";
 import { playTaskCompletionSound } from "../task-completion-sound.js";
+import { persistGoogleCalendarTaskStateSettings } from "../google-calendar-task-completion-settings.js";
 import { openTaskImageViewer } from "./task-image-viewer.js";
+import { deleteTaskWithUndo } from "./task-delete-actions.js";
 import {
   triggerTaskCompletionFeedback,
   waitForTaskCompletionFeedback
@@ -66,6 +65,7 @@ function formatTaskCountLabel(count, action) {
   const taskCount = Math.max(1, Number(count) || 1);
   return `${taskCount} task${taskCount === 1 ? "" : "s"} ${action}`;
 }
+
 function runTaskDetailCleanup(taskId) {
   if (!taskId) {return;}
   const cleanup = state.taskDetailCleanup.get(taskId);
@@ -218,11 +218,13 @@ async function handleTaskComplete(completeTaskId, completeBtn = null) {
     await waitForTaskCompletionFeedback(shouldHoldForFeedback);
   }
   await Promise.all(updates.map((t) => saveTask(t)));
+  await persistGoogleCalendarTaskStateSettings(updates);
   await loadTasks();
   showUndoBanner(
     formatTaskCountLabel(1, completed ? "completed" : "reopened"),
     async () => {
       await Promise.all(snapshots.map((snap) => saveTask(snap)));
+      await persistGoogleCalendarTaskStateSettings(snapshots);
       await loadTasks();
     }
   );
@@ -496,47 +498,6 @@ function handleAddSubtaskAction(taskId, options = {}) {
   if (parentTask) {
     startSubtaskFromTask(parentTask, { switchView: options.switchView !== false });
   }
-}
-
-async function deleteTaskWithUndo(taskId) {
-  const affected = getTaskAndDescendants(taskId, state.tasksCache);
-  const snapshot = affected.map((t) => JSON.parse(JSON.stringify(t)));
-  const taskImageSnapshot = (
-    await Promise.all(affected.map((task) => getTaskImagesByTaskId(task.id)))
-  ).flat();
-  await Promise.all(affected.map((t) => deleteTask(t.id)));
-  await loadTasks();
-  if (!snapshot.length) {return;}
-  showUndoBanner(formatTaskCountLabel(1, "deleted"), async () => {
-    await Promise.all(snapshot.map((t) => saveTask(t)));
-    await Promise.all(taskImageSnapshot.map((taskImage) => saveTaskImage(taskImage)));
-    await loadTasks();
-  });
-}
-
-export async function deleteTasksWithUndo(taskIds = []) {
-  const rootIds = [...new Set(taskIds.filter(Boolean))];
-  if (!rootIds.length) {return false;}
-  const affectedById = new Map();
-  rootIds.forEach((taskId) => {
-    getTaskAndDescendants(taskId, state.tasksCache).forEach((task) => {
-      affectedById.set(task.id, task);
-    });
-  });
-  const snapshot = [...affectedById.values()].map((t) => JSON.parse(JSON.stringify(t)));
-  const taskImageSnapshot = (
-    await Promise.all(snapshot.map((task) => getTaskImagesByTaskId(task.id)))
-  ).flat();
-  if (!snapshot.length) {return false;}
-  await Promise.all(snapshot.map((task) => deleteTask(task.id)));
-  await loadTasks();
-  const headline = formatTaskCountLabel(rootIds.length, "deleted");
-  showUndoBanner(headline, async () => {
-    await Promise.all(snapshot.map((task) => saveTask(task)));
-    await Promise.all(taskImageSnapshot.map((taskImage) => saveTaskImage(taskImage)));
-    await loadTasks();
-  });
-  return true;
 }
 
 async function handleCompleteAction(action, btn) {

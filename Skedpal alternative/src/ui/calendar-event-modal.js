@@ -50,6 +50,13 @@ let activeExternalAnchor = null;
 let calendarEventModalInitializedFor = null;
 let calendarEventModalCleanupFns = [];
 
+function setActionButtonTooltip(button, text) {
+  if (!button) {return;}
+  button.removeAttribute?.("title");
+  button.setAttribute("aria-label", text);
+  button.setAttribute("data-skedpal-tooltip", text);
+}
+
 function formatTimeRange(start, end) {
   const startLabel = start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const endLabel = end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -127,19 +134,19 @@ function setActionButtonIcons() {
     if (!button?.dataset?.calendarEventAction) {return;}
     if (button.dataset.calendarEventAction === "complete") {
       button.innerHTML = checkboxIconSvg;
-      button.title = "Complete";
+      setActionButtonTooltip(button, "Complete");
     } else if (button.dataset.calendarEventAction === "zoom") {
       button.innerHTML = zoomInIconSvg;
-      button.title = "Zoom in";
+      setActionButtonTooltip(button, "Zoom in");
     } else if (button.dataset.calendarEventAction === "defer") {
       button.innerHTML = deferIconSvg;
-      button.title = "Defer";
+      setActionButtonTooltip(button, "Defer");
     } else if (button.dataset.calendarEventAction === "edit") {
       button.innerHTML = editIconSvg;
-      button.title = "Edit";
+      setActionButtonTooltip(button, "Edit");
     } else if (button.dataset.calendarEventAction === "delete") {
       button.innerHTML = removeIconSvg;
-      button.title = "Delete";
+      setActionButtonTooltip(button, "Delete");
     }
   });
 }

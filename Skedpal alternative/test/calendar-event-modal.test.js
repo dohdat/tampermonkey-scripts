@@ -284,6 +284,15 @@ describe("calendar event modal", () => {
     refs.actions.forEach((btn) => {
       assert.ok(btn.innerHTML.length > 0);
     });
+    assert.strictEqual(refs.actions[0].attributes["data-skedpal-tooltip"], "Complete");
+    assert.strictEqual(refs.actions[1].attributes["data-skedpal-tooltip"], "Zoom in");
+    assert.strictEqual(refs.actions[2].attributes["data-skedpal-tooltip"], "Defer");
+    assert.strictEqual(refs.actions[3].attributes["data-skedpal-tooltip"], "Edit");
+    assert.strictEqual(refs.actions[4].attributes["data-skedpal-tooltip"], "Delete");
+    refs.actions.forEach((btn) => {
+      assert.strictEqual(btn.attributes.title, undefined);
+      assert.ok(btn.attributes["aria-label"]);
+    });
     assert.strictEqual(refs.defer.lastDispatched?.type, "click");
   });
 

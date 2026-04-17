@@ -224,11 +224,16 @@ function applyEventDataset(block, item) {
   return source;
 }
 
-function buildEventTitle(item) {
+function getEventTitleMeta(item) {
   const { displayTitle, embeddedUrl } = parseExternalEventTitle(item.event.title || "");
   const displayText = displayTitle;
   const fallbackTitle = displayText || "(No title)";
   const linkUrl = embeddedUrl || item.event.link || "";
+  return { displayText, fallbackTitle, linkUrl };
+}
+
+function buildEventTitle(item) {
+  const { displayText, fallbackTitle, linkUrl } = getEventTitleMeta(item);
   const title = document.createElement("div");
   title.className = "calendar-event-title inline-flex items-center gap-1.5";
   title.setAttribute("data-test-skedpal", "calendar-event-title");
@@ -243,8 +248,8 @@ function buildEventTitle(item) {
     titleLink.href = linkUrl;
     titleLink.target = "_blank";
     titleLink.rel = "noopener noreferrer";
-    titleLink.title = "Open in new tab";
     titleLink.setAttribute("aria-label", "Open link in new tab");
+    titleLink.setAttribute("data-skedpal-tooltip", "Open in new tab");
     titleLink.setAttribute("data-test-skedpal", "calendar-event-title-link");
     titleLink.appendChild(buildOpenInNewTabIcon("calendar-event-title-link-icon"));
     title.appendChild(titleLink);
@@ -254,16 +259,23 @@ function buildEventTitle(item) {
   return title;
 }
 
+function setCalendarControlTooltip(control, text) {
+  if (!control) {return;}
+  control.removeAttribute?.("title");
+  control.setAttribute("data-skedpal-tooltip", text);
+}
+
 function buildExternalDeleteButton(event) {
   const deleteBtn = document.createElement("button");
   deleteBtn.type = "button";
   deleteBtn.className = "calendar-event-delete";
   deleteBtn.innerHTML = removeIconSvg;
-  deleteBtn.title = "Delete from Google Calendar";
+  setCalendarControlTooltip(deleteBtn, "Delete from Google Calendar");
   deleteBtn.dataset.calendarEventDelete = "true";
   deleteBtn.dataset.eventId = event.id || "";
   deleteBtn.dataset.calendarId = event.calendarId || "";
   deleteBtn.dataset.eventTitle = event.title || "";
+  deleteBtn.setAttribute("aria-label", "Delete from Google Calendar");
   deleteBtn.setAttribute("data-test-skedpal", "calendar-event-external-delete");
   return deleteBtn;
 }
@@ -273,7 +285,7 @@ function buildCompleteButton(event) {
   completeBtn.type = "button";
   completeBtn.className = "calendar-event-complete";
   completeBtn.innerHTML = checkboxIconSvg;
-  completeBtn.title = "Mark completed";
+  setCalendarControlTooltip(completeBtn, "Mark completed");
   completeBtn.dataset.calendarEventComplete = "true";
   completeBtn.setAttribute("aria-label", `Complete ${event?.title || "task"}`);
   completeBtn.setAttribute("data-test-skedpal", "calendar-event-complete");
@@ -285,7 +297,7 @@ function buildPinButton(event) {
   pinBtn.type = "button";
   pinBtn.className = "calendar-event-pin";
   pinBtn.innerHTML = pinIconSvg;
-  pinBtn.title = event?.pinned ? "Unpin task" : "Pin task";
+  setCalendarControlTooltip(pinBtn, event?.pinned ? "Unpin task" : "Pin task");
   pinBtn.dataset.calendarEventPin = "true";
   pinBtn.setAttribute("aria-label", event?.pinned ? "Unpin task" : "Pin task");
   pinBtn.setAttribute("aria-pressed", event?.pinned ? "true" : "false");
@@ -394,6 +406,7 @@ function buildCalendarEventBlock(item, timeMapColorById) {
     block.classList.add("calendar-event--past");
   }
   block.setAttribute("data-test-skedpal", "calendar-event");
+  setCalendarControlTooltip(block, getEventTitleMeta(item).fallbackTitle);
   const title = buildEventTitle(item);
   const track = source === "task" ? buildCalendarEventTrack(getRepeatStreak(item.event)) : null;
   if (source === "external") {
@@ -458,6 +471,7 @@ function buildAllDayEventBlock(event, timeMapColorById) {
     block.classList.add("calendar-event--past");
   }
   block.setAttribute("data-test-skedpal", "calendar-event");
+  setCalendarControlTooltip(block, getEventTitleMeta(item).fallbackTitle);
   const title = buildEventTitle(item);
   if (source === "external") {
     title.prepend(buildExternalEventIcon());

@@ -174,6 +174,8 @@ describe("calendar render", () => {
     assert.strictEqual(events.length, 1);
     assert.strictEqual(events[0].dataset.eventTaskId, "task-1");
     assert.strictEqual(events[0].dataset.eventOccurrenceId, "occ-1");
+    assert.strictEqual(events[0].attributes["data-skedpal-tooltip"], "Focus block");
+    assert.strictEqual(events[0].attributes.title, undefined);
     const resizeHandles = findByTestId(events[0], "calendar-event-resize-handle");
     assert.strictEqual(resizeHandles.length, 1);
     const titles = findByTestId(events[0], "calendar-event-title");
@@ -185,6 +187,8 @@ describe("calendar render", () => {
     assert.strictEqual(links.length, 1);
     assert.strictEqual(links[0].target, "_blank");
     assert.strictEqual(links[0].textContent, "");
+    assert.strictEqual(links[0].attributes["data-skedpal-tooltip"], "Open in new tab");
+    assert.strictEqual(links[0].attributes.title, undefined);
   });
 
   it("renders a hover-only complete control for task events", async () => {
@@ -213,6 +217,8 @@ describe("calendar render", () => {
     assert.strictEqual(events.length, 1);
     const completes = findByTestId(events[0], "calendar-event-complete");
     assert.strictEqual(completes.length, 1);
+    assert.strictEqual(completes[0].attributes["data-skedpal-tooltip"], "Mark completed");
+    assert.strictEqual(completes[0].attributes.title, undefined);
     assert.ok(events[0].className.includes("calendar-event--task"));
   });
 
@@ -373,6 +379,8 @@ describe("calendar render", () => {
     assert.ok(ribbons[0].className.includes("calendar-event-pin-ribbon--active"));
     const pins = findByTestId(events[0], "calendar-event-pin");
     assert.strictEqual(pins.length, 1);
+    assert.strictEqual(pins[0].attributes["data-skedpal-tooltip"], "Unpin task");
+    assert.strictEqual(pins[0].attributes.title, undefined);
     assert.strictEqual(pins[0].attributes["aria-label"], "Unpin task");
     assert.strictEqual(pins[0].attributes["aria-pressed"], "true");
     assert.ok(events[0].className.includes("calendar-event--pinned"));
@@ -432,6 +440,11 @@ describe("calendar render", () => {
     assert.strictEqual(events.length, 1);
     const deleteButtons = findByTestId(events[0], "calendar-event-external-delete");
     assert.strictEqual(deleteButtons.length, 1);
+    assert.strictEqual(
+      deleteButtons[0].attributes["data-skedpal-tooltip"],
+      "Delete from Google Calendar"
+    );
+    assert.strictEqual(deleteButtons[0].attributes.title, undefined);
     const resizeHandles = findByTestId(events[0], "calendar-event-resize-handle");
     assert.strictEqual(resizeHandles.length, 1);
     assert.strictEqual(deleteButtons[0].dataset.eventId, "ext-1");
@@ -470,6 +483,8 @@ describe("calendar render", () => {
     assert.strictEqual(allDayEvents.length, 1);
     assert.ok(allDayEvents[0].className.includes("calendar-event--all-day"));
     assert.strictEqual(allDayEvents[0].dataset.eventAllDay, "true");
+    assert.strictEqual(allDayEvents[0].attributes["data-skedpal-tooltip"], "Holiday");
+    assert.strictEqual(allDayEvents[0].attributes.title, undefined);
     const timeLabels = findByTestId(allDayEvents[0], "calendar-event-time");
     assert.strictEqual(timeLabels.length, 1);
     assert.strictEqual(timeLabels[0].textContent, "All day");

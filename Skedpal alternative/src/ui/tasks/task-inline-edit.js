@@ -251,7 +251,7 @@ function buildInlineTitleGrammarButton() {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "title-icon-btn shrink-0";
-  button.title = INLINE_GRAMMAR_DEFAULT_LABEL;
+  button.setAttribute("data-skedpal-tooltip", INLINE_GRAMMAR_DEFAULT_LABEL);
   button.setAttribute("aria-label", INLINE_GRAMMAR_DEFAULT_LABEL);
   button.setAttribute("data-test-skedpal", "task-title-inline-grammar-btn");
   button.innerHTML = sparklesIconSvg;
@@ -269,7 +269,7 @@ function clearInlineTitleGrammarSuccessFeedback(button) {
   button.dataset.success = "false";
   button.classList.remove("text-lime-300", "border-lime-400");
   button.innerHTML = sparklesIconSvg;
-  button.title = INLINE_GRAMMAR_DEFAULT_LABEL;
+  button.setAttribute("data-skedpal-tooltip", INLINE_GRAMMAR_DEFAULT_LABEL);
   button.setAttribute("aria-label", INLINE_GRAMMAR_DEFAULT_LABEL);
 }
 
@@ -279,7 +279,7 @@ function showInlineTitleGrammarSuccessFeedback(button) {
   button.dataset.success = "true";
   button.classList.add("text-lime-300", "border-lime-400");
   button.innerHTML = grammarSuccessIconSvg;
-  button.title = INLINE_GRAMMAR_SUCCESS_LABEL;
+  button.setAttribute("data-skedpal-tooltip", INLINE_GRAMMAR_SUCCESS_LABEL);
   button.setAttribute("aria-label", INLINE_GRAMMAR_SUCCESS_LABEL);
   const timerId = setTimeout(() => {
     inlineTitleGrammarSuccessTimers.delete(button);

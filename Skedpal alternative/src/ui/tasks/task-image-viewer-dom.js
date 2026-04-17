@@ -46,7 +46,7 @@ export function createTaskImageViewerToolbarButton({ testId, label, iconSvg, cla
   button.className = `lg-icon task-image-viewer__custom-btn ${className}`.trim();
   button.setAttribute("data-test-skedpal", testId);
   button.setAttribute("aria-label", label);
-  button.title = label;
+  button.setAttribute("data-skedpal-tooltip", label);
 
   const icon = document.createElement("span");
   icon.className = "task-image-viewer__custom-btn-icon";

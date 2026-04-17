@@ -113,13 +113,13 @@ describe("task card summary", () => {
     });
 
     assert.ok(atRisk);
-    assert.ok(atRisk.title.includes("At risk"));
+    assert.ok(atRisk.attributes["data-skedpal-tooltip"].includes("At risk"));
     assert.ok(lastChance);
-    assert.ok(lastChance.title.includes("Last chance"));
+    assert.ok(lastChance.attributes["data-skedpal-tooltip"].includes("Last chance"));
     assert.ok(dueSoon);
-    assert.ok(dueSoon.title.includes("Due"));
+    assert.ok(dueSoon.attributes["data-skedpal-tooltip"].includes("Due"));
     assert.ok(steady);
-    assert.strictEqual(steady.title, "Streak 7.");
+    assert.strictEqual(steady.attributes["data-skedpal-tooltip"], "Streak 7.");
     assert.strictEqual(steady.children[1].textContent, "7");
   });
 

@@ -348,6 +348,53 @@ describe("tooltip controller", () => {
     assert.notStrictEqual(tooltip.style.left, initialLeft);
   });
 
+  it("retargets an already visible tooltip immediately when hovering the next item", () => {
+    initTooltipController();
+    const first = global.document.createElement("button");
+    first.setAttribute("data-skedpal-tooltip", "First action");
+    first._rect = {
+      left: 100,
+      top: 60,
+      width: 32,
+      height: 32,
+      right: 132,
+      bottom: 92
+    };
+    const second = global.document.createElement("button");
+    second.setAttribute("data-skedpal-tooltip", "Second action");
+    second._rect = {
+      left: 220,
+      top: 60,
+      width: 32,
+      height: 32,
+      right: 252,
+      bottom: 92
+    };
+    global.document.body.appendChild(first);
+    global.document.body.appendChild(second);
+
+    global.document._dispatch("mouseover", { target: first });
+    flushTimers();
+
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    const initialLeft = tooltip.style.left;
+    assert.strictEqual(tooltip.children[0].textContent, "First action");
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+
+    global.document._dispatch("mouseout", {
+      target: first,
+      relatedTarget: second
+    });
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(tooltip.children[0].textContent, "First action");
+
+    global.document._dispatch("mouseover", { target: second });
+
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(tooltip.children[0].textContent, "Second action");
+    assert.notStrictEqual(tooltip.style.left, initialLeft);
+  });
+
   it("hides the tooltip on escape, pointerdown, and when the anchor is removed", () => {
     initTooltipController();
     const button = global.document.createElement("button");

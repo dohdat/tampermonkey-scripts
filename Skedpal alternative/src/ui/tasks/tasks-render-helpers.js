@@ -270,7 +270,7 @@ function buildSubsectionSortButton({ subsectionId, sectionId, themeColors, icons
   sortSubBtn.dataset.sortSubsectionPriority = subsectionId;
   sortSubBtn.dataset.parentSection = sectionId;
   sortSubBtn.className = "title-icon-btn";
-  sortSubBtn.title = "Sort tasks by priority";
+  sortSubBtn.setAttribute("data-skedpal-tooltip", "Sort tasks by priority");
   sortSubBtn.innerHTML = icons.sortIconSvg;
   sortSubBtn.style.borderColor = themeColors.sky400;
   sortSubBtn.style.color = themeColors.sky400;
@@ -284,7 +284,7 @@ function buildSubsectionReviewButton({ subsectionId, sectionId, themeColors, ico
   reviewSubBtn.dataset.reviewSubsectionOrganization = subsectionId;
   reviewSubBtn.dataset.parentSection = sectionId;
   reviewSubBtn.className = "title-icon-btn";
-  reviewSubBtn.title = "Review subsection task placement";
+  reviewSubBtn.setAttribute("data-skedpal-tooltip", "Review subsection task placement");
   reviewSubBtn.innerHTML = icons.sparklesIconSvg;
   reviewSubBtn.style.borderColor = themeColors.cyan400;
   reviewSubBtn.style.color = themeColors.cyan400;
@@ -316,7 +316,7 @@ export function buildSubsectionActionButtons({
   editSubBtn.dataset.editSubsection = sub.id;
   editSubBtn.dataset.parentSection = sectionId;
   editSubBtn.className = "title-icon-btn";
-  editSubBtn.title = "Edit subsection";
+  editSubBtn.setAttribute("data-skedpal-tooltip", "Edit subsection");
   editSubBtn.innerHTML = icons.editIconSvg;
   editSubBtn.style.borderColor = themeColors.green500;
   editSubBtn.style.color = themeColors.green500;
@@ -327,7 +327,10 @@ export function buildSubsectionActionButtons({
   favoriteSubBtn.dataset.favoriteSubsection = sub.id;
   favoriteSubBtn.dataset.parentSection = sectionId;
   favoriteSubBtn.className = `title-icon-btn${sub.favorite ? " favorite-active" : ""}`;
-  favoriteSubBtn.title = sub.favorite ? "Unfavorite subsection" : "Favorite subsection";
+  favoriteSubBtn.setAttribute(
+    "data-skedpal-tooltip",
+    sub.favorite ? "Unfavorite subsection" : "Favorite subsection"
+  );
   favoriteSubBtn.innerHTML = icons.favoriteIconSvg;
   favoriteSubBtn.setAttribute("data-test-skedpal", "subsection-favorite-btn");
 
@@ -336,7 +339,7 @@ export function buildSubsectionActionButtons({
   removeSubBtn.dataset.removeSubsection = sub.id;
   removeSubBtn.dataset.parentSection = sectionId;
   removeSubBtn.className = "title-icon-btn";
-  removeSubBtn.title = "Remove subsection";
+  removeSubBtn.setAttribute("data-skedpal-tooltip", "Remove subsection");
   removeSubBtn.innerHTML = icons.removeIconSvg;
   removeSubBtn.style.borderColor = themeColors.orange500;
   removeSubBtn.style.color = themeColors.orange500;
@@ -347,7 +350,7 @@ export function buildSubsectionActionButtons({
   addChildSubBtn.dataset.addChildSubsection = sub.id;
   addChildSubBtn.dataset.sectionId = isNoSection ? "" : sectionId;
   addChildSubBtn.className = "title-icon-btn";
-  addChildSubBtn.title = "Add subsection";
+  addChildSubBtn.setAttribute("data-skedpal-tooltip", "Add subsection");
   addChildSubBtn.innerHTML = icons.subtaskIconSvg;
   addChildSubBtn.style.borderColor = themeColors.lime400;
   addChildSubBtn.style.color = themeColors.lime400;
@@ -370,7 +373,7 @@ export function buildDragHandleButton({ label, datasetKey, datasetValue, testId 
   dragHandle.type = "button";
   dragHandle.className = "title-icon-btn cursor-grab";
   dragHandle.dataset[datasetKey] = datasetValue;
-  dragHandle.title = label;
+  dragHandle.setAttribute("data-skedpal-tooltip", label);
   dragHandle.setAttribute("aria-label", label);
   dragHandle.innerHTML = dragHandleIconSvg;
   dragHandle.setAttribute("data-test-skedpal", testId);
@@ -382,7 +385,7 @@ function buildSectionReviewButton({ sectionId, themeColors, icons }) {
   reviewSectionBtn.type = "button";
   reviewSectionBtn.dataset.reviewSectionOrganization = sectionId;
   reviewSectionBtn.className = "title-icon-btn";
-  reviewSectionBtn.title = "Review section task placement";
+  reviewSectionBtn.setAttribute("data-skedpal-tooltip", "Review section task placement");
   reviewSectionBtn.innerHTML = icons.sparklesIconSvg;
   reviewSectionBtn.style.borderColor = themeColors.cyan400;
   reviewSectionBtn.style.color = themeColors.cyan400;
@@ -401,7 +404,7 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
   collapseBtn.type = "button";
   collapseBtn.dataset.toggleSectionCollapse = section.id;
   collapseBtn.className = "title-icon-btn";
-  collapseBtn.title = "Expand/collapse section";
+  collapseBtn.setAttribute("data-skedpal-tooltip", "Expand/collapse section");
   collapseBtn.innerHTML = isCollapsed ? icons.caretRightIconSvg : icons.caretDownIconSvg;
   collapseBtn.setAttribute("data-test-skedpal", "section-collapse-btn");
   const isDefaultSection =
@@ -410,7 +413,7 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
   editSectionBtn.type = "button";
   editSectionBtn.dataset.editSection = section.id;
   editSectionBtn.className = "title-icon-btn";
-  editSectionBtn.title = "Edit section";
+  editSectionBtn.setAttribute("data-skedpal-tooltip", "Edit section");
   editSectionBtn.innerHTML = icons.editIconSvg;
   editSectionBtn.style.borderColor = themeColors.green500;
   editSectionBtn.style.color = themeColors.green500;
@@ -420,26 +423,22 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
   zoomSectionBtn.dataset.zoomSection = section.id;
   zoomSectionBtn.dataset.zoomSubsection = "";
   zoomSectionBtn.className = "title-icon-btn";
-  zoomSectionBtn.title = "Zoom into section";
+  zoomSectionBtn.setAttribute("data-skedpal-tooltip", "Zoom into section");
   zoomSectionBtn.innerHTML = icons.zoomInIconSvg;
   zoomSectionBtn.setAttribute("data-test-skedpal", "section-zoom-btn");
-  const reviewSectionBtn = buildSectionReviewButton({
-    sectionId: section.id,
-    themeColors,
-    icons
-  });
+  const reviewSectionBtn = buildSectionReviewButton({ sectionId: section.id, themeColors, icons });
   const favoriteSectionBtn = document.createElement("button");
   favoriteSectionBtn.type = "button";
   favoriteSectionBtn.dataset.favoriteSection = section.id;
   favoriteSectionBtn.className = `title-icon-btn${section.favorite ? " favorite-active" : ""}`;
-  favoriteSectionBtn.title = section.favorite ? "Unfavorite section" : "Favorite section";
+  favoriteSectionBtn.setAttribute("data-skedpal-tooltip", section.favorite ? "Unfavorite section" : "Favorite section");
   favoriteSectionBtn.innerHTML = icons.favoriteIconSvg;
   favoriteSectionBtn.setAttribute("data-test-skedpal", "section-favorite-btn");
   const removeSectionBtn = document.createElement("button");
   removeSectionBtn.type = "button";
   removeSectionBtn.dataset.removeSection = section.id;
   removeSectionBtn.className = "title-icon-btn";
-  removeSectionBtn.title = "Remove section";
+  removeSectionBtn.setAttribute("data-skedpal-tooltip", "Remove section");
   removeSectionBtn.innerHTML = icons.removeIconSvg;
   removeSectionBtn.style.borderColor = themeColors.orange500;
   removeSectionBtn.style.color = themeColors.orange500;
@@ -452,7 +451,7 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
   addSubsectionToggle.type = "button";
   addSubsectionToggle.dataset.toggleSubsection = section.id;
   addSubsectionToggle.className = "title-icon-btn";
-  addSubsectionToggle.title = "Add subsection";
+  addSubsectionToggle.setAttribute("data-skedpal-tooltip", "Add subsection");
   addSubsectionToggle.innerHTML = icons.subtaskIconSvg;
   addSubsectionToggle.style.borderColor = themeColors.lime400;
   addSubsectionToggle.style.color = themeColors.lime400;

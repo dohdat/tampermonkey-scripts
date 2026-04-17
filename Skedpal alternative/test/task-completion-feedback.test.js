@@ -120,7 +120,8 @@ describe("task completion feedback", () => {
       assert.strictEqual(completeBtn.classList.contains("task-complete-btn--checking"), true);
       assert.strictEqual(completeBtn.attributes["aria-pressed"], "true");
       assert.strictEqual(completeBtn.attributes["aria-label"], "Mark incomplete");
-      assert.strictEqual(completeBtn.title, "Mark incomplete");
+      assert.strictEqual(completeBtn.title, "");
+      assert.strictEqual(completeBtn.attributes["data-skedpal-tooltip"], "Mark incomplete");
       assert.strictEqual(capturedDelay, TASK_COMPLETE_FEEDBACK_TITLE_DELAY_MS);
       assert.ok(typeof capturedCallback === "function");
       assert.ok(completeBtn.innerHTML.length > 0);
@@ -324,7 +325,8 @@ describe("task completion feedback", () => {
     assert.strictEqual(completeBtn.classList.contains("calendar-event-complete--checking"), true);
     assert.strictEqual(completeBtn.attributes["aria-pressed"], "true");
     assert.strictEqual(completeBtn.attributes["aria-label"], "Mark incomplete");
-    assert.strictEqual(completeBtn.title, "Mark incomplete");
+    assert.strictEqual(completeBtn.title, "");
+    assert.strictEqual(completeBtn.attributes["data-skedpal-tooltip"], "Mark incomplete");
     assert.ok(completeBtn.innerHTML.length > 0);
   });
 
@@ -353,6 +355,7 @@ describe("task completion feedback", () => {
     assert.strictEqual(completeBtn.classList.contains("calendar-event-complete--checked"), true);
     assert.strictEqual(completeBtn.classList.contains("calendar-event-complete--checking"), true);
     assert.strictEqual(completeBtn.attributes["aria-pressed"], "true");
+    assert.strictEqual(completeBtn.attributes["data-skedpal-tooltip"], "Mark incomplete");
   });
 
   it("returns false when no calendar completion button is available", () => {

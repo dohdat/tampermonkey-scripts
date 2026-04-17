@@ -221,7 +221,10 @@ describe("time map timeline helpers", () => {
     const extraRow = createTimelineRow(1, { startTime: "16:00", endTime: "17:00" });
     assert.strictEqual(extraRow.children.length, 2);
     assert.strictEqual(extraRow.children[0].children.length, 1);
-    assert.strictEqual(extraRow.children[1].title, "Remove time range");
+    assert.strictEqual(
+      extraRow.children[1].attributes["data-skedpal-tooltip"],
+      "Remove time range"
+    );
   });
 
   it("tracks and toggles fallback mode on time blocks", () => {

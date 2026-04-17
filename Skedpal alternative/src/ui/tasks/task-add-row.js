@@ -583,7 +583,7 @@ export function buildAddTaskRow({ sectionId = "", subsectionId = "", parentId = 
   grammarButton.type = "button";
   grammarButton.dataset.addTaskGrammarButton = "true";
   grammarButton.className = "title-icon-btn absolute right-2 top-1/2 -translate-y-1/2 hidden";
-  grammarButton.title = ADD_TASK_GRAMMAR_DEFAULT_LABEL;
+  grammarButton.setAttribute("data-skedpal-tooltip", ADD_TASK_GRAMMAR_DEFAULT_LABEL);
   grammarButton.setAttribute("aria-label", ADD_TASK_GRAMMAR_DEFAULT_LABEL);
   grammarButton.innerHTML = sparklesIconSvg;
   grammarButton.setAttribute("data-test-skedpal", ADD_TASK_GRAMMAR_BUTTON_TEST_ID);

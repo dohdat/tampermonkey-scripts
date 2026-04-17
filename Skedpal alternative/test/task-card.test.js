@@ -173,6 +173,44 @@ describe("task card", () => {
     assert.strictEqual(titleActions.children[1], hoverActions);
   });
 
+  it("keeps action buttons accessible without native title tooltips", () => {
+    const task = {
+      id: "t-actions",
+      title: "Actionable task",
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: ["tm-1"],
+      completed: false,
+      scheduleStatus: "unscheduled"
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    const menuToggle = findByTestAttr(card, "task-actions-menu-toggle");
+    const detailsToggle = findByTestAttr(card, "task-details-toggle");
+    const completeBtn = findByTestAttr(card, "task-complete-btn");
+
+    assert.ok(menuToggle);
+    assert.ok(detailsToggle);
+    assert.ok(completeBtn);
+    assert.strictEqual(menuToggle.title || "", "");
+    assert.strictEqual(detailsToggle.title || "", "");
+    assert.strictEqual(completeBtn.title || "", "");
+    assert.strictEqual(menuToggle.attributes["aria-label"], "More actions");
+    assert.strictEqual(detailsToggle.attributes["aria-label"], "Show details");
+    assert.strictEqual(completeBtn.attributes["aria-label"], "Mark completed");
+    assert.strictEqual(completeBtn.attributes["data-skedpal-tooltip"], "Mark completed");
+  });
+
   it("marks completed tasks visually", () => {
     const task = {
       id: "t2",
@@ -228,7 +266,8 @@ describe("task card", () => {
 
     const card = renderTaskCard(task, context);
     const title = findByTestAttr(card, "task-title");
-    assert.strictEqual(title.attributes.title, "");
+    assert.strictEqual(title.attributes.title, undefined);
+    assert.strictEqual(title.attributes["data-skedpal-tooltip"], undefined);
     assert.strictEqual(title.textContent, "");
   });
 
@@ -610,7 +649,8 @@ describe("task card", () => {
 
     const card = renderTaskCard(task, context);
     const title = findByTestAttr(card, "task-title");
-    assert.strictEqual(title.attributes.title, task.title);
+    assert.strictEqual(title.attributes.title, undefined);
+    assert.strictEqual(title.attributes["data-skedpal-tooltip"], task.title);
     assert.ok(title.innerHTML.includes('href="https://example.com"'));
     assert.ok(title.innerHTML.includes('class="task-title-link-text"'));
     assert.ok(title.innerHTML.includes('data-test-skedpal="task-title-link-icon"'));
@@ -622,6 +662,58 @@ describe("task card", () => {
     assert.ok(unknownOption);
     assert.ok(repeat.textContent.includes("Every 2 weeks"));
     assert.ok(unknownOption.textContent.includes("Unknown"));
+  });
+
+  it("uses custom tooltips for task-card title and related controls", () => {
+    const task = {
+      id: "t-tooltips",
+      title: "Tooltip task",
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: ["tm-1"],
+      imageIds: ["img-1"],
+      completed: false,
+      scheduleStatus: "unscheduled"
+    };
+    const childTask = {
+      id: "t-tooltips-child",
+      subtaskParentId: task.id,
+      title: "Child task",
+      durationMin: 15,
+      minBlockMin: 15,
+      timeMapIds: ["tm-1"],
+      completed: false,
+      scheduleStatus: "unscheduled"
+    };
+    const context = {
+      tasks: [task, childTask],
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 1,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    const title = findByTestAttr(card, "task-title");
+    const collapseBtn = findByTestAttr(card, "task-collapse-btn");
+    const attachmentBtn = findByTestAttr(card, "task-attachments-btn");
+    const menuDeleteBtn = findByTestAttr(card, "task-menu-delete");
+
+    assert.ok(title);
+    assert.ok(collapseBtn);
+    assert.ok(attachmentBtn);
+    assert.ok(menuDeleteBtn);
+    assert.strictEqual(title.attributes.title, undefined);
+    assert.strictEqual(title.attributes["data-skedpal-tooltip"], "Tooltip task");
+    assert.strictEqual(collapseBtn.title || "", "");
+    assert.strictEqual(collapseBtn.attributes["data-skedpal-tooltip"], "Collapse subtasks");
+    assert.strictEqual(attachmentBtn.title || "", "");
+    assert.strictEqual(attachmentBtn.attributes["data-skedpal-tooltip"], "View 1 attachment");
+    assert.strictEqual(menuDeleteBtn.title || "", "");
+    assert.strictEqual(menuDeleteBtn.attributes["data-skedpal-tooltip"], "Delete (X)");
   });
 
   it("shows a repeat streak badge and streak detail for active repeating tasks", () => {

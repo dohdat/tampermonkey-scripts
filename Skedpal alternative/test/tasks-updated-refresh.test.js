@@ -14,6 +14,12 @@ const {
 } = await import("../src/ui/tasks/tasks-updated-refresh.js");
 
 describe("tasks updated refresh", () => {
+  async function flushRefreshWork(originalSetTimeout) {
+    await Promise.resolve();
+    await Promise.resolve();
+    await new Promise((resolve) => originalSetTimeout(resolve, 0));
+  }
+
   beforeEach(() => {
     resetQueuedTasksUpdatedRefreshForTest();
   });
@@ -33,7 +39,7 @@ describe("tasks updated refresh", () => {
         callOrder.push("summary");
       });
 
-      await new Promise((resolve) => originalSetTimeout(resolve, 0));
+      await flushRefreshWork(originalSetTimeout);
 
       assert.deepStrictEqual(callOrder, ["load", "summary"]);
     } finally {
@@ -53,7 +59,7 @@ describe("tasks updated refresh", () => {
         receivedTasks = tasks;
       });
 
-      await new Promise((resolve) => originalSetTimeout(resolve, 0));
+      await flushRefreshWork(originalSetTimeout);
 
       assert.strictEqual(receivedTasks, loadedTasks);
     } finally {
@@ -115,7 +121,7 @@ describe("tasks updated refresh", () => {
       const [[timerId, callback]] = timers.entries();
       timers.delete(timerId);
       callback();
-      await new Promise((resolve) => originalSetTimeout(resolve, 0));
+      await flushRefreshWork(originalSetTimeout);
 
       assert.deepStrictEqual(callOrder, ["load", "summary"]);
     } finally {

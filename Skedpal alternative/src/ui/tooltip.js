@@ -306,16 +306,28 @@ function handleDocumentMouseOver(event) {
     positionTooltip(target);
     return;
   }
+  if (tooltipState.activeMode === "pointer" && tooltipState.activeAnchor && tooltipState.activeAnchor !== target) {
+    clearPendingPointerTooltip();
+    showTooltip(target, "pointer");
+    return;
+  }
   if (tooltipState.pendingAnchor === target) {return;}
   schedulePointerTooltip(target);
 }
 
 function handleDocumentMouseOut(event) {
-  if (shouldHideAnchorOnMouseOut(tooltipState.pendingAnchor, event)) {
+  const nextTarget = findTooltipTarget(event?.relatedTarget || null);
+  if (
+    shouldHideAnchorOnMouseOut(tooltipState.pendingAnchor, event) &&
+    !nextTarget
+  ) {
     clearPendingPointerTooltip();
   }
   if (tooltipState.activeMode !== "pointer" || !tooltipState.activeAnchor) {return;}
-  if (shouldHideAnchorOnMouseOut(tooltipState.activeAnchor, event)) {
+  if (
+    shouldHideAnchorOnMouseOut(tooltipState.activeAnchor, event) &&
+    !nextTarget
+  ) {
     hideTooltip();
   }
 }

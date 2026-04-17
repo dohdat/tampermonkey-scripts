@@ -86,7 +86,8 @@ function setTaskImageViewerButtonState(button, disabled, label, labelRef = null)
   if (!button) {return;}
   button.disabled = disabled;
   button.setAttribute("aria-label", label);
-  button.title = label;
+  button.setAttribute("data-skedpal-tooltip", label);
+  button.removeAttribute?.("title");
   button.classList?.toggle?.("task-image-viewer__custom-btn--disabled", disabled);
   button.classList?.toggle?.("disabled", disabled);
   if (labelRef) {
@@ -98,7 +99,8 @@ function setTaskImageViewerBuiltInButtonState(button, disabled, label) {
   if (!button) {return;}
   button.disabled = disabled;
   button.setAttribute("aria-label", label);
-  button.title = label;
+  button.setAttribute("data-skedpal-tooltip", label);
+  button.removeAttribute?.("title");
   button.classList?.toggle?.("task-image-viewer__control--disabled", disabled);
   button.classList?.toggle?.("disabled", disabled);
 }

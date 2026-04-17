@@ -86,7 +86,9 @@ function buildTaskTitleText(task, titleMarkup, isSubtask) {
   const titleTextWrap = document.createElement("div");
   titleTextWrap.className = "task-title-text";
   titleTextWrap.setAttribute("data-test-skedpal", "task-title");
-  titleTextWrap.setAttribute("title", task.title || "");
+  if (task.title) {
+    titleTextWrap.setAttribute("data-skedpal-tooltip", task.title);
+  }
   if (isSubtask) {
     titleTextWrap.classList.add("task-title-text--subtask");
   }
@@ -97,12 +99,13 @@ function buildTaskTitleText(task, titleMarkup, isSubtask) {
   return titleTextWrap;
 }
 function buildTaskCollapseButton(task, isCollapsed) {
+  const tooltipText = isCollapsed ? "Expand subtasks" : "Collapse subtasks";
   const collapseTaskBtn = document.createElement("button");
   collapseTaskBtn.type = "button";
   collapseTaskBtn.dataset.toggleTaskCollapse = task.id;
   collapseTaskBtn.className = "title-icon-btn task-collapse-btn";
-  collapseTaskBtn.title = isCollapsed ? "Expand subtasks" : "Collapse subtasks";
-  collapseTaskBtn.setAttribute("aria-label", isCollapsed ? "Expand subtasks" : "Collapse subtasks");
+  collapseTaskBtn.setAttribute("data-skedpal-tooltip", tooltipText);
+  collapseTaskBtn.setAttribute("aria-label", tooltipText);
   collapseTaskBtn.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
   collapseTaskBtn.setAttribute("data-test-skedpal", "task-collapse-btn");
   collapseTaskBtn.innerHTML = isCollapsed ? caretRightIconSvg : caretDownIconSvg;
@@ -119,13 +122,14 @@ function buildTaskCompleteIcon(testId, iconSvg, extraClass = "") {
 }
 
 function buildTaskCompleteButton(task) {
+  const tooltipText = task.completed ? "Mark incomplete" : "Mark completed";
   const completeBtn = document.createElement("button");
   completeBtn.type = "button";
   completeBtn.dataset.completeTask = task.id;
   completeBtn.className = "title-icon-btn task-complete-btn";
   completeBtn.setAttribute("data-test-skedpal", "task-complete-btn");
-  completeBtn.title = task.completed ? "Mark incomplete" : "Mark completed";
-  completeBtn.setAttribute("aria-label", task.completed ? "Mark incomplete" : "Mark completed");
+  completeBtn.setAttribute("data-skedpal-tooltip", tooltipText);
+  completeBtn.setAttribute("aria-label", tooltipText);
   completeBtn.setAttribute("aria-pressed", task.completed ? "true" : "false");
   if (task.completed) {
     completeBtn.classList.add("task-complete-btn--checked");
@@ -182,7 +186,6 @@ function buildMenuToggleButton(taskId, menuId) {
   menuToggleBtn.type = "button";
   menuToggleBtn.dataset.taskMenuToggle = taskId;
   menuToggleBtn.className = "title-icon-btn";
-  menuToggleBtn.title = "More actions";
   menuToggleBtn.setAttribute("aria-label", "More actions");
   menuToggleBtn.setAttribute("aria-haspopup", "menu");
   menuToggleBtn.setAttribute("aria-expanded", "false");
@@ -203,7 +206,7 @@ function buildTaskActionButton({ label, dataset, iconSvg, testAttr, color }) {
   btn.setAttribute("role", "menuitem");
   btn.className =
     "flex w-full items-center gap-2 rounded-lg border-slate-800 px-2 py-1 text-left text-xs text-slate-200 hover:border-lime-400";
-  btn.title = label;
+  btn.setAttribute("data-skedpal-tooltip", label);
   btn.setAttribute("data-test-skedpal", testAttr);
   btn.innerHTML = `${iconSvg}<span>${label}</span>`;
   if (color) {
@@ -272,7 +275,6 @@ function buildDetailsToggleButton(taskId, detailsOpen) {
   detailsToggleBtn.type = "button";
   detailsToggleBtn.dataset.toggleTaskDetails = taskId;
   detailsToggleBtn.className = "title-icon-btn";
-  detailsToggleBtn.title = detailsOpen ? "Hide details" : "Show details";
   detailsToggleBtn.setAttribute("aria-label", detailsOpen ? "Hide details" : "Show details");
   detailsToggleBtn.setAttribute("aria-pressed", detailsOpen ? "true" : "false");
   detailsToggleBtn.setAttribute("data-test-skedpal", "task-details-toggle");
@@ -284,14 +286,15 @@ function buildTaskAttachmentsButton(task) {
   const imageIds = Array.isArray(task?.imageIds) ? task.imageIds.filter(Boolean) : [];
   if (!imageIds.length) {return null;}
   const attachmentCount = imageIds.length;
+  const tooltipText = `View ${attachmentCount} attachment${attachmentCount === 1 ? "" : "s"}`;
   const button = document.createElement("button");
   button.type = "button";
   button.dataset.viewTaskAttachments = task.id;
   button.className = "title-icon-btn task-attachments-btn";
-  button.title = `View ${attachmentCount} attachment${attachmentCount === 1 ? "" : "s"}`;
+  button.setAttribute("data-skedpal-tooltip", tooltipText);
   button.setAttribute(
     "aria-label",
-    `View ${attachmentCount} attachment${attachmentCount === 1 ? "" : "s"}`
+    tooltipText
   );
   button.setAttribute("data-test-skedpal", "task-attachments-btn");
   const icon = document.createElement("span");

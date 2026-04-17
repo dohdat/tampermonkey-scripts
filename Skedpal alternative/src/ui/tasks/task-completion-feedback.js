@@ -13,6 +13,10 @@ function setAttribute(node, name, value) {
   node?.setAttribute?.(name, value);
 }
 
+function removeAttribute(node, name) {
+  node?.removeAttribute?.(name);
+}
+
 function setInnerHtml(node, value) {
   if (!node) {return;}
   node.innerHTML = value;
@@ -61,7 +65,8 @@ export function triggerTaskCompletionFeedback(completeBtn) {
   setInnerHtml(completeBtn, checkboxCheckedIconSvg);
   setAttribute(completeBtn, "aria-pressed", "true");
   setAttribute(completeBtn, "aria-label", "Mark incomplete");
-  completeBtn.title = "Mark incomplete";
+  setAttribute(completeBtn, "data-skedpal-tooltip", "Mark incomplete");
+  removeAttribute(completeBtn, "title");
   return true;
 }
 
@@ -111,6 +116,7 @@ export function triggerCalendarCompletionFeedback(completeBtn) {
   setInnerHtml(completeBtn, checkboxCheckedIconSvg);
   setAttribute(completeBtn, "aria-pressed", "true");
   setAttribute(completeBtn, "aria-label", "Mark incomplete");
-  completeBtn.title = "Mark incomplete";
+  setAttribute(completeBtn, "data-skedpal-tooltip", "Mark incomplete");
+  removeAttribute(completeBtn, "title");
   return true;
 }

@@ -48,7 +48,8 @@ describe("icon button helper", () => {
 
     assert.strictEqual(button.type, "button");
     assert.strictEqual(button.className, "title-icon-btn task-delete-btn");
-    assert.strictEqual(button.title, "Delete task");
+    assert.strictEqual(button.title, undefined);
+    assert.strictEqual(button.attributes["data-skedpal-tooltip"], "Delete task");
     assert.strictEqual(button.attributes["aria-label"], "Delete task");
     assert.strictEqual(button.dataset.removeTask, "task-1");
     assert.strictEqual(button.attributes["data-test-skedpal"], "task-delete-btn");

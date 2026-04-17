@@ -58,7 +58,8 @@ export function buildTaskSummaryRow(task, options = {}) {
       viewCalendarBtn = document.createElement("button");
       viewCalendarBtn.type = "button";
       viewCalendarBtn.className = "title-icon-btn task-summary-calendar";
-      viewCalendarBtn.title = "View on calendar";
+      viewCalendarBtn.setAttribute("data-skedpal-tooltip", "View on calendar");
+      viewCalendarBtn.setAttribute("aria-label", "View on calendar");
       viewCalendarBtn.dataset.viewCalendarTask = task.id;
       viewCalendarBtn.setAttribute("data-test-skedpal", "task-summary-view-calendar");
       viewCalendarBtn.innerHTML = calendarIconSvg;
@@ -67,7 +68,10 @@ export function buildTaskSummaryRow(task, options = {}) {
   if (showOutOfRangeIcon) {
     const outOfRangeIcon = document.createElement("span");
     outOfRangeIcon.className = "title-icon-btn";
-    outOfRangeIcon.title = "First occurrence is outside the scheduling horizon";
+    outOfRangeIcon.setAttribute(
+      "data-skedpal-tooltip",
+      "First occurrence is outside the scheduling horizon"
+    );
     outOfRangeIcon.setAttribute("data-test-skedpal", "task-summary-out-of-range");
     outOfRangeIcon.innerHTML = outOfRangeIconSvg;
     outOfRangeIcon.style.borderColor = themeColors.amber400;
@@ -78,7 +82,7 @@ export function buildTaskSummaryRow(task, options = {}) {
   } else if (showFutureStartIcon) {
     const futureStartIcon = document.createElement("span");
     futureStartIcon.className = "title-icon-btn";
-    futureStartIcon.title = "Starts in the future";
+    futureStartIcon.setAttribute("data-skedpal-tooltip", "Starts in the future");
     futureStartIcon.setAttribute("data-test-skedpal", "task-summary-future-start");
     futureStartIcon.innerHTML = outOfRangeIconSvg;
     futureStartIcon.style.borderColor = themeColors.lime400;
@@ -89,7 +93,7 @@ export function buildTaskSummaryRow(task, options = {}) {
   } else if (showUnscheduledIcon) {
     const unscheduledIcon = document.createElement("span");
     unscheduledIcon.className = "title-icon-btn";
-    unscheduledIcon.title = "First occurrence is unscheduled";
+    unscheduledIcon.setAttribute("data-skedpal-tooltip", "First occurrence is unscheduled");
     unscheduledIcon.setAttribute("data-test-skedpal", "task-summary-unscheduled");
     unscheduledIcon.innerHTML = unscheduledIconSvg;
     unscheduledIcon.style.borderColor = themeColors.red400;
@@ -124,7 +128,7 @@ export function buildRepeatStreakBadge(streak) {
   badge.className =
     "inline-flex items-center gap-1 rounded-full border px-2 py-1 text-xs font-semibold";
   badge.setAttribute("data-test-skedpal", "task-repeat-streak");
-  badge.title = buildRepeatStreakTitle(streak);
+  badge.setAttribute("data-skedpal-tooltip", buildRepeatStreakTitle(streak));
   const accentColor = streak.isLastChance
     ? themeColors.red400
     : themeColors.amber400;

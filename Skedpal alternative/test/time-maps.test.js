@@ -509,7 +509,10 @@ describe("time maps", () => {
     assert.strictEqual(list.children.length, 1);
     assert.strictEqual(findByTestAttr(list.children[0], "timemap-name")?.title, "Work");
     assert.strictEqual(findByTestAttr(list.children[0], "timemap-default")?.textContent, "Default");
-    assert.strictEqual(findByTestAttr(list.children[0], "timemap-delete")?.title, "Delete TimeMap");
+    assert.strictEqual(
+      findByTestAttr(list.children[0], "timemap-delete")?.attributes["data-skedpal-tooltip"],
+      "Delete TimeMap"
+    );
     assert.strictEqual(
       findByTestAttr(list.children[0], "timemap-rules")?.title,
       "Mon: 09:00 - 11:00"

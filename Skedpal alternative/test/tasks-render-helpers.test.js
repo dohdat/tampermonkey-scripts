@@ -131,12 +131,29 @@ describe("tasks render helpers", () => {
     assert.strictEqual(defaultSectionButtons.removeSectionBtn.disabled, true);
     assert.ok(defaultSectionButtons.removeSectionBtn.classList.contains("cursor-not-allowed"));
     assert.ok(defaultSectionButtons.collapseBtn.innerHTML.includes("<svg>"));
+    assert.strictEqual(
+      sectionButtons.reviewSectionBtn.attributes["data-skedpal-tooltip"],
+      "Review section task placement"
+    );
+    assert.strictEqual(
+      sectionButtons.collapseBtn.attributes["data-skedpal-tooltip"],
+      "Expand/collapse section"
+    );
+    assert.strictEqual(
+      subsectionButtons.sortSubBtn.attributes["data-skedpal-tooltip"],
+      "Sort tasks by priority"
+    );
+    assert.strictEqual(
+      subsectionButtons.reviewSubBtn.attributes["data-skedpal-tooltip"],
+      "Review subsection task placement"
+    );
     assert.ok(defaultSectionButtons.favoriteSectionBtn.className.includes("favorite-active"));
     assert.strictEqual(subsectionButtons.favoriteSubBtn.className.includes("favorite-active"), false);
     assert.ok(noSectionSubsectionButtons.favoriteSubBtn.className.includes("favorite-active"));
     assert.strictEqual(noSectionSubsectionButtons.addChildSubBtn.dataset.sectionId, "");
     assert.strictEqual(dragHandle.dataset.subsectionDragHandle, "sub-cleaning");
     assert.strictEqual(dragHandle.attributes["data-test-skedpal"], "drag-handle");
+    assert.strictEqual(dragHandle.attributes["data-skedpal-tooltip"], "Drag subsection");
   });
 
   it("does not mark the first completion-based daily occurrence as unscheduled when a block exists", async () => {

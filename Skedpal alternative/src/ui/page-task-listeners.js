@@ -404,7 +404,7 @@ function clearTaskTitleGrammarSuccessFeedback(button) {
   button.dataset.success = "false";
   button.classList.remove("text-lime-300", "border-lime-400");
   button.innerHTML = sparklesIconSvg;
-  button.title = TASK_TITLE_GRAMMAR_DEFAULT_LABEL;
+  button.setAttribute("data-skedpal-tooltip", TASK_TITLE_GRAMMAR_DEFAULT_LABEL);
   button.setAttribute("aria-label", TASK_TITLE_GRAMMAR_DEFAULT_LABEL);
 }
 
@@ -414,7 +414,7 @@ function showTaskTitleGrammarSuccessFeedback(button) {
   button.dataset.success = "true";
   button.classList.add("text-lime-300", "border-lime-400");
   button.innerHTML = grammarSuccessIconSvg;
-  button.title = TASK_TITLE_GRAMMAR_SUCCESS_LABEL;
+  button.setAttribute("data-skedpal-tooltip", TASK_TITLE_GRAMMAR_SUCCESS_LABEL);
   button.setAttribute("aria-label", TASK_TITLE_GRAMMAR_SUCCESS_LABEL);
   const timerId = setTimeout(() => {
     taskTitleGrammarSuccessTimers.delete(button);

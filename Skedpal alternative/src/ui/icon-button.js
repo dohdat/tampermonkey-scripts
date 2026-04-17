@@ -11,7 +11,9 @@ export function buildIconButton({
   const button = document.createElement("button");
   button.type = type;
   button.className = className;
-  button.title = label || "";
+  if (label) {
+    button.setAttribute("data-skedpal-tooltip", label);
+  }
   button.setAttribute("aria-label", label || "");
   if (testId) {
     button.setAttribute("data-test-skedpal", testId);

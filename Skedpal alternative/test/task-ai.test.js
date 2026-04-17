@@ -327,13 +327,16 @@ describe("task ai parser", () => {
     const firstTaskItem = taskList.children[0];
     const firstTitleRow = firstTaskItem.children[0];
     const firstRemoveBtn = firstTitleRow.children[1];
-    assert.strictEqual(firstRemoveBtn.title, "Remove suggestion");
+    assert.strictEqual(firstRemoveBtn.attributes["data-skedpal-tooltip"], "Remove suggestion");
     assert.ok(firstRemoveBtn.children[0].innerHTML.includes("<svg"));
 
     const firstSublist = firstTaskItem.children[1];
     const firstSubitem = firstSublist.children[0];
     const firstSubremoveBtn = firstSubitem.children[1];
-    assert.strictEqual(firstSubremoveBtn.title, "Remove subtask suggestion");
+    assert.strictEqual(
+      firstSubremoveBtn.attributes["data-skedpal-tooltip"],
+      "Remove subtask suggestion"
+    );
     assert.ok(firstSubremoveBtn.children[0].innerHTML.includes("<svg"));
 
     const outputHandlers = [...(taskAiOutput._handlers.get("click") || [])];

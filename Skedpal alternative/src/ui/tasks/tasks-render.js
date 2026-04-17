@@ -299,7 +299,7 @@ function buildSubsectionHeader(sub, section, isNoSection) {
   collapseSubBtn.className = "title-icon-btn";
   collapseSubBtn.setAttribute("data-test-skedpal", "subsection-collapse-btn");
   const subCollapsed = state.collapsedSubsections.has(sub.id);
-  collapseSubBtn.title = "Expand/collapse subsection";
+  collapseSubBtn.setAttribute("data-skedpal-tooltip", "Expand/collapse subsection");
   collapseSubBtn.innerHTML = subCollapsed ? caretRightIconSvg : caretDownIconSvg;
   const {
     editSubBtn,

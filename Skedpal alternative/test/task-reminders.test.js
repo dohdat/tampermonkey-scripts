@@ -694,7 +694,7 @@ describe("task reminders", () => {
     assert.strictEqual(taskReminderExistingList.children.length, 6);
     const removeBtn = findByTestAttr(taskReminderExistingList, "task-reminder-remove");
     assert.ok(removeBtn);
-    assert.strictEqual(removeBtn.title, "Remove reminder");
+    assert.strictEqual(removeBtn.attributes["data-skedpal-tooltip"], "Remove reminder");
     assert.ok(removeBtn.children[0].innerHTML.includes("<svg"));
     assert.ok(
       (taskReminderExistingList.children[0].children[0].textContent || "").includes("In 1 day")

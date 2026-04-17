@@ -19,11 +19,9 @@ import {
   END_OF_DAY_MS,
   END_OF_DAY_SECOND,
   TASK_REPEAT_NONE,
-  TIME_MAP_RULE_MODE_FALLBACK,
-  TASK_STATUS_IGNORED,
-  TASK_STATUS_SCHEDULED,
-  TASK_STATUS_UNSCHEDULED
+  TIME_MAP_RULE_MODE_FALLBACK
 } from "../constants.js";
+import { resolveScheduleStatus } from "./schedule-status.js";
 import {
   fetchCalendarEvents,
   deleteCalendarEvent,
@@ -75,13 +73,6 @@ function ensureContextMenu() {
       contexts: ["page", "selection", "link"]
     });
   });
-}
-
-function resolveScheduleStatus(task, parentIds, ignored, taskPlacements) {
-  if (parentIds.has(task.id)) {return null;}
-  if (ignored.includes(task.id) && taskPlacements.length === 0) {return TASK_STATUS_IGNORED;}
-  if (taskPlacements.length > 0) {return TASK_STATUS_SCHEDULED;}
-  return TASK_STATUS_UNSCHEDULED;
 }
 
 function getScheduledOccurrenceCount(taskPlacements) {

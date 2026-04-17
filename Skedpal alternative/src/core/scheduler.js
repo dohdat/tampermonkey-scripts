@@ -37,6 +37,7 @@ import {
   buildCompletedOccurrenceStore,
   isOccurrenceCompleted
 } from "./scheduler/completion-utils.js";
+import { isTaskInactive } from "./task-state.js";
 
 export { getUpcomingOccurrences };
 
@@ -215,12 +216,12 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
   const immediatelyUnscheduled = new Set();
   const parentIds = new Set(
     tasks
-      .filter((task) => task.subtaskParentId && !task.completed)
+      .filter((task) => task.subtaskParentId && !isTaskInactive(task))
       .map((task) => task.subtaskParentId)
   );
   const candidates = [];
   tasks
-    .filter((task) => !task.completed)
+    .filter((task) => !isTaskInactive(task))
     .forEach((task) => {
       if (pinnedTaskIds.has(task.id)) {return;}
       if (parentIds.has(task.id)) {

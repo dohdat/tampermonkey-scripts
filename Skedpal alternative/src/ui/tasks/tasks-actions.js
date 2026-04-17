@@ -9,8 +9,6 @@ import {
   DEFAULT_TASK_REPEAT,
   TASK_DURATION_STEP_MIN,
   TASK_REPEAT_NONE,
-  TASK_STATUS_IGNORED,
-  TASK_STATUS_SCHEDULED,
   TASK_STATUS_UNSCHEDULED,
   domRefs
 } from "../constants.js";
@@ -28,6 +26,7 @@ import {
   resolveRepeatAnchor
 } from "../utils.js";
 import { parseMinutesInputValue } from "../duration-utils.js";
+import { getScheduleSummaryCounts } from "./schedule-summary.js";
 import {
   formatLocalDateInputValue,
   parseTitleDates,
@@ -513,14 +512,7 @@ export async function handleTaskSubmit(event) {
 }
 
 export async function updateScheduleSummary(tasks = state.tasksCache) {
-  const taskList = Array.isArray(tasks) ? tasks : [];
-  const scheduled = taskList.filter((t) => t.scheduleStatus === TASK_STATUS_SCHEDULED).length;
-  const unscheduled = taskList.filter((t) => t.scheduleStatus === TASK_STATUS_UNSCHEDULED).length;
-  const ignored = taskList.filter((t) => t.scheduleStatus === TASK_STATUS_IGNORED).length;
-  const lastRun = taskList.reduce((latest, t) => {
-    if (!t.lastScheduledRun) {return latest;}
-    return latest ? Math.max(latest, new Date(t.lastScheduledRun)) : new Date(t.lastScheduledRun);
-  }, null);
+  const { scheduled, unscheduled, ignored, lastRun } = getScheduleSummaryCounts(tasks);
   scheduleSummary.innerHTML = `
     <div class="flex flex-wrap gap-2 text-sm">
       <span class="rounded-lg bg-lime-400/10 px-3 py-1 text-lime-300">Scheduled: ${scheduled}</span>

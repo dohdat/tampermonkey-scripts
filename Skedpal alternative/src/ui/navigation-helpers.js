@@ -18,6 +18,20 @@ export function shouldReplayViewAnimation(currentView, nextView, targetWasVisibl
   );
 }
 
+export function shouldHideCalendarDuringViewSwitch(
+  currentView,
+  nextView,
+  showCalendarSplit,
+  wasCalendarVisible
+) {
+  return Boolean(
+    currentView === "tasks" &&
+    nextView === "calendar" &&
+    !showCalendarSplit &&
+    wasCalendarVisible
+  );
+}
+
 export function resolveCalendarAnchorDate(
   calendarAnchorDate,
   resolvedTarget,

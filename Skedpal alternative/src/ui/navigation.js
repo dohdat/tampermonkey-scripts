@@ -25,6 +25,7 @@ import {
   resolveCalendarAnchorDate,
   resolveZoomHistoryMode,
   shouldDockCalendarSidebarToggle,
+  shouldHideCalendarDuringViewSwitch,
   shouldReplayViewAnimation,
   shouldResetScroll
 } from "./navigation-helpers.js";
@@ -213,6 +214,7 @@ export function switchView(target, options = {}) {
   const isCalendarSplit = shouldShowCalendarSplit(resolvedTarget);
   const currentView = getActiveViewId(views);
   const previousVisibility = buildViewVisibilityMap(views);
+  const calendarView = views.find((view) => view.id === "calendar") || null;
   const nextCalendarAnchor = resolveCalendarAnchorDate(
     calendarAnchorDate,
     resolvedTarget,
@@ -221,6 +223,16 @@ export function switchView(target, options = {}) {
   );
   maybeClearZoomFilterForView(resolvedTarget);
   syncCalendarViewModeForTarget(resolvedTarget, isCalendarSplit);
+  if (
+    shouldHideCalendarDuringViewSwitch(
+      currentView,
+      resolvedTarget,
+      isCalendarSplit,
+      previousVisibility.get("calendar")
+    )
+  ) {
+    setHidden(calendarView, true);
+  }
   updateSplitControls(resolvedTarget, isCalendarSplit);
   updateSplitToggleLabel();
   maybeUpdateViewUrl(updateUrl, currentView, resolvedTarget, historyMode);

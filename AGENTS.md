@@ -52,9 +52,13 @@ function setupResizeListener() {
 - Images/assets live in `icons/`; vendorized libraries belong in `vendor/` and should be versioned.
 
 ## Chrome Debug
-- If asked to open a page with Chrome remote debugging, run `C:\Users\datd\tools\chrome-debug.cmd "<url>"`.
-- The launcher starts Chrome with `--remote-debugging-port=9222` and opens the requested URL in an isolated profile.
+- For ordinary web pages, you can use `C:\Users\datd\tools\chrome-debug.cmd "<url>"`.
+- For this unpacked extension, do not rely on the isolated-profile launcher. Launch the real Chrome profile with remote debugging so the installed unpacked extension and its data are available.
+- Close existing Chrome first, then launch:
+  `& 'C:\Program Files\Google\Chrome\Application\chrome.exe' --remote-debugging-port=9222 --user-data-dir='C:\Users\datd\AppData\Local\Google\Chrome\USERDA~1' --profile-directory=Default "<url>"`
+- Use the short path `C:\Users\datd\AppData\Local\Google\Chrome\USERDA~1` for `--user-data-dir`; passing `User Data` through PowerShell/Start-Process can get split incorrectly and open the wrong profile.
 - Check available DevTools targets at `http://127.0.0.1:9222/json/list`.
+- If debugging the extension directly, open URLs like `chrome-extension://fiejanjcaefafbnpnhiokapionaglcgl/pages/index.html?view=tasks`.
 
 ## Quick Review Checklist
 - Metadata/version updated for user scripts; manifest and permissions remain minimal.

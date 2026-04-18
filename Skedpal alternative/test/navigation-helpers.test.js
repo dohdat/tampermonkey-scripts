@@ -7,6 +7,7 @@ const {
   resolveCalendarAnchorDate,
   resolveZoomHistoryMode,
   shouldDockCalendarSidebarToggle,
+  shouldHideCalendarDuringViewSwitch,
   shouldReplayViewAnimation,
   shouldResetScroll
 } = await import("../src/ui/navigation-helpers.js");
@@ -43,6 +44,25 @@ describe("navigation helpers", () => {
     assert.strictEqual(shouldReplayViewAnimation("calendar", "tasks", false, true), false);
     assert.strictEqual(shouldReplayViewAnimation("tasks", "tasks", true, true), false);
     assert.strictEqual(shouldReplayViewAnimation("tasks", "calendar", true, false), false);
+  });
+
+  it("hides the calendar while switching from split tasks to standalone calendar", () => {
+    assert.strictEqual(
+      shouldHideCalendarDuringViewSwitch("tasks", "calendar", false, true),
+      true
+    );
+    assert.strictEqual(
+      shouldHideCalendarDuringViewSwitch("tasks", "calendar", true, true),
+      false
+    );
+    assert.strictEqual(
+      shouldHideCalendarDuringViewSwitch("calendar", "calendar", false, true),
+      false
+    );
+    assert.strictEqual(
+      shouldHideCalendarDuringViewSwitch("tasks", "calendar", false, false),
+      false
+    );
   });
 
   it("resolves anchor dates for split calendar navigation", () => {

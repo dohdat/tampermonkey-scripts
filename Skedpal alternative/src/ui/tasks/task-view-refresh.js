@@ -7,6 +7,14 @@ import { renderTaskReminderBadge } from "./task-reminders.js";
 import { renderTasks } from "./tasks-render.js";
 import { refreshTodayView, renderTodayView } from "./today-view.js";
 
+export function isTasksViewActive() {
+  return domRefs.appShell?.dataset?.activeView === "tasks";
+}
+
+export function isTodayViewActive() {
+  return Boolean(domRefs.todayList && domRefs.appShell?.dataset?.activeView === "today");
+}
+
 export function shouldRefreshVisibleCalendar() {
   return (
     domRefs.tasksCalendarSplitWrap?.dataset?.split === "true" ||
@@ -15,18 +23,24 @@ export function shouldRefreshVisibleCalendar() {
 }
 
 export function renderTimeMapsAndTasks(timeMaps) {
-  renderTasks(state.tasksCache, timeMaps);
-  renderBreadcrumb();
+  const isTasksActive = isTasksViewActive();
+  if (isTasksActive) {
+    renderTasks(state.tasksCache, timeMaps);
+    renderBreadcrumb();
+    state.tasksViewNeedsRender = false;
+  } else {
+    state.tasksViewNeedsRender = true;
+  }
   const todayOptions = {
     collapsedTasks: state.collapsedTasks,
     expandedTaskDetails: state.expandedTaskDetails
   };
-  const isTodayActive = domRefs.appShell?.dataset?.activeView === "today";
+  const isTodayActive = isTodayViewActive();
   if (isTodayActive) {
     refreshTodayView(state.tasksCache, timeMaps, todayOptions).catch((error) => {
       console.warn("Failed to refresh today view external events.", error);
     });
-  } else {
+  } else if (domRefs.todayList && isTasksActive) {
     renderTodayView(state.tasksCache, timeMaps, todayOptions);
   }
   if (shouldRefreshVisibleCalendar()) {

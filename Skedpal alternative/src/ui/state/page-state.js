@@ -45,6 +45,7 @@ export const state = {
   sortableInstances: [],
   taskShortcutCleanup: null,
   tasksCalendarSplit: true,
+  tasksViewNeedsRender: false,
   calendarViewMode: CALENDAR_DEFAULT_VIEW_MODE,
   calendarViewAnimationTimeout: null,
   calendarAnchorDate: new Date(),

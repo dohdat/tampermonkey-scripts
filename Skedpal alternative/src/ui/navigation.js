@@ -146,6 +146,15 @@ function maybeResetScroll(previousView, nextView) {
   window.scrollTo({ top: 0, left: 0, behavior: "auto" });
 }
 
+function maybeRenderTasksViewOnEntry(resolvedTarget) {
+  if (resolvedTarget !== "tasks") {return;}
+  if (!state.tasksViewNeedsRender) {return;}
+  if (!domRefs.taskList) {return;}
+  renderTasks(state.tasksCache, state.tasksTimeMapsCache);
+  renderBreadcrumb();
+  state.tasksViewNeedsRender = false;
+}
+
 function applyCalendarView(resolvedTarget, showCalendarSplit, calendarAnchorDate, focusCalendar) {
   if (!showCalendarSplit && resolvedTarget !== "calendar") {return;}
   if (calendarAnchorDate) {
@@ -238,6 +247,7 @@ export function switchView(target, options = {}) {
   maybeUpdateViewUrl(updateUrl, currentView, resolvedTarget, historyMode);
   applyCalendarView(resolvedTarget, isCalendarSplit, nextCalendarAnchor, focusCalendar);
   applyViewVisibility(views, resolvedTarget, isCalendarSplit);
+  maybeRenderTasksViewOnEntry(resolvedTarget);
   const targetView = views.find((view) => view.id === resolvedTarget) || null;
   if (
     shouldReplayViewAnimation(

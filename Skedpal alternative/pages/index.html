@@ -30,15 +30,3748 @@
         aria-label="Toggle calendar split view"
         type="button"
       >
-        🗓️
+        &#x1F5D3;&#xFE0F;
       </button>
     </div>
-    <div id="app-shell-root"></div>
-    <div id="modals-root"></div>
+<div class="app-shell min-h-screen bg-[radial-gradient(circle_at_16%_10%,rgba(var(--color-white-rgb),0.03),transparent_26%),radial-gradient(circle_at_82%_0%,rgba(var(--color-red-400-rgb),0.05),transparent_32%),linear-gradient(180deg,var(--color-slate-900)_0%,var(--color-slate-950)_100%)]" data-test-skedpal="app-shell">
+  <aside class="sidebar" aria-label="Primary navigation" id="sidebar" data-test-skedpal="sidebar">
+    <div class="relative flex items-center justify-between gap-3" data-test-skedpal="sidebar-brand-row">
+      <div class="sidebar-brand" data-test-skedpal="sidebar-brand">
+        <span class="sidebar-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="26" height="26" fill="none">
+            <defs>
+              <linearGradient id="sidebar-swoosh" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" style="stop-color: var(--color-red-400);" />
+                <stop offset="100%" style="stop-color: var(--color-orange-400);" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M10 26c6-6.5 13.2-9.8 21.5-9.8 8.3 0 16 3.4 22.5 9.8-6 6.5-13.5 9.8-22.5 9.8C23.5 35.8 16 32.5 10 26Z"
+              fill="url(#sidebar-swoosh)"
+              opacity="0.85"
+            />
+            <path
+              d="M17 38c5-4.8 10.7-7.3 17.5-7.3S47 33.2 53 38c-5.2 5.1-11.8 7.7-18.5 7.7S22.3 43.1 17 38Z"
+              fill="url(#sidebar-swoosh)"
+              opacity="0.7"
+            />
+          </svg>
+        </span>
+        <div>
+          <p class="text-xs text-slate-400">SkedPal</p>
+          <p class="text-sm font-semibold text-slate-100">Dashboard</p>
+        </div>
+      </div>
+      <button
+        id="notification-toggle"
+        type="button"
+        class="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-transparent bg-transparent text-slate-300 transition hover:border-lime-400/70 hover:bg-lime-400/10 hover:text-lime-200"
+        aria-label="Notifications"
+        aria-pressed="false"
+        title="Notifications"
+        data-test-skedpal="notification-toggle"
+      >
+        <svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" data-test-skedpal="notification-toggle-icon">
+          <path d="M6.2 8.4a3.8 3.8 0 1 1 7.6 0v2.2c0 .8.2 1.5.7 2.1l.8 1.1H4.7l.8-1.1c.5-.6.7-1.3.7-2.1V8.4Z" stroke-linejoin="round"></path>
+          <path d="M8.3 15.2a1.7 1.7 0 0 0 3.4 0" stroke-linecap="round"></path>
+        </svg>
+        <span
+          id="notification-toggle-badge"
+          class="absolute -right-1 -top-1 hidden h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[color:var(--color-red-600)] px-1 text-[10px] font-semibold leading-none text-white"
+          data-test-skedpal="notification-toggle-badge"
+          aria-hidden="true"
+        ></span>
+        <span class="sr-only" data-test-skedpal="notification-toggle-label">Notifications</span>
+      </button>
+      <div
+        id="notification-center-panel"
+        class="notification-center hidden"
+        role="dialog"
+        aria-label="Notification center"
+        aria-hidden="true"
+        data-test-skedpal="notification-center-panel"
+      >
+        <div class="notification-center__tabs" data-test-skedpal="notification-center-tabs">
+          <button
+            id="notification-center-tab-notifications"
+            type="button"
+            class="notification-center__tab"
+            data-notification-center-tab="notifications"
+            title="Show notifications"
+            aria-label="Show notifications"
+            data-test-skedpal="notification-center-tab-notifications"
+          >
+            Notifications
+          </button>
+          <button
+            id="notification-center-tab-activities"
+            type="button"
+            class="notification-center__tab"
+            data-notification-center-tab="activities"
+            title="Show activities"
+            aria-label="Show activities"
+            data-test-skedpal="notification-center-tab-activities"
+          >
+            Activities
+          </button>
+        </div>
+        <div
+          id="notification-center-content"
+          class="notification-center__content"
+          data-test-skedpal="notification-center-content"
+        ></div>
+      </div>
+    </div>
+    <div class="sidebar-nav" role="navigation" aria-label="Main">
+      <button
+        id="global-search-trigger"
+        class="nav-btn sidebar-link sidebar-search-trigger"
+        type="button"
+        data-test-skedpal="global-search-trigger"
+        aria-haspopup="dialog"
+        aria-controls="global-search-modal"
+        aria-expanded="false"
+        aria-label="Open search"
+      >
+        <span class="sidebar-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <circle cx="8.5" cy="8.5" r="4.75"></circle>
+            <path d="m12 12 4 4"></path>
+          </svg>
+        </span>
+        <span class="flex min-w-0 flex-1 items-center justify-between gap-2" data-test-skedpal="global-search-trigger-content">
+          <span class="sidebar-label" data-test-skedpal="global-search-trigger-label">Search</span>
+          <span
+            class="inline-flex items-center rounded-md border border-slate-700 bg-slate-900/80 px-1 py-0.5 text-[10px] font-semibold uppercase text-slate-400"
+            data-test-skedpal="global-search-trigger-shortcut"
+            aria-hidden="true"
+          >Ctrl K</span>
+        </span>
+      </button>
+      <button
+        class="nav-btn sidebar-link"
+        data-view="tasks"
+        type="button"
+        aria-current="page"
+        data-test-skedpal="nav-tasks-button"
+      >
+        <span class="sidebar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M5 6h14M5 12h14M5 18h14" stroke-linecap="round" />
+            <circle cx="7" cy="6" r="1.25" fill="currentColor" />
+            <circle cx="7" cy="12" r="1.25" fill="currentColor" />
+            <circle cx="7" cy="18" r="1.25" fill="currentColor" />
+          </svg>
+        </span>
+        <span class="relative inline-flex items-start pr-3" data-test-skedpal="nav-tasks-wrap">
+          <span class="sidebar-label" data-test-skedpal="nav-tasks">Tasks</span>
+          <span
+            class="absolute -top-2 left-full hidden min-w-[18px] -translate-x-1/2 items-center justify-center rounded-full bg-[color:var(--color-orange-500)] px-1 text-[10px] font-semibold text-white"
+            data-test-skedpal="nav-tasks-reminder-badge"
+          >
+          !
+          </span>
+        </span>
+      </button>
+      <div class="sidebar-favorites">
+        <ul
+          id="sidebar-favorites"
+          class="sidebar-fav-list"
+          aria-label="Favorite sections and subsections"
+          data-test-skedpal="sidebar-favorites"
+        ></ul>
+      </div>
+      <button class="nav-btn sidebar-link" data-view="calendar" type="button">
+        <span class="sidebar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
+            <rect x="4" y="5" width="16" height="15" rx="2" ry="2" />
+            <path d="M8 3v4M16 3v4M4 10h16" stroke-linecap="round" />
+            <rect x="7" y="12.5" width="3" height="3" rx="0.6" />
+            <rect x="12.5" y="12.5" width="3" height="3" rx="0.6" />
+          </svg>
+        </span>
+        <span class="sidebar-label" data-test-skedpal="nav-calendar">Calendar</span>
+      </button>
+      <button class="nav-btn sidebar-link relative" data-view="report" type="button">
+        <span class="sidebar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M4 20V6m5 14V4m5 16V9m5 11V7" stroke-linecap="round" />
+          </svg>
+        </span>
+        <span class="relative inline-flex items-start pr-3" data-test-skedpal="nav-report-wrap">
+          <span class="sidebar-label" data-test-skedpal="nav-report">Report</span>
+          <span
+            class="absolute -top-2 left-full hidden flex h-[18px] min-w-[18px] -translate-x-1/2 items-center justify-center rounded-full bg-[color:var(--color-orange-500)] px-1 text-[10px] font-semibold text-white"
+            data-test-skedpal="nav-report-badge"
+          ></span>
+        </span>
+      </button>
+      <button class="nav-btn sidebar-link" data-view="settings" type="button">
+        <span class="sidebar-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M8.5 2.5h3l.5 2.2a5.5 5.5 0 0 1 1.8 1.1l2.1-.8 1.5 2.6-1.6 1.4c.1.35.2.73.2 1.1s-.07.75-.2 1.1l1.6 1.4-1.5 2.6-2.1-.8a5.5 5.5 0 0 1-1.8 1.1l-.5 2.2h-3l-.5-2.2a5.5 5.5 0 0 1-1.8-1.1l-2.1.8-1.5-2.6 1.6-1.4a5 5 0 0 1-.2-1.1c0-.37.07-.75.2-1.1L2.6 7.6l1.5-2.6 2.1.8a5.5 5.5 0 0 1 1.8-1.1Z" stroke-linejoin="round"></path>
+            <circle cx="10" cy="10" r="2.2"></circle>
+          </svg>
+        </span>
+        <span class="sidebar-label" data-test-skedpal="nav-settings">Settings</span>
+      </button>
+    </div>
+  </aside>
+  <div
+    class="sidebar-backdrop"
+    id="sidebar-backdrop"
+    data-test-skedpal="sidebar-backdrop"
+    role="button"
+    tabindex="0"
+    aria-label="Close sidebar"
+  ></div>
+  <div
+    id="global-search-modal"
+    class="task-modal hidden"
+    data-test-skedpal="global-search-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-hidden="true"
+    aria-labelledby="global-search-title"
+  >
+    <div
+      class="global-search-panel w-full max-w-2xl overflow-hidden rounded-2xl backdrop-blur"
+      data-test-skedpal="global-search-panel"
+    >
+      <div class="global-search-header flex items-center gap-3 px-4 py-3" data-test-skedpal="global-search-header">
+        <span class="global-search-header-icon inline-flex h-9 w-9 items-center justify-center rounded-xl" aria-hidden="true" data-test-skedpal="global-search-header-icon">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <circle cx="8.5" cy="8.5" r="4.75"></circle>
+            <path d="m12 12 4 4"></path>
+          </svg>
+        </span>
+        <div class="min-w-0 flex-1" data-test-skedpal="global-search-input-wrap">
+          <label class="sr-only" for="global-search-input" id="global-search-title" data-test-skedpal="global-search-title">
+            Search everything
+          </label>
+          <input
+            id="global-search-input"
+            type="text"
+            class="global-search-input w-full border-0 bg-transparent px-0 py-0 text-base focus:outline-none"
+            placeholder="Search or type a command..."
+            autocomplete="off"
+            data-test-skedpal="global-search-input"
+          />
+        </div>
+        <div
+          class="global-search-shortcut inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
+          data-test-skedpal="global-search-modal-shortcut"
+          aria-hidden="true"
+        >
+          <span>Ctrl</span>
+          <span>K</span>
+        </div>
+      </div>
+      <div
+        id="global-search-results"
+        class="global-search-results max-h-[min(68vh,36rem)] overflow-y-auto px-2 py-2"
+        data-test-skedpal="global-search-results"
+      ></div>
+    </div>
+  </div>
+  <div class="app-main flex-1 pb-10" data-test-skedpal="app-main">
+    <header class="mx-auto w-full max-w-6xl px-6 pt-6 pb-3 space-y-2" data-test-skedpal="app-header">
+      <div class="flex flex-wrap items-center gap-3" data-test-skedpal="app-header-main">
+        <div data-test-skedpal="app-header-sidebar-toggle-slot">
+          <button
+            id="sidebar-toggle"
+            type="button"
+            class="sidebar-toggle"
+            aria-expanded="false"
+            aria-controls="sidebar"
+            aria-label="Expand sidebar"
+            data-test-skedpal="sidebar-toggle"
+          >
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" data-test-skedpal="sidebar-toggle-icon">
+              <path d="M4 6h12M4 10h12M4 14h12" stroke-linecap="round"></path>
+            </svg>
+            <span class="sr-only" data-test-skedpal="sidebar-toggle-label">Toggle sidebar</span>
+          </button>
+        </div>
+        <div id="nav-breadcrumb" class="flex items-center gap-2 text-xs text-slate-300" data-test-skedpal="nav-breadcrumb"></div>
+      </div>
+    </header>
+    <main class="mx-auto w-full max-w-6xl px-6 space-y-4 pb-8" data-test-skedpal="app-main-content">
+      <div
+        id="notification-banner"
+        class="notification-banner hidden"
+        role="status"
+        aria-live="polite"
+        data-test-skedpal="notification-banner"
+      >
+        <span
+          id="notification-message"
+          class="notification-banner__message"
+          data-test-skedpal="notification-message"
+        ></span>
+        <button
+          id="notification-zoom"
+          type="button"
+          class="notification-banner__zoom hidden"
+          data-test-skedpal="notification-zoom"
+        >
+          Zoom to task
+        </button>
+        <button
+          id="notification-undo"
+          type="button"
+          class="notification-banner__undo"
+          data-test-skedpal="notification-undo"
+        >
+          Undo
+        </button>
+        <button
+          id="notification-close"
+          type="button"
+          class="modal-close-btn modal-close-btn--sm"
+          aria-label="Close notification"
+          data-test-skedpal="notification-close"
+        >
+          <svg
+            class="modal-close-icon modal-close-icon--sm"
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            data-test-skedpal="notification-close-icon"
+          >
+            <path
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M6 18 17.94 6M18 18 6.06 6"
+            ></path>
+          </svg>
+          <span class="sr-only" data-test-skedpal="notification-close-label">Close notification</span>
+        </button>
+      </div>
+      <div
+        class="tasks-calendar-split space-y-4"
+        data-split="false"
+        data-test-skedpal="tasks-calendar-split"
+        id="tasks-calendar-split"
+      >
+      <section id="tasks" class="view space-y-3 min-w-0 tasks-layout-tight" data-test-skedpal="tasks-view">
+        <div
+          class="pointer-events-none fixed inset-x-3 bottom-3 z-30 flex flex-col gap-2 md:left-1/2 md:right-auto md:w-[min(42rem,calc(100vw-2rem))] md:-translate-x-1/2"
+          data-test-skedpal="task-floating-panels"
+        >
+        <div
+          id="task-selection-banner"
+          class="hidden pointer-events-auto rounded-2xl border border-slate-800/80 bg-slate-950/95 px-2 py-2 opacity-0 translate-y-2 scale-[0.98] shadow-[0_24px_60px_rgba(15,23,42,0.45)] transition-[opacity,transform] duration-150 ease-out will-change-transform backdrop-blur"
+          role="toolbar"
+          aria-label="Selected task actions"
+          data-test-skedpal="task-selection-banner"
+        >
+          <div class="flex flex-wrap items-center gap-1" data-test-skedpal="task-selection-header">
+            <button
+              id="task-selection-clear"
+              type="button"
+              class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-transparent text-slate-300 transition hover:bg-slate-800 hover:text-white"
+              aria-label="Clear selection"
+              data-test-skedpal="task-selection-clear"
+            >
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <path d="M5 5 15 15"></path>
+                <path d="M15 5 5 15"></path>
+              </svg>
+            </button>
+            <span
+              id="task-selection-count"
+              class="min-w-[5.5rem] px-2 text-sm font-semibold text-white"
+              role="status"
+              aria-live="polite"
+              data-test-skedpal="task-selection-count"
+            >
+              0 selected
+            </span>
+            <div class="ml-auto flex flex-wrap items-center gap-1" data-test-skedpal="task-selection-actions">
+              <button
+                id="task-selection-date"
+                type="button"
+                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                aria-haspopup="dialog"
+                aria-controls="task-bulk-edit-banner"
+                aria-expanded="false"
+                data-test-skedpal="task-selection-date"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="3" y="4" width="14" height="13" rx="2"></rect>
+                  <path d="M6.5 2.5v3M13.5 2.5v3M3 8h14"></path>
+                </svg>
+                <span data-test-skedpal="task-selection-date-label">Date</span>
+              </button>
+              <button
+                id="task-selection-priority"
+                type="button"
+                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                aria-haspopup="dialog"
+                aria-controls="task-bulk-edit-banner"
+                aria-expanded="false"
+                data-test-skedpal="task-selection-priority"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 3v14"></path>
+                  <path d="M6 4.5h7l-1.5 2.6L13 9.5H6Z"></path>
+                </svg>
+                <span data-test-skedpal="task-selection-priority-label">Priority</span>
+              </button>
+              <button
+                id="task-selection-duplicate"
+                type="button"
+                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                data-test-skedpal="task-selection-duplicate"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="6" y="6" width="10" height="10" rx="2"></rect>
+                  <rect x="2.5" y="2.5" width="10" height="10" rx="2"></rect>
+                </svg>
+                <span data-test-skedpal="task-selection-duplicate-label">Duplicate</span>
+              </button>
+              <button
+                id="task-selection-reminder"
+                type="button"
+                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                data-test-skedpal="task-selection-reminder"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M5.5 8.5a4.5 4.5 0 0 1 9 0v3.2l1.3 2.1a1 1 0 0 1-.85 1.5H5.05a1 1 0 0 1-.85-1.5l1.3-2.1V8.5Z"></path>
+                  <path d="M8 16.5a2 2 0 0 0 4 0" stroke-linecap="round"></path>
+                </svg>
+                <span data-test-skedpal="task-selection-reminder-label">Reminder</span>
+              </button>
+              <button
+                id="task-selection-complete"
+                type="button"
+                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                data-test-skedpal="task-selection-complete"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m4.5 10 3.2 3.2L15.5 5.8"></path>
+                </svg>
+                <span data-test-skedpal="task-selection-complete-label">Complete</span>
+              </button>
+              <button
+                id="task-selection-delete"
+                type="button"
+                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-red-500/10 hover:text-red-200"
+                data-test-skedpal="task-selection-delete"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6.5 6.5v7"></path>
+                  <path d="M10 6.5v7"></path>
+                  <path d="M13.5 6.5v7"></path>
+                  <path d="M4.5 5.5h11"></path>
+                  <path d="M7.5 3.5h5"></path>
+                  <path d="M5.5 5.5 6.2 15a1 1 0 0 0 1 .9h5.6a1 1 0 0 0 1-.9l.7-9.5"></path>
+                </svg>
+                <span data-test-skedpal="task-selection-delete-label">Delete</span>
+              </button>
+              <button
+                id="task-selection-more"
+                type="button"
+                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                aria-haspopup="dialog"
+                aria-controls="task-bulk-edit-banner"
+                aria-expanded="false"
+                data-test-skedpal="task-selection-more"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="currentColor">
+                  <circle cx="5" cy="10" r="1.5"></circle>
+                  <circle cx="10" cy="10" r="1.5"></circle>
+                  <circle cx="15" cy="10" r="1.5"></circle>
+                </svg>
+                <span data-test-skedpal="task-selection-more-label">More</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div
+          id="task-bulk-edit-banner"
+          class="hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-y-auto rounded-xl border-slate-800 bg-slate-950/90 px-3 py-2 opacity-0 translate-y-2 scale-[0.98] shadow-lg transition-[opacity,transform] duration-150 ease-out will-change-transform backdrop-blur"
+          role="dialog"
+          aria-label="Bulk edit selected tasks"
+          tabindex="-1"
+          data-test-skedpal="task-bulk-edit-banner"
+        >
+          <div class="flex flex-wrap items-center gap-2" data-test-skedpal="task-bulk-edit-header">
+            <span class="text-[10px] uppercase tracking-wide text-slate-500" data-test-skedpal="task-bulk-edit-eyebrow">
+              Bulk edit
+            </span>
+            <span
+              id="task-bulk-edit-count"
+              class="rounded-full border-slate-700 bg-slate-800/70 px-2 py-0.5 text-[11px] font-semibold text-slate-200"
+              role="status"
+              aria-live="polite"
+              data-test-skedpal="task-bulk-edit-count"
+            >
+              0 selected
+            </span>
+            <span class="text-[11px] text-slate-400" data-test-skedpal="task-bulk-edit-drag-note">
+              Drag disabled
+            </span>
+            <div class="ml-auto flex items-center gap-2" data-test-skedpal="task-bulk-edit-actions">
+              <button
+                id="task-bulk-edit-cancel"
+                type="button"
+                class="rounded-lg border-slate-700 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:border-orange-400"
+                data-test-skedpal="task-bulk-edit-cancel"
+              >
+                Cancel
+              </button>
+              <button
+                id="task-bulk-edit-apply"
+                type="button"
+                class="rounded-lg bg-lime-400 px-3 py-1 text-[11px] font-semibold text-slate-900 shadow hover:bg-lime-300"
+                data-test-skedpal="task-bulk-edit-apply"
+              >
+                Apply
+              </button>
+            </div>
+          </div>
+          <div class="mt-2 grid items-end gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6" data-test-skedpal="task-bulk-edit-fields">
+            <label class="field min-w-0" data-test-skedpal="task-bulk-edit-priority-field">
+              <span class="field-label text-[10px]">Priority</span>
+              <select
+                id="task-bulk-edit-priority"
+                class="field-input priority-select text-[11px] py-1"
+                data-test-skedpal="task-bulk-edit-priority-input"
+              >
+                <option value="">Keep</option>
+                <option value="5">Priority 1</option>
+                <option value="4">Priority 2</option>
+                <option value="3">Priority 3</option>
+                <option value="2">Priority 4</option>
+                <option value="1">Priority 5</option>
+              </select>
+            </label>
+            <label class="field min-w-0" data-test-skedpal="task-bulk-edit-deadline-field">
+              <span class="field-label text-[10px]">Deadline</span>
+              <div class="field-input-wrap" data-test-skedpal="task-bulk-edit-deadline-wrap">
+                <input
+                  id="task-bulk-edit-deadline"
+                  type="text"
+                  class="field-input field-input--clearable text-[11px] py-1"
+                  placeholder="Keep"
+                  data-date-picker="true"
+                  data-test-skedpal="task-bulk-edit-deadline-input"
+                />
+                <button
+                  type="button"
+                  class="modal-close-btn field-clear-btn hidden"
+                  aria-label="Clear bulk edit deadline"
+                  data-test-skedpal="task-bulk-edit-deadline-clear"
+                >
+                  <svg
+                    class="modal-close-icon"
+                    aria-hidden="true"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    data-test-skedpal="modal-close-icon"
+                  >
+                    <path
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M6 18 17.94 6M18 18 6.06 6"
+                    ></path>
+                  </svg>
+                  <span class="sr-only" data-test-skedpal="modal-close-label">Clear date</span>
+                </button>
+              </div>
+            </label>
+            <label class="field min-w-0" data-test-skedpal="task-bulk-edit-start-from-field">
+              <span class="field-label text-[10px]">Start</span>
+              <div class="field-input-wrap" data-test-skedpal="task-bulk-edit-start-from-wrap">
+                <input
+                  id="task-bulk-edit-start-from"
+                  type="text"
+                  class="field-input field-input--clearable text-[11px] py-1"
+                  placeholder="Keep"
+                  data-date-picker="true"
+                  data-test-skedpal="task-bulk-edit-start-from-input"
+                />
+                <button
+                  type="button"
+                  class="modal-close-btn field-clear-btn hidden"
+                  aria-label="Clear bulk edit start date"
+                  data-test-skedpal="task-bulk-edit-start-from-clear"
+                >
+                  <svg
+                    class="modal-close-icon"
+                    aria-hidden="true"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    data-test-skedpal="modal-close-icon"
+                  >
+                    <path
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M6 18 17.94 6M18 18 6.06 6"
+                    ></path>
+                  </svg>
+                  <span class="sr-only" data-test-skedpal="modal-close-label">Clear date</span>
+                </button>
+              </div>
+            </label>
+            <label class="field min-w-0" data-test-skedpal="task-bulk-edit-duration-field">
+              <span class="field-label text-[10px]">Duration</span>
+              <div class="field-input-wrap" data-test-skedpal="task-bulk-edit-duration-wrap">
+                <input
+                  id="task-bulk-edit-duration"
+                  type="text"
+                  inputmode="numeric"
+                  class="field-input field-input--stepped text-[11px] py-1"
+                  placeholder="Keep"
+                  data-test-skedpal="task-bulk-edit-duration-input"
+                />
+                <div class="field-stepper" data-test-skedpal="task-bulk-edit-duration-stepper">
+                  <button
+                    type="button"
+                    class="field-stepper-btn field-stepper-btn--up"
+                    aria-label="Increase duration"
+                    data-test-skedpal="task-bulk-edit-duration-increase"
+                  ></button>
+                  <button
+                    type="button"
+                    class="field-stepper-btn field-stepper-btn--down"
+                    aria-label="Decrease duration"
+                    data-test-skedpal="task-bulk-edit-duration-decrease"
+                  ></button>
+                </div>
+              </div>
+            </label>
+            <label class="field min-w-0" data-test-skedpal="task-bulk-edit-min-block-field">
+              <span class="field-label text-[10px]">Min block</span>
+              <div class="field-input-wrap" data-test-skedpal="task-bulk-edit-min-block-wrap">
+                <input
+                  id="task-bulk-edit-min-block"
+                  type="text"
+                  inputmode="numeric"
+                  class="field-input field-input--stepped text-[11px] py-1"
+                  placeholder="Keep"
+                  data-test-skedpal="task-bulk-edit-min-block-input"
+                />
+                <div class="field-stepper" data-test-skedpal="task-bulk-edit-min-block-stepper">
+                  <button
+                    type="button"
+                    class="field-stepper-btn field-stepper-btn--up"
+                    aria-label="Increase min block"
+                    data-test-skedpal="task-bulk-edit-min-block-increase"
+                  ></button>
+                  <button
+                    type="button"
+                    class="field-stepper-btn field-stepper-btn--down"
+                    aria-label="Decrease min block"
+                    data-test-skedpal="task-bulk-edit-min-block-decrease"
+                  ></button>
+                </div>
+              </div>
+            </label>
+            <label class="field min-w-0" data-test-skedpal="task-bulk-edit-timemap-mode-field">
+              <span class="field-label text-[10px]">TimeMaps</span>
+              <select
+                id="task-bulk-edit-timemap-mode"
+                class="field-input text-[11px] py-1"
+                data-test-skedpal="task-bulk-edit-timemap-mode"
+              >
+                <option value="keep">Keep</option>
+                <option value="replace">Replace</option>
+              </select>
+            </label>
+            <label class="field min-w-0" data-test-skedpal="task-bulk-edit-move-to-field">
+              <span class="field-label text-[10px]">Move to</span>
+              <select
+                id="task-bulk-edit-move-to"
+                class="field-input text-[11px] py-1"
+                data-test-skedpal="task-bulk-edit-move-to-input"
+              >
+                <option value="">Keep</option>
+              </select>
+            </label>
+          </div>
+          <div class="mt-2" data-test-skedpal="task-bulk-edit-timemap-wrap">
+            <div
+              id="task-bulk-edit-timemap-options"
+              class="timemap-pills timemap-pills--compact"
+              data-test-skedpal="task-bulk-edit-timemap-options"
+            ></div>
+          </div>
+        </div>
+        </div>
+        <div
+          id="task-list"
+          class="grid gap-3"
+          tabindex="-1"
+          aria-label="Task list"
+          data-test-skedpal="task-list"
+        ></div>
+      </section>
+
+      <section id="calendar" class="view hidden space-y-3 min-w-0" data-test-skedpal="calendar-view">
+        <div class="rounded-2xl border-slate-800 bg-slate-900/70 p-4 shadow-lg space-y-4" data-test-skedpal="calendar-shell">
+          <div class="calendar-toolbar flex flex-col gap-3 md:flex-row md:items-center md:justify-between" data-test-skedpal="calendar-toolbar">
+            <div class="calendar-toolbar-primary flex flex-wrap items-center gap-3">
+              <div data-test-skedpal="calendar-sidebar-toggle-slot"></div>
+              <button
+                id="calendar-today"
+                type="button"
+                class="rounded-full border-slate-700 px-5 py-2 text-sm font-semibold text-slate-200 hover:border-lime-400"
+                data-test-skedpal="calendar-today"
+              >
+                Today
+              </button>
+              <div class="flex items-center gap-1" data-test-skedpal="calendar-nav">
+                <button
+                  id="calendar-prev"
+                  type="button"
+                  class="rounded-full border-slate-700 px-3 py-2 text-lg leading-none font-semibold text-slate-200 hover:border-lime-400"
+                  data-test-skedpal="calendar-prev"
+                  aria-label="Previous period"
+                >
+                  ‹
+                </button>
+                <button
+                  id="calendar-next"
+                  type="button"
+                  class="rounded-full border-slate-700 px-3 py-2 text-lg leading-none font-semibold text-slate-200 hover:border-lime-400"
+                  data-test-skedpal="calendar-next"
+                  aria-label="Next period"
+                >
+                  ›
+                </button>
+              </div>
+              <h3 id="calendar-title" class="text-base font-semibold" data-test-skedpal="calendar-title"></h3>
+            </div>
+            <div class="flex items-center justify-end gap-2">
+              <div
+                class="calendar-view-day-only inline-flex rounded-xl border-slate-800 bg-slate-950/80 p-1 text-xs"
+                data-test-skedpal="calendar-view-day-only"
+              >
+                <button
+                  id="calendar-view-day"
+                  type="button"
+                  class="calendar-view-btn"
+                  data-test-skedpal="calendar-view-day"
+                >
+                  Day
+                </button>
+                <button
+                  id="calendar-view-three"
+                  type="button"
+                  class="calendar-view-btn"
+                  data-test-skedpal="calendar-view-three"
+                >
+                  3 Days
+                </button>
+                <button
+                  id="calendar-view-week"
+                  type="button"
+                  class="calendar-view-btn"
+                  data-test-skedpal="calendar-view-week"
+                >
+                  Week
+                </button>
+              </div>
+              <div data-test-skedpal="calendar-split-toggle-slot"></div>
+            </div>
+          </div>
+          <div id="calendar-grid" class="calendar-grid" data-test-skedpal="calendar-grid"></div>
+        </div>
+      </section>
+      </div>
+
+      <section id="report" class="view hidden space-y-3">
+        <div class="rounded-2xl border-slate-800 bg-slate-900/70 p-4 shadow-lg space-y-3" data-test-skedpal="report-shell">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-semibold" data-test-skedpal="report-title">Report</h3>
+                <p class="text-xs text-slate-400" data-test-skedpal="report-subtitle">
+                  Tasks with missed repeats or missing schedules, ranked by missed runs.
+                </p>
+            </div>
+          </div>
+          <div id="report-list" class="grid gap-3" data-test-skedpal="report-list"></div>
+          <input
+            id="report-delay-date"
+            type="text"
+            class="sr-only"
+            data-date-picker="true"
+            data-test-skedpal="report-delay-input"
+          />
+        </div>
+      </section>
+
+      <section id="settings" class="view hidden space-y-3" data-test-skedpal="settings-view">
+        <div class="grid gap-3 md:grid-cols-[180px_1fr] md:items-start" data-test-skedpal="settings-section-layout">
+          <div
+            class="rounded-2xl border-slate-800 bg-slate-900/50 p-2 shadow-lg"
+            data-test-skedpal="settings-section-sidebar"
+          >
+            <div class="grid gap-2" data-test-skedpal="settings-section-nav">
+              <button
+                type="button"
+                class="w-full rounded-xl border-lime-400/60 bg-lime-400/10 px-3 py-2 text-left text-sm font-semibold text-lime-200"
+                data-test-skedpal="settings-section-button"
+                data-settings-section="sections"
+                aria-pressed="true"
+              >
+                Sections
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-xl border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
+                data-test-skedpal="settings-section-button"
+                data-settings-section="templates"
+                aria-pressed="false"
+              >
+                Templates
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-xl border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
+                data-test-skedpal="settings-section-button"
+                data-settings-section="colors"
+                aria-pressed="false"
+              >
+                Colors
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-xl border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
+                data-test-skedpal="settings-section-button"
+                data-settings-section="timemaps"
+                aria-pressed="false"
+              >
+                TimeMaps
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-xl border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
+                data-test-skedpal="settings-section-button"
+                data-settings-section="calendar"
+                aria-pressed="false"
+              >
+                Calendar
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-xl border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
+                data-test-skedpal="settings-section-button"
+                data-settings-section="backup"
+                aria-pressed="false"
+              >
+                Backup
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-xl border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
+                data-test-skedpal="settings-section-button"
+                data-settings-section="reschedule"
+                aria-pressed="false"
+              >
+                Reschedule
+              </button>
+            </div>
+          </div>
+          <div class="rounded-2xl border-slate-800 bg-slate-900/70 shadow-lg" data-test-skedpal="settings-compact-card">
+            <div class="divide-y divide-slate-800/70" data-test-skedpal="settings-compact-rows">
+            <div class="group px-4 py-3" data-test-skedpal="settings-sections" data-settings-panel="sections">
+              <div class="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="settings-sections-grid">
+                <div data-test-skedpal="sections-title-block">
+                  <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="nav-sections">Sections</p>
+                  <p class="text-[11px] text-slate-400" data-test-skedpal="sections-subtitle">
+                    Group tasks into clean lanes.
+                  </p>
+                </div>
+                <div id="section-list" class="flex flex-wrap gap-2 text-[11px]" data-test-skedpal="section-list"></div>
+                  <button
+                    id="section-form-toggle"
+                    type="button"
+                    class="title-icon-btn title-icon-btn--add pointer-events-none shrink-0 opacity-0 transition group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
+                    data-test-skedpal="section-form-toggle"
+                    title="Add a new section"
+                    aria-label="Add a new section"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="section-form-toggle-icon">
+                      <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
+                    </svg>
+                  </button>
+              </div>
+              <div id="section-form-row" class="hidden mt-2 flex flex-col gap-2 md:flex-row md:items-center" data-test-skedpal="section-form-row">
+                <input
+                  id="section-new-name"
+                  placeholder="Add new section"
+                  class="w-full rounded-lg border-slate-800 bg-slate-950/80 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-lime-400 focus:outline-none"
+                  data-test-skedpal="section-new-name"
+                  aria-label="New section name"
+                />
+                <button
+                  id="section-add"
+                  type="button"
+                  class="title-icon-btn title-icon-btn--add shrink-0"
+                  data-test-skedpal="section-add"
+                  title="Add section"
+                  aria-label="Add section"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="section-add-icon">
+                    <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div id="settings-task-templates" class="hidden px-4 py-2.5" data-test-skedpal="settings-task-templates" data-settings-panel="templates">
+              <div class="grid gap-2 md:grid-cols-[160px_minmax(0,1fr)_auto] md:items-center" data-test-skedpal="task-templates-grid">
+                <div class="space-y-0.5" data-test-skedpal="task-templates-title-block">
+                  <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="task-templates-eyebrow">Task Templates</p>
+                  <h3 class="text-sm font-semibold" data-test-skedpal="task-templates-title">Reusable presets</h3>
+                </div>
+                <p class="max-w-xl text-xs leading-tight text-slate-400" data-test-skedpal="task-templates-subtitle">
+                  Save common task setups.
+                </p>
+                <div class="flex flex-wrap items-center gap-1.5" data-test-skedpal="task-templates-actions">
+                  <button
+                    id="task-template-new"
+                    type="button"
+                    class="title-icon-btn title-icon-btn--add"
+                    data-test-skedpal="task-template-new"
+                    title="New template"
+                    aria-label="New template"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="task-template-new-icon">
+                      <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
+                    </svg>
+                  </button>
+                  <button
+                    id="task-template-toggle"
+                    type="button"
+                    class="title-icon-btn"
+                    data-test-skedpal="task-template-toggle"
+                    aria-expanded="false"
+                    title="Expand templates"
+                    aria-label="Expand templates"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" data-test-skedpal="task-template-toggle-icon">
+                      <path d="m8 5 5 5-5 5" stroke-linecap="round" stroke-linejoin="round"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div id="task-template-list-wrap" class="mt-2" data-test-skedpal="task-template-list-wrap">
+                <div id="task-template-list" class="grid gap-2" data-test-skedpal="task-template-list"></div>
+              </div>
+            </div>
+
+            <div class="hidden px-4 py-3" data-test-skedpal="settings-task-background" data-settings-panel="colors">
+              <div class="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="task-background-grid">
+                <div data-test-skedpal="task-background-title-block">
+                  <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="task-background-eyebrow">Color Source</p>
+                  <h3 class="text-sm font-semibold" data-test-skedpal="task-background-title">Task & calendar</h3>
+                </div>
+                <p class="text-xs text-slate-400" data-test-skedpal="task-background-subtitle">Match cards to priority or TimeMaps.</p>
+                <label class="field min-w-[200px]" data-test-skedpal="task-background-label">
+                  <span class="sr-only" data-test-skedpal="task-background-label-text">Color source</span>
+                  <select
+                    id="task-background-mode"
+                    class="field-input text-sm"
+                    data-test-skedpal="task-background-select"
+                    title="Choose how task and calendar cards are colored"
+                    aria-label="Color source"
+                  >
+                    <option value="priority">Priority (default)</option>
+                    <option value="timemap">TimeMap</option>
+                    <option value="none">No background color</option>
+                  </select>
+                </label>
+              </div>
+              <div class="mt-3 grid gap-3 border-t border-slate-800/70 pt-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="animations-grid">
+                <div data-test-skedpal="animations-title-block">
+                  <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="animations-eyebrow">Motion</p>
+                  <h3 class="text-sm font-semibold" data-test-skedpal="animations-title">Animations</h3>
+                </div>
+                <p class="text-xs text-slate-400" data-test-skedpal="animations-subtitle">Turn interface animations and transitions on or off.</p>
+                <label class="flex items-center gap-2 text-xs text-slate-400" data-test-skedpal="animations-enabled-label">
+                  <span data-test-skedpal="animations-enabled-text">Enable animations</span>
+                  <input
+                    id="animations-enabled"
+                    type="checkbox"
+                    class="h-4 w-4 rounded border-slate-700 bg-slate-900 text-lime-400"
+                    data-test-skedpal="animations-enabled-checkbox"
+                    title="Enable interface animations"
+                    aria-label="Enable interface animations"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div class="hidden px-4 py-3" data-test-skedpal="settings-timemaps" data-settings-panel="timemaps">
+              <div class="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="timemaps-grid">
+                <div data-test-skedpal="timemaps-title-block">
+                  <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="nav-timemaps">Availability Maps</p>
+                  <h3 class="text-sm font-semibold" data-test-skedpal="timemaps-title">TimeMaps</h3>
+                </div>
+                <p class="text-xs text-slate-400" data-test-skedpal="timemaps-subtitle">Control when tasks can be scheduled.</p>
+                <div class="flex flex-wrap items-center gap-2" data-test-skedpal="timemap-actions">
+                  <button
+                    id="timemap-toggle"
+                    class="title-icon-btn title-icon-btn--add"
+                    type="button"
+                    data-test-skedpal="timemap-toggle"
+                    title="New TimeMap"
+                    aria-label="New TimeMap"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="timemap-toggle-icon">
+                      <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
+                    </svg>
+                  </button>
+                  <button
+                    id="timemap-section-toggle"
+                    class="title-icon-btn"
+                    type="button"
+                    data-test-skedpal="timemap-section-toggle"
+                    aria-expanded="false"
+                    title="Expand TimeMaps"
+                    aria-label="Expand TimeMaps"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" data-test-skedpal="timemap-section-toggle-icon">
+                      <path d="m8 5 5 5-5 5" stroke-linecap="round" stroke-linejoin="round"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div id="timemap-section-content" class="mt-3 space-y-3" data-test-skedpal="timemap-section-content">
+                <div
+                  id="timemap-modal"
+                  class="task-modal hidden"
+                  data-test-skedpal="timemap-modal"
+                  aria-hidden="true"
+                  aria-modal="true"
+                  aria-labelledby="timemap-modal-title"
+                >
+                  <div
+                    id="timemap-form-wrap"
+                    class="hidden task-modal__panel task-modal__panel--task max-h-[85vh] overflow-y-auto rounded-xl border-slate-800 bg-slate-900/95 p-4 shadow-lg"
+                    data-test-skedpal="timemap-form-wrap"
+                  >
+                    <div class="flex items-center justify-between gap-3" data-test-skedpal="timemap-form-header">
+                      <div data-test-skedpal="timemap-form-title-block">
+                        <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="timemap-form-eyebrow">New TimeMap</p>
+                        <h4 id="timemap-modal-title" class="text-base font-semibold" data-test-skedpal="timemap-form-title">Define available windows</h4>
+                      </div>
+                      <div class="flex items-center gap-2" data-test-skedpal="timemap-form-header-actions">
+                        <button
+                          class="modal-close-btn"
+                          type="button"
+                          data-timemap-modal-close
+                          data-test-skedpal="timemap-modal-close"
+                          title="Close TimeMap modal"
+                          aria-label="Close TimeMap modal"
+                        >
+                          <svg
+                            class="modal-close-icon"
+                            viewBox="0 0 20 20"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.6"
+                            stroke-linecap="round"
+                            data-test-skedpal="timemap-modal-close-icon"
+                          >
+                            <path d="M5 5l10 10M15 5L5 15"></path>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                    <form id="timemap-form" class="space-y-3" data-test-skedpal="timemap-form">
+                      <input id="timemap-id" type="hidden" data-test-skedpal="timemap-id" />
+                      <label class="field" data-test-skedpal="timemap-name-field">
+                        <span class="field-label" data-test-skedpal="timemap-name-label">Name</span>
+                        <input
+                          id="timemap-name"
+                          required
+                          placeholder="Morning focus"
+                          class="field-input"
+                          data-test-skedpal="timemap-name"
+                          title="TimeMap name"
+                          aria-label="TimeMap name"
+                        />
+                      </label>
+                      <div class="grid gap-3 md:grid-cols-[160px_1fr] md:items-center" data-test-skedpal="timemap-config-row">
+                        <div class="field" data-test-skedpal="timemap-color-field">
+                          <span class="field-label" data-test-skedpal="timemap-color-label">Color</span>
+                          <div class="flex items-center gap-3" data-test-skedpal="timemap-color-inline">
+                            <input
+                              id="timemap-color"
+                              type="hidden"
+                              value="#a3e635"
+                              data-test-skedpal="timemap-color"
+                            />
+                            <span
+                              id="timemap-color-swatch"
+                              class="h-10 w-16 rounded-lg border-slate-700 bg-slate-900"
+                              data-test-skedpal="timemap-color-swatch"
+                            ></span>
+                            <button
+                              id="timemap-color-auto-assign"
+                              type="button"
+                              class="text-xs font-semibold text-lime-300 hover:text-lime-200"
+                              data-test-skedpal="timemap-color-auto-assign"
+                              title="Auto-assign a color"
+                              aria-label="Auto-assign a color"
+                            >
+                              Auto-assign
+                            </button>
+                          </div>
+                        </div>
+                        <div class="flex items-end gap-2" data-test-skedpal="timemap-day-row">
+                          <div class="field w-full" data-test-skedpal="timemap-day-field">
+                            <span class="field-label" data-test-skedpal="timemap-day-label">Add day</span>
+                            <select
+                              id="timemap-day-select"
+                              class="field-input"
+                              data-test-skedpal="timemap-day-select"
+                              title="Choose a day to add"
+                              aria-label="Choose a day to add"
+                            >
+                              <option value="0">Sunday</option>
+                              <option value="1">Monday</option>
+                              <option value="2">Tuesday</option>
+                              <option value="3">Wednesday</option>
+                              <option value="4">Thursday</option>
+                              <option value="5">Friday</option>
+                              <option value="6">Saturday</option>
+                            </select>
+                          </div>
+                          <button
+                            type="button"
+                            class="rounded-lg border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 hover:border-lime-400"
+                            id="timemap-day-add"
+                            data-test-skedpal="timemap-day-add"
+                            title="Add the selected day"
+                            aria-label="Add day"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                      <div data-test-skedpal="timemap-day-rows-wrap">
+                        <span class="field-label block" data-test-skedpal="timemap-day-rows-label">Time ranges</span>
+                          <div
+                            id="timemap-timeline-header"
+                            class="timemap-timeline-header"
+                            data-test-skedpal="timemap-timeline-header"
+                          >
+                            <span
+                              class="timemap-timeline-header__day-spacer"
+                              data-test-skedpal="timemap-timeline-header-day-spacer"
+                            ></span>
+                            <div
+                              class="timemap-timeline-header__body"
+                              data-test-skedpal="timemap-timeline-header-body"
+                            >
+                              <div
+                                class="timemap-timeline-header__track"
+                                data-test-skedpal="timemap-timeline-header-track"
+                              ></div>
+                              <span
+                                class="timemap-timeline-header__remove-spacer"
+                                data-test-skedpal="timemap-timeline-header-remove-spacer"
+                              ></span>
+                            </div>
+                          </div>
+                        <div id="timemap-day-rows" class="grid gap-2" data-test-skedpal="timemap-day-rows"></div>
+                      </div>
+                      <div class="space-y-3" data-test-skedpal="timemap-form-actions">
+                        <label
+                          class="flex w-full items-center gap-3 rounded-xl border border-slate-800 bg-slate-800/70 px-4 py-3 text-sm font-semibold text-slate-200"
+                          data-test-skedpal="timemap-set-default-label"
+                        >
+                          <input
+                            id="timemap-set-default"
+                            type="checkbox"
+                            class="h-4 w-4 rounded border-slate-600 bg-black accent-lime-400"
+                            data-test-skedpal="timemap-set-default"
+                          />
+                          <span data-test-skedpal="timemap-set-default-text">Set as default for all new TimeMaps</span>
+                        </label>
+                        <div class="flex flex-wrap items-center justify-between gap-3" data-test-skedpal="timemap-form-actions-row">
+                          <button
+                            class="rounded-lg border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-lime-400"
+                            type="button"
+                            id="timemap-cancel"
+                            data-timemap-modal-close
+                            data-test-skedpal="timemap-cancel"
+                            title="Cancel TimeMap editing"
+                            aria-label="Cancel TimeMap editing"
+                          >
+                            Cancel
+                          </button>
+                          <div class="ml-auto flex flex-wrap items-center justify-end gap-2" data-test-skedpal="timemap-form-actions-right">
+                            <button
+                              id="timemap-reset"
+                              type="button"
+                              class="rounded-lg border-slate-700 px-4 py-2 text-sm font-semibold text-lime-300 hover:border-lime-400 hover:text-lime-200"
+                              data-test-skedpal="timemap-reset"
+                              title="Reset TimeMap fields"
+                              aria-label="Reset TimeMap fields"
+                            >
+                              Reset
+                            </button>
+                            <button
+                              class="rounded-lg bg-lime-400 px-4 py-2 text-sm font-semibold text-slate-900 shadow hover:bg-lime-300"
+                              type="submit"
+                              data-test-skedpal="timemap-save"
+                              title="Save TimeMap"
+                              aria-label="Save TimeMap"
+                            >
+                              Save TimeMap
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+                <div id="timemap-list" class="grid gap-2 md:grid-cols-2" data-test-skedpal="timemap-list"></div>
+              </div>
+            </div>
+
+            <div class="group hidden px-4 py-3" data-test-skedpal="settings-google-calendar" data-settings-panel="calendar">
+              <div class="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="google-calendar-grid">
+                <div class="flex w-full items-center gap-2" data-test-skedpal="google-calendar-title-row">
+                  <div data-test-skedpal="google-calendar-title-block">
+                    <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="google-calendar-eyebrow">Google Calendar</p>
+                    <h3 class="text-sm font-semibold" data-test-skedpal="google-calendar-title">Calendar sync</h3>
+                  </div>
+                </div>
+                <div class="text-xs text-slate-400" id="google-calendar-status" data-test-skedpal="google-calendar-status" role="status" aria-live="polite">
+                  Connect to load your calendars.
+                </div>
+                <div class="ml-auto flex flex-wrap items-center justify-end gap-2" data-test-skedpal="google-calendar-actions">
+                  <button
+                    id="google-calendar-connect"
+                    type="button"
+                    class="rounded-lg border-lime-400/60 px-3 py-1.5 text-[11px] font-semibold text-lime-300 hover:border-lime-400"
+                    data-test-skedpal="google-calendar-connect"
+                    title="Connect to Google Calendar"
+                    aria-label="Connect to Google Calendar"
+                  >
+                    Connect
+                  </button>
+                  <button
+                    id="google-calendar-refresh"
+                    type="button"
+                    class="rounded-lg border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-lime-400"
+                    data-test-skedpal="google-calendar-refresh"
+                    title="Refresh Google Calendar list"
+                    aria-label="Refresh Google Calendar list"
+                  >
+                    Refresh
+                  </button>
+                  <button
+                    id="google-calendar-disconnect"
+                    type="button"
+                    class="rounded-lg border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-orange-400"
+                    data-test-skedpal="google-calendar-disconnect"
+                    title="Disconnect Google Calendar"
+                    aria-label="Disconnect Google Calendar"
+                  >
+                    Disconnect
+                  </button>
+                  <button
+                    id="google-calendar-section-toggle"
+                    class="title-icon-btn pointer-events-none opacity-0 transition group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
+                    type="button"
+                    data-test-skedpal="google-calendar-section-toggle"
+                    aria-expanded="false"
+                    title="Expand Google Calendar"
+                    aria-label="Expand Google Calendar"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" data-test-skedpal="google-calendar-section-toggle-icon">
+                      <path d="m8 5 5 5-5 5" stroke-linecap="round" stroke-linejoin="round"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div
+                id="google-calendar-section-content"
+                class="hidden mt-4"
+                data-test-skedpal="google-calendar-section-content"
+              >
+                <div id="google-calendar-list" class="grid gap-3" data-test-skedpal="google-calendar-list"></div>
+              </div>
+            </div>
+
+            <div class="hidden px-4 py-3" data-test-skedpal="settings-backup" data-settings-panel="backup">
+              <div class="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="backup-grid">
+                <div data-test-skedpal="backup-title-block">
+                  <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="backup-eyebrow">Backup</p>
+                  <h3 class="text-sm font-semibold" data-test-skedpal="backup-title">Quick backup</h3>
+                </div>
+                <div class="text-xs text-slate-400" id="backup-status" data-test-skedpal="backup-status" role="status" aria-live="polite">
+                  No backups yet.
+                </div>
+                <div class="flex flex-wrap gap-2" data-test-skedpal="backup-actions">
+                  <button
+                    id="backup-now"
+                    type="button"
+                    class="rounded-lg border-lime-400/60 px-3 py-1.5 text-[11px] font-semibold text-lime-300 hover:border-lime-400"
+                    data-test-skedpal="backup-now"
+                    title="Create a backup now"
+                    aria-label="Create a backup now"
+                  >
+                    Backup now
+                  </button>
+                  <button
+                    id="backup-restore"
+                    type="button"
+                    class="rounded-lg border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-lime-400"
+                    data-test-skedpal="backup-restore"
+                    title="Restore the latest backup"
+                    aria-label="Restore the latest backup"
+                  >
+                    Restore latest
+                  </button>
+                  <button
+                    id="backup-export"
+                    type="button"
+                    class="rounded-lg border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-lime-400"
+                    data-test-skedpal="backup-export"
+                    title="Export a backup as JSON"
+                    aria-label="Export a backup as JSON"
+                  >
+                    Export JSON
+                  </button>
+                  <button
+                    id="backup-import"
+                    type="button"
+                    class="rounded-lg border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-lime-400"
+                    data-test-skedpal="backup-import"
+                    title="Import a backup JSON file"
+                    aria-label="Import a backup JSON file"
+                  >
+                    Import JSON
+                  </button>
+                  <button
+                    id="backup-trim"
+                    type="button"
+                    class="rounded-lg border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-lime-400"
+                    data-test-skedpal="backup-trim"
+                    title="Trim completed or deleted tasks"
+                    aria-label="Trim completed or deleted tasks"
+                  >
+                    Trim
+                  </button>
+                </div>
+              </div>
+              <input
+                id="backup-import-input"
+                type="file"
+                accept="application/json"
+                class="hidden"
+                data-test-skedpal="backup-import-input"
+              />
+            </div>
+
+              <div class="hidden divide-y divide-slate-800/70" data-test-skedpal="settings-reschedule-panel" data-settings-panel="reschedule">
+                <div class="px-4 py-3" data-test-skedpal="settings-reschedule">
+              <div class="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="reschedule-grid">
+                <div data-test-skedpal="reschedule-title-block">
+                  <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="reschedule-eyebrow">Reschedule</p>
+                  <h3 class="text-sm font-semibold" data-test-skedpal="reschedule-title">Schedule horizon</h3>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 text-xs text-slate-300" data-test-skedpal="reschedule-controls">
+                  <label class="flex items-center gap-2" data-test-skedpal="horizon-input-label">
+                    <span class="text-slate-400" data-test-skedpal="horizon-label">Horizon</span>
+                    <input
+                      id="horizon"
+                      type="number"
+                      min="1"
+                      max="60"
+                      class="w-20 rounded-lg border-slate-800 bg-slate-950/80 px-2 py-1 text-xs text-slate-100 focus:border-lime-400 focus:outline-none"
+                      data-test-skedpal="horizon-input"
+                      title="Scheduling horizon in days"
+                      aria-label="Scheduling horizon in days"
+                    />
+                    <span class="text-slate-500" data-test-skedpal="horizon-label-suffix">days</span>
+                  </label>
+                  <label class="flex items-center gap-2 text-xs text-slate-400" data-test-skedpal="auto-sort-new-tasks-label">
+                    <input
+                      id="auto-sort-new-tasks"
+                      type="checkbox"
+                      class="h-4 w-4 rounded border-slate-700 bg-slate-900 text-lime-400"
+                      data-test-skedpal="auto-sort-new-tasks-checkbox"
+                      title="Automatically sort new tasks"
+                      aria-label="Automatically sort new tasks"
+                    />
+                    <span data-test-skedpal="auto-sort-new-tasks-text">Auto sort</span>
+                  </label>
+                  <label class="flex items-center gap-2 text-xs text-slate-400" data-test-skedpal="auto-reschedule-label">
+                    <span data-test-skedpal="auto-reschedule-text">Auto reschedule every</span>
+                    <input
+                      id="auto-reschedule-hours"
+                      type="number"
+                      min="0"
+                      max="24"
+                      step="1"
+                      class="w-16 rounded-lg border-slate-800 bg-slate-950/80 px-2 py-1 text-center text-xs text-slate-100 focus:border-lime-400 focus:outline-none"
+                      data-test-skedpal="auto-reschedule-hours-input"
+                      title="Auto reschedule interval in hours"
+                      aria-label="Auto reschedule interval hours"
+                    />
+                    <span class="text-slate-500" data-test-skedpal="auto-reschedule-hours-suffix">h</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+                <div
+                  id="scheduled-summary"
+                  class="px-4 py-3"
+                  role="status"
+                  aria-live="polite"
+                  data-test-skedpal="scheduled-summary"
+                ></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div
+  id="task-form-wrap"
+  class="task-modal hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="task-modal-title"
+  data-test-skedpal="task-form-wrap"
+>
+  <div
+    class="task-modal__panel task-modal__panel--task"
+    data-test-skedpal="task-modal-panel"
+  >
+    <div class="task-modal__header task-modal__header--task" data-test-skedpal="task-modal-header">
+      <div>
+        <p class="task-modal__eyebrow" data-test-skedpal="task-modal-eyebrow">Task intake</p>
+        <h3
+          class="task-modal__title"
+          id="task-modal-title"
+          data-test-skedpal="task-modal-title"
+        >
+          Plan a new task
+        </h3>
+      </div>
+      <button
+        type="button"
+        class="modal-close-btn"
+        data-task-modal-close
+        aria-label="Close task form"
+        data-test-skedpal="modal-close-btn"
+      >
+        <svg
+          class="modal-close-icon"
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          data-test-skedpal="modal-close-icon"
+        >
+          <path
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M6 18 17.94 6M18 18 6.06 6"
+          ></path>
+        </svg>
+        <span class="sr-only" data-test-skedpal="modal-close-label">Close modal</span>
+      </button>
+    </div>
+    <form id="task-form" class="task-modal__form task-modal__form--task" data-test-skedpal="task-modal-form">
+      <input type="hidden" id="task-id" />
+      <input type="hidden" id="task-parent-id" />
+      <div class="task-modal__body" data-test-skedpal="task-modal-body">
+        <div class="task-modal__section task-modal__section--title" data-test-skedpal="task-modal-section-title">
+          <div class="field task-form-grid__full" data-test-skedpal="task-title-field">
+            <div class="flex items-center gap-2" data-test-skedpal="task-title-header">
+              <label for="task-title" class="field-label flex items-center gap-1 min-w-0" data-test-skedpal="task-title-label-row">
+                <span>
+                  Title
+                  <span class="field-label__required" data-test-skedpal="task-title-required">*</span>
+                </span>
+              </label>
+              <button
+                type="button"
+                class="title-icon-btn ml-auto shrink-0"
+                title="Fix grammar"
+                aria-label="Fix grammar"
+                data-test-skedpal="task-title-grammar-btn"
+              ></button>
+            </div>
+            <div class="field-input-wrap" data-test-skedpal="task-title-input-wrap">
+              <input
+                id="task-title"
+                required
+                placeholder="Write a short task title"
+                class="field-input field-input--with-helper"
+                data-test-skedpal="task-title-input"
+              />
+              <span class="field-input-helper" data-test-skedpal="task-title-helper"></span>
+            </div>
+            <div
+              class="mt-1 h-3 w-full min-w-0 truncate text-[10px] text-slate-400 opacity-0 pointer-events-none pl-3"
+              data-test-skedpal="task-title-conversion-preview"
+            ></div>
+          </div>
+          <label class="field task-form-grid__full mt-1" data-test-skedpal="task-link-inline-field">
+            <span class="field-label text-[10px] text-slate-500" data-test-skedpal="task-link-inline-label">
+              Link (optional)
+            </span>
+            <div class="field-input-wrap" data-test-skedpal="task-link-wrap">
+              <input
+                id="task-link"
+                placeholder="https://example.com/details"
+                class="field-input field-input--clearable field-input--compact text-xs"
+                data-test-skedpal="task-link-input"
+              />
+              <button
+                type="button"
+                class="modal-close-btn modal-close-btn--sm field-clear-btn hidden"
+                aria-label="Clear link"
+                data-test-skedpal="task-link-clear"
+              >
+                <svg
+                  class="modal-close-icon"
+                  aria-hidden="true"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  data-test-skedpal="modal-close-icon"
+                >
+                  <path
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M6 18 17.94 6M18 18 6.06 6"
+                  ></path>
+                </svg>
+                <span class="sr-only" data-test-skedpal="modal-close-label">Clear link</span>
+              </button>
+            </div>
+          </label>
+        </div>
+        <div
+          class="task-modal__section"
+          data-test-skedpal="task-modal-section-time"
+          data-collapsible="true"
+          data-collapsed="false"
+        >
+          <div class="task-modal__section-header" data-test-skedpal="task-modal-section-time-header">
+            <div class="task-modal__section-icon" data-test-skedpal="task-modal-section-time-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true" data-test-skedpal="task-modal-section-time-icon-svg">
+                <path
+                  d="M12 7v5l3 2M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </div>
+            <div class="task-modal__section-text" data-test-skedpal="task-modal-section-time-text">
+              <p class="task-modal__section-title" data-test-skedpal="task-modal-section-time-title">
+                Time & Duration
+              </p>
+              
+            </div>
+            <button
+              type="button"
+              class="task-modal__section-toggle"
+              data-test-skedpal="task-modal-section-time-toggle"
+              aria-expanded="true"
+              aria-controls="task-modal-section-time-content"
+            >
+              <svg
+                viewBox="0 0 20 20"
+                aria-hidden="true"
+                class="task-modal__section-toggle-icon"
+                data-test-skedpal="task-modal-section-time-toggle-icon"
+              >
+                <path
+                  d="m5 7 5 5 5-5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </button>
+          </div>
+          <div
+            class="task-modal__section-content"
+            id="task-modal-section-time-content"
+            data-test-skedpal="task-modal-section-time-content"
+          >
+            <div
+              class="task-modal__section-grid task-modal__section-grid--three"
+              data-test-skedpal="task-modal-section-time-grid"
+            >
+              <label class="field">
+                <span class="field-label">Duration</span>
+                <div class="field-input-wrap" data-test-skedpal="task-duration-wrap">
+                  <input
+                    id="task-duration"
+                    type="text"
+                    inputmode="numeric"
+                    value="30m"
+                    required
+                    placeholder="1h 30m"
+                    class="field-input field-input--compact field-input--stepped text-xs"
+                    data-test-skedpal="task-duration-input"
+                  />
+                  <div class="field-stepper" data-test-skedpal="task-duration-stepper">
+                    <button
+                      type="button"
+                      class="field-stepper-btn field-stepper-btn--up"
+                      aria-label="Increase duration"
+                      data-test-skedpal="task-duration-increase"
+                    ></button>
+                    <button
+                      type="button"
+                      class="field-stepper-btn field-stepper-btn--down"
+                      aria-label="Decrease duration"
+                      data-test-skedpal="task-duration-decrease"
+                    ></button>
+                  </div>
+                </div>
+              </label>
+              <label class="field">
+                <span class="field-label">Min block length</span>
+                <div class="field-input-wrap" data-test-skedpal="task-min-block-wrap">
+                  <input
+                    id="task-min-block"
+                    type="text"
+                    inputmode="numeric"
+                    value="30m"
+                    placeholder="30m"
+                    class="field-input field-input--compact field-input--stepped text-xs"
+                    data-test-skedpal="task-min-block-input"
+                  />
+                  <div class="field-stepper" data-test-skedpal="task-min-block-stepper">
+                    <button
+                      type="button"
+                      class="field-stepper-btn field-stepper-btn--up"
+                      aria-label="Increase min block"
+                      data-test-skedpal="task-min-block-increase"
+                    ></button>
+                    <button
+                      type="button"
+                      class="field-stepper-btn field-stepper-btn--down"
+                      aria-label="Decrease min block"
+                      data-test-skedpal="task-min-block-decrease"
+                    ></button>
+                  </div>
+                </div>
+              </label>
+            <label class="field" data-test-skedpal="task-priority-field">
+              <span class="field-label">Priority (1-5)</span>
+              <div class="priority-dropdown priority-dropdown--compact" data-test-skedpal="task-priority-dropdown">
+                <button
+                  type="button"
+                  class="priority-dropdown__trigger"
+                  data-test-skedpal="task-priority-trigger"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-controls="task-priority-menu"
+                  aria-label="Priority"
+                >
+                  <span class="priority-dropdown__icon" data-test-skedpal="task-priority-trigger-icon"></span>
+                    <span class="priority-dropdown__text" data-test-skedpal="task-priority-trigger-text">
+                      <span class="priority-dropdown__label" data-test-skedpal="task-priority-trigger-label">
+                      P3
+                      </span>
+                    </span>
+                  <span class="priority-dropdown__value" data-test-skedpal="task-priority-trigger-value">
+                    
+                  </span>
+                  <span class="priority-dropdown__caret" data-test-skedpal="task-priority-trigger-caret">
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <path
+                        d="m5 7 5 5 5-5"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                    </svg>
+                  </span>
+                </button>
+                <div
+                  id="task-priority-menu"
+                  class="priority-dropdown__menu hidden"
+                  role="listbox"
+                  data-test-skedpal="task-priority-menu"
+                >
+                  <button
+                    type="button"
+                    class="priority-dropdown__option"
+                    role="option"
+                    data-value="5"
+                    data-priority="5"
+                    data-test-skedpal="task-priority-option-5"
+                  >
+                    <span class="priority-dropdown__icon" data-test-skedpal="task-priority-icon-5">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M7 4v16"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                        <path
+                          d="M8 5.5h8l-1.5 3L16 11.5H8"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                      </svg>
+                    </span>
+                    <span class="priority-dropdown__text">
+                      <span class="priority-dropdown__label">Priority 1</span>
+                    </span>
+                    <span class="priority-dropdown__value"></span>
+                  </button>
+                  <button
+                    type="button"
+                    class="priority-dropdown__option"
+                    role="option"
+                    data-value="4"
+                    data-priority="4"
+                    data-test-skedpal="task-priority-option-4"
+                  >
+                    <span class="priority-dropdown__icon" data-test-skedpal="task-priority-icon-4">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M7 4v16"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                        <path
+                          d="M8 5.5h8l-1.5 3L16 11.5H8"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                      </svg>
+                    </span>
+                    <span class="priority-dropdown__text">
+                      <span class="priority-dropdown__label">Priority 2</span>
+                    </span>
+                    <span class="priority-dropdown__value"></span>
+                  </button>
+                  <button
+                    type="button"
+                    class="priority-dropdown__option"
+                    role="option"
+                    data-value="3"
+                    data-priority="3"
+                    data-test-skedpal="task-priority-option-3"
+                  >
+                    <span class="priority-dropdown__icon" data-test-skedpal="task-priority-icon-3">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M7 4v16"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                        <path
+                          d="M8 5.5h8l-1.5 3L16 11.5H8"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                      </svg>
+                    </span>
+                    <span class="priority-dropdown__text">
+                      <span class="priority-dropdown__label">Priority 3</span>
+                    </span>
+                    <span class="priority-dropdown__value"></span>
+                  </button>
+                  <button
+                    type="button"
+                    class="priority-dropdown__option"
+                    role="option"
+                    data-value="2"
+                    data-priority="2"
+                    data-test-skedpal="task-priority-option-2"
+                  >
+                    <span class="priority-dropdown__icon" data-test-skedpal="task-priority-icon-2">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M7 4v16"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                        <path
+                          d="M8 5.5h8l-1.5 3L16 11.5H8"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                      </svg>
+                    </span>
+                    <span class="priority-dropdown__text">
+                      <span class="priority-dropdown__label">Priority 4</span>
+                    </span>
+                    <span class="priority-dropdown__value"></span>
+                  </button>
+                  <button
+                    type="button"
+                    class="priority-dropdown__option"
+                    role="option"
+                    data-value="1"
+                    data-priority="1"
+                    data-test-skedpal="task-priority-option-1"
+                  >
+                    <span class="priority-dropdown__icon" data-test-skedpal="task-priority-icon-1">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M7 4v16"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                        <path
+                          d="M8 5.5h8l-1.5 3L16 11.5H8"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                      </svg>
+                    </span>
+                    <span class="priority-dropdown__text">
+                      <span class="priority-dropdown__label">Priority 5</span>
+                    </span>
+                    <span class="priority-dropdown__value"></span>
+                  </button>
+                  <div class="priority-dropdown__hint" data-test-skedpal="task-priority-hint">
+                    Higher priority tasks are scheduled first.
+                  </div>
+                </div>
+                <select
+                  id="task-priority"
+                  class="field-input priority-select sr-only"
+                  data-test-skedpal="task-priority-select"
+                >
+                  <option value="5">Priority 1</option>
+                  <option value="4">Priority 2</option>
+                  <option value="3" selected>Priority 3</option>
+                  <option value="2">Priority 4</option>
+                  <option value="1">Priority 5</option>
+                </select>
+              </div>
+            </label>
+            </div>
+            <div
+              class="task-modal__section-grid task-modal__section-grid--two"
+              data-test-skedpal="task-modal-section-organization-grid"
+            >
+              <label class="field" data-test-skedpal="task-section-field">
+                <span class="field-label">Section</span>
+                <select id="task-section" class="field-input"></select>
+              </label>
+              <label class="field" data-test-skedpal="task-subsection-field">
+                <span class="field-label">Subsection</span>
+                <select id="task-subsection" class="field-input"></select>
+              </label>
+              <label
+                class="field hidden"
+                id="task-subtask-schedule-wrap"
+                data-test-skedpal="task-subtask-schedule-wrap"
+              >
+                <span class="field-label">Subtask scheduling</span>
+                <select
+                  id="task-subtask-schedule"
+                  class="field-input"
+                  data-test-skedpal="task-subtask-schedule"
+                >
+                  <option value="parallel">Parallel</option>
+                  <option value="sequential">Sequential</option>
+                  <option value="sequential-single">Sequential (One at a time)</option>
+                </select>
+              </label>
+              <label class="field" data-test-skedpal="task-template-field">
+                <span class="field-label" data-test-skedpal="task-template-label">
+                  Template (optional)
+                </span>
+                <select
+                  id="task-template-select"
+                  class="field-input"
+                  data-test-skedpal="task-template-select"
+                >
+                  <option
+                    value=""
+                    selected
+                    disabled
+                    data-test-skedpal="task-template-select-placeholder"
+                  >
+                    Choose a template...
+                  </option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div
+          class="task-modal__section"
+          data-test-skedpal="task-modal-section-scheduling"
+          data-collapsible="true"
+          data-collapsed="true"
+        >
+          <div class="task-modal__section-header" data-test-skedpal="task-modal-section-scheduling-header">
+            <div class="task-modal__section-icon" data-test-skedpal="task-modal-section-scheduling-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true" data-test-skedpal="task-modal-section-scheduling-icon-svg">
+                <path
+                  d="M7 3v3M17 3v3M4 9h16M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </div>
+            <div class="task-modal__section-text" data-test-skedpal="task-modal-section-scheduling-text">
+              <p class="task-modal__section-title" data-test-skedpal="task-modal-section-scheduling-title">
+                Scheduling
+              </p>
+            </div>
+            <button
+              type="button"
+              class="task-modal__section-toggle"
+              data-test-skedpal="task-modal-section-scheduling-toggle"
+              aria-expanded="false"
+              aria-controls="task-modal-section-scheduling-content"
+            >
+              <svg
+                viewBox="0 0 20 20"
+                aria-hidden="true"
+                class="task-modal__section-toggle-icon"
+                data-test-skedpal="task-modal-section-scheduling-toggle-icon"
+              >
+                <path
+                  d="m5 7 5 5 5-5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </button>
+          </div>
+          <div
+            class="task-modal__section-content"
+            id="task-modal-section-scheduling-content"
+            data-test-skedpal="task-modal-section-scheduling-content"
+          >
+            <div
+              class="task-modal__section-grid task-modal__section-grid--two"
+              data-test-skedpal="task-modal-section-scheduling-grid"
+            >
+            <label class="field">
+              <span class="field-label">Start from</span>
+              <div class="field-input-wrap" data-test-skedpal="task-start-from-wrap">
+                <input
+                  id="task-start-from"
+                  type="text"
+                  class="field-input field-input--clearable"
+                  data-date-picker="true"
+                  data-test-skedpal="task-start-from-input"
+                />
+                <button
+                  type="button"
+                  class="modal-close-btn field-clear-btn hidden"
+                  aria-label="Clear start from date"
+                  data-test-skedpal="task-start-from-clear"
+                >
+                  <svg
+                    class="modal-close-icon"
+                    aria-hidden="true"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    data-test-skedpal="modal-close-icon"
+                  >
+                    <path
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M6 18 17.94 6M18 18 6.06 6"
+                    ></path>
+                  </svg>
+                  <span class="sr-only" data-test-skedpal="modal-close-label">Clear date</span>
+                </button>
+              </div>
+            </label>
+            <label class="field">
+              <span class="field-label">Deadline (optional)</span>
+              <div class="field-input-wrap" data-test-skedpal="task-deadline-wrap">
+                <input
+                  id="task-deadline"
+                  type="text"
+                  class="field-input field-input--clearable"
+                  data-date-picker="true"
+                  data-test-skedpal="task-deadline-input"
+                />
+                <button
+                  type="button"
+                  class="modal-close-btn field-clear-btn hidden"
+                  aria-label="Clear deadline date"
+                  data-test-skedpal="task-deadline-clear"
+                >
+                  <svg
+                    class="modal-close-icon"
+                    aria-hidden="true"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    data-test-skedpal="modal-close-icon"
+                  >
+                    <path
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M6 18 17.94 6M18 18 6.06 6"
+                    ></path>
+                  </svg>
+                  <span class="sr-only" data-test-skedpal="modal-close-label">Clear date</span>
+                </button>
+              </div>
+            </label>
+              <label class="field task-modal__section-full" data-test-skedpal="task-repeat-field">
+                <span class="field-label">Repeat</span>
+                <select id="task-repeat" class="field-input" data-test-skedpal="task-repeat-select">
+                  <option value="none" selected>Does not repeat</option>
+                  <option value="custom">Saved pattern</option>
+                  <option value="custom-new">Custom...</option>
+                </select>
+              </label>
+              <label
+                class="field task-modal__section-full hidden"
+                id="task-streak-enabled-wrap"
+                data-test-skedpal="task-streak-enabled-wrap"
+              >
+                <span class="field-label">Track</span>
+                <span
+                  class="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs text-slate-200"
+                  data-test-skedpal="task-streak-enabled-row"
+                >
+                  <input
+                    id="task-streak-enabled"
+                    type="checkbox"
+                    class="shrink-0"
+                    data-test-skedpal="task-streak-enabled-input"
+                  />
+                  <span data-test-skedpal="task-streak-enabled-copy">
+                    Keep count
+                  </span>
+                </span>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div
+          class="task-modal__section"
+          data-test-skedpal="task-modal-section-timemaps"
+          data-collapsible="true"
+          data-collapsed="true"
+        >
+          <div class="task-modal__section-header" data-test-skedpal="task-modal-section-timemaps-header">
+            <div class="task-modal__section-icon" data-test-skedpal="task-modal-section-timemaps-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true" data-test-skedpal="task-modal-section-timemaps-icon-svg">
+                <path
+                  d="M4 6h10M4 12h16M4 18h7"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </div>
+            <div class="task-modal__section-text" data-test-skedpal="task-modal-section-timemaps-text">
+              <p class="task-modal__section-title" data-test-skedpal="task-modal-section-timemaps-title">
+                Allowed TimeMaps
+              </p>
+            </div>
+            <button
+              type="button"
+              class="task-modal__section-toggle"
+              data-test-skedpal="task-modal-section-timemaps-toggle"
+              aria-expanded="false"
+              aria-controls="task-modal-section-timemaps-content"
+            >
+              <svg
+                viewBox="0 0 20 20"
+                aria-hidden="true"
+                class="task-modal__section-toggle-icon"
+                data-test-skedpal="task-modal-section-timemaps-toggle-icon"
+              >
+                <path
+                  d="m5 7 5 5 5-5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </button>
+          </div>
+          <div
+            class="task-modal__section-content"
+            id="task-modal-section-timemaps-content"
+            data-test-skedpal="task-modal-section-timemaps-content"
+          >
+            <div id="task-timemap-options" class="timemap-pills timemap-pills--compact" data-test-skedpal="task-timemap-options"></div>
+          </div>
+        </div>
+      </div>
+      <div class="task-modal__actions task-modal__actions--spaced" data-test-skedpal="task-modal-actions">
+        <button type="button" class="btn muted" data-task-modal-close>Cancel</button>
+        <button type="submit" class="btn primary" data-test-skedpal="task-modal-submit">Save Task</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div
+  id="calendar-create-modal"
+  class="task-modal calendar-create-modal calendar-event-modal-overlay hidden"
+  data-test-skedpal="calendar-create-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="calendar-create-title-heading"
+  aria-describedby="calendar-create-subtitle"
+>
+  <div class="task-modal__panel task-modal__panel--task" data-test-skedpal="calendar-create-panel">
+    <div class="task-modal__header task-modal__header--task">
+      <div>
+        <div class="task-modal__eyebrow" data-test-skedpal="calendar-create-eyebrow">
+          Google Calendar
+        </div>
+        <h3
+          class="task-modal__title"
+          id="calendar-create-title-heading"
+          data-test-skedpal="calendar-create-title-text"
+        >
+          New event
+        </h3>
+        <p
+          class="task-modal__subtitle"
+          id="calendar-create-subtitle"
+          data-test-skedpal="calendar-create-subtitle"
+        >
+          Add an event to Google Calendar.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="modal-close-btn modal-close-btn--sm"
+        data-calendar-create-close
+        data-test-skedpal="calendar-create-close"
+        aria-label="Close create event modal"
+      >
+        <svg class="modal-close-icon modal-close-icon--sm" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+        </svg>
+      </button>
+    </div>
+    <form id="calendar-create-form" class="task-modal__form" data-test-skedpal="calendar-create-form">
+      <div class="task-form-grid task-form-grid--task" data-test-skedpal="calendar-create-grid">
+        <label class="field task-form-grid__full" data-test-skedpal="calendar-create-title-field">
+          <span class="field-label">Title</span>
+          <input
+            id="calendar-create-title"
+            class="field-input"
+            type="text"
+            placeholder="Add title"
+            autocomplete="off"
+            data-test-skedpal="calendar-create-title-input"
+          />
+        </label>
+        <label class="field task-form-grid__full" data-test-skedpal="calendar-create-calendar-field">
+          <span class="field-label">Calendar</span>
+          <select
+            id="calendar-create-calendar"
+            class="field-input"
+            data-test-skedpal="calendar-create-calendar-select"
+          ></select>
+        </label>
+        <label class="field" data-test-skedpal="calendar-create-date-field">
+          <span class="field-label">Date</span>
+          <input
+            id="calendar-create-date"
+            class="field-input"
+            type="text"
+            data-date-picker="true"
+            data-test-skedpal="calendar-create-date-input"
+          />
+        </label>
+        <label class="field" data-test-skedpal="calendar-create-time-field">
+          <span class="field-label">Start</span>
+          <input
+            id="calendar-create-time"
+            class="field-input"
+            type="time"
+            step="900"
+            data-test-skedpal="calendar-create-time-input"
+          />
+        </label>
+        <label class="field" data-test-skedpal="calendar-create-duration-field">
+          <span class="field-label">Duration</span>
+          <div class="field-input-wrap" data-test-skedpal="calendar-create-duration-wrap">
+            <input
+              id="calendar-create-duration"
+              class="field-input field-input--stepped"
+              type="text"
+              inputmode="numeric"
+              value="1h"
+              data-test-skedpal="calendar-create-duration-input"
+            />
+            <div class="field-stepper" data-test-skedpal="calendar-create-duration-stepper">
+              <button
+                type="button"
+                class="field-stepper-btn field-stepper-btn--up"
+                aria-label="Increase duration"
+                data-test-skedpal="calendar-create-duration-increase"
+              ></button>
+              <button
+                type="button"
+                class="field-stepper-btn field-stepper-btn--down"
+                aria-label="Decrease duration"
+                data-test-skedpal="calendar-create-duration-decrease"
+              ></button>
+            </div>
+          </div>
+        </label>
+      </div>
+      <div class="task-modal__actions" data-test-skedpal="calendar-create-actions">
+        <button
+          type="button"
+          class="btn muted"
+          data-calendar-create-close
+          data-test-skedpal="calendar-create-cancel"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          class="btn primary"
+          data-test-skedpal="calendar-create-submit"
+        >
+          Create event
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+<div
+  id="repeat-complete-modal"
+  class="task-modal hidden"
+  data-test-skedpal="repeat-complete-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="repeat-complete-title"
+  aria-describedby="repeat-complete-subtitle"
+>
+  <div class="task-modal__panel repeat-complete-panel" data-test-skedpal="repeat-complete-panel">
+    <div class="task-modal__header repeat-complete-header" data-test-skedpal="repeat-complete-header">
+      <div>
+        <h3 class="task-modal__title" id="repeat-complete-title" data-test-skedpal="repeat-complete-title">
+          Select an Occurrence
+        </h3>
+        <p class="task-modal__subtitle" id="repeat-complete-subtitle" data-test-skedpal="repeat-complete-subtitle">
+          Pick which upcoming repeat to mark complete.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="modal-close-btn"
+        data-repeat-complete-close
+        aria-label="Close complete modal"
+        data-test-skedpal="modal-close-btn"
+      >
+        <svg
+          class="modal-close-icon"
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          data-test-skedpal="modal-close-icon"
+        >
+          <path
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M6 18 17.94 6M18 18 6.06 6"
+          ></path>
+        </svg>
+        <span class="sr-only" data-test-skedpal="modal-close-label">Close modal</span>
+      </button>
+    </div>
+    <div class="task-modal__form repeat-complete-form" data-test-skedpal="repeat-complete-form">
+      <div class="repeat-complete-section repeat-complete-section--available" data-test-skedpal="repeat-complete-section">
+        <div class="repeat-complete-section-header" data-test-skedpal="repeat-complete-section-header">
+          <span class="repeat-complete-section-title" data-test-skedpal="repeat-complete-section-title">
+            Available
+          </span>
+          <span class="repeat-complete-section-line" data-test-skedpal="repeat-complete-section-line"></span>
+        </div>
+        <div class="repeat-complete-list-wrap" data-test-skedpal="repeat-complete-list-wrap">
+          <div
+            class="space-y-2 repeat-complete-list"
+            id="repeat-complete-list"
+            data-test-skedpal="repeat-complete-list"
+          ></div>
+        </div>
+      </div>
+      <p class="text-sm text-slate-400 hidden" id="repeat-complete-empty" data-test-skedpal="repeat-complete-empty">
+        No upcoming occurrences available.
+      </p>
+      <div class="task-modal__actions repeat-complete-actions repeat-complete-actions--dual" data-test-skedpal="repeat-complete-actions">
+        <button type="button" class="btn muted" data-repeat-complete-close>Cancel</button>
+        <button
+          type="button"
+          class="btn primary repeat-complete-confirm-btn"
+          id="repeat-complete-confirm"
+          data-test-skedpal="repeat-complete-confirm"
+          disabled
+        >
+          Confirm Selection
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<div
+  id="task-organization-modal"
+  class="task-modal hidden"
+  data-test-skedpal="task-organization-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="task-organization-modal-title"
+  aria-describedby="task-organization-modal-subtitle"
+>
+  <div
+    class="task-modal__panel task-modal__panel--task"
+    data-test-skedpal="task-organization-modal-panel"
+  >
+    <div class="task-modal__header task-modal__header--task" data-test-skedpal="task-organization-modal-header">
+      <div>
+        <p class="task-modal__eyebrow" data-test-skedpal="task-organization-modal-eyebrow">
+          Task placement review
+        </p>
+        <h3
+          class="task-modal__title"
+          id="task-organization-modal-title"
+          data-test-skedpal="task-organization-modal-title"
+        >
+          Review task placement
+        </h3>
+        <p
+          class="task-modal__subtitle"
+          id="task-organization-modal-subtitle"
+          data-test-skedpal="task-organization-modal-subtitle"
+        >
+          Accept to move a task, or reject to dismiss the suggestion.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="modal-close-btn"
+        data-task-organization-modal-close
+        aria-label="Close task placement review"
+        data-test-skedpal="task-organization-modal-close"
+      >
+        <svg
+          class="modal-close-icon"
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          data-test-skedpal="modal-close-icon"
+        >
+          <path
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M6 18 17.94 6M18 18 6.06 6"
+          ></path>
+        </svg>
+        <span class="sr-only" data-test-skedpal="modal-close-label">Close modal</span>
+      </button>
+    </div>
+    <div class="task-modal__form space-y-3" data-test-skedpal="task-organization-modal-form">
+        <div
+          class="rounded-xl border border-slate-800/70 bg-slate-950/60 p-3 text-xs text-slate-400"
+          id="task-organization-modal-status"
+          role="status"
+          aria-live="polite"
+          data-test-skedpal="task-organization-modal-status"
+        ></div>
+      <div
+        class="max-h-[60vh] overflow-y-auto space-y-2"
+        id="task-organization-modal-output"
+        data-test-skedpal="task-organization-modal-output"
+      ></div>
+      <div class="task-modal__actions" data-test-skedpal="task-organization-modal-actions">
+        <button
+          type="button"
+          class="btn muted"
+          data-task-organization-modal-close
+          data-test-skedpal="task-organization-modal-cancel"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<div
+  id="task-reminder-modal"
+  class="task-modal task-reminder-modal hidden"
+  data-test-skedpal="task-reminder-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="task-reminder-title"
+  aria-describedby="task-reminder-subtitle"
+>
+  <div class="task-modal__panel task-modal__panel--task" data-test-skedpal="task-reminder-panel">
+    <div class="task-modal__header task-modal__header--task">
+      <div>
+        <p class="task-modal__eyebrow" data-test-skedpal="task-reminder-eyebrow">Reminders</p>
+        <h3 class="task-modal__title" id="task-reminder-title" data-test-skedpal="task-reminder-title">
+          Remind me
+        </h3>
+        <p class="task-modal__subtitle" id="task-reminder-subtitle" data-test-skedpal="task-reminder-subtitle">
+          Choose a quick reminder or add one-time and repeating reminders.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="modal-close-btn"
+        data-reminder-modal-close
+        aria-label="Close reminder modal"
+        data-test-skedpal="task-reminder-close"
+      >
+        <svg
+          class="modal-close-icon"
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          data-test-skedpal="modal-close-icon"
+        >
+          <path
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M6 18 17.94 6M18 18 6.06 6"
+          ></path>
+        </svg>
+        <span class="sr-only" data-test-skedpal="modal-close-label">Close modal</span>
+      </button>
+    </div>
+    <div class="task-modal__form task-modal__form--task" data-test-skedpal="task-reminder-form">
+      <div
+        class="space-y-2 rounded-xl border border-slate-800/70 bg-slate-950/35 p-3"
+        data-test-skedpal="task-reminder-days-wrap"
+      >
+        <div class="flex items-center justify-between gap-2" data-test-skedpal="task-reminder-days-header">
+          <span class="field-label" data-test-skedpal="task-reminder-days-label">Quick reminders</span>
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-500" data-test-skedpal="task-reminder-days-badge">
+            One time
+          </span>
+        </div>
+        <div
+          id="task-reminder-days"
+          class="flex flex-wrap gap-2"
+          data-test-skedpal="task-reminder-days"
+        ></div>
+      </div>
+      <div
+        class="space-y-1.5 rounded-xl border border-slate-800/70 bg-slate-950/35 p-2.5"
+        data-test-skedpal="task-reminder-custom-wrap"
+      >
+        <div class="flex items-center justify-between gap-2" data-test-skedpal="task-reminder-custom-header">
+          <span class="field-label" data-test-skedpal="task-reminder-custom-label">Custom days</span>
+          <span class="text-[10px] text-slate-500" data-test-skedpal="task-reminder-custom-hint">One time</span>
+        </div>
+        <div class="grid grid-cols-[72px_auto_1fr] items-center gap-2" data-test-skedpal="task-reminder-custom-inline">
+          <div class="w-[72px]" data-test-skedpal="task-reminder-custom-input-wrap">
+            <input
+              id="task-reminder-custom"
+              type="number"
+              min="1"
+              class="field-input field-input--compact"
+              placeholder="3"
+              data-test-skedpal="task-reminder-custom"
+            />
+          </div>
+          <span class="text-xs font-semibold text-slate-400 whitespace-nowrap" data-test-skedpal="task-reminder-custom-unit">days</span>
+          <button
+            type="button"
+            class="title-icon-btn title-icon-btn--add justify-self-end"
+            id="task-reminder-custom-add"
+            title="Add custom reminder"
+            aria-label="Add custom reminder"
+            disabled
+            data-test-skedpal="task-reminder-custom-add"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              data-test-skedpal="task-reminder-custom-add-icon"
+            >
+              <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
+            </svg>
+            <span class="sr-only" data-test-skedpal="task-reminder-custom-add-label">
+              Add custom reminder
+            </span>
+          </button>
+        </div>
+      </div>
+      <div
+        class="space-y-1.5 rounded-xl border border-slate-800/70 bg-slate-950/35 p-2.5"
+        data-test-skedpal="task-reminder-repeat-wrap"
+      >
+        <div class="flex items-center justify-between gap-2" data-test-skedpal="task-reminder-repeat-header">
+          <span class="field-label" data-test-skedpal="task-reminder-repeat-label">Remind every</span>
+          <span class="text-[10px] text-slate-500" data-test-skedpal="task-reminder-repeat-hint">Repeats</span>
+        </div>
+        <div class="grid grid-cols-[72px_auto_1fr] items-center gap-2" data-test-skedpal="task-reminder-repeat-inline">
+          <div class="w-[72px]" data-test-skedpal="task-reminder-repeat-input-wrap">
+            <input
+              id="task-reminder-repeat-custom"
+              type="number"
+              min="1"
+              class="field-input field-input--compact"
+              placeholder="3"
+              data-test-skedpal="task-reminder-repeat-custom"
+            />
+          </div>
+          <span class="text-xs font-semibold text-slate-400 whitespace-nowrap" data-test-skedpal="task-reminder-repeat-unit">days</span>
+          <div class="min-w-0" data-test-skedpal="task-reminder-repeat-mode-wrap">
+            <span
+              id="task-reminder-repeat-mode"
+              class="text-xs text-slate-300"
+              data-test-skedpal="task-reminder-repeat-mode"
+            >from last reminded day</span>
+          </div>
+        </div>
+        <div class="flex justify-end" data-test-skedpal="task-reminder-repeat-actions">
+          <button
+            type="button"
+            class="title-icon-btn title-icon-btn--add"
+            id="task-reminder-repeat-add"
+            title="Add repeating reminder"
+            aria-label="Add repeating reminder"
+            disabled
+            data-test-skedpal="task-reminder-repeat-add"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              data-test-skedpal="task-reminder-repeat-add-icon"
+            >
+              <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
+            </svg>
+            <span class="sr-only" data-test-skedpal="task-reminder-repeat-add-label">
+              Add repeating reminder
+            </span>
+          </button>
+        </div>
+      </div>
+      <div
+        class="space-y-2 rounded-xl border border-slate-800/70 bg-slate-950/25 p-3"
+        id="task-reminder-existing"
+        data-test-skedpal="task-reminder-existing"
+      >
+        <div class="flex items-center justify-between gap-2" data-test-skedpal="task-reminder-existing-header">
+          <span class="field-label">Current reminders</span>
+          <span class="text-[11px] text-slate-500" data-test-skedpal="task-reminder-existing-hint">Saved and pending</span>
+        </div>
+        <div
+          class="space-y-2"
+          id="task-reminder-existing-list"
+          data-test-skedpal="task-reminder-existing-list"
+        ></div>
+        <p class="text-xs text-slate-500" id="task-reminder-existing-empty" data-test-skedpal="task-reminder-existing-empty">
+          No reminders yet. Add one above.
+        </p>
+      </div>
+      <div class="task-modal__actions">
+        <button type="button" class="btn muted" data-reminder-modal-close>Cancel</button>
+        <button type="button" class="btn primary" id="task-reminder-save" data-test-skedpal="task-reminder-save" disabled>
+          Save reminders
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<div
+  id="calendar-event-modal"
+  class="task-modal calendar-event-modal-overlay hidden"
+  data-test-skedpal="calendar-event-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="calendar-event-modal-title"
+  aria-describedby="calendar-event-modal-time"
+>
+  <div class="task-modal__panel calendar-event-modal__panel">
+      <div class="task-modal__header calendar-event-modal__header">
+        <div
+          class="calendar-event-modal__summary"
+          data-test-skedpal="calendar-event-modal-header-main"
+        >
+          <p
+            id="calendar-event-modal-eyebrow"
+            class="task-modal__eyebrow calendar-event-modal__eyebrow"
+            data-test-skedpal="calendar-event-modal-eyebrow"
+          >
+            
+          </p>
+        <div class="calendar-event-modal__title-row" data-test-skedpal="calendar-event-modal-title-row">
+          <button
+            type="button"
+            class="calendar-event-modal__icon-btn"
+            data-calendar-event-action="complete"
+            data-test-skedpal="calendar-event-modal-complete-btn"
+            aria-label="Mark task complete"
+          ></button>
+          <h3
+            id="calendar-event-modal-title"
+            class="task-modal__title"
+            data-test-skedpal="calendar-event-modal-title"
+          ></h3>
+        </div>
+          <p
+            id="calendar-event-modal-time"
+            class="task-modal__subtitle calendar-event-modal__time"
+            data-test-skedpal="calendar-event-modal-time"
+          ></p>
+        </div>
+      <div class="calendar-event-modal__actions" data-test-skedpal="calendar-event-modal-actions">
+        <div
+          id="calendar-event-modal-toolbar"
+          class="calendar-event-modal__toolbar"
+          data-test-skedpal="calendar-event-modal-toolbar"
+        >
+          <button
+            type="button"
+            class="calendar-event-modal__icon-btn"
+            data-calendar-event-action="zoom"
+            data-test-skedpal="calendar-event-modal-zoom"
+            aria-label="Zoom to task"
+          ></button>
+          <button
+            type="button"
+            class="calendar-event-modal__icon-btn"
+            data-calendar-event-action="defer"
+            data-test-skedpal="calendar-event-modal-defer"
+            aria-label="Defer task"
+          ></button>
+          <button
+            type="button"
+            class="calendar-event-modal__icon-btn"
+            data-calendar-event-action="edit"
+            data-test-skedpal="calendar-event-modal-edit"
+            aria-label="Edit task"
+          ></button>
+          <button
+            type="button"
+            class="calendar-event-modal__icon-btn"
+            data-calendar-event-action="delete"
+            data-test-skedpal="calendar-event-modal-delete"
+            aria-label="Delete task"
+          ></button>
+            <input
+              id="calendar-event-modal-defer-date"
+              type="text"
+              class="calendar-event-modal__defer-input"
+              data-date-picker="true"
+              data-test-skedpal="calendar-event-modal-defer-date"
+            />
+        </div>
+        <button
+          type="button"
+          class="modal-close-btn"
+          data-calendar-event-close
+          aria-label="Close task preview"
+          data-test-skedpal="calendar-event-modal-close"
+        >
+          <svg
+            class="modal-close-icon"
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            data-test-skedpal="modal-close-icon"
+          >
+            <path
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M6 18 17.94 6M18 18 6.06 6"
+            ></path>
+          </svg>
+          <span class="sr-only" data-test-skedpal="modal-close-label">Close modal</span>
+        </button>
+      </div>
+    </div>
+    <div class="task-modal__form calendar-event-modal__body">
+      <div
+        id="calendar-event-modal-details"
+        class="calendar-event-modal__details"
+        data-test-skedpal="calendar-event-modal-details"
+      ></div>
+    </div>
+  </div>
+</div>
+<div
+  id="date-picker-modal"
+  class="task-modal date-picker-modal hidden"
+  data-test-skedpal="date-picker-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="date-picker-title"
+  aria-describedby="date-picker-subtitle"
+>
+  <div class="task-modal__panel date-picker-panel" data-test-skedpal="date-picker-panel">
+    <div class="date-picker-header" data-test-skedpal="date-picker-header">
+      <div class="date-picker-header__icon" data-test-skedpal="date-picker-header-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true" data-test-skedpal="date-picker-icon">
+          <path
+            d="M7 3v3M17 3v3M4 9h16M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          ></path>
+        </svg>
+      </div>
+      <div class="date-picker-header__text" data-test-skedpal="date-picker-header-text">
+        <p class="date-picker-title" id="date-picker-title" data-test-skedpal="date-picker-title">
+          Choose a Date
+        </p>
+        <p
+          id="date-picker-subtitle"
+          class="date-picker-subtitle"
+          data-test-skedpal="date-picker-subtitle"
+        ></p>
+      </div>
+      <button
+        type="button"
+        class="modal-close-btn date-picker-close"
+        data-date-picker-close
+        aria-label="Close date picker"
+        data-test-skedpal="date-picker-close"
+      >
+        <svg
+          class="modal-close-icon"
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          data-test-skedpal="date-picker-close-icon"
+        >
+          <path
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M6 18 17.94 6M18 18 6.06 6"
+          ></path>
+        </svg>
+        <span class="sr-only" data-test-skedpal="date-picker-close-label">Close date picker</span>
+      </button>
+    </div>
+    <div class="date-picker-body" data-test-skedpal="date-picker-body">
+      <div class="date-picker-quick" data-test-skedpal="date-picker-quick">
+        <div class="date-picker-card hidden" data-test-skedpal="date-picker-card-suggested">
+          <div class="date-picker-card-title" data-test-skedpal="date-picker-card-title-suggested">
+            <span class="date-picker-card-label" data-test-skedpal="date-picker-card-label-suggested">Suggested</span>
+          </div>
+          <div
+            id="date-picker-quick-suggested"
+            class="date-picker-quick-list"
+            data-test-skedpal="date-picker-quick-suggested"
+          ></div>
+        </div>
+        <div class="date-picker-card" data-test-skedpal="date-picker-card-soon">
+          <div class="date-picker-card-title" data-test-skedpal="date-picker-card-title-soon">
+            <span class="date-picker-card-label">Soon</span>
+          </div>
+          <div
+            id="date-picker-quick-soon"
+            class="date-picker-quick-list"
+            data-test-skedpal="date-picker-quick-soon"
+          ></div>
+        </div>
+        <div class="date-picker-card" data-test-skedpal="date-picker-card-month">
+          <div class="date-picker-card-title" data-test-skedpal="date-picker-card-title-month">
+            <span class="date-picker-card-label">This Month</span>
+          </div>
+          <div
+            id="date-picker-quick-month"
+            class="date-picker-quick-list"
+            data-test-skedpal="date-picker-quick-month"
+          ></div>
+        </div>
+        <div class="date-picker-card" data-test-skedpal="date-picker-card-later">
+          <div class="date-picker-card-title" data-test-skedpal="date-picker-card-title-later">
+            <span class="date-picker-card-label">Later</span>
+          </div>
+          <div
+            id="date-picker-quick-later"
+            class="date-picker-quick-list"
+            data-test-skedpal="date-picker-quick-later"
+          ></div>
+        </div>
+      </div>
+      <div class="date-picker-calendar" data-test-skedpal="date-picker-calendar">
+        <div class="date-picker-calendar-header" data-test-skedpal="date-picker-calendar-header">
+          <button
+            type="button"
+            class="date-picker-nav-btn"
+            data-date-picker-prev
+            aria-label="Previous month"
+            data-test-skedpal="date-picker-prev"
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true" data-test-skedpal="date-picker-prev-icon">
+              <path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </button>
+          <div id="date-picker-month" class="date-picker-month" data-test-skedpal="date-picker-month"></div>
+          <button
+            type="button"
+            class="date-picker-nav-btn"
+            data-date-picker-next
+            aria-label="Next month"
+            data-test-skedpal="date-picker-next"
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true" data-test-skedpal="date-picker-next-icon">
+              <path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="date-picker-weekdays" data-test-skedpal="date-picker-weekdays">
+          <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">S</span>
+          <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">M</span>
+          <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">T</span>
+          <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">W</span>
+          <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">T</span>
+          <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">F</span>
+          <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">S</span>
+        </div>
+        <div
+          id="date-picker-grid"
+          class="date-picker-grid"
+          data-test-skedpal="date-picker-grid"
+          role="grid"
+        ></div>
+        <div class="date-picker-summary" data-test-skedpal="date-picker-summary">
+          <span class="date-picker-summary-label" data-test-skedpal="date-picker-summary-label">
+            Selected
+          </span>
+          <span
+            id="date-picker-summary-value"
+            class="date-picker-summary-value"
+            data-test-skedpal="date-picker-summary-value"
+          ></span>
+          <span class="date-picker-summary-hint" data-test-skedpal="date-picker-summary-hint">
+            Apply to confirm.
+          </span>
+        </div>
+        <button
+          type="button"
+          id="date-picker-jump"
+          class="date-picker-jump"
+          data-test-skedpal="date-picker-jump"
+        >
+          Jump to Today
+        </button>
+      </div>
+    </div>
+    <div class="date-picker-footer" data-test-skedpal="date-picker-footer">
+      <div class="date-picker-actions" data-test-skedpal="date-picker-actions">
+        <button
+          type="button"
+          class="btn muted"
+          data-date-picker-cancel
+          data-test-skedpal="date-picker-cancel"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn primary"
+          data-date-picker-apply
+          data-test-skedpal="date-picker-apply"
+        >
+          Apply
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<div
+  id="subsection-form-wrap"
+  class="task-modal hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="subsection-modal-title"
+  aria-describedby="subsection-modal-subtitle"
+  data-test-skedpal="subsection-form-wrap"
+>
+  <div class="task-modal__panel">
+    <div class="task-modal__header">
+      <div>
+        <p class="task-modal__eyebrow">Subsection</p>
+        <h3 class="task-modal__title" id="subsection-modal-title" data-test-skedpal="subsection-modal-title">
+          Add subsection
+        </h3>
+        <p
+          class="task-modal__subtitle"
+          id="subsection-modal-subtitle"
+          data-test-skedpal="subsection-modal-subtitle"
+        >
+          Define a subsection and default task settings it should inherit.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="modal-close-btn"
+        data-subsection-modal-close
+        aria-label="Close subsection form"
+        data-test-skedpal="modal-close-btn"
+      >
+        <svg
+          class="modal-close-icon"
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          data-test-skedpal="modal-close-icon"
+        >
+          <path
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M6 18 17.94 6M18 18 6.06 6"
+          ></path>
+        </svg>
+        <span class="sr-only" data-test-skedpal="modal-close-label">Close modal</span>
+      </button>
+    </div>
+    <form id="subsection-form" class="task-modal__form subsection-modal__form" data-test-skedpal="subsection-form">
+      <input type="hidden" id="subsection-section-id" />
+      <input type="hidden" id="subsection-parent-id" />
+      <div class="subsection-modal__layout" data-test-skedpal="subsection-modal-layout">
+        <div class="subsection-modal__grid subsection-modal__grid--top" data-test-skedpal="subsection-modal-top-grid">
+          <label class="field" data-test-skedpal="subsection-modal-name-field">
+            <span class="field-label">Subsection name</span>
+            <input
+              id="subsection-name"
+              required
+              placeholder="Enter name..."
+              class="field-input"
+              data-test-skedpal="subsection-name-input"
+            />
+          </label>
+          <label class="field" data-test-skedpal="subsection-modal-title-field">
+            <span class="field-label">Default task title</span>
+            <input
+              id="subsection-task-title"
+              placeholder="Task prefix..."
+              class="field-input"
+              data-test-skedpal="subsection-task-title-input"
+            />
+          </label>
+          <label class="field" data-test-skedpal="subsection-modal-link-field">
+            <span class="field-label">Reference link</span>
+            <input
+              id="subsection-task-link"
+              placeholder="https://..."
+              class="field-input"
+              data-test-skedpal="subsection-task-link-input"
+            />
+          </label>
+        </div>
+
+        <div class="subsection-modal__divider" data-test-skedpal="subsection-modal-divider">
+          <span data-test-skedpal="subsection-modal-divider-label">Temporal constraints</span>
+        </div>
+
+        <div
+          class="subsection-modal__grid subsection-modal__grid--temporal"
+          data-test-skedpal="subsection-modal-temporal-grid"
+        >
+          <label class="field" data-test-skedpal="subsection-modal-duration-field">
+            <span class="field-label">Duration</span>
+            <div class="field-input-wrap" data-test-skedpal="subsection-task-duration-wrap">
+              <input
+                id="subsection-task-duration"
+                type="text"
+                inputmode="numeric"
+                value="30m"
+                class="field-input field-input--stepped"
+                data-test-skedpal="subsection-task-duration-input"
+              />
+              <div class="field-stepper" data-test-skedpal="subsection-task-duration-stepper">
+                <button
+                  type="button"
+                  class="field-stepper-btn field-stepper-btn--up"
+                  aria-label="Increase duration"
+                  data-test-skedpal="subsection-task-duration-increase"
+                ></button>
+                <button
+                  type="button"
+                  class="field-stepper-btn field-stepper-btn--down"
+                  aria-label="Decrease duration"
+                  data-test-skedpal="subsection-task-duration-decrease"
+                ></button>
+              </div>
+            </div>
+          </label>
+          <label class="field" data-test-skedpal="subsection-modal-min-block-field">
+            <span class="field-label">Min block</span>
+            <div class="field-input-wrap" data-test-skedpal="subsection-task-min-block-wrap">
+              <input
+                id="subsection-task-min-block"
+                type="text"
+                inputmode="numeric"
+                value="30m"
+                class="field-input field-input--stepped"
+                data-test-skedpal="subsection-task-min-block-input"
+              />
+              <div class="field-stepper" data-test-skedpal="subsection-task-min-block-stepper">
+                <button
+                  type="button"
+                  class="field-stepper-btn field-stepper-btn--up"
+                  aria-label="Increase min block"
+                  data-test-skedpal="subsection-task-min-block-increase"
+                ></button>
+                <button
+                  type="button"
+                  class="field-stepper-btn field-stepper-btn--down"
+                  aria-label="Decrease min block"
+                  data-test-skedpal="subsection-task-min-block-decrease"
+                ></button>
+              </div>
+            </div>
+          </label>
+          <label class="field" data-test-skedpal="subsection-modal-priority-field">
+            <span class="field-label">Priority (1-5)</span>
+            <div class="priority-dropdown priority-dropdown--compact" data-test-skedpal="subsection-task-priority-dropdown">
+              <button
+                type="button"
+                class="priority-dropdown__trigger"
+                data-test-skedpal="subsection-task-priority-trigger"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-controls="subsection-task-priority-menu"
+                aria-label="Priority"
+              >
+                <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-trigger-icon"></span>
+                  <span class="priority-dropdown__text" data-test-skedpal="subsection-task-priority-trigger-text">
+                    <span class="priority-dropdown__label" data-test-skedpal="subsection-task-priority-trigger-label">
+                      P3
+                    </span>
+                  </span>
+                  <span class="priority-dropdown__value" data-test-skedpal="subsection-task-priority-trigger-value">
+                    
+                  </span>
+                <span class="priority-dropdown__caret" data-test-skedpal="subsection-task-priority-trigger-caret">
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path
+                      d="m5 7 5 5 5-5"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    ></path>
+                  </svg>
+                </span>
+              </button>
+              <div
+                id="subsection-task-priority-menu"
+                class="priority-dropdown__menu hidden"
+                role="listbox"
+                data-test-skedpal="subsection-task-priority-menu"
+              >
+                <button
+                  type="button"
+                  class="priority-dropdown__option"
+                  role="option"
+                  data-value="5"
+                  data-priority="5"
+                  data-test-skedpal="subsection-task-priority-option-5"
+                >
+                  <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-icon-5">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M7 4v16"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                      <path
+                        d="M8 5.5h8l-1.5 3L16 11.5H8"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                    </svg>
+                  </span>
+                  <span class="priority-dropdown__text">
+                    <span class="priority-dropdown__label">Priority 1</span>
+                  </span>
+                  <span class="priority-dropdown__value"></span>
+                </button>
+                <button
+                  type="button"
+                  class="priority-dropdown__option"
+                  role="option"
+                  data-value="4"
+                  data-priority="4"
+                  data-test-skedpal="subsection-task-priority-option-4"
+                >
+                  <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-icon-4">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M7 4v16"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                      <path
+                        d="M8 5.5h8l-1.5 3L16 11.5H8"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                    </svg>
+                  </span>
+                  <span class="priority-dropdown__text">
+                    <span class="priority-dropdown__label">Priority 2</span>
+                  </span>
+                  <span class="priority-dropdown__value"></span>
+                </button>
+                <button
+                  type="button"
+                  class="priority-dropdown__option"
+                  role="option"
+                  data-value="3"
+                  data-priority="3"
+                  data-test-skedpal="subsection-task-priority-option-3"
+                >
+                  <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-icon-3">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M7 4v16"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                      <path
+                        d="M8 5.5h8l-1.5 3L16 11.5H8"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                    </svg>
+                  </span>
+                  <span class="priority-dropdown__text">
+                    <span class="priority-dropdown__label">Priority 3</span>
+                  </span>
+                  <span class="priority-dropdown__value"></span>
+                </button>
+                <button
+                  type="button"
+                  class="priority-dropdown__option"
+                  role="option"
+                  data-value="2"
+                  data-priority="2"
+                  data-test-skedpal="subsection-task-priority-option-2"
+                >
+                  <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-icon-2">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M7 4v16"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                      <path
+                        d="M8 5.5h8l-1.5 3L16 11.5H8"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                    </svg>
+                  </span>
+                  <span class="priority-dropdown__text">
+                    <span class="priority-dropdown__label">Priority 4</span>
+                  </span>
+                  <span class="priority-dropdown__value"></span>
+                </button>
+                <button
+                  type="button"
+                  class="priority-dropdown__option"
+                  role="option"
+                  data-value="1"
+                  data-priority="1"
+                  data-test-skedpal="subsection-task-priority-option-1"
+                >
+                  <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-icon-1">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M7 4v16"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                      <path
+                        d="M8 5.5h8l-1.5 3L16 11.5H8"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                    </svg>
+                  </span>
+                  <span class="priority-dropdown__text">
+                    <span class="priority-dropdown__label">Priority 5</span>
+                  </span>
+                  <span class="priority-dropdown__value"></span>
+                </button>
+                <div class="priority-dropdown__hint" data-test-skedpal="subsection-task-priority-hint">
+                  Higher priority tasks are scheduled first.
+                </div>
+              </div>
+              <select
+                id="subsection-task-priority"
+                class="field-input priority-select sr-only"
+                data-test-skedpal="subsection-task-priority-select"
+              >
+                <option value="5">Priority 1</option>
+                <option value="4">Priority 2</option>
+                <option value="3" selected>Priority 3</option>
+                <option value="2">Priority 4</option>
+                <option value="1">Priority 5</option>
+              </select>
+            </div>
+          </label>
+          <label class="field" data-test-skedpal="subsection-modal-deadline-field">
+            <span class="field-label">Deadline</span>
+            <div class="field-input-wrap" data-test-skedpal="subsection-task-deadline-wrap">
+              <input
+                id="subsection-task-deadline"
+                type="text"
+                class="field-input field-input--clearable"
+                data-date-picker="true"
+                data-test-skedpal="subsection-task-deadline-input"
+              />
+              <button
+                type="button"
+                class="modal-close-btn field-clear-btn hidden"
+                aria-label="Clear deadline date"
+                data-test-skedpal="subsection-task-deadline-clear"
+              >
+                <svg
+                  class="modal-close-icon"
+                  aria-hidden="true"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  data-test-skedpal="modal-close-icon"
+                >
+                  <path
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M6 18 17.94 6M18 18 6.06 6"
+                  ></path>
+                </svg>
+                <span class="sr-only" data-test-skedpal="modal-close-label">Clear deadline</span>
+              </button>
+            </div>
+          </label>
+          <label class="field" data-test-skedpal="subsection-modal-start-from-field">
+            <span class="field-label">Start from</span>
+            <div class="field-input-wrap" data-test-skedpal="subsection-task-start-from-wrap">
+              <input
+                id="subsection-task-start-from"
+                type="text"
+                class="field-input field-input--clearable"
+                data-date-picker="true"
+                data-test-skedpal="subsection-task-start-from-input"
+              />
+              <button
+                type="button"
+                class="modal-close-btn field-clear-btn hidden"
+                aria-label="Clear start from date"
+                data-test-skedpal="subsection-task-start-from-clear"
+              >
+                <svg
+                  class="modal-close-icon"
+                  aria-hidden="true"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  data-test-skedpal="modal-close-icon"
+                >
+                  <path
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M6 18 17.94 6M18 18 6.06 6"
+                  ></path>
+                </svg>
+                <span class="sr-only" data-test-skedpal="modal-close-label">Clear start from</span>
+              </button>
+            </div>
+          </label>
+          <label class="field" data-test-skedpal="subsection-modal-reminder-field">
+            <span class="field-label">Reminder</span>
+            <input
+              id="subsection-task-reminder-days"
+              type="text"
+              inputmode="numeric"
+              placeholder="Leave blank for none"
+              class="field-input"
+              data-test-skedpal="subsection-task-reminder-days-input"
+            />
+          </label>
+          <label class="field" data-test-skedpal="subsection-modal-repeat-field">
+            <span class="field-label">Repeat</span>
+            <select
+              id="subsection-task-repeat"
+              class="field-input"
+              data-test-skedpal="subsection-task-repeat-select"
+            >
+              <option value="none" selected>Does not repeat</option>
+              <option value="custom">Saved pattern</option>
+              <option value="custom-new">Custom...</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="subsection-modal__split" data-test-skedpal="subsection-modal-bottom-grid">
+          <section class="subsection-modal__card" data-test-skedpal="subsection-modal-scheduling-card">
+            <div class="subsection-modal__card-header" data-test-skedpal="subsection-modal-scheduling-header">
+              <p class="subsection-modal__card-title" data-test-skedpal="subsection-modal-scheduling-title">
+                Scheduling logic
+              </p>
+              <p class="subsection-modal__card-copy" data-test-skedpal="subsection-modal-scheduling-copy">
+                Choose the defaults that new tasks in this subsection should inherit.
+              </p>
+            </div>
+            <div class="subsection-modal__card-body" data-test-skedpal="subsection-modal-scheduling-body">
+              <label class="field" data-test-skedpal="subsection-modal-template-field">
+                <span class="field-label">Default template</span>
+                <select
+                  id="subsection-task-template"
+                  class="field-input"
+                  data-test-skedpal="subsection-task-template-select"
+                ></select>
+              </label>
+              <label
+                class="field"
+                id="subsection-task-subtask-schedule-wrap"
+                data-test-skedpal="subsection-subtask-schedule-wrap"
+              >
+                <span class="field-label">Task sequencing mode</span>
+                <select
+                  id="subsection-task-subtask-schedule"
+                  class="field-input"
+                  data-test-skedpal="subsection-subtask-schedule"
+                >
+                  <option value="parallel">Parallel</option>
+                  <option value="sequential">Sequential</option>
+                  <option value="sequential-single">Sequential (One at a time)</option>
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <section
+            class="subsection-modal__card subsection-modal__card--timemaps"
+            data-test-skedpal="subsection-modal-timemaps-card"
+          >
+            <div class="subsection-modal__card-header" data-test-skedpal="subsection-modal-timemaps-header">
+              <p class="subsection-modal__card-title" data-test-skedpal="subsection-modal-timemaps-title">
+                Allowed TimeMaps
+              </p>
+              <p class="subsection-modal__card-copy" data-test-skedpal="subsection-modal-timemaps-copy">
+                Limit tasks created here to the schedules you want them to use.
+              </p>
+            </div>
+            <div
+              id="subsection-timemap-options"
+              class="timemap-pills timemap-pills--compact subsection-modal__timemap-pills"
+              data-test-skedpal="subsection-timemap-options"
+            ></div>
+          </section>
+        </div>
+      </div>
+      <div class="task-modal__actions subsection-modal__actions" data-test-skedpal="subsection-modal-actions">
+        <button type="button" class="btn muted" data-subsection-modal-close>Cancel</button>
+        <button type="submit" class="btn primary">Save Subsection</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div
+  id="repeat-modal"
+  class="task-modal hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="repeat-modal-title"
+  aria-describedby="repeat-modal-subtitle"
+  data-test-skedpal="repeat-modal"
+>
+  <div class="task-modal__panel">
+    <div class="task-modal__header">
+      <div>
+        <p class="task-modal__eyebrow">Repeat</p>
+        <h3 class="task-modal__title" id="repeat-modal-title" data-test-skedpal="repeat-modal-title">
+          Custom recurrence
+        </h3>
+        <p class="task-modal__subtitle" id="repeat-modal-subtitle" data-test-skedpal="repeat-modal-subtitle">
+          Set up a repeating pattern similar to Google Calendar.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="modal-close-btn"
+        data-repeat-modal-close
+        aria-label="Close repeat modal"
+        data-test-skedpal="modal-close-btn"
+      >
+        <svg
+          class="modal-close-icon"
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          data-test-skedpal="modal-close-icon"
+        >
+          <path
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M6 18 17.94 6M18 18 6.06 6"
+          ></path>
+        </svg>
+        <span class="sr-only" data-test-skedpal="modal-close-label">Close modal</span>
+      </button>
+    </div>
+    <div class="task-modal__form" id="task-repeat-custom">
+      <div class="grid md:grid-cols-[140px_1fr] gap-3 items-center">
+        <span class="field-label">Repeat every</span>
+        <div class="flex items-center gap-3">
+          <input
+            id="task-repeat-interval"
+            type="number"
+            min="1"
+            value="1"
+            class="field-input"
+            style="max-width: 110px"
+          />
+          <select id="task-repeat-unit" class="field-input" style="max-width: 150px">
+            <option value="day">day</option>
+            <option value="week">week</option>
+            <option value="month">month</option>
+            <option value="year">year</option>
+          </select>
+        </div>
+      </div>
+      <div
+        class="mt-3 hidden"
+        id="task-repeat-day-section"
+        data-test-skedpal="task-repeat-day-section"
+      >
+        <label class="field" data-test-skedpal="task-repeat-day-mode-field">
+          <span class="field-label">Daily options</span>
+          <select
+            id="task-repeat-day-mode"
+            class="field-input"
+            data-test-skedpal="task-repeat-day-mode"
+          >
+            <option value="anchor">Based on the scheduled day</option>
+            <option value="completion" selected>From last completed day</option>
+          </select>
+        </label>
+      </div>
+      <div
+        class="mt-3 hidden"
+        id="task-repeat-weekly-section"
+        data-test-skedpal="task-repeat-weekly-section"
+      >
+        <div class="space-y-2">
+          <span class="field-label">Repeat</span>
+          <label
+            class="flex items-start gap-2 text-xs text-slate-200"
+            data-test-skedpal="task-repeat-weekly-mode-any-label"
+          >
+            <input
+              type="radio"
+              name="task-repeat-weekly-mode"
+              id="task-repeat-weekly-mode-any"
+              value="any"
+              data-test-skedpal="task-repeat-weekly-mode-any"
+            />
+            <span>
+              Repeat
+              <span data-test-skedpal="task-repeat-weekly-any-count">1</span>
+              time(s) a week on any selected days
+            </span>
+          </label>
+          <label
+            class="flex items-start gap-2 text-xs text-slate-200"
+            data-test-skedpal="task-repeat-weekly-mode-all-label"
+          >
+            <input
+              type="radio"
+              name="task-repeat-weekly-mode"
+              id="task-repeat-weekly-mode-all"
+              value="all"
+              data-test-skedpal="task-repeat-weekly-mode-all"
+              checked
+            />
+            <span>
+              Repeat
+              <span data-test-skedpal="task-repeat-weekly-all-count">1</span>
+              time(s) on every selected day
+            </span>
+          </label>
+        </div>
+        <div class="mt-4" data-test-skedpal="task-repeat-weekly-days-wrap">
+          <span class="field-label">Repeat on</span>
+          <div
+            class="flex flex-wrap gap-2"
+            id="task-repeat-weekdays"
+            data-test-skedpal="task-repeat-weekdays"
+          ></div>
+        </div>
+      </div>
+      <div class="mt-3 hidden" id="task-repeat-monthly-section">
+        <label class="field">
+          <span class="field-label">Monthly options</span>
+          <select id="task-repeat-monthly-mode" class="field-input" data-test-skedpal="task-repeat-monthly-mode">
+            <option value="day">Monthly on day</option>
+            <option value="nth">Monthly on the</option>
+            <option value="range">Monthly between</option>
+          </select>
+        </label>
+        <div class="grid md:grid-cols-2 gap-3 mt-2">
+          <label class="field" id="task-repeat-monthly-day-wrap">
+            <span class="field-label">Day of month</span>
+            <input id="task-repeat-monthly-day" type="number" min="1" max="31" class="field-input" />
+          </label>
+          <div class="grid grid-cols-2 gap-2" id="task-repeat-monthly-nth-wrap">
+            <label class="field">
+              <span class="field-label">Nth</span>
+              <select id="task-repeat-monthly-nth" class="field-input">
+                <option value="1">First</option>
+                <option value="2">Second</option>
+                <option value="3">Third</option>
+                <option value="4">Fourth</option>
+                <option value="-1">Last</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">Weekday</span>
+              <select id="task-repeat-monthly-weekday" class="field-input">
+                <option value="0">Sunday</option>
+                <option value="1">Monday</option>
+                <option value="2">Tuesday</option>
+                <option value="3">Wednesday</option>
+                <option value="4">Thursday</option>
+                <option value="5">Friday</option>
+                <option value="6">Saturday</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div
+          class="grid md:grid-cols-2 gap-3 mt-2 hidden"
+          id="task-repeat-monthly-range-wrap"
+          data-test-skedpal="task-repeat-monthly-range-wrap"
+        >
+          <label class="field" data-test-skedpal="task-repeat-monthly-range-start-field">
+            <span class="field-label">Range start</span>
+            <input
+              id="task-repeat-monthly-range-start"
+              type="text"
+              class="field-input"
+              data-date-picker="true"
+              data-test-skedpal="task-repeat-monthly-range-start"
+            />
+          </label>
+          <label class="field" data-test-skedpal="task-repeat-monthly-range-end-field">
+            <span class="field-label">Range end</span>
+            <input
+              id="task-repeat-monthly-range-end"
+              type="text"
+              class="field-input"
+              data-date-picker="true"
+              data-test-skedpal="task-repeat-monthly-range-end"
+            />
+          </label>
+        </div>
+      </div>
+      <div class="mt-3 hidden" id="task-repeat-yearly-section" data-test-skedpal="task-repeat-yearly-section">
+        <div
+          class="grid md:grid-cols-2 gap-3"
+          id="task-repeat-yearly-range-wrap"
+          data-test-skedpal="task-repeat-yearly-range-wrap"
+        >
+          <label class="field" data-test-skedpal="task-repeat-yearly-range-start-field">
+            <span class="field-label">Range start</span>
+            <input
+              id="task-repeat-yearly-range-start"
+              type="text"
+              class="field-input"
+              data-date-picker="true"
+              data-test-skedpal="task-repeat-yearly-range-start"
+            />
+          </label>
+          <label class="field" data-test-skedpal="task-repeat-yearly-range-end-field">
+            <span class="field-label">Range end</span>
+            <input
+              id="task-repeat-yearly-range-end"
+              type="text"
+              class="field-input"
+              data-date-picker="true"
+              data-test-skedpal="task-repeat-yearly-range-end"
+            />
+          </label>
+        </div>
+      </div>
+      <div class="mt-3 space-y-2">
+        <span class="field-label">Ends</span>
+        <label class="flex items-center gap-2 text-xs text-slate-200">
+          <input type="radio" name="task-repeat-end" id="task-repeat-end-never" value="never" checked />
+          <span>Never</span>
+        </label>
+        <label class="flex items-center gap-2 text-xs text-slate-200">
+          <input type="radio" name="task-repeat-end" id="task-repeat-end-on" value="on" />
+          <span>On</span>
+          <input
+            type="text"
+            id="task-repeat-end-date"
+            class="field-input"
+            style="max-width: 180px"
+            data-date-picker="true"
+            data-test-skedpal="task-repeat-end-date"
+          />
+        </label>
+        <label class="flex items-center gap-2 text-xs text-slate-200">
+          <input type="radio" name="task-repeat-end" id="task-repeat-end-after" value="after" />
+          <span>After</span>
+          <input
+            type="number"
+            min="1"
+            value="1"
+            id="task-repeat-end-count"
+            class="field-input"
+            style="max-width: 120px"
+          />
+          <span>occurrence(s)</span>
+        </label>
+      </div>
+      <div class="task-modal__actions">
+        <button type="button" class="btn muted" data-repeat-modal-close>Cancel</button>
+        <button type="button" class="btn primary" id="task-repeat-save">Save repeat</button>
+      </div>
+    </div>
+  </div>
+</div>
+
     <script src="../vendor/lightgallery/lightgallery.min.js"></script>
     <script src="../vendor/lightgallery/plugins/thumbnail/lg-thumbnail.min.js"></script>
     <script src="../vendor/lightgallery/plugins/zoom/lg-zoom.min.js"></script>
     <script src="../vendor/lightgallery/plugins/fullscreen/lg-fullscreen.min.js"></script>
-    <script type="module" src="./bootstrap.js"></script>
+    <script type="module" src="../src/ui/page.js"></script>
   </body>
 </html>

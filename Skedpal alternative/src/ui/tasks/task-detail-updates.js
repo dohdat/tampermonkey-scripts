@@ -87,6 +87,38 @@ function hasMountedTaskViews() {
   );
 }
 
+function syncTaskListView(domRefs, renderTasks, renderBreadcrumb, timeMaps) {
+  const isTasksActive = domRefs.appShell?.dataset?.activeView === "tasks";
+  if (domRefs.taskList && isTasksActive) {
+    renderTasks(state.tasksCache, timeMaps);
+    renderBreadcrumb();
+    state.tasksViewNeedsRender = false;
+    return;
+  }
+  if (domRefs.taskList) {
+    state.tasksViewNeedsRender = true;
+  }
+}
+
+async function syncTodayView(domRefs, refreshTodayView, timeMaps) {
+  if (!domRefs.todayList || domRefs.appShell?.dataset?.activeView !== "today") {return;}
+  const todayOptions = {
+    collapsedTasks: state.collapsedTasks,
+    expandedTaskDetails: state.expandedTaskDetails
+  };
+  await refreshTodayView(state.tasksCache, timeMaps, todayOptions).catch((error) => {
+    console.warn("Failed to refresh today view external events.", error);
+  });
+}
+
+async function syncCalendarView(domRefs, renderCalendar) {
+  const shouldRefreshCalendar =
+    domRefs.tasksCalendarSplitWrap?.dataset?.split === "true" ||
+    domRefs.appShell?.dataset?.activeView === "calendar";
+  if (!domRefs.calendarGrid || !shouldRefreshCalendar) {return;}
+  await renderCalendar(state.tasksCache);
+}
+
 async function refreshTaskViewsFromCache() {
   if (!hasMountedTaskViews()) {return;}
   const [
@@ -96,7 +128,7 @@ async function refreshTaskViewsFromCache() {
     { renderCalendar },
     { renderTaskReminderBadge },
     { renderTasks },
-    { refreshTodayView, renderTodayView }
+    { refreshTodayView }
   ] = await Promise.all([
     import("../constants.js"),
     import("../navigation.js"),
@@ -107,27 +139,9 @@ async function refreshTaskViewsFromCache() {
     import("./today-view.js")
   ]);
   const timeMaps = Array.isArray(state.tasksTimeMapsCache) ? state.tasksTimeMapsCache : [];
-  if (domRefs.taskList) {
-    renderTasks(state.tasksCache, timeMaps);
-    renderBreadcrumb();
-  }
-  if (domRefs.todayList) {
-    const todayOptions = {
-      collapsedTasks: state.collapsedTasks,
-      expandedTaskDetails: state.expandedTaskDetails
-    };
-    const isTodayActive = domRefs.appShell?.dataset?.activeView === "today";
-    if (isTodayActive) {
-      await refreshTodayView(state.tasksCache, timeMaps, todayOptions).catch((error) => {
-        console.warn("Failed to refresh today view external events.", error);
-      });
-    } else {
-      renderTodayView(state.tasksCache, timeMaps, todayOptions);
-    }
-  }
-  if (domRefs.calendarGrid) {
-    await renderCalendar(state.tasksCache);
-  }
+  syncTaskListView(domRefs, renderTasks, renderBreadcrumb, timeMaps);
+  await syncTodayView(domRefs, refreshTodayView, timeMaps);
+  await syncCalendarView(domRefs, renderCalendar);
   renderReportIfVisible(state.tasksCache);
   renderTaskReminderBadge(state.tasksCache);
 }

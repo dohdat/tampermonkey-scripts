@@ -79,20 +79,7 @@ export const REPORT_TIMEMAP_SEARCH_IGNORED_WORDS = Object.freeze([
   "the",
   "to"
 ]);
-export const REPORT_SECTION_OPTIONS = Object.freeze([
-  {
-    id: REPORT_SECTION_TIMEMAPS,
-    label: "TimeMaps"
-  },
-  {
-    id: REPORT_SECTION_REPEATS,
-    label: "Repeats"
-  },
-  {
-    id: REPORT_SECTION_REMINDERS,
-    label: "Reminders"
-  }
-]);
+export const REPORT_SECTION_OPTIONS = Object.freeze([{ id: REPORT_SECTION_TIMEMAPS, label: "TimeMaps" }, { id: REPORT_SECTION_REPEATS, label: "Repeats" }, { id: REPORT_SECTION_REMINDERS, label: "Reminders" }]);
 export const SETTINGS_SECTION_OPTIONS = Object.freeze([
   { id: SETTINGS_SECTION_SECTIONS, label: "Sections" },
   { id: SETTINGS_SECTION_TEMPLATES, label: "Templates" },
@@ -141,13 +128,11 @@ export const TASK_ACTION_MENU_VIEWPORT_PADDING_PX = EIGHT;
 export const TASK_ACTION_MENU_POINTER_OFFSET_PX = FOUR;
 export const TASK_ACTION_MENU_FALLBACK_WIDTH_PX = 176;
 export const TASK_ACTION_MENU_FALLBACK_HEIGHT_PX = 220;
+export const TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS = Object.freeze({ a: "task-menu-add-subtask", d: "task-menu-duplicate", e: "task-menu-edit", m: "task-menu-move", n: "task-menu-min-duration", p: "task-menu-priority", r: "task-menu-remind", u: "task-menu-duration", x: "task-menu-delete" });
+export const TASK_SELECTION_BULK_SHORTCUT_FOCUS_FIELDS = Object.freeze({ e: "", m: "moveTo", n: "minBlock", p: "priority", u: "duration" });
 export const UI_GLOBAL_SEARCH_RESULT_LIMIT = 40, UI_GLOBAL_SEARCH_SUGGESTION_LIMIT = 18;
 export const UI_GLOBAL_SEARCH_GROUP_ORDER = Object.freeze(["Commands", "Navigation", "Tasks", "Sections", "Templates", "TimeMaps", "Settings", "Reports"]);
-export const TASK_COMPLETE_SOUND_NOTES = Object.freeze([
-  TASK_COMPLETE_SOUND_NOTE_E5,
-  TASK_COMPLETE_SOUND_NOTE_G5,
-  TASK_COMPLETE_SOUND_NOTE_C6
-]);
+export const TASK_COMPLETE_SOUND_NOTES = Object.freeze([TASK_COMPLETE_SOUND_NOTE_E5, TASK_COMPLETE_SOUND_NOTE_G5, TASK_COMPLETE_SOUND_NOTE_C6]);
 export const REPORT_PRIORITY_RGB_VAR_BY_VALUE = {
   1: "--color-green-500-rgb",
   2: "--color-lime-400-rgb",

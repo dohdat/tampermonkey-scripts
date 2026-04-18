@@ -42,7 +42,7 @@ export const state = {
   navStack: [],
   navIndex: -1,
   sortableInstances: [],
-  taskDeleteShortcutCleanup: null,
+  taskShortcutCleanup: null,
   tasksCalendarSplit: true,
   calendarViewMode: "day",
   calendarViewAnimationTimeout: null,

@@ -2,6 +2,7 @@ import { state } from "../state/page-state.js";
 import {
   caretDownIconSvg,
   caretRightIconSvg,
+  TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS,
   TASK_ACTION_MENU_FALLBACK_HEIGHT_PX,
   TASK_ACTION_MENU_FALLBACK_WIDTH_PX,
   TASK_ACTION_MENU_POINTER_OFFSET_PX,
@@ -207,18 +208,7 @@ function createTaskMenuHandlers(taskId, options = {}) {
   }
 
   function getMenuActionButton(menu, key) {
-    const keyMap = {
-      e: "task-menu-edit",
-      p: "task-menu-priority",
-      u: "task-menu-duration",
-      n: "task-menu-min-duration",
-      m: "task-menu-move",
-      d: "task-menu-duplicate",
-      r: "task-menu-remind",
-      a: "task-menu-add-subtask",
-      x: "task-menu-delete"
-    };
-    const testAttr = keyMap[key];
+    const testAttr = TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS[key];
     if (!testAttr) {return null;}
     return menu.querySelector?.(`[data-test-skedpal="${testAttr}"]`) || null;
   }

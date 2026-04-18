@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS } from "../../data/db.js";
+import { CALENDAR_DEFAULT_VIEW_MODE } from "../../core/constants.js";
 
 export const state = {
   settingsCache: { ...DEFAULT_SETTINGS },
@@ -44,7 +45,7 @@ export const state = {
   sortableInstances: [],
   taskShortcutCleanup: null,
   tasksCalendarSplit: true,
-  calendarViewMode: "day",
+  calendarViewMode: CALENDAR_DEFAULT_VIEW_MODE,
   calendarViewAnimationTimeout: null,
   calendarAnchorDate: new Date(),
   calendarExternalEvents: [],

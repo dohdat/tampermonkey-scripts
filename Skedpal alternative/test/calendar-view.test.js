@@ -507,9 +507,8 @@ describe("calendar view", () => {
 
   it("animates the calendar grid when switching view modes", () => {
     withCalendarTimerStubs((timeoutFns) => {
-      state.calendarViewMode = "day";
       initCalendarView();
-      domRefs.calendarThreeBtn._handlers.click();
+      domRefs.calendarWeekBtn._handlers.click();
 
       assert.strictEqual(domRefs.calendarGrid.classList.contains("calendar-grid--view-transition"), true);
       assert.strictEqual(domRefs.calendarGrid.dataset.viewTransitionDirection, "forward");
@@ -544,7 +543,7 @@ describe("calendar view", () => {
     assert.strictEqual(getCalendarViewStep("three"), 3);
     assert.strictEqual(getCalendarViewStep("week"), 7);
     state.calendarViewMode = "";
-    assert.strictEqual(getActiveCalendarViewMode(false), "week");
+    assert.strictEqual(getActiveCalendarViewMode(false), "three");
     assert.strictEqual(getActiveCalendarViewMode(true), "day");
     domRefs.calendarTitle = null;
     updateCalendarTitle("day");
@@ -614,6 +613,37 @@ describe("calendar view", () => {
     globalThis.window = originalWindow;
     globalThis.setInterval = originalSetInterval;
     globalThis.clearInterval = originalClearInterval;
+  });
+
+  it("defaults standalone calendar to three-day view on init", () => {
+    const originalWindow = globalThis.window;
+    const originalSetInterval = globalThis.setInterval;
+    const originalClearInterval = globalThis.clearInterval;
+    globalThis.window = {
+      location: { href: "https://example.com/?view=calendar&calendarView=week" },
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+    globalThis.setInterval = () => 1;
+    globalThis.clearInterval = () => {};
+    globalThis.window.setInterval = globalThis.setInterval;
+    globalThis.window.clearInterval = globalThis.clearInterval;
+    domRefs.appShell.dataset.activeView = "calendar";
+    state.calendarViewMode = "week";
+
+    try {
+      initCalendarView();
+      assert.strictEqual(state.calendarViewMode, "three");
+      assert.strictEqual(
+        domRefs.calendarThreeBtn.classList.contains("calendar-view-btn--active"),
+        true
+      );
+    } finally {
+      cleanupCalendarView();
+      globalThis.window = originalWindow;
+      globalThis.setInterval = originalSetInterval;
+      globalThis.clearInterval = originalClearInterval;
+    }
   });
 
   it("tears down calendar runtime listeners when the view becomes hidden", () => {

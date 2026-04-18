@@ -51,6 +51,11 @@ function setupResizeListener() {
 - Keep `manifest.json` host permissions tight and scope additions to what is strictly required.
 - Images/assets live in `icons/`; vendorized libraries belong in `vendor/` and should be versioned.
 
+## Chrome Debug
+- If asked to open a page with Chrome remote debugging, run `C:\Users\datd\tools\chrome-debug.cmd "<url>"`.
+- The launcher starts Chrome with `--remote-debugging-port=9222` and opens the requested URL in an isolated profile.
+- Check available DevTools targets at `http://127.0.0.1:9222/json/list`.
+
 ## Quick Review Checklist
 - Metadata/version updated for user scripts; manifest and permissions remain minimal.
 - Scheduling changes keep deadline/priority/TimeMap rules intact; background service worker remains lightweight.

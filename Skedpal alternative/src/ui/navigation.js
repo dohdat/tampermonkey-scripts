@@ -4,11 +4,11 @@
   domRefs,
   homeIconSvg
 } from "./constants.js";
+import { CALENDAR_DEFAULT_VIEW_MODE, CALENDAR_SPLIT_VIEW_MODE } from "../core/constants.js";
 import { state } from "./state/page-state.js";
 import { saveSettings } from "../data/db.js";
 import { renderReportIfVisible } from "./report.js";
 import {
-  parseCalendarViewFromUrl,
   parseViewFromUrl,
   parseZoomFromUrl,
   updateUrlWithView,
@@ -182,11 +182,11 @@ function maybeUpdateViewUrl(updateUrl, currentView, resolvedTarget, historyMode)
 
 function syncCalendarViewModeForTarget(resolvedTarget, showCalendarSplit) {
   if (showCalendarSplit) {
-    state.calendarViewMode = "day";
+    state.calendarViewMode = CALENDAR_SPLIT_VIEW_MODE;
     return;
   }
   if (resolvedTarget === "calendar") {
-    state.calendarViewMode = parseCalendarViewFromUrl(state.calendarViewMode || "day");
+    state.calendarViewMode = CALENDAR_DEFAULT_VIEW_MODE;
   }
 }
 
@@ -476,10 +476,6 @@ function handleBreadcrumbClick(event) {
 
 export function applyNavigationFromUrl() {
   const view = parseViewFromUrl("tasks");
-  const calendarView = parseCalendarViewFromUrl(state.calendarViewMode || "day");
-  if (view === "calendar" && calendarView !== state.calendarViewMode) {
-    state.calendarViewMode = calendarView;
-  }
   switchView(view, { focusCalendar: false, updateUrl: false, historyMode: "replace" });
   if (view === "tasks") {
     const zoom = parseZoomFromUrl();

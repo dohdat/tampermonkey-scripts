@@ -1,3 +1,4 @@
+import { CALENDAR_DEFAULT_VIEW_MODE, CALENDAR_SPLIT_VIEW_MODE } from "../core/constants.js";
 import {
   MINUTES_PER_HOUR,
   MS_PER_MINUTE,
@@ -17,7 +18,6 @@ import {
 import { state } from "./state/page-state.js";
 import { persistGoogleCalendarTaskCompletionSettings } from "./google-calendar-task-completion-settings.js";
 import { addCalendarDays, getCalendarRange, getDayKey } from "./calendar-utils.js";
-import { parseCalendarViewFromUrl, updateUrlWithCalendarView } from "./utils.js";
 import {
   animateCalendarGridTransition,
   applyCalendarViewModeAnimation,
@@ -438,11 +438,10 @@ function handleCalendarGridClick(event) {
 }
 
 function setCalendarViewMode(viewMode) {
-  const previousViewMode = state.calendarViewMode || "day";
+  const previousViewMode = state.calendarViewMode || CALENDAR_DEFAULT_VIEW_MODE;
   if (previousViewMode === viewMode) {return;}
   applyCalendarViewModeAnimation(previousViewMode, viewMode, isCalendarSplitVisible());
   state.calendarViewMode = viewMode;
-  updateUrlWithCalendarView(viewMode);
   state.calendarExternalAllowFetch = true;
   renderCalendar();
 }
@@ -593,7 +592,9 @@ export function initCalendarView() {
     return;
   }
   calendarViewInitialized = true;
-  state.calendarViewMode = parseCalendarViewFromUrl(state.calendarViewMode || "day");
+  state.calendarViewMode = isCalendarSplitVisible()
+    ? CALENDAR_SPLIT_VIEW_MODE
+    : CALENDAR_DEFAULT_VIEW_MODE;
   const {
     calendarPrevBtn,
     calendarNextBtn,

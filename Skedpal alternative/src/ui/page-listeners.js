@@ -1,4 +1,5 @@
 import { DEFAULT_TASK_REPEAT, HALF, domRefs } from "./constants.js";
+import { CALENDAR_SPLIT_VIEW_MODE } from "../core/constants.js";
 import { resetTimeMapForm, initTimeMapFormInteractions, handleTimeMapSubmit, handleTimeMapListClick, openTimeMapForm, closeTimeMapForm } from "./time-maps.js";
 import { setRepeatFromSelection } from "./repeat.js";
 import { registerRepeatEventHandlers } from "./repeat-events.js";
@@ -27,7 +28,7 @@ import {
   switchView,
   goHome
 } from "./navigation.js";
-import { applyPrioritySelectColor, updateUrlWithCalendarView } from "./utils.js";
+import { applyPrioritySelectColor } from "./utils.js";
 import { closeTaskForm } from "./ui.js";
 import { indentTaskUnderPrevious, outdentTask } from "./tasks/tasks-sortable.js";
 import { indentSelectedTasks, outdentSelectedTasks } from "./tasks/task-multi-select.js";
@@ -128,9 +129,8 @@ function handleNavButtonClick(event) {
   if (action === "toggle-calendar-split") {
     state.tasksCalendarSplit = !state.tasksCalendarSplit;
     if (state.tasksCalendarSplit) {
-      state.calendarViewMode = "day";
+      state.calendarViewMode = CALENDAR_SPLIT_VIEW_MODE;
       state.calendarAnchorDate = new Date();
-      updateUrlWithCalendarView("day");
     }
     switchView("tasks", {
       focusCalendar: state.tasksCalendarSplit,

@@ -1,3 +1,4 @@
+import { CALENDAR_DEFAULT_VIEW_MODE, CALENDAR_SPLIT_VIEW_MODE } from "../core/constants.js";
 import {
   CALENDAR_VIEW_MODE_ANIMATION_MS,
   DAYS_PER_WEEK,
@@ -22,7 +23,9 @@ function getCalendarViewAnimationOrder(viewMode) {
 }
 
 export function getActiveCalendarViewMode(isSplitVisible) {
-  return isSplitVisible ? "day" : (state.calendarViewMode || "week");
+  return isSplitVisible
+    ? CALENDAR_SPLIT_VIEW_MODE
+    : (state.calendarViewMode || CALENDAR_DEFAULT_VIEW_MODE);
 }
 
 export function getCalendarViewStep(viewMode) {

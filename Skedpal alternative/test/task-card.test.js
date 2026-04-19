@@ -180,6 +180,75 @@ describe("task card", () => {
     assert.strictEqual(titleActions.children[1], hoverActions);
   });
 
+  it("renders a notes button when the task has notes", () => {
+    const task = {
+      id: "t-notes",
+      title: "With notes",
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: ["tm-1"],
+      notes: "Remember the edge cases",
+      completed: false,
+      scheduleStatus: "unscheduled"
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    const notesBtn = findByTestAttr(card, "task-notes-btn");
+    const notesIcon = findByTestAttr(card, "task-notes-icon");
+    const titleActions = findByTestAttr(card, "task-title-actions");
+    const hoverActions = findByTestAttr(card, "task-title-hover-actions");
+
+    assert.ok(notesBtn);
+    assert.ok(notesIcon);
+    assert.ok(titleActions);
+    assert.ok(hoverActions);
+    assert.strictEqual(notesBtn.dataset.toggleTaskDetails, task.id);
+    assert.strictEqual(notesBtn.attributes["aria-label"], "Show notes");
+    assert.strictEqual(notesBtn.attributes["aria-pressed"], "false");
+    assert.strictEqual(titleActions.children[0], notesBtn);
+    assert.strictEqual(titleActions.children[1], hoverActions);
+  });
+
+  it("keeps the notes button pressed when details are expanded", () => {
+    const task = {
+      id: "t-notes-open",
+      title: "Expanded notes",
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: ["tm-1"],
+      notes: "Already expanded",
+      completed: false,
+      scheduleStatus: "unscheduled"
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set([task.id]),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    const notesBtn = findByTestAttr(card, "task-notes-btn");
+
+    assert.ok(notesBtn);
+    assert.strictEqual(notesBtn.attributes["aria-label"], "Hide notes");
+    assert.strictEqual(notesBtn.attributes["aria-pressed"], "true");
+  });
+
   it("keeps action buttons accessible without native title tooltips", () => {
     const task = {
       id: "t-actions",
@@ -682,6 +751,39 @@ describe("task card", () => {
     assert.ok(unknownOption);
     assert.ok(repeat.textContent.includes("Every 2 weeks"));
     assert.ok(unknownOption.textContent.includes("Unknown"));
+  });
+
+  it("renders notes in expanded details with a copy action", () => {
+    const task = {
+      id: "t-notes",
+      title: "Notes task",
+      notes: "First line\nSecond line",
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: ["tm-1"],
+      completed: false
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(["t-notes"]),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    const notesPanel = findByTestAttr(card, "task-notes-details");
+    const notes = findByTestAttr(card, "task-notes");
+    const copyBtn = findByTestAttr(card, "task-notes-copy");
+
+    assert.ok(notesPanel);
+    assert.ok(notes);
+    assert.ok(copyBtn);
+    assert.strictEqual(notes.textContent, "First line\nSecond line");
+    assert.strictEqual(copyBtn.attributes["aria-label"], "Copy notes");
   });
 
   it("uses custom tooltips for task-card title and related controls", () => {

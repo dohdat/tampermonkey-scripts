@@ -90,6 +90,7 @@ const {
   taskDeadlineInput,
   taskStartFromInput,
   taskLinkInput,
+  taskNotesInput,
   taskMinBlockInput,
   taskParentIdInput,
   taskSectionSelect,
@@ -210,6 +211,7 @@ function getTaskFormValues() {
     deadline: taskDeadlineInput.value,
     startFrom: taskStartFromInput.value,
     link: (taskLinkInput.value || "").trim(),
+    notes: normalizeTaskNotesValue(taskNotesInput),
     timeMapIds: collectSelectedValues(taskTimeMapOptions),
     section: taskSectionSelect.value || (state.settingsCache.sections || [])[0]?.id || "",
     subsection: taskSubsectionSelect.value || "",
@@ -217,6 +219,11 @@ function getTaskFormValues() {
     templateId: taskTemplateSelect?.value || "",
     streakEnabled: Boolean(taskStreakEnabledInput?.checked)
   };
+}
+
+function normalizeTaskNotesValue(input) {
+  if (typeof input?.value !== "string") {return "";}
+  return input.value.replace(/\r\n/g, "\n").trim();
 }
 
 export { validateTaskForm };
@@ -264,12 +271,31 @@ function resolveTaskSubtaskScheduleMode(existingTask, isParentTask) {
     isSelectorVisible: isParentTask || isSelectorVisible
   });
 }
+
+function resolveTaskParentId(values, parentTask) {
+  return parentTask?.id || values.parentId || null;
+}
+
+function resolveTaskReminders(reminders, existingTask) {
+  if (Array.isArray(reminders)) {return reminders;}
+  return existingTask?.reminders || [];
+}
+
+function resolveTaskCompletionState(existingTask) {
+  return {
+    completed: existingTask?.completed || false,
+    completedAt: existingTask?.completedAt || null,
+    completedOccurrences: existingTask?.completedOccurrences || []
+  };
+}
+
 function buildTaskPayload(values, existingTask, parentTask, isParentTask, order, reminders) {
   const repeat = resolveTaskRepeatSelection();
   const streakEnabled = Boolean(values.streakEnabled && repeat?.type !== TASK_REPEAT_NONE);
   const subtaskScheduleMode = resolveTaskSubtaskScheduleMode(existingTask, isParentTask);
   const deadline = parseLocalDateInput(values.deadline);
   const startFrom = parseLocalDateInput(values.startFrom);
+  const completionState = resolveTaskCompletionState(existingTask);
   const repeatAnchor = resolveRepeatAnchor({
     repeat,
     startFrom,
@@ -284,8 +310,9 @@ function buildTaskPayload(values, existingTask, parentTask, isParentTask, order,
     priority: values.priority,
     deadline,
     startFrom,
-    subtaskParentId: parentTask?.id || values.parentId || null,
+    subtaskParentId: resolveTaskParentId(values, parentTask),
     link: values.link || "",
+    notes: values.notes || "",
     timeMapIds: values.timeMapIds,
     section: values.section,
     subsection: values.subsection,
@@ -293,10 +320,8 @@ function buildTaskPayload(values, existingTask, parentTask, isParentTask, order,
     subtaskScheduleMode,
     repeat,
     streakEnabled,
-    reminders: Array.isArray(reminders) ? reminders : existingTask?.reminders || [],
-    completed: existingTask?.completed || false,
-    completedAt: existingTask?.completedAt || null,
-    completedOccurrences: existingTask?.completedOccurrences || [],
+    reminders: resolveTaskReminders(reminders, existingTask),
+    ...completionState,
     repeatAnchor,
     scheduleStatus: TASK_STATUS_UNSCHEDULED,
     scheduledStart: null,

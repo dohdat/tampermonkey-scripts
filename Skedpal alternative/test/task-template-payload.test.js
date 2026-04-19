@@ -33,6 +33,7 @@ describe("task template payload helpers", () => {
       id: "t1",
       title: "Template",
       link: "",
+      notes: "Capture rollout details",
       durationMin: 30,
       minBlockMin: 15,
       priority: 3,
@@ -50,6 +51,7 @@ describe("task template payload helpers", () => {
     assert.strictEqual(payload.order, 7);
     assert.strictEqual(payload.streakEnabled, true);
     assert.strictEqual(payload.subtaskScheduleMode, SUBTASK_SCHEDULE_SEQUENTIAL);
+    assert.strictEqual(payload.notes, "Capture rollout details");
     assert.deepStrictEqual(payload.subtasks, existing.subtasks);
   });
 
@@ -103,6 +105,7 @@ describe("task template payload helpers", () => {
       id: "s1",
       title: "Child",
       link: "",
+      notes: "Child details",
       durationMin: 20,
       minBlockMin: 10,
       priority: 1,
@@ -123,6 +126,7 @@ describe("task template payload helpers", () => {
     assert.strictEqual(payload.subtaskParentId, "parent-1");
     assert.strictEqual(payload.streakEnabled, true);
     assert.strictEqual(payload.subtaskScheduleMode, SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE);
+    assert.strictEqual(payload.notes, "Child details");
   });
 
   it("honors explicit parent ids for template subtasks", () => {

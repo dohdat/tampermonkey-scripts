@@ -45,6 +45,7 @@ const {
   taskDeadlineInput,
   taskStartFromInput,
   taskLinkInput,
+  taskNotesInput,
   taskLinkClearBtn,
   taskDurationInput,
   taskMinBlockInput,
@@ -263,6 +264,7 @@ export function resetTaskForm(shouldClose = false) {
   resetTaskTemplateSelect();
   setTaskTitleValue("");
   taskLinkInput.value = "";
+  if (taskNotesInput) {taskNotesInput.value = "";}
   syncTaskLinkClear();
   setMinutesInputValue(document.getElementById("task-duration"), DEFAULT_TASK_DURATION_MIN);
   setMinutesInputValue(taskMinBlockInput, DEFAULT_TASK_MIN_BLOCK_MIN);
@@ -291,6 +293,7 @@ function setTaskFormBasics({
   parentId = "",
   title = "",
   link = "",
+  notes = "",
   durationMin = DEFAULT_TASK_DURATION_MIN,
   minBlockMin = DEFAULT_TASK_MIN_BLOCK_MIN,
   priority = DEFAULT_TASK_PRIORITY,
@@ -304,6 +307,7 @@ function setTaskFormBasics({
   taskParentIdInput.value = parentId;
   setTaskTitleValue(title);
   taskLinkInput.value = link;
+  if (taskNotesInput) {taskNotesInput.value = notes;}
   syncTaskLinkClear();
   setMinutesInputValue(document.getElementById("task-duration"), durationMin || DEFAULT_TASK_DURATION_MIN);
   setMinutesInputValue(taskMinBlockInput, minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
@@ -419,37 +423,44 @@ export function startSubtaskFromTask(task, options = {}) {
   }
 }
 
+function populateTaskEditBasics(task) {
+  setTaskFormBasics({
+    id: task.id,
+    parentId: task.subtaskParentId || "",
+    title: task.title,
+    link: task.link || "",
+    notes: task.notes || "",
+    durationMin: task.durationMin,
+    minBlockMin: task.minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN,
+    priority: task.priority,
+    deadline: task.deadline || "",
+    startFrom: task.startFrom || "",
+    repeat: task.repeat,
+    streakEnabled: task.streakEnabled
+  });
+}
+
+function syncTaskEditScheduling(task, isParentTask) {
+  const showSchedule = shouldShowSubtaskSchedule(task, isParentTask);
+  if (taskSubtaskScheduleWrap) {
+    taskSubtaskScheduleWrap.classList.toggle("hidden", !showSchedule);
+  }
+  if (taskSubtaskScheduleSelect) {
+    taskSubtaskScheduleSelect.value = normalizeSubtaskScheduleMode(task.subtaskScheduleMode);
+  }
+}
+
 export function openTaskEdit(task, options = {}) {
   if (!task) {return;}
   resetTaskFormMode();
   resetTaskTemplateSelect();
   const { switchView: shouldSwitchView = true } = options;
   const isParentTask = state.tasksCache.some((t) => t.subtaskParentId === task.id);
-  document.getElementById("task-id").value = task.id;
-  setTaskTitleValue(task.title);
-  taskLinkInput.value = task.link || "";
-  syncTaskLinkClear();
-  setMinutesInputValue(document.getElementById("task-duration"), task.durationMin);
-  setMinutesInputValue(taskMinBlockInput, task.minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
-  document.getElementById("task-priority").value = String(task.priority);
-  applyPrioritySelectColor(taskPriorityInput);
-  notifyPriorityChange();
-  taskDeadlineInput.value = task.deadline ? task.deadline.slice(0, TEN) : "";
-  taskStartFromInput.value = task.startFrom ? task.startFrom.slice(0, TEN) : "";
-  taskParentIdInput.value = task.subtaskParentId || "";
-  setCheckboxValue(taskStreakEnabledInput, task.streakEnabled);
-  setRepeatFromSelection(task.repeat, "task");
+  populateTaskEditBasics(task);
   renderTaskSectionOptions(task.section);
   renderTaskSubsectionOptions(task.subsection);
   renderTaskTimeMapOptions(state.tasksTimeMapsCache, task.timeMapIds);
-  if (taskSubtaskScheduleWrap) {
-    const showSchedule = shouldShowSubtaskSchedule(task, isParentTask);
-    taskSubtaskScheduleWrap.classList.toggle("hidden", !showSchedule);
-  }
-  if (taskSubtaskScheduleSelect) {
-    const mode = normalizeSubtaskScheduleMode(task.subtaskScheduleMode);
-    taskSubtaskScheduleSelect.value = mode;
-  }
+  syncTaskEditScheduling(task, isParentTask);
   openTaskForm();
   if (shouldSwitchView) {
     switchView("tasks");

@@ -25,19 +25,39 @@ export function hasValidTimeMapSelection(timeMapIds) {
   return hasNonExternalTimeMapSelection(timeMapIds);
 }
 
+function buildCommonFormValues(source = {}) {
+  const safeSource = source || {};
+  const {
+    title = "",
+    link = "",
+    notes = "",
+    durationMin = DEFAULT_TASK_DURATION_MIN,
+    minBlockMin = DEFAULT_TASK_MIN_BLOCK_MIN,
+    priority = DEFAULT_TASK_PRIORITY,
+    deadline = "",
+    startFrom = "",
+    repeat = { ...DEFAULT_TASK_REPEAT },
+    streakEnabled = DEFAULT_TASK_STREAK_ENABLED
+  } = safeSource;
+  return {
+    title,
+    link,
+    notes,
+    durationMin,
+    minBlockMin,
+    priority,
+    deadline,
+    startFrom,
+    repeat,
+    streakEnabled: Boolean(streakEnabled)
+  };
+}
+
 export function buildTemplateFormValues(template) {
   return {
     id: "",
     parentId: "",
-    title: template?.title || "",
-    link: template?.link || "",
-    durationMin: template?.durationMin || DEFAULT_TASK_DURATION_MIN,
-    minBlockMin: template?.minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN,
-    priority: template?.priority || DEFAULT_TASK_PRIORITY,
-    deadline: template?.deadline || "",
-    startFrom: template?.startFrom || "",
-    repeat: template?.repeat || { ...DEFAULT_TASK_REPEAT },
-    streakEnabled: Boolean(template?.streakEnabled ?? DEFAULT_TASK_STREAK_ENABLED)
+    ...buildCommonFormValues(template)
   };
 }
 
@@ -47,6 +67,7 @@ export function buildSubtaskFormValues(task) {
     parentId: task.id,
     title: "",
     link: "",
+    notes: "",
     durationMin: task.durationMin || DEFAULT_TASK_DURATION_MIN,
     minBlockMin: task.minBlockMin || task.durationMin || DEFAULT_TASK_MIN_BLOCK_MIN,
     priority: task.priority || DEFAULT_TASK_PRIORITY,

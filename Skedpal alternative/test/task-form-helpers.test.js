@@ -82,13 +82,15 @@ describe("task form helpers", () => {
   });
 
   it("builds template and subtask values with defaults", () => {
-    const templateValues = buildTemplateFormValues({});
+    const templateValues = buildTemplateFormValues({ notes: "Template notes" });
     assert.strictEqual(templateValues.title, "");
+    assert.strictEqual(templateValues.notes, "Template notes");
     assert.ok(templateValues.durationMin);
     assert.strictEqual(templateValues.streakEnabled, false);
 
     const subtaskValues = buildSubtaskFormValues({ id: "task-1", title: "Parent title" });
     assert.strictEqual(subtaskValues.title, "");
+    assert.strictEqual(subtaskValues.notes, "");
     assert.ok(subtaskValues.minBlockMin);
     assert.strictEqual(subtaskValues.streakEnabled, false);
   });

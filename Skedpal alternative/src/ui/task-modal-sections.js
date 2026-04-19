@@ -22,6 +22,14 @@ function syncSectionState(section) {
   setSectionCollapsed(section, collapsed);
 }
 
+function shouldExpandSectionByDefault(section, defaultSection) {
+  if (!section) {return false;}
+  if (section === defaultSection) {return true;}
+  if (section.dataset?.testSkedpal !== "task-modal-section-notes") {return false;}
+  const notesInput = document.getElementById("task-notes");
+  return Boolean(notesInput?.value?.trim());
+}
+
 function toggleSectionCollapsed(section) {
   if (!section) {return;}
   const collapsed = section.dataset.collapsed === "true";
@@ -79,7 +87,7 @@ export function resetTaskModalSections() {
   const sections = [...form.querySelectorAll('[data-collapsible="true"]')];
   const defaultSection = form.querySelector('[data-test-skedpal="task-modal-section-time"]');
   sections.forEach((section) => {
-    setSectionCollapsed(section, section !== defaultSection);
+    setSectionCollapsed(section, !shouldExpandSectionByDefault(section, defaultSection));
   });
 }
 

@@ -125,6 +125,7 @@ describe("task modal sections", () => {
   let form = null;
   let sectionA = null;
   let sectionB = null;
+  let notesInput = null;
   const originalWindow = global.window;
   const originalDocument = global.document;
 
@@ -133,12 +134,18 @@ describe("task modal sections", () => {
     const builtB = buildSection("section-b", { collapsed: false });
     sectionA = builtA;
     sectionB = builtB;
+    sectionB.section.setAttribute("data-test-skedpal", "task-modal-section-notes");
     form = new FakeElement("form");
     form.appendChild(builtA.section);
     form.appendChild(builtB.section);
+    notesInput = { value: "" };
 
     global.document = {
-      getElementById: (id) => (id === "task-form" ? form : null)
+      getElementById: (id) => {
+        if (id === "task-form") {return form;}
+        if (id === "task-notes") {return notesInput;}
+        return null;
+      }
     };
     global.window = {
       _handlers: {},
@@ -163,6 +170,15 @@ describe("task modal sections", () => {
     resetTaskModalSections();
     assert.strictEqual(sectionA.section.dataset.collapsed, "false");
     assert.strictEqual(sectionB.section.dataset.collapsed, "true");
+  });
+
+  it("keeps the notes section expanded when notes already exist", () => {
+    notesInput.value = "Existing notes";
+
+    resetTaskModalSections();
+
+    assert.strictEqual(sectionA.section.dataset.collapsed, "false");
+    assert.strictEqual(sectionB.section.dataset.collapsed, "false");
   });
 
   it("toggles section collapse and collapses siblings", () => {

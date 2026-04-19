@@ -15,6 +15,7 @@ describe("task template helpers", () => {
     };
     const template = {
       title: "Parent template",
+      notes: "Parent notes",
       durationMin: 30,
       streakEnabled: true,
       repeat: { type: "custom", unit: "week", interval: 1 },
@@ -24,6 +25,7 @@ describe("task template helpers", () => {
       subtasks: [
         {
           title: "Child template",
+          notes: "Child notes",
           durationMin: 15,
           minBlockMin: 15,
           priority: 2,
@@ -38,7 +40,9 @@ describe("task template helpers", () => {
     assert.strictEqual(tasks[0].section, "sec-1");
     assert.strictEqual(tasks[0].subsection, "sub-1");
     assert.strictEqual(tasks[0].streakEnabled, true);
+    assert.strictEqual(tasks[0].notes, "Parent notes");
     assert.strictEqual(tasks[1].subtaskParentId, "t-1");
+    assert.strictEqual(tasks[1].notes, "Child notes");
     assert.deepStrictEqual(tasks[1].timeMapIds, ["tm-1"]);
   });
 

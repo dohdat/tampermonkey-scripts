@@ -10,6 +10,7 @@ import {
   editIconSvg,
   eyeIconSvg,
   eyeOffIconSvg,
+  noteIconSvg,
   openInNewTabIconSvg,
   paperclipIconSvg,
   plusIconSvg,
@@ -27,6 +28,7 @@ import { formatDurationShort } from "../duration-utils.js";
 import { getRepeatSummary } from "../repeat.js";
 import { themeColors } from "../theme.js";
 import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
+import { buildTaskNotesDetails } from "./task-card-details.js";
 import { getOverdueReminders } from "./task-reminders.js";
 import { applyTaskBackgroundStyle } from "./task-card-styles.js";
 import {
@@ -311,6 +313,28 @@ function buildTaskAttachmentsButton(task) {
   return button;
 }
 
+function hasTaskNotes(task) {
+  return Boolean(String(task?.notes || "").trim());
+}
+
+function buildTaskNotesButton(task, detailsOpen) {
+  if (!hasTaskNotes(task)) {return null;}
+  const tooltipText = detailsOpen ? "Hide notes" : "Show notes";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.toggleTaskDetails = task.id;
+  button.className = "title-icon-btn task-notes-btn";
+  button.setAttribute("data-skedpal-tooltip", tooltipText);
+  button.setAttribute("aria-label", tooltipText);
+  button.setAttribute("aria-pressed", detailsOpen ? "true" : "false");
+  button.setAttribute("data-test-skedpal", "task-notes-btn");
+  const icon = document.createElement("span");
+  icon.setAttribute("data-test-skedpal", "task-notes-icon");
+  icon.innerHTML = noteIconSvg;
+  button.appendChild(icon);
+  return button;
+}
+
 function buildTaskTitleActions(task, detailsOpen) {
   const titleActions = document.createElement("div");
   titleActions.className = "task-title-actions";
@@ -324,12 +348,16 @@ function buildTaskTitleActions(task, detailsOpen) {
   const menu = buildTaskActionsMenu(task);
   const menuToggleBtn = buildMenuToggleButton(task.id, menu.id);
   const attachmentsBtn = buildTaskAttachmentsButton(task);
+  const notesBtn = buildTaskNotesButton(task, detailsOpen);
   const detailsToggleBtn = buildDetailsToggleButton(task.id, detailsOpen);
   menuWrap.appendChild(menuToggleBtn);
   menuWrap.appendChild(menu);
   hoverActions.appendChild(menuWrap);
   if (attachmentsBtn) {
     titleActions.appendChild(attachmentsBtn);
+  }
+  if (notesBtn) {
+    titleActions.appendChild(notesBtn);
   }
   hoverActions.appendChild(detailsToggleBtn);
   titleActions.appendChild(hoverActions);
@@ -496,6 +524,10 @@ function maybeAppendTaskDetails(
     disableInteractions
   });
   detailsWrap.appendChild(meta);
+  const notesDetails = buildTaskNotesDetails(task, { disableInteractions });
+  if (notesDetails.item) {
+    detailsWrap.appendChild(notesDetails.item);
+  }
   const isRepeating = task.repeat && task.repeat.type !== TASK_REPEAT_NONE;
   if (!isRepeating) {
     const statusRow = buildTaskScheduleDetails(task);
@@ -509,7 +541,10 @@ function maybeAppendTaskDetails(
     if (typeof existingCleanup === "function") {
       existingCleanup();
     }
-    state.taskDetailCleanup.set(task.id, cleanup);
+    state.taskDetailCleanup.set(task.id, () => {
+      cleanup();
+      notesDetails.cleanup?.();
+    });
   }
 }
 

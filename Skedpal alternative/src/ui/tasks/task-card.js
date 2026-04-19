@@ -29,6 +29,7 @@ import { getRepeatSummary } from "../repeat.js";
 import { themeColors } from "../theme.js";
 import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
 import { buildTaskNotesDetails } from "./task-card-details.js";
+import { hasTaskNotesContent } from "./task-notes.js";
 import { getOverdueReminders } from "./task-reminders.js";
 import { applyTaskBackgroundStyle } from "./task-card-styles.js";
 import {
@@ -314,7 +315,7 @@ function buildTaskAttachmentsButton(task) {
 }
 
 function hasTaskNotes(task) {
-  return Boolean(String(task?.notes || "").trim());
+  return hasTaskNotesContent(task?.notes || "");
 }
 
 function buildTaskNotesButton(task, detailsOpen) {

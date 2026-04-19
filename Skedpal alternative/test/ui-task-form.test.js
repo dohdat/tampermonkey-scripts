@@ -29,7 +29,8 @@ class FakeElement {
 
 const elementMap = new Map([
   ["task-form-wrap", new FakeElement("div")],
-  ["task-title", new FakeElement("input")]
+  ["task-title", new FakeElement("input")],
+  ["task-notes-editor", new FakeElement("div")]
 ]);
 
 function resetElements() {
@@ -45,6 +46,7 @@ function resetElements() {
     el.disabled = false;
     el.checked = false;
     el._classSet = new Set();
+    delete el._focused;
   }
 }
 
@@ -102,6 +104,37 @@ describe("task form ui", () => {
     closeTaskForm();
     assert.strictEqual(wrap.classList.contains("hidden"), true);
     assert.strictEqual(toggle.textContent, "Add task");
+  });
+
+  it("can focus the notes editor when requested", () => {
+    openTaskForm({ focusTarget: "notes" });
+
+    assert.strictEqual(
+      elementMap.get("task-notes-editor")._focused,
+      true
+    );
+    assert.strictEqual(
+      elementMap.get("task-title")._focused,
+      undefined
+    );
+  });
+
+  it("falls back to the title when notes focus is requested without an editor", () => {
+    const previousNotesEditorRef = domRefs.taskNotesEditor;
+    elementMap.delete("task-notes-editor");
+    domRefs.taskNotesEditor = null;
+
+    try {
+      openTaskForm({ focusTarget: "notes" });
+
+      assert.strictEqual(
+        elementMap.get("task-title")._focused,
+        true
+      );
+    } finally {
+      elementMap.set("task-notes-editor", new FakeElement("div"));
+      domRefs.taskNotesEditor = previousNotesEditorRef;
+    }
   });
 
   it("no-ops when task form wrap is missing", () => {

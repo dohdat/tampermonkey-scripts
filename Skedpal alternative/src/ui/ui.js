@@ -1,5 +1,6 @@
 import { FIFTY, domRefs } from "./constants.js";
-import { resetTaskModalSections } from "./task-modal-sections.js";
+import { expandTaskModalNotesSection, resetTaskModalSections } from "./task-modal-sections.js";
+import { focusTaskNotesEditor } from "./tasks/task-notes.js";
 
 function getTaskFormRefs() {
   return {
@@ -8,9 +9,10 @@ function getTaskFormRefs() {
   };
 }
 
-export function openTaskForm() {
+export function openTaskForm(options = {}) {
   const { taskFormWrap, taskToggle } = getTaskFormRefs();
   if (!taskFormWrap) {return;}
+  const { focusTarget = "title" } = options;
   taskFormWrap.classList.remove("hidden");
   resetTaskModalSections();
   if (taskToggle) {
@@ -18,6 +20,12 @@ export function openTaskForm() {
   }
   document.body.classList.add("modal-open");
   setTimeout(() => {
+    if (focusTarget === "notes") {
+      expandTaskModalNotesSection();
+      if (focusTaskNotesEditor()) {
+        return;
+      }
+    }
     document.getElementById("task-title")?.focus();
   }, FIFTY);
 }

@@ -52,6 +52,7 @@ import {
   resolveSavedSubtaskScheduleMode,
   validateTaskForm
 } from "./task-form-helpers.js";
+import { getTaskNotesEditorValue } from "./task-notes.js";
 import { mergeReminderEntries } from "./task-reminders-helpers.js";
 import { requestCreateTaskOverlayClose } from "../overlay-messaging.js";
 import { buildTasksFromAiList } from "./task-ai-helpers.js";
@@ -90,7 +91,6 @@ const {
   taskDeadlineInput,
   taskStartFromInput,
   taskLinkInput,
-  taskNotesInput,
   taskMinBlockInput,
   taskParentIdInput,
   taskSectionSelect,
@@ -211,7 +211,7 @@ function getTaskFormValues() {
     deadline: taskDeadlineInput.value,
     startFrom: taskStartFromInput.value,
     link: (taskLinkInput.value || "").trim(),
-    notes: normalizeTaskNotesValue(taskNotesInput),
+    notes: getTaskNotesEditorValue(),
     timeMapIds: collectSelectedValues(taskTimeMapOptions),
     section: taskSectionSelect.value || (state.settingsCache.sections || [])[0]?.id || "",
     subsection: taskSubsectionSelect.value || "",
@@ -219,11 +219,6 @@ function getTaskFormValues() {
     templateId: taskTemplateSelect?.value || "",
     streakEnabled: Boolean(taskStreakEnabledInput?.checked)
   };
-}
-
-function normalizeTaskNotesValue(input) {
-  if (typeof input?.value !== "string") {return "";}
-  return input.value.replace(/\r\n/g, "\n").trim();
 }
 
 export { validateTaskForm };

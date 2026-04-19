@@ -192,13 +192,29 @@
               <span class="field-label text-[10px] text-slate-500" data-test-skedpal="task-notes-label">
                 Notes (optional)
               </span>
-              <textarea
-                id="task-notes"
-                rows="3"
-                placeholder="Add context, links, or scratch notes"
-                class="field-input min-h-[72px] resize-y text-xs leading-5"
-                data-test-skedpal="task-notes-input"
-              ></textarea>
+              <div class="task-notes-editor-wrap" data-test-skedpal="task-notes-editor-wrap">
+                <div
+                  id="task-notes-editor"
+                  class="task-notes-editor-shell min-h-[72px]"
+                  data-tiny-editor
+                  data-formatblock="no"
+                  data-fontname="no"
+                  data-forecolor="no"
+                  data-justifyleft="no"
+                  data-justifycenter="no"
+                  data-justifyright="no"
+                  data-autofocus="no"
+                  aria-label="Task notes editor"
+                  data-test-skedpal="task-notes-editor"
+                ></div>
+                <textarea
+                  id="task-notes"
+                  class="hidden"
+                  tabindex="-1"
+                  aria-hidden="true"
+                  data-test-skedpal="task-notes-input"
+                ></textarea>
+              </div>
             </label>
           </div>
         </div>

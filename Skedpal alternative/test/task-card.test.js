@@ -753,7 +753,7 @@ describe("task card", () => {
     assert.ok(unknownOption.textContent.includes("Unknown"));
   });
 
-  it("renders notes in expanded details with a copy action", () => {
+  it("renders notes in expanded details with copy, edit, and delete actions", () => {
     const task = {
       id: "t-notes",
       title: "Notes task",
@@ -778,12 +778,53 @@ describe("task card", () => {
     const notesPanel = findByTestAttr(card, "task-notes-details");
     const notes = findByTestAttr(card, "task-notes");
     const copyBtn = findByTestAttr(card, "task-notes-copy");
+    const editBtn = findByTestAttr(card, "task-notes-edit");
+    const clearBtn = findByTestAttr(card, "task-notes-clear");
 
     assert.ok(notesPanel);
     assert.ok(notes);
     assert.ok(copyBtn);
-    assert.strictEqual(notes.textContent, "First line\nSecond line");
+    assert.ok(editBtn);
+    assert.ok(clearBtn);
+    assert.strictEqual(notes.innerHTML, "<p>First line<br>Second line</p>");
     assert.strictEqual(copyBtn.attributes["aria-label"], "Copy notes");
+    assert.strictEqual(editBtn.attributes["aria-label"], "Edit notes");
+    assert.strictEqual(clearBtn.attributes["aria-label"], "Delete notes");
+  });
+
+  it("deletes notes from the inline details action", async () => {
+    const task = {
+      id: "t-notes-delete",
+      title: "Delete notes task",
+      notes: "<p>Delete me</p>",
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: [],
+      completed: false
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map(),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(["t-notes-delete"]),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    state.tasksCache = [task];
+    await saveTask(task);
+
+    const card = renderTaskCard(task, context);
+    const clearBtn = findByTestAttr(card, "task-notes-clear");
+
+    assert.ok(clearBtn);
+    await clearBtn.listeners.click({ preventDefault() {} });
+
+    const tasks = await getAllTasks();
+    const updatedTask = tasks.find((entry) => entry.id === task.id);
+    assert.strictEqual(updatedTask?.notes, "");
   });
 
   it("uses custom tooltips for task-card title and related controls", () => {

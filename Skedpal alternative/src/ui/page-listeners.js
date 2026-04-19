@@ -37,6 +37,7 @@ import { initSidebarToggle } from "./sidebar-toggle.js";
 import { initDatePicker } from "./date-picker.js"; import { initGlobalSearch } from "./global-search.js";
 import { initTaskModalSections } from "./task-modal-sections.js";
 import { initTaskPriorityDropdown } from "./tasks/task-priority-dropdown.js";
+import { initTaskNotesEditor } from "./tasks/task-notes.js";
 import { cleanupCalendarView } from "./calendar.js";
 import { cleanupTaskImageViewer } from "./tasks/task-image-viewer.js";
 import { registerTaskShortcutHandlers } from "./task-shortcuts.js";
@@ -582,6 +583,7 @@ function registerModalHandlers() {
   cleanupFns.push(() => cleanupTaskReminderModal());
   cleanupFns.push(initDatePicker());
   cleanupFns.push(initGlobalSearch());
+  cleanupFns.push(initTaskNotesEditor());
   cleanupFns.push(initTaskModalSections());
   cleanupFns.push(initTaskPriorityDropdown());
   return () => {

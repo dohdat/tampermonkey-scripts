@@ -312,6 +312,7 @@ export const domRefs = {
   taskDeadlineInput: document.getElementById("task-deadline"),
   taskStartFromInput: document.getElementById("task-start-from"),
   taskLinkInput: document.getElementById("task-link"),
+  taskNotesEditor: document.getElementById("task-notes-editor"),
   taskNotesInput: document.getElementById("task-notes"),
   taskPriorityInput: document.getElementById("task-priority"),
   taskBulkEditBanner: document.getElementById("task-bulk-edit-banner"),

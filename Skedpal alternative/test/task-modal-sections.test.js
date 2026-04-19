@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it } from "mocha";
 
 import {
   cleanupTaskModalSections,
+  expandTaskModalNotesSection,
   initTaskModalSections,
   resetTaskModalSections
 } from "../src/ui/task-modal-sections.js";
@@ -178,6 +179,16 @@ describe("task modal sections", () => {
     resetTaskModalSections();
 
     assert.strictEqual(sectionA.section.dataset.collapsed, "false");
+    assert.strictEqual(sectionB.section.dataset.collapsed, "false");
+  });
+
+  it("expands the notes section and collapses siblings on demand", () => {
+    resetTaskModalSections();
+
+    const expanded = expandTaskModalNotesSection();
+
+    assert.strictEqual(expanded, sectionB.section);
+    assert.strictEqual(sectionA.section.dataset.collapsed, "true");
     assert.strictEqual(sectionB.section.dataset.collapsed, "false");
   });
 

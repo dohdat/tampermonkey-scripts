@@ -1,8 +1,6 @@
 import assert from "assert";
 import { describe, it, afterEach } from "mocha";
 
-import { buildReminderDetailItem } from "../src/ui/tasks/task-card-details.js";
-
 class FakeElement {
   constructor(tagName = "div") {
     this.tagName = tagName.toUpperCase();
@@ -42,9 +40,19 @@ const originalDocument = global.document;
 
 function installDomStubs() {
   global.document = {
-    createElement: (tagName) => new FakeElement(tagName)
+    createElement: (tagName) => new FakeElement(tagName),
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    getElementById: () => null
   };
 }
+
+installDomStubs();
+
+const {
+  buildReminderDetailItem,
+  buildTaskNotesDetails
+} = await import("../src/ui/tasks/task-card-details.js");
 
 function buildDetailItemElement() {
   const item = new FakeElement("div");
@@ -153,5 +161,40 @@ describe("task card details", () => {
       (child) => child.attributes?.["data-test-skedpal"] === "task-reminders-label"
     );
     assert.ok(label.textContent.includes("formatted:2026-02-02T08:00:00Z"));
+  });
+
+  it("returns no notes details when the task has no notes content", () => {
+    installDomStubs();
+
+    const { item } = buildTaskNotesDetails({
+      id: "task-notes-empty",
+      notes: "   "
+    });
+
+    assert.strictEqual(item, null);
+  });
+
+  it("renders notes details without wiring interactions when disabled", () => {
+    installDomStubs();
+
+    const { item } = buildTaskNotesDetails(
+      {
+        id: "task-notes-static",
+        notes: "Line one\nLine two"
+      },
+      { disableInteractions: true }
+    );
+
+    assert.ok(item);
+    const header = item.children[0];
+    const actions = header.children[1];
+    const copyBtn = actions.children[0];
+    const editBtn = actions.children[1];
+    const clearBtn = actions.children[2];
+
+    assert.strictEqual(copyBtn.attributes["data-test-skedpal"], "task-notes-copy");
+    assert.strictEqual(editBtn.attributes["data-test-skedpal"], "task-notes-edit");
+    assert.strictEqual(clearBtn.attributes["data-test-skedpal"], "task-notes-clear");
+    assert.strictEqual(copyBtn.listeners, undefined);
   });
 });

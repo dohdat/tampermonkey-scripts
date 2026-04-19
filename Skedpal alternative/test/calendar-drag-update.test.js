@@ -2,8 +2,26 @@ import assert from "assert";
 import { describe, it } from "mocha";
 
 global.document = {
+  createElement: () => ({
+    style: {},
+    draggable: true
+  }),
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  body: {
+    appendChild: () => {},
+    removeChild: () => {}
+  },
+  documentElement: {},
   querySelectorAll: () => [],
   getElementById: () => null
+};
+global.window = {
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  dispatchEvent: () => {},
+  setTimeout: global.setTimeout,
+  clearTimeout: global.clearTimeout
 };
 
 const {

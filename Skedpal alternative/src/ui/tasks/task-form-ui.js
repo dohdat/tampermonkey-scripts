@@ -37,6 +37,7 @@ import {
   resolveInheritedSubtaskScheduleMode,
   shouldShowSubtaskSchedule
 } from "./task-form-helpers.js";
+import { setTaskNotesEditorValue } from "./task-notes.js";
 import { resetTaskListAssistant } from "./task-ai.js";
 import { openTaskForm, closeTaskForm } from "../ui.js";
 import { switchView } from "../navigation.js";
@@ -45,7 +46,6 @@ const {
   taskDeadlineInput,
   taskStartFromInput,
   taskLinkInput,
-  taskNotesInput,
   taskLinkClearBtn,
   taskDurationInput,
   taskMinBlockInput,
@@ -264,7 +264,7 @@ export function resetTaskForm(shouldClose = false) {
   resetTaskTemplateSelect();
   setTaskTitleValue("");
   taskLinkInput.value = "";
-  if (taskNotesInput) {taskNotesInput.value = "";}
+  setTaskNotesEditorValue("");
   syncTaskLinkClear();
   setMinutesInputValue(document.getElementById("task-duration"), DEFAULT_TASK_DURATION_MIN);
   setMinutesInputValue(taskMinBlockInput, DEFAULT_TASK_MIN_BLOCK_MIN);
@@ -307,7 +307,7 @@ function setTaskFormBasics({
   taskParentIdInput.value = parentId;
   setTaskTitleValue(title);
   taskLinkInput.value = link;
-  if (taskNotesInput) {taskNotesInput.value = notes;}
+  setTaskNotesEditorValue(notes);
   syncTaskLinkClear();
   setMinutesInputValue(document.getElementById("task-duration"), durationMin || DEFAULT_TASK_DURATION_MIN);
   setMinutesInputValue(taskMinBlockInput, minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
@@ -454,14 +454,17 @@ export function openTaskEdit(task, options = {}) {
   if (!task) {return;}
   resetTaskFormMode();
   resetTaskTemplateSelect();
-  const { switchView: shouldSwitchView = true } = options;
+  const {
+    switchView: shouldSwitchView = true,
+    focusNotes = false
+  } = options;
   const isParentTask = state.tasksCache.some((t) => t.subtaskParentId === task.id);
   populateTaskEditBasics(task);
   renderTaskSectionOptions(task.section);
   renderTaskSubsectionOptions(task.subsection);
   renderTaskTimeMapOptions(state.tasksTimeMapsCache, task.timeMapIds);
   syncTaskEditScheduling(task, isParentTask);
-  openTaskForm();
+  openTaskForm({ focusTarget: focusNotes ? "notes" : "title" });
   if (shouldSwitchView) {
     switchView("tasks");
   }

@@ -1,4 +1,10 @@
-import { copyIconSvg, noteIconSvg } from "../constants.js";
+import { copyIconSvg, editIconSvg, noteIconSvg, removeIconSvg } from "../constants.js";
+import {
+  extractTaskNotesPlainText,
+  hasTaskNotesContent,
+  renderTaskNotesHtml
+} from "./task-notes.js";
+import { updateTaskDetailField } from "./task-detail-updates.js";
 
 const TASK_NOTES_COPY_FEEDBACK_MS = 1200;
 
@@ -39,11 +45,6 @@ export function buildReminderDetailItem({ task, buildDetailItemElement, formatDa
   return item;
 }
 
-function normalizeTaskNotes(task) {
-  if (typeof task?.notes !== "string") {return "";}
-  return task.notes.replace(/\r\n/g, "\n").trim();
-}
-
 async function writeTextToClipboard(text) {
   if (typeof navigator?.clipboard?.writeText === "function") {
     await navigator.clipboard.writeText(text);
@@ -72,9 +73,156 @@ async function writeTextToClipboard(text) {
   }
 }
 
+function buildTaskNotesActionButton({
+  ariaLabel,
+  className,
+  iconSvg,
+  label,
+  testId,
+  tooltip,
+  labelTestId
+}) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = className;
+  button.setAttribute("aria-label", ariaLabel);
+  button.setAttribute("data-skedpal-tooltip", tooltip);
+  button.setAttribute("data-test-skedpal", testId);
+  button.innerHTML = `${iconSvg}<span data-test-skedpal="${labelTestId}">${label}</span>`;
+  return button;
+}
+
+function buildTaskNotesActions(buttons) {
+  const actions = document.createElement("div");
+  actions.className = "flex shrink-0 items-center gap-2";
+  actions.setAttribute("data-test-skedpal", "task-notes-actions");
+  buttons.forEach((button) => actions.appendChild(button));
+  return actions;
+}
+
+function resetTaskNotesButtonLabel(button, label) {
+  const labelNode = button.children?.[1] || null;
+  if (labelNode) {
+    labelNode.textContent = label;
+  }
+}
+
+function buildTaskNotesBody(notesHtml) {
+  const body = document.createElement("div");
+  body.className = "task-notes-rich break-words text-sm leading-5 text-slate-200";
+  body.setAttribute("data-test-skedpal", "task-notes");
+  body.innerHTML = notesHtml;
+  return body;
+}
+
+function buildTaskNotesButtons() {
+  const copyBtn = buildTaskNotesActionButton({
+    ariaLabel: "Copy notes",
+    className: "inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-700 bg-slate-900/70 px-2 py-1 text-[11px] font-semibold text-slate-300 hover:border-lime-400 hover:text-lime-200",
+    iconSvg: copyIconSvg,
+    label: "Copy",
+    testId: "task-notes-copy",
+    tooltip: "Copy notes",
+    labelTestId: "task-notes-copy-label"
+  });
+  const editBtn = buildTaskNotesActionButton({
+    ariaLabel: "Edit notes",
+    className: "inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-700 bg-slate-900/70 px-2 py-1 text-[11px] font-semibold text-slate-300 hover:border-sky-400 hover:text-sky-200",
+    iconSvg: editIconSvg,
+    label: "Edit",
+    testId: "task-notes-edit",
+    tooltip: "Edit notes",
+    labelTestId: "task-notes-edit-label"
+  });
+  const clearBtn = buildTaskNotesActionButton({
+    ariaLabel: "Delete notes",
+    className: "inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-700 bg-slate-900/70 px-2 py-1 text-[11px] font-semibold text-slate-300 hover:border-orange-400 hover:text-orange-300",
+    iconSvg: removeIconSvg,
+    label: "Delete",
+    testId: "task-notes-clear",
+    tooltip: "Delete notes",
+    labelTestId: "task-notes-clear-label"
+  });
+  return { copyBtn, editBtn, clearBtn };
+}
+
+function createTaskNotesCopyHandler(copyBtn, notesText, getCopyResetTimer, setCopyResetTimer) {
+  return async function handleCopyClick(event) {
+    event.preventDefault();
+    try {
+      await writeTextToClipboard(notesText);
+      resetTaskNotesButtonLabel(copyBtn, "Copied");
+      const activeTimer = getCopyResetTimer();
+      if (activeTimer) {
+        clearTimeout(activeTimer);
+      }
+      setCopyResetTimer(setTimeout(() => {
+        setCopyResetTimer(null);
+        resetTaskNotesButtonLabel(copyBtn, "Copy");
+      }, TASK_NOTES_COPY_FEEDBACK_MS));
+    } catch (error) {
+      console.warn("Failed to copy task notes.", error);
+      resetTaskNotesButtonLabel(copyBtn, "Copy");
+    }
+  };
+}
+
+function createTaskNotesClearHandler(task, clearBtn, getClearInFlight, setClearInFlight) {
+  return async function handleClearClick(event) {
+    event.preventDefault();
+    if (getClearInFlight()) {return;}
+    setClearInFlight(true);
+    clearBtn.disabled = true;
+    resetTaskNotesButtonLabel(clearBtn, "Deleting");
+    try {
+      await updateTaskDetailField(task, { notes: "" });
+    } catch (error) {
+      console.warn("Failed to delete task notes.", error);
+      resetTaskNotesButtonLabel(clearBtn, "Delete");
+      clearBtn.disabled = false;
+      setClearInFlight(false);
+    }
+  };
+}
+
+function createTaskNotesEditHandler(task) {
+  return async function handleEditClick(event) {
+    event.preventDefault();
+    try {
+      const { openTaskEditById } = await import("./task-form-ui.js");
+      openTaskEditById(task.id, { focusNotes: true });
+    } catch (error) {
+      console.warn("Failed to open task notes editor.", error);
+    }
+  };
+}
+
+function registerTaskNotesHandlers({
+  copyBtn,
+  editBtn,
+  clearBtn,
+  handleCopyClick,
+  handleEditClick,
+  handleClearClick,
+  disableInteractions
+}) {
+  if (disableInteractions) {
+    return () => {};
+  }
+  copyBtn.addEventListener("click", handleCopyClick);
+  editBtn.addEventListener("click", handleEditClick);
+  clearBtn.addEventListener("click", handleClearClick);
+  return () => {
+    copyBtn.removeEventListener("click", handleCopyClick);
+    editBtn.removeEventListener("click", handleEditClick);
+    clearBtn.removeEventListener("click", handleClearClick);
+  };
+}
+
 export function buildTaskNotesDetails(task, { disableInteractions = false } = {}) {
-  const notes = normalizeTaskNotes(task);
-  if (!notes) {
+  const notesHtml = renderTaskNotesHtml(task?.notes || "");
+  const notesText = extractTaskNotesPlainText(task?.notes || "");
+  if (!notesHtml || !hasTaskNotesContent(task?.notes || "")) {
     return {
       item: null,
       cleanup: () => {}
@@ -95,58 +243,43 @@ export function buildTaskNotesDetails(task, { disableInteractions = false } = {}
   label.setAttribute("data-test-skedpal", "task-notes-label");
   label.innerHTML = `${noteIconSvg}<span>Notes</span>`;
 
-  const copyBtn = document.createElement("button");
-  copyBtn.type = "button";
-  copyBtn.className =
-    "inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-700 bg-slate-900/70 px-2 py-1 text-[11px] font-semibold text-slate-300 hover:border-lime-400 hover:text-lime-200";
-  copyBtn.setAttribute("aria-label", "Copy notes");
-  copyBtn.setAttribute("data-skedpal-tooltip", "Copy notes");
-  copyBtn.setAttribute("data-test-skedpal", "task-notes-copy");
-  copyBtn.innerHTML = `${copyIconSvg}<span data-test-skedpal="task-notes-copy-label">Copy</span>`;
-
-  const body = document.createElement("div");
-  body.className = "whitespace-pre-wrap break-words text-sm leading-5 text-slate-200";
-  body.setAttribute("data-test-skedpal", "task-notes");
-  body.textContent = notes;
+  const { copyBtn, editBtn, clearBtn } = buildTaskNotesButtons();
+  const body = buildTaskNotesBody(notesHtml);
+  const actions = buildTaskNotesActions([copyBtn, editBtn, clearBtn]);
 
   header.appendChild(label);
-  header.appendChild(copyBtn);
+  header.appendChild(actions);
   wrap.appendChild(header);
   wrap.appendChild(body);
 
   let copyResetTimer = null;
-
-  function resetCopyLabel() {
-    const labelNode = copyBtn.children?.[1] || null;
-    if (labelNode) {
-      labelNode.textContent = "Copy";
+  let clearInFlight = false;
+  const handleCopyClick = createTaskNotesCopyHandler(
+    copyBtn,
+    notesText,
+    () => copyResetTimer,
+    (value) => {
+      copyResetTimer = value;
     }
-  }
-
-  async function handleCopyClick(event) {
-    event.preventDefault();
-    try {
-      await writeTextToClipboard(notes);
-      const labelNode = copyBtn.children?.[1] || null;
-      if (labelNode) {
-        labelNode.textContent = "Copied";
-      }
-      if (copyResetTimer) {
-        clearTimeout(copyResetTimer);
-      }
-      copyResetTimer = setTimeout(() => {
-        copyResetTimer = null;
-        resetCopyLabel();
-      }, TASK_NOTES_COPY_FEEDBACK_MS);
-    } catch (error) {
-      console.warn("Failed to copy task notes.", error);
-      resetCopyLabel();
+  );
+  const handleClearClick = createTaskNotesClearHandler(
+    task,
+    clearBtn,
+    () => clearInFlight,
+    (value) => {
+      clearInFlight = value;
     }
-  }
-
-  if (!disableInteractions) {
-    copyBtn.addEventListener("click", handleCopyClick);
-  }
+  );
+  const handleEditClick = createTaskNotesEditHandler(task);
+  const cleanupInteractions = registerTaskNotesHandlers({
+    copyBtn,
+    editBtn,
+    clearBtn,
+    handleCopyClick,
+    handleEditClick,
+    handleClearClick,
+    disableInteractions
+  });
 
   return {
     item: wrap,
@@ -155,9 +288,7 @@ export function buildTaskNotesDetails(task, { disableInteractions = false } = {}
         clearTimeout(copyResetTimer);
         copyResetTimer = null;
       }
-      if (!disableInteractions) {
-        copyBtn.removeEventListener("click", handleCopyClick);
-      }
+      cleanupInteractions();
     }
   };
 }

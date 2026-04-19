@@ -8,3 +8,8 @@ yarn-error.log*
 pnpm-debug.log*
 Tutor/
 vendor/
+!Skedpal alternative/vendor/
+Skedpal alternative/vendor/*
+!Skedpal alternative/vendor/tiny-editor/
+Skedpal alternative/vendor/tiny-editor/*
+!Skedpal alternative/vendor/tiny-editor/bundle.js

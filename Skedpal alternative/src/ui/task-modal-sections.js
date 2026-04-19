@@ -4,6 +4,12 @@ function resolveTaskModalForm() {
   return document.getElementById("task-form");
 }
 
+function getSectionSiblings(section) {
+  const container = section?.closest?.("form") || section?.parentElement || null;
+  if (!container) {return [];}
+  return [...container.querySelectorAll('[data-collapsible="true"]')];
+}
+
 function setSectionCollapsed(section, collapsed) {
   if (!section) {return;}
   section.dataset.collapsed = collapsed ? "true" : "false";
@@ -33,10 +39,7 @@ function shouldExpandSectionByDefault(section, defaultSection) {
 function toggleSectionCollapsed(section) {
   if (!section) {return;}
   const collapsed = section.dataset.collapsed === "true";
-  const container = section.closest("form") || section.parentElement;
-  const siblings = container
-    ? [...container.querySelectorAll('[data-collapsible="true"]')]
-    : [];
+  const siblings = getSectionSiblings(section);
   if (collapsed) {
     siblings.forEach((candidate) => {
       if (candidate !== section) {
@@ -89,6 +92,22 @@ export function resetTaskModalSections() {
   sections.forEach((section) => {
     setSectionCollapsed(section, !shouldExpandSectionByDefault(section, defaultSection));
   });
+}
+
+export function expandTaskModalSection(testId) {
+  if (!testId) {return null;}
+  const form = resolveTaskModalForm();
+  if (!form) {return null;}
+  const section = form.querySelector(`[data-test-skedpal="${testId}"]`);
+  if (!section) {return null;}
+  getSectionSiblings(section).forEach((candidate) => {
+    setSectionCollapsed(candidate, candidate !== section);
+  });
+  return section;
+}
+
+export function expandTaskModalNotesSection() {
+  return expandTaskModalSection("task-modal-section-notes");
 }
 
 export function initTaskModalSections() {

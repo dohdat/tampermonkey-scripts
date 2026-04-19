@@ -46,4 +46,12 @@ describe("task modal layout", () => {
 
     assert.ok(markup.includes('id="task-reminder-save" data-test-skedpal="task-reminder-save" disabled'));
   });
+
+  it("uses the shared task-modal backdrop for the calendar create modal", () => {
+    const markup = readProjectFile("pages", "partials", "modals.html");
+
+    assert.ok(markup.includes('id="calendar-create-modal"'));
+    assert.ok(markup.includes('class="task-modal calendar-create-modal hidden"'));
+    assert.ok(!markup.includes('class="task-modal calendar-create-modal calendar-event-modal-overlay hidden"'));
+  });
 });

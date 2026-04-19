@@ -149,7 +149,7 @@ function buildCalendarHeader(range, options = {}) {
   } else {
     header.removeAttribute("data-test-skedpal");
   }
-  header.style.gridTemplateColumns = `90px repeat(${range.days}, minmax(0, 1fr))`;
+  header.style.gridTemplateColumns = `var(--calendar-time-column-width, 90px) repeat(${range.days}, minmax(0, 1fr))`;
   const headerSpacer = document.createElement("div");
   headerSpacer.className = "calendar-grid-spacer";
   headerSpacer.setAttribute("data-test-skedpal", "calendar-grid-spacer");
@@ -514,7 +514,7 @@ function buildAllDayRow(range, allDayEvents, timeMapColorById) {
   const row = document.createElement("div");
   row.className = "calendar-all-day-row";
   row.setAttribute("data-test-skedpal", "calendar-all-day-row");
-  row.style.gridTemplateColumns = `90px repeat(${range.days}, minmax(0, 1fr))`;
+  row.style.gridTemplateColumns = `var(--calendar-time-column-width, 90px) repeat(${range.days}, minmax(0, 1fr))`;
   const label = document.createElement("div");
   label.className = "calendar-all-day-label";
   label.textContent = CALENDAR_ALL_DAY_LABEL;
@@ -578,7 +578,7 @@ export function renderCalendarGrid(range, events, timeMapColorById, calendarGrid
   const body = document.createElement("div");
   body.className = "calendar-grid-body";
   body.setAttribute("data-test-skedpal", "calendar-grid-body");
-  body.style.gridTemplateColumns = "90px 1fr";
+  body.style.gridTemplateColumns = "var(--calendar-time-column-width, 90px) 1fr";
   const timeCol = buildCalendarTimeColumn();
   const daysWrap = buildCalendarDays(range, timedEvents, timeMapColorById);
   body.appendChild(timeCol);

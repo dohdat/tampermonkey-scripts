@@ -509,6 +509,9 @@ export const domRefs = {
   floatingActions: document.querySelector
     ? document.querySelector("[data-test-skedpal='floating-actions']")
     : null,
+  floatingRescheduleBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='reschedule-btn']")
+    : null,
   taskFloatingPanels: document.querySelector
     ? document.querySelector("[data-test-skedpal='task-floating-panels']")
     : null,
@@ -537,6 +540,9 @@ export const domRefs = {
     : null,
   calendarSplitToggleSlot: document.querySelector
     ? document.querySelector("[data-test-skedpal='calendar-split-toggle-slot']")
+    : null,
+  calendarRescheduleSlot: document.querySelector
+    ? document.querySelector("[data-test-skedpal='calendar-reschedule-slot']")
     : null,
   googleCalendarConnectBtn: document.getElementById("google-calendar-connect"),
   googleCalendarRefreshBtn: document.getElementById("google-calendar-refresh"),

@@ -725,7 +725,8 @@
         <div class="rounded-2xl border-slate-800 bg-slate-900/70 p-4 shadow-lg space-y-4" data-test-skedpal="calendar-shell">
           <div class="calendar-toolbar flex flex-col gap-3 md:flex-row md:items-center md:justify-between" data-test-skedpal="calendar-toolbar">
             <div class="calendar-toolbar-primary flex flex-wrap items-center gap-3">
-              <div data-test-skedpal="calendar-sidebar-toggle-slot"></div>
+              <div class="calendar-toolbar-nav-group flex flex-wrap items-center gap-2" data-test-skedpal="calendar-toolbar-nav-group">
+                <div data-test-skedpal="calendar-sidebar-toggle-slot"></div>
               <button
                 id="calendar-today"
                 type="button"
@@ -754,9 +755,12 @@
                   ›
                 </button>
               </div>
-              <h3 id="calendar-title" class="text-base font-semibold" data-test-skedpal="calendar-title"></h3>
+              </div>
+              <div class="calendar-toolbar-title-wrap min-w-0" data-test-skedpal="calendar-toolbar-title-wrap">
+                <h3 id="calendar-title" class="text-base font-semibold" data-test-skedpal="calendar-title"></h3>
+              </div>
             </div>
-            <div class="flex items-center justify-end gap-2">
+            <div class="calendar-toolbar-actions flex flex-wrap items-center justify-end gap-2" data-test-skedpal="calendar-toolbar-actions">
               <div
                 class="calendar-view-day-only inline-flex rounded-xl border-slate-800 bg-slate-950/80 p-1 text-xs"
                 data-test-skedpal="calendar-view-day-only"
@@ -786,6 +790,7 @@
                   Week
                 </button>
               </div>
+              <div class="inline-flex items-center" data-test-skedpal="calendar-reschedule-slot"></div>
               <div data-test-skedpal="calendar-split-toggle-slot"></div>
             </div>
           </div>
@@ -2290,7 +2295,7 @@
 </div>
 <div
   id="calendar-create-modal"
-  class="task-modal calendar-create-modal calendar-event-modal-overlay hidden"
+  class="task-modal calendar-create-modal hidden"
   data-test-skedpal="calendar-create-modal"
   role="dialog"
   aria-modal="true"

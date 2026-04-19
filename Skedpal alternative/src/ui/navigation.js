@@ -50,6 +50,11 @@ function setSplitFlag(node, isSplit) {
   node.dataset.split = isSplit ? "true" : "false";
 }
 
+function setViewFlag(node, viewId) {
+  if (!node) {return;}
+  node.dataset.view = viewId || "";
+}
+
 function setHidden(node, hidden) {
   if (!node) {return;}
   node.classList.toggle("hidden", Boolean(hidden));
@@ -75,13 +80,21 @@ function relocateCalendarToolbarButtons(resolvedTarget, showCalendarSplit) {
     calendarSidebarToggleSlot,
     tasksCalendarToggleBtn,
     calendarSplitToggleSlot,
-    floatingActions
+    floatingActions,
+    floatingRescheduleBtn,
+    calendarRescheduleSlot
   } = domRefs;
   relocateToolbarButton(
     sidebarToggleBtn,
     calendarSidebarToggleSlot,
     appHeaderSidebarToggleSlot,
     shouldDockCalendarSidebarToggle(resolvedTarget)
+  );
+  relocateToolbarButton(
+    floatingRescheduleBtn,
+    calendarRescheduleSlot,
+    floatingActions,
+    resolvedTarget === "calendar" && !showCalendarSplit
   );
   relocateToolbarButton(tasksCalendarToggleBtn, calendarSplitToggleSlot, floatingActions, showCalendarSplit);
 }
@@ -136,6 +149,8 @@ function updateSplitControls(resolvedTarget, showCalendarSplit) {
   setSplitFlag(appMainContent, showCalendarSplit);
   setHidden(calendarViewDayOnly, !(resolvedTarget === "calendar" && !showCalendarSplit));
   setSplitFlag(floatingActions, showCalendarSplit);
+  setViewFlag(floatingActions, resolvedTarget);
+  setHidden(floatingActions, resolvedTarget === "calendar" && !showCalendarSplit);
   setHidden(navBreadcrumb, resolvedTarget === "calendar");
   relocateCalendarToolbarButtons(resolvedTarget, showCalendarSplit);
   syncTaskFloatingPanelContainer();

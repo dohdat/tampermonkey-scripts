@@ -460,7 +460,7 @@ async function handleExternalEditAction() {
   if (activeExternalEvent) {
     try {
       const { openCalendarEditModal } = await import("./calendar-create-event.js");
-      const opened = await openCalendarEditModal(activeExternalEvent);
+      const opened = await openCalendarEditModal(activeExternalEvent, activeExternalAnchor);
       if (opened) {
         closeCalendarEventModal();
         return;

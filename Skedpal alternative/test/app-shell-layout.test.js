@@ -239,12 +239,48 @@ describe("app shell layout", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 
     assert.ok(markup.includes('data-test-skedpal="calendar-sidebar-toggle-slot"'));
+    assert.ok(markup.includes('data-test-skedpal="calendar-toolbar-nav-group"'));
+    assert.ok(markup.includes('data-test-skedpal="calendar-toolbar-title-wrap"'));
+    assert.ok(markup.includes('data-test-skedpal="calendar-toolbar-actions"'));
+    assert.ok(markup.includes('data-test-skedpal="calendar-reschedule-slot"'));
     const toolbarIndex = markup.indexOf('data-test-skedpal="calendar-toolbar"');
+    const navGroupIndex = markup.indexOf('data-test-skedpal="calendar-toolbar-nav-group"');
     const sidebarSlotIndex = markup.indexOf('data-test-skedpal="calendar-sidebar-toggle-slot"');
     const todayIndex = markup.indexOf('data-test-skedpal="calendar-today"');
-    assert.ok(toolbarIndex !== -1 && sidebarSlotIndex !== -1 && todayIndex !== -1);
+    const titleWrapIndex = markup.indexOf('data-test-skedpal="calendar-toolbar-title-wrap"');
+    const viewOnlyIndex = markup.indexOf('data-test-skedpal="calendar-view-day-only"');
+    const rescheduleSlotIndex = markup.indexOf('data-test-skedpal="calendar-reschedule-slot"');
+    assert.ok(
+      toolbarIndex !== -1 &&
+      navGroupIndex !== -1 &&
+      sidebarSlotIndex !== -1 &&
+      todayIndex !== -1 &&
+      titleWrapIndex !== -1 &&
+      viewOnlyIndex !== -1 &&
+      rescheduleSlotIndex !== -1
+    );
     assert.ok(toolbarIndex < sidebarSlotIndex);
+    assert.ok(toolbarIndex < navGroupIndex);
+    assert.ok(navGroupIndex < titleWrapIndex);
     assert.ok(sidebarSlotIndex < todayIndex);
+    assert.ok(viewOnlyIndex < rescheduleSlotIndex);
+  });
+
+  it("uses compact week-calendar rules for narrower desktop widths", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-title{font-size:13px;line-height:1.2;-webkit-line-clamp:4}')
+    );
+    assert.ok(
+      css.includes('@media (max-width:1120px){[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-grid{--calendar-time-column-width:72px}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-time,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--all-day .calendar-event-time,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-action-link,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-complete,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-streak-wrap,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-pin-ribbon{display:none}')
+    );
+    assert.ok(
+      css.includes('.calendar-grid{--calendar-toolbar-height:var(--size-60px);--calendar-time-column-width:var(--size-90px);display:flex;flex-direction:column;gap:0;border-radius:var(--size-16px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb), .6);overflow:visible}')
+    );
   });
 
   it("keeps the shared sidebar toggle in a left-side header slot outside the calendar view", () => {

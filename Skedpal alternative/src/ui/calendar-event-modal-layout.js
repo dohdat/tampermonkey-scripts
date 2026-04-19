@@ -29,22 +29,32 @@ function computeModalTop(anchorRect, panelHeight, viewportHeight, margin) {
   return top;
 }
 
-export function getCalendarEventModalPanel(calendarEventModal) {
+export function getCalendarEventModalPanel(
+  calendarEventModal,
+  panelSelector = ".calendar-event-modal__panel"
+) {
   if (!calendarEventModal || typeof calendarEventModal.querySelector !== "function") {return null;}
-  return calendarEventModal.querySelector(".calendar-event-modal__panel");
+  return calendarEventModal.querySelector(panelSelector);
 }
 
-export function resetCalendarModalPosition(calendarEventModal) {
-  const panel = getCalendarEventModalPanel(calendarEventModal);
+export function resetCalendarModalPosition(
+  calendarEventModal,
+  panelSelector = ".calendar-event-modal__panel"
+) {
+  const panel = getCalendarEventModalPanel(calendarEventModal, panelSelector);
   if (!panel) {return;}
   panel.style.position = "";
   panel.style.top = "";
   panel.style.left = "";
 }
 
-export function positionCalendarEventModal(calendarEventModal, anchorRect) {
+export function positionCalendarEventModal(
+  calendarEventModal,
+  anchorRect,
+  panelSelector = ".calendar-event-modal__panel"
+) {
   if (!calendarEventModal || !anchorRect) {return;}
-  const panel = getCalendarEventModalPanel(calendarEventModal);
+  const panel = getCalendarEventModalPanel(calendarEventModal, panelSelector);
   if (!panel) {return;}
   const margin = CALENDAR_EVENT_MODAL_MARGIN_PX;
   const viewport = resolveViewportSize();
@@ -56,12 +66,16 @@ export function positionCalendarEventModal(calendarEventModal, anchorRect) {
   panel.style.top = `${Math.round(top)}px`;
 }
 
-export function scheduleCalendarEventModalPosition(calendarEventModal, anchorEl) {
+export function scheduleCalendarEventModalPosition(
+  calendarEventModal,
+  anchorEl,
+  panelSelector = ".calendar-event-modal__panel"
+) {
   if (!anchorEl?.getBoundingClientRect) {
-    resetCalendarModalPosition(calendarEventModal);
+    resetCalendarModalPosition(calendarEventModal, panelSelector);
     return;
   }
   const rect = anchorEl.getBoundingClientRect();
   const schedule = globalThis.requestAnimationFrame || ((cb) => cb());
-  schedule(() => positionCalendarEventModal(calendarEventModal, rect));
+  schedule(() => positionCalendarEventModal(calendarEventModal, rect, panelSelector));
 }

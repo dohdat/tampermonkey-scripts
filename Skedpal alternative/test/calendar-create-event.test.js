@@ -77,6 +77,7 @@ class FakeElement {
 
 const elementMap = new Map([
   ["calendar-create-modal", new FakeElement("div")],
+  ["calendar-create-panel", new FakeElement("div")],
   ["calendar-create-form", new FakeElement("form")],
   ["calendar-create-title", new FakeElement("input")],
   ["calendar-create-date", new FakeElement("input")],
@@ -93,8 +94,10 @@ function installDomStubs() {
     getElementById: (id) => elementMap.get(id) || null,
     querySelectorAll: () => [],
     addEventListener: () => {},
-    removeEventListener: () => {}
+    removeEventListener: () => {},
+    documentElement: { clientWidth: 1280, clientHeight: 800 }
   };
+  global.window = { innerWidth: 1280, innerHeight: 800 };
   global.chrome = {
     runtime: {
       sendMessage: (_message, callback) => {
@@ -117,6 +120,11 @@ function resetElements() {
     el.value = "";
     el._classSet = new Set();
   });
+  const createModal = elementMap.get("calendar-create-modal");
+  const createPanel = elementMap.get("calendar-create-panel");
+  createPanel.setAttribute("data-test-skedpal", "calendar-create-panel");
+  createPanel.getBoundingClientRect = () => ({ width: 280, height: 220 });
+  createModal.appendChild(createPanel);
 }
 
 describe("calendar create modal", () => {
@@ -171,6 +179,25 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 1);
   });
 
+  it("positions the create popover from an explicit anchor", async () => {
+    await openCalendarCreateModal({
+      dayKey: "2026-01-08",
+      startMinutes: 540,
+      anchorEl: {
+        getBoundingClientRect: () => ({
+          left: 100,
+          right: 140,
+          top: 80
+        })
+      }
+    });
+
+    const createPanel = elementMap.get("calendar-create-panel");
+    assert.strictEqual(createPanel.style.position, "fixed");
+    assert.strictEqual(createPanel.style.left, "152px");
+    assert.strictEqual(createPanel.style.top, "80px");
+  });
+
   it("prefills edit mode fields for existing external events", async () => {
     const { openCalendarEditModal } = await import("../src/ui/calendar-create-event.js");
     const opened = await openCalendarEditModal({
@@ -188,6 +215,32 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "cal-1");
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.disabled, true);
     assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), false);
+  });
+
+  it("positions the edit popover from the provided event anchor", async () => {
+    const { openCalendarEditModal } = await import("../src/ui/calendar-create-event.js");
+    const opened = await openCalendarEditModal(
+      {
+        id: "evt-edit-1",
+        calendarId: "cal-1",
+        title: "Planning sync",
+        start: new Date(2026, 0, 8, 13, 15, 0),
+        end: new Date(2026, 0, 8, 14, 0, 0)
+      },
+      {
+        getBoundingClientRect: () => ({
+          left: 300,
+          right: 340,
+          top: 120
+        })
+      }
+    );
+
+    assert.strictEqual(opened, true);
+    const createPanel = elementMap.get("calendar-create-panel");
+    assert.strictEqual(createPanel.style.position, "fixed");
+    assert.strictEqual(createPanel.style.left, "352px");
+    assert.strictEqual(createPanel.style.top, "120px");
   });
 
   it("strips UID and meeting URLs from edit mode title prefill", async () => {
@@ -220,8 +273,56 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "cal-2");
   });
 
+  it("prefers the configured default calendar when it is selected", async () => {
+    global.chrome.runtime.sendMessage = (_message, callback) => {
+      callback({
+        ok: true,
+        calendars: [
+          { id: "cal-2", summary: "Team", primary: true },
+          { id: "cal-3", summary: "Personal" }
+        ]
+      });
+    };
+    state.settingsCache = {
+      ...state.settingsCache,
+      googleCalendarIds: ["cal-2", "cal-3"],
+      defaultGoogleCalendarId: "cal-3"
+    };
+
+    await openCalendarCreateModal({ dayKey: "2026-01-08", startMinutes: 540 });
+    assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "cal-3");
+  });
+
   it("shows an empty calendar option when runtime is unavailable", async () => {
     global.chrome = {};
+    state.settingsCache = { ...state.settingsCache, googleCalendarIds: [] };
+
+    await openCalendarCreateModal({ dayKey: "2026-01-08", startMinutes: 540 });
+    const select = domRefs.calendarCreateCalendarSelect;
+    assert.strictEqual(select.children.length, 1);
+    assert.strictEqual(select.children[0].textContent, "No calendars available");
+    assert.strictEqual(select.value, "");
+  });
+
+  it("shows an empty calendar option when calendar list lookup fails", async () => {
+    global.chrome.runtime.lastError = { message: "lookup failed" };
+    global.chrome.runtime.sendMessage = (_message, callback) => {
+      callback({ ok: true, calendars: [{ id: "cal-1", summary: "Work", primary: true }] });
+    };
+    state.settingsCache = { ...state.settingsCache, googleCalendarIds: [] };
+
+    await openCalendarCreateModal({ dayKey: "2026-01-08", startMinutes: 540 });
+    const select = domRefs.calendarCreateCalendarSelect;
+    assert.strictEqual(select.children.length, 1);
+    assert.strictEqual(select.children[0].textContent, "No calendars available");
+    assert.strictEqual(select.value, "");
+    delete global.chrome.runtime.lastError;
+  });
+
+  it("shows an empty calendar option when the calendar response omits the list", async () => {
+    global.chrome.runtime.sendMessage = (_message, callback) => {
+      callback({ ok: true });
+    };
     state.settingsCache = { ...state.settingsCache, googleCalendarIds: [] };
 
     await openCalendarCreateModal({ dayKey: "2026-01-08", startMinutes: 540 });
@@ -248,6 +349,10 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarCreateDate.value, "2026-01-09");
     assert.strictEqual(domRefs.calendarCreateTime.value, "06:00");
     assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 1);
+    const createPanel = elementMap.get("calendar-create-panel");
+    assert.strictEqual(createPanel.style.position, "fixed");
+    assert.ok(createPanel.style.left.endsWith("px"));
+    assert.ok(createPanel.style.top.endsWith("px"));
     cleanupCalendarCreateModal();
   });
 
@@ -310,6 +415,33 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarCreateDate.value, "2026-01-10");
     assert.strictEqual(domRefs.calendarCreateTime.value, "06:00");
     assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 1);
+  });
+
+  it("does not immediately close the create popover on the same opening click", async () => {
+    const { openCalendarCreateFromClick, initCalendarCreateModal } =
+      await import("../src/ui/calendar-create-event.js");
+    let documentClickHandler = null;
+    global.document.addEventListener = (type, handler) => {
+      if (type === "click") {
+        documentClickHandler = handler;
+      }
+    };
+    global.document.removeEventListener = () => {};
+
+    initCalendarCreateModal();
+    const dayCol = new FakeElement("div");
+    dayCol.setAttribute("data-day", "2026-01-10");
+    dayCol.getBoundingClientRect = () => ({ top: 0, left: 0, right: 300, bottom: 1440, height: 1440 });
+    domRefs.calendarGrid = new FakeElement("div");
+    domRefs.calendarGrid.appendChild(dayCol);
+    const target = {
+      closest: (selector) => (selector === ".calendar-day-col" ? dayCol : null)
+    };
+
+    const handled = openCalendarCreateFromClick({ target, clientX: 120, clientY: 360 });
+    assert.strictEqual(handled, true);
+    documentClickHandler?.({ target });
+    assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), false);
   });
 
   it("reopens create mode on the clicked empty slot when create modal is already open", async () => {

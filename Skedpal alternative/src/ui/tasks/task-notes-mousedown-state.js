@@ -1,0 +1,103 @@
+let preserveSelectionOnMouseDown = false;
+let collapseSelectionFromClick = false;
+
+function getTaskNotesSelection() {
+  if (typeof window?.getSelection !== "function") {return null;}
+  return window.getSelection();
+}
+
+function selectionBelongsToTaskNotesEditor(taskNotesEditor, selection) {
+  if (!taskNotesEditor || !selection) {return false;}
+  const anchorNode = selection.anchorNode || null;
+  if (!anchorNode) {return false;}
+  if (typeof taskNotesEditor.contains === "function") {
+    return taskNotesEditor.contains(anchorNode);
+  }
+  return anchorNode === taskNotesEditor;
+}
+
+export function hasExpandedTaskNotesSelection(taskNotesEditor) {
+  const selection = getTaskNotesSelection();
+  if (!selectionBelongsToTaskNotesEditor(taskNotesEditor, selection)) {return false;}
+  if (!selection?.rangeCount || selection.isCollapsed) {return false;}
+  if (typeof selection.toString !== "function") {return true;}
+  return Boolean(selection.toString());
+}
+
+function isPrimaryTaskNotesMouseDownEvent(event) {
+  const button = event?.button;
+  if (button !== undefined && button !== null && button !== 0) {return false;}
+  const detail = event?.detail;
+  if (detail !== undefined && detail !== null && detail > 1) {return false;}
+  return true;
+}
+
+function resolveTaskNotesRangeFromPoint(clientX, clientY) {
+  if (typeof document?.caretRangeFromPoint === "function") {
+    try {
+      return document.caretRangeFromPoint(clientX, clientY);
+    } catch {
+      return null;
+    }
+  }
+  if (typeof document?.caretPositionFromPoint !== "function" || typeof document?.createRange !== "function") {
+    return null;
+  }
+  try {
+    const position = document.caretPositionFromPoint(clientX, clientY);
+    if (!position?.offsetNode) {return null;}
+    const range = document.createRange();
+    range.setStart(position.offsetNode, position.offset || 0);
+    range.collapse(true);
+    return range;
+  } catch {
+    return null;
+  }
+}
+
+export function syncTaskNotesSelectionPreserveState(taskNotesEditor) {
+  preserveSelectionOnMouseDown = hasExpandedTaskNotesSelection(taskNotesEditor);
+}
+
+export function shouldPreserveTaskNotesSelectionOnMouseDown(taskNotesEditor, event) {
+  if (!preserveSelectionOnMouseDown) {return false;}
+  if (!hasExpandedTaskNotesSelection(taskNotesEditor)) {return false;}
+  if (!isPrimaryTaskNotesMouseDownEvent(event)) {return false;}
+  return true;
+}
+
+export function armTaskNotesCollapseSelectionFromClick() {
+  preserveSelectionOnMouseDown = false;
+  collapseSelectionFromClick = true;
+}
+
+export function shouldCollapseTaskNotesSelectionFromClick(taskNotesEditor) {
+  if (!collapseSelectionFromClick) {return false;}
+  return hasExpandedTaskNotesSelection(taskNotesEditor);
+}
+
+export function consumeTaskNotesMouseDownState() {
+  preserveSelectionOnMouseDown = false;
+  collapseSelectionFromClick = false;
+}
+
+export function collapseTaskNotesSelectionFromMouseDown(taskNotesEditor, event) {
+  const clientX = event?.clientX;
+  const clientY = event?.clientY;
+  if (typeof clientX !== "number" || typeof clientY !== "number") {return false;}
+  const selection = getTaskNotesSelection();
+  if (!selection?.removeAllRanges || !selection?.addRange) {return false;}
+  const range = resolveTaskNotesRangeFromPoint(clientX, clientY);
+  if (!range) {return false;}
+  if (!selectionBelongsToTaskNotesEditor(taskNotesEditor, {
+    anchorNode: range.startContainer || null
+  })) {
+    return false;
+  }
+  if (typeof range.collapse === "function") {
+    range.collapse(true);
+  }
+  selection.removeAllRanges();
+  selection.addRange(range);
+  return true;
+}

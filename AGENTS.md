@@ -57,12 +57,16 @@ function setupResizeListener() {
   `C:\Users\datd\AppData\Local\Chromium\Application\chrome.exe`
 - The launcher uses a persistent debug profile at `C:\Users\datd\AppData\Local\codex-chrome-profile`, so it must not touch the main Chrome profile or its cookies/sessions.
 - The launcher can be overridden with `CHROME_DEBUG_PROFILE_DIR`, but it should still point to a dedicated debug profile, not a daily-use profile.
+- Enhanced Safe Browsing must be off in the dedicated debug profile when loading unpacked extensions; Chromium ignores `--load-extension` for profiles opted into Enhanced Safe Browsing.
+- Signing into the dedicated debug profile can turn Enhanced Safe Browsing back on via sync or account policy, so re-check `Default\\Preferences` if unpacked loading suddenly stops working again.
 - Do not launch debug against `C:\Users\datd\AppData\Local\Google\Chrome\User Data\Default` or any real daily-use profile.
 - Codex is configured with `chrome-devtools-mcp` in `C:\Users\datd\.codex\config.toml` and connects through `--browser-url=http://127.0.0.1:9222`.
 - Preferred flow: start Chromium first with `chrome-debug.cmd`, then use the MCP browser tools from a fresh Codex session.
 - Check available DevTools targets at `http://127.0.0.1:9222/json/list`.
-- If debugging the extension directly, open URLs like `chrome-extension://fiejanjcaefafbnpnhiokapionaglcgl/pages/index.html?view=tasks`.
+- If debugging the extension directly, open URLs like `chrome-extension://<current-debug-profile-extension-id>/pages/index.html?view=tasks`.
+- Do not hardcode an old extension ID in docs or scripts; the launcher rewrites stale IDs automatically, and the current debug profile is presently using `chrome-extension://fiejanjcaefafbnpnhiokapionaglcgl/pages/index.html?view=tasks`.
 - The launcher should auto-reload extension pages on startup through DevTools; if a startup tab is still blocked, open the same extension URL again once the browser is up.
+- A `chrome-extension://...` DevTools page target by itself is not enough to prove success; verify the document is not `chrome-error://chromewebdata/` and confirm the MV3 service worker target is present.
 
 ## Quick Review Checklist
 - Metadata/version updated for user scripts; manifest and permissions remain minimal.

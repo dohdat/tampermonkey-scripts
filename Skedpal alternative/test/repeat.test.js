@@ -1019,6 +1019,59 @@ describe("repeat utils", () => {
     assert.strictEqual(customOpt.textContent, "Saved pattern");
   });
 
+  it("syncs repeat labels when selects only expose option arrays", () => {
+    const originalTaskSelect = domRefs.taskRepeatSelect;
+    const originalSubsectionSelect = domRefs.subsectionTaskRepeatSelect;
+    const taskOptions = [
+      { value: "none", textContent: "" },
+      { value: "custom", textContent: "" },
+      { value: "custom-new", textContent: "" }
+    ];
+    const subsectionOptions = [
+      { value: "none", textContent: "" },
+      { value: "custom", textContent: "" },
+      { value: "custom-new", textContent: "" }
+    ];
+
+    domRefs.taskRepeatSelect = { options: taskOptions };
+    domRefs.subsectionTaskRepeatSelect = { children: subsectionOptions };
+    repeatStore.lastRepeatSelection = { type: "none" };
+    repeatStore.subsectionRepeatSelection = {
+      type: "custom",
+      unit: "week",
+      interval: 1,
+      weeklyDays: [1],
+      end: { type: "never" }
+    };
+
+    syncRepeatSelectLabel();
+    syncSubsectionRepeatLabel();
+
+    assert.strictEqual(taskOptions[0].textContent, "Does not repeat");
+    assert.strictEqual(taskOptions[1].textContent, "Saved pattern");
+    assert.strictEqual(taskOptions[2].textContent, "Custom...");
+    assert.strictEqual(subsectionOptions[0].textContent, "Does not repeat");
+    assert.ok(subsectionOptions[1].textContent.includes("Every"));
+    assert.strictEqual(subsectionOptions[2].textContent, "Custom...");
+
+    domRefs.taskRepeatSelect = originalTaskSelect;
+    domRefs.subsectionTaskRepeatSelect = originalSubsectionSelect;
+  });
+
+  it("tolerates repeat label sync when selects expose no query helpers or option arrays", () => {
+    const originalTaskSelect = domRefs.taskRepeatSelect;
+    const originalSubsectionSelect = domRefs.subsectionTaskRepeatSelect;
+
+    domRefs.taskRepeatSelect = {};
+    domRefs.subsectionTaskRepeatSelect = {};
+
+    assert.doesNotThrow(() => syncRepeatSelectLabel());
+    assert.doesNotThrow(() => syncSubsectionRepeatLabel());
+
+    domRefs.taskRepeatSelect = originalTaskSelect;
+    domRefs.subsectionTaskRepeatSelect = originalSubsectionSelect;
+  });
+
   it("uses yearly range end dates when setting repeats", () => {
     setRepeatFromSelection({
       type: "custom",

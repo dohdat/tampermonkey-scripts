@@ -17,7 +17,12 @@ import {
 import { renderTasks } from "./tasks/tasks-render.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { isTypingTarget } from "./notifications.js";
-import { focusCalendarNow, renderCalendar, syncCalendarViewRuntime } from "./calendar.js";
+import {
+  cleanupCalendarView,
+  focusCalendarNow,
+  initCalendarView,
+  syncCalendarViewRuntime
+} from "./calendar.js";
 import { getActiveCalendarViewMode, updateCalendarTitle, updateViewToggle } from "./calendar-view-ui.js";
 import { syncTaskFloatingPanelContainer } from "./tasks/task-floating-panel.js";
 import {
@@ -26,6 +31,7 @@ import {
   resolveZoomHistoryMode,
   shouldDockCalendarSidebarToggle,
   shouldHideCalendarDuringViewSwitch,
+  shouldResetCalendarRuntimeForLayoutChange,
   shouldReplayViewAnimation,
   shouldResetScroll
 } from "./navigation-helpers.js";
@@ -163,7 +169,7 @@ function applyCalendarView(resolvedTarget, showCalendarSplit, calendarAnchorDate
   const viewMode = getActiveCalendarViewMode(showCalendarSplit);
   updateViewToggle(viewMode);
   updateCalendarTitle(viewMode);
-  const renderPromise = renderCalendar();
+  const renderPromise = initCalendarView();
   if (focusCalendar) {
     const block = showCalendarSplit ? "start" : "center";
     Promise.resolve(renderPromise).then(() => {
@@ -223,6 +229,7 @@ export function switchView(target, options = {}) {
   const isCalendarSplit = shouldShowCalendarSplit(resolvedTarget);
   const currentView = getActiveViewId(views);
   const previousVisibility = buildViewVisibilityMap(views);
+  const previousSplit = domRefs.tasksCalendarSplitWrap?.dataset?.split === "true";
   const calendarView = views.find((view) => view.id === "calendar") || null;
   const nextCalendarAnchor = resolveCalendarAnchorDate(
     calendarAnchorDate,
@@ -244,6 +251,17 @@ export function switchView(target, options = {}) {
   }
   updateSplitControls(resolvedTarget, isCalendarSplit);
   updateSplitToggleLabel();
+  if (
+    shouldResetCalendarRuntimeForLayoutChange(
+      currentView,
+      resolvedTarget,
+      previousSplit,
+      isCalendarSplit,
+      previousVisibility.get("calendar")
+    )
+  ) {
+    cleanupCalendarView();
+  }
   maybeUpdateViewUrl(updateUrl, currentView, resolvedTarget, historyMode);
   applyCalendarView(resolvedTarget, isCalendarSplit, nextCalendarAnchor, focusCalendar);
   applyViewVisibility(views, resolvedTarget, isCalendarSplit);

@@ -175,6 +175,9 @@ describe("calendar render", () => {
     assert.strictEqual(events[0].dataset.eventTaskId, "task-1");
     assert.strictEqual(events[0].dataset.eventOccurrenceId, "occ-1");
     assert.strictEqual(events[0].attributes["data-skedpal-tooltip"], "Focus block");
+    assert.strictEqual(events[0].attributes.role, "button");
+    assert.strictEqual(events[0].attributes.tabindex, "0");
+    assert.strictEqual(events[0].attributes["aria-label"], "Focus block. 9:00 AM - 10:00 AM.");
     assert.strictEqual(events[0].attributes.title, undefined);
     const resizeHandles = findByTestId(events[0], "calendar-event-resize-handle");
     assert.strictEqual(resizeHandles.length, 1);

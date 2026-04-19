@@ -32,6 +32,23 @@ export function shouldHideCalendarDuringViewSwitch(
   );
 }
 
+export function shouldResetCalendarRuntimeForLayoutChange(
+  currentView,
+  nextView,
+  previousSplit,
+  nextSplit,
+  wasCalendarVisible
+) {
+  if (previousSplit === nextSplit) {return false;}
+  return Boolean(
+    wasCalendarVisible ||
+    currentView === "calendar" ||
+    currentView === "tasks" ||
+    nextView === "calendar" ||
+    nextView === "tasks"
+  );
+}
+
 export function resolveCalendarAnchorDate(
   calendarAnchorDate,
   resolvedTarget,

@@ -25,18 +25,12 @@ import { themeColors } from "./theme.js";
 import { state } from "./state/page-state.js";
 import { isVideoMeetingUrl, parseExternalEventTitle } from "./calendar-external-title.js";
 import { buildOpenInNewTabIcon } from "./utils.js";
-
+import { applyCalendarEventAccessibility } from "./calendar-event-accessibility.js";
+import { formatEventTimeRange } from "./calendar-event-formatting.js";
 export const HOUR_HEIGHT = ONE_TWENTY;
 const EVENT_GUTTER = TWO;
 const EVENT_EDGE_INSET = EIGHT;
 const EVENT_OVERLAP_INSET = FOUR;
-
-export function formatEventTimeRange(start, end) {
-  const startLabel = start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const endLabel = end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return `${startLabel} - ${endLabel}`;
-}
-
 const FALLBACK_EXTERNAL_RGB_VARS = [
   "--color-blue-500-rgb",
   "--color-green-500-rgb",
@@ -431,6 +425,7 @@ function buildCalendarEventBlock(item, timeMapColorById) {
     block.classList.add("calendar-event--past");
   }
   block.setAttribute("data-test-skedpal", "calendar-event");
+  applyCalendarEventAccessibility(block, item);
   setCalendarControlTooltip(block, getEventTitleMeta(item).fallbackTitle);
   const title = buildEventTitle(item);
   const track = source === "task" ? buildCalendarEventTrack(getRepeatStreak(item.event)) : null;
@@ -496,6 +491,7 @@ function buildAllDayEventBlock(event, timeMapColorById) {
     block.classList.add("calendar-event--past");
   }
   block.setAttribute("data-test-skedpal", "calendar-event");
+  applyCalendarEventAccessibility(block, item, { allDay: true });
   setCalendarControlTooltip(block, getEventTitleMeta(item).fallbackTitle);
   const title = buildEventTitle(item);
   if (source === "external") {

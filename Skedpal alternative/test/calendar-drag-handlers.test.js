@@ -555,4 +555,42 @@ describe("calendar drag handlers", () => {
     domRefs.notificationUndoButton = originalNotificationUndoButton;
     domRefs.notificationCloseButton = originalNotificationCloseButton;
   });
+
+  it("activates focused calendar events with Enter and Space", async () => {
+    const { domRefs } = await import("../src/ui/constants.js");
+    const calendarGrid = new FakeElement("div");
+    domRefs.calendarGrid = calendarGrid;
+
+    const {
+      ensureCalendarDragHandlers,
+      cleanupCalendarDragHandlers
+    } = await import("../src/ui/calendar-drag.js?ui=calendar-drag-keyboard");
+
+    const block = new FakeElement("div");
+    block.classList.add("calendar-event");
+    let activated = 0;
+
+    ensureCalendarDragHandlers({
+      onEventClick: () => {
+        activated += 1;
+        return true;
+      }
+    });
+
+    const keydown = [...calendarGrid._handlers.get("keydown")][0];
+    keydown({
+      key: "Enter",
+      target: { closest: (selector) => (selector === ".calendar-event" ? block : null) },
+      preventDefault: () => {}
+    });
+    keydown({
+      key: " ",
+      target: { closest: (selector) => (selector === ".calendar-event" ? block : null) },
+      preventDefault: () => {}
+    });
+
+    assert.strictEqual(activated, 2);
+
+    cleanupCalendarDragHandlers();
+  });
 });

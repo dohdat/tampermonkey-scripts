@@ -1,7 +1,15 @@
 import assert from "assert";
 import { describe, it } from "mocha";
 
-import {
+global.document = {
+  createElement: () => ({ style: {} }),
+  head: { appendChild() {} },
+  querySelectorAll: () => [],
+  querySelector: () => null,
+  getElementById: () => null
+};
+
+const {
   buildMonthDateValue,
   buildMonthlyRule,
   buildMonthlySummaryPart,
@@ -11,8 +19,8 @@ import {
   syncMonthlyModeText,
   syncMonthlyRangeInputs,
   updateMonthlyRangeState
-} from "../src/ui/repeat-monthly.js";
-import { dayOptions } from "../src/ui/constants.js";
+} = await import("../src/ui/repeat-monthly.js");
+const { dayOptions } = await import("../src/ui/constants.js");
 
 describe("repeat monthly helpers", () => {
   it("clamps day values into a valid range", () => {
@@ -76,6 +84,42 @@ describe("repeat monthly helpers", () => {
     };
     syncMonthlyModeText(repeatState, select);
     assert.ok(rangeOpt.textContent.includes("Monthly between day 2 and 6"));
+  });
+
+  it("syncs monthly mode labels when select options are exposed as arrays", () => {
+    const repeatState = {
+      monthlyDay: 8,
+      monthlyNth: 3,
+      monthlyWeekday: 4,
+      monthlyRangeStart: 10,
+      monthlyRangeEnd: 12
+    };
+    const dayOpt = { value: "day", textContent: "" };
+    const nthOpt = { value: "nth", textContent: "" };
+    const rangeOpt = { value: "range", textContent: "" };
+
+    syncMonthlyModeText(repeatState, { options: [dayOpt, nthOpt, rangeOpt] });
+
+    assert.strictEqual(dayOpt.textContent, "Monthly on day 8");
+    assert.ok(nthOpt.textContent.includes("3rd"));
+    assert.strictEqual(rangeOpt.textContent, "Monthly between day 10 and 12");
+  });
+
+  it("handles missing monthly mode option accessors without throwing", () => {
+    const repeatState = {
+      monthlyDay: 5,
+      monthlyNth: 1,
+      monthlyWeekday: 1,
+      monthlyRangeStart: 5,
+      monthlyRangeEnd: 7
+    };
+    const dayOpt = { value: "day", textContent: "" };
+    const nthOpt = { value: "nth", textContent: "" };
+    const rangeOpt = { value: "range", textContent: "" };
+
+    assert.doesNotThrow(() => syncMonthlyModeText(repeatState, null));
+    assert.doesNotThrow(() => syncMonthlyModeText(repeatState, { children: [dayOpt, nthOpt, rangeOpt] }));
+    assert.doesNotThrow(() => syncMonthlyModeText(repeatState, {}));
   });
 
   it("syncs monthly range inputs with default values", () => {

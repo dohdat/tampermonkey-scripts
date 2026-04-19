@@ -136,7 +136,15 @@ describe("tasks render helpers", () => {
       "Review section task placement"
     );
     assert.strictEqual(
+      sectionButtons.reviewSectionBtn.attributes["aria-label"],
+      "Review section task placement"
+    );
+    assert.strictEqual(
       sectionButtons.collapseBtn.attributes["data-skedpal-tooltip"],
+      "Expand/collapse section"
+    );
+    assert.strictEqual(
+      sectionButtons.collapseBtn.attributes["aria-label"],
       "Expand/collapse section"
     );
     assert.strictEqual(
@@ -144,13 +152,36 @@ describe("tasks render helpers", () => {
       "Sort tasks by priority"
     );
     assert.strictEqual(
+      subsectionButtons.sortSubBtn.attributes["aria-label"],
+      "Sort tasks by priority"
+    );
+    assert.strictEqual(
       subsectionButtons.reviewSubBtn.attributes["data-skedpal-tooltip"],
       "Review subsection task placement"
     );
+    assert.strictEqual(
+      subsectionButtons.reviewSubBtn.attributes["aria-label"],
+      "Review subsection task placement"
+    );
+    assert.strictEqual(sectionButtons.editSectionBtn.attributes["aria-label"], "Edit section");
+    assert.strictEqual(sectionButtons.zoomSectionBtn.attributes["aria-label"], "Zoom into section");
+    assert.strictEqual(
+      subsectionButtons.editSubBtn.attributes["aria-label"],
+      "Edit subsection"
+    );
+    assert.strictEqual(
+      subsectionButtons.favoriteSubBtn.attributes["aria-label"],
+      "Favorite subsection"
+    );
     assert.ok(defaultSectionButtons.favoriteSectionBtn.className.includes("favorite-active"));
+    assert.strictEqual(
+      defaultSectionButtons.favoriteSectionBtn.attributes["aria-label"],
+      "Unfavorite section"
+    );
     assert.strictEqual(subsectionButtons.favoriteSubBtn.className.includes("favorite-active"), false);
     assert.ok(noSectionSubsectionButtons.favoriteSubBtn.className.includes("favorite-active"));
     assert.strictEqual(noSectionSubsectionButtons.addChildSubBtn.dataset.sectionId, "");
+    assert.strictEqual(noSectionSubsectionButtons.addChildSubBtn.attributes["aria-label"], "Add subsection");
     assert.strictEqual(dragHandle.dataset.subsectionDragHandle, "sub-cleaning");
     assert.strictEqual(dragHandle.attributes["data-test-skedpal"], "drag-handle");
     assert.strictEqual(dragHandle.attributes["data-skedpal-tooltip"], "Drag subsection");

@@ -8,6 +8,7 @@ const {
   resolveZoomHistoryMode,
   shouldDockCalendarSidebarToggle,
   shouldHideCalendarDuringViewSwitch,
+  shouldResetCalendarRuntimeForLayoutChange,
   shouldReplayViewAnimation,
   shouldResetScroll
 } = await import("../src/ui/navigation-helpers.js");
@@ -61,6 +62,25 @@ describe("navigation helpers", () => {
     );
     assert.strictEqual(
       shouldHideCalendarDuringViewSwitch("tasks", "calendar", false, false),
+      false
+    );
+  });
+
+  it("resets the calendar runtime when switching between split and standalone layouts", () => {
+    assert.strictEqual(
+      shouldResetCalendarRuntimeForLayoutChange("tasks", "calendar", true, false, true),
+      true
+    );
+    assert.strictEqual(
+      shouldResetCalendarRuntimeForLayoutChange("calendar", "tasks", false, true, true),
+      true
+    );
+    assert.strictEqual(
+      shouldResetCalendarRuntimeForLayoutChange("calendar", "calendar", false, false, true),
+      false
+    );
+    assert.strictEqual(
+      shouldResetCalendarRuntimeForLayoutChange("report", "settings", false, true, false),
       false
     );
   });

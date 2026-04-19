@@ -56,12 +56,39 @@ function focusGlobalSearchInput(controller) {
   controller.nodes.input.select?.();
 }
 
+function getGlobalSearchResultId(entryId = "") {
+  return entryId ? `global-search-result-${entryId}` : "";
+}
+
+function syncGlobalSearchComboboxState(controller) {
+  const expanded = isGlobalSearchModalOpen(controller);
+  controller.nodes.input.setAttribute("aria-expanded", expanded ? "true" : "false");
+  const activeDescendant = controller.activeEntryId
+    ? getGlobalSearchResultId(controller.activeEntryId)
+    : "";
+  if (activeDescendant) {
+    controller.nodes.input.setAttribute("aria-activedescendant", activeDescendant);
+    return;
+  }
+  if (typeof controller.nodes.input.removeAttribute === "function") {
+    controller.nodes.input.removeAttribute("aria-activedescendant");
+    return;
+  }
+  if (controller.nodes.input.attributes) {
+    delete controller.nodes.input.attributes["aria-activedescendant"];
+  }
+}
+
 function createGlobalSearchResultButton(entry, active) {
   const button = document.createElement("button");
+  const resultId = getGlobalSearchResultId(entry.id);
   button.type = "button";
+  button.id = resultId;
   button.className = active
     ? "global-search-result global-search-result--active flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left"
     : "global-search-result flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left";
+  button.setAttribute("id", resultId);
+  button.setAttribute("role", "option");
   button.dataset.globalSearchEntryId = entry.id;
   button.setAttribute("data-global-search-entry-id", entry.id);
   button.setAttribute("data-test-skedpal", "global-search-result");
@@ -141,6 +168,7 @@ function syncGlobalSearchActiveButton(controller, previousEntryId = "") {
     controller.renderedButtons.get(controller.activeEntryId),
     Boolean(controller.activeEntryId)
   );
+  syncGlobalSearchComboboxState(controller);
 }
 
 function syncGlobalSearchResults(controller, query = "") {
@@ -151,12 +179,14 @@ function syncGlobalSearchResults(controller, query = "") {
   controller.renderedButtons = new Map();
   clearElementChildren(controller.nodes.results);
   if (!controller.currentEntries.length) {
+    syncGlobalSearchComboboxState(controller);
     renderEmptyGlobalSearchState(controller.nodes.results);
     return;
   }
   groupGlobalSearchEntries(controller.currentEntries).forEach((group) => {
     controller.nodes.results.appendChild(createGlobalSearchGroup(controller, group));
   });
+  syncGlobalSearchComboboxState(controller);
   ensureGlobalSearchActiveResultVisible(controller);
 }
 
@@ -165,6 +195,7 @@ function openGlobalSearch(controller) {
   controller.activeEntryId = "";
   syncGlobalSearchResults(controller, "");
   setGlobalSearchModalVisibility(controller, true);
+  syncGlobalSearchComboboxState(controller);
   focusGlobalSearchInput(controller);
 }
 
@@ -175,6 +206,7 @@ function closeGlobalSearch(controller) {
   controller.currentEntries = [];
   controller.renderedButtons = new Map();
   clearElementChildren(controller.nodes.results);
+  syncGlobalSearchComboboxState(controller);
 }
 
 function moveGlobalSearchActiveResult(controller, direction) {
@@ -304,5 +336,10 @@ export function initGlobalSearch() {
   if (!controller.nodes.trigger || !controller.nodes.modal || !controller.nodes.input || !controller.nodes.results) {
     return () => {};
   }
+  controller.nodes.input.setAttribute("role", "combobox");
+  controller.nodes.input.setAttribute("aria-autocomplete", "list");
+  controller.nodes.input.setAttribute("aria-controls", "global-search-results");
+  controller.nodes.results.setAttribute("role", "listbox");
+  syncGlobalSearchComboboxState(controller);
   return registerGlobalSearchListeners(controller);
 }

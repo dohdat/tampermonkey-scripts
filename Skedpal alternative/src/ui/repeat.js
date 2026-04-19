@@ -257,6 +257,24 @@ function setInputValue(input, value) {
     input.value = value;
   }
 }
+function findSelectOption(select, value) {
+  if (!select) {return null;}
+  if (typeof select.querySelector === "function") {
+    return select.querySelector(`option[value="${value}"]`);
+  }
+  let options = [];
+  if (Array.isArray(select.options)) {
+    options = select.options;
+  } else if (Array.isArray(select.children)) {
+    options = select.children;
+  }
+  return (
+    options.find((option) => {
+      const optionValue = option?.value ?? option?.attributes?.value;
+      return optionValue === value;
+    }) || null
+  );
+}
 function resolveRepeatInterval(repeat) {
   return Math.max(1, Number(repeat.interval) || 1);
 }
@@ -323,9 +341,9 @@ export function setRepeatFromSelection(
 export function syncRepeatSelectLabel() {
   const { taskRepeatSelect } = getRepeatRefs();
   if (!taskRepeatSelect) {return;}
-  const noneOpt = taskRepeatSelect.querySelector(`option[value="${TASK_REPEAT_NONE}"]`);
-  const customOpt = taskRepeatSelect.querySelector('option[value="custom"]');
-  const customNewOpt = taskRepeatSelect.querySelector('option[value="custom-new"]');
+  const noneOpt = findSelectOption(taskRepeatSelect, TASK_REPEAT_NONE);
+  const customOpt = findSelectOption(taskRepeatSelect, "custom");
+  const customNewOpt = findSelectOption(taskRepeatSelect, "custom-new");
   if (noneOpt) {noneOpt.textContent = "Does not repeat";}
   if (customOpt) {
     customOpt.textContent =
@@ -340,9 +358,9 @@ export function syncRepeatSelectLabel() {
 export function syncSubsectionRepeatLabel() {
   const { subsectionTaskRepeatSelect } = getRepeatRefs();
   if (!subsectionTaskRepeatSelect) {return;}
-  const noneOpt = subsectionTaskRepeatSelect.querySelector(`option[value="${TASK_REPEAT_NONE}"]`);
-  const customOpt = subsectionTaskRepeatSelect.querySelector('option[value="custom"]');
-  const customNewOpt = subsectionTaskRepeatSelect.querySelector('option[value="custom-new"]');
+  const noneOpt = findSelectOption(subsectionTaskRepeatSelect, TASK_REPEAT_NONE);
+  const customOpt = findSelectOption(subsectionTaskRepeatSelect, "custom");
+  const customNewOpt = findSelectOption(subsectionTaskRepeatSelect, "custom-new");
   if (noneOpt) {noneOpt.textContent = "Does not repeat";}
   if (customOpt) {
     customOpt.textContent =

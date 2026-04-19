@@ -668,9 +668,15 @@ describe("global search", () => {
     assert.strictEqual(modal.classList.contains("hidden"), false);
     assert.strictEqual(fakeDocument.body.classList.contains("modal-open"), true);
     assert.strictEqual(fakeDocument.activeElement, input);
+    assert.strictEqual(input.attributes.role, "combobox");
+    assert.strictEqual(input.attributes["aria-expanded"], "true");
+    assert.strictEqual(input.attributes["aria-controls"], "global-search-results");
+    assert.ok(input.attributes["aria-activedescendant"]);
+    assert.strictEqual(results.attributes.role, "listbox");
     assert.ok(results.children.length > 0);
     assert.ok(findByTestAttr(results, "global-search-result")?.className.includes("px-2 py-1.5"));
     assert.ok(findByTestAttr(results, "global-search-result")?.className.includes("global-search-result"));
+    assert.strictEqual(findByTestAttr(results, "global-search-result")?.attributes.role, "option");
     assert.ok(findByTestAttr(results, "global-search-result-icon")?.className.includes("h-8 w-8"));
     assert.ok(findByTestAttr(results, "global-search-result-icon")?.className.includes("global-search-result-icon"));
     assert.strictEqual(findByTestAttr(results, "global-search-result-group"), null);
@@ -680,6 +686,8 @@ describe("global search", () => {
 
     assert.strictEqual(modal.classList.contains("hidden"), true);
     assert.strictEqual(fakeDocument.body.classList.contains("modal-open"), false);
+    assert.strictEqual(input.attributes["aria-expanded"], "false");
+    assert.strictEqual(input.attributes["aria-activedescendant"], undefined);
 
     cleanup();
 
@@ -792,6 +800,10 @@ describe("global search", () => {
     assert.ok(!initialFirstButton.className.includes("global-search-result--active"));
     assert.strictEqual(nextButtons[1]?.getAttribute("aria-selected"), "true");
     assert.ok(nextButtons[1]?.className.includes("global-search-result--active"));
+    assert.strictEqual(
+      input.attributes["aria-activedescendant"],
+      nextButtons[1]?.attributes.id
+    );
 
     cleanup();
   });

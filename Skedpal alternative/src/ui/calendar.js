@@ -342,7 +342,7 @@ function positionNowIndicator(indicator, now) {
 
 function updateNowIndicator() {
   const { calendarGrid } = domRefs;
-  if (!calendarGrid) {return;}
+  if (!calendarGrid || typeof calendarGrid.querySelectorAll !== "function") {return;}
   const viewMode = state.calendarViewMode || "week";
   const range = getCalendarRange(state.calendarAnchorDate, viewMode);
   calendarGrid
@@ -369,7 +369,14 @@ function stopNowIndicatorTimer() {
 
 function ensureNowIndicatorTimer() {
   if (nowIndicatorTimer || typeof window === "undefined") {return;}
-  nowIndicatorTimer = window.setInterval(() => {
+  let scheduleInterval = null;
+  if (typeof window.setInterval === "function") {
+    scheduleInterval = window.setInterval.bind(window);
+  } else if (typeof globalThis.setInterval === "function") {
+    scheduleInterval = globalThis.setInterval.bind(globalThis);
+  }
+  if (!scheduleInterval) {return;}
+  nowIndicatorTimer = scheduleInterval(() => {
     if (!isCalendarVisible()) {
       stopNowIndicatorTimer();
       return;
@@ -565,12 +572,12 @@ export function cleanupCalendarView() {
     calendarThreeBtn,
     calendarWeekBtn
   } = domRefs;
-  calendarPrevBtn?.removeEventListener("click", handleCalendarPrevClick);
-  calendarNextBtn?.removeEventListener("click", handleCalendarNextClick);
-  calendarTodayBtn?.removeEventListener("click", handleCalendarTodayClick);
-  calendarDayBtn?.removeEventListener("click", handleCalendarDayClick);
-  calendarThreeBtn?.removeEventListener("click", handleCalendarThreeClick);
-  calendarWeekBtn?.removeEventListener("click", handleCalendarWeekClick);
+  calendarPrevBtn?.removeEventListener?.("click", handleCalendarPrevClick);
+  calendarNextBtn?.removeEventListener?.("click", handleCalendarNextClick);
+  calendarTodayBtn?.removeEventListener?.("click", handleCalendarTodayClick);
+  calendarDayBtn?.removeEventListener?.("click", handleCalendarDayClick);
+  calendarThreeBtn?.removeEventListener?.("click", handleCalendarThreeClick);
+  calendarWeekBtn?.removeEventListener?.("click", handleCalendarWeekClick);
   calendarRenderVersion += 1;
   stopNowIndicatorTimer();
   cancelExternalEventsPrefetch();
@@ -584,8 +591,7 @@ export function cleanupCalendarView() {
 
 export function initCalendarView() {
   if (calendarViewInitialized) {
-    renderCalendar();
-    return;
+    return renderCalendar();
   }
   calendarViewInitialized = true;
   state.calendarViewMode = isCalendarSplitVisible()
@@ -600,24 +606,15 @@ export function initCalendarView() {
     calendarWeekBtn
   } = domRefs;
 
-  if (calendarPrevBtn) {
-    calendarPrevBtn.addEventListener("click", handleCalendarPrevClick);
-  }
-  if (calendarNextBtn) {
-    calendarNextBtn.addEventListener("click", handleCalendarNextClick);
-  }
-  if (calendarTodayBtn) {
-    calendarTodayBtn.addEventListener("click", handleCalendarTodayClick);
-  }
-  if (calendarDayBtn) {
-    calendarDayBtn.addEventListener("click", handleCalendarDayClick);
-  }
-  if (calendarThreeBtn) {
-    calendarThreeBtn.addEventListener("click", handleCalendarThreeClick);
-  }
-  if (calendarWeekBtn) { calendarWeekBtn.addEventListener("click", handleCalendarWeekClick); }
-  renderCalendar();
+  calendarPrevBtn?.addEventListener?.("click", handleCalendarPrevClick);
+  calendarNextBtn?.addEventListener?.("click", handleCalendarNextClick);
+  calendarTodayBtn?.addEventListener?.("click", handleCalendarTodayClick);
+  calendarDayBtn?.addEventListener?.("click", handleCalendarDayClick);
+  calendarThreeBtn?.addEventListener?.("click", handleCalendarThreeClick);
+  calendarWeekBtn?.addEventListener?.("click", handleCalendarWeekClick);
+  const renderPromise = renderCalendar();
   initCalendarCreateModal({ onRender: renderCalendar });
   initCalendarEventModal();
   syncCalendarViewRuntime();
+  return renderPromise;
 }

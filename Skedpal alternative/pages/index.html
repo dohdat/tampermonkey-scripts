@@ -255,6 +255,10 @@
             class="global-search-input w-full border-0 bg-transparent px-0 py-0 text-base focus:outline-none"
             placeholder="Search or type a command..."
             autocomplete="off"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="global-search-results"
             data-test-skedpal="global-search-input"
           />
         </div>
@@ -270,6 +274,7 @@
       <div
         id="global-search-results"
         class="global-search-results max-h-[min(68vh,36rem)] overflow-y-auto px-2 py-2"
+        role="listbox"
         data-test-skedpal="global-search-results"
       ></div>
     </div>
@@ -1599,6 +1604,7 @@
               type="button"
               class="task-modal__section-toggle"
               data-test-skedpal="task-modal-section-time-toggle"
+              aria-label="Toggle time section"
               aria-expanded="true"
               aria-controls="task-modal-section-time-content"
             >
@@ -1986,6 +1992,7 @@
               type="button"
               class="task-modal__section-toggle"
               data-test-skedpal="task-modal-section-scheduling-toggle"
+              aria-label="Toggle scheduling section"
               aria-expanded="false"
               aria-controls="task-modal-section-scheduling-content"
             >
@@ -2145,6 +2152,7 @@
               type="button"
               class="task-modal__section-toggle"
               data-test-skedpal="task-modal-section-timemaps-toggle"
+              aria-label="Toggle TimeMaps section"
               aria-expanded="false"
               aria-controls="task-modal-section-timemaps-content"
             >

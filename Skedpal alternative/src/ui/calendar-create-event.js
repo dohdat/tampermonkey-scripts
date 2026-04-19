@@ -26,7 +26,8 @@ import {
   sendExternalUpdateRequest
 } from "./calendar-external-events.js";
 import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calendar-external.js";
-import { HOUR_HEIGHT, formatEventTimeRange } from "./calendar-render.js";
+import { HOUR_HEIGHT } from "./calendar-render.js";
+import { formatEventTimeRange } from "./calendar-event-formatting.js";
 import {
   closeCalendarEventModal,
   isCalendarEventModalOpen

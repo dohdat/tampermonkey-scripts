@@ -45,9 +45,26 @@ export function normalizeMonthlyRange(repeatState, baseDate) {
 
 export function syncMonthlyModeText(repeatState, monthlyModeSelect) {
   if (!monthlyModeSelect) {return;}
-  const dayOpt = monthlyModeSelect.querySelector('option[value="day"]');
-  const nthOpt = monthlyModeSelect.querySelector('option[value="nth"]');
-  const rangeOpt = monthlyModeSelect.querySelector('option[value="range"]');
+  const getOption = (value) => {
+    if (typeof monthlyModeSelect.querySelector === "function") {
+      return monthlyModeSelect.querySelector(`option[value="${value}"]`);
+    }
+    let options = [];
+    if (Array.isArray(monthlyModeSelect.options)) {
+      options = monthlyModeSelect.options;
+    } else if (Array.isArray(monthlyModeSelect.children)) {
+      options = monthlyModeSelect.children;
+    }
+    return (
+      options.find((option) => {
+        const optionValue = option?.value ?? option?.attributes?.value;
+        return optionValue === value;
+      }) || null
+    );
+  };
+  const dayOpt = getOption("day");
+  const nthOpt = getOption("nth");
+  const rangeOpt = getOption("range");
   if (dayOpt) {dayOpt.textContent = `Monthly on day ${repeatState.monthlyDay || 1}`;}
   if (nthOpt) {
     nthOpt.textContent = `Monthly on the ${formatOrdinal(repeatState.monthlyNth || 1)} ${dayOptions.find((d) => d.value === repeatState.monthlyWeekday)?.label || "weekday"}`;

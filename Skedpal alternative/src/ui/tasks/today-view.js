@@ -3,7 +3,8 @@ import {
   domRefs
 } from "../constants.js";
 import { ensureExternalEvents, getExternalEventsForRange } from "../calendar-external.js";
-import { formatEventTimeRange, getCalendarEventStyles } from "../calendar-render.js";
+import { getCalendarEventStyles } from "../calendar-render.js";
+import { formatEventTimeRange } from "../calendar-event-formatting.js";
 import { renderTaskCard } from "./task-card.js";
 import { getSectionName, getSubsectionsFor } from "../sections-data.js";
 import { buildOpenInNewTabIcon, normalizeTimeMap } from "../utils.js";

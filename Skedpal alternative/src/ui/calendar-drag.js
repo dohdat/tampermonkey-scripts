@@ -31,7 +31,8 @@ import {
   sendExternalUpdateRequest
 } from "./calendar-external-events.js";
 import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calendar-external.js";
-import { HOUR_HEIGHT, formatEventTimeRange } from "./calendar-render.js";
+import { HOUR_HEIGHT } from "./calendar-render.js";
+import { formatEventTimeRange } from "./calendar-event-formatting.js";
 
 const DRAG_STEP_MINUTES = DEFAULT_TASK_MIN_BLOCK_MIN;
 const DRAG_ACTIVATION_DELAY = EIGHTY;
@@ -476,6 +477,15 @@ function handleCalendarEventClick(event) {
   }
 }
 
+function handleCalendarEventKeydown(event) {
+  const key = String(event?.key || "");
+  if (key !== "Enter" && key !== " ") {return;}
+  const block = event?.target?.closest?.(".calendar-event");
+  if (!block) {return;}
+  event.preventDefault?.();
+  handleCalendarEventClick({ target: block, preventDefault: () => {}, type: "keydown" });
+}
+
 export function ensureCalendarDragHandlers(options = {}) {
   const { onRender, onEventClick } = options;
   if (onRender) {calendarRenderHandler = onRender;}
@@ -487,6 +497,7 @@ export function ensureCalendarDragHandlers(options = {}) {
   calendarGrid.addEventListener("pointerdown", handleCalendarPointerDown);
   calendarGrid.addEventListener("click", handleCalendarEventClick);
   calendarGrid.addEventListener("contextmenu", handleCalendarEventClick);
+  calendarGrid.addEventListener("keydown", handleCalendarEventKeydown);
   window.addEventListener("pointermove", handleCalendarPointerMove);
   window.addEventListener("pointerup", handleCalendarPointerEnd);
   window.addEventListener("pointercancel", handleCalendarPointerEnd);
@@ -497,6 +508,7 @@ export function ensureCalendarDragHandlers(options = {}) {
     calendarGrid.removeEventListener("pointerdown", handleCalendarPointerDown);
     calendarGrid.removeEventListener("click", handleCalendarEventClick);
     calendarGrid.removeEventListener("contextmenu", handleCalendarEventClick);
+    calendarGrid.removeEventListener("keydown", handleCalendarEventKeydown);
     window.removeEventListener("pointermove", handleCalendarPointerMove);
     window.removeEventListener("pointerup", handleCalendarPointerEnd);
     window.removeEventListener("pointercancel", handleCalendarPointerEnd);

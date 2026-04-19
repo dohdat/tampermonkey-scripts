@@ -15,5 +15,8 @@ if not exist "%NPM_CLI%" (
   exit /b 1
 )
 
+set "PATH=%NODE14_HOME%;%PATH%"
+set "npm_config_scripts_prepend_node_path=true"
+
 "%NODE14_EXE%" "%NPM_CLI%" %*
 exit /b %ERRORLEVEL%

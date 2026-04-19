@@ -3,4 +3,4 @@ set -e
 . "$(dirname -- "$0")/_/husky.sh"
 
 [ -d "Skedpal alternative" ] && cd "Skedpal alternative"
-npm run test:coverage
+cmd //c scripts\\npm-node14.cmd run test:coverage

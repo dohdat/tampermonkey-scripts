@@ -580,7 +580,7 @@ describe("task card", () => {
     };
 
     const card = renderTaskCard(task, context);
-    assert.strictEqual(card.style.marginLeft, "10px");
+    assert.strictEqual(card.style.marginLeft, "6px");
     assert.strictEqual(card.style.borderStyle, "dashed");
     assert.ok(findByTestAttr(card, "task-detail-schedule-value"));
     assert.ok(findByTestAttr(card, "task-start-from"));

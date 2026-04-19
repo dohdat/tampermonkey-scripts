@@ -85,8 +85,8 @@ describe("task virtualization helpers", () => {
   });
 
   it("matches the virtualization threshold", () => {
-    assert.strictEqual(shouldVirtualizeTaskList(20), false);
-    assert.strictEqual(shouldVirtualizeTaskList(21), true);
+    assert.strictEqual(shouldVirtualizeTaskList(12), false);
+    assert.strictEqual(shouldVirtualizeTaskList(13), true);
   });
 
   it("registers and clears virtualizers safely", () => {

@@ -6,6 +6,7 @@ import {
   buildSummaryIconFlags,
   buildTaskSummaryRow
 } from "../src/ui/tasks/task-card-summary.js";
+import { state } from "../src/ui/state/page-state.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -17,6 +18,13 @@ class FakeElement {
     this.textContent = "";
     this.innerHTML = "";
     this.style = {};
+    this.classList = {
+      add: (...tokens) => {
+        const current = new Set(String(this.className || "").split(/\s+/u).filter(Boolean));
+        tokens.forEach((token) => current.add(token));
+        this.className = [...current].join(" ");
+      }
+    };
   }
 
   appendChild(child) {
@@ -48,6 +56,7 @@ describe("task card summary", () => {
 
   afterEach(() => {
     global.document = originalDocument;
+    state.tasksCalendarSplit = true;
   });
 
   it("returns null when no summary content is available", () => {
@@ -126,5 +135,31 @@ describe("task card summary", () => {
   it("returns null when there is no active streak to display", () => {
     assert.strictEqual(buildRepeatStreakBadge({ current: 0 }), null);
     assert.strictEqual(buildRepeatStreakBadge({ current: 4, shouldDisplay: false }), null);
+  });
+
+  it("stacks the summary row in split mode", () => {
+    state.tasksCalendarSplit = true;
+
+    const row = buildTaskSummaryRow({
+      id: "scheduled-task",
+      scheduledStart: "2026-04-18T17:30:00.000Z"
+    });
+
+    assert.ok(row);
+    assert.ok(row.className.includes("task-summary-row--stacked"));
+    assert.strictEqual(row.style.marginLeft, "0");
+  });
+
+  it("keeps the summary row inline outside split mode", () => {
+    state.tasksCalendarSplit = false;
+
+    const row = buildTaskSummaryRow({
+      id: "scheduled-task",
+      scheduledStart: "2026-04-18T17:30:00.000Z"
+    });
+
+    assert.ok(row);
+    assert.ok(!row.className.includes("task-summary-row--stacked"));
+    assert.strictEqual(row.style.marginLeft, "auto");
   });
 });

@@ -15,7 +15,8 @@ import {
   plusIconSvg,
   reminderIconSvg,
   removeIconSvg,
-  TASK_CHILD_INDENT_PX
+  TASK_CHILD_INDENT_PX,
+  TASK_CHILD_SPLIT_INDENT_PX
 } from "../constants.js";
 import {
   formatDateTime,
@@ -74,7 +75,8 @@ function applyTaskCardBaseStyles(taskCard, task, depth, timeMapById, options = {
   taskCard.style.minHeight = "fit-content";
   taskCard.style.padding = "2px";
   if (isSubtask) {
-    taskCard.style.marginLeft = `${depth * TASK_CHILD_INDENT_PX}px`;
+    const indentPx = state.tasksCalendarSplit ? TASK_CHILD_SPLIT_INDENT_PX : TASK_CHILD_INDENT_PX;
+    taskCard.style.marginLeft = `${depth * indentPx}px`;
     taskCard.style.borderStyle = "dashed";
   }
   applyTaskBackgroundStyle(taskCard, task, timeMapById);

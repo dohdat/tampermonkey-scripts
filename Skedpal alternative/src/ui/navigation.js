@@ -25,6 +25,7 @@ import {
 } from "./calendar.js";
 import { getActiveCalendarViewMode, updateCalendarTitle, updateViewToggle } from "./calendar-view-ui.js";
 import { syncTaskFloatingPanelContainer } from "./tasks/task-floating-panel.js";
+import { buildTaskViewRenderSignature } from "./tasks/task-view-signature.js";
 import {
   getActiveViewId,
   resolveCalendarAnchorDate,
@@ -156,9 +157,15 @@ function maybeRenderTasksViewOnEntry(resolvedTarget) {
   if (resolvedTarget !== "tasks") {return;}
   if (!state.tasksViewNeedsRender) {return;}
   if (!domRefs.taskList) {return;}
+  const nextSignature = buildTaskViewRenderSignature(state.tasksCache, state.tasksTimeMapsCache);
+  const hasRenderedTaskDom = domRefs.taskList.childElementCount > 0;
+  if (hasRenderedTaskDom && nextSignature === state.tasksViewRenderSignature) {
+    state.tasksViewPendingSignature = nextSignature;
+    state.tasksViewNeedsRender = false;
+    return;
+  }
   renderTasks(state.tasksCache, state.tasksTimeMapsCache);
   renderBreadcrumb();
-  state.tasksViewNeedsRender = false;
 }
 
 function applyCalendarView(resolvedTarget, showCalendarSplit, calendarAnchorDate, focusCalendar) {

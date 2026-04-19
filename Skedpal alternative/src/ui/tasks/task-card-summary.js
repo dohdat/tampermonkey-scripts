@@ -6,6 +6,7 @@ import {
   unscheduledIconSvg
 } from "../constants.js";
 import { themeColors } from "../theme.js";
+import { state } from "../state/page-state.js";
 
 function shouldShowFutureStartIcon(task, now) {
   if (!task || task.completed) {return false;}
@@ -43,8 +44,11 @@ export function buildTaskSummaryRow(task, options = {}) {
   summaryRow.style.display = "flex";
   summaryRow.style.alignItems = "center";
   summaryRow.style.marginTop = "0";
-  summaryRow.style.marginLeft = "auto";
+  summaryRow.style.marginLeft = state.tasksCalendarSplit ? "0" : "auto";
   summaryRow.style.gap = "0.35rem";
+  if (state.tasksCalendarSplit) {
+    summaryRow.classList.add("task-summary-row--stacked");
+  }
   let hasContent = false;
   let viewCalendarBtn = null;
   if (task.scheduledStart) {

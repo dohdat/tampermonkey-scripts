@@ -55,11 +55,14 @@ function setupResizeListener() {
 - Always use `C:\Users\datd\tools\chrome-debug.cmd "<url>"`, including for this unpacked extension.
 - The launcher should use Chromium for extension debugging:
   `C:\Users\datd\AppData\Local\Chromium\Application\chrome.exe`
-- The launcher uses an isolated debug profile at `C:\Users\datd\AppData\Local\Temp\codex-chrome-remote-debug-profile`, so it must not touch the main Chrome profile or its cookies/sessions.
+- The launcher uses a persistent debug profile at `C:\Users\datd\AppData\Local\codex-chrome-profile`, so it must not touch the main Chrome profile or its cookies/sessions.
+- The launcher can be overridden with `CHROME_DEBUG_PROFILE_DIR`, but it should still point to a dedicated debug profile, not a daily-use profile.
 - Do not launch debug against `C:\Users\datd\AppData\Local\Google\Chrome\User Data\Default` or any real daily-use profile.
+- Codex is configured with `chrome-devtools-mcp` in `C:\Users\datd\.codex\config.toml` and connects through `--browser-url=http://127.0.0.1:9222`.
+- Preferred flow: start Chromium first with `chrome-debug.cmd`, then use the MCP browser tools from a fresh Codex session.
 - Check available DevTools targets at `http://127.0.0.1:9222/json/list`.
 - If debugging the extension directly, open URLs like `chrome-extension://fiejanjcaefafbnpnhiokapionaglcgl/pages/index.html?view=tasks`.
-- If the first startup tab lands on a blocked interstitial, click `Reload` once or open a fresh extension tab after startup; the extension service worker and page targets should still appear in DevTools.
+- The launcher should auto-reload extension pages on startup through DevTools; if a startup tab is still blocked, open the same extension URL again once the browser is up.
 
 ## Quick Review Checklist
 - Metadata/version updated for user scripts; manifest and permissions remain minimal.

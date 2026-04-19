@@ -46,6 +46,8 @@ export const state = {
   taskShortcutCleanup: null,
   tasksCalendarSplit: true,
   tasksViewNeedsRender: false,
+  tasksViewRenderSignature: "",
+  tasksViewPendingSignature: "",
   calendarViewMode: CALENDAR_DEFAULT_VIEW_MODE,
   calendarViewAnimationTimeout: null,
   calendarAnchorDate: new Date(),

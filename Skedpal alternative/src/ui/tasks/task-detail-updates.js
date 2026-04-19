@@ -2,6 +2,7 @@ import { saveTask } from "../../data/db.js";
 import { TASK_STATUS_UNSCHEDULED } from "../constants.js";
 import { getInheritedSubtaskFields, getTaskAndDescendants } from "../utils.js";
 import { state } from "../state/page-state.js";
+import { markTasksViewNeedsRender } from "./task-view-signature.js";
 import { computeSubsectionPrioritySortUpdates } from "./tasks.js";
 
 function didTaskPriorityChange(task, updates, updatedTask) {
@@ -92,11 +93,10 @@ function syncTaskListView(domRefs, renderTasks, renderBreadcrumb, timeMaps) {
   if (domRefs.taskList && isTasksActive) {
     renderTasks(state.tasksCache, timeMaps);
     renderBreadcrumb();
-    state.tasksViewNeedsRender = false;
     return;
   }
   if (domRefs.taskList) {
-    state.tasksViewNeedsRender = true;
+    markTasksViewNeedsRender(timeMaps);
   }
 }
 

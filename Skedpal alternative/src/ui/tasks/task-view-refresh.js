@@ -5,6 +5,7 @@ import { renderCalendar } from "../calendar.js";
 import { renderReportIfVisible } from "../report.js";
 import { renderTaskReminderBadge } from "./task-reminders.js";
 import { renderTasks } from "./tasks-render.js";
+import { markTasksViewNeedsRender } from "./task-view-signature.js";
 import { refreshTodayView, renderTodayView } from "./today-view.js";
 
 export function isTasksViewActive() {
@@ -27,9 +28,11 @@ export function renderTimeMapsAndTasks(timeMaps) {
   if (isTasksActive) {
     renderTasks(state.tasksCache, timeMaps);
     renderBreadcrumb();
-    state.tasksViewNeedsRender = false;
   } else {
-    state.tasksViewNeedsRender = true;
+    const pendingSignature = markTasksViewNeedsRender(timeMaps);
+    if (pendingSignature === state.tasksViewRenderSignature) {
+      state.tasksViewNeedsRender = false;
+    }
   }
   const todayOptions = {
     collapsedTasks: state.collapsedTasks,

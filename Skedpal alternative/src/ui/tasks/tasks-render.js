@@ -22,6 +22,7 @@ import { themeColors } from "../theme.js";
 import { destroyTaskVirtualizers, initializeTaskVirtualizers } from "./task-virtualization.js";
 import { buildChildSubsectionInput, buildSubsectionZone } from "./task-subsection-zone.js";
 import { buildZoomTaskZone } from "./tasks-zoom-zone.js";
+import { syncRenderedTasksViewSignature } from "./task-view-signature.js";
 import { buildRenderSectionsList, buildSectionNameLookup, buildSubsectionChildrenIndex, buildSubsectionNameLookup, getSectionNameFromLookup, getSubsectionNameFromLookup, buildTaskSectionIndex } from "./task-render-indexes.js";
 import {
   buildParentMap,
@@ -571,6 +572,7 @@ export function renderTasks(tasks, timeMaps) {
   destroyTaskVirtualizers();
   drainTaskDetailCleanupMap();
   taskList.innerHTML = "";
+  syncRenderedTasksViewSignature(tasks, timeMaps);
   const timeMapById = new Map(timeMaps.map((tm) => [tm.id, normalizeTimeMap(tm)]));
   const baseTasks = tasks.filter((t) => !t.completed);
   const renderToken = ++taskRenderToken;

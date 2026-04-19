@@ -9,6 +9,7 @@ import {
   shouldPreserveTaskNotesSelectionOnMouseDown,
   syncTaskNotesSelectionPreserveState
 } from "./task-notes-mousedown-state.js";
+import { ensureTaskNotesToolbar, prepareTaskNotesEditorElement } from "./task-notes-toolbar.js";
 
 const TASK_NOTES_ALLOWED_TAGS = Object.freeze({
   b: "strong",
@@ -232,24 +233,8 @@ function getTaskNotesEditorRefs() {
   };
 }
 
-function resolveTaskNotesToolbar(taskNotesEditor) {
-  const candidate = taskNotesEditor?.previousElementSibling || null;
-  if (!candidate?.classList?.contains?.("__toolbar")) {return null;}
-  return candidate;
-}
-
 function findTaskNotesToolbarCommandButton(target) {
   return target?.closest?.("button[data-command-id]") || null;
-}
-
-function markTaskNotesToolbarItems(toolbar) {
-  if (!toolbar) {return;}
-  toolbar.setAttribute("data-test-skedpal", "task-notes-toolbar");
-  Array.from(toolbar.querySelectorAll("button, select, input")).forEach((element) => {
-    if (!element.getAttribute("data-test-skedpal")) {
-      element.setAttribute("data-test-skedpal", "task-notes-toolbar-item");
-    }
-  });
 }
 
 function supportsDocumentCommandState() {
@@ -530,12 +515,14 @@ function syncTaskNotesInputFromEditor() {
   return sanitized;
 }
 
-function ensureTaskNotesEditorTransformed(taskNotesEditor) {
-  if (
-    taskNotesEditor?.getAttribute("contenteditable") !== "true" &&
-    typeof window?.__tinyEditor?.transformToEditor === "function"
-  ) {
-    window.__tinyEditor.transformToEditor(taskNotesEditor);
+function executeTaskNotesToolbarCommand(taskNotesEditor, commandId) {
+  if (!supportsExecCommand() || !commandId) {return false;}
+  restoreTaskNotesSelection(taskNotesEditor);
+  taskNotesEditor?.focus?.();
+  try {
+    return Boolean(document.execCommand(commandId, false, null));
+  } catch {
+    return false;
   }
 }
 
@@ -585,14 +572,7 @@ export function focusTaskNotesEditor() {
   return true;
 }
 
-export function initTaskNotesEditor() {
-  if (taskNotesEditorCleanup) {return taskNotesEditorCleanup;}
-  const { taskNotesEditor, taskNotesInput } = getTaskNotesEditorRefs();
-  if (!taskNotesEditor || !taskNotesInput) {return () => {};}
-  ensureTaskNotesEditorTransformed(taskNotesEditor);
-  const toolbar = resolveTaskNotesToolbar(taskNotesEditor);
-  markTaskNotesToolbarItems(toolbar);
-
+function createTaskNotesEditorHandlers(taskNotesEditor, toolbar) {
   function handleTaskNotesInput() {
     syncTaskNotesInputFromEditor();
     saveTaskNotesSelection(taskNotesEditor);
@@ -629,8 +609,13 @@ export function initTaskNotesEditor() {
   function handleTaskNotesToolbarClick(event) {
     const commandButton = findTaskNotesToolbarCommandButton(event?.target);
     if (!commandButton) {return;}
+    const commandId = String(commandButton.dataset.commandId || "").toLowerCase();
+    executeTaskNotesToolbarCommand(taskNotesEditor, commandId);
+    syncTaskNotesInputFromEditor();
+    saveTaskNotesSelection(taskNotesEditor);
     armTaskNotesCollapseSelectionFromClick();
     queueTaskNotesEditorRefocus(taskNotesEditor);
+    updateTaskNotesToolbarState(toolbar, taskNotesEditor);
     if (typeof queueMicrotask === "function") {
       queueMicrotask(() => updateTaskNotesToolbarState(toolbar, taskNotesEditor));
       return;
@@ -652,18 +637,37 @@ export function initTaskNotesEditor() {
     event.preventDefault?.();
   }
 
-  const cleanupListeners = setupTaskNotesEditorListeners(
-    taskNotesEditor,
-    toolbar,
-    handleTaskNotesInput,
+  return {
     handleTaskNotesEditorFocus,
     handleTaskNotesEditorKeyDown,
     handleTaskNotesEditorMouseDown,
     handleTaskNotesEditorSelectionChange,
-    handleTaskNotesToolbarMouseDown,
-    handleTaskNotesToolbarClick
+    handleTaskNotesInput,
+    handleTaskNotesToolbarClick,
+    handleTaskNotesToolbarMouseDown
+  };
+}
+
+export function initTaskNotesEditor() {
+  if (taskNotesEditorCleanup) {return taskNotesEditorCleanup;}
+  const { taskNotesEditor, taskNotesInput } = getTaskNotesEditorRefs();
+  if (!taskNotesEditor || !taskNotesInput) {return () => {};}
+  prepareTaskNotesEditorElement(taskNotesEditor);
+  const toolbar = ensureTaskNotesToolbar(taskNotesEditor);
+  const handlers = createTaskNotesEditorHandlers(taskNotesEditor, toolbar);
+
+  const cleanupListeners = setupTaskNotesEditorListeners(
+    taskNotesEditor,
+    toolbar,
+    handlers.handleTaskNotesInput,
+    handlers.handleTaskNotesEditorFocus,
+    handlers.handleTaskNotesEditorKeyDown,
+    handlers.handleTaskNotesEditorMouseDown,
+    handlers.handleTaskNotesEditorSelectionChange,
+    handlers.handleTaskNotesToolbarMouseDown,
+    handlers.handleTaskNotesToolbarClick
   );
-  handleTaskNotesInput();
+  handlers.handleTaskNotesInput();
 
   taskNotesEditorCleanup = () => {
     cleanupListeners();

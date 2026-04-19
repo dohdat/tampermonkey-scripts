@@ -10,6 +10,7 @@ import {
   shouldPreserveTaskNotesSelectionOnMouseDown as shouldPreserveTaskNotesMouseSelection,
   syncTaskNotesSelectionPreserveState as syncTaskNotesMouseSelectionPreserveState
 } from "../src/ui/tasks/task-notes-mousedown-state.js";
+import { ensureTaskNotesToolbar, prepareTaskNotesEditorElement } from "../src/ui/tasks/task-notes-toolbar.js";
 
 function createMockClassList(initialValues = []) {
   const values = new Set(initialValues);
@@ -45,6 +46,11 @@ function createMockClassList(initialValues = []) {
 function createMockElement({ tagName = "div", classNames = [] } = {}) {
   const attributes = new Map();
   const listeners = new Map();
+  function syncChildSiblings() {
+    element.children.forEach((child, index) => {
+      child.previousElementSibling = index > 0 ? element.children[index - 1] : null;
+    });
+  }
   const element = {
     tagName: tagName.toUpperCase(),
     dataset: {},
@@ -62,6 +68,7 @@ function createMockElement({ tagName = "div", classNames = [] } = {}) {
       if (!child) {return child;}
       child.parentNode = element;
       element.children.push(child);
+      syncChildSiblings();
       return child;
     },
     insertBefore(child, referenceNode) {
@@ -73,6 +80,19 @@ function createMockElement({ tagName = "div", classNames = [] } = {}) {
       } else {
         element.children.splice(index, 0, child);
       }
+      syncChildSiblings();
+      return child;
+    },
+    insertAdjacentElement(position, child) {
+      if (!child) {return child;}
+      if (position === "beforebegin") {
+        if (element.parentNode?.insertBefore) {
+          element.parentNode.insertBefore(child, element);
+        } else {
+          child.parentNode = element.parentNode;
+          element.previousElementSibling = child;
+        }
+      }
       return child;
     },
     remove() {
@@ -80,6 +100,9 @@ function createMockElement({ tagName = "div", classNames = [] } = {}) {
       const index = element.parentNode.children.indexOf(element);
       if (index !== -1) {
         element.parentNode.children.splice(index, 1);
+        element.parentNode.children.forEach((child, childIndex) => {
+          child.previousElementSibling = childIndex > 0 ? element.parentNode.children[childIndex - 1] : null;
+        });
       }
       element.parentNode = null;
     },
@@ -166,7 +189,7 @@ function mountTaskNotesEditor() {
   toolbar = createMockElement({ classNames: ["__toolbar"] });
   boldButton = createMockElement({ tagName: "button" });
   boldButton.setAttribute("data-command-id", "bold");
-  toolbar.children = [boldButton];
+  toolbar.appendChild(boldButton);
   taskNotesEditor.previousElementSibling = toolbar;
   currentTaskNotesEditor = taskNotesEditor;
   currentTaskNotesInput = taskNotesInput;
@@ -198,6 +221,12 @@ const mockDocument = {
     if (id === "task-notes") {return currentTaskNotesInput;}
     return null;
   },
+  createElement(tagName) {
+    return createMockElement({ tagName });
+  },
+  createElementNS(namespace, tagName) {
+    return createMockElement({ tagName });
+  },
   querySelector: () => null,
   querySelectorAll: () => [],
   addEventListener: () => {},
@@ -212,13 +241,10 @@ const mockDocument = {
   }
 };
 
-const mockWindow = {
-  __tinyEditor: {
-    transformToEditor(element) {
-      element.setAttribute("contenteditable", "true");
-    }
-  }
-};
+const mockWindow = {};
+
+global.document = mockDocument;
+global.window = mockWindow;
 
 const {
   cleanupTaskNotesEditor,
@@ -448,6 +474,15 @@ describe("task notes", () => {
     const mouseDownEvent = { type: "mousedown", target: boldButton };
     toolbar.dispatchEvent(mouseDownEvent);
     assert.strictEqual(mouseDownEvent.defaultPrevented, true);
+  });
+
+  it("keeps existing toolbar item test ids when decorating the toolbar", () => {
+    boldButton.setAttribute("data-test-skedpal", "prewired-toolbar-item");
+
+    initTaskNotesEditor();
+
+    assert.strictEqual(boldButton.dataset.testSkedpal, "prewired-toolbar-item");
+    assert.strictEqual(toolbar.dataset.testSkedpal, "task-notes-toolbar");
   });
 
   it("clears latched inline formatting when the empty editor regains focus", () => {
@@ -1207,6 +1242,36 @@ describe("task notes", () => {
     assert.strictEqual(text, "Loose text");
   });
 
+  it("extracts fallback child-node text after sanitization keeps the html path active", () => {
+    let parseCount = 0;
+    global.DOMParser = class MockDomParser {
+      parseFromString() {
+        parseCount += 1;
+        if (parseCount === 1) {
+          return {
+            body: {
+              firstElementChild: createElementNode("div", [
+                createElementNode("p", [createTextNode("Kept html")])
+              ])
+            }
+          };
+        }
+        return {
+          body: {
+            firstElementChild: createElementNode("div", [
+              createElementNode("span", [createTextNode("Loose text")]),
+              { nodeType: 8, textContent: "ignore me" }
+            ])
+          }
+        };
+      }
+    };
+
+    const text = extractTaskNotesPlainText("<p>ignored</p>");
+
+    assert.strictEqual(text, "Loose text");
+  });
+
   it("returns a no-op cleanup when notes fields are missing", () => {
     currentTaskNotesEditor = null;
     currentTaskNotesInput = null;
@@ -1265,6 +1330,20 @@ describe("task notes", () => {
     }
   });
 
+  it("tolerates execCommand failures on toolbar clicks", () => {
+    const originalExecCommand = global.document.execCommand;
+    global.document.execCommand = () => {
+      throw new Error("format failed");
+    };
+
+    try {
+      initTaskNotesEditor();
+      assert.doesNotThrow(() => toolbar.dispatchEvent({ type: "click", target: boldButton }));
+    } finally {
+      global.document.execCommand = originalExecCommand;
+    }
+  });
+
   it("reuses the existing editor cleanup and tolerates redundant cleanup calls", () => {
     cleanupTaskNotesEditor();
     const cleanup = initTaskNotesEditor();
@@ -1297,5 +1376,32 @@ describe("task notes", () => {
 
     assert.strictEqual(currentTaskNotesInput.value, "<p>Plain</p>");
     assert.doesNotThrow(() => cleanup());
+  });
+
+  it("creates the toolbar through the parent insertBefore fallback", () => {
+    const editorParent = createMockElement();
+    const editor = createMockElement();
+    delete editor.insertAdjacentElement;
+    editorParent.appendChild(editor);
+
+    const createdToolbar = ensureTaskNotesToolbar(editor);
+
+    assert.strictEqual(editorParent.children[0], createdToolbar);
+    assert.strictEqual(editor.previousElementSibling, createdToolbar);
+    assert.strictEqual(createdToolbar.dataset.testSkedpal, "task-notes-toolbar");
+  });
+
+  it("returns null when there is no editor for toolbar creation and ignores empty editor prep", () => {
+    assert.strictEqual(ensureTaskNotesToolbar(null), null);
+    assert.doesNotThrow(() => prepareTaskNotesEditorElement(null));
+  });
+
+  it("prepares the notes editor element for local toolbar mode", () => {
+    const editor = createMockElement();
+
+    prepareTaskNotesEditorElement(editor);
+
+    assert.strictEqual(editor.getAttribute("contenteditable"), "true");
+    assert.strictEqual(editor.classList.contains("__editor"), true);
   });
 });

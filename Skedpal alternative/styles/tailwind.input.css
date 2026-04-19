@@ -708,6 +708,8 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 [data-test-skedpal="tasks-calendar-split"][data-split="true"]{display:grid;gap:var(--space-1);align-items:start;min-width:0}
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="tasks-view"],
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="task-list"]{min-width:0}
+[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="task-list"]{grid-template-columns:minmax(0,1fr)}
+[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="task-list"]>*{min-width:0;max-width:100%}
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="tasks-view"] .task-summary-row{flex-wrap:wrap;white-space:normal;row-gap:var(--space-0-2)}
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-shell"]{display:flex;flex-direction:column;max-height:calc(100vh - var(--space-6))}
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-grid"]{flex:1;overflow-y:auto}

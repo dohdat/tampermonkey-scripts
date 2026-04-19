@@ -22,6 +22,13 @@ const TASK_NOTES_ALLOWED_TAGS = Object.freeze({
 const TASK_NOTES_ELEMENT_NODE = 1;
 const TASK_NOTES_TEXT_NODE = 3;
 const TASK_NOTES_INLINE_COMMANDS = Object.freeze(["bold", "italic", "underline"]);
+const TASK_NOTES_TOGGLE_COMMANDS = Object.freeze([
+  "bold",
+  "italic",
+  "underline",
+  "insertorderedlist",
+  "insertunorderedlist"
+]);
 
 let taskNotesEditorCleanup = null;
 let taskNotesEditorSelection = null;
@@ -244,6 +251,21 @@ function supportsExecCommand() {
   return typeof document?.execCommand === "function";
 }
 
+function supportsDocumentRange() {
+  return typeof document?.createRange === "function";
+}
+
+function isTaskNotesToggleCommand(commandId) {
+  return TASK_NOTES_TOGGLE_COMMANDS.includes(String(commandId || "").toLowerCase());
+}
+
+export function resolveTaskNotesAutoListCommand(value) {
+  const normalized = String(value || "").replace(/\u00a0/g, " ").trim();
+  if (normalized === "-" || normalized === "*") {return "insertunorderedlist";}
+  if (/^\d+[.)]$/.test(normalized)) {return "insertorderedlist";}
+  return "";
+}
+
 /* c8 ignore start */
 function canUseTaskNotesSelection() {
   return typeof window?.getSelection === "function";
@@ -298,6 +320,132 @@ function queueTaskNotesEditorRefocus(taskNotesEditor) {
     return;
   }
   setTimeout(() => refocusTaskNotesEditor(taskNotesEditor), 0);
+}
+/* c8 ignore stop */
+
+function getTaskNotesCommandState(commandId) {
+  if (!supportsDocumentCommandState()) {return false;}
+  try {
+    return Boolean(document.queryCommandState(commandId));
+  } catch {
+    return false;
+  }
+}
+
+function updateTaskNotesToolbarState(toolbar) {
+  if (!toolbar) {return;}
+  Array.from(toolbar.querySelectorAll?.("button[data-command-id]") || []).forEach((button) => {
+    const commandId = String(button?.dataset?.commandId || "");
+    if (!isTaskNotesToggleCommand(commandId)) {return;}
+    const active = getTaskNotesCommandState(commandId);
+    button.classList?.toggle?.("active", active);
+    button.setAttribute?.("aria-pressed", active ? "true" : "false");
+  });
+}
+
+/* c8 ignore start */
+function getTaskNotesSelectionNode(node) {
+  return node?.nodeType === TASK_NOTES_TEXT_NODE ? node.parentNode || null : node || null;
+}
+
+function isTaskNotesBlockTag(tagName) {
+  return tagName === "p" || tagName === "div" || tagName === "li";
+}
+
+function resolveTaskNotesBlockElement(taskNotesEditor, node) {
+  let current = getTaskNotesSelectionNode(node);
+  while (current && current !== taskNotesEditor) {
+    const tagName = String(current.tagName || "").toLowerCase();
+    if (isTaskNotesBlockTag(tagName)) {return current;}
+    current = current.parentNode || null;
+  }
+  return taskNotesEditor || null;
+}
+
+function getTaskNotesTextBeforeCursor(blockElement, range) {
+  if (!blockElement || !range || !supportsDocumentRange()) {return "";}
+  try {
+    const prefixRange = document.createRange();
+    prefixRange.selectNodeContents(blockElement);
+    prefixRange.setEnd(range.startContainer, range.startOffset);
+    return prefixRange.toString();
+  } catch {
+    return "";
+  }
+}
+
+function createTaskNotesAutoList(listTag) {
+  const list = document.createElement(listTag);
+  const item = document.createElement("li");
+  item.appendChild(document.createElement("br"));
+  list.appendChild(item);
+  return { list, item };
+}
+
+function focusTaskNotesListItem(item) {
+  const selection = getTaskNotesSelection();
+  if (!selection?.removeAllRanges || !selection?.addRange || !supportsDocumentRange()) {
+    item?.focus?.();
+    return;
+  }
+  const range = document.createRange();
+  range.selectNodeContents(item);
+  range.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function replaceTaskNotesBlockWithList(taskNotesEditor, blockElement, listTag) {
+  const { list, item } = createTaskNotesAutoList(listTag);
+  if (blockElement && blockElement !== taskNotesEditor && blockElement.parentNode) {
+    blockElement.parentNode.insertBefore(list, blockElement);
+    blockElement.remove?.();
+  } else if (taskNotesEditor) {
+    taskNotesEditor.innerHTML = "";
+    taskNotesEditor.appendChild(list);
+  }
+  focusTaskNotesListItem(item);
+}
+
+function isTaskNotesAutoListShortcutEvent(event) {
+  return Boolean(event) && (event.key === " " || event.code === "Space" || event.key === "Spacebar");
+}
+
+function getTaskNotesShortcutSelectionRange() {
+  const selection = getTaskNotesSelection();
+  if (!selection?.rangeCount || selection.isCollapsed === false) {return null;}
+  const range = selection.getRangeAt(0);
+  if (!range?.collapsed) {return null;}
+  return range;
+}
+
+function normalizeTaskNotesBlockText(value) {
+  return String(value || "").replace(/\u00a0/g, " ").trim();
+}
+
+function resolveTaskNotesAutoListType(commandId) {
+  return commandId === "insertorderedlist" ? "ol" : "ul";
+}
+
+function resolveTaskNotesAutoListContext(taskNotesEditor, range) {
+  const blockElement = resolveTaskNotesBlockElement(taskNotesEditor, range.startContainer);
+  if (!blockElement) {return null;}
+  const commandId = resolveTaskNotesAutoListCommand(getTaskNotesTextBeforeCursor(blockElement, range));
+  if (!commandId) {return null;}
+  const blockText = normalizeTaskNotesBlockText(blockElement.textContent);
+  if (resolveTaskNotesAutoListCommand(blockText) !== commandId) {return null;}
+  return { blockElement, listTag: resolveTaskNotesAutoListType(commandId) };
+}
+
+function tryApplyTaskNotesAutoListShortcut(taskNotesEditor, event) {
+  if (!taskNotesEditor || !isTaskNotesAutoListShortcutEvent(event)) {return false;}
+  const range = getTaskNotesShortcutSelectionRange();
+  if (!range) {return false;}
+  const autoListContext = resolveTaskNotesAutoListContext(taskNotesEditor, range);
+  if (!autoListContext) {return false;}
+  event.preventDefault?.();
+  replaceTaskNotesBlockWithList(taskNotesEditor, autoListContext.blockElement, autoListContext.listTag);
+  return true;
 }
 /* c8 ignore stop */
 
@@ -385,15 +533,25 @@ export function initTaskNotesEditor() {
   function handleTaskNotesInput() {
     syncTaskNotesInputFromEditor();
     saveTaskNotesSelection(taskNotesEditor);
+    updateTaskNotesToolbarState(toolbar);
   }
 
   function handleTaskNotesEditorFocus() {
     resetLatchedTaskNotesInlineCommands(taskNotesEditor);
     saveTaskNotesSelection(taskNotesEditor);
+    updateTaskNotesToolbarState(toolbar);
   }
 
   function handleTaskNotesEditorSelectionChange() {
     saveTaskNotesSelection(taskNotesEditor);
+    updateTaskNotesToolbarState(toolbar);
+  }
+
+  function handleTaskNotesEditorKeyDown(event) {
+    if (!tryApplyTaskNotesAutoListShortcut(taskNotesEditor, event)) {return;}
+    syncTaskNotesInputFromEditor();
+    saveTaskNotesSelection(taskNotesEditor);
+    updateTaskNotesToolbarState(toolbar);
   }
 
   function handleTaskNotesToolbarMouseDown(event) {
@@ -407,10 +565,16 @@ export function initTaskNotesEditor() {
     const commandButton = findTaskNotesToolbarCommandButton(event?.target);
     if (!commandButton) {return;}
     queueTaskNotesEditorRefocus(taskNotesEditor);
+    if (typeof queueMicrotask === "function") {
+      queueMicrotask(() => updateTaskNotesToolbarState(toolbar));
+      return;
+    }
+    setTimeout(() => updateTaskNotesToolbarState(toolbar), 0);
   }
 
   taskNotesEditor.addEventListener("input", handleTaskNotesInput);
   taskNotesEditor.addEventListener("focus", handleTaskNotesEditorFocus);
+  taskNotesEditor.addEventListener("keydown", handleTaskNotesEditorKeyDown);
   taskNotesEditor.addEventListener("keyup", handleTaskNotesEditorSelectionChange);
   taskNotesEditor.addEventListener("mouseup", handleTaskNotesEditorSelectionChange);
   toolbar?.addEventListener("mousedown", handleTaskNotesToolbarMouseDown);
@@ -420,6 +584,7 @@ export function initTaskNotesEditor() {
   taskNotesEditorCleanup = () => {
     taskNotesEditor.removeEventListener("input", handleTaskNotesInput);
     taskNotesEditor.removeEventListener("focus", handleTaskNotesEditorFocus);
+    taskNotesEditor.removeEventListener("keydown", handleTaskNotesEditorKeyDown);
     taskNotesEditor.removeEventListener("keyup", handleTaskNotesEditorSelectionChange);
     taskNotesEditor.removeEventListener("mouseup", handleTaskNotesEditorSelectionChange);
     toolbar?.removeEventListener("mousedown", handleTaskNotesToolbarMouseDown);

@@ -22,20 +22,83 @@ export function buildCalendarRenderSignature(viewMode, range, splitVisible) {
   ].join("::");
 }
 
-export function renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator) {
+function buildCalendarEvents(tasks, viewMode, range) {
   const scheduledEvents = getScheduledEvents(tasks);
   const externalEvents = getExternalEventsForRange(range, viewMode);
-  const events = [...scheduledEvents, ...externalEvents].filter(
+  return [...scheduledEvents, ...externalEvents].filter(
     (event) => event.end > range.start && event.start < range.end
   );
-  const timeMapColorById = new Map(
+}
+
+function buildTimeMapColorById() {
+  return new Map(
     (state.tasksTimeMapsCache || [])
       .filter((timeMap) => timeMap?.id && timeMap?.color)
       .map((timeMap) => [timeMap.id, timeMap.color])
   );
+}
+
+function toCalendarEventIso(value) {
+  return value instanceof Date ? value.toISOString() : String(value || "");
+}
+
+function buildCalendarEventSignaturePart(event) {
+  const {
+    source = "task",
+    id = "",
+    calendarId = "",
+    taskId = "",
+    occurrenceId = "",
+    timeMapId = "",
+    title = "",
+    link = ""
+  } = event || {};
+  return [
+    source,
+    id,
+    calendarId,
+    taskId,
+    occurrenceId,
+    timeMapId,
+    event.pinned ? "1" : "0",
+    event.allDay ? "1" : "0",
+    toCalendarEventIso(event.start),
+    toCalendarEventIso(event.end),
+    title,
+    link
+  ].join("::");
+}
+
+function buildEventSignature(events) {
+  return events
+    .map((event) => buildCalendarEventSignaturePart(event))
+    .sort()
+    .join("||");
+}
+
+function buildTimeMapSignature(timeMapColorById) {
+  return [...timeMapColorById.entries()]
+    .sort(([leftId], [rightId]) => String(leftId).localeCompare(String(rightId)))
+    .map(([id, color]) => `${id}:${color}`)
+    .join("||");
+}
+
+export function buildCalendarFrameData(tasks, viewMode, range) {
+  const events = buildCalendarEvents(tasks, viewMode, range);
+  const timeMapColorById = buildTimeMapColorById();
+  const signature = `${buildEventSignature(events)}##${buildTimeMapSignature(timeMapColorById)}`;
+  return { events, timeMapColorById, signature };
+}
+
+export function buildCalendarFrameDataSignature(tasks, viewMode, range) {
+  return buildCalendarFrameData(tasks, viewMode, range).signature;
+}
+
+export function renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator) {
+  const frameData = buildCalendarFrameData(tasks, viewMode, range);
   updateCalendarTitle(viewMode);
   updateViewToggle(viewMode);
-  renderCalendarGrid(range, events, timeMapColorById, domRefs.calendarGrid, {
+  renderCalendarGrid(range, frameData.events, frameData.timeMapColorById, domRefs.calendarGrid, {
     splitView: splitVisible
   });
   updateNowIndicator();
@@ -48,9 +111,10 @@ export function renderCalendarFrame(tasks, viewMode, range, splitVisible, update
       dateKey: state.calendarFocusDateKey || ""
     });
   }
-  if (!events.length) {
+  if (!frameData.events.length) {
     domRefs.calendarGrid?.appendChild(buildEmptyState());
   }
+  return frameData.signature;
 }
 
 export { HOUR_HEIGHT };

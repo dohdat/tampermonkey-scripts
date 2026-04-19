@@ -56,12 +56,13 @@ import { saveTask, saveTasks } from "../data/db.js";
 import { getTaskAndDescendants } from "./utils.js";
 import { showNotificationBanner, showUndoBanner } from "./notifications.js";
 import { HOUR_HEIGHT } from "./calendar-render.js";
-import { buildCalendarRenderSignature, renderCalendarFrame } from "./calendar-frame.js";
+import { buildCalendarFrameDataSignature, buildCalendarRenderSignature, renderCalendarFrame } from "./calendar-frame.js";
 import { playTaskCompletionSound } from "./task-completion-sound.js";
 import { triggerCalendarCompletionFeedback } from "./tasks/task-completion-feedback.js";
 let nowIndicatorTimer = null;
 let calendarViewInitialized = false;
 let calendarRenderVersion = 0;
+let lastCalendarFrameSignature = "";
 const pendingExternalDeleteKeys = new Set();
 const externalDeleteQueue = [];
 let externalDeleteQueueRunning = false;
@@ -525,33 +526,27 @@ export async function renderCalendar(tasks = state.tasksCache) {
   const splitVisible = isCalendarSplitVisible();
   const renderVersion = ++calendarRenderVersion;
   const requestedSignature = buildCalendarRenderSignature(viewMode, range, splitVisible);
-  renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
+  lastCalendarFrameSignature = renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
   syncCalendarViewRuntime();
   const hydrated = await hydrateExternalEvents(range, viewMode, CALENDAR_UI_EXTERNAL_FETCH_OPTIONS);
-  if (
-    hydrated &&
-    renderVersion === calendarRenderVersion &&
-    requestedSignature === getCurrentCalendarRenderSignature()
-  ) {
-    renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
+  if (hydrated && renderVersion === calendarRenderVersion && requestedSignature === getCurrentCalendarRenderSignature()) {
+    const hydratedFrameSignature = buildCalendarFrameDataSignature(tasks, viewMode, range);
+    if (hydratedFrameSignature !== lastCalendarFrameSignature) {
+      lastCalendarFrameSignature = renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
+    }
   }
-  if (
-    renderVersion !== calendarRenderVersion ||
-    requestedSignature !== getCurrentCalendarRenderSignature()
-  ) {
+  if (renderVersion !== calendarRenderVersion || requestedSignature !== getCurrentCalendarRenderSignature()) {
     return;
   }
   if (isCalendarVisible() && state.calendarExternalAllowFetch) {
     state.calendarExternalAllowFetch = false;
     ensureExternalEvents(range, viewMode, CALENDAR_UI_EXTERNAL_FETCH_OPTIONS)
       .then((updated) => {
-        if (
-          updated &&
-          calendarViewInitialized &&
-          renderVersion === calendarRenderVersion &&
-          requestedSignature === getCurrentCalendarRenderSignature()
-        ) {
-          renderCalendar(tasks);
+        if (updated && calendarViewInitialized && renderVersion === calendarRenderVersion && requestedSignature === getCurrentCalendarRenderSignature()) {
+          const refreshedFrameSignature = buildCalendarFrameDataSignature(tasks, viewMode, range);
+          if (refreshedFrameSignature !== lastCalendarFrameSignature) {
+            lastCalendarFrameSignature = renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
+          }
         }
       })
       .catch((error) => {
@@ -583,6 +578,7 @@ export function cleanupCalendarView() {
   cleanupCalendarDragHandlers();
   cleanupCalendarCreateModal();
   cleanupCalendarEventModal();
+  lastCalendarFrameSignature = "";
   calendarViewInitialized = false;
 }
 

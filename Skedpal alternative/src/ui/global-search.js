@@ -125,6 +125,24 @@ function ensureGlobalSearchActiveResultVisible(controller) {
   controller.renderedButtons.get(controller.activeEntryId)?.scrollIntoView?.({ block: "nearest" });
 }
 
+function updateGlobalSearchResultButtonState(button, active) {
+  if (!button) {return;}
+  button.className = active
+    ? "global-search-result global-search-result--active flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left"
+    : "global-search-result flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left";
+  button.setAttribute("aria-selected", active ? "true" : "false");
+}
+
+function syncGlobalSearchActiveButton(controller, previousEntryId = "") {
+  if (previousEntryId && previousEntryId !== controller.activeEntryId) {
+    updateGlobalSearchResultButtonState(controller.renderedButtons.get(previousEntryId), false);
+  }
+  updateGlobalSearchResultButtonState(
+    controller.renderedButtons.get(controller.activeEntryId),
+    Boolean(controller.activeEntryId)
+  );
+}
+
 function syncGlobalSearchResults(controller, query = "") {
   controller.currentEntries = filterGlobalSearchEntries(getCachedGlobalSearchEntries(), query);
   if (!controller.currentEntries.some((entry) => entry.id === controller.activeEntryId)) {
@@ -167,8 +185,10 @@ function moveGlobalSearchActiveResult(controller, direction) {
   );
   const nextIndex =
     (currentIndex + direction + controller.currentEntries.length) % controller.currentEntries.length;
+  const previousEntryId = controller.activeEntryId;
   controller.activeEntryId = controller.currentEntries[nextIndex].id;
-  syncGlobalSearchResults(controller, controller.nodes.input.value);
+  syncGlobalSearchActiveButton(controller, previousEntryId);
+  ensureGlobalSearchActiveResultVisible(controller);
 }
 
 async function activateGlobalSearchResult(controller, entryId = controller.activeEntryId) {

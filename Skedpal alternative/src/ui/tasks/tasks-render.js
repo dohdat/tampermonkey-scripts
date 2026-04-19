@@ -37,6 +37,14 @@ import {
 } from "./tasks-render-helpers.js";
 const { taskList } = domRefs;
 let taskRenderToken = 0;
+
+export function drainTaskDetailCleanupMap(cleanupMap = state.taskDetailCleanup) {
+  if (!(cleanupMap instanceof Map) || cleanupMap.size === 0) {return;}
+  const cleanupEntries = [...cleanupMap.values()];
+  cleanupMap.clear();
+  cleanupEntries.forEach((cleanup) => cleanup?.());
+}
+
 function buildZoomTaskIds(baseTasks) {
   if (state.zoomFilter?.type !== "task") {
     return null;
@@ -561,6 +569,7 @@ export function renderTasks(tasks, timeMaps) {
   destroyTaskSortables();
   destroySectionSortables();
   destroyTaskVirtualizers();
+  drainTaskDetailCleanupMap();
   taskList.innerHTML = "";
   const timeMapById = new Map(timeMaps.map((tm) => [tm.id, normalizeTimeMap(tm)]));
   const baseTasks = tasks.filter((t) => !t.completed);

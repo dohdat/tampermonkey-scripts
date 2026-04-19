@@ -72,16 +72,23 @@ function installDomStubs() {
   global.document = {
     createElement: (tag) => new FakeElement(tag),
     querySelectorAll: () => [],
-    getElementById: () => null
+    getElementById: () => null,
+    addEventListener: () => {},
+    removeEventListener: () => {}
   };
   global.window = {
-    dispatchEvent: () => {}
+    dispatchEvent: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    setTimeout: global.setTimeout,
+    clearTimeout: global.clearTimeout
   };
 }
 
 installDomStubs();
 
 const { renderTaskCard } = await import("../src/ui/tasks/task-card.js");
+const { drainTaskDetailCleanupMap } = await import("../src/ui/tasks/tasks-render.js");
 const { updateTaskDetailField } = await import("../src/ui/tasks/task-detail-updates.js");
 const { caretRightIconSvg, EXTERNAL_CALENDAR_TIMEMAP_PREFIX } = await import("../src/ui/constants.js");
 const { themeColors } = await import("../src/ui/theme.js");
@@ -498,6 +505,19 @@ describe("task card", () => {
 
     assert.strictEqual(cleanupCalled, true);
     assert.notStrictEqual(state.taskDetailCleanup.get(task.id), cleanupSpy);
+  });
+
+  it("drains all task detail cleanup handlers before a full rerender", () => {
+    const cleanupCalls = [];
+    const cleanupMap = new Map([
+      ["task-1", () => cleanupCalls.push("task-1")],
+      ["task-2", () => cleanupCalls.push("task-2")]
+    ]);
+
+    drainTaskDetailCleanupMap(cleanupMap);
+
+    assert.deepStrictEqual(cleanupCalls, ["task-1", "task-2"]);
+    assert.strictEqual(cleanupMap.size, 0);
   });
 
   it("clears inherited start-from values for child tasks", async () => {

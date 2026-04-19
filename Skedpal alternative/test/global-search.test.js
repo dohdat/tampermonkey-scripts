@@ -55,6 +55,17 @@ function findByTestAttr(root, value) {
   return null;
 }
 
+function findAllByTestAttr(root, value, matches = []) {
+  if (!root) {return matches;}
+  if (root.attributes?.["data-test-skedpal"] === value) {
+    matches.push(root);
+  }
+  for (const child of root.children || []) {
+    findAllByTestAttr(child, value, matches);
+  }
+  return matches;
+}
+
 class FakeElement {
   constructor(tagName = "div") {
     this.tagName = tagName.toUpperCase();
@@ -749,6 +760,38 @@ describe("global search", () => {
 
     fakeDocument.listeners.keydown(createHandledEvent({ key: "Escape" }));
     assert.strictEqual(fakeDocument.body.classList.contains("modal-open"), true);
+
+    cleanup();
+  });
+
+  it("updates the active search result in place during arrow navigation", () => {
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "k", ctrlKey: true }));
+    const initialButtons = findAllByTestAttr(results, "global-search-result");
+    const initialFirstButton = initialButtons[0];
+
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "ArrowDown" }));
+
+    const nextButtons = findAllByTestAttr(results, "global-search-result");
+    assert.strictEqual(nextButtons[0], initialFirstButton);
+    assert.strictEqual(initialFirstButton.getAttribute("aria-selected"), "false");
+    assert.ok(!initialFirstButton.className.includes("global-search-result--active"));
+    assert.strictEqual(nextButtons[1]?.getAttribute("aria-selected"), "true");
+    assert.ok(nextButtons[1]?.className.includes("global-search-result--active"));
 
     cleanup();
   });

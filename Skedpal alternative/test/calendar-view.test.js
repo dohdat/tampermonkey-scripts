@@ -1,6 +1,11 @@
 import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { describe, it, beforeEach } from "mocha";
+import {
+  CALENDAR_EVENTS_CACHE_PREFIX,
+  CALENDAR_EXTERNAL_BUFFER_HOURS,
+  MS_PER_HOUR
+} from "../src/constants.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -175,6 +180,7 @@ installDomStubs();
 const { domRefs } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { getCalendarRange } = await import("../src/ui/calendar-utils.js");
+const { saveCalendarCacheEntry } = await import("../src/data/db.js");
 domRefs.calendarGrid = elements.get("calendar-grid");
 domRefs.calendarTitle = elements.get("calendar-title");
 domRefs.calendarPrevBtn = elements.get("calendar-prev");
@@ -238,6 +244,21 @@ function withCalendarTimerStubs(run) {
     globalThis.setTimeout = originalSetTimeout;
     globalThis.clearTimeout = originalClearTimeout;
   }
+}
+
+function buildBufferedRange(range) {
+  return {
+    start: new Date(range.start.getTime() - CALENDAR_EXTERNAL_BUFFER_HOURS * MS_PER_HOUR),
+    end: new Date(range.end.getTime() + CALENDAR_EXTERNAL_BUFFER_HOURS * MS_PER_HOUR),
+    days: range.days
+  };
+}
+
+function buildRangeKey(range, viewMode, calendarIds) {
+  const idsKey = Array.isArray(calendarIds)
+    ? calendarIds.filter(Boolean).sort().join(",") || "none"
+    : "all";
+  return `${CALENDAR_EVENTS_CACHE_PREFIX}${viewMode}:${range.start.toISOString()}_${range.end.toISOString()}_${idsKey}`;
 }
 
 describe("calendar view", () => {
@@ -406,6 +427,42 @@ describe("calendar view", () => {
     assert.strictEqual(domRefs.calendarThreeBtn.classList.contains("calendar-view-btn--active"), false);
 
     await renderPromise;
+  });
+
+  it("skips rebuilding the calendar grid when hydration does not change the visible frame", async () => {
+    state.calendarViewMode = "week";
+    domRefs.appShell.dataset.activeView = "calendar";
+    state.settingsCache = { ...state.settingsCache, googleCalendarIds: [] };
+    const range = getCalendarRange(state.calendarAnchorDate, state.calendarViewMode);
+    const bufferedRange = buildBufferedRange(range);
+    const cacheKey = buildRangeKey(
+      bufferedRange,
+      state.calendarViewMode,
+      state.settingsCache.googleCalendarIds
+    );
+    await saveCalendarCacheEntry({
+      key: cacheKey,
+      viewMode: state.calendarViewMode,
+      calendarIdsKey: "none",
+      range: {
+        start: bufferedRange.start.toISOString(),
+        end: bufferedRange.end.toISOString()
+      },
+      events: [],
+      syncTokensByCalendar: {},
+      updatedAt: new Date().toISOString()
+    });
+    state.calendarExternalRangeKey = "stale-key";
+    state.calendarExternalRange = null;
+    state.calendarExternalEvents = [];
+
+    const renderPromise = renderCalendar([]);
+    const initialChild = domRefs.calendarGrid.children[0];
+
+    await renderPromise;
+
+    assert.ok(initialChild);
+    assert.strictEqual(domRefs.calendarGrid.children[0], initialChild);
   });
 
   it("builds a fallback render signature without a full range", () => {

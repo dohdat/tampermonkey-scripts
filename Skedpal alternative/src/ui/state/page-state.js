@@ -75,6 +75,7 @@ export const state = {
   reportExpandedRepeatSchedules: new Set(),
   reportExpandedReminderSchedules: new Set(),
   reportTimeMapTaskSearch: "",
+  reportTimeMapUsageCache: null,
   taskOrganizationSuggestions: [],
   taskOrganizationSuggestionCache: new Map(),
   taskOrganizationRawOutput: "",

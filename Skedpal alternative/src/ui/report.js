@@ -25,21 +25,18 @@ import { state } from "./state/page-state.js";
 import { buildFirstOccurrenceUnscheduledMap } from "./tasks/tasks-render-helpers.js";
 import { ensureExternalEvents } from "./calendar-external.js";
 import {
+  filterTimeMapUsageRowsByTaskSearch,
+  getCachedTimeMapUsageData
+} from "./report-timemap-cache.js";
+import {
   addDays,
-  buildAssignedTasksByTimeMap,
-  buildExternalIntervalsByTimeMap,
-  buildTimeMapTaskSearchSuggestions,
   buildTimeMapAssignedTasksBlock,
   buildTimeMapUsageSearchInput,
   captureReportTimeMapSearchFocus,
-  doesReportTimeMapTaskMatchSearch,
-  getTimeMapCapacityMinutes,
   restoreReportTimeMapSearchFocus,
-  buildScheduledIntervalsByTimeMap,
   endOfDay,
   getUniqueAvailabilityMinutes,
-  startOfDay,
-  sumIntervalsMinutes
+  startOfDay
 } from "./report-timemap-helpers.js";
 import {
   buildSequentialSingleNextChildMap,
@@ -218,42 +215,25 @@ function isStartFromInFuture(task, now) {
 
 export function getTimeMapUsageRows(tasks = [], timeMaps = [], settings = state.settingsCache) {
   const { horizonStart, horizonEnd } = buildReportHorizonRange(settings);
-  const scheduledIntervalsByTimeMap =
-    buildScheduledIntervalsByTimeMap(tasks, horizonStart, horizonEnd);
-  const externalIntervalsByTimeMap =
-    buildExternalIntervalsByTimeMap(timeMaps, horizonStart, horizonEnd);
-  const taskSearch = String(state.reportTimeMapTaskSearch || "");
-  const assignedTasksByTimeMap = buildAssignedTasksByTimeMap(tasks);
-  return (timeMaps || []).map((timeMap) => {
-    const capacityMinutes = getTimeMapCapacityMinutes(timeMap, horizonStart, horizonEnd);
-    const scheduledIntervals = scheduledIntervalsByTimeMap.get(timeMap.id) || [];
-    const externalIntervals = externalIntervalsByTimeMap.get(timeMap.id) || [];
-    const scheduledMinutes =
-      sumIntervalsMinutes([...scheduledIntervals, ...externalIntervals]);
-    const assignedTasks = (assignedTasksByTimeMap.get(timeMap.id) || []).filter((task) =>
-      doesReportTimeMapTaskMatchSearch(task.title, taskSearch)
-    );
-    const percent = capacityMinutes > 0
-      ? Math.round((scheduledMinutes / capacityMinutes) * ONE_HUNDRED)
-      : 0;
-    return {
-      id: timeMap.id,
-      name: timeMap.name || "Untitled TimeMap",
-      color: timeMap.color || "",
-      scheduledMinutes,
-      capacityMinutes,
-      percent,
-      assignedTasks,
-      assignedTaskCount: assignedTasks.length,
-      isOverSubscribed: capacityMinutes > 0 && scheduledMinutes > capacityMinutes
-    };
-  }).sort((a, b) => {
-    if (a.isOverSubscribed !== b.isOverSubscribed) {
-      return a.isOverSubscribed ? INDEX_NOT_FOUND : 1;
-    }
-    if (b.percent !== a.percent) {return b.percent - a.percent;}
-    return a.name.localeCompare(b.name);
-  });
+  const reportTimeMapData = getCachedTimeMapUsageData(
+    tasks,
+    timeMaps,
+    horizonStart,
+    horizonEnd
+  );
+  return filterTimeMapUsageRowsByTaskSearch(
+    reportTimeMapData.usageRows,
+    state.reportTimeMapTaskSearch || ""
+  );
+}
+
+export function getCachedTimeMapReportData(
+  tasks = state.tasksCache,
+  timeMaps = state.tasksTimeMapsCache,
+  settings = state.settingsCache
+) {
+  const { horizonStart, horizonEnd } = buildReportHorizonRange(settings);
+  return getCachedTimeMapUsageData(tasks, timeMaps, horizonStart, horizonEnd);
 }
 
 export function getMissedTaskRows(
@@ -556,17 +536,6 @@ export function renderReport(tasks = state.tasksCache) {
     }
   });
   reportList.innerHTML = "";
-  const usageRows = getTimeMapUsageRows(
-    tasks,
-    state.tasksTimeMapsCache,
-    state.settingsCache
-  );
-  const taskSearchSuggestions = buildTimeMapTaskSearchSuggestions(tasks);
-  const uniqueAvailabilityMinutes = getUniqueAvailabilityMinutes(
-    state.tasksTimeMapsCache,
-    horizonStart,
-    horizonEnd
-  );
   const repeatScheduleRows = getRepeatScheduleRows(tasks);
   const reminderScheduleRows = getReminderScheduleRows(tasks);
   const activeSectionId = getActiveReportSection();
@@ -580,12 +549,21 @@ export function renderReport(tasks = state.tasksCache) {
       expandedSchedules: state.reportExpandedReminderSchedules
     });
   } else {
+    const reportTimeMapData = getCachedTimeMapReportData(
+      tasks,
+      state.tasksTimeMapsCache,
+      state.settingsCache
+    );
+    const usageRows = filterTimeMapUsageRowsByTaskSearch(
+      reportTimeMapData.usageRows,
+      state.reportTimeMapTaskSearch || ""
+    );
     sectionCard = buildTimeMapUsageCard(usageRows, {
-      uniqueAvailabilityMinutes,
-      horizonStart,
-      horizonEnd,
+      uniqueAvailabilityMinutes: reportTimeMapData.uniqueAvailabilityMinutes,
+      horizonStart: reportTimeMapData.horizonStart,
+      horizonEnd: reportTimeMapData.horizonEnd,
       taskSearchQuery: state.reportTimeMapTaskSearch || "",
-      taskSearchSuggestions
+      taskSearchSuggestions: reportTimeMapData.taskSearchSuggestions
     });
   }
   reportList.appendChild(buildReportSectionLayout(activeSectionId, sectionCard));

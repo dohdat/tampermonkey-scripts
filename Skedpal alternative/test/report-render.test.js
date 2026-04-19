@@ -133,6 +133,7 @@ const {
   getReminderScheduleRows
 } = await import("../src/ui/report-reminder-helpers.js");
 const {
+  getCachedTimeMapReportData,
   renderReport,
   renderReportIfVisible,
   setActiveReportSection
@@ -147,6 +148,10 @@ const {
   doesReportTimeMapTaskMatchSearch,
   restoreReportTimeMapSearchFocus
 } = await import("../src/ui/report-timemap-helpers.js");
+const {
+  filterTimeMapUsageRowsByTaskSearch,
+  getCachedTimeMapUsageData
+} = await import("../src/ui/report-timemap-cache.js");
 
 describe("report render", () => {
   beforeEach(() => {
@@ -163,6 +168,11 @@ describe("report render", () => {
     state.reportExpandedRepeatSchedules = new Set();
     state.reportExpandedReminderSchedules = new Set();
     state.reportTimeMapTaskSearch = "";
+    state.reportTimeMapUsageCache = null;
+    state.calendarExternalEvents = [];
+    state.calendarExternalRangeKey = "";
+    state.calendarExternalLastSyncedAt = "";
+    state.calendarExternalCacheBustedAt = "";
   });
 
   afterEach(() => {
@@ -170,6 +180,11 @@ describe("report render", () => {
     state.reportExpandedRepeatSchedules = new Set();
     state.reportExpandedReminderSchedules = new Set();
     state.reportTimeMapTaskSearch = "";
+    state.reportTimeMapUsageCache = null;
+    state.calendarExternalEvents = [];
+    state.calendarExternalRangeKey = "";
+    state.calendarExternalLastSyncedAt = "";
+    state.calendarExternalCacheBustedAt = "";
   });
 
   it("renders the timemap report card and keeps the badge hidden", () => {
@@ -1053,6 +1068,89 @@ describe("report render", () => {
     } finally {
       global.Date = OriginalDate;
     }
+  });
+
+  it("reuses cached timemap report data when the inputs are unchanged", () => {
+    const tasks = [
+      {
+        id: "cache-task",
+        title: "Cached task",
+        scheduleStatus: "scheduled",
+        timeMapIds: ["tm-cache"],
+        scheduledInstances: []
+      }
+    ];
+    const timeMaps = [{ id: "tm-cache", name: "Cache", rules: [] }];
+    state.tasksTimeMapsCache = timeMaps;
+    const first = getCachedTimeMapReportData(tasks, timeMaps, state.settingsCache);
+    const second = getCachedTimeMapReportData(tasks, timeMaps, state.settingsCache);
+    assert.strictEqual(second, first);
+    assert.strictEqual(state.reportTimeMapUsageCache?.data, first);
+  });
+
+  it("invalidates cached timemap report data when external events change", () => {
+    const tasks = [
+      {
+        id: "cache-task",
+        title: "Cached task",
+        scheduleStatus: "scheduled",
+        timeMapIds: ["tm-cache"],
+        scheduledInstances: []
+      }
+    ];
+    const timeMaps = [{ id: "tm-cache", name: "Cache", rules: [] }];
+    state.tasksTimeMapsCache = timeMaps;
+    state.calendarExternalEvents = [];
+    const first = getCachedTimeMapReportData(tasks, timeMaps, state.settingsCache);
+    state.calendarExternalEvents = [
+      {
+        id: "ext-1",
+        calendarId: "cal-1",
+        start: "2026-01-05T09:00:00.000Z",
+        end: "2026-01-05T10:00:00.000Z"
+      }
+    ];
+    const second = getCachedTimeMapReportData(tasks, timeMaps, state.settingsCache);
+    assert.notStrictEqual(second, first);
+  });
+
+  it("reuses cached timemap usage data when external snapshot metadata matches", () => {
+    const tasks = [
+      {
+        id: "cache-task",
+        title: "Cached task",
+        scheduleStatus: "scheduled",
+        timeMapIds: ["tm-cache"],
+        scheduledInstances: []
+      }
+    ];
+    const timeMaps = [{ id: "tm-cache", name: "Cache", rules: [] }];
+    const horizonStart = new Date("2026-01-05T00:00:00.000Z");
+    const horizonEnd = new Date("2026-01-06T23:59:59.999Z");
+    state.calendarExternalRangeKey = "report-range";
+    state.calendarExternalLastSyncedAt = "2026-01-05T08:00:00.000Z";
+    state.calendarExternalCacheBustedAt = "2026-01-04T08:00:00.000Z";
+    const first = getCachedTimeMapUsageData(tasks, timeMaps, horizonStart, horizonEnd);
+    const second = getCachedTimeMapUsageData(tasks, timeMaps, horizonStart, horizonEnd);
+    assert.strictEqual(second, first);
+  });
+
+  it("filters cached timemap usage rows safely when assigned tasks are missing", () => {
+    const rows = filterTimeMapUsageRowsByTaskSearch([
+      {
+        id: "tm-safe",
+        assignedTaskCount: 1
+      },
+      {
+        id: "tm-match",
+        assignedTaskCount: 1,
+        assignedTasks: [{ title: "Alpha task" }]
+      }
+    ], "alpha");
+    assert.deepStrictEqual(rows[0].assignedTasks, []);
+    assert.strictEqual(rows[0].assignedTaskCount, 0);
+    assert.strictEqual(rows[1].assignedTasks.length, 1);
+    assert.strictEqual(rows[1].assignedTaskCount, 1);
   });
 
   it("hides timemap rows that have no assigned tasks", () => {

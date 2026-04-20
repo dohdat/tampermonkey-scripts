@@ -349,12 +349,12 @@ describe("app shell layout", () => {
     assert.ok(notificationIndex < tasksButtonIndex);
   });
 
-  it("keeps the Google Calendar disclosure toggle at the far right of the settings actions", () => {
+  it("keeps the Google Calendar actions left-aligned in settings", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 
     assert.ok(
       markup.includes(
-        'class="ml-auto flex flex-wrap items-center justify-end gap-2" data-test-skedpal="google-calendar-actions"'
+        'class="flex flex-wrap items-center gap-2" data-test-skedpal="google-calendar-actions"'
       )
     );
     const actionsIndex = markup.indexOf('data-test-skedpal="google-calendar-actions"');

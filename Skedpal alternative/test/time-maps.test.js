@@ -1,3 +1,4 @@
+import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { describe, it, beforeEach, afterEach } from "mocha";
 
@@ -207,14 +208,23 @@ function installDomStubs() {
     body: new FakeElement("body")
   };
   global.alert = () => {};
-  global.crypto = {
+  const cryptoStub = {
     randomUUID: () => "tm-uuid"
   };
+  try {
+    global.crypto = cryptoStub;
+  } catch {
+    Object.defineProperty(global, "crypto", {
+      configurable: true,
+      value: cryptoStub
+    });
+  }
 }
 
 installDomStubs();
 const { domRefs, dayOptions } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
+const { getAllTimeMaps, saveTask, saveTimeMap } = await import("../src/data/db.js");
 domRefs.timeMapColorInput = elements.get("timemap-color");
 domRefs.timeMapColorAutoAssignBtn = elements.get("timemap-color-auto-assign");
 domRefs.timeMapColorSwatch = elements.get("timemap-color-swatch");
@@ -227,12 +237,17 @@ domRefs.timeMapFormWrap = elements.get("timemap-form-wrap");
 domRefs.timeMapToggle = elements.get("timemap-toggle");
 domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
 const timeMaps = await import("../src/ui/time-maps.js");
+const timeMapData = await import("../src/ui/time-map-data.js");
 const {
   buildTimeMapsWithUsageCounts,
   collectSelectedValues,
   collectTimeMapRules,
+  handleTimeMapListClick,
+  handleTimeMapSubmit,
   getTimeMapFormData,
   addTimeMapDay,
+  loadTimeMaps,
+  openTimeMapEditById,
   renderDayRows,
   renderTimeMaps,
   renderTaskTimeMapOptions,
@@ -245,6 +260,12 @@ const {
   getTimeMapUsageCounts,
   duplicateCurrentTimeMapRangesAcrossAllDays
 } = timeMaps;
+const {
+  buildTimeMapDeletePlan,
+  buildTimeMapEditModel,
+  buildValidatedTimeMapFormData,
+  resolveTimeMapSubmitDefaultState
+} = timeMapData;
 
 describe("time maps", () => {
   const originalElement = global.Element;
@@ -265,9 +286,16 @@ describe("time maps", () => {
     domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
     state.settingsCache = { ...state.settingsCache, googleCalendarIds: [] };
     state.googleCalendarListCache = [];
+    state.tasksCache = [];
+    state.tasksTimeMapsCache = [];
     elements.get("timemap-day-rows").children = [];
     elements.get("timemap-list").children = [];
     elements.get("task-timemap-options").children = [];
+    elements.get("timemap-id").value = "";
+    elements.get("timemap-name").value = "";
+    elements.get("timemap-color").value = "";
+    elements.get("timemap-set-default").checked = false;
+    global.confirm = () => true;
   });
 
   afterEach(() => {
@@ -426,6 +454,177 @@ describe("time maps", () => {
     assert.ok(data.color);
   });
 
+  it("normalizes validated time map form data in pure helpers", () => {
+    const result = buildValidatedTimeMapFormData({
+      id: "",
+      name: "  Focus  ",
+      color: "#000000",
+      rules: [{ day: 1, startTime: "09:00", endTime: "10:00", mode: "regular" }],
+      setAsDefault: 1,
+      createId: () => "tm-new",
+      pickColor: () => "#16a34a",
+      colorSeed: "seed"
+    });
+
+    assert.deepStrictEqual(result, {
+      ok: true,
+      value: {
+        id: "tm-new",
+        name: "Focus",
+        rules: [{ day: 1, startTime: "09:00", endTime: "10:00", mode: "regular" }],
+        color: "#16a34a",
+        setAsDefault: true
+      }
+    });
+
+    assert.strictEqual(
+      buildValidatedTimeMapFormData({ rules: [], name: "Missing" }).error,
+      "Select at least one day and a valid time window."
+    );
+    assert.strictEqual(
+      buildValidatedTimeMapFormData({
+        name: "",
+        rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }]
+      }).error,
+      "Name is required."
+    );
+    assert.deepStrictEqual(
+      buildValidatedTimeMapFormData({
+        id: "tm-explicit",
+        name: "Explicit",
+        color: "#334155",
+        rules: "bad"
+      }),
+      {
+        ok: false,
+        error: "Select at least one day and a valid time window."
+      }
+    );
+  });
+
+  it("resolves time map edit models and submit default transitions", () => {
+    const model = buildTimeMapEditModel(
+      {
+        id: "tm-1",
+        name: "Work",
+        rules: [{ day: 2, startTime: "09:00", endTime: "11:00" }]
+      },
+      {
+        timeMaps: [{ id: "tm-1", name: "Work" }],
+        defaultTimeMapId: "tm-1",
+        pickColor: () => "#0f766e"
+      }
+    );
+
+    assert.deepStrictEqual(model, {
+      id: "tm-1",
+      name: "Work",
+      color: "#0f766e",
+      rules: [{ day: 2, startTime: "09:00", endTime: "11:00" }],
+      setAsDefault: true
+    });
+    assert.strictEqual(buildTimeMapEditModel(null), null);
+    assert.deepStrictEqual(resolveTimeMapSubmitDefaultState("tm-1", "tm-2", true), {
+      nextDefaultTimeMapId: "tm-2",
+      defaultChanged: true
+    });
+    assert.deepStrictEqual(resolveTimeMapSubmitDefaultState("tm-1", "tm-1", false), {
+      nextDefaultTimeMapId: null,
+      defaultChanged: true
+    });
+    assert.deepStrictEqual(resolveTimeMapSubmitDefaultState(null, "tm-3", false), {
+      nextDefaultTimeMapId: null,
+      defaultChanged: false
+    });
+  });
+
+  it("handles edit-model and delete-plan edge cases in pure helpers", () => {
+    assert.deepStrictEqual(
+      buildTimeMapEditModel({
+        id: "tm-fallback-color",
+        name: "Fallback Color",
+        rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }]
+      }, {
+        timeMaps: [{ id: "tm-fallback-color" }],
+        defaultTimeMapId: "tm-fallback-color",
+        pickColor: () => "#abcdef"
+      }),
+      {
+        id: "tm-fallback-color",
+        name: "Fallback Color",
+        color: "#abcdef",
+        rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }],
+        setAsDefault: true
+      }
+    );
+    assert.deepStrictEqual(
+      buildTimeMapEditModel({
+        id: "tm-plain",
+        name: "Plain",
+        color: "#123456",
+        rules: null
+      }),
+      {
+        id: "tm-plain",
+        name: "Plain",
+        color: "#123456",
+        rules: [],
+        setAsDefault: false
+      }
+    );
+
+    const unchangedPlan = buildTimeMapDeletePlan({
+      settings: {
+        defaultTimeMapId: "tm-keep",
+        subsections: {
+          sectionA: [
+            { id: "sub-a" },
+            { id: "sub-b", template: { timeMapIds: ["tm-keep"] } }
+          ]
+        }
+      },
+      remainingTimeMaps: [{ id: "tm-keep", name: "Keep" }],
+      tasks: [{ id: "task-1", timeMapIds: ["tm-keep"] }],
+      deletedId: "tm-delete",
+      resolveTimeMapIds: () => ["tm-keep"]
+    });
+    assert.strictEqual(unchangedPlan.settingsChanged, false);
+    assert.deepStrictEqual(unchangedPlan.taskUpdates, []);
+
+    const emptyFallbackPlan = buildTimeMapDeletePlan({
+      settings: { defaultTimeMapId: "tm-delete" },
+      remainingTimeMaps: [],
+      tasks: [{ id: "task-2", timeMapIds: ["tm-delete"] }],
+      deletedId: "tm-delete"
+    });
+    assert.strictEqual(emptyFallbackPlan.nextSettings.defaultTimeMapId, null);
+    assert.strictEqual(emptyFallbackPlan.settingsChanged, true);
+    assert.deepStrictEqual(emptyFallbackPlan.taskUpdates, [{ id: "task-2", timeMapIds: [] }]);
+
+    const nullInputsPlan = buildTimeMapDeletePlan({
+      settings: {
+        defaultTimeMapId: "tm-keep",
+        subsections: {
+          sectionA: null
+        }
+      },
+      remainingTimeMaps: null,
+      tasks: null,
+      deletedId: "tm-delete"
+    });
+    assert.strictEqual(nullInputsPlan.settingsChanged, false);
+    assert.deepStrictEqual(nullInputsPlan.taskUpdates, []);
+
+    const unchangedTaskPlan = buildTimeMapDeletePlan({
+      settings: {},
+      remainingTimeMaps: [{ id: "tm-delete" }],
+      tasks: [{ id: "task-3", timeMapIds: ["tm-delete"] }],
+      deletedId: "tm-delete",
+      resolveTimeMapIds: () => ["tm-delete"]
+    });
+    assert.deepStrictEqual(unchangedTaskPlan.taskUpdates, []);
+  });
+
   it("renders day rows and toggles blocks", () => {
     const container = elements.get("timemap-day-rows");
     renderDayRows(container, [
@@ -547,6 +746,19 @@ describe("time maps", () => {
     const container = new FakeElement("div");
     renderTimeMapOptions(container, "tm-1", [{ id: "tm-1", name: "Solo" }]);
     assert.strictEqual(container.children.length, 1);
+  });
+
+  it("renders external calendar options when no regular timemaps are available", () => {
+    state.settingsCache = { ...state.settingsCache, googleCalendarIds: ["cal-1"] };
+    state.googleCalendarListCache = [
+      { id: "cal-1", summary: "Calendar only", backgroundColor: "#4285f4" }
+    ];
+    const container = new FakeElement("div");
+
+    renderTimeMapOptions(container, ["external-calendar:cal-1"], []);
+
+    assert.ok(container.children.length >= 1);
+    assert.strictEqual(findByTestAttr(container, "timemap-external-option-checkbox")?.checked, true);
   });
 
   it("supports explicit and implicit time map selections", () => {
@@ -734,6 +946,45 @@ describe("time maps", () => {
     );
   });
 
+  it("loads timemaps with provided tasks and updates cached options", async () => {
+    const timeMapId = `tm-load-provided-${Date.now()}`;
+    await saveTimeMap({
+      id: timeMapId,
+      name: "Loaded Provided",
+      rules: [{ day: 1, startTime: "09:00", endTime: "11:00" }],
+      color: "#22c55e"
+    });
+
+    await loadTimeMaps({
+      tasks: [{ id: "task-load-1", timeMapIds: [timeMapId] }]
+    });
+
+    assert.ok(state.tasksTimeMapsCache.some((timeMap) => timeMap.id === timeMapId));
+    assert.ok(findByTestAttr(elements.get("timemap-list"), "timemap-name"));
+    assert.ok(findByTestAttr(elements.get("task-timemap-options"), "task-timemap-option-checkbox"));
+  });
+
+  it("reloads tasks from storage when loading timemaps with reloadTasks", async () => {
+    const timeMapId = `tm-load-reload-${Date.now()}`;
+    await saveTimeMap({
+      id: timeMapId,
+      name: "Loaded Reloaded",
+      rules: [{ day: 2, startTime: "10:00", endTime: "12:00" }],
+      color: "#0f766e"
+    });
+    await saveTask({
+      id: `task-load-${Date.now()}`,
+      title: "TimeMap loader",
+      timeMapIds: [timeMapId]
+    });
+    state.tasksCache = [];
+
+    await loadTimeMaps({ reloadTasks: true });
+
+    assert.ok(state.tasksTimeMapsCache.some((timeMap) => timeMap.id === timeMapId));
+    assert.ok(elements.get("timemap-list").children.length >= 1);
+  });
+
   it("opens, closes, and resets the time map form", () => {
     const modal = elements.get("timemap-modal");
     const formWrap = elements.get("timemap-form-wrap");
@@ -785,6 +1036,285 @@ describe("time maps", () => {
 
     const data = getTimeMapFormData();
     assert.strictEqual(data?.setAsDefault, true);
+  });
+
+  it("submits a timemap create flow and updates the default selection", async () => {
+    let prevented = false;
+    const savedTimeMaps = [];
+    const savedSettings = [];
+    const loadTasksCalls = [];
+    state.settingsCache = { ...state.settingsCache, defaultTimeMapId: null };
+    state.tasksTimeMapsCache = [{ id: "tm-1", color: "#22c55e" }];
+    elements.get("timemap-name").value = "Deep Work";
+    elements.get("timemap-color").value = "#22c55e";
+    elements.get("timemap-set-default").checked = true;
+    elements.get("timemap-day-rows").querySelectorAll = () => [
+      createRow({
+        day: 1,
+        blocks: [{ startMinute: 540, endMinute: 720 }]
+      })
+    ];
+
+    await handleTimeMapSubmit(
+      {
+        preventDefault: () => {
+          prevented = true;
+        }
+      },
+      {
+        saveTimeMapFn: async (timeMap) => {
+          savedTimeMaps.push(timeMap);
+        },
+        saveSettingsFn: async (settings) => {
+          savedSettings.push(settings);
+        },
+        loadTasksFn: async (options) => {
+          loadTasksCalls.push(options);
+        }
+      }
+    );
+
+    assert.strictEqual(prevented, true);
+    assert.deepStrictEqual(savedTimeMaps, [{
+      id: "tm-uuid",
+      name: "Deep Work",
+      rules: [{ day: 1, startTime: "09:00", endTime: "12:00", mode: "regular" }],
+      color: "#22c55e"
+    }]);
+    assert.strictEqual(savedSettings[0]?.defaultTimeMapId, "tm-uuid");
+    assert.strictEqual(state.settingsCache.defaultTimeMapId, "tm-uuid");
+    assert.deepStrictEqual(loadTasksCalls, [{ reloadTimeMaps: true, renderTimeMapList: true }]);
+    assert.strictEqual(elements.get("timemap-name").value, "");
+    assert.strictEqual(elements.get("timemap-set-default").checked, false);
+  });
+
+  it("prefills the timemap form for edit flows", async () => {
+    let switchedView = "";
+    state.settingsCache = { ...state.settingsCache, defaultTimeMapId: "tm-1" };
+
+    await openTimeMapEditById(
+      "tm-1",
+      [{
+        id: "tm-1",
+        name: "Office",
+        rules: [{ day: 2, startTime: "10:00", endTime: "12:00" }]
+      }],
+      {
+        switchViewFn: (viewId) => {
+          switchedView = viewId;
+        }
+      }
+    );
+
+    assert.strictEqual(elements.get("timemap-id").value, "tm-1");
+    assert.strictEqual(elements.get("timemap-name").value, "Office");
+    assert.strictEqual(elements.get("timemap-set-default").checked, true);
+    assert.ok(elements.get("timemap-color").value);
+    assert.strictEqual(elements.get("timemap-day-rows").children.length, 1);
+    assert.strictEqual(switchedView, "settings");
+    assert.strictEqual(elements.get("timemap-modal").classList.contains("hidden"), false);
+  });
+
+  it("returns early when opening a timemap edit without an id", async () => {
+    elements.get("timemap-name").value = "";
+    await openTimeMapEditById("");
+    assert.strictEqual(elements.get("timemap-name").value, "");
+  });
+
+  it("returns early when opening a timemap edit for a missing cached id", async () => {
+    state.tasksTimeMapsCache = [{
+      id: "tm-known",
+      name: "Known",
+      rules: [{ day: 2, startTime: "09:00", endTime: "10:00" }]
+    }];
+
+    await openTimeMapEditById("tm-missing");
+
+    assert.strictEqual(elements.get("timemap-id").value, "");
+    assert.strictEqual(elements.get("timemap-name").value, "");
+  });
+
+  it("builds delete plans and deletes timemaps through the list flow", async () => {
+    const plan = buildTimeMapDeletePlan({
+      settings: {
+        defaultTimeMapId: "tm-1",
+        subsections: {
+          sectionA: [
+            {
+              id: "sub-1",
+              template: { timeMapIds: ["tm-1", "tm-2"] }
+            }
+          ]
+        }
+      },
+      remainingTimeMaps: [{ id: "tm-2", name: "Backup" }],
+      tasks: [{
+        id: "task-1",
+        timeMapIds: ["tm-1"]
+      }],
+      deletedId: "tm-1",
+      resolveTimeMapIds: () => ["tm-2"]
+    });
+    assert.strictEqual(plan.nextSettings.defaultTimeMapId, "tm-2");
+    assert.deepStrictEqual(plan.taskUpdates, [{
+      id: "task-1",
+      timeMapIds: ["tm-2"]
+    }]);
+
+    let deletedId = "";
+    const savedTasks = [];
+    const savedSettings = [];
+    const loadTasksCalls = [];
+    state.settingsCache = {
+      ...state.settingsCache,
+      defaultTimeMapId: "tm-1",
+      subsections: {
+        sectionA: [
+          {
+            id: "sub-1",
+            template: { timeMapIds: ["tm-1", "tm-2"] }
+          }
+        ]
+      }
+    };
+
+    await handleTimeMapListClick(
+      {
+        target: {
+          closest: (selector) => (
+            selector === "button" ? { dataset: { delete: "tm-1" } } : null
+          )
+        }
+      },
+      [{ id: "tm-1", name: "Delete me" }],
+      {
+        confirmFn: () => true,
+        deleteTimeMapFn: async (id) => {
+          deletedId = id;
+        },
+        getAllTimeMapsFn: async () => [{ id: "tm-2", name: "Backup" }],
+        getAllTasksFn: async () => [
+          { id: "task-1", timeMapIds: ["tm-1"] },
+          { id: "task-2", timeMapIds: ["tm-2"] }
+        ],
+        saveSettingsFn: async (settings) => {
+          savedSettings.push(settings);
+        },
+        saveTaskFn: async (task) => {
+          savedTasks.push(task);
+        },
+        loadTasksFn: async (options) => {
+          loadTasksCalls.push(options);
+        }
+      }
+    );
+
+    assert.strictEqual(deletedId, "tm-1");
+    assert.strictEqual(savedSettings[0]?.defaultTimeMapId, "tm-2");
+    assert.deepStrictEqual(savedTasks, [{ id: "task-1", timeMapIds: ["tm-2"] }]);
+    assert.deepStrictEqual(loadTasksCalls, [{ reloadTimeMaps: true, renderTimeMapList: true }]);
+    assert.strictEqual(state.settingsCache.defaultTimeMapId, "tm-2");
+  });
+
+  it("skips delete flows when confirmation is rejected", async () => {
+    let deleted = false;
+    let loaded = false;
+
+    await handleTimeMapListClick(
+      {
+        target: {
+          closest: (selector) => (
+            selector === "button" ? { dataset: { delete: "tm-cancel" } } : null
+          )
+        }
+      },
+      [{ id: "tm-cancel", name: "Cancel delete" }],
+      {
+        confirmFn: () => false,
+        deleteTimeMapFn: async () => {
+          deleted = true;
+        },
+        loadTasksFn: async () => {
+          loaded = true;
+        }
+      }
+    );
+
+    assert.strictEqual(deleted, false);
+    assert.strictEqual(loaded, false);
+  });
+
+  it("uses default delete dependencies when explicit overrides are absent", async () => {
+    const timeMapId = `tm-delete-default-${Date.now()}`;
+    await saveTimeMap({
+      id: timeMapId,
+      name: "Delete Default",
+      rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }],
+      color: "#22c55e"
+    });
+    const loadTasksCalls = [];
+    global.confirm = () => true;
+
+    await handleTimeMapListClick(
+      {
+        target: {
+          closest: (selector) => (
+            selector === "button" ? { dataset: { delete: timeMapId } } : null
+          )
+        }
+      },
+      [],
+      {
+        loadTasksFn: async (options) => {
+          loadTasksCalls.push(options);
+        }
+      }
+    );
+
+    const remaining = await getAllTimeMaps();
+    assert.strictEqual(remaining.some((timeMap) => timeMap.id === timeMapId), false);
+    assert.deepStrictEqual(loadTasksCalls, [{ reloadTimeMaps: true, renderTimeMapList: true }]);
+  });
+
+  it("routes edit clicks through the time map list handler", async () => {
+    let switchedView = "";
+
+    await handleTimeMapListClick(
+      {
+        target: {
+          closest: (selector) => (
+            selector === "button" ? { dataset: { edit: "tm-9" } } : null
+          )
+        }
+      },
+      [{
+        id: "tm-9",
+        name: "Review",
+        color: "#334155",
+        rules: [{ day: 4, startTime: "13:00", endTime: "15:00" }]
+      }],
+      {
+        switchViewFn: (viewId) => {
+          switchedView = viewId;
+        }
+      }
+    );
+
+    assert.strictEqual(elements.get("timemap-id").value, "tm-9");
+    assert.strictEqual(elements.get("timemap-name").value, "Review");
+    assert.strictEqual(switchedView, "settings");
+  });
+
+  it("ignores time map list clicks that do not come from buttons", async () => {
+    await handleTimeMapListClick(
+      {
+        target: {
+          closest: () => null
+        }
+      },
+      []
+    );
+    assert.strictEqual(elements.get("timemap-id").value, "");
   });
 
   it("duplicates the current time range to all days", () => {
@@ -857,6 +1387,41 @@ describe("time maps", () => {
     dayRows._handlers.click({ target: removeBlockBtn });
     dayRows._handlers.click({ target: duplicateDayBtn });
     colorAutoAssign._handlers.click();
+    cleanup();
+  });
+
+  it("handles day-add and modal-dismiss interaction branches", () => {
+    global.Element = FakeElement;
+    global.window = {
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+
+    const dayRows = new FakeElement("div");
+    const dayAdd = new FakeElement("button");
+    domRefs.timeMapDayRows = dayRows;
+    domRefs.timeMapDayAdd = dayAdd;
+    domRefs.timeMapColorAutoAssignBtn = elements.get("timemap-color-auto-assign");
+    domRefs.timeMapDaySelect = null;
+    elements.get("timemap-name").value = "Dismiss me";
+    elements.get("timemap-id").value = "tm-dismiss";
+    openTimeMapForm();
+
+    const cleanup = initTimeMapFormInteractions();
+    dayAdd._handlers.click();
+    assert.strictEqual(dayRows.children.length, dayOptions.length);
+
+    domRefs.timeMapDaySelect = new FakeElement("select");
+    domRefs.timeMapDaySelect.value = "2";
+    dayRows.children = [];
+    dayAdd._handlers.click();
+    assert.strictEqual(dayRows.children.length, 1);
+
+    domRefs.timeMapModal._handlers.click({ target: domRefs.timeMapModal });
+    assert.strictEqual(elements.get("timemap-id").value, "");
+    assert.strictEqual(elements.get("timemap-name").value, "");
+    assert.strictEqual(elements.get("timemap-modal").classList.contains("hidden"), true);
+
     cleanup();
   });
 

@@ -26,6 +26,12 @@ import {
 import { createTimeMapDayRow } from "./time-map-day-row.js";
 import { initTimeMapModalInteractions, showTimeMapModal, hideTimeMapModal } from "./time-map-modal.js";
 import {
+  buildTimeMapDeletePlan,
+  buildTimeMapEditModel,
+  buildValidatedTimeMapFormData,
+  resolveTimeMapSubmitDefaultState
+} from "./time-map-data.js";
+import {
   TIME_MAP_RULE_MODE_FALLBACK,
   TIME_MAP_RULE_MODE_REGULAR
 } from "../constants.js";
@@ -49,6 +55,7 @@ function syncTimeMapColorSwatch(color) {
   swatch.style.backgroundColor = color || themeColors.green500;
   swatch.style.borderColor = color || themeColors.slate500;
 }
+
 function assignAutoUnusedTimeMapColor(seed = uuid()) {
   const timeMapColorInput = getTimeMapColorInput();
   if (!timeMapColorInput) {return;}
@@ -58,16 +65,12 @@ function assignAutoUnusedTimeMapColor(seed = uuid()) {
   timeMapColorInput.value = nextColor;
   syncTimeMapColorSwatch(nextColor);
 }
-function handleTimeMapColorAutoAssignClick() {
-  assignAutoUnusedTimeMapColor();
-}
+function handleTimeMapColorAutoAssignClick() { assignAutoUnusedTimeMapColor(); }
 
 function handleRemoveBlockClick(trigger) {
   removeTimeMapBlockRow(trigger, getTimeMapDaySelect, getTimeMapDayRows, syncTimeMapDaySelectOptions);
 }
-function handleAddBlockClick(trigger) {
-  appendTimeMapBlockRow(trigger);
-}
+function handleAddBlockClick(trigger) { appendTimeMapBlockRow(trigger); }
 function handleTimeMapDayAddClick() {
   const timeMapDaySelect = getTimeMapDaySelect();
   if (!timeMapDaySelect) {return;}
@@ -347,24 +350,26 @@ export function getTimeMapFormData() {
   const timeMapDayRows = getTimeMapDayRows();
   const timeMapSetDefaultInput = getTimeMapSetDefaultInput();
   if (!timeMapColorInput || !timeMapDayRows) {return null;}
-  let color = (timeMapColorInput.value || "").trim();
-  const isPlaceholder = color.toLowerCase() === "#000000";
   const rules = collectTimeMapRules(timeMapDayRows);
-  if (rules.length === 0) {
-    alert("Select at least one day and a valid time window.");
+  const result = buildValidatedTimeMapFormData({
+    id,
+    name,
+    color: (timeMapColorInput.value || "").trim(),
+    rules,
+    setAsDefault: Boolean(timeMapSetDefaultInput?.checked),
+    timeMaps: state.tasksTimeMapsCache || [],
+    createId: uuid,
+    pickColor: pickTimeMapColor,
+    colorSeed: `${id}:${name}`
+  });
+  if (!result.ok) {
+    alert(result.error);
     return null;
   }
-  if (!name) {
-    alert("Name is required.");
-    return null;
-  }
-  document.getElementById("timemap-id").value = id;
-  if (!color || isPlaceholder) {
-    color = pickTimeMapColor(state.tasksTimeMapsCache || [], `${id}:${name}`);
-    timeMapColorInput.value = color;
-  }
-  syncTimeMapColorSwatch(color);
-  return { id, name, rules, color, setAsDefault: Boolean(timeMapSetDefaultInput?.checked) };
+  document.getElementById("timemap-id").value = result.value.id;
+  timeMapColorInput.value = result.value.color;
+  syncTimeMapColorSwatch(result.value.color);
+  return result.value;
 }
 
 export function addTimeMapDay(day) {
@@ -394,35 +399,62 @@ export function duplicateCurrentTimeMapRangesAcrossAllDays() {
   renderDayRows(timeMapDayRows, duplicatedRules);
 }
 
-export async function handleTimeMapSubmit(event) {
+export async function handleTimeMapSubmit(event, options = {}) {
   event.preventDefault();
   const timeMap = getTimeMapFormData();
   if (!timeMap) {return;}
   const { setAsDefault, ...timeMapPayload } = timeMap;
-  await saveTimeMap(timeMapPayload);
-  const currentDefaultTimeMapId = state.settingsCache.defaultTimeMapId;
-  let nextDefaultTimeMapId = currentDefaultTimeMapId;
-  if (setAsDefault) {
-    nextDefaultTimeMapId = timeMapPayload.id;
-  } else if (currentDefaultTimeMapId === timeMapPayload.id) {
-    nextDefaultTimeMapId = null;
-  }
-  const defaultChanged = nextDefaultTimeMapId !== currentDefaultTimeMapId;
+  const saveTimeMapFn = options.saveTimeMapFn || saveTimeMap;
+  const saveSettingsFn = options.saveSettingsFn || saveSettings;
+  await saveTimeMapFn(timeMapPayload);
+  const {
+    nextDefaultTimeMapId,
+    defaultChanged
+  } = resolveTimeMapSubmitDefaultState(
+    state.settingsCache.defaultTimeMapId,
+    timeMapPayload.id,
+    setAsDefault
+  );
   if (defaultChanged) {
     state.settingsCache = {
       ...state.settingsCache,
       defaultTimeMapId: nextDefaultTimeMapId
     };
-    await saveSettings(state.settingsCache);
+    await saveSettingsFn(state.settingsCache);
   }
   resetTimeMapForm();
   closeTimeMapForm();
-  const { loadTasks } = await import("./tasks/tasks-actions.js");
-  if (!defaultChanged) {
-    await loadTasks({ reloadTimeMaps: true, renderTimeMapList: true });
-    return;
+  const loadTasksFn = options.loadTasksFn || (await import("./tasks/tasks-actions.js")).loadTasks;
+  await loadTasksFn({ reloadTimeMaps: true, renderTimeMapList: true });
+}
+
+function applyTimeMapEditModel(model) {
+  if (!model) {return;}
+  document.getElementById("timemap-id").value = model.id;
+  document.getElementById("timemap-name").value = model.name;
+  const timeMapColorInput = getTimeMapColorInput();
+  const timeMapDayRows = getTimeMapDayRows();
+  const timeMapSetDefaultInput = getTimeMapSetDefaultInput();
+  if (timeMapColorInput) {
+    timeMapColorInput.value = model.color;
+    syncTimeMapColorSwatch(model.color);
   }
-  await loadTasks({ reloadTimeMaps: true, renderTimeMapList: true });
+  if (timeMapDayRows) {
+    renderDayRows(timeMapDayRows, model.rules);
+  }
+  if (timeMapSetDefaultInput) {
+    timeMapSetDefaultInput.checked = model.setAsDefault;
+  }
+}
+
+function resolveTimeMapEditModel(editId, timeMaps) {
+  const timeMap = timeMaps.map(normalizeTimeMap).find((entry) => entry.id === editId);
+  if (!timeMap) {return null;}
+  return buildTimeMapEditModel(timeMap, {
+    timeMaps,
+    defaultTimeMapId: state.settingsCache.defaultTimeMapId,
+    pickColor: pickTimeMapColor
+  });
 }
 
 export function resetTimeMapForm() {
@@ -513,111 +545,84 @@ export function openTimeMapForm() {
   ensureTimeMapSectionExpanded();
   showTimeMapModal(timeMapModal, timeMapFormWrap);
 }
-
 export function closeTimeMapForm() {
   const timeMapModal = getTimeMapModal();
   const timeMapFormWrap = getTimeMapFormWrap();
   hideTimeMapModal(timeMapModal, timeMapFormWrap);
 }
 
-async function handleTimeMapEdit(editId, timeMaps) {
-  const tm = timeMaps.map(normalizeTimeMap).find((t) => t.id === editId);
-  if (!tm) {return;}
-  document.getElementById("timemap-id").value = tm.id;
-  document.getElementById("timemap-name").value = tm.name;
-  const timeMapColorInput = getTimeMapColorInput();
-  const timeMapDayRows = getTimeMapDayRows();
-  const timeMapSetDefaultInput = getTimeMapSetDefaultInput();
-  if (timeMapColorInput) {
-    const color = tm.color || pickTimeMapColor(timeMaps, `${tm.id}:${tm.name}`);
-    timeMapColorInput.value = color;
-    syncTimeMapColorSwatch(color);
-  }
-  if (timeMapDayRows) {
-    renderDayRows(timeMapDayRows, tm.rules);
-  }
-  if (timeMapSetDefaultInput) {
-    timeMapSetDefaultInput.checked = state.settingsCache.defaultTimeMapId === tm.id;
-  }
+async function handleTimeMapEdit(editId, timeMaps, options = {}) {
+  const model = resolveTimeMapEditModel(editId, timeMaps);
+  if (!model) {return;}
+  applyTimeMapEditModel(model);
   openTimeMapForm();
-  const { switchView } = await import("./navigation.js");
+  const switchView = options.switchViewFn || (await import("./navigation.js")).switchView;
   switchView("settings");
 }
 
-export async function openTimeMapEditById(timeMapId, timeMaps = state.tasksTimeMapsCache || []) {
+export async function openTimeMapEditById(
+  timeMapId,
+  timeMaps = state.tasksTimeMapsCache || [],
+  options = {}
+) {
   if (!timeMapId) {return;}
-  await handleTimeMapEdit(timeMapId, timeMaps);
+  await handleTimeMapEdit(timeMapId, timeMaps, options);
 }
 
-async function handleTimeMapDelete(deleteId) {
-  const confirmRemove = confirm("Delete this TimeMap? Tasks using it will be updated.");
+function resolveTimeMapDeleteDependencies(options = {}) {
+  return {
+    confirmFn: options.confirmFn || confirm,
+    deleteTimeMapFn: options.deleteTimeMapFn || deleteTimeMap,
+    getAllTimeMapsFn: options.getAllTimeMapsFn || getAllTimeMaps,
+    getAllTasksFn: options.getAllTasksFn || getAllTasks,
+    saveSettingsFn: options.saveSettingsFn || saveSettings,
+    saveTaskFn: options.saveTaskFn || saveTask,
+    loadTasksFn: options.loadTasksFn
+  };
+}
+
+async function handleTimeMapDelete(deleteId, options = {}) {
+  const {
+    confirmFn,
+    deleteTimeMapFn,
+    getAllTimeMapsFn,
+    getAllTasksFn,
+    saveSettingsFn,
+    saveTaskFn,
+    loadTasksFn
+  } = resolveTimeMapDeleteDependencies(options);
+  const confirmRemove = confirmFn("Delete this TimeMap? Tasks using it will be updated.");
   if (!confirmRemove) {return;}
-  await deleteTimeMap(deleteId);
-  const timeMapsRaw = await getAllTimeMaps();
+  await deleteTimeMapFn(deleteId);
+  const timeMapsRaw = await getAllTimeMapsFn();
   const remainingTimeMaps = timeMapsRaw.map(normalizeTimeMap);
-  const remainingIds = new Set(remainingTimeMaps.map((tm) => tm.id));
-  let nextSettings = { ...state.settingsCache };
-  let settingsChanged = false;
-  if (nextSettings.defaultTimeMapId === deleteId) {
-    nextSettings = {
-      ...nextSettings,
-      defaultTimeMapId: remainingTimeMaps[0]?.id || null
-    };
-    settingsChanged = true;
-  }
-  const subsections = { ...(nextSettings.subsections || {}) };
-  Object.entries(subsections).forEach(([sectionId, list]) => {
-    const updatedList = (list || []).map((sub) => {
-      if (!Array.isArray(sub?.template?.timeMapIds)) {return sub;}
-      const filtered = sub.template.timeMapIds.filter((id) => remainingIds.has(id));
-      if (filtered.length === sub.template.timeMapIds.length) {return sub;}
-      settingsChanged = true;
-      return {
-        ...sub,
-        template: {
-          ...sub.template,
-          timeMapIds: filtered
-        }
-      };
-    });
-    subsections[sectionId] = updatedList;
+  const tasks = await getAllTasksFn();
+  const deletePlan = buildTimeMapDeletePlan({
+    settings: state.settingsCache,
+    remainingTimeMaps,
+    tasks,
+    deletedId: deleteId,
+    resolveTimeMapIds: resolveTimeMapIdsAfterDelete
   });
-  if (settingsChanged) {
-    nextSettings = { ...nextSettings, subsections };
-    state.settingsCache = nextSettings;
-    await saveSettings(nextSettings);
+  if (deletePlan.settingsChanged) {
+    state.settingsCache = deletePlan.nextSettings;
+    await saveSettingsFn(deletePlan.nextSettings);
   }
-  const tasks = await getAllTasks();
-  const updates = tasks
-    .filter((task) => Array.isArray(task.timeMapIds) && task.timeMapIds.includes(deleteId))
-    .map((task) => {
-      const timeMapIds = resolveTimeMapIdsAfterDelete(
-        task,
-        nextSettings,
-        remainingTimeMaps,
-        deleteId
-      );
-      if (timeMapIds.length === task.timeMapIds.length && timeMapIds.every((id) => task.timeMapIds.includes(id))) {
-        return null;
-      }
-      return saveTask({ ...task, timeMapIds });
-    })
-    .filter(Boolean);
-  if (updates.length) {
-    await Promise.all(updates);
+  if (deletePlan.taskUpdates.length) {
+    await Promise.all(deletePlan.taskUpdates.map((task) => saveTaskFn(task)));
   }
-  const { loadTasks } = await import("./tasks/tasks-actions.js");
+  const loadTasks = loadTasksFn || (await import("./tasks/tasks-actions.js")).loadTasks;
   await loadTasks({ reloadTimeMaps: true, renderTimeMapList: true });
 }
 
-export async function handleTimeMapListClick(event, timeMaps) {
+export async function handleTimeMapListClick(event, timeMaps, options = {}) {
   const btn = event.target.closest("button");
   if (!btn) {return;}
   const editId = btn.dataset.edit;
   const deleteId = btn.dataset.delete;
   if (editId) {
-    await handleTimeMapEdit(editId, timeMaps);
+    await handleTimeMapEdit(editId, timeMaps, options);
   } else if (deleteId) {
-    await handleTimeMapDelete(deleteId);
+    await handleTimeMapDelete(deleteId, options);
   }
 }

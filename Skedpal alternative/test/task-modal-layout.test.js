@@ -51,7 +51,9 @@ describe("task modal layout", () => {
     const markup = readProjectFile("pages", "partials", "modals.html");
 
     assert.ok(markup.includes('id="calendar-create-modal"'));
-    assert.ok(markup.includes('class="task-modal calendar-create-modal hidden"'));
+    assert.ok(markup.includes('class="task-modal task-modal--floating calendar-create-modal hidden"'));
+    assert.ok(markup.includes('data-test-skedpal="calendar-create-panel"'));
+    assert.ok(markup.includes('class="task-modal__panel task-modal__panel--surface task-modal__panel--task" data-test-skedpal="calendar-create-panel"'));
     assert.ok(!markup.includes('class="task-modal calendar-create-modal calendar-event-modal-overlay hidden"'));
   });
 });

@@ -1069,7 +1069,7 @@
                 >
                   <div
                     id="timemap-form-wrap"
-                    class="hidden task-modal__panel task-modal__panel--task timemap-modal__panel max-h-[85vh] overflow-y-auto rounded-xl border-slate-800 bg-slate-900/95 p-4 shadow-lg"
+                    class="hidden task-modal__panel task-modal__panel--surface task-modal__panel--task timemap-modal__panel max-h-[85vh] overflow-y-auto rounded-xl p-4"
                     data-test-skedpal="timemap-form-wrap"
                   >
                     <div class="flex items-center justify-between gap-3" data-test-skedpal="timemap-form-header">
@@ -1472,7 +1472,7 @@
   data-test-skedpal="task-form-wrap"
 >
   <div
-    class="task-modal__panel task-modal__panel--task"
+    class="task-modal__panel task-modal__panel--surface task-modal__panel--task"
     data-test-skedpal="task-modal-panel"
   >
     <div class="task-modal__header task-modal__header--task" data-test-skedpal="task-modal-header">
@@ -2288,14 +2288,14 @@
 </div>
 <div
   id="calendar-create-modal"
-  class="task-modal calendar-create-modal hidden"
+  class="task-modal task-modal--floating calendar-create-modal hidden"
   data-test-skedpal="calendar-create-modal"
   role="dialog"
   aria-modal="true"
   aria-labelledby="calendar-create-title-heading"
   aria-describedby="calendar-create-subtitle"
 >
-  <div class="task-modal__panel task-modal__panel--task" data-test-skedpal="calendar-create-panel">
+  <div class="task-modal__panel task-modal__panel--surface task-modal__panel--task" data-test-skedpal="calendar-create-panel">
     <div class="task-modal__header task-modal__header--task">
       <div>
         <div class="task-modal__eyebrow" data-test-skedpal="calendar-create-eyebrow">
@@ -2505,7 +2505,7 @@
   aria-describedby="task-organization-modal-subtitle"
 >
   <div
-    class="task-modal__panel task-modal__panel--task"
+    class="task-modal__panel task-modal__panel--surface task-modal__panel--task"
     data-test-skedpal="task-organization-modal-panel"
   >
     <div class="task-modal__header task-modal__header--task" data-test-skedpal="task-organization-modal-header">
@@ -2581,14 +2581,14 @@
 </div>
 <div
   id="task-reminder-modal"
-  class="task-modal task-reminder-modal hidden"
+  class="task-modal task-modal--floating task-reminder-modal hidden"
   data-test-skedpal="task-reminder-modal"
   role="dialog"
   aria-modal="true"
   aria-labelledby="task-reminder-title"
   aria-describedby="task-reminder-subtitle"
 >
-  <div class="task-modal__panel task-modal__panel--task" data-test-skedpal="task-reminder-panel">
+  <div class="task-modal__panel task-modal__panel--surface task-modal__panel--task" data-test-skedpal="task-reminder-panel">
     <div class="task-modal__header task-modal__header--task">
       <div>
         <p class="task-modal__eyebrow" data-test-skedpal="task-reminder-eyebrow">Reminders</p>
@@ -2780,7 +2780,7 @@
   aria-labelledby="calendar-event-modal-title"
   aria-describedby="calendar-event-modal-time"
 >
-  <div class="task-modal__panel calendar-event-modal__panel">
+  <div class="task-modal__panel task-modal__panel--surface calendar-event-modal__panel">
       <div class="task-modal__header calendar-event-modal__header">
         <div
           class="calendar-event-modal__summary"

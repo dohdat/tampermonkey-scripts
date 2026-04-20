@@ -29,10 +29,23 @@ describe("app shell layout", () => {
 
   it("keeps the reminder modal above the desktop sidebar layer", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
+    const modals = readProjectFile("pages", "partials", "modals.html");
+    const appShell = readProjectFile("pages", "partials", "app-shell.html");
 
     assert.ok(
-      css.includes(".task-reminder-modal{z-index:calc(var(--z-modal) + 5);justify-content:flex-end;align-items:flex-start;background:transparent;backdrop-filter:none}")
+      css.includes(".task-modal--floating{background:transparent;backdrop-filter:none;pointer-events:none}")
     );
+    assert.ok(
+      css.includes(".task-modal__panel--surface{border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.82);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 28px 72px rgba(var(--color-black-rgb),.52),0 0 0 1px rgba(var(--color-slate-700-rgb),.55)}")
+    );
+    assert.ok(
+      css.includes(".task-reminder-modal{z-index:calc(var(--z-modal) + 5);justify-content:flex-end;align-items:flex-start}")
+    );
+    assert.ok(modals.includes('class="task-modal task-modal--floating calendar-create-modal hidden"'));
+    assert.ok(modals.includes('class="task-modal task-modal--floating task-reminder-modal hidden"'));
+    assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface task-modal__panel--task" data-test-skedpal="task-reminder-panel"'));
+    assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface calendar-event-modal__panel"'));
+    assert.ok(appShell.includes('class="hidden task-modal__panel task-modal__panel--surface task-modal__panel--task timemap-modal__panel max-h-[85vh] overflow-y-auto rounded-xl p-4"'));
     assert.ok(
       css.includes(".sidebar{width:var(--app-sidebar-width);background:linear-gradient(180deg,var(--color-slate-900),var(--color-slate-950));border-right:var(--size-1px) solid var(--color-slate-850);padding:var(--space-1-5) var(--space-1);display:flex;flex-direction:column;gap:var(--space-1-5);box-shadow:var(--shadow-sidebar);position:sticky;top:0;z-index:calc(var(--z-modal) + 3);height:100vh;overflow:visible;isolation:isolate;transition:transform var(--motion-slow) ease}")
     );

@@ -46,9 +46,17 @@ import {
   deferScheduledTaskToDate,
   toggleTaskCompletionFallback
 } from "./calendar-event-modal-task-actions.js";
+import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
 
 let calendarEventModalInitializedFor = null;
 let calendarEventModalCleanupFns = [];
+const CALENDAR_EVENT_MODAL_SHORTCUT_ACTIONS = Object.freeze({
+  c: "complete",
+  z: "zoom",
+  f: "defer",
+  e: "edit",
+  x: "delete"
+});
 
 function setActionButtonTooltip(button, text) {
   if (!button) {return;}
@@ -133,6 +141,41 @@ function showCalendarEventModal(calendarEventModal) {
   if (calendarEventModal?.classList) {
     calendarEventModal.classList.remove("hidden");
   }
+}
+
+function canUseCalendarEventActionButton(button) {
+  if (!button) {return false;}
+  if (button.hidden || button.disabled) {return false;}
+  if (button.classList?.contains("hidden")) {return false;}
+  return button.getAttribute?.("aria-hidden") !== "true";
+}
+
+async function triggerCalendarEventShortcutAction(action) {
+  if (!action) {return false;}
+  const calendarEventModal = resolveCalendarModalRef(
+    domRefs.calendarEventModal,
+    "calendar-event-modal"
+  );
+  const buttons = getCalendarEventActionButtons(calendarEventModal);
+  const matchingButton = buttons.find((button) =>
+    button?.dataset?.calendarEventAction === action && canUseCalendarEventActionButton(button)
+  );
+  if (!matchingButton) {return false;}
+  const { activeTask, activeExternalEvent } = getActiveCalendarEventModalState();
+  const handler = resolveCalendarEventAction(action, {
+    activeTask,
+    activeExternalEvent,
+    onComplete: handleCompleteAction,
+    onZoom: handleZoomAction,
+    onDefer: handleDeferAction,
+    onEdit: handleEditAction,
+    onDelete: handleDeleteAction,
+    onExternalEdit: handleExternalEditAction,
+    onExternalDelete: handleExternalDeleteAction
+  });
+  if (typeof handler !== "function") {return false;}
+  await handler();
+  return true;
 }
 
 function applyCalendarEventModalFields(task, eventMeta) {
@@ -494,4 +537,16 @@ export function initCalendarEventModal() {
   calendarEventModalCleanupFns.push(() => {
     document.removeEventListener("click", handleCalendarModalOutsideClick);
   });
+  calendarEventModalCleanupFns.push(
+    initModalKeyboardShortcuts([
+      {
+        getModal: () => domRefs.calendarEventModal,
+        onClose: closeCalendarEventModal,
+        shortcuts: Object.entries(CALENDAR_EVENT_MODAL_SHORTCUT_ACTIONS).map(([key, action]) => ({
+          key,
+          run: () => triggerCalendarEventShortcutAction(action)
+        }))
+      }
+    ])
+  );
 }

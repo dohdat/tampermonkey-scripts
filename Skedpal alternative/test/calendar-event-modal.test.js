@@ -135,9 +135,11 @@ describe("calendar event modal", () => {
   let formatCalendarEventWindow = null;
   let state = null;
   let domRefs = null;
+  let dispatchedWindowEvents = null;
 
   beforeEach(async () => {
     refs = buildDomRefs();
+    dispatchedWindowEvents = [];
     const documentListeners = {};
     global.document = {
       createElement: (tagName) => new FakeElement(tagName),
@@ -164,7 +166,9 @@ describe("calendar event modal", () => {
     global.document.body = new FakeElement("body");
     global.document.head = new FakeElement("head");
     global.window = {
-      dispatchEvent: () => {},
+      dispatchEvent: (event) => {
+        dispatchedWindowEvents.push(event);
+      },
       location: { href: "https://example.com" },
       innerWidth: 900,
       innerHeight: 700,
@@ -781,6 +785,39 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.complete.listeners.change, undefined);
     assert.strictEqual(refs.defer.listeners.change, undefined);
     assert.strictEqual(refs.documentListeners.click, undefined);
+    assert.strictEqual(refs.documentListeners.keydown, undefined);
+  });
+
+  it("closes the modal on Escape and uses keyboard shortcuts for actions", async () => {
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    initCalendarEventModal();
+    openCalendarEventModal(eventMeta);
+
+    await refs.documentListeners.keydown({
+      key: "e",
+      target: { tagName: "DIV" },
+      preventDefault: () => {},
+      stopPropagation: () => {}
+    });
+
+    assert.strictEqual(dispatchedWindowEvents[0]?.type, "skedpal:task-edit");
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+
+    openCalendarEventModal(eventMeta);
+    refs.documentListeners.keydown({
+      key: "Escape",
+      target: { tagName: "DIV" },
+      preventDefault: () => {},
+      stopPropagation: () => {}
+    });
+
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
   });
 
   it("returns false when modal lacks a classList", () => {

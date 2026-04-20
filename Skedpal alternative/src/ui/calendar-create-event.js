@@ -10,6 +10,7 @@ import { HOUR_HEIGHT } from "./calendar-render.js";
 import { formatEventTimeRange } from "./calendar-event-formatting.js";
 import { closeCalendarEventModal, isCalendarEventModalOpen } from "./calendar-event-modal.js";
 import { resetCalendarModalPosition, scheduleCalendarEventModalPosition } from "./calendar-event-modal-layout.js";
+import { initModalKeyboardShortcuts, triggerModalFormSubmit } from "./modal-keyboard.js";
 
 const DEFAULT_DURATION_MIN = SIXTY;
 const MIN_DURATION_MIN = DEFAULT_TASK_MIN_BLOCK_MIN;
@@ -416,12 +417,6 @@ function handleCalendarCreateOutsideClick(event) {
   closeCalendarCreateModal();
 }
 
-function handleCalendarCreateKeydown(event) {
-  if (event.key === "Escape") {
-    closeCalendarCreateModal();
-  }
-}
-
 function buildCreatePayload() {
   const {
     calendarCreateTitle,
@@ -602,7 +597,6 @@ export function initCalendarCreateModal(options = {}) {
   calendarCreateCloseButtons.forEach((btn) => {
     btn.addEventListener("click", closeCalendarCreateModal);
   });
-  document.addEventListener("keydown", handleCalendarCreateKeydown);
   document.addEventListener("click", handleCalendarCreateOutsideClick);
   calendarCreateCleanup = () => {
     calendarCreateModal.removeEventListener("click", handleCalendarCreateOverlayClick);
@@ -614,9 +608,27 @@ export function initCalendarCreateModal(options = {}) {
     calendarCreateCloseButtons.forEach((btn) => {
       btn.removeEventListener("click", closeCalendarCreateModal);
     });
-    document.removeEventListener("keydown", handleCalendarCreateKeydown);
     document.removeEventListener("click", handleCalendarCreateOutsideClick);
     calendarCreateModal.dataset.modalReady = "false";
+  };
+  const cleanupKeyboardShortcuts = initModalKeyboardShortcuts([
+    {
+      getModal: () => domRefs.calendarCreateModal,
+      onClose: closeCalendarCreateModal,
+      shortcuts: [
+        {
+          key: "Enter",
+          commandKey: true,
+          allowInInput: true,
+          run: () => triggerModalFormSubmit(domRefs.calendarCreateForm)
+        }
+      ]
+    }
+  ]);
+  const cleanupExisting = calendarCreateCleanup;
+  calendarCreateCleanup = () => {
+    cleanupKeyboardShortcuts();
+    cleanupExisting?.();
   };
 }
 

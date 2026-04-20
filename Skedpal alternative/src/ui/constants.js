@@ -277,7 +277,7 @@ export const domRefs = {
   timeMapFormWrap: document.getElementById("timemap-form-wrap"),
   timeMapToggle: document.getElementById("timemap-toggle"),
   timeMapCancel: document.getElementById("timemap-cancel"),
-  taskFormWrap: document.getElementById("task-form-wrap"),
+  taskFormWrap: document.getElementById("task-form-wrap"), taskForm: document.getElementById("task-form"),
   taskToggle: document.getElementById("task-toggle"),
   taskModalCloseButtons: [...document.querySelectorAll("[data-task-modal-close]")],
   taskModalEyebrow: document.querySelector

@@ -531,7 +531,11 @@ export function initTimeMapFormInteractions() {
   registerClickListener(timeMapDayAdd, handleTimeMapDayAddClick, cleanupFns);
   registerClickListener(timeMapColorAutoAssignBtn, handleTimeMapColorAutoAssignClick, cleanupFns);
   setupTimeMapDayRowsInteractions(timeMapDayRows, cleanupFns);
-  cleanupFns.push(initTimeMapModalInteractions({ getModal: getTimeMapModal, onDismiss: dismissTimeMapForm }));
+  cleanupFns.push(initTimeMapModalInteractions({
+    getModal: getTimeMapModal,
+    onDismiss: dismissTimeMapForm,
+    onPrimaryAction: () => handleTimeMapSubmit({ preventDefault() {} })
+  }));
   ensureTimeMapColorInitialized(getTimeMapColorInput());
   ensureDefaultTimeMapDayRows(timeMapDayRows);
   syncTimeMapTimelineHeader();
@@ -541,17 +545,11 @@ export function initTimeMapFormInteractions() {
 }
 
 export function openTimeMapForm() {
-  const timeMapModal = getTimeMapModal();
-  const timeMapFormWrap = getTimeMapFormWrap();
   ensureDefaultTimeMapDayRows(getTimeMapDayRows());
   ensureTimeMapSectionExpanded();
-  showTimeMapModal(timeMapModal, timeMapFormWrap);
+  showTimeMapModal(getTimeMapModal(), getTimeMapFormWrap());
 }
-export function closeTimeMapForm() {
-  const timeMapModal = getTimeMapModal();
-  const timeMapFormWrap = getTimeMapFormWrap();
-  hideTimeMapModal(timeMapModal, timeMapFormWrap);
-}
+export function closeTimeMapForm() { hideTimeMapModal(getTimeMapModal(), getTimeMapFormWrap()); }
 
 async function handleTimeMapEdit(editId, timeMaps, options = {}) {
   const model = resolveTimeMapEditModel(editId, timeMaps);

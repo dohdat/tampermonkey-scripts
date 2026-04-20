@@ -1,0 +1,73 @@
+import { domRefs } from "./constants.js";
+import { closeRepeatModal } from "./repeat.js";
+import { closeSubsectionModal } from "./sections.js";
+import { closeTaskForm } from "./ui.js";
+import { closeTaskOrganizationModal } from "./settings-task-organization.js";
+import { closeRepeatCompleteModal } from "./tasks/tasks-actions.js";
+import { triggerModalFormSubmit } from "./modal-keyboard.js";
+
+export function buildPageModalKeyboardConfigs() {
+  return [
+    {
+      getModal: () => domRefs.taskFormWrap,
+      onClose: closeTaskForm,
+      shortcuts: [
+        {
+          key: "Enter",
+          commandKey: true,
+          allowInInput: true,
+          run: () => triggerModalFormSubmit(domRefs.taskForm, domRefs.taskModalSubmit)
+        }
+      ]
+    },
+    {
+      getModal: () => domRefs.repeatCompleteModal,
+      onClose: closeRepeatCompleteModal,
+      shortcuts: [
+        {
+          key: "Enter",
+          commandKey: true,
+          allowInInput: true,
+          run: () => {
+            if (!domRefs.repeatCompleteConfirmBtn?.disabled) {
+              domRefs.repeatCompleteConfirmBtn.click?.();
+            }
+          }
+        }
+      ]
+    },
+    {
+      getModal: () => domRefs.taskOrganizationModal,
+      onClose: closeTaskOrganizationModal
+    },
+    {
+      getModal: () => domRefs.subsectionFormWrap,
+      onClose: closeSubsectionModal,
+      shortcuts: [
+        {
+          key: "Enter",
+          commandKey: true,
+          allowInInput: true,
+          run: () => triggerModalFormSubmit(domRefs.subsectionForm)
+        }
+      ]
+    },
+    {
+      getModal: () => domRefs.repeatModal,
+      onClose: closeRepeatModal,
+      shortcuts: [
+        {
+          key: "Enter",
+          commandKey: true,
+          allowInInput: true,
+          run: () => {
+            if (!domRefs.repeatModalSaveBtn?.disabled) {
+              domRefs.repeatModalSaveBtn.click?.();
+            }
+          }
+        }
+      ]
+    }
+  ];
+}
+

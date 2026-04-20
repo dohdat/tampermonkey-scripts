@@ -38,6 +38,7 @@ import {
   shouldEnableReminderAddButton,
   shouldEnableReminderSaveButton
 } from "./task-reminder-modal-state.js";
+import { initModalKeyboardShortcuts } from "../modal-keyboard.js";
 
 const SECONDS_PER_DAY = MS_PER_DAY / MS_PER_SECOND;
 const reminderDayButtons = new Map();
@@ -402,12 +403,8 @@ function openReminderModalWithTargets(taskIds, options = {}) {
     setReminderModalCopy();
     renderExistingReminders(tasks[0]);
   }
-  if (taskReminderCustomInput) {
-    taskReminderCustomInput.value = "";
-  }
-  if (taskReminderRepeatInput) {
-    taskReminderRepeatInput.value = "";
-  }
+  if (taskReminderCustomInput) {taskReminderCustomInput.value = "";}
+  if (taskReminderRepeatInput) {taskReminderRepeatInput.value = "";}
   syncReminderAddButtons();
   syncReminderSaveButton();
   taskReminderModal.classList.remove("hidden");
@@ -430,17 +427,7 @@ export function openTaskReminderModal(taskId, options = {}) { return openReminde
 
 export function openBulkTaskReminderModal(taskIds, options = {}) { return openReminderModalWithTargets(taskIds, options); }
 
-function handleReminderOverlayClick(event) {
-  if (event.target === domRefs.taskReminderModal) {
-    closeTaskReminderModal();
-  }
-}
-
-function handleReminderKeydown(event) {
-  if (event.key === "Escape") {
-    closeTaskReminderModal();
-  }
-}
+function handleReminderOverlayClick(event) { if (event.target === domRefs.taskReminderModal) {closeTaskReminderModal();} }
 
 function handleReminderDayClick(event) {
   const btn = event.target.closest("[data-reminder-day], [data-reminder-seconds]");
@@ -597,7 +584,20 @@ export function initTaskReminderModal() {
   taskReminderExistingList?.addEventListener("click", handleReminderRemoveClick);
   taskReminderSaveBtn?.addEventListener("click", handleReminderSave);
   taskReminderCloseButtons.forEach((btn) => btn.addEventListener("click", closeTaskReminderModal));
-  document.addEventListener("keydown", handleReminderKeydown);
+  const cleanupKeyboardShortcuts = initModalKeyboardShortcuts([
+    {
+      getModal: () => domRefs.taskReminderModal,
+      onClose: closeTaskReminderModal,
+      shortcuts: [
+        {
+          key: "Enter",
+          commandKey: true,
+          allowInInput: true,
+          run: handleReminderSave
+        }
+      ]
+    }
+  ]);
   syncReminderAddButtons();
   syncReminderSaveButton();
   reminderModalCleanup = () => {
@@ -612,7 +612,7 @@ export function initTaskReminderModal() {
     taskReminderCloseButtons.forEach((btn) =>
       btn.removeEventListener("click", closeTaskReminderModal)
     );
-    document.removeEventListener("keydown", handleReminderKeydown);
+    cleanupKeyboardShortcuts();
     taskReminderModal.dataset.modalReady = "false";
   };
 }

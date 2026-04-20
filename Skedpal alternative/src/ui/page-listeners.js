@@ -53,13 +53,14 @@ import { registerTaskCompletionSoundPriming } from "./task-completion-sound.js";
 import { initTooltipController } from "./tooltip.js";
 import { initTaskFloatingPanelPositioning } from "./tasks/task-floating-panel.js";
 import { prepareViewStateForNavigation } from "./navigation-helpers.js";
+import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
+import { buildPageModalKeyboardConfigs } from "./page-modal-keyboard.js";
 const handleTaskListKeydownEvent = (event) => handleTaskListInputKeydown(event, { refreshTasksFn: loadTasks });
 const handleTaskListPasteEvent = (event) => handleTaskListInputPaste(event, { refreshTasksFn: loadTasks });
 const {
   timeMapFormWrap,
   timeMapToggle,
   timeMapModalCloseButtons,
-  taskFormWrap,
   taskModalCloseButtons,
   sectionAddBtn,
   sectionFormToggle,
@@ -282,10 +283,6 @@ async function handleTaskListTabIndent(event) {
 function handleDocumentKeydown(event) {
   if (handleNotificationCenterEscape(event)) {
     return;
-  }
-  if (!taskFormWrap) {return;}
-  if (event.key === "Escape" && !taskFormWrap.classList.contains("hidden")) {
-    closeTaskForm();
   }
 }
 
@@ -579,6 +576,7 @@ function registerModalHandlers() {
       taskOrganizationModalOutput.removeEventListener("click", handleTaskOrganizationModalClick)
     );
   }
+  cleanupFns.push(initModalKeyboardShortcuts(buildPageModalKeyboardConfigs()));
   initTaskReminderModal();
   cleanupFns.push(() => cleanupTaskReminderModal());
   cleanupFns.push(initDatePicker());

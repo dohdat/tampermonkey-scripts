@@ -7,6 +7,7 @@ import {
   minutesToTimeString,
   normalizeTimeRange,
   setupTimeMapTimelineInteractions,
+  setupTimeMapTimelineRowReorderInteractions,
   syncTimeMapTimelineHeader,
   toggleTimeBlockMode,
   timeStringToMinutes
@@ -54,11 +55,32 @@ class FakeElement {
       },
       contains: (name) => this._classSet.has(name)
     };
+    this._capturedPointerId = null;
+    this._releasedPointerId = null;
   }
 
   appendChild(child) {
     child.parentElement = this;
     this.children.push(child);
+    return child;
+  }
+
+  insertBefore(child, referenceChild) {
+    const currentIndex = this.children.indexOf(child);
+    if (currentIndex !== -1) {
+      this.children.splice(currentIndex, 1);
+    }
+    child.parentElement = this;
+    if (!referenceChild) {
+      this.children.push(child);
+      return child;
+    }
+    const referenceIndex = this.children.indexOf(referenceChild);
+    if (referenceIndex === -1) {
+      this.children.push(child);
+      return child;
+    }
+    this.children.splice(referenceIndex, 0, child);
     return child;
   }
 
@@ -75,6 +97,12 @@ class FakeElement {
   querySelector(selector) {
     if (selector === "[data-block-label]") {
       return this.children.find((child) => child?.dataset?.blockLabel) || null;
+    }
+    if (selector === "[data-timeline]") {
+      return this.children.find((child) => child?.dataset?.timeline !== undefined) || null;
+    }
+    if (selector === "[data-block]") {
+      return this.children.find((child) => child?.dataset?.block !== undefined) || null;
     }
     if (selector === "[data-test-skedpal='timemap-timeline-header-track']") {
       return this.children.find(
@@ -110,10 +138,19 @@ class FakeElement {
       if (selector === "[data-block-remove]" && current.dataset?.blockRemove) {
         return current;
       }
+      if (selector === "[data-timeline-row-drag]" && current.dataset?.timelineRowDrag) {
+        return current;
+      }
       if (selector === "[data-block]" && current.dataset?.block) {
         return current;
       }
       if (selector === "[data-timeline]" && current.dataset?.timeline) {
+        return current;
+      }
+      if (
+        selector === "[data-test-skedpal='timemap-timeline-row']"
+        && current.attributes?.["data-test-skedpal"] === "timemap-timeline-row"
+      ) {
         return current;
       }
       current = current.parentElement;
@@ -125,7 +162,13 @@ class FakeElement {
     return this._rect || { width: 200, left: 0 };
   }
 
-  setPointerCapture() {}
+  setPointerCapture(pointerId) {
+    this._capturedPointerId = pointerId;
+  }
+
+  releasePointerCapture(pointerId) {
+    this._releasedPointerId = pointerId;
+  }
 }
 
 const previousDocument = global.document;
@@ -203,11 +246,15 @@ describe("time map timeline helpers", () => {
     const timelineStack = createTimeline(1, []);
     assert.strictEqual(timelineStack.children.length, 1);
     const timelineRow = timelineStack.children[0];
-    assert.strictEqual(timelineRow.children.length, 2);
-    const timeline = timelineRow.children[0];
+    assert.strictEqual(timelineRow.children.length, 3);
+    assert.strictEqual(
+      timelineRow.children[0].attributes["data-test-skedpal"],
+      "timemap-block-drag-handle"
+    );
+    const timeline = timelineRow.children[1];
     assert.strictEqual(timeline.dataset.timeline, 1);
     assert.strictEqual(timeline.children.length, 1);
-    assert.strictEqual(timelineRow.children[1].dataset.blockRemove, "true");
+    assert.strictEqual(timelineRow.children[2].dataset.blockRemove, "true");
   });
 
   it("creates a dedicated row per time range", () => {
@@ -219,10 +266,14 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(timelineStack.children.length, 2);
 
     const extraRow = createTimelineRow(1, { startTime: "16:00", endTime: "17:00" });
-    assert.strictEqual(extraRow.children.length, 2);
-    assert.strictEqual(extraRow.children[0].children.length, 1);
+    assert.strictEqual(extraRow.children.length, 3);
+    assert.strictEqual(extraRow.children[1].children.length, 1);
     assert.strictEqual(
-      extraRow.children[1].attributes["data-skedpal-tooltip"],
+      extraRow.children[0].attributes["data-skedpal-tooltip"],
+      "Reorder time range"
+    );
+    assert.strictEqual(
+      extraRow.children[2].attributes["data-skedpal-tooltip"],
       "Remove time range"
     );
   });
@@ -283,6 +334,53 @@ describe("time map timeline helpers", () => {
 
     cleanup();
     assert.strictEqual((container._handlers.get("dblclick") || new Set()).size, 0);
+    global.Element = originalElement;
+  });
+
+  it("ignores remove-button double clicks and resolves closest block toggles", () => {
+    const originalElement = global.Element;
+    installDomStubs();
+    const container = new FakeElement("div");
+    const timeline = new FakeElement("div");
+    timeline.dataset.timeline = "mon";
+    const block = createTimeBlock("mon", {
+      startTime: "09:00",
+      endTime: "10:00",
+      mode: TIME_MAP_RULE_MODE_REGULAR
+    });
+    const removeButton = new FakeElement("button");
+    removeButton.setAttribute("data-block-remove", "true");
+    timeline.appendChild(block);
+    container.appendChild(timeline);
+
+    global.Element = FakeElement;
+    global.window = {
+      _handlers: new Map(),
+      addEventListener(type, handler) {
+        if (!this._handlers.has(type)) {
+          this._handlers.set(type, new Set());
+        }
+        this._handlers.get(type).add(handler);
+      },
+      removeEventListener(type, handler) {
+        this._handlers.get(type)?.delete(handler);
+      }
+    };
+
+    const cleanup = setupTimeMapTimelineInteractions(container);
+    const doubleClick = [...(container._handlers.get("dblclick") || [])][0];
+    doubleClick({ type: "dblclick", target: removeButton });
+    assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_REGULAR);
+
+    assert.strictEqual(
+      toggleTimeBlockMode({
+        closest: (selector) => (selector === "[data-block]" ? block : null)
+      }),
+      TIME_MAP_RULE_MODE_FALLBACK
+    );
+    assert.strictEqual(toggleTimeBlockMode({ closest: () => null }), null);
+
+    cleanup();
     global.Element = originalElement;
   });
 
@@ -424,6 +522,167 @@ describe("time map timeline helpers", () => {
     global.Element = originalElement;
   });
 
+  it("repositions a time block when dragging from the timeline track", () => {
+    const originalElement = global.Element;
+    const container = new FakeElement("div");
+    const timeline = new FakeElement("div");
+    timeline.dataset.timeline = "mon";
+    timeline._rect = { width: 240, left: 0 };
+    const block = new FakeElement("div");
+    block.dataset.block = "mon";
+    block.dataset.startMinute = "60";
+    block.dataset.endMinute = "180";
+    timeline.appendChild(block);
+    container.appendChild(timeline);
+
+    global.Element = FakeElement;
+    global.window = {
+      _handlers: new Map(),
+      addEventListener(type, handler) {
+        if (!this._handlers.has(type)) {
+          this._handlers.set(type, new Set());
+        }
+        this._handlers.get(type).add(handler);
+      },
+      removeEventListener(type, handler) {
+        this._handlers.get(type)?.delete(handler);
+      }
+    };
+
+    const cleanup = setupTimeMapTimelineInteractions(container);
+    const pointerDown = [...(container._handlers.get("pointerdown") || [])][0];
+    const pointerMove = () => [...(global.window._handlers.get("pointermove") || [])][0];
+    const pointerUp = () => [...(global.window._handlers.get("pointerup") || [])][0];
+
+    pointerDown({
+      target: timeline,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 210,
+      pointerId: 7,
+      preventDefault() {}
+    });
+    pointerMove()?.({
+      pointerId: 7,
+      clientX: 210,
+      preventDefault() {}
+    });
+
+    assert.ok(Number(block.dataset.startMinute) > 60);
+    assert.strictEqual(block._capturedPointerId, 7);
+
+    pointerUp()?.({ pointerId: 7 });
+    assert.strictEqual(block._releasedPointerId, 7);
+
+    cleanup();
+    global.Element = originalElement;
+  });
+
+  it("reorders timeline rows when dragging from the row drag handle", () => {
+    const originalElement = global.Element;
+    installDomStubs();
+    const container = new FakeElement("div");
+    const firstRow = createTimelineRow("mon", { startTime: "01:00", endTime: "03:00" });
+    const secondRow = createTimelineRow("mon", { startTime: "04:00", endTime: "06:00" });
+    firstRow._rect = { top: 0, height: 40, width: 240, left: 0 };
+    secondRow._rect = { top: 50, height: 40, width: 240, left: 0 };
+    container.appendChild(firstRow);
+    container.appendChild(secondRow);
+
+    global.Element = FakeElement;
+    const cleanup = setupTimeMapTimelineRowReorderInteractions(container);
+    const dragStart = [...(container._handlers.get("dragstart") || [])][0];
+    const dragOver = [...(container._handlers.get("dragover") || [])][0];
+    const drop = [...(container._handlers.get("drop") || [])][0];
+
+    dragStart({
+      type: "dragstart",
+      target: secondRow.children[0],
+      dataTransfer: {
+        effectAllowed: "",
+        setData() {}
+      }
+    });
+    dragOver({
+      type: "dragover",
+      target: firstRow,
+      clientY: 10,
+      dataTransfer: {},
+      preventDefault() {}
+    });
+    drop({
+      type: "drop",
+      target: firstRow,
+      clientY: 10,
+      preventDefault() {}
+    });
+
+    assert.strictEqual(container.children[0], secondRow);
+    assert.strictEqual(container.children[1], firstRow);
+
+    cleanup();
+    global.Element = originalElement;
+  });
+
+  it("handles row reorder edge cases and cleanup", () => {
+    const originalElement = global.Element;
+    installDomStubs();
+    const container = new FakeElement("div");
+    const firstRow = createTimelineRow("mon", { startTime: "01:00", endTime: "03:00" });
+    const secondRow = createTimelineRow("mon", { startTime: "04:00", endTime: "06:00" });
+    const otherContainer = new FakeElement("div");
+    const otherRow = createTimelineRow("tue", { startTime: "07:00", endTime: "08:00" });
+    container.appendChild(firstRow);
+    container.appendChild(secondRow);
+    otherContainer.appendChild(otherRow);
+
+    global.Element = FakeElement;
+    const cleanup = setupTimeMapTimelineRowReorderInteractions(container);
+    const dragStart = [...(container._handlers.get("dragstart") || [])][0];
+    const dragOver = [...(container._handlers.get("dragover") || [])][0];
+    const drop = [...(container._handlers.get("drop") || [])][0];
+    const dragEnd = [...(container._handlers.get("dragend") || [])][0];
+
+    dragStart({ type: "dragstart", target: firstRow.children[0] });
+    dragOver({ type: "dragover", target: firstRow, clientY: 0 });
+    dragOver({ type: "dragover", target: otherRow, clientY: 0 });
+    drop({ type: "drop", target: otherRow, clientY: 0 });
+    assert.strictEqual(firstRow.classList.contains("timemap-timeline-row--dragging"), false);
+
+    dragStart({ type: "dragstart", target: secondRow.children[0] });
+    dragOver({
+      type: "dragover",
+      target: firstRow,
+      clientY: 0,
+      preventDefault() {}
+    });
+    assert.strictEqual(container.children[0], secondRow);
+    dragEnd();
+    assert.strictEqual(secondRow.classList.contains("timemap-timeline-row--dragging"), false);
+
+    cleanup();
+    global.Element = originalElement;
+  });
+
+  it("ignores noop reorder starts and inactive drops", () => {
+    const originalElement = global.Element;
+    installDomStubs();
+    const container = new FakeElement("div");
+    const row = createTimelineRow("mon", { startTime: "01:00", endTime: "03:00" });
+    container.appendChild(row);
+
+    global.Element = FakeElement;
+    const cleanup = setupTimeMapTimelineRowReorderInteractions(container);
+    const dragStart = [...(container._handlers.get("dragstart") || [])][0];
+    const drop = [...(container._handlers.get("drop") || [])][0];
+
+    dragStart({ type: "dragstart", target: new FakeElement("button") });
+    drop({ type: "drop", target: row });
+
+    cleanup();
+    global.Element = originalElement;
+  });
+
   it("ignores invalid drag targets and pointer moves", () => {
     const originalElement = global.Element;
     const container = new FakeElement("div");
@@ -469,6 +728,10 @@ describe("time map timeline helpers", () => {
     const orphan = new FakeElement("div");
     pointerDown({ target: orphan, pointerType: "mouse", button: 0 });
 
+    const rowDragHandle = new FakeElement("button");
+    rowDragHandle.setAttribute("data-timeline-row-drag", "true");
+    pointerDown({ target: rowDragHandle, pointerType: "mouse", button: 0 });
+
     pointerDown({ target: block, pointerType: "mouse", button: 0, clientX: 0, clientY: 0, pointerId: 2 });
 
     block.dataset.startMinute = "60";
@@ -476,6 +739,55 @@ describe("time map timeline helpers", () => {
     pointerDown({ target: block, pointerType: "mouse", button: 0, clientX: 0, clientY: 0, pointerId: 1 });
     const pointerMove = [...(global.window._handlers.get("pointermove") || [])][0];
     pointerMove?.({ pointerId: 2, clientX: 0 });
+
+    cleanup();
+    global.Element = originalElement;
+  });
+
+  it("ignores zero-width timelines and mismatched pointerup events", () => {
+    const originalElement = global.Element;
+    const container = new FakeElement("div");
+    const timeline = new FakeElement("div");
+    timeline.dataset.timeline = "mon";
+    timeline._rect = { width: 0, left: 0 };
+    const block = new FakeElement("div");
+    block.dataset.block = "mon";
+    block.dataset.startMinute = "60";
+    block.dataset.endMinute = "120";
+    timeline.appendChild(block);
+    container.appendChild(timeline);
+
+    global.Element = FakeElement;
+    global.window = {
+      _handlers: new Map(),
+      addEventListener(type, handler) {
+        if (!this._handlers.has(type)) {
+          this._handlers.set(type, new Set());
+        }
+        this._handlers.get(type).add(handler);
+      },
+      removeEventListener(type, handler) {
+        this._handlers.get(type)?.delete(handler);
+      }
+    };
+
+    const cleanup = setupTimeMapTimelineInteractions(container);
+    const pointerDown = [...(container._handlers.get("pointerdown") || [])][0];
+    const pointerMove = () => [...(global.window._handlers.get("pointermove") || [])][0];
+    const pointerUp = () => [...(global.window._handlers.get("pointerup") || [])][0];
+
+    pointerDown({
+      target: block,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 10,
+      clientY: 0,
+      pointerId: 9,
+      preventDefault() {}
+    });
+    pointerMove()?.({ pointerId: 9, clientX: 40, preventDefault() {} });
+    pointerUp()?.({ pointerId: 10 });
+    pointerUp()?.({ pointerId: 9 });
 
     cleanup();
     global.Element = originalElement;

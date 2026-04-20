@@ -21,6 +21,7 @@ import {
   minutesToTimeString,
   normalizeTimeRange,
   setupTimeMapTimelineInteractions,
+  setupTimeMapTimelineRowReorderInteractions,
   syncTimeMapTimelineHeader
 } from "./time-map-timeline.js";
 import { createTimeMapDayRow } from "./time-map-day-row.js";
@@ -485,6 +486,7 @@ function setupTimeMapDayRowsInteractions(timeMapDayRows, cleanupFns) {
   timeMapDayRows.addEventListener("click", handleTimeMapDayRowsClick);
   cleanupFns.push(() => timeMapDayRows.removeEventListener("click", handleTimeMapDayRowsClick));
   cleanupFns.push(setupTimeMapTimelineInteractions(timeMapDayRows));
+  cleanupFns.push(setupTimeMapTimelineRowReorderInteractions(timeMapDayRows));
 }
 
 function dismissTimeMapForm() {

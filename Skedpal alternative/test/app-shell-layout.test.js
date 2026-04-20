@@ -285,10 +285,13 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
-      css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-title{font-size:13px;line-height:1.2;-webkit-line-clamp:4}')
+      css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-title{-webkit-line-clamp:4}')
     );
     assert.ok(
       css.includes('@media (max-width:1120px){[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-grid{--calendar-time-column-width:72px}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-title{-webkit-line-clamp:3}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-time,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--all-day .calendar-event-time,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-action-link,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-complete,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-streak-wrap,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-pin-ribbon{display:none}')

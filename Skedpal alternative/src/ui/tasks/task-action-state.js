@@ -1,0 +1,141 @@
+import { REMINDER_CADENCE_REPEAT, REMINDER_REPEAT_MODE_LAST_REMINDER } from "../../constants.js";
+import { TASK_REPEAT_NONE, TASK_STATUS_UNSCHEDULED } from "../constants.js";
+
+export function buildParsedTaskFormValues(values, parsed = {}, formatLocalDateInputValue) {
+  const nextValues = { ...values };
+  if (parsed.title !== nextValues.title) {
+    nextValues.title = parsed.title;
+  }
+  if (parsed.deadline) {
+    nextValues.deadline = formatLocalDateInputValue(new Date(parsed.deadline));
+  }
+  if (parsed.startFrom) {
+    nextValues.startFrom = formatLocalDateInputValue(new Date(parsed.startFrom));
+  }
+  return {
+    values: nextValues,
+    repeatSelection: parsed.repeat || null
+  };
+}
+
+export function resolveParsedTaskReminders(existingTask, parsed = {}, values = {}, options = {}) {
+  const {
+    now = new Date(),
+    mergeReminderEntries,
+    getSubsectionTemplateReminderDays = () => []
+  } = options;
+  const reminderDays = Array.isArray(parsed.reminderDays) ? parsed.reminderDays : [];
+  if (!existingTask) {
+    const subsectionReminderDays = getSubsectionTemplateReminderDays(values.section, values.subsection);
+    const defaults = mergeReminderEntries([], subsectionReminderDays, now, {
+      cadence: REMINDER_CADENCE_REPEAT,
+      repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
+    }).reminders;
+    if (!reminderDays.length) {
+      return defaults;
+    }
+    return mergeReminderEntries(defaults, reminderDays, now).reminders;
+  }
+  if (!reminderDays.length) {
+    return existingTask?.reminders || [];
+  }
+  return mergeReminderEntries(existingTask?.reminders || [], reminderDays, now).reminders;
+}
+
+function resolveTaskParentId(values, parentTask) {
+  return parentTask?.id || values.parentId || null;
+}
+
+function resolveTaskReminders(reminders, existingTask) {
+  if (Array.isArray(reminders)) {return reminders;}
+  return existingTask?.reminders || [];
+}
+
+function resolveTaskCompletionState(existingTask) {
+  return {
+    completed: existingTask?.completed || false,
+    completedAt: existingTask?.completedAt || null,
+    completedOccurrences: existingTask?.completedOccurrences || []
+  };
+}
+
+export function buildTaskActionPayload(options = {}) {
+  const {
+    values,
+    existingTask,
+    parentTask,
+    order,
+    reminders,
+    repeatSelection,
+    subtaskScheduleMode,
+    parseLocalDateInput,
+    resolveRepeatAnchor
+  } = options;
+  const repeat = repeatSelection || existingTask?.repeat || null;
+  const streakEnabled = Boolean(values.streakEnabled && repeat?.type !== TASK_REPEAT_NONE);
+  const deadline = parseLocalDateInput(values.deadline);
+  const startFrom = parseLocalDateInput(values.startFrom);
+  const completionState = resolveTaskCompletionState(existingTask);
+  const repeatAnchor = resolveRepeatAnchor({
+    repeat,
+    startFrom,
+    deadline,
+    existingAnchor: existingTask?.repeatAnchor
+  });
+  return {
+    id: values.id,
+    title: values.title,
+    durationMin: values.durationMin,
+    minBlockMin: values.minBlockMin,
+    priority: values.priority,
+    deadline,
+    startFrom,
+    subtaskParentId: resolveTaskParentId(values, parentTask),
+    link: values.link || "",
+    notes: values.notes || "",
+    timeMapIds: values.timeMapIds,
+    section: values.section,
+    subsection: values.subsection,
+    order,
+    subtaskScheduleMode,
+    repeat,
+    streakEnabled,
+    reminders: resolveTaskReminders(reminders, existingTask),
+    ...completionState,
+    repeatAnchor,
+    scheduleStatus: TASK_STATUS_UNSCHEDULED,
+    scheduledStart: null,
+    scheduledEnd: null
+  };
+}
+
+export function buildDescendantTaskUpdates(taskId, updatedTask, tasksCache, options = {}) {
+  const {
+    getTaskAndDescendants,
+    getInheritedSubtaskFields
+  } = options;
+  const descendants = getTaskAndDescendants(taskId, tasksCache).slice(1);
+  if (!descendants.length) {return [];}
+  const inherited = getInheritedSubtaskFields(updatedTask);
+  return descendants.map((task) => ({
+    ...task,
+    ...inherited,
+    scheduleStatus: TASK_STATUS_UNSCHEDULED,
+    scheduledStart: null,
+    scheduledEnd: null,
+    scheduledTimeMapId: null,
+    scheduledInstances: []
+  }));
+}
+
+export function buildRescheduleStatusMessage(response = {}) {
+  const blockInfo =
+    typeof response.placements === "number" ? ` (${response.placements} blocks)` : "";
+  const fallbackTaskCount = Number(response.fallbackTaskCount) || 0;
+  const fallbackInfo = fallbackTaskCount
+    ? ` Fallback TimeMap windows used for ${fallbackTaskCount} task${
+      fallbackTaskCount === 1 ? "" : "s"
+    }.`
+    : "";
+  return `Scheduled ${response.scheduled}${blockInfo}, unscheduled ${response.unscheduled}, ignored ${response.ignored}.${fallbackInfo}`;
+}

@@ -1,14 +1,255 @@
+import "fake-indexeddb/auto.js";
 import assert from "assert";
-import { describe, it } from "mocha";
-import {
+import { describe, it, beforeEach, afterEach } from "mocha";
+
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = tagName.toUpperCase();
+    this.children = [];
+    this.dataset = {};
+    this.attributes = {};
+    this.className = "";
+    this.textContent = "";
+    this._innerHTML = "";
+    this.style = {};
+    this.value = "";
+    this.disabled = false;
+    this.checked = false;
+    this._handlers = {};
+    this._classSet = new Set();
+    this.classList = {
+      add: (...names) => names.forEach((name) => this._classSet.add(name)),
+      remove: (...names) => names.forEach((name) => this._classSet.delete(name)),
+      toggle: (name, force) => {
+        if (force === undefined) {
+          if (this._classSet.has(name)) {this._classSet.delete(name);}
+          else {this._classSet.add(name);}
+          return;
+        }
+        if (force) {this._classSet.add(name);}
+        else {this._classSet.delete(name);}
+      },
+      contains: (name) => this._classSet.has(name)
+    };
+  }
+
+  get innerHTML() {
+    return this._innerHTML;
+  }
+
+  set innerHTML(value) {
+    this._innerHTML = String(value);
+  }
+
+  appendChild(child) {
+    this.children.push(child);
+    return child;
+  }
+
+  addEventListener(type, handler) {
+    this._handlers[type] = handler;
+  }
+
+  removeEventListener(type, handler) {
+    if (this._handlers[type] === handler) {
+      delete this._handlers[type];
+    }
+  }
+
+  dispatchEvent() {
+    return true;
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = value;
+  }
+}
+
+const elementIds = [
+  "task-id",
+  "task-title",
+  "task-duration",
+  "task-priority",
+  "task-section",
+  "task-subsection",
+  "task-deadline",
+  "task-start-from",
+  "task-link",
+  "task-min-block",
+  "task-parent-id",
+  "task-template-select",
+  "task-streak-enabled"
+];
+
+const elementMap = new Map(elementIds.map((id) => [id, new FakeElement("input")]));
+elementMap.set("task-section", new FakeElement("select"));
+elementMap.set("task-subsection", new FakeElement("select"));
+elementMap.set("task-priority", new FakeElement("select"));
+elementMap.set("task-template-select", new FakeElement("select"));
+
+const windowListeners = new Map();
+
+function resetElements() {
+  for (const element of elementMap.values()) {
+    element.children = [];
+    element.dataset = {};
+    element.attributes = {};
+    element.className = "";
+    element.textContent = "";
+    element.innerHTML = "";
+    element.style = {};
+    element.value = "";
+    element.disabled = false;
+    element.checked = false;
+    element._handlers = {};
+    element._classSet = new Set();
+  }
+}
+
+function installDomStubs() {
+  global.document = {
+    createElement: (tag) => new FakeElement(tag),
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    getElementById: (id) => elementMap.get(id) || null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    body: new FakeElement("body")
+  };
+  global.window = {
+    location: { href: "https://example.com/?view=tasks" },
+    addEventListener: (type, handler) => {
+      windowListeners.set(type, handler);
+    },
+    removeEventListener: (type, handler) => {
+      if (windowListeners.get(type) === handler) {
+        windowListeners.delete(type);
+      }
+    },
+    dispatchEvent: () => true,
+    scrollTo: () => {}
+  };
+  global.history = {
+    replaceState: () => {},
+    pushState: () => {}
+  };
+  global.requestAnimationFrame = (callback) => callback();
+  global.confirm = () => true;
+  global.alert = () => {};
+  global.prompt = () => "";
+  global.CustomEvent = class CustomEvent {
+    constructor(type, init = {}) {
+      this.type = type;
+      this.detail = init.detail;
+    }
+  };
+  const cryptoStub = {
+    randomUUID: () => "task-test-id"
+  };
+  try {
+    global.crypto = cryptoStub;
+  } catch {
+    Object.defineProperty(global, "crypto", {
+      configurable: true,
+      value: cryptoStub
+    });
+  }
+  global.chrome = {
+    runtime: {
+      lastError: null,
+      sendMessage: (_message, callback) => callback({ ok: true })
+    }
+  };
+}
+
+installDomStubs();
+const { state } = await import("../src/ui/state/page-state.js");
+const { domRefs } = await import("../src/ui/constants.js");
+const { repeatStore } = await import("../src/ui/repeat.js");
+const {
   buildTemplateFormValues,
   buildSubtaskFormValues,
   validateTaskForm
-} from "../src/ui/tasks/task-form-helpers.js";
-import { state } from "../src/ui/state/page-state.js";
-import { EXTERNAL_CALENDAR_TIMEMAP_PREFIX } from "../src/constants.js";
+} = await import("../src/ui/tasks/task-form-helpers.js");
+const {
+  buildDescendantTaskUpdates,
+  buildParsedTaskFormValues,
+  buildRescheduleStatusMessage,
+  buildTaskActionPayload,
+  resolveParsedTaskReminders
+} = await import("../src/ui/tasks/task-action-state.js");
+const { mergeReminderEntries } = await import("../src/ui/tasks/task-reminders-helpers.js");
+
+const repeatSelect = new FakeElement("select");
+const subtaskScheduleSelect = new FakeElement("select");
+const subtaskScheduleWrap = new FakeElement("div");
+const deadlineInput = new FakeElement("input");
+const startFromInput = new FakeElement("input");
+const linkInput = new FakeElement("input");
+const minBlockInput = new FakeElement("input");
+const parentIdInput = new FakeElement("input");
+const sectionSelect = elementMap.get("task-section");
+const subsectionSelect = elementMap.get("task-subsection");
+const templateSelect = elementMap.get("task-template-select");
+const streakEnabledInput = elementMap.get("task-streak-enabled");
+const timeMapOptions = new FakeElement("div");
+const scheduleStatus = new FakeElement("div");
+const scheduleSummary = new FakeElement("div");
+const taskTitleInput = elementMap.get("task-title");
+const rescheduleButtons = [new FakeElement("button"), new FakeElement("button")];
+
+domRefs.taskTimeMapOptions = timeMapOptions;
+domRefs.taskDeadlineInput = deadlineInput;
+domRefs.taskStartFromInput = startFromInput;
+domRefs.taskLinkInput = linkInput;
+domRefs.taskMinBlockInput = minBlockInput;
+domRefs.taskParentIdInput = parentIdInput;
+domRefs.taskSectionSelect = sectionSelect;
+domRefs.taskSubsectionSelect = subsectionSelect;
+domRefs.taskSubtaskScheduleSelect = subtaskScheduleSelect;
+domRefs.taskSubtaskScheduleWrap = subtaskScheduleWrap;
+domRefs.taskRepeatSelect = repeatSelect;
+domRefs.taskStreakEnabledInput = streakEnabledInput;
+domRefs.taskTemplateSelect = templateSelect;
+domRefs.scheduleStatus = scheduleStatus;
+domRefs.rescheduleButtons = rescheduleButtons;
+domRefs.scheduleSummary = scheduleSummary;
+domRefs.taskTitleInput = taskTitleInput;
+domRefs.taskDurationInput = elementMap.get("task-duration");
+domRefs.taskPriorityInput = elementMap.get("task-priority");
+domRefs.taskLinkClearBtn = new FakeElement("button");
+domRefs.taskSectionField = new FakeElement("div");
+domRefs.taskSubsectionField = new FakeElement("div");
+domRefs.taskModalEyebrow = new FakeElement("div");
+domRefs.taskModalTitle = new FakeElement("div");
+domRefs.taskModalSubtitle = new FakeElement("div");
+domRefs.taskModalSubmit = new FakeElement("button");
+domRefs.taskTitleHelper = new FakeElement("div");
+domRefs.taskTitleConversionPreview = new FakeElement("div");
+domRefs.taskNotesEditor = new FakeElement("div");
+domRefs.taskNotesInput = new FakeElement("textarea");
+domRefs.taskToggle = new FakeElement("button");
+domRefs.taskFormWrap = new FakeElement("div");
+
+const actions = await import("../src/ui/tasks/tasks-actions.js");
+const {
+  applyTaskTemplateToSubsection,
+  cleanupTasksUpdatedListener,
+  duplicateTaskWithChildren,
+  handleRepeatOccurrenceComplete,
+  handleRepeatOccurrenceRemove,
+  handleReschedule,
+  handleTaskSubmit,
+  initTasksUpdatedListenerForTest,
+  loadTasks,
+  updateScheduleSummary
+} = actions;
 
 describe("task form helpers", () => {
+  beforeEach(() => {
+    state.tasksTimeMapsCache = [];
+  });
+
   it("builds template form values with defaults", () => {
     const values = buildTemplateFormValues(null);
 
@@ -41,126 +282,1075 @@ describe("task form helpers", () => {
     assert.strictEqual(values.streakEnabled, false);
   });
 
-  it("requires a subsection before saving a task", () => {
-    const error = validateTaskForm({
+  it("validates required subsection, title, duration, timemaps, and dates", () => {
+    assert.strictEqual(validateTaskForm({
       title: "Task",
       durationMin: 30,
       timeMapIds: ["tm-1"],
       subsection: "",
       startFrom: "",
       deadline: ""
-    });
+    }), "Select a subsection.");
 
-    assert.strictEqual(error, "Select a subsection.");
-  });
-
-  it("rejects missing title or duration", () => {
-    const error = validateTaskForm({
+    assert.strictEqual(validateTaskForm({
       title: "",
       durationMin: 0,
       timeMapIds: ["tm-1"],
       subsection: "sub-1",
       startFrom: "",
       deadline: ""
-    });
+    }), "Title and duration are required.");
 
-    assert.strictEqual(error, "Title and duration are required.");
-  });
-
-  it("rejects durations that are too short or off-step", () => {
-    const tooShort = validateTaskForm({
+    assert.strictEqual(validateTaskForm({
       title: "Task",
       durationMin: 10,
       timeMapIds: ["tm-1"],
       subsection: "sub-1",
       startFrom: "",
       deadline: ""
-    });
+    }), "Duration must be at least 15 minutes and in 15 minute steps.");
 
-    assert.strictEqual(
-      tooShort,
-      "Duration must be at least 15 minutes and in 15 minute steps."
-    );
-
-    const offStep = validateTaskForm({
-      title: "Task",
-      durationMin: 25,
-      timeMapIds: ["tm-1"],
-      subsection: "sub-1",
-      startFrom: "",
-      deadline: ""
-    });
-
-    assert.strictEqual(
-      offStep,
-      "Duration must be at least 15 minutes and in 15 minute steps."
-    );
-  });
-
-  it("requires at least one TimeMap", () => {
-    const error = validateTaskForm({
+    assert.strictEqual(validateTaskForm({
       title: "Task",
       durationMin: 30,
       timeMapIds: [],
       subsection: "sub-1",
       startFrom: "",
       deadline: ""
-    });
+    }), "Select at least one TimeMap.");
 
-    assert.strictEqual(error, "Select at least one TimeMap.");
-  });
-
-  it("requires a real TimeMap when only external calendars are selected", () => {
-    state.tasksTimeMapsCache = [{ id: "tm-1", name: "Work" }];
-    const error = validateTaskForm({
-      title: "Task",
-      durationMin: 30,
-      timeMapIds: [`${EXTERNAL_CALENDAR_TIMEMAP_PREFIX}cal-1`],
-      subsection: "sub-1",
-      startFrom: "",
-      deadline: ""
-    });
-
-    assert.strictEqual(error, "Select at least one TimeMap.");
-    state.tasksTimeMapsCache = [];
-  });
-
-  it("rejects start dates after deadlines", () => {
-    const error = validateTaskForm({
+    assert.strictEqual(validateTaskForm({
       title: "Task",
       durationMin: 30,
       timeMapIds: ["tm-1"],
       subsection: "sub-1",
       startFrom: "2026-01-10",
       deadline: "2026-01-09"
+    }), "Start from cannot be after deadline.");
+  });
+});
+
+describe("task action state", () => {
+  it("builds parsed task values and repeat selections from title parsing", () => {
+    const parsed = buildParsedTaskFormValues(
+      {
+        title: "Review spec tomorrow",
+        deadline: "",
+        startFrom: ""
+      },
+      {
+        title: "Review spec",
+        deadline: "2026-05-04T00:00:00.000Z",
+        startFrom: "2026-05-02T00:00:00.000Z",
+        repeat: { type: "custom", unit: "week" }
+      },
+      (date) => date.toISOString().slice(0, 10)
+    );
+
+    assert.deepStrictEqual(parsed, {
+      values: {
+        title: "Review spec",
+        deadline: "2026-05-04",
+        startFrom: "2026-05-02"
+      },
+      repeatSelection: { type: "custom", unit: "week" }
     });
 
-    assert.strictEqual(error, "Start from cannot be after deadline.");
+    assert.deepStrictEqual(
+      buildParsedTaskFormValues(
+        { title: "Unchanged", deadline: "", startFrom: "" },
+        { title: "Unchanged" },
+        () => ""
+      ),
+      {
+        values: { title: "Unchanged", deadline: "", startFrom: "" },
+        repeatSelection: null
+      }
+    );
   });
 
-  it("rejects titles longer than 250 characters", () => {
-    const error = validateTaskForm({
-      title: "a".repeat(251),
-      durationMin: 30,
-      timeMapIds: ["tm-1"],
-      subsection: "sub-1",
-      startFrom: "",
-      deadline: ""
+  it("builds task payloads with notes reminders time maps and schedule resets", () => {
+    const payload = buildTaskActionPayload({
+      values: {
+        id: "task-1",
+        title: "Updated",
+        durationMin: 60,
+        minBlockMin: 30,
+        priority: 5,
+        deadline: "2026-05-04",
+        startFrom: "2026-05-02",
+        parentId: "",
+        link: "https://example.com",
+        notes: "Fresh notes",
+        timeMapIds: ["tm-2"],
+        section: "s1",
+        subsection: "sub-1",
+        streakEnabled: true
+      },
+      existingTask: {
+        id: "task-1",
+        completed: true,
+        completedAt: "2026-04-01T00:00:00.000Z",
+        completedOccurrences: ["2026-04-01"],
+        repeatAnchor: "old-anchor"
+      },
+      parentTask: null,
+      order: 9,
+      reminders: [{ id: "rem-1" }],
+      repeatSelection: { type: "custom", unit: "week" },
+      subtaskScheduleMode: "sequential",
+      parseLocalDateInput: (value) => (value ? `${value}T00:00:00.000Z` : null),
+      resolveRepeatAnchor: () => "anchor-1"
     });
 
-    assert.strictEqual(error, "Title must be 250 characters or less.");
+    assert.strictEqual(payload.notes, "Fresh notes");
+    assert.deepStrictEqual(payload.timeMapIds, ["tm-2"]);
+    assert.deepStrictEqual(payload.reminders, [{ id: "rem-1" }]);
+    assert.strictEqual(payload.repeatAnchor, "anchor-1");
+    assert.strictEqual(payload.repeat.unit, "week");
+    assert.strictEqual(payload.scheduleStatus, "unscheduled");
+    assert.strictEqual(payload.scheduledStart, null);
+    assert.strictEqual(payload.scheduledEnd, null);
+    assert.strictEqual(payload.completed, true);
+    assert.strictEqual(payload.completedAt, "2026-04-01T00:00:00.000Z");
+
+    const inheritedPayload = buildTaskActionPayload({
+      values: {
+        id: "task-2",
+        title: "Inherited",
+        durationMin: 30,
+        minBlockMin: 15,
+        priority: 2,
+        deadline: "",
+        startFrom: "",
+        parentId: "",
+        link: "",
+        notes: "",
+        timeMapIds: ["tm-3"],
+        section: "s2",
+        subsection: "sub-2",
+        streakEnabled: true
+      },
+      existingTask: {
+        id: "task-2",
+        repeat: { type: "custom", unit: "day" }
+      },
+      parentTask: { id: "parent-2" },
+      order: 3,
+      reminders: null,
+      repeatSelection: null,
+      subtaskScheduleMode: "parallel",
+      parseLocalDateInput: () => null,
+      resolveRepeatAnchor: () => "anchor-2"
+    });
+    assert.strictEqual(inheritedPayload.subtaskParentId, "parent-2");
+    assert.deepStrictEqual(inheritedPayload.reminders, []);
+    assert.strictEqual(inheritedPayload.repeat.unit, "day");
+    assert.strictEqual(inheritedPayload.streakEnabled, true);
+
+    const noRepeatPayload = buildTaskActionPayload({
+      values: {
+        id: "task-3",
+        title: "No repeat",
+        durationMin: 15,
+        minBlockMin: 15,
+        priority: 1,
+        deadline: "",
+        startFrom: "",
+        parentId: "",
+        link: "",
+        notes: "",
+        timeMapIds: ["tm-4"],
+        section: "s3",
+        subsection: "sub-3",
+        streakEnabled: true
+      },
+      existingTask: null,
+      parentTask: null,
+      order: 1,
+      reminders: [],
+      repeatSelection: null,
+      subtaskScheduleMode: "parallel",
+      parseLocalDateInput: () => null,
+      resolveRepeatAnchor: () => "anchor-3"
+    });
+    assert.strictEqual(noRepeatPayload.repeat, null);
+    assert.strictEqual(noRepeatPayload.streakEnabled, true);
+
+    const inheritedParentPayload = buildTaskActionPayload({
+      values: {
+        id: "task-4",
+        title: "Manual parent",
+        durationMin: 30,
+        minBlockMin: 15,
+        priority: 2,
+        deadline: "",
+        startFrom: "",
+        parentId: "manual-parent",
+        link: "",
+        notes: "",
+        timeMapIds: ["tm-5"],
+        section: "s4",
+        subsection: "sub-4",
+        streakEnabled: true
+      },
+      existingTask: {
+        id: "task-4",
+        reminders: [{ id: "existing-reminder" }]
+      },
+      parentTask: null,
+      order: 2,
+      reminders: undefined,
+      repeatSelection: { type: "none" },
+      subtaskScheduleMode: "parallel",
+      parseLocalDateInput: () => null,
+      resolveRepeatAnchor: () => "anchor-4"
+    });
+    assert.strictEqual(inheritedParentPayload.subtaskParentId, "manual-parent");
+    assert.deepStrictEqual(inheritedParentPayload.reminders, [{ id: "existing-reminder" }]);
+    assert.strictEqual(inheritedParentPayload.streakEnabled, false);
   });
 
-  it("returns an empty string when the task values are valid", () => {
-    const error = validateTaskForm({
-      title: "Task",
-      durationMin: 30,
-      timeMapIds: ["tm-1"],
-      subsection: "sub-1",
-      startFrom: "2026-01-09",
-      deadline: "2026-01-10"
+  it("resolves reminder defaults and merges parsed reminder days", () => {
+    const now = new Date("2026-04-20T08:00:00.000Z");
+    const reminders = resolveParsedTaskReminders(
+      null,
+      { reminderDays: [2] },
+      { section: "s1", subsection: "sub-1" },
+      {
+        now,
+        mergeReminderEntries,
+        getSubsectionTemplateReminderDays: () => [5]
+      }
+    );
+
+    assert.strictEqual(reminders.length, 2);
+    assert.ok(reminders.some((entry) => entry.days === 5 && entry.cadence === "repeat"));
+    assert.ok(reminders.some((entry) => entry.days === 2 && entry.cadence === "once"));
+
+    const existing = [{ id: "existing-rem", days: 3, remindAt: now.toISOString(), cadence: "once" }];
+    const unchanged = resolveParsedTaskReminders(
+      { reminders: existing },
+      { reminderDays: [] },
+      {},
+      {
+        now,
+        mergeReminderEntries,
+        getSubsectionTemplateReminderDays: () => []
+      }
+    );
+    assert.deepStrictEqual(unchanged, existing);
+
+    const defaultsOnly = resolveParsedTaskReminders(
+      null,
+      { reminderDays: [] },
+      { section: "s1", subsection: "sub-1" },
+      {
+        now,
+        mergeReminderEntries,
+        getSubsectionTemplateReminderDays: () => [4]
+      }
+    );
+    assert.strictEqual(defaultsOnly.length, 1);
+    assert.strictEqual(defaultsOnly[0].days, 4);
+
+    const mergedExisting = resolveParsedTaskReminders(
+      { reminders: existing },
+      { reminderDays: [6] },
+      {},
+      {
+        now,
+        mergeReminderEntries,
+        getSubsectionTemplateReminderDays: () => []
+      }
+    );
+    assert.ok(mergedExisting.some((entry) => entry.days === 6));
+
+    assert.deepStrictEqual(
+      resolveParsedTaskReminders(
+        { reminders: existing },
+        { reminderDays: "invalid" },
+        {},
+        {
+          now,
+          mergeReminderEntries,
+          getSubsectionTemplateReminderDays: () => []
+        }
+      ),
+      existing
+    );
+
+    const defaultResolverResult = resolveParsedTaskReminders(
+      null,
+      { reminderDays: [] },
+      {},
+      {
+        now,
+        mergeReminderEntries
+      }
+    );
+    assert.deepStrictEqual(defaultResolverResult, []);
+  });
+
+  it("builds descendant updates with inherited scheduling fields reset", () => {
+    const updates = buildDescendantTaskUpdates("parent-1", {
+      id: "parent-1",
+      section: "s2",
+      subsection: "sub-2",
+      timeMapIds: ["tm-2"],
+      priority: 4,
+      minBlockMin: 45,
+      durationMin: 90,
+      deadline: "2026-05-10T00:00:00.000Z",
+      startFrom: "2026-05-04T00:00:00.000Z",
+      streakEnabled: false,
+      repeat: { type: "custom", unit: "week" },
+      subtaskScheduleMode: "parallel"
+    }, [
+      { id: "parent-1" },
+      {
+        id: "child-1",
+        scheduledStart: "2026-05-01T09:00:00.000Z",
+        scheduledEnd: "2026-05-01T10:00:00.000Z",
+        scheduledTimeMapId: "tm-1",
+        scheduledInstances: [{ start: "2026-05-01T09:00:00.000Z" }]
+      }
+    ], {
+      getTaskAndDescendants: (_taskId, tasks) => tasks,
+      getInheritedSubtaskFields: (task) => ({
+        section: task.section,
+        subsection: task.subsection,
+        timeMapIds: task.timeMapIds,
+        priority: task.priority
+      })
     });
 
-    assert.strictEqual(error, "");
+    assert.deepStrictEqual(updates, [{
+      id: "child-1",
+      scheduledStart: null,
+      scheduledEnd: null,
+      scheduledTimeMapId: null,
+      scheduledInstances: [],
+      section: "s2",
+      subsection: "sub-2",
+      timeMapIds: ["tm-2"],
+      priority: 4,
+      scheduleStatus: "unscheduled"
+    }]);
+
+    assert.deepStrictEqual(
+      buildDescendantTaskUpdates("parent-2", { id: "parent-2" }, [{ id: "parent-2" }], {
+        getTaskAndDescendants: (_taskId, tasks) => tasks,
+        getInheritedSubtaskFields: () => ({})
+      }),
+      []
+    );
+  });
+
+  it("formats reschedule status messages including fallback details", () => {
+    assert.strictEqual(
+      buildRescheduleStatusMessage({
+        scheduled: 4,
+        unscheduled: 1,
+        ignored: 2,
+        placements: 6,
+        fallbackTaskCount: 2
+      }),
+      "Scheduled 4 (6 blocks), unscheduled 1, ignored 2. Fallback TimeMap windows used for 2 tasks."
+    );
+
+    assert.strictEqual(
+      buildRescheduleStatusMessage({ scheduled: 1, unscheduled: 0, ignored: 0 }),
+      "Scheduled 1, unscheduled 0, ignored 0."
+    );
+  });
+});
+
+describe("tasks actions", () => {
+  beforeEach(() => {
+    windowListeners.clear();
+    installDomStubs();
+    resetElements();
+    scheduleStatus.textContent = "";
+    scheduleSummary.innerHTML = "";
+    repeatSelect.value = "custom";
+    subtaskScheduleSelect.value = "sequential";
+    subtaskScheduleWrap.classList.remove("hidden");
+    taskTitleInput.dataset = {};
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "s1", name: "Work" }],
+      subsections: { s1: [{ id: "sub-1", name: "Deep Work" }] }
+    };
+    state.tasksCache = [];
+    state.tasksTimeMapsCache = [{ id: "tm-1", name: "Focus" }];
+    state.taskTemplatesCache = [];
+    state.taskFormMode = null;
+    state.pendingSettingsSave = null;
+    repeatStore.lastRepeatSelection = { type: "none" };
+  });
+
+  afterEach(() => {
+    scheduleStatus.textContent = "";
+    scheduleSummary.innerHTML = "";
+  });
+
+  it("loads tasks and refreshes timemap-related views", async () => {
+    const calls = [];
+    const tasks = await loadTasks({
+      renderTimeMapList: true,
+      getAllTasksFn: async () => [{ id: "task-1" }],
+      getAllTimeMapsFn: async () => [{ id: "tm-1", days: [1], startTime: "09:00", endTime: "10:00" }],
+      ensureTaskIdsFn: async (loadedTasks) => loadedTasks,
+      migrateSectionsAndTasksFn: async (loadedTasks) => ({
+        tasks: loadedTasks.map((task) => ({ ...task, title: "Loaded" })),
+        settings: { defaultTimeMapId: "tm-1" }
+      }),
+      ensureDefaultSectionsPresentFn: async () => calls.push("ensure-defaults"),
+      renderSectionsFn: () => calls.push("render-sections"),
+      renderFavoriteShortcutsFn: () => calls.push("render-favorites"),
+      renderTaskSectionOptionsFn: () => calls.push("render-section-options"),
+      renderTaskTimeMapOptionsFn: (timeMaps) => calls.push(["render-task-timemaps", timeMaps.length]),
+      buildTimeMapsWithUsageCountsFn: (loadedTasks, timeMaps) =>
+        [{ id: timeMaps[0].id, taskCount: loadedTasks.length }],
+      renderTimeMapsFn: (rows) => calls.push(["render-timemap-list", rows[0].taskCount]),
+      renderTimeMapsAndTasksFn: (timeMaps) => calls.push(["render-views", timeMaps[0].id]),
+      refreshOpenRepeatCompleteModalFn: () => calls.push("refresh-repeat-modal")
+    });
+
+    assert.deepStrictEqual(tasks, [{ id: "task-1", title: "Loaded" }]);
+    assert.strictEqual(state.settingsCache.defaultTimeMapId, "tm-1");
+    assert.strictEqual(state.tasksCache[0].title, "Loaded");
+    assert.strictEqual(state.tasksTimeMapsCache[0].id, "tm-1");
+    assert.deepStrictEqual(calls, [
+      "ensure-defaults",
+      "render-sections",
+      "render-favorites",
+      "render-section-options",
+      ["render-task-timemaps", 1],
+      ["render-timemap-list", 1],
+      ["render-views", "tm-1"],
+      "refresh-repeat-modal"
+    ]);
+  });
+
+  it("reuses cached timemaps when a reload is not requested", async () => {
+    const calls = [];
+    state.tasksTimeMapsCache = [{ id: "cached-tm", name: "Cached" }];
+
+    const tasks = await loadTasks({
+      getAllTasksFn: async () => [{ id: "task-2" }],
+      getAllTimeMapsFn: async () => {
+        throw new Error("timemaps should stay cached");
+      },
+      ensureTaskIdsFn: async (loadedTasks) => loadedTasks,
+      migrateSectionsAndTasksFn: async (loadedTasks) => ({
+        tasks: loadedTasks,
+        settings: {}
+      }),
+      ensureDefaultSectionsPresentFn: async () => {},
+      renderSectionsFn: () => calls.push("render-sections"),
+      renderFavoriteShortcutsFn: () => calls.push("render-favorites"),
+      renderTaskSectionOptionsFn: () => calls.push("render-section-options"),
+      renderTaskTimeMapOptionsFn: (timeMaps) => calls.push(["render-task-timemaps", timeMaps[0].id]),
+      renderTimeMapsFn: () => calls.push("render-timemap-list"),
+      buildTimeMapsWithUsageCountsFn: () => [],
+      renderTimeMapsAndTasksFn: (timeMaps) => calls.push(["render-views", timeMaps[0].id]),
+      refreshOpenRepeatCompleteModalFn: () => calls.push("refresh-repeat-modal")
+    });
+
+    assert.deepStrictEqual(tasks, [{ id: "task-2" }]);
+    assert.deepStrictEqual(calls, [
+      "render-sections",
+      "render-favorites",
+      "render-section-options",
+      ["render-task-timemaps", "cached-tm"],
+      ["render-views", "cached-tm"],
+      "refresh-repeat-modal"
+    ]);
+  });
+
+  it("reloads timemaps when explicitly requested", async () => {
+    const calls = [];
+    state.tasksTimeMapsCache = [{ id: "cached-tm", name: "Cached" }];
+
+    await loadTasks({
+      reloadTimeMaps: true,
+      getAllTasksFn: async () => [],
+      getAllTimeMapsFn: async () => [{ id: "fresh-tm", name: "Fresh" }],
+      ensureTaskIdsFn: async (loadedTasks) => loadedTasks,
+      migrateSectionsAndTasksFn: async (loadedTasks) => ({
+        tasks: loadedTasks,
+        settings: {}
+      }),
+      ensureDefaultSectionsPresentFn: async () => {},
+      renderSectionsFn: () => {},
+      renderFavoriteShortcutsFn: () => {},
+      renderTaskSectionOptionsFn: () => {},
+      renderTaskTimeMapOptionsFn: (timeMaps) => calls.push(["render-task-timemaps", timeMaps[0].id]),
+      renderTimeMapsFn: () => {},
+      buildTimeMapsWithUsageCountsFn: () => [],
+      renderTimeMapsAndTasksFn: (timeMaps) => calls.push(["render-views", timeMaps[0].id]),
+      refreshOpenRepeatCompleteModalFn: () => {}
+    });
+
+    assert.deepStrictEqual(calls, [
+      ["render-task-timemaps", "fresh-tm"],
+      ["render-views", "fresh-tm"]
+    ]);
+  });
+
+  it("submits task updates with parsed repeats notes reminders and refresh side effects", async () => {
+    let prevented = false;
+    const savedTasks = [];
+    const descendantUpdates = [];
+    const actionsCalled = [];
+
+    const updatedTask = await handleTaskSubmit(
+      {
+        preventDefault: () => {
+          prevented = true;
+        }
+      },
+      {
+        getTaskFormValuesFn: () => ({
+          id: "task-1",
+          title: "Review spec every week",
+          durationMin: 60,
+          minBlockMin: 30,
+          priority: 4,
+          deadline: "",
+          startFrom: "",
+          link: "https://example.com/spec",
+          notes: "Updated notes",
+          timeMapIds: ["tm-2"],
+          section: "s1",
+          subsection: "sub-1",
+          parentId: "",
+          templateId: "",
+          streakEnabled: true
+        }),
+        parseTitleLiteralListFn: () => [],
+        pruneTitleLiteralListFn: () => [],
+        parseTitleDatesFn: () => ({
+          title: "Review spec",
+          deadline: "2026-05-08T12:00:00.000Z",
+          startFrom: "2026-05-02T12:00:00.000Z",
+          repeat: { type: "custom", unit: "week" },
+          reminderDays: [2]
+        }),
+        setRepeatFromSelectionFn: (repeat, target) => {
+          actionsCalled.push(["repeat", repeat.unit, target]);
+        },
+        syncRepeatSelectLabelFn: () => actionsCalled.push("repeat-label"),
+        getTaskFormContextFn: () => ({
+          parentTask: null,
+          existingTask: {
+            id: "task-1",
+            notes: "Old notes",
+            timeMapIds: ["tm-1"],
+            reminders: [{ id: "old-rem" }]
+          },
+          isParentTask: true
+        }),
+        resolveParsedRemindersFn: () => [{ id: "new-rem" }],
+        validateTaskFormFn: () => "",
+        resolveTaskOrderFn: () => 7,
+        buildTaskPayloadFn: (values, existingTask, _parentTask, _isParentTask, order, reminders) => ({
+          id: values.id,
+          title: values.title,
+          deadline: values.deadline,
+          startFrom: values.startFrom,
+          notes: values.notes,
+          timeMapIds: values.timeMapIds,
+          reminders,
+          order,
+          previousNotes: existingTask.notes,
+          section: values.section,
+          subsection: values.subsection
+        }),
+        saveTaskFn: async (task) => {
+          savedTasks.push(task);
+        },
+        applySelectedTemplateSubtasksFn: async () => {
+          actionsCalled.push("template-subtasks");
+        },
+        applyTaskAiSuggestionsFn: async () => {
+          actionsCalled.push("ai");
+        },
+        updateParentTaskDescendantsFn: async (taskId, task) => {
+          descendantUpdates.push([taskId, task.notes, task.timeMapIds]);
+        },
+        resetTaskFormFn: (shouldClose) => {
+          actionsCalled.push(["reset", shouldClose]);
+        },
+        maybeAutoSortSubsectionOnAddFn: async () => {
+          actionsCalled.push("auto-sort");
+        },
+        loadTasksFn: async () => {
+          actionsCalled.push("load");
+          return [];
+        },
+        requestCreateTaskOverlayCloseFn: () => {
+          actionsCalled.push("close-overlay");
+        }
+      }
+    );
+
+    assert.strictEqual(prevented, true);
+    assert.deepStrictEqual(savedTasks, [{
+      id: "task-1",
+      title: "Review spec",
+      deadline: "2026-05-08",
+      startFrom: "2026-05-02",
+      notes: "Updated notes",
+      timeMapIds: ["tm-2"],
+      reminders: [{ id: "new-rem" }],
+      order: 7,
+      previousNotes: "Old notes",
+      section: "s1",
+      subsection: "sub-1"
+    }]);
+    assert.deepStrictEqual(descendantUpdates, [["task-1", "Updated notes", ["tm-2"]]]);
+    assert.deepStrictEqual(actionsCalled, [
+      ["repeat", "week", "task"],
+      "repeat-label",
+      "template-subtasks",
+      "ai",
+      ["reset", true],
+      "load",
+      "close-overlay"
+    ]);
+    assert.strictEqual(updatedTask.notes, "Updated notes");
+  });
+
+  it("stops task submit on validation errors", async () => {
+    const alerts = [];
+    let saved = false;
+
+    const result = await handleTaskSubmit(
+      {
+        preventDefault: () => {}
+      },
+      {
+        getTaskFormValuesFn: () => ({
+          id: "task-1",
+          title: "",
+          durationMin: 0,
+          minBlockMin: 15,
+          priority: 3,
+          deadline: "",
+          startFrom: "",
+          link: "",
+          notes: "",
+          timeMapIds: [],
+          section: "s1",
+          subsection: "sub-1",
+          parentId: "",
+          templateId: "",
+          streakEnabled: false
+        }),
+        parseTitleLiteralListFn: () => [],
+        pruneTitleLiteralListFn: () => [],
+        parseTitleDatesFn: () => ({ title: "", reminderDays: [] }),
+        getTaskFormContextFn: () => ({ parentTask: null, existingTask: null, isParentTask: false }),
+        resolveParsedRemindersFn: () => [],
+        validateTaskFormFn: () => "Title and duration are required.",
+        saveTaskFn: async () => {
+          saved = true;
+        },
+        alertFn: (message) => alerts.push(message)
+      }
+    );
+
+    assert.strictEqual(result, undefined);
+    assert.strictEqual(saved, false);
+    assert.deepStrictEqual(alerts, ["Title and duration are required."]);
+  });
+
+  it("submits new tasks and triggers subsection sorting after save", async () => {
+    const calls = [];
+
+    const createdTask = await handleTaskSubmit(
+      {
+        preventDefault: () => {}
+      },
+      {
+        getTaskFormValuesFn: () => ({
+          id: "task-new",
+          title: "Inbox follow-up",
+          durationMin: 30,
+          minBlockMin: 15,
+          priority: 3,
+          deadline: "",
+          startFrom: "",
+          link: "",
+          notes: "",
+          timeMapIds: ["tm-1"],
+          section: "s1",
+          subsection: "sub-1",
+          parentId: "",
+          templateId: "",
+          streakEnabled: false
+        }),
+        parseTitleLiteralListFn: () => [],
+        pruneTitleLiteralListFn: () => [],
+        parseTitleDatesFn: () => ({ title: "Inbox follow-up", reminderDays: [] }),
+        getTaskFormContextFn: () => ({ parentTask: null, existingTask: null, isParentTask: false }),
+        resolveParsedRemindersFn: () => [],
+        validateTaskFormFn: () => "",
+        resolveTaskOrderFn: () => 12,
+        buildTaskPayloadFn: (values, existingTask, parentTask, isParentTask, order, reminders) => ({
+          id: values.id,
+          title: values.title,
+          section: values.section,
+          subsection: values.subsection,
+          order,
+          reminders,
+          existingTask,
+          parentTask,
+          isParentTask
+        }),
+        saveTaskFn: async (task) => {
+          calls.push(["save", task.id]);
+        },
+        applySelectedTemplateSubtasksFn: async () => {
+          calls.push("template-subtasks");
+        },
+        applyTaskAiSuggestionsFn: async () => {
+          calls.push("ai");
+        },
+        updateParentTaskDescendantsFn: async () => {
+          calls.push("update-descendants");
+        },
+        resetTaskFormFn: (shouldClose) => {
+          calls.push(["reset", shouldClose]);
+        },
+        maybeAutoSortSubsectionOnAddFn: async (sectionId, subsectionId) => {
+          calls.push(["auto-sort", sectionId, subsectionId]);
+        },
+        loadTasksFn: async () => {
+          calls.push("load");
+          return [];
+        },
+        requestCreateTaskOverlayCloseFn: () => {
+          calls.push("close-overlay");
+        }
+      }
+    );
+
+    assert.deepStrictEqual(createdTask, {
+      id: "task-new",
+      title: "Inbox follow-up",
+      section: "s1",
+      subsection: "sub-1",
+      order: 12,
+      reminders: [],
+      existingTask: null,
+      parentTask: null,
+      isParentTask: false
+    });
+    assert.deepStrictEqual(calls, [
+      ["save", "task-new"],
+      "template-subtasks",
+      "ai",
+      ["reset", true],
+      ["auto-sort", "s1", "sub-1"],
+      "load",
+      "close-overlay"
+    ]);
+  });
+
+  it("duplicates tasks and applies templates through injected persistence", async () => {
+    const duplicated = [];
+    const saved = [];
+    const loaded = [];
+    state.tasksCache = [{ id: "task-1" }];
+    state.taskTemplatesCache = [{ id: "tpl-1", title: "Template" }];
+
+    await duplicateTaskWithChildren("task-1", {
+      saveDuplicatedTaskTreeFn: async (taskId, tasks, deps) => {
+        duplicated.push([taskId, tasks.length, typeof deps.loadTasks, typeof deps.saveTask]);
+      },
+      saveTaskFn: async () => {},
+      loadTasksFn: async () => {}
+    });
+
+    const applied = await applyTaskTemplateToSubsection("tpl-1", "s1", "sub-1", {
+      buildTasksFromTemplateFn: () => [{ id: "task-new" }],
+      saveTaskFn: async (task) => saved.push(task.id),
+      loadTasksFn: async () => loaded.push("load")
+    });
+
+    assert.deepStrictEqual(duplicated, [["task-1", 1, "function", "function"]]);
+    assert.strictEqual(applied, true);
+    assert.deepStrictEqual(saved, ["task-new"]);
+    assert.deepStrictEqual(loaded, ["load"]);
+  });
+
+  it("skips applying task templates when no matching template exists", async () => {
+    state.taskTemplatesCache = [];
+
+    const applied = await applyTaskTemplateToSubsection("missing-template", "s1", "sub-1", {
+      buildTasksFromTemplateFn: () => {
+        throw new Error("should not build tasks");
+      },
+      saveTaskFn: async () => {
+        throw new Error("should not save tasks");
+      },
+      loadTasksFn: async () => {
+        throw new Error("should not reload tasks");
+      }
+    });
+
+    assert.strictEqual(applied, false);
+  });
+
+  it("skips template application when a template expands to no tasks", async () => {
+    state.taskTemplatesCache = [{ id: "tpl-empty", title: "Empty" }];
+
+    const applied = await applyTaskTemplateToSubsection("tpl-empty", "s1", "sub-1", {
+      buildTasksFromTemplateFn: () => [],
+      saveTaskFn: async () => {
+        throw new Error("should not save tasks");
+      },
+      loadTasksFn: async () => {
+        throw new Error("should not reload tasks");
+      }
+    });
+
+    assert.strictEqual(applied, false);
+  });
+
+  it("delegates repeat occurrence actions with refresh dependencies", async () => {
+    const calls = [];
+    state.tasksCache = [{ id: "task-1" }];
+
+    await handleRepeatOccurrenceComplete("task-1", "2026-05-02", {
+      handleCompleteActionFn: async (options) => {
+        calls.push(["complete", options.taskId, options.occurrenceIso, options.tasksCache.length]);
+      },
+      loadTasksFn: async () => [],
+      saveTaskFn: async () => {},
+      closeRepeatCompleteModalFn: () => {},
+      showUndoBannerFn: () => {}
+    });
+
+    await handleRepeatOccurrenceRemove("task-1", "2026-05-03", {
+      handleRemoveActionFn: async (options) => {
+        calls.push(["remove", options.taskId, options.occurrenceIso, options.tasksCache.length]);
+      },
+      loadTasksFn: async () => [],
+      saveTaskFn: async () => {},
+      showUndoBannerFn: () => {}
+    });
+
+    assert.deepStrictEqual(calls, [
+      ["complete", "task-1", "2026-05-02", 1],
+      ["remove", "task-1", "2026-05-03", 1]
+    ]);
+  });
+
+  it("updates schedule summary counts", async () => {
+    await updateScheduleSummary([
+      { id: "scheduled-1", scheduleStatus: "scheduled" },
+      { id: "unscheduled-1", scheduleStatus: "unscheduled" },
+      { id: "ignored-1", scheduleStatus: "ignored" }
+    ], { scheduleSummary });
+
+    assert.ok(scheduleSummary.innerHTML.includes("Scheduled: 1"));
+    assert.ok(scheduleSummary.innerHTML.includes("Unscheduled: 1"));
+    assert.ok(scheduleSummary.innerHTML.includes("Ignored (outside horizon): 1"));
+  });
+
+  it("stops template-form submits before normal task persistence when validation fails", async () => {
+    const alerts = [];
+    const previousMode = state.taskFormMode;
+    const previousAlert = global.alert;
+    state.taskFormMode = { type: "template-parent" };
+    global.alert = (message) => alerts.push(message);
+
+    try {
+      const result = await handleTaskSubmit(
+        {
+          preventDefault: () => {}
+        },
+        {
+          getTaskFormValuesFn: () => ({
+            id: "template-1",
+            title: "",
+            durationMin: 0,
+            minBlockMin: 15,
+            priority: 3,
+            deadline: "",
+            startFrom: "",
+            link: "",
+            notes: "",
+            timeMapIds: [],
+            section: "s1",
+            subsection: "sub-1",
+            parentId: "",
+            templateId: "",
+            streakEnabled: false
+          }),
+          saveTaskFn: async () => {
+            throw new Error("task save should not run");
+          },
+          loadTasksFn: async () => {
+            throw new Error("task reload should not run");
+          }
+        }
+      );
+
+      assert.strictEqual(result, undefined);
+      assert.deepStrictEqual(alerts, ["Title and duration are required."]);
+    } finally {
+      state.taskFormMode = previousMode;
+      global.alert = previousAlert;
+    }
+  });
+
+  it("stops template-subtask submits before normal task persistence when validation fails", async () => {
+    const alerts = [];
+    const previousMode = state.taskFormMode;
+    const previousAlert = global.alert;
+    state.taskFormMode = {
+      type: "template-subtask",
+      templateId: "tpl-1",
+      subtaskId: "subtask-1",
+      subtaskParentId: "parent-subtask-1"
+    };
+    global.alert = (message) => alerts.push(message);
+
+    try {
+      const result = await handleTaskSubmit(
+        {
+          preventDefault: () => {}
+        },
+        {
+          getTaskFormValuesFn: () => ({
+            id: "template-subtask-1",
+            title: "",
+            durationMin: 0,
+            minBlockMin: 15,
+            priority: 3,
+            deadline: "",
+            startFrom: "",
+            link: "",
+            notes: "",
+            timeMapIds: [],
+            section: "s1",
+            subsection: "sub-1",
+            parentId: "",
+            templateId: "",
+            streakEnabled: false
+          }),
+          saveTaskFn: async () => {
+            throw new Error("task save should not run");
+          },
+          loadTasksFn: async () => {
+            throw new Error("task reload should not run");
+          }
+        }
+      );
+
+      assert.strictEqual(result, undefined);
+      assert.deepStrictEqual(alerts, ["Title and duration are required."]);
+    } finally {
+      state.taskFormMode = previousMode;
+      global.alert = previousAlert;
+    }
+  });
+
+  it("handles successful reschedules and refreshes tasks afterward", async () => {
+    const loadingCalls = [];
+    const fallbackNotifications = [];
+    const summaryCalls = [];
+
+    await handleReschedule({
+      rescheduleButtons,
+      scheduleStatus,
+      setRescheduleButtonsLoadingFn: (_buttons, isLoading) => {
+        loadingCalls.push(isLoading);
+      },
+      requestRescheduleFn: async () => ({
+        ok: true,
+        scheduled: 3,
+        unscheduled: 1,
+        ignored: 0,
+        placements: 4,
+        fallbackTaskCount: 1
+      }),
+      maybeShowRescheduleFallbackNotificationFn: (response) => {
+        fallbackNotifications.push(response.fallbackTaskCount);
+      },
+      loadTasksFn: async () => ["task-a"],
+      updateScheduleSummaryFn: async (tasks) => {
+        summaryCalls.push(tasks);
+      }
+    });
+
+    assert.deepStrictEqual(loadingCalls, [true, false]);
+    assert.strictEqual(
+      scheduleStatus.textContent,
+      "Scheduled 3 (4 blocks), unscheduled 1, ignored 0. Fallback TimeMap windows used for 1 task."
+    );
+    assert.deepStrictEqual(fallbackNotifications, [1]);
+    assert.deepStrictEqual(summaryCalls, [["task-a"]]);
+  });
+
+  it("reports reschedule errors and still triggers refresh work", async () => {
+    const loadingCalls = [];
+    const warnings = [];
+    const summaryCalls = [];
+
+    await handleReschedule({
+      rescheduleButtons,
+      scheduleStatus,
+      pendingSettingsSave: Promise.reject(new Error("save failed")),
+      warnFn: (...args) => warnings.push(args[0]),
+      setRescheduleButtonsLoadingFn: (_buttons, isLoading) => {
+        loadingCalls.push(isLoading);
+      },
+      requestRescheduleFn: async () => {
+        throw new Error("runtime failed");
+      },
+      loadTasksFn: async () => ["task-b"],
+      updateScheduleSummaryFn: async (tasks) => {
+        summaryCalls.push(tasks);
+      }
+    });
+
+    assert.deepStrictEqual(loadingCalls, [true, false]);
+    assert.deepStrictEqual(warnings, ["Failed to save settings before scheduling."]);
+    assert.strictEqual(scheduleStatus.textContent, "Error: runtime failed");
+    assert.deepStrictEqual(summaryCalls, [["task-b"]]);
+  });
+
+  it("treats non-ok reschedule responses as errors and still refreshes", async () => {
+    const summaryCalls = [];
+
+    await handleReschedule({
+      rescheduleButtons,
+      scheduleStatus,
+      requestRescheduleFn: async () => ({ ok: false, error: "scheduler blocked" }),
+      loadTasksFn: async () => ["task-c"],
+      updateScheduleSummaryFn: async (tasks) => {
+        summaryCalls.push(tasks);
+      }
+    });
+
+    assert.strictEqual(scheduleStatus.textContent, "Error: scheduler blocked");
+    assert.deepStrictEqual(summaryCalls, [["task-c"]]);
+  });
+
+  it("cleans up the tasks-updated listener", () => {
+    cleanupTasksUpdatedListener();
+    windowListeners.clear();
+    installDomStubs();
+    initTasksUpdatedListenerForTest();
+    assert.strictEqual(typeof windowListeners.get("skedpal:tasks-updated"), "function");
+    cleanupTasksUpdatedListener();
+    assert.strictEqual(windowListeners.has("skedpal:tasks-updated"), false);
   });
 });

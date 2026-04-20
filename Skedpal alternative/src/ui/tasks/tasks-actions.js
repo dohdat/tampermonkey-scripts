@@ -8,11 +8,8 @@ import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
   DEFAULT_TASK_REPEAT,
   TASK_DURATION_STEP_MIN,
-  TASK_REPEAT_NONE,
-  TASK_STATUS_UNSCHEDULED,
   domRefs
 } from "../constants.js";
-import { REMINDER_CADENCE_REPEAT, REMINDER_REPEAT_MODE_LAST_REMINDER } from "../../constants.js";
 import {
   getNextOrder,
   getNextSubtaskOrder,
@@ -85,6 +82,28 @@ import { setRescheduleButtonsLoading } from "./reschedule-ui.js";
 import { cancelQueuedTasksUpdatedRefresh, queueTasksUpdatedRefresh } from "./tasks-updated-refresh.js";
 import { handleRepeatOccurrenceCompleteAction, handleRepeatOccurrenceRemoveAction } from "./repeat-occurrence-actions.js";
 import { renderTimeMapsAndTasks } from "./task-view-refresh.js";
+import {
+  buildDescendantTaskUpdates,
+  buildParsedTaskFormValues,
+  buildRescheduleStatusMessage,
+  buildTaskActionPayload,
+  resolveParsedTaskReminders
+} from "./task-action-state.js";
+import {
+  getTaskFormContext,
+  resolveParsedTaskSubmitValues,
+  resolveSubsectionTemplateReminderDays as resolveSubsectionTemplateReminderDaysState,
+  resolveTaskOrder,
+  resolveTaskRepeatSelection,
+  resolveTaskSubtaskScheduleMode,
+  validateTemplateForm
+} from "./task-action-submit-state.js";
+import {
+  resolveLoadTasksDependencies,
+  resolveRepeatOccurrenceDependencies,
+  resolveRescheduleDependencies,
+  resolveTaskSubmitDependencies
+} from "./task-action-dependencies.js";
 
 const {
   taskTimeMapOptions,
@@ -122,71 +141,115 @@ export { openRepeatCompleteModal, closeRepeatCompleteModal } from "./repeat-comp
 export { renderTimeMapsAndTasks } from "./task-view-refresh.js";
 import { refreshOpenRepeatCompleteModal } from "./repeat-complete.js";
 
-export async function handleRepeatOccurrenceComplete(taskId, occurrenceIso) {
-  await handleRepeatOccurrenceCompleteAction({
+export async function handleRepeatOccurrenceComplete(taskId, occurrenceIso, options = {}) {
+  const deps = resolveRepeatOccurrenceDependencies(options, {
+    handleCompleteActionFn: handleRepeatOccurrenceCompleteAction,
+    handleRemoveActionFn: handleRepeatOccurrenceRemoveAction,
+    tasksCache: state.tasksCache,
+    saveTaskFn: saveTask,
+    loadTasksFn: loadTasks,
+    closeRepeatCompleteModalFn: closeRepeatCompleteModal,
+    showUndoBannerFn: showUndoBanner
+  });
+  await deps.handleCompleteActionFn({
     taskId,
     occurrenceIso,
-    tasksCache: state.tasksCache,
-    saveTask,
-    loadTasks,
-    closeRepeatCompleteModal,
-    showUndoBanner
+    tasksCache: deps.tasksCache,
+    saveTask: deps.saveTaskFn,
+    loadTasks: deps.loadTasksFn,
+    closeRepeatCompleteModal: deps.closeRepeatCompleteModalFn,
+    showUndoBanner: deps.showUndoBannerFn
   });
 }
 
-export async function handleRepeatOccurrenceRemove(taskId, occurrenceIso) {
-  await handleRepeatOccurrenceRemoveAction({
+export async function handleRepeatOccurrenceRemove(taskId, occurrenceIso, options = {}) {
+  const deps = resolveRepeatOccurrenceDependencies(options, {
+    handleCompleteActionFn: handleRepeatOccurrenceCompleteAction,
+    handleRemoveActionFn: handleRepeatOccurrenceRemoveAction,
+    tasksCache: state.tasksCache,
+    saveTaskFn: saveTask,
+    loadTasksFn: loadTasks,
+    closeRepeatCompleteModalFn: closeRepeatCompleteModal,
+    showUndoBannerFn: showUndoBanner
+  });
+  await deps.handleRemoveActionFn({
     taskId,
     occurrenceIso,
-    tasksCache: state.tasksCache,
-    saveTask,
-    loadTasks,
-    showUndoBanner
+    tasksCache: deps.tasksCache,
+    saveTask: deps.saveTaskFn,
+    loadTasks: deps.loadTasksFn,
+    showUndoBanner: deps.showUndoBannerFn
   });
 }
 
 export async function loadTasks(options = {}) {
+  const deps = resolveLoadTasksDependencies(options, {
+    getAllTasksFn: getAllTasks,
+    getAllTimeMapsFn: getAllTimeMaps,
+    ensureTaskIdsFn: ensureTaskIds,
+    migrateSectionsAndTasksFn: migrateSectionsAndTasks,
+    ensureDefaultSectionsPresentFn: ensureDefaultSectionsPresent,
+    renderSectionsFn: renderSections,
+    renderFavoriteShortcutsFn: renderFavoriteShortcuts,
+    renderTaskSectionOptionsFn: renderTaskSectionOptions,
+    renderTaskTimeMapOptionsFn: renderTaskTimeMapOptions,
+    renderTimeMapsFn: renderTimeMaps,
+    buildTimeMapsWithUsageCountsFn: buildTimeMapsWithUsageCounts,
+    renderTimeMapsAndTasksFn: renderTimeMapsAndTasks,
+    refreshOpenRepeatCompleteModalFn: refreshOpenRepeatCompleteModal
+  });
   const shouldReloadTimeMaps =
     Boolean(options.reloadTimeMaps) || !(state.tasksTimeMapsCache || []).length;
   const [tasksRaw, timeMapsRaw] = await Promise.all([
-    getAllTasks(),
-    shouldReloadTimeMaps ? getAllTimeMaps() : Promise.resolve(state.tasksTimeMapsCache)
+    deps.getAllTasksFn(),
+    shouldReloadTimeMaps
+      ? deps.getAllTimeMapsFn()
+      : Promise.resolve(state.tasksTimeMapsCache)
   ]);
-  const tasksWithIds = await ensureTaskIds(tasksRaw);
-  const { tasks, settings: normalizedSettings } = await migrateSectionsAndTasks(
+  const tasksWithIds = await deps.ensureTaskIdsFn(tasksRaw);
+  const { tasks, settings: normalizedSettings } = await deps.migrateSectionsAndTasksFn(
     tasksWithIds,
     state.settingsCache
   );
   state.settingsCache = { ...state.settingsCache, ...normalizedSettings };
-  await ensureDefaultSectionsPresent();
-  renderSections();
+  await deps.ensureDefaultSectionsPresentFn();
+  deps.renderSectionsFn();
   const timeMaps = timeMapsRaw.map(normalizeTimeMap);
   state.tasksTimeMapsCache = timeMaps;
   state.tasksCache = tasks;
-  renderFavoriteShortcuts();
-  renderTaskSectionOptions();
-  renderTaskTimeMapOptions(timeMaps);
+  deps.renderFavoriteShortcutsFn();
+  deps.renderTaskSectionOptionsFn();
+  deps.renderTaskTimeMapOptionsFn(timeMaps);
   if (options.renderTimeMapList) {
-    renderTimeMaps(buildTimeMapsWithUsageCounts(tasks, timeMaps));
+    deps.renderTimeMapsFn(deps.buildTimeMapsWithUsageCountsFn(tasks, timeMaps));
   }
-  renderTimeMapsAndTasks(timeMaps);
-  refreshOpenRepeatCompleteModal();
+  deps.renderTimeMapsAndTasksFn(timeMaps);
+  deps.refreshOpenRepeatCompleteModalFn();
   return tasks;
 }
 
-export async function duplicateTaskWithChildren(taskId) {
-  await saveDuplicatedTaskTree(taskId, state.tasksCache, {
-    saveTask,
-    loadTasks,
-    maybeAutoSortSubsectionOnAdd
+export async function duplicateTaskWithChildren(taskId, options = {}) {
+  await (options.saveDuplicatedTaskTreeFn || saveDuplicatedTaskTree)(taskId, state.tasksCache, {
+    saveTask: options.saveTaskFn || saveTask,
+    loadTasks: options.loadTasksFn || loadTasks,
+    maybeAutoSortSubsectionOnAdd:
+      options.maybeAutoSortSubsectionOnAddFn || maybeAutoSortSubsectionOnAdd
   });
 }
 
-export async function applyTaskTemplateToSubsection(templateId, sectionId = "", subsectionId = "") {
+export async function applyTaskTemplateToSubsection(
+  templateId,
+  sectionId = "",
+  subsectionId = "",
+  options = {}
+) {
   if (!templateId) {return false;}
   const template = state.taskTemplatesCache.find((entry) => entry.id === templateId);
   if (!template) {return false;}
-  const newTasks = buildTasksFromTemplate(
+  const buildTasksFromTemplateFn = options.buildTasksFromTemplateFn || buildTasksFromTemplate;
+  const saveTaskFn = options.saveTaskFn || saveTask;
+  const loadTasksFn = options.loadTasksFn || loadTasks;
+  const newTasks = buildTasksFromTemplateFn(
     template,
     sectionId,
     subsectionId,
@@ -195,8 +258,8 @@ export async function applyTaskTemplateToSubsection(templateId, sectionId = "", 
     { includeParent: false }
   );
   if (!newTasks.length) {return false;}
-  await Promise.all(newTasks.map((task) => saveTask(task)));
-  await loadTasks();
+  await Promise.all(newTasks.map((task) => saveTaskFn(task)));
+  await loadTasksFn();
   return true;
 }
 
@@ -222,125 +285,14 @@ function getTaskFormValues() {
 }
 
 export { validateTaskForm };
-function validateTemplateForm(values) {
-  if (!values.title || !values.durationMin) {
-    return "Title and duration are required.";
-  }
-  if (values.durationMin < TASK_DURATION_STEP_MIN || values.durationMin % TASK_DURATION_STEP_MIN !== 0) {
-    return `Duration must be at least ${TASK_DURATION_STEP_MIN} minutes and in ${TASK_DURATION_STEP_MIN} minute steps.`;
-  }
-  if (!hasValidTimeMapSelection(values.timeMapIds)) {
-    return "Select at least one TimeMap.";
-  }
-  if (isStartAfterDeadline(values.startFrom, values.deadline)) {
-    return "Start from cannot be after deadline.";
-  }
-  return "";
-}
-function resolveTaskOrder(existingTask, parentTask, section, subsection) {
-  const targetKey = getContainerKey(section, subsection);
-  const isEditingInPlace =
-    existingTask && getContainerKey(existingTask.section, existingTask.subsection) === targetKey;
-  const canUseParentOrdering =
-    parentTask && getContainerKey(parentTask.section, parentTask.subsection) === targetKey;
-  if (isEditingInPlace) {
-    return existingTask.order;
-  }
-  if (canUseParentOrdering) {
-    return getNextSubtaskOrder(parentTask, section, subsection, state.tasksCache);
-  }
-  return getNextOrder(section, subsection, state.tasksCache);
-}
-function resolveTaskRepeatSelection() {
-  return taskRepeatSelect.value === "custom"
-    ? repeatStore.lastRepeatSelection
-    : { ...DEFAULT_TASK_REPEAT };
-}
-function resolveTaskSubtaskScheduleMode(existingTask, isParentTask) {
-  const isSelectorVisible = taskSubtaskScheduleWrap
-    ? !taskSubtaskScheduleWrap.classList.contains("hidden")
-    : false;
-  return resolveSavedSubtaskScheduleMode({
-    selectedMode: taskSubtaskScheduleSelect?.value,
-    existingMode: existingTask?.subtaskScheduleMode,
-    isSelectorVisible: isParentTask || isSelectorVisible
-  });
-}
-
-function resolveTaskParentId(values, parentTask) {
-  return parentTask?.id || values.parentId || null;
-}
-
-function resolveTaskReminders(reminders, existingTask) {
-  if (Array.isArray(reminders)) {return reminders;}
-  return existingTask?.reminders || [];
-}
-
-function resolveTaskCompletionState(existingTask) {
-  return {
-    completed: existingTask?.completed || false,
-    completedAt: existingTask?.completedAt || null,
-    completedOccurrences: existingTask?.completedOccurrences || []
-  };
-}
-
-function buildTaskPayload(values, existingTask, parentTask, isParentTask, order, reminders) {
-  const repeat = resolveTaskRepeatSelection();
-  const streakEnabled = Boolean(values.streakEnabled && repeat?.type !== TASK_REPEAT_NONE);
-  const subtaskScheduleMode = resolveTaskSubtaskScheduleMode(existingTask, isParentTask);
-  const deadline = parseLocalDateInput(values.deadline);
-  const startFrom = parseLocalDateInput(values.startFrom);
-  const completionState = resolveTaskCompletionState(existingTask);
-  const repeatAnchor = resolveRepeatAnchor({
-    repeat,
-    startFrom,
-    deadline,
-    existingAnchor: existingTask?.repeatAnchor
-  });
-  return {
-    id: values.id,
-    title: values.title,
-    durationMin: values.durationMin,
-    minBlockMin: values.minBlockMin,
-    priority: values.priority,
-    deadline,
-    startFrom,
-    subtaskParentId: resolveTaskParentId(values, parentTask),
-    link: values.link || "",
-    notes: values.notes || "",
-    timeMapIds: values.timeMapIds,
-    section: values.section,
-    subsection: values.subsection,
-    order,
-    subtaskScheduleMode,
-    repeat,
-    streakEnabled,
-    reminders: resolveTaskReminders(reminders, existingTask),
-    ...completionState,
-    repeatAnchor,
-    scheduleStatus: TASK_STATUS_UNSCHEDULED,
-    scheduledStart: null,
-    scheduledEnd: null
-  };
-}
 
 async function updateParentTaskDescendants(taskId, updatedTask) {
-  const descendants = getTaskAndDescendants(taskId, state.tasksCache).slice(1);
-  if (!descendants.length) {return;}
-  const inherited = getInheritedSubtaskFields(updatedTask);
-  await Promise.all(
-    descendants.map((task) =>
-      saveTask({
-        ...task,
-        ...inherited,
-        scheduleStatus: TASK_STATUS_UNSCHEDULED,
-        scheduledStart: null,
-        scheduledEnd: null,
-        scheduledTimeMapId: null,
-        scheduledInstances: []
-      })
-    )
-  );
+  const updates = buildDescendantTaskUpdates(taskId, updatedTask, state.tasksCache, {
+    getTaskAndDescendants,
+    getInheritedSubtaskFields
+  });
+  if (!updates.length) {return;}
+  await Promise.all(updates.map((task) => saveTask(task)));
 }
 
 export { updateParentTaskDescendants };
@@ -387,17 +339,14 @@ async function handleTemplateSubtaskSubmit(
   resetTaskFormMode();
 }
 
-function getTaskFormContext(values) {
-  const parentTask = values.parentId ? state.tasksCache.find((t) => t.id === values.parentId) : null;
-  const existingTask = state.tasksCache.find((t) => t.id === values.id);
-  const isParentTask = state.tasksCache.some((t) => t.subtaskParentId === values.id);
-  return { parentTask, existingTask, isParentTask };
-}
-
 async function maybeHandleTemplateSubmit(values) {
   const modeType = state.taskFormMode?.type;
   if (modeType === "template-parent") {
-    const error = validateTemplateForm(values);
+    const error = validateTemplateForm(values, {
+      taskDurationStepMin: TASK_DURATION_STEP_MIN,
+      hasValidTimeMapSelection,
+      isStartAfterDeadline
+    });
     if (error) {
       alert(error);
       return true;
@@ -406,7 +355,11 @@ async function maybeHandleTemplateSubmit(values) {
     return true;
   }
   if (modeType === "template-subtask") {
-    const error = validateTemplateForm(values);
+    const error = validateTemplateForm(values, {
+      taskDurationStepMin: TASK_DURATION_STEP_MIN,
+      hasValidTimeMapSelection,
+      isStartAfterDeadline
+    });
     if (error) {
       alert(error);
       return true;
@@ -445,71 +398,97 @@ async function applyTaskAiSuggestions(updatedTask) {
   await Promise.all(tasks.map((task) => saveTask(task)));
 }
 
-function applyParsedTitleUpdates(values, parsed) {
-  const next = { ...values };
-  if (parsed.title !== next.title) {
-    next.title = parsed.title;
-  }
-  if (parsed.deadline) {
-    next.deadline = formatLocalDateInputValue(new Date(parsed.deadline));
-  }
-  if (parsed.startFrom) {
-    next.startFrom = formatLocalDateInputValue(new Date(parsed.startFrom));
-  }
-  if (parsed.repeat) {
-    setRepeatFromSelection(parsed.repeat, "task");
-    syncRepeatSelectLabel();
-  }
-  return next;
-}
-
 function resolveSubsectionTemplateReminderDays(sectionId, subsectionId) {
-  if (!sectionId || !subsectionId) {return [];}
-  const template = getSubsectionTemplate(sectionId, subsectionId);
-  return Array.isArray(template?.reminderDays) ? template.reminderDays : [];
+  return resolveSubsectionTemplateReminderDaysState(
+    sectionId,
+    subsectionId,
+    getSubsectionTemplate
+  );
 }
 
-function resolveParsedReminders(existingTask, parsed, values) {
-  const reminderDays = parsed.reminderDays || [];
-  if (!existingTask) {
-    const subsectionReminderDays = resolveSubsectionTemplateReminderDays(
-      values.section,
-      values.subsection
-    );
-    const defaults = mergeReminderEntries([], subsectionReminderDays, new Date(), {
-      cadence: REMINDER_CADENCE_REPEAT,
-      repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
-    }).reminders;
-    if (!reminderDays.length) {
-      return defaults;
-    }
-    return mergeReminderEntries(defaults, reminderDays).reminders;
-  }
-  if (!reminderDays.length) {
-    return existingTask?.reminders || [];
-  }
-  return mergeReminderEntries(existingTask?.reminders || [], reminderDays).reminders;
+function getDefaultTaskSubmitDependencies(options = {}) {
+  return {
+    getTaskFormValuesFn: getTaskFormValues,
+    parseTitleLiteralListFn: parseTitleLiteralList,
+    pruneTitleLiteralListFn: pruneTitleLiteralList,
+    parseTitleDatesFn: parseTitleDates,
+    setRepeatFromSelectionFn: setRepeatFromSelection,
+    syncRepeatSelectLabelFn: syncRepeatSelectLabel,
+    getTaskFormContextFn: (values) => getTaskFormContext(values, state.tasksCache),
+    resolveParsedRemindersFn: (existingTask, parsed, values) =>
+      resolveParsedTaskReminders(existingTask, parsed, values, {
+        now: options.now || new Date(),
+        mergeReminderEntries,
+        getSubsectionTemplateReminderDays: resolveSubsectionTemplateReminderDays
+      }),
+    validateTaskFormFn: validateTaskForm,
+    resolveTaskOrderFn: (existingTask, parentTask, section, subsection) =>
+      resolveTaskOrder(existingTask, parentTask, section, subsection, {
+        getContainerKey,
+        getNextSubtaskOrder,
+        getNextOrder,
+        tasksCache: state.tasksCache
+      }),
+    buildTaskPayloadFn: (values, existingTask, parentTask, isParentTask, order, reminders) =>
+      buildTaskActionPayload({
+        values,
+        existingTask,
+        parentTask,
+        order,
+        reminders,
+        repeatSelection: resolveTaskRepeatSelection(
+          taskRepeatSelect.value,
+          repeatStore.lastRepeatSelection,
+          DEFAULT_TASK_REPEAT
+        ),
+        subtaskScheduleMode: resolveTaskSubtaskScheduleMode(existingTask, isParentTask, {
+          taskSubtaskScheduleWrap,
+          taskSubtaskScheduleValue: taskSubtaskScheduleSelect?.value,
+          resolveSavedSubtaskScheduleMode
+        }),
+        parseLocalDateInput,
+        resolveRepeatAnchor
+      }),
+    saveTaskFn: saveTask,
+    applySelectedTemplateSubtasksFn: applySelectedTemplateSubtasks,
+    applyTaskAiSuggestionsFn: applyTaskAiSuggestions,
+    updateParentTaskDescendantsFn: updateParentTaskDescendants,
+    resetTaskFormFn: resetTaskForm,
+    maybeAutoSortSubsectionOnAddFn: maybeAutoSortSubsectionOnAdd,
+    loadTasksFn: loadTasks,
+    requestCreateTaskOverlayCloseFn: requestCreateTaskOverlayClose,
+    alertFn: alert
+  };
 }
 
-export async function handleTaskSubmit(event) {
+export async function handleTaskSubmit(event, options = {}) {
   event.preventDefault();
-  let values = getTaskFormValues();
+  const deps = resolveTaskSubmitDependencies(options, getDefaultTaskSubmitDependencies(options));
+  let values = deps.getTaskFormValuesFn();
   const selectedTemplateId = values.templateId;
-  if (await maybeHandleTemplateSubmit(values)) {return;}
-  const storedLiterals = parseTitleLiteralList(domRefs.taskTitleInput?.dataset?.titleLiterals);
-  const literals = pruneTitleLiteralList(values.title, storedLiterals);
-  const parsed = parseTitleDates(values.title, { literals });
-  values = applyParsedTitleUpdates(values, parsed);
-  const { parentTask, existingTask, isParentTask } = getTaskFormContext(values);
-  const reminders = resolveParsedReminders(existingTask, parsed, values);
+  if (await maybeHandleTemplateSubmit(values)) {return undefined;}
+  const parsedTaskValues = resolveParsedTaskSubmitValues(values, {
+    taskTitleDatasetLiterals: domRefs.taskTitleInput?.dataset?.titleLiterals,
+    parseTitleLiteralListFn: deps.parseTitleLiteralListFn,
+    pruneTitleLiteralListFn: deps.pruneTitleLiteralListFn,
+    parseTitleDatesFn: deps.parseTitleDatesFn,
+    buildParsedTaskFormValuesFn: buildParsedTaskFormValues,
+    formatLocalDateInputValue,
+    setRepeatFromSelectionFn: deps.setRepeatFromSelectionFn,
+    syncRepeatSelectLabelFn: deps.syncRepeatSelectLabelFn
+  });
+  values = parsedTaskValues.values;
+  const parsed = parsedTaskValues.parsed;
+  const { parentTask, existingTask, isParentTask } = deps.getTaskFormContextFn(values);
+  const reminders = deps.resolveParsedRemindersFn(existingTask, parsed, values);
   const isNewTask = !existingTask;
-  const error = validateTaskForm(values);
+  const error = deps.validateTaskFormFn(values);
   if (error) {
-    alert(error);
-    return;
+    deps.alertFn(error);
+    return undefined;
   }
-  const order = resolveTaskOrder(existingTask, parentTask, values.section, values.subsection);
-  const updatedTask = buildTaskPayload(
+  const order = deps.resolveTaskOrderFn(existingTask, parentTask, values.section, values.subsection);
+  const updatedTask = deps.buildTaskPayloadFn(
     values,
     existingTask,
     parentTask,
@@ -517,23 +496,26 @@ export async function handleTaskSubmit(event) {
     order,
     reminders
   );
-  await saveTask(updatedTask);
-  await applySelectedTemplateSubtasks(selectedTemplateId, updatedTask);
-  await applyTaskAiSuggestions(updatedTask);
+  await deps.saveTaskFn(updatedTask);
+  await deps.applySelectedTemplateSubtasksFn(selectedTemplateId, updatedTask);
+  await deps.applyTaskAiSuggestionsFn(updatedTask);
   if (isParentTask && existingTask) {
-    await updateParentTaskDescendants(values.id, updatedTask);
+    await deps.updateParentTaskDescendantsFn(values.id, updatedTask);
   }
-  resetTaskForm(true);
+  deps.resetTaskFormFn(true);
   if (isNewTask) {
-    await maybeAutoSortSubsectionOnAdd(updatedTask.section, updatedTask.subsection);
+    await deps.maybeAutoSortSubsectionOnAddFn(updatedTask.section, updatedTask.subsection);
   }
-  await loadTasks();
-  requestCreateTaskOverlayClose();
+  await deps.loadTasksFn();
+  deps.requestCreateTaskOverlayCloseFn();
+  return updatedTask;
 }
 
-export async function updateScheduleSummary(tasks = state.tasksCache) {
+export async function updateScheduleSummary(tasks = state.tasksCache, options = {}) {
+  const scheduleSummaryEl = options.scheduleSummary || scheduleSummary;
+  if (!scheduleSummaryEl) {return;}
   const { scheduled, unscheduled, ignored, lastRun } = getScheduleSummaryCounts(tasks);
-  scheduleSummary.innerHTML = `
+  scheduleSummaryEl.innerHTML = `
     <div class="flex flex-wrap gap-2 text-sm">
       <span class="rounded-lg bg-lime-400/10 px-3 py-1 text-lime-300">Scheduled: ${scheduled}</span>
       <span class="rounded-lg bg-amber-400/10 px-3 py-1 text-amber-300">Unscheduled: ${unscheduled}</span>
@@ -543,53 +525,52 @@ export async function updateScheduleSummary(tasks = state.tasksCache) {
   `;
 }
 
-function buildRescheduleStatusMessage(response = {}) {
-  const blockInfo =
-    typeof response.placements === "number" ? ` (${response.placements} blocks)` : "";
-  const fallbackTaskCount = Number(response.fallbackTaskCount) || 0;
-  const fallbackInfo = fallbackTaskCount
-    ? ` Fallback TimeMap windows used for ${fallbackTaskCount} task${
-      fallbackTaskCount === 1 ? "" : "s"
-    }.`
-    : "";
-  return `Scheduled ${response.scheduled}${blockInfo}, unscheduled ${response.unscheduled}, ignored ${response.ignored}.${fallbackInfo}`;
+function requestReschedule() {
+  return new Promise((resolve, reject) => chrome.runtime.sendMessage({ type: "reschedule" }, (resp) => {
+    if (chrome.runtime.lastError) { reject(new Error(chrome.runtime.lastError.message)); }
+    else { resolve(resp); }
+  }));
 }
 
-export async function handleReschedule() {
-  setRescheduleButtonsLoading(rescheduleButtons, true);
-  if (scheduleStatus) {
-    scheduleStatus.textContent = "Scheduling...";
+export async function handleReschedule(options = {}) {
+  const deps = resolveRescheduleDependencies(options, {
+    rescheduleButtons,
+    scheduleStatus,
+    setRescheduleButtonsLoadingFn: setRescheduleButtonsLoading,
+    requestRescheduleFn: requestReschedule,
+    buildRescheduleStatusMessageFn: buildRescheduleStatusMessage,
+    maybeShowRescheduleFallbackNotificationFn: maybeShowRescheduleFallbackNotification,
+    loadTasksFn: loadTasks,
+    updateScheduleSummaryFn: updateScheduleSummary,
+    pendingSettingsSave: state.pendingSettingsSave,
+    warnFn: console.warn
+  });
+  deps.setRescheduleButtonsLoadingFn(deps.rescheduleButtons, true);
+  if (deps.scheduleStatus) {
+    deps.scheduleStatus.textContent = "Scheduling...";
   }
   try {
-    if (state.pendingSettingsSave) {
-      await state.pendingSettingsSave.catch((error) => {
-        console.warn("Failed to save settings before scheduling.", error);
+    if (deps.pendingSettingsSave) {
+      await deps.pendingSettingsSave.catch((error) => {
+        deps.warnFn("Failed to save settings before scheduling.", error);
       });
     }
-    const response = await new Promise((resolve, reject) => {
-      chrome.runtime.sendMessage({ type: "reschedule" }, (resp) => {
-        if (chrome.runtime.lastError) {
-          reject(new Error(chrome.runtime.lastError.message));
-        } else {
-          resolve(resp);
-        }
-      });
-    });
+    const response = await deps.requestRescheduleFn();
     if (!response?.ok) {
       throw new Error(response?.error || "Scheduling failed");
     }
-    if (scheduleStatus) {
-      scheduleStatus.textContent = buildRescheduleStatusMessage(response);
+    if (deps.scheduleStatus) {
+      deps.scheduleStatus.textContent = deps.buildRescheduleStatusMessageFn(response);
     }
-    maybeShowRescheduleFallbackNotification(response);
+    deps.maybeShowRescheduleFallbackNotificationFn(response);
   } catch (error) {
-    if (scheduleStatus) {
-      scheduleStatus.textContent = `Error: ${error.message}`;
+    if (deps.scheduleStatus) {
+      deps.scheduleStatus.textContent = `Error: ${error.message}`;
     }
   } finally {
-    setRescheduleButtonsLoading(rescheduleButtons, false);
-    const tasks = await loadTasks();
-    await updateScheduleSummary(tasks);
+    deps.setRescheduleButtonsLoadingFn(deps.rescheduleButtons, false);
+    const tasks = await deps.loadTasksFn();
+    await deps.updateScheduleSummaryFn(tasks);
   }
 }
 
@@ -606,6 +587,10 @@ function initTasksUpdatedListener() {
     window.removeEventListener("skedpal:tasks-updated", handleTasksUpdated);
     cancelQueuedTasksUpdatedRefresh();
   };
+}
+
+export function initTasksUpdatedListenerForTest() {
+  initTasksUpdatedListener();
 }
 
 export function cleanupTasksUpdatedListener() {

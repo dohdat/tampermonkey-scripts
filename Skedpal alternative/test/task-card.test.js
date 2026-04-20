@@ -797,6 +797,7 @@ describe("task card", () => {
     assert.ok(editBtn);
     assert.ok(clearBtn);
     assert.strictEqual(notes.innerHTML, "<p>First line<br>Second line</p>");
+    assert.ok(notes.className.includes("task-notes-rich--expanded"));
     assert.strictEqual(copyBtn.attributes["aria-label"], "Copy notes");
     assert.strictEqual(editBtn.attributes["aria-label"], "Edit notes");
     assert.strictEqual(clearBtn.attributes["aria-label"], "Delete notes");

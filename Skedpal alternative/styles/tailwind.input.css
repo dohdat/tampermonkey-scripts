@@ -298,6 +298,7 @@ body.modal-open{overflow:hidden}
 .task-notes-editor-wrap .__editor code,.task-notes-rich code{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace}
 .task-notes-rich p{margin:0 0 .5rem}
 .task-notes-rich p:last-child{margin-bottom:0}
+.task-notes-rich--expanded{max-height:18rem;overflow:auto;padding-right:.25rem;overscroll-behavior:contain}
 .task-notes-rich strong{font-weight:600}
 .task-notes-rich em{font-style:italic}
 .task-notes-rich u{text-decoration:underline}

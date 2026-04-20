@@ -109,7 +109,7 @@ function resetTaskNotesButtonLabel(button, label) {
 
 function buildTaskNotesBody(notesHtml) {
   const body = document.createElement("div");
-  body.className = "task-notes-rich break-words text-sm leading-5 text-slate-200";
+  body.className = "task-notes-rich task-notes-rich--expanded break-words text-sm leading-5 text-slate-200";
   body.setAttribute("data-test-skedpal", "task-notes");
   body.innerHTML = notesHtml;
   return body;

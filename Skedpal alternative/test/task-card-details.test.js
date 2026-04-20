@@ -196,5 +196,7 @@ describe("task card details", () => {
     assert.strictEqual(editBtn.attributes["data-test-skedpal"], "task-notes-edit");
     assert.strictEqual(clearBtn.attributes["data-test-skedpal"], "task-notes-clear");
     assert.strictEqual(copyBtn.listeners, undefined);
+    const body = item.children[1];
+    assert.ok(body.className.includes("task-notes-rich--expanded"));
   });
 });

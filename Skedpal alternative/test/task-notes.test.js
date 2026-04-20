@@ -979,6 +979,206 @@ describe("task notes", () => {
     assert.strictEqual(toolbar.classList.contains("__toolbar--link-editor-open"), false);
   });
 
+  it("keeps the original highlighted text when editor focus collapses the live selection during link apply", () => {
+    const originalGetSelection = global.window.getSelection;
+    const originalFocus = taskNotesEditor.focus;
+    const paragraph = createMockElement({ tagName: "p" });
+    const selectedTextNode = createTextNode("Testing note");
+    const insertedNodes = [];
+    paragraph.parentNode = taskNotesEditor;
+    paragraph.children = [];
+    selectedTextNode.parentNode = paragraph;
+    taskNotesEditor.children = [paragraph];
+    const expandedRange = {
+      collapsed: false,
+      startContainer: selectedTextNode,
+      cloneRange() {
+        return this;
+      },
+      extractContents() {
+        return {
+          childNodes: [selectedTextNode],
+          textContent: "Testing note"
+        };
+      },
+      insertNode(node) {
+        insertedNodes.push(node);
+      }
+    };
+    const collapsedRange = {
+      collapsed: true,
+      startContainer: taskNotesEditor
+    };
+    const selection = {
+      anchorNode: selectedTextNode,
+      rangeCount: 1,
+      isCollapsed: false,
+      toString() {
+        return selection.isCollapsed ? "" : "Testing note";
+      },
+      getRangeAt() {
+        return selection.isCollapsed ? collapsedRange : expandedRange;
+      }
+    };
+    global.window.getSelection = () => selection;
+    taskNotesEditor.focus = () => {
+      taskNotesEditor._focused = true;
+      selection.anchorNode = taskNotesEditor;
+      selection.isCollapsed = true;
+      taskNotesEditor.dispatchEvent({ type: "focus" });
+    };
+
+    try {
+      initTaskNotesEditor();
+      toolbar.dispatchEvent({ type: "click", target: linkButton });
+
+      const linkInput = findMockElementByTestId(toolbar, "task-notes-link-input");
+      const applyButton = findMockElementByTestId(toolbar, "task-notes-link-apply");
+      linkInput.value = "google.com";
+      toolbar.dispatchEvent({ type: "click", target: applyButton });
+
+      assert.deepStrictEqual(execCommandCalls, []);
+      assert.strictEqual(insertedNodes.length, 1);
+      assert.strictEqual(insertedNodes[0].getAttribute("href"), "https://google.com");
+      assert.strictEqual(insertedNodes[0].children[0], selectedTextNode);
+    } finally {
+      global.window.getSelection = originalGetSelection;
+      taskNotesEditor.focus = originalFocus;
+    }
+  });
+
+  it("restores the saved selection after refocusing before applying a link", () => {
+    const callbackOrder = [];
+
+    executeTaskNotesToolbarCommandById("link", {
+      focusEditor: () => callbackOrder.push("focus"),
+      restoreSelection: () => callbackOrder.push("restore"),
+      getSelection: () => ({ anchorNode: null }),
+      linkHref: "google.com"
+    });
+
+    assert.deepStrictEqual(callbackOrder, ["focus", "restore"]);
+    assert.deepStrictEqual(execCommandCalls, [["createLink", false, "https://google.com"]]);
+  });
+
+  it("wraps the saved highlighted text in a link even when the live selection is collapsed", () => {
+    const originalCreateRange = global.document.createRange;
+    const selectedTextNode = createTextNode("Testing link");
+    const extractedFragment = {
+      childNodes: [selectedTextNode],
+      textContent: "Testing link"
+    };
+    const insertedNodes = [];
+    const selectionOperations = [];
+    const savedRange = {
+      collapsed: false,
+      cloneRange() {
+        return this;
+      },
+      extractContents() {
+        return extractedFragment;
+      },
+      insertNode(node) {
+        insertedNodes.push(node);
+      }
+    };
+    global.document.createRange = () => ({
+      selectNodeContents(node) {
+        selectionOperations.push(["selectNodeContents", node]);
+      }
+    });
+
+    try {
+      executeTaskNotesToolbarCommandById("link", {
+        getSelection: () => ({
+        anchorNode: taskNotesEditor,
+        rangeCount: 1,
+        isCollapsed: true,
+        removeAllRanges() {
+          selectionOperations.push(["removeAllRanges"]);
+        },
+        addRange(range) {
+          selectionOperations.push(["addRange", range]);
+        },
+        getRangeAt() {
+          return {
+            collapsed: true,
+            startContainer: taskNotesEditor
+          };
+        }
+        }),
+        getSavedSelectionRange: () => savedRange,
+        linkHref: "google.com"
+      });
+
+      assert.deepStrictEqual(execCommandCalls, []);
+      assert.strictEqual(insertedNodes.length, 1);
+      assert.strictEqual(insertedNodes[0].tagName, "A");
+      assert.strictEqual(insertedNodes[0].getAttribute("href"), "https://google.com");
+      assert.strictEqual(insertedNodes[0].children[0], selectedTextNode);
+      assert.strictEqual(selectionOperations[0][0], "selectNodeContents");
+      assert.deepStrictEqual(selectionOperations.slice(1).map(([name]) => name), ["removeAllRanges", "addRange"]);
+    } finally {
+      global.document.createRange = originalCreateRange;
+    }
+  });
+
+  it("still wraps a saved link range when browser selection update helpers are unavailable", () => {
+    const selectedTextNode = createTextNode("Testing link");
+    const insertedNodes = [];
+    const savedRange = {
+      collapsed: false,
+      extractContents() {
+        return {
+          childNodes: [selectedTextNode],
+          textContent: "Testing link"
+        };
+      },
+      insertNode(node) {
+        insertedNodes.push(node);
+      }
+    };
+
+    executeTaskNotesToolbarCommandById("link", {
+      getSelection: () => ({
+        anchorNode: taskNotesEditor,
+        rangeCount: 0
+      }),
+      getSavedSelectionRange: () => savedRange,
+      linkHref: "google.com"
+    });
+
+    assert.deepStrictEqual(execCommandCalls, []);
+    assert.strictEqual(insertedNodes.length, 1);
+    assert.strictEqual(insertedNodes[0].getAttribute("href"), "https://google.com");
+  });
+
+  it("falls back to createLink when inserting the saved link range throws", () => {
+    const savedRange = {
+      collapsed: false,
+      extractContents() {
+        return {
+          childNodes: [createTextNode("Testing link")],
+          textContent: "Testing link"
+        };
+      },
+      insertNode() {
+        throw new Error("insert failed");
+      }
+    };
+
+    executeTaskNotesToolbarCommandById("link", {
+      getSelection: () => ({
+        anchorNode: taskNotesEditor,
+        rangeCount: 0
+      }),
+      getSavedSelectionRange: () => savedRange,
+      linkHref: "google.com"
+    });
+
+    assert.deepStrictEqual(execCommandCalls, [["createLink", false, "https://google.com"]]);
+  });
+
   it("updates the current selection link without recreating it", () => {
     const anchor = createMockElement({ tagName: "a" });
     const textNode = createTextNode("Existing link");
@@ -1004,6 +1204,16 @@ describe("task notes", () => {
     });
 
     assert.deepStrictEqual(execCommandCalls, [["unlink", false, null]]);
+  });
+
+  it("does nothing when the inline link editor is submitted blank without an existing link", () => {
+    const result = executeTaskNotesToolbarCommandById("link", {
+      getSelection: () => ({ anchorNode: taskNotesEditor }),
+      linkHref: "   "
+    });
+
+    assert.strictEqual(result, false);
+    assert.deepStrictEqual(execCommandCalls, []);
   });
 
   it("closes the inline link editor on escape without mutating notes", () => {

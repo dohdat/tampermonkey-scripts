@@ -294,17 +294,25 @@ function saveTaskNotesSelection(taskNotesEditor) {
   taskNotesEditorSelection = typeof range.cloneRange === "function" ? range.cloneRange() : range;
 }
 
-function restoreTaskNotesSelection(taskNotesEditor) {
-  if (!taskNotesEditorSelection) {return false;}
+function restoreTaskNotesSelection(taskNotesEditor, selectionRange = undefined) {
+  const rangeToRestore = selectionRange === undefined ? taskNotesEditorSelection : selectionRange;
+  if (!rangeToRestore) {return false;}
   const selection = getTaskNotesSelection();
   if (!selection?.removeAllRanges || !selection?.addRange) {return false;}
   taskNotesEditor.focus?.();
   selection.removeAllRanges();
-  const range = typeof taskNotesEditorSelection.cloneRange === "function"
-    ? taskNotesEditorSelection.cloneRange()
-    : taskNotesEditorSelection;
+  const range = typeof rangeToRestore.cloneRange === "function"
+    ? rangeToRestore.cloneRange()
+    : rangeToRestore;
   selection.addRange(range);
   return true;
+}
+
+function getSavedTaskNotesSelectionRange() {
+  if (!taskNotesEditorSelection) {return null;}
+  return typeof taskNotesEditorSelection.cloneRange === "function"
+    ? taskNotesEditorSelection.cloneRange()
+    : taskNotesEditorSelection;
 }
 
 function refocusTaskNotesEditor(taskNotesEditor) {
@@ -469,9 +477,11 @@ function syncTaskNotesInputFromEditor() {
 
 function executeTaskNotesToolbarCommand(taskNotesEditor, commandId, commandValue = "") {
   if (!commandId) {return false;}
+  const savedSelectionRange = getSavedTaskNotesSelectionRange();
   return executeTaskNotesToolbarCommandById(commandId, {
     focusEditor: () => taskNotesEditor?.focus?.(),
     getSelection: getTaskNotesSelection,
+    getSavedSelectionRange: () => savedSelectionRange,
     isCommandActive: (candidateCommandId) =>
       resolveTaskNotesCommandState({
         taskNotesEditor,
@@ -480,7 +490,7 @@ function executeTaskNotesToolbarCommand(taskNotesEditor, commandId, commandValue
         getTaskNotesSelection
       }),
     linkHref: commandValue,
-    restoreSelection: () => restoreTaskNotesSelection(taskNotesEditor)
+    restoreSelection: () => restoreTaskNotesSelection(taskNotesEditor, savedSelectionRange)
   });
 }
 

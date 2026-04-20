@@ -62,7 +62,68 @@ function applyTaskNotesLinkAttributes(anchor, href) {
   return true;
 }
 
-function executeTaskNotesLinkCommand(selection, hrefValue = "") {
+function resolveTaskNotesSelectionRange(selection, savedRange) {
+  if (savedRange && savedRange.collapsed === false) {
+    return typeof savedRange.cloneRange === "function" ? savedRange.cloneRange() : savedRange;
+  }
+  if (!selection?.rangeCount) {return null;}
+  const range = selection.getRangeAt?.(0);
+  if (!range || range.collapsed) {return null;}
+  return range;
+}
+
+function extractTaskNotesRangeContents(range) {
+  if (typeof range?.extractContents !== "function") {return null;}
+  try {
+    return range.extractContents();
+  } catch {
+    return null;
+  }
+}
+
+function insertTaskNotesLinkRange(range, anchor) {
+  if (typeof range?.insertNode !== "function") {return false;}
+  try {
+    range.insertNode(anchor);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function createTaskNotesLinkAnchor(href, fragment) {
+  if (typeof document?.createElement !== "function") {return null;}
+  const anchor = document.createElement("a");
+  applyTaskNotesLinkAttributes(anchor, href);
+  Array.from(fragment.childNodes || []).forEach((child) => anchor.appendChild(child));
+  if (!anchor.childNodes?.length && fragment.textContent) {
+    anchor.textContent = fragment.textContent;
+  }
+  return anchor;
+}
+
+function updateTaskNotesLinkSelection(selection, anchor) {
+  if (!selection?.removeAllRanges || !selection?.addRange || typeof document?.createRange !== "function") {
+    return;
+  }
+  const updatedRange = document.createRange();
+  updatedRange.selectNodeContents(anchor);
+  selection.removeAllRanges();
+  selection.addRange(updatedRange);
+}
+
+function wrapTaskNotesRangeWithLink(selection, range, href) {
+  if (!range || range.collapsed) {return false;}
+  const fragment = extractTaskNotesRangeContents(range);
+  if (!fragment) {return false;}
+  const anchor = createTaskNotesLinkAnchor(href, fragment);
+  if (!anchor) {return false;}
+  if (!insertTaskNotesLinkRange(range, anchor)) {return false;}
+  updateTaskNotesLinkSelection(selection, anchor);
+  return true;
+}
+
+function executeTaskNotesLinkCommand(selection, hrefValue = "", savedRange = null) {
   const existingAnchor = resolveTaskNotesSelectionAnchorElement(selection);
   const href = sanitizeTaskNotesHref(hrefValue);
   if (!href) {
@@ -72,6 +133,10 @@ function executeTaskNotesLinkCommand(selection, hrefValue = "") {
     return false;
   }
   if (existingAnchor && applyTaskNotesLinkAttributes(existingAnchor, href)) {
+    return true;
+  }
+  const selectionRange = resolveTaskNotesSelectionRange(selection, savedRange);
+  if (wrapTaskNotesRangeWithLink(selection, selectionRange, href)) {
     return true;
   }
   return executeTaskNotesDocumentCommand("createLink", href);
@@ -88,13 +153,14 @@ export function executeTaskNotesToolbarCommandById(commandId, options = {}) {
   const normalizedCommandId = String(commandId || "").toLowerCase();
   const {
     getSelection,
+    getSavedSelectionRange,
     isCommandActive,
     linkHref,
     restoreSelection,
     focusEditor
   } = options;
-  restoreSelection?.();
   focusEditor?.();
+  restoreSelection?.();
   if (normalizedCommandId === "heading1") {
     return executeTaskNotesFormatBlockCommand("h1", Boolean(isCommandActive?.("heading1")));
   }
@@ -102,7 +168,7 @@ export function executeTaskNotesToolbarCommandById(commandId, options = {}) {
     return executeTaskNotesFormatBlockCommand("pre", Boolean(isCommandActive?.("codeblock")));
   }
   if (normalizedCommandId === "link") {
-    return executeTaskNotesLinkCommand(getSelection?.(), linkHref);
+    return executeTaskNotesLinkCommand(getSelection?.(), linkHref, getSavedSelectionRange?.());
   }
   return executeTaskNotesDocumentCommand(normalizedCommandId);
 }

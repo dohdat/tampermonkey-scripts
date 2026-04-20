@@ -1,0 +1,22 @@
+import assert from "assert";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { describe, it } from "mocha";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const projectRoot = path.resolve(__dirname, "..");
+
+function readProjectFile(...segments) {
+  return fs.readFileSync(path.join(projectRoot, ...segments), "utf8");
+}
+
+describe("task add row layout", () => {
+  it("matches the task row left gutter", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.ok(
+      css.includes(".task-add-row{padding-left:calc(var(--size-26px) + var(--space-0-15))}")
+    );
+  });
+});

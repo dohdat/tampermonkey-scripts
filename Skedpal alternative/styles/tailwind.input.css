@@ -538,8 +538,9 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-complete-btn:focus-visible .task-complete-btn__icon--hover{opacity:1;transform:scale(1)}
 .task-collapse-btn{border-color:rgba(var(--color-slate-600-rgb),.65);color:var(--color-slate-400);box-shadow:none;opacity:.55}
 .task-collapse-btn:hover{border-color:rgba(var(--color-lime-400-rgb),.6);color:var(--color-lime-300);opacity:.9}
-.task-card-shell{position:relative;overflow:visible;padding-left:calc(var(--size-26px) + var(--space-0-25))}
+.task-card-shell{position:relative;overflow:visible;padding-left:calc(var(--size-26px) + var(--space-0-15))}
 .task-card-surface{margin-left:0}
+.task-add-row{padding-left:calc(var(--size-26px) + var(--space-0-15))}
 .task-drag-handle{position:absolute;left:0;top:15px;z-index:1;flex:0 0 auto;opacity:0;pointer-events:none;transform:translateY(-50%);transition:opacity var(--motion-base) ease,color var(--motion-base) ease,border-color var(--motion-base) ease;background:rgba(var(--color-slate-900-rgb),.78);color:var(--color-slate-500);touch-action:none}
 .task-card-shell:hover .task-drag-handle,.task-card-shell:focus-within .task-drag-handle,.task-drag-handle:hover,.task-drag-handle:focus-visible,.task-card--dragging .task-drag-handle,.sortable-chosen .task-drag-handle,.sortable-drag .task-drag-handle{opacity:.92;pointer-events:auto}
 .task-drag-handle:hover{border-color:rgba(var(--color-lime-400-rgb),.6);color:var(--color-lime-300)}

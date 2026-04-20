@@ -16,7 +16,7 @@ describe("task card layout styles", () => {
   it("truncates long task titles and keeps the task row on one line in tasks view", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.ok(
-      css.includes(".task-card-shell{position:relative;overflow:visible;padding-left:calc(var(--size-26px) + var(--space-0-25))}")
+      css.includes(".task-card-shell{position:relative;overflow:visible;padding-left:calc(var(--size-26px) + var(--space-0-15))}")
     );
     assert.ok(
       css.includes(".task-card-surface{margin-left:0}")

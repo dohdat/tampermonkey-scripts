@@ -9,6 +9,7 @@ import {
   normalizeReminders,
   removeReminderEntry
 } from "../src/ui/tasks/task-reminders-helpers.js";
+import { buildReminderLabel } from "../src/ui/tasks/task-reminder-preview.js";
 import {
   shouldEnableReminderAddButton,
   shouldEnableReminderSaveButton
@@ -97,6 +98,47 @@ describe("task reminders", () => {
     assert.strictEqual(
       shouldEnableReminderSaveButton(tasks, ["task-1"], new Set([3]), new Set()),
       true
+    );
+    assert.strictEqual(shouldEnableReminderSaveButton(tasks, ["task-1"], undefined, undefined), false);
+  });
+
+  it("formats reminder labels across offset and recurring variants", () => {
+    assert.ok(
+      buildReminderLabel({
+        days: 10 / 86400,
+        remindAt: "2026-04-15T12:00:10.000Z",
+        cadence: "once"
+      }).includes("In 10 seconds")
+    );
+    assert.ok(
+      buildReminderLabel({
+        days: (30 * 60) / 86400,
+        remindAt: "2026-04-15T12:30:00.000Z",
+        cadence: "once"
+      }).includes("In 30 minutes")
+    );
+    assert.ok(
+      buildReminderLabel({
+        days: (2 * 60 * 60) / 86400,
+        remindAt: "2026-04-15T14:00:00.000Z",
+        cadence: "once"
+      }).includes("In 2 hours")
+    );
+    assert.strictEqual(
+      buildReminderLabel({
+        days: 0,
+        remindAt: "",
+        cadence: "once"
+      }),
+      "Soon at Unknown date Unknown time"
+    );
+    assert.ok(
+      buildReminderLabel({
+        days: 1,
+        remindAt: "2026-04-16T12:00:00.000Z",
+        cadence: "repeat",
+        repeatMode: "custom"
+      }).includes("Every 1 day recurring")
     );
   });
 

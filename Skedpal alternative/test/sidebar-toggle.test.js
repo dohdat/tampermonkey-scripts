@@ -61,4 +61,49 @@ describe("sidebar toggle", () => {
     assert.strictEqual(backdrop.listeners.click, undefined);
     assert.strictEqual(sidebar.listeners.click, undefined);
   });
+
+  it("collapses from supported backdrop keys and ignores unrelated keys", () => {
+    const appShell = new FakeElement();
+    appShell.dataset.sidebarExpanded = "true";
+    const toggleBtn = new FakeElement();
+    const backdrop = new FakeElement();
+    const cleanup = initSidebarToggle({
+      appShell,
+      sidebarToggleBtn: toggleBtn,
+      sidebarBackdrop: backdrop
+    });
+
+    let ignoredPrevented = false;
+    backdrop.listeners.keydown({
+      key: "Tab",
+      preventDefault() {
+        ignoredPrevented = true;
+      }
+    });
+    assert.strictEqual(appShell.dataset.sidebarExpanded, "true");
+    assert.strictEqual(ignoredPrevented, false);
+
+    let closePrevented = false;
+    backdrop.listeners.keydown({
+      key: "Enter",
+      preventDefault() {
+        closePrevented = true;
+      }
+    });
+    assert.strictEqual(closePrevented, true);
+    assert.ok(!("sidebarExpanded" in appShell.dataset));
+    assert.strictEqual(toggleBtn.attributes["aria-expanded"], "false");
+
+    cleanup();
+  });
+
+  it("returns a no-op cleanup when required elements are missing", () => {
+    const cleanup = initSidebarToggle({
+      appShell: null,
+      sidebarToggleBtn: null
+    });
+
+    assert.strictEqual(typeof cleanup, "function");
+    assert.doesNotThrow(() => cleanup());
+  });
 });

@@ -4,17 +4,39 @@ import {
   TASK_NOTES_INLINE_COMMANDS,
   TASK_NOTES_TOGGLE_COMMANDS
 } from "./task-notes-constants.js";
-import { getTaskNotesInlineCommandState } from "./task-notes-inline-state.js";
 import {
-  armTaskNotesCollapseSelectionFromClick,
-  collapseTaskNotesSelectionFromMouseDown,
-  consumeTaskNotesMouseDownState,
-  hasExpandedTaskNotesSelection,
-  shouldCollapseTaskNotesSelectionFromClick,
-  shouldPreserveTaskNotesSelectionOnMouseDown,
-  syncTaskNotesSelectionPreserveState
-} from "./task-notes-mousedown-state.js";
-import { ensureTaskNotesToolbar, prepareTaskNotesEditorElement } from "./task-notes-toolbar.js";
+  buildTaskNotesSanitizedAttributeString,
+  resolveTaskNotesSelectionLinkHref,
+  executeTaskNotesToolbarCommandById
+} from "./task-notes-command-actions.js";
+import {
+  clearLatchedTaskNotesBlockFormatting,
+  queueTaskNotesEmptyEditorFormattingReset,
+  resetTaskNotesEmptyFormattingResetQueue
+} from "./task-notes-block-format.js";
+import { consumeTaskNotesMouseDownState } from "./task-notes-mousedown-state.js";
+import { createTaskNotesEditorHandlers } from "./task-notes-editor-handlers.js";
+import {
+  resolveTaskNotesCommandState,
+  updateTaskNotesToolbarState
+} from "./task-notes-toolbar-state.js";
+import {
+  closeTaskNotesLinkEditor,
+  ensureTaskNotesToolbar,
+  findTaskNotesLinkEditorActionTarget,
+  focusTaskNotesLinkEditor,
+  getTaskNotesLinkEditorValue,
+  isTaskNotesLinkEditorInputTarget,
+  isTaskNotesLinkEditorOpen,
+  openTaskNotesLinkEditor,
+  prepareTaskNotesEditorElement
+} from "./task-notes-toolbar.js";
+import { setupTaskNotesEditorListeners } from "./task-notes-listeners.js";
+import {
+  applyTaskNotesToolbarPosition,
+  resetTaskNotesToolbarPosition,
+  resolveTaskNotesSelectionAnchorRect
+} from "./task-notes-toolbar-position.js";
 
 const TASK_NOTES_ELEMENT_NODE = 1;
 const TASK_NOTES_TEXT_NODE = 3;
@@ -75,11 +97,11 @@ function shouldDropEmptyNotesTag(tagName, innerHtml) {
   return (tagName === "p" || tagName === "li") && !innerHtml.trim();
 }
 
-function buildSanitizedNotesTag(tagName, innerHtml) {
+function buildSanitizedNotesTag(tagName, innerHtml, attributes = "") {
   if (!tagName) {return innerHtml;}
   if (tagName === "br") {return "<br>";}
   if (shouldDropEmptyNotesTag(tagName, innerHtml)) {return "";}
-  return `<${tagName}>${innerHtml}</${tagName}>`;
+  return `<${tagName}${attributes}>${innerHtml}</${tagName}>`;
 }
 
 function sanitizeNotesNode(node) {
@@ -92,7 +114,8 @@ function sanitizeNotesNode(node) {
   }
   const allowedTag = resolveAllowedNotesTag(node);
   const innerHtml = sanitizeNotesNodes(node.childNodes);
-  return buildSanitizedNotesTag(allowedTag, innerHtml);
+  const attributes = buildTaskNotesSanitizedAttributeString(allowedTag, node);
+  return buildSanitizedNotesTag(allowedTag, innerHtml, attributes);
 }
 
 function sanitizeNotesHtmlWithDom(value) {
@@ -140,7 +163,7 @@ function isListContainerTag(tagName) {
 }
 
 function isParagraphLikeTag(tagName) {
-  return tagName === "p" || tagName === "div";
+  return tagName === "p" || tagName === "div" || tagName === "h1" || tagName === "pre";
 }
 
 function extractListContainerText(node, prefix) {
@@ -299,70 +322,20 @@ function queueTaskNotesEditorRefocus(taskNotesEditor) {
 }
 /* c8 ignore stop */
 
-function getTaskNotesCommandState(commandId) {
-  if (!supportsDocumentCommandState()) {return false;}
-  try {
-    return Boolean(document.queryCommandState(commandId));
-  } catch {
+function resolveTaskNotesToolbarContainer(toolbar, taskNotesEditor) {
+  return toolbar?.parentNode || taskNotesEditor?.parentNode || null;
+}
+
+function positionTaskNotesToolbar(toolbar, taskNotesEditor) {
+  const selection = getTaskNotesSelection();
+  if (!selectionBelongsToTaskNotesEditor(taskNotesEditor, selection)) {
+    resetTaskNotesToolbarPosition(toolbar);
     return false;
   }
-}
-
-
-function resolveTaskNotesCommandState(taskNotesEditor, commandId) {
-  const normalizedCommandId = String(commandId || "").toLowerCase();
-  if (isTaskNotesInlineCommand(normalizedCommandId)) {
-    const inlineState = getTaskNotesInlineCommandState(
-      taskNotesEditor,
-      normalizedCommandId,
-      getTaskNotesSelection()
-    );
-    if (inlineState !== null) {return inlineState;}
-  }
-  return getTaskNotesCommandState(normalizedCommandId);
-}
-
-function updateTaskNotesToolbarState(toolbar, taskNotesEditor) {
-  if (!toolbar) {return;}
-  Array.from(toolbar.querySelectorAll?.("button[data-command-id]") || []).forEach((button) => {
-    const commandId = String(button?.dataset?.commandId || "");
-    if (!isTaskNotesToggleCommand(commandId)) {return;}
-    const active = resolveTaskNotesCommandState(taskNotesEditor, commandId);
-    button.classList?.toggle?.("active", active);
-    button.setAttribute?.("aria-pressed", active ? "true" : "false");
-  });
-}
-
-function setupTaskNotesEditorListeners(
-  taskNotesEditor,
-  toolbar,
-  handleTaskNotesInput,
-  handleTaskNotesEditorFocus,
-  handleTaskNotesEditorKeyDown,
-  handleTaskNotesEditorMouseDown,
-  handleTaskNotesEditorSelectionChange,
-  handleTaskNotesToolbarMouseDown,
-  handleTaskNotesToolbarClick
-) {
-  taskNotesEditor.addEventListener("input", handleTaskNotesInput);
-  taskNotesEditor.addEventListener("focus", handleTaskNotesEditorFocus);
-  taskNotesEditor.addEventListener("keydown", handleTaskNotesEditorKeyDown);
-  taskNotesEditor.addEventListener("mousedown", handleTaskNotesEditorMouseDown);
-  taskNotesEditor.addEventListener("keyup", handleTaskNotesEditorSelectionChange);
-  taskNotesEditor.addEventListener("mouseup", handleTaskNotesEditorSelectionChange);
-  toolbar?.addEventListener("mousedown", handleTaskNotesToolbarMouseDown);
-  toolbar?.addEventListener("click", handleTaskNotesToolbarClick);
-
-  return () => {
-    taskNotesEditor.removeEventListener("input", handleTaskNotesInput);
-    taskNotesEditor.removeEventListener("focus", handleTaskNotesEditorFocus);
-    taskNotesEditor.removeEventListener("keydown", handleTaskNotesEditorKeyDown);
-    taskNotesEditor.removeEventListener("mousedown", handleTaskNotesEditorMouseDown);
-    taskNotesEditor.removeEventListener("keyup", handleTaskNotesEditorSelectionChange);
-    taskNotesEditor.removeEventListener("mouseup", handleTaskNotesEditorSelectionChange);
-    toolbar?.removeEventListener("mousedown", handleTaskNotesToolbarMouseDown);
-    toolbar?.removeEventListener("click", handleTaskNotesToolbarClick);
-  };
+  const container = resolveTaskNotesToolbarContainer(toolbar, taskNotesEditor);
+  const selectionRect = resolveTaskNotesSelectionAnchorRect(selection);
+  const containerRect = container?.getBoundingClientRect?.() || null;
+  return applyTaskNotesToolbarPosition(toolbar, containerRect, selectionRect);
 }
 
 /* c8 ignore start */
@@ -483,6 +456,7 @@ function resetLatchedTaskNotesInlineCommands(taskNotesEditor) {
       document.execCommand(commandId, false, null);
     }
   });
+  clearLatchedTaskNotesBlockFormatting(taskNotesEditor, isTaskNotesEditorEffectivelyEmpty);
 }
 
 function syncTaskNotesInputFromEditor() {
@@ -493,15 +467,82 @@ function syncTaskNotesInputFromEditor() {
   return sanitized;
 }
 
-function executeTaskNotesToolbarCommand(taskNotesEditor, commandId) {
-  if (!supportsExecCommand() || !commandId) {return false;}
-  restoreTaskNotesSelection(taskNotesEditor);
-  taskNotesEditor?.focus?.();
+function executeTaskNotesToolbarCommand(taskNotesEditor, commandId, commandValue = "") {
+  if (!commandId) {return false;}
+  return executeTaskNotesToolbarCommandById(commandId, {
+    focusEditor: () => taskNotesEditor?.focus?.(),
+    getSelection: getTaskNotesSelection,
+    isCommandActive: (candidateCommandId) =>
+      resolveTaskNotesCommandState({
+        taskNotesEditor,
+        commandId: candidateCommandId,
+        isTaskNotesInlineCommand,
+        getTaskNotesSelection
+      }),
+    linkHref: commandValue,
+    restoreSelection: () => restoreTaskNotesSelection(taskNotesEditor)
+  });
+}
+
+function syncTaskNotesToolbarState(toolbar, taskNotesEditor) {
+  updateTaskNotesToolbarState({
+    toolbar,
+    taskNotesEditor,
+    isTaskNotesToggleCommand,
+    isTaskNotesInlineCommand,
+    getTaskNotesSelection,
+    positionTaskNotesToolbar,
+    resetTaskNotesToolbarPosition
+  });
+}
+
+function clearTaskNotesLatchedInlineCommand(taskNotesEditor, commandId) {
+  if (!supportsDocumentCommandState() || !supportsExecCommand()) {return;}
+  const isAppliedAtCaret = resolveTaskNotesCommandState({
+    taskNotesEditor,
+    commandId,
+    isTaskNotesInlineCommand,
+    getTaskNotesSelection
+  });
+  if (isAppliedAtCaret) {return;}
   try {
-    return Boolean(document.execCommand(commandId, false, null));
+    if (!document.queryCommandState(commandId)) {return;}
   } catch {
-    return false;
+    return;
   }
+  document.execCommand(commandId, false, null);
+}
+
+export function resetTaskNotesLatchedInlineTypingState(taskNotesEditor) {
+  ["bold", "italic", "underline", "strikethrough"].forEach((commandId) => {
+    clearTaskNotesLatchedInlineCommand(taskNotesEditor, commandId);
+  });
+  clearLatchedTaskNotesBlockFormatting(taskNotesEditor, isTaskNotesEditorEffectivelyEmpty);
+}
+
+function clearPendingTaskNotesToolbarCommand(commandId) {
+  if (!supportsExecCommand()) {return;}
+  if (commandId === "heading1" || commandId === "codeblock") {
+    document.execCommand("formatBlock", false, "p");
+    return;
+  }
+  if (commandId === "link") {return;}
+  if (!supportsDocumentCommandState()) {return;}
+  try {
+    if (!document.queryCommandState(commandId)) {return;}
+  } catch {
+    return;
+  }
+  document.execCommand(commandId, false, null);
+}
+
+function resetTaskNotesPendingToolbarCommands(taskNotesEditor, commandIds = []) {
+  void taskNotesEditor;
+  commandIds.forEach((commandId) => {
+    const normalizedCommandId = String(commandId || "").toLowerCase();
+    if (!normalizedCommandId) {return;}
+    clearPendingTaskNotesToolbarCommand(normalizedCommandId);
+  });
 }
 
 export function sanitizeTaskNotesHtml(value) {
@@ -550,89 +591,36 @@ export function focusTaskNotesEditor() {
   return true;
 }
 
-function createTaskNotesEditorHandlers(taskNotesEditor, toolbar) {
-  function handleTaskNotesInput() {
-    syncTaskNotesInputFromEditor();
-    saveTaskNotesSelection(taskNotesEditor);
-    consumeTaskNotesMouseDownState();
-    updateTaskNotesToolbarState(toolbar, taskNotesEditor);
-  }
-
-  function handleTaskNotesEditorFocus() {
-    resetLatchedTaskNotesInlineCommands(taskNotesEditor);
-    saveTaskNotesSelection(taskNotesEditor);
-    updateTaskNotesToolbarState(toolbar, taskNotesEditor);
-  }
-
-  function handleTaskNotesEditorSelectionChange() {
-    saveTaskNotesSelection(taskNotesEditor);
-    syncTaskNotesSelectionPreserveState(taskNotesEditor);
-    updateTaskNotesToolbarState(toolbar, taskNotesEditor);
-  }
-
-  function handleTaskNotesEditorKeyDown(event) {
-    if (!tryApplyTaskNotesAutoListShortcut(taskNotesEditor, event)) {return;}
-    syncTaskNotesInputFromEditor();
-    saveTaskNotesSelection(taskNotesEditor);
-    updateTaskNotesToolbarState(toolbar, taskNotesEditor);
-  }
-
-  function handleTaskNotesToolbarMouseDown(event) {
-    saveTaskNotesSelection(taskNotesEditor);
-    const commandButton = findTaskNotesToolbarCommandButton(event?.target);
-    if (!commandButton) {return;}
-    event.preventDefault?.();
-  }
-
-  function handleTaskNotesToolbarClick(event) {
-    const commandButton = findTaskNotesToolbarCommandButton(event?.target);
-    if (!commandButton) {return;}
-    const commandId = String(commandButton.dataset.commandId || "").toLowerCase();
-    executeTaskNotesToolbarCommand(taskNotesEditor, commandId);
-    syncTaskNotesInputFromEditor();
-    saveTaskNotesSelection(taskNotesEditor);
-    armTaskNotesCollapseSelectionFromClick();
-    queueTaskNotesEditorRefocus(taskNotesEditor);
-    updateTaskNotesToolbarState(toolbar, taskNotesEditor);
-    if (typeof queueMicrotask === "function") {
-      queueMicrotask(() => updateTaskNotesToolbarState(toolbar, taskNotesEditor));
-      return;
-    }
-    setTimeout(() => updateTaskNotesToolbarState(toolbar, taskNotesEditor), 0);
-  }
-
-  function handleTaskNotesEditorMouseDown(event) {
-    if (shouldCollapseTaskNotesSelectionFromClick(taskNotesEditor) && hasExpandedTaskNotesSelection(taskNotesEditor)) {
-      consumeTaskNotesMouseDownState();
-      event.preventDefault?.();
-      collapseTaskNotesSelectionFromMouseDown(taskNotesEditor, event);
-      saveTaskNotesSelection(taskNotesEditor);
-      updateTaskNotesToolbarState(toolbar, taskNotesEditor);
-      return;
-    }
-    if (!shouldPreserveTaskNotesSelectionOnMouseDown(taskNotesEditor, event)) {return;}
-    consumeTaskNotesMouseDownState();
-    event.preventDefault?.();
-  }
-
-  return {
-    handleTaskNotesEditorFocus,
-    handleTaskNotesEditorKeyDown,
-    handleTaskNotesEditorMouseDown,
-    handleTaskNotesEditorSelectionChange,
-    handleTaskNotesInput,
-    handleTaskNotesToolbarClick,
-    handleTaskNotesToolbarMouseDown
-  };
-}
-
 export function initTaskNotesEditor() {
   if (taskNotesEditorCleanup) {return taskNotesEditorCleanup;}
   const { taskNotesEditor, taskNotesInput } = getTaskNotesEditorRefs();
   if (!taskNotesEditor || !taskNotesInput) {return () => {};}
   prepareTaskNotesEditorElement(taskNotesEditor);
   const toolbar = ensureTaskNotesToolbar(taskNotesEditor);
-  const handlers = createTaskNotesEditorHandlers(taskNotesEditor, toolbar);
+  const handlers = createTaskNotesEditorHandlers({
+    taskNotesEditor,
+    toolbar,
+    syncTaskNotesInputFromEditor,
+    saveTaskNotesSelection,
+    updateTaskNotesToolbarState: syncTaskNotesToolbarState,
+    resetLatchedTaskNotesInlineCommands,
+    queueTaskNotesEmptyEditorFormattingReset: (taskNotesEditor, onReset) =>
+      queueTaskNotesEmptyEditorFormattingReset(taskNotesEditor, isTaskNotesEditorEffectivelyEmpty, onReset),
+    tryApplyTaskNotesAutoListShortcut,
+    findTaskNotesToolbarCommandButton,
+    findTaskNotesLinkEditorActionTarget,
+    executeTaskNotesToolbarCommand,
+    resolveTaskNotesSelectionLinkHref: () => resolveTaskNotesSelectionLinkHref(getTaskNotesSelection()),
+    openTaskNotesLinkEditor,
+    closeTaskNotesLinkEditor,
+    isTaskNotesLinkEditorInputTarget,
+    isTaskNotesLinkEditorOpen,
+    getTaskNotesLinkEditorValue,
+    focusTaskNotesLinkEditor,
+    queueTaskNotesEditorRefocus,
+    resetTaskNotesLatchedInlineTypingState,
+    resetTaskNotesPendingToolbarCommands
+  });
 
   const cleanupListeners = setupTaskNotesEditorListeners(
     taskNotesEditor,
@@ -641,15 +629,20 @@ export function initTaskNotesEditor() {
     handlers.handleTaskNotesEditorFocus,
     handlers.handleTaskNotesEditorKeyDown,
     handlers.handleTaskNotesEditorMouseDown,
+    handlers.handleTaskNotesEditorScroll,
     handlers.handleTaskNotesEditorSelectionChange,
+    handlers.handleTaskNotesDocumentSelectionChange,
+    handlers.handleTaskNotesViewportChange,
     handlers.handleTaskNotesToolbarMouseDown,
-    handlers.handleTaskNotesToolbarClick
+    handlers.handleTaskNotesToolbarClick,
+    handlers.handleTaskNotesToolbarKeyDown
   );
   handlers.handleTaskNotesInput();
 
   taskNotesEditorCleanup = () => {
     cleanupListeners();
     taskNotesEditorSelection = null;
+    resetTaskNotesEmptyFormattingResetQueue();
     consumeTaskNotesMouseDownState(); taskNotesEditorCleanup = null;
   };
   return taskNotesEditorCleanup;

@@ -2,6 +2,11 @@ import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
 import { getTaskNotesInlineCommandState } from "../src/ui/tasks/task-notes-inline-state.js";
 import {
+  executeTaskNotesToolbarCommandById,
+  resolveTaskNotesSelectionLinkHref,
+  sanitizeTaskNotesHref
+} from "../src/ui/tasks/task-notes-command-actions.js";
+import {
   armTaskNotesCollapseSelectionFromClick,
   collapseTaskNotesSelectionFromMouseDown,
   consumeTaskNotesMouseDownState,
@@ -58,9 +63,12 @@ function createMockElement({ tagName = "div", classNames = [] } = {}) {
     children: [],
     parentNode: null,
     previousElementSibling: null,
+    style: {},
     innerHTML: "",
     textContent: "",
     value: "",
+    offsetWidth: 0,
+    offsetHeight: 0,
     focus() {
       element._focused = true;
     },
@@ -147,6 +155,17 @@ function createMockElement({ tagName = "div", classNames = [] } = {}) {
     getAttribute(name) {
       return attributes.has(name) ? attributes.get(name) : null;
     },
+    getBoundingClientRect() {
+      if (element._rect) {return element._rect;}
+      return {
+        left: 0,
+        top: 0,
+        right: element.offsetWidth,
+        bottom: element.offsetHeight,
+        width: element.offsetWidth,
+        height: element.offsetHeight
+      };
+    },
     contains(node) {
       let current = node || null;
       while (current) {
@@ -179,22 +198,67 @@ function createMockElement({ tagName = "div", classNames = [] } = {}) {
 let taskNotesEditor = null;
 let taskNotesInput = null;
 let toolbar = null;
+let taskNotesEditorWrap = null;
+let headingButton = null;
 let boldButton = null;
+let linkButton = null;
 let strikeButton = null;
+let codeButton = null;
 let currentTaskNotesEditor = taskNotesEditor;
 let currentTaskNotesInput = taskNotesInput;
 
+function findMockElementByTestId(root, testId) {
+  const stack = Array.from(root?.children || []);
+  while (stack.length) {
+    const node = stack.shift();
+    if (!node) {continue;}
+    if (node?.dataset?.testSkedpal === testId) {return node;}
+    stack.unshift(...Array.from(node.children || []));
+  }
+  return null;
+}
+
 function mountTaskNotesEditor() {
+  taskNotesEditorWrap = createMockElement();
   taskNotesEditor = createMockElement();
   taskNotesInput = createMockElement({ tagName: "textarea" });
   toolbar = createMockElement({ classNames: ["__toolbar"] });
+  taskNotesEditorWrap._rect = {
+    left: 100,
+    top: 200,
+    right: 500,
+    bottom: 420,
+    width: 400,
+    height: 220
+  };
+  toolbar.offsetWidth = 280;
+  toolbar.offsetHeight = 40;
+  toolbar._rect = {
+    left: 100,
+    top: 200,
+    right: 380,
+    bottom: 240,
+    width: 280,
+    height: 40
+  };
+  headingButton = createMockElement({ tagName: "button" });
+  headingButton.setAttribute("data-command-id", "heading1");
   boldButton = createMockElement({ tagName: "button" });
   boldButton.setAttribute("data-command-id", "bold");
+  linkButton = createMockElement({ tagName: "button" });
+  linkButton.setAttribute("data-command-id", "link");
   strikeButton = createMockElement({ tagName: "button" });
   strikeButton.setAttribute("data-command-id", "strikethrough");
+  codeButton = createMockElement({ tagName: "button" });
+  codeButton.setAttribute("data-command-id", "codeblock");
+  toolbar.appendChild(headingButton);
   toolbar.appendChild(boldButton);
+  toolbar.appendChild(linkButton);
   toolbar.appendChild(strikeButton);
-  taskNotesEditor.previousElementSibling = toolbar;
+  toolbar.appendChild(codeButton);
+  taskNotesEditorWrap.appendChild(toolbar);
+  taskNotesEditorWrap.appendChild(taskNotesEditor);
+  taskNotesEditorWrap.appendChild(taskNotesInput);
   currentTaskNotesEditor = taskNotesEditor;
   currentTaskNotesInput = taskNotesInput;
 }
@@ -206,18 +270,25 @@ function createTextNode(textContent) {
   };
 }
 
-function createElementNode(tagName, childNodes = []) {
+function createElementNode(tagName, childNodes = [], attributes = {}) {
   const elementChildren = childNodes.filter((child) => child?.nodeType === 1);
   return {
     nodeType: 1,
     tagName,
+    attributes,
     childNodes,
     children: elementChildren
+    ,
+    getAttribute(name) {
+      return attributes[name] || null;
+    }
   };
 }
 
 let execCommandCalls = [];
 let activeCommands = new Set();
+const documentListeners = new Map();
+const windowListeners = new Map();
 
 const mockDocument = {
   getElementById(id) {
@@ -233,8 +304,22 @@ const mockDocument = {
   },
   querySelector: () => null,
   querySelectorAll: () => [],
-  addEventListener: () => {},
-  removeEventListener: () => {},
+  addEventListener(type, handler) {
+    const handlers = documentListeners.get(type) || [];
+    handlers.push(handler);
+    documentListeners.set(type, handlers);
+  },
+  removeEventListener(type, handler) {
+    const handlers = documentListeners.get(type) || [];
+    documentListeners.set(type, handlers.filter((candidate) => candidate !== handler));
+  },
+  dispatchEvent(event) {
+    const nextEvent = event || {};
+    nextEvent.currentTarget = mockDocument;
+    const handlers = documentListeners.get(nextEvent.type) || [];
+    handlers.slice().forEach((handler) => handler(nextEvent));
+    return true;
+  },
   execCommand(commandId, showUi, value) {
     execCommandCalls.push([commandId, showUi, value]);
     activeCommands.delete(commandId);
@@ -245,7 +330,24 @@ const mockDocument = {
   }
 };
 
-const mockWindow = {};
+const mockWindow = {
+  prompt: () => null,
+  addEventListener(type, handler) {
+    const handlers = windowListeners.get(type) || [];
+    handlers.push(handler);
+    windowListeners.set(type, handlers);
+  },
+  removeEventListener(type, handler) {
+    const handlers = windowListeners.get(type) || [];
+    windowListeners.set(type, handlers.filter((candidate) => candidate !== handler));
+  },
+  dispatchEvent(event) {
+    const nextEvent = event || {};
+    const handlers = windowListeners.get(nextEvent.type) || [];
+    handlers.slice().forEach((handler) => handler(nextEvent));
+    return true;
+  }
+};
 
 global.document = mockDocument;
 global.window = mockWindow;
@@ -257,6 +359,7 @@ const {
   getTaskNotesEditorValue,
   hasTaskNotesContent,
   initTaskNotesEditor,
+  resetTaskNotesLatchedInlineTypingState,
   resolveTaskNotesAutoListCommand,
   setTaskNotesEditorValue,
   sanitizeTaskNotesHtml
@@ -270,6 +373,8 @@ describe("task notes", () => {
     mountTaskNotesEditor();
     execCommandCalls = [];
     activeCommands = new Set();
+    documentListeners.clear();
+    windowListeners.clear();
     consumeTaskNotesMouseDownState();
   });
 
@@ -296,6 +401,16 @@ describe("task notes", () => {
   it("keeps strikeout formatting when notes are already html", () => {
     const html = sanitizeTaskNotesHtml("<p>Keep <s>this</s> text</p>");
     assert.strictEqual(html, "<p>Keep <s>this</s> text</p>");
+  });
+
+  it("keeps headings, links, and code blocks when notes are already html", () => {
+    const html = sanitizeTaskNotesHtml(
+      "<h1>Title</h1><p><a href=\"https://example.com\">Link</a></p><pre><code>const x = 1;</code></pre>"
+    );
+    assert.strictEqual(
+      html,
+      "<h1>Title</h1><p><a href=\"https://example.com\">Link</a></p><pre><code>const x = 1;</code></pre>"
+    );
   });
 
   it("detects markdown-style list shortcuts", () => {
@@ -471,6 +586,13 @@ describe("task notes", () => {
     assert.strictEqual(hasTaskNotesContent("<p>Has content</p>"), true);
   });
 
+  it("sanitizes note link values for supported and unsupported protocols", () => {
+    assert.strictEqual(sanitizeTaskNotesHref("example.com"), "https://example.com");
+    assert.strictEqual(sanitizeTaskNotesHref("#section"), "#section");
+    assert.strictEqual(sanitizeTaskNotesHref("/tasks"), "/tasks");
+    assert.strictEqual(sanitizeTaskNotesHref("javascript:alert(1)"), "");
+  });
+
   it("preserves editor selection on toolbar mouse down and syncs hidden input", () => {
     initTaskNotesEditor();
     taskNotesEditor.innerHTML = "<p>Formatted note</p>";
@@ -485,6 +607,190 @@ describe("task notes", () => {
     assert.strictEqual(mouseDownEvent.defaultPrevented, true);
   });
 
+  it("keeps the toolbar hidden until notes text is highlighted", () => {
+    initTaskNotesEditor();
+
+    assert.strictEqual(toolbar.dataset.selectionVisible, "false");
+    assert.strictEqual(toolbar.getAttribute("aria-hidden"), "true");
+    assert.strictEqual(toolbar.classList.contains("__toolbar--selection-visible"), false);
+  });
+
+  it("shows the toolbar when an expanded notes selection exists", () => {
+    const originalGetSelection = global.window.getSelection;
+    const textNode = createTextNode("Selected text");
+    textNode.parentNode = taskNotesEditor;
+    global.window.getSelection = () => ({
+      anchorNode: textNode,
+      rangeCount: 1,
+      isCollapsed: false,
+      toString() {
+        return "Selected text";
+      },
+      getRangeAt() {
+        return {
+          collapsed: false,
+          startContainer: textNode,
+          getBoundingClientRect() {
+            return {
+              left: 180,
+              top: 260,
+              right: 260,
+              bottom: 282,
+              width: 80,
+              height: 22
+            };
+          }
+        };
+      }
+    });
+
+    try {
+      initTaskNotesEditor();
+      global.document.dispatchEvent({ type: "selectionchange" });
+
+      assert.strictEqual(toolbar.dataset.selectionVisible, "true");
+      assert.strictEqual(toolbar.getAttribute("aria-hidden"), "false");
+      assert.strictEqual(toolbar.classList.contains("__toolbar--selection-visible"), true);
+      assert.strictEqual(toolbar.style.left, "8px");
+      assert.strictEqual(toolbar.style.top, "10px");
+    } finally {
+      global.window.getSelection = originalGetSelection;
+    }
+  });
+
+  it("hides the toolbar again when the notes selection collapses", () => {
+    const originalGetSelection = global.window.getSelection;
+    const textNode = createTextNode("Selected text");
+    textNode.parentNode = taskNotesEditor;
+    let selection = {
+      anchorNode: textNode,
+      rangeCount: 1,
+      isCollapsed: false,
+      toString() {
+        return "Selected text";
+      },
+      getRangeAt() {
+        return {
+          collapsed: false,
+          startContainer: textNode,
+          getBoundingClientRect() {
+            return {
+              left: 180,
+              top: 260,
+              right: 260,
+              bottom: 282,
+              width: 80,
+              height: 22
+            };
+          }
+        };
+      }
+    };
+    global.window.getSelection = () => selection;
+
+    try {
+      initTaskNotesEditor();
+      global.document.dispatchEvent({ type: "selectionchange" });
+      selection = {
+        anchorNode: textNode,
+        rangeCount: 1,
+        isCollapsed: true,
+        toString() {
+          return "";
+        },
+        getRangeAt() {
+          return {
+            collapsed: true,
+            startContainer: textNode
+          };
+        }
+      };
+      global.document.dispatchEvent({ type: "selectionchange" });
+
+      assert.strictEqual(toolbar.dataset.selectionVisible, "false");
+      assert.strictEqual(toolbar.getAttribute("aria-hidden"), "true");
+      assert.strictEqual(toolbar.classList.contains("__toolbar--selection-visible"), false);
+      assert.strictEqual(boldButton.getAttribute("aria-pressed"), "false");
+    } finally {
+      global.window.getSelection = originalGetSelection;
+    }
+  });
+
+  it("repositions the floating toolbar on editor scroll and window resize", () => {
+    const originalGetSelection = global.window.getSelection;
+    const textNode = createTextNode("Selected text");
+    textNode.parentNode = taskNotesEditor;
+    let selectionRect = {
+      left: 180,
+      top: 260,
+      right: 260,
+      bottom: 282,
+      width: 80,
+      height: 22
+    };
+    global.window.getSelection = () => ({
+      anchorNode: textNode,
+      rangeCount: 1,
+      isCollapsed: false,
+      toString() {
+        return "Selected text";
+      },
+      getRangeAt() {
+        return {
+          collapsed: false,
+          startContainer: textNode,
+          getBoundingClientRect() {
+            return selectionRect;
+          }
+        };
+      }
+    });
+
+    try {
+      initTaskNotesEditor();
+      global.document.dispatchEvent({ type: "selectionchange" });
+      assert.strictEqual(toolbar.style.left, "8px");
+      assert.strictEqual(toolbar.style.top, "10px");
+
+      selectionRect = {
+        left: 260,
+        top: 298,
+        right: 320,
+        bottom: 320,
+        width: 60,
+        height: 22
+      };
+      taskNotesEditor.dispatchEvent({ type: "scroll" });
+      assert.strictEqual(toolbar.style.left, "50px");
+      assert.strictEqual(toolbar.style.top, "48px");
+
+      selectionRect = {
+        left: 300,
+        top: 304,
+        right: 360,
+        bottom: 326,
+        width: 60,
+        height: 22
+      };
+      global.window.dispatchEvent({ type: "resize" });
+      assert.strictEqual(toolbar.style.left, "90px");
+      assert.strictEqual(toolbar.style.top, "54px");
+    } finally {
+      global.window.getSelection = originalGetSelection;
+    }
+  });
+
+  it("removes the document selection listener during notes cleanup", () => {
+    initTaskNotesEditor();
+    assert.strictEqual((documentListeners.get("selectionchange") || []).length, 1);
+    assert.strictEqual((windowListeners.get("resize") || []).length, 1);
+
+    cleanupTaskNotesEditor();
+
+    assert.strictEqual((documentListeners.get("selectionchange") || []).length, 0);
+    assert.strictEqual((windowListeners.get("resize") || []).length, 0);
+  });
+
   it("keeps existing toolbar item test ids when decorating the toolbar", () => {
     boldButton.setAttribute("data-test-skedpal", "prewired-toolbar-item");
 
@@ -495,26 +801,220 @@ describe("task notes", () => {
   });
 
   it("clears latched inline formatting when the empty editor regains focus", () => {
+    const originalQueryCommandValue = global.document.queryCommandValue;
     activeCommands = new Set(["bold", "strikethrough"]);
+    global.document.queryCommandValue = () => "h1";
     initTaskNotesEditor();
 
-    taskNotesEditor.dispatchEvent({ type: "focus" });
+    try {
+      taskNotesEditor.dispatchEvent({ type: "focus" });
 
-    assert.deepStrictEqual(execCommandCalls, [
-      ["bold", false, null],
-      ["strikethrough", false, null]
-    ]);
+      assert.deepStrictEqual(execCommandCalls, [
+        ["bold", false, null],
+        ["strikethrough", false, null],
+        ["formatBlock", false, "p"]
+      ]);
+    } finally {
+      global.document.queryCommandValue = originalQueryCommandValue;
+    }
   });
 
-  it("marks active toolbar formatting states on focus", () => {
-    activeCommands = new Set(["bold"]);
+  it("clears a latched heading block format on the first plain click into an empty editor", () => {
+    const originalQueryCommandValue = global.document.queryCommandValue;
+    global.document.queryCommandValue = () => "h1";
+    initTaskNotesEditor();
+
+    try {
+      taskNotesEditor.dispatchEvent({ type: "mousedown", button: 0, detail: 1 });
+
+      assert.deepStrictEqual(execCommandCalls, [["formatBlock", false, "p"]]);
+    } finally {
+      global.document.queryCommandValue = originalQueryCommandValue;
+    }
+  });
+
+  it("clears a late empty heading wrapper after the editor selection updates", async () => {
+    const originalGetSelection = global.window.getSelection;
+    const originalQueryCommandValue = global.document.queryCommandValue;
+    global.window.getSelection = () => ({
+      anchorNode: taskNotesEditor,
+      rangeCount: 1,
+      isCollapsed: true,
+      getRangeAt() {
+        return {
+          collapsed: true,
+          startContainer: taskNotesEditor
+        };
+      }
+    });
+    initTaskNotesEditor();
+    taskNotesEditor.innerHTML = "<h1><br></h1>";
+    global.document.queryCommandValue = () => "h1";
+
+    try {
+      taskNotesEditor.dispatchEvent({ type: "mouseup", button: 0, detail: 1 });
+      await Promise.resolve();
+
+      assert.deepStrictEqual(execCommandCalls, [["formatBlock", false, "p"]]);
+    } finally {
+      global.window.getSelection = originalGetSelection;
+      global.document.queryCommandValue = originalQueryCommandValue;
+    }
+  });
+
+  it("marks active toolbar formatting states for highlighted text", () => {
+    const originalGetSelection = global.window.getSelection;
+    const paragraph = createMockElement({ tagName: "p" });
+    const strong = createMockElement({ tagName: "strong" });
+    const textNode = createTextNode("Keep formatting");
+    paragraph.parentNode = taskNotesEditor;
+    paragraph.children = [strong];
+    strong.parentNode = paragraph;
+    strong.children = [];
+    textNode.parentNode = strong;
+    taskNotesEditor.children = [paragraph];
     initTaskNotesEditor();
     taskNotesEditor.innerHTML = "<p>Keep formatting</p>";
+    global.window.getSelection = () => ({
+      anchorNode: textNode,
+      rangeCount: 1,
+      isCollapsed: false,
+      toString() {
+        return "Keep formatting";
+      },
+      getRangeAt() {
+        return {
+          collapsed: false,
+          startContainer: textNode,
+          getBoundingClientRect() {
+            return {
+              left: 180,
+              top: 260,
+              right: 260,
+              bottom: 282,
+              width: 80,
+              height: 22
+            };
+          }
+        };
+      }
+    });
 
-    taskNotesEditor.dispatchEvent({ type: "focus" });
+    try {
+      global.document.dispatchEvent({ type: "selectionchange" });
 
-    assert.strictEqual(boldButton.classList.contains("active"), true);
-    assert.strictEqual(boldButton.getAttribute("aria-pressed"), "true");
+      assert.strictEqual(boldButton.classList.contains("active"), true);
+      assert.strictEqual(boldButton.getAttribute("aria-pressed"), "true");
+      assert.strictEqual(toolbar.dataset.selectionVisible, "true");
+    } finally {
+      global.window.getSelection = originalGetSelection;
+    }
+  });
+
+  it("executes heading formatting through formatBlock", () => {
+    initTaskNotesEditor();
+
+    toolbar.dispatchEvent({ type: "click", target: headingButton });
+
+    assert.deepStrictEqual(execCommandCalls, [["formatBlock", false, "h1"]]);
+  });
+
+  it("toggles heading formatting back to paragraph when the current block is already h1", () => {
+    const originalGetSelection = global.window.getSelection;
+    const originalQueryCommandValue = global.document.queryCommandValue;
+    global.window.getSelection = () => ({
+      anchorNode: taskNotesEditor,
+      rangeCount: 1,
+      isCollapsed: true,
+      getRangeAt() {
+        return {
+          collapsed: true,
+          startContainer: taskNotesEditor
+        };
+      }
+    });
+    global.document.queryCommandValue = (commandId) => commandId === "formatBlock" ? "h1" : "";
+
+    try {
+      initTaskNotesEditor();
+
+      toolbar.dispatchEvent({ type: "click", target: headingButton });
+
+      assert.deepStrictEqual(execCommandCalls, [["formatBlock", false, "p"]]);
+    } finally {
+      global.window.getSelection = originalGetSelection;
+      global.document.queryCommandValue = originalQueryCommandValue;
+    }
+  });
+
+  it("executes code block formatting through formatBlock", () => {
+    initTaskNotesEditor();
+
+    toolbar.dispatchEvent({ type: "click", target: codeButton });
+
+    assert.deepStrictEqual(execCommandCalls, [["formatBlock", false, "pre"]]);
+  });
+
+  it("opens an inline link editor from the toolbar", () => {
+    initTaskNotesEditor();
+    toolbar.dispatchEvent({ type: "click", target: linkButton });
+
+    const linkInput = findMockElementByTestId(toolbar, "task-notes-link-input");
+
+    assert.strictEqual(toolbar.classList.contains("__toolbar--link-editor-open"), true);
+    assert.strictEqual(linkInput?._focused, true);
+    assert.deepStrictEqual(execCommandCalls, []);
+  });
+
+  it("creates links from the inline toolbar editor", () => {
+    initTaskNotesEditor();
+    toolbar.dispatchEvent({ type: "click", target: linkButton });
+
+    const linkInput = findMockElementByTestId(toolbar, "task-notes-link-input");
+    const applyButton = findMockElementByTestId(toolbar, "task-notes-link-apply");
+    linkInput.value = "example.com";
+    toolbar.dispatchEvent({ type: "click", target: applyButton });
+
+    assert.deepStrictEqual(execCommandCalls, [["createLink", false, "https://example.com"]]);
+    assert.strictEqual(toolbar.classList.contains("__toolbar--link-editor-open"), false);
+  });
+
+  it("updates the current selection link without recreating it", () => {
+    const anchor = createMockElement({ tagName: "a" });
+    const textNode = createTextNode("Existing link");
+    textNode.parentNode = anchor;
+
+    executeTaskNotesToolbarCommandById("link", {
+      getSelection: () => ({ anchorNode: textNode }),
+      linkHref: "updated.example.com"
+    });
+
+    assert.strictEqual(resolveTaskNotesSelectionLinkHref({ anchorNode: textNode }), "https://updated.example.com");
+    assert.deepStrictEqual(execCommandCalls, []);
+  });
+
+  it("removes the current selection link when the inline editor is submitted blank", () => {
+    const anchor = createMockElement({ tagName: "a" });
+    const textNode = createTextNode("Existing link");
+    textNode.parentNode = anchor;
+
+    executeTaskNotesToolbarCommandById("link", {
+      getSelection: () => ({ anchorNode: textNode }),
+      linkHref: "   "
+    });
+
+    assert.deepStrictEqual(execCommandCalls, [["unlink", false, null]]);
+  });
+
+  it("closes the inline link editor on escape without mutating notes", () => {
+    initTaskNotesEditor();
+    toolbar.dispatchEvent({ type: "click", target: linkButton });
+
+    const linkInput = findMockElementByTestId(toolbar, "task-notes-link-input");
+    toolbar.dispatchEvent({ type: "keydown", target: linkInput, key: "Escape" });
+
+    assert.strictEqual(toolbar.classList.contains("__toolbar--link-editor-open"), false);
+    assert.deepStrictEqual(execCommandCalls, []);
   });
 
   it("prevents single-click refocus from mutating an existing notes selection", () => {
@@ -656,7 +1156,17 @@ describe("task notes", () => {
       getRangeAt() {
         return {
           collapsed: false,
-          startContainer: textNode
+          startContainer: textNode,
+          getBoundingClientRect() {
+            return {
+              left: 180,
+              top: 260,
+              right: 240,
+              bottom: 282,
+              width: 60,
+              height: 22
+            };
+          }
         };
       }
     });
@@ -953,6 +1463,265 @@ describe("task notes", () => {
     }
   });
 
+  it("clears latched bold formatting when plain typing state is reset", () => {
+    const originalGetSelection = global.window.getSelection;
+    const originalExecCommand = global.document.execCommand;
+    const originalQueryCommandState = global.document.queryCommandState;
+    let latchedBold = false;
+    const paragraph = createMockElement({ tagName: "p" });
+    const textNode = createTextNode("");
+    paragraph.parentNode = taskNotesEditor;
+    textNode.parentNode = paragraph;
+    taskNotesEditor.children = [paragraph];
+    global.window.getSelection = () => ({
+      anchorNode: textNode,
+      rangeCount: 1,
+      isCollapsed: true,
+      getRangeAt() {
+        return {
+          collapsed: true,
+          startContainer: textNode
+        };
+      }
+    });
+    global.document.execCommand = (commandId, showUi, value) => {
+      execCommandCalls.push([commandId, showUi, value]);
+      if (commandId === "bold") {
+        latchedBold = !latchedBold;
+      }
+      return true;
+    };
+    global.document.queryCommandState = (commandId) => commandId === "bold" ? latchedBold : false;
+
+    try {
+      latchedBold = true;
+      resetTaskNotesLatchedInlineTypingState(taskNotesEditor);
+
+      assert.deepStrictEqual(execCommandCalls.map(([commandId]) => commandId), ["bold"]);
+      assert.strictEqual(latchedBold, false);
+    } finally {
+      global.window.getSelection = originalGetSelection;
+      global.document.execCommand = originalExecCommand;
+      global.document.queryCommandState = originalQueryCommandState;
+    }
+  });
+
+  it("resets pending bold formatting on the next plain editor click after a toolbar command", () => {
+    const originalGetSelection = global.window.getSelection;
+    const originalExecCommand = global.document.execCommand;
+    const originalQueryCommandState = global.document.queryCommandState;
+    const paragraph = createMockElement({ tagName: "p" });
+    const textNode = createTextNode("");
+    let latchedBold = false;
+    paragraph.parentNode = taskNotesEditor;
+    textNode.parentNode = paragraph;
+    taskNotesEditor.children = [paragraph];
+    global.window.getSelection = () => ({
+      anchorNode: textNode,
+      rangeCount: 1,
+      isCollapsed: true,
+      getRangeAt() {
+        return {
+          collapsed: true,
+          startContainer: textNode
+        };
+      }
+    });
+    global.document.execCommand = (commandId, showUi, value) => {
+      execCommandCalls.push([commandId, showUi, value]);
+      if (commandId === "bold") {
+        latchedBold = !latchedBold;
+      }
+      return true;
+    };
+    global.document.queryCommandState = (commandId) => commandId === "bold" ? latchedBold : false;
+
+    try {
+      initTaskNotesEditor();
+      toolbar.dispatchEvent({ type: "click", target: boldButton });
+      taskNotesEditor.dispatchEvent({ type: "mousedown", button: 0, detail: 1 });
+
+      assert.deepStrictEqual(execCommandCalls.map(([commandId]) => commandId), ["bold", "bold"]);
+      assert.strictEqual(latchedBold, false);
+    } finally {
+      global.window.getSelection = originalGetSelection;
+      global.document.execCommand = originalExecCommand;
+      global.document.queryCommandState = originalQueryCommandState;
+    }
+  });
+
+  it("resets pending heading formatting on the next plain editor click after a toolbar command", () => {
+    const originalGetSelection = global.window.getSelection;
+    const originalExecCommand = global.document.execCommand;
+    const paragraph = createMockElement({ tagName: "p" });
+    const textNode = createTextNode("");
+    paragraph.parentNode = taskNotesEditor;
+    textNode.parentNode = paragraph;
+    taskNotesEditor.children = [paragraph];
+    global.window.getSelection = () => ({
+      anchorNode: textNode,
+      rangeCount: 1,
+      isCollapsed: true,
+      getRangeAt() {
+        return {
+          collapsed: true,
+          startContainer: textNode
+        };
+      }
+    });
+    global.document.execCommand = (commandId, showUi, value) => {
+      execCommandCalls.push([commandId, showUi, value]);
+      return true;
+    };
+
+    try {
+      initTaskNotesEditor();
+      toolbar.dispatchEvent({ type: "click", target: headingButton });
+      taskNotesEditor.dispatchEvent({ type: "mousedown", button: 0, detail: 1 });
+
+      assert.deepStrictEqual(execCommandCalls, [
+        ["formatBlock", false, "h1"],
+        ["formatBlock", false, "p"]
+      ]);
+    } finally {
+      global.window.getSelection = originalGetSelection;
+      global.document.execCommand = originalExecCommand;
+    }
+  });
+
+  it("focuses the editor before clearing pending heading formatting on a plain click", () => {
+    const originalGetSelection = global.window.getSelection;
+    const originalExecCommand = global.document.execCommand;
+    const paragraph = createMockElement({ tagName: "p" });
+    const textNode = createTextNode("");
+    paragraph.parentNode = taskNotesEditor;
+    textNode.parentNode = paragraph;
+    taskNotesEditor.children = [paragraph];
+    global.window.getSelection = () => ({
+      anchorNode: textNode,
+      rangeCount: 1,
+      isCollapsed: true,
+      getRangeAt() {
+        return {
+          collapsed: true,
+          startContainer: textNode
+        };
+      }
+    });
+    taskNotesEditor._focused = false;
+    global.document.execCommand = (commandId, showUi, value) => {
+      if (!taskNotesEditor._focused && commandId === "formatBlock" && value === "p") {
+        return false;
+      }
+      execCommandCalls.push([commandId, showUi, value]);
+      return true;
+    };
+
+    try {
+      initTaskNotesEditor();
+      toolbar.dispatchEvent({ type: "click", target: headingButton });
+      taskNotesEditor._focused = false;
+      taskNotesEditor.dispatchEvent({ type: "mousedown", button: 0, detail: 1 });
+
+      assert.strictEqual(taskNotesEditor._focused, true);
+      assert.deepStrictEqual(execCommandCalls, [
+        ["formatBlock", false, "h1"],
+        ["formatBlock", false, "p"]
+      ]);
+    } finally {
+      global.window.getSelection = originalGetSelection;
+      global.document.execCommand = originalExecCommand;
+    }
+  });
+
+  it("resets latched heading formatting on the next plain editor click after a toolbar command", () => {
+    const originalGetSelection = global.window.getSelection;
+    const originalExecCommand = global.document.execCommand;
+    const originalCaretRangeFromPoint = global.document.caretRangeFromPoint;
+    const selectedTextNode = createTextNode("Heading text");
+    const clickedParagraph = createMockElement({ tagName: "p" });
+    const clickedTextNode = createTextNode("");
+    let selection = {
+      anchorNode: selectedTextNode,
+      rangeCount: 1,
+      isCollapsed: false,
+      toString() {
+        return "Heading text";
+      },
+      getRangeAt() {
+        return {
+          collapsed: false,
+          startContainer: selectedTextNode,
+          getBoundingClientRect() {
+            return {
+              left: 180,
+              top: 260,
+              right: 260,
+              bottom: 282,
+              width: 80,
+              height: 22
+            };
+          }
+        };
+      },
+      removeAllRanges() {
+        selection.rangeCount = 0;
+      },
+      addRange(range) {
+        selection = {
+          anchorNode: range.startContainer,
+          rangeCount: 1,
+          isCollapsed: true,
+          toString() {
+            return "";
+          },
+          getRangeAt() {
+            return range;
+          },
+          removeAllRanges: selection.removeAllRanges,
+          addRange: selection.addRange
+        };
+      }
+    };
+
+    clickedParagraph.parentNode = taskNotesEditor;
+    clickedTextNode.parentNode = clickedParagraph;
+    taskNotesEditor.children = [clickedParagraph];
+    global.window.getSelection = () => selection;
+    global.document.execCommand = (commandId, showUi, value) => {
+      execCommandCalls.push([commandId, showUi, value]);
+      return true;
+    };
+    global.document.caretRangeFromPoint = () => ({
+      startContainer: clickedTextNode,
+      collapse() {
+        return true;
+      }
+    });
+
+    try {
+      initTaskNotesEditor();
+      taskNotesEditor.dispatchEvent({ type: "keyup" });
+      toolbar.dispatchEvent({ type: "click", target: headingButton });
+      taskNotesEditor.dispatchEvent({
+        type: "mousedown",
+        button: 0,
+        detail: 1,
+        clientX: 12,
+        clientY: 18
+      });
+
+      assert.deepStrictEqual(execCommandCalls, [
+        ["formatBlock", false, "h1"],
+        ["formatBlock", false, "p"]
+      ]);
+    } finally {
+      global.window.getSelection = originalGetSelection;
+      global.document.execCommand = originalExecCommand;
+      global.document.caretRangeFromPoint = originalCaretRangeFromPoint;
+    }
+  });
+
   it("does not mark bold active for plain highlighted text when command state is stale", () => {
     const originalGetSelection = global.window.getSelection;
     const paragraph = createMockElement({ tagName: "p" });
@@ -969,7 +1738,17 @@ describe("task notes", () => {
       getRangeAt() {
         return {
           collapsed: false,
-          startContainer: textNode
+          startContainer: textNode,
+          getBoundingClientRect() {
+            return {
+              left: 180,
+              top: 260,
+              right: 240,
+              bottom: 282,
+              width: 60,
+              height: 22
+            };
+          }
         };
       }
     });
@@ -1003,7 +1782,17 @@ describe("task notes", () => {
       getRangeAt() {
         return {
           collapsed: false,
-          startContainer: textNode
+          startContainer: textNode,
+          getBoundingClientRect() {
+            return {
+              left: 180,
+              top: 260,
+              right: 240,
+              bottom: 282,
+              width: 60,
+              height: 22
+            };
+          }
         };
       }
     });
@@ -1037,7 +1826,17 @@ describe("task notes", () => {
       getRangeAt() {
         return {
           collapsed: false,
-          startContainer: textNode
+          startContainer: textNode,
+          getBoundingClientRect() {
+            return {
+              left: 180,
+              top: 260,
+              right: 240,
+              bottom: 282,
+              width: 60,
+              height: 22
+            };
+          }
         };
       }
     });
@@ -1048,6 +1847,135 @@ describe("task notes", () => {
 
       assert.strictEqual(strikeButton.classList.contains("active"), true);
       assert.strictEqual(strikeButton.getAttribute("aria-pressed"), "true");
+    } finally {
+      global.window.getSelection = originalGetSelection;
+    }
+  });
+
+  it("keeps the heading button visually inactive even when the selected notes markup is a heading", () => {
+    const originalGetSelection = global.window.getSelection;
+    const heading = createMockElement({ tagName: "h1" });
+    const textNode = createTextNode("Title");
+    heading.parentNode = taskNotesEditor;
+    heading.children = [];
+    textNode.parentNode = heading;
+    taskNotesEditor.children = [heading];
+    global.window.getSelection = () => ({
+      anchorNode: textNode,
+      rangeCount: 1,
+      isCollapsed: false,
+      getRangeAt() {
+        return {
+          collapsed: false,
+          startContainer: textNode,
+          getBoundingClientRect() {
+            return {
+              left: 180,
+              top: 260,
+              right: 240,
+              bottom: 282,
+              width: 60,
+              height: 22
+            };
+          }
+        };
+      }
+    });
+
+    try {
+      initTaskNotesEditor();
+      taskNotesEditor.dispatchEvent({ type: "keyup" });
+
+      assert.strictEqual(headingButton.classList.contains("active"), false);
+      assert.strictEqual(headingButton.getAttribute("aria-pressed"), "false");
+    } finally {
+      global.window.getSelection = originalGetSelection;
+    }
+  });
+
+  it("marks link active from the selected notes markup even when queryCommandState is false", () => {
+    const originalGetSelection = global.window.getSelection;
+    const paragraph = createMockElement({ tagName: "p" });
+    const anchor = createMockElement({ tagName: "a" });
+    const textNode = createTextNode("Linked");
+    paragraph.parentNode = taskNotesEditor;
+    paragraph.children = [anchor];
+    anchor.parentNode = paragraph;
+    anchor.children = [];
+    textNode.parentNode = anchor;
+    taskNotesEditor.children = [paragraph];
+    global.window.getSelection = () => ({
+      anchorNode: textNode,
+      rangeCount: 1,
+      isCollapsed: false,
+      getRangeAt() {
+        return {
+          collapsed: false,
+          startContainer: textNode,
+          getBoundingClientRect() {
+            return {
+              left: 180,
+              top: 260,
+              right: 240,
+              bottom: 282,
+              width: 60,
+              height: 22
+            };
+          }
+        };
+      }
+    });
+
+    try {
+      initTaskNotesEditor();
+      taskNotesEditor.dispatchEvent({ type: "keyup" });
+
+      assert.strictEqual(linkButton.classList.contains("active"), true);
+      assert.strictEqual(linkButton.getAttribute("aria-pressed"), "true");
+    } finally {
+      global.window.getSelection = originalGetSelection;
+    }
+  });
+
+  it("marks code block active from the selected notes markup even when queryCommandState is false", () => {
+    const originalGetSelection = global.window.getSelection;
+    const pre = createMockElement({ tagName: "pre" });
+    const code = createMockElement({ tagName: "code" });
+    const textNode = createTextNode("const x = 1;");
+    pre.parentNode = taskNotesEditor;
+    pre.children = [code];
+    code.parentNode = pre;
+    code.children = [];
+    textNode.parentNode = code;
+    taskNotesEditor.children = [pre];
+    global.window.getSelection = () => ({
+      anchorNode: textNode,
+      rangeCount: 1,
+      isCollapsed: false,
+      getRangeAt() {
+        return {
+          collapsed: false,
+          startContainer: textNode,
+          getBoundingClientRect() {
+            return {
+              left: 180,
+              top: 260,
+              right: 240,
+              bottom: 282,
+              width: 60,
+              height: 22
+            };
+          }
+        };
+      }
+    });
+
+    try {
+      initTaskNotesEditor();
+      taskNotesEditor.dispatchEvent({ type: "keyup" });
+
+      assert.strictEqual(codeButton.classList.contains("active"), true);
+      assert.strictEqual(codeButton.getAttribute("aria-pressed"), "true");
     } finally {
       global.window.getSelection = originalGetSelection;
     }
@@ -1219,10 +2147,13 @@ describe("task notes", () => {
         return {
           body: {
             firstElementChild: createElementNode("div", [
+              createElementNode("h1", [createTextNode("Title")]),
               createTextNode("Lead "),
               createElementNode("b", [createTextNode("Bold")]),
+              createElementNode("a", [createTextNode("Link")], { href: "example.com" }),
               createElementNode("br"),
               createElementNode("div", [createTextNode("Block")]),
+              createElementNode("pre", [createElementNode("code", [createTextNode("const x = 1;")])]),
               createElementNode("p"),
               createElementNode("ul", [
                 createElementNode("li", [createTextNode("One")]),
@@ -1236,7 +2167,10 @@ describe("task notes", () => {
 
     const html = sanitizeTaskNotesHtml("<p>ignored</p>");
 
-    assert.strictEqual(html, "Lead <strong>Bold</strong><br><p>Block</p><ul><li>One</li></ul>");
+    assert.strictEqual(
+      html,
+      "<h1>Title</h1>Lead <strong>Bold</strong><a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\">Link</a><br><p>Block</p><pre><code>const x = 1;</code></pre><ul><li>One</li></ul>"
+    );
   });
 
   it("extracts nested list text through the DOM parser path", () => {
@@ -1430,16 +2364,38 @@ describe("task notes", () => {
     delete editor.insertAdjacentElement;
     editorParent.appendChild(editor);
 
-    const createdToolbar = ensureTaskNotesToolbar(editor);
+  const createdToolbar = ensureTaskNotesToolbar(editor);
+  const toolbarBuffer = createdToolbar.children.find(
+    (child) => child?.dataset?.testSkedpal === "task-notes-toolbar-buffer"
+  );
+  const headingToolbarButton = createdToolbar.children.find(
+    (child) => child?.dataset?.commandId === "heading1"
+  );
 
-    assert.strictEqual(editorParent.children[0], createdToolbar);
-    assert.strictEqual(editor.previousElementSibling, createdToolbar);
-    assert.strictEqual(createdToolbar.dataset.testSkedpal, "task-notes-toolbar");
+  assert.strictEqual(editorParent.children[0], createdToolbar);
+  assert.strictEqual(editor.previousElementSibling, createdToolbar);
+  assert.strictEqual(createdToolbar.dataset.testSkedpal, "task-notes-toolbar");
+  assert.strictEqual(createdToolbar.children[0], toolbarBuffer);
     assert.strictEqual(
       createdToolbar.children.some((child) => child?.dataset?.commandId === "strikethrough"),
       true
     );
-  });
+    assert.strictEqual(
+      createdToolbar.children.some((child) => child?.dataset?.commandId === "heading1"),
+      true
+    );
+    assert.strictEqual(
+      createdToolbar.children.some((child) => child?.dataset?.commandId === "link"),
+      true
+    );
+  assert.strictEqual(
+    createdToolbar.children.some((child) => child?.dataset?.commandId === "codeblock"),
+    true
+  );
+  assert.strictEqual(toolbarBuffer?.disabled, true);
+  assert.strictEqual(headingToolbarButton?.children?.[0]?.textContent, "H1");
+  assert.strictEqual(headingToolbarButton?.children?.[0]?.dataset?.testSkedpal, "task-notes-toolbar-label");
+});
 
   it("returns null when there is no editor for toolbar creation and ignores empty editor prep", () => {
     assert.strictEqual(ensureTaskNotesToolbar(null), null);

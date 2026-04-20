@@ -1,5 +1,6 @@
 let preserveSelectionOnMouseDown = false;
 let collapseSelectionFromClick = false;
+let pendingToolbarCommandIds = new Set();
 
 function getTaskNotesSelection() {
   if (typeof window?.getSelection !== "function") {return null;}
@@ -66,9 +67,13 @@ export function shouldPreserveTaskNotesSelectionOnMouseDown(taskNotesEditor, eve
   return true;
 }
 
-export function armTaskNotesCollapseSelectionFromClick() {
+export function armTaskNotesCollapseSelectionFromClick(commandId = "") {
   preserveSelectionOnMouseDown = false;
   collapseSelectionFromClick = true;
+  const normalizedCommandId = String(commandId || "").toLowerCase();
+  if (normalizedCommandId) {
+    pendingToolbarCommandIds.add(normalizedCommandId);
+  }
 }
 
 export function shouldCollapseTaskNotesSelectionFromClick(taskNotesEditor) {
@@ -79,6 +84,13 @@ export function shouldCollapseTaskNotesSelectionFromClick(taskNotesEditor) {
 export function consumeTaskNotesMouseDownState() {
   preserveSelectionOnMouseDown = false;
   collapseSelectionFromClick = false;
+  pendingToolbarCommandIds = new Set();
+}
+
+export function consumeTaskNotesPendingToolbarCommandIds() {
+  const consumed = [...pendingToolbarCommandIds];
+  pendingToolbarCommandIds = new Set();
+  return consumed;
 }
 
 export function collapseTaskNotesSelectionFromMouseDown(taskNotesEditor, event) {

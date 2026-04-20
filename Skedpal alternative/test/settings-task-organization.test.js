@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
+import { restoreTestCrypto, setTestCrypto } from "./test-crypto.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -157,9 +158,9 @@ function installDomStubs() {
     }
   };
   global.Element = FakeElement;
-  global.crypto = {
+  setTestCrypto({
     randomUUID: () => "uuid-test-id"
-  };
+  });
   global.__skedpalTestLoadTasks = async () => {};
 }
 
@@ -206,7 +207,6 @@ const originalDocument = global.document;
 const originalWindow = global.window;
 const originalFetch = global.fetch;
 const originalElement = global.Element;
-const originalCrypto = global.crypto;
 const originalConsoleError = console.error;
 
 installDomStubs();
@@ -249,7 +249,7 @@ describe("task organization review", () => {
     global.window = originalWindow;
     global.fetch = originalFetch;
     global.Element = originalElement;
-    global.crypto = originalCrypto || global.crypto;
+    restoreTestCrypto();
     delete global.__skedpalTestLoadTasks;
   });
 

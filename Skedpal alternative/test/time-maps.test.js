@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { describe, it, beforeEach, afterEach } from "mocha";
+import { setTestCrypto } from "./test-crypto.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -211,14 +212,7 @@ function installDomStubs() {
   const cryptoStub = {
     randomUUID: () => "tm-uuid"
   };
-  try {
-    global.crypto = cryptoStub;
-  } catch {
-    Object.defineProperty(global, "crypto", {
-      configurable: true,
-      value: cryptoStub
-    });
-  }
+  setTestCrypto(cryptoStub);
 }
 
 installDomStubs();

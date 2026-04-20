@@ -3,6 +3,24 @@ import assert from "assert";
 import { beforeEach, describe, it } from "mocha";
 import { getTaskImagesByTaskId, saveTaskImage } from "../src/data/db.js";
 
+const originalNavigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+
+function setTestNavigator(navigatorValue) {
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    writable: true,
+    value: navigatorValue
+  });
+}
+
+function restoreTestNavigator() {
+  if (originalNavigatorDescriptor) {
+    Object.defineProperty(globalThis, "navigator", originalNavigatorDescriptor);
+    return;
+  }
+  delete globalThis.navigator;
+}
+
 class FakeElement {
   constructor(tagName = "div") {
     this.tagName = tagName.toUpperCase();
@@ -497,37 +515,34 @@ describe("task image viewer", () => {
   });
 
   it("returns no navigator clipboard files when clipboard read is unavailable", async () => {
-    const originalNavigator = global.navigator;
-    global.navigator = {};
+    setTestNavigator({});
     try {
       assert.deepStrictEqual(await getNavigatorClipboardImageFiles(), []);
     } finally {
-      global.navigator = originalNavigator;
+      restoreTestNavigator();
     }
   });
 
   it("reads image blobs from navigator clipboard when available", async () => {
-    const originalNavigator = global.navigator;
-    global.navigator = {
+    setTestNavigator({
       clipboard: {
         read: async () => [{
           types: ["image/png"],
           getType: async () => ({ type: "image/png", size: 10 })
         }]
       }
-    };
+    });
     try {
       const files = await getNavigatorClipboardImageFiles();
       assert.strictEqual(files.length, 1);
       assert.strictEqual(files[0].type, "image/png");
       assert.ok(String(files[0].name || "").includes("clipboard-image-"));
     } finally {
-      global.navigator = originalNavigator;
+      restoreTestNavigator();
     }
   });
 
   it("uses the File constructor for navigator clipboard images when available", async () => {
-    const originalNavigator = global.navigator;
     const originalFile = global.File;
     global.File = class {
       constructor(parts, name, options) {
@@ -537,58 +552,55 @@ describe("task image viewer", () => {
         this.lastModified = options.lastModified;
       }
     };
-    global.navigator = {
+    setTestNavigator({
       clipboard: {
         read: async () => [{
           types: ["image/jpeg"],
           getType: async () => ({ type: "image/jpeg", size: 5 })
         }]
       }
-    };
+    });
     try {
       const files = await getNavigatorClipboardImageFiles();
       assert.strictEqual(files.length, 1);
       assert.ok(files[0] instanceof global.File);
       assert.strictEqual(files[0].type, "image/jpeg");
     } finally {
-      global.navigator = originalNavigator;
+      restoreTestNavigator();
       global.File = originalFile;
     }
   });
 
   it("returns no navigator clipboard files when clipboard read fails", async () => {
-    const originalNavigator = global.navigator;
-    global.navigator = {
+    setTestNavigator({
       clipboard: {
         read: async () => {
           throw new Error("Clipboard denied");
         }
       }
-    };
+    });
     try {
       assert.deepStrictEqual(await getNavigatorClipboardImageFiles({ logWarn: () => {} }), []);
     } finally {
-      global.navigator = originalNavigator;
+      restoreTestNavigator();
     }
   });
 
   it("returns no navigator clipboard files when the clipboard is empty", async () => {
-    const originalNavigator = global.navigator;
-    global.navigator = {
+    setTestNavigator({
       clipboard: {
         read: async () => []
       }
-    };
+    });
     try {
       assert.deepStrictEqual(await getNavigatorClipboardImageFiles(), []);
     } finally {
-      global.navigator = originalNavigator;
+      restoreTestNavigator();
     }
   });
 
   it("skips navigator clipboard items without usable image blobs", async () => {
-    const originalNavigator = global.navigator;
-    global.navigator = {
+    setTestNavigator({
       clipboard: {
         read: async () => [
           {
@@ -604,25 +616,24 @@ describe("task image viewer", () => {
           }
         ]
       }
-    };
+    });
     try {
       assert.deepStrictEqual(await getNavigatorClipboardImageFiles(), []);
     } finally {
-      global.navigator = originalNavigator;
+      restoreTestNavigator();
     }
   });
 
   it("skips navigator clipboard items without image metadata", async () => {
-    const originalNavigator = global.navigator;
-    global.navigator = {
+    setTestNavigator({
       clipboard: {
         read: async () => [{}]
       }
-    };
+    });
     try {
       assert.deepStrictEqual(await getNavigatorClipboardImageFiles(), []);
     } finally {
-      global.navigator = originalNavigator;
+      restoreTestNavigator();
     }
   });
 

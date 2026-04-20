@@ -1,6 +1,7 @@
 import assert from "assert";
-import { describe, it } from "mocha";
+import { afterEach, describe, it } from "mocha";
 import { setTimeout as realSetTimeout, clearTimeout as realClearTimeout } from "timers";
+import { restoreTestCrypto, setTestCrypto } from "./test-crypto.js";
 
 import {
   applyPrioritySelectColor,
@@ -279,19 +280,17 @@ describe("duration input helpers", () => {
 });
 
 describe("ids, formatting, and time maps", () => {
-  const originalCrypto = global.crypto;
-
   afterEach(() => {
-    global.crypto = originalCrypto;
+    restoreTestCrypto();
   });
 
   it("uses crypto uuid when available", () => {
-    global.crypto = { randomUUID: () => "uuid-123" };
+    setTestCrypto({ randomUUID: () => "uuid-123" });
     assert.strictEqual(uuid(), "uuid-123");
   });
 
   it("falls back to Math.random for uuid", () => {
-    global.crypto = {};
+    setTestCrypto({});
     const value = uuid();
     assert.strictEqual(typeof value, "string");
     assert.ok(value.length > 0);

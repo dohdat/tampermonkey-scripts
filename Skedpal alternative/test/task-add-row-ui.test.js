@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
+import { restoreTestCrypto, setTestCrypto } from "./test-crypto.js";
 
 import {
   ADD_TASK_BUTTON_TEST_ID,
@@ -147,6 +148,7 @@ describe("task add row ui helpers", () => {
     global.HTMLElement = originalHTMLElement;
     global.window = originalWindow;
     global.Event = originalEvent;
+    restoreTestCrypto();
   });
 
   it("builds add-task row structure with expected data-test hooks", () => {
@@ -639,8 +641,7 @@ describe("task add row ui helpers", () => {
     input.dataset.addTaskSection = "sec-1";
     input.dataset.addTaskSubsection = "sub-1";
     state.tasksCache = [];
-    const originalCrypto = global.crypto;
-    global.crypto = {
+    setTestCrypto({
       randomUUID: (() => {
         let counter = 0;
         return () => {
@@ -648,7 +649,7 @@ describe("task add row ui helpers", () => {
           return `quick-add-${counter}`;
         };
       })()
-    };
+    });
     let refreshCalls = 0;
     const dispatched = [];
     global.window.dispatchEvent = (event) => {
@@ -692,7 +693,6 @@ describe("task add row ui helpers", () => {
     assert.deepStrictEqual(dispatched, ["skedpal:tasks-updated"]);
     await Promise.all(state.tasksCache.map((task) => deleteTask(task.id)));
     state.tasksCache = [];
-    global.crypto = originalCrypto;
   });
 
   it("collapses add-task input on Escape keydown", async () => {
@@ -879,8 +879,7 @@ describe("task add row ui helpers", () => {
     input.dataset.addTaskSubsection = "sub-1";
     input.value = "Prepended task";
     state.tasksCache = [];
-    const originalCrypto = global.crypto;
-    global.crypto = {
+    setTestCrypto({
       randomUUID: (() => {
         let counter = 0;
         return () => {
@@ -888,7 +887,7 @@ describe("task add row ui helpers", () => {
           return `quick-batch-${counter}`;
         };
       })()
-    };
+    });
 
     await handleTaskListInputPaste(
       {
@@ -909,7 +908,6 @@ describe("task add row ui helpers", () => {
     );
     await Promise.all(state.tasksCache.map((task) => deleteTask(task.id)));
     state.tasksCache = [];
-    global.crypto = originalCrypto;
   });
 
   it("does not duplicate the current input when it matches the first pasted task", async () => {
@@ -930,8 +928,7 @@ describe("task add row ui helpers", () => {
     input.dataset.addTaskSubsection = "sub-1";
     input.value = "Same first task";
     state.tasksCache = [];
-    const originalCrypto = global.crypto;
-    global.crypto = {
+    setTestCrypto({
       randomUUID: (() => {
         let counter = 0;
         return () => {
@@ -939,7 +936,7 @@ describe("task add row ui helpers", () => {
           return `quick-match-${counter}`;
         };
       })()
-    };
+    });
 
     await handleTaskListInputPaste(
       {
@@ -960,7 +957,6 @@ describe("task add row ui helpers", () => {
     );
     await Promise.all(state.tasksCache.map((task) => deleteTask(task.id)));
     state.tasksCache = [];
-    global.crypto = originalCrypto;
   });
 
   it("refreshes pasted quick-add tasks immediately without section context", async () => {
@@ -978,8 +974,7 @@ describe("task add row ui helpers", () => {
     input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
     input._matches.add("[data-add-task-input]");
     state.tasksCache = null;
-    const originalCrypto = global.crypto;
-    global.crypto = {
+    setTestCrypto({
       randomUUID: (() => {
         let counter = 0;
         return () => {
@@ -987,7 +982,7 @@ describe("task add row ui helpers", () => {
           return `quick-root-${counter}`;
         };
       })()
-    };
+    });
     const dispatched = [];
     global.window.dispatchEvent = (event) => {
       dispatched.push(event.type);
@@ -1006,7 +1001,6 @@ describe("task add row ui helpers", () => {
     assert.deepStrictEqual(dispatched, ["skedpal:tasks-updated"]);
     await Promise.all(tasks.map((task) => deleteTask(task.id)));
     state.tasksCache = [];
-    global.crypto = originalCrypto;
   });
 
   it("applies grammar fixes from the quick-add grammar button", async () => {

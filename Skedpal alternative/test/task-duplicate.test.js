@@ -1,31 +1,19 @@
 import assert from "assert";
-import { describe, it, beforeEach } from "mocha";
+import { after, beforeEach, describe, it } from "mocha";
+import { createSequentialCrypto, restoreTestCrypto, setTestCrypto } from "./test-crypto.js";
 
-global.crypto = {
-  randomUUID: (() => {
-    let counter = 0;
-    return () => {
-      counter += 1;
-      return `uuid-${counter}`;
-    };
-  })()
-};
+setTestCrypto(createSequentialCrypto());
 
 const { buildDuplicateTasks, saveDuplicatedTaskTree } = await import("../src/ui/tasks/task-duplicate.js");
 const { getTaskAndDescendants } = await import("../src/ui/utils.js");
 
 function resetUuidCounter() {
-  global.crypto.randomUUID = (() => {
-    let counter = 0;
-    return () => {
-      counter += 1;
-      return `uuid-${counter}`;
-    };
-  })();
+  setTestCrypto(createSequentialCrypto());
 }
 
 describe("task duplication", () => {
   beforeEach(() => resetUuidCounter());
+  after(() => restoreTestCrypto());
 
   it("returns empty when no originals are provided", () => {
     assert.deepStrictEqual(buildDuplicateTasks(null, []), []);

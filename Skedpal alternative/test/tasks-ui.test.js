@@ -1,17 +1,10 @@
 import "fake-indexeddb/auto.js";
 import assert from "assert";
-import { describe, it, beforeEach } from "mocha";
+import { after, beforeEach, describe, it } from "mocha";
 import { parseLocalDateInput } from "../src/ui/utils.js";
+import { createSequentialCrypto, restoreTestCrypto, setTestCrypto } from "./test-crypto.js";
 
-global.crypto = {
-  randomUUID: (() => {
-    let counter = 0;
-    return () => {
-      counter += 1;
-      return `uuid-${counter}`;
-    };
-  })()
-};
+setTestCrypto(createSequentialCrypto());
 
 const {
   computeTaskReorderUpdates,
@@ -22,17 +15,12 @@ const {
 } = await import("../src/ui/tasks/tasks.js");
 
 function resetUuidCounter() {
-  global.crypto.randomUUID = (() => {
-    let counter = 0;
-    return () => {
-      counter += 1;
-      return `uuid-${counter}`;
-    };
-  })();
+  setTestCrypto(createSequentialCrypto());
 }
 
 describe("task reorder", () => {
   beforeEach(() => resetUuidCounter());
+  after(() => restoreTestCrypto());
   it("reorders tasks across sections with subtasks", () => {
     const tasks = [
       { id: "p1", title: "Parent", section: "s1", subsection: "", order: 1 },

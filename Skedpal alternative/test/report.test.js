@@ -1,18 +1,38 @@
 import assert from "assert";
 import { describe, it } from "mocha";
-import {
+
+global.document = {
+  querySelectorAll: () => [],
+  querySelector: () => null,
+  getElementById: () => null,
+  createElement: () => ({
+    style: {},
+    setAttribute: () => {},
+    appendChild: () => {},
+    classList: { toggle: () => {} }
+  }),
+  head: { appendChild: () => {} }
+};
+global.window = {
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  dispatchEvent: () => {}
+};
+
+const {
   getMissedTaskRows,
   getRepeatScheduleRows,
+  setActiveReportSection,
   getTimeMapUsageRows,
   getUniqueAvailabilityMinutes
-} from "../src/ui/report.js";
-import { sumIntervalsMinutes } from "../src/ui/report-timemap-helpers.js";
-import { state } from "../src/ui/state/page-state.js";
-import {
+} = await import("../src/ui/report.js");
+const { sumIntervalsMinutes } = await import("../src/ui/report-timemap-helpers.js");
+const { state } = await import("../src/ui/state/page-state.js");
+const {
   CALENDAR_EVENTS_CACHE_PREFIX,
   CALENDAR_EXTERNAL_BUFFER_HOURS,
   MS_PER_HOUR
-} from "../src/constants.js";
+} = await import("../src/constants.js");
 
 function buildRangeKey(range, viewMode, calendarIds) {
   const idsKey = Array.isArray(calendarIds)
@@ -99,6 +119,20 @@ describe("report", () => {
 
     assert.strictEqual(rows[0].sectionLabel, "Personal");
     assert.strictEqual(rows[0].subsectionLabel, "Errands");
+  });
+
+  it("accepts valid report sections without forcing a fallback", () => {
+    const previousSection = state.reportActiveSection;
+    try {
+      state.reportActiveSection = "repeats";
+      assert.strictEqual(setActiveReportSection("repeats"), false);
+      assert.strictEqual(state.reportActiveSection, "repeats");
+
+      assert.strictEqual(setActiveReportSection("reminders"), true);
+      assert.strictEqual(state.reportActiveSection, "reminders");
+    } finally {
+      state.reportActiveSection = previousSection;
+    }
   });
 
   it("includes scheduled tasks when they have missed counts", () => {
@@ -346,6 +380,83 @@ describe("report", () => {
     assert.strictEqual(rows[0].subsectionLabel, "No subsection");
   });
 
+  it("sorts equally missed tasks by status, deadline, and title", () => {
+    const rows = getMissedTaskRows(
+      [
+        {
+          id: "scheduled-b",
+          title: "Beta",
+          scheduleStatus: "scheduled",
+          missedCount: 1,
+          expectedCount: 0,
+          priority: 2
+        },
+        {
+          id: "scheduled-a",
+          title: "Alpha",
+          scheduleStatus: "scheduled",
+          missedCount: 1,
+          expectedCount: 0,
+          priority: 2
+        },
+        {
+          id: "scheduled-deadline",
+          title: "With deadline",
+          scheduleStatus: "scheduled",
+          missedCount: 1,
+          expectedCount: 0,
+          priority: 2,
+          deadline: "2026-02-01T00:00:00.000Z"
+        },
+        {
+          id: "ignored",
+          title: "Ignored",
+          scheduleStatus: "ignored",
+          missedCount: 1,
+          expectedCount: 0,
+          priority: 2
+        },
+        {
+          id: "unscheduled",
+          title: "Unscheduled",
+          scheduleStatus: "unscheduled",
+          missedCount: 1,
+          expectedCount: 0,
+          priority: 2
+        }
+      ],
+      {}
+    );
+
+    assert.deepStrictEqual(rows.map((row) => row.id), [
+      "unscheduled",
+      "ignored",
+      "scheduled-deadline",
+      "scheduled-a",
+      "scheduled-b"
+    ]);
+  });
+
+  it("uses task field fallbacks when schedule metadata is missing or invalid", () => {
+    const rows = getMissedTaskRows(
+      [
+        {
+          id: "fallback-task",
+          title: "",
+          missedCount: 2,
+          startFrom: "not-a-date",
+          timeMapIds: "tm-1"
+        }
+      ],
+      {}
+    );
+
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].title, "Untitled task");
+    assert.strictEqual(rows[0].status, "unscheduled");
+    assert.deepStrictEqual(rows[0].timeMapIds, []);
+  });
+
   it("excludes completed tasks from missed rows", () => {
     const rows = getMissedTaskRows(
       [
@@ -493,6 +604,44 @@ describe("report", () => {
     assert.deepStrictEqual(
       rows[1].tasks.map((task) => task.id),
       ["repeat-c"]
+    );
+  });
+
+  it("supports month, year, and custom repeat labels and sorts matching rows by label", () => {
+    const rows = getRepeatScheduleRows([
+      {
+        id: "custom-b",
+        title: "Beta custom",
+        priority: 0,
+        repeat: { type: "custom", unit: "quarter", interval: 1 }
+      },
+      {
+        id: "custom-a",
+        title: "Alpha custom",
+        priority: 0,
+        repeat: { type: "custom", unit: "quarter", interval: 1 }
+      },
+      {
+        id: "monthly-task",
+        title: "Monthly review",
+        priority: 1,
+        repeat: { type: "custom", unit: "month", interval: 1 }
+      },
+      {
+        id: "yearly-task",
+        title: "Yearly plan",
+        priority: 1,
+        repeat: { type: "custom", unit: "year", interval: 1 }
+      }
+    ]);
+
+    assert.deepStrictEqual(
+      rows.map((row) => row.scheduleLabel),
+      ["Custom repeat", "Monthly", "Yearly"]
+    );
+    assert.deepStrictEqual(
+      rows[0].tasks.map((task) => task.title),
+      ["Alpha custom", "Beta custom"]
     );
   });
 

@@ -1,8 +1,14 @@
 import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { after, beforeEach, describe, it } from "mocha";
+import fakeIndexedDbPkg from "fake-indexeddb";
 import { parseLocalDateInput } from "../src/ui/utils.js";
 import { createSequentialCrypto, restoreTestCrypto, setTestCrypto } from "./test-crypto.js";
+
+const { indexedDB: fakeIndexedDB, IDBKeyRange: fakeIDBKeyRange } = fakeIndexedDbPkg;
+
+globalThis.indexedDB ??= fakeIndexedDB;
+globalThis.IDBKeyRange ??= fakeIDBKeyRange;
 
 setTestCrypto(createSequentialCrypto());
 
@@ -84,6 +90,24 @@ describe("task reorder", () => {
     assert.strictEqual(byId.get("t2").order, 1);
     assert.strictEqual(byId.has("t3"), false);
     assert.strictEqual(byId.get("t1").order, 2);
+  });
+
+  it("reorders multiple roots across sections", () => {
+    const tasks = [
+      { id: "root-a", title: "Root A", section: "s1", subsection: "", order: 1, subtaskParentId: null },
+      { id: "root-b", title: "Root B", section: "s1", subsection: "", order: 2, subtaskParentId: null },
+      { id: "dest", title: "Destination", section: "s2", subsection: "", order: 1, subtaskParentId: null }
+    ];
+
+    const result = computeTaskReorderUpdatesForMultiple(tasks, ["root-a", "root-b"], "s2", "", "dest");
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(result.changed, true);
+    assert.strictEqual(byId.get("root-a").section, "s2");
+    assert.strictEqual(byId.get("root-a").order, 1);
+    assert.strictEqual(byId.get("root-b").section, "s2");
+    assert.strictEqual(byId.get("root-b").order, 2);
+    assert.strictEqual(byId.get("dest").order, 3);
   });
 });
 
@@ -216,6 +240,45 @@ describe("subsection priority sort", () => {
     );
     assert.deepStrictEqual(rows, { updates: [], changed: false });
   });
+
+  it("uses normalized priority, order, and title tie-breakers during subsection sorting", () => {
+    const result = computeSubsectionPrioritySortUpdates(
+      [
+        {
+          id: "beta",
+          title: "Beta",
+          section: "s1",
+          subsection: "sub1",
+          order: "bad",
+          priority: "bad"
+        },
+        {
+          id: "alpha",
+          title: "Alpha",
+          section: "s1",
+          subsection: "sub1",
+          order: "bad",
+          priority: "bad"
+        },
+        {
+          id: "gamma",
+          title: "Gamma",
+          section: "s1",
+          subsection: "sub1",
+          order: 1,
+          priority: 1
+        }
+      ],
+      "s1",
+      "sub1",
+      { deprioritizeFutureStartFrom: false }
+    );
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(byId.get("alpha").order, 1);
+    assert.strictEqual(byId.get("beta").order, 2);
+    assert.strictEqual(byId.get("gamma").order, 3);
+  });
 });
 
 describe("task defaults", () => {
@@ -270,6 +333,32 @@ describe("task defaults", () => {
     assert.strictEqual(normalized[0].streakEnabled, true);
     assert.deepStrictEqual(normalized[0].repeat, { type: "custom", unit: "week" });
     assert.strictEqual(normalized[0].scheduleStatus, "scheduled");
+  });
+
+  it("leaves already-normalized tasks unchanged", async () => {
+    const tasks = [
+      {
+        id: "normalized-1",
+        title: "Normalized",
+        section: "s1",
+        subsection: "",
+        order: 1,
+        minBlockMin: 15,
+        subtaskParentId: null,
+        startFrom: null,
+        streakEnabled: false,
+        completed: false,
+        completedAt: null,
+        completedOccurrences: [],
+        reminders: [],
+        repeat: { type: "none" },
+        scheduleStatus: "unscheduled"
+      }
+    ];
+
+    const normalized = await ensureTaskIds(tasks);
+
+    assert.deepStrictEqual(normalized, tasks);
   });
 });
 
@@ -344,6 +433,30 @@ describe("task migrations", () => {
     const first = list.find((sub) => sub.id === "sub1");
     assert.strictEqual(first.favoriteOrder, null);
     assert.deepStrictEqual(first.template, { title: "Template" });
+  });
+
+  it("deduplicates repeated section and subsection ids during migration", async () => {
+    const settings = {
+      sections: [
+        { id: "s1", name: "", favoriteOrder: "bad" },
+        { id: "s1", name: "Duplicate" }
+      ],
+      subsections: {
+        s1: [
+          { id: "sub1", name: "First" },
+          { id: "sub1", name: "Duplicate" }
+        ],
+        MissingSection: [{ id: "skip-me", name: "Skip me" }]
+      }
+    };
+
+    const result = await migrateSectionsAndTasks([], settings);
+
+    assert.strictEqual(result.settings.sections.length, 1);
+    assert.strictEqual(result.settings.sections[0].name, "Untitled section");
+    assert.strictEqual(result.settings.sections[0].favoriteOrder, null);
+    assert.strictEqual(result.settings.subsections.s1.length, 1);
+    assert.strictEqual(result.settings.subsections.s1[0].id, "sub1");
   });
 });
 

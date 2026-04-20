@@ -842,7 +842,7 @@ describe("repeat complete modal", () => {
     }
   });
 
-  it("uses the repeating parent cycle when projecting completion-based subtask occurrences", () => {
+  it("uses the subtask's own completion chain when projecting completion-based occurrences", () => {
     const OriginalDate = Date;
     const fixedNow = new OriginalDate(2026, 3, 11, 12, 0, 0, 0);
     global.Date = class extends OriginalDate {
@@ -895,8 +895,8 @@ describe("repeat complete modal", () => {
       const availableTimes = options.map((option) =>
         findByTestId(option, "repeat-complete-time")[0]?.textContent || ""
       );
-      assert.ok(availableLabels.includes("4/13/2026"));
-      assert.ok(!availableLabels.includes("4/18/2026"));
+      assert.ok(availableLabels.includes("4/18/2026"));
+      assert.ok(!availableLabels.includes("4/13/2026"));
       assert.strictEqual(availableTimes[0], "Unscheduled");
     } finally {
       global.Date = OriginalDate;

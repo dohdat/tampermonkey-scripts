@@ -456,6 +456,10 @@ function applySequentialCandidateOrdering(sortedCandidates, sequentialInfoById) 
     groups.get(info.groupId).push({ candidate, flatIndex: info.flatIndex });
   });
   function compareGroupEntries(a, b) {
+    const indexComparison = compareSequentialIndex(a.flatIndex, b.flatIndex);
+    if (indexComparison !== 0) {
+      return indexComparison;
+    }
     const aCycle = a.candidate?.occurrenceCycleStart;
     const bCycle = b.candidate?.occurrenceCycleStart;
     if (aCycle instanceof Date && bCycle instanceof Date) {
@@ -464,7 +468,7 @@ function applySequentialCandidateOrdering(sortedCandidates, sequentialInfoById) 
         return cycleComparison;
       }
     }
-    return compareSequentialIndex(a.flatIndex, b.flatIndex);
+    return compareCandidateOrder(a.candidate, b.candidate);
   }
   groups.forEach((group, groupId) => {
     group.sort(compareGroupEntries);

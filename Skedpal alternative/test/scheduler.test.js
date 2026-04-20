@@ -2467,7 +2467,7 @@ describe("scheduler", () => {
     assert.ok(result.deferred.includes("child-2"));
   });
 
-  it("advances a repeating sequential-single chain to the next unfinished child in the current parent cycle", () => {
+  it("keeps repeating sequential-single chains in subtask order even when later children are due sooner", () => {
     const now = new Date(2026, 3, 7, 8, 0, 0, 0);
     const timeMaps = [
       {
@@ -2534,9 +2534,85 @@ describe("scheduler", () => {
     });
 
     assert.strictEqual(result.scheduled.length, 1);
-    assert.strictEqual(result.scheduled[0].taskId, "fold");
-    assert.strictEqual(result.deferred.includes("fold"), false);
+    assert.strictEqual(result.scheduled[0].taskId, "wash");
+    assert.ok(result.deferred.includes("fold"));
     assert.strictEqual(result.unscheduled.includes("wash"), false);
+  });
+
+  it("keeps repeating sequential chains in subtask order even when later children are due sooner", () => {
+    const now = new Date(2026, 3, 7, 8, 0, 0, 0);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: [{ day: now.getDay(), startTime: "09:00", endTime: "12:00" }]
+      }
+    ];
+    const tasks = [
+      {
+        id: "parent",
+        title: "Washing clothes tasks",
+        subtaskScheduleMode: "sequential",
+        repeatAnchor: new Date(2026, 3, 6, 8, 0, 0, 0),
+        completedOccurrences: [],
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        }
+      },
+      {
+        id: "wash",
+        title: "Wash & dry clothes",
+        durationMin: 15,
+        minBlockMin: 15,
+        timeMapIds: ["tm-1"],
+        subtaskParentId: "parent",
+        order: 1,
+        repeatAnchor: new Date(2026, 0, 17, 8, 0, 0, 0),
+        completedOccurrences: ["2026-04-06"],
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        }
+      },
+      {
+        id: "fold",
+        title: "Fold clothes",
+        durationMin: 15,
+        minBlockMin: 15,
+        timeMapIds: ["tm-1"],
+        subtaskParentId: "parent",
+        order: 2,
+        repeatAnchor: new Date(2026, 3, 6, 8, 0, 0, 0),
+        completedOccurrences: [],
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        }
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 14,
+      now
+    });
+
+    assert.strictEqual(result.scheduled.length, 2);
+    const placements = [...result.scheduled].sort((a, b) => a.start - b.start);
+    assert.strictEqual(placements[0].taskId, "wash");
+    assert.strictEqual(placements[1].taskId, "fold");
+    assert.strictEqual(placements[0].start.getMonth(), 3);
+    assert.strictEqual(placements[0].start.getDate(), 14);
+    assert.strictEqual(placements[1].start.getMonth(), 3);
+    assert.strictEqual(placements[1].start.getDate(), 14);
   });
 
   it("schedules the first child in the next parent cycle after all sequential-single children are completed", () => {

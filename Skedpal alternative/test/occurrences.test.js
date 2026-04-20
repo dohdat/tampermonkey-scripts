@@ -464,8 +464,8 @@ describe("scheduler occurrences", () => {
     assert.deepStrictEqual(dates, []);
   });
 
-  it("uses the repeating parent cycle for completion-based daily subtasks", () => {
-    const localNow = new Date(2026, 3, 7, 12, 0, 0, 0);
+  it("uses each completion-based daily subtask's own completion chain", () => {
+    const localNow = new Date(2026, 3, 11, 12, 0, 0, 0);
     const parent = {
       id: "parent-repeat",
       title: "Washing clothes tasks",
@@ -495,8 +495,8 @@ describe("scheduler occurrences", () => {
       id: "fold-child",
       title: "Fold clothes",
       subtaskParentId: "parent-repeat",
-      repeatAnchor: new Date(2026, 3, 6, 8, 0, 0, 0),
-      completedOccurrences: [],
+      repeatAnchor: new Date(2026, 3, 11, 8, 0, 0, 0),
+      completedOccurrences: ["2026-04-11"],
       repeat: {
         type: "custom",
         unit: "day",
@@ -525,7 +525,7 @@ describe("scheduler occurrences", () => {
     assert.strictEqual(washUpcoming[0].date.getDate(), 13);
     assert.strictEqual(foldUpcoming.length, 1);
     assert.strictEqual(foldUpcoming[0].date.getMonth(), 3);
-    assert.strictEqual(foldUpcoming[0].date.getDate(), 7);
+    assert.strictEqual(foldUpcoming[0].date.getDate(), 18);
   });
 
   it("uses yearly month/day fields when no range end is provided", () => {

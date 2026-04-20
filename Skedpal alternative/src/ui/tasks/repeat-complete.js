@@ -164,81 +164,6 @@ function resolveProjectedCompletionMaxCount(task) {
   return Math.max(0, Number(task.repeat.end.count) || 0);
 }
 
-function normalizeRepeatSignature(repeat) {
-  if (!repeat || typeof repeat !== "object") {return "";}
-  return JSON.stringify(repeat);
-}
-
-function canSearchRepeatingAncestor(task, allTasks) {
-  return Boolean(task?.subtaskParentId && Array.isArray(allTasks) && allTasks.length);
-}
-
-function isMatchingCompletionAncestor(parentTask, targetRepeat) {
-  return Boolean(
-    parentTask &&
-    normalizeRepeatSignature(parentTask.repeat) === targetRepeat &&
-    parentTask.repeat?.unit === "day" &&
-    parentTask.repeat?.dayMode === "completion"
-  );
-}
-
-function findMatchingRepeatingAncestorTask(task, allTasks) {
-  if (!canSearchRepeatingAncestor(task, allTasks)) {return null;}
-  const targetRepeat = normalizeRepeatSignature(task.repeat);
-  if (!targetRepeat) {return null;}
-  const tasksById = new Map(allTasks.map((entry) => [entry?.id, entry]));
-  let parentId = task.subtaskParentId;
-  while (parentId) {
-    const parentTask = tasksById.get(parentId);
-    if (!parentTask) {return null;}
-    if (isMatchingCompletionAncestor(parentTask, targetRepeat)) {
-      return parentTask;
-    }
-    parentId = parentTask.subtaskParentId || "";
-  }
-  return null;
-}
-
-function hasCompletionRecordedInCycle(completedEntries, cycleStart, occurrenceDate) {
-  return completedEntries.some(({ date }) => date >= cycleStart && date <= occurrenceDate);
-}
-
-function resolveProjectedAncestorAnchor(task) {
-  return (
-    parseRepeatCompleteAnchor(task?.repeatAnchor) ||
-    parseRepeatCompleteAnchor(task?.startFrom) ||
-    parseRepeatCompleteAnchor(task?.deadline) ||
-    startOfLocalDay(new Date())
-  );
-}
-
-function buildAncestorProjectedOccurrence(task, cycleStart, today) {
-  const occurrenceDay = cycleStart < today ? today : cycleStart;
-  return {
-    occurrenceDay,
-    occurrenceDate: endOfLocalDay(occurrenceDay)
-  };
-}
-
-function resolveAncestorDrivenProjectedOccurrence(task, completedEntries, projectionTasks) {
-  const ancestorTask = findMatchingRepeatingAncestorTask(task, projectionTasks);
-  if (!ancestorTask) {return null;}
-  const interval = Math.max(1, Number(ancestorTask?.repeat?.interval) || 1);
-  const maxCount = resolveProjectedCompletionMaxCount(task);
-  if (completedEntries.length >= maxCount) {return null;}
-  const anchor = resolveProjectedAncestorAnchor(ancestorTask);
-  const limitDate = resolveProjectedCompletionLimitDate(task);
-  const today = startOfLocalDay(new Date());
-  for (let cycleStart = new Date(anchor); ; cycleStart = addLocalDays(cycleStart, interval)) {
-    const { occurrenceDay, occurrenceDate } =
-      buildAncestorProjectedOccurrence(task, cycleStart, today);
-    if (limitDate && occurrenceDate > limitDate) {return null;}
-    if (!hasCompletionRecordedInCycle(completedEntries, cycleStart, occurrenceDate)) {
-      return buildProjectedCompletionOccurrence(task, occurrenceDay, 0);
-    }
-  }
-}
-
 function resolveProjectedCompletionStart(task, completedEntries, interval) {
   const anchor =
     parseRepeatCompleteAnchor(task?.repeatAnchor) ||
@@ -272,14 +197,11 @@ function buildProjectionTasks(task) {
   return [task, ...tasks];
 }
 
-function buildFirstProjectedCompletionOccurrence(task, completedEntries, projectionTasks, interval) {
-  return (
-    resolveAncestorDrivenProjectedOccurrence(task, completedEntries, projectionTasks) ||
-    buildProjectedCompletionOccurrence(
-      task,
-      resolveProjectedCompletionStart(task, completedEntries, interval),
-      0
-    )
+function buildFirstProjectedCompletionOccurrence(task, completedEntries, interval) {
+  return buildProjectedCompletionOccurrence(
+    task,
+    resolveProjectedCompletionStart(task, completedEntries, interval),
+    0
   );
 }
 
@@ -306,7 +228,6 @@ function buildProjectedCompletionOccurrences(task, completedEntries) {
   const firstUpcoming = buildFirstProjectedCompletionOccurrence(
     task,
     completedEntries,
-    projectionTasks,
     interval
   );
   if (shouldSkipFirstProjectedOccurrence(firstUpcoming, completedEntries.length, maxCount, limitDate)) {

@@ -16,7 +16,6 @@ import {
 } from "../../constants.js";
 import {
   buildCompletedOccurrenceStore,
-  isCompletionRecordedInRange,
   isOccurrenceCompleted
 } from "./completion-utils.js";
 
@@ -48,50 +47,6 @@ function buildDailyCompletionInfo(task) {
     }
   });
   return { latest, count: uniqueDays.size };
-}
-
-function buildTaskMap(tasks) {
-  const map = new Map();
-  (tasks || []).forEach((task) => {
-    if (!task?.id) {return;}
-    map.set(task.id, task);
-  });
-  return map;
-}
-
-function normalizeRepeatSignature(repeat) {
-  if (!repeat || typeof repeat !== "object") {return "";}
-  return JSON.stringify(repeat);
-}
-
-function canSearchRepeatingAncestor(task, allTasks) {
-  return Boolean(task?.subtaskParentId && Array.isArray(allTasks) && allTasks.length > 0);
-}
-
-function isMatchingCompletionAncestor(parentTask, targetRepeat) {
-  return Boolean(
-    parentTask &&
-    normalizeRepeatSignature(parentTask.repeat) === targetRepeat &&
-    parentTask.repeat?.unit === "day" &&
-    parentTask.repeat?.dayMode === "completion"
-  );
-}
-
-function findMatchingRepeatingAncestorTask(task, allTasks) {
-  if (!canSearchRepeatingAncestor(task, allTasks)) {return null;}
-  const targetRepeat = normalizeRepeatSignature(task.repeat);
-  if (!targetRepeat) {return null;}
-  const tasksById = buildTaskMap(allTasks);
-  let parentId = task.subtaskParentId;
-  while (parentId) {
-    const parentTask = tasksById.get(parentId);
-    if (!parentTask) {return null;}
-    if (isMatchingCompletionAncestor(parentTask, targetRepeat)) {
-      return parentTask;
-    }
-    parentId = parentTask.subtaskParentId || "";
-  }
-  return null;
 }
 
 function advanceCompletionDailyCandidate(candidate, nowStart) {
@@ -466,42 +421,23 @@ export function buildOccurrenceDates(task, now, horizonEnd) {
   return handler ? handler(context) : [];
 }
 
-function buildAncestorDrivenCompletionEntries(task, now, horizonEnd, allTasks) {
-  const ancestorTask = findMatchingRepeatingAncestorTask(task, allTasks);
-  if (!ancestorTask) {return null;}
-  const context = buildRepeatContext(ancestorTask, now, horizonEnd, ancestorTask.repeat);
-  const childCompletedStore = buildCompletedOccurrenceStore(task.completedOccurrences);
-  let entry = buildCompletionBasedDailyOccurrenceEntry(context);
-  while (entry) {
-    if (!isCompletionRecordedInRange(childCompletedStore, entry.cycleStart, entry.date)) {
-      return [entry];
-    }
-    entry = buildCompletionBasedDailyOccurrenceEntryFromCycleStart(
-      addDays(entry.cycleStart, context.interval),
-      context.nowStart,
-      context.limitDate,
-      context.horizonEnd
-    );
-  }
-  return [];
-}
-
 export function getOccurrenceEntries(
   task,
   now = new Date(),
   horizonEnd,
-  allTasks = null
+  _allTasks = null
 ) {
   if (!task) {return [];}
   const effectiveHorizonEnd =
     horizonEnd instanceof Date && !Number.isNaN(horizonEnd.getTime())
       ? horizonEnd
       : endOfDay(addDays(now, DAYS_PER_YEAR));
-  const ancestorEntries = buildAncestorDrivenCompletionEntries(task, now, effectiveHorizonEnd, allTasks);
-  if (ancestorEntries) {
-    return ancestorEntries;
-  }
   const normalized = normalizeTask(task, now, effectiveHorizonEnd);
+  if (normalized.repeat?.unit === "day" && normalized.repeat?.dayMode === "completion") {
+    const context = buildRepeatContext(normalized, now, effectiveHorizonEnd, normalized.repeat);
+    const entry = buildCompletionBasedDailyOccurrenceEntry(context);
+    return entry ? [entry] : [];
+  }
   return buildOccurrenceDates(normalized, now, effectiveHorizonEnd).map((date) => ({ date }));
 }
 

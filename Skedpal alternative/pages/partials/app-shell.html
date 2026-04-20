@@ -458,7 +458,7 @@
         </div>
         <div
           id="task-bulk-edit-banner"
-          class="hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-y-auto rounded-xl border-slate-800 bg-slate-950/90 px-3 py-2 opacity-0 translate-y-2 scale-[0.98] shadow-lg transition-[opacity,transform] duration-150 ease-out will-change-transform backdrop-blur"
+          class="hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-visible rounded-xl border-slate-800 bg-slate-950/90 px-3 py-2 opacity-0 translate-y-2 scale-[0.98] shadow-lg transition-[opacity,transform] duration-150 ease-out will-change-transform backdrop-blur"
           role="dialog"
           aria-label="Bulk edit selected tasks"
           tabindex="-1"
@@ -654,13 +654,60 @@
             </label>
             <label class="field min-w-0" data-test-skedpal="task-bulk-edit-move-to-field">
               <span class="field-label text-[10px]">Move to</span>
-              <select
-                id="task-bulk-edit-move-to"
-                class="field-input text-[11px] py-1"
-                data-test-skedpal="task-bulk-edit-move-to-input"
+              <div
+                class="relative"
+                data-test-skedpal="task-bulk-edit-move-to-wrap"
               >
-                <option value="">Keep</option>
-              </select>
+                <button
+                  id="task-bulk-edit-move-to-trigger"
+                  type="button"
+                  class="field-input flex w-full items-center justify-between gap-2 text-[11px] py-1"
+                  aria-haspopup="true"
+                  aria-expanded="false"
+                  data-test-skedpal="task-bulk-edit-move-to-trigger"
+                >
+                  <span
+                    id="task-bulk-edit-move-to-summary"
+                    class="truncate text-left"
+                    data-test-skedpal="task-bulk-edit-move-to-summary"
+                  >
+                    Keep
+                  </span>
+                  <span class="text-slate-400" aria-hidden="true" data-test-skedpal="task-bulk-edit-move-to-caret">›</span>
+                </button>
+                <input
+                  id="task-bulk-edit-move-to"
+                  type="hidden"
+                  value=""
+                  data-test-skedpal="task-bulk-edit-move-to-input"
+                />
+                <div
+                  id="task-bulk-edit-move-to-panel"
+                  class="hidden absolute bottom-full left-0 z-30 mb-2 w-64 rounded-xl border border-slate-800 bg-slate-950/95 p-1 shadow-2xl"
+                  data-test-skedpal="task-bulk-edit-move-to-panel"
+                >
+                  <input
+                    id="task-bulk-edit-move-to-search"
+                    type="text"
+                    class="mb-1 w-full rounded-lg border border-slate-700 bg-slate-950/80 px-2 py-1 text-xs text-slate-100 outline-none placeholder:text-slate-500 focus:border-lime-400"
+                    placeholder="Type to search"
+                    autocomplete="off"
+                    data-test-skedpal="task-bulk-edit-move-to-search"
+                  />
+                  <div
+                    id="task-bulk-edit-move-to-options"
+                    class="max-h-[220px] overflow-y-auto"
+                    data-test-skedpal="task-bulk-edit-move-to-options"
+                  ></div>
+                  <div
+                    id="task-bulk-edit-move-to-empty"
+                    class="hidden px-2 py-2 text-xs text-slate-400"
+                    data-test-skedpal="task-bulk-edit-move-to-empty"
+                  >
+                    No matching destinations
+                  </div>
+                </div>
+              </div>
             </label>
           </div>
           <div class="mt-2" data-test-skedpal="task-bulk-edit-timemap-wrap">

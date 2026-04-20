@@ -68,11 +68,18 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="tasks-view"] .task-summary-row{flex-wrap:wrap;white-space:normal;row-gap:var(--space-0-2)}')
     );
     assert.ok(
-      markup.includes('class="hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-y-auto rounded-xl border-slate-800 bg-slate-950/90 px-3 py-2 opacity-0 translate-y-2 scale-[0.98] shadow-lg transition-[opacity,transform] duration-150 ease-out will-change-transform backdrop-blur"')
+      markup.includes('class="hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-visible rounded-xl border-slate-800 bg-slate-950/90 px-3 py-2 opacity-0 translate-y-2 scale-[0.98] shadow-lg transition-[opacity,transform] duration-150 ease-out will-change-transform backdrop-blur"')
     );
     assert.ok(markup.includes('data-test-skedpal="task-floating-panels"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-field"'));
+    assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-wrap"'));
+    assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-panel"'));
+    assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-trigger"'));
+    assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-summary"'));
+    assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-search"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-input"'));
+    assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-options"'));
+    assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-empty"'));
     assert.ok(markup.includes('data-test-skedpal="task-selection-duplicate"'));
     assert.ok(markup.includes('data-test-skedpal="task-selection-reminder"'));
     const priorityIndex = markup.indexOf('data-test-skedpal="task-selection-priority"');

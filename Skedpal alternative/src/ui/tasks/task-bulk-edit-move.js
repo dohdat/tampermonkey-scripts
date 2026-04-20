@@ -24,16 +24,6 @@ function buildMoveOptionDef(value, label, testId, disabled = false) {
   return { value, label, testId, disabled };
 }
 
-function appendMoveOption(select, optionDef) {
-  const option = document.createElement("option");
-  option.value = optionDef.value;
-  option.textContent = optionDef.label;
-  option.disabled = Boolean(optionDef.disabled);
-  option.setAttribute("data-test-skedpal", optionDef.testId);
-  select.appendChild(option);
-  return option;
-}
-
 function buildSubsectionMoveOptionDefs(
   subsectionList = [],
   sectionId,
@@ -81,16 +71,6 @@ export function buildBulkEditMoveOptionDefs(settings = {}) {
     ),
     ...buildSectionMoveOptionDefs(settings)
   ];
-}
-
-export function renderBulkEditMoveOptions(select, settings = {}) {
-  if (!select) {return;}
-  select.innerHTML = "";
-  if (Array.isArray(select.children)) {
-    select.children.length = 0;
-  }
-  buildBulkEditMoveOptionDefs(settings).forEach((optionDef) => appendMoveOption(select, optionDef));
-  select.value = "";
 }
 
 export function applyBulkEditMoveUpdate(next, task, values) {

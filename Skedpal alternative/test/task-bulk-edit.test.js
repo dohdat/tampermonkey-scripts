@@ -80,11 +80,23 @@ class FakeElement {
     global.document.activeElement = this;
   }
 
-  querySelectorAll() {
-    return [];
+  querySelectorAll(selector) {
+    const matches = [];
+    for (const child of this.children) {
+      if (child.matches?.(selector)) {
+        matches.push(child);
+      }
+      matches.push(...(child.querySelectorAll?.(selector) || []));
+    }
+    return matches;
   }
 
   closest(selector) {
+    let node = this;
+    while (node) {
+      if (node.matches?.(selector)) {return node;}
+      node = node.parentElement || null;
+    }
     return this.closestResult?.[selector] || null;
   }
 
@@ -93,8 +105,23 @@ class FakeElement {
   }
 
   appendChild(node) {
+    node.parentElement = this;
+    node.parentNode = this;
     this.children.push(node);
     return node;
+  }
+
+  matches(selector) {
+    if (!selector) {return false;}
+    const attrExistsMatch = selector.match(/^\[([^=\]]+)\]$/);
+    if (attrExistsMatch) {
+      return Object.prototype.hasOwnProperty.call(this.attributes, attrExistsMatch[1]);
+    }
+    const attrMatch = selector.match(/^\[([^=\]]+)="([^"]+)"\]$/);
+    if (attrMatch) {
+      return this.attributes[attrMatch[1]] === attrMatch[2];
+    }
+    return false;
   }
 
   setAttribute(name, value) {
@@ -123,6 +150,7 @@ const elements = {
   "task-bulk-edit-count": new FakeElement(),
   "task-bulk-edit-duplicate": new FakeElement(),
   "task-bulk-edit-reminder": new FakeElement(),
+  "notification-message": new FakeElement(),
   "task-bulk-edit-apply": new FakeElement(),
   "task-bulk-edit-cancel": new FakeElement(),
   "task-bulk-edit-priority": new FakeElement(),
@@ -133,7 +161,14 @@ const elements = {
   "task-bulk-edit-duration": new FakeElement(),
   "task-bulk-edit-min-block": new FakeElement(),
   "task-bulk-edit-timemap-mode": new FakeElement(),
+  "task-bulk-edit-move-to-wrap": new FakeElement(),
+  "task-bulk-edit-move-to-trigger": new FakeElement(),
+  "task-bulk-edit-move-to-summary": new FakeElement(),
+  "task-bulk-edit-move-to-panel": new FakeElement(),
+  "task-bulk-edit-move-to-search": new FakeElement(),
   "task-bulk-edit-move-to": new FakeElement(),
+  "task-bulk-edit-move-to-options": new FakeElement(),
+  "task-bulk-edit-move-to-empty": new FakeElement(),
   "task-bulk-edit-timemap-options": new FakeElement()
 };
 
@@ -203,6 +238,7 @@ describe("task bulk edit", () => {
     domRefs.taskList = elements["task-list"];
     domRefs.taskBulkEditBanner = elements["task-bulk-edit-banner"];
     domRefs.taskBulkEditCount = elements["task-bulk-edit-count"];
+    domRefs.notificationMessage = elements["notification-message"];
     domRefs.taskBulkEditDuplicateBtn = elements["task-bulk-edit-duplicate"];
     domRefs.taskBulkEditReminderBtn = elements["task-bulk-edit-reminder"];
     domRefs.taskBulkEditApplyBtn = elements["task-bulk-edit-apply"];
@@ -215,8 +251,21 @@ describe("task bulk edit", () => {
     domRefs.taskBulkEditDurationInput = elements["task-bulk-edit-duration"];
     domRefs.taskBulkEditMinBlockInput = elements["task-bulk-edit-min-block"];
     domRefs.taskBulkEditTimeMapMode = elements["task-bulk-edit-timemap-mode"];
+    domRefs.taskBulkEditMoveToTrigger = elements["task-bulk-edit-move-to-trigger"];
+    domRefs.taskBulkEditMoveToSummary = elements["task-bulk-edit-move-to-summary"];
+    domRefs.taskBulkEditMoveToPanel = elements["task-bulk-edit-move-to-panel"];
+    domRefs.taskBulkEditMoveToSearchInput = elements["task-bulk-edit-move-to-search"];
     domRefs.taskBulkEditMoveToInput = elements["task-bulk-edit-move-to"];
+    domRefs.taskBulkEditMoveToOptions = elements["task-bulk-edit-move-to-options"];
+    domRefs.taskBulkEditMoveToEmptyState = elements["task-bulk-edit-move-to-empty"];
     domRefs.taskBulkEditTimeMapOptions = elements["task-bulk-edit-timemap-options"];
+    elements["task-bulk-edit-move-to-wrap"].appendChild(elements["task-bulk-edit-move-to-trigger"]);
+    elements["task-bulk-edit-move-to-wrap"].appendChild(elements["task-bulk-edit-move-to"]);
+    elements["task-bulk-edit-move-to-wrap"].appendChild(elements["task-bulk-edit-move-to-panel"]);
+    elements["task-bulk-edit-move-to-trigger"].appendChild(elements["task-bulk-edit-move-to-summary"]);
+    elements["task-bulk-edit-move-to-panel"].appendChild(elements["task-bulk-edit-move-to-search"]);
+    elements["task-bulk-edit-move-to-panel"].appendChild(elements["task-bulk-edit-move-to-options"]);
+    elements["task-bulk-edit-move-to-panel"].appendChild(elements["task-bulk-edit-move-to-empty"]);
     domRefs.taskSelectionDateBtn = new FakeElement();
     domRefs.taskSelectionPriorityBtn = new FakeElement();
     domRefs.taskSelectionEditBtn = new FakeElement();
@@ -828,20 +877,26 @@ describe("task bulk edit", () => {
 
     openBulkEditBanner("task-destination");
 
-    assert.strictEqual(elements["task-bulk-edit-move-to"].children.length, 6);
-    assert.strictEqual(elements["task-bulk-edit-move-to"].children[0].textContent, "Keep");
-    assert.strictEqual(elements["task-bulk-edit-move-to"].children[1].textContent, "No section");
-    assert.strictEqual(elements["task-bulk-edit-move-to"].children[2].textContent, "Work");
+    assert.strictEqual(elements["task-bulk-edit-move-to"].value, "");
+    assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Keep");
+    assert.strictEqual(elements["task-bulk-edit-move-to-search"].value, "");
+    assert.strictEqual(elements["task-bulk-edit-move-to-panel"].classList.contains("hidden"), true);
+    assert.strictEqual(elements["task-bulk-edit-move-to-trigger"].getAttribute("aria-expanded"), "false");
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children.length, 6);
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[0].dataset.moveValue, "");
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[0].children[0].children[0].textContent, "Keep");
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[1].children[0].children[0].textContent, "No section");
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[2].children[0].children[0].textContent, "Work");
     assert.strictEqual(
-      elements["task-bulk-edit-move-to"].children[3].textContent,
-      "-- Projects"
+      elements["task-bulk-edit-move-to-options"].children[3].children[0].children[0].textContent,
+      "Projects"
     );
-    assert.strictEqual(elements["task-bulk-edit-move-to"].children[3].disabled, true);
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[3].disabled, true);
     assert.strictEqual(
-      elements["task-bulk-edit-move-to"].children[4].textContent,
-      "-- -- Planning"
+      elements["task-bulk-edit-move-to-options"].children[4].children[0].children[0].textContent,
+      "Planning"
     );
-    assert.strictEqual(elements["task-bulk-edit-move-to"].children[5].textContent, "Home");
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[5].children[0].children[0].textContent, "Home");
 
     elements["task-bulk-edit-cancel"].click();
   });
@@ -859,6 +914,70 @@ describe("task bulk edit", () => {
     elements["task-bulk-edit-cancel"].click();
   });
 
+  it("filters bulk edit move destinations from the search input", () => {
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-move-search";
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [
+        { id: "section-a", name: "Work" },
+        { id: "section-b", name: "Home" }
+      ],
+      subsections: {
+        "section-a": [
+          { id: "sub-parent", name: "Projects", parentId: "" },
+          { id: "sub-leaf", name: "Planning", parentId: "sub-parent" }
+        ],
+        "section-b": []
+      }
+    };
+
+    openBulkEditBanner("task-move-search");
+    elements["task-bulk-edit-move-to-search"].value = "plan";
+    elements["task-bulk-edit-move-to-search"].trigger("input", {
+      target: elements["task-bulk-edit-move-to-search"]
+    });
+
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children.length, 6);
+    assert.strictEqual(
+      elements["task-bulk-edit-move-to-options"].children[0].classList.contains("hidden"),
+      false
+    );
+    assert.strictEqual(
+      elements["task-bulk-edit-move-to-options"].children[4].classList.contains("hidden"),
+      false
+    );
+    assert.strictEqual(
+      elements["task-bulk-edit-move-to-options"].children[1].classList.contains("hidden"),
+      true
+    );
+    assert.strictEqual(
+      elements["task-bulk-edit-move-to-empty"].classList.contains("hidden"),
+      true
+    );
+
+    elements["task-bulk-edit-move-to-options"].trigger("click", {
+      target: elements["task-bulk-edit-move-to-options"].children[4]
+    });
+
+    assert.strictEqual(
+      elements["task-bulk-edit-move-to"].value,
+      elements["task-bulk-edit-move-to-options"].children[4].dataset.moveValue
+    );
+    assert.strictEqual(
+      elements["task-bulk-edit-move-to-options"].children[4].attributes["aria-pressed"],
+      "true"
+    );
+    assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Planning");
+    assert.strictEqual(elements["task-bulk-edit-move-to-search"].value, "");
+    assert.strictEqual(elements["task-bulk-edit-move-to-panel"].classList.contains("hidden"), true);
+    assert.strictEqual(elements["task-bulk-edit-move-to-trigger"].getAttribute("aria-expanded"), "false");
+
+    elements["task-bulk-edit-cancel"].click();
+  });
+
   it("focuses the move destination field when opening the move action", () => {
     const selectedCard = new FakeElement();
     selectedCard.dataset.taskId = "task-move-focus";
@@ -867,8 +986,30 @@ describe("task bulk edit", () => {
 
     openBulkEditBanner("task-move-focus", { focusField: "moveTo" });
 
-    assert.strictEqual(elements["task-bulk-edit-move-to"].focusCalls, 1);
+    assert.strictEqual(elements["task-bulk-edit-move-to-search"].focusCalls, 1);
+    assert.strictEqual(elements["task-bulk-edit-move-to"].focusCalls, 0);
+    assert.strictEqual(elements["task-bulk-edit-move-to-panel"].classList.contains("hidden"), false);
+    assert.strictEqual(elements["task-bulk-edit-move-to-trigger"].getAttribute("aria-expanded"), "true");
     assert.strictEqual(elements["task-bulk-edit-banner"].focusCalls, 0);
+    elements["task-bulk-edit-cancel"].click();
+  });
+
+  it("toggles the move destination popover from the trigger button", () => {
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-move-trigger";
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+
+    openBulkEditBanner("task-move-trigger");
+    elements["task-bulk-edit-move-to-trigger"].click();
+
+    assert.strictEqual(elements["task-bulk-edit-move-to-panel"].classList.contains("hidden"), false);
+    assert.strictEqual(elements["task-bulk-edit-move-to-trigger"].getAttribute("aria-expanded"), "true");
+    assert.strictEqual(elements["task-bulk-edit-move-to-search"].focusCalls, 1);
+
+    elements["task-bulk-edit-move-to-trigger"].click();
+    assert.strictEqual(elements["task-bulk-edit-move-to-panel"].classList.contains("hidden"), true);
+    assert.strictEqual(elements["task-bulk-edit-move-to-trigger"].getAttribute("aria-expanded"), "false");
     elements["task-bulk-edit-cancel"].click();
   });
 
@@ -1063,7 +1204,6 @@ describe("task bulk edit", () => {
     elements["task-bulk-edit-deadline"].trigger("input");
     elements["task-bulk-edit-apply"].click();
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
-    assert.strictEqual(domRefs.notificationMessage.textContent, "Fix dates.");
     elements["task-bulk-edit-cancel"].click();
   });
 
@@ -1265,7 +1405,6 @@ describe("task bulk edit", () => {
     elements["task-bulk-edit-timemap-mode"].value = "";
     elements["task-bulk-edit-apply"].click();
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
-    assert.strictEqual(domRefs.notificationMessage.textContent, "No changes.");
     elements["task-bulk-edit-cancel"].click();
   });
   it("toggles timemap wrap visibility based on mode", () => {

@@ -330,21 +330,21 @@ export const domRefs = {
     ? document.querySelector("[data-test-skedpal='task-bulk-edit-start-from-clear']")
     : null,
   taskBulkEditDurationInput: document.getElementById("task-bulk-edit-duration"),
-  taskBulkEditDurationIncreaseBtn: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-bulk-edit-duration-increase']")
-    : null,
-  taskBulkEditDurationDecreaseBtn: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-bulk-edit-duration-decrease']")
-    : null,
+  taskBulkEditDurationIncreaseBtn: document.querySelector ? document.querySelector("[data-test-skedpal='task-bulk-edit-duration-increase']") : null,
+  taskBulkEditDurationDecreaseBtn: document.querySelector ? document.querySelector("[data-test-skedpal='task-bulk-edit-duration-decrease']") : null,
   taskBulkEditMinBlockInput: document.getElementById("task-bulk-edit-min-block"),
-  taskBulkEditMinBlockIncreaseBtn: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-bulk-edit-min-block-increase']")
-    : null,
+  taskBulkEditMinBlockIncreaseBtn: document.querySelector ? document.querySelector("[data-test-skedpal='task-bulk-edit-min-block-increase']") : null,
   taskBulkEditMinBlockDecreaseBtn: document.querySelector
     ? document.querySelector("[data-test-skedpal='task-bulk-edit-min-block-decrease']")
     : null,
   taskBulkEditTimeMapMode: document.getElementById("task-bulk-edit-timemap-mode"),
+  taskBulkEditMoveToTrigger: document.getElementById("task-bulk-edit-move-to-trigger"),
+  taskBulkEditMoveToSummary: document.getElementById("task-bulk-edit-move-to-summary"),
+  taskBulkEditMoveToPanel: document.getElementById("task-bulk-edit-move-to-panel"),
+  taskBulkEditMoveToSearchInput: document.getElementById("task-bulk-edit-move-to-search"),
   taskBulkEditMoveToInput: document.getElementById("task-bulk-edit-move-to"),
+  taskBulkEditMoveToOptions: document.getElementById("task-bulk-edit-move-to-options"),
+  taskBulkEditMoveToEmptyState: document.getElementById("task-bulk-edit-move-to-empty"),
   taskBulkEditTimeMapOptions: document.getElementById("task-bulk-edit-timemap-options"),
   taskLinkClearBtn: document.querySelector
     ? document.querySelector("[data-test-skedpal='task-link-clear']")
@@ -581,12 +581,8 @@ export const domRefs = {
   calendarEventModalDeferInput: document.getElementById("calendar-event-modal-defer-date"),
   calendarEventModalEyebrow: document.getElementById("calendar-event-modal-eyebrow"),
   calendarEventModalToolbar: document.getElementById("calendar-event-modal-toolbar"),
-  calendarEventModalActionButtons: [
-    ...document.querySelectorAll("[data-calendar-event-action]")
-  ],
-  calendarEventModalCloseButtons: [
-    ...document.querySelectorAll("[data-calendar-event-close]")
-  ],
+  calendarEventModalActionButtons: [...document.querySelectorAll("[data-calendar-event-action]")],
+  calendarEventModalCloseButtons: [...document.querySelectorAll("[data-calendar-event-close]")],
   calendarCreateModal: document.getElementById("calendar-create-modal"),
   calendarCreateForm: document.getElementById("calendar-create-form"),
   calendarCreateTitle: document.getElementById("calendar-create-title"),

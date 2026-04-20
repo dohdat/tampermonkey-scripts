@@ -1,33 +1,77 @@
 import assert from "assert";
 import { beforeEach, describe, it } from "mocha";
 
-class FakeOption {
+class FakeClassList {
   constructor() {
-    this.value = "";
-    this.textContent = "";
-    this.attributes = {};
+    this.values = new Set();
   }
 
-  setAttribute(name, value) {
-    this.attributes[name] = value;
+  add(...names) {
+    names.forEach((name) => this.values.add(name));
+  }
+
+  remove(...names) {
+    names.forEach((name) => this.values.delete(name));
+  }
+
+  toggle(name, force) {
+    if (force === undefined) {
+      if (this.values.has(name)) {
+        this.values.delete(name);
+        return false;
+      }
+      this.values.add(name);
+      return true;
+    }
+    if (force) {
+      this.values.add(name);
+      return true;
+    }
+    this.values.delete(name);
+    return false;
+  }
+
+  contains(name) {
+    return this.values.has(name);
   }
 }
 
-class FakeSelect {
-  constructor() {
-    this.innerHTML = "filled";
-    this.children = [{ value: "stale" }];
-    this.value = "stale";
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = tagName.toUpperCase();
+    this.children = [];
+    this.parentElement = null;
+    this.parentNode = null;
+    this.dataset = {};
+    this.attributes = {};
+    this.value = "";
+    this.textContent = "";
+    this.innerHTML = "";
+    this.style = {};
+    this.disabled = false;
+    this.classList = new FakeClassList();
   }
 
-  appendChild(node) {
-    this.children.push(node);
-    return node;
+  appendChild(child) {
+    child.parentElement = this;
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+    if (name.startsWith("data-")) {
+      const key = name
+        .slice(5)
+        .replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase());
+      this.dataset[key] = String(value);
+    }
   }
 }
 
 global.document = {
-  createElement: () => new FakeOption(),
+  createElement: (tagName = "div") => new FakeElement(tagName),
   getElementById: () => null,
   querySelector: () => null,
   querySelectorAll: () => []
@@ -36,14 +80,43 @@ global.document = {
 const {
   applyBulkEditMoveUpdate,
   decodeBulkEditMoveTarget,
-  renderBulkEditMoveOptions,
   validateBulkEditMoveTarget
 } = await import("../src/ui/tasks/task-bulk-edit-move.js");
+const {
+  filterBulkEditMovePanel,
+  renderBulkEditMovePanel,
+  setBulkEditMovePanelValue
+} = await import("../src/ui/tasks/task-bulk-edit-move-panel.js");
+
+function buildMovePanelRefs() {
+  return {
+    valueInput: new FakeElement("input"),
+    searchInput: new FakeElement("input"),
+    optionsWrap: new FakeElement("div"),
+    emptyState: new FakeElement("div")
+  };
+}
+
+function buildMoveSettings() {
+  return {
+    sections: [
+      { id: "section-a", name: "Work" },
+      { id: "section-b", name: "Home" }
+    ],
+    subsections: {
+      "section-a": [
+        { id: "sub-parent", name: "Projects", parentId: "" },
+        { id: "sub-leaf", name: "Planning", parentId: "sub-parent" }
+      ],
+      "section-b": [{ id: "sub-home", name: "", parentId: "" }]
+    }
+  };
+}
 
 describe("task bulk edit move helpers", () => {
   beforeEach(() => {
     global.document = {
-      createElement: () => new FakeOption()
+      createElement: (tagName = "div") => new FakeElement(tagName)
     };
   });
 
@@ -81,61 +154,114 @@ describe("task bulk edit move helpers", () => {
     });
   });
 
-  it("renders keep, no-section, section, and dashed subsection destinations", () => {
-    const select = new FakeSelect();
+  it("renders keep, no-section, section, and subsection destinations into the move panel", () => {
+    const refs = buildMovePanelRefs();
 
-    renderBulkEditMoveOptions(select, {
-      sections: [
-        { id: "section-a", name: "Work" },
-        { id: "", name: "Ignored" },
-        { id: "section-b", name: "" }
-      ],
-      subsections: {
-        "section-a": [
-          { id: "parent", name: "Projects", parentId: "" },
-          { id: "leaf", name: "Planning", parentId: "parent" }
-        ],
-        "section-b": [{ id: "solo", name: "Errands", parentId: "" }]
-      }
-    });
-
-    assert.strictEqual(select.innerHTML, "");
-    assert.strictEqual(select.children.length, 7);
-    assert.strictEqual(select.children[0].textContent, "Keep");
-    assert.strictEqual(select.children[1].textContent, "No section");
-    assert.strictEqual(select.children[2].textContent, "Work");
-    assert.strictEqual(select.children[3].textContent, "-- Projects");
-    assert.strictEqual(select.children[3].disabled, true);
-    assert.strictEqual(select.children[4].textContent, "-- -- Planning");
-    assert.strictEqual(select.children[5].textContent, "Untitled section");
-    assert.strictEqual(select.children[6].textContent, "-- Errands");
-    assert.strictEqual(select.value, "");
+    assert.strictEqual(renderBulkEditMovePanel(refs, buildMoveSettings()), true);
+    assert.strictEqual(refs.optionsWrap.children.length, 7);
+    assert.strictEqual(refs.optionsWrap.children[0].dataset.moveValue, "");
+    assert.strictEqual(refs.optionsWrap.children[0].children[0].children[0].textContent, "Keep");
+    assert.strictEqual(refs.optionsWrap.children[1].children[0].children[0].textContent, "No section");
+    assert.strictEqual(refs.optionsWrap.children[2].children[0].children[0].textContent, "Work");
+    assert.strictEqual(refs.optionsWrap.children[3].children[0].children[0].textContent, "Projects");
+    assert.strictEqual(refs.optionsWrap.children[3].disabled, true);
+    assert.strictEqual(refs.optionsWrap.children[4].children[0].children[0].textContent, "Planning");
+    assert.strictEqual(refs.optionsWrap.children[5].children[0].children[0].textContent, "Home");
+    assert.strictEqual(refs.optionsWrap.children[6].children[0].children[0].textContent, "Untitled subsection");
+    assert.strictEqual(refs.emptyState.classList.contains("hidden"), true);
   });
 
-  it("renders untitled subsections and tolerates non-array section data", () => {
-    const select = new FakeSelect();
+  it("filters move destinations by search text while keeping keep and the current selection visible", () => {
+    const refs = buildMovePanelRefs();
+    renderBulkEditMovePanel(refs, buildMoveSettings());
 
-    renderBulkEditMoveOptions(select, {
-      sections: "invalid",
-      subsections: {}
-    });
-    assert.strictEqual(select.children.length, 2);
-    assert.strictEqual(select.children[0].textContent, "Keep");
-    assert.strictEqual(select.children[1].textContent, "No section");
+    refs.valueInput.value = refs.optionsWrap.children[5].dataset.moveValue;
+    assert.strictEqual(filterBulkEditMovePanel(refs, "plan"), true);
 
-    const secondSelect = new FakeSelect();
-    renderBulkEditMoveOptions(secondSelect, {
-      sections: [{ id: "section-a", name: "Work" }],
-      subsections: {
-        "section-a": [{ id: "child", name: "", parentId: "" }]
-      }
-    });
-    assert.strictEqual(secondSelect.children[3].textContent, "-- Untitled subsection");
-    assert.strictEqual(secondSelect.children[3].disabled, false);
+    assert.strictEqual(refs.optionsWrap.children[0].classList.contains("hidden"), false);
+    assert.strictEqual(refs.optionsWrap.children[4].classList.contains("hidden"), false);
+    assert.strictEqual(refs.optionsWrap.children[5].classList.contains("hidden"), false);
+    assert.strictEqual(refs.optionsWrap.children[1].classList.contains("hidden"), true);
+    assert.strictEqual(refs.emptyState.classList.contains("hidden"), true);
   });
 
-  it("handles missing select targets safely", () => {
-    renderBulkEditMoveOptions(null, { sections: [] });
+  it("treats missing move search text as an empty haystack", () => {
+    const refs = buildMovePanelRefs();
+    renderBulkEditMovePanel(refs, buildMoveSettings());
+    delete refs.optionsWrap.children[2].dataset.bulkEditMoveSearchText;
+
+    assert.strictEqual(filterBulkEditMovePanel(refs, "work"), true);
+    assert.strictEqual(refs.optionsWrap.children[2].classList.contains("hidden"), true);
+  });
+
+  it("keeps the keep option visible when no move destinations match", () => {
+    const refs = buildMovePanelRefs();
+    renderBulkEditMovePanel(refs, buildMoveSettings());
+
+    assert.strictEqual(filterBulkEditMovePanel(refs, "zzz"), true);
+    assert.strictEqual(refs.optionsWrap.children[0].classList.contains("hidden"), false);
+    assert.strictEqual(refs.optionsWrap.children[1].classList.contains("hidden"), true);
+    assert.strictEqual(refs.emptyState.classList.contains("hidden"), true);
+
+    refs.valueInput.value = "__missing__";
+    assert.strictEqual(filterBulkEditMovePanel(refs, "zzz"), true);
+    assert.strictEqual(refs.emptyState.classList.contains("hidden"), true);
+  });
+
+  it("updates the selected move destination and keeps the current filter", () => {
+    const refs = buildMovePanelRefs();
+    renderBulkEditMovePanel(refs, buildMoveSettings());
+    refs.searchInput.value = "home";
+
+    assert.strictEqual(
+      setBulkEditMovePanelValue(refs, refs.optionsWrap.children[5].dataset.moveValue),
+      true
+    );
+    assert.strictEqual(refs.valueInput.value, refs.optionsWrap.children[5].dataset.moveValue);
+    assert.strictEqual(refs.optionsWrap.children[5].attributes["aria-pressed"], "true");
+    assert.strictEqual(refs.optionsWrap.children[5].classList.contains("hidden"), false);
+    assert.strictEqual(refs.optionsWrap.children[2].classList.contains("hidden"), true);
+  });
+
+  it("updates panel filtering without a stored move value input", () => {
+    const refs = buildMovePanelRefs();
+    renderBulkEditMovePanel(refs, buildMoveSettings());
+    refs.searchInput.value = "home";
+
+    assert.strictEqual(setBulkEditMovePanelValue({ ...refs, valueInput: null }, "unused"), true);
+    assert.strictEqual(refs.optionsWrap.children[5].classList.contains("hidden"), false);
+  });
+
+  it("clears stale move values when rendering the panel", () => {
+    const refs = buildMovePanelRefs();
+    refs.valueInput.value = "__stale__";
+
+    assert.strictEqual(renderBulkEditMovePanel(refs, buildMoveSettings()), true);
+    assert.strictEqual(refs.valueInput.value, "");
+  });
+
+  it("tolerates move panels without empty-state toggles or search inputs", () => {
+    const refs = {
+      valueInput: new FakeElement("input"),
+      optionsWrap: new FakeElement("div"),
+      emptyState: {},
+      searchInput: null
+    };
+
+    assert.strictEqual(renderBulkEditMovePanel(refs, buildMoveSettings()), true);
+    assert.strictEqual(setBulkEditMovePanelValue(refs, ""), true);
+  });
+
+  it("returns false when updating a panel value without an options wrap", () => {
+    assert.strictEqual(
+      setBulkEditMovePanelValue({ valueInput: new FakeElement("input"), optionsWrap: null }, ""),
+      false
+    );
+  });
+
+  it("handles missing move panel refs safely", () => {
+    assert.strictEqual(renderBulkEditMovePanel({}, buildMoveSettings()), false);
+    assert.strictEqual(filterBulkEditMovePanel({}, "work"), false);
   });
 
   it("applies move updates only when the destination changes", () => {

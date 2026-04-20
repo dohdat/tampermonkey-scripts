@@ -12,17 +12,33 @@ import { showNotificationBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
 import { getTaskAndDescendants, parseLocalDateInput } from "../utils.js";
 import {
-  formatMinutesInputValue,
   parseMinutesInputValue
 } from "../duration-utils.js";
 import { setupMinutesFieldControls } from "../duration-stepper.js";
 import { collectSelectedValues, renderTimeMapOptions } from "../time-maps.js";
 import {
+  BULK_EDIT_DATE_MODE_CLEAR,
+  BULK_EDIT_DATE_MODE_KEEP,
+  BULK_EDIT_DATE_MODE_SET,
+  getBulkEditDateMode,
+  getBulkEditNodes,
+  setBulkEditDateMode,
+  syncBulkEditDateField,
+  syncBulkEditDurationHelper,
+  syncBulkEditMinBlockHelper,
+  updateTimeMapMode
+} from "./task-bulk-edit-form.js";
+export { getBulkEditDateMode, setBulkEditDateMode, syncBulkEditDateField } from "./task-bulk-edit-form.js";
+import {
   applyBulkEditMoveUpdate,
   decodeBulkEditMoveTarget,
-  renderBulkEditMoveOptions,
   validateBulkEditMoveTarget
 } from "./task-bulk-edit-move.js";
+import {
+  focusBulkEditMoveUi,
+  resetBulkEditMoveUi,
+  setupBulkEditMoveUi
+} from "./task-bulk-edit-move-ui.js";
 import {
   getSelectedTaskCards,
   refreshTaskSelectionUi
@@ -31,9 +47,6 @@ import { hideTaskFloatingPanel, showTaskFloatingPanel } from "./task-floating-pa
 
 let bulkEditFallbackId = "";
 let bulkEditReturnFocusTarget = null;
-const BULK_EDIT_DATE_MODE_KEEP = "keep";
-const BULK_EDIT_DATE_MODE_CLEAR = "clear";
-const BULK_EDIT_DATE_MODE_SET = "set";
 
 function getBulkEditTriggerButtons() {
   return [
@@ -83,38 +96,8 @@ function restoreBulkEditFocusTarget() {
 
 function resolveBulkEditFocusTarget(nodes, focusField = "") {
   if (!nodes) {return null;}
-  const focusMap = {
-    deadline: nodes.deadlineInput,
-    priority: nodes.priorityInput,
-    startFrom: nodes.startFromInput,
-    duration: nodes.durationInput,
-    minBlock: nodes.minBlockInput,
-    moveTo: nodes.moveToInput
-  };
+  const focusMap = { deadline: nodes.deadlineInput, priority: nodes.priorityInput, startFrom: nodes.startFromInput, duration: nodes.durationInput, minBlock: nodes.minBlockInput, moveTo: nodes.moveToSearchInput || nodes.moveToInput };
   return focusMap[focusField] || null;
-}
-
-function getBulkEditNodes() {
-  return {
-    banner: domRefs.taskBulkEditBanner,
-    count: domRefs.taskBulkEditCount,
-    applyBtn: domRefs.taskBulkEditApplyBtn,
-    cancelBtn: domRefs.taskBulkEditCancelBtn,
-    priorityInput: domRefs.taskBulkEditPriorityInput,
-    deadlineInput: domRefs.taskBulkEditDeadlineInput,
-    deadlineClearBtn: domRefs.taskBulkEditDeadlineClearBtn,
-    startFromInput: domRefs.taskBulkEditStartFromInput,
-    startFromClearBtn: domRefs.taskBulkEditStartFromClearBtn,
-    durationInput: domRefs.taskBulkEditDurationInput,
-    durationIncreaseBtn: domRefs.taskBulkEditDurationIncreaseBtn,
-    durationDecreaseBtn: domRefs.taskBulkEditDurationDecreaseBtn,
-    minBlockInput: domRefs.taskBulkEditMinBlockInput,
-    minBlockIncreaseBtn: domRefs.taskBulkEditMinBlockIncreaseBtn,
-    minBlockDecreaseBtn: domRefs.taskBulkEditMinBlockDecreaseBtn,
-    timeMapMode: domRefs.taskBulkEditTimeMapMode,
-    moveToInput: domRefs.taskBulkEditMoveToInput,
-    timeMapOptions: domRefs.taskBulkEditTimeMapOptions
-  };
 }
 
 function getSelectedTaskIds() {
@@ -131,18 +114,6 @@ function resolveBulkEditTargetIds() {
   return bulkEditFallbackId ? [bulkEditFallbackId] : [];
 }
 
-function setTimeMapOptionsEnabled(container, enabled) {
-  if (!container) {return;}
-  const wrap = container.closest?.('[data-test-skedpal="task-bulk-edit-timemap-wrap"]');
-  if (wrap) {
-    wrap.classList.toggle("hidden", !enabled);
-  }
-  const inputs = container.querySelectorAll("input[type='checkbox']");
-  inputs.forEach((input) => {
-    input.disabled = !enabled;
-  });
-}
-
 function setTaskSortablesEnabled(enabled) {
   state.sortableInstances.forEach((instance) => {
     if (!instance) {return;}
@@ -152,43 +123,6 @@ function setTaskSortablesEnabled(enabled) {
     }
     instance.disabled = !enabled;
   });
-}
-
-function updateTimeMapMode(nodes) {
-  if (!nodes?.timeMapMode || !nodes.timeMapOptions) {return;}
-  const mode = nodes.timeMapMode.value || TIME_MAP_MODE_KEEP;
-  setTimeMapOptionsEnabled(nodes.timeMapOptions, mode === TIME_MAP_MODE_REPLACE);
-}
-
-function syncBulkEditDurationHelper(nodes) {
-  formatMinutesInputValue(nodes?.durationInput, { allowBlank: true });
-}
-
-function syncBulkEditMinBlockHelper(nodes) {
-  formatMinutesInputValue(nodes?.minBlockInput, { allowBlank: true });
-}
-
-export function getBulkEditDateMode(input) {
-  return input?.dataset?.bulkEditDateMode || BULK_EDIT_DATE_MODE_KEEP;
-}
-
-export function setBulkEditDateMode(input, mode) {
-  if (!input?.dataset) {return;}
-  input.dataset.bulkEditDateMode = mode;
-  input.placeholder = mode === BULK_EDIT_DATE_MODE_CLEAR ? "Clear" : "Keep";
-}
-
-export function syncBulkEditDateField(input, clearButton) {
-  if (!input || !clearButton) {return;}
-  const hasValue = Boolean((input.value || "").trim());
-  clearButton.classList.remove("hidden");
-  if (hasValue && getBulkEditDateMode(input) !== BULK_EDIT_DATE_MODE_SET) {
-    setBulkEditDateMode(input, BULK_EDIT_DATE_MODE_SET);
-    return;
-  }
-  if (!hasValue && getBulkEditDateMode(input) === BULK_EDIT_DATE_MODE_SET) {
-    setBulkEditDateMode(input, BULK_EDIT_DATE_MODE_KEEP);
-  }
 }
 
 function syncBulkEditDateClearButtons(nodes) {
@@ -210,7 +144,7 @@ function resetBulkEditScalarInputs(nodes) {
 function resetBulkEditForm(nodes) {
   if (!nodes) {return;}
   resetBulkEditScalarInputs(nodes);
-  if (nodes.moveToInput) {renderBulkEditMoveOptions(nodes.moveToInput, state.settingsCache);}
+  resetBulkEditMoveUi(nodes, state.settingsCache);
   if (nodes.timeMapOptions) {
     renderTimeMapOptions(nodes.timeMapOptions, [], state.tasksTimeMapsCache || []);
   }
@@ -329,8 +263,7 @@ function parseOptionalMinutes(value) {
 }
 
 function parseOptionalDate(value) {
-  if (!value) {return undefined;}
-  return parseLocalDateInput(value);
+  return value ? parseLocalDateInput(value) : undefined;
 }
 
 export function parseBulkEditDateInput(input) {
@@ -489,31 +422,19 @@ function handleBulkEditSelectionUpdate() {
   const nodes = getBulkEditNodes();
   const selectedIds = getSelectedTaskIds();
   let targetIds = [];
-  if (selectedIds.length) {
-    targetIds = selectedIds;
-  } else if (bulkEditFallbackId) {
-    targetIds = [bulkEditFallbackId];
-  }
+  if (selectedIds.length) {targetIds = selectedIds;} else if (bulkEditFallbackId) {targetIds = [bulkEditFallbackId];}
   state.bulkEditSelectionIds = targetIds;
   const count = updateBulkEditCount(nodes, targetIds);
-  if (count === 0) {
-    closeBulkEditBanner();
-  }
+  if (count === 0) {closeBulkEditBanner();}
 }
 
-function handleBulkEditTimeMapModeChange() {
-  const nodes = getBulkEditNodes();
-  updateTimeMapMode(nodes);
-}
+function handleBulkEditTimeMapModeChange() { updateTimeMapMode(getBulkEditNodes()); }
 
 function handleBulkEditDeadlineInputChange() {
   const nodes = getBulkEditNodes();
   if (!nodes?.deadlineInput) {return;}
   const hasValue = Boolean((nodes.deadlineInput.value || "").trim());
-  setBulkEditDateMode(
-    nodes.deadlineInput,
-    hasValue ? BULK_EDIT_DATE_MODE_SET : BULK_EDIT_DATE_MODE_KEEP
-  );
+  setBulkEditDateMode(nodes.deadlineInput, hasValue ? BULK_EDIT_DATE_MODE_SET : BULK_EDIT_DATE_MODE_KEEP);
   syncBulkEditDateField(nodes.deadlineInput, nodes?.deadlineClearBtn);
 }
 
@@ -521,10 +442,7 @@ function handleBulkEditStartFromInputChange() {
   const nodes = getBulkEditNodes();
   if (!nodes?.startFromInput) {return;}
   const hasValue = Boolean((nodes.startFromInput.value || "").trim());
-  setBulkEditDateMode(
-    nodes.startFromInput,
-    hasValue ? BULK_EDIT_DATE_MODE_SET : BULK_EDIT_DATE_MODE_KEEP
-  );
+  setBulkEditDateMode(nodes.startFromInput, hasValue ? BULK_EDIT_DATE_MODE_SET : BULK_EDIT_DATE_MODE_KEEP);
   syncBulkEditDateField(nodes.startFromInput, nodes?.startFromClearBtn);
 }
 
@@ -546,28 +464,18 @@ function handleBulkEditStartFromClearClick() {
   nodes.startFromInput.focus({ preventScroll: true });
 }
 
-function handleBulkEditPageHide() {
-  closeBulkEditBanner();
-}
-
+function handleBulkEditPageHide() { closeBulkEditBanner(); }
 function initializeBulkEditSelectionIds() {
   const initialIds = getSelectedTaskIds();
-  if (initialIds.length) {
-    state.bulkEditSelectionIds = initialIds;
-    return;
-  }
+  if (initialIds.length) {state.bulkEditSelectionIds = initialIds; return;}
   state.bulkEditSelectionIds = bulkEditFallbackId ? [bulkEditFallbackId] : [];
 }
 
 function focusOpenedBulkEditBanner(nodes, focusField = "") {
+  if (focusField === "moveTo") {focusBulkEditMoveUi(nodes, state.settingsCache); return;}
   const focusTarget = resolveBulkEditFocusTarget(nodes, focusField);
-  if (focusTarget && typeof focusTarget.focus === "function") {
-    focusTarget.focus({ preventScroll: true });
-    return;
-  }
-  if (nodes.banner && typeof nodes.banner.focus === "function") {
-    nodes.banner.focus({ preventScroll: true });
-  }
+  if (focusTarget && typeof focusTarget.focus === "function") {focusTarget.focus({ preventScroll: true }); return;}
+  if (nodes.banner && typeof nodes.banner.focus === "function") {nodes.banner.focus({ preventScroll: true });}
 }
 
 function addBulkEditListener(cleanupFns, element, type, handler) {
@@ -575,7 +483,6 @@ function addBulkEditListener(cleanupFns, element, type, handler) {
   element.addEventListener(type, handler);
   cleanupFns.push(() => element.removeEventListener(type, handler));
 }
-
 function setupBulkEditDateListeners(cleanupFns, input, inputHandler, clearBtn, clearHandler) {
   addBulkEditListener(cleanupFns, input, "input", inputHandler);
   addBulkEditListener(cleanupFns, input, "change", inputHandler);
@@ -587,6 +494,7 @@ function setupBulkEditListeners(nodes) {
   addBulkEditListener(cleanupFns, nodes.cancelBtn, "click", handleBulkEditCancelClick);
   addBulkEditListener(cleanupFns, nodes.applyBtn, "click", handleBulkEditApplyClick);
   addBulkEditListener(cleanupFns, nodes.timeMapMode, "change", handleBulkEditTimeMapModeChange);
+  cleanupFns.push(setupBulkEditMoveUi(nodes, () => state.settingsCache));
   setupBulkEditDateListeners(
     cleanupFns,
     nodes.deadlineInput,

@@ -1,9 +1,6 @@
+import { TASK_NOTES_INLINE_COMMAND_TAGS } from "./task-notes-constants.js";
+
 const TASK_NOTES_TEXT_NODE = 3;
-const TASK_NOTES_INLINE_COMMAND_TAGS = Object.freeze({
-  bold: Object.freeze(["b", "strong"]),
-  italic: Object.freeze(["em", "i"]),
-  underline: Object.freeze(["u"])
-});
 const TASK_NOTES_INLINE_STYLE_MATCHERS = Object.freeze({
   bold: (node, computedStyle) => /^(bold|bolder|[6-9]00)$/.test(
     String(computedStyle?.fontWeight || node?.style?.fontWeight || "")
@@ -17,7 +14,14 @@ const TASK_NOTES_INLINE_STYLE_MATCHERS = Object.freeze({
     node?.style?.textDecorationLine ||
     node?.style?.textDecoration ||
     ""
-  ).includes("underline")
+  ).includes("underline"),
+  strikethrough: (node, computedStyle) => String(
+    computedStyle?.textDecorationLine ||
+    computedStyle?.textDecoration ||
+    node?.style?.textDecorationLine ||
+    node?.style?.textDecoration ||
+    ""
+  ).includes("line-through")
 });
 
 function selectionBelongsToTaskNotesEditor(taskNotesEditor, selection) {

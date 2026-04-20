@@ -180,6 +180,7 @@ let taskNotesEditor = null;
 let taskNotesInput = null;
 let toolbar = null;
 let boldButton = null;
+let strikeButton = null;
 let currentTaskNotesEditor = taskNotesEditor;
 let currentTaskNotesInput = taskNotesInput;
 
@@ -189,7 +190,10 @@ function mountTaskNotesEditor() {
   toolbar = createMockElement({ classNames: ["__toolbar"] });
   boldButton = createMockElement({ tagName: "button" });
   boldButton.setAttribute("data-command-id", "bold");
+  strikeButton = createMockElement({ tagName: "button" });
+  strikeButton.setAttribute("data-command-id", "strikethrough");
   toolbar.appendChild(boldButton);
+  toolbar.appendChild(strikeButton);
   taskNotesEditor.previousElementSibling = toolbar;
   currentTaskNotesEditor = taskNotesEditor;
   currentTaskNotesInput = taskNotesInput;
@@ -287,6 +291,11 @@ describe("task notes", () => {
   it("keeps basic list formatting when notes are already html", () => {
     const html = sanitizeTaskNotesHtml("<ul><li>One</li><li>Two</li></ul>");
     assert.strictEqual(html, "<ul><li>One</li><li>Two</li></ul>");
+  });
+
+  it("keeps strikeout formatting when notes are already html", () => {
+    const html = sanitizeTaskNotesHtml("<p>Keep <s>this</s> text</p>");
+    assert.strictEqual(html, "<p>Keep <s>this</s> text</p>");
   });
 
   it("detects markdown-style list shortcuts", () => {
@@ -486,12 +495,15 @@ describe("task notes", () => {
   });
 
   it("clears latched inline formatting when the empty editor regains focus", () => {
-    activeCommands = new Set(["bold"]);
+    activeCommands = new Set(["bold", "strikethrough"]);
     initTaskNotesEditor();
 
     taskNotesEditor.dispatchEvent({ type: "focus" });
 
-    assert.deepStrictEqual(execCommandCalls, [["bold", false, null]]);
+    assert.deepStrictEqual(execCommandCalls, [
+      ["bold", false, null],
+      ["strikethrough", false, null]
+    ]);
   });
 
   it("marks active toolbar formatting states on focus", () => {
@@ -1007,6 +1019,40 @@ describe("task notes", () => {
     }
   });
 
+  it("marks strikeout active from the selected notes markup even when queryCommandState is false", () => {
+    const originalGetSelection = global.window.getSelection;
+    const paragraph = createMockElement({ tagName: "p" });
+    const strike = createMockElement({ tagName: "s" });
+    const textNode = createTextNode("Done text");
+    paragraph.parentNode = taskNotesEditor;
+    paragraph.children = [strike];
+    strike.parentNode = paragraph;
+    strike.children = [];
+    textNode.parentNode = strike;
+    taskNotesEditor.children = [paragraph];
+    global.window.getSelection = () => ({
+      anchorNode: textNode,
+      rangeCount: 1,
+      isCollapsed: false,
+      getRangeAt() {
+        return {
+          collapsed: false,
+          startContainer: textNode
+        };
+      }
+    });
+
+    try {
+      initTaskNotesEditor();
+      taskNotesEditor.dispatchEvent({ type: "keyup" });
+
+      assert.strictEqual(strikeButton.classList.contains("active"), true);
+      assert.strictEqual(strikeButton.getAttribute("aria-pressed"), "true");
+    } finally {
+      global.window.getSelection = originalGetSelection;
+    }
+  });
+
   it("falls back to a direct editor anchor when contains is unavailable", () => {
     const toolbarlessEditor = createMockElement();
     delete toolbarlessEditor.contains;
@@ -1097,7 +1143,7 @@ describe("task notes", () => {
     textNode.parentNode = paragraph;
     taskNotesEditor.children = [paragraph];
 
-    const active = getTaskNotesInlineCommandState(taskNotesEditor, "strikethrough", {
+    const active = getTaskNotesInlineCommandState(taskNotesEditor, "subscript", {
       anchorNode: textNode,
       rangeCount: 1,
       getRangeAt() {
@@ -1389,6 +1435,10 @@ describe("task notes", () => {
     assert.strictEqual(editorParent.children[0], createdToolbar);
     assert.strictEqual(editor.previousElementSibling, createdToolbar);
     assert.strictEqual(createdToolbar.dataset.testSkedpal, "task-notes-toolbar");
+    assert.strictEqual(
+      createdToolbar.children.some((child) => child?.dataset?.commandId === "strikethrough"),
+      true
+    );
   });
 
   it("returns null when there is no editor for toolbar creation and ignores empty editor prep", () => {

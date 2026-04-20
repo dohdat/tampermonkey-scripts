@@ -17,6 +17,12 @@ const TASK_NOTES_TOOLBAR_ITEMS = Object.freeze([
     title: "Underline",
     iconPath: "M5 21v-2h14v2zm7-4q-2.525 0-3.925-1.575t-1.4-4.175V3H9.25v8.4q0 1.4.7 2.275t2.05.875t2.05-.875t.7-2.275V3h2.575v8.25q0 2.6-1.4 4.175T12 17"
   },
+  {
+    type: "button",
+    commandId: "strikethrough",
+    title: "Strikeout",
+    iconPath: "M6 19v-2h12v2zm0-5v-1.5h12V14zm6.15-3q-.95-.35-1.55-.75T10 9.2q0-1 .75-1.6t2-.6q1 0 1.75.5t1.2 1.45l1.8-.75Q16.9 6.8 15.8 6.15T13 5.5q-2 0-3.25 1T8.5 9.1q0 1.15.65 1.95t2 1.45z"
+  },
   { type: "separator" },
   {
     type: "button",

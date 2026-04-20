@@ -1,4 +1,9 @@
 import { domRefs } from "../constants.js";
+import {
+  TASK_NOTES_ALLOWED_TAGS,
+  TASK_NOTES_INLINE_COMMANDS,
+  TASK_NOTES_TOGGLE_COMMANDS
+} from "./task-notes-constants.js";
 import { getTaskNotesInlineCommandState } from "./task-notes-inline-state.js";
 import {
   armTaskNotesCollapseSelectionFromClick,
@@ -11,35 +16,8 @@ import {
 } from "./task-notes-mousedown-state.js";
 import { ensureTaskNotesToolbar, prepareTaskNotesEditorElement } from "./task-notes-toolbar.js";
 
-const TASK_NOTES_ALLOWED_TAGS = Object.freeze({
-  b: "strong",
-  br: "br",
-  div: "p",
-  em: "em",
-  h1: "p",
-  h2: "p",
-  h3: "p",
-  h4: "p",
-  h5: "p",
-  h6: "p",
-  i: "em",
-  li: "li",
-  ol: "ol",
-  p: "p",
-  strong: "strong",
-  u: "u",
-  ul: "ul"
-});
 const TASK_NOTES_ELEMENT_NODE = 1;
 const TASK_NOTES_TEXT_NODE = 3;
-const TASK_NOTES_INLINE_COMMANDS = Object.freeze(["bold", "italic", "underline"]);
-const TASK_NOTES_TOGGLE_COMMANDS = Object.freeze([
-  "bold",
-  "italic",
-  "underline",
-  "insertorderedlist",
-  "insertunorderedlist"
-]);
 let taskNotesEditorCleanup = null;
 let taskNotesEditorSelection = null;
 

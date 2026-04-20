@@ -71,6 +71,7 @@ export const SETTINGS_SECTION_TIMEMAPS = "timemaps";
 export const SETTINGS_SECTION_CALENDAR = "calendar";
 export const SETTINGS_SECTION_BACKUP = "backup";
 export const SETTINGS_SECTION_RESCHEDULE = "reschedule";
+export const SETTINGS_SECTION_GENERAL = "general";
 export const REPORT_TIMEMAP_SEARCH_IGNORED_WORDS = Object.freeze([
   "a",
   "an",
@@ -82,13 +83,10 @@ export const REPORT_TIMEMAP_SEARCH_IGNORED_WORDS = Object.freeze([
 ]);
 export const REPORT_SECTION_OPTIONS = Object.freeze([{ id: REPORT_SECTION_TIMEMAPS, label: "TimeMaps" }, { id: REPORT_SECTION_REPEATS, label: "Repeats" }, { id: REPORT_SECTION_REMINDERS, label: "Reminders" }]);
 export const SETTINGS_SECTION_OPTIONS = Object.freeze([
+  { id: SETTINGS_SECTION_GENERAL, label: "General" },
   { id: SETTINGS_SECTION_SECTIONS, label: "Sections" },
   { id: SETTINGS_SECTION_TEMPLATES, label: "Templates" },
-  { id: SETTINGS_SECTION_COLORS, label: "Colors" },
-  { id: SETTINGS_SECTION_TIMEMAPS, label: "TimeMaps" },
-  { id: SETTINGS_SECTION_CALENDAR, label: "Calendar" },
-  { id: SETTINGS_SECTION_BACKUP, label: "Backup" },
-  { id: SETTINGS_SECTION_RESCHEDULE, label: "Reschedule" }
+  { id: SETTINGS_SECTION_TIMEMAPS, label: "TimeMaps" }
 ]);
 export const FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS = 140;
 export const CALENDAR_VIEW_MODE_ANIMATION_MS = 120;

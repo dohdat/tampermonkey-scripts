@@ -176,7 +176,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('id="task-template-list" class="grid gap-2"'));
   });
 
-  it("splits settings into a left nav with single-section panels", () => {
+  it("splits settings into a left nav with a shared general panel", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 
     assert.ok(markup.includes('data-test-skedpal="settings-section-layout"'));
@@ -184,18 +184,12 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="settings-section-nav"'));
     assert.ok(markup.includes('data-settings-section="sections"'));
     assert.ok(markup.includes('data-settings-section="templates"'));
-    assert.ok(markup.includes('data-settings-section="colors"'));
     assert.ok(markup.includes('data-settings-section="timemaps"'));
-    assert.ok(markup.includes('data-settings-section="calendar"'));
-    assert.ok(markup.includes('data-settings-section="backup"'));
-    assert.ok(markup.includes('data-settings-section="reschedule"'));
+    assert.ok(markup.includes('data-settings-section="general"'));
     assert.ok(markup.includes('data-settings-panel="sections"'));
     assert.ok(markup.includes('data-settings-panel="templates"'));
-    assert.ok(markup.includes('data-settings-panel="colors"'));
     assert.ok(markup.includes('data-settings-panel="timemaps"'));
-    assert.ok(markup.includes('data-settings-panel="calendar"'));
-    assert.ok(markup.includes('data-settings-panel="backup"'));
-    assert.ok(markup.includes('data-settings-panel="reschedule"'));
+    assert.ok(markup.includes('data-settings-panel="general"'));
     assert.ok(markup.includes('data-test-skedpal="settings-reschedule-panel"'));
   });
 

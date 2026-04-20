@@ -37,7 +37,7 @@ export const state = {
   notificationActivityItems: [],
   taskTitleEditCleanup: null,
   taskTitleNeedsSubsectionPrefix: false,
-  settingsActiveSection: "sections",
+  settingsActiveSection: "general",
   settingsCleanup: null,
   pageCleanup: null,
   navStack: [],

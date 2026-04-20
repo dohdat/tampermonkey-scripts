@@ -68,55 +68,65 @@ describe("settings section nav", () => {
 
   beforeEach(() => {
     buttons = [
+      new FakeItem("settingsSection", "general"),
       new FakeItem("settingsSection", "sections"),
-      new FakeItem("settingsSection", "backup"),
-      new FakeItem("settingsSection", "reschedule")
+      new FakeItem("settingsSection", "timemaps")
     ];
     panels = [
+      new FakeItem("settingsPanel", "general"),
       new FakeItem("settingsPanel", "sections"),
-      new FakeItem("settingsPanel", "backup"),
-      new FakeItem("settingsPanel", "reschedule")
+      new FakeItem("settingsPanel", "timemaps")
     ];
     settingsView = new FakeSettingsView(buttons, panels);
     domRefs.settingsView = settingsView;
-    state.settingsActiveSection = "sections";
+    state.settingsActiveSection = "general";
   });
 
   it("shows only the active settings panel", () => {
     state.settingsActiveSection = "backup";
     syncSettingsSectionNav(settingsView);
 
-    assert.strictEqual(buttons[0].attributes["aria-pressed"], "false");
-    assert.strictEqual(buttons[1].attributes["aria-pressed"], "true");
+    assert.strictEqual(buttons[0].attributes["aria-pressed"], "true");
+    assert.strictEqual(buttons[1].attributes["aria-pressed"], "false");
     assert.strictEqual(buttons[2].attributes["aria-pressed"], "false");
-    assert.strictEqual(panels[0].hidden, true);
-    assert.strictEqual(panels[1].hidden, false);
+    assert.strictEqual(panels[0].hidden, false);
+    assert.strictEqual(panels[1].hidden, true);
     assert.strictEqual(panels[2].hidden, true);
   });
 
-  it("falls back to the sections panel for invalid values", () => {
+  it("falls back to the general panel for invalid values", () => {
     const didChange = setActiveSettingsSection("not-real");
     syncSettingsSectionNav(settingsView);
 
     assert.strictEqual(didChange, false);
-    assert.strictEqual(state.settingsActiveSection, "sections");
+    assert.strictEqual(state.settingsActiveSection, "general");
     assert.strictEqual(buttons[0].attributes["aria-pressed"], "true");
+    assert.strictEqual(buttons[1].attributes["aria-pressed"], "false");
     assert.strictEqual(panels[0].hidden, false);
+    assert.strictEqual(panels[1].hidden, true);
   });
 
   it("updates the active section when a nav button is clicked", () => {
     const cleanup = initSettingsSectionNav();
     settingsView.listeners.click({
       target: {
-        closest: (selector) => (selector === "[data-settings-section]" ? buttons[2] : null)
+        closest: (selector) => (selector === "[data-settings-section]" ? buttons[0] : null)
       }
     });
 
-    assert.strictEqual(state.settingsActiveSection, "reschedule");
-    assert.strictEqual(buttons[2].attributes["aria-pressed"], "true");
-    assert.strictEqual(panels[2].hidden, false);
+    assert.strictEqual(state.settingsActiveSection, "general");
+    assert.strictEqual(buttons[0].attributes["aria-pressed"], "true");
+    assert.strictEqual(panels[0].hidden, false);
 
     cleanup();
     assert.strictEqual(settingsView.listeners.click, undefined);
+  });
+
+  it("maps old smaller section ids to general", () => {
+    assert.strictEqual(setActiveSettingsSection("colors"), false);
+    assert.strictEqual(state.settingsActiveSection, "general");
+    assert.strictEqual(setActiveSettingsSection("calendar"), false);
+    assert.strictEqual(setActiveSettingsSection("backup"), false);
+    assert.strictEqual(setActiveSettingsSection("reschedule"), false);
   });
 });

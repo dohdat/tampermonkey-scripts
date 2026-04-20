@@ -1299,4 +1299,61 @@ describe("task reminders", () => {
     const result = removeReminderEntry(null, "r1");
     assert.deepStrictEqual(result, { reminders: [], removed: false });
   });
+
+  it("returns false when the reminder modal cannot open", async () => {
+    const originalDocument = global.document;
+    global.document = {
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: () => null
+    };
+    const module = await import("../src/ui/tasks/task-reminders.js?reminder-guards=1");
+    global.document = originalDocument;
+
+    domRefs.taskReminderModal = null;
+    state.tasksCache = [];
+    assert.strictEqual(module.openTaskReminderModal("missing"), false);
+
+    domRefs.taskReminderModal = {};
+    assert.strictEqual(module.openBulkTaskReminderModal(["missing"]), false);
+  });
+
+  it("returns early when clearing or dismissing reminders would change nothing", async () => {
+    const originalDocument = global.document;
+    global.document = {
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: () => null
+    };
+    const module = await import("../src/ui/tasks/task-reminders.js?reminder-guards=2");
+    global.document = originalDocument;
+
+    state.tasksCache = [];
+    assert.strictEqual(await module.clearTaskReminders("missing"), false);
+    await module.dismissOverdueTaskReminders("");
+    await module.dismissOverdueTaskReminders("missing");
+
+    state.tasksCache = [{ id: "task-1", reminders: [] }];
+    assert.strictEqual(await module.clearTaskReminders("task-1"), false);
+    await module.dismissOverdueTaskReminders("task-1");
+  });
+
+  it("tolerates missing modal refs during reminder modal setup and cleanup", async () => {
+    const originalDocument = global.document;
+    global.document = {
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: () => null
+    };
+    const module = await import("../src/ui/tasks/task-reminders.js?reminder-guards=3");
+    global.document = originalDocument;
+
+    domRefs.taskReminderModal = null;
+    module.initTaskReminderModal();
+    module.cleanupTaskReminderModal();
+
+    domRefs.taskReminderModal = { dataset: { modalReady: "true" } };
+    module.initTaskReminderModal();
+    module.cleanupTaskReminderModal();
+  });
 });

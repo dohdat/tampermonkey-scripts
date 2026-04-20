@@ -187,6 +187,113 @@ describe("tasks render helpers", () => {
     assert.strictEqual(dragHandle.attributes["data-skedpal-tooltip"], "Drag subsection");
   });
 
+  it("builds parent, depth, collapsed, child, and duration helpers for nested tasks", async () => {
+    const {
+      buildParentMap,
+      buildTaskDepthGetter,
+      buildCollapsedAncestorChecker,
+      buildChildrenByParent,
+      buildDurationCalculator
+    } = await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=1a");
+
+    const tasks = [
+      { id: "parent", durationMin: 45 },
+      { id: "child-a", subtaskParentId: "parent", durationMin: 10 },
+      { id: "child-b", subtaskParentId: "parent", durationMin: 20 },
+      { id: "grandchild", subtaskParentId: "child-a", durationMin: 15 },
+      { id: "loose", durationMin: "bad" }
+    ];
+    const parentById = buildParentMap(tasks);
+    const getDepth = buildTaskDepthGetter(parentById);
+    const hasCollapsedAncestor = buildCollapsedAncestorChecker(parentById, new Set(["parent"]));
+    const childrenByParent = buildChildrenByParent(tasks);
+    const getDuration = buildDurationCalculator(childrenByParent);
+
+    assert.strictEqual(parentById.get("child-a"), "parent");
+    assert.strictEqual(parentById.get("grandchild"), "child-a");
+    assert.strictEqual(parentById.has("parent"), false);
+
+    assert.strictEqual(getDepth(""), 0);
+    assert.strictEqual(getDepth("missing"), 0);
+    assert.strictEqual(getDepth("parent"), 0);
+    assert.strictEqual(getDepth("child-a"), 1);
+    assert.strictEqual(getDepth("grandchild"), 2);
+    assert.strictEqual(getDepth("grandchild"), 2);
+
+    assert.strictEqual(hasCollapsedAncestor(""), false);
+    assert.strictEqual(hasCollapsedAncestor("missing"), false);
+    assert.strictEqual(hasCollapsedAncestor("parent"), false);
+    assert.strictEqual(hasCollapsedAncestor("child-a"), true);
+    assert.strictEqual(hasCollapsedAncestor("grandchild"), true);
+    assert.strictEqual(hasCollapsedAncestor("grandchild"), true);
+
+    assert.deepStrictEqual(
+      childrenByParent.get("parent").map((task) => task.id),
+      ["child-a", "child-b"]
+    );
+    assert.deepStrictEqual(
+      childrenByParent.get("child-a").map((task) => task.id),
+      ["grandchild"]
+    );
+    assert.strictEqual(childrenByParent.has("loose"), false);
+
+    assert.strictEqual(getDuration(null), 0);
+    assert.strictEqual(getDuration(tasks[3]), 15);
+    assert.strictEqual(getDuration(tasks[1]), 15);
+    assert.strictEqual(getDuration(tasks[2]), 20);
+    assert.strictEqual(getDuration(tasks[0]), 35);
+    assert.strictEqual(getDuration(tasks[4]), 0);
+    assert.strictEqual(getDuration(tasks[0]), 35);
+  });
+
+  it("marks repeat tasks whose first occurrence is outside the scheduling horizon", async () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate(2026, 3, 10, 12, 0, 0, 0);
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const { buildFirstOccurrenceOutOfRangeMap } =
+        await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=1b");
+
+      const tasks = [
+        {
+          id: "repeat-out",
+          repeatAnchor: new Date(2026, 4, 10, 8, 0, 0, 0).toISOString(),
+          repeat: { type: "custom", unit: "day", interval: 1 }
+        },
+        {
+          id: "repeat-in",
+          repeatAnchor: new Date(2026, 3, 11, 8, 0, 0, 0).toISOString(),
+          repeat: { type: "custom", unit: "day", interval: 1 }
+        },
+        {
+          id: "one-off",
+          repeat: { type: "none" }
+        }
+      ];
+
+      const outOfRange = buildFirstOccurrenceOutOfRangeMap(tasks, {
+        schedulingHorizonDays: 14
+      });
+
+      assert.strictEqual(outOfRange.get("repeat-out"), true);
+      assert.strictEqual(outOfRange.has("repeat-in"), false);
+      assert.strictEqual(outOfRange.has("one-off"), false);
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
   it("does not mark the first completion-based daily occurrence as unscheduled when a block exists", async () => {
     const { buildFirstOccurrenceUnscheduledMap } =
       await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=2");
@@ -255,6 +362,49 @@ describe("tasks render helpers", () => {
       });
 
       assert.strictEqual(unscheduled.has("task-weekly-any-pending"), false);
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
+  it("marks weekly-any tasks as unscheduled after the due week has elapsed", async () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate(2026, 3, 12, 12, 0, 0, 0);
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const { buildFirstOccurrenceUnscheduledMap } =
+        await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=2c");
+
+      const task = {
+        id: "task-weekly-any-overdue",
+        repeatAnchor: new Date(2026, 3, 6, 9, 0, 0, 0).toISOString(),
+        repeat: {
+          type: "custom",
+          unit: "week",
+          interval: 1,
+          weeklyDays: [0, 1, 2, 3, 4, 5, 6],
+          weeklyMode: "any"
+        },
+        completedOccurrences: [],
+        scheduledInstances: []
+      };
+
+      const unscheduled = buildFirstOccurrenceUnscheduledMap([task], {
+        schedulingHorizonDays: 21
+      });
+
+      assert.strictEqual(unscheduled.get("task-weekly-any-overdue"), true);
     } finally {
       global.Date = OriginalDate;
     }

@@ -60,10 +60,18 @@ describe("calendar external delete feedback", () => {
   let state = null;
   let nodes = null;
   let originalRefs = null;
+  let cleanupFns = null;
+
+  async function importCalendarModule(query) {
+    const calendarModule = await import(`../src/ui/calendar.js?test=${query}`);
+    cleanupFns.push(calendarModule.cleanupCalendarView);
+    return calendarModule;
+  }
 
   beforeEach(async () => {
     console.error = () => {};
     console.warn = () => {};
+    cleanupFns = [];
     nodes = {
       banner: new FakeElement("div"),
       message: new FakeElement("span"),
@@ -133,6 +141,7 @@ describe("calendar external delete feedback", () => {
   });
 
   afterEach(() => {
+    cleanupFns.forEach((cleanup) => cleanup?.());
     console.error = originalConsoleError;
     console.warn = originalConsoleWarn;
     if (domRefs && originalRefs) {
@@ -144,7 +153,9 @@ describe("calendar external delete feedback", () => {
       domRefs.calendarGrid = originalRefs.calendarGrid;
     }
     global.document = originalDocument;
-    global.window = originalWindow;
+    global.window = originalWindow || globalThis;
+    global.window.setTimeout = global.setTimeout;
+    global.window.clearTimeout = global.clearTimeout;
     global.chrome = originalChrome;
   });
 
@@ -154,9 +165,7 @@ describe("calendar external delete feedback", () => {
       deleteCallback = callback;
     };
 
-    const { deleteExternalEvent } = await import(
-      "../src/ui/calendar.js?test=calendar-delete-feedback-success"
-    );
+    const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-success");
     const button = buildDeleteButton();
     const pendingDelete = deleteExternalEvent(button);
 
@@ -179,9 +188,7 @@ describe("calendar external delete feedback", () => {
       deleteCallback = callback;
     };
 
-    const { deleteExternalEvent } = await import(
-      "../src/ui/calendar.js?test=calendar-delete-feedback-failure"
-    );
+    const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-failure");
     const button = buildDeleteButton();
     const pendingDelete = deleteExternalEvent(button);
 
@@ -220,9 +227,7 @@ describe("calendar external delete feedback", () => {
       }
     ];
 
-    const { deleteExternalEvent } = await import(
-      "../src/ui/calendar.js?test=calendar-delete-feedback-queue"
-    );
+    const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-queue");
     const firstButton = buildDeleteButton({ eventId: "evt-1", eventTitle: "Focus block 1" });
     const secondButton = buildDeleteButton({ eventId: "evt-2", eventTitle: "Focus block 2" });
 
@@ -287,9 +292,7 @@ describe("calendar external delete feedback", () => {
       }
     ];
 
-    const { deleteExternalEvent } = await import(
-      "../src/ui/calendar.js?test=calendar-delete-feedback-queue-three"
-    );
+    const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-queue-three");
     const firstButton = buildDeleteButton({ eventId: "evt-1", eventTitle: "Focus block 1" });
     const secondButton = buildDeleteButton({ eventId: "evt-2", eventTitle: "Focus block 2" });
     const thirdButton = buildDeleteButton({ eventId: "evt-3", eventTitle: "Focus block 3" });

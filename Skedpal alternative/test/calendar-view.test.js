@@ -595,6 +595,23 @@ describe("calendar view", () => {
     });
   });
 
+  it("updates the anchor date through the wired navigation click handlers", () => {
+    withCalendarTimerStubs(() => {
+      state.calendarViewMode = "week";
+      state.calendarAnchorDate = new Date(2026, 0, 6);
+      initCalendarView();
+
+      const initialTime = state.calendarAnchorDate.getTime();
+      domRefs.calendarNextBtn._handlers.click();
+      const afterNext = state.calendarAnchorDate.getTime();
+      domRefs.calendarPrevBtn._handlers.click();
+      const afterPrev = state.calendarAnchorDate.getTime();
+
+      assert.strictEqual(afterNext > initialTime, true);
+      assert.strictEqual(afterPrev, initialTime);
+    });
+  });
+
   it("covers calendar view helper branches", () => {
     assert.strictEqual(getCalendarViewStep("day"), 1);
     assert.strictEqual(getCalendarViewStep("three"), 3);

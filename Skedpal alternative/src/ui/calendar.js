@@ -30,6 +30,37 @@ export { buildUpdatedTaskForDrag, formatRescheduledMessage } from "./calendar-he
 export { buildExternalUpdatePayload } from "./calendar-drag.js";
 export { focusCalendarEvent } from "./calendar-task-focus.js";
 import {
+  getEventMetaFromBlock,
+  getExternalDeleteKey,
+  getExternalDeletePayload,
+  resolveCalendarGridInteraction
+} from "./calendar-interaction-routing.js";
+import {
+  buildCalendarRenderRequest,
+  isCalendarRenderRequestCurrent,
+  shouldApplyExternalFetchResult,
+  shouldApplyHydratedFrame,
+  shouldFetchExternalEvents
+} from "./calendar-external-hydration.js";
+import {
+  isCalendarSplitVisible as isCalendarSplitVisibleState,
+  isCalendarVisible as isCalendarVisibleState,
+  resolveCalendarNavigationUpdate,
+  resolveCalendarTodayUpdate,
+  resolveCalendarViewModeUpdate,
+  resolveInitialCalendarViewMode
+} from "./calendar-view-state.js";
+import { buildNowIndicator, positionNowIndicator } from "./calendar-now-indicator.js";
+import {
+  getSplitViewFocusOffsetPx,
+  scrollCalendarGridToIndicator
+} from "./calendar-focus-helpers.js";
+import {
+  removeExternalEventEntry,
+  restoreExternalEventEntry,
+  setDeleteButtonState
+} from "./calendar-external-delete-state.js";
+import {
   cleanupCalendarEventModal,
   initCalendarEventModal,
   openCalendarEventModal,
@@ -68,30 +99,15 @@ const externalDeleteQueue = [];
 let externalDeleteQueueRunning = false;
 const CALENDAR_UI_EXTERNAL_FETCH_OPTIONS = Object.freeze({ calendarUi: true });
 
-function getEventMetaFromBlock(block) {
-  if (!block?.dataset) {return null;}
-  if (block.dataset.eventSource === "external") {
-    return buildExternalEventMeta(block.dataset);
-  }
-  return buildEventMetaFromDataset(block.dataset || null);
+function getBlockEventMeta(block) {
+  return getEventMetaFromBlock(block, {
+    buildExternalEventMetaFn: buildExternalEventMeta,
+    buildEventMetaFromDatasetFn: buildEventMetaFromDataset
+  });
 }
 
 function getRuntime() {
   return globalThis.chrome?.runtime || null;
-}
-
-function getExternalDeletePayload(deleteBtn) {
-  if (!deleteBtn) {return null;}
-  const eventId = deleteBtn.dataset.eventId || "";
-  const calendarId = deleteBtn.dataset.calendarId || "";
-  const title = deleteBtn.dataset.eventTitle || "this event";
-  if (!eventId || !calendarId) {return null;}
-  return { eventId, calendarId, title };
-}
-
-function getExternalDeleteKey(payload) {
-  if (!payload?.calendarId || !payload?.eventId) {return "";}
-  return `${payload.calendarId}:${payload.eventId}`;
 }
 
 function getExternalDeletedKeySet() {
@@ -188,69 +204,15 @@ export async function completeScheduledTask(eventMeta, options = {}) {
     emitTasksUpdated();
   });
 }
-function handleCalendarActionButtons(event) {
-  const target = event?.target;
-  if (!target) {return false;}
-  const deleteBtn = target.closest?.("[data-calendar-event-delete]");
-  if (deleteBtn) {
-    event.preventDefault();
-    event.stopPropagation();
-    deleteExternalEvent(deleteBtn);
-    return true;
-  }
-  const pinBtn = target.closest?.("[data-calendar-event-pin]");
-  if (pinBtn) {
-    event.preventDefault();
-    event.stopPropagation();
-    const block = pinBtn.closest?.(".calendar-event");
-    if (!block) {return true;}
-    const eventMeta = getEventMetaFromBlock(block);
-    if (!eventMeta || eventMeta.source === "external") {return true;}
-    togglePinnedTaskEvent(eventMeta);
-    return true;
-  }
-  const completeBtn = target.closest?.("[data-calendar-event-complete]");
-  if (completeBtn) {
-    event.preventDefault();
-    event.stopPropagation();
-    const block = completeBtn.closest?.(".calendar-event");
-    if (!block) {return true;}
-    const eventMeta = getEventMetaFromBlock(block);
-    if (!eventMeta) {return true;}
-    completeScheduledTask(eventMeta, { completeBtn });
-    return true;
-  }
-  return false;
-}
-
-function setDeleteButtonState(button, disabled) {
-  if (!button) {return;} button.disabled = Boolean(disabled); button.classList.toggle("opacity-60", Boolean(disabled));
-}
 
 function removeExternalEvent(payload) {
-  const events = Array.isArray(state.calendarExternalEvents) ? state.calendarExternalEvents : [];
-  let removed = null;
-  const remaining = [];
-  events.forEach((event, index) => {
-    if (!removed && event.id === payload.eventId && event.calendarId === payload.calendarId) {
-      removed = { event, index };
-      return;
-    }
-    remaining.push(event);
-  });
-  state.calendarExternalEvents = remaining;
-  return removed;
+  const result = removeExternalEventEntry(state.calendarExternalEvents, payload);
+  state.calendarExternalEvents = result.remainingEvents;
+  return result.removed;
 }
 
 function restoreExternalEvent(removed) {
-  if (!removed?.event) {return;}
-  const events = Array.isArray(state.calendarExternalEvents)
-    ? [...state.calendarExternalEvents]
-    : [];
-  const desiredIndex = Number.isInteger(removed.index) ? removed.index : events.length;
-  const safeIndex = Math.min(Math.max(desiredIndex, 0), events.length);
-  events.splice(safeIndex, 0, removed.event);
-  state.calendarExternalEvents = events;
+  state.calendarExternalEvents = restoreExternalEventEntry(state.calendarExternalEvents, removed);
 }
 
 function syncExternalEventsCacheInBackground(events) {
@@ -316,28 +278,39 @@ export async function deleteExternalEvent(deleteBtn) {
   });
 }
 
-function buildNowIndicator() {
-  const indicator = document.createElement("div");
-  indicator.className = "calendar-now-indicator";
-  indicator.setAttribute("data-test-skedpal", "calendar-now-indicator");
-  const dot = document.createElement("div");
-  dot.className = "calendar-now-dot";
-  dot.setAttribute("data-test-skedpal", "calendar-now-dot");
-  const line = document.createElement("div");
-  line.className = "calendar-now-line";
-  line.setAttribute("data-test-skedpal", "calendar-now-line");
-  indicator.appendChild(dot);
-  indicator.appendChild(line);
-  return indicator;
+function findExternalEventByMeta(eventMeta) {
+  return (state.calendarExternalEvents || []).find(
+    (item) => item.id === eventMeta.eventId && item.calendarId === eventMeta.calendarId
+  ) || null;
 }
 
-function positionNowIndicator(indicator, now) {
-  const minutes =
-    now.getHours() * MINUTES_PER_HOUR +
-    now.getMinutes() +
-    now.getSeconds() / MINUTES_PER_HOUR;
-  const top = (minutes / MINUTES_PER_HOUR) * HOUR_HEIGHT;
-  indicator.style.top = `${top}px`;
+function runCalendarInteractionDecision(decision, event) {
+  if (!decision?.handled) {return;}
+  switch (decision.type) {
+  case "delete-external":
+    event.preventDefault();
+    event.stopPropagation();
+    deleteExternalEvent(decision.deleteBtn);
+    return;
+  case "toggle-pin":
+    event.preventDefault();
+    event.stopPropagation();
+    togglePinnedTaskEvent(decision.eventMeta);
+    return;
+  case "complete-task":
+    event.preventDefault();
+    event.stopPropagation();
+    completeScheduledTask(decision.eventMeta, { completeBtn: decision.completeBtn });
+    return;
+  case "open-external":
+    openExternalEventModal(decision.externalEvent || decision.fallbackEvent, decision.block);
+    return;
+  case "open-task":
+    openCalendarEventModal(decision.eventMeta, decision.block);
+    return;
+  default:
+    return;
+  }
 }
 
 function updateNowIndicator() {
@@ -357,7 +330,10 @@ function updateNowIndicator() {
     ) || null;
   if (!todayCol) {return;}
   const indicator = buildNowIndicator();
-  positionNowIndicator(indicator, now);
+  positionNowIndicator(indicator, now, {
+    minutesPerHour: MINUTES_PER_HOUR,
+    hourHeight: HOUR_HEIGHT
+  });
   todayCol.appendChild(indicator);
 }
 
@@ -407,102 +383,86 @@ export function syncCalendarViewRuntime() {
   cancelExternalEventsPrefetch();
   cleanupCalendarDragHandlers();
 }
-function handleCalendarEventClick(event) {
-  if (event.target?.closest?.("a")) {return;}
-  if (handleCalendarActionButtons(event)) {return;}
-  const block = event.target.closest?.(".calendar-event");
-  if (!block) {return;}
-  const eventMeta = getEventMetaFromBlock(block);
-  if (!eventMeta) {return;}
-  if (eventMeta.source === "external") {
-    handleExternalEventClick(eventMeta, block);
-    return;
-  }
-  openCalendarEventModal(eventMeta, block);
-}
-
-function handleExternalEventClick(eventMeta, block) {
-  const external = (state.calendarExternalEvents || []).find(
-    (item) => item.id === eventMeta.eventId && item.calendarId === eventMeta.calendarId
-  );
-  const fallback = {
-    id: eventMeta.eventId,
-    calendarId: eventMeta.calendarId,
-    title: block.dataset.eventTitle || "Calendar event",
-    link: block.dataset.eventLink || "",
-    start: eventMeta.start,
-    end: eventMeta.end
-  };
-  openExternalEventModal(external || fallback, block);
-}
 
 function handleCalendarGridClick(event) {
-  const block = event.target.closest?.(".calendar-event");
-  if (block) {
-    handleCalendarEventClick(event);
+  const interaction = resolveCalendarGridInteraction(event, {
+    getEventMetaFromBlockFn: getBlockEventMeta,
+    findExternalEventFn: findExternalEventByMeta
+  });
+  if (interaction.type === "event") {
+    runCalendarInteractionDecision(interaction.decision, event);
     return true;
   }
   return openCalendarCreateFromClick(event);
 }
 
 function setCalendarViewMode(viewMode) {
-  const previousViewMode = state.calendarViewMode || CALENDAR_DEFAULT_VIEW_MODE;
-  if (previousViewMode === viewMode) {return;}
-  applyCalendarViewModeAnimation(previousViewMode, viewMode, isCalendarSplitVisible());
-  state.calendarViewMode = viewMode;
-  state.calendarExternalAllowFetch = true;
+  const update = resolveCalendarViewModeUpdate(
+    state.calendarViewMode,
+    viewMode,
+    CALENDAR_DEFAULT_VIEW_MODE
+  );
+  if (!update) {return;}
+  applyCalendarViewModeAnimation(
+    update.previousViewMode,
+    update.nextViewMode,
+    isCalendarSplitVisible()
+  );
+  state.calendarViewMode = update.nextViewMode;
+  state.calendarExternalAllowFetch = update.allowExternalFetch;
   renderCalendar();
 }
 function handleCalendarPrevClick() {
-  animateCalendarGridTransition("backward", isCalendarSplitVisible());
-  const step = -getCalendarViewStep(getActiveCalendarViewMode(isCalendarSplitVisible()));
-  state.calendarAnchorDate = addCalendarDays(state.calendarAnchorDate, step);
-  state.calendarExternalAllowFetch = true;
+  const splitVisible = isCalendarSplitVisible();
+  animateCalendarGridTransition("backward", splitVisible);
+  const update = resolveCalendarNavigationUpdate(
+    "backward",
+    state.calendarAnchorDate,
+    splitVisible,
+    {
+      getActiveCalendarViewModeFn: getActiveCalendarViewMode,
+      getCalendarViewStepFn: getCalendarViewStep,
+      addCalendarDaysFn: addCalendarDays
+    }
+  );
+  state.calendarAnchorDate = update.nextAnchorDate;
+  state.calendarExternalAllowFetch = update.allowExternalFetch;
   renderCalendar();
 }
 function handleCalendarNextClick() {
-  animateCalendarGridTransition("forward", isCalendarSplitVisible());
-  const step = getCalendarViewStep(getActiveCalendarViewMode(isCalendarSplitVisible()));
-  state.calendarAnchorDate = addCalendarDays(state.calendarAnchorDate, step);
-  state.calendarExternalAllowFetch = true;
+  const splitVisible = isCalendarSplitVisible();
+  animateCalendarGridTransition("forward", splitVisible);
+  const update = resolveCalendarNavigationUpdate(
+    "forward",
+    state.calendarAnchorDate,
+    splitVisible,
+    {
+      getActiveCalendarViewModeFn: getActiveCalendarViewMode,
+      getCalendarViewStepFn: getCalendarViewStep,
+      addCalendarDaysFn: addCalendarDays
+    }
+  );
+  state.calendarAnchorDate = update.nextAnchorDate;
+  state.calendarExternalAllowFetch = update.allowExternalFetch;
   renderCalendar();
 }
 function isCalendarSplitVisible() {
-  return domRefs.tasksCalendarSplitWrap?.dataset?.split === "true";
+  return isCalendarSplitVisibleState(domRefs.tasksCalendarSplitWrap);
 }
 
 function isCalendarVisible() {
-  return isCalendarSplitVisible() || domRefs.appShell?.dataset?.activeView === "calendar";
+  return isCalendarVisibleState(
+    isCalendarSplitVisible(),
+    domRefs.appShell?.dataset?.activeView
+  );
 }
 
-function getSplitViewFocusOffsetPx() {
-  const header = domRefs.appHeader;
-  if (header?.getBoundingClientRect) {
-    const rect = header.getBoundingClientRect();
-    if (Number.isFinite(rect?.height) && rect.height > 0) {
-      return rect.height + SPLIT_VIEW_FOCUS_PADDING_PX;
-    }
-  }
-  return SPLIT_VIEW_FOCUS_OFFSET_PX;
-}
-
-function scrollCalendarGridToIndicator(calendarGrid, indicator, offsetPx) {
-  if (!calendarGrid || !indicator || !indicator.getBoundingClientRect) {return false;}
-  const gridRect = calendarGrid.getBoundingClientRect?.();
-  const indicatorRect = indicator.getBoundingClientRect?.();
-  if (!gridRect || !indicatorRect) {return false;}
-  const delta = indicatorRect.top - gridRect.top - offsetPx;
-  if (!Number.isFinite(delta)) {return false;}
-  const nextTop = Math.max(0, (calendarGrid.scrollTop || 0) + delta);
-  calendarGrid.scrollTop = nextTop;
-  return true;
-}
 function handleCalendarTodayClick() {
-  state.calendarAnchorDate = new Date();
-  state.calendarExternalAllowFetch = true;
+  const update = resolveCalendarTodayUpdate(isCalendarSplitVisible());
+  state.calendarAnchorDate = update.nextAnchorDate;
+  state.calendarExternalAllowFetch = update.allowExternalFetch;
   renderCalendar();
-  const block = isCalendarSplitVisible() ? "start" : "center";
-  focusCalendarNow({ behavior: "auto", block });
+  focusCalendarNow({ behavior: "auto", block: update.focusBlock });
 }
 function handleCalendarDayClick() { setCalendarViewMode("day"); }
 function handleCalendarThreeClick() { setCalendarViewMode("three"); }
@@ -520,7 +480,11 @@ export function focusCalendarNow(options = {}) {
     const offsetPx =
       Number.isFinite(options.offsetPx) && options.offsetPx >= 0
         ? options.offsetPx
-        : getSplitViewFocusOffsetPx();
+        : getSplitViewFocusOffsetPx(
+          domRefs.appHeader,
+          SPLIT_VIEW_FOCUS_OFFSET_PX,
+          SPLIT_VIEW_FOCUS_PADDING_PX
+        );
     return scrollCalendarGridToIndicator(calendarGrid, indicator, offsetPx);
   }
   if (typeof indicator.scrollIntoView !== "function") {return false;}
@@ -528,32 +492,59 @@ export function focusCalendarNow(options = {}) {
   return true;
 }
 export async function renderCalendar(tasks = state.tasksCache) {
-  const viewMode = getActiveCalendarViewMode(isCalendarSplitVisible());
-  const range = getCalendarRange(state.calendarAnchorDate, viewMode);
   const splitVisible = isCalendarSplitVisible();
+  const request = buildCalendarRenderRequest({
+    anchorDate: state.calendarAnchorDate,
+    splitVisible,
+    getActiveCalendarViewModeFn: getActiveCalendarViewMode,
+    getCalendarRangeFn: getCalendarRange,
+    buildCalendarRenderSignatureFn: buildCalendarRenderSignature
+  });
+  const { viewMode, range, requestedSignature } = request;
   const renderVersion = ++calendarRenderVersion;
-  const requestedSignature = buildCalendarRenderSignature(viewMode, range, splitVisible);
   lastCalendarFrameSignature = renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
   syncCalendarViewRuntime();
   const hydrated = await hydrateExternalEvents(range, viewMode, CALENDAR_UI_EXTERNAL_FETCH_OPTIONS);
-  if (hydrated && renderVersion === calendarRenderVersion && requestedSignature === getCurrentCalendarRenderSignature()) {
-    const hydratedFrameSignature = buildCalendarFrameDataSignature(tasks, viewMode, range);
-    if (hydratedFrameSignature !== lastCalendarFrameSignature) {
-      lastCalendarFrameSignature = renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
-    }
+  const hydratedFrameSignature = buildCalendarFrameDataSignature(tasks, viewMode, range);
+  if (shouldApplyHydratedFrame({
+    hydrated,
+    isCurrentRequest: isCalendarRenderRequestCurrent({
+      renderVersion,
+      currentRenderVersion: calendarRenderVersion,
+      requestedSignature,
+      currentSignature: getCurrentCalendarRenderSignature()
+    }),
+    lastFrameSignature: lastCalendarFrameSignature,
+    nextFrameSignature: hydratedFrameSignature
+  })) {
+    lastCalendarFrameSignature = renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
   }
-  if (renderVersion !== calendarRenderVersion || requestedSignature !== getCurrentCalendarRenderSignature()) {
+  if (!isCalendarRenderRequestCurrent({
+    renderVersion,
+    currentRenderVersion: calendarRenderVersion,
+    requestedSignature,
+    currentSignature: getCurrentCalendarRenderSignature()
+  })) {
     return;
   }
-  if (isCalendarVisible() && state.calendarExternalAllowFetch) {
+  if (shouldFetchExternalEvents(isCalendarVisible(), state.calendarExternalAllowFetch)) {
     state.calendarExternalAllowFetch = false;
     ensureExternalEvents(range, viewMode, CALENDAR_UI_EXTERNAL_FETCH_OPTIONS)
       .then((updated) => {
-        if (updated && calendarViewInitialized && renderVersion === calendarRenderVersion && requestedSignature === getCurrentCalendarRenderSignature()) {
-          const refreshedFrameSignature = buildCalendarFrameDataSignature(tasks, viewMode, range);
-          if (refreshedFrameSignature !== lastCalendarFrameSignature) {
-            lastCalendarFrameSignature = renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
-          }
+        const refreshedFrameSignature = buildCalendarFrameDataSignature(tasks, viewMode, range);
+        if (shouldApplyExternalFetchResult({
+          updated,
+          calendarViewInitialized,
+          isCurrentRequest: isCalendarRenderRequestCurrent({
+            renderVersion,
+            currentRenderVersion: calendarRenderVersion,
+            requestedSignature,
+            currentSignature: getCurrentCalendarRenderSignature()
+          }),
+          lastFrameSignature: lastCalendarFrameSignature,
+          nextFrameSignature: refreshedFrameSignature
+        })) {
+          lastCalendarFrameSignature = renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
         }
       })
       .catch((error) => {
@@ -594,9 +585,11 @@ export function initCalendarView() {
     return renderCalendar();
   }
   calendarViewInitialized = true;
-  state.calendarViewMode = isCalendarSplitVisible()
-    ? CALENDAR_SPLIT_VIEW_MODE
-    : CALENDAR_DEFAULT_VIEW_MODE;
+  state.calendarViewMode = resolveInitialCalendarViewMode(
+    isCalendarSplitVisible(),
+    CALENDAR_SPLIT_VIEW_MODE,
+    CALENDAR_DEFAULT_VIEW_MODE
+  );
   const {
     calendarPrevBtn,
     calendarNextBtn,

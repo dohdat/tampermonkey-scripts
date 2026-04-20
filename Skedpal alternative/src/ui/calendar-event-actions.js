@@ -1,4 +1,46 @@
-import { INDEX_NOT_FOUND } from "./constants.js";
+import {
+  INDEX_NOT_FOUND,
+  checkboxIconSvg,
+  deferIconSvg,
+  editIconSvg,
+  removeIconSvg,
+  zoomInIconSvg
+} from "./constants.js";
+
+export const TASK_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
+  complete: true,
+  zoom: true,
+  defer: true,
+  edit: true,
+  delete: true
+});
+
+export const EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
+  complete: false,
+  zoom: false,
+  defer: false,
+  edit: true,
+  delete: true
+});
+
+const CALENDAR_EVENT_ACTION_ICON_MAP = Object.freeze({
+  complete: { iconSvg: checkboxIconSvg, tooltip: "Complete" },
+  zoom: { iconSvg: zoomInIconSvg, tooltip: "Zoom in" },
+  defer: { iconSvg: deferIconSvg, tooltip: "Defer" },
+  edit: { iconSvg: editIconSvg, tooltip: "Edit" },
+  delete: { iconSvg: removeIconSvg, tooltip: "Delete" }
+});
+
+export function applyCalendarEventActionIcons(buttons = [], setTooltip) {
+  if (!buttons.length) {return;}
+  buttons.forEach((button) => {
+    const action = button?.dataset?.calendarEventAction;
+    const config = action ? CALENDAR_EVENT_ACTION_ICON_MAP[action] : null;
+    if (!button || !config) {return;}
+    button.innerHTML = config.iconSvg;
+    setTooltip?.(button, config.tooltip);
+  });
+}
 
 export function setActionButtonVisibility(buttons = [], visibility = {}) {
   if (!buttons.length) {return;}

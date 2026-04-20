@@ -1,0 +1,61 @@
+import {
+  END_OF_DAY_HOUR,
+  END_OF_DAY_MINUTE,
+  END_OF_DAY_MS,
+  END_OF_DAY_SECOND,
+  TASK_REPEAT_NONE,
+  TEN
+} from "./constants.js";
+import { formatCalendarEventWindow } from "./calendar-event-formatting.js";
+import { parseExternalEventTitle } from "./calendar-external-title.js";
+
+export function buildTaskCalendarEventModalModel(task, eventMeta) {
+  return {
+    title: task?.title || "Untitled task",
+    timeText:
+      eventMeta?.start && eventMeta?.end
+        ? formatCalendarEventWindow(eventMeta.start, eventMeta.end)
+        : "",
+    completeChecked: Boolean(task?.completed),
+    deferValue: task?.startFrom ? task.startFrom.slice(0, TEN) : ""
+  };
+}
+
+export function buildExternalCalendarEventModalModel(event) {
+  const { displayTitle } = parseExternalEventTitle(event?.title || "");
+  return {
+    title: displayTitle || "Calendar event",
+    timeText:
+      event?.start && event?.end
+        ? formatCalendarEventWindow(event.start, event.end)
+        : ""
+  };
+}
+
+export function resolveCalendarEventZoomTargetTask(task, tasks = []) {
+  if (!task) {return null;}
+  const parentId = task.subtaskParentId || "";
+  if (!parentId) {return task;}
+  return tasks.find((entry) => entry.id === parentId) || task;
+}
+
+export function buildRepeatOccurrenceCompletionIso(task, eventMeta) {
+  if (!task?.repeat?.type || task.repeat.type === TASK_REPEAT_NONE || !eventMeta?.start) {
+    return "";
+  }
+  const occurrenceDate = new Date(eventMeta.start);
+  occurrenceDate.setHours(END_OF_DAY_HOUR, END_OF_DAY_MINUTE, END_OF_DAY_SECOND, END_OF_DAY_MS);
+  return occurrenceDate.toISOString();
+}
+
+export function resolveExternalCalendarEventLink(event, anchorEl) {
+  const directLink = event?.link || anchorEl?.dataset?.eventLink || "";
+  if (directLink) {return directLink;}
+  const eventId =
+    event?.id ||
+    anchorEl?.dataset?.eventExternalId ||
+    anchorEl?.dataset?.eventId ||
+    "";
+  if (!eventId) {return "";}
+  return `https://calendar.google.com/calendar/u/0/r/eventedit/${encodeURIComponent(eventId)}`;
+}

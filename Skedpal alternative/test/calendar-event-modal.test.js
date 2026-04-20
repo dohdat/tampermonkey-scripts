@@ -1,3 +1,4 @@
+import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { describe, it, beforeEach } from "mocha";
 
@@ -129,6 +130,7 @@ describe("calendar event modal", () => {
   let openExternalEventModal = null;
   let initCalendarEventModal = null;
   let closeCalendarEventModal = null;
+  let cleanupCalendarEventModal = null;
   let isCalendarEventModalOpen = null;
   let formatCalendarEventWindow = null;
   let state = null;
@@ -143,7 +145,11 @@ describe("calendar event modal", () => {
       addEventListener: (type, handler) => {
         documentListeners[type] = handler;
       },
-      removeEventListener: () => {},
+      removeEventListener: (type, handler) => {
+        if (documentListeners[type] === handler) {
+          delete documentListeners[type];
+        }
+      },
       getElementById: (id) => {
         if (id === "calendar-event-modal") {return refs.modal;}
         if (id === "calendar-event-modal-title") {return refs.title;}
@@ -162,6 +168,7 @@ describe("calendar event modal", () => {
       location: { href: "https://example.com" },
       innerWidth: 900,
       innerHeight: 700,
+      open: () => {},
       __skedpalRenderCalendar: async () => {}
     };
     global.requestAnimationFrame = (cb) => cb();
@@ -186,6 +193,7 @@ describe("calendar event modal", () => {
       openExternalEventModal,
       initCalendarEventModal,
       closeCalendarEventModal,
+      cleanupCalendarEventModal,
       isCalendarEventModalOpen,
       formatCalendarEventWindow
     } = await import("../src/ui/calendar-event-modal.js"));
@@ -226,6 +234,7 @@ describe("calendar event modal", () => {
       subsections: { "section-work": [{ id: "subsection-1", name: "Planning" }] }
     };
     state.tasksTimeMapsCache = [{ id: "tm-1", name: "Focus", color: "#22c55e" }];
+    state.calendarExternalEvents = [];
   });
 
   it("formats a same-day window with date and time", () => {
@@ -291,9 +300,44 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.actions[4].attributes["data-skedpal-tooltip"], "Delete");
     refs.actions.forEach((btn) => {
       assert.strictEqual(btn.attributes.title, undefined);
-      assert.ok(btn.attributes["aria-label"]);
+    assert.ok(btn.attributes["aria-label"]);
     });
     assert.strictEqual(refs.defer.lastDispatched?.type, "click");
+  });
+
+  it("opens and closes the task modal", () => {
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    openCalendarEventModal(eventMeta);
+    assert.strictEqual(isCalendarEventModalOpen(), true);
+
+    closeCalendarEventModal();
+
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+    assert.strictEqual(isCalendarEventModalOpen(), false);
+  });
+
+  it("shows all task actions and the defer input in task mode", () => {
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    openCalendarEventModal(eventMeta);
+
+    refs.actions.forEach((button) => {
+      assert.strictEqual(button.hidden, false);
+      assert.strictEqual(button.className.includes("hidden"), false);
+    });
+    assert.strictEqual(refs.defer.hidden, false);
+    assert.strictEqual(refs.defer.disabled, false);
   });
 
   it("renders detail rows without link markup", () => {
@@ -560,6 +604,55 @@ describe("calendar event modal", () => {
     assert.strictEqual(dispatched.detail.switchView, false);
   });
 
+  it("dispatches delete through the matching task delete button", () => {
+    let clicked = false;
+    document.querySelector = (selector) => {
+      if (selector === '[data-delete="task-1"]') {
+        return {
+          click: () => {
+            clicked = true;
+          }
+        };
+      }
+      return null;
+    };
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    initCalendarEventModal();
+    openCalendarEventModal(eventMeta);
+    refs.actions[4].listeners.click({ currentTarget: refs.actions[4] });
+
+    assert.strictEqual(clicked, true);
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+  });
+
+  it("persists defer changes and rerenders the calendar", async () => {
+    let renderedTasks = null;
+    window.__skedpalRenderCalendar = async (tasks) => {
+      renderedTasks = tasks;
+    };
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    initCalendarEventModal();
+    openCalendarEventModal(eventMeta);
+    refs.defer.value = "2026-01-09";
+    await refs.defer.listeners.change({ target: refs.defer });
+
+    assert.ok(renderedTasks);
+    assert.ok(state.tasksCache.find((task) => task.id === "task-1")?.startFrom?.includes("2026-01-09"));
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+  });
+
   it("returns early when the task is missing", () => {
     const eventMeta = {
       taskId: "missing-task",
@@ -648,6 +741,21 @@ describe("calendar event modal", () => {
     domRefs.calendarEventModal = originalModal;
   });
 
+  it("closes the modal from its registered close button", () => {
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    initCalendarEventModal();
+    openCalendarEventModal(eventMeta);
+    refs.close.listeners.click();
+
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+  });
+
   it("uses modal fallback refs when domRefs are empty", () => {
     const originalModal = domRefs.calendarEventModal;
     domRefs.calendarEventModal = null;
@@ -662,6 +770,17 @@ describe("calendar event modal", () => {
 
     assert.strictEqual(refs.modal.classList.contains("hidden"), false);
     domRefs.calendarEventModal = originalModal;
+  });
+
+  it("cleans up modal listeners", () => {
+    initCalendarEventModal();
+    cleanupCalendarEventModal();
+
+    assert.strictEqual(refs.close.listeners.click, undefined);
+    assert.strictEqual(refs.actions[0].listeners.click, undefined);
+    assert.strictEqual(refs.complete.listeners.change, undefined);
+    assert.strictEqual(refs.defer.listeners.change, undefined);
+    assert.strictEqual(refs.documentListeners.click, undefined);
   });
 
   it("returns false when modal lacks a classList", () => {
@@ -728,6 +847,67 @@ describe("calendar event modal", () => {
     domRefs.calendarEventModal = null;
     assert.doesNotThrow(() => openExternalEventModal(null));
     domRefs.calendarEventModal = originalModal;
+  });
+
+  it("returns early when opening an external modal without an event", () => {
+    initCalendarEventModal();
+    openExternalEventModal(null, { dataset: { eventExternalId: "ignored" } });
+
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+  });
+
+  it("dispatches external delete through the anchor action button", () => {
+    let clicked = false;
+    const externalEvent = {
+      id: "ext-1",
+      title: "External delete",
+      start: new Date(2026, 0, 8, 8, 0, 0),
+      end: new Date(2026, 0, 8, 9, 0, 0)
+    };
+    const anchor = {
+      querySelector: (selector) => (
+        selector === "[data-calendar-event-delete]"
+          ? { click: () => { clicked = true; } }
+          : null
+      )
+    };
+
+    initCalendarEventModal();
+    openExternalEventModal(externalEvent, anchor);
+    refs.actions[4].listeners.click({ currentTarget: refs.actions[4] });
+
+    assert.strictEqual(clicked, true);
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+  });
+
+  it("initializes safely when modal fallback queries are unavailable", () => {
+    domRefs.calendarEventModalActionButtons = [];
+    domRefs.calendarEventModalCloseButtons = [];
+    refs.modal.querySelectorAll = null;
+
+    assert.doesNotThrow(() => initCalendarEventModal());
+    assert.strictEqual(typeof refs.documentListeners.click, "function");
+  });
+
+  it("falls back to opening the external event link when inline edit is unavailable", async () => {
+    let openedLink = null;
+    window.open = (url) => {
+      openedLink = url;
+    };
+    const externalEvent = {
+      id: "ext-2",
+      title: "External edit fallback",
+      link: "https://calendar.google.com/event?eid=ext-2",
+      start: new Date(2026, 0, 8, 8, 0, 0),
+      end: new Date(2026, 0, 8, 9, 0, 0)
+    };
+
+    initCalendarEventModal();
+    openExternalEventModal(externalEvent, { dataset: {} });
+    await refs.actions[3].listeners.click({ currentTarget: refs.actions[3] });
+
+    assert.strictEqual(openedLink, externalEvent.link);
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
   });
 
   it("closes the modal when clicking outside the panel", () => {

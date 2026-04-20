@@ -1,0 +1,100 @@
+import assert from "assert";
+import { beforeEach, describe, it } from "mocha";
+
+describe("calendar event modal models", () => {
+  let buildExternalCalendarEventModalModel = null;
+  let buildRepeatOccurrenceCompletionIso = null;
+  let buildTaskCalendarEventModalModel = null;
+  let resolveCalendarEventZoomTargetTask = null;
+  let resolveExternalCalendarEventLink = null;
+
+  beforeEach(async () => {
+    global.document = {
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => []
+    };
+
+    ({
+      buildExternalCalendarEventModalModel,
+      buildRepeatOccurrenceCompletionIso,
+      buildTaskCalendarEventModalModel,
+      resolveCalendarEventZoomTargetTask,
+      resolveExternalCalendarEventLink
+    } = await import("../src/ui/calendar-event-modal-models.js"));
+  });
+
+  it("builds task modal fields with sensible defaults", () => {
+    const model = buildTaskCalendarEventModalModel(
+      {
+        title: "",
+        completed: true,
+        startFrom: "2026-04-20T12:30:00.000Z"
+      },
+      {}
+    );
+
+    assert.strictEqual(model.title, "Untitled task");
+    assert.strictEqual(model.timeText, "");
+    assert.strictEqual(model.completeChecked, true);
+    assert.strictEqual(model.deferValue, "2026-04-20");
+  });
+
+  it("builds external modal fields from cleaned event titles", () => {
+    const model = buildExternalCalendarEventModalModel({
+      title: "External meeting https://zoom.us/j/123",
+      start: new Date(2026, 3, 20, 9, 0, 0),
+      end: new Date(2026, 3, 20, 10, 0, 0)
+    });
+
+    assert.strictEqual(model.title, "External meeting");
+    assert.ok(model.timeText.includes("|"));
+  });
+
+  it("resolves the zoom target to a parent task when present", () => {
+    const parent = { id: "parent-1" };
+    const child = { id: "child-1", subtaskParentId: "parent-1" };
+
+    assert.strictEqual(resolveCalendarEventZoomTargetTask(child, [parent]), parent);
+    assert.strictEqual(resolveCalendarEventZoomTargetTask(child, []), child);
+    assert.strictEqual(resolveCalendarEventZoomTargetTask(null, []), null);
+  });
+
+  it("builds repeat completion timestamps at end of day only for repeating tasks", () => {
+    const eventMeta = {
+      start: new Date("2026-04-20T09:15:00.000Z")
+    };
+
+    const repeatIso = buildRepeatOccurrenceCompletionIso(
+      { repeat: { type: "custom", unit: "day" } },
+      eventMeta
+    );
+    const expected = new Date(eventMeta.start);
+    expected.setHours(23, 59, 59, 999);
+
+    assert.strictEqual(repeatIso, expected.toISOString());
+    assert.strictEqual(
+      buildRepeatOccurrenceCompletionIso({ repeat: { type: "none" } }, eventMeta),
+      ""
+    );
+    assert.strictEqual(buildRepeatOccurrenceCompletionIso({}, null), "");
+  });
+
+  it("resolves direct and fallback external event links", () => {
+    assert.strictEqual(
+      resolveExternalCalendarEventLink(
+        { link: "https://calendar.google.com/direct" },
+        { dataset: { eventId: "ignored" } }
+      ),
+      "https://calendar.google.com/direct"
+    );
+    assert.strictEqual(
+      resolveExternalCalendarEventLink(
+        {},
+        { dataset: { eventExternalId: "abc123" } }
+      ),
+      "https://calendar.google.com/calendar/u/0/r/eventedit/abc123"
+    );
+    assert.strictEqual(resolveExternalCalendarEventLink({}, { dataset: {} }), "");
+  });
+});

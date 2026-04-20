@@ -1,10 +1,5 @@
 import assert from "assert";
-import { describe, it } from "mocha";
-
-import {
-  resolveCalendarEventAction,
-  setActionButtonVisibility
-} from "../src/ui/calendar-event-actions.js";
+import { beforeEach, describe, it } from "mocha";
 
 class FakeButton {
   constructor(action) {
@@ -39,6 +34,45 @@ class FakeButton {
 }
 
 describe("calendar event actions", () => {
+  let applyCalendarEventActionIcons = null;
+  let resolveCalendarEventAction = null;
+  let setActionButtonVisibility = null;
+
+  beforeEach(async () => {
+    global.document = {
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => []
+    };
+
+    ({
+      applyCalendarEventActionIcons,
+      resolveCalendarEventAction,
+      setActionButtonVisibility
+    } = await import("../src/ui/calendar-event-actions.js"));
+  });
+
+  it("applies icons only to buttons with known actions", () => {
+    const complete = new FakeButton("complete");
+    const empty = new FakeButton("");
+    const unknown = new FakeButton("archive");
+    let tooltipCalls = 0;
+
+    applyCalendarEventActionIcons(
+      [complete, empty, unknown, null],
+      (button, tooltip) => {
+        tooltipCalls += 1;
+        button.setAttribute("data-tooltip", tooltip);
+      }
+    );
+
+    assert.notStrictEqual(complete.innerHTML, "");
+    assert.strictEqual(complete.getAttribute("data-tooltip"), "Complete");
+    assert.ok(!empty.innerHTML);
+    assert.ok(!unknown.innerHTML);
+    assert.strictEqual(tooltipCalls, 1);
+  });
+
   it("toggles action buttons based on visibility map", () => {
     const complete = new FakeButton("complete");
     const edit = new FakeButton("edit");
@@ -53,6 +87,17 @@ describe("calendar event actions", () => {
     assert.strictEqual(edit.getAttribute("disabled"), undefined);
   });
 
+  it("ignores empty button collections and buttons without actions", () => {
+    const button = new FakeButton("edit");
+    button.dataset = {};
+
+    assert.doesNotThrow(() => setActionButtonVisibility([], { edit: true }));
+    setActionButtonVisibility([button], { edit: false });
+
+    assert.strictEqual(button.hidden, false);
+    assert.strictEqual(button.getAttribute("aria-hidden"), undefined);
+  });
+
   it("resolves task handlers and ignores unknown actions", () => {
     const onEdit = () => "edit";
     const resolved = resolveCalendarEventAction("edit", {
@@ -62,6 +107,7 @@ describe("calendar event actions", () => {
     });
 
     assert.strictEqual(resolved, onEdit);
+    assert.strictEqual(resolveCalendarEventAction("", { activeTask: {} }), null);
     assert.strictEqual(resolveCalendarEventAction("unknown", { activeTask: {} }), null);
   });
 

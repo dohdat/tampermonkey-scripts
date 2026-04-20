@@ -1,21 +1,13 @@
 import {
-  TASK_REPEAT_NONE,
-  END_OF_DAY_HOUR,
-  END_OF_DAY_MINUTE,
-  END_OF_DAY_MS,
-  END_OF_DAY_SECOND,
-  TEN,
-  domRefs,
-  editIconSvg,
-  removeIconSvg,
-  zoomInIconSvg,
-  deferIconSvg,
-  checkboxIconSvg
+  domRefs
 } from "./constants.js";
 import { state } from "./state/page-state.js";
 import {
+  applyCalendarEventActionIcons,
+  EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY,
   resolveCalendarEventAction,
-  setActionButtonVisibility
+  setActionButtonVisibility,
+  TASK_CALENDAR_EVENT_ACTION_VISIBILITY
 } from "./calendar-event-actions.js";
 import {
   getCalendarEventModalPanel,
@@ -27,7 +19,19 @@ import {
   renderExternalDetailRows,
   renderTaskDetailRows
 } from "./calendar-event-modal-details.js";
-import { parseExternalEventTitle } from "./calendar-external-title.js";
+import {
+  buildExternalCalendarEventModalModel,
+  buildRepeatOccurrenceCompletionIso,
+  buildTaskCalendarEventModalModel,
+  resolveCalendarEventZoomTargetTask,
+  resolveExternalCalendarEventLink
+} from "./calendar-event-modal-models.js";
+import {
+  clearActiveCalendarEventModalState,
+  getActiveCalendarEventModalState,
+  setActiveExternalCalendarEventModalState,
+  setActiveTaskCalendarEventModalState
+} from "./calendar-event-modal-state.js";
 import {
   resolveCalendarModalRef,
   setCalendarActionInputVisibility,
@@ -43,10 +47,6 @@ import {
   toggleTaskCompletionFallback
 } from "./calendar-event-modal-task-actions.js";
 
-let activeTask = null;
-let activeEventMeta = null;
-let activeExternalEvent = null;
-let activeExternalAnchor = null;
 let calendarEventModalInitializedFor = null;
 let calendarEventModalCleanupFns = [];
 
@@ -57,33 +57,7 @@ function setActionButtonTooltip(button, text) {
   button.setAttribute("data-skedpal-tooltip", text);
 }
 
-function formatTimeRange(start, end) {
-  const startLabel = start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const endLabel = end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return `${startLabel} - ${endLabel}`;
-}
-
-export function formatCalendarEventWindow(start, end) {
-  const startDate = start.toLocaleDateString(undefined, {
-    weekday: "long",
-    month: "short",
-    day: "numeric"
-  });
-  const sameDay = start.toDateString() === end.toDateString();
-  const timeLabel = formatTimeRange(start, end);
-  if (sameDay) {
-    return `${startDate} | ${timeLabel}`;
-  }
-  const endDate = end.toLocaleDateString(undefined, {
-    weekday: "long",
-    month: "short",
-    day: "numeric"
-  });
-  return `${startDate} ${start.toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit"
-  })} - ${endDate} ${end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-}
+export { formatCalendarEventWindow } from "./calendar-event-formatting.js";
 
 async function zoomFromModal(sectionId, subsectionId, type) {
   if (!sectionId) {return;}
@@ -127,30 +101,6 @@ async function zoomTaskFromModal(task) {
   closeCalendarEventModal();
 }
 
-function setActionButtonIcons() {
-  const calendarEventModalActionButtons = domRefs.calendarEventModalActionButtons || [];
-  if (!calendarEventModalActionButtons.length) {return;}
-  calendarEventModalActionButtons.forEach((button) => {
-    if (!button?.dataset?.calendarEventAction) {return;}
-    if (button.dataset.calendarEventAction === "complete") {
-      button.innerHTML = checkboxIconSvg;
-      setActionButtonTooltip(button, "Complete");
-    } else if (button.dataset.calendarEventAction === "zoom") {
-      button.innerHTML = zoomInIconSvg;
-      setActionButtonTooltip(button, "Zoom in");
-    } else if (button.dataset.calendarEventAction === "defer") {
-      button.innerHTML = deferIconSvg;
-      setActionButtonTooltip(button, "Defer");
-    } else if (button.dataset.calendarEventAction === "edit") {
-      button.innerHTML = editIconSvg;
-      setActionButtonTooltip(button, "Edit");
-    } else if (button.dataset.calendarEventAction === "delete") {
-      button.innerHTML = removeIconSvg;
-      setActionButtonTooltip(button, "Delete");
-    }
-  });
-}
-
 function triggerTaskButton(selector) {
   const btn = typeof document?.querySelector === "function"
     ? document.querySelector(selector)
@@ -168,10 +118,7 @@ export function closeCalendarEventModal() {
   }
   resetCalendarModalPosition(calendarEventModal);
   cleanupCalendarEventModalDetails();
-  activeTask = null;
-  activeEventMeta = null;
-  activeExternalEvent = null;
-  activeExternalAnchor = null;
+  clearActiveCalendarEventModalState();
 }
 
 function setDeferInputVisibility(visible) {
@@ -189,27 +136,28 @@ function showCalendarEventModal(calendarEventModal) {
 }
 
 function applyCalendarEventModalFields(task, eventMeta) {
+  const model = buildTaskCalendarEventModalModel(task, eventMeta);
   setCalendarModalText(
     domRefs.calendarEventModalTitle,
     "calendar-event-modal-title",
-    task.title || "Untitled task"
+    model.title
   );
-  if (eventMeta.start && eventMeta.end) {
+  if (model.timeText) {
     setCalendarModalText(
       domRefs.calendarEventModalTime,
       "calendar-event-modal-time",
-      formatCalendarEventWindow(eventMeta.start, eventMeta.end)
+      model.timeText
     );
   }
   setCalendarModalChecked(
     domRefs.calendarEventModalComplete,
     "calendar-event-modal-complete-checkbox",
-    Boolean(task.completed)
+    model.completeChecked
   );
   setCalendarModalValue(
     domRefs.calendarEventModalDeferInput,
     "calendar-event-modal-defer-date",
-    task.startFrom ? task.startFrom.slice(0, TEN) : ""
+    model.deferValue
   );
   const calendarEventModalDetails = resolveCalendarModalRef(
     domRefs.calendarEventModalDetails,
@@ -270,20 +218,11 @@ export function openCalendarEventModal(eventMeta, anchorEl = null) {
   if (!calendarEventModal || !eventMeta) {return;}
   const task = state.tasksCache.find((entry) => entry.id === eventMeta.taskId);
   if (!task) {return;}
-  activeTask = task;
-  activeEventMeta = eventMeta;
-  activeExternalEvent = null;
-  activeExternalAnchor = null;
+  setActiveTaskCalendarEventModalState(task, eventMeta);
   setCalendarModalEyebrow(domRefs.calendarEventModalEyebrow, "");
   setCalendarModalToolbarVisibility(domRefs.calendarEventModalToolbar, true);
   const actionButtons = getCalendarEventActionButtons(calendarEventModal);
-  setActionButtonVisibility(actionButtons, {
-    complete: true,
-    zoom: true,
-    defer: true,
-    edit: true,
-    delete: true
-  });
+  setActionButtonVisibility(actionButtons, TASK_CALENDAR_EVENT_ACTION_VISIBILITY);
   setDeferInputVisibility(true);
   applyCalendarEventModalFields(task, eventMeta);
   showCalendarEventModal(calendarEventModal);
@@ -296,32 +235,23 @@ export function openExternalEventModal(event, anchorEl = null) {
     "calendar-event-modal"
   );
   if (!calendarEventModal || !event) {return;}
-  activeTask = null;
-  activeEventMeta = null;
-  activeExternalEvent = event;
-  activeExternalAnchor = anchorEl;
+  setActiveExternalCalendarEventModalState(event, anchorEl);
   setCalendarModalEyebrow(domRefs.calendarEventModalEyebrow, "");
   setCalendarModalToolbarVisibility(domRefs.calendarEventModalToolbar, true);
   const actionButtons = getCalendarEventActionButtons(calendarEventModal);
-  setActionButtonVisibility(actionButtons, {
-    complete: false,
-    zoom: false,
-    defer: false,
-    edit: true,
-    delete: true
-  });
+  setActionButtonVisibility(actionButtons, EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY);
   setDeferInputVisibility(false);
-  const { displayTitle } = parseExternalEventTitle(event.title || "");
+  const model = buildExternalCalendarEventModalModel(event);
   setCalendarModalText(
     domRefs.calendarEventModalTitle,
     "calendar-event-modal-title",
-    displayTitle || "Calendar event"
+    model.title
   );
-  if (event.start && event.end) {
+  if (model.timeText) {
     setCalendarModalText(
       domRefs.calendarEventModalTime,
       "calendar-event-modal-time",
-      formatCalendarEventWindow(event.start, event.end)
+      model.timeText
     );
   }
   const calendarEventModalDetails = resolveCalendarModalRef(
@@ -334,19 +264,15 @@ export function openExternalEventModal(event, anchorEl = null) {
 }
 
 function handleCompleteAction() {
+  const { activeTask, activeEventMeta } = getActiveCalendarEventModalState();
   if (!activeTask) {return;}
-  if (
-    activeTask.repeat?.type &&
-    activeTask.repeat.type !== TASK_REPEAT_NONE &&
-    activeEventMeta?.start
-  ) {
-    const occurrenceDate = new Date(activeEventMeta.start);
-    occurrenceDate.setHours(END_OF_DAY_HOUR, END_OF_DAY_MINUTE, END_OF_DAY_SECOND, END_OF_DAY_MS);
+  const occurrenceIso = buildRepeatOccurrenceCompletionIso(activeTask, activeEventMeta);
+  if (occurrenceIso) {
     window.dispatchEvent(
       new CustomEvent("skedpal:repeat-occurrence-complete", {
         detail: {
           taskId: activeTask.id,
-          occurrenceIso: occurrenceDate.toISOString()
+          occurrenceIso
         }
       })
     );
@@ -361,11 +287,9 @@ function handleCompleteAction() {
 }
 
 function handleZoomAction() {
+  const { activeTask } = getActiveCalendarEventModalState();
   if (!activeTask) {return;}
-  const parentId = activeTask.subtaskParentId || "";
-  const targetTask = parentId
-    ? state.tasksCache.find((task) => task.id === parentId) || activeTask
-    : activeTask;
+  const targetTask = resolveCalendarEventZoomTargetTask(activeTask, state.tasksCache);
   const handled = triggerTaskButton(`[data-zoom-task="${targetTask.id}"]`);
   if (!handled) {
     zoomTaskFromModal(targetTask);
@@ -375,6 +299,7 @@ function handleZoomAction() {
 }
 
 function handleEditAction() {
+  const { activeTask } = getActiveCalendarEventModalState();
   if (!activeTask) {return;}
   window.dispatchEvent(
     new CustomEvent("skedpal:task-edit", {
@@ -388,6 +313,7 @@ function handleEditAction() {
 }
 
 function handleDeleteAction() {
+  const { activeTask } = getActiveCalendarEventModalState();
   if (!activeTask) {return;}
   triggerTaskButton(`[data-delete="${activeTask.id}"]`);
   closeCalendarEventModal();
@@ -418,6 +344,7 @@ async function applyTaskDateActionResult(result) {
 }
 
 async function handleDeferChange(event) {
+  const { activeTask, activeEventMeta } = getActiveCalendarEventModalState();
   if (!event?.target?.value || !activeTask) {return;}
   const result = await deferScheduledTaskToDate({
     task: activeTask,
@@ -439,9 +366,10 @@ async function handleDeferChange(event) {
   await applyTaskDateActionResult(result);
 }
 
-function handleCalendarEventActionClick(event) {
+async function handleCalendarEventActionClick(event) {
   const btn = event?.currentTarget || this;
   const action = btn?.dataset?.calendarEventAction;
+  const { activeTask, activeExternalEvent } = getActiveCalendarEventModalState();
   const handler = resolveCalendarEventAction(action, {
     activeTask,
     activeExternalEvent,
@@ -453,10 +381,11 @@ function handleCalendarEventActionClick(event) {
     onExternalEdit: handleExternalEditAction,
     onExternalDelete: handleExternalDeleteAction
   });
-  handler?.();
+  await handler?.();
 }
 
 async function handleExternalEditAction() {
+  const { activeExternalEvent, activeExternalAnchor } = getActiveCalendarEventModalState();
   if (activeExternalEvent) {
     try {
       const { openCalendarEditModal } = await import("./calendar-create-event.js");
@@ -469,7 +398,7 @@ async function handleExternalEditAction() {
       console.warn("Failed to open calendar event edit modal.", error);
     }
   }
-  const link = resolveExternalEventLink();
+  const link = resolveExternalCalendarEventLink(activeExternalEvent, activeExternalAnchor);
   if (link && typeof window !== "undefined") {
     window.open(link, "_blank", "noopener,noreferrer");
   }
@@ -477,23 +406,12 @@ async function handleExternalEditAction() {
 }
 
 function handleExternalDeleteAction() {
+  const { activeExternalAnchor } = getActiveCalendarEventModalState();
   const deleteBtn = activeExternalAnchor?.querySelector?.("[data-calendar-event-delete]");
   if (deleteBtn && typeof deleteBtn.click === "function") {
     deleteBtn.click();
   }
   closeCalendarEventModal();
-}
-
-function resolveExternalEventLink() {
-  const directLink = activeExternalEvent?.link || activeExternalAnchor?.dataset?.eventLink || "";
-  if (directLink) {return directLink;}
-  const eventId =
-    activeExternalEvent?.id ||
-    activeExternalAnchor?.dataset?.eventExternalId ||
-    activeExternalAnchor?.dataset?.eventId ||
-    "";
-  if (!eventId) {return "";}
-  return `https://calendar.google.com/calendar/u/0/r/eventedit/${encodeURIComponent(eventId)}`;
 }
 
 function resetCalendarEventModalListeners() {
@@ -547,7 +465,7 @@ export function initCalendarEventModal() {
     "calendar-event-modal-defer-date"
   );
   if (!calendarEventModal) {return;}
-  setActionButtonIcons();
+  applyCalendarEventActionIcons(calendarEventModalActionButtons, setActionButtonTooltip);
   calendarEventModalCloseButtons.forEach((btn) => {
     btn.addEventListener("click", closeCalendarEventModal);
     calendarEventModalCleanupFns.push(() => {

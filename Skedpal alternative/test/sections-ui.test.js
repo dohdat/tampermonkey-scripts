@@ -136,8 +136,17 @@ const elementIds = [
   "section-new-name",
   "section-form-row",
   "section-form-toggle",
+  "task-form-wrap",
   "task-section",
   "task-subsection",
+  "task-title-helper",
+  "task-title-conversion-preview",
+  "task-modal-eyebrow",
+  "task-modal-title",
+  "task-modal-subtitle",
+  "task-modal-submit",
+  "task-section-field",
+  "task-subsection-field",
   "sidebar-favorites",
   "subsection-form-wrap",
   "subsection-form",
@@ -160,6 +169,8 @@ const elementIds = [
   "task-parent-id",
   "task-title",
   "task-link",
+  "task-notes-editor",
+  "task-notes",
   "task-duration",
   "task-min-block",
   "task-priority",
@@ -168,7 +179,8 @@ const elementIds = [
   "task-timemap-options",
   "task-subtask-schedule-wrap",
   "task-subtask-schedule",
-  "task-template-select"
+  "task-template-select",
+  "task-streak-enabled"
 ];
 
 const elementMap = new Map(elementIds.map((id) => [id, new FakeElement("div")]));
@@ -232,8 +244,38 @@ const { state } = await import("../src/ui/state/page-state.js");
 const { domRefs } = await import("../src/ui/constants.js");
 const { repeatStore } = await import("../src/ui/repeat.js");
 const { getAllTasks, saveTask } = await import("../src/data/db.js");
+const originalTaskFormDomRefs = {
+  taskFormWrap: domRefs.taskFormWrap,
+  taskToggle: domRefs.taskToggle,
+  taskTitleInput: domRefs.taskTitleInput,
+  taskLinkInput: domRefs.taskLinkInput,
+  taskDurationInput: domRefs.taskDurationInput,
+  taskDeadlineInput: domRefs.taskDeadlineInput,
+  taskStartFromInput: domRefs.taskStartFromInput,
+  taskPriorityInput: domRefs.taskPriorityInput,
+  taskMinBlockInput: domRefs.taskMinBlockInput,
+  taskParentIdInput: domRefs.taskParentIdInput,
+  taskNotesEditor: domRefs.taskNotesEditor,
+  taskNotesInput: domRefs.taskNotesInput,
+  taskTimeMapOptions: domRefs.taskTimeMapOptions,
+  taskSubtaskScheduleWrap: domRefs.taskSubtaskScheduleWrap,
+  taskSubtaskScheduleSelect: domRefs.taskSubtaskScheduleSelect,
+  taskTemplateSelect: domRefs.taskTemplateSelect,
+  taskLinkClearBtn: domRefs.taskLinkClearBtn,
+  taskTitleHelper: domRefs.taskTitleHelper,
+  taskTitleConversionPreview: domRefs.taskTitleConversionPreview,
+  taskSectionField: domRefs.taskSectionField,
+  taskSubsectionField: domRefs.taskSubsectionField,
+  taskModalEyebrow: domRefs.taskModalEyebrow,
+  taskModalTitle: domRefs.taskModalTitle,
+  taskModalSubtitle: domRefs.taskModalSubtitle,
+  taskModalSubmit: domRefs.taskModalSubmit,
+  taskStreakEnabledInput: domRefs.taskStreakEnabledInput
+};
 
 function wireDomRefs() {
+  domRefs.taskFormWrap = null;
+  domRefs.taskToggle = null;
   domRefs.sectionList = elementMap.get("section-list");
   domRefs.sectionInput = elementMap.get("section-new-name");
   domRefs.sectionFormRow = elementMap.get("section-form-row");
@@ -266,19 +308,22 @@ function wireDomRefs() {
   domRefs.taskPriorityInput = elementMap.get("task-priority");
   domRefs.taskMinBlockInput = elementMap.get("task-min-block");
   domRefs.taskParentIdInput = elementMap.get("task-parent-id");
+  domRefs.taskNotesEditor = elementMap.get("task-notes-editor");
+  domRefs.taskNotesInput = elementMap.get("task-notes");
   domRefs.taskTimeMapOptions = elementMap.get("task-timemap-options");
   domRefs.taskSubtaskScheduleWrap = elementMap.get("task-subtask-schedule-wrap");
   domRefs.taskSubtaskScheduleSelect = elementMap.get("task-subtask-schedule");
   domRefs.taskTemplateSelect = elementMap.get("task-template-select");
   domRefs.taskLinkClearBtn = null;
-  domRefs.taskTitleHelper = null;
-  domRefs.taskTitleConversionPreview = null;
-  domRefs.taskSectionField = null;
-  domRefs.taskSubsectionField = null;
-  domRefs.taskModalEyebrow = null;
-  domRefs.taskModalTitle = null;
-  domRefs.taskModalSubtitle = null;
-  domRefs.taskModalSubmit = null;
+  domRefs.taskTitleHelper = elementMap.get("task-title-helper");
+  domRefs.taskTitleConversionPreview = elementMap.get("task-title-conversion-preview");
+  domRefs.taskSectionField = elementMap.get("task-section-field");
+  domRefs.taskSubsectionField = elementMap.get("task-subsection-field");
+  domRefs.taskModalEyebrow = elementMap.get("task-modal-eyebrow");
+  domRefs.taskModalTitle = elementMap.get("task-modal-title");
+  domRefs.taskModalSubtitle = elementMap.get("task-modal-subtitle");
+  domRefs.taskModalSubmit = elementMap.get("task-modal-submit");
+  domRefs.taskStreakEnabledInput = elementMap.get("task-streak-enabled");
   domRefs.subsectionModalCloseBtns = [new FakeElement("button")];
 }
 
@@ -287,8 +332,20 @@ const sectionsModule = await import("../src/ui/sections.js");
 const favoritesModule = await import("../src/ui/sections-favorites.js");
 const sectionsDataModule = await import("../src/ui/sections-data.js");
 const {
+  handleTaskTitleConversionPreviewClick,
   openNewTaskWithDefaults,
-  syncTaskFormWithSelectedSubsection
+  openTaskEdit,
+  openTaskEditById,
+  openTemplateEditor,
+  openTemplateSubtaskEditor,
+  resetTaskForm,
+  startSubtaskFromTask,
+  startTaskInSection,
+  syncTaskDurationHelper,
+  syncTaskFormWithSelectedSubsection,
+  syncTaskMinBlockHelper,
+  updateTaskTitleConversionPreview,
+  updateTaskTitleHelper
 } = await import("../src/ui/tasks/task-form-ui.js");
 
 describe("sections ui", () => {
@@ -305,6 +362,8 @@ describe("sections ui", () => {
       subsections: {}
     };
     state.tasksCache = [];
+    state.tasksTimeMapsCache = [];
+    state.taskTemplatesCache = [];
     state.taskTitleNeedsSubsectionPrefix = false;
   });
 
@@ -314,6 +373,7 @@ describe("sections ui", () => {
     } else {
       globalThis.__skedpalTestLoadTasks = originalLoadTasks;
     }
+    Object.assign(domRefs, originalTaskFormDomRefs);
   });
 
   it("resolves default and custom section names", () => {
@@ -1721,6 +1781,369 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-link").value, "https://example.com/pr/123");
     assert.strictEqual(elementMap.get("task-duration").value, "45m");
     assert.strictEqual(state.taskTitleNeedsSubsectionPrefix, false);
+  });
+
+  it("updates title helper text and allows excluding conversion highlights", () => {
+    const titleInput = elementMap.get("task-title");
+    const helper = elementMap.get("task-title-helper");
+    const preview = elementMap.get("task-title-conversion-preview");
+    titleInput.value = "a".repeat(250);
+
+    updateTaskTitleHelper();
+
+    assert.strictEqual(helper.textContent, "250/250");
+    assert.strictEqual(helper.classList.contains("text-orange-300"), true);
+
+    titleInput.value = "Review docs tomorrow";
+    updateTaskTitleConversionPreview();
+
+    assert.ok(preview.innerHTML.includes("data-title-literal=\"tomorrow\""));
+    assert.strictEqual(preview.classList.contains("opacity-0"), false);
+
+    let prevented = false;
+    let stopped = false;
+    const chip = { dataset: { titleLiteral: "tomorrow" } };
+    handleTaskTitleConversionPreviewClick({
+      target: {
+        closest: (selector) => (selector === "[data-title-literal]" ? chip : null)
+      },
+      preventDefault: () => {
+        prevented = true;
+      },
+      stopPropagation: () => {
+        stopped = true;
+      }
+    });
+
+    assert.ok(titleInput.dataset.titleLiterals.includes("tomorrow"));
+    assert.strictEqual(preview.classList.contains("opacity-0"), true);
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(stopped, true);
+
+    prevented = false;
+    stopped = false;
+    handleTaskTitleConversionPreviewClick({
+      target: {
+        closest: () => chip
+      },
+      preventDefault: () => {
+        prevented = true;
+      },
+      stopPropagation: () => {
+        stopped = true;
+      }
+    });
+
+    assert.strictEqual(prevented, false);
+    assert.strictEqual(stopped, false);
+
+    titleInput.value = "Plain title";
+    updateTaskTitleConversionPreview();
+    assert.strictEqual(preview.textContent, "");
+    assert.strictEqual(preview.classList.contains("opacity-0"), true);
+  });
+
+  it("formats duration helpers and fully resets the task form", () => {
+    const formWrap = elementMap.get("task-form-wrap");
+    const titleInput = elementMap.get("task-title");
+    const notesInput = elementMap.get("task-notes");
+    const durationInput = elementMap.get("task-duration");
+    const minBlockInput = elementMap.get("task-min-block");
+    const priorityInput = elementMap.get("task-priority");
+    const deadlineInput = elementMap.get("task-deadline");
+    const startFromInput = elementMap.get("task-start-from");
+    const taskTemplateSelect = elementMap.get("task-template-select");
+    const taskSubtaskScheduleWrap = elementMap.get("task-subtask-schedule-wrap");
+    const taskSubtaskScheduleSelect = elementMap.get("task-subtask-schedule");
+    const streakEnabledInput = elementMap.get("task-streak-enabled");
+    state.tasksTimeMapsCache = [{ id: "tm-1", name: "Morning", color: "#22c55e" }];
+
+    domRefs.taskFormWrap = formWrap;
+    formWrap.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    elementMap.get("task-id").value = "task-1";
+    elementMap.get("task-parent-id").value = "parent-1";
+    titleInput.value = "Existing title";
+    elementMap.get("task-link").value = "https://example.com";
+    notesInput.value = "<p>Existing notes</p>";
+    durationInput.value = "1:30";
+    minBlockInput.value = "45";
+    priorityInput.value = "5";
+    deadlineInput.value = "2026-01-10";
+    startFromInput.value = "2026-01-05";
+    taskTemplateSelect.value = "tpl-1";
+    taskSubtaskScheduleWrap.classList.remove("hidden");
+    taskSubtaskScheduleSelect.value = "sequential";
+    streakEnabledInput.checked = true;
+
+    syncTaskDurationHelper();
+    syncTaskMinBlockHelper();
+    resetTaskForm(true);
+
+    assert.strictEqual(durationInput.value, "30m");
+    assert.strictEqual(minBlockInput.value, "15m");
+    assert.strictEqual(elementMap.get("task-id").value, "");
+    assert.strictEqual(elementMap.get("task-parent-id").value, "");
+    assert.strictEqual(titleInput.value, "");
+    assert.strictEqual(elementMap.get("task-link").value, "");
+    assert.strictEqual(notesInput.value, "");
+    assert.strictEqual(priorityInput.value, "3");
+    assert.strictEqual(deadlineInput.value, "");
+    assert.strictEqual(startFromInput.value, "");
+    assert.strictEqual(taskTemplateSelect.value, "");
+    assert.strictEqual(streakEnabledInput.checked, false);
+    assert.strictEqual(taskSubtaskScheduleWrap.classList.contains("hidden"), true);
+    assert.strictEqual(taskSubtaskScheduleSelect.value, "parallel");
+    assert.ok(elementMap.get("task-timemap-options").children.length > 0);
+    assert.strictEqual(formWrap.classList.contains("hidden"), true);
+    assert.strictEqual(document.body.classList.contains("modal-open"), false);
+    assert.strictEqual(repeatStore.repeatTarget, "task");
+  });
+
+  it("falls back to synthetic priority listeners when Event is unavailable", () => {
+    const originalEvent = global.Event;
+    let changed = 0;
+    elementMap.get("task-priority")._listeners = {
+      change: () => {
+        changed += 1;
+      }
+    };
+
+    try {
+      global.Event = undefined;
+      resetTaskForm(false);
+    } finally {
+      global.Event = originalEvent;
+    }
+
+    assert.strictEqual(changed, 1);
+  });
+
+  it("starts tasks and subtasks with inherited scheduling defaults", () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.taskTemplatesCache = [{ id: "tpl-1", title: "Planning Template" }];
+    state.settingsCache.subsections = {
+      s1: [
+        {
+          id: "sub1",
+          name: "Deep",
+          template: {
+            title: "Template task",
+            taskTemplateId: "tpl-1",
+            durationMin: 45,
+            minBlockMin: 30,
+            priority: 2,
+            subtaskScheduleMode: "sequential"
+          }
+        }
+      ]
+    };
+    state.tasksTimeMapsCache = [{ id: "tm-1", name: "Morning", color: "#22c55e" }];
+
+    startTaskInSection("s1", "sub1");
+
+    assert.strictEqual(elementMap.get("task-title").value, "Template task");
+    assert.strictEqual(elementMap.get("task-duration").value, "45m");
+    assert.strictEqual(elementMap.get("task-min-block").value, "30m");
+    assert.strictEqual(elementMap.get("task-priority").value, "2");
+    assert.strictEqual(elementMap.get("task-template-select").value, "tpl-1");
+    assert.strictEqual(elementMap.get("task-subtask-schedule").value, "sequential");
+
+    startSubtaskFromTask({
+      id: "parent-1",
+      section: "s1",
+      subsection: "sub1",
+      durationMin: 90,
+      minBlockMin: 30,
+      priority: 4,
+      deadline: "2026-02-10T00:00:00.000Z",
+      startFrom: "2026-02-05T00:00:00.000Z",
+      repeat: { type: "none" },
+      streakEnabled: true,
+      timeMapIds: ["tm-1"],
+      subtaskScheduleMode: "sequential-single"
+    }, { switchView: false });
+
+    assert.strictEqual(elementMap.get("task-id").value, "");
+    assert.strictEqual(elementMap.get("task-parent-id").value, "parent-1");
+    assert.strictEqual(elementMap.get("task-title").value, "");
+    assert.strictEqual(elementMap.get("task-duration").value, "1h 30m");
+    assert.strictEqual(elementMap.get("task-min-block").value, "30m");
+    assert.strictEqual(elementMap.get("task-priority").value, "4");
+    assert.strictEqual(elementMap.get("task-deadline").value, "2026-02-10");
+    assert.strictEqual(elementMap.get("task-start-from").value, "2026-02-05");
+    assert.strictEqual(elementMap.get("task-section").value, "s1");
+    assert.strictEqual(elementMap.get("task-subsection").value, "sub1");
+    assert.strictEqual(elementMap.get("task-subtask-schedule").value, "sequential-single");
+
+    startSubtaskFromTask({
+      id: "parent-2",
+      section: "s1",
+      subsection: "sub1",
+      durationMin: 30,
+      subtaskScheduleMode: "parallel"
+    });
+
+    state.tasksTimeMapsCache = null;
+    startSubtaskFromTask({ id: "parent-3", durationMin: 30 }, { switchView: false });
+    assert.strictEqual(elementMap.get("task-section").value, "");
+    assert.strictEqual(elementMap.get("task-subsection").value, "");
+  });
+
+  it("opens task edit directly and by task id", () => {
+    state.tasksTimeMapsCache = [{ id: "tm-1", name: "Morning", color: "#22c55e" }];
+    const task = {
+      id: "task-1",
+      title: "Write spec",
+      link: "https://example.com/spec",
+      notes: "Review acceptance criteria",
+      section: "s1",
+      subsection: "sub1",
+      durationMin: 60,
+      minBlockMin: 20,
+      priority: 5,
+      deadline: "2026-03-10T00:00:00.000Z",
+      startFrom: "2026-03-05T00:00:00.000Z",
+      repeat: { type: "none" },
+      streakEnabled: true,
+      timeMapIds: ["tm-1"],
+      subtaskScheduleMode: "sequential"
+    };
+    state.tasksCache = [task, { id: "child-1", subtaskParentId: "task-1" }];
+
+    openTaskEdit(null, { switchView: false });
+    assert.strictEqual(elementMap.get("task-id").value, "");
+
+    openTaskEdit(task, { switchView: false, focusNotes: true });
+
+    assert.strictEqual(elementMap.get("task-id").value, "task-1");
+    assert.strictEqual(elementMap.get("task-title").value, "Write spec");
+    assert.strictEqual(elementMap.get("task-link").value, "https://example.com/spec");
+    assert.ok(elementMap.get("task-notes").value.includes("Review acceptance criteria"));
+    assert.strictEqual(elementMap.get("task-duration").value, "1h");
+    assert.strictEqual(elementMap.get("task-min-block").value, "20m");
+    assert.strictEqual(elementMap.get("task-priority").value, "5");
+    assert.strictEqual(elementMap.get("task-deadline").value, "2026-03-10");
+    assert.strictEqual(elementMap.get("task-start-from").value, "2026-03-05");
+    assert.strictEqual(elementMap.get("task-subtask-schedule-wrap").classList.contains("hidden"), false);
+    assert.strictEqual(elementMap.get("task-subtask-schedule").value, "sequential");
+
+    elementMap.get("task-id").value = "";
+    openTaskEditById("missing", { switchView: false });
+    assert.strictEqual(elementMap.get("task-id").value, "");
+
+    openTaskEditById("task-1", { switchView: false });
+    assert.strictEqual(elementMap.get("task-id").value, "task-1");
+
+    openTaskEditById("task-1");
+
+    state.tasksCache = [{ id: "task-2", title: "Minimal edit task", durationMin: 30 }];
+    openTaskEditById("task-2", { switchView: false });
+    assert.strictEqual(elementMap.get("task-link").value, "");
+    assert.strictEqual(elementMap.get("task-notes").value, "");
+    assert.strictEqual(elementMap.get("task-min-block").value, "15m");
+    assert.strictEqual(elementMap.get("task-priority").value, "3");
+    assert.strictEqual(elementMap.get("task-deadline").value, "");
+    assert.strictEqual(elementMap.get("task-start-from").value, "");
+  });
+
+  it("opens template editors with template-specific modal copy", () => {
+    state.tasksTimeMapsCache = [{ id: "tm-1", name: "Morning", color: "#22c55e" }];
+
+    openTemplateEditor({
+      id: "tpl-1",
+      title: "Plan sprint",
+      notes: "Capture milestones",
+      durationMin: 60,
+      minBlockMin: 30,
+      priority: 4,
+      streakEnabled: true,
+      subtaskScheduleMode: "sequential",
+      timeMapIds: ["tm-1"]
+    });
+
+    assert.strictEqual(state.taskFormMode?.type, "template-parent");
+    assert.strictEqual(state.taskFormMode?.templateId, "tpl-1");
+    assert.strictEqual(elementMap.get("task-id").value, "tpl-1");
+    assert.strictEqual(elementMap.get("task-title").value, "Plan sprint");
+    assert.ok(elementMap.get("task-notes").value.includes("Capture milestones"));
+    assert.strictEqual(elementMap.get("task-duration").value, "1h");
+    assert.strictEqual(elementMap.get("task-min-block").value, "30m");
+    assert.strictEqual(elementMap.get("task-priority").value, "4");
+    assert.strictEqual(elementMap.get("task-section-field").classList.contains("hidden"), true);
+    assert.strictEqual(elementMap.get("task-subsection-field").classList.contains("hidden"), true);
+    assert.strictEqual(elementMap.get("task-section").disabled, true);
+    assert.strictEqual(elementMap.get("task-subsection").disabled, true);
+    assert.strictEqual(elementMap.get("task-modal-eyebrow").textContent, "Task templates");
+    assert.strictEqual(elementMap.get("task-modal-title").textContent, "Task template");
+    assert.strictEqual(elementMap.get("task-modal-subtitle").textContent, "Define a reusable task template.");
+    assert.strictEqual(elementMap.get("task-modal-submit").textContent, "Save template");
+    assert.strictEqual(elementMap.get("task-subtask-schedule-wrap").classList.contains("hidden"), false);
+    assert.strictEqual(elementMap.get("task-subtask-schedule").value, "sequential");
+
+    openTemplateEditor();
+
+    assert.notStrictEqual(elementMap.get("task-id").value, "");
+    assert.strictEqual(elementMap.get("task-title").value, "");
+    assert.strictEqual(elementMap.get("task-subtask-schedule").value, "parallel");
+  });
+
+  it("opens template subtasks for existing and new template children", () => {
+    state.tasksTimeMapsCache = [
+      { id: "tm-1", name: "Morning", color: "#22c55e" },
+      { id: "tm-2", name: "Evening", color: "#f97316" }
+    ];
+    const template = {
+      id: "tpl-1",
+      timeMapIds: ["tm-1"]
+    };
+
+    openTemplateSubtaskEditor(template, {
+      id: "sub-1",
+      subtaskParentId: "existing-parent",
+      title: "Existing subtask",
+      timeMapIds: ["tm-2"]
+    });
+
+    assert.strictEqual(state.taskFormMode?.type, "template-subtask");
+    assert.strictEqual(state.taskFormMode?.subtaskId, "sub-1");
+    assert.strictEqual(state.taskFormMode?.subtaskParentId, "existing-parent");
+    assert.strictEqual(elementMap.get("task-id").value, "sub-1");
+    assert.strictEqual(elementMap.get("task-title").value, "Existing subtask");
+    assert.strictEqual(elementMap.get("task-modal-title").textContent, "Template subtask");
+    assert.strictEqual(elementMap.get("task-modal-submit").textContent, "Save subtask");
+    assert.strictEqual(elementMap.get("task-subtask-schedule-wrap").classList.contains("hidden"), true);
+
+    openTemplateSubtaskEditor({ id: "tpl-2", timeMapIds: ["tm-1"] }, null, "parent-subtask-1");
+
+    assert.strictEqual(state.taskFormMode?.templateId, "tpl-2");
+    assert.strictEqual(state.taskFormMode?.subtaskId, "");
+    assert.strictEqual(state.taskFormMode?.subtaskParentId, "parent-subtask-1");
+    assert.notStrictEqual(elementMap.get("task-id").value, "");
+
+    openTemplateSubtaskEditor({ id: "tpl-3" }, null);
+
+    assert.strictEqual(state.taskFormMode?.templateId, "tpl-3");
+    assert.strictEqual(state.taskFormMode?.subtaskParentId, null);
+
+    const previousTemplateMode = state.taskFormMode;
+    openTemplateSubtaskEditor(null);
+    assert.deepStrictEqual(state.taskFormMode, previousTemplateMode);
+
+    state.tasksTimeMapsCache = null;
+    openTemplateEditor();
+    openTemplateSubtaskEditor({ id: "tpl-4" }, { title: "No maps child" });
+    assert.strictEqual(elementMap.get("task-title").value, "No maps child");
+  });
+
+  it("returns false when subsection sync has no selected section or subsection", () => {
+    elementMap.get("task-id").value = "";
+    elementMap.get("task-section").value = "";
+    elementMap.get("task-subsection").value = "";
+
+    const applied = syncTaskFormWithSelectedSubsection();
+
+    assert.strictEqual(applied, false);
   });
 
   it("sorts favorite groups and subsections by label when orders match", () => {

@@ -221,10 +221,46 @@ function isExistingEventMatching(existing, startIso, endIso, colorId, title) {
   ].every(Boolean);
 }
 
+function decodeSyncNotesEntities(value) {
+  return String(value || "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, "\"")
+    .replace(/&#39;/gi, "'")
+    .replace(/&#(\d+);/g, (_match, code) => String.fromCharCode(Number(code) || 0))
+    .replace(/&#x([0-9a-f]+);/gi, (_match, code) => String.fromCharCode(Number.parseInt(code, SIXTEEN) || 0));
+}
+
+function extractTaskNotesSyncText(value) {
+  const normalized = typeof value === "string" ? value.replace(/\r\n/g, "\n").trim() : "";
+  if (!normalized) {return "";}
+  const text = normalized
+    .replace(/<\/(p|div|li|ul|ol)>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return decodeSyncNotesEntities(text);
+}
+
+function buildTaskEventDescription(task) {
+  const notesText = extractTaskNotesSyncText(task?.notes || "");
+  const sourceLine = `source=${GOOGLE_CALENDAR_SKEDPAL_SOURCE}`;
+  if (!notesText) {return sourceLine;}
+  return `${notesText}\n\n${sourceLine}`;
+}
+
+function isExistingEventMatchingDescription(existing, description) {
+  return (existing?.description || "") === (description || "");
+}
+
 function buildSyncItemPayload({
   existing,
   taskId,
   title,
+  description,
   instance,
   calendarId,
   startIso,
@@ -238,6 +274,7 @@ function buildSyncItemPayload({
     calendarId,
     eventId: existing?.id || "",
     title,
+    description,
     start: startIso,
     end: endIso,
     taskId,
@@ -263,6 +300,7 @@ function buildSyncItemFromInstance({
   const startIso = instance.start.toISOString();
   const endIso = instance.end.toISOString();
   const title = task.title || "Scheduled task";
+  const description = buildTaskEventDescription(task);
   const colorHex = resolveTaskEventColorHex({
     task,
     instance,
@@ -270,13 +308,16 @@ function buildSyncItemFromInstance({
     timeMapColorById
   });
   const colorId = resolveGoogleColorId(colorHex);
-  const skip = isExistingEventMatching(existing, startIso, endIso, colorId, title);
+  const skip =
+    isExistingEventMatching(existing, startIso, endIso, colorId, title) &&
+    isExistingEventMatchingDescription(existing, description);
   return {
     instanceId,
     item: buildSyncItemPayload({
       existing,
       taskId: task.id,
       title,
+      description,
       instance,
       calendarId,
       startIso,
@@ -434,7 +475,8 @@ async function processCalendarSyncItem(item) {
     if (item.eventId) {
       await updateCalendarEvent(item.calendarId, item.eventId, item.start, item.end, {
         colorId: item.colorId,
-        title: item.title
+        title: item.title,
+        description: item.description
       });
       return;
     }
@@ -445,7 +487,7 @@ async function processCalendarSyncItem(item) {
       item.end,
       {
         colorId: item.colorId,
-        description: `source=${GOOGLE_CALENDAR_SKEDPAL_SOURCE}`,
+        description: item.description,
         extendedProperties: buildSkedpalExtendedProperties(item)
       }
     );

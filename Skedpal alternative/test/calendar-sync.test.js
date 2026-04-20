@@ -88,6 +88,7 @@ describe("calendar sync planning", () => {
           {
             id: "evt-1",
             title: "Deep work",
+            description: "source=personal-skedpal",
             start: new Date("2026-01-07T10:00:00Z"),
             end: new Date("2026-01-07T11:00:00Z"),
             extendedProperties: {
@@ -141,6 +142,7 @@ describe("calendar sync planning", () => {
           {
             id: "evt-1",
             title: "Deep work",
+            description: "source=personal-skedpal",
             start: new Date("2026-01-07T10:00:00Z"),
             end: new Date("2026-01-07T11:00:00Z"),
             extendedProperties: {
@@ -197,6 +199,7 @@ describe("calendar sync planning", () => {
           {
             id: "evt-6",
             title: "Color sync",
+            description: "source=personal-skedpal",
             start: new Date("2026-01-07T10:00:00Z"),
             end: new Date("2026-01-07T11:00:00Z"),
             colorId: "1",
@@ -253,6 +256,7 @@ describe("calendar sync planning", () => {
         [
           {
             id: "evt-7",
+            description: "source=personal-skedpal",
             start: new Date("2026-01-07T10:00:00Z"),
             end: new Date("2026-01-07T11:00:00Z"),
             colorId: "2",
@@ -325,6 +329,89 @@ describe("calendar sync planning", () => {
     assert.strictEqual(plan.length, 1);
     assert.strictEqual(plan[0].action, "create");
     assert.ok(plan[0].instanceId.includes(":index:0"));
+  });
+
+  it("includes task notes in the synced description", () => {
+    const now = new Date("2026-01-07T00:00:00Z");
+    const settings = {
+      schedulingHorizonDays: 2,
+      googleCalendarTaskSettings: {
+        "cal-1": { syncScheduledEvents: true, syncDays: 2 }
+      }
+    };
+    const tasks = [
+      {
+        id: "task-notes",
+        title: "Draft update",
+        notes: "<p>Line one<br>Line two</p><ul><li>Checklist</li></ul>",
+        completed: false,
+        scheduleStatus: "scheduled",
+        scheduledInstances: [
+          { start: "2026-01-07T12:00:00Z", end: "2026-01-07T13:00:00Z" }
+        ]
+      }
+    ];
+    const plan = buildCalendarSyncPlan({ tasks, settings, now });
+    assert.strictEqual(plan.length, 1);
+    assert.strictEqual(
+      plan[0].description,
+      "Line one\nLine two\nChecklist\n\nsource=personal-skedpal"
+    );
+  });
+
+  it("updates events when synced notes change", () => {
+    const now = new Date("2026-01-07T00:00:00Z");
+    const settings = {
+      schedulingHorizonDays: 3,
+      googleCalendarTaskSettings: {
+        "cal-1": { syncScheduledEvents: true, syncDays: 2 }
+      }
+    };
+    const tasks = [
+      {
+        id: "task-1",
+        title: "Deep work",
+        notes: "New notes",
+        completed: false,
+        scheduleStatus: "scheduled",
+        scheduledInstances: [
+          {
+            start: "2026-01-07T10:00:00Z",
+            end: "2026-01-07T11:00:00Z",
+            occurrenceId: "occ-1"
+          }
+        ]
+      }
+    ];
+    const existingEventsByCalendar = new Map([
+      [
+        "cal-1",
+        [
+          {
+            id: "evt-1",
+            title: "Deep work",
+            description: "source=personal-skedpal",
+            start: new Date("2026-01-07T10:00:00Z"),
+            end: new Date("2026-01-07T11:00:00Z"),
+            extendedProperties: {
+              private: {
+                skedpalInstanceId: "task-1:occ-1"
+              }
+            }
+          }
+        ]
+      ]
+    ]);
+    const plan = buildCalendarSyncPlan({
+      tasks,
+      settings,
+      now,
+      existingEventsByCalendar
+    });
+    assert.strictEqual(plan.length, 1);
+    assert.strictEqual(plan[0].eventId, "evt-1");
+    assert.strictEqual(plan[0].skip, false);
+    assert.strictEqual(plan[0].description, "New notes\n\nsource=personal-skedpal");
   });
 
   it("ignores completed or unscheduled tasks", () => {

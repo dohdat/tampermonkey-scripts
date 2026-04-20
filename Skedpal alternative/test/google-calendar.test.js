@@ -77,6 +77,7 @@ describe("google calendar helpers", () => {
       {
         id: "evt-1",
         summary: "Focus block",
+        description: "Notes here",
         htmlLink: "https://calendar.google.com/event?id=evt-1",
         colorId: "2",
         start: { dateTime: "2026-01-07T15:00:00Z" },
@@ -88,6 +89,7 @@ describe("google calendar helpers", () => {
     assert.strictEqual(valid.calendarId, "calendar-1");
     assert.strictEqual(valid.colorId, "2");
     assert.strictEqual(valid.title, "Focus block");
+    assert.strictEqual(valid.description, "Notes here");
     const cancelled = normalizeGoogleEvent(
       { status: "cancelled", start: { dateTime: "2026-01-07T15:00:00Z" } },
       "calendar-1"
@@ -526,6 +528,24 @@ describe("google calendar helpers", () => {
     assert.strictEqual(parsed.summary, "New summary");
   });
 
+  it("includes descriptions when patching calendar events", async () => {
+    installChrome();
+    let capturedBody = "";
+    globalThis.fetch = async (_url, options) => {
+      capturedBody = options?.body || "";
+      return { ok: true, status: 200, text: async () => "" };
+    };
+    await updateCalendarEvent(
+      "cal-1",
+      "evt-1",
+      "2026-01-07T10:00:00Z",
+      "2026-01-07T11:00:00Z",
+      { description: "Task notes\n\nsource=skedpal" }
+    );
+    const parsed = JSON.parse(capturedBody);
+    assert.strictEqual(parsed.description, "Task notes\n\nsource=skedpal");
+  });
+
   it("includes colorId when updating calendar events", async () => {
     installChrome();
     let capturedBody = "";
@@ -622,6 +642,33 @@ describe("google calendar helpers", () => {
       { colorId: "1" }
     );
     assert.ok(capturedBody.includes("\"colorId\":\"1\""));
+  });
+
+  it("includes descriptions when creating calendar events", async () => {
+    installChrome();
+    let capturedBody = "";
+    globalThis.fetch = async (_url, options) => {
+      capturedBody = options?.body || "";
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: "evt-6",
+          summary: "Created",
+          start: { dateTime: "2026-01-07T10:00:00Z" },
+          end: { dateTime: "2026-01-07T11:00:00Z" }
+        })
+      };
+    };
+    await createCalendarEvent(
+      "cal-1",
+      "Created",
+      "2026-01-07T10:00:00Z",
+      "2026-01-07T11:00:00Z",
+      { description: "Task notes\n\nsource=skedpal" }
+    );
+    const parsed = JSON.parse(capturedBody);
+    assert.strictEqual(parsed.description, "Task notes\n\nsource=skedpal");
   });
 
   it("throws when create responses fail", async () => {

@@ -57,6 +57,7 @@ function normalizeTimedEvent(event, calendarId) {
     colorHex,
     title: event.summary || "Busy",
     link: event.htmlLink || "",
+    description: event.description || "",
     extendedProperties: event.extendedProperties || null,
     allDay,
     isBlocking: event?.transparency !== "transparent",
@@ -171,7 +172,7 @@ function appendExtendedPropertyFilters(params, filters) {
 }
 
 const DEFAULT_EVENTS_FIELDS =
-  "items(id,summary,htmlLink,start,end,updated,colorId,status,extendedProperties,transparency),nextPageToken,nextSyncToken";
+  "items(id,summary,description,htmlLink,start,end,updated,colorId,status,extendedProperties,transparency),nextPageToken,nextSyncToken";
 
 function buildEventsParams(timeMin, timeMax, options, pageToken) {
   const params = new URLSearchParams({
@@ -365,6 +366,9 @@ function buildUpdateEventPayload(start, end, options = {}) {
   };
   if (Object.prototype.hasOwnProperty.call(options, "title")) {
     payload.summary = options.title || "";
+  }
+  if (Object.prototype.hasOwnProperty.call(options, "description")) {
+    payload.description = options.description || "";
   }
   if (options?.colorId) {
     payload.colorId = options.colorId;

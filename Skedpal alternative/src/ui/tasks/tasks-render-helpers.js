@@ -4,7 +4,11 @@ import { addDays, endOfDay } from "../../core/scheduler/date-utils.js";
 import { getOccurrenceEntries } from "../../core/scheduler/occurrences.js";
 import { getLocalDateKey } from "../../core/scheduler/date-utils.js";
 import { resolveOccurrenceDueDate } from "../../background/schedule-helpers.js";
-import { TASK_REPEAT_NONE, UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS } from "../constants.js";
+import {
+  TASK_REPEAT_NONE,
+  UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
+  dragHandleIconSvg
+} from "../constants.js";
 import { isOccurrenceWithinHorizon } from "./occurrence-horizon.js";
 import { findScheduledOccurrenceMatches } from "./occurrence-instance-matches.js";
 import {
@@ -376,8 +380,6 @@ export function buildSubsectionActionButtons({
     addChildSubBtn
   };
 }
-
-const dragHandleIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path d="M7 4.5a1.25 1.25 0 1 1-2.5 0A1.25 1.25 0 0 1 7 4.5ZM7 10a1.25 1.25 0 1 1-2.5 0A1.25 1.25 0 0 1 7 10Zm-1.25 6.75a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5ZM15.5 4.5a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0ZM14.25 11.25a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Zm1.25 4a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Z"></path></svg>`;
 
 export function buildDragHandleButton({ label, datasetKey, datasetValue, testId }) {
   const dragHandle = document.createElement("button");

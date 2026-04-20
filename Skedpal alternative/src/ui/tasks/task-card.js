@@ -32,6 +32,8 @@ import { buildTaskNotesDetails } from "./task-card-details.js";
 import { hasTaskNotesContent } from "./task-notes.js";
 import { getOverdueReminders } from "./task-reminders.js";
 import { applyTaskBackgroundStyle } from "./task-card-styles.js";
+import { prependTaskChild } from "./task-card-dom.js";
+import { buildTaskDragHandle } from "./task-card-drag-handle.js";
 import {
   buildRepeatStreakBadge,
   buildSummaryIconFlags,
@@ -66,26 +68,31 @@ function buildTitleMarkup(task) {
           <span data-test-skedpal="task-title-link-icon" aria-hidden="true" class="open-in-new-tab-icon inline-flex shrink-0 items-center">${openInNewTabIconSvg}</span>
         </a>`;
 }
-function applyTaskCardBaseStyles(taskCard, task, depth, timeMapById, options = {}) {
-  const isSubtask = depth > 0;
+function applyTaskCardBaseStyles(taskCard, task, depth, options = {}) {
   const dataTest = options.dataTest || "task-card";
-  taskCard.className = "rounded-2xl border-slate-800 bg-slate-900/70 p-4 shadow";
+  taskCard.className = "task-card-shell";
   taskCard.setAttribute("data-test-skedpal", dataTest);
   taskCard.dataset.taskId = task.id;
   taskCard.dataset.sectionId = task.section || "";
   taskCard.dataset.subsectionId = task.subsection || "";
   taskCard.tabIndex = 0;
   taskCard.style.minHeight = "fit-content";
-  taskCard.style.padding = "2px";
-  if (isSubtask) {
+  if (depth > 0) {
     const indentPx = state.tasksCalendarSplit ? TASK_CHILD_SPLIT_INDENT_PX : TASK_CHILD_INDENT_PX;
     taskCard.style.marginLeft = `${depth * indentPx}px`;
-    taskCard.style.borderStyle = "dashed";
   }
-  applyTaskBackgroundStyle(taskCard, task, timeMapById);
-  if (task.completed) {
-    taskCard.classList.add("task-card--completed");
+}
+
+function buildTaskCardSurface(task, depth, timeMapById) {
+  const taskCardSurface = document.createElement("div");
+  taskCardSurface.className = "task-card-surface rounded-2xl border-slate-800 bg-slate-900/70 shadow";
+  taskCardSurface.setAttribute("data-test-skedpal", "task-card-surface");
+  taskCardSurface.style.padding = "2px";
+  if (depth > 0) {
+    taskCardSurface.style.borderStyle = "dashed";
   }
+  applyTaskBackgroundStyle(taskCardSurface, task, timeMapById);
+  return taskCardSurface;
 }
 function buildTaskTitleText(task, titleMarkup, isSubtask) {
   const titleTextWrap = document.createElement("div");
@@ -395,6 +402,7 @@ function buildTaskDurationPill(displayDurationMin, isSubtask) {
 function buildTaskHeader(task, options) {
   const header = document.createElement("div");
   header.className = "task-title-row title-hover-group";
+  header.setAttribute("data-test-skedpal", "task-title-row");
   const { titleWrap, displayDurationMin, detailsOpen } = buildTitleWrap(task, options);
   const durationPill = buildTaskDurationPill(displayDurationMin, options.isSubtask);
   const streakBadge = buildRepeatStreakBadge(options.streak);
@@ -468,7 +476,9 @@ export function buildTaskCardShell(task, options = {}) {
     dataTest = "task-card"
   } = options;
   const taskCard = document.createElement("div");
-  applyTaskCardBaseStyles(taskCard, task, depth, timeMapById, { dataTest });
+  applyTaskCardBaseStyles(taskCard, task, depth, { dataTest });
+  const taskCardSurface = buildTaskCardSurface(task, depth, timeMapById);
+  taskCard.appendChild(taskCardSurface);
   return taskCard;
 }
 
@@ -509,7 +519,7 @@ function applyTaskCardIndicators(taskCard, task, now) {
 }
 
 function maybeAppendTaskDetails(
-  taskCard,
+  taskCardSurface,
   task,
   timeMapOptions,
   repeatSummary,
@@ -536,7 +546,7 @@ function maybeAppendTaskDetails(
       detailsWrap.appendChild(statusRow);
     }
   }
-  taskCard.appendChild(detailsWrap);
+  taskCardSurface.appendChild(detailsWrap);
   if (typeof cleanup === "function" && !disableInteractions) {
     const existingCleanup = state.taskDetailCleanup.get(task.id);
     if (typeof existingCleanup === "function") {
@@ -570,6 +580,9 @@ export function renderTaskCard(task, context) {
   const repeatSummary = getRepeatSummary(task.repeat);
   const streak = getRepeatStreak(task);
   const taskCard = buildTaskCardShell(task, { depth, timeMapById });
+  const dragHandle = buildTaskDragHandle(task.id);
+  const taskCardSurface = taskCard.children[0];
+  prependTaskChild(taskCard, dragHandle, taskCardSurface);
   const titleMarkup = buildTitleMarkup(task);
   const detailsOpen = expandedTaskDetails.has(task.id);
   const disableInteractions = Boolean(context?.disableTaskDetailInteractions);
@@ -595,14 +608,17 @@ export function renderTaskCard(task, context) {
     showOutOfRangeIcon,
     showUnscheduledIcon
   });
-  taskCard.appendChild(header);
+  taskCardSurface.appendChild(header);
+  if (task.completed) {
+    taskCard.classList.add("task-card--completed");
+  }
   if (task.completed) {
     const titleTextWrap = header.querySelector?.('[data-test-skedpal="task-title"]') || null;
     const completeBtn = header.querySelector?.('[data-test-skedpal="task-complete-btn"]') || null;
     applyCompletedTaskVisualState(taskCard, titleTextWrap, completeBtn);
   }
   maybeAppendTaskDetails(
-    taskCard,
+    taskCardSurface,
     task,
     timeMapOptions,
     repeatSummary,

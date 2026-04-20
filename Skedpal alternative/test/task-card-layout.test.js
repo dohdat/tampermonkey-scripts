@@ -16,7 +16,19 @@ describe("task card layout styles", () => {
   it("truncates long task titles and keeps the task row on one line in tasks view", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.ok(
-      css.includes(".task-title-row{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:var(--space-0-3);min-width:0}")
+      css.includes(".task-card-shell{position:relative;overflow:visible;padding-left:calc(var(--size-26px) + var(--space-0-25))}")
+    );
+    assert.ok(
+      css.includes(".task-card-surface{margin-left:0}")
+    );
+    assert.ok(
+      css.includes(".task-title-row{position:relative;display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:var(--space-0-3);min-width:0;padding-left:0;margin-left:0}")
+    );
+    assert.ok(
+      css.includes(".task-drag-handle{position:absolute;left:0;top:15px;z-index:1;flex:0 0 auto;opacity:0;pointer-events:none;transform:translateY(-50%);transition:opacity var(--motion-base) ease,color var(--motion-base) ease,border-color var(--motion-base) ease;background:rgba(var(--color-slate-900-rgb),.78);color:var(--color-slate-500);touch-action:none}")
+    );
+    assert.ok(
+      css.includes(".task-card-shell:hover .task-drag-handle,.task-card-shell:focus-within .task-drag-handle,.task-drag-handle:hover,.task-drag-handle:focus-visible,.task-card--dragging .task-drag-handle,.sortable-chosen .task-drag-handle,.sortable-drag .task-drag-handle{opacity:.92;pointer-events:auto}")
     );
     assert.ok(
       css.includes(".task-title-cluster{display:flex;align-items:center;gap:var(--space-0-3);flex:1 1 auto;min-width:0}")
@@ -41,6 +53,9 @@ describe("task card layout styles", () => {
     );
     assert.ok(
       css.includes('[data-test-skedpal="tasks-view"] .task-title-row{flex-wrap:nowrap;align-items:center;gap:var(--space-0-25)}')
+    );
+    assert.ok(
+      css.includes("@media (hover: none){.task-drag-handle{opacity:.92;pointer-events:auto}}")
     );
   });
 });

@@ -125,22 +125,29 @@ describe("task card", () => {
     assert.strictEqual(card.attributes["data-test-skedpal"], "task-card");
     assert.strictEqual(card.dataset.taskId, "t1");
     const duration = findByTestAttr(card, "task-duration");
+    const dragHandle = findByTestAttr(card, "task-drag-handle");
+    const surface = findByTestAttr(card, "task-card-surface");
     const titleCluster = findByTestAttr(card, "task-title-cluster");
     const actionsWrap = findByTestAttr(card, "task-actions-wrap");
     const titleActions = findByTestAttr(card, "task-title-actions");
     const titleWrap = findByTestAttr(card, "task-title-wrap");
     const completeIconDefault = findByTestAttr(card, "task-complete-icon-default");
     const completeIconHover = findByTestAttr(card, "task-complete-icon-hover");
+    assert.ok(dragHandle);
+    assert.ok(surface);
+    assert.strictEqual(dragHandle.dataset.taskDragHandle, "t1");
     assert.strictEqual(duration.textContent, "30m");
     assert.strictEqual(actionsWrap.style.flexWrap, undefined);
     assert.strictEqual(actionsWrap.style.flex, undefined);
     assert.ok(completeIconDefault);
     assert.ok(completeIconHover);
-    assert.strictEqual(card.children[0].children[0], titleCluster);
+    assert.strictEqual(card.children[0], dragHandle);
+    assert.strictEqual(card.children[1], surface);
+    assert.strictEqual(surface.children[0].children[0], titleCluster);
     assert.strictEqual(titleCluster.children[0], titleWrap);
     assert.strictEqual(titleCluster.children[1], duration);
     assert.strictEqual(titleCluster.children[2], titleActions);
-    assert.strictEqual(card.children[0].children[1], actionsWrap);
+    assert.strictEqual(surface.children[0].children[1], actionsWrap);
   });
 
   it("renders an attachment button when the task has stored images", () => {
@@ -649,8 +656,9 @@ describe("task card", () => {
     };
 
     const card = renderTaskCard(task, context);
+    const surface = findByTestAttr(card, "task-card-surface");
     assert.strictEqual(card.style.marginLeft, "6px");
-    assert.strictEqual(card.style.borderStyle, "dashed");
+    assert.strictEqual(surface.style.borderStyle, "dashed");
     assert.ok(findByTestAttr(card, "task-detail-schedule-value"));
     assert.ok(findByTestAttr(card, "task-start-from"));
   });
@@ -679,7 +687,8 @@ describe("task card", () => {
 
     try {
       const card = renderTaskCard(task, context);
-      assert.strictEqual(card.style.backgroundColor, `${themeColors.amber400}1a`);
+      const surface = findByTestAttr(card, "task-card-surface");
+      assert.strictEqual(surface.style.backgroundColor, `${themeColors.amber400}1a`);
     } finally {
       state.settingsCache.taskBackgroundMode = previousMode;
     }
@@ -709,7 +718,8 @@ describe("task card", () => {
 
     try {
       const card = renderTaskCard(task, context);
-      assert.strictEqual(card.style.backgroundColor, `${themeColors.slate400}1a`);
+      const surface = findByTestAttr(card, "task-card-surface");
+      assert.strictEqual(surface.style.backgroundColor, `${themeColors.slate400}1a`);
     } finally {
       state.settingsCache.taskBackgroundMode = previousMode;
     }

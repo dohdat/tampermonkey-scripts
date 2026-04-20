@@ -36,8 +36,7 @@ import {
   buildDragHandleButton,
   buildSectionActionButtons
 } from "./tasks-render-helpers.js";
-const { taskList } = domRefs;
-let taskRenderToken = 0;
+const { taskList } = domRefs; let taskRenderToken = 0;
 
 export function drainTaskDetailCleanupMap(cleanupMap = state.taskDetailCleanup) {
   if (!(cleanupMap instanceof Map) || cleanupMap.size === 0) {return;}
@@ -126,14 +125,7 @@ function buildShouldCancel(renderToken) {
 }
 
 function renderZoomTasks(filteredTasks, context, renderToken, zoomMeta) {
-  const zone = buildZoomTaskZone(
-    filteredTasks,
-    context,
-    renderToken,
-    zoomMeta,
-    buildShouldCancel(renderToken)
-  );
-  taskList.appendChild(zone);
+  taskList.appendChild(buildZoomTaskZone(filteredTasks, context, renderToken, zoomMeta, buildShouldCancel(renderToken)));
 }
 function buildSectionHeader(section, options, getSectionName) {
   const { isNoSection, isCollapsed } = options;
@@ -141,12 +133,13 @@ function buildSectionHeader(section, options, getSectionName) {
   header.className = "flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/60 pb-1";
   const title = document.createElement("div");
   title.className =
-    "title-hover-group flex items-center gap-2 text-base font-semibold text-slate-100";
+    "section-title-row title-hover-group flex items-center gap-2 text-base font-semibold text-slate-100";
+  title.setAttribute("data-test-skedpal", "section-title-row");
   const titleText = document.createElement("span");
   titleText.setAttribute("data-test-skedpal", "section-title-text");
   titleText.textContent = getSectionName(section.id) || section.name || "Untitled section";
-  title.appendChild(titleText);
   if (isNoSection) {
+    title.appendChild(titleText);
     header.appendChild(title);
     return header;
   }
@@ -176,6 +169,8 @@ function buildSectionHeader(section, options, getSectionName) {
       subtaskIconSvg
     }
   });
+  title.appendChild(dragHandle);
+  title.appendChild(titleText);
   titleActions.appendChild(collapseBtn);
   titleActions.appendChild(favoriteSectionBtn);
   titleActions.appendChild(editSectionBtn);
@@ -183,7 +178,6 @@ function buildSectionHeader(section, options, getSectionName) {
   titleActions.appendChild(zoomSectionBtn);
   titleActions.appendChild(addSubsectionToggle);
   titleActions.appendChild(removeSectionBtn);
-  titleActions.appendChild(dragHandle);
   title.appendChild(titleActions);
   header.appendChild(title);
   return header;
@@ -287,7 +281,7 @@ function buildSubsectionHeader(sub, section, isNoSection) {
     "flex items-center justify-between border-b border-slate-800/60 pb-1 text-base font-semibold text-slate-200";
   subHeader.setAttribute("data-test-skedpal", "subsection-header");
   const subTitle = document.createElement("div");
-  subTitle.className = "title-hover-group flex items-center gap-2";
+  subTitle.className = "subsection-title-row title-hover-group flex items-center gap-2";
   subTitle.setAttribute("data-test-skedpal", "subsection-title");
   const subTitleText = document.createElement("span");
   subTitleText.textContent = sub.name;
@@ -331,15 +325,15 @@ function buildSubsectionHeader(sub, section, isNoSection) {
       sortIconSvg
     }
   });
+  subTitle.appendChild(dragHandle);
   subTitle.appendChild(collapseSubBtn);
+  subTitle.appendChild(subTitleText);
   subTitleActions.appendChild(favoriteSubBtn);
   subTitleActions.appendChild(addChildSubBtn);
   subTitleActions.appendChild(reviewSubBtn);
   subTitleActions.appendChild(sortSubBtn);
   subTitleActions.appendChild(editSubBtn);
   subTitleActions.appendChild(removeSubBtn);
-  subTitleActions.appendChild(dragHandle);
-  subTitle.appendChild(subTitleText);
   subTitle.appendChild(subTitleActions);
   subHeader.appendChild(subTitle);
   return { subHeader, subCollapsed };

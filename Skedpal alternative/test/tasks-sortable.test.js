@@ -1,8 +1,14 @@
 import assert from "assert";
 import { describe, it } from "mocha";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 
 const { buildInheritedSubtaskUpdate } = await import("../src/ui/utils.js");
 const { computeTaskReorderUpdatesForMultiple } = await import("../src/ui/tasks/tasks.js");
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const projectRoot = path.resolve(__dirname, "..");
 
 function installTasksSortableDomStubs() {
   global.document = {
@@ -145,5 +151,17 @@ describe("task sortable", () => {
     separator.nextElementSibling = futureTask;
 
     assert.strictEqual(getDropBeforeId(draggedTask), "task-future-1");
+  });
+
+  it("restricts dragging to the task drag handle selector", () => {
+    const source = fs.readFileSync(
+      path.join(projectRoot, "src", "ui", "tasks", "tasks-sortable.js"),
+      "utf8"
+    );
+
+    assert.ok(source.includes('handle: "[data-task-drag-handle]"'));
+    assert.ok(
+      source.includes('filter: `.${TASK_PLACEHOLDER_CLASS}, input, textarea, select, label`')
+    );
   });
 });

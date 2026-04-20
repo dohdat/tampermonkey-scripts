@@ -10,7 +10,7 @@ import {
 } from "../constants.js";
 import { showNotificationBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
-import { getTaskAndDescendants, parseLocalDateInput } from "../utils.js";
+import { getNextOrder, getTaskAndDescendants, parseLocalDateInput } from "../utils.js";
 import {
   parseMinutesInputValue
 } from "../duration-utils.js";
@@ -30,7 +30,7 @@ import {
 } from "./task-bulk-edit-form.js";
 export { getBulkEditDateMode, setBulkEditDateMode, syncBulkEditDateField } from "./task-bulk-edit-form.js";
 import {
-  applyBulkEditMoveUpdate,
+  applyBulkEditMoveMetadataUpdate,
   decodeBulkEditMoveTarget,
   validateBulkEditMoveTarget
 } from "./task-bulk-edit-move.js";
@@ -183,7 +183,7 @@ function applyTimeMapUpdate(next, task, values) {
   return true;
 }
 
-function buildBulkEditUpdateForTask(task, values) {
+function buildBulkEditUpdateForTask(task, values, moveContext) {
   if (!task) {return null;}
   let changed = false;
   const next = { ...task };
@@ -193,7 +193,7 @@ function buildBulkEditUpdateForTask(task, values) {
   changed = applyScalarUpdate(next, task, "durationMin", values.durationMin) || changed;
   changed = applyScalarUpdate(next, task, "minBlockMin", values.minBlockMin) || changed;
   changed = applyTimeMapUpdate(next, task, values) || changed;
-  changed = applyBulkEditMoveUpdate(next, task, values) || changed;
+  changed = applyBulkEditMoveMetadataUpdate(next, task, values, moveContext) || changed;
   if (!changed) {return null;}
   return {
     ...next,
@@ -235,18 +235,46 @@ function expandBulkEditTaskIds(tasks = [], taskIds = []) {
   return expandedIds;
 }
 
+function buildBulkEditMoveRootOrderById(tasks = [], rootIds = [], values = {}) {
+  const nextSection = values.section;
+  const nextSubsection = values.subsection;
+  const orderById = new Map();
+  if (!rootIds.length || nextSection === undefined || nextSubsection === undefined) {return orderById;}
+  if (nextSection === null || nextSubsection === null) {return orderById;}
+  const normalizedSection = nextSection || "";
+  const normalizedSubsection = normalizedSection ? nextSubsection || "" : "";
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const rootIdSet = new Set(rootIds);
+  const workingTasks = tasks.filter((task) => !rootIdSet.has(task.id));
+  rootIds.forEach((taskId) => {
+    const task = byId.get(taskId);
+    if (!task) {return;}
+    if ((task.section || "") === normalizedSection && (task.subsection || "") === normalizedSubsection) {return;}
+    const nextOrder = getNextOrder(normalizedSection, normalizedSubsection, workingTasks);
+    orderById.set(taskId, nextOrder);
+    workingTasks.push({ ...task, section: normalizedSection, subsection: normalizedSubsection, subtaskParentId: null, order: nextOrder });
+  });
+  return orderById;
+}
+
 export function buildBulkEditUpdates(tasks, taskIds, values) {
   if (!Array.isArray(taskIds) || taskIds.length === 0) {
     return { updates: [], changed: false };
   }
   const taskList = Array.isArray(tasks) ? tasks : [];
+  const rootIds = getBulkEditRootTaskIds(taskIds, taskList);
   const expandedIds = expandBulkEditTaskIds(taskList, taskIds);
   if (!expandedIds.length) {
     return { updates: [], changed: false };
   }
   const byId = new Map(taskList.map((task) => [task.id, task]));
+  const moveContext = {
+    rootMoveIds: new Set(rootIds),
+    movedTaskIds: new Set(expandedIds),
+    rootOrderByTaskId: buildBulkEditMoveRootOrderById(taskList, rootIds, values)
+  };
   const updates = expandedIds
-    .map((taskId) => buildBulkEditUpdateForTask(byId.get(taskId), values))
+    .map((taskId) => buildBulkEditUpdateForTask(byId.get(taskId), values, moveContext))
     .filter(Boolean);
   return { updates, changed: updates.length > 0 };
 }

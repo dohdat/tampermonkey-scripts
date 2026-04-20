@@ -55,14 +55,12 @@ export function ensureSortableStyles() {
 .sortable-ghost { opacity: 0.6; }
 .sortable-drag { opacity: 0.8; }
 .${TASK_SELECTED_CLASS} {
-  box-shadow: 0 0 0 1px rgba(var(--color-lime-400-rgb), 0.6);
-  outline: 2px solid rgba(var(--color-lime-400-rgb), 0.35);
-  outline-offset: 2px;
+  border-radius: var(--size-16px);
+  box-shadow: 0 0 0 1px rgba(var(--color-lime-400-rgb), 0.6), 0 0 0 3px rgba(var(--color-lime-400-rgb), 0.35);
 }
 .sortable-chosen {
-  box-shadow: 0 10px 25px rgba(74, 222, 128, 0.45);
-  outline: 2px solid rgba(74, 222, 128, 0.7);
-  outline-offset: 2px;
+  border-radius: var(--size-16px);
+  box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.7), 0 10px 25px rgba(74, 222, 128, 0.45);
 }
 .task-drag-hidden { display: none !important; }
 `;

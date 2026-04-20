@@ -44,12 +44,24 @@ class FakeElement {
     this.parentNode = null;
     this.dataset = {};
     this.attributes = {};
+    this.listeners = {};
     this.value = "";
     this.textContent = "";
     this.innerHTML = "";
     this.style = {};
     this.disabled = false;
+    this.focusCalls = 0;
     this.classList = new FakeClassList();
+  }
+
+  addEventListener(type, handler) {
+    this.listeners[type] = handler;
+  }
+
+  removeEventListener(type, handler) {
+    if (this.listeners[type] === handler) {
+      delete this.listeners[type];
+    }
   }
 
   appendChild(child) {
@@ -57,6 +69,10 @@ class FakeElement {
     child.parentNode = this;
     this.children.push(child);
     return child;
+  }
+
+  focus() {
+    this.focusCalls += 1;
   }
 
   setAttribute(name, value) {
@@ -68,16 +84,31 @@ class FakeElement {
       this.dataset[key] = String(value);
     }
   }
+
+  getAttribute(name) {
+    return this.attributes[name] || null;
+  }
 }
+
+let documentListeners = {};
 
 global.document = {
   createElement: (tagName = "div") => new FakeElement(tagName),
+  addEventListener: (type, handler) => {
+    documentListeners[type] = handler;
+  },
+  removeEventListener: (type, handler) => {
+    if (documentListeners[type] === handler) {
+      delete documentListeners[type];
+    }
+  },
   getElementById: () => null,
   querySelector: () => null,
   querySelectorAll: () => []
 };
 
 const {
+  applyBulkEditMoveMetadataUpdate,
   applyBulkEditMoveUpdate,
   decodeBulkEditMoveTarget,
   validateBulkEditMoveTarget
@@ -87,6 +118,7 @@ const {
   renderBulkEditMovePanel,
   setBulkEditMovePanelValue
 } = await import("../src/ui/tasks/task-bulk-edit-move-panel.js");
+const { setupBulkEditMoveUi } = await import("../src/ui/tasks/task-bulk-edit-move-ui.js");
 
 function buildMovePanelRefs() {
   return {
@@ -115,8 +147,20 @@ function buildMoveSettings() {
 
 describe("task bulk edit move helpers", () => {
   beforeEach(() => {
+    documentListeners = {};
     global.document = {
-      createElement: (tagName = "div") => new FakeElement(tagName)
+      createElement: (tagName = "div") => new FakeElement(tagName),
+      addEventListener: (type, handler) => {
+        documentListeners[type] = handler;
+      },
+      removeEventListener: (type, handler) => {
+        if (documentListeners[type] === handler) {
+          delete documentListeners[type];
+        }
+      },
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => []
     };
   });
 
@@ -259,6 +303,130 @@ describe("task bulk edit move helpers", () => {
     );
   });
 
+  it("opens, filters, selects, and closes the move popover", () => {
+    const nodes = {
+      moveToPanel: new FakeElement("div"),
+      moveToTrigger: new FakeElement("button"),
+      moveToSearchInput: new FakeElement("input"),
+      moveToInput: new FakeElement("input"),
+      moveToOptions: new FakeElement("div"),
+      moveToEmptyState: new FakeElement("div"),
+      moveToSummary: new FakeElement("span")
+    };
+    nodes.moveToPanel.classList.add("hidden");
+    renderBulkEditMovePanel(
+      {
+        valueInput: nodes.moveToInput,
+        searchInput: nodes.moveToSearchInput,
+        optionsWrap: nodes.moveToOptions,
+        emptyState: nodes.moveToEmptyState
+      },
+      buildMoveSettings()
+    );
+    const cleanup = setupBulkEditMoveUi(nodes, buildMoveSettings);
+
+    nodes.moveToTrigger.listeners.click();
+    assert.strictEqual(nodes.moveToTrigger.getAttribute("aria-expanded"), "true");
+    assert.strictEqual(nodes.moveToPanel.classList.contains("hidden"), false);
+    assert.strictEqual(nodes.moveToSearchInput.focusCalls, 1);
+    assert.strictEqual(nodes.moveToSummary.textContent, "Keep");
+
+    nodes.moveToSearchInput.value = "home";
+    nodes.moveToSearchInput.listeners.input({ target: {} });
+    assert.strictEqual(nodes.moveToOptions.children[5].classList.contains("hidden"), false);
+    assert.strictEqual(nodes.moveToOptions.children[2].classList.contains("hidden"), false);
+
+    nodes.moveToSearchInput.listeners.input({ target: nodes.moveToSearchInput });
+    assert.strictEqual(nodes.moveToOptions.children[5].classList.contains("hidden"), false);
+    assert.strictEqual(nodes.moveToOptions.children[2].classList.contains("hidden"), true);
+
+    const disabledOption = nodes.moveToOptions.children[3];
+    nodes.moveToOptions.listeners.click({
+      target: {
+        closest: () => disabledOption
+      }
+    });
+    assert.strictEqual(nodes.moveToInput.value, "");
+    assert.strictEqual(nodes.moveToTrigger.getAttribute("aria-expanded"), "true");
+
+    const enabledOption = nodes.moveToOptions.children[5];
+    nodes.moveToOptions.listeners.click({
+      target: {
+        closest: () => enabledOption
+      }
+    });
+    assert.strictEqual(nodes.moveToInput.value, enabledOption.dataset.moveValue);
+    assert.strictEqual(nodes.moveToSummary.textContent, "Home");
+    assert.strictEqual(nodes.moveToSearchInput.value, "");
+    assert.strictEqual(nodes.moveToTrigger.getAttribute("aria-expanded"), "false");
+    assert.strictEqual(nodes.moveToPanel.classList.contains("hidden"), true);
+
+    nodes.moveToTrigger.listeners.click();
+    documentListeners.mousedown({
+      target: {
+        closest: (selector) =>
+          selector === '[data-test-skedpal="task-bulk-edit-move-to-wrap"]' ? {} : null
+      }
+    });
+    assert.strictEqual(nodes.moveToTrigger.getAttribute("aria-expanded"), "true");
+
+    documentListeners.mousedown({
+      target: {
+        closest: () => null
+      }
+    });
+    assert.strictEqual(nodes.moveToTrigger.getAttribute("aria-expanded"), "false");
+
+    cleanup();
+    assert.strictEqual(documentListeners.mousedown, undefined);
+    assert.strictEqual(nodes.moveToTrigger.listeners.click, undefined);
+    assert.strictEqual(nodes.moveToSearchInput.listeners.input, undefined);
+    assert.strictEqual(nodes.moveToOptions.listeners.click, undefined);
+  });
+
+  it("handles missing move settings and summary nodes safely", () => {
+    const nodes = {
+      moveToPanel: new FakeElement("div"),
+      moveToTrigger: new FakeElement("button"),
+      moveToSearchInput: new FakeElement("input"),
+      moveToInput: new FakeElement("input"),
+      moveToOptions: new FakeElement("div"),
+      moveToEmptyState: new FakeElement("div"),
+      moveToSummary: null
+    };
+    nodes.moveToPanel.classList.add("hidden");
+    renderBulkEditMovePanel(
+      {
+        valueInput: nodes.moveToInput,
+        searchInput: nodes.moveToSearchInput,
+        optionsWrap: nodes.moveToOptions,
+        emptyState: nodes.moveToEmptyState
+      },
+      buildMoveSettings()
+    );
+    const cleanup = setupBulkEditMoveUi(nodes);
+
+    nodes.moveToTrigger.listeners.click();
+    assert.strictEqual(nodes.moveToTrigger.getAttribute("aria-expanded"), "true");
+
+    const emptyValueOption = new FakeElement("button");
+    emptyValueOption.dataset.bulkEditMoveOption = "true";
+    emptyValueOption.setAttribute("data-bulk-edit-move-option", "true");
+    nodes.moveToOptions.listeners.click({
+      target: {
+        closest: () => emptyValueOption
+      }
+    });
+    assert.strictEqual(nodes.moveToInput.value, "");
+    assert.strictEqual(nodes.moveToTrigger.getAttribute("aria-expanded"), "false");
+
+    nodes.moveToTrigger.listeners.click();
+    nodes.moveToTrigger.listeners.click();
+    assert.strictEqual(nodes.moveToTrigger.getAttribute("aria-expanded"), "false");
+
+    cleanup();
+  });
+
   it("handles missing move panel refs safely", () => {
     assert.strictEqual(renderBulkEditMovePanel({}, buildMoveSettings()), false);
     assert.strictEqual(filterBulkEditMovePanel({}, "work"), false);
@@ -317,6 +485,87 @@ describe("task bulk edit move helpers", () => {
       }),
       false
     );
+  });
+
+  it("detaches moved root subtasks and assigns a destination order", () => {
+    const task = {
+      id: "child",
+      section: "section-a",
+      subsection: "",
+      subtaskParentId: "parent",
+      order: 1.01
+    };
+    const next = { ...task };
+
+    assert.strictEqual(
+      applyBulkEditMoveMetadataUpdate(
+        next,
+        task,
+        { section: "section-b", subsection: "" },
+        {
+          rootMoveIds: new Set(["child"]),
+          movedTaskIds: new Set(["child", "grandchild"]),
+          rootOrderByTaskId: new Map([["child", 4]])
+        }
+      ),
+      true
+    );
+    assert.strictEqual(next.section, "section-b");
+    assert.strictEqual(next.subtaskParentId, null);
+    assert.strictEqual(next.order, 4);
+  });
+
+  it("keeps moved hierarchy intact when the parent is part of the same bulk move", () => {
+    const task = {
+      id: "child",
+      section: "section-a",
+      subsection: "",
+      subtaskParentId: "parent",
+      order: 1.01
+    };
+    const next = { ...task };
+
+    assert.strictEqual(
+      applyBulkEditMoveMetadataUpdate(
+        next,
+        task,
+        { section: "section-b", subsection: "" },
+        {
+          rootMoveIds: new Set(["parent"]),
+          movedTaskIds: new Set(["parent", "child"]),
+          rootOrderByTaskId: new Map()
+        }
+      ),
+      true
+    );
+    assert.strictEqual(next.subtaskParentId, "parent");
+    assert.strictEqual(next.order, 1.01);
+  });
+
+  it("returns false when bulk move metadata does not change the destination", () => {
+    const task = {
+      id: "child",
+      section: "section-a",
+      subsection: "",
+      subtaskParentId: "parent",
+      order: 1.01
+    };
+    const next = { ...task };
+
+    assert.strictEqual(
+      applyBulkEditMoveMetadataUpdate(
+        next,
+        task,
+        { section: "section-a", subsection: "" },
+        {
+          rootMoveIds: new Set(["child"]),
+          movedTaskIds: new Set(["child"]),
+          rootOrderByTaskId: new Map([["child", 3]])
+        }
+      ),
+      false
+    );
+    assert.deepStrictEqual(next, task);
   });
 
   it("validates malformed destinations", () => {

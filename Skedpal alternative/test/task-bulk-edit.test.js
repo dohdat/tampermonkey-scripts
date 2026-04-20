@@ -404,6 +404,84 @@ describe("task bulk edit", () => {
     assert.strictEqual(updates[0].scheduleStatus, TASK_STATUS_UNSCHEDULED);
   });
 
+  it("detaches moved child roots from an unmoved parent during bulk move", () => {
+    const tasks = [
+      {
+        id: "parent",
+        section: "section-a",
+        subsection: "",
+        order: 1,
+        priority: 3,
+        deadline: null,
+        startFrom: null,
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: []
+      },
+      {
+        id: "child",
+        section: "section-a",
+        subsection: "",
+        order: 1.01,
+        subtaskParentId: "parent",
+        priority: 3,
+        deadline: null,
+        startFrom: null,
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: []
+      },
+      {
+        id: "grandchild",
+        section: "section-a",
+        subsection: "",
+        order: 1.02,
+        subtaskParentId: "child",
+        priority: 3,
+        deadline: null,
+        startFrom: null,
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: []
+      },
+      {
+        id: "existing-destination",
+        section: "section-b",
+        subsection: "",
+        order: 1,
+        priority: 2,
+        deadline: null,
+        startFrom: null,
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: []
+      }
+    ];
+    const values = {
+      priority: undefined,
+      deadline: undefined,
+      startFrom: undefined,
+      durationMin: undefined,
+      minBlockMin: undefined,
+      section: "section-b",
+      subsection: "",
+      timeMapMode: "keep",
+      timeMapIds: []
+    };
+
+    const { updates, changed } = buildBulkEditUpdates(tasks, ["child"], values);
+    const childUpdate = updates.find((task) => task.id === "child");
+    const grandchildUpdate = updates.find((task) => task.id === "grandchild");
+
+    assert.strictEqual(changed, true);
+    assert.strictEqual(childUpdate.section, "section-b");
+    assert.strictEqual(childUpdate.subsection, "");
+    assert.strictEqual(childUpdate.subtaskParentId, null);
+    assert.strictEqual(childUpdate.order, 2);
+    assert.strictEqual(grandchildUpdate.section, "section-b");
+    assert.strictEqual(grandchildUpdate.subtaskParentId, "child");
+  });
+
   it("applies bulk edit updates to selected parent descendants", () => {
     const tasks = [
       {

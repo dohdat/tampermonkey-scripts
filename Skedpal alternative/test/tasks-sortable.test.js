@@ -4,6 +4,14 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
+global.document = {
+  querySelectorAll: () => [],
+  querySelector: () => null,
+  getElementById: () => null,
+  createElement: () => ({}),
+  head: { appendChild: () => {} }
+};
+
 const { buildInheritedSubtaskUpdate } = await import("../src/ui/utils.js");
 const { computeTaskReorderUpdatesForMultiple } = await import("../src/ui/tasks/tasks.js");
 const __filename = fileURLToPath(import.meta.url);
@@ -12,10 +20,12 @@ const projectRoot = path.resolve(__dirname, "..");
 
 function installTasksSortableDomStubs() {
   global.document = {
+    addEventListener: () => {},
+    removeEventListener: () => {},
     querySelectorAll: () => [],
     querySelector: () => null,
     getElementById: () => null,
-    createElement: () => ({}),
+    createElement: () => ({ style: { cssText: "" } }),
     head: { appendChild: () => {} }
   };
 }
@@ -162,6 +172,12 @@ describe("task sortable", () => {
     assert.ok(source.includes('handle: "[data-task-drag-handle]"'));
     assert.ok(
       source.includes('filter: `.${TASK_PLACEHOLDER_CLASS}, input, textarea, select, label`')
+    );
+    assert.ok(
+      source.includes('border-radius: var(--size-16px);')
+    );
+    assert.ok(
+      source.includes('box-shadow: 0 0 0 1px rgba(var(--color-lime-400-rgb), 0.6), 0 0 0 3px rgba(var(--color-lime-400-rgb), 0.35);')
     );
   });
 });

@@ -89,6 +89,32 @@ export function applyBulkEditMoveUpdate(next, task, values) {
   return true;
 }
 
+function movedToDifferentBulkEditContainer(task, values) {
+  const nextSection = values.section || "";
+  const nextSubsection = nextSection ? values.subsection || "" : "";
+  return (task.section || "") !== nextSection || (task.subsection || "") !== nextSubsection;
+}
+
+function shouldDetachMovedBulkEditRoot(task, values, context = {}) {
+  if (!task?.subtaskParentId) {return false;}
+  if (!context?.rootMoveIds?.has?.(task.id)) {return false;}
+  if (!movedToDifferentBulkEditContainer(task, values)) {return false;}
+  return !context?.movedTaskIds?.has?.(task.subtaskParentId);
+}
+
+export function applyBulkEditMoveMetadataUpdate(next, task, values, context = {}) {
+  let changed = applyBulkEditMoveUpdate(next, task, values);
+  if (!changed) {return false;}
+  if (shouldDetachMovedBulkEditRoot(task, values, context) && next.subtaskParentId) {
+    next.subtaskParentId = null;
+  }
+  const nextOrder = context?.rootOrderByTaskId?.get?.(task.id);
+  if (Number.isFinite(nextOrder) && next.order !== nextOrder) {
+    next.order = nextOrder;
+  }
+  return true;
+}
+
 export function validateBulkEditMoveTarget(values) {
   if (values.section === null || values.subsection === null) {
     return "Select a valid move destination.";

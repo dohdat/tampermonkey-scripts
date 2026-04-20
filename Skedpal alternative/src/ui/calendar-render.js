@@ -17,8 +17,7 @@ import {
   removeIconSvg,
   pinIconSvg,
   checkboxIconSvg,
-  streakIconSvg,
-  videoMeetingIconSvg
+  streakIconSvg
 } from "./constants.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { themeColors } from "./theme.js";
@@ -27,6 +26,12 @@ import { isVideoMeetingUrl, parseExternalEventTitle } from "./calendar-external-
 import { buildOpenInNewTabIcon } from "./utils.js";
 import { applyCalendarEventAccessibility } from "./calendar-event-accessibility.js";
 import { formatEventTimeRange } from "./calendar-event-formatting.js";
+import {
+  buildExternalEventIcon,
+  buildTaskNotesIndicator,
+  buildVideoMeetingLink
+} from "./calendar-event-icons.js";
+import { hasTaskNotesContent } from "./tasks/task-notes.js";
 export const HOUR_HEIGHT = ONE_TWENTY;
 const EVENT_GUTTER = TWO;
 const EVENT_EDGE_INSET = EIGHT;
@@ -247,6 +252,7 @@ function getEventTitleMeta(item) {
 
 function buildEventTitle(item) {
   const { calendarUrl, fallbackTitle, meetingUrl } = getEventTitleMeta(item);
+  const hasNotes = item?.event?.source !== "external" && hasTaskNotesContent(item?.event?.notes || "");
   const title = document.createElement("div");
   title.className = "calendar-event-title inline-flex items-center gap-1.5";
   title.setAttribute("data-test-skedpal", "calendar-event-title");
@@ -257,6 +263,9 @@ function buildEventTitle(item) {
     titleTextNode.textContent = fallbackTitle;
     titleTextNode.setAttribute("data-test-skedpal", "calendar-event-title-link-text");
     title.appendChild(titleTextNode);
+    if (hasNotes) {
+      title.appendChild(buildTaskNotesIndicator());
+    }
     if (meetingUrl) {
       title.appendChild(buildVideoMeetingLink(meetingUrl));
     }
@@ -275,6 +284,9 @@ function buildEventTitle(item) {
     return title;
   }
   title.textContent = fallbackTitle;
+  if (hasNotes) {
+    title.appendChild(buildTaskNotesIndicator());
+  }
   return title;
 }
 
@@ -598,41 +610,4 @@ export function buildEmptyState() {
   empty.textContent = "No scheduled tasks in this range.";
   empty.setAttribute("data-test-skedpal", "calendar-empty");
   return empty;
-}
-
-function buildExternalEventIcon() {
-  const icon = document.createElement("span");
-  icon.className = "calendar-event-icon";
-  icon.setAttribute("data-test-skedpal", "calendar-event-external-icon");
-  icon.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-    <path fill="#4285F4" d="M6 2h40a6 6 0 0 1 6 6v40H6a6 6 0 0 1-6-6V8a6 6 0 0 1 6-6z"></path>
-    <path fill="#1967D2" d="M46 2h12a6 6 0 0 1 6 6v16H52V8a6 6 0 0 0-6-6z"></path>
-    <path fill="#FFFFFF" d="M14 18h36v30H14z"></path>
-    <path fill="#FBBC04" d="M50 24h14v24a6 6 0 0 1-6 6H50z"></path>
-    <path fill="#34A853" d="M14 48h36v10a6 6 0 0 1-6 6H14z"></path>
-    <path fill="#188038" d="M0 48h14v10a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6z"></path>
-    <path fill="#EA4335" d="M64 48v10a6 6 0 0 1-6 6H50z"></path>
-    <path fill="#1A73E8" d="M28 42V24h6v18z"></path>
-    <path fill="#1A73E8" d="M28 42v-6h12v6z"></path>
-  </svg>`;
-  return icon;
-}
-
-function buildVideoMeetingIcon() {
-  const icon = document.createElement("span");
-  icon.className = "calendar-event-icon calendar-event-icon--video"; icon.setAttribute("data-test-skedpal", "calendar-event-video-icon");
-  icon.innerHTML = videoMeetingIconSvg;
-  return icon;
-}
-
-function buildVideoMeetingLink(url) {
-  const link = document.createElement("a");
-  link.className = "calendar-event-title-link calendar-event-action-link inline-flex items-center shrink-0";
-  link.href = url;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.setAttribute("aria-label", "Open video call");
-  link.setAttribute("data-skedpal-tooltip", "Open video call"); link.setAttribute("data-test-skedpal", "calendar-event-video-link");
-  link.appendChild(buildVideoMeetingIcon());
-  return link;
 }

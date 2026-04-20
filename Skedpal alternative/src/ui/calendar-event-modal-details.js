@@ -5,6 +5,7 @@ import { buildRepeatSummary } from "./repeat-summary.js";
 import { state } from "./state/page-state.js";
 import { CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, THREE, TWO } from "./constants.js";
 import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
+import { extractTaskNotesPlainText, hasTaskNotesContent } from "./tasks/task-notes.js";
 
 let detailZoomButtons = [];
 let detailZoomHandler = null;
@@ -60,6 +61,12 @@ function getTaskTrackLabel(task) {
     segments.push("Reset");
   }
   return segments.join(" | ");
+}
+
+function getTaskNotesLabel(task) {
+  const notesValue = task?.notes || "";
+  if (!hasTaskNotesContent(notesValue)) {return "";}
+  return extractTaskNotesPlainText(notesValue);
 }
 
 function pushDetailRow(rows, label, value, extra = {}) {
@@ -130,6 +137,9 @@ function buildTaskDetailRows(task, eventMeta) {
   pushDetailRow(rows, "Start from", getTaskDateLabel(task.startFrom));
   pushDetailRow(rows, "Repeat schedule", getTaskRepeatScheduleLabel(task));
   pushDetailRow(rows, "Track", getTaskTrackLabel(task));
+  pushDetailRow(rows, "Notes", getTaskNotesLabel(task), {
+    multiline: true
+  });
   pushDetailRow(rows, "Priority", task.priority ? getPriorityLabel(task.priority) : "", {
     priorityValue: Number(task.priority) || 0
   });
@@ -204,6 +214,9 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
     label.className = "calendar-event-modal__detail-label";
     label.textContent = row.label;
     label.setAttribute("data-test-skedpal", "calendar-event-modal-detail-label");
+    if (row.multiline) {
+      label.classList.add("calendar-event-modal__detail-label--multiline");
+    }
     let value = null;
     if (row.isLink) {
       value = document.createElement("a");
@@ -227,6 +240,9 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
     } else {
       value.textContent = row.value;
       value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
+      if (row.multiline) {
+        value.classList.add("calendar-event-modal__detail-value--multiline");
+      }
     }
     if (row.priorityValue) {
       value.classList.add("priority-text");

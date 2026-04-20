@@ -896,6 +896,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .calendar-event-title{display:-webkit-box;font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:var(--line-height-snug);overflow:hidden;text-overflow:ellipsis;word-break:break-word;-webkit-box-orient:vertical;-webkit-line-clamp:3}
 .calendar-event--task .calendar-event-title,.calendar-event--task .calendar-event-time{padding-right:calc(var(--size-30px) + var(--size-30px) + var(--space-1-25));padding-left:calc(var(--size-20px) + var(--space-0-15))}
 .calendar-event-icon{display:inline-flex;align-items:center;justify-content:center;width:var(--size-12px);height:var(--size-12px);margin-right:var(--space-0-35);opacity:.85;flex:0 0 auto}
+.calendar-event-icon--notes{color:var(--color-amber-300);opacity:1}
 .calendar-event-icon--video{width:var(--size-16px);height:var(--size-16px);opacity:1}
 .calendar-event-icon svg{width:100%;height:100%}
 .calendar-event-title-link{color:var(--color-blue-400);text-decoration:underline;text-underline-offset:var(--size-2px)}
@@ -938,6 +939,8 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-modal__detail-row{display:contents}
 .calendar-event-modal__detail-label{display:block;min-width:0;align-self:baseline;font-size:var(--font-size-xxs);line-height:var(--line-height-base);text-transform:uppercase;letter-spacing:var(--letter-spacing-wide);color:var(--color-slate-400)}
 .calendar-event-modal__detail-value{display:block;min-width:0;align-self:baseline;line-height:var(--line-height-base);color:var(--color-slate-200)}
+.calendar-event-modal__detail-label--multiline,.calendar-event-modal__detail-value--multiline{align-self:start}
+.calendar-event-modal__detail-value--multiline{white-space:pre-wrap;word-break:break-word}
 .calendar-event-modal__detail-link{color:var(--color-blue-400);text-decoration:underline;text-underline-offset:var(--size-2px)}
 .calendar-event-modal__detail-link:hover{color:var(--color-blue-300)}
 .calendar-event-modal__detail-link--zoom{display:flex;justify-self:start;align-items:center;gap:var(--space-0-25);width:100%;padding:0;border:0;background:none;color:var(--color-slate-200);text-align:left;text-decoration:none}

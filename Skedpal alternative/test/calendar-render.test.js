@@ -1,13 +1,12 @@
+import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { describe, it, beforeEach } from "mocha";
 
-import { state } from "../src/ui/state/page-state.js";
-import { getCalendarRange } from "../src/ui/calendar-utils.js";
-import {
-  CALENDAR_EVENTS_CACHE_PREFIX,
-  CALENDAR_EXTERNAL_BUFFER_HOURS,
-  MS_PER_HOUR
-} from "../src/constants.js";
+let state = null;
+let getCalendarRange = null;
+let CALENDAR_EVENTS_CACHE_PREFIX = "";
+let CALENDAR_EXTERNAL_BUFFER_HOURS = 0;
+let MS_PER_HOUR = 0;
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -103,8 +102,30 @@ function findByTestId(root, testId) {
 
 async function installDomStubs() {
   global.document = {
-    createElement: (tagName) => new FakeElement(tagName)
+    createElement: (tagName) => new FakeElement(tagName),
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    getElementById: () => null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    body: new FakeElement("body")
   };
+  global.window = {
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    setTimeout,
+    clearTimeout,
+    requestAnimationFrame: (callback) => setTimeout(callback, 0),
+    cancelAnimationFrame: clearTimeout
+  };
+  global.Element = FakeElement;
+  ({ state } = await import("../src/ui/state/page-state.js"));
+  ({ getCalendarRange } = await import("../src/ui/calendar-utils.js"));
+  ({
+    CALENDAR_EVENTS_CACHE_PREFIX,
+    CALENDAR_EXTERNAL_BUFFER_HOURS,
+    MS_PER_HOUR
+  } = await import("../src/constants.js"));
   const { domRefs } = await import("../src/ui/constants.js");
   const { renderCalendar } = await import("../src/ui/calendar.js");
   domRefs.calendarGrid = new FakeElement("div");
@@ -192,6 +213,37 @@ describe("calendar render", () => {
     assert.strictEqual(links[0].textContent, "");
     assert.strictEqual(links[0].attributes["data-skedpal-tooltip"], "Open in new tab");
     assert.strictEqual(links[0].attributes.title, undefined);
+  });
+
+  it("renders a notes icon for task events that have notes", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const start = new Date(2026, 0, 6, 9, 0, 0);
+    const end = new Date(2026, 0, 6, 10, 0, 0);
+    const tasks = [
+      {
+        id: "task-notes",
+        title: "Prep brief",
+        notes: "<p>Bring agenda</p>",
+        scheduleStatus: "scheduled",
+        scheduledInstances: [
+          {
+            start: start.toISOString(),
+            end: end.toISOString(),
+            timeMapId: "tm-1",
+            occurrenceId: "occ-notes"
+          }
+        ]
+      }
+    ];
+    state.tasksTimeMapsCache = [{ id: "tm-1", color: "#22c55e" }];
+
+    await renderCalendar(tasks);
+
+    const events = findByTestId(domRefs.calendarGrid, "calendar-event");
+    assert.strictEqual(events.length, 1);
+    const noteIcons = findByTestId(events[0], "calendar-event-notes-icon");
+    assert.strictEqual(noteIcons.length, 1);
+    assert.strictEqual(noteIcons[0].attributes["data-skedpal-tooltip"], "Task has notes");
   });
 
   it("renders a hover-only complete control for task events", async () => {

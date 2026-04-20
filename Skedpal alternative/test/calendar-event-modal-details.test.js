@@ -148,6 +148,26 @@ describe("calendar event modal details", () => {
     assert.strictEqual(repeatRow.children?.[1]?.textContent, "Every 2 weeks, on Mon, Wed");
   });
 
+  it("renders task notes in the modal details as multiline plain text", () => {
+    const container = new FakeElement("div");
+    renderTaskDetailRows(
+      {
+        id: "task-1",
+        notes: "<p>First line<br>Second line</p><ul><li>Checklist</li></ul>"
+      },
+      { timeMapId: "tm-1" },
+      container,
+      null
+    );
+
+    const notesRow = findRowByLabel(container, "Notes");
+    assert.ok(notesRow);
+    assert.strictEqual(notesRow.children?.[1]?.textContent, "First line\nSecond line\nChecklist");
+    assert.ok(
+      notesRow.children?.[1]?.className.includes("calendar-event-modal__detail-value--multiline")
+    );
+  });
+
   it("renders the repeat count row for streak-enabled repeating tasks", () => {
     const container = new FakeElement("div");
     const now = new Date();

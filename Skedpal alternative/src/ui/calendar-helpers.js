@@ -67,6 +67,7 @@ export function buildScheduledEvent(task, instance, index, completedOccurrences)
     taskId: task.id,
     title: task.title || "Untitled task",
     link: task.link || "",
+    notes: task.notes || "",
     priority: Number(task.priority) || 0,
     ...resolveCalendarTaskRepeatFields(task),
     pinned: Boolean(instance?.pinned),

@@ -1,0 +1,236 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+
+const CODEX_SANDBOX_MODE = "danger-full-access";
+const CODEX_APPROVAL_POLICY = "never";
+const CODEX_SERVICE_TIER = "fast";
+const CODEX_REASONING_EFFORT = "high";
+const CODEX_MCP_OVERRIDES = [
+  'mcp_servers.chrome-devtools.enabled=false',
+];
+const LAST_PROMPT_FILE_PATH = path.join(__dirname, "codex-review-last-prompt.txt");
+const SESSION_MODE_FLAG = "--run-session";
+
+function escapePowerShellSingleQuoted(value) {
+  return String(value).replace(/'/g, "''");
+}
+
+function parseProtocolUrl(protocolUrl) {
+  if (!protocolUrl || !String(protocolUrl).trim()) {
+    throw new Error("Missing protocol URL.");
+  }
+
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(String(protocolUrl).trim());
+  } catch (error) {
+    throw new Error("Invalid protocol URL.");
+  }
+
+  if (parsedUrl.protocol !== "codex-review:") {
+    throw new Error("Unexpected protocol.");
+  }
+
+  const cwd = parsedUrl.searchParams.get("cwd");
+  if (!cwd || !cwd.trim()) {
+    throw new Error("Missing cwd.");
+  }
+
+  return {
+    cwd: path.resolve(cwd),
+  };
+}
+
+function findCodexCommand(searchPath) {
+  const pathValue = searchPath || process.env.PATH || "";
+  const searchDirs = pathValue.split(path.delimiter).filter(Boolean);
+
+  for (const dirPath of searchDirs) {
+    const candidate = path.join(dirPath, "codex.cmd");
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+
+  return "codex.cmd";
+}
+
+function findCodexInvocation(searchPath) {
+  const codexCommandPath = findCodexCommand(searchPath);
+  const codexDirPath =
+    codexCommandPath && codexCommandPath !== "codex.cmd"
+      ? path.dirname(codexCommandPath)
+      : null;
+
+  if (codexDirPath) {
+    const nodeExePath = path.join(codexDirPath, "node.exe");
+    const codexScriptPath = path.join(
+      codexDirPath,
+      "node_modules",
+      "@openai",
+      "codex",
+      "bin",
+      "codex.js",
+    );
+
+    if (fs.existsSync(nodeExePath) && fs.existsSync(codexScriptPath)) {
+      return {
+        commandPath: nodeExePath,
+        scriptPath: codexScriptPath,
+      };
+    }
+  }
+
+  return {
+    commandPath: codexCommandPath,
+    scriptPath: null,
+  };
+}
+
+function buildCodexBaseArgs(cwd) {
+  return [
+    "-s",
+    CODEX_SANDBOX_MODE,
+    "-a",
+    CODEX_APPROVAL_POLICY,
+    "-c",
+    'service_tier="' + CODEX_SERVICE_TIER + '"',
+    "-c",
+    'model_reasoning_effort="' + CODEX_REASONING_EFFORT + '"',
+  ].concat(
+    CODEX_MCP_OVERRIDES.reduce(function (args, override) {
+      args.push("-c", override);
+      return args;
+    }, []),
+    ["-C", cwd],
+  );
+}
+
+function buildSessionCommand(cwd, promptFilePath) {
+  const escapedCwd = escapePowerShellSingleQuoted(cwd);
+  const escapedLauncherPath = escapePowerShellSingleQuoted(__filename);
+  const escapedNodePath = escapePowerShellSingleQuoted(process.execPath);
+  const escapedLastPromptFilePath = escapePowerShellSingleQuoted(
+    promptFilePath || LAST_PROMPT_FILE_PATH,
+  );
+
+  return [
+    "$prompt = Get-Clipboard -Raw;",
+    "Set-Content -LiteralPath '" + escapedLastPromptFilePath + "' -Value $prompt -Encoding UTF8;",
+    "Set-Location -LiteralPath '" + escapedCwd + "';",
+    "& '" +
+      escapedNodePath +
+      "' '" +
+      escapedLauncherPath +
+      "' " +
+      SESSION_MODE_FLAG +
+      " '" +
+      escapedCwd +
+      "' '" +
+      escapedLastPromptFilePath +
+      "'",
+  ].join(" ");
+}
+
+function buildLauncherArgs(cwd, promptFilePath) {
+  return [
+    "-NoExit",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-Command",
+    buildSessionCommand(cwd, promptFilePath),
+  ];
+}
+
+function buildWindowsStartArgs(cwd, promptFilePath) {
+  const launcherArgs = buildLauncherArgs(cwd, promptFilePath);
+
+  return [
+    "/c",
+    "start",
+    "",
+    "powershell.exe",
+    ...launcherArgs,
+  ];
+}
+
+function launchCodexSession(cwd, spawnFn = spawn) {
+  const args = buildWindowsStartArgs(cwd, LAST_PROMPT_FILE_PATH);
+  const child = spawnFn("cmd.exe", args, {
+    cwd,
+    detached: true,
+    stdio: "ignore",
+    windowsHide: false,
+  });
+
+  if (child && typeof child.unref === "function") {
+    child.unref();
+  }
+
+  return {
+    command: "cmd.exe",
+    args,
+    codexCommandPath: null,
+    codexScriptPath: null,
+  };
+}
+
+function runCodexSession(cwd, promptFilePath, spawnFn = spawn) {
+  const prompt = fs.existsSync(promptFilePath)
+    ? fs.readFileSync(promptFilePath, "utf8").trim()
+    : "";
+  const codexInvocation = findCodexInvocation();
+  const codexArgs = codexInvocation.scriptPath
+    ? [codexInvocation.scriptPath].concat(buildCodexBaseArgs(cwd))
+    : buildCodexBaseArgs(cwd);
+
+  if (prompt) {
+    codexArgs.push("--", prompt);
+  }
+
+  return spawnFn(codexInvocation.commandPath, codexArgs, {
+    cwd,
+    stdio: "inherit",
+    windowsHide: false,
+  });
+}
+
+function launchFromProtocol(protocolUrl, spawnFn = spawn) {
+  const { cwd } = parseProtocolUrl(protocolUrl);
+  return launchCodexSession(cwd, spawnFn);
+}
+
+if (require.main === module) {
+  try {
+    if (process.argv[2] === SESSION_MODE_FLAG) {
+      runCodexSession(process.argv[3], process.argv[4]);
+    } else {
+      launchFromProtocol(process.argv[2]);
+    }
+  } catch (error) {
+    console.error("[codex-review-launcher] " + error.message);
+    process.exitCode = 1;
+  }
+}
+
+module.exports = {
+  CODEX_APPROVAL_POLICY,
+  LAST_PROMPT_FILE_PATH,
+  SESSION_MODE_FLAG,
+  CODEX_MCP_OVERRIDES,
+  CODEX_REASONING_EFFORT,
+  CODEX_SANDBOX_MODE,
+  CODEX_SERVICE_TIER,
+  buildCodexBaseArgs,
+  buildSessionCommand,
+  findCodexInvocation,
+  buildLauncherArgs,
+  buildWindowsStartArgs,
+  escapePowerShellSingleQuoted,
+  findCodexCommand,
+  launchCodexSession,
+  launchFromProtocol,
+  parseProtocolUrl,
+  runCodexSession,
+};

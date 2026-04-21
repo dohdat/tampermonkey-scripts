@@ -613,6 +613,60 @@ describe("notifications", () => {
     assert.strictEqual(badge.textContent, "1");
   });
 
+  it("renders first-occurrence unscheduled tasks in notifications and counts them on the bell", () => {
+    const content = elements.get("notification-center-content");
+    const badge = elements.get("notification-toggle-badge");
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate(2026, 3, 21, 12, 0, 0, 0);
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      state.settingsCache = { sections: [], subsections: {}, schedulingHorizonDays: 14 };
+      state.tasksCache = [
+        {
+          id: "standup-notes",
+          title: "Submit standup notes",
+          scheduleStatus: "scheduled",
+          priority: 3,
+          durationMin: 15,
+          timeMapIds: [],
+          repeatAnchor: new OriginalDate(2026, 3, 21, 9, 0, 0, 0).toISOString(),
+          repeat: { type: "custom", unit: "day", interval: 1 },
+          completedOccurrences: [],
+          scheduledInstances: [
+            {
+              start: new OriginalDate(2026, 3, 22, 9, 0, 0, 0).toISOString(),
+              end: new OriginalDate(2026, 3, 22, 9, 15, 0, 0).toISOString(),
+              occurrenceId: "standup-notes-2026-04-22"
+            }
+          ]
+        }
+      ];
+
+      openNotificationCenter({ tab: "notifications" });
+      const cards = findByTestId(content, "task-card");
+      const firstOccurrenceIssue = findByTestId(content, "notification-center-task-first-unscheduled");
+      const summaries = findByTestId(content, "notification-center-task-summary-text-0");
+      assert.strictEqual(cards.length, 1);
+      assert.strictEqual(cards[0].dataset.taskId, "standup-notes");
+      assert.strictEqual(firstOccurrenceIssue.length, 1);
+      assert.strictEqual(summaries.length, 0);
+      assert.strictEqual(badge.textContent, "1");
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
   it("renders at-risk streak tasks in notifications and counts them on the bell", () => {
     const content = elements.get("notification-center-content");
     const badge = elements.get("notification-toggle-badge");

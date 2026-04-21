@@ -41,7 +41,7 @@ import { renderFavoriteShortcuts } from "../sections-favorites.js";
 import { buildTimeMapsWithUsageCounts, renderTaskTimeMapOptions, renderTimeMaps, collectSelectedValues } from "../time-maps.js";
 import { ensureTaskIds, migrateSectionsAndTasks } from "./tasks.js";
 import { maybeAutoSortSubsectionOnAdd } from "./task-auto-sort.js";
-import { showUndoBanner } from "../notifications.js";
+import { showUndoBanner, syncNotificationToggleState } from "../notifications.js";
 import { saveDuplicatedTaskTree } from "./task-duplicate.js";
 import { repeatStore, setRepeatFromSelection, syncRepeatSelectLabel } from "../repeat.js";
 import {
@@ -196,7 +196,8 @@ export async function loadTasks(options = {}) {
     renderTimeMapsFn: renderTimeMaps,
     buildTimeMapsWithUsageCountsFn: buildTimeMapsWithUsageCounts,
     renderTimeMapsAndTasksFn: renderTimeMapsAndTasks,
-    refreshOpenRepeatCompleteModalFn: refreshOpenRepeatCompleteModal
+    refreshOpenRepeatCompleteModalFn: refreshOpenRepeatCompleteModal,
+    syncNotificationToggleStateFn: syncNotificationToggleState
   });
   const shouldReloadTimeMaps =
     Boolean(options.reloadTimeMaps) || !(state.tasksTimeMapsCache || []).length;
@@ -225,6 +226,7 @@ export async function loadTasks(options = {}) {
   }
   deps.renderTimeMapsAndTasksFn(timeMaps);
   deps.refreshOpenRepeatCompleteModalFn();
+  deps.syncNotificationToggleStateFn();
   return tasks;
 }
 

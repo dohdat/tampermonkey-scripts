@@ -709,7 +709,8 @@ describe("tasks actions", () => {
         [{ id: timeMaps[0].id, taskCount: loadedTasks.length }],
       renderTimeMapsFn: (rows) => calls.push(["render-timemap-list", rows[0].taskCount]),
       renderTimeMapsAndTasksFn: (timeMaps) => calls.push(["render-views", timeMaps[0].id]),
-      refreshOpenRepeatCompleteModalFn: () => calls.push("refresh-repeat-modal")
+      refreshOpenRepeatCompleteModalFn: () => calls.push("refresh-repeat-modal"),
+      syncNotificationToggleStateFn: () => calls.push("sync-notifications")
     });
 
     assert.deepStrictEqual(tasks, [{ id: "task-1", title: "Loaded" }]);
@@ -724,7 +725,8 @@ describe("tasks actions", () => {
       ["render-task-timemaps", 1],
       ["render-timemap-list", 1],
       ["render-views", "tm-1"],
-      "refresh-repeat-modal"
+      "refresh-repeat-modal",
+      "sync-notifications"
     ]);
   });
 
@@ -750,7 +752,8 @@ describe("tasks actions", () => {
       renderTimeMapsFn: () => calls.push("render-timemap-list"),
       buildTimeMapsWithUsageCountsFn: () => [],
       renderTimeMapsAndTasksFn: (timeMaps) => calls.push(["render-views", timeMaps[0].id]),
-      refreshOpenRepeatCompleteModalFn: () => calls.push("refresh-repeat-modal")
+      refreshOpenRepeatCompleteModalFn: () => calls.push("refresh-repeat-modal"),
+      syncNotificationToggleStateFn: () => calls.push("sync-notifications")
     });
 
     assert.deepStrictEqual(tasks, [{ id: "task-2" }]);
@@ -760,7 +763,8 @@ describe("tasks actions", () => {
       "render-section-options",
       ["render-task-timemaps", "cached-tm"],
       ["render-views", "cached-tm"],
-      "refresh-repeat-modal"
+      "refresh-repeat-modal",
+      "sync-notifications"
     ]);
   });
 
@@ -785,12 +789,14 @@ describe("tasks actions", () => {
       renderTimeMapsFn: () => {},
       buildTimeMapsWithUsageCountsFn: () => [],
       renderTimeMapsAndTasksFn: (timeMaps) => calls.push(["render-views", timeMaps[0].id]),
-      refreshOpenRepeatCompleteModalFn: () => {}
+      refreshOpenRepeatCompleteModalFn: () => {},
+      syncNotificationToggleStateFn: () => calls.push("sync-notifications")
     });
 
     assert.deepStrictEqual(calls, [
       ["render-task-timemaps", "fresh-tm"],
-      ["render-views", "fresh-tm"]
+      ["render-views", "fresh-tm"],
+      "sync-notifications"
     ]);
   });
 

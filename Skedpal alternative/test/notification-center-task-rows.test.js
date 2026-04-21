@@ -237,6 +237,52 @@ describe("notification center task rows", () => {
     assert.strictEqual(rows.length, 0);
   });
 
+  it("includes first-occurrence unscheduled rows before missed counts accrue", () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate(2026, 3, 21, 12, 0, 0, 0);
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const rows = getNotificationTaskRows([
+        {
+          id: "standup-notes",
+          title: "Submit standup notes",
+          scheduleStatus: "scheduled",
+          priority: 3,
+          durationMin: 15,
+          timeMapIds: [],
+          repeatAnchor: new OriginalDate(2026, 3, 21, 9, 0, 0, 0).toISOString(),
+          repeat: { type: "custom", unit: "day", interval: 1 },
+          completedOccurrences: [],
+          scheduledInstances: [
+            {
+              start: new OriginalDate(2026, 3, 22, 9, 0, 0, 0).toISOString(),
+              end: new OriginalDate(2026, 3, 22, 9, 15, 0, 0).toISOString(),
+              occurrenceId: "standup-notes-2026-04-22"
+            }
+          ]
+        }
+      ], { now: fixedNow });
+
+      assert.strictEqual(rows.length, 1);
+      assert.strictEqual(rows[0].id, "standup-notes");
+      assert.strictEqual(rows[0].firstOccurrenceUnscheduled, true);
+      assert.deepStrictEqual(rows[0].notificationSummaryTexts, []);
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
   it("counts only open at-risk streak tasks", () => {
     const now = new Date(2026, 3, 12, 19, 0, 0);
     const yesterday = new Date(2026, 3, 11, 9, 0, 0);

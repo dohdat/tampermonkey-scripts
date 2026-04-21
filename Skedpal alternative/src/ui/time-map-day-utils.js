@@ -14,6 +14,23 @@ export function getTimeMapDayRowsList(container) {
   return [...(container?.children || [])].filter((row) => row?.dataset?.dayRow !== undefined);
 }
 
+function isTimeMapDayRowVisible(row) {
+  if (!row) {return false;}
+  if (row.hidden) {return false;}
+  if (row.attributes?.["aria-hidden"] === "true") {return false;}
+  if (row.getAttribute?.("aria-hidden") === "true") {return false;}
+  if (row.classList?.contains?.("hidden")) {return false;}
+  if (row.style?.display === "none") {return false;}
+  return true;
+}
+
+function getVisibleTimeMapDays(rowsContainer) {
+  return getTimeMapDayRowsList(rowsContainer)
+    .filter((row) => isTimeMapDayRowVisible(row))
+    .map((row) => Number(row.dataset?.dayRow))
+    .filter((day) => Number.isFinite(day));
+}
+
 export function sortTimeMapDayRows(container) {
   const rows = getTimeMapDayRowsList(container);
   rows.sort((a, b) => Number(a.dataset.dayRow) - Number(b.dataset.dayRow));
@@ -69,10 +86,11 @@ function getSourceTimeMapDayRow(rowsContainer, activeElement) {
   return rows[0];
 }
 
-function buildDuplicatedRulesForAllDays(sourceRules) {
-  return dayOptions.flatMap((day) =>
+function buildDuplicatedRulesForDays(sourceRules, targetDays = []) {
+  const uniqueDays = [...new Set(targetDays)];
+  return uniqueDays.flatMap((day) =>
     sourceRules.map((rule) => ({
-      day: day.value,
+      day,
       startTime: rule.startTime,
       endTime: rule.endTime,
       mode: rule.mode || TIME_MAP_RULE_MODE_REGULAR
@@ -87,5 +105,5 @@ export function getDuplicatedRulesForAllDays(rowsContainer, activeElement, colle
     querySelectorAll: () => [sourceRow]
   });
   if (!sourceRules.length) {return [];}
-  return buildDuplicatedRulesForAllDays(sourceRules);
+  return buildDuplicatedRulesForDays(sourceRules, getVisibleTimeMapDays(rowsContainer));
 }

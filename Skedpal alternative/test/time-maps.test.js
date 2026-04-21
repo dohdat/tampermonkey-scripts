@@ -1311,17 +1311,22 @@ describe("time maps", () => {
     assert.strictEqual(elements.get("timemap-id").value, "");
   });
 
-  it("duplicates the current time range to all days", () => {
+  it("duplicates the current time range only to visible days", () => {
     const dayRows = elements.get("timemap-day-rows");
-    renderDayRows(dayRows, [{ day: 1, startTime: "08:00", endTime: "10:30" }]);
+    renderDayRows(dayRows, [
+      { day: 1, startTime: "08:00", endTime: "10:30" },
+      { day: 3, startTime: "12:00", endTime: "14:30" },
+      { day: 5, startTime: "16:00", endTime: "18:00" }
+    ]);
+    dayRows.children[2].hidden = true;
     duplicateCurrentTimeMapRangesAcrossAllDays();
-    assert.strictEqual(dayRows.children.length, dayOptions.length);
+    assert.strictEqual(dayRows.children.length, 2);
     const rules = collectTimeMapRules({
       querySelectorAll: () => dayRows.children
     });
-    assert.strictEqual(rules.length, dayOptions.length);
+    assert.strictEqual(rules.length, 2);
     const uniqueDays = new Set(rules.map((rule) => rule.day));
-    assert.strictEqual(uniqueDays.size, dayOptions.length);
+    assert.deepStrictEqual([...uniqueDays], [1, 3]);
     rules.forEach((rule) => {
       assert.strictEqual(rule.startTime, "08:00");
       assert.strictEqual(rule.endTime, "10:30");

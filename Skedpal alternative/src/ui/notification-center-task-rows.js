@@ -24,6 +24,14 @@ function shouldIncludeMissedTaskRow(row) {
   return Number(row.missedCount) > 0;
 }
 
+function shouldIncludeTaskIssueRow(row) {
+  return Boolean(row?.firstOccurrenceUnscheduled) || shouldIncludeMissedTaskRow(row);
+}
+
+function buildMissedNotificationSummaryTexts(row) {
+  return shouldIncludeMissedTaskRow(row) ? [formatMissedTaskMessage(row)] : [];
+}
+
 function getSectionLabel(sectionId, settings = state.settingsCache) {
   if (!sectionId) {return "No section";}
   const section = (settings?.sections || []).find((entry) => entry.id === sectionId);
@@ -197,10 +205,10 @@ export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) 
   getMissedTaskRows(tasks, state.settingsCache, now).forEach((row) => {
     const task = (tasks || []).find((entry) => entry?.id && entry.id === row.id) || null;
     if (shouldSuppressMissedSummaryForTask(task, now)) {return;}
-    if (!shouldIncludeMissedTaskRow(row)) {return;}
+    if (!shouldIncludeTaskIssueRow(row)) {return;}
     const entry = {
       ...row,
-      notificationSummaryTexts: [formatMissedTaskMessage(row)],
+      notificationSummaryTexts: buildMissedNotificationSummaryTexts(row),
       notificationCreatedAt: row.deadline || row.startFrom || ""
     };
     rows.push(entry);

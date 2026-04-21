@@ -1,6 +1,5 @@
 import { getAllTasks, getAllTimeMaps, saveSettings, saveTask, saveTimeMap, deleteTimeMap } from "../data/db.js";
 import {
-  dayOptions,
   domRefs,
   TIME_MAP_DEFAULT_END,
   TIME_MAP_DEFAULT_START,
@@ -81,16 +80,12 @@ function duplicateTimeMapDayRangesAcrossAllDays(dayRow) {
   if (!dayRow) {return;}
   const timeMapDayRows = getTimeMapDayRows();
   if (!timeMapDayRows) {return;}
-  const sourceRules = collectTimeMapRules({ querySelectorAll: () => [dayRow] });
-  if (!sourceRules.length) {return;}
-  const duplicatedRules = dayOptions.flatMap((day) =>
-    sourceRules.map((rule) => ({
-      day: day.value,
-      startTime: rule.startTime,
-      endTime: rule.endTime,
-      mode: rule.mode || TIME_MAP_RULE_MODE_REGULAR
-    }))
+  const duplicatedRules = getDuplicatedRulesForAllDays(
+    timeMapDayRows,
+    dayRow,
+    collectTimeMapRules
   );
+  if (!duplicatedRules.length) {return;}
   renderDayRows(timeMapDayRows, duplicatedRules);
 }
 function handleTimeMapDayRowsClick(event) {

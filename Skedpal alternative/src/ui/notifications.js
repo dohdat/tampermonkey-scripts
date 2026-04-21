@@ -119,8 +119,10 @@ function appendActivity(message, kind = "info") {
 
 function getMissedTaskEntries(tasks = state.tasksCache) {
   return getNotificationTaskRows(tasks).filter((row) =>
-    Array.isArray(row.notificationSummaryTexts) &&
-    row.notificationSummaryTexts.some((text) => text.startsWith("Missed "))
+    Boolean(row?.firstOccurrenceUnscheduled) || (
+      Array.isArray(row.notificationSummaryTexts) &&
+      row.notificationSummaryTexts.some((text) => text.startsWith("Missed "))
+    )
   );
 }
 

@@ -278,6 +278,47 @@ function getTimelineRowInsertReference(siblings, activeIndex, targetIndex, targe
   return insertBefore ? targetRow : siblings[targetIndex + 1] || null;
 }
 
+function getTimelineRowDropPosition(activeRow, targetRow, clientY) {
+  if (!activeRow || !targetRow || activeRow === targetRow) {return null;}
+  const stack = findTimelineStack(activeRow);
+  if (!stack || stack !== findTimelineStack(targetRow)) {return null;}
+  const siblings = [...(stack.children || [])];
+  const activeIndex = siblings.indexOf(activeRow);
+  const targetIndex = siblings.indexOf(targetRow);
+  if (activeIndex === INDEX_NOT_FOUND || targetIndex === INDEX_NOT_FOUND) {return null;}
+  return shouldInsertTimelineRowBefore(activeIndex, targetIndex, targetRow, clientY)
+    ? "before"
+    : "after";
+}
+
+function createRowDropIndicatorController() {
+  let row = null;
+  let position = "";
+
+  function clear() {
+    if (!row) {return;}
+    row.classList.remove("timemap-timeline-row--drop-before");
+    row.classList.remove("timemap-timeline-row--drop-after");
+    row = null;
+    position = "";
+  }
+
+  function sync(nextRow, nextPosition) {
+    if (row === nextRow && position === nextPosition) {return;}
+    clear();
+    if (!nextRow || !nextPosition) {return;}
+    nextRow.classList.add(
+      nextPosition === "before"
+        ? "timemap-timeline-row--drop-before"
+        : "timemap-timeline-row--drop-after"
+    );
+    row = nextRow;
+    position = nextPosition;
+  }
+
+  return { clear, sync };
+}
+
 function findTimelineBlock(timeline) {
   if (!timeline) {return null;}
   const queryMatch = timeline.querySelector?.("[data-block]");
@@ -444,8 +485,10 @@ export function setupTimeMapTimelineInteractions(container) {
 
 export function setupTimeMapTimelineRowReorderInteractions(container) {
   let activeRow = null;
+  const dropIndicator = createRowDropIndicatorController();
 
   function clearActiveRow() {
+    dropIndicator.clear();
     if (!activeRow) {return;}
     activeRow.classList.remove("timemap-timeline-row--dragging");
     activeRow = null;
@@ -468,9 +511,11 @@ export function setupTimeMapTimelineRowReorderInteractions(container) {
     const target = getEventTargetElement(event);
     const row = findTimelineRow(target);
     if (!activeRow || !row || row === activeRow || findTimelineStack(row) !== findTimelineStack(activeRow)) {
+      dropIndicator.clear();
       return;
     }
     event.preventDefault?.();
+    dropIndicator.sync(row, getTimelineRowDropPosition(activeRow, row, event.clientY));
     reorderTimelineRow(activeRow, row, event.clientY);
     if (event.dataTransfer) {
       event.dataTransfer.dropEffect = "move";

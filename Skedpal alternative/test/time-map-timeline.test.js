@@ -610,6 +610,7 @@ describe("time map timeline helpers", () => {
       dataTransfer: {},
       preventDefault() {}
     });
+    assert.strictEqual(firstRow.classList.contains("timemap-timeline-row--drop-before"), true);
     drop({
       type: "drop",
       target: firstRow,
@@ -619,6 +620,7 @@ describe("time map timeline helpers", () => {
 
     assert.strictEqual(container.children[0], secondRow);
     assert.strictEqual(container.children[1], firstRow);
+    assert.strictEqual(firstRow.classList.contains("timemap-timeline-row--drop-before"), false);
 
     cleanup();
     global.Element = originalElement;
@@ -656,9 +658,43 @@ describe("time map timeline helpers", () => {
       clientY: 0,
       preventDefault() {}
     });
+    assert.strictEqual(firstRow.classList.contains("timemap-timeline-row--drop-before"), true);
     assert.strictEqual(container.children[0], secondRow);
     dragEnd();
     assert.strictEqual(secondRow.classList.contains("timemap-timeline-row--dragging"), false);
+    assert.strictEqual(firstRow.classList.contains("timemap-timeline-row--drop-before"), false);
+
+    cleanup();
+    global.Element = originalElement;
+  });
+
+  it("updates the reorder indicator when the drop position changes", () => {
+    const originalElement = global.Element;
+    installDomStubs();
+    const container = new FakeElement("div");
+    const firstRow = createTimelineRow("mon", { startTime: "01:00", endTime: "03:00" });
+    const secondRow = createTimelineRow("mon", { startTime: "04:00", endTime: "06:00" });
+    firstRow._rect = { top: 0, height: 40, width: 240, left: 0 };
+    secondRow._rect = { top: 50, height: 40, width: 240, left: 0 };
+    container.appendChild(firstRow);
+    container.appendChild(secondRow);
+
+    global.Element = FakeElement;
+    const cleanup = setupTimeMapTimelineRowReorderInteractions(container);
+    const dragStart = [...(container._handlers.get("dragstart") || [])][0];
+    const dragOver = [...(container._handlers.get("dragover") || [])][0];
+
+    dragStart({ type: "dragstart", target: firstRow.children[0] });
+    dragOver({
+      type: "dragover",
+      target: secondRow,
+      clientY: 85,
+      dataTransfer: {},
+      preventDefault() {}
+    });
+
+    assert.strictEqual(secondRow.classList.contains("timemap-timeline-row--drop-after"), true);
+    assert.strictEqual(secondRow.classList.contains("timemap-timeline-row--drop-before"), false);
 
     cleanup();
     global.Element = originalElement;

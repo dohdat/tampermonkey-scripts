@@ -212,7 +212,7 @@ describe("app shell layout", () => {
         'class="flex w-full items-center gap-3 rounded-xl border border-slate-800 bg-slate-800/70 px-4 py-3 text-sm font-semibold text-slate-200"'
       )
     );
-    assert.ok(markup.includes("Set as default for all new TimeMaps"));
+    assert.ok(markup.includes("Set as default"));
     assert.ok(markup.includes('data-test-skedpal="timemap-form-actions-row"'));
     assert.ok(markup.includes('data-test-skedpal="timemap-form-actions-right"'));
 

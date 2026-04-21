@@ -51,6 +51,14 @@ describe("app shell layout", () => {
     );
   });
 
+  it("uses a wider desktop notification center panel for task cards", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes(".notification-center{position:absolute;top:calc(100% + var(--space-0-85));right:0;left:auto;z-index:calc(var(--z-modal) + 4);display:flex;flex-direction:column;gap:var(--space-1);width:min(640px,calc(100vw - var(--space-2)));height:min(560px,calc(100vh - var(--space-2)));overflow:hidden;padding:var(--space-1);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.88);border-radius:var(--size-18px);background:linear-gradient(180deg,var(--color-slate-900),var(--color-slate-950));box-shadow:0 28px 72px rgba(var(--color-black-rgb),.62),0 0 0 1px rgba(var(--color-slate-700-rgb),.7);transform:translateX(64%);transform-origin:top right;animation:notificationCenterIn var(--motion-base) ease-out;isolation:isolate}")
+    );
+  });
+
   it("keeps the split calendar layout within the viewport width", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const markup = readProjectFile("pages", "partials", "app-shell.html");

@@ -128,6 +128,10 @@ function buildTaskNotesButtons() {
     testId: "task-notes-edit",
     tooltip: "Edit notes"
   });
+  if (editBtn.style) {
+    editBtn.style.borderColor = themeColors.green500;
+    editBtn.style.color = themeColors.green500;
+  }
   const clearBtn = buildTaskNotesActionButton({
     ariaLabel: "Delete notes",
     className: "inline-flex shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-900/70 p-2 text-slate-300 hover:border-orange-400 hover:text-orange-300",

@@ -53,7 +53,7 @@ function buildTimeMapTitleBlock(timeMap, taskCount, isDefault) {
   return titleBlock;
 }
 
-function buildTimeMapActions(timeMap, editButtonStyle) {
+function buildTimeMapActions(timeMap) {
   const actions = document.createElement("div");
   actions.className = "flex shrink-0 items-center gap-1";
   actions.setAttribute("data-test-skedpal", "timemap-actions");
@@ -65,11 +65,9 @@ function buildTimeMapActions(timeMap, editButtonStyle) {
     dataset: { edit: timeMap.id },
     testId: "timemap-edit",
     iconTestId: "timemap-edit-icon",
-    labelTestId: "timemap-edit-label"
+    labelTestId: "timemap-edit-label",
+    color: themeColors.green500
   });
-  editBtn.style.background = editButtonStyle.background;
-  editBtn.style.borderColor = editButtonStyle.borderColor;
-  editBtn.style.color = editButtonStyle.color;
 
   const deleteBtn = buildIconButton({
     label: "Delete TimeMap",
@@ -91,11 +89,6 @@ function buildTimeMapActions(timeMap, editButtonStyle) {
 }
 
 export function buildTimeMapCard(timeMap, { taskCount = 0, isDefault = false } = {}) {
-  const editButtonStyle = {
-    background: timeMap.color || "transparent",
-    borderColor: timeMap.color || themeColors.slate500,
-    color: timeMap.color ? themeColors.slate800 : themeColors.slate100
-  };
   const card = document.createElement("div");
   card.className = "rounded-xl border-slate-800 bg-slate-900/60 px-3 py-2 shadow";
   card.setAttribute("data-test-skedpal", "timemap-card");
@@ -108,7 +101,7 @@ export function buildTimeMapCard(timeMap, { taskCount = 0, isDefault = false } =
   header.className = "flex items-start justify-between gap-3";
   header.setAttribute("data-test-skedpal", "timemap-card-header");
   header.appendChild(buildTimeMapTitleBlock(timeMap, taskCount, isDefault));
-  header.appendChild(buildTimeMapActions(timeMap, editButtonStyle));
+  header.appendChild(buildTimeMapActions(timeMap));
   card.appendChild(header);
 
   const rules = document.createElement("div");

@@ -22,6 +22,7 @@ import {
   getExpandedTemplateIds,
   getTemplateCardFromNode
 } from "./task-templates-utils.js";
+import { themeColors } from "./theme.js";
 
 const SORT_BEFORE = -1;
 let templateSortableInstances = [];
@@ -31,14 +32,16 @@ function buildTemplateActionButton({
   iconSvg,
   dataset = {},
   testId,
-  className = "title-icon-btn"
+  className = "title-icon-btn",
+  color = ""
 }) {
   return buildIconButton({
     label,
     iconSvg,
     className,
     dataset,
-    testId
+    testId,
+    color
   });
 }
 
@@ -117,7 +120,8 @@ function buildSubtaskRow(subtask, templateId) {
     label: "Edit subtask",
     iconSvg: editIconSvg,
     dataset: { templateSubtaskEdit: subtask.id || "", templateId },
-    testId: "task-template-subtask-edit"
+    testId: "task-template-subtask-edit",
+    color: themeColors.green500
   });
 
   const removeBtn = buildTemplateActionButton({
@@ -247,7 +251,8 @@ function buildTemplateActions(template, subtaskCount, isExpanded) {
     label: "Edit template",
     iconSvg: editIconSvg,
     dataset: { templateEdit: template.id || "" },
-    testId: "task-template-edit"
+    testId: "task-template-edit",
+    color: themeColors.green500
   });
 
   const deleteBtn = buildTemplateActionButton({

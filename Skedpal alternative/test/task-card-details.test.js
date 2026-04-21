@@ -202,6 +202,8 @@ describe("task card details", () => {
     assert.strictEqual(copyBtn.attributes["data-skedpal-tooltip"], "Copy notes");
     assert.strictEqual(editBtn.attributes["data-skedpal-tooltip"], "Edit notes");
     assert.strictEqual(clearBtn.attributes["data-skedpal-tooltip"], "Delete notes");
+    assert.strictEqual(editBtn.style.borderColor, "#22c55f");
+    assert.strictEqual(editBtn.style.color, "#22c55f");
     assert.strictEqual(clearBtn.style.borderColor, "#e41e40");
     assert.strictEqual(clearBtn.style.color, "#e41e40");
     assert.strictEqual(copyBtn.listeners, undefined);

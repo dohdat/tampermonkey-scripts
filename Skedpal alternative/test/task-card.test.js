@@ -804,6 +804,8 @@ describe("task card", () => {
     assert.strictEqual(copyBtn.attributes["data-skedpal-tooltip"], "Copy notes");
     assert.strictEqual(editBtn.attributes["data-skedpal-tooltip"], "Edit notes");
     assert.strictEqual(clearBtn.attributes["data-skedpal-tooltip"], "Delete notes");
+    assert.strictEqual(editBtn.style.borderColor, themeColors.green500);
+    assert.strictEqual(editBtn.style.color, themeColors.green500);
   });
 
   it("deletes notes from the inline details action", async () => {
@@ -1320,10 +1322,13 @@ describe("task card", () => {
     assert.ok(movePanel);
     assert.ok(moveSearch);
     assert.ok(menu);
+    const editMenuBtn = findByTestAttr(card, "task-menu-edit");
     assert.strictEqual(priorityBtn.dataset.taskMenuPanelToggle, "priority");
     assert.strictEqual(durationBtn.dataset.taskMenuPanelToggle, "duration");
     assert.strictEqual(minDurationBtn.dataset.taskMenuPanelToggle, "min-duration");
     assert.strictEqual(moveBtn.dataset.taskMenuPanelToggle, "move");
+    assert.strictEqual(editMenuBtn.style.borderColor, themeColors.green500);
+    assert.strictEqual(editMenuBtn.style.color, themeColors.green500);
     assert.deepStrictEqual(
       Array.from(menu.children).map((node) => node.attributes?.["data-test-skedpal"]),
       [

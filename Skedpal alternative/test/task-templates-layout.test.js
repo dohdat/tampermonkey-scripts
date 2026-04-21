@@ -39,4 +39,12 @@ describe("task templates layout", () => {
     assert.ok(source.includes('"ml-3 space-y-1.5 border-l border-slate-800/60 pl-3"'));
     assert.ok(source.includes('`grid gap-1.5${isExpanded ? "" : " hidden"}`'));
   });
+
+  it("uses the shared green edit color for template edit actions", () => {
+    const source = readProjectFile("src", "ui", "task-templates.js");
+
+    assert.ok(source.includes('testId: "task-template-subtask-edit",'));
+    assert.ok(source.includes('testId: "task-template-edit",'));
+    assert.ok(source.includes("color: themeColors.green500"));
+  });
 });

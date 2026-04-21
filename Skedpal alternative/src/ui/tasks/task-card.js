@@ -249,7 +249,8 @@ function buildTaskActionsMenu(task) {
       label: "Edit (E)",
       dataset: { edit: task.id },
       iconSvg: editIconSvg,
-      testAttr: "task-menu-edit"
+      testAttr: "task-menu-edit",
+      color: themeColors.green500
     }),
     ...buildPriorityTaskMenuItem(task),
     ...buildDurationTaskMenuItem(task),

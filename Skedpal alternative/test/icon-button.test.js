@@ -10,6 +10,7 @@ class FakeElement {
     this.className = "";
     this.textContent = "";
     this.innerHTML = "";
+    this.style = {};
   }
 
   appendChild(child) {
@@ -81,5 +82,21 @@ describe("icon button helper", () => {
     assert.strictEqual(button.children[0].attributes["data-test-skedpal"], undefined);
     assert.strictEqual(button.children[1].attributes["data-test-skedpal"], undefined);
     assert.strictEqual(button.children[1].textContent, "");
+  });
+
+  it("applies optional color styling to the button", async () => {
+    global.document = {
+      createElement: (tagName) => new FakeElement(tagName)
+    };
+
+    const { buildIconButton } = await import("../src/ui/icon-button.js");
+    const button = buildIconButton({
+      label: "Edit task",
+      iconSvg: "<svg></svg>",
+      color: "#22c55f"
+    });
+
+    assert.strictEqual(button.style.borderColor, "#22c55f");
+    assert.strictEqual(button.style.color, "#22c55f");
   });
 });

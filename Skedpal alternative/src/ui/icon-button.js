@@ -6,7 +6,8 @@ export function buildIconButton({
   testId = "",
   iconTestId = "",
   labelTestId = "",
-  type = "button"
+  type = "button",
+  color = ""
 }) {
   const button = document.createElement("button");
   button.type = type;
@@ -17,6 +18,10 @@ export function buildIconButton({
   button.setAttribute("aria-label", label || "");
   if (testId) {
     button.setAttribute("data-test-skedpal", testId);
+  }
+  if (color && button.style) {
+    button.style.borderColor = color;
+    button.style.color = color;
   }
   Object.entries(dataset).forEach(([key, value]) => {
     if (value === undefined || value === null) {return;}

@@ -168,7 +168,7 @@ body.modal-open{overflow:hidden}
 .date-picker-actions{display:flex;align-items:center;gap:var(--space-0-5)}
 @media (min-width:768px){.date-picker-body{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
 .task-modal__panel--task{width:min(var(--space-45),100%);max-height:calc(100vh - var(--space-6))}
-.timemap-modal__panel{width:min(76rem,calc(100vw - var(--space-2)));max-width:none}
+.timemap-modal__panel{width:min(76rem,calc(100vw - var(--space-2)));max-width:none;display:flex;flex-direction:column;overflow:hidden}
 .calendar-create-modal{justify-content:flex-start;align-items:flex-start;padding:0}
 .calendar-create-modal .task-modal__panel{width:min(var(--size-520px),calc(100vw - var(--space-2)));max-height:min(34rem,calc(100vh - var(--space-2)));animation:calendarModalIn .18s ease-out}
 .task-reminder-modal{z-index:calc(var(--z-modal) + 5);justify-content:flex-end;align-items:flex-start}
@@ -464,6 +464,8 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .timemap-block-remove svg{width:var(--size-14px);height:var(--size-14px)}
 .timemap-day-row:hover .timemap-block-drag-handle,.timemap-day-row:focus-within .timemap-block-drag-handle,.timemap-block-drag-handle:focus-visible,.timemap-day-row:hover .timemap-block-remove,.timemap-day-row:focus-within .timemap-block-remove,.timemap-block-remove:focus-visible{opacity:1;pointer-events:auto}
 [data-test-skedpal="timemap-day-rows-wrap"] .field-label{font-size:var(--font-size-xxs)}
+[data-test-skedpal="timemap-form"]{display:flex;flex-direction:column;flex:1;min-height:0}
+[data-test-skedpal="timemap-day-rows-wrap"]{display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto;padding-right:var(--space-0-35);scrollbar-gutter:stable}
 [data-test-skedpal="timemap-day-rows"]{gap:var(--space-0-35)}
 [data-test-skedpal="timemap-timeline-header"]{margin-top:var(--space-0-1);margin-bottom:var(--space-0-2);height:var(--size-16px)}
 .timemap-timeline{height:var(--size-30px)}

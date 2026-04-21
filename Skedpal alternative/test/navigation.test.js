@@ -81,6 +81,10 @@ class FakeElement {
     return child;
   }
 
+  remove() {
+    this.parentElement?.removeChild(this);
+  }
+
   replaceChildren(...children) {
     this.children = [];
     children.forEach((child) => this.appendChild(child));
@@ -422,6 +426,43 @@ describe("navigation", () => {
     assert.strictEqual(windowStub.location.href, "https://example.test/?view=tasks");
   });
 
+  it("switches to the standalone calendar view and docks calendar controls", () => {
+    const refs = setupNavDom("tasks");
+
+    navigation.switchView("calendar", { focusCalendar: false });
+
+    assert.strictEqual(refs.calendarView.classList.contains("hidden"), false);
+    assert.strictEqual(refs.tasksView.classList.contains("hidden"), true);
+    assert.strictEqual(refs.calendarViewDayOnly.classList.contains("hidden"), false);
+    assert.strictEqual(refs.floatingActions.classList.contains("hidden"), true);
+    assert.strictEqual(refs.navBreadcrumb.classList.contains("hidden"), true);
+    assert.strictEqual(refs.sidebarToggleBtn.parentElement, refs.calendarSidebarToggleSlot);
+    assert.strictEqual(refs.floatingRescheduleBtn.parentElement, refs.calendarRescheduleSlot);
+    assert.strictEqual(refs.tasksCalendarToggleBtn.parentElement, refs.floatingActions);
+    assert.strictEqual(refs.tasksCalendarToggleBtn.textContent, "Split");
+    assert.strictEqual(windowStub.location.href, "https://example.test/?view=calendar");
+  });
+
+  it("switches into split tasks mode and keeps the calendar visible", () => {
+    const refs = setupNavDom("report");
+    const originalAnchorTime = state.calendarAnchorDate.getTime();
+    state.tasksCalendarSplit = true;
+
+    navigation.switchView("tasks", { focusCalendar: false, updateUrl: false });
+
+    assert.strictEqual(refs.tasksView.classList.contains("hidden"), false);
+    assert.strictEqual(refs.reportView.classList.contains("hidden"), true);
+    assert.strictEqual(refs.calendarView.classList.contains("hidden"), false);
+    assert.strictEqual(refs.tasksCalendarSplitWrap.dataset.split, "true");
+    assert.strictEqual(refs.tasksCalendarToggleBtn.parentElement, domRefs.calendarSplitToggleSlot);
+    assert.strictEqual(refs.tasksCalendarToggleBtn.classList.contains("hidden"), false);
+    assert.strictEqual(refs.tasksCalendarToggleBtn.textContent, "x");
+    assert.strictEqual(refs.calendarViewDayOnly.classList.contains("hidden"), true);
+    assert.strictEqual(refs.floatingActions.classList.contains("hidden"), false);
+    assert.notStrictEqual(state.calendarAnchorDate.getTime(), originalAnchorTime);
+    assert.strictEqual(windowStub.location.href, "https://example.test/?view=tasks");
+  });
+
   it("switches to report and replays tasks view entry rendering when needed", () => {
     const refs = setupNavDom("report");
     refs.tasksView.classList.remove("hidden");
@@ -498,6 +539,49 @@ describe("navigation", () => {
     assert.strictEqual(state.tasksViewNeedsRender, false);
     assert.strictEqual(state.tasksViewPendingSignature, state.tasksViewRenderSignature);
     assert.strictEqual(windowStub.location.href, "https://example.test/?view=report");
+  });
+
+  it("handles missing navigation refs by falling back to empty collections", () => {
+    domRefs.views = null;
+    domRefs.navButtons = null;
+    domRefs.appShell = null;
+    domRefs.taskList = null;
+    domRefs.tasksCalendarSplitWrap = null;
+    domRefs.tasksCalendarToggleBtn = null;
+    domRefs.appHeader = null;
+    domRefs.appMainContent = null;
+    domRefs.calendarViewDayOnly = null;
+    domRefs.floatingActions = null;
+    domRefs.navBreadcrumb = null;
+    domRefs.sidebarToggleBtn = null;
+
+    navigation.switchView("calendar", { focusCalendar: false, updateUrl: false });
+
+    assert.strictEqual(state.zoomFilter, null);
+    assert.strictEqual(windowStub.location.href, "https://example.test/?view=tasks");
+  });
+
+  it("skips task rerendering when task list and optional controls are unavailable", () => {
+    const refs = setupNavDom("calendar");
+    const originalScrollTo = windowStub.scrollTo;
+    state.tasksViewNeedsRender = true;
+    domRefs.taskList = null;
+    domRefs.tasksCalendarToggleBtn = null;
+    domRefs.appHeader = null;
+    domRefs.appMainContent = null;
+    domRefs.calendarViewDayOnly = null;
+    domRefs.floatingActions = null;
+    domRefs.navBreadcrumb = null;
+    domRefs.sidebarToggleBtn = null;
+    windowStub.scrollTo = undefined;
+
+    navigation.switchView("tasks", { updateUrl: false });
+
+    assert.strictEqual(refs.tasksView.classList.contains("hidden"), false);
+    assert.strictEqual(state.tasksViewNeedsRender, true);
+    assert.deepStrictEqual(scrollCalls, []);
+
+    windowStub.scrollTo = originalScrollTo;
   });
 
   it("clears the active zoom filter when leaving tasks for another view", () => {
@@ -583,6 +667,60 @@ describe("navigation", () => {
 
     buttons[0].dispatch("click");
     assert.strictEqual(state.zoomFilter, null);
+  });
+
+  it("handles subsection and task breadcrumb clicks plus missing task fallback crumbs", () => {
+    const refs = setupNavDom("tasks");
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "section-1", name: "Work" }],
+      subsections: {
+        "section-1": [{ id: "sub-1", name: "Planning", parentId: "" }]
+      }
+    };
+    state.tasksCache = [{ id: "task-1", title: "Draft plan" }];
+    state.zoomFilter = {
+      type: "task",
+      taskId: "task-1",
+      sectionId: "section-1",
+      subsectionId: "sub-1"
+    };
+
+    navigation.renderBreadcrumb();
+
+    let buttons = refs.navBreadcrumb.querySelectorAll("[data-test-skedpal='breadcrumb-link']");
+    buttons[2].dispatch("click");
+    assert.deepStrictEqual(state.zoomFilter, {
+      type: "subsection",
+      sectionId: "section-1",
+      subsectionId: "sub-1"
+    });
+
+    state.zoomFilter = {
+      type: "task",
+      taskId: "task-1",
+      sectionId: "section-1",
+      subsectionId: "sub-1"
+    };
+    navigation.renderBreadcrumb();
+    buttons = refs.navBreadcrumb.querySelectorAll("[data-test-skedpal='breadcrumb-link']");
+    buttons[3].dispatch("click");
+    assert.deepStrictEqual(state.zoomFilter, {
+      type: "task",
+      taskId: "task-1",
+      sectionId: "section-1",
+      subsectionId: "sub-1"
+    });
+
+    state.zoomFilter = {
+      type: "task",
+      taskId: "missing",
+      sectionId: "",
+      subsectionId: ""
+    };
+    navigation.renderBreadcrumb();
+    buttons = refs.navBreadcrumb.querySelectorAll("[data-test-skedpal='breadcrumb-link']");
+    assert.strictEqual(buttons.length, 2);
   });
 
   it("applies navigation state from the URL and can initialize the starting view", () => {

@@ -285,4 +285,38 @@ describe("tasks render flow", () => {
     assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='task-zoom-zone']").length, 1);
     assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='task-add-row']").length, 1);
   });
+
+  it("falls back to empty section caches when settings collections are null", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: null,
+      subsections: null
+    };
+    state.zoomFilter = {
+      type: "task",
+      taskId: "task-1",
+      sectionId: "",
+      subsectionId: ""
+    };
+
+    renderTasks(
+      [
+        {
+          id: "task-1",
+          title: "Inbox task",
+          section: "",
+          subsection: "",
+          order: 1,
+          timeMapIds: [],
+          priority: 2,
+          durationMin: 15,
+          minBlockMin: 15,
+          completed: false
+        }
+      ],
+      []
+    );
+
+    assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='task-zoom-zone']").length, 1);
+  });
 });

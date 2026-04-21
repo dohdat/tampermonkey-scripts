@@ -23,6 +23,12 @@ describe("report delay helpers", () => {
     state.tasksCache = [];
   });
 
+  it("falls back to now when no task is provided", () => {
+    const fallback = resolveReportDelayAnchor(null);
+    assert.ok(fallback instanceof Date);
+    assert.strictEqual(Number.isNaN(fallback.getTime()), false);
+  });
+
   it("resolves anchors from repeatAnchor, startFrom, deadline, and fallback now", () => {
     const repeatAnchor = resolveReportDelayAnchor({
       repeatAnchor: "2026-04-20T00:00:00.000Z",
@@ -79,6 +85,29 @@ describe("report delay helpers", () => {
       }
     };
     assert.strictEqual(handleReportDelayClick(event), true);
+    assert.strictEqual(domRefs.reportDelayInput.clickCalled, false);
+  });
+
+  it("leaves the delay input untouched when the button has no task id", () => {
+    const button = { dataset: { reportDelay: "" } };
+    const event = {
+      target: {
+        closest() {
+          return button;
+        }
+      }
+    };
+    domRefs.reportDelayInput = {
+      dataset: {},
+      value: "",
+      clickCalled: false,
+      click() {
+        this.clickCalled = true;
+      }
+    };
+
+    assert.strictEqual(handleReportDelayClick(event), true);
+    assert.strictEqual(domRefs.reportDelayInput.value, "");
     assert.strictEqual(domRefs.reportDelayInput.clickCalled, false);
   });
 

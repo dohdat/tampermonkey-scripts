@@ -40,6 +40,7 @@ function setupResizeListener() {
 ## Testing & Validation
 - Add unit tests for any new features or logic changes to prevent regressions.
 - After any code changes, always run `npm run test:coverage` to confirm functionality and prevent regressions.
+- Do not add coverage excludes for app code, test files, or feature folders. The only allowed coverage exclude is `vendor/**`; if coverage needs scoping, use `include` rules instead of new excludes.
 - Ensure single injection guard, external libs load with fallbacks, and UI still usable with slow networks.
 - Scheduler extension: load unpacked, exercise Tasks/TimeMaps/Schedule tabs, run **Reschedule Now**, and confirm events respect deadlines, priorities, and allowed TimeMaps within the 14-day horizon.
 - Storage changes: verify IndexedDB migrations keep existing user data; avoid destructive schema tweaks without migration steps.

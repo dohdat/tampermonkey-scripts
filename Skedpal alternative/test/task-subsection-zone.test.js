@@ -67,7 +67,10 @@ function installDomStubs() {
 
 installDomStubs();
 
-const { buildSubsectionZone } = await import("../src/ui/tasks/task-subsection-zone.js");
+const {
+  buildChildSubsectionInput,
+  buildSubsectionZone
+} = await import("../src/ui/tasks/task-subsection-zone.js");
 
 function buildContext(tasks) {
   return {
@@ -188,5 +191,46 @@ describe("task subsection zone", () => {
     } finally {
       global.Date = OriginalDate;
     }
+  });
+
+  it("builds child subsection inputs with no-section parent metadata", () => {
+    const wrap = buildChildSubsectionInput({ id: "sub-1" }, "section-1", true);
+
+    assert.strictEqual(wrap.attributes["data-test-skedpal"], "subsection-child-input-wrap");
+    assert.strictEqual(wrap.children[0].dataset.childSubsectionInput, "sub-1");
+    assert.strictEqual(wrap.children[1].dataset.submitChildSubsection, "sub-1");
+    assert.strictEqual(wrap.children[1].dataset.parentSection, "");
+  });
+
+  it("uses virtualization and omits the add row when disabled", () => {
+    const tasks = Array.from({ length: 13 }, (_, index) => ({
+      id: `task-${index + 1}`,
+      title: `Task ${index + 1}`,
+      order: index + 1,
+      subsection: "sub-1",
+      durationMin: 30,
+      minBlockMin: 15,
+      timeMapIds: []
+    }));
+
+    const zone = buildSubsectionZone(
+      { id: "sub-1", name: "Subsection" },
+      "section-1",
+      false,
+      tasks,
+      buildContext(tasks),
+      false,
+      1,
+      {
+        enableVirtualization: true,
+        isCollapsed: false,
+        shouldCancel: null,
+        showAddTaskRow: false
+      }
+    );
+
+    assert.strictEqual(zone.children.length, 1);
+    assert.strictEqual(zone.children[0].attributes["data-test-skedpal"], "subsection-task-zone");
+    assert.strictEqual(zone.children[0].children.length, 0);
   });
 });

@@ -96,6 +96,9 @@ describe("app shell layout", () => {
     assert.ok(priorityIndex !== -1 && duplicateIndex !== -1 && reminderIndex !== -1);
     assert.ok(priorityIndex < duplicateIndex);
     assert.ok(duplicateIndex < reminderIndex);
+    assert.ok(markup.includes('data-test-skedpal="task-selection-delete"'));
+    assert.ok(markup.includes('<path d="M4 6h12"></path>'));
+    assert.ok(markup.includes('<path d="M8 6v9m4-9v9"></path>'));
   });
 
   it("uses shared priority labels in the bulk edit select", () => {

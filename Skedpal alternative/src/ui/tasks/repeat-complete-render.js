@@ -3,6 +3,7 @@ import {
   REPEAT_COMPLETE_REMOVE_LATEST_LABEL,
   removeIconSvg
 } from "../constants.js";
+import { themeColors } from "../theme.js";
 import { formatDate } from "../utils.js";
 import { getDateParts } from "../repeat-yearly.js";
 import { buildIconButton } from "../icon-button.js";
@@ -75,7 +76,7 @@ function resolveOccurrenceDisplayDate({ task, date, occurrenceId, isOutOfRange, 
 }
 
 function buildRemoveLatestCompletedButton({ task, date }) {
-  return buildIconButton({
+  const button = buildIconButton({
     label: REPEAT_COMPLETE_REMOVE_LATEST_LABEL,
     iconSvg: removeIconSvg,
     className:
@@ -86,6 +87,11 @@ function buildRemoveLatestCompletedButton({ task, date }) {
     },
     testId: "repeat-complete-remove-latest"
   });
+  if (button.style) {
+    button.style.borderColor = themeColors.orange500;
+    button.style.color = themeColors.orange500;
+  }
+  return button;
 }
 
 function buildOccurrenceTitle(task, displayDate) {

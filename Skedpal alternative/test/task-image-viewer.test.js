@@ -1002,7 +1002,7 @@ describe("task image viewer", () => {
     assert.ok(downloadIcon);
     assert.ok(deleteIcon);
     assert.ok(deleteAllIcon);
-    assert.notStrictEqual(deleteIcon.innerHTML, deleteAllIcon.innerHTML);
+    assert.strictEqual(deleteIcon.innerHTML, deleteAllIcon.innerHTML);
     assert.strictEqual(downloadBtn.children.length, 2);
     assert.strictEqual(deleteBtn.children.length, 2);
     assert.strictEqual(deleteAllBtn.children.length, 2);

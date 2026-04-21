@@ -1,4 +1,5 @@
 import { removeIconSvg } from "./constants.js";
+import { themeColors } from "./theme.js";
 
 function buildCalendarColumnHeader(label, testId) {
   const header = document.createElement("span");
@@ -59,6 +60,10 @@ export function buildCalendarRemoveButton(calendarName) {
   button.setAttribute("aria-label", `Remove ${calendarName} from this app`);
   button.title = `Remove ${calendarName} from this app`;
   button.innerHTML = `<span data-test-skedpal="google-calendar-remove-icon">${removeIconSvg}</span>`;
+  if (button.style) {
+    button.style.borderColor = themeColors.orange500;
+    button.style.color = themeColors.orange500;
+  }
   return button;
 }
 

@@ -10,6 +10,7 @@ import {
 } from "./constants.js";
 import { getNextFavoriteOrder, toggleFavoriteById } from "./favorites.js";
 import { buildIconButton } from "./icon-button.js";
+import { themeColors } from "./theme.js";
 import {
   applyPrioritySelectColor,
   isStartAfterDeadline,
@@ -133,6 +134,10 @@ export function renderSections() {
       iconTestId: "section-remove-btn-icon",
       labelTestId: "section-remove-btn-label"
     });
+    if (removeBtn.style) {
+      removeBtn.style.borderColor = themeColors.orange500;
+      removeBtn.style.color = themeColors.orange500;
+    }
     if (isDefault) {
       removeBtn.classList.add("hidden");
     }

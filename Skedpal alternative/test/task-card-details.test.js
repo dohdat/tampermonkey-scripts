@@ -8,6 +8,7 @@ class FakeElement {
     this.dataset = {};
     this.attributes = {};
     this.className = "";
+    this.style = {};
     this.textContent = "";
     this._classSet = new Set();
     this.classList = {
@@ -201,6 +202,8 @@ describe("task card details", () => {
     assert.strictEqual(copyBtn.attributes["data-skedpal-tooltip"], "Copy notes");
     assert.strictEqual(editBtn.attributes["data-skedpal-tooltip"], "Edit notes");
     assert.strictEqual(clearBtn.attributes["data-skedpal-tooltip"], "Delete notes");
+    assert.strictEqual(clearBtn.style.borderColor, "#e41e40");
+    assert.strictEqual(clearBtn.style.color, "#e41e40");
     assert.strictEqual(copyBtn.listeners, undefined);
     const body = item.children[1];
     assert.ok(body.className.includes("task-notes-rich--expanded"));

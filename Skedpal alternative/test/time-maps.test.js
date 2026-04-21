@@ -706,6 +706,8 @@ describe("time maps", () => {
       findByTestAttr(list.children[0], "timemap-delete")?.attributes["data-skedpal-tooltip"],
       "Delete TimeMap"
     );
+    assert.strictEqual(findByTestAttr(list.children[0], "timemap-delete")?.style.borderColor, "#e41e40");
+    assert.strictEqual(findByTestAttr(list.children[0], "timemap-delete")?.style.color, "#e41e40");
     assert.strictEqual(
       findByTestAttr(list.children[0], "timemap-rules")?.title,
       "Mon: 09:00 - 11:00"

@@ -1,4 +1,5 @@
 import { copyIconSvg, editIconSvg, noteIconSvg, removeIconSvg } from "../constants.js";
+import { themeColors } from "../theme.js";
 import {
   extractTaskNotesPlainText,
   hasTaskNotesContent,
@@ -134,6 +135,10 @@ function buildTaskNotesButtons() {
     testId: "task-notes-clear",
     tooltip: "Delete notes"
   });
+  if (clearBtn.style) {
+    clearBtn.style.borderColor = themeColors.orange500;
+    clearBtn.style.color = themeColors.orange500;
+  }
   return { copyBtn, editBtn, clearBtn };
 }
 

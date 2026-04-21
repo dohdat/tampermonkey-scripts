@@ -80,8 +80,10 @@ function buildTimeMapActions(timeMap, editButtonStyle) {
     iconTestId: "timemap-delete-icon",
     labelTestId: "timemap-delete-label"
   });
-  deleteBtn.style.borderColor = themeColors.orange400;
-  deleteBtn.style.color = themeColors.orange400;
+  if (deleteBtn.style) {
+    deleteBtn.style.borderColor = themeColors.orange500;
+    deleteBtn.style.color = themeColors.orange500;
+  }
 
   actions.appendChild(editBtn);
   actions.appendChild(deleteBtn);

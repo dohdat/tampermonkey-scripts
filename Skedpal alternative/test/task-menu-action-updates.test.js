@@ -88,6 +88,56 @@ describe("task menu action updates", () => {
     assert.strictEqual(updated?.subsection, "sub-2");
   });
 
+  it("detaches a moved subtask root and keeps its descendants attached", async () => {
+    const parent = {
+      id: "task-menu-parent",
+      title: "Parent",
+      priority: 2,
+      durationMin: 30,
+      minBlockMin: 15,
+      section: "section-a",
+      subsection: "",
+      timeMapIds: ["tm-1"]
+    };
+    const child = {
+      id: "task-menu-child",
+      title: "Child",
+      priority: 1,
+      durationMin: 15,
+      minBlockMin: 15,
+      section: "section-a",
+      subsection: "",
+      subtaskParentId: parent.id,
+      timeMapIds: ["tm-2"]
+    };
+    const grandchild = {
+      id: "task-menu-grandchild",
+      title: "Grandchild",
+      priority: 1,
+      durationMin: 10,
+      minBlockMin: 10,
+      section: "section-a",
+      subsection: "",
+      subtaskParentId: child.id,
+      timeMapIds: ["tm-3"]
+    };
+    state.tasksCache = [parent, child, grandchild];
+    await Promise.all([saveTask(parent), saveTask(child), saveTask(grandchild)]);
+
+    const moved = await applyTaskMenuMoveUpdate(child.id, JSON.stringify(["section-b", "sub-2"]));
+
+    assert.strictEqual(moved, true);
+    const saved = await getAllTasks();
+    const updatedChild = saved.find((entry) => entry.id === child.id);
+    const updatedGrandchild = saved.find((entry) => entry.id === grandchild.id);
+    assert.strictEqual(updatedChild?.section, "section-b");
+    assert.strictEqual(updatedChild?.subsection, "sub-2");
+    assert.strictEqual(updatedChild?.subtaskParentId, null);
+    assert.strictEqual(updatedGrandchild?.section, "section-b");
+    assert.strictEqual(updatedGrandchild?.subsection, "sub-2");
+    assert.strictEqual(updatedGrandchild?.subtaskParentId, child.id);
+  });
+
   it("supports moving a task to no section and rejects empty task ids", async () => {
     const task = {
       id: "task-menu-no-section",

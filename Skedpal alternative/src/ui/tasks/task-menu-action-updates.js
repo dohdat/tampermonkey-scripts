@@ -20,16 +20,26 @@ function parseTaskMenuNumber(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function buildTaskMoveUpdates(moveValue) {
+function shouldDetachMovedTaskFromParent(task, section, subsection) {
+  if (!task?.subtaskParentId) {return false;}
+  return (task.section || "") !== section || (task.subsection || "") !== subsection;
+}
+
+function buildTaskMoveUpdates(task, moveValue) {
   const decoded = decodeBulkEditMoveTarget(moveValue || "");
   if (decoded.section === null || decoded.subsection === null) {
     return null;
   }
   const section = decoded.section || "";
-  return {
+  const subsection = section ? decoded.subsection || "" : "";
+  const updates = {
     section,
-    subsection: section ? decoded.subsection || "" : ""
+    subsection
   };
+  if (shouldDetachMovedTaskFromParent(task, section, subsection)) {
+    updates.subtaskParentId = null;
+  }
+  return updates;
 }
 
 export async function applyTaskMenuPriorityUpdate(taskId, priorityValue) {
@@ -57,7 +67,8 @@ export async function applyTaskMenuMinDurationUpdate(taskId, minDurationValue) {
 }
 
 export async function applyTaskMenuMoveUpdate(taskId, moveValue) {
-  const updates = buildTaskMoveUpdates(moveValue);
+  const task = findTaskInCache(taskId);
+  const updates = buildTaskMoveUpdates(task, moveValue);
   if (!updates) {return false;}
   return updateTaskFromMenu(taskId, updates);
 }

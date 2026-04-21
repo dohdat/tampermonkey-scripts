@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + copy branch
 // @namespace    http://tampermonkey.net/
-// @version      0.36
+// @version      0.37
 // @description  Automatically add reviewers to GitLab merge requests and copy branch name
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -76,6 +76,7 @@
         USERNAME_ELEMENT: '.gl-text-subtle',
         ASSIGNEE_BLOCK: '.block.assignee',
         BRANCH_LINK: 'a.ref-container',
+        MERGE_REQUEST_TITLE: '[data-testid="issuable-title"], .detail-page-header h1, h1.title',
         REVIEWER_VALUE_CONTAINER: '.value.hide-collapsed',
         REVIEWER_GRID: '[data-testid="reviewer"]'
     };
@@ -230,7 +231,11 @@
     }
 
     function normalizeText(value) {
-        return (value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        return normalizeWhitespace(value).toLowerCase();
+    }
+
+    function normalizeWhitespace(value) {
+        return (value || '').replace(/\s+/g, ' ').trim();
     }
 
     function isExcludedReviewerRow(row) {
@@ -741,16 +746,30 @@
         }, 1200);
     }
 
-    function sanitizeCodexTitleSegment(value) {
-        return (value || '')
-            .replace(/\s+/g, ' ')
-            .trim()
-            .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '-');
+    function getMergeRequestTitle() {
+        var titleElement = findElement(SELECTORS.MERGE_REQUEST_TITLE);
+        var titleText = normalizeWhitespace(titleElement ? titleElement.textContent : '');
+
+        if (titleText) {
+            return titleText;
+        }
+
+        return normalizeWhitespace(document.title)
+            .replace(/\s+[·|-]\s+merge requests?\s+[·|-]\s+gitlab.*$/i, '')
+            .replace(/\s+[·|-]\s+gitlab.*$/i, '');
     }
 
-    function buildCodexWindowTitle(branchName) {
-        var cleanBranchName = sanitizeCodexTitleSegment(branchName) || 'review';
-        var title = CODEX_LAUNCHER.TITLE_PREFIX + ' | ' + cleanBranchName;
+    function sanitizeCodexTitleSegment(value) {
+        return normalizeWhitespace(value)
+            .replace(/[|\u0000-\u001F]/g, '-');
+    }
+
+    function buildCodexWindowTitle(branchName, mergeRequestTitle) {
+        var titleSource =
+            sanitizeCodexTitleSegment(mergeRequestTitle) ||
+            sanitizeCodexTitleSegment(branchName) ||
+            'review';
+        var title = CODEX_LAUNCHER.TITLE_PREFIX + ' | ' + titleSource;
 
         if (title.length <= CODEX_LAUNCHER.TITLE_MAX_LENGTH) {
             return title;
@@ -759,18 +778,18 @@
         return title.slice(0, CODEX_LAUNCHER.TITLE_MAX_LENGTH);
     }
 
-    function buildCodexLaunchUrl(branchName) {
+    function buildCodexLaunchUrl(branchName, mergeRequestTitle) {
         var searchParams = new URLSearchParams({
             cwd: CODEX_LAUNCHER.PROJECT_PATH,
-            title: buildCodexWindowTitle(branchName)
+            title: buildCodexWindowTitle(branchName, mergeRequestTitle)
         });
 
         return CODEX_LAUNCHER.URL + '?' + searchParams.toString();
     }
 
-    function openCodexLauncher(branchName) {
+    function openCodexLauncher(branchName, mergeRequestTitle) {
         var launcherLink = document.createElement('a');
-        launcherLink.href = buildCodexLaunchUrl(branchName);
+        launcherLink.href = buildCodexLaunchUrl(branchName, mergeRequestTitle);
         launcherLink.style.display = 'none';
         launcherLink.dataset.testSkedpal = 'gitlab-codex-launcher-link';
 
@@ -793,6 +812,7 @@
         var authorLink = document.querySelector('.author-link[data-username]');
         var author = authorLink ? authorLink.getAttribute('data-username') : 'author';
         var branchName = branchLink.textContent.trim();
+        var mergeRequestTitle = getMergeRequestTitle();
         var textToCopy = buildReviewPrompt(branchName, author);
 
         try {
@@ -805,7 +825,7 @@
         }
 
         try {
-            openCodexLauncher(branchName);
+            openCodexLauncher(branchName, mergeRequestTitle);
             log('Requested Codex launch via protocol handler');
         } catch (err) {
             log('Codex protocol launch failed: ' + err, 'warn');

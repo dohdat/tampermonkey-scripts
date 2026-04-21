@@ -195,6 +195,12 @@ describe("task card details", () => {
     assert.strictEqual(copyBtn.attributes["data-test-skedpal"], "task-notes-copy");
     assert.strictEqual(editBtn.attributes["data-test-skedpal"], "task-notes-edit");
     assert.strictEqual(clearBtn.attributes["data-test-skedpal"], "task-notes-clear");
+    assert.strictEqual(copyBtn.children.length, 0);
+    assert.strictEqual(editBtn.children.length, 0);
+    assert.strictEqual(clearBtn.children.length, 0);
+    assert.strictEqual(copyBtn.attributes["data-skedpal-tooltip"], "Copy notes");
+    assert.strictEqual(editBtn.attributes["data-skedpal-tooltip"], "Edit notes");
+    assert.strictEqual(clearBtn.attributes["data-skedpal-tooltip"], "Delete notes");
     assert.strictEqual(copyBtn.listeners, undefined);
     const body = item.children[1];
     assert.ok(body.className.includes("task-notes-rich--expanded"));

@@ -77,10 +77,8 @@ function buildTaskNotesActionButton({
   ariaLabel,
   className,
   iconSvg,
-  label,
   testId,
-  tooltip,
-  labelTestId
+  tooltip
 }) {
   const button = document.createElement("button");
   button.type = "button";
@@ -88,7 +86,7 @@ function buildTaskNotesActionButton({
   button.setAttribute("aria-label", ariaLabel);
   button.setAttribute("data-skedpal-tooltip", tooltip);
   button.setAttribute("data-test-skedpal", testId);
-  button.innerHTML = `${iconSvg}<span data-test-skedpal="${labelTestId}">${label}</span>`;
+  button.innerHTML = iconSvg;
   return button;
 }
 
@@ -101,10 +99,9 @@ function buildTaskNotesActions(buttons) {
 }
 
 function resetTaskNotesButtonLabel(button, label) {
-  const labelNode = button.children?.[1] || null;
-  if (labelNode) {
-    labelNode.textContent = label;
-  }
+  if (!button) {return;}
+  button.setAttribute("aria-label", label);
+  button.setAttribute("data-skedpal-tooltip", label);
 }
 
 function buildTaskNotesBody(notesHtml) {
@@ -118,30 +115,24 @@ function buildTaskNotesBody(notesHtml) {
 function buildTaskNotesButtons() {
   const copyBtn = buildTaskNotesActionButton({
     ariaLabel: "Copy notes",
-    className: "inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-700 bg-slate-900/70 px-2 py-1 text-[11px] font-semibold text-slate-300 hover:border-lime-400 hover:text-lime-200",
+    className: "inline-flex shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-900/70 p-2 text-slate-300 hover:border-lime-400 hover:text-lime-200",
     iconSvg: copyIconSvg,
-    label: "Copy",
     testId: "task-notes-copy",
-    tooltip: "Copy notes",
-    labelTestId: "task-notes-copy-label"
+    tooltip: "Copy notes"
   });
   const editBtn = buildTaskNotesActionButton({
     ariaLabel: "Edit notes",
-    className: "inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-700 bg-slate-900/70 px-2 py-1 text-[11px] font-semibold text-slate-300 hover:border-sky-400 hover:text-sky-200",
+    className: "inline-flex shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-900/70 p-2 text-slate-300 hover:border-sky-400 hover:text-sky-200",
     iconSvg: editIconSvg,
-    label: "Edit",
     testId: "task-notes-edit",
-    tooltip: "Edit notes",
-    labelTestId: "task-notes-edit-label"
+    tooltip: "Edit notes"
   });
   const clearBtn = buildTaskNotesActionButton({
     ariaLabel: "Delete notes",
-    className: "inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-700 bg-slate-900/70 px-2 py-1 text-[11px] font-semibold text-slate-300 hover:border-orange-400 hover:text-orange-300",
+    className: "inline-flex shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-900/70 p-2 text-slate-300 hover:border-orange-400 hover:text-orange-300",
     iconSvg: removeIconSvg,
-    label: "Delete",
     testId: "task-notes-clear",
-    tooltip: "Delete notes",
-    labelTestId: "task-notes-clear-label"
+    tooltip: "Delete notes"
   });
   return { copyBtn, editBtn, clearBtn };
 }

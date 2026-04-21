@@ -801,6 +801,9 @@ describe("task card", () => {
     assert.strictEqual(copyBtn.attributes["aria-label"], "Copy notes");
     assert.strictEqual(editBtn.attributes["aria-label"], "Edit notes");
     assert.strictEqual(clearBtn.attributes["aria-label"], "Delete notes");
+    assert.strictEqual(copyBtn.attributes["data-skedpal-tooltip"], "Copy notes");
+    assert.strictEqual(editBtn.attributes["data-skedpal-tooltip"], "Edit notes");
+    assert.strictEqual(clearBtn.attributes["data-skedpal-tooltip"], "Delete notes");
   });
 
   it("deletes notes from the inline details action", async () => {

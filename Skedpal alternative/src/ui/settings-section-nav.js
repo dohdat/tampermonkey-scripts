@@ -1,7 +1,6 @@
 import {
   SETTINGS_SECTION_BACKUP,
   SETTINGS_SECTION_CALENDAR,
-  SETTINGS_SECTION_CONTENT_ALIGN_MIN_WIDTH,
   SETTINGS_SECTION_COLORS,
   SETTINGS_SECTION_GENERAL,
   SETTINGS_SECTION_RESCHEDULE,
@@ -32,24 +31,6 @@ function getActiveSettingsSection() {
     : SETTINGS_SECTION_GENERAL;
 }
 
-function shouldAlignSettingsContent() {
-  return Number(globalThis.window?.innerWidth) >= SETTINGS_SECTION_CONTENT_ALIGN_MIN_WIDTH;
-}
-
-function syncSettingsSectionContentAlignment(settingsView = domRefs.settingsView) {
-  const compactCard = settingsView?.querySelector?.("[data-test-skedpal='settings-compact-card']");
-  if (!compactCard?.style) {return;}
-  compactCard.style.marginTop = "";
-  if (!shouldAlignSettingsContent()) {return;}
-  const layout = settingsView.querySelector?.("[data-test-skedpal='settings-section-layout']");
-  const activeButton = settingsView.querySelector?.("[data-settings-section][aria-pressed='true']");
-  const layoutRect = layout?.getBoundingClientRect?.();
-  const activeRect = activeButton?.getBoundingClientRect?.();
-  if (!layoutRect || !activeRect) {return;}
-  const offset = Math.max(0, Math.round(activeRect.top - layoutRect.top));
-  compactCard.style.marginTop = `${offset}px`;
-}
-
 export function setActiveSettingsSection(sectionId) {
   const normalizedSection = normalizeSettingsSectionId(sectionId);
   const nextSection = getValidSettingsSectionIds().includes(normalizedSection)
@@ -78,7 +59,6 @@ export function syncSettingsSectionNav(settingsView = domRefs.settingsView) {
     const isActive = panel.dataset.settingsPanel === activeSection;
     panel.classList.toggle("hidden", !isActive);
   });
-  syncSettingsSectionContentAlignment(settingsView);
 }
 
 export function initSettingsSectionNav() {
@@ -93,15 +73,9 @@ export function initSettingsSectionNav() {
     syncSettingsSectionNav(settingsView);
   }
 
-  function handleSettingsSectionResize() {
-    syncSettingsSectionNav(settingsView);
-  }
-
   syncSettingsSectionNav(settingsView);
   settingsView.addEventListener("click", handleSettingsSectionClick);
-  globalThis.window?.addEventListener?.("resize", handleSettingsSectionResize);
   return () => {
     settingsView.removeEventListener("click", handleSettingsSectionClick);
-    globalThis.window?.removeEventListener?.("resize", handleSettingsSectionResize);
   };
 }

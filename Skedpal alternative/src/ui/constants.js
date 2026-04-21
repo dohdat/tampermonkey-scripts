@@ -72,7 +72,6 @@ export const SETTINGS_SECTION_CALENDAR = "calendar";
 export const SETTINGS_SECTION_BACKUP = "backup";
 export const SETTINGS_SECTION_RESCHEDULE = "reschedule";
 export const SETTINGS_SECTION_GENERAL = "general";
-export const SETTINGS_SECTION_CONTENT_ALIGN_MIN_WIDTH = 1024;
 export const REPORT_TIMEMAP_SEARCH_IGNORED_WORDS = Object.freeze([
   "a",
   "an",

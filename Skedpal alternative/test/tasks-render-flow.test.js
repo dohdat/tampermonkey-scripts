@@ -1,0 +1,288 @@
+import assert from "assert";
+import { beforeEach, describe, it } from "mocha";
+
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = String(tagName || "div").toUpperCase();
+    this.children = [];
+    this.parentElement = null;
+    this.ownerDocument = null;
+    this.dataset = {};
+    this.attributes = {};
+    this.style = {};
+    this.textContent = "";
+    this._className = "";
+    this._classSet = new Set();
+    this._innerHTML = "";
+    this.offsetWidth = 100;
+    Object.defineProperty(this, "className", {
+      enumerable: true,
+      get: () => this._className,
+      set: (value) => {
+        this._className = String(value || "");
+        this._classSet = new Set(this._className.split(/\s+/).filter(Boolean));
+      }
+    });
+    Object.defineProperty(this, "innerHTML", {
+      enumerable: true,
+      get: () => this._innerHTML,
+      set: (value) => {
+        this._innerHTML = String(value || "");
+        if (this._innerHTML === "") {
+          this.children = [];
+        }
+      }
+    });
+    this.classList = {
+      add: (...names) => {
+        names.forEach((name) => this._classSet.add(name));
+        this._className = Array.from(this._classSet).join(" ");
+      },
+      remove: (...names) => {
+        names.forEach((name) => this._classSet.delete(name));
+        this._className = Array.from(this._classSet).join(" ");
+      },
+      contains: (name) => this._classSet.has(name),
+      toggle: (name, force) => {
+        const shouldAdd = force === undefined ? !this._classSet.has(name) : Boolean(force);
+        if (shouldAdd) {
+          this._classSet.add(name);
+        } else {
+          this._classSet.delete(name);
+        }
+        this._className = Array.from(this._classSet).join(" ");
+        return shouldAdd;
+      }
+    };
+  }
+
+  appendChild(child) {
+    if (!child) {return child;}
+    if (child.tagName === "FRAGMENT") {
+      (child.children || []).forEach((nested) => this.appendChild(nested));
+      return child;
+    }
+    if (child.parentElement) {
+      child.parentElement.removeChild(child);
+    }
+    child.parentElement = this;
+    child.ownerDocument = this.ownerDocument;
+    this.children.push(child);
+    return child;
+  }
+
+  removeChild(child) {
+    this.children = this.children.filter((node) => node !== child);
+    if (child?.parentElement === this) {
+      child.parentElement = null;
+    }
+    return child;
+  }
+
+  replaceChildren(...children) {
+    this.children = [];
+    children.forEach((child) => this.appendChild(child));
+  }
+
+  setAttribute(name, value) {
+    const normalized = String(value);
+    this.attributes[name] = normalized;
+    if (name.startsWith("data-")) {
+      const key = name
+        .slice(5)
+        .replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+      this.dataset[key] = normalized;
+    }
+  }
+
+  addEventListener() {}
+
+  removeEventListener() {}
+
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+
+  querySelectorAll(selector) {
+    const results = [];
+    const testAttrMatch = selector.match(/^\[data-test-skedpal=['"](.+)['"]\]$/);
+    const visit = (node) => {
+      (node.children || []).forEach((child) => {
+        if (testAttrMatch && child.attributes["data-test-skedpal"] === testAttrMatch[1]) {
+          results.push(child);
+        }
+        visit(child);
+      });
+    };
+    visit(this);
+    return results;
+  }
+
+  getBoundingClientRect() {
+    return {
+      top: 0,
+      left: 0,
+      width: 320,
+      height: 120,
+      right: 320,
+      bottom: 120
+    };
+  }
+}
+
+const elementsById = new Map();
+let documentStub;
+
+function registerElement(id, element) {
+  elementsById.set(id, element);
+  element.ownerDocument = documentStub;
+  return element;
+}
+
+function installDomStubs() {
+  documentStub = {
+    body: new FakeElement("body"),
+    head: new FakeElement("head"),
+    documentElement: new FakeElement("html"),
+    createElement(tagName) {
+      const element = new FakeElement(tagName);
+      element.ownerDocument = documentStub;
+      return element;
+    },
+    createDocumentFragment() {
+      const fragment = new FakeElement("fragment");
+      fragment.ownerDocument = documentStub;
+      return fragment;
+    },
+    querySelector() {
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    getElementById(id) {
+      return elementsById.get(id) || null;
+    },
+    addEventListener() {},
+    removeEventListener() {}
+  };
+  documentStub.body.ownerDocument = documentStub;
+  documentStub.head.ownerDocument = documentStub;
+  documentStub.documentElement.ownerDocument = documentStub;
+  global.document = documentStub;
+  global.window = {
+    addEventListener() {},
+    removeEventListener() {},
+    requestAnimationFrame(callback) {
+      callback();
+      return 1;
+    },
+    cancelAnimationFrame() {},
+    getComputedStyle() {
+      return { rowGap: "8px", gap: "8px" };
+    },
+    innerWidth: 1280
+  };
+  global.requestAnimationFrame = global.window.requestAnimationFrame;
+  global.cancelAnimationFrame = global.window.cancelAnimationFrame;
+}
+
+installDomStubs();
+
+const { domRefs } = await import("../src/ui/constants.js");
+const { state } = await import("../src/ui/state/page-state.js");
+const { renderTasks } = await import("../src/ui/tasks/tasks-render.js");
+
+describe("tasks render flow", () => {
+  let taskList;
+
+  beforeEach(() => {
+    elementsById.clear();
+    installDomStubs();
+    taskList = registerElement("task-list", new FakeElement("div"));
+    domRefs.taskList = taskList;
+    domRefs.tasksView = new FakeElement("section");
+    domRefs.taskFloatingPanels = new FakeElement("div");
+    domRefs.tasksCalendarSplitWrap = new FakeElement("div");
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [],
+      subsections: {}
+    };
+    state.zoomFilter = null;
+    state.collapsedSections = new Set();
+    state.collapsedSubsections = new Set();
+    state.collapsedTasks = new Set();
+    state.expandedTaskDetails = new Set();
+  });
+
+  it("renders the empty state when there are no visible sections", () => {
+    state.zoomFilter = { type: "section", sectionId: "missing" };
+
+    renderTasks([], []);
+
+    assert.ok(taskList.innerHTML.includes("No sections yet"));
+  });
+
+  it("renders section and subsection containers for visible tasks", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "section-1", name: "Work" }],
+      subsections: {
+        "section-1": [{ id: "sub-1", name: "Planning", parentId: "" }]
+      }
+    };
+
+    renderTasks(
+      [
+        {
+          id: "task-1",
+          title: "Draft roadmap",
+          section: "section-1",
+          subsection: "sub-1",
+          order: 1,
+          timeMapIds: [],
+          priority: 3,
+          durationMin: 30,
+          minBlockMin: 30,
+          completed: false
+        }
+      ],
+      []
+    );
+
+    assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='section-title-row']").length, 1);
+    assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='subsection-card']").length, 1);
+    assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='task-add-row']").length, 1);
+  });
+
+  it("renders the task zoom zone when a task filter is active", () => {
+    state.zoomFilter = {
+      type: "task",
+      taskId: "task-1",
+      sectionId: "section-1",
+      subsectionId: "sub-1"
+    };
+
+    renderTasks(
+      [
+        {
+          id: "task-1",
+          title: "Draft roadmap",
+          section: "section-1",
+          subsection: "sub-1",
+          order: 1,
+          timeMapIds: [],
+          priority: 3,
+          durationMin: 30,
+          minBlockMin: 30,
+          completed: false
+        }
+      ],
+      []
+    );
+
+    assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='task-zoom-zone']").length, 1);
+    assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='task-add-row']").length, 1);
+  });
+});

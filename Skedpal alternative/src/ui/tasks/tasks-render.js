@@ -36,8 +36,7 @@ import {
   buildDragHandleButton,
   buildSectionActionButtons
 } from "./tasks-render-helpers.js";
-const { taskList } = domRefs; let taskRenderToken = 0;
-
+const getTaskList = () => domRefs.taskList; let taskRenderToken = 0;
 export function drainTaskDetailCleanupMap(cleanupMap = state.taskDetailCleanup) {
   if (!(cleanupMap instanceof Map) || cleanupMap.size === 0) {return;}
   const cleanupEntries = [...cleanupMap.values()];
@@ -119,13 +118,12 @@ function buildTaskCardContext(baseTasks, timeMapById, computeTotalDuration, getT
   };
 }
 
-function buildShouldCancel(renderToken) {
-  if (!Number.isFinite(renderToken)) {return null;}
-  return () => renderToken !== taskRenderToken;
-}
-
+function buildShouldCancel(renderToken) { return Number.isFinite(renderToken) ? () => renderToken !== taskRenderToken : null; }
 function renderZoomTasks(filteredTasks, context, renderToken, zoomMeta) {
-  taskList.appendChild(buildZoomTaskZone(filteredTasks, context, renderToken, zoomMeta, buildShouldCancel(renderToken)));
+  const taskList = getTaskList(); if (!taskList) {return;}
+  taskList.appendChild(
+    buildZoomTaskZone(filteredTasks, context, renderToken, zoomMeta, buildShouldCancel(renderToken))
+  );
 }
 function buildSectionHeader(section, options, getSectionName) {
   const { isNoSection, isCollapsed } = options;
@@ -530,6 +528,7 @@ function appendSubsections(sectionBody, filteredSubs, section, sectionTasks, con
 }
 
 function renderSectionBatch(batch, context, options) {
+  const taskList = getTaskList(); if (!taskList) {return;}
   const fragment = document.createDocumentFragment();
   batch.forEach((section) => {
     fragment.appendChild(renderSectionCard(section, context, options));
@@ -538,6 +537,7 @@ function renderSectionBatch(batch, context, options) {
 }
 
 function finalizeSectionRender(renderToken) {
+  const taskList = getTaskList(); if (!taskList) {return;}
   if (renderToken !== taskRenderToken) {return;}
   initializeTaskVirtualizers();
   setupTaskSortables();
@@ -545,6 +545,7 @@ function finalizeSectionRender(renderToken) {
 }
 
 function renderEmptyTasksState() {
+  const taskList = getTaskList(); if (!taskList) {return;}
   taskList.innerHTML =
     '<div class="flex items-center justify-center rounded-xl border-dashed border-slate-700 bg-slate-900/60 px-3 py-4 text-sm text-slate-400">No sections yet. Add a section to begin.</div>';
 }
@@ -561,6 +562,7 @@ function renderTaskZoomView(baseTasks, filteredTasks, context, renderToken) {
 }
 
 export function renderTasks(tasks, timeMaps) {
+  const taskList = getTaskList(); if (!taskList) {return;}
   destroyTaskSortables();
   destroySectionSortables();
   destroyTaskVirtualizers();

@@ -1,0 +1,713 @@
+import assert from "assert";
+import { after, before, beforeEach, describe, it } from "mocha";
+
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = String(tagName || "div").toUpperCase();
+    this.children = [];
+    this.parentElement = null;
+    this.ownerDocument = null;
+    this.dataset = {};
+    this.attributes = {};
+    this.style = {};
+    this.textContent = "";
+    this.isContentEditable = false;
+    this.offsetWidth = 100;
+    this._listeners = {};
+    this._className = "";
+    this._classSet = new Set();
+    this._innerHTML = "";
+    Object.defineProperty(this, "className", {
+      enumerable: true,
+      get: () => this._className,
+      set: (value) => {
+        this._className = String(value || "");
+        this._classSet = new Set(this._className.split(/\s+/).filter(Boolean));
+      }
+    });
+    Object.defineProperty(this, "innerHTML", {
+      enumerable: true,
+      get: () => this._innerHTML,
+      set: (value) => {
+        this._innerHTML = String(value || "");
+        if (this._innerHTML === "") {
+          this.children = [];
+        }
+      }
+    });
+    this.classList = {
+      add: (...names) => {
+        names.forEach((name) => this._classSet.add(name));
+        this._syncClassNameFromSet();
+      },
+      remove: (...names) => {
+        names.forEach((name) => this._classSet.delete(name));
+        this._syncClassNameFromSet();
+      },
+      contains: (name) => this._classSet.has(name),
+      toggle: (name, force) => {
+        const shouldAdd = force === undefined ? !this._classSet.has(name) : Boolean(force);
+        if (shouldAdd) {
+          this._classSet.add(name);
+        } else {
+          this._classSet.delete(name);
+        }
+        this._syncClassNameFromSet();
+        return shouldAdd;
+      }
+    };
+  }
+
+  _syncClassNameFromSet() {
+    this._className = Array.from(this._classSet).join(" ");
+  }
+
+  appendChild(child) {
+    if (!child) {return child;}
+    if (child.parentElement) {
+      child.parentElement.removeChild(child);
+    }
+    child.parentElement = this;
+    child.ownerDocument = this.ownerDocument;
+    this.children.push(child);
+    return child;
+  }
+
+  removeChild(child) {
+    this.children = this.children.filter((node) => node !== child);
+    if (child?.parentElement === this) {
+      child.parentElement = null;
+    }
+    return child;
+  }
+
+  replaceChildren(...children) {
+    this.children = [];
+    children.forEach((child) => this.appendChild(child));
+  }
+
+  setAttribute(name, value) {
+    const normalized = String(value);
+    this.attributes[name] = normalized;
+    if (name === "class") {
+      this.className = normalized;
+    }
+    if (name.startsWith("data-")) {
+      const key = name
+        .slice(5)
+        .replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+      this.dataset[key] = normalized;
+    }
+  }
+
+  getAttribute(name) {
+    return this.attributes[name];
+  }
+
+  addEventListener(type, handler) {
+    this._listeners[type] = this._listeners[type] || [];
+    this._listeners[type].push(handler);
+  }
+
+  removeEventListener(type, handler) {
+    this._listeners[type] = (this._listeners[type] || []).filter((fn) => fn !== handler);
+  }
+
+  dispatch(type, extra = {}) {
+    const listeners = this._listeners[type] || [];
+    const event = {
+      currentTarget: this,
+      preventDefault() {},
+      ...extra
+    };
+    listeners.forEach((listener) => listener(event));
+    return event;
+  }
+
+  getBoundingClientRect() {
+    return {
+      top: 0,
+      left: 0,
+      width: 320,
+      height: 120,
+      right: 320,
+      bottom: 120
+    };
+  }
+
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+
+  querySelectorAll(selector) {
+    const matches = [];
+    const visit = (node) => {
+      (node.children || []).forEach((child) => {
+        if (matchesSelector(child, selector)) {
+          matches.push(child);
+        }
+        visit(child);
+      });
+    };
+    visit(this);
+    return matches;
+  }
+
+  get childElementCount() {
+    return this.children.length;
+  }
+}
+
+function matchesSelector(node, selector) {
+  if (!node) {return false;}
+  const testAttrMatch = selector.match(/^\[data-test-skedpal=['"](.+)['"]\]$/);
+  if (testAttrMatch) {
+    return node.attributes["data-test-skedpal"] === testAttrMatch[1];
+  }
+  return false;
+}
+
+function createButton(viewId) {
+  const button = new FakeElement("button");
+  button.dataset.view = viewId;
+  return button;
+}
+
+describe("navigation", () => {
+  const originalWindow = global.window;
+  const originalDocument = global.document;
+  const originalHistory = global.history;
+  const originalRequestAnimationFrame = global.requestAnimationFrame;
+  const originalCancelAnimationFrame = global.cancelAnimationFrame;
+
+  const elementsById = new Map();
+  const historyCalls = [];
+  const scrollCalls = [];
+  let windowStub;
+  let documentStub;
+  let domRefs;
+  let state;
+  let navigation;
+  let buildTaskViewRenderSignature;
+  let taskListElement;
+
+  function registerElement(id, element) {
+    elementsById.set(id, element);
+    element.ownerDocument = documentStub;
+    return element;
+  }
+
+  function resetTaskListElement() {
+    taskListElement.innerHTML = "";
+    taskListElement.textContent = "";
+    taskListElement.dataset = {};
+  }
+
+  function setupNavDom(currentView = "tasks") {
+    const tasksView = new FakeElement("section");
+    tasksView.id = "tasks";
+    const calendarView = new FakeElement("section");
+    calendarView.id = "calendar";
+    calendarView.classList.add("hidden");
+    const reportView = new FakeElement("section");
+    reportView.id = "report";
+    reportView.classList.add("hidden");
+
+    if (currentView === "calendar") {
+      tasksView.classList.add("hidden");
+      calendarView.classList.remove("hidden");
+    } else if (currentView === "report") {
+      tasksView.classList.add("hidden");
+      reportView.classList.remove("hidden");
+    }
+
+    const tasksButton = createButton("tasks");
+    const calendarButton = createButton("calendar");
+    const reportButton = createButton("report");
+
+    const appShell = new FakeElement("div");
+    const tasksCalendarSplitWrap = new FakeElement("div");
+    tasksCalendarSplitWrap.dataset.split = "false";
+    const tasksCalendarToggleBtn = new FakeElement("button");
+    const appHeader = new FakeElement("div");
+    const appMainContent = new FakeElement("div");
+    const calendarViewDayOnly = new FakeElement("div");
+    const floatingActions = new FakeElement("div");
+    const navBreadcrumb = new FakeElement("nav");
+    const sidebarToggleBtn = new FakeElement("button");
+    const appHeaderSidebarToggleSlot = new FakeElement("div");
+    const calendarSidebarToggleSlot = new FakeElement("div");
+    const calendarSplitToggleSlot = new FakeElement("div");
+    const floatingRescheduleBtn = new FakeElement("button");
+    const calendarRescheduleSlot = new FakeElement("div");
+    const taskFloatingPanels = new FakeElement("div");
+
+    appHeaderSidebarToggleSlot.appendChild(sidebarToggleBtn);
+    floatingActions.appendChild(tasksCalendarToggleBtn);
+    floatingActions.appendChild(floatingRescheduleBtn);
+
+    domRefs.views = [tasksView, calendarView, reportView];
+    domRefs.navButtons = [tasksButton, calendarButton, reportButton];
+    domRefs.appShell = appShell;
+    domRefs.tasksCalendarSplitWrap = tasksCalendarSplitWrap;
+    domRefs.tasksCalendarToggleBtn = tasksCalendarToggleBtn;
+    domRefs.appHeader = appHeader;
+    domRefs.appMainContent = appMainContent;
+    domRefs.calendarViewDayOnly = calendarViewDayOnly;
+    domRefs.floatingActions = floatingActions;
+    domRefs.navBreadcrumb = navBreadcrumb;
+    domRefs.sidebarToggleBtn = sidebarToggleBtn;
+    domRefs.appHeaderSidebarToggleSlot = appHeaderSidebarToggleSlot;
+    domRefs.calendarSidebarToggleSlot = calendarSidebarToggleSlot;
+    domRefs.calendarSplitToggleSlot = calendarSplitToggleSlot;
+    domRefs.floatingRescheduleBtn = floatingRescheduleBtn;
+    domRefs.calendarRescheduleSlot = calendarRescheduleSlot;
+    domRefs.taskFloatingPanels = taskFloatingPanels;
+    domRefs.tasksView = tasksView;
+    domRefs.taskList = taskListElement;
+
+    return {
+      tasksView,
+      calendarView,
+      reportView,
+      tasksButton,
+      reportButton,
+      appShell,
+      tasksCalendarSplitWrap,
+      tasksCalendarToggleBtn,
+      calendarViewDayOnly,
+      floatingActions,
+      navBreadcrumb,
+      sidebarToggleBtn,
+      appHeaderSidebarToggleSlot,
+      calendarSidebarToggleSlot,
+      floatingRescheduleBtn,
+      calendarRescheduleSlot
+    };
+  }
+
+  function resetState() {
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [],
+      subsections: {}
+    };
+    state.pendingSettingsSave = null;
+    state.tasksTimeMapsCache = [];
+    state.tasksCache = [];
+    state.zoomFilter = null;
+    state.collapsedTasks = new Set();
+    state.navStack = [];
+    state.navIndex = -1;
+    state.tasksCalendarSplit = false;
+    state.tasksViewNeedsRender = false;
+    state.tasksViewRenderSignature = "";
+    state.tasksViewPendingSignature = "";
+    state.calendarAnchorDate = new Date("2026-04-20T12:00:00.000Z");
+  }
+
+  before(async () => {
+    documentStub = {
+      body: new FakeElement("body"),
+      head: new FakeElement("head"),
+      documentElement: new FakeElement("html"),
+      createElement(tagName) {
+        const element = new FakeElement(tagName);
+        element.ownerDocument = documentStub;
+        return element;
+      },
+      createDocumentFragment() {
+        const fragment = new FakeElement("fragment");
+        fragment.ownerDocument = documentStub;
+        return fragment;
+      },
+      getElementById(id) {
+        return elementsById.get(id) || null;
+      },
+      querySelector() {
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      addEventListener() {},
+      removeEventListener() {}
+    };
+    documentStub.body.ownerDocument = documentStub;
+    documentStub.head.ownerDocument = documentStub;
+    documentStub.documentElement.ownerDocument = documentStub;
+    taskListElement = registerElement("task-list", new FakeElement("div"));
+
+    windowStub = {
+      location: { href: "https://example.test/?view=tasks" },
+      addEventListener() {},
+      removeEventListener() {},
+      requestAnimationFrame(callback) {
+        callback();
+        return 1;
+      },
+      cancelAnimationFrame() {},
+      scrollTo(args) {
+        scrollCalls.push(args);
+      },
+      innerWidth: 1280,
+      innerHeight: 800,
+      getComputedStyle() {
+        return { rowGap: "8px", gap: "8px" };
+      }
+    };
+
+    global.document = documentStub;
+    global.window = windowStub;
+    global.history = {
+      replaceState(_state, _title, url) {
+        historyCalls.push({ method: "replaceState", url: String(url) });
+        windowStub.location.href = String(url);
+      },
+      pushState(_state, _title, url) {
+        historyCalls.push({ method: "pushState", url: String(url) });
+        windowStub.location.href = String(url);
+      }
+    };
+    global.requestAnimationFrame = windowStub.requestAnimationFrame;
+    global.cancelAnimationFrame = windowStub.cancelAnimationFrame;
+
+    ({ domRefs } = await import("../src/ui/constants.js"));
+    ({ state } = await import("../src/ui/state/page-state.js"));
+    navigation = await import("../src/ui/navigation.js");
+    ({ buildTaskViewRenderSignature } = await import("../src/ui/tasks/task-view-signature.js"));
+  });
+
+  after(() => {
+    global.window = originalWindow;
+    global.document = originalDocument;
+    global.history = originalHistory;
+    global.requestAnimationFrame = originalRequestAnimationFrame;
+    global.cancelAnimationFrame = originalCancelAnimationFrame;
+  });
+
+  beforeEach(() => {
+    historyCalls.length = 0;
+    scrollCalls.length = 0;
+    windowStub.location.href = "https://example.test/?view=tasks";
+    resetTaskListElement();
+    resetState();
+    setupNavDom("tasks");
+  });
+
+  it("pushes navigation snapshots and truncates forward history", () => {
+    state.navStack = [null, { type: "section", sectionId: "stale" }];
+    state.navIndex = 0;
+
+    navigation.pushNavigation({ type: "section", sectionId: "section-1" });
+
+    assert.deepStrictEqual(state.navStack, [null, { type: "section", sectionId: "section-1" }]);
+    assert.strictEqual(state.navIndex, 1);
+  });
+
+  it("switches from calendar to tasks and resets scroll", () => {
+    const refs = setupNavDom("calendar");
+
+    navigation.switchView("tasks");
+
+    assert.strictEqual(refs.tasksView.classList.contains("hidden"), false);
+    assert.strictEqual(refs.calendarView.classList.contains("hidden"), true);
+    assert.strictEqual(refs.appShell.dataset.activeView, "tasks");
+    assert.strictEqual(refs.tasksButton.classList.contains("is-active"), true);
+    assert.strictEqual(refs.tasksButton.getAttribute("aria-current"), "page");
+    assert.strictEqual(refs.tasksCalendarSplitWrap.dataset.split, "false");
+    assert.strictEqual(refs.tasksCalendarToggleBtn.classList.contains("hidden"), false);
+    assert.strictEqual(refs.calendarViewDayOnly.classList.contains("hidden"), true);
+    assert.deepStrictEqual(scrollCalls, [{ top: 0, left: 0, behavior: "auto" }]);
+    assert.strictEqual(windowStub.location.href, "https://example.test/?view=tasks");
+  });
+
+  it("switches to report and replays tasks view entry rendering when needed", () => {
+    const refs = setupNavDom("report");
+    refs.tasksView.classList.remove("hidden");
+    domRefs.views = [refs.reportView, refs.calendarView, refs.tasksView];
+    state.tasksViewNeedsRender = true;
+    state.zoomFilter = { type: "section", sectionId: "section-1" };
+
+    navigation.switchView("tasks");
+
+    assert.strictEqual(refs.tasksView.classList.contains("hidden"), false);
+    assert.strictEqual(refs.reportView.classList.contains("hidden"), true);
+    assert.strictEqual(refs.tasksView.style.animation, "");
+    assert.strictEqual(state.zoomFilter?.type, "section");
+    assert.strictEqual(state.tasksViewNeedsRender, false);
+    assert.notStrictEqual(taskListElement.innerHTML, "");
+    assert.ok(refs.navBreadcrumb.childElementCount > 0);
+  });
+
+  it("builds zoom labels for sections, subsections, tasks, and missing lookups", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "section-1", name: "Work" }],
+      subsections: {
+        "section-1": [{ id: "sub-1", name: "Planning", parentId: "" }]
+      }
+    };
+    state.tasksCache = [{ id: "task-1", title: "Draft plan" }];
+
+    state.zoomFilter = { type: "section", sectionId: "section-1" };
+    assert.strictEqual(navigation.getZoomLabel(), 'section "Work"');
+
+    state.zoomFilter = { type: "subsection", sectionId: "section-1", subsectionId: "sub-1" };
+    assert.strictEqual(navigation.getZoomLabel(), 'subsection "Planning"');
+
+    state.zoomFilter = { type: "task", taskId: "task-1" };
+    assert.strictEqual(navigation.getZoomLabel(), 'task "Draft plan"');
+
+    state.zoomFilter = { type: "task", taskId: "missing" };
+    assert.strictEqual(navigation.getZoomLabel(), "task");
+  });
+
+  it("navigates to a zoom filter from another view and updates the URL", () => {
+    const refs = setupNavDom("report");
+
+    navigation.navigateToZoomFilter({ type: "section", sectionId: "section-1" });
+
+    assert.strictEqual(refs.tasksView.classList.contains("hidden"), false);
+    assert.strictEqual(refs.reportView.classList.contains("hidden"), true);
+    assert.deepStrictEqual(state.zoomFilter, { type: "section", sectionId: "section-1" });
+    assert.deepStrictEqual(state.navStack, [{ type: "section", sectionId: "section-1" }]);
+    assert.strictEqual(state.navIndex, 0);
+    assert.strictEqual(
+      windowStub.location.href,
+      "https://example.test/?view=tasks&zoom=section%3Asection-1"
+    );
+    assert.deepStrictEqual(
+      historyCalls.map((entry) => entry.method),
+      ["pushState", "replaceState"]
+    );
+  });
+
+  it("falls back to tasks and skips rerendering when the task view signature is unchanged", () => {
+    const refs = setupNavDom("report");
+    domRefs.views = [refs.reportView, refs.calendarView, refs.tasksView];
+    taskListElement.appendChild(new FakeElement("div"));
+    state.tasksViewNeedsRender = true;
+    state.tasksViewRenderSignature = buildTaskViewRenderSignature([], []);
+    windowStub.location.href = "https://example.test/?view=report";
+
+    navigation.switchView("missing-view", { updateUrl: false });
+
+    assert.strictEqual(refs.tasksView.classList.contains("hidden"), false);
+    assert.strictEqual(refs.reportView.classList.contains("hidden"), true);
+    assert.strictEqual(state.tasksViewNeedsRender, false);
+    assert.strictEqual(state.tasksViewPendingSignature, state.tasksViewRenderSignature);
+    assert.strictEqual(windowStub.location.href, "https://example.test/?view=report");
+  });
+
+  it("clears the active zoom filter when leaving tasks for another view", () => {
+    const refs = setupNavDom("tasks");
+    state.zoomFilter = { type: "section", sectionId: "section-1" };
+    windowStub.location.href = "https://example.test/?view=tasks&zoom=section%3Asection-1";
+
+    navigation.switchView("report");
+
+    assert.strictEqual(refs.reportView.classList.contains("hidden"), false);
+    assert.strictEqual(state.zoomFilter, null);
+    assert.strictEqual(windowStub.location.href, "https://example.test/?view=report");
+  });
+
+  it("clears, applies, and traverses navigation entries", () => {
+    state.navStack = [null, { type: "section", sectionId: "section-1" }];
+    state.navIndex = 1;
+    state.zoomFilter = { type: "section", sectionId: "section-1" };
+
+    assert.strictEqual(navigation.goBackInNavigation(), true);
+    assert.strictEqual(state.zoomFilter, null);
+    assert.strictEqual(navigation.goBackInNavigation(), false);
+
+    assert.strictEqual(navigation.goForwardInNavigation(), true);
+    assert.deepStrictEqual(state.zoomFilter, { type: "section", sectionId: "section-1" });
+    assert.strictEqual(navigation.goForwardInNavigation(), false);
+
+    navigation.applyNavEntry(null);
+    assert.strictEqual(state.zoomFilter, null);
+    navigation.applyNavEntry({ type: "section", sectionId: "section-2" });
+    assert.deepStrictEqual(state.zoomFilter, { type: "section", sectionId: "section-2" });
+  });
+
+  it("zooms out one level from task to subsection to section to home", () => {
+    state.zoomFilter = {
+      type: "task",
+      taskId: "task-1",
+      sectionId: "section-1",
+      subsectionId: "sub-1"
+    };
+
+    navigation.zoomOutOneLevel();
+    assert.deepStrictEqual(state.zoomFilter, {
+      type: "subsection",
+      sectionId: "section-1",
+      subsectionId: "sub-1"
+    });
+
+    navigation.zoomOutOneLevel();
+    assert.deepStrictEqual(state.zoomFilter, {
+      type: "section",
+      sectionId: "section-1"
+    });
+
+    navigation.zoomOutOneLevel();
+    assert.strictEqual(state.zoomFilter, null);
+  });
+
+  it("renders breadcrumb crumbs and handles click navigation", () => {
+    const refs = setupNavDom("tasks");
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "section-1", name: "Work" }],
+      subsections: {
+        "section-1": [{ id: "sub-1", name: "Planning", parentId: "" }]
+      }
+    };
+    state.tasksCache = [{ id: "task-1", title: "Draft plan" }];
+    state.zoomFilter = {
+      type: "task",
+      taskId: "task-1",
+      sectionId: "section-1",
+      subsectionId: "sub-1"
+    };
+
+    navigation.renderBreadcrumb();
+
+    const buttons = refs.navBreadcrumb.querySelectorAll("[data-test-skedpal='breadcrumb-link']");
+    assert.strictEqual(buttons.length, 4);
+    assert.strictEqual(buttons[0].dataset.crumbIndex, "0");
+    buttons[1].dispatch("click");
+    assert.deepStrictEqual(state.zoomFilter, { type: "section", sectionId: "section-1" });
+
+    buttons[0].dispatch("click");
+    assert.strictEqual(state.zoomFilter, null);
+  });
+
+  it("applies navigation state from the URL and can initialize the starting view", () => {
+    const refs = setupNavDom("report");
+    windowStub.location.href = "https://example.test/?view=tasks&zoom=subsection%3Asection-1%3Asub-1";
+
+    navigation.applyNavigationFromUrl();
+
+    assert.strictEqual(refs.tasksView.classList.contains("hidden"), false);
+    assert.deepStrictEqual(state.zoomFilter, {
+      type: "subsection",
+      sectionId: "section-1",
+      subsectionId: "sub-1"
+    });
+
+    windowStub.location.href = "https://example.test/?view=report";
+    navigation.initViewFromUrl(() => "report");
+    assert.strictEqual(refs.reportView.classList.contains("hidden"), false);
+    assert.strictEqual(refs.tasksView.classList.contains("hidden"), true);
+  });
+
+  it("clears URL-derived zoom state when no zoom is present or the URL targets another view", () => {
+    setupNavDom("tasks");
+    state.zoomFilter = { type: "section", sectionId: "section-1" };
+
+    windowStub.location.href = "https://example.test/?view=tasks";
+    navigation.applyNavigationFromUrl();
+    assert.strictEqual(state.zoomFilter, null);
+
+    state.zoomFilter = { type: "section", sectionId: "section-1" };
+    windowStub.location.href = "https://example.test/?view=report";
+    navigation.applyNavigationFromUrl();
+    assert.strictEqual(state.zoomFilter, null);
+  });
+
+  it("handles browser shortcut and mouse navigation buttons", () => {
+    state.navStack = [null, { type: "section", sectionId: "section-1" }];
+    state.navIndex = 1;
+    state.zoomFilter = { type: "section", sectionId: "section-1" };
+
+    const backShortcut = {
+      key: "BrowserBack",
+      target: new FakeElement("div"),
+      prevented: false,
+      preventDefault() {
+        this.prevented = true;
+      }
+    };
+    navigation.handleNavigationShortcuts(backShortcut);
+    assert.strictEqual(backShortcut.prevented, true);
+    assert.strictEqual(state.zoomFilter, null);
+
+    const forwardMouse = {
+      button: 4,
+      target: new FakeElement("div"),
+      prevented: false,
+      preventDefault() {
+        this.prevented = true;
+      }
+    };
+    navigation.handleNavigationMouseButtons(forwardMouse);
+    assert.strictEqual(forwardMouse.prevented, true);
+    assert.deepStrictEqual(state.zoomFilter, { type: "section", sectionId: "section-1" });
+
+    const typingShortcut = {
+      key: "BrowserBack",
+      target: new FakeElement("input"),
+      prevented: false,
+      preventDefault() {
+        this.prevented = true;
+      }
+    };
+    navigation.handleNavigationShortcuts(typingShortcut);
+    assert.strictEqual(typingShortcut.prevented, false);
+  });
+
+  it("handles forward keyboard navigation and back mouse navigation", () => {
+    state.navStack = [null, { type: "section", sectionId: "section-1" }];
+    state.navIndex = 0;
+    state.zoomFilter = null;
+
+    const forwardShortcut = {
+      key: "BrowserForward",
+      target: new FakeElement("div"),
+      prevented: false,
+      preventDefault() {
+        this.prevented = true;
+      }
+    };
+    navigation.handleNavigationShortcuts(forwardShortcut);
+    assert.strictEqual(forwardShortcut.prevented, true);
+    assert.deepStrictEqual(state.zoomFilter, { type: "section", sectionId: "section-1" });
+
+    state.navIndex = 1;
+    const backMouse = {
+      button: 3,
+      target: new FakeElement("div"),
+      prevented: false,
+      preventDefault() {
+        this.prevented = true;
+      }
+    };
+    navigation.handleNavigationMouseButtons(backMouse);
+    assert.strictEqual(backMouse.prevented, true);
+    assert.strictEqual(state.zoomFilter, null);
+  });
+
+  it("zooms out from task filters without a subsection and clears orphaned task zooms", () => {
+    state.zoomFilter = {
+      type: "task",
+      taskId: "task-1",
+      sectionId: "section-1"
+    };
+
+    navigation.zoomOutOneLevel();
+    assert.deepStrictEqual(state.zoomFilter, {
+      type: "section",
+      sectionId: "section-1"
+    });
+
+    state.zoomFilter = {
+      type: "task",
+      taskId: "task-2"
+    };
+    navigation.zoomOutOneLevel();
+    assert.strictEqual(state.zoomFilter, null);
+  });
+});

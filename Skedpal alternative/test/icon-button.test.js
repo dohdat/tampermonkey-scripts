@@ -59,4 +59,27 @@ describe("icon button helper", () => {
     assert.strictEqual(button.children[1].textContent, "Delete task");
     assert.strictEqual(button.children[1].attributes["data-test-skedpal"], "task-delete-btn-label");
   });
+
+  it("omits optional attributes when label and test ids are absent", async () => {
+    global.document = {
+      createElement: (tagName) => new FakeElement(tagName)
+    };
+
+    const { buildIconButton } = await import("../src/ui/icon-button.js");
+    const button = buildIconButton({
+      iconSvg: "",
+      dataset: { ignored: undefined, kept: 42 },
+      type: "submit"
+    });
+
+    assert.strictEqual(button.type, "submit");
+    assert.strictEqual(button.attributes["data-skedpal-tooltip"], undefined);
+    assert.strictEqual(button.attributes["aria-label"], "");
+    assert.strictEqual(button.attributes["data-test-skedpal"], undefined);
+    assert.strictEqual(button.dataset.ignored, undefined);
+    assert.strictEqual(button.dataset.kept, "42");
+    assert.strictEqual(button.children[0].attributes["data-test-skedpal"], undefined);
+    assert.strictEqual(button.children[1].attributes["data-test-skedpal"], undefined);
+    assert.strictEqual(button.children[1].textContent, "");
+  });
 });

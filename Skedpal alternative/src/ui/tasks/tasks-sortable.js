@@ -21,7 +21,7 @@ import { saveTask } from "../../data/db.js";
 import { computeTaskReorderUpdates, computeTaskReorderUpdatesForMultiple } from "./tasks.js";
 import { scheduleTaskVirtualizationUpdate } from "./task-virtualization.js";
 import { syncTaskSelectionToDom } from "./task-selection-utils.js";
-const { taskList } = domRefs;
+const getTaskList = () => domRefs.taskList;
 let multiDragMounted = false;
 export function toggleZoneHighlight(zone, shouldHighlight) {
   if (!zone) {return;}
@@ -308,6 +308,8 @@ export async function handleTaskSortEnd(evt) {
 }
 
 export function setupTaskSortables() {
+  const taskList = getTaskList();
+  if (!taskList) {return;}
   destroyTaskSortables();
   ensureSortableStyles();
   if (!multiDragMounted) {

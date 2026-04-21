@@ -9,11 +9,26 @@ const CODEX_REASONING_EFFORT = "high";
 const CODEX_MCP_OVERRIDES = [
   'mcp_servers.chrome-devtools.enabled=false',
 ];
+const DEFAULT_WINDOW_TITLE = "codex-review";
 const LAST_PROMPT_FILE_PATH = path.join(__dirname, "codex-review-last-prompt.txt");
 const SESSION_MODE_FLAG = "--run-session";
+const WINDOWS_TERMINAL_WINDOW_TARGET = "0";
 
 function escapePowerShellSingleQuoted(value) {
   return String(value).replace(/'/g, "''");
+}
+
+function encodePowerShellCommand(command) {
+  return Buffer.from(String(command || ""), "utf16le").toString("base64");
+}
+
+function sanitizeWindowTitle(value) {
+  const normalized = String(value || "")
+    .replace(/[\u0000-\u001f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return normalized ? normalized.slice(0, 120) : DEFAULT_WINDOW_TITLE;
 }
 
 function parseProtocolUrl(protocolUrl) {
@@ -39,6 +54,7 @@ function parseProtocolUrl(protocolUrl) {
 
   return {
     cwd: path.resolve(cwd),
+    title: sanitizeWindowTitle(parsedUrl.searchParams.get("title")),
   };
 }
 
@@ -107,15 +123,19 @@ function buildCodexBaseArgs(cwd) {
   );
 }
 
-function buildSessionCommand(cwd, promptFilePath) {
+function buildSessionCommand(cwd, promptFilePath, windowTitle = DEFAULT_WINDOW_TITLE) {
   const escapedCwd = escapePowerShellSingleQuoted(cwd);
   const escapedLauncherPath = escapePowerShellSingleQuoted(__filename);
   const escapedNodePath = escapePowerShellSingleQuoted(process.execPath);
   const escapedLastPromptFilePath = escapePowerShellSingleQuoted(
     promptFilePath || LAST_PROMPT_FILE_PATH,
   );
+  const escapedWindowTitle = escapePowerShellSingleQuoted(
+    sanitizeWindowTitle(windowTitle),
+  );
 
   return [
+    "$Host.UI.RawUI.WindowTitle = '" + escapedWindowTitle + "';",
     "$prompt = Get-Clipboard -Raw;",
     "Set-Content -LiteralPath '" + escapedLastPromptFilePath + "' -Value $prompt -Encoding UTF8;",
     "Set-Location -LiteralPath '" + escapedCwd + "';",
@@ -133,31 +153,41 @@ function buildSessionCommand(cwd, promptFilePath) {
   ].join(" ");
 }
 
-function buildLauncherArgs(cwd, promptFilePath) {
+function buildLauncherArgs(cwd, promptFilePath, windowTitle = DEFAULT_WINDOW_TITLE) {
+  const sessionCommand = buildSessionCommand(cwd, promptFilePath, windowTitle);
   return [
     "-NoExit",
     "-ExecutionPolicy",
     "Bypass",
-    "-Command",
-    buildSessionCommand(cwd, promptFilePath),
+    "-EncodedCommand",
+    encodePowerShellCommand(sessionCommand),
   ];
 }
 
-function buildWindowsStartArgs(cwd, promptFilePath) {
-  const launcherArgs = buildLauncherArgs(cwd, promptFilePath);
+function buildWindowsTerminalArgs(cwd, promptFilePath, windowTitle = DEFAULT_WINDOW_TITLE) {
+  const launcherArgs = buildLauncherArgs(cwd, promptFilePath, windowTitle);
 
   return [
-    "/c",
-    "start",
-    "",
+    "-w",
+    WINDOWS_TERMINAL_WINDOW_TARGET,
+    "new-tab",
+    "--title",
+    sanitizeWindowTitle(windowTitle),
+    "--suppressApplicationTitle",
+    "--startingDirectory",
+    cwd,
     "powershell.exe",
     ...launcherArgs,
   ];
 }
 
-function launchCodexSession(cwd, spawnFn = spawn) {
-  const args = buildWindowsStartArgs(cwd, LAST_PROMPT_FILE_PATH);
-  const child = spawnFn("cmd.exe", args, {
+function launchCodexSession(
+  cwd,
+  windowTitle = DEFAULT_WINDOW_TITLE,
+  spawnFn = spawn,
+) {
+  const args = buildWindowsTerminalArgs(cwd, LAST_PROMPT_FILE_PATH, windowTitle);
+  const child = spawnFn("wt.exe", args, {
     cwd,
     detached: true,
     stdio: "ignore",
@@ -169,7 +199,7 @@ function launchCodexSession(cwd, spawnFn = spawn) {
   }
 
   return {
-    command: "cmd.exe",
+    command: "wt.exe",
     args,
     codexCommandPath: null,
     codexScriptPath: null,
@@ -197,8 +227,8 @@ function runCodexSession(cwd, promptFilePath, spawnFn = spawn) {
 }
 
 function launchFromProtocol(protocolUrl, spawnFn = spawn) {
-  const { cwd } = parseProtocolUrl(protocolUrl);
-  return launchCodexSession(cwd, spawnFn);
+  const { cwd, title } = parseProtocolUrl(protocolUrl);
+  return launchCodexSession(cwd, title, spawnFn);
 }
 
 if (require.main === module) {
@@ -216,8 +246,10 @@ if (require.main === module) {
 
 module.exports = {
   CODEX_APPROVAL_POLICY,
+  DEFAULT_WINDOW_TITLE,
   LAST_PROMPT_FILE_PATH,
   SESSION_MODE_FLAG,
+  WINDOWS_TERMINAL_WINDOW_TARGET,
   CODEX_MCP_OVERRIDES,
   CODEX_REASONING_EFFORT,
   CODEX_SANDBOX_MODE,
@@ -226,11 +258,13 @@ module.exports = {
   buildSessionCommand,
   findCodexInvocation,
   buildLauncherArgs,
-  buildWindowsStartArgs,
+  buildWindowsTerminalArgs,
+  encodePowerShellCommand,
   escapePowerShellSingleQuoted,
   findCodexCommand,
   launchCodexSession,
   launchFromProtocol,
   parseProtocolUrl,
   runCodexSession,
+  sanitizeWindowTitle,
 };

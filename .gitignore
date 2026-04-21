@@ -13,3 +13,4 @@ Skedpal alternative/vendor/*
 !Skedpal alternative/vendor/tiny-editor/
 Skedpal alternative/vendor/tiny-editor/*
 !Skedpal alternative/vendor/tiny-editor/bundle.js
+tools/codex-review/codex-review-last-prompt.txt

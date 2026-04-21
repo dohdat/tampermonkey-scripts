@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + copy branch
 // @namespace    http://tampermonkey.net/
-// @version      0.34
+// @version      0.36
 // @description  Automatically add reviewers to GitLab merge requests and copy branch name
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -57,7 +57,9 @@
     var CODEX_LAUNCHER = {
         URL: 'codex-review://open',
         PROJECT_PATH: 'C:\\Users\\datd\\Repos\\app-itsi',
-        CLEANUP_DELAY: 1000
+        CLEANUP_DELAY: 1000,
+        TITLE_PREFIX: 'codex-review',
+        TITLE_MAX_LENGTH: 110
     };
 
     var COLLAPSE_CONFIG = {
@@ -685,10 +687,8 @@
             'Example MR Comment:\n' +
             '> 🛑bug: very simple one-line MR comment\n\n' +
             'Rules:\n' +
-            '- Every finding must include an explicit severity line exactly like `Severity: P1`.\n' +
             '- Every finding must include an explicit lines line exactly like `Lines: 123-128`.\n' +
             '- Every finding must include an exact clickable file link with a concrete line number.\n' +
-            '- Do not use vague references such as "this file", "here", "around this code", or severity labels like High/Medium/Low.\n' +
             '- If multiple files are involved, still choose one primary file and exact line for the `File:` and `Lines:` fields, then mention the other files in `Issue:`.\n' +
             '- Reproduction is required only for P0 and P1. Omit it for P2 to P4.\n' +
             '- Example MR Comment is required for every finding.\n' +
@@ -741,17 +741,36 @@
         }, 1200);
     }
 
-    function buildCodexLaunchUrl() {
-        return (
-            CODEX_LAUNCHER.URL +
-            '?cwd=' +
-            encodeURIComponent(CODEX_LAUNCHER.PROJECT_PATH)
-        );
+    function sanitizeCodexTitleSegment(value) {
+        return (value || '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '-');
     }
 
-    function openCodexLauncher() {
+    function buildCodexWindowTitle(branchName) {
+        var cleanBranchName = sanitizeCodexTitleSegment(branchName) || 'review';
+        var title = CODEX_LAUNCHER.TITLE_PREFIX + ' | ' + cleanBranchName;
+
+        if (title.length <= CODEX_LAUNCHER.TITLE_MAX_LENGTH) {
+            return title;
+        }
+
+        return title.slice(0, CODEX_LAUNCHER.TITLE_MAX_LENGTH);
+    }
+
+    function buildCodexLaunchUrl(branchName) {
+        var searchParams = new URLSearchParams({
+            cwd: CODEX_LAUNCHER.PROJECT_PATH,
+            title: buildCodexWindowTitle(branchName)
+        });
+
+        return CODEX_LAUNCHER.URL + '?' + searchParams.toString();
+    }
+
+    function openCodexLauncher(branchName) {
         var launcherLink = document.createElement('a');
-        launcherLink.href = buildCodexLaunchUrl();
+        launcherLink.href = buildCodexLaunchUrl(branchName);
         launcherLink.style.display = 'none';
         launcherLink.dataset.testSkedpal = 'gitlab-codex-launcher-link';
 
@@ -786,7 +805,7 @@
         }
 
         try {
-            openCodexLauncher();
+            openCodexLauncher(branchName);
             log('Requested Codex launch via protocol handler');
         } catch (err) {
             log('Codex protocol launch failed: ' + err, 'warn');

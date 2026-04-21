@@ -3,21 +3,25 @@ const assert = require("node:assert/strict");
 
 const {
   CODEX_APPROVAL_POLICY,
+  DEFAULT_WINDOW_TITLE,
   CODEX_MCP_OVERRIDES,
   CODEX_REASONING_EFFORT,
   CODEX_SANDBOX_MODE,
   CODEX_SERVICE_TIER,
   LAST_PROMPT_FILE_PATH,
   SESSION_MODE_FLAG,
+  WINDOWS_TERMINAL_WINDOW_TARGET,
   buildCodexBaseArgs,
   buildSessionCommand,
   buildLauncherArgs,
-  buildWindowsStartArgs,
+  buildWindowsTerminalArgs,
+  encodePowerShellCommand,
   findCodexCommand,
   findCodexInvocation,
   launchFromProtocol,
   parseProtocolUrl,
   runCodexSession,
+  sanitizeWindowTitle,
 } = require("./codex-review-launcher.js");
 
 test("parseProtocolUrl reads the cwd from the custom protocol URL", () => {
@@ -26,6 +30,16 @@ test("parseProtocolUrl reads the cwd from the custom protocol URL", () => {
   );
 
   assert.equal(parsed.cwd, "C:\\Users\\datd\\Repos\\app-itsi");
+  assert.equal(parsed.title, DEFAULT_WINDOW_TITLE);
+});
+
+test("parseProtocolUrl reads the window title from the protocol URL", () => {
+  const parsed = parseProtocolUrl(
+    "codex-review://open?cwd=C%3A%5CUsers%5Cdatd%5CRepos%5Capp-itsi&title=feature%2FITSI-44173%20review",
+  );
+
+  assert.equal(parsed.cwd, "C:\\Users\\datd\\Repos\\app-itsi");
+  assert.equal(parsed.title, "feature/ITSI-44173 review");
 });
 
 test("parseProtocolUrl rejects missing cwd", () => {
@@ -58,8 +72,10 @@ test("buildSessionCommand launches the local session helper after saving the cli
   const command = buildSessionCommand(
     "C:\\Users\\datd\\Repos\\app-itsi",
     LAST_PROMPT_FILE_PATH,
+    "feature/ITSI-44173 review",
   );
 
+  assert.match(command, /^\$Host\.UI\.RawUI\.WindowTitle = 'feature\/ITSI-44173 review';/u);
   assert.match(command, /Get-Clipboard -Raw/u);
   assert.match(
     command,
@@ -75,29 +91,60 @@ test("buildSessionCommand launches the local session helper after saving the cli
 });
 
 test("buildLauncherArgs opens PowerShell with a non-closing command", () => {
+  const sessionCommand = buildSessionCommand(
+    "C:\\Users\\datd\\Repos\\app-itsi",
+    LAST_PROMPT_FILE_PATH,
+    "feature/ITSI-44173 review",
+  );
   const args = buildLauncherArgs(
     "C:\\Users\\datd\\Repos\\app-itsi",
     LAST_PROMPT_FILE_PATH,
+    "feature/ITSI-44173 review",
   );
 
   assert.equal(args[0], "-NoExit");
   assert.equal(args[1], "-ExecutionPolicy");
   assert.equal(args[2], "Bypass");
-  assert.equal(args[3], "-Command");
-  assert.match(args[4], new RegExp(SESSION_MODE_FLAG.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u"));
+  assert.equal(args[3], "-EncodedCommand");
+  assert.equal(args[4], encodePowerShellCommand(sessionCommand));
 });
 
-test("buildWindowsStartArgs wraps the PowerShell launch in cmd start", () => {
-  const args = buildWindowsStartArgs(
+test("buildWindowsTerminalArgs opens a titled Windows Terminal tab", () => {
+  const args = buildWindowsTerminalArgs(
     "C:\\Users\\datd\\Repos\\app-itsi",
     LAST_PROMPT_FILE_PATH,
+    "feature/ITSI-44173 review",
   );
+  const decodedCommand = Buffer.from(args[13], "base64").toString("utf16le");
 
-  assert.equal(args[0], "/c");
-  assert.equal(args[1], "start");
-  assert.equal(args[2], "");
-  assert.equal(args[3], "powershell.exe");
-  assert.match(args.join(" "), /codex-review-launcher\.js/u);
+  assert.equal(args[0], "-w");
+  assert.equal(args[1], WINDOWS_TERMINAL_WINDOW_TARGET);
+  assert.equal(args[2], "new-tab");
+  assert.equal(args[3], "--title");
+  assert.equal(args[4], "feature/ITSI-44173 review");
+  assert.equal(args[5], "--suppressApplicationTitle");
+  assert.equal(args[6], "--startingDirectory");
+  assert.equal(args[7], "C:\\Users\\datd\\Repos\\app-itsi");
+  assert.equal(args[8], "powershell.exe");
+  assert.equal(args[12], "-EncodedCommand");
+  assert.match(decodedCommand, /codex-review-launcher\.js/u);
+});
+
+test("sanitizeWindowTitle normalizes unsafe title input", () => {
+  assert.equal(
+    sanitizeWindowTitle("  feature/ITSI-44173 \u0000 review  "),
+    "feature/ITSI-44173 review",
+  );
+  assert.equal(sanitizeWindowTitle(""), DEFAULT_WINDOW_TITLE);
+});
+
+test("encodePowerShellCommand produces a PowerShell-safe encoded payload", () => {
+  const command = "$Host.UI.RawUI.WindowTitle = 'feature/ITSI-44173 review';";
+  const encoded = encodePowerShellCommand(command);
+  assert.equal(
+    Buffer.from(encoded, "base64").toString("utf16le"),
+    command,
+  );
 });
 
 test("findCodexCommand returns codex.cmd when it exists on PATH", () => {
@@ -158,17 +205,20 @@ test("launchFromProtocol invokes PowerShell in the target repo", () => {
   let launched = null;
 
   launchFromProtocol(
-    "codex-review://open?cwd=C%3A%5CUsers%5Cdatd%5CRepos%5Capp-itsi",
+    "codex-review://open?cwd=C%3A%5CUsers%5Cdatd%5CRepos%5Capp-itsi&title=feature%2FITSI-44173%20review",
     (command, args, options) => {
       launched = { command, args, options };
       return { unref() {} };
     },
   );
 
-  assert.equal(launched.command, "cmd.exe");
+  assert.equal(launched.command, "wt.exe");
   assert.equal(launched.options.cwd, "C:\\Users\\datd\\Repos\\app-itsi");
   assert.equal(launched.options.detached, true);
   assert.equal(launched.options.windowsHide, false);
-  assert.equal(launched.args[0], "/c");
-  assert.equal(launched.args[1], "start");
+  assert.equal(launched.args[0], "-w");
+  assert.equal(launched.args[1], WINDOWS_TERMINAL_WINDOW_TARGET);
+  assert.equal(launched.args[2], "new-tab");
+  assert.equal(launched.args[4], "feature/ITSI-44173 review");
+  assert.equal(launched.args[5], "--suppressApplicationTitle");
 });

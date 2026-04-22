@@ -78,11 +78,7 @@ function setupResizeListener() {
 - Always include a suggested commit message when making changes.
 - Keep messages short, descriptive, and scoped to the change.
 - Format: `<type>: <what changed>`
+- Keep the final Codex response terse by default: 1-2 short lines, with extra detail only when requested or necessary for a blocker.
 
 Example:
 - `fix(favorites): hide sections with only future-scheduled tasks`
-
-## Final Summary
-- End with a short summary message that can fit in a notification when possible.
-- Keep it descriptive: state the main change, key validation, or the remaining blocker in 1-2 short sentences.
-- Avoid long bullet lists or file-by-file recaps in the closing message unless explicitly requested.

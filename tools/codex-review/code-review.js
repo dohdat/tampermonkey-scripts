@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         GitLab auto reviewers + copy branch
+// @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.37
-// @description  Automatically add reviewers to GitLab merge requests and copy branch name
+// @version      0.38
+// @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
 // @match        https://cd.splunkdev.com/sparta/aie/itsi-ai-assistants/episode-summarization/-/merge_requests/*
@@ -11,7 +11,7 @@
 // @license MIT
 // ==/UserScript==
 
-(function () {
+var GitLabAutoReviewers = (function () {
     'use strict';
 
     var ENABLE_LOGGING = true;
@@ -214,6 +214,15 @@
             '}' +
             '.auto-reviewers-btn[data-variant="copy"]:hover {' +
             '  background: #363342;' +
+            '}' +
+            '.auto-reviewers-btn[data-variant="launch"] {' +
+            '  background: #7c3aed;' +
+            '  border-color: #7c3aed;' +
+            '  color: #ffffff;' +
+            '}' +
+            '.auto-reviewers-btn[data-variant="launch"]:hover {' +
+            '  background: #8b5cf6;' +
+            '  border-color: #8b5cf6;' +
             '}' +
             '.auto-reviewers-reviewers-loading {' +
             '  display: none !important;' +
@@ -801,44 +810,62 @@
         }, CODEX_LAUNCHER.CLEANUP_DELAY);
     }
 
-    async function copyBranchName() {
+    function getReviewContext() {
         var branchLink = findElement(SELECTORS.BRANCH_LINK);
         if (!branchLink) {
             log('Branch link not found', 'error');
             setStatusMessage('Branch link not found.', 'error');
-            return;
+            return null;
         }
 
         var authorLink = document.querySelector('.author-link[data-username]');
-        var author = authorLink ? authorLink.getAttribute('data-username') : 'author';
-        var branchName = branchLink.textContent.trim();
-        var mergeRequestTitle = getMergeRequestTitle();
-        var textToCopy = buildReviewPrompt(branchName, author);
+        return {
+            author: authorLink ? authorLink.getAttribute('data-username') : 'author',
+            branchName: normalizeWhitespace(branchLink.textContent),
+            mergeRequestTitle: getMergeRequestTitle()
+        };
+    }
+
+    async function copyReviewPrompt() {
+        var reviewContext = getReviewContext();
+        if (!reviewContext) {
+            return false;
+        }
+
+        var textToCopy = buildReviewPrompt(reviewContext.branchName, reviewContext.author);
 
         try {
             await navigator.clipboard.writeText(textToCopy);
-            log('Copied full text including branch name');
+            log('Copied review prompt');
         } catch (err) {
             log('Clipboard write failed: ' + err, 'error');
             setStatusMessage('Copy failed. Check clipboard permissions.', 'error');
-            return;
+            return false;
+        }
+
+        setStatusMessage('Copied review prompt for ' + reviewContext.branchName + '.', 'success');
+        showCopyNotification('Copied review prompt: ' + reviewContext.branchName);
+        return true;
+    }
+
+    function openPowerShellFlow() {
+        var reviewContext = getReviewContext();
+        if (!reviewContext) {
+            return false;
         }
 
         try {
-            openCodexLauncher(branchName, mergeRequestTitle);
+            openCodexLauncher(reviewContext.branchName, reviewContext.mergeRequestTitle);
             log('Requested Codex launch via protocol handler');
         } catch (err) {
             log('Codex protocol launch failed: ' + err, 'warn');
-            setStatusMessage(
-                'Copied review prompt for ' + branchName + '. Codex launcher may not be registered.',
-                'success'
-            );
-            showCopyNotification('Copied: ' + branchName);
-            return;
+            setStatusMessage('PowerShell flow launch failed. Codex launcher may not be registered.', 'error');
+            return false;
         }
 
-        setStatusMessage('Copied review prompt and requested Codex for ' + branchName + '.', 'success');
-        showCopyNotification('Copied + launched Codex: ' + branchName);
+        setStatusMessage('Requested PowerShell flow for ' + reviewContext.branchName + '.', 'success');
+        showCopyNotification('Opened PowerShell flow: ' + reviewContext.branchName);
+        return true;
     }
 
     function addCustomButtons() {
@@ -869,36 +896,6 @@
             actions.appendChild(toggleBtn);
         }
 
-        if (!actions.querySelector('[data-auto-reviewers-role="frontend"]')) {
-            var feBtn = createButton({
-                label: 'Add frontend reviewers',
-                busyLabel: 'Adding frontend...',
-                variant: 'frontend',
-                testId: 'gitlab-frontend-reviewers',
-                title: 'Add the usual frontend reviewer group',
-                callback: function () {
-                    return addReviewers(frontendReviewers);
-                }
-            });
-            feBtn.dataset.autoReviewersRole = 'frontend';
-            actions.appendChild(feBtn);
-        }
-
-        if (!actions.querySelector('[data-auto-reviewers-role="backend"]')) {
-            var beBtn = createButton({
-                label: 'Add backend reviewers',
-                busyLabel: 'Adding backend...',
-                variant: 'backend',
-                testId: 'gitlab-backend-reviewers',
-                title: 'Add the usual backend reviewer group',
-                callback: function () {
-                    return addReviewers(backendReviewers);
-                }
-            });
-            beBtn.dataset.autoReviewersRole = 'backend';
-            actions.appendChild(beBtn);
-        }
-
         if (!actions.querySelector('[data-auto-reviewers-role="copy"]')) {
             var copyBtn = createButton({
                 label: 'Copy review prompt',
@@ -906,10 +903,23 @@
                 variant: 'copy',
                 testId: 'gitlab-copy-review-prompt',
                 title: 'Copy the branch review prompt to the clipboard',
-                callback: copyBranchName
+                callback: copyReviewPrompt
             });
             copyBtn.dataset.autoReviewersRole = 'copy';
             actions.appendChild(copyBtn);
+        }
+
+        if (!actions.querySelector('[data-auto-reviewers-role="launch"]')) {
+            var launchBtn = createButton({
+                label: 'Open the PowerShell flow',
+                busyLabel: 'Opening...',
+                variant: 'launch',
+                testId: 'gitlab-open-powershell-flow',
+                title: 'Open the PowerShell review flow for this merge request',
+                callback: openPowerShellFlow
+            });
+            launchBtn.dataset.autoReviewersRole = 'launch';
+            actions.appendChild(launchBtn);
         }
     }
 
@@ -933,9 +943,26 @@
         init();
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', onReady);
-    } else {
-        onReady();
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', onReady);
+        } else {
+            onReady();
+        }
     }
+
+    return {
+        addCustomButtons: addCustomButtons,
+        buildCodexLaunchUrl: buildCodexLaunchUrl,
+        buildCodexWindowTitle: buildCodexWindowTitle,
+        buildReviewPrompt: buildReviewPrompt,
+        copyReviewPrompt: copyReviewPrompt,
+        getReviewContext: getReviewContext,
+        openPowerShellFlow: openPowerShellFlow,
+        sanitizeCodexTitleSegment: sanitizeCodexTitleSegment
+    };
 })();
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = GitLabAutoReviewers;
+}

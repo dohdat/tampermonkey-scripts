@@ -41,10 +41,7 @@ import { isTaskInactive } from "./task-state.js";
 
 export { getUpcomingOccurrences };
 
-
-function normalizeSubtaskScheduleMode(value) {
-  return value === "sequential" || value === "sequential-single" ? value : "parallel";
-}
+function normalizeSubtaskScheduleMode(value) { return value === "sequential" || value === "sequential-single" ? value : "parallel"; }
 
 function buildParentModeMap(tasks) {
   const map = new Map();
@@ -417,14 +414,15 @@ function compareNumeric(aValue, bValue) {
   return 0;
 }
 
-function resolveOrderValue(value) {
-  const numeric = parseOrderValue(value);
-  return Number.isFinite(numeric) ? numeric : Number.MAX_SAFE_INTEGER;
-}
+function resolveOrderValue(value) { const numeric = parseOrderValue(value); return Number.isFinite(numeric) ? numeric : Number.MAX_SAFE_INTEGER; }
 
 function compareCandidateOrder(a, b) {
   const comparisons = [
     () => compareNumeric(Number(Boolean(b.isOverdue)), Number(Boolean(a.isOverdue))),
+    () => compareNumeric(
+      Number(!(a.hasExplicitDeadline || a.isRepeating)),
+      Number(!(b.hasExplicitDeadline || b.isRepeating))
+    ),
     () => compareNumeric(b.priority, a.priority),
     () => compareNumeric(a.deadline, b.deadline),
     () => compareNumeric(a.startFrom, b.startFrom),

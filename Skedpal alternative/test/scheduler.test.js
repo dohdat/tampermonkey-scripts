@@ -1165,6 +1165,55 @@ describe("scheduler", () => {
     assert.ok(result.unscheduled.includes("low"));
   });
 
+  it("prioritizes repeating daily occurrences ahead of floating no-deadline tasks", () => {
+    const now = nextWeekday(new Date(2026, 3, 6), 2);
+    const timeMaps = [
+      { id: "tm-1", rules: [{ day: now.getDay(), startTime: "09:00", endTime: "11:00" }] }
+    ];
+    const tasks = [
+      {
+        id: "standup",
+        title: "Submit standup notes to Slack",
+        durationMin: 15,
+        minBlockMin: 15,
+        timeMapIds: ["tm-1"],
+        priority: 1,
+        repeatAnchor: shiftDate(now, 0, 8, 0),
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 1
+        }
+      },
+      {
+        id: "floating-high",
+        title: "Floating high priority work",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["tm-1"],
+        priority: 5
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    const standup = result.scheduled.find((placement) => placement.taskId === "standup");
+    const floating = result.scheduled.find((placement) => placement.taskId === "floating-high");
+
+    assert.ok(standup);
+    assert.ok(floating);
+    assert.strictEqual(standup.start.getHours(), 9);
+    assert.strictEqual(standup.start.getMinutes(), 0);
+    assert.strictEqual(floating.start.getHours(), 9);
+    assert.strictEqual(floating.start.getMinutes(), 15);
+  });
+
   it("orders overdue tasks before non-overdue tasks", () => {
     const now = new Date(2026, 3, 7, 12, 0, 0, 0);
     const tomorrowDay = (now.getDay() + 1) % 7;

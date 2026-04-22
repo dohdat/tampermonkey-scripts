@@ -981,36 +981,54 @@
                   </select>
                 </label>
               </div>
-              <div class="mt-3 grid gap-3 border-t border-slate-800/70 pt-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="animations-grid">
-                <div data-test-skedpal="animations-title-block">
-                  <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="animations-eyebrow">Feedback</p>
-                  <h3 class="text-sm font-semibold" data-test-skedpal="animations-title">Sound & animations</h3>
+              <div class="mt-3 grid gap-3 border-t border-slate-800/70 pt-3 md:grid-cols-[minmax(0,300px)_1fr] md:items-start" data-test-skedpal="animations-grid">
+                <div class="space-y-3" data-test-skedpal="animations-title-block">
+                  <div data-test-skedpal="animations-title-copy">
+                    <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="animations-eyebrow">Feedback</p>
+                    <h3 class="text-sm font-semibold" data-test-skedpal="animations-title">Sound & animations</h3>
+                  </div>
+                  <div class="settings-switch-list settings-switch-list--stack settings-switch-list--fit" data-test-skedpal="sound-animations-controls">
+                    <label class="settings-switch settings-switch--compact" data-test-skedpal="task-completion-sound-enabled-label">
+                      <span class="settings-switch__text-wrap" data-test-skedpal="task-completion-sound-enabled-copy">
+                        <span class="settings-switch__label" data-test-skedpal="task-completion-sound-enabled-text">Enable sound</span>
+                      </span>
+                      <span class="settings-switch__control" data-test-skedpal="task-completion-sound-enabled-control">
+                        <input
+                          id="task-completion-sound-enabled"
+                          type="checkbox"
+                          class="settings-switch__input"
+                          role="switch"
+                          data-test-skedpal="task-completion-sound-enabled-checkbox"
+                          title="Enable task completion sound"
+                          aria-label="Enable task completion sound"
+                        />
+                        <span class="settings-switch__track" data-test-skedpal="task-completion-sound-enabled-track">
+                          <span class="settings-switch__thumb" data-test-skedpal="task-completion-sound-enabled-thumb"></span>
+                        </span>
+                      </span>
+                    </label>
+                    <label class="settings-switch settings-switch--compact" data-test-skedpal="animations-enabled-label">
+                      <span class="settings-switch__text-wrap" data-test-skedpal="animations-enabled-copy">
+                        <span class="settings-switch__label" data-test-skedpal="animations-enabled-text">Enable animations</span>
+                      </span>
+                      <span class="settings-switch__control" data-test-skedpal="animations-enabled-control">
+                        <input
+                          id="animations-enabled"
+                          type="checkbox"
+                          class="settings-switch__input"
+                          role="switch"
+                          data-test-skedpal="animations-enabled-checkbox"
+                          title="Enable interface animations"
+                          aria-label="Enable interface animations"
+                        />
+                        <span class="settings-switch__track" data-test-skedpal="animations-enabled-track">
+                          <span class="settings-switch__thumb" data-test-skedpal="animations-enabled-thumb"></span>
+                        </span>
+                      </span>
+                    </label>
+                  </div>
                 </div>
-                <p class="text-xs text-slate-400" data-test-skedpal="animations-subtitle">Control task completion sound and interface motion together.</p>
-                <div class="flex flex-wrap items-center gap-x-10 gap-y-3 text-xs text-slate-400" data-test-skedpal="sound-animations-controls">
-                  <label class="flex items-center gap-2 text-xs text-slate-400" data-test-skedpal="task-completion-sound-enabled-label">
-                    <span data-test-skedpal="task-completion-sound-enabled-text">Enable sound</span>
-                    <input
-                      id="task-completion-sound-enabled"
-                      type="checkbox"
-                      class="h-4 w-4 rounded border-slate-700 bg-slate-900 text-lime-400"
-                      data-test-skedpal="task-completion-sound-enabled-checkbox"
-                      title="Enable task completion sound"
-                      aria-label="Enable task completion sound"
-                    />
-                  </label>
-                  <label class="flex items-center gap-2 text-xs text-slate-400" data-test-skedpal="animations-enabled-label">
-                    <span data-test-skedpal="animations-enabled-text">Enable animations</span>
-                    <input
-                      id="animations-enabled"
-                      type="checkbox"
-                      class="h-4 w-4 rounded border-slate-700 bg-slate-900 text-lime-400"
-                      data-test-skedpal="animations-enabled-checkbox"
-                      title="Enable interface animations"
-                      aria-label="Enable interface animations"
-                    />
-                  </label>
-                </div>
+                <p class="max-w-xl text-xs text-slate-400" data-test-skedpal="animations-subtitle">Control task completion sound and interface motion together.</p>
               </div>
             </div>
 
@@ -1411,16 +1429,24 @@
                     />
                     <span class="text-slate-500" data-test-skedpal="horizon-label-suffix">days</span>
                   </label>
-                  <label class="flex items-center gap-2 text-xs text-slate-400" data-test-skedpal="auto-sort-new-tasks-label">
-                    <input
-                      id="auto-sort-new-tasks"
-                      type="checkbox"
-                      class="h-4 w-4 rounded border-slate-700 bg-slate-900 text-lime-400"
-                      data-test-skedpal="auto-sort-new-tasks-checkbox"
-                      title="Automatically sort new tasks"
-                      aria-label="Automatically sort new tasks"
-                    />
-                    <span data-test-skedpal="auto-sort-new-tasks-text">Auto sort</span>
+                  <label class="settings-switch settings-switch--compact" data-test-skedpal="auto-sort-new-tasks-label">
+                    <span class="settings-switch__text-wrap" data-test-skedpal="auto-sort-new-tasks-copy">
+                      <span class="settings-switch__label" data-test-skedpal="auto-sort-new-tasks-text">Auto sort</span>
+                    </span>
+                    <span class="settings-switch__control" data-test-skedpal="auto-sort-new-tasks-control">
+                      <input
+                        id="auto-sort-new-tasks"
+                        type="checkbox"
+                        class="settings-switch__input"
+                        role="switch"
+                        data-test-skedpal="auto-sort-new-tasks-checkbox"
+                        title="Automatically sort new tasks"
+                        aria-label="Automatically sort new tasks"
+                      />
+                      <span class="settings-switch__track" data-test-skedpal="auto-sort-new-tasks-track">
+                        <span class="settings-switch__thumb" data-test-skedpal="auto-sort-new-tasks-thumb"></span>
+                      </span>
+                    </span>
                   </label>
                   <label class="flex items-center gap-2 text-xs text-slate-400" data-test-skedpal="auto-reschedule-label">
                     <span data-test-skedpal="auto-reschedule-text">Auto reschedule every</span>

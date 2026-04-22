@@ -396,6 +396,27 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .field-clear-btn{position:absolute;right:var(--space-0-45);top:50%;transform:translateY(-50%)}
 .field-clear-btn.hidden{display:none!important}
 .field-input:focus{outline:none;border-color:var(--color-lime-400);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb), .35),0 var(--size-10px) var(--size-30px) rgba(var(--color-black-rgb), .25)}
+.settings-switch-list{display:grid;gap:var(--space-0-75);width:100%}
+.settings-switch{position:relative;display:flex;align-items:center;justify-content:space-between;gap:var(--space-1);min-height:var(--space-3);padding:var(--space-0-75) var(--space-0-85);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.82);border-radius:var(--size-14px);background:linear-gradient(180deg,rgba(var(--color-slate-900-rgb),.92),rgba(var(--color-slate-800-rgb),.72));color:var(--color-slate-200);box-shadow:var(--shadow-card);cursor:pointer;transition:border-color var(--motion-base) ease,box-shadow var(--motion-base) ease,background-color var(--motion-base) ease}
+.settings-switch:hover{border-color:rgba(var(--color-lime-400-rgb),.42)}
+.settings-switch:focus-within{border-color:rgba(var(--color-lime-400-rgb),.62);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.24),var(--shadow-card)}
+.settings-switch__text-wrap{display:flex;align-items:center;min-width:0}
+.settings-switch__label{font-size:var(--font-size-xs);color:var(--color-slate-300)}
+.settings-switch__control{position:relative;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:var(--size-38px);height:var(--size-24px)}
+.settings-switch__input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.settings-switch__track{position:relative;display:inline-flex;align-items:center;width:var(--size-38px);height:var(--size-24px);padding:var(--size-2px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.85);border-radius:var(--size-9999px);background:rgba(var(--color-slate-800-rgb),.9);transition:background-color var(--motion-base) ease,border-color var(--motion-base) ease,box-shadow var(--motion-base) ease}
+.settings-switch__thumb{display:block;width:var(--size-18px);height:var(--size-18px);border-radius:var(--size-9999px);background:linear-gradient(180deg,var(--color-slate-100),var(--color-slate-300));box-shadow:0 var(--size-2px) var(--size-8px) rgba(var(--color-black-rgb),.35);transition:transform var(--motion-base) ease,background var(--motion-base) ease}
+.settings-switch__input:checked+.settings-switch__track{background:rgba(var(--color-lime-400-rgb),.22);border-color:rgba(var(--color-lime-400-rgb),.72);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.18)}
+.settings-switch__input:checked+.settings-switch__track .settings-switch__thumb{transform:translateX(var(--size-14px));background:linear-gradient(180deg,var(--color-lime-200),var(--color-lime-400))}
+.settings-switch__input:focus-visible+.settings-switch__track{outline:none;box-shadow:0 0 0 var(--size-2px) rgba(var(--color-lime-400-rgb),.28)}
+@media (min-width:768px){.settings-switch-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.settings-switch-list--stack{grid-template-columns:minmax(0,1fr)}
+.settings-switch-list--fit{width:fit-content;max-width:100%}
+.settings-switch--compact{min-height:var(--space-2-25);padding:var(--space-0-45) var(--space-0-65);gap:var(--space-0-75);border-color:rgba(var(--color-slate-700-rgb),.72);border-radius:var(--size-12px);background:rgba(var(--color-slate-900-rgb),.72);box-shadow:none}
+.settings-switch--compact .settings-switch__label{font-size:var(--font-size-xs)}
+.settings-switch--compact .settings-switch__control{width:var(--size-35px);height:var(--size-20px)}
+.settings-switch--compact .settings-switch__track{width:var(--size-35px);height:var(--size-20px)}
+.settings-switch--compact .settings-switch__thumb{width:var(--size-15px);height:var(--size-15px)}
 .task-template-actions,
 .task-template-subtask-actions{opacity:0;pointer-events:none;transition:opacity var(--motion-fast) ease}
 [data-test-skedpal="task-template-card"]:hover .task-template-actions,

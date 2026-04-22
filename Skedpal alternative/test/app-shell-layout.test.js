@@ -253,9 +253,11 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="timemap-timeline-header-remove-spacer"'));
   });
 
-  it("includes an auto reschedule hours input in the settings row", () => {
+  it("includes toggle controls for the schedule settings row", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 
+    assert.ok(markup.includes('data-test-skedpal="auto-sort-new-tasks-control"'));
+    assert.ok(markup.includes('data-test-skedpal="auto-sort-new-tasks-track"'));
     assert.ok(markup.includes('id="auto-reschedule-hours"'));
     assert.ok(markup.includes('data-test-skedpal="auto-reschedule-hours-input"'));
     assert.ok(markup.includes("Auto reschedule every"));
@@ -374,5 +376,37 @@ describe("app shell layout", () => {
     assert.ok(actionsIndex !== -1 && disconnectIndex !== -1 && toggleIndex !== -1);
     assert.ok(actionsIndex < disconnectIndex);
     assert.ok(disconnectIndex < toggleIndex);
+  });
+
+  it("uses separate switch cards for sound and animation settings", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    assert.ok(
+      markup.includes(
+        'class="mt-3 grid gap-3 border-t border-slate-800/70 pt-3 md:grid-cols-[minmax(0,300px)_1fr] md:items-start" data-test-skedpal="animations-grid"'
+      )
+    );
+    assert.ok(
+      markup.includes('class="space-y-3" data-test-skedpal="animations-title-block"')
+    );
+    assert.ok(markup.includes('class="settings-switch-list settings-switch-list--stack settings-switch-list--fit" data-test-skedpal="sound-animations-controls"'));
+    assert.ok(markup.includes('data-test-skedpal="task-completion-sound-enabled-control"'));
+    assert.ok(markup.includes('data-test-skedpal="animations-enabled-control"'));
+    assert.ok(css.includes(".settings-switch-list{display:grid;gap:var(--space-0-75);width:100%}"));
+    assert.ok(css.includes("@media (min-width:768px){.settings-switch-list{grid-template-columns:repeat(2,minmax(0,1fr))}}"));
+    assert.ok(css.includes(".settings-switch-list--stack{grid-template-columns:minmax(0,1fr)}"));
+    assert.ok(css.includes(".settings-switch-list--fit{width:fit-content;max-width:100%}"));
+    assert.ok(css.includes(".settings-switch--compact{min-height:var(--space-2-25);padding:var(--space-0-45) var(--space-0-65);gap:var(--space-0-75);border-color:rgba(var(--color-slate-700-rgb),.72);border-radius:var(--size-12px);background:rgba(var(--color-slate-900-rgb),.72);box-shadow:none}"));
+    assert.ok(
+      css.includes(
+        ".settings-switch__input:checked+.settings-switch__track{background:rgba(var(--color-lime-400-rgb),.22);border-color:rgba(var(--color-lime-400-rgb),.72);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.18)}"
+      )
+    );
+    assert.ok(
+      css.includes(
+        ".settings-switch__input:checked+.settings-switch__track .settings-switch__thumb{transform:translateX(var(--size-14px));background:linear-gradient(180deg,var(--color-lime-200),var(--color-lime-400))}"
+      )
+    );
   });
 });

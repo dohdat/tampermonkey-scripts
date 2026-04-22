@@ -1019,6 +1019,12 @@ describe("time maps", () => {
     assert.strictEqual(elements.get("timemap-name").value, "");
     assert.strictEqual(elements.get("timemap-set-default").checked, false);
     assert.strictEqual(dayRows.children.length, dayOptions.length);
+    dayRows.children.forEach((row, index) => {
+      const block = row.querySelectorAll("[data-block]")[0];
+      assert.ok(block, `expected default time block for day index ${index}`);
+      assert.strictEqual(block.dataset.startMinute, "420");
+      assert.strictEqual(block.dataset.endMinute, "1380");
+    });
   });
 
   it("includes the default checkbox state in time map form data", () => {

@@ -254,6 +254,10 @@ describe("time map timeline helpers", () => {
     const timeline = timelineRow.children[1];
     assert.strictEqual(timeline.dataset.timeline, 1);
     assert.strictEqual(timeline.children.length, 1);
+    assert.strictEqual(timeline.children[0].dataset.startMinute, "420");
+    assert.strictEqual(timeline.children[0].dataset.endMinute, "1380");
+    assert.ok(timeline.children[0].title.includes("7:00 AM"));
+    assert.ok(timeline.children[0].title.includes("11:00 PM"));
     assert.strictEqual(timelineRow.children[2].dataset.blockRemove, "true");
   });
 

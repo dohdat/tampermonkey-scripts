@@ -208,6 +208,13 @@ function applyCalendarEventModalFields(task, eventMeta) {
   );
   renderTaskDetailRows(task, eventMeta, calendarEventModalDetails, (payload) => {
     if (!payload) {return;}
+    if (payload.type === "task" && payload.taskId) {
+      const targetTask = state.tasksCache.find((entry) => entry.id === payload.taskId);
+      if (targetTask) {
+        zoomTaskFromModal(targetTask);
+      }
+      return;
+    }
     zoomFromModal(payload.sectionId, payload.subsectionId, payload.type);
   });
 }

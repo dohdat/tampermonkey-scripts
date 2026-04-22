@@ -168,6 +168,69 @@ describe("calendar event modal details", () => {
     );
   });
 
+  it("renders the top-most parent task for nested subtasks", () => {
+    const container = new FakeElement("div");
+    state.tasksCache = [
+      { id: "root-task", title: "Prepare release", section: "section-1", subsection: "sub-1" },
+      {
+        id: "parent-task",
+        title: "Verification",
+        section: "section-1",
+        subsection: "sub-1",
+        subtaskParentId: "root-task"
+      },
+      {
+        id: "child-task",
+        title: "Wdio tests",
+        section: "section-1",
+        subsection: "sub-1",
+        subtaskParentId: "parent-task"
+      }
+    ];
+
+    renderTaskDetailRows(
+      state.tasksCache[2],
+      { timeMapId: "tm-1" },
+      container,
+      null
+    );
+
+    const parentRow = findRowByLabel(container, "Parent task");
+    assert.ok(parentRow);
+    assert.strictEqual(container.children[0], parentRow);
+    assert.strictEqual(parentRow.children?.[1]?.textContent, "Prepare release");
+    assert.strictEqual(parentRow.children?.[1]?.tagName, "BUTTON");
+    assert.strictEqual(parentRow.children?.[1]?.dataset.zoomType, "task");
+    assert.strictEqual(parentRow.children?.[1]?.dataset.zoomTaskId, "root-task");
+  });
+
+  it("invokes the zoom handler with the root parent task payload", () => {
+    const container = new FakeElement("div");
+    let zoomed = null;
+    state.tasksCache = [
+      { id: "root-task", title: "Prepare release" },
+      { id: "child-task", title: "Wdio tests", subtaskParentId: "root-task" }
+    ];
+
+    renderTaskDetailRows(
+      state.tasksCache[1],
+      { timeMapId: "tm-1" },
+      container,
+      (payload) => {
+        zoomed = payload;
+      }
+    );
+
+    const parentRow = findRowByLabel(container, "Parent task");
+    parentRow.children?.[1]?.listeners.click({ currentTarget: parentRow.children?.[1] });
+    assert.deepStrictEqual(zoomed, {
+      type: "task",
+      taskId: "root-task",
+      sectionId: "",
+      subsectionId: ""
+    });
+  });
+
   it("renders the repeat count row for streak-enabled repeating tasks", () => {
     const container = new FakeElement("div");
     const now = new Date();

@@ -23,7 +23,7 @@ import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { themeColors } from "./theme.js";
 import { state } from "./state/page-state.js";
 import { isVideoMeetingUrl, parseExternalEventTitle } from "./calendar-external-title.js";
-import { buildOpenInNewTabIcon } from "./utils.js";
+import { buildOpenInNewTabIcon, isStartFromNotToday } from "./utils.js";
 import { applyCalendarEventAccessibility } from "./calendar-event-accessibility.js";
 import { formatEventTimeRange } from "./calendar-event-formatting.js";
 import {
@@ -400,6 +400,12 @@ function buildCalendarEventTrack(streak) {
   return badge;
 }
 
+function applyFutureStartVisualState(block, event, source) {
+  if (source !== "task") {return;}
+  if (!isStartFromNotToday(event?.startFrom, new Date())) {return;}
+  block.classList.add("opacity-60");
+}
+
 function buildCalendarEventBlock(item, timeMapColorById) {
   const top = (item.startMinutes / MINUTES_PER_HOUR) * HOUR_HEIGHT;
   const height = Math.max(
@@ -433,6 +439,7 @@ function buildCalendarEventBlock(item, timeMapColorById) {
       block.classList.add("calendar-event--pinned");
     }
   }
+  applyFutureStartVisualState(block, item.event, source);
   if (item.eventEnd < new Date()) {
     block.classList.add("calendar-event--past");
   }
@@ -502,6 +509,7 @@ function buildAllDayEventBlock(event, timeMapColorById) {
   if (event.end < new Date()) {
     block.classList.add("calendar-event--past");
   }
+  applyFutureStartVisualState(block, event, source);
   block.setAttribute("data-test-skedpal", "calendar-event");
   applyCalendarEventAccessibility(block, item, { allDay: true });
   setCalendarControlTooltip(block, getEventTitleMeta(item).fallbackTitle);

@@ -1,6 +1,7 @@
 import { TASK_REPEAT_NONE } from "../constants.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { parseExternalEventTitle } from "./calendar-external-title.js";
+import { resolveCalendarEventRootParentTask } from "./calendar-event-modal-models.js";
 import { buildRepeatSummary } from "./repeat-summary.js";
 import { state } from "./state/page-state.js";
 import { CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, THREE, TWO } from "./constants.js";
@@ -36,6 +37,11 @@ function getTimeMapColor(timeMapId) {
 
 function getTaskDurationLabel(task) {
   return task.durationMin ? `${task.durationMin} min` : "";
+}
+
+function getTaskTitleLabel(task) {
+  if (!task) {return "";}
+  return task.title || "Untitled task";
 }
 
 function getTaskDateLabel(value) {
@@ -117,8 +123,37 @@ function applyLinkValueAttributes(node, row, index) {
   node.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
 }
 
+function buildDetailValueNode(row) {
+  if (row.isLink) {
+    const value = document.createElement("a");
+    value.className = "calendar-event-modal__detail-value calendar-event-modal__detail-link";
+    return value;
+  }
+  if (row.zoomType) {
+    const value = document.createElement("button");
+    value.type = "button";
+    value.className =
+      "calendar-event-modal__detail-value calendar-event-modal__detail-link calendar-event-modal__detail-link--zoom";
+    value.dataset.zoomType = row.zoomType;
+    value.dataset.zoomTaskId = row.taskId || "";
+    value.dataset.zoomSection = row.sectionId || "";
+    value.dataset.zoomSubsection = row.subsectionId || "";
+    value.addEventListener("click", handleDetailZoomClick);
+    detailZoomButtons.push(value);
+    return value;
+  }
+  const value = document.createElement("span");
+  value.className = "calendar-event-modal__detail-value";
+  return value;
+}
+
 function buildTaskDetailRows(task, eventMeta) {
   const rows = [];
+  const rootParentTask = resolveCalendarEventRootParentTask(task, state.tasksCache);
+  pushDetailRow(rows, "Parent task", getTaskTitleLabel(rootParentTask), {
+    zoomType: "task",
+    taskId: rootParentTask?.id || ""
+  });
   pushDetailRow(rows, "TimeMap", getTimeMapLabel(eventMeta?.timeMapId), {
     textColor: getTimeMapColor(eventMeta?.timeMapId)
   });
@@ -182,11 +217,15 @@ function handleDetailZoomClick(event) {
   if (!target?.dataset) {return;}
   const zoomType = target.dataset.zoomType || "";
   if (!zoomType || typeof detailZoomHandler !== "function") {return;}
-  detailZoomHandler({
+  const payload = {
     type: zoomType,
     sectionId: target.dataset.zoomSection || "",
     subsectionId: target.dataset.zoomSubsection || ""
-  });
+  };
+  if (target.dataset.zoomTaskId) {
+    payload.taskId = target.dataset.zoomTaskId;
+  }
+  detailZoomHandler(payload);
 }
 
 function clearDetailZoomListeners() {
@@ -217,24 +256,7 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
     if (row.multiline) {
       label.classList.add("calendar-event-modal__detail-label--multiline");
     }
-    let value = null;
-    if (row.isLink) {
-      value = document.createElement("a");
-      value.className = "calendar-event-modal__detail-value calendar-event-modal__detail-link";
-    } else if (row.zoomType) {
-      value = document.createElement("button");
-      value.type = "button";
-      value.className =
-        "calendar-event-modal__detail-value calendar-event-modal__detail-link calendar-event-modal__detail-link--zoom";
-      value.dataset.zoomType = row.zoomType;
-      value.dataset.zoomSection = row.sectionId || "";
-      value.dataset.zoomSubsection = row.subsectionId || "";
-      value.addEventListener("click", handleDetailZoomClick);
-      detailZoomButtons.push(value);
-    } else {
-      value = document.createElement("span");
-      value.className = "calendar-event-modal__detail-value";
-    }
+    const value = buildDetailValueNode(row);
     if (row.isLink) {
       applyLinkValueAttributes(value, row, index);
     } else {

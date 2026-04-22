@@ -506,6 +506,53 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
   });
 
+  it("focuses the root parent task when the parent detail row is clicked", () => {
+    document.querySelector = () => null;
+    state.tasksCache = [
+      {
+        id: "task-root",
+        title: "Root task",
+        section: "section-work",
+        subsection: "subsection-1",
+        completed: false
+      },
+      {
+        id: "task-parent",
+        title: "Parent task",
+        section: "section-work",
+        subsection: "subsection-1",
+        subtaskParentId: "task-root",
+        completed: false
+      },
+      {
+        id: "task-child",
+        title: "Child task",
+        section: "section-work",
+        subsection: "subsection-1",
+        subtaskParentId: "task-parent",
+        completed: false
+      }
+    ];
+    const eventMeta = {
+      taskId: "task-child",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    initCalendarEventModal();
+    openCalendarEventModal(eventMeta);
+    const parentRow = refs.details.children[0];
+    const parentButton = parentRow?.children?.[1];
+    parentButton.listeners.click({ currentTarget: parentButton });
+
+    assert.strictEqual(state.zoomFilter?.type, "task");
+    assert.strictEqual(state.zoomFilter?.taskId, "task-root");
+    assert.strictEqual(state.zoomFilter?.sectionId, "section-work");
+    assert.strictEqual(state.zoomFilter?.subsectionId, "subsection-1");
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+  });
+
   it("rebuilds modal button refs when missing", () => {
     const actionBtn = new FakeElement("button");
     actionBtn.dataset.calendarEventAction = "zoom";

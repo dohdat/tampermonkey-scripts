@@ -39,6 +39,22 @@ export function resolveCalendarEventZoomTargetTask(task, tasks = []) {
   return tasks.find((entry) => entry.id === parentId) || task;
 }
 
+export function resolveCalendarEventRootParentTask(task, tasks = []) {
+  if (!task?.subtaskParentId) {return null;}
+  const byId = new Map((tasks || []).map((entry) => [entry.id, entry]));
+  let current = task;
+  let rootParent = null;
+  const seen = new Set();
+  while (current?.subtaskParentId && !seen.has(current.id)) {
+    seen.add(current.id);
+    const parent = byId.get(current.subtaskParentId);
+    if (!parent) {break;}
+    rootParent = parent;
+    current = parent;
+  }
+  return rootParent;
+}
+
 export function buildRepeatOccurrenceCompletionIso(task, eventMeta) {
   if (!task?.repeat?.type || task.repeat.type === TASK_REPEAT_NONE || !eventMeta?.start) {
     return "";

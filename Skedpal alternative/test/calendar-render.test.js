@@ -277,6 +277,35 @@ describe("calendar render", () => {
     assert.ok(events[0].className.includes("calendar-event--task"));
   });
 
+  it("dims scheduled task events when start-from is in the future", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const start = new Date(2026, 0, 6, 11, 0, 0);
+    const end = new Date(2026, 0, 6, 12, 0, 0);
+    const tasks = [
+      {
+        id: "task-future-start",
+        title: "Future start task",
+        scheduleStatus: "scheduled",
+        startFrom: new Date(2099, 0, 1, 0, 0, 0).toISOString(),
+        scheduledInstances: [
+          {
+            start: start.toISOString(),
+            end: end.toISOString(),
+            timeMapId: "tm-1",
+            occurrenceId: "occ-future-start"
+          }
+        ]
+      }
+    ];
+    state.tasksTimeMapsCache = [{ id: "tm-1", color: "#22c55e" }];
+
+    await renderCalendar(tasks);
+
+    const events = findByTestId(domRefs.calendarGrid, "calendar-event");
+    assert.strictEqual(events.length, 1);
+    assert.ok(events[0].className.includes("opacity-60"));
+  });
+
   it("renders repeat count badges for streak-enabled repeating task events", async () => {
     const { domRefs, renderCalendar } = testRefs;
     const now = new Date();

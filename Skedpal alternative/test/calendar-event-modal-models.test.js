@@ -5,6 +5,7 @@ describe("calendar event modal models", () => {
   let buildExternalCalendarEventModalModel = null;
   let buildRepeatOccurrenceCompletionIso = null;
   let buildTaskCalendarEventModalModel = null;
+  let resolveCalendarEventRootParentTask = null;
   let resolveCalendarEventZoomTargetTask = null;
   let resolveExternalCalendarEventLink = null;
 
@@ -19,6 +20,7 @@ describe("calendar event modal models", () => {
       buildExternalCalendarEventModalModel,
       buildRepeatOccurrenceCompletionIso,
       buildTaskCalendarEventModalModel,
+      resolveCalendarEventRootParentTask,
       resolveCalendarEventZoomTargetTask,
       resolveExternalCalendarEventLink
     } = await import("../src/ui/calendar-event-modal-models.js"));
@@ -58,6 +60,16 @@ describe("calendar event modal models", () => {
     assert.strictEqual(resolveCalendarEventZoomTargetTask(child, [parent]), parent);
     assert.strictEqual(resolveCalendarEventZoomTargetTask(child, []), child);
     assert.strictEqual(resolveCalendarEventZoomTargetTask(null, []), null);
+  });
+
+  it("resolves the root parent task for nested subtasks", () => {
+    const root = { id: "root-1", title: "Root task" };
+    const parent = { id: "parent-1", title: "Parent task", subtaskParentId: "root-1" };
+    const child = { id: "child-1", title: "Child task", subtaskParentId: "parent-1" };
+
+    assert.strictEqual(resolveCalendarEventRootParentTask(child, [root, parent]), root);
+    assert.strictEqual(resolveCalendarEventRootParentTask(parent, [root]), root);
+    assert.strictEqual(resolveCalendarEventRootParentTask(root, [parent, child]), null);
   });
 
   it("builds repeat completion timestamps at end of day only for repeating tasks", () => {

@@ -81,3 +81,8 @@ function setupResizeListener() {
 
 Example:
 - `fix(favorites): hide sections with only future-scheduled tasks`
+
+## Final Summary
+- End with a short summary message that can fit in a notification when possible.
+- Keep it descriptive: state the main change, key validation, or the remaining blocker in 1-2 short sentences.
+- Avoid long bullet lists or file-by-file recaps in the closing message unless explicitly requested.

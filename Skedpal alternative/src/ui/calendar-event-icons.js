@@ -1,4 +1,4 @@
-import { noteIconSvg, videoMeetingIconSvg } from "./constants.js";
+import { noteIconSvg, outOfRangeIconSvg, videoMeetingIconSvg } from "./constants.js";
 
 export function buildExternalEventIcon() {
   const icon = document.createElement("span");
@@ -37,6 +37,16 @@ export function buildVideoMeetingLink(url) {
   link.setAttribute("data-test-skedpal", "calendar-event-video-link");
   link.appendChild(buildVideoMeetingIcon());
   return link;
+}
+
+export function buildTaskFutureStartIndicator() {
+  const icon = document.createElement("span");
+  icon.className = "calendar-event-icon calendar-event-icon--future-start";
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("data-skedpal-tooltip", "Starts in the future");
+  icon.setAttribute("data-test-skedpal", "calendar-event-future-start-icon");
+  icon.innerHTML = outOfRangeIconSvg;
+  return icon;
 }
 
 export function buildTaskNotesIndicator() {

@@ -22,16 +22,15 @@ import {
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { themeColors } from "./theme.js";
 import { state } from "./state/page-state.js";
-import { isVideoMeetingUrl, parseExternalEventTitle } from "./calendar-external-title.js";
-import { buildOpenInNewTabIcon, isStartFromNotToday } from "./utils.js";
 import { applyCalendarEventAccessibility } from "./calendar-event-accessibility.js";
 import { formatEventTimeRange } from "./calendar-event-formatting.js";
+import { buildExternalEventIcon } from "./calendar-event-icons.js";
 import {
-  buildExternalEventIcon,
-  buildTaskNotesIndicator,
-  buildVideoMeetingLink
-} from "./calendar-event-icons.js";
-import { hasTaskNotesContent } from "./tasks/task-notes.js";
+  buildCalendarEventStatusWrap,
+  buildEventTitle,
+  getEventTitleMeta,
+  shouldShowFutureStartIndicator
+} from "./calendar-event-title.js";
 export const HOUR_HEIGHT = ONE_TWENTY;
 const EVENT_GUTTER = TWO;
 const EVENT_EDGE_INSET = EIGHT;
@@ -224,72 +223,6 @@ function applyEventDataset(block, item) {
   return source;
 }
 
-function getEmbeddedMeetingUrl(url) {
-  return isVideoMeetingUrl(url) ? url : "";
-}
-function resolveExternalEventLinks(event, embeddedUrl) {
-  const rawExternalLink = typeof event?.link === "string" ? event.link.trim() : "";
-  const embeddedMeetingUrl = getEmbeddedMeetingUrl(embeddedUrl);
-  const linkedMeetingUrl = embeddedMeetingUrl ? "" : getEmbeddedMeetingUrl(rawExternalLink);
-  const meetingUrl = embeddedMeetingUrl || linkedMeetingUrl;
-  const calendarUrl = rawExternalLink && rawExternalLink !== meetingUrl ? rawExternalLink : "";
-  return { calendarUrl, meetingUrl };
-}
-
-function getEventTitleMeta(item) {
-  const { displayTitle, embeddedUrl } = parseExternalEventTitle(item.event.title || "");
-  const source = item.event?.source || "task";
-  let calendarUrl = item.event.link || "";
-  let meetingUrl = "";
-  if (source === "external") {
-    const resolvedLinks = resolveExternalEventLinks(item.event, embeddedUrl);
-    calendarUrl = resolvedLinks.calendarUrl;
-    meetingUrl = resolvedLinks.meetingUrl;
-  }
-  const fallbackTitle = displayTitle || meetingUrl || calendarUrl || "(No title)";
-  return { calendarUrl, fallbackTitle, meetingUrl };
-}
-
-function buildEventTitle(item) {
-  const { calendarUrl, fallbackTitle, meetingUrl } = getEventTitleMeta(item);
-  const hasNotes = item?.event?.source !== "external" && hasTaskNotesContent(item?.event?.notes || "");
-  const title = document.createElement("div");
-  title.className = "calendar-event-title inline-flex items-center gap-1.5";
-  title.setAttribute("data-test-skedpal", "calendar-event-title");
-  const hasActionLinks = Boolean(calendarUrl || meetingUrl);
-  if (hasActionLinks) {
-    const titleTextNode = document.createElement("span");
-    titleTextNode.className = "calendar-event-title-link calendar-event-title-link-text";
-    titleTextNode.textContent = fallbackTitle;
-    titleTextNode.setAttribute("data-test-skedpal", "calendar-event-title-link-text");
-    title.appendChild(titleTextNode);
-    if (hasNotes) {
-      title.appendChild(buildTaskNotesIndicator());
-    }
-    if (meetingUrl) {
-      title.appendChild(buildVideoMeetingLink(meetingUrl));
-    }
-    if (calendarUrl) {
-      const titleLink = document.createElement("a");
-      titleLink.className = "calendar-event-title-link calendar-event-action-link inline-flex items-center shrink-0";
-      titleLink.href = calendarUrl;
-      titleLink.target = "_blank";
-      titleLink.rel = "noopener noreferrer";
-      titleLink.setAttribute("aria-label", "Open link in new tab");
-      titleLink.setAttribute("data-skedpal-tooltip", "Open in new tab");
-      titleLink.setAttribute("data-test-skedpal", "calendar-event-title-link");
-      titleLink.appendChild(buildOpenInNewTabIcon("calendar-event-title-link-icon"));
-      title.appendChild(titleLink);
-    }
-    return title;
-  }
-  title.textContent = fallbackTitle;
-  if (hasNotes) {
-    title.appendChild(buildTaskNotesIndicator());
-  }
-  return title;
-}
-
 function setCalendarControlTooltip(control, text) {
   if (!control) {return;}
   control.removeAttribute?.("title");
@@ -401,9 +334,25 @@ function buildCalendarEventTrack(streak) {
 }
 
 function applyFutureStartVisualState(block, event, source) {
-  if (source !== "task") {return;}
-  if (!isStartFromNotToday(event?.startFrom, new Date())) {return;}
+  if (!shouldShowFutureStartIndicator(event, source)) {return;}
   block.classList.add("opacity-60");
+}
+
+function appendCalendarEventTitleDecoration(title, source) {
+  if (source !== "external") {return;}
+  title.prepend(buildExternalEventIcon());
+}
+
+function appendCalendarEventControls(block, { source, event, statusWrap }) {
+  if (source === "external") {
+    block.appendChild(buildExternalDeleteButton(event));
+    return;
+  }
+  block.appendChild(buildCompleteButton(event));
+  if (statusWrap) {
+    block.appendChild(statusWrap);
+  }
+  block.appendChild(buildPinRibbon(event));
 }
 
 function buildCalendarEventBlock(item, timeMapColorById) {
@@ -427,6 +376,7 @@ function buildCalendarEventBlock(item, timeMapColorById) {
     block.style.right = `${EVENT_EDGE_INSET}px`;
   }
   const source = applyEventDataset(block, item);
+  const showFutureStartIndicator = shouldShowFutureStartIndicator(item.event, source);
   const styles = getCalendarEventStyles(item.event, timeMapColorById);
   if (styles) {
     block.style.backgroundColor = styles.backgroundColor;
@@ -448,28 +398,16 @@ function buildCalendarEventBlock(item, timeMapColorById) {
   setCalendarControlTooltip(block, getEventTitleMeta(item).fallbackTitle);
   const title = buildEventTitle(item);
   const track = source === "task" ? buildCalendarEventTrack(getRepeatStreak(item.event)) : null;
-  if (source === "external") {
-    const icon = buildExternalEventIcon();
-    title.prepend(icon);
-  }
+  const statusWrap = source === "task"
+    ? buildCalendarEventStatusWrap({ showFutureStartIndicator, track })
+    : null;
+  appendCalendarEventTitleDecoration(title, source);
   const time = document.createElement("div");
   time.className = "calendar-event-time";
   time.textContent = formatEventTimeRange(item.eventStart, item.eventEnd);
   time.setAttribute("data-test-skedpal", "calendar-event-time");
   block.appendChild(title);
-  if (source === "external") {
-    block.appendChild(buildExternalDeleteButton(item.event));
-  } else {
-    block.appendChild(buildCompleteButton(item.event));
-    if (track) {
-      const trackWrap = document.createElement("div");
-      trackWrap.className = "calendar-event-streak-wrap";
-      trackWrap.setAttribute("data-test-skedpal", "calendar-event-streak-wrap");
-      trackWrap.appendChild(track);
-      block.appendChild(trackWrap);
-    }
-    block.appendChild(buildPinRibbon(item.event));
-  }
+  appendCalendarEventControls(block, { source, event: item.event, statusWrap });
   block.appendChild(time);
   block.appendChild(buildResizeHandle());
   return block;

@@ -955,7 +955,8 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .calendar-event-pin-ribbon{position:absolute;top:0;right:0;display:flex;align-items:flex-start;justify-content:flex-end;width:var(--size-30px);height:var(--size-30px);border-top-right-radius:var(--size-10px);border-bottom-left-radius:var(--size-12px);background:linear-gradient(135deg, rgba(var(--color-slate-700-rgb), .96), rgba(var(--color-slate-900-rgb), .76));box-shadow:0 0 0 var(--size-1px) rgba(var(--color-slate-600-rgb), .45);opacity:0;visibility:hidden;transform:translate3d(0, calc(var(--size-1px) * -1), 0);transition:opacity var(--motion-base) ease,transform var(--motion-base) ease,box-shadow var(--motion-base) ease,background var(--motion-base) ease}
 .calendar-event:hover .calendar-event-pin-ribbon,.calendar-event--pinned .calendar-event-pin-ribbon{opacity:1;visibility:visible;transform:translate3d(0, 0, 0)}
 .calendar-event-pin-ribbon--active{background:linear-gradient(135deg, rgba(var(--color-lime-400-rgb), .96), rgba(var(--color-green-500-rgb), .82));box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb), .4),0 10px 18px rgba(var(--color-lime-400-rgb), .16)}
-.calendar-event-streak-wrap{position:absolute;top:var(--space-0-35);right:calc(var(--size-30px) + var(--space-0-75));display:inline-flex;align-items:center;justify-content:flex-end;pointer-events:none;z-index:1}
+.calendar-event-status-wrap,.calendar-event-streak-wrap{position:absolute;top:var(--space-0-35);right:calc(var(--size-30px) + var(--space-0-55));display:inline-flex;align-items:center;justify-content:flex-end;gap:var(--space-0-35);pointer-events:none;z-index:1}
+.calendar-event-status-wrap .calendar-event-icon,.calendar-event-streak-wrap .calendar-event-icon{margin-right:0}
 .calendar-event-pin{display:inline-flex;align-items:flex-start;justify-content:flex-end;width:100%;height:100%;padding:var(--space-0-35);border:0;background:transparent;color:var(--color-slate-100);opacity:1;pointer-events:auto;transition:color var(--motion-base) ease,transform var(--motion-base) ease}
 .calendar-event-pin svg{width:var(--size-12px);height:var(--size-12px)}
 .calendar-event-pin:hover{color:var(--color-white);transform:translate(-1px, 1px)}
@@ -963,6 +964,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .calendar-event-title{display:-webkit-box;font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:var(--line-height-snug);overflow:hidden;text-overflow:ellipsis;word-break:break-word;-webkit-box-orient:vertical;-webkit-line-clamp:3}
 .calendar-event--task .calendar-event-title,.calendar-event--task .calendar-event-time{padding-right:calc(var(--size-30px) + var(--size-30px) + var(--space-1-25));padding-left:calc(var(--size-20px) + var(--space-0-15))}
 .calendar-event-icon{display:inline-flex;align-items:center;justify-content:center;width:var(--size-12px);height:var(--size-12px);margin-right:var(--space-0-35);opacity:.85;flex:0 0 auto}
+.calendar-event-icon--future-start{color:var(--color-lime-300);opacity:1}
 .calendar-event-icon--notes{color:var(--color-amber-300);opacity:1}
 .calendar-event-icon--video{width:var(--size-16px);height:var(--size-16px);opacity:1}
 .calendar-event-icon svg{width:100%;height:100%}
@@ -984,6 +986,7 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--all-day .calendar-event-time,
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-action-link,
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-complete,
+[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-status-wrap,
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-streak-wrap,
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-pin-ribbon{display:none}
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task .calendar-event-title,

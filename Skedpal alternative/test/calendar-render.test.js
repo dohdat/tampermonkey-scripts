@@ -277,7 +277,7 @@ describe("calendar render", () => {
     assert.ok(events[0].className.includes("calendar-event--task"));
   });
 
-  it("dims scheduled task events when start-from is in the future", async () => {
+  it("dims scheduled task events and shows a future start icon when start-from is in the future", async () => {
     const { domRefs, renderCalendar } = testRefs;
     const start = new Date(2026, 0, 6, 11, 0, 0);
     const end = new Date(2026, 0, 6, 12, 0, 0);
@@ -285,6 +285,7 @@ describe("calendar render", () => {
       {
         id: "task-future-start",
         title: "Future start task",
+        link: "https://example.com/future-start",
         scheduleStatus: "scheduled",
         startFrom: new Date(2099, 0, 1, 0, 0, 0).toISOString(),
         scheduledInstances: [
@@ -304,6 +305,21 @@ describe("calendar render", () => {
     const events = findByTestId(domRefs.calendarGrid, "calendar-event");
     assert.strictEqual(events.length, 1);
     assert.ok(events[0].className.includes("opacity-60"));
+    const futureIcons = findByTestId(events[0], "calendar-event-future-start-icon");
+    const title = findByTestId(events[0], "calendar-event-title");
+    const statusWrap = findByTestId(events[0], "calendar-event-status-wrap");
+    const pinRibbon = findByTestId(events[0], "calendar-event-pin-ribbon");
+    assert.strictEqual(futureIcons.length, 1);
+    assert.strictEqual(title.length, 1);
+    assert.strictEqual(statusWrap.length, 1);
+    assert.strictEqual(pinRibbon.length, 1);
+    assert.strictEqual(futureIcons[0].attributes["data-skedpal-tooltip"], "Starts in the future");
+    assert.strictEqual(title[0].children.indexOf(futureIcons[0]), -1);
+    assert.strictEqual(statusWrap[0].children.indexOf(futureIcons[0]), 0);
+    assert.strictEqual(
+      events[0].children.indexOf(statusWrap[0]) + 1,
+      events[0].children.indexOf(pinRibbon[0])
+    );
   });
 
   it("renders repeat count badges for streak-enabled repeating task events", async () => {

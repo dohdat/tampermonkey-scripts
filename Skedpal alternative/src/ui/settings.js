@@ -43,6 +43,7 @@ import {
 } from "./settings-google-calendar.js";
 import { initSettingsSectionNav } from "./settings-section-nav.js";
 import { applyAnimationsSetting } from "./theme.js";
+import { resetTaskCompletionSoundContext } from "./task-completion-sound.js";
 
 const {
   horizonInput,
@@ -54,6 +55,7 @@ const {
   backupTrimBtn,
   backupStatus,
   autoSortNewTasksCheckbox,
+  taskCompletionSoundEnabledCheckbox,
   animationsEnabledCheckbox,
   autoRescheduleHoursInput,
   taskBackgroundModeSelect
@@ -114,6 +116,18 @@ function updateHorizonInputValue() {
 function updateAutoSortNewTasksToggle() {
   if (!autoSortNewTasksCheckbox) {return;}
   autoSortNewTasksCheckbox.checked = Boolean(state.settingsCache.autoSortNewTasks);
+}
+
+function syncTaskCompletionSoundPreference() {
+  if (state.settingsCache.taskCompletionSoundEnabled === false) {
+    resetTaskCompletionSoundContext();
+  }
+}
+
+function updateTaskCompletionSoundToggle() {
+  if (!taskCompletionSoundEnabledCheckbox) {return;}
+  taskCompletionSoundEnabledCheckbox.checked =
+    state.settingsCache.taskCompletionSoundEnabled !== false;
 }
 
 function applyAnimationsPreference() {
@@ -217,6 +231,28 @@ function initAutoSortNewTasksSetting(persistSettingsSafely) {
   autoSortNewTasksCheckbox.addEventListener("change", handleChange);
   return () => {
     autoSortNewTasksCheckbox.removeEventListener("change", handleChange);
+  };
+}
+
+function initTaskCompletionSoundSetting(persistSettingsSafely) {
+  if (!taskCompletionSoundEnabledCheckbox) {
+    syncTaskCompletionSoundPreference();
+    return () => {};
+  }
+  updateTaskCompletionSoundToggle();
+  syncTaskCompletionSoundPreference();
+  const handleChange = () => {
+    const enabled = Boolean(taskCompletionSoundEnabledCheckbox.checked);
+    state.settingsCache = { ...state.settingsCache, taskCompletionSoundEnabled: enabled };
+    syncTaskCompletionSoundPreference();
+    persistSettingsSafely(
+      { taskCompletionSoundEnabled: enabled },
+      "Failed to save task completion sound preference."
+    );
+  };
+  taskCompletionSoundEnabledCheckbox.addEventListener("change", handleChange);
+  return () => {
+    taskCompletionSoundEnabledCheckbox.removeEventListener("change", handleChange);
   };
 }
 
@@ -384,6 +420,8 @@ async function applyBackupSnapshot(latest) {
   applyCollapsedPreferences(state.settingsCache);
   updateHorizonInputValue();
   updateAutoSortNewTasksToggle();
+  updateTaskCompletionSoundToggle();
+  syncTaskCompletionSoundPreference();
   updateAnimationsEnabledToggle();
   applyAnimationsPreference();
   updateAutoRescheduleInputValue();
@@ -492,6 +530,8 @@ async function handleBackupTrimClick() {
     const result = await trimTaskCollection();
     state.settingsCache = { ...DEFAULT_SETTINGS, ...(result.settings || {}) };
     applyCollapsedPreferences(state.settingsCache);
+    updateTaskCompletionSoundToggle();
+    syncTaskCompletionSoundPreference();
     updateAnimationsEnabledToggle();
     applyAnimationsPreference();
     await loadTasks();
@@ -573,6 +613,7 @@ export async function initSettings(prefetchedSettings) {
   }
   cleanupFns.push(initHorizonSettings(persistSettings));
   cleanupFns.push(initAutoSortNewTasksSetting(persistSettingsSafely));
+  cleanupFns.push(initTaskCompletionSoundSetting(persistSettingsSafely));
   cleanupFns.push(initAnimationsSetting(persistSettingsSafely));
   cleanupFns.push(initAutoRescheduleSetting(persistSettings));
   cleanupFns.push(initTaskBackgroundSetting(persistSettingsSafely));

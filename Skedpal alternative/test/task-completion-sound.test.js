@@ -7,6 +7,7 @@ import {
   registerTaskCompletionSoundPriming,
   resetTaskCompletionSoundContext
 } from "../src/ui/task-completion-sound.js";
+import { state } from "../src/ui/state/page-state.js";
 import {
   TASK_COMPLETE_SOUND_IDLE_RESET_MS,
   TASK_COMPLETE_SOUND_NOTES
@@ -160,16 +161,53 @@ describe("task completion sound", () => {
   const originalWindow = global.window;
   const originalSetTimeout = globalThis.setTimeout;
   const originalClearTimeout = globalThis.clearTimeout;
+  const originalTaskCompletionSoundEnabled = state.settingsCache.taskCompletionSoundEnabled;
 
   beforeEach(() => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      taskCompletionSoundEnabled: true
+    };
     resetTaskCompletionSoundContext();
   });
 
   afterEach(() => {
     resetTaskCompletionSoundContext();
+    state.settingsCache = {
+      ...state.settingsCache,
+      taskCompletionSoundEnabled: originalTaskCompletionSoundEnabled
+    };
     global.window = originalWindow;
     globalThis.setTimeout = originalSetTimeout;
     globalThis.clearTimeout = originalClearTimeout;
+  });
+
+  it("returns false when task completion sound is disabled", async () => {
+    const log = createSoundLog("running");
+    installAudioContextStub(log);
+    state.settingsCache = {
+      ...state.settingsCache,
+      taskCompletionSoundEnabled: false
+    };
+
+    const result = await playTaskCompletionSound();
+
+    assert.strictEqual(result, false);
+    assert.strictEqual(log.oscillators.length, 0);
+  });
+
+  it("does not prime audio when task completion sound is disabled", async () => {
+    const log = createSoundLog("suspended");
+    installAudioContextStub(log);
+    state.settingsCache = {
+      ...state.settingsCache,
+      taskCompletionSoundEnabled: false
+    };
+
+    const result = await primeTaskCompletionSound();
+
+    assert.strictEqual(result, false);
+    assert.strictEqual(log.resumeCalls, 0);
   });
 
   it("returns false when audio is unavailable", async () => {

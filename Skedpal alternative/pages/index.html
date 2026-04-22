@@ -1023,21 +1023,34 @@
               </div>
               <div class="mt-3 grid gap-3 border-t border-slate-800/70 pt-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="animations-grid">
                 <div data-test-skedpal="animations-title-block">
-                  <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="animations-eyebrow">Motion</p>
-                  <h3 class="text-sm font-semibold" data-test-skedpal="animations-title">Animations</h3>
+                  <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="animations-eyebrow">Feedback</p>
+                  <h3 class="text-sm font-semibold" data-test-skedpal="animations-title">Sound & animations</h3>
                 </div>
-                <p class="text-xs text-slate-400" data-test-skedpal="animations-subtitle">Turn interface animations and transitions on or off.</p>
-                <label class="flex items-center gap-2 text-xs text-slate-400" data-test-skedpal="animations-enabled-label">
-                  <span data-test-skedpal="animations-enabled-text">Enable animations</span>
-                  <input
-                    id="animations-enabled"
-                    type="checkbox"
-                    class="h-4 w-4 rounded border-slate-700 bg-slate-900 text-lime-400"
-                    data-test-skedpal="animations-enabled-checkbox"
-                    title="Enable interface animations"
-                    aria-label="Enable interface animations"
-                  />
-                </label>
+                <p class="text-xs text-slate-400" data-test-skedpal="animations-subtitle">Control task completion sound and interface motion together.</p>
+                <div class="flex flex-wrap items-center gap-x-10 gap-y-3 text-xs text-slate-400" data-test-skedpal="sound-animations-controls">
+                  <label class="flex items-center gap-2 text-xs text-slate-400" data-test-skedpal="task-completion-sound-enabled-label">
+                    <span data-test-skedpal="task-completion-sound-enabled-text">Enable sound</span>
+                    <input
+                      id="task-completion-sound-enabled"
+                      type="checkbox"
+                      class="h-4 w-4 rounded border-slate-700 bg-slate-900 text-lime-400"
+                      data-test-skedpal="task-completion-sound-enabled-checkbox"
+                      title="Enable task completion sound"
+                      aria-label="Enable task completion sound"
+                    />
+                  </label>
+                  <label class="flex items-center gap-2 text-xs text-slate-400" data-test-skedpal="animations-enabled-label">
+                    <span data-test-skedpal="animations-enabled-text">Enable animations</span>
+                    <input
+                      id="animations-enabled"
+                      type="checkbox"
+                      class="h-4 w-4 rounded border-slate-700 bg-slate-900 text-lime-400"
+                      data-test-skedpal="animations-enabled-checkbox"
+                      title="Enable interface animations"
+                      aria-label="Enable interface animations"
+                    />
+                  </label>
+                </div>
               </div>
             </div>
 

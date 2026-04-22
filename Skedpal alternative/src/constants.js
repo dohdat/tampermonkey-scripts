@@ -5,6 +5,7 @@ export const DEFAULT_TASK_PRIORITY = 3;
 export const DEFAULT_TASK_STREAK_ENABLED = false;
 export const INDEX_NOT_FOUND = -1;
 export const AUTO_SORT_NEW_TASKS_DEFAULT = false;
+export const TASK_COMPLETION_SOUND_ENABLED_DEFAULT = true;
 
 export const ZERO = 0;
 export const ONE = 1;

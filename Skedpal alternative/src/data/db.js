@@ -2,7 +2,8 @@ import {
   AUTO_SORT_NEW_TASKS_DEFAULT,
   DB_NAME,
   DB_VERSION,
-  DEFAULT_SCHEDULING_HORIZON_DAYS
+  DEFAULT_SCHEDULING_HORIZON_DAYS,
+  TASK_COMPLETION_SOUND_ENABLED_DEFAULT
 } from "../constants.js";
 import {
   AUTO_RESCHEDULE_DEFAULT,
@@ -16,6 +17,7 @@ const DEFAULT_SETTINGS = {
   schedulingHorizonDays: DEFAULT_SCHEDULING_HORIZON_DAYS,
   defaultTimeMapId: null,
   autoSortNewTasks: AUTO_SORT_NEW_TASKS_DEFAULT,
+  taskCompletionSoundEnabled: TASK_COMPLETION_SOUND_ENABLED_DEFAULT,
   animationsEnabled: true,
   autoReschedule: AUTO_RESCHEDULE_DEFAULT,
   autoRescheduleIntervalHours: AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT,

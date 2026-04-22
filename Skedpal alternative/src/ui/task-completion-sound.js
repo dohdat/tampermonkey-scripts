@@ -11,9 +11,14 @@ import {
   TASK_COMPLETE_SOUND_STAGGER_MS,
   TASK_COMPLETE_SOUND_START_DELAY_S
 } from "./constants.js";
+import { state } from "./state/page-state.js";
 
 let audioContextRef = null;
 let audioContextIdleResetTimer = null;
+
+function isTaskCompletionSoundEnabled() {
+  return state.settingsCache?.taskCompletionSoundEnabled !== false;
+}
 
 function clearAudioContextIdleResetTimer() {
   if (!audioContextIdleResetTimer || typeof globalThis.clearTimeout !== "function") {return;}
@@ -123,6 +128,7 @@ function scheduleNote(audioContext, frequency, index) {
 }
 
 export async function playTaskCompletionSound() {
+  if (!isTaskCompletionSoundEnabled()) {return false;}
   const audioContext = getAudioContext();
   if (!audioContext) {return false;}
   clearAudioContextIdleResetTimer();
@@ -135,6 +141,7 @@ export async function playTaskCompletionSound() {
 }
 
 export async function primeTaskCompletionSound() {
+  if (!isTaskCompletionSoundEnabled()) {return false;}
   const audioContext = getAudioContext();
   if (!audioContext) {return false;}
   clearAudioContextIdleResetTimer();

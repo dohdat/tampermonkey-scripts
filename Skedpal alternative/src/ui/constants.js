@@ -492,6 +492,7 @@ export const domRefs = {
     : null,
   horizonInput: document.getElementById("horizon"),
   autoSortNewTasksCheckbox: document.getElementById("auto-sort-new-tasks"),
+  taskCompletionSoundEnabledCheckbox: document.getElementById("task-completion-sound-enabled"),
   animationsEnabledCheckbox: document.getElementById("animations-enabled"),
   autoRescheduleHoursInput: document.getElementById("auto-reschedule-hours"),
   notificationToggleButton: document.getElementById("notification-toggle"),

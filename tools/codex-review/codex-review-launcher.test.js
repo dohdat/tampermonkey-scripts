@@ -39,7 +39,18 @@ test("parseProtocolUrl reads the window title from the protocol URL", () => {
   );
 
   assert.equal(parsed.cwd, "C:\\Users\\datd\\Repos\\app-itsi");
+  assert.equal(parsed.prompt, "");
   assert.equal(parsed.title, "feature/ITSI-44173 review");
+});
+
+test("parseProtocolUrl reads the prompt from the protocol URL", () => {
+  const parsed = parseProtocolUrl(
+    "codex-review://open?cwd=C%3A%5CUsers%5Cdatd%5CRepos%5Capp-itsi&prompt=Review%20this%20branch",
+  );
+
+  assert.equal(parsed.cwd, "C:\\Users\\datd\\Repos\\app-itsi");
+  assert.equal(parsed.prompt, "Review this branch");
+  assert.equal(parsed.title, DEFAULT_WINDOW_TITLE);
 });
 
 test("parseProtocolUrl rejects missing cwd", () => {
@@ -88,6 +99,19 @@ test("buildSessionCommand launches the local session helper after saving the cli
   );
   assert.match(command, new RegExp(SESSION_MODE_FLAG.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u"));
   assert.match(command, /codex-review-launcher\.js/u);
+});
+
+test("buildSessionCommand uses the protocol prompt when one is provided", () => {
+  const command = buildSessionCommand(
+    "C:\\Users\\datd\\Repos\\app-itsi",
+    LAST_PROMPT_FILE_PATH,
+    "feature/ITSI-44173 review",
+    "Review this branch carefully",
+  );
+
+  assert.match(command, /\$prompt = 'Review this branch carefully';/u);
+  assert.match(command, /Set-Clipboard -Value \$prompt/u);
+  assert.doesNotMatch(command, /Get-Clipboard -Raw/u);
 });
 
 test("buildLauncherArgs opens PowerShell with a non-closing command", () => {
@@ -221,4 +245,22 @@ test("launchFromProtocol invokes PowerShell in the target repo", () => {
   assert.equal(launched.args[2], "new-tab");
   assert.equal(launched.args[4], "feature/ITSI-44173 review");
   assert.equal(launched.args[5], "--suppressApplicationTitle");
+});
+
+test("launchFromProtocol passes the review prompt into the PowerShell session", () => {
+  let launched = null;
+
+  launchFromProtocol(
+    "codex-review://open?cwd=C%3A%5CUsers%5Cdatd%5CRepos%5Capp-itsi&prompt=Review%20this%20branch",
+    (command, args, options) => {
+      launched = { command, args, options };
+      return { unref() {} };
+    },
+  );
+
+  const decodedCommand = Buffer.from(launched.args[13], "base64").toString("utf16le");
+
+  assert.match(decodedCommand, /\$prompt = 'Review this branch';/u);
+  assert.match(decodedCommand, /Set-Clipboard -Value \$prompt/u);
+  assert.doesNotMatch(decodedCommand, /Get-Clipboard -Raw/u);
 });

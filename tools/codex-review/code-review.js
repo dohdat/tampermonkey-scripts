@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.38
+// @version      0.39
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -652,6 +652,7 @@ var GitLabAutoReviewers = (function () {
             '   ( git fetch origin && git diff --minimal origin/develop...origin/' + branchName + ' )\n\n' +
             '2. Enforce the following review filters:\n' +
             '   - For UI work, ensure developers use only components from @splunk/react-ui and avoid handcrafted replacements.\n' +
+            '   - For frontend tests and page objects, verify Splunk UI controls use the correct `SUI` selector suffix when targeting rendered SUI elements, for example `${SUI.link}`, `${SUI.button}`, `${SUI.select}`, `${SUI.dropdown}`, `${SUI.multiselect}`, `${SUI.table}`, or `${SUI.modal}`. Flag bare `[data-test-itsi="..."]` selectors for obvious SUI controls unless the element is custom/non-SUI or `data-test-itsi` is already on the exact rendered element.\n' + 
             '   - Identify duplicate code that should be consolidated into functions.\n' +
             '   - Flag magic numbers that should be constants.\n' +
             '   - Add comprehensive test coverage for all newly introduced code paths, including edge cases and failure scenarios.\n' +
@@ -787,18 +788,22 @@ var GitLabAutoReviewers = (function () {
         return title.slice(0, CODEX_LAUNCHER.TITLE_MAX_LENGTH);
     }
 
-    function buildCodexLaunchUrl(branchName, mergeRequestTitle) {
+    function buildCodexLaunchUrl(branchName, mergeRequestTitle, promptText) {
         var searchParams = new URLSearchParams({
             cwd: CODEX_LAUNCHER.PROJECT_PATH,
             title: buildCodexWindowTitle(branchName, mergeRequestTitle)
         });
 
+        if (promptText) {
+            searchParams.set('prompt', promptText);
+        }
+
         return CODEX_LAUNCHER.URL + '?' + searchParams.toString();
     }
 
-    function openCodexLauncher(branchName, mergeRequestTitle) {
+    function openCodexLauncher(branchName, mergeRequestTitle, promptText) {
         var launcherLink = document.createElement('a');
-        launcherLink.href = buildCodexLaunchUrl(branchName, mergeRequestTitle);
+        launcherLink.href = buildCodexLaunchUrl(branchName, mergeRequestTitle, promptText);
         launcherLink.style.display = 'none';
         launcherLink.dataset.testSkedpal = 'gitlab-codex-launcher-link';
 
@@ -848,14 +853,28 @@ var GitLabAutoReviewers = (function () {
         return true;
     }
 
-    function openPowerShellFlow() {
+    async function openPowerShellFlow() {
         var reviewContext = getReviewContext();
         if (!reviewContext) {
             return false;
         }
 
+        var promptText = buildReviewPrompt(reviewContext.branchName, reviewContext.author);
+
         try {
-            openCodexLauncher(reviewContext.branchName, reviewContext.mergeRequestTitle);
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                try {
+                    await navigator.clipboard.writeText(promptText);
+                } catch (clipboardError) {
+                    log('Clipboard write failed before launch: ' + clipboardError, 'warn');
+                }
+            }
+
+            openCodexLauncher(
+                reviewContext.branchName,
+                reviewContext.mergeRequestTitle,
+                promptText
+            );
             log('Requested Codex launch via protocol handler');
         } catch (err) {
             log('Codex protocol launch failed: ' + err, 'warn');

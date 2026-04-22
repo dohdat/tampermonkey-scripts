@@ -54,6 +54,7 @@ function parseProtocolUrl(protocolUrl) {
 
   return {
     cwd: path.resolve(cwd),
+    prompt: parsedUrl.searchParams.get("prompt") || "",
     title: sanitizeWindowTitle(parsedUrl.searchParams.get("title")),
   };
 }
@@ -123,7 +124,12 @@ function buildCodexBaseArgs(cwd) {
   );
 }
 
-function buildSessionCommand(cwd, promptFilePath, windowTitle = DEFAULT_WINDOW_TITLE) {
+function buildSessionCommand(
+  cwd,
+  promptFilePath,
+  windowTitle = DEFAULT_WINDOW_TITLE,
+  promptText = "",
+) {
   const escapedCwd = escapePowerShellSingleQuoted(cwd);
   const escapedLauncherPath = escapePowerShellSingleQuoted(__filename);
   const escapedNodePath = escapePowerShellSingleQuoted(process.execPath);
@@ -133,10 +139,17 @@ function buildSessionCommand(cwd, promptFilePath, windowTitle = DEFAULT_WINDOW_T
   const escapedWindowTitle = escapePowerShellSingleQuoted(
     sanitizeWindowTitle(windowTitle),
   );
+  const escapedPromptText = escapePowerShellSingleQuoted(promptText);
+  const promptSetupCommand = promptText
+    ? [
+        "$prompt = '" + escapedPromptText + "';",
+        "Set-Clipboard -Value $prompt;",
+      ].join(" ")
+    : "$prompt = Get-Clipboard -Raw;";
 
   return [
     "$Host.UI.RawUI.WindowTitle = '" + escapedWindowTitle + "';",
-    "$prompt = Get-Clipboard -Raw;",
+    promptSetupCommand,
     "Set-Content -LiteralPath '" + escapedLastPromptFilePath + "' -Value $prompt -Encoding UTF8;",
     "Set-Location -LiteralPath '" + escapedCwd + "';",
     "& '" +
@@ -153,8 +166,18 @@ function buildSessionCommand(cwd, promptFilePath, windowTitle = DEFAULT_WINDOW_T
   ].join(" ");
 }
 
-function buildLauncherArgs(cwd, promptFilePath, windowTitle = DEFAULT_WINDOW_TITLE) {
-  const sessionCommand = buildSessionCommand(cwd, promptFilePath, windowTitle);
+function buildLauncherArgs(
+  cwd,
+  promptFilePath,
+  windowTitle = DEFAULT_WINDOW_TITLE,
+  promptText = "",
+) {
+  const sessionCommand = buildSessionCommand(
+    cwd,
+    promptFilePath,
+    windowTitle,
+    promptText,
+  );
   return [
     "-NoExit",
     "-ExecutionPolicy",
@@ -164,8 +187,18 @@ function buildLauncherArgs(cwd, promptFilePath, windowTitle = DEFAULT_WINDOW_TIT
   ];
 }
 
-function buildWindowsTerminalArgs(cwd, promptFilePath, windowTitle = DEFAULT_WINDOW_TITLE) {
-  const launcherArgs = buildLauncherArgs(cwd, promptFilePath, windowTitle);
+function buildWindowsTerminalArgs(
+  cwd,
+  promptFilePath,
+  windowTitle = DEFAULT_WINDOW_TITLE,
+  promptText = "",
+) {
+  const launcherArgs = buildLauncherArgs(
+    cwd,
+    promptFilePath,
+    windowTitle,
+    promptText,
+  );
 
   return [
     "-w",
@@ -184,9 +217,15 @@ function buildWindowsTerminalArgs(cwd, promptFilePath, windowTitle = DEFAULT_WIN
 function launchCodexSession(
   cwd,
   windowTitle = DEFAULT_WINDOW_TITLE,
+  promptText = "",
   spawnFn = spawn,
 ) {
-  const args = buildWindowsTerminalArgs(cwd, LAST_PROMPT_FILE_PATH, windowTitle);
+  const args = buildWindowsTerminalArgs(
+    cwd,
+    LAST_PROMPT_FILE_PATH,
+    windowTitle,
+    promptText,
+  );
   const child = spawnFn("wt.exe", args, {
     cwd,
     detached: true,
@@ -227,8 +266,8 @@ function runCodexSession(cwd, promptFilePath, spawnFn = spawn) {
 }
 
 function launchFromProtocol(protocolUrl, spawnFn = spawn) {
-  const { cwd, title } = parseProtocolUrl(protocolUrl);
-  return launchCodexSession(cwd, title, spawnFn);
+  const { cwd, prompt, title } = parseProtocolUrl(protocolUrl);
+  return launchCodexSession(cwd, title, prompt, spawnFn);
 }
 
 if (require.main === module) {

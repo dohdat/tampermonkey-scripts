@@ -7,6 +7,7 @@ import {
   sparklesIconSvg
 } from "./constants.js";
 import {
+  handleTaskTitleInputBackspace,
   handleTaskTitleConversionPreviewClick,
   updateTaskTitleConversionPreview,
   updateTaskTitleHelper
@@ -466,21 +467,16 @@ function setupTaskTitle(cleanupFns) {
     updateTaskTitleHelper();
     updateTaskTitleConversionPreview();
   };
+  const handleTitleKeydown = (event) => handleTaskTitleInputBackspace(event);
   domRefs.taskTitleInput.addEventListener("input", handleTitleInput);
+  domRefs.taskTitleInput.addEventListener("keydown", handleTitleKeydown);
   updateTaskTitleHelper();
   updateTaskTitleConversionPreview();
   cleanupFns.push(() => domRefs.taskTitleInput?.removeEventListener("input", handleTitleInput));
+  cleanupFns.push(() => domRefs.taskTitleInput?.removeEventListener("keydown", handleTitleKeydown));
   if (domRefs.taskTitleConversionPreview) {
-    domRefs.taskTitleConversionPreview.addEventListener(
-      "click",
-      handleTaskTitleConversionPreviewClick
-    );
-    cleanupFns.push(() =>
-      domRefs.taskTitleConversionPreview?.removeEventListener(
-        "click",
-        handleTaskTitleConversionPreviewClick
-      )
-    );
+    domRefs.taskTitleConversionPreview.addEventListener("click", handleTaskTitleConversionPreviewClick);
+    cleanupFns.push(() => domRefs.taskTitleConversionPreview?.removeEventListener("click", handleTaskTitleConversionPreviewClick));
   }
   if (taskTitleGrammarBtn) {
     clearTaskTitleGrammarSuccessFeedback(taskTitleGrammarBtn);

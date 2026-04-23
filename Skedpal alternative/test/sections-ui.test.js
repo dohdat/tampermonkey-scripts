@@ -332,6 +332,7 @@ const sectionsModule = await import("../src/ui/sections.js");
 const favoritesModule = await import("../src/ui/sections-favorites.js");
 const sectionsDataModule = await import("../src/ui/sections-data.js");
 const {
+  handleTaskTitleInputBackspace,
   handleTaskTitleConversionPreviewClick,
   openNewTaskWithDefaults,
   openTaskEdit,
@@ -1841,6 +1842,92 @@ describe("sections ui", () => {
     updateTaskTitleConversionPreview();
     assert.strictEqual(preview.textContent, "");
     assert.strictEqual(preview.classList.contains("opacity-0"), true);
+  });
+
+  it("keeps task edit title text while removing trailing parsed token on Backspace", () => {
+    const titleInput = elementMap.get("task-title");
+    const preview = elementMap.get("task-title-conversion-preview");
+    titleInput.value = "Test task weekly";
+    titleInput.selectionStart = titleInput.value.length;
+    titleInput.selectionEnd = titleInput.value.length;
+
+    updateTaskTitleConversionPreview();
+    assert.strictEqual(preview.classList.contains("opacity-0"), false);
+
+    let prevented = false;
+    const handled = handleTaskTitleInputBackspace({
+      key: "Backspace",
+      target: titleInput,
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(titleInput.value, "Test task weekly");
+    assert.ok(titleInput.dataset.titleLiterals.includes("weekly"));
+    assert.strictEqual(preview.classList.contains("opacity-0"), true);
+  });
+
+  it("keeps normal Backspace behavior in task edit when the caret is not at the end", () => {
+    const titleInput = elementMap.get("task-title");
+    titleInput.value = "Test task weekly";
+    titleInput.selectionStart = 4;
+    titleInput.selectionEnd = 4;
+    let prevented = false;
+
+    const handled = handleTaskTitleInputBackspace({
+      key: "Backspace",
+      target: titleInput,
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, false);
+    assert.strictEqual(prevented, false);
+    assert.strictEqual(titleInput.value, "Test task weekly");
+  });
+
+  it("keeps normal Backspace behavior in task edit when no trailing token exists", () => {
+    const titleInput = elementMap.get("task-title");
+    titleInput.value = "Plain title";
+    titleInput.selectionStart = titleInput.value.length;
+    titleInput.selectionEnd = titleInput.value.length;
+    let prevented = false;
+
+    const handled = handleTaskTitleInputBackspace({
+      key: "Backspace",
+      target: titleInput,
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, false);
+    assert.strictEqual(prevented, false);
+    assert.strictEqual(titleInput.value, "Plain title");
+  });
+
+  it("ignores non-Backspace keys in task edit title token removal", () => {
+    const titleInput = elementMap.get("task-title");
+    titleInput.value = "Test task weekly";
+    titleInput.selectionStart = titleInput.value.length;
+    titleInput.selectionEnd = titleInput.value.length;
+    let prevented = false;
+
+    const handled = handleTaskTitleInputBackspace({
+      key: "Delete",
+      target: titleInput,
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, false);
+    assert.strictEqual(prevented, false);
+    assert.strictEqual(titleInput.value, "Test task weekly");
   });
 
   it("formats duration helpers and fully resets the task form", () => {

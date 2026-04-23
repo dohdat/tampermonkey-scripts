@@ -8,10 +8,11 @@ const {
   getTitleConversionRanges,
   parseTitleDates,
   parseTitleLiteralList,
-  resolveMergedDateRange,
   pruneTitleLiteralList,
+  resolveMergedDateRange,
   serializeTitleLiteralList
 } = await import("../src/ui/title-date-utils.js");
+const { resolveTrailingTitleConversionLiteral } = await import("../src/ui/title-conversion-backspace.js");
 
 describe("title date utils", () => {
   it("parses title literals defensively", () => {
@@ -81,6 +82,66 @@ describe("title date utils", () => {
     });
     assert.strictEqual(result.hasRanges, true);
     assert.ok(result.html.includes("data-test-skedpal"));
+  });
+
+  it("finds a trailing chrono conversion literal", () => {
+    const result = resolveTrailingTitleConversionLiteral("Pay rent tomorrow", {
+      referenceDate: new Date(2026, 0, 6)
+    });
+    assert.deepStrictEqual(result, {
+      found: true,
+      literal: "tomorrow"
+    });
+  });
+
+  it("finds a trailing repeat conversion literal", () => {
+    const result = resolveTrailingTitleConversionLiteral("Stretch every 7 days", {
+      referenceDate: new Date(2026, 0, 6)
+    });
+    assert.deepStrictEqual(result, {
+      found: true,
+      literal: "every 7 days"
+    });
+  });
+
+  it("does not find a trailing literal when trailing text remains after the token", () => {
+    const result = resolveTrailingTitleConversionLiteral("Pay rent tomorrow please", {
+      referenceDate: new Date(2026, 0, 6)
+    });
+    assert.deepStrictEqual(result, {
+      found: false,
+      literal: ""
+    });
+  });
+
+  it("returns false when there is no trailing conversion literal", () => {
+    const result = resolveTrailingTitleConversionLiteral("Plain title", {
+      referenceDate: new Date(2026, 0, 6)
+    });
+    assert.deepStrictEqual(result, {
+      found: false,
+      literal: ""
+    });
+  });
+
+  it("returns false for whitespace-only titles when resolving trailing literals", () => {
+    const result = resolveTrailingTitleConversionLiteral("   ", {
+      referenceDate: new Date(2026, 0, 6)
+    });
+    assert.deepStrictEqual(result, {
+      found: false,
+      literal: ""
+    });
+  });
+
+  it("returns false for non-string titles when resolving trailing literals", () => {
+    const result = resolveTrailingTitleConversionLiteral(null, {
+      referenceDate: new Date(2026, 0, 6)
+    });
+    assert.deepStrictEqual(result, {
+      found: false,
+      literal: ""
+    });
   });
 
   it("returns no highlights when there are no matches", () => {

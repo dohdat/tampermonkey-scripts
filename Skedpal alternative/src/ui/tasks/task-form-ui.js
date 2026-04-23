@@ -22,6 +22,7 @@ import {
   pruneTitleLiteralList,
   serializeTitleLiteralList
 } from "../title-date-utils.js";
+import { resolveTrailingTitleConversionLiteral } from "../title-conversion-backspace.js";
 import { state } from "../state/page-state.js";
 import {
   renderTaskSectionOptions,
@@ -150,6 +151,47 @@ export function handleTaskTitleConversionPreviewClick(event) {
   updateTaskTitleConversionPreview();
   event.preventDefault();
   event.stopPropagation();
+}
+
+function isPlainBackspace(event) {
+  return Boolean(
+    event?.key === "Backspace" &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey
+  );
+}
+
+function shouldHandleTaskTitleBackspace(event) {
+  if (!taskTitleInput || event?.target !== taskTitleInput || !isPlainBackspace(event)) {
+    return false;
+  }
+  const value = taskTitleInput.value || "";
+  const selectionStart = Number.isFinite(taskTitleInput.selectionStart)
+    ? taskTitleInput.selectionStart
+    : value.length;
+  const selectionEnd = Number.isFinite(taskTitleInput.selectionEnd)
+    ? taskTitleInput.selectionEnd
+    : value.length;
+  return selectionStart === selectionEnd && selectionEnd === value.length;
+}
+
+export function handleTaskTitleInputBackspace(event) {
+  if (!shouldHandleTaskTitleBackspace(event)) {
+    return false;
+  }
+  const value = taskTitleInput.value || "";
+  const literals = readTitleLiterals(taskTitleInput, value);
+  const result = resolveTrailingTitleConversionLiteral(value, { literals });
+  if (!result.found) {
+    return false;
+  }
+  addTitleLiteral(taskTitleInput, value, result.literal);
+  event.preventDefault();
+  updateTaskTitleConversionPreview();
+  taskTitleInput.setSelectionRange?.(value.length, value.length);
+  return true;
 }
 
 function setTaskFormCopy(copy) {

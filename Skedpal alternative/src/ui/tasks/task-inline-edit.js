@@ -22,6 +22,7 @@ import {
   showTaskTitleGrammarUndoBanner
 } from "./task-title-grammar-undo.js";
 import { buildOpenInNewTabIcon } from "../utils.js";
+import { handleInlineTitleInputBackspace } from "./task-inline-edit-backspace.js";
 
 const inlineTitleGrammarSuccessTimers = new WeakMap();
 const INLINE_GRAMMAR_DEFAULT_LABEL = "Fix grammar";
@@ -523,6 +524,9 @@ function startInlineTitleEdit(titleEl, task, options = {}) {
   }
 
   async function handleInlineTitleKeydown(event) {
+    if (handleInlineTitleInputBackspace(event, input, preview)) {
+      return;
+    }
     if (event.key === "Enter") {
       event.preventDefault();
       finishInlineEdit(true);

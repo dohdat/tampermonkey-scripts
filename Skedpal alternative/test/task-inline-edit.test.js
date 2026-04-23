@@ -1198,6 +1198,174 @@ describe("inline edit parsing guard", () => {
     assert.strictEqual(literalStopped, true);
   });
 
+  it("keeps inline title text while removing trailing parsed token on Backspace", async () => {
+    const { handleTaskTitleDoubleClick } = await import(
+      "../src/ui/tasks/task-inline-edit.js"
+    );
+    const { state } = await import("../src/ui/state/page-state.js");
+    const task = { id: "t-inline-weekly", title: "Test task weekly" };
+    state.tasksCache = [task];
+
+    const card = document.createElement("div");
+    card.dataset.taskId = task.id;
+    const row = document.createElement("div");
+    row.classList.add("task-title-row");
+    const titleEl = document.createElement("div");
+    titleEl.setAttribute("data-test-skedpal", "task-title");
+    const span = document.createElement("span");
+    titleEl.appendChild(span);
+    row.appendChild(titleEl);
+    card.appendChild(row);
+
+    handleTaskTitleDoubleClick({
+      target: span,
+      clientX: 0,
+      preventDefault: () => {},
+      stopPropagation: () => {}
+    });
+
+    const input = findByTestAttr(titleEl, "task-title-inline-input");
+    const preview = findByTestAttr(titleEl, "task-title-inline-conversion-preview");
+    assert.ok(input);
+    assert.ok(preview);
+    input.selectionStart = input.value.length;
+    input.selectionEnd = input.value.length;
+    input.dispatchEvent({ type: "input" });
+    assert.strictEqual(preview.classList.contains("opacity-0"), false);
+
+    let prevented = false;
+    await input.listeners.keydown({
+      type: "keydown",
+      key: "Backspace",
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(input.value, "Test task weekly");
+    assert.ok(input.dataset.titleLiterals.includes("weekly"));
+    assert.strictEqual(preview.classList.contains("opacity-0"), true);
+  });
+
+  it("keeps remaining inline title highlights visible when Backspace removes only the trailing token", async () => {
+    const { handleTaskTitleDoubleClick } = await import(
+      "../src/ui/tasks/task-inline-edit.js"
+    );
+    const { state } = await import("../src/ui/state/page-state.js");
+    const task = { id: "t-inline-two-tokens", title: "Test task tomorrow weekly" };
+    state.tasksCache = [task];
+
+    const card = document.createElement("div");
+    card.dataset.taskId = task.id;
+    const row = document.createElement("div");
+    row.classList.add("task-title-row");
+    const titleEl = document.createElement("div");
+    titleEl.setAttribute("data-test-skedpal", "task-title");
+    const span = document.createElement("span");
+    titleEl.appendChild(span);
+    row.appendChild(titleEl);
+    card.appendChild(row);
+
+    handleTaskTitleDoubleClick({
+      target: span,
+      clientX: 0,
+      preventDefault: () => {},
+      stopPropagation: () => {}
+    });
+
+    const input = findByTestAttr(titleEl, "task-title-inline-input");
+    const preview = findByTestAttr(titleEl, "task-title-inline-conversion-preview");
+    assert.ok(input);
+    assert.ok(preview);
+    input.selectionStart = input.value.length;
+    input.selectionEnd = input.value.length;
+    input.dispatchEvent({ type: "input" });
+
+    let prevented = false;
+    await input.listeners.keydown({
+      type: "keydown",
+      key: "Backspace",
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(input.value, "Test task tomorrow weekly");
+    assert.ok(input.dataset.titleLiterals.includes("weekly"));
+    assert.strictEqual(preview.classList.contains("opacity-0"), false);
+    assert.ok(preview.innerHTML.includes("task-title-conversion-highlight"));
+  });
+
+  it("keeps normal Backspace behavior in inline title edit when there is no trailing parsed token", async () => {
+    const { handleTaskTitleDoubleClick } = await import(
+      "../src/ui/tasks/task-inline-edit.js"
+    );
+    const { state } = await import("../src/ui/state/page-state.js");
+    const task = { id: "t-inline-no-token", title: "Test task notes" };
+    state.tasksCache = [task];
+
+    const card = document.createElement("div");
+    card.dataset.taskId = task.id;
+    const row = document.createElement("div");
+    row.classList.add("task-title-row");
+    const titleEl = document.createElement("div");
+    titleEl.setAttribute("data-test-skedpal", "task-title");
+    const span = document.createElement("span");
+    titleEl.appendChild(span);
+    row.appendChild(titleEl);
+    card.appendChild(row);
+
+    handleTaskTitleDoubleClick({
+      target: span,
+      clientX: 0,
+      preventDefault: () => {},
+      stopPropagation: () => {}
+    });
+
+    const input = findByTestAttr(titleEl, "task-title-inline-input");
+    assert.ok(input);
+    input.selectionStart = input.value.length;
+    input.selectionEnd = input.value.length;
+
+    let prevented = false;
+    await input.listeners.keydown({
+      type: "keydown",
+      key: "Backspace",
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(prevented, false);
+    assert.strictEqual(input.value, "Test task notes");
+    assert.strictEqual(input.dataset.titleLiterals, undefined);
+  });
+
+  it("removes the trailing inline title token even when preview state is unavailable", async () => {
+    const { handleInlineTitleInputBackspace } = await import(
+      "../src/ui/tasks/task-inline-edit-backspace.js"
+    );
+    const input = document.createElement("input");
+    input.value = "Test task weekly";
+    input.selectionStart = undefined;
+    input.selectionEnd = undefined;
+    let prevented = false;
+
+    const handled = handleInlineTitleInputBackspace({
+      key: "Backspace",
+      preventDefault: () => {
+        prevented = true;
+      }
+    }, input);
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(input.value, "Test task weekly");
+    assert.strictEqual(input.dataset.titleLiterals, "[\"weekly\"]");
+  });
+
   it("commits inline edit with Enter when no changes", async () => {
     const { handleTaskTitleDoubleClick } = await import(
       "../src/ui/tasks/task-inline-edit.js"

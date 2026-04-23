@@ -1,4 +1,5 @@
 import { handleAddSubsection } from "../sections.js";
+import { handleAddTaskInputBackspace } from "./task-add-row-backspace.js";
 import {
   handleAddTaskInputTabGrammar,
   handleAddTaskInputSubmit,
@@ -54,6 +55,7 @@ function getAddTaskInputContext(input) {
 export async function handleTaskListInputKeydown(event, options = {}) {
   const input = event.target;
   if (!(input instanceof HTMLElement)) {return;}
+  if (handleAddTaskInputBackspace(event)) {return;}
   if (event.key === "Escape" && input.matches("[data-add-task-input]")) {
     event.preventDefault();
     collapseAddTaskRowForInput(input);

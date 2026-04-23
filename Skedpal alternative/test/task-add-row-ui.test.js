@@ -24,6 +24,7 @@ import {
   handleAddTaskLiteralClick,
   parseClipboardTaskTitles
 } from "../src/ui/tasks/task-add-row.js";
+import { handleAddTaskInputBackspace } from "../src/ui/tasks/task-add-row-backspace.js";
 import { handleTaskListInputKeydown, handleTaskListInputPaste } from "../src/ui/tasks/task-list-inputs.js";
 import { deleteTask, getAllTasks } from "../src/data/db.js";
 import { state } from "../src/ui/state/page-state.js";
@@ -722,6 +723,198 @@ describe("task add row ui helpers", () => {
 
     assert.strictEqual(prevented, true);
     assert.strictEqual(input.classList.contains("hidden"), true);
+  });
+
+  it("keeps the trailing quick-edit text and removes its token on Backspace in quick add", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input._matches.add("[data-add-task-input]");
+    input.value = "Review inbox tomorrow";
+    input.selectionStart = input.value.length;
+    input.selectionEnd = input.value.length;
+    handleAddTaskInputConversion({ target: input });
+    let prevented = false;
+
+    const handled = handleAddTaskInputBackspace({
+      key: "Backspace",
+      target: input,
+      preventDefault() {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(input.value, "Review inbox tomorrow");
+    assert.strictEqual(input.dataset.titleLiterals, "[\"tomorrow\"]");
+    assert.strictEqual(preview.classList.contains("opacity-0"), true);
+  });
+
+  it("keeps other quick-edit highlights visible when Backspace removes only the trailing token", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input._matches.add("[data-add-task-input]");
+    input.value = "Review inbox tomorrow weekly";
+    input.selectionStart = input.value.length;
+    input.selectionEnd = input.value.length;
+    handleAddTaskInputConversion({ target: input });
+    let prevented = false;
+
+    const handled = handleAddTaskInputBackspace({
+      key: "Backspace",
+      target: input,
+      preventDefault() {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(input.value, "Review inbox tomorrow weekly");
+    assert.strictEqual(input.dataset.titleLiterals, "[\"weekly\"]");
+    assert.strictEqual(preview.classList.contains("opacity-0"), false);
+    assert.ok(preview.innerHTML.includes("task-title-conversion-highlight"));
+  });
+
+  it("keeps normal Backspace behavior when the caret is not at the end of quick add", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input._matches.add("[data-add-task-input]");
+    input.value = "Review inbox tomorrow";
+    input.selectionStart = 6;
+    input.selectionEnd = 6;
+    let prevented = false;
+
+    const handled = handleAddTaskInputBackspace({
+      key: "Backspace",
+      target: input,
+      preventDefault() {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, false);
+    assert.strictEqual(prevented, false);
+    assert.strictEqual(input.value, "Review inbox tomorrow");
+  });
+
+  it("keeps normal Backspace behavior when quick add has no trailing quick-edit token", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input._matches.add("[data-add-task-input]");
+    input.value = "Review inbox";
+    input.selectionStart = input.value.length;
+    input.selectionEnd = input.value.length;
+    let prevented = false;
+
+    const handled = handleAddTaskInputBackspace({
+      key: "Backspace",
+      target: input,
+      preventDefault() {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, false);
+    assert.strictEqual(prevented, false);
+    assert.strictEqual(input.value, "Review inbox");
+  });
+
+  it("ignores non-Backspace keys for quick-add token removal", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input._matches.add("[data-add-task-input]");
+    input.value = "Review inbox tomorrow";
+    input.selectionStart = input.value.length;
+    input.selectionEnd = input.value.length;
+    let prevented = false;
+
+    const handled = handleAddTaskInputBackspace({
+      key: "Delete",
+      target: input,
+      preventDefault() {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, false);
+    assert.strictEqual(prevented, false);
+    assert.strictEqual(input.value, "Review inbox tomorrow");
+  });
+
+  it("removes the trailing quick-edit token even when quick add preview is missing", async () => {
+    const input = new FakeElement("input");
+    const row = new FakeElement("div");
+    input._matches.add("[data-add-task-input]");
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    row.querySelector = () => null;
+    input.value = "Review inbox weekly";
+    input.selectionStart = undefined;
+    input.selectionEnd = undefined;
+    let prevented = false;
+
+    const handled = handleAddTaskInputBackspace({
+      key: "Backspace",
+      target: input,
+      preventDefault() {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(input.value, "Review inbox weekly");
+    assert.strictEqual(input.dataset.titleLiterals, "[\"weekly\"]");
   });
 
   it("handles empty subsection input on Enter without adding a subsection", async () => {

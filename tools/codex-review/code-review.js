@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.39
+// @version      0.41
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -656,6 +656,8 @@ var GitLabAutoReviewers = (function () {
             '   - Identify duplicate code that should be consolidated into functions.\n' +
             '   - Flag magic numbers that should be constants.\n' +
             '   - Add comprehensive test coverage for all newly introduced code paths, including edge cases and failure scenarios.\n' +
+            '   - Do not allow engineers to add new WDIO `.spec` tests; they may modify existing `.spec` tests when needed, but any net-new integration tests must be written in Playwright.\n' +
+            '   - For any critical behavior in the diff, suggest adding or updating Playwright integration coverage when it is missing or insufficient.\n' +
             '   - Check for performance issues or unnecessary complexity.\n' +
             '   - Verify consistency with the project style.\n' +
             '   - Identify potential security issues or inadequate logging.\n' +

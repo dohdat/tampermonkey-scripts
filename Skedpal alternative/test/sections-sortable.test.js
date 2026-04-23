@@ -1,9 +1,16 @@
 import assert from "assert";
 import { describe, it } from "mocha";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 
 const { buildSectionOrder, buildSubsectionListFromOrder, addCollapsedId } = await import(
   "../src/ui/sections-sortable-helpers.js"
 );
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const projectRoot = path.resolve(__dirname, "..");
 
 describe("sections sortable", () => {
   it("orders sections by the dragged id list", () => {
@@ -48,5 +55,21 @@ describe("sections sortable", () => {
   it("handles non-array inputs when adding collapsed ids", () => {
     assert.deepStrictEqual(addCollapsedId(null, "a"), ["a"]);
     assert.deepStrictEqual(addCollapsedId(undefined, ""), []);
+  });
+
+  it("starts subsection collapse only after Sortable drag begins", () => {
+    const source = fs.readFileSync(
+      path.join(projectRoot, "src", "ui", "sections-sortable.js"),
+      "utf8"
+    );
+    const subsectionSortableBlock = source.match(
+      /const sortable = new Sortable\(container, \{[\s\S]*?onEnd: handleSubsectionSortEnd[\s\S]*?\}\);/
+    )?.[0] || "";
+
+    assert.ok(source.includes("function handleSubsectionSortStart(event)"));
+    assert.ok(subsectionSortableBlock.includes("onStart: handleSubsectionSortStart"));
+    assert.ok(!subsectionSortableBlock.includes("forceFallback: true"));
+    assert.ok(source.includes('const handle = event.target?.closest?.("[data-section-drag-handle]");'));
+    assert.ok(source.includes('style.setAttribute("data-test-skedpal", "section-sortable-styles");'));
   });
 });

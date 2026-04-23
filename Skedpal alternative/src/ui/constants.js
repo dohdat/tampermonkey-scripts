@@ -235,6 +235,7 @@ export const TASK_ZONE_CLASS = "task-drop-zone";
 export const TASK_PLACEHOLDER_CLASS = "task-drop-placeholder";
 export const TASK_SORT_GROUP = "tasks-board";
 export const TASK_SORTABLE_STYLE_ID = "task-sortable-styles";
+export const SECTION_SORTABLE_STYLE_ID = "section-sortable-styles";
 export const TASK_CARD_SELECTOR = "[data-task-id]";
 export const TASK_SELECTED_CLASS = "sortable-selected";
 export const TASK_SELECTION_MIN_COUNT = TWO;

@@ -1,6 +1,6 @@
 import Sortable from "../../vendor/sortable.esm.js";
 import { saveSettings } from "../data/db.js";
-import { ONE_HUNDRED, caretRightIconSvg } from "./constants.js";
+import { ONE_HUNDRED, SECTION_SORTABLE_STYLE_ID, caretRightIconSvg } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { renderSections, renderTaskSectionOptions } from "./sections.js";
 import { renderFavoriteShortcuts } from "./sections-favorites.js";
@@ -19,6 +19,23 @@ export function destroySectionSortables() {
 }
 
 export { buildSectionOrder, buildSubsectionListFromOrder };
+
+export function ensureSectionSortableStyles() {
+  if (document.getElementById(SECTION_SORTABLE_STYLE_ID)) {return;}
+  const style = document.createElement("style");
+  style.id = SECTION_SORTABLE_STYLE_ID;
+  style.setAttribute("data-test-skedpal", "section-sortable-styles");
+  style.textContent = `
+.template-sortable-ghost { opacity: 0.55; }
+.template-sortable-drag { opacity: 0.9; }
+.template-sortable-chosen {
+  box-shadow: 0 10px 25px rgba(var(--color-lime-400-rgb), 0.25);
+  outline: 2px solid rgba(var(--color-lime-400-rgb), 0.35);
+  outline-offset: 2px;
+}
+`;
+  document.head.appendChild(style);
+}
 
 function getSectionIdsFromDom(list) {
   return [...(list?.querySelectorAll?.("[data-section-card]") || [])]
@@ -174,12 +191,19 @@ async function handleSubsectionSortEnd(event) {
   });
 }
 
+function handleSubsectionSortStart(event) {
+  const subsectionCard = event.item;
+  const subsectionId = subsectionCard?.dataset?.subsectionCard || "";
+  collapseSubsectionCard(subsectionCard, subsectionId);
+}
+
 export function setupSectionSortables(taskList) {
   destroySectionSortables();
   if (!taskList) {return;}
   if (state.zoomFilter?.type === "task") {return;}
   const sectionCards = taskList.querySelectorAll("[data-section-card]");
   if (!sectionCards.length) {return;}
+  ensureSectionSortableStyles();
   const sectionSortable = new Sortable(taskList, {
     animation: ONE_HUNDRED,
     draggable: "[data-section-card]",
@@ -204,28 +228,21 @@ export function setupSectionSortables(taskList) {
       animation: ONE_HUNDRED,
       draggable: "[data-subsection-card]",
       handle: "[data-subsection-drag-handle]",
-      forceFallback: true,
       fallbackOnBody: true,
       ghostClass: "template-sortable-ghost",
       chosenClass: "template-sortable-chosen",
       dragClass: "template-sortable-drag",
       swapThreshold: 0.65,
       onMove: isSubsectionMoveValid,
+      onStart: handleSubsectionSortStart,
       onEnd: handleSubsectionSortEnd
     });
     sectionSortableInstances.push(sortable);
   });
 
   function handleDragHandlePointerDown(event) {
-    const handle = event.target?.closest?.(
-      "[data-section-drag-handle],[data-subsection-drag-handle]"
-    );
+    const handle = event.target?.closest?.("[data-section-drag-handle]");
     if (!handle) {return;}
-    if (handle.dataset.subsectionDragHandle !== undefined) {
-      const subsectionCard = handle.closest?.("[data-subsection-card]");
-      collapseSubsectionCard(subsectionCard, handle.dataset.subsectionDragHandle || "");
-      return;
-    }
     if (handle.dataset.sectionDragHandle !== undefined) {
       const sectionCard = handle.closest?.("[data-section-card]");
       collapseSectionCard(sectionCard, handle.dataset.sectionDragHandle || "");

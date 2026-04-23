@@ -77,4 +77,32 @@ describe("pinned-filter-utils", () => {
     assert.deepStrictEqual(result.filteredOccurrenceIds, []);
     assert.deepStrictEqual(result.filteredTaskIds, []);
   });
+
+  it("promotes pinned completion-based daily repeats to task-level pins", () => {
+    const tasks = [
+      {
+        id: "repeat-task",
+        repeat: { type: "custom", unit: "day", interval: 7, dayMode: "completion" },
+        repeatAnchor: new Date(2026, 1, 10, 0, 0, 0),
+        completed: false,
+        completedOccurrences: []
+      }
+    ];
+
+    const result = filterPinnedInputs(
+      tasks,
+      [{
+        taskId: "repeat-task",
+        occurrenceId: "repeat-task-2026-02-10",
+        start: "2026-02-11T09:00:00.000Z",
+        end: "2026-02-11T10:00:00.000Z"
+      }],
+      "repeat-task-2026-02-10",
+      null
+    );
+
+    assert.strictEqual(result.filteredPlacements.length, 1);
+    assert.deepStrictEqual(result.filteredOccurrenceIds, ["repeat-task-2026-02-10"]);
+    assert.deepStrictEqual(result.filteredTaskIds, ["repeat-task"]);
+  });
 });

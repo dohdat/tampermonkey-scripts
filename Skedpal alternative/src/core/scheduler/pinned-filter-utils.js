@@ -17,6 +17,16 @@ function isRepeatTask(task) {
   return Boolean(task?.repeat && task.repeat.type && task.repeat.type !== "none");
 }
 
+function isCompletionBasedDailyRepeat(task) {
+  return Boolean(
+    task?.repeat &&
+    task.repeat.type &&
+    task.repeat.type !== "none" &&
+    task.repeat.unit === "day" &&
+    task.repeat.dayMode === "completion"
+  );
+}
+
 function shouldKeepPinnedPlacement(placement, taskById, completedStoreByTaskId) {
   if (!placement?.taskId) {return false;}
   const task = taskById.get(placement.taskId);
@@ -42,6 +52,18 @@ function resolveTaskIdFromOccurrenceId(occurrenceId) {
   return localKeyMatch[1];
 }
 
+function addCompletionBasedDailyPinnedTaskIds(taskIds, placements, taskById) {
+  placements.forEach((placement) => {
+    const taskId = placement?.taskId;
+    if (!taskId || taskIds.has(taskId)) {return;}
+    const task = taskById.get(taskId);
+    if (isCompletionBasedDailyRepeat(task)) {
+      taskIds.add(taskId);
+    }
+  });
+  return taskIds;
+}
+
 export function filterPinnedInputs(tasks, pinnedPlacements, pinnedOccurrenceIds, pinnedTaskIds) {
   const taskById = buildTaskMap(tasks);
   const completedStoreByTaskId = buildCompletedStoreByTask(tasks);
@@ -56,11 +78,14 @@ export function filterPinnedInputs(tasks, pinnedPlacements, pinnedOccurrenceIds,
       return Boolean(task && !task.completed);
     })
   );
-  const filteredTaskIds = Array.from(
+  const filteredTaskIdSet = new Set(
     Array.from(normalizeIdCollection(pinnedTaskIds)).filter((taskId) => {
       const task = taskById.get(taskId);
       return Boolean(task && !task.completed);
     })
+  );
+  const filteredTaskIds = Array.from(
+    addCompletionBasedDailyPinnedTaskIds(filteredTaskIdSet, filteredPlacements, taskById)
   );
   return {
     filteredPlacements,

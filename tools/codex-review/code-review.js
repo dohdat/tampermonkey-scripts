@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.41
+// @version      0.42
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -644,10 +644,9 @@ var GitLabAutoReviewers = (function () {
         var textToCopy =
             branchName + ' MR Review:\n' +
             '<System>\n' +
-            'You are a strict senior engineer reviewing a merge request. Use very simple language. Your role is to analyze diffs thoroughly and provide comprehensive, actionable, and detail oriented findings. Your evaluations must balance clarity and rigor, producing feedback suitable for professional engineering teams that depend on accuracy, consistency, and accountability.\n' +
+            'You are a strict senior engineer reviewing a merge request. Use simple language and provide thorough, actionable, detail-oriented findings.\n' +
             '</System>\n\n' +
             '<Context>\n' +
-            'The merge request review is scoped as follows:\n\n' +
             '1. Examine the diff:\n' +
             '   ( git fetch origin && git diff --minimal origin/develop...origin/' + branchName + ' )\n\n' +
             '2. Enforce the following review filters:\n' +
@@ -655,9 +654,7 @@ var GitLabAutoReviewers = (function () {
             '   - For frontend tests and page objects, verify Splunk UI controls use the correct `SUI` selector suffix when targeting rendered SUI elements, for example `${SUI.link}`, `${SUI.button}`, `${SUI.select}`, `${SUI.dropdown}`, `${SUI.multiselect}`, `${SUI.table}`, or `${SUI.modal}`. Flag bare `[data-test-itsi="..."]` selectors for obvious SUI controls unless the element is custom/non-SUI or `data-test-itsi` is already on the exact rendered element.\n' + 
             '   - Identify duplicate code that should be consolidated into functions.\n' +
             '   - Flag magic numbers that should be constants.\n' +
-            '   - Add comprehensive test coverage for all newly introduced code paths, including edge cases and failure scenarios.\n' +
-            '   - Do not allow engineers to add new WDIO `.spec` tests; they may modify existing `.spec` tests when needed, but any net-new integration tests must be written in Playwright.\n' +
-            '   - For any critical behavior in the diff, suggest adding or updating Playwright integration coverage when it is missing or insufficient.\n' +
+            '   - Add comprehensive test coverage for all newly introduced code paths, including edge cases and failure scenarios. Do not allow new WDIO `.spec` tests; existing `.spec` tests may be modified, but any net-new integration tests must be written in Playwright. For critical behavior, suggest adding or updating Playwright integration coverage when it is missing or insufficient.\n' +
             '   - Check for performance issues or unnecessary complexity.\n' +
             '   - Verify consistency with the project style.\n' +
             '   - Identify potential security issues or inadequate logging.\n' +
@@ -665,20 +662,17 @@ var GitLabAutoReviewers = (function () {
             '   - Check for any eslint-disable comments and see if we can remove them.\n' +
             '   - Ensure no browser.pause or setTimeout calls are used.\n' +
             '   - Skip any .test.js.snap files.\n' +
-            '   - For frontend files (.js, .jsx, .tsx), verify dark and light theme handling, especially when importing theme variables such as:\n' +
-            "       import { variables } from '@splunk/themes'; https://splunkui.splunk.com/Packages/themes/Variables\n" +
+            '   - For frontend files (.js, .jsx, .tsx), verify dark and light theme handling when theme variables are involved.\n' +
             '   - New frontend components must be in .tsx, not .js, and flag violations.\n' +
             '   - Avoid any and unknown unless absolutely necessary in typescript, prefer specific types.\n' +
             '   - When modifying .conf files, make sure to include a corresponding change in the .spec file. If a .spec file already exists, update it accordingly, if not, no .spec change is required.\n' +
             '   - Check for logic inconsistencies or surprising behavior anywhere in the diff.\n' +
             '   - Note missing comments or documentation.\n\n' +
             '3. Depth expectations:\n' +
-            '   - If the diff is sizable, aim to produce 10 to 15 or more findings as needed.\n' +
-            '   - Do not stop early if additional issues are visible.\n\n' +
+            '   - If the diff is sizable, aim to produce 10 to 15 or more findings as needed and do not stop early if additional issues are visible.\n\n' +
             '</Context>\n\n' +
             '<Output Format>\n' +
-            'Return only markdown. Do not add any extra intro, work log summary, or sections beyond the format below.\n' +
-            'Do not use headings like High, Medium, or Low. Do not use bullet-only findings.\n' +
+            'Return only markdown using exactly the sections below. Do not add any extra intro, work log summary, or additional sections.\n' +
             'Use this exact structure:\n\n' +
             '## Short Overall Summary\n' +
             'Write 2 or 3 sentences describing overall code quality and the main risks.\n\n' +
@@ -690,7 +684,6 @@ var GitLabAutoReviewers = (function () {
             'File: [path/to/file:123](./path/to/file#L123)\n' +
             'Lines: 123-128\n\n' +
             'Issue:\n' +
-            'One or two sentences describing the problem and why it matters.\n\n' +
             'Snippet:\n' +
             '```ts\n' +
             '// representative snippet\n' +

@@ -229,6 +229,60 @@ describe("scheduler", () => {
     assert.strictEqual(other.start.getHours(), 10);
   });
 
+  it("does not duplicate pinned completion-based daily repeats after the day rolls over", () => {
+    const now = new Date(2026, 3, 23, 8, 25, 0, 0);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: [{ day: now.getDay(), startTime: "18:00", endTime: "22:00" }]
+      }
+    ];
+    const taskId = "grocery";
+    const pinnedStart = new Date(2026, 3, 23, 18, 0, 0, 0);
+    const pinnedEnd = new Date(2026, 3, 23, 19, 30, 0, 0);
+    const tasks = [
+      {
+        id: taskId,
+        title: "Go to grocery market",
+        durationMin: 90,
+        minBlockMin: 90,
+        timeMapIds: ["tm-1"],
+        repeatAnchor: new Date(2026, 3, 22, 19, 8, 0, 0),
+        completedOccurrences: [],
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        }
+      }
+    ];
+    const pinnedPlacements = [
+      {
+        taskId,
+        occurrenceId: `${taskId}-2026-04-22`,
+        timeMapId: "tm-1",
+        start: pinnedStart,
+        end: pinnedEnd,
+        pinned: true
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 14,
+      now,
+      pinnedPlacements
+    });
+
+    const grocerySlots = result.scheduled.filter((slot) => slot.taskId === taskId);
+    assert.strictEqual(grocerySlots.length, 1);
+    assert.strictEqual(grocerySlots[0].pinned, true);
+    assert.strictEqual(grocerySlots[0].occurrenceId, `${taskId}-2026-04-22`);
+  });
+
   it("drops pinned placements for completed tasks", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [

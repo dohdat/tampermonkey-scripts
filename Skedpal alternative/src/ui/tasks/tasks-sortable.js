@@ -141,6 +141,51 @@ function getRootTaskIds(taskIds, tasks) {
   });
 }
 
+function getSortableElement(sortableOrElement) {
+  return sortableOrElement?.el || sortableOrElement || null;
+}
+
+export function isKnownTaskDropZone(zone, settings = state.settingsCache) {
+  const targetZone = getSortableElement(zone);
+  if (!targetZone?.dataset || targetZone.dataset.dropSection === undefined) {return false;}
+  const sectionId = (targetZone.dataset.dropSection || "").trim();
+  const subsectionId = (targetZone.dataset.dropSubsection || "").trim();
+  if (!sectionId) {return !subsectionId;}
+  const sectionExists = (settings.sections || []).some((section) => section?.id === sectionId);
+  if (!sectionExists) {return false;}
+  if (!subsectionId) {return true;}
+  return (settings.subsections?.[sectionId] || []).some((sub) => sub?.id === subsectionId);
+}
+
+function getDraggedTaskIdsForDrop(dragEl) {
+  const draggedId = dragEl?.dataset?.taskId || "";
+  const selectedIds = state.taskSelectionIds instanceof Set
+    ? [...state.taskSelectionIds].filter(Boolean)
+    : [];
+  if (draggedId && selectedIds.includes(draggedId)) {
+    return selectedIds;
+  }
+  return draggedId ? [draggedId] : [];
+}
+
+export function hasCompatibleDraggedTaskSources(taskIds, tasks = state.tasksCache) {
+  const rootIds = getRootTaskIds(taskIds, tasks);
+  if (rootIds.length <= 1) {return true;}
+  const byId = new Map((tasks || []).map((task) => [task.id, task]));
+  const sourceKeys = new Set(
+    rootIds
+      .map((id) => byId.get(id))
+      .filter(Boolean)
+      .map((task) => getContainerKey(task.section, task.subsection))
+  );
+  return sourceKeys.size <= 1;
+}
+
+export function canPutTaskInZone(to, _from, dragEl) {
+  if (!isKnownTaskDropZone(to)) {return false;}
+  return hasCompatibleDraggedTaskSources(getDraggedTaskIdsForDrop(dragEl));
+}
+
 function buildSortContext(evt) {
   const movedTaskId = evt.item?.dataset?.taskId;
   const targetZone = evt.to?.closest?.("[data-drop-section]");
@@ -331,7 +376,7 @@ export function setupTaskSortables() {
   const zones = [...taskList.querySelectorAll(`.${TASK_ZONE_CLASS}`)];
   zones.forEach((zone) => {
     const sortable = new Sortable(zone, {
-      group: { name: TASK_SORT_GROUP, pull: true, put: true },
+      group: { name: TASK_SORT_GROUP, pull: true, put: canPutTaskInZone },
       animation: ONE_HUNDRED,
       draggable: "[data-task-id]",
       handle: "[data-task-drag-handle]",

@@ -51,6 +51,10 @@ function buildSubsectionAddTaskRow(showAddTaskRow, isNoSection, sectionId, subse
   });
 }
 
+export function shouldRenderSubsectionTaskZone(subTasks, showAddTaskRow) {
+  return Boolean(showAddTaskRow) || (Array.isArray(subTasks) && subTasks.length > 0);
+}
+
 function shouldUseSubsectionVirtualization({
   enableVirtualization,
   isCollapsed,
@@ -120,6 +124,10 @@ export function buildSubsectionZone(
 ) {
   const { enableVirtualization, isCollapsed, shouldCancel, showAddTaskRow } = options;
   const addTaskRow = buildSubsectionAddTaskRow(showAddTaskRow, isNoSection, sectionId, sub.id);
+  const subTasks = sortTasksByOrder(sectionTasks.filter((t) => t.subsection === sub.id));
+  if (!shouldRenderSubsectionTaskZone(subTasks, showAddTaskRow)) {
+    return null;
+  }
   const subZone = document.createElement("div");
   subZone.className =
     "rounded-lg border-dashed border-slate-700 bg-slate-900/40 px-2 py-2 space-y-2";
@@ -130,7 +138,6 @@ export function buildSubsectionZone(
   subZoneList.className = "flex flex-col gap-2";
   subZoneList.classList.add(TASK_ZONE_CLASS);
   subZoneList.setAttribute("data-test-skedpal", "subsection-task-zone");
-  const subTasks = sortTasksByOrder(sectionTasks.filter((t) => t.subsection === sub.id));
   renderSubsectionTaskList(subZoneList, subTasks, {
     ...context,
     sectionId: isNoSection ? "" : sectionId,

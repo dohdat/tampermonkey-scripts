@@ -90,6 +90,7 @@ describe("sections sortable", () => {
     assert.ok(source.includes("function handleSubsectionSortStart(event)"));
     assert.ok(subsectionSortableBlock.includes("onStart: handleSubsectionSortStart"));
     assert.ok(subsectionSortableBlock.includes("onEnd: handleSubsectionSortEndAndSync"));
+    assert.ok(subsectionSortableBlock.includes("put: canPutSubsectionInContainer"));
     assert.ok(!subsectionSortableBlock.includes("forceFallback: true"));
     assert.ok(source.includes('const handle = event.target?.closest?.("[data-section-drag-handle]");'));
     assert.ok(source.includes('style.setAttribute("data-test-skedpal", "section-sortable-styles");'));

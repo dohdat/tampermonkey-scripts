@@ -14,6 +14,7 @@ global.document = {
 
 const { buildInheritedSubtaskUpdate } = await import("../src/ui/utils.js");
 const { computeTaskReorderUpdatesForMultiple } = await import("../src/ui/tasks/tasks.js");
+const { state } = await import("../src/ui/state/page-state.js");
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, "..");
@@ -183,6 +184,79 @@ describe("task sortable", () => {
     );
   });
 
+  it("rejects unknown task drop zones and mixed-source task selections", async () => {
+    installTasksSortableDomStubs();
+    const {
+      canPutTaskInZone,
+      hasCompatibleDraggedTaskSources,
+      isKnownTaskDropZone
+    } = await import("../src/ui/tasks/tasks-sortable.js");
+    const settings = {
+      sections: [{ id: "section-1" }],
+      subsections: { "section-1": [{ id: "sub-1" }] }
+    };
+    const validZone = new FakeSortableNode({
+      dropSection: "section-1",
+      dropSubsection: "sub-1"
+    });
+    const sectionZone = new FakeSortableNode({
+      dropSection: "section-1",
+      dropSubsection: ""
+    });
+    const rootZone = new FakeSortableNode({
+      dropSection: "",
+      dropSubsection: ""
+    });
+    const impossibleRootZone = new FakeSortableNode({
+      dropSection: "",
+      dropSubsection: "sub-1"
+    });
+    const invalidZone = new FakeSortableNode({
+      dropSection: "section-1",
+      dropSubsection: "missing-sub"
+    });
+    const tasks = [
+      { id: "t1", section: "section-1", subsection: "sub-1" },
+      { id: "t2", section: "section-2", subsection: "" }
+    ];
+    const originalSettings = state.settingsCache;
+    const originalTasks = state.tasksCache;
+    const originalSelection = state.taskSelectionIds;
+
+    try {
+      state.settingsCache = settings;
+      state.tasksCache = tasks;
+      state.taskSelectionIds = new Set(["t1", "t2"]);
+
+      assert.strictEqual(isKnownTaskDropZone({ el: validZone }, settings), true);
+      assert.strictEqual(isKnownTaskDropZone(sectionZone, settings), true);
+      assert.strictEqual(isKnownTaskDropZone(rootZone, settings), true);
+      assert.strictEqual(isKnownTaskDropZone(impossibleRootZone, settings), false);
+      assert.strictEqual(isKnownTaskDropZone(new FakeSortableNode({}), settings), false);
+      assert.strictEqual(isKnownTaskDropZone(invalidZone, settings), false);
+      assert.strictEqual(hasCompatibleDraggedTaskSources(["t1", "t2"], tasks), false);
+      assert.strictEqual(hasCompatibleDraggedTaskSources([], tasks), true);
+      assert.strictEqual(hasCompatibleDraggedTaskSources(["t1"], tasks), true);
+      assert.strictEqual(
+        canPutTaskInZone({ el: validZone }, null, new FakeSortableNode({ taskId: "t1" })),
+        false
+      );
+      state.taskSelectionIds = new Set();
+      assert.strictEqual(
+        canPutTaskInZone({ el: validZone }, null, new FakeSortableNode({ taskId: "t1" })),
+        true
+      );
+      assert.strictEqual(
+        canPutTaskInZone({ el: invalidZone }, null, new FakeSortableNode({ taskId: "t1" })),
+        false
+      );
+    } finally {
+      state.settingsCache = originalSettings;
+      state.tasksCache = originalTasks;
+      state.taskSelectionIds = originalSelection;
+    }
+  });
+
   it("restricts dragging to the task drag handle selector", () => {
     const source = fs.readFileSync(
       path.join(projectRoot, "src", "ui", "tasks", "tasks-sortable.js"),
@@ -193,6 +267,7 @@ describe("task sortable", () => {
     assert.ok(
       source.includes('filter: `.${TASK_PLACEHOLDER_CLASS}, input, textarea, select, label`')
     );
+    assert.ok(source.includes("put: canPutTaskInZone"));
     assert.ok(
       source.includes('border-radius: var(--size-16px);')
     );

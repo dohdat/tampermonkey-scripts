@@ -363,23 +363,24 @@ function renderSubsection(sub, section, sectionTasks, context, options) {
   const showAddTaskRow =
     children.length === 0 ||
     (state.zoomFilter?.type === "subsection" && state.zoomFilter.subsectionId === sub.id);
-  subBody.appendChild(
-    buildSubsectionZone(
-      sub,
-      section.id,
-      isNoSection,
-      sectionTasks,
-      context,
-      suppressPlaceholders,
-      renderToken,
-      {
-        enableVirtualization,
-        isCollapsed,
-        shouldCancel: buildShouldCancel(renderToken),
-        showAddTaskRow
-      }
-    )
+  const subsectionTaskZone = buildSubsectionZone(
+    sub,
+    section.id,
+    isNoSection,
+    sectionTasks,
+    context,
+    suppressPlaceholders,
+    renderToken,
+    {
+      enableVirtualization,
+      isCollapsed,
+      shouldCancel: buildShouldCancel(renderToken),
+      showAddTaskRow
+    }
   );
+  if (subsectionTaskZone) {
+    subBody.appendChild(subsectionTaskZone);
+  }
   if (children.length) {
     const childWrap = document.createElement("div");
     childWrap.className =

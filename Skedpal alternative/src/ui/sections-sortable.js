@@ -95,6 +95,12 @@ function isSubsectionMoveValid(event) {
   return !dragged.contains(targetContainer);
 }
 
+function canPutSubsectionInContainer(to, _from, dragEl) {
+  const targetContainer = to?.el || to || null;
+  if (!dragEl || !targetContainer) {return false;}
+  return !dragEl.contains(targetContainer);
+}
+
 function getSubsectionSortUpdate(event) {
   if (!event?.to) {return null;}
   if (event.from === event.to && event.oldIndex === event.newIndex) {return null;}
@@ -240,7 +246,7 @@ export function setupSectionSortables(taskList) {
       group: {
         name: `subsections-${container.dataset.sectionId || "default"}`,
         pull: true,
-        put: true
+        put: canPutSubsectionInContainer
       },
       animation: ONE_HUNDRED,
       draggable: "[data-subsection-card]",

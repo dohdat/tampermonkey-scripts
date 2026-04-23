@@ -69,7 +69,8 @@ installDomStubs();
 
 const {
   buildChildSubsectionInput,
-  buildSubsectionZone
+  buildSubsectionZone,
+  shouldRenderSubsectionTaskZone
 } = await import("../src/ui/tasks/task-subsection-zone.js");
 
 function buildContext(tasks) {
@@ -232,5 +233,28 @@ describe("task subsection zone", () => {
     assert.strictEqual(zone.children.length, 1);
     assert.strictEqual(zone.children[0].attributes["data-test-skedpal"], "subsection-task-zone");
     assert.strictEqual(zone.children[0].children.length, 0);
+  });
+
+  it("omits empty task drop zones when no add row is available", () => {
+    const zone = buildSubsectionZone(
+      { id: "sub-1", name: "Parent subsection" },
+      "section-1",
+      false,
+      [],
+      buildContext([]),
+      false,
+      1,
+      {
+        enableVirtualization: false,
+        isCollapsed: false,
+        shouldCancel: null,
+        showAddTaskRow: false
+      }
+    );
+
+    assert.strictEqual(zone, null);
+    assert.strictEqual(shouldRenderSubsectionTaskZone([], false), false);
+    assert.strictEqual(shouldRenderSubsectionTaskZone([], true), true);
+    assert.strictEqual(shouldRenderSubsectionTaskZone([{ id: "task-1" }], false), true);
   });
 });

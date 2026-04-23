@@ -20,6 +20,12 @@ export function buildSubsectionListFromOrder(list, orderedNodes) {
   return [...next, ...remaining];
 }
 
+export function didSortableEventMoveDom(event) {
+  if (!event) {return false;}
+  if (event.from !== event.to) {return true;}
+  return event.oldIndex !== event.newIndex;
+}
+
 export function addCollapsedId(list, id) {
   if (!id) {return Array.isArray(list) ? list : [];}
   const base = Array.isArray(list) ? list.filter(Boolean) : [];

@@ -163,6 +163,26 @@ describe("task sortable", () => {
     assert.strictEqual(getDropBeforeId(draggedTask), "task-future-1");
   });
 
+  it("detects task drops that moved the DOM without a persisted reorder", async () => {
+    installTasksSortableDomStubs();
+    const { didSortableEventMoveDom } = await import("../src/ui/tasks/tasks-sortable.js");
+    const source = {};
+    const target = {};
+
+    assert.strictEqual(
+      didSortableEventMoveDom({ from: source, to: target, oldIndex: 0, newIndex: 0 }),
+      true
+    );
+    assert.strictEqual(
+      didSortableEventMoveDom({ from: source, to: source, oldIndex: 0, newIndex: 2 }),
+      true
+    );
+    assert.strictEqual(
+      didSortableEventMoveDom({ from: source, to: source, oldIndex: 1, newIndex: 1 }),
+      false
+    );
+  });
+
   it("restricts dragging to the task drag handle selector", () => {
     const source = fs.readFileSync(
       path.join(projectRoot, "src", "ui", "tasks", "tasks-sortable.js"),

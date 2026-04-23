@@ -78,6 +78,18 @@ export function getDropBeforeId(element) {
   }
   return null;
 }
+
+export function didSortableEventMoveDom(event) {
+  if (!event) {return false;}
+  if (event.from !== event.to) {return true;}
+  return event.oldIndex !== event.newIndex;
+}
+
+async function reloadTasksAfterRejectedDrop() {
+  const { loadTasks } = await import("./tasks-actions.js");
+  await loadTasks();
+}
+
 function findAdjacentTaskIdExcluding(card, direction, excludedIds) {
   if (!card) {return "";}
   let node = direction > 0 ? card.nextElementSibling : card.previousElementSibling;
@@ -357,9 +369,8 @@ export function setupTaskSortables() {
         const collapsedOnDrag = event.item?.dataset?.collapsedOnDrag === "1";
         handleTaskSortEnd(event)
           .then(async (changed) => {
-            if (collapsedOnDrag && !changed) {
-              const { loadTasks } = await import("./tasks-actions.js");
-              await loadTasks();
+            if (!changed && (collapsedOnDrag || didSortableEventMoveDom(event))) {
+              await reloadTasksAfterRejectedDrop();
             }
           })
           .catch((error) => console.error("Task sort failed", error));

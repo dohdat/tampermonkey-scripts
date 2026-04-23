@@ -4,9 +4,12 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
-const { buildSectionOrder, buildSubsectionListFromOrder, addCollapsedId } = await import(
-  "../src/ui/sections-sortable-helpers.js"
-);
+const {
+  buildSectionOrder,
+  buildSubsectionListFromOrder,
+  addCollapsedId,
+  didSortableEventMoveDom
+} = await import("../src/ui/sections-sortable-helpers.js");
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -57,6 +60,24 @@ describe("sections sortable", () => {
     assert.deepStrictEqual(addCollapsedId(undefined, ""), []);
   });
 
+  it("detects section drops that moved the DOM without a settings update", () => {
+    const source = {};
+    const target = {};
+
+    assert.strictEqual(
+      didSortableEventMoveDom({ from: source, to: target, oldIndex: 0, newIndex: 0 }),
+      true
+    );
+    assert.strictEqual(
+      didSortableEventMoveDom({ from: source, to: source, oldIndex: 0, newIndex: 2 }),
+      true
+    );
+    assert.strictEqual(
+      didSortableEventMoveDom({ from: source, to: source, oldIndex: 1, newIndex: 1 }),
+      false
+    );
+  });
+
   it("starts subsection collapse only after Sortable drag begins", () => {
     const source = fs.readFileSync(
       path.join(projectRoot, "src", "ui", "sections-sortable.js"),
@@ -68,6 +89,7 @@ describe("sections sortable", () => {
 
     assert.ok(source.includes("function handleSubsectionSortStart(event)"));
     assert.ok(subsectionSortableBlock.includes("onStart: handleSubsectionSortStart"));
+    assert.ok(subsectionSortableBlock.includes("onEnd: handleSubsectionSortEndAndSync"));
     assert.ok(!subsectionSortableBlock.includes("forceFallback: true"));
     assert.ok(source.includes('const handle = event.target?.closest?.("[data-section-drag-handle]");'));
     assert.ok(source.includes('style.setAttribute("data-test-skedpal", "section-sortable-styles");'));

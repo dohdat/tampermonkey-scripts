@@ -8,7 +8,8 @@ import { renderTimeMapsAndTasks } from "./tasks/tasks-actions.js";
 import {
   buildSectionOrder,
   buildSubsectionListFromOrder,
-  addCollapsedId
+  addCollapsedId,
+  didSortableEventMoveDom
 } from "./sections-sortable-helpers.js";
 
 let sectionSortableInstances = [];
@@ -156,11 +157,11 @@ function collapseSubsectionCard(subsectionCard, subsectionId) {
 }
 
 async function handleSectionSortEnd(event) {
-  if (!event?.to) {return;}
-  if (event.from === event.to && event.oldIndex === event.newIndex) {return;}
+  if (!event?.to) {return false;}
+  if (!didSortableEventMoveDom(event)) {return false;}
   const orderedIds = getSectionIdsFromDom(event.to);
-  if (!orderedIds.length) {return;}
-  if (!hasSectionOrderChanged(state.settingsCache.sections || [], orderedIds)) {return;}
+  if (!orderedIds.length) {return false;}
+  if (!hasSectionOrderChanged(state.settingsCache.sections || [], orderedIds)) {return false;}
   const updated = buildSectionOrder(state.settingsCache.sections || [], orderedIds);
   const movedId = event.item?.dataset?.sectionCard || "";
   if (movedId) {
@@ -172,11 +173,12 @@ async function handleSectionSortEnd(event) {
     sections: updated,
     collapsedSections
   });
+  return true;
 }
 
 async function handleSubsectionSortEnd(event) {
   const update = getSubsectionSortUpdate(event);
-  if (!update) {return;}
+  if (!update) {return false;}
   const movedId = event.item?.dataset?.subsectionCard || "";
   if (movedId) {
     state.collapsedSubsections.add(movedId);
@@ -189,6 +191,21 @@ async function handleSubsectionSortEnd(event) {
     subsections: nextSubsections,
     collapsedSubsections
   });
+  return true;
+}
+
+async function handleSectionSortEndAndSync(event) {
+  const changed = await handleSectionSortEnd(event);
+  if (!changed && didSortableEventMoveDom(event)) {
+    renderTimeMapsAndTasks(state.tasksTimeMapsCache || []);
+  }
+}
+
+async function handleSubsectionSortEndAndSync(event) {
+  const changed = await handleSubsectionSortEnd(event);
+  if (!changed && didSortableEventMoveDom(event)) {
+    renderTimeMapsAndTasks(state.tasksTimeMapsCache || []);
+  }
 }
 
 function handleSubsectionSortStart(event) {
@@ -214,7 +231,7 @@ export function setupSectionSortables(taskList) {
     chosenClass: "template-sortable-chosen",
     dragClass: "template-sortable-drag",
     swapThreshold: 0.65,
-    onEnd: handleSectionSortEnd
+    onEnd: handleSectionSortEndAndSync
   });
   sectionSortableInstances.push(sectionSortable);
   const subsectionContainers = taskList.querySelectorAll("[data-subsection-container]");
@@ -235,7 +252,7 @@ export function setupSectionSortables(taskList) {
       swapThreshold: 0.65,
       onMove: isSubsectionMoveValid,
       onStart: handleSubsectionSortStart,
-      onEnd: handleSubsectionSortEnd
+      onEnd: handleSubsectionSortEndAndSync
     });
     sectionSortableInstances.push(sortable);
   });

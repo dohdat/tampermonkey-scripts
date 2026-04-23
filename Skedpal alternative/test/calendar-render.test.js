@@ -274,6 +274,12 @@ describe("calendar render", () => {
     assert.strictEqual(completes.length, 1);
     assert.strictEqual(completes[0].attributes["data-skedpal-tooltip"], "Mark completed");
     assert.strictEqual(completes[0].attributes.title, undefined);
+    const defaultIcons = findByTestId(events[0], "calendar-event-complete-icon-default");
+    const hoverIcons = findByTestId(events[0], "calendar-event-complete-icon-hover");
+    assert.strictEqual(defaultIcons.length, 1);
+    assert.strictEqual(hoverIcons.length, 1);
+    assert.ok(defaultIcons[0].className.includes("calendar-event-complete__icon--default"));
+    assert.ok(hoverIcons[0].className.includes("calendar-event-complete__icon--hover"));
     assert.ok(events[0].className.includes("calendar-event--task"));
   });
 

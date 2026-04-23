@@ -16,6 +16,7 @@ import {
   TWO_FIFTY_FIVE,
   removeIconSvg,
   pinIconSvg,
+  checkboxCheckedIconSvg,
   checkboxIconSvg,
   streakIconSvg
 } from "./constants.js";
@@ -244,15 +245,37 @@ function buildExternalDeleteButton(event) {
   return deleteBtn;
 }
 
+function buildCalendarCompleteIcon(testId, iconSvg, extraClass = "") {
+  const icon = document.createElement("span");
+  icon.className = `calendar-event-complete__icon ${extraClass}`.trim();
+  icon.setAttribute("data-test-skedpal", testId);
+  icon.setAttribute("aria-hidden", "true");
+  icon.innerHTML = iconSvg;
+  return icon;
+}
+
 function buildCompleteButton(event) {
   const completeBtn = document.createElement("button");
   completeBtn.type = "button";
   completeBtn.className = "calendar-event-complete";
-  completeBtn.innerHTML = checkboxIconSvg;
   setCalendarControlTooltip(completeBtn, "Mark completed");
   completeBtn.dataset.calendarEventComplete = "true";
   completeBtn.setAttribute("aria-label", `Complete ${event?.title || "task"}`);
   completeBtn.setAttribute("data-test-skedpal", "calendar-event-complete");
+  completeBtn.appendChild(
+    buildCalendarCompleteIcon(
+      "calendar-event-complete-icon-default",
+      checkboxIconSvg,
+      "calendar-event-complete__icon--default"
+    )
+  );
+  completeBtn.appendChild(
+    buildCalendarCompleteIcon(
+      "calendar-event-complete-icon-hover",
+      checkboxCheckedIconSvg,
+      "calendar-event-complete__icon--hover"
+    )
+  );
   return completeBtn;
 }
 

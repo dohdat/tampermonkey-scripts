@@ -1,4 +1,8 @@
-import { TASK_ZONE_CLASS, plusIconSvg } from "../constants.js";
+import {
+  TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS,
+  TASK_ZONE_CLASS,
+  plusIconSvg
+} from "../constants.js";
 import { state } from "../state/page-state.js";
 import { buildIconButton } from "../icon-button.js";
 import { sortTasksByOrder } from "../utils.js";
@@ -55,6 +59,10 @@ export function shouldRenderSubsectionTaskZone(subTasks, showAddTaskRow) {
   return Boolean(showAddTaskRow) || (Array.isArray(subTasks) && subTasks.length > 0);
 }
 
+function shouldRenderSubsectionDropZone(subTasks, showAddTaskRow, allowEmptyDropZone) {
+  return shouldRenderSubsectionTaskZone(subTasks, showAddTaskRow) || Boolean(allowEmptyDropZone);
+}
+
 function shouldUseSubsectionVirtualization({
   enableVirtualization,
   isCollapsed,
@@ -102,14 +110,21 @@ function findFutureSeparatorNode(container) {
   ) || null;
 }
 
-function placeSubsectionAddTaskRow(subZone, subZoneList, addTaskRow) {
+function placeSubsectionAddTaskRow(subZoneList, addTaskRow) {
   if (!addTaskRow) {return;}
   const separatorNode = findFutureSeparatorNode(subZoneList);
   if (separatorNode) {
     subZoneList.insertBefore(addTaskRow, separatorNode);
     return;
   }
-  subZone.appendChild(addTaskRow);
+  subZoneList.appendChild(addTaskRow);
+}
+
+function markEmptyDropZone(subZoneList, subTasks, addTaskRow) {
+  const hasVisibleDropContent = subTasks.length > 0 || Boolean(addTaskRow);
+  subZoneList.classList[hasVisibleDropContent ? "remove" : "add"](
+    TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS
+  );
 }
 
 export function buildSubsectionZone(
@@ -122,10 +137,16 @@ export function buildSubsectionZone(
   renderToken,
   options = {}
 ) {
-  const { enableVirtualization, isCollapsed, shouldCancel, showAddTaskRow } = options;
+  const {
+    allowEmptyDropZone = true,
+    enableVirtualization,
+    isCollapsed,
+    shouldCancel,
+    showAddTaskRow
+  } = options;
   const addTaskRow = buildSubsectionAddTaskRow(showAddTaskRow, isNoSection, sectionId, sub.id);
   const subTasks = sortTasksByOrder(sectionTasks.filter((t) => t.subsection === sub.id));
-  if (!shouldRenderSubsectionTaskZone(subTasks, showAddTaskRow)) {
+  if (!shouldRenderSubsectionDropZone(subTasks, showAddTaskRow, allowEmptyDropZone)) {
     return null;
   }
   const subZone = document.createElement("div");
@@ -138,6 +159,7 @@ export function buildSubsectionZone(
   subZoneList.className = "flex flex-col gap-2";
   subZoneList.classList.add(TASK_ZONE_CLASS);
   subZoneList.setAttribute("data-test-skedpal", "subsection-task-zone");
+  markEmptyDropZone(subZoneList, subTasks, addTaskRow);
   renderSubsectionTaskList(subZoneList, subTasks, {
     ...context,
     sectionId: isNoSection ? "" : sectionId,
@@ -149,6 +171,6 @@ export function buildSubsectionZone(
     shouldCancel
   });
   subZone.appendChild(subZoneList);
-  placeSubsectionAddTaskRow(subZone, subZoneList, addTaskRow);
+  placeSubsectionAddTaskRow(subZoneList, addTaskRow);
   return subZone;
 }

@@ -91,7 +91,7 @@ describe("task subsection zone", () => {
     installDomStubs();
   });
 
-  it("renders the quick add row after the task list when no separator is present", () => {
+  it("renders the quick add row inside the task drop zone when no separator is present", () => {
     const tasks = [
       {
         id: "task-1",
@@ -119,8 +119,10 @@ describe("task subsection zone", () => {
       }
     );
 
+    assert.strictEqual(zone.children.length, 1);
     assert.strictEqual(zone.children[0].attributes["data-test-skedpal"], "subsection-task-zone");
-    assert.strictEqual(zone.children[1].attributes["data-test-skedpal"], "task-add-row");
+    assert.strictEqual(zone.children[0].children[0].dataset.taskId, "task-1");
+    assert.strictEqual(zone.children[0].children[1].attributes["data-test-skedpal"], "task-add-row");
   });
 
   it("renders the quick add row above the future separator inside the list", () => {
@@ -235,7 +237,7 @@ describe("task subsection zone", () => {
     assert.strictEqual(zone.children[0].children.length, 0);
   });
 
-  it("omits empty task drop zones when no add row is available", () => {
+  it("renders empty task drop zones for subsection drag targets", () => {
     const zone = buildSubsectionZone(
       { id: "sub-1", name: "Parent subsection" },
       "section-1",
@@ -252,9 +254,32 @@ describe("task subsection zone", () => {
       }
     );
 
-    assert.strictEqual(zone, null);
+    assert.ok(zone);
+    assert.strictEqual(zone.children[0].attributes["data-test-skedpal"], "subsection-task-zone");
+    assert.strictEqual(zone.children[0].classList.contains("min-h-8"), true);
     assert.strictEqual(shouldRenderSubsectionTaskZone([], false), false);
     assert.strictEqual(shouldRenderSubsectionTaskZone([], true), true);
     assert.strictEqual(shouldRenderSubsectionTaskZone([{ id: "task-1" }], false), true);
+  });
+
+  it("can still omit empty task drop zones when explicitly disabled", () => {
+    const zone = buildSubsectionZone(
+      { id: "sub-1", name: "Parent subsection" },
+      "section-1",
+      false,
+      [],
+      buildContext([]),
+      false,
+      1,
+      {
+        allowEmptyDropZone: false,
+        enableVirtualization: false,
+        isCollapsed: false,
+        shouldCancel: null,
+        showAddTaskRow: false
+      }
+    );
+
+    assert.strictEqual(zone, null);
   });
 });

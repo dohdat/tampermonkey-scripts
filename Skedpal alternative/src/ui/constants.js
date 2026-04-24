@@ -233,6 +233,7 @@ export const TASK_IMAGE_DELETING_ALL_LABEL = "Deleting attachments...";
 export const TASK_IMAGE_DELETED_ALL_LABEL = "Attachments deleted.";
 export const TASK_ZONE_CLASS = "task-drop-zone";
 export const TASK_PLACEHOLDER_CLASS = "task-drop-placeholder";
+export const TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS = "min-h-8";
 export const TASK_SORT_GROUP = "tasks-board";
 export const TASK_SORTABLE_STYLE_ID = "task-sortable-styles";
 export const SECTION_SORTABLE_STYLE_ID = "section-sortable-styles";

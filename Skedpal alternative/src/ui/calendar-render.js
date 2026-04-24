@@ -25,7 +25,6 @@ import { themeColors } from "./theme.js";
 import { state } from "./state/page-state.js";
 import { applyCalendarEventAccessibility } from "./calendar-event-accessibility.js";
 import { formatEventTimeRange } from "./calendar-event-formatting.js";
-import { buildExternalEventIcon } from "./calendar-event-icons.js";
 import {
   buildCalendarEventStatusWrap,
   buildEventTitle,
@@ -361,11 +360,6 @@ function applyFutureStartVisualState(block, event, source) {
   block.classList.add("opacity-60");
 }
 
-function appendCalendarEventTitleDecoration(title, source) {
-  if (source !== "external") {return;}
-  title.prepend(buildExternalEventIcon());
-}
-
 function appendCalendarEventControls(block, { source, event, statusWrap }) {
   if (source === "external") {
     block.appendChild(buildExternalDeleteButton(event));
@@ -424,7 +418,6 @@ function buildCalendarEventBlock(item, timeMapColorById) {
   const statusWrap = source === "task"
     ? buildCalendarEventStatusWrap({ showFutureStartIndicator, track })
     : null;
-  appendCalendarEventTitleDecoration(title, source);
   const time = document.createElement("div");
   time.className = "calendar-event-time";
   time.textContent = formatEventTimeRange(item.eventStart, item.eventEnd);
@@ -475,9 +468,6 @@ function buildAllDayEventBlock(event, timeMapColorById) {
   applyCalendarEventAccessibility(block, item, { allDay: true });
   setCalendarControlTooltip(block, getEventTitleMeta(item).fallbackTitle);
   const title = buildEventTitle(item);
-  if (source === "external") {
-    title.prepend(buildExternalEventIcon());
-  }
   const time = document.createElement("div");
   time.className = "calendar-event-time";
   time.textContent = CALENDAR_ALL_DAY_LABEL;

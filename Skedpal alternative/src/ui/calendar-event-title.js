@@ -1,5 +1,6 @@
 import { isVideoMeetingUrl, parseExternalEventTitle } from "./calendar-external-title.js";
 import {
+  buildExternalEventIcon,
   buildTaskFutureStartIndicator,
   buildTaskNotesIndicator,
   buildVideoMeetingLink
@@ -38,15 +39,43 @@ export function shouldShowFutureStartIndicator(event, source = event?.source || 
   return source === "task" && isStartFromNotToday(event?.startFrom, new Date());
 }
 
-function appendTaskTitleIndicators(title, { hasNotes = false } = {}) {
+function appendTaskTitleIndicators(titleMain, { hasNotes = false } = {}) {
   if (hasNotes) {
-    title.appendChild(buildTaskNotesIndicator());
+    titleMain.appendChild(buildTaskNotesIndicator());
   }
 }
 
-function appendTaskTitleActionLinks(title, { meetingUrl = "", calendarUrl = "" } = {}) {
+function buildCalendarTitleText(text, { hasActionLinks = false } = {}) {
+  const titleTextNode = document.createElement("span");
+  titleTextNode.textContent = text;
+  titleTextNode.className = hasActionLinks
+    ? "calendar-event-title-link calendar-event-title-link-text"
+    : "calendar-event-title-text";
+  titleTextNode.setAttribute(
+    "data-test-skedpal",
+    hasActionLinks ? "calendar-event-title-link-text" : "calendar-event-title-text"
+  );
+  return titleTextNode;
+}
+
+function buildCalendarTitleMain({ fallbackTitle, hasActionLinks, hasNotes, source }) {
+  const titleMain = document.createElement("span");
+  titleMain.className = "calendar-event-title-main";
+  titleMain.setAttribute("data-test-skedpal", "calendar-event-title-main");
+  if (source === "external") {
+    titleMain.appendChild(buildExternalEventIcon());
+  }
+  titleMain.appendChild(buildCalendarTitleText(fallbackTitle, { hasActionLinks }));
+  appendTaskTitleIndicators(titleMain, { hasNotes });
+  return titleMain;
+}
+
+function buildTaskTitleActionLinks({ meetingUrl = "", calendarUrl = "" } = {}) {
+  const actions = document.createElement("span");
+  actions.className = "calendar-event-title-actions";
+  actions.setAttribute("data-test-skedpal", "calendar-event-title-actions");
   if (meetingUrl) {
-    title.appendChild(buildVideoMeetingLink(meetingUrl));
+    actions.appendChild(buildVideoMeetingLink(meetingUrl));
   }
   if (calendarUrl) {
     const titleLink = document.createElement("a");
@@ -58,8 +87,9 @@ function appendTaskTitleActionLinks(title, { meetingUrl = "", calendarUrl = "" }
     titleLink.setAttribute("data-skedpal-tooltip", "Open in new tab");
     titleLink.setAttribute("data-test-skedpal", "calendar-event-title-link");
     titleLink.appendChild(buildOpenInNewTabIcon("calendar-event-title-link-icon"));
-    title.appendChild(titleLink);
+    actions.appendChild(titleLink);
   }
+  return actions.children.length ? actions : null;
 }
 
 export function buildEventTitle(item) {
@@ -67,17 +97,17 @@ export function buildEventTitle(item) {
   const source = item?.event?.source || "task";
   const hasNotes = source !== "external" && hasTaskNotesContent(item?.event?.notes || "");
   const title = document.createElement("div");
-  title.className = "calendar-event-title inline-flex items-center gap-1.5";
-  title.setAttribute("data-test-skedpal", "calendar-event-title");
   const hasActionLinks = Boolean(calendarUrl || meetingUrl);
-  const titleTextNode = document.createElement("span");
-  titleTextNode.textContent = fallbackTitle;
-  if (hasActionLinks) {
-    titleTextNode.className = "calendar-event-title-link calendar-event-title-link-text";
-    titleTextNode.setAttribute("data-test-skedpal", "calendar-event-title-link-text");
-    title.appendChild(titleTextNode);
-    appendTaskTitleIndicators(title, { hasNotes });
-    appendTaskTitleActionLinks(title, { meetingUrl, calendarUrl });
+  title.className = hasActionLinks
+    ? "calendar-event-title calendar-event-title--with-actions"
+    : "calendar-event-title";
+  title.setAttribute("data-test-skedpal", "calendar-event-title");
+  if (hasActionLinks || hasNotes || source === "external") {
+    title.appendChild(buildCalendarTitleMain({ fallbackTitle, hasActionLinks, hasNotes, source }));
+    const actionLinks = buildTaskTitleActionLinks({ meetingUrl, calendarUrl });
+    if (actionLinks) {
+      title.appendChild(actionLinks);
+    }
     return title;
   }
   title.textContent = fallbackTitle;

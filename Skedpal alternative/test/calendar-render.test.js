@@ -646,9 +646,15 @@ describe("calendar render", () => {
     assert.strictEqual(videoLinks[0].attributes["data-skedpal-tooltip"], "Open video call");
     const videoIcons = findByTestId(events[0], "calendar-event-video-icon");
     assert.strictEqual(videoIcons.length, 1);
-    assert.strictEqual(titles[0].children[1], linkText[0]);
-    assert.strictEqual(titles[0].children[2], videoLinks[0]);
-    assert.strictEqual(titles[0].children[3], links[0]);
+    const titleMain = findByTestId(events[0], "calendar-event-title-main");
+    const titleActions = findByTestId(events[0], "calendar-event-title-actions");
+    assert.strictEqual(titleMain.length, 1);
+    assert.strictEqual(titleActions.length, 1);
+    assert.strictEqual(titles[0].children[0], titleMain[0]);
+    assert.strictEqual(titles[0].children[1], titleActions[0]);
+    assert.strictEqual(titleMain[0].children[1], linkText[0]);
+    assert.strictEqual(titleActions[0].children[0], videoLinks[0]);
+    assert.strictEqual(titleActions[0].children[1], links[0]);
   });
 
   it("falls back to no-title when cleanup removes the raw external title", async () => {
@@ -692,9 +698,13 @@ describe("calendar render", () => {
     assert.strictEqual(videoIcons.length, 1);
     const titles = findByTestId(events[0], "calendar-event-title");
     assert.strictEqual(titles.length, 1);
-    assert.strictEqual(titles[0].children[1], linkText[0]);
-    assert.strictEqual(titles[0].children[2], videoLinks[0]);
-    assert.strictEqual(titles[0].children[3], links[0]);
+    const titleMain = findByTestId(events[0], "calendar-event-title-main");
+    const titleActions = findByTestId(events[0], "calendar-event-title-actions");
+    assert.strictEqual(titleMain.length, 1);
+    assert.strictEqual(titleActions.length, 1);
+    assert.strictEqual(titleMain[0].children[1], linkText[0]);
+    assert.strictEqual(titleActions[0].children[0], videoLinks[0]);
+    assert.strictEqual(titleActions[0].children[1], links[0]);
   });
 
   it("strips UID from titles without links", async () => {
@@ -724,9 +734,9 @@ describe("calendar render", () => {
 
     const events = findByTestId(domRefs.calendarGrid, "calendar-event");
     assert.strictEqual(events.length, 1);
-    const titles = findByTestId(events[0], "calendar-event-title");
-    assert.strictEqual(titles.length, 1);
-    assert.strictEqual(titles[0].textContent, "Focus time");
+    const titleText = findByTestId(events[0], "calendar-event-title-text");
+    assert.strictEqual(titleText.length, 1);
+    assert.strictEqual(titleText[0].textContent, "Focus time");
     const videoIcons = findByTestId(events[0], "calendar-event-video-icon");
     assert.strictEqual(videoIcons.length, 0);
   });
@@ -770,8 +780,12 @@ describe("calendar render", () => {
     const linkText = findByTestId(events[0], "calendar-event-title-link-text");
     assert.strictEqual(titles.length, 1);
     assert.strictEqual(linkText.length, 1);
-    assert.strictEqual(titles[0].children[1], linkText[0]);
-    assert.strictEqual(titles[0].children[2], videoLinks[0]);
+    const titleMain = findByTestId(events[0], "calendar-event-title-main");
+    const titleActions = findByTestId(events[0], "calendar-event-title-actions");
+    assert.strictEqual(titleMain.length, 1);
+    assert.strictEqual(titleActions.length, 1);
+    assert.strictEqual(titleMain[0].children[1], linkText[0]);
+    assert.strictEqual(titleActions[0].children[0], videoLinks[0]);
   });
 
   it("does not show the video icon for non-meeting external links", async () => {

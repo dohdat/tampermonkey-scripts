@@ -89,7 +89,10 @@ import { showNotificationBanner, showUndoBanner } from "./notifications.js";
 import { HOUR_HEIGHT } from "./calendar-render.js";
 import { buildCalendarFrameDataSignature, buildCalendarRenderSignature, renderCalendarFrame } from "./calendar-frame.js";
 import { playTaskCompletionSound } from "./task-completion-sound.js";
-import { triggerCalendarCompletionFeedback } from "./tasks/task-completion-feedback.js";
+import {
+  triggerCalendarCompletionFeedback,
+  waitForTaskCompletionFeedback
+} from "./tasks/task-completion-feedback.js";
 let nowIndicatorTimer = null;
 let calendarViewInitialized = false;
 let calendarRenderVersion = 0;
@@ -168,10 +171,11 @@ export async function completeScheduledTask(eventMeta, options = {}) {
   const { completeBtn = null } = options;
   const task = state.tasksCache.find((candidate) => candidate.id === eventMeta.taskId);
   if (!task) {return;}
-  triggerCalendarCompletionFeedback(completeBtn);
+  const shouldHoldForFeedback = triggerCalendarCompletionFeedback(completeBtn);
   if (task.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE) {
     const occurrenceIso = getOccurrenceIsoFromMeta(eventMeta);
     if (!occurrenceIso) {return;}
+    await waitForTaskCompletionFeedback(shouldHoldForFeedback);
     window.dispatchEvent(
       new CustomEvent("skedpal:repeat-occurrence-complete", {
         detail: { taskId: task.id, occurrenceIso }
@@ -195,6 +199,7 @@ export async function completeScheduledTask(eventMeta, options = {}) {
     };
   });
   void playTaskCompletionSound();
+  await waitForTaskCompletionFeedback(shouldHoldForFeedback);
   await saveTasks(updates);
   await persistGoogleCalendarTaskCompletionSettings(updates);
   emitTasksUpdated();

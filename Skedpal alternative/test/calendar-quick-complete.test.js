@@ -83,6 +83,7 @@ function clearDb(dbName) {
 installDomStubs();
 
 const { DB_NAME, TASK_STATUS_COMPLETED } = await import("../src/constants.js");
+const { TASK_COMPLETE_FEEDBACK_HOLD_MS } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { completeScheduledTask } = await import("../src/ui/calendar.js");
 const { getAllTasks } = await import("../src/data/db.js");
@@ -141,6 +142,56 @@ describe("calendar quick complete", () => {
     });
     const after = await getAllTasks();
     assert.strictEqual(after.length, before.length);
+  });
+
+  it("holds calendar completion updates until visual feedback can play", async () => {
+    const originalSetTimeout = globalThis.setTimeout;
+    let capturedCallback = null;
+    let capturedDelay = null;
+    let tasksUpdated = false;
+    const handleTasksUpdated = () => {
+      tasksUpdated = true;
+    };
+    globalThis.setTimeout = (callback, delay) => {
+      capturedCallback = callback;
+      capturedDelay = delay;
+      return 1;
+    };
+    window.addEventListener("skedpal:tasks-updated", handleTasksUpdated);
+    const start = new Date("2026-01-06T12:00:00.000Z");
+    const end = new Date("2026-01-06T13:00:00.000Z");
+    state.tasksCache = [
+      {
+        id: "task-feedback",
+        title: "Feedback task",
+        scheduleStatus: "scheduled",
+        completed: false,
+        scheduledInstances: [{ start: start.toISOString(), end: end.toISOString() }]
+      }
+    ];
+
+    try {
+      const pending = completeScheduledTask(
+        { taskId: "task-feedback", start, end },
+        { completeBtn: new FakeElement("button") }
+      );
+      await Promise.resolve();
+
+      assert.strictEqual(capturedDelay, TASK_COMPLETE_FEEDBACK_HOLD_MS);
+      assert.ok(typeof capturedCallback === "function");
+      assert.deepStrictEqual(await getAllTasks(), []);
+      assert.strictEqual(tasksUpdated, false);
+
+      capturedCallback();
+      await pending;
+
+      const saved = await getAllTasks();
+      assert.strictEqual(saved[0].completed, true);
+      assert.strictEqual(tasksUpdated, true);
+    } finally {
+      globalThis.setTimeout = originalSetTimeout;
+      window.removeEventListener("skedpal:tasks-updated", handleTasksUpdated);
+    }
   });
 
   it("skips repeat completion when the start time is invalid", async () => {

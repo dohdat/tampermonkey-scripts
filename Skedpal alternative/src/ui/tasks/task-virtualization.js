@@ -215,8 +215,7 @@ class TaskVirtualizer {
   }
 
   shouldSuspendUpdates() {
-    const draggingId = state.draggingTaskId;
-    return Boolean(draggingId && this.indexById.has(draggingId));
+    return Boolean(state.draggingTaskId);
   }
 
   getPinnedIndices() {

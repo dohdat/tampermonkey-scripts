@@ -523,6 +523,38 @@ describe("task virtualization helpers", () => {
     assert.strictEqual(listEl.style.paddingBottom, "0px");
   });
 
+  it("suspends destination virtualizer updates during a cross-list drag", () => {
+    const tasks = [
+      createTask("task-a", 1),
+      createTask("task-b", 2),
+      createTask("task-c", 3),
+      createTask("task-d", 4)
+    ];
+    tasks.forEach((task) => heightByTaskId.set(task.id, 40));
+
+    const listEl = documentStub.createElement("div");
+    listEl.isConnected = true;
+    listEl._rect = { top: 0, left: 0, width: 320, height: 160, right: 320, bottom: 160 };
+    listEl.getBoundingClientRect = () => ({
+      ...listEl._rect,
+      top: -windowStub.scrollY,
+      bottom: listEl._rect.height - windowStub.scrollY
+    });
+    const context = createContext(tasks, state);
+
+    virtualization.registerTaskVirtualizer({ listEl, tasks, context });
+    virtualization.initializeTaskVirtualizers();
+
+    assert.deepStrictEqual(readRenderedTaskIds(listEl), ["task-a", "task-b", "task-c"]);
+
+    state.draggingTaskId = "task-from-other-list";
+    windowStub.scrollY = 120;
+    virtualization.scheduleTaskVirtualizationUpdate();
+    flushAnimationFrames();
+
+    assert.deepStrictEqual(readRenderedTaskIds(listEl), ["task-a", "task-b", "task-c"]);
+  });
+
   it("schedules virtualization updates without crashing", () => {
     virtualization.scheduleTaskVirtualizationUpdate();
     virtualization.destroyTaskVirtualizers();

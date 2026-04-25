@@ -103,6 +103,7 @@ function buildDomRefs() {
     new FakeElement("button"),
     new FakeElement("button"),
     new FakeElement("button"),
+    new FakeElement("button"),
     new FakeElement("button")
   ];
   actions[0].dataset.calendarEventAction = "complete";
@@ -110,6 +111,7 @@ function buildDomRefs() {
   actions[2].dataset.calendarEventAction = "defer";
   actions[3].dataset.calendarEventAction = "edit";
   actions[4].dataset.calendarEventAction = "delete";
+  actions[5].dataset.calendarEventAction = "history";
   return {
     modal,
     eyebrow: new FakeElement("p"),
@@ -120,8 +122,24 @@ function buildDomRefs() {
     defer: new FakeElement("input"),
     close: new FakeElement("button"),
     toolbar: new FakeElement("div"),
+    repeatCompleteModal: new FakeElement("div"),
+    repeatCompleteList: new FakeElement("div"),
+    repeatCompleteEmpty: new FakeElement("div"),
+    repeatCompleteConfirmBtn: new FakeElement("button"),
     actions
   };
+}
+
+function findByTestId(root, testId) {
+  const matches = [];
+  const visit = (node) => {
+    if (node?.attributes?.["data-test-skedpal"] === testId) {
+      matches.push(node);
+    }
+    Array.from(node?.children || []).forEach(visit);
+  };
+  visit(root);
+  return matches;
 }
 
 describe("calendar event modal", () => {
@@ -212,6 +230,10 @@ describe("calendar event modal", () => {
     domRefs.calendarEventModalToolbar = refs.toolbar;
     domRefs.calendarEventModalCloseButtons = [refs.close];
     domRefs.calendarEventModalActionButtons = refs.actions;
+    domRefs.repeatCompleteModal = refs.repeatCompleteModal;
+    domRefs.repeatCompleteList = refs.repeatCompleteList;
+    domRefs.repeatCompleteEmpty = refs.repeatCompleteEmpty;
+    domRefs.repeatCompleteConfirmBtn = refs.repeatCompleteConfirmBtn;
     domRefs.taskList = new FakeElement("div");
     window.__skedpalZoomFromModal = ({ type, sectionId, subsectionId, taskId }) => {
       state.zoomFilter = { type, sectionId, subsectionId, taskId };
@@ -302,6 +324,7 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.actions[2].attributes["data-skedpal-tooltip"], "Defer");
     assert.strictEqual(refs.actions[3].attributes["data-skedpal-tooltip"], "Edit");
     assert.strictEqual(refs.actions[4].attributes["data-skedpal-tooltip"], "Delete");
+    assert.strictEqual(refs.actions[5].attributes["data-skedpal-tooltip"], "Completion history");
     refs.actions.forEach((btn) => {
       assert.strictEqual(btn.attributes.title, undefined);
     assert.ok(btn.attributes["aria-label"]);
@@ -504,6 +527,40 @@ describe("calendar event modal", () => {
 
     assert.strictEqual(clicked, true);
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+  });
+
+  it("opens the completion modal from the calendar event history action", async () => {
+    state.tasksCache = [
+      {
+        id: "task-history",
+        title: "Review metrics",
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        completed: false,
+        completedOccurrences: [
+          new Date(2026, 0, 5, 23, 59, 59, 999).toISOString()
+        ]
+      }
+    ];
+    const eventMeta = {
+      taskId: "task-history",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 9, 30, 0)
+    };
+
+    initCalendarEventModal();
+    openCalendarEventModal(eventMeta);
+    await refs.actions[5].listeners.click({ currentTarget: refs.actions[5] });
+
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+    assert.strictEqual(refs.repeatCompleteModal.classList.contains("hidden"), false);
+    assert.strictEqual(refs.repeatCompleteModal.dataset.repeatCompleteTaskId, "task-history");
+    const completedWraps = findByTestId(
+      refs.repeatCompleteList,
+      "repeat-complete-completed-wrap"
+    );
+    assert.strictEqual(completedWraps.length, 1);
+    assert.strictEqual(completedWraps[0].className.includes("hidden"), false);
   });
 
   it("focuses the root parent task when the parent detail row is clicked", () => {
@@ -760,9 +817,11 @@ describe("calendar event modal", () => {
     assert.ok(refs.actions[0].className.includes("hidden"));
     assert.ok(refs.actions[1].className.includes("hidden"));
     assert.ok(refs.actions[2].className.includes("hidden"));
+    assert.ok(refs.actions[5].className.includes("hidden"));
     assert.strictEqual(refs.actions[0].hidden, true);
     assert.strictEqual(refs.actions[1].hidden, true);
     assert.strictEqual(refs.actions[2].hidden, true);
+    assert.strictEqual(refs.actions[5].hidden, true);
     assert.strictEqual(refs.actions[3].className.includes("hidden"), false);
     assert.strictEqual(refs.actions[4].className.includes("hidden"), false);
     assert.strictEqual(refs.title.textContent, "External meeting");

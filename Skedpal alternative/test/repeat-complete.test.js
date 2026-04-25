@@ -154,6 +154,25 @@ describe("repeat complete modal", () => {
     assert.strictEqual(domRefs.repeatCompleteConfirmBtn.disabled, false);
   });
 
+  it("can open the completed section for history-focused entry points", () => {
+    const task = {
+      id: "task-expanded-history",
+      title: "Repeat task",
+      startFrom: new Date(2026, 0, 5, 8, 0, 0, 0),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      completedOccurrences: buildCompletedIsoList(new Date(2026, 0, 10), 2)
+    };
+
+    openRepeatCompleteModal(task, { expandCompleted: true });
+
+    const wraps = findByTestId(
+      domRefs.repeatCompleteList,
+      "repeat-complete-completed-wrap"
+    );
+    assert.strictEqual(wraps.length, 1);
+    assert.strictEqual(wraps[0].className.includes("hidden"), false);
+  });
+
   it("selects the first available occurrence by default", () => {
     const task = {
       id: "task-default-select",

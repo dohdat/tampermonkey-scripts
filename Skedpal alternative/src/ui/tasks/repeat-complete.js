@@ -281,14 +281,14 @@ function appendOutOfRangeSection({ task, outOfRange }) {
   repeatCompleteList.appendChild(outOfRangeWrap);
 }
 
-function appendCompletedSection({ task, completedEntries }) {
+function appendCompletedSection({ task, completedEntries, expandCompleted = false }) {
   const { repeatCompleteList } = getRepeatCompleteRefs();
   if (!completedEntries.length || !repeatCompleteList) {return;}
   const limited = completedEntries.slice(0, REPEAT_COMPLETE_COMPLETED_LIMIT);
   const first = limited[limited.length - 1]?.date || limited[0]?.date;
   const last = limited[0]?.date || limited[limited.length - 1]?.date;
   const label = formatMonthRange(first, last) || "Previous";
-  const isCollapsed = true;
+  const isCollapsed = !expandCompleted;
   const completedWrap = document.createElement("div");
   completedWrap.id = REPEAT_COMPLETE_COMPLETED_ID;
   completedWrap.className = `repeat-complete-out-of-range${isCollapsed ? " hidden" : ""}`;
@@ -317,7 +317,7 @@ export function closeRepeatCompleteModal() {
   document.body.classList.remove("modal-open");
 }
 
-export function openRepeatCompleteModal(task) {
+export function openRepeatCompleteModal(task, options = {}) {
   const { repeatCompleteModal, repeatCompleteList, repeatCompleteEmpty } = getRepeatCompleteRefs();
   if (!repeatCompleteModal || !repeatCompleteList) {return;}
   if (!task?.id) {return;}
@@ -365,7 +365,11 @@ export function openRepeatCompleteModal(task) {
     }
     appendOutOfRangeSection({ task, outOfRange });
   }
-  appendCompletedSection({ task, completedEntries });
+  appendCompletedSection({
+    task,
+    completedEntries,
+    expandCompleted: options.expandCompleted === true
+  });
   if (defaultSelection) {
     setRepeatCompleteSelection(defaultSelection.taskId, defaultSelection.occurrenceIso);
   } else {

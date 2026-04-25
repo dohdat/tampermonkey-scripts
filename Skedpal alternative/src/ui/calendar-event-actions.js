@@ -1,6 +1,7 @@
 import {
   INDEX_NOT_FOUND,
   checkboxIconSvg,
+  completionHistoryIconSvg,
   deferIconSvg,
   editIconSvg,
   removeIconSvg,
@@ -10,6 +11,7 @@ import {
 export const TASK_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
   complete: true,
   zoom: true,
+  history: true,
   defer: true,
   edit: true,
   delete: true
@@ -18,6 +20,7 @@ export const TASK_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
 export const EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
   complete: false,
   zoom: false,
+  history: false,
   defer: false,
   edit: true,
   delete: true
@@ -26,6 +29,7 @@ export const EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
 const CALENDAR_EVENT_ACTION_ICON_MAP = Object.freeze({
   complete: { iconSvg: checkboxIconSvg, tooltip: "Complete" },
   zoom: { iconSvg: zoomInIconSvg, tooltip: "Zoom in" },
+  history: { iconSvg: completionHistoryIconSvg, tooltip: "Completion history" },
   defer: { iconSvg: deferIconSvg, tooltip: "Defer" },
   edit: { iconSvg: editIconSvg, tooltip: "Edit" },
   delete: { iconSvg: removeIconSvg, tooltip: "Delete" }
@@ -69,6 +73,7 @@ export function resolveCalendarEventAction(action, options = {}) {
     activeExternalEvent,
     onComplete,
     onZoom,
+    onHistory,
     onDefer,
     onEdit,
     onDelete,
@@ -84,6 +89,7 @@ export function resolveCalendarEventAction(action, options = {}) {
   const taskActions = {
     complete: onComplete,
     zoom: onZoom,
+    history: onHistory,
     defer: onDefer,
     edit: onEdit,
     delete: onDelete

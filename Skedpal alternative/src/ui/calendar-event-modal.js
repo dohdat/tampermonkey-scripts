@@ -53,6 +53,7 @@ let calendarEventModalCleanupFns = [];
 const CALENDAR_EVENT_MODAL_SHORTCUT_ACTIONS = Object.freeze({
   c: "complete",
   z: "zoom",
+  h: "history",
   f: "defer",
   e: "edit",
   x: "delete"
@@ -167,6 +168,7 @@ async function triggerCalendarEventShortcutAction(action) {
     activeExternalEvent,
     onComplete: handleCompleteAction,
     onZoom: handleZoomAction,
+    onHistory: handleHistoryAction,
     onDefer: handleDeferAction,
     onEdit: handleEditAction,
     onDelete: handleDeleteAction,
@@ -348,6 +350,14 @@ function handleZoomAction() {
   closeCalendarEventModal();
 }
 
+async function handleHistoryAction() {
+  const { activeTask } = getActiveCalendarEventModalState();
+  if (!activeTask) {return;}
+  const { openRepeatCompleteModal } = await import("./tasks/repeat-complete.js");
+  closeCalendarEventModal();
+  openRepeatCompleteModal(activeTask, { expandCompleted: true });
+}
+
 function handleEditAction() {
   const { activeTask } = getActiveCalendarEventModalState();
   if (!activeTask) {return;}
@@ -425,6 +435,7 @@ async function handleCalendarEventActionClick(event) {
     activeExternalEvent,
     onComplete: handleCompleteAction,
     onZoom: handleZoomAction,
+    onHistory: handleHistoryAction,
     onDefer: handleDeferAction,
     onEdit: handleEditAction,
     onDelete: handleDeleteAction,

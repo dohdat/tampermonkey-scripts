@@ -2,10 +2,12 @@ import { isVideoMeetingUrl, parseExternalEventTitle } from "./calendar-external-
 import {
   buildExternalEventIcon,
   buildTaskFutureStartIndicator,
+  buildTaskModifiedTimeMapIndicator,
   buildTaskNotesIndicator,
   buildVideoMeetingLink
 } from "./calendar-event-icons.js";
 import { hasTaskNotesContent } from "./tasks/task-notes.js";
+import { hasTaskTimeMapOverride } from "./tasks/task-timemap-overrides-state.js";
 import { buildOpenInNewTabIcon, isStartFromNotToday } from "./utils.js";
 
 function getEmbeddedMeetingUrl(url) {
@@ -39,7 +41,17 @@ export function shouldShowFutureStartIndicator(event, source = event?.source || 
   return source === "task" && isStartFromNotToday(event?.startFrom, new Date());
 }
 
-function appendTaskTitleIndicators(titleMain, { hasNotes = false } = {}) {
+export function shouldShowModifiedTimeMapIndicator(event, source = event?.source || "task") {
+  return source === "task" && hasTaskTimeMapOverride(event?.timeMapOverrides, event?.timeMapId);
+}
+
+function appendTaskTitleIndicators(titleMain, {
+  hasModifiedTimeMap = false,
+  hasNotes = false
+} = {}) {
+  if (hasModifiedTimeMap) {
+    titleMain.appendChild(buildTaskModifiedTimeMapIndicator());
+  }
   if (hasNotes) {
     titleMain.appendChild(buildTaskNotesIndicator());
   }
@@ -58,15 +70,24 @@ function buildCalendarTitleText(text, { hasActionLinks = false } = {}) {
   return titleTextNode;
 }
 
-function buildCalendarTitleMain({ fallbackTitle, hasActionLinks, hasNotes, source }) {
+function buildCalendarTitleMain({
+  fallbackTitle,
+  hasActionLinks,
+  hasModifiedTimeMap,
+  hasNotes,
+  source
+}) {
   const titleMain = document.createElement("span");
   titleMain.className = "calendar-event-title-main";
+  if (hasModifiedTimeMap || hasNotes) {
+    titleMain.classList.add("calendar-event-title-main--with-inline-icons");
+  }
   titleMain.setAttribute("data-test-skedpal", "calendar-event-title-main");
   if (source === "external") {
     titleMain.appendChild(buildExternalEventIcon());
   }
   titleMain.appendChild(buildCalendarTitleText(fallbackTitle, { hasActionLinks }));
-  appendTaskTitleIndicators(titleMain, { hasNotes });
+  appendTaskTitleIndicators(titleMain, { hasModifiedTimeMap, hasNotes });
   return titleMain;
 }
 
@@ -92,18 +113,29 @@ function buildTaskTitleActionLinks({ meetingUrl = "", calendarUrl = "" } = {}) {
   return actions.children.length ? actions : null;
 }
 
+function shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasNotes, source }) {
+  return Boolean(hasActionLinks || hasModifiedTimeMap || hasNotes || source === "external");
+}
+
 export function buildEventTitle(item) {
   const { calendarUrl, fallbackTitle, meetingUrl } = getEventTitleMeta(item);
   const source = item?.event?.source || "task";
   const hasNotes = source !== "external" && hasTaskNotesContent(item?.event?.notes || "");
+  const hasModifiedTimeMap = shouldShowModifiedTimeMapIndicator(item?.event, source);
   const title = document.createElement("div");
   const hasActionLinks = Boolean(calendarUrl || meetingUrl);
   title.className = hasActionLinks
     ? "calendar-event-title calendar-event-title--with-actions"
     : "calendar-event-title";
   title.setAttribute("data-test-skedpal", "calendar-event-title");
-  if (hasActionLinks || hasNotes || source === "external") {
-    title.appendChild(buildCalendarTitleMain({ fallbackTitle, hasActionLinks, hasNotes, source }));
+  if (shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasNotes, source })) {
+    title.appendChild(buildCalendarTitleMain({
+      fallbackTitle,
+      hasActionLinks,
+      hasModifiedTimeMap,
+      hasNotes,
+      source
+    }));
     const actionLinks = buildTaskTitleActionLinks({ meetingUrl, calendarUrl });
     if (actionLinks) {
       title.appendChild(actionLinks);
@@ -111,11 +143,14 @@ export function buildEventTitle(item) {
     return title;
   }
   title.textContent = fallbackTitle;
-  appendTaskTitleIndicators(title, { hasNotes });
+  appendTaskTitleIndicators(title, { hasModifiedTimeMap, hasNotes });
   return title;
 }
 
-export function buildCalendarEventStatusWrap({ showFutureStartIndicator = false, track = null } = {}) {
+export function buildCalendarEventStatusWrap({
+  showFutureStartIndicator = false,
+  track = null
+} = {}) {
   if (!showFutureStartIndicator && !track) {return null;}
   const wrap = document.createElement("div");
   wrap.className = "calendar-event-status-wrap";

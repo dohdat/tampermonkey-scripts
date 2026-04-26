@@ -246,6 +246,47 @@ describe("calendar render", () => {
     assert.strictEqual(noteIcons[0].attributes["data-skedpal-tooltip"], "Task has notes");
   });
 
+  it("renders a modified TimeMap icon for task events with an override", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const start = new Date(2026, 0, 6, 9, 0, 0);
+    const end = new Date(2026, 0, 6, 10, 0, 0);
+    const tasks = [
+      {
+        id: "task-modified-timemap",
+        title: "Custom availability",
+        scheduleStatus: "scheduled",
+        timeMapOverrides: {
+          "tm-1": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }] }
+        },
+        scheduledInstances: [
+          {
+            start: start.toISOString(),
+            end: end.toISOString(),
+            timeMapId: "tm-1",
+            occurrenceId: "occ-modified-timemap"
+          }
+        ]
+      }
+    ];
+    state.tasksTimeMapsCache = [{ id: "tm-1", color: "#22c55e" }];
+
+    await renderCalendar(tasks);
+
+    const events = findByTestId(domRefs.calendarGrid, "calendar-event");
+    assert.strictEqual(events.length, 1);
+    const modifiedIcons = findByTestId(events[0], "calendar-event-modified-timemap-icon");
+    const statusWrap = findByTestId(events[0], "calendar-event-status-wrap");
+    const titleMain = findByTestId(events[0], "calendar-event-title-main");
+    assert.strictEqual(modifiedIcons.length, 1);
+    assert.strictEqual(statusWrap.length, 0);
+    assert.strictEqual(titleMain.length, 1);
+    assert.strictEqual(titleMain[0].children[1], modifiedIcons[0]);
+    assert.strictEqual(
+      modifiedIcons[0].attributes["data-skedpal-tooltip"],
+      "This task has a modified TimeMap"
+    );
+  });
+
   it("renders a hover-only complete control for task events", async () => {
     const { domRefs, renderCalendar } = testRefs;
     const start = new Date(2026, 0, 6, 11, 0, 0);

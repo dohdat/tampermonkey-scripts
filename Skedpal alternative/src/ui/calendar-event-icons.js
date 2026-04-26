@@ -1,4 +1,9 @@
-import { noteIconSvg, outOfRangeIconSvg, videoMeetingIconSvg } from "./constants.js";
+import {
+  clockIconSvg,
+  noteIconSvg,
+  outOfRangeIconSvg,
+  videoMeetingIconSvg
+} from "./constants.js";
 
 export function buildExternalEventIcon() {
   const icon = document.createElement("span");
@@ -56,5 +61,15 @@ export function buildTaskNotesIndicator() {
   icon.setAttribute("data-skedpal-tooltip", "Task has notes");
   icon.setAttribute("data-test-skedpal", "calendar-event-notes-icon");
   icon.innerHTML = noteIconSvg;
+  return icon;
+}
+
+export function buildTaskModifiedTimeMapIndicator() {
+  const icon = document.createElement("span");
+  icon.className = "calendar-event-icon calendar-event-icon--modified-timemap";
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("data-skedpal-tooltip", "This task has a modified TimeMap");
+  icon.setAttribute("data-test-skedpal", "calendar-event-modified-timemap-icon");
+  icon.innerHTML = clockIconSvg;
   return icon;
 }

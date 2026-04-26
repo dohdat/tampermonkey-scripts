@@ -32,12 +32,7 @@ export function buildSummaryIconFlags(task, options) {
   };
 }
 
-export function buildTaskSummaryRow(task, options = {}) {
-  const {
-    showOutOfRangeIcon = false,
-    showUnscheduledIcon = false,
-    showFutureStartIcon = false
-  } = options;
+function buildTaskSummaryRowElement() {
   const summaryRow = document.createElement("div");
   summaryRow.className = "task-summary-row";
   summaryRow.setAttribute("data-test-skedpal", "task-summary-row");
@@ -49,63 +44,98 @@ export function buildTaskSummaryRow(task, options = {}) {
   if (state.tasksCalendarSplit) {
     summaryRow.classList.add("task-summary-row--stacked");
   }
+  return summaryRow;
+}
+
+function buildSummaryIcon({ tooltip, testId, iconSvg, color, ariaLabel = "" }) {
+  const icon = document.createElement("span");
+  icon.className = "title-icon-btn";
+  if (ariaLabel) {
+    icon.setAttribute("role", "img");
+    icon.setAttribute("aria-label", ariaLabel);
+  }
+  icon.setAttribute("data-skedpal-tooltip", tooltip);
+  icon.setAttribute("data-test-skedpal", testId);
+  icon.innerHTML = iconSvg;
+  icon.style.borderColor = color;
+  icon.style.color = color;
+  icon.style.cursor = "default";
+  return icon;
+}
+
+function appendScheduledTime(summaryRow, scheduledTimeLabel) {
+  if (summaryRow.children.length) {
+    const scheduledTime = document.createElement("span");
+    scheduledTime.setAttribute("data-test-skedpal", "task-summary-scheduled-time");
+    scheduledTime.textContent = scheduledTimeLabel;
+    summaryRow.appendChild(scheduledTime);
+    return;
+  }
+  summaryRow.textContent = scheduledTimeLabel;
+}
+
+function buildViewCalendarButton(task) {
+  const viewCalendarBtn = document.createElement("button");
+  viewCalendarBtn.type = "button";
+  viewCalendarBtn.className = "title-icon-btn task-summary-calendar";
+  viewCalendarBtn.setAttribute("data-skedpal-tooltip", "View on calendar");
+  viewCalendarBtn.setAttribute("aria-label", "View on calendar");
+  viewCalendarBtn.dataset.viewCalendarTask = task.id;
+  viewCalendarBtn.setAttribute("data-test-skedpal", "task-summary-view-calendar");
+  viewCalendarBtn.innerHTML = calendarIconSvg;
+  return viewCalendarBtn;
+}
+
+function appendScheduleSummary(summaryRow, task) {
+  if (!task.scheduledStart) {return null;}
+  const scheduledDate = new Date(task.scheduledStart);
+  if (Number.isNaN(scheduledDate.getTime())) {return null;}
+  appendScheduledTime(summaryRow, scheduledDate.toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit"
+  }));
+  return buildViewCalendarButton(task);
+}
+
+function appendOccurrenceStatusIcon(summaryRow, options) {
+  if (options.showOutOfRangeIcon) {
+    summaryRow.appendChild(buildSummaryIcon({
+      tooltip: "First occurrence is outside the scheduling horizon",
+      testId: "task-summary-out-of-range",
+      iconSvg: outOfRangeIconSvg,
+      color: themeColors.amber400
+    }));
+    return true;
+  }
+  if (options.showFutureStartIcon) {
+    summaryRow.appendChild(buildSummaryIcon({
+      tooltip: "Starts in the future",
+      testId: "task-summary-future-start",
+      iconSvg: outOfRangeIconSvg,
+      color: themeColors.lime400
+    }));
+    return true;
+  }
+  if (options.showUnscheduledIcon) {
+    summaryRow.appendChild(buildSummaryIcon({
+      tooltip: "First occurrence is unscheduled",
+      testId: "task-summary-unscheduled",
+      iconSvg: unscheduledIconSvg,
+      color: themeColors.red400
+    }));
+    return true;
+  }
+  return false;
+}
+
+export function buildTaskSummaryRow(task, options = {}) {
+  const summaryRow = buildTaskSummaryRowElement();
   let hasContent = false;
-  let viewCalendarBtn = null;
+  const viewCalendarBtn = appendScheduleSummary(summaryRow, task);
   if (task.scheduledStart) {
-    const scheduledDate = new Date(task.scheduledStart);
-    if (!Number.isNaN(scheduledDate)) {
-      summaryRow.textContent = scheduledDate.toLocaleTimeString([], {
-        hour: "numeric",
-        minute: "2-digit"
-      });
-      hasContent = true;
-      viewCalendarBtn = document.createElement("button");
-      viewCalendarBtn.type = "button";
-      viewCalendarBtn.className = "title-icon-btn task-summary-calendar";
-      viewCalendarBtn.setAttribute("data-skedpal-tooltip", "View on calendar");
-      viewCalendarBtn.setAttribute("aria-label", "View on calendar");
-      viewCalendarBtn.dataset.viewCalendarTask = task.id;
-      viewCalendarBtn.setAttribute("data-test-skedpal", "task-summary-view-calendar");
-      viewCalendarBtn.innerHTML = calendarIconSvg;
-    }
+    hasContent = Boolean(viewCalendarBtn) || hasContent;
   }
-  if (showOutOfRangeIcon) {
-    const outOfRangeIcon = document.createElement("span");
-    outOfRangeIcon.className = "title-icon-btn";
-    outOfRangeIcon.setAttribute(
-      "data-skedpal-tooltip",
-      "First occurrence is outside the scheduling horizon"
-    );
-    outOfRangeIcon.setAttribute("data-test-skedpal", "task-summary-out-of-range");
-    outOfRangeIcon.innerHTML = outOfRangeIconSvg;
-    outOfRangeIcon.style.borderColor = themeColors.amber400;
-    outOfRangeIcon.style.color = themeColors.amber400;
-    outOfRangeIcon.style.cursor = "default";
-    summaryRow.appendChild(outOfRangeIcon);
-    hasContent = true;
-  } else if (showFutureStartIcon) {
-    const futureStartIcon = document.createElement("span");
-    futureStartIcon.className = "title-icon-btn";
-    futureStartIcon.setAttribute("data-skedpal-tooltip", "Starts in the future");
-    futureStartIcon.setAttribute("data-test-skedpal", "task-summary-future-start");
-    futureStartIcon.innerHTML = outOfRangeIconSvg;
-    futureStartIcon.style.borderColor = themeColors.lime400;
-    futureStartIcon.style.color = themeColors.lime400;
-    futureStartIcon.style.cursor = "default";
-    summaryRow.appendChild(futureStartIcon);
-    hasContent = true;
-  } else if (showUnscheduledIcon) {
-    const unscheduledIcon = document.createElement("span");
-    unscheduledIcon.className = "title-icon-btn";
-    unscheduledIcon.setAttribute("data-skedpal-tooltip", "First occurrence is unscheduled");
-    unscheduledIcon.setAttribute("data-test-skedpal", "task-summary-unscheduled");
-    unscheduledIcon.innerHTML = unscheduledIconSvg;
-    unscheduledIcon.style.borderColor = themeColors.red400;
-    unscheduledIcon.style.color = themeColors.red400;
-    unscheduledIcon.style.cursor = "default";
-    summaryRow.appendChild(unscheduledIcon);
-    hasContent = true;
-  }
+  hasContent = appendOccurrenceStatusIcon(summaryRow, options) || hasContent;
   if (viewCalendarBtn) {
     summaryRow.appendChild(viewCalendarBtn);
   }

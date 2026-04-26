@@ -1,7 +1,13 @@
 import assert from "assert";
 import { describe, it } from "mocha";
 
-import {
+global.document = {
+  querySelectorAll: () => [],
+  getElementById: () => null,
+  querySelector: () => null
+};
+
+const {
   buildEventMetaFromDataset,
   buildScheduleBounds,
   buildScheduledEvent,
@@ -10,7 +16,7 @@ import {
   parseEventMetaDates,
   parseInstanceDates,
   resolveInstanceIndex
-} from "../src/ui/calendar-helpers.js";
+} = await import("../src/ui/calendar-helpers.js");
 
 describe("calendar helper branches", () => {
   it("parses instance dates defensively", () => {
@@ -33,7 +39,12 @@ describe("calendar helper branches", () => {
   });
 
   it("builds scheduled events with defaults", () => {
-    const task = { id: "task-1", title: "", link: "" };
+    const task = {
+      id: "task-1",
+      title: "",
+      link: "",
+      timeMapOverrides: { "tm-1": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }] } }
+    };
     const instance = {
       start: "2026-01-07T09:00:00Z",
       end: "2026-01-07T10:00:00Z",
@@ -43,6 +54,7 @@ describe("calendar helper branches", () => {
     assert.ok(event);
     assert.strictEqual(event.title, "Untitled task");
     assert.strictEqual(event.timeMapId, "");
+    assert.deepStrictEqual(event.timeMapOverrides, task.timeMapOverrides);
   });
 
   it("returns null for invalid or completed scheduled events", () => {

@@ -1106,6 +1106,39 @@ describe("task card", () => {
     assert.strictEqual(collapseBtn.innerHTML, caretRightIconSvg);
   });
 
+  it("shows a modified TimeMap indicator next to the task title", () => {
+    const task = {
+      id: "t-modified-timemap",
+      title: "Modified availability",
+      durationMin: 30,
+      timeMapIds: ["tm-1"],
+      timeMapOverrides: {
+        "tm-1": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }] }
+      },
+      completed: false
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    const summary = findByTestAttr(card, "task-summary-row");
+    const indicator = findByTestAttr(card, "task-title-modified-timemap");
+    const titleWrap = findByTestAttr(card, "task-title-wrap");
+    assert.strictEqual(summary, null);
+    assert.ok(indicator);
+    assert.ok(titleWrap);
+    assert.strictEqual(titleWrap.children[titleWrap.children.length - 1], indicator);
+    assert.strictEqual(indicator.attributes["data-skedpal-tooltip"], "This task has a modified TimeMap");
+  });
+
   it("shows out-of-range indicator in the summary row", () => {
     const task = {
       id: "t7",

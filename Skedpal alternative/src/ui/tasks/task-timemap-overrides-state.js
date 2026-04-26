@@ -27,6 +27,10 @@ export function hasTaskTimeMapOverride(overrides, timeMapId) {
   return Boolean(timeMapId && normalizeTimeMapOverrides(overrides)[timeMapId]?.rules?.length);
 }
 
+export function hasAnyTaskTimeMapOverride(overrides) {
+  return Object.keys(normalizeTimeMapOverrides(overrides)).length > 0;
+}
+
 export function filterTaskTimeMapOverrides(overrides = {}, selectedIds = []) {
   const allowed = new Set(Array.isArray(selectedIds) ? selectedIds.map(String) : []);
   const normalized = normalizeTimeMapOverrides(overrides);

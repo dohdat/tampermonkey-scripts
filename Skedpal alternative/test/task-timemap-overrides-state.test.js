@@ -3,6 +3,7 @@ import { describe, it } from "mocha";
 
 import {
   filterTaskTimeMapOverrides,
+  hasAnyTaskTimeMapOverride,
   hasTaskTimeMapOverride,
   parseTaskTimeMapOverridesValue,
   readTaskTimeMapOverrides,
@@ -33,6 +34,8 @@ describe("task TimeMap override state", () => {
     }, input);
     const parsed = readTaskTimeMapOverrides(input);
     assert.strictEqual(hasTaskTimeMapOverride(parsed, "tm-1"), true);
+    assert.strictEqual(hasAnyTaskTimeMapOverride(parsed), true);
+    assert.strictEqual(hasAnyTaskTimeMapOverride({ "tm-1": { rules: [] } }), false);
     assert.deepStrictEqual(filterTaskTimeMapOverrides(parsed, ["tm-2"]), {
       "tm-2": { rules: [{ day: 1, startTime: "10:00", endTime: "12:00" }] }
     });

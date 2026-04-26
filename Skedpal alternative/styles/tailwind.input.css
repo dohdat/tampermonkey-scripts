@@ -603,6 +603,8 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-title-cluster{display:flex;align-items:center;gap:var(--space-0-3);flex:1 1 auto;min-width:0}
 .task-title-main{display:flex;align-items:center;gap:var(--space-0-4);flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden}
 .task-title-text{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;word-break:normal;line-height:var(--line-height-title);font-size:var(--font-size-base)}
+.task-title-modified-timemap{display:inline-flex;align-items:center;align-self:center;justify-content:center;width:var(--size-16px);height:var(--size-16px);border:var(--size-1px) solid rgba(var(--color-lime-300-rgb),.78);border-radius:var(--size-9999px);background:rgba(var(--color-slate-950-rgb),.75);color:var(--color-lime-200);flex:0 0 auto;line-height:1;transform:translateY(1px)}
+.task-title-modified-timemap svg{width:var(--size-12px);height:var(--size-12px)}
 .task-title-link{display:flex;align-items:center;flex:1 1 auto;max-width:100%;min-width:0;overflow:hidden}
 .task-title-link-text{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .task-title-cluster>[data-test-skedpal="task-duration"],.task-title-cluster>[data-test-skedpal="task-repeat-streak"]{flex:0 0 auto}
@@ -985,6 +987,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .calendar-event-pin--active{color:var(--color-slate-980)}
 .calendar-event-title{display:-webkit-box;font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:var(--line-height-snug);overflow:hidden;text-overflow:ellipsis;word-break:break-word;-webkit-box-orient:vertical;-webkit-line-clamp:3}
 .calendar-event-title-main{display:-webkit-box;min-width:0;overflow:hidden;text-overflow:ellipsis;word-break:break-word;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.calendar-event-title-main--with-inline-icons{display:inline;overflow:visible;text-overflow:clip;-webkit-line-clamp:unset}
 .calendar-event-title--with-actions{display:block;-webkit-line-clamp:unset}
 .calendar-event-title-actions{position:absolute;top:var(--space-0-35);right:calc(var(--size-20px) + var(--space-0-75));z-index:2;display:inline-flex;align-items:center;justify-content:flex-end;gap:var(--space-0-25);min-width:max-content;line-height:1;opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease}
 .calendar-event--task .calendar-event-title-actions{right:calc(var(--size-30px) + var(--space-0-35))}
@@ -997,6 +1000,8 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .calendar-event-icon{display:inline-flex;align-items:center;justify-content:center;width:var(--size-12px);height:var(--size-12px);margin-right:var(--space-0-35);opacity:.85;flex:0 0 auto}
 .calendar-event-icon--future-start{color:var(--color-lime-300);opacity:1}
 .calendar-event-icon--notes{color:var(--color-amber-300);opacity:1}
+.calendar-event-icon--modified-timemap{color:var(--color-lime-200);opacity:1;line-height:1;vertical-align:-0.125em}
+.calendar-event-title-main--with-inline-icons .calendar-event-icon--modified-timemap{width:var(--size-12px);height:var(--size-12px);margin-left:var(--space-0-25);margin-right:0}
 .calendar-event-icon--video{width:var(--size-16px);height:var(--size-16px);opacity:1}
 .calendar-event-icon svg{width:100%;height:100%}
 .calendar-event-title-link{color:var(--color-blue-400);text-decoration:underline;text-underline-offset:var(--size-2px)}

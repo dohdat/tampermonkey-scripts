@@ -41,6 +41,10 @@ import {
 } from "./task-card-summary.js";
 import { buildDetailItemElement, buildTaskMeta } from "./task-card-detail-meta.js";
 import { applyCompletedTaskVisualState } from "./task-completion-feedback.js";
+import {
+  buildTaskTitleModifiedTimeMapIcon,
+  buildTaskTitleText
+} from "./task-title-elements.js";
 import { state } from "../state/page-state.js";
 import {
   buildDurationTaskMenuItem,
@@ -93,22 +97,6 @@ function buildTaskCardSurface(task, depth, timeMapById) {
   }
   applyTaskBackgroundStyle(taskCardSurface, task, timeMapById);
   return taskCardSurface;
-}
-function buildTaskTitleText(task, titleMarkup, isSubtask) {
-  const titleTextWrap = document.createElement("div");
-  titleTextWrap.className = "task-title-text";
-  titleTextWrap.setAttribute("data-test-skedpal", "task-title");
-  if (task.title) {
-    titleTextWrap.setAttribute("data-skedpal-tooltip", task.title);
-  }
-  if (isSubtask) {
-    titleTextWrap.classList.add("task-title-text--subtask");
-  }
-  titleTextWrap.innerHTML = titleMarkup;
-  if (task.completed) {
-    titleTextWrap.classList.add("task-title-text--completed");
-  }
-  return titleTextWrap;
 }
 function buildTaskCollapseButton(task, isCollapsed) {
   const tooltipText = isCollapsed ? "Expand subtasks" : "Collapse subtasks";
@@ -190,6 +178,10 @@ function buildTitleWrap(task, options) {
   }
   titleWrap.appendChild(buildTaskCompleteButton(task));
   titleWrap.appendChild(buildTaskTitleText(task, titleMarkup, isSubtask));
+  const modifiedTimeMapIcon = buildTaskTitleModifiedTimeMapIcon(task);
+  if (modifiedTimeMapIcon) {
+    titleWrap.appendChild(modifiedTimeMapIcon);
+  }
   return { titleWrap, displayDurationMin, detailsOpen };
 }
 

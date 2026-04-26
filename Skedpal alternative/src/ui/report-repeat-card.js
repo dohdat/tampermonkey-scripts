@@ -22,7 +22,6 @@ function buildRepeatTaskButton(task) {
   btn.dataset.priority = String(rawPriority);
   btn.dataset.reportRepeatDropTask = task.id || "";
   btn.draggable = Boolean(task.id);
-  btn.title = repeatSummary;
   btn.setAttribute("aria-label", `${task.title} - ${repeatSummary} - Priority: ${getPriorityLabel(boundedPriority)}`);
   btn.style.backgroundColor = `rgba(var(${priorityRgbVar}), .30)`;
   btn.style.border = `1px solid rgba(var(${priorityRgbVar}), .78)`;
@@ -124,11 +123,11 @@ function buildRepeatScheduleRow(row) {
     toggleBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
     toggleBtn.dataset.hiddenCount = String(hiddenTasks.length);
     toggleBtn.textContent = isExpanded ? "Show less" : `+${hiddenTasks.length} more`;
-    moreWrap.appendChild(toggleBtn);
     const moreList = buildRepeatMoreList(row.tasks);
     moreList.classList.toggle("hidden", !isExpanded);
     previewList.classList.toggle("hidden", isExpanded);
     moreWrap.appendChild(moreList);
+    moreWrap.appendChild(toggleBtn);
     tasks.appendChild(moreWrap);
   }
 

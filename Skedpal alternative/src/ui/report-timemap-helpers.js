@@ -13,9 +13,11 @@ import {
   REPORT_TIMEMAP_SEARCH_IGNORED_WORDS,
   REPORT_TIMEMAP_TASK_SEARCH_PLACEHOLDER,
   TASK_STATUS_COMPLETED,
-  TWO
+  TWO,
+  clockIconSvg
 } from "./constants.js";
 import { getExternalEventsForRange } from "./calendar-external.js";
+import { normalizeTimeMapOverrides } from "../core/scheduler/availability-utils.js";
 import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
 
 const REPORT_TIMEMAP_SEARCH_NORMALIZE_REGEX = /[^a-z0-9]+/gi;
@@ -275,6 +277,10 @@ function getTaskTimeMapIdsForAssignment(task) {
   return Array.isArray(task?.timeMapIds) ? task.timeMapIds.filter(Boolean) : [];
 }
 
+function hasTimeMapOverrideForAssignment(task, timeMapId) {
+  return Boolean(normalizeTimeMapOverrides(task?.timeMapOverrides)[timeMapId]?.rules?.length);
+}
+
 export function buildAssignedTasksByTimeMap(tasks = []) {
   const assignedTasksByTimeMap = new Map();
   (tasks || []).forEach((task, taskIndex) => {
@@ -294,7 +300,10 @@ export function buildAssignedTasksByTimeMap(tasks = []) {
       if (!assignedTasksByTimeMap.has(timeMapId)) {
         assignedTasksByTimeMap.set(timeMapId, []);
       }
-      assignedTasksByTimeMap.get(timeMapId).push(assignment);
+      assignedTasksByTimeMap.get(timeMapId).push({
+        ...assignment,
+        hasTimeMapOverride: hasTimeMapOverrideForAssignment(task, timeMapId)
+      });
     });
   });
   assignedTasksByTimeMap.forEach((assignedTasks) => {
@@ -333,6 +342,33 @@ export function buildTimeMapUsageSearchInput(value = "") {
   return wrap;
 }
 
+function appendAssignedTaskOverrideIndicator(taskBtn) {
+  const overrideIcon = document.createElement("span");
+  overrideIcon.className =
+    "ml-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-lime-200/90 bg-slate-950 text-lime-200 shadow-[0_0_0_1px_rgba(15,23,42,.85)]";
+  overrideIcon.innerHTML = clockIconSvg;
+  overrideIcon.setAttribute("aria-hidden", "true");
+  overrideIcon.setAttribute("data-skedpal-tooltip", "This task has a modified TimeMap");
+  overrideIcon.setAttribute("data-test-skedpal", "report-timemap-assigned-task-override");
+  taskBtn.appendChild(overrideIcon);
+  const overrideText = document.createElement("span");
+  overrideText.className = "sr-only";
+  overrideText.textContent = "Modified TimeMap";
+  overrideText.setAttribute("data-test-skedpal", "report-timemap-assigned-task-override-label");
+  taskBtn.appendChild(overrideText);
+}
+
+function appendAssignedTaskLabel(taskBtn, task) {
+  const taskLabel = document.createElement("span");
+  taskLabel.className = "truncate";
+  taskLabel.setAttribute("data-test-skedpal", "report-timemap-assigned-task-label");
+  taskLabel.textContent = task.title || "Untitled task";
+  taskBtn.appendChild(taskLabel);
+  if (task.hasTimeMapOverride) {
+    appendAssignedTaskOverrideIndicator(taskBtn);
+  }
+}
+
 export function buildTimeMapAssignedTasksBlock(row) {
   const wrap = document.createElement("div");
   wrap.className = "relative mt-2";
@@ -366,14 +402,13 @@ export function buildTimeMapAssignedTasksBlock(row) {
     taskBtn.dataset.sectionId = task.sectionId || "";
     taskBtn.dataset.subsectionId = task.subsectionId || "";
     taskBtn.dataset.priority = String(rawPriority);
-    taskBtn.title = `Priority: ${getPriorityLabel(boundedPriority)} - Open task in Tasks view`;
+    taskBtn.setAttribute(
+      "aria-label",
+      `${task.title || "Untitled task"} - Priority: ${getPriorityLabel(boundedPriority)} - Open task in Tasks view`
+    );
     taskBtn.style.backgroundColor = `rgba(var(${priorityRgbVar}), .30)`;
     taskBtn.style.border = `1px solid rgba(var(${priorityRgbVar}), .78)`;
-    const taskLabel = document.createElement("span");
-    taskLabel.className = "truncate";
-    taskLabel.setAttribute("data-test-skedpal", "report-timemap-assigned-task-label");
-    taskLabel.textContent = task.title || "Untitled task";
-    taskBtn.appendChild(taskLabel);
+    appendAssignedTaskLabel(taskBtn, task);
     return taskBtn;
   };
 
@@ -387,12 +422,12 @@ export function buildTimeMapAssignedTasksBlock(row) {
   });
   if (hiddenTasks.length) {
     const moreWrap = document.createElement("div");
-    moreWrap.className = "inline-block";
+    moreWrap.className = "mt-1 grid gap-1";
     moreWrap.setAttribute("data-test-skedpal", "report-timemap-assigned-more");
     const toggleBtn = document.createElement("button");
     toggleBtn.type = "button";
     toggleBtn.className =
-      "rounded border-slate-700 bg-slate-900/50 px-1.5 py-0.5 text-xs text-slate-300 hover:border-lime-400/70";
+      "justify-self-start rounded border-slate-700 bg-slate-900/50 px-1.5 py-0.5 text-xs text-slate-300 hover:border-lime-400/70";
     toggleBtn.setAttribute("data-test-skedpal", "report-timemap-assigned-more-toggle");
     toggleBtn.setAttribute("data-report-timemap-more-toggle", "true");
     toggleBtn.setAttribute("aria-expanded", "false");
@@ -404,9 +439,11 @@ export function buildTimeMapAssignedTasksBlock(row) {
     hiddenTasks.forEach((task) => {
       moreList.appendChild(buildAssignedTaskButton(task));
     });
-    moreWrap.appendChild(toggleBtn);
     moreWrap.appendChild(moreList);
-    list.appendChild(moreWrap);
+    moreWrap.appendChild(toggleBtn);
+    wrap.appendChild(list);
+    wrap.appendChild(moreWrap);
+    return wrap;
   }
   wrap.appendChild(list);
   return wrap;

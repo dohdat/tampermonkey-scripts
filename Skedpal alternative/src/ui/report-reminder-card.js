@@ -19,7 +19,6 @@ function buildReminderTaskButton(task) {
   btn.setAttribute("data-skedpal-tooltip", reminderSummary);
   btn.dataset.reminderTaskId = task.id || "";
   btn.dataset.priority = String(rawPriority);
-  btn.title = reminderSummary;
   btn.setAttribute(
     "aria-label",
     `${task.title} - ${reminderSummary} - Priority: ${getPriorityLabel(boundedPriority)}`
@@ -121,11 +120,11 @@ function buildReminderScheduleRow(row) {
     toggleBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
     toggleBtn.dataset.hiddenCount = String(hiddenTasks.length);
     toggleBtn.textContent = isExpanded ? "Show less" : `+${hiddenTasks.length} more`;
-    moreWrap.appendChild(toggleBtn);
     const moreList = buildReminderMoreList(row.tasks);
     moreList.classList.toggle("hidden", !isExpanded);
     previewList.classList.toggle("hidden", isExpanded);
     moreWrap.appendChild(moreList);
+    moreWrap.appendChild(toggleBtn);
     tasks.appendChild(moreWrap);
   }
 

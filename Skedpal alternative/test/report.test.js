@@ -711,7 +711,10 @@ describe("report", () => {
         id: "task-2",
         title: "Beta",
         priority: 5,
-        timeMapIds: ["tm-a", "tm-b"]
+        timeMapIds: ["tm-a", "tm-b"],
+        timeMapOverrides: {
+          "tm-b": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }] }
+        }
       },
       {
         id: "task-2-complete",
@@ -747,6 +750,14 @@ describe("report", () => {
     assert.deepStrictEqual(
       rowB.assignedTasks.map((task) => task.title),
       ["Beta"]
+    );
+    assert.deepStrictEqual(
+      rowA.assignedTasks.map((task) => task.hasTimeMapOverride),
+      [false, false]
+    );
+    assert.deepStrictEqual(
+      rowB.assignedTasks.map((task) => task.hasTimeMapOverride),
+      [true]
     );
   });
 

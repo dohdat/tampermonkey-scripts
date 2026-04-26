@@ -377,7 +377,7 @@ describe("report render", () => {
     assert.strictEqual(previewChips[0].dataset.priority, "5");
     assert.ok((previewChips[0].style.backgroundColor || "").includes("--color-orange-500-rgb"));
     assert.ok((previewChips[1].style.backgroundColor || "").includes("--color-amber-400-rgb"));
-    assert.strictEqual(previewChips[0].title, "Every 60 days, from last completed day");
+    assert.strictEqual(previewChips[0].title, undefined);
     assert.strictEqual(
       previewChips[0].attributes["data-skedpal-tooltip"],
       "Every 60 days, from last completed day"
@@ -434,7 +434,7 @@ describe("report render", () => {
     assert.ok(card);
     assert.strictEqual(chips[gammaIndex].dataset.repeatTaskId, "");
     assert.strictEqual(chips[gammaIndex].dataset.priority, "0");
-    assert.strictEqual(chips[gammaIndex].title, "Repeat schedule");
+    assert.strictEqual(chips[gammaIndex].title, undefined);
     assert.strictEqual(chips[gammaIndex].attributes["data-skedpal-tooltip"], "Repeat schedule");
     assert.ok((chips[gammaIndex].style.backgroundColor || "").includes("--color-green-500-rgb"));
     assert.deepStrictEqual(
@@ -662,9 +662,9 @@ describe("report render", () => {
       previewChips.map((chip) => chip.dataset.reminderTaskId),
       ["reminder-2", "reminder-5", "reminder-1"]
     );
-    assert.strictEqual(previewChips[0].title, "In 1 day");
-    assert.strictEqual(previewChips[1].title, "In 2 days");
-    assert.strictEqual(previewChips[2].title, "In 3 days");
+    assert.strictEqual(previewChips[0].title, undefined);
+    assert.strictEqual(previewChips[1].title, undefined);
+    assert.strictEqual(previewChips[2].title, undefined);
     assert.ok(moreToggle);
     assert.ok(moreList);
     assert.strictEqual(moreToggle.textContent, "+1 more");
@@ -723,7 +723,7 @@ describe("report render", () => {
     assert.ok(card);
     assert.strictEqual(chips[deltaIndex].dataset.reminderTaskId, "");
     assert.strictEqual(chips[deltaIndex].dataset.priority, "0");
-    assert.strictEqual(chips[deltaIndex].title, "Reminder");
+    assert.strictEqual(chips[deltaIndex].title, undefined);
     assert.strictEqual(chips[deltaIndex].attributes["data-skedpal-tooltip"], "Reminder");
     assert.ok((chips[deltaIndex].style.backgroundColor || "").includes("--color-green-500-rgb"));
   });
@@ -1035,6 +1035,9 @@ describe("report render", () => {
           missedCount: 0,
           expectedCount: 0,
           timeMapIds: ["tm-over"],
+          timeMapOverrides: {
+            "tm-over": { rules: [{ day: 1, startTime: "10:00", endTime: "11:00" }] }
+          },
           scheduledInstances: []
         }
       ];
@@ -1047,6 +1050,10 @@ describe("report render", () => {
       const assignedLabels = findAllByTestAttr(
         domRefs.reportList,
         "report-timemap-assigned-task-label"
+      );
+      const overrideIndicators = findAllByTestAttr(
+        domRefs.reportList,
+        "report-timemap-assigned-task-override"
       );
       assert.ok(row);
       assert.ok(meta);
@@ -1062,8 +1069,20 @@ describe("report render", () => {
       assert.ok((assignedTasks[1].style.backgroundColor || "").includes("--color-green-500-rgb"));
       assert.strictEqual(assignedTasks[0].dataset.reportTimemapTask, "t201");
       assert.strictEqual(assignedTasks[1].dataset.reportTimemapTask, "t200");
-      assert.strictEqual(assignedTasks[0].title, "Priority: Priority 2 - Open task in Tasks view");
-      assert.strictEqual(assignedTasks[1].title, "Priority: Priority 5 - Open task in Tasks view");
+      assert.strictEqual(overrideIndicators.length, 1);
+      assert.strictEqual(overrideIndicators[0], assignedTasks[0].children[1]);
+      assert.ok((overrideIndicators[0].className || "").includes("rounded-full"));
+      assert.ok((overrideIndicators[0].className || "").includes("bg-slate-950"));
+      assert.strictEqual(
+        overrideIndicators[0].attributes["data-skedpal-tooltip"],
+        "This task has a modified TimeMap"
+      );
+      assert.strictEqual(assignedTasks[0].title, undefined);
+      assert.strictEqual(assignedTasks[1].title, undefined);
+      assert.strictEqual(
+        assignedTasks[0].attributes["aria-label"],
+        "Beta task - Priority: Priority 2 - Open task in Tasks view"
+      );
       assert.ok((meta.innerHTML || "").includes("report-timemap-over"));
     } finally {
       global.Date = OriginalDate;
@@ -1341,14 +1360,17 @@ describe("report render", () => {
       { id: "t4", title: "Task 4", scheduleStatus: "scheduled", timeMapIds: ["tm-compact"] }
     ]);
     const assignedList = findByTestAttr(domRefs.reportList, "report-timemap-assigned-list");
+    const moreWrap = findByTestAttr(domRefs.reportList, "report-timemap-assigned-more");
     const moreToggle = findByTestAttr(domRefs.reportList, "report-timemap-assigned-more-toggle");
     assert.ok(assignedList);
+    assert.ok(moreWrap);
     assert.ok(moreToggle);
     assert.strictEqual(moreToggle.textContent, "+1 more");
-    assert.strictEqual(assignedList.children.length, 4);
+    assert.strictEqual(assignedList.children.length, 3);
     assert.strictEqual(
-      assignedList.children[3].attributes?.["data-test-skedpal"],
-      "report-timemap-assigned-more"
+      assignedList.children[2].attributes?.["data-test-skedpal"],
+      "report-timemap-assigned-task"
     );
+    assert.ok(!assignedList.children.includes(moreWrap));
   });
 });

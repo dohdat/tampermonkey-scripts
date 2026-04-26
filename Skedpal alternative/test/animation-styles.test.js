@@ -49,4 +49,15 @@ describe("animation styles", () => {
     assert.ok(css.includes(".view,"));
     assert.ok(css.includes("animation:none"));
   });
+
+  it("keeps calendar event delete controls high contrast", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes(".calendar-event-delete{"));
+    assert.ok(css.includes("width:var(--size-20px);height:var(--size-20px)"));
+    assert.ok(css.includes("border:var(--size-1px) solid rgba(var(--color-red-400-rgb), .72)!important"));
+    assert.ok(css.includes("background:rgba(var(--color-slate-980-rgb), .92)"));
+    assert.ok(css.includes("color:var(--color-red-400)!important"));
+    assert.ok(css.includes(".calendar-event:hover .calendar-event-delete,.calendar-event:focus-within .calendar-event-delete,.calendar-event-delete:focus-visible{opacity:1;pointer-events:auto}"));
+  });
 });

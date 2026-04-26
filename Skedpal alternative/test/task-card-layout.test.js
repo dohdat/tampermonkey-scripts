@@ -58,4 +58,20 @@ describe("task card layout styles", () => {
       css.includes("@media (hover: none){.task-drag-handle{opacity:.92;pointer-events:auto}}")
     );
   });
+
+  it("dims future-start task content without dimming the action menu", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.ok(
+      !css.includes(".task-card--start-from-not-today{opacity:0.6}")
+    );
+    assert.ok(
+      css.includes(".task-card--start-from-not-today .task-title-cluster > :not(.task-title-actions),")
+    );
+    assert.ok(
+      css.includes(".task-card--start-from-not-today .task-summary-row,")
+    );
+    assert.ok(
+      css.includes(".task-card--start-from-not-today .task-details{opacity:.6}")
+    );
+  });
 });

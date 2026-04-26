@@ -1061,7 +1061,9 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .task-complete-btn--checked{color:var(--color-lime-300);border-color:rgba(var(--color-lime-400-rgb),.75)!important;background:rgba(var(--color-lime-400-rgb),.12)}
 .task-complete-btn--checking svg{animation:taskCompleteCheckPop .22s cubic-bezier(.22,.9,.2,1)}
 .task-complete-btn--checking::after{content:"";position:absolute;left:50%;top:50%;width:calc(var(--size-26px) + var(--space-0-55));height:calc(var(--size-26px) + var(--space-0-55));border-radius:var(--size-9999px);border:var(--size-2px) solid rgba(var(--color-lime-400-rgb),.45);animation:taskCompleteRipple .3s cubic-bezier(.2,.8,.2,1);pointer-events:none}
-.task-card--start-from-not-today{opacity:0.6}
+.task-card--start-from-not-today .task-title-cluster > :not(.task-title-actions),
+.task-card--start-from-not-today .task-summary-row,
+.task-card--start-from-not-today .task-details{opacity:.6}
 .task-reminder-remove-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-24px);height:var(--size-24px);border:var(--size-1px) solid var(--color-orange-500);border-radius:var(--size-9999px);color:var(--color-orange-500);background:transparent;opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease,border-color var(--motion-base) ease,color var(--motion-base) ease}
 .task-reminder-remove-btn:hover{border-color:var(--color-orange-400);color:var(--color-orange-300)}
 .task-reminder-remove-btn svg{width:var(--size-12px);height:var(--size-12px)}

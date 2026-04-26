@@ -3,6 +3,7 @@ import {
   TIME_MAP_RULE_MODE_FALLBACK,
   TIME_MAP_RULE_MODE_REGULAR
 } from "../../constants.js";
+import { applyAvailabilityRulesToSlots, applyTimeMapOverridesToSlots } from "./availability-utils.js";
 
 function normalizeTimeMapRuleMode(mode) {
   return mode === TIME_MAP_RULE_MODE_FALLBACK
@@ -124,8 +125,9 @@ export function getBlockingBusyForTask(busy, task) {
 
 export function getAvailableSlotsForTask(slots, busy, task) {
   const blockingBusy = getBlockingBusyForTask(busy, task);
-  if (blockingBusy.length === 0) {return slots;}
-  return subtractBusy(slots, blockingBusy);
+  const freeSlots = blockingBusy.length === 0 ? slots : subtractBusy(slots, blockingBusy);
+  const availabilitySlots = applyAvailabilityRulesToSlots(freeSlots, task?.availabilityRules);
+  return applyTimeMapOverridesToSlots(availabilitySlots, task?.timeMapOverrides);
 }
 
 export function applyPlacementsToSlots(slots, placements) {

@@ -2336,6 +2336,7 @@
             data-test-skedpal="task-modal-section-timemaps-content"
           >
             <div id="task-timemap-options" class="timemap-pills timemap-pills--compact" data-test-skedpal="task-timemap-options"></div>
+            <input id="task-timemap-overrides" type="hidden" value="{}" data-test-skedpal="task-timemap-overrides" />
           </div>
         </div>
       </div>
@@ -2344,6 +2345,70 @@
         <button type="submit" class="btn primary" data-test-skedpal="task-modal-submit">Save Task</button>
       </div>
     </form>
+  </div>
+</div>
+<div
+  id="task-timemap-override-modal"
+  class="task-modal hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-hidden="true"
+  aria-labelledby="task-timemap-override-title"
+  data-test-skedpal="task-timemap-override-modal"
+>
+  <div
+    id="task-timemap-override-panel"
+    class="hidden task-modal__panel task-modal__panel--surface task-modal__panel--task timemap-modal__panel max-h-[85vh] overflow-hidden rounded-xl p-4"
+    data-test-skedpal="task-timemap-override-panel"
+  >
+    <div class="task-modal__header task-modal__header--task" data-test-skedpal="task-timemap-override-header">
+      <div data-test-skedpal="task-timemap-override-heading">
+        <p class="task-modal__eyebrow" data-test-skedpal="task-timemap-override-eyebrow">Task-only TimeMap</p>
+        <h3 class="task-modal__title" id="task-timemap-override-title" data-test-skedpal="task-timemap-override-title">TimeMap override</h3>
+        <p class="task-modal__subtitle" id="task-timemap-override-subtitle" data-test-skedpal="task-timemap-override-subtitle"></p>
+      </div>
+      <div class="flex items-center gap-2" data-test-skedpal="task-timemap-override-header-actions">
+        <button
+          id="task-timemap-override-reset"
+          type="button"
+          class="rounded-lg border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-300 hover:border-slate-500 hover:text-slate-100"
+          data-test-skedpal="task-timemap-override-reset"
+        >Use global</button>
+        <button
+          type="button"
+          class="modal-close-btn task-timemap-override-close-btn"
+          data-task-timemap-override-close
+          data-test-skedpal="task-timemap-override-close"
+          aria-label="Close TimeMap override"
+        >
+          <svg class="modal-close-icon" viewBox="0 0 20 20" aria-hidden="true" data-test-skedpal="task-timemap-override-close-icon">
+            <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="task-modal__form task-timemap-override-form" data-test-skedpal="task-timemap-override-form">
+      <div class="flex items-end gap-2" data-test-skedpal="task-timemap-override-day-controls">
+        <label class="field flex-1" data-test-skedpal="task-timemap-override-day-field">
+          <span class="field-label" data-test-skedpal="task-timemap-override-day-label">Add day</span>
+          <select id="task-timemap-override-day-select" class="field-input" data-test-skedpal="task-timemap-override-day-select"></select>
+        </label>
+        <button id="task-timemap-override-day-add" type="button" class="btn muted" data-test-skedpal="task-timemap-override-day-add">Add</button>
+      </div>
+      <div class="timemap-timeline-header" data-test-skedpal="task-timemap-override-timeline-header">
+        <span class="timemap-timeline-header__day-spacer" data-test-skedpal="task-timemap-override-day-spacer">Day</span>
+        <div class="timemap-timeline-header__body" data-test-skedpal="task-timemap-override-timeline-header-body">
+          <span class="timemap-timeline-header__drag-spacer" data-test-skedpal="task-timemap-override-drag-spacer"></span>
+          <div id="task-timemap-override-timeline-header-track" class="timemap-timeline-header__track" data-test-skedpal="task-timemap-override-timeline-header-track"></div>
+          <span class="timemap-timeline-header__remove-spacer" data-test-skedpal="task-timemap-override-remove-spacer"></span>
+        </div>
+      </div>
+      <div id="task-timemap-override-day-rows" class="flex flex-col gap-1 overflow-y-auto pr-1" data-test-skedpal="task-timemap-override-day-rows"></div>
+      <div class="task-modal__actions task-modal__actions--spaced" data-test-skedpal="task-timemap-override-actions">
+        <button type="button" class="btn muted" data-task-timemap-override-close data-test-skedpal="task-timemap-override-cancel">Cancel</button>
+        <button id="task-timemap-override-save" type="button" class="btn primary" data-test-skedpal="task-timemap-override-save">Save override</button>
+      </div>
+    </div>
   </div>
 </div>
 <div

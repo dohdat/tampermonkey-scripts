@@ -1,0 +1,38 @@
+import { normalizeTimeMapOverrides } from "../../core/scheduler/availability-utils.js";
+
+function getTaskTimeMapOverridesInput() {
+  return document.getElementById("task-timemap-overrides");
+}
+
+export function parseTaskTimeMapOverridesValue(value = "") {
+  if (!value || typeof value !== "string") {return {};}
+  try {
+    return normalizeTimeMapOverrides(JSON.parse(value));
+  } catch (_error) {
+    return {};
+  }
+}
+
+export function readTaskTimeMapOverrides(input = getTaskTimeMapOverridesInput()) {
+  return parseTaskTimeMapOverridesValue(input?.value || "");
+}
+
+export function writeTaskTimeMapOverrides(overrides = {}, input = getTaskTimeMapOverridesInput()) {
+  if (!input) {return;}
+  const normalized = normalizeTimeMapOverrides(overrides);
+  input.value = JSON.stringify(normalized);
+}
+
+export function hasTaskTimeMapOverride(overrides, timeMapId) {
+  return Boolean(timeMapId && normalizeTimeMapOverrides(overrides)[timeMapId]?.rules?.length);
+}
+
+export function filterTaskTimeMapOverrides(overrides = {}, selectedIds = []) {
+  const allowed = new Set(Array.isArray(selectedIds) ? selectedIds.map(String) : []);
+  const normalized = normalizeTimeMapOverrides(overrides);
+  return Object.entries(normalized).reduce((filtered, [timeMapId, value]) => {
+    if (!allowed.has(String(timeMapId))) {return filtered;}
+    filtered[timeMapId] = value;
+    return filtered;
+  }, {});
+}

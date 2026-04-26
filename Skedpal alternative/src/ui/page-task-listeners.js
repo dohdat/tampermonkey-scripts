@@ -32,6 +32,7 @@ import {
   showTaskTitleGrammarUndoBanner
 } from "./tasks/task-title-grammar-undo.js";
 import { initTaskTemplateSelect } from "./tasks/task-template-select.js";
+import { initTaskTimeMapOverrides } from "./tasks/task-timemap-overrides.js";
 import { fixTaskTitleGrammar } from "./tasks/task-ai.js";
 import {
   handleTaskSubmit,
@@ -622,6 +623,7 @@ function setupRescheduleButtons(cleanupFns) {
 
 function setupTaskHelpers(cleanupFns) {
   cleanupFns.push(initTaskTemplateSelect());
+  cleanupFns.push(initTaskTimeMapOverrides());
 }
 
 export function registerTaskFormHandlers() {

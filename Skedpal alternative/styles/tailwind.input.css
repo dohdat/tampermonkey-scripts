@@ -444,6 +444,13 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .timemap-pills--compact{display:flex;flex-wrap:wrap;gap:var(--space-0-35)}
 .timemap-pills--compact label{width:fit-content;max-width:12rem;border-radius:var(--size-10px)!important;padding:var(--space-0-35) var(--space-0-55);font-size:var(--font-size-xxs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .timemap-pills--compact input[type=checkbox]{height:var(--space-0-75);width:var(--space-0-75)}
+.task-timemap-override-btn{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:var(--size-24px);height:var(--size-24px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.72);border-radius:var(--size-999px);background:rgba(var(--color-slate-950-rgb),.38);color:var(--color-slate-300);flex:0 0 auto;transition:color var(--motion-fast) ease,border-color var(--motion-fast) ease,background-color var(--motion-fast) ease,transform var(--motion-fast) ease}
+.task-timemap-override-btn:hover,.task-timemap-override-btn:focus-visible{color:var(--color-lime-200);border-color:rgba(var(--color-lime-300-rgb),.7);background:rgba(var(--color-lime-400-rgb),.14);transform:translateY(-1px)}
+.task-timemap-override-btn--active{color:var(--color-lime-200);border-color:rgba(var(--color-lime-300-rgb),.78);background:rgba(var(--color-lime-400-rgb),.16)}
+.task-timemap-override-close-btn{margin-left:0}
+.task-timemap-override-form{gap:var(--space-0-85);min-height:0}
+.task-timemap-global-block{position:absolute;top:var(--size-4px);bottom:var(--size-4px);border-radius:var(--size-6px);border:var(--size-1px) dashed rgba(var(--color-slate-400-rgb),.46);background:rgba(var(--color-slate-500-rgb),.2);color:rgba(var(--color-slate-200-rgb),.66);display:flex;align-items:center;padding:0 var(--space-0-65);font-size:var(--font-size-xxs);font-weight:var(--font-weight-semibold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:0}
+.task-timemap-global-block+.timemap-block-range,.timemap-timeline .timemap-block-range{z-index:1}
 .timemap-timeline-header{display:grid;grid-template-columns:minmax(var(--size-90px),110px) minmax(0,1fr);column-gap:var(--space-0-9);align-items:start;height:var(--size-20px);margin-top:var(--space-0-35);margin-bottom:var(--space-0-65)}
 .timemap-timeline-header__body{display:grid;grid-template-columns:var(--size-24px) minmax(0,1fr) var(--size-24px);column-gap:var(--space-0-75);align-items:start;min-width:0}
 .timemap-timeline-header__track{position:relative;height:100%}

@@ -175,6 +175,37 @@ describe("scheduler", () => {
     assert.strictEqual(result.scheduled[0].end.getHours(), 11);
   });
 
+  it("keeps task availability rules inside the assigned timemap", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 6);
+    const timeMaps = [
+      { id: "weekends", rules: [{ day: now.getDay(), startTime: "06:00", endTime: "18:00" }] }
+    ];
+    const tasks = [
+      {
+        id: "after-nine",
+        title: "Weekend task after nine",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["weekends"],
+        availabilityRules: [{ days: [now.getDay()], startTime: "09:00", endTime: "18:00" }],
+        deadline: shiftDate(now, 0, 23, 59)
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    assert.strictEqual(result.scheduled.length, 1);
+    assert.strictEqual(result.scheduled[0].taskId, "after-nine");
+    assert.strictEqual(result.scheduled[0].start.getHours(), 9);
+    assert.strictEqual(result.scheduled[0].end.getHours(), 10);
+  });
+
   it("keeps pinned placements and avoids rescheduling them", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [

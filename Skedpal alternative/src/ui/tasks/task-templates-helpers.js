@@ -12,6 +12,7 @@ import {
   normalizeSubtaskScheduleMode,
   uuid
 } from "../utils.js";
+import { normalizeTimeMapOverrides } from "../../core/scheduler/availability-utils.js";
 
 function orFallback(value, fallback) {
   return value || fallback;
@@ -41,6 +42,8 @@ function normalizeTemplateInput(template) {
     streakEnabled: Boolean(safe.streakEnabled),
     repeat: orFallback(safe.repeat, { ...DEFAULT_TASK_REPEAT }),
     timeMapIds: toArray(safe.timeMapIds),
+    availabilityRules: toArray(safe.availabilityRules).map((rule) => ({ ...rule })),
+    timeMapOverrides: normalizeTimeMapOverrides(safe.timeMapOverrides),
     subtaskParentId: orFallback(safe.subtaskParentId, null),
     subtaskScheduleMode: normalizeSubtaskScheduleMode(safe.subtaskScheduleMode),
     subtasks: toArray(safe.subtasks).map((sub) => ({ ...sub }))
@@ -123,6 +126,8 @@ function buildTaskFromTemplate(template, overrides) {
     streakEnabled: resolveTemplateStreakEnabled(template, repeat),
     link: orFallback(template.link, ""),
     timeMapIds: toArray(template.timeMapIds),
+    availabilityRules: toArray(template.availabilityRules).map((rule) => ({ ...rule })),
+    timeMapOverrides: normalizeTimeMapOverrides(template.timeMapOverrides),
     section: orFallback(overrides.sectionId, ""),
     subsection: orFallback(overrides.subsectionId, ""),
     order: overrides.order,

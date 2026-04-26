@@ -299,6 +299,10 @@ function hideTooltip() {
   clearTooltipState();
 }
 
+export function hideActiveTooltip() {
+  hideTooltip();
+}
+
 function handleDocumentMouseOver(event) {
   const target = findTooltipTarget(event?.target || null);
   if (!target) {return;}

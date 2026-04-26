@@ -2,6 +2,13 @@ import assert from "assert";
 import { describe, it } from "mocha";
 
 import {
+  applyTimeMapOverridesToSlots,
+  applyAvailabilityRulesToSlots,
+  normalizeAvailabilityRules,
+  normalizeTimeMapOverrides
+} from "../src/core/scheduler/availability-utils.js";
+
+import {
   applyPlacementsToSlots,
   buildWindows,
   getAvailableSlotsForTask,
@@ -15,6 +22,69 @@ function slot(start, end, extras = {}) {
 }
 
 describe("slots utils", () => {
+  it("normalizes task availability rules", () => {
+    assert.deepStrictEqual(normalizeAvailabilityRules(null), []);
+    assert.deepStrictEqual(
+      normalizeAvailabilityRules([
+        null,
+        { days: [6, 0, 6], startTime: "09:00", endTime: "17:00" },
+        { days: [], startTime: "09:00", endTime: "17:00" },
+        { days: [1], startTime: "18:00", endTime: "09:00" },
+        { days: [2], startTime: "24:00", endTime: "25:00" },
+        { days: ["bad", 8], startTime: 9, endTime: "10:00" }
+      ]),
+      [{ days: [0, 6], startTime: "09:00", endTime: "17:00" }]
+    );
+  });
+
+  it("intersects slots with task availability rules", () => {
+    const free = applyAvailabilityRulesToSlots(
+      [
+        slot("2026-01-03T06:00:00.000", "2026-01-03T18:00:00.000", {
+          timeMapId: "weekends"
+        })
+      ],
+      [{ days: [6], startTime: "09:00", endTime: "17:00" }]
+    );
+
+    assert.strictEqual(free.length, 1);
+    assert.strictEqual(free[0].start.getHours(), 9);
+    assert.strictEqual(free[0].end.getHours(), 17);
+    assert.strictEqual(free[0].timeMapId, "weekends");
+  });
+
+  it("merges overlapping task availability intersections", () => {
+    const free = applyAvailabilityRulesToSlots(
+      [
+        slot("2026-01-03T06:00:00.000", "2026-01-03T18:00:00.000", {
+          timeMapId: "weekends",
+          timeMapMode: "regular"
+        })
+      ],
+      [
+        { days: [6], startTime: "09:00", endTime: "12:00" },
+        { days: [6], startTime: "10:00", endTime: "14:00" }
+      ]
+    );
+
+    assert.strictEqual(free.length, 1);
+    assert.strictEqual(free[0].start.getHours(), 9);
+    assert.strictEqual(free[0].end.getHours(), 14);
+  });
+
+  it("leaves slots unchanged when availability rules are missing or invalid", () => {
+    const slots = [
+      slot("2026-01-03T06:00:00.000", "2026-01-03T12:00:00.000", { timeMapId: "tm-1" }),
+      null
+    ];
+
+    assert.strictEqual(applyAvailabilityRulesToSlots(slots, []), slots);
+    assert.deepStrictEqual(
+      applyAvailabilityRulesToSlots(slots, [{ days: [6], startTime: "18:00", endTime: "09:00" }]),
+      slots
+    );
+  });
+
   it("builds windows from timemap rules and clamps active windows to now", () => {
     const now = new Date(2026, 0, 5, 10, 30, 0, 0);
     const horizonEnd = new Date(2026, 0, 6, 11, 0, 0, 0);
@@ -127,6 +197,59 @@ describe("slots utils", () => {
       { externalCalendarIds: ["allowed"] }
     );
     assert.strictEqual(free, slots);
+  });
+
+  it("applies task availability rules even when no busy blocks apply", () => {
+    const slots = [
+      slot("2026-01-03T06:00:00.000", "2026-01-03T12:00:00.000", { timeMapId: "tm-1" })
+    ];
+    const free = getAvailableSlotsForTask(
+      slots,
+      [],
+      {
+        externalCalendarIds: [],
+        availabilityRules: [{ days: [6], startTime: "09:00", endTime: "12:00" }]
+      }
+    );
+
+    assert.notStrictEqual(free, slots);
+    assert.strictEqual(free[0].start.getHours(), 9);
+    assert.strictEqual(free[0].end.getHours(), 12);
+  });
+
+  it("applies task TimeMap overrides only to matching TimeMap slots", () => {
+    const slots = [
+      slot("2026-01-03T06:00:00.000", "2026-01-03T12:00:00.000", { timeMapId: "tm-1" }),
+      slot("2026-01-03T06:00:00.000", "2026-01-03T12:00:00.000", { timeMapId: "tm-2" })
+    ];
+    const free = getAvailableSlotsForTask(slots, [], {
+      timeMapOverrides: {
+        "tm-1": { rules: [{ day: 6, startTime: "09:00", endTime: "11:00" }] }
+      }
+    });
+    assert.deepStrictEqual(
+      free.map((entry) => [entry.timeMapId, entry.start.getHours(), entry.end.getHours()]),
+      [["tm-2", 6, 12], ["tm-1", 9, 11]]
+    );
+  });
+
+  it("normalizes and applies direct TimeMap override slots", () => {
+    assert.deepStrictEqual(
+      normalizeTimeMapOverrides({
+        "tm-1": {
+          rules: [
+            { day: "6", startTime: "09:00", endTime: "18:00" },
+            { day: 8, startTime: "09:00", endTime: "18:00" }
+          ]
+        }
+      }),
+      { "tm-1": { rules: [{ day: 6, startTime: "09:00", endTime: "18:00" }] } }
+    );
+    const constrained = applyTimeMapOverridesToSlots(
+      [slot("2026-01-03T07:00:00.000", "2026-01-03T22:00:00.000", { timeMapId: "tm-1" })],
+      { "tm-1": { rules: [{ day: 6, startTime: "09:00", endTime: "18:00" }] } }
+    );
+    assert.deepStrictEqual([constrained[0].start.getHours(), constrained[0].end.getHours()], [9, 18]);
   });
 
   it("applies placement removals cumulatively", () => {

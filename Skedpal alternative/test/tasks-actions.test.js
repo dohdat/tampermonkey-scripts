@@ -163,6 +163,7 @@ const { repeatStore } = await import("../src/ui/repeat.js");
 const {
   buildTemplateFormValues,
   buildSubtaskFormValues,
+  validateAvailabilityRules,
   validateTaskForm
 } = await import("../src/ui/tasks/task-form-helpers.js");
 const {
@@ -276,6 +277,25 @@ describe("task form helpers", () => {
     assert.strictEqual(values.streakEnabled, false);
   });
 
+  it("copies availability rules into subtask form values", () => {
+    const parentTask = {
+      id: "p2",
+      durationMin: 30,
+      minBlockMin: 15,
+      priority: 3,
+      deadline: "",
+      startFrom: "",
+      availabilityRules: [{ days: [0, 6], startTime: "09:00", endTime: "18:00" }]
+    };
+
+    const values = buildSubtaskFormValues(parentTask);
+
+    assert.deepStrictEqual(values.availabilityRules, [
+      { days: [0, 6], startTime: "09:00", endTime: "18:00" }
+    ]);
+    assert.notStrictEqual(values.availabilityRules, parentTask.availabilityRules);
+  });
+
   it("validates required subsection, title, duration, timemaps, and dates", () => {
     assert.strictEqual(validateTaskForm({
       title: "Task",
@@ -321,6 +341,20 @@ describe("task form helpers", () => {
       startFrom: "2026-01-10",
       deadline: "2026-01-09"
     }), "Start from cannot be after deadline.");
+
+    assert.strictEqual(validateTaskForm({
+      title: "Task",
+      durationMin: 30,
+      timeMapIds: ["tm-1"],
+      subsection: "sub-1",
+      startFrom: "",
+      deadline: "",
+      availabilityRules: [{ days: [6], startTime: "18:00", endTime: "09:00" }]
+    }), "Availability start time must be before end time.");
+
+    assert.strictEqual(validateAvailabilityRules([
+      { days: [], startTime: "09:00", endTime: "17:00" }
+    ]), "Select at least one availability day.");
   });
 });
 
@@ -377,6 +411,7 @@ describe("task action state", () => {
         link: "https://example.com",
         notes: "Fresh notes",
         timeMapIds: ["tm-2"],
+        availabilityRules: [{ days: [0, 6], startTime: "09:00", endTime: "18:00" }],
         section: "s1",
         subsection: "sub-1",
         streakEnabled: true
@@ -399,6 +434,9 @@ describe("task action state", () => {
 
     assert.strictEqual(payload.notes, "Fresh notes");
     assert.deepStrictEqual(payload.timeMapIds, ["tm-2"]);
+    assert.deepStrictEqual(payload.availabilityRules, [
+      { days: [0, 6], startTime: "09:00", endTime: "18:00" }
+    ]);
     assert.deepStrictEqual(payload.reminders, [{ id: "rem-1" }]);
     assert.strictEqual(payload.repeatAnchor, "anchor-1");
     assert.strictEqual(payload.repeat.unit, "week");

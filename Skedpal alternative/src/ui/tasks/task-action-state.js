@@ -1,4 +1,8 @@
 import { REMINDER_CADENCE_REPEAT, REMINDER_REPEAT_MODE_LAST_REMINDER } from "../../constants.js";
+import {
+  normalizeAvailabilityRules,
+  normalizeTimeMapOverrides
+} from "../../core/scheduler/availability-utils.js";
 import { TASK_REPEAT_NONE, TASK_STATUS_UNSCHEDULED } from "../constants.js";
 
 export function buildParsedTaskFormValues(values, parsed = {}, formatLocalDateInputValue) {
@@ -94,6 +98,10 @@ export function buildTaskActionPayload(options = {}) {
     link: values.link || "",
     notes: values.notes || "",
     timeMapIds: values.timeMapIds,
+    availabilityRules: normalizeAvailabilityRules(
+      values.availabilityRules?.length ? values.availabilityRules : existingTask?.availabilityRules
+    ),
+    timeMapOverrides: normalizeTimeMapOverrides(values.timeMapOverrides),
     section: values.section,
     subsection: values.subsection,
     order,

@@ -2,7 +2,8 @@ export function validateTemplateForm(values, options = {}) {
   const {
     taskDurationStepMin,
     hasValidTimeMapSelection,
-    isStartAfterDeadline
+    isStartAfterDeadline,
+    validateAvailabilityRules
   } = options;
   if (!values.title || !values.durationMin) {
     return "Title and duration are required.";
@@ -18,6 +19,13 @@ export function validateTemplateForm(values, options = {}) {
   }
   if (isStartAfterDeadline(values.startFrom, values.deadline)) {
     return "Start from cannot be after deadline.";
+  }
+  const availabilityError =
+    typeof validateAvailabilityRules === "function"
+      ? validateAvailabilityRules(values.availabilityRules)
+      : "";
+  if (availabilityError) {
+    return availabilityError;
   }
   return "";
 }

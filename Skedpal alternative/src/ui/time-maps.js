@@ -13,6 +13,7 @@ import { buildTimeMapCard } from "./time-map-card.js";
 import { pickTimeMapColor } from "./time-map-colors.js";
 import { appendExternalCalendarOptions, getExternalCalendarOptionNodes } from "./time-map-external-options.js";
 import { buildTimeMapOptionLabel, buildTimeMapOptionSection } from "./time-map-option-groups.js";
+import { buildTaskTimeMapOverrideAction } from "./time-map-task-option-action.js";
 import { setDisclosureButtonState } from "./task-templates-utils.js";
 import { buildDefaultTimeMapRules, getDuplicatedRulesForAllDays, getTimeMapDayRowsList, sortTimeMapDayRows, syncTimeMapDaySelectOptions } from "./time-map-day-utils.js";
 import { appendTimeMapBlockRow, removeTimeMapBlockRow } from "./time-map-row-actions.js";
@@ -210,14 +211,16 @@ export function renderTaskTimeMapOptions(
   const regularOptionNodes = timeMaps.map((tmRaw) => {
     const tm = normalizeTimeMap(tmRaw);
     const id = `task-tm-${tm.id}`;
+    const isSelected = hasExplicitSelection ? selectedIds.has(tm.id) : tm.id === defaultTimeMapId;
     return buildTimeMapOptionLabel({
       className: "flex items-center gap-2 rounded-lg border-slate-700 bg-slate-800/50 px-3 py-2 text-sm text-slate-100",
       id,
-      checked: hasExplicitSelection ? selectedIds.has(tm.id) : tm.id === defaultTimeMapId,
+      checked: isSelected,
       value: tm.id,
       name: tm.name,
       color: tm.color,
-      testIdPrefix: "task-timemap"
+      testIdPrefix: "task-timemap",
+      actionNode: buildTaskTimeMapOverrideAction(tm, isSelected)
     });
   });
   const externalOptionNodes = getExternalCalendarOptionNodes(selected);

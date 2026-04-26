@@ -1,6 +1,15 @@
 import { themeColors } from "./theme.js";
 
-export function buildTimeMapOptionLabel({ className, id, checked, value, name, color, testIdPrefix }) {
+export function buildTimeMapOptionLabel({
+  className,
+  id,
+  checked,
+  value,
+  name,
+  color,
+  testIdPrefix,
+  actionNode = null
+}) {
   const label = document.createElement("label");
   label.htmlFor = id;
   label.className = className;
@@ -18,6 +27,7 @@ export function buildTimeMapOptionLabel({ className, id, checked, value, name, c
   swatch.style.borderColor = color || themeColors.slate500;
   swatch.setAttribute("data-test-skedpal", `${testIdPrefix}-option-color`);
   const text = document.createElement("span");
+  text.className = "min-w-0 truncate";
   text.textContent = name;
   if (color) {
     text.style.color = color;
@@ -26,6 +36,9 @@ export function buildTimeMapOptionLabel({ className, id, checked, value, name, c
   label.appendChild(input);
   label.appendChild(swatch);
   label.appendChild(text);
+  if (actionNode) {
+    label.appendChild(actionNode);
+  }
   return label;
 }
 

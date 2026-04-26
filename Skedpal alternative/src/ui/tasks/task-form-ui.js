@@ -38,6 +38,14 @@ import {
   resolveInheritedSubtaskScheduleMode,
   shouldShowSubtaskSchedule
 } from "./task-form-helpers.js";
+import {
+  renderTaskAvailabilityRules,
+  resetTaskAvailabilityRules
+} from "./task-availability.js";
+import {
+  renderTaskTimeMapOverrides,
+  resetTaskTimeMapOverrides
+} from "./task-timemap-overrides.js";
 import { setTaskNotesEditorValue } from "./task-notes.js";
 import { resetTaskListAssistant } from "./task-ai.js";
 import { openTaskForm, closeTaskForm } from "../ui.js";
@@ -315,6 +323,8 @@ export function resetTaskForm(shouldClose = false) {
   notifyPriorityChange();
   taskDeadlineInput.value = "";
   taskStartFromInput.value = "";
+  resetTaskAvailabilityRules();
+  resetTaskTimeMapOverrides();
   setCheckboxValue(taskStreakEnabledInput, DEFAULT_TASK_STREAK_ENABLED);
   setRepeatFromSelection({ ...DEFAULT_TASK_REPEAT }, "task");
   renderTaskSectionOptions();
@@ -341,6 +351,8 @@ function setTaskFormBasics({
   priority = DEFAULT_TASK_PRIORITY,
   deadline = "",
   startFrom = "",
+  availabilityRules = [],
+  timeMapOverrides = {},
   repeat = { ...DEFAULT_TASK_REPEAT },
   streakEnabled = DEFAULT_TASK_STREAK_ENABLED
 }) {
@@ -358,6 +370,8 @@ function setTaskFormBasics({
   notifyPriorityChange();
   taskDeadlineInput.value = deadline ? deadline.slice(0, TEN) : "";
   taskStartFromInput.value = startFrom ? startFrom.slice(0, TEN) : "";
+  renderTaskAvailabilityRules(availabilityRules);
+  renderTaskTimeMapOverrides(timeMapOverrides);
   setCheckboxValue(taskStreakEnabledInput, streakEnabled);
   setRepeatFromSelection(repeat, "task");
 }
@@ -477,6 +491,8 @@ function populateTaskEditBasics(task) {
     priority: task.priority,
     deadline: task.deadline || "",
     startFrom: task.startFrom || "",
+    availabilityRules: task.availabilityRules || [],
+    timeMapOverrides: task.timeMapOverrides || {},
     repeat: task.repeat,
     streakEnabled: task.streakEnabled
   });

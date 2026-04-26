@@ -35,7 +35,7 @@ function getTimelineNodes(blockRow) {
 }
 
 function removeEmptyTimelineRow(timeline, timelineRow) {
-  if ((timeline?.children || []).length !== 0) {return false;}
+  if (timeline?.querySelector?.("[data-block]")) {return false;}
   timelineRow?.remove?.();
   return true;
 }

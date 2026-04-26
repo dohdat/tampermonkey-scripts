@@ -1,0 +1,293 @@
+import {
+  HOURS_PER_DAY,
+  ONE_HUNDRED,
+  TIME_MAP_MINUTES_IN_DAY,
+  TIME_MAP_LABEL_HOURS,
+  TWO,
+  domRefs
+} from "../constants.js";
+import { normalizeTimeMap } from "../utils.js";
+import { state } from "../state/page-state.js";
+import {
+  collectSelectedValues,
+  collectTimeMapRules,
+  renderDayRows,
+  renderTaskTimeMapOptions
+} from "../time-maps.js";
+import {
+  setupTimeMapTimelineInteractions,
+  setupTimeMapTimelineRowReorderInteractions,
+  timeStringToMinutes
+} from "../time-map-timeline.js";
+import { appendTimeMapBlockRow, removeTimeMapBlockRow } from "../time-map-row-actions.js";
+import {
+  getDuplicatedRulesForAllDays,
+  sortTimeMapDayRows,
+  syncTimeMapDaySelectOptions
+} from "../time-map-day-utils.js";
+import { createTimeMapDayRow } from "../time-map-day-row.js";
+import { showTimeMapModal, hideTimeMapModal, initTimeMapModalInteractions } from "../time-map-modal.js";
+import { hideActiveTooltip } from "../tooltip.js";
+import {
+  filterTaskTimeMapOverrides,
+  readTaskTimeMapOverrides,
+  writeTaskTimeMapOverrides
+} from "./task-timemap-overrides-state.js";
+
+let activeTimeMapId = "";
+
+function getOverrideNodes() {
+  return {
+    modal: document.getElementById("task-timemap-override-modal"),
+    panel: document.getElementById("task-timemap-override-panel"),
+    title: document.getElementById("task-timemap-override-title"),
+    subtitle: document.getElementById("task-timemap-override-subtitle"),
+    rows: document.getElementById("task-timemap-override-day-rows"),
+    daySelect: document.getElementById("task-timemap-override-day-select"),
+    dayAdd: document.getElementById("task-timemap-override-day-add"),
+    closeButtons: document.querySelectorAll("[data-task-timemap-override-close]"),
+    saveBtn: document.getElementById("task-timemap-override-save"),
+    resetBtn: document.getElementById("task-timemap-override-reset")
+  };
+}
+
+function getActiveTimeMap() {
+  return (state.tasksTimeMapsCache || [])
+    .map(normalizeTimeMap)
+    .find((timeMap) => String(timeMap.id) === String(activeTimeMapId)) || null;
+}
+
+function getRuleKey(rules = []) {
+  return collectComparableRules(rules)
+    .map((rule) => `${rule.day}:${rule.startTime}:${rule.endTime}`)
+    .join("|");
+}
+
+function syncOverrideTimelineHeader() {
+  const track = document.getElementById("task-timemap-override-timeline-header-track");
+  if (!track) {return;}
+  track.innerHTML = "";
+  TIME_MAP_LABEL_HOURS.forEach((hour) => {
+    const tick = document.createElement("span");
+    tick.className = "timemap-timeline-tick";
+    tick.style.left = `${(hour / HOURS_PER_DAY) * ONE_HUNDRED}%`;
+    tick.textContent = String(hour).padStart(TWO, "0");
+    tick.setAttribute("data-test-skedpal", "task-timemap-override-timeline-tick");
+    track.appendChild(tick);
+  });
+}
+
+function collectComparableRules(rules = []) {
+  return (Array.isArray(rules) ? rules : [])
+    .map((rule) => ({
+      day: Number(rule.day),
+      startTime: rule.startTime,
+      endTime: rule.endTime
+    }))
+    .filter((rule) => Number.isInteger(rule.day) && rule.startTime && rule.endTime)
+    .sort((a, b) => a.day - b.day || a.startTime.localeCompare(b.startTime));
+}
+
+function getEditableRules(timeMap) {
+  const override = readTaskTimeMapOverrides()[timeMap.id];
+  return override?.rules?.length ? override.rules : timeMap.rules;
+}
+
+function createGlobalRangeBlock(rule) {
+  const start = timeStringToMinutes(rule.startTime, 0);
+  const end = timeStringToMinutes(rule.endTime, start);
+  const duration = Math.max(end - start, 0);
+  const block = document.createElement("div");
+  block.className = "task-timemap-global-block";
+  block.style.left = `${(start / TIME_MAP_MINUTES_IN_DAY) * ONE_HUNDRED}%`;
+  block.style.width = `${(duration / TIME_MAP_MINUTES_IN_DAY) * ONE_HUNDRED}%`;
+  block.textContent = `Global: ${rule.startTime} - ${rule.endTime}`;
+  block.setAttribute("data-test-skedpal", "task-timemap-global-block");
+  return block;
+}
+
+function clearGlobalRangeBlocks(rows) {
+  rows.querySelectorAll("[data-test-skedpal='task-timemap-global-block']").forEach((block) => {
+    block.remove();
+  });
+}
+
+function applyGlobalRangeBlocks(rows, globalRules) {
+  clearGlobalRangeBlocks(rows);
+  rows.querySelectorAll("[data-day-row]").forEach((dayRow) => {
+    const day = Number(dayRow.dataset.dayRow);
+    const rules = globalRules.filter((rule) => Number(rule.day) === day);
+    dayRow.querySelectorAll("[data-test-skedpal='timemap-timeline']").forEach((timeline) => {
+      rules.forEach((rule) => {
+        timeline.prepend(createGlobalRangeBlock(rule));
+      });
+    });
+  });
+}
+
+function syncOverrideRows(rows, daySelect, timeMap) {
+  applyGlobalRangeBlocks(rows, timeMap.rules || []);
+  syncTimeMapDaySelectOptions(daySelect, rows);
+}
+
+function openOverrideModal(timeMapId) {
+  hideActiveTooltip();
+  activeTimeMapId = String(timeMapId || "");
+  const nodes = getOverrideNodes();
+  const timeMap = getActiveTimeMap();
+  if (!nodes.rows || !timeMap) {return;}
+  nodes.title.textContent = `${timeMap.name || "TimeMap"} override`;
+  nodes.subtitle.textContent = "Grey ranges show the global TimeMap. Bright ranges apply only to this task.";
+  syncOverrideTimelineHeader();
+  renderDayRows(nodes.rows, getEditableRules(timeMap));
+  syncOverrideRows(nodes.rows, nodes.daySelect, timeMap);
+  showTimeMapModal(nodes.modal, nodes.panel);
+}
+
+function closeOverrideModal() {
+  const nodes = getOverrideNodes();
+  activeTimeMapId = "";
+  hideTimeMapModal(nodes.modal, nodes.panel);
+}
+
+function refreshTaskTimeMapOptions() {
+  const selected = collectSelectedValues(domRefs.taskTimeMapOptions);
+  renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], selected);
+}
+
+function handleTaskTimeMapOptionClick(event) {
+  const button = event.target?.closest?.("[data-task-timemap-override]");
+  if (!button) {return;}
+  event.preventDefault();
+  event.stopPropagation();
+  openOverrideModal(button.dataset.taskTimemapOverride);
+}
+
+function handleTaskTimeMapOptionChange(event) {
+  if (!event.target?.matches?.("input[type='checkbox']")) {return;}
+  refreshTaskTimeMapOptions();
+}
+
+function handleOverrideDayRowsClick(event) {
+  const target = event.target;
+  const rows = event.currentTarget;
+  const timeMap = getActiveTimeMap();
+  if (!timeMap) {return;}
+  const addBlockBtn = target?.closest?.("[data-block-add]");
+  if (addBlockBtn) {
+    appendTimeMapBlockRow(addBlockBtn);
+    syncOverrideRows(rows, getOverrideNodes().daySelect, timeMap);
+    return;
+  }
+  const removeBlockBtn = target?.closest?.("[data-block-remove]");
+  if (removeBlockBtn) {
+    removeTimeMapBlockRow(
+      removeBlockBtn,
+      () => getOverrideNodes().daySelect,
+      () => rows,
+      syncTimeMapDaySelectOptions
+    );
+    syncOverrideRows(rows, getOverrideNodes().daySelect, timeMap);
+    return;
+  }
+  const duplicateDayBtn = target?.closest?.("[data-day-duplicate]");
+  if (!duplicateDayBtn) {return;}
+  const dayRow = duplicateDayBtn.closest?.("[data-day-row]");
+  const duplicated = getDuplicatedRulesForAllDays(rows, dayRow, collectTimeMapRules);
+  if (!duplicated.length) {return;}
+  renderDayRows(rows, duplicated);
+  syncOverrideRows(rows, getOverrideNodes().daySelect, timeMap);
+}
+
+function handleOverrideDayAddClick() {
+  const nodes = getOverrideNodes();
+  const timeMap = getActiveTimeMap();
+  const day = nodes.daySelect?.value;
+  if (!nodes.rows || !day || !timeMap) {return;}
+  nodes.rows.appendChild(createTimeMapDayRow(day, []));
+  sortTimeMapDayRows(nodes.rows);
+  syncOverrideRows(nodes.rows, nodes.daySelect, timeMap);
+}
+
+function handleOverrideSaveClick() {
+  const nodes = getOverrideNodes();
+  const timeMap = getActiveTimeMap();
+  if (!nodes.rows || !timeMap) {return;}
+  const nextRules = collectTimeMapRules(nodes.rows);
+  const overrides = readTaskTimeMapOverrides();
+  if (getRuleKey(nextRules) === getRuleKey(timeMap.rules)) {
+    delete overrides[timeMap.id];
+  } else {
+    overrides[timeMap.id] = { rules: nextRules };
+  }
+  writeTaskTimeMapOverrides(overrides);
+  refreshTaskTimeMapOptions();
+  closeOverrideModal();
+}
+
+function handleOverrideResetClick() {
+  const timeMap = getActiveTimeMap();
+  if (!timeMap) {return;}
+  const overrides = readTaskTimeMapOverrides();
+  delete overrides[timeMap.id];
+  writeTaskTimeMapOverrides(overrides);
+  refreshTaskTimeMapOptions();
+  closeOverrideModal();
+}
+
+export function renderTaskTimeMapOverrides(overrides = {}) {
+  writeTaskTimeMapOverrides(overrides);
+}
+
+export function resetTaskTimeMapOverrides() {
+  writeTaskTimeMapOverrides({});
+}
+
+export function collectTaskTimeMapOverrides(selectedTimeMapIds = []) {
+  return filterTaskTimeMapOverrides(readTaskTimeMapOverrides(), selectedTimeMapIds);
+}
+
+export function initTaskTimeMapOverrides() {
+  const cleanupFns = [];
+  const nodes = getOverrideNodes();
+  if (domRefs.taskTimeMapOptions) {
+    domRefs.taskTimeMapOptions.addEventListener("click", handleTaskTimeMapOptionClick);
+    domRefs.taskTimeMapOptions.addEventListener("change", handleTaskTimeMapOptionChange);
+    cleanupFns.push(() =>
+      domRefs.taskTimeMapOptions.removeEventListener("click", handleTaskTimeMapOptionClick)
+    );
+    cleanupFns.push(() =>
+      domRefs.taskTimeMapOptions.removeEventListener("change", handleTaskTimeMapOptionChange)
+    );
+  }
+  if (nodes.rows) {
+    nodes.rows.addEventListener("click", handleOverrideDayRowsClick);
+    cleanupFns.push(() => nodes.rows.removeEventListener("click", handleOverrideDayRowsClick));
+    cleanupFns.push(setupTimeMapTimelineInteractions(nodes.rows));
+    cleanupFns.push(setupTimeMapTimelineRowReorderInteractions(nodes.rows));
+  }
+  if (nodes.dayAdd) {
+    nodes.dayAdd.addEventListener("click", handleOverrideDayAddClick);
+    cleanupFns.push(() => nodes.dayAdd.removeEventListener("click", handleOverrideDayAddClick));
+  }
+  nodes.closeButtons.forEach((button) => {
+    button.addEventListener("click", closeOverrideModal);
+    cleanupFns.push(() => button.removeEventListener("click", closeOverrideModal));
+  });
+  if (nodes.saveBtn) {
+    nodes.saveBtn.addEventListener("click", handleOverrideSaveClick);
+    cleanupFns.push(() => nodes.saveBtn.removeEventListener("click", handleOverrideSaveClick));
+  }
+  if (nodes.resetBtn) {
+    nodes.resetBtn.addEventListener("click", handleOverrideResetClick);
+    cleanupFns.push(() => nodes.resetBtn.removeEventListener("click", handleOverrideResetClick));
+  }
+  cleanupFns.push(initTimeMapModalInteractions({
+    getModal: () => getOverrideNodes().modal,
+    onDismiss: closeOverrideModal,
+    onPrimaryAction: handleOverrideSaveClick
+  }));
+  return () => {
+    cleanupFns.forEach((cleanup) => cleanup?.());
+  };
+}

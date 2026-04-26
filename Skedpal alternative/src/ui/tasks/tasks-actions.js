@@ -47,8 +47,11 @@ import { repeatStore, setRepeatFromSelection, syncRepeatSelectLabel } from "../r
 import {
   hasValidTimeMapSelection,
   resolveSavedSubtaskScheduleMode,
+  validateAvailabilityRules,
   validateTaskForm
 } from "./task-form-helpers.js";
+import { collectTaskAvailabilityRules } from "./task-availability.js";
+import { collectTaskTimeMapOverrides } from "./task-timemap-overrides.js";
 import { getTaskNotesEditorValue } from "./task-notes.js";
 import { mergeReminderEntries } from "./task-reminders-helpers.js";
 import { requestCreateTaskOverlayClose } from "../overlay-messaging.js";
@@ -266,6 +269,7 @@ export async function applyTaskTemplateToSubsection(
 }
 
 function getTaskFormValues() {
+  const timeMapIds = collectSelectedValues(taskTimeMapOptions);
   return {
     id: document.getElementById("task-id").value || uuid(),
     title: document.getElementById("task-title").value.trim(),
@@ -277,7 +281,9 @@ function getTaskFormValues() {
     startFrom: taskStartFromInput.value,
     link: (taskLinkInput.value || "").trim(),
     notes: getTaskNotesEditorValue(),
-    timeMapIds: collectSelectedValues(taskTimeMapOptions),
+    timeMapIds,
+    availabilityRules: collectTaskAvailabilityRules(),
+    timeMapOverrides: collectTaskTimeMapOverrides(timeMapIds),
     section: taskSectionSelect.value || (state.settingsCache.sections || [])[0]?.id || "",
     subsection: taskSubsectionSelect.value || "",
     parentId: (taskParentIdInput.value || "").trim(),
@@ -347,7 +353,8 @@ async function maybeHandleTemplateSubmit(values) {
     const error = validateTemplateForm(values, {
       taskDurationStepMin: TASK_DURATION_STEP_MIN,
       hasValidTimeMapSelection,
-      isStartAfterDeadline
+      isStartAfterDeadline,
+      validateAvailabilityRules
     });
     if (error) {
       alert(error);
@@ -360,7 +367,8 @@ async function maybeHandleTemplateSubmit(values) {
     const error = validateTemplateForm(values, {
       taskDurationStepMin: TASK_DURATION_STEP_MIN,
       hasValidTimeMapSelection,
-      isStartAfterDeadline
+      isStartAfterDeadline,
+      validateAvailabilityRules
     });
     if (error) {
       alert(error);

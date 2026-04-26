@@ -1,4 +1,8 @@
 import { DEFAULT_TASK_REPEAT } from "../constants.js";
+import {
+  normalizeAvailabilityRules,
+  normalizeTimeMapOverrides
+} from "../../core/scheduler/availability-utils.js";
 import { normalizeSubtaskScheduleMode, parseLocalDateInput } from "../utils.js";
 import { repeatStore } from "../repeat.js";
 
@@ -26,6 +30,8 @@ export function buildTemplatePayload(values, existing = null, options = {}) {
     deadline: parseLocalDateInput(values.deadline),
     startFrom: parseLocalDateInput(values.startFrom),
     timeMapIds: values.timeMapIds,
+    availabilityRules: normalizeAvailabilityRules(values.availabilityRules),
+    timeMapOverrides: normalizeTimeMapOverrides(values.timeMapOverrides),
     streakEnabled,
     repeat,
     subtaskScheduleMode: normalizeSubtaskScheduleMode(options.subtaskScheduleMode),
@@ -57,6 +63,8 @@ export function buildTemplateSubtaskPayload(
     deadline: parseLocalDateInput(values.deadline),
     startFrom: parseLocalDateInput(values.startFrom),
     timeMapIds: values.timeMapIds,
+    availabilityRules: normalizeAvailabilityRules(values.availabilityRules),
+    timeMapOverrides: normalizeTimeMapOverrides(values.timeMapOverrides),
     streakEnabled: Boolean(values.streakEnabled && repeat?.type !== DEFAULT_TASK_REPEAT.type),
     repeat,
     subtaskScheduleMode: normalizeSubtaskScheduleMode(subtaskScheduleMode),

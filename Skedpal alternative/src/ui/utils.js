@@ -30,6 +30,7 @@ import {
   openInNewTabIconSvg
 } from "./constants.js";
 import { DEFAULT_SCHEDULING_HORIZON_DAYS } from "../data/db.js";
+import { normalizeTimeMapOverrides } from "../core/scheduler/availability-utils.js";
 
 function buildZoomParam(filter) {
   if (!filter) {return "";}
@@ -227,6 +228,9 @@ function normalizeInheritedString(value) {return value || "";}
 function normalizeInheritedNumber(value) {return Number(value) || 0;}
 function normalizeInheritedDate(value) {return value || null;}
 function cloneInheritedTimeMapIds(value) {return Array.isArray(value) ? [...value] : [];}
+function cloneInheritedAvailabilityRules(value) {
+  return Array.isArray(value) ? value.map((rule) => ({ ...rule })) : [];
+}
 function normalizeInheritedRepeat(value) {return value || { ...DEFAULT_TASK_REPEAT };}
 
 export function getInheritedSubtaskFields(parentTask) {
@@ -236,6 +240,8 @@ export function getInheritedSubtaskFields(parentTask) {
     subsection: normalizeInheritedString(parentTask.subsection),
     durationMin: normalizeInheritedNumber(parentTask.durationMin),
     timeMapIds: cloneInheritedTimeMapIds(parentTask.timeMapIds),
+    availabilityRules: cloneInheritedAvailabilityRules(parentTask.availabilityRules),
+    timeMapOverrides: normalizeTimeMapOverrides(parentTask.timeMapOverrides),
     priority: normalizeInheritedNumber(parentTask.priority),
     minBlockMin: normalizeInheritedNumber(parentTask.minBlockMin),
     deadline: normalizeInheritedDate(parentTask.deadline),

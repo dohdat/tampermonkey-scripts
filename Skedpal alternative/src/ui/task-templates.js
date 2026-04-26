@@ -260,8 +260,8 @@ function buildTemplateActions(template, subtaskCount, isExpanded) {
     iconSvg: removeIconSvg,
     dataset: { templateDelete: template.id || "" },
     testId: "task-template-delete",
-    className:
-      "title-icon-btn border-slate-700 bg-slate-800 text-slate-300 hover:border-orange-400 hover:text-orange-300"
+    color: themeColors.orange500,
+    className: "title-icon-btn border-slate-700 bg-slate-800 text-slate-300 hover:border-orange-400 hover:text-orange-300"
   });
 
   actions.appendChild(addSubtaskBtn);

@@ -47,4 +47,11 @@ describe("task templates layout", () => {
     assert.ok(source.includes('testId: "task-template-edit",'));
     assert.ok(source.includes("color: themeColors.green500"));
   });
+
+  it("uses the shared danger color for template delete actions", () => {
+    const source = readProjectFile("src", "ui", "task-templates.js");
+
+    assert.ok(source.includes('testId: "task-template-delete",'));
+    assert.ok(source.includes("color: themeColors.orange500"));
+  });
 });

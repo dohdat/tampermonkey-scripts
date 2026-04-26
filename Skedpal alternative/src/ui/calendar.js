@@ -12,7 +12,6 @@ import {
   TASK_REPEAT_NONE,
   TASK_STATUS_COMPLETED,
   TASK_STATUS_UNSCHEDULED,
-  TWO_THOUSAND_FIVE_HUNDRED,
   domRefs
 } from "./constants.js";
 import { state } from "./state/page-state.js";
@@ -83,6 +82,7 @@ import {
   buildExternalEventMeta,
   sendExternalDeleteRequest
 } from "./calendar-external-events.js";
+import { undoExternalDelete } from "./calendar-external-delete-undo.js";
 import { saveTask, saveTasks } from "../data/db.js";
 import { getTaskAndDescendants } from "./utils.js";
 import { showNotificationBanner, showUndoBanner } from "./notifications.js";
@@ -267,7 +267,13 @@ export async function deleteExternalEvent(deleteBtn) {
         state.calendarExternalAllowFetch = true;
       }
       syncExternalEventsCacheInBackground(state.calendarExternalEvents);
-      showNotificationBanner("Event deleted.", { autoHideMs: TWO_THOUSAND_FIVE_HUNDRED });
+      showUndoBanner("Event deleted.", async () => undoExternalDelete({
+        deleteKey,
+        deletedKeys: getExternalDeletedKeySet(),
+        onRender: renderCalendar,
+        removed,
+        runtime: getRuntime()
+      }));
     } catch (error) {
       getExternalDeletedKeySet().delete(deleteKey);
       restoreExternalEvent(removed);

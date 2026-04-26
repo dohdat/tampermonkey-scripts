@@ -68,6 +68,10 @@ describe("calendar external delete feedback", () => {
     return calendarModule;
   }
 
+  async function importUndoModule(query) {
+    return import(`../src/ui/calendar-external-delete-undo.js?test=${query}`);
+  }
+
   beforeEach(async () => {
     console.error = () => {};
     console.warn = () => {};
@@ -179,7 +183,135 @@ describe("calendar external delete feedback", () => {
     assert.strictEqual(state.calendarExternalEvents.length, 0);
     assert.strictEqual(state.calendarExternalAllowFetch, true);
     assert.strictEqual(nodes.message.textContent, "Event deleted.");
+    assert.strictEqual(nodes.undo.classList.contains("hidden"), false);
+    assert.strictEqual(typeof nodes.undo.onclick, "function");
     assert.strictEqual(button.disabled, false);
+  });
+
+  it("restores a deleted external event from undo", async () => {
+    const messages = [];
+    const callbacks = [];
+    global.chrome.runtime.sendMessage = (payload, callback) => {
+      messages.push(payload);
+      callbacks.push(callback);
+    };
+
+    const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-undo");
+    const button = buildDeleteButton();
+    const pendingDelete = deleteExternalEvent(button);
+
+    assert.strictEqual(messages[0].type, "calendar-delete-event");
+    callbacks[0]({ ok: true });
+    await pendingDelete;
+
+    assert.strictEqual(state.calendarExternalEvents.length, 0);
+    assert.strictEqual(state.calendarExternalDeletedKeys.has("cal-1:evt-1"), true);
+    assert.strictEqual(typeof nodes.undo.onclick, "function");
+
+    const pendingUndo = nodes.undo.onclick();
+    assert.strictEqual(messages[1].type, "calendar-create-event");
+    assert.strictEqual(messages[1].calendarId, "cal-1");
+    assert.strictEqual(messages[1].title, "Focus block");
+    callbacks[1]({
+      ok: true,
+      event: {
+        id: "evt-restored",
+        calendarId: "cal-1",
+        title: "Focus block",
+        start: "2026-01-08T09:00:00.000Z",
+        end: "2026-01-08T09:30:00.000Z"
+      }
+    });
+    await pendingUndo;
+
+    assert.strictEqual(state.calendarExternalEvents.length, 1);
+    assert.strictEqual(state.calendarExternalEvents[0].id, "evt-restored");
+    assert.strictEqual(state.calendarExternalEvents[0].calendarId, "cal-1");
+    assert.ok(state.calendarExternalEvents[0].start instanceof Date);
+    assert.strictEqual(state.calendarExternalDeletedKeys.has("cal-1:evt-1"), false);
+    assert.strictEqual(state.calendarExternalAllowFetch, true);
+  });
+
+  it("keeps the event deleted when undo restore returns invalid data", async () => {
+    const messages = [];
+    const callbacks = [];
+    global.chrome.runtime.sendMessage = (payload, callback) => {
+      messages.push(payload);
+      callbacks.push(callback);
+    };
+
+    const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-undo-invalid");
+    const button = buildDeleteButton();
+    const pendingDelete = deleteExternalEvent(button);
+
+    callbacks[0]({ ok: true });
+    await pendingDelete;
+
+    const pendingUndo = nodes.undo.onclick();
+    callbacks[1]({
+      ok: true,
+      event: {
+        calendarId: "cal-1",
+        title: "Focus block",
+        start: "2026-01-08T09:00:00.000Z",
+        end: "2026-01-08T09:30:00.000Z"
+      }
+    });
+    await pendingUndo;
+
+    assert.strictEqual(messages[1].type, "calendar-create-event");
+    assert.strictEqual(state.calendarExternalEvents.length, 0);
+    assert.strictEqual(state.calendarExternalDeletedKeys.has("cal-1:evt-1"), true);
+    assert.strictEqual(nodes.message.textContent, "Restore failed.");
+  });
+
+  it("keeps the event deleted when undo restore is rejected", async () => {
+    const messages = [];
+    const callbacks = [];
+    global.chrome.runtime.sendMessage = (payload, callback) => {
+      messages.push(payload);
+      callbacks.push(callback);
+    };
+
+    const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-undo-rejected");
+    const button = buildDeleteButton();
+    const pendingDelete = deleteExternalEvent(button);
+
+    callbacks[0]({ ok: true });
+    await pendingDelete;
+
+    const pendingUndo = nodes.undo.onclick();
+    callbacks[1]({ ok: false, error: "Create failed" });
+    await pendingUndo;
+
+    assert.strictEqual(messages[1].type, "calendar-create-event");
+    assert.strictEqual(state.calendarExternalEvents.length, 0);
+    assert.strictEqual(state.calendarExternalDeletedKeys.has("cal-1:evt-1"), true);
+    assert.strictEqual(nodes.message.textContent, "Restore failed.");
+  });
+
+  it("does not restore a deleted external event without valid dates", async () => {
+    let messageSent = false;
+    global.chrome.runtime.sendMessage = () => {
+      messageSent = true;
+    };
+
+    const { undoExternalDelete } = await importUndoModule("calendar-delete-feedback-undo-invalid-dates");
+    await undoExternalDelete({
+      removed: {
+        event: {
+          id: "evt-1",
+          calendarId: "cal-1",
+          title: "Focus block",
+          start: "",
+          end: ""
+        }
+      },
+      runtime: global.chrome.runtime
+    });
+
+    assert.strictEqual(messageSent, false);
+    assert.strictEqual(nodes.message.textContent, "Restore failed.");
   });
 
   it("shows an error banner when delete fails", async () => {

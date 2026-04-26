@@ -37,10 +37,14 @@ describe("settings accessibility", () => {
     assert.ok(markup.includes('data-test-skedpal="backup-status" role="status" aria-live="polite"'));
     assert.ok(markup.includes('data-test-skedpal="google-calendar-status" role="status" aria-live="polite"'));
     assert.ok(markup.includes('data-test-skedpal="horizon-input"'));
-    assert.ok(markup.includes('title="Scheduling horizon in days"'));
+    assert.ok(markup.includes('aria-label="Scheduling horizon in days"'));
     assert.ok(markup.includes('data-test-skedpal="auto-sort-new-tasks-checkbox"'));
     assert.ok(markup.includes('data-test-skedpal="auto-sort-new-tasks-track"'));
-    assert.ok(markup.includes('title="Automatically sort new tasks"'));
+    assert.ok(markup.includes('aria-label="Automatically sort new tasks"'));
+    assert.ok(markup.includes('aria-label="Auto reschedule interval hours"'));
+    assert.ok(!markup.includes('title="Scheduling horizon in days"'));
+    assert.ok(!markup.includes('title="Automatically sort new tasks"'));
+    assert.ok(!markup.includes('title="Auto reschedule interval in hours"'));
     assert.ok(markup.includes('data-test-skedpal="task-completion-sound-enabled-checkbox"'));
     assert.ok(markup.includes('role="switch"'));
     assert.ok(markup.includes('title="Enable task completion sound"'));

@@ -23,7 +23,7 @@ import {
   resolveRepeatAnchor
 } from "../utils.js";
 import { parseMinutesInputValue } from "../duration-utils.js";
-import { getScheduleSummaryCounts } from "./schedule-summary.js";
+import { buildScheduleSummaryMarkup, getScheduleSummaryCounts } from "./schedule-summary.js";
 import {
   formatLocalDateInputValue,
   parseTitleDates,
@@ -524,15 +524,7 @@ export async function handleTaskSubmit(event, options = {}) {
 export async function updateScheduleSummary(tasks = state.tasksCache, options = {}) {
   const scheduleSummaryEl = options.scheduleSummary || scheduleSummary;
   if (!scheduleSummaryEl) {return;}
-  const { scheduled, unscheduled, ignored, lastRun } = getScheduleSummaryCounts(tasks);
-  scheduleSummaryEl.innerHTML = `
-    <div class="flex flex-wrap gap-2 text-sm">
-      <span class="rounded-lg bg-lime-400/10 px-3 py-1 text-lime-300">Scheduled: ${scheduled}</span>
-      <span class="rounded-lg bg-amber-400/10 px-3 py-1 text-amber-300">Unscheduled: ${unscheduled}</span>
-      <span class="rounded-lg bg-slate-500/10 px-3 py-1 text-slate-300">Ignored (outside horizon): ${ignored}</span>
-    </div>
-    <div class="mt-2 text-xs text-slate-400">Last run: ${lastRun ? new Date(lastRun).toLocaleString() : "never"}</div>
-  `;
+  scheduleSummaryEl.innerHTML = buildScheduleSummaryMarkup(getScheduleSummaryCounts(tasks));
 }
 
 function requestReschedule() {

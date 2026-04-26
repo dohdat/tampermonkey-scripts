@@ -1196,9 +1196,11 @@ describe("tasks actions", () => {
       { id: "ignored-1", scheduleStatus: "ignored" }
     ], { scheduleSummary });
 
-    assert.ok(scheduleSummary.innerHTML.includes("Scheduled: 1"));
-    assert.ok(scheduleSummary.innerHTML.includes("Unscheduled: 1"));
-    assert.ok(scheduleSummary.innerHTML.includes("Ignored (outside horizon): 1"));
+    assert.ok(scheduleSummary.innerHTML.includes('data-test-skedpal="schedule-summary-scheduled-value">1'));
+    assert.ok(scheduleSummary.innerHTML.includes('data-test-skedpal="schedule-summary-unscheduled-value">1'));
+    assert.ok(scheduleSummary.innerHTML.includes('data-test-skedpal="schedule-summary-ignored-value">1'));
+    assert.ok(scheduleSummary.innerHTML.includes("Could not fit in available time."));
+    assert.ok(scheduleSummary.innerHTML.includes("Waiting beyond the planning window."));
   });
 
   it("stops template-form submits before normal task persistence when validation fails", async () => {

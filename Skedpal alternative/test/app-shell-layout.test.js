@@ -277,8 +277,18 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="auto-sort-new-tasks-track"'));
     assert.ok(markup.includes('id="auto-reschedule-hours"'));
     assert.ok(markup.includes('data-test-skedpal="auto-reschedule-hours-input"'));
-    assert.ok(markup.includes("Auto reschedule every"));
+    assert.ok(markup.includes("Scheduling rules"));
+    assert.ok(markup.includes("Planning window"));
+    assert.ok(markup.includes("Tasks beyond this are counted outside the horizon."));
+    assert.ok(markup.includes("Set to 0 to run only when you reschedule manually."));
     assert.ok(!markup.includes('data-test-skedpal="auto-reschedule-tooltip"'));
+
+    const horizonIndex = markup.indexOf('data-test-skedpal="horizon-input-label"');
+    const automationIndex = markup.indexOf('data-test-skedpal="auto-reschedule-label"');
+    const autoSortIndex = markup.indexOf('data-test-skedpal="auto-sort-new-tasks-label"');
+    assert.ok(horizonIndex !== -1 && automationIndex !== -1 && autoSortIndex !== -1);
+    assert.ok(horizonIndex < automationIndex);
+    assert.ok(automationIndex < autoSortIndex);
   });
 
   it("includes a calendar toolbar slot for the sidebar toggle on narrow layouts", () => {

@@ -1408,64 +1408,79 @@
             </div>
 
               <div class="hidden divide-y divide-slate-800/70" data-test-skedpal="settings-reschedule-panel" data-settings-panel="general">
-                <div class="px-4 py-3" data-test-skedpal="settings-reschedule">
-              <div class="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="reschedule-grid">
-                <div data-test-skedpal="reschedule-title-block">
-                  <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="reschedule-eyebrow">Reschedule</p>
-                  <h3 class="text-sm font-semibold" data-test-skedpal="reschedule-title">Schedule horizon</h3>
+                <div class="px-4 py-4" data-test-skedpal="settings-reschedule">
+                  <div class="grid gap-4 md:grid-cols-[180px_1fr] md:items-start" data-test-skedpal="reschedule-grid">
+                    <div data-test-skedpal="reschedule-title-block">
+                      <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="reschedule-eyebrow">Reschedule</p>
+                      <h3 class="text-sm font-semibold" data-test-skedpal="reschedule-title">Scheduling rules</h3>
+                      <p class="mt-1 max-w-xs text-xs leading-snug text-slate-400" data-test-skedpal="reschedule-description">
+                        Control the planning window and when scheduling runs automatically.
+                      </p>
+                    </div>
+                    <div class="grid gap-3 md:grid-cols-3" data-test-skedpal="reschedule-controls">
+                      <label class="flex min-h-[104px] flex-col rounded-xl border border-slate-800/80 bg-slate-950/35 px-3 py-2" data-test-skedpal="horizon-input-label">
+                        <span class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500" data-test-skedpal="horizon-label">Planning window</span>
+                        <span class="mt-2 flex items-center gap-2" data-test-skedpal="horizon-input-row">
+                          <input
+                            id="horizon"
+                            type="number"
+                            min="1"
+                            max="60"
+                            class="w-16 rounded-lg border-slate-800 bg-slate-950/80 px-2 py-1 text-center text-sm font-semibold text-slate-100 focus:border-lime-400 focus:outline-none"
+                            data-test-skedpal="horizon-input"
+                            aria-label="Scheduling horizon in days"
+                          />
+                          <span class="text-xs text-slate-400" data-test-skedpal="horizon-label-suffix">days ahead</span>
+                        </span>
+                        <span class="mt-1 block text-[11px] leading-snug text-slate-500" data-test-skedpal="horizon-help">
+                          Tasks beyond this are counted outside the horizon.
+                        </span>
+                      </label>
+                      <label class="flex min-h-[104px] flex-col rounded-xl border border-slate-800/80 bg-slate-950/35 px-3 py-2" data-test-skedpal="auto-reschedule-label">
+                        <span class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500" data-test-skedpal="auto-reschedule-text">Automation</span>
+                        <span class="mt-2 flex items-center gap-2" data-test-skedpal="auto-reschedule-input-row">
+                          <span class="text-sm font-semibold text-slate-100" data-test-skedpal="auto-reschedule-prefix">Every</span>
+                          <input
+                            id="auto-reschedule-hours"
+                            type="number"
+                            min="0"
+                            max="24"
+                            step="1"
+                            class="w-14 rounded-lg border-slate-800 bg-slate-950/80 px-2 py-1 text-center text-sm font-semibold text-slate-100 focus:border-lime-400 focus:outline-none"
+                            data-test-skedpal="auto-reschedule-hours-input"
+                            aria-label="Auto reschedule interval hours"
+                          />
+                          <span class="text-xs text-slate-400" data-test-skedpal="auto-reschedule-hours-suffix">hours</span>
+                        </span>
+                        <span class="mt-1 block text-[11px] leading-snug text-slate-500" data-test-skedpal="auto-reschedule-help">
+                          Set to 0 to run only when you reschedule manually.
+                        </span>
+                      </label>
+                      <label class="flex min-h-[104px] flex-col rounded-xl border border-slate-800/80 bg-slate-950/35 px-3 py-2" data-test-skedpal="auto-sort-new-tasks-label">
+                        <span class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500" data-test-skedpal="auto-sort-new-tasks-text">New tasks</span>
+                        <span class="mt-2 flex items-center gap-3" data-test-skedpal="auto-sort-new-tasks-row">
+                          <span class="block text-sm font-semibold text-slate-100" data-test-skedpal="auto-sort-new-tasks-title">Auto sort</span>
+                          <span class="settings-switch__control shrink-0" data-test-skedpal="auto-sort-new-tasks-control">
+                            <input
+                              id="auto-sort-new-tasks"
+                              type="checkbox"
+                              class="settings-switch__input"
+                              role="switch"
+                              data-test-skedpal="auto-sort-new-tasks-checkbox"
+                              aria-label="Automatically sort new tasks"
+                            />
+                            <span class="settings-switch__track" data-test-skedpal="auto-sort-new-tasks-track">
+                              <span class="settings-switch__thumb" data-test-skedpal="auto-sort-new-tasks-thumb"></span>
+                            </span>
+                          </span>
+                        </span>
+                        <span class="mt-1 block text-[11px] leading-snug text-slate-500" data-test-skedpal="auto-sort-new-tasks-help">
+                          Place new tasks into order after they are created.
+                        </span>
+                      </label>
+                    </div>
+                  </div>
                 </div>
-                <div class="flex flex-wrap items-center gap-3 text-xs text-slate-300" data-test-skedpal="reschedule-controls">
-                  <label class="flex items-center gap-2" data-test-skedpal="horizon-input-label">
-                    <span class="text-slate-400" data-test-skedpal="horizon-label">Horizon</span>
-                    <input
-                      id="horizon"
-                      type="number"
-                      min="1"
-                      max="60"
-                      class="w-20 rounded-lg border-slate-800 bg-slate-950/80 px-2 py-1 text-xs text-slate-100 focus:border-lime-400 focus:outline-none"
-                      data-test-skedpal="horizon-input"
-                      title="Scheduling horizon in days"
-                      aria-label="Scheduling horizon in days"
-                    />
-                    <span class="text-slate-500" data-test-skedpal="horizon-label-suffix">days</span>
-                  </label>
-                  <label class="settings-switch settings-switch--compact" data-test-skedpal="auto-sort-new-tasks-label">
-                    <span class="settings-switch__text-wrap" data-test-skedpal="auto-sort-new-tasks-copy">
-                      <span class="settings-switch__label" data-test-skedpal="auto-sort-new-tasks-text">Auto sort</span>
-                    </span>
-                    <span class="settings-switch__control" data-test-skedpal="auto-sort-new-tasks-control">
-                      <input
-                        id="auto-sort-new-tasks"
-                        type="checkbox"
-                        class="settings-switch__input"
-                        role="switch"
-                        data-test-skedpal="auto-sort-new-tasks-checkbox"
-                        title="Automatically sort new tasks"
-                        aria-label="Automatically sort new tasks"
-                      />
-                      <span class="settings-switch__track" data-test-skedpal="auto-sort-new-tasks-track">
-                        <span class="settings-switch__thumb" data-test-skedpal="auto-sort-new-tasks-thumb"></span>
-                      </span>
-                    </span>
-                  </label>
-                  <label class="flex items-center gap-2 text-xs text-slate-400" data-test-skedpal="auto-reschedule-label">
-                    <span data-test-skedpal="auto-reschedule-text">Auto reschedule every</span>
-                    <input
-                      id="auto-reschedule-hours"
-                      type="number"
-                      min="0"
-                      max="24"
-                      step="1"
-                      class="w-16 rounded-lg border-slate-800 bg-slate-950/80 px-2 py-1 text-center text-xs text-slate-100 focus:border-lime-400 focus:outline-none"
-                      data-test-skedpal="auto-reschedule-hours-input"
-                      title="Auto reschedule interval in hours"
-                      aria-label="Auto reschedule interval hours"
-                    />
-                    <span class="text-slate-500" data-test-skedpal="auto-reschedule-hours-suffix">h</span>
-                  </label>
-                </div>
-              </div>
-            </div>
 
                 <div
                   id="scheduled-summary"

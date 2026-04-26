@@ -13,8 +13,7 @@ import {
   TIME_MAP_LABEL_HOURS,
   TIME_MAP_MINUTES_IN_DAY,
   TIME_MAP_MINUTE_STEP,
-  dragHandleIconSvg,
-  removeIconSvg
+  dragHandleIconSvg
 } from "./constants.js";
 import {
   TIME_MAP_RULE_MODE_FALLBACK,
@@ -218,7 +217,7 @@ export function createTimelineRow(
   timeline.appendChild(timeBlock);
   const removeBtn = buildIconButton({
     label: "Remove time range",
-    iconSvg: removeIconSvg,
+    preset: "delete",
     className: "timemap-block-remove",
     dataset: { blockRemove: "true" },
     testId: "timemap-block-remove",

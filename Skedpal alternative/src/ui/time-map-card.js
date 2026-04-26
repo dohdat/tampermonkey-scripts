@@ -1,12 +1,9 @@
 import {
   dayOptions,
-  editIconSvg,
-  removeIconSvg,
   TIME_MAP_RULE_FALLBACK_SUFFIX
 } from "./constants.js";
 import { TIME_MAP_RULE_MODE_FALLBACK } from "../constants.js";
 import { buildIconButton } from "./icon-button.js";
-import { themeColors } from "./theme.js";
 
 function buildRulesText(timeMap) {
   return timeMap.rules
@@ -60,28 +57,22 @@ function buildTimeMapActions(timeMap) {
 
   const editBtn = buildIconButton({
     label: "Edit TimeMap",
-    iconSvg: editIconSvg,
+    preset: "edit",
     className: "title-icon-btn timemap-edit-btn",
     dataset: { edit: timeMap.id },
     testId: "timemap-edit",
     iconTestId: "timemap-edit-icon",
-    labelTestId: "timemap-edit-label",
-    color: themeColors.green500
+    labelTestId: "timemap-edit-label"
   });
 
   const deleteBtn = buildIconButton({
     label: "Delete TimeMap",
-    iconSvg: removeIconSvg,
-    className: "title-icon-btn",
+    preset: "delete",
     dataset: { delete: timeMap.id },
     testId: "timemap-delete",
     iconTestId: "timemap-delete-icon",
     labelTestId: "timemap-delete-label"
   });
-  if (deleteBtn.style) {
-    deleteBtn.style.borderColor = themeColors.orange500;
-    deleteBtn.style.color = themeColors.orange500;
-  }
 
   actions.appendChild(editBtn);
   actions.appendChild(deleteBtn);

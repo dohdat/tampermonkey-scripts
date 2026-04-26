@@ -702,14 +702,12 @@ describe("time maps", () => {
     assert.strictEqual(list.children.length, 1);
     assert.strictEqual(findByTestAttr(list.children[0], "timemap-name")?.title, "Work");
     assert.strictEqual(findByTestAttr(list.children[0], "timemap-default")?.textContent, "Default");
-    assert.strictEqual(findByTestAttr(list.children[0], "timemap-edit")?.style.borderColor, "#22c55f");
-    assert.strictEqual(findByTestAttr(list.children[0], "timemap-edit")?.style.color, "#22c55f");
+    assert.ok(findByTestAttr(list.children[0], "timemap-edit")?.className.includes("title-icon-btn--edit"));
     assert.strictEqual(
       findByTestAttr(list.children[0], "timemap-delete")?.attributes["data-skedpal-tooltip"],
       "Delete TimeMap"
     );
-    assert.strictEqual(findByTestAttr(list.children[0], "timemap-delete")?.style.borderColor, "#e41e40");
-    assert.strictEqual(findByTestAttr(list.children[0], "timemap-delete")?.style.color, "#e41e40");
+    assert.ok(findByTestAttr(list.children[0], "timemap-delete")?.className.includes("title-icon-btn--delete"));
     assert.strictEqual(
       findByTestAttr(list.children[0], "timemap-rules")?.title,
       "Mon: 09:00 - 11:00"

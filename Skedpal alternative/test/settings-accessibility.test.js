@@ -96,7 +96,7 @@ describe("settings accessibility", () => {
     assert.ok(googleCalendarToggleSource.includes('collapsedLabel: "Expand Google Calendar"'));
     assert.ok(googleCalendarLayoutSource.includes('data-test-skedpal", "google-calendar-list-header"'));
     assert.ok(googleCalendarLayoutSource.includes('data-test-skedpal", "google-calendar-advanced-toggle"'));
-    assert.ok(googleCalendarLayoutSource.includes('data-test-skedpal", "google-calendar-remove-button"'));
+    assert.ok(googleCalendarLayoutSource.includes('testId: "google-calendar-remove-button"'));
     assert.ok(googleCalendarLayoutSource.includes('Expand advanced calendar settings'));
     assert.ok(googleCalendarLayoutSource.includes("Remove ${calendarName} from this app"));
     assert.ok(googleCalendarDefaultSource.includes('toggle.title = `Set ${calendarName} as the default calendar`;'));

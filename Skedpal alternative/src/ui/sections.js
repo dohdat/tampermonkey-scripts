@@ -5,12 +5,10 @@ import {
   DEFAULT_TASK_PRIORITY,
   DEFAULT_TASK_REPEAT,
   TASK_REPEAT_NONE,
-  removeIconSvg,
   domRefs
 } from "./constants.js";
 import { getNextFavoriteOrder, toggleFavoriteById } from "./favorites.js";
 import { buildIconButton } from "./icon-button.js";
-import { themeColors } from "./theme.js";
 import {
   applyPrioritySelectColor,
   isStartAfterDeadline,
@@ -126,18 +124,14 @@ export function renderSections() {
     const removeBtnLabel = "Delete section";
     const removeBtn = buildIconButton({
       label: removeBtnLabel,
-      iconSvg: removeIconSvg,
+      preset: "delete",
       className:
-        "title-icon-btn h-5 w-5 border-slate-700 bg-transparent text-slate-300 hover:border-orange-400 hover:text-orange-300",
+        "title-icon-btn h-5 w-5 border-slate-700 bg-transparent text-slate-300",
       dataset: { removeSection: section.id },
       testId: "section-remove-btn",
       iconTestId: "section-remove-btn-icon",
       labelTestId: "section-remove-btn-label"
     });
-    if (removeBtn.style) {
-      removeBtn.style.borderColor = themeColors.orange500;
-      removeBtn.style.color = themeColors.orange500;
-    }
     if (isDefault) {
       removeBtn.classList.add("hidden");
     }

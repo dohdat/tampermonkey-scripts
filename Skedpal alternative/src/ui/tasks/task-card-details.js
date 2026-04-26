@@ -1,5 +1,5 @@
-import { copyIconSvg, editIconSvg, noteIconSvg, removeIconSvg } from "../constants.js";
-import { themeColors } from "../theme.js";
+import { copyIconSvg, noteIconSvg } from "../constants.js";
+import { buildIconButton } from "../icon-button.js";
 import {
   extractTaskNotesPlainText,
   hasTaskNotesContent,
@@ -121,28 +121,22 @@ function buildTaskNotesButtons() {
     testId: "task-notes-copy",
     tooltip: "Copy notes"
   });
-  const editBtn = buildTaskNotesActionButton({
-    ariaLabel: "Edit notes",
-    className: "inline-flex shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-900/70 p-2 text-slate-300 hover:border-sky-400 hover:text-sky-200",
-    iconSvg: editIconSvg,
+  const editBtn = buildIconButton({
+    label: "Edit notes",
+    preset: "edit",
+    className: "inline-flex shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-900/70 p-2 text-slate-300",
     testId: "task-notes-edit",
-    tooltip: "Edit notes"
+    iconTestId: "task-notes-edit-icon",
+    labelTestId: "task-notes-edit-label"
   });
-  if (editBtn.style) {
-    editBtn.style.borderColor = themeColors.green500;
-    editBtn.style.color = themeColors.green500;
-  }
-  const clearBtn = buildTaskNotesActionButton({
-    ariaLabel: "Delete notes",
-    className: "inline-flex shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-900/70 p-2 text-slate-300 hover:border-orange-400 hover:text-orange-300",
-    iconSvg: removeIconSvg,
+  const clearBtn = buildIconButton({
+    label: "Delete notes",
+    preset: "delete",
+    className: "inline-flex shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-900/70 p-2 text-slate-300",
     testId: "task-notes-clear",
-    tooltip: "Delete notes"
+    iconTestId: "task-notes-clear-icon",
+    labelTestId: "task-notes-clear-label"
   });
-  if (clearBtn.style) {
-    clearBtn.style.borderColor = themeColors.orange500;
-    clearBtn.style.color = themeColors.orange500;
-  }
   return { copyBtn, editBtn, clearBtn };
 }
 

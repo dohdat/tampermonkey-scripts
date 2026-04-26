@@ -1,9 +1,7 @@
 import {
   checkboxCheckedIconSvg,
-  REPEAT_COMPLETE_REMOVE_LATEST_LABEL,
-  removeIconSvg
+  REPEAT_COMPLETE_REMOVE_LATEST_LABEL
 } from "../constants.js";
-import { themeColors } from "../theme.js";
 import { formatDate } from "../utils.js";
 import { getDateParts } from "../repeat-yearly.js";
 import { buildIconButton } from "../icon-button.js";
@@ -78,19 +76,14 @@ function resolveOccurrenceDisplayDate({ task, date, occurrenceId, isOutOfRange, 
 function buildRemoveLatestCompletedButton({ task, date }) {
   const button = buildIconButton({
     label: REPEAT_COMPLETE_REMOVE_LATEST_LABEL,
-    iconSvg: removeIconSvg,
-    className:
-      "title-icon-btn h-5 w-5 border-slate-700 bg-transparent text-slate-300 hover:border-orange-400 hover:text-orange-300 shrink-0",
+    preset: "delete",
+    className: "title-icon-btn h-5 w-5 border-slate-700 bg-transparent text-slate-300 shrink-0",
     dataset: {
       repeatCompleteRemoveTask: task.id,
       repeatCompleteRemoveDate: date.toISOString()
     },
     testId: "repeat-complete-remove-latest"
   });
-  if (button.style) {
-    button.style.borderColor = themeColors.orange500;
-    button.style.color = themeColors.orange500;
-  }
   return button;
 }
 

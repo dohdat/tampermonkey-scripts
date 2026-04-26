@@ -99,4 +99,21 @@ describe("icon button helper", () => {
     assert.strictEqual(button.style.borderColor, "#22c55f");
     assert.strictEqual(button.style.color, "#22c55f");
   });
+
+  it("resolves shared action presets to a consistent icon and variant class", async () => {
+    global.document = {
+      createElement: (tagName) => new FakeElement(tagName)
+    };
+
+    const { buildIconButton } = await import("../src/ui/icon-button.js");
+    const button = buildIconButton({
+      label: "Delete TimeMap",
+      preset: "delete",
+      testId: "timemap-delete"
+    });
+
+    assert.strictEqual(button.className, "title-icon-btn title-icon-btn--delete");
+    assert.ok(button.children[0].innerHTML.includes("<svg"));
+    assert.strictEqual(button.attributes["data-test-skedpal"], "timemap-delete");
+  });
 });

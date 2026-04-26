@@ -5,10 +5,7 @@ import {
 } from "../data/db.js";
 import Sortable from "../../vendor/sortable.esm.js";
 import {
-  editIconSvg,
   ONE_HUNDRED,
-  plusIconSvg,
-  removeIconSvg,
   SORT_AFTER,
   TEMPLATE_SORTABLE_STYLE_ID,
   domRefs
@@ -22,7 +19,6 @@ import {
   getExpandedTemplateIds,
   getTemplateCardFromNode
 } from "./task-templates-utils.js";
-import { themeColors } from "./theme.js";
 
 const SORT_BEFORE = -1;
 let templateSortableInstances = [];
@@ -30,6 +26,7 @@ let templateSortableInstances = [];
 function buildTemplateActionButton({
   label,
   iconSvg,
+  preset = "",
   dataset = {},
   testId,
   className = "title-icon-btn",
@@ -38,6 +35,7 @@ function buildTemplateActionButton({
   return buildIconButton({
     label,
     iconSvg,
+    preset,
     className,
     dataset,
     testId,
@@ -110,7 +108,7 @@ function buildSubtaskRow(subtask, templateId) {
 
   const addChildBtn = buildTemplateActionButton({
     label: "Add subtask",
-    iconSvg: plusIconSvg,
+    preset: "add",
     dataset: { templateAddChildSubtask: subtask.id || "", templateId },
     testId: "task-template-subtask-add-child",
     className: "title-icon-btn title-icon-btn--add"
@@ -118,19 +116,17 @@ function buildSubtaskRow(subtask, templateId) {
 
   const editBtn = buildTemplateActionButton({
     label: "Edit subtask",
-    iconSvg: editIconSvg,
+    preset: "edit",
     dataset: { templateSubtaskEdit: subtask.id || "", templateId },
-    testId: "task-template-subtask-edit",
-    color: themeColors.green500
+    testId: "task-template-subtask-edit"
   });
 
   const removeBtn = buildTemplateActionButton({
     label: "Remove subtask",
-    iconSvg: removeIconSvg,
+    preset: "delete",
     dataset: { templateSubtaskDelete: subtask.id || "", templateId },
     testId: "task-template-subtask-delete",
-    className:
-      "title-icon-btn border-slate-700 bg-slate-800 text-slate-300 hover:border-orange-400 hover:text-orange-300"
+    className: "title-icon-btn border-slate-700 bg-slate-800 text-slate-300"
   });
 
   actions.appendChild(addChildBtn);
@@ -241,7 +237,7 @@ function buildTemplateActions(template, subtaskCount, isExpanded) {
   actions.setAttribute("data-test-skedpal", "task-template-actions");
   const addSubtaskBtn = buildTemplateActionButton({
     label: "Add subtask",
-    iconSvg: plusIconSvg,
+    preset: "add",
     dataset: { templateAddSubtask: template.id || "" },
     testId: "task-template-add-subtask",
     className: "title-icon-btn title-icon-btn--add"
@@ -249,19 +245,17 @@ function buildTemplateActions(template, subtaskCount, isExpanded) {
 
   const editBtn = buildTemplateActionButton({
     label: "Edit template",
-    iconSvg: editIconSvg,
+    preset: "edit",
     dataset: { templateEdit: template.id || "" },
-    testId: "task-template-edit",
-    color: themeColors.green500
+    testId: "task-template-edit"
   });
 
   const deleteBtn = buildTemplateActionButton({
     label: "Delete template",
-    iconSvg: removeIconSvg,
+    preset: "delete",
     dataset: { templateDelete: template.id || "" },
     testId: "task-template-delete",
-    color: themeColors.orange500,
-    className: "title-icon-btn border-slate-700 bg-slate-800 text-slate-300 hover:border-orange-400 hover:text-orange-300"
+    className: "title-icon-btn border-slate-700 bg-slate-800 text-slate-300"
   });
 
   actions.appendChild(addSubtaskBtn);

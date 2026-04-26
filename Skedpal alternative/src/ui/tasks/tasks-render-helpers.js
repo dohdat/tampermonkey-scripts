@@ -15,6 +15,7 @@ import {
   buildSequentialSingleNextChildMap,
   isSequentialSingleBlocked
 } from "../report-sequential.js";
+import { buildIconButton } from "../icon-button.js";
 
 export function buildParentMap(tasks) {
   return tasks.reduce((map, task) => {
@@ -319,17 +320,12 @@ export function buildSubsectionActionButtons({
     themeColors,
     icons
   });
-  const editSubBtn = document.createElement("button");
-  editSubBtn.type = "button";
-  editSubBtn.dataset.editSubsection = sub.id;
-  editSubBtn.dataset.parentSection = sectionId;
-  editSubBtn.className = "title-icon-btn";
-  editSubBtn.setAttribute("data-skedpal-tooltip", "Edit subsection");
-  editSubBtn.setAttribute("aria-label", "Edit subsection");
-  editSubBtn.innerHTML = icons.editIconSvg;
-  editSubBtn.style.borderColor = themeColors.green500;
-  editSubBtn.style.color = themeColors.green500;
-  editSubBtn.setAttribute("data-test-skedpal", "subsection-edit-btn");
+  const editSubBtn = buildIconButton({
+    label: "Edit subsection",
+    preset: "edit",
+    dataset: { editSubsection: sub.id, parentSection: sectionId },
+    testId: "subsection-edit-btn"
+  });
 
   const favoriteSubBtn = document.createElement("button");
   favoriteSubBtn.type = "button";
@@ -347,17 +343,12 @@ export function buildSubsectionActionButtons({
   favoriteSubBtn.innerHTML = icons.favoriteIconSvg;
   favoriteSubBtn.setAttribute("data-test-skedpal", "subsection-favorite-btn");
 
-  const removeSubBtn = document.createElement("button");
-  removeSubBtn.type = "button";
-  removeSubBtn.dataset.removeSubsection = sub.id;
-  removeSubBtn.dataset.parentSection = sectionId;
-  removeSubBtn.className = "title-icon-btn";
-  removeSubBtn.setAttribute("data-skedpal-tooltip", "Remove subsection");
-  removeSubBtn.setAttribute("aria-label", "Remove subsection");
-  removeSubBtn.innerHTML = icons.removeIconSvg;
-  removeSubBtn.style.borderColor = themeColors.orange500;
-  removeSubBtn.style.color = themeColors.orange500;
-  removeSubBtn.setAttribute("data-test-skedpal", "subsection-remove-btn");
+  const removeSubBtn = buildIconButton({
+    label: "Remove subsection",
+    preset: "delete",
+    dataset: { removeSubsection: sub.id, parentSection: sectionId },
+    testId: "subsection-remove-btn"
+  });
 
   const addChildSubBtn = document.createElement("button");
   addChildSubBtn.type = "button";
@@ -425,16 +416,12 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
   collapseBtn.setAttribute("data-test-skedpal", "section-collapse-btn");
   const isDefaultSection =
     section.id === "section-work-default" || section.id === "section-personal-default";
-  const editSectionBtn = document.createElement("button");
-  editSectionBtn.type = "button";
-  editSectionBtn.dataset.editSection = section.id;
-  editSectionBtn.className = "title-icon-btn";
-  editSectionBtn.setAttribute("data-skedpal-tooltip", "Edit section");
-  editSectionBtn.setAttribute("aria-label", "Edit section");
-  editSectionBtn.innerHTML = icons.editIconSvg;
-  editSectionBtn.style.borderColor = themeColors.green500;
-  editSectionBtn.style.color = themeColors.green500;
-  editSectionBtn.setAttribute("data-test-skedpal", "section-edit-btn");
+  const editSectionBtn = buildIconButton({
+    label: "Edit section",
+    preset: "edit",
+    dataset: { editSection: section.id },
+    testId: "section-edit-btn"
+  });
   const zoomSectionBtn = document.createElement("button");
   zoomSectionBtn.type = "button";
   zoomSectionBtn.dataset.zoomSection = section.id;
@@ -453,16 +440,12 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
   favoriteSectionBtn.setAttribute("aria-label", section.favorite ? "Unfavorite section" : "Favorite section");
   favoriteSectionBtn.innerHTML = icons.favoriteIconSvg;
   favoriteSectionBtn.setAttribute("data-test-skedpal", "section-favorite-btn");
-  const removeSectionBtn = document.createElement("button");
-  removeSectionBtn.type = "button";
-  removeSectionBtn.dataset.removeSection = section.id;
-  removeSectionBtn.className = "title-icon-btn";
-  removeSectionBtn.setAttribute("data-skedpal-tooltip", "Remove section");
-  removeSectionBtn.setAttribute("aria-label", "Remove section");
-  removeSectionBtn.innerHTML = icons.removeIconSvg;
-  removeSectionBtn.style.borderColor = themeColors.orange500;
-  removeSectionBtn.style.color = themeColors.orange500;
-  removeSectionBtn.setAttribute("data-test-skedpal", "section-remove-btn");
+  const removeSectionBtn = buildIconButton({
+    label: "Remove section",
+    preset: "delete",
+    dataset: { removeSection: section.id },
+    testId: "section-remove-btn"
+  });
   if (isDefaultSection) {
     removeSectionBtn.disabled = true;
     removeSectionBtn.classList.add("opacity-50", "cursor-not-allowed");

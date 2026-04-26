@@ -40,18 +40,18 @@ describe("task templates layout", () => {
     assert.ok(source.includes('`grid gap-1.5${isExpanded ? "" : " hidden"}`'));
   });
 
-  it("uses the shared green edit color for template edit actions", () => {
+  it("uses shared icon presets for template edit actions", () => {
     const source = readProjectFile("src", "ui", "task-templates.js");
 
-    assert.ok(source.includes('testId: "task-template-subtask-edit",'));
-    assert.ok(source.includes('testId: "task-template-edit",'));
-    assert.ok(source.includes("color: themeColors.green500"));
+    assert.ok(source.includes('testId: "task-template-subtask-edit"'));
+    assert.ok(source.includes('testId: "task-template-edit"'));
+    assert.ok(source.includes('preset: "edit"'));
   });
 
-  it("uses the shared danger color for template delete actions", () => {
+  it("uses shared icon presets for template delete actions", () => {
     const source = readProjectFile("src", "ui", "task-templates.js");
 
     assert.ok(source.includes('testId: "task-template-delete",'));
-    assert.ok(source.includes("color: themeColors.orange500"));
+    assert.ok(source.includes('preset: "delete"'));
   });
 });

@@ -12,6 +12,7 @@ class FakeElement {
     this.innerHTML = "";
     this.disabled = false;
     this.style = {};
+    this.children = [];
     this._classSet = new Set();
     this.classList = {
       add: (...names) => names.forEach((name) => this._classSet.add(name)),
@@ -30,6 +31,11 @@ class FakeElement {
         .join("");
       this.dataset[key] = stringValue;
     }
+  }
+
+  appendChild(child) {
+    this.children.push(child);
+    return child;
   }
 }
 

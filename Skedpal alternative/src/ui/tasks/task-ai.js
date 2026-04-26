@@ -9,7 +9,6 @@ import {
   GROQ_TASK_TITLE_GRAMMAR_TEMPERATURE,
   INDEX_NOT_FOUND,
   TWO,
-  removeIconSvg,
   domRefs
 } from "../constants.js";
 import { formatGroqErrorStatus } from "../groq-error-status.js";
@@ -396,7 +395,7 @@ function renderTaskList(tasks) {
 
     const removeBtn = buildIconButton({
       label: "Remove suggestion",
-      iconSvg: removeIconSvg,
+      preset: "delete",
       className: "task-ai-remove-btn",
       dataset: { taskAiRemove: String(index) },
       testId: `task-ai-task-remove-${index}`,
@@ -423,7 +422,7 @@ function renderTaskList(tasks) {
 
         const subremove = buildIconButton({
           label: "Remove subtask suggestion",
-          iconSvg: removeIconSvg,
+          preset: "delete",
           className: "task-ai-remove-btn task-ai-remove-btn--sub",
           dataset: { taskAiSubremove: `${index}:${subIndex}` },
           testId: `task-ai-subtask-remove-${index}-${subIndex}`,

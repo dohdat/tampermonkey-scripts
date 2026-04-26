@@ -232,7 +232,7 @@ function setCalendarControlTooltip(control, text) {
 function buildExternalDeleteButton(event) {
   const deleteBtn = document.createElement("button");
   deleteBtn.type = "button";
-  deleteBtn.className = "calendar-event-delete";
+  deleteBtn.className = "calendar-event-delete title-icon-btn--delete";
   deleteBtn.innerHTML = removeIconSvg;
   setCalendarControlTooltip(deleteBtn, "Delete from Google Calendar");
   deleteBtn.dataset.calendarEventDelete = "true";

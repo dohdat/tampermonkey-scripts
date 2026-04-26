@@ -566,6 +566,10 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .title-icon-btn:disabled:hover{color:var(--color-slate-500)!important;border-color:rgba(var(--color-slate-600-rgb),.55)!important;background:rgba(var(--color-slate-800-rgb),.35)!important}
 .timemap-edit-btn{transition:filter var(--motion-base) ease,box-shadow var(--motion-base) ease,transform var(--motion-base) ease}
 .timemap-edit-btn:hover{filter:brightness(1.08) saturate(1.12);box-shadow:0 0 0 1px rgba(var(--color-white-rgb),.12);transform:translateY(-1px)}
+.title-icon-btn--edit{border-color:var(--color-green-500)!important;color:var(--color-green-500)!important}
+.title-icon-btn--edit:hover{border-color:var(--color-green-300)!important;color:var(--color-green-300)!important}
+.title-icon-btn--delete{border-color:var(--color-orange-500)!important;color:var(--color-orange-500)!important}
+.title-icon-btn--delete:hover{border-color:var(--color-orange-400)!important;color:var(--color-orange-300)!important}
 .title-icon-btn--add{border-color:rgba(var(--color-lime-400-rgb),.45);background:rgba(var(--color-lime-400-rgb),.14);color:var(--color-lime-300);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.08)}
 .title-icon-btn--add:hover{border-color:rgba(var(--color-lime-400-rgb),.8);background:rgba(var(--color-lime-400-rgb),.22);color:var(--color-lime-200)}
 .title-icon-btn--add:disabled{opacity:.42;color:var(--color-slate-500)!important;border-color:rgba(var(--color-slate-600-rgb),.55)!important;background:rgba(var(--color-slate-800-rgb),.3)!important;box-shadow:none!important;filter:grayscale(1) saturate(.2)}
@@ -947,10 +951,10 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .calendar-event--resizing{cursor:ns-resize;will-change:height}
 .calendar-event-resize-handle{position:absolute;left:var(--size-6px);right:var(--size-6px);bottom:var(--size-4px);height:var(--size-6px);border-radius:var(--size-999px);background:rgba(var(--color-slate-200-rgb), .22);cursor:ns-resize}
 .calendar-event-resize-handle:hover{background:rgba(var(--color-lime-400-rgb), .35)}
-.calendar-event-delete{position:absolute;top:var(--space-0-35);right:var(--space-0-35);display:inline-flex;align-items:center;justify-content:center;width:var(--size-20px);height:var(--size-20px);border-radius:var(--size-9999px);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb), .7);background:rgba(var(--color-slate-900-rgb), .6);color:inherit;opacity:0;pointer-events:none;transition:border-color var(--motion-base) ease,opacity var(--motion-base) ease}
+.calendar-event-delete{position:absolute;top:var(--space-0-35);right:var(--space-0-35);display:inline-flex;align-items:center;justify-content:center;width:var(--size-20px);height:var(--size-20px);border-radius:var(--size-9999px);border:var(--size-1px) solid var(--color-orange-500);background:rgba(var(--color-slate-900-rgb), .6);color:var(--color-orange-500);opacity:0;pointer-events:none;transition:border-color var(--motion-base) ease,color var(--motion-base) ease,opacity var(--motion-base) ease}
 .calendar-event-delete svg{width:var(--size-12px);height:var(--size-12px)}
 .calendar-event:hover .calendar-event-delete,.calendar-event:focus-within .calendar-event-delete,.calendar-event-delete:focus-visible{opacity:.85;pointer-events:auto}
-.calendar-event-delete:hover{opacity:1;border-color:currentColor}
+.calendar-event-delete:hover{opacity:1;border-color:var(--color-orange-400);color:var(--color-orange-300)}
 @media (hover: none){.calendar-event-delete{opacity:.85;pointer-events:auto}}
 .calendar-event-complete{position:absolute;top:var(--space-0-35);left:var(--space-0-35);display:inline-flex;align-items:center;justify-content:center;width:var(--size-20px);height:var(--size-20px);border-radius:var(--size-9999px);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb), .7);background:rgba(var(--color-slate-900-rgb), .6);color:var(--color-lime-300);opacity:0;pointer-events:none;transition:border-color var(--motion-base) ease,opacity var(--motion-base) ease,color var(--motion-base) ease}
 .calendar-event-complete__icon{display:inline-flex;align-items:center;justify-content:center;transition:opacity var(--motion-base) ease,transform var(--motion-base) ease}

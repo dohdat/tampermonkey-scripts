@@ -804,8 +804,8 @@ describe("task card", () => {
     assert.strictEqual(copyBtn.attributes["data-skedpal-tooltip"], "Copy notes");
     assert.strictEqual(editBtn.attributes["data-skedpal-tooltip"], "Edit notes");
     assert.strictEqual(clearBtn.attributes["data-skedpal-tooltip"], "Delete notes");
-    assert.strictEqual(editBtn.style.borderColor, themeColors.green500);
-    assert.strictEqual(editBtn.style.color, themeColors.green500);
+    assert.ok(editBtn.className.includes("title-icon-btn--edit"));
+    assert.ok(clearBtn.className.includes("title-icon-btn--delete"));
   });
 
   it("deletes notes from the inline details action", async () => {

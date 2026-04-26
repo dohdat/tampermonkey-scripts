@@ -1,4 +1,4 @@
-import { REMINDER_CADENCE_REPEAT, removeIconSvg } from "../constants.js";
+import { REMINDER_CADENCE_REPEAT } from "../constants.js";
 import { buildIconButton } from "../icon-button.js";
 import { buildReminderLabel } from "./task-reminder-preview.js";
 
@@ -13,7 +13,7 @@ function buildReminderRemoveButton(options = {}) {
   }
   return buildIconButton({
     label: "Remove reminder",
-    iconSvg: removeIconSvg,
+    preset: "delete",
     className: "task-reminder-remove-btn",
     dataset,
     testId: "task-reminder-remove",

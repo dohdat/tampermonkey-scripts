@@ -546,6 +546,7 @@ describe("calendar render", () => {
     assert.strictEqual(events.length, 1);
     const deleteButtons = findByTestId(events[0], "calendar-event-external-delete");
     assert.strictEqual(deleteButtons.length, 1);
+    assert.ok(deleteButtons[0].className.includes("title-icon-btn--delete"));
     assert.strictEqual(
       deleteButtons[0].attributes["data-skedpal-tooltip"],
       "Delete from Google Calendar"

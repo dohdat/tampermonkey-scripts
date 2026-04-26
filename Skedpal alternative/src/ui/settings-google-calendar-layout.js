@@ -1,5 +1,4 @@
-import { removeIconSvg } from "./constants.js";
-import { themeColors } from "./theme.js";
+import { buildIconButton } from "./icon-button.js";
 
 function buildCalendarColumnHeader(label, testId) {
   const header = document.createElement("span");
@@ -51,19 +50,18 @@ export function buildCalendarAdvancedToggle(expanded) {
 }
 
 export function buildCalendarRemoveButton(calendarName) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className =
-    "pointer-events-none inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-800 bg-slate-900/80 text-slate-500 opacity-0 transition group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 hover:border-orange-400 hover:text-orange-300";
-  button.dataset.calendarRemoveButton = "true";
-  button.setAttribute("data-test-skedpal", "google-calendar-remove-button");
-  button.setAttribute("aria-label", `Remove ${calendarName} from this app`);
+  const label = `Remove ${calendarName} from this app`;
+  const button = buildIconButton({
+    label,
+    preset: "delete",
+    className:
+      "pointer-events-none inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-800 bg-slate-900/80 text-slate-500 opacity-0 transition group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100",
+    dataset: { calendarRemoveButton: "true" },
+    testId: "google-calendar-remove-button",
+    iconTestId: "google-calendar-remove-icon",
+    labelTestId: "google-calendar-remove-label"
+  });
   button.title = `Remove ${calendarName} from this app`;
-  button.innerHTML = `<span data-test-skedpal="google-calendar-remove-icon">${removeIconSvg}</span>`;
-  if (button.style) {
-    button.style.borderColor = themeColors.orange500;
-    button.style.color = themeColors.orange500;
-  }
   return button;
 }
 

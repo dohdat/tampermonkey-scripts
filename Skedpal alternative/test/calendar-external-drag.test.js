@@ -6,6 +6,8 @@ import {
   getUpdatedExternalEvents,
   sendExternalCreateRequest,
   sendExternalDeleteRequest,
+  sendExternalAddGuestsRequest,
+  sendExternalSetGuestsRequest,
   sendExternalUpdateRequest
 } from "../src/ui/calendar-external-events.js";
 
@@ -80,6 +82,23 @@ describe("calendar external drag helpers", () => {
     assert.strictEqual(updated[0].end.toISOString(), end.toISOString());
   });
 
+  it("leaves nonmatching external events unchanged", () => {
+    const original = {
+      id: "evt-2",
+      calendarId: "cal-1",
+      start: new Date("2026-01-07T08:00:00Z"),
+      end: new Date("2026-01-07T09:00:00Z")
+    };
+    const updated = getUpdatedExternalEvents([original], {
+      eventId: "evt-1",
+      calendarId: "cal-1",
+      start: new Date("2026-01-07T10:00:00Z"),
+      end: new Date("2026-01-07T11:00:00Z")
+    });
+
+    assert.strictEqual(updated[0], original);
+  });
+
   it("rejects update requests without a runtime", async () => {
     const payload = {
       calendarId: "cal-1",
@@ -151,6 +170,82 @@ describe("calendar external drag helpers", () => {
     assert.deepStrictEqual(response, { ok: true });
     assert.strictEqual(captured.type, "calendar-update-event");
     assert.strictEqual(captured.title, "Edited event title");
+  });
+
+  it("rejects add-guests requests without a runtime", async () => {
+    await assert.rejects(
+      sendExternalAddGuestsRequest(null, {
+        calendarId: "cal-1",
+        eventId: "evt-1",
+        emails: ["guest@example.com"]
+      }),
+      /runtime unavailable/i
+    );
+  });
+
+  it("rejects add-guests requests when runtime lastError is set", async () => {
+    const runtime = {
+      lastError: { message: "Guests failed" },
+      sendMessage: (_msg, cb) => cb({ ok: false })
+    };
+    await assert.rejects(
+      sendExternalAddGuestsRequest(runtime, {
+        calendarId: "cal-1",
+        eventId: "evt-1",
+        emails: ["guest@example.com"]
+      }),
+      /Guests failed/
+    );
+  });
+
+  it("sends add-guests requests", async () => {
+    let captured = null;
+    const runtime = {
+      lastError: null,
+      sendMessage: (msg, cb) => {
+        captured = msg;
+        cb({ ok: true, attendees: [{ email: "guest@example.com" }] });
+      }
+    };
+    const response = await sendExternalAddGuestsRequest(runtime, {
+      calendarId: "cal-1",
+      eventId: "evt-1"
+    });
+    assert.deepStrictEqual(response, {
+      ok: true,
+      attendees: [{ email: "guest@example.com" }]
+    });
+    assert.strictEqual(captured.type, "calendar-add-guests");
+    assert.strictEqual(captured.calendarId, "cal-1");
+    assert.strictEqual(captured.eventId, "evt-1");
+    assert.deepStrictEqual(captured.emails, []);
+  });
+
+  it("sends set-guests requests", async () => {
+    await assert.rejects(
+      sendExternalSetGuestsRequest(null, {
+        calendarId: "cal-1",
+        eventId: "evt-1",
+        emails: []
+      }),
+      /runtime unavailable/i
+    );
+    let captured = null;
+    const runtime = {
+      lastError: null,
+      sendMessage: (msg, cb) => {
+        captured = msg;
+        cb({ ok: true, attendees: [] });
+      }
+    };
+    const response = await sendExternalSetGuestsRequest(runtime, {
+      calendarId: "cal-1",
+      eventId: "evt-1",
+      emails: []
+    });
+    assert.deepStrictEqual(response, { ok: true, attendees: [] });
+    assert.strictEqual(captured.type, "calendar-set-guests");
+    assert.deepStrictEqual(captured.emails, []);
   });
 
   it("rejects delete requests without a runtime", async () => {

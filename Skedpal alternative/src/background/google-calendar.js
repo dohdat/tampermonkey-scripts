@@ -58,6 +58,7 @@ function normalizeTimedEvent(event, calendarId) {
     title: event.summary || "Busy",
     link: event.htmlLink || "",
     description: event.description || "",
+    attendees: normalizeGoogleEventAttendees(event.attendees),
     extendedProperties: event.extendedProperties || null,
     allDay,
     isBlocking: event?.transparency !== "transparent",
@@ -65,6 +66,18 @@ function normalizeTimedEvent(event, calendarId) {
     end,
     source: "external"
   };
+}
+
+function normalizeGoogleEventAttendees(attendees = []) {
+  return (Array.isArray(attendees) ? attendees : [])
+    .map((attendee) => ({
+      email: String(attendee?.email || "").trim(),
+      displayName: attendee?.displayName || "",
+      responseStatus: attendee?.responseStatus || "",
+      self: Boolean(attendee?.self),
+      organizer: Boolean(attendee?.organizer)
+    }))
+    .filter((attendee) => attendee.email);
 }
 
 export function normalizeGoogleEvent(event, calendarId, options = {}) {
@@ -172,7 +185,7 @@ function appendExtendedPropertyFilters(params, filters) {
 }
 
 const DEFAULT_EVENTS_FIELDS =
-  "items(id,summary,description,htmlLink,start,end,updated,colorId,status,extendedProperties,transparency),nextPageToken,nextSyncToken";
+  "items(id,summary,description,htmlLink,start,end,updated,colorId,status,attendees(email,displayName,responseStatus,self,organizer),extendedProperties,transparency),nextPageToken,nextSyncToken";
 
 function buildEventsParams(timeMin, timeMax, options, pageToken) {
   const params = new URLSearchParams({
@@ -394,6 +407,113 @@ export async function updateCalendarEvent(calendarId, eventId, start, end, optio
     throw new Error(`Google Calendar update error (${response.status}): ${text}`);
   }
   return true;
+}
+
+function normalizeGuestEmails(emails = []) {
+  return [...new Set(
+    (Array.isArray(emails) ? emails : [])
+      .map((email) => String(email || "").trim().toLowerCase())
+      .filter(Boolean)
+  )];
+}
+
+function mergeEventAttendees(existing = [], emails = []) {
+  const byEmail = new Map();
+  normalizeGoogleEventAttendees(existing).forEach((attendee) => {
+    byEmail.set(attendee.email.toLowerCase(), {
+      email: attendee.email,
+      ...(attendee.displayName ? { displayName: attendee.displayName } : {}),
+      ...(attendee.responseStatus ? { responseStatus: attendee.responseStatus } : {})
+    });
+  });
+  normalizeGuestEmails(emails).forEach((email) => {
+    if (!byEmail.has(email)) {
+      byEmail.set(email, { email });
+    }
+  });
+  return [...byEmail.values()];
+}
+
+function pickEventAttendees(existing = [], emails = []) {
+  const byEmail = new Map();
+  normalizeGoogleEventAttendees(existing).forEach((attendee) => {
+    byEmail.set(attendee.email.toLowerCase(), attendee);
+  });
+  return normalizeGuestEmails(emails).map((email) => {
+    const attendee = byEmail.get(email);
+    return attendee
+      ? {
+        email: attendee.email,
+        ...(attendee.displayName ? { displayName: attendee.displayName } : {}),
+        ...(attendee.responseStatus ? { responseStatus: attendee.responseStatus } : {})
+      }
+      : { email };
+  });
+}
+
+async function fetchCalendarEventGuestData(calendarId, eventId) {
+  const params = new URLSearchParams({
+    fields: "attendees(email,displayName,responseStatus,self,organizer)"
+  });
+  const url =
+    `${GOOGLE_API_BASE}/calendars/${encodeURIComponent(calendarId)}` +
+    `/events/${encodeURIComponent(eventId)}?${params}`;
+  const response = await fetchWithAuth(url, { method: "GET" });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Google Calendar event guests error (${response.status}): ${text}`);
+  }
+  return response.json();
+}
+
+export async function addCalendarEventGuests(calendarId, eventId, emails = []) {
+  if (!calendarId || !eventId) {
+    throw new Error("Missing calendar guest update data");
+  }
+  const normalizedEmails = normalizeGuestEmails(emails);
+  if (!normalizedEmails.length) {
+    throw new Error("Missing guest email");
+  }
+  const existingEvent = await fetchCalendarEventGuestData(calendarId, eventId);
+  const attendees = mergeEventAttendees(existingEvent.attendees || [], normalizedEmails);
+  const params = new URLSearchParams({ sendUpdates: "all" });
+  const url =
+    `${GOOGLE_API_BASE}/calendars/${encodeURIComponent(calendarId)}` +
+    `/events/${encodeURIComponent(eventId)}?${params}`;
+  const response = await fetchWithAuth(url, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ attendees })
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Google Calendar add guests error (${response.status}): ${text}`);
+  }
+  const data = await response.json().catch(() => ({ attendees }));
+  return normalizeGoogleEventAttendees(data.attendees || attendees);
+}
+
+export async function setCalendarEventGuests(calendarId, eventId, emails = []) {
+  if (!calendarId || !eventId) {
+    throw new Error("Missing calendar guest update data");
+  }
+  const existingEvent = await fetchCalendarEventGuestData(calendarId, eventId);
+  const attendees = pickEventAttendees(existingEvent.attendees || [], emails);
+  const params = new URLSearchParams({ sendUpdates: "all" });
+  const url =
+    `${GOOGLE_API_BASE}/calendars/${encodeURIComponent(calendarId)}` +
+    `/events/${encodeURIComponent(eventId)}?${params}`;
+  const response = await fetchWithAuth(url, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ attendees })
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Google Calendar set guests error (${response.status}): ${text}`);
+  }
+  const data = await response.json().catch(() => ({ attendees }));
+  return normalizeGoogleEventAttendees(data.attendees || attendees);
 }
 
 function buildCreateEventPayload(title, start, end, options = {}) {

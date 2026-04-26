@@ -197,6 +197,7 @@ describe("db", () => {
     assert.strictEqual(settings.defaultTimeMapId, DEFAULT_SETTINGS.defaultTimeMapId);
     assert.deepStrictEqual(settings.googleCalendarIds, DEFAULT_SETTINGS.googleCalendarIds);
     assert.deepStrictEqual(settings.googleCalendarTaskSettings, DEFAULT_SETTINGS.googleCalendarTaskSettings);
+    assert.deepStrictEqual(settings.lastCalendarGuestEmails, DEFAULT_SETTINGS.lastCalendarGuestEmails);
     assert.deepStrictEqual(settings.collapsedSections, DEFAULT_SETTINGS.collapsedSections);
     assert.deepStrictEqual(settings.collapsedSubsections, DEFAULT_SETTINGS.collapsedSubsections);
     assert.deepStrictEqual(settings.collapsedTasks, DEFAULT_SETTINGS.collapsedTasks);
@@ -227,6 +228,7 @@ describe("db", () => {
     assert.strictEqual(settings.defaultTimeMapId, "tm-1");
     assert.deepStrictEqual(settings.googleCalendarIds, DEFAULT_SETTINGS.googleCalendarIds);
     assert.deepStrictEqual(settings.googleCalendarTaskSettings, DEFAULT_SETTINGS.googleCalendarTaskSettings);
+    assert.deepStrictEqual(settings.lastCalendarGuestEmails, DEFAULT_SETTINGS.lastCalendarGuestEmails);
     assert.strictEqual(settings.autoSortNewTasks, DEFAULT_SETTINGS.autoSortNewTasks);
     assert.strictEqual(
       settings.taskCompletionSoundEnabled,

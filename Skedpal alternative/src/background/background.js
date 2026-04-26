@@ -27,6 +27,8 @@ import {
   deleteCalendarEvent,
   updateCalendarEvent,
   createCalendarEvent,
+  addCalendarEventGuests,
+  setCalendarEventGuests,
   fetchCalendarList,
   fetchTimedBusy,
   clearCachedAuthTokens
@@ -534,16 +536,19 @@ function handleCalendarCreateMessage(message, sendResponse) {
   return true;
 }
 
+function handleCalendarGuestsMessage(message, sendResponse) {
+  const emails = Array.isArray(message.emails) ? message.emails : [];
+  const updateGuests = message.type === "calendar-set-guests" ? setCalendarEventGuests : addCalendarEventGuests;
+  updateGuests(message.calendarId || "", message.eventId || "", emails).then((attendees) =>
+    sendResponse({ ok: true, attendees })).catch((error) => sendResponse({ ok: false, error: error.message }));
+  return true;
+}
+
 function handleCalendarDisconnectMessage(_message, sendResponse) {
   clearCachedAuthTokens()
     .then((cleared) => sendResponse({ ok: true, cleared }))
     .catch((error) => sendResponse({ ok: false, error: error.message }));
   return true;
-}
-
-function handlePingMessage(_message, sendResponse) {
-  sendResponse({ ok: true });
-  return false;
 }
 
 const MESSAGE_HANDLERS = {
@@ -553,9 +558,10 @@ const MESSAGE_HANDLERS = {
   "calendar-delete-event": handleCalendarDeleteMessage,
   "calendar-update-event": handleCalendarUpdateMessage,
   "calendar-create-event": handleCalendarCreateMessage,
+  "calendar-add-guests": handleCalendarGuestsMessage, "calendar-set-guests": handleCalendarGuestsMessage,
   "calendar-disconnect": handleCalendarDisconnectMessage,
   "auto-reschedule-settings-updated": handleAutoRescheduleSettingsUpdatedMessage,
-  ping: handlePingMessage
+  ping: (_message, sendResponse) => { sendResponse({ ok: true }); return false; }
 };
 
 function handleRuntimeMessage(message, sendResponse) {

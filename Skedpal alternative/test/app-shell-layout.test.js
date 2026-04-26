@@ -42,6 +42,9 @@ describe("app shell layout", () => {
       css.includes(".task-reminder-modal{z-index:calc(var(--z-modal) + 5);justify-content:flex-end;align-items:flex-start}")
     );
     assert.ok(modals.includes('class="task-modal task-modal--floating calendar-create-modal hidden"'));
+    assert.ok(
+      css.includes(".calendar-create-modal .task-modal__panel{width:min(var(--size-520px),calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-2));animation:calendarModalIn .12s ease-out}")
+    );
     assert.ok(modals.includes('class="task-modal task-modal--floating task-reminder-modal hidden"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface task-modal__panel--task" data-test-skedpal="task-reminder-panel"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface calendar-event-modal__panel"'));

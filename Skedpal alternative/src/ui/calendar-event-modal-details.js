@@ -198,11 +198,16 @@ function buildExternalDetailRows(event) {
   const rows = [];
   const { embeddedUrl: meetingLink } = parseExternalEventTitle(event?.title || "");
   const calendarLink = typeof event?.link === "string" ? event.link.trim() : "";
+  const guests = (Array.isArray(event?.attendees) ? event.attendees : [])
+    .map((attendee) => attendee?.email || "")
+    .filter(Boolean)
+    .join(", ");
   const hasDistinctLinks =
     meetingLink &&
     calendarLink &&
     normalizeComparableUrl(meetingLink) !== normalizeComparableUrl(calendarLink);
   pushDetailRow(rows, "Calendar", event.calendarId || "");
+  pushDetailRow(rows, "Guests", guests);
   if (hasDistinctLinks) {
     pushDetailRow(rows, "Meeting", meetingLink, { isLink: true });
     pushDetailRow(rows, "Calendar Link", calendarLink, { isLink: true });

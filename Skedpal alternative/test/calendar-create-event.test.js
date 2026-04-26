@@ -3,6 +3,7 @@ import { beforeEach, describe, it } from "mocha";
 import { afterEach } from "mocha";
 
 import { state } from "../src/ui/state/page-state.js";
+import { DEFAULT_SETTINGS } from "../src/data/db.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -18,6 +19,14 @@ class FakeElement {
     this.classList = {
       add: (...names) => names.forEach((name) => this._classSet.add(name)),
       remove: (...names) => names.forEach((name) => this._classSet.delete(name)),
+      toggle: (name, force) => {
+        const shouldAdd = typeof force === "boolean" ? force : !this._classSet.has(name);
+        if (shouldAdd) {
+          this._classSet.add(name);
+        } else {
+          this._classSet.delete(name);
+        }
+      },
       contains: (name) => this._classSet.has(name)
     };
     this._listeners = {};
@@ -79,11 +88,19 @@ const elementMap = new Map([
   ["calendar-create-modal", new FakeElement("div")],
   ["calendar-create-panel", new FakeElement("div")],
   ["calendar-create-form", new FakeElement("form")],
+  ["calendar-create-title-heading", new FakeElement("h3")],
+  ["calendar-create-subtitle", new FakeElement("p")],
+  ["calendar-create-submit", new FakeElement("button")],
   ["calendar-create-title", new FakeElement("input")],
   ["calendar-create-date", new FakeElement("input")],
   ["calendar-create-time", new FakeElement("input")],
   ["calendar-create-duration", new FakeElement("input")],
   ["calendar-create-calendar", new FakeElement("select")],
+  ["calendar-create-guests-field", new FakeElement("label")],
+  ["calendar-create-guests", new FakeElement("input")],
+  ["calendar-create-guests-entry", new FakeElement("input")],
+  ["calendar-create-guests-menu", new FakeElement("div")],
+  ["calendar-create-guests-chip-list", new FakeElement("div")],
   ["calendar-event-modal", new FakeElement("div")]
 ]);
 
@@ -118,6 +135,8 @@ function resetElements() {
     el.className = "";
     el.textContent = "";
     el.value = "";
+    el.hidden = false;
+    el.disabled = false;
     el._classSet = new Set();
   });
   const createModal = elementMap.get("calendar-create-modal");
@@ -141,11 +160,19 @@ describe("calendar create modal", () => {
     domRefs = constants.domRefs;
     domRefs.calendarCreateModal = elementMap.get("calendar-create-modal");
     domRefs.calendarCreateForm = elementMap.get("calendar-create-form");
+    domRefs.calendarCreateHeading = elementMap.get("calendar-create-title-heading");
+    domRefs.calendarCreateSubtitle = elementMap.get("calendar-create-subtitle");
+    domRefs.calendarCreateSubmit = elementMap.get("calendar-create-submit");
     domRefs.calendarCreateTitle = elementMap.get("calendar-create-title");
     domRefs.calendarCreateDate = elementMap.get("calendar-create-date");
     domRefs.calendarCreateTime = elementMap.get("calendar-create-time");
     domRefs.calendarCreateDuration = elementMap.get("calendar-create-duration");
     domRefs.calendarCreateCalendarSelect = elementMap.get("calendar-create-calendar");
+    domRefs.calendarCreateGuestsField = elementMap.get("calendar-create-guests-field");
+    domRefs.calendarCreateGuests = elementMap.get("calendar-create-guests");
+    domRefs.calendarCreateGuestsEntry = elementMap.get("calendar-create-guests-entry");
+    domRefs.calendarCreateGuestsMenu = elementMap.get("calendar-create-guests-menu");
+    domRefs.calendarCreateGuestsChips = elementMap.get("calendar-create-guests-chip-list");
     domRefs.calendarCreateModal.classList.add("hidden");
     domRefs.calendarEventModal = elementMap.get("calendar-event-modal");
     domRefs.calendarEventModal.classList.add("hidden");
@@ -154,7 +181,8 @@ describe("calendar create modal", () => {
     const dayCol = new FakeElement("div");
     dayCol.setAttribute("data-day", "2026-01-08");
     domRefs.calendarGrid.appendChild(dayCol);
-    state.settingsCache = { ...state.settingsCache, googleCalendarIds: ["cal-1"] };
+    state.settingsCache = { ...DEFAULT_SETTINGS, googleCalendarIds: ["cal-1"] };
+    state.pendingSettingsSave = null;
     openCalendarCreateModal = (await import("../src/ui/calendar-create-event.js"))
       .openCalendarCreateModal;
   });
@@ -176,6 +204,9 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarCreateDuration.value, "1h");
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "cal-1");
     assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), false);
+    assert.strictEqual(domRefs.calendarCreateHeading.textContent, "New event");
+    assert.strictEqual(domRefs.calendarCreateSubmit.textContent, "Create event");
+    assert.strictEqual(domRefs.calendarCreateGuestsField.hidden, true);
     assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 1);
   });
 
@@ -199,6 +230,39 @@ describe("calendar create modal", () => {
   });
 
   it("prefills edit mode fields for existing external events", async () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      lastCalendarGuestEmails: ["saved@example.com"]
+    };
+    const { openCalendarEditModal } = await import("../src/ui/calendar-create-event.js");
+    const opened = await openCalendarEditModal({
+      id: "evt-edit-1",
+      calendarId: "cal-1",
+      title: "Planning sync",
+      start: new Date(2026, 0, 8, 13, 15, 0),
+      end: new Date(2026, 0, 8, 14, 0, 0),
+      attendees: [{ email: "actual@example.com" }]
+    });
+    assert.strictEqual(opened, true);
+    assert.strictEqual(domRefs.calendarCreateHeading.textContent, "Edit event");
+    assert.strictEqual(domRefs.calendarCreateSubtitle.textContent, "Update this Google Calendar event.");
+    assert.strictEqual(domRefs.calendarCreateSubmit.textContent, "Save changes");
+    assert.strictEqual(domRefs.calendarCreateGuestsField.hidden, false);
+    assert.strictEqual(domRefs.calendarCreateGuests.value, "actual@example.com");
+    assert.strictEqual(domRefs.calendarCreateDate.value, "2026-01-08");
+    assert.strictEqual(domRefs.calendarCreateTime.value, "13:15");
+    assert.strictEqual(domRefs.calendarCreateDuration.value, "45m");
+    assert.strictEqual(domRefs.calendarCreateTitle.value, "Planning sync");
+    assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "cal-1");
+    assert.strictEqual(domRefs.calendarCreateCalendarSelect.disabled, true);
+    assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), false);
+    assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 0);
+  });
+
+  it("clears the new-event draft preview when switching to edit mode", async () => {
+    await openCalendarCreateModal({ dayKey: "2026-01-08", startMinutes: 450 });
+    assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 1);
+
     const { openCalendarEditModal } = await import("../src/ui/calendar-create-event.js");
     const opened = await openCalendarEditModal({
       id: "evt-edit-1",
@@ -207,14 +271,9 @@ describe("calendar create modal", () => {
       start: new Date(2026, 0, 8, 13, 15, 0),
       end: new Date(2026, 0, 8, 14, 0, 0)
     });
+
     assert.strictEqual(opened, true);
-    assert.strictEqual(domRefs.calendarCreateDate.value, "2026-01-08");
-    assert.strictEqual(domRefs.calendarCreateTime.value, "13:15");
-    assert.strictEqual(domRefs.calendarCreateDuration.value, "45m");
-    assert.strictEqual(domRefs.calendarCreateTitle.value, "Planning sync");
-    assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "cal-1");
-    assert.strictEqual(domRefs.calendarCreateCalendarSelect.disabled, true);
-    assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), false);
+    assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 0);
   });
 
   it("positions the edit popover from the provided event anchor", async () => {
@@ -633,6 +692,7 @@ describe("calendar create modal", () => {
     ];
 
     let updateMessage = null;
+    let addGuestsMessage = null;
     global.chrome.runtime.sendMessage = (message, callback) => {
       if (message.type === "calendar-list") {
         callback({
@@ -644,6 +704,14 @@ describe("calendar create modal", () => {
       if (message.type === "calendar-update-event") {
         updateMessage = message;
         callback({ ok: true });
+        return;
+      }
+      if (message.type === "calendar-set-guests") {
+        addGuestsMessage = message;
+        callback({
+          ok: true,
+          attendees: [{ email: "guest@example.com", responseStatus: "needsAction" }]
+        });
         return;
       }
       callback({ ok: false, error: "Unexpected message" });
@@ -662,13 +730,20 @@ describe("calendar create modal", () => {
     domRefs.calendarCreateDate.value = "2026-01-08";
     domRefs.calendarCreateTime.value = "14:30";
     domRefs.calendarCreateDuration.value = "30";
+    domRefs.calendarCreateGuests.value = "guest@example.com";
     await domRefs.calendarCreateForm._listeners.submit(submitEvent);
 
     assert.ok(updateMessage);
     assert.strictEqual(updateMessage.calendarId, "cal-1");
     assert.strictEqual(updateMessage.eventId, "evt-edit-1");
     assert.strictEqual(updateMessage.title, "Planning sync updated");
+    assert.strictEqual(addGuestsMessage.type, "calendar-set-guests");
+    assert.strictEqual(addGuestsMessage.calendarId, "cal-1");
+    assert.strictEqual(addGuestsMessage.eventId, "evt-edit-1");
+    assert.deepStrictEqual(addGuestsMessage.emails, ["guest@example.com"]);
+    assert.deepStrictEqual(state.settingsCache.lastCalendarGuestEmails, ["guest@example.com"]);
     assert.strictEqual(state.calendarExternalEvents[0].title, "Planning sync updated");
+    assert.strictEqual(state.calendarExternalEvents[0].attendees[0].email, "guest@example.com");
     assert.strictEqual(
       state.calendarExternalEvents[0].start.toISOString(),
       new Date("2026-01-08T14:30:00").toISOString()
@@ -775,6 +850,38 @@ describe("calendar create modal", () => {
 
     await openCalendarCreateModal({ dayKey: "2026-01-08", startMinutes: 60 });
     keydownHandler({ key: "Escape" });
+    assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), true);
+  });
+
+  it("keeps the modal open when a re-rendered guest option click bubbles", async () => {
+    const { initCalendarCreateModal } = await import("../src/ui/calendar-create-event.js");
+    let documentClickHandler = null;
+    global.document.addEventListener = (type, handler) => {
+      if (type === "click") {
+        documentClickHandler = handler;
+      }
+    };
+    global.document.removeEventListener = () => {};
+    initCalendarCreateModal();
+    domRefs.calendarCreateModal.classList.remove("hidden");
+
+    const detachedOption = new FakeElement("button");
+    documentClickHandler({
+      target: detachedOption,
+      composedPath: () => [
+        detachedOption,
+        domRefs.calendarCreateGuestsMenu,
+        domRefs.calendarCreateModal.children[0],
+        domRefs.calendarCreateModal
+      ]
+    });
+
+    assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), false);
+
+    documentClickHandler({
+      target: new FakeElement("div"),
+      composedPath: () => []
+    });
     assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), true);
   });
 

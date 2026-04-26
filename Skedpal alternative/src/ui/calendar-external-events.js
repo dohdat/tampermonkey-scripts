@@ -53,6 +53,52 @@ export async function sendExternalUpdateRequest(runtime, payload) {
   });
 }
 
+export async function sendExternalAddGuestsRequest(runtime, payload) {
+  if (!runtime?.sendMessage) {
+    throw new Error("Chrome runtime unavailable for calendar guest updates.");
+  }
+  return new Promise((resolve, reject) => {
+    runtime.sendMessage(
+      {
+        type: "calendar-add-guests",
+        calendarId: payload.calendarId,
+        eventId: payload.eventId,
+        emails: payload.emails || []
+      },
+      (resp) => {
+        if (runtime.lastError) {
+          reject(new Error(runtime.lastError.message));
+        } else {
+          resolve(resp);
+        }
+      }
+    );
+  });
+}
+
+export async function sendExternalSetGuestsRequest(runtime, payload) {
+  if (!runtime?.sendMessage) {
+    throw new Error("Chrome runtime unavailable for calendar guest updates.");
+  }
+  return new Promise((resolve, reject) => {
+    runtime.sendMessage(
+      {
+        type: "calendar-set-guests",
+        calendarId: payload.calendarId,
+        eventId: payload.eventId,
+        emails: payload.emails || []
+      },
+      (resp) => {
+        if (runtime.lastError) {
+          reject(new Error(runtime.lastError.message));
+        } else {
+          resolve(resp);
+        }
+      }
+    );
+  });
+}
+
 export async function sendExternalDeleteRequest(runtime, payload) {
   if (!runtime?.sendMessage) {
     throw new Error("Chrome runtime unavailable for calendar deletion.");

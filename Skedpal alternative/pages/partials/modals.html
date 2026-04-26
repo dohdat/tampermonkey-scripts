@@ -946,6 +946,44 @@
             data-test-skedpal="calendar-create-calendar-select"
           ></select>
         </label>
+        <label
+          id="calendar-create-guests-field"
+          class="field task-form-grid__full hidden"
+          data-test-skedpal="calendar-create-guests-field"
+        >
+          <span class="field-label">Add guests</span>
+          <div class="calendar-guest-picker" data-test-skedpal="calendar-create-guests-picker">
+            <div
+              id="calendar-create-guests-chip-list"
+              class="calendar-guest-picker__chips"
+              data-test-skedpal="calendar-create-guests-chips"
+            ></div>
+            <input
+              id="calendar-create-guests-entry"
+              class="calendar-guest-picker__input"
+              type="text"
+              inputmode="email"
+              autocomplete="email"
+              placeholder="Add guest"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="calendar-create-guests-menu"
+              data-test-skedpal="calendar-create-guests-entry"
+            />
+            <input
+              id="calendar-create-guests"
+              type="hidden"
+              data-test-skedpal="calendar-create-guests-input"
+            />
+            <div
+              id="calendar-create-guests-menu"
+              class="calendar-guest-picker__menu hidden"
+              role="listbox"
+              data-test-skedpal="calendar-create-guests-menu"
+            ></div>
+          </div>
+        </label>
         <label class="field" data-test-skedpal="calendar-create-date-field">
           <span class="field-label">Date</span>
           <input
@@ -1004,6 +1042,7 @@
           Cancel
         </button>
         <button
+          id="calendar-create-submit"
           type="submit"
           class="btn primary"
           data-test-skedpal="calendar-create-submit"

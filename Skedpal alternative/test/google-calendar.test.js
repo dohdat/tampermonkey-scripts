@@ -6,6 +6,8 @@ import {
   createCalendarEvent,
   deleteCalendarEvent,
   updateCalendarEvent,
+  addCalendarEventGuests,
+  setCalendarEventGuests,
   fetchCalendarEvents,
   fetchCalendarList,
   fetchFreeBusy,
@@ -561,6 +563,139 @@ describe("google calendar helpers", () => {
       { colorId: "9" }
     );
     assert.ok(capturedBody.includes("\"colorId\":\"9\""));
+  });
+
+  it("adds calendar event guests without dropping existing attendees", async () => {
+    installChrome();
+    const requests = [];
+    globalThis.fetch = async (url, options) => {
+      requests.push({ url, options });
+      if (options?.method === "GET") {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            attendees: [
+              { email: "owner@example.com", responseStatus: "accepted" }
+            ]
+          })
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          attendees: [
+            { email: "owner@example.com", responseStatus: "accepted" },
+            { email: "guest@example.com", responseStatus: "needsAction" }
+          ]
+        })
+      };
+    };
+
+    const attendees = await addCalendarEventGuests(
+      "cal-1",
+      "evt-2",
+      ["guest@example.com", "owner@example.com"]
+    );
+    const patchRequest = requests.find((request) => request.options?.method === "PATCH");
+    const payload = JSON.parse(patchRequest.options.body);
+
+    assert.ok(patchRequest.url.includes("sendUpdates=all"));
+    assert.deepStrictEqual(
+      payload.attendees.map((attendee) => attendee.email),
+      ["owner@example.com", "guest@example.com"]
+    );
+    assert.deepStrictEqual(
+      attendees.map((attendee) => attendee.email),
+      ["owner@example.com", "guest@example.com"]
+    );
+  });
+
+  it("sets calendar event guests and removes omitted attendees", async () => {
+    installChrome();
+    const requests = [];
+    globalThis.fetch = async (_url, options) => {
+      requests.push({ options });
+      if (options?.method === "GET") {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            attendees: [
+              { email: "keep@example.com", responseStatus: "accepted" },
+              { email: "remove@example.com", responseStatus: "needsAction" }
+            ]
+          })
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ attendees: [{ email: "keep@example.com" }] })
+      };
+    };
+
+    const attendees = await setCalendarEventGuests("cal-1", "evt-2", ["keep@example.com"]);
+    const payload = JSON.parse(requests.find((request) => request.options?.method === "PATCH").options.body);
+    assert.deepStrictEqual(payload.attendees.map((attendee) => attendee.email), ["keep@example.com"]);
+    assert.deepStrictEqual(attendees.map((attendee) => attendee.email), ["keep@example.com"]);
+
+    requests.length = 0;
+    await setCalendarEventGuests("cal-1", "evt-2", []);
+    const emptyPayload = JSON.parse(requests.find((request) => request.options?.method === "PATCH").options.body);
+    assert.deepStrictEqual(emptyPayload.attendees, []);
+  });
+
+  it("validates and reports calendar event guest update failures", async () => {
+    await assert.rejects(
+      () => addCalendarEventGuests("", "evt-2", ["guest@example.com"]),
+      /Missing calendar guest update data/
+    );
+    await assert.rejects(
+      () => setCalendarEventGuests("", "evt-2", []),
+      /Missing calendar guest update data/
+    );
+    await assert.rejects(
+      () => addCalendarEventGuests("cal-1", "evt-2", []),
+      /Missing guest email/
+    );
+
+    installChrome();
+    globalThis.fetch = async () => ({
+      ok: false,
+      status: 403,
+      text: async () => "denied"
+    });
+    await assert.rejects(
+      () => addCalendarEventGuests("cal-1", "evt-2", ["guest@example.com"]),
+      /Google Calendar event guests error/
+    );
+
+    let callCount = 0;
+    globalThis.fetch = async (_url, options) => {
+      callCount += 1;
+      if (options?.method === "GET") {
+        return { ok: true, status: 200, json: async () => ({ attendees: [] }) };
+      }
+      return { ok: false, status: 500, text: async () => "patch failed" };
+    };
+    await assert.rejects(
+      () => addCalendarEventGuests("cal-1", "evt-2", ["guest@example.com"]),
+      /Google Calendar add guests error/
+    );
+    assert.strictEqual(callCount, 2);
+
+    globalThis.fetch = async (_url, options) => {
+      if (options?.method === "GET") {
+        return { ok: true, status: 200, json: async () => ({ attendees: [] }) };
+      }
+      return { ok: false, status: 500, text: async () => "set failed" };
+    };
+    await assert.rejects(
+      () => setCalendarEventGuests("cal-1", "evt-2", []),
+      /Google Calendar set guests error/
+    );
   });
 
   it("throws when updating without required data", async () => {

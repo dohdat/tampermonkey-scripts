@@ -80,7 +80,7 @@ body.modal-open{overflow:hidden}
 .calendar-event-modal-overlay{background:transparent;backdrop-filter:none;pointer-events:none}
 .calendar-event-modal__panel{pointer-events:auto}
 @keyframes calendarModalIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.calendar-event-modal__panel{animation:calendarModalIn var(--motion-ui) ease-out}
+.calendar-event-modal__panel{animation:calendarModalIn .1s ease-out}
 @keyframes modalOverlayFadeIn{from{opacity:0}to{opacity:1}}
 @keyframes taskModalPanelIn{from{opacity:0;transform:translateY(8px) scale(.996)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes reminderBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.85)}}
@@ -170,7 +170,7 @@ body.modal-open{overflow:hidden}
 .task-modal__panel--task{width:min(var(--space-45),100%);max-height:calc(100vh - var(--space-6))}
 .timemap-modal__panel{width:min(76rem,calc(100vw - var(--space-2)));max-width:none;display:flex;flex-direction:column;overflow:hidden}
 .calendar-create-modal{justify-content:flex-start;align-items:flex-start;padding:0}
-.calendar-create-modal .task-modal__panel{width:min(var(--size-520px),calc(100vw - var(--space-2)));max-height:min(34rem,calc(100vh - var(--space-2)));animation:calendarModalIn .18s ease-out}
+.calendar-create-modal .task-modal__panel{width:min(var(--size-520px),calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-2));animation:calendarModalIn .12s ease-out}
 .task-reminder-modal{z-index:calc(var(--z-modal) + 5);justify-content:flex-end;align-items:flex-start}
 .task-reminder-modal .task-modal__panel{width:min(360px,100%);border-radius:var(--size-18px) 0 0 var(--size-18px);animation:calendarCreateSlideIn .2s ease-out}
 @keyframes calendarCreateSlideIn{0%{opacity:0;transform:translateX(40px)}100%{opacity:1;transform:translateX(0)}}
@@ -393,6 +393,18 @@ button.priority-dropdown__trigger:not(:hover):not(:focus-visible):not([aria-expa
 .priority-dropdown[data-priority="1"] .priority-dropdown__trigger .priority-dropdown__value{color:var(--color-priority-1);border-color:rgba(var(--color-priority-1-rgb),.35)}
 select.field-input{-webkit-appearance:none;-moz-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5 6 6.5l5-5' stroke='%23cbd5e1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right var(--space-0-75) center;background-size:10px 6px;padding-right:var(--space-2-2);color-scheme:dark}
 select.field-input option,select.field-input optgroup{background:var(--color-slate-900);color:var(--color-slate-200)}
+.calendar-guest-picker{position:relative;display:flex;min-height:calc(var(--space-2-5) + var(--size-4px));align-items:center;gap:var(--space-0-35);flex-wrap:wrap;width:100%;border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--size-12px);background:rgba(var(--color-slate-900-rgb),.82);padding:var(--space-0-35) var(--space-0-55);box-shadow:var(--shadow-input);transition:border-color var(--motion-base) ease,box-shadow var(--motion-base) ease}
+.calendar-guest-picker:focus-within{border-color:var(--color-lime-400);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.35),0 var(--size-10px) var(--size-30px) rgba(var(--color-black-rgb),.25)}
+.calendar-guest-picker__chips{display:flex;align-items:center;gap:var(--space-0-3);flex-wrap:wrap;min-width:0}
+.calendar-guest-picker__chip{display:inline-flex;align-items:center;gap:var(--space-0-25);max-width:100%;border-radius:var(--size-999px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.75);background:rgba(var(--color-slate-800-rgb),.85);padding:var(--space-0-2) var(--space-0-35) var(--space-0-2) var(--space-0-55);color:var(--color-slate-100);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:1.45}
+.calendar-guest-picker__remove{display:inline-flex;align-items:center;justify-content:center;width:var(--size-16px);height:var(--size-16px);border:0!important;border-radius:var(--size-999px);background:rgba(var(--color-slate-700-rgb),.8);color:var(--color-slate-300);font-size:var(--font-size-xxs);font-weight:var(--font-weight-bold);line-height:1}
+.calendar-guest-picker__remove:hover{background:rgba(var(--color-red-500-rgb),.22);color:var(--color-red-200)}
+.calendar-guest-picker__input{flex:1 1 var(--size-160px);min-width:var(--size-120px);border:0;background:transparent;color:var(--color-slate-100);font-size:var(--font-size-sm);line-height:var(--line-height-tight);outline:none}
+.calendar-guest-picker__input::placeholder{color:var(--color-slate-500)}
+.calendar-guest-picker__menu{position:absolute;left:0;right:0;top:calc(100% + var(--space-0-35));z-index:calc(var(--z-modal) + 2);display:flex;flex-direction:column;gap:var(--space-0-25);max-height:min(14rem,calc(100vh - var(--space-8)));overflow-y:auto;border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.72);border-radius:var(--size-12px);background:var(--color-slate-900);padding:var(--space-0-35);box-shadow:var(--shadow-card)}
+.calendar-guest-picker__menu.hidden{display:none}
+.calendar-guest-picker__option{display:flex;align-items:center;gap:var(--space-0-55);width:100%;border:var(--size-1px) solid transparent!important;border-radius:var(--size-10px);background:rgba(var(--color-slate-800-rgb),.72);padding:var(--space-0-55) var(--space-0-65);color:var(--color-slate-200);font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);text-align:left}
+.calendar-guest-picker__option:hover,.calendar-guest-picker__option:focus-visible{border-color:rgba(var(--color-lime-400-rgb),.58)!important;background:rgba(var(--color-slate-800-rgb),.92);color:var(--color-lime-100);outline:none}
 .field-clear-btn{position:absolute;right:var(--space-0-45);top:50%;transform:translateY(-50%)}
 .field-clear-btn.hidden{display:none!important}
 .field-input:focus{outline:none;border-color:var(--color-lime-400);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb), .35),0 var(--size-10px) var(--size-30px) rgba(var(--color-black-rgb), .25)}

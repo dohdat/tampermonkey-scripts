@@ -448,11 +448,13 @@ async function handleCalendarEventActionClick(event) {
 async function handleExternalEditAction() {
   const { activeExternalEvent, activeExternalAnchor } = getActiveCalendarEventModalState();
   if (activeExternalEvent) {
+    let openEditPromise = null;
     try {
       const { openCalendarEditModal } = await import("./calendar-create-event.js");
-      const opened = await openCalendarEditModal(activeExternalEvent, activeExternalAnchor);
+      openEditPromise = openCalendarEditModal(activeExternalEvent, activeExternalAnchor);
+      closeCalendarEventModal();
+      const opened = await openEditPromise;
       if (opened) {
-        closeCalendarEventModal();
         return;
       }
     } catch (error) {

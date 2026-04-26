@@ -5,6 +5,17 @@ import { showNotificationBanner } from "./notifications.js";
 import { formatMinutesInputValue, parseMinutesInputValue, setMinutesInputValue } from "./duration-utils.js";
 import { setupMinutesFieldControls } from "./duration-stepper.js";
 import { sendExternalCreateRequest, sendExternalUpdateRequest } from "./calendar-external-events.js";
+import {
+  applyUpdatedEventAttendees,
+  clearCalendarGuestsInput,
+  fillCalendarEventGuestsInput,
+  rememberGuestEmails,
+  setCalendarGuestsFieldVisible,
+  setupCalendarGuestPicker,
+  submitAddGuestsPayload
+} from "./calendar-create-guests.js";
+import { buildCalendarCreatePayload } from "./calendar-create-payload.js";
+import { setCalendarCreateMode } from "./calendar-create-mode.js";
 import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calendar-external.js";
 import { HOUR_HEIGHT } from "./calendar-render.js";
 import { formatEventTimeRange } from "./calendar-event-formatting.js";
@@ -314,7 +325,10 @@ export async function openCalendarCreateModal(options) {
   editExternalEventMeta = null;
   activeCalendarCreateAnchor = options?.anchorEl || null;
   suppressCalendarCreateOutsideClickOnce();
+  setCalendarCreateMode(domRefs, "create");
   setCalendarSelectDisabled(false);
+  setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, false);
+  clearCalendarGuestsInput(domRefs.calendarCreateGuests);
   applyModalDefaults(options);
   if (calendarCreateTitle) {
     calendarCreateTitle.value = "";
@@ -339,13 +353,17 @@ export async function openCalendarEditModal(event, anchorEl = null) {
   if (!calendarCreateModal || !event) {return false;}
   const defaults = resolveEditModalDefaults(event);
   if (!defaults) {return false;}
+  clearDraftBlock();
   activeCalendarCreateAnchor = anchorEl;
   suppressCalendarCreateOutsideClickOnce();
   editExternalEventMeta = {
     eventId: defaults.eventId,
     calendarId: defaults.calendarId
   };
+  setCalendarCreateMode(domRefs, "edit");
   setCalendarSelectDisabled(true);
+  setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, true);
+  fillCalendarEventGuestsInput(domRefs.calendarCreateGuests, event);
   applyModalDefaults({
     dayKey: defaults.dayKey,
     startMinutes: defaults.startMinutes
@@ -357,11 +375,6 @@ export async function openCalendarEditModal(event, anchorEl = null) {
   if (calendarCreateTitle) {
     calendarCreateTitle.value = defaults.title;
   }
-  renderDraftBlock({
-    dayKey: defaults.dayKey,
-    startMinutes: defaults.startMinutes,
-    durationMinutes: defaults.durationMinutes
-  });
   calendarCreateModal.classList.remove("hidden");
   scheduleCalendarCreatePosition();
   await loadEditCalendarOptions(calendarCreateCalendarSelect, defaults.calendarId);
@@ -383,11 +396,14 @@ function closeCalendarCreateModal() {
   editExternalEventMeta = null;
   activeCalendarCreateAnchor = null;
   ignoreCalendarCreateOutsideClick = false;
+  setCalendarCreateMode(domRefs, "create");
   if (calendarCreateOutsideClickTimer) {
     globalThis.clearTimeout?.(calendarCreateOutsideClickTimer);
     calendarCreateOutsideClickTimer = 0;
   }
   setCalendarSelectDisabled(false);
+  setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, false);
+  clearCalendarGuestsInput(domRefs.calendarCreateGuests);
   if (!calendarCreateModal) {return;}
   calendarCreateModal.classList.add("hidden");
   resetCalendarModalPosition(calendarCreateModal, CALENDAR_CREATE_PANEL_SELECTOR);
@@ -405,52 +421,29 @@ function isCalendarCreateModalOpen() {
   return Boolean(calendarCreateModal && !calendarCreateModal.classList.contains("hidden"));
 }
 
-function isClickInsideCreatePanel(target) {
-  if (!target || typeof target.closest !== "function") {return false;}
-  return Boolean(target.closest('[data-test-skedpal="calendar-create-panel"]'));
+function isCalendarCreatePanelNode(node) { return node?.dataset?.testSkedpal === "calendar-create-panel"; }
+
+function isClickInsideCreatePanel(event) {
+  const path = typeof event?.composedPath === "function" ? event.composedPath() : [];
+  if (path.some(isCalendarCreatePanelNode)) {return true;}
+  return Boolean(event?.target?.closest?.('[data-test-skedpal="calendar-create-panel"]'));
 }
 
 function handleCalendarCreateOutsideClick(event) {
   if (!isCalendarCreateModalOpen()) {return;}
   if (ignoreCalendarCreateOutsideClick) {return;}
-  if (isClickInsideCreatePanel(event?.target)) {return;}
+  if (isClickInsideCreatePanel(event)) {return;}
   closeCalendarCreateModal();
 }
 
 function buildCreatePayload() {
-  const {
-    calendarCreateTitle,
-    calendarCreateDate,
-    calendarCreateTime,
-    calendarCreateDuration
-  } = domRefs;
-  const calendarId = getActiveCalendarId();
-  if (!calendarId) {
-    return { error: "Select calendar." };
-  }
-  const title = calendarCreateTitle?.value?.trim() || "";
-  const dateValue = calendarCreateDate?.value || "";
-  const timeValue = calendarCreateTime?.value || "";
-  if (!dateValue || !timeValue) {
-    return { error: "Pick date/time." };
-  }
-  const minutes = parseTimeInput(timeValue);
-  if (!Number.isFinite(minutes)) {
-    return { error: "Invalid time." };
-  }
-  const date = new Date(`${dateValue}T00:00:00`);
-  if (Number.isNaN(date.getTime())) {
-    return { error: "Invalid date." };
-  }
-  date.setMinutes(minutes, 0, 0);
-  const duration = normalizeDuration(calendarCreateDuration?.value);
-  const end = new Date(date.getTime() + duration * MS_PER_MINUTE);
-  return {
-    calendarId,
-    title,
-    start: date,
-    end
-  };
+  return buildCalendarCreatePayload({
+    calendarId: getActiveCalendarId(),
+    domRefs,
+    msPerMinute: MS_PER_MINUTE,
+    normalizeDuration,
+    parseTimeInput
+  });
 }
 
 function applyCreatedEvent(created) {
@@ -517,6 +510,16 @@ async function handleCalendarCreateSubmit(event) {
         ...payload,
         eventId: editExternalEventMeta.eventId
       });
+      const attendees = await submitAddGuestsPayload(getRuntime(), {
+        ...payload,
+        eventId: editExternalEventMeta.eventId,
+        syncGuestList: true
+      });
+      applyUpdatedEventAttendees({
+        ...payload,
+        eventId: editExternalEventMeta.eventId
+      }, attendees);
+      await rememberGuestEmails(payload.guestEmails);
     } else {
       const created = await submitCreatePayload(payload);
       applyCreatedEvent(created);
@@ -533,7 +536,7 @@ async function handleCalendarCreateSubmit(event) {
       ? "Update failed."
       : "Create failed.";
     console.warn(defaultMessage, error);
-    showNotificationBanner(defaultMessage, {
+    showNotificationBanner(error?.userMessage || defaultMessage, {
       autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
     });
   }
@@ -594,6 +597,7 @@ export function initCalendarCreateModal(options = {}) {
     decreaseBtn: domRefs.calendarCreateDurationDecreaseBtn,
     onChange: updateDraftFromInputs
   });
+  const cleanupGuestPicker = setupCalendarGuestPicker(domRefs);
   calendarCreateCloseButtons.forEach((btn) => {
     btn.addEventListener("click", closeCalendarCreateModal);
   });
@@ -605,6 +609,7 @@ export function initCalendarCreateModal(options = {}) {
     calendarCreateDate?.removeEventListener("change", updateDraftFromInputs);
     calendarCreateTime?.removeEventListener("change", updateDraftFromInputs);
     cleanupDurationControls();
+    cleanupGuestPicker();
     calendarCreateCloseButtons.forEach((btn) => {
       btn.removeEventListener("click", closeCalendarCreateModal);
     });

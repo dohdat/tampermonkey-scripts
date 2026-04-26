@@ -261,6 +261,12 @@ describe("calendar event modal", () => {
     };
     state.tasksTimeMapsCache = [{ id: "tm-1", name: "Focus", color: "#22c55e" }];
     state.calendarExternalEvents = [];
+    global.chrome = {
+      runtime: {
+        lastError: null,
+        sendMessage: (_message, callback) => callback({ ok: true })
+      }
+    };
   });
 
   it("formats a same-day window with date and time", () => {

@@ -599,6 +599,6 @@ export const domRefs = {
   calendarCreateDurationDecreaseBtn: document.querySelector
     ? document.querySelector("[data-test-skedpal='calendar-create-duration-decrease']")
     : null,
-  calendarCreateCalendarSelect: document.getElementById("calendar-create-calendar"),
+  calendarCreateHeading: document.getElementById("calendar-create-title-heading"), calendarCreateSubtitle: document.getElementById("calendar-create-subtitle"), calendarCreateSubmit: document.getElementById("calendar-create-submit"), calendarCreateCalendarSelect: document.getElementById("calendar-create-calendar"), calendarCreateGuestsField: document.getElementById("calendar-create-guests-field"), calendarCreateGuests: document.getElementById("calendar-create-guests"), calendarCreateGuestsEntry: document.getElementById("calendar-create-guests-entry"), calendarCreateGuestsMenu: document.getElementById("calendar-create-guests-menu"), calendarCreateGuestsChips: document.getElementById("calendar-create-guests-chip-list"),
   calendarCreateCloseButtons: [...document.querySelectorAll("[data-calendar-create-close]")]
 };

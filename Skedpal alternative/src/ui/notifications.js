@@ -184,11 +184,29 @@ function getNotificationIssueCount() {
   return getMissedTaskEntries().length +
     getOverdueReminderCount() +
     getAtRiskStreakCount() +
+    (Number(state.needsSchedulingNoticeCount) || 0) +
     (state.rescheduleFallbackNoticeActive ? Number(state.rescheduleFallbackNoticeCount) || 0 : 0);
+}
+
+function buildNeedsSchedulingNotificationItem() {
+  const count = Number(state.needsSchedulingNoticeCount) || 0;
+  if (count <= 0) {return null;}
+  return {
+    id: "needs-scheduling",
+    title: "Needs scheduling",
+    message: `${count} ${count === 1 ? "task needs" : "tasks need"} scheduling.`,
+    count,
+    variant: "warning",
+    createdAt: new Date().toISOString()
+  };
 }
 
 function getNotificationCenterItems() {
   const items = getOverdueReminderEntries().filter((entry) => entry.id === "reminder-summary");
+  const needsSchedulingItem = buildNeedsSchedulingNotificationItem();
+  if (needsSchedulingItem) {
+    items.unshift(needsSchedulingItem);
+  }
   const fallbackItem = buildRescheduleFallbackNotificationItem();
   if (fallbackItem) {
     items.unshift(fallbackItem);

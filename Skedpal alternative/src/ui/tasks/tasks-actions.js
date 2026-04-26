@@ -24,6 +24,8 @@ import {
 } from "../utils.js";
 import { parseMinutesInputValue } from "../duration-utils.js";
 import { buildScheduleSummaryMarkup, getScheduleSummaryCounts } from "./schedule-summary.js";
+import { setupScheduleSummaryInteractions } from "./schedule-summary-interactions.js";
+import { maybeNotifyNeedsSchedulingTasks } from "./schedule-summary-notification.js";
 import {
   formatLocalDateInputValue,
   parseTitleDates,
@@ -523,8 +525,16 @@ export async function handleTaskSubmit(event, options = {}) {
 
 export async function updateScheduleSummary(tasks = state.tasksCache, options = {}) {
   const scheduleSummaryEl = options.scheduleSummary || scheduleSummary;
-  if (!scheduleSummaryEl) {return;}
-  scheduleSummaryEl.innerHTML = buildScheduleSummaryMarkup(getScheduleSummaryCounts(tasks));
+  const counts = getScheduleSummaryCounts(tasks, {
+    now: options.now,
+    schedulingHorizonDays: options.schedulingHorizonDays ?? state.settingsCache?.schedulingHorizonDays
+  });
+  if (!scheduleSummaryEl) {return counts;}
+  scheduleSummaryEl.innerHTML = buildScheduleSummaryMarkup(counts);
+  setupScheduleSummaryInteractions(scheduleSummaryEl, {
+    navigateToZoomFilterFn: options.navigateToZoomFilterFn
+  });
+  return counts;
 }
 
 function requestReschedule() {
@@ -542,12 +552,14 @@ export async function handleReschedule(options = {}) {
     requestRescheduleFn: requestReschedule,
     buildRescheduleStatusMessageFn: buildRescheduleStatusMessage,
     maybeShowRescheduleFallbackNotificationFn: maybeShowRescheduleFallbackNotification,
+    maybeNotifyNeedsSchedulingTasksFn: maybeNotifyNeedsSchedulingTasks,
     loadTasksFn: loadTasks,
     updateScheduleSummaryFn: updateScheduleSummary,
     pendingSettingsSave: state.pendingSettingsSave,
     warnFn: console.warn
   });
   deps.setRescheduleButtonsLoadingFn(deps.rescheduleButtons, true);
+  let didReschedule = false;
   if (deps.scheduleStatus) {
     deps.scheduleStatus.textContent = "Scheduling...";
   }
@@ -565,6 +577,7 @@ export async function handleReschedule(options = {}) {
       deps.scheduleStatus.textContent = deps.buildRescheduleStatusMessageFn(response);
     }
     deps.maybeShowRescheduleFallbackNotificationFn(response);
+    didReschedule = true;
   } catch (error) {
     if (deps.scheduleStatus) {
       deps.scheduleStatus.textContent = `Error: ${error.message}`;
@@ -572,7 +585,10 @@ export async function handleReschedule(options = {}) {
   } finally {
     deps.setRescheduleButtonsLoadingFn(deps.rescheduleButtons, false);
     const tasks = await deps.loadTasksFn();
-    await deps.updateScheduleSummaryFn(tasks);
+    const counts = await deps.updateScheduleSummaryFn(tasks);
+    if (didReschedule) {
+      deps.maybeNotifyNeedsSchedulingTasksFn(counts?.unscheduledTasks || []);
+    }
   }
 }
 

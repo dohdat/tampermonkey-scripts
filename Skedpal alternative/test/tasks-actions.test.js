@@ -64,6 +64,10 @@ class FakeElement {
   setAttribute(name, value) {
     this.attributes[name] = value;
   }
+
+  getAttribute(name) {
+    return this.attributes[name];
+  }
 }
 
 const elementIds = [
@@ -227,6 +231,11 @@ domRefs.taskToggle = new FakeElement("button");
 domRefs.taskFormWrap = new FakeElement("div");
 
 const actions = await import("../src/ui/tasks/tasks-actions.js");
+const {
+  cleanupScheduleSummaryInteractions,
+  focusScheduleSummaryTask,
+  setupScheduleSummaryInteractions
+} = await import("../src/ui/tasks/schedule-summary-interactions.js");
 const {
   applyTaskTemplateToSubsection,
   cleanupTasksUpdatedListener,
@@ -719,6 +728,8 @@ describe("tasks actions", () => {
     state.taskTemplatesCache = [];
     state.taskFormMode = null;
     state.pendingSettingsSave = null;
+    state.needsSchedulingNoticeSignature = "";
+    state.needsSchedulingNoticeCount = 0;
     repeatStore.lastRepeatSelection = { type: "none" };
   });
 
@@ -1192,15 +1203,124 @@ describe("tasks actions", () => {
   it("updates schedule summary counts", async () => {
     await updateScheduleSummary([
       { id: "scheduled-1", scheduleStatus: "scheduled" },
-      { id: "unscheduled-1", scheduleStatus: "unscheduled" },
+      { id: "unscheduled-1", title: "Call dentist", scheduleStatus: "unscheduled" },
+      { id: "unscheduled-2", title: "<script>alert(1)</script>", scheduleStatus: "unscheduled" },
       { id: "ignored-1", scheduleStatus: "ignored" }
     ], { scheduleSummary });
 
     assert.ok(scheduleSummary.innerHTML.includes('data-test-skedpal="schedule-summary-scheduled-value">1'));
-    assert.ok(scheduleSummary.innerHTML.includes('data-test-skedpal="schedule-summary-unscheduled-value">1'));
+    assert.ok(scheduleSummary.innerHTML.includes('data-test-skedpal="schedule-summary-unscheduled-value">2'));
     assert.ok(scheduleSummary.innerHTML.includes('data-test-skedpal="schedule-summary-ignored-value">1'));
-    assert.ok(scheduleSummary.innerHTML.includes("Could not fit in available time."));
+    assert.ok(scheduleSummary.innerHTML.includes("Eligible now, but no valid slot was found."));
+    assert.ok(scheduleSummary.innerHTML.includes("Needs scheduling tasks"));
+    assert.ok(scheduleSummary.innerHTML.includes('data-schedule-summary-unscheduled-toggle="true"'));
+    assert.ok(scheduleSummary.innerHTML.includes('aria-expanded="false"'));
+    assert.ok(scheduleSummary.innerHTML.includes('id="schedule-summary-unscheduled-list"'));
+    assert.ok(scheduleSummary.innerHTML.includes('class="hidden mt-3'));
+    assert.ok(scheduleSummary.innerHTML.includes('data-schedule-summary-unscheduled-task="unscheduled-1"'));
+    assert.ok(scheduleSummary.innerHTML.includes("Call dentist"));
+    assert.ok(scheduleSummary.innerHTML.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
     assert.ok(scheduleSummary.innerHTML.includes("Waiting beyond the planning window."));
+  });
+
+  it("does not notify for needs scheduling tasks during summary refresh", async () => {
+    const notices = [];
+    const tasks = [
+      { id: "scheduled-1", scheduleStatus: "scheduled" },
+      { id: "unscheduled-1", title: "Call dentist", scheduleStatus: "unscheduled" },
+      { id: "unscheduled-2", title: "Renew license", scheduleStatus: "unscheduled" }
+    ];
+
+    const counts = await updateScheduleSummary(tasks, {
+      scheduleSummary,
+      showNotificationBannerFn: (message) => notices.push(message)
+    });
+
+    assert.strictEqual(counts.unscheduled, 2);
+    assert.deepStrictEqual(notices, []);
+    assert.strictEqual(state.needsSchedulingNoticeSignature, "");
+    assert.strictEqual(state.needsSchedulingNoticeCount, 0);
+  });
+
+  it("opens needs scheduling details and focuses tasks from the schedule summary", () => {
+    const root = new FakeElement("div");
+    const list = new FakeElement("div");
+    const toggle = new FakeElement("button");
+    const taskButton = new FakeElement("button");
+    const navigations = [];
+    let prevented = 0;
+
+    list.classList.add("hidden");
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.closest = (selector) => (selector === "[data-schedule-summary-unscheduled-toggle]" ? toggle : null);
+    taskButton.dataset.scheduleSummaryUnscheduledTask = "task-1";
+    taskButton.closest = (selector) => (
+      selector === "[data-schedule-summary-unscheduled-task]" ? taskButton : null
+    );
+    root.querySelector = (selector) => (
+      selector === '[data-test-skedpal="schedule-summary-unscheduled-list"]' ? list : null
+    );
+    state.tasksCache = [{ id: "task-1", section: "section-a", subsection: "sub-a" }];
+
+    setupScheduleSummaryInteractions(root, {
+      navigateToZoomFilterFn: (filter) => navigations.push(filter)
+    });
+
+    root._handlers.click({
+      target: toggle,
+      currentTarget: root,
+      preventDefault: () => {
+        prevented += 1;
+      }
+    });
+
+    assert.strictEqual(toggle.getAttribute("aria-expanded"), "true");
+    assert.strictEqual(list.classList.contains("hidden"), false);
+
+    root._handlers.click({
+      target: toggle,
+      currentTarget: root,
+      preventDefault: () => {
+        prevented += 1;
+      }
+    });
+
+    assert.strictEqual(toggle.getAttribute("aria-expanded"), "false");
+    assert.strictEqual(list.classList.contains("hidden"), true);
+
+    root._handlers.click({
+      target: taskButton,
+      currentTarget: root,
+      preventDefault: () => {
+        prevented += 1;
+      }
+    });
+
+    assert.strictEqual(prevented, 3);
+    assert.deepStrictEqual(navigations, [{
+      type: "task",
+      taskId: "task-1",
+      sectionId: "section-a",
+      subsectionId: "sub-a"
+    }]);
+
+    cleanupScheduleSummaryInteractions();
+    assert.strictEqual(root._handlers.click, undefined);
+  });
+
+  it("ignores unavailable schedule summary interaction targets", () => {
+    const navigations = [];
+
+    setupScheduleSummaryInteractions(null);
+    state.tasksCache = [];
+
+    assert.strictEqual(focusScheduleSummaryTask("", {
+      navigateToZoomFilterFn: (filter) => navigations.push(filter)
+    }), true);
+    assert.strictEqual(focusScheduleSummaryTask("missing-task", {
+      navigateToZoomFilterFn: (filter) => navigations.push(filter)
+    }), true);
+    assert.deepStrictEqual(navigations, []);
   });
 
   it("stops template-form submits before normal task persistence when validation fails", async () => {
@@ -1305,6 +1425,7 @@ describe("tasks actions", () => {
   it("handles successful reschedules and refreshes tasks afterward", async () => {
     const loadingCalls = [];
     const fallbackNotifications = [];
+    const needsSchedulingNotifications = [];
     const summaryCalls = [];
 
     await handleReschedule({
@@ -1324,9 +1445,17 @@ describe("tasks actions", () => {
       maybeShowRescheduleFallbackNotificationFn: (response) => {
         fallbackNotifications.push(response.fallbackTaskCount);
       },
+      maybeNotifyNeedsSchedulingTasksFn: (tasks) => {
+        needsSchedulingNotifications.push(tasks.map((task) => task.id));
+      },
       loadTasksFn: async () => ["task-a"],
       updateScheduleSummaryFn: async (tasks) => {
         summaryCalls.push(tasks);
+        return {
+          unscheduledTasks: [
+            { id: "needs-1", scheduleStatus: "unscheduled" }
+          ]
+        };
       }
     });
 
@@ -1336,6 +1465,7 @@ describe("tasks actions", () => {
       "Scheduled 3 (4 blocks), unscheduled 1, ignored 0. Fallback TimeMap windows used for 1 task."
     );
     assert.deepStrictEqual(fallbackNotifications, [1]);
+    assert.deepStrictEqual(needsSchedulingNotifications, [["needs-1"]]);
     assert.deepStrictEqual(summaryCalls, [["task-a"]]);
   });
 

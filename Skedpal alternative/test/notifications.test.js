@@ -202,6 +202,8 @@ describe("notifications", () => {
     state.rescheduleFallbackNoticeTaskIds = [];
     state.rescheduleFallbackNoticeSignature = "";
     state.rescheduleFallbackNoticeDismissedSignature = "";
+    state.needsSchedulingNoticeSignature = "";
+    state.needsSchedulingNoticeCount = 0;
     state.notificationCenterOpen = false;
     state.notificationCenterTab = "notifications";
     state.notificationActivityItems = [];
@@ -407,6 +409,27 @@ describe("notifications", () => {
     assert.strictEqual(message[0].textContent, "Fallback TimeMap windows were used for 1 task.");
     assert.strictEqual(focusButton[0].textContent, "Parent A");
     assert.strictEqual(focusButton[0].dataset.taskId, "parent-a");
+  });
+
+  it("counts needs-scheduling notices in the red badge and notification center", () => {
+    const badge = elements.get("notification-toggle-badge");
+    const content = elements.get("notification-center-content");
+
+    state.needsSchedulingNoticeSignature = "task-a|task-b";
+    state.needsSchedulingNoticeCount = 2;
+
+    syncNotificationToggleState();
+    assert.strictEqual(badge.classList.contains("hidden"), false);
+    assert.strictEqual(badge.classList.contains("bg-[color:var(--color-red-600)]"), true);
+    assert.strictEqual(badge.textContent, "2");
+
+    openNotificationCenter({ tab: "notifications" });
+    const title = findByTestId(content, "notification-center-item-title-0");
+    const itemBadge = findByTestId(content, "notification-center-item-badge-0");
+    const message = findByTestId(content, "notification-center-item-message-0");
+    assert.strictEqual(title[0].textContent, "Needs scheduling");
+    assert.strictEqual(itemBadge[0].textContent, "2");
+    assert.strictEqual(message[0].textContent, "2 tasks need scheduling.");
   });
 
   it("reopens the latest stored notification", () => {

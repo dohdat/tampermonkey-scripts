@@ -4,7 +4,6 @@ import {
   caretRightIconSvg,
   editIconSvg,
   favoriteIconSvg,
-  plusIconSvg,
   sortIconSvg,
   sparklesIconSvg,
   zoomInIconSvg,
@@ -12,7 +11,6 @@ import {
   removeIconSvg,
   domRefs
 } from "../constants.js";
-import { buildIconButton } from "../icon-button.js";
 import { renderTaskCards } from "./task-cards-render.js";
 import { sortTasksByOrder, normalizeTimeMap, getSubsectionDescendantIds, renderInBatches } from "../utils.js";
 import { state } from "../state/page-state.js";
@@ -20,6 +18,8 @@ import { destroyTaskSortables, setupTaskSortables } from "./tasks-sortable.js";
 import { destroySectionSortables, setupSectionSortables } from "../sections-sortable.js";
 import { themeColors } from "../theme.js";
 import { destroyTaskVirtualizers, initializeTaskVirtualizers } from "./task-virtualization.js";
+import { buildAddTaskRow } from "./task-add-row.js";
+import { buildSectionSubsectionInput } from "./task-section-input.js";
 import { buildChildSubsectionInput, buildSubsectionZone } from "./task-subsection-zone.js";
 import { buildZoomTaskZone } from "./tasks-zoom-zone.js";
 import { syncRenderedTasksViewSignature } from "./task-view-signature.js";
@@ -181,34 +181,6 @@ function buildSectionHeader(section, options, getSectionName) {
   return header;
 }
 
-function buildSectionSubsectionInput(sectionId) {
-  const subsectionInputWrap = document.createElement("div");
-  subsectionInputWrap.className = "flex flex-col gap-2 md:flex-row md:items-center";
-  subsectionInputWrap.style.display = "none";
-  subsectionInputWrap.dataset.subsectionForm = sectionId;
-  const input = document.createElement("input");
-  input.dataset.subsectionInput = sectionId;
-  input.placeholder = "Add subsection";
-  input.className =
-    "w-full rounded-lg border-slate-800 bg-slate-950/80 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-lime-400 focus:outline-none";
-  input.setAttribute("data-test-skedpal", "section-subsection-input");
-
-  const submitBtn = buildIconButton({
-    label: "Add subsection",
-    iconSvg: plusIconSvg,
-    className: "title-icon-btn shrink-0",
-    dataset: { addSubsection: sectionId },
-    testId: "section-subsection-submit",
-    iconTestId: "section-subsection-submit-icon",
-    labelTestId: "section-subsection-submit-label"
-  });
-  submitBtn.style.borderColor = themeColors.lime400;
-  submitBtn.style.color = themeColors.lime400;
-
-  subsectionInputWrap.appendChild(input);
-  subsectionInputWrap.appendChild(submitBtn);
-  return subsectionInputWrap;
-}
 function buildSubsections(section, sectionSubsectionIds, getSubsectionName) {
   const isNoSection = !section.id;
   const subsectionMap = state.settingsCache.subsections || {};
@@ -360,9 +332,7 @@ function renderSubsection(sub, section, sectionTasks, context, options) {
   subBody.style.display = subCollapsed ? "none" : "";
   subBody.appendChild(buildChildSubsectionInput(sub, section.id, isNoSection));
   const children = buildChildren(sub.id);
-  const showAddTaskRow =
-    children.length === 0 ||
-    (state.zoomFilter?.type === "subsection" && state.zoomFilter.subsectionId === sub.id);
+  const showAddTaskRow = children.length === 0;
   const subsectionTaskZone = buildSubsectionZone(
     sub,
     section.id,
@@ -372,6 +342,7 @@ function renderSubsection(sub, section, sectionTasks, context, options) {
     suppressPlaceholders,
     renderToken,
     {
+      allowEmptyDropZone: children.length === 0,
       enableVirtualization,
       isCollapsed,
       shouldCancel: buildShouldCancel(renderToken),
@@ -422,6 +393,7 @@ function renderSectionCard(section, context, options) {
   }
   const sectionBody = document.createElement("div");
   sectionBody.dataset.sectionBody = section.id;
+  sectionBody.setAttribute("data-test-skedpal", "section-body");
   sectionBody.style.display = isCollapsed ? "none" : "";
   if (!isNoSection) {
     sectionBody.appendChild(buildSectionSubsectionInput(section.id));
@@ -432,7 +404,10 @@ function renderSectionCard(section, context, options) {
     getSubsectionName
   );
   const filteredSubs = filterSubsectionsForZoom(subsections, taskSubsections, section.id);
-  appendUngroupedTasks(sectionBody, ungroupedTasks, isNoSection, context, renderToken);
+  appendUngroupedTasks(sectionBody, ungroupedTasks, isNoSection, context, renderToken, {
+    sectionId,
+    hasSubsections: filteredSubs.length > 0
+  });
   appendSubsections(sectionBody, filteredSubs, section, sectionTasks, context, {
     isNoSection,
     suppressPlaceholders,
@@ -458,7 +433,7 @@ function buildSectionCardContainer(section, isSubsectionZoom) {
   return card;
 }
 
-function appendUngroupedTasks(sectionBody, ungroupedTasks, isNoSection, context, renderToken) {
+function appendUngroupedTasks(sectionBody, ungroupedTasks, isNoSection, context, renderToken, options = {}) {
   const orderedUngroupedTasks = sortTasksByOrder(ungroupedTasks);
   if (isNoSection) {
     const ungroupedZone = buildUngroupedZone(context, {
@@ -475,6 +450,9 @@ function appendUngroupedTasks(sectionBody, ungroupedTasks, isNoSection, context,
       batchSize: 30,
       shouldCancel: buildShouldCancel(renderToken)
     });
+  }
+  if (!options.hasSubsections) {
+    sectionBody.appendChild(buildAddTaskRow({ sectionId: options.sectionId || "" }));
   }
 }
 

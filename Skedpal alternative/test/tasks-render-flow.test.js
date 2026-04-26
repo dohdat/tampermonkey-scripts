@@ -139,6 +139,16 @@ function registerElement(id, element) {
   return element;
 }
 
+function findByTestAttr(root, testId) {
+  return root.querySelectorAll(`[data-test-skedpal='${testId}']`)[0] || null;
+}
+
+function getDirectChildrenByTestAttr(root, testId) {
+  return (root?.children || []).filter(
+    (child) => child.attributes?.["data-test-skedpal"] === testId
+  );
+}
+
 function installDomStubs() {
   documentStub = {
     body: new FakeElement("body"),
@@ -254,6 +264,66 @@ describe("tasks render flow", () => {
     assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='section-title-row']").length, 1);
     assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='subsection-card']").length, 1);
     assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='task-add-row']").length, 1);
+  });
+
+  it("omits the section quick add row when the section has subsections", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "section-1", name: "Work" }],
+      subsections: {
+        "section-1": [{ id: "sub-1", name: "Planning", parentId: "" }]
+      }
+    };
+
+    renderTasks([], []);
+
+    const sectionBody = findByTestAttr(taskList, "section-body");
+
+    assert.ok(sectionBody);
+    assert.strictEqual(getDirectChildrenByTestAttr(sectionBody, "task-add-row").length, 0);
+    assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='task-add-row']").length, 1);
+  });
+
+  it("keeps the section quick add row when the section has no subsections", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "section-1", name: "Work" }],
+      subsections: {}
+    };
+
+    renderTasks([], []);
+
+    const sectionBody = findByTestAttr(taskList, "section-body");
+    const sectionAddRows = getDirectChildrenByTestAttr(sectionBody, "task-add-row");
+
+    assert.strictEqual(sectionAddRows.length, 1);
+    assert.strictEqual(sectionAddRows[0].dataset.sectionId, "section-1");
+    assert.strictEqual(sectionAddRows[0].dataset.subsectionId, "");
+  });
+
+  it("omits a subsection quick add row when the subsection has child subsections", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "section-1", name: "Work" }],
+      subsections: {
+        "section-1": [
+          { id: "sub-parent", name: "Parent", parentId: "" },
+          { id: "sub-child", name: "Child", parentId: "sub-parent" }
+        ]
+      }
+    };
+
+    renderTasks([], []);
+
+    const addRows = taskList.querySelectorAll("[data-test-skedpal='task-add-row']");
+
+    assert.strictEqual(addRows.length, 1);
+    assert.strictEqual(addRows[0].dataset.sectionId, "section-1");
+    assert.strictEqual(addRows[0].dataset.subsectionId, "sub-child");
+    assert.strictEqual(
+      taskList.querySelectorAll("[data-test-skedpal='subsection-task-zone-wrap']").length,
+      1
+    );
   });
 
   it("renders the task zoom zone when a task filter is active", () => {

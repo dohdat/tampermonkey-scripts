@@ -25,6 +25,7 @@ import {
 import {
   applyPlacementsToSlots,
   buildWindows,
+  buildTaskTimeMapOverrideWindows,
   getAvailableSlotsForTask,
   removeBlockFromSlots,
   subtractBusy
@@ -517,7 +518,10 @@ export function scheduleTasks({
     filteredOccurrenceIds,
     filteredTaskIds
   } = filterPinnedInputs(tasks, pinnedPlacements, pinnedOccurrenceIds, pinnedTaskIds);
-  const windows = buildWindows(timeMaps, now, horizonEnd);
+  const windows = [
+    ...buildWindows(timeMaps, now, horizonEnd),
+    ...buildTaskTimeMapOverrideWindows(tasks, now, horizonEnd)
+  ].sort((a, b) => a.start - b.start);
   const freeSlots = subtractBusy(windows, busy);
   const pinnedState = buildPinnedSchedulingState({
     pinnedPlacements: filteredPlacements,

@@ -206,6 +206,82 @@ describe("scheduler", () => {
     assert.strictEqual(result.scheduled[0].end.getHours(), 10);
   });
 
+  it("schedules task TimeMap overrides outside the global TimeMap range", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 0);
+    const timeMaps = [
+      { id: "evenings", rules: [{ day: now.getDay(), startTime: "17:00", endTime: "23:00" }] }
+    ];
+    const tasks = [
+      {
+        id: "weekend-override",
+        title: "Weekend override",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["evenings"],
+        timeMapOverrides: {
+          evenings: { rules: [{ day: now.getDay(), startTime: "12:00", endTime: "21:00" }] }
+        },
+        deadline: shiftDate(now, 0, 23, 59)
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    assert.strictEqual(result.scheduled.length, 1);
+    assert.strictEqual(result.scheduled[0].taskId, "weekend-override");
+    assert.strictEqual(result.scheduled[0].start.getHours(), 12);
+    assert.strictEqual(result.scheduled[0].end.getHours(), 13);
+  });
+
+  it("does not expose task TimeMap override windows to other tasks", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 0);
+    const timeMaps = [
+      { id: "evenings", rules: [{ day: now.getDay(), startTime: "17:00", endTime: "23:00" }] }
+    ];
+    const tasks = [
+      {
+        id: "regular",
+        title: "Regular evening",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["evenings"],
+        deadline: shiftDate(now, 0, 23, 59)
+      },
+      {
+        id: "weekend-override",
+        title: "Weekend override",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["evenings"],
+        timeMapOverrides: {
+          evenings: { rules: [{ day: now.getDay(), startTime: "12:00", endTime: "21:00" }] }
+        },
+        deadline: shiftDate(now, 0, 23, 59)
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    const regular = result.scheduled.find((placement) => placement.taskId === "regular");
+    const override = result.scheduled.find((placement) => placement.taskId === "weekend-override");
+    assert.ok(regular);
+    assert.ok(override);
+    assert.strictEqual(regular.start.getHours(), 17);
+    assert.strictEqual(override.start.getHours(), 12);
+  });
+
   it("keeps pinned placements and avoids rescheduling them", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [

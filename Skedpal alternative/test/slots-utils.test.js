@@ -10,6 +10,7 @@ import {
 
 import {
   applyPlacementsToSlots,
+  buildTaskTimeMapOverrideWindows,
   buildWindows,
   getAvailableSlotsForTask,
   getBlockingBusyForTask,
@@ -129,6 +130,29 @@ describe("slots utils", () => {
     assert.strictEqual(windows[0].end.getMinutes(), 0);
   });
 
+  it("builds task-owned TimeMap override windows", () => {
+    const now = new Date(2026, 0, 4, 8, 0, 0, 0);
+    const horizonEnd = new Date(2026, 0, 4, 23, 0, 0, 0);
+    const windows = buildTaskTimeMapOverrideWindows(
+      [
+        {
+          id: "task-1",
+          timeMapOverrides: {
+            "tm-1": { rules: [{ day: 0, startTime: "12:00", endTime: "21:00" }] }
+          }
+        }
+      ],
+      now,
+      horizonEnd
+    );
+
+    assert.strictEqual(windows.length, 1);
+    assert.strictEqual(windows[0].taskOverrideOwnerId, "task-1");
+    assert.strictEqual(windows[0].timeMapId, "tm-1");
+    assert.strictEqual(windows[0].start.getHours(), 12);
+    assert.strictEqual(windows[0].end.getHours(), 21);
+  });
+
   it("preserves fallback rule modes when building windows", () => {
     const now = new Date(2026, 0, 5, 8, 0, 0, 0);
     const horizonEnd = new Date(2026, 0, 5, 23, 0, 0, 0);
@@ -231,6 +255,41 @@ describe("slots utils", () => {
       free.map((entry) => [entry.timeMapId, entry.start.getHours(), entry.end.getHours()]),
       [["tm-2", 6, 12], ["tm-1", 9, 11]]
     );
+  });
+
+  it("uses owned TimeMap override windows instead of intersecting global slots", () => {
+    const slots = [
+      slot("2026-01-04T17:00:00.000", "2026-01-04T23:00:00.000", { timeMapId: "tm-1" }),
+      slot("2026-01-04T12:00:00.000", "2026-01-04T21:00:00.000", {
+        timeMapId: "tm-1",
+        taskOverrideOwnerId: "task-1"
+      })
+    ];
+    const free = getAvailableSlotsForTask(slots, [], {
+      id: "task-1",
+      timeMapOverrides: {
+        "tm-1": { rules: [{ day: 0, startTime: "12:00", endTime: "21:00" }] }
+      }
+    });
+
+    assert.strictEqual(free.length, 1);
+    assert.strictEqual(free[0].start.getHours(), 12);
+    assert.strictEqual(free[0].end.getHours(), 21);
+  });
+
+  it("hides task-owned TimeMap override windows from other tasks", () => {
+    const slots = [
+      slot("2026-01-04T17:00:00.000", "2026-01-04T23:00:00.000", { timeMapId: "tm-1" }),
+      slot("2026-01-04T12:00:00.000", "2026-01-04T21:00:00.000", {
+        timeMapId: "tm-1",
+        taskOverrideOwnerId: "task-1"
+      })
+    ];
+    const free = getAvailableSlotsForTask(slots, [], { id: "task-2" });
+
+    assert.strictEqual(free.length, 1);
+    assert.strictEqual(free[0].start.getHours(), 17);
+    assert.strictEqual(free[0].end.getHours(), 23);
   });
 
   it("normalizes and applies direct TimeMap override slots", () => {

@@ -2601,7 +2601,7 @@ describe("scheduler", () => {
     assert.ok(result.deferred.includes("child-2"));
   });
 
-  it("keeps repeating sequential-single chains in subtask order even when later children are due sooner", () => {
+  it("schedules an unfinished sequential-single child before the next repeat cycle", () => {
     const now = new Date(2026, 3, 7, 8, 0, 0, 0);
     const timeMaps = [
       {
@@ -2668,12 +2668,12 @@ describe("scheduler", () => {
     });
 
     assert.strictEqual(result.scheduled.length, 1);
-    assert.strictEqual(result.scheduled[0].taskId, "wash");
-    assert.ok(result.deferred.includes("fold"));
-    assert.strictEqual(result.unscheduled.includes("wash"), false);
+    assert.strictEqual(result.scheduled[0].taskId, "fold");
+    assert.ok(result.deferred.includes("wash"));
+    assert.strictEqual(result.unscheduled.includes("fold"), false);
   });
 
-  it("keeps repeating sequential chains in subtask order even when later children are due sooner", () => {
+  it("schedules unfinished sequential children before the next repeat cycle", () => {
     const now = new Date(2026, 3, 7, 8, 0, 0, 0);
     const timeMaps = [
       {
@@ -2741,12 +2741,92 @@ describe("scheduler", () => {
 
     assert.strictEqual(result.scheduled.length, 2);
     const placements = [...result.scheduled].sort((a, b) => a.start - b.start);
-    assert.strictEqual(placements[0].taskId, "wash");
-    assert.strictEqual(placements[1].taskId, "fold");
+    assert.strictEqual(placements[0].taskId, "fold");
+    assert.strictEqual(placements[1].taskId, "wash");
     assert.strictEqual(placements[0].start.getMonth(), 3);
-    assert.strictEqual(placements[0].start.getDate(), 14);
+    assert.strictEqual(placements[0].start.getDate(), 7);
     assert.strictEqual(placements[1].start.getMonth(), 3);
     assert.strictEqual(placements[1].start.getDate(), 14);
+  });
+
+  it("pulls a later sequential child forward after the previous repeat step is completed", () => {
+    const now = new Date(2026, 3, 25, 20, 45, 0, 0);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: [
+          { day: 6, startTime: "20:45", endTime: "23:00" },
+          { day: 6, startTime: "09:00", endTime: "12:00" }
+        ]
+      }
+    ];
+    const tasks = [
+      {
+        id: "parent",
+        title: "Washing clothes tasks",
+        subtaskScheduleMode: "sequential",
+        repeatAnchor: new Date(2026, 3, 7, 8, 0, 0, 0),
+        completedOccurrences: [],
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        }
+      },
+      {
+        id: "wash",
+        title: "Wash & dry clothes",
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: ["tm-1"],
+        subtaskParentId: "parent",
+        order: 1,
+        repeatAnchor: new Date(2026, 3, 7, 8, 0, 0, 0),
+        completedOccurrences: [new Date(2026, 3, 25, 23, 59, 59, 999).toISOString()],
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        }
+      },
+      {
+        id: "fold",
+        title: "Fold clothes",
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: ["tm-1"],
+        subtaskParentId: "parent",
+        order: 2,
+        repeatAnchor: new Date(2026, 3, 7, 8, 0, 0, 0),
+        completedOccurrences: [new Date(2026, 3, 20, 23, 59, 59, 999).toISOString()],
+        repeat: {
+          type: "custom",
+          unit: "day",
+          interval: 7,
+          dayMode: "completion"
+        }
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 14,
+      now
+    });
+
+    const fold = result.scheduled.find((placement) => placement.taskId === "fold");
+    const wash = result.scheduled.find((placement) => placement.taskId === "wash");
+    assert.ok(fold);
+    assert.ok(wash);
+    assert.strictEqual(fold.start.getMonth(), 3);
+    assert.strictEqual(fold.start.getDate(), 25);
+    assert.strictEqual(wash.start.getMonth(), 4);
+    assert.strictEqual(wash.start.getDate(), 2);
+    assert.ok(fold.start < wash.start);
   });
 
   it("schedules the first child in the next parent cycle after all sequential-single children are completed", () => {

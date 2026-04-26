@@ -1,0 +1,94 @@
+import { INDEX_NOT_FOUND } from "../../constants.js";
+import { compareSequentialIndex } from "./sequential-utils.js";
+
+function compareNumeric(aValue, bValue) {
+  if (aValue < bValue) {return INDEX_NOT_FOUND;}
+  if (aValue > bValue) {return 1;}
+  return 0;
+}
+
+function parseOrderValue(value) {
+  if (value === null || value === undefined) {return Number.NaN;}
+  if (typeof value === "string" && value.trim() === "") {return Number.NaN;}
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : Number.NaN;
+}
+
+function resolveOrderValue(value) {
+  const numeric = parseOrderValue(value);
+  return Number.isFinite(numeric) ? numeric : Number.MAX_SAFE_INTEGER;
+}
+
+export function compareCandidateOrder(a, b) {
+  const comparisons = [
+    () => compareNumeric(Number(Boolean(b.isOverdue)), Number(Boolean(a.isOverdue))),
+    () => compareNumeric(
+      Number(!(a.hasExplicitDeadline || a.isRepeating)),
+      Number(!(b.hasExplicitDeadline || b.isRepeating))
+    ),
+    () => compareNumeric(b.priority, a.priority),
+    () => compareNumeric(a.deadline, b.deadline),
+    () => compareNumeric(a.startFrom, b.startFrom),
+    () => (a.section || "").localeCompare(b.section || ""),
+    () => (a.subsection || "").localeCompare(b.subsection || ""),
+    () => compareNumeric(resolveOrderValue(a.order), resolveOrderValue(b.order)),
+    () => (a.title || "").localeCompare(b.title || "")
+  ];
+  for (const compare of comparisons) {
+    const result = compare();
+    if (result !== 0) {return result;}
+  }
+  return 0;
+}
+
+function compareSequentialGroupEntries(a, b) {
+  const aCycle = a.candidate?.occurrenceCycleStart;
+  const bCycle = b.candidate?.occurrenceCycleStart;
+  if (aCycle instanceof Date && bCycle instanceof Date) {
+    const cycleComparison = compareNumeric(aCycle.getTime(), bCycle.getTime());
+    if (cycleComparison !== 0) {
+      return cycleComparison;
+    }
+  }
+  const indexComparison = compareSequentialIndex(a.flatIndex, b.flatIndex);
+  if (indexComparison !== 0) {
+    return indexComparison;
+  }
+  return compareCandidateOrder(a.candidate, b.candidate);
+}
+
+function applySequentialCandidateOrdering(sortedCandidates, sequentialInfoById) {
+  const groups = new Map();
+  sortedCandidates.forEach((candidate) => {
+    const info = sequentialInfoById.get(candidate.id);
+    if (!info?.groupId || !Number.isFinite(info.flatIndex)) {return;}
+    if (!groups.has(info.groupId)) {
+      groups.set(info.groupId, []);
+    }
+    groups.get(info.groupId).push({ candidate, flatIndex: info.flatIndex });
+  });
+  groups.forEach((group, groupId) => {
+    group.sort(compareSequentialGroupEntries);
+    groups.set(groupId, {
+      queue: group.map((entry) => entry.candidate),
+      cursor: 0
+    });
+  });
+  const ordered = [...sortedCandidates];
+  ordered.forEach((candidate, index) => {
+    const info = sequentialInfoById.get(candidate.id);
+    if (!info?.groupId || !Number.isFinite(info.flatIndex)) {return;}
+    const group = groups.get(info.groupId);
+    if (!group) {return;}
+    const replacement = group.queue[group.cursor];
+    if (!replacement) {return;}
+    ordered[index] = replacement;
+    group.cursor += 1;
+  });
+  return ordered;
+}
+
+export function sortCandidates(candidates, sequentialInfoById) {
+  const baseOrder = [...candidates].sort(compareCandidateOrder);
+  return applySequentialCandidateOrdering(baseOrder, sequentialInfoById);
+}

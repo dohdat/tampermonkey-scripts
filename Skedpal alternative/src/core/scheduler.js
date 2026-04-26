@@ -12,9 +12,16 @@ import {
 import { normalizeTask } from "./scheduler/task-utils.js";
 import {
   buildSequentialInfoMap,
-  buildTaskMap,
-  compareSequentialIndex
+  buildTaskMap
 } from "./scheduler/sequential-utils.js";
+import {
+  buildPreviousSequentialTaskMap,
+  resolveSequentialCompletionEntries
+} from "./scheduler/sequential-repeat-utils.js";
+import {
+  compareCandidateOrder,
+  sortCandidates
+} from "./scheduler/candidate-order-utils.js";
 import {
   applyPlacementsToSlots,
   buildWindows,
@@ -209,6 +216,7 @@ function isOverdueCandidate(isRepeating, occurrenceStart, occurrenceDate, now) {
 
 function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
   const pinnedTaskIds = options.pinnedTaskIds || new Set();
+  const previousSequentialTaskById = options.previousSequentialTaskById || new Map();
   const ignored = new Set();
   const immediatelyUnscheduled = new Set();
   const parentIds = new Set(
@@ -237,7 +245,14 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
       }
       const isRepeating = normalized.repeat && normalized.repeat.type !== "none";
       const hasExplicitDeadline = Boolean(task.deadline);
-      occurrenceEntries.forEach((entry, index) => {
+      const effectiveEntries = resolveSequentialCompletionEntries({
+        task,
+        occurrenceEntries,
+        previousSequentialTaskById,
+        now,
+        horizonEnd
+      });
+      effectiveEntries.forEach((entry, index) => {
         const deadline = entry.date;
         const occurrenceDate = deadline;
         if (isOccurrenceCompleted(completedOccurrences, occurrenceDate, normalized.repeat)) {
@@ -408,90 +423,6 @@ function placeTaskInSlots(task, freeSlots, now, options = {}) {
   return attemptPlaceTaskInSlots(task, freeSlots, now, options);
 }
 
-function compareNumeric(aValue, bValue) {
-  if (aValue < bValue) {return INDEX_NOT_FOUND;}
-  if (aValue > bValue) {return 1;}
-  return 0;
-}
-
-function resolveOrderValue(value) { const numeric = parseOrderValue(value); return Number.isFinite(numeric) ? numeric : Number.MAX_SAFE_INTEGER; }
-
-function compareCandidateOrder(a, b) {
-  const comparisons = [
-    () => compareNumeric(Number(Boolean(b.isOverdue)), Number(Boolean(a.isOverdue))),
-    () => compareNumeric(
-      Number(!(a.hasExplicitDeadline || a.isRepeating)),
-      Number(!(b.hasExplicitDeadline || b.isRepeating))
-    ),
-    () => compareNumeric(b.priority, a.priority),
-    () => compareNumeric(a.deadline, b.deadline),
-    () => compareNumeric(a.startFrom, b.startFrom),
-    () => (a.section || "").localeCompare(b.section || ""),
-    () => (a.subsection || "").localeCompare(b.subsection || ""),
-    () => compareNumeric(resolveOrderValue(a.order), resolveOrderValue(b.order)),
-    () => (a.title || "").localeCompare(b.title || "")
-  ];
-  for (const compare of comparisons) {
-    const result = compare();
-    if (result !== 0) {return result;}
-  }
-  return 0;
-}
-
-function sortCandidates(candidates, parentModeById, subtaskOrderById, sequentialInfoById) {
-  const baseOrder = [...candidates].sort(compareCandidateOrder);
-  return applySequentialCandidateOrdering(baseOrder, sequentialInfoById);
-}
-
-function applySequentialCandidateOrdering(sortedCandidates, sequentialInfoById) {
-  const groups = new Map();
-  sortedCandidates.forEach((candidate) => {
-    const info = sequentialInfoById.get(candidate.id);
-    if (!info?.groupId || !Number.isFinite(info.flatIndex)) {return;}
-    if (!groups.has(info.groupId)) {
-      groups.set(info.groupId, []);
-    }
-    groups.get(info.groupId).push({ candidate, flatIndex: info.flatIndex });
-  });
-  function compareGroupEntries(a, b) {
-    const indexComparison = compareSequentialIndex(a.flatIndex, b.flatIndex);
-    if (indexComparison !== 0) {
-      return indexComparison;
-    }
-    const aCycle = a.candidate?.occurrenceCycleStart;
-    const bCycle = b.candidate?.occurrenceCycleStart;
-    if (aCycle instanceof Date && bCycle instanceof Date) {
-      const cycleComparison = compareNumeric(aCycle.getTime(), bCycle.getTime());
-      if (cycleComparison !== 0) {
-        return cycleComparison;
-      }
-    }
-    return compareCandidateOrder(a.candidate, b.candidate);
-  }
-  groups.forEach((group, groupId) => {
-    group.sort(compareGroupEntries);
-    groups.set(
-      groupId,
-      {
-        queue: group.map((entry) => entry.candidate),
-        cursor: 0
-      }
-    );
-  });
-  const ordered = [...sortedCandidates];
-  ordered.forEach((candidate, index) => {
-    const info = sequentialInfoById.get(candidate.id);
-    if (!info?.groupId || !Number.isFinite(info.flatIndex)) {return;}
-    const group = groups.get(info.groupId);
-    if (!group) {return;}
-    const replacement = group.queue[group.cursor];
-    if (!replacement) {return;}
-    ordered[index] = replacement;
-    group.cursor += 1;
-  });
-  return ordered;
-}
-
 function isSequentialBlocked(state, mode) {
   return state.failed || (mode === "sequential-single" && state.scheduledOne);
 }
@@ -603,19 +534,18 @@ export function scheduleTasks({
     parentModeById,
     subtaskOrderById
   );
+  const previousSequentialTaskById = buildPreviousSequentialTaskMap(tasks, sequentialInfoById);
   const { sorted: candidates, ignored, immediatelyUnscheduled } = buildScheduleCandidates(
     tasks,
     now,
     horizonEnd,
-    { pinnedTaskIds: pinnedState.pinnedTaskIdSet }
+    {
+      pinnedTaskIds: pinnedState.pinnedTaskIdSet,
+      previousSequentialTaskById
+    }
   );
 
-  const sortedCandidates = sortCandidates(
-    candidates,
-    parentModeById,
-    subtaskOrderById,
-    sequentialInfoById
-  );
+  const sortedCandidates = sortCandidates(candidates, sequentialInfoById);
 
   const { scheduled, unscheduled, deferred } = runSchedulingLoop({
     sortedCandidates,

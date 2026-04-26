@@ -151,12 +151,7 @@ function shouldIncludeMissedTask(task, parentIds, nextChildByParent, now) {
   if (parentIds.has(task.id)) {return false;}
   if (isSequentialSingleBlocked(task, nextChildByParent)) {return false;}
   if (isRepeatOutsideHorizon(task)) {return false;}
-  const hasScheduledInstances =
-    Array.isArray(task.scheduledInstances) && task.scheduledInstances.length > 0;
-  if (
-    task.firstOccurrenceUnscheduled &&
-    (task.scheduleStatus === TASK_STATUS_UNSCHEDULED || hasScheduledInstances)
-  ) {
+  if (task.firstOccurrenceUnscheduled) {
     return true;
   }
   return shouldIncludeMissedByStatus(task);

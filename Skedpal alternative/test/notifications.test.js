@@ -224,15 +224,20 @@ describe("notifications", () => {
 
   it("returns early when undo nodes are missing", () => {
     const originalGetElementById = global.document.getElementById;
+    const originalUndoRef = domRefs.notificationUndoButton;
+    domRefs.notificationUndoButton = null;
     global.document.getElementById = (id) => {
       if (id === "notification-undo") {return null;}
       return originalGetElementById(id);
     };
 
-    showUndoBanner("Saved!", () => {});
-    assert.strictEqual(state.notificationUndoHandler, null);
-
-    global.document.getElementById = originalGetElementById;
+    try {
+      showUndoBanner("Saved!", () => {});
+      assert.strictEqual(state.notificationUndoHandler, null);
+    } finally {
+      domRefs.notificationUndoButton = originalUndoRef;
+      global.document.getElementById = originalGetElementById;
+    }
   });
 
   it("shows and hides undo banner", async () => {
@@ -430,6 +435,65 @@ describe("notifications", () => {
     assert.strictEqual(title[0].textContent, "Needs scheduling");
     assert.strictEqual(itemBadge[0].textContent, "2");
     assert.strictEqual(message[0].textContent, "2 tasks need scheduling.");
+  });
+
+  it("counts first-occurrence unscheduled repeat tasks in the red badge", () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate(2026, 3, 21, 12, 0, 0, 0);
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const badge = elements.get("notification-toggle-badge");
+      const content = elements.get("notification-center-content");
+      elements.get("notification-banner").classList.add("hidden");
+      state.settingsCache = {
+        ...state.settingsCache,
+        schedulingHorizonDays: 14
+      };
+      state.tasksCache = [
+        {
+          id: "daily-repeat",
+          title: "Daily repeat",
+          scheduleStatus: "scheduled",
+          priority: 3,
+          durationMin: 30,
+          timeMapIds: [],
+          repeatAnchor: new OriginalDate(2026, 3, 21, 9, 0, 0, 0).toISOString(),
+          repeat: { type: "custom", unit: "day", interval: 1 },
+          completedOccurrences: [],
+          scheduledInstances: [
+            {
+              start: new OriginalDate(2026, 3, 22, 9, 0, 0, 0).toISOString(),
+              end: new OriginalDate(2026, 3, 22, 9, 30, 0, 0).toISOString(),
+              occurrenceId: "daily-repeat-2026-04-22"
+            }
+          ]
+        }
+      ];
+
+      syncNotificationToggleState();
+      assert.strictEqual(badge.classList.contains("hidden"), false);
+      assert.strictEqual(badge.classList.contains("bg-[color:var(--color-red-600)]"), true);
+      assert.strictEqual(badge.textContent, "1");
+
+      openNotificationCenter({ tab: "notifications" });
+      assert.strictEqual(
+        findByTestId(content, "notification-center-task-first-unscheduled").length,
+        1
+      );
+    } finally {
+      global.Date = OriginalDate;
+    }
   });
 
   it("reopens the latest stored notification", () => {
@@ -634,6 +698,36 @@ describe("notifications", () => {
     assert.strictEqual(cards[0].dataset.taskId, "missed-1");
     assert.strictEqual(summaries[0].textContent, "Missed 3");
     assert.strictEqual(badge.textContent, "1");
+  });
+
+  it("counts multiple important events from the same task row on the red badge", () => {
+    const badge = elements.get("notification-toggle-badge");
+    const past = new Date(Date.now() - 3600000).toISOString();
+
+    state.settingsCache = { sections: [], subsections: {}, schedulingHorizonDays: 14 };
+    state.tasksCache = [
+      {
+        id: "missed-reminded",
+        title: "Fix backlog",
+        scheduleStatus: "unscheduled",
+        missedCount: 2,
+        missedLastRun: 0,
+        expectedCount: 0,
+        priority: 1,
+        durationMin: 30,
+        timeMapIds: [],
+        repeat: { type: "none" },
+        reminders: [
+          { remindAt: past, dismissedAt: "" },
+          { remindAt: past, dismissedAt: "" }
+        ]
+      }
+    ];
+
+    syncNotificationToggleState();
+    assert.strictEqual(badge.classList.contains("hidden"), false);
+    assert.strictEqual(badge.classList.contains("bg-[color:var(--color-red-600)]"), true);
+    assert.strictEqual(badge.textContent, "3");
   });
 
   it("renders first-occurrence unscheduled tasks in notifications and counts them on the bell", () => {

@@ -6,6 +6,7 @@ import { getLocalDateKey } from "../../core/scheduler/date-utils.js";
 import { resolveOccurrenceDueDate } from "../../background/schedule-helpers.js";
 import {
   TASK_REPEAT_NONE,
+  TASK_STATUS_UNSCHEDULED,
   UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
   dragHandleIconSvg
 } from "../constants.js";
@@ -221,40 +222,79 @@ export function buildFirstOccurrenceUnscheduledMap(tasks, settings, now = new Da
   const firstEntryById = buildFirstOccurrenceEntryMap(tasks, now, occurrenceHorizonEnd);
   const nextChildByParent = buildSequentialSingleNextChildMap(tasks, now);
   const unscheduledById = new Map();
+  const context = {
+    childrenByParent,
+    firstEntryById,
+    horizonEnd,
+    indexById,
+    nextChildByParent,
+    now,
+    tasks,
+    tasksById
+  };
   tasks.forEach((task) => {
-    if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return;}
-    if (isSequentialSingleBlocked(task, nextChildByParent)) {return;}
-    const occurrences = getUpcomingOccurrences(
-      task,
-      now,
-      1,
-      UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
-      tasks
-    );
-    if (!occurrences.length) {return;}
-    const first = occurrences[0];
-    if (!isOccurrenceWithinHorizon(task, first.date, horizonEnd)) {return;}
-    if (shouldDelayFirstOccurrenceUnscheduledWarning(task, first.date, now, horizonEnd)) {return;}
-    if (
-      isDeferredSequentialSingleOccurrence(
-        task,
-        firstEntryById.get(task.id),
-        tasksById,
-        childrenByParent,
-        indexById,
-        firstEntryById
-      )
-    ) {
-      return;
-    }
-    const matches = findScheduledOccurrenceMatches(task, first.date, first.occurrenceId, {
-      allowCompletionFallback: true
-    });
-    if (!matches.length) {
+    if (isFirstOccurrenceUnscheduled(task, context)) {
       unscheduledById.set(task.id, true);
     }
   });
   return unscheduledById;
+}
+
+function isFirstOccurrenceUnscheduled(task, context) {
+  if (!isFirstOccurrenceCheckEligible(task, context.now)) {return false;}
+  if (isSequentialSingleBlocked(task, context.nextChildByParent)) {return false;}
+  const occurrences = getUpcomingOccurrences(
+    task,
+    context.now,
+    1,
+    UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
+    context.tasks
+  );
+  if (!occurrences.length) {return false;}
+  const first = occurrences[0];
+  if (!isOccurrenceWithinHorizon(task, first.date, context.horizonEnd)) {return false;}
+  if (
+    shouldDelayFirstOccurrenceUnscheduledWarning(
+      task,
+      first.date,
+      context.now,
+      context.horizonEnd
+    )
+  ) {
+    return false;
+  }
+  if (isDeferredSequentialSingleOccurrence(
+    task,
+    context.firstEntryById.get(task.id),
+    context.tasksById,
+    context.childrenByParent,
+    context.indexById,
+    context.firstEntryById
+  )) {
+    return false;
+  }
+  return !findScheduledOccurrenceMatches(task, first.date, first.occurrenceId, {
+    allowCompletionFallback: true
+  }).length;
+}
+
+function isFirstOccurrenceCheckEligible(task, now) {
+  if (!task?.id) {return false;}
+  if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return false;}
+  if (!hasSchedulableFirstOccurrenceStatus(task)) {return false;}
+  return !shouldDelayForFutureStartFrom(task, now);
+}
+
+function hasSchedulableFirstOccurrenceStatus(task) {
+  if (task?.scheduleStatus === TASK_STATUS_UNSCHEDULED) {return true;}
+  return Array.isArray(task?.scheduledInstances) && task.scheduledInstances.length > 0;
+}
+
+function shouldDelayForFutureStartFrom(task, now) {
+  if (!task?.startFrom) {return false;}
+  const startFrom = new Date(task.startFrom);
+  if (Number.isNaN(startFrom.getTime())) {return false;}
+  return startFrom > now;
 }
 
 function shouldDelayFirstOccurrenceUnscheduledWarning(task, occurrenceDate, now, horizonEnd) {

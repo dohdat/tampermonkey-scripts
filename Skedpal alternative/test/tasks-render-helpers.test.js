@@ -330,6 +330,25 @@ describe("tasks render helpers", () => {
     assert.strictEqual(unscheduled.has("task-completion-fallback"), false);
   });
 
+  it("does not mark repeat tasks as first-occurrence unscheduled before start-from arrives", async () => {
+    const { buildFirstOccurrenceUnscheduledMap } =
+      await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=2a");
+    const now = new Date(2026, 3, 10, 12, 0, 0, 0);
+    const task = {
+      id: "future-repeat",
+      repeatAnchor: new Date(2026, 0, 1, 8, 0, 0, 0).toISOString(),
+      startFrom: new Date(2026, 3, 24, 8, 0, 0, 0).toISOString(),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      scheduledInstances: []
+    };
+
+    const unscheduled = buildFirstOccurrenceUnscheduledMap([task], {
+      schedulingHorizonDays: 21
+    }, now);
+
+    assert.strictEqual(unscheduled.has("future-repeat"), false);
+  });
+
   it("does not mark weekly-any tasks as first-occurrence unscheduled before the selected week ends", async () => {
     const OriginalDate = Date;
     const fixedNow = new OriginalDate(2026, 3, 9, 12, 0, 0, 0);
@@ -394,6 +413,7 @@ describe("tasks render helpers", () => {
 
       const task = {
         id: "task-weekly-any-overdue",
+        scheduleStatus: "unscheduled",
         repeatAnchor: new Date(2026, 3, 6, 9, 0, 0, 0).toISOString(),
         repeat: {
           type: "custom",

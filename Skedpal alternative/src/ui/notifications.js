@@ -4,7 +4,6 @@ import { state } from "./state/page-state.js";
 import {
   buildNotificationCenterTaskRow,
   buildNotificationTaskRowContext,
-  getAtRiskStreakCount,
   getNotificationTaskRows
 } from "./notification-center-task-rows.js";
 
@@ -117,30 +116,6 @@ function appendActivity(message, kind = "info") {
   state.notificationActivityItems = nextItems.slice(0, NOTIFICATION_ACTIVITY_LIMIT);
 }
 
-function getMissedTaskEntries(tasks = state.tasksCache) {
-  return getNotificationTaskRows(tasks).filter((row) =>
-    Boolean(row?.firstOccurrenceUnscheduled) || (
-      Array.isArray(row.notificationSummaryTexts) &&
-      row.notificationSummaryTexts.some((text) => text.startsWith("Missed "))
-    )
-  );
-}
-
-function getOverdueReminderCount(tasks = state.tasksCache) {
-  let count = 0;
-  (tasks || []).forEach((task) => {
-    if (task?.completed) {return;}
-    const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
-    reminders.forEach((entry) => {
-      if (!entry || entry.dismissedAt) {return;}
-      const remindTime = Date.parse(entry.remindAt);
-      if (!Number.isFinite(remindTime) || remindTime > Date.now()) {return;}
-      count += 1;
-    });
-  });
-  return count || Number(state.reminderBannerCount) || 0;
-}
-
 function getOverdueReminderEntries(tasks = state.tasksCache) {
   const nowTime = Date.now();
   const entries = [];
@@ -180,10 +155,33 @@ function getOverdueReminderEntries(tasks = state.tasksCache) {
   });
 }
 
+function getNotificationSummaryIssueCount(text) {
+  const summary = String(text || "");
+  if (summary.startsWith("Missed ")) {return 1;}
+  if (summary === "At risk" || summary === "Last chance") {return 1;}
+  if (summary.includes("overdue reminder")) {
+    const [countText] = summary.split(" ");
+    const count = Number(countText);
+    return Number.isFinite(count) && count > 0 ? count : 1;
+  }
+  return 0;
+}
+
+function getNotificationTaskRowIssueCount(row) {
+  if (!row) {return 0;}
+  const summaryCount = (row.notificationSummaryTexts || [])
+    .reduce((sum, text) => sum + getNotificationSummaryIssueCount(text), 0);
+  return summaryCount + (row.firstOccurrenceUnscheduled ? 1 : 0);
+}
+
+function getNotificationTaskIssueCount(tasks = state.tasksCache) {
+  const taskIssueCount = getNotificationTaskRows(tasks)
+    .reduce((sum, row) => sum + getNotificationTaskRowIssueCount(row), 0);
+  return taskIssueCount || Number(state.reminderBannerCount) || 0;
+}
+
 function getNotificationIssueCount() {
-  return getMissedTaskEntries().length +
-    getOverdueReminderCount() +
-    getAtRiskStreakCount() +
+  return getNotificationTaskIssueCount() +
     (Number(state.needsSchedulingNoticeCount) || 0) +
     (state.rescheduleFallbackNoticeActive ? Number(state.rescheduleFallbackNoticeCount) || 0 : 0);
 }

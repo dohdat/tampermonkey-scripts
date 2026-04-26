@@ -60,4 +60,12 @@ describe("animation styles", () => {
     assert.ok(css.includes("color:var(--color-red-400)!important"));
     assert.ok(css.includes(".calendar-event:hover .calendar-event-delete,.calendar-event:focus-within .calendar-event-delete,.calendar-event-delete:focus-visible{opacity:1;pointer-events:auto}"));
   });
+
+  it("keeps week calendar event titles inset from the left border", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{padding:var(--size-5px) var(--size-8px) var(--size-5px) var(--size-10px);border-radius:var(--size-8px)}'));
+    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{padding:var(--size-4px) var(--size-6px) var(--size-4px) var(--size-8px);border-radius:var(--size-8px);box-shadow:0 8px 18px rgba(var(--color-black-rgb),.14)}'));
+    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--external .calendar-event-title{padding-left:var(--size-4px);padding-right:0}'));
+  });
 });

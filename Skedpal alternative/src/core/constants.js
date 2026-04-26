@@ -8,8 +8,8 @@ import {
 } from "../constants.js";
 
 export const TASK_PRIORITY_COLOR_HEX = Object.freeze({
-  1: "#94a3b8",
-  2: "#60a5fb",
+  1: "#22c55f",
+  2: "#a3e635",
   3: "#38bdf9",
   4: "#fbbf25",
   5: "#e41e40"

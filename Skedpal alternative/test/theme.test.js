@@ -4,7 +4,8 @@ import { describe, it } from "mocha";
 import {
   applyAnimationsSetting,
   applyTheme,
-  areAnimationsEnabled
+  areAnimationsEnabled,
+  themeVars
 } from "../src/ui/theme.js";
 
 class FakeElement {
@@ -45,9 +46,18 @@ describe("theme", () => {
     assert.ok(style.textContent.includes("--motion-fast:.08s"));
     assert.ok(style.textContent.includes("--motion-medium:.14s"));
     assert.ok(style.textContent.includes("--motion-slow:.18s"));
+    assert.ok(style.textContent.includes("--color-priority-2-rgb:163, 230, 53"));
 
     applyTheme(doc.documentElement);
     assert.strictEqual(doc.head.children.length, 1);
+  });
+
+  it("defines RGB variables for every priority palette color", () => {
+    assert.strictEqual(themeVars["--color-priority-1-rgb"], "34, 197, 94");
+    assert.strictEqual(themeVars["--color-priority-2-rgb"], "163, 230, 53");
+    assert.strictEqual(themeVars["--color-priority-3-rgb"], "56, 189, 248");
+    assert.strictEqual(themeVars["--color-priority-4-rgb"], "251, 191, 36");
+    assert.strictEqual(themeVars["--color-priority-5-rgb"], "228, 30, 63");
   });
 
   it("no-ops when the target is missing or has no ownerDocument", () => {

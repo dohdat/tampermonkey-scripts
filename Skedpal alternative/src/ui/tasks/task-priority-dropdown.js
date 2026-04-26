@@ -1,3 +1,5 @@
+import { priorityFlagFilledIconSvg } from "../constants.js";
+
 const PRIORITY_META = {
   "5": { label: "Priority 1", shortLabel: "P1", meta: "" },
   "4": { label: "Priority 2", shortLabel: "P2", meta: "" },
@@ -5,7 +7,6 @@ const PRIORITY_META = {
   "2": { label: "Priority 4", shortLabel: "P4", meta: "" },
   "1": { label: "Priority 5", shortLabel: "P5", meta: "" }
 };
-const priorityDropdownFilledIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M4.75 2.75v13.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M6 4h8.1c.45 0 .72.5.47.88L12.95 7.4l1.62 2.52c.25.39-.02.88-.47.88H6Z" fill="currentColor"></path></svg>`;
 
 let taskPriorityDropdownCleanup = null;
 
@@ -37,7 +38,7 @@ function setOptionSelected(option, selected) {
 
 function updatePriorityIcon(icon) {
   if (!icon) {return;}
-  icon.innerHTML = priorityDropdownFilledIconSvg;
+  icon.innerHTML = priorityFlagFilledIconSvg;
 }
 
 function normalizePriorityDropdownIcons(nodes) {

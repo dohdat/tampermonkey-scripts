@@ -9,6 +9,7 @@ global.document = {
 const { getCalendarEventStyles } = await import("../src/ui/calendar-render.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { themeColors } = await import("../src/ui/theme.js");
+const { TASK_PRIORITY_COLOR_HEX } = await import("../src/core/constants.js");
 
 describe("calendar event styles", () => {
   it("returns null when no matching timemap color", () => {
@@ -40,6 +41,14 @@ describe("calendar event styles", () => {
       backgroundColor: `${themeColors.lime400}1a`,
       borderColor: themeColors.lime400
     });
+  });
+
+  it("keeps background sync priority colors aligned with UI priority backgrounds", () => {
+    assert.strictEqual(TASK_PRIORITY_COLOR_HEX[1], themeColors.green500);
+    assert.strictEqual(TASK_PRIORITY_COLOR_HEX[2], themeColors.lime400);
+    assert.strictEqual(TASK_PRIORITY_COLOR_HEX[3], themeColors.sky400);
+    assert.strictEqual(TASK_PRIORITY_COLOR_HEX[4], themeColors.amber400);
+    assert.strictEqual(TASK_PRIORITY_COLOR_HEX[5], themeColors.orange500);
   });
 
   it("uses slate background when the background mode is none", () => {

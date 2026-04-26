@@ -463,6 +463,25 @@ describe("navigation", () => {
     assert.strictEqual(windowStub.location.href, "https://example.test/?view=tasks");
   });
 
+  it("focuses calendar now on the next frame and after render settles", async () => {
+    const calls = [];
+    const renderPromise = Promise.resolve();
+
+    navigation.focusCalendarNowAfterRender(renderPromise, true, {
+      focusFn: (options) => calls.push(options),
+      scheduleFrameFn: (callback) => {
+        callback();
+        return 1;
+      }
+    });
+    await renderPromise;
+
+    assert.deepStrictEqual(calls, [
+      { behavior: "auto", block: "start" },
+      { behavior: "auto", block: "start" }
+    ]);
+  });
+
   it("switches to report and replays tasks view entry rendering when needed", () => {
     const refs = setupNavDom("report");
     refs.tasksView.classList.remove("hidden");

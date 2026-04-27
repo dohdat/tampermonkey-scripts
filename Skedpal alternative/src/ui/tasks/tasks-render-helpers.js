@@ -438,7 +438,7 @@ export function buildSubsectionActionButtons({
 export function buildDragHandleButton({ label, datasetKey, datasetValue, testId }) {
   const dragHandle = document.createElement("button");
   dragHandle.type = "button";
-  dragHandle.className = "title-icon-btn cursor-grab";
+  dragHandle.className = "title-icon-btn cursor-all-scroll";
   dragHandle.dataset[datasetKey] = datasetValue;
   dragHandle.setAttribute("data-skedpal-tooltip", label);
   dragHandle.setAttribute("aria-label", label);

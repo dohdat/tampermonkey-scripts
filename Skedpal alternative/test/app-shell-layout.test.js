@@ -75,7 +75,55 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
-      css.includes(".notification-center{position:absolute;top:calc(100% + var(--space-0-85));right:0;left:auto;z-index:calc(var(--z-modal) + 4);display:flex;flex-direction:column;gap:var(--space-1);width:min(640px,calc(100vw - var(--space-2)));height:min(560px,calc(100vh - var(--space-2)));overflow:hidden;padding:var(--space-1);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.88);border-radius:var(--size-18px);background:linear-gradient(180deg,var(--color-slate-900),var(--color-slate-950));box-shadow:0 28px 72px rgba(var(--color-black-rgb),.62),0 0 0 1px rgba(var(--color-slate-700-rgb),.7);transform:translateX(64%);transform-origin:top right;animation:notificationCenterIn var(--motion-base) ease-out;isolation:isolate}")
+      css.includes(".notification-center{position:relative;z-index:1;display:flex;flex-direction:column;gap:var(--space-1);width:100%;min-width:0;max-width:100%;min-height:min(560px,calc(100vh - var(--space-8)));overflow:hidden;padding:var(--space-1);border:0;border-radius:0;background:transparent;box-shadow:none;transform:none;transform-origin:top left;animation:notificationCenterIn var(--motion-base) ease-out;isolation:isolate}")
+    );
+    assert.ok(
+      css.includes("@keyframes notificationCenterIn{0%{opacity:0;transform:translateY(-4px) scale(.992)}100%{opacity:1;transform:translateY(0) scale(1)}}")
+    );
+    assert.ok(
+      css.includes(".notification-view__shell{display:grid;gap:var(--space-1);max-width:var(--size-900px);margin:0 auto;padding-top:var(--space-1)}")
+    );
+    assert.ok(
+      css.includes(".notification-view__header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-1);min-width:0}")
+    );
+    assert.ok(
+      css.includes(".notification-center__tabs{display:inline-grid;grid-template-columns:repeat(2,max-content);align-self:flex-start;gap:var(--space-0-25);width:max-content;max-width:100%;padding:var(--space-0-25);border-radius:var(--size-999px);background:var(--color-slate-850)}")
+    );
+    assert.ok(
+      css.includes(".notification-center__mark-read{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-0-35);flex:0 0 auto;border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.42);border-radius:var(--size-999px);padding:var(--space-0-45) var(--space-0-75);background:rgba(var(--color-slate-900-rgb),.4);color:var(--color-slate-300);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:1.2;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,color var(--motion-base) ease,opacity var(--motion-base) ease}")
+    );
+    assert.ok(
+      css.includes(".notification-center__tab{border:none;border-radius:var(--size-999px);padding:var(--space-0-45) var(--space-0-75);background:transparent;color:var(--color-slate-400);font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);transition:background-color var(--motion-base) ease,color var(--motion-base) ease}")
+    );
+    assert.ok(
+      css.includes(".notification-center__unread-dot{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-14px);width:var(--size-14px);height:var(--size-14px);padding:0;border:var(--size-1px) solid rgba(var(--color-white-rgb),.72);border-color:rgba(var(--color-white-rgb),.72)!important;border-radius:var(--size-9999px);background:rgba(var(--color-slate-950-rgb),.18);box-shadow:0 0 0 var(--size-2px) rgba(var(--color-blue-400-rgb),.08);cursor:pointer;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,box-shadow var(--motion-base) ease}")
+    );
+    assert.ok(
+      css.includes(".notification-center__unread-dot--selected{border-color:var(--color-lime-300)!important;background:var(--color-lime-400);box-shadow:0 0 0 var(--size-3px) rgba(var(--color-lime-400-rgb),.18)}")
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"]{width:100%;min-width:0;max-width:100%}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-card-shell{width:100%;min-width:0;overflow:hidden;padding-left:0}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-drag-handle{display:none}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-row{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;overflow:hidden}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-cluster{display:grid;grid-template-columns:minmax(0,1fr) auto auto;min-width:0;overflow:hidden}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-main{flex:1 1 0%;width:100%;max-width:min(46vw,36rem)}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-complete-btn{display:none}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row{flex-wrap:nowrap;white-space:nowrap;min-width:max-content}')
     );
   });
 
@@ -370,6 +418,10 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="notification-toggle"'));
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-icon"'));
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-badge"'));
+    assert.ok(markup.includes('data-test-skedpal="notifications-view"'));
+    assert.ok(markup.includes('data-test-skedpal="notifications-view-header"'));
+    assert.ok(markup.includes('data-test-skedpal="notifications-view-title"'));
+    assert.ok(markup.includes('data-test-skedpal="notification-center-mark-read"'));
     assert.ok(markup.includes('data-test-skedpal="notification-center-panel"'));
     assert.ok(markup.includes('data-test-skedpal="notification-center-tab-notifications"'));
     assert.ok(markup.includes('data-test-skedpal="notification-center-tab-activities"'));
@@ -377,19 +429,22 @@ describe("app shell layout", () => {
     const brandRowIndex = markup.indexOf('data-test-skedpal="sidebar-brand-row"');
     const brandIndex = markup.indexOf('data-test-skedpal="sidebar-brand"');
     const notificationIndex = markup.indexOf('data-test-skedpal="notification-toggle"');
+    const notificationsViewIndex = markup.indexOf('data-test-skedpal="notifications-view"');
     const panelIndex = markup.indexOf('data-test-skedpal="notification-center-panel"');
     const tasksButtonIndex = markup.indexOf('data-test-skedpal="nav-tasks-button"');
     assert.ok(
       brandRowIndex !== -1 &&
       brandIndex !== -1 &&
       notificationIndex !== -1 &&
+      notificationsViewIndex !== -1 &&
       panelIndex !== -1 &&
       tasksButtonIndex !== -1
     );
     assert.ok(brandRowIndex < brandIndex);
     assert.ok(brandIndex < notificationIndex);
-    assert.ok(notificationIndex < panelIndex);
     assert.ok(notificationIndex < tasksButtonIndex);
+    assert.ok(tasksButtonIndex < notificationsViewIndex);
+    assert.ok(notificationsViewIndex < panelIndex);
   });
 
   it("keeps the Google Calendar actions left-aligned in settings", () => {

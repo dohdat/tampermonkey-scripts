@@ -5,7 +5,8 @@ import {
   REMINDER_CADENCE_ONCE,
   REMINDER_CADENCE_REPEAT,
   REMINDER_REPEAT_MODE_LAST_REMINDER,
-  SECONDS_PER_MINUTE
+  SECONDS_PER_MINUTE,
+  TASK_DEADLINE_NOTIFICATION_SOURCE
 } from "../constants.js";
 import {
   buildReminderEntry,
@@ -39,6 +40,14 @@ function formatReminderRepeatLabel(days) {
 
 function buildReminderKey({ cadence, days, repeatMode }) {
   return `${cadence}:${days}:${repeatMode || ""}`;
+}
+
+function formatDeadlineNotificationUnit(value, unit) {
+  const normalizedUnit = unit || "minutes";
+  if (value === 1 && normalizedUnit.endsWith("s")) {
+    return normalizedUnit.slice(0, normalizedUnit.length - 1);
+  }
+  return normalizedUnit;
 }
 
 function buildPendingOnceEntries(activeKeys, pendingDays) {
@@ -87,6 +96,10 @@ export function buildReminderLabel(entry) {
         ? "from last reminded day"
         : "recurring";
     return `${formatReminderRepeatLabel(entry.days)} ${basisLabel} - next ${dateLabel} ${timeLabel}`;
+  }
+  if (entry.source === TASK_DEADLINE_NOTIFICATION_SOURCE) {
+    const value = Number(entry.offsetValue) || Math.max(1, Math.round(entry.days * SECONDS_PER_DAY / SECONDS_PER_MINUTE));
+    return `${value} ${formatDeadlineNotificationUnit(value, entry.offsetUnit)} before deadline - ${dateLabel} ${timeLabel}`;
   }
   return `${formatReminderOffsetLabel(entry.days)} at ${dateLabel} ${timeLabel}`;
 }

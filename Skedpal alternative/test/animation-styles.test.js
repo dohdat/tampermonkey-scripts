@@ -22,7 +22,7 @@ describe("animation styles", () => {
     assert.ok(css.includes("@keyframes appViewIn"));
     assert.ok(css.includes(".calendar-event-modal__panel{animation:calendarModalIn .1s ease-out}"));
     assert.ok(css.includes("@keyframes taskModalPanelIn{from{opacity:0;transform:translateY(8px) scale(.996)}to{opacity:1;transform:translateY(0) scale(1)}}"));
-    assert.ok(css.includes("@keyframes notificationCenterIn{0%{opacity:0;transform:translateX(64%) translateY(-4px) scale(.992)}100%{opacity:1;transform:translateX(64%) translateY(0) scale(1)}}"));
+    assert.ok(css.includes("@keyframes notificationCenterIn{0%{opacity:0;transform:translateY(-4px) scale(.992)}100%{opacity:1;transform:translateY(0) scale(1)}}"));
     assert.ok(css.includes("@keyframes appViewIn{0%{opacity:0;transform:translateY(6px) scale(.997)}100%{opacity:1;transform:translateY(0) scale(1)}}"));
     assert.ok(css.includes(".task-modal:not(.hidden){animation:modalOverlayFadeIn"));
     assert.ok(css.includes(".task-modal .task-modal__panel{animation:taskModalPanelIn"));

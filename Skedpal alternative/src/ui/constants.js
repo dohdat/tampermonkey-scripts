@@ -1,16 +1,10 @@
 import {
-  EIGHT,
-  FIFTEEN,
-  FOURTEEN,
-  FOUR,
+  EIGHT, FIFTEEN, FOURTEEN, FOUR,
   HOURS_PER_DAY,
   MINUTES_PER_HOUR,
   ONE,
-  SIX,
-  SIX_THOUSAND_FIVE_HUNDRED,
-  SIXTEEN,
-  TWO,
-  THREE,
+  SIX, SIX_THOUSAND_FIVE_HUNDRED, SIXTEEN,
+  TWO, THREE,
   TWELVE,
   TWENTY,
   TWENTY_FOUR,
@@ -314,7 +308,13 @@ export const domRefs = {
     ? document.querySelector("[data-test-skedpal='task-duration-decrease']")
     : null,
   taskDeadlineInput: document.getElementById("task-deadline"),
+  taskDeadlineClearBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='task-deadline-clear']")
+    : null,
   taskStartFromInput: document.getElementById("task-start-from"),
+  taskStartFromClearBtn: document.querySelector
+    ? document.querySelector("[data-test-skedpal='task-start-from-clear']")
+    : null,
   taskLinkInput: document.getElementById("task-link"),
   taskNotesEditor: document.getElementById("task-notes-editor"),
   taskNotesInput: document.getElementById("task-notes"),

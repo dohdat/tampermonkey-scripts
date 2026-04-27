@@ -1,0 +1,148 @@
+import {
+  getNotificationItemReadId,
+  getNotificationTaskRowReadId,
+  isNotificationRead,
+  isNotificationSelected
+} from "./notification-read-state.js";
+
+function buildNotificationSelectDot(readId, testId = "notification-center-unread-dot") {
+  const dot = document.createElement("button");
+  dot.type = "button";
+  dot.className = "notification-center__unread-dot";
+  if (isNotificationSelected(readId)) {
+    dot.classList?.add?.("notification-center__unread-dot--selected");
+  }
+  dot.dataset.notificationReadId = readId;
+  dot.dataset.notificationSelect = readId;
+  dot.setAttribute("data-notification-select", readId);
+  dot.setAttribute("aria-label", "Select notification");
+  dot.setAttribute("aria-pressed", isNotificationSelected(readId) ? "true" : "false");
+  dot.setAttribute("data-test-skedpal", testId);
+  return dot;
+}
+
+function appendUnreadDot(parent, readId, testId) {
+  if (!parent || !readId || isNotificationRead(readId)) {return;}
+  parent.appendChild(buildNotificationSelectDot(readId, testId));
+}
+
+export function appendTaskRowUnreadDot(rowNode, row) {
+  const summary = rowNode?.querySelector?.('[data-test-skedpal="notification-center-task-summary"]') ||
+    rowNode;
+  appendUnreadDot(
+    summary,
+    getNotificationTaskRowReadId(row),
+    "notification-center-task-unread-dot"
+  );
+}
+
+export function buildNotificationCenterEmptyState(title, subtitle) {
+  const wrap = document.createElement("div");
+  wrap.className = "notification-center__empty";
+  wrap.setAttribute("data-test-skedpal", "notification-center-empty");
+  const art = document.createElement("div");
+  art.className = "notification-center__empty-art";
+  art.setAttribute("data-test-skedpal", "notification-center-empty-art");
+  art.innerHTML = `
+    <svg viewBox="0 0 120 120" width="120" height="120" fill="none" xmlns="http://www.w3.org/2000/svg" data-test-skedpal="notification-center-empty-icon">
+      <path d="M28 42c12-18 52-20 64-6 9 10 4 24-5 31-9 7-10 17-26 21-16 4-37-6-41-20-4-14-2-15 8-26Z" fill="rgba(var(--color-slate-700-rgb),0.38)"></path>
+      <path d="M59 38c4-2 11-2 15 0l11 6c3 2 5 5 5 9v7c0 5-2 8-5 10l-11 6c-4 2-11 2-15 0l-11-6c-3-2-5-5-5-10v-7c0-4 2-7 5-9l11-6Z" fill="rgba(var(--color-slate-800-rgb),0.9)" stroke="rgba(var(--color-slate-600-rgb),0.85)"></path>
+      <path d="M51 51c0-8 6-13 13-13h1l13 27h-14c-7 0-13-6-13-14Z" fill="var(--color-blue-400)"></path>
+      <path d="M60 34v-6M50 37l-4-5M71 36l4-5" stroke="var(--color-blue-400)" stroke-width="3" stroke-linecap="round"></path>
+      <path d="M59 69c0 6 4 11 10 12" stroke="var(--color-slate-200)" stroke-width="4" stroke-linecap="round"></path>
+    </svg>
+  `;
+  const heading = document.createElement("div");
+  heading.className = "notification-center__empty-title";
+  heading.textContent = title;
+  heading.setAttribute("data-test-skedpal", "notification-center-empty-title");
+  const text = document.createElement("div");
+  text.className = "notification-center__empty-subtitle";
+  text.textContent = subtitle;
+  text.setAttribute("data-test-skedpal", "notification-center-empty-subtitle");
+  wrap.appendChild(art);
+  wrap.appendChild(heading);
+  wrap.appendChild(text);
+  return wrap;
+}
+
+export function buildNotificationCenterItem(item, index) {
+  const wrap = document.createElement("div");
+  wrap.className = `notification-center__item${
+    item.variant ? ` notification-center__item--${item.variant}` : ""
+  }`;
+  wrap.setAttribute("data-test-skedpal", "notification-center-item");
+  const header = document.createElement("div");
+  header.className = "notification-center__item-header";
+  header.setAttribute("data-test-skedpal", `notification-center-item-header-${index}`);
+  const titleWrap = document.createElement("div");
+  titleWrap.className = "notification-center__item-title-wrap";
+  titleWrap.setAttribute("data-test-skedpal", `notification-center-item-title-wrap-${index}`);
+  const title = document.createElement("div");
+  title.className = "notification-center__item-title";
+  title.textContent = item.title || "Notification";
+  title.setAttribute("data-test-skedpal", `notification-center-item-title-${index}`);
+  titleWrap.appendChild(title);
+  if (Number(item.count) > 0) {
+    const badge = document.createElement("span");
+    badge.className = "notification-center__item-badge";
+    badge.textContent = String(item.count);
+    badge.setAttribute("data-test-skedpal", `notification-center-item-badge-${index}`);
+    titleWrap.appendChild(badge);
+  }
+  header.appendChild(titleWrap);
+  if (item.dismissible) {
+    const dismissButton = document.createElement("button");
+    dismissButton.type = "button";
+    dismissButton.className = "notification-center__item-dismiss";
+    dismissButton.textContent = "Dismiss";
+    dismissButton.dataset.dismissRescheduleFallback = "true";
+    dismissButton.setAttribute("data-dismiss-reschedule-fallback", "true");
+    dismissButton.setAttribute("data-test-skedpal", `notification-center-item-dismiss-${index}`);
+    header.appendChild(dismissButton);
+  }
+  appendUnreadDot(header, getNotificationItemReadId(item));
+  const message = document.createElement("div");
+  message.className = "notification-center__item-message";
+  message.textContent = item.message || "";
+  message.setAttribute("data-test-skedpal", `notification-center-item-message-${index}`);
+  wrap.appendChild(header);
+  wrap.appendChild(message);
+  if (Array.isArray(item.affectedTasks) && item.affectedTasks.length) {
+    const tasks = document.createElement("div");
+    tasks.className = "notification-center__item-actions";
+    tasks.setAttribute("data-test-skedpal", `notification-center-item-actions-${index}`);
+    item.affectedTasks.forEach((task, taskIndex) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "notification-center__item-link";
+      button.textContent = task.title || "Untitled task";
+      button.dataset.focusNotificationTask = task.id || "";
+      button.dataset.taskId = task.id || "";
+      button.dataset.sectionId = task.sectionId || "";
+      button.dataset.subsectionId = task.subsectionId || "";
+      button.setAttribute("data-focus-notification-task", task.id || "");
+      button.setAttribute("data-test-skedpal", `notification-center-item-focus-${index}-${taskIndex}`);
+      tasks.appendChild(button);
+    });
+    wrap.appendChild(tasks);
+  }
+  return wrap;
+}
+
+export function buildNotificationCenterActivityItem(item, index, formatTime) {
+  const wrap = document.createElement("div");
+  wrap.className = "notification-center__item";
+  wrap.setAttribute("data-test-skedpal", "notification-center-activity-item");
+  const meta = document.createElement("div");
+  meta.className = "notification-center__item-meta";
+  meta.textContent = formatTime(item.createdAt) || "Just now";
+  meta.setAttribute("data-test-skedpal", `notification-center-activity-meta-${index}`);
+  const message = document.createElement("div");
+  message.className = "notification-center__item-message";
+  message.textContent = item.message || "";
+  message.setAttribute("data-test-skedpal", `notification-center-activity-message-${index}`);
+  wrap.appendChild(meta);
+  wrap.appendChild(message);
+  return wrap;
+}

@@ -7,7 +7,8 @@ import {
 } from "../src/ui/tasks/task-reminder-preview.js";
 import {
   REMINDER_CADENCE_REPEAT,
-  REMINDER_REPEAT_MODE_LAST_REMINDER
+  REMINDER_REPEAT_MODE_LAST_REMINDER,
+  TASK_DEADLINE_NOTIFICATION_SOURCE
 } from "../src/constants.js";
 
 describe("task reminder preview", () => {
@@ -31,6 +32,20 @@ describe("task reminder preview", () => {
       repeatMode: "unexpected"
     });
     assert.ok(label.includes("Every 4 days recurring"));
+  });
+
+  it("formats deadline notification reminders as before-deadline labels", () => {
+    const label = buildReminderLabel({
+      days: 10 / 1440,
+      remindAt: "2026-05-04T06:50:00.000Z",
+      dismissedAt: "",
+      cadence: "once",
+      repeatMode: "",
+      source: TASK_DEADLINE_NOTIFICATION_SOURCE,
+      offsetValue: 10,
+      offsetUnit: "minutes"
+    });
+    assert.ok(label.includes("10 minutes before deadline"));
   });
 
   it("uses the generic repeat text when a recurring day count is invalid", () => {

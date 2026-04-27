@@ -1,4 +1,5 @@
 import {
+  TASK_DEADLINE_NOTIFICATION_SOURCE,
   TASK_REPEAT_NONE,
   TASK_STATUS_UNSCHEDULED,
   deferIconSvg
@@ -7,6 +8,7 @@ import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { state } from "./state/page-state.js";
 import { getMissedTaskRows } from "./report.js";
 import { renderTaskCard } from "./tasks/task-card.js";
+import { formatDueSoonDeadlineDate } from "./tasks/task-reminder-notification-summary.js";
 import { normalizeTimeMap } from "./utils.js";
 
 function formatMissedTaskMessage(row) {
@@ -57,8 +59,46 @@ function toText(value, fallback = "") {
   return typeof value === "string" ? value : fallback;
 }
 
-function getReminderSummaryText(overdueCount) {
-  return `${overdueCount} overdue reminder${overdueCount === 1 ? "" : "s"}`;
+function isDeadlineNotificationReminder(entry) {
+  return entry?.source === TASK_DEADLINE_NOTIFICATION_SOURCE;
+}
+
+function getOverdueReminderSummaryText(count) {
+  return `${count} overdue reminder${count === 1 ? "" : "s"}`;
+}
+
+function getDueSoonNotificationSummaryText(count) {
+  return `${count} due soon notification${count === 1 ? "" : "s"}`;
+}
+
+function getDueSoonDeadlineTime(value) {
+  const time = Date.parse(value || "");
+  return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
+}
+
+function getDueSoonDeadlineSummaryText(summary) {
+  const deadlineLabel = formatDueSoonDeadlineDate(summary?.dueSoonDeadline);
+  return deadlineLabel
+    ? `Due soon: ${deadlineLabel}`
+    : getDueSoonNotificationSummaryText(Number(summary?.dueSoonNotificationCount) || 0);
+}
+
+function getReminderNotificationTotal(summary) {
+  return (Number(summary?.overdueReminderCount) || 0) +
+    (Number(summary?.dueSoonNotificationCount) || 0);
+}
+
+function buildReminderNotificationSummaryTexts(summary) {
+  const texts = [];
+  const overdueReminderCount = Number(summary?.overdueReminderCount) || 0;
+  const dueSoonNotificationCount = Number(summary?.dueSoonNotificationCount) || 0;
+  if (overdueReminderCount > 0) {
+    texts.push(getOverdueReminderSummaryText(overdueReminderCount));
+  }
+  if (dueSoonNotificationCount > 0) {
+    texts.push(getDueSoonDeadlineSummaryText(summary));
+  }
+  return texts;
 }
 
 function getStreakSummaryText(streak) {
@@ -134,8 +174,9 @@ function appendNotificationTaskSummary(card, row) {
   actionsWrap.appendChild(buildNotificationTaskSummaryRow(row));
 }
 
-function buildReminderNotificationRow(task, overdueCount, earliestTime) {
+function buildReminderNotificationRow(task, summary = {}) {
   const taskId = toText(task?.id, `reminder-task-${Date.now()}`);
+  const earliestTime = Number(summary.earliestTime);
   return {
     ...task,
     id: taskId,
@@ -157,7 +198,9 @@ function buildReminderNotificationRow(task, overdueCount, earliestTime) {
     timeMapIds: getTaskTimeMapIds(task),
     sectionLabel: getSectionLabel(task?.section, state.settingsCache),
     subsectionLabel: getSubsectionLabel(task?.section, task?.subsection, state.settingsCache),
-    notificationSummaryTexts: [getReminderSummaryText(overdueCount)],
+    notificationSummaryTexts: buildReminderNotificationSummaryTexts(summary),
+    notificationReminderCount: Number(summary.overdueReminderCount) || 0,
+    notificationDeadlineNotificationCount: Number(summary.dueSoonNotificationCount) || 0,
     notificationCreatedAt:
       Number.isFinite(earliestTime) ? new Date(earliestTime).toISOString() : ""
   };
@@ -180,6 +223,48 @@ function setEarlierNotificationCreatedAt(existing, createdAt) {
   if (!Number.isFinite(currentTime) || nextTime < currentTime) {
     existing.notificationCreatedAt = createdAt;
   }
+}
+
+function appendReminderSummary(existing, summary) {
+  if (!existing || getReminderNotificationTotal(summary) <= 0) {return;}
+  buildReminderNotificationSummaryTexts(summary).forEach((summaryText) => {
+    appendNotificationSummary(existing, summaryText);
+  });
+  existing.notificationReminderCount =
+    (Number(existing.notificationReminderCount) || 0) +
+    (Number(summary.overdueReminderCount) || 0);
+  existing.notificationDeadlineNotificationCount =
+    (Number(existing.notificationDeadlineNotificationCount) || 0) +
+    (Number(summary.dueSoonNotificationCount) || 0);
+}
+
+function buildTaskReminderNotificationSummary(task, nowTime) {
+  const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
+  const summary = {
+    overdueReminderCount: 0,
+    dueSoonNotificationCount: 0,
+    dueSoonDeadline: "",
+    dueSoonDeadlineTime: Number.POSITIVE_INFINITY,
+    earliestTime: Number.POSITIVE_INFINITY
+  };
+  reminders.forEach((entry) => {
+    if (!entry || entry.dismissedAt) {return;}
+    const remindTime = Date.parse(entry.remindAt);
+    if (!Number.isFinite(remindTime) || remindTime > nowTime) {return;}
+    if (isDeadlineNotificationReminder(entry)) {
+      summary.dueSoonNotificationCount += 1;
+      const deadline = entry.deadline || task?.deadline || "";
+      const deadlineTime = getDueSoonDeadlineTime(deadline);
+      if (deadlineTime < summary.dueSoonDeadlineTime) {
+        summary.dueSoonDeadline = deadline;
+        summary.dueSoonDeadlineTime = deadlineTime;
+      }
+    } else {
+      summary.overdueReminderCount += 1;
+    }
+    summary.earliestTime = Math.min(summary.earliestTime, remindTime);
+  });
+  return summary;
 }
 
 export function getAtRiskStreakCount(tasks = state.tasksCache, options = {}) {
@@ -216,27 +301,20 @@ export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) 
   });
   (tasks || []).forEach((task) => {
     if (task?.completed) {return;}
-    const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
-    let overdueCount = 0;
-    let earliestTime = Number.POSITIVE_INFINITY;
-    reminders.forEach((entry) => {
-      if (!entry || entry.dismissedAt) {return;}
-      const remindTime = Date.parse(entry.remindAt);
-      if (!Number.isFinite(remindTime) || remindTime > nowTime) {return;}
-      overdueCount += 1;
-      earliestTime = Math.min(earliestTime, remindTime);
-    });
-    if (overdueCount <= 0) {return;}
+    const reminderSummary = buildTaskReminderNotificationSummary(task, nowTime);
+    if (getReminderNotificationTotal(reminderSummary) <= 0) {return;}
     const existing = rowsById.get(task?.id || "");
     if (existing) {
-      appendNotificationSummary(existing, getReminderSummaryText(overdueCount));
+      appendReminderSummary(existing, reminderSummary);
       setEarlierNotificationCreatedAt(
         existing,
-        Number.isFinite(earliestTime) ? new Date(earliestTime).toISOString() : ""
+        Number.isFinite(reminderSummary.earliestTime)
+          ? new Date(reminderSummary.earliestTime).toISOString()
+          : ""
       );
       return;
     }
-    const reminderRow = buildReminderNotificationRow(task, overdueCount, earliestTime);
+    const reminderRow = buildReminderNotificationRow(task, reminderSummary);
     rows.push(reminderRow);
     rowsById.set(reminderRow.id, reminderRow);
   });
@@ -253,7 +331,7 @@ export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) 
       return;
     }
     const streakRow = {
-      ...buildReminderNotificationRow(task, 0, Number.NaN),
+      ...buildReminderNotificationRow(task, { earliestTime: Number.NaN }),
       notificationSummaryTexts: [summaryText],
       notificationCreatedAt: createdAt
     };

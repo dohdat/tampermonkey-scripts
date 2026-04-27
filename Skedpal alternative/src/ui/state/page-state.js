@@ -37,6 +37,8 @@ export const state = {
   notificationCenterOpen: false,
   notificationCenterTab: "notifications",
   notificationActivityItems: [],
+  notificationReadIds: new Set(),
+  notificationSelectedReadIds: new Set(),
   taskTitleEditCleanup: null,
   taskTitleNeedsSubsectionPrefix: false,
   settingsActiveSection: "general",

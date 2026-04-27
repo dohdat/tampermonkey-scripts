@@ -98,6 +98,7 @@ elements.set("notification-center-panel", new FakeElement("div"));
 elements.set("notification-center-content", new FakeElement("div"));
 elements.set("notification-center-tab-notifications", new FakeElement("button"));
 elements.set("notification-center-tab-activities", new FakeElement("button"));
+elements.set("notification-center-mark-read", new FakeElement("button"));
 
 function findByTestId(root, testId) {
   const matches = [];
@@ -144,23 +145,33 @@ installDomStubs();
 
 const notifications = await import("../src/ui/notifications.js");
 const {
+  buildNotificationCenterActivityItem,
+  buildNotificationCenterItem
+} = await import("../src/ui/notification-center-dom.js");
+const {
+  getNotificationReadIds
+} = await import("../src/ui/notification-read-state.js");
+const {
   closeNotificationCenter,
   isNotificationCenterOpen,
   isTypingTarget,
   openNotificationCenter,
+  markAllNotificationCenterRead,
   hideNotificationBanner,
   openLatestNotification,
   setNotificationCenterTab,
   showNotificationBanner,
   showUndoBanner,
-  syncNotificationToggleState
+  syncNotificationToggleState,
+  toggleNotificationCenterSelection
 } =
   notifications;
 const { domRefs } = await import("../src/ui/constants.js");
 const {
   TASK_IMAGE_DELETED_ALL_LABEL,
   TASK_IMAGE_DELETED_LABEL,
-  TASK_LINK_ATTACHED_LABEL
+  TASK_LINK_ATTACHED_LABEL,
+  TASK_DEADLINE_NOTIFICATION_SOURCE
 } = await import("../src/ui/constants.js");
 const {
   TASK_TITLE_GRAMMAR_UNDO_BANNER_MESSAGE
@@ -186,6 +197,7 @@ describe("notifications", () => {
     elements.set("notification-center-content", new FakeElement("div"));
     elements.set("notification-center-tab-notifications", new FakeElement("button"));
     elements.set("notification-center-tab-activities", new FakeElement("button"));
+    elements.set("notification-center-mark-read", new FakeElement("button"));
     elements.get("notification-banner").classList.remove("hidden");
     elements.get("notification-message").textContent = "";
     elements.get("notification-undo").disabled = false;
@@ -207,6 +219,8 @@ describe("notifications", () => {
     state.notificationCenterOpen = false;
     state.notificationCenterTab = "notifications";
     state.notificationActivityItems = [];
+    state.notificationReadIds = new Set();
+    state.notificationSelectedReadIds = new Set();
     state.reminderBannerCount = 0;
     state.tasksCache = [];
   });
@@ -560,21 +574,41 @@ describe("notifications", () => {
     assert.strictEqual(emptyTitle[0].textContent, "No activity yet");
   });
 
-  it("renders overdue reminder tasks and ignores invalid tab changes", () => {
+  it("renders reminder tasks and ignores invalid tab changes", () => {
     const content = elements.get("notification-center-content");
     const badge = elements.get("notification-toggle-badge");
+    const banner = elements.get("notification-banner");
     const now = new Date();
     const past = new Date(now.getTime() - 3600000).toISOString();
     const olderPast = new Date(now.getTime() - 7200000).toISOString();
     const future = new Date(now.getTime() + 3600000).toISOString();
+    const deadline = new Date(2026, 5, 14).toISOString();
+    const deadlineLabel = new Date(2026, 5, 14).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric"
+    });
 
     state.tasksCache = [
       { id: "done", title: "Done", completed: true, reminders: [{ remindAt: past }] },
       { id: "skip", title: "Skip", reminders: [{ remindAt: future }, { remindAt: past, dismissedAt: past }] },
       { id: "task-1", title: "Standup", reminders: [{ remindAt: past, dismissedAt: "" }] },
-      { id: "task-2", title: "Deep work", reminders: [{ remindAt: olderPast, dismissedAt: "" }] }
+      {
+        id: "task-2",
+        title: "Deep work",
+        deadline,
+        reminders: [
+          {
+            remindAt: olderPast,
+            dismissedAt: "",
+            deadline,
+            source: TASK_DEADLINE_NOTIFICATION_SOURCE
+          }
+        ]
+      }
     ];
 
+    showNotificationBanner(`Due soon: ${deadlineLabel}`, { autoHideMs: 0 });
     content.replaceChildren = undefined;
     content.children = [new FakeElement("div")];
     content.textContent = "stale";
@@ -584,8 +618,14 @@ describe("notifications", () => {
 
     const rows = findByTestId(content, "notification-center-task-row");
     const cards = findByTestId(content, "task-card");
+    const summaries = findByTestId(content, "notification-center-task-summary-text-0")
+      .map((entry) => entry.textContent)
+      .sort();
     assert.strictEqual(rows.length, 2);
     assert.strictEqual(cards.length, 2);
+    assert.deepStrictEqual(summaries, ["1 overdue reminder", `Due soon: ${deadlineLabel}`]);
+    assert.strictEqual(findByTestId(content, "notification-center-item").length, 0);
+    assert.strictEqual(banner.classList.contains("hidden"), true);
     assert.strictEqual(badge.textContent, "2");
   });
 
@@ -819,6 +859,108 @@ describe("notifications", () => {
     } finally {
       Date.now = originalDateNow;
     }
+  });
+
+  it("renders unread dots and marks visible notifications read", async () => {
+    state.needsSchedulingNoticeCount = 1;
+
+    openNotificationCenter({ tab: "notifications" });
+
+    const content = elements.get("notification-center-content");
+    const markReadButton = elements.get("notification-center-mark-read");
+    const dots = findByTestId(content, "notification-center-unread-dot");
+    assert.strictEqual(dots.length, 1);
+    assert.strictEqual(dots[0].tagName, "BUTTON");
+    assert.strictEqual(dots[0].attributes["aria-pressed"], "false");
+    assert.strictEqual(markReadButton.disabled, true);
+
+    toggleNotificationCenterSelection(dots[0].dataset.notificationSelect);
+
+    const selectedDots = findByTestId(content, "notification-center-unread-dot");
+    assert.strictEqual(selectedDots[0].attributes["aria-pressed"], "true");
+    assert.strictEqual(markReadButton.disabled, false);
+
+    await markAllNotificationCenterRead();
+
+    assert.strictEqual(findByTestId(content, "notification-center-unread-dot").length, 0);
+    assert.strictEqual(findByTestId(content, "notification-center-item").length, 0);
+    assert.strictEqual(findByTestId(content, "notification-center-empty").length, 1);
+    assert.strictEqual(markReadButton.disabled, true);
+    assert.strictEqual(elements.get("notification-toggle-badge").textContent, "1");
+  });
+
+  it("dismisses selected due soon notifications when marking read", async () => {
+    const originalDateNow = Date.now;
+    const now = new Date(2026, 3, 26, 10, 0, 0);
+    const calls = [];
+
+    try {
+      Date.now = () => now.getTime();
+      state.tasksCache = [
+        {
+          id: "due-soon-1",
+          title: "File taxes",
+          deadline: new Date(2026, 3, 27).toISOString(),
+          scheduleStatus: "unscheduled",
+          reminders: [
+            {
+              id: "deadline-reminder-1",
+              remindAt: new Date(now.getTime() - 60000).toISOString(),
+              dismissedAt: "",
+              source: TASK_DEADLINE_NOTIFICATION_SOURCE
+            }
+          ]
+        }
+      ];
+
+      openNotificationCenter({ tab: "notifications" });
+      const content = elements.get("notification-center-content");
+      const dueSoonDots = findByTestId(content, "notification-center-task-unread-dot");
+      assert.strictEqual(dueSoonDots.length, 1);
+
+      toggleNotificationCenterSelection(dueSoonDots[0].dataset.notificationSelect);
+      await markAllNotificationCenterRead({
+        dismissDueSoonNotificationFn: async (taskId, options) => {
+          calls.push({ taskId, options });
+        }
+      });
+
+      assert.deepStrictEqual(calls, [
+        {
+          taskId: "due-soon-1",
+          options: { source: TASK_DEADLINE_NOTIFICATION_SOURCE }
+        }
+      ]);
+      assert.strictEqual(findByTestId(content, "notification-center-task-row").length, 0);
+      assert.strictEqual(findByTestId(content, "notification-center-empty").length, 1);
+    } finally {
+      Date.now = originalDateNow;
+    }
+  });
+
+  it("renders notification item fallback values and repairs read state", () => {
+    state.notificationReadIds = null;
+    assert.ok(getNotificationReadIds() instanceof Set);
+
+    const item = buildNotificationCenterItem({
+      id: "fallback-item",
+      dismissible: true,
+      affectedTasks: [{}]
+    }, 0);
+    const focusButton = findByTestId(item, "notification-center-item-focus-0-0")[0];
+    assert.strictEqual(focusButton.textContent, "Untitled task");
+    assert.strictEqual(focusButton.dataset.taskId, "");
+    assert.strictEqual(findByTestId(item, "notification-center-item-dismiss-0").length, 1);
+
+    const activity = buildNotificationCenterActivityItem({ createdAt: "bad" }, 0, () => "");
+    assert.strictEqual(
+      findByTestId(activity, "notification-center-activity-message-0")[0].textContent,
+      ""
+    );
+    assert.strictEqual(
+      findByTestId(activity, "notification-center-activity-meta-0")[0].textContent,
+      "Just now"
+    );
   });
 
   it("supports notification center fallback DOM helpers", () => {

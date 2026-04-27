@@ -44,11 +44,18 @@ class FakeElement {
   }
 
   appendChild(child) {
+    child.parentNode = this;
     this.children.push(child);
     if (this.tagName === "SELECT" && child?.selected) {
       this.value = child.value || "";
     }
     return child;
+  }
+
+  remove() {
+    if (!this.parentNode) {return;}
+    this.parentNode.children = this.parentNode.children.filter((child) => child !== this);
+    this.parentNode = null;
   }
 
   addEventListener(type, handler) {
@@ -175,7 +182,9 @@ const elementIds = [
   "task-min-block",
   "task-priority",
   "task-deadline",
+  "task-deadline-clear",
   "task-start-from",
+  "task-start-from-clear",
   "task-timemap-options",
   "task-subtask-schedule-wrap",
   "task-subtask-schedule",
@@ -304,7 +313,9 @@ function wireDomRefs() {
   domRefs.taskLinkInput = elementMap.get("task-link");
   domRefs.taskDurationInput = elementMap.get("task-duration");
   domRefs.taskDeadlineInput = elementMap.get("task-deadline");
+  domRefs.taskDeadlineClearBtn = elementMap.get("task-deadline-clear");
   domRefs.taskStartFromInput = elementMap.get("task-start-from");
+  domRefs.taskStartFromClearBtn = elementMap.get("task-start-from-clear");
   domRefs.taskPriorityInput = elementMap.get("task-priority");
   domRefs.taskMinBlockInput = elementMap.get("task-min-block");
   domRefs.taskParentIdInput = elementMap.get("task-parent-id");
@@ -1977,6 +1988,8 @@ describe("sections ui", () => {
     assert.strictEqual(priorityInput.value, "3");
     assert.strictEqual(deadlineInput.value, "");
     assert.strictEqual(startFromInput.value, "");
+    assert.strictEqual(elementMap.get("task-deadline-clear").classList.contains("hidden"), true);
+    assert.strictEqual(elementMap.get("task-start-from-clear").classList.contains("hidden"), true);
     assert.strictEqual(taskTemplateSelect.value, "");
     assert.strictEqual(streakEnabledInput.checked, false);
     assert.strictEqual(taskSubtaskScheduleWrap.classList.contains("hidden"), true);
@@ -2097,6 +2110,8 @@ describe("sections ui", () => {
       subtaskScheduleMode: "sequential"
     };
     state.tasksCache = [task, { id: "child-1", subtaskParentId: "task-1" }];
+    elementMap.get("task-deadline-clear").classList.add("hidden");
+    elementMap.get("task-start-from-clear").classList.add("hidden");
 
     openTaskEdit(null, { switchView: false });
     assert.strictEqual(elementMap.get("task-id").value, "");
@@ -2112,6 +2127,8 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-priority").value, "5");
     assert.strictEqual(elementMap.get("task-deadline").value, "2026-03-10");
     assert.strictEqual(elementMap.get("task-start-from").value, "2026-03-05");
+    assert.strictEqual(elementMap.get("task-deadline-clear").classList.contains("hidden"), false);
+    assert.strictEqual(elementMap.get("task-start-from-clear").classList.contains("hidden"), false);
     assert.strictEqual(elementMap.get("task-subtask-schedule-wrap").classList.contains("hidden"), false);
     assert.strictEqual(elementMap.get("task-subtask-schedule").value, "sequential");
 
@@ -2132,6 +2149,8 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-priority").value, "3");
     assert.strictEqual(elementMap.get("task-deadline").value, "");
     assert.strictEqual(elementMap.get("task-start-from").value, "");
+    assert.strictEqual(elementMap.get("task-deadline-clear").classList.contains("hidden"), true);
+    assert.strictEqual(elementMap.get("task-start-from-clear").classList.contains("hidden"), true);
   });
 
   it("opens template editors with template-specific modal copy", () => {

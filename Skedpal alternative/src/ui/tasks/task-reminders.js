@@ -26,6 +26,11 @@ import { buildPendingReminderEntries } from "./task-reminder-preview.js";
 import { buildExistingReminderRow, buildPendingReminderRow } from "./task-reminder-modal-rows.js";
 import { applyReminderPanelPosition, resetReminderPanelPosition, resolveReminderAnchorFromEvent } from "./task-reminder-modal-position.js";
 import { shouldEnableReminderAddButton, shouldEnableReminderSaveButton } from "./task-reminder-modal-state.js";
+import {
+  formatReminderBannerMessage,
+  getOverdueReminderCounts,
+  getReminderCountTotal
+} from "./task-reminder-notification-summary.js";
 import { initModalKeyboardShortcuts } from "../modal-keyboard.js";
 
 const SECONDS_PER_DAY = MS_PER_DAY / MS_PER_SECOND;
@@ -97,17 +102,15 @@ export function getOverdueReminders(task, now = new Date()) {
 
 export function renderTaskReminderBadge(tasks = state.tasksCache) {
   const { taskReminderBadge } = domRefs;
-  const overdueCount = (tasks || []).reduce(
-    (total, task) => total + getOverdueReminders(task).length,
-    0
-  );
+  const reminderCounts = getOverdueReminderCounts(tasks, getOverdueReminders);
+  const overdueCount = getReminderCountTotal(reminderCounts);
   state.reminderBannerCount = overdueCount;
   if (taskReminderBadge) {
     taskReminderBadge.textContent = "";
     taskReminderBadge.classList.add("hidden");
   }
   const zoomTarget = overdueCount > 0 ? findOverdueReminderTarget(tasks) : null;
-  renderReminderBanner(overdueCount, zoomTarget);
+  renderReminderBanner(overdueCount, zoomTarget, { message: formatReminderBannerMessage(reminderCounts) });
 }
 
 function findOverdueReminderTarget(tasks = []) {
@@ -181,9 +184,9 @@ function dismissReminderBanner(overdueCount) {
   hideNotificationBanner();
 }
 
-function showReminderBanner(overdueCount, nodes, zoomTarget) {
+function showReminderBanner(overdueCount, nodes, zoomTarget, message) {
   const suffix = overdueCount === 1 ? "" : "s";
-  showNotificationBanner(`${overdueCount} overdue reminder${suffix}`);
+  showNotificationBanner(message || `${overdueCount} overdue reminder${suffix}`);
   state.reminderBannerActive = true;
   state.reminderBannerCount = overdueCount;
   if (nodes.undoButton) {
@@ -198,7 +201,7 @@ function showReminderBanner(overdueCount, nodes, zoomTarget) {
   syncNotificationToggleState();
 }
 
-function renderReminderBanner(overdueCount, zoomTarget, { force = false } = {}) {
+function renderReminderBanner(overdueCount, zoomTarget, { force = false, message = "" } = {}) {
   const nodes = getReminderBannerNodes();
   if (!nodes.banner || !nodes.message) {return false;}
   if (overdueCount <= 0) {
@@ -211,18 +214,16 @@ function renderReminderBanner(overdueCount, zoomTarget, { force = false } = {}) 
     syncNotificationToggleState();
     return false;
   }
-  showReminderBanner(overdueCount, nodes, zoomTarget);
+  showReminderBanner(overdueCount, nodes, zoomTarget, message);
   return true;
 }
 
 export function openReminderNotifications({ force = false } = {}) {
-  const overdueCount = (state.tasksCache || []).reduce(
-    (total, task) => total + getOverdueReminders(task).length,
-    0
-  );
+  const reminderCounts = getOverdueReminderCounts(state.tasksCache, getOverdueReminders);
+  const overdueCount = getReminderCountTotal(reminderCounts);
   state.reminderBannerCount = overdueCount;
   const zoomTarget = overdueCount > 0 ? findOverdueReminderTarget(state.tasksCache) : null;
-  return renderReminderBanner(overdueCount, zoomTarget, { force });
+  return renderReminderBanner(overdueCount, zoomTarget, { force, message: formatReminderBannerMessage(reminderCounts) });
 }
 
 function setReminderZoomAction(button, target) {
@@ -545,10 +546,12 @@ async function handleReminderSave() {
 
 export async function dismissOverdueTaskReminders(taskId, options = {}) {
   const { nowFn, reloadTasksFn, saveTaskFn } = resolveReminderPersistenceDependencies(options);
+  const source = typeof options.source === "string" ? options.source : "";
   if (!taskId) {return;}
   const task = state.tasksCache.find((entry) => entry.id === taskId);
   if (!task) {return;}
-  const overdue = getOverdueReminders(task);
+  const overdue = getOverdueReminders(task)
+    .filter((entry) => !source || entry.source === source);
   if (!overdue.length) {return;}
   const now = nowFn();
   const reminders = normalizeReminders(task.reminders || []).map((entry) =>

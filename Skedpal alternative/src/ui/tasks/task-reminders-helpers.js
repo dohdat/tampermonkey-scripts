@@ -19,23 +19,45 @@ function buildReminderCollisionKey(entry) {
   return `${entry.cadence}:${entry.days}:${entry.repeatMode || ""}`;
 }
 
+function readReminderText(value) {
+  return value ? value : "";
+}
+
+function readReminderNumber(value) {
+  return Number(value) || 0;
+}
+
+function resolveReminderId(id) {
+  return id ? id : uuid();
+}
+
+function resolveReminderCreatedAt(entry) {
+  return readReminderText(entry.createdAt) || readReminderText(entry.remindAt);
+}
+
+function normalizeReminderEntry(entry) {
+  const cadence = normalizeReminderCadence(entry.cadence);
+  return {
+    id: resolveReminderId(entry.id),
+    days: readReminderNumber(entry.days),
+    remindAt: readReminderText(entry.remindAt),
+    createdAt: resolveReminderCreatedAt(entry),
+    dismissedAt: readReminderText(entry.dismissedAt),
+    cadence,
+    repeatMode: normalizeReminderRepeatMode(entry.repeatMode, cadence),
+    lastRemindedAt: readReminderText(entry.lastRemindedAt),
+    source: readReminderText(entry.source),
+    deadline: readReminderText(entry.deadline),
+    offsetValue: readReminderNumber(entry.offsetValue),
+    offsetUnit: readReminderText(entry.offsetUnit)
+  };
+}
+
 export function normalizeReminders(reminders = []) {
   if (!Array.isArray(reminders)) {return [];}
   return reminders
     .filter((entry) => entry && typeof entry === "object")
-    .map((entry) => {
-      const cadence = normalizeReminderCadence(entry.cadence);
-      return {
-        id: entry.id || uuid(),
-        days: Number(entry.days) || 0,
-        remindAt: entry.remindAt || "",
-        createdAt: entry.createdAt || entry.remindAt || "",
-        dismissedAt: entry.dismissedAt || "",
-        cadence,
-        repeatMode: normalizeReminderRepeatMode(entry.repeatMode, cadence),
-        lastRemindedAt: entry.lastRemindedAt || ""
-      };
-    })
+    .map((entry) => normalizeReminderEntry(entry))
     .filter((entry) => entry.days > 0 && Boolean(entry.remindAt));
 }
 

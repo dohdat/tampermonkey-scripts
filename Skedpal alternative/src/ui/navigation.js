@@ -16,7 +16,7 @@ import {
 } from "./utils.js";
 import { renderTasks } from "./tasks/tasks-render.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
-import { isTypingTarget } from "./notifications.js";
+import { closeNotificationCenter, isTypingTarget, openNotificationCenter } from "./notifications.js";
 import {
   cleanupCalendarView,
   focusCalendarNow,
@@ -43,6 +43,25 @@ function getViews() {
 
 function getNavButtons() {
   return domRefs.navButtons || [];
+}
+
+function getAllowedViewIds(views, navButtons) {
+  return [
+    ...new Set([
+      ...navButtons.map((btn) => btn.dataset.view).filter(Boolean),
+      ...views.map((view) => view.id).filter(Boolean)
+    ])
+  ];
+}
+
+function syncNotificationCenterForView(viewId) {
+  if (viewId === "notifications") {
+    openNotificationCenter({ tab: state.notificationCenterTab || "notifications" });
+    return;
+  }
+  if (state.notificationCenterOpen) {
+    closeNotificationCenter();
+  }
 }
 
 function setSplitFlag(node, isSplit) {
@@ -266,7 +285,7 @@ export function switchView(target, options = {}) {
   } = options;
   const navButtons = getNavButtons();
   const views = getViews();
-  const allowedViews = navButtons.map((btn) => btn.dataset.view);
+  const allowedViews = getAllowedViewIds(views, navButtons);
   const resolvedTarget = allowedViews.includes(target) ? target : "tasks";
   setActiveViewShell(resolvedTarget);
   renderReportIfVisible(state.tasksCache);
@@ -322,6 +341,7 @@ export function switchView(target, options = {}) {
     replayViewAnimation(targetView);
   }
   updateNavButtonState(navButtons, resolvedTarget);
+  syncNotificationCenterForView(resolvedTarget);
   syncCalendarViewRuntime();
   maybeResetScroll(currentView, resolvedTarget);
 }

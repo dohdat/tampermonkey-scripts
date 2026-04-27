@@ -46,6 +46,11 @@ import {
   renderTaskTimeMapOverrides,
   resetTaskTimeMapOverrides
 } from "./task-timemap-overrides.js";
+import {
+  populateTaskDeadlineNotification,
+  resetTaskDeadlineNotificationUi,
+  syncTaskDeadlineNotificationUi
+} from "./task-deadline-notifications.js";
 import { setTaskNotesEditorValue } from "./task-notes.js";
 import { resetTaskListAssistant } from "./task-ai.js";
 import { openTaskForm, closeTaskForm } from "../ui.js";
@@ -280,6 +285,11 @@ function syncTaskLinkClear() {
   toggleClearButtonVisibility(taskLinkInput, taskLinkClearBtn);
 }
 
+function syncTaskDateClearButtons() {
+  toggleClearButtonVisibility(taskStartFromInput, domRefs.taskStartFromClearBtn);
+  toggleClearButtonVisibility(taskDeadlineInput, domRefs.taskDeadlineClearBtn);
+}
+
 function setCheckboxValue(input, checked) {
   if (input) {
     input.checked = Boolean(checked);
@@ -322,7 +332,9 @@ export function resetTaskForm(shouldClose = false) {
   applyPrioritySelectColor(taskPriorityInput);
   notifyPriorityChange();
   taskDeadlineInput.value = "";
+  resetTaskDeadlineNotificationUi();
   taskStartFromInput.value = "";
+  syncTaskDateClearButtons();
   resetTaskAvailabilityRules();
   resetTaskTimeMapOverrides();
   setCheckboxValue(taskStreakEnabledInput, DEFAULT_TASK_STREAK_ENABLED);
@@ -369,7 +381,9 @@ function setTaskFormBasics({
   applyPrioritySelectColor(taskPriorityInput);
   notifyPriorityChange();
   taskDeadlineInput.value = deadline ? deadline.slice(0, TEN) : "";
+  syncTaskDeadlineNotificationUi();
   taskStartFromInput.value = startFrom ? startFrom.slice(0, TEN) : "";
+  syncTaskDateClearButtons();
   renderTaskAvailabilityRules(availabilityRules);
   renderTaskTimeMapOverrides(timeMapOverrides);
   setCheckboxValue(taskStreakEnabledInput, streakEnabled);
@@ -496,6 +510,7 @@ function populateTaskEditBasics(task) {
     repeat: task.repeat,
     streakEnabled: task.streakEnabled
   });
+  populateTaskDeadlineNotification(task.reminders || []);
 }
 
 function syncTaskEditScheduling(task, isParentTask) {

@@ -103,6 +103,7 @@ const {
   getNotificationTaskRows
 } = await import("../src/ui/notification-center-task-rows.js");
 const { state } = await import("../src/ui/state/page-state.js");
+const { TASK_DEADLINE_NOTIFICATION_SOURCE } = await import("../src/ui/constants.js");
 
 describe("notification center task rows", () => {
   beforeEach(() => {
@@ -141,9 +142,15 @@ describe("notification center task rows", () => {
     );
   });
 
-  it("merges overdue reminder summaries into missed rows and fills reminder defaults", () => {
+  it("separates overdue reminder and due soon notification summaries", () => {
     const now = Date.now();
     const past = new Date(now - 3600000).toISOString();
+    const deadline = new Date(2026, 5, 14).toISOString();
+    const deadlineLabel = new Date(2026, 5, 14).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric"
+    });
     const rows = getNotificationTaskRows([
       {
         id: "combo-task",
@@ -157,8 +164,17 @@ describe("notification center task rows", () => {
         timeMapIds: [],
         section: "sec-1",
         subsection: "sub-1",
+        deadline,
         repeat: { type: "none" },
-        reminders: [{ remindAt: past, dismissedAt: "" }]
+        reminders: [
+          { remindAt: past, dismissedAt: "" },
+          {
+            remindAt: past,
+            dismissedAt: "",
+            deadline,
+            source: TASK_DEADLINE_NOTIFICATION_SOURCE
+          }
+        ]
       },
       {
         id: "expected-task",
@@ -173,7 +189,14 @@ describe("notification center task rows", () => {
         repeat: { type: "none" }
       },
       {
-        reminders: [{ remindAt: past, dismissedAt: "" }]
+        reminders: [
+          {
+            remindAt: past,
+            dismissedAt: "",
+            deadline,
+            source: TASK_DEADLINE_NOTIFICATION_SOURCE
+          }
+        ]
       }
     ]);
 
@@ -181,12 +204,40 @@ describe("notification center task rows", () => {
     const expectedRow = rows.find((row) => row.id === "expected-task");
     const reminderOnlyRow = rows.find((row) => row.id !== "combo-task" && row.id !== "expected-task");
 
-    assert.deepStrictEqual(comboRow.notificationSummaryTexts, ["Missed 3", "1 overdue reminder"]);
+    assert.deepStrictEqual(comboRow.notificationSummaryTexts, [
+      "Missed 3",
+      "1 overdue reminder",
+      `Due soon: ${deadlineLabel}`
+    ]);
+    assert.strictEqual(comboRow.notificationReminderCount, 1);
+    assert.strictEqual(comboRow.notificationDeadlineNotificationCount, 1);
     assert.strictEqual(expectedRow.notificationSummaryTexts[0], "Missed 1 of 2");
     assert.strictEqual(reminderOnlyRow.title, "Untitled task");
+    assert.strictEqual(reminderOnlyRow.notificationSummaryTexts[0], `Due soon: ${deadlineLabel}`);
+    assert.strictEqual(reminderOnlyRow.notificationReminderCount, 0);
+    assert.strictEqual(reminderOnlyRow.notificationDeadlineNotificationCount, 1);
     assert.strictEqual(reminderOnlyRow.status, "unscheduled");
     assert.strictEqual(reminderOnlyRow.sectionLabel, "No section");
     assert.strictEqual(reminderOnlyRow.subsectionLabel, "No subsection");
+
+    const wrapper = buildNotificationCenterTaskRow(
+      reminderOnlyRow,
+      buildNotificationTaskRowContext([reminderOnlyRow])
+    );
+    assert.strictEqual(
+      findByTestId(
+        wrapper,
+        "notification-center-task-notification-dismiss"
+      ).length,
+      0
+    );
+    assert.strictEqual(
+      findByTestId(
+        wrapper,
+        "notification-center-task-summary-text-0"
+      )[0].textContent,
+      `Due soon: ${deadlineLabel}`
+    );
   });
 
   it("adds and merges at-risk streak summaries for streak-enabled repeat tasks", () => {

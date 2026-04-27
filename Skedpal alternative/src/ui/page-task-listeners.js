@@ -33,6 +33,7 @@ import {
 } from "./tasks/task-title-grammar-undo.js";
 import { initTaskTemplateSelect } from "./tasks/task-template-select.js";
 import { initTaskTimeMapOverrides } from "./tasks/task-timemap-overrides.js";
+import { setupTaskDeadlineNotificationListeners } from "./tasks/task-deadline-notifications.js";
 import { fixTaskTitleGrammar } from "./tasks/task-ai.js";
 import {
   handleTaskSubmit,
@@ -338,7 +339,7 @@ function setupTaskLinkClear(cleanupFns) {
 }
 
 function setupTaskStartFromClear(cleanupFns) {
-  const taskStartFromClearBtn = document.querySelector('[data-test-skedpal="task-start-from-clear"]');
+  const taskStartFromClearBtn = domRefs.taskStartFromClearBtn;
   if (!domRefs.taskStartFromInput || !taskStartFromClearBtn) {return;}
   const syncStartFromClear = () =>
     toggleClearButtonVisibility(domRefs.taskStartFromInput, taskStartFromClearBtn);
@@ -354,7 +355,7 @@ function setupTaskStartFromClear(cleanupFns) {
 }
 
 function setupTaskDeadlineClear(cleanupFns) {
-  const taskDeadlineClearBtn = document.querySelector('[data-test-skedpal="task-deadline-clear"]');
+  const taskDeadlineClearBtn = domRefs.taskDeadlineClearBtn;
   if (!domRefs.taskDeadlineInput || !taskDeadlineClearBtn) {return;}
   const syncDeadlineClear = () =>
     toggleClearButtonVisibility(domRefs.taskDeadlineInput, taskDeadlineClearBtn);
@@ -632,6 +633,7 @@ export function registerTaskFormHandlers() {
   setupTaskLinkClear(cleanupFns);
   setupTaskStartFromClear(cleanupFns);
   setupTaskDeadlineClear(cleanupFns);
+  setupTaskDeadlineNotificationListeners(cleanupFns);
   setupTaskDuration(cleanupFns);
   setupTaskTitle(cleanupFns);
   setupTaskPriority(cleanupFns);

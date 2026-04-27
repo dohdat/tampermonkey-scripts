@@ -177,6 +177,7 @@ function parseTaskListClick(btn) {
     duplicateTaskId: btn.dataset.duplicateTask,
     remindTaskId: btn.dataset.remindTask,
     dismissReminderTaskId: btn.dataset.dismissReminder,
+    dismissReminderSource: btn.dataset.dismissReminderSource,
     clearRemindersTaskId: btn.dataset.clearReminders,
     addSubtaskId: btn.dataset.addSubtask,
     viewTaskAttachmentsId: btn.dataset.viewTaskAttachments,
@@ -469,7 +470,9 @@ async function handleTaskActions(action, options = {}) {
     },
     {
       when: Boolean(action.dismissReminderTaskId),
-      run: () => dismissOverdueTaskReminders(action.dismissReminderTaskId)
+      run: () => dismissOverdueTaskReminders(action.dismissReminderTaskId, {
+        source: action.dismissReminderSource
+      })
     },
     {
       when: Boolean(action.clearRemindersTaskId),

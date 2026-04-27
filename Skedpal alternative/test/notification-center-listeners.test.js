@@ -139,6 +139,7 @@ const {
   handleNotificationCenterDocumentClick,
   handleNotificationCenterDoubleClick,
   handleNotificationCenterEscape,
+  handleNotificationMarkAllReadClick,
   handleNotificationToggleClick,
   shouldCloseNotificationCenterForButton
 } = await import("../src/ui/notification-center-listeners.js");
@@ -158,11 +159,14 @@ describe("notification center listeners", () => {
     elements.set("notification-center-content", new FakeElement());
     elements.set("notification-center-tab-notifications", new FakeElement("button"));
     elements.set("notification-center-tab-activities", new FakeElement("button"));
+    elements.set("notification-center-mark-read", new FakeElement("button"));
     elements.set("report-delay-date", new FakeElement("input"));
     domRefs.reportDelayInput = elements.get("report-delay-date");
     state.notificationCenterOpen = false;
     state.notificationCenterTab = "notifications";
     state.notificationActivityItems = [];
+    state.notificationReadIds = new Set();
+    state.notificationSelectedReadIds = new Set();
     state.rescheduleFallbackNoticeHydrated = true;
     state.rescheduleFallbackNoticeActive = false;
     state.rescheduleFallbackNoticeCount = 0;
@@ -170,13 +174,14 @@ describe("notification center listeners", () => {
     state.rescheduleFallbackNoticeTaskIds = [];
     state.rescheduleFallbackNoticeSignature = "";
     state.rescheduleFallbackNoticeDismissedSignature = "";
+    state.needsSchedulingNoticeCount = 0;
     state.reminderBannerCount = 0;
     state.tasksCache = [];
     state.expandedTaskDetails = new Set();
     global.__lastDispatchedEvent = null;
   });
 
-  it("toggles the notification center from the toggle", () => {
+  it("opens the notification center from the toggle", () => {
     handleNotificationToggleClick();
 
     assert.strictEqual(state.notificationCenterOpen, true);
@@ -188,10 +193,10 @@ describe("notification center listeners", () => {
 
     handleNotificationToggleClick();
 
-    assert.strictEqual(state.notificationCenterOpen, false);
+    assert.strictEqual(state.notificationCenterOpen, true);
     assert.strictEqual(
       elements.get("notification-center-panel").classList.contains("hidden"),
-      true
+      false
     );
   });
 
@@ -208,6 +213,46 @@ describe("notification center listeners", () => {
     });
 
     assert.strictEqual(state.notificationCenterTab, "activities");
+  });
+
+  it("selects notifications before marking them read from the header action", async () => {
+    let prevented = false;
+    state.needsSchedulingNoticeCount = 1;
+
+    handleNotificationToggleClick();
+    assert.strictEqual(
+      elements.get("notification-center-mark-read").disabled,
+      true
+    );
+
+    const content = elements.get("notification-center-content");
+    const selectButton = content.querySelector("[data-notification-select]");
+    let selectPrevented = false;
+    handleNotificationCenterClick({
+      preventDefault: () => {
+        selectPrevented = true;
+      },
+      target: selectButton
+    });
+
+    assert.strictEqual(selectPrevented, true);
+    assert.strictEqual(
+      elements.get("notification-center-mark-read").disabled,
+      false
+    );
+
+    await handleNotificationMarkAllReadClick({
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(
+      elements.get("notification-center-mark-read").disabled,
+      true
+    );
+    assert.strictEqual(content.querySelector("[data-notification-select]"), null);
   });
 
   it("opens the report delay picker from notification task rows", () => {
@@ -418,6 +463,14 @@ describe("notification center listeners", () => {
       target: buildClosestTarget()
     });
     assert.strictEqual(state.notificationCenterOpen, false);
+
+    state.notificationCenterOpen = true;
+    domRefs.appShell = { dataset: { activeView: "notifications" } };
+    handleNotificationCenterDocumentClick({
+      target: buildClosestTarget()
+    });
+    assert.strictEqual(state.notificationCenterOpen, true);
+    domRefs.appShell = null;
   });
 
   it("handles escape only when the notification center is open", () => {
@@ -426,5 +479,11 @@ describe("notification center listeners", () => {
     state.notificationCenterOpen = true;
     assert.strictEqual(handleNotificationCenterEscape({ key: "Escape" }), true);
     assert.strictEqual(state.notificationCenterOpen, false);
+
+    state.notificationCenterOpen = true;
+    domRefs.appShell = { dataset: { activeView: "notifications" } };
+    assert.strictEqual(handleNotificationCenterEscape({ key: "Escape" }), false);
+    assert.strictEqual(state.notificationCenterOpen, true);
+    domRefs.appShell = null;
   });
 });

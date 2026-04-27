@@ -1,13 +1,16 @@
 import {
   closeNotificationCenter,
   isNotificationCenterOpen,
+  markAllNotificationCenterRead,
   openNotificationCenter,
   setNotificationCenterTab,
-  syncNotificationToggleState
+  syncNotificationToggleState,
+  toggleNotificationCenterSelection
 } from "./notifications.js";
 import { dismissRescheduleFallbackNotification } from "./tasks/reschedule-fallback-notice.js";
 import { handleReportDelayClick } from "./report-delay.js";
 import { state } from "./state/page-state.js";
+import { domRefs } from "./constants.js";
 
 const NOTIFICATION_CLOSE_DATASET_KEYS = [
   "zoomSection",
@@ -112,6 +115,15 @@ function handleNotificationItemFocus(event) {
   return true;
 }
 
+function handleNotificationSelectionToggle(event) {
+  const selectButton = event.target?.closest?.("[data-notification-select]");
+  const readId = selectButton?.dataset?.notificationSelect || "";
+  if (!readId) {return false;}
+  event?.preventDefault?.();
+  toggleNotificationCenterSelection(readId);
+  return true;
+}
+
 export function shouldCloseNotificationCenterForButton(button) {
   const dataset = button?.dataset || {};
   return NOTIFICATION_CLOSE_DATASET_KEYS.some((key) => dataset[key] !== undefined);
@@ -130,14 +142,17 @@ export async function dispatchNotificationCenterTaskButtonClick(
 }
 
 export function handleNotificationToggleClick() {
-  if (isNotificationCenterOpen()) {
-    closeNotificationCenter();
-    return;
-  }
+  window.dispatchEvent?.(new CustomEvent("skedpal:notification-center-open"));
   openNotificationCenter({ tab: "notifications" });
 }
 
+export async function handleNotificationMarkAllReadClick(event) {
+  event?.preventDefault?.();
+  await markAllNotificationCenterRead();
+}
+
 export async function handleNotificationCenterClick(event) {
+  if (handleNotificationSelectionToggle(event)) {return;}
   const tabButton = event.target?.closest?.("[data-notification-center-tab]");
   const tab = tabButton?.dataset?.notificationCenterTab || "";
   if (tab) {
@@ -178,6 +193,7 @@ export function handleNotificationCenterDoubleClick(event) {
 
 export function handleNotificationCenterDocumentClick(event) {
   if (!isNotificationCenterOpen()) {return;}
+  if (domRefs.appShell?.dataset?.activeView === "notifications") {return;}
   const target = event.target;
   if (target?.closest?.("#notification-center-panel")) {return;}
   if (target?.closest?.("#notification-toggle")) {return;}
@@ -186,6 +202,7 @@ export function handleNotificationCenterDocumentClick(event) {
 
 export function handleNotificationCenterEscape(event) {
   if (event.key !== "Escape" || !isNotificationCenterOpen()) {return false;}
+  if (domRefs.appShell?.dataset?.activeView === "notifications") {return false;}
   closeNotificationCenter();
   return true;
 }

@@ -55,6 +55,7 @@ import {
 import { collectTaskAvailabilityRules } from "./task-availability.js";
 import { collectTaskTimeMapOverrides } from "./task-timemap-overrides.js";
 import { getTaskNotesEditorValue } from "./task-notes.js";
+import { readTaskDeadlineNotificationState } from "./task-deadline-notifications.js";
 import { mergeReminderEntries } from "./task-reminders-helpers.js";
 import { requestCreateTaskOverlayClose } from "../overlay-messaging.js";
 import { buildTasksFromAiList } from "./task-ai-helpers.js";
@@ -280,6 +281,7 @@ function getTaskFormValues() {
       parseMinutesInputValue(taskMinBlockInput.value) || DEFAULT_TASK_MIN_BLOCK_MIN,
     priority: Number(document.getElementById("task-priority").value),
     deadline: taskDeadlineInput.value,
+    deadlineNotification: readTaskDeadlineNotificationState(),
     startFrom: taskStartFromInput.value,
     link: (taskLinkInput.value || "").trim(),
     notes: getTaskNotesEditorValue(),

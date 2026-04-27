@@ -1,4 +1,8 @@
-import { SIX_THOUSAND_FIVE_HUNDRED, domRefs } from "./constants.js";
+import {
+  SIX_THOUSAND_FIVE_HUNDRED,
+  TASK_DEADLINE_NOTIFICATION_SOURCE,
+  domRefs
+} from "./constants.js";
 import { buildRescheduleFallbackNotificationItem } from "./reschedule-fallback-notification.js";
 import { state } from "./state/page-state.js";
 import {
@@ -6,6 +10,23 @@ import {
   buildNotificationTaskRowContext,
   getNotificationTaskRows
 } from "./notification-center-task-rows.js";
+import {
+  clearNotificationSelectedReadIds,
+  getNotificationItemReadId,
+  getNotificationReadIdsForRows,
+  getNotificationSelectedReadIds,
+  getNotificationTaskRowReadId,
+  isNotificationRead,
+  markNotificationReadIds,
+  pruneNotificationSelectedReadIds,
+  toggleNotificationSelected
+} from "./notification-read-state.js";
+import {
+  appendTaskRowUnreadDot,
+  buildNotificationCenterActivityItem,
+  buildNotificationCenterEmptyState,
+  buildNotificationCenterItem
+} from "./notification-center-dom.js";
 
 const NOTIFICATION_CENTER_TAB_NOTIFICATIONS = "notifications";
 const NOTIFICATION_CENTER_TAB_ACTIVITIES = "activities";
@@ -52,7 +73,8 @@ function getNotificationCenterNodes() {
     notificationsTab: getById("notification-center-tab-notifications") ||
       domRefs.notificationCenterNotificationsTab,
     activitiesTab: getById("notification-center-tab-activities") ||
-      domRefs.notificationCenterActivitiesTab
+      domRefs.notificationCenterActivitiesTab,
+    markReadButton: getById("notification-center-mark-read")
   };
 }
 
@@ -97,6 +119,22 @@ function clearNodeChildren(node) {
   }
   node.children = [];
   node.textContent = "";
+}
+
+function setNodeDisabled(node, disabled) {
+  if (!node) {return;}
+  node.disabled = Boolean(disabled);
+  setNodeAttribute(node, "aria-disabled", disabled ? "true" : "false");
+}
+
+function syncNotificationCenterReadControls() {
+  const { markReadButton } = getNotificationCenterNodes();
+  if (!markReadButton) {return;}
+  setNodeDisabled(
+    markReadButton,
+    state.notificationCenterTab === NOTIFICATION_CENTER_TAB_ACTIVITIES ||
+      getNotificationSelectedReadIds().size === 0
+  );
 }
 
 function appendActivity(message, kind = "info") {
@@ -171,7 +209,8 @@ function getNotificationTaskRowIssueCount(row) {
   if (!row) {return 0;}
   const summaryCount = (row.notificationSummaryTexts || [])
     .reduce((sum, text) => sum + getNotificationSummaryIssueCount(text), 0);
-  return summaryCount + (row.firstOccurrenceUnscheduled ? 1 : 0);
+  const deadlineNotificationCount = Number(row.notificationDeadlineNotificationCount) || 0;
+  return summaryCount + deadlineNotificationCount + (row.firstOccurrenceUnscheduled ? 1 : 0);
 }
 
 function getNotificationTaskIssueCount(tasks = state.tasksCache) {
@@ -199,7 +238,33 @@ function buildNeedsSchedulingNotificationItem() {
   };
 }
 
-function getNotificationCenterItems() {
+function isTaskIssueBannerMessage(message) {
+  const text = String(message || "").trim();
+  return text.startsWith("Due soon:") ||
+    text.includes("overdue reminder") ||
+    text.includes("due soon notification");
+}
+
+function shouldShowActiveBannerItem(banner, bannerMessage, taskRows = []) {
+  if (!isNotificationBannerVisible(banner) || !bannerMessage) {return false;}
+  if (taskRows.length && isTaskIssueBannerMessage(bannerMessage)) {return false;}
+  return true;
+}
+
+function hideDuplicateTaskIssueBanner(tab = state.notificationCenterTab) {
+  if (tab === NOTIFICATION_CENTER_TAB_ACTIVITIES) {return;}
+  const { banner, message } = getNotificationNodes();
+  const bannerMessage = String(message?.textContent || "").trim();
+  if (
+    isNotificationBannerVisible(banner) &&
+    isTaskIssueBannerMessage(bannerMessage) &&
+    getNotificationTaskRows().length
+  ) {
+    hideNotificationBanner();
+  }
+}
+
+function getNotificationCenterItems(taskRows = []) {
   const items = getOverdueReminderEntries().filter((entry) => entry.id === "reminder-summary");
   const needsSchedulingItem = buildNeedsSchedulingNotificationItem();
   if (needsSchedulingItem) {
@@ -211,7 +276,7 @@ function getNotificationCenterItems() {
   }
   const { banner, message } = getNotificationNodes();
   const bannerMessage = String(message?.textContent || "").trim();
-  if (isNotificationBannerVisible(banner) && bannerMessage) {
+  if (shouldShowActiveBannerItem(banner, bannerMessage, taskRows)) {
     items.unshift({
       id: "active-banner",
       title: "Latest alert",
@@ -231,137 +296,13 @@ function formatActivityTime(value) {
   });
 }
 
-function buildNotificationCenterEmptyState(title, subtitle) {
-  const wrap = document.createElement("div");
-  wrap.className = "notification-center__empty";
-  wrap.setAttribute("data-test-skedpal", "notification-center-empty");
-
-  const art = document.createElement("div");
-  art.className = "notification-center__empty-art";
-  art.setAttribute("data-test-skedpal", "notification-center-empty-art");
-  art.innerHTML = `
-    <svg viewBox="0 0 120 120" width="120" height="120" fill="none" xmlns="http://www.w3.org/2000/svg" data-test-skedpal="notification-center-empty-icon">
-      <path d="M28 42c12-18 52-20 64-6 9 10 4 24-5 31-9 7-10 17-26 21-16 4-37-6-41-20-4-14-2-15 8-26Z" fill="rgba(var(--color-slate-700-rgb),0.38)"></path>
-      <path d="M59 38c4-2 11-2 15 0l11 6c3 2 5 5 5 9v7c0 5-2 8-5 10l-11 6c-4 2-11 2-15 0l-11-6c-3-2-5-5-5-10v-7c0-4 2-7 5-9l11-6Z" fill="rgba(var(--color-slate-800-rgb),0.9)" stroke="rgba(var(--color-slate-600-rgb),0.85)"></path>
-      <path d="M51 51c0-8 6-13 13-13h1l13 27h-14c-7 0-13-6-13-14Z" fill="var(--color-blue-400)"></path>
-      <path d="M60 34v-6M50 37l-4-5M71 36l4-5" stroke="var(--color-blue-400)" stroke-width="3" stroke-linecap="round"></path>
-      <path d="M59 69c0 6 4 11 10 12" stroke="var(--color-slate-200)" stroke-width="4" stroke-linecap="round"></path>
-    </svg>
-  `;
-
-  const heading = document.createElement("div");
-  heading.className = "notification-center__empty-title";
-  heading.textContent = title;
-  heading.setAttribute("data-test-skedpal", "notification-center-empty-title");
-
-  const text = document.createElement("div");
-  text.className = "notification-center__empty-subtitle";
-  text.textContent = subtitle;
-  text.setAttribute("data-test-skedpal", "notification-center-empty-subtitle");
-
-  wrap.appendChild(art);
-  wrap.appendChild(heading);
-  wrap.appendChild(text);
-  return wrap;
-}
-
-function buildNotificationCenterItem(item, index) {
-  const wrap = document.createElement("div");
-  wrap.className = `notification-center__item${
-    item.variant ? ` notification-center__item--${item.variant}` : ""
-  }`;
-  wrap.setAttribute("data-test-skedpal", "notification-center-item");
-
-  const header = document.createElement("div");
-  header.className = "notification-center__item-header";
-  header.setAttribute("data-test-skedpal", `notification-center-item-header-${index}`);
-
-  const titleWrap = document.createElement("div");
-  titleWrap.className = "notification-center__item-title-wrap";
-  titleWrap.setAttribute("data-test-skedpal", `notification-center-item-title-wrap-${index}`);
-
-  const title = document.createElement("div");
-  title.className = "notification-center__item-title";
-  title.textContent = item.title || "Notification";
-  title.setAttribute("data-test-skedpal", `notification-center-item-title-${index}`);
-  titleWrap.appendChild(title);
-
-  if (Number(item.count) > 0) {
-    const badge = document.createElement("span");
-    badge.className = "notification-center__item-badge";
-    badge.textContent = String(item.count);
-    badge.setAttribute("data-test-skedpal", `notification-center-item-badge-${index}`);
-    titleWrap.appendChild(badge);
-  }
-
-  header.appendChild(titleWrap);
-
-  if (item.dismissible) {
-    const dismissButton = document.createElement("button");
-    dismissButton.type = "button";
-    dismissButton.className = "notification-center__item-dismiss";
-    dismissButton.textContent = "Dismiss";
-    dismissButton.dataset.dismissRescheduleFallback = "true";
-    dismissButton.setAttribute("data-dismiss-reschedule-fallback", "true");
-    dismissButton.setAttribute("data-test-skedpal", `notification-center-item-dismiss-${index}`);
-    header.appendChild(dismissButton);
-  }
-
-  const message = document.createElement("div");
-  message.className = "notification-center__item-message";
-  message.textContent = item.message || "";
-  message.setAttribute("data-test-skedpal", `notification-center-item-message-${index}`);
-
-  wrap.appendChild(header);
-  wrap.appendChild(message);
-  if (Array.isArray(item.affectedTasks) && item.affectedTasks.length) {
-    const tasks = document.createElement("div");
-    tasks.className = "notification-center__item-actions";
-    tasks.setAttribute("data-test-skedpal", `notification-center-item-actions-${index}`);
-    item.affectedTasks.forEach((task, taskIndex) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "notification-center__item-link";
-      button.textContent = task.title || "Untitled task";
-      button.dataset.focusNotificationTask = task.id || "";
-      button.dataset.taskId = task.id || "";
-      button.dataset.sectionId = task.sectionId || "";
-      button.dataset.subsectionId = task.subsectionId || "";
-      button.setAttribute("data-focus-notification-task", task.id || "");
-      button.setAttribute("data-test-skedpal", `notification-center-item-focus-${index}-${taskIndex}`);
-      tasks.appendChild(button);
-    });
-    wrap.appendChild(tasks);
-  }
-  return wrap;
-}
-
-function buildNotificationCenterActivityItem(item, index) {
-  const wrap = document.createElement("div");
-  wrap.className = "notification-center__item";
-  wrap.setAttribute("data-test-skedpal", "notification-center-activity-item");
-
-  const meta = document.createElement("div");
-  meta.className = "notification-center__item-meta";
-  meta.textContent = formatActivityTime(item.createdAt) || "Just now";
-  meta.setAttribute("data-test-skedpal", `notification-center-activity-meta-${index}`);
-
-  const message = document.createElement("div");
-  message.className = "notification-center__item-message";
-  message.textContent = item.message || "";
-  message.setAttribute("data-test-skedpal", `notification-center-activity-message-${index}`);
-
-  wrap.appendChild(meta);
-  wrap.appendChild(message);
-  return wrap;
-}
-
 function renderNotificationCenterContent() {
   const { content } = getNotificationCenterNodes();
   if (!content || typeof document?.createElement !== "function") {return;}
   clearNodeChildren(content);
   if (state.notificationCenterTab === NOTIFICATION_CENTER_TAB_ACTIVITIES) {
     const activities = state.notificationActivityItems || [];
+    syncNotificationCenterReadControls();
     if (!activities.length) {
       content.appendChild(
         buildNotificationCenterEmptyState(
@@ -372,12 +313,22 @@ function renderNotificationCenterContent() {
       return;
     }
     activities.forEach((item, index) => {
-      content.appendChild(buildNotificationCenterActivityItem(item, index));
+      content.appendChild(buildNotificationCenterActivityItem(item, index, formatActivityTime));
     });
     return;
   }
-  const taskRows = getNotificationTaskRows();
-  const items = getNotificationCenterItems();
+  const allTaskRows = getNotificationTaskRows();
+  const allItems = getNotificationCenterItems(allTaskRows);
+  const taskRows = allTaskRows.filter((row) =>
+    !isNotificationRead(getNotificationTaskRowReadId(row))
+  );
+  const items = allItems.filter((item) =>
+    !isNotificationRead(getNotificationItemReadId(item))
+  );
+  pruneNotificationSelectedReadIds(
+    getNotificationReadIdsForRows(taskRows, items, state.notificationCenterTab)
+  );
+  syncNotificationCenterReadControls();
   if (!taskRows.length && !items.length) {
     content.appendChild(
       buildNotificationCenterEmptyState(
@@ -393,7 +344,9 @@ function renderNotificationCenterContent() {
   if (taskRows.length) {
     const context = buildNotificationTaskRowContext(taskRows);
     taskRows.forEach((row) => {
-      content.appendChild(buildNotificationCenterTaskRow(row, context));
+      const rowNode = buildNotificationCenterTaskRow(row, context);
+      appendTaskRowUnreadDot(rowNode, row);
+      content.appendChild(rowNode);
     });
   }
 }
@@ -431,8 +384,44 @@ export function setNotificationCenterTab(tab) {
   renderNotificationCenterContent();
 }
 
+async function dismissSelectedDueSoonNotifications(taskRows = [], selectedIds = [], options = {}) {
+  const selectedIdSet = new Set(selectedIds);
+  const taskIds = taskRows
+    .filter((row) => (
+      Number(row.notificationDeadlineNotificationCount) > 0 &&
+      selectedIdSet.has(getNotificationTaskRowReadId(row))
+    ))
+    .map((row) => row.id)
+    .filter(Boolean);
+  const uniqueTaskIds = [...new Set(taskIds)];
+  if (!uniqueTaskIds.length) {return;}
+  const dismissFn = options.dismissDueSoonNotificationFn ||
+    (await import("./tasks/task-reminders.js")).dismissOverdueTaskReminders;
+  await Promise.all(uniqueTaskIds.map((taskId) =>
+    dismissFn(taskId, { source: TASK_DEADLINE_NOTIFICATION_SOURCE })
+  ));
+}
+
+export async function markAllNotificationCenterRead(options = {}) {
+  const selectedIds = [...getNotificationSelectedReadIds()];
+  if (!selectedIds.length || state.notificationCenterTab === NOTIFICATION_CENTER_TAB_ACTIVITIES) {
+    syncNotificationCenterReadControls();
+    return;
+  }
+  await dismissSelectedDueSoonNotifications(getNotificationTaskRows(), selectedIds, options);
+  markNotificationReadIds(selectedIds);
+  clearNotificationSelectedReadIds();
+  renderNotificationCenterContent();
+}
+
+export function toggleNotificationCenterSelection(readId) {
+  toggleNotificationSelected(readId);
+  renderNotificationCenterContent();
+}
+
 export function openNotificationCenter(options = {}) {
   state.notificationCenterOpen = true;
+  hideDuplicateTaskIssueBanner(options.tab || state.notificationCenterTab);
   if (options.tab) {
     setNotificationCenterTab(options.tab);
   } else {

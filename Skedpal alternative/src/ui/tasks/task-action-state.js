@@ -4,6 +4,7 @@ import {
   normalizeTimeMapOverrides
 } from "../../core/scheduler/availability-utils.js";
 import { TASK_REPEAT_NONE, TASK_STATUS_UNSCHEDULED } from "../constants.js";
+import { resolveDeadlineNotificationReminders } from "./task-deadline-notifications.js";
 
 export function buildParsedTaskFormValues(values, parsed = {}, formatLocalDateInputValue) {
   const nextValues = { ...values };
@@ -29,6 +30,8 @@ export function resolveParsedTaskReminders(existingTask, parsed = {}, values = {
     getSubsectionTemplateReminderDays = () => []
   } = options;
   const reminderDays = Array.isArray(parsed.reminderDays) ? parsed.reminderDays : [];
+  const applyDeadlineNotification = (reminders) =>
+    resolveDeadlineNotificationReminders(reminders, values, now);
   if (!existingTask) {
     const subsectionReminderDays = getSubsectionTemplateReminderDays(values.section, values.subsection);
     const defaults = mergeReminderEntries([], subsectionReminderDays, now, {
@@ -36,14 +39,16 @@ export function resolveParsedTaskReminders(existingTask, parsed = {}, values = {
       repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
     }).reminders;
     if (!reminderDays.length) {
-      return defaults;
+      return applyDeadlineNotification(defaults);
     }
-    return mergeReminderEntries(defaults, reminderDays, now).reminders;
+    return applyDeadlineNotification(mergeReminderEntries(defaults, reminderDays, now).reminders);
   }
   if (!reminderDays.length) {
-    return existingTask?.reminders || [];
+    return applyDeadlineNotification(existingTask?.reminders || []);
   }
-  return mergeReminderEntries(existingTask?.reminders || [], reminderDays, now).reminders;
+  return applyDeadlineNotification(
+    mergeReminderEntries(existingTask?.reminders || [], reminderDays, now).reminders
+  );
 }
 
 function resolveTaskParentId(values, parentTask) {

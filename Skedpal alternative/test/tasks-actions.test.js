@@ -178,6 +178,9 @@ const {
   resolveParsedTaskReminders
 } = await import("../src/ui/tasks/task-action-state.js");
 const { mergeReminderEntries } = await import("../src/ui/tasks/task-reminders-helpers.js");
+const {
+  TASK_DEADLINE_NOTIFICATION_SOURCE
+} = await import("../src/ui/constants.js");
 
 const repeatSelect = new FakeElement("select");
 const subtaskScheduleSelect = new FakeElement("select");
@@ -631,6 +634,89 @@ describe("task action state", () => {
       }
     );
     assert.deepStrictEqual(defaultResolverResult, []);
+  });
+
+  it("resolves deadline notification reminders from deadline form values", () => {
+    const now = new Date("2026-04-20T08:00:00.000Z");
+    const reminders = resolveParsedTaskReminders(
+      {
+        reminders: [
+          {
+            id: "deadline-old",
+            days: 1,
+            remindAt: "2026-05-01T00:00:00.000Z",
+            source: TASK_DEADLINE_NOTIFICATION_SOURCE
+          },
+          {
+            id: "keep",
+            days: 2,
+            remindAt: "2026-04-22T08:00:00.000Z"
+          }
+        ]
+      },
+      { reminderDays: [] },
+      {
+        deadline: "2026-05-04",
+        deadlineNotification: {
+          enabled: true,
+          value: 10,
+          unit: "minutes"
+        }
+      },
+      {
+        now,
+        mergeReminderEntries,
+        getSubsectionTemplateReminderDays: () => []
+      }
+    );
+    const deadlineReminder = reminders.find(
+      (entry) => entry.source === TASK_DEADLINE_NOTIFICATION_SOURCE
+    );
+    assert.ok(deadlineReminder);
+    assert.strictEqual(reminders.some((entry) => entry.id === "deadline-old"), false);
+    assert.strictEqual(reminders.some((entry) => entry.id === "keep"), true);
+    assert.strictEqual(deadlineReminder.offsetValue, 10);
+    assert.strictEqual(deadlineReminder.offsetUnit, "minutes");
+    assert.strictEqual(
+      deadlineReminder.remindAt,
+      new Date(new Date(2026, 4, 4).getTime() - 10 * 60 * 1000).toISOString()
+    );
+  });
+
+  it("removes deadline notification reminders when the form row is disabled", () => {
+    const now = new Date("2026-04-20T08:00:00.000Z");
+    const reminders = resolveParsedTaskReminders(
+      {
+        reminders: [
+          {
+            id: "deadline-old",
+            days: 1,
+            remindAt: "2026-05-01T00:00:00.000Z",
+            source: TASK_DEADLINE_NOTIFICATION_SOURCE
+          },
+          {
+            id: "keep",
+            days: 2,
+            remindAt: "2026-04-22T08:00:00.000Z"
+          }
+        ]
+      },
+      { reminderDays: [] },
+      {
+        deadline: "2026-05-04",
+        deadlineNotification: {
+          enabled: false,
+          value: 10,
+          unit: "minutes"
+        }
+      },
+      {
+        now,
+        mergeReminderEntries,
+        getSubsectionTemplateReminderDays: () => []
+      }
+    );
+    assert.deepStrictEqual(reminders.map((entry) => entry.id), ["keep"]);
   });
 
   it("builds descendant updates with inherited scheduling fields reset", () => {

@@ -84,6 +84,19 @@ export const SORT_AFTER = 1;
 export const REMINDER_CADENCE_ONCE = "once";
 export const REMINDER_CADENCE_REPEAT = "repeat";
 export const REMINDER_REPEAT_MODE_LAST_REMINDER = "last-reminded";
+export const TASK_DEADLINE_NOTIFICATION_SOURCE = "deadline-notification";
+export const TASK_DEADLINE_NOTIFICATION_DEFAULT_VALUE = ONE;
+export const TASK_DEADLINE_NOTIFICATION_DEFAULT_UNIT = "days";
+export const TASK_DEADLINE_NOTIFICATION_UNIT_OPTIONS = Object.freeze([
+  { value: "minutes", label: "minutes", minutes: ONE },
+  { value: "hours", label: "hours", minutes: MINUTES_PER_HOUR },
+  { value: "days", label: "days", minutes: HOURS_PER_DAY * MINUTES_PER_HOUR },
+  {
+    value: "weeks",
+    label: "weeks",
+    minutes: DAYS_PER_WEEK * HOURS_PER_DAY * MINUTES_PER_HOUR
+  }
+]);
 export const REMINDER_DAY_OPTIONS = [1, TWO, THREE, FIVE, SEVEN, FOURTEEN];
 export const REMINDER_PANEL_PADDING_PX = TWELVE;
 export const REMINDER_PANEL_FALLBACK_WIDTH_PX = THREE_SIXTY;

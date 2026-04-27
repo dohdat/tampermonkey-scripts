@@ -42,12 +42,9 @@ import { cleanupCalendarView } from "./calendar.js";
 import { cleanupTaskImageViewer } from "./tasks/task-image-viewer.js";
 import { registerTaskShortcutHandlers } from "./task-shortcuts.js";
 import {
-  handleNotificationCenterClick,
-  handleNotificationCenterDocumentClick,
-  handleNotificationCenterDoubleClick,
-  handleNotificationCenterEscape,
-  handleNotificationToggleClick
+  handleNotificationCenterEscape
 } from "./notification-center-listeners.js";
+import { registerNotificationCenterHandlers } from "./notification-center-events.js";
 import { closeTaskOrganizationModal, handleTaskOrganizationModalClick } from "./settings-task-organization.js";
 import { registerTaskCompletionSoundPriming } from "./task-completion-sound.js";
 import { initTooltipController } from "./tooltip.js";
@@ -84,9 +81,7 @@ const {
   subsectionTaskStartFromInput,
   subsectionTaskStartFromClearBtn,
   taskOrganizationModalCloseBtns,
-  taskOrganizationModalOutput,
-  notificationToggleButton,
-  notificationCenterPanel
+  taskOrganizationModalOutput
 } = domRefs;
 
 function handleTimeMapCancelClick() {
@@ -298,6 +293,11 @@ function handleTaskEditEvent(event) {
   const shouldSwitch = detail.switchView !== false;
   openTaskEditById(detail.taskId, { switchView: shouldSwitch });
 }
+
+function handleNotificationCenterOpenEvent() {
+  switchView("notifications");
+}
+
 function handleNotificationTaskFocusEvent(event) {
   const detail = event?.detail || {};
   if (!detail.taskId) {return;}
@@ -428,26 +428,7 @@ function registerNavigationHandlers() {
       settingsToggleBtn.removeEventListener("click", handleSettingsToggleClick)
     );
   }
-  if (notificationToggleButton) {
-    notificationToggleButton.addEventListener("click", handleNotificationToggleClick);
-    cleanupFns.push(() =>
-      notificationToggleButton.removeEventListener("click", handleNotificationToggleClick)
-    );
-  }
-  if (notificationCenterPanel) {
-    notificationCenterPanel.addEventListener("click", handleNotificationCenterClick);
-    notificationCenterPanel.addEventListener("dblclick", handleNotificationCenterDoubleClick);
-    cleanupFns.push(() =>
-      notificationCenterPanel.removeEventListener("click", handleNotificationCenterClick)
-    );
-    cleanupFns.push(() =>
-      notificationCenterPanel.removeEventListener("dblclick", handleNotificationCenterDoubleClick)
-    );
-  }
-  document.addEventListener("mousedown", handleNotificationCenterDocumentClick);
-  cleanupFns.push(() =>
-    document.removeEventListener("mousedown", handleNotificationCenterDocumentClick)
-  );
+  cleanupFns.push(registerNotificationCenterHandlers());
   window.addEventListener("popstate", applyNavigationFromUrl);
   cleanupFns.push(() => window.removeEventListener("popstate", applyNavigationFromUrl));
   return () => {
@@ -614,6 +595,8 @@ function registerCustomEventHandlers() {
   );
   window.addEventListener("skedpal:task-edit", handleTaskEditEvent);
   cleanupFns.push(() => window.removeEventListener("skedpal:task-edit", handleTaskEditEvent));
+  window.addEventListener("skedpal:notification-center-open", handleNotificationCenterOpenEvent);
+  cleanupFns.push(() => window.removeEventListener("skedpal:notification-center-open", handleNotificationCenterOpenEvent));
   window.addEventListener("skedpal:notification-task-focus", handleNotificationTaskFocusEvent);
   cleanupFns.push(() => window.removeEventListener("skedpal:notification-task-focus", handleNotificationTaskFocusEvent));
   return () => {

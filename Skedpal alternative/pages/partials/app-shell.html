@@ -48,44 +48,6 @@
         ></span>
         <span class="sr-only" data-test-skedpal="notification-toggle-label">Notifications</span>
       </button>
-      <div
-        id="notification-center-panel"
-        class="notification-center hidden"
-        role="dialog"
-        aria-label="Notification center"
-        aria-hidden="true"
-        data-test-skedpal="notification-center-panel"
-      >
-        <div class="notification-center__tabs" data-test-skedpal="notification-center-tabs">
-          <button
-            id="notification-center-tab-notifications"
-            type="button"
-            class="notification-center__tab"
-            data-notification-center-tab="notifications"
-            title="Show notifications"
-            aria-label="Show notifications"
-            data-test-skedpal="notification-center-tab-notifications"
-          >
-            Notifications
-          </button>
-          <button
-            id="notification-center-tab-activities"
-            type="button"
-            class="notification-center__tab"
-            data-notification-center-tab="activities"
-            title="Show activities"
-            aria-label="Show activities"
-            data-test-skedpal="notification-center-tab-activities"
-          >
-            Activities
-          </button>
-        </div>
-        <div
-          id="notification-center-content"
-          class="notification-center__content"
-          data-test-skedpal="notification-center-content"
-        ></div>
-      </div>
     </div>
     <div class="sidebar-nav" role="navigation" aria-label="Main">
       <button
@@ -315,6 +277,61 @@
           <span class="sr-only" data-test-skedpal="notification-close-label">Close notification</span>
         </button>
       </div>
+      <section id="notifications" class="view hidden notification-view" data-test-skedpal="notifications-view">
+        <div class="notification-view__shell" data-test-skedpal="notifications-view-shell">
+          <div class="notification-view__header" data-test-skedpal="notifications-view-header">
+            <h1 class="notification-view__title" data-test-skedpal="notifications-view-title">Notifications</h1>
+            <button
+              id="notification-center-mark-read"
+              type="button"
+              class="notification-center__mark-read"
+              data-notification-center-mark-read="true"
+              data-test-skedpal="notification-center-mark-read"
+              aria-disabled="true"
+              disabled
+            >
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" data-test-skedpal="notification-center-mark-read-icon">
+                <path d="m3.5 6.5 1.8 1.8 3.4-3.8M3.5 12.5l1.8 1.8 3.4-3.8M11 7h5M11 13h5" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+              <span data-test-skedpal="notification-center-mark-read-label">Mark all as read</span>
+            </button>
+          </div>
+          <div
+            id="notification-center-panel"
+            class="notification-center hidden"
+            role="region"
+            aria-label="Notification center"
+            aria-hidden="true"
+            data-test-skedpal="notification-center-panel"
+          >
+            <div class="notification-center__tabs" data-test-skedpal="notification-center-tabs">
+              <button
+                id="notification-center-tab-notifications"
+                type="button"
+                class="notification-center__tab"
+                data-notification-center-tab="notifications"
+                data-test-skedpal="notification-center-tab-notifications"
+              >
+                Alerts
+              </button>
+              <button
+                id="notification-center-tab-activities"
+                type="button"
+                class="notification-center__tab"
+                data-notification-center-tab="activities"
+                data-test-skedpal="notification-center-tab-activities"
+              >
+                Activities
+              </button>
+            </div>
+            <div
+              id="notification-center-content"
+              class="notification-center__content"
+              data-test-skedpal="notification-center-content"
+            ></div>
+          </div>
+        </div>
+      </section>
       <div
         class="tasks-calendar-split space-y-4"
         data-split="false"

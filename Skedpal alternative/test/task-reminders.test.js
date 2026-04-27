@@ -14,8 +14,14 @@ import {
   shouldEnableReminderAddButton,
   shouldEnableReminderSaveButton
 } from "../src/ui/tasks/task-reminder-modal-state.js";
+import {
+  formatDueSoonDeadlineDate,
+  formatReminderBannerMessage,
+  getOverdueReminderCounts,
+  getReminderCountTotal
+} from "../src/ui/tasks/task-reminder-notification-summary.js";
 import { state } from "../src/ui/state/page-state.js";
-import { domRefs } from "../src/ui/constants.js";
+import { domRefs, TASK_DEADLINE_NOTIFICATION_SOURCE } from "../src/ui/constants.js";
 
 describe("task reminders", () => {
   beforeEach(() => {
@@ -140,6 +146,41 @@ describe("task reminders", () => {
         repeatMode: "custom"
       }).includes("Every 1 day recurring")
     );
+  });
+
+  it("formats due soon notification banner copy with the nearest deadline", () => {
+    const earlierDeadline = new Date(2026, 5, 14).toISOString();
+    const laterDeadline = new Date(2026, 6, 1).toISOString();
+    const deadlineLabel = formatDueSoonDeadlineDate(earlierDeadline);
+    const counts = getOverdueReminderCounts([
+      {
+        deadline: laterDeadline,
+        reminders: [
+          { id: "normal", remindAt: "2026-06-13T10:00:00.000Z" },
+          {
+            id: "deadline-later",
+            deadline: laterDeadline,
+            source: TASK_DEADLINE_NOTIFICATION_SOURCE
+          },
+          {
+            id: "deadline-earlier",
+            deadline: earlierDeadline,
+            source: TASK_DEADLINE_NOTIFICATION_SOURCE
+          }
+        ]
+      }
+    ], (task) => task.reminders);
+
+    assert.strictEqual(counts.overdueReminders, 1);
+    assert.strictEqual(counts.dueSoonNotifications, 2);
+    assert.strictEqual(counts.earliestDueSoonDeadline, earlierDeadline);
+    assert.strictEqual(getReminderCountTotal(counts), 3);
+    assert.strictEqual(formatReminderBannerMessage(counts), `1 overdue reminder, Due soon: ${deadlineLabel}`);
+    assert.strictEqual(
+      formatReminderBannerMessage({ dueSoonNotifications: 1 }),
+      "1 due soon notification"
+    );
+    assert.strictEqual(formatDueSoonDeadlineDate("not-a-date"), "");
   });
 
   it("shows a notification banner when overdue reminders exist", async () => {
@@ -1420,6 +1461,56 @@ describe("task reminders", () => {
       savedById["future-reminder"].remindAt,
       originalTask.reminders[2].remindAt
     );
+  });
+
+  it("dismisses only matching reminder sources when requested", async () => {
+    const originalDocument = global.document;
+    global.document = {
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: () => null
+    };
+    const module = await import("../src/ui/tasks/task-reminders.js?reminder-source-dismiss=1");
+    global.document = originalDocument;
+
+    const now = new Date("2026-01-10T10:00:00.000Z");
+    state.tasksCache = [
+      {
+        id: "task-source-dismiss",
+        reminders: [
+          {
+            id: "normal-overdue",
+            days: 1,
+            remindAt: "2026-01-09T10:00:00.000Z",
+            dismissedAt: "",
+            cadence: "once"
+          },
+          {
+            id: "deadline-overdue",
+            days: 1,
+            remindAt: "2026-01-09T10:00:00.000Z",
+            dismissedAt: "",
+            cadence: "once",
+            source: TASK_DEADLINE_NOTIFICATION_SOURCE
+          }
+        ]
+      }
+    ];
+    const savedTasks = [];
+
+    await module.dismissOverdueTaskReminders("task-source-dismiss", {
+      nowFn: () => now,
+      reloadTasksFn: async () => {},
+      saveTaskFn: async (task) => {
+        savedTasks.push(task);
+      },
+      source: TASK_DEADLINE_NOTIFICATION_SOURCE
+    });
+
+    assert.strictEqual(savedTasks.length, 1);
+    const savedById = Object.fromEntries(savedTasks[0].reminders.map((entry) => [entry.id, entry]));
+    assert.strictEqual(savedById["normal-overdue"].dismissedAt, "");
+    assert.strictEqual(savedById["deadline-overdue"].dismissedAt, now.toISOString());
   });
 
   it("clears reminders and restores them through the undo callback", async () => {

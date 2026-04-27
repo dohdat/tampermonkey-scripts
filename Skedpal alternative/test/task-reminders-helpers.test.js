@@ -10,7 +10,8 @@ import {
 } from "../src/ui/tasks/task-reminders-helpers.js";
 import {
   REMINDER_CADENCE_REPEAT,
-  REMINDER_REPEAT_MODE_LAST_REMINDER
+  REMINDER_REPEAT_MODE_LAST_REMINDER,
+  TASK_DEADLINE_NOTIFICATION_SOURCE
 } from "../src/constants.js";
 
 describe("task reminder helpers", () => {
@@ -26,6 +27,24 @@ describe("task reminder helpers", () => {
     assert.strictEqual(normalized[0].id, "keep-1");
     assert.strictEqual(normalized[0].createdAt, "2026-01-10T10:00:00.000Z");
     assert.strictEqual(normalized[1].dismissedAt, "x");
+  });
+
+  it("preserves deadline notification metadata when normalizing reminders", () => {
+    const normalized = normalizeReminders([
+      {
+        id: "deadline-reminder",
+        days: 10 / 1440,
+        remindAt: "2026-05-04T06:50:00.000Z",
+        source: TASK_DEADLINE_NOTIFICATION_SOURCE,
+        deadline: "2026-05-04T07:00:00.000Z",
+        offsetValue: "10",
+        offsetUnit: "minutes"
+      }
+    ]);
+    assert.strictEqual(normalized[0].source, TASK_DEADLINE_NOTIFICATION_SOURCE);
+    assert.strictEqual(normalized[0].deadline, "2026-05-04T07:00:00.000Z");
+    assert.strictEqual(normalized[0].offsetValue, 10);
+    assert.strictEqual(normalized[0].offsetUnit, "minutes");
   });
 
   it("builds reminder entries using the provided base time", () => {

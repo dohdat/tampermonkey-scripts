@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.43
+// @version      0.44
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -40,11 +40,6 @@ var GitLabAutoReviewers = (function () {
         '@samuellee',
         '@ekotler',
         '@jmak'
-    ];
-
-    var EXCLUDED_REVIEWERS = [
-        { label: 'Audit bot', matchText: 'audit bot' },
-        { label: 'Codex', matchText: 'codex' }
     ];
 
     var TIMING = {
@@ -227,8 +222,7 @@ var GitLabAutoReviewers = (function () {
             '.auto-reviewers-reviewers-loading {' +
             '  display: none !important;' +
             '}' +
-            '.auto-reviewers-hidden,' +
-            '.auto-reviewers-excluded {' +
+            '.auto-reviewers-hidden {' +
             '  display: none !important;' +
             '}' +
             '@keyframes auto-reviewers-pulse {' +
@@ -245,14 +239,6 @@ var GitLabAutoReviewers = (function () {
 
     function normalizeWhitespace(value) {
         return (value || '').replace(/\s+/g, ' ').trim();
-    }
-
-    function isExcludedReviewerRow(row) {
-        var reviewerText = normalizeText(row ? row.textContent : '');
-
-        return EXCLUDED_REVIEWERS.some(function (reviewer) {
-            return reviewerText.indexOf(reviewer.matchText) !== -1;
-        });
     }
 
     function setStatusMessage(message, tone) {
@@ -373,20 +359,15 @@ var GitLabAutoReviewers = (function () {
             valueContainer.querySelectorAll(SELECTORS.REVIEWER_GRID)
         );
 
-        var reviewers = allReviewers.filter(function (row) {
-            var excluded = isExcludedReviewerRow(row);
-            row.dataset.testSkedpal = excluded
-                ? 'gitlab-reviewer-row-excluded'
-                : 'gitlab-reviewer-row';
-            row.classList.toggle('auto-reviewers-excluded', excluded);
-            return !excluded;
+        allReviewers.forEach(function (row) {
+            row.dataset.testSkedpal = 'gitlab-reviewer-row';
         });
 
         return {
             reviewerBlock: reviewerBlock,
             valueContainer: valueContainer,
             allReviewers: allReviewers,
-            reviewers: reviewers
+            reviewers: allReviewers
         };
     }
 
@@ -572,16 +553,6 @@ var GitLabAutoReviewers = (function () {
         });
     }
 
-    function getExcludedSelectedReviewers() {
-        var selected = getSelectedReviewers();
-
-        return EXCLUDED_REVIEWERS.filter(function (reviewer) {
-            return selected.some(function (selectedReviewer) {
-                return selectedReviewer.indexOf(reviewer.matchText) !== -1;
-            });
-        });
-    }
-
     async function addReviewer(reviewer) {
         var selected = getSelectedReviewers();
 
@@ -592,30 +563,6 @@ var GitLabAutoReviewers = (function () {
 
         if (!(await searchForReviewer(reviewer))) return false;
         return await findAndClickReviewer(reviewer);
-    }
-
-    async function removeExcludedReviewers() {
-        var reviewersToRemove = getExcludedSelectedReviewers();
-        if (!reviewersToRemove.length) return false;
-
-        log('Removing excluded reviewers: ' + reviewersToRemove.map(function (reviewer) {
-            return reviewer.label;
-        }).join(', '));
-        beginReviewerLoading('Removing bot reviewers...');
-
-        await clickReviewersDropdown();
-
-        for (var i = 0; i < reviewersToRemove.length; i++) {
-            await searchForReviewer(reviewersToRemove[i].label);
-            await findAndClickReviewer(reviewersToRemove[i].label);
-        }
-
-        await clickReviewersDropdown();
-        setStatusMessage('Removed bot reviewers.', 'success');
-        setTimeout(scheduleRefresh, 400);
-        setTimeout(scheduleRefresh, 1200);
-
-        return true;
     }
 
     async function addReviewers(reviewers) {
@@ -629,7 +576,6 @@ var GitLabAutoReviewers = (function () {
         }
 
         await clickReviewersDropdown();
-        await removeExcludedReviewers();
 
         var assigneeBlock = findElement(SELECTORS.ASSIGNEE_BLOCK);
         if (assigneeBlock) assigneeBlock.click();
@@ -944,11 +890,6 @@ var GitLabAutoReviewers = (function () {
         addCustomButtons();
         beginReviewerLoading('Loading reviewers...');
 
-        setTimeout(function () {
-            removeExcludedReviewers().catch(function (err) {
-                log('Failed to remove excluded reviewers: ' + err, 'error');
-            });
-        }, 300);
         scheduleRefresh();
 
         log('GitLab Auto Reviewers initialized');

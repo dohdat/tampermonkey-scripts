@@ -33,6 +33,7 @@ import {
 import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calendar-external.js";
 import { HOUR_HEIGHT } from "./calendar-render.js";
 import { formatEventTimeRange } from "./calendar-event-formatting.js";
+import { hideActiveTooltip } from "./tooltip.js";
 
 const DRAG_STEP_MINUTES = DEFAULT_TASK_MIN_BLOCK_MIN;
 const DRAG_ACTIVATION_DELAY = EIGHTY;
@@ -47,6 +48,20 @@ let lastResizeMoved = false;
 let calendarDragCleanup = null;
 let calendarRenderHandler = null;
 let calendarClickHandler = null;
+
+function suppressCalendarEventTooltip(block) {
+  if (!block || typeof block.getAttribute !== "function") {return () => {};}
+  const previousIgnore = block.getAttribute("data-skedpal-tooltip-ignore");
+  block.setAttribute("data-skedpal-tooltip-ignore", "true");
+  hideActiveTooltip();
+  return () => {
+    if (previousIgnore === null) {
+      block.removeAttribute?.("data-skedpal-tooltip-ignore");
+      return;
+    }
+    block.setAttribute("data-skedpal-tooltip-ignore", previousIgnore);
+  };
+}
 
 function getEventMetaFromBlock(block) {
   if (!block?.dataset) {return null;}
@@ -138,12 +153,14 @@ function clearDragState() {
   if (!dragState) {return;}
   dragState.block?.classList?.remove("calendar-event--dragging");
   dragState.dayCol?.classList?.remove("calendar-day-col--drag-target");
+  dragState.restoreTooltip?.();
   dragState = null;
 }
 
 function clearResizeState() {
   if (!resizeState) {return;}
   resizeState.block?.classList?.remove("calendar-event--resizing");
+  resizeState.restoreTooltip?.();
   resizeState = null;
 }
 
@@ -177,7 +194,8 @@ function beginCalendarDrag(pending) {
     originMinutes: roundMinutesToStep(getMinutesIntoDay(eventMeta.start), DRAG_STEP_MINUTES),
     minutes: roundMinutesToStep(getMinutesIntoDay(eventMeta.start), DRAG_STEP_MINUTES),
     moved: false,
-    grabOffsetMinutes
+    grabOffsetMinutes,
+    restoreTooltip: suppressCalendarEventTooltip(block)
   };
   clearPendingDrag();
   block.classList.add("calendar-event--dragging");
@@ -211,7 +229,8 @@ function beginCalendarResize(event, handle) {
     startMinutes,
     originEndMinutes: endMinutes,
     endMinutes,
-    moved: false
+    moved: false,
+    restoreTooltip: suppressCalendarEventTooltip(block)
   };
   block.classList.add("calendar-event--resizing");
   if (typeof block.setPointerCapture === "function") {

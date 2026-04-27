@@ -345,6 +345,23 @@ describe("tooltip controller", () => {
     assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
   });
 
+  it("skips tooltip rendering inside an ignored container", () => {
+    initTooltipController();
+    const container = global.document.createElement("div");
+    const button = global.document.createElement("button");
+    container.setAttribute("data-skedpal-tooltip-ignore", "true");
+    button.setAttribute("data-skedpal-tooltip", "Move event");
+    container.appendChild(button);
+    global.document.body.appendChild(container);
+
+    global.document._dispatch("mouseover", { target: button });
+    flushTimers();
+
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.ok(tooltip);
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+  });
+
   it("supports aria-label tooltips on links with href values", () => {
     initTooltipController();
     const link = global.document.createElement("a");

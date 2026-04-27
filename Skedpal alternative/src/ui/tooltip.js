@@ -57,9 +57,23 @@ function isInteractiveTooltipElement(element) {
   return normalizeTooltipText(element.getAttribute("role")).toLowerCase() === "button";
 }
 
+function hasIgnoredTooltipAncestor(element) {
+  let node = element;
+  while (node) {
+    if (
+      isElementLike(node) &&
+      normalizeTooltipText(node.getAttribute("data-skedpal-tooltip-ignore")) === "true"
+    ) {
+      return true;
+    }
+    node = node.parentElement || null;
+  }
+  return false;
+}
+
 function readTooltipPayload(element) {
   if (!isElementLike(element)) {return null;}
-  if (normalizeTooltipText(element.getAttribute("data-skedpal-tooltip-ignore")) === "true") {
+  if (hasIgnoredTooltipAncestor(element)) {
     return null;
   }
   const title = normalizeTooltipText(element.getAttribute("title"));

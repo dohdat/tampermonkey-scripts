@@ -29,6 +29,24 @@ class FakeElement {
     }
   }
 
+  getAttribute(name) {
+    return Object.prototype.hasOwnProperty.call(this.attributes, name)
+      ? this.attributes[name]
+      : null;
+  }
+
+  removeAttribute(name) {
+    delete this.attributes[name];
+    if (name.startsWith("data-")) {
+      const key = name
+        .slice(5)
+        .split("-")
+        .map((part, index) => (index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)))
+        .join("");
+      delete this.dataset[key];
+    }
+  }
+
   addEventListener(type, handler) {
     if (!this._handlers.has(type)) {
       this._handlers.set(type, new Set());
@@ -246,9 +264,11 @@ describe("calendar drag handlers", () => {
       clientY: 100
     });
     global.window._runTimers();
+    assert.strictEqual(block.getAttribute("data-skedpal-tooltip-ignore"), "true");
     pointerMove({ clientX: 15, clientY: 180 });
     Date.now = () => 2000;
     await pointerUp();
+    assert.strictEqual(block.getAttribute("data-skedpal-tooltip-ignore"), null);
     click({});
     assert.strictEqual(clickCount, 0);
     assert.ok(renderCount > 0);

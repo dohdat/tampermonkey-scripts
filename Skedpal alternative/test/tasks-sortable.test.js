@@ -34,7 +34,38 @@ function installTasksSortableDomStubs() {
 class FakeSortableNode {
   constructor(dataset = {}) {
     this.dataset = dataset;
+    this.attributes = {};
     this.nextElementSibling = null;
+  }
+
+  getAttribute(name) {
+    return Object.prototype.hasOwnProperty.call(this.attributes, name)
+      ? this.attributes[name]
+      : null;
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+    if (name.startsWith("data-")) {
+      const key = name
+        .slice(5)
+        .split("-")
+        .map((part, index) => (index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)))
+        .join("");
+      this.dataset[key] = String(value);
+    }
+  }
+
+  removeAttribute(name) {
+    delete this.attributes[name];
+    if (name.startsWith("data-")) {
+      const key = name
+        .slice(5)
+        .split("-")
+        .map((part, index) => (index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)))
+        .join("");
+      delete this.dataset[key];
+    }
   }
 }
 
@@ -182,6 +213,27 @@ describe("task sortable", () => {
       didSortableEventMoveDom({ from: source, to: source, oldIndex: 1, newIndex: 1 }),
       false
     );
+  });
+
+  it("suppresses and restores tooltips while dragging task cards", async () => {
+    installTasksSortableDomStubs();
+    const {
+      restoreTaskDragTooltips,
+      suppressTaskDragTooltips
+    } = await import("../src/ui/tasks/task-drag-tooltips.js");
+    const dragged = new FakeSortableNode({ taskId: "task-1" });
+    const selected = new FakeSortableNode({ taskId: "task-2" });
+    selected.setAttribute("data-skedpal-tooltip-ignore", "existing");
+
+    suppressTaskDragTooltips({ item: dragged, items: [selected] });
+
+    assert.strictEqual(dragged.getAttribute("data-skedpal-tooltip-ignore"), "true");
+    assert.strictEqual(selected.getAttribute("data-skedpal-tooltip-ignore"), "true");
+
+    restoreTaskDragTooltips();
+
+    assert.strictEqual(dragged.getAttribute("data-skedpal-tooltip-ignore"), null);
+    assert.strictEqual(selected.getAttribute("data-skedpal-tooltip-ignore"), "existing");
   });
 
   it("rejects unknown task drop zones and mixed-source task selections", async () => {

@@ -21,6 +21,10 @@ import { saveTask } from "../../data/db.js";
 import { computeTaskReorderUpdates, computeTaskReorderUpdatesForMultiple } from "./tasks.js";
 import { scheduleTaskVirtualizationUpdate } from "./task-virtualization.js";
 import { syncTaskSelectionToDom } from "./task-selection-utils.js";
+import {
+  restoreTaskDragTooltips,
+  suppressTaskDragTooltips
+} from "./task-drag-tooltips.js";
 const getTaskList = () => domRefs.taskList;
 let multiDragMounted = false;
 export function toggleZoneHighlight(zone, shouldHighlight) {
@@ -31,6 +35,7 @@ export function toggleZoneHighlight(zone, shouldHighlight) {
 }
 
 export function destroyTaskSortables() {
+  restoreTaskDragTooltips();
   state.sortableInstances.forEach((instance) => instance?.destroy?.());
   state.sortableInstances = [];
 }
@@ -392,6 +397,7 @@ export function setupTaskSortables() {
       fallbackOnBody: true,
       onStart: (event) => {
         toggleZoneHighlight(event.from, true);
+        suppressTaskDragTooltips(event);
         const taskId = event.item?.dataset?.taskId;
         state.draggingTaskId = taskId || null;
         scheduleTaskVirtualizationUpdate();
@@ -409,6 +415,7 @@ export function setupTaskSortables() {
       onEnd: (event) => {
         toggleZoneHighlight(event.from, false);
         toggleZoneHighlight(event.to, false);
+        restoreTaskDragTooltips();
         state.draggingTaskId = null;
         scheduleTaskVirtualizationUpdate();
         const collapsedOnDrag = event.item?.dataset?.collapsedOnDrag === "1";

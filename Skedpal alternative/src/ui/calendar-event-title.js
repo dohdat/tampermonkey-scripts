@@ -19,6 +19,9 @@ function resolveExternalEventLinks(event, embeddedUrl) {
   const embeddedMeetingUrl = getEmbeddedMeetingUrl(embeddedUrl);
   const linkedMeetingUrl = embeddedMeetingUrl ? "" : getEmbeddedMeetingUrl(rawExternalLink);
   const meetingUrl = embeddedMeetingUrl || linkedMeetingUrl;
+  if (meetingUrl) {
+    return { calendarUrl: "", meetingUrl };
+  }
   const calendarUrl = rawExternalLink && rawExternalLink !== meetingUrl ? rawExternalLink : "";
   return { calendarUrl, meetingUrl };
 }

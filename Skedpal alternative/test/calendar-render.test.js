@@ -677,11 +677,9 @@ describe("calendar render", () => {
     assert.strictEqual(linkText.length, 1);
     assert.strictEqual(linkText[0].textContent, "Join");
     const links = findByTestId(events[0], "calendar-event-title-link");
-    assert.strictEqual(links.length, 1);
-    assert.strictEqual(links[0].href, "https://calendar.google.com/event?eid=ext-2");
-    assert.strictEqual(links[0].textContent, "");
+    assert.strictEqual(links.length, 0);
     const linkIcons = findByTestId(events[0], "calendar-event-title-link-icon");
-    assert.strictEqual(linkIcons.length, 1);
+    assert.strictEqual(linkIcons.length, 0);
     const videoLinks = findByTestId(events[0], "calendar-event-video-link");
     assert.strictEqual(videoLinks.length, 1);
     assert.strictEqual(videoLinks[0].href, "https://cisco.webex.com");
@@ -696,7 +694,7 @@ describe("calendar render", () => {
     assert.strictEqual(titles[0].children[1], titleActions[0]);
     assert.strictEqual(titleMain[0].children[1], linkText[0]);
     assert.strictEqual(titleActions[0].children[0], videoLinks[0]);
-    assert.strictEqual(titleActions[0].children[1], links[0]);
+    assert.strictEqual(titleActions[0].children.length, 1);
   });
 
   it("falls back to no-title when cleanup removes the raw external title", async () => {
@@ -731,8 +729,7 @@ describe("calendar render", () => {
     assert.strictEqual(linkText.length, 1);
     assert.strictEqual(linkText[0].textContent, "https://cisco.webex.com");
     const links = findByTestId(events[0], "calendar-event-title-link");
-    assert.strictEqual(links.length, 1);
-    assert.strictEqual(links[0].href, "https://calendar.google.com/event?eid=ext-4");
+    assert.strictEqual(links.length, 0);
     const videoLinks = findByTestId(events[0], "calendar-event-video-link");
     assert.strictEqual(videoLinks.length, 1);
     assert.strictEqual(videoLinks[0].href, "https://cisco.webex.com");
@@ -746,7 +743,7 @@ describe("calendar render", () => {
     assert.strictEqual(titleActions.length, 1);
     assert.strictEqual(titleMain[0].children[1], linkText[0]);
     assert.strictEqual(titleActions[0].children[0], videoLinks[0]);
-    assert.strictEqual(titleActions[0].children[1], links[0]);
+    assert.strictEqual(titleActions[0].children.length, 1);
   });
 
   it("strips UID from titles without links", async () => {

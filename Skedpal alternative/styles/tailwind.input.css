@@ -1001,6 +1001,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .calendar-event--external .calendar-event-time{color:currentColor}
 .calendar-event--external .calendar-event-title-link{color:currentColor}
 .calendar-event--external .calendar-event-title{padding-right:var(--space-1-6)}
+.calendar-event--selected{z-index:calc(var(--z-calendar-modal) - 1);border-color:rgba(var(--color-white-rgb),.72)!important;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.72),0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22),0 var(--size-8px) var(--size-18px) rgba(var(--color-black-rgb),.2);transform:translateY(calc(var(--size-1px) * -1))}
 .calendar-event--pinned{outline:var(--size-1px) solid rgba(var(--color-lime-400-rgb), .9);outline-offset:0;box-shadow:0 0 0 var(--size-2px) rgba(var(--color-lime-400-rgb), .16),0 16px 26px rgba(var(--color-black-rgb), .24),0 0 22px rgba(var(--color-lime-400-rgb), .2)}
 .calendar-event--draft{background:rgba(var(--color-lime-400-rgb), .18);border-color:rgba(var(--color-lime-400-rgb), .6);color:var(--color-lime-200);cursor:pointer}
 .calendar-event--draft .calendar-event-time{color:var(--color-lime-200)}

@@ -359,6 +359,32 @@ describe("calendar event modal", () => {
     assert.strictEqual(isCalendarEventModalOpen(), false);
   });
 
+  it("marks only the active calendar event as selected", () => {
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+    const firstAnchor = new FakeElement("div");
+    const secondAnchor = new FakeElement("div");
+
+    openCalendarEventModal(eventMeta, firstAnchor);
+
+    assert.strictEqual(firstAnchor.classList.contains("calendar-event--selected"), true);
+    assert.strictEqual(firstAnchor.attributes["aria-selected"], "true");
+
+    openCalendarEventModal(eventMeta, secondAnchor);
+
+    assert.strictEqual(firstAnchor.classList.contains("calendar-event--selected"), false);
+    assert.strictEqual(firstAnchor.attributes["aria-selected"], undefined);
+    assert.strictEqual(secondAnchor.classList.contains("calendar-event--selected"), true);
+
+    closeCalendarEventModal();
+
+    assert.strictEqual(secondAnchor.classList.contains("calendar-event--selected"), false);
+  });
+
   it("shows all task actions and the defer input in task mode", () => {
     const eventMeta = {
       taskId: "task-1",

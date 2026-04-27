@@ -50,7 +50,6 @@ import {
 import { updateTaskDetailField } from "./tasks/task-detail-updates.js";
 import { state } from "./state/page-state.js";
 import { renderReport, setActiveReportSection } from "./report.js";
-import { setupMinutesFieldControls } from "./duration-stepper.js";
 import { handleReportDelayClick } from "./report-delay.js";
 import {
   clearTaskSelection,
@@ -67,6 +66,7 @@ import {
   runBulkEditDuplicateAction,
   runBulkEditReminderAction
 } from "./tasks/task-bulk-edit-actions.js";
+import { setupTaskDurationControls } from "./tasks/task-duration-listeners.js";
 import {
   clearReportRepeatDragState,
   handleReportReminderMoreToggleClick,
@@ -372,17 +372,13 @@ function setupTaskDeadlineClear(cleanupFns) {
 
 function setupTaskDuration(cleanupFns) {
   cleanupFns.push(
-    setupMinutesFieldControls({
-      input: domRefs.taskDurationInput,
-      increaseBtn: domRefs.taskDurationIncreaseBtn,
-      decreaseBtn: domRefs.taskDurationDecreaseBtn
-    })
-  );
-  cleanupFns.push(
-    setupMinutesFieldControls({
-      input: domRefs.taskMinBlockInput,
-      increaseBtn: domRefs.taskMinBlockIncreaseBtn,
-      decreaseBtn: domRefs.taskMinBlockDecreaseBtn
+    setupTaskDurationControls({
+      durationInput: domRefs.taskDurationInput,
+      durationIncreaseBtn: domRefs.taskDurationIncreaseBtn,
+      durationDecreaseBtn: domRefs.taskDurationDecreaseBtn,
+      minBlockInput: domRefs.taskMinBlockInput,
+      minBlockIncreaseBtn: domRefs.taskMinBlockIncreaseBtn,
+      minBlockDecreaseBtn: domRefs.taskMinBlockDecreaseBtn
     })
   );
 }

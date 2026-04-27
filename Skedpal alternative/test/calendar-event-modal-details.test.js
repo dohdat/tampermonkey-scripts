@@ -148,6 +148,21 @@ describe("calendar event modal details", () => {
     assert.strictEqual(repeatRow.children?.[1]?.textContent, "Every 2 weeks, on Mon, Wed");
   });
 
+  it("renders duration and min duration rows for tasks", () => {
+    const container = new FakeElement("div");
+    renderTaskDetailRows(
+      { id: "task-1", durationMin: 45, minBlockMin: 15 },
+      { timeMapId: "tm-1" },
+      container,
+      null
+    );
+
+    const durationRow = findRowByLabel(container, "Duration");
+    const minDurationRow = findRowByLabel(container, "Min duration");
+    assert.strictEqual(durationRow?.children?.[1]?.textContent, "45 min");
+    assert.strictEqual(minDurationRow?.children?.[1]?.textContent, "15 min");
+  });
+
   it("renders task notes in the modal details as multiline plain text", () => {
     const container = new FakeElement("div");
     renderTaskDetailRows(

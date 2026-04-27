@@ -1,3 +1,5 @@
+import { getMinBlockDurationError } from "./task-duration-rules.js";
+
 export function validateTemplateForm(values, options = {}) {
   const {
     taskDurationStepMin,
@@ -14,6 +16,8 @@ export function validateTemplateForm(values, options = {}) {
   ) {
     return `Duration must be at least ${taskDurationStepMin} minutes and in ${taskDurationStepMin} minute steps.`;
   }
+  const minBlockError = getMinBlockDurationError(values);
+  if (minBlockError) {return minBlockError;}
   if (!hasValidTimeMapSelection(values.timeMapIds)) {
     return "Select at least one TimeMap.";
   }

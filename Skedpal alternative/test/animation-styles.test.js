@@ -61,6 +61,14 @@ describe("animation styles", () => {
     assert.ok(css.includes(".calendar-event:hover .calendar-event-delete,.calendar-event:focus-within .calendar-event-delete,.calendar-event-delete:focus-visible{opacity:1;pointer-events:auto}"));
   });
 
+  it("keeps selected calendar events visibly raised", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes(".calendar-event--selected{"));
+    assert.ok(css.includes("border-color:rgba(var(--color-white-rgb),.72)!important"));
+    assert.ok(css.includes("0 var(--size-8px) var(--size-18px) rgba(var(--color-black-rgb),.2)"));
+  });
+
   it("keeps reminder alert task cards from blinking", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

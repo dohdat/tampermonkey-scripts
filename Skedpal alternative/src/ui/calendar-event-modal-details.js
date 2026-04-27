@@ -35,8 +35,16 @@ function getTimeMapColor(timeMapId) {
   return timeMap?.color || "";
 }
 
+function getTaskMinutesLabel(value) {
+  return value ? `${value} min` : "";
+}
+
 function getTaskDurationLabel(task) {
-  return task.durationMin ? `${task.durationMin} min` : "";
+  return getTaskMinutesLabel(task.durationMin);
+}
+
+function getTaskMinDurationLabel(task) {
+  return getTaskMinutesLabel(task.minBlockMin);
 }
 
 function getTaskTitleLabel(task) {
@@ -168,6 +176,7 @@ function buildTaskDetailRows(task, eventMeta) {
     subsectionId: task.subsection || ""
   });
   pushDetailRow(rows, "Duration", getTaskDurationLabel(task));
+  pushDetailRow(rows, "Min duration", getTaskMinDurationLabel(task));
   pushDetailRow(rows, "Deadline", getTaskDateLabel(task.deadline));
   pushDetailRow(rows, "Start from", getTaskDateLabel(task.startFrom));
   pushDetailRow(rows, "Repeat schedule", getTaskRepeatScheduleLabel(task));

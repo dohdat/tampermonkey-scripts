@@ -67,6 +67,27 @@ describe("task menu action updates", () => {
     assert.strictEqual(state.tasksCache.find((entry) => entry.id === task.id)?.priority, 5);
   });
 
+  it("clamps min duration when the menu lowers task duration", async () => {
+    const task = {
+      id: "task-menu-duration-clamp",
+      title: "Menu duration clamp",
+      priority: 2,
+      durationMin: 45,
+      minBlockMin: 30,
+      section: "section-a",
+      subsection: ""
+    };
+    state.tasksCache = [task];
+    await saveTask(task);
+
+    assert.strictEqual(await applyTaskMenuDurationUpdate(task.id, "15"), true);
+
+    const saved = await getAllTasks();
+    const updated = saved.find((entry) => entry.id === task.id);
+    assert.strictEqual(updated?.durationMin, 15);
+    assert.strictEqual(updated?.minBlockMin, 15);
+  });
+
   it("moves a task to a new section and subsection from the menu", async () => {
     const task = {
       id: "task-menu-move",

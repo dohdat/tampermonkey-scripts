@@ -4,6 +4,7 @@ import { getInheritedSubtaskFields, getTaskAndDescendants } from "../utils.js";
 import { state } from "../state/page-state.js";
 import { markTasksViewNeedsRender } from "./task-view-signature.js";
 import { computeSubsectionPrioritySortUpdates } from "./tasks.js";
+import { clampMinBlockToDuration } from "./task-duration-rules.js";
 
 function didTaskPriorityChange(task, updates, updatedTask) {
   if (!updates || !Object.prototype.hasOwnProperty.call(updates, "priority")) {return false;}
@@ -15,7 +16,7 @@ function didTaskPriorityChange(task, updates, updatedTask) {
 
 export async function updateTaskDetailField(task, updates) {
   if (!task) {return;}
-  const updatedTask = {
+  const updatedTask = clampMinBlockToDuration({
     ...task,
     ...updates,
     scheduleStatus: TASK_STATUS_UNSCHEDULED,
@@ -23,7 +24,7 @@ export async function updateTaskDetailField(task, updates) {
     scheduledEnd: null,
     scheduledTimeMapId: null,
     scheduledInstances: []
-  };
+  });
   await saveTask(updatedTask);
   const cachedUpdates = [updatedTask];
   const hasChildren = Array.isArray(state.tasksCache) &&

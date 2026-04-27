@@ -11,6 +11,7 @@ import {
 import { isStartAfterDeadline, isExternalCalendarTimeMapId, normalizeSubtaskScheduleMode } from "../utils.js";
 import { state } from "../state/page-state.js";
 import { normalizeTimeMapOverrides } from "../../core/scheduler/availability-utils.js";
+import { getMinBlockDurationError } from "./task-duration-rules.js";
 
 function hasNonExternalTimeMapSelection(timeMapIds) {
   const ids = Array.isArray(timeMapIds) ? timeMapIds : [];
@@ -141,7 +142,18 @@ export function validateAvailabilityRules(rules) {
   return "";
 }
 
+function validateTaskSchedulingFields(values) {
+  if (!hasValidTimeMapSelection(values.timeMapIds)) {
+    return "Select at least one TimeMap.";
+  }
+  if (isStartAfterDeadline(values.startFrom, values.deadline)) {
+    return "Start from cannot be after deadline.";
+  }
+  return validateAvailabilityRules(values.availabilityRules);
+}
+
 export function validateTaskForm(values) {
+  const minBlockError = getMinBlockDurationError(values);
   if (!values.title || !values.durationMin) {
     return "Title and duration are required.";
   }
@@ -154,15 +166,6 @@ export function validateTaskForm(values) {
   if (values.durationMin < TASK_DURATION_STEP_MIN || values.durationMin % TASK_DURATION_STEP_MIN !== 0) {
     return `Duration must be at least ${TASK_DURATION_STEP_MIN} minutes and in ${TASK_DURATION_STEP_MIN} minute steps.`;
   }
-  if (!hasValidTimeMapSelection(values.timeMapIds)) {
-    return "Select at least one TimeMap.";
-  }
-  if (isStartAfterDeadline(values.startFrom, values.deadline)) {
-    return "Start from cannot be after deadline.";
-  }
-  const availabilityError = validateAvailabilityRules(values.availabilityRules);
-  if (availabilityError) {
-    return availabilityError;
-  }
-  return "";
+  if (minBlockError) {return minBlockError;}
+  return validateTaskSchedulingFields(values);
 }

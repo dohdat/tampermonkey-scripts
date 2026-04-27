@@ -34,6 +34,7 @@ describe("task action submit state", () => {
       validateTemplateForm({
         title: "Task",
         durationMin: 10,
+        minBlockMin: 10,
         timeMapIds: ["tm-1"],
         startFrom: "",
         deadline: ""
@@ -44,7 +45,20 @@ describe("task action submit state", () => {
     assert.strictEqual(
       validateTemplateForm({
         title: "Task",
+        durationMin: 15,
+        minBlockMin: 45,
+        timeMapIds: ["tm-1"],
+        startFrom: "",
+        deadline: ""
+      }, options),
+      "Min block length cannot be more than duration."
+    );
+
+    assert.strictEqual(
+      validateTemplateForm({
+        title: "Task",
         durationMin: 30,
+        minBlockMin: 15,
         timeMapIds: [],
         startFrom: "",
         deadline: ""

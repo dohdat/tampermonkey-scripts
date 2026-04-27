@@ -43,6 +43,7 @@ import {
   getSelectedTaskCards,
   refreshTaskSelectionUi
 } from "./task-selection-utils.js";
+import { clampMinBlockToDuration, getMinBlockDurationError } from "./task-duration-rules.js";
 import { hideTaskFloatingPanel, showTaskFloatingPanel } from "./task-floating-panel.js";
 
 let bulkEditFallbackId = "";
@@ -183,15 +184,25 @@ function applyTimeMapUpdate(next, task, values) {
   return true;
 }
 
-function buildBulkEditUpdateForTask(task, values, moveContext) {
-  if (!task) {return null;}
+function applyMinBlockDurationBound(next, task) {
+  const boundedNext = clampMinBlockToDuration(next);
+  return applyScalarUpdate(next, task, "minBlockMin", boundedNext.minBlockMin);
+}
+
+function applyBulkEditScalarUpdates(next, task, values) {
   let changed = false;
-  const next = { ...task };
   changed = applyScalarUpdate(next, task, "priority", values.priority) || changed;
   changed = applyScalarUpdate(next, task, "deadline", values.deadline) || changed;
   changed = applyScalarUpdate(next, task, "startFrom", values.startFrom) || changed;
   changed = applyScalarUpdate(next, task, "durationMin", values.durationMin) || changed;
   changed = applyScalarUpdate(next, task, "minBlockMin", values.minBlockMin) || changed;
+  return applyMinBlockDurationBound(next, task) || changed;
+}
+
+function buildBulkEditUpdateForTask(task, values, moveContext) {
+  if (!task) {return null;}
+  const next = { ...task };
+  let changed = applyBulkEditScalarUpdates(next, task, values);
   changed = applyTimeMapUpdate(next, task, values) || changed;
   changed = applyBulkEditMoveMetadataUpdate(next, task, values, moveContext) || changed;
   if (!changed) {return null;}
@@ -331,7 +342,7 @@ function validateMinBlock(values) {
   if (!Number.isFinite(values.minBlockMin)) {
     return "Min block length must be a number.";
   }
-  return "";
+  return getMinBlockDurationError(values);
 }
 
 function validateDates(values) {

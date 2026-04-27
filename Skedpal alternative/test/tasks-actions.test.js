@@ -333,6 +333,7 @@ describe("task form helpers", () => {
     assert.strictEqual(validateTaskForm({
       title: "Task",
       durationMin: 10,
+      minBlockMin: 10,
       timeMapIds: ["tm-1"],
       subsection: "sub-1",
       startFrom: "",
@@ -341,7 +342,18 @@ describe("task form helpers", () => {
 
     assert.strictEqual(validateTaskForm({
       title: "Task",
+      durationMin: 15,
+      minBlockMin: 45,
+      timeMapIds: ["tm-1"],
+      subsection: "sub-1",
+      startFrom: "",
+      deadline: ""
+    }), "Min block length cannot be more than duration.");
+
+    assert.strictEqual(validateTaskForm({
+      title: "Task",
       durationMin: 30,
+      minBlockMin: 15,
       timeMapIds: [],
       subsection: "sub-1",
       startFrom: "",

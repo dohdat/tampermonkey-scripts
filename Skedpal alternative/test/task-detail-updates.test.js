@@ -128,4 +128,24 @@ describe("task detail updates", () => {
     assert.strictEqual(savedLow.order, 1);
     assert.strictEqual(savedHigh.order, 2);
   });
+
+  it("keeps min block no larger than duration on detail updates", async () => {
+    const task = {
+      id: "duration-parent",
+      title: "Duration parent",
+      section: "s1",
+      subsection: "sub1",
+      durationMin: 45,
+      minBlockMin: 30
+    };
+    state.tasksCache = [task];
+    await saveTask(task);
+
+    await updateTaskDetailField(task, { durationMin: 15 });
+
+    const tasks = await getAllTasks();
+    const savedTask = tasks.find((entry) => entry.id === "duration-parent");
+    assert.strictEqual(savedTask.durationMin, 15);
+    assert.strictEqual(savedTask.minBlockMin, 15);
+  });
 });

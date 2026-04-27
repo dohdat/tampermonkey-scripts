@@ -371,6 +371,29 @@ describe("task bulk edit", () => {
     assert.deepStrictEqual(updates[0].scheduledInstances, []);
   });
 
+  it("clamps min block when a bulk duration update makes it too large", () => {
+    const task = {
+      id: "task-duration-clamp",
+      priority: 3,
+      durationMin: 45,
+      minBlockMin: 30,
+      timeMapIds: ["tm-1"]
+    };
+    const values = {
+      priority: undefined,
+      deadline: undefined,
+      startFrom: undefined,
+      durationMin: 15,
+      minBlockMin: undefined,
+      timeMapMode: "keep",
+      timeMapIds: []
+    };
+    const { updates, changed } = buildBulkEditUpdates([task], ["task-duration-clamp"], values);
+    assert.strictEqual(changed, true);
+    assert.strictEqual(updates[0].durationMin, 15);
+    assert.strictEqual(updates[0].minBlockMin, 15);
+  });
+
   it("moves tasks to a selected destination", () => {
     const task = {
       id: "task-move",
@@ -761,6 +784,25 @@ describe("task bulk edit", () => {
         timeMapIds: []
       }),
       "Enter a valid date or leave the field blank."
+    );
+  });
+
+  it("rejects bulk edits where min block is greater than duration", () => {
+    assert.strictEqual(
+      validateBulkEditValues({
+        priority: undefined,
+        deadline: undefined,
+        deadlineMode: "keep",
+        startFrom: undefined,
+        startFromMode: "keep",
+        durationMin: 15,
+        minBlockMin: 45,
+        section: undefined,
+        subsection: undefined,
+        timeMapMode: "keep",
+        timeMapIds: []
+      }),
+      "Min block length cannot be more than duration."
     );
   });
 

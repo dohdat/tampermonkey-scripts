@@ -50,6 +50,7 @@ import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
 
 let calendarEventModalInitializedFor = null;
 let calendarEventModalCleanupFns = [];
+let selectedCalendarEventAnchor = null;
 const CALENDAR_EVENT_MODAL_SHORTCUT_ACTIONS = Object.freeze({
   c: "complete",
   z: "zoom",
@@ -67,6 +68,17 @@ function setActionButtonTooltip(button, text) {
 }
 
 export { formatCalendarEventWindow } from "./calendar-event-formatting.js";
+
+function setSelectedCalendarEventAnchor(anchorEl = null) {
+  if (selectedCalendarEventAnchor) {
+    selectedCalendarEventAnchor.classList?.remove("calendar-event--selected");
+    selectedCalendarEventAnchor.removeAttribute?.("aria-selected");
+  }
+  selectedCalendarEventAnchor = anchorEl || null;
+  if (!selectedCalendarEventAnchor) {return;}
+  selectedCalendarEventAnchor.classList?.add("calendar-event--selected");
+  selectedCalendarEventAnchor.setAttribute?.("aria-selected", "true");
+}
 
 async function zoomFromModal(sectionId, subsectionId, type) {
   if (!sectionId) {return;}
@@ -127,6 +139,7 @@ export function closeCalendarEventModal() {
   }
   resetCalendarModalPosition(calendarEventModal);
   cleanupCalendarEventModalDetails();
+  setSelectedCalendarEventAnchor(null);
   clearActiveCalendarEventModalState();
 }
 
@@ -270,6 +283,7 @@ export function openCalendarEventModal(eventMeta, anchorEl = null) {
   if (!calendarEventModal || !eventMeta) {return;}
   const task = state.tasksCache.find((entry) => entry.id === eventMeta.taskId);
   if (!task) {return;}
+  setSelectedCalendarEventAnchor(anchorEl);
   setActiveTaskCalendarEventModalState(task, eventMeta);
   setCalendarModalEyebrow(domRefs.calendarEventModalEyebrow, "");
   setCalendarModalToolbarVisibility(domRefs.calendarEventModalToolbar, true);
@@ -287,6 +301,7 @@ export function openExternalEventModal(event, anchorEl = null) {
     "calendar-event-modal"
   );
   if (!calendarEventModal || !event) {return;}
+  setSelectedCalendarEventAnchor(anchorEl);
   setActiveExternalCalendarEventModalState(event, anchorEl);
   setCalendarModalEyebrow(domRefs.calendarEventModalEyebrow, "");
   setCalendarModalToolbarVisibility(domRefs.calendarEventModalToolbar, true);

@@ -81,7 +81,7 @@ body.modal-open{overflow:hidden}
 .calendar-event-modal__panel{pointer-events:auto}
 @keyframes calendarModalIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 .calendar-event-modal__panel{animation:calendarModalIn .1s ease-out}
-.calendar-event-modal__panel{transition:left var(--motion-medium) cubic-bezier(.2,.8,.2,1),top var(--motion-medium) cubic-bezier(.2,.8,.2,1)}
+.calendar-event-modal__panel{transition:left .28s cubic-bezier(.4,0,.2,1),top .28s cubic-bezier(.4,0,.2,1)}
 @keyframes modalOverlayFadeIn{from{opacity:0}to{opacity:1}}
 @keyframes taskModalPanelIn{from{opacity:0;transform:translateY(8px) scale(.996)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes reminderBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.85)}}
@@ -992,9 +992,10 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .calendar-now-line{position:absolute;left:var(--size-12px);right:var(--size-8px);height:var(--size-2px);background:var(--color-red-400);border-radius:var(--size-999px);box-shadow:var(--shadow-now-line);transform:translateY(-var(--size-1px))}
 .calendar-now-dot{position:absolute;left:var(--size-4px);width:var(--size-8px);height:var(--size-8px);border-radius:var(--size-999px);background:var(--color-red-400);box-shadow:var(--shadow-now-dot);transform:translateY(-var(--size-4px))}
 .calendar-day-col--drag-target{box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb), .45)}
-.calendar-event{position:absolute;left:var(--size-8px);right:var(--size-8px);padding:var(--size-6px) var(--size-8px);border-radius:var(--size-10px);background:rgba(var(--color-sky-400-rgb), .12);border:var(--size-1px) solid rgba(var(--color-sky-400-rgb), .4);color:var(--color-slate-200);box-shadow:var(--shadow-float);overflow:hidden;cursor:grab;user-select:none;touch-action:none;transition:border-color var(--motion-base) ease,box-shadow var(--motion-base) ease,transform var(--motion-base) ease}
-.calendar-event--dragging{cursor:grabbing;opacity:.88;z-index:var(--z-drag);box-shadow:var(--shadow-float-lg);will-change:top}
-.calendar-event--external{background:rgba(var(--color-amber-400-rgb), .14);border-color:rgba(var(--color-amber-400-rgb), .5);color:var(--color-amber-300);cursor:grab;touch-action:none}
+.calendar-event{position:absolute;left:var(--size-8px);right:var(--size-8px);padding:var(--size-6px) var(--size-8px);border-radius:var(--size-10px);background:rgba(var(--color-sky-400-rgb), .12);border:var(--size-1px) solid rgba(var(--color-sky-400-rgb), .4);color:var(--color-slate-200);box-shadow:var(--shadow-float);overflow:hidden;cursor:pointer;user-select:none;touch-action:none;transition:border-color var(--motion-base) ease,box-shadow var(--motion-base) ease,transform var(--motion-base) ease}
+.calendar-event--dragging{cursor:all-scroll!important;opacity:.88;z-index:var(--z-drag);box-shadow:var(--shadow-float-lg);will-change:top}
+.calendar-event--dragging *{cursor:all-scroll!important}
+.calendar-event--external{background:rgba(var(--color-amber-400-rgb), .14);border-color:rgba(var(--color-amber-400-rgb), .5);color:var(--color-amber-300);cursor:pointer;touch-action:none}
 .calendar-event--all-day{position:relative;left:auto;right:auto;top:auto;height:auto;min-height:var(--size-26px);cursor:pointer;touch-action:auto}
 .calendar-event--all-day.calendar-event--external{cursor:pointer;touch-action:auto}
 .calendar-event--all-day .calendar-event-time{color:var(--color-slate-300)}

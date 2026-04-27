@@ -21,7 +21,7 @@ describe("animation styles", () => {
     assert.ok(css.includes("@keyframes taskModalPanelIn"));
     assert.ok(css.includes("@keyframes appViewIn"));
     assert.ok(css.includes(".calendar-event-modal__panel{animation:calendarModalIn .1s ease-out}"));
-    assert.ok(css.includes(".calendar-event-modal__panel{transition:left var(--motion-medium) cubic-bezier(.2,.8,.2,1),top var(--motion-medium) cubic-bezier(.2,.8,.2,1)}"));
+    assert.ok(css.includes(".calendar-event-modal__panel{transition:left .28s cubic-bezier(.4,0,.2,1),top .28s cubic-bezier(.4,0,.2,1)}"));
     assert.ok(css.includes("@keyframes taskModalPanelIn{from{opacity:0;transform:translateY(8px) scale(.996)}to{opacity:1;transform:translateY(0) scale(1)}}"));
     assert.ok(css.includes("@keyframes notificationCenterIn{0%{opacity:0;transform:translateY(-4px) scale(.992)}100%{opacity:1;transform:translateY(0) scale(1)}}"));
     assert.ok(css.includes("@keyframes appViewIn{0%{opacity:0;transform:translateY(6px) scale(.997)}100%{opacity:1;transform:translateY(0) scale(1)}}"));
@@ -68,6 +68,17 @@ describe("animation styles", () => {
     assert.ok(css.includes(".calendar-event--selected{"));
     assert.ok(css.includes("border-color:rgba(var(--color-white-rgb),.72)!important"));
     assert.ok(css.includes("0 var(--size-8px) var(--size-18px) rgba(var(--color-black-rgb),.2)"));
+  });
+
+  it("keeps calendar event cursors clear for click and drag states", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes(".calendar-event{"));
+    assert.ok(css.includes("cursor:pointer;user-select:none;touch-action:none"));
+    assert.ok(css.includes(".calendar-event--dragging{cursor:all-scroll!important"));
+    assert.ok(css.includes(".calendar-event--dragging *{cursor:all-scroll!important}"));
+    assert.ok(css.includes(".calendar-event--external{"));
+    assert.ok(css.includes("color:var(--color-amber-300);cursor:pointer;touch-action:none"));
   });
 
   it("keeps reminder alert task cards from blinking", () => {

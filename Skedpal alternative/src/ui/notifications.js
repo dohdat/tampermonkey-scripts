@@ -449,19 +449,15 @@ export function isNotificationBannerVisible(banner = getNotificationNodes().bann
 export function syncNotificationToggleState() {
   const { button, badge } = getNotificationToggleNodes();
   const issueCount = getNotificationIssueCount();
-  const active = (
-    state.notificationCenterOpen ||
-    isNotificationBannerVisible() ||
-    issueCount > 0
-  );
+  const hasActiveAlert = isNotificationBannerVisible() || issueCount > 0;
   if (button) {
-    setNodeAttribute(button, "aria-pressed", active ? "true" : "false");
+    setNodeAttribute(button, "aria-pressed", state.notificationCenterOpen ? "true" : "false");
     const buttonLabel = buildNotificationToggleLabel(issueCount);
     setNodeAttribute(button, "aria-label", buttonLabel);
     setNodeAttribute(button, "title", buttonLabel);
-    toggleNodeClass(button, "border-lime-400", active);
-    toggleNodeClass(button, "bg-lime-400/10", state.notificationCenterOpen);
-    toggleNodeClass(button, "text-lime-300", active);
+    toggleNodeClass(button, "border-lime-400", hasActiveAlert);
+    toggleNodeClass(button, "bg-lime-400/10", state.notificationCenterOpen && hasActiveAlert);
+    toggleNodeClass(button, "text-lime-300", hasActiveAlert);
   }
   if (badge) {
     const showCount = issueCount > 0;

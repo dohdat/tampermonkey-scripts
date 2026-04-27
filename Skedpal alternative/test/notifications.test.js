@@ -377,25 +377,40 @@ describe("notifications", () => {
     assert.strictEqual(button.attributes.title, "Notifications");
     assert.strictEqual(badge.classList.contains("hidden"), true);
     assert.strictEqual(button.classList.contains("bg-lime-400/10"), false);
+    assert.strictEqual(button.classList.contains("border-lime-400"), false);
+    assert.strictEqual(button.classList.contains("text-lime-300"), false);
 
     showNotificationBanner("Saved");
-    assert.strictEqual(button.attributes["aria-pressed"], "true");
+    assert.strictEqual(button.attributes["aria-pressed"], "false");
     assert.strictEqual(button.attributes["aria-label"], "Notifications");
     assert.strictEqual(badge.classList.contains("hidden"), true);
     assert.strictEqual(button.classList.contains("bg-lime-400/10"), false);
+    assert.strictEqual(button.classList.contains("border-lime-400"), true);
+    assert.strictEqual(button.classList.contains("text-lime-300"), true);
 
     hideNotificationBanner();
-    state.reminderBannerCount = 2;
+    state.notificationCenterOpen = true;
     syncNotificationToggleState();
     assert.strictEqual(button.attributes["aria-pressed"], "true");
+    assert.strictEqual(button.classList.contains("bg-lime-400/10"), false);
+    assert.strictEqual(button.classList.contains("border-lime-400"), false);
+    assert.strictEqual(button.classList.contains("text-lime-300"), false);
+
+    state.notificationCenterOpen = false;
+    state.reminderBannerCount = 2;
+    syncNotificationToggleState();
+    assert.strictEqual(button.attributes["aria-pressed"], "false");
     assert.strictEqual(button.attributes["aria-label"], "Notifications (2 alerts)");
     assert.strictEqual(button.attributes.title, "Notifications (2 alerts)");
     assert.strictEqual(badge.classList.contains("hidden"), false);
     assert.strictEqual(badge.textContent, "2");
     assert.strictEqual(button.classList.contains("bg-lime-400/10"), false);
+    assert.strictEqual(button.classList.contains("border-lime-400"), true);
+    assert.strictEqual(button.classList.contains("text-lime-300"), true);
 
     state.notificationCenterOpen = true;
     syncNotificationToggleState();
+    assert.strictEqual(button.attributes["aria-pressed"], "true");
     assert.strictEqual(button.classList.contains("bg-lime-400/10"), true);
   });
 

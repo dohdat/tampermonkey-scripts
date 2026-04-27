@@ -19,14 +19,40 @@ function resolveOrderValue(value) {
   return Number.isFinite(numeric) ? numeric : Number.MAX_SAFE_INTEGER;
 }
 
+function isDailyRequiredRepeat(candidate) {
+  if (!candidate?.isRepeating || candidate?.repeat?.unit !== "day") {return false;}
+  const interval = Number(candidate.repeat.interval) || 1;
+  return interval <= 1;
+}
+
+function isWeeklyAllRequiredRepeat(candidate) {
+  if (!candidate?.isRepeating || candidate?.repeat?.unit !== "week") {return false;}
+  if (candidate.repeat.weeklyMode !== "all") {return false;}
+  const interval = Number(candidate.repeat.interval) || 1;
+  const days = Array.isArray(candidate.repeat.weeklyDays) ? candidate.repeat.weeklyDays : [];
+  return interval <= 1 && days.length > 0;
+}
+
+function hasProtectedScheduleConstraint(candidate) {
+  return Boolean(
+    candidate?.hasExplicitDeadline ||
+    isDailyRequiredRepeat(candidate) ||
+    isWeeklyAllRequiredRepeat(candidate)
+  );
+}
+
 export function compareCandidateOrder(a, b) {
   const comparisons = [
+    () => compareNumeric(
+      Number(hasProtectedScheduleConstraint(b)),
+      Number(hasProtectedScheduleConstraint(a))
+    ),
+    () => compareNumeric(b.priority, a.priority),
     () => compareNumeric(Number(Boolean(b.isOverdue)), Number(Boolean(a.isOverdue))),
     () => compareNumeric(
       Number(!(a.hasExplicitDeadline || a.isRepeating)),
       Number(!(b.hasExplicitDeadline || b.isRepeating))
     ),
-    () => compareNumeric(b.priority, a.priority),
     () => compareNumeric(a.deadline, b.deadline),
     () => compareNumeric(a.startFrom, b.startFrom),
     () => (a.section || "").localeCompare(b.section || ""),

@@ -36,7 +36,7 @@ describe("extension reload helper", () => {
     assert.match(script, /Google\\Chrome\\User Data/);
     assert.match(script, /Google\\Chrome\\Application\\chrome\.exe/);
     assert.match(script, /--profile-directory/);
-    assert.match(script, /pages\/index\.html\?view=tasks/);
+    assert.match(script, /pages\/index\.html\?view=calendar/);
     assert.match(script, /pinTab/);
     assert.match(script, /Add-UrlQueryParameter/);
     assert.match(script, /\[switch\]\$SkipPin/);

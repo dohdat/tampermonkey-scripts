@@ -184,7 +184,7 @@ if (-not $ExtensionId) {
 $ChromePath = Resolve-ChromePath -Path $ChromePath
 
 $reloadUrl = "chrome-extension://$ExtensionId/pages/reload.html"
-$defaultOpenUrl = "chrome-extension://$ExtensionId/pages/index.html?view=tasks"
+$defaultOpenUrl = "chrome-extension://$ExtensionId/pages/index.html?view=calendar"
 if (-not $OpenUrl -and $ExtensionUrl -and (Test-ExtensionPageUrl -Url $ExtensionUrl -ExpectedExtensionId $ExtensionId) -and -not (Test-ReloadPageUrl -Url $ExtensionUrl)) {
   $OpenUrl = $ExtensionUrl
 }

@@ -1326,7 +1326,7 @@ describe("scheduler", () => {
     assert.ok(result.unscheduled.includes("low"));
   });
 
-  it("prioritizes repeating daily occurrences ahead of floating no-deadline tasks", () => {
+  it("prioritizes weekday repeat obligations ahead of floating no-deadline tasks", () => {
     const now = nextWeekday(new Date(2026, 3, 6), 2);
     const timeMaps = [
       { id: "tm-1", rules: [{ day: now.getDay(), startTime: "09:00", endTime: "11:00" }] }
@@ -1342,8 +1342,10 @@ describe("scheduler", () => {
         repeatAnchor: shiftDate(now, 0, 8, 0),
         repeat: {
           type: "custom",
-          unit: "day",
-          interval: 1
+          unit: "week",
+          interval: 1,
+          weeklyDays: [1, 2, 3, 4, 5],
+          weeklyMode: "all"
         }
       },
       {
@@ -1375,6 +1377,44 @@ describe("scheduler", () => {
     assert.strictEqual(floating.start.getMinutes(), 15);
   });
 
+  it("prioritizes explicit deadlines ahead of floating no-deadline tasks", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 2);
+    const timeMaps = [
+      { id: "tm-1", rules: [{ day: now.getDay(), startTime: "09:00", endTime: "10:00" }] }
+    ];
+    const tasks = [
+      {
+        id: "deadline-low",
+        title: "Deadline low",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["tm-1"],
+        priority: 1,
+        deadline: shiftDate(now, 0, 23, 59)
+      },
+      {
+        id: "floating-high",
+        title: "Floating high",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["tm-1"],
+        priority: 5
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    assert.strictEqual(result.scheduled.length, 1);
+    assert.strictEqual(result.scheduled[0].taskId, "deadline-low");
+    assert.ok(result.unscheduled.includes("floating-high"));
+  });
+
   it("orders overdue tasks before non-overdue tasks", () => {
     const now = new Date(2026, 3, 7, 12, 0, 0, 0);
     const tomorrowDay = (now.getDay() + 1) % 7;
@@ -1404,8 +1444,7 @@ describe("scheduler", () => {
         durationMin: 60,
         minBlockMin: 60,
         timeMapIds: ["tm-1"],
-        priority: 5,
-        deadline: shiftDate(now, 1, 23, 59)
+        priority: 3
       }
     ];
 
@@ -1413,7 +1452,7 @@ describe("scheduler", () => {
       tasks,
       timeMaps,
       busy: [],
-      schedulingHorizonDays: 14,
+      schedulingHorizonDays: 1,
       now
     });
 
@@ -1422,7 +1461,7 @@ describe("scheduler", () => {
     assert.ok(result.unscheduled.includes("fresh-high"));
   });
 
-  it("prioritizes overdue flexible repeats before higher priority one-offs", () => {
+  it("prioritizes higher-priority one-offs before lower-priority overdue flexible repeats", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [
       { id: "tm-1", rules: [{ day: now.getDay(), startTime: "09:00", endTime: "10:00" }] }
@@ -1462,11 +1501,11 @@ describe("scheduler", () => {
     });
 
     assert.strictEqual(result.scheduled.length, 1);
-    assert.strictEqual(result.scheduled[0].taskId, "repeat-low");
-    assert.ok(result.unscheduled.includes("single-high"));
+    assert.strictEqual(result.scheduled[0].taskId, "single-high");
+    assert.ok(result.unscheduled.includes("repeat-low"));
   });
 
-  it("keeps tighter repeat windows ahead of implicit one-offs", () => {
+  it("keeps daily repeat obligations ahead of higher-priority implicit one-offs", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [
       { id: "tm-1", rules: [{ day: now.getDay(), startTime: "09:00", endTime: "10:00" }] }

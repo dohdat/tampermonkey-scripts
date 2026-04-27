@@ -103,7 +103,14 @@ const {
   getNotificationTaskRows
 } = await import("../src/ui/notification-center-task-rows.js");
 const { state } = await import("../src/ui/state/page-state.js");
-const { TASK_DEADLINE_NOTIFICATION_SOURCE } = await import("../src/ui/constants.js");
+const {
+  NOTIFICATION_TYPE_DUE_SOON,
+  NOTIFICATION_TYPE_FIRST_UNSCHEDULED,
+  NOTIFICATION_TYPE_MISSED,
+  NOTIFICATION_TYPE_REMINDER,
+  NOTIFICATION_TYPE_STREAK,
+  TASK_DEADLINE_NOTIFICATION_SOURCE
+} = await import("../src/ui/constants.js");
 
 describe("notification center task rows", () => {
   beforeEach(() => {
@@ -134,6 +141,9 @@ describe("notification center task rows", () => {
     const wrapper = buildNotificationCenterTaskRow(row, context);
 
     assert.strictEqual(findByTestId(wrapper, "notification-center-task-row").length, 1);
+    const icon = findByTestId(wrapper, "notification-center-task-type-icon")[0];
+    assert.strictEqual(icon.dataset.notificationType, NOTIFICATION_TYPE_FIRST_UNSCHEDULED);
+    assert.strictEqual(icon.attributes["aria-label"], "Unscheduled occurrence");
     assert.strictEqual(findByTestId(wrapper, "notification-center-task-first-unscheduled").length, 1);
     assert.strictEqual(findByTestId(wrapper, "notification-center-task-delay").length, 1);
     assert.strictEqual(
@@ -209,11 +219,17 @@ describe("notification center task rows", () => {
       "1 overdue reminder",
       `Due soon: ${deadlineLabel}`
     ]);
+    assert.deepStrictEqual(comboRow.notificationTypes, [
+      NOTIFICATION_TYPE_MISSED,
+      NOTIFICATION_TYPE_REMINDER,
+      NOTIFICATION_TYPE_DUE_SOON
+    ]);
     assert.strictEqual(comboRow.notificationReminderCount, 1);
     assert.strictEqual(comboRow.notificationDeadlineNotificationCount, 1);
     assert.strictEqual(expectedRow.notificationSummaryTexts[0], "Missed 1 of 2");
     assert.strictEqual(reminderOnlyRow.title, "Untitled task");
     assert.strictEqual(reminderOnlyRow.notificationSummaryTexts[0], `Due soon: ${deadlineLabel}`);
+    assert.deepStrictEqual(reminderOnlyRow.notificationTypes, [NOTIFICATION_TYPE_DUE_SOON]);
     assert.strictEqual(reminderOnlyRow.notificationReminderCount, 0);
     assert.strictEqual(reminderOnlyRow.notificationDeadlineNotificationCount, 1);
     assert.strictEqual(reminderOnlyRow.status, "unscheduled");
@@ -237,6 +253,10 @@ describe("notification center task rows", () => {
         "notification-center-task-summary-text-0"
       )[0].textContent,
       `Due soon: ${deadlineLabel}`
+    );
+    assert.strictEqual(
+      findByTestId(wrapper, "notification-center-task-type-icon")[0].dataset.notificationType,
+      NOTIFICATION_TYPE_DUE_SOON
     );
   });
 
@@ -266,6 +286,10 @@ describe("notification center task rows", () => {
     assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
       "1 overdue reminder",
       "At risk"
+    ]);
+    assert.deepStrictEqual(rows[0].notificationTypes, [
+      NOTIFICATION_TYPE_REMINDER,
+      NOTIFICATION_TYPE_STREAK
     ]);
   });
 
@@ -328,6 +352,7 @@ describe("notification center task rows", () => {
       assert.strictEqual(rows.length, 1);
       assert.strictEqual(rows[0].id, "standup-notes");
       assert.strictEqual(rows[0].firstOccurrenceUnscheduled, true);
+      assert.deepStrictEqual(rows[0].notificationTypes, [NOTIFICATION_TYPE_FIRST_UNSCHEDULED]);
       assert.deepStrictEqual(rows[0].notificationSummaryTexts, []);
     } finally {
       global.Date = OriginalDate;
@@ -383,6 +408,7 @@ describe("notification center task rows", () => {
     assert.strictEqual(rows.length, 1);
     assert.strictEqual(rows[0].title, "Untitled task");
     assert.strictEqual(rows[0].status, "unscheduled");
+    assert.deepStrictEqual(rows[0].notificationTypes, [NOTIFICATION_TYPE_STREAK]);
     assert.deepStrictEqual(rows[0].notificationSummaryTexts, ["Last chance"]);
   });
 });

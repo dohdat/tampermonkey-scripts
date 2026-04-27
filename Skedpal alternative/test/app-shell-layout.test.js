@@ -102,7 +102,10 @@ describe("app shell layout", () => {
       css.includes(".notification-center__unread-dot--selected{border-color:var(--color-lime-300)!important;background:var(--color-lime-400);box-shadow:0 0 0 var(--size-3px) rgba(var(--color-lime-400-rgb),.18)}")
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"]{width:100%;min-width:0;max-width:100%}')
+      css.includes(".notification-center__type-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-26px);width:var(--size-26px);height:var(--size-26px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.5);border-radius:var(--size-9999px);background:rgba(var(--color-slate-950-rgb),.3);color:var(--color-slate-300);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.03)}")
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"]{display:grid;grid-template-columns:var(--size-26px) minmax(0,1fr);align-items:center;gap:var(--space-0-55);width:100%;min-width:0;max-width:100%}')
     );
     assert.ok(
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-card-shell{width:100%;min-width:0;overflow:hidden;padding-left:0}')
@@ -123,7 +126,10 @@ describe("app shell layout", () => {
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-complete-btn{display:none}')
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row{flex-wrap:nowrap;white-space:nowrap;min-width:max-content}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row{margin-top:0;align-self:center;align-items:center;flex-wrap:nowrap;white-space:nowrap;min-width:max-content;line-height:1}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row>span{display:inline-flex;align-items:center;min-height:var(--size-20px)}')
     );
   });
 

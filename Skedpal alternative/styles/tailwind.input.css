@@ -84,7 +84,6 @@ body.modal-open{overflow:hidden}
 @keyframes modalOverlayFadeIn{from{opacity:0}to{opacity:1}}
 @keyframes taskModalPanelIn{from{opacity:0;transform:translateY(8px) scale(.996)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes reminderBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.85)}}
-@keyframes reminderCardPulse{0%,100%{background-color:rgba(var(--color-slate-800-rgb), .7)}50%{background-color:rgba(var(--color-red-400-rgb), .16)}}
 @keyframes taskCompleteCardFlash{0%{transform:scale(1) translateY(0);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow);border-color:rgba(var(--color-lime-400-rgb),.18)}22%{transform:scale(.992) translateY(1px);box-shadow:0 0 0 1px rgba(var(--color-lime-400-rgb),.34),0 12px 24px rgba(var(--color-green-500-rgb),.08)}62%{transform:scale(1.006) translateY(-1px);box-shadow:0 0 0 1px rgba(var(--color-lime-400-rgb),.4),0 20px 36px rgba(var(--color-green-500-rgb),.14)}100%{transform:scale(1) translateY(0);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow);border-color:rgba(var(--color-lime-400-rgb),.4)}}
 @keyframes taskCompleteCheckPop{0%{transform:scale(.88)}28%{transform:scale(1.08)}58%{transform:scale(.97)}100%{transform:scale(1)}}
 @keyframes taskCompleteRipple{0%{opacity:.42;transform:translate(-50%,-50%) scale(.55)}72%{opacity:.14;transform:translate(-50%,-50%) scale(1.25)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}}
@@ -117,7 +116,6 @@ body.modal-open{overflow:hidden}
   .calendar-grid--view-transition .calendar-all-day-row,
   .calendar-grid--view-transition .calendar-grid-body,
   .calendar-grid--view-transition .calendar-empty,
-  .task-card--reminder-alert,
   .task-card--completing,
   .task-complete-btn--checking::after,
   .task-complete-btn--checking svg,
@@ -710,7 +708,13 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .notification-center__unread-dot:hover{border-color:var(--color-lime-300)!important;background:rgba(var(--color-lime-400-rgb),.18)}
 .notification-center__unread-dot--selected{border-color:var(--color-lime-300)!important;background:var(--color-lime-400);box-shadow:0 0 0 var(--size-3px) rgba(var(--color-lime-400-rgb),.18)}
 .notification-center__item-header>.notification-center__unread-dot{margin-left:auto;margin-top:var(--space-0-2)}
-.notification-center [data-test-skedpal="notification-center-task-row"]{width:100%;min-width:0;max-width:100%}
+.notification-center__type-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-26px);width:var(--size-26px);height:var(--size-26px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.5);border-radius:var(--size-9999px);background:rgba(var(--color-slate-950-rgb),.3);color:var(--color-slate-300);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.03)}
+.notification-center__type-icon svg{width:var(--size-14px);height:var(--size-14px)}
+.notification-center__type-icon--active,.notification-center__type-icon--due-soon{border-color:rgba(var(--color-sky-400-rgb),.36);background:rgba(var(--color-sky-400-rgb),.12);color:var(--color-sky-400)}
+.notification-center__type-icon--fallback,.notification-center__type-icon--needs-scheduling,.notification-center__type-icon--first-unscheduled{border-color:rgba(var(--color-amber-400-rgb),.42);background:rgba(var(--color-amber-400-rgb),.13);color:var(--color-amber-300)}
+.notification-center__type-icon--missed,.notification-center__type-icon--reminder{border-color:rgba(var(--color-red-400-rgb),.4);background:rgba(var(--color-red-400-rgb),.13);color:var(--color-red-300)}
+.notification-center__type-icon--streak{border-color:rgba(var(--color-orange-500-rgb),.46);background:rgba(var(--color-orange-500-rgb),.14);color:var(--color-orange-300)}
+.notification-center [data-test-skedpal="notification-center-task-row"]{display:grid;grid-template-columns:var(--size-26px) minmax(0,1fr);align-items:center;gap:var(--space-0-55);width:100%;min-width:0;max-width:100%}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-card-shell{width:100%;min-width:0;overflow:hidden;padding-left:0}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-card-surface{width:100%;min-width:0;overflow:hidden;padding:var(--space-0-25) var(--space-0-45)!important}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-drag-handle{display:none}
@@ -721,7 +725,8 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-title-text{display:block}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-title-actions{flex:0 0 auto}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-actions-wrap{min-width:max-content}
-.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row{flex-wrap:nowrap;white-space:nowrap;min-width:max-content}
+.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row{margin-top:0;align-self:center;align-items:center;flex-wrap:nowrap;white-space:nowrap;min-width:max-content;line-height:1}
+.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row>span{display:inline-flex;align-items:center;min-height:var(--size-20px)}
 .notification-center__empty{display:flex;flex:1 1 auto;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-0-55);text-align:center;padding:var(--space-1)}
 .notification-center__empty-art{display:inline-flex;align-items:center;justify-content:center}
 .notification-center__empty-title{font-size:var(--font-size-base-plus);font-weight:var(--font-weight-bold);color:var(--color-slate-100)}
@@ -1099,7 +1104,7 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-modal__detail-link:focus-visible{outline:none;color:var(--color-lime-300);text-decoration-color:var(--color-lime-300)}
 .calendar-event-modal__detail-link--zoom{display:inline-flex;justify-self:start;align-items:center;gap:var(--space-0-25);width:fit-content;padding:0;border:0;background:none;color:var(--color-blue-400);text-align:left;text-decoration:underline;text-decoration-thickness:var(--size-1px);text-underline-offset:var(--size-2px)}
 .calendar-event-modal__detail-link--zoom:hover{color:var(--color-lime-300);text-decoration-color:var(--color-lime-300);background:none}
-.task-card--reminder-alert{border-radius:var(--size-14px);animation:reminderCardPulse 1.2s ease-in-out infinite}
+.task-card--reminder-alert{border-radius:var(--size-14px)}
 .task-card--completed{opacity:.86}
 .task-card--completed .task-card-surface{border-color:rgba(var(--color-lime-400-rgb),.4);background:linear-gradient(135deg,rgba(var(--color-slate-900-rgb),.78),rgba(var(--color-green-500-rgb),.08))}
 .task-card--completed .task-summary-row{opacity:.72}

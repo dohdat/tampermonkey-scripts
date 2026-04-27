@@ -240,6 +240,9 @@ const {
   setupScheduleSummaryInteractions
 } = await import("../src/ui/tasks/schedule-summary-interactions.js");
 const {
+  maybeNotifyNeedsSchedulingTasks
+} = await import("../src/ui/tasks/schedule-summary-notification.js");
+const {
   applyTaskTemplateToSubsection,
   cleanupTasksUpdatedListener,
   duplicateTaskWithChildren,
@@ -1326,6 +1329,37 @@ describe("tasks actions", () => {
     assert.deepStrictEqual(notices, []);
     assert.strictEqual(state.needsSchedulingNoticeSignature, "");
     assert.strictEqual(state.needsSchedulingNoticeCount, 0);
+  });
+
+  it("tracks needs scheduling notices without showing a banner", () => {
+    const notices = [];
+    let syncCount = 0;
+    const options = {
+      showNotificationBannerFn: (message) => notices.push(message),
+      syncNotificationToggleStateFn: () => {
+        syncCount += 1;
+      }
+    };
+
+    assert.strictEqual(
+      maybeNotifyNeedsSchedulingTasks([{ id: "task-b" }, { id: "task-a" }], options),
+      true
+    );
+    assert.strictEqual(state.needsSchedulingNoticeSignature, "task-a|task-b");
+    assert.strictEqual(state.needsSchedulingNoticeCount, 2);
+    assert.deepStrictEqual(notices, []);
+    assert.strictEqual(syncCount, 1);
+
+    assert.strictEqual(
+      maybeNotifyNeedsSchedulingTasks([{ id: "task-a" }, { id: "task-b" }], options),
+      false
+    );
+    assert.strictEqual(syncCount, 1);
+
+    assert.strictEqual(maybeNotifyNeedsSchedulingTasks([], options), false);
+    assert.strictEqual(state.needsSchedulingNoticeSignature, "");
+    assert.strictEqual(state.needsSchedulingNoticeCount, 0);
+    assert.strictEqual(syncCount, 2);
   });
 
   it("opens needs scheduling details and focuses tasks from the schedule summary", () => {

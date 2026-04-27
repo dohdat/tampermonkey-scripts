@@ -418,11 +418,13 @@ describe("notifications", () => {
 
     openNotificationCenter({ tab: "notifications" });
     const title = findByTestId(content, "notification-center-item-title-0");
+    const icon = findByTestId(content, "notification-center-item-type-icon");
     const itemBadge = findByTestId(content, "notification-center-item-badge-0");
     const dismissButton = findByTestId(content, "notification-center-item-dismiss-0");
     const message = findByTestId(content, "notification-center-item-message-0");
     const focusButton = findByTestId(content, "notification-center-item-focus-0-0");
     assert.strictEqual(title[0].textContent, "Fallback TimeMaps");
+    assert.strictEqual(icon[0].dataset.notificationType, "fallback");
     assert.strictEqual(itemBadge[0].textContent, "1");
     assert.strictEqual(dismissButton[0].textContent, "Dismiss");
     assert.strictEqual(message[0].textContent, "Fallback TimeMap windows were used for 1 task.");
@@ -444,9 +446,11 @@ describe("notifications", () => {
 
     openNotificationCenter({ tab: "notifications" });
     const title = findByTestId(content, "notification-center-item-title-0");
+    const icon = findByTestId(content, "notification-center-item-type-icon");
     const itemBadge = findByTestId(content, "notification-center-item-badge-0");
     const message = findByTestId(content, "notification-center-item-message-0");
     assert.strictEqual(title[0].textContent, "Needs scheduling");
+    assert.strictEqual(icon[0].dataset.notificationType, "needs-scheduling");
     assert.strictEqual(itemBadge[0].textContent, "2");
     assert.strictEqual(message[0].textContent, "2 tasks need scheduling.");
   });
@@ -947,7 +951,9 @@ describe("notifications", () => {
       dismissible: true,
       affectedTasks: [{}]
     }, 0);
+    const icon = findByTestId(item, "notification-center-item-type-icon")[0];
     const focusButton = findByTestId(item, "notification-center-item-focus-0-0")[0];
+    assert.strictEqual(icon.dataset.notificationType, "generic");
     assert.strictEqual(focusButton.textContent, "Untitled task");
     assert.strictEqual(focusButton.dataset.taskId, "");
     assert.strictEqual(findByTestId(item, "notification-center-item-dismiss-0").length, 1);

@@ -183,7 +183,7 @@ describe("task reminders", () => {
     assert.strictEqual(formatDueSoonDeadlineDate("not-a-date"), "");
   });
 
-  it("shows a notification banner when overdue reminders exist", async () => {
+  it("updates the red counter without showing an automatic reminder banner", async () => {
     const originalDocument = global.document;
     global.document = {
       querySelectorAll: () => [],
@@ -272,16 +272,29 @@ describe("task reminders", () => {
     ]);
     assert.strictEqual(badge.classList.contains("hidden"), true);
     assert.strictEqual(badge.textContent, "");
+    assert.strictEqual(banner.classList.contains("hidden"), true);
+    assert.strictEqual(message.textContent, "");
+    assert.strictEqual(zoomButton.classList.contains("hidden"), true);
+    assert.strictEqual(zoomButton._listeners.get("click")?.size || 0, 0);
+    assert.strictEqual(toggleBadge.classList.contains("hidden"), false);
+
+    assert.strictEqual(openReminderNotifications({ force: true }), true);
     assert.strictEqual(banner.classList.contains("hidden"), false);
     assert.strictEqual(message.textContent, "1 overdue reminder");
     assert.strictEqual(zoomButton.classList.contains("hidden"), false);
     assert.strictEqual(zoomButton._listeners.get("click")?.size, 1);
-    assert.strictEqual(toggleBadge.classList.contains("hidden"), false);
 
     closeButton.onclick?.();
     assert.strictEqual(banner.classList.contains("hidden"), true);
+    assert.strictEqual(state.reminderBannerDismissedCount, 1);
+    assert.strictEqual(openReminderNotifications(), false);
+    assert.strictEqual(banner.classList.contains("hidden"), true);
     assert.strictEqual(openReminderNotifications({ force: true }), true);
     assert.strictEqual(banner.classList.contains("hidden"), false);
+
+    state.tasksCache = [];
+    assert.strictEqual(openReminderNotifications(), false);
+    assert.strictEqual(banner.classList.contains("hidden"), true);
 
     renderTaskReminderBadge([
       {
@@ -306,12 +319,18 @@ describe("task reminders", () => {
     assert.strictEqual(banner.classList.contains("hidden"), true);
     assert.strictEqual(message.textContent, "1 overdue reminder");
     assert.strictEqual(zoomButton.classList.contains("hidden"), true);
+
+    state.tasksCache = [];
+    assert.strictEqual(openReminderNotifications(), false);
+    domRefs.notificationBanner = null;
+    assert.strictEqual(openReminderNotifications({ force: true }), false);
+    domRefs.notificationBanner = banner;
     if (global.document) {
       global.document.getElementById = originalGetElementById;
     }
   });
 
-  it("respects existing notification banners and dismissal state", async () => {
+  it("keeps reminder counters out of automatic banners", async () => {
     const originalDocument = global.document;
     global.document = {
       querySelectorAll: () => [],
@@ -378,12 +397,9 @@ describe("task reminders", () => {
 
     state.reminderBannerDismissedCount = 0;
     renderTaskReminderBadge([{ reminders: [{ id: "r1", days: 1, remindAt: past, dismissedAt: "" }] }]);
-    assert.strictEqual(banner.classList.contains("hidden"), false);
-    assert.strictEqual(message.textContent, "1 overdue reminder");
-
-    closeButton.onclick?.();
-    assert.strictEqual(state.reminderBannerDismissedCount, 1);
     assert.strictEqual(banner.classList.contains("hidden"), true);
+    assert.strictEqual(message.textContent, "Existing notice");
+    assert.strictEqual(state.reminderBannerCount, 1);
 
     state.reminderBannerActive = true;
     banner.classList.remove("hidden");
@@ -461,7 +477,7 @@ describe("task reminders", () => {
       { reminders: [{ id: "r1", days: 1, remindAt: past, dismissedAt: "" }] }
     ]);
 
-    assert.strictEqual(banner.classList.contains("hidden"), false);
+    assert.strictEqual(banner.classList.contains("hidden"), true);
     assert.strictEqual(zoomButton.classList.contains("hidden"), true);
     assert.strictEqual(zoomButton._listeners.get("click")?.size || 0, 0);
     if (global.document) {
@@ -469,7 +485,7 @@ describe("task reminders", () => {
     }
   });
 
-  it("shows reminder banners even when the zoom button is missing", async () => {
+  it("keeps automatic reminder banners hidden when the zoom button is missing", async () => {
     const originalDocument = global.document;
     global.document = {
       querySelectorAll: () => [],
@@ -521,8 +537,8 @@ describe("task reminders", () => {
       { id: "task-zoom", reminders: [{ id: "r1", days: 1, remindAt: past, dismissedAt: "" }] }
     ]);
 
-    assert.strictEqual(banner.classList.contains("hidden"), false);
-    assert.strictEqual(message.textContent, "1 overdue reminder");
+    assert.strictEqual(banner.classList.contains("hidden"), true);
+    assert.strictEqual(message.textContent, "");
     if (global.document) {
       global.document.getElementById = originalGetElementById;
     }

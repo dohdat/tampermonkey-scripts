@@ -4,6 +4,40 @@ import {
   isNotificationRead,
   isNotificationSelected
 } from "./notification-read-state.js";
+import {
+  NOTIFICATION_TYPE_ACTIVE,
+  NOTIFICATION_TYPE_FALLBACK,
+  NOTIFICATION_TYPE_NEEDS_SCHEDULING,
+  calendarIconSvg,
+  deferIconSvg,
+  reminderIconSvg,
+  unscheduledIconSvg
+} from "./constants.js";
+
+function getNotificationTypeIconSvg(type) {
+  if (type === NOTIFICATION_TYPE_NEEDS_SCHEDULING) {return unscheduledIconSvg;}
+  if (type === NOTIFICATION_TYPE_FALLBACK) {return deferIconSvg;}
+  if (type === NOTIFICATION_TYPE_ACTIVE) {return calendarIconSvg;}
+  return reminderIconSvg;
+}
+
+function getNotificationTypeLabel(type) {
+  if (type === NOTIFICATION_TYPE_NEEDS_SCHEDULING) {return "Needs scheduling";}
+  if (type === NOTIFICATION_TYPE_FALLBACK) {return "Fallback TimeMaps";}
+  if (type === NOTIFICATION_TYPE_ACTIVE) {return "Active alert";}
+  return "Notification";
+}
+
+function buildNotificationTypeIcon(type) {
+  const resolvedType = type || "generic";
+  const icon = document.createElement("span");
+  icon.className = `notification-center__type-icon notification-center__type-icon--${resolvedType}`;
+  icon.innerHTML = getNotificationTypeIconSvg(type);
+  icon.setAttribute("aria-label", getNotificationTypeLabel(type));
+  icon.setAttribute("data-test-skedpal", "notification-center-item-type-icon");
+  icon.dataset.notificationType = resolvedType;
+  return icon;
+}
 
 function buildNotificationSelectDot(readId, testId = "notification-center-unread-dot") {
   const dot = document.createElement("button");
@@ -75,6 +109,7 @@ export function buildNotificationCenterItem(item, index) {
   const header = document.createElement("div");
   header.className = "notification-center__item-header";
   header.setAttribute("data-test-skedpal", `notification-center-item-header-${index}`);
+  header.appendChild(buildNotificationTypeIcon(item.iconType));
   const titleWrap = document.createElement("div");
   titleWrap.className = "notification-center__item-title-wrap";
   titleWrap.setAttribute("data-test-skedpal", `notification-center-item-title-wrap-${index}`);

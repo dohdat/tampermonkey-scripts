@@ -1,8 +1,18 @@
 import {
+  NOTIFICATION_TYPE_DUE_SOON,
+  NOTIFICATION_TYPE_FIRST_UNSCHEDULED,
+  NOTIFICATION_TYPE_MISSED,
+  NOTIFICATION_TYPE_REMINDER,
+  NOTIFICATION_TYPE_STREAK,
   TASK_DEADLINE_NOTIFICATION_SOURCE,
   TASK_REPEAT_NONE,
   TASK_STATUS_UNSCHEDULED,
-  deferIconSvg
+  calendarIconSvg,
+  clockIconSvg,
+  deferIconSvg,
+  reminderIconSvg,
+  streakIconSvg,
+  unscheduledIconSvg
 } from "./constants.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { state } from "./state/page-state.js";
@@ -105,6 +115,84 @@ function getStreakSummaryText(streak) {
   return streak?.isLastChance ? "Last chance" : "At risk";
 }
 
+function getNotificationTypeLabel(type) {
+  if (type === NOTIFICATION_TYPE_FIRST_UNSCHEDULED) {return "Unscheduled occurrence";}
+  if (type === NOTIFICATION_TYPE_MISSED) {return "Missed task";}
+  if (type === NOTIFICATION_TYPE_DUE_SOON) {return "Due soon";}
+  if (type === NOTIFICATION_TYPE_REMINDER) {return "Reminder";}
+  if (type === NOTIFICATION_TYPE_STREAK) {return "Streak risk";}
+  return "Task notification";
+}
+
+function getNotificationTypeIconSvg(type) {
+  if (type === NOTIFICATION_TYPE_FIRST_UNSCHEDULED) {return unscheduledIconSvg;}
+  if (type === NOTIFICATION_TYPE_MISSED) {return clockIconSvg;}
+  if (type === NOTIFICATION_TYPE_DUE_SOON) {return calendarIconSvg;}
+  if (type === NOTIFICATION_TYPE_STREAK) {return streakIconSvg;}
+  return reminderIconSvg;
+}
+
+function appendNotificationType(row, type) {
+  if (!row || !type) {return;}
+  const types = Array.isArray(row.notificationTypes) ? row.notificationTypes : [];
+  if (types.includes(type)) {return;}
+  row.notificationTypes = [...types, type];
+}
+
+function appendNotificationTypes(row, types = []) {
+  types.forEach((type) => appendNotificationType(row, type));
+}
+
+function getMissedNotificationTypes(row) {
+  const types = [];
+  if (row?.firstOccurrenceUnscheduled) {
+    types.push(NOTIFICATION_TYPE_FIRST_UNSCHEDULED);
+  }
+  if (shouldIncludeMissedTaskRow(row)) {
+    types.push(NOTIFICATION_TYPE_MISSED);
+  }
+  return types;
+}
+
+function getReminderNotificationTypes(summary) {
+  const types = [];
+  if (Number(summary?.overdueReminderCount) > 0) {
+    types.push(NOTIFICATION_TYPE_REMINDER);
+  }
+  if (Number(summary?.dueSoonNotificationCount) > 0) {
+    types.push(NOTIFICATION_TYPE_DUE_SOON);
+  }
+  return types;
+}
+
+function getNotificationTypesFromSummaryTexts(summaryTexts = []) {
+  const types = [];
+  summaryTexts.forEach((text) => {
+    const summary = String(text || "");
+    if (summary.startsWith("Missed ")) {
+      types.push(NOTIFICATION_TYPE_MISSED);
+    } else if (summary.includes("overdue reminder")) {
+      types.push(NOTIFICATION_TYPE_REMINDER);
+    } else if (summary.startsWith("Due soon:") || summary.includes("due soon notification")) {
+      types.push(NOTIFICATION_TYPE_DUE_SOON);
+    } else if (summary === "At risk" || summary === "Last chance") {
+      types.push(NOTIFICATION_TYPE_STREAK);
+    }
+  });
+  return types;
+}
+
+function getPrimaryNotificationType(row) {
+  if (Array.isArray(row?.notificationTypes) && row.notificationTypes.length) {
+    return row.notificationTypes[0];
+  }
+  const inferredTypes = [
+    ...getMissedNotificationTypes(row),
+    ...getNotificationTypesFromSummaryTexts(row?.notificationSummaryTexts)
+  ];
+  return inferredTypes[0] || NOTIFICATION_TYPE_REMINDER;
+}
+
 export function buildNotificationTaskRowContext(rows) {
   const timeMapById = new Map(
     (state.tasksTimeMapsCache || []).map((timeMap) => [timeMap.id, normalizeTimeMap(timeMap)])
@@ -198,6 +286,7 @@ function buildReminderNotificationRow(task, summary = {}) {
     timeMapIds: getTaskTimeMapIds(task),
     sectionLabel: getSectionLabel(task?.section, state.settingsCache),
     subsectionLabel: getSubsectionLabel(task?.section, task?.subsection, state.settingsCache),
+    notificationTypes: getReminderNotificationTypes(summary),
     notificationSummaryTexts: buildReminderNotificationSummaryTexts(summary),
     notificationReminderCount: Number(summary.overdueReminderCount) || 0,
     notificationDeadlineNotificationCount: Number(summary.dueSoonNotificationCount) || 0,
@@ -227,6 +316,7 @@ function setEarlierNotificationCreatedAt(existing, createdAt) {
 
 function appendReminderSummary(existing, summary) {
   if (!existing || getReminderNotificationTotal(summary) <= 0) {return;}
+  appendNotificationTypes(existing, getReminderNotificationTypes(summary));
   buildReminderNotificationSummaryTexts(summary).forEach((summaryText) => {
     appendNotificationSummary(existing, summaryText);
   });
@@ -293,6 +383,7 @@ export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) 
     if (!shouldIncludeTaskIssueRow(row)) {return;}
     const entry = {
       ...row,
+      notificationTypes: getMissedNotificationTypes(row),
       notificationSummaryTexts: buildMissedNotificationSummaryTexts(row),
       notificationCreatedAt: row.deadline || row.startFrom || ""
     };
@@ -326,12 +417,14 @@ export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) 
     const createdAt = streak.dueAt instanceof Date ? streak.dueAt.toISOString() : "";
     const existing = rowsById.get(task?.id || "");
     if (existing) {
+      appendNotificationType(existing, NOTIFICATION_TYPE_STREAK);
       appendNotificationSummary(existing, summaryText);
       setEarlierNotificationCreatedAt(existing, createdAt);
       return;
     }
     const streakRow = {
       ...buildReminderNotificationRow(task, { earliestTime: Number.NaN }),
+      notificationTypes: [NOTIFICATION_TYPE_STREAK],
       notificationSummaryTexts: [summaryText],
       notificationCreatedAt: createdAt
     };
@@ -346,8 +439,16 @@ export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) 
 export function buildNotificationCenterTaskRow(row, context) {
   const wrap = document.createElement("div");
   wrap.setAttribute("data-test-skedpal", "notification-center-task-row");
+  const type = getPrimaryNotificationType(row);
+  const icon = document.createElement("span");
+  icon.className = `notification-center__type-icon notification-center__type-icon--${type}`;
+  icon.innerHTML = getNotificationTypeIconSvg(type);
+  icon.setAttribute("aria-label", getNotificationTypeLabel(type));
+  icon.setAttribute("data-test-skedpal", "notification-center-task-type-icon");
+  icon.dataset.notificationType = type;
   const card = renderTaskCard(row, context);
   appendNotificationTaskSummary(card, row);
+  wrap.appendChild(icon);
   wrap.appendChild(card);
   return wrap;
 }

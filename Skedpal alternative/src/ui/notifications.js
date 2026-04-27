@@ -1,5 +1,7 @@
 import {
   SIX_THOUSAND_FIVE_HUNDRED,
+  NOTIFICATION_TYPE_ACTIVE,
+  NOTIFICATION_TYPE_NEEDS_SCHEDULING,
   TASK_DEADLINE_NOTIFICATION_SOURCE,
   domRefs
 } from "./constants.js";
@@ -233,6 +235,7 @@ function buildNeedsSchedulingNotificationItem() {
     title: "Needs scheduling",
     message: `${count} ${count === 1 ? "task needs" : "tasks need"} scheduling.`,
     count,
+    iconType: NOTIFICATION_TYPE_NEEDS_SCHEDULING,
     variant: "warning",
     createdAt: new Date().toISOString()
   };
@@ -281,6 +284,7 @@ function getNotificationCenterItems(taskRows = []) {
       id: "active-banner",
       title: "Latest alert",
       message: bannerMessage,
+      iconType: NOTIFICATION_TYPE_ACTIVE,
       createdAt: new Date().toISOString()
     });
   }

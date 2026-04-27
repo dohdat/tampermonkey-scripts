@@ -1,4 +1,5 @@
 import { state } from "./state/page-state.js";
+import { NOTIFICATION_TYPE_FALLBACK } from "./constants.js";
 
 export function resolveRescheduleFallbackRootTaskIds(taskIds = [], tasks = state.tasksCache) {
   const byId = new Map((tasks || []).map((task) => [task.id, task]));
@@ -60,6 +61,7 @@ export function buildRescheduleFallbackNotificationItem(tasks = state.tasksCache
     message: state.rescheduleFallbackNoticeMessage,
     count: Number(state.rescheduleFallbackNoticeCount) || 0,
     dismissible: true,
+    iconType: NOTIFICATION_TYPE_FALLBACK,
     variant: "fallback",
     affectedTasks: getActiveRescheduleFallbackRootTasks(tasks),
     createdAt: new Date().toISOString()

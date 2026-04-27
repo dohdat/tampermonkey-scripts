@@ -1,36 +1,13 @@
 import { saveTask } from "../../data/db.js";
-import {
-  MS_PER_DAY,
-  MS_PER_SECOND,
-  REMINDER_DAY_OPTIONS,
-  REMINDER_PANEL_FOCUS_DELAY_MS,
-  REMINDER_CADENCE_REPEAT,
-  SORT_AFTER,
-  SORT_BEFORE,
-  domRefs
-} from "../constants.js";
+import { MS_PER_DAY, MS_PER_SECOND, REMINDER_DAY_OPTIONS, REMINDER_PANEL_FOCUS_DELAY_MS, REMINDER_CADENCE_REPEAT, SORT_AFTER, SORT_BEFORE, domRefs } from "../constants.js";
 import { state } from "../state/page-state.js";
-import {
-  showNotificationBanner,
-  hideNotificationBanner,
-  showUndoBanner,
-  syncNotificationToggleState
-} from "../notifications.js";
-import {
-  normalizeReminders,
-  buildReminderTaskUpdates,
-  removeReminderEntry,
-  resolveReminderOnDismiss,
-} from "./task-reminders-helpers.js";
+import { showNotificationBanner, hideNotificationBanner, showUndoBanner, syncNotificationToggleState } from "../notifications.js";
+import { normalizeReminders, buildReminderTaskUpdates, removeReminderEntry, resolveReminderOnDismiss } from "./task-reminders-helpers.js";
 import { buildPendingReminderEntries } from "./task-reminder-preview.js";
 import { buildExistingReminderRow, buildPendingReminderRow } from "./task-reminder-modal-rows.js";
 import { applyReminderPanelPosition, resetReminderPanelPosition, resolveReminderAnchorFromEvent } from "./task-reminder-modal-position.js";
 import { shouldEnableReminderAddButton, shouldEnableReminderSaveButton } from "./task-reminder-modal-state.js";
-import {
-  formatReminderBannerMessage,
-  getOverdueReminderCounts,
-  getReminderCountTotal
-} from "./task-reminder-notification-summary.js";
+import { formatReminderBannerMessage, getOverdueReminderCounts, getReminderCountTotal } from "./task-reminder-notification-summary.js";
 import { initModalKeyboardShortcuts } from "../modal-keyboard.js";
 
 const SECONDS_PER_DAY = MS_PER_DAY / MS_PER_SECOND;
@@ -109,8 +86,7 @@ export function renderTaskReminderBadge(tasks = state.tasksCache) {
     taskReminderBadge.textContent = "";
     taskReminderBadge.classList.add("hidden");
   }
-  const zoomTarget = overdueCount > 0 ? findOverdueReminderTarget(tasks) : null;
-  renderReminderBanner(overdueCount, zoomTarget, { message: formatReminderBannerMessage(reminderCounts) });
+  suppressAutomaticReminderBanner(overdueCount);
 }
 
 function findOverdueReminderTarget(tasks = []) {
@@ -166,6 +142,19 @@ function hideReminderBanner() {
   resetReminderBannerState();
   clearReminderZoomAction();
   hideNotificationBanner();
+}
+
+function suppressAutomaticReminderBanner(overdueCount) {
+  if (state.reminderBannerActive) {
+    state.reminderBannerActive = false;
+    clearReminderZoomAction();
+    hideNotificationBanner();
+  } else {
+    clearReminderZoomAction();
+  }
+  if (overdueCount <= 0) { state.reminderBannerDismissedCount = 0; }
+  state.reminderBannerCount = overdueCount;
+  syncNotificationToggleState();
 }
 
 function shouldShowReminderBanner(overdueCount, bannerVisible) {

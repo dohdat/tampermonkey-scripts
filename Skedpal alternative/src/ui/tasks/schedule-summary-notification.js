@@ -1,4 +1,4 @@
-import { showNotificationBanner, syncNotificationToggleState } from "../notifications.js";
+import { syncNotificationToggleState } from "../notifications.js";
 import { state } from "../state/page-state.js";
 
 function buildNeedsSchedulingNoticeSignature(tasks = []) {
@@ -9,18 +9,12 @@ function buildNeedsSchedulingNoticeSignature(tasks = []) {
     .join("|");
 }
 
-function buildNeedsSchedulingNoticeMessage(count) {
-  const noun = count === 1 ? "task needs" : "tasks need";
-  return `${count} ${noun} scheduling.`;
-}
-
 function clearNeedsSchedulingNoticeState() {
   state.needsSchedulingNoticeSignature = "";
   state.needsSchedulingNoticeCount = 0;
 }
 
 export function maybeNotifyNeedsSchedulingTasks(tasks = [], options = {}) {
-  const notifyFn = options.showNotificationBannerFn || showNotificationBanner;
   const syncToggleFn = options.syncNotificationToggleStateFn || syncNotificationToggleState;
   const taskCount = Array.isArray(tasks) ? tasks.length : 0;
   if (taskCount <= 0) {
@@ -34,7 +28,6 @@ export function maybeNotifyNeedsSchedulingTasks(tasks = [], options = {}) {
   }
   state.needsSchedulingNoticeSignature = signature;
   state.needsSchedulingNoticeCount = taskCount;
-  notifyFn(buildNeedsSchedulingNoticeMessage(taskCount));
   syncToggleFn();
   return true;
 }

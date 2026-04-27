@@ -21,6 +21,7 @@ describe("animation styles", () => {
     assert.ok(css.includes("@keyframes taskModalPanelIn"));
     assert.ok(css.includes("@keyframes appViewIn"));
     assert.ok(css.includes(".calendar-event-modal__panel{animation:calendarModalIn .1s ease-out}"));
+    assert.ok(css.includes(".calendar-event-modal__panel{transition:left var(--motion-medium) cubic-bezier(.2,.8,.2,1),top var(--motion-medium) cubic-bezier(.2,.8,.2,1)}"));
     assert.ok(css.includes("@keyframes taskModalPanelIn{from{opacity:0;transform:translateY(8px) scale(.996)}to{opacity:1;transform:translateY(0) scale(1)}}"));
     assert.ok(css.includes("@keyframes notificationCenterIn{0%{opacity:0;transform:translateY(-4px) scale(.992)}100%{opacity:1;transform:translateY(0) scale(1)}}"));
     assert.ok(css.includes("@keyframes appViewIn{0%{opacity:0;transform:translateY(6px) scale(.997)}100%{opacity:1;transform:translateY(0) scale(1)}}"));

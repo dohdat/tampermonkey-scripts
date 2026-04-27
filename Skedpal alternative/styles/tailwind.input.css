@@ -81,6 +81,7 @@ body.modal-open{overflow:hidden}
 .calendar-event-modal__panel{pointer-events:auto}
 @keyframes calendarModalIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 .calendar-event-modal__panel{animation:calendarModalIn .1s ease-out}
+.calendar-event-modal__panel{transition:left var(--motion-medium) cubic-bezier(.2,.8,.2,1),top var(--motion-medium) cubic-bezier(.2,.8,.2,1)}
 @keyframes modalOverlayFadeIn{from{opacity:0}to{opacity:1}}
 @keyframes taskModalPanelIn{from{opacity:0;transform:translateY(8px) scale(.996)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes reminderBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.85)}}

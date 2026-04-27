@@ -3,8 +3,6 @@ import { scheduleTasks } from "../core/scheduler.js";
 import { getDueOccurrenceCount, getExpectedOccurrenceCount } from "./schedule-helpers.js";
 import { shouldClearMissedCount, shouldIncrementMissedCount } from "./schedule-metrics.js";
 import {
-  CREATE_TASK_MENU_ID,
-  CREATE_TASK_OVERLAY_SCRIPT,
   COMPLETED_TASK_RETENTION_DAYS,
   END_OF_DAY_HOUR,
   END_OF_DAY_MINUTE,
@@ -30,7 +28,12 @@ import {
   resumeCalendarSyncJob,
   startCalendarSyncJob
 } from "./calendar-sync.js";
-import { buildCreateTaskUrl } from "./context-menu.js";
+import {
+  createGoogleCalendarEventReminderAlarmHandler,
+  handleCalendarEventReminderSettingsUpdatedMessage,
+  syncGoogleCalendarEventReminderFromSettings
+} from "./calendar-event-reminders.js";
+import { ensureContextMenu, handleContextMenuClick } from "./context-menu.js";
 import { buildSequentialSingleDeferredIds } from "./deferred-utils.js";
 import {
   createAlarmHandler,
@@ -57,17 +60,6 @@ function applyDeferredMissReset(task, isDeferred) {
   task.missedCount = 0;
   task.missedLastRun = 0;
   task.lastMissedAt = null;
-}
-
-function ensureContextMenu() {
-  if (!chrome.contextMenus?.create) {return;}
-  chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({
-      id: CREATE_TASK_MENU_ID,
-      title: "Create task",
-      contexts: ["page", "selection", "link"]
-    });
-  });
 }
 
 function getScheduledOccurrenceCount(taskPlacements) {
@@ -475,6 +467,9 @@ function handleCalendarEventsMessage(message, sendResponse) {
         syncTokensByCalendar: result?.syncTokensByCalendar || {},
         isIncremental: Boolean(result?.isIncremental)
       });
+      syncGoogleCalendarEventReminderFromSettings().catch((error) => {
+        console.warn("Failed to sync Google Calendar event reminder.", error);
+      });
     })
     .catch((error) => sendResponse({ ok: false, error: error.message }));
   return true;
@@ -558,6 +553,7 @@ const MESSAGE_HANDLERS = {
   "calendar-add-guests": handleCalendarGuestsMessage, "calendar-set-guests": handleCalendarGuestsMessage,
   "calendar-disconnect": handleCalendarDisconnectMessage,
   "auto-reschedule-settings-updated": handleAutoRescheduleSettingsUpdatedMessage,
+  "calendar-event-reminder-settings-updated": handleCalendarEventReminderSettingsUpdatedMessage,
   ping: (_message, sendResponse) => { sendResponse({ ok: true }); return false; }
 };
 
@@ -570,68 +566,26 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   return handleRuntimeMessage(message, sendResponse);
 });
 const handleRuntimeInstalled = () =>
-  initializeBackgroundState({ ensureContextMenu, runBackgroundPrune, resumeCalendarSyncJob });
+  initializeBackgroundState({
+    ensureContextMenu,
+    runBackgroundPrune,
+    resumeCalendarSyncJob,
+    syncGoogleCalendarEventReminderFromSettings
+  });
 const handleRuntimeStartup = () =>
-  initializeBackgroundState({ ensureContextMenu, runBackgroundPrune, resumeCalendarSyncJob });
+  initializeBackgroundState({
+    ensureContextMenu,
+    runBackgroundPrune,
+    resumeCalendarSyncJob,
+    syncGoogleCalendarEventReminderFromSettings
+  });
 const handleAlarm = createAlarmHandler(runRescheduleOnce);
+const handleCalendarEventReminderAlarm = createGoogleCalendarEventReminderAlarmHandler();
 
 chrome.runtime.onInstalled.addListener(handleRuntimeInstalled);
 chrome.runtime.onStartup.addListener(handleRuntimeStartup);
 chrome.alarms?.onAlarm?.addListener(handleAlarm);
-
-function getTabTitle(tabId) {
-  return new Promise((resolve) => {
-    if (!chrome.tabs?.get) {
-      resolve("");
-      return;
-    }
-    chrome.tabs.get(tabId, (tab) => {
-      resolve(tab?.title || "");
-    });
-  });
-}
-
-async function resolvePageTitle(info, tab) {
-  if (tab?.title) {return tab.title;}
-  const tabId = info?.tabId;
-  if (typeof tabId !== "number") {return "";}
-  return getTabTitle(tabId);
-}
-
-async function openCreateTaskOverlay(tabId, createTaskUrl) {
-  if (!chrome.scripting?.executeScript) {return false;}
-  if (typeof tabId !== "number") {return false;}
-  try {
-    await chrome.scripting.executeScript({
-      target: { tabId },
-      files: [CREATE_TASK_OVERLAY_SCRIPT]
-    });
-    const [result] = await chrome.scripting.executeScript({
-      target: { tabId },
-      func: (url) => {
-        if (typeof window.skedpalCreateTaskOverlayOpen !== "function") {return false;}
-        return window.skedpalCreateTaskOverlayOpen(url);
-      },
-      args: [createTaskUrl]
-    });
-    return Boolean(result?.result);
-  } catch (error) {
-    console.warn("Failed to open create task overlay.", error);
-    return false;
-  }
-}
-
-async function handleContextMenuClick(info, tab) {
-  if (info.menuItemId !== CREATE_TASK_MENU_ID) {return;}
-  const baseUrl = chrome.runtime.getURL("pages/index.html");
-  const pageTitle = await resolvePageTitle(info, tab);
-  const createTaskUrl = buildCreateTaskUrl(info, baseUrl, pageTitle);
-  const tabId = tab?.id ?? info?.tabId;
-  const opened = await openCreateTaskOverlay(tabId, createTaskUrl);
-  if (!opened) {
-    chrome.tabs.create({ url: createTaskUrl });
-  }
-}
+chrome.alarms?.onAlarm?.addListener(handleCalendarEventReminderAlarm);
 
 chrome.contextMenus?.onClicked?.addListener(handleContextMenuClick);
 

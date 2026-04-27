@@ -9,12 +9,10 @@ import { buildCalendarListHeader, buildCalendarAdvancedToggle, buildCalendarRemo
 import { buildHiddenGoogleCalendarSettingsPatch, filterVisibleGoogleCalendars, formatLoadedCalendarStatus, getCalendarTaskSettingsById, resolveCalendarTaskSetting } from "./settings-google-calendar-task-settings.js";
 import { buildCalendarSyncDaysField, buildCalendarSyncToggle, getMaxSyncDays, handleCalendarSyncDaysChange, handleCalendarSyncToggleChange as handleCalendarSyncSettingToggleChange, setCalendarSyncControlsEnabled } from "./settings-google-calendar-sync.js";
 import { buildCalendarDefaultToggle, getDefaultCalendarId, handleCalendarDefaultToggleChange, updateDefaultCalendarToggles } from "./settings-google-calendar-default.js";
+import { initCalendarEventReminderSetting, syncBackgroundCalendarEventReminders } from "./settings-google-calendar-reminders.js";
 const { googleCalendarConnectBtn, googleCalendarRefreshBtn, googleCalendarDisconnectBtn, googleCalendarStatus, googleCalendarList } = domRefs;
 function getRuntime() { return globalThis.chrome?.runtime || null; }
-function setCalendarStatus(message) {
-  if (!googleCalendarStatus) {return;}
-  googleCalendarStatus.textContent = message;
-}
+function setCalendarStatus(message) { if (googleCalendarStatus) {googleCalendarStatus.textContent = message;} }
 export function updateCalendarStatusFromSettings() {
   const ids = Array.isArray(state.settingsCache.googleCalendarIds) ? state.settingsCache.googleCalendarIds : [];
   setCalendarStatus(ids.length ? `Selected ${ids.length} calendar(s).` : "Connect to load your calendars.");
@@ -64,9 +62,7 @@ function updateCalendarSubsectionOptions(select, sectionId, selectedSubsectionId
   if (!select) {return;}
   const safeSectionId = sectionId || "";
   const subsections = safeSectionId ? getSubsectionsFor(safeSectionId) : [];
-  const subsectionsWithChildren = new Set(
-    subsections.map((sub) => sub.parentId || "").filter(Boolean)
-  );
+  const subsectionsWithChildren = new Set(subsections.map((sub) => sub.parentId || "").filter(Boolean));
   select.innerHTML = "";
   select.appendChild(
     createSectionOption(
@@ -100,9 +96,7 @@ function setCalendarTaskControlsEnabled(row, enabled) {
     selectsWrap.classList.toggle("hidden", !enabled);
     selectsWrap.setAttribute("aria-hidden", enabled ? "false" : "true");
   }
-  const controls = row.querySelectorAll(
-    "[data-calendar-task-section], [data-calendar-task-subsection]"
-  );
+  const controls = row.querySelectorAll("[data-calendar-task-section], [data-calendar-task-subsection]");
   controls.forEach((control) => {
     if (!control) {return;}
     control.disabled = !enabled;
@@ -267,11 +261,7 @@ function buildCalendarRow(entry, selectedIds, calendarTaskSettings) {
   left.appendChild(buildCalendarCheckbox(entry, selectedIds));
   left.appendChild(buildCalendarColor(entry));
   left.appendChild(buildCalendarMetaDetails(entry));
-  const defaultToggle = buildCalendarDefaultToggle(
-    entry,
-    selectedIds,
-    getDefaultCalendarId()
-  );
+  const defaultToggle = buildCalendarDefaultToggle(entry, selectedIds, getDefaultCalendarId());
   header.appendChild(left);
   header.appendChild(defaultToggle);
   header.appendChild(buildCalendarSyncToggle(entry, calendarTaskSettings));
@@ -301,11 +291,7 @@ function renderCalendarList(calendars, selectedIds) {
   googleCalendarList.appendChild(buildCalendarListHeader());
   const fragment = document.createDocumentFragment();
   visibleCalendars.forEach((entry) => {
-    const calendarTaskSettings = resolveCalendarTaskSetting(
-      state.settingsCache,
-      entry.id || "",
-      getMaxSyncDays()
-    );
+    const calendarTaskSettings = resolveCalendarTaskSetting(state.settingsCache, entry.id || "", getMaxSyncDays());
     fragment.appendChild(buildCalendarRow(entry, selectedIds, calendarTaskSettings));
   });
   googleCalendarList.appendChild(fragment);
@@ -402,6 +388,11 @@ function handleCalendarSelectionChange(persistSettingsSafely) {
     { googleCalendarIds: ids, defaultGoogleCalendarId },
     "Failed to save calendar selection."
   );
+  syncBackgroundCalendarEventReminders({
+    ...state.settingsCache,
+    googleCalendarIds: ids,
+    defaultGoogleCalendarId
+  });
   updateDefaultCalendarToggles(ids, defaultGoogleCalendarId);
   invalidateExternalEventsCache();
   refreshOpenTimeMapOptionUIs();
@@ -454,6 +445,7 @@ function handleCalendarRemoveClick(target, persistSettingsSafely) {
   const nextSettings = { ...state.settingsCache, ...nextPartial };
   const visibleCalendars = filterVisibleGoogleCalendars(nextSettings, state.googleCalendarListCache);
   persistSettingsSafely(nextPartial, "Failed to remove Google calendar.");
+  syncBackgroundCalendarEventReminders(nextSettings);
   state.googleCalendarListCache = visibleCalendars;
   saveCalendarListCache(visibleCalendars).catch((error) => {
     console.warn("Failed to cache filtered calendar list.", error);
@@ -555,6 +547,11 @@ function createCalendarDisconnectHandler(persistSettingsSafely) {
         { googleCalendarIds: [], defaultGoogleCalendarId: "" },
         "Failed to clear calendar selection."
       );
+      syncBackgroundCalendarEventReminders({
+        ...state.settingsCache,
+        googleCalendarIds: [],
+        defaultGoogleCalendarId: ""
+      });
       invalidateExternalEventsCache();
       setCalendarStatus("Disconnected. Connect to load your calendars.");
     } catch (error) {
@@ -590,5 +587,11 @@ export function initGoogleCalendarSettings(persistSettingsSafely) {
   const onListClick = createCalendarListClickHandler(persistSettingsSafely);
   const onConnect = createCalendarConnectHandler();
   const onDisconnect = createCalendarDisconnectHandler(persistSettingsSafely);
-  return attachCalendarListeners(onConnect, onDisconnect, onListChange, onListClick);
+  const cleanupCalendarListeners =
+    attachCalendarListeners(onConnect, onDisconnect, onListChange, onListClick);
+  const cleanupReminderSetting = initCalendarEventReminderSetting(persistSettingsSafely);
+  return () => {
+    cleanupCalendarListeners();
+    cleanupReminderSetting();
+  };
 }

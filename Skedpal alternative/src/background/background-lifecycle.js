@@ -27,7 +27,8 @@ export function getCalendarSyncIdSet(settings) {
 export function initializeBackgroundState({
   ensureContextMenu,
   runBackgroundPrune,
-  resumeCalendarSyncJob
+  resumeCalendarSyncJob,
+  syncGoogleCalendarEventReminderFromSettings
 }) {
   ensureContextMenu();
   runBackgroundPrune();
@@ -36,6 +37,9 @@ export function initializeBackgroundState({
   });
   syncAutoRescheduleAlarmFromSettings().catch((error) => {
     console.warn("Failed to sync auto-reschedule alarm.", error);
+  });
+  syncGoogleCalendarEventReminderFromSettings?.().catch((error) => {
+    console.warn("Failed to sync Google Calendar event reminder.", error);
   });
 }
 

@@ -18,6 +18,7 @@
     "alarms",
     "clipboardRead",
     "identity",
+    "notifications",
     "storage",
     "contextMenus",
     "tabs",

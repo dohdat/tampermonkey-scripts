@@ -1,8 +1,23 @@
 import assert from "assert";
-import { describe, it } from "mocha";
-import { buildCreateTaskUrl, extractUrlFromText } from "../src/background/context-menu.js";
+import { afterEach, describe, it } from "mocha";
+import {
+  buildCreateTaskUrl,
+  ensureContextMenu,
+  extractUrlFromText,
+  handleContextMenuClick,
+  openSkedpalCreateTaskOverlayInPage
+} from "../src/background/context-menu.js";
+import { CREATE_TASK_MENU_ID } from "../src/constants.js";
 
 describe("background context menu helpers", () => {
+  const originalChrome = globalThis.chrome;
+  const originalWindow = globalThis.window;
+
+  afterEach(() => {
+    globalThis.chrome = originalChrome;
+    globalThis.window = originalWindow;
+  });
+
   it("extracts the first URL from text", () => {
     assert.strictEqual(extractUrlFromText("no url here"), "");
     assert.strictEqual(
@@ -186,5 +201,198 @@ describe("background context menu helpers", () => {
     );
     const url = new URL(result);
     assert.strictEqual(url.searchParams.get("title"), "data:");
+  });
+
+  it("creates the browser context menu when the API is available", () => {
+    const calls = [];
+    globalThis.chrome = {
+      contextMenus: {
+        removeAll(callback) {
+          calls.push({ type: "removeAll" });
+          callback();
+        },
+        create(payload) {
+          calls.push({ type: "create", payload });
+        }
+      }
+    };
+
+    ensureContextMenu();
+
+    assert.strictEqual(calls[0].type, "removeAll");
+    assert.deepStrictEqual(calls[1].payload, {
+      id: CREATE_TASK_MENU_ID,
+      title: "Create task",
+      contexts: ["page", "selection", "link"]
+    });
+  });
+
+  it("skips context menu setup when the API is unavailable", () => {
+    globalThis.chrome = {};
+
+    assert.doesNotThrow(() => ensureContextMenu());
+  });
+
+  it("opens the overlay from the context menu when injection succeeds", async () => {
+    const createdTabs = [];
+    const scripts = [];
+    globalThis.chrome = {
+      runtime: {
+        getURL: (path) => `https://extension/${path}`
+      },
+      scripting: {
+        async executeScript(payload) {
+          scripts.push(payload);
+          return scripts.length === 2 ? [{ result: true }] : [];
+        }
+      },
+      tabs: {
+        create(payload) {
+          createdTabs.push(payload);
+        }
+      }
+    };
+
+    await handleContextMenuClick(
+      { menuItemId: CREATE_TASK_MENU_ID, selectionText: "Read", pageUrl: "https://example.com" },
+      { id: 7, title: "Example" }
+    );
+
+    assert.strictEqual(scripts.length, 2);
+    assert.deepStrictEqual(scripts[0].target, { tabId: 7 });
+    assert.strictEqual(createdTabs.length, 0);
+  });
+
+  it("runs the injected overlay opener defensively", () => {
+    globalThis.window = {};
+    assert.strictEqual(openSkedpalCreateTaskOverlayInPage("https://extension/page"), false);
+
+    let openedUrl = "";
+    globalThis.window = {
+      skedpalCreateTaskOverlayOpen(url) {
+        openedUrl = url;
+        return true;
+      }
+    };
+
+    assert.strictEqual(openSkedpalCreateTaskOverlayInPage("https://extension/page"), true);
+    assert.strictEqual(openedUrl, "https://extension/page");
+  });
+
+  it("falls back to a new tab when overlay injection is unavailable", async () => {
+    const createdTabs = [];
+    globalThis.chrome = {
+      runtime: {
+        getURL: (path) => `https://extension/${path}`
+      },
+      tabs: {
+        create(payload) {
+          createdTabs.push(payload);
+        }
+      }
+    };
+
+    await handleContextMenuClick(
+      { menuItemId: CREATE_TASK_MENU_ID, linkUrl: "https://example.com/docs" },
+      {}
+    );
+
+    assert.strictEqual(createdTabs.length, 1);
+    const url = new URL(createdTabs[0].url);
+    assert.strictEqual(url.searchParams.get("url"), "https://example.com/docs");
+  });
+
+  it("falls back to a new tab when overlay injection returns false", async () => {
+    const createdTabs = [];
+    globalThis.chrome = {
+      runtime: {
+        getURL: (path) => `https://extension/${path}`
+      },
+      scripting: {
+        async executeScript() {
+          return [{ result: false }];
+        }
+      },
+      tabs: {
+        get(_tabId, callback) {
+          callback({ title: "Fetched title" });
+        },
+        create(payload) {
+          createdTabs.push(payload);
+        }
+      }
+    };
+
+    await handleContextMenuClick(
+      { menuItemId: CREATE_TASK_MENU_ID, tabId: 9, pageUrl: "https://example.com/page" },
+      {}
+    );
+
+    assert.strictEqual(createdTabs.length, 1);
+    const url = new URL(createdTabs[0].url);
+    assert.strictEqual(url.searchParams.get("title"), "Fetched title");
+  });
+
+  it("falls back to a new tab when overlay injection throws", async () => {
+    const createdTabs = [];
+    globalThis.chrome = {
+      runtime: {
+        getURL: (path) => `https://extension/${path}`
+      },
+      scripting: {
+        async executeScript() {
+          throw new Error("inject failed");
+        }
+      },
+      tabs: {
+        create(payload) {
+          createdTabs.push(payload);
+        }
+      }
+    };
+
+    await handleContextMenuClick(
+      { menuItemId: CREATE_TASK_MENU_ID, tabId: 9, pageUrl: "https://example.com/page" },
+      {}
+    );
+
+    assert.strictEqual(createdTabs.length, 1);
+  });
+
+  it("uses the page URL title when tab title lookup is unavailable", async () => {
+    const createdTabs = [];
+    globalThis.chrome = {
+      runtime: {
+        getURL: (path) => `https://extension/${path}`
+      },
+      tabs: {
+        create(payload) {
+          createdTabs.push(payload);
+        }
+      }
+    };
+
+    await handleContextMenuClick(
+      { menuItemId: CREATE_TASK_MENU_ID, tabId: 9, pageUrl: "https://example.com/page" },
+      {}
+    );
+
+    const url = new URL(createdTabs[0].url);
+    assert.strictEqual(url.searchParams.get("title"), "page");
+  });
+
+  it("ignores unrelated context menu items", async () => {
+    let opened = false;
+    globalThis.chrome = {
+      tabs: {
+        create() {
+          opened = true;
+        }
+      }
+    };
+
+    await handleContextMenuClick({ menuItemId: "other" }, {});
+
+    assert.strictEqual(opened, false);
   });
 });

@@ -7,7 +7,8 @@ import {
 } from "../constants.js";
 import {
   AUTO_RESCHEDULE_DEFAULT,
-  AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT
+  AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT,
+  GOOGLE_CALENDAR_EVENT_REMINDER_DEFAULT_MINUTES
 } from "../core/constants.js";
 const DEFAULT_SECTIONS = [
   { id: "section-work-default", name: "Work" },
@@ -21,6 +22,7 @@ const DEFAULT_SETTINGS = {
   animationsEnabled: true,
   autoReschedule: AUTO_RESCHEDULE_DEFAULT,
   autoRescheduleIntervalHours: AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT,
+  googleCalendarEventReminderMinutes: GOOGLE_CALENDAR_EVENT_REMINDER_DEFAULT_MINUTES,
   googleCalendarIds: [],
   defaultGoogleCalendarId: "",
   googleCalendarTaskSettings: {},

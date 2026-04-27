@@ -1374,6 +1374,21 @@
                 class="hidden mt-4"
                 data-test-skedpal="google-calendar-section-content"
               >
+                <div class="mb-3" data-test-skedpal="google-calendar-event-reminder-field">
+                  <label
+                    for="google-calendar-event-reminder-minutes"
+                    class="mb-1 block text-xs font-semibold text-slate-100"
+                    data-test-skedpal="google-calendar-event-reminder-label"
+                  >
+                    Default reminder
+                  </label>
+                  <select
+                    id="google-calendar-event-reminder-minutes"
+                    class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-semibold text-slate-100 focus:border-lime-400 focus:outline-none"
+                    data-test-skedpal="google-calendar-event-reminder-minutes"
+                    aria-label="Default Google Calendar event reminder"
+                  ></select>
+                </div>
                 <div id="google-calendar-list" class="grid gap-3" data-test-skedpal="google-calendar-list"></div>
               </div>
             </div>

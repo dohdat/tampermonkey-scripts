@@ -23,4 +23,12 @@ describe("index bootstrap", () => {
     assert.ok(!markup.includes('id="app-shell-root"'));
     assert.ok(!markup.includes('id="modals-root"'));
   });
+
+  it("includes the Google Calendar banner reminder setting in the loaded shell", () => {
+    const markup = readProjectFile("pages", "index.html");
+
+    assert.ok(markup.includes('data-test-skedpal="google-calendar-event-reminder-label"'));
+    assert.ok(markup.includes('id="google-calendar-event-reminder-minutes"'));
+    assert.ok(markup.includes("Default reminder"));
+  });
 });

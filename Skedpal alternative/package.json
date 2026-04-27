@@ -5,6 +5,7 @@
   "scripts": {
     "prepare": "husky install .husky",
     "build:css": "npx tailwindcss -i styles/tailwind.input.css -o styles/tailwind.css --content pages/index.html,pages/partials/app-shell.html,pages/partials/modals.html,src/ui/**/*.js --minify",
+    "reload:extension": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reload-extension.ps1",
     "lint": "eslint .",
     "test": "mocha \"test/**/*.test.js\" --exit",
     "test:coverage": "npm run lint && c8 --check-coverage --lines 95 --statements 95 --functions 95 --branches 86 --include \"src/**\" --exclude \"vendor/**\" --reporter=text --reporter=lcov mocha \"test/**/*.test.js\" --reporter=min --exit",

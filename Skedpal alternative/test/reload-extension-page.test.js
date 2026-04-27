@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+
+const rootDir = process.cwd();
+
+describe("extension reload helper", () => {
+  it("packages a private reload page that calls chrome.runtime.reload", async () => {
+    const [html, script, manifestText] = await Promise.all([
+      fs.readFile(path.join(rootDir, "pages", "reload.html"), "utf8"),
+      fs.readFile(path.join(rootDir, "pages", "reload.js"), "utf8"),
+      fs.readFile(path.join(rootDir, "manifest.json"), "utf8"),
+    ]);
+    const manifest = JSON.parse(manifestText);
+    const webResources = manifest.web_accessible_resources.flatMap((entry) => entry.resources);
+
+    assert.match(html, /data-test-skedpal="extension-reload-page"/);
+    assert.match(html, /src="\.\/reload\.js"/);
+    assert.match(script, /runtime\.reload\(\)/);
+    assert.ok(!webResources.includes("pages/reload.html"));
+  });
+
+  it("exposes the terminal reload command through npm", async () => {
+    const packageText = await fs.readFile(path.join(rootDir, "package.json"), "utf8");
+    const packageJson = JSON.parse(packageText);
+
+    assert.equal(
+      packageJson.scripts["reload:extension"],
+      "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reload-extension.ps1"
+    );
+  });
+
+  it("targets regular Chrome without forcing the debug profile", async () => {
+    const script = await fs.readFile(path.join(rootDir, "scripts", "reload-extension.ps1"), "utf8");
+
+    assert.match(script, /Google\\Chrome\\User Data/);
+    assert.match(script, /Google\\Chrome\\Application\\chrome\.exe/);
+    assert.match(script, /--profile-directory/);
+    assert.doesNotMatch(script, /codex-chrome-profile/);
+    assert.doesNotMatch(script, /Chromium\\Application\\chrome\.exe/);
+    assert.doesNotMatch(script, /--user-data-dir/);
+  });
+});

@@ -59,9 +59,23 @@ function getNotificationToggleNodes() {
   const getById = typeof document?.getElementById === "function"
     ? (id) => document.getElementById(id)
     : () => null;
+  const queryAll = typeof document?.querySelectorAll === "function"
+    ? (selector) => [...document.querySelectorAll(selector)]
+    : () => [];
+  const uniqueNodes = (nodes) => [...new Set(nodes.filter(Boolean))];
   return {
-    button: getById("notification-toggle") || domRefs.notificationToggleButton,
-    badge: getById("notification-toggle-badge") || domRefs.notificationToggleBadge
+    buttons: uniqueNodes([
+      ...queryAll("[data-notification-toggle]"),
+      ...(domRefs.notificationToggleButtons || []),
+      getById("notification-toggle"),
+      domRefs.notificationToggleButton
+    ]),
+    badges: uniqueNodes([
+      ...queryAll("[data-notification-toggle-badge]"),
+      ...(domRefs.notificationToggleBadges || []),
+      getById("notification-toggle-badge"),
+      domRefs.notificationToggleBadge
+    ])
   };
 }
 
@@ -248,8 +262,17 @@ function isTaskIssueBannerMessage(message) {
     text.includes("due soon notification");
 }
 
+function isUndoBannerVisible(banner = getNotificationNodes().banner) {
+  return isNotificationBannerVisible(banner) &&
+    typeof state.notificationUndoHandler === "function";
+}
+
+function isActiveAlertBannerVisible(banner = getNotificationNodes().banner) {
+  return isNotificationBannerVisible(banner) && !isUndoBannerVisible(banner);
+}
+
 function shouldShowActiveBannerItem(banner, bannerMessage, taskRows = []) {
-  if (!isNotificationBannerVisible(banner) || !bannerMessage) {return false;}
+  if (!isActiveAlertBannerVisible(banner) || !bannerMessage) {return false;}
   if (taskRows.length && isTaskIssueBannerMessage(bannerMessage)) {return false;}
   return true;
 }
@@ -447,10 +470,10 @@ export function isNotificationBannerVisible(banner = getNotificationNodes().bann
 }
 
 export function syncNotificationToggleState() {
-  const { button, badge } = getNotificationToggleNodes();
+  const { buttons, badges } = getNotificationToggleNodes();
   const issueCount = getNotificationIssueCount();
-  const hasActiveAlert = isNotificationBannerVisible() || issueCount > 0;
-  if (button) {
+  const hasActiveAlert = isActiveAlertBannerVisible() || issueCount > 0;
+  buttons.forEach((button) => {
     setNodeAttribute(button, "aria-pressed", state.notificationCenterOpen ? "true" : "false");
     const buttonLabel = buildNotificationToggleLabel(issueCount);
     setNodeAttribute(button, "aria-label", buttonLabel);
@@ -458,8 +481,8 @@ export function syncNotificationToggleState() {
     toggleNodeClass(button, "border-lime-400", hasActiveAlert);
     toggleNodeClass(button, "bg-lime-400/10", state.notificationCenterOpen && hasActiveAlert);
     toggleNodeClass(button, "text-lime-300", hasActiveAlert);
-  }
-  if (badge) {
+  });
+  badges.forEach((badge) => {
     const showCount = issueCount > 0;
     let badgeText = "";
     if (showCount) {
@@ -471,7 +494,7 @@ export function syncNotificationToggleState() {
     toggleNodeClass(badge, "hidden", !showCount);
     toggleNodeClass(badge, "inline-flex", showCount);
     toggleNodeClass(badge, "bg-[color:var(--color-red-600)]", showCount);
-  }
+  });
   syncNotificationCenterTabs();
   if (state.notificationCenterOpen) {
     renderNotificationCenterContent();

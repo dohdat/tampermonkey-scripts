@@ -34,6 +34,7 @@
         aria-label="Notifications"
         aria-pressed="false"
         title="Notifications"
+        data-notification-toggle="true"
         data-test-skedpal="notification-toggle"
       >
         <svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" data-test-skedpal="notification-toggle-icon">
@@ -43,6 +44,7 @@
         <span
           id="notification-toggle-badge"
           class="absolute -right-1 -top-1 hidden h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[color:var(--color-red-600)] px-1 text-[10px] font-semibold leading-none text-white"
+          data-notification-toggle-badge="true"
           data-test-skedpal="notification-toggle-badge"
           aria-hidden="true"
         ></span>
@@ -220,6 +222,29 @@
             <span class="sr-only" data-test-skedpal="sidebar-toggle-label">Toggle sidebar</span>
           </button>
         </div>
+        <button
+          id="notification-toggle-header"
+          type="button"
+          class="header-notification-toggle relative h-11 w-11 shrink-0 items-center justify-center rounded-full border border-transparent bg-transparent text-slate-300 transition hover:border-lime-400/70 hover:bg-lime-400/10 hover:text-lime-200"
+          aria-label="Notifications"
+          aria-pressed="false"
+          title="Notifications"
+          data-notification-toggle="true"
+          data-test-skedpal="notification-toggle-header"
+        >
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" data-test-skedpal="notification-toggle-header-icon">
+            <path d="M6.2 8.4a3.8 3.8 0 1 1 7.6 0v2.2c0 .8.2 1.5.7 2.1l.8 1.1H4.7l.8-1.1c.5-.6.7-1.3.7-2.1V8.4Z" stroke-linejoin="round"></path>
+            <path d="M8.3 15.2a1.7 1.7 0 0 0 3.4 0" stroke-linecap="round"></path>
+          </svg>
+          <span
+            id="notification-toggle-badge-header"
+            class="absolute -right-1 -top-1 hidden h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[color:var(--color-red-600)] px-1 text-[10px] font-semibold leading-none text-white"
+            data-notification-toggle-badge="true"
+            data-test-skedpal="notification-toggle-badge-header"
+            aria-hidden="true"
+          ></span>
+          <span class="sr-only" data-test-skedpal="notification-toggle-header-label">Notifications</span>
+        </button>
         <div id="nav-breadcrumb" class="flex items-center gap-2 text-xs text-slate-300" data-test-skedpal="nav-breadcrumb"></div>
       </div>
     </header>

@@ -398,20 +398,31 @@ describe("app shell layout", () => {
 
   it("keeps the shared sidebar toggle in a left-side header slot outside the calendar view", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
+    const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(markup.includes('data-test-skedpal="app-header-sidebar-toggle-slot"'));
+    assert.ok(markup.includes('data-test-skedpal="notification-toggle-header"'));
+    assert.ok(markup.includes('data-test-skedpal="notification-toggle-badge-header"'));
+    assert.ok(markup.includes('data-notification-toggle="true"'));
+    assert.ok(markup.includes('data-notification-toggle-badge="true"'));
+    assert.ok(css.includes(".header-notification-toggle{display:none}"));
+    assert.ok(css.includes(".header-notification-toggle{display:inline-flex}"));
     const headerMainIndex = markup.indexOf('data-test-skedpal="app-header-main"');
     const headerSlotIndex = markup.indexOf('data-test-skedpal="app-header-sidebar-toggle-slot"');
     const toggleIndex = markup.indexOf('data-test-skedpal="sidebar-toggle"');
+    const headerNotificationIndex = markup.indexOf('data-test-skedpal="notification-toggle-header"');
     const breadcrumbIndex = markup.indexOf('data-test-skedpal="nav-breadcrumb"');
     assert.ok(
       headerMainIndex !== -1 &&
       headerSlotIndex !== -1 &&
       toggleIndex !== -1 &&
+      headerNotificationIndex !== -1 &&
       breadcrumbIndex !== -1
     );
     assert.ok(headerMainIndex < headerSlotIndex);
     assert.ok(headerSlotIndex < toggleIndex);
+    assert.ok(toggleIndex < headerNotificationIndex);
+    assert.ok(headerNotificationIndex < breadcrumbIndex);
     assert.ok(toggleIndex < breadcrumbIndex);
   });
 

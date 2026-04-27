@@ -11,6 +11,7 @@ class FakeElement {
     this.className = "";
     this.textContent = "";
     this.style = {};
+    this._handlers = {};
     this._classSet = new Set(["hidden"]);
     this.classList = {
       add: (...names) => names.forEach((name) => this._classSet.add(name)),
@@ -63,6 +64,16 @@ class FakeElement {
     this.attributes[name] = value;
     if (name === "id") {
       this.id = value;
+    }
+  }
+
+  addEventListener(type, handler) {
+    this._handlers[type] = handler;
+  }
+
+  removeEventListener(type, handler) {
+    if (this._handlers[type] === handler) {
+      delete this._handlers[type];
     }
   }
 
@@ -172,6 +183,9 @@ function buildClosestTarget(matches = {}) {
 installDomStubs();
 
 const {
+  registerNotificationCenterHandlers
+} = await import("../src/ui/notification-center-events.js");
+const {
   dispatchNotificationCenterTaskButtonClick,
   handleNotificationCenterClick,
   handleNotificationCenterDocumentClick,
@@ -192,6 +206,7 @@ describe("notification center listeners", () => {
     elements.set("notification-undo", new FakeElement("button"));
     elements.set("notification-close", new FakeElement("button"));
     elements.set("notification-toggle", new FakeElement("button"));
+    elements.get("notification-toggle").setAttribute("data-notification-toggle", "true");
     elements.set("notification-toggle-badge", new FakeElement("span"));
     elements.set("notification-center-panel", new FakeElement());
     elements.set("notification-center-content", new FakeElement());
@@ -236,6 +251,25 @@ describe("notification center listeners", () => {
       elements.get("notification-center-panel").classList.contains("hidden"),
       false
     );
+  });
+
+  it("registers sidebar and header notification toggles", () => {
+    const sidebarToggle = elements.get("notification-toggle");
+    const headerToggle = new FakeElement("button");
+    headerToggle.setAttribute("data-notification-toggle", "true");
+    elements.set("notification-toggle-header", headerToggle);
+
+    const cleanup = registerNotificationCenterHandlers();
+    sidebarToggle._handlers.click();
+    assert.strictEqual(state.notificationCenterOpen, true);
+
+    state.notificationCenterOpen = false;
+    headerToggle._handlers.click();
+    assert.strictEqual(state.notificationCenterOpen, true);
+
+    cleanup();
+    assert.strictEqual(sidebarToggle._handlers.click, undefined);
+    assert.strictEqual(headerToggle._handlers.click, undefined);
   });
 
   it("switches tabs only when a tab button was clicked", () => {
@@ -503,7 +537,7 @@ describe("notification center listeners", () => {
 
     handleNotificationCenterDocumentClick({
       target: buildClosestTarget({
-        "#notification-toggle": elements.get("notification-toggle")
+        "[data-notification-toggle]": elements.get("notification-toggle")
       })
     });
     assert.strictEqual(state.notificationCenterOpen, true);

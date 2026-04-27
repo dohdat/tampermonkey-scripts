@@ -13,15 +13,28 @@ function getMarkReadButton() {
     : null;
 }
 
+function getNotificationToggleButtons() {
+  const queried = typeof document?.querySelectorAll === "function"
+    ? [...document.querySelectorAll("[data-notification-toggle]")]
+    : [];
+  return [
+    ...new Set([
+      ...queried,
+      ...(domRefs.notificationToggleButtons || []),
+      domRefs.notificationToggleButton
+    ].filter(Boolean))
+  ];
+}
+
 export function registerNotificationCenterHandlers() {
   const cleanupFns = [];
   const markReadButton = getMarkReadButton();
-  if (domRefs.notificationToggleButton) {
-    domRefs.notificationToggleButton.addEventListener("click", handleNotificationToggleClick);
+  getNotificationToggleButtons().forEach((notificationToggleButton) => {
+    notificationToggleButton.addEventListener("click", handleNotificationToggleClick);
     cleanupFns.push(() =>
-      domRefs.notificationToggleButton.removeEventListener("click", handleNotificationToggleClick)
+      notificationToggleButton.removeEventListener("click", handleNotificationToggleClick)
     );
-  }
+  });
   if (domRefs.notificationCenterPanel) {
     domRefs.notificationCenterPanel.addEventListener("click", handleNotificationCenterClick);
     domRefs.notificationCenterPanel.addEventListener("dblclick", handleNotificationCenterDoubleClick);

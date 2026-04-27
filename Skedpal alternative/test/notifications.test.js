@@ -414,6 +414,63 @@ describe("notifications", () => {
     assert.strictEqual(button.classList.contains("bg-lime-400/10"), true);
   });
 
+  it("syncs notification state to the collapsed-sidebar header toggle", () => {
+    const originalQuerySelectorAll = global.document.querySelectorAll;
+    const sidebarButton = elements.get("notification-toggle");
+    const sidebarBadge = elements.get("notification-toggle-badge");
+    const headerButton = new FakeElement("button");
+    const headerBadge = new FakeElement("span");
+
+    global.document.querySelectorAll = (selector) => {
+      if (selector === "[data-notification-toggle]") {
+        return [sidebarButton, headerButton];
+      }
+      if (selector === "[data-notification-toggle-badge]") {
+        return [sidebarBadge, headerBadge];
+      }
+      return [];
+    };
+
+    try {
+      state.reminderBannerCount = 2;
+      syncNotificationToggleState();
+
+      assert.strictEqual(sidebarButton.attributes["aria-label"], "Notifications (2 alerts)");
+      assert.strictEqual(headerButton.attributes["aria-label"], "Notifications (2 alerts)");
+      assert.strictEqual(sidebarBadge.textContent, "2");
+      assert.strictEqual(headerBadge.textContent, "2");
+      assert.strictEqual(headerBadge.classList.contains("hidden"), false);
+      assert.strictEqual(headerButton.classList.contains("border-lime-400"), true);
+    } finally {
+      global.document.querySelectorAll = originalQuerySelectorAll;
+    }
+  });
+
+  it("keeps undo banners out of alert state and alert rows", () => {
+    const button = elements.get("notification-toggle");
+    const badge = elements.get("notification-toggle-badge");
+    const content = elements.get("notification-center-content");
+
+    showUndoBanner("1 task completed", () => {});
+    syncNotificationToggleState();
+    assert.strictEqual(button.classList.contains("border-lime-400"), false);
+    assert.strictEqual(button.classList.contains("text-lime-300"), false);
+    assert.strictEqual(badge.classList.contains("hidden"), true);
+
+    openNotificationCenter({ tab: "notifications" });
+    assert.strictEqual(findByTestId(content, "notification-center-item").length, 0);
+    assert.strictEqual(
+      findByTestId(content, "notification-center-empty-title")[0].textContent,
+      "No notifications"
+    );
+
+    setNotificationCenterTab("activities");
+    assert.strictEqual(
+      findByTestId(content, "notification-center-activity-message-0")[0].textContent,
+      "1 task completed"
+    );
+  });
+
   it("counts active fallback notices in the badge and notification center", () => {
     const badge = elements.get("notification-toggle-badge");
     const content = elements.get("notification-center-content");

@@ -185,7 +185,7 @@ export function handleNotificationCenterDocumentClick(event) {
   if (domRefs.appShell?.dataset?.activeView === "notifications") {return;}
   const target = event.target;
   if (target?.closest?.("#notification-center-panel")) {return;}
-  if (target?.closest?.("#notification-toggle")) {return;}
+  if (target?.closest?.("[data-notification-toggle]")) {return;}
   closeNotificationCenter();
 }
 

@@ -36,6 +36,12 @@ describe("extension reload helper", () => {
     assert.match(script, /Google\\Chrome\\User Data/);
     assert.match(script, /Google\\Chrome\\Application\\chrome\.exe/);
     assert.match(script, /--profile-directory/);
+    assert.match(script, /pages\/index\.html\?view=tasks/);
+    assert.match(script, /pinTab/);
+    assert.match(script, /Add-UrlQueryParameter/);
+    assert.match(script, /\[switch\]\$SkipPin/);
+    assert.match(script, /Start-Sleep -Milliseconds \$ReopenDelayMilliseconds/);
+    assert.match(script, /Opened \$reloadUrl then \$OpenUrl/);
     assert.doesNotMatch(script, /codex-chrome-profile/);
     assert.doesNotMatch(script, /Chromium\\Application\\chrome\.exe/);
     assert.doesNotMatch(script, /--user-data-dir/);

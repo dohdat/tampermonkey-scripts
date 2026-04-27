@@ -252,6 +252,44 @@ describe("tooltip controller", () => {
     assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
   });
 
+  it("does not show a focus tooltip immediately after clicking a control", () => {
+    initTooltipController();
+    const button = global.document.createElement("button");
+    button.setAttribute("aria-label", "Sort tasks");
+    global.document.body.appendChild(button);
+
+    global.document._dispatch("pointerdown", { target: button });
+    global.document._dispatch("focusin", { target: button });
+
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.ok(tooltip);
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+
+    global.document._dispatch("keydown", { key: "Tab" });
+    global.document._dispatch("focusin", { target: button });
+
+    assert.strictEqual(tooltip.children[0].textContent, "Sort tasks");
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+  });
+
+  it("clears click focus suppression when focus lands on a non-tooltip target", () => {
+    initTooltipController();
+    const plain = global.document.createElement("div");
+    const button = global.document.createElement("button");
+    button.setAttribute("aria-label", "Edit task");
+    global.document.body.appendChild(plain);
+    global.document.body.appendChild(button);
+
+    global.document._dispatch("pointerdown", { target: plain });
+    global.document._dispatch("focusin", { target: plain });
+    global.document._dispatch("focusin", { target: button });
+
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.ok(tooltip);
+    assert.strictEqual(tooltip.children[0].textContent, "Edit task");
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+  });
+
   it("supports explicit data tooltips on nested non-interactive targets", () => {
     initTooltipController();
     const card = global.document.createElement("div");

@@ -22,6 +22,7 @@ import { getCalendarRange } from "./calendar-utils.js";
 import { refreshExternalEvents } from "./calendar-external.js";
 import { applyTheme } from "./theme.js";
 import { registerEventListeners } from "./page-listeners.js";
+import { pinCurrentExtensionTabFromUrl } from "./tab-pin.js";
 
 async function hydrate() {
   renderDayRows(domRefs.timeMapDayRows);
@@ -74,6 +75,7 @@ function handleNewTaskIntentFromUrl() {
 }
 
 applyTheme();
+pinCurrentExtensionTabFromUrl();
 initViewFromUrl(parseViewFromUrl);
 registerEventListeners();
 initCalendarView();

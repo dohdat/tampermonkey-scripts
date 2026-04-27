@@ -1,9 +1,12 @@
 param(
   [string]$ExtensionId = $env:SKEDPAL_EXTENSION_ID,
   [string]$ExtensionUrl = "",
+  [string]$OpenUrl = $(if ($env:SKEDPAL_EXTENSION_URL) { $env:SKEDPAL_EXTENSION_URL } else { "" }),
   [string]$ProfileDir = $(if ($env:CHROME_USER_DATA_DIR) { $env:CHROME_USER_DATA_DIR } else { Join-Path $env:LOCALAPPDATA "Google\Chrome\User Data" }),
   [string]$ProfileName = $(if ($env:CHROME_PROFILE_NAME) { $env:CHROME_PROFILE_NAME } else { "Default" }),
   [string]$ChromePath = $(if ($env:CHROME_PATH) { $env:CHROME_PATH } else { "" }),
+  [int]$ReopenDelayMilliseconds = 1200,
+  [switch]$SkipPin,
   [switch]$DryRun
 )
 
@@ -32,6 +35,47 @@ function Get-NormalizedPath {
   } catch {
     return $Path.TrimEnd("\")
   }
+}
+
+function Test-ExtensionPageUrl {
+  param(
+    [string]$Url,
+    [string]$ExpectedExtensionId
+  )
+
+  return $Url -match "^chrome-extension://$ExpectedExtensionId/"
+}
+
+function Test-ReloadPageUrl {
+  param([string]$Url)
+
+  return $Url -match "^chrome-extension://[a-p]{32}/pages/reload\.html(?:[?#].*)?$"
+}
+
+function Add-UrlQueryParameter {
+  param(
+    [string]$Url,
+    [string]$Name,
+    [string]$Value
+  )
+
+  if ($Url -match "(^|[?&])$([regex]::Escape($Name))=") {
+    return $Url
+  }
+
+  $urlParts = $Url -split "#", 2
+  $baseUrl = $urlParts[0]
+  $hash = ""
+  if ($urlParts.Count -eq 2) {
+    $hash = "#$($urlParts[1])"
+  }
+
+  $separator = "?"
+  if ($baseUrl.Contains("?")) {
+    $separator = $(if ($baseUrl.EndsWith("?") -or $baseUrl.EndsWith("&")) { "" } else { "&" })
+  }
+
+  return "$baseUrl$separator$Name=$Value$hash"
 }
 
 function Get-ObjectPropertyValue {
@@ -140,17 +184,44 @@ if (-not $ExtensionId) {
 $ChromePath = Resolve-ChromePath -Path $ChromePath
 
 $reloadUrl = "chrome-extension://$ExtensionId/pages/reload.html"
+$defaultOpenUrl = "chrome-extension://$ExtensionId/pages/index.html?view=tasks"
+if (-not $OpenUrl -and $ExtensionUrl -and (Test-ExtensionPageUrl -Url $ExtensionUrl -ExpectedExtensionId $ExtensionId) -and -not (Test-ReloadPageUrl -Url $ExtensionUrl)) {
+  $OpenUrl = $ExtensionUrl
+}
+if (-not $OpenUrl) {
+  $OpenUrl = $defaultOpenUrl
+}
+if (-not (Test-ExtensionPageUrl -Url $OpenUrl -ExpectedExtensionId $ExtensionId)) {
+  throw "OpenUrl must point to the same extension ID as the reload target."
+}
 $arguments = @(
   "--profile-directory=`"$ProfileName`"",
   $reloadUrl
 )
+$openArguments = @(
+  "--profile-directory=`"$ProfileName`"",
+  $OpenUrl
+)
+
+if (-not $SkipPin) {
+  $OpenUrl = Add-UrlQueryParameter -Url $OpenUrl -Name "pinTab" -Value "1"
+  $openArguments = @(
+    "--profile-directory=`"$ProfileName`"",
+    $OpenUrl
+  )
+}
 
 if ($DryRun) {
   Write-Output "Chrome: $ChromePath"
   Write-Output "Profile store: $profilePath"
   Write-Output "Reload URL: $reloadUrl"
+  Write-Output "Open URL: $OpenUrl"
+  Write-Output "Reopen delay: $ReopenDelayMilliseconds ms"
+  Write-Output "Pin reopened tab: $(-not $SkipPin)"
   exit 0
 }
 
 Start-Process -FilePath $ChromePath -ArgumentList $arguments
-Write-Output "Opened $reloadUrl"
+Start-Sleep -Milliseconds $ReopenDelayMilliseconds
+Start-Process -FilePath $ChromePath -ArgumentList $openArguments
+Write-Output "Opened $reloadUrl then $OpenUrl"

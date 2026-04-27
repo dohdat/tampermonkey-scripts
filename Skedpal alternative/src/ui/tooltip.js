@@ -29,6 +29,7 @@ const tooltipState = {
   activeText: "",
   pendingAnchor: null,
   pendingPointerTimer: null,
+  suppressNextFocusTooltip: false,
   suppressedTitleAnchor: null,
   suppressedTitleValue: ""
 };
@@ -338,8 +339,15 @@ function handleDocumentMouseOut(event) {
 
 function handleDocumentFocusIn(event) {
   const target = findTooltipTarget(event?.target || null);
-  if (!target) {return;}
+  if (!target) {
+    tooltipState.suppressNextFocusTooltip = false;
+    return;
+  }
   clearPendingPointerTooltip();
+  if (tooltipState.suppressNextFocusTooltip) {
+    tooltipState.suppressNextFocusTooltip = false;
+    return;
+  }
   showTooltip(target, "focus");
 }
 
@@ -353,10 +361,12 @@ function handleDocumentFocusOut(event) {
 }
 
 function handleDocumentPointerDown() {
+  tooltipState.suppressNextFocusTooltip = true;
   hideTooltip();
 }
 
 function handleDocumentKeydown(event) {
+  tooltipState.suppressNextFocusTooltip = false;
   if (event?.key === "Escape") {
     hideTooltip();
   }

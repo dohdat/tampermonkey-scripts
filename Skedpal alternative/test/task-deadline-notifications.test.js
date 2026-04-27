@@ -380,6 +380,33 @@ describe("task deadline notifications", () => {
     assert.deepStrictEqual(elementMap.get("task-deadline-notification-wrap")._handlers, {});
   });
 
+  it("adds a default one-day notification when a deadline is set", () => {
+    const cleanupFns = [];
+    setupTaskDeadlineNotificationListeners(cleanupFns);
+
+    elementMap.get("task-deadline").value = "2026-05-04";
+    elementMap.get("task-deadline")._handlers.input();
+
+    assert.strictEqual(getNotificationRows().length, 1);
+    assert.strictEqual(getRowValue(getNotificationRows()[0]).value, "1");
+    assert.strictEqual(getRowUnit(getNotificationRows()[0]).value, "days");
+    assert.strictEqual(elementMap.get("task-deadline-notification-wrap").classList.contains("hidden"), false);
+
+    elementMap.get("task-deadline")._handlers.change();
+    assert.strictEqual(getNotificationRows().length, 1);
+
+    const remove = getNotificationRows()[0]
+      .querySelector('[data-test-skedpal="task-deadline-notification-remove"]');
+    elementMap.get("task-deadline-notification-wrap")._handlers.click({ target: remove });
+    assert.strictEqual(getNotificationRows().length, 0);
+
+    elementMap.get("task-deadline").value = "2026-05-05";
+    elementMap.get("task-deadline")._handlers.input();
+    assert.strictEqual(getNotificationRows().length, 1);
+
+    cleanupFns.forEach((cleanup) => cleanup());
+  });
+
   it("resets values and hides the controls", () => {
     elementMap.get("task-deadline").value = "2026-05-04";
     const row = showTaskDeadlineNotificationRow();

@@ -224,6 +224,18 @@ function hasDeadlineValue() {
   return Boolean((domRefs.taskDeadlineInput?.value || "").trim());
 }
 
+function getDefaultDeadlineNotification() {
+  return {
+    value: TASK_DEADLINE_NOTIFICATION_DEFAULT_VALUE,
+    unit: TASK_DEADLINE_NOTIFICATION_DEFAULT_UNIT
+  };
+}
+
+function ensureDefaultDeadlineNotificationRow() {
+  if (!hasDeadlineValue() || getDeadlineNotificationRows().length > 0) {return null;}
+  return showTaskDeadlineNotificationRow(getDefaultDeadlineNotification());
+}
+
 export function syncTaskDeadlineNotificationUi() {
   const refs = getDeadlineNotificationRefs();
   const hasDeadline = hasDeadlineValue();
@@ -290,10 +302,7 @@ export function readTaskDeadlineNotificationState() {
         row.querySelector?.(DEADLINE_NOTIFICATION_UNIT_SELECTOR)?.value
       )
     }));
-  const firstNotification = notifications[0] || {
-    value: TASK_DEADLINE_NOTIFICATION_DEFAULT_VALUE,
-    unit: TASK_DEADLINE_NOTIFICATION_DEFAULT_UNIT
-  };
+  const firstNotification = notifications[0] || getDefaultDeadlineNotification();
   const enabled =
     hasDeadlineValue() &&
     !isHidden(refs.field) &&
@@ -308,6 +317,7 @@ export function readTaskDeadlineNotificationState() {
 }
 
 function handleDeadlineNotificationDeadlineInput() {
+  ensureDefaultDeadlineNotificationRow();
   syncTaskDeadlineNotificationUi();
 }
 

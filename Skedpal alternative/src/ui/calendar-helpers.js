@@ -6,20 +6,41 @@ import {
   INDEX_NOT_FOUND,
   TASK_STATUS_SCHEDULED
 } from "./constants.js";
-import { getLocalDateKey } from "./utils.js";
+import { getLocalDateKey, parseLocalDateInput } from "./utils.js";
+
+const LOCAL_DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function getCompletedOccurrenceDateValue(value) {
+  if (!value || value instanceof Date || typeof value !== "object") {return value;}
+  return [value.occurrenceDate, value.date, value.occurrenceIso].find(Boolean) || "";
+}
+
+function normalizeCompletedOccurrenceDateValue(value) {
+  if (typeof value === "string" && LOCAL_DATE_KEY_PATTERN.test(value)) {
+    return parseLocalDateInput(value);
+  }
+  return value;
+}
+
+function addCompletedOccurrence(completed, value) {
+  const dateValue = getCompletedOccurrenceDateValue(value);
+  if (typeof dateValue === "string" && dateValue.trim()) {
+    completed.add(dateValue);
+  }
+  const normalizedDateValue = normalizeCompletedOccurrenceDateValue(dateValue);
+  if (!normalizedDateValue) {return;}
+  const date = new Date(normalizedDateValue);
+  if (Number.isNaN(date.getTime())) {return;}
+  completed.add(date.toISOString());
+  const localKey = getLocalDateKey(date);
+  if (localKey) {completed.add(localKey);}
+}
 
 function buildCompletedOccurrenceSet(values) {
   const completed = new Set();
   (values || []).forEach((value) => {
     if (!value) {return;}
-    if (typeof value === "string" && value.trim()) {
-      completed.add(value);
-    }
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {return;}
-    completed.add(date.toISOString());
-    const localKey = getLocalDateKey(date);
-    if (localKey) {completed.add(localKey);}
+    addCompletedOccurrence(completed, value);
   });
   return completed;
 }

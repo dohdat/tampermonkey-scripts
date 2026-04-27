@@ -72,7 +72,12 @@ describe("repeat occurrence actions", () => {
           id: "task-repeat",
           title: "Repeat task",
           repeat: { type: "custom", unit: "day", interval: 1 },
-          completedOccurrences: ["2026-04-10T23:59:59.999Z"]
+          completedOccurrences: [
+            {
+              occurrenceDate: "2026-04-10T23:59:59.999Z",
+              completedAt: "2026-04-10T19:00:00.000Z"
+            }
+          ]
         }
       ],
       saveTask: async () => {
@@ -174,55 +179,79 @@ describe("repeat occurrence actions", () => {
   });
 
   it("adds a completed occurrence without auto-rescheduling", async () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate("2026-04-10T19:45:00.000Z");
     const callOrder = [];
     let undoHandler = null;
     let bannerMessage = "";
+    let savedPayload = null;
 
-    await handleRepeatOccurrenceCompleteAction({
-      taskId: "task-repeat",
-      occurrenceIso: "2026-04-10T23:59:59.999Z",
-      tasksCache: [
-        {
-          id: "task-repeat",
-          title: "Repeat task",
-          streakEnabled: true,
-          repeat: { type: "custom", unit: "day", interval: 1 },
-          repeatAnchor: "2026-04-09T08:00:00.000Z",
-          completedOccurrences: ["2026-04-09"]
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
         }
-      ],
-      saveTask: async () => {
-        callOrder.push("save");
-      },
-      requestBackgroundReschedule: async () => {
-        callOrder.push("reschedule");
-      },
-      loadTasks: async () => {
-        callOrder.push("load");
-      },
-      closeRepeatCompleteModal: () => {
-        callOrder.push("close");
-      },
-      showUndoBanner: (message, handler) => {
-        callOrder.push("undo");
-        bannerMessage = message;
-        undoHandler = handler;
+        return new OriginalDate(...args);
       }
-    });
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
 
-    assert.deepStrictEqual(callOrder, ["save", "load", "close", "undo"]);
-    assert.strictEqual(bannerMessage, "1 completion added");
+    try {
+      await handleRepeatOccurrenceCompleteAction({
+        taskId: "task-repeat",
+        occurrenceIso: "2026-04-10T23:59:59.999Z",
+        tasksCache: [
+          {
+            id: "task-repeat",
+            title: "Repeat task",
+            streakEnabled: true,
+            repeat: { type: "custom", unit: "day", interval: 1 },
+            repeatAnchor: "2026-04-09T08:00:00.000Z",
+            completedOccurrences: ["2026-04-09"]
+          }
+        ],
+        saveTask: async (payload) => {
+          callOrder.push("save");
+          savedPayload = payload;
+        },
+        requestBackgroundReschedule: async () => {
+          callOrder.push("reschedule");
+        },
+        loadTasks: async () => {
+          callOrder.push("load");
+        },
+        closeRepeatCompleteModal: () => {
+          callOrder.push("close");
+        },
+        showUndoBanner: (message, handler) => {
+          callOrder.push("undo");
+          bannerMessage = message;
+          undoHandler = handler;
+        }
+      });
 
-    await undoHandler?.();
+      assert.deepStrictEqual(callOrder, ["save", "load", "close", "undo"]);
+      assert.strictEqual(bannerMessage, "1 completion added");
+      assert.deepStrictEqual(savedPayload.completedOccurrences[1], {
+        occurrenceDate: "2026-04-10T23:59:59.999Z",
+        completedAt: "2026-04-10T19:45:00.000Z"
+      });
 
-    assert.deepStrictEqual(callOrder, [
-      "save",
-      "load",
-      "close",
-      "undo",
-      "save",
-      "load"
-    ]);
+      await undoHandler?.();
+
+      assert.deepStrictEqual(callOrder, [
+        "save",
+        "load",
+        "close",
+        "undo",
+        "save",
+        "load"
+      ]);
+    } finally {
+      global.Date = OriginalDate;
+    }
   });
 
   it("keeps repeat completion banners short", async () => {

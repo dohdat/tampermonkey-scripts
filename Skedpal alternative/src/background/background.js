@@ -1,6 +1,5 @@
 import {
-  getAllTasks,
-  getAllTimeMaps,
+  getAllTasks, getAllTimeMaps,
   getSettings,
   saveSettings,
   saveTasks,
@@ -127,18 +126,19 @@ function computeTaskScheduleMetrics({
 }
 
 function parseAnchorDate(value) {
-  if (!value) {return null;}
-  if (typeof value === "string") {
-    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const dateValue = typeof value === "object" && !(value instanceof Date)
+    ? [value.occurrenceDate, value.date, value.occurrenceIso].find(Boolean)
+    : value;
+  if (!dateValue) {return null;}
+  if (typeof dateValue === "string") {
+    const match = dateValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (match) {
-      const year = Number(match[1]);
-      const month = Number(match[2]);
-      const day = Number(match[3]);
-      const localDate = new Date(year, month - 1, day, 0, 0, 0, 0);
+      const [year, month, day] = match.slice(1).map(Number),
+        localDate = new Date(year, month - 1, day);
       return Number.isNaN(localDate.getTime()) ? null : localDate;
     }
   }
-  const date = value instanceof Date ? value : new Date(value);
+  const date = dateValue instanceof Date ? dateValue : new Date(dateValue);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
@@ -329,7 +329,6 @@ function runBackgroundPrune() {
       console.warn("Failed to prune completed tasks.", error);
     });
 }
-
 function buildFallbackSchedulingStats(scheduledPlacements = []) {
   const fallbackPlacements = scheduledPlacements.filter(
     (placement) => placement?.timeMapMode === TIME_MAP_RULE_MODE_FALLBACK
@@ -343,7 +342,6 @@ function buildFallbackSchedulingStats(scheduledPlacements = []) {
     fallbackTaskIds
   };
 }
-
 async function runReschedule() {
   const now = new Date();
   let [tasks, timeMaps, settings] = await Promise.all([
@@ -535,7 +533,6 @@ function handleCalendarCreateMessage(message, sendResponse) {
     .catch((error) => sendResponse({ ok: false, error: error.message }));
   return true;
 }
-
 function handleCalendarGuestsMessage(message, sendResponse) {
   const emails = Array.isArray(message.emails) ? message.emails : [];
   const updateGuests = message.type === "calendar-set-guests" ? setCalendarEventGuests : addCalendarEventGuests;

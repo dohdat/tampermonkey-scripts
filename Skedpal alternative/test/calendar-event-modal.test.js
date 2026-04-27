@@ -109,9 +109,9 @@ function buildDomRefs() {
   actions[0].dataset.calendarEventAction = "complete";
   actions[1].dataset.calendarEventAction = "zoom";
   actions[2].dataset.calendarEventAction = "defer";
-  actions[3].dataset.calendarEventAction = "edit";
-  actions[4].dataset.calendarEventAction = "delete";
-  actions[5].dataset.calendarEventAction = "history";
+  actions[3].dataset.calendarEventAction = "history";
+  actions[4].dataset.calendarEventAction = "edit";
+  actions[5].dataset.calendarEventAction = "delete";
   return {
     modal,
     eyebrow: new FakeElement("p"),
@@ -140,6 +140,10 @@ function findByTestId(root, testId) {
   };
   visit(root);
   return matches;
+}
+
+function getActionButton(refs, action) {
+  return refs.actions.find((button) => button.dataset.calendarEventAction === action);
 }
 
 describe("calendar event modal", () => {
@@ -328,9 +332,9 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.actions[0].attributes["data-skedpal-tooltip"], "Complete");
     assert.strictEqual(refs.actions[1].attributes["data-skedpal-tooltip"], "Zoom in");
     assert.strictEqual(refs.actions[2].attributes["data-skedpal-tooltip"], "Defer");
-    assert.strictEqual(refs.actions[3].attributes["data-skedpal-tooltip"], "Edit");
-    assert.strictEqual(refs.actions[4].attributes["data-skedpal-tooltip"], "Delete");
-    assert.strictEqual(refs.actions[5].attributes["data-skedpal-tooltip"], "Completion history");
+    assert.strictEqual(refs.actions[3].attributes["data-skedpal-tooltip"], "Completion history");
+    assert.strictEqual(refs.actions[4].attributes["data-skedpal-tooltip"], "Edit");
+    assert.strictEqual(refs.actions[5].attributes["data-skedpal-tooltip"], "Delete");
     refs.actions.forEach((btn) => {
       assert.strictEqual(btn.attributes.title, undefined);
     assert.ok(btn.attributes["aria-label"]);
@@ -556,7 +560,8 @@ describe("calendar event modal", () => {
 
     initCalendarEventModal();
     openCalendarEventModal(eventMeta);
-    await refs.actions[5].listeners.click({ currentTarget: refs.actions[5] });
+    const historyAction = getActionButton(refs, "history");
+    await historyAction.listeners.click({ currentTarget: historyAction });
 
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
     assert.strictEqual(refs.repeatCompleteModal.classList.contains("hidden"), false);
@@ -710,7 +715,8 @@ describe("calendar event modal", () => {
 
     initCalendarEventModal();
     openCalendarEventModal(eventMeta);
-    refs.actions[3].listeners.click({ currentTarget: refs.actions[3] });
+    const editAction = getActionButton(refs, "edit");
+    editAction.listeners.click({ currentTarget: editAction });
 
     assert.ok(dispatched);
     assert.strictEqual(dispatched.type, "skedpal:task-edit");
@@ -739,7 +745,8 @@ describe("calendar event modal", () => {
 
     initCalendarEventModal();
     openCalendarEventModal(eventMeta);
-    refs.actions[4].listeners.click({ currentTarget: refs.actions[4] });
+    const deleteAction = getActionButton(refs, "delete");
+    deleteAction.listeners.click({ currentTarget: deleteAction });
 
     assert.strictEqual(clicked, true);
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
@@ -820,16 +827,13 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.eyebrow.hidden, true);
     assert.strictEqual(refs.toolbar.className.includes("hidden"), false);
     assert.strictEqual(refs.toolbar.hidden, false);
-    assert.ok(refs.actions[0].className.includes("hidden"));
-    assert.ok(refs.actions[1].className.includes("hidden"));
-    assert.ok(refs.actions[2].className.includes("hidden"));
-    assert.ok(refs.actions[5].className.includes("hidden"));
-    assert.strictEqual(refs.actions[0].hidden, true);
-    assert.strictEqual(refs.actions[1].hidden, true);
-    assert.strictEqual(refs.actions[2].hidden, true);
-    assert.strictEqual(refs.actions[5].hidden, true);
-    assert.strictEqual(refs.actions[3].className.includes("hidden"), false);
-    assert.strictEqual(refs.actions[4].className.includes("hidden"), false);
+    ["complete", "zoom", "defer", "history"].forEach((action) => {
+      const button = getActionButton(refs, action);
+      assert.ok(button.className.includes("hidden"));
+      assert.strictEqual(button.hidden, true);
+    });
+    assert.strictEqual(getActionButton(refs, "edit").className.includes("hidden"), false);
+    assert.strictEqual(getActionButton(refs, "delete").className.includes("hidden"), false);
     assert.strictEqual(refs.title.textContent, "External meeting");
     assert.ok(refs.details.children.length > 0);
   });
@@ -1023,7 +1027,8 @@ describe("calendar event modal", () => {
 
     initCalendarEventModal();
     openExternalEventModal(externalEvent, anchor);
-    refs.actions[4].listeners.click({ currentTarget: refs.actions[4] });
+    const deleteAction = getActionButton(refs, "delete");
+    deleteAction.listeners.click({ currentTarget: deleteAction });
 
     assert.strictEqual(clicked, true);
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
@@ -1053,7 +1058,8 @@ describe("calendar event modal", () => {
 
     initCalendarEventModal();
     openExternalEventModal(externalEvent, { dataset: {} });
-    await refs.actions[3].listeners.click({ currentTarget: refs.actions[3] });
+    const editAction = getActionButton(refs, "edit");
+    await editAction.listeners.click({ currentTarget: editAction });
 
     assert.strictEqual(openedLink, externalEvent.link);
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);

@@ -131,6 +131,22 @@ function buildOccurrenceTime(task, date, occurrenceId, isOutOfRange, isNext) {
   return timeWrap;
 }
 
+function buildCompletedOccurrenceTime(completedAt) {
+  const timeWrap = document.createElement("span");
+  timeWrap.className = "repeat-complete-time-wrap";
+  timeWrap.setAttribute("data-test-skedpal", "repeat-complete-time-wrap");
+
+  const time = document.createElement("span");
+  time.className = "repeat-complete-time";
+  time.setAttribute("data-test-skedpal", "repeat-complete-time");
+  time.textContent = completedAt
+    ? `Completed ${completedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
+    : "Completion time not recorded";
+
+  timeWrap.appendChild(time);
+  return timeWrap;
+}
+
 export function buildOccurrenceButton({ task, date, occurrenceId, isNext, isOutOfRange, isSelected }) {
   const displayDate = resolveOccurrenceDisplayDate({
     task,
@@ -184,7 +200,14 @@ export function buildOccurrenceButton({ task, date, occurrenceId, isNext, isOutO
   return btn;
 }
 
-export function buildCompletedOccurrenceRow({ task, date, canRemove }) {
+export function buildCompletedOccurrenceRow({ task, date, occurrenceId, completedAt, canRemove }) {
+  const displayDate = resolveOccurrenceDisplayDate({
+    task,
+    date,
+    occurrenceId,
+    isOutOfRange: false,
+    isNext: false
+  });
   const row = document.createElement("div");
   row.className = "repeat-complete-option repeat-complete-option--completed";
   row.setAttribute("data-test-skedpal", "repeat-complete-completed-option");
@@ -205,12 +228,14 @@ export function buildCompletedOccurrenceRow({ task, date, canRemove }) {
   const label = document.createElement("span");
   label.className = "repeat-complete-label";
   label.textContent =
-    buildYearlyRangeLabel(task, date) || formatDate(date) || date.toLocaleDateString();
+    buildYearlyRangeLabel(task, displayDate) ||
+    formatDate(displayDate) ||
+    displayDate.toLocaleDateString();
   label.setAttribute("data-test-skedpal", "repeat-complete-label");
 
   const meta = document.createElement("span");
   meta.className = "repeat-complete-meta";
-  meta.textContent = formatRepeatCompleteWeekday(date);
+  meta.textContent = formatRepeatCompleteWeekday(displayDate);
   meta.setAttribute("data-test-skedpal", "repeat-complete-meta");
 
   const status = document.createElement("span");
@@ -226,6 +251,7 @@ export function buildCompletedOccurrenceRow({ task, date, canRemove }) {
   titleWrap.appendChild(label);
   titleWrap.appendChild(meta);
   details.appendChild(titleWrap);
+  details.appendChild(buildCompletedOccurrenceTime(completedAt));
   side.appendChild(status);
   if (canRemove) {
     side.appendChild(buildRemoveLatestCompletedButton({ task, date }));

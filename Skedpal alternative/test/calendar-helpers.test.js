@@ -12,6 +12,7 @@ const {
   buildScheduleBounds,
   buildScheduledEvent,
   endOfDay,
+  getScheduledEvents,
   isCompletedOccurrence,
   parseEventMetaDates,
   parseInstanceDates,
@@ -67,6 +68,29 @@ describe("calendar helper branches", () => {
       end: "2026-01-07T10:00:00Z"
     };
     assert.strictEqual(buildScheduledEvent(task, instance, 0, completed), null);
+  });
+
+  it("filters scheduled events with object completion markers", () => {
+    const events = getScheduledEvents([
+      {
+        id: "task-1",
+        title: "Task",
+        scheduleStatus: "scheduled",
+        completedOccurrences: [
+          {
+            occurrenceDate: "2026-01-07",
+            completedAt: "2026-01-08T03:00:00.000Z"
+          }
+        ],
+        scheduledInstances: [
+          {
+            start: "2026-01-07T09:00:00Z",
+            end: "2026-01-07T10:00:00Z"
+          }
+        ]
+      }
+    ]);
+    assert.deepStrictEqual(events, []);
   });
 
   it("resolves instance indices from multiple hints", () => {

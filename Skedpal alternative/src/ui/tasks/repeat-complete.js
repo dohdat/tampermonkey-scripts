@@ -300,8 +300,15 @@ function appendCompletedSection({ task, completedEntries, expandCompleted = fals
     controlsId: REPEAT_COMPLETE_COMPLETED_ID
   });
   repeatCompleteList.appendChild(separator);
-  limited.forEach(({ date }, index) => {
-    const row = buildCompletedOccurrenceRow({ task, date, canRemove: index === 0 });
+  limited.forEach(({ date, key, completedAt }, index) => {
+    const occurrenceId = task?.id && key ? `${task.id}-${key}` : "";
+    const row = buildCompletedOccurrenceRow({
+      task,
+      date,
+      occurrenceId,
+      completedAt,
+      canRemove: index === 0
+    });
     completedWrap.appendChild(row);
   });
   repeatCompleteList.appendChild(completedWrap);

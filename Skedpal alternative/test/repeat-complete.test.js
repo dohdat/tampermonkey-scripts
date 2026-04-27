@@ -482,6 +482,41 @@ describe("repeat complete modal", () => {
     assert.notStrictEqual(times[0].textContent, "Unscheduled");
   });
 
+  it("shows recorded completion times for completed occurrences", () => {
+    const start = new Date(2026, 3, 21, 16, 45, 0, 0);
+    const end = new Date(2026, 3, 21, 17, 15, 0, 0);
+    const task = {
+      id: "task-completed-time",
+      title: "Completed timed task",
+      startFrom: new Date(2026, 3, 1, 8, 0, 0, 0),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      scheduledInstances: [
+        {
+          occurrenceId: "task-completed-time-2026-04-21",
+          start: start.toISOString(),
+          end: end.toISOString()
+        }
+      ],
+      completedOccurrences: [
+        {
+          occurrenceDate: "2026-04-21",
+          completedAt: new Date(2026, 3, 22, 6, 30, 0, 0).toISOString()
+        }
+      ]
+    };
+
+    openRepeatCompleteModal(task, { expandCompleted: true });
+
+    const rows = findByTestId(
+      domRefs.repeatCompleteList,
+      "repeat-complete-completed-option"
+    );
+    const times = findByTestId(rows[0], "repeat-complete-time");
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(times.length, 1);
+    assert.strictEqual(times[0].textContent, "Completed 6:30 AM");
+  });
+
   it("uses range-window time matching when occurrence ids are missing", () => {
     const OriginalDate = Date;
     const fixedNow = new OriginalDate(2026, 2, 9, 12, 0, 0, 0);

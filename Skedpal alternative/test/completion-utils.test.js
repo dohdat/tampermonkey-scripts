@@ -3,6 +3,7 @@ import { describe, it } from "mocha";
 
 import {
   buildCompletedOccurrenceStore,
+  isCompletionRecordedInRange,
   isOccurrenceCompleted
 } from "../src/core/scheduler/completion-utils.js";
 
@@ -29,6 +30,18 @@ describe("completion utils", () => {
     const occurrenceDate = new Date(2026, 1, 12);
     const store = buildCompletedOccurrenceStore(["2026-02-01"]);
     assert.strictEqual(isOccurrenceCompleted(store, occurrenceDate, repeat), false);
+  });
+
+  it("uses occurrenceDate from object completion markers", () => {
+    const repeat = { type: "custom", unit: "day", interval: 1 };
+    const occurrenceDate = new Date(2026, 1, 12);
+    const store = buildCompletedOccurrenceStore([
+      {
+        occurrenceDate: "2026-02-12",
+        completedAt: "2026-02-13T04:45:00.000Z"
+      }
+    ]);
+    assert.strictEqual(isOccurrenceCompleted(store, occurrenceDate, repeat), true);
   });
 
   it("handles yearly range dates provided as Date objects", () => {
@@ -65,5 +78,39 @@ describe("completion utils", () => {
     const occurrenceDate = new Date(2026, 1, 10);
     const store = buildCompletedOccurrenceStore(["2026-02-05"]);
     assert.strictEqual(isOccurrenceCompleted(store, occurrenceDate, repeat), false);
+  });
+
+  it("returns false when yearly range dates are omitted", () => {
+    const repeat = {
+      type: "custom",
+      unit: "year"
+    };
+    const occurrenceDate = new Date(2026, 1, 10);
+    const store = buildCompletedOccurrenceStore(["2026-02-05"]);
+    assert.strictEqual(isOccurrenceCompleted(store, occurrenceDate, repeat), false);
+  });
+
+  it("checks whether a completion was recorded inside a date range", () => {
+    const store = buildCompletedOccurrenceStore(["2026-02-05"]);
+    assert.strictEqual(
+      isCompletionRecordedInRange(
+        store,
+        new Date(2026, 1, 1),
+        new Date(2026, 1, 10, 23, 59, 59, 999)
+      ),
+      true
+    );
+    assert.strictEqual(
+      isCompletionRecordedInRange(store, new Date(2026, 1, 6), new Date(2026, 1, 10)),
+      false
+    );
+  });
+
+  it("rejects invalid completion range inputs", () => {
+    const store = buildCompletedOccurrenceStore([]);
+    assert.strictEqual(isCompletionRecordedInRange(null, new Date(), new Date()), false);
+    assert.strictEqual(isCompletionRecordedInRange(store, "bad", new Date()), false);
+    assert.strictEqual(isCompletionRecordedInRange(store, new Date(), "bad"), false);
+    assert.strictEqual(isCompletionRecordedInRange(store, new Date(), new Date()), false);
   });
 });

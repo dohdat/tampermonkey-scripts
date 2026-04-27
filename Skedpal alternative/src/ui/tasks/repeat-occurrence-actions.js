@@ -3,8 +3,12 @@ import {
   TASK_REPEAT_NONE,
   TASK_STATUS_UNSCHEDULED
 } from "../constants.js";
-import { removeCompletedOccurrenceEntries } from "./repeat-complete-history.js";
+import {
+  parseCompletedOccurrenceDate,
+  removeCompletedOccurrenceEntries
+} from "./repeat-complete-history.js";
 import { playTaskCompletionSound } from "../task-completion-sound.js";
+import { getLocalDateKey } from "../utils.js";
 
 let repeatOccurrenceRescheduleTimer = null;
 
@@ -25,6 +29,25 @@ function buildRepeatOccurrenceSavePayload(task, completedOccurrences) {
 function formatCompletionCountLabel(count, action) {
   const completionCount = Math.max(1, Number(count) || 1);
   return `${completionCount} completion${completionCount === 1 ? "" : "s"} ${action}`;
+}
+
+function getCompletedOccurrenceKey(value) {
+  const date = parseCompletedOccurrenceDate(value);
+  if (!date) {return "";}
+  return getLocalDateKey(date) || "";
+}
+
+function hasCompletedOccurrence(completedOccurrences, occurrenceIso) {
+  const occurrenceKey = getCompletedOccurrenceKey(occurrenceIso);
+  if (!occurrenceKey) {return false;}
+  return completedOccurrences.some((value) => getCompletedOccurrenceKey(value) === occurrenceKey);
+}
+
+function buildCompletedOccurrenceMarker(occurrenceIso) {
+  return {
+    occurrenceDate: occurrenceIso,
+    completedAt: new Date().toISOString()
+  };
 }
 
 function runQueuedRepeatOccurrenceReschedule(requestBackgroundReschedule, loadTasks) {
@@ -80,14 +103,18 @@ export async function handleRepeatOccurrenceCompleteAction({
   const task = tasksCache.find((entry) => entry.id === taskId);
   if (!task) {return;}
   const previous = JSON.parse(JSON.stringify(task));
-  const completedOccurrences = new Set(task.completedOccurrences || []);
-  if (completedOccurrences.has(occurrenceIso)) {
+  const completedOccurrences = Array.isArray(task.completedOccurrences)
+    ? task.completedOccurrences
+    : [];
+  if (hasCompletedOccurrence(completedOccurrences, occurrenceIso)) {
     closeRepeatCompleteModal();
     return;
   }
-  completedOccurrences.add(occurrenceIso);
   void playTaskCompletionSound();
-  const nextTask = buildRepeatOccurrenceSavePayload(task, Array.from(completedOccurrences));
+  const nextTask = buildRepeatOccurrenceSavePayload(task, [
+    ...completedOccurrences,
+    buildCompletedOccurrenceMarker(occurrenceIso)
+  ]);
   await saveTask(nextTask);
   await loadTasks();
   closeRepeatCompleteModal();

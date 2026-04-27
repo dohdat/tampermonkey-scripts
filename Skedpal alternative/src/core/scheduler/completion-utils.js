@@ -32,15 +32,21 @@ function isMonthDayAfter(start, end) {
   return start.day > end.day;
 }
 
+function getCompletedOccurrenceDateValue(value) {
+  if (!value || value instanceof Date || typeof value !== "object") {return value;}
+  return [value.occurrenceDate, value.date, value.occurrenceIso].find(Boolean) || "";
+}
+
 function parseCompletedOccurrenceDate(value) {
-  if (!value) {return null;}
-  if (typeof value === "string" && LOCAL_DATE_KEY_PATTERN.test(value)) {
-    const [year, month, day] = value.split("-").map((part) => Number(part));
+  const dateValue = getCompletedOccurrenceDateValue(value);
+  if (!dateValue) {return null;}
+  if (typeof dateValue === "string" && LOCAL_DATE_KEY_PATTERN.test(dateValue)) {
+    const [year, month, day] = dateValue.split("-").map((part) => Number(part));
     if ([year, month, day].every((part) => Number.isFinite(part))) {
       return new Date(year, month - 1, day);
     }
   }
-  const date = new Date(value);
+  const date = new Date(dateValue);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 

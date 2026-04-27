@@ -2,27 +2,50 @@ import { getLocalDateKey, parseLocalDateInput } from "../utils.js";
 
 const localDateKeyPattern = /^\d{4}-\d{2}-\d{2}$/;
 
+function getCompletedOccurrenceDateValue(value) {
+  if (value && typeof value === "object" && !(value instanceof Date)) {
+    return value.occurrenceDate || value.date || value.occurrenceIso || "";
+  }
+  return value;
+}
+
 export function parseCompletedOccurrenceDate(value) {
-  if (!value) {return null;}
-  if (typeof value === "string" && localDateKeyPattern.test(value)) {
-    const iso = parseLocalDateInput(value);
+  const dateValue = getCompletedOccurrenceDateValue(value);
+  if (!dateValue) {return null;}
+  if (typeof dateValue === "string" && localDateKeyPattern.test(dateValue)) {
+    const iso = parseLocalDateInput(dateValue);
     return iso ? new Date(iso) : null;
   }
-  const date = new Date(value);
+  const date = new Date(dateValue);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+export function parseCompletedOccurrenceCompletedAt(value) {
+  if (!value || typeof value !== "object" || value instanceof Date) {return null;}
+  const completedAt = new Date(value.completedAt || "");
+  return Number.isNaN(completedAt.getTime()) ? null : completedAt;
+}
+
+function shouldReplaceCompletedEntry(existing, completedAt) {
+  if (!existing) {return true;}
+  if (!existing.completedAt) {return Boolean(completedAt);}
+  return Boolean(completedAt && completedAt > existing.completedAt);
+}
+
 export function buildCompletedOccurrenceEntries(task) {
-  const entries = [];
-  const seenKeys = new Set();
+  const byKey = new Map();
   (task?.completedOccurrences || []).forEach((value) => {
     const date = parseCompletedOccurrenceDate(value);
     if (!date) {return;}
     const key = getLocalDateKey(date);
-    if (!key || seenKeys.has(key)) {return;}
-    seenKeys.add(key);
-    entries.push({ date, key });
+    if (!key) {return;}
+    const completedAt = parseCompletedOccurrenceCompletedAt(value);
+    const existing = byKey.get(key);
+    if (shouldReplaceCompletedEntry(existing, completedAt)) {
+      byKey.set(key, { date, key, completedAt });
+    }
   });
+  const entries = Array.from(byKey.values());
   entries.sort((a, b) => b.date.getTime() - a.date.getTime());
   return entries;
 }

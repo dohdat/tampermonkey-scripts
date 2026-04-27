@@ -117,13 +117,10 @@ describe("app shell layout", () => {
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-row{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;overflow:hidden}')
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-cluster{display:grid;grid-template-columns:minmax(0,1fr) auto auto;min-width:0;overflow:hidden}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-cluster{display:flex;justify-self:start;max-width:100%;min-width:0;overflow:hidden}')
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-main{flex:1 1 0%;width:100%;max-width:min(46vw,36rem)}')
-    );
-    assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-complete-btn{display:none}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-main{flex:0 1 auto;width:auto;max-width:min(46vw,36rem)}')
     );
     assert.ok(
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row{margin-top:0;align-self:center;align-items:center;flex-wrap:nowrap;white-space:nowrap;min-width:max-content;line-height:1}')

@@ -12,6 +12,7 @@ import {
   TEN,
   TWO,
   TASK_REPEAT_NONE,
+  TASK_STATUS_SCHEDULED,
   TASK_STATUS_IGNORED,
   TASK_STATUS_UNSCHEDULED,
   domRefs
@@ -108,6 +109,13 @@ function getMissedRate(row) {
   return row.missedCount > 0 ? 1 : 0;
 }
 
+function shouldIncludeStoredMissCount(task, expectedCount, missedCount) {
+  if (task.scheduleStatus === TASK_STATUS_SCHEDULED && expectedCount === 0) {
+    return false;
+  }
+  return missedCount > 0;
+}
+
 function shouldIncludeMissedByStatus(task) {
   const expectedCount = Number(task.expectedCount) || 0;
   const missedLastRun = Number(task.missedLastRun) || 0;
@@ -124,7 +132,7 @@ function shouldIncludeMissedByStatus(task) {
   if (expectedCount > 0) {
     return missedLastRun > 0;
   }
-  return missedCount > 0;
+  return shouldIncludeStoredMissCount(task, expectedCount, missedCount);
 }
 
 function getReportHorizonDays(settings) {

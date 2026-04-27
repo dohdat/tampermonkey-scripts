@@ -146,6 +146,9 @@ describe("notification center task rows", () => {
     assert.strictEqual(icon.attributes["aria-label"], "Unscheduled occurrence");
     assert.strictEqual(findByTestId(wrapper, "notification-center-task-first-unscheduled").length, 1);
     assert.strictEqual(findByTestId(wrapper, "notification-center-task-delay").length, 1);
+    const completeButton = findByTestId(wrapper, "task-complete-btn")[0];
+    assert.strictEqual(completeButton.dataset.completeTask, "repeat-1");
+    assert.strictEqual(completeButton.attributes["aria-label"], "Mark completed");
     assert.strictEqual(
       findByTestId(wrapper, "notification-center-task-summary-text-0")[0].textContent,
       "Missed 1 of 2"
@@ -306,6 +309,27 @@ describe("notification center task rows", () => {
         durationMin: 20,
         timeMapIds: [],
         repeat: { type: "none" }
+      }
+    ]);
+
+    assert.strictEqual(rows.length, 0);
+  });
+
+  it("skips stale missed notification rows for scheduled one-off tasks", () => {
+    const rows = getNotificationTaskRows([
+      {
+        id: "scheduled-one-off",
+        title: "Scheduled one-off",
+        scheduleStatus: "scheduled",
+        missedCount: 1,
+        expectedCount: 0,
+        missedLastRun: 0,
+        priority: 1,
+        durationMin: 20,
+        timeMapIds: [],
+        repeat: { type: "none" },
+        scheduledStart: "2026-04-30T03:30:00.000Z",
+        scheduledEnd: "2026-04-30T04:00:00.000Z"
       }
     ]);
 

@@ -52,3 +52,15 @@ export function shouldIncrementMissedCount({
   if (Number(missedOccurrences) > 0) {return true;}
   return shouldCountMiss(task, status, parentIds);
 }
+
+export function shouldClearMissedCount({
+  task,
+  status,
+  expectedCount,
+  missedOccurrences
+}) {
+  if (isRepeatingTask(task)) {return false;}
+  if (status !== "scheduled") {return false;}
+  if (Number(expectedCount) > 0) {return false;}
+  return (Number(missedOccurrences) || 0) <= 0;
+}

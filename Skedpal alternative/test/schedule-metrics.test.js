@@ -2,6 +2,7 @@ import assert from "assert";
 import { describe, it } from "mocha";
 
 import {
+  shouldClearMissedCount,
   shouldCountMiss,
   shouldIncrementMissedCount
 } from "../src/background/schedule-metrics.js";
@@ -93,5 +94,26 @@ describe("schedule metrics", () => {
       missedOccurrences: 0
     });
     assert.strictEqual(increment, true);
+  });
+
+  it("clears stale missed counts for scheduled one-off tasks", () => {
+    assert.strictEqual(
+      shouldClearMissedCount({
+        task: { id: "task-1", repeat: { type: "none" } },
+        status: "scheduled",
+        expectedCount: 0,
+        missedOccurrences: 0
+      }),
+      true
+    );
+    assert.strictEqual(
+      shouldClearMissedCount({
+        task: { id: "task-2", repeat: { type: "custom" } },
+        status: "scheduled",
+        expectedCount: 0,
+        missedOccurrences: 0
+      }),
+      false
+    );
   });
 });

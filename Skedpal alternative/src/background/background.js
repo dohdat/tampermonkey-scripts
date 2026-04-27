@@ -1,14 +1,7 @@
-import {
-  getAllTasks, getAllTimeMaps,
-  getSettings,
-  saveSettings,
-  saveTasks,
-  deleteTask,
-  DEFAULT_SCHEDULING_HORIZON_DAYS
-} from "../data/db.js";
+import { getAllTasks, getAllTimeMaps, getSettings, saveSettings, saveTasks, deleteTask, DEFAULT_SCHEDULING_HORIZON_DAYS } from "../data/db.js";
 import { scheduleTasks } from "../core/scheduler.js";
 import { getDueOccurrenceCount, getExpectedOccurrenceCount } from "./schedule-helpers.js";
-import { shouldIncrementMissedCount } from "./schedule-metrics.js";
+import { shouldClearMissedCount, shouldIncrementMissedCount } from "./schedule-metrics.js";
 import {
   CREATE_TASK_MENU_ID,
   CREATE_TASK_OVERLAY_SCRIPT,
@@ -270,7 +263,14 @@ async function persistSchedule(tasks, placements, unscheduled, ignored, deferred
       horizonDays
     });
     applyDeferredMissReset(task, metrics.isDeferred);
-    if (metrics.shouldIncrement) {
+    if (shouldClearMissedCount({
+      task,
+      status: task.scheduleStatus,
+      expectedCount: metrics.expectedOccurrences,
+      missedOccurrences: metrics.missedOccurrences
+    })) {
+      task.missedCount = 0; task.lastMissedAt = null;
+    } else if (metrics.shouldIncrement) {
       task.missedCount =
         (Number(task.missedCount) || 0) + Math.max(1, metrics.missedOccurrences);
       task.lastMissedAt = timestamp;

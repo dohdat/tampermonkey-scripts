@@ -11,6 +11,7 @@ import { dismissRescheduleFallbackNotification } from "./tasks/reschedule-fallba
 import { handleReportDelayClick } from "./report-delay.js";
 import { state } from "./state/page-state.js";
 import { domRefs } from "./constants.js";
+import { closeTaskActionMenus, openTaskActionMenu } from "./tasks/task-list-menu.js";
 
 const NOTIFICATION_CLOSE_DATASET_KEYS = [
   "zoomSection",
@@ -31,45 +32,33 @@ const NOTIFICATION_CLOSE_DATASET_KEYS = [
   "addSubtask"
 ];
 
-function getNotificationTaskMenuOpenContainers(menu) {
-  const containers = [
-    menu?.closest?.(".task-actions-wrap") || null,
-    menu?.closest?.(".title-hover-group") || null
-  ].filter(Boolean);
-  return [...new Set(containers)];
-}
-
-function setNotificationTaskMenuOpenState(menu, isOpen) {
-  getNotificationTaskMenuOpenContainers(menu).forEach((container) => {
-    container.classList?.toggle?.("task-actions-menu-open", isOpen);
-  });
-}
-
-function closeNotificationTaskMenus(root, exceptTaskId = "") {
-  const menus = root?.querySelectorAll?.("[data-task-menu]") || [];
-  menus.forEach((menu) => {
-    const taskId = menu?.dataset?.taskMenu || "";
-    if (exceptTaskId && taskId === exceptTaskId) {return;}
-    menu.classList?.add("hidden");
-    setNotificationTaskMenuOpenState(menu, false);
-    const toggleBtn = root?.querySelector?.(`[data-task-menu-toggle="${taskId}"]`) || null;
-    toggleBtn?.setAttribute?.("aria-expanded", "false");
-  });
+function getNotificationTaskMenuPosition(btn) {
+  const rect = typeof btn?.getBoundingClientRect === "function"
+    ? btn.getBoundingClientRect()
+    : null;
+  return {
+    type: "pointer",
+    x: Number(rect?.left) || 0,
+    y: Number(rect?.bottom) || 0
+  };
 }
 
 function handleNotificationTaskMenuToggle(event) {
   const btn = event.target?.closest?.("[data-task-menu-toggle]");
   const taskId = btn?.dataset?.taskMenuToggle || "";
   if (!taskId) {return false;}
-  const panel = btn.closest?.("#notification-center-panel") || null;
   const card = btn.closest?.('[data-test-skedpal="task-card"]') || null;
   const menu = card?.querySelector?.(`[data-task-menu="${taskId}"]`) || null;
   if (!menu) {return false;}
-  const willShow = menu.classList?.contains?.("hidden");
-  closeNotificationTaskMenus(panel, willShow ? taskId : "");
-  menu.classList?.toggle?.("hidden", !willShow);
-  setNotificationTaskMenuOpenState(menu, willShow);
-  btn.setAttribute?.("aria-expanded", willShow ? "true" : "false");
+  if (!menu.classList?.contains?.("hidden")) {
+    closeTaskActionMenus();
+    return true;
+  }
+  openTaskActionMenu(taskId, {
+    menu,
+    toggleBtn: btn,
+    position: getNotificationTaskMenuPosition(btn)
+  });
   return true;
 }
 

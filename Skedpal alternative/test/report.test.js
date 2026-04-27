@@ -315,7 +315,7 @@ describe("report", () => {
     assert.strictEqual(rows.length, 0);
   });
 
-  it("includes missed tasks across status fallbacks", () => {
+  it("includes missed tasks across actionable status fallbacks", () => {
     const tasks = [
       {
         id: "t8",
@@ -334,14 +334,6 @@ describe("report", () => {
         missedLastRun: 3
       },
       {
-        id: "t9",
-        title: "Scheduled without expected count",
-        scheduleStatus: "scheduled",
-        expectedCount: 0,
-        missedCount: 1,
-        missedLastRun: 0
-      },
-      {
         id: "t10",
         title: "Unscheduled no misses",
         scheduleStatus: "unscheduled",
@@ -355,9 +347,27 @@ describe("report", () => {
 
     const ids = rows.map((row) => row.id);
     assert.ok(ids.includes("t8"));
-    assert.ok(ids.includes("t9"));
     assert.ok(!ids.includes("t10"));
     assert.ok(!ids.includes("t8b"));
+  });
+
+  it("skips stale missed counts for scheduled one-off tasks", () => {
+    const rows = getMissedTaskRows(
+      [
+        {
+          id: "scheduled-one-off",
+          title: "Scheduled one-off",
+          scheduleStatus: "scheduled",
+          expectedCount: 0,
+          missedCount: 1,
+          missedLastRun: 0,
+          repeat: { type: "none" }
+        }
+      ],
+      {}
+    );
+
+    assert.strictEqual(rows.length, 0);
   });
 
   it("falls back to default section labels", () => {
@@ -366,7 +376,7 @@ describe("report", () => {
         {
           id: "t11",
           title: "Untitled",
-          scheduleStatus: "scheduled",
+          scheduleStatus: "unscheduled",
           missedCount: 1,
           expectedCount: 0,
           section: "",
@@ -383,31 +393,6 @@ describe("report", () => {
   it("sorts equally missed tasks by status, deadline, and title", () => {
     const rows = getMissedTaskRows(
       [
-        {
-          id: "scheduled-b",
-          title: "Beta",
-          scheduleStatus: "scheduled",
-          missedCount: 1,
-          expectedCount: 0,
-          priority: 2
-        },
-        {
-          id: "scheduled-a",
-          title: "Alpha",
-          scheduleStatus: "scheduled",
-          missedCount: 1,
-          expectedCount: 0,
-          priority: 2
-        },
-        {
-          id: "scheduled-deadline",
-          title: "With deadline",
-          scheduleStatus: "scheduled",
-          missedCount: 1,
-          expectedCount: 0,
-          priority: 2,
-          deadline: "2026-02-01T00:00:00.000Z"
-        },
         {
           id: "ignored",
           title: "Ignored",
@@ -430,10 +415,7 @@ describe("report", () => {
 
     assert.deepStrictEqual(rows.map((row) => row.id), [
       "unscheduled",
-      "ignored",
-      "scheduled-deadline",
-      "scheduled-a",
-      "scheduled-b"
+      "ignored"
     ]);
   });
 

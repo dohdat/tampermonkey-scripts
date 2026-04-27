@@ -10,6 +10,7 @@ class FakeElement {
     this.id = "";
     this.className = "";
     this.textContent = "";
+    this.style = {};
     this._classSet = new Set(["hidden"]);
     this.classList = {
       add: (...names) => names.forEach((name) => this._classSet.add(name)),
@@ -69,6 +70,22 @@ class FakeElement {
     this.clicked = true;
   }
 
+  contains(target) {
+    if (target === this) {return true;}
+    return this.children.some((child) => child.contains?.(target));
+  }
+
+  getBoundingClientRect() {
+    return {
+      left: 0,
+      top: 0,
+      right: 0,
+      bottom: 0,
+      width: 0,
+      height: 0
+    };
+  }
+
   closest(selector) {
     let node = this;
     while (node) {
@@ -97,17 +114,38 @@ class FakeElement {
 
 const elements = new Map();
 
+function findAllInElements(selector) {
+  const matches = [];
+  elements.forEach((element) => {
+    if (element.matches?.(selector)) {
+      matches.push(element);
+    }
+    matches.push(...(element.querySelectorAll?.(selector) || []));
+  });
+  return [...new Set(matches)];
+}
+
 function installDomStubs() {
   global.document = {
+    addEventListener: () => {},
     createElement: (tagName) => new FakeElement(tagName),
     getElementById: (id) => {
       if (!elements.has(id)) {
         elements.set(id, new FakeElement());
       }
       return elements.get(id);
+    },
+    querySelector: (selector) => findAllInElements(selector)[0] || null,
+    querySelectorAll: (selector) => findAllInElements(selector),
+    removeEventListener: () => {},
+    documentElement: {
+      clientWidth: 1024,
+      clientHeight: 768
     }
   };
   global.window = {
+    innerHeight: 768,
+    innerWidth: 1024,
     setTimeout: () => 1,
     dispatchEvent: (event) => {
       global.__lastDispatchedEvent = event;
@@ -423,6 +461,14 @@ describe("notification center listeners", () => {
     const toggle = new FakeElement("button");
     toggle.dataset.taskMenuToggle = "task-4";
     toggle.setAttribute("data-task-menu-toggle", "task-4");
+    toggle.getBoundingClientRect = () => ({
+      left: 24,
+      top: 30,
+      right: 50,
+      bottom: 56,
+      width: 26,
+      height: 26
+    });
     const menu = new FakeElement("div");
     menu.dataset.taskMenu = "task-4";
     menu.setAttribute("data-task-menu", "task-4");
@@ -435,6 +481,9 @@ describe("notification center listeners", () => {
     assert.strictEqual(menu.classList.contains("hidden"), false);
     assert.strictEqual(actionsWrap.classList.contains("task-actions-menu-open"), true);
     assert.strictEqual(toggle.attributes["aria-expanded"], "true");
+    assert.strictEqual(menu.style.position, "fixed");
+    assert.strictEqual(menu.style.left, "28px");
+    assert.strictEqual(menu.style.top, "60px");
 
     handleNotificationCenterClick({ target: toggle });
     assert.strictEqual(menu.classList.contains("hidden"), true);

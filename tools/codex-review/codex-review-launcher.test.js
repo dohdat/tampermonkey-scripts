@@ -9,9 +9,14 @@ const {
   CODEX_SANDBOX_MODE,
   CODEX_SERVICE_TIER,
   LAST_PROMPT_FILE_PATH,
+  REMOTE_CODEX_HOST,
+  REMOTE_CODEX_REPO_PATH,
+  REMOTE_SESSION_MODE_FLAG,
   SESSION_MODE_FLAG,
   WINDOWS_TERMINAL_WINDOW_TARGET,
   buildCodexBaseArgs,
+  buildRemoteCodexCommand,
+  buildRemoteSessionCommand,
   buildSessionCommand,
   buildLauncherArgs,
   buildWindowsTerminalArgs,
@@ -20,6 +25,7 @@ const {
   findCodexInvocation,
   launchFromProtocol,
   parseProtocolUrl,
+  runRemoteCodexSession,
   runCodexSession,
   sanitizeWindowTitle,
 } = require("./codex-review-launcher.js");
@@ -31,6 +37,7 @@ test("parseProtocolUrl reads the cwd from the custom protocol URL", () => {
 
   assert.equal(parsed.cwd, "C:\\Users\\datd\\Repos\\app-itsi");
   assert.equal(parsed.title, DEFAULT_WINDOW_TITLE);
+  assert.equal(parsed.remote, false);
 });
 
 test("parseProtocolUrl reads the window title from the protocol URL", () => {
@@ -51,6 +58,14 @@ test("parseProtocolUrl reads the prompt from the protocol URL", () => {
   assert.equal(parsed.cwd, "C:\\Users\\datd\\Repos\\app-itsi");
   assert.equal(parsed.prompt, "Review this branch");
   assert.equal(parsed.title, DEFAULT_WINDOW_TITLE);
+});
+
+test("parseProtocolUrl reads the remote launcher flag", () => {
+  const parsed = parseProtocolUrl(
+    "codex-review://open?cwd=C%3A%5CUsers%5Cdatd%5CRepos%5Capp-itsi&remote=1",
+  );
+
+  assert.equal(parsed.remote, true);
 });
 
 test("parseProtocolUrl rejects missing cwd", () => {
@@ -114,6 +129,20 @@ test("buildSessionCommand uses the protocol prompt when one is provided", () => 
   assert.doesNotMatch(command, /Get-Clipboard -Raw/u);
 });
 
+test("buildRemoteSessionCommand launches the remote helper with the prompt file", () => {
+  const command = buildRemoteSessionCommand(
+    LAST_PROMPT_FILE_PATH,
+    "feature/ITSI-44173 review",
+    "Review this branch carefully",
+  );
+
+  assert.match(command, /^\$Host\.UI\.RawUI\.WindowTitle = 'feature\/ITSI-44173 review';/u);
+  assert.match(command, /\$prompt = 'Review this branch carefully';/u);
+  assert.match(command, /Set-Clipboard -Value \$prompt/u);
+  assert.match(command, new RegExp(REMOTE_SESSION_MODE_FLAG.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u"));
+  assert.match(command, /codex-review-launcher\.js/u);
+});
+
 test("buildLauncherArgs opens PowerShell with a non-closing command", () => {
   const sessionCommand = buildSessionCommand(
     "C:\\Users\\datd\\Repos\\app-itsi",
@@ -152,6 +181,22 @@ test("buildWindowsTerminalArgs opens a titled Windows Terminal tab", () => {
   assert.equal(args[8], "powershell.exe");
   assert.equal(args[12], "-EncodedCommand");
   assert.match(decodedCommand, /codex-review-launcher\.js/u);
+});
+
+test("buildWindowsTerminalArgs opens the remote helper when requested", () => {
+  const args = buildWindowsTerminalArgs(
+    "C:\\Users\\datd\\Repos\\app-itsi",
+    LAST_PROMPT_FILE_PATH,
+    "feature/ITSI-44173 review",
+    "Review this branch",
+    { remote: true },
+  );
+  const decodedCommand = Buffer.from(args[13], "base64").toString("utf16le");
+
+  assert.equal(args[0], "-w");
+  assert.equal(args[4], "feature/ITSI-44173 review");
+  assert.match(decodedCommand, new RegExp(REMOTE_SESSION_MODE_FLAG.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u"));
+  assert.doesNotMatch(decodedCommand, new RegExp(SESSION_MODE_FLAG.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u"));
 });
 
 test("sanitizeWindowTitle normalizes unsafe title input", () => {
@@ -225,6 +270,58 @@ test("runCodexSession spawns codex with prompt protected behind --", () => {
   assert.equal(launched.args[launched.args.length - 1], 'prompt with "quoted" text');
 });
 
+test("buildRemoteCodexCommand mirrors the remote app-itsi opener", () => {
+  const command = buildRemoteCodexCommand();
+
+  assert.match(command, new RegExp("cd '" + REMOTE_CODEX_REPO_PATH.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "'", "u"));
+  assert.match(command, /' && exec '/u);
+  assert.match(command, /exec '\/home\/ddo\/\.nvm\/versions\/node\/v20\.19\.2\/bin\/codex'/u);
+  assert.match(command, /--dangerously-bypass-approvals-and-sandbox/u);
+  assert.doesNotMatch(command, /-- 'prompt/u);
+});
+
+test("buildRemoteCodexCommand passes a prompt after -- when provided", () => {
+  const command = buildRemoteCodexCommand("prompt with 'quote'");
+
+  assert.match(command, /' && exec '/u);
+  assert.ok(command.includes("-- 'prompt with '\\''quote'"));
+});
+
+test("runRemoteCodexSession spawns ssh to the remote VM", () => {
+  const originalExistsSync = require("node:fs").existsSync;
+  const originalReadFileSync = require("node:fs").readFileSync;
+  let launched = null;
+
+  require("node:fs").existsSync = (filePath) => {
+    if (filePath === LAST_PROMPT_FILE_PATH) return true;
+    return originalExistsSync(filePath);
+  };
+  require("node:fs").readFileSync = (filePath, encoding) => {
+    if (filePath === LAST_PROMPT_FILE_PATH && encoding === "utf8") {
+      return "Review this branch";
+    }
+    return originalReadFileSync(filePath, encoding);
+  };
+
+  try {
+    runRemoteCodexSession(
+      LAST_PROMPT_FILE_PATH,
+      (command, args, options) => {
+        launched = { command, args, options };
+        return {};
+      },
+    );
+  } finally {
+    require("node:fs").existsSync = originalExistsSync;
+    require("node:fs").readFileSync = originalReadFileSync;
+  }
+
+  assert.equal(launched.command, "ssh");
+  assert.deepEqual(launched.args.slice(0, 4), ["-tt", REMOTE_CODEX_HOST, "bash", "-lc"]);
+  assert.match(launched.args[4], /-- 'Review this branch'/u);
+  assert.equal(launched.options.stdio, "inherit");
+});
+
 test("launchFromProtocol invokes PowerShell in the target repo", () => {
   let launched = null;
 
@@ -263,4 +360,22 @@ test("launchFromProtocol passes the review prompt into the PowerShell session", 
   assert.match(decodedCommand, /\$prompt = 'Review this branch';/u);
   assert.match(decodedCommand, /Set-Clipboard -Value \$prompt/u);
   assert.doesNotMatch(decodedCommand, /Get-Clipboard -Raw/u);
+});
+
+test("launchFromProtocol uses the remote Windows Terminal flow when remote is set", () => {
+  let launched = null;
+
+  launchFromProtocol(
+    "codex-review://open?cwd=C%3A%5CUsers%5Cdatd%5CRepos%5Capp-itsi&remote=1&prompt=Review%20this%20branch",
+    (command, args, options) => {
+      launched = { command, args, options };
+      return { unref() {} };
+    },
+  );
+
+  const decodedCommand = Buffer.from(launched.args[13], "base64").toString("utf16le");
+
+  assert.equal(launched.command, "wt.exe");
+  assert.equal(launched.options.cwd, "C:\\Users\\datd\\Repos\\app-itsi");
+  assert.match(decodedCommand, new RegExp(REMOTE_SESSION_MODE_FLAG.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u"));
 });

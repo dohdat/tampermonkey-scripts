@@ -12,10 +12,18 @@ const CODEX_MCP_OVERRIDES = [
 const DEFAULT_WINDOW_TITLE = "codex-review";
 const LAST_PROMPT_FILE_PATH = path.join(__dirname, "codex-review-last-prompt.txt");
 const SESSION_MODE_FLAG = "--run-session";
+const REMOTE_SESSION_MODE_FLAG = "--run-remote-session";
 const WINDOWS_TERMINAL_WINDOW_TARGET = "0";
+const REMOTE_CODEX_HOST = "10.214.35.206";
+const REMOTE_CODEX_REPO_PATH = "/home/ddo/git/app-itsi";
+const REMOTE_CODEX_COMMAND_PATH = "/home/ddo/.nvm/versions/node/v20.19.2/bin/codex";
 
 function escapePowerShellSingleQuoted(value) {
   return String(value).replace(/'/g, "''");
+}
+
+function escapeBashSingleQuoted(value) {
+  return String(value).replace(/'/g, "'\\''");
 }
 
 function encodePowerShellCommand(command) {
@@ -55,6 +63,7 @@ function parseProtocolUrl(protocolUrl) {
   return {
     cwd: path.resolve(cwd),
     prompt: parsedUrl.searchParams.get("prompt") || "",
+    remote: parsedUrl.searchParams.get("remote") === "1",
     title: sanitizeWindowTitle(parsedUrl.searchParams.get("title")),
   };
 }
@@ -124,6 +133,23 @@ function buildCodexBaseArgs(cwd) {
   );
 }
 
+function buildRemoteCodexCommand(promptText = "") {
+  const codexParts = [
+    "exec '" + escapeBashSingleQuoted(REMOTE_CODEX_COMMAND_PATH) + "'",
+    "-c 'model_reasoning_effort=\"high\"'",
+    "-c 'service_tier=\"fast\"'",
+    "--dangerously-bypass-approvals-and-sandbox",
+    "-C '" + escapeBashSingleQuoted(REMOTE_CODEX_REPO_PATH) + "'",
+  ];
+
+  if (promptText) {
+    codexParts.push("-- '" + escapeBashSingleQuoted(promptText) + "'");
+  }
+
+  return "cd '" + escapeBashSingleQuoted(REMOTE_CODEX_REPO_PATH) + "' && " +
+    codexParts.join(" ");
+}
+
 function buildSessionCommand(
   cwd,
   promptFilePath,
@@ -166,6 +192,43 @@ function buildSessionCommand(
   ].join(" ");
 }
 
+function buildRemoteSessionCommand(
+  promptFilePath,
+  windowTitle = DEFAULT_WINDOW_TITLE,
+  promptText = "",
+) {
+  const escapedLauncherPath = escapePowerShellSingleQuoted(__filename);
+  const escapedNodePath = escapePowerShellSingleQuoted(process.execPath);
+  const escapedLastPromptFilePath = escapePowerShellSingleQuoted(
+    promptFilePath || LAST_PROMPT_FILE_PATH,
+  );
+  const escapedWindowTitle = escapePowerShellSingleQuoted(
+    sanitizeWindowTitle(windowTitle),
+  );
+  const escapedPromptText = escapePowerShellSingleQuoted(promptText);
+  const promptSetupCommand = promptText
+    ? [
+        "$prompt = '" + escapedPromptText + "';",
+        "Set-Clipboard -Value $prompt;",
+      ].join(" ")
+    : "$prompt = Get-Clipboard -Raw;";
+
+  return [
+    "$Host.UI.RawUI.WindowTitle = '" + escapedWindowTitle + "';",
+    promptSetupCommand,
+    "Set-Content -LiteralPath '" + escapedLastPromptFilePath + "' -Value $prompt -Encoding UTF8;",
+    "& '" +
+      escapedNodePath +
+      "' '" +
+      escapedLauncherPath +
+      "' " +
+      REMOTE_SESSION_MODE_FLAG +
+      " '" +
+      escapedLastPromptFilePath +
+      "'",
+  ].join(" ");
+}
+
 function buildLauncherArgs(
   cwd,
   promptFilePath,
@@ -192,13 +255,18 @@ function buildWindowsTerminalArgs(
   promptFilePath,
   windowTitle = DEFAULT_WINDOW_TITLE,
   promptText = "",
+  options = {},
 ) {
-  const launcherArgs = buildLauncherArgs(
-    cwd,
-    promptFilePath,
-    windowTitle,
-    promptText,
-  );
+  const sessionCommand = options.remote
+    ? buildRemoteSessionCommand(promptFilePath, windowTitle, promptText)
+    : buildSessionCommand(cwd, promptFilePath, windowTitle, promptText);
+  const launcherArgs = [
+    "-NoExit",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-EncodedCommand",
+    encodePowerShellCommand(sessionCommand),
+  ];
 
   return [
     "-w",
@@ -219,12 +287,14 @@ function launchCodexSession(
   windowTitle = DEFAULT_WINDOW_TITLE,
   promptText = "",
   spawnFn = spawn,
+  options = {},
 ) {
   const args = buildWindowsTerminalArgs(
     cwd,
     LAST_PROMPT_FILE_PATH,
     windowTitle,
     promptText,
+    options,
   );
   const child = spawnFn("wt.exe", args, {
     cwd,
@@ -265,15 +335,32 @@ function runCodexSession(cwd, promptFilePath, spawnFn = spawn) {
   });
 }
 
+function runRemoteCodexSession(promptFilePath, spawnFn = spawn) {
+  const prompt = promptFilePath && fs.existsSync(promptFilePath)
+    ? fs.readFileSync(promptFilePath, "utf8").trim()
+    : "";
+
+  return spawnFn(
+    "ssh",
+    ["-tt", REMOTE_CODEX_HOST, "bash", "-lc", buildRemoteCodexCommand(prompt)],
+    {
+      stdio: "inherit",
+      windowsHide: false,
+    },
+  );
+}
+
 function launchFromProtocol(protocolUrl, spawnFn = spawn) {
-  const { cwd, prompt, title } = parseProtocolUrl(protocolUrl);
-  return launchCodexSession(cwd, title, prompt, spawnFn);
+  const { cwd, prompt, remote, title } = parseProtocolUrl(protocolUrl);
+  return launchCodexSession(cwd, title, prompt, spawnFn, { remote });
 }
 
 if (require.main === module) {
   try {
     if (process.argv[2] === SESSION_MODE_FLAG) {
       runCodexSession(process.argv[3], process.argv[4]);
+    } else if (process.argv[2] === REMOTE_SESSION_MODE_FLAG) {
+      runRemoteCodexSession(process.argv[3]);
     } else {
       launchFromProtocol(process.argv[2]);
     }
@@ -287,6 +374,10 @@ module.exports = {
   CODEX_APPROVAL_POLICY,
   DEFAULT_WINDOW_TITLE,
   LAST_PROMPT_FILE_PATH,
+  REMOTE_CODEX_COMMAND_PATH,
+  REMOTE_CODEX_HOST,
+  REMOTE_CODEX_REPO_PATH,
+  REMOTE_SESSION_MODE_FLAG,
   SESSION_MODE_FLAG,
   WINDOWS_TERMINAL_WINDOW_TARGET,
   CODEX_MCP_OVERRIDES,
@@ -294,16 +385,20 @@ module.exports = {
   CODEX_SANDBOX_MODE,
   CODEX_SERVICE_TIER,
   buildCodexBaseArgs,
+  buildRemoteCodexCommand,
+  buildRemoteSessionCommand,
   buildSessionCommand,
   findCodexInvocation,
   buildLauncherArgs,
   buildWindowsTerminalArgs,
   encodePowerShellCommand,
+  escapeBashSingleQuoted,
   escapePowerShellSingleQuoted,
   findCodexCommand,
   launchCodexSession,
   launchFromProtocol,
   parseProtocolUrl,
   runCodexSession,
+  runRemoteCodexSession,
   sanitizeWindowTitle,
 };

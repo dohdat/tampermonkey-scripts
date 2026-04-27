@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.44
+// @version      0.46
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -731,7 +731,17 @@ var GitLabAutoReviewers = (function () {
         return title.slice(0, CODEX_LAUNCHER.TITLE_MAX_LENGTH);
     }
 
-    function buildCodexLaunchUrl(branchName, mergeRequestTitle, promptText) {
+    function isRemoteReviewAuthor(author) {
+        return normalizeText(author) === 'ddo';
+    }
+
+    function getPowerShellFlowButtonLabel(author) {
+        return isRemoteReviewAuthor(author)
+            ? 'Open the PowerShell flow (remote)'
+            : 'Open the PowerShell flow';
+    }
+
+    function buildCodexLaunchUrl(branchName, mergeRequestTitle, promptText, author) {
         var searchParams = new URLSearchParams({
             cwd: CODEX_LAUNCHER.PROJECT_PATH,
             title: buildCodexWindowTitle(branchName, mergeRequestTitle)
@@ -741,12 +751,16 @@ var GitLabAutoReviewers = (function () {
             searchParams.set('prompt', promptText);
         }
 
+        if (isRemoteReviewAuthor(author)) {
+            searchParams.set('remote', '1');
+        }
+
         return CODEX_LAUNCHER.URL + '?' + searchParams.toString();
     }
 
-    function openCodexLauncher(branchName, mergeRequestTitle, promptText) {
+    function openCodexLauncher(branchName, mergeRequestTitle, promptText, author) {
         var launcherLink = document.createElement('a');
-        launcherLink.href = buildCodexLaunchUrl(branchName, mergeRequestTitle, promptText);
+        launcherLink.href = buildCodexLaunchUrl(branchName, mergeRequestTitle, promptText, author);
         launcherLink.style.display = 'none';
         launcherLink.dataset.testSkedpal = 'gitlab-codex-launcher-link';
 
@@ -816,7 +830,8 @@ var GitLabAutoReviewers = (function () {
             openCodexLauncher(
                 reviewContext.branchName,
                 reviewContext.mergeRequestTitle,
-                promptText
+                promptText,
+                reviewContext.author
             );
             log('Requested Codex launch via protocol handler');
         } catch (err) {
@@ -872,12 +887,14 @@ var GitLabAutoReviewers = (function () {
         }
 
         if (!actions.querySelector('[data-auto-reviewers-role="launch"]')) {
+            var reviewContext = getReviewContext();
+            var launchLabel = getPowerShellFlowButtonLabel(reviewContext ? reviewContext.author : '');
             var launchBtn = createButton({
-                label: 'Open the PowerShell flow',
+                label: launchLabel,
                 busyLabel: 'Opening...',
                 variant: 'launch',
                 testId: 'gitlab-open-powershell-flow',
-                title: 'Open the PowerShell review flow for this merge request',
+                title: launchLabel,
                 callback: openPowerShellFlow
             });
             launchBtn.dataset.autoReviewersRole = 'launch';
@@ -915,6 +932,7 @@ var GitLabAutoReviewers = (function () {
         buildReviewPrompt: buildReviewPrompt,
         copyReviewPrompt: copyReviewPrompt,
         getReviewContext: getReviewContext,
+        getPowerShellFlowButtonLabel: getPowerShellFlowButtonLabel,
         openPowerShellFlow: openPowerShellFlow,
         sanitizeCodexTitleSegment: sanitizeCodexTitleSegment
     };

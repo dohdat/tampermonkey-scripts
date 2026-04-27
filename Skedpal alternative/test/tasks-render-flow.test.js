@@ -326,6 +326,86 @@ describe("tasks render flow", () => {
     );
   });
 
+  it("shows a hidden task count when a subsection is collapsed", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "section-1", name: "Work" }],
+      subsections: {
+        "section-1": [
+          { id: "sub-parent", name: "Parent", parentId: "" },
+          { id: "sub-child", name: "Child", parentId: "sub-parent" }
+        ]
+      }
+    };
+    state.collapsedSubsections = new Set(["sub-parent"]);
+
+    renderTasks(
+      [
+        {
+          id: "task-1",
+          title: "Parent task",
+          section: "section-1",
+          subsection: "sub-parent",
+          order: 1,
+          timeMapIds: [],
+          priority: 3,
+          durationMin: 30,
+          minBlockMin: 30,
+          completed: false
+        },
+        {
+          id: "task-2",
+          title: "Child task",
+          section: "section-1",
+          subsection: "sub-child",
+          order: 2,
+          timeMapIds: [],
+          priority: 3,
+          durationMin: 30,
+          minBlockMin: 30,
+          completed: false
+        },
+        {
+          id: "task-3",
+          title: "Completed child task",
+          section: "section-1",
+          subsection: "sub-child",
+          order: 3,
+          timeMapIds: [],
+          priority: 3,
+          durationMin: 30,
+          minBlockMin: 30,
+          completed: true
+        }
+      ],
+      []
+    );
+
+    const counts = taskList.querySelectorAll("[data-test-skedpal='subsection-collapsed-task-count']");
+
+    assert.strictEqual(counts.length, 1);
+    assert.strictEqual(counts[0].textContent, "2");
+    assert.strictEqual(counts[0].attributes["aria-label"], "2 tasks");
+  });
+
+  it("omits the hidden task count when a collapsed subsection is empty", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "section-1", name: "Work" }],
+      subsections: {
+        "section-1": [{ id: "sub-empty", name: "Empty", parentId: "" }]
+      }
+    };
+    state.collapsedSubsections = new Set(["sub-empty"]);
+
+    renderTasks([], []);
+
+    assert.strictEqual(
+      taskList.querySelectorAll("[data-test-skedpal='subsection-collapsed-task-count']").length,
+      0
+    );
+  });
+
   it("renders the task zoom zone when a task filter is active", () => {
     state.zoomFilter = {
       type: "task",

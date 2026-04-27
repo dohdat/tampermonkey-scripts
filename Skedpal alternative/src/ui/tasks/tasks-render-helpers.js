@@ -188,6 +188,29 @@ export function buildDurationCalculator(childrenByParent) {
   return computeTotalDuration;
 }
 
+function formatCollapsedSubsectionTaskCount(taskCount) {
+  const count = Math.max(0, Number(taskCount) || 0);
+  return `${count} task${count === 1 ? "" : "s"}`;
+}
+
+export function buildCollapsedSubsectionTaskCount(taskCount) {
+  const count = Math.max(0, Number(taskCount) || 0);
+  const countBadge = document.createElement("span");
+  countBadge.className = "subsection-collapsed-task-count";
+  countBadge.textContent = String(count);
+  countBadge.setAttribute("aria-label", formatCollapsedSubsectionTaskCount(count));
+  countBadge.setAttribute("data-test-skedpal", "subsection-collapsed-task-count");
+  return countBadge;
+}
+
+export function countSubsectionTasks(subsectionId, sectionTasks, buildChildren) {
+  const ownCount = sectionTasks.filter((task) => (task.subsection || "") === subsectionId).length;
+  return buildChildren(subsectionId).reduce(
+    (total, child) => total + countSubsectionTasks(child.id, sectionTasks, buildChildren),
+    ownCount
+  );
+}
+
 export function buildFirstOccurrenceOutOfRangeMap(tasks, settings) {
   const now = new Date();
   const horizonDays =

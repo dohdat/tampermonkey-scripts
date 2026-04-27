@@ -1,16 +1,4 @@
-import {
-  TASK_ZONE_CLASS,
-  caretDownIconSvg,
-  caretRightIconSvg,
-  editIconSvg,
-  favoriteIconSvg,
-  sortIconSvg,
-  sparklesIconSvg,
-  zoomInIconSvg,
-  subtaskIconSvg,
-  removeIconSvg,
-  domRefs
-} from "../constants.js";
+import { TASK_ZONE_CLASS, caretDownIconSvg, caretRightIconSvg, editIconSvg, favoriteIconSvg, sortIconSvg, sparklesIconSvg, zoomInIconSvg, subtaskIconSvg, removeIconSvg, domRefs } from "../constants.js";
 import { renderTaskCards } from "./task-cards-render.js";
 import { sortTasksByOrder, normalizeTimeMap, getSubsectionDescendantIds, renderInBatches } from "../utils.js";
 import { state } from "../state/page-state.js";
@@ -32,6 +20,8 @@ import {
   buildDurationCalculator,
   buildFirstOccurrenceOutOfRangeMap,
   buildFirstOccurrenceUnscheduledMap,
+  buildCollapsedSubsectionTaskCount,
+  countSubsectionTasks,
   buildSubsectionActionButtons,
   buildDragHandleButton,
   buildSectionActionButtons
@@ -245,7 +235,8 @@ function buildUngroupedZone(context, options, renderToken) {
   return ungroupedZone;
 }
 
-function buildSubsectionHeader(sub, section, isNoSection) {
+function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
+  const { subCollapsed = false, taskCount = 0 } = options;
   const subHeader = document.createElement("div");
   subHeader.className =
     "flex items-center justify-between border-b border-slate-800/60 pb-1 text-base font-semibold text-slate-200";
@@ -271,7 +262,6 @@ function buildSubsectionHeader(sub, section, isNoSection) {
   collapseSubBtn.dataset.parentSection = section.id;
   collapseSubBtn.className = "title-icon-btn";
   collapseSubBtn.setAttribute("data-test-skedpal", "subsection-collapse-btn");
-  const subCollapsed = state.collapsedSubsections.has(sub.id);
   collapseSubBtn.setAttribute("data-skedpal-tooltip", "Expand/collapse subsection");
   collapseSubBtn.innerHTML = subCollapsed ? caretRightIconSvg : caretDownIconSvg;
   const {
@@ -298,6 +288,9 @@ function buildSubsectionHeader(sub, section, isNoSection) {
   subTitle.appendChild(dragHandle);
   subTitle.appendChild(collapseSubBtn);
   subTitle.appendChild(subTitleText);
+  if (subCollapsed && taskCount > 0) {
+    subTitle.appendChild(buildCollapsedSubsectionTaskCount(taskCount));
+  }
   subTitleActions.appendChild(favoriteSubBtn);
   subTitleActions.appendChild(addChildSubBtn);
   subTitleActions.appendChild(reviewSubBtn);
@@ -324,14 +317,16 @@ function renderSubsection(sub, section, sectionTasks, context, options) {
   subWrap.dataset.subsectionCard = sub.id;
   subWrap.dataset.sectionId = section.id || "";
   subWrap.setAttribute("data-test-skedpal", "subsection-card");
-  const { subHeader, subCollapsed } = buildSubsectionHeader(sub, section, isNoSection);
+  const children = buildChildren(sub.id);
+  const subCollapsed = state.collapsedSubsections.has(sub.id);
+  const taskCount = subCollapsed ? countSubsectionTasks(sub.id, sectionTasks, buildChildren) : 0;
+  const { subHeader } = buildSubsectionHeader(sub, section, isNoSection, { subCollapsed, taskCount });
   const isCollapsed = Boolean(isAncestorCollapsed || subCollapsed);
   subWrap.appendChild(subHeader);
   const subBody = document.createElement("div");
   subBody.dataset.subsectionBody = sub.id;
   subBody.style.display = subCollapsed ? "none" : "";
   subBody.appendChild(buildChildSubsectionInput(sub, section.id, isNoSection));
-  const children = buildChildren(sub.id);
   const showAddTaskRow = children.length === 0;
   const subsectionTaskZone = buildSubsectionZone(
     sub,

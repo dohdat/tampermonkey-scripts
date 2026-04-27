@@ -1265,6 +1265,10 @@ describe("task card", () => {
     const indicator = findByTestAttr(card, "task-summary-unscheduled");
     assert.ok(summary);
     assert.ok(indicator);
+    assert.strictEqual(
+      indicator.attributes["data-skedpal-tooltip"],
+      "Next repeat has no available time slot"
+    );
   });
 
   it("shows future start indicator in the summary row", () => {

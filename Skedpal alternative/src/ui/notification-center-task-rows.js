@@ -1,4 +1,5 @@
 import {
+  FIRST_UNSCHEDULED_TASK_MESSAGE,
   NOTIFICATION_TYPE_DUE_SOON,
   NOTIFICATION_TYPE_FIRST_UNSCHEDULED,
   NOTIFICATION_TYPE_MISSED,
@@ -215,7 +216,7 @@ function buildFirstOccurrenceIssueLabel() {
   const issueText = document.createElement("span");
   issueText.className = "font-medium text-red-300";
   issueText.setAttribute("data-test-skedpal", "notification-center-task-first-unscheduled");
-  issueText.textContent = "First occurrence is unscheduled";
+  issueText.textContent = FIRST_UNSCHEDULED_TASK_MESSAGE;
   return issueText;
 }
 

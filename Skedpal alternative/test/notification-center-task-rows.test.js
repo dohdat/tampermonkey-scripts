@@ -144,7 +144,15 @@ describe("notification center task rows", () => {
     const icon = findByTestId(wrapper, "notification-center-task-type-icon")[0];
     assert.strictEqual(icon.dataset.notificationType, NOTIFICATION_TYPE_FIRST_UNSCHEDULED);
     assert.strictEqual(icon.attributes["aria-label"], "Unscheduled occurrence");
-    assert.strictEqual(findByTestId(wrapper, "notification-center-task-first-unscheduled").length, 1);
+    const firstUnscheduledLabel = findByTestId(
+      wrapper,
+      "notification-center-task-first-unscheduled"
+    )[0];
+    assert.ok(firstUnscheduledLabel);
+    assert.strictEqual(
+      firstUnscheduledLabel.textContent,
+      "Next repeat has no available time slot"
+    );
     assert.strictEqual(findByTestId(wrapper, "notification-center-task-delay").length, 1);
     const completeButton = findByTestId(wrapper, "task-complete-btn")[0];
     assert.strictEqual(completeButton.dataset.completeTask, "repeat-1");

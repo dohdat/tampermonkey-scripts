@@ -1,4 +1,5 @@
 import {
+  FIRST_UNSCHEDULED_TASK_MESSAGE,
   TASK_REPEAT_NONE,
   calendarIconSvg,
   outOfRangeIconSvg,
@@ -118,7 +119,7 @@ function appendOccurrenceStatusIcon(summaryRow, options) {
   }
   if (options.showUnscheduledIcon) {
     summaryRow.appendChild(buildSummaryIcon({
-      tooltip: "First occurrence is unscheduled",
+      tooltip: FIRST_UNSCHEDULED_TASK_MESSAGE,
       testId: "task-summary-unscheduled",
       iconSvg: unscheduledIconSvg,
       color: themeColors.red400

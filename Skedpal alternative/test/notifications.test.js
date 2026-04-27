@@ -893,6 +893,10 @@ describe("notifications", () => {
       assert.strictEqual(cards.length, 1);
       assert.strictEqual(cards[0].dataset.taskId, "standup-notes");
       assert.strictEqual(firstOccurrenceIssue.length, 1);
+      assert.strictEqual(
+        firstOccurrenceIssue[0].textContent,
+        "Next repeat has no available time slot"
+      );
       assert.strictEqual(summaries.length, 0);
       assert.strictEqual(badge.textContent, "1");
     } finally {

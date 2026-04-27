@@ -38,10 +38,14 @@ test("buildCodexLaunchUrl requests the remote launcher for ddo-authored MRs", ()
 test("getPowerShellFlowButtonLabel marks ddo-authored MRs as remote", () => {
   assert.equal(
     GitLabAutoReviewers.getPowerShellFlowButtonLabel("ddo"),
-    "Open the PowerShell flow (remote)",
+    "Open remote flow",
   );
   assert.equal(
     GitLabAutoReviewers.getPowerShellFlowButtonLabel("author"),
     "Open the PowerShell flow",
+  );
+  assert.equal(
+    GitLabAutoReviewers.getPowerShellFlowButtonTitle("ddo"),
+    "Open the remote PowerShell review flow",
   );
 });

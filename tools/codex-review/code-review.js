@@ -1,12 +1,14 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.46
+// @version      0.49
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
 // @match        https://cd.splunkdev.com/sparta/aie/itsi-ai-assistants/episode-summarization/-/merge_requests/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=gitlab.com
+// @updateURL    file:///D:/tampermonkey-scripts/tools/codex-review/code-review.js
+// @downloadURL  file:///D:/tampermonkey-scripts/tools/codex-review/code-review.js
 // @grant        none
 // @license MIT
 // ==/UserScript==
@@ -737,8 +739,14 @@ var GitLabAutoReviewers = (function () {
 
     function getPowerShellFlowButtonLabel(author) {
         return isRemoteReviewAuthor(author)
-            ? 'Open the PowerShell flow (remote)'
+            ? 'Open remote flow'
             : 'Open the PowerShell flow';
+    }
+
+    function getPowerShellFlowButtonTitle(author) {
+        return isRemoteReviewAuthor(author)
+            ? 'Open the remote PowerShell review flow'
+            : 'Open the PowerShell review flow for this merge request';
     }
 
     function buildCodexLaunchUrl(branchName, mergeRequestTitle, promptText, author) {
@@ -889,12 +897,13 @@ var GitLabAutoReviewers = (function () {
         if (!actions.querySelector('[data-auto-reviewers-role="launch"]')) {
             var reviewContext = getReviewContext();
             var launchLabel = getPowerShellFlowButtonLabel(reviewContext ? reviewContext.author : '');
+            var launchTitle = getPowerShellFlowButtonTitle(reviewContext ? reviewContext.author : '');
             var launchBtn = createButton({
                 label: launchLabel,
                 busyLabel: 'Opening...',
                 variant: 'launch',
                 testId: 'gitlab-open-powershell-flow',
-                title: launchLabel,
+                title: launchTitle,
                 callback: openPowerShellFlow
             });
             launchBtn.dataset.autoReviewersRole = 'launch';
@@ -933,6 +942,7 @@ var GitLabAutoReviewers = (function () {
         copyReviewPrompt: copyReviewPrompt,
         getReviewContext: getReviewContext,
         getPowerShellFlowButtonLabel: getPowerShellFlowButtonLabel,
+        getPowerShellFlowButtonTitle: getPowerShellFlowButtonTitle,
         openPowerShellFlow: openPowerShellFlow,
         sanitizeCodexTitleSegment: sanitizeCodexTitleSegment
     };

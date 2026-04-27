@@ -10,6 +10,7 @@ const {
   CODEX_SERVICE_TIER,
   LAST_PROMPT_FILE_PATH,
   REMOTE_CODEX_HOST,
+  REMOTE_CODEX_MCP_OVERRIDES,
   REMOTE_CODEX_REPO_PATH,
   REMOTE_SESSION_MODE_FLAG,
   SESSION_MODE_FLAG,
@@ -276,6 +277,10 @@ test("buildRemoteCodexCommand mirrors the remote app-itsi opener", () => {
   assert.match(command, new RegExp("cd '" + REMOTE_CODEX_REPO_PATH.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "'", "u"));
   assert.match(command, /' && exec '/u);
   assert.match(command, /exec '\/home\/ddo\/\.nvm\/versions\/node\/v20\.19\.2\/bin\/codex'/u);
+  assert.match(
+    command,
+    new RegExp(REMOTE_CODEX_MCP_OVERRIDES[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u"),
+  );
   assert.match(command, /--dangerously-bypass-approvals-and-sandbox/u);
   assert.doesNotMatch(command, /-- 'prompt/u);
 });

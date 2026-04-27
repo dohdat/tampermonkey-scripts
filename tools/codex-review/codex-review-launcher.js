@@ -17,6 +17,9 @@ const WINDOWS_TERMINAL_WINDOW_TARGET = "0";
 const REMOTE_CODEX_HOST = "10.214.35.206";
 const REMOTE_CODEX_REPO_PATH = "/home/ddo/git/app-itsi";
 const REMOTE_CODEX_COMMAND_PATH = "/home/ddo/.nvm/versions/node/v20.19.2/bin/codex";
+const REMOTE_CODEX_MCP_OVERRIDES = [
+  'mcp_servers.atlassian.enabled=false',
+];
 
 function escapePowerShellSingleQuoted(value) {
   return String(value).replace(/'/g, "''");
@@ -138,6 +141,9 @@ function buildRemoteCodexCommand(promptText = "") {
     "exec '" + escapeBashSingleQuoted(REMOTE_CODEX_COMMAND_PATH) + "'",
     "-c 'model_reasoning_effort=\"high\"'",
     "-c 'service_tier=\"fast\"'",
+    ...REMOTE_CODEX_MCP_OVERRIDES.map(function (override) {
+      return "-c '" + escapeBashSingleQuoted(override) + "'";
+    }),
     "--dangerously-bypass-approvals-and-sandbox",
     "-C '" + escapeBashSingleQuoted(REMOTE_CODEX_REPO_PATH) + "'",
   ];
@@ -376,6 +382,7 @@ module.exports = {
   LAST_PROMPT_FILE_PATH,
   REMOTE_CODEX_COMMAND_PATH,
   REMOTE_CODEX_HOST,
+  REMOTE_CODEX_MCP_OVERRIDES,
   REMOTE_CODEX_REPO_PATH,
   REMOTE_SESSION_MODE_FLAG,
   SESSION_MODE_FLAG,

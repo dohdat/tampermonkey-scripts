@@ -204,7 +204,9 @@ export function buildCollapsedSubsectionTaskCount(taskCount) {
 }
 
 export function countSubsectionTasks(subsectionId, sectionTasks, buildChildren) {
-  const ownCount = sectionTasks.filter((task) => (task.subsection || "") === subsectionId).length;
+  const ownCount = sectionTasks.filter(
+    (task) => (task.subsection || "") === subsectionId && !task.subtaskParentId
+  ).length;
   return buildChildren(subsectionId).reduce(
     (total, child) => total + countSubsectionTasks(child.id, sectionTasks, buildChildren),
     ownCount

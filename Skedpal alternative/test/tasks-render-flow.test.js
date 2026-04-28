@@ -355,7 +355,7 @@ describe("tasks render flow", () => {
         },
         {
           id: "task-2",
-          title: "Child task",
+          title: "Child subsection parent task",
           section: "section-1",
           subsection: "sub-child",
           order: 2,
@@ -367,10 +367,23 @@ describe("tasks render flow", () => {
         },
         {
           id: "task-3",
+          title: "Child subtask",
+          section: "section-1",
+          subsection: "sub-child",
+          subtaskParentId: "task-1",
+          order: 3,
+          timeMapIds: [],
+          priority: 3,
+          durationMin: 30,
+          minBlockMin: 30,
+          completed: false
+        },
+        {
+          id: "task-4",
           title: "Completed child task",
           section: "section-1",
           subsection: "sub-child",
-          order: 3,
+          order: 4,
           timeMapIds: [],
           priority: 3,
           durationMin: 30,

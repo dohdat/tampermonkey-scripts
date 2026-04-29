@@ -3,6 +3,7 @@ import { state } from "../state/page-state.js";
 import { getSubsectionTemplate } from "../sections.js";
 import { uuid } from "../utils.js";
 import { buildSubtasksFromTemplateForParent } from "./task-templates-helpers.js";
+import { collapseTaskAfterTemplateSubtasks } from "./task-template-collapse.js";
 
 function resolveSubsectionTaskTemplate(task) {
   if (!task?.section || !task?.subsection || task?.subtaskParentId) {return null;}
@@ -29,6 +30,7 @@ export async function saveQuickAddTaskWithTemplate(task, tasks = state.tasksCach
   const subtasks = buildQuickAddTemplateSubtasks(task, tasks);
   if (subtasks.length) {
     await Promise.all(subtasks.map((subtask) => saveTask(subtask)));
+    await collapseTaskAfterTemplateSubtasks(task, subtasks);
   }
   return [task, ...subtasks];
 }

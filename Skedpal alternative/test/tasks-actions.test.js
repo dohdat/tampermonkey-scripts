@@ -162,6 +162,7 @@ function installDomStubs() {
 
 installDomStubs();
 const { state } = await import("../src/ui/state/page-state.js");
+const { getSettings } = await import("../src/data/db.js");
 const { domRefs } = await import("../src/ui/constants.js");
 const { repeatStore } = await import("../src/ui/repeat.js");
 const {
@@ -1209,6 +1210,92 @@ describe("tasks actions", () => {
       "load",
       "close-overlay"
     ]);
+  });
+
+  it("collapses newly submitted tasks when selected templates create subtasks", async () => {
+    const calls = [];
+    state.collapsedTasks = new Set();
+    state.taskTemplatesCache = [
+      {
+        id: "tpl-default",
+        title: "Default task",
+        subtasks: [{ id: "tpl-sub-1", title: "Checklist item", durationMin: 15 }]
+      }
+    ];
+
+    const createdTask = await handleTaskSubmit(
+      {
+        preventDefault: () => {}
+      },
+      {
+        getTaskFormValuesFn: () => ({
+          id: "task-template-parent",
+          title: "Task with checklist",
+          durationMin: 30,
+          minBlockMin: 15,
+          priority: 3,
+          deadline: "",
+          startFrom: "",
+          link: "",
+          notes: "",
+          timeMapIds: ["tm-1"],
+          section: "s1",
+          subsection: "sub-1",
+          parentId: "",
+          templateId: "tpl-default",
+          streakEnabled: false
+        }),
+        parseTitleLiteralListFn: () => [],
+        pruneTitleLiteralListFn: () => [],
+        parseTitleDatesFn: () => ({ title: "Task with checklist", reminderDays: [] }),
+        getTaskFormContextFn: () => ({ parentTask: null, existingTask: null, isParentTask: false }),
+        resolveParsedRemindersFn: () => [],
+        validateTaskFormFn: () => "",
+        resolveTaskOrderFn: () => 12,
+        buildTaskPayloadFn: (values, existingTask, parentTask, isParentTask, order) => ({
+          id: values.id,
+          title: values.title,
+          durationMin: values.durationMin,
+          minBlockMin: values.minBlockMin,
+          priority: values.priority,
+          section: values.section,
+          subsection: values.subsection,
+          timeMapIds: values.timeMapIds,
+          subtaskScheduleMode: "parallel",
+          order,
+          existingTask,
+          parentTask,
+          isParentTask
+        }),
+        saveTaskFn: async (task) => {
+          calls.push(["save-parent", task.id]);
+        },
+        applyTaskAiSuggestionsFn: async () => {
+          calls.push("ai");
+        },
+        updateParentTaskDescendantsFn: async () => {
+          calls.push("update-descendants");
+        },
+        resetTaskFormFn: (shouldClose) => {
+          calls.push(["reset", shouldClose]);
+        },
+        maybeAutoSortSubsectionOnAddFn: async (sectionId, subsectionId) => {
+          calls.push(["auto-sort", sectionId, subsectionId]);
+        },
+        loadTasksFn: async () => {
+          calls.push("load");
+          return [];
+        },
+        requestCreateTaskOverlayCloseFn: () => {
+          calls.push("close-overlay");
+        }
+      }
+    );
+
+    const settings = await getSettings();
+    assert.strictEqual(createdTask.id, "task-template-parent");
+    assert.strictEqual(state.collapsedTasks.has("task-template-parent"), true);
+    assert.deepStrictEqual(settings.collapsedTasks, ["task-template-parent"]);
   });
 
   it("duplicates tasks and applies templates through injected persistence", async () => {

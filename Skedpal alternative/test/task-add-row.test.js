@@ -3,7 +3,7 @@ import "fake-indexeddb/auto.js";
 import { describe, it } from "mocha";
 import { beforeEach } from "mocha";
 import { DB_NAME } from "../src/constants.js";
-import { getAllTasks } from "../src/data/db.js";
+import { getAllTasks, getSettings } from "../src/data/db.js";
 import {
   DEFAULT_TASK_DURATION_MIN,
   DEFAULT_TASK_MIN_BLOCK_MIN,
@@ -39,6 +39,8 @@ describe("task add row helpers", () => {
   beforeEach(async () => {
     await clearDb(DB_NAME);
     state.taskTemplatesCache = [];
+    state.collapsedTasks = new Set();
+    state.pendingSettingsSave = null;
   });
 
   it("builds a quick-add payload with defaults and ordering", () => {
@@ -386,9 +388,12 @@ describe("task add row helpers", () => {
     );
 
     const savedTasks = await getAllTasks();
+    const settings = await getSettings();
     assert.strictEqual(created.length, 2);
     assert.ok(savedTasks.find((task) => task.id === "task-parent"));
     assert.ok(savedTasks.find((task) => task.subtaskParentId === "task-parent"));
+    assert.deepStrictEqual(settings.collapsedTasks, ["task-parent"]);
+    assert.strictEqual(state.collapsedTasks.has("task-parent"), true);
     state.settingsCache = previousSettings;
     state.taskTemplatesCache = previousTemplates;
   });

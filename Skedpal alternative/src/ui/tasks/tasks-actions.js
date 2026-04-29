@@ -69,6 +69,7 @@ import {
   buildTasksFromTemplate,
   buildSubtasksFromTemplateForParent
 } from "./task-templates-helpers.js";
+import { collapseTaskAfterTemplateSubtasks } from "./task-template-collapse.js";
 import { maybeShowRescheduleFallbackNotification } from "./reschedule-fallback-notice.js";
 import {
   resetTaskForm,
@@ -402,6 +403,7 @@ async function applySelectedTemplateSubtasks(selectedTemplateId, updatedTask) {
   );
   if (!subtasks.length) {return;}
   await Promise.all(subtasks.map((task) => saveTask(task)));
+  await collapseTaskAfterTemplateSubtasks(updatedTask, subtasks);
 }
 
 async function applyTaskAiSuggestions(updatedTask) {

@@ -388,7 +388,9 @@ describe("notification center task rows", () => {
     assert.strictEqual(rows[0].staleOneOffTask, true);
     assert.strictEqual(rows[0].staleOneOffTaskAgeDays, 19);
     assert.deepStrictEqual(rows[0].notificationTypes, [NOTIFICATION_TYPE_STALE_ONE_OFF]);
-    assert.deepStrictEqual(rows[0].notificationSummaryTexts, ["Review one-off: active 19d"]);
+    assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
+      "Renew license has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
+    ]);
 
     const wrapper = buildNotificationCenterTaskRow(
       rows[0],
@@ -422,7 +424,33 @@ describe("notification center task rows", () => {
       settings: { staleOneOffTaskDays: 7 }
     });
     assert.strictEqual(rows.length, 1);
-    assert.deepStrictEqual(rows[0].notificationSummaryTexts, ["Review one-off: active 10d"]);
+    assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
+      "Renew license has been in backlog for more than 7 days. Please schedule it, complete it, or remove it."
+    ]);
+  });
+
+  it("uses fallback copy for unnamed one-off backlog alerts", () => {
+    const now = new Date(2026, 3, 20, 12, 0, 0);
+    const rows = getNotificationTaskRows([
+      {
+        id: "unnamed-one-off",
+        title: "   ",
+        scheduleStatus: "unscheduled",
+        priority: 2,
+        durationMin: 20,
+        timeMapIds: [],
+        startFrom: new Date(2026, 3, 18, 9, 0, 0).toISOString(),
+        repeat: { type: "none" }
+      }
+    ], {
+      now,
+      settings: { staleOneOffTaskDays: 1 }
+    });
+
+    assert.strictEqual(rows.length, 1);
+    assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
+      "This task has been in backlog for more than 1 day. Please schedule it, complete it, or remove it."
+    ]);
   });
 
   it("includes first-occurrence unscheduled rows before missed counts accrue", () => {

@@ -10,6 +10,8 @@ import {
   STALE_ONE_OFF_TASK_DAYS_DEFAULT,
   STALE_ONE_OFF_TASK_DAYS_MAX,
   STALE_ONE_OFF_TASK_DAYS_MIN,
+  STALE_ONE_OFF_SUMMARY_MARKER,
+  STALE_ONE_OFF_SUMMARY_REGEX,
   TASK_DEADLINE_NOTIFICATION_SOURCE,
   TASK_REPEAT_NONE,
   TASK_STATUS_SCHEDULED,
@@ -148,9 +150,11 @@ function isStaleOneOffTask(task, nowTime, thresholdDays = STALE_ONE_OFF_TASK_DAY
   return getStaleOneOffAgeDays(task, nowTime) >= thresholdDays;
 }
 
-function getStaleOneOffSummaryText(ageDays, thresholdDays = STALE_ONE_OFF_TASK_DAYS_DEFAULT) {
-  const safeAgeDays = Math.max(thresholdDays, Number(ageDays) || 0);
-  return `Review one-off: active ${safeAgeDays}d`;
+function getStaleOneOffSummaryText(task, thresholdDays = STALE_ONE_OFF_TASK_DAYS_DEFAULT) {
+  const title = toText(task?.title, "This task").trim() || "This task";
+  const safeThresholdDays = Math.max(1, Number(thresholdDays) || STALE_ONE_OFF_TASK_DAYS_DEFAULT);
+  const unit = safeThresholdDays === 1 ? "day" : "days";
+  return `${title}${STALE_ONE_OFF_SUMMARY_MARKER}${safeThresholdDays} ${unit}. Please schedule it, complete it, or remove it.`;
 }
 
 function buildReminderNotificationSummaryTexts(summary) {
@@ -222,6 +226,10 @@ function getReminderNotificationTypes(summary) {
   return types;
 }
 
+function isStaleOneOffSummaryText(summary) {
+  return STALE_ONE_OFF_SUMMARY_REGEX.test(summary);
+}
+
 function getNotificationTypesFromSummaryTexts(summaryTexts = []) {
   const types = [];
   summaryTexts.forEach((text) => {
@@ -232,7 +240,7 @@ function getNotificationTypesFromSummaryTexts(summaryTexts = []) {
       types.push(NOTIFICATION_TYPE_REMINDER);
     } else if (summary.startsWith("Due soon:") || summary.includes("due soon notification")) {
       types.push(NOTIFICATION_TYPE_DUE_SOON);
-    } else if (summary.startsWith("Review one-off:")) {
+    } else if (isStaleOneOffSummaryText(summary)) {
       types.push(NOTIFICATION_TYPE_STALE_ONE_OFF);
     } else if (summary === "At risk" || summary === "Last chance") {
       types.push(NOTIFICATION_TYPE_STREAK);
@@ -391,7 +399,7 @@ function appendStaleOneOffSummary(existing, task, nowTime, thresholdDays) {
   if (!existing || !isStaleOneOffTask(task, nowTime, thresholdDays)) {return false;}
   const ageDays = getStaleOneOffAgeDays(task, nowTime);
   appendNotificationType(existing, NOTIFICATION_TYPE_STALE_ONE_OFF);
-  appendNotificationSummary(existing, getStaleOneOffSummaryText(ageDays, thresholdDays));
+  appendNotificationSummary(existing, getStaleOneOffSummaryText(task, thresholdDays));
   existing.staleOneOffTask = true;
   existing.staleOneOffTaskAgeDays = ageDays;
   existing.staleOneOffTaskSnoozeDays = thresholdDays;
@@ -409,7 +417,7 @@ function buildStaleOneOffNotificationRow(task, nowTime, thresholdDays) {
   return {
     ...buildReminderNotificationRow(task, { earliestTime: getStaleOneOffReferenceTime(task) }),
     notificationTypes: [NOTIFICATION_TYPE_STALE_ONE_OFF],
-    notificationSummaryTexts: [getStaleOneOffSummaryText(ageDays, thresholdDays)],
+    notificationSummaryTexts: [getStaleOneOffSummaryText(task, thresholdDays)],
     staleOneOffTask: true,
     staleOneOffTaskAgeDays: ageDays,
     staleOneOffTaskSnoozeDays: thresholdDays,

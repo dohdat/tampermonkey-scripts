@@ -1,5 +1,9 @@
 import { state } from "./state/page-state.js";
-import { MS_PER_DAY, STALE_ONE_OFF_TASK_DAYS_DEFAULT } from "./constants.js";
+import {
+  MS_PER_DAY,
+  STALE_ONE_OFF_SUMMARY_REGEX,
+  STALE_ONE_OFF_TASK_DAYS_DEFAULT
+} from "./constants.js";
 
 const STALE_ONE_OFF_READ_TOKEN = "stale-one-off";
 const STALE_ONE_OFF_SUMMARY_TOKEN = "review-one-off";
@@ -28,7 +32,10 @@ export function getNotificationSelectedReadIds() {
 
 function normalizeTaskRowSummaryText(row, text) {
   const summary = String(text || "");
-  if (row?.staleOneOffTask && summary.startsWith("Review one-off:")) {
+  if (
+    row?.staleOneOffTask &&
+    STALE_ONE_OFF_SUMMARY_REGEX.test(summary)
+  ) {
     return STALE_ONE_OFF_SUMMARY_TOKEN;
   }
   return summary;

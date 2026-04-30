@@ -847,7 +847,10 @@ describe("notifications", () => {
       const summaries = findByTestId(content, "notification-center-task-summary-text-0");
       assert.strictEqual(cards.length, 1);
       assert.strictEqual(cards[0].dataset.taskId, "old-one-off");
-      assert.strictEqual(summaries[0].textContent, "Review one-off: active 19d");
+      assert.strictEqual(
+        summaries[0].textContent,
+        "Renew license has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
+      );
       assert.strictEqual(badge.textContent, "1");
     } finally {
       Date.now = originalDateNow;
@@ -906,7 +909,10 @@ describe("notifications", () => {
       dots = findByTestId(content, "notification-center-task-unread-dot");
       const summaries = findByTestId(content, "notification-center-task-summary-text-0");
       assert.strictEqual(dots.length, 1);
-      assert.strictEqual(summaries[0].textContent.startsWith("Review one-off: active"), true);
+      assert.strictEqual(
+        summaries[0].textContent,
+        "Renew license has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
+      );
       assert.strictEqual(badge.textContent, "1");
     } finally {
       Date.now = originalDateNow;

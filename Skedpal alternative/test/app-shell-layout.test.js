@@ -344,8 +344,8 @@ describe("app shell layout", () => {
     assert.ok(markup.includes("One-off task alerts"));
     assert.ok(markup.includes("Tasks beyond this are counted outside the horizon"));
     assert.ok(markup.includes("Run scheduling algorithm periodically"));
-    assert.ok(markup.includes("How often to automatically reschedule tasks"));
-    assert.ok(markup.includes("Get reminded before one-time tasks are due"));
+    assert.ok(markup.includes("Reschedule tasks automatically"));
+    assert.ok(markup.includes("Alert before one-time tasks are due"));
     assert.ok(markup.includes("Task Status"));
     assert.ok(!markup.includes('data-test-skedpal="auto-reschedule-tooltip"'));
 

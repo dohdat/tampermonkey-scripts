@@ -241,8 +241,8 @@ function buildSchedulingDisabledBadge() {
   const badge = document.createElement("span");
   badge.className = "subsection-scheduling-disabled-badge";
   badge.setAttribute("data-test-skedpal", "subsection-scheduling-disabled-badge");
-  badge.setAttribute("data-skedpal-tooltip", "Tasks under this will not be scheduled");
-  badge.setAttribute("aria-label", "Tasks under this will not be scheduled");
+  badge.setAttribute("data-skedpal-tooltip", "Exclude tasks in this subsection from scheduling");
+  badge.setAttribute("aria-label", "Exclude tasks in this subsection from scheduling");
   badge.innerHTML = scheduleDisabledIconSvg;
   return badge;
 }

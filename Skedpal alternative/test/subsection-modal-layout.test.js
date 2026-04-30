@@ -29,7 +29,7 @@ describe("subsection modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="subsection-task-template-select"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-scheduling-disabled-field"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-scheduling-disabled"'));
-    assert.ok(markup.includes("Tasks under this will not be scheduled"));
+    assert.ok(markup.includes("Exclude tasks in this subsection from scheduling"));
     assert.ok(markup.includes('data-test-skedpal="subsection-timemap-options"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-clear"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-start-from-clear"'));

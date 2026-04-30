@@ -827,6 +827,41 @@ describe("calendar render", () => {
     assert.strictEqual(titleActions[0].children[0], videoLinks[0]);
   });
 
+  it("shows the video icon for meeting links stored in external event descriptions", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const start = new Date(2026, 0, 6, 17, 0, 0);
+    const end = new Date(2026, 0, 6, 18, 0, 0);
+    state.calendarExternalEvents = [
+      {
+        id: "ext-6",
+        calendarId: "cal-6",
+        title: "Planning sync",
+        description: "Notes\n\nVideo link: https://zoom.us/j/123456789",
+        link: "https://calendar.google.com/calendar/event?eid=ext-6",
+        start,
+        end,
+        source: "external"
+      }
+    ];
+
+    const range = getCalendarRange(state.calendarAnchorDate, state.calendarViewMode);
+    const bufferedRange = buildBufferedRange(range);
+    state.calendarExternalRange = bufferedRange;
+    state.calendarExternalRangeKey = buildRangeKey(
+      bufferedRange,
+      state.calendarViewMode,
+      state.settingsCache.googleCalendarIds
+    );
+    await renderCalendar([]);
+
+    const events = findByTestId(domRefs.calendarGrid, "calendar-event");
+    const titleLinks = findByTestId(events[0], "calendar-event-title-link");
+    const videoLinks = findByTestId(events[0], "calendar-event-video-link");
+    assert.strictEqual(titleLinks.length, 0);
+    assert.strictEqual(videoLinks.length, 1);
+    assert.strictEqual(videoLinks[0].href, "https://zoom.us/j/123456789");
+  });
+
   it("does not show the video icon for non-meeting external links", async () => {
     const { domRefs, renderCalendar } = testRefs;
     const start = new Date(2026, 0, 6, 17, 0, 0);

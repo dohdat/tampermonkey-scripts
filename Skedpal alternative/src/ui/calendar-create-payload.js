@@ -1,4 +1,8 @@
 import { buildGuestEmailResult } from "./calendar-create-guests.js";
+import {
+  buildCalendarDescriptionWithVideoLink,
+  buildCalendarVideoLinkResult
+} from "./calendar-video-link.js";
 
 function buildStartDate(dateValue, timeValue, parseTimeInput) {
   if (!dateValue || !timeValue) {return { error: "Pick date/time." };}
@@ -8,6 +12,18 @@ function buildStartDate(dateValue, timeValue, parseTimeInput) {
   if (Number.isNaN(date.getTime())) {return { error: "Invalid date." };}
   date.setMinutes(minutes, 0, 0);
   return { date };
+}
+
+function buildVideoLinkPayload(domRefs) {
+  const videoLinkResult = buildCalendarVideoLinkResult(domRefs.calendarCreateVideoLink?.value || "");
+  if (videoLinkResult.error) {return { error: videoLinkResult.error };}
+  return {
+    videoLink: videoLinkResult.videoLink,
+    description: buildCalendarDescriptionWithVideoLink(
+      domRefs.calendarCreateVideoLink?.dataset?.originalDescription || "",
+      videoLinkResult.videoLink
+    )
+  };
 }
 
 export function buildCalendarCreatePayload({
@@ -29,11 +45,14 @@ export function buildCalendarCreatePayload({
   const end = new Date(startResult.date.getTime() + duration * msPerMinute);
   const guestResult = buildGuestEmailResult(domRefs.calendarCreateGuests?.value || "");
   if (guestResult.error) {return { error: guestResult.error };}
+  const videoLinkPayload = buildVideoLinkPayload(domRefs);
+  if (videoLinkPayload.error) {return videoLinkPayload;}
   return {
     calendarId,
     title,
     start: startResult.date,
     end,
-    guestEmails: guestResult.guestEmails
+    guestEmails: guestResult.guestEmails,
+    ...videoLinkPayload
   };
 }

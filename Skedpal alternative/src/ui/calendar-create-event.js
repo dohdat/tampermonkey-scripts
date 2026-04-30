@@ -15,6 +15,14 @@ import {
   submitAddGuestsPayload
 } from "./calendar-create-guests.js";
 import { buildCalendarCreatePayload } from "./calendar-create-payload.js";
+import {
+  appendCreatedCalendarEvent,
+  updateCalendarExternalEvent
+} from "./calendar-create-state.js";
+import {
+  clearCalendarVideoLinkInput,
+  fillCalendarVideoLinkInput
+} from "./calendar-video-link.js";
 import { setCalendarCreateMode } from "./calendar-create-mode.js";
 import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calendar-external.js";
 import { HOUR_HEIGHT } from "./calendar-render.js";
@@ -329,6 +337,7 @@ export async function openCalendarCreateModal(options) {
   setCalendarSelectDisabled(false);
   setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, false);
   clearCalendarGuestsInput(domRefs.calendarCreateGuests);
+  clearCalendarVideoLinkInput(domRefs.calendarCreateVideoLink);
   applyModalDefaults(options);
   if (calendarCreateTitle) {
     calendarCreateTitle.value = "";
@@ -364,6 +373,10 @@ export async function openCalendarEditModal(event, anchorEl = null) {
   setCalendarSelectDisabled(true);
   setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, true);
   fillCalendarEventGuestsInput(domRefs.calendarCreateGuests, event);
+  fillCalendarVideoLinkInput(domRefs.calendarCreateVideoLink, event);
+  if (domRefs.calendarCreateVideoLink) {
+    domRefs.calendarCreateVideoLink.dataset.originalDescription = event.description || "";
+  }
   applyModalDefaults({
     dayKey: defaults.dayKey,
     startMinutes: defaults.startMinutes
@@ -404,6 +417,7 @@ function closeCalendarCreateModal() {
   setCalendarSelectDisabled(false);
   setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, false);
   clearCalendarGuestsInput(domRefs.calendarCreateGuests);
+  clearCalendarVideoLinkInput(domRefs.calendarCreateVideoLink);
   if (!calendarCreateModal) {return;}
   calendarCreateModal.classList.add("hidden");
   resetCalendarModalPosition(calendarCreateModal, CALENDAR_CREATE_PANEL_SELECTOR);
@@ -447,32 +461,11 @@ function buildCreatePayload() {
 }
 
 function applyCreatedEvent(created) {
-  state.calendarExternalEvents = [
-    ...(state.calendarExternalEvents || []),
-    {
-      ...created,
-      start: new Date(created.start),
-      end: new Date(created.end)
-    }
-  ];
+  state.calendarExternalEvents = appendCreatedCalendarEvent(state.calendarExternalEvents, created);
 }
 
 function applyUpdatedEvent(payload) {
-  const eventId = payload?.eventId || "";
-  const calendarId = payload?.calendarId || "";
-  if (!eventId || !calendarId) {return;}
-  const current = state.calendarExternalEvents || [];
-  state.calendarExternalEvents = current.map((event) => {
-    if (event.id !== eventId || event.calendarId !== calendarId) {
-      return event;
-    }
-    return {
-      ...event,
-      title: payload.title || "",
-      start: payload.start,
-      end: payload.end
-    };
-  });
+  state.calendarExternalEvents = updateCalendarExternalEvent(state.calendarExternalEvents, payload);
 }
 
 async function submitCreatePayload(payload) {

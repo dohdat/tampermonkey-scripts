@@ -462,6 +462,28 @@ describe("calendar event modal details", () => {
     assert.strictEqual(calendarRow.children?.[1]?.textContent, "calendar.google.com/calendar/event");
   });
 
+  it("renders meeting links from external event descriptions", () => {
+    const container = new FakeElement("div");
+    const meetingLink = "https://zoom.us/j/123456";
+    const calendarLink = "https://calendar.google.com/calendar/event?eid=external123";
+
+    renderExternalDetailRows(
+      {
+        id: "event-1",
+        calendarId: "cal-1",
+        title: "Planning sync",
+        description: `Notes\n\nVideo link: ${meetingLink}`,
+        link: calendarLink
+      },
+      container
+    );
+
+    const meetingRow = findRowByLabel(container, "Meeting");
+    const calendarRow = findRowByLabel(container, "Calendar Link");
+    assert.strictEqual(meetingRow.children?.[1]?.href, meetingLink);
+    assert.strictEqual(calendarRow.children?.[1]?.href, calendarLink);
+  });
+
   it("deduplicates external links when the title link matches the calendar link", () => {
     const container = new FakeElement("div");
     const sharedLink = "https://calendar.google.com/calendar/event?eid=shared123";

@@ -2,6 +2,7 @@ import assert from "assert";
 import { describe, it } from "mocha";
 
 import {
+  findVideoMeetingUrl,
   isVideoMeetingUrl,
   parseExternalEventTitle
 } from "../src/ui/calendar-external-title.js";
@@ -28,5 +29,13 @@ describe("calendar external title", () => {
     assert.strictEqual(isVideoMeetingUrl("https://meet.google.com/abc-defg-hij"), true);
     assert.strictEqual(isVideoMeetingUrl("https://calendar.google.com/calendar/event?eid=abc123"), false);
     assert.strictEqual(isVideoMeetingUrl(""), false);
+  });
+
+  it("finds video meeting urls embedded in descriptions", () => {
+    assert.strictEqual(
+      findVideoMeetingUrl("Notes", "Join: https://zoom.us/j/123456"),
+      "https://zoom.us/j/123456"
+    );
+    assert.strictEqual(findVideoMeetingUrl("https://calendar.google.com/event?eid=abc"), "");
   });
 });

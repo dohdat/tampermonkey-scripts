@@ -33,6 +33,7 @@ export const TIME_MAP_LABEL_HOURS = [ZERO, FOUR, EIGHT, TWELVE, SIXTEEN, TWENTY,
 export const TIME_MAP_HANDLE_ICON_SVG = "<svg aria-hidden=\"true\" viewBox=\"0 0 12 12\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\"><path d=\"M4 3.25v5.5\"></path><path d=\"M8 3.25v5.5\"></path></svg>";
 export const DATE_PICKER_SUGGESTED_COUNT = THREE;
 export const CALENDAR_ALL_DAY_LABEL = "All day";
+export const CALENDAR_VIDEO_LINK_DESCRIPTION_PREFIX = "Video link:";
 export const VIDEO_MEETING_HOST_PATTERNS = Object.freeze([/(^|\.)webex\.com$/i, /(^|\.)zoom\.us$/i, /(^|\.)meet\.google\.com$/i, /(^|\.)teams\.microsoft\.com$/i, /(^|\.)teams\.live\.com$/i, /(^|\.)meet\.jit\.si$/i, /(^|\.)jitsi\.org$/i, /(^|\.)whereby\.com$/i, /(^|\.)gotomeeting\.com$/i, /(^|\.)bluejeans\.com$/i, /(^|\.)ringcentral\.com$/i, /(^|\.)8x8\.vc$/i, /(^|\.)chime\.aws$/i]);
 export const SETTINGS_TASK_ORGANIZATION_BATCH_SIZE = 20;
 export const SETTINGS_TASK_ORGANIZATION_CACHE_LIMIT = 500;
@@ -585,6 +586,6 @@ export const domRefs = {
   calendarCreateDurationDecreaseBtn: document.querySelector
     ? document.querySelector("[data-test-skedpal='calendar-create-duration-decrease']")
     : null,
-  calendarCreateHeading: document.getElementById("calendar-create-title-heading"), calendarCreateSubtitle: document.getElementById("calendar-create-subtitle"), calendarCreateSubmit: document.getElementById("calendar-create-submit"), calendarCreateCalendarSelect: document.getElementById("calendar-create-calendar"), calendarCreateGuestsField: document.getElementById("calendar-create-guests-field"), calendarCreateGuests: document.getElementById("calendar-create-guests"), calendarCreateGuestsEntry: document.getElementById("calendar-create-guests-entry"), calendarCreateGuestsMenu: document.getElementById("calendar-create-guests-menu"), calendarCreateGuestsChips: document.getElementById("calendar-create-guests-chip-list"),
+  calendarCreateHeading: document.getElementById("calendar-create-title-heading"), calendarCreateSubtitle: document.getElementById("calendar-create-subtitle"), calendarCreateSubmit: document.getElementById("calendar-create-submit"), calendarCreateCalendarSelect: document.getElementById("calendar-create-calendar"), calendarCreateGuestsField: document.getElementById("calendar-create-guests-field"), calendarCreateGuests: document.getElementById("calendar-create-guests"), calendarCreateGuestsEntry: document.getElementById("calendar-create-guests-entry"), calendarCreateGuestsMenu: document.getElementById("calendar-create-guests-menu"), calendarCreateGuestsChips: document.getElementById("calendar-create-guests-chip-list"), calendarCreateVideoLink: document.getElementById("calendar-create-video-link"),
   calendarCreateCloseButtons: [...document.querySelectorAll("[data-calendar-create-close]")]
 };

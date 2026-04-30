@@ -1,4 +1,8 @@
-import { isVideoMeetingUrl, parseExternalEventTitle } from "./calendar-external-title.js";
+import {
+  findVideoMeetingUrl,
+  isVideoMeetingUrl,
+  parseExternalEventTitle
+} from "./calendar-external-title.js";
 import {
   buildExternalEventIcon,
   buildTaskFutureStartIndicator,
@@ -16,9 +20,11 @@ function getEmbeddedMeetingUrl(url) {
 
 function resolveExternalEventLinks(event, embeddedUrl) {
   const rawExternalLink = typeof event?.link === "string" ? event.link.trim() : "";
+  const descriptionMeetingUrl = findVideoMeetingUrl(event?.description || "");
   const embeddedMeetingUrl = getEmbeddedMeetingUrl(embeddedUrl);
-  const linkedMeetingUrl = embeddedMeetingUrl ? "" : getEmbeddedMeetingUrl(rawExternalLink);
-  const meetingUrl = embeddedMeetingUrl || linkedMeetingUrl;
+  const linkedMeetingUrl =
+    descriptionMeetingUrl || embeddedMeetingUrl ? "" : getEmbeddedMeetingUrl(rawExternalLink);
+  const meetingUrl = descriptionMeetingUrl || embeddedMeetingUrl || linkedMeetingUrl;
   if (meetingUrl) {
     return { calendarUrl: "", meetingUrl };
   }

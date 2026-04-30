@@ -491,14 +491,23 @@ function handleCalendarDeleteMessage(message, sendResponse) {
   return true;
 }
 
+function buildCalendarUpdateOptions(message) {
+  const options = {};
+  if (Object.prototype.hasOwnProperty.call(message || {}, "title")) {
+    options.title = message.title || "";
+  }
+  if (Object.prototype.hasOwnProperty.call(message || {}, "description")) {
+    options.description = message.description || "";
+  }
+  return options;
+}
+
 function handleCalendarUpdateMessage(message, sendResponse) {
   const calendarId = message.calendarId || "";
   const eventId = message.eventId || "";
   const start = message.start || "";
   const end = message.end || "";
-  const updateOptions = Object.prototype.hasOwnProperty.call(message || {}, "title")
-    ? { title: message.title || "" }
-    : {};
+  const updateOptions = buildCalendarUpdateOptions(message);
   updateCalendarEvent(calendarId, eventId, start, end, updateOptions)
     .then(() => sendResponse({ ok: true }))
     .catch((error) => sendResponse({ ok: false, error: error.message }));
@@ -510,7 +519,10 @@ function handleCalendarCreateMessage(message, sendResponse) {
   const title = message.title || "";
   const start = message.start || "";
   const end = message.end || "";
-  createCalendarEvent(calendarId, title, start, end)
+  const options = Object.prototype.hasOwnProperty.call(message || {}, "description")
+    ? { description: message.description || "" }
+    : {};
+  createCalendarEvent(calendarId, title, start, end, options)
     .then((event) => {
       if (!event) {
         sendResponse({ ok: false, error: "Calendar event creation failed." });

@@ -1,6 +1,6 @@
 import { TASK_REPEAT_NONE } from "../constants.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
-import { parseExternalEventTitle } from "./calendar-external-title.js";
+import { findVideoMeetingUrl, parseExternalEventTitle } from "./calendar-external-title.js";
 import { resolveCalendarEventRootParentTask } from "./calendar-event-modal-models.js";
 import { buildRepeatSummary } from "./repeat-summary.js";
 import { state } from "./state/page-state.js";
@@ -205,7 +205,8 @@ function normalizeComparableUrl(value) {
 
 function buildExternalDetailRows(event) {
   const rows = [];
-  const { embeddedUrl: meetingLink } = parseExternalEventTitle(event?.title || "");
+  const { embeddedUrl } = parseExternalEventTitle(event?.title || "");
+  const meetingLink = findVideoMeetingUrl(event?.description || "", embeddedUrl);
   const calendarLink = typeof event?.link === "string" ? event.link.trim() : "";
   const guests = (Array.isArray(event?.attendees) ? event.attendees : [])
     .map((attendee) => attendee?.email || "")

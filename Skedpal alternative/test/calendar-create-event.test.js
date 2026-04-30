@@ -96,6 +96,7 @@ const elementMap = new Map([
   ["calendar-create-time", new FakeElement("input")],
   ["calendar-create-duration", new FakeElement("input")],
   ["calendar-create-calendar", new FakeElement("select")],
+  ["calendar-create-video-link", new FakeElement("input")],
   ["calendar-create-guests-field", new FakeElement("label")],
   ["calendar-create-guests", new FakeElement("input")],
   ["calendar-create-guests-entry", new FakeElement("input")],
@@ -168,6 +169,7 @@ describe("calendar create modal", () => {
     domRefs.calendarCreateTime = elementMap.get("calendar-create-time");
     domRefs.calendarCreateDuration = elementMap.get("calendar-create-duration");
     domRefs.calendarCreateCalendarSelect = elementMap.get("calendar-create-calendar");
+    domRefs.calendarCreateVideoLink = elementMap.get("calendar-create-video-link");
     domRefs.calendarCreateGuestsField = elementMap.get("calendar-create-guests-field");
     domRefs.calendarCreateGuests = elementMap.get("calendar-create-guests");
     domRefs.calendarCreateGuestsEntry = elementMap.get("calendar-create-guests-entry");
@@ -241,7 +243,8 @@ describe("calendar create modal", () => {
       title: "Planning sync",
       start: new Date(2026, 0, 8, 13, 15, 0),
       end: new Date(2026, 0, 8, 14, 0, 0),
-      attendees: [{ email: "actual@example.com" }]
+      attendees: [{ email: "actual@example.com" }],
+      description: "Planning notes\n\nVideo link: https://zoom.us/j/123456"
     });
     assert.strictEqual(opened, true);
     assert.strictEqual(domRefs.calendarCreateHeading.textContent, "Edit event");
@@ -253,6 +256,7 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarCreateTime.value, "13:15");
     assert.strictEqual(domRefs.calendarCreateDuration.value, "45m");
     assert.strictEqual(domRefs.calendarCreateTitle.value, "Planning sync");
+    assert.strictEqual(domRefs.calendarCreateVideoLink.value, "https://zoom.us/j/123456");
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "cal-1");
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.disabled, true);
     assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), false);
@@ -652,8 +656,11 @@ describe("calendar create modal", () => {
     domRefs.calendarCreateDate.value = "2026-01-08";
     domRefs.calendarCreateTime.value = "10:00";
     domRefs.calendarCreateDuration.value = "45";
+    domRefs.calendarCreateVideoLink.value = "https://cisco.webex.com/cisco/j.php?MTID=abc123";
 
+    let createMessage = null;
     global.chrome.runtime.sendMessage = (_message, callback) => {
+      createMessage = _message;
       callback({
         ok: true,
         event: {
@@ -667,6 +674,10 @@ describe("calendar create modal", () => {
     };
 
     await domRefs.calendarCreateForm._listeners.submit(submitEvent);
+    assert.strictEqual(
+      createMessage.description,
+      "Video link: https://cisco.webex.com/cisco/j.php?MTID=abc123"
+    );
     assert.strictEqual(state.calendarExternalEvents.length, 1);
 
     global.chrome.runtime.sendMessage = (_message, callback) => {
@@ -686,6 +697,7 @@ describe("calendar create modal", () => {
         id: "evt-edit-1",
         calendarId: "cal-1",
         title: "Planning sync",
+        description: "Existing notes\n\nVideo link: https://zoom.us/j/old",
         start: new Date(2026, 0, 8, 13, 15, 0),
         end: new Date(2026, 0, 8, 14, 0, 0)
       }
@@ -721,6 +733,7 @@ describe("calendar create modal", () => {
       id: "evt-edit-1",
       calendarId: "cal-1",
       title: "Planning sync",
+      description: "Existing notes\n\nVideo link: https://zoom.us/j/old",
       start: new Date(2026, 0, 8, 13, 15, 0),
       end: new Date(2026, 0, 8, 14, 0, 0)
     });
@@ -731,18 +744,27 @@ describe("calendar create modal", () => {
     domRefs.calendarCreateTime.value = "14:30";
     domRefs.calendarCreateDuration.value = "30";
     domRefs.calendarCreateGuests.value = "guest@example.com";
+    domRefs.calendarCreateVideoLink.value = "https://teams.microsoft.com/l/meetup-join/abc";
     await domRefs.calendarCreateForm._listeners.submit(submitEvent);
 
     assert.ok(updateMessage);
     assert.strictEqual(updateMessage.calendarId, "cal-1");
     assert.strictEqual(updateMessage.eventId, "evt-edit-1");
     assert.strictEqual(updateMessage.title, "Planning sync updated");
+    assert.strictEqual(
+      updateMessage.description,
+      "Existing notes\n\nVideo link: https://teams.microsoft.com/l/meetup-join/abc"
+    );
     assert.strictEqual(addGuestsMessage.type, "calendar-set-guests");
     assert.strictEqual(addGuestsMessage.calendarId, "cal-1");
     assert.strictEqual(addGuestsMessage.eventId, "evt-edit-1");
     assert.deepStrictEqual(addGuestsMessage.emails, ["guest@example.com"]);
     assert.deepStrictEqual(state.settingsCache.lastCalendarGuestEmails, ["guest@example.com"]);
     assert.strictEqual(state.calendarExternalEvents[0].title, "Planning sync updated");
+    assert.strictEqual(
+      state.calendarExternalEvents[0].description,
+      "Existing notes\n\nVideo link: https://teams.microsoft.com/l/meetup-join/abc"
+    );
     assert.strictEqual(state.calendarExternalEvents[0].attendees[0].email, "guest@example.com");
     assert.strictEqual(
       state.calendarExternalEvents[0].start.toISOString(),

@@ -42,6 +42,9 @@ export async function sendExternalUpdateRequest(runtime, payload) {
   if (Object.prototype.hasOwnProperty.call(payload || {}, "title")) {
     message.title = payload.title || "";
   }
+  if (Object.prototype.hasOwnProperty.call(payload || {}, "description")) {
+    message.description = payload.description || "";
+  }
   return new Promise((resolve, reject) => {
     runtime.sendMessage(message, (resp) => {
       if (runtime.lastError) {
@@ -132,7 +135,8 @@ export async function sendExternalCreateRequest(runtime, payload) {
         calendarId: payload.calendarId,
         title: payload.title || "",
         start: payload.start.toISOString(),
-        end: payload.end.toISOString()
+        end: payload.end.toISOString(),
+        description: payload.description || ""
       },
       (resp) => {
         if (runtime.lastError) {

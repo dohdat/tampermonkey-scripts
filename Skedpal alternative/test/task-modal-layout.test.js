@@ -39,6 +39,11 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-modal__panel{width:min(var(--size-900px),100%);max-height:calc(100vh - var(--space-2-5));background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--size-10px);"));
     assert.ok(styles.includes(".btn{border-radius:var(--size-6px);"));
     assert.ok(styles.includes(".modal-close-btn{margin-left:auto;height:var(--space-2-25);width:var(--space-2-25);border-radius:var(--size-8px);"));
+    assert.ok(styles.includes(".modal-close-btn:hover{border-color:transparent!important;background:rgba(var(--color-slate-700-rgb),.78)!important;color:var(--color-slate-100)}"));
+    assert.ok(styles.includes(".btn.muted:hover{border-color:transparent!important;background:rgba(var(--color-slate-700-rgb),.78)!important;color:var(--color-white)}"));
+    assert.ok(styles.includes(".btn.ghost:hover{border-color:transparent!important;background:rgba(var(--color-slate-700-rgb),.78)!important;color:var(--color-white)}"));
+    assert.ok(styles.includes(".task-bulk-edit-panel__top-button--cancel:hover{border-color:transparent!important;background:rgba(var(--color-slate-700-rgb),.78)!important}"));
+    assert.ok(styles.includes("button:hover {\n    border-color: transparent !important;\n    background-color: rgba(var(--color-slate-800-rgb), .72);\n  }"));
     assert.ok(styles.includes(".field-input{width:100%;border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--size-6px);"));
     assert.ok(styles.includes(".field-date-icon{position:absolute;right:var(--space-0-85);top:50%;display:inline-flex;width:var(--size-16px);height:var(--size-16px);"));
     assert.ok(styles.includes(".task-notes-editor-wrap .__editor[data-placeholder]:empty::before{content:attr(data-placeholder);color:var(--color-slate-500);pointer-events:none}"));

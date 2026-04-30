@@ -99,9 +99,81 @@ function isDeferredBySequentialSingleParent(task, taskById, childrenByParent) {
   );
 }
 
+function parseOrderValue(value) {
+  if (value === null || value === undefined) {return Number.NaN;}
+  if (typeof value === "string" && value.trim() === "") {return Number.NaN;}
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : Number.NaN;
+}
+
+function compareTaskOrder(a, b) {
+  const aOrder = parseOrderValue(a?.order);
+  const bOrder = parseOrderValue(b?.order);
+  const safeAOrder = Number.isFinite(aOrder) ? aOrder : Number.MAX_SAFE_INTEGER;
+  const safeBOrder = Number.isFinite(bOrder) ? bOrder : Number.MAX_SAFE_INTEGER;
+  if (safeAOrder !== safeBOrder) {return safeAOrder - safeBOrder;}
+  return getTaskTitle(a).localeCompare(getTaskTitle(b));
+}
+
+function hasScheduledTaskInSubtree(task, context) {
+  if (task?.scheduleStatus === TASK_STATUS_SCHEDULED) {return true;}
+  return (context.childrenByParent.get(task?.id) || []).some((child) =>
+    hasScheduledTaskInSubtree(child, context)
+  );
+}
+
+function isDeferredBySequentialSingleAncestor(task, context) {
+  let current = task;
+  let parentId = current?.subtaskParentId || "";
+  while (parentId) {
+    const parent = context.taskById.get(parentId);
+    if (!parent) {break;}
+    if (parent.subtaskScheduleMode === "sequential-single") {
+      const siblings = [...(context.childrenByParent.get(parent.id) || [])]
+        .sort(compareTaskOrder);
+      const currentId = current.id;
+      const currentIndex = siblings.findIndex((sibling) => sibling.id === currentId);
+      if (currentIndex > 0 && siblings.slice(0, currentIndex).some((sibling) =>
+        hasScheduledTaskInSubtree(sibling, context)
+      )) {
+        return true;
+      }
+    }
+    current = parent;
+    parentId = current.subtaskParentId || "";
+  }
+  return false;
+}
+
 function isWaitingUnscheduledTask(task, context) {
   return hasNoExpectedOccurrences(task) ||
-    isDeferredBySequentialSingleParent(task, context.taskById, context.childrenByParent);
+    isDeferredBySequentialSingleParent(task, context.taskById, context.childrenByParent) ||
+    isDeferredBySequentialSingleAncestor(task, context);
+}
+
+function resolveCollapsedTaskIssueRow(task, context) {
+  let current = task;
+  let parentId = current?.subtaskParentId || "";
+  while (parentId) {
+    const parent = context.taskById.get(parentId);
+    if (!parent) {break;}
+    if (context.collapsedTasks.has(parent.id)) {
+      current = parent;
+    }
+    parentId = parent.subtaskParentId || "";
+  }
+  return current || task;
+}
+
+function foldCollapsedTaskIssueRows(tasks = [], context) {
+  const rowsById = new Map();
+  tasks.forEach((task) => {
+    const row = resolveCollapsedTaskIssueRow(task, context);
+    const rowId = row?.id || task?.id || "";
+    if (!rowId || rowsById.has(rowId)) {return;}
+    rowsById.set(rowId, row);
+  });
+  return [...rowsById.values()];
 }
 
 function buildNeedsSchedulingCardMarkup(unscheduled, hasTasks) {
@@ -172,7 +244,11 @@ export function getScheduleSummaryCounts(tasks = [], options = {}) {
   const parentIds = buildActiveParentIds(activeTasks);
   const taskById = buildTaskById(activeTasks);
   const childrenByParent = buildChildrenByParent(activeTasks);
-  const context = { taskById, childrenByParent };
+  const context = {
+    taskById,
+    childrenByParent,
+    collapsedTasks: options.collapsedTasks instanceof Set ? options.collapsedTasks : new Set()
+  };
   const horizonEnd = resolveHorizonEnd(options.now, options.schedulingHorizonDays);
   const leafTasks = activeTasks.filter((task) => !parentIds.has(task.id));
   const scheduledTasks = leafTasks.filter((task) => task.scheduleStatus === TASK_STATUS_SCHEDULED);
@@ -190,6 +266,7 @@ export function getScheduleSummaryCounts(tasks = [], options = {}) {
     !hasFutureStartOutsideHorizon(task, horizonEnd) &&
     !isWaitingUnscheduledTask(task, context)
   );
+  const unscheduledIssueRows = foldCollapsedTaskIssueRows(unscheduledTasks, context);
   const ignoredTasks = [
     ...leafTasks.filter((task) => task.scheduleStatus === TASK_STATUS_IGNORED),
     ...futureUnscheduledTasks,
@@ -198,10 +275,10 @@ export function getScheduleSummaryCounts(tasks = [], options = {}) {
 
   return {
     scheduled: scheduledTasks.length,
-    unscheduled: unscheduledTasks.length,
+    unscheduled: unscheduledIssueRows.length,
     ignored: ignoredTasks.length,
     scheduledTasks,
-    unscheduledTasks,
+    unscheduledTasks: unscheduledIssueRows,
     ignoredTasks,
     lastRun: getLatestRun(activeTasks)
   };
@@ -220,7 +297,7 @@ export function buildScheduleSummaryMarkup({
         <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="schedule-summary-eyebrow">Latest run</p>
         <p class="text-xs text-slate-300" data-test-skedpal="schedule-summary-last-run">${lastRun ? new Date(lastRun).toLocaleString() : "Never scheduled"}</p>
       </div>
-      <p class="text-[11px] text-slate-500" data-test-skedpal="schedule-summary-note">Counts include active leaf tasks only.</p>
+      <p class="text-[11px] text-slate-500" data-test-skedpal="schedule-summary-note">Counts reflect active task rows.</p>
     </div>
     <div class="mt-3 grid gap-2 md:grid-cols-3" data-test-skedpal="schedule-summary-counts">
       <span class="rounded-xl border border-lime-400/20 bg-lime-400/10 px-3 py-2" data-test-skedpal="schedule-summary-scheduled">

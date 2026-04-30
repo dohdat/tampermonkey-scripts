@@ -11,6 +11,10 @@ function runTasksUpdatedRefresh(loadTasks, updateScheduleSummary) {
     });
 }
 
+function shouldDeferRefresh(options = {}) {
+  return typeof options.shouldDefer === "function" && options.shouldDefer();
+}
+
 export function cancelQueuedTasksUpdatedRefresh() {
   if (tasksUpdatedRefreshTimer && typeof globalThis.clearTimeout === "function") {
     globalThis.clearTimeout(tasksUpdatedRefreshTimer);
@@ -35,6 +39,10 @@ export function queueTasksUpdatedRefresh(loadTasks, updateScheduleSummary, optio
   }
   tasksUpdatedRefreshTimer = globalThis.setTimeout(() => {
     tasksUpdatedRefreshTimer = null;
+    if (shouldDeferRefresh(options)) {
+      queueTasksUpdatedRefresh(loadTasks, updateScheduleSummary, options);
+      return;
+    }
     runTasksUpdatedRefresh(loadTasks, updateScheduleSummary);
   }, debounceMs);
   return true;

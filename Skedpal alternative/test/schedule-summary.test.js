@@ -107,4 +107,147 @@ describe("schedule summary helper", () => {
     assert.ok(!markup.includes('data-schedule-summary-unscheduled-toggle="true"'));
     assert.ok(!markup.includes('data-test-skedpal="schedule-summary-unscheduled-list"'));
   });
+
+  it("counts hidden unscheduled subtasks as the collapsed parent row", () => {
+    const counts = getScheduleSummaryCounts([
+      {
+        id: "interview-parent",
+        title: "Interview Tasks",
+        scheduleStatus: "unscheduled"
+      },
+      {
+        id: "check-date",
+        title: "Check with Sofi to confirm interview date",
+        subtaskParentId: "interview-parent",
+        scheduleStatus: "scheduled"
+      },
+      {
+        id: "prep-parent",
+        title: "Prep for Sofi interview",
+        subtaskParentId: "interview-parent",
+        scheduleStatus: "unscheduled"
+      },
+      {
+        id: "prep-1",
+        title: "Review resume",
+        subtaskParentId: "prep-parent",
+        scheduleStatus: "unscheduled"
+      },
+      {
+        id: "prep-2",
+        title: "Practice answers",
+        subtaskParentId: "prep-parent",
+        scheduleStatus: "unscheduled"
+      },
+      {
+        id: "prep-3",
+        title: "Research Sofi",
+        subtaskParentId: "prep-parent",
+        scheduleStatus: "unscheduled"
+      },
+      {
+        id: "prep-4",
+        title: "Prepare questions",
+        subtaskParentId: "prep-parent",
+        scheduleStatus: "unscheduled"
+      }
+    ], {
+      collapsedTasks: new Set(["prep-parent"]),
+      now: new Date("2026-04-30T12:00:00.000Z")
+    });
+
+    assert.strictEqual(counts.unscheduled, 1);
+    assert.deepStrictEqual(
+      counts.unscheduledTasks.map((task) => task.id),
+      ["prep-parent"]
+    );
+  });
+
+  it("does not count collapsed descendants waiting behind an earlier sequential-single sibling", () => {
+    const counts = getScheduleSummaryCounts([
+      {
+        id: "interview-parent",
+        title: "Interview Tasks",
+        scheduleStatus: "unscheduled",
+        subtaskScheduleMode: "sequential-single"
+      },
+      {
+        id: "check-date",
+        title: "Check with Sofi to confirm interview date",
+        subtaskParentId: "interview-parent",
+        scheduleStatus: "scheduled",
+        scheduledStart: "2026-05-02T14:00:00.000Z",
+        order: 1
+      },
+      {
+        id: "prep-parent",
+        title: "Prep for Sofi interview",
+        subtaskParentId: "interview-parent",
+        scheduleStatus: "unscheduled",
+        order: 2
+      },
+      {
+        id: "prep-1",
+        title: "System Design",
+        subtaskParentId: "prep-parent",
+        scheduleStatus: "unscheduled",
+        order: 1
+      },
+      {
+        id: "prep-2",
+        title: "React coding",
+        subtaskParentId: "prep-parent",
+        scheduleStatus: "unscheduled",
+        order: 2
+      }
+    ], {
+      collapsedTasks: new Set(["prep-parent"]),
+      now: new Date("2026-04-30T12:00:00.000Z")
+    });
+
+    assert.strictEqual(counts.unscheduled, 0);
+    assert.deepStrictEqual(counts.unscheduledTasks, []);
+    assert.ok(counts.ignoredTasks.some((task) => task.id === "prep-1"));
+    assert.ok(counts.ignoredTasks.some((task) => task.id === "prep-2"));
+  });
+
+  it("uses sibling title fallback and scheduled descendants for sequential-single waiting rows", () => {
+    const counts = getScheduleSummaryCounts([
+      {
+        id: "parent",
+        title: "Parent",
+        scheduleStatus: "unscheduled",
+        subtaskScheduleMode: "sequential-single"
+      },
+      {
+        id: "branch-a",
+        title: "Earlier branch",
+        subtaskParentId: "parent",
+        scheduleStatus: "unscheduled"
+      },
+      {
+        id: "branch-a-child",
+        title: "Scheduled leaf",
+        subtaskParentId: "branch-a",
+        scheduleStatus: "scheduled"
+      },
+      {
+        id: "branch-b",
+        title: "Later branch",
+        subtaskParentId: "parent",
+        scheduleStatus: "unscheduled"
+      },
+      {
+        id: "branch-b-child",
+        title: "Waiting leaf",
+        subtaskParentId: "branch-b",
+        scheduleStatus: "unscheduled"
+      }
+    ], {
+      now: new Date("2026-04-30T12:00:00.000Z")
+    });
+
+    assert.strictEqual(counts.unscheduled, 0);
+    assert.ok(counts.ignoredTasks.some((task) => task.id === "branch-b-child"));
+  });
 });

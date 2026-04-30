@@ -531,6 +531,7 @@ export async function updateScheduleSummary(tasks = state.tasksCache, options = 
   const scheduleSummaryEl = options.scheduleSummary || scheduleSummary;
   const counts = getScheduleSummaryCounts(tasks, {
     now: options.now,
+    collapsedTasks: state.collapsedTasks,
     schedulingHorizonDays: options.schedulingHorizonDays ?? state.settingsCache?.schedulingHorizonDays
   });
   if (!scheduleSummaryEl) {return counts;}
@@ -597,7 +598,9 @@ export async function handleReschedule(options = {}) {
 }
 
 function handleTasksUpdated() {
-  queueTasksUpdatedRefresh(loadTasks, updateScheduleSummary);
+  queueTasksUpdatedRefresh(loadTasks, updateScheduleSummary, {
+    shouldDefer: () => Boolean(state.draggingTaskId)
+  });
 }
 
 let tasksUpdatedCleanup = null;

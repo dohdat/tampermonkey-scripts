@@ -819,7 +819,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 [data-test-skedpal="settings-compact-rows"]{min-width:0}
 [data-test-skedpal="settings-compact-rows"]>[data-settings-panel]:not(.hidden)+[data-settings-panel]:not(.hidden){position:relative;padding-top:var(--space-1)}
 [data-test-skedpal="settings-compact-rows"]>[data-settings-panel]:not(.hidden)+[data-settings-panel]:not(.hidden)::before{content:"";position:absolute;top:0;left:var(--space-1);right:var(--space-1);height:var(--size-1px);background:linear-gradient(90deg,rgba(var(--color-slate-700-rgb),0),rgba(var(--color-slate-600-rgb),.92) 18%,rgba(var(--color-lime-400-rgb),.18) 50%,rgba(var(--color-slate-600-rgb),.92) 82%,rgba(var(--color-slate-700-rgb),0));box-shadow:0 10px 24px rgba(var(--color-black-rgb),.18)}
-[data-test-skedpal="settings-compact-card"]:has([data-settings-panel="general"]:not(.hidden)){overflow:visible;border:0;background:transparent;box-shadow:none}
+[data-test-skedpal="settings-compact-card"]:has([data-settings-panel="general"]:not(.hidden)){overflow:visible}
 [data-test-skedpal="settings-compact-card"]:has([data-settings-panel="general"]:not(.hidden)) [data-test-skedpal="settings-compact-rows"]{display:grid;gap:var(--space-0-85)}
 [data-test-skedpal="settings-compact-card"]:has([data-settings-panel="general"]:not(.hidden)) [data-settings-panel="general"]:not(.hidden){padding-top:var(--space-1)}
 [data-test-skedpal="settings-compact-card"]:has([data-settings-panel="general"]:not(.hidden)) [data-settings-panel="general"]::before{display:none}

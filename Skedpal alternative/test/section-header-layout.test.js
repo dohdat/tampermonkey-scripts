@@ -33,7 +33,7 @@ describe("section header layout", () => {
       css.includes('@media (hover: none){[data-test-skedpal="section-drag-handle"],[data-test-skedpal="subsection-drag-handle"]{opacity:.92;pointer-events:auto}}')
     );
     assert.ok(
-      css.includes(".subsection-scheduling-disabled-badge{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;color:var(--color-amber-200);line-height:1}")
+      css.includes(".subsection-scheduling-disabled-badge{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;color:rgba(var(--color-slate-400-rgb),.74);line-height:1}")
     );
     assert.ok(
       renderSource.includes('title.className =\n    "section-title-row title-hover-group flex items-center gap-2 text-base font-semibold text-slate-100";')

@@ -455,6 +455,10 @@ function getSubsectionParentId(item) {
   return item && typeof item === "object" && item.parentId ? item.parentId : "";
 }
 
+function getSubsectionSchedulingDisabled(item) {
+  return Boolean(item && typeof item === "object" && item.schedulingDisabled);
+}
+
 function getSubsectionTemplate(item) {
   if (item && typeof item === "object" && item.template) {
     return { ...item.template };
@@ -469,12 +473,14 @@ function normalizeSubsectionItem(item) {
     favorite: getSubsectionFavorite(item),
     favoriteOrder: getSubsectionFavoriteOrder(item),
     parentId: getSubsectionParentId(item),
+    schedulingDisabled: getSubsectionSchedulingDisabled(item),
     template: getSubsectionTemplate(item)
   };
 }
 
 function addSubsectionEntry(item, targetSectionId, subsections, subsectionIdMaps, subsectionNameMaps) {
-  const { name, id, favorite, favoriteOrder, parentId, template } = normalizeSubsectionItem(item);
+  const { name, id, favorite, favoriteOrder, parentId, schedulingDisabled, template } =
+    normalizeSubsectionItem(item);
   if (subsectionIdMaps[targetSectionId].has(id)) {return;}
   const sub = {
     id,
@@ -482,6 +488,7 @@ function addSubsectionEntry(item, targetSectionId, subsections, subsectionIdMaps
     favorite,
     favoriteOrder: Number.isFinite(favoriteOrder) ? favoriteOrder : null,
     parentId,
+    schedulingDisabled,
     ...(template ? { template } : {})
   };
   subsections[targetSectionId].push(sub);

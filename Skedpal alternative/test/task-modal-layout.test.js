@@ -43,7 +43,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".field-date-icon{position:absolute;right:var(--space-0-85);top:50%;display:inline-flex;width:var(--size-16px);height:var(--size-16px);"));
     assert.ok(styles.includes(".task-notes-editor-wrap .__editor[data-placeholder]:empty::before{content:attr(data-placeholder);color:var(--color-slate-500);pointer-events:none}"));
     assert.ok(styles.includes("button.priority-dropdown__trigger:not(:hover):not(:focus-visible):not([aria-expanded=\"true\"]){border-color:var(--color-slate-700)!important}"));
-    assert.ok(styles.includes(".priority-dropdown__trigger:hover,.priority-dropdown__trigger[aria-expanded=\"true\"]{border-color:var(--color-lime-400)!important}"));
+    assert.ok(styles.includes(".priority-dropdown__trigger:hover,.priority-dropdown__trigger[aria-expanded=\"true\"]{background:rgba(var(--color-lime-400-rgb),.1)}"));
     assert.ok(styles.includes(".priority-dropdown__trigger:focus-visible{outline:none;border-color:var(--color-lime-400)!important;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb), .35),0 var(--size-10px) var(--size-30px) rgba(var(--color-black-rgb), .25)}"));
     assert.ok(styles.includes(".priority-dropdown__option[data-priority=\"2\"] .priority-dropdown__icon{color:var(--color-priority-2);background:rgba(var(--color-priority-2-rgb),.15)}"));
     assert.ok(styles.includes(".priority-dropdown[data-priority=\"1\"] .priority-dropdown__trigger .priority-dropdown__icon{color:var(--color-priority-1);background:rgba(var(--color-priority-1-rgb),.15)}"));

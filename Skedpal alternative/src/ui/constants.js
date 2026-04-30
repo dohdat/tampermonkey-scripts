@@ -483,6 +483,7 @@ export const domRefs = {
   subsectionTaskRepeatSelect: document.getElementById("subsection-task-repeat"),
   subsectionTaskSubtaskScheduleWrap: document.getElementById("subsection-task-subtask-schedule-wrap"),
   subsectionTaskSubtaskScheduleSelect: document.getElementById("subsection-task-subtask-schedule"),
+  subsectionTaskSchedulingDisabledInput: document.getElementById("subsection-task-scheduling-disabled"),
   subsectionTimeMapOptions: document.getElementById("subsection-timemap-options"),
   subsectionModalCloseBtns: [...document.querySelectorAll("[data-subsection-modal-close]")],
   sectionList: document.getElementById("section-list"),

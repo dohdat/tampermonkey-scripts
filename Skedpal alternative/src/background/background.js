@@ -390,6 +390,7 @@ async function runReschedule() {
     busy,
     schedulingHorizonDays: horizonDays,
     now,
+    settings,
     pinnedPlacements: pinnedInfo.placements,
     pinnedTaskIds: pinnedInfo.taskIds,
     pinnedOccurrenceIds: pinnedInfo.occurrenceIds

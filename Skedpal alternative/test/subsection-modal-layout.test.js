@@ -27,6 +27,9 @@ describe("subsection modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="subsection-modal-scheduling-card"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-modal-timemaps-card"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-template-select"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-scheduling-disabled-field"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-scheduling-disabled"'));
+    assert.ok(markup.includes("Tasks under this will not be scheduled"));
     assert.ok(markup.includes('data-test-skedpal="subsection-timemap-options"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-clear"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-start-from-clear"'));
@@ -56,6 +59,9 @@ describe("subsection modal layout", () => {
     assert.ok(styles.includes(".timemap-pills label{opacity:.58;filter:grayscale(1) saturate(.2);"));
     assert.ok(styles.includes(".timemap-pills label:has(input:checked){opacity:1;filter:none;"));
     assert.ok(styles.includes(".subsection-modal__form select.field-input{color-scheme:dark}"));
+    assert.ok(styles.includes(".subsection-modal__checkbox-row{display:flex;align-items:center;"));
+    assert.ok(styles.includes("padding:var(--space-0-2) 0;border:0;background:transparent;font-size:var(--font-size-sm)"));
+    assert.ok(styles.includes(".subsection-modal__checkbox{width:var(--space-0-95);height:var(--space-0-95);accent-color:var(--color-lime-400)}"));
     assert.ok(styles.includes(".subsection-modal__form .priority-dropdown__trigger{min-height:calc(var(--space-2-5) + var(--size-4px));padding-top:var(--space-0-45);padding-bottom:var(--space-0-45);font-size:var(--font-size-sm);line-height:var(--line-height-tight);border-color:rgba(var(--color-slate-700-rgb),.85)!important;background:rgba(var(--color-slate-900-rgb),.92)}"));
     assert.ok(styles.includes(".subsection-modal__form select.field-input option,.subsection-modal__form select.field-input optgroup{background:var(--color-slate-900);color:var(--color-slate-200)}"));
     assert.ok(styles.includes(".priority-dropdown__trigger{width:100%;display:flex;align-items:center;gap:var(--space-0-75);border:var(--size-1px) solid var(--color-slate-700)!important;"));

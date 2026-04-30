@@ -60,6 +60,7 @@ const {
   subsectionTaskReminderDaysInput,
   subsectionTaskRepeatSelect,
   subsectionTaskSubtaskScheduleSelect,
+  subsectionTaskSchedulingDisabledInput,
   subsectionTimeMapOptions
 } = domRefs;
 
@@ -270,6 +271,15 @@ function applySubsectionRepeatTemplate(template) {
 
 function applySubsectionSchedulingTemplate(template) { if (!subsectionTaskSubtaskScheduleSelect) {return;} subsectionTaskSubtaskScheduleSelect.value = normalizeSubtaskScheduleMode(template.subtaskScheduleMode); }
 
+function isSubsectionSchedulingDisabledChecked() {
+  return Boolean(subsectionTaskSchedulingDisabledInput?.checked);
+}
+
+function setSubsectionSchedulingDisabled(value) {
+  if (!subsectionTaskSchedulingDisabledInput) {return;}
+  subsectionTaskSchedulingDisabledInput.checked = Boolean(value);
+}
+
 function notifySubsectionPriorityChange() {
   if (!subsectionTaskPriorityInput) {return;}
   if (typeof Event === "function") {
@@ -390,6 +400,7 @@ export function openSubsectionModal(sectionId, parentId = "", existingSubsection
   subsectionNameInput.value = existing?.name || "";
   const template = resolveSubsectionTemplate(existing || parent);
   applySubsectionTemplateFields(template);
+  setSubsectionSchedulingDisabled(existing?.schedulingDisabled);
   subsectionFormWrap.classList.remove("hidden");
   setupSubsectionMinuteHelperListeners();
   syncSubsectionDateClearButtons();
@@ -444,7 +455,7 @@ export async function handleRemoveSection(id) {
   await runLoadTasks();
 }
 
-export async function handleAddSubsection(sectionId, value, parentSubsectionId = "") {
+export async function handleAddSubsection(sectionId, value, parentSubsectionId = "", options = {}) {
   const name = value.trim();
   if (!sectionId || !name) {return null;}
   if (hasInvalidSubsectionDates()) {return null;}
@@ -462,6 +473,7 @@ export async function handleAddSubsection(sectionId, value, parentSubsectionId =
     name,
     favorite: false,
     parentId,
+    schedulingDisabled: Boolean(options.schedulingDisabled),
     template: buildSubsectionTemplateFromInputs()
   };
   subsections[sectionId] = [...list, entry];
@@ -596,7 +608,9 @@ export async function handleSubsectionFormSubmit() {
   if (editingSubsectionId) {
     await saveEditedSubsection(sectionId, editingSubsectionId, name, parentId);
   } else {
-    await handleAddSubsection(sectionId, name, parentId);
+    await handleAddSubsection(sectionId, name, parentId, {
+      schedulingDisabled: isSubsectionSchedulingDisabledChecked()
+    });
   }
   closeSubsectionModal();
 }
@@ -610,6 +624,7 @@ async function saveEditedSubsection(sectionId, subsectionId, name, parentId) {
     ...list[idx],
     name,
     parentId,
+    schedulingDisabled: isSubsectionSchedulingDisabledChecked(),
     template: buildSubsectionTemplateFromInputs()
   };
   list[idx] = updated;

@@ -172,6 +172,7 @@ const elementIds = [
   "subsection-task-reminder-days",
   "subsection-task-repeat",
   "subsection-task-subtask-schedule",
+  "subsection-task-scheduling-disabled",
   "subsection-timemap-options",
   "task-id",
   "task-parent-id",
@@ -197,6 +198,7 @@ const elementMap = new Map(elementIds.map((id) => [id, new FakeElement("div")]))
 elementMap.set("task-section", new FakeElement("select"));
 elementMap.set("task-subsection", new FakeElement("select"));
 elementMap.set("subsection-task-template", new FakeElement("select"));
+elementMap.set("subsection-task-scheduling-disabled", new FakeElement("input"));
 elementMap.set("task-priority", new FakeElement("select"));
 elementMap.set("task-subtask-schedule", new FakeElement("select"));
 elementMap.set("task-template-select", new FakeElement("select"));
@@ -309,6 +311,7 @@ function wireDomRefs() {
   domRefs.subsectionTaskReminderDaysInput = elementMap.get("subsection-task-reminder-days");
   domRefs.subsectionTaskRepeatSelect = elementMap.get("subsection-task-repeat");
   domRefs.subsectionTaskSubtaskScheduleSelect = elementMap.get("subsection-task-subtask-schedule");
+  domRefs.subsectionTaskSchedulingDisabledInput = elementMap.get("subsection-task-scheduling-disabled");
   domRefs.subsectionTimeMapOptions = elementMap.get("subsection-timemap-options");
   domRefs.taskTitleInput = elementMap.get("task-title");
   domRefs.taskLinkInput = elementMap.get("task-link");
@@ -861,7 +864,7 @@ describe("sections ui", () => {
   it("opens and closes subsection modal state", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.settingsCache.subsections = {
-      s1: [{ id: "sub1", name: "Deep", template: { title: "T1" } }]
+      s1: [{ id: "sub1", name: "Deep", schedulingDisabled: true, template: { title: "T1" } }]
     };
     const previousRaf = global.requestAnimationFrame;
     global.requestAnimationFrame = (cb) => cb();
@@ -871,6 +874,7 @@ describe("sections ui", () => {
     assert.strictEqual(sectionsModule.getEditingSectionId(), "s1");
     assert.strictEqual(domRefs.subsectionNameInput._focused, true);
     assert.strictEqual(domRefs.subsectionNameInput._selected, true);
+    assert.strictEqual(domRefs.subsectionTaskSchedulingDisabledInput.checked, true);
 
     repeatStore.subsectionRepeatSelection = { type: "custom" };
     sectionsModule.closeSubsectionModal();
@@ -1105,10 +1109,12 @@ describe("sections ui", () => {
     domRefs.subsectionNameInput.value = "Deep Work";
     domRefs.subsectionTaskTemplateSelect.value = "tpl-1";
     domRefs.subsectionTaskReminderDaysInput.value = "4";
+    domRefs.subsectionTaskSchedulingDisabledInput.checked = true;
 
     await sectionsModule.handleSubsectionFormSubmit();
 
     assert.strictEqual(state.settingsCache.subsections.s1[0].name, "Deep Work");
+    assert.strictEqual(state.settingsCache.subsections.s1[0].schedulingDisabled, true);
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.taskTemplateId, "tpl-1");
     assert.deepStrictEqual(state.settingsCache.subsections.s1[0].template.reminderDays, [4]);
   });

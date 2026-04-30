@@ -34,6 +34,10 @@ import { buildPinnedSchedulingState } from "./scheduler/pinned-utils.js";
 import { filterPinnedInputs } from "./scheduler/pinned-filter-utils.js";
 import { runSchedulingLoop } from "./scheduler/schedule-loop.js";
 import {
+  buildSchedulingDisabledTaskIdSet,
+  filterPinnedSchedulingByDisabledTasks
+} from "./scheduler/subsection-scheduling-utils.js";
+import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
   TIME_MAP_RULE_MODE_FALLBACK,
   INDEX_NOT_FOUND,
@@ -218,6 +222,7 @@ function isOverdueCandidate(isRepeating, occurrenceStart, occurrenceDate, now) {
 function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
   const pinnedTaskIds = options.pinnedTaskIds || new Set();
   const previousSequentialTaskById = options.previousSequentialTaskById || new Map();
+  const schedulingDisabledTaskIds = options.schedulingDisabledTaskIds || new Set();
   const ignored = new Set();
   const immediatelyUnscheduled = new Set();
   const parentIds = new Set(
@@ -229,10 +234,9 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
   tasks
     .filter((task) => !isTaskInactive(task))
     .forEach((task) => {
+      if (parentIds.has(task.id)) {return;}
+      if (schedulingDisabledTaskIds.has(task.id)) {ignored.add(task.id); return;}
       if (pinnedTaskIds.has(task.id)) {return;}
-      if (parentIds.has(task.id)) {
-        return;
-      }
       const normalized = normalizeTask(task, now, horizonEnd);
       const occurrenceEntries = getOccurrenceEntries(task, now, horizonEnd, tasks);
       const completedOccurrences = buildCompletedOccurrenceStore(task.completedOccurrences);
@@ -508,16 +512,23 @@ export function scheduleTasks({
   busy,
   schedulingHorizonDays,
   now = new Date(),
+  settings = {},
   pinnedPlacements = [],
   pinnedTaskIds = [],
   pinnedOccurrenceIds = []
 }) {
   const horizonEnd = endOfDay(addDays(now, schedulingHorizonDays));
+  const schedulingDisabledTaskIds = buildSchedulingDisabledTaskIdSet(tasks, settings);
   const {
     filteredPlacements,
     filteredOccurrenceIds,
     filteredTaskIds
-  } = filterPinnedInputs(tasks, pinnedPlacements, pinnedOccurrenceIds, pinnedTaskIds);
+  } = filterPinnedInputs(
+    tasks,
+    filterPinnedSchedulingByDisabledTasks(pinnedPlacements, schedulingDisabledTaskIds),
+    filterPinnedSchedulingByDisabledTasks(pinnedOccurrenceIds, schedulingDisabledTaskIds),
+    filterPinnedSchedulingByDisabledTasks(pinnedTaskIds, schedulingDisabledTaskIds)
+  );
   const windows = [
     ...buildWindows(timeMaps, now, horizonEnd),
     ...buildTaskTimeMapOverrideWindows(tasks, now, horizonEnd)
@@ -545,6 +556,7 @@ export function scheduleTasks({
     horizonEnd,
     {
       pinnedTaskIds: pinnedState.pinnedTaskIdSet,
+      schedulingDisabledTaskIds,
       previousSequentialTaskById
     }
   );

@@ -3057,6 +3057,81 @@ describe("scheduler", () => {
     assert.strictEqual(result.scheduled[0].taskId, "child-1");
   });
 
+  it("ignores tasks in scheduling-disabled subsections and descendants", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const timeMaps = [
+      { id: "tm-1", rules: [{ day: now.getDay(), startTime: "09:00", endTime: "12:00" }] }
+    ];
+    const tasks = [
+      {
+        id: "blocked-parent-subsection",
+        title: "Blocked parent subsection",
+        section: "s1",
+        subsection: "blocked",
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59)
+      },
+      {
+        id: "blocked-child-subsection",
+        title: "Blocked child subsection",
+        section: "s1",
+        subsection: "child",
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59)
+      },
+      {
+        id: "open-task",
+        title: "Open task",
+        section: "s1",
+        subsection: "open",
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59)
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now,
+      settings: {
+        sections: [{ id: "s1", name: "Work" }],
+        subsections: {
+          s1: [
+            { id: "blocked", name: "Blocked", schedulingDisabled: true },
+            { id: "child", name: "Child", parentId: "blocked" },
+            { id: "open", name: "Open" }
+          ]
+        }
+      },
+      pinnedPlacements: [
+        {
+          taskId: "blocked-parent-subsection",
+          occurrenceId: "blocked-parent-subsection-2026-01-05",
+          timeMapId: "tm-1",
+          start: shiftDate(now, 0, 9, 0),
+          end: shiftDate(now, 0, 9, 30)
+        }
+      ],
+      pinnedTaskIds: ["blocked-parent-subsection"]
+    });
+
+    assert.deepStrictEqual(
+      result.ignored.sort(),
+      ["blocked-child-subsection", "blocked-parent-subsection"].sort()
+    );
+    assert.strictEqual(result.unscheduled.length, 0);
+    assert.strictEqual(result.scheduled.length, 1);
+    assert.strictEqual(result.scheduled[0].taskId, "open-task");
+  });
+
   it("schedules parents once all subtasks are completed", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [

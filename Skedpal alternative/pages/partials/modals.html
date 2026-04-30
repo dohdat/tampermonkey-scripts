@@ -199,6 +199,7 @@
                   id="task-notes-editor"
                   class="task-notes-editor-shell min-h-[72px]"
                   aria-label="Task notes editor"
+                  data-placeholder="Add notes..."
                   data-test-skedpal="task-notes-editor"
                 ></div>
                 <textarea
@@ -667,6 +668,22 @@
                   data-date-picker="true"
                   data-test-skedpal="task-start-from-input"
                 />
+                <span
+                  class="field-date-icon"
+                  aria-hidden="true"
+                  data-test-skedpal="task-start-from-date-icon"
+                >
+                  <svg
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    data-test-skedpal="field-date-icon-svg"
+                  >
+                    <rect x="3" y="4" width="14" height="13" rx="2"></rect>
+                    <path d="M6.5 2.5v3M13.5 2.5v3M3 8h14"></path>
+                  </svg>
+                </span>
                 <button
                   type="button"
                   class="modal-close-btn field-clear-btn hidden"
@@ -702,6 +719,22 @@
                   data-date-picker="true"
                   data-test-skedpal="task-deadline-input"
                 />
+                <span
+                  class="field-date-icon"
+                  aria-hidden="true"
+                  data-test-skedpal="task-deadline-date-icon"
+                >
+                  <svg
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    data-test-skedpal="field-date-icon-svg"
+                  >
+                    <rect x="3" y="4" width="14" height="13" rx="2"></rect>
+                    <path d="M6.5 2.5v3M13.5 2.5v3M3 8h14"></path>
+                  </svg>
+                </span>
                 <button
                   type="button"
                   class="modal-close-btn field-clear-btn hidden"
@@ -761,7 +794,7 @@
               >
                 <span class="field-label">Track</span>
                 <span
-                  class="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs text-slate-200"
+                  class="flex items-center gap-2 rounded-md bg-slate-900/70 px-3 py-2 text-xs text-slate-200"
                   data-test-skedpal="task-streak-enabled-row"
                 >
                   <input

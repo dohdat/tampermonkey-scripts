@@ -1,5 +1,6 @@
 import { copyIconSvg, noteIconSvg } from "../constants.js";
 import { buildIconButton } from "../icon-button.js";
+import { formatDateTime as formatTaskDateTime } from "../utils.js";
 import {
   extractTaskNotesPlainText,
   hasTaskNotesContent,
@@ -8,6 +9,21 @@ import {
 import { updateTaskDetailField } from "./task-detail-updates.js";
 
 const TASK_NOTES_COPY_FEEDBACK_MS = 1200;
+
+function getTaskCreatedHelperText(task) {
+  if (!task.createdAt) {return "Created time not recorded";}
+  const createdDate = new Date(task.createdAt);
+  if (Number.isNaN(createdDate.getTime())) {return "Created time not recorded";}
+  return `Created ${formatTaskDateTime(task.createdAt)}`;
+}
+
+export function buildTaskCreatedHelper(task) {
+  const helper = document.createElement("p");
+  helper.className = "task-details__created-helper";
+  helper.setAttribute("data-test-skedpal", "task-created-helper");
+  helper.textContent = getTaskCreatedHelperText(task);
+  return helper;
+}
 
 export function buildReminderDetailItem({ task, buildDetailItemElement, formatDateTime, reminderIconSvg }) {
   const reminders = Array.isArray(task.reminders) ? task.reminders : [];

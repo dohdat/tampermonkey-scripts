@@ -695,6 +695,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 @media (hover: none){[data-test-skedpal="section-drag-handle"],[data-test-skedpal="subsection-drag-handle"]{opacity:.92;pointer-events:auto}}
 .task-details{margin-top:var(--space-0-35);display:flex;flex-direction:column;gap:var(--space-0-35);padding:var(--space-0-45);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.6);border-radius:var(--size-10px);background:rgba(var(--color-slate-900-rgb),.55);box-shadow:var(--shadow-float)}
 .task-details__grid{display:flex;flex-wrap:wrap;gap:var(--space-0-25)}
+.task-details__created-helper{margin:0;padding:0 var(--space-0-25);font-size:var(--font-size-tw-10px);line-height:var(--line-height-tight);color:var(--color-slate-400);font-weight:var(--font-weight-medium)}
 .task-details__schedule{display:block}
 .task-details__item{display:inline-flex;align-items:center;gap:var(--space-0-25);padding:var(--space-0-25) var(--space-0-45);border-radius:var(--size-8px);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.55);background:rgba(var(--color-slate-800-rgb),.6)}
 .task-details__item--schedule{background:rgba(var(--color-slate-800-rgb),.7);border-color:rgba(var(--color-lime-400-rgb),.25)}

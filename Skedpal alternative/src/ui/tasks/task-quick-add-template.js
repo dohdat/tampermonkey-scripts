@@ -21,7 +21,9 @@ export function buildQuickAddTemplateSubtasks(task, tasks = state.tasksCache) {
   const template = resolveSubsectionTaskTemplate(task);
   if (!template || !task) {return [];}
   const taskSnapshot = Array.isArray(tasks) ? tasks : [];
-  return buildSubtasksFromTemplateForParent(template, task, [...taskSnapshot, task], uuid);
+  return buildSubtasksFromTemplateForParent(template, task, [...taskSnapshot, task], uuid, {
+    now: task.createdAt || new Date()
+  });
 }
 
 export async function saveQuickAddTaskWithTemplate(task, tasks = state.tasksCache) {

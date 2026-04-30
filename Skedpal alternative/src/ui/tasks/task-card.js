@@ -28,7 +28,7 @@ import { formatDurationShort } from "../duration-utils.js";
 import { getRepeatSummary } from "../repeat.js";
 import { themeColors } from "../theme.js";
 import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
-import { buildTaskNotesDetails } from "./task-card-details.js";
+import { buildTaskCreatedHelper, buildTaskNotesDetails } from "./task-card-details.js";
 import { hasTaskNotesContent } from "./task-notes.js";
 import { getOverdueReminders } from "./task-reminders.js";
 import { applyTaskBackgroundStyle } from "./task-card-styles.js";
@@ -383,15 +383,6 @@ function buildTaskDurationPill(displayDurationMin, isSubtask) {
   return durationPill;
 }
 
-
-
-
-
-
-
-
-
-
 function buildTaskHeader(task, options) {
   const header = document.createElement("div");
   header.className = "task-title-row title-hover-group";
@@ -422,7 +413,6 @@ function buildTaskHeader(task, options) {
   header.appendChild(actionsWrap);
   return header;
 }
-
 
 function buildTaskScheduleDetails(task) {
   const scheduledStart = task.scheduledStart ? formatDateTime(task.scheduledStart) : "";
@@ -541,6 +531,7 @@ function maybeAppendTaskDetails(
       detailsWrap.appendChild(statusRow);
     }
   }
+  detailsWrap.appendChild(buildTaskCreatedHelper(task));
   taskCardSurface.appendChild(detailsWrap);
   if (typeof cleanup === "function" && !disableInteractions) {
     const existingCleanup = state.taskDetailCleanup.get(task.id);

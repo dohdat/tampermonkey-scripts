@@ -78,7 +78,8 @@ export function buildTaskActionPayload(options = {}) {
     repeatSelection,
     subtaskScheduleMode,
     parseLocalDateInput,
-    resolveRepeatAnchor
+    resolveRepeatAnchor,
+    now = new Date()
   } = options;
   const repeat = repeatSelection || existingTask?.repeat || null;
   const streakEnabled = Boolean(values.streakEnabled && repeat?.type !== TASK_REPEAT_NONE);
@@ -102,6 +103,7 @@ export function buildTaskActionPayload(options = {}) {
     subtaskParentId: resolveTaskParentId(values, parentTask),
     link: values.link || "",
     notes: values.notes || "",
+    createdAt: existingTask?.createdAt || now.toISOString(),
     timeMapIds: values.timeMapIds,
     availabilityRules: normalizeAvailabilityRules(
       values.availabilityRules?.length ? values.availabilityRules : existingTask?.availabilityRules

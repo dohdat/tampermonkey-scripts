@@ -446,6 +446,7 @@ describe("task action state", () => {
       },
       existingTask: {
         id: "task-1",
+        createdAt: "2026-04-01T08:00:00.000Z",
         completed: true,
         completedAt: "2026-04-01T00:00:00.000Z",
         completedOccurrences: ["2026-04-01"],
@@ -473,6 +474,7 @@ describe("task action state", () => {
     assert.strictEqual(payload.scheduledEnd, null);
     assert.strictEqual(payload.completed, true);
     assert.strictEqual(payload.completedAt, "2026-04-01T00:00:00.000Z");
+    assert.strictEqual(payload.createdAt, "2026-04-01T08:00:00.000Z");
 
     const inheritedPayload = buildTaskActionPayload({
       values: {
@@ -532,10 +534,12 @@ describe("task action state", () => {
       repeatSelection: null,
       subtaskScheduleMode: "parallel",
       parseLocalDateInput: () => null,
-      resolveRepeatAnchor: () => "anchor-3"
+      resolveRepeatAnchor: () => "anchor-3",
+      now: new Date("2026-04-20T12:00:00.000Z")
     });
     assert.strictEqual(noRepeatPayload.repeat, null);
     assert.strictEqual(noRepeatPayload.streakEnabled, true);
+    assert.strictEqual(noRepeatPayload.createdAt, "2026-04-20T12:00:00.000Z");
 
     const inheritedParentPayload = buildTaskActionPayload({
       values: {

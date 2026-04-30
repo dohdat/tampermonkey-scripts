@@ -45,6 +45,8 @@ describe("task ai helpers", () => {
     assert.strictEqual(taskCollect.durationMin, 45);
     assert.strictEqual(taskCollect.section, "section-1");
     assert.strictEqual(taskCollect.subsection, "sub-1");
+    assert.ok(taskCollect.createdAt);
+    assert.strictEqual(subA1.createdAt, taskCollect.createdAt);
     assert.deepStrictEqual(taskCollect.timeMapIds, ["tm-1"]);
     assert.ok(taskSubmit.order > taskCollect.order);
     assert.ok(subA1.order > taskCollect.order);

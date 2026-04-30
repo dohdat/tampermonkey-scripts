@@ -75,6 +75,7 @@ const {
   taskModalEyebrow,
   taskModalTitle,
   taskModalSubtitle,
+  taskCreatedHelper,
   taskModalSubmit,
   taskTemplateSelect,
   taskStreakEnabledInput,
@@ -212,6 +213,27 @@ function setTaskFormCopy(copy) {
   if (taskModalTitle) {taskModalTitle.textContent = copy.title;}
   if (taskModalSubtitle) {taskModalSubtitle.textContent = copy.subtitle;}
   if (taskModalSubmit) {taskModalSubmit.textContent = copy.submit;}
+}
+
+function formatTaskCreatedHelperText(createdAt) {
+  const time = Date.parse(createdAt || "");
+  if (!Number.isFinite(time)) {return "";}
+  const label = new Date(time).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  });
+  return `Created ${label}`;
+}
+
+function setTaskCreatedHelper(createdAt = "", options = {}) {
+  if (!taskCreatedHelper) {return;}
+  const text = formatTaskCreatedHelperText(createdAt) ||
+    (options.showMissing ? "Created time not recorded" : "");
+  taskCreatedHelper.textContent = text;
+  taskCreatedHelper.classList.toggle("hidden", !text);
 }
 
 function resetTaskTemplateSelect() {
@@ -358,6 +380,7 @@ function setTaskFormBasics({
   title = "",
   link = "",
   notes = "",
+  createdAt = "",
   durationMin = DEFAULT_TASK_DURATION_MIN,
   minBlockMin = DEFAULT_TASK_MIN_BLOCK_MIN,
   priority = DEFAULT_TASK_PRIORITY,
@@ -372,6 +395,7 @@ function setTaskFormBasics({
   document.getElementById("task-id").value = id;
   taskParentIdInput.value = parentId;
   setTaskTitleValue(title);
+  setTaskCreatedHelper(createdAt);
   taskLinkInput.value = link;
   setTaskNotesEditorValue(notes);
   syncTaskLinkClear();
@@ -500,6 +524,7 @@ function populateTaskEditBasics(task) {
     title: task.title,
     link: task.link || "",
     notes: task.notes || "",
+    createdAt: task.createdAt,
     durationMin: task.durationMin,
     minBlockMin: task.minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN,
     priority: task.priority,
@@ -510,6 +535,7 @@ function populateTaskEditBasics(task) {
     repeat: task.repeat,
     streakEnabled: task.streakEnabled
   });
+  setTaskCreatedHelper(task.createdAt, { showMissing: true });
   populateTaskDeadlineNotification(task.reminders || []);
 }
 

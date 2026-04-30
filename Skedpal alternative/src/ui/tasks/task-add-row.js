@@ -1,20 +1,4 @@
-import {
-  ADD_TASK_BUTTON_TEST_ID,
-  ADD_TASK_GRAMMAR_BUTTON_TEST_ID,
-  ADD_TASK_GRAMMAR_DEFAULT_LABEL,
-  ADD_TASK_GRAMMAR_WRAP_TEST_ID,
-  ADD_TASK_INPUT_TEST_ID,
-  ADD_TASK_ROW_TEST_ID,
-  DEFAULT_TASK_DURATION_MIN,
-  DEFAULT_TASK_MIN_BLOCK_MIN,
-  DEFAULT_TASK_PRIORITY,
-  DEFAULT_TASK_REPEAT,
-  SUBTASK_SCHEDULE_PARALLEL,
-  TASK_STATUS_UNSCHEDULED,
-  TASK_TITLE_MAX_LENGTH,
-  plusIconSvg,
-  sparklesIconSvg
-} from "../constants.js";
+import { ADD_TASK_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_DEFAULT_LABEL, ADD_TASK_GRAMMAR_WRAP_TEST_ID, ADD_TASK_INPUT_TEST_ID, ADD_TASK_ROW_TEST_ID, DEFAULT_TASK_DURATION_MIN, DEFAULT_TASK_MIN_BLOCK_MIN, DEFAULT_TASK_PRIORITY, DEFAULT_TASK_REPEAT, SUBTASK_SCHEDULE_PARALLEL, TASK_STATUS_UNSCHEDULED, TASK_TITLE_MAX_LENGTH, plusIconSvg, sparklesIconSvg } from "../constants.js";
 import { REMINDER_CADENCE_REPEAT, REMINDER_REPEAT_MODE_LAST_REMINDER } from "../../constants.js";
 import { state } from "../state/page-state.js";
 import { getSubsectionTemplate } from "../sections.js";
@@ -267,11 +251,13 @@ function buildQuickAddBasePayload({
   reminders,
   inheritedSection,
   inheritedSubsection,
-  order
+  order,
+  now
 }) {
   return {
     id,
     title,
+    createdAt: now.toISOString(),
     durationMin: defaults.durationMin,
     minBlockMin: defaults.minBlockMin,
     priority: defaults.priority,
@@ -327,7 +313,8 @@ function buildQuickAddPayload({
   parentTask,
   tasks,
   template,
-  settings
+  settings,
+  now
 }) {
   const { inheritedSection, inheritedSubsection, resolvedTemplate } = resolveQuickAddContext(
     sectionId,
@@ -355,7 +342,8 @@ function buildQuickAddPayload({
     reminders,
     inheritedSection,
     inheritedSubsection,
-    order
+    order,
+    now
   });
   return finalizeQuickAddPayload(basePayload, parentTask);
 }
@@ -368,7 +356,8 @@ export function buildQuickAddTaskPayload({
   parentTask = null,
   template = null,
   settings = state.settingsCache,
-  titleLiterals = []
+  titleLiterals = [],
+  now = new Date()
 } = {}) {
   const parsed = parseTitleDates(title, { literals: titleLiterals });
   const trimmedTitle = (parsed.title || "").trim().slice(0, TASK_TITLE_MAX_LENGTH);
@@ -383,7 +372,8 @@ export function buildQuickAddTaskPayload({
       parentTask,
       tasks,
       template,
-      settings
+      settings,
+      now
     });
   }
   return buildQuickAddPayload({
@@ -398,7 +388,8 @@ export function buildQuickAddTaskPayload({
     parentTask,
     tasks,
     template,
-    settings
+    settings,
+    now
   });
 }
 export function buildQuickAddTaskPayloadsFromTitles({
@@ -408,7 +399,8 @@ export function buildQuickAddTaskPayloadsFromTitles({
   tasks = [],
   parentTask = null,
   template = null,
-  settings = state.settingsCache
+  settings = state.settingsCache,
+  now = new Date()
 } = {}) {
   const payloads = [];
   let taskSnapshot = Array.isArray(tasks) ? [...tasks] : [];
@@ -420,7 +412,8 @@ export function buildQuickAddTaskPayloadsFromTitles({
       tasks: taskSnapshot,
       parentTask,
       template,
-      settings
+      settings,
+      now
     });
     payloads.push(payload);
     taskSnapshot = [...taskSnapshot, payload];

@@ -463,7 +463,8 @@ function getDefaultTaskSubmitDependencies(options = {}) {
           resolveSavedSubtaskScheduleMode
         }),
         parseLocalDateInput,
-        resolveRepeatAnchor
+        resolveRepeatAnchor,
+        now: options.now || new Date()
       }),
     saveTaskFn: saveTask,
     applySelectedTemplateSubtasksFn: applySelectedTemplateSubtasks,

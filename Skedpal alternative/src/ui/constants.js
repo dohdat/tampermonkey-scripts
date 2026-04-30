@@ -285,6 +285,7 @@ export const domRefs = {
   taskModalSubtitle: document.querySelector
     ? document.querySelector("[data-test-skedpal='task-modal-subtitle']")
     : null,
+  taskCreatedHelper: document.getElementById("task-created-helper"),
   taskModalSubmit: document.querySelector
     ? document.querySelector("[data-test-skedpal='task-modal-submit']")
     : null,

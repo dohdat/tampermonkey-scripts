@@ -151,6 +151,7 @@ const elementIds = [
   "task-modal-eyebrow",
   "task-modal-title",
   "task-modal-subtitle",
+  "task-created-helper",
   "task-modal-submit",
   "task-section-field",
   "task-subsection-field",
@@ -333,6 +334,7 @@ function wireDomRefs() {
   domRefs.taskModalEyebrow = elementMap.get("task-modal-eyebrow");
   domRefs.taskModalTitle = elementMap.get("task-modal-title");
   domRefs.taskModalSubtitle = elementMap.get("task-modal-subtitle");
+  domRefs.taskCreatedHelper = elementMap.get("task-created-helper");
   domRefs.taskModalSubmit = elementMap.get("task-modal-submit");
   domRefs.taskStreakEnabledInput = elementMap.get("task-streak-enabled");
   domRefs.subsectionModalCloseBtns = [new FakeElement("button")];
@@ -2104,6 +2106,7 @@ describe("sections ui", () => {
       priority: 5,
       deadline: "2026-03-10T00:00:00.000Z",
       startFrom: "2026-03-05T00:00:00.000Z",
+      createdAt: "2026-03-01T09:30:00.000Z",
       repeat: { type: "none" },
       streakEnabled: true,
       timeMapIds: ["tm-1"],
@@ -2127,6 +2130,8 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-priority").value, "5");
     assert.strictEqual(elementMap.get("task-deadline").value, "2026-03-10");
     assert.strictEqual(elementMap.get("task-start-from").value, "2026-03-05");
+    assert.match(elementMap.get("task-created-helper").textContent, /^Created /);
+    assert.strictEqual(elementMap.get("task-created-helper").classList.contains("hidden"), false);
     assert.strictEqual(elementMap.get("task-deadline-clear").classList.contains("hidden"), false);
     assert.strictEqual(elementMap.get("task-start-from-clear").classList.contains("hidden"), false);
     assert.strictEqual(elementMap.get("task-subtask-schedule-wrap").classList.contains("hidden"), false);
@@ -2149,6 +2154,8 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-priority").value, "3");
     assert.strictEqual(elementMap.get("task-deadline").value, "");
     assert.strictEqual(elementMap.get("task-start-from").value, "");
+    assert.strictEqual(elementMap.get("task-created-helper").textContent, "Created time not recorded");
+    assert.strictEqual(elementMap.get("task-created-helper").classList.contains("hidden"), false);
     assert.strictEqual(elementMap.get("task-deadline-clear").classList.contains("hidden"), true);
     assert.strictEqual(elementMap.get("task-start-from-clear").classList.contains("hidden"), true);
   });

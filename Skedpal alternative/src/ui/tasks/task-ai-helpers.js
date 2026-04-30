@@ -42,13 +42,15 @@ function buildAiTaskPayload({
   title,
   parentTask,
   parentId,
-  order
+  order,
+  now
 }) {
   const inherited = getInheritedSubtaskFields(parentTask);
   const defaults = resolveParentDefaults(parentTask);
   return {
     id: uuid(),
     title,
+    createdAt: now.toISOString(),
     durationMin: defaults.durationMin,
     minBlockMin: defaults.minBlockMin,
     priority: defaults.priority,
@@ -77,6 +79,7 @@ export function buildTasksFromAiList(list = [], parentTask, tasksCache = []) {
   if (!parentTask) {return [];}
   const tasks = Array.isArray(list) ? list : [];
   if (!tasks.length) {return [];}
+  const now = new Date();
   const working = [...tasksCache];
   const output = [];
   const section = parentTask.section || "";
@@ -94,7 +97,8 @@ export function buildTasksFromAiList(list = [], parentTask, tasksCache = []) {
       title,
       parentTask,
       parentId: parentTask.id,
-      order
+      order,
+      now
     });
     output.push(task);
     working.push(task);
@@ -109,7 +113,8 @@ export function buildTasksFromAiList(list = [], parentTask, tasksCache = []) {
         title: cleaned,
         parentTask,
         parentId: task.id,
-        order: childOrder
+        order: childOrder,
+        now
       });
       output.push(child);
       working.push(child);

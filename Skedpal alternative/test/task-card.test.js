@@ -769,6 +769,7 @@ describe("task card", () => {
       scheduledEnd: new Date(2026, 0, 1, 10, 0).toISOString(),
       deadline: new Date(2026, 0, 2, 12, 0).toISOString(),
       startFrom: new Date(2026, 0, 1, 0, 0).toISOString(),
+      createdAt: new Date(2025, 11, 31, 8, 15).toISOString(),
       priority: 2,
       section: "s1",
       subsection: "ss1",
@@ -791,6 +792,7 @@ describe("task card", () => {
     assert.strictEqual(surface.style.borderStyle, "dashed");
     assert.ok(findByTestAttr(card, "task-detail-schedule-value"));
     assert.ok(findByTestAttr(card, "task-start-from"));
+    assert.match(findByTestAttr(card, "task-created-helper")?.textContent || "", /^Created /);
   });
 
   it("uses priority colors for task backgrounds when selected", () => {
@@ -1666,6 +1668,33 @@ describe("task card", () => {
     const card = renderTaskCard(task, context);
     assert.strictEqual(findByTestAttr(card, "task-meta"), null);
     assert.strictEqual(findByTestAttr(card, "task-status-details"), null);
+  });
+
+  it("shows when a task creation time was not recorded", () => {
+    const task = {
+      id: "t-old",
+      title: "Older task",
+      durationMin: 30,
+      minBlockMin: 15,
+      timeMapIds: [],
+      completed: false
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map(),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set([task.id]),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    assert.strictEqual(
+      findByTestAttr(card, "task-created-helper")?.textContent,
+      "Created time not recorded"
+    );
   });
 
   it("shows reminders in details when expanded", () => {

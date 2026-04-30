@@ -44,6 +44,7 @@ describe("task add row helpers", () => {
   });
 
   it("builds a quick-add payload with defaults and ordering", () => {
+    const now = new Date("2026-04-30T17:30:00.000Z");
     const payload = buildQuickAddTaskPayload({
       id: "task-new",
       title: "  Quick add  ",
@@ -52,11 +53,13 @@ describe("task add row helpers", () => {
       tasks: [
         { id: "task-1", section: "section-a", subsection: "", order: 2 }
       ],
-      settings: { defaultTimeMapId: "tm-default" }
+      settings: { defaultTimeMapId: "tm-default" },
+      now
     });
 
     assert.strictEqual(payload.id, "task-new");
     assert.strictEqual(payload.title, "Quick add");
+    assert.strictEqual(payload.createdAt, now.toISOString());
     assert.strictEqual(payload.section, "section-a");
     assert.strictEqual(payload.subsection, "");
     assert.strictEqual(payload.order, 3);
@@ -117,16 +120,20 @@ describe("task add row helpers", () => {
   });
 
   it("builds sequential quick-add payloads for multiple titles", () => {
+    const now = new Date("2026-04-30T17:35:00.000Z");
     const payloads = buildQuickAddTaskPayloadsFromTitles({
       titles: ["First", "Second"],
       sectionId: "section-a",
       subsectionId: "",
-      tasks: [{ id: "task-1", section: "section-a", subsection: "", order: 2 }]
+      tasks: [{ id: "task-1", section: "section-a", subsection: "", order: 2 }],
+      now
     });
 
     assert.strictEqual(payloads.length, 2);
     assert.strictEqual(payloads[0].order, 3);
     assert.strictEqual(payloads[1].order, 4);
+    assert.strictEqual(payloads[0].createdAt, now.toISOString());
+    assert.strictEqual(payloads[1].createdAt, now.toISOString());
   });
 
   it("uses subsection templates when available", () => {
@@ -220,6 +227,7 @@ describe("task add row helpers", () => {
       {
         id: "task-parent",
         title: "Parent task",
+        createdAt: "2026-04-30T17:40:00.000Z",
         section: "sectionX",
         subsection: "subX",
         timeMapIds: ["tm-1"]
@@ -232,6 +240,7 @@ describe("task add row helpers", () => {
     assert.strictEqual(created[0].subtaskParentId, "task-parent");
     assert.strictEqual(created[0].section, "sectionX");
     assert.strictEqual(created[0].subsection, "subX");
+    assert.strictEqual(created[0].createdAt, "2026-04-30T17:40:00.000Z");
     state.settingsCache = previousSettings;
     state.taskTemplatesCache = previousTemplates;
   });

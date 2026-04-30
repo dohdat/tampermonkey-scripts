@@ -112,11 +112,17 @@ function resolveTemplateStreakEnabled(template, repeat) {
   return Boolean(template.streakEnabled && repeat?.type !== DEFAULT_TASK_REPEAT.type);
 }
 
+function resolveCreationDate(value) {
+  const date = value instanceof Date ? value : new Date(value || Date.now());
+  return Number.isNaN(date.getTime()) ? new Date() : date;
+}
+
 function buildTaskFromTemplate(template, overrides) {
   const repeat = template.repeat || { ...DEFAULT_TASK_REPEAT };
   return {
     id: overrides.id,
     title: orFallback(template.title, "Untitled task"),
+    createdAt: resolveCreationDate(overrides.now).toISOString(),
     notes: orFallback(template.notes, ""),
     durationMin: template.durationMin,
     minBlockMin: template.minBlockMin,
@@ -157,7 +163,8 @@ function buildTemplateSubtasks({
   getOrderForChild,
   created,
   visited,
-  createdMeta
+  createdMeta,
+  now
 }) {
   const children = getTemplateChildren(childrenByParent, templateParentId);
   children.forEach((childTemplate) => {
@@ -170,7 +177,8 @@ function buildTemplateSubtasks({
       sectionId,
       subsectionId,
       order,
-      subtaskParentId: parentTaskInstance ? parentTaskInstance.id : null
+      subtaskParentId: parentTaskInstance ? parentTaskInstance.id : null,
+      now
     });
     tasksForOrder.push(subtask);
     created.push(subtask);
@@ -194,7 +202,8 @@ function buildTemplateSubtasks({
         getOrderForChild,
         created,
         visited,
-        createdMeta
+        createdMeta,
+        now
       });
     }
   });
@@ -210,6 +219,7 @@ export function buildTasksFromTemplate(
 ) {
   if (!templateInput) {return [];}
   const includeParent = options.includeParent !== false;
+  const now = resolveCreationDate(options.now);
   const template = normalizeTemplateInput(templateInput);
   const parentId = uuidFn();
   const parentOrder = getNextOrder(sectionId, subsectionId, tasks);
@@ -217,7 +227,8 @@ export function buildTasksFromTemplate(
     id: parentId,
     sectionId,
     subsectionId,
-    order: parentOrder
+    order: parentOrder,
+    now
   });
   const tasksForOrder = [...tasks, parentTask];
   const normalizedSubtasks = template.subtasks.map((sub) => normalizeTemplateInput(sub));
@@ -242,7 +253,8 @@ export function buildTasksFromTemplate(
       getOrderForChild,
       created,
       visited,
-      createdMeta
+      createdMeta,
+      now
     });
     applyTemplateParentMapping(createdMeta);
     return [parentTask, ...created];
@@ -259,7 +271,8 @@ export function buildTasksFromTemplate(
     getOrderForChild,
     created,
     visited,
-    createdMeta
+    createdMeta,
+    now
   });
   applyTemplateParentMapping(createdMeta);
   return [...created];
@@ -269,9 +282,11 @@ export function buildSubtasksFromTemplateForParent(
   templateInput,
   parentTask,
   tasks = [],
-  uuidFn = uuid
+  uuidFn = uuid,
+  options = {}
 ) {
   if (!templateInput || !parentTask) {return [];}
+  const now = resolveCreationDate(options.now);
   const template = normalizeTemplateInput(templateInput);
   const normalizedSubtasks = template.subtasks.map((sub) => normalizeTemplateInput(sub));
   const childrenByParent = buildChildrenByParent(normalizedSubtasks);
@@ -298,7 +313,8 @@ export function buildSubtasksFromTemplateForParent(
     getOrderForChild,
     created,
     visited,
-    createdMeta
+    createdMeta,
+    now
   });
   applyTemplateParentMapping(createdMeta);
   return created.map((subtask) => applyParentTaskOverrides(subtask, parentTask));

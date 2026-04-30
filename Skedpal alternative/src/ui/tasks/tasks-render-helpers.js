@@ -195,10 +195,12 @@ function formatCollapsedSubsectionTaskCount(taskCount) {
 
 export function buildCollapsedSubsectionTaskCount(taskCount) {
   const count = Math.max(0, Number(taskCount) || 0);
+  const countLabel = formatCollapsedSubsectionTaskCount(count);
   const countBadge = document.createElement("span");
   countBadge.className = "subsection-collapsed-task-count";
   countBadge.textContent = String(count);
-  countBadge.setAttribute("aria-label", formatCollapsedSubsectionTaskCount(count));
+  countBadge.setAttribute("aria-label", countLabel);
+  countBadge.setAttribute("data-skedpal-tooltip", `${countLabel} hidden in this collapsed subsection`);
   countBadge.setAttribute("data-test-skedpal", "subsection-collapsed-task-count");
   return countBadge;
 }

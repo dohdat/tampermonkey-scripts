@@ -36,6 +36,9 @@ describe("section header layout", () => {
       css.includes(".subsection-scheduling-disabled-badge{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;color:rgba(var(--color-slate-400-rgb),.74);line-height:1}")
     );
     assert.ok(
+      css.includes(".subsection-collapsed-task-count{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex-shrink:0;padding:0 var(--size-1px);font-size:var(--font-size-xs);font-weight:400;line-height:1;color:rgba(var(--color-slate-400-rgb),.86);opacity:.86;font-variant-numeric:tabular-nums;cursor:default;user-select:none}")
+    );
+    assert.ok(
       renderSource.includes('title.className =\n    "section-title-row title-hover-group flex items-center gap-2 text-base font-semibold text-slate-100";')
     );
     assert.ok(renderSource.includes("title.appendChild(dragHandle);"));

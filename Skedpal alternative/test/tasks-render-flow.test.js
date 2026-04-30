@@ -419,6 +419,10 @@ describe("tasks render flow", () => {
     assert.strictEqual(counts.length, 1);
     assert.strictEqual(counts[0].textContent, "2");
     assert.strictEqual(counts[0].attributes["aria-label"], "2 tasks");
+    assert.strictEqual(
+      counts[0].attributes["data-skedpal-tooltip"],
+      "2 tasks hidden in this collapsed subsection"
+    );
   });
 
   it("omits the hidden task count when a collapsed subsection is empty", () => {

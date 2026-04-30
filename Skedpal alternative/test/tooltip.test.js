@@ -222,6 +222,7 @@ describe("tooltip controller", () => {
       target: button,
       relatedTarget: null
     });
+    flushTimers();
 
     assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
     assert.strictEqual(button.getAttribute("title"), "Previous week");
@@ -448,6 +449,65 @@ describe("tooltip controller", () => {
     assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
     assert.strictEqual(tooltip.children[0].textContent, "Second action");
     assert.notStrictEqual(tooltip.style.left, initialLeft);
+  });
+
+  it("keeps the tooltip visible briefly while moving between list items", () => {
+    initTooltipController();
+    const first = global.document.createElement("div");
+    first.setAttribute("data-skedpal-tooltip", "First task");
+    const second = global.document.createElement("div");
+    second.setAttribute("data-skedpal-tooltip", "Second task");
+    second._rect = {
+      left: 100,
+      top: 108,
+      width: 32,
+      height: 32,
+      right: 132,
+      bottom: 140
+    };
+    global.document.body.appendChild(first);
+    global.document.body.appendChild(second);
+
+    global.document._dispatch("mouseover", { target: first });
+    flushTimers();
+
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.strictEqual(tooltip.children[0].textContent, "First task");
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+
+    global.document._dispatch("mouseout", {
+      target: first,
+      relatedTarget: null
+    });
+
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+
+    global.document._dispatch("mouseover", { target: second });
+    flushTimers();
+
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(tooltip.children[0].textContent, "Second task");
+  });
+
+  it("hides the tooltip after the pointer exit grace period", () => {
+    initTooltipController();
+    const button = global.document.createElement("button");
+    button.setAttribute("data-skedpal-tooltip", "Create task");
+    global.document.body.appendChild(button);
+
+    global.document._dispatch("mouseover", { target: button });
+    flushTimers();
+
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+
+    global.document._dispatch("mouseout", {
+      target: button,
+      relatedTarget: null
+    });
+    flushTimers();
+
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
   });
 
   it("hides the tooltip on escape, pointerdown, and when the anchor is removed", () => {

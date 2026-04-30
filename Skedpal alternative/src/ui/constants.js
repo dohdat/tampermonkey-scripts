@@ -106,7 +106,7 @@ export const REPEAT_OCCURRENCE_RESCHEDULE_DEBOUNCE_MS = 300;
 export const TASKS_UPDATED_REFRESH_DEBOUNCE_MS = 100;
 export const UI_TOOLTIP_EDGE_PADDING_PX = EIGHT;
 export const UI_TOOLTIP_OFFSET_PX = EIGHT;
-export const UI_TOOLTIP_POINTER_DELAY_MS = 700;
+export const UI_TOOLTIP_POINTER_DELAY_MS = 700, UI_TOOLTIP_POINTER_EXIT_GRACE_MS = 180;
 export const UI_TOOLTIP_ARROW_PADDING_PX = 14;
 export const UI_TOOLTIP_MIN_WIDTH_PX = 88;
 export const UI_TOOLTIP_MAX_WIDTH_PX = 240;
@@ -237,7 +237,7 @@ export const TASK_SELECTED_CLASS = "sortable-selected";
 export const TASK_SELECTION_MIN_COUNT = TWO;
 export const SUBTASK_ORDER_OFFSET = 0.01;
 export const sortableHighlightClasses = ["ring-1", "ring-lime-400/50"];
-export const TASK_FUTURE_START_COLLAPSE_LABEL = "Collapse future-start tasks", TASK_FUTURE_START_EXPAND_LABEL = "Expand future-start tasks";
+export const TASK_FUTURE_START_COLLAPSE_LABEL = "Collapse future-start tasks", TASK_FUTURE_START_EXPAND_LABEL = "Expand future-start tasks", TASK_SEQUENTIAL_FUTURE_BLOCKED_TOOLTIP_PREFIX = "Waiting for earlier sequential task";
 export const domRefs = {
   views: [...document.querySelectorAll(".view")],
   navButtons: [...document.querySelectorAll(".nav-btn")],

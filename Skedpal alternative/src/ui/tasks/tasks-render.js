@@ -11,6 +11,7 @@ import { buildSectionSubsectionInput } from "./task-section-input.js";
 import { buildChildSubsectionInput, buildSubsectionZone } from "./task-subsection-zone.js";
 import { buildZoomTaskZone } from "./tasks-zoom-zone.js";
 import { syncRenderedTasksViewSignature } from "./task-view-signature.js";
+import { buildSequentialFutureBlockedReasonMap } from "../report-sequential.js";
 import { buildRenderSectionsList, buildSectionNameLookup, buildSubsectionChildrenIndex, buildSubsectionNameLookup, getSectionNameFromLookup, getSubsectionNameFromLookup, buildTaskSectionIndex } from "./task-render-indexes.js";
 import {
   buildParentMap,
@@ -102,6 +103,7 @@ function buildTaskCardContext(baseTasks, timeMapById, computeTotalDuration, getT
       baseTasks,
       state.settingsCache
     ),
+    sequentialFutureBlockedReasonByTaskId: buildSequentialFutureBlockedReasonMap(baseTasks),
     getSectionName: (sectionId) => getSectionNameFromLookup(nameLookups.section, sectionId),
     getSubsectionName: (sectionId, subsectionId) =>
       getSubsectionNameFromLookup(nameLookups.subsection, sectionId, subsectionId)

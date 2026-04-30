@@ -500,13 +500,15 @@ function buildTimeMapOptions(task, timeMapById) {
   return options;
 }
 
-function applyTaskCardIndicators(taskCard, task, now) {
+function applyTaskCardIndicators(taskCard, task, now, context = {}) {
   const overdueReminders = getOverdueReminders(task);
   if (overdueReminders.length) {
     taskCard.classList.add("task-card--reminder-alert");
     taskCard.dataset.reminderAlert = "true";
   }
-  if (isStartFromNotToday(task.startFrom, now)) {
+  const startsLater = isStartFromNotToday(task.startFrom, now);
+  const sequentialReason = context.sequentialFutureBlockedReasonByTaskId?.get(task.id) || "";
+  if (startsLater || sequentialReason) {
     taskCard.classList.add("task-card--start-from-not-today");
   }
 }
@@ -579,7 +581,7 @@ export function renderTaskCard(task, context) {
   const titleMarkup = buildTitleMarkup(task);
   const detailsOpen = expandedTaskDetails.has(task.id);
   const disableInteractions = Boolean(context?.disableTaskDetailInteractions);
-  applyTaskCardIndicators(taskCard, task, now);
+  applyTaskCardIndicators(taskCard, task, now, context);
   const { showFutureStartIcon, showOutOfRangeIcon, showUnscheduledIcon } = buildSummaryIconFlags(
     task,
     {

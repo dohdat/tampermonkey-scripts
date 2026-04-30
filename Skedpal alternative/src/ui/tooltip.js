@@ -13,6 +13,7 @@ import {
   UI_TOOLTIP_MIN_WIDTH_PX,
   UI_TOOLTIP_OFFSET_PX,
   UI_TOOLTIP_POINTER_DELAY_MS,
+  UI_TOOLTIP_POINTER_EXIT_GRACE_MS,
   ZERO
 } from "./constants.js";
 
@@ -29,6 +30,7 @@ const tooltipState = {
   activeText: "",
   pendingAnchor: null,
   pendingPointerTimer: null,
+  pendingPointerHideTimer: null,
   suppressNextFocusTooltip: false,
   suppressedTitleAnchor: null,
   suppressedTitleValue: ""
@@ -279,6 +281,13 @@ function clearPendingPointerTooltip() {
   tooltipState.pendingAnchor = null;
 }
 
+function clearPendingPointerHide() {
+  if (tooltipState.pendingPointerHideTimer !== null) {
+    clearTimeout(tooltipState.pendingPointerHideTimer);
+  }
+  tooltipState.pendingPointerHideTimer = null;
+}
+
 function schedulePointerTooltip(anchor) {
   clearPendingPointerTooltip();
   tooltipState.pendingAnchor = anchor;
@@ -288,6 +297,15 @@ function schedulePointerTooltip(anchor) {
     tooltipState.pendingAnchor = null;
     showTooltip(anchor, "pointer");
   }, UI_TOOLTIP_POINTER_DELAY_MS);
+}
+
+function schedulePointerHide(anchor) {
+  clearPendingPointerHide();
+  tooltipState.pendingPointerHideTimer = setTimeout(() => {
+    tooltipState.pendingPointerHideTimer = null;
+    if (tooltipState.activeMode !== "pointer" || tooltipState.activeAnchor !== anchor) {return;}
+    hideTooltip();
+  }, UI_TOOLTIP_POINTER_EXIT_GRACE_MS);
 }
 
 function shouldHideAnchorOnMouseOut(anchor, event) {
@@ -305,6 +323,7 @@ function clearTooltipState() {
 
 function hideTooltip() {
   clearPendingPointerTooltip();
+  clearPendingPointerHide();
   restoreSuppressedTitle();
   const tooltip = tooltipState.root;
   if (tooltip) {
@@ -321,6 +340,7 @@ export function hideActiveTooltip() {
 function handleDocumentMouseOver(event) {
   const target = findTooltipTarget(event?.target || null);
   if (!target) {return;}
+  clearPendingPointerHide();
   if (tooltipState.activeAnchor === target && tooltipState.activeMode === "pointer") {
     positionTooltip(target);
     return;
@@ -347,7 +367,7 @@ function handleDocumentMouseOut(event) {
     shouldHideAnchorOnMouseOut(tooltipState.activeAnchor, event) &&
     !nextTarget
   ) {
-    hideTooltip();
+    schedulePointerHide(tooltipState.activeAnchor);
   }
 }
 

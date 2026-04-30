@@ -93,6 +93,7 @@ const { updateTaskDetailField } = await import("../src/ui/tasks/task-detail-upda
 const { caretRightIconSvg, EXTERNAL_CALENDAR_TIMEMAP_PREFIX } = await import("../src/ui/constants.js");
 const { themeColors } = await import("../src/ui/theme.js");
 const { parseLocalDateInput } = await import("../src/ui/utils.js");
+const { buildSequentialFutureBlockedReasonMap } = await import("../src/ui/report-sequential.js");
 const { saveTask, getAllTasks } = await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
@@ -378,6 +379,135 @@ describe("task card", () => {
 
     const card = renderTaskCard(task, context);
     assert.strictEqual(card.classList.contains("task-card--start-from-not-today"), true);
+    assert.strictEqual(card.attributes["data-skedpal-tooltip"], undefined);
+  });
+
+  it("dims subtasks blocked by an earlier sequential one-at-a-time sibling", () => {
+    const tasks = [
+      { id: "interview-parent", title: "Interview Tasks", subtaskScheduleMode: "sequential-single" },
+      {
+        id: "check-date",
+        title: "Check with Sofi to confirm interview date",
+        subtaskParentId: "interview-parent",
+        order: 1,
+        startFrom: "2099-01-01T00:00:00.000Z"
+      },
+      {
+        id: "prep-parent",
+        title: "Prep for Sofi interview",
+        subtaskParentId: "interview-parent",
+        order: 2,
+        durationMin: 120,
+        minBlockMin: 30,
+        timeMapIds: ["tm-1"],
+        completed: false,
+        scheduleStatus: "unscheduled"
+      }
+    ];
+    const task = tasks[2];
+    const context = {
+      tasks,
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 1,
+      sequentialFutureBlockedReasonByTaskId: buildSequentialFutureBlockedReasonMap(
+        tasks,
+        new Date("2026-04-29T12:00:00.000Z")
+      ),
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    assert.strictEqual(card.classList.contains("task-card--start-from-not-today"), true);
+    assert.strictEqual(card.attributes["data-skedpal-tooltip"], undefined);
+  });
+
+  it("does not dim sequential subtasks when the earlier sibling is available", () => {
+    const tasks = [
+      { id: "interview-parent", title: "Interview Tasks", subtaskScheduleMode: "sequential-single" },
+      {
+        id: "check-date",
+        title: "Check with Sofi to confirm interview date",
+        subtaskParentId: "interview-parent",
+        order: 1,
+        startFrom: null
+      },
+      {
+        id: "prep-parent",
+        title: "Prep for Sofi interview",
+        subtaskParentId: "interview-parent",
+        order: 2,
+        durationMin: 120,
+        minBlockMin: 30,
+        timeMapIds: ["tm-1"],
+        completed: false,
+        scheduleStatus: "unscheduled"
+      }
+    ];
+    const task = tasks[2];
+    const context = {
+      tasks,
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 1,
+      sequentialFutureBlockedReasonByTaskId: buildSequentialFutureBlockedReasonMap(
+        tasks,
+        new Date("2026-04-29T12:00:00.000Z")
+      ),
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    assert.strictEqual(card.classList.contains("task-card--start-from-not-today"), false);
+  });
+
+  it("dims regular sequential subtasks behind an earlier future-start sibling", () => {
+    const tasks = [
+      { id: "interview-parent", title: "Interview Tasks", subtaskScheduleMode: "sequential" },
+      {
+        id: "check-date",
+        title: "Check with Sofi to confirm interview date",
+        subtaskParentId: "interview-parent",
+        order: 1,
+        startFrom: "2099-01-01T00:00:00.000Z"
+      },
+      {
+        id: "prep-parent",
+        title: "Prep for Sofi interview",
+        subtaskParentId: "interview-parent",
+        order: 2,
+        durationMin: 120,
+        minBlockMin: 30,
+        timeMapIds: ["tm-1"],
+        completed: false,
+        scheduleStatus: "unscheduled"
+      }
+    ];
+    const task = tasks[2];
+    const context = {
+      tasks,
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 1,
+      sequentialFutureBlockedReasonByTaskId: buildSequentialFutureBlockedReasonMap(
+        tasks,
+        new Date("2026-04-29T12:00:00.000Z")
+      ),
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    assert.strictEqual(card.classList.contains("task-card--start-from-not-today"), true);
+    assert.strictEqual(card.attributes["data-skedpal-tooltip"], undefined);
   });
 
   it("does not dim tasks with past start-from dates", () => {

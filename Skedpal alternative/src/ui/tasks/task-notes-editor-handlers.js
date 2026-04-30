@@ -6,8 +6,13 @@ import {
   hasExpandedTaskNotesSelection,
   shouldCollapseTaskNotesSelectionFromClick,
   shouldPreserveTaskNotesSelectionOnMouseDown,
+  suppressTaskNotesKeyboardSelectionPreserve,
   syncTaskNotesSelectionPreserveState
 } from "./task-notes-mousedown-state.js";
+
+function isTaskNotesKeyboardSelectAllEvent(event) {
+  return Boolean(event?.ctrlKey || event?.metaKey) && String(event?.key || "").toLowerCase() === "a";
+}
 
 function createTaskNotesSelectionHandlers({
   taskNotesEditor,
@@ -65,6 +70,9 @@ function createTaskNotesSelectionHandlers({
   function handleTaskNotesEditorKeyDown(event) {
     if (isTaskNotesLinkEditorOpen(toolbar)) {
       closeTaskNotesLinkEditor(toolbar);
+    }
+    if (isTaskNotesKeyboardSelectAllEvent(event)) {
+      suppressTaskNotesKeyboardSelectionPreserve();
     }
     if (!tryApplyTaskNotesAutoListShortcut(taskNotesEditor, event)) {return;}
     syncTaskNotesInputFromEditor();

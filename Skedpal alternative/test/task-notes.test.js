@@ -1262,6 +1262,43 @@ describe("task notes", () => {
     }
   });
 
+  it("allows mouse selection after keyboard select all in the notes editor", () => {
+    const originalGetSelection = global.window.getSelection;
+    const paragraph = createMockElement({ tagName: "p" });
+    const textNode = createTextNode("Plain text");
+    paragraph.parentNode = taskNotesEditor;
+    paragraph.children = [];
+    textNode.parentNode = paragraph;
+    taskNotesEditor.children = [paragraph];
+    global.window.getSelection = () => ({
+      anchorNode: textNode,
+      rangeCount: 1,
+      isCollapsed: false,
+      toString() {
+        return "Plain text";
+      },
+      getRangeAt() {
+        return {
+          collapsed: false,
+          startContainer: textNode
+        };
+      }
+    });
+
+    try {
+      initTaskNotesEditor();
+      taskNotesEditor.dispatchEvent({ type: "keydown", key: "a", ctrlKey: true });
+      global.document.dispatchEvent({ type: "selectionchange" });
+      taskNotesEditor.dispatchEvent({ type: "keyup" });
+      const mouseDownEvent = { type: "mousedown", button: 0, detail: 1 };
+      taskNotesEditor.dispatchEvent(mouseDownEvent);
+
+      assert.strictEqual(mouseDownEvent.defaultPrevented, false);
+    } finally {
+      global.window.getSelection = originalGetSelection;
+    }
+  });
+
   it("allows editor mousedown when the current notes selection is collapsed", () => {
     const originalGetSelection = global.window.getSelection;
     const textNode = createTextNode("");

@@ -1,5 +1,6 @@
 let preserveSelectionOnMouseDown = false;
 let collapseSelectionFromClick = false;
+let suppressKeyboardSelectionPreserve = false;
 let pendingToolbarCommandIds = new Set();
 
 function getTaskNotesSelection() {
@@ -57,10 +58,28 @@ function resolveTaskNotesRangeFromPoint(clientX, clientY) {
 }
 
 export function syncTaskNotesSelectionPreserveState(taskNotesEditor) {
-  preserveSelectionOnMouseDown = hasExpandedTaskNotesSelection(taskNotesEditor);
+  const hasExpandedSelection = hasExpandedTaskNotesSelection(taskNotesEditor);
+  if (suppressKeyboardSelectionPreserve && hasExpandedSelection) {
+    preserveSelectionOnMouseDown = false;
+    return;
+  }
+  if (!hasExpandedSelection) {
+    suppressKeyboardSelectionPreserve = false;
+  }
+  preserveSelectionOnMouseDown = hasExpandedSelection;
+}
+
+export function suppressTaskNotesKeyboardSelectionPreserve() {
+  preserveSelectionOnMouseDown = false;
+  suppressKeyboardSelectionPreserve = true;
 }
 
 export function shouldPreserveTaskNotesSelectionOnMouseDown(taskNotesEditor, event) {
+  if (suppressKeyboardSelectionPreserve) {
+    suppressKeyboardSelectionPreserve = false;
+    preserveSelectionOnMouseDown = false;
+    return false;
+  }
   if (!preserveSelectionOnMouseDown) {return false;}
   if (!hasExpandedTaskNotesSelection(taskNotesEditor)) {return false;}
   if (!isPrimaryTaskNotesMouseDownEvent(event)) {return false;}
@@ -84,6 +103,7 @@ export function shouldCollapseTaskNotesSelectionFromClick(taskNotesEditor) {
 export function consumeTaskNotesMouseDownState() {
   preserveSelectionOnMouseDown = false;
   collapseSelectionFromClick = false;
+  suppressKeyboardSelectionPreserve = false;
   pendingToolbarCommandIds = new Set();
 }
 

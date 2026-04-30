@@ -266,6 +266,26 @@ describe("tasks render flow", () => {
     assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='task-add-row']").length, 1);
   });
 
+  it("marks scheduling-disabled subsections in the header", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "section-1", name: "Work" }],
+      subsections: {
+        "section-1": [{ id: "sub-1", name: "Planning", parentId: "", schedulingDisabled: true }]
+      }
+    };
+
+    renderTasks([], []);
+
+    const badge = taskList.querySelector("[data-test-skedpal='subsection-scheduling-disabled-badge']");
+    assert.ok(badge);
+    assert.strictEqual(
+      badge.attributes["data-skedpal-tooltip"],
+      "Tasks under this will not be scheduled"
+    );
+    assert.strictEqual(badge.textContent, "");
+  });
+
   it("omits the section quick add row when the section has subsections", () => {
     state.settingsCache = {
       ...state.settingsCache,

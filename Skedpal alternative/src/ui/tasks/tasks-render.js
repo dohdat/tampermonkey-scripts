@@ -1,4 +1,4 @@
-import { TASK_ZONE_CLASS, caretDownIconSvg, caretRightIconSvg, editIconSvg, favoriteIconSvg, sortIconSvg, sparklesIconSvg, zoomInIconSvg, subtaskIconSvg, removeIconSvg, domRefs } from "../constants.js";
+import { TASK_ZONE_CLASS, caretDownIconSvg, caretRightIconSvg, editIconSvg, favoriteIconSvg, sortIconSvg, sparklesIconSvg, zoomInIconSvg, subtaskIconSvg, removeIconSvg, scheduleDisabledIconSvg, domRefs } from "../constants.js";
 import { renderTaskCards } from "./task-cards-render.js";
 import { sortTasksByOrder, normalizeTimeMap, getSubsectionDescendantIds, renderInBatches } from "../utils.js";
 import { state } from "../state/page-state.js";
@@ -237,6 +237,16 @@ function buildUngroupedZone(context, options, renderToken) {
   return ungroupedZone;
 }
 
+function buildSchedulingDisabledBadge() {
+  const badge = document.createElement("span");
+  badge.className = "subsection-scheduling-disabled-badge";
+  badge.setAttribute("data-test-skedpal", "subsection-scheduling-disabled-badge");
+  badge.setAttribute("data-skedpal-tooltip", "Tasks under this will not be scheduled");
+  badge.setAttribute("aria-label", "Tasks under this will not be scheduled");
+  badge.innerHTML = scheduleDisabledIconSvg;
+  return badge;
+}
+
 function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
   const { subCollapsed = false, taskCount = 0 } = options;
   const subHeader = document.createElement("div");
@@ -292,6 +302,9 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
   subTitle.appendChild(subTitleText);
   if (subCollapsed && taskCount > 0) {
     subTitle.appendChild(buildCollapsedSubsectionTaskCount(taskCount));
+  }
+  if (sub.schedulingDisabled) {
+    subTitle.appendChild(buildSchedulingDisabledBadge());
   }
   subTitleActions.appendChild(favoriteSubBtn);
   subTitleActions.appendChild(addChildSubBtn);

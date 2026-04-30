@@ -33,6 +33,9 @@ describe("section header layout", () => {
       css.includes('@media (hover: none){[data-test-skedpal="section-drag-handle"],[data-test-skedpal="subsection-drag-handle"]{opacity:.92;pointer-events:auto}}')
     );
     assert.ok(
+      css.includes(".subsection-scheduling-disabled-badge{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;color:var(--color-amber-200);line-height:1}")
+    );
+    assert.ok(
       renderSource.includes('title.className =\n    "section-title-row title-hover-group flex items-center gap-2 text-base font-semibold text-slate-100";')
     );
     assert.ok(renderSource.includes("title.appendChild(dragHandle);"));
@@ -40,5 +43,12 @@ describe("section header layout", () => {
       renderSource.includes('subTitle.className = "subsection-title-row title-hover-group flex items-center gap-2";')
     );
     assert.ok(renderSource.includes("subTitle.appendChild(dragHandle);"));
+    assert.ok(renderSource.includes('badge.setAttribute("data-test-skedpal", "subsection-scheduling-disabled-badge");'));
+    assert.ok(renderSource.includes('badge.setAttribute("data-skedpal-tooltip", "Tasks under this will not be scheduled");'));
+    assert.ok(renderSource.includes("badge.innerHTML = scheduleDisabledIconSvg;"));
+    assert.ok(
+      renderSource.indexOf("subTitle.appendChild(buildCollapsedSubsectionTaskCount(taskCount));") <
+        renderSource.indexOf("subTitle.appendChild(buildSchedulingDisabledBadge());")
+    );
   });
 });

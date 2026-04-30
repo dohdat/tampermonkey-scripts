@@ -108,6 +108,7 @@ const {
   NOTIFICATION_TYPE_FIRST_UNSCHEDULED,
   NOTIFICATION_TYPE_MISSED,
   NOTIFICATION_TYPE_REMINDER,
+  NOTIFICATION_TYPE_STALE_ONE_OFF,
   NOTIFICATION_TYPE_STREAK,
   TASK_DEADLINE_NOTIFICATION_SOURCE
 } = await import("../src/ui/constants.js");
@@ -342,6 +343,86 @@ describe("notification center task rows", () => {
     ]);
 
     assert.strictEqual(rows.length, 0);
+  });
+
+  it("suggests reviewing old unscheduled one-off tasks", () => {
+    const now = new Date(2026, 3, 20, 12, 0, 0);
+    const rows = getNotificationTaskRows([
+      {
+        id: "old-one-off",
+        title: "Renew license",
+        scheduleStatus: "unscheduled",
+        missedCount: 0,
+        expectedCount: 0,
+        missedLastRun: 0,
+        priority: 2,
+        durationMin: 20,
+        timeMapIds: [],
+        startFrom: new Date(2026, 3, 1, 9, 0, 0).toISOString(),
+        repeat: { type: "none" }
+      },
+      {
+        id: "future-one-off",
+        title: "Future one-off",
+        scheduleStatus: "unscheduled",
+        priority: 2,
+        durationMin: 20,
+        timeMapIds: [],
+        startFrom: new Date(2026, 3, 22, 9, 0, 0).toISOString(),
+        repeat: { type: "none" }
+      },
+      {
+        id: "scheduled-one-off",
+        title: "Scheduled one-off",
+        scheduleStatus: "scheduled",
+        priority: 2,
+        durationMin: 20,
+        timeMapIds: [],
+        startFrom: new Date(2026, 3, 1, 9, 0, 0).toISOString(),
+        repeat: { type: "none" }
+      }
+    ], { now });
+
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].id, "old-one-off");
+    assert.strictEqual(rows[0].staleOneOffTask, true);
+    assert.strictEqual(rows[0].staleOneOffTaskAgeDays, 19);
+    assert.deepStrictEqual(rows[0].notificationTypes, [NOTIFICATION_TYPE_STALE_ONE_OFF]);
+    assert.deepStrictEqual(rows[0].notificationSummaryTexts, ["Review one-off: active 19d"]);
+
+    const wrapper = buildNotificationCenterTaskRow(
+      rows[0],
+      buildNotificationTaskRowContext(rows)
+    );
+    const icon = findByTestId(wrapper, "notification-center-task-type-icon")[0];
+    assert.strictEqual(icon.dataset.notificationType, NOTIFICATION_TYPE_STALE_ONE_OFF);
+    assert.strictEqual(icon.attributes["aria-label"], "Old one-off task");
+  });
+
+  it("uses the configured old one-off task threshold", () => {
+    const now = new Date(2026, 3, 20, 12, 0, 0);
+    const task = {
+      id: "custom-threshold-one-off",
+      title: "Renew license",
+      scheduleStatus: "unscheduled",
+      priority: 2,
+      durationMin: 20,
+      timeMapIds: [],
+      startFrom: new Date(2026, 3, 10, 9, 0, 0).toISOString(),
+      repeat: { type: "none" }
+    };
+
+    assert.strictEqual(
+      getNotificationTaskRows([task], { now, settings: { staleOneOffTaskDays: 14 } }).length,
+      0
+    );
+
+    const rows = getNotificationTaskRows([task], {
+      now,
+      settings: { staleOneOffTaskDays: 7 }
+    });
+    assert.strictEqual(rows.length, 1);
+    assert.deepStrictEqual(rows[0].notificationSummaryTexts, ["Review one-off: active 10d"]);
   });
 
   it("includes first-occurrence unscheduled rows before missed counts accrue", () => {

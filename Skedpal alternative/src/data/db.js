@@ -3,6 +3,7 @@ import {
   DB_NAME,
   DB_VERSION,
   DEFAULT_SCHEDULING_HORIZON_DAYS,
+  STALE_ONE_OFF_TASK_DAYS_DEFAULT,
   TASK_COMPLETION_SOUND_ENABLED_DEFAULT
 } from "../constants.js";
 import {
@@ -16,6 +17,7 @@ const DEFAULT_SECTIONS = [
 ];
 const DEFAULT_SETTINGS = {
   schedulingHorizonDays: DEFAULT_SCHEDULING_HORIZON_DAYS,
+  staleOneOffTaskDays: STALE_ONE_OFF_TASK_DAYS_DEFAULT,
   defaultTimeMapId: null,
   autoSortNewTasks: AUTO_SORT_NEW_TASKS_DEFAULT,
   taskCompletionSoundEnabled: TASK_COMPLETION_SOUND_ENABLED_DEFAULT,

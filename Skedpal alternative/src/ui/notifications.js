@@ -226,7 +226,14 @@ function getNotificationTaskRowIssueCount(row) {
   const summaryCount = (row.notificationSummaryTexts || [])
     .reduce((sum, text) => sum + getNotificationSummaryIssueCount(text), 0);
   const deadlineNotificationCount = Number(row.notificationDeadlineNotificationCount) || 0;
-  return summaryCount + deadlineNotificationCount + (row.firstOccurrenceUnscheduled ? 1 : 0);
+  const staleOneOffCount = row.staleOneOffTask &&
+    !isNotificationRead(getNotificationTaskRowReadId(row))
+    ? 1
+    : 0;
+  return summaryCount +
+    deadlineNotificationCount +
+    (row.firstOccurrenceUnscheduled ? 1 : 0) +
+    staleOneOffCount;
 }
 
 function getNotificationTaskIssueCount(tasks = state.tasksCache) {
@@ -439,6 +446,7 @@ export async function markAllNotificationCenterRead(options = {}) {
   markNotificationReadIds(selectedIds);
   clearNotificationSelectedReadIds();
   renderNotificationCenterContent();
+  syncNotificationToggleState();
 }
 
 export function toggleNotificationCenterSelection(readId) {

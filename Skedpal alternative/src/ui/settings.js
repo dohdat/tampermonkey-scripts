@@ -18,10 +18,7 @@ import {
   SIXTY,
   domRefs
 } from "./constants.js";
-import {
-  AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT,
-  AUTO_RESCHEDULE_INTERVAL_HOURS_MAX
-} from "../core/constants.js";
+import { AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT, AUTO_RESCHEDULE_INTERVAL_HOURS_MAX } from "../core/constants.js";
 import {
   buildAutoRescheduleSettings,
   normalizeAutoRescheduleIntervalHours,
@@ -42,6 +39,7 @@ import {
   updateCalendarStatusFromSettings
 } from "./settings-google-calendar.js";
 import { initSettingsSectionNav } from "./settings-section-nav.js";
+import { initStaleOneOffTaskDaysSetting, updateStaleOneOffTaskDaysInputValue } from "./settings-stale-one-off.js";
 import { applyAnimationsSetting } from "./theme.js";
 import { resetTaskCompletionSoundContext } from "./task-completion-sound.js";
 
@@ -419,6 +417,7 @@ async function applyBackupSnapshot(latest) {
   state.settingsCache = { ...DEFAULT_SETTINGS, ...(latest.settings || {}) };
   applyCollapsedPreferences(state.settingsCache);
   updateHorizonInputValue();
+  updateStaleOneOffTaskDaysInputValue();
   updateAutoSortNewTasksToggle();
   updateTaskCompletionSoundToggle();
   syncTaskCompletionSoundPreference();
@@ -529,9 +528,10 @@ async function handleBackupTrimClick() {
     }
     const result = await trimTaskCollection();
     state.settingsCache = { ...DEFAULT_SETTINGS, ...(result.settings || {}) };
-    applyCollapsedPreferences(state.settingsCache);
-    updateTaskCompletionSoundToggle();
-    syncTaskCompletionSoundPreference();
+  applyCollapsedPreferences(state.settingsCache);
+  updateTaskCompletionSoundToggle();
+  updateStaleOneOffTaskDaysInputValue();
+  syncTaskCompletionSoundPreference();
     updateAnimationsEnabledToggle();
     applyAnimationsPreference();
     await loadTasks();
@@ -612,6 +612,7 @@ export async function initSettings(prefetchedSettings) {
     state.taskTemplatesCleanup = null;
   }
   cleanupFns.push(initHorizonSettings(persistSettings));
+  cleanupFns.push(initStaleOneOffTaskDaysSetting(persistSettings));
   cleanupFns.push(initAutoSortNewTasksSetting(persistSettingsSafely));
   cleanupFns.push(initTaskCompletionSoundSetting(persistSettingsSafely));
   cleanupFns.push(initAnimationsSetting(persistSettingsSafely));

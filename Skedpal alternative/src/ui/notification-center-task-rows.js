@@ -4,9 +4,15 @@ import {
   NOTIFICATION_TYPE_FIRST_UNSCHEDULED,
   NOTIFICATION_TYPE_MISSED,
   NOTIFICATION_TYPE_REMINDER,
+  NOTIFICATION_TYPE_STALE_ONE_OFF,
   NOTIFICATION_TYPE_STREAK,
+  MS_PER_DAY,
+  STALE_ONE_OFF_TASK_DAYS_DEFAULT,
+  STALE_ONE_OFF_TASK_DAYS_MAX,
+  STALE_ONE_OFF_TASK_DAYS_MIN,
   TASK_DEADLINE_NOTIFICATION_SOURCE,
   TASK_REPEAT_NONE,
+  TASK_STATUS_SCHEDULED,
   TASK_STATUS_UNSCHEDULED,
   calendarIconSvg,
   clockIconSvg,
@@ -99,6 +105,54 @@ function getReminderNotificationTotal(summary) {
     (Number(summary?.dueSoonNotificationCount) || 0);
 }
 
+function isNonRepeatingTask(task) {
+  return !task?.repeat || task.repeat.type === TASK_REPEAT_NONE;
+}
+
+function parseTaskTime(value) {
+  const time = Date.parse(value || "");
+  return Number.isFinite(time) ? time : Number.NaN;
+}
+
+function getStaleOneOffReferenceTime(task) {
+  return [
+    task?.startFrom,
+    task?.createdAt,
+    task?.deadline
+  ].reduce((oldestTime, value) => {
+    const time = parseTaskTime(value);
+    if (!Number.isFinite(time)) {return oldestTime;}
+    return Math.min(oldestTime, time);
+  }, Number.POSITIVE_INFINITY);
+}
+
+function getStaleOneOffAgeDays(task, nowTime) {
+  const referenceTime = getStaleOneOffReferenceTime(task);
+  if (!Number.isFinite(referenceTime) || referenceTime > nowTime) {return 0;}
+  return Math.floor((nowTime - referenceTime) / MS_PER_DAY);
+}
+
+function getStaleOneOffThresholdDays(settings = state.settingsCache) {
+  const days = Number(settings?.staleOneOffTaskDays);
+  if (!Number.isFinite(days)) {return STALE_ONE_OFF_TASK_DAYS_DEFAULT;}
+  return Math.min(
+    STALE_ONE_OFF_TASK_DAYS_MAX,
+    Math.max(STALE_ONE_OFF_TASK_DAYS_MIN, Math.round(days))
+  );
+}
+
+function isStaleOneOffTask(task, nowTime, thresholdDays = STALE_ONE_OFF_TASK_DAYS_DEFAULT) {
+  if (!task || task.completed) {return false;}
+  if (!isNonRepeatingTask(task)) {return false;}
+  if (task.scheduleStatus === TASK_STATUS_SCHEDULED) {return false;}
+  return getStaleOneOffAgeDays(task, nowTime) >= thresholdDays;
+}
+
+function getStaleOneOffSummaryText(ageDays, thresholdDays = STALE_ONE_OFF_TASK_DAYS_DEFAULT) {
+  const safeAgeDays = Math.max(thresholdDays, Number(ageDays) || 0);
+  return `Review one-off: active ${safeAgeDays}d`;
+}
+
 function buildReminderNotificationSummaryTexts(summary) {
   const texts = [];
   const overdueReminderCount = Number(summary?.overdueReminderCount) || 0;
@@ -121,6 +175,7 @@ function getNotificationTypeLabel(type) {
   if (type === NOTIFICATION_TYPE_MISSED) {return "Missed task";}
   if (type === NOTIFICATION_TYPE_DUE_SOON) {return "Due soon";}
   if (type === NOTIFICATION_TYPE_REMINDER) {return "Reminder";}
+  if (type === NOTIFICATION_TYPE_STALE_ONE_OFF) {return "Old one-off task";}
   if (type === NOTIFICATION_TYPE_STREAK) {return "Streak risk";}
   return "Task notification";
 }
@@ -130,6 +185,7 @@ function getNotificationTypeIconSvg(type) {
   if (type === NOTIFICATION_TYPE_MISSED) {return clockIconSvg;}
   if (type === NOTIFICATION_TYPE_DUE_SOON) {return calendarIconSvg;}
   if (type === NOTIFICATION_TYPE_STREAK) {return streakIconSvg;}
+  if (type === NOTIFICATION_TYPE_STALE_ONE_OFF) {return clockIconSvg;}
   return reminderIconSvg;
 }
 
@@ -176,6 +232,8 @@ function getNotificationTypesFromSummaryTexts(summaryTexts = []) {
       types.push(NOTIFICATION_TYPE_REMINDER);
     } else if (summary.startsWith("Due soon:") || summary.includes("due soon notification")) {
       types.push(NOTIFICATION_TYPE_DUE_SOON);
+    } else if (summary.startsWith("Review one-off:")) {
+      types.push(NOTIFICATION_TYPE_STALE_ONE_OFF);
     } else if (summary === "At risk" || summary === "Last chance") {
       types.push(NOTIFICATION_TYPE_STREAK);
     }
@@ -329,6 +387,38 @@ function appendReminderSummary(existing, summary) {
     (Number(summary.dueSoonNotificationCount) || 0);
 }
 
+function appendStaleOneOffSummary(existing, task, nowTime, thresholdDays) {
+  if (!existing || !isStaleOneOffTask(task, nowTime, thresholdDays)) {return false;}
+  const ageDays = getStaleOneOffAgeDays(task, nowTime);
+  appendNotificationType(existing, NOTIFICATION_TYPE_STALE_ONE_OFF);
+  appendNotificationSummary(existing, getStaleOneOffSummaryText(ageDays, thresholdDays));
+  existing.staleOneOffTask = true;
+  existing.staleOneOffTaskAgeDays = ageDays;
+  existing.staleOneOffTaskSnoozeDays = thresholdDays;
+  setEarlierNotificationCreatedAt(
+    existing,
+    Number.isFinite(getStaleOneOffReferenceTime(task))
+      ? new Date(getStaleOneOffReferenceTime(task)).toISOString()
+      : ""
+  );
+  return true;
+}
+
+function buildStaleOneOffNotificationRow(task, nowTime, thresholdDays) {
+  const ageDays = getStaleOneOffAgeDays(task, nowTime);
+  return {
+    ...buildReminderNotificationRow(task, { earliestTime: getStaleOneOffReferenceTime(task) }),
+    notificationTypes: [NOTIFICATION_TYPE_STALE_ONE_OFF],
+    notificationSummaryTexts: [getStaleOneOffSummaryText(ageDays, thresholdDays)],
+    staleOneOffTask: true,
+    staleOneOffTaskAgeDays: ageDays,
+    staleOneOffTaskSnoozeDays: thresholdDays,
+    notificationCreatedAt: Number.isFinite(getStaleOneOffReferenceTime(task))
+      ? new Date(getStaleOneOffReferenceTime(task)).toISOString()
+      : ""
+  };
+}
+
 function buildTaskReminderNotificationSummary(task, nowTime) {
   const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
   const summary = {
@@ -373,11 +463,28 @@ function shouldSuppressMissedSummaryForTask(task, now) {
   return streak.isAtRisk;
 }
 
+function appendStaleOneOffRows(tasks, rows, rowsById, nowTime, thresholdDays) {
+  (tasks || []).forEach((task) => {
+    if (!isStaleOneOffTask(task, nowTime, thresholdDays)) {return;}
+    const existing = rowsById.get(task?.id || "");
+    if (existing) {
+      appendStaleOneOffSummary(existing, task, nowTime, thresholdDays);
+      return;
+    }
+    const staleRow = buildStaleOneOffNotificationRow(task, nowTime, thresholdDays);
+    rows.push(staleRow);
+    if (task?.id) {
+      rowsById.set(task.id, staleRow);
+    }
+  });
+}
+
 export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) {
   const rows = [];
   const rowsById = new Map();
   const now = options.now instanceof Date ? options.now : new Date(options.now || Date.now());
   const nowTime = now.getTime();
+  const staleOneOffThresholdDays = getStaleOneOffThresholdDays(options.settings);
   getMissedTaskRows(tasks, state.settingsCache, now).forEach((row) => {
     const task = (tasks || []).find((entry) => entry?.id && entry.id === row.id) || null;
     if (shouldSuppressMissedSummaryForTask(task, now)) {return;}
@@ -434,6 +541,7 @@ export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) 
       rowsById.set(task.id, streakRow);
     }
   });
+  appendStaleOneOffRows(tasks, rows, rowsById, nowTime, staleOneOffThresholdDays);
   return rows;
 }
 

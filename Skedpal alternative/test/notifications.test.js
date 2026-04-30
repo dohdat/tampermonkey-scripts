@@ -220,6 +220,7 @@ describe("notifications", () => {
     state.notificationCenterTab = "notifications";
     state.notificationActivityItems = [];
     state.notificationReadIds = new Set();
+    state.notificationReadTimestamps = new Map();
     state.notificationSelectedReadIds = new Set();
     state.reminderBannerCount = 0;
     state.tasksCache = [];
@@ -814,6 +815,102 @@ describe("notifications", () => {
     assert.strictEqual(cards[0].dataset.taskId, "missed-1");
     assert.strictEqual(summaries[0].textContent, "Missed 3");
     assert.strictEqual(badge.textContent, "1");
+  });
+
+  it("renders old one-off task suggestions and counts them on the bell", () => {
+    const content = elements.get("notification-center-content");
+    const badge = elements.get("notification-toggle-badge");
+    const originalDateNow = Date.now;
+    const now = new Date(2026, 3, 20, 12, 0, 0);
+
+    try {
+      Date.now = () => now.getTime();
+      state.settingsCache = { sections: [], subsections: {}, schedulingHorizonDays: 14 };
+      state.tasksCache = [
+        {
+          id: "old-one-off",
+          title: "Renew license",
+          scheduleStatus: "unscheduled",
+          missedCount: 0,
+          missedLastRun: 0,
+          expectedCount: 0,
+          priority: 1,
+          durationMin: 30,
+          timeMapIds: [],
+          startFrom: new Date(2026, 3, 1, 9, 0, 0).toISOString(),
+          repeat: { type: "none" }
+        }
+      ];
+
+      openNotificationCenter({ tab: "notifications" });
+      const cards = findByTestId(content, "task-card");
+      const summaries = findByTestId(content, "notification-center-task-summary-text-0");
+      assert.strictEqual(cards.length, 1);
+      assert.strictEqual(cards[0].dataset.taskId, "old-one-off");
+      assert.strictEqual(summaries[0].textContent, "Review one-off: active 19d");
+      assert.strictEqual(badge.textContent, "1");
+    } finally {
+      Date.now = originalDateNow;
+    }
+  });
+
+  it("snoozes dismissed old one-off task suggestions for the configured interval", async () => {
+    const content = elements.get("notification-center-content");
+    const badge = elements.get("notification-toggle-badge");
+    const markReadButton = elements.get("notification-center-mark-read");
+    const originalDateNow = Date.now;
+    const firstShownAt = new Date(2026, 3, 20, 12, 0, 0);
+    const startFrom = new Date(2026, 3, 1, 9, 0, 0).toISOString();
+
+    try {
+      Date.now = () => firstShownAt.getTime();
+      state.settingsCache = {
+        sections: [],
+        subsections: {},
+        schedulingHorizonDays: 14,
+        staleOneOffTaskDays: 14
+      };
+      state.tasksCache = [
+        {
+          id: "old-one-off",
+          title: "Renew license",
+          scheduleStatus: "unscheduled",
+          priority: 1,
+          durationMin: 30,
+          timeMapIds: [],
+          startFrom,
+          repeat: { type: "none" }
+        }
+      ];
+
+      openNotificationCenter({ tab: "notifications" });
+      let dots = findByTestId(content, "notification-center-task-unread-dot");
+      assert.strictEqual(dots.length, 1);
+      assert.strictEqual(badge.textContent, "1");
+
+      toggleNotificationCenterSelection(dots[0].dataset.notificationSelect);
+      await markAllNotificationCenterRead();
+
+      assert.strictEqual(findByTestId(content, "notification-center-task-row").length, 0);
+      assert.strictEqual(findByTestId(content, "notification-center-empty").length, 1);
+      assert.strictEqual(markReadButton.disabled, true);
+      assert.strictEqual(badge.classList.contains("hidden"), true);
+
+      Date.now = () => new Date(2026, 3, 21, 12, 0, 0).getTime();
+      openNotificationCenter({ tab: "notifications" });
+      assert.strictEqual(findByTestId(content, "notification-center-task-row").length, 0);
+      assert.strictEqual(badge.classList.contains("hidden"), true);
+
+      Date.now = () => new Date(2026, 4, 4, 12, 1, 0).getTime();
+      openNotificationCenter({ tab: "notifications" });
+      dots = findByTestId(content, "notification-center-task-unread-dot");
+      const summaries = findByTestId(content, "notification-center-task-summary-text-0");
+      assert.strictEqual(dots.length, 1);
+      assert.strictEqual(summaries[0].textContent.startsWith("Review one-off: active"), true);
+      assert.strictEqual(badge.textContent, "1");
+    } finally {
+      Date.now = originalDateNow;
+    }
   });
 
   it("counts multiple important events from the same task row on the red badge", () => {

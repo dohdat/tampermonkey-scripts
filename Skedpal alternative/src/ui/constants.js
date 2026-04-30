@@ -142,7 +142,7 @@ export const UI_PRIORITY_COLOR_HEX_BY_VALUE = Object.freeze({
 export const TITLE_REMINDER_REGEX =
   /\bremind(?:er)?(?:\s+me)?\s+(?:in\s+)?(\d+(?:\.\d+)?)\s*(?:day|days|d)\b/i;
 export const TITLE_REMINDER_PREFIX_REGEX = /(?:^|\s)(remind(?:er)?(?:\s+me)?)(?:\s+(?:in|on|at|by))?\s+/i;
-export const NOTIFICATION_TYPE_ACTIVE = "active", NOTIFICATION_TYPE_DUE_SOON = "due-soon", NOTIFICATION_TYPE_FALLBACK = "fallback", NOTIFICATION_TYPE_FIRST_UNSCHEDULED = "first-unscheduled", NOTIFICATION_TYPE_MISSED = "missed", NOTIFICATION_TYPE_NEEDS_SCHEDULING = "needs-scheduling", NOTIFICATION_TYPE_REMINDER = "reminder", NOTIFICATION_TYPE_STREAK = "streak", FIRST_UNSCHEDULED_TASK_MESSAGE = "Next repeat has no available time slot";
+export const NOTIFICATION_TYPE_ACTIVE = "active", NOTIFICATION_TYPE_DUE_SOON = "due-soon", NOTIFICATION_TYPE_FALLBACK = "fallback", NOTIFICATION_TYPE_FIRST_UNSCHEDULED = "first-unscheduled", NOTIFICATION_TYPE_MISSED = "missed", NOTIFICATION_TYPE_NEEDS_SCHEDULING = "needs-scheduling", NOTIFICATION_TYPE_REMINDER = "reminder", NOTIFICATION_TYPE_STALE_ONE_OFF = "stale-one-off", NOTIFICATION_TYPE_STREAK = "streak", FIRST_UNSCHEDULED_TASK_MESSAGE = "Next repeat has no available time slot";
 
 export const editIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path d="M14.7 2.3a1 1 0 0 1 1.4 0l1.6 1.6a1 1 0 0 1 0 1.4l-9.2 9.2-3.3.7a.5.5 0 0 1-.6-.6l.7-3.3 9.2-9.2Z"></path><path d="M2.5 17.5h15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>`;
 export const duplicateIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="10" height="10" rx="2"></rect><rect x="2.5" y="2.5" width="10" height="10" rx="2"></rect></svg>`;
@@ -238,6 +238,7 @@ export const TASK_SELECTION_MIN_COUNT = TWO;
 export const SUBTASK_ORDER_OFFSET = 0.01;
 export const sortableHighlightClasses = ["ring-1", "ring-lime-400/50"];
 export const TASK_FUTURE_START_COLLAPSE_LABEL = "Collapse future-start tasks", TASK_FUTURE_START_EXPAND_LABEL = "Expand future-start tasks", TASK_SEQUENTIAL_FUTURE_BLOCKED_TOOLTIP_PREFIX = "Waiting for earlier sequential task";
+function queryByTestId(testId) { return document.querySelector ? document.querySelector(`[data-test-skedpal='${testId}']`) : null; }
 export const domRefs = {
   views: [...document.querySelectorAll(".view")],
   navButtons: [...document.querySelectorAll(".nav-btn")],
@@ -496,6 +497,7 @@ export const domRefs = {
     ? document.querySelector("[data-test-skedpal='nav-tasks-reminder-badge']")
     : null,
   horizonInput: document.getElementById("horizon"),
+  staleOneOffTaskDaysInput: document.getElementById("stale-one-off-task-days"),
   autoSortNewTasksCheckbox: document.getElementById("auto-sort-new-tasks"),
   taskCompletionSoundEnabledCheckbox: document.getElementById("task-completion-sound-enabled"),
   animationsEnabledCheckbox: document.getElementById("animations-enabled"),
@@ -511,35 +513,17 @@ export const domRefs = {
   notificationZoomButton: document.getElementById("notification-zoom"),
   notificationUndoButton: document.getElementById("notification-undo"),
   notificationCloseButton: document.getElementById("notification-close"),
-  floatingActions: document.querySelector
-    ? document.querySelector("[data-test-skedpal='floating-actions']")
-    : null,
-  floatingRescheduleBtn: document.querySelector
-    ? document.querySelector("[data-test-skedpal='reschedule-btn']")
-    : null,
-  taskFloatingPanels: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-floating-panels']")
-    : null,
-  appHeaderMain: document.querySelector
-    ? document.querySelector("[data-test-skedpal='app-header-main']")
-    : null,
-  appHeaderSidebarToggleSlot: document.querySelector
-    ? document.querySelector("[data-test-skedpal='app-header-sidebar-toggle-slot']")
-    : null,
+  floatingActions: queryByTestId("floating-actions"),
+  floatingRescheduleBtn: queryByTestId("reschedule-btn"),
+  taskFloatingPanels: queryByTestId("task-floating-panels"),
+  appHeaderMain: queryByTestId("app-header-main"),
+  appHeaderSidebarToggleSlot: queryByTestId("app-header-sidebar-toggle-slot"),
   tasksCalendarSplitWrap: document.getElementById("tasks-calendar-split"),
   tasksView: document.getElementById("tasks"),
-  tasksCalendarToggleBtn: document.querySelector
-    ? document.querySelector("[data-test-skedpal='view-calendar-btn']")
-    : null,
-  appHeader: document.querySelector
-    ? document.querySelector("[data-test-skedpal='app-header']")
-    : null,
-  appMainContent: document.querySelector
-    ? document.querySelector("[data-test-skedpal='app-main-content']")
-    : null,
-  calendarViewDayOnly: document.querySelector
-    ? document.querySelector("[data-test-skedpal='calendar-view-day-only']")
-    : null,
+  tasksCalendarToggleBtn: queryByTestId("view-calendar-btn"),
+  appHeader: queryByTestId("app-header"),
+  appMainContent: queryByTestId("app-main-content"),
+  calendarViewDayOnly: queryByTestId("calendar-view-day-only"),
   calendarSidebarToggleSlot: document.querySelector
     ? document.querySelector("[data-test-skedpal='calendar-sidebar-toggle-slot']")
     : null,

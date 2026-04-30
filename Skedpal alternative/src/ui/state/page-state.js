@@ -38,6 +38,7 @@ export const state = {
   notificationCenterTab: "notifications",
   notificationActivityItems: [],
   notificationReadIds: new Set(),
+  notificationReadTimestamps: new Map(),
   notificationSelectedReadIds: new Set(),
   taskTitleEditCleanup: null,
   taskTitleNeedsSubsectionPrefix: false,

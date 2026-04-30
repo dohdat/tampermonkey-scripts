@@ -194,6 +194,7 @@ describe("db", () => {
   it("getSettings returns defaults when empty", async () => {
     const settings = await getSettings();
     assert.strictEqual(settings.schedulingHorizonDays, DEFAULT_SETTINGS.schedulingHorizonDays);
+    assert.strictEqual(settings.staleOneOffTaskDays, DEFAULT_SETTINGS.staleOneOffTaskDays);
     assert.strictEqual(settings.defaultTimeMapId, DEFAULT_SETTINGS.defaultTimeMapId);
     assert.deepStrictEqual(settings.googleCalendarIds, DEFAULT_SETTINGS.googleCalendarIds);
     assert.deepStrictEqual(settings.googleCalendarTaskSettings, DEFAULT_SETTINGS.googleCalendarTaskSettings);
@@ -225,6 +226,7 @@ describe("db", () => {
     await saveSettings({ schedulingHorizonDays: 7, defaultTimeMapId: "tm-1" });
     const settings = await getSettings();
     assert.strictEqual(settings.schedulingHorizonDays, 7);
+    assert.strictEqual(settings.staleOneOffTaskDays, DEFAULT_SETTINGS.staleOneOffTaskDays);
     assert.strictEqual(settings.defaultTimeMapId, "tm-1");
     assert.deepStrictEqual(settings.googleCalendarIds, DEFAULT_SETTINGS.googleCalendarIds);
     assert.deepStrictEqual(settings.googleCalendarTaskSettings, DEFAULT_SETTINGS.googleCalendarTaskSettings);

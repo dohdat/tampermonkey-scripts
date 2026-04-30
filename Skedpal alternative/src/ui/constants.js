@@ -326,6 +326,10 @@ export const domRefs = {
   taskBulkEditCount: document.getElementById("task-bulk-edit-count"),
   taskBulkEditApplyBtn: document.getElementById("task-bulk-edit-apply"),
   taskBulkEditCancelBtn: document.getElementById("task-bulk-edit-cancel"),
+  taskBulkEditDuplicateBtn: document.getElementById("task-bulk-edit-duplicate"),
+  taskBulkEditReminderBtn: document.getElementById("task-bulk-edit-reminder"),
+  taskBulkEditCompleteBtn: document.getElementById("task-bulk-edit-complete"),
+  taskBulkEditDeleteBtn: document.getElementById("task-bulk-edit-delete"),
   taskBulkEditPriorityInput: document.getElementById("task-bulk-edit-priority"),
   taskBulkEditDeadlineInput: document.getElementById("task-bulk-edit-deadline"),
   taskBulkEditDeadlineClearBtn: document.querySelector

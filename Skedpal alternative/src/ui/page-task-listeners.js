@@ -1,7 +1,7 @@
 import {
   GRAMMAR_FIX_SUCCESS_FEEDBACK_MS,
   REPORT_TIMEMAP_SEARCH_DEBOUNCE_MS,
-  TASK_TITLE_MAX_LENGTH,
+  TASK_SELECTION_MIN_COUNT, TASK_TITLE_MAX_LENGTH,
   domRefs,
   grammarSuccessIconSvg,
   sparklesIconSvg
@@ -188,9 +188,7 @@ async function handleTaskSelectionCompleteClick() { await completeSelectedTasks(
 async function handleTaskSelectionDeleteClick() { await deleteSelectedTasks(); }
 function handleTaskSelectionClearClick() { clearTaskSelection(); }
 function handleDocumentTaskSelectionClick(event) { handleTaskSelectionDocumentClick(event); }
-function handleDocumentTaskSelectionPaste(event) {
-  void taskSelectionImagePasteController.handlePaste(event);
-}
+function handleDocumentTaskSelectionPaste(event) { void taskSelectionImagePasteController.handlePaste(event); }
 
 function isEditableTaskSelectionShortcutTarget(target) {
   if (!target) {return false;}
@@ -205,12 +203,14 @@ function isSelectAllTaskSelectionShortcut(event) {
   if (!(event.ctrlKey || event.metaKey)) {return false;}
   return event.key === "a" || event.key === "A";
 }
+function openBulkEditForCurrentSelection(triggerElement = null) { if (!state.bulkEditActive && getSelectedTaskIds().length >= TASK_SELECTION_MIN_COUNT) {openBulkEditBanner("", { triggerElement });} }
 
 function handleDocumentTaskSelectionKeydown(event) {
   if (isSelectAllTaskSelectionShortcut(event)) {
     if (isEditableTaskSelectionShortcutTarget(event.target)) {return;}
     event.preventDefault();
     selectAllVisibleTasks();
+    openBulkEditForCurrentSelection(event.target || null);
     return;
   }
   if (event?.key !== "Escape") {return;}
@@ -225,7 +225,7 @@ function handleDocumentTaskSelectionKeydown(event) {
 }
 
 async function handleTaskListClickEvent(event) {
-  if (handleTaskSelectionClick(event)) {return;}
+  if (handleTaskSelectionClick(event)) {openBulkEditForCurrentSelection(event?.target || null); return;}
   if (handleTaskTitleClick(event)) {return;}
   if (await handleAddTaskGrammarClick(event)) {return;}
   if (handleAddTaskLiteralClick(event)) {return;}
@@ -502,16 +502,16 @@ function setupTaskToggle(cleanupFns) {
 
 function setupTaskSelectionBar(cleanupFns) {
   const selectionControls = [
-    [domRefs.taskSelectionDateBtn, handleTaskSelectionDateClick],
-    [domRefs.taskSelectionPriorityBtn, handleTaskSelectionPriorityClick],
-    [domRefs.taskSelectionDuplicateBtn, handleTaskSelectionDuplicateClick],
-    [domRefs.taskSelectionReminderBtn, handleTaskSelectionReminderClick],
-    [domRefs.taskSelectionEditBtn, handleTaskSelectionEditClick],
-    [domRefs.taskSelectionCompleteBtn, handleTaskSelectionCompleteClick],
-    [domRefs.taskSelectionDeleteBtn, handleTaskSelectionDeleteClick],
-    [domRefs.taskSelectionClearBtn, handleTaskSelectionClearClick]
+    [domRefs.taskSelectionDateBtn, handleTaskSelectionDateClick], [domRefs.taskSelectionPriorityBtn, handleTaskSelectionPriorityClick],
+    [domRefs.taskSelectionDuplicateBtn, handleTaskSelectionDuplicateClick], [domRefs.taskSelectionReminderBtn, handleTaskSelectionReminderClick],
+    [domRefs.taskSelectionEditBtn, handleTaskSelectionEditClick], [domRefs.taskSelectionCompleteBtn, handleTaskSelectionCompleteClick],
+    [domRefs.taskSelectionDeleteBtn, handleTaskSelectionDeleteClick], [domRefs.taskSelectionClearBtn, handleTaskSelectionClearClick]
   ];
-  selectionControls.forEach(([element, handler]) => {
+  const bulkEditControls = [
+    [domRefs.taskBulkEditDuplicateBtn, handleTaskSelectionDuplicateClick], [domRefs.taskBulkEditReminderBtn, handleTaskSelectionReminderClick],
+    [domRefs.taskBulkEditCompleteBtn, handleTaskSelectionCompleteClick], [domRefs.taskBulkEditDeleteBtn, handleTaskSelectionDeleteClick]
+  ];
+  [...selectionControls, ...bulkEditControls].forEach(([element, handler]) => {
     if (!element) {return;}
     element.addEventListener("click", handler);
     cleanupFns.push(() => element.removeEventListener("click", handler));

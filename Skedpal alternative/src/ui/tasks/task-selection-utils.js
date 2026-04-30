@@ -2,11 +2,10 @@ import { Sortable } from "../../../vendor/sortable.esm.js";
 import {
   TASK_CARD_SELECTOR,
   TASK_SELECTED_CLASS,
-  TASK_SELECTION_MIN_COUNT,
   domRefs
 } from "../constants.js";
 import { state } from "../state/page-state.js";
-import { hideTaskFloatingPanel, showTaskFloatingPanel } from "./task-floating-panel.js";
+import { hideTaskFloatingPanel } from "./task-floating-panel.js";
 
 function ensureSelectionSet() {
   if (!(state.taskSelectionIds instanceof Set)) {
@@ -91,12 +90,7 @@ export function refreshTaskSelectionUi() {
   const count = selectedIds.length;
   updateSelectionCountLabel(count);
   if (!domRefs.taskSelectionBanner) {return count;}
-  const showBanner = count >= TASK_SELECTION_MIN_COUNT && !state.bulkEditActive;
-  if (showBanner) {
-    showTaskFloatingPanel(domRefs.taskSelectionBanner);
-  } else {
-    hideTaskFloatingPanel(domRefs.taskSelectionBanner);
-  }
+  hideTaskFloatingPanel(domRefs.taskSelectionBanner);
   return count;
 }
 

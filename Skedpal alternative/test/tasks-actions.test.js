@@ -1399,7 +1399,7 @@ describe("tasks actions", () => {
     assert.ok(scheduleSummary.innerHTML.includes('data-test-skedpal="schedule-summary-scheduled-value">1'));
     assert.ok(scheduleSummary.innerHTML.includes('data-test-skedpal="schedule-summary-unscheduled-value">2'));
     assert.ok(scheduleSummary.innerHTML.includes('data-test-skedpal="schedule-summary-ignored-value">1'));
-    assert.ok(scheduleSummary.innerHTML.includes("Eligible now, but no valid slot was found."));
+    assert.ok(scheduleSummary.innerHTML.includes("No valid slot found"));
     assert.ok(scheduleSummary.innerHTML.includes("Needs scheduling tasks"));
     assert.ok(scheduleSummary.innerHTML.includes('data-schedule-summary-unscheduled-toggle="true"'));
     assert.ok(scheduleSummary.innerHTML.includes('aria-expanded="false"'));
@@ -1408,7 +1408,7 @@ describe("tasks actions", () => {
     assert.ok(scheduleSummary.innerHTML.includes('data-schedule-summary-unscheduled-task="unscheduled-1"'));
     assert.ok(scheduleSummary.innerHTML.includes("Call dentist"));
     assert.ok(scheduleSummary.innerHTML.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
-    assert.ok(scheduleSummary.innerHTML.includes("Waiting beyond the planning window."));
+    assert.ok(scheduleSummary.innerHTML.includes("Beyond planning window"));
   });
 
   it("does not notify for needs scheduling tasks during summary refresh", async () => {

@@ -258,20 +258,22 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('id="task-template-list" class="grid gap-2"'));
   });
 
-  it("splits settings into a left nav with a shared general panel", () => {
+  it("splits settings into a left nav with sections folded into general", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 
     assert.ok(markup.includes('data-test-skedpal="settings-section-layout"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-sidebar"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-nav"'));
-    assert.ok(markup.includes('data-settings-section="sections"'));
+    assert.ok(!markup.includes('data-settings-section="sections"'));
     assert.ok(markup.includes('data-settings-section="templates"'));
     assert.ok(markup.includes('data-settings-section="timemaps"'));
     assert.ok(markup.includes('data-settings-section="general"'));
-    assert.ok(markup.includes('data-settings-panel="sections"'));
     assert.ok(markup.includes('data-settings-panel="templates"'));
     assert.ok(markup.includes('data-settings-panel="timemaps"'));
     assert.ok(markup.includes('data-settings-panel="general"'));
+    assert.ok(markup.includes('class="hidden settings-general-card" data-test-skedpal="settings-sections" data-settings-panel="general"'));
+    assert.ok(markup.includes('class="settings-general-card__header" data-test-skedpal="settings-sections-header"'));
+    assert.ok(markup.includes('class="settings-general-section-row" data-test-skedpal="settings-sections-grid"'));
     assert.ok(markup.includes('data-test-skedpal="settings-reschedule-panel"'));
   });
 
@@ -329,31 +331,40 @@ describe("app shell layout", () => {
 
     assert.ok(markup.includes('data-test-skedpal="auto-sort-new-tasks-control"'));
     assert.ok(markup.includes('data-test-skedpal="auto-sort-new-tasks-track"'));
+    assert.ok(markup.includes('id="auto-reschedule-enabled"'));
+    assert.ok(markup.includes('data-test-skedpal="auto-reschedule-enabled-track"'));
     assert.ok(markup.includes('id="auto-reschedule-hours"'));
     assert.ok(markup.includes('data-test-skedpal="auto-reschedule-hours-input"'));
     assert.ok(markup.includes('id="stale-one-off-task-days"'));
     assert.ok(markup.includes('data-test-skedpal="stale-one-off-task-days-input"'));
-    assert.ok(markup.includes("Scheduling rules"));
+    assert.ok(markup.includes("Task Organization"));
+    assert.ok(markup.includes("Feedback & Notifications"));
+    assert.ok(markup.includes("Planning & Automation"));
     assert.ok(markup.includes("Planning window"));
-    assert.ok(markup.includes("One-off alerts"));
-    assert.ok(markup.includes("Tasks beyond this are counted outside the horizon."));
-    assert.ok(markup.includes("Set to 0 to run only when you reschedule manually."));
-    assert.ok(markup.includes("Show a red counter suggestion after a one-off task waits this long."));
+    assert.ok(markup.includes("One-off task alerts"));
+    assert.ok(markup.includes("Tasks beyond this are counted outside the horizon"));
+    assert.ok(markup.includes("Run scheduling algorithm periodically"));
+    assert.ok(markup.includes("How often to automatically reschedule tasks"));
+    assert.ok(markup.includes("Get reminded before one-time tasks are due"));
+    assert.ok(markup.includes("Task Status"));
     assert.ok(!markup.includes('data-test-skedpal="auto-reschedule-tooltip"'));
 
-    const horizonIndex = markup.indexOf('data-test-skedpal="horizon-input-label"');
-    const automationIndex = markup.indexOf('data-test-skedpal="auto-reschedule-label"');
-    const staleOneOffIndex = markup.indexOf('data-test-skedpal="stale-one-off-task-days-label"');
     const autoSortIndex = markup.indexOf('data-test-skedpal="auto-sort-new-tasks-label"');
+    const staleOneOffIndex = markup.indexOf('data-test-skedpal="stale-one-off-task-days-label"');
+    const horizonIndex = markup.indexOf('data-test-skedpal="horizon-copy"');
+    const automationToggleIndex = markup.indexOf('data-test-skedpal="auto-reschedule-enabled-label"');
+    const automationIndex = markup.indexOf('data-test-skedpal="auto-reschedule-label"');
     assert.ok(
-      horizonIndex !== -1 &&
-      automationIndex !== -1 &&
+      autoSortIndex !== -1 &&
       staleOneOffIndex !== -1 &&
-      autoSortIndex !== -1
+      horizonIndex !== -1 &&
+      automationToggleIndex !== -1 &&
+      automationIndex !== -1
     );
-    assert.ok(horizonIndex < automationIndex);
-    assert.ok(automationIndex < staleOneOffIndex);
-    assert.ok(staleOneOffIndex < autoSortIndex);
+    assert.ok(autoSortIndex < staleOneOffIndex);
+    assert.ok(staleOneOffIndex < horizonIndex);
+    assert.ok(horizonIndex < automationToggleIndex);
+    assert.ok(automationToggleIndex < automationIndex);
   });
 
   it("includes a calendar toolbar slot for the sidebar toggle on narrow layouts", () => {
@@ -477,7 +488,7 @@ describe("app shell layout", () => {
 
     assert.ok(
       markup.includes(
-        'class="flex flex-wrap items-center gap-2" data-test-skedpal="google-calendar-actions"'
+        'class="settings-general-actions" data-test-skedpal="google-calendar-actions"'
       )
     );
     const actionsIndex = markup.indexOf('data-test-skedpal="google-calendar-actions"');
@@ -488,21 +499,18 @@ describe("app shell layout", () => {
     assert.ok(disconnectIndex < toggleIndex);
   });
 
-  it("uses separate switch cards for sound and animation settings", () => {
+  it("groups feedback controls with one-off notifications", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 
-    assert.ok(
-      markup.includes(
-        'class="mt-3 grid gap-3 border-t border-slate-800/70 pt-3 md:grid-cols-[minmax(0,300px)_1fr] md:items-start" data-test-skedpal="animations-grid"'
-      )
-    );
-    assert.ok(
-      markup.includes('class="space-y-3" data-test-skedpal="animations-title-block"')
-    );
-    assert.ok(markup.includes('class="settings-switch-list settings-switch-list--stack settings-switch-list--fit" data-test-skedpal="sound-animations-controls"'));
+    assert.ok(markup.includes('data-test-skedpal="settings-feedback-notifications"'));
+    assert.ok(markup.includes('class="settings-general-card__header" data-test-skedpal="animations-header"'));
+    assert.ok(markup.includes('class="settings-general-card__title-block" data-test-skedpal="animations-title-block"'));
+    assert.ok(markup.includes('class="settings-general-switch-list" data-test-skedpal="sound-animations-controls"'));
     assert.ok(markup.includes('data-test-skedpal="task-completion-sound-enabled-control"'));
     assert.ok(markup.includes('data-test-skedpal="animations-enabled-control"'));
+    assert.ok(markup.includes('data-test-skedpal="feedback-notifications-separator"'));
+    assert.ok(markup.includes('data-test-skedpal="stale-one-off-task-days-input-row"'));
     assert.ok(css.includes(".settings-switch-list{display:grid;gap:var(--space-0-75);width:100%}"));
     assert.ok(css.includes("@media (min-width:768px){.settings-switch-list{grid-template-columns:repeat(2,minmax(0,1fr))}}"));
     assert.ok(css.includes(".settings-switch-list--stack{grid-template-columns:minmax(0,1fr)}"));

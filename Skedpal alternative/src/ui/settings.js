@@ -18,12 +18,6 @@ import {
   SIXTY,
   domRefs
 } from "./constants.js";
-import { AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT, AUTO_RESCHEDULE_INTERVAL_HOURS_MAX } from "../core/constants.js";
-import {
-  buildAutoRescheduleSettings,
-  normalizeAutoRescheduleIntervalHours,
-  resolveAutoRescheduleIntervalHours
-} from "../core/auto-reschedule.js";
 import { state } from "./state/page-state.js";
 import { normalizeHorizonDays, debounce } from "./utils.js";
 import { invalidateExternalEventsCache } from "./calendar-external.js";
@@ -40,6 +34,11 @@ import {
 } from "./settings-google-calendar.js";
 import { initSettingsSectionNav } from "./settings-section-nav.js";
 import { initStaleOneOffTaskDaysSetting, updateStaleOneOffTaskDaysInputValue } from "./settings-stale-one-off.js";
+import {
+  initAutoRescheduleSetting,
+  syncBackgroundAutoRescheduleAlarm,
+  updateAutoRescheduleInputValue
+} from "./settings-auto-reschedule.js";
 import { applyAnimationsSetting } from "./theme.js";
 import { resetTaskCompletionSoundContext } from "./task-completion-sound.js";
 
@@ -55,16 +54,8 @@ const {
   autoSortNewTasksCheckbox,
   taskCompletionSoundEnabledCheckbox,
   animationsEnabledCheckbox,
-  autoRescheduleHoursInput,
   taskBackgroundModeSelect
 } = domRefs;
-
-function syncBackgroundAutoRescheduleAlarm() {
-  if (!globalThis.chrome?.runtime?.sendMessage) {return;}
-  chrome.runtime.sendMessage({ type: "auto-reschedule-settings-updated" }, () => {
-    void chrome.runtime?.lastError;
-  });
-}
 
 function setBackupStatus(message) {
   if (!backupStatus) {return;}
@@ -138,13 +129,6 @@ function applyAnimationsPreference() {
 function updateAnimationsEnabledToggle() {
   if (!animationsEnabledCheckbox) {return;}
   animationsEnabledCheckbox.checked = state.settingsCache.animationsEnabled !== false;
-}
-
-function updateAutoRescheduleInputValue() {
-  if (!autoRescheduleHoursInput) {return;}
-  autoRescheduleHoursInput.value = String(
-    resolveAutoRescheduleIntervalHours(state.settingsCache)
-  );
 }
 
 function applyCollapsedPreferences(settings) {
@@ -273,27 +257,6 @@ function initAnimationsSetting(persistSettingsSafely) {
   animationsEnabledCheckbox.addEventListener("change", handleChange);
   return () => {
     animationsEnabledCheckbox.removeEventListener("change", handleChange);
-  };
-}
-
-function initAutoRescheduleSetting(persistSettings) {
-  if (!autoRescheduleHoursInput) {return () => {};}
-  autoRescheduleHoursInput.min = String(AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT);
-  autoRescheduleHoursInput.max = String(AUTO_RESCHEDULE_INTERVAL_HOURS_MAX);
-  updateAutoRescheduleInputValue();
-  async function handleChange() {
-    const intervalHours = normalizeAutoRescheduleIntervalHours(autoRescheduleHoursInput.value);
-    autoRescheduleHoursInput.value = String(intervalHours);
-    try {
-      await persistSettings(buildAutoRescheduleSettings(intervalHours));
-      syncBackgroundAutoRescheduleAlarm();
-    } catch (error) {
-      console.warn("Failed to save auto-reschedule preference.", error);
-    }
-  }
-  autoRescheduleHoursInput.addEventListener("change", handleChange);
-  return () => {
-    autoRescheduleHoursInput.removeEventListener("change", handleChange);
   };
 }
 

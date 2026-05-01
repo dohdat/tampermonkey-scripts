@@ -62,6 +62,15 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".btn.primary:disabled{background:var(--color-slate-700);border-color:var(--color-slate-700);color:var(--color-slate-400)}"));
   });
 
+  it("keeps inline task title editing controls aligned", () => {
+    const styles = readProjectFile("styles", "tailwind.input.css").replace(/\r\n/g, "\n");
+
+    assert.ok(styles.includes(".task-title-row--editing .task-title-main>.title-icon-btn{align-self:flex-start;margin-top:var(--space-0-25)}"));
+    assert.ok(styles.includes(".task-title-row--editing .task-title-text{flex:1 1 0%;width:100%;flex-direction:column;align-items:stretch;overflow:visible}"));
+    assert.ok(styles.includes(".task-title-row--editing [data-test-skedpal=\"task-title-inline-edit-row\"]{width:100%;min-width:0}"));
+    assert.ok(styles.includes(".task-title-row--editing [data-test-skedpal=\"task-title-inline-input\"]{min-width:0;min-height:var(--size-30px);line-height:var(--line-height-tight)}"));
+  });
+
   it("starts the reminder modal save action disabled in the source markup", () => {
     const markup = readProjectFile("pages", "partials", "modals.html");
 

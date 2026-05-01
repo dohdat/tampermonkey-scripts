@@ -63,10 +63,7 @@ describe("section header layout", () => {
       css.includes(".subsection-title-row .title-icon-btn>span{display:inline-flex;align-items:center;justify-content:center}")
     );
     assert.ok(
-      css.includes(".subsection-collapsed-task-count{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:0 0 auto;height:var(--size-14px);min-width:var(--size-14px);padding:0 var(--size-1px);font-size:var(--font-size-xs);font-weight:400;line-height:var(--size-14px);color:rgba(var(--color-slate-400-rgb),.86);opacity:.86;font-variant-numeric:tabular-nums;cursor:default;user-select:none;transition:color var(--motion-base) ease,opacity var(--motion-base) ease}")
-    );
-    assert.ok(
-      css.includes(".subsection-title-row:hover .subsection-collapsed-task-count,.subsection-title-row:focus-within .subsection-collapsed-task-count{color:var(--color-slate-100);opacity:1}")
+      css.includes(".subsection-collapsed-task-count{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:0 0 auto;height:var(--size-14px);min-width:var(--size-14px);margin-left:calc(var(--space-0-35) * -1);padding:0 var(--size-1px);font-size:var(--font-size-xs);font-weight:400;line-height:var(--size-14px);color:inherit;opacity:1;font-variant-numeric:tabular-nums;cursor:default;user-select:none}")
     );
     assert.ok(
       css.includes('[data-test-skedpal="subsection-collapse-btn"]{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}')

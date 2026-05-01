@@ -38,6 +38,10 @@ function resolveEventColor(event, calendarId) {
   return { colorId, colorHex };
 }
 
+function resolveEventCreatedAt(event) {
+  return event.created ?? "";
+}
+
 function normalizeCancelledEvent(event, calendarId, includeCancelled) {
   if (event.status !== "cancelled") {return null;}
   if (!includeCancelled || !event.id) {return null;}
@@ -58,6 +62,7 @@ function normalizeTimedEvent(event, calendarId) {
     title: event.summary || "Busy",
     link: event.htmlLink || "",
     description: event.description || "",
+    createdAt: resolveEventCreatedAt(event),
     attendees: normalizeGoogleEventAttendees(event.attendees),
     extendedProperties: event.extendedProperties || null,
     allDay,

@@ -227,6 +227,17 @@ function resolveCompletedOccurrences(existingTask) {
     : [];
 }
 
+function resolveCreatedAt(existingTask, event, now) {
+  if (existingTask?.createdAt) {return existingTask.createdAt;}
+  const eventCreatedAt = event?.createdAt || event?.created || "";
+  const eventCreatedTime = Date.parse(eventCreatedAt);
+  if (Number.isFinite(eventCreatedTime)) {
+    return new Date(eventCreatedTime).toISOString();
+  }
+  const current = now instanceof Date ? now : new Date(now);
+  return Number.isNaN(current.getTime()) ? new Date().toISOString() : current.toISOString();
+}
+
 function resolveDurationFromDefaults(existingTask, defaults) {
   return existingTask?.durationMin ?? defaults.durationMin ?? null;
 }
@@ -241,7 +252,8 @@ export function buildCalendarTaskPayload({
   sectionId,
   subsectionId,
   existingTask = null,
-  order
+  order,
+  now = new Date()
 } = {}) {
   if (!isValidCalendarEvent(event)) {return null;}
   const taskId = buildGoogleCalendarTaskId(event.calendarId, event.id);
@@ -267,6 +279,7 @@ export function buildCalendarTaskPayload({
     id: taskId,
     title,
     externalTitle,
+    createdAt: resolveCreatedAt(existingTask, event, now),
     durationMin,
     minBlockMin,
     priority,
@@ -315,6 +328,7 @@ function hasCalendarTaskChanged(existingTask, nextTask) {
     "deadline",
     "startFrom",
     "link",
+    "createdAt",
     "section",
     "subsection"
   ];
@@ -364,7 +378,8 @@ function buildCalendarTaskUpdateForEvent(event, settings, tasksSnapshot, tasksBy
     sectionId: taskSettings.sectionId || "",
     subsectionId: taskSettings.subsectionId || "",
     existingTask: effectiveExistingTask,
-    order
+    order,
+    now
   });
   if (!payload) {return null;}
   return { payload, existingTask, calendarId };

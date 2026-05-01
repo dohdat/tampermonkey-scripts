@@ -76,6 +76,7 @@ describe("calendar task import", () => {
           id: "evt-1",
           calendarId: "cal-1",
           title: "Planning",
+          createdAt: "2026-01-08T10:00:00.000Z",
           link: "https://calendar.google.com",
           start,
           end
@@ -93,7 +94,67 @@ describe("calendar task import", () => {
     assert.deepStrictEqual(task.timeMapIds, ["tm-template"]);
     assert.strictEqual(task.title, "Planning");
     assert.strictEqual(task.externalTitle, "Planning");
+    assert.strictEqual(task.createdAt, "2026-01-08T10:00:00.000Z");
     assert.strictEqual(task.durationMin, 45);
+  });
+
+  it("uses the import time when a calendar task has no event creation timestamp", () => {
+    const now = new Date("2026-01-09T12:00:00Z");
+    const { tasksToSave } = buildCalendarTaskUpdates({
+      events: [
+        {
+          id: "evt-no-created",
+          calendarId: "cal-1",
+          title: "No created timestamp",
+          link: "",
+          start: new Date("2026-01-10T09:00:00Z"),
+          end: new Date("2026-01-10T10:00:00Z")
+        }
+      ],
+      settings: {
+        googleCalendarTaskSettings: {
+          "cal-1": { treatAsTasks: true }
+        }
+      },
+      tasks: [],
+      now
+    });
+    assert.strictEqual(tasksToSave.length, 1);
+    assert.strictEqual(tasksToSave[0].createdAt, now.toISOString());
+  });
+
+  it("backfills missing creation timestamps on existing imported calendar tasks", () => {
+    const taskId = buildGoogleCalendarTaskId("cal-1", "evt-existing-no-created");
+    const now = new Date("2026-01-09T12:00:00Z");
+    const { tasksToSave } = buildCalendarTaskUpdates({
+      events: [
+        {
+          id: "evt-existing-no-created",
+          calendarId: "cal-1",
+          title: "Existing missing created",
+          link: "",
+          start: new Date("2026-01-10T09:00:00Z"),
+          end: new Date("2026-01-10T10:00:00Z")
+        }
+      ],
+      settings: {
+        googleCalendarTaskSettings: {
+          "cal-1": { treatAsTasks: true }
+        }
+      },
+      tasks: [
+        {
+          id: taskId,
+          title: "Existing missing created",
+          externalTitle: "Existing missing created",
+          timeMapIds: [],
+          scheduleStatus: "unscheduled"
+        }
+      ],
+      now
+    });
+    assert.strictEqual(tasksToSave.length, 1);
+    assert.strictEqual(tasksToSave[0].createdAt, now.toISOString());
   });
 
   it("keeps existing task placement choices", () => {
@@ -476,6 +537,7 @@ describe("calendar task import", () => {
       deadline: null,
       startFrom: null,
       link: "",
+      createdAt: "2026-01-16T08:00:00.000Z",
       section: "",
       subsection: "",
       timeMapIds: [],
@@ -487,6 +549,7 @@ describe("calendar task import", () => {
           id: "evt-unchanged",
           calendarId: "cal-7",
           title: "Stable",
+          createdAt: "2026-01-16T08:00:00.000Z",
           link: "",
           start,
           end
@@ -514,6 +577,7 @@ describe("calendar task import", () => {
       deadline: null,
       startFrom: null,
       link: "",
+      createdAt: "2026-01-17T08:00:00.000Z",
       section: "",
       subsection: "",
       timeMapIds: null,
@@ -525,6 +589,7 @@ describe("calendar task import", () => {
           id: "evt-empty-maps",
           calendarId: "cal-8",
           title: "Stable missing maps",
+          createdAt: "2026-01-17T08:00:00.000Z",
           link: "",
           start,
           end

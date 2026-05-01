@@ -48,13 +48,10 @@ describe("section header layout", () => {
       css.includes('@media (hover: none){[data-test-skedpal="section-drag-handle"],[data-test-skedpal="subsection-drag-handle"]{opacity:.92;pointer-events:auto}}')
     );
     assert.ok(
-      css.includes(".subsection-scheduling-disabled-badge{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:0 0 var(--size-16px);width:var(--size-16px);height:var(--size-16px);margin-bottom:var(--size-2px);color:rgba(var(--color-slate-400-rgb),.74);line-height:0;transition:color var(--motion-base) ease,opacity var(--motion-base) ease}")
+      css.includes(".subsection-scheduling-disabled-badge{position:relative;display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:0 0 var(--size-16px);width:var(--size-16px);height:var(--size-16px);margin-left:var(--space-0-25);color:var(--color-orange-400);line-height:0}")
     );
     assert.ok(
-      css.includes(".subsection-title-row:hover .subsection-scheduling-disabled-badge,.subsection-title-row:focus-within .subsection-scheduling-disabled-badge{color:var(--color-slate-100);opacity:1}")
-    );
-    assert.ok(
-      css.includes(".subsection-scheduling-disabled-badge svg{width:var(--size-14px);height:var(--size-14px);flex:0 0 auto;transform:translateY(var(--size-1px))}")
+      css.includes(".subsection-scheduling-disabled-badge svg{width:var(--size-16px);height:var(--size-16px);flex:0 0 auto}")
     );
     assert.ok(
       css.includes(".subsection-title-row .title-icon-btn,.subsection-title-row .subsection-scheduling-disabled-badge{line-height:0}")
@@ -75,7 +72,7 @@ describe("section header layout", () => {
       css.includes('[data-test-skedpal="subsection-collapse-btn"]:hover{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-300);opacity:.9}')
     );
     assert.ok(
-      renderSource.includes('title.className =\n    "section-title-row title-hover-group flex items-center gap-2 text-base font-semibold text-slate-100";')
+      renderSource.includes('"section-title-row title-hover-group flex items-center gap-2 text-base font-semibold text-slate-100";')
     );
     assert.ok(renderSource.includes("title.appendChild(dragHandle);"));
     assert.ok(

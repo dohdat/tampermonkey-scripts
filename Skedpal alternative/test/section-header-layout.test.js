@@ -48,7 +48,7 @@ describe("section header layout", () => {
       css.includes('@media (hover: none){[data-test-skedpal="section-drag-handle"],[data-test-skedpal="subsection-drag-handle"]{opacity:.92;pointer-events:auto}}')
     );
     assert.ok(
-      css.includes(".subsection-scheduling-disabled-badge{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:0 0 var(--size-16px);width:var(--size-16px);height:var(--size-16px);color:rgba(var(--color-slate-400-rgb),.74);line-height:0;transition:color var(--motion-base) ease,opacity var(--motion-base) ease}")
+      css.includes(".subsection-scheduling-disabled-badge{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:0 0 var(--size-16px);width:var(--size-16px);height:var(--size-16px);margin-bottom:var(--size-2px);color:rgba(var(--color-slate-400-rgb),.74);line-height:0;transition:color var(--motion-base) ease,opacity var(--motion-base) ease}")
     );
     assert.ok(
       css.includes(".subsection-title-row:hover .subsection-scheduling-disabled-badge,.subsection-title-row:focus-within .subsection-scheduling-disabled-badge{color:var(--color-slate-100);opacity:1}")

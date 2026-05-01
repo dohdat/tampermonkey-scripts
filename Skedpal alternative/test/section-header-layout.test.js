@@ -42,10 +42,16 @@ describe("section header layout", () => {
       css.includes('@media (hover: none){[data-test-skedpal="section-drag-handle"],[data-test-skedpal="subsection-drag-handle"]{opacity:.92;pointer-events:auto}}')
     );
     assert.ok(
-      css.includes(".subsection-scheduling-disabled-badge{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;color:rgba(var(--color-slate-400-rgb),.74);line-height:1}")
+      css.includes(".subsection-scheduling-disabled-badge{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;color:rgba(var(--color-slate-400-rgb),.74);line-height:1;transition:color var(--motion-base) ease,opacity var(--motion-base) ease}")
     );
     assert.ok(
-      css.includes(".subsection-collapsed-task-count{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex-shrink:0;padding:0 var(--size-1px);font-size:var(--font-size-xs);font-weight:400;line-height:1;color:rgba(var(--color-slate-400-rgb),.86);opacity:.86;font-variant-numeric:tabular-nums;cursor:default;user-select:none}")
+      css.includes(".subsection-title-row:hover .subsection-scheduling-disabled-badge,.subsection-title-row:focus-within .subsection-scheduling-disabled-badge{color:var(--color-slate-100);opacity:1}")
+    );
+    assert.ok(
+      css.includes(".subsection-collapsed-task-count{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex-shrink:0;padding:0 var(--size-1px);font-size:var(--font-size-xs);font-weight:400;line-height:1;color:rgba(var(--color-slate-400-rgb),.86);opacity:.86;font-variant-numeric:tabular-nums;cursor:default;user-select:none;transition:color var(--motion-base) ease,opacity var(--motion-base) ease}")
+    );
+    assert.ok(
+      css.includes(".subsection-title-row:hover .subsection-collapsed-task-count,.subsection-title-row:focus-within .subsection-collapsed-task-count{color:var(--color-slate-100);opacity:1}")
     );
     assert.ok(
       css.includes('[data-test-skedpal="subsection-collapse-btn"]{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}')

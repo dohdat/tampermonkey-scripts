@@ -198,7 +198,7 @@ export function buildCollapsedSubsectionTaskCount(taskCount) {
   const countLabel = formatCollapsedSubsectionTaskCount(count);
   const countBadge = document.createElement("span");
   countBadge.className = "subsection-collapsed-task-count";
-  countBadge.textContent = String(count);
+  countBadge.textContent = `(${count})`;
   countBadge.setAttribute("aria-label", countLabel);
   countBadge.setAttribute("data-skedpal-tooltip", `${countLabel} hidden in this collapsed subsection`);
   countBadge.setAttribute("data-test-skedpal", "subsection-collapsed-task-count");

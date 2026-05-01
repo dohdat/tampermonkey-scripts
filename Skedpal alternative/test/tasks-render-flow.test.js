@@ -417,7 +417,7 @@ describe("tasks render flow", () => {
     const counts = taskList.querySelectorAll("[data-test-skedpal='subsection-collapsed-task-count']");
 
     assert.strictEqual(counts.length, 1);
-    assert.strictEqual(counts[0].textContent, "2");
+    assert.strictEqual(counts[0].textContent, "(2)");
     assert.strictEqual(counts[0].attributes["aria-label"], "2 tasks");
     assert.strictEqual(
       counts[0].attributes["data-skedpal-tooltip"],

@@ -33,7 +33,7 @@ describe("task modal layout", () => {
   });
 
   it("normalizes add and edit task form control height and select chrome", () => {
-    const styles = readProjectFile("styles", "tailwind.input.css");
+    const styles = readProjectFile("styles", "tailwind.input.css").replace(/\r\n/g, "\n");
 
     assert.ok(styles.includes(".task-modal__section:not(.task-modal__section--title) .field-input,.task-modal__section:not(.task-modal__section--title) .priority-dropdown__trigger{min-height:calc(var(--space-2-5) + var(--size-4px));padding-top:var(--space-0-45);padding-bottom:var(--space-0-45);font-size:var(--font-size-sm);line-height:var(--line-height-tight)}"));
     assert.ok(styles.includes(".task-modal__panel{width:min(var(--size-900px),100%);max-height:calc(100vh - var(--space-2-5));background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--size-10px);"));

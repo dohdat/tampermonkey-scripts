@@ -50,7 +50,7 @@ function buildTaskSummaryRowElement() {
 
 function buildSummaryIcon({ tooltip, testId, iconSvg, color, ariaLabel = "" }) {
   const icon = document.createElement("span");
-  icon.className = "title-icon-btn";
+  icon.className = "title-icon-btn task-summary-status-icon";
   if (ariaLabel) {
     icon.setAttribute("role", "img");
     icon.setAttribute("aria-label", ariaLabel);
@@ -157,7 +157,7 @@ export function buildRepeatStreakBadge(streak) {
   if (!streak?.shouldDisplay || !streak?.current) {return null;}
   const badge = document.createElement("span");
   badge.className =
-    "inline-flex items-center gap-1 rounded-full border px-2 py-1 text-xs font-semibold";
+    "task-repeat-streak-badge inline-flex items-center gap-1 border px-2 py-1 text-xs font-semibold";
   badge.setAttribute("data-test-skedpal", "task-repeat-streak");
   badge.setAttribute("data-skedpal-tooltip", buildRepeatStreakTitle(streak));
   const accentColor = streak.isLastChance
@@ -165,7 +165,9 @@ export function buildRepeatStreakBadge(streak) {
     : themeColors.amber400;
   badge.style.borderColor = accentColor;
   badge.style.color = accentColor;
-  badge.style.backgroundColor = `${accentColor}1a`;
+  badge.style.setProperty?.("--task-repeat-streak-fill", `${accentColor}1a`);
+  badge.style["--task-repeat-streak-fill"] = `${accentColor}1a`;
+  badge.style.borderRadius = "var(--radius-ui-sm)";
 
   const icon = document.createElement("span");
   icon.setAttribute("data-test-skedpal", "task-repeat-streak-icon");

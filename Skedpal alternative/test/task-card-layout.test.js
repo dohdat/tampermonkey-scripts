@@ -82,6 +82,12 @@ describe("task card layout styles", () => {
       css.includes('.task-title-cluster>[data-test-skedpal="task-duration"],.task-title-cluster>[data-test-skedpal="task-repeat-streak"]{flex:0 0 auto}')
     );
     assert.ok(
+      css.includes(".task-repeat-streak-badge{background-color:transparent;opacity:.68;transition:background-color var(--motion-base) ease,opacity var(--motion-base) ease,color var(--motion-base) ease,border-color var(--motion-base) ease}")
+    );
+    assert.ok(
+      css.includes(".task-card-shell:hover .task-repeat-streak-badge,.task-card-shell:focus-within .task-repeat-streak-badge,.task-repeat-streak-badge:hover,.task-repeat-streak-badge:focus-visible{background-color:var(--task-repeat-streak-fill);opacity:1}")
+    );
+    assert.ok(
       css.includes(".task-title-modified-timemap{display:inline-flex;align-items:center;align-self:center;justify-content:center;width:var(--size-16px);height:var(--size-16px);border:var(--size-1px) solid rgba(var(--color-lime-300-rgb),.78);border-radius:var(--radius-ui-sm);")
     );
     assert.ok(
@@ -104,6 +110,9 @@ describe("task card layout styles", () => {
     );
     assert.ok(
       css.includes('.task-card-shell:hover [data-test-skedpal="task-summary-scheduled-time"],.task-card-shell:focus-within [data-test-skedpal="task-summary-scheduled-time"],[data-test-skedpal="task-summary-scheduled-time"]:hover{background:transparent;color:var(--color-slate-100);opacity:1}')
+    );
+    assert.ok(
+      css.includes(".task-summary-status-icon{border-radius:var(--radius-ui-sm)!important}")
     );
     assert.ok(
       css.includes(".task-details{margin-top:var(--space-0-35);display:flex;flex-direction:column;gap:var(--space-0-35);padding:var(--space-0-45);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.6);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-900-rgb),.55);box-shadow:var(--shadow-float)}")

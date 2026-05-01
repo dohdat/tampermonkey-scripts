@@ -518,6 +518,12 @@ describe("app shell layout", () => {
       css.includes(".calendar-event-icon svg{display:block;width:100%;height:100%}")
     );
     assert.ok(
+      css.includes(".calendar-event-icon--notes{color:var(--color-amber-300);opacity:1;line-height:1;vertical-align:-0.125em}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-title-main--with-inline-icons .calendar-event-icon--notes{margin-left:var(--space-0-25);margin-right:0}")
+    );
+    assert.ok(
       css.includes('.calendar-grid{--calendar-toolbar-height:var(--size-60px);--calendar-time-column-width:var(--size-90px);display:flex;flex-direction:column;gap:0;border-radius:var(--size-16px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb), .6);overflow:visible}')
     );
     assert.ok(

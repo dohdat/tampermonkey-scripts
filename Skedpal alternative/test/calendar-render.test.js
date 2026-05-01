@@ -186,6 +186,7 @@ describe("calendar render", () => {
       }
     ];
     state.tasksTimeMapsCache = [{ id: "tm-1", color: "#22c55e" }];
+    state.settingsCache.taskBackgroundMode = "timemap";
 
     await renderCalendar(tasks);
 
@@ -200,6 +201,7 @@ describe("calendar render", () => {
     assert.strictEqual(events[0].attributes.tabindex, "0");
     assert.strictEqual(events[0].attributes["aria-label"], "Focus block. 9:00 AM - 10:00 AM.");
     assert.strictEqual(events[0].attributes.title, undefined);
+    assert.strictEqual(events[0].style["--calendar-event-accent-color"], "#22c55e");
     const resizeHandles = findByTestId(events[0], "calendar-event-resize-handle");
     assert.strictEqual(resizeHandles.length, 1);
     const titles = findByTestId(events[0], "calendar-event-title");
@@ -236,7 +238,6 @@ describe("calendar render", () => {
       }
     ];
     state.tasksTimeMapsCache = [{ id: "tm-1", color: "#22c55e" }];
-
     await renderCalendar(tasks);
 
     const events = findByTestId(domRefs.calendarGrid, "calendar-event");
@@ -432,6 +433,7 @@ describe("calendar render", () => {
     assert.strictEqual(track.length, 1);
     assert.strictEqual(trackValue.length, 1);
     assert.strictEqual(trackValue[0].textContent, "2");
+    assert.strictEqual(events[0].style["--calendar-event-accent-color"], "#22c55e");
     assert.strictEqual(ribbons.length, 1);
     assert.strictEqual(events[0].children.indexOf(trackWrap[0]) + 1, events[0].children.indexOf(ribbons[0]));
   });

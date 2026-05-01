@@ -63,12 +63,15 @@ describe("animation styles", () => {
     assert.ok(css.includes(".calendar-event:hover .calendar-event-delete,.calendar-event:focus-within .calendar-event-delete,.calendar-event-delete:focus-visible{opacity:1;pointer-events:auto}"));
   });
 
-  it("keeps selected calendar events visibly raised", () => {
+  it("keeps selected calendar events marked with a left accent", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
+    const selectedRule = css.match(/\.calendar-event--selected\{[^}]+\}/)?.[0] || "";
 
     assert.ok(css.includes(".calendar-event--selected{"));
-    assert.ok(css.includes("border-color:rgba(var(--color-white-rgb),.72)!important"));
-    assert.ok(css.includes("0 var(--size-8px) var(--size-18px) rgba(var(--color-black-rgb),.2)"));
+    assert.ok(selectedRule.includes("border-color:var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.72))!important"));
+    assert.ok(css.includes('.calendar-event--selected::before{content:"";position:absolute;inset:0 auto 0 0;z-index:3;width:var(--size-8px);background-color:var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9));pointer-events:none}'));
+    assert.ok(!selectedRule.includes("border-color:rgba(var(--color-amber-400-rgb),.92)!important"));
+    assert.ok(!selectedRule.includes("border-color:rgba(var(--color-white-rgb),.72)!important"));
   });
 
   it("keeps calendar event cursors clear for click and drag states", () => {

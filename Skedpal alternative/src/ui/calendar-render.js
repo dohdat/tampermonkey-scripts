@@ -135,6 +135,14 @@ export function getCalendarEventStyles(event, timeMapColorById) {
   };
 }
 
+function applyCalendarEventStyles(block, styles) {
+  if (!styles) {return;}
+  block.style.backgroundColor = styles.backgroundColor;
+  block.style.borderColor = styles.borderColor;
+  block.style.setProperty?.("--calendar-event-accent-color", styles.borderColor);
+  block.style["--calendar-event-accent-color"] = styles.borderColor;
+}
+
 function isAllDayExternalEvent(event) {
   return event?.source === "external" && Boolean(event?.allDay);
 }
@@ -395,10 +403,7 @@ function buildCalendarEventBlock(item, timeMapColorById) {
   const source = applyEventDataset(block, item);
   const showFutureStartIndicator = shouldShowFutureStartIndicator(item.event, source);
   const styles = getCalendarEventStyles(item.event, timeMapColorById);
-  if (styles) {
-    block.style.backgroundColor = styles.backgroundColor;
-    block.style.borderColor = styles.borderColor;
-  }
+  applyCalendarEventStyles(block, styles);
   if (source === "task") {
     block.classList.add("calendar-event--task");
     block.classList.add("calendar-event--pinnable");
@@ -456,10 +461,7 @@ function buildAllDayEventBlock(event, timeMapColorById) {
   block.className = "calendar-event calendar-event--all-day";
   const source = applyEventDataset(block, item);
   const styles = getCalendarEventStyles(event, timeMapColorById);
-  if (styles) {
-    block.style.backgroundColor = styles.backgroundColor;
-    block.style.borderColor = styles.borderColor;
-  }
+  applyCalendarEventStyles(block, styles);
   if (event.end < new Date()) {
     block.classList.add("calendar-event--past");
   }

@@ -1300,6 +1300,7 @@ describe("task card", () => {
     const indicator = findByTestAttr(card, "task-summary-out-of-range");
     assert.ok(summary);
     assert.ok(indicator);
+    assert.ok(indicator.className.includes("task-summary-status-icon"));
   });
 
   it("prioritizes summary indicators when multiple are true", () => {

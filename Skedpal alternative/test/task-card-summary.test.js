@@ -129,6 +129,11 @@ describe("task card summary", () => {
     assert.ok(dueSoon.attributes["data-skedpal-tooltip"].includes("Due"));
     assert.ok(steady);
     assert.strictEqual(steady.attributes["data-skedpal-tooltip"], "Streak 7.");
+    assert.strictEqual(steady.className.includes("rounded-full"), false);
+    assert.ok(steady.className.includes("task-repeat-streak-badge"));
+    assert.strictEqual(steady.style.backgroundColor, undefined);
+    assert.strictEqual(steady.style["--task-repeat-streak-fill"], "#fbbf251a");
+    assert.strictEqual(steady.style.borderRadius, "var(--radius-ui-sm)");
     assert.strictEqual(steady.children[1].textContent, "7");
   });
 

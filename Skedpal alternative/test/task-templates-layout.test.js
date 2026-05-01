@@ -15,6 +15,7 @@ function readProjectFile(...segments) {
 describe("task templates layout", () => {
   it("renders compact template card and subtask class structures", () => {
     const source = readProjectFile("src", "ui", "task-templates.js");
+    const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
       source.includes(
@@ -38,6 +39,7 @@ describe("task templates layout", () => {
     );
     assert.ok(source.includes('"ml-3 space-y-1.5 border-l border-slate-800/60 pl-3"'));
     assert.ok(source.includes('`grid gap-1.5${isExpanded ? "" : " hidden"}`'));
+    assert.ok(css.includes('[data-test-skedpal="task-template-card"],[data-test-skedpal="task-template-subtask-row"]'));
   });
 
   it("uses shared icon presets for template edit actions", () => {

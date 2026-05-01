@@ -18,5 +18,17 @@ describe("task add row layout", () => {
     assert.ok(
       css.includes(".task-add-row{padding-left:calc(var(--size-26px) + var(--space-0-15))}")
     );
+    assert.ok(
+      css.includes('[data-test-skedpal="task-add-button"]{min-height:var(--size-30px);line-height:1}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="task-add-icon"]{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-16px);width:var(--size-16px);height:var(--size-16px);line-height:0}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="task-add-icon"] svg{display:block;width:var(--size-14px);height:var(--size-14px)}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="task-add-label"]{display:inline-flex;align-items:center;line-height:1}')
+    );
   });
 });

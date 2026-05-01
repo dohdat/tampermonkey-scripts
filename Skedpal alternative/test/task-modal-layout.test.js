@@ -37,15 +37,17 @@ describe("task modal layout", () => {
 
     assert.ok(styles.includes(".task-modal__section:not(.task-modal__section--title) .field-input,.task-modal__section:not(.task-modal__section--title) .priority-dropdown__trigger{min-height:calc(var(--space-2-5) + var(--size-4px));padding-top:var(--space-0-45);padding-bottom:var(--space-0-45);font-size:var(--font-size-sm);line-height:var(--line-height-tight)}"));
     assert.ok(styles.includes(".task-modal__panel{width:min(var(--size-900px),100%);max-height:calc(100vh - var(--space-2-5));background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--size-10px);"));
-    assert.ok(styles.includes(".btn{border-radius:var(--size-6px);"));
+    assert.ok(styles.includes(".btn{border-radius:var(--radius-ui-sm);"));
     assert.ok(styles.includes(".btn.primary:hover{border-color:transparent!important;background:var(--color-lime-500);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.18),var(--shadow-card)}"));
+    assert.ok(styles.includes("button[class]{border-radius:var(--radius-ui-sm)}"));
+    assert.ok(styles.includes(".task-modal__section,.subsection-modal__card,.settings-switch,.settings-switch--compact,.settings-general-card,[data-test-skedpal=\"settings-section-sidebar\"],[data-test-skedpal=\"settings-compact-card\"],[data-test-skedpal=\"settings-section-button\"],[data-test-skedpal=\"task-card-surface\"],[data-test-skedpal=\"task-template-card\"],[data-test-skedpal=\"task-template-subtask-row\"],[data-test-skedpal=\"timemap-card\"],.date-picker-panel,.date-picker-card,.date-picker-calendar,.date-picker-summary,.date-picker-quick-option,.priority-dropdown__menu,.priority-dropdown__option,.calendar-guest-picker__menu,.calendar-guest-picker__option,.notification-center__item{border-radius:var(--radius-ui-sm)}"));
     assert.ok(styles.includes(".modal-close-btn{margin-left:auto;height:var(--space-2-25);width:var(--space-2-25);border-radius:var(--size-8px);"));
     assert.ok(styles.includes(".modal-close-btn:hover{border-color:transparent!important;background:rgba(var(--color-slate-700-rgb),.78)!important;color:var(--color-slate-100)}"));
     assert.ok(styles.includes(".btn.muted:hover{border-color:transparent!important;background:rgba(var(--color-slate-700-rgb),.78)!important;color:var(--color-white)}"));
     assert.ok(styles.includes(".btn.ghost:hover{border-color:transparent!important;background:rgba(var(--color-slate-700-rgb),.78)!important;color:var(--color-white)}"));
     assert.ok(styles.includes(".task-bulk-edit-panel__top-button--cancel:hover{border-color:transparent!important;background:rgba(var(--color-slate-700-rgb),.78)!important}"));
     assert.ok(styles.includes("button:hover {\n    border-color: transparent !important;\n    background-color: rgba(var(--color-slate-800-rgb), .72);\n  }"));
-    assert.ok(styles.includes(".field-input{width:100%;border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--size-6px);"));
+    assert.ok(styles.includes(".field-input{width:100%;border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--radius-ui-sm);"));
     assert.ok(styles.includes(".field-date-icon{position:absolute;right:var(--space-0-85);top:50%;display:inline-flex;width:var(--size-16px);height:var(--size-16px);"));
     assert.ok(styles.includes(".task-notes-editor-wrap .__editor[data-placeholder]:empty::before{content:attr(data-placeholder);color:var(--color-slate-500);pointer-events:none}"));
     assert.ok(styles.includes("button.priority-dropdown__trigger:not(:hover):not(:focus-visible):not([aria-expanded=\"true\"]){border-color:var(--color-slate-700)!important}"));

@@ -19,7 +19,22 @@ describe("task card layout styles", () => {
       css.includes(".task-card-shell{position:relative;overflow:visible;padding-left:calc(var(--size-26px) + var(--space-0-15))}")
     );
     assert.ok(
+      css.includes(".task-complete-btn{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}")
+    );
+    assert.ok(
+      css.includes(".task-complete-btn__icon{display:inline-flex;align-items:center;justify-content:center;transition:opacity var(--motion-base) ease,transform var(--motion-base) ease}")
+    );
+    assert.ok(
+      css.includes(".task-complete-btn__icon svg{width:var(--size-16px);height:var(--size-16px)}")
+    );
+    assert.ok(
+      css.includes(".task-collapse-btn{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}")
+    );
+    assert.ok(
       css.includes(".task-card-surface{margin-left:0}")
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="task-card-surface"]')
     );
     assert.ok(
       css.includes(".task-title-row{position:relative;display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:var(--space-0-3);min-width:0;padding-left:0;margin-left:0}")
@@ -37,7 +52,7 @@ describe("task card layout styles", () => {
       css.includes(".task-actions-wrap{display:flex;align-items:center;gap:var(--space-0-3);margin-left:auto;flex:0 0 auto;min-width:0;flex-wrap:nowrap;justify-content:flex-end}")
     );
     assert.ok(
-      css.includes(".task-title-main{display:flex;align-items:center;gap:var(--space-0-4);flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden}")
+      css.includes(".task-title-main{display:flex;align-items:center;gap:var(--space-0-2);flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden}")
     );
     assert.ok(
       css.includes(".task-title-text{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;word-break:normal;line-height:var(--line-height-title);font-size:var(--font-size-base)}")
@@ -49,7 +64,37 @@ describe("task card layout styles", () => {
       css.includes(".task-title-link-text{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}")
     );
     assert.ok(
+      css.includes(".task-title-link .open-in-new-tab-icon,.task-title-link:hover .open-in-new-tab-icon,.task-title-link:focus-visible .open-in-new-tab-icon{align-self:center;line-height:0;transform:none}")
+    );
+    assert.ok(
       css.includes('.task-title-cluster>[data-test-skedpal="task-duration"],.task-title-cluster>[data-test-skedpal="task-repeat-streak"]{flex:0 0 auto}')
+    );
+    assert.ok(
+      css.includes(".task-title-modified-timemap{display:inline-flex;align-items:center;align-self:center;justify-content:center;width:var(--size-16px);height:var(--size-16px);border:var(--size-1px) solid rgba(var(--color-lime-300-rgb),.78);border-radius:var(--radius-ui-sm);")
+    );
+    assert.ok(
+      css.includes(".task-attachments-btn{width:auto;min-width:var(--size-26px);padding:0 var(--space-0-35);gap:var(--space-0-25);border-color:transparent!important;background:transparent;color:rgba(var(--color-slate-300-rgb),.64);opacity:.6;box-shadow:none}")
+    );
+    assert.ok(
+      css.includes(".task-card-shell:hover .task-attachments-btn,.task-card-shell:focus-within .task-attachments-btn,.task-attachments-btn:hover,.task-attachments-btn:focus-visible{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-200);opacity:1}")
+    );
+    assert.ok(
+      css.includes(".task-card-shell:hover .task-attachments-btn-count,.task-card-shell:focus-within .task-attachments-btn-count,.task-attachments-btn:hover .task-attachments-btn-count,.task-attachments-btn:focus-visible .task-attachments-btn-count{background:rgba(var(--color-lime-400-rgb),.16);color:var(--color-lime-200)}")
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="task-duration"]{border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.32);color:rgba(var(--color-slate-300-rgb),.72);opacity:.72;transition:background-color var(--motion-base) ease,color var(--motion-base) ease,opacity var(--motion-base) ease}')
+    );
+    assert.ok(
+      css.includes('.task-card-shell:hover [data-test-skedpal="task-duration"],.task-card-shell:focus-within [data-test-skedpal="task-duration"]{background:var(--color-slate-800);color:var(--color-slate-100);opacity:1}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="task-summary-scheduled-time"]{display:inline-flex;align-items:center;min-height:var(--size-24px);padding:0 var(--space-0-5);border-radius:var(--radius-ui-sm);background:transparent;color:rgba(var(--color-slate-300-rgb),.72);font-weight:var(--font-weight-semibold);opacity:.64;transition:color var(--motion-base) ease,opacity var(--motion-base) ease}')
+    );
+    assert.ok(
+      css.includes('.task-card-shell:hover [data-test-skedpal="task-summary-scheduled-time"],.task-card-shell:focus-within [data-test-skedpal="task-summary-scheduled-time"],[data-test-skedpal="task-summary-scheduled-time"]:hover{background:transparent;color:var(--color-slate-100);opacity:1}')
+    );
+    assert.ok(
+      css.includes(".task-details{margin-top:var(--space-0-35);display:flex;flex-direction:column;gap:var(--space-0-35);padding:var(--space-0-45);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.6);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-900-rgb),.55);box-shadow:var(--shadow-float)}")
     );
     assert.ok(
       css.includes('[data-test-skedpal="tasks-view"] .task-title-row{flex-wrap:nowrap;align-items:center;gap:var(--space-0-25)}')

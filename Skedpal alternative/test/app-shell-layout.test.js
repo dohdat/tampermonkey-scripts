@@ -87,6 +87,15 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".task-image-viewer-gallery .lg-zoomed .lg-current .lg-object{width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;margin:0}")
     );
+    assert.ok(
+      css.includes(".task-image-viewer-gallery .lg-toolbar .lg-icon,.task-image-viewer__custom-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;padding:0;border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.7)!important;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-900-rgb),.5)!important;color:var(--color-slate-300)!important;float:none;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,color var(--motion-base) ease,transform var(--motion-base) ease}")
+    );
+    assert.ok(
+      css.includes(".task-image-viewer-gallery .lg-next,.task-image-viewer-gallery .lg-prev{width:44px;height:44px;border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.72);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.8);color:var(--color-slate-300);padding:0}")
+    );
+    assert.ok(
+      css.includes(".task-image-viewer-gallery .lg-toolbar .lg-icon,.task-image-viewer__custom-btn{width:36px;height:36px;border-radius:var(--radius-ui-sm)}")
+    );
     assert.ok(!css.includes(".task-image-viewer-gallery .lg-backdrop{backdrop-filter"));
   });
 
@@ -104,6 +113,21 @@ describe("app shell layout", () => {
     );
     assert.ok(
       css.includes(".calendar-event-modal__detail-link--zoom{display:inline-flex;justify-self:start;align-items:center;gap:var(--space-0-25);width:fit-content;padding:0;border:0;background:none;color:var(--color-blue-400);text-align:left;text-decoration:underline;text-decoration-thickness:var(--size-1px);text-underline-offset:var(--size-2px)}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__toolbar{display:flex;align-items:center;gap:var(--space-0-35);padding:var(--space-0-25) var(--space-0-35);border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.7);background:rgba(var(--color-slate-900-rgb),.55)}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__actions .modal-close-btn{width:var(--size-26px);height:var(--size-26px);border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.7);background:rgba(var(--color-slate-900-rgb),.45)}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__icon-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-26px);height:var(--size-26px);border-radius:var(--radius-ui-sm);border:var(--size-1px) solid var(--color-slate-600);background:var(--color-slate-800);color:var(--color-slate-300);transition:border-color var(--motion-base) ease,color var(--motion-base) ease}")
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="calendar-event-modal-complete-btn"]{position:relative;overflow:visible;border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.8}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="calendar-event-modal-complete-btn"]:hover .task-complete-btn__icon--hover,')
     );
   });
 
@@ -313,6 +337,7 @@ describe("app shell layout", () => {
 
   it("splits settings into a left nav with sections folded into general", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
+    const styles = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(markup.includes('data-test-skedpal="settings-section-layout"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-sidebar"'));
@@ -328,6 +353,8 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('class="settings-general-card__header" data-test-skedpal="settings-sections-header"'));
     assert.ok(markup.includes('class="settings-general-section-row" data-test-skedpal="settings-sections-grid"'));
     assert.ok(markup.includes('data-test-skedpal="settings-reschedule-panel"'));
+    assert.ok(styles.includes('[data-test-skedpal="section-chip"],'));
+    assert.ok(styles.includes('[data-test-skedpal="section-new-name"]{border-radius:var(--radius-ui-sm)!important}'));
   });
 
   it("uses a checkbox default control and reordered TimeMap footer actions", () => {
@@ -467,7 +494,37 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-time,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--all-day .calendar-event-time,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-action-link,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-complete,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-streak-wrap,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-pin-ribbon{display:none}')
     );
     assert.ok(
+      css.includes('.calendar-event--pinned,[data-event-pinned="true"]{border-color:rgba(var(--color-lime-300-rgb),.72)!important;background-image:linear-gradient(90deg,rgba(var(--color-lime-400-rgb),.98),rgba(var(--color-lime-300-rgb),.98));background-repeat:no-repeat;background-position:top left;background-size:100% var(--size-4px);box-shadow:inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98),inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.24),0 16px 30px rgba(var(--color-black-rgb),.28),0 0 24px rgba(var(--color-lime-400-rgb),.18)}')
+    );
+    assert.ok(
+      css.includes(".calendar-event-pin-ribbon{position:absolute;top:var(--space-0-35);right:var(--space-0-35);display:flex;align-items:center;justify-content:center;width:var(--size-20px);height:var(--size-20px);border-radius:var(--radius-ui-sm);background:transparent;box-shadow:none;opacity:0;visibility:hidden;transform:translate3d(0, calc(var(--size-1px) * -1), 0);transition:opacity var(--motion-base) ease,transform var(--motion-base) ease,box-shadow var(--motion-base) ease,background var(--motion-base) ease}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-status-wrap .calendar-event-icon{width:var(--size-20px);height:var(--size-20px);border:var(--size-1px) solid currentColor;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.46);padding:var(--size-2px);line-height:0}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-streak{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:var(--size-20px);height:var(--size-20px);padding:0 var(--space-0-25);border:var(--size-1px) solid currentColor;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.46);line-height:0!important;margin-top:0!important}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-pin-ribbon--active{border:var(--size-1px) solid rgba(var(--color-lime-300-rgb),.65);background:rgba(var(--color-lime-400-rgb),.14);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.16),0 0 14px rgba(var(--color-lime-400-rgb),.28)}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-pin--active{color:var(--color-lime-300)}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-pin svg{display:block;width:var(--size-12px);height:var(--size-12px)}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-icon svg{display:block;width:100%;height:100%}")
+    );
+    assert.ok(
       css.includes('.calendar-grid{--calendar-toolbar-height:var(--size-60px);--calendar-time-column-width:var(--size-90px);display:flex;flex-direction:column;gap:0;border-radius:var(--size-16px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb), .6);overflow:visible}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="calendar-today"]{padding:0 var(--space-1);min-width:calc(var(--size-35px) * 2);border-radius:var(--radius-ui-sm)}')
+    );
+    assert.ok(
+      css.includes(".calendar-toolbar-nav-group{display:flex;align-items:center;gap:var(--space-0-5);padding:var(--space-0-25);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72);border-radius:var(--radius-ui-sm);background:linear-gradient(180deg,rgba(var(--color-slate-950-rgb),.84),rgba(var(--color-slate-900-rgb),.78));box-shadow:0 12px 24px rgba(var(--color-black-rgb),.16)}")
     );
   });
 

@@ -1232,9 +1232,11 @@ describe("task card", () => {
 
     const card = renderTaskCard(task, context);
     const summary = findByTestAttr(card, "task-summary-row");
+    const scheduledTime = findByTestAttr(card, "task-summary-scheduled-time");
     const collapseBtn = findByTestAttr(card, "task-collapse-btn");
     assert.ok(summary);
-    assert.ok(summary.textContent.length > 0);
+    assert.ok(scheduledTime);
+    assert.ok(scheduledTime.textContent.length > 0);
     assert.strictEqual(collapseBtn.innerHTML, caretRightIconSvg);
   });
 

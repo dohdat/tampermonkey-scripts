@@ -60,11 +60,11 @@ export function ensureSortableStyles() {
 .sortable-ghost { opacity: 0.6; }
 .sortable-drag { opacity: 0.8; }
 .${TASK_SELECTED_CLASS} {
-  border-radius: var(--size-16px);
+  border-radius: var(--radius-ui-sm);
   box-shadow: 0 0 0 1px rgba(var(--color-lime-400-rgb), 0.6), 0 0 0 3px rgba(var(--color-lime-400-rgb), 0.35);
 }
 .sortable-chosen {
-  border-radius: var(--size-16px);
+  border-radius: var(--radius-ui-sm);
   box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.7), 0 10px 25px rgba(74, 222, 128, 0.45);
 }
 .task-drag-hidden { display: none !important; }

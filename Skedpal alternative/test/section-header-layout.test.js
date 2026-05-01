@@ -21,7 +21,16 @@ describe("section header layout", () => {
       css.includes(".section-title-row,.subsection-title-row{position:relative;padding-left:calc(var(--size-26px) + var(--space-0-15));margin-left:calc((var(--size-26px) + var(--space-0-15)) * -0.45)}")
     );
     assert.ok(
+      css.includes(".subsection-title-row{padding-left:calc(var(--size-26px) + var(--space-0-25))}")
+    );
+    assert.ok(
       css.includes('[data-test-skedpal="section-drag-handle"],[data-test-skedpal="subsection-drag-handle"]{position:absolute;left:0;top:50%;z-index:1;opacity:0;pointer-events:none;transform:translateY(-50%);transition:opacity var(--motion-base) ease,color var(--motion-base) ease,border-color var(--motion-base) ease;background:rgba(var(--color-slate-900-rgb),.78);color:var(--color-slate-500);cursor:all-scroll;touch-action:none}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="section-drag-handle"]{left:calc(var(--size-6px) * -1)}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="subsection-drag-handle"]{left:var(--size-2px)}')
     );
     assert.ok(
       css.includes(".title-icon-btn[data-task-drag-handle],.title-icon-btn[data-section-drag-handle],.title-icon-btn[data-subsection-drag-handle],[data-template-drag-handle],[data-template-subtask-drag-handle]{cursor:all-scroll!important}")
@@ -37,6 +46,12 @@ describe("section header layout", () => {
     );
     assert.ok(
       css.includes(".subsection-collapsed-task-count{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex-shrink:0;padding:0 var(--size-1px);font-size:var(--font-size-xs);font-weight:400;line-height:1;color:rgba(var(--color-slate-400-rgb),.86);opacity:.86;font-variant-numeric:tabular-nums;cursor:default;user-select:none}")
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="subsection-collapse-btn"]{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="subsection-collapse-btn"]:hover{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-300);opacity:.9}')
     );
     assert.ok(
       renderSource.includes('title.className =\n    "section-title-row title-hover-group flex items-center gap-2 text-base font-semibold text-slate-100";')

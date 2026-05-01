@@ -215,6 +215,7 @@ export const themeVars = {
   "--size-900px": "900px",
   "--size-999px": "999px",
   "--size-9999px": "9999px",
+  "--radius-ui-sm": "6px",
   "--font-size-xxs": "0.7rem",
   "--font-size-tw-xs": "0.75rem",
   "--font-size-tw-sm": "0.875rem",

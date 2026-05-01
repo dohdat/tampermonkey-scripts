@@ -65,14 +65,10 @@ function buildSummaryIcon({ tooltip, testId, iconSvg, color, ariaLabel = "" }) {
 }
 
 function appendScheduledTime(summaryRow, scheduledTimeLabel) {
-  if (summaryRow.children.length) {
-    const scheduledTime = document.createElement("span");
-    scheduledTime.setAttribute("data-test-skedpal", "task-summary-scheduled-time");
-    scheduledTime.textContent = scheduledTimeLabel;
-    summaryRow.appendChild(scheduledTime);
-    return;
-  }
-  summaryRow.textContent = scheduledTimeLabel;
+  const scheduledTime = document.createElement("span");
+  scheduledTime.setAttribute("data-test-skedpal", "task-summary-scheduled-time");
+  scheduledTime.textContent = scheduledTimeLabel;
+  summaryRow.appendChild(scheduledTime);
 }
 
 function buildViewCalendarButton(task) {

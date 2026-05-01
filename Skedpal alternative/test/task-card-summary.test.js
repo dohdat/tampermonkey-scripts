@@ -148,6 +148,7 @@ describe("task card summary", () => {
     assert.ok(row);
     assert.ok(row.className.includes("task-summary-row--stacked"));
     assert.strictEqual(row.style.marginLeft, "0");
+    assert.ok(row.children.some((child) => child.dataset?.testSkedpal === "task-summary-scheduled-time"));
   });
 
   it("keeps the summary row inline outside split mode", () => {
@@ -161,5 +162,6 @@ describe("task card summary", () => {
     assert.ok(row);
     assert.ok(!row.className.includes("task-summary-row--stacked"));
     assert.strictEqual(row.style.marginLeft, "auto");
+    assert.ok(row.children.some((child) => child.dataset?.testSkedpal === "task-summary-scheduled-time"));
   });
 });

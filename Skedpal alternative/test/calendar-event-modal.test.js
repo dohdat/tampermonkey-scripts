@@ -329,6 +329,8 @@ describe("calendar event modal", () => {
     refs.actions.forEach((btn) => {
       assert.ok(btn.innerHTML.length > 0);
     });
+    assert.ok(refs.actions[0].innerHTML.includes("calendar-event-modal-complete-icon-default"));
+    assert.ok(refs.actions[0].innerHTML.includes("calendar-event-modal-complete-icon-hover"));
     assert.strictEqual(refs.actions[0].attributes["data-skedpal-tooltip"], "Complete");
     assert.strictEqual(refs.actions[1].attributes["data-skedpal-tooltip"], "Zoom in");
     assert.strictEqual(refs.actions[2].attributes["data-skedpal-tooltip"], "Defer");
@@ -340,6 +342,24 @@ describe("calendar event modal", () => {
     assert.ok(btn.attributes["aria-label"]);
     });
     assert.strictEqual(refs.defer.lastDispatched?.type, "click");
+  });
+
+  it("renders the checked complete icon when the active task is completed", () => {
+    state.tasksCache[0].completed = true;
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    initCalendarEventModal();
+    openCalendarEventModal(eventMeta);
+
+    assert.ok(refs.actions[0].innerHTML.includes("calendar-event-modal-complete-icon-checked"));
+    assert.strictEqual(refs.actions[0].innerHTML.includes("calendar-event-modal-complete-icon-hover"), false);
+    assert.strictEqual(refs.actions[0].attributes["aria-pressed"], "true");
+    assert.strictEqual(refs.actions[0].attributes["data-skedpal-tooltip"], "Mark incomplete");
   });
 
   it("opens and closes the task modal", () => {

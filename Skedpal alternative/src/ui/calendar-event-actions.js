@@ -1,5 +1,6 @@
 import {
   INDEX_NOT_FOUND,
+  checkboxCheckedIconSvg,
   checkboxIconSvg,
   completionHistoryIconSvg,
   deferIconSvg,
@@ -35,13 +36,34 @@ const CALENDAR_EVENT_ACTION_ICON_MAP = Object.freeze({
   delete: { iconSvg: removeIconSvg, tooltip: "Delete" }
 });
 
+function buildCalendarEventCompleteIconMarkup(checked = false) {
+  if (checked) {
+    return `<span class="task-complete-btn__icon task-complete-btn__icon--checked" data-test-skedpal="calendar-event-modal-complete-icon-checked" aria-hidden="true">${checkboxCheckedIconSvg}</span>`;
+  }
+  return [
+    `<span class="task-complete-btn__icon task-complete-btn__icon--default" data-test-skedpal="calendar-event-modal-complete-icon-default" aria-hidden="true">${checkboxIconSvg}</span>`,
+    `<span class="task-complete-btn__icon task-complete-btn__icon--hover" data-test-skedpal="calendar-event-modal-complete-icon-hover" aria-hidden="true">${checkboxCheckedIconSvg}</span>`
+  ].join("");
+}
+
+export function setCalendarEventCompleteButtonState(buttons = [], checked = false, setTooltip) {
+  const completeButton = buttons.find((button) => button?.dataset?.calendarEventAction === "complete");
+  if (!completeButton) {return;}
+  completeButton.innerHTML = buildCalendarEventCompleteIconMarkup(Boolean(checked));
+  completeButton.classList?.toggle?.("calendar-event-modal__complete-btn--checked", Boolean(checked));
+  completeButton.setAttribute?.("aria-pressed", checked ? "true" : "false");
+  setTooltip?.(completeButton, checked ? "Mark incomplete" : "Complete");
+}
+
 export function applyCalendarEventActionIcons(buttons = [], setTooltip) {
   if (!buttons.length) {return;}
   buttons.forEach((button) => {
     const action = button?.dataset?.calendarEventAction;
     const config = action ? CALENDAR_EVENT_ACTION_ICON_MAP[action] : null;
     if (!button || !config) {return;}
-    button.innerHTML = config.iconSvg;
+    button.innerHTML = action === "complete"
+      ? buildCalendarEventCompleteIconMarkup(false)
+      : config.iconSvg;
     setTooltip?.(button, config.tooltip);
   });
 }

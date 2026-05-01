@@ -46,6 +46,7 @@ describe("theme", () => {
     assert.ok(style.textContent.includes("--motion-fast:.08s"));
     assert.ok(style.textContent.includes("--motion-medium:.14s"));
     assert.ok(style.textContent.includes("--motion-slow:.18s"));
+    assert.ok(style.textContent.includes("--radius-ui-sm:6px"));
     assert.ok(style.textContent.includes("--color-priority-2-rgb:163, 230, 53"));
 
     applyTheme(doc.documentElement);
@@ -58,6 +59,10 @@ describe("theme", () => {
     assert.strictEqual(themeVars["--color-priority-3-rgb"], "56, 189, 248");
     assert.strictEqual(themeVars["--color-priority-4-rgb"], "251, 191, 36");
     assert.strictEqual(themeVars["--color-priority-5-rgb"], "228, 30, 63");
+  });
+
+  it("defines a shared compact UI radius token", () => {
+    assert.strictEqual(themeVars["--radius-ui-sm"], "6px");
   });
 
   it("no-ops when the target is missing or has no ownerDocument", () => {

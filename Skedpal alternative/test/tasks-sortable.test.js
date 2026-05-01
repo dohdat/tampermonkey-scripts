@@ -321,7 +321,7 @@ describe("task sortable", () => {
     );
     assert.ok(source.includes("put: canPutTaskInZone"));
     assert.ok(
-      source.includes('border-radius: var(--size-16px);')
+      source.includes('border-radius: var(--radius-ui-sm);')
     );
     assert.ok(
       source.includes('box-shadow: 0 0 0 1px rgba(var(--color-lime-400-rgb), 0.6), 0 0 0 3px rgba(var(--color-lime-400-rgb), 0.35);')

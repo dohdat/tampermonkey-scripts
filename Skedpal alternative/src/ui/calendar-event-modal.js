@@ -6,6 +6,7 @@ import {
   applyCalendarEventActionIcons,
   EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY,
   resolveCalendarEventAction,
+  setCalendarEventCompleteButtonState,
   setActionButtonVisibility,
   TASK_CALENDAR_EVENT_ACTION_VISIBILITY
 } from "./calendar-event-actions.js";
@@ -211,6 +212,11 @@ function applyCalendarEventModalFields(task, eventMeta) {
     domRefs.calendarEventModalComplete,
     "calendar-event-modal-complete-checkbox",
     model.completeChecked
+  );
+  setCalendarEventCompleteButtonState(
+    getCalendarEventActionButtons(domRefs.calendarEventModal),
+    model.completeChecked,
+    setActionButtonTooltip
   );
   setCalendarModalValue(
     domRefs.calendarEventModalDeferInput,

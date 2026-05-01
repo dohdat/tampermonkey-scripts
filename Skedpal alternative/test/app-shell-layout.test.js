@@ -115,13 +115,16 @@ describe("app shell layout", () => {
       css.includes(".calendar-event-modal__detail-link--zoom{display:inline-flex;justify-self:start;align-items:center;gap:var(--space-0-25);width:fit-content;padding:0;border:0;background:none;color:var(--color-blue-400);text-align:left;text-decoration:underline;text-decoration-thickness:var(--size-1px);text-underline-offset:var(--size-2px)}")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__toolbar{display:flex;align-items:center;gap:var(--space-0-35);padding:var(--space-0-25) var(--space-0-35);border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.7);background:rgba(var(--color-slate-900-rgb),.55)}")
+      css.includes(".calendar-event-modal__actions{display:flex;align-items:center;gap:var(--space-0-35);margin-top:var(--space-0-15)}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__toolbar{display:flex;align-items:center;gap:var(--space-0-35);padding:0;border-radius:var(--radius-ui-sm);border:0;background:transparent}")
     );
     assert.ok(
       css.includes(".calendar-event-modal__actions .modal-close-btn{width:var(--size-26px);height:var(--size-26px);border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.7);background:rgba(var(--color-slate-900-rgb),.45)}")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__icon-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-26px);height:var(--size-26px);border-radius:var(--radius-ui-sm);border:var(--size-1px) solid var(--color-slate-600);background:var(--color-slate-800);color:var(--color-slate-300);transition:border-color var(--motion-base) ease,color var(--motion-base) ease}")
+      css.includes(".calendar-event-modal__icon-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-26px);height:var(--size-26px);border-radius:var(--radius-ui-sm);border:0;background:transparent;color:var(--color-slate-300);transition:background-color var(--motion-base) ease,color var(--motion-base) ease}")
     );
     assert.ok(
       css.includes('[data-test-skedpal="calendar-event-modal-complete-btn"]{position:relative;overflow:visible;border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.8}')

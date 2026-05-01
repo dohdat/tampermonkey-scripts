@@ -65,6 +65,10 @@ describe("theme", () => {
     assert.strictEqual(themeVars["--radius-ui-sm"], "6px");
   });
 
+  it("defines the 3px size token used by slim accents", () => {
+    assert.strictEqual(themeVars["--size-3px"], "3px");
+  });
+
   it("no-ops when the target is missing or has no ownerDocument", () => {
     assert.doesNotThrow(() => applyTheme(null));
     const orphan = new FakeElement("div");

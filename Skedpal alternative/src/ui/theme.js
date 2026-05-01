@@ -186,6 +186,7 @@ export const themeVars = {
   "--space-95": "95rem",
   "--size-1px": "1px",
   "--size-2px": "2px",
+  "--size-3px": "3px",
   "--size-4px": "4px",
   "--size-6px": "6px",
   "--size-8px": "8px",

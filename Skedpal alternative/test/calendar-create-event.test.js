@@ -102,7 +102,11 @@ const elementMap = new Map([
   ["calendar-create-guests-entry", new FakeElement("input")],
   ["calendar-create-guests-menu", new FakeElement("div")],
   ["calendar-create-guests-chip-list", new FakeElement("div")],
-  ["calendar-event-modal", new FakeElement("div")]
+  ["calendar-event-modal", new FakeElement("div")],
+  ["notification-banner", new FakeElement("div")],
+  ["notification-message", new FakeElement("div")],
+  ["notification-close", new FakeElement("button")],
+  ["notification-undo", new FakeElement("button")]
 ]);
 
 function installDomStubs() {
@@ -115,7 +119,12 @@ function installDomStubs() {
     removeEventListener: () => {},
     documentElement: { clientWidth: 1280, clientHeight: 800 }
   };
-  global.window = { innerWidth: 1280, innerHeight: 800 };
+  global.window = {
+    innerWidth: 1280,
+    innerHeight: 800,
+    setTimeout,
+    clearTimeout
+  };
   global.chrome = {
     runtime: {
       sendMessage: (_message, callback) => {
@@ -145,6 +154,11 @@ function resetElements() {
   createPanel.setAttribute("data-test-skedpal", "calendar-create-panel");
   createPanel.getBoundingClientRect = () => ({ width: 280, height: 220 });
   createModal.appendChild(createPanel);
+  elementMap.get("notification-banner").classList.add("hidden");
+}
+
+function flushPromises() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 describe("calendar create modal", () => {
@@ -178,13 +192,22 @@ describe("calendar create modal", () => {
     domRefs.calendarCreateModal.classList.add("hidden");
     domRefs.calendarEventModal = elementMap.get("calendar-event-modal");
     domRefs.calendarEventModal.classList.add("hidden");
+    domRefs.notificationBanner = elementMap.get("notification-banner");
+    domRefs.notificationMessage = elementMap.get("notification-message");
+    domRefs.notificationCloseButton = elementMap.get("notification-close");
+    domRefs.notificationUndoButton = elementMap.get("notification-undo");
     domRefs.calendarCreateCloseButtons = [];
     domRefs.calendarGrid = new FakeElement("div");
     const dayCol = new FakeElement("div");
     dayCol.setAttribute("data-day", "2026-01-08");
     domRefs.calendarGrid.appendChild(dayCol);
+    if (state.notificationHideTimeout) {
+      clearTimeout(state.notificationHideTimeout);
+    }
     state.settingsCache = { ...DEFAULT_SETTINGS, googleCalendarIds: ["cal-1"] };
     state.pendingSettingsSave = null;
+    state.notificationActivityItems = [];
+    state.notificationHideTimeout = null;
     openCalendarCreateModal = (await import("../src/ui/calendar-create-event.js"))
       .openCalendarCreateModal;
   });
@@ -196,6 +219,10 @@ describe("calendar create modal", () => {
     }
     if (domRefs) {
       domRefs.calendarGrid = null;
+    }
+    if (state.notificationHideTimeout) {
+      clearTimeout(state.notificationHideTimeout);
+      state.notificationHideTimeout = null;
     }
   });
 
@@ -746,6 +773,7 @@ describe("calendar create modal", () => {
     domRefs.calendarCreateGuests.value = "guest@example.com";
     domRefs.calendarCreateVideoLink.value = "https://teams.microsoft.com/l/meetup-join/abc";
     await domRefs.calendarCreateForm._listeners.submit(submitEvent);
+    await flushPromises();
 
     assert.ok(updateMessage);
     assert.strictEqual(updateMessage.calendarId, "cal-1");
@@ -776,6 +804,74 @@ describe("calendar create modal", () => {
     );
     assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), true);
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.disabled, false);
+  });
+
+  it("optimistically closes Google event edits and reports failed saves later", async () => {
+    const { initCalendarCreateModal, openCalendarEditModal } =
+      await import("../src/ui/calendar-create-event.js");
+    initCalendarCreateModal();
+    const submitEvent = { preventDefault: () => {} };
+    state.calendarExternalEvents = [
+      {
+        id: "evt-edit-2",
+        calendarId: "cal-1",
+        title: "Slow save",
+        description: "",
+        start: new Date(2026, 0, 8, 15, 0, 0),
+        end: new Date(2026, 0, 8, 15, 30, 0)
+      }
+    ];
+
+    let updateMessage = null;
+    let updateCallback = null;
+    let addGuestsMessage = null;
+    global.chrome.runtime.sendMessage = (message, callback) => {
+      if (message.type === "calendar-list") {
+        callback({
+          ok: true,
+          calendars: [{ id: "cal-1", summary: "Work", primary: true }]
+        });
+        return;
+      }
+      if (message.type === "calendar-update-event") {
+        updateMessage = message;
+        updateCallback = callback;
+        return;
+      }
+      if (message.type === "calendar-set-guests") {
+        addGuestsMessage = message;
+        callback({ ok: true, attendees: [] });
+        return;
+      }
+      callback({ ok: false, error: "Unexpected message" });
+    };
+
+    await openCalendarEditModal({
+      id: "evt-edit-2",
+      calendarId: "cal-1",
+      title: "Slow save",
+      description: "",
+      start: new Date(2026, 0, 8, 15, 0, 0),
+      end: new Date(2026, 0, 8, 15, 30, 0)
+    });
+
+    domRefs.calendarCreateTitle.value = "Slow save updated";
+    domRefs.calendarCreateDate.value = "2026-01-08";
+    domRefs.calendarCreateTime.value = "16:00";
+    domRefs.calendarCreateDuration.value = "45";
+    await domRefs.calendarCreateForm._listeners.submit(submitEvent);
+
+    assert.strictEqual(updateMessage.type, "calendar-update-event");
+    assert.strictEqual(addGuestsMessage, null);
+    assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), true);
+    assert.strictEqual(state.calendarExternalEvents[0].title, "Slow save updated");
+    assert.strictEqual(domRefs.notificationMessage.textContent, "");
+
+    updateCallback({ ok: false, error: "Google save failed." });
+    await flushPromises();
+
+    assert.strictEqual(domRefs.notificationMessage.textContent, "Update failed.");
+    assert.strictEqual(domRefs.notificationBanner.classList.contains("hidden"), false);
   });
 
   it("handles missing time inputs and response payloads without events", async () => {

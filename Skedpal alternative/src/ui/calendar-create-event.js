@@ -4,21 +4,16 @@ import { getDateFromDayKey, clampMinutes } from "./calendar-utils.js";
 import { showNotificationBanner } from "./notifications.js";
 import { formatMinutesInputValue, parseMinutesInputValue, setMinutesInputValue } from "./duration-utils.js";
 import { setupMinutesFieldControls } from "./duration-stepper.js";
-import { sendExternalCreateRequest, sendExternalUpdateRequest } from "./calendar-external-events.js";
 import {
-  applyUpdatedEventAttendees,
   clearCalendarGuestsInput,
   fillCalendarEventGuestsInput,
-  rememberGuestEmails,
   setCalendarGuestsFieldVisible,
-  setupCalendarGuestPicker,
-  submitAddGuestsPayload
+  setupCalendarGuestPicker
 } from "./calendar-create-guests.js";
+import { applyOptimisticUpdatePayload } from "./calendar-create-optimistic-update.js";
 import { buildCalendarCreatePayload } from "./calendar-create-payload.js";
-import {
-  appendCreatedCalendarEvent,
-  updateCalendarExternalEvent
-} from "./calendar-create-state.js";
+import { submitCreatePayload, submitUpdatePayload } from "./calendar-create-submit.js";
+import { appendCreatedCalendarEvent } from "./calendar-create-state.js";
 import {
   clearCalendarVideoLinkInput,
   fillCalendarVideoLinkInput
@@ -464,26 +459,6 @@ function applyCreatedEvent(created) {
   state.calendarExternalEvents = appendCreatedCalendarEvent(state.calendarExternalEvents, created);
 }
 
-function applyUpdatedEvent(payload) {
-  state.calendarExternalEvents = updateCalendarExternalEvent(state.calendarExternalEvents, payload);
-}
-
-async function submitCreatePayload(payload) {
-  const response = await sendExternalCreateRequest(getRuntime(), payload);
-  if (!response?.ok || !response?.event) {
-    throw new Error(response?.error || "Calendar event creation failed.");
-  }
-  return response.event;
-}
-
-async function submitUpdatePayload(payload) {
-  const response = await sendExternalUpdateRequest(getRuntime(), payload);
-  if (!response?.ok) {
-    throw new Error(response?.error || "Calendar event update failed.");
-  }
-  return response;
-}
-
 async function handleCalendarCreateSubmit(event) {
   event.preventDefault();
   const payload = buildCreatePayload();
@@ -492,44 +467,32 @@ async function handleCalendarCreateSubmit(event) {
     return;
   }
   const isEditMode = Boolean(editExternalEventMeta?.eventId && editExternalEventMeta?.calendarId);
-  showNotificationBanner(isEditMode ? "Saving..." : "Creating...");
+  if (isEditMode) {
+    applyOptimisticUpdatePayload({
+      ...payload,
+      eventId: editExternalEventMeta.eventId
+    }, {
+      runtime: getRuntime(),
+      submitUpdatePayload: (updatePayload) => submitUpdatePayload(getRuntime(), updatePayload),
+      renderCalendar: calendarRenderHandler,
+      closeModal: closeCalendarCreateModal
+    });
+    return;
+  }
+  showNotificationBanner("Creating...");
   try {
-    if (isEditMode) {
-      await submitUpdatePayload({
-        ...payload,
-        eventId: editExternalEventMeta.eventId
-      });
-      applyUpdatedEvent({
-        ...payload,
-        eventId: editExternalEventMeta.eventId
-      });
-      const attendees = await submitAddGuestsPayload(getRuntime(), {
-        ...payload,
-        eventId: editExternalEventMeta.eventId,
-        syncGuestList: true
-      });
-      applyUpdatedEventAttendees({
-        ...payload,
-        eventId: editExternalEventMeta.eventId
-      }, attendees);
-      await rememberGuestEmails(payload.guestEmails);
-    } else {
-      const created = await submitCreatePayload(payload);
-      applyCreatedEvent(created);
-    }
+    const created = await submitCreatePayload(getRuntime(), payload);
+    applyCreatedEvent(created);
     markExternalEventsCacheDirty();
     await syncExternalEventsCache(state.calendarExternalEvents);
     calendarRenderHandler?.();
     closeCalendarCreateModal();
-    showNotificationBanner(isEditMode ? "Event updated." : "Event created.", {
+    showNotificationBanner("Event created.", {
       autoHideMs: TWO_THOUSAND_FIVE_HUNDRED
     });
   } catch (error) {
-    const defaultMessage = isEditMode
-      ? "Update failed."
-      : "Create failed.";
-    console.warn(defaultMessage, error);
-    showNotificationBanner(error?.userMessage || defaultMessage, {
+    console.warn("Create failed.", error);
+    showNotificationBanner(error?.userMessage || "Create failed.", {
       autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
     });
   }

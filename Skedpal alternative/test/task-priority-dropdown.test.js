@@ -178,7 +178,7 @@ function buildPriorityDropdownFixture() {
   optionIcon.innerHTML = "<svg></svg>";
   const optionLabel = new FakeElement("span");
   optionLabel.classList.add("priority-dropdown__label");
-  optionLabel.textContent = "Priority 1";
+  optionLabel.textContent = "P1 - highest priority";
   const optionMeta = new FakeElement("span");
   optionMeta.classList.add("priority-dropdown__meta");
   option.appendChild(optionIcon);
@@ -293,8 +293,8 @@ describe("task priority dropdown", () => {
     cleanupTaskPriorityDropdown();
     const cleanup = initTaskPriorityDropdown();
     assert.strictEqual(initTaskPriorityDropdown(), cleanup);
-    assert.strictEqual(getPriorityMeta("missing").label, "Priority 3");
-    assert.strictEqual(getPriorityLabel("4"), "Priority 2");
+    assert.strictEqual(getPriorityMeta("missing").label, "P3 - medium priority");
+    assert.strictEqual(getPriorityLabel("4"), "P2 - high priority");
     assert.strictEqual(getPriorityShortLabel("missing"), "P3");
 
     windowListeners.get("pagehide")();
@@ -399,7 +399,7 @@ describe("task priority dropdown", () => {
     const originalShortLabel = module.getPriorityMeta("3").shortLabel;
 
     module.getPriorityMeta("3").shortLabel = "";
-    assert.strictEqual(module.getPriorityShortLabel("3"), "Priority 3");
+    assert.strictEqual(module.getPriorityShortLabel("3"), "P3 - medium priority");
     module.getPriorityMeta("3").shortLabel = originalShortLabel;
   });
 

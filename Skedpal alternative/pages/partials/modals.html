@@ -67,8 +67,8 @@
               <button
                 type="button"
                 class="title-icon-btn ml-auto shrink-0"
-                title="Fix grammar"
-                aria-label="Fix grammar"
+                title="Improve title wording"
+                aria-label="Improve title wording"
                 data-test-skedpal="task-title-grammar-btn"
               ></button>
             </div>
@@ -76,7 +76,7 @@
               <input
                 id="task-title"
                 required
-                placeholder="Write a short task title"
+                placeholder="Add a clear task title"
                 class="field-input field-input--with-helper"
                 data-test-skedpal="task-title-input"
               />
@@ -94,7 +94,7 @@
             <div class="field-input-wrap" data-test-skedpal="task-link-wrap">
               <input
                 id="task-link"
-                placeholder="https://example.com/details"
+                placeholder="Paste a link for this task"
                 class="field-input field-input--clearable field-input--compact text-xs"
                 data-test-skedpal="task-link-input"
               />
@@ -198,7 +198,7 @@
                 <div
                   id="task-notes-editor"
                   class="task-notes-editor-shell min-h-[72px]"
-                  aria-label="Task notes editor"
+                  aria-label="Task notes"
                   data-placeholder="Add notes..."
                   data-test-skedpal="task-notes-editor"
                 ></div>
@@ -316,13 +316,13 @@
                     <button
                       type="button"
                       class="field-stepper-btn field-stepper-btn--up"
-                      aria-label="Increase min block"
+                      aria-label="Increase minimum block length"
                       data-test-skedpal="task-min-block-increase"
                     ></button>
                     <button
                       type="button"
                       class="field-stepper-btn field-stepper-btn--down"
-                      aria-label="Decrease min block"
+                      aria-label="Decrease minimum block length"
                       data-test-skedpal="task-min-block-decrease"
                     ></button>
                   </div>
@@ -967,7 +967,7 @@
           id="calendar-create-subtitle"
           data-test-skedpal="calendar-create-subtitle"
         >
-          Add an event to Google Calendar.
+          Create a Google Calendar event.
         </p>
       </div>
       <button
@@ -975,7 +975,7 @@
         class="modal-close-btn modal-close-btn--sm"
         data-calendar-create-close
         data-test-skedpal="calendar-create-close"
-        aria-label="Close create event modal"
+        aria-label="Close event form"
       >
         <svg class="modal-close-icon modal-close-icon--sm" viewBox="0 0 20 20" aria-hidden="true">
           <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
@@ -1010,7 +1010,7 @@
             class="field-input"
             type="url"
             inputmode="url"
-            placeholder="Add Webex, Zoom, Meet, or Teams link"
+            placeholder="Paste a meeting link"
             autocomplete="off"
             data-test-skedpal="calendar-create-video-link-input"
           />
@@ -1145,7 +1145,7 @@
         type="button"
         class="modal-close-btn"
         data-repeat-complete-close
-        aria-label="Close complete modal"
+        aria-label="Close completion window"
         data-test-skedpal="modal-close-btn"
       >
         <svg
@@ -1183,7 +1183,7 @@
         </div>
       </div>
       <p class="text-sm text-slate-400 hidden" id="repeat-complete-empty" data-test-skedpal="repeat-complete-empty">
-        No upcoming occurrences available.
+        There are no upcoming occurrences to complete.
       </p>
       <div class="task-modal__actions repeat-complete-actions repeat-complete-actions--dual" data-test-skedpal="repeat-complete-actions">
         <button type="button" class="btn muted" data-repeat-complete-close>Cancel</button>
@@ -1237,7 +1237,7 @@
         type="button"
         class="modal-close-btn"
         data-task-organization-modal-close
-        aria-label="Close task placement review"
+        aria-label="Close placement review"
         data-test-skedpal="task-organization-modal-close"
       >
         <svg
@@ -1308,7 +1308,7 @@
         type="button"
         class="modal-close-btn"
         data-reminder-modal-close
-        aria-label="Close reminder modal"
+        aria-label="Close reminder window"
         data-test-skedpal="task-reminder-close"
       >
         <svg
@@ -1337,7 +1337,7 @@
         <div class="flex items-center justify-between gap-2" data-test-skedpal="task-reminder-days-header">
           <span class="field-label" data-test-skedpal="task-reminder-days-label">Quick reminders</span>
           <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-500" data-test-skedpal="task-reminder-days-badge">
-            One time
+            One-time reminder
           </span>
         </div>
         <div
@@ -1352,7 +1352,7 @@
       >
         <div class="flex items-center justify-between gap-2" data-test-skedpal="task-reminder-custom-header">
           <span class="field-label" data-test-skedpal="task-reminder-custom-label">Custom days</span>
-          <span class="text-[10px] text-slate-500" data-test-skedpal="task-reminder-custom-hint">One time</span>
+          <span class="text-[10px] text-slate-500" data-test-skedpal="task-reminder-custom-hint">One-time reminder</span>
         </div>
         <div class="grid grid-cols-[72px_auto_1fr] items-center gap-2" data-test-skedpal="task-reminder-custom-inline">
           <div class="w-[72px]" data-test-skedpal="task-reminder-custom-input-wrap">
@@ -1370,8 +1370,8 @@
             type="button"
             class="title-icon-btn title-icon-btn--add justify-self-end"
             id="task-reminder-custom-add"
-            title="Add custom reminder"
-            aria-label="Add custom reminder"
+            title="Add one-time reminder"
+            aria-label="Add one-time reminder"
             disabled
             data-test-skedpal="task-reminder-custom-add"
           >
@@ -1388,7 +1388,7 @@
               <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
             </svg>
             <span class="sr-only" data-test-skedpal="task-reminder-custom-add-label">
-              Add custom reminder
+              Add one-time reminder
             </span>
           </button>
         </div>
@@ -1456,7 +1456,7 @@
       >
         <div class="flex items-center justify-between gap-2" data-test-skedpal="task-reminder-existing-header">
           <span class="field-label">Current reminders</span>
-          <span class="text-[11px] text-slate-500" data-test-skedpal="task-reminder-existing-hint">Saved and pending</span>
+          <span class="text-[11px] text-slate-500" data-test-skedpal="task-reminder-existing-hint">Saved reminders</span>
         </div>
         <div
           class="space-y-2"
@@ -1746,7 +1746,7 @@
         ></div>
         <div class="date-picker-summary" data-test-skedpal="date-picker-summary">
           <span class="date-picker-summary-label" data-test-skedpal="date-picker-summary-label">
-            Selected
+            Select a date
           </span>
           <span
             id="date-picker-summary-value"
@@ -1754,7 +1754,7 @@
             data-test-skedpal="date-picker-summary-value"
           ></span>
           <span class="date-picker-summary-hint" data-test-skedpal="date-picker-summary-hint">
-            Apply to confirm.
+            then choose Apply.
           </span>
         </div>
         <button
@@ -1848,7 +1848,7 @@
             <input
               id="subsection-name"
               required
-              placeholder="Enter name..."
+              placeholder="Name this subsection"
               class="field-input"
               data-test-skedpal="subsection-name-input"
             />
@@ -1857,7 +1857,7 @@
             <span class="field-label">Default task title</span>
             <input
               id="subsection-task-title"
-              placeholder="Task prefix..."
+              placeholder="Optional task title prefix"
               class="field-input"
               data-test-skedpal="subsection-task-title-input"
             />
@@ -1923,13 +1923,13 @@
                 <button
                   type="button"
                   class="field-stepper-btn field-stepper-btn--up"
-                  aria-label="Increase min block"
+                  aria-label="Increase minimum block length"
                   data-test-skedpal="subsection-task-min-block-increase"
                 ></button>
                 <button
                   type="button"
                   class="field-stepper-btn field-stepper-btn--down"
-                  aria-label="Decrease min block"
+                  aria-label="Decrease minimum block length"
                   data-test-skedpal="subsection-task-min-block-decrease"
                 ></button>
               </div>
@@ -2265,7 +2265,7 @@
               id="subsection-task-reminder-days"
               type="text"
               inputmode="numeric"
-              placeholder="Leave blank for none"
+              placeholder="Leave blank to use no default"
               class="field-input"
               data-test-skedpal="subsection-task-reminder-days-input"
             />
@@ -2387,7 +2387,7 @@
         type="button"
         class="modal-close-btn"
         data-repeat-modal-close
-        aria-label="Close repeat modal"
+        aria-label="Close repeat settings"
         data-test-skedpal="modal-close-btn"
       >
         <svg

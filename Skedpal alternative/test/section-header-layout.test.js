@@ -47,7 +47,7 @@ describe("section header layout", () => {
     );
     assert.ok(renderSource.includes("subTitle.appendChild(dragHandle);"));
     assert.ok(renderSource.includes('badge.setAttribute("data-test-skedpal", "subsection-scheduling-disabled-badge");'));
-    assert.ok(renderSource.includes('badge.setAttribute("data-skedpal-tooltip", "Exclude tasks in this subsection from scheduling");'));
+    assert.ok(renderSource.includes('badge.setAttribute("data-skedpal-tooltip", "Do not schedule tasks in this subsection");'));
     assert.ok(renderSource.includes("badge.innerHTML = scheduleDisabledIconSvg;"));
     assert.ok(
       renderSource.indexOf("subTitle.appendChild(buildCollapsedSubsectionTaskCount(taskCount));") <

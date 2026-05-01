@@ -1,7 +1,7 @@
 const CALENDAR_CREATE_COPY = {
   create: {
     heading: "New event",
-    subtitle: "Add an event to Google Calendar.",
+    subtitle: "Create a Google Calendar event.",
     submit: "Create event"
   },
   edit: {

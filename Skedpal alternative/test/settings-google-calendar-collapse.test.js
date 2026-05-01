@@ -72,7 +72,7 @@ describe("settings google calendar collapse", () => {
 
     const cleanup = initGoogleCalendarSectionToggle();
     assert.strictEqual(content.classList.contains("hidden"), true);
-    assert.strictEqual(toggle.title, "Expand Google Calendar");
+    assert.strictEqual(toggle.title, "Show Google Calendar settings");
     assert.strictEqual(toggle.attributes["aria-expanded"], "false");
     assert.strictEqual(toggle.dataset.collapsed, "true");
     assert.ok(toggle.innerHTML.includes("<svg"));
@@ -85,7 +85,7 @@ describe("settings google calendar collapse", () => {
 
     toggle.listeners.click();
     assert.strictEqual(content.classList.contains("hidden"), true);
-    assert.strictEqual(toggle.title, "Expand Google Calendar");
+    assert.strictEqual(toggle.title, "Show Google Calendar settings");
     assert.strictEqual(toggle.attributes["aria-expanded"], "false");
     assert.strictEqual(toggle.dataset.collapsed, "true");
 

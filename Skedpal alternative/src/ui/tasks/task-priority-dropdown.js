@@ -1,11 +1,11 @@
 import { priorityFlagFilledIconSvg } from "../constants.js";
 
 const PRIORITY_META = {
-  "5": { label: "Priority 1", shortLabel: "P1", meta: "" },
-  "4": { label: "Priority 2", shortLabel: "P2", meta: "" },
-  "3": { label: "Priority 3", shortLabel: "P3", meta: "" },
-  "2": { label: "Priority 4", shortLabel: "P4", meta: "" },
-  "1": { label: "Priority 5", shortLabel: "P5", meta: "" }
+  "5": { label: "P1 - highest priority", shortLabel: "P1", meta: "" },
+  "4": { label: "P2 - high priority", shortLabel: "P2", meta: "" },
+  "3": { label: "P3 - medium priority", shortLabel: "P3", meta: "" },
+  "2": { label: "P4 - low priority", shortLabel: "P4", meta: "" },
+  "1": { label: "P5 - lowest priority", shortLabel: "P5", meta: "" }
 };
 
 let taskPriorityDropdownCleanup = null;

@@ -281,7 +281,7 @@ describe("tasks render flow", () => {
     assert.ok(badge);
     assert.strictEqual(
       badge.attributes["data-skedpal-tooltip"],
-      "Exclude tasks in this subsection from scheduling"
+      "Do not schedule tasks in this subsection"
     );
     assert.strictEqual(badge.textContent, "");
   });

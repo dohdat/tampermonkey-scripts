@@ -477,8 +477,8 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
   collapseBtn.type = "button";
   collapseBtn.dataset.toggleSectionCollapse = section.id;
   collapseBtn.className = "title-icon-btn";
-  collapseBtn.setAttribute("data-skedpal-tooltip", "Expand/collapse section");
-  collapseBtn.setAttribute("aria-label", "Expand/collapse section");
+  collapseBtn.setAttribute("data-skedpal-tooltip", "Show or hide section tasks");
+  collapseBtn.setAttribute("aria-label", "Show or hide section tasks");
   collapseBtn.innerHTML = isCollapsed ? icons.caretRightIconSvg : icons.caretDownIconSvg;
   collapseBtn.setAttribute("data-test-skedpal", "section-collapse-btn");
   const isDefaultSection =
@@ -494,8 +494,8 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
   zoomSectionBtn.dataset.zoomSection = section.id;
   zoomSectionBtn.dataset.zoomSubsection = "";
   zoomSectionBtn.className = "title-icon-btn";
-  zoomSectionBtn.setAttribute("data-skedpal-tooltip", "Zoom into section");
-  zoomSectionBtn.setAttribute("aria-label", "Zoom into section");
+  zoomSectionBtn.setAttribute("data-skedpal-tooltip", "Focus this section");
+  zoomSectionBtn.setAttribute("aria-label", "Focus this section");
   zoomSectionBtn.innerHTML = icons.zoomInIconSvg;
   zoomSectionBtn.setAttribute("data-test-skedpal", "section-zoom-btn");
   const reviewSectionBtn = buildSectionReviewButton({ sectionId: section.id, themeColors, icons });

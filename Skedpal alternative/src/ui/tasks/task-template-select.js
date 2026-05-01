@@ -37,7 +37,7 @@ function buildPlaceholderOption() {
 function buildEmptyOption() {
   const empty = document.createElement("option");
   empty.value = "";
-  empty.textContent = "No templates available";
+  empty.textContent = "No templates yet";
   empty.disabled = true;
   empty.setAttribute("data-test-skedpal", "task-template-select-empty");
   return empty;
@@ -56,7 +56,7 @@ export function renderTaskTemplateSelect(
   templates,
   {
     placeholderText = "Choose a template...",
-    emptyText = "No templates available",
+    emptyText = "No templates yet",
     placeholderTestId = "task-template-select-placeholder",
     emptyTestId = "task-template-select-empty",
     optionTestId = "task-template-select-option",

@@ -147,11 +147,11 @@ describe("tasks render helpers", () => {
     );
     assert.strictEqual(
       sectionButtons.collapseBtn.attributes["data-skedpal-tooltip"],
-      "Expand/collapse section"
+      "Show or hide section tasks"
     );
     assert.strictEqual(
       sectionButtons.collapseBtn.attributes["aria-label"],
-      "Expand/collapse section"
+      "Show or hide section tasks"
     );
     assert.strictEqual(
       subsectionButtons.sortSubBtn.attributes["data-skedpal-tooltip"],
@@ -170,7 +170,7 @@ describe("tasks render helpers", () => {
       "Review subsection task placement"
     );
     assert.strictEqual(sectionButtons.editSectionBtn.attributes["aria-label"], "Edit section");
-    assert.strictEqual(sectionButtons.zoomSectionBtn.attributes["aria-label"], "Zoom into section");
+    assert.strictEqual(sectionButtons.zoomSectionBtn.attributes["aria-label"], "Focus this section");
     assert.strictEqual(
       subsectionButtons.editSubBtn.attributes["aria-label"],
       "Edit subsection"

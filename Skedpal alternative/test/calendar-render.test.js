@@ -283,7 +283,7 @@ describe("calendar render", () => {
     assert.strictEqual(titleMain[0].children[1], modifiedIcons[0]);
     assert.strictEqual(
       modifiedIcons[0].attributes["data-skedpal-tooltip"],
-      "This task has a modified TimeMap"
+      "This task uses a custom TimeMap"
     );
   });
 

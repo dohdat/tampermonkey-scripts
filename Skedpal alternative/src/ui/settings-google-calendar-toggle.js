@@ -10,7 +10,7 @@ export function initGoogleCalendarSectionToggle() {
     googleCalendarSectionToggleBtn.dataset.collapsed = collapsed ? "true" : "false";
     setDisclosureButtonState(googleCalendarSectionToggleBtn, !collapsed, {
       expandedLabel: "Collapse Google Calendar",
-      collapsedLabel: "Expand Google Calendar"
+      collapsedLabel: "Show Google Calendar settings"
     });
   }
 

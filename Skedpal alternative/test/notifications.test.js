@@ -522,7 +522,7 @@ describe("notifications", () => {
     const icon = findByTestId(content, "notification-center-item-type-icon");
     const itemBadge = findByTestId(content, "notification-center-item-badge-0");
     const message = findByTestId(content, "notification-center-item-message-0");
-    assert.strictEqual(title[0].textContent, "Needs scheduling");
+    assert.strictEqual(title[0].textContent, "Needs a schedule");
     assert.strictEqual(icon[0].dataset.notificationType, "needs-scheduling");
     assert.strictEqual(itemBadge[0].textContent, "2");
     assert.strictEqual(message[0].textContent, "2 tasks need scheduling.");

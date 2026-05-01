@@ -81,8 +81,8 @@ describe("task action menu submenus", () => {
     assert.ok(toggle.innerHTML.includes("P3"));
     assert.ok(urgentOption);
     assert.ok(normalOption);
-    assert.strictEqual(urgentLabel?.textContent, "Priority 1");
-    assert.strictEqual(normalLabel?.textContent, "Priority 3");
+    assert.strictEqual(urgentLabel?.textContent, "P1 - highest priority");
+    assert.strictEqual(normalLabel?.textContent, "P3 - medium priority");
     assert.strictEqual(urgentOption.style.color, UI_PRIORITY_COLOR_HEX_BY_VALUE[5]);
     assert.strictEqual(normalOption.style.color, UI_PRIORITY_COLOR_HEX_BY_VALUE[3]);
     assert.ok(normalIcon?.innerHTML.includes('width="16"'));

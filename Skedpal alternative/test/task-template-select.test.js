@@ -96,7 +96,7 @@ describe("task template select", () => {
     const select = domRefs.taskTemplateSelect;
 
     assert.strictEqual(select.children.length, 2);
-    assert.strictEqual(select.children[1].textContent, "No templates available");
+    assert.strictEqual(select.children[1].textContent, "No templates yet");
 
     cleanup();
   });

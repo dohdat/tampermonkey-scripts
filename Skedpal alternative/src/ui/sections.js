@@ -232,7 +232,7 @@ export function getSubsectionTemplate(sectionId, subsectionId) {
 function renderSubsectionTaskTemplateOptions(selectedTemplateId = "") {
   renderTaskTemplateSelect(subsectionTaskTemplateSelect, state.taskTemplatesCache || [], {
     placeholderText: "No default template",
-    emptyText: "No templates available",
+    emptyText: "No templates yet",
     placeholderTestId: "subsection-task-template-placeholder",
     emptyTestId: "subsection-task-template-empty",
     optionTestId: "subsection-task-template-option",

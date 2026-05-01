@@ -106,8 +106,8 @@ function buildTaskActionSubmenuSearchInput(testAttr, dataset = {}) {
   });
   input.className =
     "mb-1 w-full rounded-lg border border-slate-700 bg-slate-950/80 px-2 py-1 text-xs text-slate-100 outline-none placeholder:text-slate-500 focus:border-lime-400";
-  input.placeholder = "Type to search";
-  input.setAttribute("aria-label", "Type to search destinations");
+  input.placeholder = "Search...";
+  input.setAttribute("aria-label", "Search destinations");
   input.setAttribute("data-skedpal-tooltip-ignore", "true");
   input.setAttribute("autocomplete", "off");
   input.setAttribute("data-test-skedpal", testAttr);
@@ -334,7 +334,7 @@ export function buildDurationTaskMenuItem(task) {
 export function buildMinDurationTaskMenuItem(task) {
   const currentMinDuration = getTaskMenuMinDuration(task);
   const toggle = buildTaskActionSubmenuToggle({
-    label: "Min duration",
+    label: "Minimum duration",
     panelKey: "min-duration",
     iconSvg: taskMenuMinDurationIconSvg,
     testAttr: "task-menu-min-duration",

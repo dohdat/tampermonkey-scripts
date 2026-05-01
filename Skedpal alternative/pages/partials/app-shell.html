@@ -182,7 +182,7 @@
             id="global-search-input"
             type="text"
             class="global-search-input w-full border-0 bg-transparent px-0 py-0 text-base focus:outline-none"
-            placeholder="Search or type a command..."
+            placeholder="Search tasks or type a command..."
             autocomplete="off"
             data-test-skedpal="global-search-input"
           />
@@ -500,7 +500,7 @@
           id="task-bulk-edit-banner"
           class="task-bulk-edit-panel hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-visible opacity-0 translate-y-2 scale-[0.98] transition-[opacity,transform] duration-150 ease-out will-change-transform backdrop-blur"
           role="dialog"
-          aria-label="Bulk edit selected tasks"
+          aria-label="Edit selected tasks"
           tabindex="-1"
           data-test-skedpal="task-bulk-edit-banner"
         >
@@ -580,7 +580,7 @@
                 <button
                   type="button"
                   class="modal-close-btn field-clear-btn hidden"
-                  aria-label="Clear bulk edit deadline"
+                  aria-label="Clear selected deadline change"
                   data-test-skedpal="task-bulk-edit-deadline-clear"
                 >
                   <svg
@@ -622,7 +622,7 @@
                 <button
                   type="button"
                   class="modal-close-btn field-clear-btn hidden"
-                  aria-label="Clear bulk edit start date"
+                  aria-label="Clear selected start-date change"
                   data-test-skedpal="task-bulk-edit-start-from-clear"
                 >
                   <svg
@@ -686,13 +686,13 @@
                   <button
                     type="button"
                     class="field-stepper-btn field-stepper-btn--up"
-                    aria-label="Increase min block"
+                    aria-label="Increase minimum block length"
                     data-test-skedpal="task-bulk-edit-min-block-increase"
                   ></button>
                   <button
                     type="button"
                     class="field-stepper-btn field-stepper-btn--down"
-                    aria-label="Decrease min block"
+                    aria-label="Decrease minimum block length"
                     data-test-skedpal="task-bulk-edit-min-block-decrease"
                   ></button>
                 </div>
@@ -747,7 +747,7 @@
                     id="task-bulk-edit-move-to-search"
                     type="text"
                     class="mb-1 w-full rounded-lg border border-slate-700 bg-slate-950/80 px-2 py-1 text-xs text-slate-100 outline-none placeholder:text-slate-500 focus:border-lime-400"
-                    placeholder="Type to search"
+                    placeholder="Search..."
                     autocomplete="off"
                     data-test-skedpal="task-bulk-edit-move-to-search"
                   />
@@ -858,7 +858,7 @@
                   type="button"
                   class="rounded-full border-slate-700 px-3 py-2 text-lg leading-none font-semibold text-slate-200 hover:border-lime-400"
                   data-test-skedpal="calendar-prev"
-                  aria-label="Previous period"
+                  aria-label="Previous date range"
                 >
                   ‹
                 </button>
@@ -867,7 +867,7 @@
                   type="button"
                   class="rounded-full border-slate-700 px-3 py-2 text-lg leading-none font-semibold text-slate-200 hover:border-lime-400"
                   data-test-skedpal="calendar-next"
-                  aria-label="Next period"
+                  aria-label="Next date range"
                 >
                   ›
                 </button>
@@ -922,7 +922,7 @@
             <div>
               <h3 class="text-base font-semibold" data-test-skedpal="report-title">Report</h3>
                 <p class="text-xs text-slate-400" data-test-skedpal="report-subtitle">
-                  Tasks with missed repeats or missing schedules, ranked by missed runs.
+                  Review tasks with missed repeats or missing schedules, sorted by the most missed runs.
                 </p>
             </div>
           </div>
@@ -986,7 +986,7 @@
                 <div class="settings-general-card__title-block" data-test-skedpal="sections-title-block">
                   <h3 class="settings-general-card__title" data-test-skedpal="nav-sections">Sections</h3>
                   <p class="settings-general-card__subtitle" data-test-skedpal="sections-subtitle">
-                    Group tasks into clean lanes
+                    Group tasks into sections and subsections.
                   </p>
                 </div>
               </div>
@@ -1008,7 +1008,7 @@
               <div id="section-form-row" class="hidden flex flex-col gap-2 md:flex-row md:items-center" data-test-skedpal="section-form-row">
                 <input
                   id="section-new-name"
-                  placeholder="Add new section"
+                  placeholder="New section name"
                   class="w-full rounded-lg border-slate-800 bg-slate-950/80 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-lime-400 focus:outline-none"
                   data-test-skedpal="section-new-name"
                   aria-label="New section name"
@@ -1043,8 +1043,8 @@
                     type="button"
                     class="title-icon-btn title-icon-btn--add"
                     data-test-skedpal="task-template-new"
-                    title="New template"
-                    aria-label="New template"
+                    title="Create template"
+                    aria-label="Create template"
                   >
                     <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="task-template-new-icon">
                       <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
@@ -1056,8 +1056,8 @@
                     class="title-icon-btn"
                     data-test-skedpal="task-template-toggle"
                     aria-expanded="false"
-                    title="Expand templates"
-                    aria-label="Expand templates"
+                    title="Show templates"
+                    aria-label="Show templates"
                   >
                     <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" data-test-skedpal="task-template-toggle-icon">
                       <path d="m8 5 5 5-5 5" stroke-linecap="round" stroke-linejoin="round"></path>
@@ -1081,7 +1081,7 @@
                 </span>
                 <div class="settings-general-card__title-block" data-test-skedpal="task-background-title-block">
                   <h3 class="settings-general-card__title" data-test-skedpal="task-background-title">Task & Calendar</h3>
-                  <p class="settings-general-card__subtitle" data-test-skedpal="task-background-subtitle">Match cards to priority or TimeMaps</p>
+                  <p class="settings-general-card__subtitle" data-test-skedpal="task-background-subtitle">Choose whether cards use priority colors or TimeMap colors.</p>
                 </div>
               </div>
               <label class="settings-general-field" data-test-skedpal="task-background-label">
@@ -1090,7 +1090,7 @@
                   id="task-background-mode"
                   class="field-input text-sm"
                   data-test-skedpal="task-background-select"
-                  title="Choose how task and calendar cards are colored"
+                  title="Choose whether cards use priority colors or TimeMap colors"
                   aria-label="Color source"
                 >
                   <option value="priority">Priority (default)</option>
@@ -1110,7 +1110,7 @@
                 </span>
                 <div class="settings-general-card__title-block" data-test-skedpal="task-organization-title-block">
                   <h3 class="settings-general-card__title" data-test-skedpal="task-organization-title">Task Organization</h3>
-                  <p class="settings-general-card__subtitle" data-test-skedpal="task-organization-subtitle">Control how tasks are ordered and displayed</p>
+                  <p class="settings-general-card__subtitle" data-test-skedpal="task-organization-subtitle">Choose how tasks are sorted, grouped, and shown.</p>
                 </div>
               </div>
               <label class="settings-general-field-row settings-general-field-row--switch" data-test-skedpal="auto-sort-new-tasks-label">
@@ -1146,7 +1146,7 @@
                 </span>
                 <div class="settings-general-card__title-block" data-test-skedpal="animations-title-block">
                   <h3 class="settings-general-card__title" data-test-skedpal="animations-title">Feedback & Notifications</h3>
-                  <p class="settings-general-card__subtitle" data-test-skedpal="animations-subtitle">Control sound, animations, and alerts</p>
+                  <p class="settings-general-card__subtitle" data-test-skedpal="animations-subtitle">Choose sounds, animations, and stale-task alerts.</p>
                 </div>
               </div>
               <div class="settings-general-switch-list" data-test-skedpal="sound-animations-controls">
@@ -1205,7 +1205,7 @@
                     max="365"
                     class="settings-general-number-input"
                     data-test-skedpal="stale-one-off-task-days-input"
-                    aria-label="Old one-off task alert threshold in days"
+                    aria-label="Days before a one-off task is marked stale"
                   />
                   <span class="settings-general-unit" data-test-skedpal="stale-one-off-task-days-suffix">days</span>
                 </span>
@@ -1218,15 +1218,15 @@
                   <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="nav-timemaps">Availability Maps</p>
                   <h3 class="text-sm font-semibold" data-test-skedpal="timemaps-title">TimeMaps</h3>
                 </div>
-                <p class="text-xs text-slate-400" data-test-skedpal="timemaps-subtitle">Control when tasks can be scheduled.</p>
+                <p class="text-xs text-slate-400" data-test-skedpal="timemaps-subtitle">Define when tasks are allowed to be scheduled.</p>
                 <div class="flex flex-wrap items-center gap-2" data-test-skedpal="timemap-actions">
                   <button
                     id="timemap-toggle"
                     class="title-icon-btn title-icon-btn--add"
                     type="button"
                     data-test-skedpal="timemap-toggle"
-                    title="New TimeMap"
-                    aria-label="New TimeMap"
+                    title="Create TimeMap"
+                    aria-label="Create TimeMap"
                   >
                     <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="timemap-toggle-icon">
                       <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
@@ -1238,8 +1238,8 @@
                     type="button"
                     data-test-skedpal="timemap-section-toggle"
                     aria-expanded="false"
-                    title="Expand TimeMaps"
-                    aria-label="Expand TimeMaps"
+                    title="Show TimeMaps"
+                    aria-label="Show TimeMaps"
                   >
                     <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" data-test-skedpal="timemap-section-toggle-icon">
                       <path d="m8 5 5 5-5 5" stroke-linecap="round" stroke-linejoin="round"></path>
@@ -1263,7 +1263,7 @@
                   >
                     <div class="flex items-center justify-between gap-3" data-test-skedpal="timemap-form-header">
                       <div data-test-skedpal="timemap-form-title-block">
-                        <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="timemap-form-eyebrow">New TimeMap</p>
+                        <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="timemap-form-eyebrow">Create TimeMap</p>
                         <h4 id="timemap-modal-title" class="text-base font-semibold" data-test-skedpal="timemap-form-title">Define available windows</h4>
                       </div>
                       <div class="flex items-center gap-2" data-test-skedpal="timemap-form-header-actions">
@@ -1272,8 +1272,8 @@
                           type="button"
                           data-timemap-modal-close
                           data-test-skedpal="timemap-modal-close"
-                          title="Close TimeMap modal"
-                          aria-label="Close TimeMap modal"
+                          title="Close TimeMap editor"
+                          aria-label="Close TimeMap editor"
                         >
                           <svg
                             class="modal-close-icon"
@@ -1323,8 +1323,8 @@
                               type="button"
                               class="text-xs font-semibold text-lime-300 hover:text-lime-200"
                               data-test-skedpal="timemap-color-auto-assign"
-                              title="Auto-assign a color"
-                              aria-label="Auto-assign a color"
+                              title="Choose a color automatically"
+                              aria-label="Choose a color automatically"
                             >
                               Auto-assign
                             </button>
@@ -1337,8 +1337,8 @@
                               id="timemap-day-select"
                               class="field-input"
                               data-test-skedpal="timemap-day-select"
-                              title="Choose a day to add"
-                              aria-label="Choose a day to add"
+                              title="Choose a day"
+                              aria-label="Choose a day"
                             >
                               <option value="0">Sunday</option>
                               <option value="1">Monday</option>
@@ -1354,7 +1354,7 @@
                             class="rounded-lg border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 hover:border-lime-400"
                             id="timemap-day-add"
                             data-test-skedpal="timemap-day-add"
-                            title="Add the selected day"
+                            title="Add selected day"
                             aria-label="Add day"
                           >
                             +
@@ -1415,8 +1415,8 @@
                             id="timemap-cancel"
                             data-timemap-modal-close
                             data-test-skedpal="timemap-cancel"
-                            title="Cancel TimeMap editing"
-                            aria-label="Cancel TimeMap editing"
+                            title="Cancel TimeMap changes"
+                            aria-label="Cancel TimeMap changes"
                           >
                             Cancel
                           </button>
@@ -1471,8 +1471,8 @@
                     type="button"
                     class="settings-general-action settings-general-action--primary"
                     data-test-skedpal="google-calendar-connect"
-                    title="Connect to Google Calendar"
-                    aria-label="Connect to Google Calendar"
+                    title="Connect Google Calendar"
+                    aria-label="Connect Google Calendar"
                   >
                     Connect
                   </button>
@@ -1481,8 +1481,8 @@
                     type="button"
                     class="settings-general-action"
                     data-test-skedpal="google-calendar-refresh"
-                    title="Refresh Google Calendar list"
-                    aria-label="Refresh Google Calendar list"
+                    title="Refresh calendars"
+                    aria-label="Refresh calendars"
                   >
                     Refresh
                   </button>
@@ -1491,8 +1491,8 @@
                     type="button"
                     class="settings-general-action"
                     data-test-skedpal="google-calendar-disconnect"
-                    title="Disconnect Google Calendar"
-                    aria-label="Disconnect Google Calendar"
+                    title="Disconnect from Google Calendar"
+                    aria-label="Disconnect from Google Calendar"
                   >
                     Disconnect
                   </button>
@@ -1502,8 +1502,8 @@
                     type="button"
                     data-test-skedpal="google-calendar-section-toggle"
                     aria-expanded="false"
-                    title="Expand Google Calendar"
-                    aria-label="Expand Google Calendar"
+                    title="Show Google Calendar settings"
+                    aria-label="Show Google Calendar settings"
                   >
                     <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" data-test-skedpal="google-calendar-section-toggle-icon">
                       <path d="m8 5 5 5-5 5" stroke-linecap="round" stroke-linejoin="round"></path>
@@ -1527,7 +1527,7 @@
                     id="google-calendar-event-reminder-minutes"
                     class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-semibold text-slate-100 focus:border-lime-400 focus:outline-none"
                     data-test-skedpal="google-calendar-event-reminder-minutes"
-                    aria-label="Default Google Calendar event reminder"
+                    aria-label="Default reminder for Google Calendar events"
                   ></select>
                 </div>
                 <div id="google-calendar-list" class="grid gap-3" data-test-skedpal="google-calendar-list"></div>
@@ -1556,8 +1556,8 @@
                     type="button"
                     class="settings-general-action settings-general-action--primary"
                     data-test-skedpal="backup-now"
-                    title="Create a backup now"
-                    aria-label="Create a backup now"
+                    title="Create backup now"
+                    aria-label="Create backup now"
                   >
                     Backup now
                   </button>
@@ -1566,8 +1566,8 @@
                     type="button"
                     class="settings-general-action"
                     data-test-skedpal="backup-restore"
-                    title="Restore the latest backup"
-                    aria-label="Restore the latest backup"
+                    title="Restore from the latest backup"
+                    aria-label="Restore from the latest backup"
                   >
                     Restore latest
                   </button>
@@ -1576,8 +1576,8 @@
                     type="button"
                     class="settings-general-action"
                     data-test-skedpal="backup-export"
-                    title="Export a backup as JSON"
-                    aria-label="Export a backup as JSON"
+                    title="Export backup JSON"
+                    aria-label="Export backup JSON"
                   >
                     Export JSON
                   </button>
@@ -1586,8 +1586,8 @@
                     type="button"
                     class="settings-general-action"
                     data-test-skedpal="backup-import"
-                    title="Import a backup JSON file"
-                    aria-label="Import a backup JSON file"
+                    title="Import backup JSON"
+                    aria-label="Import backup JSON"
                   >
                     Import JSON
                   </button>
@@ -1596,8 +1596,8 @@
                     type="button"
                     class="settings-general-action"
                     data-test-skedpal="backup-trim"
-                    title="Trim completed or deleted tasks"
-                    aria-label="Trim completed or deleted tasks"
+                    title="Clean up completed and deleted tasks"
+                    aria-label="Clean up completed and deleted tasks"
                   >
                     Trim
                   </button>
@@ -1621,7 +1621,7 @@
                   </span>
                   <div class="settings-general-card__title-block" data-test-skedpal="reschedule-title-block">
                     <h3 class="settings-general-card__title" data-test-skedpal="reschedule-title">Planning & Automation</h3>
-                    <p class="settings-general-card__subtitle" data-test-skedpal="reschedule-description">Configure automatic scheduling behavior</p>
+                    <p class="settings-general-card__subtitle" data-test-skedpal="reschedule-description">Choose when Skedpal schedules tasks automatically.</p>
                   </div>
                 </div>
                 <div class="settings-general-form" data-test-skedpal="settings-reschedule">
@@ -1640,7 +1640,7 @@
                             max="60"
                             class="settings-general-number-input"
                             data-test-skedpal="horizon-input"
-                            aria-label="Scheduling horizon in days"
+                            aria-label="Planning horizon, in days"
                           />
                           <span class="settings-general-unit" data-test-skedpal="horizon-label-suffix">days</span>
                     </span>
@@ -1648,7 +1648,7 @@
                   <div class="settings-general-separator" data-test-skedpal="planning-automation-separator"></div>
                   <label class="settings-general-field-row settings-general-field-row--switch" data-test-skedpal="auto-reschedule-enabled-label">
                     <span class="settings-general-field-copy" data-test-skedpal="auto-reschedule-enabled-copy">
-                      <span class="settings-general-field-label" data-test-skedpal="auto-reschedule-enabled-text">Enable automatic scheduling</span>
+                      <span class="settings-general-field-label" data-test-skedpal="auto-reschedule-enabled-text">Turn on automatic scheduling</span>
                       <span class="settings-general-field-help" data-test-skedpal="auto-reschedule-enabled-help">
                         Run scheduling algorithm periodically
                       </span>
@@ -1660,7 +1660,7 @@
                         class="settings-switch__input"
                         role="switch"
                         data-test-skedpal="auto-reschedule-enabled-checkbox"
-                        aria-label="Enable automatic scheduling"
+                        aria-label="Turn on automatic scheduling"
                       />
                       <span class="settings-switch__track" data-test-skedpal="auto-reschedule-enabled-track">
                         <span class="settings-switch__thumb" data-test-skedpal="auto-reschedule-enabled-thumb"></span>
@@ -1684,7 +1684,7 @@
                               step="1"
                               class="settings-general-number-input"
                               data-test-skedpal="auto-reschedule-hours-input"
-                              aria-label="Auto reschedule interval hours"
+                              aria-label="Hours between automatic reschedules"
                             />
                             <span class="settings-general-unit" data-test-skedpal="auto-reschedule-hours-suffix">hours</span>
                       </span>

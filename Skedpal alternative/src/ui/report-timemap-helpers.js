@@ -348,7 +348,7 @@ function appendAssignedTaskOverrideIndicator(taskBtn) {
     "ml-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-lime-200/90 bg-slate-950 text-lime-200 shadow-[0_0_0_1px_rgba(15,23,42,.85)]";
   overrideIcon.innerHTML = clockIconSvg;
   overrideIcon.setAttribute("aria-hidden", "true");
-  overrideIcon.setAttribute("data-skedpal-tooltip", "This task has a modified TimeMap");
+  overrideIcon.setAttribute("data-skedpal-tooltip", "This task uses a custom TimeMap");
   overrideIcon.setAttribute("data-test-skedpal", "report-timemap-assigned-task-override");
   taskBtn.appendChild(overrideIcon);
   const overrideText = document.createElement("span");

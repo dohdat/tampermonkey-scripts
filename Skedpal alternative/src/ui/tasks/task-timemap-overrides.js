@@ -137,7 +137,7 @@ function openOverrideModal(timeMapId) {
   const timeMap = getActiveTimeMap();
   if (!nodes.rows || !timeMap) {return;}
   nodes.title.textContent = `${timeMap.name || "TimeMap"} override`;
-  nodes.subtitle.textContent = "Grey ranges show the global TimeMap. Bright ranges apply only to this task.";
+  nodes.subtitle.textContent = "Gray ranges use the global TimeMap. Bright ranges override it for this task.";
   syncOverrideTimelineHeader();
   renderDayRows(nodes.rows, getEditableRules(timeMap));
   syncOverrideRows(nodes.rows, nodes.daySelect, timeMap);

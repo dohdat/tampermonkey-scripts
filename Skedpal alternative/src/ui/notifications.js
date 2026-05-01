@@ -253,7 +253,7 @@ function buildNeedsSchedulingNotificationItem() {
   if (count <= 0) {return null;}
   return {
     id: "needs-scheduling",
-    title: "Needs scheduling",
+    title: "Needs a schedule",
     message: `${count} ${count === 1 ? "task needs" : "tasks need"} scheduling.`,
     count,
     iconType: NOTIFICATION_TYPE_NEEDS_SCHEDULING,

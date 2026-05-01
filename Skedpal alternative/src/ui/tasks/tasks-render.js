@@ -241,8 +241,8 @@ function buildSchedulingDisabledBadge() {
   const badge = document.createElement("span");
   badge.className = "subsection-scheduling-disabled-badge";
   badge.setAttribute("data-test-skedpal", "subsection-scheduling-disabled-badge");
-  badge.setAttribute("data-skedpal-tooltip", "Exclude tasks in this subsection from scheduling");
-  badge.setAttribute("aria-label", "Exclude tasks in this subsection from scheduling");
+  badge.setAttribute("data-skedpal-tooltip", "Do not schedule tasks in this subsection");
+  badge.setAttribute("aria-label", "Do not schedule tasks in this subsection");
   badge.innerHTML = scheduleDisabledIconSvg;
   return badge;
 }
@@ -274,7 +274,7 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
   collapseSubBtn.dataset.parentSection = section.id;
   collapseSubBtn.className = "title-icon-btn";
   collapseSubBtn.setAttribute("data-test-skedpal", "subsection-collapse-btn");
-  collapseSubBtn.setAttribute("data-skedpal-tooltip", "Expand/collapse subsection");
+  collapseSubBtn.setAttribute("data-skedpal-tooltip", "Show or hide subsection tasks");
   collapseSubBtn.innerHTML = subCollapsed ? caretRightIconSvg : caretDownIconSvg;
   const {
     editSubBtn,

@@ -68,7 +68,7 @@ export function buildTaskModifiedTimeMapIndicator() {
   const icon = document.createElement("span");
   icon.className = "calendar-event-icon calendar-event-icon--modified-timemap";
   icon.setAttribute("aria-hidden", "true");
-  icon.setAttribute("data-skedpal-tooltip", "This task has a modified TimeMap");
+  icon.setAttribute("data-skedpal-tooltip", "This task uses a custom TimeMap");
   icon.setAttribute("data-test-skedpal", "calendar-event-modified-timemap-icon");
   icon.innerHTML = clockIconSvg;
   return icon;

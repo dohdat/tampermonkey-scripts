@@ -1075,13 +1075,13 @@ describe("report render", () => {
       assert.ok((overrideIndicators[0].className || "").includes("bg-slate-950"));
       assert.strictEqual(
         overrideIndicators[0].attributes["data-skedpal-tooltip"],
-        "This task has a modified TimeMap"
+        "This task uses a custom TimeMap"
       );
       assert.strictEqual(assignedTasks[0].title, undefined);
       assert.strictEqual(assignedTasks[1].title, undefined);
       assert.strictEqual(
         assignedTasks[0].attributes["aria-label"],
-        "Beta task - Priority: Priority 2 - Open task in Tasks view"
+        "Beta task - Priority: P2 - high priority - Open task in Tasks view"
       );
       assert.ok((meta.innerHTML || "").includes("report-timemap-over"));
     } finally {

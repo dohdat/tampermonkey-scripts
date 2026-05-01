@@ -1268,7 +1268,7 @@ describe("task card", () => {
     assert.ok(indicator);
     assert.ok(titleWrap);
     assert.strictEqual(titleWrap.children[titleWrap.children.length - 1], indicator);
-    assert.strictEqual(indicator.attributes["data-skedpal-tooltip"], "This task has a modified TimeMap");
+    assert.strictEqual(indicator.attributes["data-skedpal-tooltip"], "This task uses a custom TimeMap");
   });
 
   it("shows out-of-range indicator in the summary row", () => {

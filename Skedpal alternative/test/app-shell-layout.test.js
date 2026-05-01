@@ -20,7 +20,13 @@ describe("app shell layout", () => {
       css.includes("@media (max-width:109.375rem){")
     );
     assert.ok(
-      css.includes(".sidebar{position:fixed;left:0;top:0;z-index:var(--z-modal);transform:translateX(-110%)}")
+      css.includes(".sidebar{position:fixed;left:0;top:0;z-index:var(--z-modal);transform:translate3d(-100%,0,0);will-change:transform;backface-visibility:hidden;contain:paint}")
+    );
+    assert.ok(
+      css.includes(".sidebar-backdrop{display:block;position:fixed;inset:0;background:rgba(var(--color-slate-980-rgb), .78);z-index:calc(var(--z-modal) - 1);opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--motion-base) ease,visibility 0s linear var(--motion-base);will-change:opacity}")
+    );
+    assert.ok(
+      css.includes('.app-shell[data-sidebar-expanded="true"] .sidebar-backdrop{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}')
     );
     assert.ok(
       css.includes("@media (min-width:109.4375rem){.notification-banner{left:var(--space-1);width:calc(var(--app-sidebar-width) - var(--space-2));min-width:0;max-width:calc(var(--app-sidebar-width) - var(--space-2))}}")

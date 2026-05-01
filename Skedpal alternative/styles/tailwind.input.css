@@ -975,13 +975,13 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .sidebar-fav-sub-chevron{display:flex;align-items:center;justify-content:center;width:100%;height:100%;transition:transform var(--motion-fast) ease}
 .sidebar-fav-item.is-collapsed .sidebar-fav-sub-chevron{transform:rotate(-90deg)}
 @media (max-width:109.375rem){
-  .sidebar{position:fixed;left:0;top:0;z-index:var(--z-modal);transform:translateX(-110%)}
+  .sidebar{position:fixed;left:0;top:0;z-index:var(--z-modal);transform:translate3d(-100%,0,0);will-change:transform;backface-visibility:hidden;contain:paint}
   .sidebar-toggle{display:inline-flex}
   .header-notification-toggle{display:inline-flex}
-  .sidebar-backdrop{position:fixed;inset:0;background:rgba(var(--color-slate-980-rgb), .7);backdrop-filter:blur(var(--blur-modal));z-index:calc(var(--z-modal) - 1)}
+  .sidebar-backdrop{display:block;position:fixed;inset:0;background:rgba(var(--color-slate-980-rgb), .78);z-index:calc(var(--z-modal) - 1);opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--motion-base) ease,visibility 0s linear var(--motion-base);will-change:opacity}
   .app-main{margin-left:0}
-  .app-shell[data-sidebar-expanded="true"] .sidebar{transform:translateX(0)}
-  .app-shell[data-sidebar-expanded="true"] .sidebar-backdrop{display:block}
+  .app-shell[data-sidebar-expanded="true"] .sidebar{transform:translate3d(0,0,0)}
+  .app-shell[data-sidebar-expanded="true"] .sidebar-backdrop{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
   [data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-header"]{padding-left:calc(1.5rem - 15px)}
   :root{--app-header-height:var(--size-60px)}
   .calendar-toolbar{gap:var(--space-0-35);justify-content:center!important;flex-wrap:wrap}

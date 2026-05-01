@@ -1002,7 +1002,8 @@ describe("task image viewer", () => {
     assert.ok(downloadIcon);
     assert.ok(deleteIcon);
     assert.ok(deleteAllIcon);
-    assert.strictEqual(deleteIcon.innerHTML, deleteAllIcon.innerHTML);
+    assert.notStrictEqual(deleteIcon.innerHTML, deleteAllIcon.innerHTML);
+    assert.ok(deleteAllIcon.innerHTML.includes('d="M3.5 5.5h9"'));
     assert.strictEqual(downloadBtn.children.length, 2);
     assert.strictEqual(deleteBtn.children.length, 2);
     assert.strictEqual(deleteAllBtn.children.length, 2);
@@ -1059,6 +1060,10 @@ describe("task image viewer", () => {
     });
 
     assert.strictEqual(await openTaskImageViewer(task.id), true);
+    assert.strictEqual(global.window.__lastLightGalleryInstance.settings.speed, 80);
+    assert.strictEqual(global.window.__lastLightGalleryInstance.settings.slideDelay, 0);
+    assert.strictEqual(global.window.__lastLightGalleryInstance.settings.zoomFromOrigin, false);
+    assert.strictEqual(global.window.__lastLightGalleryInstance.settings.scale, 1.3);
 
     const zoomOutBtn = findByTestAttr(body, "task-image-viewer-zoom-out");
     const zoomInBtn = findByTestAttr(body, "task-image-viewer-zoom-in");
@@ -1947,7 +1952,7 @@ describe("task image viewer", () => {
     assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,single-step");
   });
 
-  it("uses wheel input to zoom instead of paging slides", async () => {
+  it("leaves wheel input available for scrolling instead of zooming", async () => {
     const { body } = installDomStubs();
     const task = {
       id: "task-wheel-zoom",
@@ -1976,6 +1981,7 @@ describe("task image viewer", () => {
     const instance = global.window.__lastLightGalleryInstance;
     let prevented = 0;
 
+    assert.strictEqual(panel.listeners.wheel, undefined);
     panel.dispatchEvent({
       type: "wheel",
       deltaY: -120,
@@ -1992,10 +1998,34 @@ describe("task image viewer", () => {
     });
 
     assert.strictEqual(instance.index, 0);
-    assert.strictEqual(instance.zoomInCount, 1);
-    assert.strictEqual(instance.zoomOutCount, 1);
-    assert.strictEqual(prevented, 2);
+    assert.strictEqual(instance.zoomInCount, 0);
+    assert.strictEqual(instance.zoomOutCount, 0);
+    assert.strictEqual(prevented, 0);
     assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,wheel-1");
+  });
+
+  it("leaves zoomed image mouse drag available while scrollbars stay on the slide", async () => {
+    const { body } = installDomStubs();
+    const task = {
+      id: "task-zoom-drag",
+      title: "Zoom drag",
+      imageIds: ["img-zoom-drag"]
+    };
+    state.tasksCache = [task];
+
+    await saveTaskImage({
+      id: "img-zoom-drag",
+      taskId: task.id,
+      type: "image/png",
+      name: "zoom-drag.png",
+      dataUrl: "data:image/png;base64,zoom-drag",
+      createdAt: "2026-04-13T00:00:00.000Z"
+    });
+
+    assert.strictEqual(await openTaskImageViewer(task.id), true);
+
+    const panel = findByTestAttr(body, "task-image-viewer-panel");
+    assert.strictEqual(panel.listeners.mousedown, undefined);
   });
 
   it("renders stored attachments even when the image payload is blank", async () => {

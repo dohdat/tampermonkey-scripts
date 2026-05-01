@@ -22,7 +22,7 @@ describe("constants dom refs", () => {
     assert.ok(domRefs.calendarSplitToggleSlot);
   });
 
-  it("uses the subsection delete icon for all shared remove variants", async () => {
+  it("keeps delete-all visually distinct from single delete", async () => {
     global.document = {
       querySelector: () => null,
       querySelectorAll: () => [],
@@ -30,6 +30,8 @@ describe("constants dom refs", () => {
     };
 
     const { removeIconSvg, removeAllIconSvg } = await import("../src/ui/constants.js?remove=1");
-    assert.strictEqual(removeAllIconSvg, removeIconSvg);
+    assert.notStrictEqual(removeAllIconSvg, removeIconSvg);
+    assert.ok(removeIconSvg.includes('d="M4 6h12"'));
+    assert.ok(removeAllIconSvg.includes('d="M3.5 5.5h9"'));
   });
 });

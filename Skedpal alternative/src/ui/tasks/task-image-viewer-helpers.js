@@ -9,6 +9,8 @@ import {
 } from "../constants.js";
 
 const TASK_IMAGE_VIEWER_LICENSE_KEY = "0000-0000-000-0000";
+const TASK_IMAGE_VIEWER_MOTION_MS = 80;
+const TASK_IMAGE_VIEWER_ZOOM_SCALE = 1.3;
 
 function buildTaskImageViewerStrings() {
   return {
@@ -48,6 +50,10 @@ export function buildTaskImageViewerSettings(globals) {
     showCloseIcon: true,
     mousewheel: false,
     showZoomInOutIcons: true,
+    speed: TASK_IMAGE_VIEWER_MOTION_MS,
+    slideDelay: 0,
+    zoomFromOrigin: false,
+    scale: TASK_IMAGE_VIEWER_ZOOM_SCALE,
     actualSize: false,
     hideBarsDelay: 0,
     mobileSettings: { controls: true, showCloseIcon: true, download: false },
@@ -71,23 +77,4 @@ export function triggerTaskImageDownload(taskImage) {
   if (typeof link.click === "function") {link.click();}
   link.remove?.();
   return true;
-}
-
-export function triggerTaskImageViewerButton(button) {
-  if (!button || button.disabled) {return false;}
-  if (typeof button.click === "function") {button.click();}
-  else {button.dispatchEvent?.({ type: "click", preventDefault() {} });}
-  return true;
-}
-
-export function syncTaskImageViewerWheelZoom(currentTarget, nextTarget, handler) {
-  if (currentTarget === nextTarget) {return currentTarget;}
-  currentTarget?.removeEventListener("wheel", handler);
-  nextTarget?.addEventListener("wheel", handler, { passive: false });
-  return nextTarget || null;
-}
-
-export function teardownTaskImageViewerWheelZoom(target, handler) {
-  target?.removeEventListener("wheel", handler);
-  return null;
 }

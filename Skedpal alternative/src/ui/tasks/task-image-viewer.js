@@ -28,10 +28,7 @@ import {
 import {
   buildTaskImageViewerSettings,
   dispatchTaskImageViewerTaskUpdate,
-  syncTaskImageViewerWheelZoom,
-  teardownTaskImageViewerWheelZoom,
-  triggerTaskImageDownload,
-  triggerTaskImageViewerButton
+  triggerTaskImageDownload
 } from "./task-image-viewer-helpers.js";
 import { buildTaskImageViewerGalleryItems } from "./task-image-viewer-render.js";
 import {
@@ -54,7 +51,6 @@ const viewerState = {
   instance: null,
   dom: null,
   controlRefs: null,
-  wheelZoomTarget: null,
   isOpen: false,
   isDeleting: false,
   deleteAction: "",
@@ -210,13 +206,7 @@ function teardownTaskImageViewerControls() {
   refs.deleteAllBtn?.removeEventListener("click", handleTaskImageViewerDeleteAllClick);
   viewerState.controlRefs = null;
 }
-function handleTaskImageViewerWheel(event) {
-  if (!getActiveTaskImage()?.dataUrl || viewerState.isDeleting || !event?.deltaY) {return;}
-  const button = event.deltaY < 0 ? viewerState.dom?.zoomInBtn : viewerState.dom?.zoomOutBtn;
-  if (!button || button.disabled) {return;}
-  event.preventDefault?.();
-  triggerTaskImageViewerButton(button);
-}
+
 function cleanupTaskImageViewerToolbar(toolbar) {
   if (!toolbar) {return;}
   [TASK_IMAGE_VIEWER_SEPARATOR_TEST_ID, "task-image-viewer-download", "task-image-viewer-delete", "task-image-viewer-delete-all"].forEach((testId) => {
@@ -323,11 +313,6 @@ function syncTaskImageViewerDom() {
   applyTaskImageViewerDomTestAttrs(viewerState.dom);
   applyTaskImageViewerMediaTestAttrs(viewerState.dom);
   applyTaskImageViewerThumbTestAttrs(viewerState.dom);
-  viewerState.wheelZoomTarget = syncTaskImageViewerWheelZoom(
-    viewerState.wheelZoomTarget,
-    viewerState.dom.panel,
-    handleTaskImageViewerWheel
-  );
   ensureTaskImageViewerControls(viewerState.dom);
   syncTaskImageViewerButtons();
 }
@@ -360,10 +345,6 @@ function handleTaskImageViewerAfterSlide() { syncTaskImageViewerDom(); }
 function handleTaskImageViewerAfterClose() {
   viewerState.isOpen = false;
   viewerState.dom = null;
-  viewerState.wheelZoomTarget = teardownTaskImageViewerWheelZoom(
-    viewerState.wheelZoomTarget,
-    handleTaskImageViewerWheel
-  );
   teardownTaskImageViewerControls();
   viewerState.cleanupFns.forEach((cleanup) => cleanup());
   viewerState.cleanupFns = [];
@@ -576,10 +557,6 @@ export async function openTaskImageViewer(taskId) {
 }
 export function cleanupTaskImageViewer() {
   closeTaskImageViewer();
-  viewerState.wheelZoomTarget = teardownTaskImageViewerWheelZoom(
-    viewerState.wheelZoomTarget,
-    handleTaskImageViewerWheel
-  );
   teardownTaskImageViewerControls();
   viewerState.cleanupFns.forEach((cleanup) => cleanup());
   viewerState.cleanupFns = [];

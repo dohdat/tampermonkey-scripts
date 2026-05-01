@@ -60,6 +60,36 @@ describe("app shell layout", () => {
     );
   });
 
+  it("uses a dark image viewer backdrop without blur", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes(".task-image-viewer-gallery .lg-backdrop{background:rgba(var(--color-slate-980-rgb), .82)}")
+    );
+    assert.ok(
+      css.includes(".task-image-viewer-gallery .lg-outer{background:rgba(var(--color-slate-980-rgb), .82);box-shadow:0 28px 96px rgba(var(--color-black-rgb),.52)}")
+    );
+    assert.ok(
+      css.includes(".task-image-viewer-gallery .lg-object{display:block;width:94%!important;height:94%!important;max-width:94%!important;max-height:94%!important;margin:auto;border-radius:18px;object-fit:contain;box-shadow:0 20px 48px rgba(var(--color-black-rgb),.3);transition-duration:0ms!important}")
+    );
+    assert.ok(
+      css.includes(".task-image-viewer-gallery .lg-item,.task-image-viewer-gallery .lg-img-wrap,.task-image-viewer-gallery .lg-image,.task-image-viewer-gallery .lg-inner{transition-duration:80ms!important}")
+    );
+    assert.ok(
+      css.includes(".task-image-viewer-gallery .lg-item.lg-complete.lg-zoomable .lg-dummy-img,.task-image-viewer-gallery .lg-item.lg-complete.lg-zoomable .lg-image{transition:none!important;transition-duration:0ms!important}")
+    );
+    assert.ok(
+      css.includes(".task-image-viewer-gallery .lg-zoomed .lg-current{overflow:auto!important;scrollbar-gutter:stable both-edges}")
+    );
+    assert.ok(
+      css.includes(".task-image-viewer-gallery .lg-zoomed .lg-current .lg-img-wrap{align-items:flex-start!important;justify-content:flex-start!important;overflow:visible!important}")
+    );
+    assert.ok(
+      css.includes(".task-image-viewer-gallery .lg-zoomed .lg-current .lg-object{width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;margin:0}")
+    );
+    assert.ok(!css.includes(".task-image-viewer-gallery .lg-backdrop{backdrop-filter"));
+  });
+
   it("styles clickable calendar modal detail values as interactive chips", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
@@ -153,8 +183,9 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="tasks-view"] .task-summary-row{flex-wrap:wrap;white-space:normal;row-gap:var(--space-0-2)}')
     );
     assert.ok(
-      markup.includes('class="task-bulk-edit-panel hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-visible opacity-0 translate-y-2 scale-[0.98] transition-[opacity,transform] duration-150 ease-out will-change-transform backdrop-blur"')
+      markup.includes('class="task-bulk-edit-panel hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-visible opacity-0 translate-y-2 scale-[0.98] transition-[opacity,transform] duration-150 ease-out will-change-transform"')
     );
+    assert.ok(!markup.includes("will-change-transform backdrop-blur"));
     assert.ok(css.includes(".task-bulk-edit-panel__fields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))"));
     assert.ok(css.includes(".task-bulk-edit-panel__footer{display:flex;align-items:center;justify-content:space-between"));
     assert.ok(markup.includes('data-test-skedpal="task-floating-panels"'));
@@ -218,7 +249,8 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="global-search-modal"'));
     assert.ok(markup.includes('id="global-search-input"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-results"'));
-    assert.ok(markup.includes('class="global-search-panel w-full max-w-2xl overflow-hidden rounded-2xl backdrop-blur"'));
+    assert.ok(markup.includes('class="global-search-panel w-full max-w-2xl overflow-hidden rounded-2xl"'));
+    assert.ok(!markup.includes('class="global-search-panel w-full max-w-2xl overflow-hidden rounded-2xl backdrop-blur"'));
     assert.ok(markup.includes('class="global-search-input w-full border-0 bg-transparent px-0 py-0 text-base focus:outline-none"'));
     const searchIndex = markup.indexOf('data-test-skedpal="global-search-trigger"');
     const tasksIndex = markup.indexOf('data-test-skedpal="nav-tasks-button"');
@@ -250,7 +282,13 @@ describe("app shell layout", () => {
       css.includes('.sidebar-search-trigger [data-test-skedpal="global-search-trigger-shortcut"]{min-height:var(--size-18px);padding:0 var(--space-0-35);font-size:var(--font-size-xxs);letter-spacing:normal}')
     );
     assert.ok(
-      css.includes('.global-search-panel{border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.92);background:linear-gradient(180deg,rgba(var(--color-slate-900-rgb),.94),rgba(var(--color-slate-980-rgb),.98));box-shadow:0 var(--size-24px) var(--size-48px) rgba(var(--color-black-rgb),.42)}')
+      css.includes("#global-search-modal{background:rgba(var(--color-slate-980-rgb), .82);backdrop-filter:none;-webkit-backdrop-filter:none}")
+    );
+    assert.ok(
+      css.includes(".global-search-panel{border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.92);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 var(--size-24px) var(--size-48px) rgba(var(--color-black-rgb),.42)}")
+    );
+    assert.ok(
+      css.includes(".global-search-header{border-bottom:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.9);background:var(--color-slate-900)}")
     );
     assert.ok(
       css.includes('.global-search-result--active{border-color:rgba(var(--color-lime-400-rgb),.72);background:linear-gradient(90deg,rgba(var(--color-lime-400-rgb),.1),rgba(var(--color-lime-400-rgb),.03));color:var(--color-slate-100)}')

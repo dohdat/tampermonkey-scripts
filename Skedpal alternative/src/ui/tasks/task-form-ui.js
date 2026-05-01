@@ -228,10 +228,9 @@ function formatTaskCreatedHelperText(createdAt) {
   return `Created ${label}`;
 }
 
-function setTaskCreatedHelper(createdAt = "", options = {}) {
+function setTaskCreatedHelper(createdAt = "") {
   if (!taskCreatedHelper) {return;}
-  const text = formatTaskCreatedHelperText(createdAt) ||
-    (options.showMissing ? "Created time not recorded" : "");
+  const text = formatTaskCreatedHelperText(createdAt);
   taskCreatedHelper.textContent = text;
   taskCreatedHelper.classList.toggle("hidden", !text);
 }
@@ -535,7 +534,7 @@ function populateTaskEditBasics(task) {
     repeat: task.repeat,
     streakEnabled: task.streakEnabled
   });
-  setTaskCreatedHelper(task.createdAt, { showMissing: true });
+  setTaskCreatedHelper(task.createdAt);
   populateTaskDeadlineNotification(task.reminders || []);
 }
 

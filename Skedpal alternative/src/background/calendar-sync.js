@@ -37,6 +37,7 @@ import {
   fetchCalendarEvents,
   updateCalendarEvent
 } from "./google-calendar.js";
+import { buildTaskEventDescription } from "./calendar-sync-notes.js";
 
 const SYNC_ALARM_NAME = "skedpal-calendar-sync-step";
 let syncStepInFlight = false;
@@ -219,37 +220,6 @@ function isExistingEventMatching(existing, startIso, endIso, colorId, title) {
     (existing.colorId || "") === colorId,
     (existing.title || "") === (title || "")
   ].every(Boolean);
-}
-
-function decodeSyncNotesEntities(value) {
-  return String(value || "")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, "\"")
-    .replace(/&#39;/gi, "'")
-    .replace(/&#(\d+);/g, (_match, code) => String.fromCharCode(Number(code) || 0))
-    .replace(/&#x([0-9a-f]+);/gi, (_match, code) => String.fromCharCode(Number.parseInt(code, SIXTEEN) || 0));
-}
-
-function extractTaskNotesSyncText(value) {
-  const normalized = typeof value === "string" ? value.replace(/\r\n/g, "\n").trim() : "";
-  if (!normalized) {return "";}
-  const text = normalized
-    .replace(/<\/(p|div|li|ul|ol)>/gi, "\n")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-  return decodeSyncNotesEntities(text);
-}
-
-function buildTaskEventDescription(task) {
-  const notesText = extractTaskNotesSyncText(task?.notes || "");
-  const sourceLine = `source=${GOOGLE_CALENDAR_SKEDPAL_SOURCE}`;
-  if (!notesText) {return sourceLine;}
-  return `${notesText}\n\n${sourceLine}`;
 }
 
 function isExistingEventMatchingDescription(existing, description) {

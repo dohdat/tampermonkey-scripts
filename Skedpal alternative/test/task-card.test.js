@@ -1670,7 +1670,7 @@ describe("task card", () => {
     assert.strictEqual(findByTestAttr(card, "task-status-details"), null);
   });
 
-  it("shows when a task creation time was not recorded", () => {
+  it("hides the creation helper when a task creation time was not recorded", () => {
     const task = {
       id: "t-old",
       title: "Older task",
@@ -1691,10 +1691,7 @@ describe("task card", () => {
     };
 
     const card = renderTaskCard(task, context);
-    assert.strictEqual(
-      findByTestAttr(card, "task-created-helper")?.textContent,
-      "Created time not recorded"
-    );
+    assert.strictEqual(findByTestAttr(card, "task-created-helper"), null);
   });
 
   it("shows reminders in details when expanded", () => {

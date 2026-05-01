@@ -2160,8 +2160,8 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-priority").value, "3");
     assert.strictEqual(elementMap.get("task-deadline").value, "");
     assert.strictEqual(elementMap.get("task-start-from").value, "");
-    assert.strictEqual(elementMap.get("task-created-helper").textContent, "Created time not recorded");
-    assert.strictEqual(elementMap.get("task-created-helper").classList.contains("hidden"), false);
+    assert.strictEqual(elementMap.get("task-created-helper").textContent, "");
+    assert.strictEqual(elementMap.get("task-created-helper").classList.contains("hidden"), true);
     assert.strictEqual(elementMap.get("task-deadline-clear").classList.contains("hidden"), true);
     assert.strictEqual(elementMap.get("task-start-from-clear").classList.contains("hidden"), true);
   });

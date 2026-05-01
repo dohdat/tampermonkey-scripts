@@ -531,7 +531,10 @@ function maybeAppendTaskDetails(
       detailsWrap.appendChild(statusRow);
     }
   }
-  detailsWrap.appendChild(buildTaskCreatedHelper(task));
+  const createdHelper = buildTaskCreatedHelper(task);
+  if (createdHelper) {
+    detailsWrap.appendChild(createdHelper);
+  }
   taskCardSurface.appendChild(detailsWrap);
   if (typeof cleanup === "function" && !disableInteractions) {
     const existingCleanup = state.taskDetailCleanup.get(task.id);

@@ -30,12 +30,13 @@ function resolveKeptParentId(original, rootId, rootParentId, keptSet, byId, idMa
   return idMap.get(keptParentId) || fallback;
 }
 
-function buildDuplicateTask(original, parentId, order, newId) {
+function buildDuplicateTask(original, parentId, order, newId, createdAt) {
   const section = original.section || "";
   const subsection = original.subsection || "";
   return {
     ...original,
     id: newId,
+    createdAt,
     section,
     subsection,
     order,
@@ -63,6 +64,7 @@ export function buildDuplicateTasks(originals, tasksCache) {
   const keptSet = new Set(kept.map((task) => task.id));
   const idMap = buildDuplicateMap(kept);
   const tasksWithNew = [...(tasksCache || [])];
+  const createdAt = new Date().toISOString();
   return kept.map((original) => {
     const parentId = resolveKeptParentId(original, rootId, rootParentId, keptSet, byId, idMap);
     const section = original.section || "";
@@ -71,7 +73,7 @@ export function buildDuplicateTasks(originals, tasksCache) {
     const order = parentTask
       ? getNextSubtaskOrder(parentTask, section, subsection, tasksWithNew)
       : getNextOrder(section, subsection, tasksWithNew);
-    const clone = buildDuplicateTask(original, parentId, order, idMap.get(original.id));
+    const clone = buildDuplicateTask(original, parentId, order, idMap.get(original.id), createdAt);
     tasksWithNew.push(clone);
     return clone;
   });

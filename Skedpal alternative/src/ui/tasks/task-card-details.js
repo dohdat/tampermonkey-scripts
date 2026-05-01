@@ -11,17 +11,19 @@ import { updateTaskDetailField } from "./task-detail-updates.js";
 const TASK_NOTES_COPY_FEEDBACK_MS = 1200;
 
 function getTaskCreatedHelperText(task) {
-  if (!task.createdAt) {return "Created time not recorded";}
+  if (!task.createdAt) {return "";}
   const createdDate = new Date(task.createdAt);
-  if (Number.isNaN(createdDate.getTime())) {return "Created time not recorded";}
+  if (Number.isNaN(createdDate.getTime())) {return "";}
   return `Created ${formatTaskDateTime(task.createdAt)}`;
 }
 
 export function buildTaskCreatedHelper(task) {
+  const text = getTaskCreatedHelperText(task);
+  if (!text) {return null;}
   const helper = document.createElement("p");
   helper.className = "task-details__created-helper";
   helper.setAttribute("data-test-skedpal", "task-created-helper");
-  helper.textContent = getTaskCreatedHelperText(task);
+  helper.textContent = text;
   return helper;
 }
 

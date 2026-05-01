@@ -81,6 +81,37 @@ describe("task duplication", () => {
     assert.strictEqual(duplicates[0].subtaskParentId, "parent");
   });
 
+  it("records a fresh creation time for duplicated tasks", () => {
+    const tasks = [
+      {
+        id: "root",
+        title: "Root",
+        createdAt: "",
+        order: 1,
+        completed: false
+      },
+      {
+        id: "child",
+        title: "Child",
+        createdAt: "2026-01-01T08:00:00.000Z",
+        order: 1.01,
+        subtaskParentId: "root",
+        completed: false
+      }
+    ];
+    const before = Date.now();
+    const duplicates = buildDuplicateTasks(tasks, tasks);
+    const after = Date.now();
+
+    assert.strictEqual(duplicates.length, 2);
+    assert.ok(duplicates.every((task) => task.createdAt));
+    assert.ok(duplicates.every((task) => task.createdAt === duplicates[0].createdAt));
+    assert.notStrictEqual(duplicates[1].createdAt, tasks[1].createdAt);
+    const createdTime = Date.parse(duplicates[0].createdAt);
+    assert.ok(createdTime >= before);
+    assert.ok(createdTime <= after);
+  });
+
   it("falls back to root mapping when parents are missing", () => {
     const tasks = [
       { id: "root", title: "Root", order: 1, completed: false },

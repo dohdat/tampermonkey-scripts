@@ -355,7 +355,63 @@ describe("calendar sync planning", () => {
     assert.strictEqual(plan.length, 1);
     assert.strictEqual(
       plan[0].description,
-      "Line one\nLine two\nChecklist\n\nsource=personal-skedpal"
+      "<p>Line one<br>Line two</p>&bull; Checklist<br><br>source=personal-skedpal"
+    );
+  });
+
+  it("preserves rich task note formatting in synced descriptions without raw list tags", () => {
+    const now = new Date("2026-01-07T00:00:00Z");
+    const settings = {
+      schedulingHorizonDays: 2,
+      googleCalendarTaskSettings: {
+        "cal-1": { syncScheduledEvents: true, syncDays: 2 }
+      }
+    };
+    const tasks = [
+      {
+        id: "task-rich-notes",
+        title: "Draft update",
+        notes: "<h1>Plan</h1><p><strong>Ship</strong> <em>notes</em></p><ol><li>First</li><li><a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\">Link</a></li></ol><script>bad()</script>",
+        completed: false,
+        scheduleStatus: "scheduled",
+        scheduledInstances: [
+          { start: "2026-01-07T12:00:00Z", end: "2026-01-07T13:00:00Z" }
+        ]
+      }
+    ];
+    const plan = buildCalendarSyncPlan({ tasks, settings, now });
+    assert.strictEqual(plan.length, 1);
+    assert.strictEqual(
+      plan[0].description,
+      "<h1>Plan</h1><p><strong>Ship</strong> <em>notes</em></p>1. First<br>2. <a href=\"https://example.com\">Link</a><br><br>source=personal-skedpal"
+    );
+  });
+
+  it("normalizes paragraph-wrapped bullet items for Google Calendar descriptions", () => {
+    const now = new Date("2026-01-07T00:00:00Z");
+    const settings = {
+      schedulingHorizonDays: 2,
+      googleCalendarTaskSettings: {
+        "cal-1": { syncScheduledEvents: true, syncDays: 2 }
+      }
+    };
+    const tasks = [
+      {
+        id: "task-grocery-notes",
+        title: "Groceries",
+        notes: "<ul><li><p>Toilet paper</p></li><li><p>Paper towels</p></li><li><br></li><li><p>Dish soap</p></li></ul>",
+        completed: false,
+        scheduleStatus: "scheduled",
+        scheduledInstances: [
+          { start: "2026-01-07T12:00:00Z", end: "2026-01-07T13:00:00Z" }
+        ]
+      }
+    ];
+    const plan = buildCalendarSyncPlan({ tasks, settings, now });
+    assert.strictEqual(plan.length, 1);
+    assert.strictEqual(
+      plan[0].description,
+      "&bull; Toilet paper<br>&bull; Paper towels<br>&bull; Dish soap<br><br>source=personal-skedpal"
     );
   });
 

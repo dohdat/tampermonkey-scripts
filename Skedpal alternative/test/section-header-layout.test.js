@@ -27,6 +27,9 @@ describe("section header layout", () => {
       css.includes('[data-test-skedpal="section-title-text"],[data-test-skedpal="subsection-title-text"]{display:inline-flex;align-items:center;min-height:var(--size-26px);line-height:1}')
     );
     assert.ok(
+      css.includes('[data-test-skedpal="subsection-title-text"],.subsection-collapsed-task-count{transform:translateY(calc(var(--size-1px) * -1))}')
+    );
+    assert.ok(
       css.includes('[data-test-skedpal="section-drag-handle"],[data-test-skedpal="subsection-drag-handle"]{position:absolute;left:0;top:50%;z-index:1;opacity:0;pointer-events:none;transform:translateY(-50%);transition:opacity var(--motion-base) ease,color var(--motion-base) ease,border-color var(--motion-base) ease;background:rgba(var(--color-slate-900-rgb),.78);color:var(--color-slate-500);cursor:all-scroll;touch-action:none}')
     );
     assert.ok(

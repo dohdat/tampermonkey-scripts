@@ -21,7 +21,7 @@ describe("section header layout", () => {
       css.includes(".section-title-row,.subsection-title-row{position:relative;padding-left:calc(var(--size-26px) + var(--space-0-15));margin-left:calc((var(--size-26px) + var(--space-0-15)) * -0.45)}")
     );
     assert.ok(
-      css.includes(".subsection-title-row{padding-left:calc(var(--size-26px) + var(--space-0-25))}")
+      css.includes(".subsection-title-row{padding-left:calc(var(--size-26px) + var(--space-0-25));margin-left:0}")
     );
     assert.ok(
       css.includes('[data-test-skedpal="section-drag-handle"],[data-test-skedpal="subsection-drag-handle"]{position:absolute;left:0;top:50%;z-index:1;opacity:0;pointer-events:none;transform:translateY(-50%);transition:opacity var(--motion-base) ease,color var(--motion-base) ease,border-color var(--motion-base) ease;background:rgba(var(--color-slate-900-rgb),.78);color:var(--color-slate-500);cursor:all-scroll;touch-action:none}')
@@ -30,7 +30,7 @@ describe("section header layout", () => {
       css.includes('[data-test-skedpal="section-drag-handle"]{left:calc(var(--size-6px) * -1)}')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="subsection-drag-handle"]{left:var(--size-2px)}')
+      css.includes('[data-test-skedpal="subsection-drag-handle"]{left:0}')
     );
     assert.ok(
       css.includes(".title-icon-btn[data-task-drag-handle],.title-icon-btn[data-section-drag-handle],.title-icon-btn[data-subsection-drag-handle],[data-template-drag-handle],[data-template-subtask-drag-handle]{cursor:all-scroll!important}")

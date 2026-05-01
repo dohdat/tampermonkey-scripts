@@ -24,6 +24,9 @@ describe("section header layout", () => {
       css.includes(".subsection-title-row{padding-left:calc(var(--size-26px) + var(--space-0-25));margin-left:0}")
     );
     assert.ok(
+      css.includes('[data-test-skedpal="section-title-text"],[data-test-skedpal="subsection-title-text"]{display:inline-flex;align-items:center;min-height:var(--size-26px);line-height:1}')
+    );
+    assert.ok(
       css.includes('[data-test-skedpal="section-drag-handle"],[data-test-skedpal="subsection-drag-handle"]{position:absolute;left:0;top:50%;z-index:1;opacity:0;pointer-events:none;transform:translateY(-50%);transition:opacity var(--motion-base) ease,color var(--motion-base) ease,border-color var(--motion-base) ease;background:rgba(var(--color-slate-900-rgb),.78);color:var(--color-slate-500);cursor:all-scroll;touch-action:none}')
     );
     assert.ok(
@@ -42,13 +45,25 @@ describe("section header layout", () => {
       css.includes('@media (hover: none){[data-test-skedpal="section-drag-handle"],[data-test-skedpal="subsection-drag-handle"]{opacity:.92;pointer-events:auto}}')
     );
     assert.ok(
-      css.includes(".subsection-scheduling-disabled-badge{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;color:rgba(var(--color-slate-400-rgb),.74);line-height:1;transition:color var(--motion-base) ease,opacity var(--motion-base) ease}")
+      css.includes(".subsection-scheduling-disabled-badge{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:0 0 var(--size-16px);width:var(--size-16px);height:var(--size-16px);color:rgba(var(--color-slate-400-rgb),.74);line-height:0;transition:color var(--motion-base) ease,opacity var(--motion-base) ease}")
     );
     assert.ok(
       css.includes(".subsection-title-row:hover .subsection-scheduling-disabled-badge,.subsection-title-row:focus-within .subsection-scheduling-disabled-badge{color:var(--color-slate-100);opacity:1}")
     );
     assert.ok(
-      css.includes(".subsection-collapsed-task-count{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex-shrink:0;padding:0 var(--size-1px);font-size:var(--font-size-xs);font-weight:400;line-height:1;color:rgba(var(--color-slate-400-rgb),.86);opacity:.86;font-variant-numeric:tabular-nums;cursor:default;user-select:none;transition:color var(--motion-base) ease,opacity var(--motion-base) ease}")
+      css.includes(".subsection-scheduling-disabled-badge svg{width:var(--size-14px);height:var(--size-14px);flex:0 0 auto;transform:translateY(var(--size-1px))}")
+    );
+    assert.ok(
+      css.includes(".subsection-title-row .title-icon-btn,.subsection-title-row .subsection-scheduling-disabled-badge{line-height:0}")
+    );
+    assert.ok(
+      css.includes(".subsection-title-row .title-icon-btn>svg,.subsection-title-row .title-icon-btn>span,.subsection-title-row .title-icon-btn>span>svg,.subsection-title-row .subsection-scheduling-disabled-badge svg{display:block;margin:auto}")
+    );
+    assert.ok(
+      css.includes(".subsection-title-row .title-icon-btn>span{display:inline-flex;align-items:center;justify-content:center}")
+    );
+    assert.ok(
+      css.includes(".subsection-collapsed-task-count{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:0 0 auto;height:var(--size-14px);min-width:var(--size-14px);padding:0 var(--size-1px);font-size:var(--font-size-xs);font-weight:400;line-height:var(--size-14px);color:rgba(var(--color-slate-400-rgb),.86);opacity:.86;font-variant-numeric:tabular-nums;cursor:default;user-select:none;transition:color var(--motion-base) ease,opacity var(--motion-base) ease}")
     );
     assert.ok(
       css.includes(".subsection-title-row:hover .subsection-collapsed-task-count,.subsection-title-row:focus-within .subsection-collapsed-task-count{color:var(--color-slate-100);opacity:1}")

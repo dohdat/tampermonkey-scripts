@@ -22,6 +22,9 @@ describe("task card layout styles", () => {
       css.includes(".task-complete-btn{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}")
     );
     assert.ok(
+      css.includes(".task-card-shell:hover .task-complete-btn,.task-card-shell:focus-within .task-complete-btn,.task-complete-btn:focus-visible{color:var(--color-lime-300);opacity:.9}")
+    );
+    assert.ok(
       css.includes(".task-complete-btn__icon{display:inline-flex;align-items:center;justify-content:center;transition:opacity var(--motion-base) ease,transform var(--motion-base) ease}")
     );
     assert.ok(
@@ -29,6 +32,9 @@ describe("task card layout styles", () => {
     );
     assert.ok(
       css.includes(".task-collapse-btn{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}")
+    );
+    assert.ok(
+      css.includes(".task-card-shell:hover .task-collapse-btn,.task-card-shell:focus-within .task-collapse-btn,.task-collapse-btn:focus-visible{color:var(--color-lime-300);opacity:.9}")
     );
     assert.ok(
       css.includes(".task-card-surface{margin-left:0}")
@@ -46,19 +52,25 @@ describe("task card layout styles", () => {
       css.includes(".task-card-shell:hover .task-drag-handle,.task-card-shell:focus-within .task-drag-handle,.task-drag-handle:hover,.task-drag-handle:focus-visible,.task-card--dragging .task-drag-handle,.sortable-chosen .task-drag-handle,.sortable-drag .task-drag-handle{opacity:.92;pointer-events:auto}")
     );
     assert.ok(
+      css.includes(".task-card-shell:hover .task-drag-handle,.task-card-shell:focus-within .task-drag-handle,.task-drag-handle:focus-visible{color:var(--color-lime-300)}")
+    );
+    assert.ok(
       css.includes(".task-title-cluster{display:flex;align-items:center;gap:var(--space-0-3);flex:1 1 auto;min-width:0}")
     );
     assert.ok(
       css.includes(".task-actions-wrap{display:flex;align-items:center;gap:var(--space-0-3);margin-left:auto;flex:0 0 auto;min-width:0;flex-wrap:nowrap;justify-content:flex-end}")
     );
     assert.ok(
-      css.includes(".task-title-main{display:flex;align-items:center;gap:var(--space-0-2);flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden}")
+      css.includes(".task-title-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--space-0-3);margin-left:0;justify-content:flex-start}")
     );
     assert.ok(
-      css.includes(".task-title-text{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;word-break:normal;line-height:var(--line-height-title);font-size:var(--font-size-base)}")
+      css.includes(".task-title-main{display:flex;align-items:center;gap:var(--space-0-2);flex:0 1 auto;min-width:0;max-width:100%;min-height:var(--size-26px);overflow:hidden}")
     );
     assert.ok(
-      css.includes(".task-title-link{display:flex;align-items:center;flex:1 1 auto;max-width:100%;min-width:0;overflow:hidden}")
+      css.includes(".task-title-text{display:flex;align-items:center;flex:1 1 auto;min-width:0;min-height:var(--size-26px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;word-break:normal;line-height:var(--line-height-title);font-size:var(--font-size-base)}")
+    );
+    assert.ok(
+      css.includes(".task-title-link{display:flex;align-items:center;align-self:stretch;flex:1 1 auto;max-width:100%;min-width:0;overflow:hidden}")
     );
     assert.ok(
       css.includes(".task-title-link-text{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}")

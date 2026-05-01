@@ -550,7 +550,7 @@ function syncTaskEditScheduling(task, isParentTask) {
 
 export function openTaskEdit(task, options = {}) {
   if (!task) {return;}
-  resetTaskFormMode();
+  resetTaskFormMode(); setTaskFormCopy({ ...TASK_FORM_COPY, title: "Edit task" });
   resetTaskTemplateSelect();
   const {
     switchView: shouldSwitchView = true,

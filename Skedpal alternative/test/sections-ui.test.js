@@ -253,7 +253,7 @@ function installDomStubs() {
 installDomStubs();
 
 const { state } = await import("../src/ui/state/page-state.js");
-const { domRefs } = await import("../src/ui/constants.js");
+const { closeIconSvg, domRefs, plusIconSvg } = await import("../src/ui/constants.js");
 const { repeatStore } = await import("../src/ui/repeat.js");
 const { getAllTasks, saveTask } = await import("../src/data/db.js");
 const originalTaskFormDomRefs = {
@@ -427,11 +427,13 @@ describe("sections ui", () => {
 
     sectionsModule.openSectionForm();
     assert.strictEqual(formRow.classList.contains("hidden"), false);
+    assert.strictEqual(toggle.innerHTML, closeIconSvg);
     assert.strictEqual(toggle.title, "Hide section form");
     assert.strictEqual(toggle.attributes["aria-label"], "Hide section form");
 
     sectionsModule.closeSectionForm();
     assert.strictEqual(formRow.classList.contains("hidden"), true);
+    assert.strictEqual(toggle.innerHTML, plusIconSvg);
     assert.strictEqual(toggle.title, "Add a new section");
     assert.strictEqual(toggle.attributes["aria-label"], "Add a new section");
     assert.strictEqual(input.value, "");
@@ -2128,6 +2130,7 @@ describe("sections ui", () => {
     openTaskEdit(task, { switchView: false, focusNotes: true });
 
     assert.strictEqual(elementMap.get("task-id").value, "task-1");
+    assert.strictEqual(elementMap.get("task-modal-title").textContent, "Edit task");
     assert.strictEqual(elementMap.get("task-title").value, "Write spec");
     assert.strictEqual(elementMap.get("task-link").value, "https://example.com/spec");
     assert.ok(elementMap.get("task-notes").value.includes("Review acceptance criteria"));

@@ -71,6 +71,12 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-title-row--editing [data-test-skedpal=\"task-title-inline-input\"]{min-width:0;min-height:var(--size-30px);line-height:var(--line-height-tight)}"));
   });
 
+  it("keeps open priority dropdowns above neighboring task modal section controls", () => {
+    const styles = readProjectFile("styles", "tailwind.input.css").replace(/\r\n/g, "\n");
+
+    assert.ok(styles.includes(".task-modal__panel--task .task-modal__section:not(.task-modal__section--title):has(.priority-dropdown__trigger[aria-expanded=\"true\"]){z-index:calc(var(--z-modal) + 2)}"));
+  });
+
   it("starts the reminder modal save action disabled in the source markup", () => {
     const markup = readProjectFile("pages", "partials", "modals.html");
 

@@ -60,6 +60,7 @@ const {
   timeMapModalCloseButtons,
   taskModalCloseButtons,
   sectionAddBtn,
+  sectionFormRow,
   sectionFormToggle,
   sectionInput,
   sectionList,
@@ -103,10 +104,10 @@ async function handleTimeMapListClickEvent(event) {
 
 function handleSectionFormToggleClick() {
   if (sectionFormToggle.classList.contains("hidden")) {return;}
-  if (sectionFormToggle.textContent?.includes("Hide")) {
-    closeSectionForm();
-  } else {
+  if (!sectionFormRow || sectionFormRow.classList.contains("hidden")) {
     openSectionForm();
+  } else {
+    closeSectionForm();
   }
 }
 

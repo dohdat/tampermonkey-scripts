@@ -5,6 +5,8 @@ import {
   DEFAULT_TASK_PRIORITY,
   DEFAULT_TASK_REPEAT,
   TASK_REPEAT_NONE,
+  closeIconSvg,
+  plusIconSvg,
   domRefs
 } from "./constants.js";
 import { getNextFavoriteOrder, toggleFavoriteById } from "./favorites.js";
@@ -147,6 +149,7 @@ export function openSectionForm() {
     sectionFormRow.classList.remove("hidden");
   }
   if (sectionFormToggle) {
+    sectionFormToggle.innerHTML = closeIconSvg;
     sectionFormToggle.title = "Hide section form";
     sectionFormToggle.setAttribute("aria-label", "Hide section form");
   }
@@ -158,6 +161,7 @@ export function closeSectionForm() {
     sectionFormRow.classList.add("hidden");
   }
   if (sectionFormToggle) {
+    sectionFormToggle.innerHTML = plusIconSvg;
     sectionFormToggle.title = "Add a new section";
     sectionFormToggle.setAttribute("aria-label", "Add a new section");
   }

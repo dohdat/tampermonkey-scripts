@@ -101,6 +101,12 @@ describe("app shell layout", () => {
 
   it("styles clickable calendar modal detail values as interactive chips", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
+    const modals = readProjectFile("pages", "partials", "modals.html");
+
+    assert.match(
+      modals,
+      /<div class="calendar-event-modal__title-row" data-test-skedpal="calendar-event-modal-title-row">[\s\S]*id="calendar-event-modal-title"[\s\S]*<\/div>\s*<p\s+id="calendar-event-modal-time"/
+    );
 
     assert.ok(
       css.includes(".calendar-event-modal__detail-link{display:inline-flex;justify-self:start;align-items:center;gap:var(--space-0-25);width:fit-content;max-width:100%;padding:0;border:0;background:none;color:var(--color-blue-400);text-decoration:underline;text-decoration-thickness:var(--size-1px);text-underline-offset:var(--size-2px);cursor:pointer;transition:color var(--motion-base) ease,text-decoration-color var(--motion-base) ease}")
@@ -113,6 +119,21 @@ describe("app shell layout", () => {
     );
     assert.ok(
       css.includes(".calendar-event-modal__detail-link--zoom{display:inline-flex;justify-self:start;align-items:center;gap:var(--space-0-25);width:fit-content;padding:0;border:0;background:none;color:var(--color-blue-400);text-align:left;text-decoration:underline;text-decoration-thickness:var(--size-1px);text-underline-offset:var(--size-2px)}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__title-row{display:flex;align-items:center;gap:var(--space-0-45);min-width:0}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__title-row .task-modal__title{min-width:0;flex:1 1 auto;line-height:var(--line-height-snug);overflow-wrap:anywhere}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__time{align-self:flex-start;margin-top:calc(var(--space-0-35) * -1);font-size:var(--font-size-xs);color:var(--color-slate-300);text-align:left;white-space:nowrap}")
+    );
+    assert.ok(
+      css.includes('.calendar-event-modal__summary:has([data-test-skedpal="calendar-event-modal-complete-btn"]:not([hidden])) .calendar-event-modal__time{margin-left:calc(var(--size-26px) + var(--space-0-45))}')
+    );
+    assert.ok(
+      css.includes("@media (max-width:640px){.calendar-event-modal__time{margin-top:0;white-space:normal}}")
     );
     assert.ok(
       css.includes(".calendar-event-modal__actions{display:flex;align-items:center;gap:var(--space-0-35);margin-top:var(--space-0-15)}")

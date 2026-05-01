@@ -69,7 +69,7 @@ describe("animation styles", () => {
 
     assert.ok(css.includes(".calendar-event--selected{"));
     assert.ok(selectedRule.includes("border-color:var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.72))!important"));
-    assert.ok(css.includes('.calendar-event--selected::before{content:"";position:absolute;inset:0 auto 0 0;z-index:3;width:var(--size-8px);background-color:var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9));pointer-events:none}'));
+    assert.ok(css.includes('.calendar-event--selected::before{content:"";position:absolute;inset:0 auto 0 0;z-index:3;width:var(--size-4px);background-color:var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9));pointer-events:none}'));
     assert.ok(!selectedRule.includes("border-color:rgba(var(--color-amber-400-rgb),.92)!important"));
     assert.ok(!selectedRule.includes("border-color:rgba(var(--color-white-rgb),.72)!important"));
   });

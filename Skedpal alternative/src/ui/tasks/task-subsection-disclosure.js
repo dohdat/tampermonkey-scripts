@@ -1,7 +1,7 @@
 import {
   caretDownIconSvg,
   caretRightIconSvg,
-  FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS
+  SUBSECTION_DISCLOSURE_ANIMATION_TIMEOUT_MS
 } from "../constants.js";
 import { areAnimationsEnabled } from "../theme.js";
 import {
@@ -174,7 +174,7 @@ function animateSubsectionDisclosure(body, expanded, onFinish) {
     body.style.maxHeight = expanded ? `${body.scrollHeight}px` : "0px";
     body.style.opacity = expanded ? "1" : "0";
   });
-  timeoutId = setTimeout(finish, FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS);
+  timeoutId = setTimeout(finish, SUBSECTION_DISCLOSURE_ANIMATION_TIMEOUT_MS);
   return true;
 }
 

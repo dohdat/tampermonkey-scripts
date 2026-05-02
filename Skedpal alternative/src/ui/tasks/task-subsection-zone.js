@@ -67,14 +67,20 @@ function shouldUseSubsectionVirtualization({
   enableVirtualization,
   isCollapsed,
   taskCount,
+  hasTaskHierarchy,
   shouldShowFutureStartSeparator
 }) {
   return (
     enableVirtualization &&
     !isCollapsed &&
+    !hasTaskHierarchy &&
     shouldVirtualizeTaskList(taskCount) &&
     !shouldShowFutureStartSeparator
   );
+}
+
+function hasSubtaskHierarchy(tasks) {
+  return (Array.isArray(tasks) ? tasks : []).some((task) => Boolean(task?.subtaskParentId));
 }
 
 function renderSubsectionTaskList(subZoneList, subTasks, context, options) {
@@ -86,6 +92,7 @@ function renderSubsectionTaskList(subZoneList, subTasks, context, options) {
     enableVirtualization,
     isCollapsed,
     taskCount: subTasks.length,
+    hasTaskHierarchy: hasSubtaskHierarchy(subTasks),
     shouldShowFutureStartSeparator
   })) {
     registerTaskVirtualizer({ listEl: subZoneList, tasks: subTasks, context });

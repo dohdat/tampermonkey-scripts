@@ -59,8 +59,8 @@ function buildZoomTaskIds(baseTasks) {
   return ids;
 }
 
-function filterTasksByZoom(baseTasks, hasCollapsedAncestor) {
-  const visible = baseTasks.filter((t) => !hasCollapsedAncestor(t.id));
+function filterTasksByZoom(baseTasks) {
+  const visible = baseTasks;
   if (state.zoomFilter?.type === "section") {
     return visible.filter((t) => (t.section || "") === (state.zoomFilter.sectionId || ""));
   }
@@ -87,7 +87,7 @@ function filterTasksByZoom(baseTasks, hasCollapsedAncestor) {
   }
   return visible;
 }
-function buildTaskCardContext(baseTasks, timeMapById, computeTotalDuration, getTaskDepthById, nameLookups) {
+function buildTaskCardContext(baseTasks, timeMapById, computeTotalDuration, getTaskDepthById, hasCollapsedAncestor, nameLookups) {
   return {
     tasks: baseTasks,
     timeMapById,
@@ -95,6 +95,7 @@ function buildTaskCardContext(baseTasks, timeMapById, computeTotalDuration, getT
     expandedTaskDetails: state.expandedTaskDetails,
     computeTotalDuration,
     getTaskDepthById,
+    hasCollapsedAncestor,
     firstOccurrenceOutOfRangeByTaskId: buildFirstOccurrenceOutOfRangeMap(
       baseTasks,
       state.settingsCache
@@ -569,7 +570,7 @@ export function renderTasks(tasks, timeMaps) {
   const hasCollapsedAncestor = buildCollapsedAncestorChecker(parentById, state.collapsedTasks);
   const childrenByParent = buildChildrenByParent(baseTasks);
   const computeTotalDuration = buildDurationCalculator(childrenByParent);
-  const filteredTasks = filterTasksByZoom(baseTasks, hasCollapsedAncestor);
+  const filteredTasks = filterTasksByZoom(baseTasks);
   const nameLookups = {
     section: buildSectionNameLookup(state.settingsCache.sections || []),
     subsection: buildSubsectionNameLookup(state.settingsCache.subsections || {})
@@ -580,6 +581,7 @@ export function renderTasks(tasks, timeMaps) {
     timeMapById,
     computeTotalDuration,
     getTaskDepthById,
+    hasCollapsedAncestor,
     nameLookups
   );
   if (state.zoomFilter?.type === "task") {

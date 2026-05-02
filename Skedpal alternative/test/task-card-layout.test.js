@@ -64,10 +64,10 @@ describe("task card layout styles", () => {
       css.includes(".task-card-shell:not(.task-card-shell--has-collapse) .task-drag-handle{left:calc(var(--size-26px) + var(--space-0-15))}")
     );
     assert.ok(
-      css.includes(".task-card-shell:hover .task-drag-handle,.task-card-shell:focus-within .task-drag-handle,.task-drag-handle:hover,.task-drag-handle:focus-visible,.task-card--dragging .task-drag-handle,.sortable-chosen .task-drag-handle,.sortable-drag .task-drag-handle{opacity:.92;pointer-events:auto}")
+      css.includes(".task-card-shell:hover .task-drag-handle,.task-drag-handle:hover,.task-drag-handle:focus-visible,.task-card--dragging .task-drag-handle,.sortable-chosen .task-drag-handle,.sortable-drag .task-drag-handle{opacity:.92;pointer-events:auto}")
     );
     assert.ok(
-      css.includes(".task-card-shell:hover .task-drag-handle,.task-card-shell:focus-within .task-drag-handle,.task-drag-handle:focus-visible{color:var(--color-lime-300)}")
+      css.includes(".task-card-shell:hover .task-drag-handle,.task-drag-handle:focus-visible{color:var(--color-lime-300)}")
     );
     assert.ok(
       css.includes(".task-title-cluster{display:flex;align-items:center;gap:var(--space-0-3);flex:1 1 auto;min-width:0}")

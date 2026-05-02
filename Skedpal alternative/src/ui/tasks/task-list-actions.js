@@ -38,6 +38,7 @@ import {
 } from "./task-reminders.js";
 import { handleAddTaskRowClick } from "./task-add-row.js";
 import { computeSingleExpandedCollapsedSet } from "./task-collapse-utils.js";
+import { applyCollapsedTaskDomState } from "./task-collapse-dom.js";
 import {
   closeTaskActionMenus,
   handleTaskMenuPanelToggle,
@@ -409,6 +410,7 @@ function handleCollapseActions(btn, action) {
           state.tasksCache
         );
         persistCollapsedState("collapsedTasks", state.collapsedTasks);
+        applyCollapsedTaskDomState(state);
       }
     },
     {
@@ -428,6 +430,7 @@ function handleCollapseActions(btn, action) {
   const match = handlers.find((handler) => handler.when);
   if (!match) {return false;}
   match.run();
+  if (action.toggleTaskCollapseId !== undefined) {return true;}
   renderTimeMapsAndTasks(state.tasksTimeMapsCache);
   return true;
 }

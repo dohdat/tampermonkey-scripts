@@ -258,6 +258,7 @@ export const themeVars = {
   "--shadow-float-lg": "0 16px 24px rgba(var(--color-slate-800-rgb), .6)",
   "--shadow-tooltip": "0 18px 30px rgba(var(--color-black-rgb), .38),0 0 0 1px rgba(var(--color-slate-400-rgb), .08)",
   "--motion-fast": ".08s",
+  "--motion-disclosure": ".06s",
   "--motion-base": ".1s",
   "--motion-ui": ".12s",
   "--motion-medium": ".14s",

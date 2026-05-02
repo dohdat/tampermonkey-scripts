@@ -237,6 +237,39 @@ describe("task subsection zone", () => {
     assert.strictEqual(zone.children[0].children.length, 0);
   });
 
+  it("keeps hierarchical task lists mounted so collapse toggles can update locally", () => {
+    const tasks = Array.from({ length: 13 }, (_, index) => ({
+      id: `task-${index + 1}`,
+      title: `Task ${index + 1}`,
+      order: index + 1,
+      subsection: "sub-1",
+      subtaskParentId: index === 0 ? "" : "task-1",
+      durationMin: 30,
+      minBlockMin: 15,
+      timeMapIds: []
+    }));
+
+    const zone = buildSubsectionZone(
+      { id: "sub-1", name: "Subsection" },
+      "section-1",
+      false,
+      tasks,
+      buildContext(tasks),
+      false,
+      1,
+      {
+        enableVirtualization: true,
+        isCollapsed: false,
+        shouldCancel: null,
+        showAddTaskRow: false
+      }
+    );
+
+    assert.strictEqual(zone.children.length, 1);
+    assert.strictEqual(zone.children[0].attributes["data-test-skedpal"], "subsection-task-zone");
+    assert.strictEqual(zone.children[0].children.length, 13);
+  });
+
   it("renders empty task drop zones for subsection drag targets", () => {
     const zone = buildSubsectionZone(
       { id: "sub-1", name: "Parent subsection" },

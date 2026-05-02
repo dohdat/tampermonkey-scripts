@@ -42,7 +42,7 @@ describe("animation styles", () => {
   it("disables the added UI animations when reduced motion is requested", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes(':root[data-animations-enabled="false"]{--motion-fast:0s;--motion-base:0s;--motion-ui:0s;--motion-medium:0s;--motion-slow:0s}'));
+    assert.ok(css.includes(':root[data-animations-enabled="false"]{--motion-fast:0s;--motion-disclosure:0s;--motion-base:0s;--motion-ui:0s;--motion-medium:0s;--motion-slow:0s}'));
     assert.ok(css.includes(':root[data-animations-enabled="false"] *,:root[data-animations-enabled="false"] :before,:root[data-animations-enabled="false"] :after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important}'));
     assert.ok(css.includes("@media (prefers-reduced-motion: reduce){"));
     assert.ok(css.includes(".task-modal,"));
@@ -94,6 +94,13 @@ describe("animation styles", () => {
     assert.ok(css.includes(".task-card--reminder-alert{border-radius:var(--size-14px)}"));
     assert.ok(!css.includes("reminderCardPulse"));
     assert.ok(!css.includes(".task-card--reminder-alert{border-radius:var(--size-14px);animation"));
+  });
+
+  it("does not keep task drag handles visible from focused child controls", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes(".task-card-shell:hover .task-drag-handle,.task-drag-handle:hover,.task-drag-handle:focus-visible"));
+    assert.ok(!css.includes(".task-card-shell:focus-within .task-drag-handle"));
   });
 
   it("keeps week calendar event titles inset from the left border", () => {

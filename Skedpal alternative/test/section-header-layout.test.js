@@ -66,7 +66,7 @@ describe("section header layout", () => {
       css.includes(".subsection-collapsed-task-count{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:0 0 auto;height:var(--size-14px);min-width:var(--size-14px);margin-left:calc(var(--space-0-35) * -1);padding:0 var(--size-1px);font-size:var(--font-size-xs);font-weight:400;line-height:var(--size-14px);color:inherit;opacity:1;font-variant-numeric:tabular-nums;cursor:default;user-select:none}")
     );
     assert.ok(
-      css.includes(".subsection-collapse-body{transition:max-height var(--motion-fast) ease,opacity var(--motion-fast) ease}")
+      css.includes(".subsection-collapse-body{transition:max-height var(--motion-disclosure) ease,opacity var(--motion-disclosure) ease}")
     );
     assert.ok(
       css.includes('[data-animations-enabled="false"] .subsection-collapse-body{transition:none}')

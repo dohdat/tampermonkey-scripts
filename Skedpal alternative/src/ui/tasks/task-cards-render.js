@@ -94,6 +94,14 @@ function hideFutureTaskCard(card) {
   card.classList.add("hidden");
 }
 
+function hideCollapsedTaskCard(card) {
+  if (!card?.dataset?.taskId) {return;}
+  card.hidden = true;
+  card.setAttribute("aria-hidden", "true");
+  card.classList.add("hidden");
+  card.dataset.taskCollapsedHidden = "true";
+}
+
 function buildFutureTaskSeparator(zoneId, futureTaskCount, isCollapsed) {
   const separator = document.createElement("button");
   separator.type = "button";
@@ -154,6 +162,9 @@ function appendRenderedTaskBatch(
       );
     }
     const card = renderTaskCard(task, context);
+    if (context?.hasCollapsedAncestor?.(task.id)) {
+      hideCollapsedTaskCard(card);
+    }
     if (separatorIndex !== INDEX_NOT_FOUND && taskIndex >= separatorIndex && futureStartCollapsed) {
       hideFutureTaskCard(card);
     }

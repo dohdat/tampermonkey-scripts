@@ -68,7 +68,7 @@ const {
   renderTaskCards
 } = await import("../src/ui/tasks/task-cards-render.js");
 
-function buildContext(tasks) {
+function buildContext(tasks, overrides = {}) {
   return {
     tasks,
     timeMapById: new Map(),
@@ -77,7 +77,8 @@ function buildContext(tasks) {
     computeTotalDuration: () => 0,
     getTaskDepthById: () => 0,
     getSectionName: () => "",
-    getSubsectionName: () => ""
+    getSubsectionName: () => "",
+    ...overrides
   };
 }
 
@@ -172,6 +173,26 @@ describe("task cards render", () => {
     assert.strictEqual(container.children.length, 2);
     assert.strictEqual(container.children[0].dataset.taskId, "t1");
     assert.strictEqual(container.children[1].dataset.taskId, "t2");
+  });
+
+  it("keeps collapsed descendant cards mounted but hidden", () => {
+    const container = new FakeElement();
+    const tasks = [
+      { id: "parent", title: "Parent" },
+      { id: "child", title: "Child", subtaskParentId: "parent" }
+    ];
+
+    renderTaskCards(container, tasks, buildContext(tasks, {
+      hasCollapsedAncestor: (taskId) => taskId === "child"
+    }));
+
+    assert.strictEqual(container.children.length, 2);
+    const childCard = container.children[1];
+    assert.strictEqual(childCard.dataset.taskId, "child");
+    assert.strictEqual(childCard.hidden, true);
+    assert.strictEqual(childCard.attributes["aria-hidden"], "true");
+    assert.strictEqual(childCard.classList.contains("hidden"), true);
+    assert.strictEqual(childCard.dataset.taskCollapsedHidden, "true");
   });
 
   it("renders tasks in batches when above the batch size", () => {

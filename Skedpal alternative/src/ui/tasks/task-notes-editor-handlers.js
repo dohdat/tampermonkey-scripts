@@ -272,7 +272,6 @@ function handleTaskNotesEditorPointerDown({
   resetTaskNotesPendingToolbarCommands(taskNotesEditor, pendingToolbarCommandIds);
   if (!shouldPreserveTaskNotesSelectionOnMouseDown(taskNotesEditor, event)) {return;}
   consumeTaskNotesMouseDownState();
-  event.preventDefault?.();
 }
 
 function createTaskNotesToolbarInteractionHandlers({

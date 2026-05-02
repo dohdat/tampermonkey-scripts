@@ -1227,7 +1227,7 @@ describe("task notes", () => {
     assert.deepStrictEqual(execCommandCalls, []);
   });
 
-  it("prevents single-click refocus from mutating an existing notes selection", () => {
+  it("allows a plain editor click to replace an existing notes selection", () => {
     const originalGetSelection = global.window.getSelection;
     const paragraph = createMockElement({ tagName: "p" });
     const textNode = createTextNode("Plain text");
@@ -1256,7 +1256,7 @@ describe("task notes", () => {
       const mouseDownEvent = { type: "mousedown", button: 0, detail: 1 };
       taskNotesEditor.dispatchEvent(mouseDownEvent);
 
-      assert.strictEqual(mouseDownEvent.defaultPrevented, true);
+      assert.strictEqual(mouseDownEvent.defaultPrevented, false);
     } finally {
       global.window.getSelection = originalGetSelection;
     }
@@ -1392,7 +1392,7 @@ describe("task notes", () => {
     }
   });
 
-  it("intercepts expanded selections even when the browser selection has no toString helper", () => {
+  it("allows editor clicks on expanded selections even when the browser selection has no toString helper", () => {
     const originalGetSelection = global.window.getSelection;
     const textNode = createTextNode("Plain text");
     textNode.parentNode = taskNotesEditor;
@@ -1424,7 +1424,7 @@ describe("task notes", () => {
       const mouseDownEvent = { type: "mousedown", button: 0, detail: 1 };
       taskNotesEditor.dispatchEvent(mouseDownEvent);
 
-      assert.strictEqual(mouseDownEvent.defaultPrevented, true);
+      assert.strictEqual(mouseDownEvent.defaultPrevented, false);
     } finally {
       global.window.getSelection = originalGetSelection;
     }

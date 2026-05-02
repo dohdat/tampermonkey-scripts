@@ -103,6 +103,14 @@ describe("app shell layout", () => {
     assert.ok(!css.includes(".task-image-viewer-gallery .lg-backdrop{backdrop-filter"));
   });
 
+  it("keeps notes code blocks at the compact corner radius", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes('.task-notes-editor-wrap .__editor pre,.task-notes-rich pre{margin:.6rem 0;padding:.75rem 1rem;border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.9);border-radius:var(--size-6px);')
+    );
+  });
+
   it("styles clickable calendar modal detail values as interactive chips", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const modals = readProjectFile("pages", "partials", "modals.html");

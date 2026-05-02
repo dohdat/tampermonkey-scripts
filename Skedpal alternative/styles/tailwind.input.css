@@ -720,19 +720,21 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-complete-btn:focus-visible .task-complete-btn__icon--default{opacity:0;transform:scale(.82)}
 .task-complete-btn:hover .task-complete-btn__icon--hover,
 .task-complete-btn:focus-visible .task-complete-btn__icon--hover{opacity:1;transform:scale(1)}
-.task-collapse-btn{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}
-.task-collapse-btn:hover{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-300);opacity:.9}
+.task-collapse-btn{position:absolute;left:calc(var(--size-26px) + var(--space-0-15));top:15px;z-index:1;flex:0 0 auto;transform:translateY(-50%);border-color:transparent!important;background:transparent!important;color:var(--color-slate-400);box-shadow:none;opacity:.55}
+.task-collapse-btn:hover{background:rgba(var(--color-lime-400-rgb),.1)!important;color:var(--color-lime-300);opacity:.9}
 .task-card-shell:hover .task-collapse-btn,.task-card-shell:focus-within .task-collapse-btn,.task-collapse-btn:focus-visible{color:var(--color-lime-300);opacity:.9}
 [data-test-skedpal="subsection-collapse-btn"]{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}
 [data-test-skedpal="subsection-collapse-btn"]:hover{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-300);opacity:.9}
-.task-card-shell{position:relative;overflow:visible;padding-left:calc(var(--size-26px) + var(--space-0-15))}
+.task-card-shell{position:relative;overflow:visible;padding-left:calc((var(--size-26px) * 2) + var(--space-0-3))}
+.task-card-shell--has-collapse{padding-left:calc((var(--size-26px) * 2) + var(--space-0-3))}
 .task-card-surface{margin-left:0}
-.task-add-row{padding-left:calc(var(--size-26px) + var(--space-0-15))}
+.task-add-row{padding-left:calc((var(--size-26px) * 2) + var(--space-0-3))}
 [data-test-skedpal="task-add-button"]{min-height:var(--size-30px);line-height:1}
 [data-test-skedpal="task-add-icon"]{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-16px);width:var(--size-16px);height:var(--size-16px);line-height:0}
 [data-test-skedpal="task-add-icon"] svg{display:block;width:var(--size-14px);height:var(--size-14px)}
 [data-test-skedpal="task-add-label"]{display:inline-flex;align-items:center;line-height:1}
 .task-drag-handle{position:absolute;left:0;top:15px;z-index:1;flex:0 0 auto;opacity:0;pointer-events:none;transform:translateY(-50%);transition:opacity var(--motion-base) ease,color var(--motion-base) ease,border-color var(--motion-base) ease;background:rgba(var(--color-slate-900-rgb),.78);color:var(--color-slate-500);cursor:all-scroll;touch-action:none}
+.task-card-shell:not(.task-card-shell--has-collapse) .task-drag-handle{left:calc(var(--size-26px) + var(--space-0-15))}
 .task-card-shell:hover .task-drag-handle,.task-card-shell:focus-within .task-drag-handle,.task-drag-handle:hover,.task-drag-handle:focus-visible,.task-card--dragging .task-drag-handle,.sortable-chosen .task-drag-handle,.sortable-drag .task-drag-handle{opacity:.92;pointer-events:auto}
 .task-card-shell:hover .task-drag-handle,.task-card-shell:focus-within .task-drag-handle,.task-drag-handle:focus-visible{color:var(--color-lime-300)}
 .task-drag-handle:hover{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-300)}

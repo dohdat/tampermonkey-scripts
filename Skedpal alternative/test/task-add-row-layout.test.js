@@ -16,7 +16,7 @@ describe("task add row layout", () => {
   it("matches the task row left gutter", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.ok(
-      css.includes(".task-add-row{padding-left:calc(var(--size-26px) + var(--space-0-15))}")
+      css.includes(".task-add-row{padding-left:calc((var(--size-26px) * 2) + var(--space-0-3))}")
     );
     assert.ok(
       css.includes('[data-test-skedpal="task-add-button"]{min-height:var(--size-30px);line-height:1}')

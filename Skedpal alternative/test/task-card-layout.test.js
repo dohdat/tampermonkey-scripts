@@ -16,7 +16,10 @@ describe("task card layout styles", () => {
   it("truncates long task titles and keeps the task row on one line in tasks view", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.ok(
-      css.includes(".task-card-shell{position:relative;overflow:visible;padding-left:calc(var(--size-26px) + var(--space-0-15))}")
+      css.includes(".task-card-shell{position:relative;overflow:visible;padding-left:calc((var(--size-26px) * 2) + var(--space-0-3))}")
+    );
+    assert.ok(
+      css.includes(".task-card-shell--has-collapse{padding-left:calc((var(--size-26px) * 2) + var(--space-0-3))}")
     );
     assert.ok(
       css.includes(".task-complete-btn{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}")
@@ -31,7 +34,10 @@ describe("task card layout styles", () => {
       css.includes(".task-complete-btn__icon svg{width:var(--size-16px);height:var(--size-16px)}")
     );
     assert.ok(
-      css.includes(".task-collapse-btn{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}")
+      css.includes(".task-collapse-btn{position:absolute;left:calc(var(--size-26px) + var(--space-0-15));top:15px;z-index:1;flex:0 0 auto;transform:translateY(-50%);border-color:transparent!important;background:transparent!important;color:var(--color-slate-400);box-shadow:none;opacity:.55}")
+    );
+    assert.ok(
+      css.includes(".task-collapse-btn:hover{background:rgba(var(--color-lime-400-rgb),.1)!important;color:var(--color-lime-300);opacity:.9}")
     );
     assert.ok(
       css.includes(".task-card-shell:hover .task-collapse-btn,.task-card-shell:focus-within .task-collapse-btn,.task-collapse-btn:focus-visible{color:var(--color-lime-300);opacity:.9}")
@@ -47,6 +53,9 @@ describe("task card layout styles", () => {
     );
     assert.ok(
       css.includes(".task-drag-handle{position:absolute;left:0;top:15px;z-index:1;flex:0 0 auto;opacity:0;pointer-events:none;transform:translateY(-50%);transition:opacity var(--motion-base) ease,color var(--motion-base) ease,border-color var(--motion-base) ease;background:rgba(var(--color-slate-900-rgb),.78);color:var(--color-slate-500);cursor:all-scroll;touch-action:none}")
+    );
+    assert.ok(
+      css.includes(".task-card-shell:not(.task-card-shell--has-collapse) .task-drag-handle{left:calc(var(--size-26px) + var(--space-0-15))}")
     );
     assert.ok(
       css.includes(".task-card-shell:hover .task-drag-handle,.task-card-shell:focus-within .task-drag-handle,.task-drag-handle:hover,.task-drag-handle:focus-visible,.task-card--dragging .task-drag-handle,.sortable-chosen .task-drag-handle,.sortable-drag .task-drag-handle{opacity:.92;pointer-events:auto}")

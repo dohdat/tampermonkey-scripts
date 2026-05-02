@@ -592,7 +592,10 @@ describe("task card", () => {
     };
 
     const card = renderTaskCard(parent, context);
+    const surface = findByTestAttr(card, "task-card-surface");
     assert.ok(findByTestAttr(card, "task-collapse-btn"));
+    assert.strictEqual(card.classList.contains("task-card-shell--has-collapse"), true);
+    assert.strictEqual(findByTestAttr(surface, "task-collapse-btn"), null);
     const duration = findByTestAttr(card, "task-duration");
     assert.strictEqual(duration.textContent, "1.5h");
   });

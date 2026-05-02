@@ -162,7 +162,6 @@ function buildTaskCompleteButton(task) {
 function buildTitleWrap(task, options) {
   const {
     hasChildren,
-    isCollapsed,
     isSubtask,
     titleMarkup,
     detailsOpen,
@@ -173,9 +172,6 @@ function buildTitleWrap(task, options) {
   const titleSizeClass = isSubtask ? "text-sm" : "text-base";
   titleWrap.className = `task-title-main ${titleSizeClass} ${titleWeightClass}`;
   titleWrap.setAttribute("data-test-skedpal", "task-title-wrap");
-  if (hasChildren) {
-    titleWrap.appendChild(buildTaskCollapseButton(task, isCollapsed));
-  }
   titleWrap.appendChild(buildTaskCompleteButton(task));
   titleWrap.appendChild(buildTaskTitleText(task, titleMarkup, isSubtask));
   const modifiedTimeMapIcon = buildTaskTitleModifiedTimeMapIcon(task);
@@ -461,6 +457,9 @@ export function buildTaskCardShell(task, options = {}) {
   const taskCard = document.createElement("div");
   applyTaskCardBaseStyles(taskCard, task, depth, { dataTest });
   const taskCardSurface = buildTaskCardSurface(task, depth, timeMapById);
+  if (options.hasChildren) {
+    taskCard.classList.add("task-card-shell--has-collapse");
+  }
   taskCard.appendChild(taskCardSurface);
   return taskCard;
 }
@@ -568,10 +567,13 @@ export function renderTaskCard(task, context) {
   const timeMapOptions = buildTimeMapOptions(task, timeMapById);
   const repeatSummary = getRepeatSummary(task.repeat);
   const streak = getRepeatStreak(task);
-  const taskCard = buildTaskCardShell(task, { depth, timeMapById });
+  const taskCard = buildTaskCardShell(task, { depth, timeMapById, hasChildren });
   const dragHandle = buildTaskDragHandle(task.id);
   const taskCardSurface = taskCard.children[0];
   prependTaskChild(taskCard, dragHandle, taskCardSurface);
+  if (hasChildren) {
+    prependTaskChild(taskCard, buildTaskCollapseButton(task, isCollapsed), taskCardSurface);
+  }
   const titleMarkup = buildTitleMarkup(task);
   const detailsOpen = expandedTaskDetails.has(task.id);
   const disableInteractions = Boolean(context?.disableTaskDetailInteractions);

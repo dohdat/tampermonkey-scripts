@@ -43,6 +43,7 @@ import {
   setCalendarModalValue
 } from "./calendar-event-modal-ui.js";
 import { showNotificationBanner } from "./notifications.js";
+import { getPriorityShortLabel } from "./tasks/task-priority-dropdown.js";
 import {
   deferScheduledTaskToDate,
   toggleTaskCompletionFallback
@@ -152,6 +153,23 @@ function setDeferInputVisibility(visible) {
   );
 }
 
+function formatPriorityBadgeText(priority) {
+  const value = Number(priority) || 0;
+  if (!value) {return "";}
+  return getPriorityShortLabel(value);
+}
+
+function setCalendarEventPriorityBadge(task) {
+  const badge = domRefs.calendarEventModalPriority;
+  if (!badge) {return;}
+  const value = Number(task?.priority) || 0;
+  const label = formatPriorityBadgeText(value);
+  badge.textContent = label;
+  badge.dataset.priority = value ? String(value) : "";
+  badge.hidden = !label;
+  badge.classList?.toggle("hidden", !label);
+}
+
 function showCalendarEventModal(calendarEventModal) {
   if (calendarEventModal?.classList) {
     calendarEventModal.classList.remove("hidden");
@@ -196,6 +214,7 @@ async function triggerCalendarEventShortcutAction(action) {
 
 function applyCalendarEventModalFields(task, eventMeta) {
   const model = buildTaskCalendarEventModalModel(task, eventMeta);
+  setCalendarEventPriorityBadge(task);
   setCalendarModalText(
     domRefs.calendarEventModalTitle,
     "calendar-event-modal-title",
@@ -293,6 +312,7 @@ export function openCalendarEventModal(eventMeta, anchorEl = null) {
   setActiveTaskCalendarEventModalState(task, eventMeta);
   setCalendarModalEyebrow(domRefs.calendarEventModalEyebrow, "");
   setCalendarModalToolbarVisibility(domRefs.calendarEventModalToolbar, true);
+  setCalendarEventPriorityBadge(null);
   const actionButtons = getCalendarEventActionButtons(calendarEventModal);
   setActionButtonVisibility(actionButtons, TASK_CALENDAR_EVENT_ACTION_VISIBILITY);
   setDeferInputVisibility(true);
@@ -314,6 +334,7 @@ export function openExternalEventModal(event, anchorEl = null) {
   const actionButtons = getCalendarEventActionButtons(calendarEventModal);
   setActionButtonVisibility(actionButtons, EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY);
   setDeferInputVisibility(false);
+  setCalendarEventPriorityBadge(null);
   const model = buildExternalCalendarEventModalModel(event);
   setCalendarModalText(
     domRefs.calendarEventModalTitle,

@@ -48,17 +48,57 @@ class FakeElement {
 }
 
 function findZoomButton(container, type) {
-  for (const row of container.children) {
-    const value = row.children?.[1];
-    if (value?.dataset?.zoomType && (!type || value.dataset.zoomType === type)) {
-      return value;
+  const visit = (node) => {
+    for (const child of node.children || []) {
+      if (child?.dataset?.zoomType && (!type || child.dataset.zoomType === type)) {
+        return child;
+      }
+      const match = visit(child);
+      if (match) {
+        return match;
+      }
     }
-  }
-  return null;
+    return null;
+  };
+  return visit(container);
+}
+
+function findByTestId(root, testId) {
+  const matches = [];
+  const visit = (node) => {
+    if (node?.attributes?.["data-test-skedpal"] === testId) {
+      matches.push(node);
+    }
+    Array.from(node?.children || []).forEach(visit);
+  };
+  visit(root);
+  return matches;
 }
 
 function findRowByLabel(container, labelText) {
-  return container.children.find((row) => row.children?.[0]?.textContent === labelText);
+  const rows = findByTestId(container, "calendar-event-modal-detail-row");
+  return rows.find((row) => row.children?.[0]?.textContent === labelText);
+}
+
+function findDirectSection(container, testId) {
+  return Array.from(container.children || [])
+    .find((child) => child.attributes?.["data-test-skedpal"] === testId);
+}
+
+function findHierarchyItem(container, labelText) {
+  const visit = (node) => {
+    for (const child of node.children || []) {
+      if (child?.dataset?.hierarchyLabel === labelText) {
+        return child;
+      }
+      const match = visit(child);
+      if (match) {
+        return match;
+      }
+    }
+    return null;
+  };
+  return visit(container);
 }
 
 describe("calendar event modal details", () => {
@@ -118,8 +158,42 @@ describe("calendar event modal details", () => {
     const zoomButton = findZoomButton(container, "subsection");
     assert.ok(zoomButton);
     assert.doesNotThrow(() => zoomButton.listeners.click({ currentTarget: zoomButton }));
-    const priorityRow = container.children.find((row) => row.children?.[0]?.textContent === "Priority");
-    assert.strictEqual(priorityRow?.children?.[1]?.textContent, "P4 - low priority");
+    assert.strictEqual(findRowByLabel(container, "Priority"), undefined);
+  });
+
+  it("groups task details into hierarchy, constraints, and details sections", () => {
+    const container = new FakeElement("div");
+    renderTaskDetailRows(
+      {
+        id: "task-1",
+        section: "section-1",
+        subsection: "sub-1",
+        durationMin: 30,
+        minBlockMin: 15,
+        priority: 4,
+        link: "https://example.com",
+        notes: "Prep notes"
+      },
+      { timeMapId: "tm-1" },
+      container,
+      null
+    );
+
+    assert.ok(container.className.includes("calendar-event-modal__details--task"));
+    assert.strictEqual(
+      findDirectSection(container, "calendar-event-modal-hierarchy-section")?.children?.[0]?.textContent,
+      "Hierarchy"
+    );
+    assert.strictEqual(
+      findDirectSection(container, "calendar-event-modal-constraints-section")?.children?.[0]?.textContent,
+      "Constraints"
+    );
+    assert.strictEqual(
+      findDirectSection(container, "calendar-event-modal-extra-section")?.children?.[0]?.textContent,
+      "Details"
+    );
+    assert.strictEqual(findHierarchyItem(container, "Section")?.textContent, "Work");
+    assert.strictEqual(findHierarchyItem(container, "Subsection")?.textContent, "Planning");
   });
 
   it("renders the repeat schedule for repeating tasks", () => {
@@ -141,9 +215,7 @@ describe("calendar event modal details", () => {
       null
     );
 
-    const repeatRow = container.children.find(
-      (row) => row.children?.[0]?.textContent === "Repeat schedule"
-    );
+    const repeatRow = findRowByLabel(container, "Repeat schedule");
     assert.ok(repeatRow);
     assert.strictEqual(repeatRow.children?.[1]?.textContent, "Every 2 weeks, on Mon, Wed");
   });
@@ -210,13 +282,16 @@ describe("calendar event modal details", () => {
       null
     );
 
-    const parentRow = findRowByLabel(container, "Parent task");
-    assert.ok(parentRow);
-    assert.strictEqual(container.children[0], parentRow);
-    assert.strictEqual(parentRow.children?.[1]?.textContent, "Prepare release");
-    assert.strictEqual(parentRow.children?.[1]?.tagName, "BUTTON");
-    assert.strictEqual(parentRow.children?.[1]?.dataset.zoomType, "task");
-    assert.strictEqual(parentRow.children?.[1]?.dataset.zoomTaskId, "root-task");
+    const parentButton = findHierarchyItem(container, "Parent task");
+    assert.ok(parentButton);
+    assert.strictEqual(
+      container.children[0]?.attributes?.["data-test-skedpal"],
+      "calendar-event-modal-hierarchy-section"
+    );
+    assert.strictEqual(parentButton.textContent, "Prepare release");
+    assert.strictEqual(parentButton.tagName, "BUTTON");
+    assert.strictEqual(parentButton.dataset.zoomType, "task");
+    assert.strictEqual(parentButton.dataset.zoomTaskId, "root-task");
   });
 
   it("invokes the zoom handler with the root parent task payload", () => {
@@ -236,8 +311,8 @@ describe("calendar event modal details", () => {
       }
     );
 
-    const parentRow = findRowByLabel(container, "Parent task");
-    parentRow.children?.[1]?.listeners.click({ currentTarget: parentRow.children?.[1] });
+    const parentButton = findHierarchyItem(container, "Parent task");
+    parentButton.listeners.click({ currentTarget: parentButton });
     assert.deepStrictEqual(zoomed, {
       type: "task",
       taskId: "root-task",
@@ -263,7 +338,7 @@ describe("calendar event modal details", () => {
       null
     );
 
-    const trackRow = container.children.find((row) => row.children?.[0]?.textContent === "Track");
+    const trackRow = findRowByLabel(container, "Track");
     assert.ok(trackRow);
     assert.ok(trackRow.children?.[1]?.textContent.includes("Current 2"));
     assert.ok(trackRow.children?.[1]?.textContent.includes("Best 2"));
@@ -290,7 +365,7 @@ describe("calendar event modal details", () => {
         null
       );
 
-      const trackRow = container.children.find((row) => row.children?.[0]?.textContent === "Track");
+      const trackRow = findRowByLabel(container, "Track");
       assert.ok(trackRow);
       assert.ok(trackRow.children?.[1]?.textContent.includes("Last chance"));
     } finally {
@@ -319,7 +394,7 @@ describe("calendar event modal details", () => {
         null
       );
 
-      const trackRow = container.children.find((row) => row.children?.[0]?.textContent === "Track");
+      const trackRow = findRowByLabel(container, "Track");
       assert.ok(trackRow);
       assert.ok(trackRow.children?.[1]?.textContent.includes("At risk"));
     } finally {
@@ -348,7 +423,7 @@ describe("calendar event modal details", () => {
         null
       );
 
-      const trackRow = container.children.find((row) => row.children?.[0]?.textContent === "Track");
+      const trackRow = findRowByLabel(container, "Track");
       assert.ok(trackRow);
       assert.ok(trackRow.children?.[1]?.textContent.includes("Reset"));
     } finally {
@@ -373,7 +448,7 @@ describe("calendar event modal details", () => {
       null
     );
 
-    const trackRow = container.children.find((row) => row.children?.[0]?.textContent === "Track");
+    const trackRow = findRowByLabel(container, "Track");
     assert.strictEqual(trackRow, undefined);
   });
 

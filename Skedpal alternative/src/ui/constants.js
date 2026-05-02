@@ -572,6 +572,7 @@ export const domRefs = {
   calendarWeekBtn: document.getElementById("calendar-view-week"),
   calendarEventModal: document.getElementById("calendar-event-modal"),
   calendarEventModalTitle: document.getElementById("calendar-event-modal-title"),
+  calendarEventModalPriority: document.getElementById("calendar-event-modal-priority"),
   calendarEventModalTime: document.getElementById("calendar-event-modal-time"),
   calendarEventModalDetails: document.getElementById("calendar-event-modal-details"),
   calendarEventModalComplete: document.getElementById("calendar-event-modal-complete-checkbox"),

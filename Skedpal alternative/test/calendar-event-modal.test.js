@@ -116,6 +116,7 @@ function buildDomRefs() {
     modal,
     eyebrow: new FakeElement("p"),
     title: new FakeElement("h3"),
+    priority: new FakeElement("span"),
     time: new FakeElement("p"),
     details: new FakeElement("div"),
     complete: new FakeElement("input"),
@@ -144,6 +145,27 @@ function findByTestId(root, testId) {
 
 function getActionButton(refs, action) {
   return refs.actions.find((button) => button.dataset.calendarEventAction === action);
+}
+
+function findDetailRow(root, labelText) {
+  return findByTestId(root, "calendar-event-modal-detail-row")
+    .find((row) => row.children?.[0]?.textContent === labelText);
+}
+
+function findHierarchyItem(root, labelText) {
+  const visit = (node) => {
+    for (const child of node.children || []) {
+      if (child?.dataset?.hierarchyLabel === labelText) {
+        return child;
+      }
+      const match = visit(child);
+      if (match) {
+        return match;
+      }
+    }
+    return null;
+  };
+  return visit(root);
 }
 
 describe("calendar event modal", () => {
@@ -177,6 +199,7 @@ describe("calendar event modal", () => {
       getElementById: (id) => {
         if (id === "calendar-event-modal") {return refs.modal;}
         if (id === "calendar-event-modal-title") {return refs.title;}
+        if (id === "calendar-event-modal-priority") {return refs.priority;}
         if (id === "calendar-event-modal-time") {return refs.time;}
         if (id === "calendar-event-modal-details") {return refs.details;}
         if (id === "calendar-event-modal-complete-checkbox") {return refs.complete;}
@@ -227,6 +250,7 @@ describe("calendar event modal", () => {
     domRefs.calendarEventModal = refs.modal;
     domRefs.calendarEventModalEyebrow = refs.eyebrow;
     domRefs.calendarEventModalTitle = refs.title;
+    domRefs.calendarEventModalPriority = refs.priority;
     domRefs.calendarEventModalTime = refs.time;
     domRefs.calendarEventModalDetails = refs.details;
     domRefs.calendarEventModalComplete = refs.complete;
@@ -320,12 +344,12 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.eyebrow.hidden, true);
     assert.strictEqual(refs.title.textContent, "Prep for interview");
     assert.ok(refs.details.children.length > 0);
-    const timeMapRow = refs.details.children.find((child) => {
-      const label = child.children[0];
-      return label?.textContent === "TimeMap";
-    });
+    const timeMapRow = findDetailRow(refs.details, "TimeMap");
     const timeMapValue = timeMapRow?.children?.[1];
     assert.strictEqual(timeMapValue?.style?.color, "#22c55e");
+    assert.strictEqual(refs.priority.textContent, "P3");
+    assert.strictEqual(refs.priority.dataset.priority, "3");
+    assert.strictEqual(refs.priority.hidden, false);
     refs.actions.forEach((btn) => {
       assert.ok(btn.innerHTML.length > 0);
     });
@@ -444,7 +468,7 @@ describe("calendar event modal", () => {
     openCalendarEventModal(eventMeta);
 
     assert.ok(refs.details.children.length > 0);
-    const hasLink = refs.details.children.some((child) =>
+    const hasLink = findByTestId(refs.details, "calendar-event-modal-detail-row").some((child) =>
       child.children.some((inner) => inner.tagName === "A")
     );
     assert.strictEqual(hasLink, false);
@@ -460,11 +484,7 @@ describe("calendar event modal", () => {
 
     openCalendarEventModal(eventMeta);
 
-    const subsectionRow = refs.details.children.find((child) => {
-      const value = child.children?.[1];
-      return value?.dataset?.zoomType === "subsection";
-    });
-    const value = subsectionRow?.children?.[1];
+    const value = findHierarchyItem(refs.details, "Subsection");
     assert.strictEqual(value?.dataset?.zoomType, "subsection");
     await value?.listeners?.click?.({ currentTarget: value });
 
@@ -656,8 +676,7 @@ describe("calendar event modal", () => {
 
     initCalendarEventModal();
     openCalendarEventModal(eventMeta);
-    const parentRow = refs.details.children[0];
-    const parentButton = parentRow?.children?.[1];
+    const parentButton = findHierarchyItem(refs.details, "Parent task");
     parentButton.listeners.click({ currentTarget: parentButton });
 
     assert.strictEqual(state.zoomFilter?.type, "task");
@@ -881,6 +900,8 @@ describe("calendar event modal", () => {
     assert.strictEqual(getActionButton(refs, "edit").className.includes("hidden"), false);
     assert.strictEqual(getActionButton(refs, "delete").className.includes("hidden"), false);
     assert.strictEqual(refs.title.textContent, "External meeting");
+    assert.strictEqual(refs.priority.hidden, true);
+    assert.strictEqual(refs.priority.className.includes("hidden"), true);
     assert.ok(refs.details.children.length > 0);
   });
 

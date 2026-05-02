@@ -28,10 +28,16 @@ describe("task card layout styles", () => {
       css.includes(".task-card-shell:hover .task-complete-btn,.task-card-shell:focus-within .task-complete-btn,.task-complete-btn:focus-visible{color:var(--color-lime-300);opacity:.9}")
     );
     assert.ok(
-      css.includes(".task-complete-btn__icon{display:inline-flex;align-items:center;justify-content:center;transition:opacity var(--motion-base) ease,transform var(--motion-base) ease}")
+      css.includes(".task-complete-btn__icon{display:inline-flex;align-items:center;justify-content:center;transition:none}")
     );
     assert.ok(
       css.includes(".task-complete-btn__icon svg{width:var(--size-16px);height:var(--size-16px)}")
+    );
+    assert.ok(
+      css.includes(".task-complete-btn{position:relative;overflow:visible;transition:none}")
+    );
+    assert.ok(
+      css.includes(".task-complete-btn svg{transition:none}")
     );
     assert.ok(
       css.includes(".task-collapse-btn{position:absolute;left:calc(var(--size-26px) + var(--space-0-15));top:15px;z-index:1;flex:0 0 auto;transform:translateY(-50%);border-color:transparent!important;background:transparent!important;color:var(--color-slate-400);box-shadow:none;opacity:.55}")
@@ -52,7 +58,7 @@ describe("task card layout styles", () => {
       css.includes(".task-title-row{position:relative;display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:var(--space-0-3);min-width:0;padding-left:0;margin-left:0}")
     );
     assert.ok(
-      css.includes(".task-drag-handle{position:absolute;left:0;top:15px;z-index:1;flex:0 0 auto;opacity:0;pointer-events:none;transform:translateY(-50%);transition:opacity var(--motion-base) ease,color var(--motion-base) ease,border-color var(--motion-base) ease;background:rgba(var(--color-slate-900-rgb),.78);color:var(--color-slate-500);cursor:all-scroll;touch-action:none}")
+      css.includes(".task-drag-handle{position:absolute;left:0;top:15px;z-index:1;flex:0 0 auto;opacity:0;pointer-events:none;transform:translateY(-50%);transition:none;background:rgba(var(--color-slate-900-rgb),.78);color:var(--color-slate-500);cursor:all-scroll;touch-action:none}")
     );
     assert.ok(
       css.includes(".task-card-shell:not(.task-card-shell--has-collapse) .task-drag-handle{left:calc(var(--size-26px) + var(--space-0-15))}")
@@ -112,7 +118,7 @@ describe("task card layout styles", () => {
       css.includes(".task-card-shell:hover .task-attachments-btn-count,.task-card-shell:focus-within .task-attachments-btn-count,.task-attachments-btn:hover .task-attachments-btn-count,.task-attachments-btn:focus-visible .task-attachments-btn-count{background:rgba(var(--color-lime-400-rgb),.16);color:var(--color-lime-200)}")
     );
     assert.ok(
-      css.includes('[data-test-skedpal="task-duration"]{align-items:center;justify-content:center;width:var(--size-35px);min-width:var(--size-35px);height:var(--size-26px);min-height:var(--size-26px);padding:0;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.32);color:rgba(var(--color-slate-300-rgb),.72);line-height:1;opacity:.72;transition:background-color var(--motion-base) ease,color var(--motion-base) ease,opacity var(--motion-base) ease}')
+      css.includes('[data-test-skedpal="task-duration"]{align-items:center;justify-content:center;width:var(--size-35px);min-width:var(--size-35px);height:var(--size-26px);min-height:var(--size-26px);padding:0;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.32);color:rgba(var(--color-slate-300-rgb),.72);line-height:1;opacity:.72;transition:none}')
     );
     assert.ok(
       css.includes('.task-card-shell:hover [data-test-skedpal="task-duration"],.task-card-shell:focus-within [data-test-skedpal="task-duration"]{background:var(--color-slate-800);color:var(--color-slate-100);opacity:1}')

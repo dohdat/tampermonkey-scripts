@@ -554,13 +554,13 @@ describe("app shell layout", () => {
       css.includes(".calendar-event-pin-ribbon{position:absolute;top:var(--space-0-35);right:var(--space-0-35);display:flex;align-items:center;justify-content:center;width:var(--size-20px);height:var(--size-20px);border-radius:var(--radius-ui-sm);background:transparent;box-shadow:none;opacity:0;visibility:hidden;transform:translate3d(0, calc(var(--size-1px) * -1), 0);transition:opacity var(--motion-base) ease,transform var(--motion-base) ease,box-shadow var(--motion-base) ease,background var(--motion-base) ease}")
     );
     assert.ok(
-      css.includes(".calendar-event-status-wrap .calendar-event-icon{width:var(--size-20px);height:var(--size-20px);border:var(--size-1px) solid currentColor;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.46);padding:var(--size-2px);line-height:0}")
+      css.includes(".calendar-event-status-wrap .calendar-event-icon{width:var(--size-20px);height:var(--size-20px);border:0;border-radius:var(--radius-ui-sm);background:transparent;padding:var(--size-2px);line-height:0}")
     );
     assert.ok(
-      css.includes(".calendar-event-streak{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:var(--size-20px);height:var(--size-20px);padding:0 var(--space-0-25);border:var(--size-1px) solid currentColor;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.46);line-height:0!important;margin-top:0!important}")
+      css.includes(".calendar-event-streak{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:var(--size-20px);height:var(--size-20px);padding:0 var(--space-0-25);border:0;border-radius:var(--radius-ui-sm);background:transparent;line-height:0!important;margin-top:0!important}")
     );
     assert.ok(
-      css.includes(".calendar-event-pin-ribbon--active{border:var(--size-1px) solid rgba(var(--color-lime-300-rgb),.65);background:rgba(var(--color-lime-400-rgb),.14);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.16),0 0 14px rgba(var(--color-lime-400-rgb),.28)}")
+      css.includes(".calendar-event-pin-ribbon--active{border:0;background:transparent;box-shadow:none}")
     );
     assert.ok(
       css.includes(".calendar-event-pin--active{color:var(--color-lime-300)}")

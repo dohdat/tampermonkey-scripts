@@ -725,6 +725,7 @@ describe("calendar create modal", () => {
         calendarId: "cal-1",
         title: "Planning sync",
         description: "Existing notes\n\nVideo link: https://zoom.us/j/old",
+        attendees: [{ email: "old@example.com", responseStatus: "accepted" }],
         start: new Date(2026, 0, 8, 13, 15, 0),
         end: new Date(2026, 0, 8, 14, 0, 0)
       }
@@ -749,7 +750,10 @@ describe("calendar create modal", () => {
         addGuestsMessage = message;
         callback({
           ok: true,
-          attendees: [{ email: "guest@example.com", responseStatus: "needsAction" }]
+          attendees: message.emails.map((email) => ({
+            email,
+            responseStatus: "needsAction"
+          }))
         });
         return;
       }
@@ -761,6 +765,7 @@ describe("calendar create modal", () => {
       calendarId: "cal-1",
       title: "Planning sync",
       description: "Existing notes\n\nVideo link: https://zoom.us/j/old",
+      attendees: [{ email: "old@example.com", responseStatus: "accepted" }],
       start: new Date(2026, 0, 8, 13, 15, 0),
       end: new Date(2026, 0, 8, 14, 0, 0)
     });
@@ -804,6 +809,38 @@ describe("calendar create modal", () => {
     );
     assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), true);
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.disabled, false);
+    assert.strictEqual(domRefs.notificationMessage.textContent, "Event updated.");
+    assert.strictEqual(domRefs.notificationUndoButton.classList.contains("hidden"), false);
+
+    updateMessage = null;
+    addGuestsMessage = null;
+    await domRefs.notificationUndoButton.onclick();
+    await flushPromises();
+
+    assert.ok(updateMessage);
+    assert.strictEqual(updateMessage.calendarId, "cal-1");
+    assert.strictEqual(updateMessage.eventId, "evt-edit-1");
+    assert.strictEqual(updateMessage.title, "Planning sync");
+    assert.strictEqual(
+      updateMessage.description,
+      "Existing notes\n\nVideo link: https://zoom.us/j/old"
+    );
+    assert.strictEqual(addGuestsMessage.type, "calendar-set-guests");
+    assert.deepStrictEqual(addGuestsMessage.emails, ["old@example.com"]);
+    assert.strictEqual(state.calendarExternalEvents[0].title, "Planning sync");
+    assert.strictEqual(
+      state.calendarExternalEvents[0].description,
+      "Existing notes\n\nVideo link: https://zoom.us/j/old"
+    );
+    assert.strictEqual(state.calendarExternalEvents[0].attendees[0].email, "old@example.com");
+    assert.strictEqual(
+      state.calendarExternalEvents[0].start.toISOString(),
+      new Date("2026-01-08T13:15:00").toISOString()
+    );
+    assert.strictEqual(
+      state.calendarExternalEvents[0].end.toISOString(),
+      new Date("2026-01-08T14:00:00").toISOString()
+    );
   });
 
   it("optimistically closes Google event edits and reports failed saves later", async () => {
@@ -872,6 +909,68 @@ describe("calendar create modal", () => {
 
     assert.strictEqual(domRefs.notificationMessage.textContent, "Update failed.");
     assert.strictEqual(domRefs.notificationBanner.classList.contains("hidden"), false);
+  });
+
+  it("reports when undoing a successful Google event edit fails", async () => {
+    const { initCalendarCreateModal, openCalendarEditModal } =
+      await import("../src/ui/calendar-create-event.js");
+    initCalendarCreateModal();
+    const submitEvent = { preventDefault: () => {} };
+    state.calendarExternalEvents = [
+      {
+        id: "evt-edit-3",
+        calendarId: "cal-1",
+        title: "Undo failure",
+        description: "",
+        attendees: [],
+        start: new Date(2026, 0, 8, 17, 0, 0),
+        end: new Date(2026, 0, 8, 17, 30, 0)
+      }
+    ];
+
+    let updateCount = 0;
+    global.chrome.runtime.sendMessage = (message, callback) => {
+      if (message.type === "calendar-list") {
+        callback({
+          ok: true,
+          calendars: [{ id: "cal-1", summary: "Work", primary: true }]
+        });
+        return;
+      }
+      if (message.type === "calendar-update-event") {
+        updateCount += 1;
+        callback(updateCount === 1 ? { ok: true } : { ok: false, error: "Undo rejected" });
+        return;
+      }
+      if (message.type === "calendar-set-guests") {
+        callback({ ok: true, attendees: [] });
+        return;
+      }
+      callback({ ok: false, error: "Unexpected message" });
+    };
+
+    await openCalendarEditModal({
+      id: "evt-edit-3",
+      calendarId: "cal-1",
+      title: "Undo failure",
+      description: "",
+      start: new Date(2026, 0, 8, 17, 0, 0),
+      end: new Date(2026, 0, 8, 17, 30, 0)
+    });
+
+    domRefs.calendarCreateTitle.value = "Undo failure updated";
+    domRefs.calendarCreateDate.value = "2026-01-08";
+    domRefs.calendarCreateTime.value = "17:30";
+    domRefs.calendarCreateDuration.value = "30";
+    await domRefs.calendarCreateForm._listeners.submit(submitEvent);
+    await flushPromises();
+
+    assert.strictEqual(domRefs.notificationMessage.textContent, "Event updated.");
+    await domRefs.notificationUndoButton.onclick();
+    await flushPromises();
+
+    assert.strictEqual(updateCount, 2);
+    assert.strictEqual(domRefs.notificationMessage.textContent, "Undo failed.");
   });
 
   it("handles missing time inputs and response payloads without events", async () => {

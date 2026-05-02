@@ -54,6 +54,10 @@ describe("app shell layout", () => {
     assert.ok(modals.includes('class="task-modal task-modal--floating task-reminder-modal hidden"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface task-modal__panel--task" data-test-skedpal="task-reminder-panel"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface calendar-event-modal__panel"'));
+    assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface repeat-complete-panel" data-test-skedpal="repeat-complete-panel"'));
+    assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface date-picker-panel" data-test-skedpal="date-picker-panel"'));
+    assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface" data-test-skedpal="subsection-modal-panel"'));
+    assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface" data-test-skedpal="repeat-modal-panel"'));
     assert.ok(appShell.includes('class="hidden task-modal__panel task-modal__panel--surface task-modal__panel--task timemap-modal__panel max-h-[85vh] overflow-hidden rounded-xl p-4"'));
     assert.ok(
       css.includes(".sidebar{width:var(--app-sidebar-width);background:linear-gradient(180deg,var(--color-slate-900),var(--color-slate-950));border-right:var(--size-1px) solid var(--color-slate-850);padding:var(--space-1-5) var(--space-1);display:flex;flex-direction:column;gap:var(--space-1-5);box-shadow:var(--shadow-sidebar);position:sticky;top:0;z-index:calc(var(--z-modal) + 3);height:100vh;overflow:visible;isolation:isolate;transition:transform var(--motion-slow) ease}")
@@ -204,16 +208,22 @@ describe("app shell layout", () => {
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-drag-handle{display:none}')
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-row{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;overflow:hidden}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;width:100%;min-height:var(--size-26px);overflow:hidden}')
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-cluster{display:flex;justify-self:start;max-width:100%;min-width:0;overflow:hidden}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-cluster{display:flex;align-items:center;justify-self:start;max-width:100%;min-width:0;overflow:hidden}')
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-main{flex:0 1 auto;width:auto;max-width:min(46vw,36rem)}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-main{flex:0 1 auto;width:auto;max-width:min(46vw,36rem);min-height:var(--size-26px);line-height:1}')
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row{margin-top:0;align-self:center;align-items:center;flex-wrap:nowrap;white-space:nowrap;min-width:max-content;line-height:1}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-text{display:inline-flex;align-items:center;min-height:var(--size-26px);line-height:1;transform:none}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] [data-test-skedpal="task-duration"]{height:var(--size-26px);min-height:var(--size-26px);line-height:1}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row{margin-top:0;align-self:center;align-items:center;flex-wrap:nowrap;white-space:nowrap;min-width:max-content;min-height:var(--size-26px);line-height:1}')
     );
     assert.ok(
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row>span{display:inline-flex;align-items:center;min-height:var(--size-20px)}')

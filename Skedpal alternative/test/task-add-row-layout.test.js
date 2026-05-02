@@ -19,7 +19,10 @@ describe("task add row layout", () => {
       css.includes(".task-add-row{padding-left:calc((var(--size-26px) * 2) + var(--space-0-3))}")
     );
     assert.ok(
-      css.includes('[data-test-skedpal="task-add-button"]{min-height:var(--size-30px);line-height:1}')
+      css.includes('[data-test-skedpal="task-add-button"]{min-height:var(--size-30px);line-height:1;padding-left:calc(var(--size-2px) + var(--size-4px) + var(--size-1px))}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="tasks-view"] [data-test-skedpal="task-add-button"]{padding-left:calc(var(--space-0-55) + var(--size-4px))}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="task-add-icon"]{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-16px);width:var(--size-16px);height:var(--size-16px);line-height:0}')

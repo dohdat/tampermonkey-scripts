@@ -59,6 +59,7 @@ import {
   triggerTaskCompletionFeedback,
   waitForTaskCompletionFeedback
 } from "./task-completion-feedback.js";
+import { handleSubsectionCollapseAction } from "./task-subsection-disclosure.js";
 export { handleTaskTitleClick, handleTaskTitleDoubleClick } from "./task-inline-edit.js";
 
 function formatTaskCountLabel(count, action) {
@@ -72,6 +73,29 @@ function runTaskDetailCleanup(taskId) {
   if (typeof cleanup === "function") {cleanup();}
   state.taskDetailCleanup.delete(taskId);
 }
+
+function toggleSetEntry(set, value) {
+  if (set.has(value)) {
+    set.delete(value);
+  } else {
+    set.add(value);
+  }
+}
+
+function persistCollapsedState(key, set) {
+  state.settingsCache = {
+    ...state.settingsCache,
+    [key]: Array.from(set)
+  };
+  const promise = saveSettings(state.settingsCache);
+  state.pendingSettingsSave = promise;
+  promise.finally(() => {
+    if (state.pendingSettingsSave === promise) {
+      state.pendingSettingsSave = null;
+    }
+  });
+}
+
 function isInteractiveTarget(target) {
   if (!(target instanceof HTMLElement)) {return false;}
   if (target.isContentEditable) {return true;}
@@ -116,6 +140,7 @@ function tryZoomSectionContainer(target) {
   setZoomFilter({ type: "section", sectionId });
   return true;
 }
+
 export function handleTaskContainerDoubleClick(event) {
   const target = event.target;
   if (shouldIgnoreContainerZoom(target)) {return;}
@@ -345,39 +370,21 @@ async function handleTaskOrganizationReviewAction(action, btn) {
 }
 
 function handleCollapseActions(btn, action) {
-  const toggleSetEntry = (set, value) => {
-    if (set.has(value)) {
-      set.delete(value);
-    } else {
-      set.add(value);
-    }
-  };
-  const persistCollapsedState = (key, set) => {
-    state.settingsCache = {
-      ...state.settingsCache,
-      [key]: Array.from(set)
-    };
-    const promise = saveSettings(state.settingsCache);
-    state.pendingSettingsSave = promise;
-    promise.finally(() => {
-      if (state.pendingSettingsSave === promise) {
-        state.pendingSettingsSave = null;
-      }
+  if (btn.dataset.toggleSubsectionCollapse !== undefined) {
+    return handleSubsectionCollapseAction({
+      btn,
+      state,
+      toggleSetEntry,
+      persistCollapsedState,
+      renderTimeMapsAndTasks
     });
-  };
+  }
   const handlers = [
     {
       when: btn.dataset.toggleSectionCollapse !== undefined,
       run: () => {
         toggleSetEntry(state.collapsedSections, btn.dataset.toggleSectionCollapse || "");
         persistCollapsedState("collapsedSections", state.collapsedSections);
-      }
-    },
-    {
-      when: btn.dataset.toggleSubsectionCollapse !== undefined,
-      run: () => {
-        toggleSetEntry(state.collapsedSubsections, btn.dataset.toggleSubsectionCollapse || "");
-        persistCollapsedState("collapsedSubsections", state.collapsedSubsections);
       }
     },
     {

@@ -275,6 +275,7 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
   collapseSubBtn.className = "title-icon-btn";
   collapseSubBtn.setAttribute("data-test-skedpal", "subsection-collapse-btn");
   collapseSubBtn.setAttribute("data-skedpal-tooltip", "Show or hide subsection tasks");
+  collapseSubBtn.setAttribute("aria-expanded", subCollapsed ? "false" : "true");
   collapseSubBtn.innerHTML = subCollapsed ? caretRightIconSvg : caretDownIconSvg;
   const {
     editSubBtn,
@@ -339,6 +340,8 @@ function renderSubsection(sub, section, sectionTasks, context, options) {
   const isCollapsed = Boolean(isAncestorCollapsed || subCollapsed);
   subWrap.appendChild(subHeader);
   const subBody = document.createElement("div");
+  subBody.className = "subsection-collapse-body";
+  subBody.setAttribute("data-test-skedpal", "subsection-body");
   subBody.dataset.subsectionBody = sub.id;
   subBody.style.display = subCollapsed ? "none" : "";
   subBody.appendChild(buildChildSubsectionInput(sub, section.id, isNoSection));

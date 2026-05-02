@@ -66,6 +66,12 @@ describe("section header layout", () => {
       css.includes(".subsection-collapsed-task-count{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:0 0 auto;height:var(--size-14px);min-width:var(--size-14px);margin-left:calc(var(--space-0-35) * -1);padding:0 var(--size-1px);font-size:var(--font-size-xs);font-weight:400;line-height:var(--size-14px);color:inherit;opacity:1;font-variant-numeric:tabular-nums;cursor:default;user-select:none}")
     );
     assert.ok(
+      css.includes(".subsection-collapse-body{transition:max-height var(--motion-fast) ease,opacity var(--motion-fast) ease}")
+    );
+    assert.ok(
+      css.includes('[data-animations-enabled="false"] .subsection-collapse-body{transition:none}')
+    );
+    assert.ok(
       css.includes('[data-test-skedpal="subsection-collapse-btn"]{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}')
     );
     assert.ok(
@@ -79,6 +85,9 @@ describe("section header layout", () => {
       renderSource.includes('subTitle.className = "subsection-title-row title-hover-group flex items-center gap-2";')
     );
     assert.ok(renderSource.includes("subTitle.appendChild(dragHandle);"));
+    assert.ok(renderSource.includes('collapseSubBtn.setAttribute("aria-expanded", subCollapsed ? "false" : "true");'));
+    assert.ok(renderSource.includes('subBody.className = "subsection-collapse-body";'));
+    assert.ok(renderSource.includes('subBody.setAttribute("data-test-skedpal", "subsection-body");'));
     assert.ok(renderSource.includes('badge.setAttribute("data-test-skedpal", "subsection-scheduling-disabled-badge");'));
     assert.ok(renderSource.includes('badge.setAttribute("data-skedpal-tooltip", "Do not schedule tasks in this subsection");'));
     assert.ok(renderSource.includes("badge.innerHTML = scheduleDisabledIconSvg;"));

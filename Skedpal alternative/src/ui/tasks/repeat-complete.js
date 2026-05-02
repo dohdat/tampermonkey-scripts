@@ -338,9 +338,15 @@ export function openRepeatCompleteModal(task, options = {}) {
   horizonEnd.setHours(END_OF_DAY_HOUR, END_OF_DAY_MINUTE, END_OF_DAY_SECOND, END_OF_DAY_MS);
   const completedEntries = buildCompletedOccurrenceEntries(task);
   const occurrences = buildProjectedCompletionOccurrences(task, completedEntries);
+  const appendCompleted = () => appendCompletedSection({
+    task,
+    completedEntries,
+    expandCompleted: options.expandCompleted === true
+  });
   let defaultSelection = null;
   if (!occurrences.length) {
     repeatCompleteEmpty?.classList.remove("hidden");
+    appendCompleted();
   } else {
     repeatCompleteEmpty?.classList.add("hidden");
     const inRange = [];
@@ -370,13 +376,9 @@ export function openRepeatCompleteModal(task, options = {}) {
     if (!defaultSelection && outOfRange[0]) {
       defaultSelection = { taskId: task.id, occurrenceIso: outOfRange[0].date.toISOString() };
     }
+    appendCompleted();
     appendOutOfRangeSection({ task, outOfRange });
   }
-  appendCompletedSection({
-    task,
-    completedEntries,
-    expandCompleted: options.expandCompleted === true
-  });
   if (defaultSelection) {
     setRepeatCompleteSelection(defaultSelection.taskId, defaultSelection.occurrenceIso);
   } else {

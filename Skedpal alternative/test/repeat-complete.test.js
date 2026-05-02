@@ -685,10 +685,19 @@ describe("repeat complete modal", () => {
         domRefs.repeatCompleteList,
         "repeat-complete-completed-separator"
       );
+      const children = Array.from(domRefs.repeatCompleteList.children);
+      const completedIndex = children.findIndex(
+        (child) => child.attributes?.["data-test-skedpal"] === "repeat-complete-completed-separator"
+      );
+      const outOfRangeIndex = children.findIndex(
+        (child) => child.attributes?.["data-test-skedpal"] === "repeat-complete-separator"
+      );
 
       assert.ok(available.length >= 1);
       assert.strictEqual(outOfRange.length, 1);
       assert.strictEqual(completedSeparator.length, 1);
+      assert.ok(completedIndex !== -1 && outOfRangeIndex !== -1);
+      assert.ok(completedIndex < outOfRangeIndex);
     } finally {
       global.Date = OriginalDate;
     }

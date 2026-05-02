@@ -1,5 +1,11 @@
-import { MINUTES_PER_HOUR, PRIORITY_MAX, PRIORITY_MIN } from "../constants.js";
-import { getPriorityLabel } from "./task-priority-dropdown.js";
+import {
+  DEFAULT_TASK_DURATION_MIN,
+  DEFAULT_TASK_MIN_BLOCK_MIN,
+  MINUTES_PER_HOUR,
+  PRIORITY_MAX,
+  PRIORITY_MIN
+} from "../constants.js";
+import { getPriorityShortLabel } from "./task-priority-dropdown.js";
 
 const durationOptions = [
   { label: "15m", value: 15 },
@@ -49,7 +55,7 @@ export function buildPriorityDetailItem({
   for (let priority = PRIORITY_MAX; priority >= PRIORITY_MIN; priority -= 1) {
     const option = document.createElement("option");
     option.value = String(priority);
-    option.textContent = getPriorityLabel(priority);
+    option.textContent = getPriorityShortLabel(priority);
     option.setAttribute("data-test-skedpal", `task-detail-priority-option-${priority}`);
     select.appendChild(option);
   }
@@ -155,6 +161,83 @@ export function buildDurationDetailItem({
       if (disableInteractions) {return;}
       select.removeEventListener("change", handleDurationChange);
       select.removeEventListener("input", handleDurationChange);
+    }
+  };
+}
+
+function getCurrentMinBlock(task) {
+  const currentDuration = Number(task.durationMin) || DEFAULT_TASK_DURATION_MIN;
+  const currentMinBlock = Number(task.minBlockMin);
+  if (Number.isFinite(currentMinBlock) && currentMinBlock > 0) {
+    return Math.min(currentMinBlock, currentDuration);
+  }
+  return Math.min(DEFAULT_TASK_MIN_BLOCK_MIN, currentDuration);
+}
+
+export function buildMinBlockDetailItem({
+  task,
+  buildDetailItemElement,
+  iconSvg,
+  onUpdate,
+  disableInteractions = false
+}) {
+  const { item, valueEl } = buildDetailItemElement({
+    key: "min-block",
+    label: "Min",
+    iconSvg,
+    valueTestId: "task-min-block"
+  });
+  const select = document.createElement("select");
+  select.className = "task-detail-select task-min-block-select";
+  select.setAttribute("data-test-skedpal", "task-detail-min-block-select");
+  durationOptions.forEach((optionDef) => {
+    const option = document.createElement("option");
+    option.value = String(optionDef.value);
+    option.textContent = optionDef.label;
+    option.setAttribute(
+      "data-test-skedpal",
+      `task-detail-min-block-option-${optionDef.value}`
+    );
+    select.appendChild(option);
+  });
+  const currentMinBlock = getCurrentMinBlock(task);
+  if (!durationOptions.some((optionDef) => optionDef.value === currentMinBlock)) {
+    const option = document.createElement("option");
+    option.value = String(currentMinBlock);
+    option.textContent = formatDurationLabel(currentMinBlock);
+    option.setAttribute(
+      "data-test-skedpal",
+      `task-detail-min-block-option-${currentMinBlock}`
+    );
+    select.appendChild(option);
+  }
+  select.value = String(currentMinBlock);
+  valueEl.textContent = "";
+  valueEl.appendChild(select);
+
+  async function handleMinBlockChange() {
+    const nextMinBlock = Number(select.value);
+    if (!Number.isFinite(nextMinBlock)) {return;}
+    if (nextMinBlock === getCurrentMinBlock(task)) {return;}
+    try {
+      await onUpdate({ minBlockMin: nextMinBlock });
+    } catch (error) {
+      select.value = String(getCurrentMinBlock(task));
+      console.error("Failed to update task minimum duration", error);
+    }
+  }
+
+  if (!disableInteractions) {
+    select.addEventListener("change", handleMinBlockChange);
+    select.addEventListener("input", handleMinBlockChange);
+  }
+
+  return {
+    item,
+    cleanup: () => {
+      if (disableInteractions) {return;}
+      select.removeEventListener("change", handleMinBlockChange);
+      select.removeEventListener("input", handleMinBlockChange);
     }
   };
 }

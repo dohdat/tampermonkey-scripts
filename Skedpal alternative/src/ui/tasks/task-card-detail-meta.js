@@ -9,6 +9,7 @@ import { buildReminderDetailItem } from "./task-card-details.js";
 import {
   buildDeadlineDetailItem,
   buildDurationDetailItem,
+  buildMinBlockDetailItem,
   buildPriorityDetailItem,
   buildRepeatDetailItem,
   buildStartFromDetailItem,
@@ -105,16 +106,18 @@ function appendStartFromDetailItem(meta, task, cleanupFns, disableInteractions) 
   }
 }
 
-function appendMinBlockDetailItem(meta, task) {
-  if (!task.minBlockMin) {return;}
-  const { item, valueEl } = buildDetailItemElement({
-    key: "min-block",
-    label: "Min",
+function appendMinBlockDetailItem(meta, task, cleanupFns, disableInteractions) {
+  const minBlockDetail = buildMinBlockDetailItem({
+    task,
+    buildDetailItemElement,
     iconSvg: detailStackIconSvg,
-    valueTestId: "task-min-block"
+    onUpdate: (updates) => updateTaskDetailField(task, updates),
+    disableInteractions
   });
-  valueEl.textContent = `${task.minBlockMin}m`;
-  meta.appendChild(item);
+  meta.appendChild(minBlockDetail.item);
+  if (!disableInteractions) {
+    cleanupFns.push(minBlockDetail.cleanup);
+  }
 }
 
 function appendDurationDetailItem(meta, task, cleanupFns, disableInteractions) {
@@ -222,7 +225,7 @@ export function buildTaskMeta(
   appendReminderDetailItem(meta, task);
   appendDeadlineDetailItem(meta, task, cleanupFns, disableInteractions);
   appendStartFromDetailItem(meta, task, cleanupFns, disableInteractions);
-  appendMinBlockDetailItem(meta, task);
+  appendMinBlockDetailItem(meta, task, cleanupFns, disableInteractions);
   appendDurationDetailItem(meta, task, cleanupFns, disableInteractions);
   appendPriorityDetailItem(meta, task, cleanupFns, disableInteractions);
   appendTimeMapsDetailItem(meta, task, timeMapOptions, cleanupFns, disableInteractions);

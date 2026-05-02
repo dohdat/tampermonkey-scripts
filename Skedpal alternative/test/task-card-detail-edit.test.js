@@ -4,6 +4,7 @@ import { describe, it, beforeEach, afterEach } from "mocha";
 import {
   buildPriorityDetailItem,
   buildDurationDetailItem,
+  buildMinBlockDetailItem,
   buildTimeMapDetailItem,
   buildStartFromDetailItem,
   buildDeadlineDetailItem,
@@ -110,8 +111,8 @@ describe("task card detail edit builders", () => {
     });
 
     const select = result.item.valueEl.children[0];
-    assert.strictEqual(select.children[0].textContent, "P1 - highest priority");
-    assert.strictEqual(select.children[4].textContent, "P5 - lowest priority");
+    assert.strictEqual(select.children[0].textContent, "P1");
+    assert.strictEqual(select.children[4].textContent, "P5");
     select.value = "3";
     const handlers = [...(select._handlers.get("change") || [])];
     await handlers[0]();
@@ -202,11 +203,85 @@ describe("task card detail edit builders", () => {
     result.cleanup();
   });
 
+  it("builds min block detail items", async () => {
+    let updateCalls = 0;
+    const task = { durationMin: 60, minBlockMin: 30 };
+    const result = buildMinBlockDetailItem({
+      task,
+      buildDetailItemElement,
+      iconSvg: "<svg />",
+      onUpdate: async (payload) => {
+        updateCalls += 1;
+        assert.deepStrictEqual(payload, { minBlockMin: 45 });
+      }
+    });
+    const select = result.item.valueEl.children[0];
+    assert.strictEqual(select.dataset.testSkedpal, "task-detail-min-block-select");
+    select.value = "45";
+    const handlers = [...(select._handlers.get("change") || [])];
+    await handlers[0]();
+    assert.strictEqual(updateCalls, 1);
+    result.cleanup();
+  });
+
+  it("clamps displayed min block to duration", () => {
+    const task = { durationMin: 30, minBlockMin: 90 };
+    const result = buildMinBlockDetailItem({
+      task,
+      buildDetailItemElement,
+      iconSvg: "<svg />",
+      onUpdate: async () => {}
+    });
+    const select = result.item.valueEl.children[0];
+    assert.strictEqual(select.value, "30");
+    result.cleanup();
+  });
+
+  it("adds a custom min block option when missing", () => {
+    const task = { durationMin: 30, minBlockMin: 10 };
+    const result = buildMinBlockDetailItem({
+      task,
+      buildDetailItemElement,
+      iconSvg: "<svg />",
+      onUpdate: async () => {}
+    });
+    const select = result.item.valueEl.children[0];
+    const customOption = select.children.find?.(
+      (child) => child.value === "10"
+    );
+    assert.ok(customOption);
+    assert.strictEqual(customOption.textContent, "10m");
+    result.cleanup();
+  });
+
   it("skips invalid duration updates and restores on failure", async () => {
     const originalError = console.error;
     console.error = () => {};
     const task = { durationMin: 30 };
     const result = buildDurationDetailItem({
+      task,
+      buildDetailItemElement,
+      iconSvg: "<svg />",
+      onUpdate: async () => {
+        throw new Error("fail");
+      }
+    });
+    const select = result.item.valueEl.children[0];
+    select.value = "bad";
+    const handlers = [...(select._handlers.get("change") || [])];
+    await handlers[0]();
+    select.value = "45";
+    await handlers[0]();
+    assert.strictEqual(select.value, "30");
+    result.cleanup();
+    console.error = originalError;
+  });
+
+  it("skips invalid min block updates and restores on failure", async () => {
+    const originalError = console.error;
+    console.error = () => {};
+    const task = { durationMin: 60, minBlockMin: 30 };
+    const result = buildMinBlockDetailItem({
       task,
       buildDetailItemElement,
       iconSvg: "<svg />",
@@ -261,6 +336,21 @@ describe("task card detail edit builders", () => {
     await durationHandlers[0]();
     assert.strictEqual(updateCalls, 0);
     durationResult.cleanup();
+
+    const minBlockResult = buildMinBlockDetailItem({
+      task: { ...task, minBlockMin: 30 },
+      buildDetailItemElement,
+      iconSvg: "<svg />",
+      onUpdate: async () => {
+        updateCalls += 1;
+      }
+    });
+    const minBlockSelect = minBlockResult.item.valueEl.children[0];
+    minBlockSelect.value = "30";
+    const minBlockHandlers = [...(minBlockSelect._handlers.get("change") || [])];
+    await minBlockHandlers[0]();
+    assert.strictEqual(updateCalls, 0);
+    minBlockResult.cleanup();
   });
 
   it("builds timemap detail items", async () => {
@@ -517,7 +607,7 @@ describe("task card detail edit builders", () => {
   });
 
   it("skips listeners when interactions are disabled", () => {
-    const task = { priority: 1, durationMin: 30, timeMapIds: [] };
+    const task = { priority: 1, durationMin: 30, minBlockMin: 15, timeMapIds: [] };
     const priorityResult = buildPriorityDetailItem({
       task,
       buildDetailItemElement,
@@ -527,6 +617,13 @@ describe("task card detail edit builders", () => {
       disableInteractions: true
     });
     const durationResult = buildDurationDetailItem({
+      task,
+      buildDetailItemElement,
+      iconSvg: "<svg />",
+      onUpdate: async () => {},
+      disableInteractions: true
+    });
+    const minBlockResult = buildMinBlockDetailItem({
       task,
       buildDetailItemElement,
       iconSvg: "<svg />",
@@ -543,12 +640,15 @@ describe("task card detail edit builders", () => {
     });
     const prioritySelect = priorityResult.item.valueEl.children[0];
     const durationSelect = durationResult.item.valueEl.children[0];
+    const minBlockSelect = minBlockResult.item.valueEl.children[0];
     const timeMapSelect = timeMapResult.item.valueEl.children[0];
     assert.strictEqual(prioritySelect._handlers.size, 0);
     assert.strictEqual(durationSelect._handlers.size, 0);
+    assert.strictEqual(minBlockSelect._handlers.size, 0);
     assert.strictEqual(timeMapSelect._handlers.size, 0);
     priorityResult.cleanup();
     durationResult.cleanup();
+    minBlockResult.cleanup();
     timeMapResult.cleanup();
   });
 });

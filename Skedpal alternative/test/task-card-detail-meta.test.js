@@ -118,6 +118,7 @@ describe("task card detail meta", () => {
     );
     assert.strictEqual(meta.dataset.testSkedpal, "task-meta");
     assert.ok(meta.children.length >= 5);
+    assert.ok(findByTestAttr(meta, "task-detail-min-block-select"));
     assert.doesNotThrow(() => cleanup());
   });
 

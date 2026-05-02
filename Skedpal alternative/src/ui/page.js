@@ -1,4 +1,9 @@
-import { domRefs } from "./constants.js";
+import {
+  INDEX_NOT_FOUND,
+  NINETY,
+  TWO,
+  domRefs
+} from "./constants.js";
 import { renderDayRows } from "./time-maps.js";
 import { initSettings } from "./settings.js";
 import { loadTaskTemplates } from "./task-templates.js";
@@ -74,6 +79,32 @@ function handleNewTaskIntentFromUrl() {
   clearNewTaskParams();
 }
 
+function markPageBooted() {
+  const finishBoot = () => {
+    document.body?.removeAttribute("data-skedpal-booting");
+    if (document.body?.dataset) {
+      document.body.dataset.skedpalBooted = "true";
+    }
+  };
+  const scheduleFrame = typeof window !== "undefined" && typeof window.requestAnimationFrame === "function"
+    ? window.requestAnimationFrame.bind(window)
+    : null;
+  if (!scheduleFrame) {
+    finishBoot();
+    return;
+  }
+  const waitForStableRender = (lastCount = INDEX_NOT_FOUND, stableFrames = 0, frames = 0) => {
+    const taskCardCount = document.querySelectorAll("[data-test-skedpal='task-card']").length;
+    const nextStableFrames = taskCardCount === lastCount ? stableFrames + 1 : 0;
+    if ((document.readyState === "complete" && nextStableFrames >= TWO) || frames >= NINETY) {
+      finishBoot();
+      return;
+    }
+    scheduleFrame(() => waitForStableRender(taskCardCount, nextStableFrames, frames + 1));
+  };
+  scheduleFrame(() => waitForStableRender());
+}
+
 applyTheme();
 pinCurrentExtensionTabFromUrl();
 initViewFromUrl(parseViewFromUrl);
@@ -85,4 +116,5 @@ hydrate()
   })
   .finally(() => {
     handleNewTaskIntentFromUrl();
+    markPageBooted();
   });

@@ -7,10 +7,19 @@
     <style id="skedpal-theme">
       :root{}
     </style>
+    <style id="skedpal-bootstrap-style">
+      html,body{background:var(--color-slate-950,#09090b);}
+      body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],
+      body[data-skedpal-booting="true"] [data-test-skedpal="floating-actions"]{visibility:hidden;opacity:0;pointer-events:none;}
+    </style>
     <link rel="stylesheet" href="../vendor/lightgallery/css/lightgallery-bundle.min.css" />
     <link rel="stylesheet" href="../styles/tailwind.css" />
   </head>
-  <body class="min-h-screen bg-zinc-950 text-slate-100 font-body">
+  <body
+    class="min-h-screen bg-zinc-950 text-slate-100 font-body"
+    data-skedpal-booting="true"
+    data-test-skedpal="page-body"
+  >
     <div
       class="fixed top-4 right-4 z-20 flex flex-col items-end gap-1"
       data-test-skedpal="floating-actions"

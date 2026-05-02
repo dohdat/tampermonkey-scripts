@@ -31,4 +31,18 @@ describe("index bootstrap", () => {
     assert.ok(markup.includes('id="google-calendar-event-reminder-minutes"'));
     assert.ok(markup.includes("Default reminder"));
   });
+
+  it("hides the static shell until page hydration finishes", () => {
+    const markup = readProjectFile("pages", "index.html");
+    const pageScript = readProjectFile("src", "ui", "page.js");
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(markup.includes('data-skedpal-booting="true"'));
+    assert.ok(markup.includes('data-test-skedpal="page-body"'));
+    assert.ok(markup.includes('body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"]'));
+    assert.ok(css.includes('body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-skedpal-booting="true"] [data-test-skedpal="floating-actions"]{visibility:hidden;opacity:0;pointer-events:none}'));
+    assert.ok(pageScript.includes('document.querySelectorAll("[data-test-skedpal=\'task-card\']").length'));
+    assert.ok(pageScript.includes('document.body?.removeAttribute("data-skedpal-booting")'));
+    assert.ok(pageScript.includes('document.body.dataset.skedpalBooted = "true"'));
+  });
 });

@@ -103,6 +103,17 @@ describe("animation styles", () => {
     assert.ok(!css.includes(".task-card-shell:focus-within .task-drag-handle"));
   });
 
+  it("does not keep task hover controls highlighted from focused child controls", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes(".task-card-shell:hover .task-complete-btn,.task-complete-btn:focus-visible"));
+    assert.ok(css.includes(".task-card-shell:hover .task-collapse-btn,.task-collapse-btn:focus-visible"));
+    assert.ok(css.includes('.task-card-shell:hover [data-test-skedpal="task-duration"]{'));
+    assert.ok(!css.includes(".task-card-shell:focus-within .task-complete-btn"));
+    assert.ok(!css.includes(".task-card-shell:focus-within .task-collapse-btn"));
+    assert.ok(!css.includes('.task-card-shell:focus-within [data-test-skedpal="task-duration"]'));
+  });
+
   it("keeps week calendar event titles inset from the left border", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

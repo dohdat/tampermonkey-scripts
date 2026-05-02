@@ -25,7 +25,7 @@ describe("task card layout styles", () => {
       css.includes(".task-complete-btn{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}")
     );
     assert.ok(
-      css.includes(".task-card-shell:hover .task-complete-btn,.task-card-shell:focus-within .task-complete-btn,.task-complete-btn:focus-visible{color:var(--color-lime-300);opacity:.9}")
+      css.includes(".task-card-shell:hover .task-complete-btn,.task-complete-btn:focus-visible{color:var(--color-lime-300);opacity:.9}")
     );
     assert.ok(
       css.includes(".task-complete-btn__icon{display:inline-flex;align-items:center;justify-content:center;transition:none}")
@@ -46,7 +46,7 @@ describe("task card layout styles", () => {
       css.includes(".task-collapse-btn:hover{background:rgba(var(--color-lime-400-rgb),.1)!important;color:var(--color-lime-300);opacity:.9}")
     );
     assert.ok(
-      css.includes(".task-card-shell:hover .task-collapse-btn,.task-card-shell:focus-within .task-collapse-btn,.task-collapse-btn:focus-visible{color:var(--color-lime-300);opacity:.9}")
+      css.includes(".task-card-shell:hover .task-collapse-btn,.task-collapse-btn:focus-visible{color:var(--color-lime-300);opacity:.9}")
     );
     assert.ok(
       css.includes(".task-card-surface{margin-left:0}")
@@ -121,7 +121,7 @@ describe("task card layout styles", () => {
       css.includes('[data-test-skedpal="task-duration"]{align-items:center;justify-content:center;width:var(--size-35px);min-width:var(--size-35px);height:var(--size-26px);min-height:var(--size-26px);padding:0;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.32);color:rgba(var(--color-slate-300-rgb),.72);line-height:1;opacity:.72;transition:none}')
     );
     assert.ok(
-      css.includes('.task-card-shell:hover [data-test-skedpal="task-duration"],.task-card-shell:focus-within [data-test-skedpal="task-duration"]{background:var(--color-slate-800);color:var(--color-slate-100);opacity:1}')
+      css.includes('.task-card-shell:hover [data-test-skedpal="task-duration"]{background:var(--color-slate-800);color:var(--color-slate-100);opacity:1}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="task-summary-scheduled-time"]{display:inline-flex;align-items:center;min-height:var(--size-24px);padding:0 var(--space-0-5);border-radius:var(--radius-ui-sm);background:transparent;color:rgba(var(--color-slate-300-rgb),.72);font-weight:var(--font-weight-semibold);opacity:.64;transition:color var(--motion-base) ease,opacity var(--motion-base) ease}')

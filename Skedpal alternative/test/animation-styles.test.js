@@ -114,6 +114,16 @@ describe("animation styles", () => {
     assert.ok(!css.includes('.task-card-shell:focus-within [data-test-skedpal="task-duration"]'));
   });
 
+  it("does not keep section header action strips visible from focused child controls", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes(".title-hover-group:hover .title-actions{opacity:1;pointer-events:auto}"));
+    assert.ok(css.includes(".title-hover-group:has(.title-actions :focus-visible) .title-actions{opacity:1;pointer-events:auto}"));
+    assert.ok(!css.includes(".title-hover-group:focus-within .title-actions"));
+    assert.ok(!css.includes(".section-title-row:focus-within [data-test-skedpal=\"section-drag-handle\"]"));
+    assert.ok(!css.includes(".subsection-title-row:focus-within [data-test-skedpal=\"subsection-drag-handle\"]"));
+  });
+
   it("keeps week calendar event titles inset from the left border", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

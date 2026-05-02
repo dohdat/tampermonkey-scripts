@@ -22,10 +22,27 @@ function buildMovedBlock(movedSubtree, targetSection, targetSubsection) {
   }));
 }
 
-function getDestinationExisting(tasks, sourceKey, targetKey, movedIds) {
+function sortTasksByProvidedOrder(tasks, orderedIds = []) {
+  const taskById = new Map((tasks || []).map((task) => [task.id, task]));
+  const seen = new Set();
+  const ordered = [];
+  orderedIds.forEach((id) => {
+    const task = taskById.get(id);
+    if (!task || seen.has(id)) {return;}
+    seen.add(id);
+    ordered.push(task);
+  });
+  const missing = sortTasksByOrder((tasks || []).filter((task) => !seen.has(task.id)));
+  return [...ordered, ...missing];
+}
+
+function getDestinationExisting(tasks, sourceKey, targetKey, movedIds, targetOrderIds = []) {
   const filtered = tasks.filter(
     (t) => getContainerKey(t.section, t.subsection) === targetKey && !movedIds.has(t.id)
   );
+  if (Array.isArray(targetOrderIds) && targetOrderIds.length) {
+    return sortTasksByProvidedOrder(filtered, targetOrderIds);
+  }
   return sortTasksByOrder(filtered);
 }
 
@@ -44,9 +61,20 @@ function assignOrdersToUpdates(list, section, subsection, originalById, updates)
   });
 }
 
-function resolveDestinationExisting(sourceKey, targetKey, remainingSource, tasks, movedIds) {
-  if (sourceKey === targetKey) {return remainingSource;}
-  return getDestinationExisting(tasks, sourceKey, targetKey, movedIds);
+function resolveDestinationExisting(
+  sourceKey,
+  targetKey,
+  remainingSource,
+  tasks,
+  movedIds,
+  targetOrderIds = []
+) {
+  if (sourceKey === targetKey) {
+    return Array.isArray(targetOrderIds) && targetOrderIds.length
+      ? sortTasksByProvidedOrder(remainingSource, targetOrderIds)
+      : remainingSource;
+  }
+  return getDestinationExisting(tasks, sourceKey, targetKey, movedIds, targetOrderIds);
 }
 
 function normalizeDropBeforeId(dropBeforeId, movedIds, movedTaskId) {
@@ -74,7 +102,8 @@ export function computeTaskReorderUpdates(
   movedTaskId,
   targetSection,
   targetSubsection,
-  dropBeforeId
+  dropBeforeId,
+  options = {}
 ) {
   const movedTask = tasks.find((t) => t.id === movedTaskId);
   if (!movedTask) {return { updates: [], changed: false };}
@@ -94,7 +123,8 @@ export function computeTaskReorderUpdates(
     targetKey,
     remainingSource,
     tasks,
-    movedIds
+    movedIds,
+    options.targetOrderIds
   );
   const destinationList = [...destinationExisting];
   const cleanedDropBeforeId = normalizeDropBeforeId(dropBeforeId, movedIds, movedTaskId);
@@ -156,7 +186,7 @@ function buildMultiMoveBlock(tasks, rootIds, targetSection, targetSubsection) {
   return { movedIds, movedBlock };
 }
 
-function buildMultiMoveLists(tasks, sourceKey, targetKey, movedIds) {
+function buildMultiMoveLists(tasks, sourceKey, targetKey, movedIds, targetOrderIds = []) {
   const remainingSource = sortTasksByOrder(
     (tasks || []).filter(
       (task) =>
@@ -169,7 +199,8 @@ function buildMultiMoveLists(tasks, sourceKey, targetKey, movedIds) {
     targetKey,
     remainingSource,
     tasks,
-    movedIds
+    movedIds,
+    targetOrderIds
   );
   return { remainingSource, destinationExisting };
 }
@@ -179,7 +210,8 @@ export function computeTaskReorderUpdatesForMultiple(
   movedTaskIds,
   targetSection,
   targetSubsection,
-  dropBeforeId
+  dropBeforeId,
+  options = {}
 ) {
   const roots = buildMultiMoveRoots(tasks, movedTaskIds);
   if (!roots) {return { updates: [], changed: false };}
@@ -196,7 +228,8 @@ export function computeTaskReorderUpdatesForMultiple(
     tasks,
     sourceKey,
     targetKey,
-    movedIds
+    movedIds,
+    options.targetOrderIds
   );
   const destinationList = [...destinationExisting];
   const cleanedDropBeforeId = normalizeDropBeforeIdForMultiple(dropBeforeId, movedIds);

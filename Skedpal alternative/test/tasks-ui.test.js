@@ -60,6 +60,43 @@ describe("task reorder", () => {
     assert.strictEqual(byId.get("t2").order, 3);
   });
 
+  it("uses rendered DOM order for existing tasks when reordering after a stale cache order", () => {
+    const tasks = [
+      { id: "a", title: "A", section: "s1", subsection: "", order: 1 },
+      { id: "b", title: "B", section: "s1", subsection: "", order: 2 },
+      { id: "moved", title: "Moved", section: "s1", subsection: "", order: 3 }
+    ];
+
+    const result = computeTaskReorderUpdates(tasks, "moved", "s1", "", null, {
+      targetOrderIds: ["b", "a", "moved"]
+    });
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(result.changed, true);
+    assert.strictEqual(byId.get("b")?.order, 1);
+    assert.strictEqual(byId.get("a")?.order, 2);
+    assert.strictEqual(byId.has("moved"), false);
+  });
+
+  it("uses rendered target order when moving into another section", () => {
+    const tasks = [
+      { id: "moved", title: "Moved", section: "s1", subsection: "", order: 1 },
+      { id: "a", title: "A", section: "s2", subsection: "", order: 1 },
+      { id: "b", title: "B", section: "s2", subsection: "", order: 2 }
+    ];
+
+    const result = computeTaskReorderUpdates(tasks, "moved", "s2", "", null, {
+      targetOrderIds: ["b", "a", "missing", "b", "moved"]
+    });
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(result.changed, true);
+    assert.strictEqual(byId.get("b")?.order, 1);
+    assert.strictEqual(byId.get("a")?.order, 2);
+    assert.strictEqual(byId.get("moved")?.order, 3);
+    assert.strictEqual(byId.get("moved")?.section, "s2");
+  });
+
   it("ignores drop targets within moved subtree", () => {
     const tasks = [
       { id: "p1", title: "Parent", section: "s1", subsection: "", order: 1 },

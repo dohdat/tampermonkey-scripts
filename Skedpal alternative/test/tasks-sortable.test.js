@@ -14,6 +14,7 @@ global.document = {
 
 const { buildInheritedSubtaskUpdate } = await import("../src/ui/utils.js");
 const { computeTaskReorderUpdatesForMultiple } = await import("../src/ui/tasks/tasks.js");
+const { getDesiredParentIdForDrop } = await import("../src/ui/tasks/task-drop-parent.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -180,6 +181,124 @@ describe("task sortable", () => {
     assert.strictEqual(result.updates.length, 0);
   });
 
+  it("keeps a subtask attached when dropped directly after its parent", () => {
+    const parent = { id: "parent", section: "s1", subsection: "" };
+    const child = { id: "child", section: "s1", subsection: "", subtaskParentId: "parent" };
+    const byId = new Map([
+      [parent.id, parent],
+      [child.id, child]
+    ]);
+    const parentId = getDesiredParentIdForDrop({
+      dropBeforeTask: null,
+      prevTask: parent,
+      movedTask: child,
+      movedSubtreeIds: new Set(["child"]),
+      targetKey: "s1__",
+      findTaskById: (id) => byId.get(id) || null
+    });
+
+    assert.strictEqual(parentId, "parent");
+  });
+
+  it("does not make a root task a subtask just because it drops after another root", () => {
+    const previous = { id: "previous", section: "s1", subsection: "" };
+    const moved = { id: "moved", section: "s1", subsection: "", subtaskParentId: null };
+    const parentId = getDesiredParentIdForDrop({
+      dropBeforeTask: null,
+      prevTask: previous,
+      movedTask: moved,
+      movedSubtreeIds: new Set(["moved"]),
+      targetKey: "s1__",
+      findTaskById: () => null
+    });
+
+    assert.strictEqual(parentId, null);
+  });
+
+  it("uses the drop-before sibling parent when inserting before an existing child", () => {
+    const parent = { id: "parent", section: "s1", subsection: "" };
+    const sibling = { id: "sibling", section: "s1", subsection: "", subtaskParentId: "parent" };
+    const moved = { id: "moved", section: "s1", subsection: "", subtaskParentId: null };
+    const byId = new Map([
+      [parent.id, parent],
+      [sibling.id, sibling],
+      [moved.id, moved]
+    ]);
+    const parentId = getDesiredParentIdForDrop({
+      dropBeforeTask: sibling,
+      prevTask: null,
+      movedTask: moved,
+      movedSubtreeIds: new Set(["moved"]),
+      targetKey: "s1__",
+      findTaskById: (id) => byId.get(id) || null
+    });
+
+    assert.strictEqual(parentId, "parent");
+  });
+
+  it("falls back to root when a sibling parent is missing or outside the drop container", () => {
+    const externalParent = { id: "external-parent", section: "s2", subsection: "" };
+    const externalChild = {
+      id: "external-child",
+      section: "s1",
+      subsection: "",
+      subtaskParentId: "external-parent"
+    };
+    const orphanChild = {
+      id: "orphan-child",
+      section: "s1",
+      subsection: "",
+      subtaskParentId: "missing-parent"
+    };
+    const byId = new Map([[externalParent.id, externalParent]]);
+
+    const externalResult = getDesiredParentIdForDrop({
+      dropBeforeTask: externalChild,
+      prevTask: null,
+      movedTask: { id: "moved" },
+      movedSubtreeIds: new Set(["moved"]),
+      targetKey: "s1__",
+      findTaskById: (id) => byId.get(id) || null
+    });
+    const missingResult = getDesiredParentIdForDrop({
+      dropBeforeTask: orphanChild,
+      prevTask: null,
+      movedTask: { id: "moved" },
+      movedSubtreeIds: new Set(["moved"]),
+      targetKey: "s1__",
+      findTaskById: (id) => byId.get(id) || null
+    });
+
+    assert.strictEqual(externalResult, null);
+    assert.strictEqual(missingResult, null);
+  });
+
+  it("skips moved ancestors when resolving parent from adjacent tasks", () => {
+    const grandparent = { id: "grandparent", section: "s1", subsection: "" };
+    const parent = {
+      id: "parent",
+      section: "s1",
+      subsection: "",
+      subtaskParentId: "grandparent"
+    };
+    const child = { id: "child", section: "s1", subsection: "", subtaskParentId: "parent" };
+    const byId = new Map([
+      [grandparent.id, grandparent],
+      [parent.id, parent],
+      [child.id, child]
+    ]);
+    const parentId = getDesiredParentIdForDrop({
+      dropBeforeTask: child,
+      prevTask: null,
+      movedTask: parent,
+      movedSubtreeIds: new Set(["parent", "child"]),
+      targetKey: "s1__",
+      findTaskById: (id) => byId.get(id) || null
+    });
+
+    assert.strictEqual(parentId, "grandparent");
+  });
+
   it("finds the next task id when a future-start separator sits below the drop point", async () => {
     installTasksSortableDomStubs();
     const { getDropBeforeId } = await import("../src/ui/tasks/tasks-sortable.js");
@@ -213,6 +332,29 @@ describe("task sortable", () => {
       didSortableEventMoveDom({ from: source, to: source, oldIndex: 1, newIndex: 1 }),
       false
     );
+  });
+
+  it("removes only the temporary parent collapse after dragging a task subtree", async () => {
+    installTasksSortableDomStubs();
+    const { restoreTaskCollapseAfterDrag } = await import("../src/ui/tasks/tasks-sortable.js");
+    const originalCollapsedTasks = state.collapsedTasks;
+    const dragged = new FakeSortableNode({
+      taskId: "parent",
+      collapsedOnDrag: "1"
+    });
+    const untouched = new FakeSortableNode({ taskId: "already-collapsed" });
+
+    try {
+      state.collapsedTasks = new Set(["parent", "already-collapsed"]);
+
+      assert.strictEqual(restoreTaskCollapseAfterDrag(dragged), true);
+      assert.strictEqual(state.collapsedTasks.has("parent"), false);
+      assert.strictEqual(state.collapsedTasks.has("already-collapsed"), true);
+      assert.strictEqual(dragged.dataset.collapsedOnDrag, undefined);
+      assert.strictEqual(restoreTaskCollapseAfterDrag(untouched), false);
+    } finally {
+      state.collapsedTasks = originalCollapsedTasks;
+    }
   });
 
   it("suppresses and restores tooltips while dragging task cards", async () => {
@@ -326,5 +468,20 @@ describe("task sortable", () => {
     assert.ok(
       source.includes('box-shadow: 0 0 0 1px rgba(var(--color-lime-400-rgb), 0.6), 0 0 0 3px rgba(var(--color-lime-400-rgb), 0.35);')
     );
+  });
+
+  it("restores temporary drag collapse after reorder computation but before reload", () => {
+    const source = fs.readFileSync(
+      path.join(projectRoot, "src", "ui", "tasks", "tasks-sortable.js"),
+      "utf8"
+    );
+    const computeIndex = source.indexOf("const changed = updates.length > 0 || reorderResult.changed;");
+    const restoreIndex = source.indexOf("restoreTaskCollapseAfterDrag(evt.item);");
+    const loadIndex = source.indexOf("await loadTasks();", restoreIndex);
+
+    assert.ok(computeIndex >= 0);
+    assert.ok(restoreIndex > computeIndex);
+    assert.ok(loadIndex > restoreIndex);
+    assert.ok(!source.includes("const collapsedOnDrag = restoreTaskCollapseAfterDrag(event.item);"));
   });
 });

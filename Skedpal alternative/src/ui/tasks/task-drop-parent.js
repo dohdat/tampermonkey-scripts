@@ -1,0 +1,50 @@
+import { getContainerKey } from "../utils.js";
+
+function resolveParentId(task, movedSubtreeIds, targetKey, findTaskById) {
+  if (!task) {return { found: false, parentId: null };}
+  let candidateId = task.subtaskParentId || null;
+  while (candidateId && movedSubtreeIds.has(candidateId)) {
+    const ancestor = findTaskById(candidateId);
+    candidateId = ancestor?.subtaskParentId || null;
+  }
+  if (!candidateId) {return { found: true, parentId: null };}
+  const candidateTask = findTaskById(candidateId);
+  if (!candidateTask) {return { found: true, parentId: null };}
+  const candidateKey = getContainerKey(candidateTask.section, candidateTask.subsection);
+  if (candidateKey !== targetKey) {return { found: true, parentId: null };}
+  return { found: true, parentId: candidateId };
+}
+
+function resolveImmediateParentFromPrevious(prevTask, movedTask, targetKey) {
+  if (!prevTask?.id || !movedTask?.subtaskParentId) {
+    return { found: false, parentId: null };
+  }
+  if (prevTask.id !== movedTask.subtaskParentId) {
+    return { found: false, parentId: null };
+  }
+  const prevKey = getContainerKey(prevTask.section, prevTask.subsection);
+  if (prevKey !== targetKey) {
+    return { found: false, parentId: null };
+  }
+  return { found: true, parentId: prevTask.id };
+}
+
+export function getDesiredParentIdForDrop({
+  dropBeforeTask,
+  prevTask,
+  movedTask,
+  movedSubtreeIds,
+  targetKey,
+  findTaskById
+}) {
+  const parentFromDropBefore = resolveParentId(
+    dropBeforeTask,
+    movedSubtreeIds,
+    targetKey,
+    findTaskById
+  );
+  if (parentFromDropBefore.found) {return parentFromDropBefore.parentId;}
+  const immediateParent = resolveImmediateParentFromPrevious(prevTask, movedTask, targetKey);
+  if (immediateParent.found) {return immediateParent.parentId;}
+  return resolveParentId(prevTask, movedSubtreeIds, targetKey, findTaskById).parentId;
+}

@@ -1,11 +1,8 @@
 import {
-  EXTERNAL_CALENDAR_TIMEMAP_PREFIX,
-  TASK_REPEAT_NONE,
   caretDownIconSvg,
   caretRightIconSvg,
   checkboxCheckedIconSvg,
   checkboxIconSvg,
-  calendarIconSvg,
   duplicateIconSvg,
   editIconSvg,
   eyeIconSvg,
@@ -20,15 +17,11 @@ import {
   TASK_CHILD_SPLIT_INDENT_PX
 } from "../constants.js";
 import {
-  formatDateTime,
-  isExternalCalendarTimeMapId,
   isStartFromNotToday
 } from "../utils.js";
 import { formatDurationShort } from "../duration-utils.js";
-import { getRepeatSummary } from "../repeat.js";
 import { themeColors } from "../theme.js";
 import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
-import { buildTaskCreatedHelper, buildTaskNotesDetails } from "./task-card-details.js";
 import { hasTaskNotesContent } from "./task-notes.js";
 import { getOverdueReminders } from "./task-reminders.js";
 import { applyTaskBackgroundStyle } from "./task-card-styles.js";
@@ -39,7 +32,7 @@ import {
   buildSummaryIconFlags,
   buildTaskSummaryRow
 } from "./task-card-summary.js";
-import { buildDetailItemElement, buildTaskMeta } from "./task-card-detail-meta.js";
+import { appendTaskDetailsToSurface } from "./task-card-details-panel.js";
 import { applyCompletedTaskVisualState } from "./task-completion-feedback.js";
 import {
   buildTaskTitleModifiedTimeMapIcon,
@@ -53,16 +46,6 @@ import {
   buildPriorityTaskMenuItem
 } from "./task-action-menu-submenus.js";
 
-
-function resolveExternalCalendarLabel(timeMapId) {
-  const calendarId = String(timeMapId || "").slice(EXTERNAL_CALENDAR_TIMEMAP_PREFIX.length);
-  if (!calendarId) {return "External calendar";}
-  const cached = Array.isArray(state.googleCalendarListCache)
-    ? state.googleCalendarListCache
-    : [];
-  const entry = cached.find((calendar) => calendar.id === calendarId);
-  return entry?.summary || calendarId || "External calendar";
-}
 function buildTitleMarkup(task) {
   if (!task.link) {
     return task.title;
@@ -410,44 +393,6 @@ function buildTaskHeader(task, options) {
   return header;
 }
 
-function buildTaskScheduleDetails(task) {
-  const scheduledStart = task.scheduledStart ? formatDateTime(task.scheduledStart) : "";
-  const scheduledEnd = task.scheduledEnd ? formatDateTime(task.scheduledEnd) : "";
-  if (!scheduledStart && !scheduledEnd) {
-    return null;
-  }
-  const rangeMarkup =
-    scheduledStart && scheduledEnd
-      ? `${scheduledStart} → ${scheduledEnd}`
-      : scheduledStart || scheduledEnd;
-  const statusRow = document.createElement("div");
-  statusRow.className = "task-details__schedule";
-  statusRow.setAttribute("data-test-skedpal", "task-status-details");
-  const { item, valueEl } = buildDetailItemElement({
-    key: "schedule",
-    label: "Schedule",
-    iconSvg: calendarIconSvg,
-    extraClass: "task-details__item--schedule"
-  });
-  valueEl.textContent = rangeMarkup;
-  if (scheduledStart) {
-    const legacyStart = document.createElement("span");
-    legacyStart.className = "sr-only";
-    legacyStart.setAttribute("data-test-skedpal", "task-scheduled-start");
-    legacyStart.textContent = scheduledStart;
-    valueEl.appendChild(legacyStart);
-  }
-  if (scheduledEnd) {
-    const legacyEnd = document.createElement("span");
-    legacyEnd.className = "sr-only";
-    legacyEnd.setAttribute("data-test-skedpal", "task-scheduled-end");
-    legacyEnd.textContent = scheduledEnd;
-    valueEl.appendChild(legacyEnd);
-  }
-  statusRow.appendChild(item);
-  return statusRow;
-}
-
 export function buildTaskCardShell(task, options = {}) {
   const {
     depth = 0,
@@ -464,31 +409,6 @@ export function buildTaskCardShell(task, options = {}) {
   return taskCard;
 }
 
-function buildTimeMapOptions(task, timeMapById) {
-  const options = [];
-  const seen = new Set();
-  const entries = Array.from(timeMapById.entries()).map(([id, timeMap]) => ({
-    id,
-    label: timeMap?.name || "Untitled"
-  }));
-  entries.sort((a, b) => a.label.localeCompare(b.label));
-  entries.forEach((entry) => {
-    if (seen.has(entry.id)) {return;}
-    seen.add(entry.id);
-    options.push(entry);
-  });
-  const taskIds = Array.isArray(task.timeMapIds) ? task.timeMapIds : [];
-  taskIds.forEach((id) => {
-    if (seen.has(id)) {return;}
-    const label = isExternalCalendarTimeMapId(id)
-      ? resolveExternalCalendarLabel(id)
-      : timeMapById.get(id)?.name || "Unknown";
-    seen.add(id);
-    options.push({ id, label });
-  });
-  return options;
-}
-
 function applyTaskCardIndicators(taskCard, task, now, context = {}) {
   const overdueReminders = getOverdueReminders(task);
   if (overdueReminders.length) {
@@ -499,51 +419,6 @@ function applyTaskCardIndicators(taskCard, task, now, context = {}) {
   const sequentialReason = context.sequentialFutureBlockedReasonByTaskId?.get(task.id) || "";
   if (startsLater || sequentialReason) {
     taskCard.classList.add("task-card--start-from-not-today");
-  }
-}
-
-function maybeAppendTaskDetails(
-  taskCardSurface,
-  task,
-  timeMapOptions,
-  repeatSummary,
-  streak,
-  detailsOpen,
-  disableInteractions
-) {
-  if (!detailsOpen) {return;}
-  const detailsWrap = document.createElement("div");
-  detailsWrap.className = "task-details";
-  detailsWrap.setAttribute("data-test-skedpal", "task-details");
-  const { meta, cleanup } = buildTaskMeta(task, timeMapOptions, repeatSummary, streak, {
-    disableInteractions
-  });
-  detailsWrap.appendChild(meta);
-  const notesDetails = buildTaskNotesDetails(task, { disableInteractions });
-  if (notesDetails.item) {
-    detailsWrap.appendChild(notesDetails.item);
-  }
-  const isRepeating = task.repeat && task.repeat.type !== TASK_REPEAT_NONE;
-  if (!isRepeating) {
-    const statusRow = buildTaskScheduleDetails(task);
-    if (statusRow) {
-      detailsWrap.appendChild(statusRow);
-    }
-  }
-  const createdHelper = buildTaskCreatedHelper(task);
-  if (createdHelper) {
-    detailsWrap.appendChild(createdHelper);
-  }
-  taskCardSurface.appendChild(detailsWrap);
-  if (typeof cleanup === "function" && !disableInteractions) {
-    const existingCleanup = state.taskDetailCleanup.get(task.id);
-    if (typeof existingCleanup === "function") {
-      existingCleanup();
-    }
-    state.taskDetailCleanup.set(task.id, () => {
-      cleanup();
-      notesDetails.cleanup?.();
-    });
   }
 }
 
@@ -564,8 +439,6 @@ export function renderTaskCard(task, context) {
   const depth = getTaskDepthById(task.id);
   const baseDurationMin = Number(task.durationMin) || 0;
   const displayDurationMin = hasChildren ? computeTotalDuration(task) : baseDurationMin;
-  const timeMapOptions = buildTimeMapOptions(task, timeMapById);
-  const repeatSummary = getRepeatSummary(task.repeat);
   const streak = getRepeatStreak(task);
   const taskCard = buildTaskCardShell(task, { depth, timeMapById, hasChildren });
   const dragHandle = buildTaskDragHandle(task.id);
@@ -608,14 +481,15 @@ export function renderTaskCard(task, context) {
     const completeBtn = header.querySelector?.('[data-test-skedpal="task-complete-btn"]') || null;
     applyCompletedTaskVisualState(taskCard, titleTextWrap, completeBtn);
   }
-  maybeAppendTaskDetails(
+  appendTaskDetailsToSurface(
     taskCardSurface,
     task,
-    timeMapOptions,
-    repeatSummary,
-    streak,
-    detailsOpen,
-    disableInteractions
+    timeMapById,
+    {
+      streak,
+      detailsOpen,
+      disableInteractions
+    }
   );
   return taskCard;
 }

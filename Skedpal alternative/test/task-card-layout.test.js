@@ -79,6 +79,9 @@ describe("task card layout styles", () => {
       css.includes(".task-title-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--space-0-3);margin-left:0;justify-content:flex-start}")
     );
     assert.ok(
+      css.includes(".task-title-hover-actions{display:inline-flex;align-items:center;gap:var(--space-0-3);transition:none}")
+    );
+    assert.ok(
       css.includes(".task-title-main{display:flex;align-items:center;gap:var(--space-0-2);flex:0 1 auto;min-width:0;max-width:100%;min-height:var(--size-26px);overflow:hidden}")
     );
     assert.ok(

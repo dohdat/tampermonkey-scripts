@@ -761,7 +761,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-title-text--subtask{font-size:var(--font-size-sm)}
 .task-actions-wrap{display:flex;align-items:center;gap:var(--space-0-3);margin-left:auto;flex:0 0 auto;min-width:0;flex-wrap:nowrap;justify-content:flex-end}
 .task-title-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--space-0-3);margin-left:0;justify-content:flex-start}
-.task-title-hover-actions{display:inline-flex;align-items:center;gap:var(--space-0-3)}
+.task-title-hover-actions{display:inline-flex;align-items:center;gap:var(--space-0-3);transition:none}
 .task-attachments-btn{width:auto;min-width:var(--size-26px);padding:0 var(--space-0-35);gap:var(--space-0-25);border-color:transparent!important;background:transparent;color:rgba(var(--color-slate-300-rgb),.64);opacity:.6;box-shadow:none}
 .task-attachments-btn-count{display:inline-flex;align-items:center;justify-content:center;min-width:var(--size-16px);height:var(--size-16px);padding:0 var(--space-0-2);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.34);color:rgba(var(--color-slate-300-rgb),.72);font-size:10px;line-height:1;font-weight:var(--font-weight-semibold);transition:background-color var(--motion-base) ease,color var(--motion-base) ease}
 .task-card-shell:hover .task-attachments-btn,.task-card-shell:focus-within .task-attachments-btn,.task-attachments-btn:hover,.task-attachments-btn:focus-visible{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-200);opacity:1}

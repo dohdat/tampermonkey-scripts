@@ -27,7 +27,7 @@ import {
   buildBulkEditMoveOptionDefs,
   encodeBulkEditMoveTarget
 } from "./task-bulk-edit-move.js";
-import { getPriorityLabel, getPriorityShortLabel } from "./task-priority-dropdown.js";
+import { getPriorityShortLabel } from "./task-priority-dropdown.js";
 
 const TASK_MENU_PANEL_MAX_HEIGHT_PX = 220;
 const TASK_MENU_SUBMENU_MIN_WIDTH_PX = 220;
@@ -217,7 +217,7 @@ function buildPriorityTaskMenuOptionContent(priority, active = false) {
   const label = document.createElement("span");
   label.className = "min-w-0 flex-1";
   label.setAttribute("data-test-skedpal", `task-menu-priority-option-${priority}-label`);
-  label.textContent = getPriorityLabel(priority);
+  label.textContent = getPriorityShortLabel(priority);
 
   leading.appendChild(icon);
   leading.appendChild(label);
@@ -247,7 +247,7 @@ export function buildPriorityTaskMenuItem(task) {
   });
   const options = [FIVE, FOUR, THREE, TWO, ONE].map((priority) =>
     buildTaskActionSubmenuOptionButton({
-      label: getPriorityLabel(priority),
+      label: getPriorityShortLabel(priority),
       dataset: {
         setTaskPriority: task.id,
         priorityValue: String(priority)

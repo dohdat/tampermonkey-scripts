@@ -293,11 +293,11 @@ describe("app shell layout", () => {
   it("uses shared priority labels in the bulk edit select", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 
-    assert.ok(markup.includes('<option value="5">Priority 1</option>'));
-    assert.ok(markup.includes('<option value="4">Priority 2</option>'));
-    assert.ok(markup.includes('<option value="3">Priority 3</option>'));
-    assert.ok(markup.includes('<option value="2">Priority 4</option>'));
-    assert.ok(markup.includes('<option value="1">Priority 5</option>'));
+    assert.ok(markup.includes('<option value="5">P1</option>'));
+    assert.ok(markup.includes('<option value="4">P2</option>'));
+    assert.ok(markup.includes('<option value="3">P3</option>'));
+    assert.ok(markup.includes('<option value="2">P4</option>'));
+    assert.ok(markup.includes('<option value="1">P5</option>'));
     assert.ok(!markup.includes('<option value="5">Urgent</option>'));
   });
 

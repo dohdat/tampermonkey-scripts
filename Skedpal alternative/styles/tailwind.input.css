@@ -1246,8 +1246,9 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task .calendar-event-title,
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task .calendar-event-time,
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--external .calendar-event-title{padding-left:var(--size-4px);padding-right:0}
-.calendar-event-modal__panel{max-width:var(--size-520px)}
-.calendar-event-modal__header{position:relative;display:block;padding-top:calc(var(--space-0-5) + var(--size-26px) + var(--space-0-5))}
+.calendar-event-modal__panel{width:min(var(--size-520px),calc(100vw - var(--space-2)));max-width:var(--size-520px)}
+.calendar-event-modal__header{position:relative;display:block;padding-top:calc(var(--space-0-65) + var(--size-26px) + var(--space-0-45));padding-right:var(--space-1)}
+.calendar-event-modal__body{padding-top:var(--space-0-65)}
 .calendar-event-modal__summary{display:flex;flex-direction:column;gap:var(--space-0-35);min-width:0;width:100%}
 .calendar-event-modal__eyebrow{display:inline-flex;align-items:center;gap:var(--space-0-25);width:fit-content;padding:var(--space-0-15) var(--space-0-55);border-radius:var(--size-999px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.6);background:rgba(var(--color-slate-800-rgb),.6);font-size:var(--font-size-xxs);letter-spacing:var(--letter-spacing-wide);color:var(--color-lime-300)}
 .calendar-event-modal__title-row{display:flex;align-items:center;gap:var(--space-0-45);min-width:0}
@@ -1260,7 +1261,7 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-modal__priority[data-priority="3"]{background:var(--color-priority-3)}
 .calendar-event-modal__priority[data-priority="2"]{background:var(--color-priority-2)}
 .calendar-event-modal__priority[data-priority="1"]{background:var(--color-priority-1)}
-.calendar-event-modal__time{align-self:flex-start;margin-top:calc(var(--space-0-35) * -1);font-size:var(--font-size-xs);color:var(--color-slate-300);text-align:left;white-space:nowrap}
+.calendar-event-modal__time{align-self:flex-start;margin-top:calc(var(--space-0-35) * -1);font-size:var(--font-size-xs);color:var(--color-slate-400);text-align:left;white-space:nowrap}
 .calendar-event-modal__summary:has([data-test-skedpal="calendar-event-modal-complete-btn"]:not([hidden])) .calendar-event-modal__time{margin-left:calc(var(--size-26px) + var(--space-0-45))}
 @media (max-width:640px){.calendar-event-modal__time{margin-top:0;white-space:normal}}
 .calendar-event-modal__actions{position:absolute;top:var(--space-0-5);right:var(--space-1);display:flex;align-items:center;gap:var(--space-0-35);margin-top:0}
@@ -1268,22 +1269,27 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-modal__actions .modal-close-btn{width:var(--size-26px);height:var(--size-26px);border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.7);background:rgba(var(--color-slate-900-rgb),.45)}
 .calendar-event-modal__complete{display:inline-flex;align-items:center;gap:var(--space-0-4);font-size:var(--font-size-sm);color:var(--color-slate-200)}
 .calendar-event-modal__complete input{accent-color:var(--color-lime-400)}
-.calendar-event-modal__details{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:var(--space-0-75);row-gap:var(--space-0-5);align-items:baseline;font-size:var(--font-size-sm-plus);color:var(--color-slate-200)}
-.calendar-event-modal__details--task{display:flex;flex-direction:column;align-items:stretch;gap:var(--space-0-75);font-size:var(--font-size-sm-plus)}
-.calendar-event-modal__detail-section{width:100%;box-sizing:border-box;padding:var(--space-0-8);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-700-rgb),.48)}
-.calendar-event-modal__detail-section-title{margin:0 0 var(--space-0-55);font-size:var(--font-size-xxs);font-weight:var(--font-weight-semibold);line-height:1;text-transform:uppercase;letter-spacing:var(--letter-spacing-wide);color:var(--color-slate-400)}
+.calendar-event-modal__details{display:flex;flex-direction:column;align-items:stretch;gap:var(--space-0-65);font-size:var(--font-size-sm-plus);color:var(--color-slate-200)}
+.calendar-event-modal__details--task{font-size:var(--font-size-sm-plus)}
+.calendar-event-modal__details--external{font-size:var(--font-size-sm-plus)}
+.calendar-event-modal__detail-section{width:100%;box-sizing:border-box;padding:var(--space-0-6)}
+.calendar-event-modal__detail-section--external{padding-left:var(--space-0-75)}
+.calendar-event-modal__detail-section-header{margin-bottom:var(--space-0-45)}
+.calendar-event-modal__detail-section-icon svg{width:var(--size-16px);height:var(--size-16px)}
+.calendar-event-modal__detail-section-title{margin:0;line-height:1}
 .calendar-event-modal__detail-section-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-0-65) var(--space-1);min-width:0}
 [data-test-skedpal="calendar-event-modal-hierarchy-section"] .calendar-event-modal__detail-section-body,
-[data-test-skedpal="calendar-event-modal-extra-section"] .calendar-event-modal__detail-section-body{grid-template-columns:minmax(0,1fr)}
+[data-test-skedpal="calendar-event-modal-extra-section"] .calendar-event-modal__detail-section-body,
+[data-test-skedpal="calendar-event-modal-external-section"] .calendar-event-modal__detail-section-body{grid-template-columns:minmax(0,1fr)}
 .calendar-event-modal__hierarchy-breadcrumb{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-0-35);min-width:0}
 .calendar-event-modal__hierarchy-breadcrumb .calendar-event-modal__detail-link{font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);text-decoration:none}
 .calendar-event-modal__hierarchy-separator{font-size:var(--font-size-xs);line-height:1;color:var(--color-slate-600)}
-.calendar-event-modal__details--task .calendar-event-modal__detail-row{display:flex;flex-direction:column;gap:var(--space-0-15);min-width:0}
-.calendar-event-modal__details--task .calendar-event-modal__detail-label{font-size:var(--font-size-xxs);text-transform:none;letter-spacing:0;color:var(--color-slate-400)}
-.calendar-event-modal__details--task .calendar-event-modal__detail-value{font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);line-height:var(--line-height-snug);color:var(--color-slate-100)}
-.calendar-event-modal__details--task .calendar-event-modal__detail-link{color:var(--color-blue-400)}
-.calendar-event-modal__details--task .calendar-event-modal__detail-value--multiline{font-weight:var(--font-weight-normal);color:var(--color-slate-300)}
-.calendar-event-modal__detail-row{display:contents}
+.calendar-event-modal__details--task .calendar-event-modal__detail-row,.calendar-event-modal__details--external .calendar-event-modal__detail-row{display:flex;flex-direction:column;gap:var(--space-0-15);min-width:0}
+.calendar-event-modal__details--task .calendar-event-modal__detail-label,.calendar-event-modal__details--external .calendar-event-modal__detail-label{font-size:var(--font-size-xxs);text-transform:none;letter-spacing:0;color:var(--color-slate-400)}
+.calendar-event-modal__details--task .calendar-event-modal__detail-value,.calendar-event-modal__details--external .calendar-event-modal__detail-value{font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);line-height:var(--line-height-snug);color:var(--color-slate-100)}
+.calendar-event-modal__details--task .calendar-event-modal__detail-link,.calendar-event-modal__details--external .calendar-event-modal__detail-link{color:var(--color-blue-400)}
+.calendar-event-modal__details--task .calendar-event-modal__detail-value--multiline,.calendar-event-modal__details--external .calendar-event-modal__detail-value--multiline{font-weight:var(--font-weight-normal);color:var(--color-slate-300)}
+.calendar-event-modal__detail-row{display:flex;flex-direction:column;gap:var(--space-0-15);min-width:0}
 .calendar-event-modal__detail-label{display:block;min-width:0;align-self:baseline;font-size:var(--font-size-xxs);line-height:var(--line-height-base);text-transform:uppercase;letter-spacing:var(--letter-spacing-wide);color:var(--color-slate-400)}
 .calendar-event-modal__detail-value{display:block;min-width:0;align-self:baseline;line-height:var(--line-height-base);color:var(--color-slate-200)}
 .calendar-event-modal__detail-label--multiline,.calendar-event-modal__detail-value--multiline{align-self:start}

@@ -4,7 +4,14 @@ import { findVideoMeetingUrl, parseExternalEventTitle } from "./calendar-externa
 import { resolveCalendarEventRootParentTask } from "./calendar-event-modal-models.js";
 import { buildRepeatSummary } from "./repeat-summary.js";
 import { state } from "./state/page-state.js";
-import { CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, THREE, TWO } from "./constants.js";
+import {
+  calendarIconSvg,
+  CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH,
+  noteIconSvg,
+  subtaskIconSvg,
+  THREE,
+  TWO
+} from "./constants.js";
 import { extractTaskNotesPlainText, hasTaskNotesContent } from "./tasks/task-notes.js";
 
 let detailZoomButtons = [];
@@ -154,21 +161,62 @@ function buildDetailValueNode(row) {
   return value;
 }
 
+const TASK_DETAIL_SECTION_ICON_BY_TITLE = Object.freeze({
+  Hierarchy: subtaskIconSvg,
+  Constraints: calendarIconSvg,
+  Details: noteIconSvg,
+  Calendar: calendarIconSvg
+});
+
 function createTaskDetailSection(title, testId) {
   const section = document.createElement("section");
-  section.className = "calendar-event-modal__detail-section";
+  section.className = "task-modal__section calendar-event-modal__detail-section";
+  section.dataset.collapsed = "false";
+  section.setAttribute("data-collapsed", "false");
   section.setAttribute("data-test-skedpal", testId);
 
+  const header = document.createElement("div");
+  header.className = "task-modal__section-header calendar-event-modal__detail-section-header";
+  header.setAttribute("data-test-skedpal", `${testId}-header`);
+
+  const icon = document.createElement("div");
+  icon.className = "task-modal__section-icon calendar-event-modal__detail-section-icon";
+  icon.innerHTML = TASK_DETAIL_SECTION_ICON_BY_TITLE[title] || noteIconSvg;
+  icon.setAttribute("data-test-skedpal", `${testId}-icon`);
+
+  const text = document.createElement("div");
+  text.className = "task-modal__section-text";
+  text.setAttribute("data-test-skedpal", `${testId}-text`);
+
   const heading = document.createElement("h4");
-  heading.className = "calendar-event-modal__detail-section-title";
+  heading.className = "task-modal__section-title calendar-event-modal__detail-section-title";
   heading.textContent = title;
   heading.setAttribute("data-test-skedpal", `${testId}-title`);
+  text.appendChild(heading);
+  header.appendChild(icon);
+  header.appendChild(text);
 
   const body = document.createElement("div");
-  body.className = "calendar-event-modal__detail-section-body";
+  body.className = "task-modal__section-content calendar-event-modal__detail-section-body";
   body.setAttribute("data-test-skedpal", `${testId}-body`);
 
-  section.appendChild(heading);
+  section.appendChild(header);
+  section.appendChild(body);
+  return { section, body };
+}
+
+function createExternalDetailSection(testId) {
+  const section = document.createElement("section");
+  section.className =
+    "task-modal__section calendar-event-modal__detail-section calendar-event-modal__detail-section--external";
+  section.dataset.collapsed = "false";
+  section.setAttribute("data-collapsed", "false");
+  section.setAttribute("data-test-skedpal", testId);
+
+  const body = document.createElement("div");
+  body.className = "task-modal__section-content calendar-event-modal__detail-section-body";
+  body.setAttribute("data-test-skedpal", `${testId}-body`);
+
   section.appendChild(body);
   return { section, body };
 }
@@ -335,6 +383,7 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
   detailZoomHandler = onZoom;
   clearDetailContainer(container);
   container.classList?.add("calendar-event-modal__details--task");
+  container.classList?.remove("calendar-event-modal__details--external");
   const rows = buildTaskDetailRows(task, eventMeta).map((row, index) => ({ row, index }));
   const sections = [
     {
@@ -373,7 +422,11 @@ export function renderExternalDetailRows(event, container) {
   clearDetailZoomListeners();
   clearDetailContainer(container);
   container.classList?.remove("calendar-event-modal__details--task");
-  buildExternalDetailRows(event).forEach((row, index) => {
+  container.classList?.add("calendar-event-modal__details--external");
+  const rows = buildExternalDetailRows(event);
+  if (!rows.length) {return;}
+  const { section, body } = createExternalDetailSection("calendar-event-modal-external-section");
+  rows.forEach((row, index) => {
     const wrap = document.createElement("div");
     wrap.className = "calendar-event-modal__detail-row";
     wrap.setAttribute("data-test-skedpal", "calendar-event-modal-detail-row");
@@ -397,6 +450,7 @@ export function renderExternalDetailRows(event, container) {
     }
     wrap.appendChild(label);
     wrap.appendChild(value);
-    container.appendChild(wrap);
+    body.appendChild(wrap);
   });
+  container.appendChild(section);
 }

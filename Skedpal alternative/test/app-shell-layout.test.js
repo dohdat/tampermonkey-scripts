@@ -53,7 +53,7 @@ describe("app shell layout", () => {
     );
     assert.ok(modals.includes('class="task-modal task-modal--floating task-reminder-modal hidden"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface task-modal__panel--task" data-test-skedpal="task-reminder-panel"'));
-    assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface calendar-event-modal__panel"'));
+    assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface task-modal__panel--task calendar-event-modal__panel"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface repeat-complete-panel" data-test-skedpal="repeat-complete-panel"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface date-picker-panel" data-test-skedpal="date-picker-panel"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface" data-test-skedpal="subsection-modal-panel"'));
@@ -139,7 +139,7 @@ describe("app shell layout", () => {
       css.includes(".calendar-event-modal__title-row .task-modal__title{min-width:0;flex:1 1 auto;line-height:var(--line-height-snug);overflow-wrap:anywhere}")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__time{align-self:flex-start;margin-top:calc(var(--space-0-35) * -1);font-size:var(--font-size-xs);color:var(--color-slate-300);text-align:left;white-space:nowrap}")
+      css.includes(".calendar-event-modal__time{align-self:flex-start;margin-top:calc(var(--space-0-35) * -1);font-size:var(--font-size-xs);color:var(--color-slate-400);text-align:left;white-space:nowrap}")
     );
     assert.ok(
       css.includes('.calendar-event-modal__summary:has([data-test-skedpal="calendar-event-modal-complete-btn"]:not([hidden])) .calendar-event-modal__time{margin-left:calc(var(--size-26px) + var(--space-0-45))}')
@@ -148,7 +148,7 @@ describe("app shell layout", () => {
       css.includes("@media (max-width:640px){.calendar-event-modal__time{margin-top:0;white-space:normal}}")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__header{position:relative;display:block;padding-top:calc(var(--space-0-5) + var(--size-26px) + var(--space-0-5))}")
+      css.includes(".calendar-event-modal__header{position:relative;display:block;padding-top:calc(var(--space-0-65) + var(--size-26px) + var(--space-0-45));padding-right:var(--space-1)}")
     );
     assert.ok(
       css.includes(".calendar-event-modal__summary{display:flex;flex-direction:column;gap:var(--space-0-35);min-width:0;width:100%}")

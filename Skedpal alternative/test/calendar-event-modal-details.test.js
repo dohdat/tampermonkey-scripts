@@ -85,6 +85,10 @@ function findDirectSection(container, testId) {
     .find((child) => child.attributes?.["data-test-skedpal"] === testId);
 }
 
+function getSectionTitle(container, testId) {
+  return findByTestId(findDirectSection(container, testId), `${testId}-title`)?.[0]?.textContent;
+}
+
 function findHierarchyItem(container, labelText) {
   const visit = (node) => {
     for (const child of node.children || []) {
@@ -181,15 +185,15 @@ describe("calendar event modal details", () => {
 
     assert.ok(container.className.includes("calendar-event-modal__details--task"));
     assert.strictEqual(
-      findDirectSection(container, "calendar-event-modal-hierarchy-section")?.children?.[0]?.textContent,
+      getSectionTitle(container, "calendar-event-modal-hierarchy-section"),
       "Hierarchy"
     );
     assert.strictEqual(
-      findDirectSection(container, "calendar-event-modal-constraints-section")?.children?.[0]?.textContent,
+      getSectionTitle(container, "calendar-event-modal-constraints-section"),
       "Constraints"
     );
     assert.strictEqual(
-      findDirectSection(container, "calendar-event-modal-extra-section")?.children?.[0]?.textContent,
+      getSectionTitle(container, "calendar-event-modal-extra-section"),
       "Details"
     );
     assert.strictEqual(findHierarchyItem(container, "Section")?.textContent, "Work");
@@ -637,8 +641,9 @@ describe("calendar event modal details", () => {
     );
 
     assert.strictEqual(container.children.length, 1);
-    assert.strictEqual(container.children[0]?.children?.[0]?.textContent, "Link");
-    assert.strictEqual(container.children[0]?.children?.[1]?.textContent, "example.com");
+    assert.strictEqual(getSectionTitle(container, "calendar-event-modal-external-section"), undefined);
+    const linkRow = findRowByLabel(container, "Link");
+    assert.strictEqual(linkRow?.children?.[1]?.textContent, "example.com");
   });
 
   it("invokes the zoom handler with section metadata", () => {

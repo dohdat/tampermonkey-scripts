@@ -10,7 +10,8 @@ const {
   shouldHideCalendarDuringViewSwitch,
   shouldResetCalendarRuntimeForLayoutChange,
   shouldReplayViewAnimation,
-  shouldResetScroll
+  shouldResetScroll,
+  shouldSuppressViewAnimation
 } = await import("../src/ui/navigation-helpers.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
@@ -41,10 +42,17 @@ describe("navigation helpers", () => {
   });
 
   it("replays view animation when the target stayed visible across a top-level switch", () => {
-    assert.strictEqual(shouldReplayViewAnimation("tasks", "calendar", true, true), true);
+    assert.strictEqual(shouldReplayViewAnimation("tasks", "calendar", true, true), false);
+    assert.strictEqual(shouldReplayViewAnimation("report", "calendar", true, true), true);
     assert.strictEqual(shouldReplayViewAnimation("calendar", "tasks", false, true), false);
     assert.strictEqual(shouldReplayViewAnimation("tasks", "tasks", true, true), false);
     assert.strictEqual(shouldReplayViewAnimation("tasks", "calendar", true, false), false);
+  });
+
+  it("suppresses the generic view animation only when moving from tasks to calendar", () => {
+    assert.strictEqual(shouldSuppressViewAnimation("tasks", "calendar"), true);
+    assert.strictEqual(shouldSuppressViewAnimation("report", "calendar"), false);
+    assert.strictEqual(shouldSuppressViewAnimation("calendar", "tasks"), false);
   });
 
   it("hides the calendar while switching from split tasks to standalone calendar", () => {

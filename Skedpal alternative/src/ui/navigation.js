@@ -34,7 +34,8 @@ import {
   shouldHideCalendarDuringViewSwitch,
   shouldResetCalendarRuntimeForLayoutChange,
   shouldReplayViewAnimation,
-  shouldResetScroll
+  shouldResetScroll,
+  shouldSuppressViewAnimation
 } from "./navigation-helpers.js";
 
 function getViews() {
@@ -142,6 +143,19 @@ function replayViewAnimation(view) {
   view.style.animation = "none";
   void view.offsetWidth;
   view.style.animation = "";
+}
+
+function clearSuppressedViewAnimation(views) {
+  views.forEach((view) => {
+    if (view?.dataset) {
+      delete view.dataset.suppressViewAnimation;
+    }
+  });
+}
+
+function suppressNextViewAnimation(view) {
+  if (!view?.dataset) {return;}
+  view.dataset.suppressViewAnimation = "true";
 }
 
 function updateNavButtonState(navButtons, resolvedTarget) {
@@ -302,6 +316,10 @@ export function switchView(target, options = {}) {
   );
   maybeClearZoomFilterForView(resolvedTarget);
   syncCalendarViewModeForTarget(resolvedTarget, isCalendarSplit);
+  clearSuppressedViewAnimation(views);
+  if (shouldSuppressViewAnimation(currentView, resolvedTarget)) {
+    suppressNextViewAnimation(calendarView);
+  }
   if (
     shouldHideCalendarDuringViewSwitch(
       currentView,

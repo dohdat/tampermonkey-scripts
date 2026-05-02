@@ -28,6 +28,7 @@ describe("animation styles", () => {
     assert.ok(css.includes(".task-modal:not(.hidden){animation:modalOverlayFadeIn"));
     assert.ok(css.includes(".task-modal .task-modal__panel{animation:taskModalPanelIn"));
     assert.ok(css.includes(".view:not(.hidden){animation:appViewIn"));
+    assert.ok(css.includes('.view[data-suppress-view-animation="true"]:not(.hidden){animation:none}'));
     assert.ok(!css.includes('[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="calendar-view"]:not(.hidden){animation:none}'));
     assert.ok(css.includes(".notification-center{"));
     assert.ok(css.includes(".sidebar-fav-group-list,.sidebar-fav-sub-list{"));

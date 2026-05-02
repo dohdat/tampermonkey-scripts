@@ -440,6 +440,7 @@ describe("navigation", () => {
     assert.strictEqual(refs.floatingRescheduleBtn.parentElement, refs.calendarRescheduleSlot);
     assert.strictEqual(refs.tasksCalendarToggleBtn.parentElement, refs.floatingActions);
     assert.strictEqual(refs.tasksCalendarToggleBtn.textContent, "Split");
+    assert.strictEqual(refs.calendarView.dataset.suppressViewAnimation, "true");
     assert.strictEqual(windowStub.location.href, "https://example.test/?view=calendar");
   });
 

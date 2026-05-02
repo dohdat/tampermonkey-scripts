@@ -10,12 +10,17 @@ export function shouldResetScroll(previousView, nextView) {
 }
 
 export function shouldReplayViewAnimation(currentView, nextView, targetWasVisible, targetIsVisible) {
+  if (currentView === "tasks" && nextView === "calendar") {return false;}
   return Boolean(
     currentView &&
     currentView !== nextView &&
     targetWasVisible &&
     targetIsVisible
   );
+}
+
+export function shouldSuppressViewAnimation(currentView, nextView) {
+  return currentView === "tasks" && nextView === "calendar";
 }
 
 export function shouldHideCalendarDuringViewSwitch(

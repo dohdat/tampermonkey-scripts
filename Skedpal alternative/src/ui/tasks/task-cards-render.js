@@ -89,9 +89,11 @@ export function getFutureTaskSeparatorIndex(tasks, now = new Date()) {
 
 function hideFutureTaskCard(card) {
   if (!card?.dataset?.taskId) {return;}
+  if (card.hidden) {return;}
   card.hidden = true;
   card.setAttribute("aria-hidden", "true");
   card.classList.add("hidden");
+  card.dataset.taskFutureStartHidden = "true";
 }
 
 function hideCollapsedTaskCard(card) {
@@ -112,6 +114,7 @@ function buildFutureTaskSeparator(zoneId, futureTaskCount, isCollapsed) {
     separator.classList.remove("task-future-start-separator--collapsed");
   }
   separator.dataset.toggleFutureStartCollapse = zoneId || "";
+  separator.dataset.futureTaskCount = String(Math.max(1, Number(futureTaskCount) || 1));
   separator.setAttribute("data-test-skedpal", "task-future-start-separator");
   separator.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
   separator.setAttribute(

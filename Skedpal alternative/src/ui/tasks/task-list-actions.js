@@ -39,6 +39,7 @@ import {
 import { handleAddTaskRowClick } from "./task-add-row.js";
 import { computeSingleExpandedCollapsedSet } from "./task-collapse-utils.js";
 import { applyCollapsedTaskDomState } from "./task-collapse-dom.js";
+import { applyFutureStartCollapseDomState } from "./task-future-start-collapse-dom.js";
 import {
   closeTaskActionMenus,
   handleTaskMenuPanelToggle,
@@ -424,13 +425,17 @@ function handleCollapseActions(btn, action) {
           "collapsedFutureTaskZones",
           state.collapsedFutureTaskZones
         );
+        applyFutureStartCollapseDomState(state, action.toggleFutureStartCollapseId || "");
       }
     }
   ];
   const match = handlers.find((handler) => handler.when);
   if (!match) {return false;}
   match.run();
-  if (action.toggleTaskCollapseId !== undefined) {return true;}
+  if (
+    action.toggleTaskCollapseId !== undefined ||
+    action.toggleFutureStartCollapseId !== undefined
+  ) {return true;}
   renderTimeMapsAndTasks(state.tasksTimeMapsCache);
   return true;
 }

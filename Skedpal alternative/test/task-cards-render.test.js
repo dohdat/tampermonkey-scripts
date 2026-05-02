@@ -268,6 +268,7 @@ describe("task cards render", () => {
         container.children[1].dataset.toggleFutureStartCollapse,
         buildFutureTaskZoneId("section-1", "sub-1")
       );
+      assert.strictEqual(container.children[1].dataset.futureTaskCount, "1");
       assert.strictEqual(container.children[1].children.length, 1);
       assert.strictEqual(
         container.children[1].children[0].attributes["data-test-skedpal"],
@@ -373,6 +374,7 @@ describe("task cards render", () => {
     assert.strictEqual(container.children[2].hidden, true);
     assert.strictEqual(container.children[2].attributes["aria-hidden"], "true");
     assert.strictEqual(container.children[2].classList.contains("hidden"), true);
+    assert.strictEqual(container.children[2].dataset.taskFutureStartHidden, "true");
   });
 
   it("counts only future root task groups when collapsed", () => {

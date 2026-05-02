@@ -916,6 +916,14 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 [data-test-skedpal="backup-grid"],
 [data-test-skedpal="reschedule-grid"]{display:grid;grid-template-columns:minmax(0,1fr)!important;align-items:start;gap:var(--space-0-85);min-width:0}
 [data-test-skedpal="settings-sections-grid"]{display:flex!important;flex-wrap:wrap;align-items:center;gap:var(--space-0-65)}
+[data-test-skedpal="task-templates-grid"],
+[data-test-skedpal="timemaps-grid"]{grid-template-columns:minmax(0,1fr) auto!important;align-items:start;column-gap:var(--space-1);row-gap:var(--space-0-35)}
+[data-test-skedpal="task-templates-title-block"],
+[data-test-skedpal="timemaps-title-block"]{grid-column:1;grid-row:1}
+[data-test-skedpal="task-templates-subtitle"],
+[data-test-skedpal="timemaps-subtitle"]{grid-column:1 / -1;grid-row:2}
+[data-test-skedpal="task-templates-actions"],
+[data-test-skedpal="timemap-actions"]{grid-column:2;grid-row:1;align-self:start;justify-self:end}
 [data-test-skedpal="sections-title-block"],
 [data-test-skedpal="task-templates-title-block"],
 [data-test-skedpal="task-background-title-block"],

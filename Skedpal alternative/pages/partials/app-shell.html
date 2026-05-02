@@ -1029,7 +1029,7 @@
             </div>
 
             <div id="settings-task-templates" class="hidden px-4 py-2.5" data-test-skedpal="settings-task-templates" data-settings-panel="templates">
-              <div class="grid gap-2 md:grid-cols-[160px_minmax(0,1fr)_auto] md:items-center" data-test-skedpal="task-templates-grid">
+              <div class="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-start" data-test-skedpal="task-templates-grid">
                 <div class="space-y-0.5" data-test-skedpal="task-templates-title-block">
                   <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="task-templates-eyebrow">Task Templates</p>
                   <h3 class="text-sm font-semibold" data-test-skedpal="task-templates-title">Reusable presets</h3>
@@ -1041,7 +1041,7 @@
                   <button
                     id="task-template-new"
                     type="button"
-                    class="title-icon-btn title-icon-btn--add"
+                    class="inline-flex items-center gap-2 rounded-md bg-lime-400 px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-lime-300"
                     data-test-skedpal="task-template-new"
                     title="Create template"
                     aria-label="Create template"
@@ -1049,6 +1049,7 @@
                     <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="task-template-new-icon">
                       <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
                     </svg>
+                    <span data-test-skedpal="task-template-new-label">Add Template</span>
                   </button>
                   <button
                     id="task-template-toggle"
@@ -1213,7 +1214,7 @@
             </div>
 
             <div class="hidden px-4 py-3" data-test-skedpal="settings-timemaps" data-settings-panel="timemaps">
-              <div class="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-center" data-test-skedpal="timemaps-grid">
+              <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start" data-test-skedpal="timemaps-grid">
                 <div data-test-skedpal="timemaps-title-block">
                   <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="nav-timemaps">Availability Maps</p>
                   <h3 class="text-sm font-semibold" data-test-skedpal="timemaps-title">TimeMaps</h3>
@@ -1222,7 +1223,7 @@
                 <div class="flex flex-wrap items-center gap-2" data-test-skedpal="timemap-actions">
                   <button
                     id="timemap-toggle"
-                    class="title-icon-btn title-icon-btn--add"
+                    class="inline-flex items-center gap-2 rounded-md bg-lime-400 px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-lime-300"
                     type="button"
                     data-test-skedpal="timemap-toggle"
                     title="Create TimeMap"
@@ -1231,6 +1232,7 @@
                     <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="timemap-toggle-icon">
                       <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
                     </svg>
+                    <span data-test-skedpal="timemap-toggle-label">Add TimeMap</span>
                   </button>
                   <button
                     id="timemap-section-toggle"

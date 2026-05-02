@@ -373,9 +373,11 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('id="settings-task-templates" class="hidden px-4 py-2.5"'));
     assert.ok(
       markup.includes(
-        'class="grid gap-2 md:grid-cols-[160px_minmax(0,1fr)_auto] md:items-center" data-test-skedpal="task-templates-grid"'
+        'class="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-start" data-test-skedpal="task-templates-grid"'
       )
     );
+    assert.ok(markup.includes('data-test-skedpal="task-template-new-label"'));
+    assert.ok(markup.includes("Add Template"));
     assert.ok(
       markup.includes('class="max-w-xl text-xs leading-tight text-slate-400" data-test-skedpal="task-templates-subtitle"')
     );
@@ -435,6 +437,10 @@ describe("app shell layout", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 
     assert.ok(markup.includes('id="task-template-list-wrap" class="mt-2"'));
+    assert.ok(markup.includes('data-test-skedpal="timemaps-grid"'));
+    assert.ok(markup.includes("md:grid-cols-[minmax(0,1fr)_auto]"));
+    assert.ok(markup.includes('data-test-skedpal="timemap-toggle-label"'));
+    assert.ok(markup.includes("Add TimeMap"));
     assert.ok(
       markup.includes(
         'id="timemap-section-content" class="mt-3 space-y-3" data-test-skedpal="timemap-section-content"'

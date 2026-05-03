@@ -50,15 +50,11 @@ export function runSchedulingLoop({
   const scheduled = [...pinnedState.scheduled];
   const unscheduled = new Set(initialUnscheduled);
   const deferred = new Set();
+  const ignored = new Set();
   const parentState = new Map();
   let workingSlots = slots;
 
-  seedSequentialStateForPinnedTasks(
-    parentState,
-    pinnedState,
-    sequentialInfoById,
-    buildSequentialState
-  );
+  seedSequentialStateForPinnedTasks(parentState, pinnedState, sequentialInfoById, buildSequentialState);
 
   sortedCandidates.forEach((task) => {
     if (pinnedState.pinnedOccurrenceSet.has(task.occurrenceId)) {
@@ -84,6 +80,8 @@ export function runSchedulingLoop({
       if (sequentialResult.success) {
         scheduled.push(...sequentialResult.placements);
         workingSlots = sequentialResult.nextSlots;
+      } else if (sequentialResult.ignored) {
+        ignored.add(task.id);
       } else {
         if (sequentialResult.blocked) {
           deferred.add(task.id);
@@ -97,10 +95,12 @@ export function runSchedulingLoop({
       return;
     }
     const availableSlots = getAvailableSlotsForTask(workingSlots, busy, task);
-    const { success, placements } = placeTaskInSlots(task, availableSlots, now);
-    if (success) {
-      scheduled.push(...placements);
-      workingSlots = applyPlacementsToSlots(workingSlots, placements);
+    const result = placeTaskInSlots(task, availableSlots, now);
+    if (result.success) {
+      scheduled.push(...result.placements);
+      workingSlots = applyPlacementsToSlots(workingSlots, result.placements);
+    } else if (result.ignored) {
+      ignored.add(task.id);
     } else {
       unscheduled.add(task.id);
     }
@@ -110,6 +110,7 @@ export function runSchedulingLoop({
     scheduled,
     unscheduled,
     deferred,
+    ignored,
     slots: workingSlots
   };
 }

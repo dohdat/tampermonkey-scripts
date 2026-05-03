@@ -422,8 +422,14 @@ function getRegularSlots(freeSlots) {
 function placeTaskInSlots(task, freeSlots, now, options = {}) {
   const regularSlots = getRegularSlots(freeSlots);
   const primaryResult = attemptPlaceTaskInSlots(task, regularSlots, now, options);
-  if (primaryResult.success || regularSlots.length === freeSlots.length) {
+  if (
+    primaryResult.success ||
+    regularSlots.length === freeSlots.length
+  ) {
     return primaryResult;
+  }
+  if (!task.hasExplicitDeadline) {
+    return { ...primaryResult, ignored: true };
   }
   return attemptPlaceTaskInSlots(task, freeSlots, now, options);
 }
@@ -563,7 +569,7 @@ export function scheduleTasks({
 
   const sortedCandidates = sortCandidates(candidates, sequentialInfoById);
 
-  const { scheduled, unscheduled, deferred } = runSchedulingLoop({
+  const { scheduled, unscheduled, deferred, ignored: loopIgnored } = runSchedulingLoop({
     sortedCandidates,
     slots: pinnedState.slots,
     now,
@@ -581,7 +587,7 @@ export function scheduleTasks({
   return {
     scheduled,
     unscheduled: Array.from(unscheduled),
-    ignored: Array.from(ignored),
+    ignored: [...new Set([...ignored, ...loopIgnored])],
     deferred: Array.from(deferred),
     freeSlotsCount: freeSlots.length
   };

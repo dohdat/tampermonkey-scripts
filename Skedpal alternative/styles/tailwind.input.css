@@ -1209,12 +1209,14 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 .calendar-event-title--with-actions{display:block;-webkit-line-clamp:unset}
 .calendar-event-title-actions{position:absolute;top:var(--space-0-35);right:calc(var(--size-20px) + var(--space-0-75));z-index:2;display:inline-flex;align-items:center;justify-content:flex-end;gap:var(--space-0-25);min-width:max-content;line-height:1;opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease}
 .calendar-event--task .calendar-event-title-actions{right:calc(var(--size-30px) + var(--space-0-35))}
+.calendar-event--task:has(.calendar-event-status-wrap) .calendar-event-title-actions{right:calc(var(--size-30px) + var(--size-20px) + var(--space-1))}
 .calendar-event--external .calendar-event-title--with-actions{padding-right:calc(var(--size-20px) + var(--size-18px) + var(--size-18px) + var(--space-1))}
 .calendar-event:hover .calendar-event-title-actions,.calendar-event:focus-within .calendar-event-title-actions{opacity:.9;pointer-events:auto}
 .calendar-event-title-actions .calendar-event-action-link{display:inline-flex;align-items:center;justify-content:center;width:var(--size-20px);height:var(--size-20px);opacity:1;pointer-events:auto;text-decoration:none}
 .calendar-event-title-actions .calendar-event-action-link:hover{opacity:1}
 .calendar-event-title-actions .open-in-new-tab-icon{opacity:1}
 .calendar-event--task .calendar-event-title,.calendar-event--task .calendar-event-time{padding-right:calc(var(--size-30px) + var(--size-30px) + var(--space-1-25));padding-left:calc(var(--size-20px) + var(--space-0-15))}
+.calendar-event--task:has(.calendar-event-status-wrap) .calendar-event-title,.calendar-event--task:has(.calendar-event-status-wrap) .calendar-event-time{padding-right:calc(var(--size-30px) + var(--size-20px) + var(--size-20px) + var(--space-1-5))}
 .calendar-event-icon{display:inline-flex;align-items:center;justify-content:center;width:var(--size-12px);height:var(--size-12px);margin-right:var(--space-0-35);opacity:.85;flex:0 0 auto}
 .calendar-event-icon--future-start{color:var(--color-lime-300);opacity:1}
 .calendar-event-icon--notes{color:var(--color-amber-300);opacity:1;line-height:1;vertical-align:-0.125em}

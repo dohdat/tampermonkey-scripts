@@ -557,6 +557,12 @@ describe("app shell layout", () => {
       css.includes(".calendar-event-status-wrap .calendar-event-icon{width:var(--size-20px);height:var(--size-20px);border:0;border-radius:var(--radius-ui-sm);background:transparent;padding:var(--size-2px);line-height:0}")
     );
     assert.ok(
+      css.includes(".calendar-event--task:has(.calendar-event-status-wrap) .calendar-event-title-actions{right:calc(var(--size-30px) + var(--size-20px) + var(--space-1))}")
+    );
+    assert.ok(
+      css.includes(".calendar-event--task:has(.calendar-event-status-wrap) .calendar-event-title,.calendar-event--task:has(.calendar-event-status-wrap) .calendar-event-time{padding-right:calc(var(--size-30px) + var(--size-20px) + var(--size-20px) + var(--space-1-5))}")
+    );
+    assert.ok(
       css.includes(".calendar-event-streak{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:var(--size-20px);height:var(--size-20px);padding:0 var(--space-0-25);border:0;border-radius:var(--radius-ui-sm);background:transparent;line-height:0!important;margin-top:0!important}")
     );
     assert.ok(

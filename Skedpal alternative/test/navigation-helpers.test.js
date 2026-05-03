@@ -55,9 +55,13 @@ describe("navigation helpers", () => {
     assert.strictEqual(shouldSuppressViewAnimation("calendar", "tasks"), false);
   });
 
-  it("hides the calendar while switching from split tasks to standalone calendar", () => {
+  it("keeps the split calendar visible while promoting it to standalone calendar", () => {
     assert.strictEqual(
-      shouldHideCalendarDuringViewSwitch("tasks", "calendar", false, true),
+      shouldHideCalendarDuringViewSwitch("tasks", "calendar", false, true, true),
+      false
+    );
+    assert.strictEqual(
+      shouldHideCalendarDuringViewSwitch("tasks", "calendar", false, true, false),
       true
     );
     assert.strictEqual(
@@ -74,11 +78,14 @@ describe("navigation helpers", () => {
     );
   });
 
-  it("resets the calendar runtime when switching between split and standalone layouts", () => {
+  it("reuses calendar runtime when promoting split calendar to standalone view", () => {
     assert.strictEqual(
       shouldResetCalendarRuntimeForLayoutChange("tasks", "calendar", true, false, true),
-      true
+      false
     );
+  });
+
+  it("resets the calendar runtime for other split layout changes", () => {
     assert.strictEqual(
       shouldResetCalendarRuntimeForLayoutChange("calendar", "tasks", false, true, true),
       true

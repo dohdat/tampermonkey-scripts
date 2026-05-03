@@ -23,12 +23,32 @@ export function shouldSuppressViewAnimation(currentView, nextView) {
   return currentView === "tasks" && nextView === "calendar";
 }
 
+function isSplitCalendarPromotion(
+  currentView,
+  nextView,
+  previousSplit,
+  nextSplit,
+  wasCalendarVisible
+) {
+  return Boolean(
+    currentView === "tasks" &&
+    nextView === "calendar" &&
+    previousSplit &&
+    !nextSplit &&
+    wasCalendarVisible
+  );
+}
+
 export function shouldHideCalendarDuringViewSwitch(
   currentView,
   nextView,
   showCalendarSplit,
-  wasCalendarVisible
+  wasCalendarVisible,
+  previousSplit = false
 ) {
+  if (isSplitCalendarPromotion(currentView, nextView, previousSplit, showCalendarSplit, wasCalendarVisible)) {
+    return false;
+  }
   return Boolean(
     currentView === "tasks" &&
     nextView === "calendar" &&
@@ -45,6 +65,9 @@ export function shouldResetCalendarRuntimeForLayoutChange(
   wasCalendarVisible
 ) {
   if (previousSplit === nextSplit) {return false;}
+  if (isSplitCalendarPromotion(currentView, nextView, previousSplit, nextSplit, wasCalendarVisible)) {
+    return false;
+  }
   return Boolean(
     wasCalendarVisible ||
     currentView === "calendar" ||

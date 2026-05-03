@@ -80,8 +80,13 @@ function resolveCalendarTaskRepeatFields(task) {
   };
 }
 
-export function buildScheduledEvent(task, instance, index, completedOccurrences) {
-  const dates = parseInstanceDates(instance);
+function resolveScheduledEventDates(instance, parsedDates) {
+  if (parsedDates) {return parsedDates;}
+  return parseInstanceDates(instance);
+}
+
+export function buildScheduledEvent(task, instance, index, completedOccurrences, parsedDates = null) {
+  const dates = resolveScheduledEventDates(instance, parsedDates);
   if (!dates) {return null;}
   if (isCompletedOccurrence(dates.start, completedOccurrences)) {return null;}
   return {
@@ -100,6 +105,18 @@ export function buildScheduledEvent(task, instance, index, completedOccurrences)
     instanceIndex: index,
     source: "task"
   };
+}
+
+function hasValidCalendarRange(range) {
+  return range?.start instanceof Date &&
+    range?.end instanceof Date &&
+    !Number.isNaN(range.start.getTime()) &&
+    !Number.isNaN(range.end.getTime());
+}
+
+function instanceOverlapsRange(dates, range) {
+  if (!hasValidCalendarRange(range)) {return true;}
+  return dates.end > range.start && dates.start < range.end;
 }
 
 export function resolveInstanceIndex(instances, eventMeta) {
@@ -144,15 +161,18 @@ export function buildScheduleBounds(instances) {
   };
 }
 
-export function getScheduledEvents(tasks) {
+export function getScheduledEvents(tasks, range = null) {
   const events = [];
+  const shouldFilterByRange = hasValidCalendarRange(range);
   (tasks || []).forEach((task) => {
     if (task.scheduleStatus !== TASK_STATUS_SCHEDULED) {return;}
     const instances = Array.isArray(task.scheduledInstances) ? task.scheduledInstances : [];
     if (!instances.length) {return;}
     const completedOccurrences = buildCompletedOccurrenceSet(task.completedOccurrences);
     instances.forEach((instance, index) => {
-      const event = buildScheduledEvent(task, instance, index, completedOccurrences);
+      const dates = shouldFilterByRange ? parseInstanceDates(instance) : null;
+      if (shouldFilterByRange && (!dates || !instanceOverlapsRange(dates, range))) {return;}
+      const event = buildScheduledEvent(task, instance, index, completedOccurrences, dates);
       if (event) {
         events.push(event);
       }

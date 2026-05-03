@@ -25,7 +25,10 @@ import {
 } from "./calendar.js";
 import { getActiveCalendarViewMode, updateCalendarTitle, updateViewToggle } from "./calendar-view-ui.js";
 import { syncTaskFloatingPanelContainer } from "./tasks/task-floating-panel.js";
-import { buildTaskViewRenderSignature } from "./tasks/task-view-signature.js";
+import {
+  buildTaskViewRenderSignature,
+  markTasksViewNeedsRender
+} from "./tasks/task-view-signature.js";
 import {
   getActiveViewId,
   resolveCalendarAnchorDate,
@@ -263,7 +266,9 @@ function setActiveViewShell(resolvedTarget) {
 
 function maybeClearZoomFilterForView(resolvedTarget) {
   if (resolvedTarget !== "tasks" && state.zoomFilter) {
-    clearZoomFilter({ record: false, updateUrl: false, historyMode: "replace" });
+    state.zoomFilter = null;
+    markTasksViewNeedsRender();
+    renderBreadcrumb();
   }
 }
 
@@ -325,7 +330,8 @@ export function switchView(target, options = {}) {
       currentView,
       resolvedTarget,
       isCalendarSplit,
-      previousVisibility.get("calendar")
+      previousVisibility.get("calendar"),
+      previousSplit
     )
   ) {
     setHidden(calendarView, true);

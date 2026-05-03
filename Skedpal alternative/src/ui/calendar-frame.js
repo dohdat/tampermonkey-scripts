@@ -23,7 +23,7 @@ export function buildCalendarRenderSignature(viewMode, range, splitVisible) {
 }
 
 function buildCalendarEvents(tasks, viewMode, range) {
-  const scheduledEvents = getScheduledEvents(tasks);
+  const scheduledEvents = getScheduledEvents(tasks, range);
   const externalEvents = getExternalEventsForRange(range, viewMode);
   return [...scheduledEvents, ...externalEvents].filter(
     (event) => event.end > range.start && event.start < range.end

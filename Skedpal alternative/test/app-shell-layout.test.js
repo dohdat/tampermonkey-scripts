@@ -249,6 +249,9 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="app-main-content"][data-split="true"]{max-width:100%;overflow-x:auto}')
     );
     assert.ok(
+      css.includes('[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"]{max-width:100%}')
+    );
+    assert.ok(
       css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="tasks-view"],')
     );
     assert.ok(

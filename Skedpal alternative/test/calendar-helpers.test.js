@@ -93,6 +93,39 @@ describe("calendar helper branches", () => {
     assert.deepStrictEqual(events, []);
   });
 
+  it("filters scheduled instances to the visible calendar range before building events", () => {
+    const events = getScheduledEvents(
+      [
+        {
+          id: "task-1",
+          title: "Task",
+          scheduleStatus: "scheduled",
+          scheduledInstances: [
+            {
+              start: "2026-01-06T09:00:00Z",
+              end: "2026-01-06T10:00:00Z"
+            },
+            {
+              start: "2026-01-07T09:00:00Z",
+              end: "2026-01-07T10:00:00Z"
+            },
+            {
+              start: "2026-01-11T09:00:00Z",
+              end: "2026-01-11T10:00:00Z"
+            }
+          ]
+        }
+      ],
+      {
+        start: new Date("2026-01-07T00:00:00Z"),
+        end: new Date("2026-01-10T00:00:00Z")
+      }
+    );
+
+    assert.strictEqual(events.length, 1);
+    assert.strictEqual(events[0].start.toISOString(), "2026-01-07T09:00:00.000Z");
+  });
+
   it("resolves instance indices from multiple hints", () => {
     const instances = [
       { occurrenceId: "occ-1", start: "2026-01-07T09:00:00Z", end: "2026-01-07T10:00:00Z" },

@@ -1109,7 +1109,7 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 [data-test-skedpal="app-main-content"][data-split="true"]{max-width:100%;overflow-x:auto}
 [data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-main-content"][data-calendar-view-mode="day"],
 [data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-main-content"][data-calendar-view-mode="three"],
-[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"]{max-width:var(--space-85)}
+[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"]{max-width:100%}
 [data-test-skedpal="calendar-shell"][data-view-mode="day"],
 [data-test-skedpal="calendar-shell"][data-view-mode="three"],
 [data-test-skedpal="calendar-shell"][data-view-mode="week"]{width:100%;max-width:none}

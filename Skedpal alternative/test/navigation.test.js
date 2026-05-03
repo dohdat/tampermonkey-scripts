@@ -444,6 +444,22 @@ describe("navigation", () => {
     assert.strictEqual(windowStub.location.href, "https://example.test/?view=calendar");
   });
 
+  it("promotes the split calendar to full three-day calendar without hiding it first", () => {
+    const refs = setupNavDom("tasks");
+    state.tasksCalendarSplit = true;
+    state.calendarViewMode = "day";
+    refs.tasksCalendarSplitWrap.dataset.split = "true";
+    refs.calendarView.classList.remove("hidden");
+
+    navigation.switchView("calendar", { focusCalendar: false, updateUrl: false });
+
+    assert.strictEqual(refs.calendarView.classList.contains("hidden"), false);
+    assert.strictEqual(refs.tasksView.classList.contains("hidden"), true);
+    assert.strictEqual(refs.tasksCalendarSplitWrap.dataset.split, "false");
+    assert.strictEqual(refs.calendarViewDayOnly.classList.contains("hidden"), false);
+    assert.strictEqual(state.calendarViewMode, "three");
+  });
+
   it("switches into split tasks mode and keeps the calendar visible", () => {
     const refs = setupNavDom("report");
     const originalAnchorTime = state.calendarAnchorDate.getTime();
@@ -607,12 +623,15 @@ describe("navigation", () => {
   it("clears the active zoom filter when leaving tasks for another view", () => {
     const refs = setupNavDom("tasks");
     state.zoomFilter = { type: "section", sectionId: "section-1" };
+    taskListElement.innerHTML = "zoomed section task list";
     windowStub.location.href = "https://example.test/?view=tasks&zoom=section%3Asection-1";
 
     navigation.switchView("report");
 
     assert.strictEqual(refs.reportView.classList.contains("hidden"), false);
     assert.strictEqual(state.zoomFilter, null);
+    assert.strictEqual(state.tasksViewNeedsRender, true);
+    assert.strictEqual(taskListElement.innerHTML, "zoomed section task list");
     assert.strictEqual(windowStub.location.href, "https://example.test/?view=report");
   });
 

@@ -245,12 +245,17 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"]{display:grid;gap:var(--space-1);align-items:start;min-width:0}')
     );
-    assert.ok(css.includes("html[data-skedpal-view-switching],body.modal-open,body[data-skedpal-view-switching]{overflow:hidden}"));
+    assert.ok(css.includes("html{overflow-y:scroll;scrollbar-gutter:stable}"));
+    assert.ok(css.includes("body.modal-open{overflow:hidden}"));
+    assert.ok(
+      css.includes("html[data-skedpal-view-switching]{overflow-x:hidden;overflow-y:scroll;scrollbar-gutter:stable}")
+    );
+    assert.ok(css.includes("body[data-skedpal-view-switching]{overflow-x:hidden}"));
     assert.ok(
       css.includes('[data-test-skedpal="app-shell"]:has([data-test-skedpal="app-main-content"][data-split="true"]) [data-test-skedpal="app-main"]{padding-bottom:0}')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="app-main-content"][data-split="true"]{max-width:100%;overflow-x:auto;padding-bottom:0}')
+      css.includes('[data-test-skedpal="app-main-content"][data-split="true"]{max-width:100%;overflow-x:auto;overflow-y:clip;padding-bottom:0}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"]{max-width:100%}')

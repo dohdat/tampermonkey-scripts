@@ -617,6 +617,9 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes('[data-test-skedpal="app-header"]{position:sticky;top:0;z-index:calc(var(--z-toolbar) + 3);background:var(--color-slate-900);')
     );
+    assert.ok(
+      css.includes('[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-header"]{display:none}')
+    );
     assert.ok(css.includes("box-shadow:0 var(--size-12px) var(--size-24px) rgba(var(--color-slate-950-rgb),.26);isolation:isolate}"));
     const headerMainIndex = markup.indexOf('data-test-skedpal="app-header-main"');
     const headerSlotIndex = markup.indexOf('data-test-skedpal="app-header-sidebar-toggle-slot"');

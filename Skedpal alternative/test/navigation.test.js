@@ -245,6 +245,7 @@ describe("navigation", () => {
     const floatingRescheduleBtn = new FakeElement("button");
     const calendarRescheduleSlot = new FakeElement("div");
     const taskFloatingPanels = new FakeElement("div");
+    const sidebarFavorites = new FakeElement("ul");
 
     appHeaderSidebarToggleSlot.appendChild(sidebarToggleBtn);
     floatingActions.appendChild(tasksCalendarToggleBtn);
@@ -267,6 +268,7 @@ describe("navigation", () => {
     domRefs.floatingRescheduleBtn = floatingRescheduleBtn;
     domRefs.calendarRescheduleSlot = calendarRescheduleSlot;
     domRefs.taskFloatingPanels = taskFloatingPanels;
+    domRefs.sidebarFavorites = sidebarFavorites;
     domRefs.tasksView = tasksView;
     domRefs.taskList = taskListElement;
 
@@ -286,7 +288,8 @@ describe("navigation", () => {
       appHeaderSidebarToggleSlot,
       calendarSidebarToggleSlot,
       floatingRescheduleBtn,
-      calendarRescheduleSlot
+      calendarRescheduleSlot,
+      sidebarFavorites
     };
   }
 
@@ -624,6 +627,10 @@ describe("navigation", () => {
 
   it("applies favorite zoom before entering tasks from calendar", () => {
     const refs = setupNavDom("calendar");
+    const favoriteButton = new FakeElement("button");
+    favoriteButton.dataset.favButton = "true";
+    favoriteButton.dataset.favKey = "section:section-1";
+    refs.sidebarFavorites.appendChild(favoriteButton);
     state.tasksViewNeedsRender = false;
     state.tasksViewRenderSignature = buildTaskViewRenderSignature([], []);
 
@@ -638,6 +645,36 @@ describe("navigation", () => {
       "https://example.test/?view=tasks&zoom=section%3Asection-1"
     );
     assert.deepStrictEqual(state.navStack, [{ type: "section", sectionId: "section-1" }]);
+    assert.strictEqual(favoriteButton.classList.contains("is-active"), true);
+    assert.strictEqual(favoriteButton.getAttribute("aria-current"), "page");
+  });
+
+  it("highlights the selected favorite shortcut", () => {
+    const refs = setupNavDom("tasks");
+    const sectionButton = new FakeElement("button");
+    sectionButton.dataset.favButton = "true";
+    sectionButton.dataset.favKey = "section:section-1";
+    const otherButton = new FakeElement("button");
+    otherButton.dataset.favButton = "true";
+    otherButton.dataset.favKey = "subsection:section-1:sub-1";
+    refs.sidebarFavorites.appendChild(sectionButton);
+    refs.sidebarFavorites.appendChild(otherButton);
+
+    navigation.navigateToZoomFilter({ type: "section", sectionId: "section-1" }, { updateUrl: false });
+
+    assert.strictEqual(sectionButton.classList.contains("is-active"), true);
+    assert.strictEqual(sectionButton.getAttribute("aria-current"), "page");
+    assert.strictEqual(otherButton.classList.contains("is-active"), false);
+
+    navigation.navigateToZoomFilter(
+      { type: "subsection", sectionId: "section-1", subsectionId: "sub-1" },
+      { updateUrl: false }
+    );
+
+    assert.strictEqual(sectionButton.classList.contains("is-active"), false);
+    assert.strictEqual(sectionButton.getAttribute("aria-current"), "false");
+    assert.strictEqual(otherButton.classList.contains("is-active"), true);
+    assert.strictEqual(otherButton.getAttribute("aria-current"), "page");
   });
 
   it("keeps the current favorite DOM until the next frame when switching favorites", () => {

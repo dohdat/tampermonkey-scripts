@@ -8,6 +8,7 @@ import { CALENDAR_DEFAULT_VIEW_MODE, CALENDAR_SPLIT_VIEW_MODE } from "../core/co
 import { state } from "./state/page-state.js";
 import { saveSettings } from "../data/db.js";
 import { renderReportIfVisible } from "./report.js";
+import { syncFavoriteShortcutActiveState } from "./sections-favorites.js";
 import {
   parseViewFromUrl,
   parseZoomFromUrl,
@@ -39,9 +40,7 @@ import {
   shouldSuppressViewAnimation
 } from "./navigation-helpers.js";
 function getViews() { return domRefs.views || []; }
-function getNavButtons() {
-  return domRefs.navButtons || [];
-}
+function getNavButtons() { return domRefs.navButtons || []; }
 function getAllowedViewIds(views, navButtons) {
   return [
     ...new Set([
@@ -249,15 +248,14 @@ function applyCalendarView(resolvedTarget, showCalendarSplit, calendarAnchorDate
 }
 
 function setActiveViewShell(resolvedTarget) {
-  if (domRefs.appShell) {
-    domRefs.appShell.dataset.activeView = resolvedTarget;
-  }
+  if (domRefs.appShell) {domRefs.appShell.dataset.activeView = resolvedTarget;}
 }
 
 function maybeClearZoomFilterForView(resolvedTarget) {
   if (resolvedTarget !== "tasks" && state.zoomFilter) {
     state.zoomFilter = null;
     markTasksViewNeedsRender();
+    syncFavoriteShortcutActiveState();
     renderBreadcrumb();
   }
 }
@@ -387,9 +385,8 @@ export function setZoomFilter(filter, options = {}) {
   }
   maybeExpandZoomedTask(filter);
   state.zoomFilter = filter;
-  if (updateUrl) {
-    updateUrlWithZoom(filter, { replace: historyMode === "replace" });
-  }
+  syncFavoriteShortcutActiveState();
+  if (updateUrl) {updateUrlWithZoom(filter, { replace: historyMode === "replace" });}
   const renderZoom = () => {renderTasks(state.tasksCache, state.tasksTimeMapsCache); renderBreadcrumb(); if (record) {pushNavigation(filter);}};
   if (deferRender && typeof requestAnimationFrame === "function") {requestAnimationFrame(renderZoom); return;}
   renderZoom();
@@ -402,6 +399,7 @@ export function navigateToZoomFilter(filter, options = {}) {
   if (currentView !== "tasks") {
     maybeExpandZoomedTask(filter);
     state.zoomFilter = filter;
+    syncFavoriteShortcutActiveState();
     markTasksViewNeedsRender();
     switchView("tasks", { focusCalendar: false, updateUrl, historyMode });
     if (updateUrl) {updateUrlWithZoom(filter, { replace: zoomHistoryMode === "replace" });}
@@ -432,9 +430,8 @@ function maybeExpandZoomedTask(filter) {
 export function clearZoomFilter(options = {}) {
   const { record = true, updateUrl = true, historyMode = "push" } = options;
   state.zoomFilter = null;
-  if (updateUrl) {
-    updateUrlWithZoom(null, { replace: historyMode === "replace" });
-  }
+  syncFavoriteShortcutActiveState();
+  if (updateUrl) {updateUrlWithZoom(null, { replace: historyMode === "replace" });}
   renderTasks(state.tasksCache, state.tasksTimeMapsCache);
   renderBreadcrumb();
   if (record) {pushNavigation(null);}
@@ -640,7 +637,4 @@ export function initViewFromUrl(parseViewFromUrl) {
   const initialView = parseViewFromUrl("tasks");
   switchView(initialView, { historyMode: "replace" });
 }
-
-
-
 

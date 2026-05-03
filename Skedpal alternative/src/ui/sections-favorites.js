@@ -6,10 +6,12 @@ import { state } from "./state/page-state.js";
 import { areAnimationsEnabled, themeColors } from "./theme.js";
 import { FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS, FOURTEEN, domRefs } from "./constants.js";
 
-const { sidebarFavorites } = domRefs;
-
 function normalizeFavoriteOrder(order) {
   return Number.isFinite(order) ? order : Number.MAX_SAFE_INTEGER;
+}
+
+function getSidebarFavorites() {
+  return domRefs.sidebarFavorites;
 }
 
 function findNodeByDataset(root, key, value) {
@@ -30,6 +32,40 @@ function findNodeByTestAttr(root, value) {
     if (match) {return match;}
   }
   return null;
+}
+
+function collectFavoriteButtons(root, buttons = []) {
+  if (!root) {return buttons;}
+  if (root.dataset?.favButton === "true") {
+    buttons.push(root);
+  }
+  for (const child of root.children || []) {
+    collectFavoriteButtons(child, buttons);
+  }
+  return buttons;
+}
+
+function getActiveFavoriteKey(filter) {
+  if (filter?.type === "section") {
+    return buildFavoriteKey({ type: "section", sectionId: filter.sectionId || "" });
+  }
+  if (filter?.type === "subsection") {
+    return buildFavoriteKey({
+      type: "subsection",
+      sectionId: filter.sectionId || "",
+      subsectionId: filter.subsectionId || ""
+    });
+  }
+  return "";
+}
+
+export function syncFavoriteShortcutActiveState(filter = state.zoomFilter) {
+  const activeKey = getActiveFavoriteKey(filter);
+  collectFavoriteButtons(getSidebarFavorites()).forEach((button) => {
+    const active = Boolean(activeKey && button.dataset?.favKey === activeKey);
+    button.classList?.toggle?.("is-active", active);
+    button.setAttribute?.("aria-current", active ? "page" : "false");
+  });
 }
 
 function clearFavoriteAnimation(list) {
@@ -509,6 +545,7 @@ function buildFavoriteGroup(group, expanded, expandedSubsections) {
 }
 
 export function renderFavoriteShortcuts() {
+  const sidebarFavorites = getSidebarFavorites();
   if (!sidebarFavorites) {return;}
   sidebarFavorites.innerHTML = "";
   sidebarFavorites.classList.remove("hidden");
@@ -539,6 +576,7 @@ export function renderFavoriteShortcuts() {
     const expanded = Boolean(expandedGroups[group.sectionId]);
     sidebarFavorites.appendChild(buildFavoriteGroup(group, expanded, expandedSubsections));
   });
+  syncFavoriteShortcutActiveState();
 }
 
 export async function updateFavoriteOrder(orderedKeys = []) {
@@ -550,6 +588,7 @@ export async function updateFavoriteOrder(orderedKeys = []) {
 
 export async function toggleFavoriteGroup(sectionId) {
   if (!sectionId) {return;}
+  const sidebarFavorites = getSidebarFavorites();
   const expanded = { ...(state.settingsCache.favoriteGroupExpanded || {}) };
   expanded[sectionId] = !expanded[sectionId];
   state.settingsCache = { ...state.settingsCache, favoriteGroupExpanded: expanded };
@@ -566,6 +605,7 @@ export async function toggleFavoriteGroup(sectionId) {
 
 export async function toggleFavoriteSubsection(subsectionId) {
   if (!subsectionId) {return;}
+  const sidebarFavorites = getSidebarFavorites();
   const expanded = { ...(state.settingsCache.favoriteSubsectionExpanded || {}) };
   expanded[subsectionId] = !expanded[subsectionId];
   state.settingsCache = { ...state.settingsCache, favoriteSubsectionExpanded: expanded };

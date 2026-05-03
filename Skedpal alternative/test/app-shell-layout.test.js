@@ -332,9 +332,11 @@ describe("app shell layout", () => {
     assert.ok(!markup.includes('class="global-search-panel w-full max-w-2xl overflow-hidden rounded-2xl backdrop-blur"'));
     assert.ok(markup.includes('class="global-search-input w-full border-0 bg-transparent px-0 py-0 text-base focus:outline-none"'));
     const searchIndex = markup.indexOf('data-test-skedpal="global-search-trigger"');
-    const tasksIndex = markup.indexOf('data-test-skedpal="nav-tasks-button"');
-    assert.ok(searchIndex !== -1 && tasksIndex !== -1);
-    assert.ok(searchIndex < tasksIndex);
+    const favoritesIndex = markup.indexOf('data-test-skedpal="sidebar-favorites"');
+    const calendarIndex = markup.indexOf('data-test-skedpal="nav-calendar"');
+    assert.ok(searchIndex !== -1 && favoritesIndex !== -1 && calendarIndex !== -1);
+    assert.ok(searchIndex < favoritesIndex);
+    assert.ok(favoritesIndex < calendarIndex);
   });
 
   it("uses a neutral shell gradient and a red floating reschedule button", () => {
@@ -654,19 +656,16 @@ describe("app shell layout", () => {
     const notificationIndex = markup.indexOf('data-test-skedpal="notification-toggle"');
     const notificationsViewIndex = markup.indexOf('data-test-skedpal="notifications-view"');
     const panelIndex = markup.indexOf('data-test-skedpal="notification-center-panel"');
-    const tasksButtonIndex = markup.indexOf('data-test-skedpal="nav-tasks-button"');
     assert.ok(
       brandRowIndex !== -1 &&
       brandIndex !== -1 &&
       notificationIndex !== -1 &&
       notificationsViewIndex !== -1 &&
-      panelIndex !== -1 &&
-      tasksButtonIndex !== -1
+      panelIndex !== -1
     );
     assert.ok(brandRowIndex < brandIndex);
     assert.ok(brandIndex < notificationIndex);
-    assert.ok(notificationIndex < tasksButtonIndex);
-    assert.ok(tasksButtonIndex < notificationsViewIndex);
+    assert.ok(notificationIndex < notificationsViewIndex);
     assert.ok(notificationsViewIndex < panelIndex);
   });
 

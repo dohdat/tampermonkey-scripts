@@ -499,7 +499,7 @@ describe("notifications", () => {
     assert.strictEqual(title[0].textContent, "Fallback TimeMaps");
     assert.strictEqual(icon[0].dataset.notificationType, "fallback");
     assert.strictEqual(itemBadge[0].textContent, "1");
-    assert.strictEqual(dismissButton[0].textContent, "Dismiss");
+    assert.strictEqual(dismissButton.length, 0);
     assert.strictEqual(message[0].textContent, "Fallback TimeMap windows were used for 1 task.");
     assert.strictEqual(focusButton[0].textContent, "Parent A");
     assert.strictEqual(focusButton[0].dataset.taskId, "parent-a");

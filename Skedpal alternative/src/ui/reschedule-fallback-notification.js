@@ -60,7 +60,7 @@ export function buildRescheduleFallbackNotificationItem(tasks = state.tasksCache
     title: "Fallback TimeMaps",
     message: state.rescheduleFallbackNoticeMessage,
     count: Number(state.rescheduleFallbackNoticeCount) || 0,
-    dismissible: true,
+    dismissible: false,
     iconType: NOTIFICATION_TYPE_FALLBACK,
     variant: "fallback",
     affectedTasks: getActiveRescheduleFallbackRootTasks(tasks),

@@ -96,7 +96,7 @@ describe("reschedule fallback notification helper", () => {
 
     assert.strictEqual(item.id, "reschedule-fallback");
     assert.strictEqual(item.count, 0);
-    assert.strictEqual(item.dismissible, true);
+    assert.strictEqual(item.dismissible, false);
     assert.strictEqual(item.variant, "fallback");
     assert.deepStrictEqual(item.affectedTasks, [
       {

@@ -599,6 +599,9 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="calendar-today"]{padding:0 var(--space-1);min-width:calc(var(--size-35px) * 2);border-radius:var(--radius-ui-sm)}')
     );
     assert.ok(
+      css.includes(".calendar-toolbar{position:sticky;top:0;z-index:calc(var(--z-toolbar) + 3);display:flex;align-items:center;justify-content:space-between;gap:var(--space-0-75);background:var(--color-slate-900);padding:var(--size-10px) 0;box-shadow:0 var(--size-12px) var(--size-24px) rgba(var(--color-slate-950-rgb),.24);isolation:isolate}")
+    );
+    assert.ok(
       css.includes(".calendar-toolbar-nav-group{display:flex;align-items:center;gap:var(--space-0-5);padding:var(--space-0-25);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72);border-radius:var(--radius-ui-sm);background:linear-gradient(180deg,rgba(var(--color-slate-950-rgb),.84),rgba(var(--color-slate-900-rgb),.78));box-shadow:0 12px 24px rgba(var(--color-black-rgb),.16)}")
     );
   });

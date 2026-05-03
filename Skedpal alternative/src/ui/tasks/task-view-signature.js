@@ -34,8 +34,12 @@ function serializeZoomFilter(filter) {
 
 export function buildTaskViewRenderSignature(
   tasks = state.tasksCache,
-  timeMaps = state.tasksTimeMapsCache
+  timeMaps = state.tasksTimeMapsCache,
+  options = {}
 ) {
+  const zoomFilter = Object.prototype.hasOwnProperty.call(options, "zoomFilter")
+    ? options.zoomFilter
+    : state.zoomFilter;
   const sections = state.settingsCache?.sections || [];
   const subsections = state.settingsCache?.subsections || {};
   return [
@@ -47,7 +51,7 @@ export function buildTaskViewRenderSignature(
     Array.isArray(sections) ? sections.length : 0,
     getObjectId(subsections),
     subsections && typeof subsections === "object" ? Object.keys(subsections).length : 0,
-    serializeZoomFilter(state.zoomFilter),
+    serializeZoomFilter(zoomFilter),
     serializeSet(state.collapsedSections),
     serializeSet(state.collapsedSubsections),
     serializeSet(state.collapsedTasks),

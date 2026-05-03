@@ -1,6 +1,6 @@
 import { TASK_ZONE_CLASS, caretDownIconSvg, caretRightIconSvg, editIconSvg, favoriteIconSvg, sortIconSvg, sparklesIconSvg, zoomInIconSvg, subtaskIconSvg, removeIconSvg, scheduleDisabledIconSvg, domRefs } from "../constants.js";
 import { renderTaskCards } from "./task-cards-render.js";
-import { sortTasksByOrder, normalizeTimeMap, getSubsectionDescendantIds, renderInBatches } from "../utils.js";
+import { sortTasksByOrder, getSubsectionDescendantIds, renderInBatches } from "../utils.js";
 import { state } from "../state/page-state.js";
 import { destroyTaskSortables, setupTaskSortables } from "./tasks-sortable.js";
 import { destroySectionSortables, setupSectionSortables } from "../sections-sortable.js";
@@ -11,104 +11,22 @@ import { buildSectionSubsectionInput } from "./task-section-input.js";
 import { buildChildSubsectionInput, buildSubsectionZone } from "./task-subsection-zone.js";
 import { buildZoomTaskZone } from "./tasks-zoom-zone.js";
 import { syncRenderedTasksViewSignature } from "./task-view-signature.js";
-import { buildSequentialFutureBlockedReasonMap } from "../report-sequential.js";
-import { buildRenderSectionsList, buildSectionNameLookup, buildSubsectionChildrenIndex, buildSubsectionNameLookup, getSectionNameFromLookup, getSubsectionNameFromLookup, buildTaskSectionIndex } from "./task-render-indexes.js";
+import { buildSubsectionChildrenIndex } from "./task-render-indexes.js";
+import { buildTaskViewRenderSignature } from "./task-view-signature.js";
+import { buildTaskRenderModel } from "./task-render-model.js";
 import {
-  buildParentMap,
-  buildTaskDepthGetter,
-  buildCollapsedAncestorChecker,
-  buildChildrenByParent,
-  buildDurationCalculator,
-  buildFirstOccurrenceOutOfRangeMap,
-  buildFirstOccurrenceUnscheduledMap,
   buildCollapsedSubsectionTaskCount,
   countSubsectionTasks,
   buildSubsectionActionButtons,
   buildDragHandleButton,
   buildSectionActionButtons
 } from "./tasks-render-helpers.js";
-const getTaskList = () => domRefs.taskList; let taskRenderToken = 0;
+const getTaskList = () => domRefs.taskList; let taskRenderToken = 0; let prewarmedTaskRender = null;
 export function drainTaskDetailCleanupMap(cleanupMap = state.taskDetailCleanup) {
   if (!(cleanupMap instanceof Map) || cleanupMap.size === 0) {return;}
   const cleanupEntries = [...cleanupMap.values()];
   cleanupMap.clear();
   cleanupEntries.forEach((cleanup) => cleanup?.());
-}
-
-function buildZoomTaskIds(baseTasks) {
-  if (state.zoomFilter?.type !== "task") {
-    return null;
-  }
-  const ids = new Set([state.zoomFilter.taskId]);
-  const stack = [state.zoomFilter.taskId];
-  const childrenByParent = baseTasks.reduce((map, task) => {
-    if (!task.subtaskParentId) {return map;}
-    if (!map.has(task.subtaskParentId)) {map.set(task.subtaskParentId, []);}
-    map.get(task.subtaskParentId).push(task.id);
-    return map;
-  }, new Map());
-  while (stack.length) {
-    const current = stack.pop();
-    const children = childrenByParent.get(current) || [];
-    children.forEach((childId) => {
-      if (ids.has(childId)) {return;}
-      ids.add(childId);
-      stack.push(childId);
-    });
-  }
-  return ids;
-}
-
-function filterTasksByZoom(baseTasks) {
-  const visible = baseTasks;
-  if (state.zoomFilter?.type === "section") {
-    return visible.filter((t) => (t.section || "") === (state.zoomFilter.sectionId || ""));
-  }
-  if (state.zoomFilter?.type === "subsection") {
-    const sectionId = state.zoomFilter.sectionId || "";
-    const subsectionId = state.zoomFilter.subsectionId || "";
-    const subs = state.settingsCache.subsections?.[sectionId] || [];
-    const allowedSubsections = getSubsectionDescendantIds(subs, subsectionId);
-    if (allowedSubsections.size === 0) {
-      return visible.filter(
-        (t) => (t.section || "") === sectionId && (t.subsection || "") === subsectionId
-      );
-    }
-    return visible.filter(
-      (t) =>
-        (t.section || "") === sectionId &&
-        (t.subsection || "") &&
-        allowedSubsections.has(t.subsection || "")
-    );
-  }
-  if (state.zoomFilter?.type === "task") {
-    const zoomTaskIds = buildZoomTaskIds(baseTasks);
-    return visible.filter((t) => zoomTaskIds?.has(t.id));
-  }
-  return visible;
-}
-function buildTaskCardContext(baseTasks, timeMapById, computeTotalDuration, getTaskDepthById, hasCollapsedAncestor, nameLookups) {
-  return {
-    tasks: baseTasks,
-    timeMapById,
-    collapsedTasks: state.collapsedTasks,
-    expandedTaskDetails: state.expandedTaskDetails,
-    computeTotalDuration,
-    getTaskDepthById,
-    hasCollapsedAncestor,
-    firstOccurrenceOutOfRangeByTaskId: buildFirstOccurrenceOutOfRangeMap(
-      baseTasks,
-      state.settingsCache
-    ),
-    firstOccurrenceUnscheduledByTaskId: buildFirstOccurrenceUnscheduledMap(
-      baseTasks,
-      state.settingsCache
-    ),
-    sequentialFutureBlockedReasonByTaskId: buildSequentialFutureBlockedReasonMap(baseTasks),
-    getSectionName: (sectionId) => getSectionNameFromLookup(nameLookups.section, sectionId),
-    getSubsectionName: (sectionId, subsectionId) =>
-      getSubsectionNameFromLookup(nameLookups.subsection, sectionId, subsectionId)
-  };
 }
 
 function buildShouldCancel(renderToken) { return Number.isFinite(renderToken) ? () => renderToken !== taskRenderToken : null; }
@@ -554,6 +472,32 @@ function renderTaskZoomView(baseTasks, filteredTasks, context, renderToken) {
   setupTaskSortables();
 }
 
+function takePrewarmedTaskRenderModel(renderSignature) {
+  if (!prewarmedTaskRender || prewarmedTaskRender.signature !== renderSignature) {return null;}
+  const model = prewarmedTaskRender.model;
+  prewarmedTaskRender = null;
+  return model;
+}
+
+export function cancelTaskZoomPrewarm() {
+  prewarmedTaskRender = null;
+}
+
+export function prewarmTaskZoomFilter(filter, tasks = state.tasksCache, timeMaps = state.tasksTimeMapsCache) {
+  if (!filter) {cancelTaskZoomPrewarm(); return false;}
+  const previousZoomFilter = state.zoomFilter;
+  state.zoomFilter = filter;
+  try {
+    prewarmedTaskRender = {
+      signature: buildTaskViewRenderSignature(tasks, timeMaps, { zoomFilter: filter }),
+      model: buildTaskRenderModel(tasks, timeMaps)
+    };
+    return true;
+  } finally {
+    state.zoomFilter = previousZoomFilter;
+  }
+}
+
 export function renderTasks(tasks, timeMaps) {
   const taskList = getTaskList(); if (!taskList) {return;}
   destroyTaskSortables();
@@ -561,52 +505,29 @@ export function renderTasks(tasks, timeMaps) {
   destroyTaskVirtualizers();
   drainTaskDetailCleanupMap();
   taskList.innerHTML = "";
-  syncRenderedTasksViewSignature(tasks, timeMaps);
-  const timeMapById = new Map(timeMaps.map((tm) => [tm.id, normalizeTimeMap(tm)]));
-  const baseTasks = tasks.filter((t) => !t.completed);
+  const renderSignature = syncRenderedTasksViewSignature(tasks, timeMaps);
+  const model = takePrewarmedTaskRenderModel(renderSignature) || buildTaskRenderModel(tasks, timeMaps);
   const renderToken = ++taskRenderToken;
-  const parentById = buildParentMap(tasks);
-  const getTaskDepthById = buildTaskDepthGetter(parentById);
-  const hasCollapsedAncestor = buildCollapsedAncestorChecker(parentById, state.collapsedTasks);
-  const childrenByParent = buildChildrenByParent(baseTasks);
-  const computeTotalDuration = buildDurationCalculator(childrenByParent);
-  const filteredTasks = filterTasksByZoom(baseTasks);
-  const nameLookups = {
-    section: buildSectionNameLookup(state.settingsCache.sections || []),
-    subsection: buildSubsectionNameLookup(state.settingsCache.subsections || {})
-  };
-  const sectionTaskIndex = buildTaskSectionIndex(filteredTasks);
-  const context = buildTaskCardContext(
-    baseTasks,
-    timeMapById,
-    computeTotalDuration,
-    getTaskDepthById,
-    hasCollapsedAncestor,
-    nameLookups
-  );
   if (state.zoomFilter?.type === "task") {
-    renderTaskZoomView(baseTasks, filteredTasks, context, renderToken);
+    renderTaskZoomView(model.baseTasks, model.filteredTasks, model.context, renderToken);
     return;
   }
-  const suppressPlaceholders = Boolean(state.zoomFilter);
-  const sections = [...(state.settingsCache.sections || [])];
-  const allSections = buildRenderSectionsList(sections, filteredTasks, state.zoomFilter);
-  if (allSections.length === 0) {
+  if (model.allSections.length === 0) {
     renderEmptyTasksState();
     return;
   }
   const sectionRenderOptions = {
-    sectionTaskIndex,
-    suppressPlaceholders,
+    sectionTaskIndex: model.sectionTaskIndex,
+    suppressPlaceholders: model.suppressPlaceholders,
     renderToken,
-    getSectionName: context.getSectionName,
-    getSubsectionName: context.getSubsectionName
+    getSectionName: model.context.getSectionName,
+    getSubsectionName: model.context.getSubsectionName
   };
   renderInBatches({
-    items: allSections,
+    items: model.allSections,
     batchSize: 3,
     shouldCancel: () => renderToken !== taskRenderToken,
-    renderBatch: (batch) => renderSectionBatch(batch, context, sectionRenderOptions),
+    renderBatch: (batch) => renderSectionBatch(batch, model.context, sectionRenderOptions),
     onComplete: () => finalizeSectionRender(renderToken)
   });
 }

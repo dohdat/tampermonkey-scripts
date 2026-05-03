@@ -6,28 +6,14 @@ import { registerRepeatEventHandlers } from "./repeat-events.js";
 import { handleRepeatOccurrenceComplete, closeRepeatCompleteModal, openTaskEditById, cleanupTasksUpdatedListener, loadTasks } from "./tasks/tasks-actions.js";
 import { handleRepeatCompleteConfirm, handleRepeatCompleteListClick } from "./tasks/repeat-complete-list-click.js";
 import { handleTaskListInputKeydown, handleTaskListInputPaste } from "./tasks/task-list-inputs.js";
+import { clearFavoritePrewarmTimer, getFavoriteZoomFilter, setupFavoritePrewarm } from "./favorite-prewarm.js";
 import { initTaskReminderModal, cleanupTaskReminderModal } from "./tasks/task-reminders.js";
 import { registerTaskFormHandlers } from "./page-task-listeners.js";
-import {
-  renderTaskSubsectionOptions,
-  openSectionForm,
-  closeSectionForm,
-  handleAddSection,
-  closeSubsectionModal,
-  handleSubsectionFormSubmit,
-  syncSubsectionDateClearButtons
-} from "./sections.js";
+import { renderTaskSubsectionOptions, openSectionForm, closeSectionForm, handleAddSection, closeSubsectionModal, handleSubsectionFormSubmit, syncSubsectionDateClearButtons } from "./sections.js";
 import { syncTaskFormWithSelectedSubsection } from "./tasks/task-form-ui.js";
 import { handleSectionInputKeydown, handleSectionListClick } from "./section-inputs.js";
 import { updateFavoriteOrder, toggleFavoriteGroup, toggleFavoriteSubsection } from "./sections-favorites.js";
-import {
-  applyNavigationFromUrl,
-  handleNavigationShortcuts,
-  handleNavigationMouseButtons,
-  navigateToZoomFilter,
-  switchView,
-  goHome
-} from "./navigation.js";
+import { applyNavigationFromUrl, handleNavigationShortcuts, handleNavigationMouseButtons, navigateToZoomFilter, switchView, goHome } from "./navigation.js";
 import { applyPrioritySelectColor } from "./utils.js";
 import { closeTaskForm } from "./ui.js";
 import { indentTaskUnderPrevious, outdentTask } from "./tasks/tasks-sortable.js";
@@ -41,9 +27,7 @@ import { initTaskNotesEditor } from "./tasks/task-notes.js";
 import { cleanupCalendarView } from "./calendar.js";
 import { cleanupTaskImageViewer } from "./tasks/task-image-viewer.js";
 import { registerTaskShortcutHandlers } from "./task-shortcuts.js";
-import {
-  handleNotificationCenterEscape
-} from "./notification-center-listeners.js";
+import { handleNotificationCenterEscape } from "./notification-center-listeners.js";
 import { registerNotificationCenterHandlers } from "./notification-center-events.js";
 import { closeTaskOrganizationModal, handleTaskOrganizationModalClick } from "./settings-task-organization.js";
 import { registerTaskCompletionSoundPriming } from "./task-completion-sound.js";
@@ -161,18 +145,11 @@ async function handleFavoritesClick(event) {
   }
   const btn = event.target.closest("[data-fav-jump]");
   if (!btn) {return;}
-  const navigateToFavorite = () => {
-    const type = btn.dataset.favType;
-    const sectionId = btn.dataset.sectionId || "";
-    const subsectionId = btn.dataset.subsectionId || "";
-    navigateToZoomFilter(
-      type === "subsection"
-        ? { type, sectionId, subsectionId }
-        : { type: "section", sectionId }
-    );
-  };
-  navigateToFavorite();
+  clearFavoritePrewarmTimer();
+  const filter = getFavoriteZoomFilter(btn);
+  if (filter) {navigateToZoomFilter(filter);}
 }
+
 
 function handleFavoritesDragStart(event) {
   const item = event.target.closest("[data-fav-row]");
@@ -446,6 +423,7 @@ function registerFavoritesHandlers() {
     sidebarFavorites.addEventListener("drop", handleFavoritesDrop);
     sidebarFavorites.addEventListener("dragend", handleFavoritesDragEnd);
     cleanupFns.push(() => sidebarFavorites.removeEventListener("click", handleFavoritesClick));
+    cleanupFns.push(setupFavoritePrewarm(sidebarFavorites));
     cleanupFns.push(() =>
       sidebarFavorites.removeEventListener("dragstart", handleFavoritesDragStart)
     );
@@ -458,6 +436,7 @@ function registerFavoritesHandlers() {
     );
   }
   return () => {
+    clearFavoritePrewarmTimer();
     cleanupFns.forEach((cleanup) => cleanup());
   };
 }

@@ -201,7 +201,8 @@ installDomStubs();
 
 const { domRefs } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
-const { renderTasks } = await import("../src/ui/tasks/tasks-render.js");
+const { cancelTaskZoomPrewarm, prewarmTaskZoomFilter, renderTasks } =
+  await import("../src/ui/tasks/tasks-render.js");
 
 describe("tasks render flow", () => {
   let taskList;
@@ -224,6 +225,7 @@ describe("tasks render flow", () => {
     state.collapsedSubsections = new Set();
     state.collapsedTasks = new Set();
     state.expandedTaskDetails = new Set();
+    cancelTaskZoomPrewarm();
   });
 
   it("renders the empty state when there are no visible sections", () => {
@@ -264,6 +266,48 @@ describe("tasks render flow", () => {
     assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='section-title-row']").length, 1);
     assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='subsection-card']").length, 1);
     assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='task-add-row']").length, 1);
+  });
+
+  it("prewarms a section zoom render without changing the current zoom", () => {
+    const tasks = [
+      {
+        id: "task-1",
+        title: "Current favorite",
+        section: "section-1",
+        subsection: "",
+        order: 1,
+        timeMapIds: [],
+        completed: false
+      },
+      {
+        id: "task-2",
+        title: "Next favorite",
+        section: "section-2",
+        subsection: "",
+        order: 1,
+        timeMapIds: [],
+        completed: false
+      }
+    ];
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [
+        { id: "section-1", name: "Work" },
+        { id: "section-2", name: "Home" }
+      ],
+      subsections: {}
+    };
+    state.zoomFilter = { type: "section", sectionId: "section-1" };
+
+    const didPrewarm = prewarmTaskZoomFilter({ type: "section", sectionId: "section-2" }, tasks, []);
+
+    assert.strictEqual(didPrewarm, true);
+    assert.deepStrictEqual(state.zoomFilter, { type: "section", sectionId: "section-1" });
+    state.zoomFilter = { type: "section", sectionId: "section-2" };
+    renderTasks(tasks, []);
+    const titleTexts = taskList.querySelectorAll("[data-test-skedpal='section-title-text']");
+    assert.strictEqual(titleTexts.length, 1);
+    assert.strictEqual(titleTexts[0].textContent, "Home");
   });
 
   it("marks scheduling-disabled subsections in the header", () => {

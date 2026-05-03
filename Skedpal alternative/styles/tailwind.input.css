@@ -1105,7 +1105,7 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 [data-test-skedpal="calendar-grid"]::-webkit-scrollbar{width:0;height:0}
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-shell"][data-view-mode="day"]{max-width:100%}
 [data-test-skedpal="app-header"][data-split="true"]{max-width:100%}
-[data-test-skedpal="app-header"]{position:sticky;top:0;z-index:var(--z-toolbar);background:rgba(var(--color-slate-900-rgb),.97);border-bottom:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.6)}
+[data-test-skedpal="app-header"]{position:sticky;top:0;z-index:calc(var(--z-toolbar) + 3);background:var(--color-slate-900);border-bottom:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.6);box-shadow:0 var(--size-12px) var(--size-24px) rgba(var(--color-slate-950-rgb),.26);isolation:isolate}
 [data-test-skedpal="app-main-content"][data-split="true"]{max-width:100%;overflow-x:auto}
 [data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-main-content"][data-calendar-view-mode="day"],
 [data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-main-content"][data-calendar-view-mode="three"],

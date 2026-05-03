@@ -1,9 +1,7 @@
 import {
   caretDownIconSvg,
-  caretRightIconSvg,
-  SUBSECTION_DISCLOSURE_ANIMATION_TIMEOUT_MS
+  caretRightIconSvg
 } from "../constants.js";
-import { areAnimationsEnabled } from "../theme.js";
 import {
   buildCollapsedAncestorChecker,
   buildCollapsedSubsectionTaskCount,
@@ -12,32 +10,12 @@ import {
 } from "./tasks-render-helpers.js";
 import { syncRenderedTasksViewSignature } from "./task-view-signature.js";
 
-function clearSubsectionDisclosureAnimation(body) {
-  const cleanup = body?._subsectionDisclosureAnimationCleanup;
-  if (typeof cleanup === "function") {
-    cleanup();
-  }
-}
-
 function resetSubsectionDisclosureStyles(body) {
   if (!body?.style) {return;}
   body.style.maxHeight = "";
   body.style.opacity = "";
   body.style.overflow = "";
   body.style.willChange = "";
-}
-
-function getSubsectionDisclosureHeight(body) {
-  if (!body) {return 0;}
-  const height = Number(body.scrollHeight);
-  return Number.isFinite(height) && height > 0 ? height : 0;
-}
-
-function canAnimateSubsectionDisclosure(body, contentHeight) {
-  if (!body || contentHeight <= 0 || typeof requestAnimationFrame !== "function") {
-    return false;
-  }
-  return areAnimationsEnabled(globalThis.document?.documentElement || null);
 }
 
 function findSubsectionBody(root, subsectionId) {
@@ -108,74 +86,21 @@ function setSubsectionButtonExpanded(btn, expanded) {
 }
 
 function showSubsectionBody(body, renderTimeMapsAndTasks, state) {
-  if (!animateSubsectionDisclosure(body, true)) {
-    if (body?.style) {
-      body.style.display = "";
-    } else {
-      renderTimeMapsAndTasks?.(state.tasksTimeMapsCache);
-    }
+  resetSubsectionDisclosureStyles(body);
+  if (body?.style) {
+    body.style.display = "";
+  } else {
+    renderTimeMapsAndTasks?.(state.tasksTimeMapsCache);
   }
 }
 
 function hideSubsectionBody(body, renderTimeMapsAndTasks, state) {
-  if (!animateSubsectionDisclosure(body, false)) {
-    if (body?.style) {
-      body.style.display = "none";
-    } else {
-      renderTimeMapsAndTasks?.(state.tasksTimeMapsCache);
-    }
+  resetSubsectionDisclosureStyles(body);
+  if (body?.style) {
+    body.style.display = "none";
+  } else {
+    renderTimeMapsAndTasks?.(state.tasksTimeMapsCache);
   }
-}
-
-function animateSubsectionDisclosure(body, expanded, onFinish) {
-  const contentHeight = getSubsectionDisclosureHeight(body);
-  if (!canAnimateSubsectionDisclosure(body, contentHeight)) {
-    return false;
-  }
-  clearSubsectionDisclosureAnimation(body);
-  body.classList?.add?.("subsection-collapse-body");
-  body.hidden = false;
-  if (body.style.display === "none") {
-    body.style.display = "";
-  }
-  body.style.overflow = "hidden";
-  body.style.willChange = "max-height, opacity";
-  body.style.maxHeight = expanded ? "0px" : `${contentHeight}px`;
-  body.style.opacity = expanded ? "0" : "1";
-
-  let rafId = null;
-  let timeoutId = null;
-  const cleanup = () => {
-    body.removeEventListener?.("transitionend", handleTransitionEnd);
-    if (rafId !== null && typeof cancelAnimationFrame === "function") {
-      cancelAnimationFrame(rafId);
-    }
-    if (timeoutId !== null) {
-      clearTimeout(timeoutId);
-    }
-    resetSubsectionDisclosureStyles(body);
-    body._subsectionDisclosureAnimationCleanup = null;
-  };
-  const finish = () => {
-    cleanup();
-    if (!expanded && body.style) {
-      body.style.display = "none";
-    }
-    onFinish?.();
-  };
-  function handleTransitionEnd(event) {
-    if (event?.target && event.target !== body) {return;}
-    finish();
-  }
-
-  body._subsectionDisclosureAnimationCleanup = cleanup;
-  body.addEventListener?.("transitionend", handleTransitionEnd);
-  rafId = requestAnimationFrame(() => {
-    body.style.maxHeight = expanded ? `${body.scrollHeight}px` : "0px";
-    body.style.opacity = expanded ? "1" : "0";
-  });
-  timeoutId = setTimeout(finish, SUBSECTION_DISCLOSURE_ANIMATION_TIMEOUT_MS);
-  return true;
 }
 
 function expandSubsection({ btn, body, card, state, toggleSetEntry, persistCollapsedState, subsectionId, renderTimeMapsAndTasks }) {

@@ -679,8 +679,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 [data-test-skedpal="section-title-text"],[data-test-skedpal="subsection-title-text"]{display:inline-flex;align-items:center;min-height:var(--size-26px);line-height:1}
 [data-test-skedpal="subsection-title-text"],.subsection-collapsed-task-count{transform:translateY(calc(var(--size-1px) * -1))}
 .subsection-collapsed-task-count{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:0 0 auto;height:var(--size-14px);min-width:var(--size-14px);margin-left:calc(var(--space-0-35) * -1);padding:0 var(--size-1px);font-size:var(--font-size-xs);font-weight:400;line-height:var(--size-14px);color:inherit;opacity:1;font-variant-numeric:tabular-nums;cursor:default;user-select:none}
-.subsection-collapse-body{transition:max-height var(--motion-disclosure) ease,opacity var(--motion-disclosure) ease}
-[data-animations-enabled="false"] .subsection-collapse-body{transition:none}
+.subsection-collapse-body{transition:none}
 [data-test-skedpal="section-drag-handle"],[data-test-skedpal="subsection-drag-handle"]{position:absolute;left:0;top:50%;z-index:1;opacity:0;pointer-events:none;transform:translateY(-50%);transition:opacity var(--motion-base) ease,color var(--motion-base) ease,border-color var(--motion-base) ease;background:rgba(var(--color-slate-900-rgb),.78);color:var(--color-slate-500);cursor:all-scroll;touch-action:none}
 [data-test-skedpal="section-drag-handle"]{left:calc(var(--size-6px) * -1)}
 [data-test-skedpal="subsection-drag-handle"]{left:0}

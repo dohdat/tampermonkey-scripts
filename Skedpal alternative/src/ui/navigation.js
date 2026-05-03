@@ -25,10 +25,7 @@ import {
 } from "./calendar.js";
 import { getActiveCalendarViewMode, updateCalendarTitle, updateViewToggle } from "./calendar-view-ui.js";
 import { syncTaskFloatingPanelContainer } from "./tasks/task-floating-panel.js";
-import {
-  buildTaskViewRenderSignature,
-  markTasksViewNeedsRender
-} from "./tasks/task-view-signature.js";
+import { buildTaskViewRenderSignature, markTasksViewNeedsRender } from "./tasks/task-view-signature.js";
 import {
   getActiveViewId,
   resolveCalendarAnchorDate,
@@ -44,11 +41,9 @@ import {
 function getViews() {
   return domRefs.views || [];
 }
-
 function getNavButtons() {
   return domRefs.navButtons || [];
 }
-
 function getAllowedViewIds(views, navButtons) {
   return [
     ...new Set([
@@ -72,12 +67,10 @@ function setSplitFlag(node, isSplit) {
   if (!node) {return;}
   node.dataset.split = isSplit ? "true" : "false";
 }
-
 function setViewFlag(node, viewId) {
   if (!node) {return;}
   node.dataset.view = viewId || "";
 }
-
 function setHidden(node, hidden) {
   if (!node) {return;}
   node.classList.toggle("hidden", Boolean(hidden));
@@ -409,7 +402,13 @@ export function navigateToZoomFilter(filter, options = {}) {
   const currentView = getActiveViewId(getViews());
   const zoomHistoryMode = resolveZoomHistoryMode(currentView, updateUrl, historyMode);
   if (currentView !== "tasks") {
+    maybeExpandZoomedTask(filter);
+    state.zoomFilter = filter;
+    markTasksViewNeedsRender();
     switchView("tasks", { focusCalendar: false, updateUrl, historyMode });
+    if (updateUrl) {updateUrlWithZoom(filter, { replace: zoomHistoryMode === "replace" });}
+    renderBreadcrumb(); if (record) {pushNavigation(filter);}
+    return;
   }
   setZoomFilter(filter, { record, updateUrl, historyMode: zoomHistoryMode });
 }

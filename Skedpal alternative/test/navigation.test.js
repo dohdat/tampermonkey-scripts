@@ -560,6 +560,24 @@ describe("navigation", () => {
     );
   });
 
+  it("applies favorite zoom before entering tasks from calendar", () => {
+    const refs = setupNavDom("calendar");
+    state.tasksViewNeedsRender = false;
+    state.tasksViewRenderSignature = buildTaskViewRenderSignature([], []);
+
+    navigation.navigateToZoomFilter({ type: "section", sectionId: "section-1" });
+
+    assert.strictEqual(refs.tasksView.classList.contains("hidden"), false);
+    assert.strictEqual(refs.calendarView.classList.contains("hidden"), true);
+    assert.deepStrictEqual(state.zoomFilter, { type: "section", sectionId: "section-1" });
+    assert.strictEqual(state.tasksViewNeedsRender, false);
+    assert.strictEqual(
+      windowStub.location.href,
+      "https://example.test/?view=tasks&zoom=section%3Asection-1"
+    );
+    assert.deepStrictEqual(state.navStack, [{ type: "section", sectionId: "section-1" }]);
+  });
+
   it("falls back to tasks and skips rerendering when the task view signature is unchanged", () => {
     const refs = setupNavDom("report");
     domRefs.views = [refs.reportView, refs.calendarView, refs.tasksView];

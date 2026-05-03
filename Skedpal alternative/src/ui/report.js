@@ -3,8 +3,6 @@ import {
   INDEX_NOT_FOUND,
   MINUTES_PER_HOUR,
   MS_PER_MINUTE,
-  ONE_HUNDRED,
-  PERCENT_LABEL_CAP,
   REPORT_SECTION_REMINDERS,
   REPORT_SECTION_OPTIONS,
   REPORT_SECTION_REPEATS,
@@ -239,6 +237,28 @@ export function getCachedTimeMapReportData(
   return getCachedTimeMapUsageData(tasks, timeMaps, horizonStart, horizonEnd);
 }
 
+export function prewarmReportView(
+  tasks = state.tasksCache,
+  timeMaps = state.tasksTimeMapsCache,
+  settings = state.settingsCache
+) {
+  const { horizonStart, horizonEnd } = buildReportHorizonRange(settings);
+  getCachedTimeMapReportData(tasks, timeMaps, settings);
+  ensureExternalEvents({ start: horizonStart, end: horizonEnd }, "report")
+    .then(handleReportPrewarmExternalResult)
+    .catch((error) => {
+      console.warn("Failed to prewarm report external events.", error);
+    });
+  return true;
+}
+
+export function handleReportPrewarmExternalResult(didFetch) {
+  if (!didFetch) {return false;}
+  getCachedTimeMapReportData(state.tasksCache, state.tasksTimeMapsCache, state.settingsCache);
+  renderReportIfVisible(state.tasksCache);
+  return true;
+}
+
 export function getMissedTaskRows(
   tasks = [],
   settings = state.settingsCache,
@@ -348,13 +368,6 @@ export function getRepeatScheduleRows(tasks = []) {
     .sort(compareRepeatScheduleRows);
 }
 
-function formatMinutesSummary(scheduledMinutes, capacityMinutes) {
-  if (!capacityMinutes) {
-    return `Used: ${scheduledMinutes} min`;
-  }
-  return `Used: ${scheduledMinutes} of ${capacityMinutes} min`;
-}
-
 function formatHoursPerDay(hours) {
   if (!Number.isFinite(hours)) {return "0h";}
   const rounded = Math.round(hours * TEN) / TEN;
@@ -386,8 +399,6 @@ function buildTimeMapUsageRow(row) {
   if (row.color) {
     item.style.borderColor = row.color;
   }
-  const fillPercent = Math.min(ONE_HUNDRED, Math.max(0, row.percent || 0));
-  const fillColor = row.color || "var(--color-green-500)";
   const name = document.createElement("div");
   name.className = "relative flex items-center gap-2 text-sm font-semibold text-slate-100";
   name.setAttribute("data-test-skedpal", "report-timemap-name");
@@ -395,34 +406,18 @@ function buildTimeMapUsageRow(row) {
   if (row.color) {
     name.style.color = row.color;
   }
-  const meterWrap = document.createElement("div");
-  meterWrap.className = "relative mt-2 h-2 w-full overflow-hidden rounded-full";
-  meterWrap.setAttribute("data-test-skedpal", "report-timemap-meter");
-  const meterFill = document.createElement("div");
-  meterFill.className = "h-full rounded-full";
-  meterFill.setAttribute("data-test-skedpal", "report-timemap-meter-fill");
-  meterFill.style.width = `${fillPercent}%`;
-  const trackColor = row.color ? `${row.color}33` : "rgba(148, 163, 184, 0.3)";
-  meterWrap.style.backgroundColor = trackColor;
-  meterFill.style.backgroundColor = fillColor;
-  const meta = document.createElement("div");
-  meta.className = "relative mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400";
-  meta.setAttribute("data-test-skedpal", "report-timemap-meta");
-  const percentLabel = row.capacityMinutes
-    ? `${Math.min(PERCENT_LABEL_CAP, Math.max(0, row.percent))}%`
-    : "No availability";
-  meta.innerHTML = `
-    <span data-test-skedpal="report-timemap-percent">Used: ${percentLabel}</span>
-    <span data-test-skedpal="report-timemap-minutes">${formatMinutesSummary(
-      row.scheduledMinutes,
-      row.capacityMinutes
-    )}</span>
-    ${row.isOverSubscribed ? '<span class="text-orange-400" data-test-skedpal="report-timemap-over">Over-subscribed</span>' : ""}
-  `;
   item.appendChild(name);
-  meterWrap.appendChild(meterFill);
-  item.appendChild(meterWrap);
-  item.appendChild(meta);
+  if (row.isOverSubscribed) {
+    const meta = document.createElement("div");
+    meta.className = "relative mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400";
+    meta.setAttribute("data-test-skedpal", "report-timemap-meta");
+    const over = document.createElement("span");
+    over.className = "text-orange-400";
+    over.setAttribute("data-test-skedpal", "report-timemap-over");
+    over.textContent = "Over-subscribed";
+    meta.appendChild(over);
+    item.appendChild(meta);
+  }
   item.appendChild(buildTimeMapAssignedTasksBlock(row));
   return item;
 }

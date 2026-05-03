@@ -134,6 +134,7 @@ const {
 } = await import("../src/ui/report-reminder-helpers.js");
 const {
   getCachedTimeMapReportData,
+  handleReportPrewarmExternalResult,
   renderReport,
   renderReportIfVisible,
   setActiveReportSection
@@ -1083,7 +1084,10 @@ describe("report render", () => {
         assignedTasks[0].attributes["aria-label"],
         "Beta task - Priority: P2 - high priority - Open task in Tasks view"
       );
-      assert.ok((meta.innerHTML || "").includes("report-timemap-over"));
+      assert.strictEqual(findByTestAttr(domRefs.reportList, "report-timemap-meter"), null);
+      assert.strictEqual(findByTestAttr(domRefs.reportList, "report-timemap-percent"), null);
+      assert.strictEqual(findByTestAttr(domRefs.reportList, "report-timemap-minutes"), null);
+      assert.ok(findByTestAttr(domRefs.reportList, "report-timemap-over"));
     } finally {
       global.Date = OriginalDate;
     }
@@ -1105,6 +1109,27 @@ describe("report render", () => {
     const second = getCachedTimeMapReportData(tasks, timeMaps, state.settingsCache);
     assert.strictEqual(second, first);
     assert.strictEqual(state.reportTimeMapUsageCache?.data, first);
+  });
+
+  it("refreshes cached timemap report data after report prewarm fetches external events", () => {
+    const tasks = [
+      {
+        id: "prewarm-task",
+        title: "Prewarm task",
+        scheduleStatus: "scheduled",
+        timeMapIds: ["tm-prewarm"],
+        scheduledInstances: []
+      }
+    ];
+    const timeMaps = [{ id: "tm-prewarm", name: "Prewarm", rules: [] }];
+    state.tasksCache = tasks;
+    state.tasksTimeMapsCache = timeMaps;
+    assert.strictEqual(handleReportPrewarmExternalResult(false), false);
+    assert.strictEqual(state.reportTimeMapUsageCache, null);
+
+    assert.strictEqual(handleReportPrewarmExternalResult(true), true);
+    assert.strictEqual(state.reportTimeMapUsageCache?.tasks, tasks);
+    assert.strictEqual(state.reportTimeMapUsageCache?.timeMaps, timeMaps);
   });
 
   it("invalidates cached timemap report data when external events change", () => {

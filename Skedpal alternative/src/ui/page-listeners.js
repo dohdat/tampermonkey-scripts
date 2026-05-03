@@ -7,6 +7,8 @@ import { handleRepeatOccurrenceComplete, closeRepeatCompleteModal, openTaskEditB
 import { handleRepeatCompleteConfirm, handleRepeatCompleteListClick } from "./tasks/repeat-complete-list-click.js";
 import { handleTaskListInputKeydown, handleTaskListInputPaste } from "./tasks/task-list-inputs.js";
 import { clearFavoritePrewarmTimer, getFavoriteZoomFilter, setupFavoritePrewarm } from "./favorite-prewarm.js";
+import { setupReportPrewarm } from "./report-prewarm.js";
+import { prewarmReportView } from "./report.js";
 import { initTaskReminderModal, cleanupTaskReminderModal } from "./tasks/task-reminders.js";
 import { registerTaskFormHandlers } from "./page-task-listeners.js";
 import { renderTaskSubsectionOptions, openSectionForm, closeSectionForm, handleAddSection, closeSubsectionModal, handleSubsectionFormSubmit, syncSubsectionDateClearButtons } from "./sections.js";
@@ -126,6 +128,9 @@ function handleNavButtonClick(event) {
     return;
   }
   if (view) {
+    if (view === "report") {
+      prewarmReportView();
+    }
     prepareViewStateForNavigation(view);
     switchView(view);
   }
@@ -400,6 +405,7 @@ function registerNavigationHandlers() {
     btn.addEventListener("click", handleNavButtonClick);
     cleanupFns.push(() => btn.removeEventListener("click", handleNavButtonClick));
   });
+  cleanupFns.push(setupReportPrewarm(navButtons));
   if (settingsToggleBtn) {
     settingsToggleBtn.addEventListener("click", handleSettingsToggleClick);
     cleanupFns.push(() =>

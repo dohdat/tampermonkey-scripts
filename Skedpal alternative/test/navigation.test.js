@@ -578,6 +578,29 @@ describe("navigation", () => {
     assert.deepStrictEqual(state.navStack, [{ type: "section", sectionId: "section-1" }]);
   });
 
+  it("keeps the current favorite DOM until the next frame when switching favorites", () => {
+    setupNavDom("tasks");
+    const originalRaf = global.requestAnimationFrame;
+    let queuedFrame = null;
+    global.requestAnimationFrame = (callback) => {
+      queuedFrame = callback;
+      return 1;
+    };
+    state.zoomFilter = { type: "section", sectionId: "section-1" };
+    taskListElement.innerHTML = "section one";
+
+    try {
+      navigation.navigateToZoomFilter({ type: "section", sectionId: "section-2" });
+      assert.deepStrictEqual(state.zoomFilter, { type: "section", sectionId: "section-2" });
+      assert.strictEqual(taskListElement.innerHTML, "section one");
+      assert.strictEqual(typeof queuedFrame, "function");
+      queuedFrame();
+      assert.notStrictEqual(taskListElement.innerHTML, "section one");
+    } finally {
+      global.requestAnimationFrame = originalRaf;
+    }
+  });
+
   it("falls back to tasks and skips rerendering when the task view signature is unchanged", () => {
     const refs = setupNavDom("report");
     domRefs.views = [refs.reportView, refs.calendarView, refs.tasksView];

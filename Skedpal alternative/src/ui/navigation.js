@@ -383,7 +383,7 @@ export function getZoomLabel() {
 }
 
 export function setZoomFilter(filter, options = {}) {
-  const { record = true, updateUrl = true, historyMode = "push" } = options;
+  const { record = true, updateUrl = true, historyMode = "push", deferRender = false } = options;
   if (getActiveViewId(getViews()) !== "tasks") {
     switchView("tasks", { focusCalendar: false, updateUrl, historyMode });
   }
@@ -392,9 +392,9 @@ export function setZoomFilter(filter, options = {}) {
   if (updateUrl) {
     updateUrlWithZoom(filter, { replace: historyMode === "replace" });
   }
-  renderTasks(state.tasksCache, state.tasksTimeMapsCache);
-  renderBreadcrumb();
-  if (record) {pushNavigation(filter);}
+  const renderZoom = () => {renderTasks(state.tasksCache, state.tasksTimeMapsCache); renderBreadcrumb(); if (record) {pushNavigation(filter);}};
+  if (deferRender && typeof requestAnimationFrame === "function") {requestAnimationFrame(renderZoom); return;}
+  renderZoom();
 }
 
 export function navigateToZoomFilter(filter, options = {}) {
@@ -410,7 +410,7 @@ export function navigateToZoomFilter(filter, options = {}) {
     renderBreadcrumb(); if (record) {pushNavigation(filter);}
     return;
   }
-  setZoomFilter(filter, { record, updateUrl, historyMode: zoomHistoryMode });
+  setZoomFilter(filter, { record, updateUrl, historyMode: zoomHistoryMode, deferRender: Boolean(state.zoomFilter) });
 }
 
 function maybeExpandZoomedTask(filter) {

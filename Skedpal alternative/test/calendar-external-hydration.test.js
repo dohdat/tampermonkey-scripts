@@ -79,6 +79,16 @@ describe("calendar external hydration", () => {
       shouldApplyHydratedFrame({
         hydrated: true,
         isCurrentRequest: true,
+        calendarVisible: false,
+        lastFrameSignature: "frame-1",
+        nextFrameSignature: "frame-2"
+      }),
+      false
+    );
+    assert.strictEqual(
+      shouldApplyHydratedFrame({
+        hydrated: true,
+        isCurrentRequest: true,
         lastFrameSignature: "frame-1",
         nextFrameSignature: "frame-1"
       }),
@@ -106,6 +116,17 @@ describe("calendar external hydration", () => {
         updated: true,
         calendarViewInitialized: false,
         isCurrentRequest: true,
+        lastFrameSignature: "frame-1",
+        nextFrameSignature: "frame-2"
+      }),
+      false
+    );
+    assert.strictEqual(
+      shouldApplyExternalFetchResult({
+        updated: true,
+        calendarViewInitialized: true,
+        isCurrentRequest: true,
+        calendarVisible: false,
         lastFrameSignature: "frame-1",
         nextFrameSignature: "frame-2"
       }),

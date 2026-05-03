@@ -103,6 +103,21 @@ function measureTaskHeights(tasks, context, listWidth, rowGap) {
   wrap.remove();
 }
 
+export function prewarmTaskVirtualizerHeights(taskGroups = [], options = {}) {
+  const listWidth = Number(options.listWidth) || 0;
+  if (!Array.isArray(taskGroups) || listWidth <= 0) {return 0;}
+  const rowGap = Number(options.rowGap) || 0;
+  let measuredCount = 0;
+  taskGroups.forEach((group) => {
+    const tasks = Array.isArray(group?.tasks) ? group.tasks.filter(Boolean) : [];
+    const missing = tasks.filter((task) => task?.id && !taskHeightCache.has(task.id));
+    if (!missing.length) {return;}
+    measureTaskHeights(missing, group.context || {}, listWidth, rowGap);
+    measuredCount += missing.length;
+  });
+  return measuredCount;
+}
+
 function getRowGapPx(listEl) {
   if (!listEl) {return 0;}
   const styles = window.getComputedStyle(listEl);

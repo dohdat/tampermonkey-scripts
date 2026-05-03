@@ -319,6 +319,38 @@ describe("task virtualization helpers", () => {
     assert.strictEqual(virtualization.shouldVirtualizeTaskList(13), true);
   });
 
+  it("prewarms task height measurements for later virtualizer setup", () => {
+    const tasks = [createTask("task-1", 1), createTask("task-2", 2)];
+    tasks.forEach((task) => heightByTaskId.set(task.id, 40));
+    const context = createContext(tasks, state);
+
+    const measured = virtualization.prewarmTaskVirtualizerHeights(
+      [{ tasks, context }],
+      { listWidth: 320, rowGap: 8 }
+    );
+
+    assert.strictEqual(measured, 2);
+    assert.strictEqual(documentStub.body.children.length, 0);
+    assert.strictEqual(
+      virtualization.prewarmTaskVirtualizerHeights([{ tasks, context }], { listWidth: 320 }),
+      0
+    );
+  });
+
+  it("skips virtualizer prewarm when no measurable width is available", () => {
+    const tasks = [createTask("task-1", 1)];
+    heightByTaskId.set("task-1", 40);
+
+    assert.strictEqual(
+      virtualization.prewarmTaskVirtualizerHeights(
+        [{ tasks, context: createContext(tasks, state) }],
+        { listWidth: 0 }
+      ),
+      0
+    );
+    assert.strictEqual(documentStub.body.children.length, 0);
+  });
+
   it("registers and clears virtualizers safely", () => {
     virtualization.registerTaskVirtualizer({
       listEl: { isConnected: true },

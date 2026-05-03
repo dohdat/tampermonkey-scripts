@@ -519,6 +519,7 @@ export async function renderCalendar(tasks = state.tasksCache) {
   const hydratedFrameSignature = buildCalendarFrameDataSignature(tasks, viewMode, range);
   if (shouldApplyHydratedFrame({
     hydrated,
+    calendarVisible: isCalendarVisible(),
     isCurrentRequest: isCalendarRenderRequestCurrent({
       renderVersion,
       currentRenderVersion: calendarRenderVersion,
@@ -546,6 +547,7 @@ export async function renderCalendar(tasks = state.tasksCache) {
         if (shouldApplyExternalFetchResult({
           updated,
           calendarViewInitialized,
+          calendarVisible: isCalendarVisible(),
           isCurrentRequest: isCalendarRenderRequestCurrent({
             renderVersion,
             currentRenderVersion: calendarRenderVersion,

@@ -63,7 +63,7 @@ function shouldRenderSubsectionDropZone(subTasks, showAddTaskRow, allowEmptyDrop
   return shouldRenderSubsectionTaskZone(subTasks, showAddTaskRow) || Boolean(allowEmptyDropZone);
 }
 
-function shouldUseSubsectionVirtualization({
+export function shouldUseSubsectionVirtualization({
   enableVirtualization,
   isCollapsed,
   taskCount,
@@ -83,18 +83,27 @@ function hasSubtaskHierarchy(tasks) {
   return (Array.isArray(tasks) ? tasks : []).some((task) => Boolean(task?.subtaskParentId));
 }
 
+export function shouldVirtualizeSubsectionTaskList({
+  enableVirtualization,
+  isCollapsed,
+  tasks
+} = {}) {
+  const subTasks = Array.isArray(tasks) ? tasks : [];
+  return shouldUseSubsectionVirtualization({
+    enableVirtualization,
+    isCollapsed,
+    taskCount: subTasks.length,
+    hasTaskHierarchy: hasSubtaskHierarchy(subTasks),
+    shouldShowFutureStartSeparator: getFutureTaskSeparatorIndex(subTasks) > 0
+  });
+}
+
 function renderSubsectionTaskList(subZoneList, subTasks, context, options) {
   const { enableVirtualization, isCollapsed, renderToken, shouldCancel } = options;
   const shouldShowFutureStartSeparator = getFutureTaskSeparatorIndex(subTasks) > 0;
   const futureStartZoneId = buildFutureTaskZoneId(context.sectionId, context.subsectionId);
   const futureStartCollapsed = state.collapsedFutureTaskZones.has(futureStartZoneId);
-  if (shouldUseSubsectionVirtualization({
-    enableVirtualization,
-    isCollapsed,
-    taskCount: subTasks.length,
-    hasTaskHierarchy: hasSubtaskHierarchy(subTasks),
-    shouldShowFutureStartSeparator
-  })) {
+  if (shouldVirtualizeSubsectionTaskList({ enableVirtualization, isCollapsed, tasks: subTasks })) {
     registerTaskVirtualizer({ listEl: subZoneList, tasks: subTasks, context });
     return shouldShowFutureStartSeparator;
   }

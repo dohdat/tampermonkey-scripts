@@ -30,12 +30,14 @@ export function shouldApplyHydratedFrame(options = {}) {
   const {
     hydrated,
     isCurrentRequest,
+    calendarVisible = true,
     lastFrameSignature,
     nextFrameSignature
   } = options;
   return Boolean(
     hydrated &&
     isCurrentRequest &&
+    calendarVisible &&
     nextFrameSignature !== lastFrameSignature
   );
 }
@@ -49,6 +51,7 @@ export function shouldApplyExternalFetchResult(options = {}) {
     updated,
     calendarViewInitialized,
     isCurrentRequest,
+    calendarVisible = true,
     lastFrameSignature,
     nextFrameSignature
   } = options;
@@ -56,6 +59,7 @@ export function shouldApplyExternalFetchResult(options = {}) {
     updated &&
     calendarViewInitialized &&
     isCurrentRequest &&
+    calendarVisible &&
     nextFrameSignature !== lastFrameSignature
   );
 }

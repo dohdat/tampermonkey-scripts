@@ -14,6 +14,7 @@ import { syncRenderedTasksViewSignature } from "./task-view-signature.js";
 import { buildSubsectionChildrenIndex } from "./task-render-indexes.js";
 import { buildTaskViewRenderSignature } from "./task-view-signature.js";
 import { buildTaskRenderModel } from "./task-render-model.js";
+import { prewarmTaskRenderMeasurements } from "./task-render-prewarm.js";
 import {
   buildCollapsedSubsectionTaskCount,
   countSubsectionTasks,
@@ -492,6 +493,7 @@ export function prewarmTaskZoomFilter(filter, tasks = state.tasksCache, timeMaps
       signature: buildTaskViewRenderSignature(tasks, timeMaps, { zoomFilter: filter }),
       model: buildTaskRenderModel(tasks, timeMaps)
     };
+    prewarmTaskRenderMeasurements(prewarmedTaskRender.model, getTaskList());
     return true;
   } finally {
     state.zoomFilter = previousZoomFilter;

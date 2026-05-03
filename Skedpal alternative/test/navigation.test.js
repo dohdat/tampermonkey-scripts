@@ -426,6 +426,68 @@ describe("navigation", () => {
     assert.strictEqual(windowStub.location.href, "https://example.test/?view=tasks");
   });
 
+  it("resets calendar scroll before changing task shell layout", () => {
+    const refs = setupNavDom("calendar");
+    const originalScrollTo = windowStub.scrollTo;
+    let scrollSnapshot = null;
+    windowStub.scrollTo = (args) => {
+      scrollCalls.push(args);
+      scrollSnapshot = {
+        activeView: refs.appShell.dataset.activeView || "",
+        calendarHidden: refs.calendarView.classList.contains("hidden"),
+        split: refs.tasksCalendarSplitWrap.dataset.split
+      };
+    };
+
+    try {
+      navigation.switchView("tasks", { updateUrl: false });
+
+      assert.deepStrictEqual(scrollSnapshot, {
+        activeView: "",
+        calendarHidden: false,
+        split: "false"
+      });
+    } finally {
+      windowStub.scrollTo = originalScrollTo;
+    }
+  });
+
+  it("guards page overflow while switching from calendar to tasks", () => {
+    const originalWindowRaf = windowStub.requestAnimationFrame;
+    const originalGlobalRaf = global.requestAnimationFrame;
+    const frames = [];
+    windowStub.requestAnimationFrame = (callback) => {
+      frames.push(callback);
+      return frames.length;
+    };
+    global.requestAnimationFrame = windowStub.requestAnimationFrame;
+    setupNavDom("calendar");
+
+    try {
+      navigation.switchView("tasks", { updateUrl: false });
+
+      assert.ok(documentStub.body.dataset.skedpalViewSwitching);
+      assert.strictEqual(
+        documentStub.documentElement.dataset.skedpalViewSwitching,
+        documentStub.body.dataset.skedpalViewSwitching
+      );
+      frames.shift()();
+      assert.ok(documentStub.body.dataset.skedpalViewSwitching);
+      frames.shift()();
+      assert.ok(documentStub.documentElement.dataset.skedpalViewSwitching);
+      frames.shift()();
+      assert.ok(documentStub.body.dataset.skedpalViewSwitching);
+      frames.shift()();
+      assert.strictEqual(documentStub.body.dataset.skedpalViewSwitching, undefined);
+      assert.strictEqual(documentStub.documentElement.dataset.skedpalViewSwitching, undefined);
+    } finally {
+      windowStub.requestAnimationFrame = originalWindowRaf;
+      global.requestAnimationFrame = originalGlobalRaf;
+      delete documentStub.body.dataset.skedpalViewSwitching;
+      delete documentStub.documentElement.dataset.skedpalViewSwitching;
+    }
+  });
+
   it("switches to the standalone calendar view and docks calendar controls", () => {
     const refs = setupNavDom("tasks");
 

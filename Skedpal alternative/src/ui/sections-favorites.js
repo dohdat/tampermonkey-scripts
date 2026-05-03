@@ -34,15 +34,32 @@ function findNodeByTestAttr(root, value) {
   return null;
 }
 
-function collectFavoriteButtons(root, buttons = []) {
-  if (!root) {return buttons;}
-  if (root.dataset?.favButton === "true") {
-    buttons.push(root);
-  }
+let activeFavoriteButton = null;
+let activeFavoriteKey = "";
+
+function findFavoriteButtonByKey(root, key) {
+  if (!root || !key) {return null;}
+  if (root.dataset?.favButton === "true" && root.dataset?.favKey === key) {return root;}
   for (const child of root.children || []) {
-    collectFavoriteButtons(child, buttons);
+    const match = findFavoriteButtonByKey(child, key);
+    if (match) {return match;}
   }
-  return buttons;
+  return null;
+}
+
+function nodeContains(root, target) {
+  if (!root || !target) {return false;}
+  if (root === target) {return true;}
+  for (const child of root.children || []) {
+    if (nodeContains(child, target)) {return true;}
+  }
+  return false;
+}
+
+function setFavoriteButtonActive(button, active) {
+  if (!button) {return;}
+  button.classList?.toggle?.("is-active", active);
+  button.setAttribute?.("aria-current", active ? "page" : "false");
 }
 
 function getActiveFavoriteKey(filter) {
@@ -60,12 +77,17 @@ function getActiveFavoriteKey(filter) {
 }
 
 export function syncFavoriteShortcutActiveState(filter = state.zoomFilter) {
+  const sidebarFavorites = getSidebarFavorites();
   const activeKey = getActiveFavoriteKey(filter);
-  collectFavoriteButtons(getSidebarFavorites()).forEach((button) => {
-    const active = Boolean(activeKey && button.dataset?.favKey === activeKey);
-    button.classList?.toggle?.("is-active", active);
-    button.setAttribute?.("aria-current", active ? "page" : "false");
-  });
+  const currentButton = nodeContains(sidebarFavorites, activeFavoriteButton)
+    ? activeFavoriteButton
+    : null;
+  if (currentButton && activeFavoriteKey === activeKey) {return;}
+  setFavoriteButtonActive(currentButton, false);
+  const nextButton = findFavoriteButtonByKey(sidebarFavorites, activeKey);
+  setFavoriteButtonActive(nextButton, true);
+  activeFavoriteButton = nextButton;
+  activeFavoriteKey = activeKey;
 }
 
 function clearFavoriteAnimation(list) {

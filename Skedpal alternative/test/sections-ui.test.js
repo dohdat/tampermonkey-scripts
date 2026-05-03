@@ -2396,6 +2396,33 @@ describe("sections ui", () => {
     assert.ok(button.innerHTML.includes(">2<"));
   });
 
+  it("moves the active favorite highlight between old and new buttons", () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 },
+      { id: "s2", name: "Personal", favorite: true, favoriteOrder: 2 }
+    ];
+    state.settingsCache.subsections = { s1: [], s2: [] };
+    state.tasksCache = [
+      createScheduledTask({ id: "t1", section: "s1" }),
+      createScheduledTask({ id: "t2", section: "s2" })
+    ];
+
+    favoritesModule.renderFavoriteShortcuts();
+    const sidebar = elementMap.get("sidebar-favorites");
+    const firstButton = findByTestAttr(findByDataset(sidebar, "favKey", "section:s1"), "sidebar-fav-button");
+    const secondButton = findByTestAttr(findByDataset(sidebar, "favKey", "section:s2"), "sidebar-fav-button");
+
+    favoritesModule.syncFavoriteShortcutActiveState({ type: "section", sectionId: "s1" });
+    assert.strictEqual(firstButton.classList.contains("is-active"), true);
+    assert.strictEqual(firstButton.attributes["aria-current"], "page");
+
+    favoritesModule.syncFavoriteShortcutActiveState({ type: "section", sectionId: "s2" });
+    assert.strictEqual(firstButton.classList.contains("is-active"), false);
+    assert.strictEqual(firstButton.attributes["aria-current"], "false");
+    assert.strictEqual(secondButton.classList.contains("is-active"), true);
+    assert.strictEqual(secondButton.attributes["aria-current"], "page");
+  });
+
   it("treats missing task caches as no favorites scheduled today", () => {
     state.settingsCache.sections = [
       { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }

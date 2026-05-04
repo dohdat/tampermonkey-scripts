@@ -635,15 +635,28 @@ describe("calendar task import", () => {
     assert.strictEqual(tasksToSave[0].externalTitle, "External updated");
   });
 
-  it("preserves user-added links when refreshing imported calendar tasks", () => {
+  it("preserves user-edited fields when refreshing imported calendar tasks", () => {
     const start = new Date("2026-01-16T09:00:00Z");
     const end = new Date("2026-01-16T10:00:00Z");
     const taskId = buildGoogleCalendarTaskId("cal-7", "evt-linked");
+    const availabilityRules = [{ days: [1, 2], startTime: "09:00", endTime: "11:00" }];
+    const timeMapOverrides = {
+      "tm-default": { rules: [{ day: 1, startTime: "10:00", endTime: "12:00" }] }
+    };
+    const repeat = { type: "weekly", interval: 1, days: [1] };
     const existingTask = {
       id: taskId,
       title: "Linked task",
       externalTitle: "Linked task",
       link: "https://example.com/task-details",
+      notes: "<p>Keep these notes</p>",
+      deadline: "2026-01-20T08:00:00.000Z",
+      startFrom: "2026-01-19T08:00:00.000Z",
+      availabilityRules,
+      timeMapOverrides,
+      repeat,
+      repeatAnchor: "2026-01-19T08:00:00.000Z",
+      streakEnabled: true,
       timeMapIds: ["tm-default"],
       scheduleStatus: "unscheduled"
     };
@@ -665,6 +678,15 @@ describe("calendar task import", () => {
     });
     assert.strictEqual(tasksToSave.length, 1);
     assert.strictEqual(tasksToSave[0].link, "https://example.com/task-details");
+    assert.strictEqual(tasksToSave[0].notes, "<p>Keep these notes</p>");
+    assert.strictEqual(tasksToSave[0].deadline, "2026-01-20T08:00:00.000Z");
+    assert.strictEqual(tasksToSave[0].startFrom, "2026-01-19T08:00:00.000Z");
+    assert.deepStrictEqual(tasksToSave[0].availabilityRules, availabilityRules);
+    assert.deepStrictEqual(tasksToSave[0].timeMapOverrides, timeMapOverrides);
+    assert.deepStrictEqual(tasksToSave[0].repeat, repeat);
+    assert.strictEqual(tasksToSave[0].repeatAnchor, "2026-01-19T08:00:00.000Z");
+    assert.strictEqual(tasksToSave[0].streakEnabled, true);
+    assert.deepStrictEqual(tasksToSave[0].timeMapIds, ["tm-default"]);
     assert.strictEqual(tasksToSave[0].externalTitle, "Linked task updated");
   });
 });

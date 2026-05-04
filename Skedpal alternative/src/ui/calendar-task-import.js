@@ -250,6 +250,10 @@ function resolveImportedTaskLink(existingTask) {
   return typeof existingTask?.link === "string" ? existingTask.link : "";
 }
 
+function resolveImportedTaskDate(existingTask, field) {
+  return existingTask?.[field] ?? null;
+}
+
 export function buildCalendarTaskPayload({
   event,
   settings,
@@ -287,8 +291,8 @@ export function buildCalendarTaskPayload({
     durationMin,
     minBlockMin,
     priority,
-    deadline: null,
-    startFrom: null,
+    deadline: resolveImportedTaskDate(existingTask, "deadline"),
+    startFrom: resolveImportedTaskDate(existingTask, "startFrom"),
     link: resolveImportedTaskLink(existingTask),
     timeMapIds,
     section: effectiveSection,

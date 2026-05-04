@@ -634,4 +634,37 @@ describe("calendar task import", () => {
     assert.strictEqual(tasksToSave[0].title, "My override");
     assert.strictEqual(tasksToSave[0].externalTitle, "External updated");
   });
+
+  it("preserves user-added links when refreshing imported calendar tasks", () => {
+    const start = new Date("2026-01-16T09:00:00Z");
+    const end = new Date("2026-01-16T10:00:00Z");
+    const taskId = buildGoogleCalendarTaskId("cal-7", "evt-linked");
+    const existingTask = {
+      id: taskId,
+      title: "Linked task",
+      externalTitle: "Linked task",
+      link: "https://example.com/task-details",
+      timeMapIds: ["tm-default"],
+      scheduleStatus: "unscheduled"
+    };
+    const { tasksToSave } = buildCalendarTaskUpdates({
+      events: [
+        {
+          id: "evt-linked",
+          calendarId: "cal-7",
+          title: "Linked task updated",
+          link: "",
+          start,
+          end
+        }
+      ],
+      settings: {
+        googleCalendarTaskSettings: { "cal-7": { treatAsTasks: true } }
+      },
+      tasks: [existingTask]
+    });
+    assert.strictEqual(tasksToSave.length, 1);
+    assert.strictEqual(tasksToSave[0].link, "https://example.com/task-details");
+    assert.strictEqual(tasksToSave[0].externalTitle, "Linked task updated");
+  });
 });

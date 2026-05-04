@@ -246,6 +246,10 @@ function resolveMinBlockFromDefaults(existingTask, defaults) {
   return existingTask?.minBlockMin ?? defaults.minBlockMin ?? null;
 }
 
+function resolveImportedTaskLink(existingTask) {
+  return typeof existingTask?.link === "string" ? existingTask.link : "";
+}
+
 export function buildCalendarTaskPayload({
   event,
   settings,
@@ -285,7 +289,7 @@ export function buildCalendarTaskPayload({
     priority,
     deadline: null,
     startFrom: null,
-    link: "",
+    link: resolveImportedTaskLink(existingTask),
     timeMapIds,
     section: effectiveSection,
     subsection: effectiveSubsection,

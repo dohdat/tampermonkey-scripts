@@ -182,6 +182,7 @@ export const GOOGLE_CALENDAR_SKEDPAL_TASK_ID_KEY = "skedpalTaskId";
 export const GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY = "skedpalInstanceId";
 export const GOOGLE_CALENDAR_SKEDPAL_OCCURRENCE_ID_KEY = "skedpalOccurrenceId";
 export const GOOGLE_CALENDAR_SYNC_JOB_CACHE_KEY = "google-calendar-sync-job";
+export const GOOGLE_CALENDAR_SYNC_START_ALARM_NAME = "skedpal-calendar-sync-start";
 export const GOOGLE_CALENDAR_SYNC_MIN_DAYS = ONE;
 export const RESCHEDULE_SYNC_MIN_DELAY_MS = 300;
 export const RESCHEDULE_SYNC_MAX_DELAY_MS = 500;

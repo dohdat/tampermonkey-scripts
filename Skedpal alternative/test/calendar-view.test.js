@@ -202,6 +202,7 @@ const {
   syncCalendarViewRuntime
 } = calendar;
 const { ensureExternalEvents } = await import("../src/ui/calendar-external.js");
+const { updateCalendarPastEventStates } = await import("../src/ui/calendar-event-state.js");
 const { buildCalendarRenderSignature } = await import("../src/ui/calendar-frame.js");
 const {
   animateCalendarGridTransition,
@@ -496,6 +497,35 @@ describe("calendar view", () => {
     );
     assert.ok(indicator);
     assert.strictEqual(indicator.parentElement?.className, "calendar-day-col");
+  });
+
+  it("updates stale past event classes without rerendering the calendar", () => {
+    const pastBlock = new FakeElement("div");
+    pastBlock.setAttribute("data-test-skedpal", "calendar-event");
+    pastBlock.dataset.eventEnd = "2026-01-06T08:00:00.000Z";
+    const futureBlock = new FakeElement("div");
+    futureBlock.setAttribute("data-test-skedpal", "calendar-event");
+    futureBlock.dataset.eventEnd = "2026-01-06T10:00:00.000Z";
+    futureBlock.classList.add("calendar-event--past");
+    domRefs.calendarGrid.appendChild(pastBlock);
+    domRefs.calendarGrid.appendChild(futureBlock);
+
+    updateCalendarPastEventStates(new Date("2026-01-06T09:00:00.000Z"));
+
+    assert.strictEqual(pastBlock.classList.contains("calendar-event--past"), true);
+    assert.strictEqual(futureBlock.classList.contains("calendar-event--past"), false);
+  });
+
+  it("skips past event updates when inputs are not usable", () => {
+    const block = new FakeElement("div");
+    block.setAttribute("data-test-skedpal", "calendar-event");
+    block.dataset.eventEnd = "2026-01-06T08:00:00.000Z";
+    domRefs.calendarGrid.appendChild(block);
+
+    updateCalendarPastEventStates("not a date");
+    updateCalendarPastEventStates(new Date("2026-01-06T09:00:00.000Z"), null);
+
+    assert.strictEqual(block.classList.contains("calendar-event--past"), false);
   });
 
   it("renders with a scheduled event and split view", async () => {

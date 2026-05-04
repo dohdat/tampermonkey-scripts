@@ -6,6 +6,7 @@ import {
   buildCalendarSyncPlan,
   getCalendarSyncTargets,
   initCalendarSyncAlarms,
+  queueCalendarSyncJobStart,
   resumeCalendarSyncJob,
   startCalendarSyncJob
 } from "../src/background/calendar-sync.js";
@@ -13,17 +14,24 @@ import { GOOGLE_CALENDAR_SYNC_LOOKBACK_DAYS } from "../src/core/constants.js";
 import {
   getCalendarCacheEntry,
   saveCalendarCacheEntry,
-  deleteCalendarCacheEntry
+  deleteCalendarCacheEntry,
+  restoreBackup
 } from "../src/data/db.js";
-import { GOOGLE_CALENDAR_SYNC_JOB_CACHE_KEY } from "../src/constants.js";
+import {
+  GOOGLE_CALENDAR_SYNC_JOB_CACHE_KEY,
+  GOOGLE_CALENDAR_SYNC_START_ALARM_NAME
+} from "../src/constants.js";
 
 describe("calendar sync planning", () => {
   const originalFetch = globalThis.fetch;
   const originalChrome = globalThis.chrome;
+  const originalSetTimeout = globalThis.setTimeout;
+  const originalClearTimeout = globalThis.clearTimeout;
   const originalConsoleWarn = console.warn;
   const originalConsoleError = console.error;
 
   beforeEach(async () => {
+    await restoreBackup({ tasks: [], timeMaps: [], settings: {} });
     await deleteCalendarCacheEntry(GOOGLE_CALENDAR_SYNC_JOB_CACHE_KEY);
     console.warn = () => {};
     console.error = () => {};
@@ -32,6 +40,8 @@ describe("calendar sync planning", () => {
   afterEach(() => {
     globalThis.fetch = originalFetch;
     globalThis.chrome = originalChrome;
+    globalThis.setTimeout = originalSetTimeout;
+    globalThis.clearTimeout = originalClearTimeout;
     console.warn = originalConsoleWarn;
     console.error = originalConsoleError;
   });
@@ -583,6 +593,139 @@ describe("calendar sync planning", () => {
     assert.ok(alarmCreated);
   });
 
+  it("loads existing sync target events in parallel", async () => {
+    let activeFetches = 0;
+    let maxActiveFetches = 0;
+    globalThis.chrome = {
+      identity: {
+        lastError: null,
+        getAuthToken: (_opts, cb) => cb("token")
+      },
+      alarms: {
+        create: () => {},
+        clear: () => {},
+        onAlarm: { addListener: () => {} }
+      }
+    };
+    globalThis.fetch = async (url) => {
+      activeFetches += 1;
+      maxActiveFetches = Math.max(maxActiveFetches, activeFetches);
+      await new Promise((resolve) => setTimeout(resolve, String(url).includes("cal-a") ? 20 : 5));
+      activeFetches -= 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ items: [] })
+      };
+    };
+    const settings = {
+      schedulingHorizonDays: 3,
+      googleCalendarTaskSettings: {
+        "cal-a": { syncScheduledEvents: true, syncDays: 2 },
+        "cal-b": { syncScheduledEvents: true, syncDays: 2 }
+      }
+    };
+    await startCalendarSyncJob({ tasks: [], settings, now: new Date("2026-01-07T00:00:00Z") });
+    assert.strictEqual(maxActiveFetches, 2);
+  });
+
+  it("queues calendar sync start without fetching calendar events immediately", () => {
+    let alarmCreated = null;
+    let fetched = false;
+    globalThis.chrome = {
+      alarms: {
+        create: (name, info) => {
+          alarmCreated = { name, info };
+        },
+        clear: () => {},
+        onAlarm: { addListener: () => {} }
+      }
+    };
+    globalThis.fetch = async () => {
+      fetched = true;
+      return { ok: true, status: 200, json: async () => ({ items: [] }) };
+    };
+    const queued = queueCalendarSyncJobStart(25);
+    assert.strictEqual(queued, true);
+    assert.strictEqual(alarmCreated?.name, GOOGLE_CALENDAR_SYNC_START_ALARM_NAME);
+    assert.strictEqual(fetched, false);
+  });
+
+  it("reschedules the timeout fallback when alarms are unavailable", () => {
+    let nextTimerId = 0;
+    let clearedTimerId = null;
+    let lastTimer = null;
+    globalThis.chrome = undefined;
+    globalThis.setTimeout = (handler, delay) => {
+      nextTimerId += 1;
+      lastTimer = { handler, delay, id: nextTimerId };
+      return nextTimerId;
+    };
+    globalThis.clearTimeout = (timerId) => {
+      clearedTimerId = timerId;
+    };
+    assert.strictEqual(queueCalendarSyncJobStart(7), true);
+    assert.strictEqual(lastTimer?.delay, 7);
+    assert.strictEqual(queueCalendarSyncJobStart(9), true);
+    assert.strictEqual(clearedTimerId, 1);
+    assert.strictEqual(lastTimer?.delay, 9);
+  });
+
+  it("starts a queued calendar sync job from the latest stored schedule", async () => {
+    let alarmHandler = null;
+    globalThis.chrome = {
+      identity: {
+        lastError: null,
+        getAuthToken: (_opts, cb) => cb("token")
+      },
+      alarms: {
+        create: () => {},
+        clear: () => {},
+        onAlarm: {
+          addListener: (handler) => {
+            alarmHandler = handler;
+          }
+        }
+      }
+    };
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ items: [] })
+    });
+    const start = new Date(Date.now() + 60 * 60 * 1000);
+    const end = new Date(start.getTime() + 30 * 60 * 1000);
+    await restoreBackup({
+      tasks: [
+        {
+          id: "task-queued-sync",
+          title: "Queued sync",
+          completed: false,
+          scheduleStatus: "scheduled",
+          scheduledInstances: [
+            { start: start.toISOString(), end: end.toISOString() }
+          ]
+        }
+      ],
+      timeMaps: [],
+      settings: {
+        schedulingHorizonDays: 3,
+        googleCalendarTaskSettings: {
+          "cal-queued": { syncScheduledEvents: true, syncDays: 2 }
+        }
+      }
+    });
+    initCalendarSyncAlarms();
+    assert.ok(alarmHandler);
+    await alarmHandler({ name: GOOGLE_CALENDAR_SYNC_START_ALARM_NAME });
+    let cached = await getCalendarCacheEntry(GOOGLE_CALENDAR_SYNC_JOB_CACHE_KEY);
+    for (let attempt = 0; attempt < 20 && !cached?.value?.items?.length; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      cached = await getCalendarCacheEntry(GOOGLE_CALENDAR_SYNC_JOB_CACHE_KEY);
+    }
+    assert.ok(cached?.value?.items?.length);
+  });
+
   it("includes a lookback window when fetching existing events", async () => {
     let capturedUrl = "";
     globalThis.chrome = {
@@ -624,6 +767,10 @@ describe("calendar sync planning", () => {
     expectedEnd.setHours(23, 59, 59, 999);
     assert.strictEqual(timeMin.getTime(), expectedStart.getTime());
     assert.strictEqual(timeMax.getTime(), expectedEnd.getTime());
+    assert.strictEqual(
+      url.searchParams.get("fields"),
+      "items(id,summary,description,start,end,colorId,status,extendedProperties),nextPageToken"
+    );
   });
 
   it("does not start when no sync targets exist", async () => {

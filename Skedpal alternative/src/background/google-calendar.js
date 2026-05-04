@@ -191,6 +191,8 @@ function appendExtendedPropertyFilters(params, filters) {
 
 const DEFAULT_EVENTS_FIELDS =
   "items(id,summary,description,htmlLink,start,end,updated,colorId,status,attendees(email,displayName,responseStatus,self,organizer),extendedProperties,transparency),nextPageToken,nextSyncToken";
+const BUSY_EVENTS_FIELDS =
+  "items(start,end,status,transparency),nextPageToken";
 
 function buildEventsParams(timeMin, timeMax, options, pageToken) {
   const params = new URLSearchParams({
@@ -299,7 +301,7 @@ export async function fetchCalendarEvents({
       ? syncTokensByCalendar
       : null;
   const isIncremental = Boolean(requestedTokens);
-  for (const calendarId of ids) {
+  const pageResults = await Promise.all(ids.map(async (calendarId) => {
     const syncToken = requestedTokens?.[calendarId] || "";
     const pageResult = await fetchCalendarEventsForId({
       calendarId,
@@ -310,6 +312,9 @@ export async function fetchCalendarEvents({
       includeCancelled,
       fields
     });
+    return { calendarId, pageResult };
+  }));
+  pageResults.forEach(({ calendarId, pageResult }) => {
     if (pageResult.nextSyncToken) {
       nextTokens[calendarId] = pageResult.nextSyncToken;
     }
@@ -320,7 +325,7 @@ export async function fetchCalendarEvents({
       }
       events.push(event);
     });
-  }
+  });
   if (!includeSyncTokens) {
     return events;
   }
@@ -356,7 +361,8 @@ export async function fetchTimedBusy({
   const events = await fetchCalendarEvents({
     timeMin,
     timeMax,
-    calendarIds
+    calendarIds,
+    fields: BUSY_EVENTS_FIELDS
   });
   return normalizeBusyBlocksFromEvents(events);
 }

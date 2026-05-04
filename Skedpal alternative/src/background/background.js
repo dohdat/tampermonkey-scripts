@@ -26,7 +26,7 @@ import {
 import {
   initCalendarSyncAlarms,
   resumeCalendarSyncJob,
-  startCalendarSyncJob
+  queueCalendarSyncJobStart
 } from "./calendar-sync.js";
 import {
   createGoogleCalendarEventReminderAlarmHandler,
@@ -43,6 +43,10 @@ import {
   syncAutoRescheduleAlarmFromSettings
 } from "./background-lifecycle.js";
 import { createSerializedAsyncRunner } from "./serialized-runner.js";
+import {
+  buildSchedulePersistenceSignatureMap,
+  getScheduleChangedTasks
+} from "./schedule-persistence.js";
 import {
   getPrunableTaskIds,
   pruneSettingsCollapsedTasks,
@@ -216,6 +220,7 @@ function ensureRepeatAnchors(tasks, now) {
 }
 
 async function persistSchedule(tasks, placements, unscheduled, ignored, deferred, now, horizonDays) {
+  const previousSignatures = buildSchedulePersistenceSignatureMap(tasks);
   const parentIds = new Set(
     tasks
       .filter((task) => task.subtaskParentId && !task.completed)
@@ -272,7 +277,9 @@ async function persistSchedule(tasks, placements, unscheduled, ignored, deferred
     task.missedLastRun = metrics.missedOccurrences;
     task.lastScheduledRun = timestamp;
   }
-  await saveTasks(tasks);
+  const changedTasks = getScheduleChangedTasks(tasks, previousSignatures);
+  await saveTasks(changedTasks);
+  return changedTasks;
 }
 
 async function runCompletedTaskPrune(tasks, settings, now) {
@@ -396,7 +403,7 @@ async function runReschedule() {
     pinnedOccurrenceIds: pinnedInfo.occurrenceIds
   });
 
-  await persistSchedule(
+  const updatedTasks = await persistSchedule(
     tasks,
     scheduled,
     unscheduled,
@@ -405,7 +412,7 @@ async function runReschedule() {
     now,
     horizonDays
   );
-  await startCalendarSyncJob({ tasks, timeMaps, settings, now });
+  queueCalendarSyncJobStart();
 
   const scheduledTaskCount = new Set(scheduled.map((p) => p.taskId)).size;
   const fallbackStats = buildFallbackSchedulingStats(scheduled);
@@ -414,6 +421,8 @@ async function runReschedule() {
     scheduled: scheduledTaskCount,
     unscheduled: unscheduled.length,
     ignored: ignored.length,
+    deleted,
+    updatedTasks,
     placements: scheduled.length,
     ...fallbackStats
   };

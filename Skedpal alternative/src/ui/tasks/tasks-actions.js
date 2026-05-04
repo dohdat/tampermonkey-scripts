@@ -86,6 +86,8 @@ import {
 } from "./task-form-ui.js";
 import { closeRepeatCompleteModal } from "./repeat-complete.js";
 import { setRescheduleButtonsLoading } from "./reschedule-ui.js";
+import { requestReschedule } from "./reschedule-request.js";
+import { applyRescheduleTaskUpdates, refreshTasksAfterReschedule } from "./reschedule-refresh.js";
 import { cancelQueuedTasksUpdatedRefresh, queueTasksUpdatedRefresh } from "./tasks-updated-refresh.js";
 import { handleRepeatOccurrenceCompleteAction, handleRepeatOccurrenceRemoveAction } from "./repeat-occurrence-actions.js";
 import { renderTimeMapsAndTasks } from "./task-view-refresh.js";
@@ -543,13 +545,6 @@ export async function updateScheduleSummary(tasks = state.tasksCache, options = 
   return counts;
 }
 
-function requestReschedule() {
-  return new Promise((resolve, reject) => chrome.runtime.sendMessage({ type: "reschedule" }, (resp) => {
-    if (chrome.runtime.lastError) { reject(new Error(chrome.runtime.lastError.message)); }
-    else { resolve(resp); }
-  }));
-}
-
 export async function handleReschedule(options = {}) {
   const deps = resolveRescheduleDependencies(options, {
     rescheduleButtons,
@@ -560,12 +555,15 @@ export async function handleReschedule(options = {}) {
     maybeShowRescheduleFallbackNotificationFn: maybeShowRescheduleFallbackNotification,
     maybeNotifyNeedsSchedulingTasksFn: maybeNotifyNeedsSchedulingTasks,
     loadTasksFn: loadTasks,
+    applyRescheduleTaskUpdatesFn: applyRescheduleTaskUpdates,
+    renderTimeMapsAndTasksFn: renderTimeMapsAndTasks,
     updateScheduleSummaryFn: updateScheduleSummary,
     pendingSettingsSave: state.pendingSettingsSave,
     warnFn: console.warn
   });
   deps.setRescheduleButtonsLoadingFn(deps.rescheduleButtons, true);
   let didReschedule = false;
+  let response = null;
   if (deps.scheduleStatus) {
     deps.scheduleStatus.textContent = "Scheduling...";
   }
@@ -575,7 +573,7 @@ export async function handleReschedule(options = {}) {
         deps.warnFn("Failed to save settings before scheduling.", error);
       });
     }
-    const response = await deps.requestRescheduleFn();
+    response = await deps.requestRescheduleFn();
     if (!response?.ok) {
       throw new Error(response?.error || "Scheduling failed");
     }
@@ -590,7 +588,7 @@ export async function handleReschedule(options = {}) {
     }
   } finally {
     deps.setRescheduleButtonsLoadingFn(deps.rescheduleButtons, false);
-    const tasks = await deps.loadTasksFn();
+    const tasks = await refreshTasksAfterReschedule({ deps, didReschedule, response });
     const counts = await deps.updateScheduleSummaryFn(tasks);
     if (didReschedule) {
       deps.maybeNotifyNeedsSchedulingTasksFn(counts?.unscheduledTasks || []);

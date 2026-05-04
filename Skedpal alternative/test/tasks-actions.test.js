@@ -1692,6 +1692,51 @@ describe("tasks actions", () => {
     assert.deepStrictEqual(summaryCalls, [["task-a"]]);
   });
 
+  it("merges reschedule updates without reloading all tasks", async () => {
+    const renderCalls = [];
+    const summaryCalls = [];
+    state.tasksCache = [
+      { id: "task-a", title: "A", scheduleStatus: "unscheduled" },
+      { id: "task-b", title: "B", scheduleStatus: "scheduled" }
+    ];
+    state.tasksTimeMapsCache = [{ id: "tm-1" }];
+
+    await handleReschedule({
+      rescheduleButtons,
+      scheduleStatus,
+      requestRescheduleFn: async () => ({
+        ok: true,
+        scheduled: 1,
+        unscheduled: 0,
+        ignored: 0,
+        deleted: 0,
+        updatedTasks: [
+          {
+            id: "task-a",
+            title: "A",
+            scheduleStatus: "scheduled",
+            scheduledStart: "2026-01-07T09:00:00.000Z"
+          }
+        ]
+      }),
+      loadTasksFn: async () => {
+        throw new Error("full task reload should not run");
+      },
+      renderTimeMapsAndTasksFn: (timeMaps) => {
+        renderCalls.push(timeMaps);
+      },
+      updateScheduleSummaryFn: async (tasks) => {
+        summaryCalls.push(tasks.map((task) => `${task.id}:${task.scheduleStatus}`));
+        return { unscheduledTasks: [] };
+      }
+    });
+
+    assert.strictEqual(state.tasksCache[0].scheduleStatus, "scheduled");
+    assert.strictEqual(state.tasksCache[1].scheduleStatus, "scheduled");
+    assert.deepStrictEqual(renderCalls, [[{ id: "tm-1" }]]);
+    assert.deepStrictEqual(summaryCalls, [["task-a:scheduled", "task-b:scheduled"]]);
+  });
+
   it("reports reschedule errors and still triggers refresh work", async () => {
     const loadingCalls = [];
     const warnings = [];

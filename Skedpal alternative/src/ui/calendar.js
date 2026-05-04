@@ -82,6 +82,7 @@ import {
   buildExternalEventMeta,
   sendExternalDeleteRequest
 } from "./calendar-external-events.js";
+import { updateCalendarPastEventStates } from "./calendar-event-state.js";
 import { undoExternalDelete } from "./calendar-external-delete-undo.js";
 import { saveTask, saveTasks } from "../data/db.js";
 import { getTaskAndDescendants } from "./utils.js";
@@ -327,12 +328,13 @@ function runCalendarInteractionDecision(decision, event) {
 function updateNowIndicator() {
   const { calendarGrid } = domRefs;
   if (!calendarGrid || typeof calendarGrid.querySelectorAll !== "function") {return;}
+  const now = new Date();
+  updateCalendarPastEventStates(now, calendarGrid);
   const viewMode = state.calendarViewMode || "week";
   const range = getCalendarRange(state.calendarAnchorDate, viewMode);
   calendarGrid
     .querySelectorAll('[data-test-skedpal="calendar-now-indicator"]')
     .forEach((node) => node.remove());
-  const now = new Date();
   if (now < range.start || now >= range.end) {return;}
   const todayKey = getDayKey(now);
   const todayCol =

@@ -287,6 +287,39 @@ describe("google calendar helpers", () => {
     assert.strictEqual(result.isIncremental, true);
   });
 
+  it("fetches multiple calendars in parallel", async () => {
+    installChrome();
+    let activeFetches = 0;
+    let maxActiveFetches = 0;
+    globalThis.fetch = async (url) => {
+      activeFetches += 1;
+      maxActiveFetches = Math.max(maxActiveFetches, activeFetches);
+      await new Promise((resolve) => setTimeout(resolve, String(url).includes("calendar-a") ? 20 : 5));
+      activeFetches -= 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          items: [
+            {
+              id: String(url).includes("calendar-a") ? "evt-a" : "evt-b",
+              summary: String(url).includes("calendar-a") ? "A" : "B",
+              start: { dateTime: "2026-01-07T09:00:00Z" },
+              end: { dateTime: "2026-01-07T10:00:00Z" }
+            }
+          ]
+        })
+      };
+    };
+    const events = await fetchCalendarEvents({
+      timeMin: "2026-01-07T00:00:00Z",
+      timeMax: "2026-01-08T00:00:00Z",
+      calendarIds: ["calendar-a", "calendar-b"]
+    });
+    assert.strictEqual(maxActiveFetches, 2);
+    assert.deepStrictEqual(events.map((event) => event.calendarId), ["calendar-a", "calendar-b"]);
+  });
+
   it("resyncs a calendar when the sync token is gone", async () => {
     installChrome();
     let callCount = 0;
@@ -863,6 +896,10 @@ describe("google calendar helpers", () => {
       calendarIds: ["calendar-1"]
     });
     assert.ok(capturedUrl.includes("/events?"));
+    assert.strictEqual(
+      new URL(capturedUrl).searchParams.get("fields"),
+      "items(start,end,status,transparency),nextPageToken"
+    );
     assert.strictEqual(busy.length, 1);
   });
 

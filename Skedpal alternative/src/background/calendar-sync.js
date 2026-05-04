@@ -2,6 +2,9 @@ import {
   getCalendarCacheEntry,
   saveCalendarCacheEntry,
   deleteCalendarCacheEntry,
+  getAllTasks,
+  getAllTimeMaps,
+  getSettings,
   DEFAULT_SCHEDULING_HORIZON_DAYS
 } from "../data/db.js";
 import {
@@ -17,6 +20,7 @@ import {
   GOOGLE_CALENDAR_SKEDPAL_TASK_ID_KEY,
   GOOGLE_CALENDAR_SYNC_JOB_CACHE_KEY,
   GOOGLE_CALENDAR_SYNC_MIN_DAYS,
+  GOOGLE_CALENDAR_SYNC_START_ALARM_NAME,
   RESCHEDULE_SYNC_MAX_DELAY_MS,
   RESCHEDULE_SYNC_MIN_DELAY_MS,
   SIXTEEN,
@@ -40,8 +44,12 @@ import {
 import { buildTaskEventDescription } from "./calendar-sync-notes.js";
 
 const SYNC_ALARM_NAME = "skedpal-calendar-sync-step";
+const SYNC_EXISTING_EVENTS_FIELDS =
+  "items(id,summary,description,start,end,colorId,status,extendedProperties),nextPageToken";
 let syncStepInFlight = false;
+let syncStartInFlight = false;
 let fallbackTimeoutId = null;
+let fallbackStartTimeoutId = null;
 
 function buildSyncRange(now, syncDays) {
   const start = new Date(now.getTime());
@@ -414,6 +422,20 @@ function scheduleNextSyncStep(delayMs) {
   fallbackTimeoutId = setTimeout(runCalendarSyncStep, delay);
 }
 
+function scheduleSyncStart(delayMs) {
+  const delay = Number.isFinite(delayMs) ? delayMs : RESCHEDULE_SYNC_MIN_DELAY_MS;
+  if (fallbackStartTimeoutId) {
+    clearTimeout(fallbackStartTimeoutId);
+    fallbackStartTimeoutId = null;
+  }
+  if (globalThis.chrome?.alarms?.create) {
+    chrome.alarms.create(GOOGLE_CALENDAR_SYNC_START_ALARM_NAME, { when: Date.now() + delay });
+    return true;
+  }
+  fallbackStartTimeoutId = setTimeout(runCalendarSyncStart, delay);
+  return true;
+}
+
 function clearScheduledSyncStep() {
   if (globalThis.chrome?.alarms?.clear) {
     chrome.alarms.clear(SYNC_ALARM_NAME);
@@ -497,7 +519,28 @@ async function runCalendarSyncStep() {
   }
 }
 
+async function runCalendarSyncStart() {
+  if (syncStartInFlight) {return;}
+  syncStartInFlight = true;
+  try {
+    const [tasks, timeMaps, settings] = await Promise.all([
+      getAllTasks(),
+      getAllTimeMaps(),
+      getSettings()
+    ]);
+    await startCalendarSyncJob({ tasks, timeMaps, settings });
+  } catch (error) {
+    console.warn("Failed to start scheduled calendar sync.", error);
+  } finally {
+    syncStartInFlight = false;
+  }
+}
+
 function handleCalendarSyncAlarm(alarm) {
+  if (alarm?.name === GOOGLE_CALENDAR_SYNC_START_ALARM_NAME) {
+    void runCalendarSyncStart();
+    return;
+  }
   if (alarm?.name !== SYNC_ALARM_NAME) {return;}
   void runCalendarSyncStep();
 }
@@ -505,6 +548,10 @@ function handleCalendarSyncAlarm(alarm) {
 export function initCalendarSyncAlarms() {
   if (!globalThis.chrome?.alarms?.onAlarm) {return;}
   chrome.alarms.onAlarm.addListener(handleCalendarSyncAlarm);
+}
+
+export function queueCalendarSyncJobStart(delayMs = RESCHEDULE_SYNC_MIN_DELAY_MS) {
+  return scheduleSyncStart(delayMs);
 }
 
 export async function startCalendarSyncJob({
@@ -519,22 +566,23 @@ export async function startCalendarSyncJob({
     clearScheduledSyncStep();
     return { started: false, items: 0 };
   }
-  const existingEventsByCalendar = new Map();
-  for (const target of targets) {
+  const existingEventEntries = await Promise.all(targets.map(async (target) => {
     const range = buildSyncRange(now, target.syncDays);
     try {
       const events = await fetchCalendarEvents({
         timeMin: range.start.toISOString(),
         timeMax: range.end.toISOString(),
         calendarIds: [target.calendarId],
-        privateExtendedProperty: buildSkedpalFilter()
+        privateExtendedProperty: buildSkedpalFilter(),
+        fields: SYNC_EXISTING_EVENTS_FIELDS
       });
-      existingEventsByCalendar.set(target.calendarId, events);
+      return [target.calendarId, events];
     } catch (error) {
       console.warn("Failed to load scheduled calendar events.", error);
-      existingEventsByCalendar.set(target.calendarId, []);
+      return [target.calendarId, []];
     }
-  }
+  }));
+  const existingEventsByCalendar = new Map(existingEventEntries);
   const items = buildCalendarSyncPlan({
     tasks,
     timeMaps,

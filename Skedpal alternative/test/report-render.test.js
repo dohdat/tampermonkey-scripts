@@ -170,8 +170,10 @@ describe("report render", () => {
     state.reportExpandedReminderSchedules = new Set();
     state.reportTimeMapTaskSearch = "";
     state.reportTimeMapUsageCache = null;
+    state.reportTimeMapRenderCache = null;
     state.calendarExternalEvents = [];
     state.calendarExternalRangeKey = "";
+    state.calendarExternalPendingKey = "";
     state.calendarExternalLastSyncedAt = "";
     state.calendarExternalCacheBustedAt = "";
   });
@@ -182,8 +184,10 @@ describe("report render", () => {
     state.reportExpandedReminderSchedules = new Set();
     state.reportTimeMapTaskSearch = "";
     state.reportTimeMapUsageCache = null;
+    state.reportTimeMapRenderCache = null;
     state.calendarExternalEvents = [];
     state.calendarExternalRangeKey = "";
+    state.calendarExternalPendingKey = "";
     state.calendarExternalLastSyncedAt = "";
     state.calendarExternalCacheBustedAt = "";
   });
@@ -1093,6 +1097,41 @@ describe("report render", () => {
     }
   });
 
+  it("waits for report external events before rendering initial timemap rows", () => {
+    const tasks = [
+      {
+        id: "cache-task",
+        title: "Cached task",
+        scheduleStatus: "scheduled",
+        timeMapIds: ["tm-cache"],
+        scheduledInstances: []
+      }
+    ];
+    state.tasksTimeMapsCache = [{ id: "tm-cache", name: "Cache", rules: [] }];
+    state.calendarExternalRangeKey = "google-calendar-events:calendar-ui:range";
+    renderReport(tasks);
+    assert.ok(findByTestAttr(domRefs.reportList, "report-timemap-loading"));
+    assert.strictEqual(findByTestAttr(domRefs.reportList, "report-timemap-row"), null);
+  });
+
+  it("reuses the rendered timemap report when cached data is unchanged", () => {
+    const tasks = [
+      {
+        id: "cache-task",
+        title: "Cached task",
+        scheduleStatus: "scheduled",
+        timeMapIds: ["tm-cache"],
+        scheduledInstances: []
+      }
+    ];
+    state.tasksTimeMapsCache = [{ id: "tm-cache", name: "Cache", rules: [] }];
+    renderReport(tasks);
+    const firstCard = findByTestAttr(domRefs.reportList, "report-timemap-card");
+    renderReport(tasks);
+    const secondCard = findByTestAttr(domRefs.reportList, "report-timemap-card");
+    assert.strictEqual(secondCard, firstCard);
+  });
+
   it("reuses cached timemap report data when the inputs are unchanged", () => {
     const tasks = [
       {
@@ -1144,6 +1183,7 @@ describe("report render", () => {
     ];
     const timeMaps = [{ id: "tm-cache", name: "Cache", rules: [] }];
     state.tasksTimeMapsCache = timeMaps;
+    state.calendarExternalRangeKey = "google-calendar-events:report:range";
     state.calendarExternalEvents = [];
     const first = getCachedTimeMapReportData(tasks, timeMaps, state.settingsCache);
     state.calendarExternalEvents = [
@@ -1177,6 +1217,140 @@ describe("report render", () => {
     const first = getCachedTimeMapUsageData(tasks, timeMaps, horizonStart, horizonEnd);
     const second = getCachedTimeMapUsageData(tasks, timeMaps, horizonStart, horizonEnd);
     assert.strictEqual(second, first);
+  });
+
+  it("reuses cached timemap usage data when same external events get a new array", () => {
+    const tasks = [
+      {
+        id: "cache-task",
+        title: "Cached task",
+        scheduleStatus: "scheduled",
+        timeMapIds: ["tm-cache"],
+        scheduledInstances: []
+      }
+    ];
+    const timeMaps = [{ id: "tm-cache", name: "Cache", rules: [] }];
+    const horizonStart = new Date("2026-01-05T00:00:00.000Z");
+    const horizonEnd = new Date("2026-01-06T23:59:59.999Z");
+    state.calendarExternalRangeKey = "report-range";
+    state.calendarExternalLastSyncedAt = "2026-01-05T08:00:00.000Z";
+    state.calendarExternalCacheBustedAt = "2026-01-04T08:00:00.000Z";
+    state.calendarExternalEvents = [
+      {
+        id: "ext-1",
+        calendarId: "cal-1",
+        start: "2026-01-05T09:00:00.000Z",
+        end: "2026-01-05T10:00:00.000Z"
+      }
+    ];
+    const first = getCachedTimeMapUsageData(tasks, timeMaps, horizonStart, horizonEnd);
+    state.calendarExternalEvents = [
+      {
+        id: "ext-1",
+        calendarId: "cal-1",
+        start: "2026-01-05T09:00:00.000Z",
+        end: "2026-01-05T10:00:00.000Z"
+      }
+    ];
+    const second = getCachedTimeMapUsageData(tasks, timeMaps, horizonStart, horizonEnd);
+    assert.strictEqual(second, first);
+  });
+
+  it("reuses report timemap data while calendar external state is active", () => {
+    const tasks = [
+      {
+        id: "cache-task",
+        title: "Cached task",
+        scheduleStatus: "scheduled",
+        timeMapIds: ["tm-cache"],
+        scheduledInstances: []
+      }
+    ];
+    const timeMaps = [{ id: "tm-cache", name: "Cache", rules: [] }];
+    const horizonStart = new Date("2026-01-05T00:00:00.000Z");
+    const horizonEnd = new Date("2026-01-06T23:59:59.999Z");
+    state.calendarExternalRangeKey = "google-calendar-events:report:range";
+    state.calendarExternalCacheBustedAt = "2026-01-04T08:00:00.000Z";
+    state.calendarExternalEvents = [
+      {
+        id: "report-event",
+        calendarId: "cal-1",
+        start: "2026-01-05T09:00:00.000Z",
+        end: "2026-01-05T10:00:00.000Z"
+      }
+    ];
+    const first = getCachedTimeMapUsageData(tasks, timeMaps, horizonStart, horizonEnd);
+    state.calendarExternalRangeKey = "google-calendar-events:calendar-ui:range";
+    state.calendarExternalEvents = [
+      {
+        id: "calendar-event",
+        calendarId: "cal-1",
+        start: "2026-01-05T12:00:00.000Z",
+        end: "2026-01-05T13:00:00.000Z"
+      }
+    ];
+    const second = getCachedTimeMapUsageData(tasks, timeMaps, horizonStart, horizonEnd);
+    assert.strictEqual(second, first);
+  });
+
+  it("reuses report timemap data while report external events are pending", () => {
+    const tasks = [
+      {
+        id: "cache-task",
+        title: "Cached task",
+        scheduleStatus: "scheduled",
+        timeMapIds: ["tm-cache"],
+        scheduledInstances: []
+      }
+    ];
+    const timeMaps = [{ id: "tm-cache", name: "Cache", rules: [] }];
+    const horizonStart = new Date("2026-01-05T00:00:00.000Z");
+    const horizonEnd = new Date("2026-01-06T23:59:59.999Z");
+    const reportKey = "google-calendar-events:report:range";
+    state.calendarExternalRangeKey = reportKey;
+    state.calendarExternalCacheBustedAt = "2026-01-04T08:00:00.000Z";
+    state.calendarExternalEvents = [
+      {
+        id: "report-event",
+        calendarId: "cal-1",
+        start: "2026-01-05T09:00:00.000Z",
+        end: "2026-01-05T10:00:00.000Z"
+      }
+    ];
+    const first = getCachedTimeMapUsageData(tasks, timeMaps, horizonStart, horizonEnd);
+    state.calendarExternalPendingKey = reportKey;
+    state.calendarExternalEvents = [
+      {
+        id: "calendar-event",
+        calendarId: "cal-1",
+        start: "2026-01-05T12:00:00.000Z",
+        end: "2026-01-05T13:00:00.000Z"
+      }
+    ];
+    const second = getCachedTimeMapUsageData(tasks, timeMaps, horizonStart, horizonEnd);
+    assert.strictEqual(second, first);
+  });
+
+  it("refreshes report timemap data after external cache bust changes", () => {
+    const tasks = [
+      {
+        id: "cache-task",
+        title: "Cached task",
+        scheduleStatus: "scheduled",
+        timeMapIds: ["tm-cache"],
+        scheduledInstances: []
+      }
+    ];
+    const timeMaps = [{ id: "tm-cache", name: "Cache", rules: [] }];
+    const horizonStart = new Date("2026-01-05T00:00:00.000Z");
+    const horizonEnd = new Date("2026-01-06T23:59:59.999Z");
+    state.calendarExternalRangeKey = "google-calendar-events:report:range";
+    state.calendarExternalCacheBustedAt = "2026-01-04T08:00:00.000Z";
+    const first = getCachedTimeMapUsageData(tasks, timeMaps, horizonStart, horizonEnd);
+    state.calendarExternalRangeKey = "google-calendar-events:calendar-ui:range";
+    state.calendarExternalCacheBustedAt = "2026-01-05T08:00:00.000Z";
+    const second = getCachedTimeMapUsageData(tasks, timeMaps, horizonStart, horizonEnd);
+    assert.notStrictEqual(second, first);
   });
 
   it("filters cached timemap usage rows safely when assigned tasks are missing", () => {

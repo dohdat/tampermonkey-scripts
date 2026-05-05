@@ -67,12 +67,37 @@ function matchesHorizon(cached, horizonStart, horizonEnd) {
   );
 }
 
+function normalizeExternalEventTime(value) {
+  if (!value) {return "";}
+  const time = new Date(value).getTime();
+  return Number.isFinite(time) ? String(time) : String(value);
+}
+
+function getExternalEventsSignature(events = []) {
+  return (events || []).map((event) => [
+    event?.calendarId || "",
+    event?.id || "",
+    normalizeExternalEventTime(event?.start),
+    normalizeExternalEventTime(event?.end)
+  ].join("|")).sort().join("\n");
+}
+
+function isReportExternalRangeKey(key = "") {
+  return String(key || "").includes(":report:");
+}
+
 function matchesExternalState(cached) {
+  const currentRangeKey = state.calendarExternalRangeKey || "";
+  const currentCacheBustedAt = state.calendarExternalCacheBustedAt || "";
+  if (!isReportExternalRangeKey(currentRangeKey)) {
+    return cached?.externalCacheBustedAt === currentCacheBustedAt;
+  }
+  if (state.calendarExternalPendingKey === currentRangeKey) {
+    return cached?.externalCacheBustedAt === currentCacheBustedAt;
+  }
   return (
-    cached?.externalEvents === state.calendarExternalEvents &&
-    cached?.externalRangeKey === (state.calendarExternalRangeKey || "") &&
-    cached?.externalLastSyncedAt === (state.calendarExternalLastSyncedAt || "") &&
-    cached?.externalCacheBustedAt === (state.calendarExternalCacheBustedAt || "")
+    cached?.externalCacheBustedAt === currentCacheBustedAt &&
+    cached?.externalEventsSignature === getExternalEventsSignature(state.calendarExternalEvents)
   );
 }
 
@@ -110,7 +135,7 @@ export function getCachedTimeMapUsageData(
     timeMaps,
     horizonStartIso,
     horizonEndIso,
-    externalEvents: state.calendarExternalEvents,
+    externalEventsSignature: getExternalEventsSignature(state.calendarExternalEvents),
     externalRangeKey: state.calendarExternalRangeKey || "",
     externalLastSyncedAt: state.calendarExternalLastSyncedAt || "",
     externalCacheBustedAt: state.calendarExternalCacheBustedAt || "",

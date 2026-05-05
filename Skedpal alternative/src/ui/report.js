@@ -16,17 +16,18 @@ import {
   domRefs
 } from "./constants.js";
 import { DEFAULT_SCHEDULING_HORIZON_DAYS } from "../data/db.js";
-import {
-  getDueOccurrenceCount,
-  getExpectedOccurrenceCount
-} from "../background/schedule-helpers.js";
+import { getDueOccurrenceCount, getExpectedOccurrenceCount } from "../background/schedule-helpers.js";
 import { state } from "./state/page-state.js";
 import { buildFirstOccurrenceUnscheduledMap } from "./tasks/tasks-render-helpers.js";
 import { ensureExternalEvents } from "./calendar-external.js";
+import { filterTimeMapUsageRowsByTaskSearch, getCachedTimeMapUsageData } from "./report-timemap-cache.js";
 import {
-  filterTimeMapUsageRowsByTaskSearch,
-  getCachedTimeMapUsageData
-} from "./report-timemap-cache.js";
+  buildTimeMapUsageLoadingCard,
+  cacheRenderedTimeMapReport,
+  canReuseRenderedTimeMapReport,
+  clearReportTimeMapRenderCache,
+  shouldWaitForInitialReportExternalEvents
+} from "./report-timemap-render-cache.js";
 import {
   addDays,
   buildTimeMapAssignedTasksBlock,
@@ -37,10 +38,7 @@ import {
   getUniqueAvailabilityMinutes,
   startOfDay
 } from "./report-timemap-helpers.js";
-import {
-  buildSequentialSingleNextChildMap,
-  isSequentialSingleBlocked
-} from "./report-sequential.js";
+import { buildSequentialSingleNextChildMap, isSequentialSingleBlocked } from "./report-sequential.js";
 import { buildRepeatScheduleCard } from "./report-repeat-card.js";
 import { buildReminderScheduleCard } from "./report-reminder-card.js";
 import { getReminderScheduleRows } from "./report-reminder-helpers.js";
@@ -237,13 +235,8 @@ export function getCachedTimeMapReportData(
   return getCachedTimeMapUsageData(tasks, timeMaps, horizonStart, horizonEnd);
 }
 
-export function prewarmReportView(
-  tasks = state.tasksCache,
-  timeMaps = state.tasksTimeMapsCache,
-  settings = state.settingsCache
-) {
+export function prewarmReportView(settings = state.settingsCache) {
   const { horizonStart, horizonEnd } = buildReportHorizonRange(settings);
-  getCachedTimeMapReportData(tasks, timeMaps, settings);
   ensureExternalEvents({ start: horizonStart, end: horizonEnd }, "report")
     .then(handleReportPrewarmExternalResult)
     .catch((error) => {
@@ -530,22 +523,33 @@ export function renderReport(tasks = state.tasksCache) {
   const { horizonStart, horizonEnd } = buildReportHorizonRange(state.settingsCache);
   ensureExternalEvents({ start: horizonStart, end: horizonEnd }, "report").then((didFetch) => {
     if (didFetch) {
-      renderReport(state.tasksCache);
+      renderReportIfVisible(state.tasksCache);
     }
   });
-  reportList.innerHTML = "";
   const repeatScheduleRows = getRepeatScheduleRows(tasks);
   const reminderScheduleRows = getReminderScheduleRows(tasks);
   const activeSectionId = getActiveReportSection();
   let sectionCard = null;
   if (activeSectionId === REPORT_SECTION_REPEATS) {
+    clearReportTimeMapRenderCache();
     sectionCard = buildRepeatScheduleCard(repeatScheduleRows, {
       expandedSchedules: state.reportExpandedRepeatSchedules
     });
   } else if (activeSectionId === REPORT_SECTION_REMINDERS) {
+    clearReportTimeMapRenderCache();
     sectionCard = buildReminderScheduleCard(reminderScheduleRows, {
       expandedSchedules: state.reportExpandedReminderSchedules
     });
+  } else if (
+    shouldWaitForInitialReportExternalEvents(
+      tasks,
+      state.tasksTimeMapsCache,
+      horizonStart,
+      horizonEnd
+    )
+  ) {
+    clearReportTimeMapRenderCache();
+    sectionCard = buildTimeMapUsageLoadingCard();
   } else {
     const reportTimeMapData = getCachedTimeMapReportData(
       tasks,
@@ -556,6 +560,13 @@ export function renderReport(tasks = state.tasksCache) {
       reportTimeMapData.usageRows,
       state.reportTimeMapTaskSearch || ""
     );
+    if (canReuseRenderedTimeMapReport(reportList, reportTimeMapData, usageRows)) {
+      if (reportBadge) {
+        reportBadge.textContent = "";
+        reportBadge.classList.toggle("hidden", true);
+      }
+      return;
+    }
     sectionCard = buildTimeMapUsageCard(usageRows, {
       uniqueAvailabilityMinutes: reportTimeMapData.uniqueAvailabilityMinutes,
       horizonStart: reportTimeMapData.horizonStart,
@@ -563,7 +574,9 @@ export function renderReport(tasks = state.tasksCache) {
       taskSearchQuery: state.reportTimeMapTaskSearch || "",
       taskSearchSuggestions: reportTimeMapData.taskSearchSuggestions
     });
+    cacheRenderedTimeMapReport(reportTimeMapData, usageRows);
   }
+  reportList.innerHTML = "";
   reportList.appendChild(buildReportSectionLayout(activeSectionId, sectionCard));
   restoreReportTimeMapSearchFocus(reportList, searchFocusState);
   if (reportBadge) {

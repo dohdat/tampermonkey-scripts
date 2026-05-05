@@ -216,6 +216,9 @@ describe("navigation", () => {
     const reportView = new FakeElement("section");
     reportView.id = "report";
     reportView.classList.add("hidden");
+    const settingsView = new FakeElement("section");
+    settingsView.id = "settings";
+    settingsView.classList.add("hidden");
 
     if (currentView === "calendar") {
       tasksView.classList.add("hidden");
@@ -223,11 +226,15 @@ describe("navigation", () => {
     } else if (currentView === "report") {
       tasksView.classList.add("hidden");
       reportView.classList.remove("hidden");
+    } else if (currentView === "settings") {
+      tasksView.classList.add("hidden");
+      settingsView.classList.remove("hidden");
     }
 
     const tasksButton = createButton("tasks");
     const calendarButton = createButton("calendar");
     const reportButton = createButton("report");
+    const settingsButton = createButton("settings");
 
     const appShell = new FakeElement("div");
     const tasksCalendarSplitWrap = new FakeElement("div");
@@ -251,8 +258,8 @@ describe("navigation", () => {
     floatingActions.appendChild(tasksCalendarToggleBtn);
     floatingActions.appendChild(floatingRescheduleBtn);
 
-    domRefs.views = [tasksView, calendarView, reportView];
-    domRefs.navButtons = [tasksButton, calendarButton, reportButton];
+    domRefs.views = [tasksView, calendarView, reportView, settingsView];
+    domRefs.navButtons = [tasksButton, calendarButton, reportButton, settingsButton];
     domRefs.appShell = appShell;
     domRefs.tasksCalendarSplitWrap = tasksCalendarSplitWrap;
     domRefs.tasksCalendarToggleBtn = tasksCalendarToggleBtn;
@@ -276,8 +283,10 @@ describe("navigation", () => {
       tasksView,
       calendarView,
       reportView,
+      settingsView,
       tasksButton,
       reportButton,
+      settingsButton,
       appShell,
       tasksCalendarSplitWrap,
       tasksCalendarToggleBtn,
@@ -919,6 +928,13 @@ describe("navigation", () => {
     navigation.initViewFromUrl(() => "report");
     assert.strictEqual(refs.reportView.classList.contains("hidden"), false);
     assert.strictEqual(refs.tasksView.classList.contains("hidden"), true);
+    assert.ok(refs.navBreadcrumb.childElementCount > 0);
+
+    windowStub.location.href = "https://example.test/?view=settings";
+    navigation.initViewFromUrl(() => "settings");
+    assert.strictEqual(refs.settingsView.classList.contains("hidden"), false);
+    assert.strictEqual(refs.reportView.classList.contains("hidden"), true);
+    assert.ok(refs.navBreadcrumb.childElementCount > 0);
   });
 
   it("clears URL-derived zoom state when no zoom is present or the URL targets another view", () => {

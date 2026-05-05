@@ -365,7 +365,7 @@ describe("app shell layout", () => {
       css.includes('.sidebar-search-trigger{gap:var(--space-0-6);padding:var(--space-0-55) var(--space-0-75);border-radius:var(--size-12px);background:rgba(var(--color-slate-900-rgb), .18);font-size:var(--font-size-sm)}')
     );
     assert.ok(
-      css.includes('.sidebar-search-trigger [data-test-skedpal="global-search-trigger-shortcut"]{min-height:var(--size-18px);padding:0 var(--space-0-35);font-size:var(--font-size-xxs);letter-spacing:normal}')
+      css.includes('.sidebar-search-trigger [data-test-skedpal="global-search-trigger-shortcut"]{min-height:var(--size-18px);padding:0 var(--space-0-35);border-color:rgba(var(--color-slate-700-rgb),.42);background:rgba(var(--color-slate-900-rgb),.28);color:var(--color-slate-500);font-size:var(--font-size-xxs);letter-spacing:normal;opacity:.72}')
     );
     assert.ok(
       css.includes("#global-search-modal{background:rgba(var(--color-slate-980-rgb), .82);backdrop-filter:none;-webkit-backdrop-filter:none}")

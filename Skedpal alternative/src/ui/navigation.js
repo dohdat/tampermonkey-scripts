@@ -328,6 +328,7 @@ export function switchView(target, options = {}) {
   }
   updateSplitControls(resolvedTarget, isCalendarSplit);
   updateSplitToggleLabel();
+  if (resolvedTarget !== "calendar") {renderBreadcrumb();}
   if (
     shouldResetCalendarRuntimeForLayoutChange(
       currentView,

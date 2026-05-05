@@ -36,6 +36,7 @@ describe("task modal layout", () => {
     const styles = readProjectFile("styles", "tailwind.input.css").replace(/\r\n/g, "\n");
 
     assert.ok(styles.includes(".task-modal__section:not(.task-modal__section--title) .field-input,.task-modal__section:not(.task-modal__section--title) .priority-dropdown__trigger{min-height:calc(var(--space-2-5) + var(--size-4px));padding-top:var(--space-0-45);padding-bottom:var(--space-0-45);font-size:var(--font-size-sm);line-height:var(--line-height-tight)}"));
+    assert.ok(styles.includes(".task-modal__section[data-collapsible=\"true\"] .task-modal__section-header{cursor:pointer;user-select:none}"));
     assert.ok(styles.includes(".task-modal__panel{width:min(var(--size-900px),100%);max-height:calc(100vh - var(--space-2-5));background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--size-10px);"));
     assert.ok(styles.includes(".btn{border-radius:var(--radius-ui-sm);"));
     assert.ok(styles.includes(".btn.primary:hover{border-color:transparent!important;background:var(--color-lime-500);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.18),var(--shadow-card)}"));

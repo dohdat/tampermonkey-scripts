@@ -263,6 +263,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-modal__section{border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.6);border-radius:var(--size-14px);background:rgba(var(--color-slate-900-rgb),.6);padding:var(--space-0-6);display:flex;flex-direction:column;gap:var(--space-0-6)}
 .task-modal__section--title{border:none;background:transparent;padding:0}
 .task-modal__section-header{display:flex;align-items:center;gap:var(--space-0-5);margin-bottom:var(--space-0-35)}
+.task-modal__section[data-collapsible="true"] .task-modal__section-header{cursor:pointer;user-select:none}
 .task-modal__section-icon{height:var(--size-24px);width:var(--size-24px);border-radius:var(--size-8px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.6);background:rgba(var(--color-slate-900-rgb),.7);display:flex;align-items:center;justify-content:center;color:var(--color-slate-200)}
 .task-modal__section-icon svg{width:var(--size-24px);height:var(--size-24px)}
 .task-modal__section-text{display:flex;flex-direction:column;gap:var(--space-0-1)}

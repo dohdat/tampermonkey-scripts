@@ -272,6 +272,7 @@ describe("navigation", () => {
     domRefs.appHeaderSidebarToggleSlot = appHeaderSidebarToggleSlot;
     domRefs.calendarSidebarToggleSlot = calendarSidebarToggleSlot;
     domRefs.calendarSplitToggleSlot = calendarSplitToggleSlot;
+    domRefs.calendarGrid = null;
     domRefs.floatingRescheduleBtn = floatingRescheduleBtn;
     domRefs.calendarRescheduleSlot = calendarRescheduleSlot;
     domRefs.taskFloatingPanels = taskFloatingPanels;
@@ -552,6 +553,27 @@ describe("navigation", () => {
     assert.strictEqual(refs.floatingActions.classList.contains("hidden"), false);
     assert.notStrictEqual(state.calendarAnchorDate.getTime(), originalAnchorTime);
     assert.strictEqual(windowStub.location.href, "https://example.test/?view=tasks");
+  });
+
+  it("focuses the current time when returning to split calendar from another view", () => {
+    const refs = setupNavDom("tasks");
+    const calendarGrid = new FakeElement("div");
+    state.tasksCalendarSplit = true;
+    refs.tasksCalendarSplitWrap.dataset.split = "true";
+    refs.calendarView.classList.remove("hidden");
+    domRefs.calendarGrid = calendarGrid;
+
+    navigation.switchView("calendar", { focusCalendar: false, updateUrl: false });
+    const indicator = new FakeElement("div");
+    indicator.setAttribute("data-test-skedpal", "calendar-now-indicator");
+    indicator.getBoundingClientRect = () => ({ top: 420, height: 0 });
+    calendarGrid.getBoundingClientRect = () => ({ top: 100, height: 400 });
+    calendarGrid.querySelector = (selector) => (
+      selector === '[data-test-skedpal="calendar-now-indicator"]' ? indicator : null
+    );
+    navigation.switchView("tasks", { updateUrl: false });
+
+    assert.ok(calendarGrid.scrollTop > 0);
   });
 
   it("focuses calendar now on the next frame and after render settles", async () => {

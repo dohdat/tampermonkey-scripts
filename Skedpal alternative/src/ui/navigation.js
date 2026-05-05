@@ -24,6 +24,9 @@ import {
   initCalendarView,
   syncCalendarViewRuntime
 } from "./calendar.js";
+import {
+  focusCalendarNowAfterRender
+} from "./navigation-calendar-scroll.js";
 import { getActiveCalendarViewMode, updateCalendarTitle, updateViewToggle } from "./calendar-view-ui.js";
 import { syncTaskFloatingPanelContainer } from "./tasks/task-floating-panel.js";
 import { buildTaskViewRenderSignature, markTasksViewNeedsRender } from "./tasks/task-view-signature.js";
@@ -39,6 +42,7 @@ import {
   shouldResetScroll,
   shouldSuppressViewAnimation
 } from "./navigation-helpers.js";
+export { focusCalendarNowAfterRender } from "./navigation-calendar-scroll.js";
 function getViews() { return domRefs.views || []; }
 function getNavButtons() { return domRefs.navButtons || []; }
 function getAllowedViewIds(views, navButtons) {
@@ -208,31 +212,6 @@ function maybeRenderTasksViewOnEntry(resolvedTarget) {
   renderBreadcrumb();
 }
 
-function getCalendarFocusFrameScheduler() {
-  if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
-    return window.requestAnimationFrame.bind(window);
-  }
-  if (typeof globalThis.requestAnimationFrame === "function") {
-    return globalThis.requestAnimationFrame.bind(globalThis);
-  }
-  return null;
-}
-
-export function focusCalendarNowAfterRender(renderPromise, showCalendarSplit, options = {}) {
-  const focusFn = options.focusFn || focusCalendarNow;
-  const scheduleFrame = options.scheduleFrameFn || getCalendarFocusFrameScheduler();
-  const block = showCalendarSplit ? "start" : "center";
-  const focus = () => {
-    focusFn({ behavior: "auto", block });
-  };
-  if (scheduleFrame) {
-    scheduleFrame(focus);
-  } else {
-    Promise.resolve().then(focus);
-  }
-  Promise.resolve(renderPromise).then(focus);
-}
-
 function applyCalendarView(resolvedTarget, showCalendarSplit, calendarAnchorDate, focusCalendar) {
   if (!showCalendarSplit && resolvedTarget !== "calendar") {return;}
   if (calendarAnchorDate) {
@@ -243,8 +222,21 @@ function applyCalendarView(resolvedTarget, showCalendarSplit, calendarAnchorDate
   updateCalendarTitle(viewMode);
   const renderPromise = initCalendarView();
   if (focusCalendar) {
-    focusCalendarNowAfterRender(renderPromise, showCalendarSplit);
+    focusCalendarNowAfterRender(renderPromise, showCalendarSplit, { focusFn: focusCalendarNow });
   }
+}
+
+function shouldFocusSplitCalendarOnEntry(currentView, resolvedTarget, showCalendarSplit) {
+  return Boolean(
+    showCalendarSplit &&
+    resolvedTarget === "tasks" &&
+    currentView &&
+    currentView !== "tasks"
+  );
+}
+
+function shouldFocusCalendarOnEntry(focusCalendar, currentView, resolvedTarget, showCalendarSplit) {
+  return focusCalendar || shouldFocusSplitCalendarOnEntry(currentView, resolvedTarget, showCalendarSplit);
 }
 
 function setActiveViewShell(resolvedTarget) {
@@ -341,7 +333,8 @@ export function switchView(target, options = {}) {
     cleanupCalendarView();
   }
   maybeUpdateViewUrl(updateUrl, currentView, resolvedTarget, historyMode);
-  applyCalendarView(resolvedTarget, isCalendarSplit, nextCalendarAnchor, focusCalendar);
+  const shouldFocusCalendar = shouldFocusCalendarOnEntry(focusCalendar, currentView, resolvedTarget, isCalendarSplit);
+  applyCalendarView(resolvedTarget, isCalendarSplit, nextCalendarAnchor, shouldFocusCalendar);
   applyViewVisibility(views, resolvedTarget, isCalendarSplit);
   maybeRenderTasksViewOnEntry(resolvedTarget);
   const targetView = views.find((view) => view.id === resolvedTarget) || null;

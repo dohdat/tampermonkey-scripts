@@ -258,6 +258,15 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="app-main-content"][data-split="true"]{max-width:100%;overflow-x:auto;overflow-y:clip;padding-bottom:0}')
     );
     assert.ok(
+      css.includes('[data-test-skedpal="app-shell"][data-active-view="tasks"] [data-test-skedpal="app-header"]{max-width:100%}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="app-shell"][data-active-view="tasks"] [data-test-skedpal="app-header-main"]{max-width:72rem;margin-left:auto;margin-right:auto}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="app-shell"][data-active-view="tasks"] [data-test-skedpal="app-header"][data-split="true"] [data-test-skedpal="app-header-main"]{max-width:none}')
+    );
+    assert.ok(
       css.includes('[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"]{max-width:100%}')
     );
     assert.ok(
@@ -347,6 +356,7 @@ describe("app shell layout", () => {
   it("uses a neutral shell gradient and a red floating reschedule button", () => {
     const shellMarkup = readProjectFile("pages", "partials", "app-shell.html");
     const indexMarkup = readProjectFile("pages", "index.html");
+    const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
       shellMarkup.includes(
@@ -354,6 +364,13 @@ describe("app shell layout", () => {
       )
     );
     assert.ok(indexMarkup.includes('data-test-skedpal="reschedule-btn"'));
+    assert.ok(indexMarkup.indexOf('data-test-skedpal="view-calendar-btn"') < indexMarkup.indexOf('data-test-skedpal="reschedule-btn"'));
+    assert.ok(indexMarkup.includes('data-test-skedpal="view-calendar-icon"'));
+    assert.ok(indexMarkup.includes('data-skedpal-tooltip="Hide split calendar"'));
+    assert.ok(!indexMarkup.includes('title="Toggle calendar split view"'));
+    assert.ok(indexMarkup.includes("text-slate-400"));
+    assert.ok(css.includes('[data-test-skedpal="view-calendar-btn"]{color:var(--color-slate-400);background:rgba(var(--color-slate-900-rgb),.94)}'));
+    assert.ok(css.includes('[data-test-skedpal="view-calendar-btn"][aria-pressed="true"]{color:var(--color-lime-300);background:rgba(var(--color-lime-400-rgb),.14);'));
     assert.ok(indexMarkup.includes("bg-[color:var(--color-red-600)]"));
     assert.ok(indexMarkup.includes("hover:bg-[color:var(--color-red-400)]"));
   });

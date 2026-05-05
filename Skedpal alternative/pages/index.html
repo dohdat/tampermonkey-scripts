@@ -21,25 +21,30 @@
     data-test-skedpal="page-body"
   >
     <div
-      class="fixed top-4 right-4 z-20 flex flex-col items-end gap-1"
+      class="fixed top-4 right-4 z-20 flex flex-row items-center gap-2"
       data-test-skedpal="floating-actions"
     >
       <button
-        data-reschedule-btn
-        data-test-skedpal="reschedule-btn"
-        class="rounded-xl border-red-500/40 bg-[color:var(--color-red-600)] px-4 py-2 text-sm font-semibold text-white shadow-lg hover:bg-[color:var(--color-red-400)]"
-        type="button"
-      >
-        Reschedule
-      </button>
-      <button
-        class="nav-btn -mt-1 rounded-xl border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-lime-400"
+        class="nav-btn inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-800 bg-slate-900 text-slate-400 shadow-lg transition hover:border-lime-500/70 hover:bg-slate-800 hover:text-slate-200"
         data-action="toggle-calendar-split"
         data-test-skedpal="view-calendar-btn"
         aria-label="Toggle calendar split view"
+        aria-pressed="true"
+        data-skedpal-tooltip="Hide split calendar"
         type="button"
       >
-        &#x1F5D3;&#xFE0F;
+        <span class="pointer-events-none" data-test-skedpal="view-calendar-icon">
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 5h8"></path><path d="M7 10h8"></path><path d="M7 15h8"></path><path d="M4 5h.01"></path><path d="M4 10h.01"></path><path d="M4 15h.01"></path></svg>
+        </span>
+        <span class="sr-only">Toggle calendar split view</span>
+      </button>
+      <button
+        data-reschedule-btn
+        data-test-skedpal="reschedule-btn"
+        class="h-9 rounded-md border-red-500/40 bg-[color:var(--color-red-600)] px-4 text-sm font-semibold text-white shadow-lg hover:bg-[color:var(--color-red-400)]"
+        type="button"
+      >
+        Reschedule
       </button>
     </div>
 <div class="app-shell min-h-screen bg-[radial-gradient(circle_at_16%_10%,rgba(var(--color-white-rgb),0.03),transparent_26%),radial-gradient(circle_at_82%_0%,rgba(var(--color-red-400-rgb),0.05),transparent_32%),linear-gradient(180deg,var(--color-slate-900)_0%,var(--color-slate-950)_100%)]" data-test-skedpal="app-shell">

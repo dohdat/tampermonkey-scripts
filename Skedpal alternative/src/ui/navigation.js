@@ -42,6 +42,7 @@ import {
   shouldResetScroll,
   shouldSuppressViewAnimation
 } from "./navigation-helpers.js";
+import { placeSplitToggleBeforeReschedule, syncSplitToggleButton } from "./navigation-split-toggle.js";
 export { focusCalendarNowAfterRender } from "./navigation-calendar-scroll.js";
 function getViews() { return domRefs.views || []; }
 function getNavButtons() { return domRefs.navButtons || []; }
@@ -95,7 +96,6 @@ function relocateCalendarToolbarButtons(resolvedTarget, showCalendarSplit) {
     appHeaderSidebarToggleSlot,
     calendarSidebarToggleSlot,
     tasksCalendarToggleBtn,
-    calendarSplitToggleSlot,
     floatingActions,
     floatingRescheduleBtn,
     calendarRescheduleSlot
@@ -112,7 +112,8 @@ function relocateCalendarToolbarButtons(resolvedTarget, showCalendarSplit) {
     floatingActions,
     resolvedTarget === "calendar" && !showCalendarSplit
   );
-  relocateToolbarButton(tasksCalendarToggleBtn, calendarSplitToggleSlot, floatingActions, showCalendarSplit);
+  relocateToolbarButton(tasksCalendarToggleBtn, null, floatingActions, false);
+  placeSplitToggleBeforeReschedule(tasksCalendarToggleBtn, floatingRescheduleBtn, floatingActions);
 }
 
 function shouldShowCalendarSplit(resolvedTarget) {
@@ -186,9 +187,7 @@ function updateSplitControls(resolvedTarget, showCalendarSplit) {
 }
 
 function updateSplitToggleLabel() {
-  const { tasksCalendarToggleBtn } = domRefs;
-  if (!tasksCalendarToggleBtn) {return;}
-  tasksCalendarToggleBtn.textContent = state.tasksCalendarSplit ? "x" : "Split";
+  syncSplitToggleButton(domRefs.tasksCalendarToggleBtn, state.tasksCalendarSplit);
 }
 
 function maybeResetScroll(previousView, nextView) {

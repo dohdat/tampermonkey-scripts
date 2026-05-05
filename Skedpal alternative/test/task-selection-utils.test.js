@@ -170,7 +170,7 @@ describe("task selection utils", () => {
     assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2", "t3"]);
     assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
     assert.strictEqual(domRefs.taskSelectionCount.textContent, "3 selected");
-    assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), true);
+    assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), false);
   });
 
   it("appends range selections when requested", () => {
@@ -272,9 +272,22 @@ describe("task selection utils", () => {
     assert.strictEqual(deselectCalls > 0, true);
   });
 
-  it("keeps the selection banner hidden for multi-select", () => {
+  it("shows the selection banner for multi-select while bulk edit is closed", () => {
     const cards = [createFakeCard("t1"), createFakeCard("t2")];
     domRefs.taskList = createTaskList(cards);
+
+    toggleTaskSelection("t1");
+    toggleTaskSelection("t2");
+    refreshTaskSelectionUi();
+
+    assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), false);
+    assert.strictEqual(domRefs.taskSelectionCount.textContent, "2 selected");
+  });
+
+  it("hides the selection banner while bulk edit is active", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    state.bulkEditActive = true;
 
     toggleTaskSelection("t1");
     toggleTaskSelection("t2");

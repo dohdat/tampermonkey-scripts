@@ -1,7 +1,7 @@
 import {
   GRAMMAR_FIX_SUCCESS_FEEDBACK_MS,
   REPORT_TIMEMAP_SEARCH_DEBOUNCE_MS,
-  TASK_SELECTION_MIN_COUNT, TASK_TITLE_MAX_LENGTH,
+  TASK_TITLE_MAX_LENGTH,
   domRefs,
   grammarSuccessIconSvg,
   sparklesIconSvg
@@ -203,14 +203,11 @@ function isSelectAllTaskSelectionShortcut(event) {
   if (!(event.ctrlKey || event.metaKey)) {return false;}
   return event.key === "a" || event.key === "A";
 }
-function openBulkEditForCurrentSelection(triggerElement = null) { if (!state.bulkEditActive && getSelectedTaskIds().length >= TASK_SELECTION_MIN_COUNT) {openBulkEditBanner("", { triggerElement });} }
-
 function handleDocumentTaskSelectionKeydown(event) {
   if (isSelectAllTaskSelectionShortcut(event)) {
     if (isEditableTaskSelectionShortcutTarget(event.target)) {return;}
     event.preventDefault();
     selectAllVisibleTasks();
-    openBulkEditForCurrentSelection(event.target || null);
     return;
   }
   if (event?.key !== "Escape") {return;}
@@ -225,7 +222,7 @@ function handleDocumentTaskSelectionKeydown(event) {
 }
 
 async function handleTaskListClickEvent(event) {
-  if (handleTaskSelectionClick(event)) {openBulkEditForCurrentSelection(event?.target || null); return;}
+  if (handleTaskSelectionClick(event)) {return;}
   if (handleTaskTitleClick(event)) {return;}
   if (await handleAddTaskGrammarClick(event)) {return;}
   if (handleAddTaskLiteralClick(event)) {return;}

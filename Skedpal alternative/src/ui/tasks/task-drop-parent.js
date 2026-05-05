@@ -29,13 +29,25 @@ function resolveImmediateParentFromPrevious(prevTask, movedTask, targetKey) {
   return { found: true, parentId: prevTask.id };
 }
 
+function resolveRootParentFromPrevious(prevTask, movedTask, movedSubtreeIds, targetKey) {
+  if (!prevTask?.id || !movedTask || movedTask.subtaskParentId || movedSubtreeIds.has(prevTask.id)) {
+    return { found: false, parentId: null };
+  }
+  const prevKey = getContainerKey(prevTask.section, prevTask.subsection);
+  if (prevKey !== targetKey) {
+    return { found: false, parentId: null };
+  }
+  return { found: true, parentId: prevTask.id };
+}
+
 export function getDesiredParentIdForDrop({
   dropBeforeTask,
   prevTask,
   movedTask,
   movedSubtreeIds,
   targetKey,
-  findTaskById
+  findTaskById,
+  allowRootParentFromPrevious = false
 }) {
   const parentFromDropBefore = resolveParentId(
     dropBeforeTask,
@@ -46,5 +58,14 @@ export function getDesiredParentIdForDrop({
   if (parentFromDropBefore.found) {return parentFromDropBefore.parentId;}
   const immediateParent = resolveImmediateParentFromPrevious(prevTask, movedTask, targetKey);
   if (immediateParent.found) {return immediateParent.parentId;}
+  if (allowRootParentFromPrevious) {
+    const rootParent = resolveRootParentFromPrevious(
+      prevTask,
+      movedTask,
+      movedSubtreeIds,
+      targetKey
+    );
+    if (rootParent.found) {return rootParent.parentId;}
+  }
   return resolveParentId(prevTask, movedSubtreeIds, targetKey, findTaskById).parentId;
 }

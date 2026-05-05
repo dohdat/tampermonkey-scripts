@@ -215,6 +215,22 @@ describe("task sortable", () => {
     assert.strictEqual(parentId, null);
   });
 
+  it("lets a selected root task group drop under the previous root task", () => {
+    const previous = { id: "previous", section: "s1", subsection: "" };
+    const moved = { id: "moved", section: "s1", subsection: "", subtaskParentId: null };
+    const parentId = getDesiredParentIdForDrop({
+      dropBeforeTask: null,
+      prevTask: previous,
+      movedTask: moved,
+      movedSubtreeIds: new Set(["moved", "sibling"]),
+      targetKey: "s1__",
+      findTaskById: () => null,
+      allowRootParentFromPrevious: true
+    });
+
+    assert.strictEqual(parentId, "previous");
+  });
+
   it("uses the drop-before sibling parent when inserting before an existing child", () => {
     const parent = { id: "parent", section: "s1", subsection: "" };
     const sibling = { id: "sibling", section: "s1", subsection: "", subtaskParentId: "parent" };

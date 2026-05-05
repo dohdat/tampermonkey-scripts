@@ -336,7 +336,8 @@ export async function handleTaskSortEnd(evt) {
     movedTask,
     movedSubtreeIds,
     targetKey,
-    findTaskById
+    findTaskById,
+    allowRootParentFromPrevious: effectiveRootIds.length > 1
   });
   const desiredParentTask = effectiveDesiredParentId
     ? state.tasksCache.find((task) => task.id === effectiveDesiredParentId)

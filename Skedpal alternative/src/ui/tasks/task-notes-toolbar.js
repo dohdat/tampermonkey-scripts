@@ -6,31 +6,36 @@ const TASK_NOTES_TOOLBAR_ITEMS = Object.freeze([
     type: "button",
     commandId: "heading1",
     title: "Heading",
-    labelText: "H1"
+    labelText: "H1",
+    labelVariant: "heading"
   },
   {
     type: "button",
     commandId: "bold",
     title: "Bold",
-    iconPath: "M6.8 19V5h5.525q1.625 0 3 1T16.7 8.775q0 1.275-.575 1.963t-1.075.987q.625.275 1.388 1.025T17.2 15q0 2.225-1.625 3.113t-3.05.887zm3.025-2.8h2.6q1.2 0 1.463-.612t.262-.888t-.262-.887t-1.538-.613H9.825zm0-5.7h2.325q.825 0 1.2-.425t.375-.95q0-.6-.425-.975t-1.1-.375H9.825z"
+    labelText: "B",
+    labelVariant: "bold"
   },
   {
     type: "button",
     commandId: "italic",
     title: "Italic",
-    iconPath: "M5 19v-2.5h4l3-9H8V5h10v2.5h-3.5l-3 9H15V19z"
+    labelText: "I",
+    labelVariant: "italic"
   },
   {
     type: "button",
     commandId: "underline",
     title: "Underline",
-    iconPath: "M5 21v-2h14v2zm7-4q-2.525 0-3.925-1.575t-1.4-4.175V3H9.25v8.4q0 1.4.7 2.275t2.05.875t2.05-.875t.7-2.275V3h2.575v8.25q0 2.6-1.4 4.175T12 17"
+    labelText: "U",
+    labelVariant: "underline"
   },
   {
     type: "button",
     commandId: "strikethrough",
     title: "Strikeout",
-    iconPath: "M6 19v-2h12v2zm0-5v-1.5h12V14zm6.15-3q-.95-.35-1.55-.75T10 9.2q0-1 .75-1.6t2-.6q1 0 1.75.5t1.2 1.45l1.8-.75Q16.9 6.8 15.8 6.15T13 5.5q-2 0-3.25 1T8.5 9.1q0 1.15.65 1.95t2 1.45z"
+    labelText: "S",
+    labelVariant: "strikethrough"
   },
   {
     type: "button",
@@ -179,6 +184,9 @@ function createTaskNotesToolbarButton(item) {
     const label = document.createElement("span");
     label.classList.add("__toolbar-label");
     label.textContent = item.labelText;
+    if (item.labelVariant) {
+      label.setAttribute("data-toolbar-label-variant", item.labelVariant);
+    }
     label.setAttribute("data-test-skedpal", "task-notes-toolbar-label");
     button.appendChild(label);
   } else {

@@ -2611,18 +2611,18 @@ describe("task notes", () => {
     delete editor.insertAdjacentElement;
     editorParent.appendChild(editor);
 
-  const createdToolbar = ensureTaskNotesToolbar(editor);
-  const toolbarBuffer = createdToolbar.children.find(
-    (child) => child?.dataset?.testSkedpal === "task-notes-toolbar-buffer"
-  );
-  const headingToolbarButton = createdToolbar.children.find(
-    (child) => child?.dataset?.commandId === "heading1"
-  );
+    const createdToolbar = ensureTaskNotesToolbar(editor);
+    const toolbarBuffer = createdToolbar.children.find(
+      (child) => child?.dataset?.testSkedpal === "task-notes-toolbar-buffer"
+    );
+    const headingToolbarButton = createdToolbar.children.find(
+      (child) => child?.dataset?.commandId === "heading1"
+    );
 
-  assert.strictEqual(editorParent.children[0], createdToolbar);
-  assert.strictEqual(editor.previousElementSibling, createdToolbar);
-  assert.strictEqual(createdToolbar.dataset.testSkedpal, "task-notes-toolbar");
-  assert.strictEqual(createdToolbar.children[0], toolbarBuffer);
+    assert.strictEqual(editorParent.children[0], createdToolbar);
+    assert.strictEqual(editor.previousElementSibling, createdToolbar);
+    assert.strictEqual(createdToolbar.dataset.testSkedpal, "task-notes-toolbar");
+    assert.strictEqual(createdToolbar.children[0], toolbarBuffer);
     assert.strictEqual(
       createdToolbar.children.some((child) => child?.dataset?.commandId === "strikethrough"),
       true
@@ -2635,14 +2635,29 @@ describe("task notes", () => {
       createdToolbar.children.some((child) => child?.dataset?.commandId === "link"),
       true
     );
-  assert.strictEqual(
-    createdToolbar.children.some((child) => child?.dataset?.commandId === "codeblock"),
-    true
-  );
-  assert.strictEqual(toolbarBuffer?.disabled, true);
-  assert.strictEqual(headingToolbarButton?.children?.[0]?.textContent, "H1");
-  assert.strictEqual(headingToolbarButton?.children?.[0]?.dataset?.testSkedpal, "task-notes-toolbar-label");
-});
+    assert.strictEqual(
+      createdToolbar.children.some((child) => child?.dataset?.commandId === "codeblock"),
+      true
+    );
+    assert.strictEqual(toolbarBuffer?.disabled, true);
+    assert.strictEqual(headingToolbarButton?.children?.[0]?.textContent, "H1");
+    assert.strictEqual(headingToolbarButton?.children?.[0]?.dataset?.testSkedpal, "task-notes-toolbar-label");
+    assert.strictEqual(headingToolbarButton?.children?.[0]?.dataset?.toolbarLabelVariant, "heading");
+    [
+      ["bold", "B"],
+      ["italic", "I"],
+      ["underline", "U"],
+      ["strikethrough", "S"]
+    ].forEach(([commandId, labelText]) => {
+      const toolbarButton = createdToolbar.children.find((child) => child?.dataset?.commandId === commandId);
+      const label = toolbarButton?.children?.[0];
+
+      assert.strictEqual(label?.dataset?.testSkedpal, "task-notes-toolbar-label");
+      assert.strictEqual(label?.dataset?.toolbarLabelVariant, commandId);
+      assert.strictEqual(label?.textContent, labelText);
+      assert.strictEqual(label?.children?.length, 0);
+    });
+  });
 
   it("returns null when there is no editor for toolbar creation and ignores empty editor prep", () => {
     assert.strictEqual(ensureTaskNotesToolbar(null), null);

@@ -29,6 +29,8 @@ import { applyTheme } from "./theme.js";
 import { registerEventListeners } from "./page-listeners.js";
 import { pinCurrentExtensionTabFromUrl } from "./tab-pin.js";
 
+let newTaskIntentHandled = false;
+
 async function hydrate() {
   renderDayRows(domRefs.timeMapDayRows);
   await initSettings();
@@ -38,6 +40,7 @@ async function hydrate() {
   }
   await loadTasks({ reloadTimeMaps: true, renderTimeMapList: true });
   await loadTaskTemplates();
+  handleNewTaskIntentFromUrl();
   const isCalendarView = domRefs.appShell?.dataset?.activeView === "calendar";
   const isCalendarSplit = domRefs.tasksCalendarSplitWrap?.dataset?.split === "true";
   const viewMode = state.calendarViewMode || "day";
@@ -73,31 +76,36 @@ function clearNewTaskParams() {
 }
 
 function handleNewTaskIntentFromUrl() {
+  if (newTaskIntentHandled) {return false;}
   const payload = parseNewTaskFromUrl();
-  if (!payload) {return;}
+  if (!payload) {return false;}
+  newTaskIntentHandled = true;
   openNewTaskWithDefaults(payload);
   clearNewTaskParams();
+  finishPageBoot();
+  return true;
+}
+
+function finishPageBoot() {
+  document.body?.removeAttribute("data-skedpal-booting");
+  if (document.body?.dataset) {
+    document.body.dataset.skedpalBooted = "true";
+  }
 }
 
 function markPageBooted() {
-  const finishBoot = () => {
-    document.body?.removeAttribute("data-skedpal-booting");
-    if (document.body?.dataset) {
-      document.body.dataset.skedpalBooted = "true";
-    }
-  };
   const scheduleFrame = typeof window !== "undefined" && typeof window.requestAnimationFrame === "function"
     ? window.requestAnimationFrame.bind(window)
     : null;
   if (!scheduleFrame) {
-    finishBoot();
+    finishPageBoot();
     return;
   }
   const waitForStableRender = (lastCount = INDEX_NOT_FOUND, stableFrames = 0, frames = 0) => {
     const taskCardCount = document.querySelectorAll("[data-test-skedpal='task-card']").length;
     const nextStableFrames = taskCardCount === lastCount ? stableFrames + 1 : 0;
     if ((document.readyState === "complete" && nextStableFrames >= TWO) || frames >= NINETY) {
-      finishBoot();
+      finishPageBoot();
       return;
     }
     scheduleFrame(() => waitForStableRender(taskCardCount, nextStableFrames, frames + 1));

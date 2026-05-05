@@ -45,4 +45,19 @@ describe("index bootstrap", () => {
     assert.ok(pageScript.includes('document.body?.removeAttribute("data-skedpal-booting")'));
     assert.ok(pageScript.includes('document.body.dataset.skedpalBooted = "true"'));
   });
+
+  it("opens right-click create-task intents before slow calendar hydration work", () => {
+    const pageScript = readProjectFile("src", "ui", "page.js");
+    const loadTemplatesIndex = pageScript.indexOf("await loadTaskTemplates();");
+    const intentIndex = pageScript.indexOf("handleNewTaskIntentFromUrl();");
+    const calendarRefreshIndex = pageScript.indexOf("const refreshPromise = refreshExternalEvents");
+
+    assert.ok(loadTemplatesIndex !== -1);
+    assert.ok(intentIndex !== -1);
+    assert.ok(calendarRefreshIndex !== -1);
+    assert.ok(loadTemplatesIndex < intentIndex);
+    assert.ok(intentIndex < calendarRefreshIndex);
+    assert.ok(pageScript.includes("finishPageBoot();"));
+    assert.ok(pageScript.includes("if (newTaskIntentHandled) {return false;}"));
+  });
 });

@@ -4,6 +4,7 @@ import {
   buildCreateTaskUrl,
   ensureContextMenu,
   extractUrlFromText,
+  findLinkTextInPage,
   handleContextMenuClick,
   openSkedpalCreateTaskOverlayInPage
 } from "../src/background/context-menu.js";
@@ -12,10 +13,12 @@ import { CREATE_TASK_MENU_ID } from "../src/constants.js";
 describe("background context menu helpers", () => {
   const originalChrome = globalThis.chrome;
   const originalWindow = globalThis.window;
+  const originalDocument = globalThis.document;
 
   afterEach(() => {
     globalThis.chrome = originalChrome;
     globalThis.window = originalWindow;
+    globalThis.document = originalDocument;
   });
 
   it("extracts the first URL from text", () => {
@@ -42,7 +45,7 @@ describe("background context menu helpers", () => {
     assert.strictEqual(url.searchParams.get("url"), "https://example.com/docs");
   });
 
-  it("prefers the page title when no selection exists", () => {
+  it("prefers link text over the page title when no selection exists", () => {
     const result = buildCreateTaskUrl(
       {
         selectionText: "",
@@ -54,7 +57,7 @@ describe("background context menu helpers", () => {
       "Example Home"
     );
     const url = new URL(result);
-    assert.strictEqual(url.searchParams.get("title"), "Example Home");
+    assert.strictEqual(url.searchParams.get("title"), "Docs link");
     assert.strictEqual(url.searchParams.get("url"), "https://example.com/docs");
   });
 
@@ -142,6 +145,42 @@ describe("background context menu helpers", () => {
     );
     const url = new URL(result);
     assert.strictEqual(url.searchParams.get("title"), "Docs link");
+  });
+
+  it("finds matching page link text by normalized href", () => {
+    const docsLink = {
+      href: "https://example.com/docs",
+      innerText: "  Docs\nlink  ",
+      textContent: "",
+      getAttribute: () => ""
+    };
+    globalThis.document = {
+      baseURI: "https://example.com/home",
+      querySelectorAll(selector) {
+        return selector === "a[href]" ? [docsLink] : [];
+      }
+    };
+
+    assert.strictEqual(findLinkTextInPage("https://example.com/docs"), "Docs link");
+  });
+
+  it("falls back to link aria labels when the matched link has no visible text", () => {
+    const iconLink = {
+      href: "/docs",
+      innerText: "",
+      textContent: "",
+      getAttribute(name) {
+        return name === "aria-label" ? "Open docs" : "";
+      }
+    };
+    globalThis.document = {
+      baseURI: "https://example.com/home",
+      querySelectorAll(selector) {
+        return selector === "a[href]" ? [iconLink] : [];
+      }
+    };
+
+    assert.strictEqual(findLinkTextInPage("https://example.com/docs"), "Open docs");
   });
 
   it("falls back to the hostname when the URL has no path", () => {
@@ -261,6 +300,69 @@ describe("background context menu helpers", () => {
     assert.strictEqual(scripts.length, 2);
     assert.deepStrictEqual(scripts[0].target, { tabId: 7 });
     assert.strictEqual(createdTabs.length, 0);
+  });
+
+  it("injects a page lookup so link context-menu tasks use the clicked anchor text", async () => {
+    const createdTabs = [];
+    const openedUrls = [];
+    globalThis.chrome = {
+      runtime: {
+        getURL: (path) => `https://extension/${path}`
+      },
+      scripting: {
+        async executeScript(payload) {
+          if (payload.func?.name === "findLinkTextInPage") {
+            globalThis.document = {
+              baseURI: "https://example.com/merge_requests",
+              querySelectorAll(selector) {
+                return selector === "a[href]"
+                  ? [
+                    {
+                      href: "https://example.com/team/project/-/merge_requests/18290",
+                      innerText: "ITSI-39376: Implement Cause iQ Usage Dashboard",
+                      textContent: "",
+                      getAttribute: () => ""
+                    }
+                  ]
+                  : [];
+              }
+            };
+            return [{ result: payload.func(...payload.args) }];
+          }
+          if (payload.func?.name === "openSkedpalCreateTaskOverlayInPage") {
+            openedUrls.push(payload.args[0]);
+            return [{ result: true }];
+          }
+          return [];
+        }
+      },
+      tabs: {
+        create(payload) {
+          createdTabs.push(payload);
+        }
+      }
+    };
+
+    await handleContextMenuClick(
+      {
+        menuItemId: CREATE_TASK_MENU_ID,
+        linkUrl: "https://example.com/team/project/-/merge_requests/18290",
+        pageUrl: "https://example.com"
+      },
+      { id: 7, title: "Example Page" }
+    );
+
+    assert.strictEqual(createdTabs.length, 0);
+    assert.strictEqual(openedUrls.length, 1);
+    const url = new URL(openedUrls[0]);
+    assert.strictEqual(
+      url.searchParams.get("title"),
+      "ITSI-39376: Implement Cause iQ Usage Dashboard"
+    );
+    assert.strictEqual(
+      url.searchParams.get("url"),
+      "https://example.com/team/project/-/merge_requests/18290"
+    );
   });
 
   it("runs the injected overlay opener defensively", () => {

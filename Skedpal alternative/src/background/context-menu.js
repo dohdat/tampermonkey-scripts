@@ -34,8 +34,8 @@ function resolveCreateTaskLink(info) {
 
 function resolveCreateTaskTitle(info, pageTitle) {
   if (info.selectionText) {return info.selectionText;}
-  if (pageTitle) {return pageTitle;}
   if (info.linkText) {return info.linkText;}
+  if (pageTitle) {return pageTitle;}
   return buildTitleFromUrl(info.linkUrl || info.pageUrl || "");
 }
 
@@ -83,6 +83,52 @@ async function resolvePageTitle(info, tab) {
   return getTabTitle(tabId);
 }
 
+function normalizeLinkText(text) {
+  return String(text || "").replace(/\s+/g, " ").trim();
+}
+
+export function findLinkTextInPage(linkUrl) {
+  if (!linkUrl || typeof document === "undefined") {return "";}
+  const normalizeText = (text) => String(text || "").replace(/\s+/g, " ").trim();
+  const links = Array.from(document.querySelectorAll?.("a[href]") || []);
+  const match = links.find((link) => {
+    const href = link.href || link.getAttribute?.("href") || "";
+    if (href === linkUrl) {return true;}
+    try {
+      return new URL(href, document.baseURI).href === linkUrl;
+    } catch {
+      return false;
+    }
+  });
+  if (!match) {return "";}
+  return (
+    normalizeText(match.innerText) ||
+    normalizeText(match.textContent) ||
+    normalizeText(match.getAttribute?.("aria-label")) ||
+    normalizeText(match.getAttribute?.("title"))
+  );
+}
+
+async function resolveLinkTextFromPage(tabId, linkUrl) {
+  if (typeof tabId !== "number" || !linkUrl || !chrome.scripting?.executeScript) {return "";}
+  try {
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: findLinkTextInPage,
+      args: [linkUrl]
+    });
+    return normalizeLinkText(result?.result);
+  } catch {
+    return "";
+  }
+}
+
+async function resolveCreateTaskInfo(info, tabId) {
+  if (!info?.linkUrl || info.linkText) {return info || {};}
+  const linkText = await resolveLinkTextFromPage(tabId, info.linkUrl);
+  return linkText ? { ...info, linkText } : info;
+}
+
 async function openCreateTaskOverlay(tabId, createTaskUrl) {
   if (!chrome.scripting?.executeScript) {return false;}
   if (typeof tabId !== "number") {return false;}
@@ -111,9 +157,12 @@ export function openSkedpalCreateTaskOverlayInPage(url) {
 export async function handleContextMenuClick(info, tab) {
   if (info.menuItemId !== CREATE_TASK_MENU_ID) {return;}
   const baseUrl = chrome.runtime.getURL("pages/index.html");
-  const pageTitle = await resolvePageTitle(info, tab);
-  const createTaskUrl = buildCreateTaskUrl(info, baseUrl, pageTitle);
   const tabId = tab?.id ?? info?.tabId;
+  const createTaskInfo = await resolveCreateTaskInfo(info, tabId);
+  const pageTitle = createTaskInfo.selectionText || createTaskInfo.linkText
+    ? ""
+    : await resolvePageTitle(createTaskInfo, tab);
+  const createTaskUrl = buildCreateTaskUrl(createTaskInfo, baseUrl, pageTitle);
   const opened = await openCreateTaskOverlay(tabId, createTaskUrl);
   if (!opened) {
     chrome.tabs.create({ url: createTaskUrl });

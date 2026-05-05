@@ -126,95 +126,6 @@
         </div>
         <div
           class="task-modal__section"
-          data-test-skedpal="task-modal-section-notes"
-          data-collapsible="true"
-          data-collapsed="true"
-        >
-          <div class="task-modal__section-header" data-test-skedpal="task-modal-section-notes-header">
-            <div class="task-modal__section-icon" data-test-skedpal="task-modal-section-notes-icon">
-              <svg viewBox="0 0 24 24" aria-hidden="true" data-test-skedpal="task-modal-section-notes-icon-svg">
-                <path
-                  d="M7 4.5h7.5L18.5 8v8.5A1.5 1.5 0 0 1 17 18H7A1.5 1.5 0 0 1 5.5 16.5V6A1.5 1.5 0 0 1 7 4.5Z"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                ></path>
-                <path
-                  d="M14.5 4.5V8h4"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                ></path>
-                <path
-                  d="M8.5 11h7M8.5 14h5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                ></path>
-              </svg>
-            </div>
-            <div class="task-modal__section-text" data-test-skedpal="task-modal-section-notes-text">
-              <p class="task-modal__section-title" data-test-skedpal="task-modal-section-notes-title">
-                Notes
-              </p>
-            </div>
-            <button
-              type="button"
-              class="task-modal__section-toggle"
-              data-test-skedpal="task-modal-section-notes-toggle"
-              aria-expanded="false"
-              aria-controls="task-modal-section-notes-content"
-            >
-              <svg
-                viewBox="0 0 20 20"
-                aria-hidden="true"
-                class="task-modal__section-toggle-icon"
-                data-test-skedpal="task-modal-section-notes-toggle-icon"
-              >
-                <path
-                  d="m5 7 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                ></path>
-              </svg>
-            </button>
-          </div>
-          <div
-            class="task-modal__section-content"
-            id="task-modal-section-notes-content"
-            data-test-skedpal="task-modal-section-notes-content"
-          >
-            <label class="field task-form-grid__full" data-test-skedpal="task-notes-field">
-              <div class="task-notes-editor-wrap" data-test-skedpal="task-notes-editor-wrap">
-                <div
-                  id="task-notes-editor"
-                  class="task-notes-editor-shell min-h-[72px]"
-                  aria-label="Task notes"
-                  data-placeholder="Add notes..."
-                  data-test-skedpal="task-notes-editor"
-                ></div>
-                <textarea
-                  id="task-notes"
-                  class="hidden"
-                  tabindex="-1"
-                  aria-hidden="true"
-                  data-test-skedpal="task-notes-input"
-                ></textarea>
-              </div>
-            </label>
-          </div>
-        </div>
-        <div
-          class="task-modal__section"
           data-test-skedpal="task-modal-section-time"
           data-collapsible="true"
           data-collapsed="false"
@@ -866,6 +777,95 @@
           >
             <div id="task-timemap-options" class="timemap-pills timemap-pills--compact" data-test-skedpal="task-timemap-options"></div>
             <input id="task-timemap-overrides" type="hidden" value="{}" data-test-skedpal="task-timemap-overrides" />
+          </div>
+        </div>
+        <div
+          class="task-modal__section"
+          data-test-skedpal="task-modal-section-notes"
+          data-collapsible="true"
+          data-collapsed="true"
+        >
+          <div class="task-modal__section-header" data-test-skedpal="task-modal-section-notes-header">
+            <div class="task-modal__section-icon" data-test-skedpal="task-modal-section-notes-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true" data-test-skedpal="task-modal-section-notes-icon-svg">
+                <path
+                  d="M7 4.5h7.5L18.5 8v8.5A1.5 1.5 0 0 1 17 18H7A1.5 1.5 0 0 1 5.5 16.5V6A1.5 1.5 0 0 1 7 4.5Z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+                <path
+                  d="M14.5 4.5V8h4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+                <path
+                  d="M8.5 11h7M8.5 14h5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </div>
+            <div class="task-modal__section-text" data-test-skedpal="task-modal-section-notes-text">
+              <p class="task-modal__section-title" data-test-skedpal="task-modal-section-notes-title">
+                Notes
+              </p>
+            </div>
+            <button
+              type="button"
+              class="task-modal__section-toggle"
+              data-test-skedpal="task-modal-section-notes-toggle"
+              aria-expanded="false"
+              aria-controls="task-modal-section-notes-content"
+            >
+              <svg
+                viewBox="0 0 20 20"
+                aria-hidden="true"
+                class="task-modal__section-toggle-icon"
+                data-test-skedpal="task-modal-section-notes-toggle-icon"
+              >
+                <path
+                  d="m5 7 5 5 5-5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </button>
+          </div>
+          <div
+            class="task-modal__section-content"
+            id="task-modal-section-notes-content"
+            data-test-skedpal="task-modal-section-notes-content"
+          >
+            <label class="field task-form-grid__full" data-test-skedpal="task-notes-field">
+              <div class="task-notes-editor-wrap" data-test-skedpal="task-notes-editor-wrap">
+                <div
+                  id="task-notes-editor"
+                  class="task-notes-editor-shell min-h-[72px]"
+                  aria-label="Task notes"
+                  data-placeholder="Add notes..."
+                  data-test-skedpal="task-notes-editor"
+                ></div>
+                <textarea
+                  id="task-notes"
+                  class="hidden"
+                  tabindex="-1"
+                  aria-hidden="true"
+                  data-test-skedpal="task-notes-input"
+                ></textarea>
+              </div>
+            </label>
           </div>
         </div>
       </div>

@@ -30,6 +30,13 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-modal-section-time-grid"'));
     assert.ok(markup.includes('data-test-skedpal="task-modal-section-organization-grid"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-priority-dropdown"'));
+
+    const timemapsIndex = markup.indexOf('data-test-skedpal="task-modal-section-timemaps"');
+    const notesIndex = markup.indexOf('data-test-skedpal="task-modal-section-notes"');
+    const actionsIndex = markup.indexOf('data-test-skedpal="task-modal-actions"');
+    assert.ok(timemapsIndex !== -1 && notesIndex !== -1 && actionsIndex !== -1);
+    assert.ok(timemapsIndex < notesIndex);
+    assert.ok(notesIndex < actionsIndex);
   });
 
   it("normalizes add and edit task form control height and select chrome", () => {

@@ -417,6 +417,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('class="settings-general-card__header" data-test-skedpal="settings-sections-header"'));
     assert.ok(markup.includes('class="settings-general-section-row" data-test-skedpal="settings-sections-grid"'));
     assert.ok(markup.includes('data-test-skedpal="settings-reschedule-panel"'));
+    assert.ok(styles.includes('[data-test-skedpal="settings-section-sidebar"]{position:sticky;top:var(--space-1);'));
     assert.ok(styles.includes('[data-test-skedpal="section-chip"],'));
     assert.ok(styles.includes('[data-test-skedpal="section-new-name"]{border-radius:var(--radius-ui-sm)!important}'));
   });
@@ -616,6 +617,8 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(markup.includes('data-test-skedpal="app-header-sidebar-toggle-slot"'));
+    assert.ok(markup.includes('class="mx-auto w-full max-w-6xl px-6 pt-6 pb-3 space-y-2" data-test-skedpal="app-header"'));
+    assert.ok(markup.includes('class="flex flex-wrap items-center gap-3" data-test-skedpal="app-header-main"'));
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-header"'));
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-badge-header"'));
     assert.ok(markup.includes('data-notification-toggle="true"'));
@@ -624,6 +627,21 @@ describe("app shell layout", () => {
     assert.ok(css.includes(".header-notification-toggle{display:inline-flex}"));
     assert.ok(
       css.includes('[data-test-skedpal="app-header"]{position:sticky;top:0;z-index:calc(var(--z-toolbar) + 3);background:var(--color-slate-900);')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="app-shell"][data-active-view="report"] [data-test-skedpal="app-header"],')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="app-shell"][data-active-view="settings"] [data-test-skedpal="app-header"]{display:none}')
+    );
+    assert.ok(
+      css.includes('@media (max-width:109.375rem){[data-test-skedpal="app-shell"][data-active-view="report"] [data-test-skedpal="app-header"],[data-test-skedpal="app-shell"][data-active-view="settings"] [data-test-skedpal="app-header"]{display:block;position:fixed;left:var(--space-1);top:var(--space-1);')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="app-shell"][data-active-view="report"] [data-test-skedpal="notification-toggle-header"],[data-test-skedpal="app-shell"][data-active-view="settings"] [data-test-skedpal="notification-toggle-header"]{display:none}')
+    );
+    assert.ok(
+      css.includes('@media (max-width:109.375rem){[data-test-skedpal="app-shell"][data-active-view="report"] [data-test-skedpal="app-main-content"],[data-test-skedpal="app-shell"][data-active-view="settings"] [data-test-skedpal="app-main-content"]{padding-top:var(--space-1-5);padding-left:calc(var(--space-2-5) + var(--size-20px))}}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-header"]{display:none}')

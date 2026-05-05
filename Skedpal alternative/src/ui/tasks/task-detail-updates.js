@@ -1,10 +1,10 @@
 import { saveTask } from "../../data/db.js";
-import { TASK_STATUS_UNSCHEDULED } from "../constants.js";
 import { getInheritedSubtaskFields, getTaskAndDescendants } from "../utils.js";
 import { state } from "../state/page-state.js";
 import { markTasksViewNeedsRender } from "./task-view-signature.js";
 import { computeSubsectionPrioritySortUpdates } from "./tasks.js";
 import { clampMinBlockToDuration } from "./task-duration-rules.js";
+import { preserveOrClearTaskSchedule } from "./task-schedule-preservation.js";
 
 function didTaskPriorityChange(task, updates, updatedTask) {
   if (!updates || !Object.prototype.hasOwnProperty.call(updates, "priority")) {return false;}
@@ -16,15 +16,10 @@ function didTaskPriorityChange(task, updates, updatedTask) {
 
 export async function updateTaskDetailField(task, updates) {
   if (!task) {return;}
-  const updatedTask = clampMinBlockToDuration({
-    ...task,
-    ...updates,
-    scheduleStatus: TASK_STATUS_UNSCHEDULED,
-    scheduledStart: null,
-    scheduledEnd: null,
-    scheduledTimeMapId: null,
-    scheduledInstances: []
-  });
+  const updatedTask = preserveOrClearTaskSchedule(
+    task,
+    clampMinBlockToDuration({ ...task, ...updates })
+  );
   await saveTask(updatedTask);
   const cachedUpdates = [updatedTask];
   const hasChildren = Array.isArray(state.tasksCache) &&
@@ -33,15 +28,9 @@ export async function updateTaskDetailField(task, updates) {
     const descendants = getTaskAndDescendants(task.id, state.tasksCache).slice(1);
     if (descendants.length) {
       const inherited = getInheritedSubtaskFields(updatedTask);
-      const updatedDescendants = descendants.map((child) => ({
-        ...child,
-        ...inherited,
-        scheduleStatus: TASK_STATUS_UNSCHEDULED,
-        scheduledStart: null,
-        scheduledEnd: null,
-        scheduledTimeMapId: null,
-        scheduledInstances: []
-      }));
+      const updatedDescendants = descendants.map((child) =>
+        preserveOrClearTaskSchedule(child, { ...child, ...inherited })
+      );
       await Promise.all(updatedDescendants.map((child) => saveTask(child)));
       cachedUpdates.push(...updatedDescendants);
     }

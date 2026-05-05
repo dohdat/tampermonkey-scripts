@@ -129,6 +129,89 @@ describe("task detail updates", () => {
     assert.strictEqual(savedHigh.order, 2);
   });
 
+  it("preserves scheduled calendar placement for neutral detail edits", async () => {
+    const task = {
+      id: "scheduled-note",
+      title: "Scheduled note",
+      notes: "Old note",
+      scheduleStatus: "scheduled",
+      scheduledStart: "2026-05-02T16:00:00.000Z",
+      scheduledEnd: "2026-05-02T17:00:00.000Z",
+      scheduledTimeMapId: "tm-1",
+      scheduledInstances: [
+        {
+          start: "2026-05-02T16:00:00.000Z",
+          end: "2026-05-02T17:00:00.000Z",
+          timeMapId: "tm-1"
+        }
+      ]
+    };
+    state.tasksCache = [task];
+    await saveTask(task);
+
+    await updateTaskDetailField(task, { notes: "New note" });
+
+    const tasks = await getAllTasks();
+    const savedTask = tasks.find((entry) => entry.id === "scheduled-note");
+    assert.strictEqual(savedTask.notes, "New note");
+    assert.strictEqual(savedTask.scheduleStatus, "scheduled");
+    assert.strictEqual(savedTask.scheduledStart, task.scheduledStart);
+    assert.strictEqual(savedTask.scheduledEnd, task.scheduledEnd);
+    assert.strictEqual(savedTask.scheduledTimeMapId, task.scheduledTimeMapId);
+    assert.deepStrictEqual(savedTask.scheduledInstances, task.scheduledInstances);
+  });
+
+  it("preserves descendant calendar placement when a parent title changes", async () => {
+    const parent = {
+      id: "scheduled-parent",
+      title: "Old parent title",
+      section: "s1",
+      durationMin: 30,
+      timeMapIds: ["tm-1"],
+      priority: 3,
+      minBlockMin: 30,
+      scheduleStatus: "scheduled",
+      scheduledStart: "2026-05-03T15:00:00.000Z",
+      scheduledEnd: "2026-05-03T15:30:00.000Z",
+      scheduledTimeMapId: "tm-1",
+      scheduledInstances: [
+        { start: "2026-05-03T15:00:00.000Z", end: "2026-05-03T15:30:00.000Z" }
+      ]
+    };
+    const child = {
+      id: "scheduled-child",
+      subtaskParentId: "scheduled-parent",
+      title: "Child task",
+      section: "s1",
+      durationMin: 30,
+      timeMapIds: ["tm-1"],
+      priority: 3,
+      minBlockMin: 30,
+      scheduleStatus: "scheduled",
+      scheduledStart: "2026-05-03T16:00:00.000Z",
+      scheduledEnd: "2026-05-03T16:30:00.000Z",
+      scheduledTimeMapId: "tm-1",
+      scheduledInstances: [
+        { start: "2026-05-03T16:00:00.000Z", end: "2026-05-03T16:30:00.000Z" }
+      ]
+    };
+    state.tasksCache = [parent, child];
+    await saveTask(parent);
+    await saveTask(child);
+
+    await updateTaskDetailField(parent, { title: "New parent title" });
+
+    const tasks = await getAllTasks();
+    const savedParent = tasks.find((entry) => entry.id === "scheduled-parent");
+    const savedChild = tasks.find((entry) => entry.id === "scheduled-child");
+    assert.strictEqual(savedParent.title, "New parent title");
+    assert.strictEqual(savedParent.scheduleStatus, "scheduled");
+    assert.strictEqual(savedParent.scheduledStart, parent.scheduledStart);
+    assert.strictEqual(savedChild.scheduleStatus, "scheduled");
+    assert.strictEqual(savedChild.scheduledStart, child.scheduledStart);
+    assert.deepStrictEqual(savedChild.scheduledInstances, child.scheduledInstances);
+  });
+
   it("keeps min block no larger than duration on detail updates", async () => {
     const task = {
       id: "duration-parent",
@@ -147,5 +230,6 @@ describe("task detail updates", () => {
     const savedTask = tasks.find((entry) => entry.id === "duration-parent");
     assert.strictEqual(savedTask.durationMin, 15);
     assert.strictEqual(savedTask.minBlockMin, 15);
+    assert.strictEqual(savedTask.scheduleStatus, "unscheduled");
   });
 });

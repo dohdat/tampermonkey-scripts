@@ -5,6 +5,10 @@ import {
 } from "../../core/scheduler/availability-utils.js";
 import { TASK_REPEAT_NONE, TASK_STATUS_UNSCHEDULED } from "../constants.js";
 import { resolveDeadlineNotificationReminders } from "./task-deadline-notifications.js";
+import {
+  clearTaskSchedule,
+  preserveOrClearTaskSchedule
+} from "./task-schedule-preservation.js";
 
 export function buildParsedTaskFormValues(values, parsed = {}, formatLocalDateInputValue) {
   const nextValues = { ...values };
@@ -68,6 +72,22 @@ function resolveTaskCompletionState(existingTask) {
   };
 }
 
+function resolveTaskScheduleState(existingTask) {
+  return {
+    scheduleStatus: existingTask?.scheduleStatus || TASK_STATUS_UNSCHEDULED,
+    scheduledStart: existingTask?.scheduledStart || null,
+    scheduledEnd: existingTask?.scheduledEnd || null,
+    scheduledTimeMapId: existingTask?.scheduledTimeMapId || null,
+    scheduledInstances: Array.isArray(existingTask?.scheduledInstances)
+      ? existingTask.scheduledInstances
+      : []
+  };
+}
+
+function finalizeTaskScheduleState(existingTask, payload) {
+  return existingTask ? preserveOrClearTaskSchedule(existingTask, payload) : clearTaskSchedule(payload);
+}
+
 export function buildTaskActionPayload(options = {}) {
   const {
     values,
@@ -92,7 +112,7 @@ export function buildTaskActionPayload(options = {}) {
     deadline,
     existingAnchor: existingTask?.repeatAnchor
   });
-  return {
+  const payload = {
     id: values.id,
     title: values.title,
     durationMin: values.durationMin,
@@ -118,10 +138,9 @@ export function buildTaskActionPayload(options = {}) {
     reminders: resolveTaskReminders(reminders, existingTask),
     ...completionState,
     repeatAnchor,
-    scheduleStatus: TASK_STATUS_UNSCHEDULED,
-    scheduledStart: null,
-    scheduledEnd: null
+    ...resolveTaskScheduleState(existingTask)
   };
+  return finalizeTaskScheduleState(existingTask, payload);
 }
 
 export function buildDescendantTaskUpdates(taskId, updatedTask, tasksCache, options = {}) {
@@ -132,15 +151,7 @@ export function buildDescendantTaskUpdates(taskId, updatedTask, tasksCache, opti
   const descendants = getTaskAndDescendants(taskId, tasksCache).slice(1);
   if (!descendants.length) {return [];}
   const inherited = getInheritedSubtaskFields(updatedTask);
-  return descendants.map((task) => ({
-    ...task,
-    ...inherited,
-    scheduleStatus: TASK_STATUS_UNSCHEDULED,
-    scheduledStart: null,
-    scheduledEnd: null,
-    scheduledTimeMapId: null,
-    scheduledInstances: []
-  }));
+  return descendants.map((task) => preserveOrClearTaskSchedule(task, { ...task, ...inherited }));
 }
 
 export function buildRescheduleStatusMessage(response = {}) {

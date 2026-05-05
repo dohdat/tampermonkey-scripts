@@ -88,23 +88,24 @@ function resolveNumber(value, fallback) {
 }
 
 function resolveScheduleFields(existingTask) {
-  if (existingTask?.completed) {
+  if (!existingTask) {
     return {
-      scheduleStatus: existingTask.scheduleStatus || TASK_STATUS_COMPLETED,
-      scheduledStart: existingTask.scheduledStart || null,
-      scheduledEnd: existingTask.scheduledEnd || null,
-      scheduledTimeMapId: existingTask.scheduledTimeMapId || null,
-      scheduledInstances: Array.isArray(existingTask.scheduledInstances)
-        ? existingTask.scheduledInstances
-        : []
+      scheduleStatus: TASK_STATUS_UNSCHEDULED,
+      scheduledStart: null,
+      scheduledEnd: null,
+      scheduledTimeMapId: null,
+      scheduledInstances: []
     };
   }
   return {
-    scheduleStatus: TASK_STATUS_UNSCHEDULED,
-    scheduledStart: null,
-    scheduledEnd: null,
-    scheduledTimeMapId: null,
-    scheduledInstances: []
+    scheduleStatus: existingTask.scheduleStatus ||
+      (existingTask.completed ? TASK_STATUS_COMPLETED : TASK_STATUS_UNSCHEDULED),
+    scheduledStart: existingTask.scheduledStart || null,
+    scheduledEnd: existingTask.scheduledEnd || null,
+    scheduledTimeMapId: existingTask.scheduledTimeMapId || null,
+    scheduledInstances: Array.isArray(existingTask.scheduledInstances)
+      ? existingTask.scheduledInstances
+      : []
   };
 }
 

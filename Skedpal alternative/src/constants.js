@@ -117,6 +117,27 @@ export const TASK_STATUS_COMPLETED = "completed";
 export const SUBTASK_SCHEDULE_PARALLEL = "parallel";
 export const SUBTASK_SCHEDULE_SEQUENTIAL = "sequential";
 export const SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE = "sequential-single";
+export const SCHEDULE_RELEVANT_TASK_FIELDS = Object.freeze([
+  "durationMin",
+  "minBlockMin",
+  "priority",
+  "deadline",
+  "startFrom",
+  "timeMapIds",
+  "availabilityRules",
+  "timeMapOverrides",
+  "section",
+  "subsection",
+  "order",
+  "subtaskParentId",
+  "subtaskScheduleMode",
+  "repeat",
+  "repeatAnchor",
+  "streakEnabled",
+  "completed",
+  "completedAt",
+  "completedOccurrences"
+]);
 export const EXTERNAL_CALENDAR_TIMEMAP_PREFIX = "external-calendar:";
 export const GOOGLE_CALENDAR_TASK_ID_PREFIX = "google-calendar-task:";
 export const COMPLETED_TASK_RETENTION_DAYS = 30;

@@ -8,7 +8,7 @@ import {
   getCalendarTaskSettings
 } from "../src/ui/calendar-task-import.js";
 import { GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS } from "../src/core/constants.js";
-import { TASK_STATUS_COMPLETED } from "../src/ui/constants.js";
+import { TASK_STATUS_COMPLETED, TASK_STATUS_SCHEDULED } from "../src/constants.js";
 
 describe("calendar task import", () => {
   it("builds stable task ids for calendar events", () => {
@@ -362,6 +362,92 @@ describe("calendar task import", () => {
     assert.strictEqual(payload.scheduleStatus, TASK_STATUS_COMPLETED);
     assert.strictEqual(payload.scheduledStart, existingTask.scheduledStart);
     assert.strictEqual(payload.scheduledEnd, existingTask.scheduledEnd);
+  });
+
+  it("preserves schedule fields for active imported tasks", () => {
+    const start = new Date("2026-01-13T10:00:00Z");
+    const end = new Date("2026-01-13T11:00:00Z");
+    const existingTask = {
+      id: buildGoogleCalendarTaskId("cal-4", "evt-active"),
+      completed: false,
+      scheduleStatus: TASK_STATUS_SCHEDULED,
+      scheduledStart: "2026-01-13T10:00:00.000Z",
+      scheduledEnd: "2026-01-13T11:00:00.000Z",
+      scheduledTimeMapId: "tm-1",
+      scheduledInstances: [
+        {
+          start: "2026-01-13T10:00:00.000Z",
+          end: "2026-01-13T11:00:00.000Z",
+          timeMapId: "tm-1"
+        }
+      ]
+    };
+    const payload = buildCalendarTaskPayload({
+      event: {
+        id: "evt-active",
+        calendarId: "cal-4",
+        title: "Active",
+        link: "",
+        start,
+        end
+      },
+      settings: {},
+      sectionId: "",
+      subsectionId: "",
+      existingTask
+    });
+    assert.strictEqual(payload.scheduleStatus, TASK_STATUS_SCHEDULED);
+    assert.strictEqual(payload.scheduledStart, existingTask.scheduledStart);
+    assert.strictEqual(payload.scheduledEnd, existingTask.scheduledEnd);
+    assert.strictEqual(payload.scheduledTimeMapId, "tm-1");
+    assert.deepStrictEqual(payload.scheduledInstances, existingTask.scheduledInstances);
+  });
+
+  it("keeps active imported task schedule when external title changes", () => {
+    const start = new Date("2026-01-13T10:00:00Z");
+    const end = new Date("2026-01-13T11:00:00Z");
+    const taskId = buildGoogleCalendarTaskId("cal-4", "evt-title-refresh");
+    const existingTask = {
+      id: taskId,
+      title: "Old title",
+      externalTitle: "Old title",
+      completed: false,
+      timeMapIds: ["tm-1"],
+      scheduleStatus: TASK_STATUS_SCHEDULED,
+      scheduledStart: "2026-01-13T10:00:00.000Z",
+      scheduledEnd: "2026-01-13T11:00:00.000Z",
+      scheduledTimeMapId: "tm-1",
+      scheduledInstances: [
+        {
+          start: "2026-01-13T10:00:00.000Z",
+          end: "2026-01-13T11:00:00.000Z",
+          timeMapId: "tm-1"
+        }
+      ]
+    };
+    const { tasksToSave } = buildCalendarTaskUpdates({
+      events: [
+        {
+          id: "evt-title-refresh",
+          calendarId: "cal-4",
+          title: "New title",
+          link: "",
+          start,
+          end
+        }
+      ],
+      settings: {
+        googleCalendarTaskSettings: { "cal-4": { treatAsTasks: true } }
+      },
+      tasks: [existingTask]
+    });
+
+    assert.strictEqual(tasksToSave.length, 1);
+    assert.strictEqual(tasksToSave[0].scheduleStatus, TASK_STATUS_SCHEDULED);
+    assert.strictEqual(tasksToSave[0].scheduledStart, existingTask.scheduledStart);
+    assert.strictEqual(tasksToSave[0].scheduledEnd, existingTask.scheduledEnd);
+    assert.strictEqual(tasksToSave[0].scheduledTimeMapId, "tm-1");
+    assert.deepStrictEqual(tasksToSave[0].scheduledInstances, existingTask.scheduledInstances);
   });
 
   it("does not recreate trimmed imported tasks that were remembered as completed", () => {

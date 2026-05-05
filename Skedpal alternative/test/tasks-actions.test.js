@@ -575,6 +575,77 @@ describe("task action state", () => {
     assert.strictEqual(inheritedParentPayload.streakEnabled, false);
   });
 
+  it("preserves task form calendar placement for neutral edits", () => {
+    const existingTask = {
+      id: "task-neutral",
+      title: "Old title",
+      durationMin: 30,
+      minBlockMin: 15,
+      priority: 3,
+      deadline: "2026-05-08T00:00:00.000Z",
+      startFrom: "2026-05-07T00:00:00.000Z",
+      subtaskParentId: null,
+      link: "",
+      notes: "Old notes",
+      timeMapIds: ["tm-1"],
+      availabilityRules: [],
+      timeMapOverrides: {},
+      section: "s1",
+      subsection: "sub-1",
+      order: 4,
+      subtaskScheduleMode: "parallel",
+      repeat: { type: "none" },
+      streakEnabled: false,
+      reminders: [{ id: "old-reminder" }],
+      scheduleStatus: "scheduled",
+      scheduledStart: "2026-05-07T16:00:00.000Z",
+      scheduledEnd: "2026-05-07T16:30:00.000Z",
+      scheduledTimeMapId: "tm-1",
+      scheduledInstances: [
+        { start: "2026-05-07T16:00:00.000Z", end: "2026-05-07T16:30:00.000Z" }
+      ]
+    };
+
+    const payload = buildTaskActionPayload({
+      values: {
+        id: "task-neutral",
+        title: "New title",
+        durationMin: 30,
+        minBlockMin: 15,
+        priority: 3,
+        deadline: "2026-05-08",
+        startFrom: "2026-05-07",
+        parentId: "",
+        link: "https://example.com",
+        notes: "New notes",
+        timeMapIds: ["tm-1"],
+        availabilityRules: [],
+        timeMapOverrides: {},
+        section: "s1",
+        subsection: "sub-1",
+        streakEnabled: false
+      },
+      existingTask,
+      parentTask: null,
+      order: 4,
+      reminders: [{ id: "new-reminder" }],
+      repeatSelection: { type: "none" },
+      subtaskScheduleMode: "parallel",
+      parseLocalDateInput: (value) => (value ? `${value}T00:00:00.000Z` : null),
+      resolveRepeatAnchor: () => null
+    });
+
+    assert.strictEqual(payload.title, "New title");
+    assert.strictEqual(payload.link, "https://example.com");
+    assert.strictEqual(payload.notes, "New notes");
+    assert.deepStrictEqual(payload.reminders, [{ id: "new-reminder" }]);
+    assert.strictEqual(payload.scheduleStatus, "scheduled");
+    assert.strictEqual(payload.scheduledStart, existingTask.scheduledStart);
+    assert.strictEqual(payload.scheduledEnd, existingTask.scheduledEnd);
+    assert.strictEqual(payload.scheduledTimeMapId, existingTask.scheduledTimeMapId);
+    assert.deepStrictEqual(payload.scheduledInstances, existingTask.scheduledInstances);
+  });
+
   it("resolves reminder defaults and merges parsed reminder days", () => {
     const now = new Date("2026-04-20T08:00:00.000Z");
     const reminders = resolveParsedTaskReminders(

@@ -366,6 +366,9 @@ describe("app shell layout", () => {
     assert.ok(indexMarkup.includes('data-test-skedpal="reschedule-btn"'));
     assert.ok(indexMarkup.indexOf('data-test-skedpal="view-calendar-btn"') < indexMarkup.indexOf('data-test-skedpal="reschedule-btn"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="view-calendar-icon"'));
+    assert.ok(indexMarkup.includes('rect x="2.75" y="3" width="14.5" height="14" rx="3.5"'));
+    assert.ok(indexMarkup.includes("m13.2 7.2-3.1 2.8 3.1 2.8"));
+    assert.ok(!indexMarkup.includes("M7 5h8"));
     assert.ok(indexMarkup.includes('data-skedpal-tooltip="Hide split calendar"'));
     assert.ok(!indexMarkup.includes('title="Toggle calendar split view"'));
     assert.ok(indexMarkup.includes("text-slate-400"));

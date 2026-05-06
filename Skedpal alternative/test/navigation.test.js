@@ -525,6 +525,8 @@ describe("navigation", () => {
     assert.strictEqual(refs.floatingRescheduleBtn.parentElement, refs.calendarRescheduleSlot);
     assert.strictEqual(refs.tasksCalendarToggleBtn.parentElement, refs.floatingActions);
     assert.ok(refs.tasksCalendarToggleBtn.innerHTML.includes('data-test-skedpal="view-calendar-icon"'));
+    assert.ok(refs.tasksCalendarToggleBtn.innerHTML.includes('rect x="2.75" y="3" width="14.5" height="14" rx="3.5"'));
+    assert.ok(refs.tasksCalendarToggleBtn.innerHTML.includes("m10.8 7.2 3.1 2.8-3.1 2.8"));
     assert.strictEqual(refs.tasksCalendarToggleBtn.getAttribute("aria-label"), "Show split calendar");
     assert.strictEqual(refs.tasksCalendarToggleBtn.getAttribute("data-skedpal-tooltip"), "Show split calendar");
     assert.strictEqual(refs.tasksCalendarToggleBtn.getAttribute("title"), undefined);
@@ -562,6 +564,7 @@ describe("navigation", () => {
     assert.strictEqual(refs.tasksCalendarToggleBtn.parentElement, refs.floatingActions);
     assert.strictEqual(refs.tasksCalendarToggleBtn.classList.contains("hidden"), false);
     assert.ok(refs.tasksCalendarToggleBtn.innerHTML.includes('data-test-skedpal="view-calendar-icon"'));
+    assert.ok(refs.tasksCalendarToggleBtn.innerHTML.includes("m13.2 7.2-3.1 2.8 3.1 2.8"));
     assert.strictEqual(refs.tasksCalendarToggleBtn.getAttribute("aria-label"), "Hide split calendar");
     assert.strictEqual(refs.tasksCalendarToggleBtn.getAttribute("data-skedpal-tooltip"), "Hide split calendar");
     assert.strictEqual(refs.tasksCalendarToggleBtn.getAttribute("title"), undefined);

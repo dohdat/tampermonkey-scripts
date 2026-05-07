@@ -9,6 +9,7 @@ import {
   replaceOptimisticCreatedCalendarEvent,
   updateCalendarExternalEvent
 } from "../src/ui/calendar-create-state.js";
+import { CALENDAR_COLOR_OVERRIDES, DEFAULT_CALENDAR_IDS } from "../src/constants.js";
 
 describe("calendar create state", () => {
   it("appends created events with Date-backed start and end values", () => {
@@ -25,8 +26,9 @@ describe("calendar create state", () => {
   });
 
   it("builds and detects optimistic created events", () => {
+    const calendarId = DEFAULT_CALENDAR_IDS[1];
     const event = buildOptimisticCreatedCalendarEvent({
-      calendarId: "cal-1",
+      calendarId,
       title: "Planning",
       description: "Notes",
       start: new Date("2026-01-08T10:00:00.000Z"),
@@ -34,7 +36,8 @@ describe("calendar create state", () => {
     }, "optimistic-create:test");
 
     assert.strictEqual(event.id, "optimistic-create:test");
-    assert.strictEqual(event.calendarId, "cal-1");
+    assert.strictEqual(event.calendarId, calendarId);
+    assert.strictEqual(event.colorHex, CALENDAR_COLOR_OVERRIDES[calendarId]);
     assert.strictEqual(event.source, "external");
     assert.strictEqual(event.pendingCreate, true);
     assert.strictEqual(isOptimisticCreateEvent(event), true);

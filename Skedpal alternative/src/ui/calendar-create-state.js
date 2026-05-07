@@ -1,5 +1,5 @@
 import { CALENDAR_OPTIMISTIC_CREATE_ID_PREFIX } from "../core/constants.js";
-import { THIRTY_SIX, TWO } from "../constants.js";
+import { CALENDAR_COLOR_OVERRIDES, THIRTY_SIX, TWO } from "../constants.js";
 
 export function appendCreatedCalendarEvent(events, created) {
   return [
@@ -22,6 +22,7 @@ export function buildOptimisticCreatedCalendarEvent(payload, id = "") {
     calendarId: payload?.calendarId || "",
     title: payload?.title || "Busy",
     description: payload?.description || "",
+    colorHex: CALENDAR_COLOR_OVERRIDES[payload?.calendarId] || "",
     start: payload?.start,
     end: payload?.end,
     source: "external",

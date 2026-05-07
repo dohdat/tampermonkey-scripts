@@ -2413,12 +2413,20 @@ describe("sections ui", () => {
     const secondButton = findByTestAttr(findByDataset(sidebar, "favKey", "section:s2"), "sidebar-fav-button");
 
     favoritesModule.syncFavoriteShortcutActiveState({ type: "section", sectionId: "s1" });
+    const firstHeader = findByTestAttr(findByDataset(sidebar, "favGroup", "s1"), "sidebar-fav-group-toggle");
+    assert.strictEqual(firstHeader.classList.contains("is-active"), true);
+    assert.strictEqual(firstHeader.attributes["aria-current"], "page");
     assert.strictEqual(firstButton.classList.contains("is-active"), true);
     assert.strictEqual(firstButton.attributes["aria-current"], "page");
 
     favoritesModule.syncFavoriteShortcutActiveState({ type: "section", sectionId: "s2" });
+    const secondHeader = findByTestAttr(findByDataset(sidebar, "favGroup", "s2"), "sidebar-fav-group-toggle");
+    assert.strictEqual(firstHeader.classList.contains("is-active"), false);
+    assert.strictEqual(firstHeader.attributes["aria-current"], "false");
     assert.strictEqual(firstButton.classList.contains("is-active"), false);
     assert.strictEqual(firstButton.attributes["aria-current"], "false");
+    assert.strictEqual(secondHeader.classList.contains("is-active"), true);
+    assert.strictEqual(secondHeader.attributes["aria-current"], "page");
     assert.strictEqual(secondButton.classList.contains("is-active"), true);
     assert.strictEqual(secondButton.attributes["aria-current"], "page");
   });

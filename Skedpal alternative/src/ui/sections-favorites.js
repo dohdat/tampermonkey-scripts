@@ -34,17 +34,21 @@ function findNodeByTestAttr(root, value) {
   return null;
 }
 
-let activeFavoriteButton = null;
-let activeFavoriteKey = "";
+let activeFavoriteButtons = [];
 
-function findFavoriteButtonByKey(root, key) {
-  if (!root || !key) {return null;}
-  if (root.dataset?.favButton === "true" && root.dataset?.favKey === key) {return root;}
-  for (const child of root.children || []) {
-    const match = findFavoriteButtonByKey(child, key);
-    if (match) {return match;}
+function getFavoriteActiveKey(node) {
+  return node?.dataset?.favKey || node?.dataset?.favActiveKey || "";
+}
+
+function findFavoriteButtonsByKey(root, key, matches = []) {
+  if (!root || !key) {return matches;}
+  if (root.dataset?.favButton === "true" && getFavoriteActiveKey(root) === key) {
+    matches.push(root);
   }
-  return null;
+  for (const child of root.children || []) {
+    findFavoriteButtonsByKey(child, key, matches);
+  }
+  return matches;
 }
 
 function nodeContains(root, target) {
@@ -79,15 +83,13 @@ function getActiveFavoriteKey(filter) {
 export function syncFavoriteShortcutActiveState(filter = state.zoomFilter) {
   const sidebarFavorites = getSidebarFavorites();
   const activeKey = getActiveFavoriteKey(filter);
-  const currentButton = nodeContains(sidebarFavorites, activeFavoriteButton)
-    ? activeFavoriteButton
-    : null;
-  if (currentButton && activeFavoriteKey === activeKey) {return;}
-  setFavoriteButtonActive(currentButton, false);
-  const nextButton = findFavoriteButtonByKey(sidebarFavorites, activeKey);
-  setFavoriteButtonActive(nextButton, true);
-  activeFavoriteButton = nextButton;
-  activeFavoriteKey = activeKey;
+  const currentButtons = activeFavoriteButtons.filter((button) =>
+    nodeContains(sidebarFavorites, button)
+  );
+  currentButtons.forEach((button) => setFavoriteButtonActive(button, false));
+  const nextButtons = findFavoriteButtonsByKey(sidebarFavorites, activeKey);
+  nextButtons.forEach((button) => setFavoriteButtonActive(button, true));
+  activeFavoriteButtons = nextButtons;
 }
 
 function clearFavoriteAnimation(list) {
@@ -534,6 +536,11 @@ function buildFavoriteGroup(group, expanded, expandedSubsections) {
   header.type = "button";
   header.className = "sidebar-fav-group-header";
   header.setAttribute("data-test-skedpal", "sidebar-fav-group-toggle");
+  header.setAttribute("data-fav-button", "true");
+  header.dataset.favActiveKey = buildFavoriteKey({
+    type: "section",
+    sectionId: group.sectionId || ""
+  });
   header.dataset.favJump = "true";
   header.dataset.favType = "section";
   header.dataset.sectionId = group.sectionId || "";

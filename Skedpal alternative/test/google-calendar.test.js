@@ -543,8 +543,52 @@ describe("google calendar helpers", () => {
     );
     assert.strictEqual(updated, true);
     assert.ok(capturedUrl.includes("/calendars/cal-1/events/evt-1"));
+    assert.ok(capturedUrl.includes("sendUpdates=none"));
     assert.strictEqual(capturedMethod, "PATCH");
     assert.ok(capturedBody.includes("\"dateTime\":\"2026-01-07T10:00:00Z\""));
+  });
+
+  it("allows calendar event updates to choose notification behavior", async () => {
+    installChrome();
+    let capturedUrl = "";
+    globalThis.fetch = async (url) => {
+      capturedUrl = url;
+      return { ok: true, status: 200, text: async () => "" };
+    };
+    await updateCalendarEvent(
+      "cal-1",
+      "evt-1",
+      "2026-01-07T10:00:00Z",
+      "2026-01-07T11:00:00Z",
+      { sendUpdates: "all" }
+    );
+    assert.ok(capturedUrl.includes("sendUpdates=all"));
+  });
+
+  it("returns the updated Google event when patch responses include one", async () => {
+    installChrome();
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        id: "evt-1",
+        summary: "Accepted",
+        htmlLink: "https://calendar.google.com/event?eid=evt-1",
+        start: { dateTime: "2026-01-07T10:00:00Z" },
+        end: { dateTime: "2026-01-07T11:00:00Z" }
+      })
+    });
+
+    const event = await updateCalendarEvent(
+      "cal-1",
+      "evt-1",
+      "2026-01-07T10:00:00Z",
+      "2026-01-07T11:00:00Z"
+    );
+
+    assert.strictEqual(event.id, "evt-1");
+    assert.strictEqual(event.calendarId, "cal-1");
+    assert.strictEqual(event.end.toISOString(), "2026-01-07T11:00:00.000Z");
   });
 
   it("includes updated summaries when patching calendar events", async () => {

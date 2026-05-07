@@ -12,6 +12,7 @@ import {
 } from "../constants.js";
 import { GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS } from "../core/constants.js";
 import { state } from "./state/page-state.js";
+import { applyExternalEventOverrides } from "./calendar-external-overrides.js";
 import {
   buildBufferedExternalRange,
   getExternalCacheViewMode
@@ -289,11 +290,7 @@ function addDays(date, days) {
 
 function buildAdjacentRange(range, offsetDays) {
   if (!range?.start || !range?.end) {return null;}
-  return {
-    start: addDays(range.start, offsetDays),
-    end: addDays(range.end, offsetDays),
-    days: range.days
-  };
+  return { start: addDays(range.start, offsetDays), end: addDays(range.end, offsetDays), days: range.days };
 }
 
 function schedulePrefetch(range, viewMode, options = {}) {
@@ -356,7 +353,8 @@ async function syncCalendarTasksFromEvents(events) {
 
 function filterExternalEventsForDisplay(events) {
   const treatedCalendarIds = getCalendarTaskCalendarIds(state.settingsCache);
-  return filterLocallyDeletedExternalEvents(events).filter(
+  const visibleEvents = filterLocallyDeletedExternalEvents(events);
+  return applyExternalEventOverrides(visibleEvents, state.settingsCache).filter(
     (event) => !treatedCalendarIds.has(event.calendarId)
   );
 }

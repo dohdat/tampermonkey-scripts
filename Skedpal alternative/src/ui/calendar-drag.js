@@ -30,6 +30,7 @@ import {
   getUpdatedExternalEvents,
   sendExternalUpdateRequest
 } from "./calendar-external-events.js";
+import { persistExternalEventOverride } from "./calendar-external-overrides.js";
 import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calendar-external.js";
 import { HOUR_HEIGHT } from "./calendar-render.js";
 import { formatEventTimeRange } from "./calendar-event-formatting.js";
@@ -96,14 +97,34 @@ export function buildExternalUpdatePayload(eventMeta, dayKey, minutes, durationM
 }
 
 async function persistDraggedExternalEvent(payload) {
-  if (!payload) {return;}
-  const response = await sendExternalUpdateRequest(getRuntime(), payload);
-  if (!response?.ok) {
-    throw new Error(response?.error || "Failed to update calendar event");
+  if (!payload) {return { savedToGoogle: false };}
+  let savedToGoogle = false;
+  try {
+    const response = await sendExternalUpdateRequest(getRuntime(), payload);
+    if (!response?.ok) {
+      throw new Error(response?.error || "Failed to update calendar event");
+    }
+    savedToGoogle = updateResponseMatchesPayload(response.event, payload);
+  } catch (error) {
+    console.warn("Failed to update Google Calendar event; saving local override.", error);
   }
   updateExternalEventInState(payload);
+  await persistExternalEventOverride(payload);
   markExternalEventsCacheDirty();
   await syncExternalEventsCache(state.calendarExternalEvents);
+  return { savedToGoogle };
+}
+
+function updateResponseMatchesPayload(responseEvent, payload) {
+  if (!responseEvent) {return true;}
+  const responseStart = new Date(responseEvent.start).getTime();
+  const responseEnd = new Date(responseEvent.end).getTime();
+  return (
+    Number.isFinite(responseStart) &&
+    Number.isFinite(responseEnd) &&
+    responseStart === payload.start.getTime() &&
+    responseEnd === payload.end.getTime()
+  );
 }
 
 async function persistDraggedEvent(eventMeta, dayKey, minutes, durationMinutes) {
@@ -384,23 +405,28 @@ async function handleCalendarDragEnd() {
     };
     showNotificationBanner("Saving...");
     try {
-      await persistDraggedExternalEvent(payload);
+      const result = await persistDraggedExternalEvent(payload);
       state.calendarExternalAllowFetch = true;
       calendarRenderHandler?.();
-      showUndoBanner(formatRescheduledMessage(payload.start), async () => {
-        showNotificationBanner("Undoing...");
-        try {
-          await persistDraggedExternalEvent(previous);
-          state.calendarExternalAllowFetch = true;
-          calendarRenderHandler?.();
-          showNotificationBanner("Changes reverted.", { autoHideMs: TWO_THOUSAND_FIVE_HUNDRED });
-        } catch (error) {
-          console.warn("Failed to undo external calendar update.", error);
-          showNotificationBanner("Undo failed.", {
-            autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
-          });
+      showUndoBanner(
+        result?.savedToGoogle
+          ? formatRescheduledMessage(payload.start)
+          : "Saved in Skedpal only.",
+        async () => {
+          showNotificationBanner("Undoing...");
+          try {
+            await persistDraggedExternalEvent(previous);
+            state.calendarExternalAllowFetch = true;
+            calendarRenderHandler?.();
+            showNotificationBanner("Changes reverted.", { autoHideMs: TWO_THOUSAND_FIVE_HUNDRED });
+          } catch (error) {
+            console.warn("Failed to undo external calendar update.", error);
+            showNotificationBanner("Undo failed.", {
+              autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
+            });
+          }
         }
-      });
+      );
       return;
     } catch (error) {
       console.warn("Failed to update external calendar event.", error);
@@ -448,23 +474,28 @@ async function handleCalendarResizeEnd() {
     };
     showNotificationBanner("Saving...");
     try {
-      await persistDraggedExternalEvent(payload);
+      const result = await persistDraggedExternalEvent(payload);
       state.calendarExternalAllowFetch = true;
       calendarRenderHandler?.();
-      showUndoBanner(formatRescheduledMessage(payload.start), async () => {
-        showNotificationBanner("Undoing...");
-        try {
-          await persistDraggedExternalEvent(previous);
-          state.calendarExternalAllowFetch = true;
-          calendarRenderHandler?.();
-          showNotificationBanner("Changes reverted.", { autoHideMs: TWO_THOUSAND_FIVE_HUNDRED });
-        } catch (error) {
-          console.warn("Failed to undo external calendar update.", error);
-          showNotificationBanner("Undo failed.", {
-            autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
-          });
+      showUndoBanner(
+        result?.savedToGoogle
+          ? formatRescheduledMessage(payload.start)
+          : "Saved in Skedpal only.",
+        async () => {
+          showNotificationBanner("Undoing...");
+          try {
+            await persistDraggedExternalEvent(previous);
+            state.calendarExternalAllowFetch = true;
+            calendarRenderHandler?.();
+            showNotificationBanner("Changes reverted.", { autoHideMs: TWO_THOUSAND_FIVE_HUNDRED });
+          } catch (error) {
+            console.warn("Failed to undo external calendar update.", error);
+            showNotificationBanner("Undo failed.", {
+              autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
+            });
+          }
         }
-      });
+      );
       return;
     } catch (error) {
       console.warn("Failed to update external calendar event.", error);

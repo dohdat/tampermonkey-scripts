@@ -405,7 +405,10 @@ export async function updateCalendarEvent(calendarId, eventId, start, end, optio
     throw new Error("Missing calendar update data");
   }
   const payload = buildUpdateEventPayload(start, end, options);
-  const url = `${GOOGLE_API_BASE}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`;
+  const params = new URLSearchParams({ sendUpdates: options.sendUpdates || "none" });
+  const url =
+    `${GOOGLE_API_BASE}/calendars/${encodeURIComponent(calendarId)}` +
+    `/events/${encodeURIComponent(eventId)}?${params}`;
   const response = await fetchWithAuth(url, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -417,7 +420,10 @@ export async function updateCalendarEvent(calendarId, eventId, start, end, optio
     const text = await response.text();
     throw new Error(`Google Calendar update error (${response.status}): ${text}`);
   }
-  return true;
+  const data = typeof response.json === "function"
+    ? await response.json().catch(() => null)
+    : null;
+  return normalizeGoogleEvent(data, calendarId) || true;
 }
 
 function normalizeGuestEmails(emails = []) {

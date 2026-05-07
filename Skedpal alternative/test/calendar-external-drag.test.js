@@ -2,6 +2,7 @@ import assert from "assert";
 import { describe, it } from "mocha";
 
 import {
+  buildExternalUpdatePayloadFromResponse,
   buildExternalEventMeta,
   getUpdatedExternalEvents,
   sendExternalCreateRequest,
@@ -80,6 +81,39 @@ describe("calendar external drag helpers", () => {
     assert.strictEqual(updated.length, 1);
     assert.strictEqual(updated[0].start.toISOString(), start.toISOString());
     assert.strictEqual(updated[0].end.toISOString(), end.toISOString());
+  });
+
+  it("builds update payloads from Google update responses", () => {
+    const payload = buildExternalUpdatePayloadFromResponse(
+      {
+        id: "evt-1",
+        calendarId: "cal-1",
+        title: "Google accepted",
+        start: "2026-01-07T10:00:00.000Z",
+        end: "2026-01-07T11:00:00.000Z"
+      },
+      {
+        eventId: "evt-1",
+        calendarId: "cal-1",
+        start: new Date("2026-01-07T09:00:00.000Z"),
+        end: new Date("2026-01-07T09:30:00.000Z")
+      }
+    );
+
+    assert.strictEqual(payload.title, "Google accepted");
+    assert.strictEqual(payload.start.toISOString(), "2026-01-07T10:00:00.000Z");
+    assert.strictEqual(payload.end.toISOString(), "2026-01-07T11:00:00.000Z");
+  });
+
+  it("falls back to the requested payload when update responses are incomplete", () => {
+    const fallback = {
+      eventId: "evt-1",
+      calendarId: "cal-1",
+      start: new Date("2026-01-07T09:00:00.000Z"),
+      end: new Date("2026-01-07T09:30:00.000Z")
+    };
+
+    assert.strictEqual(buildExternalUpdatePayloadFromResponse(null, fallback), fallback);
   });
 
   it("leaves nonmatching external events unchanged", () => {

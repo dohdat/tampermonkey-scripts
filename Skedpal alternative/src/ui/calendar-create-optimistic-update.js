@@ -9,6 +9,7 @@ import {
   normalizeGuestEmails,
   submitAddGuestsPayload
 } from "./calendar-create-guests.js";
+import { persistExternalEventOverride } from "./calendar-external-overrides.js";
 import { updateCalendarExternalEvent } from "./calendar-create-state.js";
 import { showNotificationBanner, showUndoBanner } from "./notifications.js";
 import { state } from "./state/page-state.js";
@@ -82,6 +83,7 @@ async function undoOptimisticUpdatePayload(previousEvent, options) {
     });
     applyUpdatedEvent(undoPayload);
     applyUpdatedEventAttendees(undoPayload, attendees);
+    await persistExternalEventOverride(undoPayload);
     markExternalEventsCacheDirty();
     await syncExternalEventsCache(state.calendarExternalEvents);
     options.renderCalendar?.();
@@ -125,6 +127,9 @@ export function applyOptimisticUpdatePayload(payload, options) {
   applyUpdatedEvent(payload);
   applyUpdatedEventAttendees(payload, buildOptimisticAttendees(payload.guestEmails));
   void rememberGuestEmails(payload.guestEmails);
+  void persistExternalEventOverride(payload).catch((error) => {
+    console.warn("Failed to save local calendar event override.", error);
+  });
   markExternalEventsCacheDirty();
   syncExternalEventsCacheInBackground();
   options.renderCalendar?.();

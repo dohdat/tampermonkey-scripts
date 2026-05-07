@@ -20,12 +20,44 @@ export function getUpdatedExternalEvents(events, payload) {
     if (event.id === payload.eventId && event.calendarId === payload.calendarId) {
       return {
         ...event,
-        start: payload.start,
-        end: payload.end
+        title: Object.prototype.hasOwnProperty.call(payload || {}, "title")
+          ? payload.title || ""
+          : event.title,
+        description: Object.prototype.hasOwnProperty.call(payload || {}, "description")
+          ? payload.description || ""
+          : event.description,
+        start: new Date(payload.start),
+        end: new Date(payload.end)
       };
     }
     return event;
   });
+}
+
+function hasValidResponseEventTime(responseEvent, start, end) {
+  return Boolean(
+    responseEvent?.id &&
+    responseEvent?.calendarId &&
+    !Number.isNaN(start.getTime()) &&
+    !Number.isNaN(end.getTime())
+  );
+}
+
+export function buildExternalUpdatePayloadFromResponse(responseEvent, fallbackPayload) {
+  const start = new Date(responseEvent?.start || "");
+  const end = new Date(responseEvent?.end || "");
+  if (!hasValidResponseEventTime(responseEvent, start, end)) {
+    return fallbackPayload;
+  }
+  return {
+    ...fallbackPayload,
+    eventId: responseEvent.id,
+    calendarId: responseEvent.calendarId,
+    title: responseEvent.title || fallbackPayload?.title || "",
+    description: responseEvent.description || fallbackPayload?.description || "",
+    start,
+    end
+  };
 }
 
 export async function sendExternalUpdateRequest(runtime, payload) {

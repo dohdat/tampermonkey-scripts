@@ -31,6 +31,7 @@ const DEFAULT_SETTINGS = {
   hiddenGoogleCalendarIds: [],
   completedGoogleCalendarTasks: {},
   deletedGoogleCalendarTasks: {},
+  googleCalendarEventOverrides: {},
   lastCalendarGuestEmails: [],
   favoriteGroupExpanded: {},
   collapsedSections: [],

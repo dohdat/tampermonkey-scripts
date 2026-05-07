@@ -129,7 +129,8 @@ describe("calendar external events", () => {
     state.settingsCache = {
       ...state.settingsCache,
       googleCalendarIds: [],
-      googleCalendarTaskSettings: {}
+      googleCalendarTaskSettings: {},
+      googleCalendarEventOverrides: {}
     };
     invalidateExternalEventsCache();
     await Promise.all([
@@ -240,6 +241,32 @@ describe("calendar external events", () => {
 
     const events = getExternalEventsForRange(range, viewMode);
     assert.deepStrictEqual(events.map((event) => event.id), ["evt-1"]);
+  });
+
+  it("applies personal external event overrides to range results", () => {
+    state.calendarExternalEvents = [
+      {
+        id: "evt-1",
+        calendarId: "calendar-1",
+        title: "Organizer time",
+        start: new Date("2026-01-07T08:00:00Z"),
+        end: new Date("2026-01-07T09:00:00Z")
+      }
+    ];
+    state.settingsCache.googleCalendarEventOverrides = {
+      "calendar-1::evt-1": {
+        calendarId: "calendar-1",
+        eventId: "evt-1",
+        start: "2026-01-07T10:00:00.000Z",
+        end: "2026-01-07T11:30:00.000Z"
+      }
+    };
+
+    const events = getExternalEventsForRange(range, viewMode);
+
+    assert.strictEqual(events[0].start.toISOString(), "2026-01-07T10:00:00.000Z");
+    assert.strictEqual(events[0].end.toISOString(), "2026-01-07T11:30:00.000Z");
+    assert.strictEqual(events[0].localOverride, true);
   });
 
   it("short-circuits when runtime is unavailable", async () => {

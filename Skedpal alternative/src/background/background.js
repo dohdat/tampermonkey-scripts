@@ -22,7 +22,7 @@ import {
   fetchCalendarList,
   fetchTimedBusy,
   clearCachedAuthTokens
-} from "./google-calendar.js";
+} from "./google-calendar.js?v=0.1.2";
 import {
   initCalendarSyncAlarms,
   resumeCalendarSyncJob,
@@ -519,7 +519,20 @@ function handleCalendarUpdateMessage(message, sendResponse) {
   const end = message.end || "";
   const updateOptions = buildCalendarUpdateOptions(message);
   updateCalendarEvent(calendarId, eventId, start, end, updateOptions)
-    .then(() => sendResponse({ ok: true }))
+    .then((event) => {
+      if (!event || event === true) {
+        sendResponse({ ok: true });
+        return;
+      }
+      sendResponse({
+        ok: true,
+        event: {
+          ...event,
+          start: event.start.toISOString(),
+          end: event.end.toISOString()
+        }
+      });
+    })
     .catch((error) => sendResponse({ ok: false, error: error.message }));
   return true;
 }

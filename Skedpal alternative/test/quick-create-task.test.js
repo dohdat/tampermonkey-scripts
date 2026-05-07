@@ -4,6 +4,11 @@ import {
   buildQuickCreateTask,
   quickCreateTask
 } from "../src/background/quick-create-task.js";
+import {
+  buildQuickCreateTemplateSubtasks,
+  collapseQuickCreateTemplateSubtasks,
+  shouldCollapseQuickCreateTemplateSubtasks
+} from "../src/background/quick-create-template.js";
 
 describe("quick create task", () => {
   it("builds a default task at the end of the default section", () => {
@@ -244,6 +249,217 @@ describe("quick create task", () => {
     assert.strictEqual(task.order, 5);
   });
 
+  it("builds default template subtasks for right-click quick create", () => {
+    const parent = buildQuickCreateTask({
+      title: "Review PR",
+      link: "https://github.com/acme/repo/pull/123",
+      id: "task-parent",
+      now: new Date("2026-05-07T13:00:00.000Z"),
+      settings: {
+        sections: [{ id: "work", name: "Work" }],
+        subsections: {
+          Work: [
+            {
+              id: "prs",
+              name: "PRs",
+              template: {
+                title: "PR",
+                link: "github.com/acme/repo/pull",
+                taskTemplateId: "tpl-review",
+                durationMin: 45,
+                priority: 2
+              }
+            }
+          ]
+        }
+      }
+    });
+    const ids = ["child-1", "child-2"];
+    const subtasks = buildQuickCreateTemplateSubtasks({
+      task: parent,
+      taskTemplate: {
+        id: "tpl-review",
+        title: "Review",
+        subtasks: [
+          { id: "tpl-child-1", title: "Read diff" },
+          { id: "tpl-child-2", title: "Leave notes", subtaskParentId: "tpl-child-1" }
+        ]
+      },
+      idFn: () => ids.shift()
+    });
+
+    assert.strictEqual(subtasks.length, 2);
+    assert.strictEqual(subtasks[0].id, "child-1");
+    assert.strictEqual(subtasks[0].title, "Read diff");
+    assert.strictEqual(subtasks[0].subtaskParentId, "task-parent");
+    assert.strictEqual(subtasks[0].section, "work");
+    assert.strictEqual(subtasks[0].subsection, "prs");
+    assert.strictEqual(subtasks[0].durationMin, 45);
+    assert.strictEqual(subtasks[1].subtaskParentId, "child-1");
+  });
+
+  it("places right-click quick-create template subtasks after existing siblings", () => {
+    const parent = {
+      id: "task-parent",
+      title: "Parent",
+      section: "work",
+      subsection: "prs",
+      order: 2,
+      durationMin: 30,
+      minBlockMin: 15,
+      priority: 2,
+      repeat: { type: "none" },
+      createdAt: "2026-05-07T13:00:00.000Z"
+    };
+    const subtasks = buildQuickCreateTemplateSubtasks({
+      task: parent,
+      tasks: [
+        { id: "sibling-b", title: "B", section: "work", subsection: "prs", subtaskParentId: "task-parent", order: 5 },
+        { id: "sibling-a", title: "A", section: "work", subsection: "prs", subtaskParentId: "task-parent", order: 5 }
+      ],
+      taskTemplate: {
+        id: "tpl-review",
+        subtasks: [{ id: "tpl-child", title: "Next child" }]
+      },
+      idFn: () => "child-next"
+    });
+
+    assert.strictEqual(subtasks[0].order, 5.01);
+  });
+
+  it("orders right-click quick-create template subtasks after the latest sibling order", () => {
+    const parent = {
+      id: "task-parent",
+      section: "work",
+      subsection: "prs",
+      order: 2,
+      durationMin: 30,
+      minBlockMin: 15,
+      priority: 2,
+      createdAt: "2026-05-07T13:00:00.000Z"
+    };
+    const subtasks = buildQuickCreateTemplateSubtasks({
+      task: parent,
+      tasks: [
+        { id: "older", section: "work", subsection: "prs", subtaskParentId: "task-parent", order: 4 },
+        { id: "newer", section: "work", subsection: "prs", subtaskParentId: "task-parent", order: 6 }
+      ],
+      taskTemplate: { id: "tpl-review", subtasks: [{ id: "tpl-child", title: "Next child" }] },
+      idFn: () => "child-next"
+    });
+
+    assert.strictEqual(subtasks[0].order, 6.01);
+  });
+
+  it("returns no right-click quick-create subtasks without a usable template", () => {
+    assert.deepStrictEqual(buildQuickCreateTemplateSubtasks({}), []);
+    assert.deepStrictEqual(
+      buildQuickCreateTemplateSubtasks({
+        task: { id: "child-parent", subtaskParentId: "root" },
+        taskTemplate: { subtasks: [{ title: "Skip" }] },
+        idFn: () => "child"
+      }),
+      []
+    );
+    assert.deepStrictEqual(
+      buildQuickCreateTemplateSubtasks({
+        task: { id: "task-parent" },
+        taskTemplate: null,
+        idFn: () => "child"
+      }),
+      []
+    );
+  });
+
+  it("falls back to template subtask fields when parent fields are missing", () => {
+    const subtasks = buildQuickCreateTemplateSubtasks({
+      task: { id: "task-parent" },
+      tasks: null,
+      taskTemplate: {
+        id: "tpl-review",
+        subtasks: [
+          {
+            id: "tpl-child",
+            title: "Template child",
+            durationMin: 20,
+            minBlockMin: 10,
+            priority: 3
+          }
+        ]
+      },
+      idFn: () => "child-1"
+    });
+
+    assert.strictEqual(subtasks[0].section, "");
+    assert.strictEqual(subtasks[0].subsection, "");
+    assert.strictEqual(subtasks[0].durationMin, 20);
+    assert.strictEqual(subtasks[0].priority, 0);
+    assert.ok(subtasks[0].createdAt);
+  });
+
+  it("skips duplicate template subtask ids during right-click quick create", () => {
+    let nextId = 1;
+    const subtasks = buildQuickCreateTemplateSubtasks({
+      task: {
+        id: "task-parent",
+        section: "work",
+        subsection: "prs",
+        order: 1,
+        durationMin: 30,
+        minBlockMin: 15,
+        priority: 2,
+        repeat: { type: "none" },
+        createdAt: "2026-05-07T13:00:00.000Z"
+      },
+      taskTemplate: {
+        id: "tpl-review",
+        subtasks: [
+          { id: "dup", title: "First" },
+          { id: "dup", title: "Second" },
+          { title: "No id" }
+        ]
+      },
+      idFn: () => `child-${nextId++}`
+    });
+
+    assert.strictEqual(subtasks.length, 2);
+    assert.strictEqual(subtasks[0].title, "First");
+    assert.strictEqual(subtasks[1].title, "No id");
+  });
+
+  it("skips collapsing right-click quick-create parents when subtasks are unrelated", async () => {
+    const settings = { collapsedTasks: ["existing"] };
+    let saveCalled = false;
+    const result = await collapseQuickCreateTemplateSubtasks(
+      { id: "task-parent" },
+      [{ id: "child", subtaskParentId: "other" }],
+      settings,
+      async () => {
+        saveCalled = true;
+      }
+    );
+
+    assert.strictEqual(result, settings);
+    assert.strictEqual(saveCalled, false);
+    assert.strictEqual(shouldCollapseQuickCreateTemplateSubtasks(null, []), false);
+    assert.strictEqual(shouldCollapseQuickCreateTemplateSubtasks({ id: "task-parent" }, null), false);
+  });
+
+  it("collapses right-click quick-create parents with empty settings", async () => {
+    let savedSettings = null;
+    const result = await collapseQuickCreateTemplateSubtasks(
+      { id: "task-parent" },
+      [{ id: "child", subtaskParentId: "task-parent" }],
+      null,
+      async (value) => {
+        savedSettings = value;
+      }
+    );
+
+    assert.deepStrictEqual(result.collapsedTasks, ["task-parent"]);
+    assert.deepStrictEqual(savedSettings.collapsedTasks, ["task-parent"]);
+  });
+
   it("saves a quick task through injected storage dependencies", async () => {
     const saved = [];
     const task = await quickCreateTask(
@@ -264,5 +480,62 @@ describe("quick create task", () => {
     assert.strictEqual(task, saved[0]);
     assert.strictEqual(task.title, "Capture page");
     assert.strictEqual(task.createdAt, "2026-05-07T13:00:00.000Z");
+  });
+
+  it("saves right-click quick-create template subtasks and collapses the parent", async () => {
+    const savedTasks = [];
+    let savedSettings = null;
+    const task = await quickCreateTask(
+      {
+        id: "task-parent",
+        title: "Review PR",
+        link: "https://github.com/acme/repo/pull/123"
+      },
+      {
+        now: new Date("2026-05-07T13:00:00.000Z"),
+        idFn: () => "child-1",
+        getAllTasksFn: async () => [],
+        getSettingsFn: async () => ({
+          collapsedTasks: ["existing"],
+          sections: [{ id: "work", name: "Work" }],
+          subsections: {
+            work: [
+              {
+                id: "prs",
+                name: "PRs",
+                template: {
+                  title: "PR",
+                  link: "github.com/acme/repo/pull",
+                  taskTemplateId: "tpl-review"
+                }
+              }
+            ]
+          }
+        }),
+        getAllTimeMapsFn: async () => [],
+        getAllTaskTemplatesFn: async () => [
+          {
+            id: "tpl-review",
+            title: "Review",
+            subtasks: [{ id: "tpl-child-1", title: "Read diff" }]
+          }
+        ],
+        saveTaskFn: async (value) => {
+          savedTasks.push(value);
+          return value;
+        },
+        saveSettingsFn: async (value) => {
+          savedSettings = value;
+          return value;
+        }
+      }
+    );
+
+    assert.strictEqual(task.id, "task-parent");
+    assert.strictEqual(savedTasks.length, 2);
+    assert.strictEqual(savedTasks[0].id, "task-parent");
+    assert.strictEqual(savedTasks[1].id, "child-1");
+    assert.strictEqual(savedTasks[1].subtaskParentId, "task-parent");
+    assert.deepStrictEqual(savedSettings.collapsedTasks, ["existing", "task-parent"]);
   });
 });

@@ -125,7 +125,7 @@ describe("task subsection zone", () => {
     assert.strictEqual(zone.children[0].children[1].attributes["data-test-skedpal"], "task-add-row");
   });
 
-  it("renders the quick add row above the future separator inside the list", () => {
+  it("renders the quick add row after future-start tasks inside the list", () => {
     const OriginalDate = global.Date;
     const fixedNow = new OriginalDate("2026-04-14T12:00:00.000Z");
     global.Date = class extends OriginalDate {
@@ -184,16 +184,70 @@ describe("task subsection zone", () => {
       assert.strictEqual(zone.children.length, 1);
       assert.strictEqual(zone.children[0].attributes["data-test-skedpal"], "subsection-task-zone");
       assert.strictEqual(zone.children[0].children[0].dataset.taskId, "task-1");
-      assert.strictEqual(zone.children[0].children[1].attributes["data-test-skedpal"], "task-add-row");
       assert.strictEqual(
-        zone.children[0].children[2].attributes["data-test-skedpal"],
+        zone.children[0].children[1].attributes["data-test-skedpal"],
         "task-future-start-separator"
       );
-      assert.strictEqual(zone.children[0].children[2].attributes["aria-expanded"], "true");
-      assert.strictEqual(zone.children[0].children[3].dataset.taskId, "task-2");
+      assert.strictEqual(zone.children[0].children[1].attributes["aria-expanded"], "true");
+      assert.strictEqual(zone.children[0].children[2].dataset.taskId, "task-2");
+      assert.strictEqual(zone.children[0].children[3].attributes["data-test-skedpal"], "task-add-row");
     } finally {
       global.Date = OriginalDate;
     }
+  });
+
+  it("renders the quick add row for empty leaf subsections", () => {
+    const zone = buildSubsectionZone(
+      { id: "sub-1", name: "Subsection" },
+      "section-1",
+      false,
+      [],
+      buildContext([]),
+      false,
+      1,
+      {
+        enableVirtualization: false,
+        isCollapsed: false,
+        shouldCancel: null,
+        showAddTaskRow: true
+      }
+    );
+
+    assert.strictEqual(zone.children[0].children.length, 1);
+    assert.strictEqual(zone.children[0].children[0].attributes["data-test-skedpal"], "task-add-row");
+  });
+
+  it("keeps the quick add row after batched hierarchical task rendering", () => {
+    const tasks = Array.from({ length: 31 }, (_, index) => ({
+      id: `task-${index + 1}`,
+      title: `Task ${index + 1}`,
+      order: index + 1,
+      subsection: "sub-1",
+      subtaskParentId: index === 0 ? "" : "task-1",
+      durationMin: 30,
+      minBlockMin: 15,
+      timeMapIds: []
+    }));
+
+    const zone = buildSubsectionZone(
+      { id: "sub-1", name: "Subsection" },
+      "section-1",
+      false,
+      tasks,
+      buildContext(tasks),
+      false,
+      1,
+      {
+        enableVirtualization: true,
+        isCollapsed: false,
+        shouldCancel: null,
+        showAddTaskRow: true
+      }
+    );
+
+    assert.strictEqual(zone.children[0].children.length, 32);
+    assert.strictEqual(zone.children[0].children[30].dataset.taskId, "task-31");
+    assert.strictEqual(zone.children[0].children[31].attributes["data-test-skedpal"], "task-add-row");
   });
 
   it("builds child subsection inputs with no-section parent metadata", () => {

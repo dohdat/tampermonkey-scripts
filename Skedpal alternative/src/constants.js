@@ -117,6 +117,7 @@ export const TASK_STATUS_COMPLETED = "completed";
 export const SUBTASK_SCHEDULE_PARALLEL = "parallel";
 export const SUBTASK_SCHEDULE_SEQUENTIAL = "sequential";
 export const SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE = "sequential-single";
+export const SUBTASK_ORDER_OFFSET = 0.01;
 export const SCHEDULE_RELEVANT_TASK_FIELDS = Object.freeze([
   "durationMin",
   "minBlockMin",

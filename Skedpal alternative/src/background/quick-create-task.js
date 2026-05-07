@@ -4,6 +4,8 @@ import {
   DEFAULT_TASK_PRIORITY,
   DEFAULT_TASK_REPEAT,
   SUBTASK_SCHEDULE_PARALLEL,
+  SUBTASK_SCHEDULE_SEQUENTIAL,
+  SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE,
   TASK_STATUS_UNSCHEDULED,
   TASK_TITLE_MAX_LENGTH,
   THREE,
@@ -12,10 +14,16 @@ import {
 } from "../constants.js";
 import {
   getAllTasks,
+  getAllTaskTemplates,
   getAllTimeMaps,
   getSettings,
+  saveSettings,
   saveTask
 } from "../data/db.js";
+import {
+  buildQuickCreateTemplateSubtasks,
+  collapseQuickCreateTemplateSubtasks
+} from "./quick-create-template.js";
 
 const UNTITLED_TASK_TITLE = "Untitled task";
 const DATE_ONLY_LENGTH = 10;
@@ -205,7 +213,7 @@ function normalizeTaskDate(value) {
 }
 
 function normalizeSubtaskScheduleMode(value) {
-  return value === "sequential" || value === "sequential-single"
+  return value === SUBTASK_SCHEDULE_SEQUENTIAL || value === SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE
     ? value
     : SUBTASK_SCHEDULE_PARALLEL;
 }
@@ -235,6 +243,18 @@ function resolveTemplateDefaults(settings, link) {
     subsection: match.subsectionId || "",
     template: match.template || null
   };
+}
+
+function resolveDefaultTaskTemplate(settings, task, taskTemplates) {
+  if (!task?.id || task.subtaskParentId) {return null;}
+  const section = (Array.isArray(settings?.sections) ? settings.sections : [])
+    .find((entry) => entry?.id === task.section) || { id: task.section || "" };
+  const subsection = getSubsectionsForSettings(settings, section)
+    .find((entry) => entry?.id === task.subsection);
+  const taskTemplateId = subsection?.template?.taskTemplateId || "";
+  if (!taskTemplateId) {return null;}
+  return (Array.isArray(taskTemplates) ? taskTemplates : [])
+    .find((template) => template?.id === taskTemplateId) || null;
 }
 
 export function buildQuickCreateTask({
@@ -286,11 +306,14 @@ export async function quickCreateTask(payload = {}, options = {}) {
   const getAllTasksFn = options.getAllTasksFn || getAllTasks;
   const getAllTimeMapsFn = options.getAllTimeMapsFn || getAllTimeMaps;
   const getSettingsFn = options.getSettingsFn || getSettings;
+  const getAllTaskTemplatesFn = options.getAllTaskTemplatesFn || getAllTaskTemplates;
   const saveTaskFn = options.saveTaskFn || saveTask;
-  const [tasks, settings, timeMaps] = await Promise.all([
+  const saveSettingsFn = options.saveSettingsFn || saveSettings;
+  const [tasks, settings, timeMaps, taskTemplates] = await Promise.all([
     getAllTasksFn(),
     getSettingsFn(),
-    getAllTimeMapsFn()
+    getAllTimeMapsFn(),
+    getAllTaskTemplatesFn()
   ]);
   const task = buildQuickCreateTask({
     ...payload,
@@ -300,5 +323,15 @@ export async function quickCreateTask(payload = {}, options = {}) {
     now: options.now || new Date()
   });
   await saveTaskFn(task);
+  const subtasks = buildQuickCreateTemplateSubtasks({
+    task,
+    tasks,
+    taskTemplate: resolveDefaultTaskTemplate(settings, task, taskTemplates),
+    idFn: options.idFn || uuid
+  });
+  if (subtasks.length) {
+    await Promise.all(subtasks.map((subtask) => saveTaskFn(subtask)));
+    await collapseQuickCreateTemplateSubtasks(task, subtasks, settings, saveSettingsFn);
+  }
   return task;
 }

@@ -177,15 +177,19 @@ function appendRenderedTaskBatch(
 
 export function renderTaskCards(container, tasks, context, options = {}) {
   const hierarchySorted = sortTasksByHierarchy(tasks);
-  if (!hierarchySorted.length) {return;}
   const {
     batchSize = FORTY,
+    onComplete,
     shouldCancel,
     showFutureStartSeparator = false,
     now = new Date(),
     futureStartZoneId = "",
     futureStartCollapsed = false
   } = options;
+  if (!hierarchySorted.length) {
+    onComplete?.();
+    return;
+  }
   const cancelCheck = typeof shouldCancel === "function" ? shouldCancel : null;
   const partition = showFutureStartSeparator
     ? partitionTasksByFutureStart(hierarchySorted, now)
@@ -203,6 +207,7 @@ export function renderTaskCards(container, tasks, context, options = {}) {
       futureStartCollapsed,
       futureTaskCount: partition.futureTaskCount
     });
+    onComplete?.();
     return;
   }
   let renderedCount = 0;
@@ -219,6 +224,7 @@ export function renderTaskCards(container, tasks, context, options = {}) {
       });
       renderedCount += batch.length;
       container.appendChild(fragment);
-    }
+    },
+    onComplete
   });
 }

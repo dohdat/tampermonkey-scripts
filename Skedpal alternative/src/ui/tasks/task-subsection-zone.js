@@ -99,12 +99,13 @@ export function shouldVirtualizeSubsectionTaskList({
 }
 
 function renderSubsectionTaskList(subZoneList, subTasks, context, options) {
-  const { enableVirtualization, isCollapsed, renderToken, shouldCancel } = options;
+  const { enableVirtualization, isCollapsed, onComplete, renderToken, shouldCancel } = options;
   const shouldShowFutureStartSeparator = getFutureTaskSeparatorIndex(subTasks) > 0;
   const futureStartZoneId = buildFutureTaskZoneId(context.sectionId, context.subsectionId);
   const futureStartCollapsed = state.collapsedFutureTaskZones.has(futureStartZoneId);
   if (shouldVirtualizeSubsectionTaskList({ enableVirtualization, isCollapsed, tasks: subTasks })) {
     registerTaskVirtualizer({ listEl: subZoneList, tasks: subTasks, context });
+    onComplete?.();
     return shouldShowFutureStartSeparator;
   }
   renderTaskCards(subZoneList, subTasks, context, {
@@ -113,26 +114,14 @@ function renderSubsectionTaskList(subZoneList, subTasks, context, options) {
     shouldCancel,
     showFutureStartSeparator: shouldShowFutureStartSeparator,
     futureStartZoneId,
-    futureStartCollapsed
+    futureStartCollapsed,
+    onComplete
   });
   return shouldShowFutureStartSeparator;
 }
 
-function findFutureSeparatorNode(container) {
-  return Array.from(container.children || []).find(
-    (child) =>
-      child?.getAttribute?.("data-test-skedpal") === "task-future-start-separator" ||
-      child?.dataset?.testSkedpal === "task-future-start-separator"
-  ) || null;
-}
-
 function placeSubsectionAddTaskRow(subZoneList, addTaskRow) {
   if (!addTaskRow) {return;}
-  const separatorNode = findFutureSeparatorNode(subZoneList);
-  if (separatorNode) {
-    subZoneList.insertBefore(addTaskRow, separatorNode);
-    return;
-  }
   subZoneList.appendChild(addTaskRow);
 }
 
@@ -183,10 +172,10 @@ export function buildSubsectionZone(
   }, {
     enableVirtualization,
     isCollapsed,
+    onComplete: () => placeSubsectionAddTaskRow(subZoneList, addTaskRow),
     renderToken,
     shouldCancel
   });
   subZone.appendChild(subZoneList);
-  placeSubsectionAddTaskRow(subZoneList, addTaskRow);
   return subZone;
 }

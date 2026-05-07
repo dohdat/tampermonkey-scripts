@@ -1288,7 +1288,8 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task .calendar-event-time,
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--external .calendar-event-title{padding-left:var(--size-4px);padding-right:0}
 .calendar-event-modal__panel{width:min(var(--size-520px),calc(100vw - var(--space-2)));max-width:var(--size-520px)}
-.calendar-event-modal__header{position:relative;display:block;padding:calc(var(--space-0-45) + var(--size-35px) + var(--space-0-35) + var(--space-0-5)) var(--space-0-75) var(--space-0-35)}
+.calendar-event-modal__header{position:relative;display:block;padding:calc(var(--space-0-45) + var(--size-35px) + var(--space-0-35) + var(--space-0-85)) var(--space-0-75) var(--space-0-35)}
+.calendar-event-modal__header::before{content:"";position:absolute;left:0;right:0;top:calc(var(--space-0-75) + var(--size-35px) + var(--space-0-35));height:var(--size-1px);background:rgba(var(--color-lime-400-rgb),.18);pointer-events:none}
 .calendar-event-modal__body{padding:var(--space-0-45) var(--space-0-75) var(--space-0-75);gap:var(--space-0-5)}
 .calendar-event-modal__summary{display:flex;flex-direction:column;gap:var(--space-0-35);min-width:0;width:100%}
 .calendar-event-modal__eyebrow{display:inline-flex;align-items:center;gap:var(--space-0-25);width:fit-content;padding:var(--space-0-15) var(--space-0-55);border-radius:var(--size-999px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.6);background:rgba(var(--color-slate-800-rgb),.6);font-size:var(--font-size-xxs);letter-spacing:var(--letter-spacing-wide);color:var(--color-lime-300)}

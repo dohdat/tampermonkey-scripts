@@ -6,6 +6,7 @@ import { buildRepeatSummary } from "./repeat-summary.js";
 import { state } from "./state/page-state.js";
 import {
   calendarIconSvg,
+  CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP,
   CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH,
   noteIconSvg,
   subtaskIconSvg,
@@ -16,6 +17,8 @@ import { extractTaskNotesPlainText, hasTaskNotesContent } from "./tasks/task-not
 
 let detailZoomButtons = [];
 let detailZoomHandler = null;
+let detailActionButtons = [];
+let detailActionHandler = null;
 
 function getSectionLabel(sectionId) {
   const match = (state.settingsCache?.sections || []).find((section) => section.id === sectionId);
@@ -156,6 +159,18 @@ function buildDetailValueNode(row) {
     detailZoomButtons.push(value);
     return value;
   }
+  if (row.actionType) {
+    const value = document.createElement("button");
+    value.type = "button";
+    value.className =
+      "calendar-event-modal__detail-value calendar-event-modal__detail-link calendar-event-modal__detail-link--zoom";
+    value.dataset.detailActionType = row.actionType;
+    value.dataset.timeMapId = row.timeMapId || "";
+    value.title = row.title || "";
+    value.addEventListener("click", handleDetailActionClick);
+    detailActionButtons.push(value);
+    return value;
+  }
   const value = document.createElement("span");
   value.className = "calendar-event-modal__detail-value";
   return value;
@@ -288,6 +303,9 @@ function buildTaskDetailRows(task, eventMeta) {
     taskId: rootParentTask?.id || ""
   });
   pushDetailRow(rows, "TimeMap", getTimeMapLabel(eventMeta?.timeMapId), {
+    actionType: CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP,
+    timeMapId: eventMeta?.timeMapId || "",
+    title: "Edit TimeMap",
     textColor: getTimeMapColor(eventMeta?.timeMapId)
   });
   pushDetailRow(rows, "Section", getSectionLabel(task.section), {
@@ -365,6 +383,17 @@ function handleDetailZoomClick(event) {
   detailZoomHandler(payload);
 }
 
+function handleDetailActionClick(event) {
+  const target = event?.currentTarget || null;
+  if (!target?.dataset || typeof detailActionHandler !== "function") {return;}
+  const actionType = target.dataset.detailActionType || "";
+  if (!actionType) {return;}
+  detailActionHandler({
+    type: actionType,
+    timeMapId: target.dataset.timeMapId || ""
+  });
+}
+
 function clearDetailZoomListeners() {
   detailZoomButtons.forEach((button) => {
     button.removeEventListener("click", handleDetailZoomClick);
@@ -373,14 +402,25 @@ function clearDetailZoomListeners() {
   detailZoomHandler = null;
 }
 
+function clearDetailActionListeners() {
+  detailActionButtons.forEach((button) => {
+    button.removeEventListener("click", handleDetailActionClick);
+  });
+  detailActionButtons = [];
+  detailActionHandler = null;
+}
+
 export function cleanupCalendarEventModalDetails() {
   clearDetailZoomListeners();
+  clearDetailActionListeners();
 }
 
 export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
   if (!container) {return;}
   clearDetailZoomListeners();
+  clearDetailActionListeners();
   detailZoomHandler = onZoom;
+  detailActionHandler = onZoom;
   clearDetailContainer(container);
   container.classList?.add("calendar-event-modal__details--task");
   container.classList?.remove("calendar-event-modal__details--external");
@@ -420,6 +460,7 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
 export function renderExternalDetailRows(event, container) {
   if (!container) {return;}
   clearDetailZoomListeners();
+  clearDetailActionListeners();
   clearDetailContainer(container);
   container.classList?.remove("calendar-event-modal__details--task");
   container.classList?.add("calendar-event-modal__details--external");

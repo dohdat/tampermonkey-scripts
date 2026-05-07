@@ -148,13 +148,16 @@ describe("app shell layout", () => {
       css.includes("@media (max-width:640px){.calendar-event-modal__time{margin-top:0;white-space:normal}}")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__header{position:relative;display:block;padding-top:calc(var(--space-0-65) + var(--size-26px) + var(--space-0-45));padding-right:var(--space-1)}")
+      css.includes(".calendar-event-modal__header{position:relative;display:block;padding:calc(var(--space-0-45) + var(--size-26px) + var(--space-0-35)) var(--space-0-75) var(--space-0-35)}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__body{padding:var(--space-0-45) var(--space-0-75) var(--space-0-75);gap:var(--space-0-5)}")
     );
     assert.ok(
       css.includes(".calendar-event-modal__summary{display:flex;flex-direction:column;gap:var(--space-0-35);min-width:0;width:100%}")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__actions{position:absolute;top:var(--space-0-5);right:var(--space-1);display:flex;align-items:center;gap:var(--space-0-35);margin-top:0}")
+      css.includes(".calendar-event-modal__actions{position:absolute;top:var(--space-0-4);right:var(--space-0-75);display:flex;align-items:center;gap:var(--space-0-35);margin-top:0}")
     );
     assert.ok(
       css.includes(".calendar-event-modal__toolbar{display:flex;align-items:center;gap:var(--space-0-35);padding:0;border-radius:var(--radius-ui-sm);border:0;background:transparent}")

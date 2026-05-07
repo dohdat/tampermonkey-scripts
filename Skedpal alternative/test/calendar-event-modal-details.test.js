@@ -63,6 +63,22 @@ function findZoomButton(container, type) {
   return visit(container);
 }
 
+function findActionButton(container, type) {
+  const visit = (node) => {
+    for (const child of node.children || []) {
+      if (child?.dataset?.detailActionType && (!type || child.dataset.detailActionType === type)) {
+        return child;
+      }
+      const match = visit(child);
+      if (match) {
+        return match;
+      }
+    }
+    return null;
+  };
+  return visit(container);
+}
+
 function findByTestId(root, testId) {
   const matches = [];
   const visit = (node) => {
@@ -237,6 +253,70 @@ describe("calendar event modal details", () => {
     const minDurationRow = findRowByLabel(container, "Min duration");
     assert.strictEqual(durationRow?.children?.[1]?.textContent, "45 min");
     assert.strictEqual(minDurationRow?.children?.[1]?.textContent, "15 min");
+  });
+
+  it("renders the TimeMap detail as an edit action", () => {
+    const container = new FakeElement("div");
+    let action = null;
+    renderTaskDetailRows(
+      { id: "task-1", durationMin: 45 },
+      { timeMapId: "tm-1" },
+      container,
+      (payload) => {
+        action = payload;
+      }
+    );
+
+    const timeMapRow = findRowByLabel(container, "TimeMap");
+    const timeMapButton = findActionButton(container, "timemap");
+    assert.ok(timeMapButton);
+    assert.strictEqual(timeMapRow?.children?.[1], timeMapButton);
+    assert.strictEqual(timeMapButton.textContent, "Focus");
+    assert.strictEqual(timeMapButton.dataset.timeMapId, "tm-1");
+    timeMapButton.listeners.click({ currentTarget: timeMapButton });
+    assert.deepStrictEqual(action, { type: "timemap", timeMapId: "tm-1" });
+  });
+
+  it("ignores malformed TimeMap detail actions", () => {
+    const container = new FakeElement("div");
+    let action = null;
+    renderTaskDetailRows(
+      { id: "task-1", durationMin: 45 },
+      { timeMapId: "tm-1" },
+      container,
+      (payload) => {
+        action = payload;
+      }
+    );
+
+    const timeMapButton = findActionButton(container, "timemap");
+    assert.ok(timeMapButton);
+    assert.doesNotThrow(() => timeMapButton.listeners.click({}));
+    assert.strictEqual(action, null);
+
+    const actionType = timeMapButton.dataset.detailActionType;
+    timeMapButton.dataset.detailActionType = "";
+    timeMapButton.listeners.click({ currentTarget: timeMapButton });
+    assert.strictEqual(action, null);
+
+    timeMapButton.dataset.detailActionType = actionType;
+    delete timeMapButton.dataset.timeMapId;
+    timeMapButton.listeners.click({ currentTarget: timeMapButton });
+    assert.deepStrictEqual(action, { type: "timemap", timeMapId: "" });
+  });
+
+  it("does not invoke TimeMap detail actions when the handler is missing", () => {
+    const container = new FakeElement("div");
+    renderTaskDetailRows(
+      { id: "task-1", durationMin: 45 },
+      { timeMapId: "tm-1" },
+      container,
+      null
+    );
+
+    const timeMapButton = findActionButton(container, "timemap");
+    assert.ok(timeMapButton);
+    assert.doesNotThrow(() => timeMapButton.listeners.click({ currentTarget: timeMapButton }));
   });
 
   it("renders task notes in the modal details as multiline plain text", () => {
@@ -472,9 +552,12 @@ describe("calendar event modal details", () => {
     );
 
     const zoomButton = findZoomButton(container, "subsection");
+    const timeMapButton = findActionButton(container, "timemap");
     assert.ok(zoomButton?.listeners?.click);
+    assert.ok(timeMapButton?.listeners?.click);
     cleanupCalendarEventModalDetails();
     assert.strictEqual(zoomButton.listeners.click, undefined);
+    assert.strictEqual(timeMapButton.listeners.click, undefined);
 
     const externalContainer = new FakeElement("div");
     renderExternalDetailRows(
@@ -561,6 +644,26 @@ describe("calendar event modal details", () => {
     const calendarRow = findRowByLabel(container, "Calendar Link");
     assert.strictEqual(meetingRow.children?.[1]?.href, meetingLink);
     assert.strictEqual(calendarRow.children?.[1]?.href, calendarLink);
+  });
+
+  it("keeps separate external links when the calendar link is not URL-shaped", () => {
+    const container = new FakeElement("div");
+    const meetingLink = "https://zoom.us/j/123456";
+    const calendarLink = "not a url";
+
+    renderExternalDetailRows(
+      {
+        id: "event-1",
+        calendarId: "cal-1",
+        title: "Planning sync",
+        description: `Video link: ${meetingLink}`,
+        link: calendarLink
+      },
+      container
+    );
+
+    assert.strictEqual(findRowByLabel(container, "Meeting")?.children?.[1]?.href, meetingLink);
+    assert.strictEqual(findRowByLabel(container, "Calendar Link")?.children?.[1]?.href, calendarLink);
   });
 
   it("deduplicates external links when the title link matches the calendar link", () => {

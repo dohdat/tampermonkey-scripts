@@ -1,4 +1,5 @@
 import {
+  CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP,
   domRefs
 } from "./constants.js";
 import { state } from "./state/page-state.js";
@@ -122,6 +123,13 @@ async function zoomTaskFromModal(task) {
   const { navigateToZoomFilter } = await import("./navigation.js");
   navigateToZoomFilter(payload);
   closeCalendarEventModal();
+}
+
+async function openTimeMapEditFromModal(timeMapId) {
+  if (!timeMapId) {return;}
+  const { openTimeMapEditById } = await import("./time-maps.js");
+  closeCalendarEventModal();
+  await openTimeMapEditById(timeMapId, state.tasksTimeMapsCache || [], { openInPlace: true });
 }
 
 function triggerTaskButton(selector) {
@@ -248,6 +256,10 @@ function applyCalendarEventModalFields(task, eventMeta) {
   );
   renderTaskDetailRows(task, eventMeta, calendarEventModalDetails, (payload) => {
     if (!payload) {return;}
+    if (payload.type === CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP && payload.timeMapId) {
+      openTimeMapEditFromModal(payload.timeMapId);
+      return;
+    }
     if (payload.type === "task" && payload.taskId) {
       const targetTask = state.tasksCache.find((entry) => entry.id === payload.taskId);
       if (targetTask) {

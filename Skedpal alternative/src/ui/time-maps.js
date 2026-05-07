@@ -14,9 +14,9 @@ import { pickTimeMapColor } from "./time-map-colors.js";
 import { appendExternalCalendarOptions, getExternalCalendarOptionNodes } from "./time-map-external-options.js";
 import { buildTimeMapOptionLabel, buildTimeMapOptionSection } from "./time-map-option-groups.js";
 import { buildTaskTimeMapOverrideAction } from "./time-map-task-option-action.js";
-import { setDisclosureButtonState } from "./task-templates-utils.js";
 import { buildDefaultTimeMapRules, getDuplicatedRulesForAllDays, getTimeMapDayRowsList, sortTimeMapDayRows, syncTimeMapDaySelectOptions } from "./time-map-day-utils.js";
 import { appendTimeMapBlockRow, removeTimeMapBlockRow } from "./time-map-row-actions.js";
+import { ensureTimeMapSectionExpanded, portalTimeMapModalToBody, registerClickListener, restoreTimeMapModalParent } from "./time-map-modal-portal.js";
 import {
   minutesToTimeString,
   normalizeTimeRange,
@@ -473,12 +473,6 @@ export function resetTimeMapForm() {
   }
 }
 
-function registerClickListener(target, handler, cleanupFns) {
-  if (!target) {return;}
-  target.addEventListener("click", handler);
-  cleanupFns.push(() => target.removeEventListener("click", handler));
-}
-
 function setupTimeMapDayRowsInteractions(timeMapDayRows, cleanupFns) {
   if (!timeMapDayRows) {return;}
   timeMapDayRows.addEventListener("click", handleTimeMapDayRowsClick);
@@ -508,19 +502,6 @@ function ensureDefaultTimeMapDayRows(timeMapDayRows) {
   renderDayRows(timeMapDayRows, buildDefaultTimeMapRules());
 }
 
-function ensureTimeMapSectionExpanded() {
-  const timeMapSectionContent = getTimeMapSectionContent();
-  const timeMapSectionToggleBtn = getTimeMapSectionToggleBtn();
-  if (!timeMapSectionContent) {return;}
-  timeMapSectionContent.classList.remove("hidden");
-  if (!timeMapSectionToggleBtn) {return;}
-  timeMapSectionToggleBtn.dataset.collapsed = "false";
-  setDisclosureButtonState(timeMapSectionToggleBtn, true, {
-    expandedLabel: "Collapse TimeMaps",
-    collapsedLabel: "Expand TimeMaps"
-  });
-}
-
 export function initTimeMapFormInteractions() {
   const cleanupFns = [];
   const timeMapDayAdd = getTimeMapDayAdd();
@@ -542,18 +523,25 @@ export function initTimeMapFormInteractions() {
   };
 }
 
-export function openTimeMapForm() {
+export function openTimeMapForm(options = {}) {
   ensureDefaultTimeMapDayRows(getTimeMapDayRows());
-  ensureTimeMapSectionExpanded();
+  ensureTimeMapSectionExpanded(getTimeMapSectionContent(), getTimeMapSectionToggleBtn());
+  if (options.portalToBody) {
+    portalTimeMapModalToBody(getTimeMapModal());
+  }
   showTimeMapModal(getTimeMapModal(), getTimeMapFormWrap());
 }
-export function closeTimeMapForm() { hideTimeMapModal(getTimeMapModal(), getTimeMapFormWrap()); }
+export function closeTimeMapForm() {
+  hideTimeMapModal(getTimeMapModal(), getTimeMapFormWrap());
+  restoreTimeMapModalParent();
+}
 
 async function handleTimeMapEdit(editId, timeMaps, options = {}) {
   const model = resolveTimeMapEditModel(editId, timeMaps);
   if (!model) {return;}
   applyTimeMapEditModel(model);
-  openTimeMapForm();
+  openTimeMapForm({ portalToBody: Boolean(options.openInPlace) });
+  if (options.openInPlace) {return;}
   const switchView = options.switchViewFn || (await import("./navigation.js")).switchView;
   switchView("settings");
 }

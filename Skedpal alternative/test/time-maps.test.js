@@ -1118,6 +1118,41 @@ describe("time maps", () => {
     assert.strictEqual(elements.get("timemap-modal").classList.contains("hidden"), false);
   });
 
+  it("opens timemap edits in place without switching to settings", async () => {
+    let switchedView = "";
+    const originalParent = new FakeElement("div");
+    const modal = elements.get("timemap-modal");
+    originalParent.appendChild(modal);
+    state.settingsCache = { ...state.settingsCache, defaultTimeMapId: "tm-1" };
+
+    await openTimeMapEditById(
+      "tm-1",
+      [{
+        id: "tm-1",
+        name: "Office",
+        rules: [{ day: 2, startTime: "10:00", endTime: "12:00" }]
+      }],
+      {
+        openInPlace: true,
+        switchViewFn: (viewId) => {
+          switchedView = viewId;
+        }
+      }
+    );
+
+    assert.strictEqual(elements.get("timemap-id").value, "tm-1");
+    assert.strictEqual(elements.get("timemap-name").value, "Office");
+    assert.strictEqual(switchedView, "");
+    assert.strictEqual(modal.parentNode, document.body);
+    assert.strictEqual(document.body.children.includes(modal), true);
+    assert.strictEqual(originalParent.children.includes(modal), false);
+
+    closeTimeMapForm();
+
+    assert.strictEqual(modal.parentNode, originalParent);
+    assert.strictEqual(originalParent.children.includes(modal), true);
+  });
+
   it("returns early when opening a timemap edit without an id", async () => {
     elements.get("timemap-name").value = "";
     await openTimeMapEditById("");

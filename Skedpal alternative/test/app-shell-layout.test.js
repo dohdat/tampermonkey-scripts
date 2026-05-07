@@ -653,13 +653,16 @@ describe("app shell layout", () => {
       css.includes(".calendar-event-title--with-actions .calendar-event-title-main{display:inline;overflow:visible;text-overflow:clip;-webkit-line-clamp:unset}")
     );
     assert.ok(
-      css.includes(".calendar-event-title-actions{position:static;z-index:2;display:inline-flex;align-items:center;justify-content:flex-start;gap:var(--space-0-15);min-width:max-content;line-height:1;vertical-align:middle;opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease}")
+      css.includes(".calendar-event-title-actions{position:static;z-index:2;display:inline-flex;align-items:center;justify-content:flex-start;gap:var(--space-0-15);margin-left:var(--space-0-35);min-width:max-content;line-height:1;vertical-align:middle;opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease}")
     );
     assert.ok(
       css.includes(".calendar-event:hover .calendar-event-title-actions,.calendar-event:focus-within .calendar-event-title-actions{opacity:.9;pointer-events:auto}")
     );
     assert.ok(
       css.includes(".calendar-event-title-actions .calendar-event-action-link{display:inline-flex;align-items:center;justify-content:center;width:var(--size-20px);height:var(--size-20px);border-radius:var(--radius-ui-sm);background:transparent;color:currentColor;opacity:1;pointer-events:auto;text-decoration:none;vertical-align:middle;transition:background var(--motion-base) ease,color var(--motion-base) ease,opacity var(--motion-base) ease}")
+    );
+    assert.ok(
+      css.includes('.calendar-event-title-actions [data-test-skedpal="calendar-event-video-link"]{width:var(--size-24px);height:var(--size-24px);color:rgba(var(--color-white-rgb),.96)}')
     );
     assert.ok(
       css.includes(".calendar-event-title-actions .calendar-event-action-link:hover,.calendar-event-title-actions .calendar-event-action-link:focus-visible{background:rgba(var(--color-slate-700-rgb),.72);color:currentColor;opacity:1}")

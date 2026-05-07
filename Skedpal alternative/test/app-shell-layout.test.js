@@ -148,7 +148,7 @@ describe("app shell layout", () => {
       css.includes("@media (max-width:640px){.calendar-event-modal__time{margin-top:0;white-space:normal}}")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__header{position:relative;display:block;padding:calc(var(--space-0-45) + var(--size-26px) + var(--space-0-35)) var(--space-0-75) var(--space-0-35)}")
+      css.includes(".calendar-event-modal__header{position:relative;display:block;padding:calc(var(--space-0-45) + var(--size-35px) + var(--space-0-35)) var(--space-0-75) var(--space-0-35)}")
     );
     assert.ok(
       css.includes(".calendar-event-modal__body{padding:var(--space-0-45) var(--space-0-75) var(--space-0-75);gap:var(--space-0-5)}")
@@ -157,13 +157,19 @@ describe("app shell layout", () => {
       css.includes(".calendar-event-modal__summary{display:flex;flex-direction:column;gap:var(--space-0-35);min-width:0;width:100%}")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__actions{position:absolute;top:var(--space-0-4);right:var(--space-0-75);display:flex;align-items:center;gap:var(--space-0-35);margin-top:0}")
+      css.includes(".calendar-event-modal__actions{position:absolute;top:var(--space-0-75);right:var(--space-0-75);display:flex;align-items:center;gap:var(--space-0-35);margin-top:0}")
     );
     assert.ok(
       css.includes(".calendar-event-modal__toolbar{display:flex;align-items:center;gap:var(--space-0-35);padding:0;border-radius:var(--radius-ui-sm);border:0;background:transparent}")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__actions .modal-close-btn{width:var(--size-26px);height:var(--size-26px);border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.7);background:rgba(var(--color-slate-900-rgb),.45)}")
+      css.includes(".calendar-event-modal__actions .calendar-event-modal__icon-btn,.calendar-event-modal__actions .modal-close-btn{width:var(--size-35px);height:var(--size-35px)}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__actions .calendar-event-modal__icon-btn svg,.calendar-event-modal__actions .modal-close-icon{width:var(--size-18px);height:var(--size-18px)}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__actions .modal-close-btn{border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.7);background:rgba(var(--color-slate-900-rgb),.45)}")
     );
     assert.ok(
       css.includes(".calendar-event-modal__icon-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-26px);height:var(--size-26px);border-radius:var(--radius-ui-sm);border:0;background:transparent;color:var(--color-slate-300);transition:background-color var(--motion-base) ease,color var(--motion-base) ease}")

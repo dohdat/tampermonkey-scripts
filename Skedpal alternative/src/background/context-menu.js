@@ -1,7 +1,9 @@
 import {
   CREATE_TASK_MENU_ID,
+  CREATE_TASK_QUICK_MENU_ID,
   CREATE_TASK_OVERLAY_SCRIPT
 } from "../constants.js";
+import { quickCreateTask } from "./quick-create-task.js";
 
 const URL_PATTERN = /https?:\/\/[^\s]+/i;
 
@@ -59,6 +61,11 @@ export function ensureContextMenu() {
     chrome.contextMenus.create({
       id: CREATE_TASK_MENU_ID,
       title: "Create task",
+      contexts: ["page", "selection", "link"]
+    });
+    chrome.contextMenus.create({
+      id: CREATE_TASK_QUICK_MENU_ID,
+      title: "Quick create",
       contexts: ["page", "selection", "link"]
     });
   });
@@ -154,14 +161,40 @@ export function openSkedpalCreateTaskOverlayInPage(url) {
   return window.skedpalCreateTaskOverlayOpen(url);
 }
 
-export async function handleContextMenuClick(info, tab) {
-  if (info.menuItemId !== CREATE_TASK_MENU_ID) {return;}
+function isCreateTaskMenuItem(menuItemId) {
+  return menuItemId === CREATE_TASK_MENU_ID || menuItemId === CREATE_TASK_QUICK_MENU_ID;
+}
+
+function showQuickCreateNotification(task) {
+  if (!chrome.notifications?.create) {return;}
+  chrome.notifications.create({
+    type: "basic",
+    iconUrl: chrome.runtime.getURL("icons/icon48.png"),
+    title: "Task created",
+    message: task?.title || "Quick task saved."
+  });
+}
+
+export async function handleContextMenuClick(info, tab, options = {}) {
+  if (!isCreateTaskMenuItem(info.menuItemId)) {return;}
   const baseUrl = chrome.runtime.getURL("pages/index.html");
   const tabId = tab?.id ?? info?.tabId;
   const createTaskInfo = await resolveCreateTaskInfo(info, tabId);
   const pageTitle = createTaskInfo.selectionText || createTaskInfo.linkText
     ? ""
     : await resolvePageTitle(createTaskInfo, tab);
+  if (info.menuItemId === CREATE_TASK_QUICK_MENU_ID) {
+    const title = resolveCreateTaskTitle(createTaskInfo, pageTitle);
+    const link = resolveCreateTaskLink(createTaskInfo);
+    try {
+      const quickCreateTaskFn = options.quickCreateTaskFn || quickCreateTask;
+      const task = await quickCreateTaskFn({ title, link });
+      showQuickCreateNotification(task);
+    } catch (error) {
+      console.warn("Failed to quick create task.", error);
+    }
+    return;
+  }
   const createTaskUrl = buildCreateTaskUrl(createTaskInfo, baseUrl, pageTitle);
   const opened = await openCreateTaskOverlay(tabId, createTaskUrl);
   if (!opened) {

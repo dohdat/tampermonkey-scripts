@@ -208,6 +208,7 @@ export const GOOGLE_CALENDAR_SYNC_MIN_DAYS = ONE;
 export const RESCHEDULE_SYNC_MIN_DELAY_MS = 300;
 export const RESCHEDULE_SYNC_MAX_DELAY_MS = 500;
 export const CREATE_TASK_MENU_ID = "skedpal-create-task";
+export const CREATE_TASK_QUICK_MENU_ID = "skedpal-quick-create-task";
 export const CREATE_TASK_OVERLAY_SCRIPT = "src/content/create-task-overlay.js";
 export const GOOGLE_API_BASE = "https://www.googleapis.com/calendar/v3";
 export const DB_NAME = "personal-skedpal";

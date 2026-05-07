@@ -8,7 +8,10 @@ import {
   handleContextMenuClick,
   openSkedpalCreateTaskOverlayInPage
 } from "../src/background/context-menu.js";
-import { CREATE_TASK_MENU_ID } from "../src/constants.js";
+import {
+  CREATE_TASK_MENU_ID,
+  CREATE_TASK_QUICK_MENU_ID
+} from "../src/constants.js";
 
 describe("background context menu helpers", () => {
   const originalChrome = globalThis.chrome;
@@ -264,6 +267,11 @@ describe("background context menu helpers", () => {
       title: "Create task",
       contexts: ["page", "selection", "link"]
     });
+    assert.deepStrictEqual(calls[2].payload, {
+      id: CREATE_TASK_QUICK_MENU_ID,
+      title: "Quick create",
+      contexts: ["page", "selection", "link"]
+    });
   });
 
   it("skips context menu setup when the API is unavailable", () => {
@@ -379,6 +387,123 @@ describe("background context menu helpers", () => {
 
     assert.strictEqual(openSkedpalCreateTaskOverlayInPage("https://extension/page"), true);
     assert.strictEqual(openedUrl, "https://extension/page");
+  });
+
+  it("quick creates a task without opening the overlay", async () => {
+    const scripts = [];
+    const notifications = [];
+    const quickPayloads = [];
+    globalThis.chrome = {
+      runtime: {
+        getURL: (path) => `https://extension/${path}`
+      },
+      notifications: {
+        create(payload) {
+          notifications.push(payload);
+        }
+      },
+      scripting: {
+        async executeScript(payload) {
+          scripts.push(payload);
+          return [];
+        }
+      },
+      tabs: {
+        create() {
+          throw new Error("quick create should not open a tab");
+        }
+      }
+    };
+
+    await handleContextMenuClick(
+      {
+        menuItemId: CREATE_TASK_QUICK_MENU_ID,
+        selectionText: "Read the docs",
+        pageUrl: "https://example.com/docs"
+      },
+      { id: 7, title: "Example Page" },
+      {
+        quickCreateTaskFn: async (payload) => {
+          quickPayloads.push(payload);
+          return { title: payload.title };
+        }
+      }
+    );
+
+    assert.deepStrictEqual(quickPayloads, [
+      { title: "Read the docs", link: "https://example.com/docs" }
+    ]);
+    assert.strictEqual(scripts.length, 0);
+    assert.strictEqual(notifications.length, 1);
+    assert.strictEqual(notifications[0].title, "Task created");
+    assert.strictEqual(notifications[0].message, "Read the docs");
+  });
+
+  it("quick create resolves clicked link text before saving", async () => {
+    const quickPayloads = [];
+    globalThis.chrome = {
+      runtime: {
+        getURL: (path) => `https://extension/${path}`
+      },
+      scripting: {
+        async executeScript(payload) {
+          if (payload.func?.name === "findLinkTextInPage") {
+            return [{ result: "MR title" }];
+          }
+          return [];
+        }
+      }
+    };
+
+    await handleContextMenuClick(
+      {
+        menuItemId: CREATE_TASK_QUICK_MENU_ID,
+        linkUrl: "https://example.com/team/project/-/merge_requests/18290",
+        pageUrl: "https://example.com"
+      },
+      { id: 7, title: "Example Page" },
+      {
+        quickCreateTaskFn: async (payload) => {
+          quickPayloads.push(payload);
+          return { title: payload.title };
+        }
+      }
+    );
+
+    assert.deepStrictEqual(quickPayloads, [
+      {
+        title: "MR title",
+        link: "https://example.com/team/project/-/merge_requests/18290"
+      }
+    ]);
+  });
+
+  it("logs quick create failures without opening the modal", async () => {
+    let warned = false;
+    const originalWarn = console.warn;
+    console.warn = () => {
+      warned = true;
+    };
+    globalThis.chrome = {
+      runtime: {
+        getURL: (path) => `https://extension/${path}`
+      }
+    };
+    try {
+      await handleContextMenuClick(
+        { menuItemId: CREATE_TASK_QUICK_MENU_ID, pageUrl: "https://example.com/page" },
+        { id: 7, title: "Example Page" },
+        {
+          quickCreateTaskFn: async () => {
+            throw new Error("save failed");
+          }
+        }
+      );
+    } finally {
+      console.warn = originalWarn;
+    }
+
+    assert.strictEqual(warned, true);
   });
 
   it("falls back to a new tab when overlay injection is unavailable", async () => {

@@ -1,0 +1,304 @@
+import {
+  DEFAULT_TASK_DURATION_MIN,
+  DEFAULT_TASK_MIN_BLOCK_MIN,
+  DEFAULT_TASK_PRIORITY,
+  DEFAULT_TASK_REPEAT,
+  SUBTASK_SCHEDULE_PARALLEL,
+  TASK_STATUS_UNSCHEDULED,
+  TASK_TITLE_MAX_LENGTH,
+  THREE,
+  THIRTY_SIX,
+  TWO
+} from "../constants.js";
+import {
+  getAllTasks,
+  getAllTimeMaps,
+  getSettings,
+  saveTask
+} from "../data/db.js";
+
+const UNTITLED_TASK_TITLE = "Untitled task";
+const DATE_ONLY_LENGTH = 10;
+const URL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:\/\//i;
+
+function uuid() {
+  return globalThis.crypto?.randomUUID
+    ? globalThis.crypto.randomUUID()
+    : Math.random().toString(THIRTY_SIX).slice(TWO);
+}
+
+function getContainerKey(section = "", subsection = "") {
+  return `${section || ""}__${subsection || ""}`;
+}
+
+function getNextOrder(section = "", subsection = "", tasks = []) {
+  const key = getContainerKey(section, subsection);
+  return (Array.isArray(tasks) ? tasks : []).reduce((max, task) => {
+    if (getContainerKey(task?.section, task?.subsection) !== key) {return max;}
+    const order = Number(task?.order);
+    return Number.isFinite(order) ? Math.max(max, order) : max;
+  }, 0) + 1;
+}
+
+function resolveDefaultSection(settings = {}) {
+  const sections = Array.isArray(settings?.sections) ? settings.sections : [];
+  const workSection = sections.find((section) => section?.name?.toLowerCase() === "work");
+  return workSection?.id || sections[0]?.id || "";
+}
+
+function resolveDefaultTimeMapIds(settings = {}, timeMaps = [], template = null) {
+  if (Array.isArray(template?.timeMapIds) && template.timeMapIds.length) {
+    return [...template.timeMapIds];
+  }
+  const defaultId = settings?.defaultTimeMapId || "";
+  if (!defaultId) {return [];}
+  const timeMapIds = new Set((Array.isArray(timeMaps) ? timeMaps : []).map((timeMap) => timeMap?.id));
+  return timeMapIds.has(defaultId) ? [defaultId] : [];
+}
+
+function normalizeTitle(title = "", link = "") {
+  const sourceTitle = String(title || "").trim();
+  const sourceLink = String(link || "").trim();
+  const value = sourceTitle || sourceLink || UNTITLED_TASK_TITLE;
+  return value.slice(0, TASK_TITLE_MAX_LENGTH);
+}
+
+function buildReferenceCandidates(value) {
+  if (URL_SCHEME_PATTERN.test(value)) {
+    return [value];
+  }
+  return [value, `https://${value}`];
+}
+
+function normalizeReferenceHost(rawHost = "") {
+  const host = (rawHost || "").replace(/^www\./i, "").toLowerCase();
+  if (host === "slack.com" || host.endsWith(".slack.com")) {
+    return "slack.com";
+  }
+  return host;
+}
+
+function normalizeParsedReferenceUrl(url) {
+  const host = normalizeReferenceHost(url.hostname || "");
+  const path = (url.pathname || "").replace(/\/+$/u, "");
+  const search = url.search || "";
+  return `${host}${path === "/" ? "" : path}${search}`;
+}
+
+function parseReferenceCandidate(candidate) {
+  try {
+    return normalizeParsedReferenceUrl(new URL(candidate));
+  } catch {
+    return "";
+  }
+}
+
+function parseReferenceLink(rawValue) {
+  const value = String(rawValue || "").trim();
+  if (!value) {return "";}
+  const candidates = buildReferenceCandidates(value);
+  for (const candidate of candidates) {
+    const normalized = parseReferenceCandidate(candidate);
+    if (normalized) {
+      return normalized;
+    }
+  }
+  return normalizeReferenceHost(value).replace(/\/+$/u, "").toLowerCase();
+}
+
+function hasReferenceMatch(targetValue, referenceValue) {
+  if (!targetValue || !referenceValue) {return false;}
+  if (targetValue === referenceValue) {return true;}
+  if (!targetValue.startsWith(referenceValue)) {return false;}
+  const boundary = targetValue.charAt(referenceValue.length);
+  return boundary === "/" || boundary === "?" || boundary === "&" || boundary === "#";
+}
+
+function getReferenceMatchScore(referenceLink, targetLink) {
+  const targetValue = parseReferenceLink(targetLink);
+  const referenceValue = parseReferenceLink(referenceLink);
+  if (!hasReferenceMatch(targetValue, referenceValue)) {return 0;}
+  return referenceValue.length;
+}
+
+function normalizeSubsectionTemplate(template = {}) {
+  const safeTemplate = template || {};
+  return {
+    title: "",
+    link: "",
+    taskTemplateId: "",
+    durationMin: DEFAULT_TASK_DURATION_MIN,
+    minBlockMin: DEFAULT_TASK_MIN_BLOCK_MIN,
+    priority: DEFAULT_TASK_PRIORITY,
+    deadline: "",
+    startFrom: "",
+    repeat: { ...DEFAULT_TASK_REPEAT },
+    timeMapIds: [],
+    availabilityRules: [],
+    timeMapOverrides: {},
+    subtaskScheduleMode: SUBTASK_SCHEDULE_PARALLEL,
+    reminderDays: [],
+    ...safeTemplate
+  };
+}
+
+function getSubsectionsForSettings(settings = {}, section = {}) {
+  const subsectionMap = settings?.subsections || {};
+  let list = Array.isArray(subsectionMap[section.id]) ? subsectionMap[section.id] : [];
+  if (!list.length && section.name && Array.isArray(subsectionMap[section.name])) {
+    list = subsectionMap[section.name];
+  }
+  return list.map((subsection) => ({
+    favorite: false,
+    parentId: "",
+    ...subsection,
+    template: normalizeSubsectionTemplate(subsection?.template)
+  }));
+}
+
+function findSubsectionMatchByReferenceLink(settings = {}, targetLink = "") {
+  if (!parseReferenceLink(targetLink)) {return null;}
+  const sections = Array.isArray(settings?.sections) ? settings.sections : [];
+  let bestMatch = null;
+
+  sections.forEach((section) => {
+    const subsectionList = getSubsectionsForSettings(settings, section);
+    const parentIds = new Set(
+      subsectionList.map((subsection) => subsection.parentId || "").filter(Boolean)
+    );
+    subsectionList.forEach((subsection) => {
+      if (parentIds.has(subsection.id)) {return;}
+      const score = getReferenceMatchScore(subsection?.template?.link, targetLink);
+      if (!score) {return;}
+      if (!bestMatch || score > bestMatch.score) {
+        bestMatch = {
+          sectionId: section.id,
+          subsectionId: subsection.id,
+          template: subsection.template,
+          score
+        };
+      }
+    });
+  });
+
+  return bestMatch;
+}
+
+function toPositiveNumberOr(value, fallback) {
+  const numberValue = Number(value);
+  return Number.isFinite(numberValue) && numberValue > 0 ? numberValue : fallback;
+}
+
+function cloneArray(value) {
+  return Array.isArray(value) ? value.map((entry) => ({ ...entry })) : [];
+}
+
+function normalizeTaskDate(value) {
+  if (!value) {return null;}
+  const dateOnly = String(value).slice(0, DATE_ONLY_LENGTH);
+  const parts = dateOnly.split("-").map((part) => Number(part));
+  if (parts.length !== THREE || parts.some((part) => !Number.isFinite(part))) {return null;}
+  const [year, month, day] = parts;
+  const localDate = new Date(year, month - 1, day, 0, 0, 0, 0);
+  if (Number.isNaN(localDate.getTime())) {return null;}
+  return localDate.toISOString();
+}
+
+function normalizeSubtaskScheduleMode(value) {
+  return value === "sequential" || value === "sequential-single"
+    ? value
+    : SUBTASK_SCHEDULE_PARALLEL;
+}
+
+function mergeTemplateTitle(templateTitle = "", title = "") {
+  const prefix = String(templateTitle || "").trim();
+  const trimmedTitle = String(title || "").trim();
+  if (!prefix) {return trimmedTitle;}
+  if (!trimmedTitle) {return prefix;}
+  if (trimmedTitle.toLowerCase().startsWith(prefix.toLowerCase())) {
+    return trimmedTitle;
+  }
+  return `${prefix} ${trimmedTitle}`;
+}
+
+function resolveTemplateDefaults(settings, link) {
+  const match = findSubsectionMatchByReferenceLink(settings, link);
+  if (!match) {
+    return {
+      section: resolveDefaultSection(settings),
+      subsection: "",
+      template: null
+    };
+  }
+  return {
+    section: match.sectionId || resolveDefaultSection(settings),
+    subsection: match.subsectionId || "",
+    template: match.template || null
+  };
+}
+
+export function buildQuickCreateTask({
+  title = "",
+  link = "",
+  tasks = [],
+  settings = {},
+  timeMaps = [],
+  id = uuid(),
+  now = new Date()
+} = {}) {
+  const { section, subsection, template } = resolveTemplateDefaults(settings, link);
+  const repeat = template?.repeat ? { ...template.repeat } : { ...DEFAULT_TASK_REPEAT };
+  return {
+    id,
+    title: normalizeTitle(mergeTemplateTitle(template?.title, title), link),
+    createdAt: now.toISOString(),
+    durationMin: toPositiveNumberOr(template?.durationMin, DEFAULT_TASK_DURATION_MIN),
+    minBlockMin: toPositiveNumberOr(template?.minBlockMin, DEFAULT_TASK_MIN_BLOCK_MIN),
+    priority: toPositiveNumberOr(template?.priority, DEFAULT_TASK_PRIORITY),
+    deadline: normalizeTaskDate(template?.deadline),
+    startFrom: normalizeTaskDate(template?.startFrom),
+    subtaskParentId: null,
+    link: String(link || "").trim(),
+    notes: template?.notes || "",
+    timeMapIds: resolveDefaultTimeMapIds(settings, timeMaps, template),
+    availabilityRules: cloneArray(template?.availabilityRules),
+    timeMapOverrides: { ...(template?.timeMapOverrides || {}) },
+    section,
+    subsection,
+    order: getNextOrder(section, subsection, tasks),
+    subtaskScheduleMode: normalizeSubtaskScheduleMode(template?.subtaskScheduleMode),
+    repeat,
+    streakEnabled: Boolean(template?.streakEnabled && repeat?.type !== DEFAULT_TASK_REPEAT.type),
+    reminders: [],
+    completed: false,
+    completedAt: null,
+    completedOccurrences: [],
+    scheduleStatus: TASK_STATUS_UNSCHEDULED,
+    scheduledStart: null,
+    scheduledEnd: null,
+    scheduledTimeMapId: null,
+    scheduledInstances: [],
+    repeatAnchor: null
+  };
+}
+
+export async function quickCreateTask(payload = {}, options = {}) {
+  const getAllTasksFn = options.getAllTasksFn || getAllTasks;
+  const getAllTimeMapsFn = options.getAllTimeMapsFn || getAllTimeMaps;
+  const getSettingsFn = options.getSettingsFn || getSettings;
+  const saveTaskFn = options.saveTaskFn || saveTask;
+  const [tasks, settings, timeMaps] = await Promise.all([
+    getAllTasksFn(),
+    getSettingsFn(),
+    getAllTimeMapsFn()
+  ]);
+  const task = buildQuickCreateTask({
+    ...payload,
+    tasks,
+    settings,
+    timeMaps,
+    now: options.now || new Date()
+  });
+  await saveTaskFn(task);
+  return task;
+}

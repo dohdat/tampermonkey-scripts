@@ -665,7 +665,7 @@ describe("app shell layout", () => {
       css.includes(".calendar-event--task .calendar-event-title-link{color:var(--color-lime-300);text-decoration-color:var(--color-lime-400)}")
     );
     assert.ok(
-      css.includes(".calendar-event-title-link-text{display:inline;background-image:linear-gradient(currentColor,currentColor);background-repeat:no-repeat;background-position:0 calc(100% - var(--size-1px));background-size:100% var(--size-2px);text-decoration:none}")
+      css.includes(".calendar-event-title-link-text{display:inline-block;line-height:1.08;padding-bottom:var(--size-1px);border-bottom:var(--size-1px) solid currentColor;background:none;text-decoration:none}")
     );
     assert.ok(
       css.includes(".calendar-event-title-actions .calendar-event-title-link:hover .open-in-new-tab-icon,.calendar-event-title-actions .calendar-event-title-link:focus-visible .open-in-new-tab-icon,.calendar-event-title-actions .calendar-event-action-link:hover .calendar-event-icon--video,.calendar-event-title-actions .calendar-event-action-link:focus-visible .calendar-event-icon--video{transform:none}")

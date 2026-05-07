@@ -684,7 +684,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .title-hover-group:hover .title-actions{opacity:1;pointer-events:auto}
 .title-hover-group:has(.title-actions :focus-visible) .title-actions{opacity:1;pointer-events:auto}
 .task-actions-menu-open .title-actions{opacity:1;pointer-events:auto}
-.section-title-row,.subsection-title-row{position:relative;padding-left:calc(var(--size-26px) + var(--space-0-15));margin-left:calc((var(--size-26px) + var(--space-0-15)) * -0.45)}
+.section-title-row,.subsection-title-row{position:relative;padding-left:calc(var(--size-26px) + var(--space-0-15));margin-left:calc((var(--size-26px) + var(--space-0-15)) * -0.45);cursor:pointer;user-select:none}
 .subsection-title-row{padding-left:calc(var(--size-26px) + var(--space-0-25));margin-left:0}
 [data-test-skedpal="section-title-text"],[data-test-skedpal="subsection-title-text"]{display:inline-flex;align-items:center;min-height:var(--size-26px);line-height:1}
 [data-test-skedpal="subsection-title-text"],.subsection-collapsed-task-count{transform:translateY(calc(var(--size-1px) * -1))}

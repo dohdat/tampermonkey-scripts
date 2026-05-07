@@ -18,7 +18,7 @@ describe("section header layout", () => {
     const renderSource = readProjectFile("src", "ui", "tasks", "tasks-render.js");
 
     assert.ok(
-      css.includes(".section-title-row,.subsection-title-row{position:relative;padding-left:calc(var(--size-26px) + var(--space-0-15));margin-left:calc((var(--size-26px) + var(--space-0-15)) * -0.45)}")
+      css.includes(".section-title-row,.subsection-title-row{position:relative;padding-left:calc(var(--size-26px) + var(--space-0-15));margin-left:calc((var(--size-26px) + var(--space-0-15)) * -0.45);cursor:pointer;user-select:none}")
     );
     assert.ok(
       css.includes(".subsection-title-row{padding-left:calc(var(--size-26px) + var(--space-0-25));margin-left:0}")

@@ -73,21 +73,47 @@ function hasIgnoredTooltipAncestor(element) {
   return false;
 }
 
+function getOverflowTooltipTarget(element) {
+  const selector = normalizeTooltipText(
+    element.getAttribute("data-skedpal-tooltip-overflow-target")
+  );
+  if (!selector) {return null;}
+  if (selector === "self") {return element;}
+  return typeof element.querySelector === "function" ? element.querySelector(selector) : null;
+}
+
+function isTooltipOverflowed(element) {
+  if (!element) {return false;}
+  const scrollWidth = Number(element.scrollWidth) || ZERO;
+  const clientWidth = Number(element.clientWidth) || ZERO;
+  const scrollHeight = Number(element.scrollHeight) || ZERO;
+  const clientHeight = Number(element.clientHeight) || ZERO;
+  return scrollWidth > clientWidth + ONE || scrollHeight > clientHeight + ONE;
+}
+
+function allowsTooltipPayload(element) {
+  const overflowTarget = getOverflowTooltipTarget(element);
+  if (!overflowTarget) {
+    return !normalizeTooltipText(element.getAttribute("data-skedpal-tooltip-overflow-target"));
+  }
+  return isTooltipOverflowed(overflowTarget);
+}
+
 function readTooltipPayload(element) {
   if (!isElementLike(element)) {return null;}
   if (hasIgnoredTooltipAncestor(element)) {
     return null;
   }
   const title = normalizeTooltipText(element.getAttribute("title"));
-  if (title) {
+  if (title && allowsTooltipPayload(element)) {
     return { source: "title", text: title };
   }
   const explicit = normalizeTooltipText(element.getAttribute("data-skedpal-tooltip"));
-  if (explicit) {
+  if (explicit && allowsTooltipPayload(element)) {
     return { source: "data", text: explicit };
   }
   const ariaLabel = normalizeTooltipText(element.getAttribute("aria-label"));
-  if (ariaLabel && isInteractiveTooltipElement(element)) {
+  if (ariaLabel && isInteractiveTooltipElement(element) && allowsTooltipPayload(element)) {
     return { source: "aria-label", text: ariaLabel };
   }
   return null;

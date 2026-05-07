@@ -308,6 +308,105 @@ describe("tooltip controller", () => {
     assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
   });
 
+  it("only shows overflow-gated tooltips when the measured target is clipped", () => {
+    initTooltipController();
+    const card = global.document.createElement("div");
+    const title = global.document.createElement("span");
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", "Planning. 9:00 AM - 10:00 AM.");
+    card.setAttribute("data-skedpal-tooltip", "Planning");
+    card.setAttribute("data-skedpal-tooltip-overflow-target", "[data-test-skedpal='title']");
+    title.setAttribute("data-test-skedpal", "title");
+    title.clientWidth = 120;
+    title.scrollWidth = 120;
+    title.clientHeight = 20;
+    title.scrollHeight = 20;
+    card.querySelector = () => title;
+    card.appendChild(title);
+    global.document.body.appendChild(card);
+
+    global.document._dispatch("mouseover", { target: title });
+    flushTimers();
+
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.ok(tooltip);
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+
+    title.scrollWidth = 180;
+    global.document._dispatch("mouseover", { target: title });
+    flushTimers();
+
+    assert.strictEqual(tooltip.children[0].textContent, "Planning");
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+  });
+
+  it("supports self overflow targets for clipped tooltip anchors", () => {
+    initTooltipController();
+    const badge = global.document.createElement("span");
+    badge.setAttribute("data-skedpal-tooltip", "Long badge label");
+    badge.setAttribute("data-skedpal-tooltip-overflow-target", "self");
+    badge.clientWidth = 80;
+    badge.scrollWidth = 80;
+    badge.clientHeight = 20;
+    badge.scrollHeight = 36;
+    global.document.body.appendChild(badge);
+
+    global.document._dispatch("mouseover", { target: badge });
+    flushTimers();
+
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.ok(tooltip);
+    assert.strictEqual(tooltip.children[0].textContent, "Long badge label");
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+  });
+
+  it("suppresses fallback tooltips when the overflow target cannot be measured", () => {
+    initTooltipController();
+    const card = global.document.createElement("div");
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", "Standup. 9:00 AM - 9:30 AM.");
+    card.setAttribute("data-skedpal-tooltip", "Standup");
+    card.setAttribute("data-skedpal-tooltip-overflow-target", "[data-test-skedpal='missing']");
+    global.document.body.appendChild(card);
+
+    global.document._dispatch("focusin", { target: card });
+
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.ok(tooltip);
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+  });
+
+  it("still shows tooltip text when an anchor cannot be positioned", () => {
+    initTooltipController();
+    const label = global.document.createElement("span");
+    label.setAttribute("data-skedpal-tooltip", "Static label");
+    label.getBoundingClientRect = null;
+    global.document.body.appendChild(label);
+
+    global.document._dispatch("mouseover", { target: label });
+    flushTimers();
+
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.ok(tooltip);
+    assert.strictEqual(tooltip.children[0].textContent, "Static label");
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+  });
+
+  it("keeps the tooltip hidden when delayed hover payload is removed", () => {
+    initTooltipController();
+    const label = global.document.createElement("span");
+    label.setAttribute("data-skedpal-tooltip", "Temporary label");
+    global.document.body.appendChild(label);
+
+    global.document._dispatch("mouseover", { target: label });
+    label.removeAttribute("data-skedpal-tooltip");
+    flushTimers();
+
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.ok(tooltip);
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+  });
+
   it("ignores aria-label tooltips for hidden inputs but allows role buttons", () => {
     initTooltipController();
     const hiddenInput = global.document.createElement("input");

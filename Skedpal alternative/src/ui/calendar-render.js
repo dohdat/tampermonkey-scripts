@@ -239,6 +239,16 @@ function setCalendarControlTooltip(control, text) {
   control.setAttribute("data-skedpal-tooltip", text);
 }
 
+function setCalendarEventTitleTooltip(block, text) {
+  if (!block) {return;}
+  block.removeAttribute?.("title");
+  block.setAttribute("data-skedpal-tooltip", text);
+  block.setAttribute(
+    "data-skedpal-tooltip-overflow-target",
+    '[data-test-skedpal="calendar-event-title"]'
+  );
+}
+
 function buildExternalDeleteButton(event) {
   const deleteBtn = document.createElement("button");
   deleteBtn.type = "button";
@@ -420,8 +430,8 @@ function buildCalendarEventBlock(item, timeMapColorById) {
   }
   block.setAttribute("data-test-skedpal", "calendar-event");
   applyCalendarEventAccessibility(block, item);
-  setCalendarControlTooltip(block, getEventTitleMeta(item).fallbackTitle);
   const title = buildEventTitle(item);
+  setCalendarEventTitleTooltip(block, getEventTitleMeta(item).fallbackTitle);
   const track = source === "task" ? buildCalendarEventTrack(getRepeatStreak(item.event)) : null;
   const statusWrap = source === "task"
     ? buildCalendarEventStatusWrap({ showFutureStartIndicator, track })
@@ -471,8 +481,8 @@ function buildAllDayEventBlock(event, timeMapColorById) {
   applyFutureStartVisualState(block, event, source);
   block.setAttribute("data-test-skedpal", "calendar-event");
   applyCalendarEventAccessibility(block, item, { allDay: true });
-  setCalendarControlTooltip(block, getEventTitleMeta(item).fallbackTitle);
   const title = buildEventTitle(item);
+  setCalendarEventTitleTooltip(block, getEventTitleMeta(item).fallbackTitle);
   const time = document.createElement("div");
   time.className = "calendar-event-time";
   time.textContent = CALENDAR_ALL_DAY_LABEL;

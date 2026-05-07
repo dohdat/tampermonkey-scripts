@@ -140,10 +140,12 @@ describe("task details DOM sync", () => {
     global.document = new FakeDocument([card]);
     const [
       { state },
-      { applyTaskDetailsDomState }
+      { applyTaskDetailsDomState },
+      { caretDownIconSvg, caretRightIconSvg }
     ] = await Promise.all([
       import("../src/ui/state/page-state.js"),
-      import("../src/ui/tasks/task-details-dom.js")
+      import("../src/ui/tasks/task-details-dom.js"),
+      import("../src/ui/constants.js")
     ]);
     importedState = state;
     state.tasksCache = [{
@@ -166,6 +168,7 @@ describe("task details DOM sync", () => {
     assert.strictEqual(surface.querySelector("[data-test-skedpal='task-details']").parentNode, surface);
     assert.strictEqual(detailsButton.attributes["aria-pressed"], "true");
     assert.strictEqual(detailsButton.attributes["aria-label"], "Hide details");
+    assert.strictEqual(detailsButton.innerHTML, caretDownIconSvg);
     assert.strictEqual(notesButton.attributes["aria-label"], "Hide notes");
     assert.strictEqual(state.taskDetailCleanup.has("task-1"), true);
 
@@ -175,6 +178,7 @@ describe("task details DOM sync", () => {
     assert.strictEqual(surface.querySelector("[data-test-skedpal='task-details']"), null);
     assert.strictEqual(detailsButton.attributes["aria-pressed"], "false");
     assert.strictEqual(detailsButton.attributes["aria-label"], "Show details");
+    assert.strictEqual(detailsButton.innerHTML, caretRightIconSvg);
     assert.strictEqual(notesButton.attributes["aria-label"], "Show notes");
     assert.strictEqual(state.taskDetailCleanup.has("task-1"), false);
   });

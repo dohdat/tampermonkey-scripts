@@ -11,7 +11,12 @@ export function setDisclosureButtonState(
   if (!button) {return;}
   const label = expanded ? expandedLabel : collapsedLabel;
   button.innerHTML = expanded ? caretDownIconSvg : caretRightIconSvg;
-  button.title = label;
+  if (typeof button.removeAttribute === "function") {
+    button.removeAttribute("title");
+  } else if ("title" in button) {
+    button.title = "";
+  }
+  button.setAttribute("data-skedpal-tooltip", label);
   button.setAttribute("aria-label", label);
   button.setAttribute("aria-expanded", String(expanded));
 }

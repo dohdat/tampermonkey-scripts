@@ -1,4 +1,4 @@
-import { eyeIconSvg, eyeOffIconSvg } from "../constants.js";
+import { caretDownIconSvg, caretRightIconSvg } from "../constants.js";
 import { appendTaskDetailsToSurface } from "./task-card-details-panel.js";
 import { syncRenderedTasksViewSignature } from "./task-view-signature.js";
 
@@ -50,7 +50,7 @@ function setTaskDetailsButtonState(button, open) {
     button.setAttribute?.("data-skedpal-tooltip", label);
     return;
   }
-  button.innerHTML = open ? eyeOffIconSvg : eyeIconSvg;
+  button.innerHTML = open ? caretDownIconSvg : caretRightIconSvg;
 }
 
 function syncTaskDetailsButtons(card, open) {

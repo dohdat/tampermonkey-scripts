@@ -998,7 +998,8 @@ describe("time maps", () => {
     assert.strictEqual(modal.attributes["aria-hidden"], "false");
     assert.strictEqual(formWrap.classList.contains("hidden"), false);
     assert.strictEqual(sectionContent.classList.contains("hidden"), false);
-    assert.strictEqual(sectionToggle.title, "Collapse TimeMaps");
+    assert.strictEqual(sectionToggle.title, undefined);
+    assert.strictEqual(sectionToggle.attributes["data-skedpal-tooltip"], "Collapse TimeMaps");
     assert.strictEqual(sectionToggle.attributes["aria-expanded"], "true");
     assert.strictEqual(toggle.title, "New TimeMap");
     assert.strictEqual(document.body.classList.contains("modal-open"), true);

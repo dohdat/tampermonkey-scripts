@@ -291,6 +291,7 @@ describe("task card", () => {
     assert.strictEqual(completeBtn.title || "", "");
     assert.strictEqual(menuToggle.attributes["aria-label"], "More actions");
     assert.strictEqual(detailsToggle.attributes["aria-label"], "Show details");
+    assert.strictEqual(detailsToggle.innerHTML, caretRightIconSvg);
     assert.strictEqual(completeBtn.attributes["aria-label"], "Mark completed");
     assert.strictEqual(completeBtn.attributes["data-skedpal-tooltip"], "Mark completed");
   });

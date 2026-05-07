@@ -64,12 +64,14 @@ class FakeElement {
 describe("task template utils", () => {
   it("renders disclosure icon buttons with accessible labels", () => {
     const button = new FakeElement();
+    button.title = "Show templates";
 
     setDisclosureButtonState(button, true, {
       expandedLabel: "Collapse templates",
       collapsedLabel: "Expand templates"
     });
-    assert.strictEqual(button.title, "Collapse templates");
+    assert.strictEqual(button.title, "");
+    assert.strictEqual(button.attributes["data-skedpal-tooltip"], "Collapse templates");
     assert.strictEqual(button.attributes["aria-label"], "Collapse templates");
     assert.strictEqual(button.attributes["aria-expanded"], "true");
     assert.ok(button.innerHTML.includes("<svg"));
@@ -78,7 +80,8 @@ describe("task template utils", () => {
       expandedLabel: "Collapse templates",
       collapsedLabel: "Expand templates"
     });
-    assert.strictEqual(button.title, "Expand templates");
+    assert.strictEqual(button.title, "");
+    assert.strictEqual(button.attributes["data-skedpal-tooltip"], "Expand templates");
     assert.strictEqual(button.attributes["aria-label"], "Expand templates");
     assert.strictEqual(button.attributes["aria-expanded"], "false");
   });
@@ -91,7 +94,8 @@ describe("task template utils", () => {
     const button = new FakeElement();
 
     toggleTemplateSubtaskList(card, button);
-    assert.strictEqual(button.title, "Collapse");
+    assert.strictEqual(button.title, undefined);
+    assert.strictEqual(button.attributes["data-skedpal-tooltip"], "Collapse");
     assert.strictEqual(button.attributes["aria-expanded"], "true");
     assert.ok(button.innerHTML.includes("<svg"));
   });
@@ -103,6 +107,7 @@ describe("task template utils", () => {
     const button = new FakeElement();
     toggleTemplateSubtaskList(card, button);
     assert.strictEqual(button.title, undefined);
+    assert.strictEqual(button.attributes["data-skedpal-tooltip"], undefined);
   });
 
   it("computes next template order and expanded ids", () => {

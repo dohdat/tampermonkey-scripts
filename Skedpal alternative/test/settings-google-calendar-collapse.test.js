@@ -72,20 +72,23 @@ describe("settings google calendar collapse", () => {
 
     const cleanup = initGoogleCalendarSectionToggle();
     assert.strictEqual(content.classList.contains("hidden"), true);
-    assert.strictEqual(toggle.title, "Show Google Calendar settings");
+    assert.strictEqual(toggle.title, undefined);
+    assert.strictEqual(toggle.attributes["data-skedpal-tooltip"], "Show Google Calendar settings");
     assert.strictEqual(toggle.attributes["aria-expanded"], "false");
     assert.strictEqual(toggle.dataset.collapsed, "true");
     assert.ok(toggle.innerHTML.includes("<svg"));
 
     toggle.listeners.click();
     assert.strictEqual(content.classList.contains("hidden"), false);
-    assert.strictEqual(toggle.title, "Collapse Google Calendar");
+    assert.strictEqual(toggle.title, undefined);
+    assert.strictEqual(toggle.attributes["data-skedpal-tooltip"], "Collapse Google Calendar");
     assert.strictEqual(toggle.attributes["aria-expanded"], "true");
     assert.strictEqual(toggle.dataset.collapsed, "false");
 
     toggle.listeners.click();
     assert.strictEqual(content.classList.contains("hidden"), true);
-    assert.strictEqual(toggle.title, "Show Google Calendar settings");
+    assert.strictEqual(toggle.title, undefined);
+    assert.strictEqual(toggle.attributes["data-skedpal-tooltip"], "Show Google Calendar settings");
     assert.strictEqual(toggle.attributes["aria-expanded"], "false");
     assert.strictEqual(toggle.dataset.collapsed, "true");
 

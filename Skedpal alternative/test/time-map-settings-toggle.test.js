@@ -78,7 +78,8 @@ describe("time map settings toggle", () => {
     cleanup = initTimeMapSectionToggle();
 
     assert.strictEqual(toggleBtn.dataset.collapsed, "false");
-    assert.strictEqual(toggleBtn.title, "Collapse TimeMaps");
+    assert.strictEqual(toggleBtn.title, undefined);
+    assert.strictEqual(toggleBtn.attributes["data-skedpal-tooltip"], "Collapse TimeMaps");
     assert.ok(toggleBtn.innerHTML.includes("<svg"));
     const clickHandler = toggleBtn._listeners.get("click");
     assert.ok(clickHandler);
@@ -86,7 +87,8 @@ describe("time map settings toggle", () => {
     clickHandler();
     assert.strictEqual(content._classSet.has("hidden"), true);
     assert.strictEqual(toggleBtn.dataset.collapsed, "true");
-    assert.strictEqual(toggleBtn.title, "Expand TimeMaps");
+    assert.strictEqual(toggleBtn.title, undefined);
+    assert.strictEqual(toggleBtn.attributes["data-skedpal-tooltip"], "Expand TimeMaps");
     assert.strictEqual(toggleBtn.attributes["aria-expanded"], "false");
 
     cleanup();

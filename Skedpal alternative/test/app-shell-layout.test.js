@@ -411,6 +411,11 @@ describe("app shell layout", () => {
       )
     );
     assert.ok(markup.includes('data-test-skedpal="task-template-new-label"'));
+    assert.ok(markup.includes('data-skedpal-tooltip="Create template"'));
+    assert.ok(!markup.includes('title="Create template"'));
+    assert.ok(markup.includes('data-test-skedpal="task-template-toggle"'));
+    assert.ok(markup.includes('data-skedpal-tooltip="Show templates"'));
+    assert.ok(!markup.includes('title="Show templates"'));
     assert.ok(markup.includes("Add Template"));
     assert.ok(
       markup.includes('class="max-w-xl text-xs leading-tight text-slate-400" data-test-skedpal="task-templates-subtitle"')
@@ -475,6 +480,11 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="timemaps-grid"'));
     assert.ok(markup.includes("md:grid-cols-[minmax(0,1fr)_auto]"));
     assert.ok(markup.includes('data-test-skedpal="timemap-toggle-label"'));
+    assert.ok(markup.includes('data-skedpal-tooltip="Create TimeMap"'));
+    assert.ok(!markup.includes('title="Create TimeMap"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-section-toggle"'));
+    assert.ok(markup.includes('data-skedpal-tooltip="Show TimeMaps"'));
+    assert.ok(!markup.includes('title="Show TimeMaps"'));
     assert.ok(markup.includes("Add TimeMap"));
     assert.ok(
       markup.includes(

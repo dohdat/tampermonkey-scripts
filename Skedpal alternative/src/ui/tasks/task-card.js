@@ -5,8 +5,6 @@ import {
   checkboxIconSvg,
   duplicateIconSvg,
   editIconSvg,
-  eyeIconSvg,
-  eyeOffIconSvg,
   noteIconSvg,
   openInNewTabIconSvg,
   paperclipIconSvg,
@@ -262,7 +260,7 @@ function buildDetailsToggleButton(taskId, detailsOpen) {
   detailsToggleBtn.setAttribute("aria-label", detailsOpen ? "Hide details" : "Show details");
   detailsToggleBtn.setAttribute("aria-pressed", detailsOpen ? "true" : "false");
   detailsToggleBtn.setAttribute("data-test-skedpal", "task-details-toggle");
-  detailsToggleBtn.innerHTML = detailsOpen ? eyeOffIconSvg : eyeIconSvg;
+  detailsToggleBtn.innerHTML = detailsOpen ? caretDownIconSvg : caretRightIconSvg;
   return detailsToggleBtn;
 }
 

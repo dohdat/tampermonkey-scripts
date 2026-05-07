@@ -145,6 +145,7 @@ installDomStubs();
 
 const notifications = await import("../src/ui/notifications.js");
 const {
+  appendTaskRowUnreadDot,
   buildNotificationCenterActivityItem,
   buildNotificationCenterItem
 } = await import("../src/ui/notification-center-dom.js");
@@ -857,6 +858,17 @@ describe("notifications", () => {
     }
   });
 
+  it("keeps task notification select dots visible without a card surface", () => {
+    const row = new FakeElement("div");
+
+    appendTaskRowUnreadDot(row, { id: "fallback-row" });
+
+    const dots = findByTestId(row, "notification-center-task-unread-dot");
+    assert.strictEqual(dots.length, 1);
+    assert.strictEqual(dots[0].parentElement, row);
+    assert.strictEqual(dots[0].attributes["aria-pressed"], "false");
+  });
+
   it("snoozes dismissed old one-off task suggestions for the configured interval", async () => {
     const content = elements.get("notification-center-content");
     const badge = elements.get("notification-toggle-badge");
@@ -889,6 +901,10 @@ describe("notifications", () => {
       openNotificationCenter({ tab: "notifications" });
       let dots = findByTestId(content, "notification-center-task-unread-dot");
       assert.strictEqual(dots.length, 1);
+      assert.strictEqual(
+        dots[0].parentElement?.attributes?.["data-test-skedpal"],
+        "notification-center-task-row"
+      );
       assert.strictEqual(badge.textContent, "1");
 
       toggleNotificationCenterSelection(dots[0].dataset.notificationSelect);

@@ -207,31 +207,40 @@ describe("app shell layout", () => {
       css.includes(".notification-center__tab{border:none;border-radius:var(--size-999px);padding:var(--space-0-45) var(--space-0-75);background:transparent;color:var(--color-slate-400);font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);transition:background-color var(--motion-base) ease,color var(--motion-base) ease}")
     );
     assert.ok(
-      css.includes(".notification-center__unread-dot{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-14px);width:var(--size-14px);height:var(--size-14px);padding:0;border:var(--size-1px) solid rgba(var(--color-lime-400-rgb),.58);border-color:rgba(var(--color-lime-400-rgb),.58)!important;border-radius:var(--size-9999px);background:rgba(var(--color-lime-400-rgb),.24);box-shadow:0 0 0 var(--size-2px) rgba(var(--color-lime-400-rgb),.12),0 0 var(--size-12px) rgba(var(--color-lime-400-rgb),.16);cursor:pointer;opacity:.74;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,box-shadow var(--motion-base) ease,opacity var(--motion-base) ease}")
+      css.includes(".notification-center .notification-center__unread-dot{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-14px);width:var(--size-14px);height:var(--size-14px);padding:0;border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.62)!important;border-radius:var(--size-9999px);background:transparent;box-shadow:none;cursor:pointer;opacity:.88;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,opacity var(--motion-base) ease}")
     );
     assert.ok(
-      css.includes(".notification-center__unread-dot--selected{border-color:var(--color-lime-200)!important;background:var(--color-lime-400);box-shadow:0 0 0 var(--size-3px) rgba(var(--color-lime-400-rgb),.24),0 0 var(--size-16px) rgba(var(--color-lime-400-rgb),.42);opacity:1}")
+      css.includes(".notification-center .notification-center__unread-dot--selected{border-color:rgba(var(--color-lime-400-rgb),.78)!important;background:rgba(var(--color-lime-400-rgb),.36);box-shadow:none;opacity:1}")
+    );
+    assert.ok(
+      css.includes(".notification-center .notification-center__unread-dot--selected:hover,.notification-center .notification-center__unread-dot--selected:focus-visible{background:rgba(var(--color-lime-400-rgb),.44)}")
     );
     assert.ok(
       css.includes(".notification-center__type-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-26px);width:var(--size-26px);height:var(--size-26px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.5);border-radius:var(--size-9999px);background:rgba(var(--color-slate-950-rgb),.3);color:var(--color-slate-300);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.03)}")
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"]{display:grid;grid-template-columns:var(--size-26px) minmax(0,1fr);align-items:center;gap:var(--space-0-55);width:100%;min-width:0;max-width:100%}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"]{position:relative;display:grid;grid-template-columns:var(--size-26px) minmax(0,1fr);align-items:center;gap:var(--space-0-55);width:100%;min-width:0;max-width:100%}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-unread-dot"]{position:absolute;right:var(--space-0-45);bottom:var(--space-0-45);z-index:2}')
     );
     assert.ok(
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-card-shell{width:100%;min-width:0;overflow:hidden;padding-left:0}')
     );
     assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-card-surface{position:relative;width:100%;min-width:0;overflow:hidden;padding:var(--space-0-25) var(--space-0-45)!important}')
+    );
+    assert.ok(
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-drag-handle{display:none}')
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;width:100%;min-height:var(--size-26px);overflow:hidden}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;row-gap:var(--space-0-25);width:100%;min-height:var(--size-26px);overflow:hidden}')
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-cluster{display:flex;align-items:center;justify-self:start;max-width:100%;min-width:0;overflow:hidden}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-cluster{display:flex;align-items:center;justify-self:stretch;max-width:100%;min-width:0;overflow:hidden}')
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-main{flex:0 1 auto;width:auto;max-width:min(46vw,36rem);min-height:var(--size-26px);line-height:1}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-main{flex:1 1 auto;width:auto;max-width:100%;min-height:var(--size-26px);line-height:1}')
     );
     assert.ok(
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-text{display:inline-flex;align-items:center;min-height:var(--size-26px);line-height:1;transform:none}')
@@ -240,10 +249,34 @@ describe("app shell layout", () => {
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] [data-test-skedpal="task-duration"]{height:var(--size-26px);min-height:var(--size-26px);line-height:1}')
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row{margin-top:0;align-self:center;align-items:center;flex-wrap:nowrap;white-space:nowrap;min-width:max-content;min-height:var(--size-26px);line-height:1}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-card-shell:hover [data-test-skedpal="task-duration"]{background:rgba(var(--color-slate-800-rgb),.32);color:rgba(var(--color-slate-300-rgb),.72);opacity:.72}')
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row>span{display:inline-flex;align-items:center;min-height:var(--size-20px)}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-card-shell:hover .task-complete-btn{color:var(--color-slate-400);opacity:.55}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-complete-btn:hover,.notification-center [data-test-skedpal="notification-center-task-row"] .task-complete-btn:focus-visible{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-300);opacity:.9}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-collapse-btn{opacity:0;pointer-events:none}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-card-shell:hover .task-collapse-btn,.notification-center [data-test-skedpal="notification-center-task-row"] .task-collapse-btn:focus-visible{opacity:.55;pointer-events:auto}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .title-actions{opacity:0;pointer-events:none}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-card-shell:hover .title-actions,.notification-center [data-test-skedpal="notification-center-task-row"] .title-actions:focus-within,.notification-center [data-test-skedpal="notification-center-task-row"] .task-actions-menu-open .title-actions{opacity:1;pointer-events:auto}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-actions-wrap{min-width:0;width:100%;overflow:hidden}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row{margin-top:0;align-self:center;align-items:center;flex-wrap:nowrap;white-space:nowrap;width:100%;min-width:0;min-height:var(--size-26px);overflow:hidden;padding-right:calc(var(--size-14px) + var(--space-0-7));line-height:1}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row>span{display:inline-flex;align-items:center;min-width:0;max-width:100%;min-height:var(--size-20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}')
     );
   });
 

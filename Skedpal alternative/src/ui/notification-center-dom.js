@@ -61,13 +61,9 @@ function appendUnreadDot(parent, readId, testId) {
 }
 
 export function appendTaskRowUnreadDot(rowNode, row) {
-  const summary = rowNode?.querySelector?.('[data-test-skedpal="notification-center-task-summary"]') ||
-    rowNode;
-  appendUnreadDot(
-    summary,
-    getNotificationTaskRowReadId(row),
-    "notification-center-task-unread-dot"
-  );
+  const readId = getNotificationTaskRowReadId(row);
+  if (!rowNode || !readId) {return;}
+  rowNode.appendChild(buildNotificationSelectDot(readId, "notification-center-task-unread-dot"));
 }
 
 export function buildNotificationCenterEmptyState(title, subtitle) {

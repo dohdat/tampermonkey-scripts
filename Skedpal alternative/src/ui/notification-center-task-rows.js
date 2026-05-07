@@ -24,6 +24,7 @@ import {
   unscheduledIconSvg
 } from "./constants.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
+import { buildSchedulingDisabledTaskIdSet } from "../core/scheduler/subsection-scheduling-utils.js";
 import { state } from "./state/page-state.js";
 import { getMissedTaskRows } from "./report.js";
 import { renderTaskCard } from "./tasks/task-card.js";
@@ -487,14 +488,21 @@ function appendStaleOneOffRows(tasks, rows, rowsById, nowTime, thresholdDays) {
   });
 }
 
+function isSchedulingDisabledTask(task, schedulingDisabledTaskIds) {
+  return Boolean(task?.id && schedulingDisabledTaskIds?.has(task.id));
+}
+
 export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) {
   const rows = [];
   const rowsById = new Map();
+  const settings = options.settings || state.settingsCache;
   const now = options.now instanceof Date ? options.now : new Date(options.now || Date.now());
   const nowTime = now.getTime();
-  const staleOneOffThresholdDays = getStaleOneOffThresholdDays(options.settings);
-  getMissedTaskRows(tasks, state.settingsCache, now).forEach((row) => {
+  const staleOneOffThresholdDays = getStaleOneOffThresholdDays(settings);
+  const schedulingDisabledTaskIds = buildSchedulingDisabledTaskIdSet(tasks, settings);
+  getMissedTaskRows(tasks, settings, now).forEach((row) => {
     const task = (tasks || []).find((entry) => entry?.id && entry.id === row.id) || null;
+    if (isSchedulingDisabledTask(row, schedulingDisabledTaskIds)) {return;}
     if (shouldSuppressMissedSummaryForTask(task, now)) {return;}
     if (!shouldIncludeTaskIssueRow(row)) {return;}
     const entry = {
@@ -527,6 +535,7 @@ export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) 
   });
   (tasks || []).forEach((task) => {
     if (task?.completed) {return;}
+    if (isSchedulingDisabledTask(task, schedulingDisabledTaskIds)) {return;}
     const streak = getRepeatStreak(task, { now });
     if (!streak.isAtRisk) {return;}
     const summaryText = getStreakSummaryText(streak);
@@ -549,7 +558,13 @@ export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) 
       rowsById.set(task.id, streakRow);
     }
   });
-  appendStaleOneOffRows(tasks, rows, rowsById, nowTime, staleOneOffThresholdDays);
+  appendStaleOneOffRows(
+    (tasks || []).filter((task) => !isSchedulingDisabledTask(task, schedulingDisabledTaskIds)),
+    rows,
+    rowsById,
+    nowTime,
+    staleOneOffThresholdDays
+  );
   return rows;
 }
 

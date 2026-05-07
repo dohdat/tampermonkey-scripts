@@ -401,6 +401,65 @@ describe("notification center task rows", () => {
     assert.strictEqual(icon.attributes["aria-label"], "Old one-off task");
   });
 
+  it("skips scheduling issue alerts for Do Not Schedule subsection tasks", () => {
+    const now = new Date(2026, 3, 20, 12, 0, 0);
+    const settings = {
+      sections: [{ id: "sec-1", name: "Focus" }],
+      subsections: {
+        Focus: [
+          { id: "blocked", name: "Do Not Schedule", schedulingDisabled: true },
+          { id: "blocked-child", name: "Deferred", parentId: "blocked" },
+          { id: "open", name: "Inbox" }
+        ]
+      },
+      schedulingHorizonDays: 14
+    };
+    const rows = getNotificationTaskRows([
+      {
+        id: "disabled-stale",
+        title: "Parked idea",
+        section: "sec-1",
+        subsection: "blocked",
+        scheduleStatus: "unscheduled",
+        priority: 1,
+        durationMin: 30,
+        timeMapIds: [],
+        startFrom: new Date(2026, 3, 1, 9, 0, 0).toISOString(),
+        repeat: { type: "none" }
+      },
+      {
+        id: "disabled-missed-child",
+        title: "Blocked follow-up",
+        section: "Focus",
+        subsection: "blocked-child",
+        scheduleStatus: "unscheduled",
+        missedCount: 2,
+        missedLastRun: 0,
+        expectedCount: 0,
+        priority: 1,
+        durationMin: 30,
+        timeMapIds: [],
+        repeat: { type: "none" }
+      },
+      {
+        id: "open-stale",
+        title: "Renew license",
+        section: "Focus",
+        subsection: "open",
+        scheduleStatus: "unscheduled",
+        priority: 2,
+        durationMin: 20,
+        timeMapIds: [],
+        startFrom: new Date(2026, 3, 1, 9, 0, 0).toISOString(),
+        repeat: { type: "none" }
+      }
+    ], { now, settings });
+
+    const ids = rows.map((row) => row.id);
+    assert.deepStrictEqual(ids, ["open-stale"]);
+    assert.deepStrictEqual(rows[0].notificationTypes, [NOTIFICATION_TYPE_STALE_ONE_OFF]);
+  });
+
   it("uses the configured old one-off task threshold", () => {
     const now = new Date(2026, 3, 20, 12, 0, 0);
     const task = {

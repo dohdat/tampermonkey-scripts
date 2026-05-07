@@ -647,7 +647,10 @@ describe("app shell layout", () => {
       css.includes(".calendar-event--task:has(.calendar-event-status-wrap) .calendar-event-title,.calendar-event--task:has(.calendar-event-status-wrap) .calendar-event-time{padding-right:calc(var(--size-30px) + var(--size-20px) + var(--size-20px) + var(--space-1-5))}")
     );
     assert.ok(
-      css.includes(".calendar-event-title--with-actions{display:flex;align-items:center;gap:var(--space-0-25);-webkit-line-clamp:unset}")
+      css.includes(".calendar-event-title--with-actions{display:block;-webkit-line-clamp:unset}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-title--with-actions .calendar-event-title-main{display:inline;overflow:visible;text-overflow:clip;-webkit-line-clamp:unset}")
     );
     assert.ok(
       css.includes(".calendar-event-title-actions{position:static;z-index:2;display:inline-flex;align-items:center;justify-content:flex-start;gap:var(--space-0-15);min-width:max-content;line-height:1;opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease}")
@@ -665,7 +668,7 @@ describe("app shell layout", () => {
       css.includes(".calendar-event--task .calendar-event-title-link{color:var(--color-lime-300);text-decoration-color:var(--color-lime-400)}")
     );
     assert.ok(
-      css.includes(".calendar-event-title-link-text{display:inline-block;line-height:1.08;padding-bottom:var(--size-1px);border-bottom:var(--size-1px) solid currentColor;background:none;text-decoration:none}")
+      css.includes(".calendar-event-title-link-text{display:inline;line-height:1.08;padding-bottom:0;border-bottom:0;background:none;text-decoration:underline;text-decoration-color:currentColor;text-decoration-thickness:var(--size-1px);text-underline-offset:var(--size-2px)}")
     );
     assert.ok(
       css.includes(".calendar-event-title-actions .calendar-event-title-link:hover .open-in-new-tab-icon,.calendar-event-title-actions .calendar-event-title-link:focus-visible .open-in-new-tab-icon,.calendar-event-title-actions .calendar-event-action-link:hover .calendar-event-icon--video,.calendar-event-title-actions .calendar-event-action-link:focus-visible .calendar-event-icon--video{transform:none}")

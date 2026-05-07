@@ -574,7 +574,7 @@ describe("calendar create modal", () => {
     assert.strictEqual(closeButton._listeners.click, undefined);
   });
 
-  it("updates the draft title and ignores invalid time input changes", async () => {
+  it("keeps the draft title unchanged while typing and ignores invalid time input changes", async () => {
     const {
       initCalendarCreateModal,
       openCalendarCreateModal
@@ -583,16 +583,15 @@ describe("calendar create modal", () => {
     await openCalendarCreateModal({ dayKey: "2026-01-08", startMinutes: 60 });
 
     domRefs.calendarCreateTitle.value = "Updated title";
-    domRefs.calendarCreateTitle._listeners.input();
     const draftBlock = domRefs.calendarGrid.children[0].children[0];
     const title = draftBlock.querySelector('[data-test-skedpal="calendar-event-draft-title"]');
-    assert.strictEqual(title.textContent, "Updated title");
+    assert.strictEqual(title.textContent, "(No title)");
 
     domRefs.calendarCreateTime.value = "not-a-time";
     assert.doesNotThrow(() => domRefs.calendarCreateTime._listeners.change());
   });
 
-  it("returns early when the draft title element is missing", async () => {
+  it("does not attach a live draft title input listener", async () => {
     const {
       initCalendarCreateModal,
       openCalendarCreateModal
@@ -604,7 +603,7 @@ describe("calendar create modal", () => {
     const draftBlock = dayCol.children[0];
     draftBlock.querySelector = () => null;
     domRefs.calendarCreateTitle.value = "Updated title";
-    assert.doesNotThrow(() => domRefs.calendarCreateTitle._listeners.input());
+    assert.strictEqual(domRefs.calendarCreateTitle._listeners.input, undefined);
   });
 
   it("updates the draft block on valid input changes", async () => {
@@ -618,14 +617,17 @@ describe("calendar create modal", () => {
     const dayCol = domRefs.calendarGrid.children[0];
     const originalBlock = dayCol.children[0];
 
+    domRefs.calendarCreateTitle.value = "Updated title";
     domRefs.calendarCreateDate.value = "2026-01-08";
     domRefs.calendarCreateTime.value = "12:00";
     domRefs.calendarCreateDuration.value = "30";
     domRefs.calendarCreateTime._listeners.change();
 
     const updatedBlock = dayCol.children[0];
+    const title = updatedBlock.querySelector('[data-test-skedpal="calendar-event-draft-title"]');
     assert.notStrictEqual(updatedBlock, originalBlock);
     assert.notStrictEqual(updatedBlock.style.top, originalBlock.style.top);
+    assert.strictEqual(title.textContent, "(No title)");
   });
 
   it("uses the draft day key and default title when inputs are empty", async () => {
@@ -641,8 +643,6 @@ describe("calendar create modal", () => {
     domRefs.calendarCreateDuration.value = "30";
     domRefs.calendarCreateTime._listeners.change();
 
-    domRefs.calendarCreateTitle.value = "";
-    domRefs.calendarCreateTitle._listeners.input();
     const dayCol = domRefs.calendarGrid.children[0];
     const draftBlock = dayCol.children[0];
     const title = draftBlock.querySelector('[data-test-skedpal="calendar-event-draft-title"]');
@@ -1132,7 +1132,7 @@ describe("calendar create modal", () => {
       await import("../src/ui/calendar-create-event.js");
     initCalendarCreateModal();
 
-    assert.doesNotThrow(() => domRefs.calendarCreateTitle._listeners.input());
+    assert.strictEqual(domRefs.calendarCreateTitle._listeners.input, undefined);
     assert.doesNotThrow(() => domRefs.calendarCreateTime._listeners.change());
 
     cleanupCalendarCreateModal();

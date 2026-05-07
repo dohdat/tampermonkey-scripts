@@ -235,7 +235,7 @@ function buildCreateAnchor(dayCol, pointerX, pointerY) {
   };
 }
 
-function buildDraftBlock(dayCol, startMinutes, durationMinutes, titleText) {
+function buildDraftBlock(dayCol, startMinutes, durationMinutes) {
   const block = document.createElement("div");
   block.className = "calendar-event calendar-event--draft";
   block.setAttribute("data-test-skedpal", "calendar-event-draft");
@@ -248,7 +248,7 @@ function buildDraftBlock(dayCol, startMinutes, durationMinutes, titleText) {
   block.style.right = "8px";
   const title = document.createElement("div");
   title.className = "calendar-event-title";
-  title.textContent = titleText || "(No title)";
+  title.textContent = "(No title)";
   title.setAttribute("data-test-skedpal", "calendar-event-draft-title");
   const time = document.createElement("div");
   time.className = "calendar-event-time";
@@ -271,12 +271,10 @@ function renderDraftBlock(options) {
   if (!dayCol) {return;}
   clearDraftBlock();
   draftDayKey = options.dayKey;
-  const titleText = domRefs.calendarCreateTitle?.value?.trim() || "";
   draftBlock = buildDraftBlock(
     dayCol,
     options.startMinutes,
-    options.durationMinutes,
-    titleText
+    options.durationMinutes
   );
   dayCol.appendChild(draftBlock);
 }
@@ -297,14 +295,6 @@ function updateDraftFromInputs() {
   );
   renderDraftBlock({ dayKey, startMinutes, durationMinutes });
   scheduleCalendarCreatePosition(resolveDraftAnchor());
-}
-
-function handleDraftTitleInput() {
-  if (!draftBlock) {return;}
-  const titleText = domRefs.calendarCreateTitle?.value?.trim() || "(No title)";
-  const title = draftBlock.querySelector?.('[data-test-skedpal="calendar-event-draft-title"]');
-  if (!title) {return;}
-  title.textContent = titleText;
 }
 
 function applyModalDefaults(options) {
@@ -535,7 +525,6 @@ export function initCalendarCreateModal(options = {}) {
     calendarCreateModal,
     calendarCreateForm,
     calendarCreateCloseButtons,
-    calendarCreateTitle,
     calendarCreateDate,
     calendarCreateTime
   } = domRefs;
@@ -544,7 +533,6 @@ export function initCalendarCreateModal(options = {}) {
   calendarCreateModal.dataset.modalReady = "true";
   calendarCreateModal.addEventListener("click", handleCalendarCreateOverlayClick);
   calendarCreateForm.addEventListener("submit", handleCalendarCreateSubmit);
-  calendarCreateTitle?.addEventListener("input", handleDraftTitleInput);
   calendarCreateDate?.addEventListener("change", updateDraftFromInputs);
   calendarCreateTime?.addEventListener("change", updateDraftFromInputs);
   const cleanupDurationControls = setupMinutesFieldControls({
@@ -561,7 +549,6 @@ export function initCalendarCreateModal(options = {}) {
   calendarCreateCleanup = () => {
     calendarCreateModal.removeEventListener("click", handleCalendarCreateOverlayClick);
     calendarCreateForm.removeEventListener("submit", handleCalendarCreateSubmit);
-    calendarCreateTitle?.removeEventListener("input", handleDraftTitleInput);
     calendarCreateDate?.removeEventListener("change", updateDraftFromInputs);
     calendarCreateTime?.removeEventListener("change", updateDraftFromInputs);
     cleanupDurationControls();

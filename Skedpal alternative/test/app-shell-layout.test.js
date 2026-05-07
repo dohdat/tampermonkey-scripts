@@ -611,10 +611,31 @@ describe("app shell layout", () => {
       css.includes(".calendar-event-status-wrap .calendar-event-icon{width:var(--size-20px);height:var(--size-20px);border:0;border-radius:var(--radius-ui-sm);background:transparent;padding:var(--size-2px);line-height:0}")
     );
     assert.ok(
-      css.includes(".calendar-event--task:has(.calendar-event-status-wrap) .calendar-event-title-actions{right:calc(var(--size-30px) + var(--size-20px) + var(--space-1))}")
+      css.includes(".calendar-event--task:has(.calendar-event-status-wrap) .calendar-event-title,.calendar-event--task:has(.calendar-event-status-wrap) .calendar-event-time{padding-right:calc(var(--size-30px) + var(--size-20px) + var(--size-20px) + var(--space-1-5))}")
     );
     assert.ok(
-      css.includes(".calendar-event--task:has(.calendar-event-status-wrap) .calendar-event-title,.calendar-event--task:has(.calendar-event-status-wrap) .calendar-event-time{padding-right:calc(var(--size-30px) + var(--size-20px) + var(--size-20px) + var(--space-1-5))}")
+      css.includes(".calendar-event-title--with-actions{display:flex;align-items:center;gap:var(--space-0-25);-webkit-line-clamp:unset}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-title-actions{position:static;z-index:2;display:inline-flex;align-items:center;justify-content:flex-start;gap:var(--space-0-15);min-width:max-content;line-height:1;opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease}")
+    );
+    assert.ok(
+      css.includes(".calendar-event:hover .calendar-event-title-actions,.calendar-event:focus-within .calendar-event-title-actions{opacity:.9;pointer-events:auto}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-title-actions .calendar-event-action-link{display:inline-flex;align-items:center;justify-content:center;width:var(--size-20px);height:var(--size-20px);border-radius:var(--radius-ui-sm);background:transparent;color:currentColor;opacity:1;pointer-events:auto;text-decoration:none;transition:background var(--motion-base) ease,color var(--motion-base) ease,opacity var(--motion-base) ease}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-title-actions .calendar-event-action-link:hover,.calendar-event-title-actions .calendar-event-action-link:focus-visible{background:rgba(var(--color-slate-700-rgb),.72);color:currentColor;opacity:1}")
+    );
+    assert.ok(
+      css.includes(".calendar-event--task .calendar-event-title-link{color:var(--color-lime-300);text-decoration-color:var(--color-lime-400)}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-title-link-text{display:inline;background-image:linear-gradient(currentColor,currentColor);background-repeat:no-repeat;background-position:0 calc(100% - var(--size-1px));background-size:100% var(--size-2px);text-decoration:none}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-title-actions .calendar-event-title-link:hover .open-in-new-tab-icon,.calendar-event-title-actions .calendar-event-title-link:focus-visible .open-in-new-tab-icon,.calendar-event-title-actions .calendar-event-action-link:hover .calendar-event-icon--video,.calendar-event-title-actions .calendar-event-action-link:focus-visible .calendar-event-icon--video{transform:none}")
     );
     assert.ok(
       css.includes(".calendar-event-streak{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:var(--size-20px);height:var(--size-20px);padding:0 var(--space-0-25);border:0;border-radius:var(--radius-ui-sm);background:transparent;line-height:0!important;margin-top:0!important}")

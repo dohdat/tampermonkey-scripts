@@ -31,6 +31,7 @@ import {
   getEventTitleMeta,
   shouldShowFutureStartIndicator
 } from "./calendar-event-title.js";
+import { isOptimisticCreateEvent } from "./calendar-create-state.js";
 export const HOUR_HEIGHT = ONE_TWENTY;
 const EVENT_GUTTER = TWO;
 const EVENT_EDGE_INSET = EIGHT;
@@ -217,6 +218,7 @@ function applyExternalEventDataset(block, event) {
   block.dataset.eventLink = event.link || "";
   block.dataset.eventStart = event.start.toISOString();
   block.dataset.eventEnd = event.end.toISOString();
+  block.dataset.eventPendingCreate = isOptimisticCreateEvent(event) ? "true" : "false";
 }
 
 function applyEventDataset(block, item) {
@@ -370,6 +372,7 @@ function applyFutureStartVisualState(block, event, source) {
 
 function appendCalendarEventControls(block, { source, event, statusWrap }) {
   if (source === "external") {
+    if (isOptimisticCreateEvent(event)) {return;}
     block.appendChild(buildExternalDeleteButton(event));
     return;
   }

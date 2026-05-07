@@ -714,6 +714,82 @@ describe("calendar create modal", () => {
     assert.strictEqual(state.calendarExternalEvents.length, 1);
   });
 
+  it("shows created events before the calendar create request finishes", async () => {
+    const { initCalendarCreateModal } = await import("../src/ui/calendar-create-event.js");
+    let renderCount = 0;
+    initCalendarCreateModal({ onRender: () => { renderCount += 1; } });
+    const submitEvent = { preventDefault: () => {} };
+    state.calendarExternalEvents = [];
+
+    domRefs.calendarCreateModal.classList.remove("hidden");
+    domRefs.calendarCreateCalendarSelect.value = "cal-1";
+    domRefs.calendarCreateTitle.value = "Focus block";
+    domRefs.calendarCreateDate.value = "2026-01-08";
+    domRefs.calendarCreateTime.value = "11:00";
+    domRefs.calendarCreateDuration.value = "30";
+
+    let createCallback = null;
+    global.chrome.runtime.sendMessage = (_message, callback) => {
+      createCallback = callback;
+    };
+
+    const pendingSubmit = domRefs.calendarCreateForm._listeners.submit(submitEvent);
+
+    assert.strictEqual(state.calendarExternalEvents.length, 1);
+    assert.strictEqual(state.calendarExternalEvents[0].pendingCreate, true);
+    assert.strictEqual(state.calendarExternalEvents[0].source, "external");
+    assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), true);
+    assert.strictEqual(renderCount, 1);
+    assert.strictEqual(domRefs.notificationMessage.textContent, "Creating...");
+
+    createCallback({
+      ok: true,
+      event: {
+        id: "evt-created",
+        calendarId: "cal-1",
+        title: "Focus block",
+        start: new Date(2026, 0, 8, 11, 0, 0).toISOString(),
+        end: new Date(2026, 0, 8, 11, 30, 0).toISOString()
+      }
+    });
+    await pendingSubmit;
+
+    assert.strictEqual(state.calendarExternalEvents.length, 1);
+    assert.strictEqual(state.calendarExternalEvents[0].id, "evt-created");
+    assert.strictEqual(state.calendarExternalEvents[0].pendingCreate, undefined);
+    assert.strictEqual(renderCount, 2);
+    assert.strictEqual(domRefs.notificationMessage.textContent, "Event created.");
+  });
+
+  it("removes optimistic created events when the calendar create request fails", async () => {
+    const { initCalendarCreateModal } = await import("../src/ui/calendar-create-event.js");
+    let renderCount = 0;
+    initCalendarCreateModal({ onRender: () => { renderCount += 1; } });
+    const submitEvent = { preventDefault: () => {} };
+    state.calendarExternalEvents = [];
+
+    domRefs.calendarCreateCalendarSelect.value = "cal-1";
+    domRefs.calendarCreateTitle.value = "Bad create";
+    domRefs.calendarCreateDate.value = "2026-01-08";
+    domRefs.calendarCreateTime.value = "12:00";
+    domRefs.calendarCreateDuration.value = "30";
+
+    let createCallback = null;
+    global.chrome.runtime.sendMessage = (_message, callback) => {
+      createCallback = callback;
+    };
+
+    const pendingSubmit = domRefs.calendarCreateForm._listeners.submit(submitEvent);
+    assert.strictEqual(state.calendarExternalEvents.length, 1);
+
+    createCallback({ ok: false, error: "Google rejected create." });
+    await pendingSubmit;
+
+    assert.deepStrictEqual(state.calendarExternalEvents, []);
+    assert.strictEqual(renderCount, 2);
+    assert.strictEqual(domRefs.notificationMessage.textContent, "Create failed.");
+  });
+
   it("updates existing external events in edit mode", async () => {
     const { initCalendarCreateModal, openCalendarEditModal } =
       await import("../src/ui/calendar-create-event.js");

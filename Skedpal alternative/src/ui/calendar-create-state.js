@@ -1,12 +1,59 @@
+import { CALENDAR_OPTIMISTIC_CREATE_ID_PREFIX } from "../core/constants.js";
+import { THIRTY_SIX, TWO } from "../constants.js";
+
 export function appendCreatedCalendarEvent(events, created) {
   return [
     ...(events || []),
     {
       ...created,
+      source: "external",
       start: new Date(created.start),
       end: new Date(created.end)
     }
   ];
+}
+
+export function buildOptimisticCreatedCalendarEvent(payload, id = "") {
+  const randomSuffix = Math.random().toString(THIRTY_SIX).slice(TWO);
+  const optimisticId =
+    id || `${CALENDAR_OPTIMISTIC_CREATE_ID_PREFIX}${Date.now()}:${randomSuffix}`;
+  return {
+    id: optimisticId,
+    calendarId: payload?.calendarId || "",
+    title: payload?.title || "Busy",
+    description: payload?.description || "",
+    start: payload?.start,
+    end: payload?.end,
+    source: "external",
+    pendingCreate: true
+  };
+}
+
+export function isOptimisticCreateEvent(event) {
+  return Boolean(
+    event?.pendingCreate ||
+    String(event?.id || "").startsWith(CALENDAR_OPTIMISTIC_CREATE_ID_PREFIX)
+  );
+}
+
+export function replaceOptimisticCreatedCalendarEvent(events, optimisticId, created) {
+  let replaced = false;
+  const next = (events || []).map((event) => {
+    if (event?.id !== optimisticId) {return event;}
+    replaced = true;
+    return {
+      ...created,
+      source: "external",
+      start: new Date(created.start),
+      end: new Date(created.end)
+    };
+  });
+  if (replaced) {return next;}
+  return appendCreatedCalendarEvent(next, created);
+}
+
+export function removeOptimisticCreatedCalendarEvent(events, optimisticId) {
+  return (events || []).filter((event) => event?.id !== optimisticId);
 }
 
 export function updateCalendarExternalEvent(events, payload) {

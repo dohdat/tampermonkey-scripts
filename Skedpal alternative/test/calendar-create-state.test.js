@@ -3,6 +3,10 @@ import { describe, it } from "mocha";
 
 import {
   appendCreatedCalendarEvent,
+  buildOptimisticCreatedCalendarEvent,
+  isOptimisticCreateEvent,
+  removeOptimisticCreatedCalendarEvent,
+  replaceOptimisticCreatedCalendarEvent,
   updateCalendarExternalEvent
 } from "../src/ui/calendar-create-state.js";
 
@@ -17,6 +21,48 @@ describe("calendar create state", () => {
     assert.strictEqual(events.length, 1);
     assert.ok(events[0].start instanceof Date);
     assert.ok(events[0].end instanceof Date);
+    assert.strictEqual(events[0].source, "external");
+  });
+
+  it("builds and detects optimistic created events", () => {
+    const event = buildOptimisticCreatedCalendarEvent({
+      calendarId: "cal-1",
+      title: "Planning",
+      description: "Notes",
+      start: new Date("2026-01-08T10:00:00.000Z"),
+      end: new Date("2026-01-08T10:30:00.000Z")
+    }, "optimistic-create:test");
+
+    assert.strictEqual(event.id, "optimistic-create:test");
+    assert.strictEqual(event.calendarId, "cal-1");
+    assert.strictEqual(event.source, "external");
+    assert.strictEqual(event.pendingCreate, true);
+    assert.strictEqual(isOptimisticCreateEvent(event), true);
+  });
+
+  it("replaces or removes optimistic created events", () => {
+    const optimistic = buildOptimisticCreatedCalendarEvent({
+      calendarId: "cal-1",
+      start: new Date("2026-01-08T10:00:00.000Z"),
+      end: new Date("2026-01-08T10:30:00.000Z")
+    }, "optimistic-create:test");
+    const events = appendCreatedCalendarEvent(null, optimistic);
+    const replaced = replaceOptimisticCreatedCalendarEvent(events, optimistic.id, {
+      id: "evt-1",
+      calendarId: "cal-1",
+      title: "Created",
+      start: "2026-01-08T10:00:00.000Z",
+      end: "2026-01-08T10:30:00.000Z"
+    });
+
+    assert.strictEqual(replaced.length, 1);
+    assert.strictEqual(replaced[0].id, "evt-1");
+    assert.strictEqual(replaced[0].pendingCreate, undefined);
+    assert.strictEqual(replaced[0].source, "external");
+    assert.deepStrictEqual(
+      removeOptimisticCreatedCalendarEvent(events, optimistic.id),
+      []
+    );
   });
 
   it("returns the current list when update payload identity is missing", () => {

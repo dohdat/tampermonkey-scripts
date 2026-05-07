@@ -13,7 +13,12 @@ import {
 import { applyOptimisticUpdatePayload } from "./calendar-create-optimistic-update.js";
 import { buildCalendarCreatePayload } from "./calendar-create-payload.js";
 import { submitCreatePayload, submitUpdatePayload } from "./calendar-create-submit.js";
-import { appendCreatedCalendarEvent } from "./calendar-create-state.js";
+import {
+  appendCreatedCalendarEvent,
+  buildOptimisticCreatedCalendarEvent,
+  removeOptimisticCreatedCalendarEvent,
+  replaceOptimisticCreatedCalendarEvent
+} from "./calendar-create-state.js";
 import {
   clearCalendarVideoLinkInput,
   fillCalendarVideoLinkInput
@@ -445,8 +450,28 @@ function buildCreatePayload() {
   });
 }
 
-function applyCreatedEvent(created) {
-  state.calendarExternalEvents = appendCreatedCalendarEvent(state.calendarExternalEvents, created);
+function applyOptimisticCreatedEvent(payload) {
+  const optimisticEvent = buildOptimisticCreatedCalendarEvent(payload);
+  state.calendarExternalEvents = appendCreatedCalendarEvent(
+    state.calendarExternalEvents,
+    optimisticEvent
+  );
+  return optimisticEvent;
+}
+
+function replaceOptimisticCreatedEvent(optimisticEvent, created) {
+  state.calendarExternalEvents = replaceOptimisticCreatedCalendarEvent(
+    state.calendarExternalEvents,
+    optimisticEvent.id,
+    created
+  );
+}
+
+function removeOptimisticCreatedEvent(optimisticEvent) {
+  state.calendarExternalEvents = removeOptimisticCreatedCalendarEvent(
+    state.calendarExternalEvents,
+    optimisticEvent.id
+  );
 }
 
 async function handleCalendarCreateSubmit(event) {
@@ -469,19 +494,26 @@ async function handleCalendarCreateSubmit(event) {
     });
     return;
   }
+  const optimisticEvent = applyOptimisticCreatedEvent(payload);
+  markExternalEventsCacheDirty();
+  calendarRenderHandler?.();
+  closeCalendarCreateModal();
   showNotificationBanner("Creating...");
   try {
     const created = await submitCreatePayload(getRuntime(), payload);
-    applyCreatedEvent(created);
+    replaceOptimisticCreatedEvent(optimisticEvent, created);
     markExternalEventsCacheDirty();
     await syncExternalEventsCache(state.calendarExternalEvents);
     calendarRenderHandler?.();
-    closeCalendarCreateModal();
     showNotificationBanner("Event created.", {
       autoHideMs: TWO_THOUSAND_FIVE_HUNDRED
     });
   } catch (error) {
     console.warn("Create failed.", error);
+    removeOptimisticCreatedEvent(optimisticEvent);
+    markExternalEventsCacheDirty();
+    await syncExternalEventsCache(state.calendarExternalEvents);
+    calendarRenderHandler?.();
     showNotificationBanner(error?.userMessage || "Create failed.", {
       autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
     });

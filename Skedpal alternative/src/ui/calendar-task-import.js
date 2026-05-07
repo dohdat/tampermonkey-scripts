@@ -11,6 +11,7 @@ import {
   getDeletedGoogleCalendarTaskTimestamp
 } from "../core/google-calendar-task-completions.js";
 import { getNextOrder, normalizeSubtaskScheduleMode } from "./utils.js";
+import { sanitizeTaskNotesHtml } from "./tasks/task-notes.js";
 
 function getCalendarTaskSettingsMap(settings) {
   const source = settings?.googleCalendarTaskSettings;
@@ -196,6 +197,23 @@ function resolveCalendarTaskTitle(existingTask, eventTitle) {
   };
 }
 
+function resolveCalendarTaskDescription(existingTask, eventDescription) {
+  const externalDescription = sanitizeTaskNotesHtml(eventDescription || "");
+  if (!existingTask) {
+    return { notes: externalDescription, externalDescription };
+  }
+  const existingNotes = typeof existingTask.notes === "string" ? existingTask.notes : "";
+  const hasStoredExternalDescription =
+    typeof existingTask.externalDescription === "string";
+  const isOverride = hasStoredExternalDescription
+    ? existingNotes !== existingTask.externalDescription
+    : Boolean(existingNotes);
+  return {
+    notes: isOverride ? existingNotes : externalDescription,
+    externalDescription
+  };
+}
+
 function isValidCalendarEvent(event) {
   return Boolean(event?.id && event?.calendarId && event?.start && event?.end);
 }
@@ -283,11 +301,17 @@ export function buildCalendarTaskPayload({
   const subtaskScheduleMode = resolveSubtaskScheduleMode(existingTask, defaults);
   const schedule = resolveScheduleFields(existingTask);
   const { title, externalTitle } = resolveCalendarTaskTitle(existingTask, event.title);
+  const { notes, externalDescription } = resolveCalendarTaskDescription(
+    existingTask,
+    event.description
+  );
 
   return {
     id: taskId,
     title,
     externalTitle,
+    notes,
+    externalDescription,
     createdAt: resolveCreatedAt(existingTask, event, now),
     durationMin,
     minBlockMin,
@@ -326,6 +350,13 @@ function normalizeCompletionComparisonValue(task) {
   };
 }
 
+function hasImportedDescriptionChanged(existingTask, nextTask) {
+  return (
+    (existingTask?.notes || "") !== (nextTask?.notes || "") ||
+    (existingTask?.externalDescription || "") !== (nextTask?.externalDescription || "")
+  );
+}
+
 function hasCalendarTaskChanged(existingTask, nextTask) {
   if (!existingTask || !nextTask) {return true;}
   const fields = [
@@ -342,6 +373,9 @@ function hasCalendarTaskChanged(existingTask, nextTask) {
     "subsection"
   ];
   if (fields.some((field) => existingTask[field] !== nextTask[field])) {
+    return true;
+  }
+  if (hasImportedDescriptionChanged(existingTask, nextTask)) {
     return true;
   }
   const existingCompletion = normalizeCompletionComparisonValue(existingTask);

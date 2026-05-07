@@ -343,27 +343,33 @@ function normalizeComparableUrl(value) {
   }
 }
 
+function pushExternalLinkRows(rows, meetingLink, calendarLink) {
+  const hasDistinctLinks =
+    meetingLink &&
+    calendarLink &&
+    normalizeComparableUrl(meetingLink) !== normalizeComparableUrl(calendarLink);
+  if (hasDistinctLinks) {
+    pushDetailRow(rows, "Meeting", meetingLink, { isLink: true });
+    pushDetailRow(rows, "Calendar Link", calendarLink, { isLink: true });
+    return;
+  }
+  pushDetailRow(rows, "Link", meetingLink || calendarLink, { isLink: true });
+}
+
 function buildExternalDetailRows(event) {
   const rows = [];
   const { embeddedUrl } = parseExternalEventTitle(event?.title || "");
   const meetingLink = findVideoMeetingUrl(event?.description || "", embeddedUrl);
   const calendarLink = typeof event?.link === "string" ? event.link.trim() : "";
+  const description = extractTaskNotesPlainText(event?.description || "");
   const guests = (Array.isArray(event?.attendees) ? event.attendees : [])
     .map((attendee) => attendee?.email || "")
     .filter(Boolean)
     .join(", ");
-  const hasDistinctLinks =
-    meetingLink &&
-    calendarLink &&
-    normalizeComparableUrl(meetingLink) !== normalizeComparableUrl(calendarLink);
   pushDetailRow(rows, "Calendar", event.calendarId || "");
   pushDetailRow(rows, "Guests", guests);
-  if (hasDistinctLinks) {
-    pushDetailRow(rows, "Meeting", meetingLink, { isLink: true });
-    pushDetailRow(rows, "Calendar Link", calendarLink, { isLink: true });
-  } else {
-    pushDetailRow(rows, "Link", meetingLink || calendarLink, { isLink: true });
-  }
+  pushExternalLinkRows(rows, meetingLink, calendarLink);
+  pushDetailRow(rows, "Description", description, { multiline: true });
   return rows;
 }
 
@@ -468,30 +474,7 @@ export function renderExternalDetailRows(event, container) {
   if (!rows.length) {return;}
   const { section, body } = createExternalDetailSection("calendar-event-modal-external-section");
   rows.forEach((row, index) => {
-    const wrap = document.createElement("div");
-    wrap.className = "calendar-event-modal__detail-row";
-    wrap.setAttribute("data-test-skedpal", "calendar-event-modal-detail-row");
-    const label = document.createElement("span");
-    label.className = "calendar-event-modal__detail-label";
-    label.textContent = row.label;
-    label.setAttribute("data-test-skedpal", "calendar-event-modal-detail-label");
-    let value = null;
-    if (row.isLink) {
-      value = document.createElement("a");
-      value.className = "calendar-event-modal__detail-value calendar-event-modal__detail-link";
-    } else {
-      value = document.createElement("span");
-      value.className = "calendar-event-modal__detail-value";
-    }
-    if (row.isLink) {
-      applyLinkValueAttributes(value, row, index);
-    } else {
-      value.textContent = row.value || "";
-      value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
-    }
-    wrap.appendChild(label);
-    wrap.appendChild(value);
-    body.appendChild(wrap);
+    appendTaskDetailRow(body, row, index);
   });
   container.appendChild(section);
 }

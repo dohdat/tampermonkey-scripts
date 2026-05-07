@@ -76,6 +76,7 @@ describe("calendar task import", () => {
           id: "evt-1",
           calendarId: "cal-1",
           title: "Planning",
+          description: "Planning notes\nBring roadmap links",
           createdAt: "2026-01-08T10:00:00.000Z",
           link: "https://calendar.google.com",
           start,
@@ -94,6 +95,8 @@ describe("calendar task import", () => {
     assert.deepStrictEqual(task.timeMapIds, ["tm-template"]);
     assert.strictEqual(task.title, "Planning");
     assert.strictEqual(task.externalTitle, "Planning");
+    assert.strictEqual(task.notes, "<p>Planning notes<br>Bring roadmap links</p>");
+    assert.strictEqual(task.externalDescription, "<p>Planning notes<br>Bring roadmap links</p>");
     assert.strictEqual(task.createdAt, "2026-01-08T10:00:00.000Z");
     assert.strictEqual(task.durationMin, 45);
   });
@@ -450,6 +453,76 @@ describe("calendar task import", () => {
     assert.deepStrictEqual(tasksToSave[0].scheduledInstances, existingTask.scheduledInstances);
   });
 
+  it("updates imported task notes when the Google Calendar description changes", () => {
+    const start = new Date("2026-01-13T10:00:00Z");
+    const end = new Date("2026-01-13T11:00:00Z");
+    const taskId = buildGoogleCalendarTaskId("cal-4", "evt-description-refresh");
+    const existingTask = {
+      id: taskId,
+      title: "Planning",
+      externalTitle: "Planning",
+      notes: "<p>Old Google notes</p>",
+      externalDescription: "<p>Old Google notes</p>",
+      timeMapIds: [],
+      scheduleStatus: "unscheduled"
+    };
+    const { tasksToSave } = buildCalendarTaskUpdates({
+      events: [
+        {
+          id: "evt-description-refresh",
+          calendarId: "cal-4",
+          title: "Planning",
+          description: "New Google notes",
+          link: "",
+          start,
+          end
+        }
+      ],
+      settings: {
+        googleCalendarTaskSettings: { "cal-4": { treatAsTasks: true } }
+      },
+      tasks: [existingTask]
+    });
+
+    assert.strictEqual(tasksToSave.length, 1);
+    assert.strictEqual(tasksToSave[0].notes, "<p>New Google notes</p>");
+    assert.strictEqual(tasksToSave[0].externalDescription, "<p>New Google notes</p>");
+  });
+
+  it("backfills Google Calendar descriptions for legacy imported tasks without notes", () => {
+    const start = new Date("2026-01-13T10:00:00Z");
+    const end = new Date("2026-01-13T11:00:00Z");
+    const taskId = buildGoogleCalendarTaskId("cal-4", "evt-description-backfill");
+    const existingTask = {
+      id: taskId,
+      title: "Planning",
+      externalTitle: "Planning",
+      timeMapIds: [],
+      scheduleStatus: "unscheduled"
+    };
+    const { tasksToSave } = buildCalendarTaskUpdates({
+      events: [
+        {
+          id: "evt-description-backfill",
+          calendarId: "cal-4",
+          title: "Planning",
+          description: "Google notes added later",
+          link: "",
+          start,
+          end
+        }
+      ],
+      settings: {
+        googleCalendarTaskSettings: { "cal-4": { treatAsTasks: true } }
+      },
+      tasks: [existingTask]
+    });
+
+    assert.strictEqual(tasksToSave.length, 1);
+    assert.strictEqual(tasksToSave[0].notes, "<p>Google notes added later</p>");
+    assert.strictEqual(tasksToSave[0].externalDescription, "<p>Google notes added later</p>");
+  });
+
   it("does not recreate trimmed imported tasks that were remembered as completed", () => {
     const start = new Date("2026-01-13T10:00:00Z");
     const end = new Date("2026-01-13T11:00:00Z");
@@ -734,6 +807,7 @@ describe("calendar task import", () => {
       id: taskId,
       title: "Linked task",
       externalTitle: "Linked task",
+      externalDescription: "<p>Previous Google notes</p>",
       link: "https://example.com/task-details",
       notes: "<p>Keep these notes</p>",
       deadline: "2026-01-20T08:00:00.000Z",
@@ -752,6 +826,7 @@ describe("calendar task import", () => {
           id: "evt-linked",
           calendarId: "cal-7",
           title: "Linked task updated",
+          description: "Latest Google notes",
           link: "",
           start,
           end
@@ -765,6 +840,7 @@ describe("calendar task import", () => {
     assert.strictEqual(tasksToSave.length, 1);
     assert.strictEqual(tasksToSave[0].link, "https://example.com/task-details");
     assert.strictEqual(tasksToSave[0].notes, "<p>Keep these notes</p>");
+    assert.strictEqual(tasksToSave[0].externalDescription, "<p>Latest Google notes</p>");
     assert.strictEqual(tasksToSave[0].deadline, "2026-01-20T08:00:00.000Z");
     assert.strictEqual(tasksToSave[0].startFrom, "2026-01-19T08:00:00.000Z");
     assert.deepStrictEqual(tasksToSave[0].availabilityRules, availabilityRules);

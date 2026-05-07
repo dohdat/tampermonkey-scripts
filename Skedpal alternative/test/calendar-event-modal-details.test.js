@@ -646,6 +646,36 @@ describe("calendar event modal details", () => {
     assert.strictEqual(calendarRow.children?.[1]?.href, calendarLink);
   });
 
+  it("renders external event descriptions as multiline plain text", () => {
+    const container = new FakeElement("div");
+
+    renderExternalDetailRows(
+      {
+        id: "event-1",
+        calendarId: "cal-1",
+        title: "Sofi Interview",
+        description:
+          "<p>Date/Time: May 11, 2026 11:00am-12:00pm PDT -Coding - React</p>" +
+          "<p>Interviewers: Benoit Chevalier; Principal Web Platform Engineer</p>",
+        link: "https://calendar.google.com/calendar/event?eid=external123"
+      },
+      container
+    );
+
+    const descriptionRow = findRowByLabel(container, "Description");
+    assert.ok(descriptionRow);
+    assert.strictEqual(
+      descriptionRow.children?.[1]?.textContent,
+      "Date/Time: May 11, 2026 11:00am-12:00pm PDT -Coding - React\nInterviewers: Benoit Chevalier; Principal Web Platform Engineer"
+    );
+    assert.ok(
+      descriptionRow.children?.[0]?.className.includes("calendar-event-modal__detail-label--multiline")
+    );
+    assert.ok(
+      descriptionRow.children?.[1]?.className.includes("calendar-event-modal__detail-value--multiline")
+    );
+  });
+
   it("keeps separate external links when the calendar link is not URL-shaped", () => {
     const container = new FakeElement("div");
     const meetingLink = "https://zoom.us/j/123456";

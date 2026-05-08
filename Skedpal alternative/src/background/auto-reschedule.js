@@ -1,4 +1,4 @@
-import { getSettings } from "../data/db.js";
+import { getSettings, saveSettings } from "../data/db.js";
 import { MINUTES_PER_HOUR, MS_PER_MINUTE } from "../constants.js";
 import { AUTO_RESCHEDULE_ALARM_NAME } from "../core/constants.js";
 import {
@@ -42,4 +42,16 @@ export function syncAutoRescheduleAlarm(settings = {}, now = Date.now()) {
 export async function syncAutoRescheduleAlarmFromSettings(now = Date.now()) {
   const settings = await getSettings();
   return syncAutoRescheduleAlarm(settings, now);
+}
+
+export async function recordAutoRescheduleLastRun(runAt = new Date()) {
+  const date = runAt instanceof Date ? runAt : new Date(runAt);
+  if (Number.isNaN(date.getTime())) {return null;}
+  const settings = await getSettings();
+  const timestamp = date.toISOString();
+  await saveSettings({
+    ...settings,
+    autoRescheduleLastRunAt: timestamp
+  });
+  return timestamp;
 }

@@ -4,6 +4,7 @@ import { describe, it, beforeEach, afterEach } from "mocha";
 import { domRefs } from "../src/ui/constants.js";
 import { state } from "../src/ui/state/page-state.js";
 import {
+  formatAutoRescheduleLastRun,
   initAutoRescheduleSetting,
   syncBackgroundAutoRescheduleAlarm,
   updateAutoRescheduleInputValue
@@ -16,6 +17,7 @@ class FakeInput {
     this.disabled = false;
     this.min = "";
     this.max = "";
+    this.textContent = "";
     this.listeners = new Map();
     this.classes = new Set();
     this.classList = {
@@ -48,6 +50,7 @@ class FakeInput {
 describe("settings auto-reschedule UI", () => {
   const originalEnabled = domRefs.autoRescheduleEnabledCheckbox;
   const originalHours = domRefs.autoRescheduleHoursInput;
+  const originalLastRun = domRefs.autoRescheduleLastRunValue;
   const originalChrome = globalThis.chrome;
   let previousSettings = null;
 
@@ -58,6 +61,7 @@ describe("settings auto-reschedule UI", () => {
   afterEach(() => {
     domRefs.autoRescheduleEnabledCheckbox = originalEnabled;
     domRefs.autoRescheduleHoursInput = originalHours;
+    domRefs.autoRescheduleLastRunValue = originalLastRun;
     state.settingsCache = previousSettings;
     globalThis.chrome = originalChrome;
   });
@@ -65,9 +69,15 @@ describe("settings auto-reschedule UI", () => {
   it("syncs the toggle and disables the interval input when automation is off", () => {
     const enabled = new FakeInput();
     const hours = new FakeInput("2");
+    const lastRun = new FakeInput();
     domRefs.autoRescheduleEnabledCheckbox = enabled;
     domRefs.autoRescheduleHoursInput = hours;
-    state.settingsCache = { autoReschedule: false, autoRescheduleIntervalHours: 0 };
+    domRefs.autoRescheduleLastRunValue = lastRun;
+    state.settingsCache = {
+      autoReschedule: false,
+      autoRescheduleIntervalHours: 0,
+      autoRescheduleLastRunAt: null
+    };
 
     updateAutoRescheduleInputValue();
 
@@ -75,6 +85,14 @@ describe("settings auto-reschedule UI", () => {
     assert.strictEqual(hours.value, "0");
     assert.strictEqual(hours.disabled, true);
     assert.strictEqual(hours.classList.contains("opacity-60"), true);
+    assert.strictEqual(lastRun.textContent, "Never");
+  });
+
+  it("formats the last automatic run timestamp", () => {
+    const label = formatAutoRescheduleLastRun("2026-05-08T15:30:00.000Z");
+
+    assert.match(label, /2026|May|8|5\/8/);
+    assert.strictEqual(formatAutoRescheduleLastRun("bad"), "Never");
   });
 
   it("enables automation at the legacy two-hour interval and removes listeners on cleanup", async () => {

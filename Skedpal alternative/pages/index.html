@@ -1698,7 +1698,16 @@
                       <div class="settings-general-field-copy" data-test-skedpal="auto-reschedule-copy">
                         <label class="settings-general-field-label" for="auto-reschedule-hours" data-test-skedpal="auto-reschedule-text">Run every</label>
                         <span class="settings-general-field-help" data-test-skedpal="auto-reschedule-help">
-                          Reschedule tasks automatically
+                          <span data-test-skedpal="auto-reschedule-help-text">Reschedule tasks automatically</span>
+                          <span data-test-skedpal="auto-reschedule-last-run-inline">
+                            | Last run:
+                            <span
+                              id="auto-reschedule-last-run"
+                              role="status"
+                              aria-live="polite"
+                              data-test-skedpal="auto-reschedule-last-run-value"
+                            >Never</span>
+                          </span>
                         </span>
                       </div>
                       <span class="settings-general-inline-input" data-test-skedpal="auto-reschedule-input-row">

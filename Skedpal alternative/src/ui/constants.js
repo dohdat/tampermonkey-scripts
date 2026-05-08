@@ -515,6 +515,7 @@ export const domRefs = {
   animationsEnabledCheckbox: document.getElementById("animations-enabled"),
   autoRescheduleEnabledCheckbox: document.getElementById("auto-reschedule-enabled"),
   autoRescheduleHoursInput: document.getElementById("auto-reschedule-hours"),
+  autoRescheduleLastRunValue: document.getElementById("auto-reschedule-last-run"),
   notificationToggleButton: document.getElementById("notification-toggle"),
   notificationToggleBadge: document.getElementById("notification-toggle-badge"),
   notificationCenterPanel: document.getElementById("notification-center-panel"),

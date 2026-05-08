@@ -559,6 +559,8 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="auto-reschedule-enabled-track"'));
     assert.ok(markup.includes('id="auto-reschedule-hours"'));
     assert.ok(markup.includes('data-test-skedpal="auto-reschedule-hours-input"'));
+    assert.ok(markup.includes('id="auto-reschedule-last-run"'));
+    assert.ok(markup.includes('data-test-skedpal="auto-reschedule-last-run-value"'));
     assert.ok(markup.includes('id="stale-one-off-task-days"'));
     assert.ok(markup.includes('data-test-skedpal="stale-one-off-task-days-input"'));
     assert.ok(markup.includes("Task Organization"));
@@ -569,6 +571,8 @@ describe("app shell layout", () => {
     assert.ok(markup.includes("Tasks beyond this are counted outside the horizon"));
     assert.ok(markup.includes("Run scheduling algorithm periodically"));
     assert.ok(markup.includes("Reschedule tasks automatically"));
+    assert.ok(markup.includes('data-test-skedpal="auto-reschedule-last-run-inline"'));
+    assert.ok(markup.includes("Last run:"));
     assert.ok(markup.includes("Alert before one-time tasks are due"));
     assert.ok(markup.includes("Task Status"));
     assert.ok(!markup.includes('data-test-skedpal="auto-reschedule-tooltip"'));
@@ -578,17 +582,23 @@ describe("app shell layout", () => {
     const horizonIndex = markup.indexOf('data-test-skedpal="horizon-copy"');
     const automationToggleIndex = markup.indexOf('data-test-skedpal="auto-reschedule-enabled-label"');
     const automationIndex = markup.indexOf('data-test-skedpal="auto-reschedule-label"');
+    const lastRunIndex = markup.indexOf('data-test-skedpal="auto-reschedule-last-run-inline"');
+    const automationInputIndex = markup.indexOf('data-test-skedpal="auto-reschedule-input-row"');
     assert.ok(
       autoSortIndex !== -1 &&
       staleOneOffIndex !== -1 &&
       horizonIndex !== -1 &&
       automationToggleIndex !== -1 &&
-      automationIndex !== -1
+      automationIndex !== -1 &&
+      lastRunIndex !== -1 &&
+      automationInputIndex !== -1
     );
     assert.ok(autoSortIndex < staleOneOffIndex);
     assert.ok(staleOneOffIndex < horizonIndex);
     assert.ok(horizonIndex < automationToggleIndex);
     assert.ok(automationToggleIndex < automationIndex);
+    assert.ok(automationIndex < lastRunIndex);
+    assert.ok(lastRunIndex < automationInputIndex);
   });
 
   it("includes a calendar toolbar slot for the sidebar toggle on narrow layouts", () => {

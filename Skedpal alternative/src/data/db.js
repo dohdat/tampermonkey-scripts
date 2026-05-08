@@ -9,6 +9,7 @@ import {
 import {
   AUTO_RESCHEDULE_DEFAULT,
   AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT,
+  AUTO_RESCHEDULE_LAST_RUN_DEFAULT,
   GOOGLE_CALENDAR_EVENT_REMINDER_DEFAULT_MINUTES
 } from "../core/constants.js";
 const DEFAULT_SECTIONS = [
@@ -24,6 +25,7 @@ const DEFAULT_SETTINGS = {
   animationsEnabled: true,
   autoReschedule: AUTO_RESCHEDULE_DEFAULT,
   autoRescheduleIntervalHours: AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT,
+  autoRescheduleLastRunAt: AUTO_RESCHEDULE_LAST_RUN_DEFAULT,
   googleCalendarEventReminderMinutes: GOOGLE_CALENDAR_EVENT_REMINDER_DEFAULT_MINUTES,
   googleCalendarIds: [],
   defaultGoogleCalendarId: "",

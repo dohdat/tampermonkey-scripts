@@ -6,6 +6,7 @@ import {
   clearAutoRescheduleAlarm,
   isAutoRescheduleAlarm,
   isAutoRescheduleEnabled,
+  recordAutoRescheduleLastRun,
   scheduleAutoRescheduleAlarm,
   syncAutoRescheduleAlarm,
   syncAutoRescheduleAlarmFromSettings
@@ -162,5 +163,30 @@ describe("auto reschedule alarms", () => {
     assert.strictEqual(isAutoRescheduleAlarm({ name: AUTO_RESCHEDULE_ALARM_NAME }), true);
     assert.strictEqual(isAutoRescheduleAlarm({ name: "different-alarm" }), false);
     assert.strictEqual(isAutoRescheduleAlarm(null), false);
+  });
+
+  it("records the last completed automatic reschedule run", async () => {
+    await saveSettings({ autoReschedule: true, autoRescheduleIntervalHours: 2 });
+
+    const firstTimestamp = await recordAutoRescheduleLastRun(
+      new Date("2026-05-08T14:30:00.000Z")
+    );
+    const timestamp = await recordAutoRescheduleLastRun("2026-05-08T15:30:00.000Z");
+    const settings = await getSettings();
+
+    assert.strictEqual(firstTimestamp, "2026-05-08T14:30:00.000Z");
+    assert.strictEqual(timestamp, "2026-05-08T15:30:00.000Z");
+    assert.strictEqual(settings.autoRescheduleLastRunAt, "2026-05-08T15:30:00.000Z");
+    assert.strictEqual(settings.autoReschedule, true);
+  });
+
+  it("ignores invalid automatic reschedule run timestamps", async () => {
+    await saveSettings({ autoRescheduleLastRunAt: null });
+
+    const timestamp = await recordAutoRescheduleLastRun("bad");
+    const settings = await getSettings();
+
+    assert.strictEqual(timestamp, null);
+    assert.strictEqual(settings.autoRescheduleLastRunAt, null);
   });
 });

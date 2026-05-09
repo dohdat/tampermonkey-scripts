@@ -3,13 +3,19 @@ import { getUpcomingOccurrences } from "../../core/scheduler.js";
 import { addDays, endOfDay } from "../../core/scheduler/date-utils.js";
 import { getOccurrenceEntries } from "../../core/scheduler/occurrences.js";
 import { getLocalDateKey } from "../../core/scheduler/date-utils.js";
+import {
+  normalizeAvailabilityRules,
+  normalizeTimeMapOverrides
+} from "../../core/scheduler/availability-utils.js";
 import { resolveOccurrenceDueDate } from "../../background/schedule-helpers.js";
 import {
   TASK_REPEAT_NONE,
   TASK_STATUS_UNSCHEDULED,
+  TIME_MAP_RULE_MODE_FALLBACK,
   UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
   dragHandleIconSvg
 } from "../constants.js";
+import { normalizeTimeMap } from "../utils.js";
 import { isOccurrenceWithinHorizon } from "./occurrence-horizon.js";
 import { findScheduledOccurrenceMatches } from "./occurrence-instance-matches.js";
 import {
@@ -238,7 +244,12 @@ export function buildFirstOccurrenceOutOfRangeMap(tasks, settings) {
   return outOfRangeById;
 }
 
-export function buildFirstOccurrenceUnscheduledMap(tasks, settings, now = new Date()) {
+export function buildFirstOccurrenceUnscheduledMap(
+  tasks,
+  settings,
+  now = new Date(),
+  timeMaps = []
+) {
   const horizonDays =
     Number(settings?.schedulingHorizonDays) || DEFAULT_SCHEDULING_HORIZON_DAYS;
   const horizonEnd = endOfDay(addDays(now, horizonDays));
@@ -257,6 +268,7 @@ export function buildFirstOccurrenceUnscheduledMap(tasks, settings, now = new Da
     nextChildByParent,
     now,
     tasks,
+    timeMaps,
     tasksById
   };
   tasks.forEach((task) => {
@@ -273,13 +285,16 @@ function isFirstOccurrenceUnscheduled(task, context) {
   const occurrences = getUpcomingOccurrences(
     task,
     context.now,
-    1,
+    UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
     UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
     context.tasks
   );
   if (!occurrences.length) {return false;}
   const first = occurrences[0];
   if (!isOccurrenceWithinHorizon(task, first.date, context.horizonEnd)) {return false;}
+  if (shouldDelayForUnavailableTimeMapDay(task, first.date, occurrences, context.timeMaps)) {
+    return false;
+  }
   if (
     shouldDelayFirstOccurrenceUnscheduledWarning(
       task,
@@ -303,6 +318,58 @@ function isFirstOccurrenceUnscheduled(task, context) {
   return !findScheduledOccurrenceMatches(task, first.date, first.occurrenceId, {
     allowCompletionFallback: true
   }).length;
+}
+
+function getTaskTimeMapIds(task) {
+  return new Set((Array.isArray(task?.timeMapIds) ? task.timeMapIds : []).map(String));
+}
+
+function buildTimeMapById(timeMaps) {
+  return new Map((Array.isArray(timeMaps) ? timeMaps : [])
+    .filter((timeMap) => timeMap?.id)
+    .map((timeMap) => [String(timeMap.id), normalizeTimeMap(timeMap)]));
+}
+
+function ruleMatchesDay(rule, day) {
+  return Number(rule?.day) === day;
+}
+
+function regularRuleMatchesDay(rule, day) {
+  return rule?.mode !== TIME_MAP_RULE_MODE_FALLBACK && ruleMatchesDay(rule, day);
+}
+
+function hasAvailabilityRuleOnDate(task, day) {
+  const rules = normalizeAvailabilityRules(task?.availabilityRules);
+  if (!rules.length) {return true;}
+  return rules.some((rule) => rule.days.includes(day));
+}
+
+function hasTaskTimeMapRuleOnDate(task, date, timeMaps) {
+  if (!Array.isArray(timeMaps) || !timeMaps.length) {return true;}
+  const day = date.getDay();
+  if (!hasAvailabilityRuleOnDate(task, day)) {return false;}
+  const timeMapIds = getTaskTimeMapIds(task);
+  if (!timeMapIds.size) {return false;}
+  const timeMapById = buildTimeMapById(timeMaps);
+  const overrides = normalizeTimeMapOverrides(task?.timeMapOverrides);
+  for (const timeMapId of timeMapIds) {
+    const overrideRules = overrides[timeMapId]?.rules;
+    if (overrideRules?.length) {
+      if (overrideRules.some((rule) => ruleMatchesDay(rule, day))) {return true;}
+      continue;
+    }
+    const timeMap = timeMapById.get(timeMapId);
+    if (timeMap?.rules?.some((rule) => regularRuleMatchesDay(rule, day))) {return true;}
+  }
+  return false;
+}
+
+function shouldDelayForUnavailableTimeMapDay(task, firstDate, occurrences, timeMaps) {
+  if (!Array.isArray(timeMaps) || !timeMaps.length) {return false;}
+  if (hasTaskTimeMapRuleOnDate(task, firstDate, timeMaps)) {return false;}
+  return occurrences
+    .slice(1)
+    .some((occurrence) => hasTaskTimeMapRuleOnDate(task, occurrence.date, timeMaps));
 }
 
 function isFirstOccurrenceCheckEligible(task, now) {

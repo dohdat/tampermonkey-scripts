@@ -33,6 +33,7 @@ import {
   handleCalendarEventReminderSettingsUpdatedMessage,
   syncGoogleCalendarEventReminderFromSettings
 } from "./calendar-event-reminders.js";
+import { createTaskDeadlineReminderAlarmHandler, handleTaskDeadlineReminderUpdatedMessage, syncTaskDeadlineReminderAlarm } from "./task-deadline-reminders.js";
 import { ensureContextMenu, handleContextMenuClick } from "./context-menu.js";
 import { buildSequentialSingleDeferredIds } from "./deferred-utils.js";
 import {
@@ -589,6 +590,7 @@ const MESSAGE_HANDLERS = {
   "calendar-disconnect": handleCalendarDisconnectMessage,
   "auto-reschedule-settings-updated": handleAutoRescheduleSettingsUpdatedMessage,
   "calendar-event-reminder-settings-updated": handleCalendarEventReminderSettingsUpdatedMessage,
+  "task-deadline-reminders-updated": handleTaskDeadlineReminderUpdatedMessage,
   ping: (_message, sendResponse) => { sendResponse({ ok: true }); return false; }
 };
 
@@ -605,22 +607,26 @@ const handleRuntimeInstalled = () =>
     ensureContextMenu,
     runBackgroundPrune,
     resumeCalendarSyncJob,
-    syncGoogleCalendarEventReminderFromSettings
+    syncGoogleCalendarEventReminderFromSettings,
+    syncTaskDeadlineReminderAlarm
   });
 const handleRuntimeStartup = () =>
   initializeBackgroundState({
     ensureContextMenu,
     runBackgroundPrune,
     resumeCalendarSyncJob,
-    syncGoogleCalendarEventReminderFromSettings
+    syncGoogleCalendarEventReminderFromSettings,
+    syncTaskDeadlineReminderAlarm
   });
 const handleAlarm = createAlarmHandler(runRescheduleOnce);
 const handleCalendarEventReminderAlarm = createGoogleCalendarEventReminderAlarmHandler();
+const handleTaskDeadlineReminderAlarm = createTaskDeadlineReminderAlarmHandler();
 
 chrome.runtime.onInstalled.addListener(handleRuntimeInstalled);
 chrome.runtime.onStartup.addListener(handleRuntimeStartup);
 chrome.alarms?.onAlarm?.addListener(handleAlarm);
 chrome.alarms?.onAlarm?.addListener(handleCalendarEventReminderAlarm);
+chrome.alarms?.onAlarm?.addListener(handleTaskDeadlineReminderAlarm);
 
 chrome.contextMenus?.onClicked?.addListener(handleContextMenuClick);
 

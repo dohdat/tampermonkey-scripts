@@ -1248,6 +1248,7 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 .calendar-event-title-actions .open-in-new-tab-icon{opacity:1}
 .calendar-event--task .calendar-event-title,.calendar-event--task .calendar-event-time{padding-right:calc(var(--size-30px) + var(--size-30px) + var(--space-1-25));padding-left:calc(var(--size-20px) + var(--space-0-15))}
 .calendar-event--task:has(.calendar-event-status-wrap) .calendar-event-title,.calendar-event--task:has(.calendar-event-status-wrap) .calendar-event-time{padding-right:calc(var(--size-30px) + var(--size-20px) + var(--size-20px) + var(--space-1-5))}
+.calendar-event-due-reminder{display:inline-flex;align-items:center;max-width:100%;margin-left:0;font-size:inherit;line-height:inherit;white-space:nowrap}
 .calendar-event-icon{display:inline-flex;align-items:center;justify-content:center;width:var(--size-12px);height:var(--size-12px);margin-right:var(--space-0-35);opacity:.85;flex:0 0 auto}
 .calendar-event-icon--future-start{color:var(--color-lime-300);opacity:1}
 .calendar-event-icon--notes{color:var(--color-amber-300);opacity:1;line-height:1;vertical-align:-0.125em}
@@ -1274,7 +1275,7 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event:hover .calendar-event-title-actions .open-in-new-tab-icon{transform:none}
 .calendar-event-title-actions .calendar-event-title-link:hover .open-in-new-tab-icon,.calendar-event-title-actions .calendar-event-title-link:focus-visible .open-in-new-tab-icon,.calendar-event-title-actions .calendar-event-action-link:hover .calendar-event-icon--video,.calendar-event-title-actions .calendar-event-action-link:focus-visible .calendar-event-icon--video{transform:none}
 .calendar-event-title-actions .calendar-event-icon--video{margin-right:0;transition:none}
-.calendar-event-time{font-size:var(--font-size-xxs);color:var(--color-sky-200)}
+.calendar-event-time{display:flex;align-items:center;gap:var(--space-0-45);min-width:0;font-size:var(--font-size-xxs);color:var(--color-sky-200)}
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{padding:var(--size-5px) var(--size-8px) var(--size-5px) var(--size-10px);border-radius:var(--size-8px)}
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-title{-webkit-line-clamp:4}
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-time,

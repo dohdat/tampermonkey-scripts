@@ -28,6 +28,7 @@ import { buildTaskDragHandle } from "./task-card-drag-handle.js";
 import {
   buildRepeatStreakBadge,
   buildSummaryIconFlags,
+  buildTaskDueReminderBadge,
   buildTaskSummaryRow
 } from "./task-card-summary.js";
 import { appendTaskDetailsToSurface } from "./task-card-details-panel.js";
@@ -366,6 +367,7 @@ function buildTaskHeader(task, options) {
   header.setAttribute("data-test-skedpal", "task-title-row");
   const { titleWrap, displayDurationMin, detailsOpen } = buildTitleWrap(task, options);
   const durationPill = buildTaskDurationPill(displayDurationMin, options.isSubtask);
+  const dueReminderBadge = buildTaskDueReminderBadge(task);
   const streakBadge = buildRepeatStreakBadge(options.streak);
   const titleCluster = document.createElement("div");
   titleCluster.className = "task-title-cluster";
@@ -382,6 +384,9 @@ function buildTaskHeader(task, options) {
   const actionsWrap = buildTaskSummaryWrap(summaryRow);
   titleCluster.appendChild(titleWrap);
   titleCluster.appendChild(durationPill);
+  if (dueReminderBadge) {
+    titleCluster.appendChild(dueReminderBadge);
+  }
   if (streakBadge) {
     titleCluster.appendChild(streakBadge);
   }

@@ -57,7 +57,15 @@ function filterTasksByZoom(baseTasks) {
   return visible;
 }
 
-function buildTaskCardContext(baseTasks, timeMapById, computeTotalDuration, getTaskDepthById, hasCollapsedAncestor, nameLookups) {
+function buildTaskCardContext(
+  baseTasks,
+  timeMapById,
+  computeTotalDuration,
+  getTaskDepthById,
+  hasCollapsedAncestor,
+  nameLookups,
+  timeMaps
+) {
   return {
     tasks: baseTasks,
     timeMapById,
@@ -67,7 +75,12 @@ function buildTaskCardContext(baseTasks, timeMapById, computeTotalDuration, getT
     getTaskDepthById,
     hasCollapsedAncestor,
     firstOccurrenceOutOfRangeByTaskId: buildFirstOccurrenceOutOfRangeMap(baseTasks, state.settingsCache),
-    firstOccurrenceUnscheduledByTaskId: buildFirstOccurrenceUnscheduledMap(baseTasks, state.settingsCache),
+    firstOccurrenceUnscheduledByTaskId: buildFirstOccurrenceUnscheduledMap(
+      baseTasks,
+      state.settingsCache,
+      new Date(),
+      timeMaps
+    ),
     sequentialFutureBlockedReasonByTaskId: buildSequentialFutureBlockedReasonMap(baseTasks),
     getSectionName: (sectionId) => getSectionNameFromLookup(nameLookups.section, sectionId),
     getSubsectionName: (sectionId, subsectionId) =>
@@ -95,7 +108,8 @@ export function buildTaskRenderModel(tasks, timeMaps) {
     computeTotalDuration,
     getTaskDepthById,
     hasCollapsedAncestor,
-    nameLookups
+    nameLookups,
+    timeMaps
   );
   const suppressPlaceholders = Boolean(state.zoomFilter);
   const sections = [...(state.settingsCache.sections || [])];

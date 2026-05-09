@@ -559,6 +559,85 @@ describe("notification center task rows", () => {
     }
   });
 
+  it("skips first-occurrence notifications for daily repeats on days outside assigned TimeMaps", () => {
+    const now = new Date(2026, 4, 9, 12, 0, 0, 0);
+    state.tasksTimeMapsCache = [
+      {
+        id: "workdays",
+        rules: [
+          { day: 1, startTime: "09:00", endTime: "17:00" },
+          { day: 2, startTime: "09:00", endTime: "17:00" },
+          { day: 3, startTime: "09:00", endTime: "17:00" },
+          { day: 4, startTime: "09:00", endTime: "17:00" },
+          { day: 5, startTime: "09:00", endTime: "17:00" }
+        ]
+      }
+    ];
+
+    const rows = getNotificationTaskRows([
+      {
+        id: "daily-weekday-map",
+        title: "Track WDIO failures",
+        scheduleStatus: "unscheduled",
+        priority: 3,
+        durationMin: 30,
+        timeMapIds: ["workdays"],
+        repeatAnchor: new Date(2026, 4, 9, 8, 0, 0, 0).toISOString(),
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        completedOccurrences: [],
+        scheduledInstances: []
+      }
+    ], { now });
+
+    assert.strictEqual(rows.length, 0);
+  });
+
+  it("skips first-occurrence notifications for fallback-only repeat days", () => {
+    const now = new Date(2026, 4, 9, 12, 0, 0, 0);
+    state.tasksTimeMapsCache = [
+      {
+        id: "work",
+        rules: [
+          { day: 0, startTime: "07:00", endTime: "22:00", mode: "fallback" },
+          { day: 1, startTime: "07:00", endTime: "18:00", mode: "regular" },
+          { day: 2, startTime: "07:00", endTime: "18:00", mode: "regular" },
+          { day: 3, startTime: "07:00", endTime: "18:00", mode: "regular" },
+          { day: 4, startTime: "07:00", endTime: "18:00", mode: "regular" },
+          { day: 5, startTime: "07:00", endTime: "18:00", mode: "regular" },
+          { day: 6, startTime: "07:00", endTime: "22:00", mode: "fallback" }
+        ]
+      }
+    ];
+
+    const rows = getNotificationTaskRows([
+      {
+        id: "daily-work-map",
+        title: "Track WDIO failures",
+        scheduleStatus: "scheduled",
+        priority: 3,
+        durationMin: 30,
+        timeMapIds: ["work"],
+        repeatAnchor: new Date(2026, 4, 8, 16, 21, 50, 462).toISOString(),
+        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "anchor" },
+        completedOccurrences: [
+          {
+            occurrenceDate: "2026-05-09T06:59:59.999Z",
+            completedAt: "2026-05-08T23:22:03.740Z"
+          }
+        ],
+        scheduledInstances: [
+          {
+            start: new Date(2026, 4, 11, 7, 30, 0, 0).toISOString(),
+            end: new Date(2026, 4, 11, 8, 0, 0, 0).toISOString(),
+            occurrenceId: "daily-work-map-2026-05-11"
+          }
+        ]
+      }
+    ], { now });
+
+    assert.strictEqual(rows.length, 0);
+  });
+
   it("counts only open at-risk streak tasks", () => {
     const now = new Date(2026, 3, 12, 19, 0, 0);
     const yesterday = new Date(2026, 3, 11, 9, 0, 0);

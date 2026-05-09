@@ -32,6 +32,7 @@ import {
   shouldShowFutureStartIndicator
 } from "./calendar-event-title.js";
 import { isOptimisticCreateEvent } from "./calendar-create-state.js";
+import { buildTaskDueReminderBadge } from "./tasks/task-card-summary.js";
 export const HOUR_HEIGHT = ONE_TWENTY;
 const EVENT_GUTTER = TWO;
 const EVENT_EDGE_INSET = EIGHT;
@@ -375,6 +376,16 @@ function buildCalendarEventTrack(streak) {
   return badge;
 }
 
+function buildCalendarDueReminderBadge(event) {
+  const badge = buildTaskDueReminderBadge(event);
+  if (!badge) {return null;}
+  badge.classList.add("calendar-event-due-reminder");
+  badge.setAttribute("data-test-skedpal", "calendar-event-due-reminder");
+  badge.children[0]?.setAttribute("data-test-skedpal", "calendar-event-due-reminder-dot");
+  badge.children[1]?.setAttribute("data-test-skedpal", "calendar-event-due-reminder-label");
+  return badge;
+}
+
 function applyFutureStartVisualState(block, event, source) {
   if (!shouldShowFutureStartIndicator(event, source)) {return;}
   block.classList.add("opacity-60");
@@ -431,6 +442,7 @@ function buildCalendarEventBlock(item, timeMapColorById) {
   block.setAttribute("data-test-skedpal", "calendar-event");
   applyCalendarEventAccessibility(block, item);
   const title = buildEventTitle(item);
+  const dueReminderBadge = source === "task" ? buildCalendarDueReminderBadge(item.event) : null;
   setCalendarEventTitleTooltip(block, getEventTitleMeta(item).fallbackTitle);
   const track = source === "task" ? buildCalendarEventTrack(getRepeatStreak(item.event)) : null;
   const statusWrap = source === "task"
@@ -440,6 +452,9 @@ function buildCalendarEventBlock(item, timeMapColorById) {
   time.className = "calendar-event-time";
   time.textContent = formatEventTimeRange(item.eventStart, item.eventEnd);
   time.setAttribute("data-test-skedpal", "calendar-event-time");
+  if (dueReminderBadge) {
+    time.appendChild(dueReminderBadge);
+  }
   block.appendChild(title);
   appendCalendarEventControls(block, { source, event: item.event, statusWrap });
   block.appendChild(time);

@@ -1,5 +1,8 @@
 import {
   FIRST_UNSCHEDULED_TASK_MESSAGE,
+  MS_PER_DAY,
+  TASK_CARD_DEADLINE_REMINDER_DAYS,
+  TASK_CARD_WARNING_COLOR,
   TASK_REPEAT_NONE,
   calendarIconSvg,
   outOfRangeIconSvg,
@@ -8,6 +11,7 @@ import {
 } from "../constants.js";
 import { themeColors } from "../theme.js";
 import { state } from "../state/page-state.js";
+import { getLocalDateKey } from "../utils.js";
 
 function shouldShowFutureStartIcon(task, now) {
   if (!task || task.completed) {return false;}
@@ -100,7 +104,7 @@ function appendOccurrenceStatusIcon(summaryRow, options) {
       tooltip: "First occurrence is outside the scheduling horizon",
       testId: "task-summary-out-of-range",
       iconSvg: outOfRangeIconSvg,
-      color: themeColors.amber400
+      color: TASK_CARD_WARNING_COLOR
     }));
     return true;
   }
@@ -137,6 +141,55 @@ export function buildTaskSummaryRow(task, options = {}) {
     summaryRow.appendChild(viewCalendarBtn);
   }
   return hasContent ? summaryRow : null;
+}
+
+function localDateKeyToDate(key) {
+  const match = String(key || "").match(/^(\d{4})-(\d{2})-(\d{2})$/u);
+  if (!match) {return null;}
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(year, month - 1, day);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function getTaskDueReminderLabel(task, now = new Date()) {
+  if (!task?.deadline || task.completed) {return "";}
+  const deadlineKey = getLocalDateKey(task.deadline);
+  const todayKey = getLocalDateKey(now);
+  const deadlineDate = localDateKeyToDate(deadlineKey);
+  const todayDate = localDateKeyToDate(todayKey);
+  if (!deadlineDate || !todayDate) {return "";}
+  const daysUntilDue = Math.round((deadlineDate.getTime() - todayDate.getTime()) / MS_PER_DAY);
+  if (daysUntilDue < 0 || daysUntilDue > TASK_CARD_DEADLINE_REMINDER_DAYS) {return "";}
+  if (daysUntilDue === 0) {return "Due today";}
+  if (daysUntilDue === 1) {return "Due tomorrow";}
+  return `Due in ${daysUntilDue} days`;
+}
+
+export function buildTaskDueReminderBadge(task, now = new Date()) {
+  const labelText = getTaskDueReminderLabel(task, now);
+  if (!labelText) {return null;}
+  const badge = document.createElement("span");
+  badge.className = "task-due-reminder inline-flex items-center gap-1 text-xs font-semibold";
+  badge.setAttribute("data-test-skedpal", "task-due-reminder");
+  badge.setAttribute("data-skedpal-tooltip", labelText);
+  badge.style.color = TASK_CARD_WARNING_COLOR;
+
+  const dot = document.createElement("span");
+  dot.className = "task-due-reminder-dot";
+  dot.setAttribute("data-test-skedpal", "task-due-reminder-dot");
+  dot.setAttribute("aria-hidden", "true");
+  dot.style.width = "4px";
+  dot.style.height = "4px";
+  dot.style.borderRadius = "999px";
+  dot.style.backgroundColor = TASK_CARD_WARNING_COLOR;
+
+  const label = document.createElement("span");
+  label.setAttribute("data-test-skedpal", "task-due-reminder-label");
+  label.textContent = labelText;
+
+  badge.appendChild(dot);
+  badge.appendChild(label);
+  return badge;
 }
 
 function buildRepeatStreakTitle(streak) {

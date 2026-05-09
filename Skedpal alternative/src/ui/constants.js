@@ -87,6 +87,7 @@ export const TASK_FLOATING_PANEL_ANIMATION_MS = 110;
 export const TASK_VIRTUALIZATION_THRESHOLD = TWELVE;
 export const TASK_VIRTUALIZATION_BUFFER_MULTIPLIER = 0.35;
 export const TASK_CHILD_SPLIT_INDENT_PX = SIX;
+export const TASK_CARD_DEADLINE_REMINDER_DAYS = THREE, TASK_CARD_WARNING_COLOR = themeColors.amber400;
 export const TIMEMAP_GROUP_REGULAR_LABEL = "Regular TimeMaps";
 export const TIMEMAP_GROUP_GOOGLE_CALENDAR_LABEL = "Google Calendar TimeMaps";
 export const REPEAT_COMPLETE_REMOVE_LATEST_LABEL = "Remove latest completed occurrence";

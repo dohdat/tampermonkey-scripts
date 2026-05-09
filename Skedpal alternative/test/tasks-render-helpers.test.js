@@ -349,6 +349,189 @@ describe("tasks render helpers", () => {
     assert.strictEqual(unscheduled.has("future-repeat"), false);
   });
 
+  it("does not mark daily repeats unscheduled when the next occurrence is outside assigned TimeMap days", async () => {
+    const { buildFirstOccurrenceUnscheduledMap } =
+      await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=2aa");
+    const now = new Date(2026, 4, 9, 12, 0, 0, 0);
+    const task = {
+      id: "daily-weekday-map",
+      scheduleStatus: "unscheduled",
+      durationMin: 30,
+      timeMapIds: ["workdays"],
+      repeatAnchor: new Date(2026, 4, 9, 8, 0, 0, 0).toISOString(),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      scheduledInstances: []
+    };
+    const timeMaps = [
+      {
+        id: "workdays",
+        rules: [
+          { day: 1, startTime: "09:00", endTime: "17:00" },
+          { day: 2, startTime: "09:00", endTime: "17:00" },
+          { day: 3, startTime: "09:00", endTime: "17:00" },
+          { day: 4, startTime: "09:00", endTime: "17:00" },
+          { day: 5, startTime: "09:00", endTime: "17:00" }
+        ]
+      }
+    ];
+
+    const unscheduled = buildFirstOccurrenceUnscheduledMap([task], {
+      schedulingHorizonDays: 14
+    }, now, timeMaps);
+
+    assert.strictEqual(unscheduled.has("daily-weekday-map"), false);
+  });
+
+  it("does not count fallback TimeMap rules as repeat-day availability", async () => {
+    const { buildFirstOccurrenceUnscheduledMap } =
+      await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=2ae");
+    const now = new Date(2026, 4, 9, 12, 0, 0, 0);
+    const task = {
+      id: "daily-work-map",
+      scheduleStatus: "scheduled",
+      durationMin: 30,
+      timeMapIds: ["work"],
+      repeatAnchor: new Date(2026, 4, 8, 16, 21, 50, 462).toISOString(),
+      repeat: { type: "custom", unit: "day", interval: 1, dayMode: "anchor" },
+      completedOccurrences: [
+        { occurrenceDate: "2026-05-09T06:59:59.999Z", completedAt: "2026-05-08T23:22:03.740Z" }
+      ],
+      scheduledInstances: [
+        {
+          start: new Date(2026, 4, 11, 7, 30, 0, 0).toISOString(),
+          end: new Date(2026, 4, 11, 8, 0, 0, 0).toISOString(),
+          occurrenceId: "daily-work-map-2026-05-11"
+        }
+      ]
+    };
+    const timeMaps = [
+      {
+        id: "work",
+        rules: [
+          { day: 0, startTime: "07:00", endTime: "22:00", mode: "fallback" },
+          { day: 1, startTime: "07:00", endTime: "18:00", mode: "regular" },
+          { day: 2, startTime: "07:00", endTime: "18:00", mode: "regular" },
+          { day: 3, startTime: "07:00", endTime: "18:00", mode: "regular" },
+          { day: 4, startTime: "07:00", endTime: "18:00", mode: "regular" },
+          { day: 5, startTime: "07:00", endTime: "18:00", mode: "regular" },
+          { day: 6, startTime: "07:00", endTime: "22:00", mode: "fallback" }
+        ]
+      }
+    ];
+
+    const unscheduled = buildFirstOccurrenceUnscheduledMap([task], {
+      schedulingHorizonDays: 21
+    }, now, timeMaps);
+
+    assert.strictEqual(unscheduled.has("daily-work-map"), false);
+  });
+
+  it("marks daily repeats unscheduled when the next occurrence is on an assigned TimeMap day", async () => {
+    const { buildFirstOccurrenceUnscheduledMap } =
+      await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=2ab");
+    const now = new Date(2026, 4, 11, 12, 0, 0, 0);
+    const task = {
+      id: "daily-weekday-map",
+      scheduleStatus: "unscheduled",
+      durationMin: 30,
+      timeMapIds: ["workdays"],
+      repeatAnchor: new Date(2026, 4, 11, 8, 0, 0, 0).toISOString(),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      scheduledInstances: []
+    };
+    const timeMaps = [
+      {
+        id: "workdays",
+        rules: [
+          { day: 1, startTime: "09:00", endTime: "17:00" },
+          { day: 2, startTime: "09:00", endTime: "17:00" },
+          { day: 3, startTime: "09:00", endTime: "17:00" },
+          { day: 4, startTime: "09:00", endTime: "17:00" },
+          { day: 5, startTime: "09:00", endTime: "17:00" }
+        ]
+      }
+    ];
+
+    const unscheduled = buildFirstOccurrenceUnscheduledMap([task], {
+      schedulingHorizonDays: 14
+    }, now, timeMaps);
+
+    assert.strictEqual(unscheduled.get("daily-weekday-map"), true);
+  });
+
+  it("respects task availability rules when suppressing unavailable repeat days", async () => {
+    const { buildFirstOccurrenceUnscheduledMap } =
+      await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=2ac");
+    const now = new Date(2026, 4, 9, 12, 0, 0, 0);
+    const task = {
+      id: "daily-weekday-availability",
+      scheduleStatus: "unscheduled",
+      durationMin: 30,
+      timeMapIds: ["all-days"],
+      availabilityRules: [{ days: [1, 2, 3, 4, 5], startTime: "09:00", endTime: "17:00" }],
+      repeatAnchor: new Date(2026, 4, 9, 8, 0, 0, 0).toISOString(),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      scheduledInstances: []
+    };
+    const timeMaps = [
+      {
+        id: "all-days",
+        days: [0, 1, 2, 3, 4, 5, 6],
+        startTime: "09:00",
+        endTime: "17:00"
+      }
+    ];
+
+    const unscheduled = buildFirstOccurrenceUnscheduledMap([task], {
+      schedulingHorizonDays: 14
+    }, now, timeMaps);
+
+    assert.strictEqual(unscheduled.has("daily-weekday-availability"), false);
+  });
+
+  it("respects TimeMap overrides when checking available repeat days", async () => {
+    const { buildFirstOccurrenceUnscheduledMap } =
+      await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=2ad");
+    const timeMaps = [
+      {
+        id: "all-days",
+        days: [0, 1, 2, 3, 4, 5, 6],
+        startTime: "09:00",
+        endTime: "17:00"
+      }
+    ];
+    const baseTask = {
+      id: "daily-override-weekdays",
+      scheduleStatus: "unscheduled",
+      durationMin: 30,
+      timeMapIds: ["all-days"],
+      timeMapOverrides: {
+        "all-days": {
+          rules: [
+            { day: 1, startTime: "10:00", endTime: "16:00" },
+            { day: 2, startTime: "10:00", endTime: "16:00" },
+            { day: 3, startTime: "10:00", endTime: "16:00" },
+            { day: 4, startTime: "10:00", endTime: "16:00" },
+            { day: 5, startTime: "10:00", endTime: "16:00" }
+          ]
+        }
+      },
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      scheduledInstances: []
+    };
+    const weekendUnscheduled = buildFirstOccurrenceUnscheduledMap([{
+      ...baseTask,
+      repeatAnchor: new Date(2026, 4, 9, 8, 0, 0, 0).toISOString()
+    }], { schedulingHorizonDays: 14 }, new Date(2026, 4, 9, 12, 0, 0, 0), timeMaps);
+    const weekdayUnscheduled = buildFirstOccurrenceUnscheduledMap([{
+      ...baseTask,
+      repeatAnchor: new Date(2026, 4, 11, 8, 0, 0, 0).toISOString()
+    }], { schedulingHorizonDays: 14 }, new Date(2026, 4, 11, 12, 0, 0, 0), timeMaps);
+
+    assert.strictEqual(weekendUnscheduled.has("daily-override-weekdays"), false);
+    assert.strictEqual(weekdayUnscheduled.get("daily-override-weekdays"), true);
+  });
+
   it("does not mark weekly-any tasks as first-occurrence unscheduled before the selected week ends", async () => {
     const OriginalDate = Date;
     const fixedNow = new OriginalDate(2026, 3, 9, 12, 0, 0, 0);

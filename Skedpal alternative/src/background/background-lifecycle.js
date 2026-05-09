@@ -29,7 +29,8 @@ export function initializeBackgroundState({
   ensureContextMenu,
   runBackgroundPrune,
   resumeCalendarSyncJob,
-  syncGoogleCalendarEventReminderFromSettings
+  syncGoogleCalendarEventReminderFromSettings,
+  syncTaskDeadlineReminderAlarm
 }) {
   ensureContextMenu();
   runBackgroundPrune();
@@ -41,6 +42,9 @@ export function initializeBackgroundState({
   });
   syncGoogleCalendarEventReminderFromSettings?.().catch((error) => {
     console.warn("Failed to sync Google Calendar event reminder.", error);
+  });
+  syncTaskDeadlineReminderAlarm?.().catch((error) => {
+    console.warn("Failed to sync task deadline reminder.", error);
   });
 }
 

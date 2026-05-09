@@ -251,6 +251,68 @@ describe("calendar render", () => {
     assert.strictEqual(noteIcons[0].attributes["data-skedpal-tooltip"], "Task has notes");
   });
 
+  it("renders due reminder badges for scheduled task events", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const today = new Date();
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const start = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      9,
+      0,
+      0
+    );
+    const end = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      10,
+      0,
+      0
+    );
+    state.calendarAnchorDate = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      0,
+      0,
+      0
+    );
+    const tasks = [
+      {
+        id: "task-due-calendar",
+        title: "Due task",
+        deadline: tomorrow.toISOString(),
+        scheduleStatus: "scheduled",
+        scheduledInstances: [
+          {
+            start: start.toISOString(),
+            end: end.toISOString(),
+            timeMapId: "tm-1",
+            occurrenceId: "occ-due-calendar"
+          }
+        ]
+      }
+    ];
+    state.tasksTimeMapsCache = [{ id: "tm-1", color: "#22c55e" }];
+
+    await renderCalendar(tasks);
+
+    const events = findByTestId(domRefs.calendarGrid, "calendar-event");
+    assert.strictEqual(events.length, 1);
+    const dueBadges = findByTestId(events[0], "calendar-event-due-reminder");
+    assert.strictEqual(dueBadges.length, 1);
+    assert.strictEqual(dueBadges[0].attributes["data-skedpal-tooltip"], "Due tomorrow");
+    const timeLabels = findByTestId(events[0], "calendar-event-time");
+    assert.strictEqual(timeLabels.length, 1);
+    assert.strictEqual(dueBadges[0].parentElement, timeLabels[0]);
+    const dueLabels = findByTestId(events[0], "calendar-event-due-reminder-label");
+    assert.strictEqual(dueLabels.length, 1);
+    assert.strictEqual(dueLabels[0].textContent, "Due tomorrow");
+  });
+
   it("renders a modified TimeMap icon for task events with an override", async () => {
     const { domRefs, renderCalendar } = testRefs;
     const start = new Date(2026, 0, 6, 9, 0, 0);

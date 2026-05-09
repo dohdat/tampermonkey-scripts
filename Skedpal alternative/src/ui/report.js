@@ -260,7 +260,8 @@ export function getMissedTaskRows(
   const firstOccurrenceUnscheduledByTaskId = buildFirstOccurrenceUnscheduledMap(
     tasks,
     settings,
-    now
+    now,
+    state.tasksTimeMapsCache
   );
   const tasksWithMetrics = (tasks || []).map((task) => {
     const metrics = buildTaskReportMetrics(task, now, settings);

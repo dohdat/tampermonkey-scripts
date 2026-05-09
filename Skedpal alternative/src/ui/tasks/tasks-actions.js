@@ -1,9 +1,4 @@
-import {
-  getAllTasks,
-  getAllTimeMaps,
-  saveTask,
-  saveTaskTemplate
-} from "../../data/db.js";
+import { getAllTasks, getAllTimeMaps, saveTask, saveTaskTemplate } from "../../data/db.js";
 import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
   DEFAULT_TASK_REPEAT,
@@ -56,6 +51,7 @@ import { collectTaskAvailabilityRules } from "./task-availability.js";
 import { collectTaskTimeMapOverrides } from "./task-timemap-overrides.js";
 import { getTaskNotesEditorValue } from "./task-notes.js";
 import { readTaskDeadlineNotificationState } from "./task-deadline-notifications.js";
+import { syncTaskDeadlineRemindersFromBackground } from "./task-deadline-reminder-sync.js";
 import { mergeReminderEntries } from "./task-reminders-helpers.js";
 import { requestCreateTaskOverlayClose } from "../overlay-messaging.js";
 import { buildTasksFromAiList } from "./task-ai-helpers.js";
@@ -469,6 +465,7 @@ function getDefaultTaskSubmitDependencies(options = {}) {
         now: options.now || new Date()
       }),
     saveTaskFn: saveTask,
+    syncTaskDeadlineRemindersFromBackgroundFn: syncTaskDeadlineRemindersFromBackground,
     applySelectedTemplateSubtasksFn: applySelectedTemplateSubtasks,
     applyTaskAiSuggestionsFn: applyTaskAiSuggestions,
     updateParentTaskDescendantsFn: updateParentTaskDescendants,
@@ -516,6 +513,7 @@ export async function handleTaskSubmit(event, options = {}) {
     reminders
   );
   await deps.saveTaskFn(updatedTask);
+  deps.syncTaskDeadlineRemindersFromBackgroundFn?.();
   await deps.applySelectedTemplateSubtasksFn(selectedTemplateId, updatedTask);
   await deps.applyTaskAiSuggestionsFn(updatedTask);
   if (isParentTask && existingTask) {

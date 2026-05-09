@@ -1,10 +1,13 @@
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
 
+import { TASK_CARD_WARNING_COLOR } from "../src/ui/constants.js";
 import {
+  buildTaskDueReminderBadge,
   buildRepeatStreakBadge,
   buildSummaryIconFlags,
-  buildTaskSummaryRow
+  buildTaskSummaryRow,
+  getTaskDueReminderLabel
 } from "../src/ui/tasks/task-card-summary.js";
 import { state } from "../src/ui/state/page-state.js";
 
@@ -62,6 +65,69 @@ describe("task card summary", () => {
   it("returns null when no summary content is available", () => {
     const row = buildTaskSummaryRow({ id: "t1" });
     assert.strictEqual(row, null);
+  });
+
+  it("formats due reminder labels for deadlines within three days", () => {
+    const now = new Date(2026, 4, 7, 12, 0, 0, 0);
+
+    assert.strictEqual(
+      getTaskDueReminderLabel({ deadline: new Date(2026, 4, 7).toISOString() }, now),
+      "Due today"
+    );
+    assert.strictEqual(
+      getTaskDueReminderLabel({ deadline: new Date(2026, 4, 8).toISOString() }, now),
+      "Due tomorrow"
+    );
+    assert.strictEqual(
+      getTaskDueReminderLabel({ deadline: new Date(2026, 4, 10).toISOString() }, now),
+      "Due in 3 days"
+    );
+    assert.strictEqual(
+      getTaskDueReminderLabel({ deadline: new Date(2026, 4, 11).toISOString() }, now),
+      ""
+    );
+    assert.strictEqual(
+      getTaskDueReminderLabel({ deadline: new Date(2026, 4, 6).toISOString() }, now),
+      ""
+    );
+  });
+
+  it("builds the due reminder badge for task cards", () => {
+    const badge = buildTaskDueReminderBadge(
+      { deadline: new Date(2026, 4, 8).toISOString() },
+      new Date(2026, 4, 7, 12, 0, 0, 0)
+    );
+
+    assert.ok(badge);
+    assert.strictEqual(badge.dataset.testSkedpal, "task-due-reminder");
+    assert.strictEqual(badge.attributes["data-skedpal-tooltip"], "Due tomorrow");
+    assert.strictEqual(badge.style.color, TASK_CARD_WARNING_COLOR);
+    assert.strictEqual(badge.children[0].dataset.testSkedpal, "task-due-reminder-dot");
+    assert.strictEqual(badge.children[0].style.backgroundColor, TASK_CARD_WARNING_COLOR);
+    assert.strictEqual(badge.children[1].textContent, "Due tomorrow");
+    assert.strictEqual(buildTaskDueReminderBadge({ deadline: "" }), null);
+  });
+
+  it("uses the same warning color for due and out-of-range task indicators", () => {
+    const badge = buildTaskDueReminderBadge(
+      { deadline: new Date(2026, 4, 8).toISOString() },
+      new Date(2026, 4, 7, 12, 0, 0, 0)
+    );
+    const row = buildTaskSummaryRow(
+      { id: "outside-horizon" },
+      {
+        showOutOfRangeIcon: true
+      }
+    );
+    const outOfRangeIcon = row.children.find(
+      (child) => child.dataset?.testSkedpal === "task-summary-out-of-range"
+    );
+
+    assert.ok(outOfRangeIcon);
+    assert.strictEqual(outOfRangeIcon.style.color, TASK_CARD_WARNING_COLOR);
+    assert.strictEqual(outOfRangeIcon.style.borderColor, TASK_CARD_WARNING_COLOR);
+    assert.strictEqual(badge.style.color, TASK_CARD_WARNING_COLOR);
+    assert.strictEqual(badge.children[0].style.backgroundColor, TASK_CARD_WARNING_COLOR);
   });
 
   it("suppresses summary icons for repeating parent tasks", () => {

@@ -68,10 +68,16 @@ function installDomStubs() {
 installDomStubs();
 
 const {
+  buildFutureTaskZoneId
+} = await import("../src/ui/tasks/task-cards-render.js");
+
+const {
   buildChildSubsectionInput,
   buildSubsectionZone,
   shouldRenderSubsectionTaskZone
 } = await import("../src/ui/tasks/task-subsection-zone.js");
+
+const { state } = await import("../src/ui/state/page-state.js");
 
 function buildContext(tasks) {
   return {
@@ -89,6 +95,7 @@ function buildContext(tasks) {
 describe("task subsection zone", () => {
   beforeEach(() => {
     installDomStubs();
+    state.collapsedFutureTaskZones.clear();
   });
 
   it("renders the quick add row inside the task drop zone when no separator is present", () => {
@@ -125,7 +132,7 @@ describe("task subsection zone", () => {
     assert.strictEqual(zone.children[0].children[1].attributes["data-test-skedpal"], "task-add-row");
   });
 
-  it("renders the quick add row after future-start tasks inside the list", () => {
+  it("renders the quick add row above the future-start separator", () => {
     const OriginalDate = global.Date;
     const fixedNow = new OriginalDate("2026-04-14T12:00:00.000Z");
     global.Date = class extends OriginalDate {
@@ -184,13 +191,87 @@ describe("task subsection zone", () => {
       assert.strictEqual(zone.children.length, 1);
       assert.strictEqual(zone.children[0].attributes["data-test-skedpal"], "subsection-task-zone");
       assert.strictEqual(zone.children[0].children[0].dataset.taskId, "task-1");
+      assert.strictEqual(zone.children[0].children[1].attributes["data-test-skedpal"], "task-add-row");
       assert.strictEqual(
-        zone.children[0].children[1].attributes["data-test-skedpal"],
+        zone.children[0].children[2].attributes["data-test-skedpal"],
         "task-future-start-separator"
       );
-      assert.strictEqual(zone.children[0].children[1].attributes["aria-expanded"], "true");
-      assert.strictEqual(zone.children[0].children[2].dataset.taskId, "task-2");
-      assert.strictEqual(zone.children[0].children[3].attributes["data-test-skedpal"], "task-add-row");
+      assert.strictEqual(zone.children[0].children[2].attributes["aria-expanded"], "true");
+      assert.strictEqual(zone.children[0].children[3].dataset.taskId, "task-2");
+    } finally {
+      global.Date = OriginalDate;
+    }
+  });
+
+  it("keeps the quick add row above collapsed batched future-start tasks", () => {
+    const OriginalDate = global.Date;
+    const fixedNow = new OriginalDate("2026-04-14T12:00:00.000Z");
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const tasks = [
+        {
+          id: "task-today",
+          title: "Today task",
+          order: 1,
+          subsection: "sub-1",
+          startFrom: "2026-04-14T00:00:00.000Z",
+          durationMin: 30,
+          minBlockMin: 15,
+          timeMapIds: []
+        },
+        ...Array.from({ length: 31 }, (_, index) => ({
+          id: `task-future-${index + 1}`,
+          title: `Future task ${index + 1}`,
+          order: index + 2,
+          subsection: "sub-1",
+          startFrom: "2026-04-28T00:00:00.000Z",
+          durationMin: 30,
+          minBlockMin: 15,
+          timeMapIds: []
+        }))
+      ];
+      const futureZoneId = buildFutureTaskZoneId("section-1", "sub-1");
+      state.collapsedFutureTaskZones.add(futureZoneId);
+
+      const zone = buildSubsectionZone(
+        { id: "sub-1", name: "Subsection" },
+        "section-1",
+        false,
+        tasks,
+        buildContext(tasks),
+        false,
+        1,
+        {
+          enableVirtualization: true,
+          isCollapsed: false,
+          shouldCancel: null,
+          showAddTaskRow: true
+        }
+      );
+
+      const rows = zone.children[0].children;
+      const addRowIndex = rows.findIndex(
+        (row) => row.attributes?.["data-test-skedpal"] === "task-add-row"
+      );
+      const separatorIndex = rows.findIndex(
+        (row) => row.attributes?.["data-test-skedpal"] === "task-future-start-separator"
+      );
+      assert.ok(addRowIndex > 0);
+      assert.ok(separatorIndex > addRowIndex);
+      assert.strictEqual(rows[separatorIndex].attributes["aria-expanded"], "false");
+      assert.strictEqual(rows[separatorIndex + 1].hidden, true);
     } finally {
       global.Date = OriginalDate;
     }

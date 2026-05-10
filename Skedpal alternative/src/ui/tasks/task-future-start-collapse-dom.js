@@ -1,6 +1,7 @@
 import {
   TASK_FUTURE_START_COLLAPSE_LABEL,
   TASK_FUTURE_START_EXPAND_LABEL,
+  TASK_FUTURE_START_SEPARATOR_TEST_ID,
   caretDownIconSvg,
   caretRightIconSvg
 } from "../constants.js";
@@ -11,7 +12,7 @@ function getFutureStartSeparators(zoneId = "") {
   const documentRef = globalThis.document;
   if (!documentRef?.querySelectorAll) {return [];}
   return Array.from(documentRef.querySelectorAll(
-    "[data-test-skedpal='task-future-start-separator'][data-toggle-future-start-collapse]"
+    `[data-test-skedpal='${TASK_FUTURE_START_SEPARATOR_TEST_ID}'][data-toggle-future-start-collapse]`
   )).filter(
     (separator) => (separator.dataset?.toggleFutureStartCollapse || "") === zoneId
   );

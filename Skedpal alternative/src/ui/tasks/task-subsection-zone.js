@@ -1,5 +1,6 @@
 import {
   TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS,
+  TASK_FUTURE_START_SEPARATOR_TEST_ID,
   TASK_ZONE_CLASS,
   plusIconSvg
 } from "../constants.js";
@@ -122,6 +123,13 @@ function renderSubsectionTaskList(subZoneList, subTasks, context, options) {
 
 function placeSubsectionAddTaskRow(subZoneList, addTaskRow) {
   if (!addTaskRow) {return;}
+  const futureStartSeparator = [...(subZoneList.children || [])].find(
+    (child) => child?.getAttribute?.("data-test-skedpal") === TASK_FUTURE_START_SEPARATOR_TEST_ID
+  );
+  if (futureStartSeparator) {
+    subZoneList.insertBefore(addTaskRow, futureStartSeparator);
+    return;
+  }
   subZoneList.appendChild(addTaskRow);
 }
 

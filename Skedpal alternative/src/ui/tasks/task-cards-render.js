@@ -4,6 +4,7 @@ import {
   FORTY,
   INDEX_NOT_FOUND,
   TWO,
+  TASK_FUTURE_START_SEPARATOR_TEST_ID,
   TASK_FUTURE_START_COLLAPSE_LABEL,
   TASK_FUTURE_START_EXPAND_LABEL,
   caretDownIconSvg,
@@ -115,7 +116,7 @@ function buildFutureTaskSeparator(zoneId, futureTaskCount, isCollapsed) {
   }
   separator.dataset.toggleFutureStartCollapse = zoneId || "";
   separator.dataset.futureTaskCount = String(Math.max(1, Number(futureTaskCount) || 1));
-  separator.setAttribute("data-test-skedpal", "task-future-start-separator");
+  separator.setAttribute("data-test-skedpal", TASK_FUTURE_START_SEPARATOR_TEST_ID);
   separator.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
   separator.setAttribute(
     "aria-label",

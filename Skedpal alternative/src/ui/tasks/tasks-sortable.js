@@ -79,12 +79,20 @@ export function getDropBeforeId(element) {
   let node = element?.nextElementSibling || null;
   while (node) {
     const taskId = node.dataset?.taskId;
-    if (taskId) {
+    if (taskId && !isHiddenTaskDropNode(node)) {
       return taskId;
     }
     node = node.nextElementSibling || null;
   }
   return null;
+}
+
+function isHiddenTaskDropNode(node) {
+  return Boolean(
+    node?.hidden ||
+    node?.getAttribute?.("aria-hidden") === "true" ||
+    node?.classList?.contains?.("hidden")
+  );
 }
 
 export function didSortableEventMoveDom(event) {
@@ -103,7 +111,7 @@ function findAdjacentTaskIdExcluding(card, direction, excludedIds) {
   let node = direction > 0 ? card.nextElementSibling : card.previousElementSibling;
   while (node) {
     const taskId = node.dataset?.taskId;
-    if (taskId && !excludedIds.has(taskId)) {
+    if (taskId && !excludedIds.has(taskId) && !isHiddenTaskDropNode(node)) {
       return taskId;
     }
     node = direction > 0 ? node.nextElementSibling : node.previousElementSibling;
@@ -116,7 +124,7 @@ export function findPreviousTaskId(card) {
   let prev = card.previousElementSibling;
   while (prev) {
     const prevId = prev.dataset?.taskId;
-    if (prevId) {return prevId;}
+    if (prevId && !isHiddenTaskDropNode(prev)) {return prevId;}
     prev = prev.previousElementSibling;
   }
   return "";

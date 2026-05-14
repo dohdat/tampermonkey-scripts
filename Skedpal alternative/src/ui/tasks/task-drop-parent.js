@@ -40,6 +40,10 @@ function resolveRootParentFromPrevious(prevTask, movedTask, movedSubtreeIds, tar
   return { found: true, parentId: prevTask.id };
 }
 
+function shouldKeepRootWhenAfterSubtask(prevTask, movedTask) {
+  return Boolean(prevTask?.subtaskParentId && movedTask && !movedTask.subtaskParentId);
+}
+
 export function getDesiredParentIdForDrop({
   dropBeforeTask,
   prevTask,
@@ -66,6 +70,9 @@ export function getDesiredParentIdForDrop({
       targetKey
     );
     if (rootParent.found) {return rootParent.parentId;}
+  }
+  if (shouldKeepRootWhenAfterSubtask(prevTask, movedTask)) {
+    return null;
   }
   return resolveParentId(prevTask, movedSubtreeIds, targetKey, findTaskById).parentId;
 }

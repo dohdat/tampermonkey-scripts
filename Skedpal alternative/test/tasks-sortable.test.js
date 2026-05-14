@@ -215,6 +215,72 @@ describe("task sortable", () => {
     assert.strictEqual(parentId, null);
   });
 
+  it("keeps a root parent task at root when dropped after another parent's child", () => {
+    const previousParent = { id: "previous-parent", section: "s1", subsection: "" };
+    const previousChild = {
+      id: "previous-child",
+      section: "s1",
+      subsection: "",
+      subtaskParentId: "previous-parent"
+    };
+    const moved = { id: "moved", section: "s1", subsection: "", subtaskParentId: null };
+    const movedChild = {
+      id: "moved-child",
+      section: "s1",
+      subsection: "",
+      subtaskParentId: "moved"
+    };
+    const byId = new Map([
+      [previousParent.id, previousParent],
+      [previousChild.id, previousChild],
+      [moved.id, moved],
+      [movedChild.id, movedChild]
+    ]);
+
+    const parentId = getDesiredParentIdForDrop({
+      dropBeforeTask: null,
+      prevTask: previousChild,
+      movedTask: moved,
+      movedSubtreeIds: new Set(["moved", "moved-child"]),
+      targetKey: "s1__",
+      findTaskById: (id) => byId.get(id) || null
+    });
+
+    assert.strictEqual(parentId, null);
+  });
+
+  it("keeps a subtask attached when dropped after a sibling child", () => {
+    const parent = { id: "parent", section: "s1", subsection: "" };
+    const previousSibling = {
+      id: "sibling",
+      section: "s1",
+      subsection: "",
+      subtaskParentId: "parent"
+    };
+    const moved = {
+      id: "moved",
+      section: "s1",
+      subsection: "",
+      subtaskParentId: "parent"
+    };
+    const byId = new Map([
+      [parent.id, parent],
+      [previousSibling.id, previousSibling],
+      [moved.id, moved]
+    ]);
+
+    const parentId = getDesiredParentIdForDrop({
+      dropBeforeTask: null,
+      prevTask: previousSibling,
+      movedTask: moved,
+      movedSubtreeIds: new Set(["moved"]),
+      targetKey: "s1__",
+      findTaskById: (id) => byId.get(id) || null
+    });
+
+    assert.strictEqual(parentId, "parent");
+  });
+
   it("lets a selected root task group drop under the previous root task", () => {
     const previous = { id: "previous", section: "s1", subsection: "" };
     const moved = { id: "moved", section: "s1", subsection: "", subtaskParentId: null };
@@ -328,6 +394,34 @@ describe("task sortable", () => {
     separator.nextElementSibling = futureTask;
 
     assert.strictEqual(getDropBeforeId(draggedTask), "task-future-1");
+  });
+
+  it("skips hidden collapsed descendants when finding the next drop task", async () => {
+    installTasksSortableDomStubs();
+    const { getDropBeforeId } = await import("../src/ui/tasks/tasks-sortable.js");
+    const draggedParent = new FakeSortableNode({ taskId: "parent-1" });
+    const hiddenChild = new FakeSortableNode({ taskId: "parent-2-child" });
+    const nextParent = new FakeSortableNode({ taskId: "parent-3" });
+    hiddenChild.hidden = true;
+
+    draggedParent.nextElementSibling = hiddenChild;
+    hiddenChild.nextElementSibling = nextParent;
+
+    assert.strictEqual(getDropBeforeId(draggedParent), "parent-3");
+  });
+
+  it("skips hidden collapsed descendants when finding the previous drop task", async () => {
+    installTasksSortableDomStubs();
+    const { findPreviousTaskId } = await import("../src/ui/tasks/tasks-sortable.js");
+    const previousParent = new FakeSortableNode({ taskId: "parent-1" });
+    const hiddenChild = new FakeSortableNode({ taskId: "parent-1-child" });
+    const draggedParent = new FakeSortableNode({ taskId: "parent-2" });
+    hiddenChild.hidden = true;
+
+    hiddenChild.previousElementSibling = previousParent;
+    draggedParent.previousElementSibling = hiddenChild;
+
+    assert.strictEqual(findPreviousTaskId(draggedParent), "parent-1");
   });
 
   it("detects task drops that moved the DOM without a persisted reorder", async () => {

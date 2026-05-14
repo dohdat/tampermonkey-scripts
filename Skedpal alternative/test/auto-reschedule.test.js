@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, it } from "mocha";
 
 import {
   clearAutoRescheduleAlarm,
+  ensureAutoRescheduleAlarmFromSettings,
   isAutoRescheduleAlarm,
   isAutoRescheduleEnabled,
+  notifyAutoRescheduleLastRun,
   recordAutoRescheduleLastRun,
   scheduleAutoRescheduleAlarm,
   syncAutoRescheduleAlarm,
@@ -159,6 +161,108 @@ describe("auto reschedule alarms", () => {
     });
   });
 
+  it("recreates the alarm when enabled settings load without a matching alarm", async () => {
+    const calls = [];
+    globalThis.chrome = {
+      alarms: {
+        get(name, callback) {
+          calls.push({ type: "get", name });
+          callback({
+            name: AUTO_RESCHEDULE_ALARM_NAME,
+            periodInMinutes: 60
+          });
+        },
+        create(name, info) {
+          calls.push({ type: "create", name, info });
+        },
+        clear() {
+          throw new Error("should not clear");
+        }
+      },
+      runtime: { lastError: null }
+    };
+    await saveSettings({ autoReschedule: true, autoRescheduleIntervalHours: 2 });
+
+    const enabled = await ensureAutoRescheduleAlarmFromSettings(7000);
+
+    assert.strictEqual(enabled, true);
+    assert.deepStrictEqual(calls, [
+      {
+        type: "get",
+        name: AUTO_RESCHEDULE_ALARM_NAME
+      },
+      {
+        type: "create",
+        name: AUTO_RESCHEDULE_ALARM_NAME,
+        info: {
+          when: 7000 + (2 * 60 * 60 * 1000),
+          periodInMinutes: 120
+        }
+      }
+    ]);
+  });
+
+  it("keeps an existing matching alarm when the background worker starts", async () => {
+    const calls = [];
+    globalThis.chrome = {
+      alarms: {
+        get(name, callback) {
+          calls.push({ type: "get", name });
+          callback({
+            name: AUTO_RESCHEDULE_ALARM_NAME,
+            periodInMinutes: 120
+          });
+        },
+        create() {
+          throw new Error("should not recreate matching alarm");
+        },
+        clear() {
+          throw new Error("should not clear");
+        }
+      },
+      runtime: { lastError: null }
+    };
+    await saveSettings({ autoReschedule: true, autoRescheduleIntervalHours: 2 });
+
+    const enabled = await ensureAutoRescheduleAlarmFromSettings(7000);
+
+    assert.strictEqual(enabled, true);
+    assert.deepStrictEqual(calls, [
+      {
+        type: "get",
+        name: AUTO_RESCHEDULE_ALARM_NAME
+      }
+    ]);
+  });
+
+  it("clears the alarm when disabled settings load on background startup", async () => {
+    const calls = [];
+    globalThis.chrome = {
+      alarms: {
+        get() {
+          throw new Error("should not inspect disabled alarm");
+        },
+        create() {
+          throw new Error("should not create disabled alarm");
+        },
+        clear(name) {
+          calls.push({ type: "clear", name });
+        }
+      }
+    };
+    await saveSettings({ autoReschedule: false, autoRescheduleIntervalHours: 0 });
+
+    const enabled = await ensureAutoRescheduleAlarmFromSettings(7000);
+
+    assert.strictEqual(enabled, false);
+    assert.deepStrictEqual(calls, [
+      {
+        type: "clear",
+        name: AUTO_RESCHEDULE_ALARM_NAME
+      }
+    ]);
+  });
+
   it("matches only the auto reschedule alarm name", () => {
     assert.strictEqual(isAutoRescheduleAlarm({ name: AUTO_RESCHEDULE_ALARM_NAME }), true);
     assert.strictEqual(isAutoRescheduleAlarm({ name: "different-alarm" }), false);
@@ -188,5 +292,28 @@ describe("auto reschedule alarms", () => {
 
     assert.strictEqual(timestamp, null);
     assert.strictEqual(settings.autoRescheduleLastRunAt, null);
+  });
+
+  it("notifies extension pages after an automatic run timestamp is recorded", () => {
+    const messages = [];
+    globalThis.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          messages.push(message);
+          callback();
+        },
+        lastError: null
+      }
+    };
+
+    const notified = notifyAutoRescheduleLastRun("2026-05-13T19:55:00.000Z");
+
+    assert.strictEqual(notified, true);
+    assert.deepStrictEqual(messages, [
+      {
+        type: "auto-reschedule-last-run-updated",
+        autoRescheduleLastRunAt: "2026-05-13T19:55:00.000Z"
+      }
+    ]);
   });
 });

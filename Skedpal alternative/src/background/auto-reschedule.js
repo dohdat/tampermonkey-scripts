@@ -24,6 +24,21 @@ export function scheduleAutoRescheduleAlarm(settings = {}, now = Date.now()) {
   return true;
 }
 
+function getAutoRescheduleAlarm() {
+  if (!globalThis.chrome?.alarms?.get) {return Promise.resolve(null);}
+  return new Promise((resolve) => {
+    chrome.alarms.get(AUTO_RESCHEDULE_ALARM_NAME, (alarm) => {
+      void chrome.runtime?.lastError;
+      resolve(alarm || null);
+    });
+  });
+}
+
+function hasMatchingAutoRescheduleAlarm(alarm, settings = {}) {
+  const intervalHours = resolveAutoRescheduleIntervalHours(settings);
+  return Number(alarm?.periodInMinutes) === intervalHours * MINUTES_PER_HOUR;
+}
+
 export function clearAutoRescheduleAlarm() {
   if (!globalThis.chrome?.alarms?.clear) {return false;}
   chrome.alarms.clear(AUTO_RESCHEDULE_ALARM_NAME);
@@ -44,6 +59,19 @@ export async function syncAutoRescheduleAlarmFromSettings(now = Date.now()) {
   return syncAutoRescheduleAlarm(settings, now);
 }
 
+export async function ensureAutoRescheduleAlarmFromSettings(now = Date.now()) {
+  const settings = await getSettings();
+  if (!isAutoRescheduleEnabled(settings)) {
+    clearAutoRescheduleAlarm();
+    return false;
+  }
+  const alarm = await getAutoRescheduleAlarm();
+  if (hasMatchingAutoRescheduleAlarm(alarm, settings)) {
+    return true;
+  }
+  return scheduleAutoRescheduleAlarm(settings, now);
+}
+
 export async function recordAutoRescheduleLastRun(runAt = new Date()) {
   const date = runAt instanceof Date ? runAt : new Date(runAt);
   if (Number.isNaN(date.getTime())) {return null;}
@@ -54,4 +82,15 @@ export async function recordAutoRescheduleLastRun(runAt = new Date()) {
     autoRescheduleLastRunAt: timestamp
   });
   return timestamp;
+}
+
+export function notifyAutoRescheduleLastRun(timestamp) {
+  if (!timestamp || !globalThis.chrome?.runtime?.sendMessage) {return false;}
+  chrome.runtime.sendMessage({
+    type: "auto-reschedule-last-run-updated",
+    autoRescheduleLastRunAt: timestamp
+  }, () => {
+    void chrome.runtime?.lastError;
+  });
+  return true;
 }

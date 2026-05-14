@@ -38,6 +38,7 @@ import { ensureContextMenu, handleContextMenuClick } from "./context-menu.js";
 import { buildSequentialSingleDeferredIds } from "./deferred-utils.js";
 import {
   createAlarmHandler,
+  ensureAutoRescheduleAlarmFromSettings,
   getCalendarSyncIdSet,
   getCalendarTaskIdSet,
   initializeBackgroundState,
@@ -599,9 +600,8 @@ function handleRuntimeMessage(message, sendResponse) {
   return handler ? handler(message, sendResponse) : false;
 }
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  return handleRuntimeMessage(message, sendResponse);
-});
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) =>
+  handleRuntimeMessage(message, sendResponse));
 const handleRuntimeInstalled = () =>
   initializeBackgroundState({
     ensureContextMenu,
@@ -630,8 +630,7 @@ chrome.alarms?.onAlarm?.addListener(handleTaskDeadlineReminderAlarm);
 
 chrome.contextMenus?.onClicked?.addListener(handleContextMenuClick);
 
-chrome.action.onClicked.addListener(() => {
-  chrome.runtime.openOptionsPage();
-});
+chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
 
+ensureAutoRescheduleAlarmFromSettings().catch((error) => console.warn("Failed to ensure auto-reschedule alarm.", error));
 initCalendarSyncAlarms();

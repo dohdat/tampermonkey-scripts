@@ -1,11 +1,15 @@
 import { getCalendarSyncTargets } from "./calendar-sync.js";
 import {
   isAutoRescheduleAlarm,
+  notifyAutoRescheduleLastRun,
   recordAutoRescheduleLastRun,
   syncAutoRescheduleAlarmFromSettings
 } from "./auto-reschedule.js";
 
-export { syncAutoRescheduleAlarmFromSettings } from "./auto-reschedule.js";
+export {
+  ensureAutoRescheduleAlarmFromSettings,
+  syncAutoRescheduleAlarmFromSettings
+} from "./auto-reschedule.js";
 
 export function getCalendarTaskIdSet(settings) {
   const ids = new Set();
@@ -53,6 +57,7 @@ export function createAlarmHandler(runRescheduleOnce) {
     if (!isAutoRescheduleAlarm(alarm)) {return;}
     runRescheduleOnce()
       .then(() => recordAutoRescheduleLastRun())
+      .then((timestamp) => notifyAutoRescheduleLastRun(timestamp))
       .catch((error) => {
         console.warn("Failed to auto-reschedule tasks.", error);
       });

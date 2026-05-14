@@ -13,12 +13,32 @@ import { domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 
 const AUTO_RESCHEDULE_LAST_RUN_EMPTY_LABEL = "Never";
+const AUTO_RESCHEDULE_LAST_RUN_UPDATED_MESSAGE = "auto-reschedule-last-run-updated";
 
 export function syncBackgroundAutoRescheduleAlarm() {
   if (!globalThis.chrome?.runtime?.sendMessage) {return;}
   chrome.runtime.sendMessage({ type: "auto-reschedule-settings-updated" }, () => {
     void chrome.runtime?.lastError;
   });
+}
+
+export function handleAutoRescheduleLastRunMessage(message) {
+  if (message?.type !== AUTO_RESCHEDULE_LAST_RUN_UPDATED_MESSAGE) {return false;}
+  const timestamp = message.autoRescheduleLastRunAt || null;
+  state.settingsCache = {
+    ...state.settingsCache,
+    autoRescheduleLastRunAt: timestamp
+  };
+  updateAutoRescheduleInputValue();
+  return false;
+}
+
+function initAutoRescheduleLastRunListener() {
+  if (!globalThis.chrome?.runtime?.onMessage) {return () => {};}
+  chrome.runtime.onMessage.addListener(handleAutoRescheduleLastRunMessage);
+  return () => {
+    chrome.runtime.onMessage.removeListener(handleAutoRescheduleLastRunMessage);
+  };
 }
 
 export function formatAutoRescheduleLastRun(value) {
@@ -92,8 +112,10 @@ export function initAutoRescheduleSetting(persistSettings) {
   }
   autoRescheduleHoursInput?.addEventListener("change", handleChange);
   autoRescheduleEnabledCheckbox?.addEventListener("change", handleEnabledChange);
+  const cleanupLastRunListener = initAutoRescheduleLastRunListener();
   return () => {
     autoRescheduleHoursInput?.removeEventListener("change", handleChange);
     autoRescheduleEnabledCheckbox?.removeEventListener("change", handleEnabledChange);
+    cleanupLastRunListener();
   };
 }

@@ -5,6 +5,7 @@ import { domRefs } from "../src/ui/constants.js";
 import { state } from "../src/ui/state/page-state.js";
 import {
   formatAutoRescheduleLastRun,
+  handleAutoRescheduleLastRunMessage,
   initAutoRescheduleSetting,
   syncBackgroundAutoRescheduleAlarm,
   updateAutoRescheduleInputValue
@@ -155,6 +156,56 @@ describe("settings auto-reschedule UI", () => {
     assert.deepStrictEqual(messages.at(-1), {
       type: "auto-reschedule-settings-updated"
     });
+  });
+
+  it("updates the visible last-run value from background notifications", () => {
+    const lastRun = new FakeInput();
+    domRefs.autoRescheduleLastRunValue = lastRun;
+    state.settingsCache = {
+      autoReschedule: true,
+      autoRescheduleIntervalHours: 2,
+      autoRescheduleLastRunAt: null
+    };
+
+    const handled = handleAutoRescheduleLastRunMessage({
+      type: "auto-reschedule-last-run-updated",
+      autoRescheduleLastRunAt: "2026-05-13T19:55:00.000Z"
+    });
+
+    assert.strictEqual(handled, false);
+    assert.strictEqual(
+      state.settingsCache.autoRescheduleLastRunAt,
+      "2026-05-13T19:55:00.000Z"
+    );
+    assert.match(lastRun.textContent, /2026|May|5\/13|13/);
+  });
+
+  it("registers and cleans up the last-run background listener", () => {
+    const enabled = new FakeInput();
+    const hours = new FakeInput("2");
+    const listeners = [];
+    domRefs.autoRescheduleEnabledCheckbox = enabled;
+    domRefs.autoRescheduleHoursInput = hours;
+    state.settingsCache = { autoReschedule: true, autoRescheduleIntervalHours: 2 };
+    globalThis.chrome = {
+      runtime: {
+        onMessage: {
+          addListener: (handler) => listeners.push(handler),
+          removeListener: (handler) => {
+            const index = listeners.indexOf(handler);
+            if (index >= 0) {
+              listeners.splice(index, 1);
+            }
+          }
+        }
+      }
+    };
+
+    const cleanup = initAutoRescheduleSetting(async () => {});
+
+    assert.strictEqual(listeners.length, 1);
+    cleanup();
+    assert.strictEqual(listeners.length, 0);
   });
 
   it("returns a no-op cleanup when auto-reschedule controls are missing", () => {

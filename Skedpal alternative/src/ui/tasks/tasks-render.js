@@ -1,4 +1,4 @@
-import { TASK_ZONE_CLASS, caretDownIconSvg, caretRightIconSvg, editIconSvg, favoriteIconSvg, sortIconSvg, sparklesIconSvg, zoomInIconSvg, subtaskIconSvg, removeIconSvg, scheduleDisabledIconSvg, domRefs } from "../constants.js";
+import { TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS, TASK_ZONE_CLASS, caretDownIconSvg, caretRightIconSvg, editIconSvg, favoriteIconSvg, sortIconSvg, sparklesIconSvg, zoomInIconSvg, subtaskIconSvg, removeIconSvg, scheduleDisabledIconSvg, domRefs } from "../constants.js";
 import { renderTaskCards } from "./task-cards-render.js";
 import { sortTasksByOrder, getSubsectionDescendantIds, renderInBatches } from "../utils.js";
 import { state } from "../state/page-state.js";
@@ -143,16 +143,27 @@ function filterSubsectionsForZoom(subsections, taskSubsections, sectionId) {
 }
 
 function buildUngroupedZone(context, options, renderToken) {
+  const { addTaskRow, isNoSection, ungroupedTasks } = options;
   const ungroupedZone = document.createElement("div");
   ungroupedZone.dataset.dropSection = options.dropSection;
   ungroupedZone.dataset.dropSubsection = options.dropSubsection;
-  ungroupedZone.className =
-    "space-y-2 rounded-xl border-dashed border-slate-700 bg-slate-900/50 px-3 py-3";
+  ungroupedZone.className = isNoSection
+    ? "space-y-2 rounded-xl border-dashed border-slate-700 bg-slate-900/50 px-3 py-3"
+    : "space-y-2";
   ungroupedZone.classList.add(TASK_ZONE_CLASS);
-  renderTaskCards(ungroupedZone, options.ungroupedTasks, context, {
+  ungroupedZone.setAttribute("data-test-skedpal", "section-task-zone");
+  if (ungroupedTasks.length === 0 && !addTaskRow) {
+    ungroupedZone.classList.add(TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS);
+  }
+  renderTaskCards(ungroupedZone, ungroupedTasks, context, {
     renderToken,
     batchSize: 30,
-    shouldCancel: buildShouldCancel(renderToken)
+    shouldCancel: buildShouldCancel(renderToken),
+    onComplete: () => {
+      if (addTaskRow) {
+        ungroupedZone.appendChild(addTaskRow);
+      }
+    }
   });
   return ungroupedZone;
 }
@@ -368,24 +379,19 @@ function buildSectionCardContainer(section, isSubsectionZoom) {
 
 function appendUngroupedTasks(sectionBody, ungroupedTasks, isNoSection, context, renderToken, options = {}) {
   const orderedUngroupedTasks = sortTasksByOrder(ungroupedTasks);
-  if (isNoSection) {
+  const sectionAddTaskRow = !isNoSection && !options.hasSubsections
+    ? buildAddTaskRow({ sectionId: options.sectionId || "" })
+    : null;
+  if (isNoSection || orderedUngroupedTasks.length > 0 || sectionAddTaskRow) {
     const ungroupedZone = buildUngroupedZone(context, {
-      dropSection: "",
+      addTaskRow: sectionAddTaskRow,
+      dropSection: isNoSection ? "" : options.sectionId || "",
       dropSubsection: "",
+      isNoSection,
       ungroupedTasks: orderedUngroupedTasks
     }, renderToken);
     sectionBody.appendChild(ungroupedZone);
     return;
-  }
-  if (orderedUngroupedTasks.length > 0) {
-    renderTaskCards(sectionBody, orderedUngroupedTasks, context, {
-      renderToken,
-      batchSize: 30,
-      shouldCancel: buildShouldCancel(renderToken)
-    });
-  }
-  if (!options.hasSubsections) {
-    sectionBody.appendChild(buildAddTaskRow({ sectionId: options.sectionId || "" }));
   }
 }
 

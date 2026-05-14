@@ -199,7 +199,7 @@ function installDomStubs() {
 
 installDomStubs();
 
-const { domRefs } = await import("../src/ui/constants.js");
+const { domRefs, TASK_ZONE_CLASS } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { cancelTaskZoomPrewarm, prewarmTaskZoomFilter, renderTasks } =
   await import("../src/ui/tasks/tasks-render.js");
@@ -358,11 +358,53 @@ describe("tasks render flow", () => {
     renderTasks([], []);
 
     const sectionBody = findByTestAttr(taskList, "section-body");
-    const sectionAddRows = getDirectChildrenByTestAttr(sectionBody, "task-add-row");
+    const sectionTaskZone = getDirectChildrenByTestAttr(sectionBody, "section-task-zone")[0];
+    const sectionAddRows = getDirectChildrenByTestAttr(sectionTaskZone, "task-add-row");
 
+    assert.ok(sectionTaskZone);
+    assert.ok(sectionTaskZone.classList.contains(TASK_ZONE_CLASS));
+    assert.strictEqual(sectionTaskZone.dataset.dropSection, "section-1");
+    assert.strictEqual(sectionTaskZone.dataset.dropSubsection, "");
     assert.strictEqual(sectionAddRows.length, 1);
     assert.strictEqual(sectionAddRows[0].dataset.sectionId, "section-1");
     assert.strictEqual(sectionAddRows[0].dataset.subsectionId, "");
+  });
+
+  it("wraps ungrouped section tasks in a sortable drop zone", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "section-1", name: "Work" }],
+      subsections: {
+        "section-1": [{ id: "sub-1", name: "Planning", parentId: "" }]
+      }
+    };
+
+    renderTasks(
+      [
+        {
+          id: "task-root",
+          title: "Root task",
+          section: "section-1",
+          subsection: "",
+          order: 1,
+          timeMapIds: [],
+          priority: 3,
+          durationMin: 30,
+          minBlockMin: 30,
+          completed: false
+        }
+      ],
+      []
+    );
+
+    const sectionBody = findByTestAttr(taskList, "section-body");
+    const sectionTaskZone = getDirectChildrenByTestAttr(sectionBody, "section-task-zone")[0];
+
+    assert.ok(sectionTaskZone);
+    assert.ok(sectionTaskZone.classList.contains(TASK_ZONE_CLASS));
+    assert.strictEqual(sectionTaskZone.dataset.dropSection, "section-1");
+    assert.strictEqual(sectionTaskZone.dataset.dropSubsection, "");
+    assert.strictEqual(sectionTaskZone.children[0].dataset.taskId, "task-root");
   });
 
   it("omits a subsection quick add row when the subsection has child subsections", () => {

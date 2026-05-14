@@ -4,12 +4,20 @@ import {
   END_OF_DAY_MS,
   END_OF_DAY_SECOND,
   TASK_REPEAT_NONE,
-  TEN
 } from "./constants.js";
 import { formatCalendarEventWindow } from "./calendar-event-formatting.js";
 import { parseExternalEventTitle } from "./calendar-external-title.js";
+import { getLocalDateKey } from "./utils.js";
 
-export function buildTaskCalendarEventModalModel(task, eventMeta) {
+export function resolveTaskDeferValue(task, now = new Date()) {
+  const startKey = getLocalDateKey(task?.startFrom);
+  if (!startKey) {return "";}
+  const todayKey = getLocalDateKey(now);
+  if (!todayKey || startKey < todayKey) {return "";}
+  return startKey;
+}
+
+export function buildTaskCalendarEventModalModel(task, eventMeta, now = new Date()) {
   return {
     title: task?.title || "Untitled task",
     timeText:
@@ -17,7 +25,7 @@ export function buildTaskCalendarEventModalModel(task, eventMeta) {
         ? formatCalendarEventWindow(eventMeta.start, eventMeta.end)
         : "",
     completeChecked: Boolean(task?.completed),
-    deferValue: task?.startFrom ? task.startFrom.slice(0, TEN) : ""
+    deferValue: resolveTaskDeferValue(task, now)
   };
 }
 

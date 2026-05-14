@@ -5,6 +5,7 @@ describe("calendar event modal models", () => {
   let buildExternalCalendarEventModalModel = null;
   let buildRepeatOccurrenceCompletionIso = null;
   let buildTaskCalendarEventModalModel = null;
+  let resolveTaskDeferValue = null;
   let resolveCalendarEventRootParentTask = null;
   let resolveCalendarEventZoomTargetTask = null;
   let resolveExternalCalendarEventLink = null;
@@ -20,6 +21,7 @@ describe("calendar event modal models", () => {
       buildExternalCalendarEventModalModel,
       buildRepeatOccurrenceCompletionIso,
       buildTaskCalendarEventModalModel,
+      resolveTaskDeferValue,
       resolveCalendarEventRootParentTask,
       resolveCalendarEventZoomTargetTask,
       resolveExternalCalendarEventLink
@@ -33,13 +35,40 @@ describe("calendar event modal models", () => {
         completed: true,
         startFrom: "2026-04-20T12:30:00.000Z"
       },
-      {}
+      {},
+      new Date("2026-04-10T12:00:00.000Z")
     );
 
     assert.strictEqual(model.title, "Untitled task");
     assert.strictEqual(model.timeText, "");
     assert.strictEqual(model.completeChecked, true);
     assert.strictEqual(model.deferValue, "2026-04-20");
+  });
+
+  it("does not preselect stale defer dates before today", () => {
+    const model = buildTaskCalendarEventModalModel(
+      {
+        title: "Task",
+        startFrom: "2026-04-10T12:30:00.000Z"
+      },
+      {},
+      new Date("2026-05-13T12:00:00.000Z")
+    );
+
+    assert.strictEqual(model.deferValue, "");
+  });
+
+  it("keeps today's and future defer dates available", () => {
+    const now = new Date("2026-05-13T12:00:00.000Z");
+
+    assert.strictEqual(
+      resolveTaskDeferValue({ startFrom: "2026-05-13T07:00:00.000Z" }, now),
+      "2026-05-13"
+    );
+    assert.strictEqual(
+      resolveTaskDeferValue({ startFrom: "2026-05-18T07:00:00.000Z" }, now),
+      "2026-05-18"
+    );
   });
 
   it("builds external modal fields from cleaned event titles", () => {

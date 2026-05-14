@@ -722,6 +722,12 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".calendar-toolbar-nav-group{display:flex;align-items:center;gap:var(--space-0-5);padding:var(--space-0-25);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72);border-radius:var(--radius-ui-sm);background:linear-gradient(180deg,rgba(var(--color-slate-950-rgb),.84),rgba(var(--color-slate-900-rgb),.78));box-shadow:0 12px 24px rgba(var(--color-black-rgb),.16)}")
     );
+    assert.ok(
+      css.includes('[data-test-skedpal="calendar-next"]:hover{background:rgba(var(--color-lime-400-rgb),.08);color:var(--color-lime-200)}')
+    );
+    assert.ok(
+      !css.includes('[data-test-skedpal="calendar-next"]:hover{background:rgba(var(--color-lime-400-rgb),.08);color:var(--color-lime-200);transform:translateY')
+    );
   });
 
   it("keeps the shared sidebar toggle in a left-side header slot outside the calendar view", () => {

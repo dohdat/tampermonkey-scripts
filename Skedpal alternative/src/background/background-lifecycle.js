@@ -1,8 +1,10 @@
 import { getCalendarSyncTargets } from "./calendar-sync.js";
+import { getSettings } from "../data/db.js";
 import {
+  ensureAutoRescheduleAlarmFromSettings,
   isAutoRescheduleAlarm,
-  notifyAutoRescheduleLastRun,
-  recordAutoRescheduleLastRun,
+  isAutoRescheduleRunDue,
+  recordAndNotifyAutoRescheduleLastRun,
   syncAutoRescheduleAlarmFromSettings
 } from "./auto-reschedule.js";
 
@@ -10,6 +12,34 @@ export {
   ensureAutoRescheduleAlarmFromSettings,
   syncAutoRescheduleAlarmFromSettings
 } from "./auto-reschedule.js";
+
+let activeDueAutoReschedulePromise = null;
+
+export async function runDueAutoReschedule(runRescheduleOnce, now = Date.now()) {
+  if (activeDueAutoReschedulePromise) {return activeDueAutoReschedulePromise;}
+  if (typeof runRescheduleOnce !== "function") {return false;}
+  const promise = (async () => {
+    const settings = await getSettings();
+    if (!isAutoRescheduleRunDue(settings, now)) {return false;}
+    await runRescheduleOnce();
+    await recordAndNotifyAutoRescheduleLastRun(new Date(now));
+    await syncAutoRescheduleAlarmFromSettings(Date.now());
+    return true;
+  })();
+  activeDueAutoReschedulePromise = promise;
+  try {
+    return await promise;
+  } finally {
+    if (activeDueAutoReschedulePromise === promise) {
+      activeDueAutoReschedulePromise = null;
+    }
+  }
+}
+
+export async function initializeAutoReschedule(runRescheduleOnce) {
+  await ensureAutoRescheduleAlarmFromSettings();
+  return runDueAutoReschedule(runRescheduleOnce);
+}
 
 export function getCalendarTaskIdSet(settings) {
   const ids = new Set();
@@ -33,6 +63,7 @@ export function initializeBackgroundState({
   ensureContextMenu,
   runBackgroundPrune,
   resumeCalendarSyncJob,
+  runRescheduleOnce,
   syncGoogleCalendarEventReminderFromSettings,
   syncTaskDeadlineReminderAlarm
 }) {
@@ -41,8 +72,8 @@ export function initializeBackgroundState({
   resumeCalendarSyncJob().catch((error) => {
     console.warn("Failed to resume calendar sync.", error);
   });
-  syncAutoRescheduleAlarmFromSettings().catch((error) => {
-    console.warn("Failed to sync auto-reschedule alarm.", error);
+  initializeAutoReschedule(runRescheduleOnce).catch((error) => {
+    console.warn("Failed to initialize auto-reschedule.", error);
   });
   syncGoogleCalendarEventReminderFromSettings?.().catch((error) => {
     console.warn("Failed to sync Google Calendar event reminder.", error);
@@ -56,8 +87,7 @@ export function createAlarmHandler(runRescheduleOnce) {
   return (alarm) => {
     if (!isAutoRescheduleAlarm(alarm)) {return;}
     runRescheduleOnce()
-      .then(() => recordAutoRescheduleLastRun())
-      .then((timestamp) => notifyAutoRescheduleLastRun(timestamp))
+      .then(() => recordAndNotifyAutoRescheduleLastRun())
       .catch((error) => {
         console.warn("Failed to auto-reschedule tasks.", error);
       });

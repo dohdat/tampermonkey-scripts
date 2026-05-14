@@ -7,12 +7,18 @@ import {
   ensureAutoRescheduleAlarmFromSettings,
   isAutoRescheduleAlarm,
   isAutoRescheduleEnabled,
+  isAutoRescheduleRunDue,
   notifyAutoRescheduleLastRun,
   recordAutoRescheduleLastRun,
   scheduleAutoRescheduleAlarm,
   syncAutoRescheduleAlarm,
   syncAutoRescheduleAlarmFromSettings
 } from "../src/background/auto-reschedule.js";
+import {
+  createAlarmHandler,
+  initializeAutoReschedule,
+  runDueAutoReschedule
+} from "../src/background/background-lifecycle.js";
 import {
   AUTO_RESCHEDULE_ALARM_NAME,
   AUTO_RESCHEDULE_INTERVAL_HOURS_LEGACY
@@ -267,6 +273,213 @@ describe("auto reschedule alarms", () => {
     assert.strictEqual(isAutoRescheduleAlarm({ name: AUTO_RESCHEDULE_ALARM_NAME }), true);
     assert.strictEqual(isAutoRescheduleAlarm({ name: "different-alarm" }), false);
     assert.strictEqual(isAutoRescheduleAlarm(null), false);
+  });
+
+  it("detects when automatic scheduling is past the configured interval", () => {
+    const settings = {
+      autoReschedule: true,
+      autoRescheduleIntervalHours: 2,
+      autoRescheduleLastRunAt: "2026-05-13T19:21:00.000Z"
+    };
+
+    assert.strictEqual(
+      isAutoRescheduleRunDue(settings, Date.parse("2026-05-13T21:21:00.000Z")),
+      true
+    );
+    assert.strictEqual(
+      isAutoRescheduleRunDue(
+        { ...settings, autoRescheduleLastRunAt: new Date("2026-05-13T19:21:00.000Z") },
+        new Date("2026-05-13T21:21:00.000Z")
+      ),
+      true
+    );
+    assert.strictEqual(
+      isAutoRescheduleRunDue(settings, Date.parse("2026-05-13T21:20:59.000Z")),
+      false
+    );
+    assert.strictEqual(
+      isAutoRescheduleRunDue({
+        ...settings,
+        autoReschedule: false,
+        autoRescheduleIntervalHours: 0
+      }),
+      false
+    );
+    assert.strictEqual(
+      isAutoRescheduleRunDue({ ...settings, autoRescheduleLastRunAt: "bad" }),
+      false
+    );
+  });
+
+  it("skips automatic scheduling catch-up when there is no runner", async () => {
+    const didRun = await runDueAutoReschedule(null);
+
+    assert.strictEqual(didRun, false);
+  });
+
+  it("skips automatic scheduling catch-up when the last run is still fresh", async () => {
+    await saveSettings({
+      autoReschedule: true,
+      autoRescheduleIntervalHours: 2,
+      autoRescheduleLastRunAt: "2026-05-13T22:00:00.000Z"
+    });
+
+    const didRun = await runDueAutoReschedule(
+      async () => {
+        throw new Error("should not run");
+      },
+      Date.parse("2026-05-13T23:00:00.000Z")
+    );
+
+    assert.strictEqual(didRun, false);
+  });
+
+  it("runs and records automatic scheduling when startup finds a stale last run", async () => {
+    const calls = [];
+    const messages = [];
+    globalThis.chrome = {
+      alarms: {
+        create(name, info) {
+          calls.push({ type: "create", name, info });
+        }
+      },
+      runtime: {
+        sendMessage(message, callback) {
+          messages.push(message);
+          callback();
+        },
+        lastError: null
+      }
+    };
+    await saveSettings({
+      autoReschedule: true,
+      autoRescheduleIntervalHours: 2,
+      autoRescheduleLastRunAt: "2026-05-13T19:21:00.000Z"
+    });
+
+    let runCount = 0;
+    const didRun = await runDueAutoReschedule(
+      async () => {
+        runCount += 1;
+      },
+      Date.parse("2026-05-13T23:00:00.000Z")
+    );
+    const settings = await getSettings();
+
+    assert.strictEqual(didRun, true);
+    assert.strictEqual(runCount, 1);
+    assert.strictEqual(settings.autoRescheduleLastRunAt, "2026-05-13T23:00:00.000Z");
+    assert.deepStrictEqual(messages, [
+      {
+        type: "auto-reschedule-last-run-updated",
+        autoRescheduleLastRunAt: "2026-05-13T23:00:00.000Z"
+      }
+    ]);
+    assert.strictEqual(calls.length, 1);
+    assert.strictEqual(calls[0].name, AUTO_RESCHEDULE_ALARM_NAME);
+    assert.strictEqual(calls[0].info.periodInMinutes, 120);
+  });
+
+  it("deduplicates concurrent stale startup checks", async () => {
+    const messages = [];
+    globalThis.chrome = {
+      alarms: {
+        create() {}
+      },
+      runtime: {
+        sendMessage(message, callback) {
+          messages.push(message);
+          callback();
+        },
+        lastError: null
+      }
+    };
+    await saveSettings({
+      autoReschedule: true,
+      autoRescheduleIntervalHours: 2,
+      autoRescheduleLastRunAt: "2026-05-13T19:21:00.000Z"
+    });
+
+    let finishRun;
+    let runCount = 0;
+    const runPromise = new Promise((resolve) => {
+      finishRun = resolve;
+    });
+    const first = runDueAutoReschedule(async () => {
+      runCount += 1;
+      return runPromise;
+    }, Date.parse("2026-05-13T23:00:00.000Z"));
+    const second = runDueAutoReschedule(async () => {
+      throw new Error("should share the active run");
+    }, Date.parse("2026-05-13T23:00:00.000Z"));
+
+    finishRun();
+    const results = await Promise.all([first, second]);
+
+    assert.deepStrictEqual(results, [true, true]);
+    assert.strictEqual(runCount, 1);
+    assert.strictEqual(messages.length, 1);
+  });
+
+  it("initializes automatic scheduling before checking for stale runs", async () => {
+    const calls = [];
+    globalThis.chrome = {
+      alarms: {
+        get(name, callback) {
+          calls.push({ type: "get", name });
+          callback(null);
+        },
+        create(name, info) {
+          calls.push({ type: "create", name, info });
+        }
+      },
+      runtime: { lastError: null }
+    };
+    await saveSettings({
+      autoReschedule: true,
+      autoRescheduleIntervalHours: 2,
+      autoRescheduleLastRunAt: "2999-05-13T22:00:00.000Z"
+    });
+
+    const didRun = await initializeAutoReschedule(async () => {
+      throw new Error("should not run");
+    });
+
+    assert.strictEqual(didRun, false);
+    assert.strictEqual(calls[0].type, "get");
+    assert.strictEqual(calls[1].type, "create");
+  });
+
+  it("records automatic scheduling when the alarm fires", async () => {
+    const messages = [];
+    let resolveNotification;
+    const notificationPromise = new Promise((resolve) => {
+      resolveNotification = resolve;
+    });
+    globalThis.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          messages.push(message);
+          callback();
+          resolveNotification();
+        },
+        lastError: null
+      }
+    };
+    await saveSettings({ autoReschedule: true, autoRescheduleIntervalHours: 2 });
+    let runCount = 0;
+    const handler = createAlarmHandler(async () => {
+      runCount += 1;
+    });
+
+    handler({ name: "different-alarm" });
+    handler({ name: AUTO_RESCHEDULE_ALARM_NAME });
+    await notificationPromise;
+    const settings = await getSettings();
+
+    assert.strictEqual(runCount, 1);
+    assert.ok(settings.autoRescheduleLastRunAt);
+    assert.strictEqual(messages.length, 1);
   });
 
   it("records the last completed automatic reschedule run", async () => {

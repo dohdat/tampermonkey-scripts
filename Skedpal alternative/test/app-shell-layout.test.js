@@ -548,6 +548,7 @@ describe("app shell layout", () => {
 
   it("aligns the TimeMap timeline header to the track grid", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
+    const styles = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(markup.includes("timemap-modal__panel"));
     assert.ok(markup.includes('data-test-skedpal="timemap-timeline-header"'));
@@ -556,6 +557,8 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="timemap-timeline-header-drag-spacer"'));
     assert.ok(markup.includes('data-test-skedpal="timemap-timeline-header-track"'));
     assert.ok(markup.includes('data-test-skedpal="timemap-timeline-header-remove-spacer"'));
+    assert.ok(styles.includes(".timemap-day-inline-action:hover,.timemap-day-inline-action:focus-visible{background:rgba(var(--color-orange-400-rgb),.1);color:var(--color-orange-300)}"));
+    assert.ok(!styles.includes(".timemap-day-inline-action:hover{color:var(--color-orange-300);transform:translateY(-1px)}"));
   });
 
   it("includes toggle controls for the schedule settings row", () => {

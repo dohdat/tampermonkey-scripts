@@ -5,7 +5,6 @@ function createInlineActionButton({ actionName, label, iconSvg, testId }) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "timemap-day-inline-action";
-  button.title = label;
   button.setAttribute("aria-label", label);
   button.setAttribute("data-test-skedpal", testId || `timemap-day-${actionName}`);
   button.setAttribute(`data-day-${actionName}`, "true");

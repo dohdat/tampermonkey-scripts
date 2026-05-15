@@ -1493,6 +1493,21 @@ describe("time maps", () => {
     });
   });
 
+  it("keeps inline day actions free of native hover titles", () => {
+    const dayRows = elements.get("timemap-day-rows");
+    renderDayRows(dayRows, [
+      { day: 1, startTime: "08:00", endTime: "10:30" }
+    ]);
+
+    const addButton = findByTestAttr(dayRows, "timemap-block-add");
+    const duplicateButton = findByTestAttr(dayRows, "timemap-day-duplicate");
+
+    assert.strictEqual(addButton.attributes["aria-label"], "Add time range");
+    assert.strictEqual(duplicateButton.attributes["aria-label"], "Duplicate to all");
+    assert.strictEqual(addButton.title, undefined);
+    assert.strictEqual(duplicateButton.title, undefined);
+  });
+
   it("wires day list interactions and cleans up listeners", () => {
     global.Element = FakeElement;
     global.window = {

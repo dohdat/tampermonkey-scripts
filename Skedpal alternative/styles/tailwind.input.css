@@ -593,9 +593,9 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .timemap-day-label{padding-top:var(--space-0-3);font-size:var(--font-size-sm-plus);font-weight:var(--font-weight-bold);color:var(--color-slate-200)}
 .timemap-day-body{display:flex;flex-direction:column;gap:var(--space-0-55);min-width:0}
 .timemap-day-footer{display:flex;align-items:center;gap:var(--space-1-25);padding-left:var(--space-0-5);flex-wrap:wrap}
-.timemap-day-inline-action{display:inline-flex;align-items:center;gap:var(--space-0-35);border:0;background:transparent;padding:0;color:var(--color-orange-400);font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);line-height:1.2;opacity:0;pointer-events:none;transition:color var(--motion-base) ease,transform var(--motion-base) ease,opacity var(--motion-base) ease}
+.timemap-day-inline-action{display:inline-flex;align-items:center;gap:var(--space-0-35);border:0;border-radius:var(--radius-ui-sm);background:transparent;padding:var(--space-0-25) var(--space-0-35);color:var(--color-orange-400);font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);line-height:1.2;opacity:0;pointer-events:none;transition:background-color var(--motion-base) ease,color var(--motion-base) ease,opacity var(--motion-base) ease}
 .timemap-day-inline-action__icon{display:inline-flex;align-items:center;justify-content:center;width:var(--size-12px);height:var(--size-12px)}
-.timemap-day-inline-action:hover{color:var(--color-orange-300);transform:translateY(-1px)}
+.timemap-day-inline-action:hover,.timemap-day-inline-action:focus-visible{background:rgba(var(--color-orange-400-rgb),.1);color:var(--color-orange-300)}
 .timemap-day-row:hover .timemap-day-inline-action,.timemap-day-row:focus-within .timemap-day-inline-action,.timemap-day-inline-action:focus-visible{opacity:1;pointer-events:auto}
 [data-test-skedpal="timemap-timeline-stack"]{display:grid;gap:var(--space-0-75)}
 .timemap-timeline-row{position:relative;display:grid;grid-template-columns:var(--size-24px) minmax(0,1fr) var(--size-24px);gap:var(--space-0-75);align-items:center;transition:opacity var(--motion-fast) ease,transform var(--motion-fast) ease}

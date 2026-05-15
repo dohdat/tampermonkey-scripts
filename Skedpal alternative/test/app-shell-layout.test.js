@@ -505,6 +505,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('id="timemap-holiday-fallback-field" class="field hidden"'));
     assert.ok(markup.includes('data-test-skedpal="timemap-holiday-fallback-field" aria-hidden="true"'));
     assert.ok(styles.includes(".field.hidden{display:none!important}"));
+    assert.ok(styles.includes('[data-test-skedpal="timemap-set-default-label"],[data-test-skedpal="timemap-skip-holidays-label"],[data-test-skedpal="timemap-set-default"],[data-test-skedpal="timemap-skip-holidays"],[data-test-skedpal="timemap-holiday-fallback-option"],[data-test-skedpal="timemap-holiday-fallback-option-checkbox"]{cursor:pointer}'));
     assert.ok(
       markup.includes(
         'class="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-200"'

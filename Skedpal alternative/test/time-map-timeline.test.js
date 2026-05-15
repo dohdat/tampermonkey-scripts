@@ -214,9 +214,14 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(block.dataset.startMinute, "540");
     assert.strictEqual(block.dataset.endMinute, "840");
     assert.strictEqual(block.dataset.blockCompact, "false");
+    assert.strictEqual(block.children[0].attributes["data-test-skedpal"], "timemap-block-handle-start");
+    assert.strictEqual(block.children[0].children.length, 0);
+    assert.strictEqual(block.children[2].attributes["data-test-skedpal"], "timemap-block-handle-end");
+    assert.strictEqual(block.children[2].children.length, 0);
     const label = block.querySelector("[data-block-label]");
     assert.ok(label.textContent.includes("09:00"));
-    assert.strictEqual(block.title, "9:00 AM - 2:00 PM");
+    assert.strictEqual(block.attributes["aria-label"], "9:00 AM - 2:00 PM");
+    assert.strictEqual(block.attributes.title, undefined);
     assert.strictEqual(
       block.children.some((child) => child?.dataset?.blockRemove === "true"),
       false
@@ -229,7 +234,8 @@ describe("time map timeline helpers", () => {
     const label = block.querySelector("[data-block-label]");
     assert.strictEqual(block.dataset.blockCompact, "true");
     assert.strictEqual(label.textContent, "20-22");
-    assert.strictEqual(block.title, "8:00 PM - 10:00 PM");
+    assert.strictEqual(block.attributes["aria-label"], "8:00 PM - 10:00 PM");
+    assert.strictEqual(block.attributes.title, undefined);
   });
 
   it("keeps minute precision in compact labels when needed", () => {
@@ -238,7 +244,8 @@ describe("time map timeline helpers", () => {
     const label = block.querySelector("[data-block-label]");
     assert.strictEqual(block.dataset.blockCompact, "true");
     assert.strictEqual(label.textContent, "20:30-22:15");
-    assert.strictEqual(block.title, "8:30 PM - 10:15 PM");
+    assert.strictEqual(block.attributes["aria-label"], "8:30 PM - 10:15 PM");
+    assert.strictEqual(block.attributes.title, undefined);
   });
 
   it("builds timelines with default blocks", () => {
@@ -256,8 +263,9 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(timeline.children.length, 1);
     assert.strictEqual(timeline.children[0].dataset.startMinute, "420");
     assert.strictEqual(timeline.children[0].dataset.endMinute, "1380");
-    assert.ok(timeline.children[0].title.includes("7:00 AM"));
-    assert.ok(timeline.children[0].title.includes("11:00 PM"));
+    assert.ok(timeline.children[0].attributes["aria-label"].includes("7:00 AM"));
+    assert.ok(timeline.children[0].attributes["aria-label"].includes("11:00 PM"));
+    assert.strictEqual(timeline.children[0].attributes.title, undefined);
     assert.strictEqual(timelineRow.children[2].dataset.blockRemove, "true");
   });
 
@@ -291,15 +299,18 @@ describe("time map timeline helpers", () => {
     });
 
     assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_FALLBACK);
-    assert.strictEqual(block.title, "4:00 PM - 5:00 PM (Fallback)");
+    assert.strictEqual(block.attributes["aria-label"], "4:00 PM - 5:00 PM (Fallback)");
+    assert.strictEqual(block.attributes.title, undefined);
 
     const toggledMode = toggleTimeBlockMode(block);
     assert.strictEqual(toggledMode, TIME_MAP_RULE_MODE_REGULAR);
     assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_REGULAR);
+    assert.strictEqual(block.attributes["aria-label"], "4:00 PM - 5:00 PM");
 
     const revertedMode = toggleTimeBlockMode(block);
     assert.strictEqual(revertedMode, TIME_MAP_RULE_MODE_FALLBACK);
     assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_FALLBACK);
+    assert.strictEqual(block.attributes["aria-label"], "4:00 PM - 5:00 PM (Fallback)");
   });
 
   it("toggles fallback mode on block double click and cleans up the listener", () => {
@@ -566,6 +577,7 @@ describe("time map timeline helpers", () => {
       pointerId: 7,
       preventDefault() {}
     });
+    assert.strictEqual(block.attributes.title, undefined);
     pointerMove()?.({
       pointerId: 7,
       clientX: 210,
@@ -573,10 +585,14 @@ describe("time map timeline helpers", () => {
     });
 
     assert.ok(Number(block.dataset.startMinute) > 60);
+    assert.strictEqual(block.attributes.title, undefined);
+    assert.ok(block.attributes["aria-label"].includes(" - "));
     assert.strictEqual(block._capturedPointerId, 7);
 
     pointerUp()?.({ pointerId: 7 });
     assert.strictEqual(block._releasedPointerId, 7);
+    assert.strictEqual(block.attributes.title, undefined);
+    assert.ok(block.attributes["aria-label"].includes(" - "));
 
     cleanup();
     global.Element = originalElement;

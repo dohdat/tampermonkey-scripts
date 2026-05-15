@@ -110,6 +110,7 @@ describe("animation styles", () => {
 
     assert.ok(css.includes(".task-card-shell:hover .task-complete-btn,.task-complete-btn:focus-visible"));
     assert.ok(css.includes(".task-card-shell:hover .task-collapse-btn,.task-collapse-btn:focus-visible"));
+    assert.ok(css.includes('[data-test-skedpal="task-duration"]{align-items:center;justify-content:center;width:var(--size-35px);min-width:var(--size-35px);height:var(--size-26px);min-height:var(--size-26px);padding:0;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.32);color:rgba(var(--color-slate-300-rgb),.72);line-height:1;opacity:.72;cursor:default;user-select:none;transition:none}'));
     assert.ok(css.includes('.task-card-shell:hover [data-test-skedpal="task-duration"]{'));
     assert.ok(!css.includes(".task-card-shell:focus-within .task-complete-btn"));
     assert.ok(!css.includes(".task-card-shell:focus-within .task-collapse-btn"));

@@ -6,7 +6,6 @@ import {
   TIME_MAP_COMPACT_LABEL_THRESHOLD_PERCENT,
   TWELVE,
   TWO,
-  TIME_MAP_HANDLE_ICON_SVG,
   ZERO,
   TIME_MAP_DEFAULT_END,
   TIME_MAP_DEFAULT_START,
@@ -73,9 +72,23 @@ function buildTooltipTimeRangeLabel(startMinutes, endMinutes) {
   return `${buildMeridiemTimeLabel(startMinutes)} - ${buildMeridiemTimeLabel(endMinutes)}`;
 }
 
-function buildTimeBlockTitle(startMinutes, endMinutes, mode) {
+function buildTimeBlockAccessibleLabel(startMinutes, endMinutes, mode) {
   const suffix = mode === TIME_MAP_RULE_MODE_FALLBACK ? TIME_MAP_RULE_FALLBACK_SUFFIX : "";
   return `${buildTooltipTimeRangeLabel(startMinutes, endMinutes)}${suffix}`;
+}
+
+function buildTimeBlockAccessibleLabelFromDataset(block) {
+  const startMinutes = Number(block.dataset.startMinute);
+  const endMinutes = Number(block.dataset.endMinute);
+  return buildTimeBlockAccessibleLabel(
+    startMinutes,
+    endMinutes,
+    normalizeTimeMapRuleMode(block.dataset.blockMode)
+  );
+}
+
+function syncTimeBlockAccessibleLabel(block) {
+  block.setAttribute("aria-label", buildTimeBlockAccessibleLabelFromDataset(block));
 }
 
 function buildCompactTimeLabel(minutes) {
@@ -120,11 +133,7 @@ function syncTimeBlockPosition(block) {
       ? buildCompactTimeRangeLabel(startMinutes, endMinutes)
       : fullLabel;
   }
-  block.title = buildTimeBlockTitle(
-    startMinutes,
-    endMinutes,
-    normalizeTimeMapRuleMode(block.dataset.blockMode)
-  );
+  syncTimeBlockAccessibleLabel(block);
 }
 
 export function setTimeBlockMinutes(block, startMinutes, endMinutes) {
@@ -167,13 +176,11 @@ export function createTimeBlock(day, block = {
   startHandle.className = "timemap-block-handle timemap-block-handle--start";
   startHandle.setAttribute("data-timeline-handle", "start");
   startHandle.setAttribute("data-test-skedpal", "timemap-block-handle-start");
-  startHandle.innerHTML = TIME_MAP_HANDLE_ICON_SVG;
 
   const endHandle = document.createElement("span");
   endHandle.className = "timemap-block-handle timemap-block-handle--end";
   endHandle.setAttribute("data-timeline-handle", "end");
   endHandle.setAttribute("data-test-skedpal", "timemap-block-handle-end");
-  endHandle.innerHTML = TIME_MAP_HANDLE_ICON_SVG;
 
   const label = document.createElement("span");
   label.className = "timemap-block-label";
@@ -459,6 +466,9 @@ export function setupTimeMapTimelineInteractions(container) {
     const nextState = buildDragState(resolved.target, resolved.block, resolved.timeline, event);
     if (!nextState) {return;}
     event.preventDefault?.();
+    if (active) {
+      clearActiveDrag();
+    }
     active = nextState;
     active.block.classList.add("timemap-block--dragging");
     active.block.setPointerCapture?.(event.pointerId);

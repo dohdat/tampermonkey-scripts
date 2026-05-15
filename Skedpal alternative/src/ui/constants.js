@@ -31,7 +31,6 @@ export const TIME_MAP_DEFAULT_START = "07:00", TIME_MAP_DEFAULT_END = "23:00";
 export const CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP = "timemap";
 export const TASK_AVAILABILITY_DEFAULT_START = "09:00", TASK_AVAILABILITY_DEFAULT_END = "23:59", TIME_MAP_COMPACT_LABEL_THRESHOLD_PERCENT = FOURTEEN;
 export const TIME_MAP_LABEL_HOURS = [ZERO, FOUR, EIGHT, TWELVE, SIXTEEN, TWENTY, TWENTY_FOUR];
-export const TIME_MAP_HANDLE_ICON_SVG = "<svg aria-hidden=\"true\" viewBox=\"0 0 12 12\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\"><path d=\"M4 3.25v5.5\"></path><path d=\"M8 3.25v5.5\"></path></svg>";
 export const DATE_PICKER_SUGGESTED_COUNT = THREE;
 export const CALENDAR_ALL_DAY_LABEL = "All day";
 export const CALENDAR_VIDEO_LINK_DESCRIPTION_PREFIX = "Video link:";

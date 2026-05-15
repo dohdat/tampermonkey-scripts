@@ -23,7 +23,14 @@ describe("time map layout styles", () => {
       css.includes(".timemap-block-range{position:absolute;top:var(--size-2px);bottom:var(--size-2px);border-radius:var(--radius-ui-sm);")
     );
     assert.ok(
-      css.includes(".timemap-block-handle{position:absolute;top:var(--size-4px);bottom:var(--size-4px);width:var(--size-14px);border-radius:var(--radius-ui-sm);")
+      css.includes(".timemap-block-drag-handle{height:var(--size-24px);width:var(--size-24px);border:0;background:transparent;color:var(--color-slate-400);display:inline-flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;cursor:all-scroll!important;")
     );
+    assert.ok(css.includes(".timemap-block-drag-handle *{cursor:inherit}"));
+    assert.ok(
+      css.includes(".timemap-block-handle{position:absolute;top:var(--size-4px);bottom:var(--size-4px);width:var(--size-10px);border-radius:var(--radius-ui-sm);display:flex;align-items:center;justify-content:center;background:transparent;color:transparent;cursor:ew-resize;opacity:1}")
+    );
+    assert.ok(css.includes(".timemap-block-handle--start{left:0}"));
+    assert.ok(css.includes(".timemap-block-handle--end{right:0}"));
+    assert.ok(!css.includes(".timemap-block-handle svg"));
   });
 });

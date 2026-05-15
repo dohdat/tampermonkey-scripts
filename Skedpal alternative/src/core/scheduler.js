@@ -512,6 +512,14 @@ function handleSequentialTask(task, state) {
   };
 }
 
+function buildSchedulingWindows(tasks, timeMaps, now, horizonEnd, settings = {}) {
+  const options = { holidayDates: settings.holidayDates };
+  return [
+    ...buildWindows(timeMaps, now, horizonEnd, options),
+    ...buildTaskTimeMapOverrideWindows(tasks, timeMaps, now, horizonEnd, options)
+  ].sort((a, b) => a.start - b.start);
+}
+
 export function scheduleTasks({
   tasks,
   timeMaps,
@@ -535,10 +543,7 @@ export function scheduleTasks({
     filterPinnedSchedulingByDisabledTasks(pinnedOccurrenceIds, schedulingDisabledTaskIds),
     filterPinnedSchedulingByDisabledTasks(pinnedTaskIds, schedulingDisabledTaskIds)
   );
-  const windows = [
-    ...buildWindows(timeMaps, now, horizonEnd),
-    ...buildTaskTimeMapOverrideWindows(tasks, now, horizonEnd)
-  ].sort((a, b) => a.start - b.start);
+  const windows = buildSchedulingWindows(tasks, timeMaps, now, horizonEnd, settings);
   const freeSlots = subtractBusy(windows, busy);
   const pinnedState = buildPinnedSchedulingState({
     pinnedPlacements: filteredPlacements,

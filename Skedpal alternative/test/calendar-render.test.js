@@ -4,6 +4,9 @@ import { describe, it, beforeEach } from "mocha";
 
 let state = null;
 let getCalendarRange = null;
+let buildHolidayDateToggleUpdate = null;
+let normalizeHolidayDates = null;
+let renderCalendar = null;
 let CALENDAR_EVENTS_CACHE_PREFIX = "";
 let CALENDAR_EXTERNAL_BUFFER_HOURS = 0;
 let MS_PER_HOUR = 0;
@@ -127,7 +130,11 @@ async function installDomStubs() {
     MS_PER_HOUR
   } = await import("../src/constants.js"));
   const { domRefs } = await import("../src/ui/constants.js");
-  const { renderCalendar } = await import("../src/ui/calendar.js");
+  ({ renderCalendar } = await import("../src/ui/calendar.js"));
+  ({
+    buildHolidayDateToggleUpdate,
+    normalizeHolidayDates
+  } = await import("../src/ui/calendar-holidays.js"));
   domRefs.calendarGrid = new FakeElement("div");
   domRefs.calendarTitle = new FakeElement("h3");
   domRefs.calendarDayBtn = new FakeElement("button");
@@ -219,6 +226,41 @@ describe("calendar render", () => {
     assert.strictEqual(links[0].textContent, "");
     assert.strictEqual(links[0].attributes["data-skedpal-tooltip"], "Open in new tab");
     assert.strictEqual(links[0].attributes.title, undefined);
+  });
+
+  it("renders holiday toggle state in the day header", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    state.settingsCache = {
+      ...state.settingsCache,
+      holidayDates: ["2026-01-06"]
+    };
+
+    await renderCalendar([]);
+
+    const headers = findByTestId(domRefs.calendarGrid, "calendar-day-header");
+    const toggles = findByTestId(domRefs.calendarGrid, "calendar-holiday-toggle");
+    assert.strictEqual(headers.length, 1);
+    assert.strictEqual(toggles.length, 1);
+    assert.ok(headers[0].className.includes("calendar-day-header--holiday"));
+    assert.strictEqual(headers[0].attributes["aria-label"], "Tue, Jan 6, holiday");
+    assert.strictEqual(toggles[0].dataset.holidayDate, "2026-01-06");
+    assert.strictEqual(toggles[0].attributes["aria-pressed"], "true");
+    assert.strictEqual(toggles[0].attributes["data-skedpal-tooltip"], "Unmark holiday");
+  });
+
+  it("builds holiday date toggle updates", () => {
+    assert.deepStrictEqual(
+      normalizeHolidayDates(["2026-01-06", "bad", "", null]),
+      ["2026-01-06"]
+    );
+    assert.deepStrictEqual(
+      buildHolidayDateToggleUpdate({ holidayDates: ["2026-01-06"] }, "2026-01-07").holidayDates,
+      ["2026-01-06", "2026-01-07"]
+    );
+    assert.deepStrictEqual(
+      buildHolidayDateToggleUpdate({ holidayDates: ["2026-01-06"] }, "2026-01-06").holidayDates,
+      []
+    );
   });
 
   it("renders a notes icon for task events that have notes", async () => {

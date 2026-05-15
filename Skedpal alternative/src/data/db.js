@@ -26,6 +26,7 @@ const DEFAULT_SETTINGS = {
   autoReschedule: AUTO_RESCHEDULE_DEFAULT,
   autoRescheduleIntervalHours: AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT,
   autoRescheduleLastRunAt: AUTO_RESCHEDULE_LAST_RUN_DEFAULT,
+  holidayDates: [],
   googleCalendarEventReminderMinutes: GOOGLE_CALENDAR_EVENT_REMINDER_DEFAULT_MINUTES,
   googleCalendarIds: [],
   defaultGoogleCalendarId: "",

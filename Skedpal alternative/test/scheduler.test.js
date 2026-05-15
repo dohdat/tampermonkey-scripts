@@ -175,6 +175,124 @@ describe("scheduler", () => {
     assert.strictEqual(result.scheduled[0].end.getHours(), 11);
   });
 
+  it("does not schedule opted-in TimeMaps on holiday dates", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const holidayDate = toLocalDateKey(now);
+    const timeMaps = [
+      {
+        id: "work",
+        skipHolidays: true,
+        rules: [{ day: now.getDay(), startTime: "09:00", endTime: "10:00" }]
+      },
+      {
+        id: "personal",
+        skipHolidays: false,
+        rules: [{ day: now.getDay(), startTime: "10:00", endTime: "11:00" }]
+      }
+    ];
+    const tasks = [
+      {
+        id: "work-task",
+        title: "Work task",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["work"],
+        deadline: shiftDate(now, 0, 23, 59)
+      },
+      {
+        id: "personal-task",
+        title: "Personal task",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["personal"],
+        deadline: shiftDate(now, 0, 23, 59)
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now,
+      settings: { holidayDates: [holidayDate] }
+    });
+
+    assert.deepStrictEqual(result.scheduled.map((placement) => placement.taskId), [
+      "personal-task"
+    ]);
+    assert.deepStrictEqual(result.unscheduled, ["work-task"]);
+  });
+
+  it("fills skipped holiday Work windows with selected fallback TimeMap tasks", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const timeMaps = [
+      {
+        id: "work",
+        skipHolidays: true,
+        holidayFallbackTimeMapIds: ["personal", "errands"],
+        rules: [{ day: now.getDay(), startTime: "09:00", endTime: "17:00" }]
+      },
+      {
+        id: "personal",
+        rules: [{ day: now.getDay(), startTime: "18:00", endTime: "20:00" }]
+      },
+      {
+        id: "errands",
+        rules: [{ day: now.getDay(), startTime: "20:00", endTime: "21:00" }]
+      }
+    ];
+    const tasks = [
+      {
+        id: "work-task",
+        title: "Work task",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["work"],
+        deadline: shiftDate(now, 0, 23, 59)
+      },
+      {
+        id: "personal-task",
+        title: "Personal task",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["personal"],
+        deadline: shiftDate(now, 0, 23, 59)
+      },
+      {
+        id: "errands-task",
+        title: "Errands task",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["errands"],
+        deadline: shiftDate(now, 0, 23, 59)
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now,
+      settings: { holidayDates: [toLocalDateKey(now)] }
+    });
+
+    assert.deepStrictEqual(result.scheduled.map((placement) => placement.taskId).sort(), [
+      "errands-task",
+      "personal-task",
+    ]);
+    assert.deepStrictEqual(result.scheduled.map((placement) => placement.timeMapId).sort(), [
+      "errands",
+      "personal",
+    ]);
+    assert.deepStrictEqual(
+      result.scheduled.map((placement) => placement.start.getHours()).sort((a, b) => a - b),
+      [9, 10]
+    );
+    assert.deepStrictEqual(result.unscheduled, ["work-task"]);
+  });
+
   it("does not use fallback timemap windows without an explicit deadline", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [

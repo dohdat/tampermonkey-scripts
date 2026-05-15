@@ -20,6 +20,7 @@ import {
   checkboxIconSvg,
   streakIconSvg
 } from "./constants.js";
+import { buildCalendarHeader } from "./calendar-header.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { themeColors } from "./theme.js";
 import { state } from "./state/page-state.js";
@@ -153,37 +154,6 @@ function formatHourLabel(hour) {
   const d = new Date();
   d.setHours(hour, 0, 0, 0);
   return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-}
-
-function buildCalendarHeader(range, options = {}) {
-  const header = document.createElement("div");
-  header.className = "calendar-grid-header";
-  if (!options.splitView) {
-    header.setAttribute("data-test-skedpal", "calendar-grid-header");
-  } else {
-    header.removeAttribute("data-test-skedpal");
-  }
-  header.style.gridTemplateColumns = `var(--calendar-time-column-width, 90px) repeat(${range.days}, minmax(0, 1fr))`;
-  const headerSpacer = document.createElement("div");
-  headerSpacer.className = "calendar-grid-spacer";
-  headerSpacer.setAttribute("data-test-skedpal", "calendar-grid-spacer");
-  header.appendChild(headerSpacer);
-  for (let i = 0; i < range.days; i += 1) {
-    const day = addCalendarDays(range.start, i);
-    const dayLabel = document.createElement("div");
-    dayLabel.className = "calendar-day-header";
-    dayLabel.setAttribute("data-test-skedpal", "calendar-day-header");
-    dayLabel.textContent = day.toLocaleDateString(undefined, {
-      weekday: "short",
-      month: "short",
-      day: "numeric"
-    });
-    if (getDayKey(day) === getDayKey(new Date())) {
-      dayLabel.classList.add("calendar-day-header--today");
-    }
-    header.appendChild(dayLabel);
-  }
-  return header;
 }
 
 function buildCalendarTimeColumn() {
@@ -574,7 +544,9 @@ export function renderCalendarGrid(range, events, timeMapColorById, calendarGrid
   calendarGrid.innerHTML = "";
   calendarGrid.style.setProperty("--calendar-hour-height", `${HOUR_HEIGHT}px`);
   const { timedEvents, allDayEvents } = splitEventsForCalendar(events);
-  const header = options.splitView ? null : buildCalendarHeader(range, options);
+  const header = options.splitView
+    ? null
+    : buildCalendarHeader(range, options);
   const allDayRow = buildAllDayRow(range, allDayEvents, timeMapColorById);
   const body = document.createElement("div");
   body.className = "calendar-grid-body";

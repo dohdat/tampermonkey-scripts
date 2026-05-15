@@ -1,105 +1,64 @@
 import { CALENDAR_DEFAULT_VIEW_MODE, CALENDAR_SPLIT_VIEW_MODE } from "../core/constants.js";
 import {
-  MINUTES_PER_HOUR,
-  MS_PER_MINUTE,
-  SPLIT_VIEW_FOCUS_OFFSET_PX,
-  SPLIT_VIEW_FOCUS_PADDING_PX,
-  END_OF_DAY_HOUR,
-  END_OF_DAY_MINUTE,
-  END_OF_DAY_MS,
-  END_OF_DAY_SECOND,
-  THREE_THOUSAND_FIVE_HUNDRED,
-  TASK_REPEAT_NONE,
-  TASK_STATUS_COMPLETED,
-  TASK_STATUS_UNSCHEDULED,
-  domRefs
+  MINUTES_PER_HOUR, MS_PER_MINUTE, SPLIT_VIEW_FOCUS_OFFSET_PX,
+  SPLIT_VIEW_FOCUS_PADDING_PX, END_OF_DAY_HOUR, END_OF_DAY_MINUTE, END_OF_DAY_MS,
+  END_OF_DAY_SECOND, THREE_THOUSAND_FIVE_HUNDRED, TASK_REPEAT_NONE,
+  TASK_STATUS_COMPLETED, TASK_STATUS_UNSCHEDULED, domRefs
 } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { persistGoogleCalendarTaskCompletionSettings } from "./google-calendar-task-completion-settings.js";
 import { addCalendarDays, getCalendarRange, getDayKey } from "./calendar-utils.js";
 import {
-  animateCalendarGridTransition,
-  applyCalendarViewModeAnimation,
-  clearCalendarViewModeAnimation,
-  getActiveCalendarViewMode,
-  getCalendarViewStep
+  animateCalendarGridTransition, applyCalendarViewModeAnimation, clearCalendarViewModeAnimation,
+  getActiveCalendarViewMode, getCalendarViewStep
 } from "./calendar-view-ui.js";
 import { buildEventMetaFromDataset, buildUpdatedTaskForPin } from "./calendar-helpers.js";
 export { buildUpdatedTaskForDrag, formatRescheduledMessage } from "./calendar-helpers.js";
 export { buildExternalUpdatePayload } from "./calendar-drag.js";
 export { focusCalendarEvent } from "./calendar-task-focus.js";
 import {
-  getEventMetaFromBlock,
-  getExternalDeleteKey,
-  getExternalDeletePayload,
+  getEventMetaFromBlock, getExternalDeleteKey, getExternalDeletePayload,
   resolveCalendarGridInteraction
 } from "./calendar-interaction-routing.js";
 import {
-  buildCalendarRenderRequest,
-  isCalendarRenderRequestCurrent,
-  shouldApplyExternalFetchResult,
-  shouldApplyHydratedFrame,
-  shouldFetchExternalEvents
+  buildCalendarRenderRequest, isCalendarRenderRequestCurrent, shouldApplyExternalFetchResult,
+  shouldApplyHydratedFrame, shouldFetchExternalEvents
 } from "./calendar-external-hydration.js";
 import {
   isCalendarSplitVisible as isCalendarSplitVisibleState,
-  isCalendarVisible as isCalendarVisibleState,
-  resolveCalendarNavigationUpdate,
-  resolveCalendarTodayUpdate,
-  resolveCalendarViewModeUpdate,
-  resolveInitialCalendarViewMode
+  isCalendarVisible as isCalendarVisibleState, resolveCalendarNavigationUpdate,
+  resolveCalendarTodayUpdate, resolveCalendarViewModeUpdate, resolveInitialCalendarViewMode
 } from "./calendar-view-state.js";
 import { buildNowIndicator, positionNowIndicator } from "./calendar-now-indicator.js";
+import { getSplitViewFocusOffsetPx, scrollCalendarGridToIndicator } from "./calendar-focus-helpers.js";
 import {
-  getSplitViewFocusOffsetPx,
-  scrollCalendarGridToIndicator
-} from "./calendar-focus-helpers.js";
-import {
-  removeExternalEventEntry,
-  restoreExternalEventEntry,
-  setDeleteButtonState
+  removeExternalEventEntry, restoreExternalEventEntry, setDeleteButtonState
 } from "./calendar-external-delete-state.js";
 import {
-  cleanupCalendarEventModal,
-  initCalendarEventModal,
-  openCalendarEventModal,
-  openExternalEventModal
+  cleanupCalendarEventModal, initCalendarEventModal, openCalendarEventModal, openExternalEventModal
 } from "./calendar-event-modal.js";
 import {
-  ensureExternalEvents,
-  hydrateExternalEvents,
-  cancelExternalEventsPrefetch,
-  markExternalEventsCacheDirty,
-  syncExternalEventsCache
+  ensureExternalEvents, hydrateExternalEvents, cancelExternalEventsPrefetch,
+  markExternalEventsCacheDirty, syncExternalEventsCache
 } from "./calendar-external.js";
 import { ensureCalendarDragHandlers, cleanupCalendarDragHandlers } from "./calendar-drag.js";
 import {
-  initCalendarCreateModal,
-  openCalendarCreateFromClick,
-  cleanupCalendarCreateModal
+  initCalendarCreateModal, openCalendarCreateFromClick, cleanupCalendarCreateModal
 } from "./calendar-create-event.js";
-import {
-  buildExternalEventMeta,
-  sendExternalDeleteRequest
-} from "./calendar-external-events.js";
+import { buildExternalEventMeta, sendExternalDeleteRequest } from "./calendar-external-events.js";
 import { updateCalendarPastEventStates } from "./calendar-event-state.js";
 import { undoExternalDelete } from "./calendar-external-delete-undo.js";
-import { saveTask, saveTasks } from "../data/db.js";
+import { saveSettings, saveTask, saveTasks } from "../data/db.js";
 import { getTaskAndDescendants } from "./utils.js";
 import { showNotificationBanner, showUndoBanner } from "./notifications.js";
 import { HOUR_HEIGHT } from "./calendar-render.js";
+import { handleHolidayToggleClick } from "./calendar-holidays.js";
 import { buildCalendarFrameDataSignature, buildCalendarRenderSignature, renderCalendarFrame } from "./calendar-frame.js";
 import { playTaskCompletionSound } from "./task-completion-sound.js";
-import {
-  triggerCalendarCompletionFeedback,
-  waitForTaskCompletionFeedback
-} from "./tasks/task-completion-feedback.js";
-let nowIndicatorTimer = null;
-let calendarViewInitialized = false;
-let calendarRenderVersion = 0;
-let lastCalendarFrameSignature = "";
-const pendingExternalDeleteKeys = new Set();
-const externalDeleteQueue = [];
+import { triggerCalendarCompletionFeedback, waitForTaskCompletionFeedback } from "./tasks/task-completion-feedback.js";
+let nowIndicatorTimer = null, calendarViewInitialized = false;
+let calendarRenderVersion = 0, lastCalendarFrameSignature = "";
+const pendingExternalDeleteKeys = new Set(), externalDeleteQueue = [];
 let externalDeleteQueueRunning = false;
 const CALENDAR_UI_EXTERNAL_FETCH_OPTIONS = Object.freeze({ calendarUi: true });
 
@@ -110,9 +69,7 @@ function getBlockEventMeta(block) {
   });
 }
 
-function getRuntime() {
-  return globalThis.chrome?.runtime || null;
-}
+function getRuntime() { return globalThis.chrome?.runtime || null; }
 
 function getExternalDeletedKeySet() {
   if (state.calendarExternalDeletedKeys instanceof Set) {
@@ -398,6 +355,15 @@ export function syncCalendarViewRuntime() {
 }
 
 function handleCalendarGridClick(event) {
+  if (handleHolidayToggleClick(event, {
+    settings: state.settingsCache,
+    saveSettingsFn: saveSettings,
+    applySettingsFn: applyCalendarHolidaySettings,
+    renderCalendarFn: renderCalendar,
+    onError: handleCalendarHolidayToggleError
+  })) {
+    return true;
+  }
   const interaction = resolveCalendarGridInteraction(event, {
     getEventMetaFromBlockFn: getBlockEventMeta,
     findExternalEventFn: findExternalEventByMeta
@@ -408,6 +374,12 @@ function handleCalendarGridClick(event) {
   }
   return openCalendarCreateFromClick(event);
 }
+
+function handleCalendarHolidayToggleError(error) {
+  console.warn("Failed to update holiday date.", error); showNotificationBanner("Couldn't update holiday date.");
+}
+
+function applyCalendarHolidaySettings(nextSettings) { state.settingsCache = nextSettings; }
 
 function setCalendarViewMode(viewMode) {
   const update = resolveCalendarViewModeUpdate(

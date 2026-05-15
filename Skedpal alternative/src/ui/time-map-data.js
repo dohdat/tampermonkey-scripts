@@ -13,12 +13,44 @@ function resolveValidatedTimeMapColor(color, timeMaps, pickColor, colorSeed) {
   return resolvedColor;
 }
 
+function normalizeHolidayFallbackTimeMapIds(holidayFallbackTimeMapIds = [], holidayFallbackTimeMapId = "") {
+  return [
+    ...(Array.isArray(holidayFallbackTimeMapIds) ? holidayFallbackTimeMapIds : [holidayFallbackTimeMapIds]),
+    holidayFallbackTimeMapId
+  ]
+    .map((fallbackId) => String(fallbackId || "").trim())
+    .filter(Boolean);
+}
+
+function resolveHolidayFallbackTimeMapIds({
+  skipHolidays = false,
+  holidayFallbackTimeMapIds = [],
+  holidayFallbackTimeMapId = "",
+  id = "",
+  timeMaps = []
+} = {}) {
+  if (!skipHolidays) {return [];}
+  const ownId = String(id || "");
+  const validTimeMapIds = new Set(
+    (Array.isArray(timeMaps) ? timeMaps : [])
+      .map((tm) => String(tm?.id || "").trim())
+      .filter(Boolean)
+  );
+  return [...new Set(normalizeHolidayFallbackTimeMapIds(
+    holidayFallbackTimeMapIds,
+    holidayFallbackTimeMapId
+  ))].filter((fallbackId) => fallbackId !== ownId && validTimeMapIds.has(fallbackId));
+}
+
 export function buildValidatedTimeMapFormData(options = {}) {
   const {
     id = "",
     name = "",
     color = "",
     rules = [],
+    skipHolidays = false,
+    holidayFallbackTimeMapIds = [],
+    holidayFallbackTimeMapId = "",
     setAsDefault = false,
     timeMaps = [],
     createId,
@@ -40,6 +72,14 @@ export function buildValidatedTimeMapFormData(options = {}) {
       id: resolvedId,
       name: trimmedName,
       rules: normalizedRules,
+      skipHolidays: Boolean(skipHolidays),
+      holidayFallbackTimeMapIds: resolveHolidayFallbackTimeMapIds({
+        skipHolidays,
+        holidayFallbackTimeMapIds,
+        holidayFallbackTimeMapId,
+        id: resolvedId,
+        timeMaps
+      }),
       color: resolveValidatedTimeMapColor(
         color,
         timeMaps,
@@ -62,11 +102,20 @@ export function buildTimeMapEditModel(timeMap, options = {}) {
   const name = timeMap.name || "";
   const color = timeMap.color || pickColor?.(timeMaps, `${id}:${name}`) || "";
   const rules = Array.isArray(timeMap.rules) ? timeMap.rules : [];
+  const holidayFallbackTimeMapIds = resolveHolidayFallbackTimeMapIds({
+    skipHolidays: timeMap.skipHolidays,
+    holidayFallbackTimeMapIds: timeMap.holidayFallbackTimeMapIds,
+    holidayFallbackTimeMapId: timeMap.holidayFallbackTimeMapId,
+    id,
+    timeMaps
+  });
   return {
     id,
     name,
     color,
     rules,
+    skipHolidays: Boolean(timeMap.skipHolidays),
+    holidayFallbackTimeMapIds,
     setAsDefault: defaultTimeMapId === id
   };
 }

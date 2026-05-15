@@ -3,21 +3,19 @@ import { getUpcomingOccurrences } from "../../core/scheduler.js";
 import { addDays, endOfDay } from "../../core/scheduler/date-utils.js";
 import { getOccurrenceEntries } from "../../core/scheduler/occurrences.js";
 import { getLocalDateKey } from "../../core/scheduler/date-utils.js";
-import {
-  normalizeAvailabilityRules,
-  normalizeTimeMapOverrides
-} from "../../core/scheduler/availability-utils.js";
 import { resolveOccurrenceDueDate } from "../../background/schedule-helpers.js";
 import {
   TASK_REPEAT_NONE,
   TASK_STATUS_UNSCHEDULED,
-  TIME_MAP_RULE_MODE_FALLBACK,
   UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
   dragHandleIconSvg
 } from "../constants.js";
-import { normalizeTimeMap } from "../utils.js";
 import { isOccurrenceWithinHorizon } from "./occurrence-horizon.js";
 import { findScheduledOccurrenceMatches } from "./occurrence-instance-matches.js";
+import {
+  hasTaskTimeMapRuleOnDate,
+  normalizeHolidayDateSet
+} from "./task-timemap-day-availability.js";
 import {
   buildSequentialSingleNextChildMap,
   isSequentialSingleBlocked
@@ -259,6 +257,7 @@ export function buildFirstOccurrenceUnscheduledMap(
   const indexById = buildTaskIndexMap(tasks);
   const firstEntryById = buildFirstOccurrenceEntryMap(tasks, now, occurrenceHorizonEnd);
   const nextChildByParent = buildSequentialSingleNextChildMap(tasks, now);
+  const holidayDateSet = normalizeHolidayDateSet(settings?.holidayDates);
   const unscheduledById = new Map();
   const context = {
     childrenByParent,
@@ -269,7 +268,8 @@ export function buildFirstOccurrenceUnscheduledMap(
     now,
     tasks,
     timeMaps,
-    tasksById
+    tasksById,
+    holidayDateSet
   };
   tasks.forEach((task) => {
     if (isFirstOccurrenceUnscheduled(task, context)) {
@@ -292,7 +292,15 @@ function isFirstOccurrenceUnscheduled(task, context) {
   if (!occurrences.length) {return false;}
   const first = occurrences[0];
   if (!isOccurrenceWithinHorizon(task, first.date, context.horizonEnd)) {return false;}
-  if (shouldDelayForUnavailableTimeMapDay(task, first.date, occurrences, context.timeMaps)) {
+  if (
+    shouldDelayForUnavailableTimeMapDay(
+      task,
+      first.date,
+      occurrences,
+      context.timeMaps,
+      context.holidayDateSet
+    )
+  ) {
     return false;
   }
   if (
@@ -320,56 +328,23 @@ function isFirstOccurrenceUnscheduled(task, context) {
   }).length;
 }
 
-function getTaskTimeMapIds(task) {
-  return new Set((Array.isArray(task?.timeMapIds) ? task.timeMapIds : []).map(String));
-}
-
-function buildTimeMapById(timeMaps) {
-  return new Map((Array.isArray(timeMaps) ? timeMaps : [])
-    .filter((timeMap) => timeMap?.id)
-    .map((timeMap) => [String(timeMap.id), normalizeTimeMap(timeMap)]));
-}
-
-function ruleMatchesDay(rule, day) {
-  return Number(rule?.day) === day;
-}
-
-function regularRuleMatchesDay(rule, day) {
-  return rule?.mode !== TIME_MAP_RULE_MODE_FALLBACK && ruleMatchesDay(rule, day);
-}
-
-function hasAvailabilityRuleOnDate(task, day) {
-  const rules = normalizeAvailabilityRules(task?.availabilityRules);
-  if (!rules.length) {return true;}
-  return rules.some((rule) => rule.days.includes(day));
-}
-
-function hasTaskTimeMapRuleOnDate(task, date, timeMaps) {
-  if (!Array.isArray(timeMaps) || !timeMaps.length) {return true;}
-  const day = date.getDay();
-  if (!hasAvailabilityRuleOnDate(task, day)) {return false;}
-  const timeMapIds = getTaskTimeMapIds(task);
-  if (!timeMapIds.size) {return false;}
-  const timeMapById = buildTimeMapById(timeMaps);
-  const overrides = normalizeTimeMapOverrides(task?.timeMapOverrides);
-  for (const timeMapId of timeMapIds) {
-    const overrideRules = overrides[timeMapId]?.rules;
-    if (overrideRules?.length) {
-      if (overrideRules.some((rule) => ruleMatchesDay(rule, day))) {return true;}
-      continue;
-    }
-    const timeMap = timeMapById.get(timeMapId);
-    if (timeMap?.rules?.some((rule) => regularRuleMatchesDay(rule, day))) {return true;}
-  }
-  return false;
-}
-
-function shouldDelayForUnavailableTimeMapDay(task, firstDate, occurrences, timeMaps) {
+function shouldDelayForUnavailableTimeMapDay(
+  task,
+  firstDate,
+  occurrences,
+  timeMaps,
+  holidayDateSet = new Set()
+) {
   if (!Array.isArray(timeMaps) || !timeMaps.length) {return false;}
-  if (hasTaskTimeMapRuleOnDate(task, firstDate, timeMaps)) {return false;}
+  if (hasTaskTimeMapRuleOnDate(task, firstDate, timeMaps, holidayDateSet)) {return false;}
   return occurrences
     .slice(1)
-    .some((occurrence) => hasTaskTimeMapRuleOnDate(task, occurrence.date, timeMaps));
+    .some((occurrence) => hasTaskTimeMapRuleOnDate(
+      task,
+      occurrence.date,
+      timeMaps,
+      holidayDateSet
+    ));
 }
 
 function isFirstOccurrenceCheckEligible(task, now) {

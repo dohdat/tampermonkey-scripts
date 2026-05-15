@@ -1,0 +1,82 @@
+import { addCalendarDays, getDayKey } from "./calendar-utils.js";
+import { calendarIconSvg } from "./constants.js";
+import { buildIconButton } from "./icon-button.js";
+
+function normalizeHolidayDateSet(holidayDates = []) {
+  return new Set(
+    (Array.isArray(holidayDates) ? holidayDates : [])
+      .map((dateKey) => String(dateKey || "").trim())
+      .filter((dateKey) => /^\d{4}-\d{2}-\d{2}$/.test(dateKey))
+  );
+}
+
+function buildHolidayToggle(dayKey, isHoliday) {
+  const holidayClass = [
+    "calendar-day-header__holiday-btn",
+    isHoliday ? "calendar-day-header__holiday-btn--active" : ""
+  ].filter(Boolean).join(" ");
+  const holidayBtn = buildIconButton({
+    label: isHoliday ? "Unmark holiday" : "Mark holiday",
+    iconSvg: calendarIconSvg,
+    className: holidayClass,
+    dataset: { holidayDate: dayKey },
+    testId: "calendar-holiday-toggle",
+    iconTestId: "calendar-holiday-toggle-icon",
+    labelTestId: "calendar-holiday-toggle-label"
+  });
+  holidayBtn.setAttribute("aria-pressed", isHoliday ? "true" : "false");
+  return holidayBtn;
+}
+
+function buildCalendarDayHeader(day, holidayDateSet) {
+  const dayLabel = document.createElement("div");
+  dayLabel.className = "calendar-day-header";
+  dayLabel.setAttribute("data-test-skedpal", "calendar-day-header");
+  const labelText = day.toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric"
+  });
+  const dayKey = getDayKey(day);
+  const isHoliday = holidayDateSet.has(dayKey);
+  dayLabel.dataset.day = dayKey;
+  const content = document.createElement("div");
+  content.className = "calendar-day-header__content";
+  content.setAttribute("data-test-skedpal", "calendar-day-header-content");
+  const text = document.createElement("span");
+  text.className = "calendar-day-header__text";
+  text.textContent = labelText;
+  text.setAttribute("data-test-skedpal", "calendar-day-header-text");
+  content.appendChild(text);
+  content.appendChild(buildHolidayToggle(dayKey, isHoliday));
+  dayLabel.appendChild(content);
+  dayLabel.setAttribute("aria-label", `${labelText}${isHoliday ? ", holiday" : ""}`);
+  if (dayKey === getDayKey(new Date())) {
+    dayLabel.classList.add("calendar-day-header--today");
+  }
+  if (isHoliday) {
+    dayLabel.classList.add("calendar-day-header--holiday");
+  }
+  return dayLabel;
+}
+
+export function buildCalendarHeader(range, options = {}) {
+  const holidayDateSet = normalizeHolidayDateSet(options.holidayDates);
+  const header = document.createElement("div");
+  header.className = "calendar-grid-header";
+  if (!options.splitView) {
+    header.setAttribute("data-test-skedpal", "calendar-grid-header");
+  } else {
+    header.removeAttribute("data-test-skedpal");
+  }
+  header.style.gridTemplateColumns =
+    `var(--calendar-time-column-width, 90px) repeat(${range.days}, minmax(0, 1fr))`;
+  const headerSpacer = document.createElement("div");
+  headerSpacer.className = "calendar-grid-spacer";
+  headerSpacer.setAttribute("data-test-skedpal", "calendar-grid-spacer");
+  header.appendChild(headerSpacer);
+  for (let i = 0; i < range.days; i += 1) {
+    header.appendChild(buildCalendarDayHeader(addCalendarDays(range.start, i), holidayDateSet));
+  }
+  return header;
+}

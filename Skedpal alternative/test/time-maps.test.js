@@ -145,6 +145,17 @@ function findByTestAttr(root, value) {
   return findFirst(root, (node) => node?.attributes?.["data-test-skedpal"] === value);
 }
 
+function getHolidayFallbackInputs() {
+  return elements.get("timemap-holiday-fallback-options").querySelectorAll("input");
+}
+
+function selectHolidayFallbackTimeMaps(ids = []) {
+  const selectedIds = new Set(ids);
+  getHolidayFallbackInputs().forEach((input) => {
+    input.checked = selectedIds.has(input.value);
+  });
+}
+
 function createRow({
   day,
   blocks = []
@@ -189,6 +200,9 @@ elements.set("timemap-list", new FakeElement("div"));
 elements.set("timemap-form-wrap", new FakeElement("div"));
 elements.set("timemap-toggle", new FakeElement("button"));
 elements.set("timemap-set-default", new FakeElement("input"));
+elements.set("timemap-skip-holidays", new FakeElement("input"));
+elements.set("timemap-holiday-fallback-field", new FakeElement("div"));
+elements.set("timemap-holiday-fallback-options", new FakeElement("div"));
 elements.set("task-timemap-options", new FakeElement("div"));
 
 function installDomStubs() {
@@ -232,6 +246,7 @@ domRefs.timeMapToggle = elements.get("timemap-toggle");
 domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
 const timeMaps = await import("../src/ui/time-maps.js");
 const timeMapData = await import("../src/ui/time-map-data.js");
+const timeMapHolidayFallback = await import("../src/ui/time-map-holiday-fallback.js");
 const {
   buildTimeMapsWithUsageCounts,
   collectSelectedValues,
@@ -260,6 +275,7 @@ const {
   buildValidatedTimeMapFormData,
   resolveTimeMapSubmitDefaultState
 } = timeMapData;
+const { syncTimeMapHolidayFallbackOptions } = timeMapHolidayFallback;
 
 describe("time maps", () => {
   const originalElement = global.Element;
@@ -289,6 +305,10 @@ describe("time maps", () => {
     elements.get("timemap-name").value = "";
     elements.get("timemap-color").value = "";
     elements.get("timemap-set-default").checked = false;
+    elements.get("timemap-skip-holidays").checked = false;
+    elements.get("timemap-holiday-fallback-field").classList.remove("hidden");
+    elements.get("timemap-holiday-fallback-field").attributes = {};
+    elements.get("timemap-holiday-fallback-options").children = [];
     global.confirm = () => true;
   });
 
@@ -398,6 +418,8 @@ describe("time maps", () => {
       id: "tm-uuid",
       name: "Work",
       rules: [{ day: 1, startTime: "09:00", endTime: "12:00", mode: "regular" }],
+      skipHolidays: false,
+      holidayFallbackTimeMapIds: [],
       color: "#22c55e",
       setAsDefault: false
     });
@@ -454,6 +476,9 @@ describe("time maps", () => {
       name: "  Focus  ",
       color: "#000000",
       rules: [{ day: 1, startTime: "09:00", endTime: "10:00", mode: "regular" }],
+      skipHolidays: true,
+      holidayFallbackTimeMapId: "tm-personal",
+      timeMaps: [{ id: "tm-personal", name: "Personal" }],
       setAsDefault: 1,
       createId: () => "tm-new",
       pickColor: () => "#16a34a",
@@ -466,6 +491,8 @@ describe("time maps", () => {
         id: "tm-new",
         name: "Focus",
         rules: [{ day: 1, startTime: "09:00", endTime: "10:00", mode: "regular" }],
+        skipHolidays: true,
+        holidayFallbackTimeMapIds: ["tm-personal"],
         color: "#16a34a",
         setAsDefault: true
       }
@@ -501,10 +528,12 @@ describe("time maps", () => {
       {
         id: "tm-1",
         name: "Work",
+        skipHolidays: true,
+        holidayFallbackTimeMapId: "tm-personal",
         rules: [{ day: 2, startTime: "09:00", endTime: "11:00" }]
       },
       {
-        timeMaps: [{ id: "tm-1", name: "Work" }],
+        timeMaps: [{ id: "tm-1", name: "Work" }, { id: "tm-personal", name: "Personal" }],
         defaultTimeMapId: "tm-1",
         pickColor: () => "#0f766e"
       }
@@ -515,6 +544,8 @@ describe("time maps", () => {
       name: "Work",
       color: "#0f766e",
       rules: [{ day: 2, startTime: "09:00", endTime: "11:00" }],
+      skipHolidays: true,
+      holidayFallbackTimeMapIds: ["tm-personal"],
       setAsDefault: true
     });
     assert.strictEqual(buildTimeMapEditModel(null), null);
@@ -548,6 +579,8 @@ describe("time maps", () => {
         name: "Fallback Color",
         color: "#abcdef",
         rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }],
+        skipHolidays: false,
+        holidayFallbackTimeMapIds: [],
         setAsDefault: true
       }
     );
@@ -563,6 +596,8 @@ describe("time maps", () => {
         name: "Plain",
         color: "#123456",
         rules: [],
+        skipHolidays: false,
+        holidayFallbackTimeMapIds: [],
         setAsDefault: false
       }
     );
@@ -695,13 +730,25 @@ describe("time maps", () => {
     assert.ok(list.innerHTML.includes("No TimeMaps yet"));
 
     const timeMapsData = [
-      { id: "tm-1", name: "Work", days: [1], startTime: "09:00", endTime: "11:00", color: "#22c55e" }
+      {
+        id: "tm-1",
+        name: "Work",
+        days: [1],
+        startTime: "09:00",
+        endTime: "11:00",
+        color: "#22c55e",
+        skipHolidays: true
+      }
     ];
     state.settingsCache = { ...state.settingsCache, defaultTimeMapId: "tm-1" };
     renderTimeMaps(timeMapsData);
     assert.strictEqual(list.children.length, 1);
     assert.strictEqual(findByTestAttr(list.children[0], "timemap-name")?.title, "Work");
     assert.strictEqual(findByTestAttr(list.children[0], "timemap-default")?.textContent, "Default");
+    assert.strictEqual(
+      findByTestAttr(list.children[0], "timemap-skip-holidays-badge")?.textContent,
+      "Skips holidays"
+    );
     assert.ok(findByTestAttr(list.children[0], "timemap-edit")?.className.includes("title-icon-btn--edit"));
     assert.strictEqual(
       findByTestAttr(list.children[0], "timemap-delete")?.attributes["data-skedpal-tooltip"],
@@ -894,6 +941,29 @@ describe("time maps", () => {
     );
   });
 
+  it("renders holiday fallback TimeMap options defensively", () => {
+    syncTimeMapHolidayFallbackOptions();
+    const container = new FakeElement("div");
+    syncTimeMapHolidayFallbackOptions({ container, timeMaps: null });
+    assert.ok(findByTestAttr(container, "timemap-holiday-fallback-empty"));
+
+    syncTimeMapHolidayFallbackOptions({
+      container,
+      timeMaps: [
+        { id: "tm-work", name: "Work" },
+        { id: "tm-personal" }
+      ],
+      currentTimeMapId: "tm-work",
+      selectedIds: "tm-personal"
+    });
+
+    const inputs = container.querySelectorAll("input");
+    assert.strictEqual(inputs.length, 1);
+    assert.strictEqual(inputs[0].value, "tm-personal");
+    assert.strictEqual(inputs[0].checked, true);
+    assert.ok(findByTestAttr(container, "timemap-holiday-fallback-option-label"));
+  });
+
   it("counts timemap usage excluding external ids", () => {
     const tasks = [
       { id: "t1", timeMapIds: ["tm-1", "external-calendar:cal-1"] },
@@ -1013,10 +1083,16 @@ describe("time maps", () => {
     elements.get("timemap-id").value = "tm-1";
     elements.get("timemap-name").value = "Work";
     elements.get("timemap-set-default").checked = true;
+    elements.get("timemap-skip-holidays").checked = true;
+    elements.get("timemap-holiday-fallback-options").children = [new FakeElement("label")];
     resetTimeMapForm();
     assert.strictEqual(elements.get("timemap-id").value, "");
     assert.strictEqual(elements.get("timemap-name").value, "");
     assert.strictEqual(elements.get("timemap-set-default").checked, false);
+    assert.strictEqual(elements.get("timemap-skip-holidays").checked, false);
+    assert.strictEqual(elements.get("timemap-holiday-fallback-field").classList.contains("hidden"), true);
+    assert.strictEqual(elements.get("timemap-holiday-fallback-field").attributes["aria-hidden"], "true");
+    assert.ok(elements.get("timemap-holiday-fallback-options").children.length >= 1);
     assert.strictEqual(dayRows.children.length, dayOptions.length);
     dayRows.children.forEach((row, index) => {
       const block = row.querySelectorAll("[data-block]")[0];
@@ -1039,6 +1115,31 @@ describe("time maps", () => {
 
     const data = getTimeMapFormData();
     assert.strictEqual(data?.setAsDefault, true);
+  });
+
+  it("includes the skip holidays checkbox state in time map form data", () => {
+    state.tasksTimeMapsCache = [
+      { id: "tm-personal", name: "Personal" },
+      { id: "tm-errands", name: "Errands" }
+    ];
+    elements.get("timemap-name").value = "Holiday-aware";
+    elements.get("timemap-color").value = "#22c55e";
+    elements.get("timemap-skip-holidays").checked = true;
+    resetTimeMapForm();
+    elements.get("timemap-name").value = "Holiday-aware";
+    elements.get("timemap-color").value = "#22c55e";
+    elements.get("timemap-skip-holidays").checked = true;
+    selectHolidayFallbackTimeMaps(["tm-personal", "tm-errands"]);
+    elements.get("timemap-day-rows").querySelectorAll = () => [
+      createRow({
+        day: 1,
+        blocks: [{ startMinute: 540, endMinute: 720 }]
+      })
+    ];
+
+    const data = getTimeMapFormData();
+    assert.strictEqual(data?.skipHolidays, true);
+    assert.deepStrictEqual(data?.holidayFallbackTimeMapIds, ["tm-personal", "tm-errands"]);
   });
 
   it("submits a timemap create flow and updates the default selection", async () => {
@@ -1082,6 +1183,8 @@ describe("time maps", () => {
       id: "tm-uuid",
       name: "Deep Work",
       rules: [{ day: 1, startTime: "09:00", endTime: "12:00", mode: "regular" }],
+      skipHolidays: false,
+      holidayFallbackTimeMapIds: [],
       color: "#22c55e"
     }]);
     assert.strictEqual(savedSettings[0]?.defaultTimeMapId, "tm-uuid");
@@ -1100,7 +1203,13 @@ describe("time maps", () => {
       [{
         id: "tm-1",
         name: "Office",
+        skipHolidays: true,
+        holidayFallbackTimeMapIds: ["tm-personal"],
         rules: [{ day: 2, startTime: "10:00", endTime: "12:00" }]
+      }, {
+        id: "tm-personal",
+        name: "Personal",
+        rules: [{ day: 2, startTime: "18:00", endTime: "20:00" }]
       }],
       {
         switchViewFn: (viewId) => {
@@ -1112,6 +1221,13 @@ describe("time maps", () => {
     assert.strictEqual(elements.get("timemap-id").value, "tm-1");
     assert.strictEqual(elements.get("timemap-name").value, "Office");
     assert.strictEqual(elements.get("timemap-set-default").checked, true);
+    assert.strictEqual(elements.get("timemap-skip-holidays").checked, true);
+    assert.strictEqual(elements.get("timemap-holiday-fallback-field").classList.contains("hidden"), false);
+    assert.strictEqual(elements.get("timemap-holiday-fallback-field").attributes["aria-hidden"], "false");
+    assert.ok(
+      getHolidayFallbackInputs()
+        .some((input) => input.value === "tm-personal" && input.checked)
+    );
     assert.ok(elements.get("timemap-color").value);
     assert.strictEqual(elements.get("timemap-day-rows").children.length, 1);
     assert.strictEqual(switchedView, "settings");
@@ -1488,6 +1604,33 @@ describe("time maps", () => {
     colorAutoAssign._handlers.click();
     assert.notStrictEqual(elements.get("timemap-color").value.toLowerCase(), "#123456");
     cleanup();
+  });
+
+  it("shows holiday fallback options only when skip holidays is checked", () => {
+    global.Element = FakeElement;
+    global.window = {
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+    const skipHolidays = elements.get("timemap-skip-holidays");
+    const fallbackField = elements.get("timemap-holiday-fallback-field");
+
+    const cleanup = initTimeMapFormInteractions();
+    assert.strictEqual(fallbackField.classList.contains("hidden"), true);
+    assert.strictEqual(fallbackField.attributes["aria-hidden"], "true");
+
+    skipHolidays.checked = true;
+    skipHolidays._handlers.change();
+    assert.strictEqual(fallbackField.classList.contains("hidden"), false);
+    assert.strictEqual(fallbackField.attributes["aria-hidden"], "false");
+
+    skipHolidays.checked = false;
+    skipHolidays._handlers.change();
+    assert.strictEqual(fallbackField.classList.contains("hidden"), true);
+    assert.strictEqual(fallbackField.attributes["aria-hidden"], "true");
+
+    cleanup();
+    assert.strictEqual(skipHolidays._handlers.change, undefined);
   });
 
   it("handles day row click edge cases and fallback labels", () => {

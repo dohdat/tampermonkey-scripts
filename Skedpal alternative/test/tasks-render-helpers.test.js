@@ -532,6 +532,40 @@ describe("tasks render helpers", () => {
     assert.strictEqual(weekdayUnscheduled.get("daily-override-weekdays"), true);
   });
 
+  it("counts donated holiday fallback TimeMap windows as available on holidays", async () => {
+    const { hasTaskTimeMapRuleOnDate, normalizeHolidayDateSet } =
+      await import("../src/ui/tasks/task-timemap-day-availability.js?holiday-donate=1");
+    const holidayDate = new Date(2026, 4, 11, 12, 0, 0, 0);
+    const holidayDateSet = normalizeHolidayDateSet(["2026-05-11"]);
+    const timeMaps = [
+      {
+        id: "work",
+        skipHolidays: true,
+        holidayFallbackTimeMapIds: ["personal"],
+        rules: [{ day: 1, startTime: "09:00", endTime: "17:00" }]
+      }
+    ];
+
+    assert.strictEqual(
+      hasTaskTimeMapRuleOnDate(
+        { id: "personal-task", timeMapIds: ["personal"] },
+        holidayDate,
+        timeMaps,
+        holidayDateSet
+      ),
+      true
+    );
+    assert.strictEqual(
+      hasTaskTimeMapRuleOnDate(
+        { id: "errands-task", timeMapIds: ["errands"] },
+        holidayDate,
+        timeMaps,
+        holidayDateSet
+      ),
+      false
+    );
+  });
+
   it("does not mark weekly-any tasks as first-occurrence unscheduled before the selected week ends", async () => {
     const OriginalDate = Date;
     const fixedNow = new OriginalDate(2026, 3, 9, 12, 0, 0, 0);

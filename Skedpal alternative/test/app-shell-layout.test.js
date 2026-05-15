@@ -492,18 +492,26 @@ describe("app shell layout", () => {
     assert.ok(styles.includes('[data-test-skedpal="section-new-name"]{border-radius:var(--radius-ui-sm)!important}'));
   });
 
-  it("uses a checkbox default control and reordered TimeMap footer actions", () => {
+  it("uses compact checkbox controls and reordered TimeMap footer actions", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
+    const styles = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(markup.includes('id="timemap-set-default"'));
+    assert.ok(markup.includes('id="timemap-skip-holidays"'));
     assert.ok(markup.includes('type="checkbox"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-compact-options"'));
     assert.ok(markup.includes('data-test-skedpal="timemap-set-default-label"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-skip-holidays-label"'));
+    assert.ok(markup.includes('id="timemap-holiday-fallback-field" class="field hidden"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-holiday-fallback-field" aria-hidden="true"'));
+    assert.ok(styles.includes(".field.hidden{display:none!important}"));
     assert.ok(
       markup.includes(
-        'class="flex w-full items-center gap-3 rounded-xl border border-slate-800 bg-slate-800/70 px-4 py-3 text-sm font-semibold text-slate-200"'
+        'class="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-200"'
       )
     );
     assert.ok(markup.includes("Set as default"));
+    assert.ok(markup.includes("Skip holidays"));
     assert.ok(markup.includes('data-test-skedpal="timemap-form-actions-row"'));
     assert.ok(markup.includes('data-test-skedpal="timemap-form-actions-right"'));
 

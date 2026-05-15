@@ -130,6 +130,54 @@ describe("slots utils", () => {
     assert.strictEqual(windows[0].end.getMinutes(), 0);
   });
 
+  it("skips holiday windows only for opted-in TimeMaps", () => {
+    const now = new Date(2026, 0, 5, 8, 0, 0, 0);
+    const horizonEnd = new Date(2026, 0, 5, 23, 0, 0, 0);
+    const windows = buildWindows(
+      [
+        {
+          id: "work",
+          skipHolidays: true,
+          rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }]
+        },
+        {
+          id: "personal",
+          rules: [{ day: 1, startTime: "10:00", endTime: "11:00" }]
+        }
+      ],
+      now,
+      horizonEnd,
+      { holidayDates: ["2026-01-05"] }
+    );
+
+    assert.deepStrictEqual(windows.map((window) => window.timeMapId), ["personal"]);
+  });
+
+  it("donates skipped holiday windows to fallback TimeMaps", () => {
+    const now = new Date(2026, 0, 5, 8, 0, 0, 0);
+    const horizonEnd = new Date(2026, 0, 5, 23, 0, 0, 0);
+    const windows = buildWindows(
+      [
+        {
+          id: "work",
+          skipHolidays: true,
+          holidayFallbackTimeMapIds: ["personal", "errands"],
+          rules: [{ day: 1, startTime: "09:00", endTime: "17:00" }]
+        }
+      ],
+      now,
+      horizonEnd,
+      { holidayDates: ["2026-01-05"] }
+    );
+
+    assert.strictEqual(windows.length, 2);
+    assert.deepStrictEqual(windows.map((window) => window.timeMapId), ["personal", "errands"]);
+    windows.forEach((window) => {
+      assert.strictEqual(window.start.getHours(), 9);
+      assert.strictEqual(window.end.getHours(), 17);
+    });
+  });
+
   it("builds task-owned TimeMap override windows", () => {
     const now = new Date(2026, 0, 4, 8, 0, 0, 0);
     const horizonEnd = new Date(2026, 0, 4, 23, 0, 0, 0);
@@ -151,6 +199,32 @@ describe("slots utils", () => {
     assert.strictEqual(windows[0].timeMapId, "tm-1");
     assert.strictEqual(windows[0].start.getHours(), 12);
     assert.strictEqual(windows[0].end.getHours(), 21);
+  });
+
+  it("applies source TimeMap holiday rules to task override windows", () => {
+    const now = new Date(2026, 0, 4, 8, 0, 0, 0);
+    const horizonEnd = new Date(2026, 0, 4, 23, 0, 0, 0);
+    const windows = buildTaskTimeMapOverrideWindows(
+      [
+        {
+          id: "task-1",
+          timeMapOverrides: {
+            "tm-1": { rules: [{ day: 0, startTime: "12:00", endTime: "21:00" }] },
+            "tm-2": { rules: [{ day: 0, startTime: "13:00", endTime: "14:00" }] }
+          }
+        }
+      ],
+      [
+        { id: "tm-1", skipHolidays: true },
+        { id: "tm-2", skipHolidays: false }
+      ],
+      now,
+      horizonEnd,
+      { holidayDates: ["2026-01-04"] }
+    );
+
+    assert.strictEqual(windows.length, 1);
+    assert.strictEqual(windows[0].timeMapId, "tm-2");
   });
 
   it("preserves fallback rule modes when building windows", () => {

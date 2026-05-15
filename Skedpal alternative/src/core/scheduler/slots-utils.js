@@ -1,4 +1,4 @@
-import { addDays, parseTime } from "./date-utils.js";
+import { addDays, getLocalDateKey, parseTime } from "./date-utils.js";
 import {
   TIME_MAP_RULE_MODE_FALLBACK,
   TIME_MAP_RULE_MODE_REGULAR
@@ -40,7 +40,42 @@ function normalizeTimeMap(timeMap) {
   };
 }
 
-export function buildWindows(timeMaps, now, horizonEnd) {
+function normalizeHolidayDateSet(holidayDates = []) {
+  return new Set(
+    (Array.isArray(holidayDates) ? holidayDates : [])
+      .map((dateKey) => String(dateKey || "").trim())
+      .filter((dateKey) => /^\d{4}-\d{2}-\d{2}$/.test(dateKey))
+  );
+}
+
+function shouldSkipHolidayWindow(timeMap, day, holidayDateSet) {
+  return Boolean(timeMap?.skipHolidays) && holidayDateSet.has(getLocalDateKey(day));
+}
+
+function getHolidayFallbackTimeMapIds(timeMap) {
+  const fallbackIds = Array.isArray(timeMap?.holidayFallbackTimeMapIds)
+    ? timeMap.holidayFallbackTimeMapIds
+    : [timeMap?.holidayFallbackTimeMapId];
+  const ownId = String(timeMap?.id || "");
+  return [...new Set(
+    fallbackIds
+      .map((id) => String(id || "").trim())
+      .filter((id) => id && id !== ownId)
+  )];
+}
+
+function getHolidayWindowTimeMapIds(timeMap, day, holidayDateSet, options = {}) {
+  if (!shouldSkipHolidayWindow(timeMap, day, holidayDateSet)) {
+    return timeMap.id ? [timeMap.id] : [];
+  }
+  if (options.allowHolidayFallback === false) {
+    return [];
+  }
+  return getHolidayFallbackTimeMapIds(timeMap);
+}
+
+export function buildWindows(timeMaps, now, horizonEnd, options = {}) {
+  const holidayDateSet = normalizeHolidayDateSet(options.holidayDates);
   const windows = [];
   timeMaps.forEach((timeMapRaw) => {
     const timeMap = normalizeTimeMap(timeMapRaw);
@@ -53,6 +88,10 @@ export function buildWindows(timeMaps, now, horizonEnd) {
           break;
         }
         if (day.getDay() !== rule.day) {
+          continue;
+        }
+        const timeMapIds = getHolidayWindowTimeMapIds(timeMap, day, holidayDateSet, options);
+        if (timeMapIds.length === 0) {
           continue;
         }
         const start = new Date(day);
@@ -71,11 +110,13 @@ export function buildWindows(timeMaps, now, horizonEnd) {
         if (start < now && now < end) {
           start.setTime(now.getTime());
         }
-        windows.push({
-          start,
-          end,
-          timeMapId: timeMap.id,
-          timeMapMode: normalizeTimeMapRuleMode(rule?.mode)
+        timeMapIds.forEach((timeMapId) => {
+          windows.push({
+            start: new Date(start),
+            end: new Date(end),
+            timeMapId,
+            timeMapMode: normalizeTimeMapRuleMode(rule?.mode)
+          });
         });
       }
     });
@@ -83,16 +124,38 @@ export function buildWindows(timeMaps, now, horizonEnd) {
   return windows.sort((a, b) => a.start - b.start);
 }
 
-export function buildTaskTimeMapOverrideWindows(tasks, now, horizonEnd) {
+function resolveTimeMapById(timeMaps = []) {
+  return new Map(
+    (Array.isArray(timeMaps) ? timeMaps : [])
+      .filter((timeMap) => timeMap?.id)
+      .map((timeMap) => [String(timeMap.id), timeMap])
+  );
+}
+
+export function buildTaskTimeMapOverrideWindows(
+  tasks,
+  timeMapsOrNow,
+  nowOrHorizonEnd,
+  horizonEndOrOptions,
+  optionsMaybe
+) {
+  const hasTimeMapsArg = Array.isArray(timeMapsOrNow);
+  const timeMaps = hasTimeMapsArg ? timeMapsOrNow : [];
+  const now = hasTimeMapsArg ? nowOrHorizonEnd : timeMapsOrNow;
+  const horizonEnd = hasTimeMapsArg ? horizonEndOrOptions : nowOrHorizonEnd;
+  const options = hasTimeMapsArg ? optionsMaybe || {} : horizonEndOrOptions || {};
+  const timeMapById = resolveTimeMapById(timeMaps);
   const windows = [];
   tasks.forEach((task) => {
     if (!task?.id) {return;}
     const overrides = normalizeTimeMapOverrides(task.timeMapOverrides);
     Object.entries(overrides).forEach(([timeMapId, override]) => {
+      const sourceTimeMap = timeMapById.get(String(timeMapId)) || {};
       const overrideWindows = buildWindows(
-        [{ id: timeMapId, rules: override.rules }],
+        [{ ...sourceTimeMap, id: timeMapId, rules: override.rules }],
         now,
-        horizonEnd
+        horizonEnd,
+        { ...options, allowHolidayFallback: false }
       );
       overrideWindows.forEach((window) => {
         windows.push({

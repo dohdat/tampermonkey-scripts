@@ -592,6 +592,43 @@ describe("notification center task rows", () => {
     assert.strictEqual(rows.length, 0);
   });
 
+  it("skips first-occurrence notifications for daily repeats on holiday-skipped TimeMaps", () => {
+    const now = new Date(2026, 4, 11, 12, 0, 0, 0);
+    state.tasksTimeMapsCache = [
+      {
+        id: "workdays",
+        skipHolidays: true,
+        rules: [
+          { day: 1, startTime: "09:00", endTime: "17:00" },
+          { day: 2, startTime: "09:00", endTime: "17:00" },
+          { day: 3, startTime: "09:00", endTime: "17:00" },
+          { day: 4, startTime: "09:00", endTime: "17:00" },
+          { day: 5, startTime: "09:00", endTime: "17:00" }
+        ]
+      }
+    ];
+
+    const rows = getNotificationTaskRows([
+      {
+        id: "daily-holiday-map",
+        title: "Track WDIO failures",
+        scheduleStatus: "unscheduled",
+        priority: 3,
+        durationMin: 30,
+        timeMapIds: ["workdays"],
+        repeatAnchor: new Date(2026, 4, 11, 8, 0, 0, 0).toISOString(),
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        completedOccurrences: [],
+        scheduledInstances: []
+      }
+    ], {
+      now,
+      settings: { schedulingHorizonDays: 14, holidayDates: ["2026-05-11"] }
+    });
+
+    assert.strictEqual(rows.length, 0);
+  });
+
   it("skips first-occurrence notifications for fallback-only repeat days", () => {
     const now = new Date(2026, 4, 9, 12, 0, 0, 0);
     state.tasksTimeMapsCache = [

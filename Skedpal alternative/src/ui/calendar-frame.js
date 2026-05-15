@@ -85,10 +85,24 @@ function buildTimeMapSignature(timeMapColorById) {
     .join("||");
 }
 
+function buildHolidayDateSignature() {
+  return (Array.isArray(state.settingsCache?.holidayDates)
+    ? state.settingsCache.holidayDates
+    : [])
+    .map((dateKey) => String(dateKey || "").trim())
+    .filter(Boolean)
+    .sort()
+    .join("||");
+}
+
 export function buildCalendarFrameData(tasks, viewMode, range) {
   const events = buildCalendarEvents(tasks, viewMode, range);
   const timeMapColorById = buildTimeMapColorById();
-  const signature = `${buildEventSignature(events)}##${buildTimeMapSignature(timeMapColorById)}`;
+  const signature = [
+    buildEventSignature(events),
+    buildTimeMapSignature(timeMapColorById),
+    buildHolidayDateSignature()
+  ].join("##");
   return { events, timeMapColorById, signature };
 }
 
@@ -101,7 +115,8 @@ export function renderCalendarFrame(tasks, viewMode, range, splitVisible, update
   updateCalendarTitle(viewMode);
   updateViewToggle(viewMode);
   renderCalendarGrid(range, frameData.events, frameData.timeMapColorById, domRefs.calendarGrid, {
-    splitView: splitVisible
+    splitView: splitVisible,
+    holidayDates: state.settingsCache?.holidayDates
   });
   updateNowIndicator();
   if (state.calendarFocusTaskId) {

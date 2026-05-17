@@ -69,7 +69,7 @@ function installDomStubs() {
 installDomStubs();
 
 const { buildZoomTaskZone } = await import("../src/ui/tasks/tasks-zoom-zone.js");
-const { TASK_ZONE_CLASS } = await import("../src/ui/constants.js");
+const { TASK_CHILD_INDENT_PX, TASK_ZONE_CLASS } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
 describe("tasks render", () => {
@@ -81,6 +81,7 @@ describe("tasks render", () => {
       sectionId: "section-1",
       subsectionId: "sub-1"
     };
+    state.tasksCalendarSplit = false;
   });
 
   it("builds a zoom task drop zone with add-row metadata", () => {
@@ -97,5 +98,8 @@ describe("tasks render", () => {
     assert.ok(addRow);
     assert.strictEqual(addRow.dataset.sectionId, "section-1");
     assert.strictEqual(addRow.dataset.subsectionId, "sub-1");
+    assert.strictEqual(addRow.dataset.addTaskParent, "task-1");
+    assert.ok(addRow.className.includes("task-add-row--subtask"));
+    assert.strictEqual(addRow.style.marginLeft, `${TASK_CHILD_INDENT_PX}px`);
   });
 });

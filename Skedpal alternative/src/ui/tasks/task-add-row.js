@@ -1,4 +1,4 @@
-import { ADD_TASK_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_DEFAULT_LABEL, ADD_TASK_GRAMMAR_WRAP_TEST_ID, ADD_TASK_INPUT_TEST_ID, ADD_TASK_ROW_TEST_ID, DEFAULT_TASK_DURATION_MIN, DEFAULT_TASK_MIN_BLOCK_MIN, DEFAULT_TASK_PRIORITY, DEFAULT_TASK_REPEAT, SUBTASK_SCHEDULE_PARALLEL, TASK_STATUS_UNSCHEDULED, TASK_TITLE_MAX_LENGTH, plusIconSvg, sparklesIconSvg } from "../constants.js";
+import { ADD_TASK_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_DEFAULT_LABEL, ADD_TASK_GRAMMAR_WRAP_TEST_ID, ADD_TASK_INPUT_TEST_ID, ADD_TASK_ROW_TEST_ID, DEFAULT_TASK_DURATION_MIN, DEFAULT_TASK_MIN_BLOCK_MIN, DEFAULT_TASK_PRIORITY, DEFAULT_TASK_REPEAT, SUBTASK_SCHEDULE_PARALLEL, TASK_CHILD_INDENT_PX, TASK_CHILD_SPLIT_INDENT_PX, TASK_STATUS_UNSCHEDULED, TASK_TITLE_MAX_LENGTH, plusIconSvg, sparklesIconSvg } from "../constants.js";
 import { REMINDER_CADENCE_REPEAT, REMINDER_REPEAT_MODE_LAST_REMINDER } from "../../constants.js";
 import { state } from "../state/page-state.js";
 import { getSubsectionTemplate } from "../sections.js";
@@ -533,11 +533,17 @@ export async function handleAddTaskGrammarClick(event, options = {}) {
 }
 export function buildAddTaskRow({ sectionId = "", subsectionId = "", parentId = "" } = {}) {
   const row = document.createElement("div");
+  const isSubtaskRow = Boolean(parentId);
   row.className =
-    "task-add-row group opacity-40 transition-opacity hover:opacity-90 focus-within:opacity-100";
+    `task-add-row group opacity-40 transition-opacity hover:opacity-90 focus-within:opacity-100${isSubtaskRow ? " task-add-row--subtask" : ""}`;
   row.dataset.addTaskRow = "true";
   row.dataset.sectionId = sectionId;
   row.dataset.subsectionId = subsectionId;
+  row.dataset.addTaskParent = parentId;
+  if (isSubtaskRow) {
+    const indentPx = state.tasksCalendarSplit ? TASK_CHILD_SPLIT_INDENT_PX : TASK_CHILD_INDENT_PX;
+    row.style.marginLeft = `${indentPx}px`;
+  }
   row.setAttribute("data-test-skedpal", ADD_TASK_ROW_TEST_ID);
   const button = document.createElement("button");
   button.type = "button";

@@ -14,6 +14,7 @@ import {
   TWO
 } from "./constants.js";
 import { extractTaskNotesPlainText, hasTaskNotesContent } from "./tasks/task-notes.js";
+import { getTaskLinks } from "./tasks/task-links.js";
 
 let detailZoomButtons = [];
 let detailZoomHandler = null;
@@ -90,6 +91,13 @@ function getTaskNotesLabel(task) {
   const notesValue = task?.notes || "";
   if (!hasTaskNotesContent(notesValue)) {return "";}
   return extractTaskNotesPlainText(notesValue);
+}
+
+function pushTaskLinkRows(rows, task) {
+  const links = getTaskLinks(task);
+  links.forEach((link, index) => {
+    pushDetailRow(rows, index === 0 ? "Link" : `Link ${index + 1}`, link, { isLink: true });
+  });
 }
 
 function pushDetailRow(rows, label, value, extra = {}) {
@@ -324,7 +332,7 @@ function buildTaskDetailRows(task, eventMeta) {
   pushDetailRow(rows, "Start from", getTaskDateLabel(task.startFrom));
   pushDetailRow(rows, "Repeat schedule", getTaskRepeatScheduleLabel(task));
   pushDetailRow(rows, "Track", getTaskTrackLabel(task));
-  pushDetailRow(rows, "Link", task.link || "", { isLink: true });
+  pushTaskLinkRows(rows, task);
   pushDetailRow(rows, "Notes", getTaskNotesLabel(task), {
     multiline: true
   });
@@ -446,12 +454,16 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
     {
       title: "Details",
       testId: "calendar-event-modal-extra-section",
-      labels: new Set(["Link", "Notes"])
+      labels: new Set(["Link", "Notes"]),
+      labelPrefixes: ["Link "]
     }
   ];
 
   sections.forEach((sectionConfig) => {
-    const sectionRows = rows.filter(({ row }) => sectionConfig.labels.has(row.label));
+    const sectionRows = rows.filter(({ row }) =>
+      sectionConfig.labels.has(row.label) ||
+      (sectionConfig.labelPrefixes || []).some((prefix) => row.label.startsWith(prefix))
+    );
     if (!sectionRows.length) {return;}
     const { section, body } = createTaskDetailSection(sectionConfig.title, sectionConfig.testId);
     if (typeof sectionConfig.render === "function") {

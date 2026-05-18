@@ -224,6 +224,43 @@ describe("task selection image paste", () => {
     ]);
   });
 
+  it("appends a pasted link when the selected task already has a link", async () => {
+    const saveCalls = [];
+    const task = {
+      id: "task-selected-extra-link",
+      title: "Selected link task",
+      link: "https://existing.example"
+    };
+    state.tasksCache = [task];
+
+    const controller = createSelectedTaskImagePasteController({
+      getSelectedTaskIdsFn: () => [task.id],
+      getTaskByIdFn: () => task,
+      showNotificationBannerFn: () => {},
+      showUndoBannerFn: () => {},
+      getClipboardImageFilesFn: () => [],
+      saveTaskFn: async (updatedTask) => {
+        saveCalls.push({ ...updatedTask });
+      },
+      dispatchTasksUpdatedFn: () => {}
+    });
+
+    const handled = await controller.handlePaste({
+      target: { tagName: "DIV" },
+      clipboardData: {
+        items: [{ type: "text/plain" }],
+        getData: (type) => (type === "text/plain" ? "https://new.example/spec" : "")
+      },
+      preventDefault: () => {}
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(
+      saveCalls[0].link,
+      "https://existing.example\nhttps://new.example/spec"
+    );
+  });
+
   it("ignores pasted text that is not a valid http link", async () => {
     const notifications = [];
     const controller = createSelectedTaskImagePasteController({

@@ -1516,6 +1516,37 @@ describe("inline edit parsing guard", () => {
     assert.deepStrictEqual(openedArgs, ["https://example.com", "_blank", "noopener,noreferrer"]);
   });
 
+  it("opens explicit extra title link controls", async () => {
+    const { handleTaskTitleClick } = await import(
+      "../src/ui/tasks/task-inline-edit.js"
+    );
+    const titleEl = document.createElement("div");
+    titleEl.setAttribute("data-test-skedpal", "task-title");
+    const anchor = document.createElement("a");
+    anchor.href = "https://second.example";
+    anchor.setAttribute("data-task-title-open-link", "true");
+    const icon = document.createElement("span");
+    anchor.appendChild(icon);
+    titleEl.appendChild(anchor);
+
+    let openedArgs = null;
+    global.window.open = (...args) => {
+      openedArgs = args;
+      return null;
+    };
+
+    const handled = handleTaskTitleClick({
+      target: icon,
+      metaKey: false,
+      ctrlKey: false,
+      preventDefault: () => {},
+      stopPropagation: () => {}
+    });
+
+    assert.strictEqual(handled, true);
+    assert.deepStrictEqual(openedArgs, ["https://second.example", "_blank", "noopener,noreferrer"]);
+  });
+
   it("ignores clicks without anchors or outside titles", async () => {
     const { handleTaskTitleClick } = await import(
       "../src/ui/tasks/task-inline-edit.js"

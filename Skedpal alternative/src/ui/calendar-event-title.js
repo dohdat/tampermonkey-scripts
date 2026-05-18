@@ -11,6 +11,7 @@ import {
   buildVideoMeetingLink
 } from "./calendar-event-icons.js";
 import { hasTaskNotesContent } from "./tasks/task-notes.js";
+import { getPrimaryTaskLink } from "./tasks/task-links.js";
 import { hasTaskTimeMapOverride } from "./tasks/task-timemap-overrides-state.js";
 import { buildOpenInNewTabIcon, isStartFromNotToday } from "./utils.js";
 
@@ -35,7 +36,7 @@ function resolveExternalEventLinks(event, embeddedUrl) {
 export function getEventTitleMeta(item) {
   const { displayTitle, embeddedUrl } = parseExternalEventTitle(item.event.title || "");
   const source = item.event?.source || "task";
-  let calendarUrl = item.event.link || "";
+  let calendarUrl = source === "task" ? getPrimaryTaskLink(item.event) : item.event.link || "";
   let meetingUrl = "";
   if (source === "external") {
     const resolvedLinks = resolveExternalEventLinks(item.event, embeddedUrl);

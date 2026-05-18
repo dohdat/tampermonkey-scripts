@@ -181,6 +181,31 @@ describe("task card detail meta", () => {
     );
   });
 
+  it("renders multiple task links in details", () => {
+    const task = {
+      id: "task-links",
+      durationMin: 30,
+      priority: 2,
+      timeMapIds: [],
+      repeat: { type: TASK_REPEAT_NONE },
+      reminders: [],
+      link: "https://first.example\nhttps://second.example/spec"
+    };
+    const { meta } = buildTaskMeta(
+      task,
+      [],
+      "Does not repeat",
+      null,
+      { disableInteractions: true }
+    );
+
+    const links = findByTestAttr(meta, "task-links");
+    assert.ok(links);
+    assert.strictEqual(links.children.length, 2);
+    assert.strictEqual(links.children[0].dataset.testSkedpal, "task-link-0");
+    assert.strictEqual(links.children[1].dataset.testSkedpal, "task-link-1");
+  });
+
   it("shows reset streak copy and wires repeat clear actions", () => {
     const task = {
       id: "task-4",

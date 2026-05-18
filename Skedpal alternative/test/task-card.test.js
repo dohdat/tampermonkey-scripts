@@ -899,6 +899,76 @@ describe("task card", () => {
     assert.ok(unknownOption.textContent.includes("Unknown"));
   });
 
+  it("renders the first task link in the title and shows extra link count", () => {
+    const task = {
+      id: "t-multiple-links",
+      title: "Multiple links task",
+      durationMin: 45,
+      minBlockMin: 30,
+      timeMapIds: [],
+      completed: false,
+      link: "https://first.example\nhttps://second.example",
+      repeat: { type: "none" }
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map(),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(["t-multiple-links"]),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    const title = findByTestAttr(card, "task-title");
+
+    assert.ok(title.innerHTML.includes('href="https://first.example"'));
+    assert.ok(title.innerHTML.includes('data-test-skedpal="task-title-link-set"'));
+    assert.ok(!title.innerHTML.includes('data-test-skedpal="task-title-link-count"'));
+    assert.ok(title.innerHTML.includes('aria-label="Open https://first.example in new tab"'));
+    assert.ok(title.innerHTML.includes('data-skedpal-tooltip="Open https://first.example in new tab"'));
+    assert.ok(title.innerHTML.includes('data-test-skedpal="task-link-open-1"'));
+    assert.ok(title.innerHTML.includes('href="https://second.example"'));
+    assert.ok(title.innerHTML.includes('data-task-title-open-link="true"'));
+    assert.ok(title.innerHTML.includes('aria-label="Open https://second.example in new tab"'));
+    assert.ok(title.innerHTML.includes('data-skedpal-tooltip="Open https://second.example in new tab"'));
+    assert.ok(title.innerHTML.includes('data-test-skedpal="task-title-extra-link-icon-1"'));
+    assert.ok(!title.innerHTML.includes("task-title-extra-link-index"));
+  });
+
+  it("keeps the original primary link tooltip behavior for single-link tasks", () => {
+    const task = {
+      id: "t-single-link",
+      title: "Single link task",
+      durationMin: 45,
+      minBlockMin: 30,
+      timeMapIds: [],
+      completed: false,
+      link: "https://only.example",
+      repeat: { type: "none" }
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map(),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(["t-single-link"]),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    const title = findByTestAttr(card, "task-title");
+
+    assert.ok(title.innerHTML.includes('href="https://only.example"'));
+    assert.ok(!title.innerHTML.includes('aria-label="Open https://only.example in new tab"'));
+    assert.ok(!title.innerHTML.includes('data-skedpal-tooltip="Open https://only.example in new tab"'));
+    assert.strictEqual(title.attributes["data-skedpal-tooltip"], task.title);
+  });
+
   it("renders notes in expanded details with copy, edit, and delete actions", () => {
     const task = {
       id: "t-notes",

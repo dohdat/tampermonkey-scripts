@@ -356,6 +356,10 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .field-label{font-size:var(--font-size-sm);text-transform:uppercase;letter-spacing:var(--letter-spacing-normal);font-weight:var(--font-weight-bold);color:var(--color-slate-300)}
 .field-input{width:100%;border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--radius-ui-sm);background:var(--color-slate-900);padding:var(--space-0-65) var(--space-0-85);color:var(--color-slate-200);box-shadow:var(--shadow-input)}
 .field-input--compact{padding:var(--space-0-45) var(--space-0-75);font-size:var(--font-size-sm)}
+.field-input--link-list{min-height:calc(var(--space-4) + var(--space-0-5));resize:vertical;line-height:var(--line-height-snug)}
+.task-link-label-row{display:flex;align-items:center;gap:var(--space-0-45);min-height:var(--space-1-6)}
+.task-link-clear-btn{margin-left:auto;opacity:.72}
+.task-link-clear-btn:hover,.task-link-clear-btn:focus-visible{opacity:1}
 .task-modal__section:not(.task-modal__section--title) .field-input,.task-modal__section:not(.task-modal__section--title) .priority-dropdown__trigger{min-height:calc(var(--space-2-5) + var(--size-4px));padding-top:var(--space-0-45);padding-bottom:var(--space-0-45);font-size:var(--font-size-sm);line-height:var(--line-height-tight)}
 .field-input-wrap{position:relative;display:flex;align-items:center}
 .field-input--clearable{padding-right:var(--space-2-4)}
@@ -699,7 +703,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 [data-test-skedpal="section-drag-handle"]:hover,[data-test-skedpal="subsection-drag-handle"]:hover{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-300)}
 .subsection-scheduling-disabled-badge{position:relative;display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:0 0 var(--size-16px);width:var(--size-16px);height:var(--size-16px);margin-left:var(--space-0-25);color:var(--color-orange-400);line-height:0}
 .subsection-scheduling-disabled-badge svg{width:var(--size-16px);height:var(--size-16px);flex:0 0 auto}
-.title-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-26px);height:var(--size-26px);border-radius:var(--radius-ui-sm);border:var(--size-1px) solid var(--color-slate-600);background:var(--color-slate-800);color:var(--color-slate-300);cursor:pointer}
+.title-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-26px);height:var(--size-26px);border-radius:var(--radius-ui-sm);border:var(--size-1px) solid var(--color-slate-600);background:var(--color-slate-800);color:var(--color-slate-300);cursor:pointer;text-decoration:none}
 .subsection-title-row .title-icon-btn,.subsection-title-row .subsection-scheduling-disabled-badge{line-height:0}
 .subsection-title-row .title-icon-btn>svg,.subsection-title-row .title-icon-btn>span,.subsection-title-row .title-icon-btn>span>svg,.subsection-title-row .subsection-scheduling-disabled-badge svg{display:block;margin:auto}
 .subsection-title-row .title-icon-btn>span{display:inline-flex;align-items:center;justify-content:center}
@@ -764,8 +768,12 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-title-main .task-title-text{transform:translateY(calc(var(--size-1px) * -1))}
 .task-title-modified-timemap{display:inline-flex;align-items:center;align-self:center;justify-content:center;width:var(--size-16px);height:var(--size-16px);border:var(--size-1px) solid rgba(var(--color-lime-300-rgb),.78);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.75);color:var(--color-lime-200);flex:0 0 auto;line-height:1;transform:translateY(1px)}
 .task-title-modified-timemap svg{width:var(--size-12px);height:var(--size-12px)}
+.task-title-link-set{display:inline-flex;align-items:center;gap:var(--space-0-25);min-width:0;max-width:100%;overflow:hidden}
 .task-title-link{display:flex;align-items:center;align-self:stretch;flex:1 1 auto;max-width:100%;min-width:0;overflow:hidden}
 .task-title-link-text{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.task-title-extra-link{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:var(--size-20px);height:var(--size-20px);border-radius:var(--radius-ui-sm);color:var(--color-lime-300);text-decoration:none}
+.task-title-extra-link:hover,.task-title-extra-link:focus-visible{background:rgba(var(--color-lime-400-rgb),.12);color:var(--color-lime-200)}
+.task-title-extra-link .open-in-new-tab-icon{width:var(--size-14px);height:var(--size-14px)}
 .task-title-cluster>[data-test-skedpal="task-duration"],.task-title-cluster>[data-test-skedpal="task-repeat-streak"]{flex:0 0 auto}
 .task-repeat-streak-badge{border:0!important;background-color:transparent;box-shadow:none;opacity:.68;transition:background-color var(--motion-base) ease,opacity var(--motion-base) ease,color var(--motion-base) ease}
 .task-card-shell:hover .task-repeat-streak-badge,.task-card-shell:focus-within .task-repeat-streak-badge,.task-repeat-streak-badge:hover,.task-repeat-streak-badge:focus-visible{background-color:var(--task-repeat-streak-fill);opacity:1}
@@ -794,6 +802,9 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-details__label{font-size:var(--font-size-xxs);text-transform:uppercase;letter-spacing:var(--letter-spacing-wide);color:var(--color-slate-400)}
 .tasks-layout-tight .task-details__label{font-size:var(--font-size-tw-10px);letter-spacing:var(--letter-spacing-normal)}
 .task-details__value{font-size:var(--font-size-xxs);color:var(--color-slate-100);font-weight:var(--font-weight-semibold);line-height:var(--line-height-tight);word-break:break-word}
+.task-details__links{display:inline-flex;align-items:center;gap:var(--space-0-25);flex-wrap:wrap}
+.task-details__link{color:var(--color-lime-300);text-decoration:underline;text-decoration-color:var(--color-lime-400)}
+.task-title-link-count{display:inline-flex;align-items:center;justify-content:center;min-width:var(--size-20px);height:var(--size-18px);border-radius:var(--size-9999px);background:rgba(var(--color-lime-400-rgb),.14);color:var(--color-lime-200);font-size:var(--font-size-tw-10px);font-weight:var(--font-weight-bold);line-height:1}
 .task-detail-select{background:var(--color-slate-900);border:none;padding:0;margin:0;font-size:var(--font-size-xxs);font-weight:var(--font-weight-semibold);color:var(--color-slate-100)}
 .task-detail-select option{background:var(--color-slate-900);color:var(--color-slate-100)}
 .task-detail-select:focus{outline:none}

@@ -25,6 +25,7 @@ import { getOverdueReminders } from "./task-reminders.js";
 import { applyTaskBackgroundStyle } from "./task-card-styles.js";
 import { prependTaskChild } from "./task-card-dom.js";
 import { buildTaskDragHandle } from "./task-card-drag-handle.js";
+import { getTaskLinks } from "./task-links.js";
 import {
   buildRepeatStreakBadge,
   buildSummaryIconFlags,
@@ -45,14 +46,47 @@ import {
   buildPriorityTaskMenuItem
 } from "./task-action-menu-submenus.js";
 
+function escapeHtmlAttribute(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
 function buildTitleMarkup(task) {
-  if (!task.link) {
+  const links = getTaskLinks(task);
+  const primaryLink = links[0] || "";
+  if (!primaryLink) {
     return task.title;
   }
-  return `<a href="${task.link}" target="_blank" rel="noopener noreferrer" data-test-skedpal="task-title-link" class="task-title-link inline-flex items-center gap-2 text-lime-300 hover:text-lime-200 underline decoration-lime-400">
-          <span data-test-skedpal="task-title-link-text" class="task-title-link-text">${task.title}</span>
-          <span data-test-skedpal="task-title-link-icon" aria-hidden="true" class="open-in-new-tab-icon inline-flex shrink-0 items-center">${openInNewTabIconSvg}</span>
-        </a>`;
+  const extraLinkMarkup = links.slice(1).map((link, index) => {
+    const linkIndex = index + 1;
+    const tooltipText = `Open ${link} in new tab`;
+    const safeLink = escapeHtmlAttribute(link);
+    const safeTooltipText = escapeHtmlAttribute(tooltipText);
+    return `<a href="${safeLink}" target="_blank" rel="noopener noreferrer" data-task-title-open-link="true" data-test-skedpal="task-link-open-${linkIndex}" data-skedpal-tooltip="${safeTooltipText}" aria-label="${safeTooltipText}" class="task-title-extra-link">
+            <span data-test-skedpal="task-title-extra-link-icon-${linkIndex}" aria-hidden="true" class="open-in-new-tab-icon inline-flex shrink-0 items-center">${openInNewTabIconSvg}</span>
+          </a>`;
+  }).join("");
+  const safePrimaryLink = escapeHtmlAttribute(primaryLink);
+  const hasMultipleLinks = links.length > 1;
+  const primaryTooltipText = hasMultipleLinks
+    ? escapeHtmlAttribute(`Open ${primaryLink} in new tab`)
+    : "";
+  const primaryTooltipAttrs = primaryTooltipText
+    ? ` aria-label="${primaryTooltipText}"`
+    : "";
+  const primaryIconTooltipAttrs = primaryTooltipText
+    ? ` data-skedpal-tooltip="${primaryTooltipText}"`
+    : "";
+  return `<span data-test-skedpal="task-title-link-set" class="task-title-link-set">
+          <a href="${safePrimaryLink}" target="_blank" rel="noopener noreferrer" data-test-skedpal="task-title-link"${primaryTooltipAttrs} class="task-title-link inline-flex items-center gap-2 text-lime-300 hover:text-lime-200 underline decoration-lime-400">
+            <span data-test-skedpal="task-title-link-text" class="task-title-link-text">${task.title}</span>
+            <span data-test-skedpal="task-title-link-icon"${primaryIconTooltipAttrs} aria-hidden="true" class="open-in-new-tab-icon inline-flex shrink-0 items-center">${openInNewTabIconSvg}</span>
+          </a>
+          ${extraLinkMarkup}
+        </span>`;
 }
 function applyTaskCardBaseStyles(taskCard, task, depth, options = {}) {
   const dataTest = options.dataTest || "task-card";

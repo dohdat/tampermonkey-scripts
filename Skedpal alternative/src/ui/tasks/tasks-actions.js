@@ -87,6 +87,7 @@ import { applyRescheduleTaskUpdates, refreshTasksAfterReschedule } from "./resch
 import { cancelQueuedTasksUpdatedRefresh, queueTasksUpdatedRefresh } from "./tasks-updated-refresh.js";
 import { handleRepeatOccurrenceCompleteAction, handleRepeatOccurrenceRemoveAction } from "./repeat-occurrence-actions.js";
 import { renderTimeMapsAndTasks } from "./task-view-refresh.js";
+import { normalizeTaskLinksInputValue } from "./task-links.js";
 import {
   buildDescendantTaskUpdates,
   buildParsedTaskFormValues,
@@ -282,7 +283,7 @@ function getTaskFormValues() {
     deadline: taskDeadlineInput.value,
     deadlineNotification: readTaskDeadlineNotificationState(),
     startFrom: taskStartFromInput.value,
-    link: (taskLinkInput.value || "").trim(),
+    link: normalizeTaskLinksInputValue(taskLinkInput.value || ""),
     notes: getTaskNotesEditorValue(),
     timeMapIds,
     availabilityRules: collectTaskAvailabilityRules(),

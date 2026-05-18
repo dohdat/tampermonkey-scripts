@@ -13,6 +13,7 @@ import {
   getClipboardImageFiles,
   getNavigatorClipboardImageFiles
 } from "./task-images.js";
+import { normalizeTaskLinksInputValue } from "./task-links.js";
 import {
   attemptClipboardTaskImageAttachment,
   resolveClipboardImageFiles
@@ -133,9 +134,10 @@ async function attachSelectedTaskLink({
   showUndoBannerFn
 }) {
   const previousTask = { ...task };
+  const nextLinkValue = normalizeTaskLinksInputValue(`${task.link || ""}\n${link}`);
   const updatedTask = {
     ...task,
-    link
+    link: nextLinkValue
   };
   await saveTaskFn(updatedTask);
   replaceTaskInCache(updatedTask);

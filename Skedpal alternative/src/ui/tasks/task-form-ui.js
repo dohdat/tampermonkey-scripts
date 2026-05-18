@@ -55,6 +55,7 @@ import { setTaskNotesEditorValue } from "./task-notes.js";
 import { resetTaskListAssistant } from "./task-ai.js";
 import { openTaskForm, closeTaskForm } from "../ui.js";
 import { switchView } from "../navigation.js";
+import { normalizeTaskLinksInputValue } from "./task-links.js";
 
 const {
   taskDeadlineInput,
@@ -306,6 +307,12 @@ function syncTaskLinkClear() {
   toggleClearButtonVisibility(taskLinkInput, taskLinkClearBtn);
 }
 
+function setTaskLinkValue(link = "") {
+  if (!taskLinkInput) {return;}
+  taskLinkInput.value = normalizeTaskLinksInputValue(link);
+  syncTaskLinkClear();
+}
+
 function syncTaskDateClearButtons() {
   toggleClearButtonVisibility(taskStartFromInput, domRefs.taskStartFromClearBtn);
   toggleClearButtonVisibility(taskDeadlineInput, domRefs.taskDeadlineClearBtn);
@@ -344,9 +351,8 @@ export function resetTaskForm(shouldClose = false) {
   taskParentIdInput.value = "";
   resetTaskTemplateSelect();
   setTaskTitleValue("");
-  taskLinkInput.value = "";
+  setTaskLinkValue("");
   setTaskNotesEditorValue("");
-  syncTaskLinkClear();
   setMinutesInputValue(document.getElementById("task-duration"), DEFAULT_TASK_DURATION_MIN);
   setMinutesInputValue(taskMinBlockInput, DEFAULT_TASK_MIN_BLOCK_MIN);
   document.getElementById("task-priority").value = String(DEFAULT_TASK_PRIORITY);
@@ -395,9 +401,8 @@ function setTaskFormBasics({
   taskParentIdInput.value = parentId;
   setTaskTitleValue(title);
   setTaskCreatedHelper(createdAt);
-  taskLinkInput.value = link;
+  setTaskLinkValue(link);
   setTaskNotesEditorValue(notes);
-  syncTaskLinkClear();
   setMinutesInputValue(document.getElementById("task-duration"), durationMin || DEFAULT_TASK_DURATION_MIN);
   setMinutesInputValue(taskMinBlockInput, minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
   document.getElementById("task-priority").value = String(priority || DEFAULT_TASK_PRIORITY);
@@ -454,7 +459,7 @@ function applyTaskFormSubsectionTemplate(
   const values = buildTemplateFormValues(template);
   values.parentId = parentId;
   values.title = resolveSubsectionTemplateTitle(template, preserveTitle);
-  values.link = preserveLink ? taskLinkInput?.value || "" : "";
+  values.link = preserveLink ? normalizeTaskLinksInputValue(taskLinkInput?.value || "") : "";
   setTaskFormBasics(values);
   setTaskFormSectionFields(sectionId, subsectionId);
   renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], template?.timeMapIds || []);

@@ -180,7 +180,7 @@ describe("calendar render", () => {
       {
         id: "task-1",
         title: "Focus block",
-        link: "https://example.com",
+        link: "https://example.com\nhttps://second.example",
         scheduleStatus: "scheduled",
         scheduledInstances: [
           {
@@ -222,6 +222,7 @@ describe("calendar render", () => {
     assert.strictEqual(linkText[0].textContent, "Focus block");
     const links = findByTestId(events[0], "calendar-event-title-link");
     assert.strictEqual(links.length, 1);
+    assert.strictEqual(links[0].href, "https://example.com");
     assert.strictEqual(links[0].target, "_blank");
     assert.strictEqual(links[0].textContent, "");
     assert.strictEqual(links[0].attributes["data-skedpal-tooltip"], "Open in new tab");

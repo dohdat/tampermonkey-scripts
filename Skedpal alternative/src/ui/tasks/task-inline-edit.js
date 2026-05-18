@@ -23,6 +23,7 @@ import {
 } from "./task-title-grammar-undo.js";
 import { buildOpenInNewTabIcon } from "../utils.js";
 import { handleInlineTitleInputBackspace } from "./task-inline-edit-backspace.js";
+import { getPrimaryTaskLink } from "./task-links.js";
 
 const inlineTitleGrammarSuccessTimers = new WeakMap();
 const INLINE_GRAMMAR_DEFAULT_LABEL = "Fix grammar";
@@ -65,12 +66,13 @@ function cleanupInlineTitleEdit() {
 function renderInlineTitleDisplay(titleEl, task, titleText) {
   if (!titleEl) {return;}
   titleEl.textContent = "";
-  if (!task?.link) {
+  const primaryLink = getPrimaryTaskLink(task);
+  if (!primaryLink) {
     titleEl.textContent = titleText;
     return;
   }
   const anchor = document.createElement("a");
-  anchor.href = task.link;
+  anchor.href = primaryLink;
   anchor.target = "_blank";
   anchor.rel = "noopener noreferrer";
   anchor.className =
@@ -591,7 +593,9 @@ export function handleTaskTitleClick(event) {
   const clickedOpenInNewTabIcon = Boolean(
     event.target?.closest?.('[data-test-skedpal="task-title-link-icon"]')
   );
-  if (clickedOpenInNewTabIcon) {
+  const clickedOpenLinkControl = clickedOpenInNewTabIcon ||
+    anchor.dataset?.taskTitleOpenLink === "true";
+  if (clickedOpenLinkControl) {
     if (typeof window?.open === "function" && anchor.href) {
       event.preventDefault();
       event.stopPropagation();

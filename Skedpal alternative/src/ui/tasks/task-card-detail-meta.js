@@ -1,6 +1,7 @@
 import {
   DEFAULT_TASK_REPEAT,
   TASK_REPEAT_NONE,
+  openInNewTabIconSvg,
   reminderIconSvg,
   streakIconSvg
 } from "../constants.js";
@@ -16,6 +17,7 @@ import {
   buildTimeMapDetailItem
 } from "./task-card-detail-edit.js";
 import { updateTaskDetailField } from "./task-detail-updates.js";
+import { getTaskLinks } from "./task-links.js";
 
 export const detailClockIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7"></circle><path d="M10 6v4l2.5 2.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
 export const detailFlagIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 3v14" stroke-linecap="round"></path><path d="M4 4h9l-1.5 3L13 10H4" stroke-linejoin="round"></path></svg>`;
@@ -211,6 +213,42 @@ function appendStreakDetailItem(meta, task, streak) {
   meta.appendChild(item);
 }
 
+function getCompactTaskLinkLabel(value, index) {
+  const fallback = `Link ${index + 1}`;
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) {return fallback;}
+  try {
+    const url = new URL(text);
+    return (url.hostname || fallback).replace(/^www\./i, "") || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function appendLinksDetailItem(meta, task) {
+  const links = getTaskLinks(task);
+  if (!links.length) {return;}
+  const { item, valueEl } = buildDetailItemElement({
+    key: "links",
+    label: links.length === 1 ? "Link" : "Links",
+    iconSvg: openInNewTabIconSvg,
+    valueTestId: "task-links"
+  });
+  valueEl.classList.add("task-details__links");
+  links.forEach((link, index) => {
+    const anchor = document.createElement("a");
+    anchor.href = link;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    anchor.className = "task-details__link";
+    anchor.textContent = getCompactTaskLinkLabel(link, index);
+    anchor.title = link;
+    anchor.setAttribute("data-test-skedpal", `task-link-${index}`);
+    valueEl.appendChild(anchor);
+  });
+  meta.appendChild(item);
+}
+
 export function buildTaskMeta(
   task,
   timeMapOptions,
@@ -231,6 +269,7 @@ export function buildTaskMeta(
   appendTimeMapsDetailItem(meta, task, timeMapOptions, cleanupFns, disableInteractions);
   appendRepeatDetailItem(meta, task, repeatSummary, cleanupFns, disableInteractions);
   appendStreakDetailItem(meta, task, streak);
+  appendLinksDetailItem(meta, task);
   return {
     meta,
     cleanup: () => {

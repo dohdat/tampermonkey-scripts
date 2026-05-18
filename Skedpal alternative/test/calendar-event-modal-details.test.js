@@ -339,6 +339,26 @@ describe("calendar event modal details", () => {
     );
   });
 
+  it("renders multiple task links in modal details", () => {
+    const container = new FakeElement("div");
+    renderTaskDetailRows(
+      {
+        id: "task-1",
+        link: "https://first.example\nhttps://second.example/spec"
+      },
+      { timeMapId: "tm-1" },
+      container,
+      null
+    );
+
+    const firstLinkRow = findRowByLabel(container, "Link");
+    const secondLinkRow = findRowByLabel(container, "Link 2");
+    assert.ok(firstLinkRow);
+    assert.ok(secondLinkRow);
+    assert.strictEqual(firstLinkRow.children?.[1]?.href, "https://first.example");
+    assert.strictEqual(secondLinkRow.children?.[1]?.href, "https://second.example/spec");
+  });
+
   it("renders the top-most parent task for nested subtasks", () => {
     const container = new FakeElement("div");
     state.tasksCache = [

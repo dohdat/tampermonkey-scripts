@@ -88,20 +88,15 @@
             ></div>
           </div>
           <label class="field task-form-grid__full mt-1" data-test-skedpal="task-link-inline-field">
-            <span class="field-label text-[10px] text-slate-500" data-test-skedpal="task-link-inline-label">
-              Link (optional)
-            </span>
-            <div class="field-input-wrap" data-test-skedpal="task-link-wrap">
-              <input
-                id="task-link"
-                placeholder="Paste a link for this task"
-                class="field-input field-input--clearable field-input--compact text-xs"
-                data-test-skedpal="task-link-input"
-              />
+            <span class="task-link-label-row" data-test-skedpal="task-link-label-row">
+              <span class="field-label text-[10px] text-slate-500" data-test-skedpal="task-link-inline-label">
+                Link (optional)
+              </span>
               <button
                 type="button"
-                class="modal-close-btn modal-close-btn--sm field-clear-btn hidden"
+                class="modal-close-btn modal-close-btn--sm task-link-clear-btn hidden"
                 aria-label="Clear link"
+                data-skedpal-tooltip-ignore="true"
                 data-test-skedpal="task-link-clear"
               >
                 <svg
@@ -121,6 +116,15 @@
                 </svg>
                 <span class="sr-only" data-test-skedpal="modal-close-label">Clear link</span>
               </button>
+            </span>
+            <div class="field-input-wrap" data-test-skedpal="task-link-wrap">
+              <textarea
+                id="task-link"
+                rows="2"
+                placeholder="Paste one or more links"
+                class="field-input field-input--compact field-input--link-list text-xs"
+                data-test-skedpal="task-link-input"
+              ></textarea>
             </div>
           </label>
         </div>

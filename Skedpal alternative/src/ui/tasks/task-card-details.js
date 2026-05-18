@@ -123,6 +123,16 @@ function resetTaskNotesButtonLabel(button, label) {
   button.setAttribute("data-skedpal-tooltip", label);
 }
 
+function showTaskNotesCopyFeedback(button) {
+  button.classList.add("task-notes-copy--copied");
+  resetTaskNotesButtonLabel(button, "Copied");
+}
+
+function clearTaskNotesCopyFeedback(button) {
+  button.classList.remove("task-notes-copy--copied");
+  resetTaskNotesButtonLabel(button, "Copy notes");
+}
+
 function buildTaskNotesBody(notesHtml) {
   const body = document.createElement("div");
   body.className = "task-notes-rich task-notes-rich--expanded break-words text-sm leading-5 text-slate-200";
@@ -163,18 +173,18 @@ function createTaskNotesCopyHandler(copyBtn, notesText, getCopyResetTimer, setCo
     event.preventDefault();
     try {
       await writeTextToClipboard(notesText);
-      resetTaskNotesButtonLabel(copyBtn, "Copied");
+      showTaskNotesCopyFeedback(copyBtn);
       const activeTimer = getCopyResetTimer();
       if (activeTimer) {
         clearTimeout(activeTimer);
       }
       setCopyResetTimer(setTimeout(() => {
         setCopyResetTimer(null);
-        resetTaskNotesButtonLabel(copyBtn, "Copy");
+        clearTaskNotesCopyFeedback(copyBtn);
       }, TASK_NOTES_COPY_FEEDBACK_MS));
     } catch (error) {
       console.warn("Failed to copy task notes.", error);
-      resetTaskNotesButtonLabel(copyBtn, "Copy");
+      clearTaskNotesCopyFeedback(copyBtn);
     }
   };
 }

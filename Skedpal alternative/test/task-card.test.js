@@ -35,6 +35,18 @@ class FakeElement {
     return child;
   }
 
+  remove() {
+    this.removed = true;
+  }
+
+  focus() {
+    this.focused = true;
+  }
+
+  select() {
+    this.selected = true;
+  }
+
   setAttribute(name, value) {
     this.attributes[name] = value;
   }
@@ -969,7 +981,7 @@ describe("task card", () => {
     assert.strictEqual(title.attributes["data-skedpal-tooltip"], task.title);
   });
 
-  it("renders notes in expanded details with copy, edit, and delete actions", () => {
+  it("renders notes in expanded details with copy, edit, and delete actions", async () => {
     const task = {
       id: "t-notes",
       title: "Notes task",
@@ -1012,6 +1024,171 @@ describe("task card", () => {
     assert.strictEqual(clearBtn.attributes["data-skedpal-tooltip"], "Delete notes");
     assert.ok(editBtn.className.includes("title-icon-btn--edit"));
     assert.ok(clearBtn.className.includes("title-icon-btn--delete"));
+
+    state.tasksCache = [];
+    await editBtn.listeners.click({ preventDefault() {} });
+  });
+
+  it("shows copied feedback after copying expanded notes", async () => {
+    let copiedText = "";
+    let shouldRejectCopy = false;
+    const originalNavigator = globalThis.navigator;
+    const originalSetTimeout = globalThis.setTimeout;
+    const originalClearTimeout = globalThis.clearTimeout;
+    const originalConsoleWarn = console.warn;
+    let resetTimer = null;
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: {
+        clipboard: {
+          writeText: async (text) => {
+            if (shouldRejectCopy) {
+              throw new Error("copy failed");
+            }
+            copiedText = text;
+          }
+        }
+      }
+    });
+    console.warn = () => {};
+    globalThis.setTimeout = (handler, delay) => {
+      resetTimer = { handler, delay };
+      return resetTimer;
+    };
+    globalThis.clearTimeout = (timer) => {
+      if (timer === resetTimer) {
+        resetTimer = null;
+      }
+    };
+    state.taskDetailCleanup = new Map();
+    const task = {
+      id: "t-notes-copy-feedback",
+      title: "Copy notes task",
+      notes: "First line\nSecond line",
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: [],
+      completed: false
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map(),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set([task.id]),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    try {
+      const card = renderTaskCard(task, context);
+      const copyBtn = findByTestAttr(card, "task-notes-copy");
+
+      assert.ok(copyBtn);
+      await copyBtn.listeners.click({ preventDefault() {} });
+
+      assert.strictEqual(copiedText, "First line\nSecond line");
+      assert.strictEqual(copyBtn.attributes["aria-label"], "Copied");
+      assert.strictEqual(copyBtn.attributes["data-skedpal-tooltip"], "Copied");
+      assert.ok(copyBtn.classList.contains("task-notes-copy--copied"));
+      assert.strictEqual(resetTimer?.delay, 1200);
+
+      const firstTimer = resetTimer;
+      await copyBtn.listeners.click({ preventDefault() {} });
+      assert.notStrictEqual(resetTimer, firstTimer);
+      assert.strictEqual(copyBtn.attributes["aria-label"], "Copied");
+      assert.strictEqual(copyBtn.attributes["data-skedpal-tooltip"], "Copied");
+      assert.ok(copyBtn.classList.contains("task-notes-copy--copied"));
+
+      resetTimer.handler();
+      assert.strictEqual(copyBtn.attributes["aria-label"], "Copy notes");
+      assert.strictEqual(copyBtn.attributes["data-skedpal-tooltip"], "Copy notes");
+      assert.ok(!copyBtn.classList.contains("task-notes-copy--copied"));
+
+      shouldRejectCopy = true;
+      await copyBtn.listeners.click({ preventDefault() {} });
+      assert.strictEqual(copyBtn.attributes["aria-label"], "Copy notes");
+      assert.strictEqual(copyBtn.attributes["data-skedpal-tooltip"], "Copy notes");
+      assert.ok(!copyBtn.classList.contains("task-notes-copy--copied"));
+    } finally {
+      drainTaskDetailCleanupMap();
+      globalThis.setTimeout = originalSetTimeout;
+      globalThis.clearTimeout = originalClearTimeout;
+      console.warn = originalConsoleWarn;
+      Object.defineProperty(globalThis, "navigator", {
+        configurable: true,
+        value: originalNavigator
+      });
+    }
+  });
+
+  it("copies expanded notes with the textarea fallback", async () => {
+    let copiedCommand = "";
+    const originalNavigator = globalThis.navigator;
+    const originalSetTimeout = globalThis.setTimeout;
+    const originalClearTimeout = globalThis.clearTimeout;
+    let resetTimer = null;
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: {}
+    });
+    document.body = new FakeElement("body");
+    document.execCommand = (command) => {
+      copiedCommand = command;
+      return true;
+    };
+    globalThis.setTimeout = (handler, delay) => {
+      resetTimer = { handler, delay };
+      return resetTimer;
+    };
+    globalThis.clearTimeout = () => {};
+    state.taskDetailCleanup = new Map();
+    const task = {
+      id: "t-notes-copy-fallback",
+      title: "Copy fallback task",
+      notes: "Fallback copy text",
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: [],
+      completed: false
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map(),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set([task.id]),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    try {
+      const card = renderTaskCard(task, context);
+      const copyBtn = findByTestAttr(card, "task-notes-copy");
+
+      assert.ok(copyBtn);
+      await copyBtn.listeners.click({ preventDefault() {} });
+
+      const textarea = document.body.children[0];
+      assert.strictEqual(copiedCommand, "copy");
+      assert.strictEqual(textarea.value, "Fallback copy text");
+      assert.strictEqual(textarea.attributes.readonly, "true");
+      assert.strictEqual(textarea.focused, true);
+      assert.strictEqual(textarea.selected, true);
+      assert.strictEqual(textarea.removed, true);
+      assert.strictEqual(copyBtn.attributes["aria-label"], "Copied");
+      assert.strictEqual(resetTimer?.delay, 1200);
+    } finally {
+      drainTaskDetailCleanupMap();
+      globalThis.setTimeout = originalSetTimeout;
+      globalThis.clearTimeout = originalClearTimeout;
+      Object.defineProperty(globalThis, "navigator", {
+        configurable: true,
+        value: originalNavigator
+      });
+    }
   });
 
   it("deletes notes from the inline details action", async () => {
@@ -1042,7 +1219,9 @@ describe("task card", () => {
     const clearBtn = findByTestAttr(card, "task-notes-clear");
 
     assert.ok(clearBtn);
+    const firstClear = clearBtn.listeners.click({ preventDefault() {} });
     await clearBtn.listeners.click({ preventDefault() {} });
+    await firstClear;
 
     const tasks = await getAllTasks();
     const updatedTask = tasks.find((entry) => entry.id === task.id);

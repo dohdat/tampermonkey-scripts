@@ -171,16 +171,22 @@ function getViewportRange(listEl) {
 }
 
 class TaskVirtualizer {
-  constructor({ listEl, tasks, context }) {
+  constructor({ listEl, tasks, context, footerElements }) {
     this.listEl = listEl;
     this.tasks = Array.isArray(tasks) ? tasks : [];
     this.context = context;
+    this.footerElements = Array.isArray(footerElements) ? footerElements.filter(Boolean) : [];
     this.sortedTasks = sortTasksByOrder(this.tasks);
     this.indexById = new Map(this.sortedTasks.map((task, index) => [task.id, index]));
     this.rowGap = 0;
     this.offsets = null;
     this.currentRange = null;
     this.activeNodes = new Map();
+    this.bottomSpacerHeight = 0;
+    this.bottomSpacer = document.createElement("div");
+    this.bottomSpacer.setAttribute("data-test-skedpal", "task-virtualization-bottom-spacer");
+    this.bottomSpacer.setAttribute("aria-hidden", "true");
+    this.bottomSpacer.style.flexShrink = "0";
     this.needsLayout = true;
     this.resizeObserver = new ResizeObserver(this.handleResizeEntries.bind(this));
     this.isDestroyed = false;
@@ -302,7 +308,14 @@ class TaskVirtualizer {
     const paddingTop = this.offsets[range.startIndex] || 0;
     const paddingBottom = Math.max(0, totalHeight - (this.offsets[range.endIndex] || 0));
     this.listEl.style.paddingTop = `${paddingTop}px`;
-    this.listEl.style.paddingBottom = `${paddingBottom}px`;
+    if (this.footerElements.length) {
+      this.listEl.style.paddingBottom = "0px";
+      this.bottomSpacerHeight = paddingBottom;
+      this.bottomSpacer.style.height = `${paddingBottom}px`;
+    } else {
+      this.listEl.style.paddingBottom = `${paddingBottom}px`;
+      this.bottomSpacerHeight = 0;
+    }
     this.renderRange(range.startIndex, range.endIndex);
   }
 
@@ -314,6 +327,10 @@ class TaskVirtualizer {
     });
     this.listEl.style.paddingTop = "0px";
     this.listEl.style.paddingBottom = "0px";
+    this.bottomSpacerHeight = 0;
+    this.footerElements.forEach((footerElement) => {
+      fragment.appendChild(footerElement);
+    });
     this.listEl.replaceChildren(fragment);
   }
 
@@ -336,6 +353,14 @@ class TaskVirtualizer {
       }
       fragment.appendChild(node);
     });
+    if (this.footerElements.length) {
+      if (this.bottomSpacerHeight > 0) {
+        fragment.appendChild(this.bottomSpacer);
+      }
+      this.footerElements.forEach((footerElement) => {
+        fragment.appendChild(footerElement);
+      });
+    }
     this.listEl.replaceChildren(fragment);
   }
 
@@ -343,6 +368,7 @@ class TaskVirtualizer {
     this.isDestroyed = true;
     this.resizeObserver.disconnect();
     this.activeNodes.clear();
+    this.footerElements = [];
     this.listEl = null;
   }
 }

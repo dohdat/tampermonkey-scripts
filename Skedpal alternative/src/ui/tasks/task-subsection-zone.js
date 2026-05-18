@@ -100,12 +100,19 @@ export function shouldVirtualizeSubsectionTaskList({
 }
 
 function renderSubsectionTaskList(subZoneList, subTasks, context, options) {
-  const { enableVirtualization, isCollapsed, onComplete, renderToken, shouldCancel } = options;
+  const {
+    enableVirtualization,
+    footerElements,
+    isCollapsed,
+    onComplete,
+    renderToken,
+    shouldCancel
+  } = options;
   const shouldShowFutureStartSeparator = getFutureTaskSeparatorIndex(subTasks) > 0;
   const futureStartZoneId = buildFutureTaskZoneId(context.sectionId, context.subsectionId);
   const futureStartCollapsed = state.collapsedFutureTaskZones.has(futureStartZoneId);
   if (shouldVirtualizeSubsectionTaskList({ enableVirtualization, isCollapsed, tasks: subTasks })) {
-    registerTaskVirtualizer({ listEl: subZoneList, tasks: subTasks, context });
+    registerTaskVirtualizer({ listEl: subZoneList, tasks: subTasks, context, footerElements });
     onComplete?.();
     return shouldShowFutureStartSeparator;
   }
@@ -179,6 +186,7 @@ export function buildSubsectionZone(
     subsectionId: sub.id
   }, {
     enableVirtualization,
+    footerElements: addTaskRow ? [addTaskRow] : [],
     isCollapsed,
     onComplete: () => placeSubsectionAddTaskRow(subZoneList, addTaskRow),
     renderToken,

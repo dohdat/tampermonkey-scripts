@@ -454,6 +454,52 @@ describe("task virtualization helpers", () => {
     assert.strictEqual(resizeObservers[0].disconnected, true);
   });
 
+  it("keeps footer rows mounted after virtualized task ranges", () => {
+    const tasks = [
+      createTask("task-1", 1),
+      createTask("task-2", 2),
+      createTask("task-3", 3),
+      createTask("task-4", 4)
+    ];
+    tasks.forEach((task) => heightByTaskId.set(task.id, 40));
+
+    const listEl = documentStub.createElement("div");
+    listEl.isConnected = true;
+    listEl._rect = { top: 0, left: 0, width: 320, height: 160, right: 320, bottom: 160 };
+    listEl.getBoundingClientRect = () => ({
+      ...listEl._rect,
+      top: -windowStub.scrollY,
+      bottom: listEl._rect.height - windowStub.scrollY
+    });
+    const footer = documentStub.createElement("div");
+    footer.setAttribute("data-test-skedpal", "task-add-row");
+    const context = createContext(tasks, state);
+
+    virtualization.registerTaskVirtualizer({
+      listEl,
+      tasks,
+      context,
+      footerElements: [footer]
+    });
+    virtualization.initializeTaskVirtualizers();
+
+    assert.deepStrictEqual(
+      readRenderedTaskIds(listEl),
+      ["task-1", "task-2", "task-3", undefined, undefined]
+    );
+    assert.strictEqual(listEl.children[3].attributes["data-test-skedpal"], "task-virtualization-bottom-spacer");
+    assert.strictEqual(listEl.children[3].style.height, "40px");
+    assert.strictEqual(listEl.children[4].attributes["data-test-skedpal"], "task-add-row");
+    assert.strictEqual(listEl.style.paddingBottom, "0px");
+
+    windowStub.scrollY = 120;
+    virtualization.scheduleTaskVirtualizationUpdate();
+    flushAnimationFrames();
+
+    assert.deepStrictEqual(readRenderedTaskIds(listEl), ["task-2", "task-3", "task-4", undefined]);
+    assert.strictEqual(listEl.children[3].attributes["data-test-skedpal"], "task-add-row");
+  });
+
   it("renders all tasks when measurement falls back", () => {
     const tasks = [createTask("task-1", 1), createTask("task-2", 2)];
     heightByTaskId.set("task-1", 0);

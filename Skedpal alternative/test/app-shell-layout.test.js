@@ -119,7 +119,6 @@ describe("app shell layout", () => {
       modals,
       /<div class="calendar-event-modal__title-row" data-test-skedpal="calendar-event-modal-title-row">[\s\S]*id="calendar-event-modal-title"[\s\S]*<\/div>\s*<p\s+id="calendar-event-modal-time"/
     );
-
     assert.ok(
       css.includes(".calendar-event-modal__detail-link{display:inline-flex;justify-self:start;align-items:center;gap:var(--space-0-25);width:fit-content;max-width:100%;padding:0;border:0;background:none;color:var(--color-blue-400);text-decoration:underline;text-decoration-thickness:var(--size-1px);text-underline-offset:var(--size-2px);cursor:pointer;transition:color var(--motion-base) ease,text-decoration-color var(--motion-base) ease}")
     );

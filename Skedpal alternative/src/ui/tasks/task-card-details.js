@@ -1,6 +1,7 @@
 import { copyIconSvg, grammarSuccessIconSvg, noteIconSvg } from "../constants.js";
 import { buildIconButton } from "../icon-button.js";
 import { formatDateTime as formatTaskDateTime } from "../utils.js";
+import { writeTextToClipboard } from "../clipboard.js";
 import {
   extractTaskNotesPlainText,
   hasTaskNotesContent,
@@ -62,34 +63,6 @@ export function buildReminderDetailItem({ task, buildDetailItemElement, formatDa
   valueEl.appendChild(label);
   valueEl.appendChild(clearBtn);
   return item;
-}
-
-async function writeTextToClipboard(text) {
-  if (typeof navigator?.clipboard?.writeText === "function") {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-  if (
-    typeof document?.createElement !== "function" ||
-    !document.body ||
-    typeof document.execCommand !== "function"
-  ) {
-    throw new Error("Clipboard API unavailable.");
-  }
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.setAttribute("readonly", "true");
-  textarea.style.position = "fixed";
-  textarea.style.opacity = "0";
-  textarea.style.pointerEvents = "none";
-  document.body.appendChild(textarea);
-  textarea.focus?.();
-  textarea.select?.();
-  const didCopy = document.execCommand("copy");
-  textarea.remove?.();
-  if (!didCopy) {
-    throw new Error("Clipboard copy failed.");
-  }
 }
 
 function buildTaskNotesActionButton({

@@ -2,6 +2,7 @@ import { TASK_REPEAT_NONE } from "../constants.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { findVideoMeetingUrl, parseExternalEventTitle } from "./calendar-external-title.js";
 import { resolveCalendarEventRootParentTask } from "./calendar-event-modal-models.js";
+import { createCalendarEventNotesCopyButton } from "./calendar-event-notes-copy.js";
 import { buildRepeatSummary } from "./repeat-summary.js";
 import { state } from "./state/page-state.js";
 import {
@@ -20,6 +21,7 @@ let detailZoomButtons = [];
 let detailZoomHandler = null;
 let detailActionButtons = [];
 let detailActionHandler = null;
+let detailCopyCleanups = [];
 
 function getSectionLabel(sectionId) {
   const match = (state.settingsCache?.sections || []).find((section) => section.id === sectionId);
@@ -255,6 +257,12 @@ function appendTaskDetailRow(container, row, index) {
   if (row.multiline) {
     label.classList.add("calendar-event-modal__detail-label--multiline");
   }
+  if (row.copyText) {
+    label.classList.add("calendar-event-modal__detail-label--actionable");
+    const { button, cleanup } = createCalendarEventNotesCopyButton(row.copyText);
+    label.appendChild(button);
+    detailCopyCleanups.push(cleanup);
+  }
   const value = buildDetailValueNode(row);
   if (row.isLink) {
     applyLinkValueAttributes(value, row, index);
@@ -333,9 +341,8 @@ function buildTaskDetailRows(task, eventMeta) {
   pushDetailRow(rows, "Repeat schedule", getTaskRepeatScheduleLabel(task));
   pushDetailRow(rows, "Track", getTaskTrackLabel(task));
   pushTaskLinkRows(rows, task);
-  pushDetailRow(rows, "Notes", getTaskNotesLabel(task), {
-    multiline: true
-  });
+  const notesLabel = getTaskNotesLabel(task);
+  pushDetailRow(rows, "Notes", notesLabel, { multiline: true, copyText: notesLabel });
   return rows;
 }
 
@@ -424,15 +431,22 @@ function clearDetailActionListeners() {
   detailActionHandler = null;
 }
 
+function clearDetailCopyListeners() {
+  detailCopyCleanups.forEach((cleanup) => cleanup());
+  detailCopyCleanups = [];
+}
+
 export function cleanupCalendarEventModalDetails() {
   clearDetailZoomListeners();
   clearDetailActionListeners();
+  clearDetailCopyListeners();
 }
 
 export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
   if (!container) {return;}
   clearDetailZoomListeners();
   clearDetailActionListeners();
+  clearDetailCopyListeners();
   detailZoomHandler = onZoom;
   detailActionHandler = onZoom;
   clearDetailContainer(container);
@@ -479,6 +493,7 @@ export function renderExternalDetailRows(event, container) {
   if (!container) {return;}
   clearDetailZoomListeners();
   clearDetailActionListeners();
+  clearDetailCopyListeners();
   clearDetailContainer(container);
   container.classList?.remove("calendar-event-modal__details--task");
   container.classList?.add("calendar-event-modal__details--external");

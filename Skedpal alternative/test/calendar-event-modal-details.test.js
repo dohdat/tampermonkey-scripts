@@ -22,7 +22,8 @@ class FakeElement {
         const current = new Set(this.className.split(" ").filter(Boolean));
         names.forEach((name) => current.delete(name));
         this.className = Array.from(current).join(" ");
-      }
+      },
+      contains: (name) => this.className.split(" ").includes(name)
     };
   }
 
@@ -319,24 +320,78 @@ describe("calendar event modal details", () => {
     assert.doesNotThrow(() => timeMapButton.listeners.click({ currentTarget: timeMapButton }));
   });
 
-  it("renders task notes in the modal details as multiline plain text", () => {
+  it("renders task notes with a nearby copy button", async () => {
+    let copiedText = "";
+    let resetTimer = null;
+    const originalNavigator = globalThis.navigator;
+    const originalSetTimeout = globalThis.setTimeout;
+    const originalClearTimeout = globalThis.clearTimeout;
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: {
+        clipboard: {
+          writeText: async (text) => {
+            copiedText = text;
+          }
+        }
+      }
+    });
+    globalThis.setTimeout = (handler, delay) => {
+      resetTimer = { handler, delay };
+      return resetTimer;
+    };
+    globalThis.clearTimeout = (timer) => {
+      if (timer === resetTimer) {
+        resetTimer = null;
+      }
+    };
     const container = new FakeElement("div");
-    renderTaskDetailRows(
-      {
-        id: "task-1",
-        notes: "<p>First line<br>Second line</p><ul><li>Checklist</li></ul>"
-      },
-      { timeMapId: "tm-1" },
-      container,
-      null
-    );
 
-    const notesRow = findRowByLabel(container, "Notes");
-    assert.ok(notesRow);
-    assert.strictEqual(notesRow.children?.[1]?.textContent, "First line\nSecond line\nChecklist");
-    assert.ok(
-      notesRow.children?.[1]?.className.includes("calendar-event-modal__detail-value--multiline")
-    );
+    try {
+      renderTaskDetailRows(
+        {
+          id: "task-1",
+          notes: "<p>First line<br>Second line</p><ul><li>Checklist</li></ul>"
+        },
+        { timeMapId: "tm-1" },
+        container,
+        null
+      );
+
+      const notesRow = findRowByLabel(container, "Notes");
+      const copyButton = findByTestId(notesRow, "calendar-event-modal-copy-notes")?.[0];
+      assert.ok(notesRow);
+      assert.ok(copyButton);
+      assert.strictEqual(notesRow.children?.[1]?.textContent, "First line\nSecond line\nChecklist");
+      assert.ok(
+        notesRow.children?.[1]?.className.includes("calendar-event-modal__detail-value--multiline")
+      );
+
+      await copyButton.listeners.click({ preventDefault() {} });
+
+      assert.strictEqual(copiedText, "First line\nSecond line\nChecklist");
+      assert.strictEqual(copyButton.attributes["aria-label"], "Copied");
+      assert.strictEqual(copyButton.attributes["data-skedpal-tooltip"], "Copied");
+      assert.ok(copyButton.classList.contains("task-notes-copy--copied"));
+      assert.ok(copyButton.innerHTML.includes("calendar-event-modal-copy-notes-success-icon"));
+      assert.strictEqual(resetTimer?.delay, 1200);
+
+      resetTimer.handler();
+
+      assert.strictEqual(copyButton.attributes["aria-label"], "Copy notes");
+      assert.strictEqual(copyButton.attributes["data-skedpal-tooltip"], "Copy notes");
+      assert.strictEqual(copyButton.classList.contains("task-notes-copy--copied"), false);
+      assert.ok(copyButton.innerHTML.includes("calendar-event-modal-copy-notes-icon"));
+      cleanupCalendarEventModalDetails();
+      assert.strictEqual(copyButton.listeners.click, undefined);
+    } finally {
+      globalThis.setTimeout = originalSetTimeout;
+      globalThis.clearTimeout = originalClearTimeout;
+      Object.defineProperty(globalThis, "navigator", {
+        configurable: true,
+        value: originalNavigator
+      });
+    }
   });
 
   it("renders multiple task links in modal details", () => {

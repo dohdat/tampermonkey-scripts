@@ -277,6 +277,7 @@ describe("calendar event modal", () => {
         deadline: new Date(2026, 0, 10).toISOString(),
         startFrom: new Date(2026, 0, 6).toISOString(),
         link: "https://example.com",
+        notes: "First line\nSecond line",
         section: "section-work",
         subsection: "subsection-1",
         timeMapIds: ["tm-1"],

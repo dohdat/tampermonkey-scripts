@@ -46,6 +46,13 @@ function buildCalendarEventCompleteIconMarkup(checked = false) {
   ].join("");
 }
 
+function getCalendarEventActionIconMarkup(action, config) {
+  if (action === "complete") {
+    return buildCalendarEventCompleteIconMarkup(false);
+  }
+  return config.iconSvg;
+}
+
 export function setCalendarEventCompleteButtonState(buttons = [], checked = false, setTooltip) {
   const completeButton = buttons.find((button) => button?.dataset?.calendarEventAction === "complete");
   if (!completeButton) {return;}
@@ -61,9 +68,7 @@ export function applyCalendarEventActionIcons(buttons = [], setTooltip) {
     const action = button?.dataset?.calendarEventAction;
     const config = action ? CALENDAR_EVENT_ACTION_ICON_MAP[action] : null;
     if (!button || !config) {return;}
-    button.innerHTML = action === "complete"
-      ? buildCalendarEventCompleteIconMarkup(false)
-      : config.iconSvg;
+    button.innerHTML = getCalendarEventActionIconMarkup(action, config);
     setTooltip?.(button, config.tooltip);
   });
 }

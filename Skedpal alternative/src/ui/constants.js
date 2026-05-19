@@ -201,6 +201,7 @@ export const dragHandleIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" wi
 export const videoMeetingIconSvg = `<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="1.5" y="1.5" width="21" height="21" rx="5.5" fill="var(--color-blue-400)"></rect><path d="M5.3 8.2c0-1.05.85-1.9 1.9-1.9h7.05c1.2 0 2.2 1 2.2 2.2v1.45l2.75-2.3c.64-.53 1.6-.08 1.6.76v7.18c0 .84-.96 1.29-1.6.76l-2.75-2.3v1.45c0 1.2-1 2.2-2.2 2.2H7.2c-1.05 0-1.9-.85-1.9-1.9V8.2Z" fill="currentColor"></path></svg>`;
 export const grammarSuccessIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 10.3 3.2 3.2L15.5 5.7"></path></svg>`;
 export const GRAMMAR_FIX_SUCCESS_FEEDBACK_MS = 1200;
+export const CALENDAR_EVENT_NOTES_COPY_FEEDBACK_MS = GRAMMAR_FIX_SUCCESS_FEEDBACK_MS, CALENDAR_EVENT_NOTES_COPY_ERROR_MS = 2500;
 export const TASK_IMAGE_ATTACHING_LABEL = "Attaching image...";
 export const TASK_IMAGE_ATTACH_SUCCESS_LABEL = "Attachment added.";
 export const TASK_IMAGE_ATTACH_ERROR_LABEL = "Couldn't attach image.";

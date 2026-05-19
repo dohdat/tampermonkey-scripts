@@ -161,17 +161,11 @@ function setDeferInputVisibility(visible) {
   );
 }
 
-function formatPriorityBadgeText(priority) {
-  const value = Number(priority) || 0;
-  if (!value) {return "";}
-  return getPriorityShortLabel(value);
-}
-
 function setCalendarEventPriorityBadge(task) {
   const badge = domRefs.calendarEventModalPriority;
   if (!badge) {return;}
   const value = Number(task?.priority) || 0;
-  const label = formatPriorityBadgeText(value);
+  const label = value ? getPriorityShortLabel(value) : "";
   badge.textContent = label;
   badge.dataset.priority = value ? String(value) : "";
   badge.hidden = !label;

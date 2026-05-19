@@ -1358,6 +1358,9 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-modal__details--task .calendar-event-modal__detail-value--multiline,.calendar-event-modal__details--external .calendar-event-modal__detail-value--multiline{font-weight:var(--font-weight-normal);color:var(--color-slate-300)}
 .calendar-event-modal__detail-row{display:flex;flex-direction:column;gap:var(--space-0-15);min-width:0}
 .calendar-event-modal__detail-label{display:block;min-width:0;align-self:baseline;font-size:var(--font-size-xxs);line-height:var(--line-height-base);text-transform:uppercase;letter-spacing:var(--letter-spacing-wide);color:var(--color-slate-400)}
+.calendar-event-modal__detail-label--actionable{display:inline-flex;align-items:center;gap:var(--space-0-35)}
+.calendar-event-modal__notes-copy-btn{width:var(--size-22px);height:var(--size-22px);color:var(--color-slate-400)}
+.calendar-event-modal__notes-copy-btn svg{width:var(--size-14px);height:var(--size-14px)}
 .calendar-event-modal__detail-value{display:block;min-width:0;align-self:baseline;line-height:var(--line-height-base);color:var(--color-slate-200)}
 .calendar-event-modal__detail-label--multiline,.calendar-event-modal__detail-value--multiline{align-self:start}
 .calendar-event-modal__detail-value--multiline{white-space:pre-wrap;word-break:break-word}

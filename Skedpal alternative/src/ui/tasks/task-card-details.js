@@ -1,4 +1,4 @@
-import { copyIconSvg, noteIconSvg } from "../constants.js";
+import { copyIconSvg, grammarSuccessIconSvg, noteIconSvg } from "../constants.js";
 import { buildIconButton } from "../icon-button.js";
 import { formatDateTime as formatTaskDateTime } from "../utils.js";
 import {
@@ -96,6 +96,7 @@ function buildTaskNotesActionButton({
   ariaLabel,
   className,
   iconSvg,
+  iconTestId,
   testId,
   tooltip
 }) {
@@ -105,8 +106,13 @@ function buildTaskNotesActionButton({
   button.setAttribute("aria-label", ariaLabel);
   button.setAttribute("data-skedpal-tooltip", tooltip);
   button.setAttribute("data-test-skedpal", testId);
-  button.innerHTML = iconSvg;
+  setTaskNotesActionButtonIcon(button, iconSvg, iconTestId);
   return button;
+}
+
+function setTaskNotesActionButtonIcon(button, iconSvg, iconTestId) {
+  if (!button) {return;}
+  button.innerHTML = iconSvg.replace("<svg ", `<svg data-test-skedpal="${iconTestId}" `);
 }
 
 function buildTaskNotesActions(buttons) {
@@ -125,11 +131,13 @@ function resetTaskNotesButtonLabel(button, label) {
 
 function showTaskNotesCopyFeedback(button) {
   button.classList.add("task-notes-copy--copied");
+  setTaskNotesActionButtonIcon(button, grammarSuccessIconSvg, "task-notes-copy-success-icon");
   resetTaskNotesButtonLabel(button, "Copied");
 }
 
 function clearTaskNotesCopyFeedback(button) {
   button.classList.remove("task-notes-copy--copied");
+  setTaskNotesActionButtonIcon(button, copyIconSvg, "task-notes-copy-icon");
   resetTaskNotesButtonLabel(button, "Copy notes");
 }
 
@@ -146,6 +154,7 @@ function buildTaskNotesButtons() {
     ariaLabel: "Copy notes",
     className: "inline-flex shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-900/70 p-2 text-slate-300 hover:border-lime-400 hover:text-lime-200",
     iconSvg: copyIconSvg,
+    iconTestId: "task-notes-copy-icon",
     testId: "task-notes-copy",
     tooltip: "Copy notes"
   });

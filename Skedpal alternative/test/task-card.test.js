@@ -102,7 +102,12 @@ installDomStubs();
 const { renderTaskCard } = await import("../src/ui/tasks/task-card.js");
 const { drainTaskDetailCleanupMap } = await import("../src/ui/tasks/tasks-render.js");
 const { updateTaskDetailField } = await import("../src/ui/tasks/task-detail-updates.js");
-const { caretRightIconSvg, EXTERNAL_CALENDAR_TIMEMAP_PREFIX } = await import("../src/ui/constants.js");
+const {
+  caretRightIconSvg,
+  copyIconSvg,
+  EXTERNAL_CALENDAR_TIMEMAP_PREFIX,
+  grammarSuccessIconSvg
+} = await import("../src/ui/constants.js");
 const { themeColors } = await import("../src/ui/theme.js");
 const { parseLocalDateInput } = await import("../src/ui/utils.js");
 const { buildSequentialFutureBlockedReasonMap } = await import("../src/ui/report-sequential.js");
@@ -1022,6 +1027,10 @@ describe("task card", () => {
     assert.strictEqual(copyBtn.attributes["data-skedpal-tooltip"], "Copy notes");
     assert.strictEqual(editBtn.attributes["data-skedpal-tooltip"], "Edit notes");
     assert.strictEqual(clearBtn.attributes["data-skedpal-tooltip"], "Delete notes");
+    assert.strictEqual(
+      copyBtn.innerHTML,
+      copyIconSvg.replace("<svg ", '<svg data-test-skedpal="task-notes-copy-icon" ')
+    );
     assert.ok(editBtn.className.includes("title-icon-btn--edit"));
     assert.ok(clearBtn.className.includes("title-icon-btn--delete"));
 
@@ -1092,6 +1101,10 @@ describe("task card", () => {
       assert.strictEqual(copyBtn.attributes["aria-label"], "Copied");
       assert.strictEqual(copyBtn.attributes["data-skedpal-tooltip"], "Copied");
       assert.ok(copyBtn.classList.contains("task-notes-copy--copied"));
+      assert.strictEqual(
+        copyBtn.innerHTML,
+        grammarSuccessIconSvg.replace("<svg ", '<svg data-test-skedpal="task-notes-copy-success-icon" ')
+      );
       assert.strictEqual(resetTimer?.delay, 1200);
 
       const firstTimer = resetTimer;
@@ -1105,12 +1118,20 @@ describe("task card", () => {
       assert.strictEqual(copyBtn.attributes["aria-label"], "Copy notes");
       assert.strictEqual(copyBtn.attributes["data-skedpal-tooltip"], "Copy notes");
       assert.ok(!copyBtn.classList.contains("task-notes-copy--copied"));
+      assert.strictEqual(
+        copyBtn.innerHTML,
+        copyIconSvg.replace("<svg ", '<svg data-test-skedpal="task-notes-copy-icon" ')
+      );
 
       shouldRejectCopy = true;
       await copyBtn.listeners.click({ preventDefault() {} });
       assert.strictEqual(copyBtn.attributes["aria-label"], "Copy notes");
       assert.strictEqual(copyBtn.attributes["data-skedpal-tooltip"], "Copy notes");
       assert.ok(!copyBtn.classList.contains("task-notes-copy--copied"));
+      assert.strictEqual(
+        copyBtn.innerHTML,
+        copyIconSvg.replace("<svg ", '<svg data-test-skedpal="task-notes-copy-icon" ')
+      );
     } finally {
       drainTaskDetailCleanupMap();
       globalThis.setTimeout = originalSetTimeout;

@@ -2,6 +2,7 @@ import {
   FIRST_UNSCHEDULED_TASK_MESSAGE,
   MS_PER_DAY,
   TASK_CARD_DEADLINE_REMINDER_DAYS,
+  TASK_CARD_MISSED_COLOR,
   TASK_CARD_WARNING_COLOR,
   TASK_REPEAT_NONE,
   calendarIconSvg,
@@ -185,6 +186,47 @@ export function buildTaskDueReminderBadge(task, now = new Date()) {
 
   const label = document.createElement("span");
   label.setAttribute("data-test-skedpal", "task-due-reminder-label");
+  label.textContent = labelText;
+
+  badge.appendChild(dot);
+  badge.appendChild(label);
+  return badge;
+}
+
+export function getTaskMissedBadgeLabel(row) {
+  if (!row) {return "";}
+  const expectedCount = Number(row.expectedCount) || 0;
+  const missedLastRun = Number(row.missedLastRun) || 0;
+  const missedCount = Number(row.missedCount) || 0;
+  if (expectedCount > 0 && missedLastRun > 0) {
+    return `Missed ${missedLastRun} of ${expectedCount}`;
+  }
+  if (missedCount > 0) {
+    return `Missed ${missedCount}`;
+  }
+  return "";
+}
+
+export function buildTaskMissedBadge(row) {
+  const labelText = getTaskMissedBadgeLabel(row);
+  if (!labelText) {return null;}
+  const badge = document.createElement("span");
+  badge.className = "task-missed-badge inline-flex items-center gap-1 text-xs font-semibold";
+  badge.setAttribute("data-test-skedpal", "task-missed-badge");
+  badge.setAttribute("data-skedpal-tooltip", labelText);
+  badge.style.color = TASK_CARD_MISSED_COLOR;
+
+  const dot = document.createElement("span");
+  dot.className = "task-missed-badge-dot";
+  dot.setAttribute("data-test-skedpal", "task-missed-badge-dot");
+  dot.setAttribute("aria-hidden", "true");
+  dot.style.width = "4px";
+  dot.style.height = "4px";
+  dot.style.borderRadius = "999px";
+  dot.style.backgroundColor = TASK_CARD_MISSED_COLOR;
+
+  const label = document.createElement("span");
+  label.setAttribute("data-test-skedpal", "task-missed-badge-label");
   label.textContent = labelText;
 
   badge.appendChild(dot);

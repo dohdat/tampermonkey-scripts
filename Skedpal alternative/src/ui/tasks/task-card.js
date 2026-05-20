@@ -30,6 +30,7 @@ import {
   buildRepeatStreakBadge,
   buildSummaryIconFlags,
   buildTaskDueReminderBadge,
+  buildTaskMissedBadge,
   buildTaskSummaryRow
 } from "./task-card-summary.js";
 import { appendTaskDetailsToSurface } from "./task-card-details-panel.js";
@@ -402,6 +403,7 @@ function buildTaskHeader(task, options) {
   const { titleWrap, displayDurationMin, detailsOpen } = buildTitleWrap(task, options);
   const durationPill = buildTaskDurationPill(displayDurationMin, options.isSubtask);
   const dueReminderBadge = buildTaskDueReminderBadge(task);
+  const missedBadge = dueReminderBadge ? null : buildTaskMissedBadge(options.missedTaskRow);
   const streakBadge = buildRepeatStreakBadge(options.streak);
   const titleCluster = document.createElement("div");
   titleCluster.className = "task-title-cluster";
@@ -420,6 +422,9 @@ function buildTaskHeader(task, options) {
   titleCluster.appendChild(durationPill);
   if (dueReminderBadge) {
     titleCluster.appendChild(dueReminderBadge);
+  }
+  if (missedBadge) {
+    titleCluster.appendChild(missedBadge);
   }
   if (streakBadge) {
     titleCluster.appendChild(streakBadge);
@@ -503,6 +508,7 @@ export function renderTaskCard(task, context) {
     titleMarkup,
     detailsOpen,
     displayDurationMin,
+    missedTaskRow: context.missedTaskRowById?.get(task.id),
     streak,
     hideSummaryRow,
     showFutureStartIcon,

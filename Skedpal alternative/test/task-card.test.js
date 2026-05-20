@@ -1792,6 +1792,66 @@ describe("task card", () => {
     assert.strictEqual(card.classList.contains("task-card--reminder-alert"), true);
   });
 
+  it("shows missed task badge in the title cluster", () => {
+    const task = {
+      id: "t-missed",
+      title: "Missed task",
+      durationMin: 20,
+      timeMapIds: ["tm-1"],
+      completed: false
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      missedTaskRowById: new Map([
+        ["t-missed", { id: "t-missed", expectedCount: 3, missedLastRun: 1 }]
+      ]),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    const badge = findByTestAttr(card, "task-missed-badge");
+    const label = findByTestAttr(card, "task-missed-badge-label");
+
+    assert.ok(badge);
+    assert.strictEqual(badge.attributes["data-skedpal-tooltip"], "Missed 1 of 3");
+    assert.strictEqual(label.textContent, "Missed 1 of 3");
+  });
+
+  it("hides missed task badge when the due reminder badge is visible", () => {
+    const task = {
+      id: "t-missed-due",
+      title: "Missed task with new due date",
+      durationMin: 20,
+      timeMapIds: ["tm-1"],
+      completed: false,
+      deadline: new Date(Date.now() + 86400000).toISOString()
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      missedTaskRowById: new Map([
+        ["t-missed-due", { id: "t-missed-due", missedCount: 3 }]
+      ]),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+
+    assert.ok(findByTestAttr(card, "task-due-reminder"));
+    assert.strictEqual(findByTestAttr(card, "task-missed-badge"), null);
+  });
+
   it("renders move submenu checkmarks and disables parent subsection destinations", () => {
     const previousSettings = state.settingsCache;
     state.settingsCache = {

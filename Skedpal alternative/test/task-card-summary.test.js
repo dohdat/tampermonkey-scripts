@@ -1,13 +1,15 @@
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
 
-import { TASK_CARD_WARNING_COLOR } from "../src/ui/constants.js";
+import { TASK_CARD_MISSED_COLOR, TASK_CARD_WARNING_COLOR } from "../src/ui/constants.js";
 import {
   buildTaskDueReminderBadge,
+  buildTaskMissedBadge,
   buildRepeatStreakBadge,
   buildSummaryIconFlags,
   buildTaskSummaryRow,
-  getTaskDueReminderLabel
+  getTaskDueReminderLabel,
+  getTaskMissedBadgeLabel
 } from "../src/ui/tasks/task-card-summary.js";
 import { state } from "../src/ui/state/page-state.js";
 
@@ -106,6 +108,28 @@ describe("task card summary", () => {
     assert.strictEqual(badge.children[0].style.backgroundColor, TASK_CARD_WARNING_COLOR);
     assert.strictEqual(badge.children[1].textContent, "Due tomorrow");
     assert.strictEqual(buildTaskDueReminderBadge({ deadline: "" }), null);
+  });
+
+  it("builds missed badges for task cards", () => {
+    assert.strictEqual(
+      getTaskMissedBadgeLabel({ expectedCount: 4, missedLastRun: 2, missedCount: 10 }),
+      "Missed 2 of 4"
+    );
+    assert.strictEqual(
+      getTaskMissedBadgeLabel({ expectedCount: 0, missedLastRun: 0, missedCount: 1 }),
+      "Missed 1"
+    );
+    assert.strictEqual(getTaskMissedBadgeLabel({ expectedCount: 3, missedLastRun: 0 }), "");
+
+    const badge = buildTaskMissedBadge({ expectedCount: 4, missedLastRun: 2 });
+    assert.ok(badge);
+    assert.strictEqual(badge.dataset.testSkedpal, "task-missed-badge");
+    assert.strictEqual(badge.attributes["data-skedpal-tooltip"], "Missed 2 of 4");
+    assert.strictEqual(badge.style.color, TASK_CARD_MISSED_COLOR);
+    assert.strictEqual(badge.children[0].dataset.testSkedpal, "task-missed-badge-dot");
+    assert.strictEqual(badge.children[0].style.backgroundColor, TASK_CARD_MISSED_COLOR);
+    assert.strictEqual(badge.children[1].textContent, "Missed 2 of 4");
+    assert.strictEqual(buildTaskMissedBadge({ expectedCount: 4, missedLastRun: 0 }), null);
   });
 
   it("uses the same warning color for due and out-of-range task indicators", () => {

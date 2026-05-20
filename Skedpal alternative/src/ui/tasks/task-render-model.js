@@ -1,6 +1,7 @@
 import { normalizeTimeMap, getSubsectionDescendantIds } from "../utils.js";
 import { state } from "../state/page-state.js";
 import { buildSequentialFutureBlockedReasonMap } from "../report-sequential.js";
+import { getMissedTaskRows } from "../report.js";
 import { buildRenderSectionsList, buildSectionNameLookup, buildSubsectionNameLookup, getSectionNameFromLookup, getSubsectionNameFromLookup, buildTaskSectionIndex } from "./task-render-indexes.js";
 import {
   buildParentMap,
@@ -66,6 +67,10 @@ function buildTaskCardContext(
   nameLookups,
   timeMaps
 ) {
+  const now = new Date();
+  const missedTaskRowById = new Map(
+    getMissedTaskRows(baseTasks, state.settingsCache, now).map((row) => [row.id, row])
+  );
   return {
     tasks: baseTasks,
     timeMapById,
@@ -78,9 +83,10 @@ function buildTaskCardContext(
     firstOccurrenceUnscheduledByTaskId: buildFirstOccurrenceUnscheduledMap(
       baseTasks,
       state.settingsCache,
-      new Date(),
+      now,
       timeMaps
     ),
+    missedTaskRowById,
     sequentialFutureBlockedReasonByTaskId: buildSequentialFutureBlockedReasonMap(baseTasks),
     getSectionName: (sectionId) => getSectionNameFromLookup(nameLookups.section, sectionId),
     getSubsectionName: (sectionId, subsectionId) =>

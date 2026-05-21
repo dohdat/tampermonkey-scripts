@@ -83,6 +83,15 @@ function updateExternalEventInState(payload) {
   );
 }
 
+function applyOptimisticExternalEventUpdate(payload) {
+  updateExternalEventInState(payload);
+  void persistExternalEventOverride(payload).catch((error) => {
+    console.warn("Failed to save local calendar event override.", error);
+  });
+  markExternalEventsCacheDirty();
+  calendarRenderHandler?.();
+}
+
 export function buildExternalUpdatePayload(eventMeta, dayKey, minutes, durationMinutes) {
   const startDate = getDateFromDayKey(dayKey);
   if (!startDate) {return null;}
@@ -108,7 +117,6 @@ async function persistDraggedExternalEvent(payload) {
   } catch (error) {
     console.warn("Failed to update Google Calendar event; saving local override.", error);
   }
-  updateExternalEventInState(payload);
   await persistExternalEventOverride(payload);
   markExternalEventsCacheDirty();
   await syncExternalEventsCache(state.calendarExternalEvents);
@@ -404,6 +412,7 @@ async function handleCalendarDragEnd() {
       end: eventMeta.end
     };
     showNotificationBanner("Saving...");
+    applyOptimisticExternalEventUpdate(payload);
     try {
       const result = await persistDraggedExternalEvent(payload);
       state.calendarExternalAllowFetch = true;
@@ -414,6 +423,7 @@ async function handleCalendarDragEnd() {
           : "Saved in Skedpal only.",
         async () => {
           showNotificationBanner("Undoing...");
+          applyOptimisticExternalEventUpdate(previous);
           try {
             await persistDraggedExternalEvent(previous);
             state.calendarExternalAllowFetch = true;
@@ -473,6 +483,7 @@ async function handleCalendarResizeEnd() {
       end: eventMeta.end
     };
     showNotificationBanner("Saving...");
+    applyOptimisticExternalEventUpdate(payload);
     try {
       const result = await persistDraggedExternalEvent(payload);
       state.calendarExternalAllowFetch = true;
@@ -483,6 +494,7 @@ async function handleCalendarResizeEnd() {
           : "Saved in Skedpal only.",
         async () => {
           showNotificationBanner("Undoing...");
+          applyOptimisticExternalEventUpdate(previous);
           try {
             await persistDraggedExternalEvent(previous);
             state.calendarExternalAllowFetch = true;

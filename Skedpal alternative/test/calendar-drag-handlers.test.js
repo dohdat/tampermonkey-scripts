@@ -613,4 +613,119 @@ describe("calendar drag handlers", () => {
 
     cleanupCalendarDragHandlers();
   });
+
+  it("renders external drag updates before Google save settles", async () => {
+    const { domRefs } = await import("../src/ui/constants.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const calendarGrid = new FakeElement("div");
+    calendarGrid.setAttribute("data-test-skedpal", "calendar-grid");
+    const originalNotificationBanner = domRefs.notificationBanner;
+    const originalNotificationMessage = domRefs.notificationMessage;
+    const originalNotificationUndoButton = domRefs.notificationUndoButton;
+    const originalNotificationCloseButton = domRefs.notificationCloseButton;
+    const originalSettingsCache = state.settingsCache;
+
+    const banner = new FakeElement("div");
+    const message = new FakeElement("span");
+    const undoButton = new FakeElement("button");
+    const closeButton = new FakeElement("button");
+    banner.classList.add("hidden");
+    domRefs.notificationBanner = banner;
+    domRefs.notificationMessage = message;
+    domRefs.notificationUndoButton = undoButton;
+    domRefs.notificationCloseButton = closeButton;
+
+    const dayColA = new FakeElement("div");
+    dayColA.dataset.day = "2026-02-01";
+    dayColA.getBoundingClientRect = () => ({ top: 0, height: 240 });
+
+    const dayColB = new FakeElement("div");
+    dayColB.dataset.day = "2026-02-02";
+    dayColB.getBoundingClientRect = () => ({ top: 0, height: 240 });
+
+    const block = new FakeElement("div");
+    block.dataset.eventSource = "external";
+    block.dataset.eventExternalId = "evt-1";
+    block.dataset.eventCalendarId = "cal-1";
+    block.dataset.eventStart = "2026-02-01T10:00:00.000Z";
+    block.dataset.eventEnd = "2026-02-01T11:00:00.000Z";
+    block.closest = (selector) => (selector === ".calendar-day-col" ? dayColA : null);
+    block.setPointerCapture = () => {};
+
+    global.document.elementFromPoint = () => ({
+      closest: (selector) => (selector === ".calendar-day-col" ? dayColB : null)
+    });
+
+    let resolveGoogleSave = null;
+    global.chrome = {
+      runtime: {
+        lastError: null,
+        sendMessage: (_payload, callback) => {
+          resolveGoogleSave = () => callback({ ok: true });
+        }
+      }
+    };
+
+    domRefs.calendarGrid = calendarGrid;
+    state.calendarExternalEvents = [
+      {
+        id: "evt-1",
+        calendarId: "cal-1",
+        start: new Date("2026-02-01T10:00:00.000Z"),
+        end: new Date("2026-02-01T11:00:00.000Z")
+      }
+    ];
+    state.calendarExternalRangeKey = "";
+    state.calendarExternalRange = null;
+    state.settingsCache = {
+      ...state.settingsCache,
+      googleCalendarEventOverrides: {}
+    };
+
+    const {
+      ensureCalendarDragHandlers,
+      cleanupCalendarDragHandlers
+    } = await import("../src/ui/calendar-drag.js?ui=calendar-drag-optimistic-external");
+
+    let renderCount = 0;
+    ensureCalendarDragHandlers({
+      onRender: () => {
+        renderCount += 1;
+      }
+    });
+
+    const pointerDown = [...calendarGrid._handlers.get("pointerdown")][0];
+    const pointerMove = [...global.window._handlers.get("pointermove")][0];
+    const pointerUp = [...global.window._handlers.get("pointerup")][0];
+
+    pointerDown({
+      target: { closest: (selector) => (selector === ".calendar-event" ? block : null) },
+      button: 0,
+      pointerId: 3,
+      clientX: 10,
+      clientY: 100
+    });
+    global.window._runTimers();
+    pointerMove({ clientX: 10, clientY: 150 });
+    const pointerUpPromise = pointerUp();
+
+    assert.strictEqual(renderCount, 1);
+    assert.strictEqual(
+      state.calendarExternalEvents[0].start.toISOString(),
+      "2026-02-02T15:00:00.000Z"
+    );
+    assert.strictEqual(
+      state.settingsCache.googleCalendarEventOverrides["cal-1::evt-1"].start,
+      "2026-02-02T15:00:00.000Z"
+    );
+
+    resolveGoogleSave();
+    await pointerUpPromise;
+    cleanupCalendarDragHandlers();
+    domRefs.notificationBanner = originalNotificationBanner;
+    domRefs.notificationMessage = originalNotificationMessage;
+    domRefs.notificationUndoButton = originalNotificationUndoButton;
+    domRefs.notificationCloseButton = originalNotificationCloseButton;
+    state.settingsCache = originalSettingsCache;
+  });
 });

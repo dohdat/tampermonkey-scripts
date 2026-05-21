@@ -428,9 +428,8 @@ function appendReminderSummary(existing, summary) {
     (Number(summary.dueSoonNotificationCount) || 0);
 }
 
-function appendStaleOneOffSummary(existing, task, nowTime, thresholdDays, settings) {
-  if (!existing || !isStaleOneOffTask(task, nowTime, thresholdDays, settings)) {return false;}
-  const ageDays = getStaleOneOffAgeDays(task, nowTime);
+function appendStaleOneOffSummary(existing, task, nowTime, thresholdDays, ageTask = task) {
+  const ageDays = getStaleOneOffAgeDays(ageTask, nowTime);
   appendNotificationType(existing, NOTIFICATION_TYPE_STALE_ONE_OFF);
   appendNotificationSummary(existing, getStaleOneOffSummaryText(task, thresholdDays));
   existing.staleOneOffTask = true;
@@ -438,24 +437,24 @@ function appendStaleOneOffSummary(existing, task, nowTime, thresholdDays, settin
   existing.staleOneOffTaskSnoozeDays = thresholdDays;
   setEarlierNotificationCreatedAt(
     existing,
-    Number.isFinite(getStaleOneOffReferenceTime(task))
-      ? new Date(getStaleOneOffReferenceTime(task)).toISOString()
+    Number.isFinite(getStaleOneOffReferenceTime(ageTask))
+      ? new Date(getStaleOneOffReferenceTime(ageTask)).toISOString()
       : ""
   );
-  return true;
 }
 
-function buildStaleOneOffNotificationRow(task, nowTime, thresholdDays) {
-  const ageDays = getStaleOneOffAgeDays(task, nowTime);
+function buildStaleOneOffNotificationRow(task, nowTime, thresholdDays, ageTask = task) {
+  const ageDays = getStaleOneOffAgeDays(ageTask, nowTime);
+  const referenceTime = getStaleOneOffReferenceTime(ageTask);
   return {
-    ...buildReminderNotificationRow(task, { earliestTime: getStaleOneOffReferenceTime(task) }),
+    ...buildReminderNotificationRow(task, { earliestTime: referenceTime }),
     notificationTypes: [NOTIFICATION_TYPE_STALE_ONE_OFF],
     notificationSummaryTexts: [getStaleOneOffSummaryText(task, thresholdDays)],
     staleOneOffTask: true,
     staleOneOffTaskAgeDays: ageDays,
     staleOneOffTaskSnoozeDays: thresholdDays,
-    notificationCreatedAt: Number.isFinite(getStaleOneOffReferenceTime(task))
-      ? new Date(getStaleOneOffReferenceTime(task)).toISOString()
+    notificationCreatedAt: Number.isFinite(referenceTime)
+      ? new Date(referenceTime).toISOString()
       : ""
   };
 }
@@ -504,18 +503,41 @@ function shouldSuppressMissedSummaryForTask(task, now) {
   return streak.isAtRisk;
 }
 
+function getTaskByIdMap(tasks = []) {
+  return new Map((tasks || []).filter((task) => task?.id).map((task) => [task.id, task]));
+}
+
+function getStaleOneOffNotificationTask(task, tasksById) {
+  const parentId = toText(task?.subtaskParentId);
+  if (!parentId) {return task;}
+  const parent = tasksById.get(parentId);
+  if (!parent || parent.completed) {return task;}
+  return parent;
+}
+
 function appendStaleOneOffRows(tasks, rows, rowsById, nowTime, thresholdDays, settings) {
+  const tasksById = getTaskByIdMap(tasks);
   (tasks || []).forEach((task) => {
     if (!isStaleOneOffTask(task, nowTime, thresholdDays, settings)) {return;}
-    const existing = rowsById.get(task?.id || "");
-    if (existing) {
-      appendStaleOneOffSummary(existing, task, nowTime, thresholdDays, settings);
+    const notificationTask = getStaleOneOffNotificationTask(task, tasksById);
+    if (notificationTask !== task &&
+      isStaleOneOffSnoozed(notificationTask, nowTime, thresholdDays, settings)) {
       return;
     }
-    const staleRow = buildStaleOneOffNotificationRow(task, nowTime, thresholdDays);
+    const existing = rowsById.get(notificationTask?.id || "");
+    if (existing) {
+      appendStaleOneOffSummary(existing, notificationTask, nowTime, thresholdDays, task);
+      return;
+    }
+    const staleRow = buildStaleOneOffNotificationRow(
+      notificationTask,
+      nowTime,
+      thresholdDays,
+      task
+    );
     rows.push(staleRow);
-    if (task?.id) {
-      rowsById.set(task.id, staleRow);
+    if (notificationTask?.id) {
+      rowsById.set(notificationTask.id, staleRow);
     }
   });
 }

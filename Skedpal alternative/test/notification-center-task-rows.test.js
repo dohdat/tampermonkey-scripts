@@ -402,6 +402,163 @@ describe("notification center task rows", () => {
     assert.strictEqual(icon.attributes["aria-label"], "Old one-off task");
   });
 
+  it("shows old one-off subtask backlog alerts on the parent task", () => {
+    const now = new Date(2026, 3, 20, 12, 0, 0);
+    const rows = getNotificationTaskRows([
+      {
+        id: "parent-task",
+        title: "Launch prep",
+        scheduleStatus: "unscheduled",
+        priority: 2,
+        durationMin: 20,
+        timeMapIds: [],
+        startFrom: new Date(2026, 3, 19, 9, 0, 0).toISOString(),
+        repeat: { type: "none" }
+      },
+      {
+        id: "child-task",
+        title: "Old launch subtask",
+        scheduleStatus: "unscheduled",
+        priority: 2,
+        durationMin: 20,
+        timeMapIds: [],
+        startFrom: new Date(2026, 3, 1, 9, 0, 0).toISOString(),
+        repeat: { type: "none" },
+        subtaskParentId: "parent-task"
+      }
+    ], { now });
+
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].id, "parent-task");
+    assert.strictEqual(rows[0].staleOneOffTask, true);
+    assert.strictEqual(rows[0].staleOneOffTaskAgeDays, 19);
+    assert.deepStrictEqual(rows[0].notificationTypes, [NOTIFICATION_TYPE_STALE_ONE_OFF]);
+    assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
+      "Launch prep has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
+    ]);
+  });
+
+  it("merges old one-off subtask alerts into existing parent notifications", () => {
+    const now = new Date(2026, 3, 20, 12, 0, 0);
+    const parent = {
+      id: "parent-task",
+      title: "Launch prep",
+      scheduleStatus: "unscheduled",
+      priority: 2,
+      durationMin: 20,
+      timeMapIds: [],
+      startFrom: new Date(2026, 3, 19, 9, 0, 0).toISOString(),
+      reminders: [{ remindAt: new Date(2026, 3, 20, 10, 0, 0).toISOString() }],
+      repeat: { type: "none" }
+    };
+    const child = {
+      id: "child-task",
+      title: "Old launch subtask",
+      scheduleStatus: "unscheduled",
+      priority: 2,
+      durationMin: 20,
+      timeMapIds: [],
+      startFrom: new Date(2026, 3, 1, 9, 0, 0).toISOString(),
+      repeat: { type: "none" },
+      subtaskParentId: "parent-task"
+    };
+
+    const rows = getNotificationTaskRows([parent, child], { now });
+
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].id, "parent-task");
+    assert.deepStrictEqual(rows[0].notificationTypes, [
+      NOTIFICATION_TYPE_REMINDER,
+      NOTIFICATION_TYPE_STALE_ONE_OFF
+    ]);
+    assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
+      "1 overdue reminder",
+      "Launch prep has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
+    ]);
+
+    const snoozedRows = getNotificationTaskRows([parent, child], {
+      now,
+      settings: {
+        [STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY]: {
+          "parent-task": {
+            dismissedAt: now.toISOString(),
+            snoozeDays: 14
+          }
+        }
+      }
+    });
+    assert.strictEqual(snoozedRows.length, 1);
+    assert.deepStrictEqual(snoozedRows[0].notificationTypes, [NOTIFICATION_TYPE_REMINDER]);
+    assert.deepStrictEqual(snoozedRows[0].notificationSummaryTexts, ["1 overdue reminder"]);
+  });
+
+  it("keeps orphan or completed-parent old one-off subtasks on the child row", () => {
+    const now = new Date(2026, 3, 20, 12, 0, 0);
+    const oldStart = new Date(2026, 3, 1, 9, 0, 0).toISOString();
+    const rows = getNotificationTaskRows([
+      {
+        id: "completed-parent",
+        title: "Finished parent",
+        completed: true,
+        repeat: { type: "none" }
+      },
+      {
+        id: "completed-parent-child",
+        title: "Completed parent child",
+        scheduleStatus: "unscheduled",
+        priority: 2,
+        durationMin: 20,
+        timeMapIds: [],
+        startFrom: oldStart,
+        repeat: { type: "none" },
+        subtaskParentId: "completed-parent"
+      },
+      {
+        id: "orphan-child",
+        title: "Orphan child",
+        scheduleStatus: "unscheduled",
+        priority: 2,
+        durationMin: 20,
+        timeMapIds: [],
+        startFrom: oldStart,
+        repeat: { type: "none" },
+        subtaskParentId: "missing-parent"
+      }
+    ], { now });
+
+    assert.deepStrictEqual(rows.map((row) => row.id), [
+      "completed-parent-child",
+      "orphan-child"
+    ]);
+  });
+
+  it("merges old one-off root alerts into existing task notifications", () => {
+    const now = new Date(2026, 3, 20, 12, 0, 0);
+    const rows = getNotificationTaskRows([
+      {
+        id: "old-root",
+        title: "Renew license",
+        scheduleStatus: "unscheduled",
+        priority: 2,
+        durationMin: 20,
+        timeMapIds: [],
+        startFrom: new Date(2026, 3, 1, 9, 0, 0).toISOString(),
+        reminders: [{ remindAt: new Date(2026, 3, 20, 10, 0, 0).toISOString() }],
+        repeat: { type: "none" }
+      }
+    ], { now });
+
+    assert.strictEqual(rows.length, 1);
+    assert.deepStrictEqual(rows[0].notificationTypes, [
+      NOTIFICATION_TYPE_REMINDER,
+      NOTIFICATION_TYPE_STALE_ONE_OFF
+    ]);
+    assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
+      "1 overdue reminder",
+      "Renew license has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
+    ]);
+  });
+
   it("skips scheduling issue alerts for Do Not Schedule subsection tasks", () => {
     const now = new Date(2026, 3, 20, 12, 0, 0);
     const settings = {

@@ -3,6 +3,7 @@ import {
   isNotificationCenterOpen,
   markAllNotificationCenterRead,
   openNotificationCenter,
+  selectAllNotificationCenterRead,
   setNotificationCenterTab,
   syncNotificationToggleState,
   toggleNotificationCenterSelection
@@ -138,6 +139,11 @@ export function handleNotificationToggleClick() {
 export async function handleNotificationMarkAllReadClick(event) {
   event?.preventDefault?.();
   await markAllNotificationCenterRead();
+}
+
+export function handleNotificationSelectAllClick(event) {
+  event?.preventDefault?.();
+  selectAllNotificationCenterRead();
 }
 
 export async function handleNotificationCenterClick(event) {

@@ -4,8 +4,15 @@ import {
   handleNotificationCenterDocumentClick,
   handleNotificationCenterDoubleClick,
   handleNotificationMarkAllReadClick,
+  handleNotificationSelectAllClick,
   handleNotificationToggleClick
 } from "./notification-center-listeners.js";
+
+function getSelectAllButton() {
+  return typeof document?.getElementById === "function"
+    ? document.getElementById("notification-center-select-all")
+    : null;
+}
 
 function getMarkReadButton() {
   return typeof document?.getElementById === "function"
@@ -26,30 +33,43 @@ function getNotificationToggleButtons() {
   ];
 }
 
+function addManagedListener(cleanupFns, node, type, handler) {
+  if (typeof node?.addEventListener !== "function") {return;}
+  node.addEventListener(type, handler);
+  cleanupFns.push(() => node.removeEventListener?.(type, handler));
+}
+
 export function registerNotificationCenterHandlers() {
   const cleanupFns = [];
+  const selectAllButton = getSelectAllButton();
   const markReadButton = getMarkReadButton();
   getNotificationToggleButtons().forEach((notificationToggleButton) => {
-    notificationToggleButton.addEventListener("click", handleNotificationToggleClick);
-    cleanupFns.push(() =>
-      notificationToggleButton.removeEventListener("click", handleNotificationToggleClick)
+    addManagedListener(
+      cleanupFns,
+      notificationToggleButton,
+      "click",
+      handleNotificationToggleClick
     );
   });
   if (domRefs.notificationCenterPanel) {
-    domRefs.notificationCenterPanel.addEventListener("click", handleNotificationCenterClick);
-    domRefs.notificationCenterPanel.addEventListener("dblclick", handleNotificationCenterDoubleClick);
-    cleanupFns.push(() =>
-      domRefs.notificationCenterPanel.removeEventListener("click", handleNotificationCenterClick)
+    addManagedListener(
+      cleanupFns,
+      domRefs.notificationCenterPanel,
+      "click",
+      handleNotificationCenterClick
     );
-    cleanupFns.push(() =>
-      domRefs.notificationCenterPanel.removeEventListener("dblclick", handleNotificationCenterDoubleClick)
+    addManagedListener(
+      cleanupFns,
+      domRefs.notificationCenterPanel,
+      "dblclick",
+      handleNotificationCenterDoubleClick
     );
   }
   if (markReadButton) {
-    markReadButton.addEventListener("click", handleNotificationMarkAllReadClick);
-    cleanupFns.push(() =>
-      markReadButton.removeEventListener("click", handleNotificationMarkAllReadClick)
-    );
+    addManagedListener(cleanupFns, markReadButton, "click", handleNotificationMarkAllReadClick);
+  }
+  if (selectAllButton) {
+    addManagedListener(cleanupFns, selectAllButton, "click", handleNotificationSelectAllClick);
   }
   document.addEventListener("mousedown", handleNotificationCenterDocumentClick);
   cleanupFns.push(() =>

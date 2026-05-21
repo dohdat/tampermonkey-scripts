@@ -804,6 +804,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="notifications-view"'));
     assert.ok(markup.includes('data-test-skedpal="notifications-view-header"'));
     assert.ok(markup.includes('data-test-skedpal="notifications-view-title"'));
+    assert.ok(markup.includes('data-test-skedpal="notification-center-select-all"'));
     assert.ok(markup.includes('data-test-skedpal="notification-center-mark-read"'));
     assert.ok(markup.includes('data-test-skedpal="notification-center-panel"'));
     assert.ok(markup.includes('data-test-skedpal="notification-center-tab-notifications"'));

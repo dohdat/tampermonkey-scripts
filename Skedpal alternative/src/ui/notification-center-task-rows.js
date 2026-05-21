@@ -7,6 +7,7 @@ import {
   NOTIFICATION_TYPE_STALE_ONE_OFF,
   NOTIFICATION_TYPE_STREAK,
   MS_PER_DAY,
+  STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY,
   STALE_ONE_OFF_TASK_DAYS_DEFAULT,
   STALE_ONE_OFF_TASK_DAYS_MAX,
   STALE_ONE_OFF_TASK_DAYS_MIN,
@@ -135,6 +136,31 @@ function getStaleOneOffAgeDays(task, nowTime) {
   return Math.floor((nowTime - referenceTime) / MS_PER_DAY);
 }
 
+function getStaleOneOffSnoozeEntry(task, settings = state.settingsCache) {
+  const taskId = task?.id ? String(task.id) : "";
+  const snoozes = settings?.[STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY];
+  if (!taskId || !snoozes || typeof snoozes !== "object") {return null;}
+  const entry = snoozes[taskId];
+  if (!entry) {return null;}
+  return typeof entry === "string" ? { dismissedAt: entry } : entry;
+}
+
+function getStaleOneOffSnoozeUntilTime(task, thresholdDays, settings = state.settingsCache) {
+  const entry = getStaleOneOffSnoozeEntry(task, settings);
+  const dismissedTime = Date.parse(entry?.dismissedAt || "");
+  if (!Number.isFinite(dismissedTime)) {return Number.NaN;}
+  const snoozeDays = Number(entry?.snoozeDays);
+  const effectiveDays = Number.isFinite(snoozeDays) && snoozeDays > 0
+    ? Math.round(snoozeDays)
+    : thresholdDays;
+  return dismissedTime + effectiveDays * MS_PER_DAY;
+}
+
+function isStaleOneOffSnoozed(task, nowTime, thresholdDays, settings = state.settingsCache) {
+  const snoozeUntil = getStaleOneOffSnoozeUntilTime(task, thresholdDays, settings);
+  return Number.isFinite(snoozeUntil) && nowTime < snoozeUntil;
+}
+
 function getStaleOneOffThresholdDays(settings = state.settingsCache) {
   const days = Number(settings?.staleOneOffTaskDays);
   if (!Number.isFinite(days)) {return STALE_ONE_OFF_TASK_DAYS_DEFAULT;}
@@ -144,10 +170,16 @@ function getStaleOneOffThresholdDays(settings = state.settingsCache) {
   );
 }
 
-function isStaleOneOffTask(task, nowTime, thresholdDays = STALE_ONE_OFF_TASK_DAYS_DEFAULT) {
+function isStaleOneOffTask(
+  task,
+  nowTime,
+  thresholdDays = STALE_ONE_OFF_TASK_DAYS_DEFAULT,
+  settings = state.settingsCache
+) {
   if (!task || task.completed) {return false;}
   if (!isNonRepeatingTask(task)) {return false;}
   if (task.scheduleStatus === TASK_STATUS_SCHEDULED) {return false;}
+  if (isStaleOneOffSnoozed(task, nowTime, thresholdDays, settings)) {return false;}
   return getStaleOneOffAgeDays(task, nowTime) >= thresholdDays;
 }
 
@@ -396,8 +428,8 @@ function appendReminderSummary(existing, summary) {
     (Number(summary.dueSoonNotificationCount) || 0);
 }
 
-function appendStaleOneOffSummary(existing, task, nowTime, thresholdDays) {
-  if (!existing || !isStaleOneOffTask(task, nowTime, thresholdDays)) {return false;}
+function appendStaleOneOffSummary(existing, task, nowTime, thresholdDays, settings) {
+  if (!existing || !isStaleOneOffTask(task, nowTime, thresholdDays, settings)) {return false;}
   const ageDays = getStaleOneOffAgeDays(task, nowTime);
   appendNotificationType(existing, NOTIFICATION_TYPE_STALE_ONE_OFF);
   appendNotificationSummary(existing, getStaleOneOffSummaryText(task, thresholdDays));
@@ -472,12 +504,12 @@ function shouldSuppressMissedSummaryForTask(task, now) {
   return streak.isAtRisk;
 }
 
-function appendStaleOneOffRows(tasks, rows, rowsById, nowTime, thresholdDays) {
+function appendStaleOneOffRows(tasks, rows, rowsById, nowTime, thresholdDays, settings) {
   (tasks || []).forEach((task) => {
-    if (!isStaleOneOffTask(task, nowTime, thresholdDays)) {return;}
+    if (!isStaleOneOffTask(task, nowTime, thresholdDays, settings)) {return;}
     const existing = rowsById.get(task?.id || "");
     if (existing) {
-      appendStaleOneOffSummary(existing, task, nowTime, thresholdDays);
+      appendStaleOneOffSummary(existing, task, nowTime, thresholdDays, settings);
       return;
     }
     const staleRow = buildStaleOneOffNotificationRow(task, nowTime, thresholdDays);
@@ -563,7 +595,8 @@ export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) 
     rows,
     rowsById,
     nowTime,
-    staleOneOffThresholdDays
+    staleOneOffThresholdDays,
+    settings
   );
   return rows;
 }

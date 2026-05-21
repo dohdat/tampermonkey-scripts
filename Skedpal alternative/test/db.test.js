@@ -26,7 +26,7 @@ import {
   deleteTaskTemplate,
   trimTaskCollection
 } from "../src/data/db.js";
-import { DB_VERSION } from "../src/constants.js";
+import { DB_VERSION, STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY } from "../src/constants.js";
 
 const DB_NAME = "personal-skedpal";
 const STORES = [
@@ -195,6 +195,10 @@ describe("db", () => {
     const settings = await getSettings();
     assert.strictEqual(settings.schedulingHorizonDays, DEFAULT_SETTINGS.schedulingHorizonDays);
     assert.strictEqual(settings.staleOneOffTaskDays, DEFAULT_SETTINGS.staleOneOffTaskDays);
+    assert.deepStrictEqual(
+      settings[STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY],
+      DEFAULT_SETTINGS[STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY]
+    );
     assert.strictEqual(settings.defaultTimeMapId, DEFAULT_SETTINGS.defaultTimeMapId);
     assert.deepStrictEqual(settings.googleCalendarIds, DEFAULT_SETTINGS.googleCalendarIds);
     assert.deepStrictEqual(settings.googleCalendarTaskSettings, DEFAULT_SETTINGS.googleCalendarTaskSettings);
@@ -227,6 +231,10 @@ describe("db", () => {
     const settings = await getSettings();
     assert.strictEqual(settings.schedulingHorizonDays, 7);
     assert.strictEqual(settings.staleOneOffTaskDays, DEFAULT_SETTINGS.staleOneOffTaskDays);
+    assert.deepStrictEqual(
+      settings[STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY],
+      DEFAULT_SETTINGS[STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY]
+    );
     assert.strictEqual(settings.defaultTimeMapId, "tm-1");
     assert.deepStrictEqual(settings.googleCalendarIds, DEFAULT_SETTINGS.googleCalendarIds);
     assert.deepStrictEqual(settings.googleCalendarTaskSettings, DEFAULT_SETTINGS.googleCalendarTaskSettings);

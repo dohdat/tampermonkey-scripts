@@ -2,10 +2,10 @@ import {
   SIX_THOUSAND_FIVE_HUNDRED,
   NOTIFICATION_TYPE_ACTIVE,
   NOTIFICATION_TYPE_NEEDS_SCHEDULING,
-  TASK_DEADLINE_NOTIFICATION_SOURCE,
-  domRefs
+  TASK_DEADLINE_NOTIFICATION_SOURCE
 } from "./constants.js";
 import { buildRescheduleFallbackNotificationItem } from "./reschedule-fallback-notification.js";
+import { persistSelectedStaleOneOffSnoozes } from "./notification-stale-snooze.js";
 import { state } from "./state/page-state.js";
 import {
   buildNotificationCenterTaskRow,
@@ -21,6 +21,7 @@ import {
   isNotificationRead,
   markNotificationReadIds,
   pruneNotificationSelectedReadIds,
+  selectNotificationReadIds,
   toggleNotificationSelected
 } from "./notification-read-state.js";
 import {
@@ -29,6 +30,15 @@ import {
   buildNotificationCenterEmptyState,
   buildNotificationCenterItem
 } from "./notification-center-dom.js";
+import {
+  clearNodeChildren,
+  getNotificationCenterNodes,
+  getNotificationNodes,
+  getNotificationToggleNodes,
+  setNodeAttribute,
+  setNodeDisabled,
+  toggleNodeClass
+} from "./notification-center-nodes.js";
 
 const NOTIFICATION_CENTER_TAB_NOTIFICATIONS = "notifications";
 const NOTIFICATION_CENTER_TAB_ACTIVITIES = "activities";
@@ -43,57 +53,6 @@ function setNotificationBannerPosition(banner, position = "bottom") {
   }
 }
 
-function getNotificationNodes() {
-  const getById = typeof document?.getElementById === "function"
-    ? (id) => document.getElementById(id)
-    : () => null;
-  return {
-    banner: getById("notification-banner") || domRefs.notificationBanner,
-    message: getById("notification-message") || domRefs.notificationMessage,
-    undoButton: getById("notification-undo") || domRefs.notificationUndoButton,
-    closeButton: getById("notification-close") || domRefs.notificationCloseButton
-  };
-}
-
-function getNotificationToggleNodes() {
-  const getById = typeof document?.getElementById === "function"
-    ? (id) => document.getElementById(id)
-    : () => null;
-  const queryAll = typeof document?.querySelectorAll === "function"
-    ? (selector) => [...document.querySelectorAll(selector)]
-    : () => [];
-  const uniqueNodes = (nodes) => [...new Set(nodes.filter(Boolean))];
-  return {
-    buttons: uniqueNodes([
-      ...queryAll("[data-notification-toggle]"),
-      ...(domRefs.notificationToggleButtons || []),
-      getById("notification-toggle"),
-      domRefs.notificationToggleButton
-    ]),
-    badges: uniqueNodes([
-      ...queryAll("[data-notification-toggle-badge]"),
-      ...(domRefs.notificationToggleBadges || []),
-      getById("notification-toggle-badge"),
-      domRefs.notificationToggleBadge
-    ])
-  };
-}
-
-function getNotificationCenterNodes() {
-  const getById = typeof document?.getElementById === "function"
-    ? (id) => document.getElementById(id)
-    : () => null;
-  return {
-    panel: getById("notification-center-panel") || domRefs.notificationCenterPanel,
-    content: getById("notification-center-content") || domRefs.notificationCenterContent,
-    notificationsTab: getById("notification-center-tab-notifications") ||
-      domRefs.notificationCenterNotificationsTab,
-    activitiesTab: getById("notification-center-tab-activities") ||
-      domRefs.notificationCenterActivitiesTab,
-    markReadButton: getById("notification-center-mark-read")
-  };
-}
-
 function buildNotificationToggleLabel(issueCount) {
   if (issueCount <= 0) {return "Notifications";}
   const labelCount = issueCount > NOTIFICATION_BADGE_CAP
@@ -103,53 +62,30 @@ function buildNotificationToggleLabel(issueCount) {
   return `Notifications (${labelCount} ${noun})`;
 }
 
-function setNodeAttribute(node, name, value) {
-  if (!node) {return;}
-  if (typeof node.setAttribute === "function") {
-    node.setAttribute(name, value);
-    return;
-  }
-  if (node.attributes) {
-    node.attributes[name] = value;
-  }
-}
-
-function toggleNodeClass(node, className, force) {
-  if (!node?.classList) {return;}
-  if (typeof node.classList.toggle === "function") {
-    node.classList.toggle(className, force);
-    return;
-  }
-  if (force) {
-    node.classList.add?.(className);
-  } else {
-    node.classList.remove?.(className);
-  }
-}
-
-function clearNodeChildren(node) {
-  if (!node) {return;}
-  if (typeof node.replaceChildren === "function") {
-    node.replaceChildren();
-    return;
-  }
-  node.children = [];
-  node.textContent = "";
-}
-
-function setNodeDisabled(node, disabled) {
-  if (!node) {return;}
-  node.disabled = Boolean(disabled);
-  setNodeAttribute(node, "aria-disabled", disabled ? "true" : "false");
+function getVisibleNotificationSelectReadIds(content) {
+  if (typeof content?.querySelectorAll !== "function") {return [];}
+  return [...content.querySelectorAll("[data-notification-select]")]
+    .map((button) => button?.dataset?.notificationSelect || "")
+    .filter(Boolean);
 }
 
 function syncNotificationCenterReadControls() {
-  const { markReadButton } = getNotificationCenterNodes();
+  const { content, selectAllButton, markReadButton } = getNotificationCenterNodes();
+  const visibleReadIds = getVisibleNotificationSelectReadIds(content);
+  const selectedIds = getNotificationSelectedReadIds();
+  const activitiesActive = state.notificationCenterTab === NOTIFICATION_CENTER_TAB_ACTIVITIES;
+  if (selectAllButton) {
+    setNodeDisabled(
+      selectAllButton,
+      activitiesActive ||
+        visibleReadIds.length === 0 ||
+        visibleReadIds.every((readId) => selectedIds.has(readId))
+    );
+  }
   if (!markReadButton) {return;}
   setNodeDisabled(
     markReadButton,
-    state.notificationCenterTab === NOTIFICATION_CENTER_TAB_ACTIVITIES ||
-      getNotificationSelectedReadIds().size === 0
+    activitiesActive || selectedIds.size === 0
   );
 }
 
@@ -336,7 +272,6 @@ function renderNotificationCenterContent() {
   clearNodeChildren(content);
   if (state.notificationCenterTab === NOTIFICATION_CENTER_TAB_ACTIVITIES) {
     const activities = state.notificationActivityItems || [];
-    syncNotificationCenterReadControls();
     if (!activities.length) {
       content.appendChild(
         buildNotificationCenterEmptyState(
@@ -344,11 +279,13 @@ function renderNotificationCenterContent() {
           "Recent alerts and undo messages will appear here"
         )
       );
+      syncNotificationCenterReadControls();
       return;
     }
     activities.forEach((item, index) => {
       content.appendChild(buildNotificationCenterActivityItem(item, index, formatActivityTime));
     });
+    syncNotificationCenterReadControls();
     return;
   }
   const allTaskRows = getNotificationTaskRows();
@@ -362,7 +299,6 @@ function renderNotificationCenterContent() {
   pruneNotificationSelectedReadIds(
     getNotificationReadIdsForRows(taskRows, items, state.notificationCenterTab)
   );
-  syncNotificationCenterReadControls();
   if (!taskRows.length && !items.length) {
     content.appendChild(
       buildNotificationCenterEmptyState(
@@ -370,6 +306,7 @@ function renderNotificationCenterContent() {
         "Shared list messages will appear here"
       )
     );
+    syncNotificationCenterReadControls();
     return;
   }
   items.forEach((item, index) => {
@@ -383,6 +320,7 @@ function renderNotificationCenterContent() {
       content.appendChild(rowNode);
     });
   }
+  syncNotificationCenterReadControls();
 }
 
 function syncNotificationCenterTabs() {
@@ -442,7 +380,9 @@ export async function markAllNotificationCenterRead(options = {}) {
     syncNotificationCenterReadControls();
     return;
   }
-  await dismissSelectedDueSoonNotifications(getNotificationTaskRows(), selectedIds, options);
+  const taskRows = getNotificationTaskRows();
+  await dismissSelectedDueSoonNotifications(taskRows, selectedIds, options);
+  await persistSelectedStaleOneOffSnoozes(taskRows, selectedIds, options);
   markNotificationReadIds(selectedIds);
   clearNotificationSelectedReadIds();
   renderNotificationCenterContent();
@@ -451,6 +391,21 @@ export async function markAllNotificationCenterRead(options = {}) {
 
 export function toggleNotificationCenterSelection(readId) {
   toggleNotificationSelected(readId);
+  renderNotificationCenterContent();
+}
+
+export function selectAllNotificationCenterRead() {
+  if (state.notificationCenterTab === NOTIFICATION_CENTER_TAB_ACTIVITIES) {
+    syncNotificationCenterReadControls();
+    return;
+  }
+  const { content } = getNotificationCenterNodes();
+  const readIds = getVisibleNotificationSelectReadIds(content);
+  if (!readIds.length) {
+    syncNotificationCenterReadControls();
+    return;
+  }
+  selectNotificationReadIds(readIds);
   renderNotificationCenterContent();
 }
 

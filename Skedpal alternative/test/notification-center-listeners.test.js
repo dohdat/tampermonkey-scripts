@@ -192,6 +192,7 @@ const {
   handleNotificationCenterDoubleClick,
   handleNotificationCenterEscape,
   handleNotificationMarkAllReadClick,
+  handleNotificationSelectAllClick,
   handleNotificationToggleClick,
   shouldCloseNotificationCenterForButton
 } = await import("../src/ui/notification-center-listeners.js");
@@ -212,6 +213,7 @@ describe("notification center listeners", () => {
     elements.set("notification-center-content", new FakeElement());
     elements.set("notification-center-tab-notifications", new FakeElement("button"));
     elements.set("notification-center-tab-activities", new FakeElement("button"));
+    elements.set("notification-center-select-all", new FakeElement("button"));
     elements.set("notification-center-mark-read", new FakeElement("button"));
     elements.set("report-delay-date", new FakeElement("input"));
     domRefs.reportDelayInput = elements.get("report-delay-date");
@@ -255,6 +257,8 @@ describe("notification center listeners", () => {
 
   it("registers sidebar and header notification toggles", () => {
     const sidebarToggle = elements.get("notification-toggle");
+    const selectAllButton = elements.get("notification-center-select-all");
+    const markReadButton = elements.get("notification-center-mark-read");
     const headerToggle = new FakeElement("button");
     headerToggle.setAttribute("data-notification-toggle", "true");
     elements.set("notification-toggle-header", headerToggle);
@@ -270,6 +274,8 @@ describe("notification center listeners", () => {
     cleanup();
     assert.strictEqual(sidebarToggle._handlers.click, undefined);
     assert.strictEqual(headerToggle._handlers.click, undefined);
+    assert.strictEqual(selectAllButton._handlers.click, undefined);
+    assert.strictEqual(markReadButton._handlers.click, undefined);
   });
 
   it("switches tabs only when a tab button was clicked", () => {
@@ -325,6 +331,33 @@ describe("notification center listeners", () => {
       true
     );
     assert.strictEqual(content.querySelector("[data-notification-select]"), null);
+  });
+
+  it("selects all visible notifications from the header action", () => {
+    let prevented = false;
+    state.needsSchedulingNoticeCount = 1;
+
+    handleNotificationToggleClick();
+    assert.strictEqual(
+      elements.get("notification-center-select-all").disabled,
+      false
+    );
+
+    handleNotificationSelectAllClick({
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(
+      elements.get("notification-center-select-all").disabled,
+      true
+    );
+    assert.strictEqual(
+      elements.get("notification-center-mark-read").disabled,
+      false
+    );
   });
 
   it("opens the report delay picker from notification task rows", () => {

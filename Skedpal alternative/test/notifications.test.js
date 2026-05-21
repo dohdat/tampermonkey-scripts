@@ -82,8 +82,33 @@ class FakeElement {
     return null;
   }
 
-  querySelectorAll() {
-    return [];
+  querySelectorAll(selector) {
+    const matches = [];
+    const visit = (node) => {
+      if (node !== this && node.matchesSelector?.(selector)) {
+        matches.push(node);
+      }
+      (node.children || []).forEach(visit);
+    };
+    visit(this);
+    return matches;
+  }
+
+  matchesSelector(selector) {
+    if (!selector) {return false;}
+    if (selector.startsWith(".")) {
+      return (this.className || "").split(" ").includes(selector.slice(1));
+    }
+    const dataTestMatch = selector.match(/^\[data-test-skedpal=["'](.+)["']\]$/);
+    if (dataTestMatch) {
+      return this.attributes["data-test-skedpal"] === dataTestMatch[1];
+    }
+    const dataAttrMatch = selector.match(/^\[([a-zA-Z0-9-]+)(?:=["'](.+)["'])?\]$/);
+    if (!dataAttrMatch) {return false;}
+    const [, attrName, attrValue] = dataAttrMatch;
+    const datasetKey = attrName.replace(/^data-/, "").replace(/-([a-z])/g, (_, char) => char.toUpperCase());
+    const resolvedValue = this.attributes[attrName] ?? this.dataset?.[datasetKey];
+    return attrValue === undefined ? resolvedValue !== undefined : resolvedValue === attrValue;
   }
 }
 
@@ -98,6 +123,7 @@ elements.set("notification-center-panel", new FakeElement("div"));
 elements.set("notification-center-content", new FakeElement("div"));
 elements.set("notification-center-tab-notifications", new FakeElement("button"));
 elements.set("notification-center-tab-activities", new FakeElement("button"));
+elements.set("notification-center-select-all", new FakeElement("button"));
 elements.set("notification-center-mark-read", new FakeElement("button"));
 
 function findByTestId(root, testId) {
@@ -160,6 +186,7 @@ const {
   markAllNotificationCenterRead,
   hideNotificationBanner,
   openLatestNotification,
+  selectAllNotificationCenterRead,
   setNotificationCenterTab,
   showNotificationBanner,
   showUndoBanner,
@@ -172,7 +199,8 @@ const {
   TASK_IMAGE_DELETED_ALL_LABEL,
   TASK_IMAGE_DELETED_LABEL,
   TASK_LINK_ATTACHED_LABEL,
-  TASK_DEADLINE_NOTIFICATION_SOURCE
+  TASK_DEADLINE_NOTIFICATION_SOURCE,
+  STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY
 } = await import("../src/ui/constants.js");
 const {
   TASK_TITLE_GRAMMAR_UNDO_BANNER_MESSAGE
@@ -198,6 +226,7 @@ describe("notifications", () => {
     elements.set("notification-center-content", new FakeElement("div"));
     elements.set("notification-center-tab-notifications", new FakeElement("button"));
     elements.set("notification-center-tab-activities", new FakeElement("button"));
+    elements.set("notification-center-select-all", new FakeElement("button"));
     elements.set("notification-center-mark-read", new FakeElement("button"));
     elements.get("notification-banner").classList.remove("hidden");
     elements.get("notification-message").textContent = "";
@@ -876,6 +905,7 @@ describe("notifications", () => {
     const originalDateNow = Date.now;
     const firstShownAt = new Date(2026, 3, 20, 12, 0, 0);
     const startFrom = new Date(2026, 3, 1, 9, 0, 0).toISOString();
+    let persistedSettings = null;
 
     try {
       Date.now = () => firstShownAt.getTime();
@@ -908,13 +938,26 @@ describe("notifications", () => {
       assert.strictEqual(badge.textContent, "1");
 
       toggleNotificationCenterSelection(dots[0].dataset.notificationSelect);
-      await markAllNotificationCenterRead();
+      await markAllNotificationCenterRead({
+        persistStaleOneOffSnoozesFn: async (settings) => {
+          persistedSettings = settings;
+        }
+      });
 
       assert.strictEqual(findByTestId(content, "notification-center-task-row").length, 0);
       assert.strictEqual(findByTestId(content, "notification-center-empty").length, 1);
       assert.strictEqual(markReadButton.disabled, true);
       assert.strictEqual(badge.classList.contains("hidden"), true);
+      assert.deepStrictEqual(
+        persistedSettings[STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY]["old-one-off"],
+        {
+          dismissedAt: firstShownAt.toISOString(),
+          snoozeDays: 14
+        }
+      );
 
+      state.notificationReadIds = new Set();
+      state.notificationReadTimestamps = new Map();
       Date.now = () => new Date(2026, 3, 21, 12, 0, 0).getTime();
       openNotificationCenter({ tab: "notifications" });
       assert.strictEqual(findByTestId(content, "notification-center-task-row").length, 0);
@@ -1086,6 +1129,26 @@ describe("notifications", () => {
     assert.strictEqual(findByTestId(content, "notification-center-empty").length, 1);
     assert.strictEqual(markReadButton.disabled, true);
     assert.strictEqual(elements.get("notification-toggle-badge").textContent, "1");
+  });
+
+  it("selects all visible notifications from the header action", () => {
+    state.needsSchedulingNoticeCount = 1;
+
+    openNotificationCenter({ tab: "notifications" });
+
+    const content = elements.get("notification-center-content");
+    const selectAllButton = elements.get("notification-center-select-all");
+    const markReadButton = elements.get("notification-center-mark-read");
+    assert.strictEqual(selectAllButton.disabled, false);
+    assert.strictEqual(markReadButton.disabled, true);
+
+    selectAllNotificationCenterRead();
+
+    const dots = findByTestId(content, "notification-center-unread-dot");
+    assert.strictEqual(dots.length, 1);
+    assert.strictEqual(dots[0].attributes["aria-pressed"], "true");
+    assert.strictEqual(selectAllButton.disabled, true);
+    assert.strictEqual(markReadButton.disabled, false);
   });
 
   it("dismisses selected due soon notifications when marking read", async () => {

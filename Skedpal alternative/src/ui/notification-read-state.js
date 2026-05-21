@@ -110,6 +110,12 @@ export function toggleNotificationSelected(readId) {
   return true;
 }
 
+export function selectNotificationReadIds(readIds = []) {
+  const selectedIds = getNotificationSelectedReadIds();
+  readIds.filter(Boolean).forEach((readId) => selectedIds.add(readId));
+  return selectedIds;
+}
+
 export function clearNotificationSelectedReadIds() {
   getNotificationSelectedReadIds().clear();
 }

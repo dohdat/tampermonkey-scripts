@@ -110,6 +110,7 @@ const {
   NOTIFICATION_TYPE_REMINDER,
   NOTIFICATION_TYPE_STALE_ONE_OFF,
   NOTIFICATION_TYPE_STREAK,
+  STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY,
   TASK_DEADLINE_NOTIFICATION_SOURCE
 } = await import("../src/ui/constants.js");
 
@@ -486,6 +487,44 @@ describe("notification center task rows", () => {
     assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
       "Renew license has been in backlog for more than 7 days. Please schedule it, complete it, or remove it."
     ]);
+  });
+
+  it("suppresses snoozed old one-off task suggestions until the snooze expires", () => {
+    const dismissedAt = new Date(2026, 3, 20, 12, 0, 0);
+    const task = {
+      id: "snoozed-one-off",
+      title: "Renew license",
+      scheduleStatus: "unscheduled",
+      priority: 2,
+      durationMin: 20,
+      timeMapIds: [],
+      startFrom: new Date(2026, 3, 1, 9, 0, 0).toISOString(),
+      repeat: { type: "none" }
+    };
+    const settings = {
+      staleOneOffTaskDays: 14,
+      [STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY]: {
+        "snoozed-one-off": {
+          dismissedAt: dismissedAt.toISOString(),
+          snoozeDays: 14
+        }
+      }
+    };
+
+    assert.strictEqual(
+      getNotificationTaskRows([task], {
+        now: new Date(2026, 3, 21, 12, 0, 0),
+        settings
+      }).length,
+      0
+    );
+    assert.strictEqual(
+      getNotificationTaskRows([task], {
+        now: new Date(2026, 4, 4, 12, 1, 0),
+        settings
+      }).length,
+      1
+    );
   });
 
   it("uses fallback copy for unnamed one-off backlog alerts", () => {

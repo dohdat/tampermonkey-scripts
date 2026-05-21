@@ -855,6 +855,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .notification-view{min-width:0}
 .notification-view__shell{display:grid;gap:var(--space-1);max-width:var(--size-900px);margin:0 auto;padding-top:var(--space-1)}
 .notification-view__header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-1);min-width:0}
+.notification-view__actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-0-5);flex:0 0 auto;min-width:0}
 .notification-view__title{font-size:1.75rem;font-weight:var(--font-weight-extrabold);letter-spacing:var(--letter-spacing-normal);color:var(--color-slate-100)}
 .notification-center{position:relative;z-index:1;display:flex;flex-direction:column;gap:var(--space-1);width:100%;min-width:0;max-width:100%;min-height:min(560px,calc(100vh - var(--space-8)));overflow:hidden;padding:var(--space-1);border:0;border-radius:0;background:transparent;box-shadow:none;transform:none;transform-origin:top left;animation:notificationCenterIn var(--motion-base) ease-out;isolation:isolate}
 .notification-center.hidden{display:none!important}

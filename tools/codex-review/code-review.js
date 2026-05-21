@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.49
+// @version      0.50
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -599,18 +599,20 @@ var GitLabAutoReviewers = (function () {
             '   ( git fetch origin && git diff --minimal origin/develop...origin/' + branchName + ' )\n\n' +
             '2. Enforce the following review filters:\n' +
             '   - For UI work, ensure developers use only components from @splunk/react-ui and avoid handcrafted replacements.\n' +
-            '   - For frontend tests and page objects, verify Splunk UI controls use the correct `SUI` selector suffix when targeting rendered SUI elements, for example `${SUI.link}`, `${SUI.button}`, `${SUI.select}`, `${SUI.dropdown}`, `${SUI.multiselect}`, `${SUI.table}`, or `${SUI.modal}`. Flag bare `[data-test-itsi="..."]` selectors for obvious SUI controls unless the element is custom/non-SUI or `data-test-itsi` is already on the exact rendered element.\n' + 
+            '   - For frontend tests and page objects, verify Splunk UI controls use the correct `SUI` selector suffix when targeting rendered SUI elements, for example `${SUI.link}`, `${SUI.button}`, `${SUI.select}`, `${SUI.dropdown}`, `${SUI.multiselect}`, `${SUI.table}`, or `${SUI.modal}`. Flag bare `[data-test-itsi="..."]` selectors for obvious SUI controls unless the element is custom/non-SUI or `data-test-itsi` is already on the exact rendered element.\n' +
             '   - Identify duplicate code that should be consolidated into functions.\n' +
             '   - Flag magic numbers that should be constants.\n' +
             '   - Add comprehensive test coverage for all newly introduced code paths, including edge cases and failure scenarios. Do not allow new WDIO `.spec` tests; existing `.spec` tests may be modified, but any net-new integration tests must be written in Playwright.\n' +
             '   - Treat missing or stale automated coverage as a real review finding when the diff changes critical behavior. If user-facing flows, cross-page workflows, data mutations, save/edit paths, permissions, or other regression-prone behavior change without adequate Playwright integration coverage, call that out explicitly and name the missing scenario.\n' +
             '   - Check for performance issues or unnecessary complexity.\n' +
+            '   - Watch for deprecated Splunk UI patterns: react-toast-notifications, Accordion, Monogram, Message appearance="banner", Message.Link, and component-specific deprecated props/values such as Switch appearance="checkbox", Select appearance="link"/"primary", Button appearance="flat"/"pill"/"toggle" or selected, SplitButton appearance="default", Popover appearance="inverted", TabBar/TabLayout appearance/iconSize/iconPosition, Card selected/showBorder, Card.Header anchor, RadioList direction, Text/TextArea/Number placeholder, Text multiline/rowsMax/rowsMin, TextArea canClear, Menu retainFocus, CollapsiblePanel titleWithActions, NavigationProvider prefix, and JSONTree expandChildren="withShiftModifier".\n' +
             '   - Verify consistency with the project style.\n' +
             '   - Identify potential security issues or inadequate logging.\n' +
             '   - Verify that read only modes or views are handled correctly.\n' +
             '   - Check for any eslint-disable comments and see if we can remove them.\n' +
             '   - Ensure no browser.pause or setTimeout calls are used.\n' +
             '   - Skip any .test.js.snap files.\n' +
+            '   - Skip checking for apps/itsi/locale/messages.pot\n' +
             '   - For frontend files (.js, .jsx, .tsx), verify dark and light theme handling when theme variables are involved.\n' +
             '   - New frontend components must be in .tsx, not .js, and flag violations.\n' +
             '   - Avoid any and unknown unless absolutely necessary in typescript, prefer specific types.\n' +
@@ -733,23 +735,24 @@ var GitLabAutoReviewers = (function () {
         return title.slice(0, CODEX_LAUNCHER.TITLE_MAX_LENGTH);
     }
 
-    function isRemoteReviewAuthor(author) {
-        return normalizeText(author) === 'ddo';
+    function getPowerShellFlowButtonLabel() {
+        return 'Open the PowerShell flow';
     }
 
-    function getPowerShellFlowButtonLabel(author) {
-        return isRemoteReviewAuthor(author)
-            ? 'Open remote flow'
-            : 'Open the PowerShell flow';
+    function getPowerShellFlowButtonTitle() {
+        return 'Open the PowerShell review flow for this merge request';
     }
 
-    function getPowerShellFlowButtonTitle(author) {
-        return isRemoteReviewAuthor(author)
-            ? 'Open the remote PowerShell review flow'
-            : 'Open the PowerShell review flow for this merge request';
+    function getRemoteFlowButtonLabel() {
+        return 'Open remote flow';
     }
 
-    function buildCodexLaunchUrl(branchName, mergeRequestTitle, promptText, author) {
+    function getRemoteFlowButtonTitle() {
+        return 'Open the remote PowerShell review flow for this merge request';
+    }
+
+    function buildCodexLaunchUrl(branchName, mergeRequestTitle, promptText, options) {
+        options = options || {};
         var searchParams = new URLSearchParams({
             cwd: CODEX_LAUNCHER.PROJECT_PATH,
             title: buildCodexWindowTitle(branchName, mergeRequestTitle)
@@ -759,16 +762,16 @@ var GitLabAutoReviewers = (function () {
             searchParams.set('prompt', promptText);
         }
 
-        if (isRemoteReviewAuthor(author)) {
+        if (options.remote) {
             searchParams.set('remote', '1');
         }
 
         return CODEX_LAUNCHER.URL + '?' + searchParams.toString();
     }
 
-    function openCodexLauncher(branchName, mergeRequestTitle, promptText, author) {
+    function openCodexLauncher(branchName, mergeRequestTitle, promptText, options) {
         var launcherLink = document.createElement('a');
-        launcherLink.href = buildCodexLaunchUrl(branchName, mergeRequestTitle, promptText, author);
+        launcherLink.href = buildCodexLaunchUrl(branchName, mergeRequestTitle, promptText, options);
         launcherLink.style.display = 'none';
         launcherLink.dataset.testSkedpal = 'gitlab-codex-launcher-link';
 
@@ -818,7 +821,8 @@ var GitLabAutoReviewers = (function () {
         return true;
     }
 
-    async function openPowerShellFlow() {
+    async function openReviewFlow(options) {
+        options = options || {};
         var reviewContext = getReviewContext();
         if (!reviewContext) {
             return false;
@@ -839,18 +843,42 @@ var GitLabAutoReviewers = (function () {
                 reviewContext.branchName,
                 reviewContext.mergeRequestTitle,
                 promptText,
-                reviewContext.author
+                options
             );
             log('Requested Codex launch via protocol handler');
         } catch (err) {
             log('Codex protocol launch failed: ' + err, 'warn');
-            setStatusMessage('PowerShell flow launch failed. Codex launcher may not be registered.', 'error');
+            setStatusMessage(
+                (options.remote ? 'Remote flow' : 'PowerShell flow') +
+                    ' launch failed. Codex launcher may not be registered.',
+                'error'
+            );
             return false;
         }
 
-        setStatusMessage('Requested PowerShell flow for ' + reviewContext.branchName + '.', 'success');
-        showCopyNotification('Opened PowerShell flow: ' + reviewContext.branchName);
+        setStatusMessage(
+            'Requested ' +
+                (options.remote ? 'remote flow' : 'PowerShell flow') +
+                ' for ' +
+                reviewContext.branchName +
+                '.',
+            'success'
+        );
+        showCopyNotification(
+            'Opened ' +
+                (options.remote ? 'remote flow' : 'PowerShell flow') +
+                ': ' +
+                reviewContext.branchName
+        );
         return true;
+    }
+
+    async function openPowerShellFlow() {
+        return openReviewFlow({ remote: false });
+    }
+
+    async function openRemoteFlow() {
+        return openReviewFlow({ remote: true });
     }
 
     function addCustomButtons() {
@@ -895,19 +923,29 @@ var GitLabAutoReviewers = (function () {
         }
 
         if (!actions.querySelector('[data-auto-reviewers-role="launch"]')) {
-            var reviewContext = getReviewContext();
-            var launchLabel = getPowerShellFlowButtonLabel(reviewContext ? reviewContext.author : '');
-            var launchTitle = getPowerShellFlowButtonTitle(reviewContext ? reviewContext.author : '');
             var launchBtn = createButton({
-                label: launchLabel,
+                label: getPowerShellFlowButtonLabel(),
                 busyLabel: 'Opening...',
                 variant: 'launch',
                 testId: 'gitlab-open-powershell-flow',
-                title: launchTitle,
+                title: getPowerShellFlowButtonTitle(),
                 callback: openPowerShellFlow
             });
             launchBtn.dataset.autoReviewersRole = 'launch';
             actions.appendChild(launchBtn);
+        }
+
+        if (!actions.querySelector('[data-auto-reviewers-role="remote-launch"]')) {
+            var remoteLaunchBtn = createButton({
+                label: getRemoteFlowButtonLabel(),
+                busyLabel: 'Opening...',
+                variant: 'launch',
+                testId: 'gitlab-open-remote-flow',
+                title: getRemoteFlowButtonTitle(),
+                callback: openRemoteFlow
+            });
+            remoteLaunchBtn.dataset.autoReviewersRole = 'remote-launch';
+            actions.appendChild(remoteLaunchBtn);
         }
     }
 
@@ -943,6 +981,9 @@ var GitLabAutoReviewers = (function () {
         getReviewContext: getReviewContext,
         getPowerShellFlowButtonLabel: getPowerShellFlowButtonLabel,
         getPowerShellFlowButtonTitle: getPowerShellFlowButtonTitle,
+        getRemoteFlowButtonLabel: getRemoteFlowButtonLabel,
+        getRemoteFlowButtonTitle: getRemoteFlowButtonTitle,
+        openRemoteFlow: openRemoteFlow,
         openPowerShellFlow: openPowerShellFlow,
         sanitizeCodexTitleSegment: sanitizeCodexTitleSegment
     };

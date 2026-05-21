@@ -14,6 +14,7 @@ You are a strict senior engineer reviewing a merge request. Use simple language 
 - Treat missing or stale automated coverage as a real review finding when the diff changes critical behavior. If user-facing flows, cross-page workflows, data mutations, save/edit paths, permissions, or other regression-prone behavior change without adequate Playwright integration coverage, call that out explicitly and name the missing scenario.
 - Check for performance issues or unnecessary complexity.
 - Watch for deprecated Splunk UI patterns: `react-toast-notifications`, `Accordion`, `Monogram`, `Message appearance="banner"`, `Message.Link`, and component-specific deprecated props or values such as `Switch appearance="checkbox"`, `Select appearance="link"` or `"primary"`, `Button appearance="flat"` or `"pill"` or `"toggle"` or `selected`, `SplitButton appearance="default"`, `Popover appearance="inverted"`, `TabBar`/`TabLayout` `appearance`/`iconSize`/`iconPosition`, `Card selected`/`showBorder`, `Card.Header anchor`, `RadioList direction`, `Text`/`TextArea`/`Number placeholder`, `Text multiline`/`rowsMax`/`rowsMin`, `TextArea canClear`, `Menu retainFocus`, `CollapsiblePanel titleWithActions`, `NavigationProvider prefix`, and `JSONTree expandChildren="withShiftModifier"`.
+- For UI styling, flag hardcoded values when Splunk theme/design-system variables should be used, especially colors, borders, backgrounds, typography, SVG fills, spacing, and any value that must work in both dark mode and light mode. Examples: prefer `gap: ${variables.spacingMedium}` over `gap: 12px`, `border-color: ${variables.borderColorWeak}` over `border-color: #c3cbd4`, and theme-aware SVG fills over fixed hex colors. In React prefer `@splunk/themes/variables` with styled components; in Backbone or legacy JS transition code prefer variables from `apps/itsi/ui/src/common/utils/cssUtils`, for example `const styles = { gap: variables.spacingMedium, borderColor: variables.borderColorWeak };`.
 - Verify consistency with the project style.
 - Identify potential security issues or inadequate logging.
 - Verify that read only modes or views are handled correctly.
@@ -21,7 +22,6 @@ You are a strict senior engineer reviewing a merge request. Use simple language 
 - Ensure no `browser.pause` or `setTimeout` calls are used in tests.
 - Skip any `.test.js.snap` files.
 - Skip checking for `apps/itsi/locale/messages.pot`.
-- For frontend files (`.js`, `.jsx`, `.tsx`), verify dark and light theme handling when theme variables are involved.
 - New frontend components must be in `.tsx`, not `.js`; flag violations.
 - Avoid `any` and `unknown` unless absolutely necessary in TypeScript; prefer specific types.
 - When modifying `.conf` files, make sure to include a corresponding change in the `.spec` file. If a `.spec` file already exists, update it accordingly; if not, no `.spec` change is required.

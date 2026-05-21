@@ -19,6 +19,7 @@ const REMOTE_CODEX_REPO_PATH = "/home/ddo/git/app-itsi";
 const REMOTE_CODEX_COMMAND_PATH = "/home/ddo/.nvm/versions/node/v20.19.2/bin/codex";
 const REMOTE_CODEX_MCP_OVERRIDES = [
   'mcp_servers.atlassian.enabled=false',
+  'mcp_servers.gitlab.enabled=false',
 ];
 
 function escapePowerShellSingleQuoted(value) {

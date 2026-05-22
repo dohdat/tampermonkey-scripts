@@ -41,12 +41,20 @@ function hasProtectedScheduleConstraint(candidate) {
   );
 }
 
+function compareProtectedDeadline(a, b) {
+  if (!hasProtectedScheduleConstraint(a) || !hasProtectedScheduleConstraint(b)) {
+    return 0;
+  }
+  return compareNumeric(a.deadline, b.deadline);
+}
+
 export function compareCandidateOrder(a, b) {
   const comparisons = [
     () => compareNumeric(
       Number(hasProtectedScheduleConstraint(b)),
       Number(hasProtectedScheduleConstraint(a))
     ),
+    () => compareProtectedDeadline(a, b),
     () => compareNumeric(b.priority, a.priority),
     () => compareNumeric(Number(Boolean(b.isOverdue)), Number(Boolean(a.isOverdue))),
     () => compareNumeric(

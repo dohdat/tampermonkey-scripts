@@ -1533,6 +1533,53 @@ describe("scheduler", () => {
     assert.strictEqual(floating.start.getMinutes(), 15);
   });
 
+  it("prioritizes weekday repeat obligations ahead of far-deadline work", () => {
+    const now = nextWeekday(new Date(2026, 3, 6), 5);
+    const timeMaps = [
+      { id: "tm-1", rules: [{ day: now.getDay(), startTime: "09:00", endTime: "10:15" }] }
+    ];
+    const tasks = [
+      {
+        id: "far-deadline-work",
+        title: "Create MR",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["tm-1"],
+        priority: 4,
+        deadline: shiftDate(now, 60, 23, 59)
+      },
+      {
+        id: "standup",
+        title: "Submit standup notes to Slack",
+        durationMin: 15,
+        minBlockMin: 15,
+        timeMapIds: ["tm-1"],
+        priority: 3,
+        repeatAnchor: shiftDate(now, 0, 8, 0),
+        repeat: {
+          type: "custom",
+          unit: "week",
+          interval: 1,
+          weeklyDays: [1, 2, 3, 4, 5],
+          weeklyMode: "all"
+        }
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    assert.deepStrictEqual(
+      result.scheduled.map((placement) => placement.taskId),
+      ["standup", "far-deadline-work"]
+    );
+  });
+
   it("prioritizes explicit deadlines ahead of floating no-deadline tasks", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 2);
     const timeMaps = [

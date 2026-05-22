@@ -11,10 +11,10 @@ Use this skill when the user asks for an `app-itsi` code review, MR review, GitL
 
 ## Workflow
 
-1. Work from `C:\Users\datd\Repos\app-itsi` unless the user gives a different checkout.
-2. Read the applicable repository instructions before reviewing:
-   - `AGENTS.md`
-   - Nested `AGENTS.md` files for changed paths.
+1. Refresh the skill source before reading the prompt when the tampermonkey checkout is available:
+   - Windows: `git -C D:\tampermonkey-scripts pull --ff-only`
+   - Linux/remote: `git -C ~/git/tampermonkey-scripts pull --ff-only`
+2. Work from `C:\Users\datd\Repos\app-itsi` unless the user gives a different checkout.
 3. Read `review-prompt.md` in this skill folder and follow it as the review policy and output contract.
 4. Determine the branch to review from the user request, current branch, MR context, or launcher prompt.
 5. Compare against `origin/develop` unless the user names another base:

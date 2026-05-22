@@ -289,6 +289,7 @@ describe("calendar view", () => {
     domRefs.calendarGrid._handlers = {};
     domRefs.calendarGrid._classSet = new Set();
     delete domRefs.calendarGrid.dataset.viewTransitionDirection;
+    delete domRefs.calendarGrid.dataset.calendarScrolling;
     domRefs.calendarGrid.querySelectorAll = FakeElement.prototype.querySelectorAll;
     domRefs.calendarGrid.querySelector = FakeElement.prototype.querySelector;
     domRefs.calendarDayBtn._handlers = {};
@@ -793,6 +794,7 @@ describe("calendar view", () => {
       assert.strictEqual(globalThis.window.listeners.pointermove, undefined);
       assert.strictEqual(globalThis.window.listeners.pointerup, undefined);
       assert.strictEqual(globalThis.window.listeners.pointercancel, undefined);
+      assert.strictEqual(domRefs.calendarGrid._handlers.scroll, undefined);
       assert.strictEqual(clearedIds.length > 0, true);
     } finally {
       cleanupCalendarView();
@@ -800,5 +802,30 @@ describe("calendar view", () => {
       globalThis.setInterval = originalSetInterval;
       globalThis.clearInterval = originalClearInterval;
     }
+  });
+
+  it("marks the calendar grid while scrolling and clears it after idle", () => {
+    domRefs.appShell.dataset.activeView = "calendar";
+
+    withCalendarTimerStubs((timeoutFns) => {
+      initCalendarView();
+
+      assert.strictEqual(typeof domRefs.calendarGrid._handlers.scroll, "function");
+
+      domRefs.calendarGrid._handlers.scroll();
+
+      assert.strictEqual(domRefs.calendarGrid.dataset.calendarScrolling, "true");
+      assert.strictEqual(timeoutFns.length > 0, true);
+
+      timeoutFns[timeoutFns.length - 1]();
+
+      assert.strictEqual(domRefs.calendarGrid.dataset.calendarScrolling, undefined);
+
+      domRefs.calendarGrid._handlers.scroll();
+      cleanupCalendarView();
+
+      assert.strictEqual(domRefs.calendarGrid._handlers.scroll, undefined);
+      assert.strictEqual(domRefs.calendarGrid.dataset.calendarScrolling, undefined);
+    });
   });
 });

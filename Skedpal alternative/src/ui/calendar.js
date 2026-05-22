@@ -56,6 +56,9 @@ import { handleHolidayToggleClick } from "./calendar-holidays.js";
 import { buildCalendarFrameDataSignature, buildCalendarRenderSignature, renderCalendarFrame } from "./calendar-frame.js";
 import { playTaskCompletionSound } from "./task-completion-sound.js";
 import { triggerCalendarCompletionFeedback, waitForTaskCompletionFeedback } from "./tasks/task-completion-feedback.js";
+import {
+  cleanupCalendarScrollPerformanceHandlers, ensureCalendarScrollPerformanceHandlers
+} from "./calendar-scroll-performance.js";
 let nowIndicatorTimer = null, calendarViewInitialized = false;
 let calendarRenderVersion = 0, lastCalendarFrameSignature = "";
 const pendingExternalDeleteKeys = new Set(), externalDeleteQueue = [];
@@ -346,12 +349,14 @@ export function syncCalendarViewRuntime() {
       onRender: renderCalendar,
       onEventClick: handleCalendarGridClick
     });
+    ensureCalendarScrollPerformanceHandlers(domRefs.calendarGrid);
     updateNowIndicator();
     return;
   }
   stopNowIndicatorTimer();
   cancelExternalEventsPrefetch();
   cleanupCalendarDragHandlers();
+  cleanupCalendarScrollPerformanceHandlers();
 }
 
 function handleCalendarGridClick(event) {
@@ -561,6 +566,7 @@ export function cleanupCalendarView() {
   cancelExternalEventsPrefetch();
   clearCalendarViewModeAnimation();
   cleanupCalendarDragHandlers();
+  cleanupCalendarScrollPerformanceHandlers();
   cleanupCalendarCreateModal();
   cleanupCalendarEventModal();
   lastCalendarFrameSignature = "";

@@ -643,6 +643,32 @@ describe("app shell layout", () => {
     assert.ok(viewOnlyIndex < rescheduleSlotIndex);
   });
 
+  it("applies scroll performance rules to the calendar grid", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes('[data-test-skedpal="calendar-grid"]{overscroll-behavior:contain;backface-visibility:hidden;transform:translateZ(0)}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-grid"]{contain:layout paint style}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"]{will-change:scroll-position}')
+    );
+    assert.ok(
+      css.includes(".calendar-grid-body,.calendar-days{contain:layout paint style}")
+    );
+    assert.ok(
+      css.includes(".calendar-event{contain:layout paint style;backface-visibility:hidden;transform:translateZ(0)}")
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event{transition:none;box-shadow:0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22)}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .open-in-new-tab-icon{opacity:0!important;transform:none!important;transition:none!important}')
+    );
+  });
+
   it("uses compact week-calendar rules for narrower desktop widths", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

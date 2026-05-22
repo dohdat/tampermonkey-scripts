@@ -21,11 +21,12 @@ import {
 } from "../time-map-timeline.js";
 import { appendTimeMapBlockRow, removeTimeMapBlockRow } from "../time-map-row-actions.js";
 import {
-  getDuplicatedRulesForAllDays,
+  getDuplicatedRulesForSelectedDays,
   sortTimeMapDayRows,
   syncTimeMapDaySelectOptions
 } from "../time-map-day-utils.js";
 import { createTimeMapDayRow } from "../time-map-day-row.js";
+import { handleDuplicateDayPickerClick, setupDuplicateDayPickerOutsideDismiss } from "../time-map-day-duplicate-actions.js";
 import { showTimeMapModal, hideTimeMapModal, initTimeMapModalInteractions } from "../time-map-modal.js";
 import { hideActiveTooltip } from "../tooltip.js";
 import {
@@ -173,6 +174,11 @@ function handleOverrideDayRowsClick(event) {
   const rows = event.currentTarget;
   const timeMap = getActiveTimeMap();
   if (!timeMap) {return;}
+  if (handleDuplicateDayPickerClick(target, rows, (payload) =>
+    applyOverrideDuplicateSelection(payload, rows, timeMap)
+  )) {
+    return;
+  }
   const addBlockBtn = target?.closest?.("[data-block-add]");
   if (addBlockBtn) {
     appendTimeMapBlockRow(addBlockBtn);
@@ -190,13 +196,19 @@ function handleOverrideDayRowsClick(event) {
     syncOverrideRows(rows, getOverrideNodes().daySelect, timeMap);
     return;
   }
-  const duplicateDayBtn = target?.closest?.("[data-day-duplicate]");
-  if (!duplicateDayBtn) {return;}
-  const dayRow = duplicateDayBtn.closest?.("[data-day-row]");
-  const duplicated = getDuplicatedRulesForAllDays(rows, dayRow, collectTimeMapRules);
-  if (!duplicated.length) {return;}
+}
+
+function applyOverrideDuplicateSelection({ dayRow, selectedDays }, rows, timeMap) {
+  const duplicated = getDuplicatedRulesForSelectedDays(
+    rows,
+    dayRow,
+    selectedDays,
+    collectTimeMapRules
+  );
+  if (!duplicated.length) {return false;}
   renderDayRows(rows, duplicated);
   syncOverrideRows(rows, getOverrideNodes().daySelect, timeMap);
+  return true;
 }
 
 function handleOverrideDayAddClick() {
@@ -263,6 +275,7 @@ export function initTaskTimeMapOverrides() {
   if (nodes.rows) {
     nodes.rows.addEventListener("click", handleOverrideDayRowsClick);
     cleanupFns.push(() => nodes.rows.removeEventListener("click", handleOverrideDayRowsClick));
+    setupDuplicateDayPickerOutsideDismiss(nodes.rows, cleanupFns);
     cleanupFns.push(setupTimeMapTimelineInteractions(nodes.rows));
     cleanupFns.push(setupTimeMapTimelineRowReorderInteractions(nodes.rows));
   }

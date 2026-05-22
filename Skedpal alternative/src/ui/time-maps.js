@@ -1,5 +1,5 @@
 import { getAllTasks, getAllTimeMaps, saveSettings, saveTask, saveTimeMap, deleteTimeMap } from "../data/db.js";
-import { domRefs, TIME_MAP_DEFAULT_END, TIME_MAP_DEFAULT_START, TIMEMAP_GROUP_GOOGLE_CALENDAR_LABEL, TIMEMAP_GROUP_REGULAR_LABEL } from "./constants.js";
+import { domRefs, TIMEMAP_GROUP_GOOGLE_CALENDAR_LABEL, TIMEMAP_GROUP_REGULAR_LABEL } from "./constants.js";
 import { isExternalCalendarTimeMapId, normalizeTimeMap, resolveTimeMapIdsAfterDelete, uuid } from "./utils.js";
 import { state } from "./state/page-state.js";
 import { themeColors } from "./theme.js";
@@ -8,15 +8,17 @@ import { pickTimeMapColor } from "./time-map-colors.js";
 import { appendExternalCalendarOptions, getExternalCalendarOptionNodes } from "./time-map-external-options.js";
 import { buildTimeMapOptionLabel, buildTimeMapOptionSection } from "./time-map-option-groups.js";
 import { buildTaskTimeMapOverrideAction } from "./time-map-task-option-action.js";
-import { buildDefaultTimeMapRules, getDuplicatedRulesForAllDays, getTimeMapDayRowsList, sortTimeMapDayRows, syncTimeMapDaySelectOptions } from "./time-map-day-utils.js";
+import { buildDefaultTimeMapRules, getDuplicatedRulesForAllDays, getDuplicatedRulesForSelectedDays, getTimeMapDayRowsList, sortTimeMapDayRows, syncTimeMapDaySelectOptions } from "./time-map-day-utils.js";
 import { appendTimeMapBlockRow, removeTimeMapBlockRow } from "./time-map-row-actions.js";
 import { ensureTimeMapSectionExpanded, portalTimeMapModalToBody, registerClickListener, restoreTimeMapModalParent } from "./time-map-modal-portal.js";
-import { minutesToTimeString, normalizeTimeRange, setupTimeMapTimelineInteractions, setupTimeMapTimelineRowReorderInteractions, syncTimeMapTimelineHeader } from "./time-map-timeline.js";
+import { setupTimeMapTimelineInteractions, setupTimeMapTimelineRowReorderInteractions, syncTimeMapTimelineHeader } from "./time-map-timeline.js";
 import { createTimeMapDayRow } from "./time-map-day-row.js";
 import { initTimeMapModalInteractions, showTimeMapModal, hideTimeMapModal } from "./time-map-modal.js";
 import { buildTimeMapDeletePlan, buildTimeMapEditModel, buildValidatedTimeMapFormData, resolveTimeMapSubmitDefaultState } from "./time-map-data.js";
 import { setupTimeMapHolidayFallbackVisibility, syncTimeMapHolidayFallbackOptions, syncTimeMapHolidayFallbackVisibility } from "./time-map-holiday-fallback.js";
-import { TIME_MAP_RULE_MODE_FALLBACK, TIME_MAP_RULE_MODE_REGULAR } from "../constants.js";
+import { handleDuplicateDayPickerClick, setupDuplicateDayPickerOutsideDismiss } from "./time-map-day-duplicate-actions.js";
+import { collectSelectedValues, collectTimeMapRules } from "./time-map-rules.js";
+export { collectSelectedValues, collectTimeMapRules } from "./time-map-rules.js";
 const getTimeMapList = () => domRefs.timeMapList, getTimeMapDayRows = () => domRefs.timeMapDayRows;
 const getTimeMapModal = () => domRefs.timeMapModal, getTimeMapFormWrap = () => domRefs.timeMapFormWrap;
 const getTaskTimeMapOptions = () => domRefs.taskTimeMapOptions, getTimeMapColorInput = () => domRefs.timeMapColorInput;
@@ -53,17 +55,22 @@ function handleTimeMapDayAddClick() {
   if (!timeMapDaySelect) {return;}
   addTimeMapDay(timeMapDaySelect.value);
 }
-function duplicateTimeMapDayRangesAcrossAllDays(dayRow) {
-  if (!dayRow) {return;}
+function duplicateTimeMapDayRangesToDays(dayRow, selectedDays) {
+  if (!dayRow) {return false;}
   const timeMapDayRows = getTimeMapDayRows();
-  if (!timeMapDayRows) {return;}
-  const duplicatedRules = getDuplicatedRulesForAllDays(
+  if (!timeMapDayRows) {return false;}
+  const duplicatedRules = getDuplicatedRulesForSelectedDays(
     timeMapDayRows,
     dayRow,
+    selectedDays,
     collectTimeMapRules
   );
-  if (!duplicatedRules.length) {return;}
+  if (!duplicatedRules.length) {return false;}
   renderDayRows(timeMapDayRows, duplicatedRules);
+  return true;
+}
+function applyTimeMapDuplicateSelection({ dayRow, selectedDays }) {
+  return duplicateTimeMapDayRangesToDays(dayRow, selectedDays);
 }
 function handleTimeMapDayRowsClick(event) {
   const target =
@@ -71,10 +78,7 @@ function handleTimeMapDayRowsClick(event) {
       ? event.target
       : null;
   if (!target) {return;}
-  const duplicateDayBtn = target.closest?.("[data-day-duplicate]");
-  if (duplicateDayBtn) {
-    const dayRow = duplicateDayBtn.closest?.("[data-day-row]");
-    duplicateTimeMapDayRangesAcrossAllDays(dayRow);
+  if (handleDuplicateDayPickerClick(target, getTimeMapDayRows(), applyTimeMapDuplicateSelection)) {
     return;
   }
   const addBlockBtn = target.closest?.("[data-block-add]");
@@ -279,45 +283,6 @@ export function refreshOpenTimeMapOptionUIs(timeMaps = state.tasksTimeMapsCache 
   );
 }
 
-export function collectSelectedValues(container) {
-  if (!container?.querySelectorAll) {return [];}
-  return [...container.querySelectorAll("input[type='checkbox']:checked")].map((el) => {
-    const val = el.value;
-    return /^\d+$/.test(val) ? Number(val) : val;
-  });
-}
-
-export function collectTimeMapRules(container) {
-  const rules = [];
-  container.querySelectorAll("[data-day-row]").forEach((row) => {
-    const day = Number(row.dataset.dayRow);
-    row.querySelectorAll("[data-block]").forEach((blockRow) => {
-      const mode = blockRow?.dataset?.blockMode === TIME_MAP_RULE_MODE_FALLBACK
-        ? TIME_MAP_RULE_MODE_FALLBACK
-        : TIME_MAP_RULE_MODE_REGULAR;
-      const startMinutes = Number(blockRow.dataset.startMinute);
-      const endMinutes = Number(blockRow.dataset.endMinute);
-      let startTime = "";
-      let endTime = "";
-      if (Number.isFinite(startMinutes) && Number.isFinite(endMinutes)) {
-        if (startMinutes >= endMinutes) {return;}
-        const normalized = normalizeTimeRange(startMinutes, endMinutes);
-        startTime = minutesToTimeString(normalized.start);
-        endTime = minutesToTimeString(normalized.end);
-      } else {
-        const start = blockRow.querySelector("input[data-start-for]");
-        const end = blockRow.querySelector("input[data-end-for]");
-        startTime = start?.value || TIME_MAP_DEFAULT_START;
-        endTime = end?.value || TIME_MAP_DEFAULT_END;
-      }
-      if (startTime && endTime && startTime < endTime) {
-        rules.push({ day, startTime, endTime, mode });
-      }
-    });
-  });
-  return rules.sort((a, b) => a.day - b.day);
-}
-
 export function getTimeMapFormData() {
   const id = document.getElementById("timemap-id").value || uuid();
   const name = document.getElementById("timemap-name").value.trim();
@@ -372,6 +337,20 @@ export function duplicateCurrentTimeMapRangesAcrossAllDays() {
   const duplicatedRules = getDuplicatedRulesForAllDays(
     timeMapDayRows,
     activeElement,
+    collectTimeMapRules
+  );
+  if (!duplicatedRules.length) {return;}
+  renderDayRows(timeMapDayRows, duplicatedRules);
+}
+
+export function duplicateCurrentTimeMapRangesToDays(selectedDays) {
+  const timeMapDayRows = getTimeMapDayRows();
+  if (!timeMapDayRows) {return;}
+  const activeElement = typeof document !== "undefined" ? document.activeElement : null;
+  const duplicatedRules = getDuplicatedRulesForSelectedDays(
+    timeMapDayRows,
+    activeElement,
+    selectedDays,
     collectTimeMapRules
   );
   if (!duplicatedRules.length) {return;}
@@ -484,6 +463,7 @@ function setupTimeMapDayRowsInteractions(timeMapDayRows, cleanupFns) {
   if (!timeMapDayRows) {return;}
   timeMapDayRows.addEventListener("click", handleTimeMapDayRowsClick);
   cleanupFns.push(() => timeMapDayRows.removeEventListener("click", handleTimeMapDayRowsClick));
+  setupDuplicateDayPickerOutsideDismiss(timeMapDayRows, cleanupFns);
   cleanupFns.push(setupTimeMapTimelineInteractions(timeMapDayRows));
   cleanupFns.push(setupTimeMapTimelineRowReorderInteractions(timeMapDayRows));
 }

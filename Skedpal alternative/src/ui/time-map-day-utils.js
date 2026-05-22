@@ -98,6 +98,13 @@ function buildDuplicatedRulesForDays(sourceRules, targetDays = []) {
   );
 }
 
+function getValidTimeMapDays(days = []) {
+  const validDays = new Set(dayOptions.map((day) => day.value));
+  return [...new Set(days.map(Number))]
+    .filter((day) => validDays.has(day))
+    .sort((a, b) => a - b);
+}
+
 export function getDuplicatedRulesForAllDays(rowsContainer, activeElement, collectTimeMapRules) {
   const sourceRow = getSourceTimeMapDayRow(rowsContainer, activeElement);
   if (!sourceRow) {return [];}
@@ -106,4 +113,26 @@ export function getDuplicatedRulesForAllDays(rowsContainer, activeElement, colle
   });
   if (!sourceRules.length) {return [];}
   return buildDuplicatedRulesForDays(sourceRules, getVisibleTimeMapDays(rowsContainer));
+}
+
+export function getDuplicatedRulesForSelectedDays(
+  rowsContainer,
+  activeElement,
+  selectedDays,
+  collectTimeMapRules
+) {
+  const sourceRow = getSourceTimeMapDayRow(rowsContainer, activeElement);
+  if (!sourceRow) {return [];}
+  const sourceRules = collectTimeMapRules({
+    querySelectorAll: () => [sourceRow]
+  });
+  const targetDays = getValidTimeMapDays(selectedDays);
+  if (!sourceRules.length || !targetDays.length) {return [];}
+  const targetDaySet = new Set(targetDays);
+  const existingRules = collectTimeMapRules(rowsContainer)
+    .filter((rule) => !targetDaySet.has(Number(rule.day)));
+  return [
+    ...existingRules,
+    ...buildDuplicatedRulesForDays(sourceRules, targetDays)
+  ].sort((a, b) => a.day - b.day || a.startTime.localeCompare(b.startTime));
 }

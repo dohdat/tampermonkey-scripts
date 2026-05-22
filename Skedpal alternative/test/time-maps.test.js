@@ -71,6 +71,10 @@ class FakeElement {
 
   setAttribute(name, value) {
     this.attributes[name] = value;
+    if (name.startsWith("data-")) {
+      const key = name.slice(5).replace(/-([a-z])/gu, (_, char) => char.toUpperCase());
+      this.dataset[key] = value;
+    }
   }
 
   addEventListener(type, handler) {
@@ -91,22 +95,36 @@ class FakeElement {
   }
 
   closest(selector) {
-    return this.closestResult?.[selector] || null;
+    if (this.closestResult?.[selector]) {return this.closestResult[selector];}
+    let node = this;
+    while (node) {
+      if (matchesSelector(node, selector)) {return node;}
+      node = node.parentNode;
+    }
+    return null;
   }
 
   querySelectorAll(selector) {
     const matches = [];
     const walk = (node) => {
+      let matched = false;
       if (selector === "input" && node.tagName === "INPUT") {
         matches.push(node);
+        matched = true;
       }
       if (selector === "input[type='checkbox']" && node.tagName === "INPUT") {
         matches.push(node);
+        matched = true;
       }
       if (selector === "input[type='checkbox']:checked" && node.tagName === "INPUT" && node.checked) {
         matches.push(node);
+        matched = true;
       }
       if (selector === "[data-block]" && node.dataset?.block !== undefined) {
+        matches.push(node);
+        matched = true;
+      }
+      if (!matched && matchesSelector(node, selector)) {
         matches.push(node);
       }
       (node.children || []).forEach(walk);
@@ -128,8 +146,33 @@ class FakeElement {
       const value = selector.split('"')[1];
       return findFirst(this, (node) => node.dataset?.timeline === value);
     }
-    return null;
+    return findFirst(this, (node) => matchesSelector(node, selector));
   }
+}
+
+function matchesSelector(node, selector) {
+  if (selector === "[data-day-row]") {return node.dataset?.dayRow !== undefined;}
+  if (selector === "[data-block-add]") {return node.dataset?.blockAdd !== undefined;}
+  if (selector === "[data-block-remove]") {return node.dataset?.blockRemove !== undefined;}
+  if (selector === "[data-day-duplicate]") {return node.dataset?.dayDuplicate !== undefined;}
+  const testAttr = selector?.match?.(/^\[data-test-skedpal='([^']+)'\]$/u);
+  if (testAttr) {return node.attributes?.["data-test-skedpal"] === testAttr[1];}
+  const dataAttr = selector?.match?.(/^\[data-([a-z-]+)(?:="([^"]+)")?\]$/u);
+  if (dataAttr) {
+    const key = dataAttr[1].replace(/-([a-z])/gu, (_, char) => char.toUpperCase());
+    if (dataAttr[2] === undefined) {return node.dataset?.[key] !== undefined;}
+    return String(node.dataset?.[key]) === dataAttr[2];
+  }
+  if (selector === "button") {
+    return node.tagName === "BUTTON";
+  }
+  if (selector === "input[type='checkbox']") {
+    return node.tagName === "INPUT";
+  }
+  if (selector === "input[type='checkbox']:checked") {
+    return node.tagName === "INPUT" && node.checked;
+  }
+  return false;
 }
 
 function findFirst(root, predicate) {
@@ -208,6 +251,7 @@ elements.set("task-timemap-options", new FakeElement("div"));
 function installDomStubs() {
   const docHandlers = {};
   global.document = {
+    _handlers: docHandlers,
     createElement: (tag) => new FakeElement(tag),
     createTextNode: (text) => ({ nodeType: 3, textContent: text }),
     querySelectorAll: () => [],
@@ -245,6 +289,8 @@ domRefs.timeMapFormWrap = elements.get("timemap-form-wrap");
 domRefs.timeMapToggle = elements.get("timemap-toggle");
 domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
 const timeMaps = await import("../src/ui/time-maps.js");
+const timeMapDayUtils = await import("../src/ui/time-map-day-utils.js");
+const timeMapDayDuplicateActions = await import("../src/ui/time-map-day-duplicate-actions.js");
 const timeMapData = await import("../src/ui/time-map-data.js");
 const timeMapHolidayFallback = await import("../src/ui/time-map-holiday-fallback.js");
 const {
@@ -275,6 +321,8 @@ const {
   buildValidatedTimeMapFormData,
   resolveTimeMapSubmitDefaultState
 } = timeMapData;
+const { getDuplicatedRulesForSelectedDays } = timeMapDayUtils;
+const { handleDuplicateDayPickerClick, setupDuplicateDayPickerOutsideDismiss } = timeMapDayDuplicateActions;
 const { syncTimeMapHolidayFallbackOptions } = timeMapHolidayFallback;
 
 describe("time maps", () => {
@@ -1493,6 +1541,120 @@ describe("time maps", () => {
     });
   });
 
+  it("duplicates the current time range to selected days and preserves the rest", () => {
+    const sourceRow = createRow({
+      day: 1,
+      blocks: [{ startTime: "08:00", endTime: "10:30" }]
+    });
+    const rows = [
+      sourceRow,
+      createRow({ day: 3, blocks: [{ startTime: "12:00", endTime: "14:30" }] }),
+      createRow({ day: 5, blocks: [{ startTime: "16:00", endTime: "18:00" }] })
+    ];
+
+    const rules = getDuplicatedRulesForSelectedDays(
+      { children: rows, querySelectorAll: () => rows },
+      sourceRow,
+      [2, 5],
+      collectTimeMapRules
+    );
+    assert.deepStrictEqual(
+      rules.map((rule) => `${rule.day}:${rule.startTime}-${rule.endTime}`),
+      [
+        "1:08:00-10:30",
+        "2:08:00-10:30",
+        "3:12:00-14:30",
+        "5:08:00-10:30"
+      ]
+    );
+  });
+
+  it("handles duplicate day picker toggle, selection, apply, and cancel actions", () => {
+    const rows = new FakeElement("div");
+    const dayRow = new FakeElement("div");
+    dayRow.dataset.dayRow = "1";
+    const otherDayRow = new FakeElement("div");
+    otherDayRow.dataset.dayRow = "2";
+    const picker = new FakeElement("div");
+    picker.dataset.dayDuplicatePicker = "true";
+    picker.hidden = true;
+    const otherPicker = new FakeElement("div");
+    otherPicker.dataset.dayDuplicatePicker = "true";
+    otherPicker.hidden = false;
+    const duplicateButton = new FakeElement("button");
+    duplicateButton.dataset.dayDuplicate = "true";
+    const optionOne = new FakeElement("button");
+    optionOne.dataset.duplicateTargetDay = "1";
+    optionOne.dataset.selected = "true";
+    const optionTwo = new FakeElement("button");
+    optionTwo.dataset.duplicateTargetDay = "2";
+    optionTwo.dataset.selected = "false";
+    const applyButton = new FakeElement("button");
+    applyButton.dataset.dayDuplicateApply = "true";
+    const cancelButton = new FakeElement("button");
+    cancelButton.dataset.dayDuplicateCancel = "true";
+    rows.appendChild(dayRow);
+    rows.appendChild(otherDayRow);
+    dayRow.appendChild(duplicateButton);
+    dayRow.appendChild(picker);
+    otherDayRow.appendChild(otherPicker);
+    picker.appendChild(optionOne);
+    picker.appendChild(optionTwo);
+    picker.appendChild(applyButton);
+    picker.appendChild(cancelButton);
+
+    assert.strictEqual(handleDuplicateDayPickerClick(duplicateButton, rows, () => false), true);
+    assert.strictEqual(picker.hidden, false);
+    assert.strictEqual(otherPicker.hidden, true);
+
+    assert.strictEqual(handleDuplicateDayPickerClick(optionTwo, rows, () => false), true);
+    assert.strictEqual(optionTwo.dataset.selected, "true");
+    assert.strictEqual(optionTwo.attributes["aria-pressed"], "true");
+
+    let appliedDays = [];
+    assert.strictEqual(handleDuplicateDayPickerClick(applyButton, rows, ({ selectedDays }) => {
+      appliedDays = selectedDays;
+      return true;
+    }), true);
+    assert.deepStrictEqual(appliedDays, [1, 2]);
+    assert.strictEqual(picker.hidden, true);
+
+    picker.hidden = false;
+    assert.strictEqual(handleDuplicateDayPickerClick(cancelButton, rows, () => false), true);
+    assert.strictEqual(picker.hidden, true);
+    assert.strictEqual(handleDuplicateDayPickerClick(new FakeElement("button"), rows, () => false), false);
+  });
+
+  it("closes duplicate day pickers on outside clicks and cleans up the listener", () => {
+    const rows = new FakeElement("div");
+    const dayRow = new FakeElement("div");
+    dayRow.dataset.dayRow = "1";
+    const picker = new FakeElement("div");
+    picker.dataset.dayDuplicatePicker = "true";
+    picker.hidden = false;
+    const pickerButton = new FakeElement("button");
+    pickerButton.dataset.duplicateTargetDay = "2";
+    const duplicateButton = new FakeElement("button");
+    duplicateButton.dataset.dayDuplicate = "true";
+    rows.appendChild(dayRow);
+    dayRow.appendChild(duplicateButton);
+    dayRow.appendChild(picker);
+    picker.appendChild(pickerButton);
+
+    const cleanupFns = [];
+    const cleanup = setupDuplicateDayPickerOutsideDismiss(rows, cleanupFns);
+    document._handlers.click({ target: pickerButton });
+    assert.strictEqual(picker.hidden, false);
+    document._handlers.click({ target: duplicateButton });
+    assert.strictEqual(picker.hidden, false);
+    document._handlers.click({ target: new FakeElement("button") });
+    assert.strictEqual(picker.hidden, true);
+
+    cleanup();
+    assert.strictEqual(document._handlers.click, undefined);
+    assert.strictEqual(cleanupFns.length, 1);
+  });
+
   it("keeps inline day actions free of native hover titles", () => {
     const dayRows = elements.get("timemap-day-rows");
     renderDayRows(dayRows, [
@@ -1501,11 +1663,21 @@ describe("time maps", () => {
 
     const addButton = findByTestAttr(dayRows, "timemap-block-add");
     const duplicateButton = findByTestAttr(dayRows, "timemap-day-duplicate");
+    const pickerDays = findByTestAttr(dayRows, "timemap-day-duplicate-picker-days");
 
     assert.strictEqual(addButton.attributes["aria-label"], "Add time range");
-    assert.strictEqual(duplicateButton.attributes["aria-label"], "Duplicate to all");
+    assert.strictEqual(duplicateButton.attributes["aria-label"], "Duplicate");
     assert.strictEqual(addButton.title, undefined);
     assert.strictEqual(duplicateButton.title, undefined);
+    assert.strictEqual(pickerDays.children.length, dayOptions.length);
+    pickerDays.children.forEach((button) => {
+      assert.strictEqual(button.dataset.selected, "true");
+      assert.strictEqual(button.attributes["aria-pressed"], "true");
+    });
+    assert.strictEqual(
+      pickerDays.children.filter((button) => button.dataset.sourceDay === "true").length,
+      1
+    );
   });
 
   it("wires day list interactions and cleans up listeners", () => {

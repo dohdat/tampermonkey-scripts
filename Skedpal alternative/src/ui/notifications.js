@@ -356,22 +356,30 @@ export function setNotificationCenterTab(tab) {
   renderNotificationCenterContent();
 }
 
-async function dismissSelectedDueSoonNotifications(taskRows = [], selectedIds = [], options = {}) {
+async function dismissSelectedTaskReminderNotifications(taskRows = [], selectedIds = [], options = {}) {
   const selectedIdSet = new Set(selectedIds);
-  const taskIds = taskRows
-    .filter((row) => (
-      Number(row.notificationDeadlineNotificationCount) > 0 &&
-      selectedIdSet.has(getNotificationTaskRowReadId(row))
-    ))
-    .map((row) => row.id)
-    .filter(Boolean);
-  const uniqueTaskIds = [...new Set(taskIds)];
-  if (!uniqueTaskIds.length) {return;}
-  const dismissFn = options.dismissDueSoonNotificationFn ||
+  const selectedRows = taskRows.filter((row) =>
+    row?.id && selectedIdSet.has(getNotificationTaskRowReadId(row))
+  );
+  const overdueTaskIds = selectedRows
+    .filter((row) => Number(row.notificationReminderCount) > 0)
+    .map((row) => row.id);
+  const dueSoonTaskIds = selectedRows
+    .filter((row) =>
+      Number(row.notificationReminderCount) <= 0 &&
+      Number(row.notificationDeadlineNotificationCount) > 0
+    )
+    .map((row) => row.id);
+  if (!overdueTaskIds.length && !dueSoonTaskIds.length) {return;}
+  const dismissOverdueFn = options.dismissOverdueReminderNotificationFn ||
     (await import("./tasks/task-reminders.js")).dismissOverdueTaskReminders;
-  await Promise.all(uniqueTaskIds.map((taskId) =>
-    dismissFn(taskId, { source: TASK_DEADLINE_NOTIFICATION_SOURCE })
-  ));
+  const dismissDueSoonFn = options.dismissDueSoonNotificationFn || dismissOverdueFn;
+  await Promise.all([
+    ...[...new Set(overdueTaskIds)].map((taskId) => dismissOverdueFn(taskId)),
+    ...[...new Set(dueSoonTaskIds)].map((taskId) =>
+      dismissDueSoonFn(taskId, { source: TASK_DEADLINE_NOTIFICATION_SOURCE })
+    )
+  ]);
 }
 
 export async function markAllNotificationCenterRead(options = {}) {
@@ -381,7 +389,7 @@ export async function markAllNotificationCenterRead(options = {}) {
     return;
   }
   const taskRows = getNotificationTaskRows();
-  await dismissSelectedDueSoonNotifications(taskRows, selectedIds, options);
+  await dismissSelectedTaskReminderNotifications(taskRows, selectedIds, options);
   await persistSelectedStaleOneOffSnoozes(taskRows, selectedIds, options);
   markNotificationReadIds(selectedIds);
   clearNotificationSelectedReadIds();

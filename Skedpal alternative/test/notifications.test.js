@@ -1151,6 +1151,58 @@ describe("notifications", () => {
     assert.strictEqual(markReadButton.disabled, false);
   });
 
+  it("dismisses selected overdue reminders when marking read", async () => {
+    const originalDateNow = Date.now;
+    const now = new Date(2026, 3, 26, 10, 0, 0);
+    const calls = [];
+
+    try {
+      Date.now = () => now.getTime();
+      state.tasksCache = [
+        {
+          id: "reminder-1",
+          title: "Follow up",
+          scheduleStatus: "unscheduled",
+          reminders: [
+            {
+              id: "normal-reminder-1",
+              remindAt: new Date(now.getTime() - 60000).toISOString(),
+              dismissedAt: ""
+            }
+          ]
+        }
+      ];
+
+      openNotificationCenter({ tab: "notifications" });
+      const content = elements.get("notification-center-content");
+      const reminderDots = findByTestId(content, "notification-center-task-unread-dot");
+      assert.strictEqual(reminderDots.length, 1);
+
+      toggleNotificationCenterSelection(reminderDots[0].dataset.notificationSelect);
+      await markAllNotificationCenterRead({
+        dismissOverdueReminderNotificationFn: async (taskId, options) => {
+          calls.push({ taskId, options });
+          state.tasksCache = state.tasksCache.map((task) => task.id === taskId
+            ? {
+              ...task,
+              reminders: task.reminders.map((entry) => ({
+                ...entry,
+                dismissedAt: now.toISOString()
+              }))
+            }
+            : task);
+        }
+      });
+
+      assert.deepStrictEqual(calls, [{ taskId: "reminder-1", options: undefined }]);
+      assert.strictEqual(findByTestId(content, "notification-center-task-row").length, 0);
+      assert.strictEqual(findByTestId(content, "notification-center-empty").length, 1);
+      assert.strictEqual(elements.get("notification-toggle-badge").classList.contains("hidden"), true);
+    } finally {
+      Date.now = originalDateNow;
+    }
+  });
+
   it("dismisses selected due soon notifications when marking read", async () => {
     const originalDateNow = Date.now;
     const now = new Date(2026, 3, 26, 10, 0, 0);

@@ -235,6 +235,7 @@ domRefs.taskToggle = new FakeElement("button");
 domRefs.taskFormWrap = new FakeElement("div");
 
 const actions = await import("../src/ui/tasks/tasks-actions.js");
+const { handleRepeatOccurrenceMove } = await import("../src/ui/tasks/repeat-occurrence-move.js");
 const {
   cleanupScheduleSummaryInteractions,
   focusScheduleSummaryTask,
@@ -1457,9 +1458,27 @@ describe("tasks actions", () => {
       showUndoBannerFn: () => {}
     });
 
+    await handleRepeatOccurrenceMove("task-1", "2026-05-03", "2026-05-04", {
+      tasksCache: state.tasksCache,
+      handleMoveActionFn: async (options) => {
+        calls.push([
+          "move",
+          options.taskId,
+          options.fromOccurrenceIso,
+          options.toOccurrenceIso,
+          options.tasksCache.length
+        ]);
+      },
+      loadTasksFn: async () => [],
+      saveTaskFn: async () => {},
+      closeRepeatCompleteModalFn: () => {},
+      showUndoBannerFn: () => {}
+    });
+
     assert.deepStrictEqual(calls, [
       ["complete", "task-1", "2026-05-02", 1],
-      ["remove", "task-1", "2026-05-03", 1]
+      ["remove", "task-1", "2026-05-03", 1],
+      ["move", "task-1", "2026-05-03", "2026-05-04", 1]
     ]);
   });
 

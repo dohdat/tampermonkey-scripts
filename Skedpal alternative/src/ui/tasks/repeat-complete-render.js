@@ -1,5 +1,6 @@
 import {
   checkboxCheckedIconSvg,
+  REPEAT_COMPLETE_EDIT_LATEST_LABEL,
   REPEAT_COMPLETE_REMOVE_LATEST_LABEL
 } from "../constants.js";
 import { formatDate } from "../utils.js";
@@ -85,6 +86,19 @@ function buildRemoveLatestCompletedButton({ task, date }) {
     testId: "repeat-complete-remove-latest"
   });
   return button;
+}
+
+function buildEditLatestCompletedButton({ task, date }) {
+  return buildIconButton({
+    label: REPEAT_COMPLETE_EDIT_LATEST_LABEL,
+    preset: "edit",
+    className: "title-icon-btn h-5 w-5 border-slate-700 bg-transparent text-slate-300 shrink-0",
+    dataset: {
+      repeatCompleteEditTask: task.id,
+      repeatCompleteEditDate: date.toISOString()
+    },
+    testId: "repeat-complete-edit-latest"
+  });
 }
 
 function buildOccurrenceTitle(task, displayDate) {
@@ -254,6 +268,7 @@ export function buildCompletedOccurrenceRow({ task, date, occurrenceId, complete
   details.appendChild(buildCompletedOccurrenceTime(completedAt));
   side.appendChild(status);
   if (canRemove) {
+    side.appendChild(buildEditLatestCompletedButton({ task, date }));
     side.appendChild(buildRemoveLatestCompletedButton({ task, date }));
   }
   row.appendChild(details);

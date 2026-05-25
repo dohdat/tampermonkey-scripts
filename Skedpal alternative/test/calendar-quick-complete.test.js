@@ -239,4 +239,36 @@ describe("calendar quick complete", () => {
     assert.strictEqual(typeof repeatEvent.detail.occurrenceIso, "string");
     window.removeEventListener("skedpal:repeat-occurrence-complete", handleRepeatComplete);
   });
+
+  it("dispatches the completion day for completion-based daily repeats", async () => {
+    let repeatEvent = null;
+    const handleRepeatComplete = (event) => {
+      repeatEvent = event;
+    };
+    window.addEventListener("skedpal:repeat-occurrence-complete", handleRepeatComplete);
+    const start = new Date("2026-05-25T09:00:00.000Z");
+    const end = new Date("2026-05-25T09:30:00.000Z");
+    const completedAt = new Date("2026-05-23T16:56:00.000Z");
+    const expected = new Date(completedAt);
+    expected.setHours(23, 59, 59, 999);
+    state.tasksCache = [
+      {
+        id: "task-completion-repeat",
+        title: "Completion repeat",
+        scheduleStatus: "scheduled",
+        repeat: { type: "custom", unit: "day", interval: 2, dayMode: "completion" },
+        scheduledInstances: [{ start: start.toISOString(), end: end.toISOString() }]
+      }
+    ];
+
+    await completeScheduledTask(
+      { taskId: "task-completion-repeat", start, end },
+      { now: completedAt }
+    );
+
+    assert.ok(repeatEvent);
+    assert.strictEqual(repeatEvent.detail.taskId, "task-completion-repeat");
+    assert.strictEqual(repeatEvent.detail.occurrenceIso, expected.toISOString());
+    window.removeEventListener("skedpal:repeat-occurrence-complete", handleRepeatComplete);
+  });
 });

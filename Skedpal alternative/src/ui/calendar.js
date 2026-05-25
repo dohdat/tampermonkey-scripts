@@ -1,8 +1,7 @@
 import { CALENDAR_DEFAULT_VIEW_MODE, CALENDAR_SPLIT_VIEW_MODE } from "../core/constants.js";
 import {
   MINUTES_PER_HOUR, MS_PER_MINUTE, SPLIT_VIEW_FOCUS_OFFSET_PX,
-  SPLIT_VIEW_FOCUS_PADDING_PX, END_OF_DAY_HOUR, END_OF_DAY_MINUTE, END_OF_DAY_MS,
-  END_OF_DAY_SECOND, THREE_THOUSAND_FIVE_HUNDRED, TASK_REPEAT_NONE,
+  SPLIT_VIEW_FOCUS_PADDING_PX, THREE_THOUSAND_FIVE_HUNDRED, TASK_REPEAT_NONE,
   TASK_STATUS_COMPLETED, TASK_STATUS_UNSCHEDULED, domRefs
 } from "./constants.js";
 import { state } from "./state/page-state.js";
@@ -37,6 +36,7 @@ import {
 import {
   cleanupCalendarEventModal, initCalendarEventModal, openCalendarEventModal, openExternalEventModal
 } from "./calendar-event-modal.js";
+import { buildRepeatOccurrenceCompletionIso } from "./calendar-event-modal-models.js";
 import {
   ensureExternalEvents, hydrateExternalEvents, cancelExternalEventsPrefetch,
   markExternalEventsCacheDirty, syncExternalEventsCache
@@ -115,12 +115,8 @@ function runNextExternalDelete() {
 }
 
 function emitTasksUpdated() { window.dispatchEvent(new Event("skedpal:tasks-updated")); }
-function getOccurrenceIsoFromMeta(eventMeta) {
-  if (!eventMeta?.start) {return null;}
-  const occurrenceDate = new Date(eventMeta.start);
-  if (Number.isNaN(occurrenceDate.getTime())) {return null;}
-  occurrenceDate.setHours(END_OF_DAY_HOUR, END_OF_DAY_MINUTE, END_OF_DAY_SECOND, END_OF_DAY_MS);
-  return occurrenceDate.toISOString();
+function getOccurrenceIsoFromMeta(task, eventMeta, now = new Date()) {
+  return buildRepeatOccurrenceCompletionIso(task, eventMeta, now) || null;
 }
 
 function formatTaskCountLabel(count, action) {
@@ -134,7 +130,7 @@ export async function completeScheduledTask(eventMeta, options = {}) {
   if (!task) {return;}
   const shouldHoldForFeedback = triggerCalendarCompletionFeedback(completeBtn);
   if (task.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE) {
-    const occurrenceIso = getOccurrenceIsoFromMeta(eventMeta);
+    const occurrenceIso = getOccurrenceIsoFromMeta(task, eventMeta, options.now);
     if (!occurrenceIso) {return;}
     await waitForTaskCompletionFeedback(shouldHoldForFeedback);
     window.dispatchEvent(

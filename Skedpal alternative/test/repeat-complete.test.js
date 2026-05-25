@@ -4,6 +4,7 @@ import { describe, it, before, beforeEach } from "mocha";
 import { state } from "../src/ui/state/page-state.js";
 import {
   domRefs,
+  REPEAT_COMPLETE_COMPLETED_ID,
   REPEAT_COMPLETE_COMPLETED_LIMIT,
   REPEAT_COMPLETE_PREVIEW_LIMIT
 } from "../src/ui/constants.js";
@@ -19,6 +20,8 @@ class FakeElement {
     this.innerHTML = "";
     this.id = "";
     this.disabled = false;
+    this.value = "";
+    this.clicked = false;
     this.classList = {
       add: (...names) => {
         const current = new Set(this.className.split(" ").filter(Boolean));
@@ -57,8 +60,32 @@ class FakeElement {
     this.attributes[name] = value;
   }
 
+  getAttribute(name) {
+    return this.attributes[name];
+  }
+
   querySelectorAll() {
     return [];
+  }
+
+  closest(selector) {
+    if (selector === "[data-repeat-complete-edit-date]" && this.dataset.repeatCompleteEditDate) {
+      return this;
+    }
+    if (selector === "[data-repeat-complete-remove-date]" && this.dataset.repeatCompleteRemoveDate) {
+      return this;
+    }
+    if (selector === "[data-repeat-complete-separator]" && this.dataset.repeatCompleteSeparator) {
+      return this;
+    }
+    if (selector === "[data-repeat-complete-selectable]" && this.dataset.repeatCompleteSelectable) {
+      return this;
+    }
+    return this.parentElement?.closest?.(selector) || null;
+  }
+
+  click() {
+    this.clicked = true;
   }
 }
 
@@ -91,10 +118,17 @@ describe("repeat complete modal", () => {
   let refreshOpenRepeatCompleteModal = null;
   let setRepeatCompleteSelection = null;
   let getRepeatCompleteSelection = null;
+  let setRepeatCompleteEditTarget = null;
+  let getRepeatCompleteEditTarget = null;
+  let handleRepeatCompleteListClick = null;
+  let handleRepeatCompleteConfirm = null;
+  let handleRepeatCompleteDatePickerChange = null;
 
   before(async () => {
+    global.Element = FakeElement;
     global.document = {
       createElement: (tagName) => new FakeElement(tagName),
+      getElementById: () => null,
       body: new FakeElement("body")
     };
     domRefs.repeatCompleteModal = new FakeElement("div");
@@ -108,6 +142,12 @@ describe("repeat complete modal", () => {
     refreshOpenRepeatCompleteModal = module.refreshOpenRepeatCompleteModal;
     setRepeatCompleteSelection = module.setRepeatCompleteSelection;
     getRepeatCompleteSelection = module.getRepeatCompleteSelection;
+    setRepeatCompleteEditTarget = module.setRepeatCompleteEditTarget;
+    getRepeatCompleteEditTarget = module.getRepeatCompleteEditTarget;
+    const listClickModule = await import("../src/ui/tasks/repeat-complete-list-click.js");
+    handleRepeatCompleteListClick = listClickModule.handleRepeatCompleteListClick;
+    handleRepeatCompleteConfirm = listClickModule.handleRepeatCompleteConfirm;
+    handleRepeatCompleteDatePickerChange = listClickModule.handleRepeatCompleteDatePickerChange;
   });
 
   beforeEach(() => {
@@ -116,6 +156,7 @@ describe("repeat complete modal", () => {
     domRefs.repeatCompleteEmpty.children = [];
     domRefs.repeatCompleteEmpty.className = "";
     domRefs.repeatCompleteModal.className = "";
+    domRefs.repeatCompleteModal.dataset = {};
     domRefs.repeatCompleteConfirmBtn.className = "";
     domRefs.repeatCompleteConfirmBtn.textContent = "";
     domRefs.repeatCompleteConfirmBtn.disabled = false;
@@ -226,7 +267,7 @@ describe("repeat complete modal", () => {
     }
   });
 
-  it("renders a remove action only for the most recent completed entry", () => {
+  it("renders edit and remove actions only for the most recent completed entry", () => {
     const latest = new Date(2026, 0, 10, 23, 59, 59, 999);
     const task = {
       id: "task-remove-latest",
@@ -249,6 +290,164 @@ describe("repeat complete modal", () => {
     assert.strictEqual(removeButtons.length, 1);
     assert.strictEqual(removeButtons[0].dataset.repeatCompleteRemoveTask, task.id);
     assert.strictEqual(removeButtons[0].dataset.repeatCompleteRemoveDate, latest.toISOString());
+    const editButtons = findByTestId(
+      domRefs.repeatCompleteList,
+      "repeat-complete-edit-latest"
+    );
+    assert.strictEqual(editButtons.length, 1);
+    assert.strictEqual(editButtons[0].dataset.repeatCompleteEditTask, task.id);
+    assert.strictEqual(editButtons[0].dataset.repeatCompleteEditDate, latest.toISOString());
+  });
+
+  it("switches the confirm action into update mode when editing a completed occurrence", () => {
+    const latest = new Date(2026, 0, 10, 23, 59, 59, 999);
+    const task = {
+      id: "task-edit-latest",
+      title: "Repeat task",
+      startFrom: new Date(2026, 0, 5, 8, 0, 0, 0),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      completedOccurrences: [latest.toISOString()]
+    };
+
+    openRepeatCompleteModal(task);
+    setRepeatCompleteEditTarget(task.id, latest.toISOString());
+
+    assert.deepStrictEqual(getRepeatCompleteEditTarget(), {
+      taskId: task.id,
+      occurrenceIso: latest.toISOString()
+    });
+    assert.strictEqual(domRefs.repeatCompleteConfirmBtn.textContent, "Update Completion");
+    assert.strictEqual(domRefs.repeatCompleteConfirmBtn.disabled, false);
+
+    setRepeatCompleteEditTarget("", "");
+    assert.deepStrictEqual(getRepeatCompleteEditTarget(), {
+      taskId: "",
+      occurrenceIso: ""
+    });
+    assert.strictEqual(domRefs.repeatCompleteConfirmBtn.textContent, "Confirm Selection");
+  });
+
+  it("opens the date picker when editing the latest completed entry", async () => {
+    const latest = new Date(2026, 0, 10, 23, 59, 59, 999);
+    const task = {
+      id: "task-edit-date-picker",
+      title: "Repeat task",
+      startFrom: new Date(2026, 0, 5, 8, 0, 0, 0),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      completedOccurrences: [latest.toISOString()]
+    };
+    const pickerInput = new FakeElement("input");
+    const originalGetElementById = document.getElementById;
+
+    document.getElementById = (id) =>
+      id === "repeat-complete-date-picker" ? pickerInput : null;
+
+    try {
+      openRepeatCompleteModal(task);
+      const [editButton] = findByTestId(
+        domRefs.repeatCompleteList,
+        "repeat-complete-edit-latest"
+      );
+
+      await handleRepeatCompleteListClick({ target: editButton });
+
+      assert.strictEqual(pickerInput.clicked, true);
+      assert.strictEqual(pickerInput.value, "2026-01-10");
+      assert.strictEqual(pickerInput.dataset.repeatCompleteMoveTask, task.id);
+      assert.strictEqual(pickerInput.dataset.repeatCompleteMoveFrom, latest.toISOString());
+      assert.strictEqual(domRefs.repeatCompleteConfirmBtn.textContent, "Confirm Selection");
+    } finally {
+      document.getElementById = originalGetElementById;
+    }
+  });
+
+  it("handles occurrence selection and completed section toggles from list clicks", async () => {
+    const option = new FakeElement("button");
+    option.dataset.repeatCompleteSelectable = "true";
+    option.dataset.repeatCompleteTask = "task-list-click";
+    option.dataset.repeatCompleteDate = new Date(2026, 0, 12, 23, 59, 59, 999).toISOString();
+    domRefs.repeatCompleteList.children = [option];
+    domRefs.repeatCompleteModal.dataset = {};
+
+    await handleRepeatCompleteListClick({ target: option });
+
+    assert.deepStrictEqual(getRepeatCompleteSelection(), {
+      taskId: "task-list-click",
+      occurrenceIso: option.dataset.repeatCompleteDate
+    });
+
+    const separator = new FakeElement("button");
+    const section = new FakeElement("div");
+    separator.dataset.repeatCompleteSeparator = "true";
+    separator.setAttribute("aria-controls", "completed-section");
+    section.classList.add("hidden");
+    const originalGetElementById = document.getElementById;
+    document.getElementById = (id) => (id === "completed-section" ? section : null);
+
+    try {
+      await handleRepeatCompleteListClick({ target: separator });
+      assert.strictEqual(section.classList.contains("hidden"), false);
+      assert.strictEqual(separator.attributes["aria-expanded"], "true");
+
+      await handleRepeatCompleteListClick({ target: separator });
+      assert.strictEqual(section.classList.contains("hidden"), true);
+      assert.strictEqual(separator.attributes["aria-expanded"], "false");
+    } finally {
+      document.getElementById = originalGetElementById;
+    }
+  });
+
+  it("routes remove and confirm clicks through repeat occurrence actions", async () => {
+    const removeButton = new FakeElement("button");
+    removeButton.dataset.repeatCompleteRemoveTask = "missing-repeat-task";
+    removeButton.dataset.repeatCompleteRemoveDate = new Date(
+      2026,
+      0,
+      10,
+      23,
+      59,
+      59,
+      999
+    ).toISOString();
+
+    await handleRepeatCompleteListClick({ target: removeButton });
+
+    setRepeatCompleteSelection("", "");
+    await assert.doesNotReject(() => handleRepeatCompleteConfirm());
+
+    state.tasksCache = [];
+    setRepeatCompleteSelection(
+      "missing-repeat-task",
+      new Date(2026, 0, 12, 23, 59, 59, 999).toISOString()
+    );
+    await assert.doesNotReject(() => handleRepeatCompleteConfirm());
+  });
+
+  it("moves the edited completion when a date picker date is selected", async () => {
+    const input = new FakeElement("input");
+    input.value = "2026-01-12";
+    input.dataset.repeatCompleteMoveTask = "missing-date-picker-change";
+    input.dataset.repeatCompleteMoveFrom = new Date(2026, 0, 10, 23, 59, 59, 999).toISOString();
+    state.tasksCache = [];
+
+    await assert.doesNotReject(() => handleRepeatCompleteDatePickerChange({ currentTarget: input }));
+
+    assert.strictEqual(input.value, "");
+    assert.strictEqual(input.dataset.repeatCompleteMoveTask, undefined);
+    assert.strictEqual(input.dataset.repeatCompleteMoveFrom, undefined);
+  });
+
+  it("ignores invalid completion date picker selections", async () => {
+    const input = new FakeElement("input");
+    const calls = [];
+    input.value = "2026-02-31";
+    input.dataset.repeatCompleteMoveTask = "task-invalid-date-picker-change";
+    input.dataset.repeatCompleteMoveFrom = new Date(2026, 0, 10, 23, 59, 59, 999).toISOString();
+
+    await handleRepeatCompleteDatePickerChange({ currentTarget: input });
+
+    assert.deepStrictEqual(calls, []);
+    assert.strictEqual(input.value, "");
   });
 
   it("formats completed section ranges across different years", () => {
@@ -449,6 +648,7 @@ describe("repeat complete modal", () => {
 
     try {
       assert.deepStrictEqual(getRepeatCompleteSelection(), { taskId: "", occurrenceIso: "" });
+      assert.deepStrictEqual(getRepeatCompleteEditTarget(), { taskId: "", occurrenceIso: "" });
       assert.doesNotThrow(() => setRepeatCompleteSelection("task-1", "2026-01-05T23:59:59.999Z"));
     } finally {
       domRefs.repeatCompleteModal = originalModal;
@@ -1145,6 +1345,36 @@ describe("repeat complete modal", () => {
     refreshOpenRepeatCompleteModal();
 
     assert.strictEqual(domRefs.repeatCompleteModal.dataset.repeatCompleteTaskId, task.id);
+  });
+
+  it("keeps the completed history expanded while refreshing the open modal", () => {
+    const originalGetElementById = document.getElementById;
+    const task = {
+      id: "task-refresh-expanded",
+      title: "Refresh expanded modal",
+      startFrom: new Date(2026, 0, 5, 8, 0, 0, 0),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      completedOccurrences: buildCompletedIsoList(new Date(2026, 0, 10), 2)
+    };
+
+    try {
+      state.tasksCache = [task];
+      openRepeatCompleteModal(task, { expandCompleted: true });
+      document.getElementById = (id) =>
+        id === REPEAT_COMPLETE_COMPLETED_ID
+          ? findByTestId(domRefs.repeatCompleteList, "repeat-complete-completed-wrap")[0] || null
+          : originalGetElementById(id);
+
+      refreshOpenRepeatCompleteModal();
+
+      const wraps = findByTestId(
+        domRefs.repeatCompleteList,
+        "repeat-complete-completed-wrap"
+      );
+      assert.strictEqual(wraps[wraps.length - 1].className.includes("hidden"), false);
+    } finally {
+      document.getElementById = originalGetElementById;
+    }
   });
 
 });

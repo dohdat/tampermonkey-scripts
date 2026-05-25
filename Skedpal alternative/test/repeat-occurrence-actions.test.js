@@ -3,6 +3,7 @@ import { beforeEach, describe, it } from "mocha";
 
 import {
   handleRepeatOccurrenceCompleteAction,
+  handleRepeatOccurrenceMoveAction,
   handleRepeatOccurrenceRemoveAction,
   queueRepeatOccurrenceReschedule,
   resetQueuedRepeatOccurrenceRescheduleForTest
@@ -254,6 +255,104 @@ describe("repeat occurrence actions", () => {
     }
   });
 
+  it("stores the selected occurrence day by default for completion-based daily repeats", async () => {
+    let savedPayload = null;
+    const completedAt = new Date("2026-05-23T16:56:00.000Z");
+
+    await handleRepeatOccurrenceCompleteAction({
+      taskId: "task-completion-repeat",
+      occurrenceIso: "2026-05-25T23:59:59.999Z",
+      now: completedAt,
+      tasksCache: [
+        {
+          id: "task-completion-repeat",
+          title: "Water plant",
+          repeat: { type: "custom", unit: "day", interval: 2, dayMode: "completion" },
+          completedOccurrences: ["2026-05-19"]
+        }
+      ],
+      saveTask: async (payload) => {
+        savedPayload = payload;
+      },
+      loadTasks: async () => {},
+      closeRepeatCompleteModal: () => {},
+      showUndoBanner: () => {}
+    });
+
+    assert.deepStrictEqual(savedPayload.completedOccurrences[1], {
+      occurrenceDate: "2026-05-25T23:59:59.999Z",
+      completedAt: completedAt.toISOString()
+    });
+  });
+
+  it("stores repeat modal completion dates from the selected due date minus the repeat interval", async () => {
+    let savedPayload = null;
+    const completedAt = new Date("2026-05-24T17:12:00.000Z");
+
+    await handleRepeatOccurrenceCompleteAction({
+      taskId: "task-completion-repeat-modal",
+      occurrenceIso: "2026-05-25T23:59:59.999Z",
+      completionDateMode: "previous-interval",
+      now: completedAt,
+      tasksCache: [
+        {
+          id: "task-completion-repeat-modal",
+          title: "Water plant",
+          repeat: { type: "custom", unit: "day", interval: 2, dayMode: "completion" },
+          completedOccurrences: ["2026-05-19"]
+        }
+      ],
+      saveTask: async (payload) => {
+        savedPayload = payload;
+      },
+      loadTasks: async () => {},
+      closeRepeatCompleteModal: () => {},
+      showUndoBanner: () => {}
+    });
+
+    const expectedOccurrence = new Date("2026-05-25T23:59:59.999Z");
+    expectedOccurrence.setDate(expectedOccurrence.getDate() - 2);
+    expectedOccurrence.setHours(23, 59, 59, 999);
+    assert.deepStrictEqual(savedPayload.completedOccurrences[1], {
+      occurrenceDate: expectedOccurrence.toISOString(),
+      completedAt: completedAt.toISOString()
+    });
+  });
+
+  it("does not duplicate completion-based daily repeats already completed for the prior interval", async () => {
+    const callOrder = [];
+    const completedAt = new Date("2026-05-23T16:56:00.000Z");
+
+    await handleRepeatOccurrenceCompleteAction({
+      taskId: "task-completion-repeat-duplicate",
+      occurrenceIso: "2026-05-25T23:59:59.999Z",
+      completionDateMode: "previous-interval",
+      now: completedAt,
+      tasksCache: [
+        {
+          id: "task-completion-repeat-duplicate",
+          title: "Water plant",
+          repeat: { type: "custom", unit: "day", interval: 2, dayMode: "completion" },
+          completedOccurrences: ["2026-05-23"]
+        }
+      ],
+      saveTask: async () => {
+        callOrder.push("save");
+      },
+      loadTasks: async () => {
+        callOrder.push("load");
+      },
+      closeRepeatCompleteModal: () => {
+        callOrder.push("close");
+      },
+      showUndoBanner: () => {
+        callOrder.push("undo");
+      }
+    });
+
+    assert.deepStrictEqual(callOrder, ["close"]);
+  });
+
   it("keeps repeat completion banners short", async () => {
     let bannerMessage = "";
 
@@ -280,6 +379,167 @@ describe("repeat occurrence actions", () => {
     });
 
     assert.strictEqual(bannerMessage, "1 completion added");
+  });
+
+  it("moves a completed occurrence to a selected occurrence and preserves completion time", async () => {
+    const callOrder = [];
+    let savedPayload = null;
+    let undoHandler = null;
+    let bannerMessage = "";
+    const previousTask = {
+      id: "task-repeat-move",
+      title: "Repeat task",
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      completedOccurrences: [
+        {
+          occurrenceDate: "2026-04-10T23:59:59.999Z",
+          completedAt: "2026-04-10T19:45:00.000Z"
+        },
+        "2026-04-09"
+      ]
+    };
+
+    await handleRepeatOccurrenceMoveAction({
+      taskId: "task-repeat-move",
+      fromOccurrenceIso: "2026-04-10T23:59:59.999Z",
+      toOccurrenceIso: "2026-04-11T23:59:59.999Z",
+      tasksCache: [previousTask],
+      saveTask: async (payload) => {
+        callOrder.push("save");
+        savedPayload = payload;
+      },
+      loadTasks: async () => {
+        callOrder.push("load");
+      },
+      closeRepeatCompleteModal: () => {
+        callOrder.push("close");
+      },
+      showUndoBanner: (message, handler) => {
+        callOrder.push("undo");
+        bannerMessage = message;
+        undoHandler = handler;
+      }
+    });
+
+    assert.deepStrictEqual(callOrder, ["save", "load", "undo"]);
+    assert.strictEqual(bannerMessage, "1 completion updated");
+    assert.deepStrictEqual(savedPayload.completedOccurrences, [
+      "2026-04-09",
+      {
+        occurrenceDate: "2026-04-11T23:59:59.999Z",
+        completedAt: "2026-04-10T19:45:00.000Z"
+      }
+    ]);
+
+    await undoHandler?.();
+
+    assert.deepStrictEqual(callOrder, [
+      "save",
+      "load",
+      "undo",
+      "save",
+      "load"
+    ]);
+  });
+
+  it("moves completed occurrences that do not have a recorded completion time", async () => {
+    let savedPayload = null;
+
+    await handleRepeatOccurrenceMoveAction({
+      taskId: "task-repeat-move-string",
+      fromOccurrenceIso: "2026-04-10T23:59:59.999Z",
+      toOccurrenceIso: "2026-04-11T23:59:59.999Z",
+      tasksCache: [
+        {
+          id: "task-repeat-move-string",
+          repeat: { type: "custom", unit: "day", interval: 1 },
+          completedOccurrences: ["2026-04-10"]
+        }
+      ],
+      saveTask: async (payload) => {
+        savedPayload = payload;
+      },
+      loadTasks: async () => {},
+      closeRepeatCompleteModal: () => {},
+      showUndoBanner: () => {}
+    });
+
+    assert.deepStrictEqual(savedPayload.completedOccurrences, [
+      "2026-04-11T23:59:59.999Z"
+    ]);
+  });
+
+  it("moves a completed occurrence without duplicating an already completed target", async () => {
+    let savedPayload = null;
+
+    await handleRepeatOccurrenceMoveAction({
+      taskId: "task-repeat-move-dedupe",
+      fromOccurrenceIso: "2026-04-10T23:59:59.999Z",
+      toOccurrenceIso: "2026-04-11T23:59:59.999Z",
+      tasksCache: [
+        {
+          id: "task-repeat-move-dedupe",
+          repeat: { type: "custom", unit: "day", interval: 1 },
+          completedOccurrences: [
+            "2026-04-10T23:59:59.999Z",
+            "2026-04-11"
+          ]
+        }
+      ],
+      saveTask: async (payload) => {
+        savedPayload = payload;
+      },
+      loadTasks: async () => {},
+      closeRepeatCompleteModal: () => {},
+      showUndoBanner: () => {}
+    });
+
+    assert.deepStrictEqual(savedPayload.completedOccurrences, ["2026-04-11"]);
+  });
+
+  it("returns early when move input is missing, the task is missing, or no source marker exists", async () => {
+    const callOrder = [];
+    const invokeMove = (taskId, fromOccurrenceIso, toOccurrenceIso, tasksCache) =>
+      handleRepeatOccurrenceMoveAction({
+        taskId,
+        fromOccurrenceIso,
+        toOccurrenceIso,
+        tasksCache,
+        saveTask: async () => {
+          callOrder.push("save");
+        },
+        loadTasks: async () => {
+          callOrder.push("load");
+        },
+        closeRepeatCompleteModal: () => {
+          callOrder.push("close");
+        },
+        showUndoBanner: () => {
+          callOrder.push("undo");
+        }
+      });
+
+    await invokeMove("", "", "", []);
+    await invokeMove(
+      "missing",
+      "2026-04-10T23:59:59.999Z",
+      "2026-04-11T23:59:59.999Z",
+      []
+    );
+    await invokeMove(
+      "task-repeat-move-missing-source",
+      "2026-04-10T23:59:59.999Z",
+      "2026-04-11T23:59:59.999Z",
+      [
+        {
+          id: "task-repeat-move-missing-source",
+          repeat: { type: "custom", unit: "day", interval: 1 },
+          completedOccurrences: ["2026-04-09"]
+        }
+      ]
+    );
+
+    assert.deepStrictEqual(callOrder, []);
   });
 
   it("returns early when removal input is missing, the task is missing, or no marker changes", async () => {
@@ -350,6 +610,35 @@ describe("repeat occurrence actions", () => {
       assert.deepStrictEqual(callOrder, ["reschedule", "load"]);
     } finally {
       global.setTimeout = originalSetTimeout;
+    }
+  });
+
+  it("logs queued repeat occurrence reschedule failures", async () => {
+    const originalSetTimeout = global.setTimeout;
+    const originalWarn = console.warn;
+    const warnings = [];
+    const task = {
+      id: "task-repeat-failure",
+      title: "Repeat task",
+      repeat: { type: "custom", unit: "day", interval: 1 }
+    };
+
+    try {
+      global.setTimeout = undefined;
+      console.warn = (...args) => warnings.push(args);
+      queueRepeatOccurrenceReschedule(
+        task,
+        async () => {
+          throw new Error("reschedule failed");
+        },
+        async () => {}
+      );
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.strictEqual(warnings.length, 1);
+      assert.strictEqual(warnings[0][0], "Failed to refresh repeating task schedule.");
+    } finally {
+      global.setTimeout = originalSetTimeout;
+      console.warn = originalWarn;
     }
   });
 

@@ -11,6 +11,7 @@ import {
   REPEAT_COMPLETE_CONFIRM_LABEL,
   REPEAT_COMPLETE_OUT_OF_RANGE_ID,
   REPEAT_COMPLETE_PREVIEW_LIMIT,
+  REPEAT_COMPLETE_UPDATE_LABEL,
   TEN,
   domRefs
 } from "../constants.js";
@@ -53,6 +54,8 @@ function resetRepeatCompleteSelection() {
   if (repeatCompleteModal) {
     delete repeatCompleteModal.dataset.repeatCompleteSelectedTask;
     delete repeatCompleteModal.dataset.repeatCompleteSelectedDate;
+    delete repeatCompleteModal.dataset.repeatCompleteEditTask;
+    delete repeatCompleteModal.dataset.repeatCompleteEditDate;
   }
   if (repeatCompleteConfirmBtn) {
     repeatCompleteConfirmBtn.disabled = true;
@@ -65,6 +68,10 @@ function syncRepeatCompleteSelectionUi() {
   if (!repeatCompleteModal || !repeatCompleteList) {return;}
   const selectedTask = repeatCompleteModal.dataset.repeatCompleteSelectedTask || "";
   const selectedDate = repeatCompleteModal.dataset.repeatCompleteSelectedDate || "";
+  const hasEditTarget = Boolean(
+    repeatCompleteModal.dataset.repeatCompleteEditTask &&
+    repeatCompleteModal.dataset.repeatCompleteEditDate
+  );
   collectRepeatCompleteSelectableOptions(repeatCompleteList).forEach((option) => {
     const isSelected =
       option.dataset.repeatCompleteTask === selectedTask &&
@@ -77,7 +84,9 @@ function syncRepeatCompleteSelectionUi() {
     }
   });
   if (repeatCompleteConfirmBtn) {
-    repeatCompleteConfirmBtn.textContent = REPEAT_COMPLETE_CONFIRM_LABEL;
+    repeatCompleteConfirmBtn.textContent = hasEditTarget
+      ? REPEAT_COMPLETE_UPDATE_LABEL
+      : REPEAT_COMPLETE_CONFIRM_LABEL;
     repeatCompleteConfirmBtn.disabled = !(selectedTask && selectedDate);
   }
 }
@@ -102,6 +111,31 @@ export function getRepeatCompleteSelection() {
   return {
     taskId: repeatCompleteModal.dataset.repeatCompleteSelectedTask || "",
     occurrenceIso: repeatCompleteModal.dataset.repeatCompleteSelectedDate || ""
+  };
+}
+
+export function setRepeatCompleteEditTarget(taskId, occurrenceIso) {
+  const { repeatCompleteModal } = getRepeatCompleteRefs();
+  if (!repeatCompleteModal) {return;}
+  if (!taskId || !occurrenceIso) {
+    delete repeatCompleteModal.dataset.repeatCompleteEditTask;
+    delete repeatCompleteModal.dataset.repeatCompleteEditDate;
+    syncRepeatCompleteSelectionUi();
+    return;
+  }
+  repeatCompleteModal.dataset.repeatCompleteEditTask = taskId;
+  repeatCompleteModal.dataset.repeatCompleteEditDate = occurrenceIso;
+  syncRepeatCompleteSelectionUi();
+}
+
+export function getRepeatCompleteEditTarget() {
+  const { repeatCompleteModal } = getRepeatCompleteRefs();
+  if (!repeatCompleteModal) {
+    return { taskId: "", occurrenceIso: "" };
+  }
+  return {
+    taskId: repeatCompleteModal.dataset.repeatCompleteEditTask || "",
+    occurrenceIso: repeatCompleteModal.dataset.repeatCompleteEditDate || ""
   };
 }
 
@@ -314,6 +348,16 @@ function appendCompletedSection({ task, completedEntries, expandCompleted = fals
   repeatCompleteList.appendChild(completedWrap);
 }
 
+function isCompletedSectionExpanded() {
+  const { repeatCompleteList } = getRepeatCompleteRefs();
+  const completedWrap = document.getElementById(REPEAT_COMPLETE_COMPLETED_ID);
+  if (completedWrap) {
+    return !completedWrap.classList.contains("hidden");
+  }
+  const separator = repeatCompleteList?.querySelector?.("[data-repeat-complete-separator]");
+  return separator?.getAttribute("aria-expanded") === "true";
+}
+
 export function closeRepeatCompleteModal() {
   const { repeatCompleteModal } = getRepeatCompleteRefs();
   if (repeatCompleteModal) {
@@ -398,5 +442,5 @@ export function refreshOpenRepeatCompleteModal() {
     closeRepeatCompleteModal();
     return;
   }
-  openRepeatCompleteModal(task);
+  openRepeatCompleteModal(task, { expandCompleted: isCompletedSectionExpanded() });
 }

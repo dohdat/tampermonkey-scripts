@@ -164,7 +164,9 @@ export async function handleRepeatOccurrenceComplete(taskId, occurrenceIso, opti
     saveTask: deps.saveTaskFn,
     loadTasks: deps.loadTasksFn,
     closeRepeatCompleteModal: deps.closeRepeatCompleteModalFn,
-    showUndoBanner: deps.showUndoBannerFn
+    showUndoBanner: deps.showUndoBannerFn,
+    completionDateMode: options.completionDateMode,
+    now: options.now
   });
 }
 

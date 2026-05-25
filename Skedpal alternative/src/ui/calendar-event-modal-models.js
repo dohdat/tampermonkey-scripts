@@ -63,13 +63,24 @@ export function resolveCalendarEventRootParentTask(task, tasks = []) {
   return rootParent;
 }
 
-export function buildRepeatOccurrenceCompletionIso(task, eventMeta) {
+function isCompletionBasedDailyRepeat(task) {
+  return task?.repeat?.unit === "day" && task.repeat.dayMode === "completion";
+}
+
+function toEndOfLocalDayIso(value) {
+  const occurrenceDate = new Date(value);
+  if (Number.isNaN(occurrenceDate.getTime())) {return "";}
+  occurrenceDate.setHours(END_OF_DAY_HOUR, END_OF_DAY_MINUTE, END_OF_DAY_SECOND, END_OF_DAY_MS);
+  return occurrenceDate.toISOString();
+}
+
+export function buildRepeatOccurrenceCompletionIso(task, eventMeta, now = new Date()) {
   if (!task?.repeat?.type || task.repeat.type === TASK_REPEAT_NONE || !eventMeta?.start) {
     return "";
   }
-  const occurrenceDate = new Date(eventMeta.start);
-  occurrenceDate.setHours(END_OF_DAY_HOUR, END_OF_DAY_MINUTE, END_OF_DAY_SECOND, END_OF_DAY_MS);
-  return occurrenceDate.toISOString();
+  const scheduledIso = toEndOfLocalDayIso(eventMeta.start);
+  if (!scheduledIso) {return "";}
+  return isCompletionBasedDailyRepeat(task) ? toEndOfLocalDayIso(now) : scheduledIso;
 }
 
 export function resolveExternalCalendarEventLink(event, anchorEl) {

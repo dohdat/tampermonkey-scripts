@@ -121,6 +121,24 @@ describe("calendar event modal models", () => {
     assert.strictEqual(buildRepeatOccurrenceCompletionIso({}, null), "");
   });
 
+  it("uses the actual completion day for completion-based daily repeats", () => {
+    const eventMeta = {
+      start: new Date("2026-05-25T16:15:00.000Z")
+    };
+    const completedAt = new Date("2026-05-23T18:56:00.000Z");
+    const expected = new Date(completedAt);
+    expected.setHours(23, 59, 59, 999);
+
+    assert.strictEqual(
+      buildRepeatOccurrenceCompletionIso(
+        { repeat: { type: "custom", unit: "day", interval: 2, dayMode: "completion" } },
+        eventMeta,
+        completedAt
+      ),
+      expected.toISOString()
+    );
+  });
+
   it("resolves direct and fallback external event links", () => {
     assert.strictEqual(
       resolveExternalCalendarEventLink(

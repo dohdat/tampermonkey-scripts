@@ -4,7 +4,11 @@ import { resetTimeMapForm, initTimeMapFormInteractions, handleTimeMapSubmit, han
 import { setRepeatFromSelection } from "./repeat.js";
 import { registerRepeatEventHandlers } from "./repeat-events.js";
 import { handleRepeatOccurrenceComplete, closeRepeatCompleteModal, openTaskEditById, cleanupTasksUpdatedListener, loadTasks } from "./tasks/tasks-actions.js";
-import { handleRepeatCompleteConfirm, handleRepeatCompleteListClick } from "./tasks/repeat-complete-list-click.js";
+import {
+  handleRepeatCompleteConfirm,
+  handleRepeatCompleteDatePickerChange,
+  handleRepeatCompleteListClick
+} from "./tasks/repeat-complete-list-click.js";
 import { handleTaskListInputKeydown, handleTaskListInputPaste } from "./tasks/task-list-inputs.js";
 import { clearFavoritePrewarmTimer, getFavoriteZoomFilter, setupFavoritePrewarm } from "./favorite-prewarm.js";
 import { setupReportPrewarm } from "./report-prewarm.js";
@@ -61,6 +65,7 @@ const {
   timeMapList,
   repeatCompleteList,
   repeatCompleteConfirmBtn,
+  repeatCompleteDatePickerInput,
   repeatCompleteCloseBtns,
   subsectionTaskPriorityInput,
   subsectionTaskDeadlineInput,
@@ -531,6 +536,12 @@ function registerModalHandlers() {
     repeatCompleteConfirmBtn.addEventListener("click", handleRepeatCompleteConfirm);
     cleanupFns.push(() =>
       repeatCompleteConfirmBtn.removeEventListener("click", handleRepeatCompleteConfirm)
+    );
+  }
+  if (repeatCompleteDatePickerInput) {
+    repeatCompleteDatePickerInput.addEventListener("change", handleRepeatCompleteDatePickerChange);
+    cleanupFns.push(() =>
+      repeatCompleteDatePickerInput.removeEventListener("change", handleRepeatCompleteDatePickerChange)
     );
   }
   taskOrganizationModalCloseBtns.forEach((btn) => {

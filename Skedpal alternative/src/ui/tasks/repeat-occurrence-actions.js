@@ -1,4 +1,8 @@
 import {
+  END_OF_DAY_HOUR,
+  END_OF_DAY_MINUTE,
+  END_OF_DAY_MS,
+  END_OF_DAY_SECOND,
   REPEAT_OCCURRENCE_RESCHEDULE_DEBOUNCE_MS,
   TASK_REPEAT_NONE,
   TASK_STATUS_UNSCHEDULED
@@ -14,6 +18,10 @@ let repeatOccurrenceRescheduleTimer = null;
 
 function isRepeatingTask(task) {
   return Boolean(task?.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE);
+}
+
+function isCompletionBasedDailyRepeat(task) {
+  return task?.repeat?.unit === "day" && task.repeat.dayMode === "completion";
 }
 
 function buildRepeatOccurrenceSavePayload(task, completedOccurrences) {
@@ -43,11 +51,60 @@ function hasCompletedOccurrence(completedOccurrences, occurrenceIso) {
   return completedOccurrences.some((value) => getCompletedOccurrenceKey(value) === occurrenceKey);
 }
 
-function buildCompletedOccurrenceMarker(occurrenceIso) {
+function getCompletionTimestamp(now) {
+  const date = now instanceof Date ? new Date(now) : new Date(now || Date.now());
+  return Number.isNaN(date.getTime()) ? new Date() : date;
+}
+
+function parseCompletionOccurrenceDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function toEndOfLocalDayIso(date) {
+  date.setHours(END_OF_DAY_HOUR, END_OF_DAY_MINUTE, END_OF_DAY_SECOND, END_OF_DAY_MS);
+  return date.toISOString();
+}
+
+function resolveCompletionBasedStoredOccurrenceIso(task, occurrenceIso, mode) {
+  if (mode !== "previous-interval") {return occurrenceIso;}
+  const occurrenceDate = parseCompletionOccurrenceDate(occurrenceIso);
+  if (!occurrenceDate) {return occurrenceIso;}
+  const interval = Math.max(1, Number(task?.repeat?.interval) || 1);
+  occurrenceDate.setDate(occurrenceDate.getDate() - interval);
+  return toEndOfLocalDayIso(occurrenceDate);
+}
+
+function resolveStoredCompletionOccurrenceIso(task, occurrenceIso, mode) {
+  return isCompletionBasedDailyRepeat(task)
+    ? resolveCompletionBasedStoredOccurrenceIso(task, occurrenceIso, mode)
+    : occurrenceIso;
+}
+
+function buildCompletedOccurrenceMarker(occurrenceIso, now) {
   return {
     occurrenceDate: occurrenceIso,
-    completedAt: new Date().toISOString()
+    completedAt: getCompletionTimestamp(now).toISOString()
   };
+}
+
+function getCompletedOccurrenceCompletedAt(value) {
+  return value && typeof value === "object" && !(value instanceof Date)
+    ? value.completedAt || ""
+    : "";
+}
+
+function findCompletedOccurrence(completedOccurrences, occurrenceIso) {
+  const occurrenceKey = getCompletedOccurrenceKey(occurrenceIso);
+  if (!occurrenceKey) {return null;}
+  return completedOccurrences.find((value) => getCompletedOccurrenceKey(value) === occurrenceKey) || null;
+}
+
+function buildMovedCompletedOccurrenceMarker(source, occurrenceIso) {
+  const completedAt = getCompletedOccurrenceCompletedAt(source);
+  return completedAt
+    ? { occurrenceDate: occurrenceIso, completedAt }
+    : occurrenceIso;
 }
 
 function runQueuedRepeatOccurrenceReschedule(requestBackgroundReschedule, loadTasks) {
@@ -98,22 +155,29 @@ export async function handleRepeatOccurrenceCompleteAction({
   loadTasks,
   closeRepeatCompleteModal,
   showUndoBanner,
+  completionDateMode,
+  now,
 }) {
   if (!taskId || !occurrenceIso) {return;}
   const task = tasksCache.find((entry) => entry.id === taskId);
   if (!task) {return;}
+  const storedOccurrenceIso = resolveStoredCompletionOccurrenceIso(
+    task,
+    occurrenceIso,
+    completionDateMode
+  );
   const previous = JSON.parse(JSON.stringify(task));
   const completedOccurrences = Array.isArray(task.completedOccurrences)
     ? task.completedOccurrences
     : [];
-  if (hasCompletedOccurrence(completedOccurrences, occurrenceIso)) {
+  if (hasCompletedOccurrence(completedOccurrences, storedOccurrenceIso)) {
     closeRepeatCompleteModal();
     return;
   }
   void playTaskCompletionSound();
   const nextTask = buildRepeatOccurrenceSavePayload(task, [
     ...completedOccurrences,
-    buildCompletedOccurrenceMarker(occurrenceIso)
+    buildCompletedOccurrenceMarker(storedOccurrenceIso, now)
   ]);
   await saveTask(nextTask);
   await loadTasks();
@@ -149,6 +213,39 @@ export async function handleRepeatOccurrenceRemoveAction({
   await saveTask(buildRepeatOccurrenceSavePayload(task, nextCompletedOccurrences));
   await loadTasks();
   showUndoBanner(formatCompletionCountLabel(1, "removed"), async () => {
+    await saveTask(previous);
+    await loadTasks();
+  });
+}
+
+export async function handleRepeatOccurrenceMoveAction({
+  taskId,
+  fromOccurrenceIso,
+  toOccurrenceIso,
+  tasksCache,
+  saveTask,
+  loadTasks,
+  showUndoBanner,
+}) {
+  if (!taskId || !fromOccurrenceIso || !toOccurrenceIso) {return;}
+  const task = tasksCache.find((entry) => entry.id === taskId);
+  if (!task) {return;}
+  const previous = JSON.parse(JSON.stringify(task));
+  const currentCompletedOccurrences = Array.isArray(task.completedOccurrences)
+    ? task.completedOccurrences
+    : [];
+  const source = findCompletedOccurrence(currentCompletedOccurrences, fromOccurrenceIso);
+  if (!source) {return;}
+  const nextCompletedOccurrences = removeCompletedOccurrenceEntries(
+    currentCompletedOccurrences,
+    fromOccurrenceIso
+  );
+  if (!hasCompletedOccurrence(nextCompletedOccurrences, toOccurrenceIso)) {
+    nextCompletedOccurrences.push(buildMovedCompletedOccurrenceMarker(source, toOccurrenceIso));
+  }
+  await saveTask(buildRepeatOccurrenceSavePayload(task, nextCompletedOccurrences));
+  await loadTasks();
+  showUndoBanner(formatCompletionCountLabel(1, "updated"), async () => {
     await saveTask(previous);
     await loadTasks();
   });

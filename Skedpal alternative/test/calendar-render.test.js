@@ -244,6 +244,9 @@ describe("calendar render", () => {
     assert.strictEqual(toggles.length, 1);
     assert.ok(headers[0].className.includes("calendar-day-header--holiday"));
     assert.strictEqual(headers[0].attributes["aria-label"], "Tue, Jan 6, holiday");
+    const headerTexts = findByTestId(domRefs.calendarGrid, "calendar-day-header-text");
+    assert.strictEqual(headerTexts[0].textContent, "🌴 Tue, Jan 6 · Holiday");
+    assert.ok(headerTexts[0].className.includes("calendar-day-header__text--holiday"));
     assert.strictEqual(toggles[0].dataset.holidayDate, "2026-01-06");
     assert.strictEqual(toggles[0].attributes["aria-pressed"], "true");
     assert.strictEqual(toggles[0].attributes["data-skedpal-tooltip"], "Unmark holiday");

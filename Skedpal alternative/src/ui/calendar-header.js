@@ -1,5 +1,8 @@
 import { addCalendarDays, getDayKey } from "./calendar-utils.js";
-import { calendarIconSvg } from "./constants.js";
+import {
+  CALENDAR_HOLIDAY_HEADER,
+  calendarIconSvg
+} from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
 
 function normalizeHolidayDateSet(holidayDates = []) {
@@ -28,6 +31,16 @@ function buildHolidayToggle(dayKey, isHoliday) {
   return holidayBtn;
 }
 
+function formatHeaderText(labelText, isHoliday) {
+  if (!isHoliday) {return labelText;}
+  return [
+    CALENDAR_HOLIDAY_HEADER.icon,
+    labelText,
+    CALENDAR_HOLIDAY_HEADER.separator,
+    CALENDAR_HOLIDAY_HEADER.label
+  ].join(" ");
+}
+
 function buildCalendarDayHeader(day, holidayDateSet) {
   const dayLabel = document.createElement("div");
   dayLabel.className = "calendar-day-header";
@@ -44,8 +57,11 @@ function buildCalendarDayHeader(day, holidayDateSet) {
   content.className = "calendar-day-header__content";
   content.setAttribute("data-test-skedpal", "calendar-day-header-content");
   const text = document.createElement("span");
-  text.className = "calendar-day-header__text";
-  text.textContent = labelText;
+  text.className = [
+    "calendar-day-header__text",
+    isHoliday ? "calendar-day-header__text--holiday" : ""
+  ].filter(Boolean).join(" ");
+  text.textContent = formatHeaderText(labelText, isHoliday);
   text.setAttribute("data-test-skedpal", "calendar-day-header-text");
   content.appendChild(text);
   content.appendChild(buildHolidayToggle(dayKey, isHoliday));

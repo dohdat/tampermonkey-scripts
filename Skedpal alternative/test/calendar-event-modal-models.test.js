@@ -121,12 +121,12 @@ describe("calendar event modal models", () => {
     assert.strictEqual(buildRepeatOccurrenceCompletionIso({}, null), "");
   });
 
-  it("uses the actual completion day for completion-based daily repeats", () => {
+  it("uses the selected scheduled day for completion-based daily repeats", () => {
     const eventMeta = {
       start: new Date("2026-05-25T16:15:00.000Z")
     };
     const completedAt = new Date("2026-05-23T18:56:00.000Z");
-    const expected = new Date(completedAt);
+    const expected = new Date(eventMeta.start);
     expected.setHours(23, 59, 59, 999);
 
     assert.strictEqual(

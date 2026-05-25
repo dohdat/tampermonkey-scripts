@@ -240,7 +240,7 @@ describe("calendar quick complete", () => {
     window.removeEventListener("skedpal:repeat-occurrence-complete", handleRepeatComplete);
   });
 
-  it("dispatches the completion day for completion-based daily repeats", async () => {
+  it("dispatches the selected calendar day for completion-based daily repeats", async () => {
     let repeatEvent = null;
     const handleRepeatComplete = (event) => {
       repeatEvent = event;
@@ -249,7 +249,7 @@ describe("calendar quick complete", () => {
     const start = new Date("2026-05-25T09:00:00.000Z");
     const end = new Date("2026-05-25T09:30:00.000Z");
     const completedAt = new Date("2026-05-23T16:56:00.000Z");
-    const expected = new Date(completedAt);
+    const expected = new Date(start);
     expected.setHours(23, 59, 59, 999);
     state.tasksCache = [
       {

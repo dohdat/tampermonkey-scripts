@@ -12,6 +12,7 @@ import {
   buildNotificationTaskRowContext,
   getNotificationTaskRows
 } from "./notification-center-task-rows.js";
+import { getScheduleSummaryCounts } from "./tasks/schedule-summary.js";
 import {
   clearNotificationSelectedReadIds,
   getNotificationItemReadId,
@@ -184,14 +185,32 @@ function getNotificationIssueCount() {
     (state.rescheduleFallbackNoticeActive ? Number(state.rescheduleFallbackNoticeCount) || 0 : 0);
 }
 
+function getNeedsSchedulingAffectedTasks() {
+  const noticeCount = Number(state.needsSchedulingNoticeCount) || 0;
+  if (noticeCount <= 0) {return [];}
+  const counts = getScheduleSummaryCounts(state.tasksCache, {
+    collapsedTasks: state.collapsedTasks,
+    schedulingHorizonDays: state.settingsCache.schedulingHorizonDays
+  });
+  return counts.unscheduledTasks.map((task) => ({
+    id: task.id,
+    title: task.title,
+    sectionId: task.section,
+    subsectionId: task.subsection
+  }));
+}
+
 function buildNeedsSchedulingNotificationItem() {
-  const count = Number(state.needsSchedulingNoticeCount) || 0;
+  const affectedTasks = getNeedsSchedulingAffectedTasks();
+  const noticeCount = Number(state.needsSchedulingNoticeCount) || 0;
+  const count = affectedTasks.length || noticeCount;
   if (count <= 0) {return null;}
   return {
     id: "needs-scheduling",
     title: "Needs a schedule",
     message: `${count} ${count === 1 ? "task needs" : "tasks need"} scheduling.`,
     count,
+    affectedTasks,
     iconType: NOTIFICATION_TYPE_NEEDS_SCHEDULING,
     variant: "warning",
     createdAt: new Date().toISOString()

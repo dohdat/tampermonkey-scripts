@@ -63,10 +63,6 @@ export function resolveCalendarEventRootParentTask(task, tasks = []) {
   return rootParent;
 }
 
-function isCompletionBasedDailyRepeat(task) {
-  return task?.repeat?.unit === "day" && task.repeat.dayMode === "completion";
-}
-
 function toEndOfLocalDayIso(value) {
   const occurrenceDate = new Date(value);
   if (Number.isNaN(occurrenceDate.getTime())) {return "";}
@@ -74,13 +70,11 @@ function toEndOfLocalDayIso(value) {
   return occurrenceDate.toISOString();
 }
 
-export function buildRepeatOccurrenceCompletionIso(task, eventMeta, now = new Date()) {
+export function buildRepeatOccurrenceCompletionIso(task, eventMeta) {
   if (!task?.repeat?.type || task.repeat.type === TASK_REPEAT_NONE || !eventMeta?.start) {
     return "";
   }
-  const scheduledIso = toEndOfLocalDayIso(eventMeta.start);
-  if (!scheduledIso) {return "";}
-  return isCompletionBasedDailyRepeat(task) ? toEndOfLocalDayIso(now) : scheduledIso;
+  return toEndOfLocalDayIso(eventMeta.start);
 }
 
 export function resolveExternalCalendarEventLink(event, anchorEl) {

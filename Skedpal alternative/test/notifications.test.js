@@ -558,6 +558,35 @@ describe("notifications", () => {
     assert.strictEqual(message[0].textContent, "2 tasks need scheduling.");
   });
 
+  it("shows affected tasks for needs-scheduling notices", () => {
+    const content = elements.get("notification-center-content");
+    state.needsSchedulingNoticeSignature = "task-a";
+    state.needsSchedulingNoticeCount = 1;
+    state.tasksCache = [
+      {
+        id: "task-a",
+        title: "Sprint Demo",
+        completed: false,
+        scheduleStatus: "unscheduled",
+        durationMin: 30,
+        section: "section-work-default",
+        subsection: "subsection-work",
+        repeat: { type: "custom", unit: "week", interval: 1 },
+        expectedCount: 2,
+        timeMapIds: ["work-map"]
+      }
+    ];
+
+    openNotificationCenter({ tab: "notifications" });
+
+    const focusButton = findByTestId(content, "notification-center-item-focus-0-0");
+    assert.strictEqual(focusButton.length, 1);
+    assert.strictEqual(focusButton[0].textContent, "Sprint Demo");
+    assert.strictEqual(focusButton[0].dataset.taskId, "task-a");
+    assert.strictEqual(focusButton[0].dataset.sectionId, "section-work-default");
+    assert.strictEqual(focusButton[0].dataset.subsectionId, "subsection-work");
+  });
+
   it("counts first-occurrence unscheduled repeat tasks in the red badge", () => {
     const OriginalDate = Date;
     const fixedNow = new OriginalDate(2026, 3, 21, 12, 0, 0, 0);

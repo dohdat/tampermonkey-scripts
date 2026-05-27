@@ -26,8 +26,9 @@ describe("extension reload helper", () => {
 
     assert.equal(
       packageJson.scripts["reload:extension"],
-      "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reload-extension.ps1"
+      "npm run sync:runtime && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reload-extension.ps1"
     );
+    assert.equal(packageJson.scripts["sync:runtime"], "node scripts/sync-runtime.mjs");
   });
 
   it("targets regular Chrome without forcing the debug profile", async () => {
@@ -35,6 +36,9 @@ describe("extension reload helper", () => {
 
     assert.match(script, /Google\\Chrome\\User Data/);
     assert.match(script, /Google\\Chrome\\Application\\chrome\.exe/);
+    assert.match(script, /\$defaultRuntimeRoot = Join-Path \$projectRoot "out"/);
+    assert.match(script, /\$env:SKEDPAL_EXTENSION_ROOT/);
+    assert.match(script, /Load that folder once as the unpacked extension/);
     assert.match(script, /--profile-directory/);
     assert.match(script, /pages\/index\.html\?view=calendar/);
     assert.match(script, /pinTab/);

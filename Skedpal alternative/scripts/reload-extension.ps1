@@ -2,6 +2,7 @@ param(
   [string]$ExtensionId = $env:SKEDPAL_EXTENSION_ID,
   [string]$ExtensionUrl = "",
   [string]$OpenUrl = $(if ($env:SKEDPAL_EXTENSION_URL) { $env:SKEDPAL_EXTENSION_URL } else { "" }),
+  [string]$ExtensionRoot = $(if ($env:SKEDPAL_EXTENSION_ROOT) { $env:SKEDPAL_EXTENSION_ROOT } else { "" }),
   [string]$ProfileDir = $(if ($env:CHROME_USER_DATA_DIR) { $env:CHROME_USER_DATA_DIR } else { Join-Path $env:LOCALAPPDATA "Google\Chrome\User Data" }),
   [string]$ProfileName = $(if ($env:CHROME_PROFILE_NAME) { $env:CHROME_PROFILE_NAME } else { "Default" }),
   [string]$ChromePath = $(if ($env:CHROME_PATH) { $env:CHROME_PATH } else { "" }),
@@ -164,21 +165,29 @@ if (-not $ExtensionId -and $ExtensionUrl) {
   $ExtensionId = Get-ExtensionIdFromUrl $ExtensionUrl
 }
 
-$extensionRoot = Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")
+$projectRoot = Convert-Path -LiteralPath (Join-Path $PSScriptRoot "..")
+$defaultRuntimeRoot = Join-Path $projectRoot "out"
+if (-not $ExtensionRoot -and (Test-Path -LiteralPath $defaultRuntimeRoot)) {
+  $ExtensionRoot = $defaultRuntimeRoot
+}
+if (-not $ExtensionRoot) {
+  $ExtensionRoot = $projectRoot
+}
+$extensionRoot = Convert-Path -LiteralPath $ExtensionRoot
 $profilePath = Join-Path $ProfileDir $ProfileName
 
 if (-not $ExtensionId) {
   $preferencesPath = Join-Path $profilePath "Preferences"
-  $ExtensionId = Find-UnpackedExtensionId -PreferencesPath $preferencesPath -ExpectedExtensionPath $extensionRoot.Path
+  $ExtensionId = Find-UnpackedExtensionId -PreferencesPath $preferencesPath -ExpectedExtensionPath $extensionRoot
 }
 
 if (-not $ExtensionId) {
   $securePreferencesPath = Join-Path $profilePath "Secure Preferences"
-  $ExtensionId = Find-UnpackedExtensionId -PreferencesPath $securePreferencesPath -ExpectedExtensionPath $extensionRoot.Path
+  $ExtensionId = Find-UnpackedExtensionId -PreferencesPath $securePreferencesPath -ExpectedExtensionPath $extensionRoot
 }
 
 if (-not $ExtensionId) {
-  throw "Could not determine the SkedPal extension ID. Pass -ExtensionUrl, pass -ExtensionId, or set SKEDPAL_EXTENSION_ID."
+  throw "Could not determine the SkedPal extension ID for $extensionRoot. Load that folder once as the unpacked extension, pass -ExtensionUrl, pass -ExtensionId, or set SKEDPAL_EXTENSION_ID."
 }
 
 $ChromePath = Resolve-ChromePath -Path $ChromePath

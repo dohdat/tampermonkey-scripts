@@ -15,3 +15,4 @@ Skedpal alternative/vendor/tiny-editor/*
 !Skedpal alternative/vendor/tiny-editor/bundle.js
 tools/codex-review/codex-review-last-prompt.txt
 Skedpal alternative/skedpal-backup-*.json
+Skedpal alternative/out/

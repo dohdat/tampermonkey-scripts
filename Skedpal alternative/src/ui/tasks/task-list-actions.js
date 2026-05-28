@@ -31,6 +31,7 @@ import {
   duplicateTaskWithChildren,
   viewTaskOnCalendar
 } from "./tasks-actions.js";
+import { openTaskCompletionModal } from "./task-completion-modal-action.js";
 import {
   openTaskReminderModal,
   dismissOverdueTaskReminders,
@@ -203,6 +204,7 @@ function parseTaskListClick(btn) {
     moveValue: btn.dataset.moveValue,
     deleteId: btn.dataset.delete,
     duplicateTaskId: btn.dataset.duplicateTask,
+    openCompletionModalTaskId: btn.dataset.openCompletionModal,
     remindTaskId: btn.dataset.remindTask,
     dismissReminderTaskId: btn.dataset.dismissReminder,
     dismissReminderSource: btn.dataset.dismissReminderSource,
@@ -485,6 +487,10 @@ async function handleTaskActions(action, options = {}) {
     {
       when: Boolean(action.duplicateTaskId),
       run: () => duplicateTaskWithChildren(action.duplicateTaskId)
+    },
+    {
+      when: Boolean(action.openCompletionModalTaskId),
+      run: () => openTaskCompletionModal(action.openCompletionModalTaskId)
     },
     {
       when: Boolean(action.remindTaskId),

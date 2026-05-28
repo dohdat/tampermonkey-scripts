@@ -3,6 +3,7 @@ import {
   caretRightIconSvg,
   checkboxCheckedIconSvg,
   checkboxIconSvg,
+  completionHistoryIconSvg,
   duplicateIconSvg,
   editIconSvg,
   noteIconSvg,
@@ -261,6 +262,13 @@ function buildTaskActionsMenu(task) {
     ...buildDurationTaskMenuItem(task),
     ...buildMinDurationTaskMenuItem(task),
     ...buildMoveTaskMenuItem(task, state.settingsCache),
+    buildTaskActionButton({
+      taskId: task.id,
+      label: "Completion history",
+      dataset: { openCompletionModal: task.id },
+      iconSvg: completionHistoryIconSvg,
+      testAttr: "task-menu-completion-modal"
+    }),
     buildTaskActionButton({
       taskId: task.id,
       label: "Duplicate (D)",

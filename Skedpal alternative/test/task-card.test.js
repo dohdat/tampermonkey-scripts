@@ -1756,6 +1756,7 @@ describe("task card", () => {
     const moveBtn = findByTestAttr(card, "task-menu-move");
     const movePanel = findByTestAttr(card, "task-menu-move-panel");
     const moveSearch = findByTestAttr(card, "task-menu-move-search");
+    const completionModalBtn = findByTestAttr(card, "task-menu-completion-modal");
     const menu = findByTestAttr(card, "task-actions-menu");
     assert.ok(remindBtn);
     assert.ok(priorityBtn);
@@ -1767,12 +1768,14 @@ describe("task card", () => {
     assert.ok(moveBtn);
     assert.ok(movePanel);
     assert.ok(moveSearch);
+    assert.ok(completionModalBtn);
     assert.ok(menu);
     const editMenuBtn = findByTestAttr(card, "task-menu-edit");
     assert.strictEqual(priorityBtn.dataset.taskMenuPanelToggle, "priority");
     assert.strictEqual(durationBtn.dataset.taskMenuPanelToggle, "duration");
     assert.strictEqual(minDurationBtn.dataset.taskMenuPanelToggle, "min-duration");
     assert.strictEqual(moveBtn.dataset.taskMenuPanelToggle, "move");
+    assert.strictEqual(completionModalBtn.dataset.openCompletionModal, task.id);
     assert.strictEqual(editMenuBtn.style.borderColor, themeColors.green500);
     assert.strictEqual(editMenuBtn.style.color, themeColors.green500);
     assert.deepStrictEqual(
@@ -1784,6 +1787,7 @@ describe("task card", () => {
         "task-menu-duration-wrap",
         "task-menu-min-duration-wrap",
         "task-menu-move-wrap",
+        "task-menu-completion-modal",
         "task-menu-duplicate",
         "task-menu-remind",
         "task-menu-delete"

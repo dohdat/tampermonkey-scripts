@@ -1,9 +1,17 @@
 import {
+  DAYS_PER_YEAR,
   MS_PER_DAY,
   REMINDER_CADENCE_ONCE,
   REMINDER_CADENCE_REPEAT,
-  REMINDER_REPEAT_MODE_LAST_REMINDER
+  REMINDER_REPEAT_MODE_LAST_REMINDER,
+  TIME_MAP_RULE_MODE_FALLBACK
 } from "../constants.js";
+import { addDays, endOfDay } from "../../core/scheduler/date-utils.js";
+import {
+  buildTaskTimeMapOverrideWindows,
+  buildWindows,
+  getAvailableSlotsForTask
+} from "../../core/scheduler/slots-utils.js";
 import { uuid } from "../utils.js";
 
 function normalizeReminderCadence(value) {
@@ -33,6 +41,78 @@ function resolveReminderId(id) {
 
 function resolveReminderCreatedAt(entry) {
   return readReminderText(entry.createdAt) || readReminderText(entry.remindAt);
+}
+
+function getSafeDate(value = new Date()) {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isFinite(date.getTime()) ? date : new Date();
+}
+
+function copyCandidateTimeToSlotDate(slotDate, candidate) {
+  const next = new Date(slotDate);
+  next.setHours(
+    candidate.getHours(),
+    candidate.getMinutes(),
+    candidate.getSeconds(),
+    candidate.getMilliseconds()
+  );
+  return next;
+}
+
+function resolveSlotReminderDate(candidate, slot) {
+  if (candidate >= slot.start && candidate < slot.end) {return candidate;}
+  const sameClockTime = copyCandidateTimeToSlotDate(slot.start, candidate);
+  if (sameClockTime >= slot.start && sameClockTime < slot.end && sameClockTime >= candidate) {
+    return sameClockTime;
+  }
+  return slot.start >= candidate ? new Date(slot.start) : null;
+}
+
+function buildReminderTimeMapSlots(task, timeMaps, candidate, settings) {
+  const horizonEnd = endOfDay(addDays(candidate, DAYS_PER_YEAR));
+  const windowOptions = { holidayDates: settings?.holidayDates };
+  const windows = [
+    ...buildWindows(timeMaps, candidate, horizonEnd, windowOptions),
+    ...buildTaskTimeMapOverrideWindows([task], timeMaps, candidate, horizonEnd, windowOptions)
+  ];
+  return getAvailableSlotsForTask(windows, [], task).sort((a, b) => a.start - b.start);
+}
+
+function resolveReminderTask(options = {}) {
+  return options.task || options.taskContext || null;
+}
+
+function resolveReminderTimeMaps(options = {}) {
+  return Array.isArray(options.timeMaps) ? options.timeMaps : [];
+}
+
+function getAllowedTimeMapIds(task) {
+  return new Set((Array.isArray(task?.timeMapIds) ? task.timeMapIds : []).map(String));
+}
+
+function hasReminderTimeMapContext(task, allowedTimeMapIds, timeMaps) {
+  return Boolean(task && allowedTimeMapIds.size && timeMaps.length);
+}
+
+function findReminderDateInSlots(candidate, slots, allowedTimeMapIds) {
+  for (const slot of slots) {
+    if (!allowedTimeMapIds.has(String(slot?.timeMapId || ""))) {continue;}
+    if (slot?.timeMapMode === TIME_MAP_RULE_MODE_FALLBACK) {continue;}
+    if (!slot?.start || !slot?.end || slot.end <= candidate) {continue;}
+    const reminderDate = resolveSlotReminderDate(candidate, slot);
+    if (reminderDate) {return reminderDate;}
+  }
+  return null;
+}
+
+export function resolveReminderTimeMapDate(candidate, options = {}) {
+  const safeCandidate = getSafeDate(candidate);
+  const task = resolveReminderTask(options);
+  const timeMaps = resolveReminderTimeMaps(options);
+  const allowedTimeMapIds = getAllowedTimeMapIds(task);
+  if (!hasReminderTimeMapContext(task, allowedTimeMapIds, timeMaps)) {return safeCandidate;}
+  const slots = buildReminderTimeMapSlots(task, timeMaps, safeCandidate, options.settings || {});
+  return findReminderDateInSlots(safeCandidate, slots, allowedTimeMapIds) || safeCandidate;
 }
 
 function normalizeReminderEntry(entry) {
@@ -66,11 +146,10 @@ export function isRecurringReminder(entry) {
 }
 
 export function buildReminderEntry(days, now = new Date(), options = {}) {
-  const nowDate = now instanceof Date ? now : new Date(now);
-  const baseTime = nowDate.getTime();
-  const safeNow = Number.isFinite(baseTime) ? nowDate : new Date();
+  const safeNow = getSafeDate(now);
   const cadence = normalizeReminderCadence(options.cadence);
-  const remindAt = new Date(safeNow.getTime() + days * MS_PER_DAY).toISOString();
+  const rawRemindAt = new Date(safeNow.getTime() + days * MS_PER_DAY);
+  const remindAt = resolveReminderTimeMapDate(rawRemindAt, options).toISOString();
   return {
     id: uuid(),
     days,
@@ -105,19 +184,17 @@ export function mergeReminderEntries(existingReminders = [], reminderDays = [], 
   );
   const additions = uniqueDays
     .filter((day) => !existingDays.has(`${cadence}:${day}:${repeatMode || ""}`))
-    .map((day) => buildReminderEntry(day, now, { cadence, repeatMode }));
+    .map((day) => buildReminderEntry(day, now, { ...options, cadence, repeatMode }));
   if (!additions.length) {
     return { reminders: existing, added: false };
   }
   return { reminders: [...existing, ...additions], added: true };
 }
 
-export function resolveReminderOnDismiss(entry, now = new Date()) {
+export function resolveReminderOnDismiss(entry, now = new Date(), options = {}) {
   const [normalized] = normalizeReminders([entry]);
   if (!normalized) {return null;}
-  const nowDate = now instanceof Date ? now : new Date(now);
-  const nowTime = nowDate.getTime();
-  const safeNow = Number.isFinite(nowTime) ? nowDate : new Date();
+  const safeNow = getSafeDate(now);
   const nowIso = safeNow.toISOString();
   if (!isRecurringReminder(normalized)) {
     return {
@@ -127,7 +204,10 @@ export function resolveReminderOnDismiss(entry, now = new Date()) {
   }
   return {
     ...normalized,
-    remindAt: new Date(safeNow.getTime() + normalized.days * MS_PER_DAY).toISOString(),
+    remindAt: resolveReminderTimeMapDate(
+      new Date(safeNow.getTime() + normalized.days * MS_PER_DAY),
+      options
+    ).toISOString(),
     dismissedAt: "",
     lastRemindedAt: nowIso
   };
@@ -144,15 +224,18 @@ export function buildReminderTaskUpdate(
   task,
   reminderDays = [],
   repeatReminderDays = [],
-  now = new Date()
+  now = new Date(),
+  options = {}
 ) {
   if (!task) {return { task: null, changed: false };}
-  const onceResult = mergeReminderEntries(task.reminders || [], reminderDays, now);
+  const reminderOptions = { ...options, task };
+  const onceResult = mergeReminderEntries(task.reminders || [], reminderDays, now, reminderOptions);
   const repeatResult = mergeReminderEntries(
     onceResult.reminders,
     repeatReminderDays,
     now,
     {
+      ...reminderOptions,
       cadence: REMINDER_CADENCE_REPEAT,
       repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
     }
@@ -174,7 +257,8 @@ export function buildReminderTaskUpdates(
   taskIds = [],
   reminderDays = [],
   repeatReminderDays = [],
-  now = new Date()
+  now = new Date(),
+  options = {}
 ) {
   const uniqueIds = [...new Set((taskIds || []).filter(Boolean))];
   if (!uniqueIds.length) {
@@ -186,7 +270,8 @@ export function buildReminderTaskUpdates(
       byId.get(taskId),
       reminderDays,
       repeatReminderDays,
-      now
+      now,
+      options
     ))
     .filter(({ task, changed }) => Boolean(task) && changed)
     .map(({ task }) => task);

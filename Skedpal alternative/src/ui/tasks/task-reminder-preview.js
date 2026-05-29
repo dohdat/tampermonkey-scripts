@@ -50,7 +50,7 @@ function formatDeadlineNotificationUnit(value, unit) {
   return normalizedUnit;
 }
 
-function buildPendingOnceEntries(activeKeys, pendingDays) {
+function buildPendingOnceEntries(activeKeys, pendingDays, options = {}) {
   return pendingDays
     .filter((day) => Number.isFinite(day) && day > 0)
     .sort((a, b) => a - b)
@@ -60,12 +60,12 @@ function buildPendingOnceEntries(activeKeys, pendingDays) {
       repeatMode: ""
     })))
     .map((day) => ({
-      ...buildReminderEntry(day),
+      ...buildReminderEntry(day, options.now || new Date(), options),
       isPending: true
     }));
 }
 
-function buildPendingRepeatEntries(activeKeys, pendingRepeatDays) {
+function buildPendingRepeatEntries(activeKeys, pendingRepeatDays, options = {}) {
   return pendingRepeatDays
     .filter((day) => Number.isFinite(day) && day > 0)
     .sort((a, b) => a - b)
@@ -75,7 +75,8 @@ function buildPendingRepeatEntries(activeKeys, pendingRepeatDays) {
       repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
     })))
     .map((day) => ({
-      ...buildReminderEntry(day, new Date(), {
+      ...buildReminderEntry(day, options.now || new Date(), {
+        ...options,
         cadence: REMINDER_CADENCE_REPEAT,
         repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
       }),
@@ -104,7 +105,7 @@ export function buildReminderLabel(entry) {
   return `${formatReminderOffsetLabel(entry.days)} at ${dateLabel} ${timeLabel}`;
 }
 
-export function buildPendingReminderEntries(task, pendingDays = [], pendingRepeatDays = []) {
+export function buildPendingReminderEntries(task, pendingDays = [], pendingRepeatDays = [], options = {}) {
   const reminders = normalizeReminders(task?.reminders || []);
   const activeKeys = new Set(
     reminders
@@ -114,8 +115,8 @@ export function buildPendingReminderEntries(task, pendingDays = [], pendingRepea
   return {
     reminders,
     pendingEntries: [
-      ...buildPendingOnceEntries(activeKeys, Array.from(pendingDays || [])),
-      ...buildPendingRepeatEntries(activeKeys, Array.from(pendingRepeatDays || []))
+      ...buildPendingOnceEntries(activeKeys, Array.from(pendingDays || []), { ...options, task }),
+      ...buildPendingRepeatEntries(activeKeys, Array.from(pendingRepeatDays || []), { ...options, task })
     ]
   };
 }

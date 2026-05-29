@@ -271,7 +271,8 @@ function renderExistingReminders(task) {
   const { reminders, pendingEntries } = buildPendingReminderEntries(
     task,
     selectedDays,
-    selectedRepeatDays
+    selectedRepeatDays,
+    getReminderTimeMapContext()
   );
   reminders.sort((a, b) => {
     const aDismissed = Boolean(a.dismissedAt);
@@ -318,13 +319,22 @@ function setReminderModalCopy({
 
 function getReminderTargetTasks() { const targetIds = new Set(getReminderTargetIds()); return targetIds.size ? (state.tasksCache || []).filter((entry) => targetIds.has(entry.id)) : []; }
 
+function getReminderTimeMapContext(extra = {}) {
+  return {
+    timeMaps: state.tasksTimeMapsCache || [],
+    settings: state.settingsCache || {},
+    ...extra
+  };
+}
+
 function renderBulkReminderPreview(tasks) {
   const { taskReminderExistingWrap, taskReminderExistingList, taskReminderExistingEmpty } = domRefs;
   if (!taskReminderExistingWrap || !taskReminderExistingList || !taskReminderExistingEmpty) {return;}
   const { pendingEntries } = buildPendingReminderEntries(
     { reminders: [] },
     selectedDays,
-    selectedRepeatDays
+    selectedRepeatDays,
+    getReminderTimeMapContext()
   );
   taskReminderExistingWrap.classList.remove("hidden");
   taskReminderExistingList.innerHTML = "";
@@ -499,7 +509,7 @@ async function handleReminderRemoveClick(event) {
 }
 
 async function handleReminderSave() {
-  const { reloadTasksFn, saveTaskFn } = getReminderModalPersistenceDependencies();
+  const { nowFn, reloadTasksFn, saveTaskFn } = getReminderModalPersistenceDependencies();
   const targetIds = getReminderTargetIds();
   if (!targetIds.length) {
     closeTaskReminderModal();
@@ -519,7 +529,9 @@ async function handleReminderSave() {
     state.tasksCache,
     targetIds,
     daysToAdd,
-    repeatDaysToAdd
+    repeatDaysToAdd,
+    nowFn(),
+    getReminderTimeMapContext()
   );
   if (changed) {
     await Promise.all(updates.map((task) => saveTaskFn(task)));
@@ -545,7 +557,7 @@ export async function dismissOverdueTaskReminders(taskId, options = {}) {
   const now = nowFn();
   const reminders = normalizeReminders(task.reminders || []).map((entry) =>
     overdue.find((overdueEntry) => overdueEntry.id === entry.id)
-      ? resolveReminderOnDismiss(entry, now)
+      ? resolveReminderOnDismiss(entry, now, getReminderTimeMapContext({ task }))
       : entry
   );
   await saveTaskFn({ ...task, reminders });

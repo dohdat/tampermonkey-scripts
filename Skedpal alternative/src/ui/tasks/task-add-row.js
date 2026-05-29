@@ -329,10 +329,10 @@ function buildQuickAddPayload({
   const templateReminderDays = Array.isArray(resolvedTemplate?.reminderDays)
     ? resolvedTemplate.reminderDays
     : [];
-  const templateReminders = mergeReminderEntries([], templateReminderDays, new Date(), {
-    cadence: REMINDER_CADENCE_REPEAT, repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
-  }).reminders;
-  const reminders = mergeReminderEntries(templateReminders, parsedReminderDays || []).reminders;
+  const reminderTask = { timeMapIds: defaults.timeMapIds, availabilityRules: defaults.availabilityRules, timeMapOverrides: defaults.timeMapOverrides };
+  const reminderOptions = { task: reminderTask, timeMaps: state.tasksTimeMapsCache || [], settings };
+  const templateReminders = mergeReminderEntries([], templateReminderDays, now, { ...reminderOptions, cadence: REMINDER_CADENCE_REPEAT, repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER }).reminders;
+  const reminders = mergeReminderEntries(templateReminders, parsedReminderDays || [], now, reminderOptions).reminders;
   const basePayload = buildQuickAddBasePayload({
     id,
     title,

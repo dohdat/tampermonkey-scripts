@@ -27,31 +27,51 @@ export function buildParsedTaskFormValues(values, parsed = {}, formatLocalDateIn
   };
 }
 
+function buildReminderTaskContext(existingTask, values = {}) {
+  return {
+    ...(existingTask || {}),
+    id: existingTask?.id || values.id || "",
+    timeMapIds: Array.isArray(values.timeMapIds) ? values.timeMapIds : existingTask?.timeMapIds,
+    availabilityRules: Array.isArray(values.availabilityRules)
+      ? values.availabilityRules
+      : existingTask?.availabilityRules,
+    timeMapOverrides: values.timeMapOverrides || existingTask?.timeMapOverrides || {}
+  };
+}
+
 export function resolveParsedTaskReminders(existingTask, parsed = {}, values = {}, options = {}) {
   const {
     now = new Date(),
     mergeReminderEntries,
-    getSubsectionTemplateReminderDays = () => []
+    getSubsectionTemplateReminderDays = () => [],
+    timeMaps = [],
+    settings = {}
   } = options;
   const reminderDays = Array.isArray(parsed.reminderDays) ? parsed.reminderDays : [];
+  const reminderOptions = {
+    task: buildReminderTaskContext(existingTask, values),
+    timeMaps,
+    settings
+  };
   const applyDeadlineNotification = (reminders) =>
     resolveDeadlineNotificationReminders(reminders, values, now);
   if (!existingTask) {
     const subsectionReminderDays = getSubsectionTemplateReminderDays(values.section, values.subsection);
     const defaults = mergeReminderEntries([], subsectionReminderDays, now, {
+      ...reminderOptions,
       cadence: REMINDER_CADENCE_REPEAT,
       repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
     }).reminders;
     if (!reminderDays.length) {
       return applyDeadlineNotification(defaults);
     }
-    return applyDeadlineNotification(mergeReminderEntries(defaults, reminderDays, now).reminders);
+    return applyDeadlineNotification(mergeReminderEntries(defaults, reminderDays, now, reminderOptions).reminders);
   }
   if (!reminderDays.length) {
     return applyDeadlineNotification(existingTask?.reminders || []);
   }
   return applyDeadlineNotification(
-    mergeReminderEntries(existingTask?.reminders || [], reminderDays, now).reminders
+    mergeReminderEntries(existingTask?.reminders || [], reminderDays, now, reminderOptions).reminders
   );
 }
 

@@ -434,9 +434,9 @@ function getDefaultTaskSubmitDependencies(options = {}) {
     getTaskFormContextFn: (values) => getTaskFormContext(values, state.tasksCache),
     resolveParsedRemindersFn: (existingTask, parsed, values) =>
       resolveParsedTaskReminders(existingTask, parsed, values, {
-        now: options.now || new Date(),
-        mergeReminderEntries,
-        getSubsectionTemplateReminderDays: resolveSubsectionTemplateReminderDays
+        now: options.now || new Date(), mergeReminderEntries,
+        getSubsectionTemplateReminderDays: resolveSubsectionTemplateReminderDays,
+        timeMaps: state.tasksTimeMapsCache || [], settings: state.settingsCache || {}
       }),
     validateTaskFormFn: validateTaskForm,
     resolveTaskOrderFn: (existingTask, parentTask, section, subsection) =>

@@ -3,10 +3,13 @@ import { describe, it } from "mocha";
 
 import {
   buildReminderEntry,
+  buildReminderTaskUpdate,
+  buildReminderTaskUpdates,
   mergeReminderEntries,
   normalizeReminders,
   removeReminderEntry,
-  resolveReminderOnDismiss
+  resolveReminderOnDismiss,
+  resolveReminderTimeMapDate
 } from "../src/ui/tasks/task-reminders-helpers.js";
 import {
   REMINDER_CADENCE_REPEAT,
@@ -15,6 +18,24 @@ import {
 } from "../src/constants.js";
 
 describe("task reminder helpers", () => {
+  const weekdayWorkTimeMap = {
+    id: "tm-work",
+    name: "Work",
+    rules: [1, 2, 3, 4, 5].map((day) => ({
+      day,
+      startTime: "09:00",
+      endTime: "17:00"
+    }))
+  };
+  const workTimeMapWithWeekendFallback = {
+    ...weekdayWorkTimeMap,
+    rules: [
+      ...weekdayWorkTimeMap.rules,
+      { day: 0, startTime: "07:00", endTime: "22:00", mode: "fallback" },
+      { day: 6, startTime: "07:00", endTime: "22:00", mode: "fallback" }
+    ]
+  };
+
   it("normalizes reminder entries and filters invalid records", () => {
     const normalized = normalizeReminders([
       null,
@@ -65,6 +86,55 @@ describe("task reminder helpers", () => {
     assert.strictEqual(entry.cadence, REMINDER_CADENCE_REPEAT);
     assert.strictEqual(entry.repeatMode, REMINDER_REPEAT_MODE_LAST_REMINDER);
     assert.strictEqual(entry.lastRemindedAt, "");
+  });
+
+  it("moves reminder dates onto the next allowed task TimeMap window", () => {
+    const saturday = new Date(2026, 4, 30, 15, 46, 0);
+    const resolved = resolveReminderTimeMapDate(saturday, {
+      task: { id: "task-1", timeMapIds: ["tm-work"] },
+      timeMaps: [weekdayWorkTimeMap]
+    });
+
+    assert.strictEqual(resolved.getDay(), 1);
+    assert.strictEqual(resolved.getHours(), 15);
+    assert.strictEqual(resolved.getMinutes(), 46);
+  });
+
+  it("skips fallback TimeMap windows when resolving reminder dates", () => {
+    const sunday = new Date(2026, 4, 31, 11, 24, 0);
+    const resolved = resolveReminderTimeMapDate(sunday, {
+      task: { id: "task-1", timeMapIds: ["tm-work"] },
+      timeMaps: [workTimeMapWithWeekendFallback]
+    });
+
+    assert.strictEqual(resolved.getDay(), 1);
+    assert.strictEqual(resolved.getDate(), 1);
+    assert.strictEqual(resolved.getHours(), 11);
+    assert.strictEqual(resolved.getMinutes(), 24);
+  });
+
+  it("keeps reminder dates unchanged when no allowed TimeMap window exists", () => {
+    const saturday = new Date(2026, 4, 30, 15, 46, 0);
+    const resolved = resolveReminderTimeMapDate(saturday, {
+      task: { id: "task-1", timeMapIds: ["tm-missing"] },
+      timeMaps: [weekdayWorkTimeMap]
+    });
+
+    assert.strictEqual(resolved.getTime(), saturday.getTime());
+  });
+
+  it("uses task TimeMaps when adding and repeating reminders", () => {
+    const now = new Date(2026, 4, 28, 15, 46, 0);
+    const task = { id: "task-1", timeMapIds: ["tm-work"], reminders: [] };
+    const updated = buildReminderTaskUpdate(task, [2], [2], now, {
+      timeMaps: [weekdayWorkTimeMap]
+    });
+    const reminderDates = updated.task.reminders.map((entry) => new Date(entry.remindAt));
+
+    assert.strictEqual(updated.changed, true);
+    assert.strictEqual(reminderDates.length, 2);
+    assert.ok(reminderDates.every((date) => date.getDay() === 1));
+    assert.ok(reminderDates.every((date) => date.getHours() === 15));
   });
 
   it("merges reminder day values without duplicates and ignores dismissed only for collisions", () => {
@@ -120,6 +190,31 @@ describe("task reminder helpers", () => {
     assert.strictEqual(result.remindAt, "2026-01-13T10:00:00.000Z");
   });
 
+  it("reschedules recurring reminders onto the next allowed task TimeMap window", () => {
+    const now = new Date(2026, 4, 28, 15, 46, 0);
+    const result = resolveReminderOnDismiss(
+      {
+        id: "r1",
+        days: 2,
+        remindAt: new Date(2026, 4, 28, 15, 46, 0).toISOString(),
+        createdAt: new Date(2026, 4, 26, 15, 46, 0).toISOString(),
+        cadence: REMINDER_CADENCE_REPEAT,
+        repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
+      },
+      now,
+      {
+        task: { id: "task-1", timeMapIds: ["tm-work"] },
+        timeMaps: [weekdayWorkTimeMap]
+      }
+    );
+    const next = new Date(result.remindAt);
+
+    assert.strictEqual(result.dismissedAt, "");
+    assert.strictEqual(result.lastRemindedAt, now.toISOString());
+    assert.strictEqual(next.getDay(), 1);
+    assert.strictEqual(next.getHours(), 15);
+  });
+
   it("dismisses one-time reminders without rescheduling them", () => {
     const now = new Date("2026-01-10T10:00:00.000Z");
     const result = resolveReminderOnDismiss(
@@ -149,5 +244,17 @@ describe("task reminder helpers", () => {
       reminders: [],
       removed: false
     });
+  });
+
+  it("returns no reminder updates when no target task ids are provided", () => {
+    const result = buildReminderTaskUpdates(
+      [{ id: "task-1", reminders: [] }],
+      [],
+      [1],
+      [],
+      new Date(2026, 4, 29, 12, 0, 0)
+    );
+
+    assert.deepStrictEqual(result, { updates: [], changed: false });
   });
 });

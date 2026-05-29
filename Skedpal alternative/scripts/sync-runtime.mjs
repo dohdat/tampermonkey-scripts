@@ -1,12 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import * as esbuild from "esbuild";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, "..");
 const defaultRuntimeDir = path.join(projectRoot, "out");
 const runtimeDir = path.resolve(process.env.SKEDPAL_RUNTIME_DIR || defaultRuntimeDir);
+const pageEntryPath = path.join(projectRoot, "src", "ui", "page.js");
+const runtimePageBundlePath = path.join(runtimeDir, "src", "ui", "page.bundle.js");
+const runtimeIndexPath = path.join(runtimeDir, "pages", "index.html");
+const sourcePageScript = "../src/ui/page.js";
+const bundledPageScript = "../src/ui/page.bundle.js";
 const runtimeItems = [
   "manifest.json",
   "pages",
@@ -33,6 +39,30 @@ function copyRuntimeItem(itemName) {
   });
 }
 
+async function bundlePageEntry() {
+  await esbuild.build({
+    entryPoints: [pageEntryPath],
+    outfile: runtimePageBundlePath,
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    target: "es2022",
+    minify: true,
+    legalComments: "none"
+  });
+}
+
+function pointRuntimeIndexAtBundle() {
+  const markup = fs.readFileSync(runtimeIndexPath, "utf8");
+  if (!markup.includes(sourcePageScript)) {
+    throw new Error(`Expected ${runtimeIndexPath} to reference ${sourcePageScript}`);
+  }
+  fs.writeFileSync(
+    runtimeIndexPath,
+    markup.replace(sourcePageScript, bundledPageScript)
+  );
+}
+
 assertInsideProject(runtimeDir);
 fs.rmSync(runtimeDir, {
   recursive: true,
@@ -45,5 +75,8 @@ fs.mkdirSync(runtimeDir, {
 for (const itemName of runtimeItems) {
   copyRuntimeItem(itemName);
 }
+
+await bundlePageEntry();
+pointRuntimeIndexAtBundle();
 
 console.log(`Synced SkedPal runtime extension to ${runtimeDir}`);

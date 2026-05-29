@@ -2,6 +2,7 @@ import {
   INDEX_NOT_FOUND,
   NINETY,
   TWO,
+  TWO_THOUSAND_FIVE_HUNDRED,
   domRefs
 } from "./constants.js";
 import { renderDayRows } from "./time-maps.js";
@@ -94,18 +95,31 @@ function finishPageBoot() {
 }
 
 function markPageBooted() {
+  let bootFinished = false;
+  let timeoutId = 0;
+  const completeBoot = () => {
+    if (bootFinished) {return;}
+    bootFinished = true;
+    if (timeoutId && typeof window !== "undefined" && typeof window.clearTimeout === "function") {
+      window.clearTimeout(timeoutId);
+    }
+    finishPageBoot();
+  };
+  if (typeof window !== "undefined" && typeof window.setTimeout === "function") {
+    timeoutId = window.setTimeout(completeBoot, TWO_THOUSAND_FIVE_HUNDRED);
+  }
   const scheduleFrame = typeof window !== "undefined" && typeof window.requestAnimationFrame === "function"
     ? window.requestAnimationFrame.bind(window)
     : null;
   if (!scheduleFrame) {
-    finishPageBoot();
+    completeBoot();
     return;
   }
   const waitForStableRender = (lastCount = INDEX_NOT_FOUND, stableFrames = 0, frames = 0) => {
     const taskCardCount = document.querySelectorAll("[data-test-skedpal='task-card']").length;
     const nextStableFrames = taskCardCount === lastCount ? stableFrames + 1 : 0;
     if ((document.readyState === "complete" && nextStableFrames >= TWO) || frames >= NINETY) {
-      finishPageBoot();
+      completeBoot();
       return;
     }
     scheduleFrame(() => waitForStableRender(taskCardCount, nextStableFrames, frames + 1));

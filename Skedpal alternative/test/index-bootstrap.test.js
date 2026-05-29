@@ -44,6 +44,8 @@ describe("index bootstrap", () => {
     assert.ok(pageScript.includes('document.querySelectorAll("[data-test-skedpal=\'task-card\']").length'));
     assert.ok(pageScript.includes('document.body?.removeAttribute("data-skedpal-booting")'));
     assert.ok(pageScript.includes('document.body.dataset.skedpalBooted = "true"'));
+    assert.ok(pageScript.includes("TWO_THOUSAND_FIVE_HUNDRED"));
+    assert.ok(pageScript.includes("window.setTimeout(completeBoot, TWO_THOUSAND_FIVE_HUNDRED)"));
   });
 
   it("opens right-click create-task intents before slow calendar hydration work", () => {

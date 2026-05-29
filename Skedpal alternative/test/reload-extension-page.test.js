@@ -31,6 +31,18 @@ describe("extension reload helper", () => {
     assert.equal(packageJson.scripts["sync:runtime"], "node scripts/sync-runtime.mjs");
   });
 
+  it("bundles the app page when syncing the runtime extension", async () => {
+    const script = await fs.readFile(path.join(rootDir, "scripts", "sync-runtime.mjs"), "utf8");
+
+    assert.match(script, /import \* as esbuild from "esbuild"/);
+    assert.match(script, /entryPoints: \[pageEntryPath\]/);
+    assert.match(script, /outfile: runtimePageBundlePath/);
+    assert.match(script, /bundle: true/);
+    assert.match(script, /minify: true/);
+    assert.match(script, /markup\.replace\(sourcePageScript, bundledPageScript\)/);
+    assert.match(script, /const bundledPageScript = "\.\.\/src\/ui\/page\.bundle\.js"/);
+  });
+
   it("targets regular Chrome without forcing the debug profile", async () => {
     const script = await fs.readFile(path.join(rootDir, "scripts", "reload-extension.ps1"), "utf8");
 

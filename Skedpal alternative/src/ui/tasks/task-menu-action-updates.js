@@ -1,4 +1,6 @@
+import { saveTask } from "../../data/db.js";
 import { state } from "../state/page-state.js";
+import { getTaskAndDescendants } from "../utils.js";
 import { updateTaskDetailField } from "./task-detail-updates.js";
 import { decodeBulkEditMoveTarget } from "./task-bulk-edit-move.js";
 
@@ -11,8 +13,26 @@ function findTaskInCache(taskId) {
 async function updateTaskFromMenu(taskId, updates) {
   const task = findTaskInCache(taskId);
   if (!task || !updates) {return false;}
+  if (!hasTaskMenuUpdatesChanged(task, updates)) {return false;}
   await updateTaskDetailField(task, updates);
   return true;
+}
+
+function formatTaskCountLabel(count, action) {
+  const taskCount = Math.max(1, Number(count) || 1);
+  return `${taskCount} task${taskCount === 1 ? "" : "s"} ${action}`;
+}
+
+function hasTaskMenuUpdatesChanged(task, updates) {
+  return Object.entries(updates || {}).some(([key, value]) => {
+    if (key === "section" || key === "subsection") {
+      return (task?.[key] || "") !== (value || "");
+    }
+    if (key === "subtaskParentId") {
+      return (task?.subtaskParentId || null) !== (value ?? null);
+    }
+    return task?.[key] !== value;
+  });
 }
 
 function parseTaskMenuNumber(value) {
@@ -42,6 +62,26 @@ function buildTaskMoveUpdates(task, moveValue) {
   return updates;
 }
 
+function snapshotTaskMove(task) {
+  return getTaskAndDescendants(task.id, state.tasksCache)
+    .map((entry) => JSON.parse(JSON.stringify(entry)));
+}
+
+async function restoreTaskMoveSnapshot(snapshot, options = {}) {
+  const saveTaskFn = options.saveTaskFn || saveTask;
+  const loadTasksFn =
+    options.loadTasksFn || (await import("./tasks-actions.js")).loadTasks;
+  await Promise.all(snapshot.map((task) => saveTaskFn(task)));
+  await loadTasksFn();
+}
+
+function showTaskMoveUndo(snapshot, options = {}) {
+  if (!snapshot.length || typeof options.showUndoBannerFn !== "function") {return;}
+  options.showUndoBannerFn(formatTaskCountLabel(1, "moved"), async () => {
+    await restoreTaskMoveSnapshot(snapshot, options);
+  });
+}
+
 export async function applyTaskMenuPriorityUpdate(taskId, priorityValue) {
   const priority = parseTaskMenuNumber(priorityValue);
   if (!Number.isFinite(priority)) {return false;}
@@ -66,9 +106,14 @@ export async function applyTaskMenuMinDurationUpdate(taskId, minDurationValue) {
   return updateTaskFromMenu(taskId, { minBlockMin: nextMinBlockMin });
 }
 
-export async function applyTaskMenuMoveUpdate(taskId, moveValue) {
+export async function applyTaskMenuMoveUpdate(taskId, moveValue, options = {}) {
   const task = findTaskInCache(taskId);
   const updates = buildTaskMoveUpdates(task, moveValue);
   if (!updates) {return false;}
-  return updateTaskFromMenu(taskId, updates);
+  const snapshot = task ? snapshotTaskMove(task) : [];
+  const moved = await updateTaskFromMenu(taskId, updates);
+  if (moved) {
+    showTaskMoveUndo(snapshot, options);
+  }
+  return moved;
 }

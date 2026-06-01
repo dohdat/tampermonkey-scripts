@@ -1,6 +1,7 @@
 import { saveTask } from "../../data/db.js";
 import { getInheritedSubtaskFields, getTaskAndDescendants } from "../utils.js";
 import { state } from "../state/page-state.js";
+import { renderFavoriteShortcuts } from "../sections-favorites.js";
 import { markTasksViewNeedsRender } from "./task-view-signature.js";
 import { computeSubsectionPrioritySortUpdates } from "./tasks.js";
 import { clampMinBlockToDuration } from "./task-duration-rules.js";
@@ -47,6 +48,7 @@ export async function updateTaskDetailField(task, updates) {
       state.tasksCache = mergeTasksIntoCache(state.tasksCache, prioritySortUpdates);
     }
   }
+  renderFavoriteShortcuts();
   await refreshTaskViewsFromCache();
 }
 

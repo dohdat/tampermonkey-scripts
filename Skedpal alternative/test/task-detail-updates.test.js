@@ -4,11 +4,65 @@ import { afterEach, beforeEach, describe, it } from "mocha";
 
 const OriginalEvent = global.Event;
 
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = tagName.toUpperCase();
+    this.children = [];
+    this.dataset = {};
+    this.attributes = {};
+    this._innerHTML = "";
+    this.textContent = "";
+    this.style = {};
+    this.hidden = false;
+    this._classSet = new Set();
+    this.classList = {
+      add: (...names) => names.forEach((name) => this._classSet.add(name)),
+      remove: (...names) => names.forEach((name) => this._classSet.delete(name)),
+      toggle: (name, force) => {
+        const shouldAdd = force === undefined ? !this._classSet.has(name) : Boolean(force);
+        if (shouldAdd) {
+          this._classSet.add(name);
+        } else {
+          this._classSet.delete(name);
+        }
+        return shouldAdd;
+      },
+      contains: (name) => this._classSet.has(name)
+    };
+  }
+
+  get innerHTML() {
+    return this._innerHTML;
+  }
+
+  set innerHTML(value) {
+    this._innerHTML = String(value);
+    this.children = [];
+  }
+
+  appendChild(child) {
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+    if (!name.startsWith("data-")) {return;}
+    const key = name
+      .slice(5)
+      .replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase());
+    this.dataset[key] = String(value);
+  }
+}
+
 function installDomStubs() {
   global.document = {
+    createElement: (tag) => new FakeElement(tag),
     querySelectorAll: () => [],
     getElementById: () => null,
-    querySelector: () => null
+    querySelector: () => null,
+    documentElement: new FakeElement("html")
   };
   global.Event = class {
     constructor(type) {
@@ -20,9 +74,20 @@ function installDomStubs() {
 installDomStubs();
 
 const { DB_NAME } = await import("../src/constants.js");
+const { domRefs } = await import("../src/ui/constants.js");
 const { getAllTasks, saveTask } = await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { updateTaskDetailField } = await import("../src/ui/tasks/task-detail-updates.js");
+
+function findByDataset(root, key, value) {
+  if (!root) {return null;}
+  if (root.dataset?.[key] === value) {return root;}
+  for (const child of root.children || []) {
+    const found = findByDataset(child, key, value);
+    if (found) {return found;}
+  }
+  return null;
+}
 
 function clearDb() {
   return new Promise((resolve) => {
@@ -38,9 +103,11 @@ describe("task detail updates", () => {
     await clearDb();
     installDomStubs();
     state.tasksCache = [];
+    domRefs.sidebarFavorites = null;
   });
 
   afterEach(async () => {
+    domRefs.sidebarFavorites = null;
     delete global.window;
     if (OriginalEvent === undefined) {
       delete global.Event;
@@ -231,5 +298,33 @@ describe("task detail updates", () => {
     assert.strictEqual(savedTask.durationMin, 15);
     assert.strictEqual(savedTask.minBlockMin, 15);
     assert.strictEqual(savedTask.scheduleStatus, "unscheduled");
+  });
+
+  it("refreshes favorite shortcuts after direct task moves", async () => {
+    const sidebarFavorites = new FakeElement("ul");
+    domRefs.sidebarFavorites = sidebarFavorites;
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [
+        { id: "s1", name: "Waiting", favorite: true, favoriteOrder: 1 },
+        { id: "s2", name: "Responded", favorite: true, favoriteOrder: 2 }
+      ],
+      subsections: {}
+    };
+    const task = {
+      id: "task-menu-moved-favorite",
+      title: "Customer ticket",
+      section: "s1",
+      subsection: "",
+      completed: false,
+      scheduleStatus: "unscheduled"
+    };
+    state.tasksCache = [task];
+    await saveTask(task);
+
+    await updateTaskDetailField(task, { section: "s2", subsection: "" });
+
+    assert.strictEqual(findByDataset(sidebarFavorites, "favKey", "section:s1"), null);
+    assert.ok(findByDataset(sidebarFavorites, "favKey", "section:s2"));
   });
 });

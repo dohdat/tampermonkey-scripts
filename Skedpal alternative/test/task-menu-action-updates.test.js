@@ -109,6 +109,76 @@ describe("task menu action updates", () => {
     assert.strictEqual(updated?.subsection, "sub-2");
   });
 
+  it("shows an undo banner for menu moves and restores the previous destination", async () => {
+    const task = {
+      id: "task-menu-move-undo",
+      title: "Undo move",
+      priority: 3,
+      durationMin: 45,
+      section: "section-a",
+      subsection: "sub-1"
+    };
+    state.tasksCache = [task];
+    await saveTask(task);
+    let undoMessage = "";
+    let undoHandler = null;
+
+    const moved = await applyTaskMenuMoveUpdate(
+      task.id,
+      JSON.stringify(["section-b", "sub-2"]),
+      {
+        showUndoBannerFn: (message, handler) => {
+          undoMessage = message;
+          undoHandler = handler;
+        },
+        loadTasksFn: async () => {
+          state.tasksCache = await getAllTasks();
+        }
+      }
+    );
+
+    assert.strictEqual(moved, true);
+    assert.strictEqual(undoMessage, "1 task moved");
+    assert.strictEqual(typeof undoHandler, "function");
+    let saved = await getAllTasks();
+    assert.strictEqual(saved.find((entry) => entry.id === task.id)?.section, "section-b");
+
+    await undoHandler();
+
+    saved = await getAllTasks();
+    const restored = saved.find((entry) => entry.id === task.id);
+    assert.strictEqual(restored?.section, "section-a");
+    assert.strictEqual(restored?.subsection, "sub-1");
+    assert.strictEqual(state.tasksCache.find((entry) => entry.id === task.id)?.section, "section-a");
+  });
+
+  it("does not show an undo banner when the menu move keeps the same destination", async () => {
+    const task = {
+      id: "task-menu-move-same",
+      title: "Same destination",
+      priority: 3,
+      durationMin: 45,
+      section: "section-a",
+      subsection: "sub-1"
+    };
+    state.tasksCache = [task];
+    await saveTask(task);
+    let undoShown = false;
+
+    const moved = await applyTaskMenuMoveUpdate(
+      task.id,
+      JSON.stringify(["section-a", "sub-1"]),
+      {
+        showUndoBannerFn: () => {
+          undoShown = true;
+        }
+      }
+    );
+
+    assert.strictEqual(moved, false);
+    assert.strictEqual(undoShown, false);
+  });
+
   it("detaches a moved subtask root and keeps its descendants attached", async () => {
     const parent = {
       id: "task-menu-parent",

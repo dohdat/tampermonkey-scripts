@@ -478,7 +478,10 @@ async function handleTaskActions(action, options = {}) {
     },
     {
       when: Boolean(action.setTaskMoveId),
-      run: () => applyTaskMenuMoveUpdate(action.setTaskMoveId, action.moveValue)
+      run: () =>
+        applyTaskMenuMoveUpdate(action.setTaskMoveId, action.moveValue, {
+          showUndoBannerFn: showUndoBanner
+        })
     },
     {
       when: Boolean(action.viewCalendarTaskId),

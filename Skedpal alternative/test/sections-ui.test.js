@@ -1639,6 +1639,43 @@ describe("sections ui", () => {
     );
   });
 
+  it("matches wildcard reference links and prefers them over generic prefixes", () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.settingsCache.subsections = {
+      s1: [
+        {
+          id: "sub-bugs",
+          name: "Story/Bug fixes",
+          template: { link: "https://splunk.atlassian.net/browse/" }
+        },
+        {
+          id: "sub-customer-waiting",
+          name: "Waiting",
+          template: { link: "https://splunk.atlassian.net/browse/*?salesforceCase=*" }
+        }
+      ]
+    };
+
+    assert.deepStrictEqual(
+      sectionsModule.findSubsectionMatchByReferenceLink(
+        "https://splunk.atlassian.net/browse/ITSI-45056?salesforceCase=4049584"
+      ),
+      {
+        sectionId: "s1",
+        subsectionId: "sub-customer-waiting"
+      }
+    );
+    assert.deepStrictEqual(
+      sectionsModule.findSubsectionMatchByReferenceLink(
+        "https://splunk.atlassian.net/browse/ITSI-44961"
+      ),
+      {
+        sectionId: "s1",
+        subsectionId: "sub-bugs"
+      }
+    );
+  });
+
   it("syncs new task form values from the selected subsection template", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.taskTemplatesCache = [{ id: "tpl-1", title: "Planning Template" }];

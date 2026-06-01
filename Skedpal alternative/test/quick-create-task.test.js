@@ -204,6 +204,40 @@ describe("quick create task", () => {
     assert.strictEqual(partial.title, "Product page");
   });
 
+  it("matches wildcard reference links and prefers them over generic prefixes", () => {
+    const task = buildQuickCreateTask({
+      title: "Investigate escalation",
+      link: "https://splunk.atlassian.net/browse/ITSI-45056?salesforceCase=4049584",
+      id: "task-salesforce-case",
+      settings: {
+        sections: [{ id: "s1", name: "Work" }],
+        subsections: {
+          s1: [
+            {
+              id: "story-bugs",
+              name: "Story/Bug fixes",
+              template: {
+                title: "Bug",
+                link: "https://splunk.atlassian.net/browse/"
+              }
+            },
+            {
+              id: "customer-waiting",
+              name: "Waiting",
+              template: {
+                title: "Customer Ticket -",
+                link: "https://splunk.atlassian.net/browse/*?salesforceCase=*"
+              }
+            }
+          ]
+        }
+      }
+    });
+
+    assert.strictEqual(task.subsection, "customer-waiting");
+    assert.strictEqual(task.title, "Customer Ticket - Investigate escalation");
+  });
+
   it("falls back to an untitled task and omits stale default TimeMaps", () => {
     const task = buildQuickCreateTask({
       title: "",

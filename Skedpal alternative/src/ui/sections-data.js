@@ -109,9 +109,23 @@ function hasReferenceMatch(targetValue, referenceValue) {
   return boundary === "/" || boundary === "?" || boundary === "&" || boundary === "#";
 }
 
+function escapeReferencePattern(value = "") {
+  return value.replace(/[|\\{}()[\]^$+?.]/gu, "\\$&");
+}
+
+function getWildcardReferenceMatchScore(targetValue, referenceValue) {
+  if (!targetValue || !referenceValue.includes("*")) {return 0;}
+  const pattern = `^${referenceValue.split("*").map(escapeReferencePattern).join(".*")}$`;
+  return new RegExp(pattern, "u").test(targetValue)
+    ? referenceValue.replace(/\*/gu, "").length
+    : 0;
+}
+
 function getReferenceMatchScore(referenceLink, targetLink) {
   const targetValue = parseReferenceLink(targetLink);
   const referenceValue = parseReferenceLink(referenceLink);
+  const wildcardScore = getWildcardReferenceMatchScore(targetValue, referenceValue);
+  if (wildcardScore) {return wildcardScore;}
   if (!hasReferenceMatch(targetValue, referenceValue)) {return 0;}
   return referenceValue.length;
 }

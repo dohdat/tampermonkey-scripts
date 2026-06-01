@@ -38,10 +38,7 @@ import {
   resolveInheritedSubtaskScheduleMode,
   shouldShowSubtaskSchedule
 } from "./task-form-helpers.js";
-import {
-  renderTaskAvailabilityRules,
-  resetTaskAvailabilityRules
-} from "./task-availability.js";
+import { renderTaskAvailabilityRules, resetTaskAvailabilityRules } from "./task-availability.js";
 import {
   renderTaskTimeMapOverrides,
   resetTaskTimeMapOverrides
@@ -56,6 +53,7 @@ import { resetTaskListAssistant } from "./task-ai.js";
 import { openTaskForm, closeTaskForm } from "../ui.js";
 import { switchView } from "../navigation.js";
 import { normalizeTaskLinksInputValue } from "./task-links.js";
+import { resetTaskSubsectionSearch } from "./task-subsection-search.js";
 
 const {
   taskDeadlineInput,
@@ -367,6 +365,7 @@ export function resetTaskForm(shouldClose = false) {
   setCheckboxValue(taskStreakEnabledInput, DEFAULT_TASK_STREAK_ENABLED);
   setRepeatFromSelection({ ...DEFAULT_TASK_REPEAT }, "task");
   renderTaskSectionOptions();
+  resetTaskSubsectionSearch();
   renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], []);
   if (taskSubtaskScheduleWrap) {
     taskSubtaskScheduleWrap.classList.add("hidden");

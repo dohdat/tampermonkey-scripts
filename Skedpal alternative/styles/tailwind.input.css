@@ -377,9 +377,17 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .field-stepper-btn::before{content:"";display:block;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent}
 .field-stepper-btn--up::before{border-bottom:5px solid currentColor}
 .field-stepper-btn--down::before{border-top:5px solid currentColor}
+.task-subsection-search-panel{z-index:120;background:var(--color-slate-900);isolation:isolate}
+.task-subsection-search-input-wrap{position:relative}
+.task-subsection-search-clear{position:absolute;right:var(--space-0-55);top:50%;display:inline-flex;align-items:center;justify-content:center;width:var(--size-20px);height:var(--size-20px);padding:0;border:0!important;border-radius:var(--radius-ui-sm);background:transparent!important;color:var(--color-slate-400);font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);line-height:1;transform:translateY(-50%)}
+.task-subsection-search-clear.hidden{display:none}
+.task-subsection-search-clear:hover,.task-subsection-search-clear:focus-visible{background:rgba(var(--color-slate-700-rgb),.78)!important;color:var(--color-slate-100);outline:none}
+.task-subsection-search-option{background:var(--color-slate-900);border-radius:0}
+.task-subsection-search-option:hover,.task-subsection-search-option:focus-visible{background:var(--color-slate-800)}
 .priority-dropdown{position:relative}
 .priority-dropdown__trigger{width:100%;display:flex;align-items:center;gap:var(--space-0-75);border:var(--size-1px) solid var(--color-slate-700)!important;border-radius:var(--radius-ui-sm);background:var(--color-slate-900);padding:var(--space-0-65) var(--space-0-85);color:var(--color-slate-200);box-shadow:var(--shadow-input);transition:border-color var(--motion-base) ease}
 button.priority-dropdown__trigger:not(:hover):not(:focus-visible):not([aria-expanded="true"]){border-color:var(--color-slate-700)!important}
+#task-subsection-trigger:not(:hover):not(:focus-visible):not([aria-expanded="true"]){border-color:var(--color-slate-700)!important}
 .priority-dropdown__trigger:hover,.priority-dropdown__trigger[aria-expanded="true"]{background:rgba(var(--color-lime-400-rgb),.1)}
 .priority-dropdown__trigger:focus-visible{outline:none;border-color:var(--color-lime-400)!important;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb), .35),0 var(--size-10px) var(--size-30px) rgba(var(--color-black-rgb), .25)}
 .priority-dropdown__icon{height:var(--size-24px);width:var(--size-24px);border-radius:var(--size-8px);display:flex;align-items:center;justify-content:center;background:rgba(var(--color-slate-700-rgb),.5);color:var(--color-slate-200)}
@@ -657,6 +665,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-modal__panel--task .task-modal__section:not(.task-modal__section--title){position:relative;border:none;background:rgba(var(--color-slate-900-rgb),.32);transition:background-color var(--motion-base) ease,box-shadow var(--motion-base) ease,transform var(--motion-base) ease,opacity var(--motion-base) ease,border-color var(--motion-base) ease}
 .task-modal__panel--task .task-modal__section:not(.task-modal__section--title)::before{content:"";position:absolute;left:0;top:var(--space-0-45);bottom:var(--space-0-45);width:3px;border-radius:999px;background:linear-gradient(180deg,rgba(var(--color-lime-300-rgb),.95),rgba(var(--color-sky-300-rgb),.7));opacity:0;transform:scaleY(.75);transform-origin:center;transition:opacity var(--motion-base) ease,transform var(--motion-base) ease}
 .task-modal__panel--task .task-modal__section:not(.task-modal__section--title):has(.priority-dropdown__trigger[aria-expanded="true"]){z-index:calc(var(--z-modal) + 2)}
+.task-modal__panel--task .task-modal__section:not(.task-modal__section--title):has(#task-subsection-trigger[aria-expanded="true"]){z-index:calc(var(--z-modal) + 3)}
 .task-modal__panel--task .task-modal__section[data-collapsed="false"]:not(.task-modal__section--title){border:var(--size-1px) solid rgba(var(--color-lime-400-rgb),.14);background:linear-gradient(180deg,rgba(var(--color-slate-800-rgb),.76),rgba(var(--color-slate-900-rgb),.62));box-shadow:0 12px 28px rgba(var(--color-black-rgb),.18);transform:translateY(-1px)}
 .task-modal__panel--task .task-modal__section[data-collapsed="false"]:not(.task-modal__section--title)::before{opacity:1;transform:scaleY(1)}
 .task-modal__panel--task .task-modal__section[data-collapsed="true"]:not(.task-modal__section--title){opacity:.72}

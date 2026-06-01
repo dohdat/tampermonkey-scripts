@@ -225,6 +225,7 @@ export function renderTaskSubsectionOptions(selected) {
   if (!taskSubsectionSelect.value) {
     taskSubsectionSelect.value = "";
   }
+  window.dispatchEvent?.(new CustomEvent("skedpal:task-subsection-options-updated"));
 }
 
 export function getSubsectionTemplate(sectionId, subsectionId) {

@@ -2269,7 +2269,54 @@
               </label>
               <label class="field" data-test-skedpal="task-subsection-field">
                 <span class="field-label">Subsection</span>
-                <select id="task-subsection" class="field-input"></select>
+                <div class="relative" data-test-skedpal="task-subsection-search-wrap">
+                  <button
+                    id="task-subsection-trigger"
+                    type="button"
+                    class="field-input flex w-full items-center justify-between gap-2 text-left"
+                    aria-haspopup="listbox"
+                    aria-expanded="false"
+                    data-test-skedpal="task-subsection-trigger"
+                  >
+                    <span
+                      id="task-subsection-summary"
+                      class="truncate"
+                      data-test-skedpal="task-subsection-summary"
+                    ></span>
+                    <span class="text-slate-400" aria-hidden="true" data-test-skedpal="task-subsection-caret">⌄</span>
+                  </button>
+                  <select id="task-subsection" class="field-input sr-only"></select>
+                  <div
+                    id="task-subsection-panel"
+                    class="task-subsection-search-panel hidden absolute left-0 top-full w-full border border-slate-700 shadow-2xl"
+                    data-test-skedpal="task-subsection-panel"
+                  >
+                    <div class="task-subsection-search-input-wrap" data-test-skedpal="task-subsection-search-input-wrap">
+                      <input
+                        id="task-subsection-search"
+                        type="text"
+                        class="field-input rounded-none border-0 border-b border-slate-700 pr-10"
+                        placeholder="Search..."
+                        autocomplete="off"
+                        data-skedpal-tooltip-ignore="true"
+                        data-test-skedpal="task-subsection-search"
+                      />
+                      <button
+                        id="task-subsection-search-clear"
+                        type="button"
+                        class="task-subsection-search-clear hidden"
+                        aria-label="Clear subsection search"
+                        data-test-skedpal="task-subsection-search-clear"
+                      >x</button>
+                    </div>
+                    <div
+                      id="task-subsection-options"
+                      class="max-h-[260px] overflow-y-auto"
+                      role="listbox"
+                      data-test-skedpal="task-subsection-options"
+                    ></div>
+                  </div>
+                </div>
               </label>
               <label
                 class="field hidden"

@@ -30,6 +30,7 @@ import { initDatePicker } from "./date-picker.js"; import { initGlobalSearch } f
 import { initTaskModalSections } from "./task-modal-sections.js";
 import { initTaskPriorityDropdown } from "./tasks/task-priority-dropdown.js";
 import { initTaskNotesEditor } from "./tasks/task-notes.js";
+import { setupTaskSubsectionSearch } from "./tasks/task-subsection-search.js";
 import { cleanupCalendarView } from "./calendar.js";
 import { cleanupTaskImageViewer } from "./tasks/task-image-viewer.js";
 import { registerTaskShortcutHandlers } from "./task-shortcuts.js";
@@ -399,6 +400,7 @@ function registerSectionHandlers() {
       taskSubsectionSelect.removeEventListener("change", handleTaskSubsectionSelectChange)
     );
   }
+  cleanupFns.push(setupTaskSubsectionSearch({ select: taskSubsectionSelect }));
   return () => {
     cleanupFns.forEach((cleanup) => cleanup());
   };

@@ -1,0 +1,336 @@
+import assert from "assert";
+import { beforeEach, describe, it } from "mocha";
+
+class FakeClassList {
+  constructor() {
+    this.values = new Set();
+  }
+
+  toggle(name, force) {
+    if (force) {
+      this.values.add(name);
+    } else {
+      this.values.delete(name);
+    }
+  }
+
+  contains(name) {
+    return this.values.has(name);
+  }
+}
+
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = tagName.toUpperCase();
+    this.children = [];
+    this.listeners = {};
+    this.dataset = {};
+    this.attributes = {};
+    this.classList = new FakeClassList();
+    this.style = {};
+    this.value = "";
+    this.textContent = "";
+    this.disabled = false;
+    this.focusCalls = 0;
+  }
+
+  get innerHTML() {
+    return this._innerHTML || "";
+  }
+
+  set innerHTML(value) {
+    this._innerHTML = String(value);
+    this.children = [];
+  }
+
+  appendChild(child) {
+    child.parentElement = this;
+    this.children.push(child);
+    if (this.tagName === "SELECT" && child.selected) {
+      this.value = child.value || "";
+    }
+    return child;
+  }
+
+  addEventListener(type, handler) {
+    this.listeners[type] = this.listeners[type] || [];
+    this.listeners[type].push(handler);
+  }
+
+  removeEventListener(type, handler) {
+    const next = (this.listeners[type] || []).filter((entry) => entry !== handler);
+    if (next.length) {
+      this.listeners[type] = next;
+    } else {
+      delete this.listeners[type];
+    }
+  }
+
+  dispatchEvent(event) {
+    (this.listeners[event.type] || []).forEach((handler) => handler(event));
+    return true;
+  }
+
+  trigger(type, event = {}) {
+    (this.listeners[type] || []).forEach((handler) => handler(event));
+  }
+
+  focus() {
+    this.focusCalls += 1;
+  }
+
+  closest(selector) {
+    if (this.matches(selector)) {return this;}
+    return this.parentElement?.closest?.(selector) || null;
+  }
+
+  matches(selector) {
+    const attrMatch = selector?.match?.(/^\[([^=\]]+)="([^"]+)"\]$/);
+    return Boolean(attrMatch && this.attributes[attrMatch[1]] === attrMatch[2]);
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = value;
+    if (name.startsWith("data-")) {
+      const key = name.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+      this.dataset[key] = value;
+    }
+  }
+
+  getAttribute(name) {
+    return this.attributes[name] || null;
+  }
+}
+
+const elements = {};
+const documentListeners = {};
+const windowListeners = {};
+
+function createOption(value, textContent, options = {}) {
+  const option = new FakeElement("option");
+  option.value = value;
+  option.textContent = textContent;
+  option.disabled = Boolean(options.disabled);
+  option.selected = Boolean(options.selected);
+  return option;
+}
+
+function createRefs() {
+  const select = new FakeElement("select");
+  select.appendChild(createOption("parent", "Non-recurring", { disabled: true }));
+  select.appendChild(createOption("sub1", "-- Customer tickets", { selected: true }));
+  select.appendChild(createOption("sub2", "-- Story/Bug fixes"));
+  return {
+    select,
+    trigger: new FakeElement("button"),
+    summary: new FakeElement("span"),
+    panel: new FakeElement("div"),
+    searchInput: new FakeElement("input"),
+    clearButton: new FakeElement("button"),
+    optionsWrap: new FakeElement("div")
+  };
+}
+
+function installDom() {
+  global.Event = class FakeEvent {
+    constructor(type) {
+      this.type = type;
+    }
+  };
+  global.document = {
+    createElement: (tagName) => new FakeElement(tagName),
+    getElementById: (id) => elements[id] || null,
+    addEventListener: (type, handler) => {
+      documentListeners[type] = handler;
+    },
+    removeEventListener: (type, handler) => {
+      if (documentListeners[type] === handler) {
+        delete documentListeners[type];
+      }
+    }
+  };
+  global.window = {
+    addEventListener: (type, handler) => {
+      windowListeners[type] = handler;
+    },
+    removeEventListener: (type, handler) => {
+      if (windowListeners[type] === handler) {
+        delete windowListeners[type];
+      }
+    }
+  };
+}
+
+installDom();
+const {
+  filterTaskSubsectionSelect,
+  renderTaskSubsectionSearchOptions,
+  resetTaskSubsectionSearch,
+  setupTaskSubsectionSearch
+} = await import("../src/ui/tasks/task-subsection-search.js");
+
+describe("task subsection search", () => {
+  beforeEach(() => {
+    installDom();
+    Object.keys(elements).forEach((key) => delete elements[key]);
+    Object.keys(documentListeners).forEach((key) => delete documentListeners[key]);
+    Object.keys(windowListeners).forEach((key) => delete windowListeners[key]);
+  });
+
+  it("renders options in a dropdown panel with the selected subsection summary", () => {
+    const refs = createRefs();
+
+    renderTaskSubsectionSearchOptions(refs);
+
+    assert.strictEqual(refs.summary.textContent, "Customer tickets");
+    assert.strictEqual(refs.optionsWrap.children.length, 3);
+    assert.strictEqual(refs.optionsWrap.children[0].disabled, true);
+    assert.strictEqual(refs.optionsWrap.children[1].textContent, "Customer tickets");
+  });
+
+  it("filters the custom dropdown options to matching labels", () => {
+    const refs = createRefs();
+    renderTaskSubsectionSearchOptions(refs);
+
+    filterTaskSubsectionSelect(refs, "story");
+
+    assert.strictEqual(refs.optionsWrap.children[0].classList.contains("hidden"), true);
+    assert.strictEqual(refs.optionsWrap.children[1].classList.contains("hidden"), true);
+    assert.strictEqual(refs.optionsWrap.children[2].classList.contains("hidden"), false);
+  });
+
+  it("selects a subsection and dispatches the native select change", () => {
+    const refs = createRefs();
+    let changeCount = 0;
+
+    function handleChange() {
+      changeCount += 1;
+    }
+
+    refs.select.addEventListener("change", handleChange);
+    const cleanup = setupTaskSubsectionSearch(refs);
+
+    refs.trigger.trigger("click");
+    refs.optionsWrap.trigger("click", { target: refs.optionsWrap.children[0] });
+    refs.optionsWrap.trigger("click", { target: new FakeElement("span") });
+    assert.strictEqual(refs.select.value, "sub1");
+    assert.strictEqual(changeCount, 0);
+    refs.optionsWrap.trigger("click", { target: refs.optionsWrap.children[2] });
+
+    assert.strictEqual(refs.select.value, "sub2");
+    assert.strictEqual(refs.summary.textContent, "Story/Bug fixes");
+    assert.strictEqual(changeCount, 1);
+    assert.strictEqual(refs.panel.classList.contains("hidden"), true);
+
+    cleanup();
+  });
+
+  it("clears the search input, closes the panel, and restores all options", () => {
+    const refs = createRefs();
+    renderTaskSubsectionSearchOptions(refs);
+    refs.searchInput.value = "missing";
+    refs.clearButton.classList.toggle("hidden", false);
+    filterTaskSubsectionSelect(refs, refs.searchInput.value);
+
+    resetTaskSubsectionSearch(refs);
+
+    assert.strictEqual(refs.searchInput.value, "");
+    assert.strictEqual(refs.panel.classList.contains("hidden"), true);
+    assert.strictEqual(refs.clearButton.classList.contains("hidden"), true);
+    assert.deepStrictEqual(
+      refs.optionsWrap.children.map((option) => option.classList.contains("hidden")),
+      [false, false, false]
+    );
+  });
+
+  it("clears the typed subsection search without closing the panel", () => {
+    const refs = createRefs();
+    const cleanup = setupTaskSubsectionSearch(refs);
+    refs.trigger.trigger("click");
+
+    refs.searchInput.value = "story";
+    refs.searchInput.trigger("input");
+    assert.strictEqual(refs.clearButton.classList.contains("hidden"), false);
+    assert.strictEqual(refs.optionsWrap.children[1].classList.contains("hidden"), true);
+    assert.strictEqual(refs.optionsWrap.children[2].classList.contains("hidden"), false);
+
+    refs.clearButton.trigger("click", { preventDefault: () => {} });
+
+    assert.strictEqual(refs.searchInput.value, "");
+    assert.strictEqual(refs.clearButton.classList.contains("hidden"), true);
+    assert.strictEqual(refs.panel.classList.contains("hidden"), false);
+    assert.deepStrictEqual(
+      refs.optionsWrap.children.map((option) => option.classList.contains("hidden")),
+      [false, false, false]
+    );
+    assert.strictEqual(refs.searchInput.focusCalls, 2);
+
+    cleanup();
+  });
+
+  it("handles optional subsection dropdown values", () => {
+    const refs = createRefs();
+    const bareButton = new FakeElement("button");
+    bareButton.dataset = undefined;
+    refs.optionsWrap.appendChild(bareButton);
+    refs.select.value = "";
+
+    assert.strictEqual(filterTaskSubsectionSelect(refs, "story"), true);
+
+    const cleanup = setupTaskSubsectionSearch(refs);
+    refs.searchInput.value = undefined;
+    refs.searchInput.trigger("input");
+    refs.optionsWrap.trigger("click", {
+      target: {
+        closest: () => ({
+          dataset: undefined,
+          disabled: false
+        })
+      }
+    });
+
+    assert.strictEqual(refs.select.value, "");
+
+    cleanup();
+  });
+
+  it("resolves default DOM refs and cleans up listeners", () => {
+    const refs = createRefs();
+    elements["task-subsection"] = refs.select;
+    elements["task-subsection-trigger"] = refs.trigger;
+    elements["task-subsection-summary"] = refs.summary;
+    elements["task-subsection-panel"] = refs.panel;
+    elements["task-subsection-search"] = refs.searchInput;
+    elements["task-subsection-search-clear"] = refs.clearButton;
+    elements["task-subsection-options"] = refs.optionsWrap;
+
+    const cleanup = setupTaskSubsectionSearch();
+
+    refs.trigger.trigger("click");
+    assert.strictEqual(refs.searchInput.focusCalls, 1);
+    assert.strictEqual(refs.panel.classList.contains("hidden"), false);
+    refs.trigger.trigger("click");
+    assert.strictEqual(refs.panel.classList.contains("hidden"), true);
+    refs.trigger.trigger("click");
+    refs.searchInput.value = "bug";
+    refs.searchInput.trigger("input");
+    assert.strictEqual(refs.optionsWrap.children[2].classList.contains("hidden"), false);
+    windowListeners["skedpal:task-subsection-options-updated"]();
+    documentListeners.mousedown({ target: { closest: () => refs.panel } });
+    assert.strictEqual(refs.panel.classList.contains("hidden"), false);
+    documentListeners.mousedown({ target: { closest: () => null } });
+    assert.strictEqual(refs.panel.classList.contains("hidden"), true);
+
+    cleanup();
+    assert.strictEqual(refs.trigger.listeners.click, undefined);
+    assert.strictEqual(refs.searchInput.listeners.input, undefined);
+    assert.strictEqual(refs.clearButton.listeners.click, undefined);
+    assert.strictEqual(documentListeners.mousedown, undefined);
+    assert.strictEqual(windowListeners["skedpal:task-subsection-options-updated"], undefined);
+  });
+
+  it("returns false when required dropdown refs are unavailable", () => {
+    assert.strictEqual(filterTaskSubsectionSelect({}, "story"), false);
+    assert.strictEqual(renderTaskSubsectionSearchOptions({}), false);
+  });
+});

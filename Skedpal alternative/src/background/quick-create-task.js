@@ -3,6 +3,8 @@ import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
   DEFAULT_TASK_PRIORITY,
   DEFAULT_TASK_REPEAT,
+  REMINDER_CADENCE_REPEAT,
+  REMINDER_REPEAT_MODE_LAST_REMINDER,
   SUBTASK_SCHEDULE_PARALLEL,
   SUBTASK_SCHEDULE_SEQUENTIAL,
   SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE,
@@ -24,6 +26,7 @@ import {
   buildQuickCreateTemplateSubtasks,
   collapseQuickCreateTemplateSubtasks
 } from "./quick-create-template.js";
+import { mergeReminderEntries } from "../ui/tasks/task-reminders-helpers.js";
 
 const UNTITLED_TASK_TITLE = "Untitled task";
 const DATE_ONLY_LENGTH = 10;
@@ -282,7 +285,7 @@ export function buildQuickCreateTask({
 } = {}) {
   const { section, subsection, template } = resolveTemplateDefaults(settings, link);
   const repeat = template?.repeat ? { ...template.repeat } : { ...DEFAULT_TASK_REPEAT };
-  return {
+  const task = {
     id,
     title: normalizeTitle(mergeTemplateTitle(template?.title, title), link),
     createdAt: now.toISOString(),
@@ -313,6 +316,16 @@ export function buildQuickCreateTask({
     scheduledTimeMapId: null,
     scheduledInstances: [],
     repeatAnchor: null
+  };
+  return {
+    ...task,
+    reminders: mergeReminderEntries([], template?.reminderDays, now, {
+      task,
+      timeMaps,
+      settings,
+      cadence: REMINDER_CADENCE_REPEAT,
+      repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
+    }).reminders
   };
 }
 

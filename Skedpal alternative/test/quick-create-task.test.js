@@ -68,7 +68,8 @@ describe("quick create task", () => {
                 timeMapIds: ["tm-review"],
                 availabilityRules: [{ days: [1], startTime: "09:00", endTime: "11:00" }],
                 timeMapOverrides: { "tm-review": { mode: "keep" } },
-                subtaskScheduleMode: "sequential"
+                subtaskScheduleMode: "sequential",
+                reminderDays: [2]
               }
             }
           ]
@@ -93,6 +94,12 @@ describe("quick create task", () => {
     ]);
     assert.deepStrictEqual(task.timeMapOverrides, { "tm-review": { mode: "keep" } });
     assert.strictEqual(task.subtaskScheduleMode, "sequential");
+    assert.strictEqual(task.reminders.length, 1);
+    assert.strictEqual(task.reminders[0].days, 2);
+    assert.strictEqual(task.reminders[0].remindAt, "2026-05-09T12:00:00.000Z");
+    assert.strictEqual(task.reminders[0].createdAt, "2026-05-07T12:00:00.000Z");
+    assert.strictEqual(task.reminders[0].cadence, "repeat");
+    assert.strictEqual(task.reminders[0].repeatMode, "last-reminded");
   });
 
   it("uses the most specific leaf subsection reference match", () => {

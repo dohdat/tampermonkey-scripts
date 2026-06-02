@@ -4,15 +4,22 @@ import {
   REMINDER_CADENCE_ONCE,
   REMINDER_CADENCE_REPEAT,
   REMINDER_REPEAT_MODE_LAST_REMINDER,
-  TIME_MAP_RULE_MODE_FALLBACK
-} from "../constants.js";
+  THIRTY_SIX,
+  TIME_MAP_RULE_MODE_FALLBACK,
+  TWO
+} from "../../constants.js";
 import { addDays, endOfDay } from "../../core/scheduler/date-utils.js";
 import {
   buildTaskTimeMapOverrideWindows,
   buildWindows,
   getAvailableSlotsForTask
 } from "../../core/scheduler/slots-utils.js";
-import { uuid } from "../utils.js";
+
+function uuid() {
+  return globalThis.crypto?.randomUUID
+    ? globalThis.crypto.randomUUID()
+    : Math.random().toString(THIRTY_SIX).slice(TWO);
+}
 
 function normalizeReminderCadence(value) {
   return value === REMINDER_CADENCE_REPEAT ? REMINDER_CADENCE_REPEAT : REMINDER_CADENCE_ONCE;

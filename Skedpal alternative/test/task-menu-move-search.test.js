@@ -3,7 +3,8 @@ import { beforeEach, describe, it } from "mocha";
 import {
   filterTaskMenuMovePanel,
   handleTaskMenuMoveSearchInput,
-  resetTaskMenuMovePanelFilter
+  resetTaskMenuMovePanelFilter,
+  scrollCurrentTaskMenuMoveOptionIntoView
 } from "../src/ui/tasks/task-menu-move-search.js";
 
 class FakeElement {
@@ -16,6 +17,10 @@ class FakeElement {
     this.value = "";
     this.textContent = "";
     this.style = {};
+    this.scrollTop = 0;
+    this.clientHeight = 0;
+    this.offsetHeight = 0;
+    this.offsetTop = 0;
     this._classSet = new Set();
     this.classList = {
       add: (...names) => names.forEach((name) => this._classSet.add(name)),
@@ -104,19 +109,30 @@ function buildMovePanel() {
   nonMatchingOption.setAttribute("data-set-task-move", "task-1");
   nonMatchingOption.setAttribute("data-task-menu-move-search-text", "Inbox");
   nonMatchingOption.textContent = "Inbox";
+  const currentOption = new FakeElement("button");
+  currentOption.setAttribute("data-set-task-move", "task-1");
+  currentOption.setAttribute("data-task-menu-move-search-text", "Story Bug fixes");
+  currentOption.setAttribute("aria-pressed", "true");
+  currentOption.textContent = "Story/Bug fixes";
+  currentOption.offsetTop = 180;
+  currentOption.offsetHeight = 24;
+  optionsWrap.clientHeight = 80;
   const emptyState = new FakeElement("div");
   emptyState.setAttribute("data-test-skedpal", "task-menu-move-empty");
   emptyState.classList.add("hidden");
   panel.appendChild(input);
   optionsWrap.appendChild(matchingOption);
   optionsWrap.appendChild(nonMatchingOption);
+  optionsWrap.appendChild(currentOption);
   panel.appendChild(optionsWrap);
   panel.appendChild(emptyState);
   return {
     panel,
     input,
+    optionsWrap,
     matchingOption,
     nonMatchingOption,
+    currentOption,
     emptyState
   };
 }
@@ -167,6 +183,43 @@ describe("task menu move search", () => {
     assert.strictEqual(matchingOption.classList.contains("hidden"), false);
     assert.strictEqual(nonMatchingOption.classList.contains("hidden"), false);
     assert.strictEqual(emptyState.classList.contains("hidden"), true);
+  });
+
+  it("scrolls the move panel to the current destination when resetting", () => {
+    const { panel, optionsWrap, currentOption } = buildMovePanel();
+
+    assert.strictEqual(resetTaskMenuMovePanelFilter(panel), true);
+    assert.strictEqual(
+      optionsWrap.scrollTop,
+      currentOption.offsetTop + currentOption.offsetHeight - optionsWrap.clientHeight
+    );
+  });
+
+  it("keeps the move panel scroll position when the current destination is already visible", () => {
+    const { panel, optionsWrap, currentOption } = buildMovePanel();
+    optionsWrap.scrollTop = currentOption.offsetTop - currentOption.offsetHeight;
+
+    assert.strictEqual(scrollCurrentTaskMenuMoveOptionIntoView(panel), true);
+    assert.strictEqual(optionsWrap.scrollTop, currentOption.offsetTop - currentOption.offsetHeight);
+  });
+
+  it("falls back to scrollIntoView for the current move destination", () => {
+    const { panel, optionsWrap, currentOption } = buildMovePanel();
+    let scrollPayload = null;
+    optionsWrap.clientHeight = 0;
+    currentOption.scrollIntoView = (payload) => {
+      scrollPayload = payload;
+    };
+
+    assert.strictEqual(scrollCurrentTaskMenuMoveOptionIntoView(panel), true);
+    assert.deepStrictEqual(scrollPayload, { block: "nearest" });
+  });
+
+  it("ignores current-destination scrolling when no option is selected", () => {
+    const { panel, currentOption } = buildMovePanel();
+    delete currentOption.attributes["aria-pressed"];
+
+    assert.strictEqual(scrollCurrentTaskMenuMoveOptionIntoView(panel), false);
   });
 
   it("returns false when asked to reset a missing move panel", () => {

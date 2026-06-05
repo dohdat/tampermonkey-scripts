@@ -318,16 +318,17 @@ describe("codex chatbot", () => {
 
     assert.strictEqual(messages[0].role, "system");
     assert.ok(messages[0].content.includes("<skedpal-actions>"));
+    assert.ok(messages[0].content.includes("<skedpal-searches>"));
     assert.ok(messages[0].content.includes("internal 5=P1 highest"));
     assert.ok(messages[0].content.includes("Set action priority with the internal number"));
     assert.ok(messages[1].content.includes("Priority scale: internal 5=P1 highest"));
+    assert.ok(messages[1].content.includes("Initial task context: showing 3 prioritized active tasks"));
     assert.ok(messages[1].content.includes("id=task-plan"));
     assert.ok(messages[1].content.includes("subsection=Admin(sub-admin)"));
     assert.ok(messages[1].content.includes("priority=P2(internal=4)"));
     assert.ok(messages[1].content.includes("Default TimeMap: Default Map(tm-default)"));
-    assert.ok(messages[1].content.includes("templateTimeMapIds=Admin Map(tm-admin)"));
-    assert.ok(messages[1].content.includes("templateDurationMin=15"));
-    assert.ok(messages[1].content.includes("templatePriority=P2(internal=4)"));
+    assert.ok(messages[1].content.includes("subsectionCount=1"));
+    assert.ok(messages[1].content.includes("Exact subsection ids/templates are available through in-app search."));
     assert.ok(messages[1].content.includes("repeat=none"));
     assert.ok(messages[1].content.includes('"unit":"week"'));
     assert.ok(messages[1].content.includes('"weeklyDays":[1,3]'));
@@ -352,7 +353,7 @@ describe("codex chatbot", () => {
     assert.ok(codexPrompt.includes("title=Plan project"));
   });
 
-  it("includes all task ids and prioritizes prompt-referenced subsections", async () => {
+  it("limits initial task context and prioritizes prompt-referenced subsections", async () => {
     const { buildCodexChatMessages } = await import("../src/ui/codex-chatbot.js?referenced-subsection=1");
     const fillerTasks = Array.from({ length: 55 }, (_unused, index) => ({
       id: `filler-${index}`,
@@ -392,10 +393,13 @@ describe("codex chatbot", () => {
     });
 
     assert.ok(messages[1].content.includes("Active task count: 57"));
+    assert.ok(messages[1].content.includes("Initial task context: showing 50 prioritized active tasks"));
     assert.ok(messages[1].content.includes("id=home-direct-1"));
     assert.ok(messages[1].content.includes("id=home-direct-2"));
-    assert.ok(messages[1].content.includes("id=filler-54"));
+    assert.strictEqual(messages[1].content.includes("id=filler-54"), false);
     assert.ok(messages[1].content.indexOf("id=home-direct-1") < messages[1].content.indexOf("id=filler-0"));
+    assert.ok(messages[1].content.includes("Preloaded in-app search results for likely matches:"));
+    assert.ok(messages[1].content.includes('Search 1: "Home tasks"'));
   });
 
   it("builds fallback context for sparse inputs", async () => {
@@ -436,7 +440,7 @@ describe("codex chatbot", () => {
     });
 
     assert.ok(messages[1].content.includes("section id=section-unnamed; name=section-unnamed"));
-    assert.ok(messages[1].content.includes("subsection id=sub-unnamed; name=sub-unnamed; parent=none"));
+    assert.ok(messages[1].content.includes("subsectionCount=1"));
     assert.ok(messages[1].content.includes("id=missing"));
     assert.ok(messages[1].content.includes("priority=unset"));
     assert.strictEqual(messages.some((message) => message.content === 42), false);
@@ -546,6 +550,136 @@ describe("codex chatbot", () => {
     assert.strictEqual(undoReply, "No Codex changes to undo.");
   });
 
+  it("lets Codex request an in-app task search before applying actions", async () => {
+    const sentMessages = [];
+    global.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          sentMessages.push(message);
+          callback(sentMessages.length === 1
+            ? { ok: true, text: '<skedpal-searches>[{"query":"restart phone"}]</skedpal-searches>' }
+            : {
+              ok: true,
+              text: 'Found it.\n<skedpal-actions>[{"type":"update_task","taskId":"task-restart","priority":2}]</skedpal-actions>'
+            });
+        }
+      }
+    };
+    const { requestCodexChatReply } = await import("../src/ui/codex-chatbot.js?searchflow=1");
+    const savedTasks = [];
+    const reply = await requestCodexChatReply("find restart phone and lower it", {
+      history: [],
+      tasks: [{
+        id: "task-restart",
+        title: "Restart phone",
+        section: "section-personal-default",
+        priority: 3
+      }],
+      settings: {
+        sections: [{ id: "section-personal-default", name: "Personal" }],
+        subsections: { "section-personal-default": [] }
+      },
+      saveTaskFn: async (task) => savedTasks.push(task),
+      saveSettingsFn: async () => {},
+      loadTasksFn: async () => {}
+    });
+
+    assert.strictEqual(sentMessages.length, 2);
+    assert.ok(sentMessages[1].prompt.includes('Search 1: "restart phone"'));
+    assert.ok(sentMessages[1].prompt.includes("id=task-restart"));
+    assert.strictEqual(savedTasks[0].priority, 2);
+    assert.ok(reply.includes("Found it."));
+    assert.ok(reply.includes("Applied: Updated task"));
+  });
+
+  it("parses and runs Codex chat search requests", async () => {
+    const {
+      buildCodexChatInitialSearchContext,
+      buildCodexChatPreSearches,
+      formatCodexChatSearchResults,
+      parseCodexChatSearchRequests,
+      resolveCodexChatSearchResponse,
+      runCodexChatSearches
+    } = await import("../src/ui/codex-chat-search.js?search=1");
+    const parsed = parseCodexChatSearchRequests(
+      'Need lookup<skedpal-searches>{"searches":[{"q":"water plants"}]}</skedpal-searches>'
+    );
+    const results = runCodexChatSearches(parsed.searches, {
+      tasks: [{ id: "task-water", title: "Water plants", section: "section-home", priority: 4 }],
+      settings: { sections: [{ id: "section-home", name: "Home" }], subsections: {} }
+    });
+    const formatted = formatCodexChatSearchResults(results);
+    const preSearches = buildCodexChatPreSearches("check Home tasks and Water plants", {
+      tasks: [{ id: "task-water", title: "Water plants", section: "section-home" }],
+      settings: { sections: [{ id: "section-home", name: "Home" }], subsections: { "section-home": [{ id: "sub-home", name: "Home tasks" }] } }
+    });
+    const initialSearchContext = buildCodexChatInitialSearchContext("check Home tasks and Water plants", {
+      tasks: [{ id: "task-water", title: "Water plants", section: "section-home", subsection: "sub-home" }],
+      settings: {
+        sections: [{ id: "section-home", name: "Home" }],
+        subsections: {
+          "section-home": [{
+            id: "sub-home",
+            name: "Home tasks",
+            template: {
+              durationMin: 15,
+              minBlockMin: 5,
+              priority: 4,
+              timeMapIds: ["tm-home"],
+              repeat: { type: "custom", unit: "week", interval: 1 },
+              deadline: "2026-06-10",
+              startFrom: "2026-06-05"
+            }
+          }]
+        }
+      }
+    });
+
+    assert.strictEqual(parsed.reply, "Need lookup");
+    assert.strictEqual(results[0].tasks[0].id, "task-water");
+    assert.ok(formatted.includes("priority=P2(internal=4)"));
+    assert.deepStrictEqual(preSearches, [{ query: "Home" }, { query: "Home tasks" }, { query: "Water plants" }]);
+    assert.ok(initialSearchContext.includes("Preloaded in-app search results"));
+    assert.ok(initialSearchContext.includes("id=task-water"));
+    assert.ok(initialSearchContext.includes("template=durationMin=15; minBlockMin=5; priority=P2(internal=4); timeMapIds=tm-home"));
+    assert.deepStrictEqual(parseCodexChatSearchRequests("plain reply"), {
+      reply: "plain reply",
+      searches: []
+    });
+    assert.deepStrictEqual(
+      parseCodexChatSearchRequests("<skedpal-searches>bad</skedpal-searches>").searches,
+      []
+    );
+    assert.strictEqual(
+      await resolveCodexChatSearchResponse("No search.", { prompt: "Original" }, {}, async () => {}),
+      "No search."
+    );
+    await assert.rejects(
+      () => resolveCodexChatSearchResponse(
+        '<skedpal-searches>[{"query":"water"}]</skedpal-searches>',
+        { prompt: "Original" },
+        {},
+        async () => ({ ok: false, error: "Search follow-up failed" })
+      ),
+      /Search follow-up failed/
+    );
+
+    const fallbackResults = runCodexChatSearches([{ query: "done chore" }], {
+      tasks: [{
+        id: "task-done",
+        title: "Done chore",
+        completed: true,
+        notes: "archive",
+        priority: 9
+      }],
+      settings: { sections: [{ id: "section-empty" }], subsections: { "section-empty": [{ id: "sub-empty" }] } }
+    });
+    const fallbackText = formatCodexChatSearchResults(fallbackResults);
+    assert.ok(fallbackText.includes("status=completed"));
+    assert.ok(fallbackText.includes("priority=internal=9"));
+    assert.strictEqual(formatCodexChatSearchResults("bad"), "");
+  });
+
   it("opens, sends a prompt, renders the reply, and cleans up", async () => {
     const fakeDocument = installDom();
     const sentMessages = [];
@@ -576,14 +710,15 @@ describe("codex chatbot", () => {
     assert.strictEqual(panel.classList.contains("hidden"), false);
     assert.strictEqual(panel.hidden, false);
     assert.strictEqual(fakeDocument.activeElement, input);
+    assert.deepStrictEqual(sentMessages[0], { type: "codex-chat", warm: true });
 
     input.value = "What next?";
     form.listeners.submit({ preventDefault: () => {} });
     await waitForCondition(() => messages.children.length === 2);
 
-    assert.strictEqual(sentMessages.length, 1);
-    assert.strictEqual(sentMessages[0].type, "codex-chat");
-    assert.ok(sentMessages[0].prompt.includes("USER:\nWhat next?"));
+    assert.strictEqual(sentMessages.length, 2);
+    assert.strictEqual(sentMessages[1].type, "codex-chat");
+    assert.ok(sentMessages[1].prompt.includes("USER:\nWhat next?"));
     assert.strictEqual(messages.children.length, 2);
     assert.strictEqual(messages.children[1].children[1].textContent, "Start with the highest-priority task.");
 
@@ -752,11 +887,11 @@ describe("codex chatbot", () => {
     assert.strictEqual(status.textContent, "Resuming...");
     await waitForCondition(() => messages.children.length === 2);
 
-    assert.deepStrictEqual(sentMessages[0], {
-      type: "codex-chat",
-      prompt: "",
-      resume: true
-    });
+    assert.deepStrictEqual(sentMessages[0], { type: "codex-chat", warm: true });
+    assert.strictEqual(sentMessages[1].type, "codex-chat");
+    assert.strictEqual(sentMessages[1].prompt, "");
+    assert.strictEqual(sentMessages[1].resume, true);
+    assert.ok(sentMessages[1].clientRequestId);
     assert.strictEqual(messages.children[1].children[1].textContent, "Resumed previous Codex chat.");
 
     cleanup();
@@ -887,7 +1022,7 @@ describe("codex chatbot", () => {
         throw new Error("Shift Enter should not submit");
       }
     });
-    assert.strictEqual(sentMessages.length, 0);
+    assert.strictEqual(sentMessages.filter((message) => !message.warm).length, 0);
 
     input.listeners.keydown({
       key: "Enter",
@@ -895,7 +1030,7 @@ describe("codex chatbot", () => {
       preventDefault: () => {}
     });
     await waitForCondition(() => messages.children.length === 2);
-    assert.strictEqual(sentMessages.length, 1);
+    assert.strictEqual(sentMessages.filter((message) => !message.warm).length, 1);
     assert.strictEqual(messages.children[1].children[1].textContent, "No response.");
 
     cleanup();
@@ -941,6 +1076,60 @@ describe("codex chatbot", () => {
     );
   });
 
+  it("streams Codex CLI deltas for the matching request", async () => {
+    const listeners = [];
+    const deltas = [];
+    global.chrome = {
+      runtime: {
+        onMessage: {
+          addListener(listener) { listeners.push(listener); },
+          removeListener(listener) { listeners.splice(listeners.indexOf(listener), 1); }
+        },
+        sendMessage(message, callback) {
+          listeners.forEach((listener) => listener({ type: "codex-chat-delta", clientRequestId: "other", delta: "ignored" }));
+          listeners.forEach((listener) => listener({ type: "codex-chat-delta", clientRequestId: message.clientRequestId, delta: "partial" }));
+          callback({ ok: true, text: "partial final" });
+        }
+      }
+    };
+    const { requestCodexCliChat } = await import("../src/ui/codex-cli-client.js?stream=1");
+
+    assert.deepStrictEqual(await requestCodexCliChat("hello", { onDelta: (delta) => deltas.push(delta) }), { ok: true, text: "partial final" });
+    assert.deepStrictEqual(deltas, ["partial"]);
+    assert.strictEqual(listeners.length, 0);
+  });
+
+  it("updates the assistant message while Codex streams", async () => {
+    const fakeDocument = installDom();
+    const listeners = [];
+    global.chrome = {
+      runtime: {
+        onMessage: {
+          addListener(listener) { listeners.push(listener); },
+          removeListener(listener) { listeners.splice(listeners.indexOf(listener), 1); }
+        },
+        sendMessage(message, callback) {
+          if (message.warm) { callback({ ok: true }); return; }
+          listeners.forEach((listener) => listener({ type: "codex-chat-delta", clientRequestId: message.clientRequestId, delta: "Partial" }));
+          callback({ ok: true, text: "Final answer." });
+        }
+      }
+    };
+    const { initCodexChatbot } = await import("../src/ui/codex-chatbot.js?stream-widget=1");
+    const cleanup = initCodexChatbot();
+    const root = findByTestId(fakeDocument.body, "codex-chatbot-root");
+    const form = findByTestId(root, "codex-chatbot-form");
+    const input = findByTestId(root, "codex-chatbot-input");
+    const messages = findByTestId(root, "codex-chatbot-messages");
+
+    input.value = "stream please";
+    form.listeners.submit({ preventDefault: () => {} });
+    await waitForCondition(() => messages.children.length === 2);
+
+    assert.strictEqual(messages.children[1].children[1].textContent, "Final answer.");
+    cleanup();
+  });
+
   it("sends image attachments through the Codex CLI client", async () => {
     const sentMessages = [];
     global.chrome = {
@@ -956,12 +1145,35 @@ describe("codex chatbot", () => {
       attachments: [{ dataUrl: "data:image/png;base64,aW1n", name: "clip.png", type: "image/png" }]
     });
 
-    assert.deepStrictEqual(sentMessages[0], {
-      attachments: [{ dataUrl: "data:image/png;base64,aW1n", name: "clip.png", type: "image/png" }],
-      type: "codex-chat",
-      prompt: "describe",
-      resume: false
-    });
+    assert.strictEqual(sentMessages[0].type, "codex-chat");
+    assert.strictEqual(sentMessages[0].prompt, "describe");
+    assert.strictEqual(sentMessages[0].resume, false);
+    assert.ok(sentMessages[0].clientRequestId);
+    assert.deepStrictEqual(sentMessages[0].attachments, [
+      { dataUrl: "data:image/png;base64,aW1n", name: "clip.png", type: "image/png" }
+    ]);
+  });
+
+  it("sends Codex CLI warm-up requests", async () => {
+    const sentMessages = [];
+    global.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          sentMessages.push(message);
+          callback({ ok: true });
+        }
+      }
+    };
+    const { requestCodexCliWarm } = await import("../src/ui/codex-cli-client.js?warm=1");
+
+    assert.deepStrictEqual(await requestCodexCliWarm(), { ok: true });
+    assert.deepStrictEqual(sentMessages[0], { type: "codex-chat", warm: true });
+  });
+
+  it("returns a clear error when Codex CLI warm-up cannot reach Chrome runtime", async () => {
+    global.chrome = undefined;
+    const { requestCodexCliWarm } = await import("../src/ui/codex-cli-client.js?warm-missing=1");
+    assert.deepStrictEqual(await requestCodexCliWarm(), { ok: false, error: "Chrome runtime is not available." });
   });
 
   it("sends resume requests with optional follow-up context", async () => {
@@ -979,11 +1191,10 @@ describe("codex chatbot", () => {
       await requestCodexCliResume(),
       { ok: true, text: "continued" }
     );
-    assert.deepStrictEqual(sentMessages[0], {
-      type: "codex-chat",
-      prompt: "",
-      resume: true
-    });
+    assert.strictEqual(sentMessages[0].type, "codex-chat");
+    assert.strictEqual(sentMessages[0].prompt, "");
+    assert.strictEqual(sentMessages[0].resume, true);
+    assert.ok(sentMessages[0].clientRequestId);
 
     const { requestCodexChatReply } = await import("../src/ui/codex-chatbot.js?resume-reply=1");
     const reply = await requestCodexChatReply("/resume what changed?", {

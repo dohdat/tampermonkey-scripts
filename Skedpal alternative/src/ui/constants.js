@@ -1,6 +1,4 @@
-import {
-  EIGHT, FIFTEEN, FOURTEEN, FOUR, HOURS_PER_DAY, MINUTES_PER_HOUR, ONE, SIX, SIX_THOUSAND_FIVE_HUNDRED, SIXTEEN, TWO, THREE, TWELVE, TWENTY, TWENTY_FOUR, ZERO
-} from "../constants.js";
+import { EIGHT, FIFTEEN, FIFTY, FOURTEEN, FOUR, HOURS_PER_DAY, MINUTES_PER_HOUR, ONE, SIX, SIX_THOUSAND_FIVE_HUNDRED, SIXTEEN, TWO, THREE, TWELVE, TWENTY, TWENTY_FOUR, ZERO } from "../constants.js";
 import { themeColors } from "./theme.js";
 
 export * from "../constants.js";
@@ -120,9 +118,9 @@ export const UI_GLOBAL_SEARCH_RESULT_LIMIT = 40, UI_GLOBAL_SEARCH_SUGGESTION_LIM
 export const UI_GLOBAL_SEARCH_GROUP_ORDER = Object.freeze(["Commands", "Navigation", "Tasks", "Sections", "Templates", "TimeMaps", "Settings", "Reports"]);
 export const CODEX_CHATBOT_HISTORY_MAX_MESSAGES = EIGHT;
 export const CODEX_CHATBOT_CONTEXT_MATCH_MIN_LENGTH = THREE;
-export const CODEX_CHATBOT_CONTEXT_SUBSECTION_LIMIT = 80;
-export const CODEX_CHATBOT_ACTIONS_OPEN_TAG = "<skedpal-actions>";
-export const CODEX_CHATBOT_ACTIONS_CLOSE_TAG = "</skedpal-actions>";
+export const CODEX_CHATBOT_CONTEXT_TASK_LIMIT = FIFTY, CODEX_CHATBOT_CONTEXT_SUBSECTION_LIMIT = 80;
+export const CODEX_CHATBOT_ACTIONS_OPEN_TAG = "<skedpal-actions>", CODEX_CHATBOT_ACTIONS_CLOSE_TAG = "</skedpal-actions>";
+export const CODEX_CHATBOT_SEARCH_OPEN_TAG = "<skedpal-searches>", CODEX_CHATBOT_SEARCH_CLOSE_TAG = "</skedpal-searches>";
 export const TASK_COMPLETE_SOUND_NOTES = Object.freeze([TASK_COMPLETE_SOUND_NOTE_E5, TASK_COMPLETE_SOUND_NOTE_G5, TASK_COMPLETE_SOUND_NOTE_C6]);
 export const REPORT_PRIORITY_RGB_VAR_BY_VALUE = {
   1: "--color-green-500-rgb",

@@ -81,6 +81,28 @@ describe("codex chat background", () => {
     assert.deepStrictEqual(response, { ok: true, text: "answer" });
   });
 
+  it("forwards native Codex deltas to the matching client request", async () => {
+    const port = createFakePort();
+    const runtimeMessages = [];
+    global.chrome = {
+      runtime: {
+        connectNative() {
+          return port;
+        },
+        sendMessage(message) {
+          runtimeMessages.push(message);
+        }
+      }
+    };
+    const { handleCodexChatMessage } = await import("../src/background/codex-chat.js?delta");
+    handleCodexChatMessage({ clientRequestId: "client-1", type: "codex-chat", prompt: "hello" }, () => {});
+
+    port.emitMessage({ type: "codex-chat-delta", requestId: 1, delta: "partial" });
+    port.emitMessage({ type: "codex-chat-delta", requestId: 9, delta: "wrong" });
+
+    assert.deepStrictEqual(runtimeMessages, [{ type: "codex-chat-delta", clientRequestId: "client-1", delta: "partial" }]);
+  });
+
   it("passes image attachments to the native Codex host", async () => {
     const port = createFakePort();
     global.chrome = {
@@ -103,6 +125,41 @@ describe("codex chat background", () => {
       requestId: 1,
       prompt: "describe this"
     });
+  });
+
+  it("warms the native Codex host without opening a pending request", async () => {
+    const port = createFakePort();
+    global.chrome = {
+      runtime: {
+        connectNative() {
+          return port;
+        }
+      }
+    };
+    const { handleCodexChatMessage } = await import("../src/background/codex-chat.js?warm");
+    let response = null;
+    const keepAlive = handleCodexChatMessage({ type: "codex-chat", warm: true }, (nextResponse) => {
+      response = nextResponse;
+    });
+
+    assert.strictEqual(keepAlive, false);
+    assert.deepStrictEqual(response, { ok: true });
+    assert.deepStrictEqual(port.postedMessages[0], { type: "warm" });
+  });
+
+  it("reports warm-up connection and post failures", async () => {
+    global.chrome = { runtime: {} };
+    const { handleCodexChatMessage } = await import("../src/background/codex-chat.js?warmfail");
+    let response = null;
+    assert.strictEqual(handleCodexChatMessage({ type: "codex-chat", warm: true }, (nextResponse) => { response = nextResponse; }), false);
+    assert.deepStrictEqual(response, { ok: false, error: "Could not connect to Codex chat helper." });
+
+    const port = createFakePort();
+    port.postMessage = () => { throw new Error("Cannot warm."); };
+    global.chrome = { runtime: { connectNative: () => port } };
+    response = null;
+    assert.strictEqual(handleCodexChatMessage({ type: "codex-chat", warm: true }, (nextResponse) => { response = nextResponse; }), false);
+    assert.deepStrictEqual(response, { ok: false, error: "Cannot warm." });
   });
 
   it("posts resume requests to the native Codex host without requiring a prompt", async () => {

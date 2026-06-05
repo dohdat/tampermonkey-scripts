@@ -1,4 +1,4 @@
-import { CODEX_CHATBOT_ACTIONS_CLOSE_TAG, CODEX_CHATBOT_ACTIONS_OPEN_TAG, CODEX_CHATBOT_CONTEXT_MATCH_MIN_LENGTH, CODEX_CHATBOT_CONTEXT_SUBSECTION_LIMIT, CODEX_CHATBOT_HISTORY_MAX_MESSAGES, FIVE, SIX, chatBubbleIconSvg, closeIconSvg, sendIconSvg } from "./constants.js";
+import { CODEX_CHATBOT_ACTIONS_CLOSE_TAG, CODEX_CHATBOT_ACTIONS_OPEN_TAG, CODEX_CHATBOT_CONTEXT_MATCH_MIN_LENGTH, CODEX_CHATBOT_CONTEXT_TASK_LIMIT, CODEX_CHATBOT_HISTORY_MAX_MESSAGES, FIVE, SIX, chatBubbleIconSvg, closeIconSvg, sendIconSvg } from "./constants.js";
 import {
   applyCodexChatActions,
   formatCodexActionSummary,
@@ -10,8 +10,9 @@ import {
   readCodexChatImageAttachments,
   renderCodexChatAttachmentPreviews
 } from "./codex-chat-attachments.js";
+import { buildCodexChatInitialSearchContext, resolveCodexChatSearchResponse } from "./codex-chat-search.js";
 import { formatCodexUndoSummary, showCodexChatUndoBanner, undoCodexChatActions } from "./codex-chat-undo.js";
-import { requestCodexCliChat, requestCodexCliResume } from "./codex-cli-client.js";
+import { requestCodexCliChat, requestCodexCliResume, requestCodexCliWarm } from "./codex-cli-client.js";
 import { buildIconButton } from "./icon-button.js";
 import { state } from "./state/page-state.js";
 
@@ -69,23 +70,6 @@ function formatTimeMapRefs(ids = [], timeMapNames = new Map()) {
   return normalized.map((id) => `${timeMapNames.get(id) || id}(${id})`).join(",");
 }
 
-function formatTemplateContext(template, timeMapNames) {
-  if (!template || typeof template !== "object") {return "";}
-  const parts = [];
-  appendTaskContextPart(parts, template.durationMin, `templateDurationMin=${template.durationMin}`);
-  appendTaskContextPart(parts, template.minBlockMin, `templateMinBlockMin=${template.minBlockMin}`);
-  appendTaskContextPart(parts, template.priority, `templatePriority=${formatPriorityContext(template.priority)}`);
-  appendTaskContextPart(
-    parts,
-    Array.isArray(template.timeMapIds) && template.timeMapIds.length,
-    `templateTimeMapIds=${formatTimeMapRefs(template.timeMapIds, timeMapNames)}`
-  );
-  appendTaskContextPart(parts, template.repeat, `templateRepeat=${formatRepeatContext(template.repeat)}`);
-  appendTaskContextPart(parts, template.deadline, `templateDeadline=${template.deadline}`);
-  appendTaskContextPart(parts, template.startFrom, `templateStartFrom=${template.startFrom}`);
-  return parts.length ? `; ${parts.join("; ")}` : "";
-}
-
 function formatTaskContextLine(task, sectionNames, subsectionNames) {
   const sectionName = sectionNames.get(task.section) || task.section || "none";
   const subsectionName = subsectionNames.get(task.subsection) || task.subsection || "none";
@@ -137,23 +121,15 @@ function prioritizeTasksForPrompt(activeTasks, sectionNames, subsectionNames, pr
   return matching.length ? [...matching, ...remaining] : activeTasks;
 }
 
-function formatSectionContext(settings = {}, timeMaps = []) {
+function formatSectionContext(settings = {}) {
   const lines = [];
   const subsectionsBySection = settings?.subsections || {};
-  const timeMapNames = getTimeMapNameById(timeMaps);
   (settings?.sections || []).forEach((section) => {
     if (!section?.id) {return;}
-    lines.push(`- section id=${section.id}; name=${section.name || section.id}`);
-    (subsectionsBySection[section.id] || [])
-      .filter((subsection) => subsection?.id)
-      .slice(0, CODEX_CHATBOT_CONTEXT_SUBSECTION_LIMIT)
-      .forEach((subsection) => {
-        lines.push(
-          `  - subsection id=${subsection.id}; name=${subsection.name || subsection.id}; parent=${subsection.parentId || "none"}${formatTemplateContext(subsection.template, timeMapNames)}`
-        );
-      });
+    const subsectionCount = (subsectionsBySection[section.id] || []).filter((subsection) => subsection?.id).length;
+    lines.push(`- section id=${section.id}; name=${section.name || section.id}; subsectionCount=${subsectionCount}`);
   });
-  return lines.join("\n") || "- none";
+  return lines.length ? `${lines.join("\n")}\n- Exact subsection ids/templates are available through in-app search.` : "- none";
 }
 
 function buildTaskContext(tasks = [], settings = {}, timeMaps = [], prompt = "") {
@@ -164,15 +140,18 @@ function buildTaskContext(tasks = [], settings = {}, timeMaps = [], prompt = "")
   const sectionNames = getSectionNameById(settings);
   const subsectionNames = getSubsectionNameById(settings);
   const prioritizedActiveTasks = prioritizeTasksForPrompt(activeTasks, sectionNames, subsectionNames, prompt);
-  const taskLines = prioritizedActiveTasks
-    .map((task) => formatTaskContextLine(task, sectionNames, subsectionNames));
+  const visibleTasks = prioritizedActiveTasks.slice(0, CODEX_CHATBOT_CONTEXT_TASK_LIMIT);
+  const taskLines = visibleTasks.map((task) => formatTaskContextLine(task, sectionNames, subsectionNames));
+  const searchContext = buildCodexChatInitialSearchContext(prompt, { tasks: allTasks, settings });
   return [
     `Active task count: ${activeTasks.length}`,
+    `Initial task context: showing ${visibleTasks.length} prioritized active task${visibleTasks.length === 1 ? "" : "s"}; use in-app search for exact IDs or omitted tasks.`,
     PRIORITY_CONTEXT_SCALE,
     `Default TimeMap: ${formatTimeMapRefs([settings?.defaultTimeMapId].filter(Boolean), getTimeMapNameById(timeMaps))}`,
-    `Sections and subsections:\n${formatSectionContext(settings, timeMaps)}`,
+    `Sections and subsections:\n${formatSectionContext(settings)}`,
+    searchContext,
     `Active tasks:\n${taskLines.join("\n") || "- none"}`
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 }
 
 export function buildCodexChatMessages({
@@ -194,6 +173,7 @@ export function buildCodexChatMessages({
         `When the user asks you to create, update, or delete tasks, sections, or subsections, include a JSON array between ${CODEX_CHATBOT_ACTIONS_OPEN_TAG} and ${CODEX_CHATBOT_ACTIONS_CLOSE_TAG}. ` +
         "Supported action types are create_task, update_task, delete_task, create_section, update_section, delete_section, create_subsection, update_subsection, and delete_subsection. " +
         "Task actions support title, sectionId/sectionName, subsectionId/subsectionName, durationMin, minBlockMin, priority, deadline, startFrom, notes, timeMapId/timeMapIds, repeatText, repeat, and streakEnabled. " +
+        "If you need exact task, section, or subsection matches before answering, request an in-app search with <skedpal-searches>[{\"query\":\"text\"}]</skedpal-searches>; the app will send search results back before the final answer. " +
         `${PRIORITY_CONTEXT_SCALE} Set action priority with the internal number, not the P label. ` +
         "Delete actions must use ids from context when available; prefer delete_subsection when cleaning up extra subsections. " +
         "For repeating tasks, always set repeatText such as daily, weekly, every weekday, every 2 weeks on Mon Wed, monthly, or yearly; or set repeat as {type:'custom',unit:'day|week|month|year',interval:1}. " +
@@ -255,6 +235,11 @@ function renderMessage(role, content) {
   refs.messages.appendChild(message);
   refs.messages.scrollTop = refs.messages.scrollHeight || 0;
   return message;
+}
+
+function updateMessageContent(message, content) {
+  const body = message?.children?.[1];
+  if (body) { body.textContent = content || ""; }
 }
 
 function renderPendingImageAttachments() {
@@ -339,24 +324,27 @@ function buildCodexRequest(prompt, options = {}) {
   };
 }
 
-async function sendCodexRequest(request) {
+async function sendCodexRequest(request, options = {}) {
   if (request.resume) {
-    return await requestCodexCliResume(request.prompt, { attachments: request.attachments });
+    return await requestCodexCliResume(request.prompt, { attachments: request.attachments, onDelta: options.onDelta });
   }
-  return await requestCodexCliChat(request.prompt, { attachments: request.attachments });
+  return await requestCodexCliChat(request.prompt, { attachments: request.attachments, onDelta: options.onDelta });
 }
 
 export async function requestCodexChatReply(prompt, options = {}) {
   if (isUndoCommand(prompt)) {
     return await undoLastCodexChanges(options);
   }
-  const response = await sendCodexRequest(buildCodexRequest(prompt, options));
+  const request = buildCodexRequest(prompt, options);
+  const response = await sendCodexRequest(request, { onDelta: options.onDelta });
   if (!response?.ok) {
     throw new Error(response?.error || "Codex chat failed.");
   }
-  const parsed = parseCodexChatActions(response.text || "");
-  const actionSummary = await applyCodexChatActions(parsed.actions, buildActionOptions(options));
-  if (actionSummary.undo) { lastActionUndo = actionSummary.undo; showCodexChatUndoBanner(actionSummary.undo, { ...buildActionOptions(options), onUndo: () => { lastActionUndo = null; } }); }
+  const actionOptions = buildActionOptions(options);
+  const responseText = await resolveCodexChatSearchResponse(response.text || "", request, actionOptions, (nextRequest) => sendCodexRequest(nextRequest, { onDelta: options.onDelta }));
+  const parsed = parseCodexChatActions(responseText);
+  const actionSummary = await applyCodexChatActions(parsed.actions, actionOptions);
+  if (actionSummary.undo) { lastActionUndo = actionSummary.undo; showCodexChatUndoBanner(actionSummary.undo, { ...actionOptions, onUndo: () => { lastActionUndo = null; } }); }
   const summaryText = formatCodexActionSummary(actionSummary);
   return formatCodexReply(parsed.reply, summaryText);
 }
@@ -379,11 +367,19 @@ async function sendCurrentPrompt() {
   chatHistory.push({ role: "user", content: userMessage });
   trimHistory();
   setSending(true);
+  let assistantMessage = null;
+  let streamedReply = "";
+  function handleCodexDelta(delta) {
+    streamedReply += delta || "";
+    if (streamedReply.includes("<skedpal-")) { updateMessageContent(assistantMessage, "Thinking..."); return; }
+    assistantMessage = assistantMessage || renderMessage("assistant", "");
+    updateMessageContent(assistantMessage, streamedReply);
+  }
   try {
-    const reply = await requestCodexChatReply(prompt, { attachments });
+    const reply = await requestCodexChatReply(prompt, { attachments, onDelta: handleCodexDelta });
     chatHistory.push({ role: "assistant", content: reply });
     trimHistory();
-    renderMessage("assistant", reply);
+    if (assistantMessage) { updateMessageContent(assistantMessage, reply); } else { renderMessage("assistant", reply); }
     setStatus("");
   } catch (error) {
     console.error("Codex chatbot request failed.", error);
@@ -398,13 +394,9 @@ function getPromptStatus(prompt) {
   return parseResumeCommand(prompt) === null ? "Thinking..." : "Resuming...";
 }
 
-function handleToggleClick() {
-  setOpen(Boolean(refs?.panel?.hidden || refs?.panel?.classList?.contains("hidden")));
-}
+function handleToggleClick() { const isOpen = Boolean(refs?.panel?.hidden || refs?.panel?.classList?.contains("hidden")); setOpen(isOpen); if (isOpen) { requestCodexCliWarm(); } }
 
-function handleCloseClick() {
-  setOpen(false);
-}
+function handleCloseClick() { setOpen(false); }
 
 function handleRootClick(event) {
   if (!event?.target?.closest?.(CHATBOT_CLOSE_SELECTOR)) {return;}

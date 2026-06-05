@@ -125,7 +125,10 @@ function sendNativeMessage(message) {
 async function runChatRequest(requestId, prompt, attachments = []) {
   const requestTimeout = createTimeout(CHAT_TOTAL_TIMEOUT_MS, "Timed out waiting for Codex chat.");
   try {
-    const text = await Promise.race([runCodexTurn(prompt, attachments), requestTimeout.promise]);
+    const text = await Promise.race([
+      runCodexTurn(prompt, attachments, (delta) => sendNativeMessage({ type: "codex-chat-delta", requestId, delta })),
+      requestTimeout.promise
+    ]);
     sendNativeMessage({ type: "codex-chat-done", requestId, text });
   } catch (error) {
     resetCodexConnection();
@@ -142,7 +145,7 @@ async function runResumeRequest(requestId, prompt = "", attachments = []) {
     const session = await resumeLatestCodexSession();
     codexSessionPromise = Promise.resolve(session);
     const text = prompt.trim()
-      ? await streamCodexTurn(session, prompt, attachments)
+      ? await streamCodexTurn(session, prompt, attachments, (delta) => sendNativeMessage({ type: "codex-chat-delta", requestId, delta }))
       : "Resumed previous Codex chat.";
     sendNativeMessage({ type: "codex-chat-done", requestId, text });
   } catch (error) {
@@ -153,12 +156,12 @@ async function runResumeRequest(requestId, prompt = "", attachments = []) {
   }
 }
 
-async function runCodexTurn(prompt, attachments = []) {
+async function runCodexTurn(prompt, attachments = [], onDelta = null) {
   if (typeof WebSocket === "undefined") {
     throw new Error("Node WebSocket support is unavailable. Use Node 22 or newer.");
   }
   const session = await warmCodexSession();
-  return await streamCodexTurn(session, prompt, attachments);
+  return await streamCodexTurn(session, prompt, attachments, onDelta);
 }
 
 async function warmAppServer() {
@@ -363,13 +366,13 @@ function delay(ms) {
   });
 }
 
-async function streamCodexTurn(session, prompt, attachments = []) {
+async function streamCodexTurn(session, prompt, attachments = [], onDelta = null) {
   const turnTimeout = createTimeout(TURN_TIMEOUT_MS, "Timed out waiting for Codex.");
   const { state, ws } = session;
   const imageAttachments = normalizeImageAttachments(attachments);
   try {
     resetTurnState(state);
-    const turnCompletion = createTurnCompletion(ws, state);
+    const turnCompletion = createTurnCompletion(ws, state, onDelta);
     await sendCodexRequest(ws, state, "turn/start", {
       approvalPolicy: "never",
       effort: CHAT_EFFORT,
@@ -519,7 +522,7 @@ function sendCodexRequest(ws, state, method, params) {
   return responsePromise;
 }
 
-function createTurnCompletion(ws, state) {
+function createTurnCompletion(ws, state, onDelta = null) {
   let resolveTurn;
   let rejectTurn;
   const promise = new Promise((resolve, reject) => {
@@ -529,7 +532,7 @@ function createTurnCompletion(ws, state) {
   function handleMessage(event) {
     const message = parseCodexMessage(event.data);
     if (message) {
-      routeCodexMessage(message, state, resolveTurn, rejectTurn);
+      routeCodexMessage(message, state, resolveTurn, rejectTurn, onDelta);
     }
   }
   function handleClose() {
@@ -560,13 +563,15 @@ function parseCodexMessage(data) {
   }
 }
 
-function routeCodexMessage(message, state, resolveTurn, rejectTurn) {
+function routeCodexMessage(message, state, resolveTurn, rejectTurn, onDelta = null) {
   if (typeof message.id === "number") {
     resolvePendingRequest(message, state);
     return;
   }
   if (message.method === "item/agentMessage/delta") {
-    state.accumulatedText += message.params?.delta || "";
+    const delta = message.params?.delta || "";
+    state.accumulatedText += delta;
+    if (delta) { onDelta?.(delta); }
     return;
   }
   if (message.method === "item/completed") {

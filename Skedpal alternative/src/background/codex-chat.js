@@ -58,10 +58,20 @@ function resolveCodexChatRequest(message) {
 }
 
 function handleCodexChatNativeMessage(message) {
+  if (message?.type === "codex-chat-delta") {
+    forwardCodexChatDelta(message);
+    return;
+  }
   if (message?.type !== "codex-chat-done" && message?.type !== "codex-chat-error") {
     return;
   }
   resolveCodexChatRequest(message);
+}
+
+function forwardCodexChatDelta(message) {
+  const request = pendingCodexChatRequests.get(message.requestId);
+  if (!request?.clientRequestId || !message.delta || !chrome.runtime?.sendMessage) {return;}
+  chrome.runtime.sendMessage({ type: "codex-chat-delta", clientRequestId: request.clientRequestId, delta: message.delta });
 }
 
 function rejectPendingCodexChatRequests(error) {
@@ -78,9 +88,43 @@ function handleCodexChatDisconnect() {
   codexChatPort = null;
 }
 
+function warmCodexChat(sendResponse) {
+  const port = ensureCodexChatPort();
+  if (!port) {
+    sendResponse({ ok: false, error: "Could not connect to Codex chat helper." });
+    return false;
+  }
+  try {
+    port.postMessage({ type: "warm" });
+    sendResponse({ ok: true });
+  } catch (error) {
+    sendResponse({ ok: false, error: getErrorMessage(error) });
+  }
+  return false;
+}
+
 export function handleCodexChatMessage(message, sendResponse) {
+  if (message?.warm === true) {
+    return warmCodexChat(sendResponse);
+  }
+  return handleCodexPromptMessage(message, sendResponse);
+}
+
+function isCodexPromptMissing(message, isResume) {
+  return !isResume && (!message?.prompt || typeof message.prompt !== "string");
+}
+
+function postCodexNativeMessage(port, nativeMessage, requestId) {
+  try {
+    port.postMessage(nativeMessage);
+  } catch (error) {
+    resolveCodexChatRequest({ type: "codex-chat-error", requestId, error: getErrorMessage(error) });
+  }
+}
+
+function handleCodexPromptMessage(message, sendResponse) {
   const isResume = message?.resume === true;
-  if (!isResume && (!message?.prompt || typeof message.prompt !== "string")) {
+  if (isCodexPromptMissing(message, isResume)) {
     sendResponse({ ok: false, error: "Codex chat prompt is missing." });
     return false;
   }
@@ -94,20 +138,12 @@ export function handleCodexChatMessage(message, sendResponse) {
   const requestId = nextCodexChatRequestId;
   nextCodexChatRequestId += ONE;
   const timeout = setTimeout(() => handleCodexChatTimeout(requestId), CODEX_CHAT_TIMEOUT_MS);
-  pendingCodexChatRequests.set(requestId, { sendResponse, timeout });
-  try {
-    const nativeMessage = { type: isResume ? "resume" : "chat", requestId, prompt };
-    if (attachments.length) {
-      nativeMessage.attachments = attachments;
-    }
-    port.postMessage(nativeMessage);
-  } catch (error) {
-    resolveCodexChatRequest({
-      type: "codex-chat-error",
-      requestId,
-      error: getErrorMessage(error)
-    });
+  pendingCodexChatRequests.set(requestId, { clientRequestId: message.clientRequestId || "", sendResponse, timeout });
+  const nativeMessage = { type: isResume ? "resume" : "chat", requestId, prompt };
+  if (attachments.length) {
+    nativeMessage.attachments = attachments;
   }
+  postCodexNativeMessage(port, nativeMessage, requestId);
   return true;
 }
 

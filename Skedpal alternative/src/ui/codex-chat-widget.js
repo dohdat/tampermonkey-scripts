@@ -1,4 +1,4 @@
-import { chatBubbleIconSvg, closeIconSvg, sendIconSvg } from "./constants.js";
+import { CODEX_CHATBOT_CONFIRM_APPLY_LABEL, CODEX_CHATBOT_CONFIRM_CANCEL_LABEL, chatBubbleIconSvg, closeIconSvg, sendIconSvg } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
 
 const CHATBOT_ROOT_ID = "codex-chatbot-root";
@@ -52,6 +52,32 @@ function buildForm() {
   return { attachments, form, input, send, stop };
 }
 
+function buildConfirmation() {
+  const confirmation = setTestId(document.createElement("div"), "codex-chatbot-confirmation");
+  confirmation.className = "codex-chatbot__confirmation hidden";
+  confirmation.hidden = true;
+  const label = setTestId(document.createElement("div"), "codex-chatbot-confirmation-label");
+  label.className = "codex-chatbot__confirmation-label";
+  label.textContent = "Review the CHANGE lines before applying.";
+  const actions = setTestId(document.createElement("div"), "codex-chatbot-confirmation-actions");
+  actions.className = "codex-chatbot__confirmation-actions";
+  const confirm = setTestId(document.createElement("button"), "codex-chatbot-confirm");
+  confirm.type = "button";
+  confirm.className = "codex-chatbot__confirmation-btn codex-chatbot__confirmation-btn--confirm";
+  confirm.textContent = CODEX_CHATBOT_CONFIRM_APPLY_LABEL;
+  confirm.disabled = true;
+  const cancel = setTestId(document.createElement("button"), "codex-chatbot-cancel");
+  cancel.type = "button";
+  cancel.className = "codex-chatbot__confirmation-btn codex-chatbot__confirmation-btn--cancel";
+  cancel.textContent = CODEX_CHATBOT_CONFIRM_CANCEL_LABEL;
+  cancel.disabled = true;
+  actions.appendChild(cancel);
+  actions.appendChild(confirm);
+  confirmation.appendChild(label);
+  confirmation.appendChild(actions);
+  return { cancel, confirm, confirmation };
+}
+
 export function buildCodexChatWidget() {
   document.getElementById(CHATBOT_ROOT_ID)?.remove?.();
   const root = setTestId(document.createElement("div"), "codex-chatbot-root");
@@ -74,12 +100,14 @@ export function buildCodexChatWidget() {
   status.className = "codex-chatbot__status hidden";
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
+  const { cancel, confirm, confirmation } = buildConfirmation();
   const { attachments, form, input, send, stop } = buildForm();
   panel.appendChild(header);
   panel.appendChild(messages);
   panel.appendChild(status);
+  panel.appendChild(confirmation);
   panel.appendChild(form);
   root.appendChild(panel);
   root.appendChild(toggle);
-  return { root, toggle, panel, close, messages, status, attachments, form, input, send, stop };
+  return { root, toggle, panel, close, messages, status, confirmation, confirm, cancel, attachments, form, input, send, stop };
 }

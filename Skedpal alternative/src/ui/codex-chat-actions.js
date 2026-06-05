@@ -24,7 +24,7 @@ import { getNextOrder, resolveRepeatAnchor, uuid } from "./utils.js";
 import { state } from "./state/page-state.js";
 import { parseTitleRepeat } from "./title-repeat-utils.js";
 
-export { formatCodexActionSummary, parseCodexChatActions } from "./codex-chat-action-parser.js";
+export { formatCodexActionConfirmation, formatCodexActionSummary, parseCodexChatActions } from "./codex-chat-action-parser.js";
 const SUPPORTED_ACTIONS = new Set([
   "create_task",
   "update_task",
@@ -36,6 +36,11 @@ const SUPPORTED_ACTIONS = new Set([
   "update_subsection",
   "delete_subsection"
 ]);
+const TASK_LOCATION_ACTION_KEYS = [
+  "sectionId", "section_id", "sectionName", "section", "section_name",
+  "subsectionId", "subsection_id", "subsectionName", "subsection", "subsection_name"
+];
+
 function ensureSettings(settings = {}) {
   const subsectionSource = settings?.subsections || DEFAULT_SETTINGS.subsections || {};
   return {
@@ -50,6 +55,10 @@ function ensureSettings(settings = {}) {
       ])
     )
   };
+}
+
+function hasTaskLocationAction(action = {}) {
+  return hasDefinedActionValue(action, TASK_LOCATION_ACTION_KEYS);
 }
 
 function resolveSection(action, settings) {
@@ -111,21 +120,29 @@ function resolveTask(action, tasks) {
   return matches.length === 1 ? matches[0] : null;
 }
 
+function getSectionById(settings, sectionId) {
+  return (settings.sections || []).find((section) => section.id === sectionId) || null;
+}
+
 function resolveTaskLocation(action, settings) {
-  const section = resolveSection(action, settings) || settings.sections?.[0] || null;
-  if (!section) {
+  const section = resolveSection(action, settings);
+  const subsectionEntry = resolveSubsection(action, settings, section);
+  const resolvedSection = section ||
+    (subsectionEntry ? getSectionById(settings, subsectionEntry.sectionId) : null) ||
+    settings.sections?.[0] ||
+    null;
+  if (!resolvedSection) {
     return { section: null, subsection: null, error: "No section is available." };
   }
-  const subsectionEntry = resolveSubsection(action, settings, section);
   const requestedSubsection = getRequestedSubsectionReference(action);
   if (requestedSubsection && !subsectionEntry) {
     return {
-      section,
+      section: resolvedSection,
       subsection: null,
-      error: `Unknown subsection "${requestedSubsection}" in ${section.name}.`
+      error: `Unknown subsection "${requestedSubsection}" in ${resolvedSection.name}.`
     };
   }
-  return { section, subsection: subsectionEntry?.subsection || null, error: "" };
+  return { section: resolvedSection, subsection: subsectionEntry?.subsection || null, error: "" };
 }
 function clearSchedule(task) {
   return {
@@ -277,6 +294,22 @@ function resolveTaskLocationIds(location, existingTask) {
     subsectionId: location.subsection?.id || existingTask?.subsection || ""
   };
 }
+function resolveTaskLocationFields(action, existingTask, settings) {
+  const shouldResolveLocation = !existingTask || hasTaskLocationAction(action);
+  if (!shouldResolveLocation) {
+    return {
+      sectionId: existingTask?.section || "",
+      subsectionId: existingTask?.subsection || "",
+      location: { section: null, subsection: null },
+      error: ""
+    };
+  }
+  const location = resolveTaskLocation(action, settings);
+  if (location.error) {
+    return { sectionId: "", subsectionId: "", location, error: location.error };
+  }
+  return { ...resolveTaskLocationIds(location, existingTask), location, error: "" };
+}
 function resolveRepeatSource(existingTask, template) {
   return {
     ...(existingTask || {}),
@@ -312,9 +345,9 @@ function buildTaskStateFields(action, existingTask, template, settings, now, cor
 }
 
 function taskFieldsFromAction(action, existingTask = null, settings, tasks, now) {
-  const location = resolveTaskLocation(action, settings);
-  if (location.error && !existingTask) {return { error: location.error };}
-  const { sectionId, subsectionId } = resolveTaskLocationIds(location, existingTask);
+  const { sectionId, subsectionId, location, error } =
+    resolveTaskLocationFields(action, existingTask, settings);
+  if (error) {return { error };}
   const template = resolveTaskTemplate(existingTask, location);
   const coreFields = buildTaskCoreFields(action, existingTask, template);
   const repeatFields = resolveActionRepeat(

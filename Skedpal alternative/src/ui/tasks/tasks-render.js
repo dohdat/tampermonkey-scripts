@@ -11,7 +11,11 @@ import { buildSectionSubsectionInput } from "./task-section-input.js";
 import { buildChildSubsectionInput, buildSubsectionZone } from "./task-subsection-zone.js";
 import { buildZoomTaskZone } from "./tasks-zoom-zone.js";
 import { syncRenderedTasksViewSignature } from "./task-view-signature.js";
-import { buildSubsectionChildrenIndex } from "./task-render-indexes.js";
+import {
+  buildSubsectionChildrenIndex,
+  getSafeSectionLabel,
+  getSafeSubsectionLabel
+} from "./task-render-indexes.js";
 import { buildTaskViewRenderSignature } from "./task-view-signature.js";
 import { buildTaskRenderModel } from "./task-render-model.js";
 import { prewarmTaskRenderMeasurements } from "./task-render-prewarm.js";
@@ -47,7 +51,7 @@ function buildSectionHeader(section, options, getSectionName) {
   title.setAttribute("data-test-skedpal", "section-title-row");
   const titleText = document.createElement("span");
   titleText.setAttribute("data-test-skedpal", "section-title-text");
-  titleText.textContent = getSectionName(section.id) || section.name || "Untitled section";
+  titleText.textContent = getSafeSectionLabel(getSectionName(section.id) || section.name);
   if (isNoSection) {
     title.appendChild(titleText);
     header.appendChild(title);
@@ -97,7 +101,12 @@ function buildSubsections(section, sectionSubsectionIds, getSubsectionName) {
   const isNoSection = !section.id;
   const subsectionMap = state.settingsCache.subsections || {};
   const subsections = !isNoSection
-    ? [...(subsectionMap[section.id] || [])].map((s) => ({ favorite: false, parentId: "", ...s }))
+    ? [...(subsectionMap[section.id] || [])].map((s) => ({
+      favorite: false,
+      parentId: "",
+      ...s,
+      name: getSafeSubsectionLabel(s?.name)
+    }))
     : [];
   const taskSubsections = [...(sectionSubsectionIds || new Set())];
   taskSubsections.forEach((subId) => {
@@ -105,7 +114,7 @@ function buildSubsections(section, sectionSubsectionIds, getSubsectionName) {
     if (subId) {
       subsections.push({
         id: subId,
-        name: getSubsectionName(section.id, subId) || "Unnamed subsection",
+        name: getSafeSubsectionLabel(getSubsectionName(section.id, subId)),
         favorite: false
       });
     }
@@ -188,7 +197,7 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
   subTitle.className = "subsection-title-row title-hover-group flex items-center gap-2";
   subTitle.setAttribute("data-test-skedpal", "subsection-title");
   const subTitleText = document.createElement("span");
-  subTitleText.textContent = sub.name;
+  subTitleText.textContent = getSafeSubsectionLabel(sub.name);
   subTitleText.setAttribute("data-test-skedpal", "subsection-title-text");
   const subTitleActions = document.createElement("div");
   subTitleActions.className = "title-actions";

@@ -215,6 +215,25 @@ describe("task bulk edit move helpers", () => {
     assert.strictEqual(refs.emptyState.classList.contains("hidden"), true);
   });
 
+  it("uses fallback move destination labels for uuid-like section and subsection names", () => {
+    const refs = buildMovePanelRefs();
+    const uuid = "0a0bb949-8d32-46a1-9459-e173eaaeb809";
+    const subsectionUuid = "63dd8b80-9cf4-45e2-bbce-cbd6a5577403";
+
+    assert.strictEqual(renderBulkEditMovePanel(refs, {
+      sections: [{ id: "section-uuid", name: uuid }],
+      subsections: {
+        "section-uuid": [{ id: "sub-uuid", name: subsectionUuid, parentId: "" }]
+      }
+    }), true);
+
+    assert.strictEqual(refs.optionsWrap.children[2].children[0].children[0].textContent, "Untitled section");
+    assert.strictEqual(
+      refs.optionsWrap.children[3].children[0].children[0].textContent,
+      "Untitled subsection"
+    );
+  });
+
   it("filters move destinations by search text while keeping keep and the current selection visible", () => {
     const refs = buildMovePanelRefs();
     renderBulkEditMovePanel(refs, buildMoveSettings());

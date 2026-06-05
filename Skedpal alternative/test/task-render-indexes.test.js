@@ -7,8 +7,11 @@ import {
   buildSubsectionChildrenIndex,
   buildSubsectionNameLookup,
   buildTaskSectionIndex,
+  getSafeSectionLabel,
+  getSafeSubsectionLabel,
   getSectionNameFromLookup,
-  getSubsectionNameFromLookup
+  getSubsectionNameFromLookup,
+  isUuidLikeLabel
 } from "../src/ui/tasks/task-render-indexes.js";
 
 describe("task render indexes", () => {
@@ -40,6 +43,21 @@ describe("task render indexes", () => {
     assert.strictEqual(getSectionNameFromLookup(sectionLookup, ""), "");
     assert.strictEqual(getSubsectionNameFromLookup(subsectionLookup, "", "sub-1"), "");
     assert.strictEqual(getSubsectionNameFromLookup(subsectionLookup, "section-1", ""), "");
+  });
+
+  it("does not expose uuid-like section or subsection names", () => {
+    const sectionUuid = "0a0bb949-8d32-46a1-9459-e173eaaeb809";
+    const subsectionUuid = "63dd8b80-9cf4-45e2-bbce-cbd6a5577403";
+    const sectionLookup = buildSectionNameLookup([{ id: "section-1", name: sectionUuid }]);
+    const subsectionLookup = buildSubsectionNameLookup({
+      "section-1": [{ id: "sub-1", name: subsectionUuid }]
+    });
+
+    assert.strictEqual(isUuidLikeLabel(sectionUuid), true);
+    assert.strictEqual(getSafeSectionLabel(sectionUuid), "Untitled section");
+    assert.strictEqual(getSafeSubsectionLabel(subsectionUuid), "Unnamed subsection");
+    assert.strictEqual(getSectionNameFromLookup(sectionLookup, "section-1"), "");
+    assert.strictEqual(getSubsectionNameFromLookup(subsectionLookup, "section-1", "sub-1"), "");
   });
 
   it("indexes tasks by section, ungrouped state, and subsection ids", () => {

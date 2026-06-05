@@ -416,6 +416,20 @@ describe("codex chatbot", () => {
     assert.deepStrictEqual(messages.at(-1), { role: "user", content: "" });
   });
 
+  it("builds prompt context from cached state when options omit caches", async () => {
+    const { buildCodexChatMessages, buildCodexChatPrompt } = await import("../src/ui/codex-chatbot.js?state-defaults=1");
+    const { state } = await import("../src/ui/state/page-state.js");
+    state.tasksCache = [{ id: "cached-task", title: "Cached task", completed: false }];
+    state.settingsCache = { sections: [], subsections: {} };
+    state.tasksTimeMapsCache = [];
+
+    const messages = buildCodexChatMessages({ prompt: "cached" });
+    const prompt = buildCodexChatPrompt({ prompt: "cached" });
+
+    assert.ok(messages[1].content.includes("id=cached-task"));
+    assert.ok(prompt.includes("title=Cached task"));
+  });
+
   it("adds action-first guidance only for obvious edit prompts", async () => {
     const { buildCodexChatMessages } = await import("../src/ui/codex-chatbot.js?action-first=1");
     const editMessages = buildCodexChatMessages({ prompt: "Add task to restart phone every 7 days", history: [], tasks: [], settings: {} });
@@ -456,7 +470,7 @@ describe("codex chatbot", () => {
   });
 
 
-  it("applies structured Codex action responses and appends the summary", async () => {
+  it("queues structured Codex action responses until confirmation", async () => {
     global.chrome = {
       runtime: {
         sendMessage(_message, callback) {
@@ -468,7 +482,11 @@ describe("codex chatbot", () => {
         }
       }
     };
-    const { requestCodexChatReply } = await import("../src/ui/codex-chatbot.js?actionreply=1");
+    const {
+      confirmPendingCodexChatActions,
+      hasPendingCodexActionConfirmation,
+      requestCodexChatReply
+    } = await import("../src/ui/codex-chatbot.js?actionreply=1");
     const savedTasks = [];
     const deletedTaskIds = [];
     const banner = new FakeElement("div");
@@ -494,10 +512,19 @@ describe("codex chatbot", () => {
       loadTasksFn: async () => {}
     });
 
-    assert.strictEqual(savedTasks.length, 1);
+    assert.strictEqual(savedTasks.length, 0);
+    assert.strictEqual(hasPendingCodexActionConfirmation(), true);
     assert.ok(reply.includes("I put it in Maintenance."));
-    assert.ok(reply.includes("Applied: Created task"));
+    assert.ok(reply.includes("**Nothing has changed yet.**"));
+    assert.ok(reply.includes('Create task "Restart phone"'));
+    assert.ok(reply.includes("repeat: not specified"));
     assert.strictEqual(reply.includes("<skedpal-actions>"), false);
+    assert.strictEqual(banner.classList.contains("hidden"), true);
+
+    const confirmReply = await confirmPendingCodexChatActions();
+    assert.strictEqual(savedTasks.length, 1);
+    assert.ok(confirmReply.includes("Confirmed Codex changes."));
+    assert.ok(confirmReply.includes("Applied: Created task"));
     assert.strictEqual(banner.classList.contains("hidden"), false);
     assert.strictEqual(message.textContent, "Codex changes applied.");
     assert.strictEqual(undoButton.classList.contains("hidden"), false);
@@ -529,7 +556,10 @@ describe("codex chatbot", () => {
         }
       }
     };
-    const { requestCodexChatReply } = await import("../src/ui/codex-chatbot.js?bannerundo=1");
+    const {
+      confirmPendingCodexChatActions,
+      requestCodexChatReply
+    } = await import("../src/ui/codex-chatbot.js?bannerundo=1");
     const savedTasks = [];
     const deletedTaskIds = [];
     const banner = new FakeElement("div");
@@ -552,6 +582,8 @@ describe("codex chatbot", () => {
       deleteTaskFn: async (taskId) => deletedTaskIds.push(taskId),
       loadTasksFn: async () => {}
     });
+    assert.strictEqual(savedTasks.length, 0);
+    await confirmPendingCodexChatActions();
 
     await undoButton.onclick();
     assert.deepStrictEqual(deletedTaskIds, [savedTasks[0].id]);
@@ -574,7 +606,10 @@ describe("codex chatbot", () => {
         }
       }
     };
-    const { requestCodexChatReply } = await import("../src/ui/codex-chatbot.js?searchflow=1");
+    const {
+      confirmPendingCodexChatActions,
+      requestCodexChatReply
+    } = await import("../src/ui/codex-chatbot.js?searchflow=1");
     const savedTasks = [];
     const reply = await requestCodexChatReply("find restart phone and lower it", {
       history: [],
@@ -596,9 +631,14 @@ describe("codex chatbot", () => {
     assert.strictEqual(sentMessages.length, 2);
     assert.ok(sentMessages[1].prompt.includes('Search 1: "restart phone"'));
     assert.ok(sentMessages[1].prompt.includes("id=task-restart"));
-    assert.strictEqual(savedTasks[0].priority, 2);
+    assert.strictEqual(savedTasks.length, 0);
     assert.ok(reply.includes("Found it."));
-    assert.ok(reply.includes("Applied: Updated task"));
+    assert.ok(reply.includes("**Nothing has changed yet.**"));
+    assert.ok(reply.includes('CHANGE: Task "Restart phone"'));
+    assert.ok(reply.includes("**Priority:** P3 -> **P4** **CHANGE**"));
+    const confirmReply = await confirmPendingCodexChatActions();
+    assert.strictEqual(savedTasks[0].priority, 2);
+    assert.ok(confirmReply.includes("Applied: Updated task"));
   });
 
   it("parses and runs Codex chat search requests", async () => {
@@ -738,10 +778,16 @@ describe("codex chatbot", () => {
     const input = findByTestId(root, "codex-chatbot-input");
     const form = findByTestId(root, "codex-chatbot-form");
     const messages = findByTestId(root, "codex-chatbot-messages");
+    const confirmation = findByTestId(root, "codex-chatbot-confirmation");
+    const confirm = findByTestId(root, "codex-chatbot-confirm");
+    const cancel = findByTestId(root, "codex-chatbot-cancel");
 
     assert.ok(panel.classList.contains("hidden"));
     assert.strictEqual(panel.hidden, true);
     assert.strictEqual(panel.attributes["data-skedpal-tooltip-ignore"], "true");
+    assert.strictEqual(confirmation.hidden, true);
+    assert.strictEqual(confirm.disabled, true);
+    assert.strictEqual(cancel.disabled, true);
     toggle.listeners.click();
     assert.strictEqual(panel.classList.contains("hidden"), false);
     assert.strictEqual(panel.hidden, false);
@@ -761,6 +807,71 @@ describe("codex chatbot", () => {
     cleanup();
     assert.strictEqual(fakeDocument.body.children.length, 0);
     assert.strictEqual(toggle.listeners.click, undefined);
+  });
+
+  it("renders pending action markdown as highlighted message spans", async () => {
+    const fakeDocument = installDom();
+    global.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          if (message.warm) {
+            callback({ ok: true, text: "warm" });
+            return;
+          }
+          callback({
+            ok: true,
+            text: [
+              "Review this.",
+              "<skedpal-actions>",
+              '{"actions":[{"type":"update_task","taskId":"task-1","priority":2}]}',
+              "</skedpal-actions>"
+            ].join("\n")
+          });
+        }
+      }
+    };
+
+    const { initCodexChatbot } = await import("../src/ui/codex-chatbot.js?markdown-widget=1");
+    const { state } = await import("../src/ui/state/page-state.js");
+    state.tasks = [{ id: "task-1", title: "Change battery for keypad", priority: 3 }];
+    state.settingsCache = { ...(state.settingsCache || {}) };
+    const cleanup = initCodexChatbot();
+    const root = findByTestId(fakeDocument.body, "codex-chatbot-root");
+    const input = findByTestId(root, "codex-chatbot-input");
+    const form = findByTestId(root, "codex-chatbot-form");
+    const messages = findByTestId(root, "codex-chatbot-messages");
+    const confirmation = findByTestId(root, "codex-chatbot-confirmation");
+
+    input.value = "make it lower priority";
+    form.listeners.submit({ preventDefault: () => {} });
+    await waitForCondition(() => messages.children.length === 2);
+
+    const body = messages.children[1].children[1];
+    const emphasisText = body.children
+      .filter((child) => child.attributes?.["data-test-skedpal"] === "codex-chatbot-message-emphasis")
+      .map((child) => child.textContent);
+    assert.ok(emphasisText.includes("Priority:"));
+    assert.ok(emphasisText.includes("P4"));
+    assert.ok(emphasisText.includes("CHANGE"));
+    assert.strictEqual(confirmation.hidden, false);
+
+    cleanup();
+  });
+
+  it("renders standalone emphasized Codex chat text without empty text spans", async () => {
+    installDom();
+    const { renderCodexChatMessageBody } = await import("../src/ui/codex-chat-message-renderer.js?standalone=1");
+    const body = document.createElement("div");
+    const setTestId = (node, value) => {
+      node.setAttribute("data-test-skedpal", value);
+      return node;
+    };
+
+    renderCodexChatMessageBody(body, "**Only change**", setTestId);
+
+    assert.strictEqual(body.children.length, 1);
+    assert.strictEqual(body.children[0].attributes["data-test-skedpal"], "codex-chatbot-message-emphasis");
+    assert.strictEqual(body.children[0].textContent, "Only change");
   });
 
   it("attaches pasted clipboard images to the next Codex chat request", async () => {

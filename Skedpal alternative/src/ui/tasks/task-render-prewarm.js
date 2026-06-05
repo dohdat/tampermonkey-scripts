@@ -1,7 +1,7 @@
 import { domRefs } from "../constants.js";
 import { state } from "../state/page-state.js";
 import { getSubsectionDescendantIds, sortTasksByOrder } from "../utils.js";
-import { buildSubsectionChildrenIndex } from "./task-render-indexes.js";
+import { buildSubsectionChildrenIndex, getSafeSubsectionLabel } from "./task-render-indexes.js";
 import { shouldVirtualizeSubsectionTaskList } from "./task-subsection-zone.js";
 import { prewarmTaskVirtualizerHeights } from "./task-virtualization.js";
 
@@ -34,13 +34,18 @@ function buildPrewarmSubsections(section, sectionSubsectionIds, getSubsectionNam
   const isNoSection = !section.id;
   const subsectionMap = state.settingsCache.subsections || {};
   const subsections = !isNoSection
-    ? [...(subsectionMap[section.id] || [])].map((sub) => ({ favorite: false, parentId: "", ...sub }))
+    ? [...(subsectionMap[section.id] || [])].map((sub) => ({
+      favorite: false,
+      parentId: "",
+      ...sub,
+      name: getSafeSubsectionLabel(sub?.name)
+    }))
     : [];
   [...(sectionSubsectionIds || new Set())].forEach((subId) => {
     if (!subId || subsections.some((sub) => sub.id === subId)) {return;}
     subsections.push({
       id: subId,
-      name: getSubsectionName(section.id, subId) || "Unnamed subsection",
+      name: getSafeSubsectionLabel(getSubsectionName(section.id, subId)),
       favorite: false
     });
   });

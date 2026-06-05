@@ -32,6 +32,157 @@ describe("codex chat actions", () => {
     assert.deepStrictEqual(parsed.actions, [{ type: "create_task", title: "Restart phone" }]);
   });
 
+  it("formats detailed pending action confirmations", async () => {
+    const {
+      formatCodexActionConfirmation
+    } = await import("../src/ui/codex-chat-actions.js?confirm-preview=1");
+    const preview = formatCodexActionConfirmation([
+      {
+        type: "create_task",
+        title: "Restart phone",
+        sectionName: "Personal",
+        subsectionName: "Maintenance",
+        durationMin: 10,
+        priority: 2,
+        deadline: "2026-06-05",
+        repeatText: "weekly"
+      },
+      {
+        type: "update_task",
+        taskId: "task-plan",
+        repeat: { unit: "week", interval: 2, weeklyDays: [1, 3] },
+        start_from: "2026-06-04"
+      },
+      {
+        type: "update_task",
+        taskId: "task-same",
+        repeat: { unit: "day" },
+        durationMin: 30,
+        priority: 3,
+        deadline: "2026-07-01"
+      },
+      {
+        type: "update_task",
+        title: "Move me",
+        sectionName: "Work",
+        subsectionName: "Admin",
+        durationMin: "later",
+        priority: "high"
+      },
+      {
+        type: "update_task",
+        taskId: "task-location",
+        sectionName: "Work"
+      },
+      {
+        type: "update_task",
+        taskId: "missing-task",
+        priority: 2
+      },
+      { type: "update_task", taskId: "task-empty" },
+      { type: "create_task", taskTitle: "One shot", repeat: null },
+      { type: "create_task", task_title: "Numeric repeat", repeat: 7 },
+      { type: "delete_task", id: "task-old" },
+      { type: "create_section", name: "Work", favorite: true },
+      { type: "create_section", sectionName: "Inbox" },
+      { type: "update_section", sectionId: "section-work", newName: "Deep Work", favorite: false },
+      { type: "delete_section", section_id: "section-old" },
+      {
+        type: "create_subsection",
+        subsectionName: "Calls",
+        section: "Work",
+        parentSubsectionName: "Admin",
+        favorite: true
+      },
+      {
+        type: "update_subsection",
+        subsection_id: "sub-calls",
+        sectionId: "section-work",
+        parent_subsection_id: "sub-admin",
+        new_name: "Follow-ups",
+        favorite: false
+      },
+      { type: "create_subsection", subsectionId: "sub-inbox" },
+      { type: "delete_subsection", subsection_id: "sub-old" },
+      { type: "unknown_action" },
+      { type: "" }
+    ], {
+      tasks: [{
+        id: "task-plan",
+        title: "Plan project",
+        section: "section-work",
+        subsection: "sub-admin",
+        priority: 3,
+        repeat: { type: "none" },
+        startFrom: "2026-06-01"
+      }, {
+        id: "task-same",
+        title: "Same task",
+        section: "section-work",
+        priority: 3,
+        durationMin: 30,
+        deadline: "2026-07-01",
+        repeat: { type: "custom", unit: "day", interval: 1 }
+      }, {
+        id: "task-move",
+        title: "Move me",
+        section: "section-personal-default",
+        subsection: ""
+      }, {
+        id: "task-location",
+        title: "Location only",
+        section: "section-personal-default",
+        subsection: ""
+      }, {
+        id: "task-empty",
+        title: "No detail update"
+      }],
+      settings: {
+        sections: [
+          { id: "section-work", name: "Work" },
+          { id: "section-personal-default", name: "Personal" }
+        ],
+        subsections: { "section-work": [{ id: "sub-admin", name: "Admin" }] }
+      }
+    });
+
+    assert.ok(preview.includes("**Nothing has changed yet.** Review the proposed change:"));
+    assert.ok(preview.includes('Create task "Restart phone"; section: Personal; subsection: Maintenance; priority: 2; duration: 10; deadline: 2026-06-05; repeat: weekly.'));
+    assert.ok(preview.includes('CHANGE: Task "Plan project"'));
+    assert.ok(preview.includes('**Repeat:** none -> **every 2 weeks on 1, 3** **CHANGE**'));
+    assert.ok(preview.includes('**Start:** 2026-06-01 -> **2026-06-04** **CHANGE**'));
+    assert.ok(preview.includes('CHANGE: Task "Same task"'));
+    assert.ok(preview.includes('Repeat: day -> day (same)'));
+    assert.ok(preview.includes('Duration: 30 min -> 30 min (same)'));
+    assert.ok(preview.includes('Priority: P3 -> P3 (same)'));
+    assert.ok(preview.includes('Deadline: 2026-07-01 -> 2026-07-01 (same)'));
+    assert.ok(preview.includes('CHANGE: Task "Move me"'));
+    assert.ok(preview.includes('**Location:** Personal -> **Work / Admin** **CHANGE**'));
+    assert.ok(preview.includes('**Duration:** unset -> **later** **CHANGE**'));
+    assert.ok(preview.includes('**Priority:** unset -> **high** **CHANGE**'));
+    assert.ok(preview.includes('CHANGE: Task "Location only"'));
+    assert.ok(preview.includes('**Location:** Personal -> **Work** **CHANGE**'));
+    assert.ok(preview.includes('CHANGE: Task "missing-task"'));
+    assert.ok(preview.includes('**Priority:** unset -> **P4** **CHANGE**'));
+    assert.ok(preview.includes('Update fields on task "task-empty"; repeat: not specified.'));
+    assert.ok(preview.includes('Create task "One shot"; repeat: none.'));
+    assert.ok(preview.includes('Create task "Numeric repeat"; repeat: 7.'));
+    assert.ok(preview.includes('Delete task "task-old".'));
+    assert.ok(preview.includes('Create section "Work"; favorite: true.'));
+    assert.ok(preview.includes('Create section "Inbox".'));
+    assert.ok(preview.includes('Update section "section-work"; new name: Deep Work; favorite: false.'));
+    assert.ok(preview.includes('Delete section "section-old".'));
+    assert.ok(preview.includes('Create subsection "Calls"; section: Work; parent: Admin; favorite: true.'));
+    assert.ok(preview.includes('Update subsection "sub-calls"; section: section-work; parent: sub-admin; new name: Follow-ups; favorite: false.'));
+    assert.ok(preview.includes('Create subsection "sub-inbox".'));
+    assert.ok(preview.includes('Delete subsection "sub-old".'));
+    assert.ok(preview.includes('Unsupported action "unknown_action".'));
+    assert.ok(preview.includes('Unsupported action "unknown".'));
+    assert.ok(preview.endsWith("Press Confirm to apply this. Press Cancel to leave tasks unchanged."));
+    assert.strictEqual(formatCodexActionConfirmation([]), "");
+    assert.strictEqual(formatCodexActionConfirmation("not actions"), "");
+  });
+
   it("creates tasks and subsections through extension-owned storage callbacks", async () => {
     const {
       applyCodexChatActions
@@ -736,6 +887,55 @@ describe("codex chat actions", () => {
     assert.strictEqual(savedTasks[0].priority, 5);
     assert.strictEqual(savedTasks[0].deadline, null);
     assert.strictEqual(savedTasks[0].durationMin, 30);
+  });
+
+  it("preserves task location when an update omits section and subsection fields", async () => {
+    const {
+      applyCodexChatActions
+    } = await import("../src/ui/codex-chat-actions.js?preserve-location=1");
+    const savedTasks = [];
+    const settings = {
+      sections: [
+        { id: "section-personal-default", name: "Personal" },
+        { id: "section-home", name: "Home tasks" }
+      ],
+      subsections: {
+        "section-personal-default": [],
+        "section-home": [{ id: "sub-maintenance", name: "Maintenance", parentId: "" }]
+      }
+    };
+    const tasks = [{
+      id: "task-keypad",
+      title: "Change battery for keypad",
+      section: "section-home",
+      subsection: "sub-maintenance",
+      durationMin: 30,
+      priority: 3,
+      repeat: { type: "none" }
+    }];
+
+    const summary = await applyCodexChatActions([
+      {
+        type: "update_task",
+        taskTitle: "Change battery for keypad",
+        repeat: { type: "custom", unit: "day", interval: 7 },
+        durationMin: 30,
+        priority: 3
+      }
+    ], {
+      tasks,
+      settings,
+      saveTaskFn: async (task) => savedTasks.push(task),
+      saveSettingsFn: async () => {},
+      loadTasksFn: async () => {},
+      now: new Date("2026-06-05T12:00:00.000Z")
+    });
+
+    assert.deepStrictEqual(summary.skipped, []);
+    assert.strictEqual(savedTasks[0].section, "section-home");
+    assert.strictEqual(savedTasks[0].subsection, "sub-maintenance");
+    assert.strictEqual(savedTasks[0].repeat.unit, "day");
+    assert.strictEqual(savedTasks[0].repeat.interval, 7);
   });
 
   it("uses default settings when action options omit settings", async () => {

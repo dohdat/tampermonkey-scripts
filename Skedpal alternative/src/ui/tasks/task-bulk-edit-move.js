@@ -1,3 +1,5 @@
+import { getSafeSectionLabel, getSafeSubsectionLabel } from "./task-render-indexes.js";
+
 export function encodeBulkEditMoveTarget(sectionId = "", subsectionId = "") {
   return JSON.stringify([sectionId || "", subsectionId || ""]);
 }
@@ -38,7 +40,10 @@ function buildSubsectionMoveOptionDefs(
     .flatMap((subsection) => ([
       buildMoveOptionDef(
         encodeBulkEditMoveTarget(sectionId, subsection.id),
-        `${"-- ".repeat(depth)}${subsection.name || "Untitled subsection"}`,
+        `${"-- ".repeat(depth)}${getSafeSubsectionLabel(
+          subsection.name,
+          "Untitled subsection"
+        )}`,
         "task-bulk-edit-move-to-option-subsection",
         subsectionsWithChildren.has(subsection.id)
       ),
@@ -53,7 +58,7 @@ function buildSectionMoveOptionDefs(settings = {}) {
     return [
       buildMoveOptionDef(
         encodeBulkEditMoveTarget(section.id, ""),
-        section.name || "Untitled section",
+        getSafeSectionLabel(section.name),
         "task-bulk-edit-move-to-option-section"
       ),
       ...buildSubsectionMoveOptionDefs(settings?.subsections?.[section.id] || [], section.id)

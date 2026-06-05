@@ -2,16 +2,35 @@ const DEFAULT_SECTION_NAMES = {
   "section-work-default": "Work",
   "section-personal-default": "Personal"
 };
+const UUID_LIKE_LABEL_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function normalizeSectionId(sectionId) {
   return sectionId === undefined ? "" : sectionId || "";
+}
+
+function getSafeLabel(value, fallback = "") {
+  const label = String(value || "").trim();
+  return label && !UUID_LIKE_LABEL_PATTERN.test(label) ? label : fallback;
+}
+
+export function isUuidLikeLabel(value) {
+  return UUID_LIKE_LABEL_PATTERN.test(String(value || "").trim());
+}
+
+export function getSafeSectionLabel(value, fallback = "Untitled section") {
+  return getSafeLabel(value, fallback);
+}
+
+export function getSafeSubsectionLabel(value, fallback = "Unnamed subsection") {
+  return getSafeLabel(value, fallback);
 }
 
 export function buildSectionNameLookup(sections = []) {
   const lookup = new Map();
   (Array.isArray(sections) ? sections : []).forEach((section) => {
     if (!section?.id) {return;}
-    lookup.set(section.id, section.name || "");
+    lookup.set(section.id, getSafeLabel(section.name));
   });
   Object.entries(DEFAULT_SECTION_NAMES).forEach(([id, name]) => {
     if (!lookup.has(id)) {
@@ -26,7 +45,7 @@ export function buildSubsectionNameLookup(subsectionsBySection = {}) {
   Object.entries(subsectionsBySection || {}).forEach(([sectionId, list]) => {
     (Array.isArray(list) ? list : []).forEach((subsection) => {
       if (!subsection?.id) {return;}
-      lookup.set(`${sectionId}:${subsection.id}`, subsection.name || "");
+      lookup.set(`${sectionId}:${subsection.id}`, getSafeLabel(subsection.name));
     });
   });
   return lookup;
@@ -34,12 +53,12 @@ export function buildSubsectionNameLookup(subsectionsBySection = {}) {
 
 export function getSectionNameFromLookup(lookup, sectionId) {
   if (!sectionId) {return "";}
-  return lookup?.get(sectionId) || DEFAULT_SECTION_NAMES[sectionId] || "";
+  return getSafeLabel(lookup?.get(sectionId)) || DEFAULT_SECTION_NAMES[sectionId] || "";
 }
 
 export function getSubsectionNameFromLookup(lookup, sectionId, subsectionId) {
   if (!sectionId || !subsectionId) {return "";}
-  return lookup?.get(`${sectionId}:${subsectionId}`) || "";
+  return getSafeLabel(lookup?.get(`${sectionId}:${subsectionId}`));
 }
 
 export function buildTaskSectionIndex(tasks = []) {

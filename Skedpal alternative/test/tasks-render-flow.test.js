@@ -268,6 +268,42 @@ describe("tasks render flow", () => {
     assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='task-add-row']").length, 1);
   });
 
+  it("renders fallback labels instead of uuid-like section and subsection names", () => {
+    const sectionUuid = "0a0bb949-8d32-46a1-9459-e173eaaeb809";
+    const subsectionUuid = "63dd8b80-9cf4-45e2-bbce-cbd6a5577403";
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "section-uuid", name: sectionUuid }],
+      subsections: {
+        "section-uuid": [{ id: "sub-uuid", name: subsectionUuid, parentId: "" }]
+      }
+    };
+
+    renderTasks(
+      [
+        {
+          id: "task-1",
+          title: "Change battery for keypad",
+          section: "section-uuid",
+          subsection: "sub-uuid",
+          order: 1,
+          timeMapIds: [],
+          priority: 3,
+          durationMin: 30,
+          minBlockMin: 30,
+          completed: false
+        }
+      ],
+      []
+    );
+
+    const sectionTitle = taskList.querySelector("[data-test-skedpal='section-title-text']");
+    const subsectionTitle = taskList.querySelector("[data-test-skedpal='subsection-title-text']");
+
+    assert.strictEqual(sectionTitle.textContent, "Untitled section");
+    assert.strictEqual(subsectionTitle.textContent, "Unnamed subsection");
+  });
+
   it("prewarms a section zoom render without changing the current zoom", () => {
     const tasks = [
       {

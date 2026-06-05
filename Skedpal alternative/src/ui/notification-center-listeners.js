@@ -6,7 +6,8 @@ import {
   selectAllNotificationCenterRead,
   setNotificationCenterTab,
   syncNotificationToggleState,
-  toggleNotificationCenterSelection
+  toggleNotificationCenterSelection,
+  undoNotificationActivity
 } from "./notifications.js";
 import { dismissRescheduleFallbackNotification } from "./tasks/reschedule-fallback-notice.js";
 import { handleReportDelayClick } from "./report-delay.js";
@@ -113,6 +114,31 @@ function handleNotificationSelectionToggle(event) {
   return true;
 }
 
+async function handleNotificationActivityUndo(event) {
+  const undoActivityButton = event.target?.closest?.("[data-undo-activity-id]");
+  const undoActivityId = undoActivityButton?.dataset?.undoActivityId || "";
+  if (!undoActivityId) {return false;}
+  event?.preventDefault?.();
+  await undoNotificationActivity(undoActivityId);
+  return true;
+}
+
+function handleNotificationCenterControlClick(event) {
+  if (handleNotificationSelectionToggle(event)) {return true;}
+  const tabButton = event.target?.closest?.("[data-notification-center-tab]");
+  const tab = tabButton?.dataset?.notificationCenterTab || "";
+  if (tab) {
+    setNotificationCenterTab(tab);
+    return true;
+  }
+  const dismissFallbackButton = event.target?.closest?.("[data-dismiss-reschedule-fallback]");
+  if (dismissFallbackButton) {
+    dismissRescheduleFallbackNotification();
+    return true;
+  }
+  return handleNotificationItemFocus(event);
+}
+
 export function shouldCloseNotificationCenterForButton(button) {
   const dataset = button?.dataset || {};
   return NOTIFICATION_CLOSE_DATASET_KEYS.some((key) => dataset[key] !== undefined);
@@ -146,21 +172,7 @@ export function handleNotificationSelectAllClick(event) {
 }
 
 export async function handleNotificationCenterClick(event) {
-  if (handleNotificationSelectionToggle(event)) {return;}
-  const tabButton = event.target?.closest?.("[data-notification-center-tab]");
-  const tab = tabButton?.dataset?.notificationCenterTab || "";
-  if (tab) {
-    setNotificationCenterTab(tab);
-    return;
-  }
-  const dismissFallbackButton = event.target?.closest?.("[data-dismiss-reschedule-fallback]");
-  if (dismissFallbackButton) {
-    dismissRescheduleFallbackNotification();
-    return;
-  }
-  if (handleNotificationItemFocus(event)) {
-    return;
-  }
+  if (handleNotificationCenterControlClick(event)) {return;}
   if (handleNotificationTaskMenuToggle(event)) {
     return;
   }
@@ -172,6 +184,7 @@ export async function handleNotificationCenterClick(event) {
     syncNotificationToggleState();
     return;
   }
+  if (await handleNotificationActivityUndo(event)) {return;}
   const button = event.target?.closest?.("button");
   if (!button) {return;}
   const { handleTaskListClick } = await import("./tasks/task-list-actions.js");

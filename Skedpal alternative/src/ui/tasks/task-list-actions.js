@@ -63,6 +63,7 @@ import {
   triggerTaskCompletionFeedback,
   waitForTaskCompletionFeedback
 } from "./task-completion-feedback.js";
+import { buildTaskCompletionActivityMessage } from "./task-completion-activity.js";
 import { handleSubsectionCollapseAction } from "./task-subsection-disclosure.js";
 export { handleTaskTitleClick, handleTaskTitleDoubleClick } from "./task-inline-edit.js";
 
@@ -256,6 +257,12 @@ async function handleTaskComplete(completeTaskId, completeBtn = null) {
       await Promise.all(snapshots.map((snap) => saveTask(snap)));
       await persistGoogleCalendarTaskStateSettings(snapshots);
       await loadTasks();
+    },
+    {
+      activityMessage: buildTaskCompletionActivityMessage(
+        target,
+        completed ? "Completed" : "Reopened"
+      )
     }
   );
 }

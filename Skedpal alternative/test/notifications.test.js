@@ -179,6 +179,10 @@ const {
   getNotificationReadIds
 } = await import("../src/ui/notification-read-state.js");
 const {
+  appendNotificationActivity,
+  clearStoredNotificationActivityUndo
+} = await import("../src/ui/notification-activity.js");
+const {
   closeNotificationCenter,
   isNotificationCenterOpen,
   isTypingTarget,
@@ -191,7 +195,8 @@ const {
   showNotificationBanner,
   showUndoBanner,
   syncNotificationToggleState,
-  toggleNotificationCenterSelection
+  toggleNotificationCenterSelection,
+  undoNotificationActivity
 } =
   notifications;
 const { domRefs } = await import("../src/ui/constants.js");
@@ -790,6 +795,31 @@ describe("notifications", () => {
     console.error = originalConsoleError;
   });
 
+  it("renders undo actions for activity rows with rollback handlers", async () => {
+    const content = elements.get("notification-center-content");
+    let undoCalled = 0;
+
+    showUndoBanner("Codex changes applied.", async () => {
+      undoCalled += 1;
+    }, {
+      activityMessage: 'Codex changed: Created task "Restart phone".'
+    });
+
+    openNotificationCenter({ tab: "activities" });
+    assert.strictEqual(
+      findByTestId(content, "notification-center-activity-message-0")[0].textContent,
+      'Codex changed: Created task "Restart phone".'
+    );
+    const undoButtons = findByTestId(content, "notification-center-activity-undo-0");
+    assert.strictEqual(undoButtons.length, 1);
+
+    await undoNotificationActivity(undoButtons[0].dataset.undoActivityId);
+
+    assert.strictEqual(undoCalled, 1);
+    assert.strictEqual(findByTestId(content, "notification-center-activity-undo-0").length, 0);
+    assert.strictEqual(state.notificationUndoHandler, null);
+  });
+
   it("renders active banner entries and handles invalid activity timestamps", () => {
     const content = elements.get("notification-center-content");
 
@@ -1306,6 +1336,30 @@ describe("notifications", () => {
       findByTestId(activity, "notification-center-activity-meta-0")[0].textContent,
       "Just now"
     );
+
+    const undoActivity = buildNotificationCenterActivityItem({
+      createdAt: "bad",
+      undoHandler: () => {}
+    }, 0, () => "");
+    const undoButton = findByTestId(undoActivity, "notification-center-activity-undo-0")[0];
+    assert.strictEqual(undoButton.textContent, "Undo");
+    assert.strictEqual(undoButton.dataset.undoActivityId, "");
+  });
+
+  it("handles activity helper fallback branches", () => {
+    assert.strictEqual(appendNotificationActivity("   "), "");
+
+    state.notificationActivityItems = [];
+    const id = appendNotificationActivity("Saved", "notification");
+    assert.ok(id);
+    assert.strictEqual(appendNotificationActivity("Saved", "notification"), id);
+
+    state.notificationActivityItems = [{ message: "Saved", kind: "notification" }];
+    assert.strictEqual(appendNotificationActivity("Saved", "notification"), "");
+    assert.strictEqual(clearStoredNotificationActivityUndo(""), false);
+
+    state.notificationActivityItems = null;
+    assert.strictEqual(clearStoredNotificationActivityUndo("missing"), false);
   });
 
   it("supports notification center fallback DOM helpers", () => {

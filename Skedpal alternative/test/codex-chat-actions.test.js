@@ -158,6 +158,7 @@ describe("codex chat actions", () => {
 
   it("handles empty and plural Codex undo payloads", async () => {
     const {
+      formatCodexActivityMessage,
       formatCodexUndoSummary,
       showCodexChatUndoBanner,
       undoCodexChatActions
@@ -178,6 +179,14 @@ describe("codex chat actions", () => {
     );
     assert.strictEqual(showCodexChatUndoBanner({}), false);
     assert.strictEqual(formatCodexUndoSummary({}), "");
+    assert.strictEqual(formatCodexActivityMessage(), "Codex changes applied.");
+    assert.strictEqual(
+      formatCodexActivityMessage([
+        'Created task "Restart phone".',
+        'Updated subsection "Maintenance"'
+      ]),
+      'Codex changed: Created task "Restart phone". Updated subsection "Maintenance".'
+    );
 
     const restored = [];
     state.tasksCache = null;

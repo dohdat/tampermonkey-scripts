@@ -10,6 +10,7 @@ import { playTaskCompletionSound } from "../task-completion-sound.js";
 import { persistGoogleCalendarTaskCompletionSettings } from "../google-calendar-task-completion-settings.js";
 import { loadTasks, openRepeatCompleteModal } from "./tasks-actions.js";
 import { getSelectedRootTaskIds, getSelectedTaskCards } from "./task-selection-utils.js";
+import { buildTaskCompletionListActivityMessage } from "./task-completion-activity.js";
 
 function cloneTask(task) {
   return JSON.parse(JSON.stringify(task));
@@ -67,6 +68,12 @@ export function buildSelectedTaskCompletionPlan(taskIds = [], tasks = [], option
 
 function buildCompletionHeadline(plan) {
   return formatTaskCountLabel(plan.eligibleRootIds.length, "completed");
+}
+
+function buildCompletionActivityMessage(plan) {
+  const byId = new Map((plan.snapshots || []).map((task) => [task.id, task]));
+  const rootTasks = plan.eligibleRootIds.map((taskId) => byId.get(taskId)).filter(Boolean);
+  return buildTaskCompletionListActivityMessage(rootTasks, "Completed");
 }
 
 function buildRepeatSkipMessage(plan) {
@@ -127,6 +134,8 @@ async function applySelectedTaskCompletion(plan, options = {}) {
     await Promise.all(plan.snapshots.map((task) => persistTask(task)));
     await persistCalendarTaskCompletionSettings(plan.snapshots);
     await reloadTasks();
+  }, {
+    activityMessage: buildCompletionActivityMessage(plan)
   });
 
   const repeatMessage = buildRepeatSkipMessage(plan);

@@ -11,7 +11,12 @@ import {
   renderCodexChatAttachmentPreviews
 } from "./codex-chat-attachments.js";
 import { buildCodexChatInitialSearchContext, resolveCodexChatSearchResponse } from "./codex-chat-search.js";
-import { formatCodexUndoSummary, showCodexChatUndoBanner, undoCodexChatActions } from "./codex-chat-undo.js";
+import {
+  clearCodexUndoActivity,
+  formatCodexUndoSummary,
+  showCodexChatUndoBanner,
+  undoCodexChatActions
+} from "./codex-chat-undo.js";
 import { requestCodexCliCancel, requestCodexCliChat, requestCodexCliResume, requestCodexCliWarm } from "./codex-cli-client.js";
 import { isCodexActionFirstPrompt } from "./codex-chat-prompt.js";
 import { buildCodexChatWidget } from "./codex-chat-widget.js";
@@ -27,6 +32,7 @@ let chatHistory = [];
 let activeCodexRequestId = "";
 let isSending = false;
 let lastActionUndo = null;
+let lastActionUndoActivityId = "";
 let pendingImageAttachments = [];
 let refs = null;
 
@@ -311,6 +317,8 @@ async function undoLastCodexChanges(options = {}) {
   }
   const summary = await undoCodexChatActions(lastActionUndo, buildActionOptions(options));
   lastActionUndo = null;
+  clearCodexUndoActivity(lastActionUndoActivityId);
+  lastActionUndoActivityId = "";
   const summaryText = formatCodexUndoSummary(summary);
   return summaryText ? `Undone last Codex changes.\n\n${summaryText}` : "Undone last Codex changes.";
 }
@@ -358,7 +366,18 @@ export async function requestCodexChatReply(prompt, options = {}) {
   const responseText = await resolveCodexChatSearchResponse(response.text || "", request, actionOptions, (nextRequest) => sendCodexRequest(nextRequest, { onClientRequestId: options.onClientRequestId, onDelta: options.onDelta }));
   const parsed = parseCodexChatActions(responseText);
   const actionSummary = await applyCodexChatActions(parsed.actions, actionOptions);
-  if (actionSummary.undo) { lastActionUndo = actionSummary.undo; showCodexChatUndoBanner(actionSummary.undo, { ...actionOptions, onUndo: () => { lastActionUndo = null; } }); }
+  if (actionSummary.undo) {
+    lastActionUndo = actionSummary.undo;
+    const activityId = showCodexChatUndoBanner(actionSummary.undo, {
+      ...actionOptions,
+      applied: actionSummary.applied,
+      onUndo: () => {
+        lastActionUndo = null;
+        lastActionUndoActivityId = "";
+      }
+    });
+    lastActionUndoActivityId = typeof activityId === "string" ? activityId : "";
+  }
   const summaryText = formatCodexActionSummary(actionSummary);
   return formatCodexReply(parsed.reply, summaryText);
 }
@@ -531,6 +550,7 @@ export function initCodexChatbot() {
       refs = null;
       activeCodexRequestId = "";
       isSending = false;
+      lastActionUndoActivityId = "";
       pendingImageAttachments = [];
     }
   };

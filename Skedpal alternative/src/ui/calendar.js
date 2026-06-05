@@ -56,6 +56,7 @@ import { handleHolidayToggleClick } from "./calendar-holidays.js";
 import { buildCalendarFrameDataSignature, buildCalendarRenderSignature, renderCalendarFrame } from "./calendar-frame.js";
 import { playTaskCompletionSound } from "./task-completion-sound.js";
 import { triggerCalendarCompletionFeedback, waitForTaskCompletionFeedback } from "./tasks/task-completion-feedback.js";
+import { buildTaskCompletionActivityMessage } from "./tasks/task-completion-activity.js";
 import {
   cleanupCalendarScrollPerformanceHandlers, ensureCalendarScrollPerformanceHandlers
 } from "./calendar-scroll-performance.js";
@@ -164,6 +165,8 @@ export async function completeScheduledTask(eventMeta, options = {}) {
     await saveTasks(snapshots);
     await persistGoogleCalendarTaskCompletionSettings(snapshots);
     emitTasksUpdated();
+  }, {
+    activityMessage: buildTaskCompletionActivityMessage(task, "Completed")
   });
 }
 

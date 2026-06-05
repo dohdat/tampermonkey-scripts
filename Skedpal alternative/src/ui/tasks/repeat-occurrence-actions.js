@@ -13,6 +13,7 @@ import {
 } from "./repeat-complete-history.js";
 import { playTaskCompletionSound } from "../task-completion-sound.js";
 import { getLocalDateKey } from "../utils.js";
+import { buildRepeatCompletionActivityMessage } from "./task-completion-activity.js";
 
 let repeatOccurrenceRescheduleTimer = null;
 
@@ -185,6 +186,8 @@ export async function handleRepeatOccurrenceCompleteAction({
   showUndoBanner(formatCompletionCountLabel(1, "added"), async () => {
     await saveTask(previous);
     await loadTasks();
+  }, {
+    activityMessage: buildRepeatCompletionActivityMessage(task, "Added")
   });
 }
 
@@ -215,6 +218,8 @@ export async function handleRepeatOccurrenceRemoveAction({
   showUndoBanner(formatCompletionCountLabel(1, "removed"), async () => {
     await saveTask(previous);
     await loadTasks();
+  }, {
+    activityMessage: buildRepeatCompletionActivityMessage(task, "Removed")
   });
 }
 
@@ -248,5 +253,7 @@ export async function handleRepeatOccurrenceMoveAction({
   showUndoBanner(formatCompletionCountLabel(1, "updated"), async () => {
     await saveTask(previous);
     await loadTasks();
+  }, {
+    activityMessage: buildRepeatCompletionActivityMessage(task, "Updated")
   });
 }

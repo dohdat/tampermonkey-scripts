@@ -1,5 +1,6 @@
 import { deleteTask, saveSettings, saveTask } from "../data/db.js";
-import { showUndoBanner } from "./notifications.js";
+import { THREE } from "./constants.js";
+import { clearNotificationActivityUndo, showUndoBanner } from "./notifications.js";
 import { state } from "./state/page-state.js";
 
 function normalizeUndoPayload(undo = {}) {
@@ -78,14 +79,38 @@ export async function undoCodexChatActions(undo = {}, options = {}) {
   return { undone, skipped: [] };
 }
 
+function ensureSentence(value) {
+  const text = String(value || "").trim();
+  if (!text) {return "";}
+  return /[.!?]$/.test(text) ? text : `${text}.`;
+}
+
+export function formatCodexActivityMessage(applied = []) {
+  const changes = (Array.isArray(applied) ? applied : [])
+    .map(ensureSentence)
+    .filter(Boolean);
+  if (!changes.length) {return "Codex changes applied.";}
+  const visible = changes.slice(0, THREE);
+  const remaining = changes.length - visible.length;
+  const suffix = remaining > 0 ? ` + ${remaining} more.` : "";
+  return `Codex changed: ${visible.join(" ")}${suffix}`;
+}
+
+export function clearCodexUndoActivity(activityId) {
+  return clearNotificationActivityUndo(activityId);
+}
+
 export function showCodexChatUndoBanner(undo = {}, options = {}) {
   const payload = normalizeUndoPayload(undo);
   if (!hasUndoChanges(payload)) {return false;}
-  showUndoBanner("Codex changes applied.", async () => {
+  const activityMessage = options.activityMessage || formatCodexActivityMessage(options.applied);
+  return showUndoBanner("Codex changes applied.", async () => {
     const summary = await undoCodexChatActions(payload, options);
     options.onUndo?.(summary);
-  }, options);
-  return true;
+  }, {
+    ...options,
+    activityMessage
+  }) || true;
 }
 
 export function formatCodexUndoSummary(summary = {}) {

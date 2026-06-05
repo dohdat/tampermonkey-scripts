@@ -71,6 +71,7 @@ describe("task complete selected", () => {
     let soundCalls = 0;
     let loadCalls = 0;
     let notificationMessage = "";
+    let activityMessage = "";
 
     const result = await completeSelectedTasks({
       tasks,
@@ -85,8 +86,9 @@ describe("task complete selected", () => {
       playTaskCompletionSound: () => {
         soundCalls += 1;
       },
-      showUndoBanner: (message, undo) => {
+      showUndoBanner: (message, undo, options = {}) => {
         notificationMessage = message;
+        activityMessage = options.activityMessage;
         undoHandler = undo;
       },
       showNotificationBanner: () => {},
@@ -99,6 +101,7 @@ describe("task complete selected", () => {
     assert.strictEqual(soundCalls, 1);
     assert.strictEqual(loadCalls, 1);
     assert.strictEqual(notificationMessage, "1 task completed");
+    assert.strictEqual(activityMessage, 'Completed "Alpha".');
 
     await undoHandler();
 
@@ -113,6 +116,7 @@ describe("task complete selected", () => {
       { id: "task-b", title: "B", completed: false, scheduleStatus: "scheduled" }
     ];
     let bannerMessage = "";
+    let activityMessage = "";
 
     await completeSelectedTasks({
       tasks,
@@ -120,14 +124,16 @@ describe("task complete selected", () => {
       saveTask: async () => {},
       loadTasks: async () => {},
       playTaskCompletionSound: () => {},
-      showUndoBanner: (message) => {
+      showUndoBanner: (message, _undo, options = {}) => {
         bannerMessage = message;
+        activityMessage = options.activityMessage;
       },
       showNotificationBanner: () => {},
       persistGoogleCalendarTaskCompletionSettings: async () => {}
     });
 
     assert.strictEqual(bannerMessage, "2 tasks completed");
+    assert.strictEqual(activityMessage, 'Completed 2 tasks: "A", "B".');
   });
 
   it("can complete tasks without an injected notification handler", async () => {

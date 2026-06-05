@@ -360,6 +360,37 @@ describe("notification center listeners", () => {
     );
   });
 
+  it("runs activity undo actions from the notification center", async () => {
+    let prevented = false;
+    let undoCalled = 0;
+    state.notificationCenterOpen = true;
+    state.notificationActivityItems = [{
+      id: "activity-undo-1",
+      kind: "undo",
+      message: "Codex changed: Created task.",
+      createdAt: new Date().toISOString(),
+      undoHandler: async () => {
+        undoCalled += 1;
+      }
+    }];
+    const undoButton = new FakeElement("button");
+    undoButton.dataset.undoActivityId = "activity-undo-1";
+    undoButton.setAttribute("data-undo-activity-id", "activity-undo-1");
+
+    await handleNotificationCenterClick({
+      preventDefault: () => {
+        prevented = true;
+      },
+      target: buildClosestTarget({
+        "[data-undo-activity-id]": undoButton
+      })
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(undoCalled, 1);
+    assert.strictEqual(state.notificationActivityItems[0].undoHandler, null);
+  });
+
   it("opens the report delay picker from notification task rows", () => {
     const delayButton = new FakeElement("button");
     delayButton.dataset.reportDelay = "task-1";

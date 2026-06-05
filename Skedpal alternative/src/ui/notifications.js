@@ -6,6 +6,10 @@ import {
 } from "./constants.js";
 import { buildRescheduleFallbackNotificationItem } from "./reschedule-fallback-notification.js";
 import { persistSelectedStaleOneOffSnoozes } from "./notification-stale-snooze.js";
+import {
+  appendNotificationActivity,
+  clearStoredNotificationActivityUndo
+} from "./notification-activity.js";
 import { state } from "./state/page-state.js";
 import {
   buildNotificationCenterTaskRow,
@@ -43,7 +47,6 @@ import {
 
 const NOTIFICATION_CENTER_TAB_NOTIFICATIONS = "notifications";
 const NOTIFICATION_CENTER_TAB_ACTIVITIES = "activities";
-const NOTIFICATION_ACTIVITY_LIMIT = 12;
 const NOTIFICATION_BADGE_CAP = 99;
 
 function setNotificationBannerPosition(banner, position = "bottom") {
@@ -88,23 +91,6 @@ function syncNotificationCenterReadControls() {
     markReadButton,
     activitiesActive || selectedIds.size === 0
   );
-}
-
-function appendActivity(message, kind = "info") {
-  const text = String(message || "").trim();
-  if (!text) {return;}
-  const latest = state.notificationActivityItems?.[0];
-  if (latest?.message === text && latest?.kind === kind) {return;}
-  const nextItems = [
-    {
-      id: `activity-${Date.now()}-${kind}`,
-      kind,
-      message: text,
-      createdAt: new Date().toISOString()
-    },
-    ...(state.notificationActivityItems || [])
-  ];
-  state.notificationActivityItems = nextItems.slice(0, NOTIFICATION_ACTIVITY_LIMIT);
 }
 
 function getOverdueReminderEntries(tasks = state.tasksCache) {
@@ -526,16 +512,47 @@ export function hideNotificationBanner() {
   syncNotificationToggleState();
 }
 
+export function clearNotificationActivityUndo(activityId) {
+  const changed = clearStoredNotificationActivityUndo(activityId);
+  if (changed && state.notificationCenterOpen) {
+    renderNotificationCenterContent();
+  }
+  return changed;
+}
+
+export async function undoNotificationActivity(activityId) {
+  const item = (state.notificationActivityItems || []).find((entry) => entry?.id === activityId);
+  if (typeof item?.undoHandler !== "function") {return false;}
+  try {
+    await item.undoHandler();
+    clearNotificationActivityUndo(activityId);
+  } catch (error) {
+    console.error("Undo failed", error);
+  }
+  hideNotificationBanner();
+  return true;
+}
+
 export function showUndoBanner(message, undoHandler, options = {}) {
   const { banner, message: messageNode, undoButton, closeButton } = getNotificationNodes();
-  if (!banner || !messageNode || !undoButton) {return;}
+  if (!banner || !messageNode || !undoButton) {return "";}
   hideNotificationBanner();
   setNotificationBannerPosition(banner, options.position);
   messageNode.textContent = String(message || "");
-  if (options.trackActivity !== false) {
-    appendActivity(message, "undo");
+  let activityId = "";
+  async function handleUndo() {
+    await undoHandler?.();
+    if (activityId) {
+      clearNotificationActivityUndo(activityId);
+    }
   }
-  state.notificationUndoHandler = undoHandler;
+  if (options.trackActivity !== false) {
+    activityId = appendNotificationActivity(options.activityMessage || message, "undo", {
+      undoHandler: handleUndo,
+      undoLabel: options.activityUndoLabel || "Undo"
+    });
+  }
+  state.notificationUndoHandler = handleUndo;
   state.notificationRestoreHandler = () => showUndoBanner(message, undoHandler, options);
   banner.classList?.remove("hidden");
   undoButton.classList?.remove("hidden");
@@ -559,6 +576,7 @@ export function showUndoBanner(message, undoHandler, options = {}) {
     hideNotificationBanner();
   }, SIX_THOUSAND_FIVE_HUNDRED);
   syncNotificationToggleState();
+  return activityId;
 }
 
 export function showNotificationBanner(message, options = {}) {
@@ -568,7 +586,7 @@ export function showNotificationBanner(message, options = {}) {
   hideNotificationBanner();
   setNotificationBannerPosition(banner, options.position);
   messageNode.textContent = String(message || "");
-  appendActivity(message, "notification");
+  appendNotificationActivity(message, "notification");
   state.notificationRestoreHandler = () => showNotificationBanner(message, {
     ...options,
     autoHideMs: 0

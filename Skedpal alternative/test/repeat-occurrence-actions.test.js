@@ -185,6 +185,7 @@ describe("repeat occurrence actions", () => {
     const callOrder = [];
     let undoHandler = null;
     let bannerMessage = "";
+    let activityMessage = "";
     let savedPayload = null;
 
     global.Date = class extends OriginalDate {
@@ -226,15 +227,17 @@ describe("repeat occurrence actions", () => {
         closeRepeatCompleteModal: () => {
           callOrder.push("close");
         },
-        showUndoBanner: (message, handler) => {
+        showUndoBanner: (message, handler, options = {}) => {
           callOrder.push("undo");
           bannerMessage = message;
+          activityMessage = options.activityMessage;
           undoHandler = handler;
         }
       });
 
       assert.deepStrictEqual(callOrder, ["save", "load", "close", "undo"]);
       assert.strictEqual(bannerMessage, "1 completion added");
+      assert.strictEqual(activityMessage, 'Added completion for "Repeat task".');
       assert.deepStrictEqual(savedPayload.completedOccurrences[1], {
         occurrenceDate: "2026-04-10T23:59:59.999Z",
         completedAt: "2026-04-10T19:45:00.000Z"
@@ -355,6 +358,7 @@ describe("repeat occurrence actions", () => {
 
   it("keeps repeat completion banners short", async () => {
     let bannerMessage = "";
+    let activityMessage = "";
 
     await handleRepeatOccurrenceCompleteAction({
       taskId: "task-repeat-disabled",
@@ -373,12 +377,14 @@ describe("repeat occurrence actions", () => {
       requestBackgroundReschedule: async () => {},
       loadTasks: async () => {},
       closeRepeatCompleteModal: () => {},
-      showUndoBanner: (message) => {
+      showUndoBanner: (message, _handler, options = {}) => {
         bannerMessage = message;
+        activityMessage = options.activityMessage;
       }
     });
 
     assert.strictEqual(bannerMessage, "1 completion added");
+    assert.strictEqual(activityMessage, 'Added completion for "Repeat task".');
   });
 
   it("moves a completed occurrence to a selected occurrence and preserves completion time", async () => {
@@ -386,6 +392,7 @@ describe("repeat occurrence actions", () => {
     let savedPayload = null;
     let undoHandler = null;
     let bannerMessage = "";
+    let activityMessage = "";
     const previousTask = {
       id: "task-repeat-move",
       title: "Repeat task",
@@ -414,15 +421,17 @@ describe("repeat occurrence actions", () => {
       closeRepeatCompleteModal: () => {
         callOrder.push("close");
       },
-      showUndoBanner: (message, handler) => {
+      showUndoBanner: (message, handler, options = {}) => {
         callOrder.push("undo");
         bannerMessage = message;
+        activityMessage = options.activityMessage;
         undoHandler = handler;
       }
     });
 
     assert.deepStrictEqual(callOrder, ["save", "load", "undo"]);
     assert.strictEqual(bannerMessage, "1 completion updated");
+    assert.strictEqual(activityMessage, 'Updated completion for "Repeat task".');
     assert.deepStrictEqual(savedPayload.completedOccurrences, [
       "2026-04-09",
       {

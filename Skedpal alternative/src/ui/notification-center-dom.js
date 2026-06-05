@@ -175,5 +175,19 @@ export function buildNotificationCenterActivityItem(item, index, formatTime) {
   message.setAttribute("data-test-skedpal", `notification-center-activity-message-${index}`);
   wrap.appendChild(meta);
   wrap.appendChild(message);
+  if (typeof item.undoHandler === "function") {
+    const actions = document.createElement("div");
+    actions.className = "notification-center__activity-actions";
+    actions.setAttribute("data-test-skedpal", `notification-center-activity-actions-${index}`);
+    const undo = document.createElement("button");
+    undo.type = "button";
+    undo.className = "notification-center__activity-undo";
+    undo.textContent = item.undoLabel || "Undo";
+    undo.dataset.undoActivityId = item.id || "";
+    undo.setAttribute("data-undo-activity-id", item.id || "");
+    undo.setAttribute("data-test-skedpal", `notification-center-activity-undo-${index}`);
+    actions.appendChild(undo);
+    wrap.appendChild(actions);
+  }
   return wrap;
 }

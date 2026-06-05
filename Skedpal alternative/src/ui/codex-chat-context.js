@@ -4,6 +4,8 @@ import {
   CODEX_CHATBOT_CONTEXT_MATCH_MIN_LENGTH,
   CODEX_CHATBOT_CONTEXT_TASK_LIMIT,
   CODEX_CHATBOT_HISTORY_MAX_MESSAGES,
+  CODEX_CHATBOT_QUERY_CLOSE_TAG,
+  CODEX_CHATBOT_QUERY_OPEN_TAG,
   FIVE,
   SIX
 } from "./constants.js";
@@ -161,6 +163,8 @@ export function buildCodexChatMessages({
         "Supported action types are create_task, update_task, delete_task, create_section, update_section, delete_section, create_subsection, update_subsection, and delete_subsection. " +
         "Task actions support title, sectionId/sectionName, subsectionId/subsectionName, durationMin, minBlockMin, priority, deadline, startFrom, notes, timeMapId/timeMapIds, repeatText, repeat, and streakEnabled. " +
         "If you need exact task, section, or subsection matches before answering, request an in-app search with <skedpal-searches>[{\"query\":\"text\"}]</skedpal-searches>; the app will send search results back before the final answer. " +
+        `If you need read-only task database details such as completedAt, completedOccurrences, section filtering, or completion windows, request task queries with ${CODEX_CHATBOT_QUERY_OPEN_TAG}[{"status":"completed","section":"Work","completedFrom":"2026-06-04","completedTo":"2026-06-04"}]${CODEX_CHATBOT_QUERY_CLOSE_TAG}. ` +
+        "Task query filters support text, status, section, subsection, completedFrom, completedTo, date, and limit. " +
         `${PRIORITY_CONTEXT_SCALE} Set action priority with the internal number, not the P label. ` +
         "Delete actions must use ids from context when available; prefer delete_subsection when cleaning up extra subsections. " +
         "For repeating tasks, always set repeatText such as daily, weekly, every weekday, every 2 weeks on Mon Wed, monthly, or yearly; or set repeat as {type:'custom',unit:'day|week|month|year',interval:1}. " +

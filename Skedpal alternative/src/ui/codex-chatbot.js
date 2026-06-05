@@ -26,6 +26,7 @@ import {
 import { requestCodexCliCancel, requestCodexCliChat, requestCodexCliResume, requestCodexCliWarm } from "./codex-cli-client.js";
 import { buildCodexChatWidget } from "./codex-chat-widget.js";
 import { state } from "./state/page-state.js";
+import { resolveCodexChatQueryResponse } from "./codex-chat-query.js";
 
 const CHATBOT_ATTACHMENT_REMOVE_SELECTOR = "[data-test-skedpal='codex-chatbot-attachment-remove']";
 const CHATBOT_CLOSE_SELECTOR = "[data-test-skedpal='codex-chatbot-close']";
@@ -228,7 +229,8 @@ export async function requestCodexChatReply(prompt, options = {}) {
     throw new Error(response?.error || "Codex chat failed.");
   }
   const actionOptions = buildActionOptions(options);
-  const responseText = await resolveCodexChatSearchResponse(response.text || "", request, actionOptions, (nextRequest) => sendCodexRequest(nextRequest, { onClientRequestId: options.onClientRequestId, onDelta: options.onDelta }));
+  const searchResolvedText = await resolveCodexChatSearchResponse(response.text || "", request, actionOptions, (nextRequest) => sendCodexRequest(nextRequest, { onClientRequestId: options.onClientRequestId, onDelta: options.onDelta }));
+  const responseText = await resolveCodexChatQueryResponse(searchResolvedText, request, actionOptions, (nextRequest) => sendCodexRequest(nextRequest, { onClientRequestId: options.onClientRequestId, onDelta: options.onDelta }));
   const parsed = parseCodexChatActions(responseText);
   if (parsed.actions.length) {
     pendingActionConfirmation = {

@@ -319,6 +319,8 @@ describe("codex chatbot", () => {
     assert.strictEqual(messages[0].role, "system");
     assert.ok(messages[0].content.includes("<skedpal-actions>"));
     assert.ok(messages[0].content.includes("<skedpal-searches>"));
+    assert.ok(messages[0].content.includes("<skedpal-queries>"));
+    assert.ok(messages[0].content.includes("completedAt"));
     assert.ok(messages[0].content.includes("internal 5=P1 highest"));
     assert.ok(messages[0].content.includes("Set action priority with the internal number"));
     assert.ok(messages[1].content.includes("Priority scale: internal 5=P1 highest"));
@@ -639,6 +641,161 @@ describe("codex chatbot", () => {
     const confirmReply = await confirmPendingCodexChatActions();
     assert.strictEqual(savedTasks[0].priority, 2);
     assert.ok(confirmReply.includes("Applied: Updated task"));
+  });
+
+  it("lets Codex request read-only task queries with completion timestamps", async () => {
+    const sentMessages = [];
+    global.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          sentMessages.push(message);
+          callback(sentMessages.length === 1
+            ? {
+              ok: true,
+              text: '<skedpal-queries>[{"status":"completed","section":"Work","completedFrom":"2026-06-04","completedTo":"2026-06-04"}]</skedpal-queries>'
+            }
+            : { ok: true, text: "You completed the battery keypad task." });
+        }
+      }
+    };
+    const { requestCodexChatReply } = await import("../src/ui/codex-chatbot.js?queryflow=1");
+    const reply = await requestCodexChatReply("what did I do yesterday in Work?", {
+      history: [],
+      tasks: [
+        {
+          id: "task-keypad",
+          title: "Change battery for keypad",
+          section: "section-work",
+          completed: true,
+          completedAt: "2026-06-04T18:30:00.000Z",
+          scheduleStatus: "completed"
+        },
+        {
+          id: "task-repeat",
+          title: "Review incidents",
+          section: "section-work",
+          completed: false,
+          completedOccurrences: [{
+            occurrenceDate: "2026-06-04T16:00:00.000Z",
+            completedAt: "2026-06-04T17:00:00.000Z"
+          }]
+        },
+        {
+          id: "task-home",
+          title: "Water plants",
+          section: "section-home",
+          completed: true,
+          completedAt: "2026-06-04T18:30:00.000Z"
+        }
+      ],
+      settings: {
+        sections: [
+          { id: "section-work", name: "Work" },
+          { id: "section-home", name: "Home" }
+        ],
+        subsections: {}
+      }
+    });
+
+    assert.strictEqual(sentMessages.length, 2);
+    assert.ok(sentMessages[1].prompt.includes("Read-only task query results"));
+    assert.ok(sentMessages[1].prompt.includes("title=Change battery for keypad"));
+    assert.ok(sentMessages[1].prompt.includes("completedAt=2026-06-04T18:30:00.000Z"));
+    assert.ok(sentMessages[1].prompt.includes("title=Review incidents"));
+    assert.ok(sentMessages[1].prompt.includes("matchingCompletedOccurrences=occurrence=2026-06-04T16:00:00.000Z; completedAt=2026-06-04T17:00:00.000Z"));
+    assert.strictEqual(sentMessages[1].prompt.includes("Water plants"), false);
+    assert.strictEqual(reply, "You completed the battery keypad task.");
+  });
+
+  it("parses and runs read-only Codex task query requests", async () => {
+    const {
+      formatCodexChatQueryResults,
+      parseCodexChatQueryRequests,
+      resolveCodexChatQueryResponse,
+      runCodexChatQueries,
+      stripCodexChatQueryRequests
+    } = await import("../src/ui/codex-chat-query.js?query=1");
+    const parsed = parseCodexChatQueryRequests(
+      'Need data<skedpal-queries>{"queries":[{"q":"review","status":"done","sectionName":"Work","subsectionName":"Ops","date":"2026-06-04","limit":5}]}</skedpal-queries>'
+    );
+    const tasks = [
+      {
+        id: "task-review",
+        title: "Review incidents",
+        section: "section-work",
+        subsection: "sub-ops",
+        completed: false,
+        completedOccurrences: [
+          "2026-06-04",
+          { occurrenceDate: "2026-06-05T16:00:00.000Z", completedAt: "bad-value" }
+        ],
+        scheduleStatus: "scheduled"
+      },
+      {
+        id: "task-report",
+        title: "Report status",
+        section: "section-work",
+        subsection: "sub-ops",
+        completed: true,
+        completedAt: "2026-06-03T18:30:00.000Z",
+        scheduleStatus: "completed"
+      },
+      {
+        id: "task-active",
+        title: "Active ops review",
+        section: "section-work",
+        subsection: "sub-ops",
+        completed: false,
+        scheduleStatus: "scheduled"
+      },
+      {
+        id: "task-deleted",
+        title: "Deleted review",
+        section: "section-work",
+        completed: true,
+        completedAt: "2026-06-04T18:30:00.000Z",
+        deleted: true
+      }
+    ];
+    const settings = {
+      sections: [{ id: "section-work", name: "Work" }],
+      subsections: { "section-work": [{ id: "sub-ops", name: "Ops" }] }
+    };
+    const results = runCodexChatQueries(parsed.queries, { tasks, settings });
+    const activeResults = runCodexChatQueries([{ status: "active", section: "Work", subsection: "Ops" }], { tasks, settings });
+    const scheduledResults = runCodexChatQueries([{ status: "scheduled", text: "active review" }], { tasks, settings });
+    const invalidResults = runCodexChatQueries([{ status: "done", completedFrom: "bad-date", completedTo: "bad-date" }], { tasks, settings });
+    const formatted = formatCodexChatQueryResults(results);
+
+    assert.strictEqual(parsed.reply, "Need data");
+    assert.strictEqual(results[0].tasks.length, 1);
+    assert.strictEqual(results[0].tasks[0].id, "task-review");
+    assert.ok(formatted.includes("completedOccurrences=2026-06-04"));
+    assert.strictEqual(activeResults[0].tasks.length, 2);
+    assert.ok(activeResults[0].tasks.some((task) => task.id === "task-active"));
+    assert.strictEqual(scheduledResults[0].tasks[0].id, "task-active");
+    assert.ok(invalidResults[0].tasks.some((task) => task.id === "task-review"));
+    assert.deepStrictEqual(parseCodexChatQueryRequests("plain reply"), {
+      reply: "plain reply",
+      queries: []
+    });
+    assert.deepStrictEqual(parseCodexChatQueryRequests("<skedpal-queries>bad</skedpal-queries>").queries, []);
+    assert.deepStrictEqual(runCodexChatQueries("bad", { tasks, settings }), []);
+    assert.strictEqual(formatCodexChatQueryResults("bad"), "");
+    assert.strictEqual(stripCodexChatQueryRequests("Keep<skedpal-queries>[]</skedpal-queries> this"), "Keep this");
+    assert.strictEqual(
+      await resolveCodexChatQueryResponse("No query.", { prompt: "Original" }, {}, async () => {}),
+      "No query."
+    );
+    await assert.rejects(
+      () => resolveCodexChatQueryResponse(
+        '<skedpal-queries>[{"status":"done"}]</skedpal-queries>',
+        { prompt: "Original" },
+        { tasks, settings },
+        async () => ({ ok: false, error: "Query follow-up failed" })
+      ),
+      /Query follow-up failed/
+    );
   });
 
   it("parses and runs Codex chat search requests", async () => {

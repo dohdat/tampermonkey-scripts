@@ -103,6 +103,33 @@ describe("codex chat background", () => {
     assert.deepStrictEqual(runtimeMessages, [{ type: "codex-chat-delta", clientRequestId: "client-1", delta: "partial" }]);
   });
 
+  it("cancels pending Codex chat requests by client request id", async () => {
+    const port = createFakePort();
+    global.chrome = {
+      runtime: {
+        connectNative() {
+          return port;
+        }
+      }
+    };
+    const { handleCodexChatMessage } = await import("../src/background/codex-chat.js?cancel");
+    let chatResponse = null;
+    let cancelResponse = null;
+    handleCodexChatMessage({ clientRequestId: "client-stop", type: "codex-chat", prompt: "hello" }, (nextResponse) => {
+      chatResponse = nextResponse;
+    });
+    const keepAlive = handleCodexChatMessage({ cancel: true, clientRequestId: "client-stop", type: "codex-chat" }, (nextResponse) => {
+      cancelResponse = nextResponse;
+    });
+
+    assert.strictEqual(keepAlive, false);
+    assert.deepStrictEqual(cancelResponse, { ok: true });
+    assert.deepStrictEqual(chatResponse, { ok: false, error: "Codex chat stopped." });
+
+    port.emitMessage({ type: "codex-chat-done", requestId: 1, text: "late" });
+    assert.deepStrictEqual(chatResponse, { ok: false, error: "Codex chat stopped." });
+  });
+
   it("passes image attachments to the native Codex host", async () => {
     const port = createFakePort();
     global.chrome = {

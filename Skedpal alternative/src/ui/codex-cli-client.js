@@ -21,7 +21,8 @@ export function requestCodexCliChat(prompt, options = {}) {
     return Promise.resolve({ ok: false, error: "Chrome runtime is not available." });
   }
   const attachments = Array.isArray(options.attachments) ? options.attachments : [];
-  const clientRequestId = createClientRequestId();
+  const clientRequestId = options.clientRequestId || createClientRequestId();
+  options.onClientRequestId?.(clientRequestId);
   return new Promise((resolve) => {
     const cleanupDeltaListener = addCodexDeltaListener(runtime, clientRequestId, options.onDelta);
     const message = {
@@ -39,6 +40,18 @@ export function requestCodexCliChat(prompt, options = {}) {
         ok: false,
         error: runtime.lastError?.message || "No response from extension background."
       });
+    });
+  });
+}
+
+export function requestCodexCliCancel(clientRequestId) {
+  const runtime = globalThis.chrome?.runtime;
+  if (!runtime?.sendMessage) {
+    return Promise.resolve({ ok: false, error: "Chrome runtime is not available." });
+  }
+  return new Promise((resolve) => {
+    runtime.sendMessage({ clientRequestId, type: CODEX_CHAT_REQUEST_TYPE, cancel: true }, (response) => {
+      resolve(response || { ok: false, error: runtime.lastError?.message || "No response from extension background." });
     });
   });
 }

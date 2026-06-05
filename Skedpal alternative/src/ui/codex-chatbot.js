@@ -1,4 +1,4 @@
-import { CODEX_CHATBOT_ACTIONS_CLOSE_TAG, CODEX_CHATBOT_ACTIONS_OPEN_TAG, CODEX_CHATBOT_CONTEXT_MATCH_MIN_LENGTH, CODEX_CHATBOT_CONTEXT_TASK_LIMIT, CODEX_CHATBOT_HISTORY_MAX_MESSAGES, FIVE, SIX, chatBubbleIconSvg, closeIconSvg, sendIconSvg } from "./constants.js";
+import { CODEX_CHATBOT_ACTIONS_CLOSE_TAG, CODEX_CHATBOT_ACTIONS_OPEN_TAG, CODEX_CHATBOT_CONTEXT_MATCH_MIN_LENGTH, CODEX_CHATBOT_CONTEXT_TASK_LIMIT, CODEX_CHATBOT_HISTORY_MAX_MESSAGES, CODEX_CHAT_STOPPED_ERROR, FIVE, SIX } from "./constants.js";
 import {
   applyCodexChatActions,
   formatCodexActionSummary,
@@ -12,11 +12,11 @@ import {
 } from "./codex-chat-attachments.js";
 import { buildCodexChatInitialSearchContext, resolveCodexChatSearchResponse } from "./codex-chat-search.js";
 import { formatCodexUndoSummary, showCodexChatUndoBanner, undoCodexChatActions } from "./codex-chat-undo.js";
-import { requestCodexCliChat, requestCodexCliResume, requestCodexCliWarm } from "./codex-cli-client.js";
-import { buildIconButton } from "./icon-button.js";
+import { requestCodexCliCancel, requestCodexCliChat, requestCodexCliResume, requestCodexCliWarm } from "./codex-cli-client.js";
+import { isCodexActionFirstPrompt } from "./codex-chat-prompt.js";
+import { buildCodexChatWidget } from "./codex-chat-widget.js";
 import { state } from "./state/page-state.js";
 
-const CHATBOT_ROOT_ID = "codex-chatbot-root";
 const CHATBOT_ATTACHMENT_REMOVE_SELECTOR = "[data-test-skedpal='codex-chatbot-attachment-remove']";
 const CHATBOT_CLOSE_SELECTOR = "[data-test-skedpal='codex-chatbot-close']";
 const RESUME_COMMAND = "/resume";
@@ -24,6 +24,7 @@ const UNDO_COMMAND = "/undo";
 const PRIORITY_CONTEXT_SCALE = "Priority scale: internal 5=P1 highest, 4=P2 high, 3=P3 medium, 2=P4 low, 1=P5 lowest. Higher internal number means higher priority; lower P label means higher priority.";
 
 let chatHistory = [];
+let activeCodexRequestId = "";
 let isSending = false;
 let lastActionUndo = null;
 let pendingImageAttachments = [];
@@ -154,6 +155,12 @@ function buildTaskContext(tasks = [], settings = {}, timeMaps = [], prompt = "")
   ].filter(Boolean).join("\n");
 }
 
+function getActionFirstInstruction(prompt) {
+  return isCodexActionFirstPrompt(prompt)
+    ? "This looks like an edit request: prefer action markup immediately, use preloaded or searched ids first, and keep the visible reply to one short confirmation. "
+    : "";
+}
+
 export function buildCodexChatMessages({
   prompt,
   history = chatHistory,
@@ -177,6 +184,7 @@ export function buildCodexChatMessages({
         `${PRIORITY_CONTEXT_SCALE} Set action priority with the internal number, not the P label. ` +
         "Delete actions must use ids from context when available; prefer delete_subsection when cleaning up extra subsections. " +
         "For repeating tasks, always set repeatText such as daily, weekly, every weekday, every 2 weeks on Mon Wed, monthly, or yearly; or set repeat as {type:'custom',unit:'day|week|month|year',interval:1}. " +
+        getActionFirstInstruction(prompt) +
         "Use ids from context when available. Keep the user-facing reply concise and do not mention the action markup."
     },
     {
@@ -273,6 +281,11 @@ function setSending(nextSending) {
   if (refs?.input) {
     refs.input.disabled = nextSending;
   }
+  if (refs?.stop) {
+    refs.stop.disabled = !nextSending;
+    refs.stop.hidden = !nextSending;
+    refs.stop.classList.toggle("hidden", !nextSending);
+  }
 }
 
 function trimHistory() {
@@ -325,10 +338,11 @@ function buildCodexRequest(prompt, options = {}) {
 }
 
 async function sendCodexRequest(request, options = {}) {
+  const requestOptions = { attachments: request.attachments, onClientRequestId: options.onClientRequestId, onDelta: options.onDelta };
   if (request.resume) {
-    return await requestCodexCliResume(request.prompt, { attachments: request.attachments, onDelta: options.onDelta });
+    return await requestCodexCliResume(request.prompt, requestOptions);
   }
-  return await requestCodexCliChat(request.prompt, { attachments: request.attachments, onDelta: options.onDelta });
+  return await requestCodexCliChat(request.prompt, requestOptions);
 }
 
 export async function requestCodexChatReply(prompt, options = {}) {
@@ -336,12 +350,12 @@ export async function requestCodexChatReply(prompt, options = {}) {
     return await undoLastCodexChanges(options);
   }
   const request = buildCodexRequest(prompt, options);
-  const response = await sendCodexRequest(request, { onDelta: options.onDelta });
+  const response = await sendCodexRequest(request, { onClientRequestId: options.onClientRequestId, onDelta: options.onDelta });
   if (!response?.ok) {
     throw new Error(response?.error || "Codex chat failed.");
   }
   const actionOptions = buildActionOptions(options);
-  const responseText = await resolveCodexChatSearchResponse(response.text || "", request, actionOptions, (nextRequest) => sendCodexRequest(nextRequest, { onDelta: options.onDelta }));
+  const responseText = await resolveCodexChatSearchResponse(response.text || "", request, actionOptions, (nextRequest) => sendCodexRequest(nextRequest, { onClientRequestId: options.onClientRequestId, onDelta: options.onDelta }));
   const parsed = parseCodexChatActions(responseText);
   const actionSummary = await applyCodexChatActions(parsed.actions, actionOptions);
   if (actionSummary.undo) { lastActionUndo = actionSummary.undo; showCodexChatUndoBanner(actionSummary.undo, { ...actionOptions, onUndo: () => { lastActionUndo = null; } }); }
@@ -351,24 +365,22 @@ export async function requestCodexChatReply(prompt, options = {}) {
 
 async function sendCurrentPrompt() {
   if (isSending || !refs?.input) {return;}
-  const attachments = pendingImageAttachments;
-  const hasAttachments = attachments.length > 0;
-  const prompt = refs.input.value.trim() || (hasAttachments ? "Please review the pasted image." : "");
-  if (!prompt && !hasAttachments) {
+  const submission = getCurrentPromptSubmission();
+  if (!submission) {
     setStatus("Ask a question first.", "error");
     return;
   }
   refs.input.value = "";
   pendingImageAttachments = [];
   renderPendingImageAttachments();
-  setStatus(getPromptStatus(prompt), "loading");
-  const userMessage = [prompt, formatCodexChatAttachmentSummary(attachments)].filter(Boolean).join("\n");
-  renderMessage("user", userMessage);
-  chatHistory.push({ role: "user", content: userMessage });
+  setStatus(getPromptStatus(submission.prompt), "loading");
+  renderMessage("user", submission.userMessage);
+  chatHistory.push({ role: "user", content: submission.userMessage });
   trimHistory();
   setSending(true);
   let assistantMessage = null;
   let streamedReply = "";
+  function handleClientRequestId(clientRequestId) { activeCodexRequestId = clientRequestId; }
   function handleCodexDelta(delta) {
     streamedReply += delta || "";
     if (streamedReply.includes("<skedpal-")) { updateMessageContent(assistantMessage, "Thinking..."); return; }
@@ -376,15 +388,20 @@ async function sendCurrentPrompt() {
     updateMessageContent(assistantMessage, streamedReply);
   }
   try {
-    const reply = await requestCodexChatReply(prompt, { attachments, onDelta: handleCodexDelta });
+    const reply = await requestCodexChatReply(submission.prompt, { attachments: submission.attachments, onClientRequestId: handleClientRequestId, onDelta: handleCodexDelta });
     chatHistory.push({ role: "assistant", content: reply });
     trimHistory();
     if (assistantMessage) { updateMessageContent(assistantMessage, reply); } else { renderMessage("assistant", reply); }
     setStatus("");
   } catch (error) {
+    if (error?.message === CODEX_CHAT_STOPPED_ERROR) {
+      setStatus("Stopped.", "info");
+      return;
+    }
     console.error("Codex chatbot request failed.", error);
     setStatus(error?.message || "Codex chat failed.", "error");
   } finally {
+    activeCodexRequestId = "";
     setSending(false);
   }
 }
@@ -392,6 +409,17 @@ async function sendCurrentPrompt() {
 function getPromptStatus(prompt) {
   if (isUndoCommand(prompt)) {return "Undoing...";}
   return parseResumeCommand(prompt) === null ? "Thinking..." : "Resuming...";
+}
+
+function getCurrentPromptSubmission() {
+  const attachments = pendingImageAttachments;
+  const prompt = refs.input.value.trim() || (attachments.length ? "Please review the pasted image." : "");
+  if (!prompt && !attachments.length) {return null;}
+  return {
+    attachments,
+    prompt,
+    userMessage: [prompt, formatCodexChatAttachmentSummary(attachments)].filter(Boolean).join("\n")
+  };
 }
 
 function handleToggleClick() { const isOpen = Boolean(refs?.panel?.hidden || refs?.panel?.classList?.contains("hidden")); setOpen(isOpen); if (isOpen) { requestCodexCliWarm(); } }
@@ -421,6 +449,18 @@ function handleDocumentKeydown(event) {
 function handleFormSubmit(event) {
   event?.preventDefault?.();
   sendCurrentPrompt();
+}
+
+function handleStopClick(event) {
+  event?.preventDefault?.();
+  if (!activeCodexRequestId) {return;}
+  const requestId = activeCodexRequestId;
+  setStatus("Stopping...", "loading");
+  requestCodexCliCancel(requestId).then((response) => {
+    if (!response?.ok && activeCodexRequestId === requestId) {
+      setStatus(response?.error || "Could not stop Codex chat.", "error");
+    }
+  });
 }
 
 function handleInputKeydown(event) {
@@ -460,107 +500,16 @@ async function handleInputPaste(event) {
   }
 }
 
-function buildHeader() {
-  const header = setTestId(document.createElement("div"), "codex-chatbot-header");
-  header.className = "codex-chatbot__header";
-  const titleWrap = setTestId(document.createElement("div"), "codex-chatbot-title-wrap");
-  titleWrap.className = "codex-chatbot__title-wrap";
-  const title = setTestId(document.createElement("h2"), "codex-chatbot-title");
-  title.className = "codex-chatbot__title";
-  title.textContent = "Codex";
-  const subtitle = setTestId(document.createElement("p"), "codex-chatbot-subtitle");
-  subtitle.className = "codex-chatbot__subtitle";
-  subtitle.textContent = "Ask a quick question";
-  titleWrap.appendChild(title);
-  titleWrap.appendChild(subtitle);
-  const close = buildIconButton({
-    label: "Close Codex chat",
-    iconSvg: closeIconSvg,
-    className: "codex-chatbot__icon-btn",
-    testId: "codex-chatbot-close",
-    iconTestId: "codex-chatbot-close-icon",
-    labelTestId: "codex-chatbot-close-label"
-  });
-  header.appendChild(titleWrap);
-  header.appendChild(close);
-  return { header, close };
-}
-
-function buildForm() {
-  const form = setTestId(document.createElement("form"), "codex-chatbot-form");
-  form.className = "codex-chatbot__form";
-  const attachments = setTestId(document.createElement("div"), "codex-chatbot-attachments");
-  attachments.className = "codex-chatbot__attachments hidden";
-  const input = setTestId(document.createElement("textarea"), "codex-chatbot-input");
-  input.className = "codex-chatbot__input";
-  input.rows = 2;
-  input.placeholder = "Ask Codex...";
-  input.setAttribute("aria-label", "Ask Codex");
-  const send = buildIconButton({
-    label: "Send message",
-    iconSvg: sendIconSvg,
-    className: "codex-chatbot__send",
-    testId: "codex-chatbot-send",
-    iconTestId: "codex-chatbot-send-icon",
-    labelTestId: "codex-chatbot-send-label",
-    type: "submit"
-  });
-  form.appendChild(attachments);
-  form.appendChild(input);
-  form.appendChild(send);
-  return { attachments, form, input, send };
-}
-
-function buildWidget() {
-  document.getElementById(CHATBOT_ROOT_ID)?.remove?.();
-  const root = setTestId(document.createElement("div"), "codex-chatbot-root");
-  root.id = CHATBOT_ROOT_ID;
-  root.className = "codex-chatbot";
-  const toggle = buildIconButton({
-    label: "Open Codex chat",
-    iconSvg: chatBubbleIconSvg,
-    className: "codex-chatbot__toggle",
-    testId: "codex-chatbot-toggle",
-    iconTestId: "codex-chatbot-toggle-icon",
-    labelTestId: "codex-chatbot-toggle-label"
-  });
-  toggle.setAttribute("aria-expanded", "false");
-  toggle.setAttribute("aria-controls", "codex-chatbot-panel");
-
-  const panel = setTestId(document.createElement("section"), "codex-chatbot-panel");
-  panel.id = "codex-chatbot-panel";
-  panel.className = "codex-chatbot__panel hidden";
-  panel.hidden = true;
-  panel.setAttribute("aria-label", "Codex chat");
-  panel.setAttribute("aria-hidden", "true");
-  panel.setAttribute("data-skedpal-tooltip-ignore", "true");
-
-  const { header, close } = buildHeader();
-  const messages = setTestId(document.createElement("div"), "codex-chatbot-messages");
-  messages.className = "codex-chatbot__messages";
-  const status = setTestId(document.createElement("div"), "codex-chatbot-status");
-  status.className = "codex-chatbot__status hidden";
-  status.setAttribute("role", "status");
-  status.setAttribute("aria-live", "polite");
-  const { attachments, form, input, send } = buildForm();
-  panel.appendChild(header);
-  panel.appendChild(messages);
-  panel.appendChild(status);
-  panel.appendChild(form);
-  root.appendChild(panel);
-  root.appendChild(toggle);
-  return { root, toggle, panel, close, messages, status, attachments, form, input, send };
-}
-
 export function initCodexChatbot() {
   if (typeof document === "undefined" || !document.body) {return () => {};}
-  refs = buildWidget();
+  refs = buildCodexChatWidget();
   document.body.appendChild(refs.root);
   refs.root.addEventListener("click", handleRootClick);
   refs.root.addEventListener("pointerdown", handleRootPointerDown);
   refs.toggle.addEventListener("click", handleToggleClick);
   refs.close.addEventListener("click", handleCloseClick);
   refs.form.addEventListener("submit", handleFormSubmit);
+  refs.stop.addEventListener("click", handleStopClick);
   refs.attachments.addEventListener("click", handleAttachmentClick);
   refs.input.addEventListener("keydown", handleInputKeydown);
   refs.input.addEventListener("paste", handleInputPaste);
@@ -572,6 +521,7 @@ export function initCodexChatbot() {
     currentRefs.toggle?.removeEventListener("click", handleToggleClick);
     currentRefs.close?.removeEventListener("click", handleCloseClick);
     currentRefs.form?.removeEventListener("submit", handleFormSubmit);
+    currentRefs.stop?.removeEventListener("click", handleStopClick);
     currentRefs.attachments?.removeEventListener("click", handleAttachmentClick);
     currentRefs.input?.removeEventListener("keydown", handleInputKeydown);
     currentRefs.input?.removeEventListener("paste", handleInputPaste);
@@ -579,6 +529,7 @@ export function initCodexChatbot() {
     currentRefs.root?.remove?.();
     if (refs === currentRefs) {
       refs = null;
+      activeCodexRequestId = "";
       isSending = false;
       pendingImageAttachments = [];
     }

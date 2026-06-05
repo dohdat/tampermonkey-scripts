@@ -1,6 +1,7 @@
 import {
   CODEX_CHAT_HOST_NAME,
   CODEX_CHAT_REQUEST_TYPE,
+  CODEX_CHAT_STOPPED_ERROR,
   CODEX_CHAT_TIMEOUT_MS,
   ONE
 } from "../constants.js";
@@ -107,7 +108,24 @@ export function handleCodexChatMessage(message, sendResponse) {
   if (message?.warm === true) {
     return warmCodexChat(sendResponse);
   }
+  if (message?.cancel === true) {
+    return cancelCodexChatRequest(message, sendResponse);
+  }
   return handleCodexPromptMessage(message, sendResponse);
+}
+
+function cancelCodexChatRequest(message, sendResponse) {
+  const clientRequestId = String(message?.clientRequestId || "");
+  for (const [requestId, request] of pendingCodexChatRequests.entries()) {
+    if (request.clientRequestId !== clientRequestId) {continue;}
+    clearTimeout(request.timeout);
+    pendingCodexChatRequests.delete(requestId);
+    request.sendResponse({ ok: false, error: CODEX_CHAT_STOPPED_ERROR });
+    sendResponse({ ok: true });
+    return false;
+  }
+  sendResponse({ ok: false, error: "No active Codex chat request to stop." });
+  return false;
 }
 
 function isCodexPromptMissing(message, isResume) {

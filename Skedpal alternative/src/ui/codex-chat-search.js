@@ -2,12 +2,22 @@ import {
   CODEX_CHATBOT_SEARCH_CLOSE_TAG,
   CODEX_CHATBOT_SEARCH_OPEN_TAG,
   FIVE,
+  ONE,
+  ONE_HUNDRED,
   SIX,
   THREE,
+  TWENTY,
   TWO
 } from "./constants.js";
 
 const PROMPT_SEARCH_IGNORED_WORDS = new Set(["a", "an", "and", "can", "for", "from", "i", "in", "is", "it", "me", "of", "on", "or", "the", "to", "under", "update", "with"]);
+const SCORE_EXACT_MATCH = ONE_HUNDRED;
+const SCORE_PHRASE_MATCH = TWENTY;
+const SCORE_TITLE_TERM = TWENTY;
+const SCORE_PRIMARY_FIELD_TERM = FIVE;
+const SCORE_SECONDARY_FIELD_TERM = TWO;
+const SCORE_ACTIVE_TASK = TWENTY;
+const SCORE_COMPLETED_TASK = -TWENTY;
 
 function normalizeSearchText(value) {
   return String(value || "").trim().toLowerCase();
@@ -122,16 +132,58 @@ function buildTaskHaystack(task, sectionName, subsectionName) {
   ].filter(Boolean).join(" ");
 }
 
+function getFieldTermScore(value, terms, score) {
+  const normalized = normalizeSearchText(value);
+  return terms.filter((term) => normalized.includes(term)).length * score;
+}
+
+function getPhraseScore(value, queryText) {
+  const normalized = normalizeSearchText(value);
+  if (!queryText || !normalized.includes(queryText)) {return 0;}
+  return normalized === queryText ? SCORE_EXACT_MATCH : SCORE_PHRASE_MATCH;
+}
+
+function compareScoredItems(first, second) {
+  return second.score - first.score || first.label.localeCompare(second.label);
+}
+
+function getTaskSearchScore(task, queryText, terms, sectionName, subsectionName) {
+  const priority = Number(task.priority);
+  return [
+    getPhraseScore(task.title, queryText),
+    getPhraseScore(task.id, queryText),
+    getFieldTermScore(task.title, terms, SCORE_TITLE_TERM),
+    getFieldTermScore(subsectionName, terms, SCORE_PRIMARY_FIELD_TERM),
+    getFieldTermScore(sectionName, terms, SCORE_PRIMARY_FIELD_TERM),
+    getFieldTermScore(task.id, terms, SCORE_SECONDARY_FIELD_TERM),
+    getFieldTermScore(task.notes, terms, ONE),
+    task.completed ? SCORE_COMPLETED_TASK : SCORE_ACTIVE_TASK,
+    Number.isFinite(priority) ? priority : 0
+  ].reduce((total, score) => total + score, 0);
+}
+
+function getNamedItemSearchScore(queryText, terms, ...values) {
+  return values.reduce(
+    (score, value, index) => score + getPhraseScore(value, queryText) + getFieldTermScore(value, terms, index ? SCORE_PRIMARY_FIELD_TERM : SCORE_TITLE_TERM),
+    0
+  );
+}
+
 function searchTasks(query, tasks = [], settings = {}) {
   const terms = getSearchTerms(query);
+  const queryText = normalizeSearchText(query);
   const sectionNames = buildSectionNameMap(settings);
   const subsectionNames = buildSubsectionNameMap(settings);
   return (Array.isArray(tasks) ? tasks : [])
     .filter((task) => task?.id && task?.title && !task.deleted && !task.isDeleted)
-    .filter((task) => includesAllTerms(
-      buildTaskHaystack(task, sectionNames.get(task.section), subsectionNames.get(task.subsection)),
-      terms
-    ))
+    .map((task) => {
+      const sectionName = sectionNames.get(task.section);
+      const subsectionName = subsectionNames.get(task.subsection);
+      return { label: normalizeSearchText(task.title), score: getTaskSearchScore(task, queryText, terms, sectionName, subsectionName), task };
+    })
+    .filter(({ task }) => includesAllTerms(buildTaskHaystack(task, sectionNames.get(task.section), subsectionNames.get(task.subsection)), terms))
+    .sort(compareScoredItems)
+    .map(({ task }) => task)
     .map((task) => ({
       id: task.id,
       title: task.title,
@@ -147,17 +199,28 @@ function searchTasks(query, tasks = [], settings = {}) {
 
 function searchSections(query, settings = {}) {
   const terms = getSearchTerms(query);
+  const queryText = normalizeSearchText(query);
   return (settings.sections || [])
     .filter((section) => section?.id && includesAllTerms(`${section.id} ${section.name || ""}`, terms))
+    .map((section) => ({ label: normalizeSearchText(section.name || section.id), score: getNamedItemSearchScore(queryText, terms, section.name, section.id), section }))
+    .sort(compareScoredItems)
+    .map(({ section }) => section)
     .map((section) => ({ id: section.id, name: section.name || section.id }));
 }
 
 function searchSubsections(query, settings = {}) {
   const terms = getSearchTerms(query);
+  const queryText = normalizeSearchText(query);
   return buildSubsectionEntries(settings)
     .filter(({ subsection, sectionId, sectionName }) =>
       includesAllTerms(`${subsection.id} ${subsection.name || ""} ${sectionId} ${sectionName}`, terms)
     )
+    .map((entry) => ({
+      ...entry,
+      label: normalizeSearchText(entry.subsection.name || entry.subsection.id),
+      score: getNamedItemSearchScore(queryText, terms, entry.subsection.name, entry.subsection.id, entry.sectionName, entry.sectionId)
+    }))
+    .sort(compareScoredItems)
     .map(({ sectionId, sectionName, subsection }) => ({
       id: subsection.id,
       name: subsection.name || subsection.id,

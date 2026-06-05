@@ -416,6 +416,15 @@ describe("codex chatbot", () => {
     assert.deepStrictEqual(messages.at(-1), { role: "user", content: "" });
   });
 
+  it("adds action-first guidance only for obvious edit prompts", async () => {
+    const { buildCodexChatMessages } = await import("../src/ui/codex-chatbot.js?action-first=1");
+    const editMessages = buildCodexChatMessages({ prompt: "Add task to restart phone every 7 days", history: [], tasks: [], settings: {} });
+    const questionMessages = buildCodexChatMessages({ prompt: "What should I do next?", history: [], tasks: [], settings: {} });
+
+    assert.ok(editMessages[0].content.includes("This looks like an edit request"));
+    assert.strictEqual(questionMessages[0].content.includes("This looks like an edit request"), false);
+  });
+
   it("formats unnamed sections and subsections without dropping valid ids", async () => {
     const { buildCodexChatMessages } = await import("../src/ui/codex-chatbot.js?unnamed=1");
     const messages = buildCodexChatMessages({
@@ -680,6 +689,33 @@ describe("codex chatbot", () => {
     assert.strictEqual(formatCodexChatSearchResults("bad"), "");
   });
 
+  it("ranks exact active search matches before weaker or completed matches", async () => {
+    const { runCodexChatSearches } = await import("../src/ui/codex-chat-search.js?rank=1");
+    const results = runCodexChatSearches([{ query: "Restart phone" }], {
+      tasks: [
+        { id: "task-old", title: "Restart phone", completed: true, priority: 5 },
+        { id: "task-active", title: "Restart phone", completed: false, priority: 2 },
+        { id: "task-notes", title: "Phone maintenance", notes: "restart phone", completed: false, priority: 5 }
+      ],
+      settings: {
+        sections: [
+          { id: "section-restart-phone", name: "Restart phone" },
+          { id: "section-phone", name: "Phone chores" }
+        ],
+        subsections: {
+          "section-phone": [
+            { id: "sub-restart-phone", name: "Restart phone" },
+            { id: "sub-phone", name: "Phone tasks" }
+          ]
+        }
+      }
+    });
+
+    assert.deepStrictEqual(results[0].tasks.map((task) => task.id), ["task-active", "task-old", "task-notes"]);
+    assert.strictEqual(results[0].sections[0].id, "section-restart-phone");
+    assert.strictEqual(results[0].subsections[0].id, "sub-restart-phone");
+  });
+
   it("opens, sends a prompt, renders the reply, and cleans up", async () => {
     const fakeDocument = installDom();
     const sentMessages = [];
@@ -918,6 +954,44 @@ describe("codex chatbot", () => {
     cleanup();
   });
 
+  it("stops the active Codex chat request from the widget", async () => {
+    const fakeDocument = installDom();
+    const sentMessages = [];
+    const callbacks = [];
+    global.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          sentMessages.push(message);
+          callbacks.push(callback);
+          if (message.cancel) {
+            callback({ ok: true });
+          }
+        }
+      }
+    };
+    const { initCodexChatbot } = await import("../src/ui/codex-chatbot.js?stop-widget=1");
+    const cleanup = initCodexChatbot();
+    const root = findByTestId(fakeDocument.body, "codex-chatbot-root");
+    const form = findByTestId(root, "codex-chatbot-form");
+    const input = findByTestId(root, "codex-chatbot-input");
+    const stop = findByTestId(root, "codex-chatbot-stop");
+    const status = findByTestId(root, "codex-chatbot-status");
+
+    input.value = "Please think for a while";
+    form.listeners.submit({ preventDefault: () => {} });
+    await waitForCondition(() => sentMessages.length === 1);
+    assert.strictEqual(stop.hidden, false);
+    stop.listeners.click({ preventDefault: () => {} });
+    await waitForCondition(() => sentMessages.length === 2);
+    callbacks[0]({ ok: false, error: "Codex chat stopped." });
+    await waitForCondition(() => status.textContent === "Stopped.");
+
+    assert.strictEqual(sentMessages[1].cancel, true);
+    assert.strictEqual(sentMessages[1].clientRequestId, sentMessages[0].clientRequestId);
+    assert.strictEqual(stop.hidden, true);
+    cleanup();
+  });
+
   it("closes from the header button and sends from Enter without sending on Shift Enter", async () => {
     const fakeDocument = installDom();
     const sentMessages = [];
@@ -1097,6 +1171,22 @@ describe("codex chatbot", () => {
     assert.deepStrictEqual(await requestCodexCliChat("hello", { onDelta: (delta) => deltas.push(delta) }), { ok: true, text: "partial final" });
     assert.deepStrictEqual(deltas, ["partial"]);
     assert.strictEqual(listeners.length, 0);
+  });
+
+  it("sends Codex CLI cancel requests", async () => {
+    const sentMessages = [];
+    global.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          sentMessages.push(message);
+          callback({ ok: true });
+        }
+      }
+    };
+    const { requestCodexCliCancel } = await import("../src/ui/codex-cli-client.js?cancel=1");
+
+    assert.deepStrictEqual(await requestCodexCliCancel("client-1"), { ok: true });
+    assert.deepStrictEqual(sentMessages[0], { clientRequestId: "client-1", type: "codex-chat", cancel: true });
   });
 
   it("updates the assistant message while Codex streams", async () => {

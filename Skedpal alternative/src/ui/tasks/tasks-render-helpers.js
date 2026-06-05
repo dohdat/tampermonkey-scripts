@@ -394,22 +394,6 @@ function buildSubsectionSortButton({ subsectionId, sectionId, themeColors, icons
   return sortSubBtn;
 }
 
-function buildSubsectionReviewButton({ subsectionId, sectionId, themeColors, icons }) {
-  const label = "Review subsection task placement";
-  const reviewSubBtn = document.createElement("button");
-  reviewSubBtn.type = "button";
-  reviewSubBtn.dataset.reviewSubsectionOrganization = subsectionId;
-  reviewSubBtn.dataset.parentSection = sectionId;
-  reviewSubBtn.className = "title-icon-btn";
-  reviewSubBtn.setAttribute("data-skedpal-tooltip", label);
-  reviewSubBtn.setAttribute("aria-label", label);
-  reviewSubBtn.innerHTML = icons.sparklesIconSvg;
-  reviewSubBtn.style.borderColor = themeColors.cyan400;
-  reviewSubBtn.style.color = themeColors.cyan400;
-  reviewSubBtn.setAttribute("data-test-skedpal", "subsection-review-organization-btn");
-  return reviewSubBtn;
-}
-
 export function buildSubsectionActionButtons({
   sub,
   sectionId,
@@ -418,12 +402,6 @@ export function buildSubsectionActionButtons({
   icons
 }) {
   const sortSubBtn = buildSubsectionSortButton({
-    subsectionId: sub.id,
-    sectionId,
-    themeColors,
-    icons
-  });
-  const reviewSubBtn = buildSubsectionReviewButton({
     subsectionId: sub.id,
     sectionId,
     themeColors,
@@ -473,7 +451,6 @@ export function buildSubsectionActionButtons({
 
   return {
     sortSubBtn,
-    reviewSubBtn,
     editSubBtn,
     favoriteSubBtn,
     removeSubBtn,

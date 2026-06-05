@@ -191,7 +191,6 @@ function parseTaskListClick(btn) {
     parentSectionId: btn.dataset.parentSection,
     sortSubsectionPriorityId: btn.dataset.sortSubsectionPriority,
     reviewSectionOrganizationId: btn.dataset.reviewSectionOrganization,
-    reviewSubsectionOrganizationId: btn.dataset.reviewSubsectionOrganization,
     editId: btn.dataset.edit,
     taskMenuPanelToggleId: btn.dataset.taskMenuPanelToggle,
     setTaskPriorityId: btn.dataset.setTaskPriority,
@@ -359,14 +358,6 @@ async function handleTaskOrganizationReviewAction(action, btn) {
   if (action.reviewSectionOrganizationId !== undefined) {
     await reviewTaskOrganizationScope({
       sectionId: action.reviewSectionOrganizationId || "",
-      button: btn
-    });
-    return true;
-  }
-  if (action.reviewSubsectionOrganizationId !== undefined) {
-    await reviewTaskOrganizationScope({
-      sectionId: action.parentSectionId || "",
-      subsectionId: action.reviewSubsectionOrganizationId || "",
       button: btn
     });
     return true;

@@ -22,6 +22,7 @@ const DEFAULT_CODEX_JS_PATH = "C:\\nvm4w\\nodejs\\node_modules\\@openai\\codex\\
 const CLIENT_INFO = { name: "skedpal-scheduler", title: "SkedPal Scheduler", version: "0.1.5" };
 const HOST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.dirname(HOST_DIR);
+const IMAGE_DATA_URL_PATTERN = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i;
 const DEVELOPER_INSTRUCTIONS = [
   "You are embedded in the user's Personal SkedPal Scheduler Chrome extension.",
   "Answer scheduler and productivity questions concisely and practically.",
@@ -87,7 +88,11 @@ function handleNativeMessage(payload) {
     return;
   }
 
-  if (message?.type !== "chat" || typeof message.prompt !== "string") {
+  const isChatRequest = message?.type === "chat" && typeof message.prompt === "string";
+  const isResumeRequest = message?.type === "resume" && (
+    typeof message.prompt === "undefined" || typeof message.prompt === "string"
+  );
+  if (!isChatRequest && !isResumeRequest) {
     sendNativeMessage({
       type: "codex-chat-error",
       requestId: message?.requestId,
@@ -97,7 +102,9 @@ function handleNativeMessage(payload) {
   }
 
   codexQueue = codexQueue.then(() =>
-    runChatRequest(message.requestId, message.prompt)
+    (message.type === "resume"
+      ? runResumeRequest(message.requestId, message.prompt || "", message.attachments)
+      : runChatRequest(message.requestId, message.prompt, message.attachments))
   ).catch((error) => {
     sendNativeMessage({
       type: "codex-chat-error",
@@ -115,10 +122,10 @@ function sendNativeMessage(message) {
   process.stdout.write(Buffer.concat([header, body]));
 }
 
-async function runChatRequest(requestId, prompt) {
+async function runChatRequest(requestId, prompt, attachments = []) {
   const requestTimeout = createTimeout(CHAT_TOTAL_TIMEOUT_MS, "Timed out waiting for Codex chat.");
   try {
-    const text = await Promise.race([runCodexTurn(prompt), requestTimeout.promise]);
+    const text = await Promise.race([runCodexTurn(prompt, attachments), requestTimeout.promise]);
     sendNativeMessage({ type: "codex-chat-done", requestId, text });
   } catch (error) {
     resetCodexConnection();
@@ -128,12 +135,30 @@ async function runChatRequest(requestId, prompt) {
   }
 }
 
-async function runCodexTurn(prompt) {
+async function runResumeRequest(requestId, prompt = "", attachments = []) {
+  const requestTimeout = createTimeout(CHAT_TOTAL_TIMEOUT_MS, "Timed out resuming Codex chat.");
+  try {
+    resetCodexConnection();
+    const session = await resumeLatestCodexSession();
+    codexSessionPromise = Promise.resolve(session);
+    const text = prompt.trim()
+      ? await streamCodexTurn(session, prompt, attachments)
+      : "Resumed previous Codex chat.";
+    sendNativeMessage({ type: "codex-chat-done", requestId, text });
+  } catch (error) {
+    resetCodexConnection();
+    sendNativeMessage({ type: "codex-chat-error", requestId, error: getErrorMessage(error) });
+  } finally {
+    requestTimeout.cancel();
+  }
+}
+
+async function runCodexTurn(prompt, attachments = []) {
   if (typeof WebSocket === "undefined") {
     throw new Error("Node WebSocket support is unavailable. Use Node 22 or newer.");
   }
   const session = await warmCodexSession();
-  return await streamCodexTurn(session, prompt);
+  return await streamCodexTurn(session, prompt, attachments);
 }
 
 async function warmAppServer() {
@@ -167,6 +192,22 @@ async function warmCodexSession() {
 }
 
 async function createCodexSession() {
+  const session = await createCodexConnection();
+  await startCodexThread(session.ws, session.state);
+  return session;
+}
+
+async function resumeLatestCodexSession() {
+  if (typeof WebSocket === "undefined") {
+    throw new Error("Node WebSocket support is unavailable. Use Node 22 or newer.");
+  }
+  const session = await createCodexConnection();
+  const thread = await findLatestResumeThread(session.ws, session.state);
+  await resumeCodexThread(session.ws, session.state, thread.id);
+  return session;
+}
+
+async function createCodexConnection() {
   const appServer = await warmAppServer();
   const ws = await connectWebSocket(`ws://127.0.0.1:${appServer.port}`);
   const state = createCodexState();
@@ -177,7 +218,6 @@ async function createCodexSession() {
     capabilities: { experimentalApi: true },
     clientInfo: CLIENT_INFO
   }), SESSION_REQUEST_TIMEOUT_MS, "Timed out initializing Codex app-server session.");
-  await startCodexThread(ws, state);
   return { state, ws };
 }
 
@@ -323,22 +363,44 @@ function delay(ms) {
   });
 }
 
-async function streamCodexTurn(session, prompt) {
+async function streamCodexTurn(session, prompt, attachments = []) {
   const turnTimeout = createTimeout(TURN_TIMEOUT_MS, "Timed out waiting for Codex.");
   const { state, ws } = session;
-  resetTurnState(state);
+  const imageAttachments = normalizeImageAttachments(attachments);
   try {
+    resetTurnState(state);
     const turnCompletion = createTurnCompletion(ws, state);
     await sendCodexRequest(ws, state, "turn/start", {
       approvalPolicy: "never",
       effort: CHAT_EFFORT,
-      input: [{ type: "text", text: prompt, text_elements: [] }],
+      input: buildTurnInput(prompt, imageAttachments),
       threadId: state.threadId
     });
     return await Promise.race([turnCompletion.promise, turnTimeout.promise]);
   } finally {
     turnTimeout.cancel();
   }
+}
+
+function buildTurnInput(prompt, imageAttachments = []) {
+  return [
+    { type: "text", text: prompt, text_elements: [] },
+    ...imageAttachments.map((attachment) => ({ type: "image", url: attachment.url }))
+  ];
+}
+
+function normalizeImageAttachments(attachments = []) {
+  const normalized = Array.isArray(attachments) ? attachments : [];
+  return normalized.map((attachment) => ({ url: parseImageAttachmentDataUrl(attachment?.dataUrl) }));
+}
+
+function parseImageAttachmentDataUrl(dataUrl) {
+  const normalized = String(dataUrl || "");
+  const match = normalized.match(IMAGE_DATA_URL_PATTERN);
+  if (!match) {
+    throw new Error("Pasted image attachment was not a valid image data URL.");
+  }
+  return normalized;
 }
 
 function createCodexState() {
@@ -360,24 +422,56 @@ function resetTurnState(state) {
 
 async function startCodexThread(ws, state) {
   const threadParams = {
-    approvalPolicy: "never",
-    cwd: REPO_ROOT,
-    developerInstructions: DEVELOPER_INSTRUCTIONS,
-    ephemeral: true,
+    ...buildThreadSessionParams(),
+    ephemeral: false,
     experimentalRawEvents: true,
-    persistExtendedHistory: false,
-    sandbox: "read-only",
     sessionStartSource: "clear"
   };
-  const configuredModel = process.env.CODEX_CHAT_MODEL?.trim();
-  if (configuredModel) {
-    threadParams.model = configuredModel;
-  }
   const result = await withTimeout(sendCodexRequest(ws, state, "thread/start", threadParams), SESSION_REQUEST_TIMEOUT_MS, "Timed out starting Codex chat thread.");
   state.threadId = result?.thread?.id || "";
   if (!state.threadId) {
     throw new Error("Codex app-server did not return a thread id.");
   }
+}
+
+async function findLatestResumeThread(ws, state) {
+  const result = await withTimeout(sendCodexRequest(ws, state, "thread/list", {
+    archived: false,
+    limit: 1,
+    sortDirection: "desc",
+    sortKey: "updated_at",
+    sourceKinds: ["cli", "appServer"]
+  }), SESSION_REQUEST_TIMEOUT_MS, "Timed out listing Codex chats.");
+  const thread = (Array.isArray(result?.data) ? result.data : []).find((entry) => entry?.id);
+  if (!thread) {
+    throw new Error("No previous Codex chat was found to resume.");
+  }
+  return thread;
+}
+
+async function resumeCodexThread(ws, state, threadId) {
+  const result = await withTimeout(sendCodexRequest(ws, state, "thread/resume", {
+    ...buildThreadSessionParams(),
+    threadId
+  }), SESSION_REQUEST_TIMEOUT_MS, "Timed out resuming Codex chat.");
+  state.threadId = result?.thread?.id || threadId || "";
+  if (!state.threadId) {
+    throw new Error("Codex app-server did not return a resumed thread id.");
+  }
+}
+
+function buildThreadSessionParams() {
+  const params = {
+    approvalPolicy: "never",
+    cwd: REPO_ROOT,
+    developerInstructions: DEVELOPER_INSTRUCTIONS,
+    sandbox: "read-only"
+  };
+  const configuredModel = process.env.CODEX_CHAT_MODEL?.trim();
+  if (configuredModel) {
+    params.model = configuredModel;
+  }
+  return params;
 }
 
 function connectWebSocket(url) {

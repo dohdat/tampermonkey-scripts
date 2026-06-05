@@ -119,7 +119,7 @@ export const TASK_SELECTION_BULK_SHORTCUT_FOCUS_FIELDS = Object.freeze({ e: "", 
 export const UI_GLOBAL_SEARCH_RESULT_LIMIT = 40, UI_GLOBAL_SEARCH_SUGGESTION_LIMIT = 18;
 export const UI_GLOBAL_SEARCH_GROUP_ORDER = Object.freeze(["Commands", "Navigation", "Tasks", "Sections", "Templates", "TimeMaps", "Settings", "Reports"]);
 export const CODEX_CHATBOT_HISTORY_MAX_MESSAGES = EIGHT;
-export const CODEX_CHATBOT_CONTEXT_TASK_LIMIT = 50;
+export const CODEX_CHATBOT_CONTEXT_MATCH_MIN_LENGTH = THREE;
 export const CODEX_CHATBOT_CONTEXT_SUBSECTION_LIMIT = 80;
 export const CODEX_CHATBOT_ACTIONS_OPEN_TAG = "<skedpal-actions>";
 export const CODEX_CHATBOT_ACTIONS_CLOSE_TAG = "</skedpal-actions>";

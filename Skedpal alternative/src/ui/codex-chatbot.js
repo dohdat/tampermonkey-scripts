@@ -1,33 +1,34 @@
-import {
-  CODEX_CHATBOT_ACTIONS_CLOSE_TAG,
-  CODEX_CHATBOT_ACTIONS_OPEN_TAG,
-  CODEX_CHATBOT_CONTEXT_SUBSECTION_LIMIT,
-  CODEX_CHATBOT_CONTEXT_TASK_LIMIT,
-  CODEX_CHATBOT_HISTORY_MAX_MESSAGES,
-  chatBubbleIconSvg,
-  closeIconSvg,
-  sendIconSvg
-} from "./constants.js";
+import { CODEX_CHATBOT_ACTIONS_CLOSE_TAG, CODEX_CHATBOT_ACTIONS_OPEN_TAG, CODEX_CHATBOT_CONTEXT_MATCH_MIN_LENGTH, CODEX_CHATBOT_CONTEXT_SUBSECTION_LIMIT, CODEX_CHATBOT_HISTORY_MAX_MESSAGES, FIVE, SIX, chatBubbleIconSvg, closeIconSvg, sendIconSvg } from "./constants.js";
 import {
   applyCodexChatActions,
   formatCodexActionSummary,
   parseCodexChatActions
 } from "./codex-chat-actions.js";
-import { requestCodexCliChat } from "./codex-cli-client.js";
+import {
+  formatCodexChatAttachmentSummary,
+  getCodexChatClipboardImageFiles,
+  readCodexChatImageAttachments,
+  renderCodexChatAttachmentPreviews
+} from "./codex-chat-attachments.js";
+import { formatCodexUndoSummary, showCodexChatUndoBanner, undoCodexChatActions } from "./codex-chat-undo.js";
+import { requestCodexCliChat, requestCodexCliResume } from "./codex-cli-client.js";
 import { buildIconButton } from "./icon-button.js";
 import { state } from "./state/page-state.js";
 
 const CHATBOT_ROOT_ID = "codex-chatbot-root";
+const CHATBOT_ATTACHMENT_REMOVE_SELECTOR = "[data-test-skedpal='codex-chatbot-attachment-remove']";
 const CHATBOT_CLOSE_SELECTOR = "[data-test-skedpal='codex-chatbot-close']";
+const RESUME_COMMAND = "/resume";
+const UNDO_COMMAND = "/undo";
+const PRIORITY_CONTEXT_SCALE = "Priority scale: internal 5=P1 highest, 4=P2 high, 3=P3 medium, 2=P4 low, 1=P5 lowest. Higher internal number means higher priority; lower P label means higher priority.";
 
 let chatHistory = [];
 let isSending = false;
+let lastActionUndo = null;
+let pendingImageAttachments = [];
 let refs = null;
 
-function setTestId(node, value) {
-  node.setAttribute("data-test-skedpal", value);
-  return node;
-}
+function setTestId(node, value) { node.setAttribute("data-test-skedpal", value); return node; }
 
 function getSectionNameById(settings = {}) {
   return new Map(
@@ -57,16 +58,10 @@ function getTimeMapNameById(timeMaps = []) {
   );
 }
 
-function appendTaskContextPart(parts, condition, value) {
-  if (condition) {
-    parts.push(value);
-  }
-}
+function appendTaskContextPart(parts, condition, value) { if (condition) { parts.push(value); } }
 
-function formatRepeatContext(repeat) {
-  if (!repeat || repeat.type === "none") {return "none";}
-  return JSON.stringify(repeat);
-}
+function formatRepeatContext(repeat) { return !repeat || repeat.type === "none" ? "none" : JSON.stringify(repeat); }
+function formatPriorityContext(value) { const priority = Number(value); if (!Number.isFinite(priority) || priority < 1) {return "unset";} return priority <= FIVE ? `P${SIX - priority}(internal=${priority})` : `internal=${priority}`; }
 
 function formatTimeMapRefs(ids = [], timeMapNames = new Map()) {
   const normalized = Array.isArray(ids) ? ids.filter(Boolean) : [];
@@ -79,7 +74,7 @@ function formatTemplateContext(template, timeMapNames) {
   const parts = [];
   appendTaskContextPart(parts, template.durationMin, `templateDurationMin=${template.durationMin}`);
   appendTaskContextPart(parts, template.minBlockMin, `templateMinBlockMin=${template.minBlockMin}`);
-  appendTaskContextPart(parts, template.priority, `templatePriority=${template.priority}`);
+  appendTaskContextPart(parts, template.priority, `templatePriority=${formatPriorityContext(template.priority)}`);
   appendTaskContextPart(
     parts,
     Array.isArray(template.timeMapIds) && template.timeMapIds.length,
@@ -99,7 +94,7 @@ function formatTaskContextLine(task, sectionNames, subsectionNames) {
     `title=${task.title}`,
     `section=${sectionName}(${task.section || ""})`,
     `subsection=${subsectionName}(${task.subsection || ""})`,
-    `priority=${task.priority || "unset"}`,
+    `priority=${formatPriorityContext(task.priority)}`,
     `durationMin=${task.durationMin || "unset"}`,
     `repeat=${formatRepeatContext(task.repeat)}`
   ];
@@ -108,6 +103,38 @@ function formatTaskContextLine(task, sectionNames, subsectionNames) {
   appendTaskContextPart(parts, task.scheduleStatus, `scheduleStatus=${task.scheduleStatus}`);
   appendTaskContextPart(parts, task.subtaskParentId, `parentTask=${task.subtaskParentId}`);
   return `- ${parts.join("; ")}`;
+}
+
+function normalizeContextText(value) { return String(value || "").trim().toLowerCase(); }
+
+function promptIncludesContextValue(promptText, value) {
+  const normalized = normalizeContextText(value);
+  return normalized.length >= CODEX_CHATBOT_CONTEXT_MATCH_MIN_LENGTH && promptText.includes(normalized);
+}
+
+function taskMatchesPromptContext(task, sectionNames, subsectionNames, promptText) {
+  return [
+    task.title,
+    task.section,
+    task.subsection,
+    sectionNames.get(task.section),
+    subsectionNames.get(task.subsection)
+  ].some((value) => promptIncludesContextValue(promptText, value));
+}
+
+function prioritizeTasksForPrompt(activeTasks, sectionNames, subsectionNames, prompt) {
+  const promptText = normalizeContextText(prompt);
+  if (!promptText) {return activeTasks;}
+  const matching = [];
+  const remaining = [];
+  activeTasks.forEach((task) => {
+    if (taskMatchesPromptContext(task, sectionNames, subsectionNames, promptText)) {
+      matching.push(task);
+      return;
+    }
+    remaining.push(task);
+  });
+  return matching.length ? [...matching, ...remaining] : activeTasks;
 }
 
 function formatSectionContext(settings = {}, timeMaps = []) {
@@ -129,18 +156,19 @@ function formatSectionContext(settings = {}, timeMaps = []) {
   return lines.join("\n") || "- none";
 }
 
-function buildTaskContext(tasks = [], settings = {}, timeMaps = []) {
+function buildTaskContext(tasks = [], settings = {}, timeMaps = [], prompt = "") {
   const allTasks = Array.isArray(tasks) ? tasks : [];
   const activeTasks = allTasks.filter(
     (task) => task?.title && !task.completed && !task.deleted && !task.isDeleted
   );
   const sectionNames = getSectionNameById(settings);
   const subsectionNames = getSubsectionNameById(settings);
-  const taskLines = activeTasks
-    .slice(0, CODEX_CHATBOT_CONTEXT_TASK_LIMIT)
+  const prioritizedActiveTasks = prioritizeTasksForPrompt(activeTasks, sectionNames, subsectionNames, prompt);
+  const taskLines = prioritizedActiveTasks
     .map((task) => formatTaskContextLine(task, sectionNames, subsectionNames));
   return [
     `Active task count: ${activeTasks.length}`,
+    PRIORITY_CONTEXT_SCALE,
     `Default TimeMap: ${formatTimeMapRefs([settings?.defaultTimeMapId].filter(Boolean), getTimeMapNameById(timeMaps))}`,
     `Sections and subsections:\n${formatSectionContext(settings, timeMaps)}`,
     `Active tasks:\n${taskLines.join("\n") || "- none"}`
@@ -163,15 +191,17 @@ export function buildCodexChatMessages({
       content:
         "You are Codex inside the user's SkedPal-style scheduler. Answer concisely and practically. " +
         "When asked about current tasks, use the provided context only and say when more detail is needed. " +
-        `When the user asks you to create or update tasks, sections, or subsections, include a JSON array between ${CODEX_CHATBOT_ACTIONS_OPEN_TAG} and ${CODEX_CHATBOT_ACTIONS_CLOSE_TAG}. ` +
-        "Supported action types are create_task, update_task, create_section, update_section, create_subsection, and update_subsection. " +
+        `When the user asks you to create, update, or delete tasks, sections, or subsections, include a JSON array between ${CODEX_CHATBOT_ACTIONS_OPEN_TAG} and ${CODEX_CHATBOT_ACTIONS_CLOSE_TAG}. ` +
+        "Supported action types are create_task, update_task, delete_task, create_section, update_section, delete_section, create_subsection, update_subsection, and delete_subsection. " +
         "Task actions support title, sectionId/sectionName, subsectionId/subsectionName, durationMin, minBlockMin, priority, deadline, startFrom, notes, timeMapId/timeMapIds, repeatText, repeat, and streakEnabled. " +
+        `${PRIORITY_CONTEXT_SCALE} Set action priority with the internal number, not the P label. ` +
+        "Delete actions must use ids from context when available; prefer delete_subsection when cleaning up extra subsections. " +
         "For repeating tasks, always set repeatText such as daily, weekly, every weekday, every 2 weeks on Mon Wed, monthly, or yearly; or set repeat as {type:'custom',unit:'day|week|month|year',interval:1}. " +
         "Use ids from context when available. Keep the user-facing reply concise and do not mention the action markup."
     },
     {
       role: "system",
-      content: `Current SkedPal context:\n${buildTaskContext(tasks, settings, timeMaps)}`
+      content: `Current SkedPal context:\n${buildTaskContext(tasks, settings, timeMaps, prompt)}`
     },
     ...recentHistory,
     {
@@ -192,6 +222,7 @@ function buildActionOptions(options) {
     tasks: options.tasks || state.tasksCache,
     settings: options.settings || state.settingsCache,
     loadTasksFn: options.loadTasksFn || loadTasksAfterCodexActions,
+    deleteTaskFn: options.deleteTaskFn,
     saveTaskFn: options.saveTaskFn,
     saveSettingsFn: options.saveSettingsFn,
     now: options.now
@@ -224,6 +255,10 @@ function renderMessage(role, content) {
   refs.messages.appendChild(message);
   refs.messages.scrollTop = refs.messages.scrollHeight || 0;
   return message;
+}
+
+function renderPendingImageAttachments() {
+  renderCodexChatAttachmentPreviews(refs?.attachments, pendingImageAttachments, setTestId);
 }
 
 function setStatus(message, variant = "info") {
@@ -259,40 +294,93 @@ function trimHistory() {
   chatHistory = chatHistory.slice(-CODEX_CHATBOT_HISTORY_MAX_MESSAGES);
 }
 
+function parseResumeCommand(prompt = "") {
+  const trimmed = String(prompt || "").trim();
+  const lower = trimmed.toLowerCase();
+  if (lower !== RESUME_COMMAND && !lower.startsWith(`${RESUME_COMMAND} `)) {
+    return null;
+  }
+  return trimmed.slice(RESUME_COMMAND.length).trim();
+}
+
+function isUndoCommand(prompt = "") {
+  return String(prompt || "").trim().toLowerCase() === UNDO_COMMAND;
+}
+
+async function undoLastCodexChanges(options = {}) {
+  if (!lastActionUndo) {
+    return "No Codex changes to undo.";
+  }
+  const summary = await undoCodexChatActions(lastActionUndo, buildActionOptions(options));
+  lastActionUndo = null;
+  const summaryText = formatCodexUndoSummary(summary);
+  return summaryText ? `Undone last Codex changes.\n\n${summaryText}` : "Undone last Codex changes.";
+}
+
+function buildCodexPromptOptions(prompt, resumePrompt, options = {}) {
+  return {
+    prompt: resumePrompt === null ? prompt : resumePrompt,
+    history: options.history || chatHistory,
+    tasks: options.tasks || state.tasksCache,
+    settings: options.settings || state.settingsCache,
+    timeMaps: options.timeMaps || state.tasksTimeMapsCache
+  };
+}
+
+function buildCodexRequest(prompt, options = {}) {
+  const resumePrompt = parseResumeCommand(prompt);
+  const codexPrompt = resumePrompt === ""
+    ? ""
+    : buildCodexChatPrompt(buildCodexPromptOptions(prompt, resumePrompt, options));
+  return {
+    attachments: options.attachments || [],
+    prompt: codexPrompt,
+    resume: resumePrompt !== null
+  };
+}
+
+async function sendCodexRequest(request) {
+  if (request.resume) {
+    return await requestCodexCliResume(request.prompt, { attachments: request.attachments });
+  }
+  return await requestCodexCliChat(request.prompt, { attachments: request.attachments });
+}
+
 export async function requestCodexChatReply(prompt, options = {}) {
-  const response = await requestCodexCliChat(
-    buildCodexChatPrompt({
-      prompt,
-      history: options.history || chatHistory,
-      tasks: options.tasks || state.tasksCache,
-      settings: options.settings || state.settingsCache,
-      timeMaps: options.timeMaps || state.tasksTimeMapsCache
-    })
-  );
+  if (isUndoCommand(prompt)) {
+    return await undoLastCodexChanges(options);
+  }
+  const response = await sendCodexRequest(buildCodexRequest(prompt, options));
   if (!response?.ok) {
     throw new Error(response?.error || "Codex chat failed.");
   }
   const parsed = parseCodexChatActions(response.text || "");
   const actionSummary = await applyCodexChatActions(parsed.actions, buildActionOptions(options));
+  if (actionSummary.undo) { lastActionUndo = actionSummary.undo; showCodexChatUndoBanner(actionSummary.undo, { ...buildActionOptions(options), onUndo: () => { lastActionUndo = null; } }); }
   const summaryText = formatCodexActionSummary(actionSummary);
   return formatCodexReply(parsed.reply, summaryText);
 }
 
 async function sendCurrentPrompt() {
   if (isSending || !refs?.input) {return;}
-  const prompt = refs.input.value.trim();
-  if (!prompt) {
+  const attachments = pendingImageAttachments;
+  const hasAttachments = attachments.length > 0;
+  const prompt = refs.input.value.trim() || (hasAttachments ? "Please review the pasted image." : "");
+  if (!prompt && !hasAttachments) {
     setStatus("Ask a question first.", "error");
     return;
   }
   refs.input.value = "";
-  setStatus("Thinking...", "loading");
-  renderMessage("user", prompt);
-  chatHistory.push({ role: "user", content: prompt });
+  pendingImageAttachments = [];
+  renderPendingImageAttachments();
+  setStatus(getPromptStatus(prompt), "loading");
+  const userMessage = [prompt, formatCodexChatAttachmentSummary(attachments)].filter(Boolean).join("\n");
+  renderMessage("user", userMessage);
+  chatHistory.push({ role: "user", content: userMessage });
   trimHistory();
   setSending(true);
   try {
-    const reply = await requestCodexChatReply(prompt);
+    const reply = await requestCodexChatReply(prompt, { attachments });
     chatHistory.push({ role: "assistant", content: reply });
     trimHistory();
     renderMessage("assistant", reply);
@@ -303,6 +391,11 @@ async function sendCurrentPrompt() {
   } finally {
     setSending(false);
   }
+}
+
+function getPromptStatus(prompt) {
+  if (isUndoCommand(prompt)) {return "Undoing...";}
+  return parseResumeCommand(prompt) === null ? "Thinking..." : "Resuming...";
 }
 
 function handleToggleClick() {
@@ -349,6 +442,32 @@ function handleInputKeydown(event) {
   sendCurrentPrompt();
 }
 
+function handleAttachmentClick(event) {
+  const remove = event?.target?.closest?.(CHATBOT_ATTACHMENT_REMOVE_SELECTOR);
+  if (!remove) {return;}
+  event.preventDefault?.();
+  const index = Number(remove.getAttribute("data-codex-attachment-index"));
+  if (!Number.isInteger(index)) {return;}
+  pendingImageAttachments = pendingImageAttachments.filter((_attachment, attachmentIndex) => attachmentIndex !== index);
+  renderPendingImageAttachments();
+}
+
+async function handleInputPaste(event) {
+  const imageFiles = getCodexChatClipboardImageFiles(event);
+  if (!imageFiles.length) {return;}
+  event.preventDefault?.();
+  setStatus("Attaching image...", "loading");
+  try {
+    const attachments = await readCodexChatImageAttachments(event);
+    pendingImageAttachments = [...pendingImageAttachments, ...attachments];
+    renderPendingImageAttachments();
+    setStatus("");
+  } catch (error) {
+    console.error("Codex chatbot image paste failed.", error);
+    setStatus(error?.message || "Could not attach pasted image.", "error");
+  }
+}
+
 function buildHeader() {
   const header = setTestId(document.createElement("div"), "codex-chatbot-header");
   header.className = "codex-chatbot__header";
@@ -378,6 +497,8 @@ function buildHeader() {
 function buildForm() {
   const form = setTestId(document.createElement("form"), "codex-chatbot-form");
   form.className = "codex-chatbot__form";
+  const attachments = setTestId(document.createElement("div"), "codex-chatbot-attachments");
+  attachments.className = "codex-chatbot__attachments hidden";
   const input = setTestId(document.createElement("textarea"), "codex-chatbot-input");
   input.className = "codex-chatbot__input";
   input.rows = 2;
@@ -392,9 +513,10 @@ function buildForm() {
     labelTestId: "codex-chatbot-send-label",
     type: "submit"
   });
+  form.appendChild(attachments);
   form.appendChild(input);
   form.appendChild(send);
-  return { form, input, send };
+  return { attachments, form, input, send };
 }
 
 function buildWidget() {
@@ -419,6 +541,7 @@ function buildWidget() {
   panel.hidden = true;
   panel.setAttribute("aria-label", "Codex chat");
   panel.setAttribute("aria-hidden", "true");
+  panel.setAttribute("data-skedpal-tooltip-ignore", "true");
 
   const { header, close } = buildHeader();
   const messages = setTestId(document.createElement("div"), "codex-chatbot-messages");
@@ -427,14 +550,14 @@ function buildWidget() {
   status.className = "codex-chatbot__status hidden";
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
-  const { form, input, send } = buildForm();
+  const { attachments, form, input, send } = buildForm();
   panel.appendChild(header);
   panel.appendChild(messages);
   panel.appendChild(status);
   panel.appendChild(form);
   root.appendChild(panel);
   root.appendChild(toggle);
-  return { root, toggle, panel, close, messages, status, form, input, send };
+  return { root, toggle, panel, close, messages, status, attachments, form, input, send };
 }
 
 export function initCodexChatbot() {
@@ -446,7 +569,9 @@ export function initCodexChatbot() {
   refs.toggle.addEventListener("click", handleToggleClick);
   refs.close.addEventListener("click", handleCloseClick);
   refs.form.addEventListener("submit", handleFormSubmit);
+  refs.attachments.addEventListener("click", handleAttachmentClick);
   refs.input.addEventListener("keydown", handleInputKeydown);
+  refs.input.addEventListener("paste", handleInputPaste);
   document.addEventListener?.("keydown", handleDocumentKeydown);
   const currentRefs = refs;
   return () => {
@@ -455,12 +580,15 @@ export function initCodexChatbot() {
     currentRefs.toggle?.removeEventListener("click", handleToggleClick);
     currentRefs.close?.removeEventListener("click", handleCloseClick);
     currentRefs.form?.removeEventListener("submit", handleFormSubmit);
+    currentRefs.attachments?.removeEventListener("click", handleAttachmentClick);
     currentRefs.input?.removeEventListener("keydown", handleInputKeydown);
+    currentRefs.input?.removeEventListener("paste", handleInputPaste);
     document.removeEventListener?.("keydown", handleDocumentKeydown);
     currentRefs.root?.remove?.();
     if (refs === currentRefs) {
       refs = null;
       isSending = false;
+      pendingImageAttachments = [];
     }
   };
 }

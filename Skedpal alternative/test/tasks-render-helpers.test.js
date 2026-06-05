@@ -122,18 +122,7 @@ describe("tasks render helpers", () => {
       sectionButtons.reviewSectionBtn.attributes["data-test-skedpal"],
       "section-review-organization-btn"
     );
-    assert.strictEqual(
-      subsectionButtons.reviewSubBtn.dataset.reviewSubsectionOrganization,
-      "sub-cleaning"
-    );
-    assert.strictEqual(
-      subsectionButtons.reviewSubBtn.dataset.parentSection,
-      "section-home"
-    );
-    assert.strictEqual(
-      subsectionButtons.reviewSubBtn.attributes["data-test-skedpal"],
-      "subsection-review-organization-btn"
-    );
+    assert.strictEqual(subsectionButtons.reviewSubBtn, undefined);
     assert.strictEqual(defaultSectionButtons.removeSectionBtn.disabled, true);
     assert.ok(defaultSectionButtons.removeSectionBtn.classList.contains("cursor-not-allowed"));
     assert.ok(defaultSectionButtons.collapseBtn.innerHTML.includes("<svg>"));
@@ -160,14 +149,6 @@ describe("tasks render helpers", () => {
     assert.strictEqual(
       subsectionButtons.sortSubBtn.attributes["aria-label"],
       "Sort tasks by priority"
-    );
-    assert.strictEqual(
-      subsectionButtons.reviewSubBtn.attributes["data-skedpal-tooltip"],
-      "Review subsection task placement"
-    );
-    assert.strictEqual(
-      subsectionButtons.reviewSubBtn.attributes["aria-label"],
-      "Review subsection task placement"
     );
     assert.strictEqual(sectionButtons.editSectionBtn.attributes["aria-label"], "Edit section");
     assert.strictEqual(sectionButtons.zoomSectionBtn.attributes["aria-label"], "Focus this section");

@@ -722,6 +722,13 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .codex-chatbot__status[data-variant="error"]{border-color:rgba(var(--color-red-400-rgb),.5);color:var(--color-red-400);background:rgba(var(--color-red-400-rgb),.09)}
 .codex-chatbot__status[data-variant="loading"]{border-color:rgba(var(--color-sky-400-rgb),.45);color:var(--color-sky-400);background:rgba(var(--color-sky-400-rgb),.1)}
 .codex-chatbot__form{display:grid;grid-template-columns:minmax(0,1fr) var(--size-38px);gap:var(--space-0-45);padding:var(--space-0-75);border-top:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.68);background:rgba(var(--color-slate-980-rgb),.62)}
+.codex-chatbot__attachments{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:var(--space-0-4)}
+.codex-chatbot__attachments.hidden{display:none}
+.codex-chatbot__attachment{display:inline-flex;align-items:center;max-width:100%;gap:var(--space-0-4);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.82);border-radius:var(--radius-ui-sm);padding:var(--space-0-25) var(--space-0-45);background:rgba(var(--color-slate-800-rgb),.68);color:var(--color-slate-300)}
+.codex-chatbot__attachment-image{width:var(--size-30px);height:var(--size-30px);border-radius:var(--radius-ui-sm);object-fit:cover;background:rgba(var(--color-slate-980-rgb),.7)}
+.codex-chatbot__attachment-label{min-width:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--font-size-xs);line-height:var(--line-height-snug)}
+.codex-chatbot__attachment-remove{display:inline-flex;align-items:center;justify-content:center;width:var(--size-20px);height:var(--size-20px);border:0!important;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-980-rgb),.45);color:var(--color-slate-400);font-size:var(--font-size-xs);line-height:1}
+.codex-chatbot__attachment-remove:hover{background:rgba(var(--color-red-400-rgb),.14)!important;color:var(--color-red-400)}
 .codex-chatbot__input{min-height:var(--size-60px);max-height:var(--size-110px);resize:vertical;border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.9);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-980-rgb),.76);padding:var(--space-0-55) var(--space-0-65);font-size:var(--font-size-sm);line-height:var(--line-height-base);color:var(--color-slate-100);outline:none}
 .codex-chatbot__input:focus{border-color:rgba(var(--color-lime-400-rgb),.55);box-shadow:0 0 0 var(--size-2px) rgba(var(--color-lime-400-rgb),.12)}
 .codex-chatbot__input::placeholder{color:var(--color-slate-500);opacity:1}

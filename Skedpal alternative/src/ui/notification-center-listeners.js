@@ -26,7 +26,6 @@ const NOTIFICATION_CLOSE_DATASET_KEYS = [
   "editSection",
   "editSubsection",
   "reviewSectionOrganization",
-  "reviewSubsectionOrganization",
   "edit",
   "bulkEdit",
   "remindTask",

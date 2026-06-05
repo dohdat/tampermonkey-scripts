@@ -79,21 +79,28 @@ function handleCodexChatDisconnect() {
 }
 
 export function handleCodexChatMessage(message, sendResponse) {
-  if (!message?.prompt || typeof message.prompt !== "string") {
+  const isResume = message?.resume === true;
+  if (!isResume && (!message?.prompt || typeof message.prompt !== "string")) {
     sendResponse({ ok: false, error: "Codex chat prompt is missing." });
     return false;
   }
+  const prompt = typeof message?.prompt === "string" ? message.prompt : "";
   const port = ensureCodexChatPort();
   if (!port) {
     sendResponse({ ok: false, error: "Could not connect to Codex chat helper." });
     return false;
   }
+  const attachments = Array.isArray(message?.attachments) ? message.attachments : [];
   const requestId = nextCodexChatRequestId;
   nextCodexChatRequestId += ONE;
   const timeout = setTimeout(() => handleCodexChatTimeout(requestId), CODEX_CHAT_TIMEOUT_MS);
   pendingCodexChatRequests.set(requestId, { sendResponse, timeout });
   try {
-    port.postMessage({ type: "chat", requestId, prompt: message.prompt });
+    const nativeMessage = { type: isResume ? "resume" : "chat", requestId, prompt };
+    if (attachments.length) {
+      nativeMessage.attachments = attachments;
+    }
+    port.postMessage(nativeMessage);
   } catch (error) {
     resolveCodexChatRequest({
       type: "codex-chat-error",

@@ -213,8 +213,7 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
     favoriteSubBtn,
     removeSubBtn,
     addChildSubBtn,
-    sortSubBtn,
-    reviewSubBtn
+    sortSubBtn
   } = buildSubsectionActionButtons({
     sub,
     sectionId: section.id,
@@ -240,7 +239,6 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
   }
   subTitleActions.appendChild(favoriteSubBtn);
   subTitleActions.appendChild(addChildSubBtn);
-  subTitleActions.appendChild(reviewSubBtn);
   subTitleActions.appendChild(sortSubBtn);
   subTitleActions.appendChild(editSubBtn);
   subTitleActions.appendChild(removeSubBtn);

@@ -1,68 +1,41 @@
 import {
-  CODEX_CHATBOT_ACTIONS_CLOSE_TAG,
-  CODEX_CHATBOT_ACTIONS_OPEN_TAG,
   DEFAULT_TASK_DURATION_MIN,
   DEFAULT_TASK_MIN_BLOCK_MIN,
   DEFAULT_TASK_PRIORITY,
   DEFAULT_TASK_REPEAT,
-  FIVE,
   TASK_STATUS_UNSCHEDULED
 } from "./constants.js";
-import { DEFAULT_SETTINGS, saveSettings, saveTask } from "../data/db.js";
-import { getNextOrder, parseLocalDateInput, resolveRepeatAnchor, uuid } from "./utils.js";
+import { DEFAULT_SETTINGS, deleteTask, saveSettings, saveTask } from "../data/db.js";
+import {
+  actionType,
+  cleanString,
+  cloneJson,
+  copyArray,
+  copyObject,
+  firstDefined,
+  hasDefinedActionValue,
+  normalizeName,
+  toDateIso,
+  toPositiveNumber,
+  toPriority
+} from "./codex-chat-action-utils.js";
+import { createCodexDeleteHandlers } from "./codex-chat-delete-handlers.js";
+import { getNextOrder, resolveRepeatAnchor, uuid } from "./utils.js";
 import { state } from "./state/page-state.js";
 import { parseTitleRepeat } from "./title-repeat-utils.js";
 
+export { formatCodexActionSummary, parseCodexChatActions } from "./codex-chat-action-parser.js";
 const SUPPORTED_ACTIONS = new Set([
   "create_task",
   "update_task",
   "create_section",
   "update_section",
+  "delete_task",
+  "delete_section",
   "create_subsection",
-  "update_subsection"
+  "update_subsection",
+  "delete_subsection"
 ]);
-
-function cleanString(value) {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function normalizeName(value) {
-  return cleanString(value).toLowerCase();
-}
-
-function toPositiveNumber(value, fallback) {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
-
-function toPriority(value, fallback = DEFAULT_TASK_PRIORITY) {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) {return fallback;}
-  return Math.min(FIVE, Math.max(1, Math.round(parsed)));
-}
-
-function firstDefined(...values) {
-  return values.find((value) => value !== undefined);
-}
-
-function hasDefinedActionValue(action, keys) {
-  return keys.some((key) => action[key] !== undefined);
-}
-
-function toDateIso(value, fallback = null) {
-  if (value === null || value === "") {return null;}
-  const text = cleanString(value);
-  if (!text) {return fallback;}
-  const localDate = /^\d{4}-\d{2}-\d{2}$/.test(text) ? parseLocalDateInput(text) : null;
-  if (localDate) {return localDate;}
-  const date = new Date(text);
-  return Number.isNaN(date.getTime()) ? fallback : date.toISOString();
-}
-
-function actionType(action = {}) {
-  return cleanString(action.type || action.action).toLowerCase().replace(/-/g, "_");
-}
-
 function ensureSettings(settings = {}) {
   const subsectionSource = settings?.subsections || DEFAULT_SETTINGS.subsections || {};
   return {
@@ -154,7 +127,6 @@ function resolveTaskLocation(action, settings) {
   }
   return { section, subsection: subsectionEntry?.subsection || null, error: "" };
 }
-
 function clearSchedule(task) {
   return {
     ...task,
@@ -170,15 +142,6 @@ function resolveActionDate(action, actionKey, fallback) {
   const value = firstDefined(action[actionKey], action[actionKey.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)]);
   return value === undefined ? fallback || null : toDateIso(value, fallback || null);
 }
-
-function copyArray(value) {
-  return Array.isArray(value) ? [...value] : [];
-}
-
-function copyObject(value) {
-  return value && typeof value === "object" && !Array.isArray(value) ? { ...value } : {};
-}
-
 function resolveDefaultTimeMapIds(action, existingTask, template, settings) {
   const actionIds = firstDefined(
     action.timeMapIds,
@@ -196,7 +159,6 @@ function resolveDefaultTimeMapIds(action, existingTask, template, settings) {
   const defaultId = cleanString(settings?.defaultTimeMapId);
   return defaultId ? [defaultId] : [];
 }
-
 function resolveActionOrTemplateDate(action, actionKey, existingTask, template) {
   const snakeKey = actionKey.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
   if (hasDefinedActionValue(action, [actionKey, snakeKey])) {
@@ -204,7 +166,6 @@ function resolveActionOrTemplateDate(action, actionKey, existingTask, template) 
   }
   return toDateIso(existingTask?.[actionKey] || template?.[actionKey], null);
 }
-
 function parseRepeatText(value, now) {
   const text = cleanString(value);
   if (!text) {return null;}
@@ -213,26 +174,21 @@ function parseRepeatText(value, now) {
   const prefixed = parseTitleRepeat(`repeat ${text}`, now);
   return prefixed.hasRepeat ? prefixed.repeat : null;
 }
-
 function shouldClearRepeat(value) {
   if (value === null || value === false) {return true;}
   const rawType = cleanString(value.type).toLowerCase();
   const rawUnit = cleanString(value.unit || value.frequency).toLowerCase();
   return rawType === "none" || rawUnit === "none";
 }
-
 function getStructuredRepeatUnit(value, fallback) {
   return cleanString(value.unit || value.frequency || fallback?.unit || "week").toLowerCase();
 }
-
 function getStructuredRepeatBase(rawUnit, now, fallback) {
   return parseRepeatText(`every ${rawUnit}`, now) || fallback;
 }
-
 function getStructuredRepeatInterval(value, base) {
   return toPositiveNumber(firstDefined(value.interval, value.every), base.interval || 1);
 }
-
 function repeatObjectFromStructuredAction(value, now, fallback) {
   if (!value || typeof value !== "object") {return fallback;}
   if (shouldClearRepeat(value)) {return { ...DEFAULT_TASK_REPEAT };}
@@ -257,7 +213,6 @@ function repeatObjectFromAction(value, now, fallback) {
   }
   return repeatObjectFromStructuredAction(value, now, fallback);
 }
-
 function getActionRepeatValue(action) {
   return firstDefined(
     action.repeat,
@@ -313,18 +268,15 @@ function buildTaskCoreFields(action, existingTask, template) {
 function resolveInitialRepeatFallback(existingTask, template) {
   return existingTask?.repeat || template?.repeat || { ...DEFAULT_TASK_REPEAT };
 }
-
 function resolveTaskTemplate(existingTask, location) {
   return existingTask ? null : location.subsection?.template || null;
 }
-
 function resolveTaskLocationIds(location, existingTask) {
   return {
     sectionId: location.section?.id || existingTask?.section || "",
     subsectionId: location.subsection?.id || existingTask?.subsection || ""
   };
 }
-
 function resolveRepeatSource(existingTask, template) {
   return {
     ...(existingTask || {}),
@@ -392,6 +344,7 @@ async function applyCreateTask(action, context) {
   if (result.error) {return { skipped: result.error };}
   await saveTaskFn(result.task);
   tasks.push(result.task);
+  context.createdTaskIds.push(result.task.id);
   return { applied: `Created task "${result.task.title}".` };
 }
 
@@ -403,6 +356,7 @@ async function applyUpdateTask(action, context) {
   }
   const result = taskFieldsFromAction(action, existingTask, settings, tasks, now);
   if (result.error) {return { skipped: result.error };}
+  capturePreviousTask(context, existingTask);
   await saveTaskFn(result.task);
   const index = tasks.findIndex((task) => task.id === result.task.id);
   if (index >= 0) {
@@ -421,6 +375,7 @@ async function applyCreateSection(action, context) {
     name,
     favorite: Boolean(action.favorite)
   };
+  capturePreviousSettings(context);
   context.settings.sections.push(section);
   context.settings.subsections[section.id] = [];
   context.settingsChanged = true;
@@ -432,6 +387,7 @@ async function applyUpdateSection(action, context) {
   if (!section) {return { skipped: "Could not find a matching section to update." };}
   const nextName = cleanString(action.name || action.newName || action.sectionName || section.name);
   if (!nextName) {return { skipped: "Section name is required." };}
+  capturePreviousSettings(context);
   section.name = nextName;
   if (typeof action.favorite === "boolean") {
     section.favorite = action.favorite;
@@ -448,6 +404,7 @@ async function applyCreateSubsection(action, context) {
   const existing = resolveSubsection({ subsectionName: name }, context.settings, section);
   if (existing) {return { skipped: `Subsection "${name}" already exists in ${section.name}.` };}
   const subsection = buildNewSubsection(action, name, context.settings, section);
+  capturePreviousSettings(context);
   appendSubsection(context.settings, section.id, subsection);
   context.settingsChanged = true;
   return { applied: `Created subsection "${name}" in ${section.name}.` };
@@ -456,7 +413,6 @@ async function applyCreateSubsection(action, context) {
 function getSubsectionActionName(action) {
   return cleanString(firstDefined(action.name, action.subsectionName, action.subsection));
 }
-
 function buildNewSubsection(action, name, settings, section) {
   const parentEntry = resolveParentSubsection(action, settings, section);
   const template = action.template && typeof action.template === "object" ? action.template : undefined;
@@ -475,7 +431,6 @@ function appendSubsection(settings, sectionId, subsection) {
     subsection
   ];
 }
-
 function resolveParentSubsection(action, settings, section) {
   return resolveSubsection(
     {
@@ -486,7 +441,6 @@ function resolveParentSubsection(action, settings, section) {
     section
   );
 }
-
 function hasRequestedParent(action) {
   return Boolean(
     firstDefined(
@@ -508,14 +462,13 @@ function updateSubsectionBooleanFields(subsection, action) {
   }
 }
 
-function updateSubsectionParent(subsection, action, entry, context) {
-  if (!hasRequestedParent(action)) {return "";}
+function resolveUpdatedSubsectionParentId(subsection, action, entry, context) {
+  if (!hasRequestedParent(action)) {return { parentId: subsection.parentId, error: "" };}
   const parentEntry = resolveParentSubsection(action, context.settings, { id: entry.sectionId });
   if (!parentEntry || parentEntry.subsection.id === subsection.id) {
-    return "Could not resolve a valid parent subsection.";
+    return { parentId: subsection.parentId, error: "Could not resolve a valid parent subsection." };
   }
-  subsection.parentId = parentEntry.subsection.id;
-  return "";
+  return { parentId: parentEntry.subsection.id, error: "" };
 }
 
 async function applyUpdateSubsection(action, context) {
@@ -527,12 +480,27 @@ async function applyUpdateSubsection(action, context) {
   const subsection = entry.subsection;
   const nextName = cleanString(action.name || action.newName || action.subsectionName || subsection.name);
   if (!nextName) {return { skipped: "Subsection name is required." };}
+  const parentResult = resolveUpdatedSubsectionParentId(subsection, action, entry, context);
+  if (parentResult.error) {return { skipped: parentResult.error };}
+  capturePreviousSettings(context);
   subsection.name = nextName;
   updateSubsectionBooleanFields(subsection, action);
-  const parentError = updateSubsectionParent(subsection, action, entry, context);
-  if (parentError) {return { skipped: parentError };}
+  subsection.parentId = parentResult.parentId;
   context.settingsChanged = true;
   return { applied: `Updated subsection "${nextName}".` };
+}
+
+function capturePreviousTask(context, task) {
+  if (!task?.id || context.createdTaskIds.includes(task.id) || context.previousTasks.has(task.id)) {
+    return;
+  }
+  context.previousTasks.set(task.id, cloneJson(task));
+}
+
+function capturePreviousSettings(context) {
+  if (!context.previousSettings) {
+    context.previousSettings = cloneJson(context.settings);
+  }
 }
 
 async function applyOneAction(action, context) {
@@ -540,13 +508,21 @@ async function applyOneAction(action, context) {
   if (!SUPPORTED_ACTIONS.has(type)) {
     return { skipped: `Unsupported action "${type || "unknown"}".` };
   }
+  const deleteHandlers = createCodexDeleteHandlers({
+    capturePreviousSettings,
+    capturePreviousTask,
+    resolveSection,
+    resolveSubsection,
+    resolveTask
+  });
   const handlers = {
     create_task: applyCreateTask,
     update_task: applyUpdateTask,
     create_section: applyCreateSection,
     update_section: applyUpdateSection,
     create_subsection: applyCreateSubsection,
-    update_subsection: applyUpdateSubsection
+    update_subsection: applyUpdateSubsection,
+    ...deleteHandlers
   };
   return await handlers[type](action, context);
 }
@@ -556,43 +532,12 @@ function normalizeActions(actions) {
   return actions.filter((action) => action && typeof action === "object");
 }
 
-export function parseCodexChatActions(text = "") {
-  const raw = String(text || "");
-  const openIndex = raw.indexOf(CODEX_CHATBOT_ACTIONS_OPEN_TAG);
-  const closeIndex = raw.indexOf(CODEX_CHATBOT_ACTIONS_CLOSE_TAG);
-  if (openIndex < 0 || closeIndex <= openIndex) {
-    return { reply: raw.trim(), actions: [] };
-  }
-  const before = raw.slice(0, openIndex);
-  const actionText = raw.slice(openIndex + CODEX_CHATBOT_ACTIONS_OPEN_TAG.length, closeIndex);
-  const after = raw.slice(closeIndex + CODEX_CHATBOT_ACTIONS_CLOSE_TAG.length);
-  let parsed = [];
-  try {
-    const json = JSON.parse(actionText.trim());
-    parsed = Array.isArray(json) ? json : json?.actions;
-  } catch {
-    parsed = [];
-  }
-  return {
-    reply: `${before}${after}`.trim(),
-    actions: normalizeActions(parsed)
-  };
-}
-
 export async function applyCodexChatActions(actions = [], options = {}) {
   const normalizedActions = normalizeActions(actions);
   if (!normalizedActions.length) {
     return { applied: [], skipped: [] };
   }
-  const context = {
-    settings: ensureSettings(options.settings || state.settingsCache),
-    tasks: Array.isArray(options.tasks) ? [...options.tasks] : [...(state.tasksCache || [])],
-    saveTaskFn: options.saveTaskFn || saveTask,
-    saveSettingsFn: options.saveSettingsFn || saveSettings,
-    loadTasksFn: options.loadTasksFn || (() => Promise.resolve()),
-    settingsChanged: false,
-    now: options.now || new Date()
-  };
+  const context = createActionContext(options);
   const applied = [];
   const skipped = [];
   for (const action of normalizedActions) {
@@ -600,14 +545,29 @@ export async function applyCodexChatActions(actions = [], options = {}) {
     recordActionResult(result, applied, skipped);
   }
   await persistActionContext(context, applied);
-  return { applied, skipped };
+  return buildActionSummary(applied, skipped, context);
+}
+
+function createActionContext(options = {}) {
+  return {
+    settings: ensureSettings(options.settings || state.settingsCache),
+    tasks: Array.isArray(options.tasks) ? [...options.tasks] : [...(state.tasksCache || [])],
+    deleteTaskFn: options.deleteTaskFn || deleteTask,
+    saveTaskFn: options.saveTaskFn || saveTask,
+    saveSettingsFn: options.saveSettingsFn || saveSettings,
+    loadTasksFn: options.loadTasksFn || (() => Promise.resolve()),
+    settingsChanged: false,
+    createdTaskIds: [],
+    previousTasks: new Map(),
+    previousSettings: null,
+    now: options.now || new Date()
+  };
 }
 
 function recordActionResult(result, applied, skipped) {
   if (result.applied) {applied.push(result.applied);}
   if (result.skipped) {skipped.push(result.skipped);}
 }
-
 async function persistActionContext(context, applied) {
   if (context.settingsChanged) {
     state.settingsCache = context.settings;
@@ -618,16 +578,23 @@ async function persistActionContext(context, applied) {
     await context.loadTasksFn();
   }
 }
-
-export function formatCodexActionSummary(summary = {}) {
-  const applied = summary.applied || [];
-  const skipped = summary.skipped || [];
-  const lines = [];
-  if (applied.length) {
-    lines.push(`Applied: ${applied.join(" ")}`);
+function buildActionSummary(applied, skipped, context) {
+  const summary = { applied, skipped };
+  const undo = buildUndoPayload(context);
+  if (undo) {
+    summary.undo = undo;
   }
-  if (skipped.length) {
-    lines.push(`Skipped: ${skipped.join(" ")}`);
+  return summary;
+}
+function buildUndoPayload(context) {
+  const createdTaskIds = [...new Set(context.createdTaskIds)].filter(Boolean);
+  const updatedTasks = [...context.previousTasks.values()];
+  if (!createdTaskIds.length && !updatedTasks.length && !context.previousSettings) {
+    return null;
   }
-  return lines.join("\n");
+  return {
+    createdTaskIds,
+    updatedTasks,
+    previousSettings: context.previousSettings
+  };
 }

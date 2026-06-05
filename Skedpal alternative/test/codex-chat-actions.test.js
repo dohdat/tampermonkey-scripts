@@ -81,6 +81,117 @@ describe("codex chat actions", () => {
     assert.strictEqual(savedTasks[0].priority, 2);
     assert.strictEqual(savedTasks[0].scheduleStatus, "unscheduled");
     assert.ok(summary.applied.some((line) => line.includes("Created task")));
+    assert.deepStrictEqual(summary.undo.createdTaskIds, [savedTasks[0].id]);
+    assert.ok(summary.undo.previousSettings);
+  });
+
+  it("undoes Codex-created tasks, task updates, and settings changes", async () => {
+    const {
+      applyCodexChatActions
+    } = await import("../src/ui/codex-chat-actions.js?undo=1");
+    const {
+      formatCodexUndoSummary,
+      undoCodexChatActions
+    } = await import("../src/ui/codex-chat-undo.js?undo=1");
+    const deletedTaskIds = [];
+    const restoredTasks = [];
+    const savedSettings = [];
+    const settings = {
+      sections: [{ id: "section-personal-default", name: "Personal" }],
+      subsections: { "section-personal-default": [] }
+    };
+    const tasks = [
+      {
+        id: "task-existing",
+        title: "Restart phone",
+        section: "section-personal-default",
+        priority: 4,
+        durationMin: 15
+      }
+    ];
+
+    const summary = await applyCodexChatActions([
+      {
+        type: "create_subsection",
+        sectionId: "section-personal-default",
+        id: "sub-maintenance",
+        name: "Maintenance"
+      },
+      {
+        type: "update_task",
+        taskId: "task-existing",
+        title: "Restart phone weekly",
+        subsectionId: "sub-maintenance",
+        priority: 1
+      },
+      {
+        type: "create_task",
+        title: "Clean keyboard",
+        sectionId: "section-personal-default",
+        subsectionId: "sub-maintenance"
+      }
+    ], {
+      tasks,
+      settings,
+      saveTaskFn: async () => {},
+      saveSettingsFn: async () => {},
+      loadTasksFn: async () => {}
+    });
+
+    assert.strictEqual(summary.undo.createdTaskIds.length, 1);
+    assert.deepStrictEqual(summary.undo.updatedTasks.map((task) => task.id), ["task-existing"]);
+    assert.strictEqual(summary.undo.previousSettings.subsections["section-personal-default"].length, 0);
+
+    const undoSummary = await undoCodexChatActions(summary.undo, {
+      deleteTaskFn: async (taskId) => deletedTaskIds.push(taskId),
+      saveTaskFn: async (task) => restoredTasks.push(task),
+      saveSettingsFn: async (nextSettings) => savedSettings.push(nextSettings),
+      loadTasksFn: async () => {}
+    });
+
+    assert.deepStrictEqual(deletedTaskIds, summary.undo.createdTaskIds);
+    assert.strictEqual(restoredTasks[0].title, "Restart phone");
+    assert.strictEqual(restoredTasks[0].priority, 4);
+    assert.strictEqual(savedSettings[0].subsections["section-personal-default"].length, 0);
+    assert.ok(formatCodexUndoSummary(undoSummary).includes("Undone: Removed 1 created task."));
+  });
+
+  it("handles empty and plural Codex undo payloads", async () => {
+    const {
+      formatCodexUndoSummary,
+      showCodexChatUndoBanner,
+      undoCodexChatActions
+    } = await import("../src/ui/codex-chat-undo.js?undo-empty=1");
+    const { state } = await import("../src/ui/state/page-state.js");
+
+    const emptySummary = await undoCodexChatActions({
+      createdTaskIds: "bad",
+      updatedTasks: [{}],
+      previousSettings: null
+    }, {
+      loadTasksFn: async () => {}
+    });
+    assert.deepStrictEqual(emptySummary, { undone: [], skipped: ["No Codex changes to undo."] });
+    assert.strictEqual(
+      formatCodexUndoSummary(emptySummary),
+      "Skipped: No Codex changes to undo."
+    );
+    assert.strictEqual(showCodexChatUndoBanner({}), false);
+    assert.strictEqual(formatCodexUndoSummary({}), "");
+
+    const restored = [];
+    state.tasksCache = null;
+    const pluralSummary = await undoCodexChatActions({
+      updatedTasks: [{ id: "task-a", title: "A" }, { id: "task-b", title: "B" }]
+    }, {
+      saveTaskFn: async (task) => restored.push(task),
+      loadTasksFn: async () => {}
+    });
+
+    assert.strictEqual(restored.length, 2);
+    assert.deepStrictEqual(state.tasksCache.map((task) => task.id), ["task-a", "task-b"]);
+    assert.ok(formatCodexUndoSummary(pluralSummary).includes("Restored 2 tasks."));
+    state.tasksCache = [];
   });
 
   it("updates an existing task by id and clears stale schedule fields", async () => {
@@ -370,7 +481,7 @@ describe("codex chat actions", () => {
       applyCodexChatActions
     } = await import("../src/ui/codex-chat-actions.js?skip=1");
     const summary = await applyCodexChatActions([
-      { type: "delete_task", taskId: "task-1" },
+      { type: "archive_task", taskId: "task-1" },
       { type: "update_task", title: "Duplicate" }
     ], {
       tasks: [
@@ -386,6 +497,64 @@ describe("codex chat actions", () => {
     assert.strictEqual(summary.applied.length, 0);
     assert.ok(summary.skipped.some((line) => line.includes("Unsupported action")));
     assert.ok(summary.skipped.some((line) => line.includes("matching active task")));
+  });
+
+  it("deletes tasks, sections, and subsections with undo snapshots", async () => {
+    const {
+      applyCodexChatActions
+    } = await import("../src/ui/codex-chat-actions.js?delete=1");
+    const deletedTaskIds = [];
+    const savedTasks = [];
+    const savedSettings = [];
+    const settings = {
+      sections: [
+        { id: "section-personal-default", name: "Personal" },
+        { id: "section-temp", name: "Temp" }
+      ],
+      subsections: {
+        "section-personal-default": [
+          { id: "sub-parent", name: "Parent", parentId: "" },
+          { id: "sub-extra", name: "Extra", parentId: "sub-parent" },
+          { id: "sub-child", name: "Child", parentId: "sub-extra" }
+        ],
+        "section-temp": [{ id: "sub-temp", name: "Temp Sub", parentId: "" }]
+      }
+    };
+    const tasks = [
+      { id: "task-extra", title: "Extra task", section: "section-personal-default", subsection: "sub-extra" },
+      { id: "task-delete", title: "Delete me", section: "section-personal-default", subsection: "" },
+      { id: "task-temp", title: "Temp task", section: "section-temp", subsection: "sub-temp" }
+    ];
+
+    const summary = await applyCodexChatActions([
+      { type: "delete_subsection", sectionId: "section-personal-default", subsectionId: "sub-extra" },
+      { type: "delete_task", taskId: "task-delete" },
+      { type: "delete_section", sectionId: "section-temp" },
+      { type: "delete_section", sectionId: "section-personal-default" }
+    ], {
+      tasks,
+      settings,
+      deleteTaskFn: async (taskId) => deletedTaskIds.push(taskId),
+      saveTaskFn: async (task) => savedTasks.push(task),
+      saveSettingsFn: async (nextSettings) => savedSettings.push(nextSettings),
+      loadTasksFn: async () => {}
+    });
+
+    assert.deepStrictEqual(deletedTaskIds, ["task-delete"]);
+    assert.strictEqual(savedTasks.find((task) => task.id === "task-extra").subsection, "sub-parent");
+    assert.strictEqual(savedTasks.find((task) => task.id === "task-temp").section, "");
+    assert.strictEqual(savedSettings[0].subsections["section-personal-default"].some((sub) => sub.id === "sub-extra"), false);
+    assert.strictEqual(savedSettings[0].subsections["section-personal-default"].find((sub) => sub.id === "sub-child").parentId, "sub-parent");
+    assert.strictEqual(savedSettings[0].sections.some((section) => section.id === "section-temp"), false);
+    assert.ok(summary.applied.some((line) => line.includes("Deleted subsection")));
+    assert.ok(summary.applied.some((line) => line.includes("Deleted task")));
+    assert.ok(summary.applied.some((line) => line.includes("Deleted section")));
+    assert.ok(summary.skipped.some((line) => line.includes("Cannot delete default section")));
+    assert.deepStrictEqual(
+      summary.undo.updatedTasks.map((task) => task.id).sort(),
+      ["task-delete", "task-extra", "task-temp"]
+    );
+    assert.ok(summary.undo.previousSettings.subsections["section-personal-default"].some((sub) => sub.id === "sub-extra"));
   });
 
   it("creates and updates sections and subsections", async () => {

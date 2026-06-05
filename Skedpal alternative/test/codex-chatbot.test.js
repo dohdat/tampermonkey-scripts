@@ -120,6 +120,10 @@ class FakeElement {
   closest(selector) {
     let node = this;
     while (node) {
+      const testId = selector.match(/\[data-test-skedpal='([^']+)'\]/)?.[1];
+      if (testId && node.attributes?.["data-test-skedpal"] === testId) {
+        return node;
+      }
       if (
         selector === "[data-test-skedpal='codex-chatbot-close']" &&
         node.attributes?.["data-test-skedpal"] === "codex-chatbot-close"
@@ -185,6 +189,7 @@ const originalFetch = global.fetch;
 const originalHTMLElement = global.HTMLElement;
 const originalChrome = global.chrome;
 const originalConsoleError = console.error;
+const originalFileReader = global.FileReader;
 
 function installDom() {
   const fakeDocument = new FakeDocument();
@@ -211,6 +216,16 @@ async function waitForCondition(predicate) {
   }
 }
 
+function restoreWindowForLaterTests() {
+  global.window = originalWindow;
+  if (global.window && typeof global.window.setTimeout !== "function") {
+    global.window.setTimeout = global.setTimeout;
+  }
+  if (global.window && typeof global.window.clearTimeout !== "function") {
+    global.window.clearTimeout = global.clearTimeout;
+  }
+}
+
 describe("codex chatbot", () => {
   beforeEach(() => {
     installDom();
@@ -219,10 +234,11 @@ describe("codex chatbot", () => {
 
   afterEach(() => {
     global.document = originalDocument;
-    global.window = originalWindow;
+    restoreWindowForLaterTests();
     global.fetch = originalFetch;
     global.HTMLElement = originalHTMLElement;
     global.chrome = originalChrome;
+    global.FileReader = originalFileReader;
     console.error = originalConsoleError;
   });
 
@@ -242,6 +258,7 @@ describe("codex chatbot", () => {
           section: "section-work",
           subsection: "sub-admin",
           completed: false,
+          priority: 4,
           deadline: "2026-06-05T07:00:00.000Z",
           startFrom: "2026-06-04T07:00:00.000Z",
           scheduleStatus: "scheduled",
@@ -301,11 +318,16 @@ describe("codex chatbot", () => {
 
     assert.strictEqual(messages[0].role, "system");
     assert.ok(messages[0].content.includes("<skedpal-actions>"));
+    assert.ok(messages[0].content.includes("internal 5=P1 highest"));
+    assert.ok(messages[0].content.includes("Set action priority with the internal number"));
+    assert.ok(messages[1].content.includes("Priority scale: internal 5=P1 highest"));
     assert.ok(messages[1].content.includes("id=task-plan"));
     assert.ok(messages[1].content.includes("subsection=Admin(sub-admin)"));
+    assert.ok(messages[1].content.includes("priority=P2(internal=4)"));
     assert.ok(messages[1].content.includes("Default TimeMap: Default Map(tm-default)"));
     assert.ok(messages[1].content.includes("templateTimeMapIds=Admin Map(tm-admin)"));
     assert.ok(messages[1].content.includes("templateDurationMin=15"));
+    assert.ok(messages[1].content.includes("templatePriority=P2(internal=4)"));
     assert.ok(messages[1].content.includes("repeat=none"));
     assert.ok(messages[1].content.includes('"unit":"week"'));
     assert.ok(messages[1].content.includes('"weeklyDays":[1,3]'));
@@ -328,6 +350,52 @@ describe("codex chatbot", () => {
     assert.ok(codexPrompt.includes("SYSTEM:"));
     assert.ok(codexPrompt.includes("Active tasks:"));
     assert.ok(codexPrompt.includes("title=Plan project"));
+  });
+
+  it("includes all task ids and prioritizes prompt-referenced subsections", async () => {
+    const { buildCodexChatMessages } = await import("../src/ui/codex-chatbot.js?referenced-subsection=1");
+    const fillerTasks = Array.from({ length: 55 }, (_unused, index) => ({
+      id: `filler-${index}`,
+      title: `Filler task ${index}`,
+      section: "section-personal",
+      subsection: "sub-other",
+      completed: false
+    }));
+    const messages = buildCodexChatMessages({
+      prompt: "Move the tasks under Home tasks into child subsections",
+      tasks: [
+        ...fillerTasks,
+        {
+          id: "home-direct-1",
+          title: "Clean table",
+          section: "section-personal",
+          subsection: "sub-home",
+          completed: false
+        },
+        {
+          id: "home-direct-2",
+          title: "Refill supplies",
+          section: "section-personal",
+          subsection: "sub-home",
+          completed: false
+        }
+      ],
+      settings: {
+        sections: [{ id: "section-personal", name: "Personal" }],
+        subsections: {
+          "section-personal": [
+            { id: "sub-other", name: "Other" },
+            { id: "sub-home", name: "Home tasks" }
+          ]
+        }
+      }
+    });
+
+    assert.ok(messages[1].content.includes("Active task count: 57"));
+    assert.ok(messages[1].content.includes("id=home-direct-1"));
+    assert.ok(messages[1].content.includes("id=home-direct-2"));
+    assert.ok(messages[1].content.includes("id=filler-54"));
+    assert.ok(messages[1].content.indexOf("id=home-direct-1") < messages[1].content.indexOf("id=filler-0"));
   });
 
   it("builds fallback context for sparse inputs", async () => {
@@ -389,6 +457,17 @@ describe("codex chatbot", () => {
     };
     const { requestCodexChatReply } = await import("../src/ui/codex-chatbot.js?actionreply=1");
     const savedTasks = [];
+    const deletedTaskIds = [];
+    const banner = new FakeElement("div");
+    const message = new FakeElement("div");
+    const undoButton = new FakeElement("button");
+    const closeButton = new FakeElement("button");
+    banner.id = "notification-banner";
+    message.id = "notification-message";
+    undoButton.id = "notification-undo";
+    closeButton.id = "notification-close";
+    banner.className = "hidden";
+    [banner, message, undoButton, closeButton].forEach((node) => global.document.body.appendChild(node));
     const reply = await requestCodexChatReply("add restart phone", {
       history: [],
       tasks: [],
@@ -398,6 +477,7 @@ describe("codex chatbot", () => {
       },
       saveTaskFn: async (task) => savedTasks.push(task),
       saveSettingsFn: async () => {},
+      deleteTaskFn: async (taskId) => deletedTaskIds.push(taskId),
       loadTasksFn: async () => {}
     });
 
@@ -405,6 +485,65 @@ describe("codex chatbot", () => {
     assert.ok(reply.includes("I put it in Maintenance."));
     assert.ok(reply.includes("Applied: Created task"));
     assert.strictEqual(reply.includes("<skedpal-actions>"), false);
+    assert.strictEqual(banner.classList.contains("hidden"), false);
+    assert.strictEqual(message.textContent, "Codex changes applied.");
+    assert.strictEqual(undoButton.classList.contains("hidden"), false);
+
+    const undoReply = await requestCodexChatReply("/undo", {
+      history: [],
+      tasks: [],
+      settings: {
+        sections: [{ id: "section-personal-default", name: "Personal" }],
+        subsections: { "section-personal-default": [] }
+      },
+      saveTaskFn: async (task) => savedTasks.push(task),
+      saveSettingsFn: async () => {},
+      deleteTaskFn: async (taskId) => deletedTaskIds.push(taskId),
+      loadTasksFn: async () => {}
+    });
+    assert.ok(undoReply.includes("Undone last Codex changes."));
+    assert.deepStrictEqual(deletedTaskIds, [savedTasks[0].id]);
+  });
+
+  it("undoes Codex action changes from the notification banner", async () => {
+    global.chrome = {
+      runtime: {
+        sendMessage(_message, callback) {
+          callback({
+            ok: true,
+            text: '<skedpal-actions>[{"type":"create_task","title":"Restart phone","sectionId":"section-personal-default"}]</skedpal-actions>'
+          });
+        }
+      }
+    };
+    const { requestCodexChatReply } = await import("../src/ui/codex-chatbot.js?bannerundo=1");
+    const savedTasks = [];
+    const deletedTaskIds = [];
+    const banner = new FakeElement("div");
+    const message = new FakeElement("div");
+    const undoButton = new FakeElement("button");
+    banner.id = "notification-banner";
+    message.id = "notification-message";
+    undoButton.id = "notification-undo";
+    banner.className = "hidden";
+    [banner, message, undoButton].forEach((node) => global.document.body.appendChild(node));
+    await requestCodexChatReply("add restart phone", {
+      history: [],
+      tasks: [],
+      settings: {
+        sections: [{ id: "section-personal-default", name: "Personal" }],
+        subsections: { "section-personal-default": [] }
+      },
+      saveTaskFn: async (task) => savedTasks.push(task),
+      saveSettingsFn: async () => {},
+      deleteTaskFn: async (taskId) => deletedTaskIds.push(taskId),
+      loadTasksFn: async () => {}
+    });
+
+    await undoButton.onclick();
+    assert.deepStrictEqual(deletedTaskIds, [savedTasks[0].id]);
+    const undoReply = await requestCodexChatReply("/undo", { loadTasksFn: async () => {} });
+    assert.strictEqual(undoReply, "No Codex changes to undo.");
   });
 
   it("opens, sends a prompt, renders the reply, and cleans up", async () => {
@@ -432,6 +571,7 @@ describe("codex chatbot", () => {
 
     assert.ok(panel.classList.contains("hidden"));
     assert.strictEqual(panel.hidden, true);
+    assert.strictEqual(panel.attributes["data-skedpal-tooltip-ignore"], "true");
     toggle.listeners.click();
     assert.strictEqual(panel.classList.contains("hidden"), false);
     assert.strictEqual(panel.hidden, false);
@@ -450,6 +590,176 @@ describe("codex chatbot", () => {
     cleanup();
     assert.strictEqual(fakeDocument.body.children.length, 0);
     assert.strictEqual(toggle.listeners.click, undefined);
+  });
+
+  it("attaches pasted clipboard images to the next Codex chat request", async () => {
+    const fakeDocument = installDom();
+    const sentMessages = [];
+    global.FileReader = class {
+      readAsDataURL(file) {
+        this.result = file.dataUrl;
+        this.onload?.();
+      }
+    };
+    global.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          sentMessages.push(message);
+          callback({ ok: true, text: "That image shows the task list." });
+        }
+      }
+    };
+
+    const { initCodexChatbot } = await import("../src/ui/codex-chatbot.js?image-paste=1");
+    const cleanup = initCodexChatbot();
+    const root = findByTestId(fakeDocument.body, "codex-chatbot-root");
+    const input = findByTestId(root, "codex-chatbot-input");
+    const form = findByTestId(root, "codex-chatbot-form");
+    const attachments = findByTestId(root, "codex-chatbot-attachments");
+    let prevented = false;
+
+    await input.listeners.paste({
+      clipboardData: {
+        items: [{
+          type: "image/png",
+          getAsFile: () => ({
+            dataUrl: "data:image/png;base64,c2NyZWVuc2hvdA==",
+            name: "screenshot.png",
+            type: "image/png"
+          })
+        }]
+      },
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(attachments.classList.contains("hidden"), false);
+    assert.strictEqual(attachments.children.length, 1);
+    input.value = "What changed?";
+    form.listeners.submit({ preventDefault: () => {} });
+    await waitForCondition(() => sentMessages.length === 1);
+
+    assert.strictEqual(sentMessages[0].attachments.length, 1);
+    assert.strictEqual(sentMessages[0].attachments[0].name, "screenshot.png");
+    assert.strictEqual(sentMessages[0].attachments[0].dataUrl, "data:image/png;base64,c2NyZWVuc2hvdA==");
+    assert.ok(sentMessages[0].prompt.includes("USER:\nWhat changed?"));
+    assert.strictEqual(attachments.classList.contains("hidden"), true);
+    cleanup();
+  });
+
+  it("removes pasted clipboard images before sending", async () => {
+    const fakeDocument = installDom();
+    const sentMessages = [];
+    global.FileReader = class {
+      readAsDataURL(file) {
+        this.result = file.dataUrl;
+        this.onload?.();
+      }
+    };
+    global.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          sentMessages.push(message);
+          callback({ ok: true, text: "ok" });
+        }
+      }
+    };
+    const { initCodexChatbot } = await import("../src/ui/codex-chatbot.js?image-remove=1");
+    const cleanup = initCodexChatbot();
+    const root = findByTestId(fakeDocument.body, "codex-chatbot-root");
+    const input = findByTestId(root, "codex-chatbot-input");
+    const form = findByTestId(root, "codex-chatbot-form");
+    const attachments = findByTestId(root, "codex-chatbot-attachments");
+
+    await input.listeners.paste({
+      clipboardData: {
+        items: [{ type: "image/png", getAsFile: () => ({ dataUrl: "data:image/png;base64,cmVtb3Zl", name: "remove.png", type: "image/png" }) }]
+      },
+      preventDefault: () => {}
+    });
+    const remove = findByTestId(attachments, "codex-chatbot-attachment-remove");
+    attachments.listeners.click({ target: remove, preventDefault: () => {} });
+    assert.strictEqual(attachments.classList.contains("hidden"), true);
+
+    input.value = "No image now";
+    form.listeners.submit({ preventDefault: () => {} });
+    await waitForCondition(() => sentMessages.length === 1);
+    assert.strictEqual(sentMessages[0].attachments, undefined);
+    cleanup();
+  });
+
+  it("handles attachment helper fallbacks and read errors", async () => {
+    const {
+      formatCodexChatAttachmentSummary,
+      getCodexChatClipboardImageFiles,
+      readCodexChatImageAttachments,
+      renderCodexChatAttachmentPreviews
+    } = await import("../src/ui/codex-chat-attachments.js?helper-branches=1");
+    const fakeDocument = installDom();
+    const fileFromList = { dataUrl: "data:image/png;base64,bGlzdA==", name: "", type: "image/png" };
+    global.FileReader = class {
+      readAsDataURL(file) {
+        this.result = file.dataUrl;
+        this.onload?.();
+      }
+    };
+
+    assert.deepStrictEqual(getCodexChatClipboardImageFiles({ clipboardData: { files: [fileFromList] } }), [fileFromList]);
+    assert.deepStrictEqual(getCodexChatClipboardImageFiles({ clipboardData: { items: [{ type: "text/plain" }] } }), []);
+    const attachments = await readCodexChatImageAttachments({ clipboardData: { files: [fileFromList] } });
+    assert.strictEqual(attachments[0].name, "clipboard-image.png");
+    assert.strictEqual(formatCodexChatAttachmentSummary(), "");
+    assert.ok(formatCodexChatAttachmentSummary(attachments).includes("[Image: clipboard-image.png]"));
+
+    const container = fakeDocument.createElement("div");
+    renderCodexChatAttachmentPreviews(null, attachments, (node) => node);
+    renderCodexChatAttachmentPreviews(container, [], (node) => node);
+    assert.strictEqual(container.classList.contains("hidden"), true);
+
+    global.FileReader = undefined;
+    await assert.rejects(
+      () => readCodexChatImageAttachments({ clipboardData: { files: [fileFromList] } }),
+      /Clipboard image reading is not available/
+    );
+  });
+
+  it("resumes the previous Codex chat from the slash command", async () => {
+    const fakeDocument = installDom();
+    const sentMessages = [];
+    global.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          sentMessages.push(message);
+          callback({ ok: true, text: "Resumed previous Codex chat." });
+        }
+      }
+    };
+
+    const { initCodexChatbot } = await import("../src/ui/codex-chatbot.js?resume-widget=1");
+    const cleanup = initCodexChatbot();
+    const root = findByTestId(fakeDocument.body, "codex-chatbot-root");
+    const toggle = findByTestId(root, "codex-chatbot-toggle");
+    const form = findByTestId(root, "codex-chatbot-form");
+    const input = findByTestId(root, "codex-chatbot-input");
+    const messages = findByTestId(root, "codex-chatbot-messages");
+    const status = findByTestId(root, "codex-chatbot-status");
+
+    toggle.listeners.click();
+    input.value = "/resume";
+    form.listeners.submit({ preventDefault: () => {} });
+    assert.strictEqual(status.textContent, "Resuming...");
+    await waitForCondition(() => messages.children.length === 2);
+
+    assert.deepStrictEqual(sentMessages[0], {
+      type: "codex-chat",
+      prompt: "",
+      resume: true
+    });
+    assert.strictEqual(messages.children[1].children[1].textContent, "Resumed previous Codex chat.");
+
+    cleanup();
   });
 
   it("shows validation and API-key errors", async () => {
@@ -629,6 +939,61 @@ describe("codex chatbot", () => {
       await requestCodexCliChat("hello"),
       { ok: false, error: "The message port closed." }
     );
+  });
+
+  it("sends image attachments through the Codex CLI client", async () => {
+    const sentMessages = [];
+    global.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          sentMessages.push(message);
+          callback({ ok: true, text: "ok" });
+        }
+      }
+    };
+    const { requestCodexCliChat } = await import("../src/ui/codex-cli-client.js?attachments=1");
+    await requestCodexCliChat("describe", {
+      attachments: [{ dataUrl: "data:image/png;base64,aW1n", name: "clip.png", type: "image/png" }]
+    });
+
+    assert.deepStrictEqual(sentMessages[0], {
+      attachments: [{ dataUrl: "data:image/png;base64,aW1n", name: "clip.png", type: "image/png" }],
+      type: "codex-chat",
+      prompt: "describe",
+      resume: false
+    });
+  });
+
+  it("sends resume requests with optional follow-up context", async () => {
+    const sentMessages = [];
+    global.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          sentMessages.push(message);
+          callback({ ok: true, text: "continued" });
+        }
+      }
+    };
+    const { requestCodexCliResume } = await import("../src/ui/codex-cli-client.js?resume=1");
+    assert.deepStrictEqual(
+      await requestCodexCliResume(),
+      { ok: true, text: "continued" }
+    );
+    assert.deepStrictEqual(sentMessages[0], {
+      type: "codex-chat",
+      prompt: "",
+      resume: true
+    });
+
+    const { requestCodexChatReply } = await import("../src/ui/codex-chatbot.js?resume-reply=1");
+    const reply = await requestCodexChatReply("/resume what changed?", {
+      history: [],
+      tasks: [],
+      settings: {}
+    });
+    assert.strictEqual(reply, "continued");
+    assert.strictEqual(sentMessages[1].resume, true);
+    assert.ok(sentMessages[1].prompt.includes("USER:\nwhat changed?"));
   });
 
   it("uses a fallback Codex chat error when background omits one", async () => {

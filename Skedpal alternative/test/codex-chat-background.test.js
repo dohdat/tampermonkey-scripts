@@ -81,6 +81,56 @@ describe("codex chat background", () => {
     assert.deepStrictEqual(response, { ok: true, text: "answer" });
   });
 
+  it("passes image attachments to the native Codex host", async () => {
+    const port = createFakePort();
+    global.chrome = {
+      runtime: {
+        connectNative() {
+          return port;
+        }
+      }
+    };
+    const { handleCodexChatMessage } = await import("../src/background/codex-chat.js?attachments");
+    handleCodexChatMessage({
+      attachments: [{ dataUrl: "data:image/png;base64,aW1hZ2U=", name: "clip.png", type: "image/png" }],
+      prompt: "describe this",
+      type: "codex-chat"
+    }, () => {});
+
+    assert.deepStrictEqual(port.postedMessages[0], {
+      attachments: [{ dataUrl: "data:image/png;base64,aW1hZ2U=", name: "clip.png", type: "image/png" }],
+      type: "chat",
+      requestId: 1,
+      prompt: "describe this"
+    });
+  });
+
+  it("posts resume requests to the native Codex host without requiring a prompt", async () => {
+    const port = createFakePort();
+    global.chrome = {
+      runtime: {
+        connectNative() {
+          return port;
+        }
+      }
+    };
+    const { handleCodexChatMessage } = await import("../src/background/codex-chat.js?resume");
+    let response = null;
+    const keepAlive = handleCodexChatMessage({ type: "codex-chat", resume: true }, (nextResponse) => {
+      response = nextResponse;
+    });
+
+    assert.strictEqual(keepAlive, true);
+    assert.deepStrictEqual(port.postedMessages[0], {
+      type: "resume",
+      requestId: 1,
+      prompt: ""
+    });
+
+    port.emitMessage({ type: "codex-chat-done", requestId: 1, text: "resumed" });
+    assert.deepStrictEqual(response, { ok: true, text: "resumed" });
+  });
+
   it("reports when native messaging is unavailable", async () => {
     global.chrome = { runtime: {} };
     const { handleCodexChatMessage } = await import("../src/background/codex-chat.js?unavailable");

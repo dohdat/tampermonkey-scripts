@@ -56,6 +56,7 @@ import {
 } from "./prune.js";
 import { pruneGoogleCalendarTaskStateSettings } from "../core/google-calendar-task-completions.js";
 import { ensureRepeatAnchors } from "./repeat-anchor.js";
+import { CODEX_CHAT_REQUEST_TYPE, handleCodexChatMessage } from "./codex-chat.js";
 
 function getMissedOccurrences(expectedOccurrences, scheduledOccurrences, isDeferred) {
   if (isDeferred) {return 0;}
@@ -526,6 +527,7 @@ const MESSAGE_HANDLERS = {
   "auto-reschedule-settings-updated": handleAutoRescheduleSettingsUpdatedMessage,
   "calendar-event-reminder-settings-updated": handleCalendarEventReminderSettingsUpdatedMessage,
   "task-deadline-reminders-updated": handleTaskDeadlineReminderUpdatedMessage,
+  [CODEX_CHAT_REQUEST_TYPE]: handleCodexChatMessage,
   ping: (_message, sendResponse) => { sendResponse({ ok: true }); return false; }
 };
 

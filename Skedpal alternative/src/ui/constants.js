@@ -1,14 +1,5 @@
 import {
-  EIGHT, FIFTEEN, FOURTEEN, FOUR,
-  HOURS_PER_DAY,
-  MINUTES_PER_HOUR,
-  ONE,
-  SIX, SIX_THOUSAND_FIVE_HUNDRED, SIXTEEN,
-  TWO, THREE,
-  TWELVE,
-  TWENTY,
-  TWENTY_FOUR,
-  ZERO
+  EIGHT, FIFTEEN, FOURTEEN, FOUR, HOURS_PER_DAY, MINUTES_PER_HOUR, ONE, SIX, SIX_THOUSAND_FIVE_HUNDRED, SIXTEEN, TWO, THREE, TWELVE, TWENTY, TWENTY_FOUR, ZERO
 } from "../constants.js";
 import { themeColors } from "./theme.js";
 
@@ -127,6 +118,11 @@ export const TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS = Object.freeze({ a: "task-men
 export const TASK_SELECTION_BULK_SHORTCUT_FOCUS_FIELDS = Object.freeze({ e: "", m: "moveTo", n: "minBlock", p: "priority", u: "duration" });
 export const UI_GLOBAL_SEARCH_RESULT_LIMIT = 40, UI_GLOBAL_SEARCH_SUGGESTION_LIMIT = 18;
 export const UI_GLOBAL_SEARCH_GROUP_ORDER = Object.freeze(["Commands", "Navigation", "Tasks", "Sections", "Templates", "TimeMaps", "Settings", "Reports"]);
+export const CODEX_CHATBOT_HISTORY_MAX_MESSAGES = EIGHT;
+export const CODEX_CHATBOT_CONTEXT_TASK_LIMIT = 50;
+export const CODEX_CHATBOT_CONTEXT_SUBSECTION_LIMIT = 80;
+export const CODEX_CHATBOT_ACTIONS_OPEN_TAG = "<skedpal-actions>";
+export const CODEX_CHATBOT_ACTIONS_CLOSE_TAG = "</skedpal-actions>";
 export const TASK_COMPLETE_SOUND_NOTES = Object.freeze([TASK_COMPLETE_SOUND_NOTE_E5, TASK_COMPLETE_SOUND_NOTE_G5, TASK_COMPLETE_SOUND_NOTE_C6]);
 export const REPORT_PRIORITY_RGB_VAR_BY_VALUE = {
   1: "--color-green-500-rgb",
@@ -171,6 +167,8 @@ export const ICON_BUTTON_VARIANT_DEFAULT = "default";
 export const ICON_BUTTON_VARIANT_CLASS_BY_NAME = Object.freeze({ add: "title-icon-btn--add", edit: "title-icon-btn--edit", delete: "title-icon-btn--delete" });
 export const ICON_BUTTON_PRESET_BY_NAME = Object.freeze({ add: Object.freeze({ iconSvg: plusIconSvg, variant: "add" }), edit: Object.freeze({ iconSvg: editIconSvg, variant: "edit" }), delete: Object.freeze({ iconSvg: removeIconSvg, variant: "delete" }) });
 export const searchIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="4.75"></circle><path d="m12 12 4 4"></path></svg>`;
+export const chatBubbleIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A3.5 3.5 0 0 1 7.5 2h5A3.5 3.5 0 0 1 16 5.5v3A3.5 3.5 0 0 1 12.5 12H10l-4 3v-3.2A3.5 3.5 0 0 1 4 8.5v-3Z"></path><path d="M7 6.4h6M7 9h3.5"></path></svg>`;
+export const sendIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 17 3l-4 14-3-6-7-1Z"></path><path d="m10 11 7-8"></path></svg>`;
 export const sortIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v12"></path><path d="m4 6 2-2 2 2"></path><path d="M14 16V4"></path><path d="m12 14 2 2 2-2"></path></svg>`;
 export const priorityFlagIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v14"></path><path d="M6 4.5h7l-1.5 2.6L13 9.5H6Z"></path></svg>`;
 export const priorityFlagFilledIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M4.75 2.75v13.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M6 4h8.1c.45 0 .72.5.47.88L12.95 7.4l1.62 2.52c.25.39-.02.88-.47.88H6Z" fill="currentColor"></path></svg>`;

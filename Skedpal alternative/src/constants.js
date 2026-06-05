@@ -197,6 +197,9 @@ export const GROQ_RATE_LIMIT_FALLBACK_MODELS = Object.freeze([
   "openai/gpt-oss-20b",
   "qwen/qwen3-32b"
 ]);
+export const CODEX_CHAT_HOST_NAME = "com.skedpal_scheduler.codex_chat";
+export const CODEX_CHAT_REQUEST_TYPE = "codex-chat";
+export const CODEX_CHAT_TIMEOUT_MS = ONE_TWENTY * MS_PER_SECOND;
 export const CALENDAR_EVENT_MODAL_TASK_EYEBROW = "Scheduled task";
 export const CALENDAR_EVENT_MODAL_EXTERNAL_EYEBROW = "Google Calendar";
 export const GOOGLE_CALENDAR_SKEDPAL_SOURCE = "personal-skedpal";

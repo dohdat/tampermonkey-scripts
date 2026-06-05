@@ -1,0 +1,181 @@
+import assert from "assert";
+import { afterEach, describe, it } from "mocha";
+
+const originalChrome = global.chrome;
+const originalSetTimeout = global.setTimeout;
+const originalClearTimeout = global.clearTimeout;
+
+function createFakePort() {
+  const messageListeners = [];
+  const disconnectListeners = [];
+  return {
+    postedMessages: [],
+    onMessage: {
+      addListener(listener) {
+        messageListeners.push(listener);
+      }
+    },
+    onDisconnect: {
+      addListener(listener) {
+        disconnectListeners.push(listener);
+      }
+    },
+    postMessage(message) {
+      this.postedMessages.push(message);
+    },
+    emitMessage(message) {
+      messageListeners.forEach((listener) => listener(message));
+    },
+    emitDisconnect() {
+      disconnectListeners.forEach((listener) => listener());
+    }
+  };
+}
+
+describe("codex chat background", () => {
+  afterEach(async () => {
+    const module = await import("../src/background/codex-chat.js?cleanup");
+    module.resetCodexChatForTests();
+    global.chrome = originalChrome;
+    global.setTimeout = originalSetTimeout;
+    global.clearTimeout = originalClearTimeout;
+  });
+
+  it("rejects a missing prompt", async () => {
+    const { handleCodexChatMessage } = await import("../src/background/codex-chat.js?missing");
+    let response = null;
+    const keepAlive = handleCodexChatMessage({ type: "codex-chat" }, (nextResponse) => {
+      response = nextResponse;
+    });
+
+    assert.strictEqual(keepAlive, false);
+    assert.deepStrictEqual(response, { ok: false, error: "Codex chat prompt is missing." });
+  });
+
+  it("posts chat prompts to the native Codex host and resolves responses", async () => {
+    const port = createFakePort();
+    const requestedHosts = [];
+    global.chrome = {
+      runtime: {
+        connectNative(hostName) {
+          requestedHosts.push(hostName);
+          return port;
+        }
+      }
+    };
+    const { handleCodexChatMessage } = await import("../src/background/codex-chat.js?success");
+    let response = null;
+    const keepAlive = handleCodexChatMessage({ type: "codex-chat", prompt: "hello" }, (nextResponse) => {
+      response = nextResponse;
+    });
+
+    assert.strictEqual(keepAlive, true);
+    assert.deepStrictEqual(requestedHosts, ["com.skedpal_scheduler.codex_chat"]);
+    assert.deepStrictEqual(port.postedMessages[0], {
+      type: "chat",
+      requestId: 1,
+      prompt: "hello"
+    });
+
+    port.emitMessage({ type: "codex-chat-done", requestId: 1, text: "answer" });
+    assert.deepStrictEqual(response, { ok: true, text: "answer" });
+  });
+
+  it("reports when native messaging is unavailable", async () => {
+    global.chrome = { runtime: {} };
+    const { handleCodexChatMessage } = await import("../src/background/codex-chat.js?unavailable");
+    let response = null;
+    const keepAlive = handleCodexChatMessage({ type: "codex-chat", prompt: "hello" }, (nextResponse) => {
+      response = nextResponse;
+    });
+
+    assert.strictEqual(keepAlive, false);
+    assert.deepStrictEqual(response, { ok: false, error: "Could not connect to Codex chat helper." });
+  });
+
+  it("returns native post failures to the requester", async () => {
+    const port = createFakePort();
+    port.postMessage = () => {
+      throw new Error("Cannot post to native host.");
+    };
+    global.chrome = {
+      runtime: {
+        connectNative() {
+          return port;
+        }
+      }
+    };
+    const { handleCodexChatMessage } = await import("../src/background/codex-chat.js?postfail");
+    let response = null;
+    const keepAlive = handleCodexChatMessage({ type: "codex-chat", prompt: "hello" }, (nextResponse) => {
+      response = nextResponse;
+    });
+
+    assert.strictEqual(keepAlive, true);
+    assert.deepStrictEqual(response, { ok: false, error: "Cannot post to native host." });
+  });
+
+  it("returns native host error responses", async () => {
+    const port = createFakePort();
+    global.chrome = {
+      runtime: {
+        connectNative() {
+          return port;
+        }
+      }
+    };
+    const { handleCodexChatMessage } = await import("../src/background/codex-chat.js?nativeerror");
+    let response = null;
+    handleCodexChatMessage({ type: "codex-chat", prompt: "hello" }, (nextResponse) => {
+      response = nextResponse;
+    });
+
+    port.emitMessage({ type: "codex-chat-error", requestId: 1 });
+    assert.deepStrictEqual(response, { ok: false, error: "Codex chat failed." });
+  });
+
+  it("times out pending Codex chat requests", async () => {
+    const port = createFakePort();
+    const timers = [];
+    global.setTimeout = (callback) => {
+      timers.push(callback);
+      return timers.length;
+    };
+    global.clearTimeout = () => {};
+    global.chrome = {
+      runtime: {
+        connectNative() {
+          return port;
+        }
+      }
+    };
+    const { handleCodexChatMessage } = await import("../src/background/codex-chat.js?timeout");
+    let response = null;
+    handleCodexChatMessage({ type: "codex-chat", prompt: "hello" }, (nextResponse) => {
+      response = nextResponse;
+    });
+
+    timers[0]();
+    assert.deepStrictEqual(response, { ok: false, error: "Timed out waiting for Codex chat." });
+  });
+
+  it("rejects pending chat requests when the native host disconnects", async () => {
+    const port = createFakePort();
+    global.chrome = {
+      runtime: {
+        lastError: { message: "Native host has exited." },
+        connectNative() {
+          return port;
+        }
+      }
+    };
+    const { handleCodexChatMessage } = await import("../src/background/codex-chat.js?disconnect");
+    let response = null;
+    handleCodexChatMessage({ type: "codex-chat", prompt: "hello" }, (nextResponse) => {
+      response = nextResponse;
+    });
+
+    port.emitDisconnect();
+    assert.deepStrictEqual(response, { ok: false, error: "Native host has exited." });
+  });
+});

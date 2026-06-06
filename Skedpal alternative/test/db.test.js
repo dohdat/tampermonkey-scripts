@@ -8,6 +8,7 @@ import {
   deleteTaskImage,
   deleteTimeMap,
   getCalendarCacheEntry,
+  getAllChatSkills,
   getAllTasks,
   getAllTaskImages,
   getAllTaskTemplates,
@@ -17,6 +18,7 @@ import {
   restoreBackup,
   saveBackup,
   saveCalendarCacheEntry,
+  saveChatSkill,
   saveSettings,
   saveTask,
   saveTasks,
@@ -24,6 +26,7 @@ import {
   saveTaskTemplate,
   saveTimeMap,
   deleteTaskTemplate,
+  deleteChatSkill,
   trimTaskCollection
 } from "../src/data/db.js";
 import { DB_VERSION, STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY } from "../src/constants.js";
@@ -36,7 +39,8 @@ const STORES = [
   "backups",
   "task-templates",
   "calendar-cache",
-  "task-images"
+  "task-images",
+  "chat-skills"
 ];
 
 function openRawDb() {
@@ -283,6 +287,20 @@ describe("db", () => {
     assert.strictEqual(settings.animationsEnabled, false);
   });
 
+  it("saveChatSkill and deleteChatSkill round trip", async () => {
+    const skill = {
+      id: "skill-1",
+      name: "Daily standup",
+      trigger: "daily-standup",
+      instructions: "Create standup notes."
+    };
+    const saved = await saveChatSkill(skill);
+    assert.deepStrictEqual(saved, skill);
+    assert.deepStrictEqual(await getAllChatSkills(), [skill]);
+    await deleteChatSkill(skill.id);
+    assert.deepStrictEqual(await getAllChatSkills(), []);
+  });
+
   it("persists the task completion sound setting override", async () => {
     await saveSettings({ taskCompletionSoundEnabled: false });
 
@@ -367,6 +385,24 @@ describe("db", () => {
     };
     await restoreBackup(snapshot);
     assert.deepStrictEqual(await getAllTaskTemplates(), snapshot.taskTemplates);
+  });
+
+  it("restoreBackup writes chat skills from snapshot", async () => {
+    const snapshot = {
+      createdAt: "2026-01-08T14:00:00.000Z",
+      tasks: [],
+      timeMaps: [],
+      taskTemplates: [],
+      chatSkills: [{
+        id: "skill-1",
+        name: "Daily standup",
+        trigger: "daily-standup",
+        instructions: "Create standup notes."
+      }],
+      settings: { ...DEFAULT_SETTINGS }
+    };
+    await restoreBackup(snapshot);
+    assert.deepStrictEqual(await getAllChatSkills(), snapshot.chatSkills);
   });
 
   it("restoreBackup throws when snapshot is missing", async () => {

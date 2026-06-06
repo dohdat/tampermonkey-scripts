@@ -23,8 +23,11 @@ import {
   showCodexChatUndoBanner,
   undoCodexChatActions
 } from "./codex-chat-undo.js";
+import { getAllChatSkills } from "../data/db.js";
 import { requestCodexCliCancel, requestCodexCliChat, requestCodexCliResume, requestCodexCliWarm } from "./codex-cli-client.js";
 import { buildCodexChatWidget } from "./codex-chat-widget.js";
+import { resolveChatSkillPrompt } from "./chat-skills.js";
+import { initCodexChatSkillPicker } from "./codex-chat-skill-picker.js";
 import { state } from "./state/page-state.js";
 import { resolveCodexChatQueryResponse } from "./codex-chat-query.js";
 
@@ -41,6 +44,8 @@ let lastActionUndoActivityId = "";
 let pendingActionConfirmation = null;
 let pendingImageAttachments = [];
 let refs = null;
+let chatSkillLoader = getAllChatSkills;
+let chatSkillPicker = null;
 
 function setTestId(node, value) { node.setAttribute("data-test-skedpal", value); return node; }
 
@@ -141,6 +146,8 @@ function setOpen(isOpen) {
   refs.toggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
   if (isOpen) {
     refs.input?.focus?.();
+  } else {
+    chatSkillPicker?.clear();
   }
 }
 
@@ -199,11 +206,25 @@ function buildCodexPromptOptions(prompt, resumePrompt, options = {}) {
   };
 }
 
-function buildCodexRequest(prompt, options = {}) {
+async function buildCodexRequest(prompt, options = {}) {
   const resumePrompt = parseResumeCommand(prompt);
+  const resolvedSkill = resumePrompt === null
+    ? await resolveChatSkillPrompt(prompt, {
+      loadSkillsFn: options.loadChatSkillsFn,
+      skills: options.chatSkills
+    })
+    : { prompt };
+  if (resolvedSkill.missing) {
+    return {
+      missingSkillReply: resolvedSkill.reply,
+      prompt,
+      resume: false
+    };
+  }
+  const effectivePrompt = resolvedSkill.prompt || prompt;
   const codexPrompt = resumePrompt === ""
     ? ""
-    : buildCodexChatPrompt(buildCodexPromptOptions(prompt, resumePrompt, options));
+    : buildCodexChatPrompt(buildCodexPromptOptions(effectivePrompt, resumePrompt, options));
   return {
     attachments: options.attachments || [],
     prompt: codexPrompt,
@@ -223,7 +244,11 @@ export async function requestCodexChatReply(prompt, options = {}) {
   if (isUndoCommand(prompt)) {
     return await undoLastCodexChanges(options);
   }
-  const request = buildCodexRequest(prompt, options);
+  const request = await buildCodexRequest(prompt, options);
+  if (request.missingSkillReply) {
+    clearPendingActionConfirmation();
+    return request.missingSkillReply;
+  }
   const response = await sendCodexRequest(request, { onClientRequestId: options.onClientRequestId, onDelta: options.onDelta });
   if (!response?.ok) {
     throw new Error(response?.error || "Codex chat failed.");
@@ -290,6 +315,7 @@ async function sendCurrentPrompt() {
   refs.input.value = "";
   pendingImageAttachments = [];
   renderPendingImageAttachments();
+  chatSkillPicker?.clear();
   setStatus(getPromptStatus(submission.prompt), "loading");
   renderMessage("user", submission.userMessage);
   chatHistory.push({ role: "user", content: submission.userMessage });
@@ -305,7 +331,7 @@ async function sendCurrentPrompt() {
     updateMessageContent(assistantMessage, streamedReply);
   }
   try {
-    const reply = await requestCodexChatReply(submission.prompt, { attachments: submission.attachments, onClientRequestId: handleClientRequestId, onDelta: handleCodexDelta });
+    const reply = await requestCodexChatReply(submission.prompt, { attachments: submission.attachments, loadChatSkillsFn: chatSkillLoader, onClientRequestId: handleClientRequestId, onDelta: handleCodexDelta });
     chatHistory.push({ role: "assistant", content: reply });
     trimHistory();
     if (assistantMessage) { updateMessageContent(assistantMessage, reply); } else { renderMessage("assistant", reply); }
@@ -410,6 +436,7 @@ function handleCancelClick(event) {
 }
 
 function handleInputKeydown(event) {
+  if (chatSkillPicker?.handleKeydown(event)) {return;}
   if (event.key === "Escape") {
     event.preventDefault();
     setOpen(false);
@@ -446,9 +473,11 @@ async function handleInputPaste(event) {
   }
 }
 
-export function initCodexChatbot() {
+export function initCodexChatbot(options = {}) {
   if (typeof document === "undefined" || !document.body) {return () => {};}
+  chatSkillLoader = options.loadChatSkillsFn || getAllChatSkills;
   refs = buildCodexChatWidget();
+  chatSkillPicker = initCodexChatSkillPicker({ input: refs.input, skillList: refs.skillList, loadSkillsFn: chatSkillLoader });
   document.body.appendChild(refs.root);
   refs.root.addEventListener("click", handleRootClick);
   refs.root.addEventListener("pointerdown", handleRootPointerDown);
@@ -478,12 +507,15 @@ export function initCodexChatbot() {
     document.removeEventListener?.("keydown", handleDocumentKeydown);
     currentRefs.root?.remove?.();
     if (refs === currentRefs) {
+      chatSkillPicker?.cleanup();
+      chatSkillPicker = null;
       refs = null;
       activeCodexRequestId = "";
       isSending = false;
       lastActionUndoActivityId = "";
       pendingActionConfirmation = null;
       pendingImageAttachments = [];
+      chatSkillLoader = getAllChatSkills;
     }
   };
 }

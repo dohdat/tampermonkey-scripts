@@ -120,6 +120,10 @@ class FakeElement {
   closest(selector) {
     let node = this;
     while (node) {
+      const dataAttr = selector.match(/^\[data-([a-z0-9-]+)\]$/)?.[1];
+      if (dataAttr && node.attributes?.[`data-${dataAttr}`] !== undefined) {
+        return node;
+      }
       const testId = selector.match(/\[data-test-skedpal='([^']+)'\]/)?.[1];
       if (testId && node.attributes?.["data-test-skedpal"] === testId) {
         return node;
@@ -146,6 +150,11 @@ class FakeElement {
       siblings.splice(index, 1);
     }
     this.parentElement = null;
+  }
+
+  replaceChildren(...children) {
+    this.children = [];
+    children.forEach((child) => this.appendChild(child));
   }
 }
 
@@ -545,6 +554,59 @@ describe("codex chatbot", () => {
     });
     assert.ok(undoReply.includes("Undone last Codex changes."));
     assert.deepStrictEqual(deletedTaskIds, [savedTasks[0].id]);
+  });
+
+  it("expands a saved chat skill before sending to Codex", async () => {
+    const sentMessages = [];
+    global.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          sentMessages.push(message);
+          callback({ ok: true, text: "standup notes" });
+        }
+      }
+    };
+    const { requestCodexChatReply } = await import("../src/ui/codex-chatbot.js?skill-reply=1");
+    const reply = await requestCodexChatReply("$ daily-standup include blockers", {
+      chatSkills: [{
+        id: "skill-1",
+        name: "Daily standup",
+        trigger: "daily-standup",
+        instructions: "Create Yesterday, Today, and Blockers."
+      }],
+      history: [],
+      tasks: [],
+      settings: {},
+      timeMaps: []
+    });
+
+    assert.strictEqual(reply, "standup notes");
+    assert.strictEqual(sentMessages.length, 1);
+    assert.ok(sentMessages[0].prompt.includes('Run the saved SkedPal chat skill "Daily standup".'));
+    assert.ok(sentMessages[0].prompt.includes("Additional user input:\ninclude blockers"));
+  });
+
+  it("does not call Codex when a chat skill trigger is missing", async () => {
+    const sentMessages = [];
+    global.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          sentMessages.push(message);
+          callback({ ok: true, text: "should not happen" });
+        }
+      }
+    };
+    const { requestCodexChatReply } = await import("../src/ui/codex-chatbot.js?missing-skill=1");
+    const reply = await requestCodexChatReply("$missing", {
+      chatSkills: [],
+      history: [],
+      tasks: [],
+      settings: {},
+      timeMaps: []
+    });
+
+    assert.strictEqual(reply, "No saved skill found for $missing. Add it in Settings > Skills.");
+    assert.deepStrictEqual(sentMessages, []);
   });
 
   it("undoes Codex action changes from the notification banner", async () => {
@@ -964,6 +1026,82 @@ describe("codex chatbot", () => {
     cleanup();
     assert.strictEqual(fakeDocument.body.children.length, 0);
     assert.strictEqual(toggle.listeners.click, undefined);
+  });
+
+  it("shows saved chat skills after typing dollar and selects with keyboard", async () => {
+    const fakeDocument = installDom();
+    global.chrome = {
+      runtime: {
+        sendMessage(_message, callback) {
+          callback({ ok: true, text: "warm" });
+        }
+      }
+    };
+
+    const { initCodexChatbot } = await import("../src/ui/codex-chatbot.js?skill-picker=1");
+    const cleanup = initCodexChatbot({
+      loadChatSkillsFn: async () => [
+        { id: "skill-2", name: "Weekly review", trigger: "weekly-review", instructions: "Review week." },
+        { id: "skill-1", name: "Daily standup", trigger: "daily-standup", instructions: "Stand up." }
+      ]
+    });
+    const root = findByTestId(fakeDocument.body, "codex-chatbot-root");
+    const toggle = findByTestId(root, "codex-chatbot-toggle");
+    const input = findByTestId(root, "codex-chatbot-input");
+    const skillList = findByTestId(root, "codex-chatbot-skill-list");
+
+    toggle.listeners.click();
+    input.value = "$";
+    input.listeners.input();
+    await waitForCondition(() => skillList.children.length === 2);
+
+    assert.strictEqual(skillList.hidden, false);
+    assert.strictEqual(skillList.children[0].dataset.codexChatSkillTrigger, "daily-standup");
+    assert.strictEqual(skillList.children[1].dataset.codexChatSkillTrigger, "weekly-review");
+
+    input.listeners.keydown({ key: "ArrowDown", preventDefault() {} });
+    input.listeners.keydown({ key: "Enter", preventDefault() {} });
+
+    assert.strictEqual(input.value, "$weekly-review ");
+    assert.strictEqual(skillList.hidden, true);
+    cleanup();
+  });
+
+  it("filters saved chat skills after the dollar trigger and selects with click", async () => {
+    const fakeDocument = installDom();
+    global.chrome = {
+      runtime: {
+        sendMessage(_message, callback) {
+          callback({ ok: true, text: "warm" });
+        }
+      }
+    };
+
+    const { initCodexChatbot } = await import("../src/ui/codex-chatbot.js?skill-picker-click=1");
+    const cleanup = initCodexChatbot({
+      loadChatSkillsFn: async () => [
+        { id: "skill-1", name: "Daily standup", trigger: "daily-standup", instructions: "Stand up." },
+        { id: "skill-2", name: "Weekly review", trigger: "weekly-review", instructions: "Review week." }
+      ]
+    });
+    const root = findByTestId(fakeDocument.body, "codex-chatbot-root");
+    const toggle = findByTestId(root, "codex-chatbot-toggle");
+    const input = findByTestId(root, "codex-chatbot-input");
+    const skillList = findByTestId(root, "codex-chatbot-skill-list");
+
+    toggle.listeners.click();
+    input.value = "$we";
+    input.listeners.input();
+    await waitForCondition(() => skillList.children.length === 1);
+
+    assert.strictEqual(skillList.children[0].dataset.codexChatSkillTrigger, "weekly-review");
+    skillList.listeners.click({
+      preventDefault() {},
+      target: skillList.children[0].children[0]
+    });
+
+    assert.strictEqual(input.value, "$weekly-review ");
+    cleanup();
   });
 
   it("renders pending action markdown as highlighted message spans", async () => {
@@ -1482,7 +1620,10 @@ describe("codex chatbot", () => {
 
     input.value = "stream please";
     form.listeners.submit({ preventDefault: () => {} });
-    await waitForCondition(() => messages.children.length === 2);
+    await waitForCondition(() =>
+      messages.children.length === 2 &&
+      messages.children[1].children[1].textContent === "Final answer."
+    );
 
     assert.strictEqual(messages.children[1].children[1].textContent, "Final answer.");
     cleanup();

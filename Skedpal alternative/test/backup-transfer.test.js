@@ -10,6 +10,7 @@ describe("backup transfer", () => {
     assert.deepStrictEqual(parsed.tasks, [{ id: "t1" }]);
     assert.deepStrictEqual(parsed.timeMaps, []);
     assert.deepStrictEqual(parsed.taskTemplates, []);
+    assert.deepStrictEqual(parsed.chatSkills, []);
     assert.deepStrictEqual(parsed.settings, {});
   });
 
@@ -19,6 +20,7 @@ describe("backup transfer", () => {
     assert.deepStrictEqual(snapshot.tasks, []);
     assert.deepStrictEqual(snapshot.timeMaps, []);
     assert.deepStrictEqual(snapshot.taskTemplates, []);
+    assert.deepStrictEqual(snapshot.chatSkills, []);
     assert.deepStrictEqual(snapshot.settings, { foo: "bar" });
   });
 
@@ -29,6 +31,7 @@ describe("backup transfer", () => {
     assert.deepStrictEqual(parsed.tasks, []);
     assert.deepStrictEqual(parsed.timeMaps, []);
     assert.deepStrictEqual(parsed.taskTemplates, []);
+    assert.deepStrictEqual(parsed.chatSkills, []);
     assert.deepStrictEqual(parsed.settings, {});
   });
 
@@ -38,12 +41,14 @@ describe("backup transfer", () => {
         tasks: "nope",
         timeMaps: null,
         taskTemplates: false,
+        chatSkills: "nope",
         settings: "invalid"
       })
     );
     assert.deepStrictEqual(snapshot.tasks, []);
     assert.deepStrictEqual(snapshot.timeMaps, []);
     assert.deepStrictEqual(snapshot.taskTemplates, []);
+    assert.deepStrictEqual(snapshot.chatSkills, []);
     assert.deepStrictEqual(snapshot.settings, {});
   });
 

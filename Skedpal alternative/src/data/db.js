@@ -98,6 +98,9 @@ function openDb() {
         const taskImages = db.createObjectStore("task-images", { keyPath: "id" });
         taskImages.createIndex("taskId", "taskId", { unique: false });
       }
+      if (!db.objectStoreNames.contains("chat-skills")) {
+        db.createObjectStore("chat-skills", { keyPath: "id" });
+      }
     };
     request.onblocked = () => {
       if (dbPromise === nextPromise) {
@@ -436,6 +439,18 @@ export async function deleteTaskTemplate(id) {
   return deleteItem("task-templates", id);
 }
 
+export async function getAllChatSkills() {
+  return getAll("chat-skills");
+}
+
+export async function saveChatSkill(skill) {
+  return putItem("chat-skills", skill);
+}
+
+export async function deleteChatSkill(id) {
+  return deleteItem("chat-skills", id);
+}
+
 export async function getAllTimeMaps() {
   return getAll("timemaps");
 }
@@ -535,7 +550,7 @@ export async function restoreBackup(snapshot) {
     throw new Error("No backup available.");
   }
   const tx = await openTransaction(
-    ["tasks", "timemaps", "settings", "task-templates", "task-images"],
+    ["tasks", "timemaps", "settings", "task-templates", "task-images", "chat-skills"],
     "readwrite"
   );
   const tasksStore = tx.objectStore("tasks");
@@ -543,11 +558,13 @@ export async function restoreBackup(snapshot) {
   const settingsStore = tx.objectStore("settings");
   const templatesStore = tx.objectStore("task-templates");
   const taskImagesStore = tx.objectStore("task-images");
+  const chatSkillsStore = tx.objectStore("chat-skills");
   tasksStore.clear();
   timeMapsStore.clear();
   settingsStore.clear();
   templatesStore.clear();
   taskImagesStore.clear();
+  chatSkillsStore.clear();
   (snapshot.tasks || []).forEach((task) => {
     tasksStore.put(task);
   });
@@ -559,6 +576,9 @@ export async function restoreBackup(snapshot) {
   });
   (snapshot.taskImages || []).forEach((taskImage) => {
     taskImagesStore.put(taskImage);
+  });
+  (snapshot.chatSkills || []).forEach((skill) => {
+    chatSkillsStore.put(skill);
   });
   settingsStore.put({
     id: "settings",

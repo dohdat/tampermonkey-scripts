@@ -36,20 +36,29 @@ function buildForm() {
   form.className = "codex-chatbot__form";
   const attachments = setTestId(document.createElement("div"), "codex-chatbot-attachments");
   attachments.className = "codex-chatbot__attachments hidden";
+  const inputWrap = setTestId(document.createElement("div"), "codex-chatbot-input-wrap");
+  inputWrap.className = "codex-chatbot__input-wrap";
   const input = setTestId(document.createElement("textarea"), "codex-chatbot-input");
   input.className = "codex-chatbot__input";
   input.rows = 2;
   input.placeholder = "Ask Codex...";
   input.setAttribute("aria-label", "Ask Codex");
+  const skillList = setTestId(document.createElement("div"), "codex-chatbot-skill-list");
+  skillList.className = "codex-chatbot__skill-list hidden";
+  skillList.hidden = true;
+  skillList.setAttribute("role", "listbox");
+  skillList.setAttribute("aria-label", "Saved chat skills");
   const send = buildIconButton({ label: "Send message", iconSvg: sendIconSvg, className: "codex-chatbot__send", testId: "codex-chatbot-send", iconTestId: "codex-chatbot-send-icon", labelTestId: "codex-chatbot-send-label", type: "submit" });
   const stop = buildIconButton({ label: "Stop response", iconSvg: closeIconSvg, className: "codex-chatbot__stop hidden", testId: "codex-chatbot-stop", iconTestId: "codex-chatbot-stop-icon", labelTestId: "codex-chatbot-stop-label", type: "button" });
   stop.disabled = true;
   stop.hidden = true;
   form.appendChild(attachments);
-  form.appendChild(input);
+  inputWrap.appendChild(input);
+  inputWrap.appendChild(skillList);
+  form.appendChild(inputWrap);
   form.appendChild(send);
   form.appendChild(stop);
-  return { attachments, form, input, send, stop };
+  return { attachments, form, input, inputWrap, send, skillList, stop };
 }
 
 function buildConfirmation() {
@@ -101,7 +110,7 @@ export function buildCodexChatWidget() {
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
   const { cancel, confirm, confirmation } = buildConfirmation();
-  const { attachments, form, input, send, stop } = buildForm();
+  const { attachments, form, input, inputWrap, send, skillList, stop } = buildForm();
   panel.appendChild(header);
   panel.appendChild(messages);
   panel.appendChild(status);
@@ -109,5 +118,5 @@ export function buildCodexChatWidget() {
   panel.appendChild(form);
   root.appendChild(panel);
   root.appendChild(toggle);
-  return { root, toggle, panel, close, messages, status, confirmation, confirm, cancel, attachments, form, input, send, stop };
+  return { root, toggle, panel, close, messages, status, confirmation, confirm, cancel, attachments, form, input, inputWrap, send, skillList, stop };
 }

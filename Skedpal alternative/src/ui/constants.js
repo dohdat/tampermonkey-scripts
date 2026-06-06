@@ -47,7 +47,7 @@ export const REPORT_SECTION_REMINDERS = "reminders";
 export const SETTINGS_SECTION_SECTIONS = "sections";
 export const SETTINGS_SECTION_TEMPLATES = "templates";
 export const SETTINGS_SECTION_COLORS = "colors";
-export const SETTINGS_SECTION_TIMEMAPS = "timemaps";
+export const SETTINGS_SECTION_TIMEMAPS = "timemaps", SETTINGS_SECTION_SKILLS = "skills";
 export const SETTINGS_SECTION_CALENDAR = "calendar";
 export const SETTINGS_SECTION_BACKUP = "backup";
 export const SETTINGS_SECTION_RESCHEDULE = "reschedule";
@@ -65,6 +65,7 @@ export const REPORT_SECTION_OPTIONS = Object.freeze([{ id: REPORT_SECTION_TIMEMA
 export const SETTINGS_SECTION_OPTIONS = Object.freeze([
   { id: SETTINGS_SECTION_GENERAL, label: "General" },
   { id: SETTINGS_SECTION_TEMPLATES, label: "Templates" },
+  { id: SETTINGS_SECTION_SKILLS, label: "Skills" },
   { id: SETTINGS_SECTION_TIMEMAPS, label: "TimeMaps" }
 ]);
 export const FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS = 140;

@@ -477,11 +477,18 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="settings-section-nav"'));
     assert.ok(!markup.includes('data-settings-section="sections"'));
     assert.ok(markup.includes('data-settings-section="templates"'));
+    assert.ok(markup.includes('data-settings-section="skills"'));
     assert.ok(markup.includes('data-settings-section="timemaps"'));
     assert.ok(markup.includes('data-settings-section="general"'));
     assert.ok(markup.includes('data-settings-panel="templates"'));
+    assert.ok(markup.includes('data-settings-panel="skills"'));
     assert.ok(markup.includes('data-settings-panel="timemaps"'));
     assert.ok(markup.includes('data-settings-panel="general"'));
+    assert.ok(markup.includes('data-test-skedpal="settings-chat-skills"'));
+    assert.ok(markup.includes('data-test-skedpal="chat-skill-add"'));
+    assert.ok(markup.includes('data-test-skedpal="chat-skill-modal"'));
+    assert.ok(markup.includes('data-test-skedpal="chat-skill-form"'));
+    assert.ok(markup.includes('data-test-skedpal="chat-skill-trigger"'));
     assert.ok(markup.includes('class="hidden settings-general-card" data-test-skedpal="settings-sections" data-settings-panel="general"'));
     assert.ok(markup.includes('class="settings-general-card__header" data-test-skedpal="settings-sections-header"'));
     assert.ok(markup.includes('class="settings-general-section-row" data-test-skedpal="settings-sections-grid"'));

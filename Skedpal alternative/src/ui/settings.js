@@ -2,6 +2,7 @@ import {
   getAllTasks,
   getAllTaskImages,
   getAllTaskTemplates,
+  getAllChatSkills,
   getAllTimeMaps,
   getSettings,
   saveBackup,
@@ -33,6 +34,7 @@ import {
   updateCalendarStatusFromSettings
 } from "./settings-google-calendar.js";
 import { initSettingsSectionNav } from "./settings-section-nav.js";
+import { initChatSkillsSettings } from "./settings-chat-skills.js";
 import { initStaleOneOffTaskDaysSetting, updateStaleOneOffTaskDaysInputValue } from "./settings-stale-one-off.js";
 import {
   initAutoRescheduleSetting,
@@ -321,15 +323,17 @@ async function runAutomaticBackupForSettings() {
 }
 
 async function createBackupSnapshot() {
-  const [tasks, taskImages, timeMaps, settings, taskTemplates] = await Promise.all([
+  const [tasks, taskImages, timeMaps, settings, taskTemplates, chatSkills] = await Promise.all([
     getAllTasks(),
     getAllTaskImages(),
     getAllTimeMaps(),
     getSettings(),
-    getAllTaskTemplates()
+    getAllTaskTemplates(),
+    getAllChatSkills()
   ]);
   return {
     createdAt: new Date().toISOString(),
+    chatSkills,
     tasks,
     taskImages,
     timeMaps,
@@ -586,6 +590,7 @@ export async function initSettings(prefetchedSettings) {
   cleanupFns.push(initGoogleCalendarSectionToggle());
   cleanupFns.push(initGoogleCalendarSettings(persistSettingsSafely));
   cleanupFns.push(initBackupSettings());
+  cleanupFns.push(initChatSkillsSettings());
   state.taskTemplatesCleanup = initTaskTemplates();
   state.settingsCleanup = () => {
     cleanupFns.forEach((cleanup) => cleanup?.());

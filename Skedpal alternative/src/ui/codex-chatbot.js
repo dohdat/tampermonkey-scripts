@@ -1,4 +1,4 @@
-import { CODEX_CHATBOT_HISTORY_MAX_MESSAGES, CODEX_CHAT_STOPPED_ERROR } from "./constants.js";
+import { CODEX_CHATBOT_HISTORY_MAX_MESSAGES, CODEX_CHAT_STOPPED_ERROR, ONE_HUNDRED, TWELVE, copyIconSvg } from "./constants.js";
 import {
   applyCodexChatActions,
   formatCodexActionConfirmation,
@@ -33,6 +33,9 @@ import { resolveCodexChatQueryResponse } from "./codex-chat-query.js";
 
 const CHATBOT_ATTACHMENT_REMOVE_SELECTOR = "[data-test-skedpal='codex-chatbot-attachment-remove']";
 const CHATBOT_CLOSE_SELECTOR = "[data-test-skedpal='codex-chatbot-close']";
+const CHATBOT_COPY_SELECTOR = "[data-codex-chat-copy]";
+const CHATBOT_MESSAGE_SELECTOR = "[data-test-skedpal='codex-chatbot-message']";
+const COPY_FEEDBACK_DURATION_MS = TWELVE * ONE_HUNDRED;
 const RESUME_COMMAND = "/resume";
 const UNDO_COMMAND = "/undo";
 
@@ -46,6 +49,7 @@ let pendingImageAttachments = [];
 let refs = null;
 let chatSkillLoader = getAllChatSkills;
 let chatSkillPicker = null;
+const copyFeedbackTimeouts = new Set();
 
 function setTestId(node, value) { node.setAttribute("data-test-skedpal", value); return node; }
 
@@ -109,14 +113,23 @@ function renderMessage(role, content) {
   const message = setTestId(document.createElement("article"), "codex-chatbot-message");
   message.className = `codex-chatbot__message codex-chatbot__message--${role}`;
   message.dataset.role = role;
+  message.dataset.copyText = content || "";
   const label = setTestId(document.createElement("div"), "codex-chatbot-message-label");
   label.className = "codex-chatbot__message-label";
   label.textContent = role === "user" ? "You" : "Codex";
   const body = setTestId(document.createElement("div"), "codex-chatbot-message-body");
   body.className = "codex-chatbot__message-body";
   renderCodexChatMessageBody(body, content || "", setTestId);
+  const copy = setTestId(document.createElement("button"), "codex-chatbot-message-copy");
+  copy.type = "button";
+  copy.className = "codex-chatbot__message-copy";
+  copy.innerHTML = copyIconSvg;
+  copy.setAttribute("aria-label", "Copy message");
+  copy.setAttribute("title", "Copy message");
+  copy.setAttribute("data-codex-chat-copy", "true");
   message.appendChild(label);
   message.appendChild(body);
+  message.appendChild(copy);
   refs.messages.appendChild(message);
   refs.messages.scrollTop = refs.messages.scrollHeight || 0;
   return message;
@@ -124,7 +137,33 @@ function renderMessage(role, content) {
 
 function updateMessageContent(message, content) {
   const body = message?.children?.[1];
+  if (message?.dataset) { message.dataset.copyText = content || ""; }
   if (body) { renderCodexChatMessageBody(body, content || "", setTestId); }
+}
+
+async function writeMessageToClipboard(text) {
+  await navigator.clipboard.writeText(String(text || ""));
+}
+
+function resetCopyButtonFeedback(button, timeoutId) {
+  copyFeedbackTimeouts.delete(timeoutId);
+  if (!button) {return;}
+  button.setAttribute("aria-label", "Copy message");
+  button.setAttribute("title", "Copy message");
+  button.disabled = false;
+}
+
+function showCopyButtonFeedback(button) {
+  button.setAttribute("aria-label", "Copied");
+  button.setAttribute("title", "Copied");
+  button.disabled = true;
+  const timeoutId = window.setTimeout(() => resetCopyButtonFeedback(button, timeoutId), COPY_FEEDBACK_DURATION_MS);
+  copyFeedbackTimeouts.add(timeoutId);
+}
+
+function clearCopyFeedbackTimeouts() {
+  copyFeedbackTimeouts.forEach((timeoutId) => window.clearTimeout(timeoutId));
+  copyFeedbackTimeouts.clear();
 }
 
 function renderPendingImageAttachments() {
@@ -457,6 +496,22 @@ function handleAttachmentClick(event) {
   renderPendingImageAttachments();
 }
 
+async function handleMessagesClick(event) {
+  const copy = event?.target?.closest?.(CHATBOT_COPY_SELECTOR);
+  if (!copy) {return;}
+  event.preventDefault?.();
+  const message = copy.closest(CHATBOT_MESSAGE_SELECTOR);
+  const text = message?.dataset?.copyText || "";
+  if (!text) {return;}
+  try {
+    await writeMessageToClipboard(text);
+    showCopyButtonFeedback(copy);
+  } catch (error) {
+    console.error("Codex chatbot copy failed.", error);
+    setStatus(error?.message || "Could not copy message.", "error");
+  }
+}
+
 async function handleInputPaste(event) {
   const imageFiles = getCodexChatClipboardImageFiles(event);
   if (!imageFiles.length) {return;}
@@ -488,6 +543,7 @@ export function initCodexChatbot(options = {}) {
   refs.confirm.addEventListener("click", handleConfirmClick);
   refs.cancel.addEventListener("click", handleCancelClick);
   refs.attachments.addEventListener("click", handleAttachmentClick);
+  refs.messages.addEventListener("click", handleMessagesClick);
   refs.input.addEventListener("keydown", handleInputKeydown);
   refs.input.addEventListener("paste", handleInputPaste);
   document.addEventListener?.("keydown", handleDocumentKeydown);
@@ -502,9 +558,11 @@ export function initCodexChatbot(options = {}) {
     currentRefs.confirm?.removeEventListener("click", handleConfirmClick);
     currentRefs.cancel?.removeEventListener("click", handleCancelClick);
     currentRefs.attachments?.removeEventListener("click", handleAttachmentClick);
+    currentRefs.messages?.removeEventListener("click", handleMessagesClick);
     currentRefs.input?.removeEventListener("keydown", handleInputKeydown);
     currentRefs.input?.removeEventListener("paste", handleInputPaste);
     document.removeEventListener?.("keydown", handleDocumentKeydown);
+    clearCopyFeedbackTimeouts();
     currentRefs.root?.remove?.();
     if (refs === currentRefs) {
       chatSkillPicker?.cleanup();

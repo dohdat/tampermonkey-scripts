@@ -199,6 +199,7 @@ const originalHTMLElement = global.HTMLElement;
 const originalChrome = global.chrome;
 const originalConsoleError = console.error;
 const originalFileReader = global.FileReader;
+const originalNavigator = global.navigator;
 
 function installDom() {
   const fakeDocument = new FakeDocument();
@@ -248,6 +249,7 @@ describe("codex chatbot", () => {
     global.HTMLElement = originalHTMLElement;
     global.chrome = originalChrome;
     global.FileReader = originalFileReader;
+    Object.defineProperty(global, "navigator", { value: originalNavigator, configurable: true });
     console.error = originalConsoleError;
   });
 
@@ -1026,6 +1028,67 @@ describe("codex chatbot", () => {
     cleanup();
     assert.strictEqual(fakeDocument.body.children.length, 0);
     assert.strictEqual(toggle.listeners.click, undefined);
+  });
+
+  it("copies a chat message to the clipboard", async () => {
+    const fakeDocument = installDom();
+    const copied = [];
+    let scheduledReset = null;
+    const clipboard = { writeText: async (text) => copied.push(text) };
+    global.window.setTimeout = (callback) => {
+      scheduledReset = callback;
+      return "copy-feedback";
+    };
+    Object.defineProperty(global, "navigator", {
+      configurable: true,
+      value: { clipboard }
+    });
+    global.chrome = {
+      runtime: {
+        sendMessage(message, callback) {
+          callback(message.warm ? { ok: true } : { ok: true, text: "Y & T:\n- MR reviews.\n- Customer issues." });
+        }
+      }
+    };
+
+    const { initCodexChatbot } = await import("../src/ui/codex-chatbot.js?copy=1");
+    const cleanup = initCodexChatbot();
+    const root = findByTestId(fakeDocument.body, "codex-chatbot-root");
+    const input = findByTestId(root, "codex-chatbot-input");
+    const form = findByTestId(root, "codex-chatbot-form");
+    const messages = findByTestId(root, "codex-chatbot-messages");
+    const status = findByTestId(root, "codex-chatbot-status");
+
+    input.value = "standup";
+    form.listeners.submit({ preventDefault() {} });
+    await waitForCondition(() => messages.children.length === 2);
+
+    const assistantMessage = messages.children[1];
+    const copy = assistantMessage.children[2];
+    await messages.listeners.click({ target: messages });
+    await messages.listeners.click({ target: copy });
+
+    assert.deepStrictEqual(copied, ["Y & T:\n- MR reviews.\n- Customer issues."]);
+    assert.ok(copy.innerHTML.includes("<svg"));
+    assert.strictEqual(copy.attributes["aria-label"], "Copied");
+    assert.strictEqual(copy.attributes.title, "Copied");
+    assert.strictEqual(copy.disabled, true);
+    scheduledReset();
+    assert.strictEqual(copy.attributes["aria-label"], "Copy message");
+    assert.strictEqual(copy.attributes.title, "Copy message");
+    assert.strictEqual(copy.disabled, false);
+
+    assistantMessage.dataset.copyText = "";
+    await messages.listeners.click({ target: copy, preventDefault() {} });
+    assert.deepStrictEqual(copied, ["Y & T:\n- MR reviews.\n- Customer issues."]);
+
+    assistantMessage.dataset.copyText = "fallback copy";
+    clipboard.writeText = async () => { throw new Error("clipboard blocked"); };
+    await messages.listeners.click({ target: copy, preventDefault() {} });
+    assert.strictEqual(status.textContent, "clipboard blocked");
+
+    cleanup();
+    assert.strictEqual(messages.listeners.click, undefined);
   });
 
   it("shows saved chat skills after typing dollar and selects with keyboard", async () => {

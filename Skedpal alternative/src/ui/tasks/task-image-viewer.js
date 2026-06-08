@@ -57,7 +57,11 @@ const viewerState = {
   taskId: "",
   taskTitle: "",
   taskImages: [],
-  activeIndex: 0
+  activeIndex: 0,
+  canDelete: true,
+  deleteSingleAttachmentFn: null,
+  deleteAllAttachmentsFn: null,
+  afterDeleteFn: null
 };
 
 function getTaskImageViewerGlobals() {
@@ -76,6 +80,10 @@ function resetTaskImageViewerState() {
   viewerState.taskTitle = "";
   viewerState.taskImages = [];
   viewerState.activeIndex = 0;
+  viewerState.canDelete = true;
+  viewerState.deleteSingleAttachmentFn = null;
+  viewerState.deleteAllAttachmentsFn = null;
+  viewerState.afterDeleteFn = null;
 }
 
 function setTaskImageViewerButtonState(button, disabled, label, labelRef = null) {
@@ -290,8 +298,8 @@ function syncTaskImageViewerBuiltInButtons(dom, disableNavigation, hasPreview) {
 
 function syncTaskImageViewerCustomButtons(controlRefs, current, hasPreview) {
   setTaskImageViewerButtonState(controlRefs?.downloadBtn, !hasPreview || viewerState.isDeleting, TASK_IMAGE_DOWNLOAD_LABEL, controlRefs?.downloadLabel);
-  setTaskImageViewerButtonState(controlRefs?.deleteBtn, !current || viewerState.isDeleting, viewerState.deleteAction === TASK_IMAGE_VIEWER_DELETE_ACTION_SINGLE ? TASK_IMAGE_DELETING_LABEL : TASK_IMAGE_DELETE_LABEL, controlRefs?.deleteLabel);
-  setTaskImageViewerButtonState(controlRefs?.deleteAllBtn, !viewerState.taskImages.length || viewerState.isDeleting, viewerState.deleteAction === TASK_IMAGE_VIEWER_DELETE_ACTION_ALL ? TASK_IMAGE_DELETING_ALL_LABEL : TASK_IMAGE_DELETE_ALL_LABEL, controlRefs?.deleteAllLabel);
+  setTaskImageViewerButtonState(controlRefs?.deleteBtn, !viewerState.canDelete || !current || viewerState.isDeleting, viewerState.deleteAction === TASK_IMAGE_VIEWER_DELETE_ACTION_SINGLE ? TASK_IMAGE_DELETING_LABEL : TASK_IMAGE_DELETE_LABEL, controlRefs?.deleteLabel);
+  setTaskImageViewerButtonState(controlRefs?.deleteAllBtn, !viewerState.canDelete || !viewerState.taskImages.length || viewerState.isDeleting, viewerState.deleteAction === TASK_IMAGE_VIEWER_DELETE_ACTION_ALL ? TASK_IMAGE_DELETING_ALL_LABEL : TASK_IMAGE_DELETE_ALL_LABEL, controlRefs?.deleteAllLabel);
 }
 
 function syncTaskImageViewerButtons() {
@@ -465,7 +473,33 @@ function showTaskImagesDeleteUndo(taskSnapshot, taskImages) {
 
 function getTaskForImageViewerMutation() { return state.tasksCache.find((entry) => entry?.id === viewerState.taskId) || buildViewerFallbackTask(); }
 
+function applyTaskImageDeleteResult(result, fallbackImages) {
+  viewerState.taskTitle = result?.updatedTask?.title || result?.updatedOwner?.title || viewerState.taskTitle;
+  viewerState.taskImages = Array.isArray(result?.taskImages) ? result.taskImages : fallbackImages;
+}
+
+function syncAfterTaskImageDelete() {
+  if (!viewerState.taskImages.length) {
+    closeTaskImageViewer();
+    return false;
+  }
+  viewerState.activeIndex = Math.min(viewerState.activeIndex, viewerState.taskImages.length - 1);
+  updateTaskImageViewerSlides();
+  return true;
+}
+
+async function deleteSingleTaskImageWithCustomHandler(current) {
+  const result = await viewerState.deleteSingleAttachmentFn(current.id);
+  applyTaskImageDeleteResult(
+    result,
+    viewerState.taskImages.filter((taskImage) => taskImage?.id !== current.id)
+  );
+  syncAfterTaskImageDelete();
+  viewerState.afterDeleteFn?.(result);
+}
+
 async function deleteSingleTaskImage() {
+  if (!viewerState.canDelete) {return;}
   const current = getActiveTaskImage();
   if (!current?.id || viewerState.isDeleting) {return;}
 
@@ -474,6 +508,10 @@ async function deleteSingleTaskImage() {
   syncTaskImageViewerButtons();
 
   try {
+    if (viewerState.deleteSingleAttachmentFn) {
+      await deleteSingleTaskImageWithCustomHandler(current);
+      return;
+    }
     const task = getTaskForImageViewerMutation();
     const taskSnapshot = JSON.parse(JSON.stringify(task));
     const taskImageSnapshot = JSON.parse(JSON.stringify(current));
@@ -506,6 +544,7 @@ async function deleteSingleTaskImage() {
 }
 
 async function deleteAllTaskImages() {
+  if (!viewerState.canDelete) {return;}
   if (!viewerState.taskImages.length || viewerState.isDeleting) {return;}
 
   viewerState.isDeleting = true;
@@ -513,6 +552,13 @@ async function deleteAllTaskImages() {
   syncTaskImageViewerButtons();
 
   try {
+    if (viewerState.deleteAllAttachmentsFn) {
+      const result = await viewerState.deleteAllAttachmentsFn();
+      applyTaskImageDeleteResult(result, []);
+      closeTaskImageViewer();
+      viewerState.afterDeleteFn?.(result);
+      return;
+    }
     const task = getTaskForImageViewerMutation();
     const taskSnapshot = JSON.parse(JSON.stringify(task));
     const taskImageSnapshots = viewerState.taskImages.map((taskImage) =>
@@ -543,14 +589,32 @@ export async function openTaskImageViewer(taskId) {
   if (!taskId) {return false;}
   const task = state.tasksCache.find((entry) => entry?.id === taskId);
   if (!task) {return false;}
+  return openTaskImageViewerForRecord(task, { canDelete: true });
+}
+
+export async function openTaskImageViewerForRecord(task, options = {}) {
+  if (!task?.id) {return false;}
   const instance = ensureTaskImageViewer();
   if (!instance) {return false;}
-  const taskImages = sortTaskImages(task, await getTaskImagesByTaskId(taskId));
+  const taskImages = sortTaskImages(task, await getTaskImagesByTaskId(task.id));
   if (!taskImages.length) {return false;}
   syncTaskImageViewerStateFromTask(task, taskImages);
   viewerState.activeIndex = 0;
   viewerState.isDeleting = false;
   viewerState.deleteAction = "";
+  viewerState.canDelete = options.canDelete !== false;
+  viewerState.deleteSingleAttachmentFn =
+    typeof options.deleteSingleAttachmentFn === "function"
+      ? options.deleteSingleAttachmentFn
+      : null;
+  viewerState.deleteAllAttachmentsFn =
+    typeof options.deleteAllAttachmentsFn === "function"
+      ? options.deleteAllAttachmentsFn
+      : null;
+  viewerState.afterDeleteFn =
+    typeof options.afterDeleteFn === "function"
+      ? options.afterDeleteFn
+      : null;
   refreshTaskImageViewerSlides();
   viewerState.instance.openGallery(viewerState.activeIndex);
   return true;

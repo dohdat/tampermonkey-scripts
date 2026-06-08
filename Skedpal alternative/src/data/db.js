@@ -164,6 +164,28 @@ async function getAll(storeName) {
   });
 }
 
+async function getItem(storeName, key) {
+  const tx = await openTransaction(storeName, "readonly");
+  return new Promise((resolve, reject) => {
+    const store = tx.objectStore(storeName);
+    let result = null;
+    const req = store.get(key);
+    req.onsuccess = () => {
+      result = req.result || null;
+    };
+    req.onerror = () => reject(req.error);
+    tx.oncomplete = () => {
+      resolve(result);
+    };
+    tx.onerror = () => {
+      reject(tx.error || req.error);
+    };
+    tx.onabort = () => {
+      reject(tx.error || req.error || new Error("IndexedDB transaction aborted"));
+    };
+  });
+}
+
 async function putItem(storeName, value) {
   const tx = await openTransaction(storeName, "readwrite");
   return new Promise((resolve, reject) => {
@@ -436,7 +458,13 @@ export async function saveTaskTemplate(template) {
 }
 
 export async function deleteTaskTemplate(id) {
-  return deleteItem("task-templates", id);
+  const template = await getItem("task-templates", id);
+  await deleteItem("task-templates", id);
+  const templateItemIds = [
+    id,
+    ...(Array.isArray(template?.subtasks) ? template.subtasks.map((subtask) => subtask?.id) : [])
+  ].filter(Boolean);
+  await deleteTaskImagesForTaskIds(templateItemIds);
 }
 
 export async function getAllChatSkills() {

@@ -62,10 +62,10 @@ import {
   cloneTemplateSubtasks
 } from "./task-template-payload.js";
 import {
-  buildTasksFromTemplate,
-  buildSubtasksFromTemplateForParent
+  buildTasksFromTemplate
 } from "./task-templates-helpers.js";
-import { collapseTaskAfterTemplateSubtasks } from "./task-template-collapse.js";
+import { copyTemplateImagesToTasks } from "./task-template-images.js";
+import { applySelectedTemplateSubtasks } from "./task-template-apply.js";
 import { maybeShowRescheduleFallbackNotification } from "./reschedule-fallback-notice.js";
 import {
   resetTaskForm,
@@ -257,17 +257,20 @@ export async function applyTaskTemplateToSubsection(
   const template = state.taskTemplatesCache.find((entry) => entry.id === templateId);
   if (!template) {return false;}
   const buildTasksFromTemplateFn = options.buildTasksFromTemplateFn || buildTasksFromTemplate;
+  const copyTemplateImagesToTasksFn = options.copyTemplateImagesToTasksFn || copyTemplateImagesToTasks;
   const saveTaskFn = options.saveTaskFn || saveTask;
   const loadTasksFn = options.loadTasksFn || loadTasks;
+  const templateTaskMappings = [];
   const newTasks = buildTasksFromTemplateFn(
     template,
     sectionId,
     subsectionId,
     state.tasksCache,
     uuid,
-    { includeParent: false }
+    { includeParent: false, templateTaskMappings }
   );
   if (!newTasks.length) {return false;}
+  await copyTemplateImagesToTasksFn(template, newTasks, templateTaskMappings);
   await Promise.all(newTasks.map((task) => saveTaskFn(task)));
   await loadTasksFn();
   return true;
@@ -390,21 +393,6 @@ async function maybeHandleTemplateSubmit(values) {
     return true;
   }
   return false;
-}
-
-async function applySelectedTemplateSubtasks(selectedTemplateId, updatedTask) {
-  if (!selectedTemplateId) {return;}
-  const template = state.taskTemplatesCache.find((entry) => entry.id === selectedTemplateId);
-  if (!template) {return;}
-  const subtasks = buildSubtasksFromTemplateForParent(
-    template,
-    updatedTask,
-    [...state.tasksCache, updatedTask],
-    uuid
-  );
-  if (!subtasks.length) {return;}
-  await Promise.all(subtasks.map((task) => saveTask(task)));
-  await collapseTaskAfterTemplateSubtasks(updatedTask, subtasks);
 }
 
 async function applyTaskAiSuggestions(updatedTask) {

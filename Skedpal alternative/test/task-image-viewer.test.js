@@ -375,7 +375,7 @@ const {
 const { createInlineTitleImagePasteController } = await import(
   "../src/ui/tasks/task-inline-edit-images.js"
 );
-const { openTaskImageViewer, closeTaskImageViewer, cleanupTaskImageViewer } = await import(
+const { openTaskImageViewer, openTaskImageViewerForRecord, closeTaskImageViewer, cleanupTaskImageViewer } = await import(
   "../src/ui/tasks/task-image-viewer.js"
 );
 const {
@@ -1232,6 +1232,104 @@ describe("task image viewer", () => {
     assert.deepStrictEqual(state.tasksCache[0].imageIds, ["img-delete-2"]);
     assert.strictEqual(domRefs.notificationMessage.textContent, "Attachment deleted.");
     assert.strictEqual(typeof domRefs.notificationUndoButton.onclick, "function");
+  });
+
+  it("deletes an attachment through a custom record handler", async () => {
+    const { body } = installDomStubs();
+    const owner = {
+      id: "template-image-delete-record",
+      title: "Template attachment",
+      imageIds: ["img-record-delete-1", "img-record-delete-2"]
+    };
+    const remainingImage = {
+      id: "img-record-delete-2",
+      taskId: owner.id,
+      name: "second.png",
+      type: "image/png",
+      dataUrl: "data:image/png;base64,record-second",
+      createdAt: "2026-01-01T00:00:01.000Z"
+    };
+    const deleteCalls = [];
+    const afterDeleteResults = [];
+
+    await saveTaskImage({
+      id: "img-record-delete-1",
+      taskId: owner.id,
+      name: "first.png",
+      type: "image/png",
+      dataUrl: "data:image/png;base64,record-first",
+      createdAt: "2026-01-01T00:00:00.000Z"
+    });
+    await saveTaskImage(remainingImage);
+
+    assert.strictEqual(await openTaskImageViewerForRecord(owner, {
+      deleteSingleAttachmentFn: async (taskImageId) => {
+        deleteCalls.push(taskImageId);
+        return {
+          updatedOwner: { ...owner, title: "Updated template attachment", imageIds: ["img-record-delete-2"] },
+          taskImages: [remainingImage]
+        };
+      },
+      afterDeleteFn: (result) => {
+        afterDeleteResults.push(result);
+      }
+    }), true);
+
+    const deleteBtn = findByTestAttr(body, "task-image-viewer-delete");
+    await deleteBtn.listeners.click();
+
+    assert.deepStrictEqual(deleteCalls, ["img-record-delete-1"]);
+    assert.strictEqual(afterDeleteResults.length, 1);
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-title").textContent, "second.png");
+    assert.ok(findByTestAttr(body, "task-image-viewer-subtitle").textContent.includes("Updated template attachment"));
+  });
+
+  it("deletes all attachments through a custom record handler", async () => {
+    const { body } = installDomStubs();
+    const owner = {
+      id: "template-image-delete-all-record",
+      title: "Template delete all",
+      imageIds: ["img-record-delete-all-1", "img-record-delete-all-2"]
+    };
+    const deleteCalls = [];
+    const afterDeleteResults = [];
+
+    await saveTaskImage({
+      id: "img-record-delete-all-1",
+      taskId: owner.id,
+      name: "first.png",
+      type: "image/png",
+      dataUrl: "data:image/png;base64,record-all-first",
+      createdAt: "2026-01-01T00:00:00.000Z"
+    });
+    await saveTaskImage({
+      id: "img-record-delete-all-2",
+      taskId: owner.id,
+      name: "second.png",
+      type: "image/png",
+      dataUrl: "data:image/png;base64,record-all-second",
+      createdAt: "2026-01-01T00:00:01.000Z"
+    });
+
+    assert.strictEqual(await openTaskImageViewerForRecord(owner, {
+      deleteAllAttachmentsFn: async () => {
+        deleteCalls.push("all");
+        return {
+          updatedOwner: { ...owner, imageIds: [] },
+          taskImages: []
+        };
+      },
+      afterDeleteFn: (result) => {
+        afterDeleteResults.push(result);
+      }
+    }), true);
+
+    const deleteAllBtn = findByTestAttr(body, "task-image-viewer-delete-all");
+    await deleteAllBtn.listeners.click();
+
+    assert.deepStrictEqual(deleteCalls, ["all"]);
+    assert.strictEqual(afterDeleteResults.length, 1);
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer"), null);
   });
 
   it("restores a deleted attachment from the undo banner and refreshes the viewer", async () => {

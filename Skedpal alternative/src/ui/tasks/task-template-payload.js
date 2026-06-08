@@ -35,6 +35,7 @@ export function buildTemplatePayload(values, existing = null, options = {}) {
     streakEnabled,
     repeat,
     subtaskScheduleMode: normalizeSubtaskScheduleMode(options.subtaskScheduleMode),
+    imageIds: Array.isArray(existing?.imageIds) ? [...existing.imageIds] : [],
     subtasks: existing?.subtasks || [],
     order: existing?.order ?? options.nextOrder
   };
@@ -68,6 +69,7 @@ export function buildTemplateSubtaskPayload(
     streakEnabled: Boolean(values.streakEnabled && repeat?.type !== DEFAULT_TASK_REPEAT.type),
     repeat,
     subtaskScheduleMode: normalizeSubtaskScheduleMode(subtaskScheduleMode),
+    imageIds: Array.isArray(existingSubtask?.imageIds) ? [...existingSubtask.imageIds] : [],
     subtaskParentId: resolveTemplateSubtaskParentId(parentId, existingSubtask)
   };
 }

@@ -56,4 +56,14 @@ describe("task templates layout", () => {
     assert.ok(source.includes('testId: "task-template-delete",'));
     assert.ok(source.includes('preset: "delete"'));
   });
+
+  it("renders template image attachment actions", () => {
+    const source = readProjectFile("src", "ui", "task-template-attachments.js");
+
+    assert.ok(source.includes('"task-template-attach-image"'));
+    assert.ok(source.includes('"task-template-subtask-attach-image"'));
+    assert.ok(source.includes('testId: subtaskId ? "task-template-subtask-view-attachments" : "task-template-view-attachments"'));
+    assert.ok(source.includes('input.accept = "image/*";'));
+    assert.ok(source.includes('input.setAttribute("data-test-skedpal", "task-template-attachment-input")'));
+  });
 });

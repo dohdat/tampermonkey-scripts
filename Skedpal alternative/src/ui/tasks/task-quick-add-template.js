@@ -4,6 +4,7 @@ import { getSubsectionTemplate } from "../sections.js";
 import { uuid } from "../utils.js";
 import { buildSubtasksFromTemplateForParent } from "./task-templates-helpers.js";
 import { collapseTaskAfterTemplateSubtasks } from "./task-template-collapse.js";
+import { copyTemplateImagesToTasks } from "./task-template-images.js";
 
 function resolveSubsectionTaskTemplate(task) {
   if (!task?.section || !task?.subsection || task?.subtaskParentId) {return null;}
@@ -28,8 +29,21 @@ export function buildQuickAddTemplateSubtasks(task, tasks = state.tasksCache) {
 
 export async function saveQuickAddTaskWithTemplate(task, tasks = state.tasksCache) {
   if (!task) {return [];}
+  const template = resolveSubsectionTaskTemplate(task);
+  const templateTaskMappings = template?.id && task?.id
+    ? [{ templateId: template.id, taskId: task.id }]
+    : [];
+  const taskSnapshot = Array.isArray(tasks) ? tasks : [];
+  const subtasks = template
+    ? buildSubtasksFromTemplateForParent(template, task, [...taskSnapshot, task], uuid, {
+        now: task.createdAt || new Date(),
+        templateTaskMappings
+      })
+    : [];
+  if (template) {
+    await copyTemplateImagesToTasks(template, [task, ...subtasks], templateTaskMappings);
+  }
   await saveTask(task);
-  const subtasks = buildQuickAddTemplateSubtasks(task, tasks);
   if (subtasks.length) {
     await Promise.all(subtasks.map((subtask) => saveTask(subtask)));
     await collapseTaskAfterTemplateSubtasks(task, subtasks);

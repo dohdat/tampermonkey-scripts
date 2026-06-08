@@ -3,25 +3,30 @@ import {
   saveTaskTemplate,
   deleteTaskTemplate
 } from "../data/db.js";
-import Sortable from "../../vendor/sortable.esm.js";
 import {
-  ONE_HUNDRED,
   SORT_AFTER,
-  TEMPLATE_SORTABLE_STYLE_ID,
   domRefs
 } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
 import { state } from "./state/page-state.js";
 import { openTemplateEditor, openTemplateSubtaskEditor } from "./tasks/tasks-actions.js";
 import {
+  buildTemplateAttachImageButton,
+  buildTemplateAttachmentCountButton,
+  cleanupTemplateAttachmentInput,
+  createTemplateImagePasteController,
+  getTemplateImageCount,
+  openTemplateAttachmentPicker,
+  openTemplateAttachments
+} from "./task-template-attachments.js";
+import {
   setDisclosureButtonState,
   toggleTemplateSubtaskList,
   getExpandedTemplateIds,
-  getTemplateCardFromNode
 } from "./task-templates-utils.js";
+import { destroyTemplateSortables, setupTemplateSortables } from "./task-template-sortable.js";
 
 const SORT_BEFORE = -1;
-let templateSortableInstances = [];
 
 function buildTemplateActionButton({
   label,
@@ -81,6 +86,7 @@ function buildSubtaskRow(subtask, templateId) {
   row.setAttribute("data-test-skedpal", "task-template-subtask-row");
   row.setAttribute("data-template-subtask-row", "true");
   row.dataset.subtaskId = subtask.id || "";
+  row.tabIndex = 0;
 
   const content = document.createElement("div");
   content.className = "flex min-w-0 items-center gap-1.5";
@@ -128,7 +134,17 @@ function buildSubtaskRow(subtask, templateId) {
     testId: "task-template-subtask-delete",
     className: "title-icon-btn border-slate-700 bg-slate-800 text-slate-300"
   });
+  const attachmentCountBtn = buildTemplateAttachmentCountButton({
+    templateId,
+    subtaskId: subtask.id || "",
+    count: getTemplateImageCount(subtask)
+  });
+  const attachImageBtn = buildTemplateAttachImageButton(templateId, subtask.id || "");
 
+  if (attachmentCountBtn) {
+    actions.appendChild(attachmentCountBtn);
+  }
+  actions.appendChild(attachImageBtn);
   actions.appendChild(addChildBtn);
   actions.appendChild(editBtn);
   actions.appendChild(removeBtn);
@@ -257,7 +273,16 @@ function buildTemplateActions(template, subtaskCount, isExpanded) {
     testId: "task-template-delete",
     className: "title-icon-btn border-slate-700 bg-slate-800 text-slate-300"
   });
+  const attachmentCountBtn = buildTemplateAttachmentCountButton({
+    templateId: template.id || "",
+    count: getTemplateImageCount(template)
+  });
+  const attachImageBtn = buildTemplateAttachImageButton(template.id || "");
 
+  if (attachmentCountBtn) {
+    actions.appendChild(attachmentCountBtn);
+  }
+  actions.appendChild(attachImageBtn);
   actions.appendChild(addSubtaskBtn);
   actions.appendChild(editBtn);
   actions.appendChild(deleteBtn);
@@ -296,6 +321,7 @@ function buildTemplateCard(template, isExpanded) {
   card.setAttribute("data-test-skedpal", "task-template-card");
   card.setAttribute("data-template-card", "true");
   card.dataset.templateId = template.id || "";
+  card.tabIndex = 0;
 
   const header = document.createElement("div");
   header.className = "grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-center";
@@ -314,166 +340,6 @@ function buildTemplateCard(template, isExpanded) {
   }
 
   return card;
-}
-
-function ensureTemplateSortableStyles() {
-  if (document.getElementById(TEMPLATE_SORTABLE_STYLE_ID)) {return;}
-  const style = document.createElement("style");
-  style.id = TEMPLATE_SORTABLE_STYLE_ID;
-  style.setAttribute("data-test-skedpal", "task-template-sortable-styles");
-  style.textContent = `
-.template-sortable-ghost { opacity: 0.55; }
-.template-sortable-drag { opacity: 0.9; }
-.template-sortable-chosen {
-  box-shadow: 0 10px 25px rgba(var(--color-lime-400-rgb), 0.25);
-  outline: 2px solid rgba(var(--color-lime-400-rgb), 0.35);
-  outline-offset: 2px;
-}
-`;
-  document.head.appendChild(style);
-}
-
-function destroyTemplateSortables() {
-  templateSortableInstances.forEach((instance) => instance?.destroy?.());
-  templateSortableInstances = [];
-}
-
-function collectTemplateCards(list) {
-  return [...(list?.querySelectorAll?.(":scope > [data-template-id]") || [])];
-}
-
-async function handleTemplateListSortEnd(event) {
-  if (!event?.to || (event.from === event.to && event.oldIndex === event.newIndex)) {return;}
-  const list = event.to;
-  const cards = collectTemplateCards(list);
-  if (!cards.length) {return;}
-  const templatesById = new Map(
-    (state.taskTemplatesCache || []).map((template) => [template.id, template])
-  );
-  const updates = [];
-  cards.forEach((card, index) => {
-    const templateId = card.dataset.templateId;
-    if (!templateId) {return;}
-    const template = templatesById.get(templateId);
-    if (!template) {return;}
-    const order = index + 1;
-    if (getTemplateOrder(template) !== order) {
-      updates.push({ ...template, order });
-    }
-  });
-  if (!updates.length) {return;}
-  await Promise.all(updates.map((template) => saveTaskTemplate(template)));
-  await loadTaskTemplates();
-  window.dispatchEvent(new CustomEvent("skedpal:templates-updated"));
-}
-
-function getTemplateSubtaskList(card) {
-  return card?.querySelector?.("[data-template-subtask-list]") || null;
-}
-
-function buildSubtaskOrderFromDom(container, template, parentId, store) {
-  const nodes = [...(container?.children || [])].filter(
-    (node) => node?.dataset?.templateSubtaskNode === "true"
-  );
-  nodes.forEach((node) => {
-    const subtaskId = node.dataset.subtaskId;
-    if (!subtaskId) {return;}
-    const original = store.subtasksById.get(subtaskId);
-    if (!original) {return;}
-    const desiredParentId = parentId || null;
-    const updated =
-      (original.subtaskParentId || null) === desiredParentId
-        ? original
-        : { ...original, subtaskParentId: desiredParentId };
-    store.nextSubtasks.push(updated);
-    const childContainer = node.querySelector(":scope > [data-template-subtask-container]");
-    if (childContainer) {
-      buildSubtaskOrderFromDom(childContainer, template, subtaskId, store);
-    }
-  });
-}
-
-function buildTemplateSubtasksFromDom(card, template) {
-  const list = getTemplateSubtaskList(card);
-  if (!list) {return Array.isArray(template.subtasks) ? template.subtasks : [];}
-  const subtasksById = new Map(
-    (template.subtasks || []).map((subtask) => [subtask.id, subtask])
-  );
-  const store = { subtasksById, nextSubtasks: [] };
-  buildSubtaskOrderFromDom(list, template, "", store);
-  return store.nextSubtasks;
-}
-
-function hasSubtaskOrderChanged(currentSubtasks, nextSubtasks) {
-  if (currentSubtasks.length !== nextSubtasks.length) {return true;}
-  for (let i = 0; i < currentSubtasks.length; i += 1) {
-    const current = currentSubtasks[i];
-    const next = nextSubtasks[i];
-    if (current?.id !== next?.id) {return true;}
-    if ((current?.subtaskParentId || null) !== (next?.subtaskParentId || null)) {return true;}
-  }
-  return false;
-}
-
-function isSubtaskMoveValid(event) {
-  const dragged = event?.dragged;
-  const targetContainer = event?.to;
-  if (!dragged || !targetContainer) {return true;}
-  return !dragged.contains(targetContainer);
-}
-
-async function handleTemplateSubtaskSortEnd(event) {
-  if (!event?.to) {return;}
-  if (event.from === event.to && event.oldIndex === event.newIndex) {return;}
-  const container = event.to;
-  const card = getTemplateCardFromNode(container);
-  const templateId = card?.dataset?.templateId || "";
-  if (!templateId || !card) {return;}
-  const template = findTemplateById(templateId);
-  if (!template) {return;}
-  const nextSubtasks = buildTemplateSubtasksFromDom(card, template);
-  if (!hasSubtaskOrderChanged(template.subtasks || [], nextSubtasks)) {return;}
-  await saveTaskTemplate({ ...template, subtasks: nextSubtasks });
-  await loadTaskTemplates();
-  window.dispatchEvent(new CustomEvent("skedpal:templates-updated"));
-}
-
-function setupTemplateSortables(list) {
-  destroyTemplateSortables();
-  if (!list || typeof list.addEventListener !== "function") {return;}
-  if (typeof window === "undefined" || typeof document === "undefined") {return;}
-  ensureTemplateSortableStyles();
-  const listSortable = new Sortable(list, {
-    animation: ONE_HUNDRED,
-    draggable: "[data-template-id]",
-    handle: "[data-template-drag-handle]",
-    ghostClass: "template-sortable-ghost",
-    chosenClass: "template-sortable-chosen",
-    dragClass: "template-sortable-drag",
-    swapThreshold: 0.65,
-    onEnd: handleTemplateListSortEnd
-  });
-  templateSortableInstances.push(listSortable);
-  const containers = list.querySelectorAll("[data-template-subtask-container]");
-  containers.forEach((container) => {
-    const sortable = new Sortable(container, {
-      group: {
-        name: `template-subtasks-${container.dataset.templateId || "default"}`,
-        pull: true,
-        put: true
-      },
-      animation: ONE_HUNDRED,
-      draggable: "[data-template-subtask-node]",
-      handle: "[data-template-subtask-drag-handle]",
-      ghostClass: "template-sortable-ghost",
-      chosenClass: "template-sortable-chosen",
-      dragClass: "template-sortable-drag",
-      swapThreshold: 0.65,
-      onMove: isSubtaskMoveValid,
-      onEnd: handleTemplateSubtaskSortEnd
-    });
-    templateSortableInstances.push(sortable);
-  });
 }
 
 export function renderTaskTemplates() {
@@ -522,6 +388,24 @@ function findTemplateSubtask(templateId, subtaskId) {
 }
 
 const templateClickHandlers = [
+  {
+    when: (btn) => Boolean(btn.dataset.templateAttachImage),
+    run: (btn) => {
+      openTemplateAttachmentPicker(
+        btn.dataset.templateAttachImage,
+        btn.dataset.templateAttachmentSubtask || ""
+      );
+    }
+  },
+  {
+    when: (btn) => Boolean(btn.dataset.templateViewAttachments),
+    run: (btn) => {
+      void openTemplateAttachments(
+        btn.dataset.templateViewAttachments,
+        btn.dataset.templateAttachmentSubtask || ""
+      );
+    }
+  },
   {
     when: (btn) => Boolean(btn.dataset.templateToggleSubtasks),
     run: (btn) => {
@@ -605,6 +489,7 @@ function handleTemplateListClick(event) {
 export function initTaskTemplates() {
   const { taskTemplateNewBtn, taskTemplateList, taskTemplateToggleBtn, taskTemplateListWrap } = domRefs;
   const cleanupFns = [];
+  const templateImagePasteController = createTemplateImagePasteController();
   const handleNewClick = () => openTemplateEditor(null);
   if (taskTemplateNewBtn) {
     taskTemplateNewBtn.addEventListener("click", handleNewClick);
@@ -629,7 +514,24 @@ export function initTaskTemplates() {
   if (taskTemplateList) {
     taskTemplateList.addEventListener("click", handleTemplateListClick);
     cleanupFns.push(() => taskTemplateList.removeEventListener("click", handleTemplateListClick));
+    const handleTemplatePasteTargetFocus = (event) => {
+      templateImagePasteController.setActiveTargetFromNode(event.target);
+    };
+    const handleTemplatePasteTargetPointerDown = (event) => {
+      templateImagePasteController.setActiveTargetFromNode(event.target);
+    };
+    taskTemplateList.addEventListener("focusin", handleTemplatePasteTargetFocus);
+    taskTemplateList.addEventListener("pointerdown", handleTemplatePasteTargetPointerDown);
+    cleanupFns.push(() => taskTemplateList.removeEventListener("focusin", handleTemplatePasteTargetFocus));
+    cleanupFns.push(() =>
+      taskTemplateList.removeEventListener("pointerdown", handleTemplatePasteTargetPointerDown)
+    );
   }
+  const handleTemplateImagePaste = (event) => {
+    void templateImagePasteController.handlePaste(event);
+  };
+  document.addEventListener("paste", handleTemplateImagePaste);
+  cleanupFns.push(() => document.removeEventListener("paste", handleTemplateImagePaste));
   const handleTemplatesUpdated = () => {
     void loadTaskTemplates();
   };
@@ -637,6 +539,8 @@ export function initTaskTemplates() {
   cleanupFns.push(() => window.removeEventListener("skedpal:templates-updated", handleTemplatesUpdated));
   return () => {
     destroyTemplateSortables();
+    cleanupTemplateAttachmentInput();
+    templateImagePasteController.clearActiveTarget();
     cleanupFns.forEach((cleanup) => cleanup());
   };
 }

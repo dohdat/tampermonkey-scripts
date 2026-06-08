@@ -42,7 +42,7 @@ describe("task template payload helpers", () => {
       startFrom: "2026-01-10",
       timeMapIds: ["tm-1"]
     };
-    const existing = { subtasks: [{ id: "s1" }], order: 7 };
+    const existing = { subtasks: [{ id: "s1" }], order: 7, imageIds: ["img-template"] };
     const payload = buildTemplatePayload(values, existing, {
       nextOrder: 4,
       subtaskScheduleMode: SUBTASK_SCHEDULE_SEQUENTIAL
@@ -53,6 +53,7 @@ describe("task template payload helpers", () => {
     assert.strictEqual(payload.subtaskScheduleMode, SUBTASK_SCHEDULE_SEQUENTIAL);
     assert.strictEqual(payload.notes, "Capture rollout details");
     assert.deepStrictEqual(payload.subtasks, existing.subtasks);
+    assert.deepStrictEqual(payload.imageIds, ["img-template"]);
   });
 
   it("assigns a next order for new templates", () => {
@@ -114,7 +115,7 @@ describe("task template payload helpers", () => {
       startFrom: "",
       timeMapIds: []
     };
-    const existing = { subtaskParentId: "parent-1" };
+    const existing = { subtaskParentId: "parent-1", imageIds: ["img-subtask"] };
     const payload = buildTemplateSubtaskPayload(
       values,
       "s1",
@@ -127,6 +128,7 @@ describe("task template payload helpers", () => {
     assert.strictEqual(payload.streakEnabled, true);
     assert.strictEqual(payload.subtaskScheduleMode, SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE);
     assert.strictEqual(payload.notes, "Child details");
+    assert.deepStrictEqual(payload.imageIds, ["img-subtask"]);
   });
 
   it("honors explicit parent ids for template subtasks", () => {

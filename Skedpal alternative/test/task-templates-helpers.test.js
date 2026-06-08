@@ -46,6 +46,37 @@ describe("task template helpers", () => {
     assert.deepStrictEqual(tasks[1].timeMapIds, ["tm-1"]);
   });
 
+  it("collects template-to-task mappings for template image copies", () => {
+    let counter = 0;
+    const nextId = () => {
+      counter += 1;
+      return `t-${counter}`;
+    };
+    const mappings = [];
+    const template = {
+      id: "tpl-parent",
+      title: "Parent template",
+      imageIds: ["img-parent"],
+      subtasks: [
+        {
+          id: "tpl-child",
+          title: "Child template",
+          imageIds: ["img-child"]
+        }
+      ]
+    };
+
+    const tasks = buildTasksFromTemplate(template, "sec-1", "sub-1", [], nextId, {
+      templateTaskMappings: mappings
+    });
+
+    assert.deepStrictEqual(mappings, [
+      { templateId: "tpl-parent", taskId: "t-1" },
+      { templateId: "tpl-child", taskId: "t-2" }
+    ]);
+    assert.deepStrictEqual(tasks.map((task) => task.imageIds), [[], []]);
+  });
+
   it("appends orders after existing tasks", () => {
     let counter = 0;
     const nextId = () => {

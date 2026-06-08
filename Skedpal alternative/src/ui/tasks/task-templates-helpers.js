@@ -46,6 +46,7 @@ function normalizeTemplateInput(template) {
     timeMapOverrides: normalizeTimeMapOverrides(safe.timeMapOverrides),
     subtaskParentId: orFallback(safe.subtaskParentId, null),
     subtaskScheduleMode: normalizeSubtaskScheduleMode(safe.subtaskScheduleMode),
+    imageIds: toArray(safe.imageIds),
     subtasks: toArray(safe.subtasks).map((sub) => ({ ...sub }))
   };
 }
@@ -147,8 +148,17 @@ function buildTaskFromTemplate(template, overrides) {
     scheduledStart: null,
     scheduledEnd: null,
     scheduledTimeMapId: null,
-    scheduledInstances: []
+    scheduledInstances: [],
+    imageIds: []
   };
+}
+
+function trackTemplateTaskMapping(template, task, mappings) {
+  if (!Array.isArray(mappings) || !template?.id || !task?.id) {return;}
+  mappings.push({
+    templateId: template.id,
+    taskId: task.id
+  });
 }
 
 function buildTemplateSubtasks({
@@ -164,6 +174,7 @@ function buildTemplateSubtasks({
   created,
   visited,
   createdMeta,
+  templateTaskMappings,
   now
 }) {
   const children = getTemplateChildren(childrenByParent, templateParentId);
@@ -189,6 +200,7 @@ function buildTemplateSubtasks({
         templateParentId: childTemplate.subtaskParentId || null
       });
     }
+    trackTemplateTaskMapping(childTemplate, subtask, templateTaskMappings);
     if (childTemplate.id) {
       buildTemplateSubtasks({
         childrenByParent,
@@ -203,6 +215,7 @@ function buildTemplateSubtasks({
         created,
         visited,
         createdMeta,
+        templateTaskMappings,
         now
       });
     }
@@ -230,6 +243,7 @@ export function buildTasksFromTemplate(
     order: parentOrder,
     now
   });
+  trackTemplateTaskMapping(template, parentTask, options.templateTaskMappings);
   const tasksForOrder = [...tasks, parentTask];
   const normalizedSubtasks = template.subtasks.map((sub) => normalizeTemplateInput(sub));
   const childrenByParent = buildChildrenByParent(normalizedSubtasks);
@@ -254,6 +268,7 @@ export function buildTasksFromTemplate(
       created,
       visited,
       createdMeta,
+      templateTaskMappings: options.templateTaskMappings,
       now
     });
     applyTemplateParentMapping(createdMeta);
@@ -272,6 +287,7 @@ export function buildTasksFromTemplate(
     created,
     visited,
     createdMeta,
+    templateTaskMappings: options.templateTaskMappings,
     now
   });
   applyTemplateParentMapping(createdMeta);
@@ -314,6 +330,7 @@ export function buildSubtasksFromTemplateForParent(
     created,
     visited,
     createdMeta,
+    templateTaskMappings: options.templateTaskMappings,
     now
   });
   applyTemplateParentMapping(createdMeta);

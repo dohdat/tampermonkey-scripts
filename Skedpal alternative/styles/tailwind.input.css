@@ -721,6 +721,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .codex-chatbot__message:hover .codex-chatbot__message-copy,.codex-chatbot__message:focus-within .codex-chatbot__message-copy{opacity:1;pointer-events:auto}
 .codex-chatbot__message-copy:hover{border-color:rgba(var(--color-lime-400-rgb),.5);color:var(--color-lime-200);background:rgba(var(--color-lime-400-rgb),.12)}
 .codex-chatbot__message-copy:disabled{cursor:default;opacity:.78}
+.codex-chatbot__message-copy--copied{border-color:rgba(var(--color-lime-400-rgb),.5);color:var(--color-lime-200);background:rgba(var(--color-lime-400-rgb),.12)}
 .codex-chatbot__message--user .codex-chatbot__message-copy{align-self:flex-end}
 .codex-chatbot__message-emphasis{display:inline;font-weight:var(--font-weight-bold);color:var(--color-lime-100);background:rgba(var(--color-lime-400-rgb),.18);box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:var(--radius-ui-sm);padding:0 var(--space-0-15)}
 .codex-chatbot__message--user .codex-chatbot__message-body{border-color:rgba(var(--color-lime-400-rgb),.24);background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-100)}

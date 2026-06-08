@@ -1,4 +1,4 @@
-import { CODEX_CHATBOT_HISTORY_MAX_MESSAGES, CODEX_CHAT_STOPPED_ERROR, ONE_HUNDRED, TWELVE, copyIconSvg } from "./constants.js";
+import { CODEX_CHATBOT_HISTORY_MAX_MESSAGES, CODEX_CHAT_STOPPED_ERROR, ONE_HUNDRED, TWELVE, copyIconSvg, grammarSuccessIconSvg } from "./constants.js";
 import {
   applyCodexChatActions,
   formatCodexActionConfirmation,
@@ -52,6 +52,12 @@ let chatSkillPicker = null;
 const copyFeedbackTimeouts = new Set();
 
 function setTestId(node, value) { node.setAttribute("data-test-skedpal", value); return node; }
+
+function getChatCopyIconSvg(isCopied = false) {
+  const iconSvg = isCopied ? grammarSuccessIconSvg : copyIconSvg;
+  const iconTestId = isCopied ? "codex-chatbot-message-copy-success-icon" : "codex-chatbot-message-copy-icon";
+  return iconSvg.replace("<svg ", `<svg data-test-skedpal="${iconTestId}" `);
+}
 
 export function buildCodexChatMessages(options = {}) {
   return buildCodexChatContextMessages({
@@ -123,7 +129,7 @@ function renderMessage(role, content) {
   const copy = setTestId(document.createElement("button"), "codex-chatbot-message-copy");
   copy.type = "button";
   copy.className = "codex-chatbot__message-copy";
-  copy.innerHTML = copyIconSvg;
+  copy.innerHTML = getChatCopyIconSvg();
   copy.setAttribute("aria-label", "Copy message");
   copy.setAttribute("title", "Copy message");
   copy.setAttribute("data-codex-chat-copy", "true");
@@ -150,12 +156,16 @@ function resetCopyButtonFeedback(button, timeoutId) {
   if (!button) {return;}
   button.setAttribute("aria-label", "Copy message");
   button.setAttribute("title", "Copy message");
+  button.classList.remove("codex-chatbot__message-copy--copied");
+  button.innerHTML = getChatCopyIconSvg();
   button.disabled = false;
 }
 
 function showCopyButtonFeedback(button) {
   button.setAttribute("aria-label", "Copied");
   button.setAttribute("title", "Copied");
+  button.classList.add("codex-chatbot__message-copy--copied");
+  button.innerHTML = getChatCopyIconSvg(true);
   button.disabled = true;
   const timeoutId = window.setTimeout(() => resetCopyButtonFeedback(button, timeoutId), COPY_FEEDBACK_DURATION_MS);
   copyFeedbackTimeouts.add(timeoutId);

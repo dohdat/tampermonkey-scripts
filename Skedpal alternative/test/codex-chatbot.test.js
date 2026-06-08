@@ -1069,13 +1069,16 @@ describe("codex chatbot", () => {
     await messages.listeners.click({ target: copy });
 
     assert.deepStrictEqual(copied, ["Y & T:\n- MR reviews.\n- Customer issues."]);
-    assert.ok(copy.innerHTML.includes("<svg"));
+    assert.ok(copy.innerHTML.includes('data-test-skedpal="codex-chatbot-message-copy-success-icon"'));
     assert.strictEqual(copy.attributes["aria-label"], "Copied");
     assert.strictEqual(copy.attributes.title, "Copied");
+    assert.strictEqual(copy.classList.contains("codex-chatbot__message-copy--copied"), true);
     assert.strictEqual(copy.disabled, true);
     scheduledReset();
     assert.strictEqual(copy.attributes["aria-label"], "Copy message");
     assert.strictEqual(copy.attributes.title, "Copy message");
+    assert.ok(copy.innerHTML.includes('data-test-skedpal="codex-chatbot-message-copy-icon"'));
+    assert.strictEqual(copy.classList.contains("codex-chatbot__message-copy--copied"), false);
     assert.strictEqual(copy.disabled, false);
 
     assistantMessage.dataset.copyText = "";

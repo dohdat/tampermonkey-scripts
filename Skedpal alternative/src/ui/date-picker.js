@@ -1,7 +1,7 @@
 import {
   addMonths,
-  addDays,
   buildQuickPickSections,
+  formatLongDateTimeLabel,
   formatLongDateLabel,
   formatShortDateLabel,
   getMonthData,
@@ -10,21 +10,17 @@ import {
   parseDatePickerValue,
   toDateInputValue
 } from "./date-picker-utils.js";
+import { ENTER_KEY, ESC_KEY, NEXT_MONTH_OFFSET, SPACE_KEY } from "../constants.js";
+import { buildReportDelaySuggestions } from "./date-picker-suggestions.js";
 import {
-  DAYS_PER_YEAR,
-  ENTER_KEY,
-  ESC_KEY,
-  NEXT_MONTH_OFFSET,
-  ONE,
-  SPACE_KEY,
-  TASK_REPEAT_NONE
-} from "../constants.js";
-import { DATE_PICKER_SUGGESTED_COUNT } from "./constants.js";
-import { getUpcomingOccurrences } from "../core/scheduler.js";
-import { getWeekdayShortLabel } from "./utils.js";
+  getTimeControlDateValue,
+  renderTimeControls,
+  stepDatePickerTime
+} from "./date-picker-time-controls.js";
 import { state as pageState } from "./state/page-state.js";
 
 const PREV_MONTH_OFFSET = -1;
+const DATE_ONLY_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 let datePickerCleanup = null;
 
@@ -69,12 +65,13 @@ function isSameDate(a, b) {
   );
 }
 
-function createQuickOption(option) {
+function createQuickOption(option, selected = false) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "date-picker-quick-option";
   button.setAttribute("data-date-picker-quick", option.value || toDateInputValue(option.date));
   button.setAttribute("data-test-skedpal", "date-picker-quick-option");
+  button.setAttribute("aria-selected", selected ? "true" : "false");
 
   const label = document.createElement("span");
   label.className = "date-picker-quick-label";
@@ -89,6 +86,11 @@ function createQuickOption(option) {
   button.appendChild(label);
   button.appendChild(meta);
   return button;
+}
+
+function isQuickOptionSelected(option, state) {
+  if (!option?.date || !state.selectedDate) {return false;}
+  return isSameDate(option.date, state.selectedDate);
 }
 
 function createDayPlaceholder() {
@@ -147,6 +149,14 @@ function resolveNodes() {
     prevBtn: modal.querySelector("[data-date-picker-prev]"),
     nextBtn: modal.querySelector("[data-date-picker-next]"),
     jumpBtn: modal.querySelector("#date-picker-jump"),
+    timeSection: modal.querySelector("[data-test-skedpal='date-picker-time-section']"),
+    timeToggle: modal.querySelector("[data-test-skedpal='date-picker-time-toggle']"),
+    timeCaption: modal.querySelector("[data-test-skedpal='date-picker-time-caption']"),
+    timeQuick: modal.querySelector("#date-picker-time-quick"),
+    timeSpinner: modal.querySelector("[data-test-skedpal='date-picker-time-spinner']"),
+    timeHour: modal.querySelector("[data-test-skedpal='date-picker-time-hour']"),
+    timeMinute: modal.querySelector("[data-test-skedpal='date-picker-time-minute']"),
+    timeMeridiem: modal.querySelector("[data-test-skedpal='date-picker-time-meridiem']"),
     closeBtn: modal.querySelector("[data-date-picker-close]"),
     cancelBtn: modal.querySelector("[data-date-picker-cancel]"),
     applyBtn: modal.querySelector("[data-date-picker-apply]"),
@@ -160,6 +170,9 @@ function createDatePickerState() {
     activeInput: null,
     selectedDate: null,
     selectedValue: "",
+    supportsTime: false,
+    timeEnabled: false,
+    timeQuickBaseDate: null,
     viewDate: new Date(),
     autoApply: true
   };
@@ -179,7 +192,12 @@ function updateSummary(state, nodes) {
     setNodeText(nodes.summaryValue, "Pick a date");
     return;
   }
-  setNodeText(nodes.summaryValue, formatLongDateLabel(state.selectedDate));
+  setNodeText(
+    nodes.summaryValue,
+    state.supportsTime && state.timeEnabled
+      ? formatLongDateTimeLabel(state.selectedDate)
+      : formatLongDateLabel(state.selectedDate)
+  );
 }
 
 function setFooterVisibility(nodes, visible) {
@@ -208,84 +226,23 @@ function updateInputValue(state, date, value = "") {
 
 function renderQuickPicks(state, nodes, quickPickMap) {
   const base = new Date();
-  const includeHourOptions = nodes.activeInput?.dataset?.datePickerHours === "true";
-  const sections = buildQuickPickSections(base, {
-    includeHourOptions
-  });
+  const sections = buildQuickPickSections(base);
   sections.forEach((section) => {
     const wrap = quickPickMap.get(section.id);
     if (!wrap) {return;}
     const fragment = createFragment(wrap);
     if (fragment) {
       section.options.forEach((option) => {
-        fragment.appendChild(createQuickOption(option));
+        fragment.appendChild(createQuickOption(option, isQuickOptionSelected(option, state)));
       });
       replaceNodeChildren(wrap, fragment);
       return;
     }
     clearNode(wrap);
     section.options.forEach((option) => {
-      wrap.appendChild(createQuickOption(option));
+      wrap.appendChild(createQuickOption(option, isQuickOptionSelected(option, state)));
     });
   });
-}
-
-export function buildSuggestedQuickOptions(
-  task,
-  now = new Date(),
-  count = DATE_PICKER_SUGGESTED_COUNT
-) {
-  if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return [];}
-  const upcoming = getUpcomingOccurrences(
-    task,
-    now,
-    count,
-    DAYS_PER_YEAR,
-    pageState.tasksCache || []
-  );
-  return upcoming.map(({ date }, index) => {
-    const weekday = getWeekdayShortLabel(date.getDay());
-    const label = index === 0 ? `Next ${weekday}` : `Then ${weekday}`;
-    return { label, date };
-  });
-}
-
-function startOfLocalDay(date) {
-  const copy = new Date(date);
-  copy.setHours(0, 0, 0, 0);
-  return copy;
-}
-
-function buildNextAllowedWeekdayOptions(repeat, now, count) {
-  const weeklyDays = Array.isArray(repeat?.weeklyDays) ? repeat.weeklyDays : [];
-  if (!weeklyDays.length) {return [];}
-  const allowedDays = Array.from(
-    new Set(weeklyDays.map((day) => Number(day)).filter((day) => Number.isFinite(day)))
-  );
-  if (!allowedDays.length) {return [];}
-  const start = addDays(startOfLocalDay(now), ONE);
-  const options = [];
-  for (let offset = 0; offset < DAYS_PER_YEAR && options.length < count; offset += 1) {
-    const candidate = addDays(start, offset);
-    if (!allowedDays.includes(candidate.getDay())) {continue;}
-    const weekday = getWeekdayShortLabel(candidate.getDay());
-    const label = options.length === 0 ? `Next ${weekday}` : `Then ${weekday}`;
-    options.push({ label, date: candidate });
-  }
-  return options;
-}
-
-export function buildReportDelaySuggestions(
-  task,
-  now = new Date(),
-  count = DATE_PICKER_SUGGESTED_COUNT
-) {
-  if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return [];}
-  if (task.repeat.unit === "week") {
-    const quick = buildNextAllowedWeekdayOptions(task.repeat, now, count);
-    if (quick.length) {return quick;}
-  }
-  return buildSuggestedQuickOptions(task, now, count);
 }
 
 function renderSuggestedQuickPicks(state, nodes) {
@@ -301,18 +258,15 @@ function renderSuggestedQuickPicks(state, nodes) {
     return;
   }
   nodes.suggestedCard.classList.remove("hidden");
-  const fragment = createFragment(nodes.quickSuggested);
-  if (fragment) {
-    options.forEach((option) => {
-      fragment.appendChild(createQuickOption(option));
-    });
-    replaceNodeChildren(nodes.quickSuggested, fragment);
-    return;
-  }
   clearNode(nodes.quickSuggested);
   options.forEach((option) => {
     nodes.quickSuggested.appendChild(createQuickOption(option));
   });
+}
+
+function refreshPickerSelection(state, nodes) {
+  renderQuickPicks(state, nodes, buildQuickPickMap(nodes));
+  renderTimeControls(state, nodes);
 }
 
 function renderCalendar(state, nodes) {
@@ -347,13 +301,24 @@ export function applyJumpToToday(state, nodes, now = new Date()) {
 
 function openDatePicker(state, nodes, quickPickMap, input) {
   if (!input) {return;}
+  const now = new Date();
+  const parsedDate = parseDatePickerValue(input.value);
   state.activeInput = input;
-  state.autoApply = input.dataset.datePickerManual !== "true";
-  state.selectedDate = parseDatePickerValue(input.value) || new Date();
-  state.selectedValue = input.value || toDateInputValue(state.selectedDate);
+  state.supportsTime = input.dataset.datePickerHours === "true";
+  state.timeEnabled = state.supportsTime;
+  state.autoApply = !state.timeEnabled && input.dataset.datePickerManual !== "true";
+  state.selectedDate = parsedDate || now;
+  if (state.supportsTime && parsedDate && DATE_ONLY_VALUE_PATTERN.test(input.value || "")) {
+    state.selectedDate.setHours(now.getHours(), now.getMinutes(), 0, 0);
+  }
+  state.timeQuickBaseDate = now;
+  state.selectedValue = state.timeEnabled
+    ? state.selectedDate.toISOString()
+    : (input.value || toDateInputValue(state.selectedDate));
   state.viewDate = new Date(state.selectedDate.getFullYear(), state.selectedDate.getMonth(), 1);
   nodes.activeInput = input;
   renderQuickPicks(state, nodes, quickPickMap);
+  renderTimeControls(state, nodes);
   renderSuggestedQuickPicks(state, nodes);
   renderCalendar(state, nodes);
   updateSubtitle(state, nodes);
@@ -374,18 +339,57 @@ function closeDatePicker(state, nodes) {
   }
   state.activeInput = null;
   state.selectedValue = "";
+  state.supportsTime = false;
+  state.timeEnabled = false;
+  state.timeQuickBaseDate = null;
   nodes.activeInput = null;
   state.autoApply = true;
 }
 
 function selectDate(state, nodes, date, value = "") {
   if (!date) {return;}
-  state.selectedDate = date;
-  state.selectedValue = value || toDateInputValue(date);
+  const nextDate = state.supportsTime
+    ? new Date(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+      state.selectedDate?.getHours?.() || 0,
+      state.selectedDate?.getMinutes?.() || 0,
+      0,
+      0
+    )
+    : date;
+  state.selectedDate = nextDate;
+  state.selectedValue = state.supportsTime && state.timeEnabled
+    ? nextDate.toISOString()
+    : (value || toDateInputValue(date));
   state.viewDate = new Date(date.getFullYear(), date.getMonth(), 1);
+  refreshPickerSelection(state, nodes);
   renderCalendar(state, nodes);
   updateSubtitle(state, nodes);
   updateSummary(state, nodes);
+}
+
+function selectDateTime(state, nodes, date, value = "") {
+  if (!date) {return;}
+  state.selectedDate = date;
+  state.timeEnabled = true;
+  state.selectedValue = value || date.toISOString();
+  state.viewDate = new Date(date.getFullYear(), date.getMonth(), 1);
+  refreshPickerSelection(state, nodes);
+  renderCalendar(state, nodes);
+  updateSubtitle(state, nodes);
+  updateSummary(state, nodes);
+}
+
+function setTimeEnabled(state, nodes, enabled) {
+  if (!state.supportsTime) {return;}
+  state.timeEnabled = enabled;
+  state.selectedValue = getTimeControlDateValue(state);
+  refreshPickerSelection(state, nodes);
+  updateSummary(state, nodes);
+  setFooterVisibility(nodes, !state.autoApply);
+  setSummaryHintVisibility(nodes, !state.autoApply);
 }
 
 function applySelectedDate(state, nodes) {
@@ -445,6 +449,37 @@ function createDayGridHandler(state, nodes) {
   return onDayGridClick;
 }
 
+function createTimeQuickHandler(state, nodes) {
+  function onTimeQuickClick(event) {
+    const btn = event.target.closest("[data-date-picker-time-quick]");
+    if (!btn) {return;}
+    const value = btn.dataset.datePickerTimeQuick || "";
+    const date = parseDatePickerValue(value);
+    if (!date) {return;}
+    selectDateTime(state, nodes, date, value);
+  }
+  return onTimeQuickClick;
+}
+
+function createTimeToggleHandler(state, nodes) {
+  function onTimeToggleClick() {
+    setTimeEnabled(state, nodes, !state.timeEnabled);
+  }
+  return onTimeToggleClick;
+}
+
+function createTimeSpinnerHandler(state, nodes) {
+  function onTimeSpinnerClick(event) {
+    const btn = event.target.closest("[data-date-picker-time-step]");
+    if (!btn) {return;}
+    const direction = Number(btn.dataset.datePickerTimeDirection || 1);
+    const date = stepDatePickerTime(state, btn.dataset.datePickerTimeStep, direction);
+    if (!date) {return;}
+    selectDateTime(state, nodes, date, date.toISOString());
+  }
+  return onTimeSpinnerClick;
+}
+
 function bindInputListeners(inputs, handlers, cleanupFns) {
   const { onInputClick, onInputKeydown } = handlers;
   inputs.forEach((input) => {
@@ -466,7 +501,15 @@ function bindQuickPickListeners(nodes, handlers, cleanupFns) {
 }
 
 function bindCalendarListeners(nodes, handlers, cleanupFns) {
-  const { onDayGridClick, onPrevClick, onNextClick, onJumpClick } = handlers;
+  const {
+    onDayGridClick,
+    onPrevClick,
+    onNextClick,
+    onJumpClick,
+    onTimeQuickClick,
+    onTimeSpinnerClick,
+    onTimeToggleClick
+  } = handlers;
   nodes.grid?.addEventListener("click", onDayGridClick);
   cleanupFns.push(() => nodes.grid?.removeEventListener("click", onDayGridClick));
 
@@ -478,6 +521,15 @@ function bindCalendarListeners(nodes, handlers, cleanupFns) {
 
   nodes.jumpBtn?.addEventListener("click", onJumpClick);
   cleanupFns.push(() => nodes.jumpBtn?.removeEventListener("click", onJumpClick));
+
+  nodes.timeQuick?.addEventListener("click", onTimeQuickClick);
+  cleanupFns.push(() => nodes.timeQuick?.removeEventListener("click", onTimeQuickClick));
+
+  nodes.timeSpinner?.addEventListener("click", onTimeSpinnerClick);
+  cleanupFns.push(() => nodes.timeSpinner?.removeEventListener("click", onTimeSpinnerClick));
+
+  nodes.timeToggle?.addEventListener("click", onTimeToggleClick);
+  cleanupFns.push(() => nodes.timeToggle?.removeEventListener("click", onTimeToggleClick));
 }
 
 function bindModalListeners(nodes, handlers, cleanupFns) {
@@ -533,6 +585,9 @@ function buildHandlers(state, nodes, quickPickMap, cleanup) {
   const onApplyClick = createApplyHandler(state, nodes);
   const onQuickClick = createQuickPickHandler(state, nodes);
   const onDayGridClick = createDayGridHandler(state, nodes);
+  const onTimeQuickClick = createTimeQuickHandler(state, nodes);
+  const onTimeSpinnerClick = createTimeSpinnerHandler(state, nodes);
+  const onTimeToggleClick = createTimeToggleHandler(state, nodes);
 
   function onPrevClick() {
     state.viewDate = addMonths(state.viewDate, PREV_MONTH_OFFSET);
@@ -567,6 +622,9 @@ function buildHandlers(state, nodes, quickPickMap, cleanup) {
     onApplyClick,
     onQuickClick,
     onDayGridClick,
+    onTimeQuickClick,
+    onTimeSpinnerClick,
+    onTimeToggleClick,
     onPrevClick,
     onNextClick,
     onJumpClick,

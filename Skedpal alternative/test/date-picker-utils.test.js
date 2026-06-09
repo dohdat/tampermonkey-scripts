@@ -4,6 +4,7 @@ import { describe, it } from "mocha";
 import {
   addHours,
   addMonths,
+  buildHourQuickOptions,
   buildQuickPickSections,
   formatLongDateLabel,
   formatShortDateLabel,
@@ -50,17 +51,18 @@ describe("date picker utils", () => {
     assert.strictEqual(toDateInputValue(sections[0].options[0].date), "2026-01-10");
   });
 
-  it("adds hour quick picks only when requested", () => {
+  it("builds hour quick picks separately from date sections", () => {
     const base = new Date(2026, 0, 10, 10, 15, 0, 0);
-    const sections = buildQuickPickSections(base, { includeHourOptions: true });
-    const soon = sections[0].options;
+    const sections = buildQuickPickSections(base);
+    const quick = buildHourQuickOptions(base);
 
-    assert.strictEqual(soon[0].label, "In 2 hours");
-    assert.strictEqual(soon[0].value, addHours(base, 2).toISOString());
-    assert.strictEqual(parseDatePickerValue(soon[0].value).getTime(), addHours(base, 2).getTime());
-    assert.strictEqual(soon[1].label, "In 4 hours");
-    assert.strictEqual(soon[2].label, "In 6 hours");
-    assert.strictEqual(soon[3].label, "Today");
+    assert.strictEqual(sections[0].options[0].label, "Today");
+    assert.deepStrictEqual(
+      quick.map((option) => option.label),
+      ["+1h", "+2h", "+4h", "+6h"]
+    );
+    assert.strictEqual(quick[1].value, addHours(base, 2).toISOString());
+    assert.strictEqual(parseDatePickerValue(quick[1].value).getTime(), addHours(base, 2).getTime());
   });
 
   it("returns month metadata for calendar rendering", () => {

@@ -3,6 +3,7 @@ import {
   FOUR,
   FOURTEEN,
   MS_PER_HOUR,
+  ONE,
   SEVEN,
   SIX,
   THREE,
@@ -74,6 +75,17 @@ export function formatShortTimeLabel(date) {
   return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
+export function formatLongDateTimeLabel(date) {
+  return date.toLocaleString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  });
+}
+
 export function formatLongDateLabel(date) {
   return date.toLocaleDateString(undefined, {
     weekday: "long",
@@ -90,7 +102,7 @@ export function getMonthLabel(date) {
 function buildHourQuickOption(baseDate, hours) {
   const date = addHours(baseDate, hours);
   return {
-    label: `In ${hours} hours`,
+    label: `+${hours}h`,
     date,
     value: date.toISOString(),
     metaLabel: formatShortTimeLabel(date)
@@ -104,21 +116,21 @@ export function parseDatePickerValue(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function buildQuickPickSections(baseDate, options = {}) {
-  const includeHourOptions = Boolean(options.includeHourOptions);
-  const hourOptions = includeHourOptions
-    ? [
-      buildHourQuickOption(baseDate, TWO),
-      buildHourQuickOption(baseDate, FOUR),
-      buildHourQuickOption(baseDate, SIX)
-    ]
-    : [];
+export function buildHourQuickOptions(baseDate) {
+  return [
+    buildHourQuickOption(baseDate, ONE),
+    buildHourQuickOption(baseDate, TWO),
+    buildHourQuickOption(baseDate, FOUR),
+    buildHourQuickOption(baseDate, SIX)
+  ];
+}
+
+export function buildQuickPickSections(baseDate) {
   return [
     {
       id: "soon",
       label: "Soon",
       options: [
-        ...hourOptions,
         { label: "Today", date: addDays(baseDate, 0) },
         { label: "Tomorrow", date: addDays(baseDate, 1) },
         { label: "In 3 days", date: addDays(baseDate, THREE) },

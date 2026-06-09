@@ -3704,6 +3704,85 @@
           data-test-skedpal="date-picker-grid"
           role="grid"
         ></div>
+        <div
+          class="date-picker-time hidden"
+          data-test-skedpal="date-picker-time-section"
+          hidden
+        >
+          <div class="date-picker-time-title" data-test-skedpal="date-picker-time-title">
+            <span class="date-picker-time-heading" data-test-skedpal="date-picker-time-heading">
+              <span class="date-picker-card-label" data-test-skedpal="date-picker-time-label">Time</span>
+              <span class="date-picker-time-optional" data-test-skedpal="date-picker-time-optional">optional</span>
+            </span>
+            <button
+              type="button"
+              class="date-picker-time-toggle"
+              role="switch"
+              aria-checked="true"
+              aria-label="Include time"
+              data-test-skedpal="date-picker-time-toggle"
+            >
+              <span class="date-picker-time-toggle__thumb" data-test-skedpal="date-picker-time-toggle-thumb"></span>
+            </button>
+          </div>
+          <div class="date-picker-time-caption" data-test-skedpal="date-picker-time-caption">From now</div>
+          <div
+            id="date-picker-time-quick"
+            class="date-picker-time-list"
+            data-test-skedpal="date-picker-time-quick"
+          ></div>
+          <div
+            class="date-picker-time-spinner"
+            data-test-skedpal="date-picker-time-spinner"
+          >
+            <div class="date-picker-time-spinner__unit" data-test-skedpal="date-picker-time-hour-unit">
+              <button
+                type="button"
+                class="date-picker-time-spinner__step date-picker-time-spinner__step--up"
+                aria-label="Increase hour"
+                data-date-picker-time-step="hour"
+                data-date-picker-time-direction="1"
+                data-test-skedpal="date-picker-time-hour-increase"
+              ></button>
+              <span class="date-picker-time-spinner__value" data-test-skedpal="date-picker-time-hour">12</span>
+              <button
+                type="button"
+                class="date-picker-time-spinner__step date-picker-time-spinner__step--down"
+                aria-label="Decrease hour"
+                data-date-picker-time-step="hour"
+                data-date-picker-time-direction="-1"
+                data-test-skedpal="date-picker-time-hour-decrease"
+              ></button>
+            </div>
+            <span class="date-picker-time-spinner__separator" data-test-skedpal="date-picker-time-separator">:</span>
+            <div class="date-picker-time-spinner__unit" data-test-skedpal="date-picker-time-minute-unit">
+              <button
+                type="button"
+                class="date-picker-time-spinner__step date-picker-time-spinner__step--up"
+                aria-label="Increase minutes"
+                data-date-picker-time-step="minute"
+                data-date-picker-time-direction="1"
+                data-test-skedpal="date-picker-time-minute-increase"
+              ></button>
+              <span class="date-picker-time-spinner__value" data-test-skedpal="date-picker-time-minute">00</span>
+              <button
+                type="button"
+                class="date-picker-time-spinner__step date-picker-time-spinner__step--down"
+                aria-label="Decrease minutes"
+                data-date-picker-time-step="minute"
+                data-date-picker-time-direction="-1"
+                data-test-skedpal="date-picker-time-minute-decrease"
+              ></button>
+            </div>
+            <button
+              type="button"
+              class="date-picker-time-spinner__meridiem"
+              aria-label="Toggle AM or PM"
+              data-date-picker-time-step="meridiem"
+              data-test-skedpal="date-picker-time-meridiem"
+            >AM</button>
+          </div>
+        </div>
         <div class="date-picker-summary" data-test-skedpal="date-picker-summary">
           <span class="date-picker-summary-label" data-test-skedpal="date-picker-summary-label">
             Select a date

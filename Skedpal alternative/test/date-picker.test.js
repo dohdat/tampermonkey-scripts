@@ -2,11 +2,13 @@ import assert from "assert";
 import { describe, it } from "mocha";
 import {
   applyJumpToToday,
-  buildReportDelaySuggestions,
-  buildSuggestedQuickOptions,
   cleanupDatePicker,
   initDatePicker
 } from "../src/ui/date-picker.js";
+import {
+  buildReportDelaySuggestions,
+  buildSuggestedQuickOptions
+} from "../src/ui/date-picker-suggestions.js";
 import { DATE_PICKER_SUGGESTED_COUNT } from "../src/ui/constants.js";
 import { state as pageState } from "../src/ui/state/page-state.js";
 
@@ -18,6 +20,7 @@ describe("date picker suggested quick picks", () => {
   });
 
   it("returns weekend occurrences for a weekend-only repeat", () => {
+    const originalTasksCache = pageState.tasksCache;
     const task = {
       id: "t2",
       repeat: {
@@ -30,6 +33,7 @@ describe("date picker suggested quick picks", () => {
       repeatAnchor: "2026-01-03T00:00:00.000Z"
     };
     const now = new Date("2026-01-17T12:00:00Z");
+    pageState.tasksCache = null;
     const options = buildSuggestedQuickOptions(task, now, DATE_PICKER_SUGGESTED_COUNT);
     assert.ok(options.length > 0);
     options.forEach((option) => {
@@ -37,6 +41,7 @@ describe("date picker suggested quick picks", () => {
       assert.ok(day === 0 || day === 6);
       assert.ok(option.date.getTime() >= now.getTime());
     });
+    pageState.tasksCache = originalTasksCache;
   });
 
   it("suggests the next available weekend days for report delay", () => {
@@ -81,6 +86,10 @@ describe("date picker suggested quick picks", () => {
     task.repeat.weeklyDays = ["x"];
     const invalidOptions = buildReportDelaySuggestions(task, now, 3);
     assert.strictEqual(invalidOptions.length, fallback.length);
+
+    task.repeat.weeklyDays = undefined;
+    const missingOptions = buildReportDelaySuggestions(task, now, 3);
+    assert.strictEqual(missingOptions.length, fallback.length);
   });
 
   it("jumps to today without changing the active input value", () => {
@@ -147,7 +156,7 @@ describe("date picker suggested quick picks", () => {
       viewDate: new Date(2026, 0, 1)
     };
     const nodes = { grid: new FakeElement(), monthLabel: new FakeElement() };
-    applyJumpToToday(state, nodes, new Date(2026, 1, 15));
+    applyJumpToToday(state, nodes, new Date(2026, 0, 15));
     assert.ok(nodes.grid.children.length > 0);
 
     global.document = originalDocument;
@@ -221,17 +230,28 @@ describe("date picker suggested quick picks", () => {
       viewDate: new Date(2026, 0, 1)
     };
     const nodes = { grid: new FakeElement(), monthLabel: new FakeElement() };
-    applyJumpToToday(state, nodes, new Date(2026, 1, 15));
+    applyJumpToToday(state, nodes, new Date(2026, 0, 15));
     assert.ok(nodes.grid.children.length > 0);
 
     global.document = originalDocument;
   });
 
-  it("auto-applies quick picks when the input is not manual", () => {
+  it("renders hour quick picks in the time section and applies them manually", () => {
     const originalDocument = global.document;
     const originalEvent = global.Event;
     const originalDate = global.Date;
     const originalWindow = global.window;
+
+    class FakeFragment {
+      constructor() {
+        this.children = [];
+      }
+
+      appendChild(child) {
+        this.children.push(child);
+        return child;
+      }
+    }
 
     class FakeElement {
       constructor(tagName = "div") {
@@ -240,6 +260,7 @@ describe("date picker suggested quick picks", () => {
         this.textContent = "";
         this.attributes = {};
         this.dataset = {};
+        this.style = {};
         this.value = "";
         this.listeners = {};
         this._classSet = new Set(["hidden"]);
@@ -256,6 +277,10 @@ describe("date picker suggested quick picks", () => {
             }
           }
         };
+        this.ownerDocument = {
+          createDocumentFragment: () => new FakeFragment(),
+          createElement: (nextTagName) => new FakeElement(nextTagName)
+        };
       }
 
       appendChild(child) {
@@ -265,6 +290,10 @@ describe("date picker suggested quick picks", () => {
 
       removeChild(child) {
         this.children = this.children.filter((node) => node !== child);
+      }
+
+      replaceChildren(fragment) {
+        this.children = fragment?.children ? [...fragment.children] : [];
       }
 
       setAttribute(name, value) {
@@ -279,6 +308,19 @@ describe("date picker suggested quick picks", () => {
             .join("");
           this.dataset[key] = value;
         }
+      }
+
+      removeAttribute(name) {
+        delete this.attributes[name];
+        if (!name.startsWith("data-")) {return;}
+        const key = name
+          .slice(5)
+          .split("-")
+          .map((part, index) =>
+            index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)
+          )
+          .join("");
+        delete this.dataset[key];
       }
 
       addEventListener(type, handler) {
@@ -306,6 +348,12 @@ describe("date picker suggested quick picks", () => {
         if (selector === "[data-date-picker-day]" && this.dataset.datePickerDay) {
           return this;
         }
+        if (selector === "[data-date-picker-time-quick]" && this.dataset.datePickerTimeQuick) {
+          return this;
+        }
+        if (selector === "[data-date-picker-time-step]" && this.dataset.datePickerTimeStep) {
+          return this;
+        }
         return null;
       }
     }
@@ -318,7 +366,7 @@ describe("date picker suggested quick picks", () => {
       preventDefault() {}
     };
 
-    const fixedNow = new originalDate(2026, 0, 17, 12, 0, 0);
+    const fixedNow = new originalDate(2026, 0, 17, 15, 37, 0);
     global.Date = class extends originalDate {
       constructor(...args) {
         if (args.length === 0) {
@@ -342,6 +390,17 @@ describe("date picker suggested quick picks", () => {
     const quickSoon = new FakeElement("div");
     const quickMonth = new FakeElement("div");
     const quickLater = new FakeElement("div");
+    const timeSection = new FakeElement("div");
+    const timeToggle = new FakeElement("button");
+    const timeCaption = new FakeElement("div");
+    const timeQuick = new FakeElement("div");
+    const timeSpinner = new FakeElement("div");
+    const timeHour = new FakeElement("span");
+    const timeMinute = new FakeElement("span");
+    const timeMeridiem = new FakeElement("button");
+    const minuteIncrease = new FakeElement("button");
+    minuteIncrease.dataset.datePickerTimeStep = "minute";
+    minuteIncrease.dataset.datePickerTimeDirection = "1";
     const prevBtn = new FakeElement("button");
     const nextBtn = new FakeElement("button");
     const jumpBtn = new FakeElement("button");
@@ -370,6 +429,14 @@ describe("date picker suggested quick picks", () => {
       if (selector === "#date-picker-quick-soon") {return quickSoon;}
       if (selector === "#date-picker-quick-month") {return quickMonth;}
       if (selector === "#date-picker-quick-later") {return quickLater;}
+      if (selector === "[data-test-skedpal='date-picker-time-section']") {return timeSection;}
+      if (selector === "[data-test-skedpal='date-picker-time-toggle']") {return timeToggle;}
+      if (selector === "[data-test-skedpal='date-picker-time-caption']") {return timeCaption;}
+      if (selector === "#date-picker-time-quick") {return timeQuick;}
+      if (selector === "[data-test-skedpal='date-picker-time-spinner']") {return timeSpinner;}
+      if (selector === "[data-test-skedpal='date-picker-time-hour']") {return timeHour;}
+      if (selector === "[data-test-skedpal='date-picker-time-minute']") {return timeMinute;}
+      if (selector === "[data-test-skedpal='date-picker-time-meridiem']") {return timeMeridiem;}
       if (selector === "[data-date-picker-prev]") {return prevBtn;}
       if (selector === "[data-date-picker-next]") {return nextBtn;}
       if (selector === "#date-picker-jump") {return jumpBtn;}
@@ -397,21 +464,61 @@ describe("date picker suggested quick picks", () => {
     initDatePicker();
     input.dispatchEvent(new Event("click", { bubbles: true }));
     assert.strictEqual(modal.classList.contains("hidden"), false);
-    assert.strictEqual(footer.classList.contains("hidden"), true);
-    assert.strictEqual(summaryHint.classList.contains("hidden"), true);
+    assert.strictEqual(footer.classList.contains("hidden"), false);
+    assert.strictEqual(summaryHint.classList.contains("hidden"), false);
     assert.ok(quickSoon.children.length > 0);
     assert.ok(quickSoon.children.some((child) => child.children[0]?.textContent === "Today"));
+    assert.strictEqual(quickSoon.children[0].children[0].textContent, "Today");
+    assert.strictEqual(timeSection.classList.contains("hidden"), false);
+    assert.strictEqual(timeToggle.attributes["aria-checked"], "true");
+    assert.strictEqual(timeSpinner.hidden, false);
+    assert.strictEqual(timeHour.textContent, "03");
+    assert.strictEqual(timeMinute.textContent, "37");
+    assert.strictEqual(timeMeridiem.textContent, "PM");
+    assert.deepStrictEqual(
+      timeQuick.children.map((child) => child.children[0]?.textContent),
+      ["+1h", "+2h", "+4h", "+6h"]
+    );
 
-    const firstQuick = quickSoon.children[0];
-    const expectedValue = firstQuick.dataset.datePickerQuick;
-    assert.strictEqual(firstQuick.children[0].textContent, "In 2 hours");
+    const dateQuick = quickSoon.children[0];
+    quickSoon.dispatchEvent({ type: "click", target: dateQuick });
+    assert.strictEqual(input.value, "2026-01-20");
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.strictEqual(quickSoon.children[0].attributes["aria-selected"], "true");
+
+    timeToggle.dispatchEvent({ type: "click", currentTarget: timeToggle });
+    assert.strictEqual(timeToggle.attributes["aria-checked"], "false");
+    assert.strictEqual(timeQuick.children.length, 0);
+    assert.strictEqual(timeQuick.hidden, true);
+    assert.strictEqual(timeCaption.hidden, true);
+    assert.strictEqual(timeSpinner.hidden, true);
+    assert.ok(!summaryValue.textContent.includes("12:00 PM"));
+
+    timeToggle.dispatchEvent({ type: "click", currentTarget: timeToggle });
+    assert.strictEqual(timeToggle.attributes["aria-checked"], "true");
+    assert.strictEqual(timeQuick.hidden, false);
+    assert.strictEqual(timeCaption.hidden, false);
+    assert.strictEqual(timeSpinner.hidden, false);
+
+    timeSpinner.dispatchEvent({ type: "click", target: minuteIncrease });
+    assert.strictEqual(timeMinute.textContent, "52");
+    assert.ok(summaryValue.textContent.includes("3:52 PM"));
+
+    const firstQuick = timeQuick.children[0];
+    const expectedValue = firstQuick.dataset.datePickerTimeQuick;
+    assert.strictEqual(firstQuick.children[0].textContent, "+1h");
     assert.ok(expectedValue.includes("T"));
-    quickSoon.dispatchEvent({ type: "click", target: firstQuick });
+    timeQuick.dispatchEvent({ type: "click", target: firstQuick });
 
+    assert.strictEqual(input.value, "2026-01-20");
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.strictEqual(timeQuick.children[0].attributes["aria-selected"], "true");
+    applyBtn.dispatchEvent({ type: "click", currentTarget: applyBtn });
     assert.strictEqual(input.value, expectedValue);
     assert.strictEqual(changeCount > 0, true);
     assert.strictEqual(modal.classList.contains("hidden"), true);
 
+    cleanupDatePicker();
     global.document = originalDocument;
     global.Event = originalEvent;
     global.Date = originalDate;
@@ -574,7 +681,7 @@ describe("date picker suggested quick picks", () => {
     }
     assert.ok(quickButton);
     quickSoon.dispatchEvent({ type: "click", target: quickButton });
-    assert.strictEqual(modal.classList.contains("hidden"), true);
+    assert.strictEqual(modal.classList.contains("hidden"), false);
 
     cleanupDatePicker();
     global.document = originalDocument;
@@ -859,6 +966,13 @@ describe("date picker suggested quick picks", () => {
     };
 
     initDatePicker();
+    input.dispatchEvent(new Event("click", { bubbles: true }));
+    const quickButton = quickSoon.children.find((child) => child.dataset?.datePickerQuick);
+    assert.ok(quickButton);
+    quickSoon.dispatchEvent({ type: "click", target: quickButton });
+    assert.strictEqual(modal.classList.contains("hidden"), true);
+    assert.ok(input.value);
+
     input.dispatchEvent(new Event("click", { bubbles: true }));
     jumpBtn.dispatchEvent({ type: "click", currentTarget: jumpBtn });
     assert.strictEqual(footer.classList.contains("hidden"), true);

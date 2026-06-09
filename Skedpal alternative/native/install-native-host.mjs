@@ -3,6 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  DEFAULT_CODEX_NODE_PATH,
+  ensureWindowlessLauncher
+} from "./native-host-launcher.mjs";
 
 const HOST_NAME = "com.skedpal_scheduler.codex_chat";
 const MANIFEST_FILE = `${HOST_NAME}.json`;
@@ -15,6 +19,7 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "..");
 const defaultRuntimeRoot = path.join(repoRoot, "out");
 const hostPath = path.join(scriptDir, "skedpal-codex-host.cmd");
+const hostScriptPath = path.join(scriptDir, "skedpal-codex-host.mjs");
 const installDir = path.join(os.homedir(), "AppData", "Local", "SkedPalScheduler");
 const manifestPath = path.join(installDir, MANIFEST_FILE);
 
@@ -128,18 +133,30 @@ if (!extensionIds.length) {
 
 const allowedOrigins = extensionIds
   .map((id) => `chrome-extension://${id}/`);
+const launcher = ensureWindowlessLauncher({
+  installDir,
+  scriptDir,
+  fallbackHostPath: hostPath,
+  hostScriptPath,
+  nodePath: process.env.CODEX_NODE_PATH || DEFAULT_CODEX_NODE_PATH
+});
 const manifest = {
   name: HOST_NAME,
   description: "SkedPal Codex chat native messaging host",
-  path: hostPath,
+  path: launcher.hostPath,
   type: "stdio",
   allowed_origins: [...new Set(allowedOrigins)]
 };
 
-fs.mkdirSync(installDir, { recursive: true });
 fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
 REGISTRY_KEYS.forEach(registerManifest);
 
 console.log(`Registered ${HOST_NAME}`);
 console.log(`Allowed extension ids: ${extensionIds.join(", ")}`);
 console.log(`Native host manifest: ${manifestPath}`);
+console.log(`Native host path: ${manifest.path}`);
+if (launcher.usingFallback) {
+  console.log("Native host is using the visible .cmd fallback.");
+} else {
+  console.log("Native host is using the windowless launcher.");
+}

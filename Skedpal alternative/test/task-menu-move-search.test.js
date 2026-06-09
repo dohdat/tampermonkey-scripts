@@ -185,22 +185,27 @@ describe("task menu move search", () => {
     assert.strictEqual(emptyState.classList.contains("hidden"), true);
   });
 
-  it("scrolls the move panel to the current destination when resetting", () => {
+  it("centers the current destination when resetting the move panel", () => {
     const { panel, optionsWrap, currentOption } = buildMovePanel();
 
     assert.strictEqual(resetTaskMenuMovePanelFilter(panel), true);
     assert.strictEqual(
       optionsWrap.scrollTop,
-      currentOption.offsetTop + currentOption.offsetHeight - optionsWrap.clientHeight
+      currentOption.offsetTop -
+        (optionsWrap.clientHeight - currentOption.offsetHeight) / 2
     );
   });
 
-  it("keeps the move panel scroll position when the current destination is already visible", () => {
+  it("recenters the current move destination even when it is already visible", () => {
     const { panel, optionsWrap, currentOption } = buildMovePanel();
     optionsWrap.scrollTop = currentOption.offsetTop - currentOption.offsetHeight;
 
     assert.strictEqual(scrollCurrentTaskMenuMoveOptionIntoView(panel), true);
-    assert.strictEqual(optionsWrap.scrollTop, currentOption.offsetTop - currentOption.offsetHeight);
+    assert.strictEqual(
+      optionsWrap.scrollTop,
+      currentOption.offsetTop -
+        (optionsWrap.clientHeight - currentOption.offsetHeight) / 2
+    );
   });
 
   it("falls back to scrollIntoView for the current move destination", () => {
@@ -212,7 +217,29 @@ describe("task menu move search", () => {
     };
 
     assert.strictEqual(scrollCurrentTaskMenuMoveOptionIntoView(panel), true);
-    assert.deepStrictEqual(scrollPayload, { block: "nearest" });
+    assert.deepStrictEqual(scrollPayload, { block: "center" });
+  });
+
+  it("uses option wrapper offset height when client height is unavailable", () => {
+    const { panel, optionsWrap, currentOption } = buildMovePanel();
+    optionsWrap.clientHeight = 0;
+    optionsWrap.offsetHeight = 100;
+
+    assert.strictEqual(scrollCurrentTaskMenuMoveOptionIntoView(panel), true);
+    assert.strictEqual(
+      optionsWrap.scrollTop,
+      currentOption.offsetTop -
+        (optionsWrap.offsetHeight - currentOption.offsetHeight) / 2
+    );
+  });
+
+  it("returns false when the current destination has no scroll fallback", () => {
+    const { panel, optionsWrap, currentOption } = buildMovePanel();
+    panel.querySelector = () => null;
+    optionsWrap.clientHeight = 0;
+    currentOption.scrollIntoView = undefined;
+
+    assert.strictEqual(scrollCurrentTaskMenuMoveOptionIntoView(panel), false);
   });
 
   it("ignores current-destination scrolling when no option is selected", () => {

@@ -1,3 +1,5 @@
+import { TWO } from "../constants.js";
+
 function normalizeTaskMenuMoveSearchText(value = "") {
   return String(value)
     .toLowerCase()
@@ -30,29 +32,15 @@ function getCurrentTaskMenuMoveOption(panel) {
   return [...getTaskMenuMoveSearchOptions(panel)].find(isCurrentTaskMenuMoveOption) || null;
 }
 
-function getNearestTaskMenuMoveScrollTop({
-  currentScrollTop,
-  optionBottom,
-  optionTop,
-  visibleHeight
-}) {
-  const visibleBottom = currentScrollTop + visibleHeight;
-  if (optionTop < currentScrollTop) {
-    return Math.max(0, optionTop);
-  }
-  if (optionBottom > visibleBottom) {
-    return Math.max(0, optionBottom - visibleHeight);
-  }
-  return currentScrollTop;
+function getCenteredTaskMenuMoveScrollTop({ optionHeight, optionTop, visibleHeight }) {
+  return Math.max(0, optionTop - Math.max(0, visibleHeight - optionHeight) / TWO);
 }
 
 function scrollTaskMenuMoveOptionInContainer(optionsWrap, option, visibleHeight) {
   const optionTop = Number(option.offsetTop || 0);
   const optionHeight = Number(option.offsetHeight || 0);
-  const currentScrollTop = Number(optionsWrap.scrollTop || 0);
-  optionsWrap.scrollTop = getNearestTaskMenuMoveScrollTop({
-    currentScrollTop,
-    optionBottom: optionTop + optionHeight,
+  optionsWrap.scrollTop = getCenteredTaskMenuMoveScrollTop({
+    optionHeight,
     optionTop,
     visibleHeight
   });
@@ -60,7 +48,7 @@ function scrollTaskMenuMoveOptionInContainer(optionsWrap, option, visibleHeight)
 
 function scrollTaskMenuMoveOptionWithFallback(option) {
   if (typeof option?.scrollIntoView !== "function") {return false;}
-  option.scrollIntoView({ block: "nearest" });
+  option.scrollIntoView({ block: "center" });
   return true;
 }
 

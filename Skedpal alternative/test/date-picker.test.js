@@ -353,6 +353,7 @@ describe("date picker suggested quick picks", () => {
     const input = new FakeElement("input");
     input.dataset.datePicker = "true";
     input.dataset.datePickerHours = "true";
+    input.value = "2026-01-20";
     let changeCount = 0;
     function onInputChange() {
       changeCount += 1;
@@ -399,6 +400,7 @@ describe("date picker suggested quick picks", () => {
     assert.strictEqual(footer.classList.contains("hidden"), true);
     assert.strictEqual(summaryHint.classList.contains("hidden"), true);
     assert.ok(quickSoon.children.length > 0);
+    assert.ok(quickSoon.children.some((child) => child.children[0]?.textContent === "Today"));
 
     const firstQuick = quickSoon.children[0];
     const expectedValue = firstQuick.dataset.datePickerQuick;

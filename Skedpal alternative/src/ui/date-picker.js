@@ -206,10 +206,11 @@ function updateInputValue(state, date, value = "") {
   state.activeInput.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
-function renderQuickPicks(nodes, quickPickMap) {
+function renderQuickPicks(state, nodes, quickPickMap) {
   const base = new Date();
+  const includeHourOptions = nodes.activeInput?.dataset?.datePickerHours === "true";
   const sections = buildQuickPickSections(base, {
-    includeHourOptions: nodes.activeInput?.dataset?.datePickerHours === "true"
+    includeHourOptions
   });
   sections.forEach((section) => {
     const wrap = quickPickMap.get(section.id);
@@ -352,7 +353,7 @@ function openDatePicker(state, nodes, quickPickMap, input) {
   state.selectedValue = input.value || toDateInputValue(state.selectedDate);
   state.viewDate = new Date(state.selectedDate.getFullYear(), state.selectedDate.getMonth(), 1);
   nodes.activeInput = input;
-  renderQuickPicks(nodes, quickPickMap);
+  renderQuickPicks(state, nodes, quickPickMap);
   renderSuggestedQuickPicks(state, nodes);
   renderCalendar(state, nodes);
   updateSubtitle(state, nodes);

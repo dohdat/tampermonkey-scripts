@@ -105,7 +105,8 @@ export function parseDatePickerValue(value) {
 }
 
 export function buildQuickPickSections(baseDate, options = {}) {
-  const hourOptions = options.includeHourOptions
+  const includeHourOptions = Boolean(options.includeHourOptions);
+  const hourOptions = includeHourOptions
     ? [
       buildHourQuickOption(baseDate, TWO),
       buildHourQuickOption(baseDate, FOUR),

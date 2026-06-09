@@ -13,6 +13,14 @@ export function emitTasksUpdated() {
   window.dispatchEvent(new Event("skedpal:tasks-updated"));
 }
 
+function parseDeferStartInput(value) {
+  const localDate = parseLocalDateInput(value);
+  if (localDate) {return localDate;}
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) {return null;}
+  return date.toISOString();
+}
+
 export async function toggleTaskCompletionFallback(task) {
   if (!task) {return;}
   const completed = !task.completed;
@@ -32,7 +40,7 @@ export async function toggleTaskCompletionFallback(task) {
 
 export async function deferTaskToDate(task, dateValue) {
   if (!task) {return null;}
-  const parsed = parseLocalDateInput(dateValue);
+  const parsed = parseDeferStartInput(dateValue);
   const updated = {
     ...task,
     startFrom: parsed,
@@ -48,7 +56,7 @@ export async function deferTaskToDate(task, dateValue) {
 }
 
 function parseSelectedDate(dateValue) {
-  const parsed = parseLocalDateInput(dateValue);
+  const parsed = parseDeferStartInput(dateValue);
   if (!parsed) {return null;}
   const selectedDate = new Date(parsed);
   return Number.isNaN(selectedDate.getTime()) ? null : selectedDate;

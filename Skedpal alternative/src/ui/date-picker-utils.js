@@ -1,6 +1,8 @@
 import {
   FIVE,
+  FOUR,
   FOURTEEN,
+  MS_PER_HOUR,
   SEVEN,
   SIX,
   THREE,
@@ -43,6 +45,10 @@ export function addDays(date, days) {
   return new Date(base.getFullYear(), base.getMonth(), base.getDate() + days);
 }
 
+export function addHours(date, hours) {
+  return new Date(date.getTime() + (hours * MS_PER_HOUR));
+}
+
 export function addMonths(date, months) {
   const base = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   const rawMonth = base.getMonth() + months;
@@ -64,6 +70,10 @@ export function formatShortDateLabel(date) {
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+export function formatShortTimeLabel(date) {
+  return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
 export function formatLongDateLabel(date) {
   return date.toLocaleDateString(undefined, {
     weekday: "long",
@@ -77,12 +87,37 @@ export function getMonthLabel(date) {
   return date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
 }
 
-export function buildQuickPickSections(baseDate) {
+function buildHourQuickOption(baseDate, hours) {
+  const date = addHours(baseDate, hours);
+  return {
+    label: `In ${hours} hours`,
+    date,
+    value: date.toISOString(),
+    metaLabel: formatShortTimeLabel(date)
+  };
+}
+
+export function parseDatePickerValue(value) {
+  const localDate = parseDateInputValue(value);
+  if (localDate) {return localDate;}
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function buildQuickPickSections(baseDate, options = {}) {
+  const hourOptions = options.includeHourOptions
+    ? [
+      buildHourQuickOption(baseDate, TWO),
+      buildHourQuickOption(baseDate, FOUR),
+      buildHourQuickOption(baseDate, SIX)
+    ]
+    : [];
   return [
     {
       id: "soon",
       label: "Soon",
       options: [
+        ...hourOptions,
         { label: "Today", date: addDays(baseDate, 0) },
         { label: "Tomorrow", date: addDays(baseDate, 1) },
         { label: "In 3 days", date: addDays(baseDate, THREE) },

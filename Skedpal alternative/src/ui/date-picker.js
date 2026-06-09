@@ -7,6 +7,7 @@ import {
   getMonthData,
   getMonthLabel,
   parseDateInputValue,
+  parseDatePickerValue,
   toDateInputValue
 } from "./date-picker-utils.js";
 import {
@@ -72,7 +73,7 @@ function createQuickOption(option) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "date-picker-quick-option";
-  button.setAttribute("data-date-picker-quick", toDateInputValue(option.date));
+  button.setAttribute("data-date-picker-quick", option.value || toDateInputValue(option.date));
   button.setAttribute("data-test-skedpal", "date-picker-quick-option");
 
   const label = document.createElement("span");
@@ -83,7 +84,7 @@ function createQuickOption(option) {
   const meta = document.createElement("span");
   meta.className = "date-picker-quick-date";
   meta.setAttribute("data-test-skedpal", "date-picker-quick-date");
-  meta.textContent = formatShortDateLabel(option.date);
+  meta.textContent = option.metaLabel || formatShortDateLabel(option.date);
 
   button.appendChild(label);
   button.appendChild(meta);
@@ -158,6 +159,7 @@ function createDatePickerState() {
   return {
     activeInput: null,
     selectedDate: null,
+    selectedValue: "",
     viewDate: new Date(),
     autoApply: true
   };
@@ -196,9 +198,9 @@ function setSummaryHintVisibility(nodes, visible) {
   nodes.summaryHint.setAttribute("aria-hidden", visible ? "false" : "true");
 }
 
-function updateInputValue(state, date) {
+function updateInputValue(state, date, value = "") {
   if (!state.activeInput) {return;}
-  const nextValue = toDateInputValue(date);
+  const nextValue = value || toDateInputValue(date);
   state.activeInput.value = nextValue;
   state.activeInput.dispatchEvent(new Event("input", { bubbles: true }));
   state.activeInput.dispatchEvent(new Event("change", { bubbles: true }));
@@ -206,7 +208,9 @@ function updateInputValue(state, date) {
 
 function renderQuickPicks(nodes, quickPickMap) {
   const base = new Date();
-  const sections = buildQuickPickSections(base);
+  const sections = buildQuickPickSections(base, {
+    includeHourOptions: nodes.activeInput?.dataset?.datePickerHours === "true"
+  });
   sections.forEach((section) => {
     const wrap = quickPickMap.get(section.id);
     if (!wrap) {return;}
@@ -344,8 +348,10 @@ function openDatePicker(state, nodes, quickPickMap, input) {
   if (!input) {return;}
   state.activeInput = input;
   state.autoApply = input.dataset.datePickerManual !== "true";
-  state.selectedDate = parseDateInputValue(input.value) || new Date();
+  state.selectedDate = parseDatePickerValue(input.value) || new Date();
+  state.selectedValue = input.value || toDateInputValue(state.selectedDate);
   state.viewDate = new Date(state.selectedDate.getFullYear(), state.selectedDate.getMonth(), 1);
+  nodes.activeInput = input;
   renderQuickPicks(nodes, quickPickMap);
   renderSuggestedQuickPicks(state, nodes);
   renderCalendar(state, nodes);
@@ -366,12 +372,15 @@ function closeDatePicker(state, nodes) {
     state.activeInput.dataset.reportDelayTask = "";
   }
   state.activeInput = null;
+  state.selectedValue = "";
+  nodes.activeInput = null;
   state.autoApply = true;
 }
 
-function selectDate(state, nodes, date) {
+function selectDate(state, nodes, date, value = "") {
   if (!date) {return;}
   state.selectedDate = date;
+  state.selectedValue = value || toDateInputValue(date);
   state.viewDate = new Date(date.getFullYear(), date.getMonth(), 1);
   renderCalendar(state, nodes);
   updateSubtitle(state, nodes);
@@ -380,7 +389,7 @@ function selectDate(state, nodes, date) {
 
 function applySelectedDate(state, nodes) {
   if (!state.selectedDate) {return;}
-  updateInputValue(state, state.selectedDate);
+  updateInputValue(state, state.selectedDate, state.selectedValue);
   closeDatePicker(state, nodes);
 }
 
@@ -402,15 +411,17 @@ function createQuickPickHandler(state, nodes) {
   function onQuickClick(event) {
     const btn = event.target.closest("[data-date-picker-quick]");
     if (!btn) {return;}
-    const date = parseDateInputValue(btn.dataset.datePickerQuick);
+    const value = btn.dataset.datePickerQuick || "";
+    const date = parseDatePickerValue(value);
     if (!date) {return;}
     if (state.autoApply) {
       state.selectedDate = date;
-      updateInputValue(state, date);
+      state.selectedValue = value;
+      updateInputValue(state, date, value);
       closeDatePicker(state, nodes);
       return;
     }
-    selectDate(state, nodes, date);
+    selectDate(state, nodes, date, value);
   }
   return onQuickClick;
 }
@@ -423,7 +434,8 @@ function createDayGridHandler(state, nodes) {
     if (!date) {return;}
     if (state.autoApply) {
       state.selectedDate = date;
-      updateInputValue(state, date);
+      state.selectedValue = btn.dataset.datePickerDay || "";
+      updateInputValue(state, date, state.selectedValue);
       closeDatePicker(state, nodes);
       return;
     }

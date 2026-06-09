@@ -218,6 +218,29 @@ describe("calendar event modal task actions", () => {
     assert.strictEqual(dispatchedEvents[0]?.type, "skedpal:tasks-updated");
   });
 
+  it("defers a task to the selected date-time and clears scheduling fields", async () => {
+    const target = new Date(2026, 3, 20, 15, 30, 0, 0).toISOString();
+    const updated = await actions.deferTaskToDate(
+      {
+        id: "task-3-hours",
+        title: "Prep with timestamp",
+        scheduleStatus: "scheduled",
+        scheduledStart: "2026-04-11T16:00:00.000Z",
+        scheduledEnd: "2026-04-11T17:00:00.000Z",
+        scheduledTimeMapId: "tm-1",
+        scheduledInstances: [{ start: "2026-04-11T16:00:00.000Z", end: "2026-04-11T17:00:00.000Z" }]
+      },
+      target
+    );
+
+    assert.ok(updated);
+    assert.strictEqual(updated.scheduleStatus, TASK_STATUS_UNSCHEDULED);
+    assert.strictEqual(updated.startFrom, target);
+    assert.strictEqual(updated.scheduledStart, null);
+    assert.strictEqual(updated.scheduledEnd, null);
+    assert.deepStrictEqual(updated.scheduledInstances, []);
+  });
+
   it("uses the defer path when the chosen date is on or after the scheduled day", async () => {
     const result = await actions.deferScheduledTaskToDate({
       task: {

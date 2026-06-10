@@ -136,6 +136,8 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 }
 .task-modal__panel{width:min(var(--size-900px),100%);max-height:calc(100vh - var(--space-2-5));background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--size-10px);box-shadow:var(--shadow-modal);color:var(--color-slate-200);overflow:hidden;overflow-y:auto}
 .task-modal__panel--surface{border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.82);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 28px 72px rgba(var(--color-black-rgb),.52),0 0 0 1px rgba(var(--color-slate-700-rgb),.55)}
+.chat-skill-form{width:min(54rem,calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-2))}
+.chat-skill-instructions-input{height:clamp(18rem,calc(100vh - 15rem),20rem);min-height:clamp(14rem,calc(100vh - 16rem),18rem)}
 .task-modal--floating{background:transparent;backdrop-filter:none;pointer-events:none}
 .task-modal--floating .task-modal__panel{pointer-events:auto}
 .date-picker-modal{align-items:center;justify-content:center;z-index:calc(var(--z-modal) + 1)}

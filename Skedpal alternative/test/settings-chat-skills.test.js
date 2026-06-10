@@ -2,7 +2,9 @@ import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
 import { deleteChatSkill, getAllChatSkills } from "../src/data/db.js";
-import { initChatSkillsSettings, saveChatSkillFromSettings } from "../src/ui/settings-chat-skills.js";
+
+let initChatSkillsSettings;
+let saveChatSkillFromSettings;
 
 class FakeClassList {
   constructor(initial = "") {
@@ -124,6 +126,14 @@ class FakeDocument {
     return this.elements.get(id) || null;
   }
 
+  querySelector() {
+    return null;
+  }
+
+  querySelectorAll() {
+    return [];
+  }
+
   addEventListener(type, handler) {
     this.listeners[type] = handler;
   }
@@ -166,15 +176,34 @@ async function flushAsync() {
   await Promise.resolve();
 }
 
+function findByTestAttr(root, value) {
+  if (root?.attributes?.["data-test-skedpal"] === value) {
+    return root;
+  }
+  for (const child of root?.children || []) {
+    const match = findByTestAttr(child, value);
+    if (match) {return match;}
+  }
+  return null;
+}
+
 describe("settings chat skills", () => {
   beforeEach(async () => {
-    global.crypto = { randomUUID: () => "skill-generated" };
+    Object.defineProperty(globalThis, "crypto", {
+      configurable: true,
+      value: { randomUUID: () => "skill-generated" }
+    });
+    global.document = new FakeDocument();
+    ({ initChatSkillsSettings, saveChatSkillFromSettings } = await import("../src/ui/settings-chat-skills.js"));
     await clearSkills();
   });
 
   afterEach(() => {
     global.document = originalDocument;
-    global.crypto = originalCrypto;
+    Object.defineProperty(globalThis, "crypto", {
+      configurable: true,
+      value: originalCrypto
+    });
   });
 
   it("creates, edits, and deletes chat skills from settings", async () => {
@@ -201,6 +230,14 @@ describe("settings chat skills", () => {
 
     const row = root.getElementById("chat-skill-list").children[0];
     const editButton = row.children[1].children[0];
+    const deleteButton = row.children[1].children[1];
+    assert.ok(editButton.className.includes("title-icon-btn--edit"));
+    assert.ok(deleteButton.className.includes("title-icon-btn--delete"));
+    assert.strictEqual(editButton.attributes["aria-label"], "Edit skill");
+    assert.strictEqual(deleteButton.attributes["aria-label"], "Delete skill");
+    assert.ok(findByTestAttr(editButton, "chat-skill-edit-icon"));
+    assert.ok(findByTestAttr(deleteButton, "chat-skill-delete-icon"));
+
     await root.getElementById("chat-skill-list").listeners.click({
       preventDefault() {},
       target: editButton
@@ -265,10 +302,10 @@ describe("settings chat skills", () => {
     skills = await getAllChatSkills();
     assert.strictEqual(skills[0].name, "Standup");
 
-    const deleteButton = root.getElementById("chat-skill-list").children[0].children[1].children[1];
+    const refreshedDeleteButton = root.getElementById("chat-skill-list").children[0].children[1].children[1];
     await root.getElementById("chat-skill-list").listeners.click({
       preventDefault() {},
-      target: deleteButton
+      target: refreshedDeleteButton
     });
     assert.deepStrictEqual(await getAllChatSkills(), []);
 

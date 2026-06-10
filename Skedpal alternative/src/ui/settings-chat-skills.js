@@ -4,6 +4,7 @@ import {
   saveChatSkill
 } from "../data/db.js";
 import { normalizeChatSkillTrigger } from "./chat-skills.js";
+import { buildIconButton } from "./icon-button.js";
 
 let editingSkillId = "";
 
@@ -99,19 +100,27 @@ function buildSkillRow(skill) {
   instructions.textContent = skill.instructions || "";
 
   const actions = setTestId(document.createElement("div"), "chat-skill-row-actions");
-  actions.className = "flex flex-wrap items-center gap-1.5";
+  actions.className = "flex shrink-0 flex-wrap items-center gap-1.5";
 
-  const edit = setTestId(document.createElement("button"), "chat-skill-edit");
-  edit.type = "button";
-  edit.className = "rounded-md border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-200 hover:border-lime-400 hover:text-lime-200";
-  edit.dataset.chatSkillEdit = skill.id || "";
-  edit.textContent = "Edit";
+  const edit = buildIconButton({
+    label: "Edit skill",
+    preset: "edit",
+    className: "title-icon-btn chat-skill-edit-btn",
+    dataset: { chatSkillEdit: skill.id || "" },
+    testId: "chat-skill-edit",
+    iconTestId: "chat-skill-edit-icon",
+    labelTestId: "chat-skill-edit-label"
+  });
 
-  const remove = setTestId(document.createElement("button"), "chat-skill-delete");
-  remove.type = "button";
-  remove.className = "rounded-md border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-300 hover:border-red-400 hover:text-red-200";
-  remove.dataset.chatSkillDelete = skill.id || "";
-  remove.textContent = "Delete";
+  const remove = buildIconButton({
+    label: "Delete skill",
+    preset: "delete",
+    className: "title-icon-btn chat-skill-delete-btn",
+    dataset: { chatSkillDelete: skill.id || "" },
+    testId: "chat-skill-delete",
+    iconTestId: "chat-skill-delete-icon",
+    labelTestId: "chat-skill-delete-label"
+  });
 
   copy.appendChild(title);
   copy.appendChild(trigger);

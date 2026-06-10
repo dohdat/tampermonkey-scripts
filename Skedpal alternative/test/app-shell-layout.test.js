@@ -496,8 +496,8 @@ describe("app shell layout", () => {
     assert.ok(!markup.includes('chat-skill-close-btn'));
     assert.ok(markup.includes('data-test-skedpal="chat-skill-trigger"'));
     assert.ok(markup.includes('class="field-input chat-skill-instructions-input resize-y text-sm leading-snug"'));
-    assert.ok(styles.includes(".chat-skill-form{width:min(54rem,calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-2))}"));
-    assert.ok(styles.includes(".chat-skill-instructions-input{height:clamp(18rem,calc(100vh - 15rem),20rem);min-height:clamp(14rem,calc(100vh - 16rem),18rem)}"));
+    assert.ok(styles.includes(".chat-skill-form{width:min(62rem,calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-1))}"));
+    assert.ok(styles.includes(".chat-skill-instructions-input{height:clamp(24rem,calc(100vh - 14rem),34rem);min-height:clamp(20rem,calc(100vh - 16rem),28rem)}"));
     assert.ok(markup.includes('class="hidden settings-general-card" data-test-skedpal="settings-sections" data-settings-panel="general"'));
     assert.ok(markup.includes('class="settings-general-card__header" data-test-skedpal="settings-sections-header"'));
     assert.ok(markup.includes('class="settings-general-section-row" data-test-skedpal="settings-sections-grid"'));

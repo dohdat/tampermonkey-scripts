@@ -435,10 +435,13 @@ describe("app shell layout", () => {
       css.includes("#global-search-modal{background:rgba(var(--color-slate-980-rgb), .82);backdrop-filter:none;-webkit-backdrop-filter:none}")
     );
     assert.ok(
-      css.includes(".global-search-panel{border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.92);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 var(--size-24px) var(--size-48px) rgba(var(--color-black-rgb),.42)}")
+      css.includes(".global-search-panel{display:grid;grid-template-rows:auto minmax(0,1fr);height:min(78vh,42rem);max-height:calc(100vh - var(--space-2-5));border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.92);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 var(--size-24px) var(--size-48px) rgba(var(--color-black-rgb),.42)}")
     );
     assert.ok(
       css.includes(".global-search-header{border-bottom:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.9);background:var(--color-slate-900)}")
+    );
+    assert.ok(
+      css.includes(".global-search-results{min-height:0;max-height:none;scrollbar-color:rgba(var(--color-slate-500-rgb),.9) rgba(var(--color-slate-980-rgb),.18)}")
     );
     assert.ok(
       css.includes('.global-search-result--active{border-color:rgba(var(--color-lime-400-rgb),.72);background:linear-gradient(90deg,rgba(var(--color-lime-400-rgb),.1),rgba(var(--color-lime-400-rgb),.03));color:var(--color-slate-100)}')

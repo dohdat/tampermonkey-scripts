@@ -144,6 +144,12 @@ function createHandledEvent(overrides = {}) {
   };
 }
 
+function waitForGlobalSearchDebounce() {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 150);
+  });
+}
+
 class FakeDocument {
   constructor() {
     this.listeners = {};
@@ -698,7 +704,7 @@ describe("global search", () => {
     assert.strictEqual(fakeDocument.listeners.keydown, undefined);
   });
 
-  it("keeps the modal open for inside clicks, focuses when reopened, and renders empty input matches", () => {
+  it("keeps the modal open for inside clicks, focuses when reopened, and renders debounced empty input matches", async () => {
     const fakeDocument = new FakeDocument();
     global.document = fakeDocument;
 
@@ -722,7 +728,10 @@ describe("global search", () => {
     trigger.listeners.click(createHandledEvent());
     assert.strictEqual(fakeDocument.activeElement, input);
 
+    const resultCountBeforeDebounce = results.children.length;
     input.listeners.input({ currentTarget: { value: "no-match-value" } });
+    assert.strictEqual(results.children.length, resultCountBeforeDebounce);
+    await waitForGlobalSearchDebounce();
     assert.strictEqual(findByTestAttr(results, "global-search-empty")?.textContent, "No matching results.");
 
     modal.listeners.click({ target: modal });
@@ -731,7 +740,7 @@ describe("global search", () => {
     cleanup();
   });
 
-  it("supports arrow navigation, enter on empty results, and existing body locks", () => {
+  it("supports arrow navigation, enter on empty results, and existing body locks", async () => {
     const fakeDocument = new FakeDocument();
     global.document = fakeDocument;
     fakeDocument.body.classList.add("modal-open");
@@ -758,6 +767,7 @@ describe("global search", () => {
     fakeDocument.listeners.keydown(createHandledEvent({ key: "Tab" }));
 
     input.listeners.input({ currentTarget: { value: "still-no-match" } });
+    await waitForGlobalSearchDebounce();
     results.listeners.click({
       target: {
         closest: () => ({ dataset: { globalSearchEntryId: "missing-entry" } })
@@ -770,6 +780,30 @@ describe("global search", () => {
     assert.strictEqual(fakeDocument.body.classList.contains("modal-open"), true);
 
     cleanup();
+  });
+
+  it("cancels pending debounced result updates during cleanup", async () => {
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+
+    trigger.listeners.click(createHandledEvent());
+    input.listeners.input({ currentTarget: { value: "no-match-value" } });
+    cleanup();
+    await waitForGlobalSearchDebounce();
+
+    assert.strictEqual(findByTestAttr(results, "global-search-empty"), null);
   });
 
   it("updates the active search result in place during arrow navigation", () => {

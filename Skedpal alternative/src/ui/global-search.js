@@ -1,4 +1,4 @@
-import { domRefs, searchIconSvg } from "./constants.js";
+import { domRefs, GLOBAL_SEARCH_DEBOUNCE_MS, searchIconSvg } from "./constants.js";
 import { activateGlobalSearchEntry } from "./global-search-actions.js";
 import {
   getCachedGlobalSearchEntries,
@@ -190,7 +190,22 @@ function syncGlobalSearchResults(controller, query = "") {
   ensureGlobalSearchActiveResultVisible(controller);
 }
 
+function clearGlobalSearchDebounce(controller) {
+  if (!controller.searchDebounceTimer) {return;}
+  globalThis.clearTimeout(controller.searchDebounceTimer);
+  controller.searchDebounceTimer = null;
+}
+
+function scheduleGlobalSearchResultsSync(controller, query = "") {
+  clearGlobalSearchDebounce(controller);
+  controller.searchDebounceTimer = globalThis.setTimeout(() => {
+    controller.searchDebounceTimer = null;
+    syncGlobalSearchResults(controller, query);
+  }, GLOBAL_SEARCH_DEBOUNCE_MS);
+}
+
 function openGlobalSearch(controller) {
+  clearGlobalSearchDebounce(controller);
   controller.nodes.input.value = "";
   controller.activeEntryId = "";
   syncGlobalSearchResults(controller, "");
@@ -200,6 +215,7 @@ function openGlobalSearch(controller) {
 }
 
 function closeGlobalSearch(controller) {
+  clearGlobalSearchDebounce(controller);
   setGlobalSearchModalVisibility(controller, false);
   controller.nodes.input.value = "";
   controller.activeEntryId = "";
@@ -279,6 +295,7 @@ function createGlobalSearchController() {
     activeEntryId: "",
     currentEntries: [],
     renderedButtons: new Map(),
+    searchDebounceTimer: null,
     bodyWasLocked: false
   };
 }
@@ -301,7 +318,7 @@ function registerGlobalSearchListeners(controller) {
   }
 
   function handleInput(event) {
-    syncGlobalSearchResults(controller, event.currentTarget?.value || "");
+    scheduleGlobalSearchResultsSync(controller, event.currentTarget?.value || "");
   }
 
   function handleResultsClick(event) {
@@ -323,6 +340,7 @@ function registerGlobalSearchListeners(controller) {
   document.addEventListener("keydown", handleDocumentKeydown);
 
   return () => {
+    clearGlobalSearchDebounce(controller);
     trigger.removeEventListener("click", handleTriggerClick);
     modal.removeEventListener("click", handleModalClick);
     input.removeEventListener("input", handleInput);

@@ -1152,8 +1152,22 @@
                       aria-label="Close skill editor"
                       data-test-skedpal="chat-skill-cancel"
                     >
-                      <span aria-hidden="true" data-test-skedpal="chat-skill-cancel-icon">&times;</span>
-                    </button>
+                      <svg
+                        class="modal-close-icon"
+                        aria-hidden="true"
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        data-test-skedpal="chat-skill-cancel-icon"
+                      >
+                        <path
+                          stroke="currentColor"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M6 18 17.94 6M18 18 6.06 6"
+                        ></path>
+                      </svg>
+                      </button>
                   </div>
                   <div class="grid gap-2 md:grid-cols-2" data-test-skedpal="chat-skill-fields">
                     <label class="grid gap-1 text-xs font-semibold text-slate-300" data-test-skedpal="chat-skill-name-label">

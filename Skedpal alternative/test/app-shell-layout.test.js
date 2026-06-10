@@ -491,6 +491,8 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="chat-skill-add"'));
     assert.ok(markup.includes('data-test-skedpal="chat-skill-modal"'));
     assert.ok(markup.includes('data-test-skedpal="chat-skill-form"'));
+    assert.ok(markup.includes('data-test-skedpal="chat-skill-cancel-icon"'));
+    assert.ok(!markup.includes('chat-skill-close-btn'));
     assert.ok(markup.includes('data-test-skedpal="chat-skill-trigger"'));
     assert.ok(markup.includes('class="hidden settings-general-card" data-test-skedpal="settings-sections" data-settings-panel="general"'));
     assert.ok(markup.includes('class="settings-general-card__header" data-test-skedpal="settings-sections-header"'));

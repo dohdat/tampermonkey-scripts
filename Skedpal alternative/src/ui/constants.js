@@ -65,8 +65,8 @@ export const REPORT_SECTION_OPTIONS = Object.freeze([{ id: REPORT_SECTION_TIMEMA
 export const SETTINGS_SECTION_OPTIONS = Object.freeze([
   { id: SETTINGS_SECTION_GENERAL, label: "General" },
   { id: SETTINGS_SECTION_TEMPLATES, label: "Templates" },
-  { id: SETTINGS_SECTION_SKILLS, label: "Skills" },
-  { id: SETTINGS_SECTION_TIMEMAPS, label: "TimeMaps" }
+  { id: SETTINGS_SECTION_TIMEMAPS, label: "TimeMaps" },
+  { id: SETTINGS_SECTION_SKILLS, label: "Skills" }
 ]);
 export const FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS = 140;
 export const FAVORITE_PREWARM_DELAY_MS = 80;

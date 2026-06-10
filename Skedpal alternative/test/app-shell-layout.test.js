@@ -487,6 +487,13 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-settings-panel="skills"'));
     assert.ok(markup.includes('data-settings-panel="timemaps"'));
     assert.ok(markup.includes('data-settings-panel="general"'));
+    const generalIndex = markup.indexOf('data-settings-section="general"');
+    const templatesIndex = markup.indexOf('data-settings-section="templates"');
+    const timemapsIndex = markup.indexOf('data-settings-section="timemaps"');
+    const skillsIndex = markup.indexOf('data-settings-section="skills"');
+    assert.ok(generalIndex < templatesIndex);
+    assert.ok(templatesIndex < timemapsIndex);
+    assert.ok(timemapsIndex < skillsIndex);
     assert.ok(markup.includes('data-test-skedpal="settings-chat-skills"'));
     assert.ok(markup.includes('data-test-skedpal="chat-skill-add"'));
     assert.ok(markup.includes('data-test-skedpal="chat-skill-modal"'));

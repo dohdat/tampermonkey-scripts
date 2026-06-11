@@ -206,6 +206,31 @@ describe("task card detail meta", () => {
     assert.strictEqual(links.children[1].dataset.testSkedpal, "task-link-1");
   });
 
+  it("renders titled task links in details", () => {
+    const task = {
+      id: "task-titled-link",
+      durationMin: 30,
+      priority: 2,
+      timeMapIds: [],
+      repeat: { type: TASK_REPEAT_NONE },
+      reminders: [],
+      link: "[Release Notes](https://release.example/notes)"
+    };
+    const { meta } = buildTaskMeta(
+      task,
+      [],
+      "Does not repeat",
+      null,
+      { disableInteractions: true }
+    );
+
+    const links = findByTestAttr(meta, "task-links");
+    assert.ok(links);
+    assert.strictEqual(links.children[0].href, "https://release.example/notes");
+    assert.strictEqual(links.children[0].textContent, "Release Notes");
+    assert.strictEqual(links.children[0].title, "https://release.example/notes");
+  });
+
   it("shows reset streak copy and wires repeat clear actions", () => {
     const task = {
       id: "task-4",

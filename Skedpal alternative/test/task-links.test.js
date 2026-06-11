@@ -3,6 +3,8 @@ import { describe, it } from "mocha";
 
 import {
   getPrimaryTaskLink,
+  getTaskLinkItems,
+  getTaskLinkLabel,
   getTaskLinkCount,
   getTaskLinks,
   normalizeTaskLinksInputValue
@@ -29,5 +31,42 @@ describe("task links", () => {
 
     assert.strictEqual(getPrimaryTaskLink(task), "https://one.example/page");
     assert.strictEqual(getTaskLinkCount(task), 2);
+  });
+
+  it("parses markdown-style titled task links", () => {
+    const value = "[Release Notes](https://one.example/page)\nhttps://two.example/spec";
+
+    assert.deepStrictEqual(getTaskLinkItems(value), [
+      { title: "Release Notes", url: "https://one.example/page" },
+      { title: "", url: "https://two.example/spec" }
+    ]);
+    assert.deepStrictEqual(getTaskLinks(value), [
+      "https://one.example/page",
+      "https://two.example/spec"
+    ]);
+    assert.strictEqual(
+      normalizeTaskLinksInputValue(value),
+      "[Release Notes](https://one.example/page)\nhttps://two.example/spec"
+    );
+  });
+
+  it("keeps a titled duplicate when the same URL is also pasted raw", () => {
+    const value = "https://one.example/page\n[Release Notes](https://one.example/page)";
+
+    assert.deepStrictEqual(getTaskLinkItems(value), [
+      { title: "Release Notes", url: "https://one.example/page" }
+    ]);
+  });
+
+  it("resolves link labels from titles or row metadata", () => {
+    assert.strictEqual(
+      getTaskLinkLabel({ title: "Release Notes" }, "fallback"),
+      "Release Notes"
+    );
+    assert.strictEqual(
+      getTaskLinkLabel({ linkTitle: "Modal Link" }, "fallback"),
+      "Modal Link"
+    );
+    assert.strictEqual(getTaskLinkLabel(null, "fallback"), "fallback");
   });
 });

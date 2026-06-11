@@ -15,7 +15,7 @@ import {
   TWO
 } from "./constants.js";
 import { extractTaskNotesPlainText, hasTaskNotesContent } from "./tasks/task-notes.js";
-import { getTaskLinks } from "./tasks/task-links.js";
+import { getTaskLinkItems, getTaskLinkLabel } from "./tasks/task-links.js";
 
 let detailZoomButtons = [];
 let detailZoomHandler = null;
@@ -96,9 +96,12 @@ function getTaskNotesLabel(task) {
 }
 
 function pushTaskLinkRows(rows, task) {
-  const links = getTaskLinks(task);
+  const links = getTaskLinkItems(task);
   links.forEach((link, index) => {
-    pushDetailRow(rows, index === 0 ? "Link" : `Link ${index + 1}`, link, { isLink: true });
+    pushDetailRow(rows, index === 0 ? "Link" : `Link ${index + 1}`, link.url, {
+      isLink: true,
+      linkTitle: link.title
+    });
   });
 }
 
@@ -144,7 +147,7 @@ function applyLinkValueAttributes(node, row, index) {
   node.href = row.value;
   node.target = "_blank";
   node.rel = "noopener noreferrer";
-  node.textContent = getCompactLinkLabel(row.value);
+  node.textContent = getTaskLinkLabel(row, getCompactLinkLabel(row.value));
   node.title = row.value;
   node.setAttribute("aria-label", `Open ${row.label.toLowerCase()}: ${row.value}`);
   node.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);

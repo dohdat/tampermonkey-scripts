@@ -414,6 +414,26 @@ describe("calendar event modal details", () => {
     assert.strictEqual(secondLinkRow.children?.[1]?.href, "https://second.example/spec");
   });
 
+  it("renders titled task links in modal details", () => {
+    const container = new FakeElement("div");
+    renderTaskDetailRows(
+      {
+        id: "task-1",
+        link: "[Release Notes](https://release.example/notes)"
+      },
+      { timeMapId: "tm-1" },
+      container,
+      null
+    );
+
+    const linkRow = findRowByLabel(container, "Link");
+    const linkValue = linkRow?.children?.[1];
+    assert.ok(linkValue);
+    assert.strictEqual(linkValue.href, "https://release.example/notes");
+    assert.strictEqual(linkValue.textContent, "Release Notes");
+    assert.strictEqual(linkValue.title, "https://release.example/notes");
+  });
+
   it("renders the top-most parent task for nested subtasks", () => {
     const container = new FakeElement("div");
     state.tasksCache = [

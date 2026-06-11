@@ -37,11 +37,18 @@ function parseTaskLinkEntry(entry) {
   };
 }
 
-function serializeTaskLinkItem(item) {
+export function serializeTaskLinkItem(item) {
   const url = String(item.url).trim();
   const title = String(item.title).trim();
   if (!url) {return "";}
   return title ? `[${title}](${url})` : url;
+}
+
+export function serializeTaskLinkItems(items) {
+  return (Array.isArray(items) ? items : [])
+    .map(serializeTaskLinkItem)
+    .filter(Boolean)
+    .join("\n");
 }
 
 export function getTaskLinkItems(value) {
@@ -71,7 +78,7 @@ export function getTaskLinkLabel(item, fallback = "") {
 }
 
 export function normalizeTaskLinksInputValue(value) {
-  return getTaskLinkItems(value).map(serializeTaskLinkItem).join("\n");
+  return serializeTaskLinkItems(getTaskLinkItems(value));
 }
 
 export function getPrimaryTaskLink(task) {

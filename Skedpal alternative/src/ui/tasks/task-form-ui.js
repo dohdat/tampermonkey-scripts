@@ -53,6 +53,7 @@ import { resetTaskListAssistant } from "./task-ai.js";
 import { openTaskForm, closeTaskForm } from "../ui.js";
 import { switchView } from "../navigation.js";
 import { normalizeTaskLinksInputValue } from "./task-links.js";
+import { renderTaskLinkEditor } from "./task-link-editor.js";
 import { resetTaskSubsectionSearch } from "./task-subsection-search.js";
 
 const {
@@ -301,14 +302,11 @@ function resolveSubsectionTemplateTitle(template, preserveTitle) {
   return mergeSubsectionTemplateTitle(template.title, currentTitle);
 }
 
-function syncTaskLinkClear() {
-  toggleClearButtonVisibility(taskLinkInput, taskLinkClearBtn);
-}
-
 function setTaskLinkValue(link = "") {
   if (!taskLinkInput) {return;}
   taskLinkInput.value = normalizeTaskLinksInputValue(link);
-  syncTaskLinkClear();
+  renderTaskLinkEditor(taskLinkInput);
+  toggleClearButtonVisibility(taskLinkInput, taskLinkClearBtn);
 }
 
 function syncTaskDateClearButtons() {

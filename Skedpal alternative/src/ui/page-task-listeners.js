@@ -67,6 +67,7 @@ import {
   runBulkEditReminderAction
 } from "./tasks/task-bulk-edit-actions.js";
 import { setupTaskDurationControls } from "./tasks/task-duration-listeners.js";
+import { setupTaskLinkEditor } from "./tasks/task-link-editor.js";
 import {
   clearReportRepeatDragState,
   handleReportReminderMoreToggleClick,
@@ -84,8 +85,6 @@ import {
 
 const {
   taskToggle,
-  taskLinkInput,
-  taskLinkClearBtn,
   taskPriorityInput,
   taskList,
   todayList,
@@ -126,12 +125,6 @@ function restoreReportTimeMapSearchInputFocus(selectionStart, selectionEnd) {
   ) {
     searchInput.setSelectionRange(selectionStart, selectionEnd);
   }
-}
-
-function handleTaskLinkClearClick() {
-  taskLinkInput.value = "";
-  taskLinkInput.dispatchEvent(new Event("input", { bubbles: true }));
-  taskLinkInput.focus();
 }
 
 function handleTaskStartFromClearClick() {
@@ -323,16 +316,6 @@ function setupTaskFormSubmit(cleanupFns) {
   if (!taskForm) {return;}
   taskForm.addEventListener("submit", handleTaskSubmit);
   cleanupFns.push(() => taskForm.removeEventListener("submit", handleTaskSubmit));
-}
-
-function setupTaskLinkClear(cleanupFns) {
-  if (!taskLinkInput || !taskLinkClearBtn) {return;}
-  const syncClear = () => toggleClearButtonVisibility(taskLinkInput, taskLinkClearBtn);
-  taskLinkInput.addEventListener("input", syncClear);
-  taskLinkClearBtn.addEventListener("click", handleTaskLinkClearClick);
-  syncClear();
-  cleanupFns.push(() => taskLinkInput?.removeEventListener("input", syncClear));
-  cleanupFns.push(() => taskLinkClearBtn?.removeEventListener("click", handleTaskLinkClearClick));
 }
 
 function setupTaskStartFromClear(cleanupFns) {
@@ -623,7 +606,7 @@ function setupTaskHelpers(cleanupFns) {
 export function registerTaskFormHandlers() {
   const cleanupFns = [];
   setupTaskFormSubmit(cleanupFns);
-  setupTaskLinkClear(cleanupFns);
+  setupTaskLinkEditor(cleanupFns);
   setupTaskStartFromClear(cleanupFns);
   setupTaskDeadlineClear(cleanupFns);
   setupTaskDeadlineNotificationListeners(cleanupFns);

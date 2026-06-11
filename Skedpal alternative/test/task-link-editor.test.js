@@ -1,0 +1,541 @@
+import assert from "assert";
+import { afterEach, beforeEach, describe, it } from "mocha";
+
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = tagName.toUpperCase();
+    this.children = [];
+    this.dataset = {};
+    this.attributes = {};
+    this.className = "";
+    this.textContent = "";
+    this.value = "";
+    this.href = "";
+    this.target = "";
+    this.rel = "";
+    this.style = {};
+    this.parentElement = null;
+    this._handlers = {};
+    this._innerHTML = "";
+    this._classSet = new Set();
+    this.classList = {
+      add: (...names) => names.forEach((name) => this._classSet.add(name)),
+      remove: (...names) => names.forEach((name) => this._classSet.delete(name)),
+      contains: (name) => this._classSet.has(name),
+      toggle: (name, force) => {
+        const shouldAdd = force === undefined ? !this._classSet.has(name) : Boolean(force);
+        if (shouldAdd) {
+          this._classSet.add(name);
+        } else {
+          this._classSet.delete(name);
+        }
+        return shouldAdd;
+      }
+    };
+  }
+
+  get innerHTML() {
+    return this._innerHTML;
+  }
+
+  set innerHTML(value) {
+    this._innerHTML = String(value);
+    if (value === "") {
+      this.children = [];
+    }
+  }
+
+  appendChild(child) {
+    child.parentElement = this;
+    this.children.push(child);
+    return child;
+  }
+
+  get nextSibling() {
+    const siblings = this.parentElement?.children || [];
+    return siblings[siblings.indexOf(this) + 1] || null;
+  }
+
+  insertBefore(child, referenceChild) {
+    if (child.parentElement) {
+      child.parentElement.children = child.parentElement.children.filter((node) => node !== child);
+    }
+    child.parentElement = this;
+    const index = referenceChild ? this.children.indexOf(referenceChild) : -1;
+    if (index === -1) {
+      this.children.push(child);
+    } else {
+      this.children.splice(index, 0, child);
+    }
+    return child;
+  }
+
+  remove() {
+    if (!this.parentElement) {return;}
+    this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
+    this.parentElement = null;
+  }
+
+  focus() {
+    this.focused = true;
+  }
+
+  addEventListener(type, handler) {
+    this._handlers[type] = handler;
+  }
+
+  removeEventListener(type, handler) {
+    if (this._handlers[type] === handler) {
+      delete this._handlers[type];
+    }
+  }
+
+  setAttribute(name, value) {
+    const stringValue = String(value);
+    this.attributes[name] = stringValue;
+    if (name.startsWith("data-")) {
+      const key = name
+        .slice(5)
+        .split("-")
+        .map((part, index) => (index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)))
+        .join("");
+      this.dataset[key] = stringValue;
+    }
+  }
+
+  getAttribute(name) {
+    return this.attributes[name];
+  }
+
+  matches(selector) {
+    const exactTestMatch = selector.match(/^\[data-test-skedpal='([^']+)'\]$/u);
+    if (exactTestMatch) {
+      return this.dataset.testSkedpal === exactTestMatch[1];
+    }
+    const prefixTestMatch = selector.match(/^\[data-test-skedpal\^='([^']+)'\]$/u);
+    if (prefixTestMatch) {
+      return this.dataset.testSkedpal?.startsWith(prefixTestMatch[1]) || false;
+    }
+    const removeMatch = selector === "[data-task-link-remove='true']";
+    if (removeMatch) {
+      return this.dataset.taskLinkRemove === "true";
+    }
+    const dragHandleMatch = selector === "[data-task-link-drag-handle='true']";
+    if (dragHandleMatch) {
+      return this.dataset.taskLinkDragHandle === "true";
+    }
+    const headerActionMatch = selector === "[data-task-link-header-action='ignore']";
+    if (headerActionMatch) {
+      return this.dataset.taskLinkHeaderAction === "ignore";
+    }
+    return false;
+  }
+
+  getBoundingClientRect() {
+    return { top: 0, height: 10 };
+  }
+
+  closest(selector) {
+    let current = this;
+    while (current) {
+      if (current.matches(selector)) {return current;}
+      current = current.parentElement;
+    }
+    return null;
+  }
+
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+
+  querySelectorAll(selector) {
+    const matches = [];
+    const visit = (node) => {
+      if (node.matches?.(selector)) {
+        matches.push(node);
+      }
+      node.children.forEach(visit);
+    };
+    this.children.forEach(visit);
+    return matches;
+  }
+}
+
+const originalDocument = global.document;
+
+function appendTestNode(parent, testId, tagName = "div") {
+  const node = new FakeElement(tagName);
+  node.setAttribute("data-test-skedpal", testId);
+  parent.appendChild(node);
+  return node;
+}
+
+function buildEditorDom(root = new FakeElement("div")) {
+  const editor = appendTestNode(root, "task-link-inline-field", "section");
+  const header = appendTestNode(editor, "task-link-label-row");
+  const collapse = appendTestNode(header, "task-link-collapse", "button");
+  appendTestNode(collapse, "task-link-collapse-icon", "span");
+  appendTestNode(header, "task-link-header-icon", "span");
+  appendTestNode(header, "task-link-inline-label");
+  appendTestNode(header, "task-link-count", "span");
+  const clear = appendTestNode(header, "task-link-clear", "button");
+  clear.setAttribute("data-task-link-header-action", "ignore");
+  const body = appendTestNode(editor, "task-link-body");
+  const input = appendTestNode(body, "task-link-input", "textarea");
+  input.id = "task-link";
+  appendTestNode(body, "task-link-add", "button");
+  appendTestNode(body, "task-link-list");
+  appendTestNode(body, "task-link-empty");
+  return { root, editor, input };
+}
+
+function installDom(root, input) {
+  global.document = {
+    createElement: (tagName) => new FakeElement(tagName),
+    getElementById: (id) => (id === "task-link" ? input : null),
+    querySelector: (selector) => root.querySelector(selector),
+    querySelectorAll: (selector) => root.querySelectorAll(selector)
+  };
+}
+
+function byTest(root, testId) {
+  return root.querySelector(`[data-test-skedpal='${testId}']`);
+}
+
+describe("task link editor", () => {
+  let renderTaskLinkEditor = null;
+  let setupTaskLinkEditor = null;
+
+  beforeEach(async () => {
+    ({ renderTaskLinkEditor, setupTaskLinkEditor } = await import("../src/ui/tasks/task-link-editor.js"));
+  });
+
+  afterEach(() => {
+    global.document = originalDocument;
+  });
+
+  it("renders titled markdown links as editable rows", () => {
+    const { root, input } = buildEditorDom();
+    installDom(root, input);
+    input.value = "[Confluence page](https://splunk.atlassian.net/wiki/spaces/PROD)\n[Slack thread](https://splunk.slack.com/archives/C071YKSMQ4X)";
+
+    renderTaskLinkEditor(input);
+
+    const rows = root.querySelectorAll("[data-test-skedpal='task-link-row']");
+    assert.strictEqual(rows.length, 2);
+    assert.strictEqual(byTest(root, "task-link-count").textContent, "2");
+    assert.strictEqual(rows[0].querySelector("[data-test-skedpal='task-link-title-input']").value, "Confluence page");
+    assert.strictEqual(rows[1].querySelector("[data-test-skedpal='task-link-url-input']").value, "https://splunk.slack.com/archives/C071YKSMQ4X");
+    assert.strictEqual(byTest(root, "task-link-empty").classList.contains("hidden"), true);
+  });
+
+  it("syncs row edits back to the hidden markdown value", () => {
+    const { root, input } = buildEditorDom();
+    installDom(root, input);
+    input.value = "https://old.example";
+    const cleanups = [];
+    setupTaskLinkEditor(cleanups);
+
+    const row = root.querySelector("[data-test-skedpal='task-link-row']");
+    row.querySelector("[data-test-skedpal='task-link-title-input']").value = "Spec";
+    row.querySelector("[data-test-skedpal='task-link-url-input']").value = "https://new.example/spec";
+    byTest(root, "task-link-list")._handlers.input({
+      currentTarget: byTest(root, "task-link-list")
+    });
+
+    assert.strictEqual(input.value, "[Spec](https://new.example/spec)");
+    assert.strictEqual(byTest(root, "task-link-count").textContent, "1");
+    assert.strictEqual(row.querySelector("[data-test-skedpal^='task-link-open-']"), null);
+    assert.strictEqual(row.querySelector("[data-test-skedpal^='task-link-url-icon-']"), null);
+    cleanups.forEach((cleanup) => cleanup());
+    assert.strictEqual(byTest(root, "task-link-list")._handlers.input, undefined);
+  });
+
+  it("adds, removes, clears, and collapses link rows", () => {
+    const { root, editor, input } = buildEditorDom();
+    installDom(root, input);
+    input.value = "";
+    const cleanups = [];
+    setupTaskLinkEditor(cleanups);
+
+    byTest(root, "task-link-add")._handlers.click({
+      currentTarget: byTest(root, "task-link-add"),
+      preventDefault() {}
+    });
+    let rows = root.querySelectorAll("[data-test-skedpal='task-link-row']");
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].querySelector("[data-test-skedpal='task-link-title-input']").focused, true);
+
+    rows[0].querySelector("[data-test-skedpal='task-link-url-input']").value = "https://example.com";
+    byTest(root, "task-link-list")._handlers.input({
+      currentTarget: byTest(root, "task-link-list")
+    });
+    assert.strictEqual(input.value, "https://example.com");
+
+    rows[0].querySelector("[data-task-link-remove='true']")._handlers.click?.({ preventDefault() {} });
+    byTest(root, "task-link-list")._handlers.click({
+      currentTarget: byTest(root, "task-link-list"),
+      target: rows[0].querySelector("[data-task-link-remove='true']"),
+      preventDefault() {}
+    });
+    assert.strictEqual(root.querySelectorAll("[data-test-skedpal='task-link-row']").length, 0);
+    assert.strictEqual(input.value, "");
+
+    byTest(root, "task-link-add")._handlers.click({
+      currentTarget: byTest(root, "task-link-add"),
+      preventDefault() {}
+    });
+    byTest(root, "task-link-clear")._handlers.click({
+      currentTarget: byTest(root, "task-link-clear"),
+      preventDefault() {}
+    });
+    assert.strictEqual(root.querySelectorAll("[data-test-skedpal='task-link-row']").length, 0);
+
+    byTest(root, "task-link-collapse")._handlers.click({
+      currentTarget: byTest(root, "task-link-collapse"),
+      target: byTest(root, "task-link-collapse"),
+      preventDefault() {},
+      stopPropagation() {}
+    });
+    assert.strictEqual(editor.dataset.collapsed, "true");
+    assert.strictEqual(byTest(root, "task-link-body").classList.contains("hidden"), true);
+    assert.strictEqual(byTest(root, "task-link-body").getAttribute("aria-hidden"), "true");
+    byTest(root, "task-link-collapse")._handlers.click({
+      currentTarget: byTest(root, "task-link-collapse"),
+      target: byTest(root, "task-link-collapse"),
+      preventDefault() {},
+      stopPropagation() {}
+    });
+    assert.strictEqual(editor.dataset.collapsed, "false");
+    assert.strictEqual(byTest(root, "task-link-body").classList.contains("hidden"), false);
+    assert.strictEqual(byTest(root, "task-link-body").getAttribute("aria-hidden"), "false");
+
+    byTest(root, "task-link-label-row")._handlers.click({
+      currentTarget: byTest(root, "task-link-label-row"),
+      target: byTest(root, "task-link-clear"),
+      preventDefault() {}
+    });
+    assert.strictEqual(editor.dataset.collapsed, "false");
+  });
+
+  it("reorders rows by dragging the handle and syncs markdown order", () => {
+    const { root, input } = buildEditorDom();
+    installDom(root, input);
+    input.value = "[First](https://first.example)\n[Second](https://second.example)\n[Third](https://third.example)";
+    setupTaskLinkEditor([]);
+
+    const list = byTest(root, "task-link-list");
+    const rows = root.querySelectorAll("[data-test-skedpal='task-link-row']");
+    const dataTransfer = {
+      effectAllowed: "",
+      dropEffect: "",
+      setData(type, value) {
+        this.type = type;
+        this.value = value;
+      }
+    };
+
+    list._handlers.dragstart({
+      target: rows[0].querySelector("[data-task-link-drag-handle='true']"),
+      dataTransfer
+    });
+    list._handlers.dragover({
+      currentTarget: list,
+      target: rows[2],
+      clientY: 10,
+      dataTransfer,
+      preventDefault() {}
+    });
+    list._handlers.drop({ currentTarget: list, preventDefault() {} });
+
+    assert.strictEqual(
+      input.value,
+      "[Second](https://second.example)\n[Third](https://third.example)\n[First](https://first.example)"
+    );
+    assert.strictEqual(dataTransfer.effectAllowed, "move");
+    assert.strictEqual(dataTransfer.dropEffect, "move");
+  });
+
+  it("arms row dragging from the handle and resets draggable state", () => {
+    const { root, input } = buildEditorDom();
+    installDom(root, input);
+    input.value = "[First](https://first.example)\n[Second](https://second.example)";
+    setupTaskLinkEditor([]);
+
+    const list = byTest(root, "task-link-list");
+    const rows = root.querySelectorAll("[data-test-skedpal='task-link-row']");
+    const handle = rows[0].querySelector("[data-task-link-drag-handle='true']");
+
+    assert.strictEqual(rows[0].draggable, undefined);
+    list._handlers.pointerdown({
+      currentTarget: list,
+      target: handle,
+      pointerId: 1
+    });
+    assert.strictEqual(rows[0].draggable, true);
+    assert.strictEqual(rows[0].dataset.dragArmed, "true");
+
+    list._handlers.dragstart({
+      target: rows[0]
+    });
+    list._handlers.dragover({
+      currentTarget: list,
+      target: rows[1],
+      clientY: 10,
+      preventDefault() {}
+    });
+    list._handlers.drop({ currentTarget: list, preventDefault() {} });
+
+    assert.strictEqual(
+      input.value,
+      "[Second](https://second.example)\n[First](https://first.example)"
+    );
+    assert.strictEqual(rows[0].draggable, false);
+    assert.strictEqual(rows[0].dataset.dragArmed, undefined);
+  });
+
+  it("ignores non-handle drags and cleans up dragend state", () => {
+    const { root, input } = buildEditorDom();
+    installDom(root, input);
+    input.value = "[First](https://first.example)\n[Second](https://second.example)";
+    setupTaskLinkEditor([]);
+
+    const list = byTest(root, "task-link-list");
+    const rows = root.querySelectorAll("[data-test-skedpal='task-link-row']");
+
+    list._handlers.dragstart({
+      target: rows[0].querySelector("[data-test-skedpal='task-link-title-input']")
+    });
+    assert.strictEqual(rows[0].dataset.dragging, undefined);
+
+    list._handlers.dragstart({
+      target: rows[0].querySelector("[data-task-link-drag-handle='true']")
+    });
+    assert.strictEqual(rows[0].dataset.dragging, "true");
+    list._handlers.dragend({ currentTarget: list });
+    assert.strictEqual(rows[0].dataset.dragging, undefined);
+  });
+
+  it("handles no-op dragover and can insert before a target row", () => {
+    const { root, input } = buildEditorDom();
+    installDom(root, input);
+    input.value = "[First](https://first.example)\n[Second](https://second.example)";
+    setupTaskLinkEditor([]);
+
+    const list = byTest(root, "task-link-list");
+    const rows = root.querySelectorAll("[data-test-skedpal='task-link-row']");
+
+    list._handlers.dragover({
+      currentTarget: list,
+      target: rows[1],
+      clientY: 0,
+      preventDefault() {}
+    });
+    assert.strictEqual(input.value, "[First](https://first.example)\n[Second](https://second.example)");
+
+    list._handlers.dragstart({
+      target: rows[1].querySelector("[data-task-link-drag-handle='true']")
+    });
+    list._handlers.dragover({
+      currentTarget: list,
+      target: rows[0],
+      clientY: 0,
+      preventDefault() {}
+    });
+    list._handlers.drop({ currentTarget: list, preventDefault() {} });
+
+    assert.strictEqual(input.value, "[Second](https://second.example)\n[First](https://first.example)");
+  });
+
+  it("collapses the editor that received the header click", () => {
+    const root = new FakeElement("div");
+    const first = buildEditorDom(root);
+    const second = buildEditorDom(root);
+    installDom(root, first.input);
+    setupTaskLinkEditor([]);
+
+    const secondHeader = byTest(second.editor, "task-link-label-row");
+    const secondLabel = byTest(second.editor, "task-link-inline-label");
+    secondHeader._handlers.click({
+      currentTarget: secondHeader,
+      target: secondLabel,
+      preventDefault() {}
+    });
+
+    assert.strictEqual(first.editor.dataset.collapsed, undefined);
+    assert.strictEqual(second.editor.dataset.collapsed, "true");
+    assert.strictEqual(byTest(second.editor, "task-link-body").classList.contains("hidden"), true);
+  });
+
+  it("collapses from the button without relying on header bubbling", () => {
+    const root = new FakeElement("div");
+    const first = buildEditorDom(root);
+    const second = buildEditorDom(root);
+    installDom(root, first.input);
+    setupTaskLinkEditor([]);
+
+    const secondToggle = byTest(second.editor, "task-link-collapse");
+    secondToggle._handlers.click({
+      currentTarget: secondToggle,
+      target: secondToggle,
+      preventDefault() {},
+      stopPropagation() {}
+    });
+
+    assert.strictEqual(first.editor.dataset.collapsed, undefined);
+    assert.strictEqual(second.editor.dataset.collapsed, "true");
+    assert.strictEqual(byTest(second.editor, "task-link-body").classList.contains("hidden"), true);
+  });
+
+  it("ignores setup when the link editor is absent", () => {
+    const root = new FakeElement("div");
+    const input = new FakeElement("textarea");
+    installDom(root, input);
+    const cleanups = [];
+
+    setupTaskLinkEditor(cleanups);
+
+    assert.deepStrictEqual(cleanups, []);
+  });
+
+  it("handles incomplete editor controls and ignored row clicks", () => {
+    const { root, editor, input } = buildEditorDom();
+    installDom(root, input);
+    const list = byTest(root, "task-link-list");
+    const body = byTest(root, "task-link-body");
+    const cleanups = [];
+    setupTaskLinkEditor(cleanups);
+
+    list._handlers.click({
+      currentTarget: list,
+      target: list,
+      preventDefault() {}
+    });
+    assert.strictEqual(input.value, "");
+
+    body.children = body.children.filter((child) => child !== list);
+    list.parentElement = null;
+    byTest(root, "task-link-add")._handlers.click({
+      currentTarget: byTest(root, "task-link-add"),
+      preventDefault() {}
+    });
+    assert.strictEqual(root.querySelector("[data-test-skedpal='task-link-row']"), null);
+
+    body.parentElement.children = body.parentElement.children.filter((child) => child !== body);
+    body.parentElement = null;
+    byTest(root, "task-link-collapse")._handlers.click({
+      currentTarget: byTest(root, "task-link-collapse"),
+      target: byTest(root, "task-link-collapse"),
+      preventDefault() {},
+      stopPropagation() {}
+    });
+    assert.strictEqual(editor.dataset.collapsed, undefined);
+
+    byTest(root, "task-link-label-row")._handlers.click({
+      currentTarget: byTest(root, "task-link-label-row"),
+      target: byTest(root, "task-link-collapse"),
+      preventDefault() {}
+    });
+    assert.strictEqual(editor.dataset.collapsed, undefined);
+  });
+});

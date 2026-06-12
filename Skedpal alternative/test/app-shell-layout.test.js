@@ -320,6 +320,9 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="tasks-view"] .task-summary-row{flex-wrap:wrap;white-space:normal;row-gap:var(--space-0-2)}')
     );
     assert.ok(
+      !css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-title"]{display:none}')
+    );
+    assert.ok(
       markup.includes('class="task-bulk-edit-panel hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-visible opacity-0 translate-y-2 scale-[0.98] transition-[opacity,transform] duration-150 ease-out will-change-transform"')
     );
     assert.ok(!markup.includes("will-change-transform backdrop-blur"));

@@ -73,7 +73,8 @@ describe("subsection modal layout", () => {
     assert.ok(styles.includes(".subsection-modal__option-group{display:flex;flex-direction:column;gap:var(--space-0-25)}"));
     assert.ok(styles.includes(".subsection-modal__checkbox-row{display:flex;align-items:center;"));
     assert.ok(styles.includes("min-height:var(--size-24px);padding:0;border:0;background:transparent;font-size:var(--font-size-sm)"));
-    assert.ok(styles.includes(".subsection-modal__checkbox{width:var(--space-0-95);height:var(--space-0-95);accent-color:var(--color-lime-400)}"));
+    assert.ok(styles.includes("color:var(--color-slate-200);cursor:pointer;user-select:none}"));
+    assert.ok(styles.includes(".subsection-modal__checkbox{width:var(--space-0-95);height:var(--space-0-95);accent-color:var(--color-lime-400);cursor:pointer}"));
     assert.ok(styles.includes(".subsection-modal__form .priority-dropdown__trigger{min-height:calc(var(--space-2-5) + var(--size-4px));padding-top:var(--space-0-45);padding-bottom:var(--space-0-45);font-size:var(--font-size-sm);line-height:var(--line-height-tight);border-color:rgba(var(--color-slate-700-rgb),.85)!important;background:rgba(var(--color-slate-900-rgb),.92)}"));
     assert.ok(styles.includes(".subsection-modal__form select.field-input option,.subsection-modal__form select.field-input optgroup{background:var(--color-slate-900);color:var(--color-slate-200)}"));
     assert.ok(styles.includes(".priority-dropdown__trigger{width:100%;display:flex;align-items:center;gap:var(--space-0-75);border:var(--size-1px) solid var(--color-slate-700)!important;"));

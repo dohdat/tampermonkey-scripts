@@ -234,16 +234,29 @@ describe("task card summary", () => {
 
   it("stacks the summary row in split mode", () => {
     state.tasksCalendarSplit = true;
+    const scheduledStart = new Date(2026, 3, 18, 17, 30, 0).toISOString();
 
     const row = buildTaskSummaryRow({
       id: "scheduled-task",
-      scheduledStart: "2026-04-18T17:30:00.000Z"
+      scheduledStart
     });
+    const viewCalendarButton = row.children.find(
+      (child) => child.dataset?.testSkedpal === "task-summary-view-calendar"
+    );
+    const scheduledDate = new Date(scheduledStart);
+    const expectedTooltip = `${scheduledDate.toLocaleDateString(undefined, {
+      weekday: "short",
+      month: "short",
+      day: "numeric"
+    })}, ${scheduledDate.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 
     assert.ok(row);
     assert.ok(row.className.includes("task-summary-row--stacked"));
     assert.strictEqual(row.style.marginLeft, "0");
     assert.ok(row.children.some((child) => child.dataset?.testSkedpal === "task-summary-scheduled-time"));
+    assert.ok(viewCalendarButton);
+    assert.strictEqual(viewCalendarButton.attributes["data-skedpal-tooltip"], expectedTooltip);
+    assert.strictEqual(viewCalendarButton.attributes["aria-label"], `View on calendar: ${expectedTooltip}`);
   });
 
   it("keeps the summary row inline outside split mode", () => {

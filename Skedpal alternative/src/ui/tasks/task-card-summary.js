@@ -76,12 +76,37 @@ function appendScheduledTime(summaryRow, scheduledTimeLabel) {
   summaryRow.appendChild(scheduledTime);
 }
 
-function buildViewCalendarButton(task) {
+function formatViewCalendarTooltipDate(date) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+    return "";
+  }
+  const dateLabel = date.toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric"
+  });
+  const timeLabel = date.toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit"
+  });
+  return `${dateLabel}, ${timeLabel}`;
+}
+
+function buildViewCalendarLabels(scheduledDate) {
+  const dateLabel = formatViewCalendarTooltipDate(scheduledDate);
+  return {
+    tooltip: dateLabel || "View on calendar",
+    ariaLabel: dateLabel ? `View on calendar: ${dateLabel}` : "View on calendar"
+  };
+}
+
+function buildViewCalendarButton(task, scheduledDate) {
   const viewCalendarBtn = document.createElement("button");
+  const { tooltip, ariaLabel } = buildViewCalendarLabels(scheduledDate);
   viewCalendarBtn.type = "button";
   viewCalendarBtn.className = "title-icon-btn task-summary-calendar";
-  viewCalendarBtn.setAttribute("data-skedpal-tooltip", "View on calendar");
-  viewCalendarBtn.setAttribute("aria-label", "View on calendar");
+  viewCalendarBtn.setAttribute("data-skedpal-tooltip", tooltip);
+  viewCalendarBtn.setAttribute("aria-label", ariaLabel);
   viewCalendarBtn.dataset.viewCalendarTask = task.id;
   viewCalendarBtn.setAttribute("data-test-skedpal", "task-summary-view-calendar");
   viewCalendarBtn.innerHTML = calendarIconSvg;
@@ -96,7 +121,7 @@ function appendScheduleSummary(summaryRow, task) {
     hour: "numeric",
     minute: "2-digit"
   }));
-  return buildViewCalendarButton(task);
+  return buildViewCalendarButton(task, scheduledDate);
 }
 
 function appendOccurrenceStatusIcon(summaryRow, options) {

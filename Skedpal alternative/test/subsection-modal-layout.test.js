@@ -25,13 +25,14 @@ describe("subsection modal layout", () => {
     assert.ok(temporalGridIndex > dividerIndex, "expected a temporal grid after the divider");
     assert.ok(bottomGridIndex > temporalGridIndex, "expected scheduling and timemap cards below");
     assert.ok(markup.includes('data-test-skedpal="subsection-modal-scheduling-card"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-modal-scheduling-column"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-modal-timemaps-card"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-modal-favorites-card"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-modal-favorites-title"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-template-select"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-scheduling-disabled-field"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-scheduling-disabled"'));
     assert.ok(markup.includes("Exclude tasks in this subsection from scheduling"));
-    assert.ok(markup.includes('data-test-skedpal="subsection-favorite-options"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-favorite-options-label"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-show-empty-favorite-field"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-show-empty-favorite"'));
     assert.ok(markup.includes("Keep visible in Favorites when empty"));
@@ -64,6 +65,8 @@ describe("subsection modal layout", () => {
     assert.ok(styles.includes(".subsection-modal__grid--temporal{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}"));
     assert.ok(styles.includes(".subsection-modal__divider::before,.subsection-modal__divider::after{content:\"\";"));
     assert.ok(styles.includes(".subsection-modal__split{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));"));
+    assert.ok(styles.includes(".subsection-modal__column{display:flex;flex-direction:column;gap:var(--space-0-85);min-height:100%}"));
+    assert.ok(styles.includes(".subsection-modal__column .subsection-modal__card,.subsection-modal__card--compact{min-height:0}"));
     assert.ok(styles.includes(".timemap-pills label{opacity:.58;filter:grayscale(1) saturate(.2);"));
     assert.ok(styles.includes(".timemap-pills label:has(input:checked){opacity:1;filter:none;"));
     assert.ok(styles.includes(".subsection-modal__form select.field-input{color-scheme:dark}"));

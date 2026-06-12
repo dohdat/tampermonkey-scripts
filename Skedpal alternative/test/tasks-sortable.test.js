@@ -566,6 +566,10 @@ describe("task sortable", () => {
       path.join(projectRoot, "src", "ui", "tasks", "tasks-sortable.js"),
       "utf8"
     );
+    const sortableStylesSource = fs.readFileSync(
+      path.join(projectRoot, "src", "ui", "sortable-styles.js"),
+      "utf8"
+    );
 
     assert.ok(source.includes('handle: "[data-task-drag-handle]"'));
     assert.ok(
@@ -573,10 +577,10 @@ describe("task sortable", () => {
     );
     assert.ok(source.includes("put: canPutTaskInZone"));
     assert.ok(
-      source.includes('border-radius: var(--radius-ui-sm);')
+      sortableStylesSource.includes('border-radius: var(--radius-ui-sm);')
     );
     assert.ok(
-      source.includes('box-shadow: 0 0 0 1px rgba(var(--color-lime-400-rgb), 0.6), 0 0 0 3px rgba(var(--color-lime-400-rgb), 0.35);')
+      sortableStylesSource.includes('box-shadow: 0 0 0 1px rgba(var(--color-lime-400-rgb), 0.6), 0 0 0 3px rgba(var(--color-lime-400-rgb), 0.35);')
     );
   });
 

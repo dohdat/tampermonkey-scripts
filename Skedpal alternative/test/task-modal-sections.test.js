@@ -205,6 +205,21 @@ describe("task modal sections", () => {
     assert.strictEqual(sectionA.toggle._handlers.click, undefined);
   });
 
+  it("collapses the links section when another modal section expands", () => {
+    const builtLinks = buildSection("task-links", { collapsed: false });
+    builtLinks.section.setAttribute("data-test-skedpal", "task-link-inline-field");
+    form.appendChild(builtLinks.section);
+    const cleanup = initTaskModalSections();
+
+    sectionA.toggle._handlers.click({ currentTarget: sectionA.toggle });
+
+    assert.strictEqual(sectionA.section.dataset.collapsed, "false");
+    assert.strictEqual(builtLinks.section.dataset.collapsed, "true");
+    assert.strictEqual(builtLinks.toggle.attributes["aria-expanded"], "false");
+
+    cleanup();
+  });
+
   it("ignores header clicks that originate from buttons", () => {
     initTaskModalSections();
     const previous = sectionB.section.dataset.collapsed;

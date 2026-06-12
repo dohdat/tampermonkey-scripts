@@ -3,6 +3,7 @@ import {
   dragHandleIconSvg
 } from "../constants.js";
 import { buildIconButton } from "../icon-button.js";
+import { ensureSortableStyles } from "../sortable-styles.js";
 import { toggleClearButtonVisibility } from "../utils.js";
 import {
   getTaskLinkItems,
@@ -16,7 +17,9 @@ const LINK_URL_SELECTOR = `[${TEST_ATTR}='task-link-url-input']`;
 const LINK_DRAG_HANDLE_SELECTOR = "[data-task-link-drag-handle='true']";
 const ROW_MIDPOINT_DIVISOR = 2;
 const LINK_EDITOR_SELECTOR = `[${TEST_ATTR}='task-link-inline-field']`;
+const LINK_DRAGGING_CLASSES = ["task-link-editor__row--dragging", "sortable-chosen", "sortable-drag", "sortable-ghost"];
 const linkIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 12.2 7 13.4a3 3 0 0 1-4.2-4.2l2.4-2.4a3 3 0 0 1 4.2 0"></path><path d="M11.8 7.8 13 6.6a3 3 0 0 1 4.2 4.2l-2.4 2.4a3 3 0 0 1-4.2 0"></path><path d="m7.8 12.2 4.4-4.4"></path></svg>`;
+let linkDragState = null;
 
 function queryByTestId(testId, root = document) {
   return root?.querySelector?.(`[${TEST_ATTR}='${testId}']`) || null;
@@ -158,12 +161,29 @@ function resetTaskLinkDragRows(refs) {
   });
 }
 
-function finishTaskLinkDrag(refs) {
+function moveTaskLinkDraggingRow(refs, targetRow, placeAfter) {
+  const draggingRow = getDraggingRow(refs.list);
+  if (!refs.list || !draggingRow || !targetRow || targetRow === draggingRow) {return;}
+  const referenceRow = placeAfter ? targetRow.nextSibling : targetRow;
+  if (referenceRow === draggingRow) {return;}
+  refs.list.insertBefore(draggingRow, referenceRow || null);
+}
+
+function restoreTaskLinkDragOrigin(refs) {
+  if (!linkDragState?.row || linkDragState.dropped || linkDragState.parent !== refs.list) {return;}
+  refs.list?.insertBefore?.(linkDragState.row, linkDragState.nextSibling || null);
+}
+
+function finishTaskLinkDrag(refs, { restore = false } = {}) {
+  if (restore) {
+    restoreTaskLinkDragOrigin(refs);
+  }
   const draggingRow = getDraggingRow(refs.list);
   if (draggingRow) {
     delete draggingRow.dataset.dragging;
-    draggingRow.classList.remove("task-link-editor__row--dragging");
+    LINK_DRAGGING_CLASSES.forEach((className) => draggingRow.classList.remove(className));
   }
+  linkDragState = null;
   resetTaskLinkDragRows(refs);
   syncTaskLinkInputFromEditor(refs);
 }
@@ -246,8 +266,16 @@ function getTaskLinkDragStartRow(event) {
 function handleTaskLinkDragStart(event) {
   const row = getTaskLinkDragStartRow(event);
   if (!row) {return;}
+  const refs = getTaskLinkEditorRefs(event.currentTarget);
+  ensureSortableStyles();
+  linkDragState = {
+    row,
+    parent: refs.list,
+    nextSibling: row.nextSibling,
+    dropped: false
+  };
   row.dataset.dragging = "true";
-  row.classList.add("task-link-editor__row--dragging");
+  LINK_DRAGGING_CLASSES.forEach((className) => row.classList.add(className));
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData?.("text/plain", row.dataset.linkIndex || "task-link");
@@ -258,24 +286,26 @@ function handleTaskLinkDragOver(event) {
   const refs = getTaskLinkEditorRefs(event.currentTarget);
   const targetRow = event.target?.closest?.(LINK_ROW_SELECTOR);
   const draggingRow = getDraggingRow(refs.list);
-  if (!refs.list || !targetRow || !draggingRow || targetRow === draggingRow) {return;}
+  if (!refs.list || !draggingRow) {return;}
+  if (!targetRow || targetRow === draggingRow) {return;}
   event.preventDefault();
   if (event.dataTransfer) {
     event.dataTransfer.dropEffect = "move";
   }
-  const insertBeforeRow = shouldPlaceDraggedRowAfter(targetRow, event.clientY)
-    ? targetRow.nextSibling
-    : targetRow;
-  refs.list.insertBefore(draggingRow, insertBeforeRow);
+  moveTaskLinkDraggingRow(refs, targetRow, shouldPlaceDraggedRowAfter(targetRow, event.clientY));
 }
 
 function handleTaskLinkDrop(event) {
   event.preventDefault();
-  finishTaskLinkDrag(getTaskLinkEditorRefs(event.currentTarget));
+  const refs = getTaskLinkEditorRefs(event.currentTarget);
+  if (linkDragState) {
+    linkDragState.dropped = true;
+  }
+  finishTaskLinkDrag(refs);
 }
 
 function handleTaskLinkDragEnd(event) {
-  finishTaskLinkDrag(getTaskLinkEditorRefs(event.currentTarget));
+  finishTaskLinkDrag(getTaskLinkEditorRefs(event.currentTarget), { restore: !linkDragState?.dropped });
 }
 
 function handleTaskLinkClearClick(event) {
@@ -288,36 +318,13 @@ function handleTaskLinkClearClick(event) {
   refs.addBtn?.focus?.();
 }
 
-function toggleTaskLinkCollapsed(refs) {
-  if (!refs.editor || !refs.body || !refs.collapseBtn) {return;}
-  const isCollapsed = refs.editor.dataset.collapsed === "true";
-  refs.editor.dataset.collapsed = isCollapsed ? "false" : "true";
-  refs.body.classList.toggle("hidden", !isCollapsed);
-  refs.body.setAttribute("aria-hidden", isCollapsed ? "false" : "true");
-  refs.collapseBtn.setAttribute("aria-expanded", isCollapsed ? "true" : "false");
-}
-
-function handleTaskLinkCollapseButtonClick(event) {
-  event.preventDefault();
-  event.stopPropagation?.();
-  const refs = getTaskLinkEditorRefs(event.currentTarget);
-  toggleTaskLinkCollapsed(refs);
-}
-
-function handleTaskLinkCollapseHeaderClick(event) {
-  event.preventDefault();
-  const target = event.target;
-  if (target?.closest?.("[data-task-link-header-action='ignore']")) {return;}
-  if (target?.closest?.("button, a, input, textarea, select")) {return;}
-  toggleTaskLinkCollapsed(getTaskLinkEditorRefs(event.currentTarget));
-}
-
 export function setupTaskLinkEditor(cleanupFns = []) {
   const editors = Array.from(document.querySelectorAll?.(LINK_EDITOR_SELECTOR) || []);
   if (!editors.length) {return;}
   editors.forEach((editor) => {
     const refs = getTaskLinkEditorRefs(editor);
     if (!refs.editor) {return;}
+    ensureSortableStyles();
     renderTaskLinkEditor(refs.input);
     refs.addBtn?.addEventListener("click", handleTaskLinkAddClick);
     refs.list?.addEventListener("input", handleTaskLinkListInput);
@@ -330,8 +337,6 @@ export function setupTaskLinkEditor(cleanupFns = []) {
     refs.list?.addEventListener("drop", handleTaskLinkDrop);
     refs.list?.addEventListener("dragend", handleTaskLinkDragEnd);
     refs.clearBtn?.addEventListener("click", handleTaskLinkClearClick);
-    refs.collapseBtn?.addEventListener("click", handleTaskLinkCollapseButtonClick);
-    refs.header?.addEventListener("click", handleTaskLinkCollapseHeaderClick);
     cleanupFns.push(() => refs.addBtn?.removeEventListener("click", handleTaskLinkAddClick));
     cleanupFns.push(() => refs.list?.removeEventListener("input", handleTaskLinkListInput));
     cleanupFns.push(() => refs.list?.removeEventListener("click", handleTaskLinkListClick));
@@ -343,11 +348,5 @@ export function setupTaskLinkEditor(cleanupFns = []) {
     cleanupFns.push(() => refs.list?.removeEventListener("drop", handleTaskLinkDrop));
     cleanupFns.push(() => refs.list?.removeEventListener("dragend", handleTaskLinkDragEnd));
     cleanupFns.push(() => refs.clearBtn?.removeEventListener("click", handleTaskLinkClearClick));
-    cleanupFns.push(() =>
-      refs.collapseBtn?.removeEventListener("click", handleTaskLinkCollapseButtonClick)
-    );
-    cleanupFns.push(() =>
-      refs.header?.removeEventListener("click", handleTaskLinkCollapseHeaderClick)
-    );
   });
 }

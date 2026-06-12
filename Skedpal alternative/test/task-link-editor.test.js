@@ -190,9 +190,19 @@ function buildEditorDom(root = new FakeElement("div")) {
 }
 
 function installDom(root, input) {
+  const head = new FakeElement("head");
+  const findById = (node, id) => {
+    if (node?.id === id) {return node;}
+    for (const child of node?.children || []) {
+      const match = findById(child, id);
+      if (match) {return match;}
+    }
+    return null;
+  };
   global.document = {
     createElement: (tagName) => new FakeElement(tagName),
-    getElementById: (id) => (id === "task-link" ? input : null),
+    getElementById: (id) => (id === "task-link" ? input : findById(root, id) || findById(head, id)),
+    head,
     querySelector: (selector) => root.querySelector(selector),
     querySelectorAll: (selector) => root.querySelectorAll(selector)
   };
@@ -251,7 +261,7 @@ describe("task link editor", () => {
     assert.strictEqual(byTest(root, "task-link-list")._handlers.input, undefined);
   });
 
-  it("adds, removes, clears, and collapses link rows", () => {
+  it("adds, removes, and clears link rows", () => {
     const { root, editor, input } = buildEditorDom();
     installDom(root, input);
     input.value = "";
@@ -291,31 +301,7 @@ describe("task link editor", () => {
     });
     assert.strictEqual(root.querySelectorAll("[data-test-skedpal='task-link-row']").length, 0);
 
-    byTest(root, "task-link-collapse")._handlers.click({
-      currentTarget: byTest(root, "task-link-collapse"),
-      target: byTest(root, "task-link-collapse"),
-      preventDefault() {},
-      stopPropagation() {}
-    });
-    assert.strictEqual(editor.dataset.collapsed, "true");
-    assert.strictEqual(byTest(root, "task-link-body").classList.contains("hidden"), true);
-    assert.strictEqual(byTest(root, "task-link-body").getAttribute("aria-hidden"), "true");
-    byTest(root, "task-link-collapse")._handlers.click({
-      currentTarget: byTest(root, "task-link-collapse"),
-      target: byTest(root, "task-link-collapse"),
-      preventDefault() {},
-      stopPropagation() {}
-    });
-    assert.strictEqual(editor.dataset.collapsed, "false");
-    assert.strictEqual(byTest(root, "task-link-body").classList.contains("hidden"), false);
-    assert.strictEqual(byTest(root, "task-link-body").getAttribute("aria-hidden"), "false");
-
-    byTest(root, "task-link-label-row")._handlers.click({
-      currentTarget: byTest(root, "task-link-label-row"),
-      target: byTest(root, "task-link-clear"),
-      preventDefault() {}
-    });
-    assert.strictEqual(editor.dataset.collapsed, "false");
+    assert.strictEqual(editor.dataset.collapsed, undefined);
   });
 
   it("reorders rows by dragging the handle and syncs markdown order", () => {
@@ -339,6 +325,8 @@ describe("task link editor", () => {
       target: rows[0].querySelector("[data-task-link-drag-handle='true']"),
       dataTransfer
     });
+    assert.strictEqual(rows[0].classList.contains("sortable-ghost"), true);
+    assert.strictEqual(rows[0].classList.contains("sortable-chosen"), true);
     list._handlers.dragover({
       currentTarget: list,
       target: rows[2],
@@ -346,12 +334,19 @@ describe("task link editor", () => {
       dataTransfer,
       preventDefault() {}
     });
+    assert.deepStrictEqual(
+      list.children.map((row) => row.querySelector("[data-test-skedpal='task-link-title-input']").value),
+      ["Second", "Third", "First"]
+    );
+    assert.strictEqual(dataTransfer.dropEffect, "move");
     list._handlers.drop({ currentTarget: list, preventDefault() {} });
 
     assert.strictEqual(
       input.value,
       "[Second](https://second.example)\n[Third](https://third.example)\n[First](https://first.example)"
     );
+    assert.strictEqual(root.querySelectorAll("[data-test-skedpal='task-link-row']").length, 3);
+    assert.strictEqual(rows[0].classList.contains("sortable-ghost"), false);
     assert.strictEqual(dataTransfer.effectAllowed, "move");
     assert.strictEqual(dataTransfer.dropEffect, "move");
   });
@@ -378,12 +373,17 @@ describe("task link editor", () => {
     list._handlers.dragstart({
       target: rows[0]
     });
+    assert.strictEqual(rows[0].classList.contains("sortable-drag"), true);
     list._handlers.dragover({
       currentTarget: list,
       target: rows[1],
       clientY: 10,
       preventDefault() {}
     });
+    assert.deepStrictEqual(
+      list.children.map((row) => row.querySelector("[data-test-skedpal='task-link-title-input']").value),
+      ["Second", "First"]
+    );
     list._handlers.drop({ currentTarget: list, preventDefault() {} });
 
     assert.strictEqual(
@@ -392,6 +392,38 @@ describe("task link editor", () => {
     );
     assert.strictEqual(rows[0].draggable, false);
     assert.strictEqual(rows[0].dataset.dragArmed, undefined);
+  });
+
+  it("restores the original order when a drag is canceled", () => {
+    const { root, input } = buildEditorDom();
+    installDom(root, input);
+    input.value = "[First](https://first.example)\n[Second](https://second.example)";
+    setupTaskLinkEditor([]);
+
+    const list = byTest(root, "task-link-list");
+    const rows = root.querySelectorAll("[data-test-skedpal='task-link-row']");
+    list._handlers.dragstart({
+      target: rows[0].querySelector("[data-task-link-drag-handle='true']")
+    });
+    list._handlers.dragover({
+      currentTarget: list,
+      target: rows[1],
+      clientY: 10,
+      preventDefault() {}
+    });
+
+    assert.deepStrictEqual(
+      list.children.map((row) => row.querySelector("[data-test-skedpal='task-link-title-input']").value),
+      ["Second", "First"]
+    );
+
+    list._handlers.dragend({ currentTarget: list });
+
+    assert.deepStrictEqual(
+      list.children.map((row) => row.querySelector("[data-test-skedpal='task-link-title-input']").value),
+      ["First", "Second"]
+    );
+    assert.strictEqual(input.value, "[First](https://first.example)\n[Second](https://second.example)");
   });
 
   it("ignores non-handle drags and cleans up dragend state", () => {
@@ -442,49 +474,26 @@ describe("task link editor", () => {
       clientY: 0,
       preventDefault() {}
     });
+    assert.deepStrictEqual(
+      list.children.map((row) => row.querySelector("[data-test-skedpal='task-link-title-input']").value),
+      ["Second", "First"]
+    );
     list._handlers.drop({ currentTarget: list, preventDefault() {} });
 
     assert.strictEqual(input.value, "[Second](https://second.example)\n[First](https://first.example)");
   });
 
-  it("collapses the editor that received the header click", () => {
+  it("leaves collapse clicks to the shared modal section handler", () => {
     const root = new FakeElement("div");
     const first = buildEditorDom(root);
     const second = buildEditorDom(root);
     installDom(root, first.input);
     setupTaskLinkEditor([]);
 
-    const secondHeader = byTest(second.editor, "task-link-label-row");
-    const secondLabel = byTest(second.editor, "task-link-inline-label");
-    secondHeader._handlers.click({
-      currentTarget: secondHeader,
-      target: secondLabel,
-      preventDefault() {}
-    });
-
     assert.strictEqual(first.editor.dataset.collapsed, undefined);
-    assert.strictEqual(second.editor.dataset.collapsed, "true");
-    assert.strictEqual(byTest(second.editor, "task-link-body").classList.contains("hidden"), true);
-  });
-
-  it("collapses from the button without relying on header bubbling", () => {
-    const root = new FakeElement("div");
-    const first = buildEditorDom(root);
-    const second = buildEditorDom(root);
-    installDom(root, first.input);
-    setupTaskLinkEditor([]);
-
-    const secondToggle = byTest(second.editor, "task-link-collapse");
-    secondToggle._handlers.click({
-      currentTarget: secondToggle,
-      target: secondToggle,
-      preventDefault() {},
-      stopPropagation() {}
-    });
-
-    assert.strictEqual(first.editor.dataset.collapsed, undefined);
-    assert.strictEqual(second.editor.dataset.collapsed, "true");
-    assert.strictEqual(byTest(second.editor, "task-link-body").classList.contains("hidden"), true);
+    assert.strictEqual(second.editor.dataset.collapsed, undefined);
+    assert.strictEqual(byTest(second.editor, "task-link-label-row")._handlers.click, undefined);
+    assert.strictEqual(byTest(second.editor, "task-link-collapse")._handlers.click, undefined);
   });
 
   it("ignores setup when the link editor is absent", () => {
@@ -521,21 +530,6 @@ describe("task link editor", () => {
     });
     assert.strictEqual(root.querySelector("[data-test-skedpal='task-link-row']"), null);
 
-    body.parentElement.children = body.parentElement.children.filter((child) => child !== body);
-    body.parentElement = null;
-    byTest(root, "task-link-collapse")._handlers.click({
-      currentTarget: byTest(root, "task-link-collapse"),
-      target: byTest(root, "task-link-collapse"),
-      preventDefault() {},
-      stopPropagation() {}
-    });
-    assert.strictEqual(editor.dataset.collapsed, undefined);
-
-    byTest(root, "task-link-label-row")._handlers.click({
-      currentTarget: byTest(root, "task-link-label-row"),
-      target: byTest(root, "task-link-collapse"),
-      preventDefault() {}
-    });
     assert.strictEqual(editor.dataset.collapsed, undefined);
   });
 });

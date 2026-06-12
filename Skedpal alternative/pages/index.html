@@ -1991,9 +1991,15 @@
               data-test-skedpal="task-title-conversion-preview"
             ></div>
           </div>
-          <section class="task-link-editor task-form-grid__full mt-1" data-test-skedpal="task-link-inline-field">
-            <div class="task-link-editor__header" data-test-skedpal="task-link-label-row">
-              <span class="task-link-editor__icon" aria-hidden="true" data-test-skedpal="task-link-header-icon"></span>
+        </div>
+          <section
+            class="task-modal__section task-link-editor"
+            data-test-skedpal="task-link-inline-field"
+            data-collapsible="true"
+            data-collapsed="true"
+          >
+            <div class="task-modal__section-header task-link-editor__header" data-test-skedpal="task-link-label-row">
+              <span class="task-modal__section-icon task-link-editor__icon" aria-hidden="true" data-test-skedpal="task-link-header-icon"></span>
               <div class="task-link-editor__title" data-test-skedpal="task-link-inline-label">
                 <span class="task-link-editor__heading" data-test-skedpal="task-link-heading">Links</span>
                 <span class="task-link-editor__optional" data-test-skedpal="task-link-optional">(optional)</span>
@@ -2023,7 +2029,7 @@
                 <span class="sr-only" data-test-skedpal="modal-close-label">Clear links</span>
               </button>
             </div>
-            <div class="task-link-editor__body" data-test-skedpal="task-link-body">
+            <div class="task-modal__section-content task-link-editor__body" data-test-skedpal="task-link-body">
               <textarea
                 id="task-link"
                 rows="2"
@@ -2049,7 +2055,6 @@
               </div>
             </div>
           </section>
-        </div>
         <div
           class="task-modal__section"
           data-test-skedpal="task-modal-section-time"

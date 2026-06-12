@@ -484,6 +484,10 @@ function getSubsectionFavoriteOrder(item) {
   return Number.isFinite(value) ? value : null;
 }
 
+function getSubsectionShowWhenEmptyInFavorites(item) {
+  return Boolean(item && typeof item === "object" && item.showWhenEmptyInFavorites);
+}
+
 function getSubsectionParentId(item) {
   return item && typeof item === "object" && item.parentId ? item.parentId : "";
 }
@@ -505,6 +509,7 @@ function normalizeSubsectionItem(item) {
     id: getSubsectionId(item),
     favorite: getSubsectionFavorite(item),
     favoriteOrder: getSubsectionFavoriteOrder(item),
+    showWhenEmptyInFavorites: getSubsectionShowWhenEmptyInFavorites(item),
     parentId: getSubsectionParentId(item),
     schedulingDisabled: getSubsectionSchedulingDisabled(item),
     template: getSubsectionTemplate(item)
@@ -512,14 +517,23 @@ function normalizeSubsectionItem(item) {
 }
 
 function addSubsectionEntry(item, targetSectionId, subsections, subsectionIdMaps, subsectionNameMaps) {
-  const { name, id, favorite, favoriteOrder, parentId, schedulingDisabled, template } =
-    normalizeSubsectionItem(item);
+  const {
+    name,
+    id,
+    favorite,
+    favoriteOrder,
+    showWhenEmptyInFavorites,
+    parentId,
+    schedulingDisabled,
+    template
+  } = normalizeSubsectionItem(item);
   if (subsectionIdMaps[targetSectionId].has(id)) {return;}
   const sub = {
     id,
     name,
     favorite,
     favoriteOrder: Number.isFinite(favoriteOrder) ? favoriteOrder : null,
+    showWhenEmptyInFavorites,
     parentId,
     schedulingDisabled,
     ...(template ? { template } : {})

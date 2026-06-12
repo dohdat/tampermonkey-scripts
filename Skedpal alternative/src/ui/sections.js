@@ -62,8 +62,7 @@ const {
   subsectionTaskReminderDaysInput,
   subsectionTaskRepeatSelect,
   subsectionTaskSubtaskScheduleSelect,
-  subsectionTaskSchedulingDisabledInput,
-  subsectionTimeMapOptions
+  subsectionTaskSchedulingDisabledInput, subsectionShowEmptyFavoriteInput, subsectionTimeMapOptions
 } = domRefs;
 
 let editingSubsectionId = "";
@@ -285,6 +284,9 @@ function setSubsectionSchedulingDisabled(value) {
   subsectionTaskSchedulingDisabledInput.checked = Boolean(value);
 }
 
+function setSubsectionShowEmptyFavorite(value) { if (!subsectionShowEmptyFavoriteInput) {return;} subsectionShowEmptyFavoriteInput.checked = Boolean(value); }
+function setSubsectionModalTitle(existing) { const modalTitle = document.getElementById("subsection-modal-title"); if (modalTitle) {modalTitle.textContent = existing ? "Edit subsection" : "Add subsection";} }
+
 function notifySubsectionPriorityChange() {
   if (!subsectionTaskPriorityInput) {return;}
   if (typeof Event === "function") {
@@ -400,12 +402,14 @@ export function openSubsectionModal(sectionId, parentId = "", existingSubsection
   const parent = !existing && parentId ? subs.find((s) => s.id === parentId) : null;
   editingSubsectionId = existing ? existing.id : "";
   editingSectionId = sectionId;
+  setSubsectionModalTitle(existing);
   subsectionSectionIdInput.value = sectionId || "";
   subsectionParentIdInput.value = parentId || existing?.parentId || "";
   subsectionNameInput.value = existing?.name || "";
   const template = resolveSubsectionTemplate(existing || parent);
   applySubsectionTemplateFields(template);
   setSubsectionSchedulingDisabled(existing?.schedulingDisabled);
+  setSubsectionShowEmptyFavorite(existing?.showWhenEmptyInFavorites);
   subsectionFormWrap.classList.remove("hidden");
   setupSubsectionMinuteHelperListeners();
   syncSubsectionDateClearButtons();
@@ -477,7 +481,7 @@ export async function handleAddSubsection(sectionId, value, parentSubsectionId =
     id: uuid(),
     name,
     favorite: false,
-    parentId,
+    showWhenEmptyInFavorites: Boolean(options.showWhenEmptyInFavorites), parentId,
     schedulingDisabled: Boolean(options.schedulingDisabled),
     template: buildSubsectionTemplateFromInputs()
   };
@@ -614,7 +618,7 @@ export async function handleSubsectionFormSubmit() {
     await saveEditedSubsection(sectionId, editingSubsectionId, name, parentId);
   } else {
     await handleAddSubsection(sectionId, name, parentId, {
-      schedulingDisabled: isSubsectionSchedulingDisabledChecked()
+      schedulingDisabled: isSubsectionSchedulingDisabledChecked(), showWhenEmptyInFavorites: Boolean(subsectionShowEmptyFavoriteInput?.checked)
     });
   }
   closeSubsectionModal();
@@ -629,7 +633,7 @@ async function saveEditedSubsection(sectionId, subsectionId, name, parentId) {
     ...list[idx],
     name,
     parentId,
-    schedulingDisabled: isSubsectionSchedulingDisabledChecked(),
+    schedulingDisabled: isSubsectionSchedulingDisabledChecked(), showWhenEmptyInFavorites: Boolean(subsectionShowEmptyFavoriteInput?.checked),
     template: buildSubsectionTemplateFromInputs()
   };
   list[idx] = updated;

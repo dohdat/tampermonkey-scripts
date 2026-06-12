@@ -247,7 +247,11 @@ function getFavoriteGroups() {
   const favoriteSubsections = Object.entries(subsectionMap).flatMap(([sectionId, list]) =>
     (list || [])
       .filter((s) => s.favorite)
-      .filter((s) => hasRelevantTasksForFavoriteSubsection(sectionId, s.id, tasks))
+      .filter(
+        (s) =>
+          s.showWhenEmptyInFavorites ||
+          hasRelevantTasksForFavoriteSubsection(sectionId, s.id, tasks)
+      )
       .map((s) => ({ ...s, sectionId, parentId: s.parentId || "" }))
   );
   if (!favoriteSections.length && !favoriteSubsections.length) {

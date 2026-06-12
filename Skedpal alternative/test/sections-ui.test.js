@@ -158,6 +158,7 @@ const elementIds = [
   "sidebar-favorites",
   "subsection-form-wrap",
   "subsection-form",
+  "subsection-modal-title",
   "subsection-section-id",
   "subsection-parent-id",
   "subsection-name",
@@ -173,6 +174,7 @@ const elementIds = [
   "subsection-task-repeat",
   "subsection-task-subtask-schedule",
   "subsection-task-scheduling-disabled",
+  "subsection-show-empty-favorite",
   "subsection-timemap-options",
   "task-id",
   "task-parent-id",
@@ -199,6 +201,7 @@ elementMap.set("task-section", new FakeElement("select"));
 elementMap.set("task-subsection", new FakeElement("select"));
 elementMap.set("subsection-task-template", new FakeElement("select"));
 elementMap.set("subsection-task-scheduling-disabled", new FakeElement("input"));
+elementMap.set("subsection-show-empty-favorite", new FakeElement("input"));
 elementMap.set("task-priority", new FakeElement("select"));
 elementMap.set("task-subtask-schedule", new FakeElement("select"));
 elementMap.set("task-template-select", new FakeElement("select"));
@@ -312,6 +315,7 @@ function wireDomRefs() {
   domRefs.subsectionTaskRepeatSelect = elementMap.get("subsection-task-repeat");
   domRefs.subsectionTaskSubtaskScheduleSelect = elementMap.get("subsection-task-subtask-schedule");
   domRefs.subsectionTaskSchedulingDisabledInput = elementMap.get("subsection-task-scheduling-disabled");
+  domRefs.subsectionShowEmptyFavoriteInput = elementMap.get("subsection-show-empty-favorite");
   domRefs.subsectionTimeMapOptions = elementMap.get("subsection-timemap-options");
   domRefs.taskTitleInput = elementMap.get("task-title");
   domRefs.taskLinkInput = elementMap.get("task-link");
@@ -866,7 +870,15 @@ describe("sections ui", () => {
   it("opens and closes subsection modal state", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.settingsCache.subsections = {
-      s1: [{ id: "sub1", name: "Deep", schedulingDisabled: true, template: { title: "T1" } }]
+      s1: [
+        {
+          id: "sub1",
+          name: "Deep",
+          schedulingDisabled: true,
+          showWhenEmptyInFavorites: true,
+          template: { title: "T1" }
+        }
+      ]
     };
     const previousRaf = global.requestAnimationFrame;
     global.requestAnimationFrame = (cb) => cb();
@@ -874,9 +886,11 @@ describe("sections ui", () => {
     assert.strictEqual(domRefs.subsectionFormWrap.classList.contains("hidden"), false);
     assert.strictEqual(sectionsModule.getEditingSubsectionId(), "sub1");
     assert.strictEqual(sectionsModule.getEditingSectionId(), "s1");
+    assert.strictEqual(elementMap.get("subsection-modal-title").textContent, "Edit subsection");
     assert.strictEqual(domRefs.subsectionNameInput._focused, true);
     assert.strictEqual(domRefs.subsectionNameInput._selected, true);
     assert.strictEqual(domRefs.subsectionTaskSchedulingDisabledInput.checked, true);
+    assert.strictEqual(domRefs.subsectionShowEmptyFavoriteInput.checked, true);
 
     repeatStore.subsectionRepeatSelection = { type: "custom" };
     sectionsModule.closeSubsectionModal();
@@ -914,6 +928,7 @@ describe("sections ui", () => {
 
     sectionsModule.openSubsectionModal("s1", "parent");
 
+    assert.strictEqual(elementMap.get("subsection-modal-title").textContent, "Add subsection");
     assert.strictEqual(domRefs.subsectionTaskTitleInput.value, "Template task");
     assert.strictEqual(domRefs.subsectionTaskLinkInput.value, "https://example.com");
     assert.strictEqual(domRefs.subsectionTaskTemplateSelect.value, "tpl-1");
@@ -1112,11 +1127,13 @@ describe("sections ui", () => {
     domRefs.subsectionTaskTemplateSelect.value = "tpl-1";
     domRefs.subsectionTaskReminderDaysInput.value = "4";
     domRefs.subsectionTaskSchedulingDisabledInput.checked = true;
+    domRefs.subsectionShowEmptyFavoriteInput.checked = true;
 
     await sectionsModule.handleSubsectionFormSubmit();
 
     assert.strictEqual(state.settingsCache.subsections.s1[0].name, "Deep Work");
     assert.strictEqual(state.settingsCache.subsections.s1[0].schedulingDisabled, true);
+    assert.strictEqual(state.settingsCache.subsections.s1[0].showWhenEmptyInFavorites, true);
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.taskTemplateId, "tpl-1");
     assert.deepStrictEqual(state.settingsCache.subsections.s1[0].template.reminderDays, [4]);
   });
@@ -2498,6 +2515,29 @@ describe("sections ui", () => {
     const empty = findByTestAttr(sidebar, "sidebar-fav-empty");
     assert.ok(empty);
     assert.strictEqual(empty.textContent, "No favorites available right now");
+  });
+
+  it("keeps configured favorite subsections visible when empty", () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work", favorite: false, favoriteOrder: null }
+    ];
+    state.settingsCache.subsections = {
+      s1: [
+        {
+          id: "sub1",
+          name: "Story/Bug fixes",
+          favorite: true,
+          favoriteOrder: 1,
+          showWhenEmptyInFavorites: true
+        }
+      ]
+    };
+    state.tasksCache = [];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    assert.ok(findByDataset(sidebar, "favKey", "subsection:s1:sub1"));
   });
 
   it("falls back cleanly when favorite config collections are missing", () => {

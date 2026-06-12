@@ -4395,20 +4395,39 @@
                   <option value="sequential-single">Sequential (One at a time)</option>
                 </select>
               </label>
-              <label
-                class="subsection-modal__checkbox-row"
-                data-test-skedpal="subsection-scheduling-disabled-field"
-              >
-                <input
-                  id="subsection-task-scheduling-disabled"
-                  type="checkbox"
-                  class="subsection-modal__checkbox"
-                  data-test-skedpal="subsection-task-scheduling-disabled"
-                />
-                <span data-test-skedpal="subsection-task-scheduling-disabled-label">
-                  Exclude tasks in this subsection from scheduling
-                </span>
-              </label>
+              <div class="subsection-modal__option-group" data-test-skedpal="subsection-scheduling-options">
+                <label
+                  class="subsection-modal__checkbox-row"
+                  data-test-skedpal="subsection-scheduling-disabled-field"
+                >
+                  <input
+                    id="subsection-task-scheduling-disabled"
+                    type="checkbox"
+                    class="subsection-modal__checkbox"
+                    data-test-skedpal="subsection-task-scheduling-disabled"
+                  />
+                  <span data-test-skedpal="subsection-task-scheduling-disabled-label">
+                    Exclude tasks in this subsection from scheduling
+                  </span>
+                </label>
+              </div>
+              <div class="subsection-modal__option-group" data-test-skedpal="subsection-favorite-options">
+                <p class="field-label" data-test-skedpal="subsection-favorite-options-label">Favorites</p>
+                <label
+                  class="subsection-modal__checkbox-row"
+                  data-test-skedpal="subsection-show-empty-favorite-field"
+                >
+                  <input
+                    id="subsection-show-empty-favorite"
+                    type="checkbox"
+                    class="subsection-modal__checkbox"
+                    data-test-skedpal="subsection-show-empty-favorite"
+                  />
+                  <span data-test-skedpal="subsection-show-empty-favorite-label">
+                    Keep visible in Favorites when empty
+                  </span>
+                </label>
+              </div>
             </div>
           </section>
 

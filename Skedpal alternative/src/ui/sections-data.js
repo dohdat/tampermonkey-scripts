@@ -48,6 +48,7 @@ export function getSubsectionsFor(sectionId) {
     };
     return {
       favorite: false,
+      showWhenEmptyInFavorites: false,
       parentId: "",
       ...s,
       template: {

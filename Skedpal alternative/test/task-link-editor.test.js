@@ -76,6 +76,18 @@ class FakeElement {
     this.parentElement = null;
   }
 
+  removeAttribute(name) {
+    delete this.attributes[name];
+    if (name.startsWith("data-")) {
+      const key = name
+        .slice(5)
+        .split("-")
+        .map((part, index) => (index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)))
+        .join("");
+      delete this.dataset[key];
+    }
+  }
+
   focus() {
     this.focused = true;
   }
@@ -123,6 +135,10 @@ class FakeElement {
     const dragHandleMatch = selector === "[data-task-link-drag-handle='true']";
     if (dragHandleMatch) {
       return this.dataset.taskLinkDragHandle === "true";
+    }
+    const openLinkMatch = selector === "[data-task-link-open='true']";
+    if (openLinkMatch) {
+      return this.dataset.taskLinkOpen === "true";
     }
     const headerActionMatch = selector === "[data-task-link-header-action='ignore']";
     if (headerActionMatch) {
@@ -236,6 +252,7 @@ describe("task link editor", () => {
     assert.strictEqual(byTest(root, "task-link-count").textContent, "2");
     assert.strictEqual(rows[0].querySelector("[data-test-skedpal='task-link-title-input']").value, "Confluence page");
     assert.strictEqual(rows[1].querySelector("[data-test-skedpal='task-link-url-input']").value, "https://splunk.slack.com/archives/C071YKSMQ4X");
+    assert.strictEqual(rows[0].querySelector("[data-test-skedpal='task-link-open-0']").getAttribute("href"), "https://splunk.atlassian.net/wiki/spaces/PROD");
     assert.strictEqual(byTest(root, "task-link-empty").classList.contains("hidden"), true);
   });
 
@@ -255,7 +272,7 @@ describe("task link editor", () => {
 
     assert.strictEqual(input.value, "[Spec](https://new.example/spec)");
     assert.strictEqual(byTest(root, "task-link-count").textContent, "1");
-    assert.strictEqual(row.querySelector("[data-test-skedpal^='task-link-open-']"), null);
+    assert.strictEqual(row.querySelector("[data-test-skedpal^='task-link-open-']").getAttribute("href"), "https://new.example/spec");
     assert.strictEqual(row.querySelector("[data-test-skedpal^='task-link-url-icon-']"), null);
     cleanups.forEach((cleanup) => cleanup());
     assert.strictEqual(byTest(root, "task-link-list")._handlers.input, undefined);
@@ -275,12 +292,26 @@ describe("task link editor", () => {
     let rows = root.querySelectorAll("[data-test-skedpal='task-link-row']");
     assert.strictEqual(rows.length, 1);
     assert.strictEqual(rows[0].querySelector("[data-test-skedpal='task-link-title-input']").focused, true);
+    assert.strictEqual(rows[0].querySelector("[data-test-skedpal='task-link-open-0']").getAttribute("aria-disabled"), "true");
+
+    rows[0].querySelector("[data-test-skedpal='task-link-url-input']").value = "example.com";
+    byTest(root, "task-link-list")._handlers.input({
+      currentTarget: byTest(root, "task-link-list")
+    });
+    assert.strictEqual(input.value, "example.com");
+    assert.strictEqual(rows[0].querySelector("[data-test-skedpal='task-link-open-0']").getAttribute("href"), "https://example.com");
+
+    rows[0].querySelector("[data-test-skedpal='task-link-url-input']").value = "";
+    byTest(root, "task-link-list")._handlers.input({
+      currentTarget: byTest(root, "task-link-list")
+    });
+    assert.strictEqual(rows[0].querySelector("[data-test-skedpal='task-link-open-0']").getAttribute("href"), undefined);
+    assert.strictEqual(rows[0].querySelector("[data-test-skedpal='task-link-open-0']").getAttribute("aria-disabled"), "true");
 
     rows[0].querySelector("[data-test-skedpal='task-link-url-input']").value = "https://example.com";
     byTest(root, "task-link-list")._handlers.input({
       currentTarget: byTest(root, "task-link-list")
     });
-    assert.strictEqual(input.value, "https://example.com");
 
     rows[0].querySelector("[data-task-link-remove='true']")._handlers.click?.({ preventDefault() {} });
     byTest(root, "task-link-list")._handlers.click({
@@ -369,6 +400,17 @@ describe("task link editor", () => {
     });
     assert.strictEqual(rows[0].draggable, true);
     assert.strictEqual(rows[0].dataset.dragArmed, "true");
+    list._handlers.pointerup({
+      currentTarget: list
+    });
+    assert.strictEqual(rows[0].draggable, false);
+    assert.strictEqual(rows[0].dataset.dragArmed, undefined);
+
+    list._handlers.pointerdown({
+      currentTarget: list,
+      target: handle,
+      pointerId: 1
+    });
 
     list._handlers.dragstart({
       target: rows[0]

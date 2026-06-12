@@ -1,6 +1,7 @@
 import {
   caretDownIconSvg,
-  dragHandleIconSvg
+  linkIconSvg,
+  openInNewTabIconSvg
 } from "../constants.js";
 import { buildIconButton } from "../icon-button.js";
 import { ensureSortableStyles } from "../sortable-styles.js";
@@ -15,10 +16,10 @@ const LINK_ROW_SELECTOR = `[${TEST_ATTR}='task-link-row']`;
 const LINK_TITLE_SELECTOR = `[${TEST_ATTR}='task-link-title-input']`;
 const LINK_URL_SELECTOR = `[${TEST_ATTR}='task-link-url-input']`;
 const LINK_DRAG_HANDLE_SELECTOR = "[data-task-link-drag-handle='true']";
+const LINK_OPEN_SELECTOR = "[data-task-link-open='true']";
 const ROW_MIDPOINT_DIVISOR = 2;
 const LINK_EDITOR_SELECTOR = `[${TEST_ATTR}='task-link-inline-field']`;
 const LINK_DRAGGING_CLASSES = ["task-link-editor__row--dragging", "sortable-chosen", "sortable-drag", "sortable-ghost"];
-const linkIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 12.2 7 13.4a3 3 0 0 1-4.2-4.2l2.4-2.4a3 3 0 0 1 4.2 0"></path><path d="M11.8 7.8 13 6.6a3 3 0 0 1 4.2 4.2l-2.4 2.4a3 3 0 0 1-4.2 0"></path><path d="m7.8 12.2 4.4-4.4"></path></svg>`;
 let linkDragState = null;
 
 function queryByTestId(testId, root = document) {
@@ -98,6 +99,48 @@ function createTaskLinkRemoveButton(index) {
   });
 }
 
+function normalizeTaskLinkHref(url) {
+  const value = String(url || "").trim();
+  if (!value) {return "";}
+  if (/^[a-z][a-z0-9+.-]*:/iu.test(value)) {return value;}
+  return `https://${value}`;
+}
+
+function updateTaskLinkOpenLink(row) {
+  const url = row?.querySelector?.(LINK_URL_SELECTOR)?.value || "";
+  const openLink = row?.querySelector?.(LINK_OPEN_SELECTOR);
+  if (!openLink) {return;}
+  const href = normalizeTaskLinkHref(url);
+  if (href) {
+    openLink.href = href;
+    openLink.setAttribute("href", href);
+    openLink.removeAttribute?.("aria-disabled");
+  } else {
+    openLink.removeAttribute?.("href");
+    openLink.href = "";
+    openLink.setAttribute("aria-disabled", "true");
+  }
+}
+
+function createTaskLinkOpenLink(index, item) {
+  const anchor = document.createElement("a");
+  anchor.className = "task-link-editor__open";
+  anchor.target = "_blank";
+  anchor.rel = "noopener noreferrer";
+  anchor.setAttribute("aria-label", "Open link");
+  anchor.setAttribute("data-task-link-open", "true");
+  anchor.setAttribute(TEST_ATTR, `task-link-open-${index}`);
+  anchor.innerHTML = openInNewTabIconSvg;
+  const href = normalizeTaskLinkHref(item?.url || "");
+  if (href) {
+    anchor.href = href;
+    anchor.setAttribute("href", href);
+  } else {
+    anchor.setAttribute("aria-disabled", "true");
+  }
+  return anchor;
+}
+
 function createTaskLinkRow(item, index) {
   const row = document.createElement("div");
   row.className = "task-link-editor__row";
@@ -110,7 +153,7 @@ function createTaskLinkRow(item, index) {
   handle.setAttribute("aria-label", "Drag link");
   handle.setAttribute("data-task-link-drag-handle", "true");
   handle.setAttribute(TEST_ATTR, `task-link-handle-${index}`);
-  handle.innerHTML = dragHandleIconSvg;
+  handle.innerHTML = linkIconSvg;
 
   const titleInput = createTaskLinkInput({
     className: "task-link-editor__title-input",
@@ -137,6 +180,7 @@ function createTaskLinkRow(item, index) {
   row.appendChild(handle);
   row.appendChild(titleInput);
   row.appendChild(urlWrap);
+  row.appendChild(createTaskLinkOpenLink(index, item));
   row.appendChild(createTaskLinkRemoveButton(index));
   return row;
 }
@@ -190,6 +234,7 @@ function finishTaskLinkDrag(refs, { restore = false } = {}) {
 
 function syncTaskLinkInputFromEditor(refs) {
   if (!refs.input) {return;}
+  Array.from(refs.list?.querySelectorAll?.(LINK_ROW_SELECTOR) || []).forEach(updateTaskLinkOpenLink);
   refs.input.value = serializeTaskLinkItems(readTaskLinkRows(refs));
   toggleClearButtonVisibility(refs.input, refs.clearBtn);
   setTaskLinkCount(refs, getTaskLinkItems(refs.input.value).length);

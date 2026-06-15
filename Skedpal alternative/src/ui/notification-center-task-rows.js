@@ -161,6 +161,15 @@ function isStaleOneOffSnoozed(task, nowTime, thresholdDays, settings = state.set
   return Number.isFinite(snoozeUntil) && nowTime < snoozeUntil;
 }
 
+function hasFutureActiveReminder(task, nowTime) {
+  const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
+  return reminders.some((entry) => {
+    if (!entry || entry.dismissedAt) {return false;}
+    const remindTime = Date.parse(entry.remindAt);
+    return Number.isFinite(remindTime) && remindTime > nowTime;
+  });
+}
+
 function getStaleOneOffThresholdDays(settings = state.settingsCache) {
   const days = Number(settings?.staleOneOffTaskDays);
   if (!Number.isFinite(days)) {return STALE_ONE_OFF_TASK_DAYS_DEFAULT;}
@@ -180,6 +189,7 @@ function isStaleOneOffTask(
   if (!isNonRepeatingTask(task)) {return false;}
   if (task.scheduleStatus === TASK_STATUS_SCHEDULED) {return false;}
   if (isStaleOneOffSnoozed(task, nowTime, thresholdDays, settings)) {return false;}
+  if (hasFutureActiveReminder(task, nowTime)) {return false;}
   return getStaleOneOffAgeDays(task, nowTime) >= thresholdDays;
 }
 

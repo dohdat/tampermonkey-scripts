@@ -684,6 +684,41 @@ describe("notification center task rows", () => {
     );
   });
 
+  it("suppresses old one-off task suggestions while a future reminder is active", () => {
+    const now = new Date(2026, 3, 20, 12, 0, 0);
+    const task = {
+      id: "reminded-one-off",
+      title: "Renew license",
+      scheduleStatus: "unscheduled",
+      priority: 2,
+      durationMin: 20,
+      timeMapIds: [],
+      startFrom: new Date(2026, 3, 1, 9, 0, 0).toISOString(),
+      repeat: { type: "none" },
+      reminders: [
+        {
+          id: "future-reminder",
+          days: 1,
+          remindAt: new Date(2026, 3, 21, 12, 0, 0).toISOString(),
+          dismissedAt: ""
+        }
+      ]
+    };
+
+    assert.strictEqual(
+      getNotificationTaskRows([task], { now, settings: { staleOneOffTaskDays: 14 } }).length,
+      0
+    );
+
+    const rows = getNotificationTaskRows([task], {
+      now: new Date(2026, 3, 21, 12, 1, 0),
+      settings: { staleOneOffTaskDays: 14 }
+    });
+    assert.strictEqual(rows.length, 1);
+    assert.ok(rows[0].notificationTypes.includes(NOTIFICATION_TYPE_REMINDER));
+    assert.ok(rows[0].notificationSummaryTexts.includes("1 overdue reminder"));
+  });
+
   it("uses fallback copy for unnamed one-off backlog alerts", () => {
     const now = new Date(2026, 3, 20, 12, 0, 0);
     const rows = getNotificationTaskRows([

@@ -1479,6 +1479,76 @@ describe("task reminders", () => {
     );
   });
 
+  it("accepts one reminder and reloads tasks", async () => {
+    const originalDocument = global.document;
+    global.document = {
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: () => null
+    };
+    const module = await import("../src/ui/tasks/task-reminder-accept.js?reminder-accept=1");
+    global.document = originalDocument;
+
+    const now = new Date("2026-01-10T10:00:00.000Z");
+    state.tasksCache = [
+      {
+        id: "task-accept",
+        reminders: [
+          {
+            id: "repeat-accept",
+            days: 2,
+            remindAt: "2026-01-08T10:00:00.000Z",
+            dismissedAt: "",
+            cadence: "repeat",
+            repeatMode: "last-reminded"
+          },
+          {
+            id: "future-reminder",
+            days: 4,
+            remindAt: "2026-01-14T10:00:00.000Z",
+            dismissedAt: "",
+            cadence: "once"
+          }
+        ]
+      }
+    ];
+    const savedTasks = [];
+    let reloadCount = 0;
+    let undoMessage = "";
+    let undoHandler = null;
+
+    const accepted = await module.acceptTaskReminder("task-accept", "repeat-accept", {
+      nowFn: () => now,
+      reloadTasksFn: async () => {
+        reloadCount += 1;
+      },
+      saveTaskFn: async (task) => {
+        savedTasks.push(task);
+      },
+      showUndoBannerFn: (message, handler) => {
+        undoMessage = message;
+        undoHandler = handler;
+      }
+    });
+
+    assert.strictEqual(accepted, true);
+    assert.strictEqual(savedTasks.length, 1);
+    assert.strictEqual(reloadCount, 1);
+    const savedById = Object.fromEntries(savedTasks[0].reminders.map((entry) => [entry.id, entry]));
+    assert.strictEqual(savedById["repeat-accept"].lastRemindedAt, now.toISOString());
+    assert.strictEqual(savedById["repeat-accept"].remindAt, "2026-01-12T10:00:00.000Z");
+    assert.strictEqual(savedById["future-reminder"].remindAt, "2026-01-14T10:00:00.000Z");
+    assert.strictEqual(undoMessage, "Reminder accepted");
+    assert.ok(typeof undoHandler === "function");
+
+    await undoHandler();
+    assert.strictEqual(savedTasks.length, 2);
+    assert.deepStrictEqual(savedTasks[1], state.tasksCache[0]);
+    assert.strictEqual(reloadCount, 2);
+
+    assert.strictEqual(await module.acceptTaskReminder("task-accept", "missing"), false);
+  });
+
   it("dismisses only matching reminder sources when requested", async () => {
     const originalDocument = global.document;
     global.document = {

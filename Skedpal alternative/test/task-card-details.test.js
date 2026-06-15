@@ -122,6 +122,32 @@ describe("task card details", () => {
     assert.ok(label.textContent.includes("formatted"));
   });
 
+  it("renders an accept action for the next active reminder", () => {
+    installDomStubs();
+    const item = buildReminderDetailItem({
+      task: {
+        id: "task-accept",
+        reminders: [
+          { id: "later", remindAt: "2026-02-03T09:00:00Z", dismissedAt: "" },
+          { id: "next", remindAt: "2026-02-02T08:00:00Z", dismissedAt: "" }
+        ]
+      },
+      buildDetailItemElement,
+      formatDateTime: () => "formatted",
+      reminderIconSvg: "<svg />"
+    });
+
+    const valueEl = item.children[0];
+    const acceptBtn = valueEl.children.find(
+      (child) => child.attributes?.["data-test-skedpal"] === "task-reminder-accept"
+    );
+
+    assert.ok(acceptBtn);
+    assert.strictEqual(acceptBtn.dataset.acceptReminder, "task-accept");
+    assert.strictEqual(acceptBtn.dataset.acceptReminderId, "next");
+    assert.strictEqual(acceptBtn.attributes["aria-label"], "Accept reminder");
+  });
+
   it("sorts reminders by valid dates and ignores invalid ones", () => {
     installDomStubs();
     const item = buildReminderDetailItem({

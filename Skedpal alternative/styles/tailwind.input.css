@@ -1569,6 +1569,11 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .task-reminder-row--pending{border-style:dashed}
 .task-reminder-pending-badge{border:var(--size-1px) solid var(--color-lime-400);border-radius:var(--size-999px);padding:0 var(--space-0-45);font-size:var(--font-size-tw-10px);text-transform:uppercase;letter-spacing:var(--letter-spacing-wide);color:var(--color-lime-300);background:rgba(var(--color-lime-400-rgb), .1)}
 .task-reminder-value{display:inline-flex;align-items:center;gap:var(--space-0-45)}
+.task-reminder-accept-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-18px);height:var(--size-18px);border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--size-999px);color:var(--color-slate-300);background:transparent;transition:border-color var(--motion-base) ease,color var(--motion-base) ease,background-color var(--motion-base) ease}
+.task-reminder-accept-btn svg{width:var(--size-12px);height:var(--size-12px)}
+.task-reminder-accept-btn:hover{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-300)}
+.task-reminder-accept-btn--accepted{position:relative;color:var(--color-lime-300);background:rgba(var(--color-lime-400-rgb),.16)}
+.task-reminder-accept-btn--accepted::after{content:"Accepted";position:absolute;right:50%;bottom:calc(100% + var(--space-0-45));transform:translateX(50%);z-index:var(--z-tooltip);border:var(--size-1px) solid rgba(var(--color-lime-400-rgb),.26);border-radius:var(--radius-ui-sm);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));padding:var(--space-0-35) var(--space-0-55);color:var(--color-lime-100);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:1;white-space:nowrap;box-shadow:var(--shadow-tooltip);pointer-events:none}
 .task-reminder-clear-btn{border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--size-999px);padding:0 var(--space-0-35);font-size:var(--font-size-tw-10px);font-weight:var(--font-weight-bold);line-height:1;color:var(--color-slate-300);background:transparent;transition:border-color var(--motion-base) ease,color var(--motion-base) ease}
 .task-reminder-clear-btn:hover{background:rgba(var(--color-orange-400-rgb),.1);color:var(--color-orange-300)}
 .priority-text{font-weight:var(--font-weight-semibold)}

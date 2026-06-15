@@ -53,6 +53,18 @@ export function buildReminderDetailItem({ task, buildDetailItemElement, formatDa
   const label = document.createElement("span");
   label.textContent = `${countLabel} - next ${nextLabel}`;
   label.setAttribute("data-test-skedpal", "task-reminders-label");
+  const acceptBtn = document.createElement("button");
+  acceptBtn.type = "button";
+  acceptBtn.className = "task-reminder-accept-btn";
+  acceptBtn.dataset.acceptReminder = task.id;
+  acceptBtn.dataset.acceptReminderId = nextReminder?.id || "";
+  acceptBtn.innerHTML = grammarSuccessIconSvg.replace(
+    "<svg ",
+    '<svg data-test-skedpal="task-reminder-accept-icon" '
+  );
+  acceptBtn.setAttribute("aria-label", "Accept reminder");
+  acceptBtn.setAttribute("data-skedpal-tooltip", "Accept reminder");
+  acceptBtn.setAttribute("data-test-skedpal", "task-reminder-accept");
   const clearBtn = document.createElement("button");
   clearBtn.type = "button";
   clearBtn.className = "task-reminder-clear-btn";
@@ -61,6 +73,7 @@ export function buildReminderDetailItem({ task, buildDetailItemElement, formatDa
   clearBtn.setAttribute("aria-label", "Clear reminders");
   clearBtn.setAttribute("data-test-skedpal", "task-reminder-clear");
   valueEl.appendChild(label);
+  valueEl.appendChild(acceptBtn);
   valueEl.appendChild(clearBtn);
   return item;
 }

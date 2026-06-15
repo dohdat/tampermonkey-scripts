@@ -2061,9 +2061,11 @@ describe("task card", () => {
 
     const card = renderTaskCard(task, context);
     const reminders = findByTestAttr(card, "task-reminders");
+    const acceptBtn = findByTestAttr(card, "task-reminder-accept");
     const clearBtn = findByTestAttr(card, "task-reminder-clear");
     const reminderLabel = findByTestAttr(card, "task-reminders-label");
     assert.ok(reminders);
+    assert.ok(acceptBtn);
     assert.ok(clearBtn);
     assert.ok(reminderLabel);
     assert.ok(reminderLabel.textContent.includes("1 reminder"));

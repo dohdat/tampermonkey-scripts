@@ -32,11 +32,7 @@ import {
   viewTaskOnCalendar
 } from "./tasks-actions.js";
 import { openTaskCompletionModal } from "./task-completion-modal-action.js";
-import {
-  openTaskReminderModal,
-  dismissOverdueTaskReminders,
-  clearTaskReminders
-} from "./task-reminders.js";
+import { hasReminderAction, handleReminderAction } from "./task-list-reminder-actions.js";
 import { handleAddTaskRowClick } from "./task-add-row.js";
 import { computeSingleExpandedCollapsedSet } from "./task-collapse-utils.js";
 import { applyCollapsedTaskDomState } from "./task-collapse-dom.js";
@@ -208,6 +204,8 @@ function parseTaskListClick(btn) {
     remindTaskId: btn.dataset.remindTask,
     dismissReminderTaskId: btn.dataset.dismissReminder,
     dismissReminderSource: btn.dataset.dismissReminderSource,
+    acceptReminderTaskId: btn.dataset.acceptReminder,
+    acceptReminderId: btn.dataset.acceptReminderId,
     clearRemindersTaskId: btn.dataset.clearReminders,
     addSubtaskId: btn.dataset.addSubtask,
     viewTaskAttachmentsId: btn.dataset.viewTaskAttachments,
@@ -494,18 +492,8 @@ async function handleTaskActions(action, options = {}) {
       run: () => openTaskCompletionModal(action.openCompletionModalTaskId)
     },
     {
-      when: Boolean(action.remindTaskId),
-      run: () => openTaskReminderModal(action.remindTaskId, { event: options.event })
-    },
-    {
-      when: Boolean(action.dismissReminderTaskId),
-      run: () => dismissOverdueTaskReminders(action.dismissReminderTaskId, {
-        source: action.dismissReminderSource
-      })
-    },
-    {
-      when: Boolean(action.clearRemindersTaskId),
-      run: () => clearTaskReminders(action.clearRemindersTaskId)
+      when: hasReminderAction(action),
+      run: () => handleReminderAction(action, options)
     },
     {
       when: Boolean(action.viewTaskAttachmentsId),

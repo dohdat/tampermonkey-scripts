@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Personal SkedPal Scheduler",
   "description": "Manual SkedPal-style scheduler that places tasks into Google Calendar when you click Reschedule.",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "action": {
     "default_title": "SkedPal-Style Scheduler"
   },
@@ -41,9 +41,11 @@
     "https://www.googleapis.com/*"
   ],
   "oauth2": {
-    "client_id": "498577895415-49niik9df88vgl2ah5bokdjjf86lh35n.apps.googleusercontent.com",
+    "client_id": "28359381790-spll3bfd5hn20m253ia70u7il7b7pov1.apps.googleusercontent.com",
     "scopes": [
-      "https://www.googleapis.com/auth/calendar"
+      "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+      "https://www.googleapis.com/auth/calendar.events",
+      "https://www.googleapis.com/auth/calendar.freebusy"
     ]
   },
   "icons": {

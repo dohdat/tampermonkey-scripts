@@ -105,9 +105,6 @@ const testIds = [
   "task-form-attachments",
   "task-form-attach-image",
   "task-form-attach-image-icon",
-  "task-form-view-attachments",
-  "task-form-view-attachments-icon",
-  "task-form-view-attachments-count",
   "task-form-attachments-count",
   "task-form-attachments-status"
 ];
@@ -205,9 +202,9 @@ function syncDomRefs() {
   domRefs.taskFormAttachmentInput = elementById.get("task-form-attachment-input");
   domRefs.taskFormAttachImageBtn = elementByTestId.get("task-form-attach-image");
   domRefs.taskFormAttachImageIcon = elementByTestId.get("task-form-attach-image-icon");
-  domRefs.taskFormViewAttachmentsBtn = elementByTestId.get("task-form-view-attachments");
-  domRefs.taskFormViewAttachmentsIcon = elementByTestId.get("task-form-view-attachments-icon");
-  domRefs.taskFormViewAttachmentsCount = elementByTestId.get("task-form-view-attachments-count");
+  domRefs.taskFormViewAttachmentsBtn = elementByTestId.get("task-form-view-attachments") || null;
+  domRefs.taskFormViewAttachmentsIcon = elementByTestId.get("task-form-view-attachments-icon") || null;
+  domRefs.taskFormViewAttachmentsCount = elementByTestId.get("task-form-view-attachments-count") || null;
   domRefs.taskFormAttachmentsCount = elementByTestId.get("task-form-attachments-count");
   domRefs.taskFormAttachmentsStatus = elementByTestId.get("task-form-attachments-status");
 }
@@ -217,7 +214,6 @@ const {
   getTaskFormAttachmentCount,
   handleTaskFormAttachImageClick,
   handleTaskFormAttachmentInputChange,
-  handleTaskFormViewAttachmentsClick,
   renderTaskFormAttachments,
   setupTaskFormAttachments
 } = await import("../src/ui/tasks/task-form-attachments.js?test=1");
@@ -243,9 +239,10 @@ describe("task form attachments", () => {
     const cleanup = setupTaskFormAttachments();
 
     renderTaskFormAttachments(task);
-    assert.strictEqual(elementByTestId.get("task-form-attachments").classList.contains("hidden"), false);
+    assert.strictEqual(elementByTestId.get("task-form-attachments").classList.contains("hidden"), true);
+    assert.strictEqual(elementByTestId.get("task-form-attach-image").classList.contains("hidden"), false);
+    assert.strictEqual(elementByTestId.get("task-form-attach-image").disabled, false);
     assert.strictEqual(elementByTestId.get("task-form-attachments-count").textContent, "0");
-    assert.strictEqual(elementByTestId.get("task-form-view-attachments").classList.contains("hidden"), true);
 
     assert.strictEqual(document.getElementById("task-id").value, task.id);
     handleTaskFormAttachImageClick({ preventDefault() {} });
@@ -256,8 +253,6 @@ describe("task form attachments", () => {
 
     assert.strictEqual(getTaskFormAttachmentCount(state.tasksCache[0]), 1);
     assert.strictEqual(elementByTestId.get("task-form-attachments-count").textContent, "1");
-    assert.strictEqual(elementByTestId.get("task-form-view-attachments-count").textContent, "1");
-    assert.strictEqual(elementByTestId.get("task-form-view-attachments").classList.contains("hidden"), false);
     assert.strictEqual(elementByTestId.get("task-form-attachments-status").textContent, "Attachment added.");
     cleanup();
     assert.strictEqual(elementByTestId.get("task-form-attach-image").listeners.click, undefined);
@@ -268,6 +263,7 @@ describe("task form attachments", () => {
 
     assert.strictEqual(elementByTestId.get("task-form-attachments").classList.contains("hidden"), true);
     assert.strictEqual(elementByTestId.get("task-form-attach-image").disabled, true);
+    assert.strictEqual(elementByTestId.get("task-form-attach-image").classList.contains("hidden"), true);
   });
 
   it("shows an error when the picker selection has no readable images", async () => {
@@ -310,22 +306,6 @@ describe("task form attachments", () => {
 
     assert.strictEqual(elementByTestId.get("task-form-attachments-status").textContent, "Couldn't attach image.");
     assert.strictEqual(elementByTestId.get("task-form-attach-image").disabled, false);
-  });
-
-  it("updates plural viewer labels and ignores missing view targets", async () => {
-    const task = { id: "task-form-attach-many", title: "Many images", imageIds: ["img-1", "img-2"] };
-    state.tasksCache = [task];
-    renderTaskFormAttachments(task);
-
-    assert.strictEqual(elementByTestId.get("task-form-view-attachments-count").textContent, "2");
-    assert.strictEqual(
-      elementByTestId.get("task-form-view-attachments").attributes["aria-label"],
-      "View 2 attachments"
-    );
-    elementById.get("task-id").value = task.id;
-    await handleTaskFormViewAttachmentsClick({ preventDefault() {} });
-    elementById.get("task-id").value = "";
-    await handleTaskFormViewAttachmentsClick({ preventDefault() {} });
   });
 
   it("dispatches task updates without the Event constructor", async () => {

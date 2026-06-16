@@ -1030,6 +1030,38 @@ describe("codex chatbot", () => {
     assert.strictEqual(toggle.listeners.click, undefined);
   });
 
+  it("gates the floating chatbot behind the Codex chat setting", async () => {
+    const { state } = await import("../src/ui/state/page-state.js");
+    const {
+      cleanupCodexChatbotFeature,
+      isChatSkillsEnabled,
+      isCodexChatEnabled,
+      syncCodexChatbotFeature
+    } = await import("../src/ui/codex-chat-feature.js?feature-gate=1");
+
+    state.settingsCache = { codexChatEnabled: false };
+    assert.strictEqual(isCodexChatEnabled(), false);
+    assert.strictEqual(isChatSkillsEnabled(), false);
+    syncCodexChatbotFeature();
+    assert.strictEqual(findByTestId(document.body, "codex-chatbot-root"), null);
+
+    state.settingsCache = { codexChatEnabled: true };
+    assert.strictEqual(isChatSkillsEnabled(), true);
+    syncCodexChatbotFeature();
+    assert.ok(findByTestId(document.body, "codex-chatbot-root"));
+    assert.strictEqual(document.body.children.length, 1);
+    syncCodexChatbotFeature();
+    assert.strictEqual(document.body.children.length, 1);
+
+    state.settingsCache = { codexChatEnabled: false, chatSkillsEnabled: true };
+    syncCodexChatbotFeature();
+    assert.strictEqual(findByTestId(document.body, "codex-chatbot-root"), null);
+    assert.strictEqual(isChatSkillsEnabled(), false);
+
+    cleanupCodexChatbotFeature();
+    assert.strictEqual(findByTestId(document.body, "codex-chatbot-root"), null);
+  });
+
   it("copies a chat message to the clipboard", async () => {
     const fakeDocument = installDom();
     const copied = [];

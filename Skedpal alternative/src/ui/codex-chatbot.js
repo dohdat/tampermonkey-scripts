@@ -540,9 +540,14 @@ async function handleInputPaste(event) {
 
 export function initCodexChatbot(options = {}) {
   if (typeof document === "undefined" || !document.body) {return () => {};}
-  chatSkillLoader = options.loadChatSkillsFn || getAllChatSkills;
+  const skillsEnabled =
+    options.skillsEnabled === true ||
+    (options.skillsEnabled !== false && typeof options.loadChatSkillsFn === "function");
+  chatSkillLoader = skillsEnabled ? options.loadChatSkillsFn || getAllChatSkills : async () => [];
   refs = buildCodexChatWidget();
-  chatSkillPicker = initCodexChatSkillPicker({ input: refs.input, skillList: refs.skillList, loadSkillsFn: chatSkillLoader });
+  chatSkillPicker = skillsEnabled
+    ? initCodexChatSkillPicker({ input: refs.input, skillList: refs.skillList, loadSkillsFn: chatSkillLoader })
+    : null;
   document.body.appendChild(refs.root);
   refs.root.addEventListener("click", handleRootClick);
   refs.root.addEventListener("pointerdown", handleRootPointerDown);

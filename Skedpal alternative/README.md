@@ -12,7 +12,10 @@ Manual, deterministic task scheduler that mirrors SkedPal rules and writes to Go
 
 ### Setup
 1) In `manifest.json`, replace `REPLACE_WITH_OAUTH_CLIENT_ID.apps.googleusercontent.com` with a real OAuth client ID configured for Chrome extensions.
-   - OAuth scope required: `https://www.googleapis.com/auth/calendar`.
+   - OAuth scopes required:
+     - `https://www.googleapis.com/auth/calendar.calendarlist.readonly`
+     - `https://www.googleapis.com/auth/calendar.events`
+     - `https://www.googleapis.com/auth/calendar.freebusy`
    - Add `https://www.googleapis.com/*` to allowed origins when creating the client.
 2) Enable the Google Calendar API for the project owning the client ID.
 3) Load the extension unpacked in Chrome:

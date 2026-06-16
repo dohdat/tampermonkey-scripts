@@ -43,7 +43,7 @@ import { initTaskFloatingPanelPositioning } from "./tasks/task-floating-panel.js
 import { prepareViewStateForNavigation } from "./navigation-helpers.js";
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
 import { buildPageModalKeyboardConfigs } from "./page-modal-keyboard.js";
-import { initCodexChatbot } from "./codex-chatbot.js";
+import { cleanupCodexChatbotFeature, syncCodexChatbotFeature } from "./codex-chat-feature.js";
 const handleTaskListKeydownEvent = (event) => handleTaskListInputKeydown(event, { refreshTasksFn: loadTasks });
 const handleTaskListPasteEvent = (event) => handleTaskListInputPaste(event, { refreshTasksFn: loadTasks });
 const {
@@ -309,7 +309,8 @@ export function registerEventListeners() {
     registerModalHandlers(),
     initTooltipController(),
     initTaskFloatingPanelPositioning(),
-    initCodexChatbot(),
+    syncCodexChatbotFeature(),
+    cleanupCodexChatbotFeature,
     registerKeyboardHandlers(),
     registerCustomEventHandlers(),
     registerRepeatEventHandlers(),

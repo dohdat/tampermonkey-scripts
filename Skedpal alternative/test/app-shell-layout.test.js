@@ -486,10 +486,15 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-settings-section="skills"'));
     assert.ok(markup.includes('data-settings-section="timemaps"'));
     assert.ok(markup.includes('data-settings-section="general"'));
+    assert.ok(markup.includes('class="hidden w-full rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"\n                data-test-skedpal="settings-section-button"\n                data-settings-section="skills"\n                aria-pressed="false"\n                hidden'));
     assert.ok(markup.includes('data-settings-panel="templates"'));
     assert.ok(markup.includes('data-settings-panel="skills"'));
     assert.ok(markup.includes('data-settings-panel="timemaps"'));
     assert.ok(markup.includes('data-settings-panel="general"'));
+    assert.ok(markup.includes('data-test-skedpal="settings-codex-features"'));
+    assert.ok(markup.includes('data-test-skedpal="codex-chat-enabled-checkbox"'));
+    assert.ok(markup.includes('aria-label="Enable Codex Chat and Skills"'));
+    assert.ok(!markup.includes('data-test-skedpal="chat-skills-enabled-checkbox"'));
     const generalIndex = markup.indexOf('data-settings-section="general"');
     const templatesIndex = markup.indexOf('data-settings-section="templates"');
     const timemapsIndex = markup.indexOf('data-settings-section="timemaps"');

@@ -71,6 +71,16 @@
                 aria-label="Improve title wording"
                 data-test-skedpal="task-title-grammar-btn"
               ></button>
+              <button
+                type="button"
+                class="title-icon-btn shrink-0 task-form-attachments__attach hidden"
+                data-test-skedpal="task-form-attach-image"
+                aria-label="Attach image"
+                data-skedpal-tooltip="Attach image"
+              >
+                <span aria-hidden="true" data-test-skedpal="task-form-attach-image-icon"></span>
+                <span class="sr-only" data-test-skedpal="task-form-attach-image-label">Attach image</span>
+              </button>
             </div>
             <div class="field-input-wrap" data-test-skedpal="task-title-input-wrap">
               <input
@@ -111,26 +121,6 @@
               multiple
               data-test-skedpal="task-form-attachment-input"
             />
-            <button
-              type="button"
-              class="title-icon-btn task-form-attachments__view hidden"
-              data-test-skedpal="task-form-view-attachments"
-              aria-label="View attachments"
-              data-skedpal-tooltip="View attachments"
-            >
-              <span aria-hidden="true" data-test-skedpal="task-form-view-attachments-icon"></span>
-              <span class="task-form-attachments__view-count" data-test-skedpal="task-form-view-attachments-count">0</span>
-            </button>
-            <button
-              type="button"
-              class="btn muted task-form-attachments__attach"
-              data-test-skedpal="task-form-attach-image"
-              aria-label="Attach image"
-              data-skedpal-tooltip="Attach image"
-            >
-              <span aria-hidden="true" data-test-skedpal="task-form-attach-image-icon"></span>
-              <span class="sr-only" data-test-skedpal="task-form-attach-image-label">Attach image</span>
-            </button>
           </div>
           <p class="task-form-attachments__status" data-test-skedpal="task-form-attachments-status" role="status" aria-live="polite"></p>
         </section>

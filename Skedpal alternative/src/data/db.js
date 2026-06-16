@@ -38,6 +38,7 @@ const DEFAULT_SETTINGS = {
   deletedGoogleCalendarTasks: {},
   googleCalendarEventOverrides: {},
   lastCalendarGuestEmails: [],
+  codexChatEnabled: false,
   favoriteGroupExpanded: {},
   collapsedSections: [],
   collapsedSubsections: [],

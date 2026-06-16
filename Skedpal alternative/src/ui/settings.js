@@ -35,6 +35,11 @@ import {
 } from "./settings-google-calendar.js";
 import { initSettingsSectionNav } from "./settings-section-nav.js";
 import { initChatSkillsSettings } from "./settings-chat-skills.js";
+import { syncCodexChatbotFeature } from "./codex-chat-feature.js";
+import {
+  initCodexFeatureSettings,
+  updateCodexFeatureToggles
+} from "./settings-codex-features.js";
 import { initStaleOneOffTaskDaysSetting, updateStaleOneOffTaskDaysInputValue } from "./settings-stale-one-off.js";
 import {
   initAutoRescheduleSetting,
@@ -390,6 +395,8 @@ async function applyBackupSnapshot(latest) {
   syncTaskCompletionSoundPreference();
   updateAnimationsEnabledToggle();
   applyAnimationsPreference();
+  updateCodexFeatureToggles();
+  syncCodexChatbotFeature(state.settingsCache);
   updateAutoRescheduleInputValue();
   updateCalendarStatusFromSettings();
   syncBackgroundAutoRescheduleAlarm();
@@ -495,12 +502,14 @@ async function handleBackupTrimClick() {
     }
     const result = await trimTaskCollection();
     state.settingsCache = { ...DEFAULT_SETTINGS, ...(result.settings || {}) };
-  applyCollapsedPreferences(state.settingsCache);
-  updateTaskCompletionSoundToggle();
-  updateStaleOneOffTaskDaysInputValue();
-  syncTaskCompletionSoundPreference();
+    applyCollapsedPreferences(state.settingsCache);
+    updateTaskCompletionSoundToggle();
+    updateStaleOneOffTaskDaysInputValue();
+    syncTaskCompletionSoundPreference();
     updateAnimationsEnabledToggle();
     applyAnimationsPreference();
+    updateCodexFeatureToggles();
+    syncCodexChatbotFeature(state.settingsCache);
     await loadTasks();
     await updateScheduleSummary();
     const removed = result.removedCount || 0;
@@ -583,6 +592,7 @@ export async function initSettings(prefetchedSettings) {
   cleanupFns.push(initAutoSortNewTasksSetting(persistSettingsSafely));
   cleanupFns.push(initTaskCompletionSoundSetting(persistSettingsSafely));
   cleanupFns.push(initAnimationsSetting(persistSettingsSafely));
+  cleanupFns.push(initCodexFeatureSettings(persistSettingsSafely));
   cleanupFns.push(initAutoRescheduleSetting(persistSettings));
   cleanupFns.push(initTaskBackgroundSetting(persistSettingsSafely));
   cleanupFns.push(initSettingsSectionNav());

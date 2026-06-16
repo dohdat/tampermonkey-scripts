@@ -84,6 +84,7 @@ describe("settings section nav", () => {
     settingsView = new FakeSettingsView(buttons, panels);
     domRefs.settingsView = settingsView;
     state.settingsActiveSection = "general";
+    state.settingsCache = { codexChatEnabled: false };
   });
 
   it("shows only the active settings panel", () => {
@@ -132,5 +133,34 @@ describe("settings section nav", () => {
     assert.strictEqual(setActiveSettingsSection("calendar"), false);
     assert.strictEqual(setActiveSettingsSection("backup"), false);
     assert.strictEqual(setActiveSettingsSection("reschedule"), false);
+  });
+
+  it("hides the skills section until chat skills are enabled", () => {
+    buttons = [
+      new FakeItem("settingsSection", "general"),
+      new FakeItem("settingsSection", "skills")
+    ];
+    panels = [
+      new FakeItem("settingsPanel", "general"),
+      new FakeItem("settingsPanel", "skills")
+    ];
+    settingsView = new FakeSettingsView(buttons, panels);
+    state.settingsActiveSection = "skills";
+    state.settingsCache = { codexChatEnabled: false };
+
+    syncSettingsSectionNav(settingsView);
+
+    assert.strictEqual(buttons[0].attributes["aria-pressed"], "true");
+    assert.strictEqual(buttons[1].hidden, true);
+    assert.strictEqual(panels[0].hidden, false);
+    assert.strictEqual(panels[1].hidden, true);
+
+    state.settingsCache = { codexChatEnabled: true };
+    setActiveSettingsSection("skills");
+    syncSettingsSectionNav(settingsView);
+
+    assert.strictEqual(buttons[1].hidden, false);
+    assert.strictEqual(buttons[1].attributes["aria-pressed"], "true");
+    assert.strictEqual(panels[1].hidden, false);
   });
 });

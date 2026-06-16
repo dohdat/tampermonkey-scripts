@@ -5,10 +5,12 @@ import {
   SETTINGS_SECTION_GENERAL,
   SETTINGS_SECTION_RESCHEDULE,
   SETTINGS_SECTION_SECTIONS,
+  SETTINGS_SECTION_SKILLS,
   SETTINGS_SECTION_OPTIONS,
   domRefs
 } from "./constants.js";
 import { state } from "./state/page-state.js";
+import { isChatSkillsEnabled } from "./codex-chat-feature.js";
 
 const SETTINGS_SECTION_ALIASES = Object.freeze({
   [SETTINGS_SECTION_COLORS]: SETTINGS_SECTION_GENERAL,
@@ -23,7 +25,9 @@ function normalizeSettingsSectionId(sectionId = "") {
 }
 
 function getValidSettingsSectionIds() {
-  return SETTINGS_SECTION_OPTIONS.map((option) => option.id);
+  return SETTINGS_SECTION_OPTIONS
+    .map((option) => option.id)
+    .filter((id) => id !== SETTINGS_SECTION_SKILLS || isChatSkillsEnabled());
 }
 
 function getActiveSettingsSection() {
@@ -50,16 +54,21 @@ export function syncSettingsSectionNav(settingsView = domRefs.settingsView) {
   const panels = [...settingsView.querySelectorAll("[data-settings-panel]")];
 
   buttons.forEach((button) => {
+    const isAvailable = button.dataset.settingsSection !== SETTINGS_SECTION_SKILLS || isChatSkillsEnabled();
     const isActive = button.dataset.settingsSection === activeSection;
     button.setAttribute("aria-pressed", isActive ? "true" : "false");
     button.className = isActive
       ? "w-full rounded-xl border border-lime-400/60 bg-lime-400/10 px-3 py-2 text-left text-sm font-semibold text-lime-200"
       : "w-full rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100";
+    button.hidden = !isAvailable;
+    button.classList.toggle("hidden", !isAvailable);
   });
 
   panels.forEach((panel) => {
     const isActive = panel.dataset.settingsPanel === activeSection;
-    panel.classList.toggle("hidden", !isActive);
+    const isAvailable = panel.dataset.settingsPanel !== SETTINGS_SECTION_SKILLS || isChatSkillsEnabled();
+    panel.hidden = !isAvailable || !isActive;
+    panel.classList.toggle("hidden", !isAvailable || !isActive);
   });
 }
 

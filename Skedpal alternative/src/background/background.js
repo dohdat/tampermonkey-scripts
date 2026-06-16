@@ -21,8 +21,10 @@ import {
   setCalendarEventGuests,
   fetchCalendarList,
   fetchTimedBusy,
-  clearCachedAuthTokens
-} from "./google-calendar.js?v=0.1.2";
+  clearCachedAuthTokens,
+  connectGoogleCalendarAuth,
+  getAuthStatus
+} from "./google-calendar.js?v=0.1.3";
 import {
   initCalendarSyncAlarms,
   resumeCalendarSyncJob,
@@ -429,6 +431,23 @@ function handleCalendarListMessage(_message, sendResponse) {
   return true;
 }
 
+function handleCalendarAuthStatusMessage(_message, sendResponse) {
+  getAuthStatus()
+    .then((status) => sendResponse({ ok: true, ...status }))
+    .catch((error) => sendResponse({ ok: false, error: error.message }));
+  return true;
+}
+
+function handleCalendarConnectMessage(_message, sendResponse) {
+  connectGoogleCalendarAuth()
+    .then((status) =>
+      fetchCalendarList({ interactive: true })
+        .then((calendars) => sendResponse({ ok: true, ...status, calendars }))
+    )
+    .catch((error) => sendResponse({ ok: false, error: error.message }));
+  return true;
+}
+
 function handleCalendarDeleteMessage(message, sendResponse) {
   const calendarId = message.calendarId || "";
   const eventId = message.eventId || "";
@@ -517,6 +536,8 @@ function handleCalendarDisconnectMessage(_message, sendResponse) {
 
 const MESSAGE_HANDLERS = {
   reschedule: handleRescheduleMessage,
+  "calendar-auth-status": handleCalendarAuthStatusMessage,
+  "calendar-connect": handleCalendarConnectMessage,
   "calendar-events": handleCalendarEventsMessage,
   "calendar-list": handleCalendarListMessage,
   "calendar-delete-event": handleCalendarDeleteMessage,

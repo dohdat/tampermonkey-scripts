@@ -10,12 +10,17 @@ import { buildHiddenGoogleCalendarSettingsPatch, filterVisibleGoogleCalendars, f
 import { buildCalendarSyncDaysField, buildCalendarSyncToggle, getMaxSyncDays, handleCalendarSyncDaysChange, handleCalendarSyncToggleChange as handleCalendarSyncSettingToggleChange, setCalendarSyncControlsEnabled } from "./settings-google-calendar-sync.js";
 import { buildCalendarDefaultToggle, getDefaultCalendarId, handleCalendarDefaultToggleChange, updateDefaultCalendarToggles } from "./settings-google-calendar-default.js";
 import { initCalendarEventReminderSetting, syncBackgroundCalendarEventReminders } from "./settings-google-calendar-reminders.js";
+import {
+  formatSignedInPrefix,
+  requestCalendarConnect,
+  syncInitialCalendarAuthStatus
+} from "./settings-google-calendar-auth.js";
 const { googleCalendarConnectBtn, googleCalendarRefreshBtn, googleCalendarDisconnectBtn, googleCalendarStatus, googleCalendarList } = domRefs;
 function getRuntime() { return globalThis.chrome?.runtime || null; }
 function setCalendarStatus(message) { if (googleCalendarStatus) {googleCalendarStatus.textContent = message;} }
 export function updateCalendarStatusFromSettings() {
   const ids = Array.isArray(state.settingsCache.googleCalendarIds) ? state.settingsCache.googleCalendarIds : [];
-  setCalendarStatus(ids.length ? `Selected ${ids.length} calendar(s).` : "Connect to load your calendars.");
+  setCalendarStatus(ids.length ? `Selected ${ids.length} calendar(s).` : "Sign in to load your calendars.");
 }
 function createSectionOption(value, label, selected, testId) {
   const option = document.createElement("option");
@@ -297,25 +302,6 @@ function renderCalendarList(calendars, selectedIds) {
   googleCalendarList.appendChild(fragment);
   updateDefaultCalendarToggles(selectedIds, getDefaultCalendarId());
 }
-async function requestCalendarList() {
-  const runtime = getRuntime();
-  if (!runtime?.sendMessage) {
-    throw new Error("Chrome runtime unavailable");
-  }
-  const response = await new Promise((resolve, reject) => {
-    runtime.sendMessage({ type: "calendar-list" }, (resp) => {
-      if (runtime.lastError) {
-        reject(new Error(runtime.lastError.message));
-      } else {
-        resolve(resp);
-      }
-    });
-  });
-  if (!response?.ok) {
-    throw new Error(response?.error || "Failed to load calendars");
-  }
-  return response.calendars || [];
-}
 async function disconnectCalendar() {
   const runtime = getRuntime();
   if (!runtime?.sendMessage) {
@@ -512,9 +498,10 @@ function createCalendarListClickHandler(persistSettingsSafely) {
 }
 function createCalendarConnectHandler() {
   async function handleCalendarConnect() {
-    setCalendarStatus("Connecting to Google Calendar...");
+    setCalendarStatus("Opening Google sign-in...");
     try {
-      const calendars = await requestCalendarList();
+      const response = await requestCalendarConnect();
+      const calendars = response.calendars || [];
       const selection = Array.isArray(state.settingsCache.googleCalendarIds)
         ? state.settingsCache.googleCalendarIds
         : [];
@@ -526,7 +513,10 @@ function createCalendarConnectHandler() {
         console.warn("Failed to cache calendar list.", error);
       });
       renderCalendarList(visibleCalendars, visibleSelection);
-      setCalendarStatus(formatLoadedCalendarStatus(visibleCalendars, visibleSelection));
+      const loadedStatus = formatLoadedCalendarStatus(visibleCalendars, visibleSelection);
+      setCalendarStatus(
+        `${formatSignedInPrefix(response.profile)}${loadedStatus}`
+      );
     } catch (error) {
       console.warn("Failed to load Google calendars.", error);
       const message =
@@ -553,7 +543,7 @@ function createCalendarDisconnectHandler(persistSettingsSafely) {
         defaultGoogleCalendarId: ""
       });
       invalidateExternalEventsCache();
-      setCalendarStatus("Disconnected. Connect to load your calendars.");
+      setCalendarStatus("Disconnected. Sign in to load your calendars.");
     } catch (error) {
       console.warn("Failed to disconnect Google Calendar.", error);
       setCalendarStatus("Failed to disconnect. Try again.");
@@ -578,6 +568,7 @@ function attachCalendarListeners(onConnect, onDisconnect, onListChange, onListCl
 }
 export function initGoogleCalendarSettings(persistSettingsSafely) {
   applyInitialCalendarStatus();
+  syncInitialCalendarAuthStatus(setCalendarStatus);
   if (state.googleCalendarListCache?.length) {renderCalendarList(state.googleCalendarListCache, Array.isArray(state.settingsCache.googleCalendarIds) ? state.settingsCache.googleCalendarIds : []);}
   const updateCalendarTaskSettings = createCalendarTaskSettingsUpdater(persistSettingsSafely);
   const onListChange = createCalendarListChangeHandler(

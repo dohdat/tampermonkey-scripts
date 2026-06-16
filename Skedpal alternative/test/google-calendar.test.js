@@ -3,6 +3,7 @@ import { describe, it } from "mocha";
 
 import {
   clearCachedAuthTokens,
+  connectGoogleCalendarAuth,
   createCalendarEvent,
   deleteCalendarEvent,
   updateCalendarEvent,
@@ -12,6 +13,7 @@ import {
   fetchCalendarList,
   fetchFreeBusy,
   fetchTimedBusy,
+  getAuthStatus,
   DEFAULT_CALENDAR_IDS,
   normalizeBusyBlocks,
   normalizeBusyBlocksFromEvents,
@@ -25,11 +27,19 @@ describe("google calendar helpers", () => {
   let originalFetch = null;
   let originalChrome = null;
 
-  function installChrome({ onRemoveToken } = {}) {
+  function installChrome({ onRemoveToken, onAuthToken, profile } = {}) {
     globalThis.chrome = {
+      runtime: {
+        id: "test-extension-id",
+        lastError: null
+      },
       identity: {
         lastError: null,
-        getAuthToken: (_opts, cb) => cb("test-token"),
+        getAuthToken: (opts, cb) => {
+          if (typeof onAuthToken === "function") {onAuthToken(opts);}
+          cb("test-token");
+        },
+        getProfileUserInfo: (_opts, cb) => cb(profile || { email: "user@example.com", id: "user-1" }),
         removeCachedAuthToken: () => {
           if (typeof onRemoveToken === "function") {onRemoveToken();}
         }
@@ -379,7 +389,8 @@ describe("google calendar helpers", () => {
   });
 
   it("fetches calendar list entries", async () => {
-    installChrome();
+    const authCalls = [];
+    installChrome({ onAuthToken: (opts) => authCalls.push(opts) });
     globalThis.fetch = async () => ({
       ok: true,
       status: 200,
@@ -401,6 +412,41 @@ describe("google calendar helpers", () => {
     assert.strictEqual(calendars[0].id, "cal-1");
     assert.strictEqual(calendars[0].summary, "Primary Calendar");
     assert.strictEqual(calendars[0].backgroundColor, "#123456");
+    assert.deepStrictEqual(authCalls, [{ interactive: false }]);
+  });
+
+  it("uses interactive auth when explicitly connecting Google Calendar", async () => {
+    const authCalls = [];
+    installChrome({ onAuthToken: (opts) => authCalls.push(opts) });
+    const auth = await connectGoogleCalendarAuth();
+    assert.strictEqual(auth.signedIn, true);
+    assert.strictEqual(auth.profile.email, "user@example.com");
+    assert.deepStrictEqual(authCalls, [{ interactive: true }]);
+  });
+
+  it("reports silent Google Calendar auth status", async () => {
+    const authCalls = [];
+    installChrome({ onAuthToken: (opts) => authCalls.push(opts) });
+    const auth = await getAuthStatus();
+    assert.strictEqual(auth.signedIn, true);
+    assert.strictEqual(auth.profile.email, "user@example.com");
+    assert.deepStrictEqual(authCalls, [{ interactive: false }]);
+  });
+
+  it("reports unsigned Google Calendar auth status without prompting", async () => {
+    const authCalls = [];
+    globalThis.chrome = {
+      identity: {
+        lastError: { message: "not signed in" },
+        getAuthToken: (opts, cb) => {
+          authCalls.push(opts);
+          cb(null);
+        }
+      }
+    };
+    const auth = await getAuthStatus();
+    assert.strictEqual(auth.signedIn, false);
+    assert.deepStrictEqual(authCalls, [{ interactive: false }]);
   });
 
   it("throws when calendar list fetch fails", async () => {
@@ -464,12 +510,30 @@ describe("google calendar helpers", () => {
 
   it("rejects fetches when auth tokens are missing", async () => {
     globalThis.chrome = {
+      runtime: {
+        id: "test-extension-id",
+        lastError: null
+      },
       identity: {
         lastError: null,
         getAuthToken: (_opts, cb) => cb(null)
       }
     };
-    await assert.rejects(() => fetchCalendarList(), /Missing OAuth token/);
+    await assert.rejects(() => fetchCalendarList(), /No cached Google OAuth token/);
+  });
+
+  it("surfaces runtime auth errors from Chrome identity", async () => {
+    globalThis.chrome = {
+      runtime: {
+        id: "test-extension-id",
+        lastError: { message: "OAuth2 request failed" }
+      },
+      identity: {
+        lastError: null,
+        getAuthToken: (_opts, cb) => cb(null)
+      }
+    };
+    await assert.rejects(() => fetchCalendarList(), /OAuth2 request failed/);
   });
 
   it("deletes calendar events", async () => {

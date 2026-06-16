@@ -9,6 +9,13 @@ import {
   THREE,
   TWO_THOUSAND_FIVE_HUNDRED
 } from "../constants.js";
+import {
+  clearCachedAuthTokens,
+  connectGoogleCalendarAuth,
+  getAuthStatus,
+  getAuthToken,
+  removeCachedToken
+} from "./google-calendar-auth.js";
 
 function parseIsoDate(value) {
   if (!value) {return null;}
@@ -111,55 +118,9 @@ function getCalendarIds(overrides) {
   return DEFAULT_CALENDAR_IDS;
 }
 
-function getIdentityApi() {
-  return globalThis.chrome?.identity || null;
-}
-
-function getAuthToken(interactive = true) {
-  return new Promise((resolve, reject) => {
-    const identity = getIdentityApi();
-    if (!identity?.getAuthToken) {
-      reject(new Error("chrome.identity API not available"));
-      return;
-    }
-    identity.getAuthToken({ interactive }, (token) => {
-      if (identity.lastError) {
-        reject(new Error(identity.lastError.message || "OAuth token error"));
-        return;
-      }
-      if (!token) {
-        reject(new Error("Missing OAuth token"));
-        return;
-      }
-      resolve(token);
-    });
-  });
-}
-
-function removeCachedToken(token) {
-  const identity = getIdentityApi();
-  if (!identity?.removeCachedAuthToken || !token) {return;}
-  identity.removeCachedAuthToken({ token }, () => {});
-}
-
-async function clearCachedAuthTokens() {
-  const identity = getIdentityApi();
-  if (!identity) {return false;}
-  if (typeof identity.clearAllCachedAuthTokens === "function") {
-    await new Promise((resolve) => identity.clearAllCachedAuthTokens(() => resolve()));
-    return true;
-  }
-  try {
-    const token = await getAuthToken(false);
-    removeCachedToken(token);
-    return true;
-  } catch (error) {
-    return false;
-  }
-}
-
-async function fetchWithAuth(url, options = {}) {
-  const token = await getAuthToken(true);
+async function fetchWithAuth(url, options = {}, authOptions = {}) {
+  const interactive = authOptions.interactive === true;
+  const token = await getAuthToken(interactive);
   const response = await fetch(url, {
     ...options,
     headers: {
@@ -169,7 +130,7 @@ async function fetchWithAuth(url, options = {}) {
   });
   if (response.status === HTTP_STATUS_UNAUTHORIZED || response.status === HTTP_STATUS_FORBIDDEN) {
     removeCachedToken(token);
-    const retryToken = await getAuthToken(true);
+    const retryToken = await getAuthToken(interactive);
     return fetch(url, {
       ...options,
       headers: {
@@ -566,14 +527,15 @@ export async function createCalendarEvent(calendarId, title, start, end, options
   return normalizeGoogleEvent(data, calendarId);
 }
 
-export async function fetchCalendarList() {
+export async function fetchCalendarList(options = {}) {
   const params = new URLSearchParams({
     minAccessRole: "reader",
     showHidden: "false"
   });
   const response = await fetchWithAuth(
     `${GOOGLE_API_BASE}/users/me/calendarList?${params}`,
-    { method: "GET" }
+    { method: "GET" },
+    { interactive: options.interactive === true }
   );
   if (!response.ok) {
     const text = await response.text();
@@ -618,4 +580,9 @@ export async function fetchFreeBusy({
   return busy;
 }
 
-export { DEFAULT_CALENDAR_IDS, clearCachedAuthTokens };
+export {
+  DEFAULT_CALENDAR_IDS,
+  clearCachedAuthTokens,
+  connectGoogleCalendarAuth,
+  getAuthStatus
+};

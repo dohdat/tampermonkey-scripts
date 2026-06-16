@@ -156,6 +156,7 @@ export function buildTaskActionPayload(options = {}) {
     repeat,
     streakEnabled,
     reminders: resolveTaskReminders(reminders, existingTask),
+    imageIds: Array.isArray(existingTask?.imageIds) ? [...existingTask.imageIds] : [],
     ...completionState,
     repeatAnchor,
     ...resolveTaskScheduleState(existingTask)

@@ -169,7 +169,7 @@ export function closeSectionForm() {
   }
 }
 
-export function renderTaskSectionOptions(selected) {
+export function renderTaskSectionOptions(selected, options = {}) {
   const sections = [...(state.settingsCache.sections || [])];
   const selectedSection = selected
     ? sections.find((s) => s.id === selected) || sections.find((s) => s.name === selected)
@@ -190,7 +190,7 @@ export function renderTaskSectionOptions(selected) {
     taskSectionSelect.appendChild(opt);
   });
   taskSectionSelect.disabled = false;
-  renderTaskSubsectionOptions();
+  renderTaskSubsectionOptions(options.selectedSubsection);
 }
 
 export function renderTaskSubsectionOptions(selected) {

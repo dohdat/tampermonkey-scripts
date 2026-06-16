@@ -283,47 +283,34 @@ export const domRefs = {
   taskFormWrap: document.getElementById("task-form-wrap"), taskForm: document.getElementById("task-form"),
   taskToggle: document.getElementById("task-toggle"),
   taskModalCloseButtons: [...document.querySelectorAll("[data-task-modal-close]")],
-  taskModalEyebrow: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-modal-eyebrow']")
-    : null,
-  taskModalTitle: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-modal-title']")
-    : null,
-  taskModalSubtitle: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-modal-subtitle']")
-    : null,
+  taskModalEyebrow: queryByTestId("task-modal-eyebrow"),
+  taskModalTitle: queryByTestId("task-modal-title"),
+  taskModalSubtitle: queryByTestId("task-modal-subtitle"),
   taskCreatedHelper: document.getElementById("task-created-helper"),
-  taskModalSubmit: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-modal-submit']")
-    : null,
+  taskModalSubmit: queryByTestId("task-modal-submit"),
   taskTimeMapOptions: document.getElementById("task-timemap-options"),
   taskAvailabilityEnabled: document.getElementById("task-availability-enabled"), taskAvailabilityRulesWrap: document.getElementById("task-availability-rules-wrap"),
   taskAvailabilityRuleRows: document.getElementById("task-availability-rule-rows"), taskAvailabilityAddBtn: document.getElementById("task-availability-add"),
   taskTitleInput: document.getElementById("task-title"),
-  taskTitleGrammarBtn: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-title-grammar-btn']")
-    : null,
-  taskTitleHelper: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-title-helper']")
-    : null,
-  taskTitleConversionPreview: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-title-conversion-preview']")
-    : null,
+  taskTitleGrammarBtn: queryByTestId("task-title-grammar-btn"),
+  taskTitleHelper: queryByTestId("task-title-helper"),
+  taskTitleConversionPreview: queryByTestId("task-title-conversion-preview"),
+  taskFormAttachments: queryByTestId("task-form-attachments"),
+  taskFormAttachmentInput: document.getElementById("task-form-attachment-input"),
+  taskFormAttachImageBtn: queryByTestId("task-form-attach-image"),
+  taskFormAttachImageIcon: queryByTestId("task-form-attach-image-icon"),
+  taskFormViewAttachmentsBtn: queryByTestId("task-form-view-attachments"),
+  taskFormViewAttachmentsIcon: queryByTestId("task-form-view-attachments-icon"),
+  taskFormViewAttachmentsCount: queryByTestId("task-form-view-attachments-count"),
+  taskFormAttachmentsCount: queryByTestId("task-form-attachments-count"),
+  taskFormAttachmentsStatus: queryByTestId("task-form-attachments-status"),
   taskDurationInput: document.getElementById("task-duration"),
-  taskDurationIncreaseBtn: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-duration-increase']")
-    : null,
-  taskDurationDecreaseBtn: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-duration-decrease']")
-    : null,
+  taskDurationIncreaseBtn: queryByTestId("task-duration-increase"),
+  taskDurationDecreaseBtn: queryByTestId("task-duration-decrease"),
   taskDeadlineInput: document.getElementById("task-deadline"),
-  taskDeadlineClearBtn: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-deadline-clear']")
-    : null,
+  taskDeadlineClearBtn: queryByTestId("task-deadline-clear"),
   taskStartFromInput: document.getElementById("task-start-from"),
-  taskStartFromClearBtn: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-start-from-clear']")
-    : null,
+  taskStartFromClearBtn: queryByTestId("task-start-from-clear"),
   taskLinkInput: document.getElementById("task-link"),
   taskNotesEditor: document.getElementById("task-notes-editor"),
   taskNotesInput: document.getElementById("task-notes"),

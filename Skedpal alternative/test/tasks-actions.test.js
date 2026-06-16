@@ -448,6 +448,7 @@ describe("task action state", () => {
       existingTask: {
         id: "task-1",
         createdAt: "2026-04-01T08:00:00.000Z",
+        imageIds: ["img-existing"],
         completed: true,
         completedAt: "2026-04-01T00:00:00.000Z",
         completedOccurrences: ["2026-04-01"],
@@ -468,6 +469,7 @@ describe("task action state", () => {
       { days: [0, 6], startTime: "09:00", endTime: "18:00" }
     ]);
     assert.deepStrictEqual(payload.reminders, [{ id: "rem-1" }]);
+    assert.deepStrictEqual(payload.imageIds, ["img-existing"]);
     assert.strictEqual(payload.repeatAnchor, "anchor-1");
     assert.strictEqual(payload.repeat.unit, "week");
     assert.strictEqual(payload.scheduleStatus, "unscheduled");
@@ -892,6 +894,8 @@ describe("tasks actions", () => {
     resetElements();
     scheduleStatus.textContent = "";
     scheduleSummary.innerHTML = "";
+    domRefs.taskSectionSelect = sectionSelect;
+    domRefs.taskSubsectionSelect = subsectionSelect;
     repeatSelect.value = "custom";
     subtaskScheduleSelect.value = "sequential";
     subtaskScheduleWrap.classList.remove("hidden");
@@ -955,6 +959,35 @@ describe("tasks actions", () => {
       "refresh-repeat-modal",
       "sync-notifications"
     ]);
+  });
+
+  it("keeps open edit task section selections during background loads", async () => {
+    const calls = [];
+    elementMap.get("task-id").value = "task-1";
+    sectionSelect.value = "s2";
+    subsectionSelect.value = "sub-2";
+
+    await loadTasks({
+      getAllTasksFn: async () => [{ id: "task-1" }],
+      getAllTimeMapsFn: async () => [],
+      ensureTaskIdsFn: async (loadedTasks) => loadedTasks,
+      migrateSectionsAndTasksFn: async (loadedTasks) => ({
+        tasks: loadedTasks,
+        settings: {}
+      }),
+      ensureDefaultSectionsPresentFn: async () => {},
+      renderSectionsFn: () => {},
+      renderFavoriteShortcutsFn: () => {},
+      renderTaskSectionOptionsFn: (...args) => calls.push(args),
+      renderTaskTimeMapOptionsFn: () => {},
+      buildTimeMapsWithUsageCountsFn: () => [],
+      renderTimeMapsFn: () => {},
+      renderTimeMapsAndTasksFn: () => {},
+      refreshOpenRepeatCompleteModalFn: () => {},
+      syncNotificationToggleStateFn: () => {}
+    });
+
+    assert.deepStrictEqual(calls, [["s2", { selectedSubsection: "sub-2" }]]);
   });
 
   it("reuses cached timemaps when a reload is not requested", async () => {

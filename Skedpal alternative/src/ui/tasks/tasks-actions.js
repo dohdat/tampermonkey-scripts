@@ -97,6 +97,7 @@ import {
 } from "./task-action-state.js";
 import {
   getTaskFormContext,
+  renderTaskSectionOptionsAfterLoad,
   resolveParsedTaskSubmitValues,
   resolveSubsectionTemplateReminderDays as resolveSubsectionTemplateReminderDaysState,
   resolveTaskOrder,
@@ -227,7 +228,7 @@ export async function loadTasks(options = {}) {
   state.tasksTimeMapsCache = timeMaps;
   state.tasksCache = tasks;
   deps.renderFavoriteShortcutsFn();
-  deps.renderTaskSectionOptionsFn();
+  renderTaskSectionOptionsAfterLoad(deps.renderTaskSectionOptionsFn, domRefs);
   deps.renderTaskTimeMapOptionsFn(timeMaps);
   if (options.renderTimeMapList) {
     deps.renderTimeMapsFn(deps.buildTimeMapsWithUsageCountsFn(tasks, timeMaps));

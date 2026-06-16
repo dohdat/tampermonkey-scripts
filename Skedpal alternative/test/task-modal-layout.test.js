@@ -12,6 +12,13 @@ function readProjectFile(...segments) {
   return fs.readFileSync(path.join(projectRoot, ...segments), "utf8");
 }
 
+function readTaskModalMarkupSources() {
+  return [
+    readProjectFile("pages", "index.html"),
+    readProjectFile("pages", "partials", "modals.html")
+  ];
+}
+
 describe("task modal layout", () => {
   it("keeps the task intake modal on shared field primitives", () => {
     const markup = readProjectFile("pages", "partials", "modals.html");
@@ -40,11 +47,28 @@ describe("task modal layout", () => {
     assert.ok(notesIndex < actionsIndex);
   });
 
+  it("keeps edit task image attachments visible before links in every modal source", () => {
+    for (const markup of readTaskModalMarkupSources()) {
+      const imagesIndex = markup.indexOf('data-test-skedpal="task-form-attachments"');
+      const linksIndex = markup.indexOf('data-test-skedpal="task-link-inline-field"');
+
+      assert.ok(imagesIndex !== -1);
+      assert.ok(markup.includes('data-test-skedpal="task-form-attach-image"'));
+      assert.ok(markup.includes('data-test-skedpal="task-form-view-attachments"'));
+      assert.ok(markup.includes('class="sr-only task-form-attachments__heading"'));
+      assert.ok(markup.includes('aria-label="Attach image"'));
+      assert.ok(markup.includes('class="sr-only" data-test-skedpal="task-form-attach-image-label"'));
+      assert.ok(imagesIndex < linksIndex);
+    }
+  });
+
   it("normalizes add and edit task form control height and select chrome", () => {
     const styles = readProjectFile("styles", "tailwind.input.css").replace(/\r\n/g, "\n");
 
     assert.ok(styles.includes(".task-modal__section:not(.task-modal__section--title) .field-input,.task-modal__section:not(.task-modal__section--title) .priority-dropdown__trigger{min-height:calc(var(--space-2-5) + var(--size-4px));padding-top:var(--space-0-45);padding-bottom:var(--space-0-45);font-size:var(--font-size-sm);line-height:var(--line-height-tight)}"));
     assert.ok(styles.includes(".task-modal__section[data-collapsible=\"true\"] .task-modal__section-header{cursor:pointer;user-select:none}"));
+    assert.ok(styles.includes(".task-form-attachments{flex-direction:row!important;align-items:center;align-self:stretch;width:100%;min-height:var(--size-28px);padding:0 0 0 var(--space-0-6)!important;border:0!important;background:transparent!important;box-shadow:none!important;gap:0!important}"));
+    assert.ok(styles.includes(".task-form-attachments__attach{order:0;display:inline-flex;align-items:center;justify-content:center;width:var(--size-28px);min-width:var(--size-28px);height:var(--size-28px);min-height:var(--size-28px);padding:0;"));
     assert.ok(styles.includes(".task-modal__panel{width:min(var(--size-900px),100%);max-height:calc(100vh - var(--space-2-5));background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--size-10px);"));
     assert.ok(styles.includes(".btn{border-radius:var(--radius-ui-sm);"));
     assert.ok(styles.includes(".btn.primary:hover{border-color:transparent!important;background:var(--color-lime-500);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.18),var(--shadow-card)}"));

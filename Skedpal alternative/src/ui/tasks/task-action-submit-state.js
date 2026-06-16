@@ -98,6 +98,17 @@ export function getTaskFormContext(values, tasksCache = []) {
   return { parentTask, existingTask, isParentTask };
 }
 
+export function renderTaskSectionOptionsAfterLoad(renderTaskSectionOptionsFn, domRefs, documentRef = globalThis.document) {
+  const taskId = documentRef?.getElementById?.("task-id")?.value?.trim() || "";
+  if (!taskId) {
+    renderTaskSectionOptionsFn();
+    return;
+  }
+  renderTaskSectionOptionsFn(domRefs?.taskSectionSelect?.value || "", {
+    selectedSubsection: domRefs?.taskSubsectionSelect?.value || ""
+  });
+}
+
 export function resolveSubsectionTemplateReminderDays(
   sectionId,
   subsectionId,

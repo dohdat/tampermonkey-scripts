@@ -88,6 +88,52 @@
             ></div>
           </div>
         </div>
+        <section
+          class="task-modal__section task-form-attachments hidden"
+          data-test-skedpal="task-form-attachments"
+          data-task-form-edit-only="true"
+        >
+          <div class="task-modal__section-header task-form-attachments__header" data-test-skedpal="task-form-attachments-header">
+            <span class="task-modal__section-icon task-form-attachments__icon" aria-hidden="true" data-test-skedpal="task-form-attachments-icon">
+              <svg viewBox="0 0 20 20" aria-hidden="true" data-test-skedpal="task-form-attachments-icon-svg">
+                <path d="M7.5 10.5 12.8 5.2a3 3 0 1 1 4.2 4.2l-7.4 7.4a5 5 0 0 1-7.1-7.1l7.8-7.8a2.5 2.5 0 0 1 3.5 3.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </span>
+            <div class="task-form-attachments__title" data-test-skedpal="task-form-attachments-title">
+              <span class="sr-only task-form-attachments__heading" data-test-skedpal="task-form-attachments-heading">Images</span>
+              <span class="task-form-attachments__count" data-test-skedpal="task-form-attachments-count">0</span>
+            </div>
+            <input
+              type="file"
+              id="task-form-attachment-input"
+              class="task-form-attachments__input"
+              accept="image/*"
+              multiple
+              data-test-skedpal="task-form-attachment-input"
+            />
+            <button
+              type="button"
+              class="title-icon-btn task-form-attachments__view hidden"
+              data-test-skedpal="task-form-view-attachments"
+              aria-label="View attachments"
+              data-skedpal-tooltip="View attachments"
+            >
+              <span aria-hidden="true" data-test-skedpal="task-form-view-attachments-icon"></span>
+              <span class="task-form-attachments__view-count" data-test-skedpal="task-form-view-attachments-count">0</span>
+            </button>
+            <button
+              type="button"
+              class="btn muted task-form-attachments__attach"
+              data-test-skedpal="task-form-attach-image"
+              aria-label="Attach image"
+              data-skedpal-tooltip="Attach image"
+            >
+              <span aria-hidden="true" data-test-skedpal="task-form-attach-image-icon"></span>
+              <span class="sr-only" data-test-skedpal="task-form-attach-image-label">Attach image</span>
+            </button>
+          </div>
+          <p class="task-form-attachments__status" data-test-skedpal="task-form-attachments-status" role="status" aria-live="polite"></p>
+        </section>
           <section
             class="task-modal__section task-link-editor"
             data-test-skedpal="task-link-inline-field"

@@ -470,6 +470,26 @@ describe("sections ui", () => {
     assert.strictEqual(subsectionSelect.value, "sub2");
   });
 
+  it("can preserve subsection selection while rerendering sections", () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work" },
+      { id: "s2", name: "Personal" }
+    ];
+    state.settingsCache.subsections = {
+      s2: [
+        { id: "sub1", name: "Morning", parentId: "" },
+        { id: "sub2", name: "Deep", parentId: "sub1" }
+      ]
+    };
+
+    sectionsModule.renderTaskSectionOptions("s2", { selectedSubsection: "sub2" });
+
+    const sectionSelect = elementMap.get("task-section");
+    const subsectionSelect = elementMap.get("task-subsection");
+    assert.strictEqual(sectionSelect.value, "s2");
+    assert.strictEqual(subsectionSelect.value, "sub2");
+  });
+
   it("defaults task section selection to Work when available", () => {
     state.settingsCache.sections = [
       { id: "s1", name: "Work" },

@@ -33,6 +33,7 @@ import {
 } from "./tasks/task-title-grammar-undo.js";
 import { initTaskTemplateSelect } from "./tasks/task-template-select.js";
 import { initTaskTimeMapOverrides } from "./tasks/task-timemap-overrides.js";
+import { setupTaskFormAttachments } from "./tasks/task-form-attachments.js";
 import { setupTaskDeadlineNotificationListeners } from "./tasks/task-deadline-notifications.js";
 import { fixTaskTitleGrammar } from "./tasks/task-ai.js";
 import {
@@ -599,6 +600,7 @@ function setupRescheduleButtons(cleanupFns) {
 }
 
 function setupTaskHelpers(cleanupFns) {
+  cleanupFns.push(setupTaskFormAttachments());
   cleanupFns.push(initTaskTemplateSelect());
   cleanupFns.push(initTaskTimeMapOverrides());
 }

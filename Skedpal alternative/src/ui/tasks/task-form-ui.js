@@ -39,10 +39,7 @@ import {
   shouldShowSubtaskSchedule
 } from "./task-form-helpers.js";
 import { renderTaskAvailabilityRules, resetTaskAvailabilityRules } from "./task-availability.js";
-import {
-  renderTaskTimeMapOverrides,
-  resetTaskTimeMapOverrides
-} from "./task-timemap-overrides.js";
+import { renderTaskTimeMapOverrides, resetTaskTimeMapOverrides } from "./task-timemap-overrides.js";
 import {
   populateTaskDeadlineNotification,
   resetTaskDeadlineNotificationUi,
@@ -55,6 +52,7 @@ import { switchView } from "../navigation.js";
 import { normalizeTaskLinksInputValue } from "./task-links.js";
 import { renderTaskLinkEditor } from "./task-link-editor.js";
 import { resetTaskSubsectionSearch } from "./task-subsection-search.js";
+import { renderTaskFormAttachments } from "./task-form-attachments.js";
 
 const {
   taskDeadlineInput,
@@ -280,6 +278,7 @@ function setTaskFormMode(mode) {
 
 export function resetTaskFormMode() {
   state.taskTitleNeedsSubsectionPrefix = false;
+  renderTaskFormAttachments(null);
   setTaskFormMode(null);
 }
 
@@ -538,6 +537,7 @@ function populateTaskEditBasics(task) {
   });
   setTaskCreatedHelper(task.createdAt);
   populateTaskDeadlineNotification(task.reminders || []);
+  renderTaskFormAttachments(task);
 }
 
 function syncTaskEditScheduling(task, isParentTask) {

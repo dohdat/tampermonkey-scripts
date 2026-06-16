@@ -439,7 +439,8 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-form-attachments__icon{display:none}
 .task-form-attachments__input{display:none}
 .task-form-attachments__title{display:inline-flex;align-items:center;min-width:0;line-height:1}
-.task-form-attachments__count,.task-form-attachments__view-count{display:inline-flex;align-items:center;justify-content:center;min-width:var(--size-16px);height:var(--size-16px);padding:0 var(--space-0-25);border-radius:var(--size-999px);background:rgba(var(--color-slate-600-rgb),.72);font-size:var(--font-size-tw-10px);font-weight:var(--font-weight-bold);color:var(--color-slate-100)}
+.task-form-attachments__count{display:inline-flex;align-items:center;justify-content:center;min-width:var(--size-16px);height:var(--size-16px);padding:0 var(--space-0-25);border-radius:var(--size-999px);background:rgba(var(--color-slate-600-rgb),.72);font-size:var(--font-size-tw-10px);font-weight:var(--font-weight-bold);color:var(--color-slate-100)}
+.task-form-attachments__view-count{display:none}
 .task-form-attachments__view{order:2;width:var(--size-28px);min-width:var(--size-28px);height:var(--size-28px);gap:0;padding:0}
 .task-form-attachments__view.hidden{display:none}
 .task-form-attachments__view svg,.task-form-attachments__attach svg{width:var(--size-14px);height:var(--size-14px)}

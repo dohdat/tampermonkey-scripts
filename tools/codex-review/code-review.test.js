@@ -3,6 +3,45 @@ const assert = require("node:assert/strict");
 
 const GitLabAutoReviewers = require("./code-review.js");
 
+class FakeElement {
+  constructor(tagName) {
+    this.tagName = tagName;
+    this.children = [];
+    this.dataset = {};
+    this.style = {};
+    this.textContent = "";
+    this.attributes = {};
+  }
+
+  appendChild(child) {
+    this.children.push(child);
+    return child;
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = value;
+  }
+
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+
+  querySelectorAll(selector, matches = []) {
+    this.children.forEach((child) => {
+      if (matchesSelector(child, selector)) {
+        matches.push(child);
+      }
+      child.querySelectorAll?.(selector, matches);
+    });
+    return matches;
+  }
+}
+
+function matchesSelector(element, selector) {
+  const roleMatch = selector.match(/^\[data-auto-reviewers-role="([^"]+)"\]$/);
+  return Boolean(roleMatch && element.dataset.autoReviewersRole === roleMatch[1]);
+}
+
 test("buildCodexLaunchUrl includes cwd, title, and prompt for the launcher protocol", () => {
   const prompt = GitLabAutoReviewers.buildReviewPrompt("feature/ITSI-44173", "author");
   const launchUrl = GitLabAutoReviewers.buildCodexLaunchUrl(
@@ -52,4 +91,29 @@ test("flow button labels keep local and remote flows separate", () => {
     GitLabAutoReviewers.getRemoteFlowButtonTitle(),
     "Open the remote PowerShell review flow for this merge request",
   );
+});
+
+test("addCustomButtons includes the reviewer action", () => {
+  const originalDocument = global.document;
+  const reviewerBlock = new FakeElement("div");
+
+  global.document = {
+    createElement: (tagName) => new FakeElement(tagName),
+    querySelector: (selector) => (
+      selector === ".block.reviewer" ? reviewerBlock : null
+    ),
+  };
+
+  try {
+    GitLabAutoReviewers.addCustomButtons();
+  } finally {
+    global.document = originalDocument;
+  }
+
+  const actions = reviewerBlock.querySelector('[data-auto-reviewers-role="actions"]');
+  const reviewerButton = actions.querySelector('[data-auto-reviewers-role="add-reviewers"]');
+
+  assert.equal(reviewerButton.textContent, "Add reviewers");
+  assert.equal(reviewerButton.dataset.variant, "frontend");
+  assert.equal(reviewerButton.dataset.testSkedpal, "gitlab-add-reviewers");
 });

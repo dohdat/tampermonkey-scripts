@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.50
+// @version      0.51
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -18,7 +18,7 @@ var GitLabAutoReviewers = (function () {
 
     var ENABLE_LOGGING = true;
 
-    var backendReviewers = [
+    var defaultReviewers = [
         '@mpawar',
         '@yfang',
         '@ahebert',
@@ -27,17 +27,8 @@ var GitLabAutoReviewers = (function () {
         '@meharg',
         '@rmuttipati',
         '@ssuryawanshi',
-        '@skharnar'
-    ];
-
-    var frontendReviewers = [
-        '@mpawar',
-        '@ahebert',
-        '@yfang',
-        '@meharg',
-        '@ssuryawanshi',
-        '@matthewscott',
         '@skharnar',
+        '@matthewscott',
         '@hoyeoll',
         '@samuellee',
         '@ekotler',
@@ -908,6 +899,21 @@ var GitLabAutoReviewers = (function () {
             });
             toggleBtn.dataset.autoReviewersRole = 'toggle';
             actions.appendChild(toggleBtn);
+        }
+
+        if (!actions.querySelector('[data-auto-reviewers-role="add-reviewers"]')) {
+            var addReviewersBtn = createButton({
+                label: 'Add reviewers',
+                busyLabel: 'Adding reviewers...',
+                variant: 'frontend',
+                testId: 'gitlab-add-reviewers',
+                title: 'Add the usual reviewer group',
+                callback: function () {
+                    return addReviewers(defaultReviewers);
+                }
+            });
+            addReviewersBtn.dataset.autoReviewersRole = 'add-reviewers';
+            actions.appendChild(addReviewersBtn);
         }
 
         if (!actions.querySelector('[data-auto-reviewers-role="copy"]')) {

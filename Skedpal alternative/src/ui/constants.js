@@ -270,6 +270,7 @@ export const domRefs = {
   settingsToggleBtn: document.getElementById("settings-toggle-btn"),
   settingsView: document.getElementById("settings"),
   codexChatEnabledCheckbox: document.getElementById("codex-chat-enabled"),
+  fixGrammarEnabledCheckbox: document.getElementById("fix-grammar-enabled"),
   timeMapList: document.getElementById("timemap-list"),
   timeMapDayRows: document.getElementById("timemap-day-rows"),
   timeMapDaySelect: document.getElementById("timemap-day-select"),

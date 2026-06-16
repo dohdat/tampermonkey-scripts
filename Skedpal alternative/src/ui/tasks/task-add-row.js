@@ -16,6 +16,7 @@ import {
   resolveAddTaskInputFromEventTarget,
   syncAddTaskGrammarButtonState
 } from "./task-add-row-grammar.js";
+import { isGrammarFixEnabled } from "./task-grammar-feature.js";
 import {
   buildInheritedSubtaskUpdate,
   getNextOrder,
@@ -450,10 +451,9 @@ export async function handleAddTaskInputSubmit(input, { refreshTasksFn = noopAsy
 }
 export function handleAddTaskInputConversion(event) {
   const input = event.target;
-  if (input instanceof HTMLElement && input.matches("[data-add-task-input]")) {
-    updateAddTaskConversionPreview(input);
-    updateAddTaskGrammarButtonVisibility(input);
-  }
+  if (!(input instanceof HTMLElement) || !input.matches("[data-add-task-input]")) {return;}
+  updateAddTaskConversionPreview(input);
+  updateAddTaskGrammarButtonVisibility(input);
 }
 export function handleAddTaskInputSelection(event) {
   const input = resolveAddTaskInputFromEventTarget(event.target); if (input) {updateAddTaskGrammarButtonVisibility(input);}
@@ -476,7 +476,7 @@ export function handleAddTaskLiteralClick(event) {
 }
 function isPlainTabKey(event) { return event?.key === "Tab" && !event?.shiftKey && !event?.altKey && !event?.metaKey && !event?.ctrlKey; }
 function shouldUseTabForAddTaskGrammar(event, input, grammarButton, value) {
-  if (!(input instanceof HTMLElement) || !input.matches("[data-add-task-input]") || !isPlainTabKey(event)) {return false;}
+  if (!(input instanceof HTMLElement) || !input.matches("[data-add-task-input]") || !isPlainTabKey(event) || !isGrammarFixEnabled()) {return false;}
   return !!(grammarButton && grammarButton.dataset?.loading !== "true" && value && grammarButton.dataset?.lastGrammarValue !== value);
 }
 export async function handleAddTaskInputTabGrammar(event, options = {}) {
@@ -487,9 +487,9 @@ export async function handleAddTaskInputTabGrammar(event, options = {}) {
   return handleAddTaskGrammarClick({ target: { closest: (selector) => selector === "[data-add-task-grammar-button]" ? grammarButton : null }, preventDefault: () => event.preventDefault(), stopPropagation: () => event.stopPropagation?.() }, options);
 }
 export async function handleAddTaskGrammarClick(event, options = {}) {
-  const target = event.target;
-  const grammarButton = target?.closest?.("[data-add-task-grammar-button]");
+  const grammarButton = event.target?.closest?.("[data-add-task-grammar-button]");
   if (!grammarButton) {return false;}
+  if (!isGrammarFixEnabled()) { event.preventDefault?.(); event.stopPropagation?.(); return true; }
   const row = grammarButton.closest?.("[data-add-task-row]");
   const input = row?.querySelector?.("[data-add-task-input]");
   if (!input) {return true;}

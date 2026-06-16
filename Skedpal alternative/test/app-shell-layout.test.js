@@ -494,6 +494,8 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="settings-codex-features"'));
     assert.ok(markup.includes('data-test-skedpal="codex-chat-enabled-checkbox"'));
     assert.ok(markup.includes('aria-label="Enable Codex Chat and Skills"'));
+    assert.ok(markup.includes('data-test-skedpal="fix-grammar-enabled-checkbox"'));
+    assert.ok(markup.includes('aria-label="Enable Fix grammar"'));
     assert.ok(!markup.includes('data-test-skedpal="chat-skills-enabled-checkbox"'));
     const generalIndex = markup.indexOf('data-settings-section="general"');
     const templatesIndex = markup.indexOf('data-settings-section="templates"');

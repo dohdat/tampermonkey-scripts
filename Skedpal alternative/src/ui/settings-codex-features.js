@@ -2,13 +2,18 @@ import { domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { syncCodexChatbotFeature } from "./codex-chat-feature.js";
 import { syncSettingsSectionNav } from "./settings-section-nav.js";
+import { syncTaskGrammarFeature } from "./tasks/task-grammar-feature.js";
 
-const { codexChatEnabledCheckbox } = domRefs;
+const { codexChatEnabledCheckbox, fixGrammarEnabledCheckbox } = domRefs;
 
 export function updateCodexFeatureToggles() {
   if (codexChatEnabledCheckbox) {
     codexChatEnabledCheckbox.checked = state.settingsCache.codexChatEnabled === true;
   }
+  if (fixGrammarEnabledCheckbox) {
+    fixGrammarEnabledCheckbox.checked = state.settingsCache.fixGrammarEnabled === true;
+  }
+  syncTaskGrammarFeature(state.settingsCache);
   syncSettingsSectionNav();
 }
 
@@ -30,6 +35,21 @@ export function initCodexFeatureSettings(persistSettingsSafely) {
     codexChatEnabledCheckbox.addEventListener("change", handleCodexChatChange);
     cleanupFns.push(() => {
       codexChatEnabledCheckbox.removeEventListener("change", handleCodexChatChange);
+    });
+  }
+  if (fixGrammarEnabledCheckbox) {
+    const handleFixGrammarChange = () => {
+      const enabled = Boolean(fixGrammarEnabledCheckbox.checked);
+      state.settingsCache = { ...state.settingsCache, fixGrammarEnabled: enabled };
+      syncTaskGrammarFeature(state.settingsCache);
+      persistSettingsSafely(
+        { fixGrammarEnabled: enabled },
+        "Failed to save grammar preference."
+      );
+    };
+    fixGrammarEnabledCheckbox.addEventListener("change", handleFixGrammarChange);
+    cleanupFns.push(() => {
+      fixGrammarEnabledCheckbox.removeEventListener("change", handleFixGrammarChange);
     });
   }
   return () => {

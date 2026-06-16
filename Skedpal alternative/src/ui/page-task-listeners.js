@@ -69,6 +69,7 @@ import {
 } from "./tasks/task-bulk-edit-actions.js";
 import { setupTaskDurationControls } from "./tasks/task-duration-listeners.js";
 import { setupTaskLinkEditor } from "./tasks/task-link-editor.js";
+import { isGrammarFixEnabled, syncTaskGrammarFeature } from "./tasks/task-grammar-feature.js";
 import {
   clearReportRepeatDragState,
   handleReportReminderMoreToggleClick,
@@ -407,6 +408,10 @@ async function handleTaskTitleGrammarButtonClick(event) {
   const button = event.currentTarget;
   if (!button || button.tagName !== "BUTTON" || !domRefs.taskTitleInput) {return;}
   event.preventDefault();
+  if (!isGrammarFixEnabled()) {
+    domRefs.taskTitleInput.focus();
+    return;
+  }
   const sourceTitle = domRefs.taskTitleInput.value || "";
   if (!sourceTitle.trim()) {
     domRefs.taskTitleInput.focus();
@@ -459,6 +464,7 @@ function setupTaskTitle(cleanupFns) {
   }
   if (taskTitleGrammarBtn) {
     clearTaskTitleGrammarSuccessFeedback(taskTitleGrammarBtn);
+    syncTaskGrammarFeature(state.settingsCache);
     taskTitleGrammarBtn.addEventListener("click", handleTaskTitleGrammarButtonClick);
     cleanupFns.push(() =>
       taskTitleGrammarBtn.removeEventListener("click", handleTaskTitleGrammarButtonClick)

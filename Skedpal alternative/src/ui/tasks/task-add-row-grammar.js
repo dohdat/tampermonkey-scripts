@@ -1,3 +1,5 @@
+import { isGrammarFixEnabled } from "./task-grammar-feature.js";
+
 function setElementHidden(element, isHidden) {
   if (!element) {return;}
   if (isHidden) {
@@ -15,7 +17,8 @@ function setElementHidden(element, isHidden) {
 
 export function syncAddTaskGrammarButtonState({ input, row, grammarButton }) {
   if (!input || !grammarButton) {return;}
-  const shouldShow = row?.dataset?.addTaskActive === "true";
+  const shouldShow = isGrammarFixEnabled() && row?.dataset?.addTaskActive === "true";
+  grammarButton.disabled = !isGrammarFixEnabled() || grammarButton.dataset?.loading === "true";
   setElementHidden(grammarButton, !shouldShow);
 }
 

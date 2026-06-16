@@ -24,6 +24,7 @@ import {
 import { buildOpenInNewTabIcon } from "../utils.js";
 import { handleInlineTitleInputBackspace } from "./task-inline-edit-backspace.js";
 import { getPrimaryTaskLink } from "./task-links.js";
+import { isGrammarFixEnabled } from "./task-grammar-feature.js";
 
 const inlineTitleGrammarSuccessTimers = new WeakMap();
 const INLINE_GRAMMAR_DEFAULT_LABEL = "Fix grammar";
@@ -259,6 +260,11 @@ function buildInlineTitleGrammarButton() {
   button.setAttribute("data-test-skedpal", "task-title-inline-grammar-btn");
   button.innerHTML = sparklesIconSvg;
   button.dataset.success = "false";
+  if (!isGrammarFixEnabled()) {
+    button.hidden = true;
+    button.disabled = true;
+    button.classList.add("hidden");
+  }
   return button;
 }
 
@@ -301,10 +307,12 @@ function setInlineTitleGrammarButtonLoading(button, isLoading) {
   button.setAttribute("aria-busy", isLoading ? "true" : "false");
 }
 
+function isPlainInlineGrammarTab(event) {
+  return event?.key === "Tab" && !event?.shiftKey && !event?.altKey && !event?.metaKey && !event?.ctrlKey;
+}
+
 function shouldUseTabForInlineGrammar(event, grammarBtn, input) {
-  if (event?.key !== "Tab" || event?.shiftKey || event?.altKey || event?.metaKey || event?.ctrlKey) {
-    return false;
-  }
+  if (!isPlainInlineGrammarTab(event) || !isGrammarFixEnabled()) {return false;}
   if (!grammarBtn || grammarBtn.dataset?.loading === "true" || grammarBtn.dataset?.success === "true") {
     return false;
   }
@@ -470,6 +478,10 @@ function createInlineTitleGrammarClickHandler({
 }) {
   return async function handleInlineTitleGrammarClick(event) {
     event.preventDefault();
+    if (!isGrammarFixEnabled()) {
+      input.focus();
+      return;
+    }
     const sourceTitle = input.value || "";
     if (!sourceTitle.trim()) {
       input.focus();

@@ -2,6 +2,7 @@ import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { describe, it, beforeEach, afterEach } from "mocha";
 import { domRefs } from "../src/ui/constants.js";
+import { state } from "../src/ui/state/page-state.js";
 
 describe("inline edit parsing guard", () => {
   const originalDocument = global.document;
@@ -169,6 +170,7 @@ describe("inline edit parsing guard", () => {
     domRefs.notificationMessage = document.createElement("div");
     domRefs.notificationUndoButton = document.createElement("button");
     domRefs.notificationCloseButton = document.createElement("button");
+    state.settingsCache = { ...(state.settingsCache || {}), fixGrammarEnabled: true };
   });
 
   afterEach(() => {
@@ -352,6 +354,40 @@ describe("inline edit parsing guard", () => {
 
     const grammarBtn = findByTestAttr(titleEl, "task-title-inline-grammar-btn");
     assert.ok(grammarBtn);
+    assert.notStrictEqual(grammarBtn.hidden, true);
+  });
+
+  it("hides grammar icon during inline title edit when grammar fixes are disabled", async () => {
+    const { handleTaskTitleDoubleClick } = await import(
+      "../src/ui/tasks/task-inline-edit.js"
+    );
+    const { state } = await import("../src/ui/state/page-state.js");
+    const task = { id: "t-grammar-disabled", title: "fix this grammar" };
+    state.settingsCache = { ...(state.settingsCache || {}), fixGrammarEnabled: false };
+    state.tasksCache = [task];
+
+    const card = document.createElement("div");
+    card.dataset.taskId = task.id;
+    const row = document.createElement("div");
+    row.classList.add("task-title-row");
+    const titleEl = document.createElement("div");
+    titleEl.setAttribute("data-test-skedpal", "task-title");
+    const span = document.createElement("span");
+    titleEl.appendChild(span);
+    row.appendChild(titleEl);
+    card.appendChild(row);
+
+    handleTaskTitleDoubleClick({
+      target: span,
+      clientX: 0,
+      preventDefault: () => {},
+      stopPropagation: () => {}
+    });
+
+    const grammarBtn = findByTestAttr(titleEl, "task-title-inline-grammar-btn");
+    assert.ok(grammarBtn);
+    assert.strictEqual(grammarBtn.hidden, true);
+    assert.strictEqual(grammarBtn.disabled, true);
   });
 
   it("attaches pasted clipboard images during inline title edit", async () => {

@@ -5,6 +5,7 @@ import {
   resolveAddTaskInputFromEventTarget,
   syncAddTaskGrammarButtonState
 } from "../src/ui/tasks/task-add-row-grammar.js";
+import { state } from "../src/ui/state/page-state.js";
 
 class FakeHTMLElement {
   constructor() {
@@ -40,6 +41,7 @@ describe("task add row grammar helpers", () => {
   const originalHTMLElement = global.HTMLElement;
 
   beforeEach(() => {
+    state.settingsCache = { ...state.settingsCache, fixGrammarEnabled: true };
     global.HTMLElement = FakeHTMLElement;
     global.window = {
       getComputedStyle: () => ({
@@ -111,6 +113,18 @@ describe("task add row grammar helpers", () => {
 
     syncAddTaskGrammarButtonState({ input, row, grammarButton });
     assert.strictEqual(grammarButton.classList.contains("hidden"), true);
+  });
+
+  it("keeps grammar button hidden when grammar fixes are disabled", () => {
+    state.settingsCache = { ...state.settingsCache, fixGrammarEnabled: false };
+    const input = new FakeHTMLElement();
+    const row = new FakeHTMLElement();
+    row.dataset.addTaskActive = "true";
+    const grammarButton = new FakeHTMLElement();
+
+    syncAddTaskGrammarButtonState({ input, row, grammarButton });
+    assert.strictEqual(grammarButton.classList.contains("hidden"), true);
+    assert.strictEqual(grammarButton.disabled, true);
   });
 
   it("keeps grammar button visible when active row title is empty", () => {

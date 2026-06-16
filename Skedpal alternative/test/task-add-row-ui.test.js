@@ -138,7 +138,11 @@ describe("task add row ui helpers", () => {
     domRefs.notificationMessage = new FakeElement("div");
     domRefs.notificationUndoButton = new FakeElement("button");
     domRefs.notificationCloseButton = new FakeElement("button");
-    state.settingsCache = { ...state.settingsCache, autoSortNewTasks: false };
+    state.settingsCache = {
+      ...state.settingsCache,
+      autoSortNewTasks: false,
+      fixGrammarEnabled: true
+    };
     state.tasksCache = [];
     state.notificationHideTimeout = null;
     state.notificationUndoHandler = null;

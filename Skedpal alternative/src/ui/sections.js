@@ -4,6 +4,7 @@ import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
   DEFAULT_TASK_PRIORITY,
   DEFAULT_TASK_REPEAT,
+  DEFAULT_SUBSECTION_SHOW_WHEN_EMPTY_IN_FAVORITES,
   TASK_REPEAT_NONE,
   closeIconSvg,
   plusIconSvg,
@@ -284,6 +285,7 @@ function setSubsectionSchedulingDisabled(value) {
   subsectionTaskSchedulingDisabledInput.checked = Boolean(value);
 }
 
+function getSubsectionShowEmptyDefault(existing) { return existing ? existing.showWhenEmptyInFavorites : DEFAULT_SUBSECTION_SHOW_WHEN_EMPTY_IN_FAVORITES; }
 function setSubsectionShowEmptyFavorite(value) { if (!subsectionShowEmptyFavoriteInput) {return;} subsectionShowEmptyFavoriteInput.checked = Boolean(value); }
 function setSubsectionModalTitle(existing) { const modalTitle = document.getElementById("subsection-modal-title"); if (modalTitle) {modalTitle.textContent = existing ? "Edit subsection" : "Add subsection";} }
 
@@ -409,7 +411,7 @@ export function openSubsectionModal(sectionId, parentId = "", existingSubsection
   const template = resolveSubsectionTemplate(existing || parent);
   applySubsectionTemplateFields(template);
   setSubsectionSchedulingDisabled(existing?.schedulingDisabled);
-  setSubsectionShowEmptyFavorite(existing?.showWhenEmptyInFavorites);
+  setSubsectionShowEmptyFavorite(getSubsectionShowEmptyDefault(existing));
   subsectionFormWrap.classList.remove("hidden");
   setupSubsectionMinuteHelperListeners();
   syncSubsectionDateClearButtons();
@@ -471,17 +473,13 @@ export async function handleAddSubsection(sectionId, value, parentSubsectionId =
   const subsections = { ...(state.settingsCache.subsections || {}) };
   const list = subsections[sectionId] || [];
   const parentId = parentSubsectionId || "";
-  const existing = list.find(
-    (entry) =>
-      (entry.parentId || "") === parentId &&
-      (entry.name || "").toLowerCase() === name.toLowerCase()
-  );
+  const existing = list.find((entry) => (entry.parentId || "") === parentId && (entry.name || "").toLowerCase() === name.toLowerCase());
   if (existing) {return existing;}
   const entry = {
     id: uuid(),
     name,
     favorite: false,
-    showWhenEmptyInFavorites: Boolean(options.showWhenEmptyInFavorites), parentId,
+    showWhenEmptyInFavorites: Boolean(options.showWhenEmptyInFavorites ?? DEFAULT_SUBSECTION_SHOW_WHEN_EMPTY_IN_FAVORITES), parentId,
     schedulingDisabled: Boolean(options.schedulingDisabled),
     template: buildSubsectionTemplateFromInputs()
   };

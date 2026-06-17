@@ -959,6 +959,7 @@ describe("sections ui", () => {
     assert.strictEqual(domRefs.subsectionTaskStartFromInput.value, "2026-01-01");
     assert.strictEqual(domRefs.subsectionTaskReminderDaysInput.value, "3 days");
     assert.strictEqual(domRefs.subsectionTaskSubtaskScheduleSelect.value, "sequential");
+    assert.strictEqual(domRefs.subsectionShowEmptyFavoriteInput.checked, true);
   });
 
   it("skips focusing when modal closes before animation frame completes", () => {
@@ -2600,6 +2601,7 @@ describe("sections ui", () => {
     await sectionsModule.handleAddSubsection("s1", "Child");
     assert.strictEqual(state.settingsCache.subsections.s1.length, 1);
     assert.strictEqual(state.settingsCache.subsections.s1[0].name, "Child");
+    assert.strictEqual(state.settingsCache.subsections.s1[0].showWhenEmptyInFavorites, true);
   });
 
   it("removes sections when confirmed", async () => {

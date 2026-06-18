@@ -27,7 +27,7 @@ If you configure the optional native messaging integration, the extension may ex
 
 ## Storage and sharing
 
-Task data, settings, calendar configuration, OAuth state, and optional API keys are stored locally in the browser's extension storage or IndexedDB. The extension does not sell user data. The extension does not use user data for advertising, creditworthiness, lending, or purposes unrelated to its scheduling features.
+Task data, settings, calendar configuration, OAuth state, and optional API keys are stored locally in the browser using IndexedDB or other page-scoped browser storage. The extension does not sell user data. The extension does not use user data for advertising, creditworthiness, lending, or purposes unrelated to its scheduling features.
 
 Data is shared only with services needed to perform user-requested features, such as Google Calendar APIs and optional Groq API requests when you enable Groq-powered features.
 

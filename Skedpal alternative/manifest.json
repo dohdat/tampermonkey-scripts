@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Personal SkedPal Scheduler",
   "description": "Manual SkedPal-style scheduler that places tasks into Google Calendar when you click Reschedule.",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "action": {
     "default_title": "SkedPal-Style Scheduler"
   },
@@ -21,7 +21,6 @@
     "identity.email",
     "nativeMessaging",
     "notifications",
-    "storage",
     "contextMenus",
     "tabs",
     "scripting",

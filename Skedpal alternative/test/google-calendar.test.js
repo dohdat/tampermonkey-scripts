@@ -4,6 +4,7 @@ import { describe, it } from "mocha";
 import {
   clearCachedAuthTokens,
   connectGoogleCalendarAuth,
+  createSecondaryCalendar,
   createCalendarEvent,
   deleteCalendarEvent,
   updateCalendarEvent,
@@ -11,6 +12,7 @@ import {
   setCalendarEventGuests,
   fetchCalendarEvents,
   fetchCalendarList,
+  ensureSkedpalSetupCalendars,
   fetchFreeBusy,
   fetchTimedBusy,
   getAuthStatus,
@@ -413,6 +415,66 @@ describe("google calendar helpers", () => {
     assert.strictEqual(calendars[0].summary, "Primary Calendar");
     assert.strictEqual(calendars[0].backgroundColor, "#123456");
     assert.deepStrictEqual(authCalls, [{ interactive: false }]);
+  });
+
+  it("creates secondary calendars through the calendar insert endpoint", async () => {
+    installChrome();
+    let capturedUrl = "";
+    let capturedBody = "";
+    globalThis.fetch = async (url, options) => {
+      capturedUrl = url;
+      capturedBody = options?.body || "";
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: "cal-created",
+          summary: "Skedpal Sync",
+          accessRole: "owner"
+        })
+      };
+    };
+    const calendar = await createSecondaryCalendar("Skedpal Sync");
+    assert.strictEqual(capturedUrl, "https://www.googleapis.com/calendar/v3/calendars");
+    assert.strictEqual(JSON.parse(capturedBody).summary, "Skedpal Sync");
+    assert.strictEqual(calendar.id, "cal-created");
+    assert.strictEqual(calendar.summary, "Skedpal Sync");
+  });
+
+  it("rejects invalid or failed secondary calendar creation", async () => {
+    await assert.rejects(() => createSecondaryCalendar(" "), /Missing calendar summary/);
+    installChrome();
+    globalThis.fetch = async () => ({
+      ok: false,
+      status: 403,
+      text: async () => "denied"
+    });
+    await assert.rejects(
+      () => createSecondaryCalendar("Skedpal Sync"),
+      /Google Calendar create calendar error \(403\): denied/
+    );
+  });
+
+  it("ensures named Skedpal calendars without duplicating existing ones", async () => {
+    installChrome();
+    const createdNames = [];
+    globalThis.fetch = async (_url, options) => {
+      const body = JSON.parse(options?.body || "{}");
+      createdNames.push(body.summary);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ id: `created-${createdNames.length}`, summary: body.summary })
+      };
+    };
+    const result = await ensureSkedpalSetupCalendars(
+      [{ id: "sync-existing", summary: "Skedpal Sync" }],
+      { sync: true, tasks: true }
+    );
+    assert.deepStrictEqual(createdNames, ["Skedpal Tasks"]);
+    assert.strictEqual(result.created.length, 1);
+    assert.ok(result.calendars.find((calendar) => calendar.id === "sync-existing"));
+    assert.ok(result.calendars.find((calendar) => calendar.summary === "Skedpal Tasks"));
   });
 
   it("uses interactive auth when explicitly connecting Google Calendar", async () => {

@@ -6,7 +6,7 @@ import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { normalizeHorizonDays } from "./utils.js";
 import { refreshOpenTimeMapOptionUIs } from "./time-maps.js";
 import { buildCalendarListHeader, buildCalendarAdvancedToggle, buildCalendarRemoveButton, setCalendarAdvancedExpanded } from "./settings-google-calendar-layout.js";
-import { buildHiddenGoogleCalendarSettingsPatch, filterVisibleGoogleCalendars, formatLoadedCalendarStatus, getCalendarTaskSettingsById, resolveCalendarTaskSetting } from "./settings-google-calendar-task-settings.js";
+import { buildHiddenGoogleCalendarSettingsPatch, buildSkedpalSetupCalendarSettingsPatch, filterVisibleGoogleCalendars, formatLoadedCalendarStatus, getCalendarTaskSettingsById, resolveCalendarTaskSetting, resolveSkedpalSetupCalendarNeeds } from "./settings-google-calendar-task-settings.js";
 import { buildCalendarSyncDaysField, buildCalendarSyncToggle, getMaxSyncDays, handleCalendarSyncDaysChange, handleCalendarSyncToggleChange as handleCalendarSyncSettingToggleChange, setCalendarSyncControlsEnabled } from "./settings-google-calendar-sync.js";
 import { buildCalendarDefaultToggle, getDefaultCalendarId, handleCalendarDefaultToggleChange, updateDefaultCalendarToggles } from "./settings-google-calendar-default.js";
 import { initCalendarEventReminderSetting, syncBackgroundCalendarEventReminders } from "./settings-google-calendar-reminders.js";
@@ -496,16 +496,24 @@ function createCalendarListClickHandler(persistSettingsSafely) {
   }
   return handleCalendarListClick;
 }
-function createCalendarConnectHandler() {
+function createCalendarConnectHandler(persistSettingsSafely) {
   async function handleCalendarConnect() {
     setCalendarStatus("Opening Google sign-in...");
     try {
-      const response = await requestCalendarConnect();
+      const response = await requestCalendarConnect({
+        ensureSetupCalendars: resolveSkedpalSetupCalendarNeeds(state.settingsCache)
+      });
       const calendars = response.calendars || [];
-      const selection = Array.isArray(state.settingsCache.googleCalendarIds)
-        ? state.settingsCache.googleCalendarIds
-        : [];
-      const visibleCalendars = filterVisibleGoogleCalendars(state.settingsCache, calendars);
+      const setupPatch = buildSkedpalSetupCalendarSettingsPatch(state.settingsCache, calendars, getMaxSyncDays());
+      const nextSettings = setupPatch ? { ...state.settingsCache, ...setupPatch } : state.settingsCache;
+      if (setupPatch) {
+        persistSettingsSafely(setupPatch, "Failed to save default Google calendar setup.");
+        syncBackgroundCalendarEventReminders(nextSettings);
+        invalidateExternalEventsCache();
+        refreshOpenTimeMapOptionUIs();
+      }
+      const selection = Array.isArray(nextSettings.googleCalendarIds) ? nextSettings.googleCalendarIds : [];
+      const visibleCalendars = filterVisibleGoogleCalendars(nextSettings, calendars);
       const visibleCalendarIds = new Set(visibleCalendars.map((entry) => entry.id).filter(Boolean));
       const visibleSelection = selection.filter((id) => visibleCalendarIds.has(id));
       state.googleCalendarListCache = visibleCalendars;
@@ -514,8 +522,9 @@ function createCalendarConnectHandler() {
       });
       renderCalendarList(visibleCalendars, visibleSelection);
       const loadedStatus = formatLoadedCalendarStatus(visibleCalendars, visibleSelection);
+      const setupStatus = setupPatch ? "Configured default Skedpal calendars. " : "";
       setCalendarStatus(
-        `${formatSignedInPrefix(response.profile)}${loadedStatus}`
+        `${formatSignedInPrefix(response.profile)}${setupStatus}${loadedStatus}`
       );
     } catch (error) {
       console.warn("Failed to load Google calendars.", error);
@@ -576,7 +585,7 @@ export function initGoogleCalendarSettings(persistSettingsSafely) {
     updateCalendarTaskSettings
   );
   const onListClick = createCalendarListClickHandler(persistSettingsSafely);
-  const onConnect = createCalendarConnectHandler();
+  const onConnect = createCalendarConnectHandler(persistSettingsSafely);
   const onDisconnect = createCalendarDisconnectHandler(persistSettingsSafely);
   const cleanupCalendarListeners =
     attachCalendarListeners(onConnect, onDisconnect, onListChange, onListClick);

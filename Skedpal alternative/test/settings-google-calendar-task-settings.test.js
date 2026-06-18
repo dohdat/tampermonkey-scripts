@@ -2,13 +2,15 @@ import assert from "assert";
 import { describe, it } from "mocha";
 import {
   buildHiddenGoogleCalendarSettingsPatch,
+  buildSkedpalSetupCalendarSettingsPatch,
   getCalendarTaskSettingsById,
   filterVisibleGoogleCalendars,
   formatLoadedCalendarStatus,
   getHiddenGoogleCalendarIds,
   isGoogleCalendarHidden,
   normalizeCalendarTaskSetting,
-  resolveCalendarTaskSetting
+  resolveCalendarTaskSetting,
+  resolveSkedpalSetupCalendarNeeds
 } from "../src/ui/settings-google-calendar-task-settings.js";
 
 describe("settings google calendar task settings", () => {
@@ -166,6 +168,79 @@ describe("settings google calendar task settings", () => {
         syncScheduledEvents: false,
         syncDays: 3
       }
+    );
+  });
+
+  it("builds setup patches for missing Skedpal sync and task calendars", () => {
+    const patch = buildSkedpalSetupCalendarSettingsPatch(
+      {
+        googleCalendarIds: ["personal"],
+        defaultGoogleCalendarId: "",
+        hiddenGoogleCalendarIds: ["sync-cal"],
+        googleCalendarTaskSettings: {}
+      },
+      [
+        { id: "sync-cal", summary: "Skedpal Sync" },
+        { id: "tasks-cal", summary: "Skedpal Tasks" }
+      ],
+      14
+    );
+    assert.deepStrictEqual(patch.googleCalendarIds, ["personal", "sync-cal", "tasks-cal"]);
+    assert.strictEqual(patch.defaultGoogleCalendarId, "sync-cal");
+    assert.strictEqual(patch.googleCalendarTaskSettings["sync-cal"].syncScheduledEvents, true);
+    assert.strictEqual(patch.googleCalendarTaskSettings["sync-cal"].showInAllowedTimeMaps, false);
+    assert.strictEqual(patch.googleCalendarTaskSettings["sync-cal"].syncDays, 14);
+    assert.strictEqual(patch.googleCalendarTaskSettings["tasks-cal"].treatAsTasks, true);
+    assert.deepStrictEqual(patch.hiddenGoogleCalendarIds, []);
+  });
+
+  it("only requests and configures missing Skedpal setup roles", () => {
+    const settings = {
+      googleCalendarIds: ["custom-sync"],
+      defaultGoogleCalendarId: "custom-sync",
+      googleCalendarTaskSettings: {
+        "custom-sync": { syncScheduledEvents: true, syncDays: 3 }
+      }
+    };
+    assert.deepStrictEqual(resolveSkedpalSetupCalendarNeeds(settings), { sync: false, tasks: true });
+    const patch = buildSkedpalSetupCalendarSettingsPatch(
+      settings,
+      [
+        { id: "sync-cal", summary: "Skedpal Sync" },
+        { id: "tasks-cal", summary: "Skedpal Tasks" }
+      ],
+      14
+    );
+    assert.deepStrictEqual(patch.googleCalendarIds, ["custom-sync", "tasks-cal"]);
+    assert.strictEqual(patch.defaultGoogleCalendarId, "custom-sync");
+    assert.strictEqual(patch.googleCalendarTaskSettings["custom-sync"].syncScheduledEvents, true);
+    assert.strictEqual(patch.googleCalendarTaskSettings["tasks-cal"].treatAsTasks, true);
+  });
+
+  it("skips setup patches when both Skedpal calendar roles already exist", () => {
+    const settings = {
+      googleCalendarTaskSettings: {
+        "custom-sync": { syncScheduledEvents: true },
+        "custom-tasks": { treatAsTasks: true }
+      }
+    };
+    assert.deepStrictEqual(resolveSkedpalSetupCalendarNeeds(settings), { sync: false, tasks: false });
+    assert.strictEqual(
+      buildSkedpalSetupCalendarSettingsPatch(settings, [{ id: "sync-cal", summary: "Skedpal Sync" }], 14),
+      null
+    );
+  });
+
+  it("skips setup patches when missing role calendars are not available", () => {
+    assert.deepStrictEqual(resolveSkedpalSetupCalendarNeeds({}), { sync: true, tasks: true });
+    assert.strictEqual(buildSkedpalSetupCalendarSettingsPatch({}, [], 14), null);
+    assert.strictEqual(
+      buildSkedpalSetupCalendarSettingsPatch(
+        { googleCalendarTaskSettings: { "sync-cal": { syncScheduledEvents: true } } },
+        [{ id: "", summary: "Skedpal Tasks" }],
+        14
+      ),
+      null
     );
   });
 });

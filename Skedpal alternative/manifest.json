@@ -45,6 +45,7 @@
     "client_id": "28359381790-bj6dja0oc997o08o7vsk2k0v3e46mp8s.apps.googleusercontent.com",
     "scopes": [
       "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+      "https://www.googleapis.com/auth/calendar.calendars",
       "https://www.googleapis.com/auth/calendar.events",
       "https://www.googleapis.com/auth/calendar.freebusy"
     ]

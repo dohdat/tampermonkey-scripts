@@ -20,11 +20,12 @@ import {
   addCalendarEventGuests,
   setCalendarEventGuests,
   fetchCalendarList,
+  ensureSkedpalSetupCalendars,
   fetchTimedBusy,
   clearCachedAuthTokens,
   connectGoogleCalendarAuth,
   getAuthStatus
-} from "./google-calendar.js?v=0.1.3";
+} from "./google-calendar.js?v=0.1.4";
 import {
   initCalendarSyncAlarms,
   resumeCalendarSyncJob,
@@ -438,11 +439,14 @@ function handleCalendarAuthStatusMessage(_message, sendResponse) {
   return true;
 }
 
-function handleCalendarConnectMessage(_message, sendResponse) {
+function handleCalendarConnectMessage(message, sendResponse) {
   connectGoogleCalendarAuth()
     .then((status) =>
       fetchCalendarList({ interactive: true })
-        .then((calendars) => sendResponse({ ok: true, ...status, calendars }))
+        .then((calendars) =>
+          ensureSkedpalSetupCalendars(calendars, message?.ensureSetupCalendars || {})
+            .then((setup) => sendResponse({ ok: true, ...status, calendars: setup.calendars, createdCalendars: setup.created }))
+        )
     )
     .catch((error) => sendResponse({ ok: false, error: error.message }));
   return true;

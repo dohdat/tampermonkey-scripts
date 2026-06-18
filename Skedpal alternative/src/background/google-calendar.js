@@ -2,6 +2,8 @@ import {
   CALENDAR_COLOR_OVERRIDES,
   DEFAULT_CALENDAR_IDS,
   GOOGLE_API_BASE,
+  GOOGLE_CALENDAR_SKEDPAL_SYNC_NAME,
+  GOOGLE_CALENDAR_SKEDPAL_TASKS_NAME,
   HTTP_STATUS_GONE,
   HTTP_STATUS_FORBIDDEN,
   HTTP_STATUS_NOT_FOUND,
@@ -527,6 +529,63 @@ export async function createCalendarEvent(calendarId, title, start, end, options
   return normalizeGoogleEvent(data, calendarId);
 }
 
+function normalizeCalendarListEntry(entry = {}) {
+  return {
+    id: entry.id || "",
+    summary: entry.summary || "",
+    primary: Boolean(entry.primary),
+    accessRole: entry.accessRole || "",
+    backgroundColor: entry.backgroundColor || "",
+    foregroundColor: entry.foregroundColor || ""
+  };
+}
+
+function normalizeCalendarSummary(value = "") { return String(value || "").trim().toLowerCase(); }
+
+function findCalendarBySummary(calendars = [], summary = "") {
+  const target = normalizeCalendarSummary(summary);
+  return (Array.isArray(calendars) ? calendars : []).find(
+    (entry) => entry?.id && normalizeCalendarSummary(entry.summary) === target
+  ) || null;
+}
+
+export async function createSecondaryCalendar(summary) {
+  const name = String(summary || "").trim();
+  if (!name) {throw new Error("Missing calendar summary");}
+  const response = await fetchWithAuth(`${GOOGLE_API_BASE}/calendars`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ summary: name })
+  }, { interactive: true });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Google Calendar create calendar error (${response.status}): ${text}`);
+  }
+  return normalizeCalendarListEntry(await response.json());
+}
+
+async function ensureCalendarBySummary(calendars, summary) {
+  const existing = findCalendarBySummary(calendars, summary);
+  if (existing) {return { calendar: existing, created: false };}
+  const calendar = await createSecondaryCalendar(summary);
+  calendars.push(calendar);
+  return { calendar, created: true };
+}
+
+export async function ensureSkedpalSetupCalendars(calendars = [], options = {}) {
+  const list = Array.isArray(calendars) ? [...calendars] : [];
+  const created = [];
+  if (options.sync) {
+    const result = await ensureCalendarBySummary(list, GOOGLE_CALENDAR_SKEDPAL_SYNC_NAME);
+    if (result.created) {created.push(result.calendar);}
+  }
+  if (options.tasks) {
+    const result = await ensureCalendarBySummary(list, GOOGLE_CALENDAR_SKEDPAL_TASKS_NAME);
+    if (result.created) {created.push(result.calendar);}
+  }
+  return { calendars: list, created };
+}
+
 export async function fetchCalendarList(options = {}) {
   const params = new URLSearchParams({
     minAccessRole: "reader",
@@ -542,14 +601,7 @@ export async function fetchCalendarList(options = {}) {
     throw new Error(`Google Calendar list error (${response.status}): ${text}`);
   }
   const data = await response.json();
-  return (data.items || []).map((entry) => ({
-    id: entry.id || "",
-    summary: entry.summary || "",
-    primary: Boolean(entry.primary),
-    accessRole: entry.accessRole || "",
-    backgroundColor: entry.backgroundColor || "",
-    foregroundColor: entry.foregroundColor || ""
-  }));
+  return (data.items || []).map((entry) => normalizeCalendarListEntry(entry));
 }
 
 export async function fetchFreeBusy({

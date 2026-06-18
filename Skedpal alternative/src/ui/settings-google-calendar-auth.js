@@ -8,13 +8,13 @@ export function getSelectedCalendarCount() {
     : 0;
 }
 
-export async function requestCalendarConnect() {
+export async function requestCalendarConnect(options = {}) {
   const runtime = getRuntime();
   if (!runtime?.sendMessage) {
     throw new Error("Chrome runtime unavailable");
   }
   const response = await new Promise((resolve, reject) => {
-    runtime.sendMessage({ type: "calendar-connect" }, (resp) => {
+    runtime.sendMessage({ type: "calendar-connect", ensureSetupCalendars: options.ensureSetupCalendars || {} }, (resp) => {
       if (runtime.lastError) {
         reject(new Error(runtime.lastError.message));
       } else {

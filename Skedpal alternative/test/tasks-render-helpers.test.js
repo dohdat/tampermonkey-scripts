@@ -55,7 +55,7 @@ describe("tasks render helpers", () => {
     installDomStubs();
   });
 
-  it("builds section and subsection organization review buttons", async () => {
+  it("builds section and subsection action buttons without section placement review", async () => {
     const {
       buildDragHandleButton,
       buildSectionActionButtons,
@@ -63,7 +63,6 @@ describe("tasks render helpers", () => {
     } = await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=1");
 
     const themeColors = {
-      cyan400: "#22d3ee",
       green500: "#22c55e",
       orange500: "#f97316",
       lime400: "#a3e635",
@@ -76,7 +75,6 @@ describe("tasks render helpers", () => {
       favoriteIconSvg: "<svg></svg>",
       zoomInIconSvg: "<svg></svg>",
       removeIconSvg: "<svg></svg>",
-      sparklesIconSvg: "<svg></svg>",
       subtaskIconSvg: "<svg></svg>",
       sortIconSvg: "<svg></svg>"
     };
@@ -114,26 +112,11 @@ describe("tasks render helpers", () => {
       testId: "drag-handle"
     });
 
-    assert.strictEqual(
-      sectionButtons.reviewSectionBtn.dataset.reviewSectionOrganization,
-      "section-home"
-    );
-    assert.strictEqual(
-      sectionButtons.reviewSectionBtn.attributes["data-test-skedpal"],
-      "section-review-organization-btn"
-    );
+    assert.strictEqual(sectionButtons.reviewSectionBtn, undefined);
     assert.strictEqual(subsectionButtons.reviewSubBtn, undefined);
     assert.strictEqual(defaultSectionButtons.removeSectionBtn.disabled, true);
     assert.ok(defaultSectionButtons.removeSectionBtn.classList.contains("cursor-not-allowed"));
     assert.ok(defaultSectionButtons.collapseBtn.innerHTML.includes("<svg>"));
-    assert.strictEqual(
-      sectionButtons.reviewSectionBtn.attributes["data-skedpal-tooltip"],
-      "Review section task placement"
-    );
-    assert.strictEqual(
-      sectionButtons.reviewSectionBtn.attributes["aria-label"],
-      "Review section task placement"
-    );
     assert.strictEqual(
       sectionButtons.collapseBtn.attributes["data-skedpal-tooltip"],
       "Show or hide section tasks"

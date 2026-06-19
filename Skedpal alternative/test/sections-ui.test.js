@@ -919,6 +919,22 @@ describe("sections ui", () => {
     global.requestAnimationFrame = previousRaf;
   });
 
+  it("selects the default TimeMap when adding a subsection from a section", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      defaultTimeMapId: "tm-work",
+      sections: [{ id: "s1", name: "Work" }],
+      subsections: { s1: [] }
+    };
+    state.tasksTimeMapsCache = [{ id: "tm-work", name: "Work" }];
+
+    sectionsModule.openSubsectionModal("s1");
+
+    const checkbox = findByTestAttr(domRefs.subsectionTimeMapOptions, "timemap-option-checkbox");
+    assert.strictEqual(checkbox?.value, "tm-work");
+    assert.strictEqual(checkbox?.checked, true);
+  });
+
   it("inherits parent subsection template when adding a child", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.taskTemplatesCache = [{ id: "tpl-1", title: "Bugfix Template" }];

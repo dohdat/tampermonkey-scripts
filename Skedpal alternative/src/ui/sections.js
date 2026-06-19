@@ -36,6 +36,7 @@ import {
   getNumberInputValue,
   getReminderDayValues,
   resolveSubsectionRepeatSelection,
+  resolveSubsectionTemplateTimeMapIds,
   setInputValue
 } from "./sections-helpers.js";
 
@@ -329,7 +330,7 @@ function setupSubsectionMinuteHelperListeners() {
   subsectionMinuteHelperCleanup = () => cleanupFns.forEach((cleanup) => cleanup());
 }
 
-function applySubsectionTemplateFields(template) {
+function applySubsectionTemplateFields(template, existing = null) {
   setInputValue(subsectionTaskTitleInput, template.title || "");
   setInputValue(subsectionTaskLinkInput, template.link || "");
   renderSubsectionTaskTemplateOptions(template.taskTemplateId || "");
@@ -343,7 +344,8 @@ function applySubsectionTemplateFields(template) {
   setInputValue(subsectionTaskReminderDaysInput, formatReminderDayValue(template.reminderDays));
   applySubsectionRepeatTemplate(template);
   applySubsectionSchedulingTemplate(template);
-  renderTimeMapOptions(subsectionTimeMapOptions, template.timeMapIds || [], state.tasksTimeMapsCache);
+  const timeMapIds = resolveSubsectionTemplateTimeMapIds(template, existing, state.settingsCache);
+  renderTimeMapOptions(subsectionTimeMapOptions, timeMapIds, state.tasksTimeMapsCache);
   syncSubsectionDateClearButtons();
 }
 
@@ -409,7 +411,7 @@ export function openSubsectionModal(sectionId, parentId = "", existingSubsection
   subsectionParentIdInput.value = parentId || existing?.parentId || "";
   subsectionNameInput.value = existing?.name || "";
   const template = resolveSubsectionTemplate(existing || parent);
-  applySubsectionTemplateFields(template);
+  applySubsectionTemplateFields(template, existing);
   setSubsectionSchedulingDisabled(existing?.schedulingDisabled);
   setSubsectionShowEmptyFavorite(getSubsectionShowEmptyDefault(existing));
   subsectionFormWrap.classList.remove("hidden");

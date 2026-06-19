@@ -470,21 +470,6 @@ export function buildDragHandleButton({ label, datasetKey, datasetValue, testId 
   return dragHandle;
 }
 
-function buildSectionReviewButton({ sectionId, themeColors, icons }) {
-  const label = "Review section task placement";
-  const reviewSectionBtn = document.createElement("button");
-  reviewSectionBtn.type = "button";
-  reviewSectionBtn.dataset.reviewSectionOrganization = sectionId;
-  reviewSectionBtn.className = "title-icon-btn";
-  reviewSectionBtn.setAttribute("data-skedpal-tooltip", label);
-  reviewSectionBtn.setAttribute("aria-label", label);
-  reviewSectionBtn.innerHTML = icons.sparklesIconSvg;
-  reviewSectionBtn.style.borderColor = themeColors.cyan400;
-  reviewSectionBtn.style.color = themeColors.cyan400;
-  reviewSectionBtn.setAttribute("data-test-skedpal", "section-review-organization-btn");
-  return reviewSectionBtn;
-}
-
 export function buildSectionActionButtons({ section, isCollapsed, themeColors, icons }) {
   const dragHandle = buildDragHandleButton({
     label: "Drag section",
@@ -517,7 +502,6 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
   zoomSectionBtn.setAttribute("aria-label", "Focus this section");
   zoomSectionBtn.innerHTML = icons.zoomInIconSvg;
   zoomSectionBtn.setAttribute("data-test-skedpal", "section-zoom-btn");
-  const reviewSectionBtn = buildSectionReviewButton({ sectionId: section.id, themeColors, icons });
   const favoriteSectionBtn = document.createElement("button");
   favoriteSectionBtn.type = "button";
   favoriteSectionBtn.dataset.favoriteSection = section.id;
@@ -553,7 +537,6 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
     editSectionBtn,
     favoriteSectionBtn,
     removeSectionBtn,
-    reviewSectionBtn,
     zoomSectionBtn
   };
 }

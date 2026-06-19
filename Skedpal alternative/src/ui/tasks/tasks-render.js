@@ -1,4 +1,4 @@
-import { TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS, TASK_ZONE_CLASS, caretDownIconSvg, caretRightIconSvg, editIconSvg, favoriteIconSvg, sortIconSvg, sparklesIconSvg, zoomInIconSvg, subtaskIconSvg, removeIconSvg, scheduleDisabledIconSvg, domRefs } from "../constants.js";
+import { TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS, TASK_ZONE_CLASS, caretDownIconSvg, caretRightIconSvg, editIconSvg, favoriteIconSvg, sortIconSvg, zoomInIconSvg, subtaskIconSvg, removeIconSvg, scheduleDisabledIconSvg, domRefs } from "../constants.js";
 import { renderTaskCards } from "./task-cards-render.js";
 import { sortTasksByOrder, getSubsectionDescendantIds, renderInBatches } from "../utils.js";
 import { state } from "../state/page-state.js";
@@ -66,7 +66,6 @@ function buildSectionHeader(section, options, getSectionName) {
     editSectionBtn,
     favoriteSectionBtn,
     removeSectionBtn,
-    reviewSectionBtn,
     zoomSectionBtn
   } = buildSectionActionButtons({
     section,
@@ -77,7 +76,6 @@ function buildSectionHeader(section, options, getSectionName) {
       caretRightIconSvg,
       editIconSvg,
       favoriteIconSvg,
-      sparklesIconSvg,
       zoomInIconSvg,
       removeIconSvg,
       subtaskIconSvg
@@ -88,7 +86,6 @@ function buildSectionHeader(section, options, getSectionName) {
   titleActions.appendChild(collapseBtn);
   titleActions.appendChild(favoriteSectionBtn);
   titleActions.appendChild(editSectionBtn);
-  titleActions.appendChild(reviewSectionBtn);
   titleActions.appendChild(zoomSectionBtn);
   titleActions.appendChild(addSubsectionToggle);
   titleActions.appendChild(removeSectionBtn);
@@ -232,7 +229,6 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
       editIconSvg,
       favoriteIconSvg,
       removeIconSvg,
-      sparklesIconSvg,
       subtaskIconSvg,
       sortIconSvg
     }

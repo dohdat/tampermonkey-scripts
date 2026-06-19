@@ -25,6 +25,13 @@ export const DEFAULT_SUBSECTION_TEMPLATE = {
   subtaskScheduleMode: SUBTASK_SCHEDULE_PARALLEL
 };
 
+export function resolveSubsectionTemplateTimeMapIds(template, existing, settings = {}) {
+  const timeMapIds = Array.isArray(template?.timeMapIds) ? template.timeMapIds : [];
+  if (existing || timeMapIds.length) {return timeMapIds;}
+  const defaultTimeMapId = settings.defaultTimeMapId || "";
+  return defaultTimeMapId ? [defaultTimeMapId] : [];
+}
+
 export function resolveSubsectionRepeatSelection() {
   const selection = repeatStore.subsectionRepeatSelection;
   if (selection?.type && selection.type !== TASK_REPEAT_NONE) {

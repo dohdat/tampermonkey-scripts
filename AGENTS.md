@@ -42,6 +42,7 @@ function setupResizeListener() {
 - Add unit tests for any new features or logic changes to prevent regressions.
 - After any code changes, always run `npm run test:coverage` to confirm functionality and prevent regressions.
 - After Skedpal extension changes, run `npm run reload:extension` from `Skedpal alternative` to reload the unpacked extension in regular Chrome. If the helper cannot auto-detect the current extension ID, pass `-- -ExtensionUrl "<current chrome-extension://.../pages/index.html?...>"` or set `SKEDPAL_EXTENSION_ID`.
+- Do not perform Chrome DevTools MCP, browser-target, or live DOM checks by default. Use them only when the user asks for browser verification, `npm run reload:extension` fails, or the bug cannot be validated with tests and reload alone.
 - Do not add coverage excludes for app code, test files, or feature folders. The only allowed coverage exclude is `vendor/**`; if coverage needs scoping, use `include` rules instead of new excludes.
 - Ensure single injection guard, external libs load with fallbacks, and UI still usable with slow networks.
 - Scheduler extension: load unpacked, exercise Tasks/TimeMaps/Schedule tabs, run **Reschedule Now**, and confirm events respect deadlines, priorities, and allowed TimeMaps within the 14-day horizon.
@@ -55,6 +56,7 @@ function setupResizeListener() {
 - Images/assets live in `icons/`; vendorized libraries belong in `vendor/` and should be versioned.
 
 ## Chrome Debug
+- Use this section only for explicit browser debugging, reload failures, or user-requested live verification. Do not proactively inspect Chrome/DevTools after normal code changes.
 - The launcher should use Chromium for extension debugging:
   `C:\Users\datd\AppData\Local\Chromium\Application\chrome.exe`
 - The launcher uses a persistent debug profile at `C:\Users\datd\AppData\Local\codex-chrome-profile`, so it must not touch the main Chrome profile or its cookies/sessions.
@@ -63,11 +65,11 @@ function setupResizeListener() {
 - Signing into the dedicated debug profile can turn Enhanced Safe Browsing back on via sync or account policy, so re-check `Default\\Preferences` if unpacked loading suddenly stops working again.
 - Do not launch debug against `C:\Users\datd\AppData\Local\Google\Chrome\User Data\Default` or any real daily-use profile.
 - Codex is configured with `chrome-devtools-mcp` in `C:\Users\datd\.codex\config.toml` and connects through `--browser-url=http://127.0.0.1:9222`.
-- Check available DevTools targets at `http://127.0.0.1:9222/json/list`.
+- When explicit browser debugging is needed, check available DevTools targets at `http://127.0.0.1:9222/json/list`.
 - If debugging the extension directly, open URLs like `chrome-extension://<current-debug-profile-extension-id>/pages/index.html?view=tasks`.
 - Do not hardcode an old extension ID in docs or scripts; the launcher rewrites stale IDs automatically, and the current debug profile is presently using `chrome-extension://fiejanjcaefafbnpnhiokapionaglcgl/pages/index.html?view=tasks`.
 - The launcher should auto-reload extension pages on startup through DevTools; if a startup tab is still blocked, open the same extension URL again once the browser is up.
-- A `chrome-extension://...` DevTools page target by itself is not enough to prove success; verify the document is not `chrome-error://chromewebdata/` and confirm the MV3 service worker target is present.
+- When explicitly verifying extension load through DevTools, a `chrome-extension://...` page target by itself is not enough to prove success; verify the document is not `chrome-error://chromewebdata/` and confirm the MV3 service worker target is present.
 
 ## Quick Review Checklist
 - Metadata/version updated for user scripts; manifest and permissions remain minimal.

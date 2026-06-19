@@ -73,7 +73,6 @@ describe("tasks render helpers", () => {
       caretRightIconSvg: "<svg></svg>",
       editIconSvg: "<svg></svg>",
       favoriteIconSvg: "<svg></svg>",
-      zoomInIconSvg: "<svg></svg>",
       removeIconSvg: "<svg></svg>",
       subtaskIconSvg: "<svg></svg>",
       sortIconSvg: "<svg></svg>"
@@ -134,7 +133,7 @@ describe("tasks render helpers", () => {
       "Sort tasks by priority"
     );
     assert.strictEqual(sectionButtons.editSectionBtn.attributes["aria-label"], "Edit section");
-    assert.strictEqual(sectionButtons.zoomSectionBtn.attributes["aria-label"], "Focus this section");
+    assert.strictEqual(sectionButtons.zoomSectionBtn, undefined);
     assert.strictEqual(
       subsectionButtons.editSubBtn.attributes["aria-label"],
       "Edit subsection"

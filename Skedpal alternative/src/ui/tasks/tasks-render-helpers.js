@@ -493,15 +493,6 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
     dataset: { editSection: section.id },
     testId: "section-edit-btn"
   });
-  const zoomSectionBtn = document.createElement("button");
-  zoomSectionBtn.type = "button";
-  zoomSectionBtn.dataset.zoomSection = section.id;
-  zoomSectionBtn.dataset.zoomSubsection = "";
-  zoomSectionBtn.className = "title-icon-btn";
-  zoomSectionBtn.setAttribute("data-skedpal-tooltip", "Focus this section");
-  zoomSectionBtn.setAttribute("aria-label", "Focus this section");
-  zoomSectionBtn.innerHTML = icons.zoomInIconSvg;
-  zoomSectionBtn.setAttribute("data-test-skedpal", "section-zoom-btn");
   const favoriteSectionBtn = isDefaultSection ? null : document.createElement("button");
   if (favoriteSectionBtn) {
     favoriteSectionBtn.type = "button";
@@ -538,7 +529,6 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
     dragHandle,
     editSectionBtn,
     favoriteSectionBtn,
-    removeSectionBtn,
-    zoomSectionBtn
+    removeSectionBtn
   };
 }

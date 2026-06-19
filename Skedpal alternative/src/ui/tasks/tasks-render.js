@@ -84,7 +84,7 @@ function buildSectionHeader(section, options, getSectionName) {
   title.appendChild(dragHandle);
   title.appendChild(titleText);
   titleActions.appendChild(collapseBtn);
-  titleActions.appendChild(favoriteSectionBtn);
+  if (favoriteSectionBtn) {titleActions.appendChild(favoriteSectionBtn);}
   titleActions.appendChild(editSectionBtn);
   titleActions.appendChild(zoomSectionBtn);
   titleActions.appendChild(addSubsectionToggle);

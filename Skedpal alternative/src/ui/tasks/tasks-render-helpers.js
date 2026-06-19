@@ -502,14 +502,16 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
   zoomSectionBtn.setAttribute("aria-label", "Focus this section");
   zoomSectionBtn.innerHTML = icons.zoomInIconSvg;
   zoomSectionBtn.setAttribute("data-test-skedpal", "section-zoom-btn");
-  const favoriteSectionBtn = document.createElement("button");
-  favoriteSectionBtn.type = "button";
-  favoriteSectionBtn.dataset.favoriteSection = section.id;
-  favoriteSectionBtn.className = `title-icon-btn${section.favorite ? " favorite-active" : ""}`;
-  favoriteSectionBtn.setAttribute("data-skedpal-tooltip", section.favorite ? "Unfavorite section" : "Favorite section");
-  favoriteSectionBtn.setAttribute("aria-label", section.favorite ? "Unfavorite section" : "Favorite section");
-  favoriteSectionBtn.innerHTML = icons.favoriteIconSvg;
-  favoriteSectionBtn.setAttribute("data-test-skedpal", "section-favorite-btn");
+  const favoriteSectionBtn = isDefaultSection ? null : document.createElement("button");
+  if (favoriteSectionBtn) {
+    favoriteSectionBtn.type = "button";
+    favoriteSectionBtn.dataset.favoriteSection = section.id;
+    favoriteSectionBtn.className = `title-icon-btn${section.favorite ? " favorite-active" : ""}`;
+    favoriteSectionBtn.setAttribute("data-skedpal-tooltip", section.favorite ? "Unfavorite section" : "Favorite section");
+    favoriteSectionBtn.setAttribute("aria-label", section.favorite ? "Unfavorite section" : "Favorite section");
+    favoriteSectionBtn.innerHTML = icons.favoriteIconSvg;
+    favoriteSectionBtn.setAttribute("data-test-skedpal", "section-favorite-btn");
+  }
   const removeSectionBtn = buildIconButton({
     label: "Remove section",
     preset: "delete",

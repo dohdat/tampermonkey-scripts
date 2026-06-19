@@ -90,8 +90,15 @@ function hexToRgba(hex, alpha = 1) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+function getCachedCalendarColorHex(calendarId) {
+  if (!calendarId || !Array.isArray(state.googleCalendarListCache)) {return "";}
+  const calendar = state.googleCalendarListCache.find((entry) => entry?.id === calendarId);
+  return normalizeHexColor(calendar?.backgroundColor || "");
+}
+
 function getExternalEventStyles(event) {
-  const colorHex = normalizeHexColor(event?.colorHex || "");
+  const colorHex = normalizeHexColor(event?.colorHex || "") ||
+    getCachedCalendarColorHex(event?.calendarId || "");
   if (colorHex) {
     return {
       backgroundColor: hexToRgba(colorHex, OPACITY_TWENTY_TWO),

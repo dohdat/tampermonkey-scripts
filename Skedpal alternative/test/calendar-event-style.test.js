@@ -72,4 +72,22 @@ describe("calendar event styles", () => {
     assert.strictEqual(styles.borderColor, "#16a34a");
     assert.strictEqual(styles.color, "#16a34a");
   });
+
+  it("uses cached Google calendar colors for external calendar events", () => {
+    const previousCache = state.googleCalendarListCache;
+    state.googleCalendarListCache = [
+      { id: "calendar-green", summary: "Personal", backgroundColor: "#63ca00" }
+    ];
+
+    const styles = getCalendarEventStyles(
+      { source: "external", calendarId: "calendar-green" },
+      new Map()
+    );
+
+    state.googleCalendarListCache = previousCache;
+    assert.ok(styles);
+    assert.ok(String(styles.backgroundColor).includes("rgba("));
+    assert.strictEqual(styles.borderColor, "#63ca00");
+    assert.strictEqual(styles.color, "#63ca00");
+  });
 });

@@ -9,6 +9,7 @@ import {
 } from "./constants.js";
 import { repeatStore } from "./repeat.js";
 import { parseMinutesInputValue } from "./duration-utils.js";
+import { isExternalCalendarTimeMapId } from "./utils.js";
 
 export const DEFAULT_SUBSECTION_TEMPLATE = {
   title: "",
@@ -30,6 +31,10 @@ export function resolveSubsectionTemplateTimeMapIds(template, existing, settings
   if (existing || timeMapIds.length) {return timeMapIds;}
   const defaultTimeMapId = settings.defaultTimeMapId || "";
   return defaultTimeMapId ? [defaultTimeMapId] : [];
+}
+
+export function hasRequiredTimeMapSelection(timeMapIds) {
+  return (Array.isArray(timeMapIds) ? timeMapIds : []).some((id) => !isExternalCalendarTimeMapId(id));
 }
 
 export function resolveSubsectionRepeatSelection() {

@@ -22,7 +22,7 @@ import {
 import { setMinutesInputValue } from "./duration-utils.js";
 import { state } from "./state/page-state.js";
 import { repeatStore, setRepeatFromSelection, syncSubsectionRepeatLabel } from "./repeat.js";
-import { renderTimeMapOptions, collectSelectedValues } from "./time-maps.js";
+import { renderTimeMapOptions } from "./time-maps.js";
 import { renderFavoriteShortcuts } from "./sections-favorites.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { renderTaskTemplateSelect } from "./tasks/task-template-select.js";
@@ -35,10 +35,9 @@ import {
   getMinutesInputValue,
   getNumberInputValue,
   getReminderDayValues,
-  resolveSubsectionRepeatSelection,
-  resolveSubsectionTemplateTimeMapIds,
-  setInputValue
+  resolveSubsectionRepeatSelection, resolveSubsectionTemplateTimeMapIds, setInputValue
 } from "./sections-helpers.js";
+import { clearSubsectionTimeMapValidation, collectRequiredSubsectionTimeMapIds, validateSubsectionTimeMapContainer } from "./subsection-timemap-validation.js";
 
 export { findSubsectionMatchByReferenceLink } from "./sections-data.js";
 
@@ -247,7 +246,6 @@ function renderSubsectionTaskTemplateOptions(selectedTemplateId = "") {
 }
 
 function buildSubsectionTemplateFromInputs() {
-  const repeat = resolveSubsectionRepeatSelection();
   return {
     title: getInputValue(subsectionTaskTitleInput, ""),
     link: getInputValue(subsectionTaskLinkInput, ""),
@@ -256,10 +254,10 @@ function buildSubsectionTemplateFromInputs() {
     minBlockMin: getMinutesInputValue(subsectionTaskMinBlockInput, DEFAULT_TASK_MIN_BLOCK_MIN),
     priority: getNumberInputValue(subsectionTaskPriorityInput, DEFAULT_TASK_PRIORITY),
     deadline: getInputValue(subsectionTaskDeadlineInput, ""),
-    repeat,
+    repeat: resolveSubsectionRepeatSelection(),
     startFrom: getInputValue(subsectionTaskStartFromInput, ""),
     reminderDays: getReminderDayValues(subsectionTaskReminderDaysInput),
-    timeMapIds: collectSelectedValues(subsectionTimeMapOptions) || [],
+    timeMapIds: collectRequiredSubsectionTimeMapIds(subsectionTimeMapOptions, state.settingsCache),
     subtaskScheduleMode: normalizeSubtaskScheduleMode(subsectionTaskSubtaskScheduleSelect?.value)
   };
 }
@@ -346,6 +344,7 @@ function applySubsectionTemplateFields(template, existing = null) {
   applySubsectionSchedulingTemplate(template);
   const timeMapIds = resolveSubsectionTemplateTimeMapIds(template, existing, state.settingsCache);
   renderTimeMapOptions(subsectionTimeMapOptions, timeMapIds, state.tasksTimeMapsCache);
+  clearSubsectionTimeMapValidation(subsectionTimeMapOptions);
   syncSubsectionDateClearButtons();
 }
 
@@ -613,7 +612,7 @@ export async function handleSubsectionFormSubmit() {
   const parentId = subsectionParentIdInput.value || "";
   const name = subsectionNameInput.value || "";
   if (!sectionId || !name) {return;}
-  if (hasInvalidSubsectionDates()) {return;}
+  if (hasInvalidSubsectionDates() || !validateSubsectionTimeMapContainer(subsectionTimeMapOptions)) {return;}
   if (editingSubsectionId) {
     await saveEditedSubsection(sectionId, editingSubsectionId, name, parentId);
   } else {

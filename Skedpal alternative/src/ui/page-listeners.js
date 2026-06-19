@@ -39,6 +39,7 @@ import { registerNotificationCenterHandlers } from "./notification-center-events
 import { closeTaskOrganizationModal, handleTaskOrganizationModalClick } from "./settings-task-organization.js";
 import { registerTaskCompletionSoundPriming } from "./task-completion-sound.js";
 import { initTooltipController } from "./tooltip.js";
+import { clearSubsectionTimeMapValidation } from "./subsection-timemap-validation.js";
 import { initTaskFloatingPanelPositioning } from "./tasks/task-floating-panel.js";
 import { prepareViewStateForNavigation } from "./navigation-helpers.js";
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
@@ -74,6 +75,7 @@ const {
   subsectionTaskDeadlineClearBtn,
   subsectionTaskStartFromInput,
   subsectionTaskStartFromClearBtn,
+  subsectionTimeMapOptions,
   taskOrganizationModalCloseBtns,
   taskOrganizationModalOutput
 } = domRefs;
@@ -219,6 +221,10 @@ function handleFavoritesDragEnd(event) {
 async function handleSubsectionFormSubmitEvent(event) {
   event.preventDefault();
   await handleSubsectionFormSubmit();
+}
+
+function handleSubsectionTimeMapChange() {
+  clearSubsectionTimeMapValidation(subsectionTimeMapOptions);
 }
 
 function handleSubsectionStartFromClearClick() {
@@ -475,6 +481,12 @@ function registerListHandlers() {
     subsectionForm.addEventListener("submit", handleSubsectionFormSubmitEvent);
     cleanupFns.push(() =>
       subsectionForm.removeEventListener("submit", handleSubsectionFormSubmitEvent)
+    );
+  }
+  if (subsectionTimeMapOptions) {
+    subsectionTimeMapOptions.addEventListener("change", handleSubsectionTimeMapChange);
+    cleanupFns.push(() =>
+      subsectionTimeMapOptions.removeEventListener("change", handleSubsectionTimeMapChange)
     );
   }
   if (subsectionTaskStartFromInput && subsectionTaskStartFromClearBtn) {

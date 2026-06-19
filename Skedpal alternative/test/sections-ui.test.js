@@ -15,6 +15,8 @@ class FakeElement {
     this.value = "";
     this.disabled = false;
     this.checked = false;
+    this.validationMessage = "";
+    this.reportValidityCalled = false;
     this._handlers = {};
     this._classSet = new Set();
     this.classList = {
@@ -73,11 +75,12 @@ class FakeElement {
   }
 
   querySelectorAll(selector) {
-    if (selector !== "input[type='checkbox']:checked") {return [];}
+    if (selector !== "input[type='checkbox']:checked" && selector !== "input[type='checkbox']") {return [];}
     const matches = [];
     const walk = (node) => {
       if (!node) {return;}
-      if (node.tagName === "INPUT" && node.type === "checkbox" && node.checked) {
+      const isCheckbox = node.tagName === "INPUT" && node.type === "checkbox";
+      if (isCheckbox && (selector !== "input[type='checkbox']:checked" || node.checked)) {
         matches.push(node);
       }
       (node.children || []).forEach(walk);
@@ -88,6 +91,15 @@ class FakeElement {
 
   querySelector() {
     return null;
+  }
+
+  setCustomValidity(message) {
+    this.validationMessage = String(message || "");
+  }
+
+  reportValidity() {
+    this.reportValidityCalled = true;
+    return !this.validationMessage;
   }
 
   setAttribute(name, value) {
@@ -218,6 +230,8 @@ function resetElements() {
     el.value = "";
     el.disabled = false;
     el.checked = false;
+    el.validationMessage = "";
+    el.reportValidityCalled = false;
     el._classSet = new Set();
     el._focused = false;
     el._selected = false;
@@ -351,6 +365,7 @@ wireDomRefs();
 const sectionsModule = await import("../src/ui/sections.js");
 const favoritesModule = await import("../src/ui/sections-favorites.js");
 const sectionsDataModule = await import("../src/ui/sections-data.js");
+const { hasRequiredTimeMapSelection } = await import("../src/ui/sections-helpers.js");
 const {
   handleTaskTitleInputBackspace,
   handleTaskTitleConversionPreviewClick,
@@ -935,6 +950,35 @@ describe("sections ui", () => {
     assert.strictEqual(checkbox?.checked, true);
   });
 
+  it("blocks subsection modal save when no regular TimeMap is selected", async () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      defaultTimeMapId: "tm-work",
+      sections: [{ id: "s1", name: "Work" }],
+      subsections: { s1: [] }
+    };
+    state.tasksTimeMapsCache = [{ id: "tm-work", name: "Work" }];
+
+    sectionsModule.openSubsectionModal("s1");
+    elementMap.get("subsection-name").value = "Planning";
+    const checkbox = findByTestAttr(domRefs.subsectionTimeMapOptions, "timemap-option-checkbox");
+    checkbox.checked = false;
+
+    await sectionsModule.handleSubsectionFormSubmit();
+
+    assert.strictEqual(checkbox.validationMessage, "Select at least one TimeMap.");
+    assert.strictEqual(checkbox.reportValidityCalled, true);
+    assert.strictEqual(state.settingsCache.subsections.s1.length, 0);
+    assert.strictEqual(domRefs.subsectionFormWrap.classList.contains("hidden"), false);
+  });
+
+  it("requires a regular TimeMap selection for subsection templates", () => {
+    assert.strictEqual(hasRequiredTimeMapSelection(["tm-work"]), true);
+    assert.strictEqual(hasRequiredTimeMapSelection(["external-calendar:cal-1"]), false);
+    assert.strictEqual(hasRequiredTimeMapSelection([]), false);
+    assert.strictEqual(hasRequiredTimeMapSelection(null), false);
+  });
+
   it("inherits parent subsection template when adding a child", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.taskTemplatesCache = [{ id: "tpl-1", title: "Bugfix Template" }];
@@ -1155,8 +1199,9 @@ describe("sections ui", () => {
   it("saves edits when submitting an existing subsection form", async () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.taskTemplatesCache = [{ id: "tpl-1", title: "Default Template" }];
+    state.tasksTimeMapsCache = [{ id: "tm-work", name: "Work" }];
     state.settingsCache.subsections = {
-      s1: [{ id: "sub1", name: "Deep", parentId: "" }]
+      s1: [{ id: "sub1", name: "Deep", parentId: "", template: { timeMapIds: ["tm-work"] } }]
     };
     sectionsModule.openSubsectionModal("s1", "", "sub1");
 
@@ -1209,15 +1254,21 @@ describe("sections ui", () => {
   });
 
   it("adds a new subsection when the form is not editing", async () => {
-    state.settingsCache.sections = [{ id: "s1", name: "Work" }];
-    state.settingsCache.subsections = { s1: [] };
-    domRefs.subsectionSectionIdInput.value = "s1";
+    state.settingsCache = {
+      ...state.settingsCache,
+      defaultTimeMapId: "tm-work",
+      sections: [{ id: "s1", name: "Work" }],
+      subsections: { s1: [] }
+    };
+    state.tasksTimeMapsCache = [{ id: "tm-work", name: "Work" }];
+    sectionsModule.openSubsectionModal("s1");
     domRefs.subsectionNameInput.value = "Inbox";
 
     await sectionsModule.handleSubsectionFormSubmit();
 
     assert.strictEqual(state.settingsCache.subsections.s1.length, 1);
     assert.strictEqual(state.settingsCache.subsections.s1[0].name, "Inbox");
+    assert.deepStrictEqual(state.settingsCache.subsections.s1[0].template.timeMapIds, ["tm-work"]);
   });
 
   it("removes a subsection and moves tasks to the parent", async () => {

@@ -79,10 +79,7 @@ class FakeElement {
   closest(selector) {
     let current = this;
     while (current) {
-      if (
-        selector === ".calendar-event-modal__panel" &&
-        current.className.split(" ").includes("calendar-event-modal__panel")
-      ) {
+      if (selector.startsWith(".") && current.className.split(" ").includes(selector.slice(1))) {
         return current;
       }
       current = current.parentElement;
@@ -837,6 +834,41 @@ describe("calendar event modal", () => {
 
     assert.ok(renderedTasks);
     assert.ok(state.tasksCache.find((task) => task.id === "task-1")?.startFrom?.includes("2026-01-09"));
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+  });
+
+  it("keeps the calendar task modal open while selecting a defer date", async () => {
+    let renderedTasks = null;
+    window.__skedpalRenderCalendar = async (tasks) => {
+      renderedTasks = tasks;
+    };
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+    const datePickerModal = new FakeElement("div");
+    datePickerModal.className = "date-picker-modal";
+    const dayButton = new FakeElement("button");
+    datePickerModal.appendChild(dayButton);
+
+    initCalendarEventModal();
+    openCalendarEventModal(eventMeta);
+    datePickerModal.children = [];
+    dayButton.parentElement = null;
+    refs.documentListeners.click({
+      target: dayButton,
+      composedPath: () => [dayButton, datePickerModal, document.body]
+    });
+
+    assert.strictEqual(refs.modal.classList.contains("hidden"), false);
+
+    refs.defer.value = "2026-01-08";
+    await refs.defer.listeners.change({ target: refs.defer });
+
+    assert.ok(renderedTasks);
+    assert.ok(state.tasksCache.find((task) => task.id === "task-1")?.startFrom?.includes("2026-01-08"));
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
   });
 

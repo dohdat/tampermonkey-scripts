@@ -296,12 +296,23 @@ function isClickOnCalendarEvent(target) {
   return false;
 }
 
+function isClickInsideDatePicker(event) {
+  const path = typeof event?.composedPath === "function" ? event.composedPath() : [];
+  if (path.some((node) => node?.classList?.contains?.("date-picker-modal"))) {
+    return true;
+  }
+  const target = event?.target;
+  if (!target || typeof target.closest !== "function") {return false;}
+  return Boolean(target.closest(".date-picker-modal"));
+}
+
 function handleCalendarModalOutsideClick(event) {
   if (!isCalendarModalOpen()) {return;}
   const calendarEventModal = domRefs.calendarEventModal;
   const panel = getCalendarEventModalPanel(calendarEventModal);
   if (!panel) {return;}
   if (isClickInsideModal(event?.target, panel)) {return;}
+  if (isClickInsideDatePicker(event)) {return;}
   if (isClickOnCalendarEvent(event?.target)) {return;}
   closeCalendarEventModal();
 }

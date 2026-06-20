@@ -704,10 +704,10 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event--pinned,')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] [data-event-pinned="true"]{box-shadow:inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98),inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.24),0 16px 30px rgba(var(--color-black-rgb),.28),0 0 24px rgba(var(--color-lime-400-rgb),.18)}')
+      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] [data-event-pinned="true"]{box-shadow:inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98),0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22)}')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event--selected[data-event-pinned="true"]{box-shadow:inset var(--size-3px) 0 0 var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9)),inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98)')
+      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event--selected[data-event-pinned="true"]{box-shadow:inset var(--size-3px) 0 0 var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9)),inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98),0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22)}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .open-in-new-tab-icon{opacity:0!important;transform:none!important;transition:none!important}')
@@ -733,7 +733,7 @@ describe("app shell layout", () => {
       !css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-complete,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-streak-wrap')
     );
     assert.ok(
-      css.includes('.calendar-event--pinned,[data-event-pinned="true"]{border-color:rgba(var(--color-lime-300-rgb),.72)!important;background-image:linear-gradient(90deg,rgba(var(--color-lime-400-rgb),.98),rgba(var(--color-lime-300-rgb),.98));background-repeat:no-repeat;background-position:top left;background-size:100% var(--size-4px);box-shadow:inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98),inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.24),0 16px 30px rgba(var(--color-black-rgb),.28),0 0 24px rgba(var(--color-lime-400-rgb),.18)}')
+      css.includes('.calendar-event--pinned,[data-event-pinned="true"]{border-color:rgba(var(--color-lime-300-rgb),.72)!important;background-image:linear-gradient(90deg,rgba(var(--color-lime-400-rgb),.98),rgba(var(--color-lime-300-rgb),.98));background-repeat:no-repeat;background-position:top left;background-size:100% var(--size-4px);box-shadow:inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98),0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22)}')
     );
     assert.ok(
       css.includes(".calendar-event-pin-ribbon{position:absolute;top:var(--space-0-35);right:var(--space-0-35);display:flex;align-items:center;justify-content:center;width:var(--size-20px);height:var(--size-20px);border-radius:var(--radius-ui-sm);background:transparent;box-shadow:none;opacity:0;visibility:hidden;transform:translate3d(0, calc(var(--size-1px) * -1), 0);transition:opacity var(--motion-base) ease,transform var(--motion-base) ease,box-shadow var(--motion-base) ease,background var(--motion-base) ease}")

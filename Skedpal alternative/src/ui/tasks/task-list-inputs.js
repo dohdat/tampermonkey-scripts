@@ -52,6 +52,12 @@ function getAddTaskInputContext(input) {
   return { sectionId, subsectionId, parentTask };
 }
 
+async function maybeAutoSortPastedRootTasks(payloads) {
+  const firstPayload = payloads[0];
+  if (firstPayload.subtaskParentId) {return;}
+  await maybeAutoSortSubsectionOnAdd(firstPayload.section || "", firstPayload.subsection || "");
+}
+
 export async function handleTaskListInputKeydown(event, options = {}) {
   const input = event.target;
   if (!(input instanceof HTMLElement)) {return;}
@@ -102,8 +108,7 @@ export async function handleTaskListInputPaste(event, { refreshTasksFn = noopAsy
     const createdTasks = await saveQuickAddTaskWithTemplate(payload, taskSnapshot);
     taskSnapshot = [...taskSnapshot, ...createdTasks];
   }
-  const firstPayload = payloads[0];
-  await maybeAutoSortSubsectionOnAdd(firstPayload.section || "", firstPayload.subsection || "");
+  await maybeAutoSortPastedRootTasks(payloads);
   await refreshTasksFn();
   collapseAddTaskRowForInput(input);
   window.dispatchEvent(new Event("skedpal:tasks-updated"));

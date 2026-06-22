@@ -159,6 +159,37 @@ describe("task duplication", () => {
     assert.deepStrictEqual(calls, ["sort:s1:sub1", "load"]);
   });
 
+  it("does not auto-sort root siblings after duplicating a subtask", async () => {
+    const tasks = [
+      {
+        id: "task-1",
+        title: "Nested original",
+        section: "s1",
+        subsection: "sub1",
+        order: 1,
+        subtaskParentId: "parent-1",
+        completed: false
+      }
+    ];
+    const calls = [];
+
+    const duplicates = await saveDuplicatedTaskTree("task-1", tasks, {
+      saveTask: async () => {
+        calls.push("save");
+      },
+      maybeAutoSortSubsectionOnAdd: async () => {
+        calls.push("sort");
+      },
+      loadTasks: async () => {
+        calls.push("load");
+      }
+    });
+
+    assert.strictEqual(duplicates.length, 1);
+    assert.strictEqual(duplicates[0].subtaskParentId, "parent-1");
+    assert.deepStrictEqual(calls, ["save", "load"]);
+  });
+
   it("skips duplicate work when the task is missing", async () => {
     const calls = [];
     const duplicates = await saveDuplicatedTaskTree("missing", [], {

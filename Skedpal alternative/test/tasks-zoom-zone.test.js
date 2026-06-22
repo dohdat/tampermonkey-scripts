@@ -28,6 +28,10 @@ class FakeElement {
     return child;
   }
 
+  querySelector() {
+    return null;
+  }
+
   setAttribute(name, value) {
     this.attributes[name] = value;
     if (name.startsWith("data-")) {
@@ -91,5 +95,51 @@ describe("tasks zoom zone", () => {
     assert.strictEqual(zone.children[0].dataset.addTaskRow, "true");
     assert.strictEqual(zone.children[0].dataset.sectionId, "section-1");
     assert.strictEqual(zone.children[0].dataset.subsectionId, "sub-1");
+  });
+
+  it("keeps the zoom parent outside the sortable child zone", () => {
+    state.zoomFilter = true;
+    const parent = {
+      id: "parent",
+      title: "Parent",
+      section: "section-1",
+      subsection: "sub-1",
+      durationMin: 30
+    };
+    const child = {
+      id: "child",
+      title: "Child",
+      section: "section-1",
+      subsection: "sub-1",
+      subtaskParentId: "parent",
+      durationMin: 30
+    };
+    const context = {
+      tasks: [parent, child],
+      timeMapById: new Map(),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 60,
+      getTaskDepthById: (id) => (id === "child" ? 1 : 0),
+      missedTaskRowById: new Map(),
+      sequentialFutureBlockedReasonByTaskId: new Map()
+    };
+
+    const container = buildZoomTaskZone(
+      [parent, child],
+      context,
+      "token",
+      { sectionId: "section-1", subsectionId: "sub-1", parentId: "parent" },
+      () => false
+    );
+    const parentAnchor = container.children[0];
+    const zone = container.children[1];
+
+    assert.strictEqual(container.dataset.testSkedpal, "task-zoom-container");
+    assert.strictEqual(parentAnchor.dataset.zoomParentAnchor, "true");
+    assert.ok(!parentAnchor.classList.contains(TASK_ZONE_CLASS));
+    assert.ok(zone.classList.contains(TASK_ZONE_CLASS));
+    assert.strictEqual(zone.children[0].dataset.taskId, "child");
+    assert.strictEqual(zone.children.some((childNode) => childNode.dataset.taskId === "parent"), false);
   });
 });

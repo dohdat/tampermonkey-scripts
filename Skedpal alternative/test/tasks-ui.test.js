@@ -97,6 +97,171 @@ describe("task reorder", () => {
     assert.strictEqual(byId.get("moved")?.section, "s2");
   });
 
+  it("scopes zoomed parent child reorders away from same-section root tasks", () => {
+    const tasks = [
+      { id: "above", title: "Above", section: "s1", subsection: "", order: 1, subtaskParentId: null },
+      { id: "parent", title: "Parent", section: "s1", subsection: "", order: 2, subtaskParentId: null },
+      { id: "child-a", title: "Child A", section: "s1", subsection: "", order: 1, subtaskParentId: "parent" },
+      { id: "child-b", title: "Child B", section: "s1", subsection: "", order: 2, subtaskParentId: "parent" },
+      { id: "below", title: "Below", section: "s1", subsection: "", order: 3, subtaskParentId: null }
+    ];
+
+    const result = computeTaskReorderUpdates(tasks, "child-b", "s1", "", "child-a", {
+      reorderParentId: "parent",
+      targetOrderIds: ["parent", "child-b", "child-a"]
+    });
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(result.changed, true);
+    assert.strictEqual(byId.has("above"), false);
+    assert.strictEqual(byId.has("parent"), false);
+    assert.strictEqual(byId.has("below"), false);
+    assert.strictEqual(byId.get("child-b")?.order, 1);
+    assert.strictEqual(byId.get("child-a")?.order, 2);
+  });
+
+  it("scopes zoomed parent multi-child reorders away from same-section root tasks", () => {
+    const tasks = [
+      { id: "above", title: "Above", section: "s1", subsection: "", order: 1, subtaskParentId: null },
+      { id: "parent", title: "Parent", section: "s1", subsection: "", order: 2, subtaskParentId: null },
+      { id: "child-a", title: "Child A", section: "s1", subsection: "", order: 1, subtaskParentId: "parent" },
+      { id: "child-b", title: "Child B", section: "s1", subsection: "", order: 2, subtaskParentId: "parent" },
+      { id: "child-c", title: "Child C", section: "s1", subsection: "", order: 3, subtaskParentId: "parent" },
+      { id: "below", title: "Below", section: "s1", subsection: "", order: 3, subtaskParentId: null }
+    ];
+
+    const result = computeTaskReorderUpdatesForMultiple(
+      tasks,
+      ["child-b", "child-c"],
+      "s1",
+      "",
+      "child-a",
+      {
+        reorderParentId: "parent",
+        targetOrderIds: ["parent", "child-b", "child-c", "child-a"]
+      }
+    );
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(result.changed, true);
+    assert.strictEqual(byId.has("above"), false);
+    assert.strictEqual(byId.has("parent"), false);
+    assert.strictEqual(byId.has("below"), false);
+    assert.strictEqual(byId.get("child-b")?.order, 1);
+    assert.strictEqual(byId.get("child-c")?.order, 2);
+    assert.strictEqual(byId.get("child-a")?.order, 3);
+  });
+
+  it("updates source and destination sibling orders for scoped parent changes", () => {
+    const tasks = [
+      { id: "parent-a", section: "s1", subsection: "", order: 1, subtaskParentId: null },
+      { id: "parent-b", section: "s1", subsection: "", order: 2, subtaskParentId: null },
+      { id: "move", section: "s1", subsection: "", order: 1, subtaskParentId: "parent-a" },
+      { id: "stay", section: "s1", subsection: "", order: 2, subtaskParentId: "parent-a" },
+      { id: "dest", section: "s1", subsection: "", order: 1, subtaskParentId: "parent-b" }
+    ];
+
+    const result = computeTaskReorderUpdates(tasks, "move", "s1", "", "dest", {
+      reorderParentId: "parent-b",
+      targetOrderIds: ["parent-b", "move", "dest"]
+    });
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(byId.get("stay")?.order, 1);
+    assert.strictEqual(byId.get("stay")?.subtaskParentId, "parent-a");
+    assert.strictEqual(byId.get("move")?.order, 1);
+    assert.strictEqual(byId.get("move")?.subtaskParentId, "parent-b");
+    assert.strictEqual(byId.get("dest")?.order, 2);
+  });
+
+  it("appends scoped child reorders when there is no drop-before task", () => {
+    const tasks = [
+      { id: "parent", section: "s1", subsection: "", order: 1, subtaskParentId: null },
+      { id: "child-a", section: "s1", subsection: "", order: 1, subtaskParentId: "parent" },
+      { id: "child-b", section: "s1", subsection: "", order: 2, subtaskParentId: "parent" }
+    ];
+
+    const result = computeTaskReorderUpdates(tasks, "child-a", "s1", "", null, {
+      reorderParentId: "parent"
+    });
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(byId.get("child-b")?.order, 1);
+    assert.strictEqual(byId.get("child-a")?.order, 2);
+  });
+
+  it("keeps the parent root order unchanged when appending a child before the next root", () => {
+    const tasks = [
+      { id: "above", section: "s1", subsection: "", order: 1, subtaskParentId: null },
+      { id: "parent", section: "s1", subsection: "", order: 2, subtaskParentId: null },
+      { id: "child-a", section: "s1", subsection: "", order: 1, subtaskParentId: "parent" },
+      { id: "child-b", section: "s1", subsection: "", order: 2, subtaskParentId: "parent" },
+      { id: "next-root", section: "s1", subsection: "", order: 3, subtaskParentId: null }
+    ];
+
+    const result = computeTaskReorderUpdates(tasks, "child-a", "s1", "", null, {
+      reorderParentId: "parent",
+      targetOrderIds: ["parent", "child-b", "child-a", "next-root"]
+    });
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(result.changed, true);
+    assert.strictEqual(byId.has("above"), false);
+    assert.strictEqual(byId.has("parent"), false);
+    assert.strictEqual(byId.has("next-root"), false);
+    assert.strictEqual(byId.get("child-b")?.order, 1);
+    assert.strictEqual(byId.get("child-a")?.order, 2);
+  });
+
+  it("ignores partial scoped DOM order from batched or virtualized child zones", () => {
+    const tasks = [
+      { id: "parent", section: "s1", subsection: "", order: 1, subtaskParentId: null },
+      { id: "child-a", section: "s1", subsection: "", order: 1, subtaskParentId: "parent" },
+      { id: "child-b", section: "s1", subsection: "", order: 2, subtaskParentId: "parent" },
+      { id: "child-c", section: "s1", subsection: "", order: 3, subtaskParentId: "parent" },
+      { id: "child-d", section: "s1", subsection: "", order: 4, subtaskParentId: "parent" },
+      { id: "below", section: "s1", subsection: "", order: 2, subtaskParentId: null }
+    ];
+
+    const result = computeTaskReorderUpdates(tasks, "child-d", "s1", "", "child-b", {
+      reorderParentId: "parent",
+      targetOrderIds: ["child-d", "child-b"]
+    });
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(result.changed, true);
+    assert.strictEqual(byId.has("parent"), false);
+    assert.strictEqual(byId.has("below"), false);
+    assert.strictEqual(byId.get("child-a")?.order, undefined);
+    assert.strictEqual(byId.get("child-d")?.order, 2);
+    assert.strictEqual(byId.get("child-b")?.order, 3);
+    assert.strictEqual(byId.get("child-c")?.order, 4);
+  });
+
+  it("supports scoped root reorders when parent id is empty", () => {
+    const tasks = [
+      { id: "a", section: "s1", subsection: "", order: 1, subtaskParentId: null },
+      { id: "b", section: "s1", subsection: "", order: 2, subtaskParentId: null }
+    ];
+
+    const result = computeTaskReorderUpdates(tasks, "b", "s1", "", "a", {
+      reorderParentId: "",
+      targetOrderIds: ["b", "a"]
+    });
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(byId.get("b")?.order, 1);
+    assert.strictEqual(byId.get("b")?.subtaskParentId, null);
+    assert.strictEqual(byId.get("a")?.order, 2);
+  });
+
+  it("returns unchanged when a scoped single moved id is missing", () => {
+    const result = computeTaskReorderUpdates([], "missing", "s1", "", null, {
+      reorderParentId: "parent"
+    });
+    assert.deepStrictEqual(result, { updates: [], changed: false });
+  });
+
   it("ignores drop targets within moved subtree", () => {
     const tasks = [
       { id: "p1", title: "Parent", section: "s1", subsection: "", order: 1 },
@@ -129,6 +294,36 @@ describe("task reorder", () => {
     assert.strictEqual(byId.get("t1").order, 2);
   });
 
+  it("ignores a self drop-before id when reordering one task", () => {
+    const tasks = [
+      { id: "t1", title: "First", section: "s1", subsection: "", order: 1 },
+      { id: "t2", title: "Second", section: "s1", subsection: "", order: 2 }
+    ];
+    const result = computeTaskReorderUpdates(tasks, "t1", "s1", "", "t1");
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(byId.get("t2").order, 1);
+    assert.strictEqual(byId.get("t1").order, 2);
+  });
+
+  it("ignores partial root DOM order from virtualized task zones", () => {
+    const tasks = [
+      { id: "a", title: "First", section: "s1", subsection: "", order: 1 },
+      { id: "b", title: "Second", section: "s1", subsection: "", order: 2 },
+      { id: "c", title: "Third", section: "s1", subsection: "", order: 3 },
+      { id: "d", title: "Fourth", section: "s1", subsection: "", order: 4 }
+    ];
+    const result = computeTaskReorderUpdates(tasks, "d", "s1", "", "b", {
+      targetOrderIds: ["d", "b"]
+    });
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(byId.has("a"), false);
+    assert.strictEqual(byId.get("d")?.order, 2);
+    assert.strictEqual(byId.get("b")?.order, 3);
+    assert.strictEqual(byId.get("c")?.order, 4);
+  });
+
   it("reorders multiple roots across sections", () => {
     const tasks = [
       { id: "root-a", title: "Root A", section: "s1", subsection: "", order: 1, subtaskParentId: null },
@@ -145,6 +340,26 @@ describe("task reorder", () => {
     assert.strictEqual(byId.get("root-b").section, "s2");
     assert.strictEqual(byId.get("root-b").order, 2);
     assert.strictEqual(byId.get("dest").order, 3);
+  });
+
+  it("filters missing ids and selected descendants in multi-root reorders", () => {
+    const tasks = [
+      { id: "parent", section: "s1", subsection: "", order: 1, subtaskParentId: null },
+      { id: "child", section: "s1", subsection: "", order: 1, subtaskParentId: "parent" },
+      { id: "other", section: "s1", subsection: "", order: 2, subtaskParentId: null }
+    ];
+    const result = computeTaskReorderUpdatesForMultiple(
+      tasks,
+      ["parent", "child", "missing"],
+      "s1",
+      "",
+      null
+    );
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(byId.get("other").order, 1);
+    assert.strictEqual(byId.get("parent").order, 2);
+    assert.strictEqual(byId.get("child").order, 3);
   });
 });
 
@@ -348,6 +563,35 @@ describe("task defaults", () => {
     assert.strictEqual(normalized[0].order, 1);
   });
 
+  it("normalizes root and child task orders in separate parent scopes", async () => {
+    const tasks = [
+      { id: "parent", title: "Parent", section: "s1", subsection: "sub1", order: 1 },
+      {
+        id: "child",
+        title: "Child",
+        section: "s1",
+        subsection: "sub1",
+        subtaskParentId: "parent",
+        order: 1
+      },
+      { id: "next-root", title: "Next root", section: "s1", subsection: "sub1" },
+      {
+        id: "next-child",
+        title: "Next child",
+        section: "s1",
+        subsection: "sub1",
+        subtaskParentId: "parent"
+      }
+    ];
+
+    const normalized = await ensureTaskIds(tasks);
+
+    assert.strictEqual(normalized[0].order, 1);
+    assert.strictEqual(normalized[1].order, 1);
+    assert.strictEqual(normalized[2].order, 2);
+    assert.strictEqual(normalized[3].order, 2);
+  });
+
   it("preserves valid arrays and repeat objects while normalizing order numbers", async () => {
     const tasks = [
       {
@@ -516,5 +760,73 @@ describe("multi reorder", () => {
     const tasks = [{ id: "t1", section: "s1", subsection: "", order: 1, subtaskParentId: null }];
     const result = computeTaskReorderUpdatesForMultiple(tasks, ["missing"], "s1", "", null);
     assert.deepStrictEqual(result, { updates: [], changed: false });
+  });
+
+  it("returns unchanged when all scoped multi-move ids are missing", () => {
+    const tasks = [{ id: "t1", section: "s1", subsection: "", order: 1, subtaskParentId: null }];
+    const result = computeTaskReorderUpdatesForMultiple(tasks, ["missing"], "s1", "", null, {
+      reorderParentId: "parent"
+    });
+    assert.deepStrictEqual(result, { updates: [], changed: false });
+  });
+
+  it("returns unchanged for empty scoped multi-move input", () => {
+    const tasks = [{ id: "t1", section: "s1", subsection: "", order: 1, subtaskParentId: null }];
+    const result = computeTaskReorderUpdatesForMultiple(tasks, [], "s1", "", null, {
+      reorderParentId: "parent"
+    });
+    assert.deepStrictEqual(result, { updates: [], changed: false });
+  });
+
+  it("returns unchanged for mixed-source scoped multi-move roots", () => {
+    const tasks = [
+      { id: "a", section: "s1", subsection: "", order: 1, subtaskParentId: "parent" },
+      { id: "b", section: "s2", subsection: "", order: 1, subtaskParentId: "parent" }
+    ];
+    const result = computeTaskReorderUpdatesForMultiple(tasks, ["a", "b"], "s1", "", null, {
+      reorderParentId: "parent"
+    });
+    assert.deepStrictEqual(result, { updates: [], changed: false });
+  });
+
+  it("ignores selected descendants during scoped multi-move root detection", () => {
+    const tasks = [
+      { id: "parent", section: "s1", subsection: "", order: 1, subtaskParentId: null },
+      { id: "child-a", section: "s1", subsection: "", order: 1, subtaskParentId: "parent" },
+      { id: "grandchild", section: "s1", subsection: "", order: 1, subtaskParentId: "child-a" },
+      { id: "child-b", section: "s1", subsection: "", order: 2, subtaskParentId: "parent" }
+    ];
+
+    const result = computeTaskReorderUpdatesForMultiple(
+      tasks,
+      ["child-a", "grandchild"],
+      "s1",
+      "",
+      null,
+      { reorderParentId: "parent" }
+    );
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(byId.get("child-b")?.order, 1);
+    assert.strictEqual(byId.get("child-a")?.order, 2);
+    assert.strictEqual(byId.has("grandchild"), false);
+  });
+
+  it("supports scoped root multi-reorders when parent id is empty", () => {
+    const tasks = [
+      { id: "a", section: "s1", subsection: "", order: 1, subtaskParentId: null },
+      { id: "b", section: "s1", subsection: "", order: 2, subtaskParentId: null },
+      { id: "c", section: "s1", subsection: "", order: 3, subtaskParentId: null }
+    ];
+
+    const result = computeTaskReorderUpdatesForMultiple(tasks, ["b", "c"], "s1", "", "a", {
+      reorderParentId: "",
+      targetOrderIds: ["b", "c", "a"]
+    });
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(byId.get("b")?.order, 1);
+    assert.strictEqual(byId.get("c")?.order, 2);
+    assert.strictEqual(byId.get("a")?.order, 3);
   });
 });

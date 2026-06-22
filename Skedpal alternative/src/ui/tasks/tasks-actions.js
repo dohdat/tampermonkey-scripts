@@ -512,7 +512,7 @@ export async function handleTaskSubmit(event, options = {}) {
     await deps.updateParentTaskDescendantsFn(values.id, updatedTask);
   }
   deps.resetTaskFormFn(true);
-  if (isNewTask) {
+  if (isNewTask && !updatedTask.subtaskParentId) {
     await deps.maybeAutoSortSubsectionOnAddFn(updatedTask.section, updatedTask.subsection);
   }
   await deps.loadTasksFn();

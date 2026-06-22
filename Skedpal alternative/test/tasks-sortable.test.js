@@ -281,6 +281,40 @@ describe("task sortable", () => {
     assert.strictEqual(parentId, "parent");
   });
 
+  it("keeps a subtask attached when dropped before the next root task", () => {
+    const parent = { id: "parent", section: "s1", subsection: "" };
+    const previousSibling = {
+      id: "sibling",
+      section: "s1",
+      subsection: "",
+      subtaskParentId: "parent"
+    };
+    const nextRoot = { id: "next-root", section: "s1", subsection: "" };
+    const moved = {
+      id: "moved",
+      section: "s1",
+      subsection: "",
+      subtaskParentId: "parent"
+    };
+    const byId = new Map([
+      [parent.id, parent],
+      [previousSibling.id, previousSibling],
+      [nextRoot.id, nextRoot],
+      [moved.id, moved]
+    ]);
+
+    const parentId = getDesiredParentIdForDrop({
+      dropBeforeTask: nextRoot,
+      prevTask: previousSibling,
+      movedTask: moved,
+      movedSubtreeIds: new Set(["moved"]),
+      targetKey: "s1__",
+      findTaskById: (id) => byId.get(id) || null
+    });
+
+    assert.strictEqual(parentId, "parent");
+  });
+
   it("lets a selected root task group drop under the previous root task", () => {
     const previous = { id: "previous", section: "s1", subsection: "" };
     const moved = { id: "moved", section: "s1", subsection: "", subtaskParentId: null };
@@ -441,6 +475,29 @@ describe("task sortable", () => {
     assert.strictEqual(
       didSortableEventMoveDom({ from: source, to: source, oldIndex: 1, newIndex: 1 }),
       false
+    );
+  });
+
+  it("scopes same-parent subtask reorders outside task zoom zones", async () => {
+    installTasksSortableDomStubs();
+    const { resolveScopedReorderParentId } = await import(
+      "../src/ui/tasks/task-reorder-scoped.js"
+    );
+    const tasks = new Map([
+      ["parent", { id: "parent", subtaskParentId: null }],
+      ["child-a", { id: "child-a", subtaskParentId: "parent" }],
+      ["child-b", { id: "child-b", subtaskParentId: "parent" }],
+      ["root-p2", { id: "root-p2", subtaskParentId: null }]
+    ]);
+    const findTaskById = (id) => tasks.get(id) || null;
+
+    assert.strictEqual(
+      resolveScopedReorderParentId("", "parent", ["child-b"], findTaskById),
+      "parent"
+    );
+    assert.strictEqual(
+      resolveScopedReorderParentId("", "", ["root-p2"], findTaskById),
+      undefined
     );
   });
 

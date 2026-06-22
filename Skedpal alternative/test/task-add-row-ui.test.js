@@ -26,7 +26,7 @@ import {
 } from "../src/ui/tasks/task-add-row.js";
 import { handleAddTaskInputBackspace } from "../src/ui/tasks/task-add-row-backspace.js";
 import { handleTaskListInputKeydown, handleTaskListInputPaste } from "../src/ui/tasks/task-list-inputs.js";
-import { deleteTask, getAllTasks } from "../src/data/db.js";
+import { deleteTask, getAllTasks, saveTask } from "../src/data/db.js";
 import { state } from "../src/ui/state/page-state.js";
 
 class FakeElement {
@@ -697,6 +697,77 @@ describe("task add row ui helpers", () => {
     );
     assert.deepStrictEqual(dispatched, ["skedpal:tasks-updated"]);
     await Promise.all(state.tasksCache.map((task) => deleteTask(task.id)));
+    state.tasksCache = [];
+  });
+
+  it("does not auto-sort root siblings after pasting multiple quick-add subtasks", async () => {
+    const parent = {
+      id: "parent-task",
+      title: "Parent task",
+      section: "sec-1",
+      subsection: "sub-1",
+      order: 1,
+      priority: 3
+    };
+    const sibling = {
+      id: "higher-priority-root",
+      title: "Higher priority root",
+      section: "sec-1",
+      subsection: "sub-1",
+      order: 2,
+      priority: 5
+    };
+    await saveTask(parent);
+    await saveTask(sibling);
+    state.tasksCache = [parent, sibling];
+    state.settingsCache = { ...state.settingsCache, autoSortNewTasks: true };
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1", parentTask: parent });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input._matches.add("[data-add-task-input]");
+    input.dataset.addTaskSection = "sec-1";
+    input.dataset.addTaskSubsection = "sub-1";
+    input.dataset.addTaskParent = "parent-task";
+    setTestCrypto({
+      randomUUID: (() => {
+        let counter = 0;
+        return () => {
+          counter += 1;
+          return `quick-subtask-batch-${counter}`;
+        };
+      })()
+    });
+
+    await handleTaskListInputPaste(
+      {
+        target: input,
+        clipboardData: { getData: () => "Child one\nChild two" },
+        preventDefault() {}
+      },
+      {
+        refreshTasksFn: async () => {
+          state.tasksCache = await getAllTasks();
+        }
+      }
+    );
+
+    const tasks = await getAllTasks();
+    const byId = new Map(tasks.map((task) => [task.id, task]));
+    const children = tasks.filter((task) => task.subtaskParentId === "parent-task");
+
+    assert.strictEqual(byId.get("parent-task").order, 1);
+    assert.strictEqual(byId.get("higher-priority-root").order, 2);
+    assert.deepStrictEqual(children.map((task) => task.title), ["Child one", "Child two"]);
+    await Promise.all(tasks.map((task) => deleteTask(task.id)));
     state.tasksCache = [];
   });
 

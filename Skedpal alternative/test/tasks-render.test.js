@@ -94,6 +94,7 @@ describe("tasks render", () => {
     assert.ok(zone.classList.contains(TASK_ZONE_CLASS));
     assert.strictEqual(zone.dataset.dropSection, "section-1");
     assert.strictEqual(zone.dataset.dropSubsection, "sub-1");
+    assert.strictEqual(zone.dataset.dropParent, "task-1");
     const addRow = findByTestAttr(zone, "task-add-row");
     assert.ok(addRow);
     assert.strictEqual(addRow.dataset.sectionId, "section-1");

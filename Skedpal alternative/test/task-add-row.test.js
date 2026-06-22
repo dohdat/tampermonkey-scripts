@@ -17,6 +17,7 @@ import {
 import {
   buildQuickAddTaskPayload,
   buildQuickAddTaskPayloadsFromTitles,
+  handleAddTaskInputSubmit,
   parseClipboardTaskTitles
 } from "../src/ui/tasks/task-add-row.js";
 import {
@@ -25,6 +26,7 @@ import {
 } from "../src/ui/tasks/task-quick-add-template.js";
 import { parseLocalDateInput } from "../src/ui/utils.js";
 import { state } from "../src/ui/state/page-state.js";
+import { saveTask } from "../src/data/db.js";
 
 function clearDb(dbName) {
   return new Promise((resolve, reject) => {
@@ -41,6 +43,10 @@ describe("task add row helpers", () => {
     state.taskTemplatesCache = [];
     state.collapsedTasks = new Set();
     state.pendingSettingsSave = null;
+    state.settingsCache = { ...state.settingsCache, autoSortNewTasks: false };
+    global.window = {
+      dispatchEvent: () => true
+    };
   });
 
   it("builds a quick-add payload with defaults and ordering", () => {
@@ -446,6 +452,53 @@ describe("task add row helpers", () => {
     assert.strictEqual(payload.subtaskParentId, parentTask.id);
     assert.strictEqual(payload.section, "sec-parent");
     assert.strictEqual(payload.subsection, "sub-parent");
+  });
+
+  it("does not auto-sort root siblings after quick-adding a subtask", async () => {
+    const parent = {
+      id: "parent-task",
+      title: "Parent task",
+      section: "section-a",
+      subsection: "sub-a",
+      order: 1,
+      priority: 3
+    };
+    const sibling = {
+      id: "higher-priority-root",
+      title: "Higher priority root",
+      section: "section-a",
+      subsection: "sub-a",
+      order: 2,
+      priority: 5
+    };
+    await saveTask(parent);
+    await saveTask(sibling);
+    state.tasksCache = [parent, sibling];
+    state.settingsCache = { ...state.settingsCache, autoSortNewTasks: true };
+    const row = {
+      dataset: {},
+      querySelector: () => null,
+      removeAttribute: () => {}
+    };
+    const input = {
+      value: "Child task",
+      dataset: {
+        addTaskSection: "section-a",
+        addTaskSubsection: "sub-a",
+        addTaskParent: "parent-task"
+      },
+      closest: () => row
+    };
+
+    const didSubmit = await handleAddTaskInputSubmit(input);
+    const tasks = await getAllTasks();
+    const byId = new Map(tasks.map((task) => [task.id, task]));
+    const child = tasks.find((task) => task.title === "Child task");
+
+    assert.strictEqual(didSubmit, true);
+    assert.strictEqual(byId.get("parent-task").order, 1);
+    assert.strictEqual(byId.get("higher-priority-root").order, 2);
+    assert.strictEqual(child.subtaskParentId, "parent-task");
   });
 
   it("defaults quick-add daily repeats to last completed day", () => {

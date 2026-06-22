@@ -44,6 +44,22 @@ function shouldKeepRootWhenAfterSubtask(prevTask, movedTask) {
   return Boolean(prevTask?.subtaskParentId && movedTask && !movedTask.subtaskParentId);
 }
 
+function resolveSubtaskParentBeforeRoot(dropBeforeTask, prevTask, movedTask, targetKey, findTaskById) {
+  const currentParentId = movedTask?.subtaskParentId || "";
+  if (!currentParentId || !dropBeforeTask || dropBeforeTask.subtaskParentId) {
+    return { found: false, parentId: null };
+  }
+  const parentTask = findTaskById(currentParentId);
+  const parentKey = getContainerKey(parentTask?.section, parentTask?.subsection);
+  if (!parentTask || parentKey !== targetKey) {
+    return { found: false, parentId: null };
+  }
+  if (prevTask?.id === currentParentId || prevTask?.subtaskParentId === currentParentId) {
+    return { found: true, parentId: currentParentId };
+  }
+  return { found: false, parentId: null };
+}
+
 export function getDesiredParentIdForDrop({
   dropBeforeTask,
   prevTask,
@@ -53,6 +69,14 @@ export function getDesiredParentIdForDrop({
   findTaskById,
   allowRootParentFromPrevious = false
 }) {
+  const subtaskParentBeforeRoot = resolveSubtaskParentBeforeRoot(
+    dropBeforeTask,
+    prevTask,
+    movedTask,
+    targetKey,
+    findTaskById
+  );
+  if (subtaskParentBeforeRoot.found) {return subtaskParentBeforeRoot.parentId;}
   const parentFromDropBefore = resolveParentId(
     dropBeforeTask,
     movedSubtreeIds,

@@ -56,7 +56,7 @@ export async function duplicateTaskTrees(taskIds = [], tasksCache = [], deps = {
     duplicates.push(...nextDuplicates);
     tasksWithNew.push(...nextDuplicates);
     const rootDuplicate = nextDuplicates[0];
-    if (!rootDuplicate) {return;}
+    if (!rootDuplicate || rootDuplicate.subtaskParentId) {return;}
     const section = rootDuplicate.section || "";
     const subsection = rootDuplicate.subsection || "";
     touchedContainers.set(`${section}\u0000${subsection}`, { section, subsection });

@@ -443,7 +443,7 @@ export async function handleAddTaskInputSubmit(input, { refreshTasksFn = noopAsy
     titleLiterals: literals
   });
   await saveQuickAddTaskWithTemplate(payload, state.tasksCache);
-  await maybeAutoSortSubsectionOnAdd(payload.section, payload.subsection);
+  if (!payload.subtaskParentId) {await maybeAutoSortSubsectionOnAdd(payload.section, payload.subsection);}
   await refreshTasksFn();
   collapseAddTaskRowForInput(input);
   window.dispatchEvent(new Event("skedpal:tasks-updated"));

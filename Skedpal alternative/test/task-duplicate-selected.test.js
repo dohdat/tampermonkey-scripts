@@ -70,6 +70,40 @@ describe("task duplicate selected", () => {
     assert.strictEqual(reloads, 1);
   });
 
+  it("does not auto-sort root siblings after duplicating selected subtasks", async () => {
+    const savedIds = [];
+    const autoSorted = [];
+    let reloads = 0;
+    const tasks = [
+      { id: "child-1", section: "work", subsection: "now", subtaskParentId: "parent-1" },
+      { id: "child-2", section: "work", subsection: "now", subtaskParentId: "parent-1" }
+    ];
+
+    const result = await duplicateTaskTrees(["child-1", "child-2"], tasks, {
+      getTaskAndDescendants: (taskId, tasksCache) =>
+        tasksCache.filter((task) => task.id === taskId),
+      buildDuplicateTasks: (originals) =>
+        originals.map((task) => ({
+          ...task,
+          id: `${task.id}-copy`
+        })),
+      saveTask: async (task) => {
+        savedIds.push(task.id);
+      },
+      loadTasks: async () => {
+        reloads += 1;
+      },
+      maybeAutoSortSubsectionOnAdd: async (section, subsection) => {
+        autoSorted.push(`${section}/${subsection}`);
+      }
+    });
+
+    assert.deepStrictEqual(result.rootIds, ["child-1", "child-2"]);
+    assert.deepStrictEqual(savedIds, ["child-1-copy", "child-2-copy"]);
+    assert.deepStrictEqual(autoSorted, []);
+    assert.strictEqual(reloads, 1);
+  });
+
   it("returns empty results when required persistence deps are missing", async () => {
     const result = await duplicateTaskTrees(["task-1"], [{ id: "task-1" }], {});
 

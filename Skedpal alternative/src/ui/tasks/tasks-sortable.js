@@ -19,6 +19,7 @@ import {
 import { state } from "../state/page-state.js";
 import { saveTask } from "../../data/db.js";
 import { computeTaskReorderUpdates, computeTaskReorderUpdatesForMultiple } from "./tasks.js";
+import { resolveScopedReorderParentId } from "./task-reorder-scoped.js";
 import { scheduleTaskVirtualizationUpdate } from "./task-virtualization.js";
 import { syncTaskSelectionToDom } from "./task-selection-utils.js";
 import {
@@ -148,6 +149,14 @@ function getSortableElement(sortableOrElement) {
   return sortableOrElement?.el || sortableOrElement || null;
 }
 
+function getEffectiveRootIdsForDrop(evt, movedTaskId) {
+  const movedTaskIds = getMovedTaskIdsFromEvent(evt);
+  const movedRootIds = movedTaskIds.length
+    ? getRootTaskIds(movedTaskIds, state.tasksCache)
+    : [movedTaskId];
+  return movedRootIds.length ? movedRootIds : [movedTaskId];
+}
+
 export function isKnownTaskDropZone(zone, settings = state.settingsCache) {
   const targetZone = getSortableElement(zone);
   if (!targetZone?.dataset || targetZone.dataset.dropSection === undefined) {return false;}
@@ -196,12 +205,14 @@ function buildSortContext(evt) {
   if (evt.from === evt.to && evt.oldIndex === evt.newIndex) {return null;}
   const targetSection = (targetZone.dataset.dropSection || "").trim();
   const targetSubsection = (targetZone.dataset.dropSubsection || "").trim();
+  const targetParent = (targetZone.dataset.dropParent || "").trim();
   const dropBeforeId = getDropBeforeId(evt.item);
   const prevTaskId = findPreviousTaskId(evt.item);
   return {
     movedTaskId,
     targetSection,
     targetSubsection,
+    targetParent,
     dropBeforeId,
     prevTaskId
   };
@@ -257,9 +268,13 @@ function computeReorderResult({
   targetSection,
   targetSubsection,
   dropBeforeId,
+  reorderParentId,
   targetOrderIds
 }) {
   const options = { targetOrderIds };
+  if (reorderParentId !== undefined) {
+    options.reorderParentId = reorderParentId;
+  }
   if (effectiveRootIds.length > 1) {
     return computeTaskReorderUpdatesForMultiple(
       state.tasksCache,
@@ -296,16 +311,13 @@ export async function handleTaskSortEnd(evt) {
     movedTaskId,
     targetSection,
     targetSubsection,
+    targetParent,
     dropBeforeId,
     prevTaskId
   } = context;
   const targetKey = getContainerKey(targetSection, targetSubsection);
+  const effectiveRootIds = getEffectiveRootIdsForDrop(evt, movedTaskId);
   const targetOrderIds = getTaskIdsFromZoneDom(evt.to);
-  const movedTaskIds = getMovedTaskIdsFromEvent(evt);
-  const movedRootIds = movedTaskIds.length
-    ? getRootTaskIds(movedTaskIds, state.tasksCache)
-    : [movedTaskId];
-  const effectiveRootIds = movedRootIds.length ? movedRootIds : [movedTaskId];
   const movedSubtreeIds = new Set(
     effectiveRootIds
       .flatMap((taskId) => getTaskAndDescendants(taskId, state.tasksCache))
@@ -331,12 +343,19 @@ export async function handleTaskSortEnd(evt) {
   const desiredParentTask = effectiveDesiredParentId
     ? state.tasksCache.find((task) => task.id === effectiveDesiredParentId)
     : null;
+  const reorderParentId = resolveScopedReorderParentId(
+    targetParent,
+    effectiveDesiredParentId,
+    effectiveRootIds,
+    findTaskById
+  );
   const reorderResult = computeReorderResult({
     effectiveRootIds,
     movedTaskId,
     targetSection,
     targetSubsection,
     dropBeforeId: adjustedDropBeforeId,
+    reorderParentId,
     targetOrderIds
   });
   let updates = reorderResult.updates || [];

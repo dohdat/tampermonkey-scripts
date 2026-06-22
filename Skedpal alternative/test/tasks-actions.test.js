@@ -1321,6 +1321,87 @@ describe("tasks actions", () => {
     ]);
   });
 
+  it("does not auto-sort root siblings after submitting a new subtask", async () => {
+    const calls = [];
+    const parentTask = { id: "parent-task", section: "s1", subsection: "sub-1" };
+
+    const createdTask = await handleTaskSubmit(
+      {
+        preventDefault: () => {}
+      },
+      {
+        getTaskFormValuesFn: () => ({
+          id: "task-child",
+          title: "Child follow-up",
+          durationMin: 30,
+          minBlockMin: 15,
+          priority: 3,
+          deadline: "",
+          startFrom: "",
+          link: "",
+          notes: "",
+          timeMapIds: ["tm-1"],
+          section: "s1",
+          subsection: "sub-1",
+          parentId: "parent-task",
+          templateId: "",
+          streakEnabled: false
+        }),
+        parseTitleLiteralListFn: () => [],
+        pruneTitleLiteralListFn: () => [],
+        parseTitleDatesFn: () => ({ title: "Child follow-up", reminderDays: [] }),
+        getTaskFormContextFn: () => ({
+          parentTask,
+          existingTask: null,
+          isParentTask: false
+        }),
+        resolveParsedRemindersFn: () => [],
+        validateTaskFormFn: () => "",
+        resolveTaskOrderFn: () => 2,
+        buildTaskPayloadFn: (values, _existingTask, _parentTask, _isParentTask, order) => ({
+          id: values.id,
+          title: values.title,
+          section: values.section,
+          subsection: values.subsection,
+          order,
+          subtaskParentId: values.parentId
+        }),
+        saveTaskFn: async (task) => {
+          calls.push(["save", task.id]);
+        },
+        applySelectedTemplateSubtasksFn: async () => {
+          calls.push("template-subtasks");
+        },
+        applyTaskAiSuggestionsFn: async () => {
+          calls.push("ai");
+        },
+        resetTaskFormFn: (shouldClose) => {
+          calls.push(["reset", shouldClose]);
+        },
+        maybeAutoSortSubsectionOnAddFn: async () => {
+          calls.push("auto-sort");
+        },
+        loadTasksFn: async () => {
+          calls.push("load");
+          return [];
+        },
+        requestCreateTaskOverlayCloseFn: () => {
+          calls.push("close-overlay");
+        }
+      }
+    );
+
+    assert.strictEqual(createdTask.subtaskParentId, "parent-task");
+    assert.deepStrictEqual(calls, [
+      ["save", "task-child"],
+      "template-subtasks",
+      "ai",
+      ["reset", true],
+      "load",
+      "close-overlay"
+    ]);
+  });
+
   it("collapses newly submitted tasks when selected templates create subtasks", async () => {
     const calls = [];
     state.collapsedTasks = new Set();

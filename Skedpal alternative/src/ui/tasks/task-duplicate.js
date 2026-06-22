@@ -123,7 +123,7 @@ export async function saveDuplicatedTaskTree(taskId, tasksCache, deps = {}) {
   } = plan;
   await Promise.all(duplicates.map((task) => saveTaskFn(task)));
   const rootDuplicate = duplicates[0] || null;
-  if (rootDuplicate) {
+  if (rootDuplicate && !rootDuplicate.subtaskParentId) {
     await maybeAutoSortSubsectionOnAddFn?.(rootDuplicate.section || "", rootDuplicate.subsection || "");
   }
   await loadTasksFn();

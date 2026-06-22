@@ -7,6 +7,10 @@ import {
   hasTaskNotesContent,
   renderTaskNotesHtml
 } from "./task-notes.js";
+import {
+  renderTaskNotesCheckboxes,
+  toggleTaskNotesCheckboxAtIndex
+} from "./task-notes-checkboxes.js";
 import { updateTaskDetailField } from "./task-detail-updates.js";
 
 const TASK_NOTES_COPY_FEEDBACK_MS = 1200;
@@ -127,11 +131,12 @@ function clearTaskNotesCopyFeedback(button) {
   resetTaskNotesButtonLabel(button, "Copy notes");
 }
 
-function buildTaskNotesBody(notesHtml) {
+function buildTaskNotesBody(notesHtml, { disableCheckboxes = false } = {}) {
   const body = document.createElement("div");
   body.className = "task-notes-rich task-notes-rich--expanded break-words text-sm leading-5 text-slate-200";
   body.setAttribute("data-test-skedpal", "task-notes");
   body.innerHTML = notesHtml;
+  renderTaskNotesCheckboxes(body, { disabled: disableCheckboxes });
   return body;
 }
 
@@ -214,22 +219,60 @@ function createTaskNotesEditHandler(task) {
   };
 }
 
+function resolveTaskNotesCheckboxTarget(target) {
+  const checkbox = target?.closest?.('[data-test-skedpal="task-notes-checkbox"]') || target;
+  if (checkbox?.dataset?.testSkedpal !== "task-notes-checkbox") {return null;}
+  return checkbox;
+}
+
+function createTaskNotesCheckboxHandler(task, getCheckboxInFlight, setCheckboxInFlight) {
+  return async function handleTaskNotesCheckboxChange(event) {
+    const checkbox = resolveTaskNotesCheckboxTarget(event.target);
+    if (!checkbox) {return;}
+    event.stopPropagation?.();
+    const nextNotes = toggleTaskNotesCheckboxAtIndex(
+      task?.notes || "",
+      Number(checkbox.dataset.taskNotesCheckboxIndex),
+      Boolean(checkbox.checked)
+    );
+    if (nextNotes === (task?.notes || "")) {return;}
+    if (getCheckboxInFlight()) {
+      checkbox.checked = !checkbox.checked;
+      return;
+    }
+    setCheckboxInFlight(true);
+    try {
+      await updateTaskDetailField(task, { notes: nextNotes });
+      task.notes = nextNotes;
+    } catch (error) {
+      console.warn("Failed to update task note checkbox.", error);
+      checkbox.checked = !checkbox.checked;
+    } finally {
+      setCheckboxInFlight(false);
+    }
+  };
+}
+
 function registerTaskNotesHandlers({
+  body,
   copyBtn,
   editBtn,
   clearBtn,
   handleCopyClick,
   handleEditClick,
   handleClearClick,
+  handleCheckboxChange,
   disableInteractions
 }) {
   if (disableInteractions) {
     return () => {};
   }
+  body.addEventListener("change", handleCheckboxChange);
   copyBtn.addEventListener("click", handleCopyClick);
   editBtn.addEventListener("click", handleEditClick);
   clearBtn.addEventListener("click", handleClearClick);
   return () => {
+    body.removeEventListener("change", handleCheckboxChange);
     copyBtn.removeEventListener("click", handleCopyClick);
     editBtn.removeEventListener("click", handleEditClick);
     clearBtn.removeEventListener("click", handleClearClick);
@@ -261,7 +304,7 @@ export function buildTaskNotesDetails(task, { disableInteractions = false } = {}
   label.innerHTML = `${noteIconSvg}<span>Notes</span>`;
 
   const { copyBtn, editBtn, clearBtn } = buildTaskNotesButtons();
-  const body = buildTaskNotesBody(notesHtml);
+  const body = buildTaskNotesBody(notesHtml, { disableCheckboxes: disableInteractions });
   const actions = buildTaskNotesActions([copyBtn, editBtn, clearBtn]);
 
   header.appendChild(label);
@@ -271,6 +314,7 @@ export function buildTaskNotesDetails(task, { disableInteractions = false } = {}
 
   let copyResetTimer = null;
   let clearInFlight = false;
+  let checkboxInFlight = false;
   const handleCopyClick = createTaskNotesCopyHandler(
     copyBtn,
     notesText,
@@ -288,13 +332,22 @@ export function buildTaskNotesDetails(task, { disableInteractions = false } = {}
     }
   );
   const handleEditClick = createTaskNotesEditHandler(task);
+  const handleCheckboxChange = createTaskNotesCheckboxHandler(
+    task,
+    () => checkboxInFlight,
+    (value) => {
+      checkboxInFlight = value;
+    }
+  );
   const cleanupInteractions = registerTaskNotesHandlers({
+    body,
     copyBtn,
     editBtn,
     clearBtn,
     handleCopyClick,
     handleEditClick,
     handleClearClick,
+    handleCheckboxChange,
     disableInteractions
   });
 

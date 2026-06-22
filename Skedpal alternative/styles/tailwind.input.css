@@ -354,6 +354,10 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-notes-rich strong{font-weight:600}
 .task-notes-rich em{font-style:italic}
 .task-notes-rich u{text-decoration:underline}
+.task-notes-checkbox{width:var(--size-14px);height:var(--size-14px);margin:0 var(--space-0-45) 0 0;accent-color:var(--color-lime-400);cursor:pointer;vertical-align:-0.15em}
+.task-notes-checkbox:disabled{cursor:default;opacity:.68}
+.task-notes-checkbox-label{transition:color var(--motion-base) ease,opacity var(--motion-base) ease,text-decoration-color var(--motion-base) ease}
+.task-notes-checkbox:checked+.task-notes-checkbox-label{color:var(--color-slate-400);opacity:.72;text-decoration:line-through;text-decoration-color:var(--color-lime-400);text-decoration-thickness:var(--size-2px)}
 .task-modal__section-grid{display:grid;gap:var(--space-0-75)}
 .task-modal__section-grid--two{grid-template-columns:repeat(auto-fit,minmax(var(--size-240px),1fr))}
 .task-modal__section-grid--three{grid-template-columns:repeat(auto-fit,minmax(var(--size-210px),1fr))}

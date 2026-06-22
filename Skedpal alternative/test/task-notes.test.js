@@ -1,5 +1,6 @@
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
+import { domRefs } from "../src/ui/constants.js";
 import { getTaskNotesInlineCommandState } from "../src/ui/tasks/task-notes-inline-state.js";
 import {
   executeTaskNotesToolbarCommandById,
@@ -204,6 +205,7 @@ let boldButton = null;
 let linkButton = null;
 let strikeButton = null;
 let codeButton = null;
+let checklistButton = null;
 let currentTaskNotesEditor = taskNotesEditor;
 let currentTaskNotesInput = taskNotesInput;
 
@@ -251,11 +253,14 @@ function mountTaskNotesEditor() {
   strikeButton.setAttribute("data-command-id", "strikethrough");
   codeButton = createMockElement({ tagName: "button" });
   codeButton.setAttribute("data-command-id", "codeblock");
+  checklistButton = createMockElement({ tagName: "button" });
+  checklistButton.setAttribute("data-command-id", "checklist");
   toolbar.appendChild(headingButton);
   toolbar.appendChild(boldButton);
   toolbar.appendChild(linkButton);
   toolbar.appendChild(strikeButton);
   toolbar.appendChild(codeButton);
+  toolbar.appendChild(checklistButton);
   taskNotesEditorWrap.appendChild(toolbar);
   taskNotesEditorWrap.appendChild(taskNotesEditor);
   taskNotesEditorWrap.appendChild(taskNotesInput);
@@ -364,6 +369,10 @@ const {
   setTaskNotesEditorValue,
   sanitizeTaskNotesHtml
 } = await import("../src/ui/tasks/task-notes.js");
+const {
+  renderTaskNotesCheckboxes,
+  toggleTaskNotesCheckboxAtIndex
+} = await import("../src/ui/tasks/task-notes-checkboxes.js");
 
 describe("task notes", () => {
   beforeEach(() => {
@@ -375,6 +384,8 @@ describe("task notes", () => {
     activeCommands = new Set();
     documentListeners.clear();
     windowListeners.clear();
+    domRefs.taskNotesEditor = null;
+    domRefs.taskNotesInput = null;
     consumeTaskNotesMouseDownState();
   });
 
@@ -419,6 +430,70 @@ describe("task notes", () => {
     assert.strictEqual(resolveTaskNotesAutoListCommand("1."), "insertorderedlist");
     assert.strictEqual(resolveTaskNotesAutoListCommand("1)"), "insertorderedlist");
     assert.strictEqual(resolveTaskNotesAutoListCommand("plain"), "");
+  });
+
+  it("renders markdown-style note checkbox markers as checkbox inputs", () => {
+    let replacement = null;
+    const textNode = {
+      nodeType: 3,
+      textContent: "- [ ] Add checkbox support",
+      replaceWith(node) {
+        replacement = node;
+      }
+    };
+
+    const count = renderTaskNotesCheckboxes({ childNodes: [textNode] });
+    const checkbox = replacement?.children?.[0];
+    const labelText = replacement?.children?.[1];
+
+    assert.strictEqual(count, 1);
+    assert.strictEqual(checkbox?.type, "checkbox");
+    assert.strictEqual(checkbox?.checked, false);
+    assert.strictEqual(checkbox?.dataset?.taskNotesCheckboxIndex, "0");
+    assert.strictEqual(checkbox?.dataset?.testSkedpal, "task-notes-checkbox");
+    assert.strictEqual(labelText?.dataset?.testSkedpal, "task-notes-checkbox-label");
+    assert.strictEqual(labelText?.className, "task-notes-checkbox-label");
+    assert.strictEqual(labelText?.textContent, "Add checkbox support");
+  });
+
+  it("renders checked note checkbox markers as disabled inputs when requested", () => {
+    let replacement = null;
+    const textNode = {
+      nodeType: 3,
+      textContent: "[x] Done",
+      replaceWith(node) {
+        replacement = node;
+      }
+    };
+
+    const count = renderTaskNotesCheckboxes({ childNodes: [textNode] }, { disabled: true });
+    const checkbox = replacement?.children?.[0];
+
+    assert.strictEqual(count, 1);
+    assert.strictEqual(checkbox?.checked, true);
+    assert.strictEqual(checkbox?.disabled, true);
+    assert.strictEqual(checkbox?.getAttribute("aria-label"), "Mark note item incomplete");
+    assert.strictEqual(replacement?.children?.[1]?.className, "task-notes-checkbox-label");
+  });
+
+  it("toggles markdown-style note checkbox markers by rendered index", () => {
+    const notes = "<ul><li>[ ] Add checkbox support</li><li>[x] Verify detail clicks</li></ul>";
+
+    assert.strictEqual(
+      toggleTaskNotesCheckboxAtIndex(notes, 0, true),
+      "<ul><li>[x] Add checkbox support</li><li>[x] Verify detail clicks</li></ul>"
+    );
+    assert.strictEqual(
+      toggleTaskNotesCheckboxAtIndex(notes, 1, false),
+      "<ul><li>[ ] Add checkbox support</li><li>[ ] Verify detail clicks</li></ul>"
+    );
+  });
+
+  it("leaves note checkbox markers unchanged when the index is invalid", () => {
+    const notes = "- [ ] First\n- [x] Second";
+
+    assert.strictEqual(toggleTaskNotesCheckboxAtIndex(notes, -1, true), notes);
+    assert.strictEqual(toggleTaskNotesCheckboxAtIndex(notes, 3, true), notes);
   });
 
   it("turns a dash marker into a bulleted list on space", () => {
@@ -953,6 +1028,82 @@ describe("task notes", () => {
     toolbar.dispatchEvent({ type: "click", target: codeButton });
 
     assert.deepStrictEqual(execCommandCalls, [["formatBlock", false, "pre"]]);
+  });
+
+  it("converts highlighted notes lines into checklist markers from the toolbar", () => {
+    const originalGetSelection = global.window.getSelection;
+    global.window.getSelection = () => ({
+      anchorNode: taskNotesEditor,
+      rangeCount: 1,
+      toString() {
+        return "Check wife's room\nCheck Cece's room";
+      },
+      getRangeAt() {
+        return {
+          collapsed: false,
+          startContainer: taskNotesEditor,
+          getBoundingClientRect() {
+            return {
+              left: 180,
+              top: 260,
+              right: 320,
+              bottom: 282,
+              width: 140,
+              height: 22
+            };
+          }
+        };
+      }
+    });
+
+    try {
+      initTaskNotesEditor();
+      toolbar.dispatchEvent({ type: "click", target: checklistButton });
+
+      assert.deepStrictEqual(execCommandCalls, [
+        ["insertHTML", false, "<p>[ ] Check wife's room<br>[ ] Check Cece's room</p>"]
+      ]);
+    } finally {
+      global.window.getSelection = originalGetSelection;
+    }
+  });
+
+  it("converts highlighted checklist markers back into plain lines from the toolbar", () => {
+    const originalGetSelection = global.window.getSelection;
+    global.window.getSelection = () => ({
+      anchorNode: taskNotesEditor,
+      rangeCount: 1,
+      toString() {
+        return "[ ] Check wife's room\n[x] Check Cece's room";
+      },
+      getRangeAt() {
+        return {
+          collapsed: false,
+          startContainer: taskNotesEditor,
+          getBoundingClientRect() {
+            return {
+              left: 180,
+              top: 260,
+              right: 320,
+              bottom: 282,
+              width: 140,
+              height: 22
+            };
+          }
+        };
+      }
+    });
+
+    try {
+      initTaskNotesEditor();
+      toolbar.dispatchEvent({ type: "click", target: checklistButton });
+
+      assert.deepStrictEqual(execCommandCalls, [
+        ["insertHTML", false, "<p>Check wife's room<br>Check Cece's room</p>"]
+      ]);
+    } finally {
+      global.window.getSelection = originalGetSelection;
+    }
   });
 
   it("opens an inline link editor from the toolbar", () => {
@@ -2633,6 +2784,10 @@ describe("task notes", () => {
     );
     assert.strictEqual(
       createdToolbar.children.some((child) => child?.dataset?.commandId === "link"),
+      true
+    );
+    assert.strictEqual(
+      createdToolbar.children.some((child) => child?.dataset?.commandId === "checklist"),
       true
     );
     assert.strictEqual(

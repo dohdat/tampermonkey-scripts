@@ -62,6 +62,17 @@ const TASK_NOTES_TOOLBAR_ITEMS = Object.freeze([
     title: "Bulleted list",
     iconPath: "M9 19v-2h12v2zm0-6v-2h12v2zm0-6V5h12v2zM5 20q-.825 0-1.412-.587T3 18t.588-1.412T5 16t1.413.588T7 18t-.587 1.413T5 20m0-6q-.825 0-1.412-.587T3 12t.588-1.412T5 10t1.413.588T7 12t-.587 1.413T5 14m0-6q-.825 0-1.412-.587T3 6t.588-1.412T5 4t1.413.588T7 6t-.587 1.413T5 8"
   },
+  {
+    type: "button",
+    commandId: "checklist",
+    title: "Checklist",
+    iconPath: "M9 6h11M9 12h11M9 18h11M4 5l1 1l2-2M4 11l1 1l2-2M4 17l1 1l2-2",
+    iconFill: "none",
+    iconStroke: "currentColor",
+    iconStrokeWidth: "2",
+    iconStrokeLinecap: "round",
+    iconStrokeLinejoin: "round"
+  },
   { type: "separator" },
   {
     type: "button",
@@ -162,7 +173,19 @@ function createTaskNotesToolbarIcon(item) {
   icon.setAttribute("aria-hidden", "true");
   icon.setAttribute("focusable", "false");
   icon.setAttribute("data-test-skedpal", "task-notes-toolbar-icon");
-  path.setAttribute("fill", "currentColor");
+  path.setAttribute("fill", item.iconFill || "currentColor");
+  if (item.iconStroke) {
+    path.setAttribute("stroke", item.iconStroke);
+  }
+  if (item.iconStrokeWidth) {
+    path.setAttribute("stroke-width", item.iconStrokeWidth);
+  }
+  if (item.iconStrokeLinecap) {
+    path.setAttribute("stroke-linecap", item.iconStrokeLinecap);
+  }
+  if (item.iconStrokeLinejoin) {
+    path.setAttribute("stroke-linejoin", item.iconStrokeLinejoin);
+  }
   path.setAttribute("d", item.iconPath || "");
   path.setAttribute("data-test-skedpal", "task-notes-toolbar-icon-path");
   if (item.transform) {

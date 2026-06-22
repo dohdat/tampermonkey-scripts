@@ -1,4 +1,5 @@
 const TASK_NOTES_TEXT_NODE = 3;
+const TASK_NOTES_CHECKLIST_LINE_RE = /^\s*(?:[-*]\s+)?\[(?: |x|X)\]\s*/;
 
 function normalizeTaskNotesLinkValue(value) {
   return String(value || "").trim();
@@ -48,6 +49,33 @@ function executeTaskNotesDocumentCommand(commandId, value = null) {
   } catch {
     return false;
   }
+}
+
+function escapeTaskNotesCommandHtml(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function buildTaskNotesChecklistHtml(text) {
+  const lines = String(text || "")
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!lines.length) {return "[ ] ";}
+  const selectionIsChecklist = lines.every((line) => TASK_NOTES_CHECKLIST_LINE_RE.test(line));
+  const nextLines = lines.map((line) => {
+    const plainLine = line.replace(TASK_NOTES_CHECKLIST_LINE_RE, "");
+    return selectionIsChecklist ? plainLine : `[ ] ${plainLine}`;
+  });
+  return `<p>${nextLines.map(escapeTaskNotesCommandHtml).join("<br>")}</p>`;
+}
+
+function executeTaskNotesChecklistCommand(selection) {
+  const selectedText = selection?.toString?.() || "";
+  return executeTaskNotesDocumentCommand("insertHTML", buildTaskNotesChecklistHtml(selectedText));
 }
 
 function executeTaskNotesFormatBlockCommand(commandTag, isActive) {
@@ -169,6 +197,9 @@ export function executeTaskNotesToolbarCommandById(commandId, options = {}) {
   }
   if (normalizedCommandId === "link") {
     return executeTaskNotesLinkCommand(getSelection?.(), linkHref, getSavedSelectionRange?.());
+  }
+  if (normalizedCommandId === "checklist") {
+    return executeTaskNotesChecklistCommand(getSelection?.());
   }
   return executeTaskNotesDocumentCommand(normalizedCommandId);
 }

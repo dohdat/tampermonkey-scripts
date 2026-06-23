@@ -30,6 +30,12 @@ describe("subsection modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="subsection-modal-favorites-card"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-modal-favorites-title"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-template-select"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-id"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-wrap"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-name"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-options"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-clear"'));
+    assert.ok(readProjectFile("pages", "index.html").includes('data-test-skedpal="subsection-task-schedule-group-name"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-scheduling-disabled-field"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-scheduling-disabled"'));
     assert.ok(markup.includes("Exclude tasks in this subsection from scheduling"));

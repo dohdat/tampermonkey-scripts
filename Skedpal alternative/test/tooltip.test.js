@@ -550,6 +550,29 @@ describe("tooltip controller", () => {
     assert.notStrictEqual(tooltip.style.left, initialLeft);
   });
 
+  it("retargets nested action link tooltips on pointer movement", () => {
+    initTooltipController();
+    const card = global.document.createElement("div");
+    const link = global.document.createElement("a");
+    card.setAttribute("data-skedpal-tooltip", "Calendar title");
+    link.setAttribute("href", "https://example.com");
+    link.setAttribute("data-skedpal-tooltip", "Open in new tab");
+    card.appendChild(link);
+    global.document.body.appendChild(card);
+
+    global.document._dispatch("mouseover", { target: card });
+    flushTimers();
+
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.strictEqual(tooltip.children[0].textContent, "Calendar title");
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+
+    global.document._dispatch("mousemove", { target: link });
+
+    assert.strictEqual(tooltip.children[0].textContent, "Open in new tab");
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+  });
+
   it("keeps the tooltip visible briefly while moving between list items", () => {
     initTooltipController();
     const first = global.document.createElement("div");

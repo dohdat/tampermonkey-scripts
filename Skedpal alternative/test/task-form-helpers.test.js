@@ -82,10 +82,18 @@ describe("task form helpers", () => {
   });
 
   it("builds template and subtask values with defaults", () => {
-    const templateValues = buildTemplateFormValues({ notes: "Template notes" });
+    const templateValues = buildTemplateFormValues({
+      notes: "Template notes",
+      scheduleGroupId: "group-1",
+      scheduleGroupName: "Parents errands",
+      scheduleGroupMode: "same-day"
+    });
     assert.strictEqual(templateValues.title, "");
     assert.strictEqual(templateValues.notes, "Template notes");
     assert.ok(templateValues.durationMin);
+    assert.strictEqual(templateValues.scheduleGroupId, "group-1");
+    assert.strictEqual(templateValues.scheduleGroupName, "Parents errands");
+    assert.strictEqual(templateValues.scheduleGroupMode, "same-day");
     assert.strictEqual(templateValues.streakEnabled, false);
 
     const subtaskValues = buildSubtaskFormValues({ id: "task-1", title: "Parent title" });

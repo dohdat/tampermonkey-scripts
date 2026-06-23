@@ -41,6 +41,9 @@ function buildCommonFormValues(source = {}) {
     startFrom = "",
     availabilityRules = [],
     timeMapOverrides = {},
+    scheduleGroupId = "",
+    scheduleGroupName = "",
+    scheduleGroupMode = "",
     repeat = { ...DEFAULT_TASK_REPEAT },
     streakEnabled = DEFAULT_TASK_STREAK_ENABLED
   } = safeSource;
@@ -57,6 +60,9 @@ function buildCommonFormValues(source = {}) {
       ? availabilityRules.map((rule) => ({ ...rule }))
       : [],
     timeMapOverrides: normalizeTimeMapOverrides(timeMapOverrides),
+    scheduleGroupId,
+    scheduleGroupName,
+    scheduleGroupMode,
     repeat,
     streakEnabled: Boolean(streakEnabled)
   };

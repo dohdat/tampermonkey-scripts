@@ -364,6 +364,14 @@ export function hideActiveTooltip() {
 }
 
 function handleDocumentMouseOver(event) {
+  handlePointerTooltipTarget(event);
+}
+
+function handleDocumentMouseMove(event) {
+  handlePointerTooltipTarget(event);
+}
+
+function handlePointerTooltipTarget(event) {
   const target = findTooltipTarget(event?.target || null);
   if (!target) {return;}
   clearPendingPointerHide();
@@ -459,6 +467,7 @@ export function initTooltipController() {
   }
 
   document.addEventListener("mouseover", handleDocumentMouseOver);
+  document.addEventListener("mousemove", handleDocumentMouseMove);
   document.addEventListener("mouseout", handleDocumentMouseOut);
   document.addEventListener("focusin", handleDocumentFocusIn);
   document.addEventListener("focusout", handleDocumentFocusOut);
@@ -469,6 +478,7 @@ export function initTooltipController() {
 
   const cleanup = () => {
     document.removeEventListener("mouseover", handleDocumentMouseOver);
+    document.removeEventListener("mousemove", handleDocumentMouseMove);
     document.removeEventListener("mouseout", handleDocumentMouseOut);
     document.removeEventListener("focusin", handleDocumentFocusIn);
     document.removeEventListener("focusout", handleDocumentFocusOut);

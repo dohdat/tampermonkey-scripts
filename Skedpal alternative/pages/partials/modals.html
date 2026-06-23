@@ -2593,6 +2593,79 @@
                     data-test-skedpal="subsection-task-template-select"
                   ></select>
                 </label>
+                <input type="hidden" id="subsection-task-schedule-group-id" data-test-skedpal="subsection-task-schedule-group-id" />
+                <div class="field" id="subsection-task-schedule-group-wrap" data-test-skedpal="subsection-task-schedule-group-wrap">
+                  <span class="field-label" data-test-skedpal="subsection-task-schedule-group-label">Task batch</span>
+                  <div class="field-input-wrap task-schedule-group-search-wrap" data-test-skedpal="subsection-task-schedule-group-input-wrap">
+                    <input
+                      id="subsection-task-schedule-group-name"
+                      type="text"
+                      class="field-input pr-14"
+                      placeholder="Optional task batch"
+                      role="combobox"
+                      aria-controls="subsection-task-schedule-group-panel"
+                      aria-expanded="false"
+                      aria-autocomplete="list"
+                      data-test-skedpal="subsection-task-schedule-group-name"
+                      autocomplete="off"
+                    />
+                    <span
+                      class="priority-dropdown__caret task-schedule-group-caret"
+                      aria-hidden="true"
+                      data-test-skedpal="subsection-task-schedule-group-caret"
+                    >
+                      <svg
+                        viewBox="0 0 20 20"
+                        width="16"
+                        height="16"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      >
+                        <path d="M6 8l4 4 4-4" />
+                      </svg>
+                    </span>
+                    <button
+                      id="subsection-task-schedule-group-clear"
+                      type="button"
+                      class="field-clear-btn task-link-editor__clear hidden"
+                      aria-label="Clear task batch"
+                      data-test-skedpal="subsection-task-schedule-group-clear"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 20 20"
+                        width="12"
+                        height="12"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        data-test-skedpal="subsection-task-schedule-group-clear-icon"
+                      >
+                        <path d="M5 5l10 10M15 5 5 15" />
+                      </svg>
+                      <span class="sr-only" data-test-skedpal="subsection-task-schedule-group-clear-label">Clear task batch</span>
+                    </button>
+                    <div
+                      id="subsection-task-schedule-group-panel"
+                      class="task-subsection-search-panel task-schedule-group-panel hidden absolute left-0 top-full w-full border border-slate-700 shadow-2xl"
+                      data-test-skedpal="subsection-task-schedule-group-panel"
+                    >
+                      <div
+                        id="subsection-task-schedule-group-options"
+                        role="listbox"
+                        data-test-skedpal="subsection-task-schedule-group-options"
+                      ></div>
+                      <p
+                        id="subsection-task-schedule-group-empty"
+                        class="hidden px-3 py-2 text-sm text-slate-400"
+                        data-test-skedpal="subsection-task-schedule-group-empty"
+                      >
+                        No matching task batches
+                      </p>
+                    </div>
+                  </div>
+                </div>
                 <label
                   class="field"
                   id="subsection-task-subtask-schedule-wrap"

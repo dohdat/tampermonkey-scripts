@@ -21,6 +21,9 @@ export const DEFAULT_SUBSECTION_TEMPLATE = {
   deadline: "",
   startFrom: "",
   reminderDays: [],
+  scheduleGroupId: "",
+  scheduleGroupName: "",
+  scheduleGroupMode: "",
   repeat: { ...DEFAULT_TASK_REPEAT },
   timeMapIds: [],
   subtaskScheduleMode: SUBTASK_SCHEDULE_PARALLEL

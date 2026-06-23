@@ -26,17 +26,13 @@ import { renderTimeMapOptions } from "./time-maps.js";
 import { renderFavoriteShortcuts } from "./sections-favorites.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { renderTaskTemplateSelect } from "./tasks/task-template-select.js";
-import { setupMinutesFieldControls } from "./duration-stepper.js";
 import {
-  DEFAULT_SUBSECTION_TEMPLATE,
-  formatReminderDayValue,
-  formatTemplateDate,
-  getInputValue,
-  getMinutesInputValue,
-  getNumberInputValue,
-  getReminderDayValues,
-  resolveSubsectionRepeatSelection, resolveSubsectionTemplateTimeMapIds, setInputValue
-} from "./sections-helpers.js";
+  applySubsectionScheduleGroupTemplate,
+  getSubsectionScheduleGroupTemplateValues,
+  setupSubsectionScheduleGroupListeners
+} from "./sections-schedule-group.js";
+import { setupMinutesFieldControls } from "./duration-stepper.js";
+import { DEFAULT_SUBSECTION_TEMPLATE, formatReminderDayValue, formatTemplateDate, getInputValue, getMinutesInputValue, getNumberInputValue, getReminderDayValues, resolveSubsectionRepeatSelection, resolveSubsectionTemplateTimeMapIds, setInputValue } from "./sections-helpers.js";
 import { clearSubsectionTimeMapValidation, collectRequiredSubsectionTimeMapIds, validateSubsectionTimeMapContainer } from "./subsection-timemap-validation.js";
 
 export { findSubsectionMatchByReferenceLink } from "./sections-data.js";
@@ -257,6 +253,7 @@ function buildSubsectionTemplateFromInputs() {
     repeat: resolveSubsectionRepeatSelection(),
     startFrom: getInputValue(subsectionTaskStartFromInput, ""),
     reminderDays: getReminderDayValues(subsectionTaskReminderDaysInput),
+    ...getSubsectionScheduleGroupTemplateValues(domRefs),
     timeMapIds: collectRequiredSubsectionTimeMapIds(subsectionTimeMapOptions, state.settingsCache),
     subtaskScheduleMode: normalizeSubtaskScheduleMode(subsectionTaskSubtaskScheduleSelect?.value)
   };
@@ -324,6 +321,7 @@ function setupSubsectionMinuteHelperListeners() {
   subsectionTaskReminderDaysInput?.addEventListener("change", syncSubsectionReminderDaysInput);
   cleanupFns.push(() => subsectionTaskReminderDaysInput?.removeEventListener("blur", syncSubsectionReminderDaysInput));
   cleanupFns.push(() => subsectionTaskReminderDaysInput?.removeEventListener("change", syncSubsectionReminderDaysInput));
+  setupSubsectionScheduleGroupListeners(domRefs, cleanupFns);
   syncSubsectionReminderDaysInput();
   subsectionMinuteHelperCleanup = () => cleanupFns.forEach((cleanup) => cleanup());
 }
@@ -340,6 +338,7 @@ function applySubsectionTemplateFields(template, existing = null) {
   setInputValue(subsectionTaskDeadlineInput, formatTemplateDate(template.deadline));
   setInputValue(subsectionTaskStartFromInput, formatTemplateDate(template.startFrom));
   setInputValue(subsectionTaskReminderDaysInput, formatReminderDayValue(template.reminderDays));
+  applySubsectionScheduleGroupTemplate(domRefs, template);
   applySubsectionRepeatTemplate(template);
   applySubsectionSchedulingTemplate(template);
   const timeMapIds = resolveSubsectionTemplateTimeMapIds(template, existing, state.settingsCache);

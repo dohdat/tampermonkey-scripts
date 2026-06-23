@@ -1,4 +1,4 @@
-import { ADD_TASK_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_DEFAULT_LABEL, ADD_TASK_GRAMMAR_WRAP_TEST_ID, ADD_TASK_INPUT_TEST_ID, ADD_TASK_ROW_TEST_ID, DEFAULT_TASK_DURATION_MIN, DEFAULT_TASK_MIN_BLOCK_MIN, DEFAULT_TASK_PRIORITY, DEFAULT_TASK_REPEAT, SUBTASK_SCHEDULE_PARALLEL, TASK_CHILD_INDENT_PX, TASK_CHILD_SPLIT_INDENT_PX, TASK_STATUS_UNSCHEDULED, TASK_TITLE_MAX_LENGTH, plusIconSvg, sparklesIconSvg } from "../constants.js";
+import { ADD_TASK_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_DEFAULT_LABEL, ADD_TASK_GRAMMAR_WRAP_TEST_ID, ADD_TASK_INPUT_TEST_ID, ADD_TASK_ROW_TEST_ID, DEFAULT_TASK_DURATION_MIN, DEFAULT_TASK_MIN_BLOCK_MIN, DEFAULT_TASK_PRIORITY, DEFAULT_TASK_REPEAT, SUBTASK_SCHEDULE_PARALLEL, TASK_CHILD_INDENT_PX, TASK_CHILD_SPLIT_INDENT_PX, TASK_SCHEDULE_GROUP_MODE_SAME_DAY, TASK_STATUS_UNSCHEDULED, TASK_TITLE_MAX_LENGTH, plusIconSvg, sparklesIconSvg } from "../constants.js";
 import { REMINDER_CADENCE_REPEAT, REMINDER_REPEAT_MODE_LAST_REMINDER } from "../../constants.js";
 import { state } from "../state/page-state.js";
 import { getSubsectionTemplate } from "../sections.js";
@@ -160,11 +160,7 @@ function resolveQuickAddOrder(parentTask, sectionId, subsectionId, tasks) { retu
 function resolveTemplateRepeat(template) {
   return template?.repeat ? { ...template.repeat } : { ...DEFAULT_TASK_REPEAT };
 }
-function resolveTemplateScheduleMode(template) {
-  return normalizeSubtaskScheduleMode(
-    template?.subtaskScheduleMode || SUBTASK_SCHEDULE_PARALLEL
-  );
-}
+function resolveTemplateScheduleMode(template) { return normalizeSubtaskScheduleMode(template?.subtaskScheduleMode || SUBTASK_SCHEDULE_PARALLEL); }
 function resolveTemplateDeadline(template) { return parseLocalDateInput(template?.deadline || ""); }
 function resolveTemplateStartFrom(template) { return parseLocalDateInput(template?.startFrom || ""); }
 function resolveQuickAddDefaults(resolvedTemplate, settings) {
@@ -181,6 +177,7 @@ function resolveQuickAddDefaults(resolvedTemplate, settings) {
     timeMapIds: resolveTimeMapIds(resolvedTemplate, settings),
     streakEnabled: Boolean(resolvedTemplate?.streakEnabled),
     repeat: resolveTemplateRepeat(resolvedTemplate),
+    scheduleGroupId: resolvedTemplate?.scheduleGroupName ? String(resolvedTemplate?.scheduleGroupId || "").trim() : "", scheduleGroupName: String(resolvedTemplate?.scheduleGroupName || "").trim(), scheduleGroupMode: resolvedTemplate?.scheduleGroupName ? String(resolvedTemplate?.scheduleGroupMode || TASK_SCHEDULE_GROUP_MODE_SAME_DAY) : "",
     subtaskScheduleMode: resolveTemplateScheduleMode(resolvedTemplate),
     deadline: resolveTemplateDeadline(resolvedTemplate),
     startFrom: resolveTemplateStartFrom(resolvedTemplate)
@@ -270,6 +267,7 @@ function buildQuickAddBasePayload({
     subsection: normalizeOptionalString(inheritedSubsection),
     order,
     subtaskParentId: null,
+    scheduleGroupId: defaults.scheduleGroupId, scheduleGroupName: defaults.scheduleGroupName, scheduleGroupMode: defaults.scheduleGroupMode,
     subtaskScheduleMode: defaults.subtaskScheduleMode,
     streakEnabled: defaults.streakEnabled && repeat?.type !== DEFAULT_TASK_REPEAT.type,
     repeat,

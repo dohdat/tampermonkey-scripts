@@ -184,6 +184,13 @@ const elementIds = [
   "subsection-task-start-from",
   "subsection-task-reminder-days",
   "subsection-task-repeat",
+  "subsection-task-schedule-group-id",
+  "subsection-task-schedule-group-name",
+  "subsection-task-schedule-group-panel",
+  "subsection-task-schedule-group-options",
+  "subsection-task-schedule-group-empty",
+  "subsection-task-schedule-group-clear",
+  "subsection-task-schedule-group-wrap",
   "subsection-task-subtask-schedule",
   "subsection-task-scheduling-disabled",
   "subsection-show-empty-favorite",
@@ -202,6 +209,12 @@ const elementIds = [
   "task-start-from",
   "task-start-from-clear",
   "task-timemap-options",
+  "task-schedule-group-id",
+  "task-schedule-group-name",
+  "task-schedule-group-panel",
+  "task-schedule-group-options",
+  "task-schedule-group-empty",
+  "task-schedule-group-clear",
   "task-subtask-schedule-wrap",
   "task-subtask-schedule",
   "task-template-select",
@@ -212,9 +225,15 @@ const elementMap = new Map(elementIds.map((id) => [id, new FakeElement("div")]))
 elementMap.set("task-section", new FakeElement("select"));
 elementMap.set("task-subsection", new FakeElement("select"));
 elementMap.set("subsection-task-template", new FakeElement("select"));
+elementMap.set("subsection-task-schedule-group-id", new FakeElement("input"));
+elementMap.set("subsection-task-schedule-group-name", new FakeElement("input"));
+elementMap.set("subsection-task-schedule-group-clear", new FakeElement("button"));
 elementMap.set("subsection-task-scheduling-disabled", new FakeElement("input"));
 elementMap.set("subsection-show-empty-favorite", new FakeElement("input"));
 elementMap.set("task-priority", new FakeElement("select"));
+elementMap.set("task-schedule-group-id", new FakeElement("input"));
+elementMap.set("task-schedule-group-name", new FakeElement("input"));
+elementMap.set("task-schedule-group-clear", new FakeElement("button"));
 elementMap.set("task-subtask-schedule", new FakeElement("select"));
 elementMap.set("task-template-select", new FakeElement("select"));
 
@@ -287,6 +306,12 @@ const originalTaskFormDomRefs = {
   taskNotesEditor: domRefs.taskNotesEditor,
   taskNotesInput: domRefs.taskNotesInput,
   taskTimeMapOptions: domRefs.taskTimeMapOptions,
+  taskScheduleGroupIdInput: domRefs.taskScheduleGroupIdInput,
+  taskScheduleGroupNameInput: domRefs.taskScheduleGroupNameInput,
+  taskScheduleGroupPanel: domRefs.taskScheduleGroupPanel,
+  taskScheduleGroupOptions: domRefs.taskScheduleGroupOptions,
+  taskScheduleGroupEmptyState: domRefs.taskScheduleGroupEmptyState,
+  taskScheduleGroupClearBtn: domRefs.taskScheduleGroupClearBtn,
   taskSubtaskScheduleWrap: domRefs.taskSubtaskScheduleWrap,
   taskSubtaskScheduleSelect: domRefs.taskSubtaskScheduleSelect,
   taskTemplateSelect: domRefs.taskTemplateSelect,
@@ -327,6 +352,13 @@ function wireDomRefs() {
   domRefs.subsectionTaskStartFromInput = elementMap.get("subsection-task-start-from");
   domRefs.subsectionTaskReminderDaysInput = elementMap.get("subsection-task-reminder-days");
   domRefs.subsectionTaskRepeatSelect = elementMap.get("subsection-task-repeat");
+  domRefs.subsectionTaskScheduleGroupIdInput = elementMap.get("subsection-task-schedule-group-id");
+  domRefs.subsectionTaskScheduleGroupNameInput = elementMap.get("subsection-task-schedule-group-name");
+  domRefs.subsectionTaskScheduleGroupPanel = elementMap.get("subsection-task-schedule-group-panel");
+  domRefs.subsectionTaskScheduleGroupOptions = elementMap.get("subsection-task-schedule-group-options");
+  domRefs.subsectionTaskScheduleGroupEmptyState = elementMap.get("subsection-task-schedule-group-empty");
+  domRefs.subsectionTaskScheduleGroupClearBtn = elementMap.get("subsection-task-schedule-group-clear");
+  domRefs.subsectionTaskScheduleGroupWrap = elementMap.get("subsection-task-schedule-group-wrap");
   domRefs.subsectionTaskSubtaskScheduleSelect = elementMap.get("subsection-task-subtask-schedule");
   domRefs.subsectionTaskSchedulingDisabledInput = elementMap.get("subsection-task-scheduling-disabled");
   domRefs.subsectionShowEmptyFavoriteInput = elementMap.get("subsection-show-empty-favorite");
@@ -344,6 +376,12 @@ function wireDomRefs() {
   domRefs.taskNotesEditor = elementMap.get("task-notes-editor");
   domRefs.taskNotesInput = elementMap.get("task-notes");
   domRefs.taskTimeMapOptions = elementMap.get("task-timemap-options");
+  domRefs.taskScheduleGroupIdInput = elementMap.get("task-schedule-group-id");
+  domRefs.taskScheduleGroupNameInput = elementMap.get("task-schedule-group-name");
+  domRefs.taskScheduleGroupPanel = elementMap.get("task-schedule-group-panel");
+  domRefs.taskScheduleGroupOptions = elementMap.get("task-schedule-group-options");
+  domRefs.taskScheduleGroupEmptyState = elementMap.get("task-schedule-group-empty");
+  domRefs.taskScheduleGroupClearBtn = elementMap.get("task-schedule-group-clear");
   domRefs.taskSubtaskScheduleWrap = elementMap.get("task-subtask-schedule-wrap");
   domRefs.taskSubtaskScheduleSelect = elementMap.get("task-subtask-schedule");
   domRefs.taskTemplateSelect = elementMap.get("task-template-select");
@@ -997,6 +1035,9 @@ describe("sections ui", () => {
             deadline: "2026-01-05T00:00:00.000Z",
             startFrom: "2026-01-01T00:00:00.000Z",
             reminderDays: [3],
+            scheduleGroupId: "group-parent",
+            scheduleGroupName: "Parents errands",
+            scheduleGroupMode: "same-day",
             repeat: { type: "none" },
             timeMapIds: ["tm-1"],
             subtaskScheduleMode: "sequential"
@@ -1018,6 +1059,8 @@ describe("sections ui", () => {
     assert.strictEqual(domRefs.subsectionTaskDeadlineInput.value, "2026-01-05");
     assert.strictEqual(domRefs.subsectionTaskStartFromInput.value, "2026-01-01");
     assert.strictEqual(domRefs.subsectionTaskReminderDaysInput.value, "3 days");
+    assert.strictEqual(domRefs.subsectionTaskScheduleGroupIdInput.value, "group-parent");
+    assert.strictEqual(domRefs.subsectionTaskScheduleGroupNameInput.value, "Parents errands");
     assert.strictEqual(domRefs.subsectionTaskSubtaskScheduleSelect.value, "sequential");
     assert.strictEqual(domRefs.subsectionShowEmptyFavoriteInput.checked, true);
   });
@@ -1208,6 +1251,8 @@ describe("sections ui", () => {
     domRefs.subsectionNameInput.value = "Deep Work";
     domRefs.subsectionTaskTemplateSelect.value = "tpl-1";
     domRefs.subsectionTaskReminderDaysInput.value = "4";
+    domRefs.subsectionTaskScheduleGroupIdInput.value = "group-1";
+    domRefs.subsectionTaskScheduleGroupNameInput.value = "Parents errands";
     domRefs.subsectionTaskSchedulingDisabledInput.checked = true;
     domRefs.subsectionShowEmptyFavoriteInput.checked = true;
 
@@ -1218,6 +1263,28 @@ describe("sections ui", () => {
     assert.strictEqual(state.settingsCache.subsections.s1[0].showWhenEmptyInFavorites, true);
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.taskTemplateId, "tpl-1");
     assert.deepStrictEqual(state.settingsCache.subsections.s1[0].template.reminderDays, [4]);
+    assert.strictEqual(state.settingsCache.subsections.s1[0].template.scheduleGroupId, "group-1");
+    assert.strictEqual(state.settingsCache.subsections.s1[0].template.scheduleGroupName, "Parents errands");
+    assert.strictEqual(state.settingsCache.subsections.s1[0].template.scheduleGroupMode, "same-day");
+  });
+
+  it("creates a stable task batch id when saving a new subsection batch name", async () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.tasksTimeMapsCache = [{ id: "tm-work", name: "Work" }];
+    state.settingsCache.subsections = {
+      s1: [{ id: "sub1", name: "Deep", parentId: "", template: { timeMapIds: ["tm-work"] } }]
+    };
+    sectionsModule.openSubsectionModal("s1", "", "sub1");
+
+    domRefs.subsectionTaskScheduleGroupIdInput.value = "";
+    domRefs.subsectionTaskScheduleGroupNameInput.value = "New batch";
+
+    await sectionsModule.handleSubsectionFormSubmit();
+
+    const template = state.settingsCache.subsections.s1[0].template;
+    assert.ok(template.scheduleGroupId.startsWith("schedule-group-"));
+    assert.strictEqual(template.scheduleGroupName, "New batch");
+    assert.strictEqual(template.scheduleGroupMode, "same-day");
   });
 
   it("formats subsection duration and min block values in the modal", () => {
@@ -1798,6 +1865,9 @@ describe("sections ui", () => {
             priority: 2,
             deadline: "2026-01-10T00:00:00.000Z",
             startFrom: "2026-01-05T00:00:00.000Z",
+            scheduleGroupId: "group-1",
+            scheduleGroupName: "Parents errands",
+            scheduleGroupMode: "same-day",
             repeat: { type: "none" },
             subtaskScheduleMode: "sequential"
           }
@@ -1823,6 +1893,8 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-priority").value, "2");
     assert.strictEqual(elementMap.get("task-deadline").value, "2026-01-10");
     assert.strictEqual(elementMap.get("task-start-from").value, "2026-01-05");
+    assert.strictEqual(elementMap.get("task-schedule-group-id").value, "group-1");
+    assert.strictEqual(elementMap.get("task-schedule-group-name").value, "Parents errands");
     assert.strictEqual(elementMap.get("task-subtask-schedule").value, "sequential");
     assert.strictEqual(elementMap.get("task-template-select").value, "tpl-1");
   });

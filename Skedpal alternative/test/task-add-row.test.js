@@ -87,6 +87,9 @@ describe("task add row helpers", () => {
       streakEnabled: true,
       repeat: { type: "custom", interval: 2 },
       timeMapIds: ["tm-a"],
+      scheduleGroupId: "group-1",
+      scheduleGroupName: "Parents errands",
+      scheduleGroupMode: "same-day",
       subtaskScheduleMode: SUBTASK_SCHEDULE_SEQUENTIAL,
       link: "https://example.com/task"
     };
@@ -106,6 +109,9 @@ describe("task add row helpers", () => {
     assert.strictEqual(payload.link, "");
     assert.strictEqual(payload.streakEnabled, true);
     assert.deepStrictEqual(payload.timeMapIds, ["tm-a"]);
+    assert.strictEqual(payload.scheduleGroupId, "group-1");
+    assert.strictEqual(payload.scheduleGroupName, "Parents errands");
+    assert.strictEqual(payload.scheduleGroupMode, "same-day");
     assert.deepStrictEqual(payload.repeat, template.repeat);
     assert.strictEqual(payload.subtaskScheduleMode, SUBTASK_SCHEDULE_SEQUENTIAL);
     assert.strictEqual(payload.deadline, parseLocalDateInput(template.deadline));

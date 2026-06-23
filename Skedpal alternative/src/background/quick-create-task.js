@@ -8,6 +8,7 @@ import {
   SUBTASK_SCHEDULE_PARALLEL,
   SUBTASK_SCHEDULE_SEQUENTIAL,
   SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE,
+  TASK_SCHEDULE_GROUP_MODE_SAME_DAY,
   TASK_STATUS_UNSCHEDULED,
   TASK_TITLE_MAX_LENGTH,
   THREE,
@@ -161,6 +162,9 @@ function normalizeSubsectionTemplate(template = {}) {
     timeMapIds: [],
     availabilityRules: [],
     timeMapOverrides: {},
+    scheduleGroupId: "",
+    scheduleGroupName: "",
+    scheduleGroupMode: "",
     subtaskScheduleMode: SUBTASK_SCHEDULE_PARALLEL,
     reminderDays: [],
     ...safeTemplate
@@ -274,6 +278,17 @@ function resolveDefaultTaskTemplate(settings, task, taskTemplates) {
     .find((template) => template?.id === taskTemplateId) || null;
 }
 
+function resolveTemplateScheduleGroup(template) {
+  const scheduleGroupName = String(template?.scheduleGroupName || "").trim();
+  return {
+    scheduleGroupId: scheduleGroupName ? String(template?.scheduleGroupId || "").trim() : "",
+    scheduleGroupName,
+    scheduleGroupMode: scheduleGroupName
+      ? String(template?.scheduleGroupMode || TASK_SCHEDULE_GROUP_MODE_SAME_DAY)
+      : ""
+  };
+}
+
 export function buildQuickCreateTask({
   title = "",
   link = "",
@@ -300,6 +315,7 @@ export function buildQuickCreateTask({
     timeMapIds: resolveDefaultTimeMapIds(settings, timeMaps, template),
     availabilityRules: cloneArray(template?.availabilityRules),
     timeMapOverrides: { ...(template?.timeMapOverrides || {}) },
+    ...resolveTemplateScheduleGroup(template),
     section,
     subsection,
     order: getNextOrder(section, subsection, tasks),

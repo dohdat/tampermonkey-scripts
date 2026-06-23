@@ -68,6 +68,9 @@ describe("quick create task", () => {
                 timeMapIds: ["tm-review"],
                 availabilityRules: [{ days: [1], startTime: "09:00", endTime: "11:00" }],
                 timeMapOverrides: { "tm-review": { mode: "keep" } },
+                scheduleGroupId: "group-1",
+                scheduleGroupName: "Parents errands",
+                scheduleGroupMode: "same-day",
                 subtaskScheduleMode: "sequential",
                 reminderDays: [2]
               }
@@ -93,6 +96,9 @@ describe("quick create task", () => {
       { days: [1], startTime: "09:00", endTime: "11:00" }
     ]);
     assert.deepStrictEqual(task.timeMapOverrides, { "tm-review": { mode: "keep" } });
+    assert.strictEqual(task.scheduleGroupId, "group-1");
+    assert.strictEqual(task.scheduleGroupName, "Parents errands");
+    assert.strictEqual(task.scheduleGroupMode, "same-day");
     assert.strictEqual(task.subtaskScheduleMode, "sequential");
     assert.strictEqual(task.reminders.length, 1);
     assert.strictEqual(task.reminders[0].days, 2);

@@ -32,10 +32,11 @@ function selectTaskScheduleGroupOption(domRefs, option) {
   return true;
 }
 
-export function setupTaskScheduleGroupListeners(domRefs, cleanupFns) {
+export function setupTaskScheduleGroupListeners(domRefs, cleanupFns, options = {}) {
   const input = domRefs.taskScheduleGroupNameInput;
   const clearBtn = domRefs.taskScheduleGroupClearBtn;
   if (!input || !clearBtn) {return;}
+  const inputWrapTestId = options.inputWrapTestId || "task-schedule-group-input-wrap";
   const syncScheduleGroupClear = () => {
     syncTaskScheduleGroupIdFromName(domRefs, state.tasksCache);
     syncTaskScheduleGroupClearButton(input, clearBtn, toggleClearButtonVisibility, domRefs.taskScheduleGroupIdInput);
@@ -51,7 +52,7 @@ export function setupTaskScheduleGroupListeners(domRefs, cleanupFns) {
     selectTaskScheduleGroupOption(domRefs, option);
   };
   const handleDocumentMouseDown = (event) => {
-    if (event?.target?.closest?.('[data-test-skedpal="task-schedule-group-input-wrap"]')) {return;}
+    if (event?.target?.closest?.(`[data-test-skedpal="${inputWrapTestId}"]`)) {return;}
     closeTaskScheduleGroupPanel(domRefs);
   };
   input.addEventListener("input", syncScheduleGroupClear);

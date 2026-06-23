@@ -3,7 +3,11 @@ import {
   normalizeAvailabilityRules,
   normalizeTimeMapOverrides
 } from "../../core/scheduler/availability-utils.js";
-import { TASK_REPEAT_NONE, TASK_STATUS_UNSCHEDULED } from "../constants.js";
+import {
+  TASK_REPEAT_NONE,
+  TASK_SCHEDULE_GROUP_MODE_SAME_DAY,
+  TASK_STATUS_UNSCHEDULED
+} from "../constants.js";
 import { resolveDeadlineNotificationReminders } from "./task-deadline-notifications.js";
 import {
   clearTaskSchedule,
@@ -108,6 +112,23 @@ function finalizeTaskScheduleState(existingTask, payload) {
   return existingTask ? preserveOrClearTaskSchedule(existingTask, payload) : clearTaskSchedule(payload);
 }
 
+function resolveTaskScheduleGroup(values, existingTask) {
+  const name = String(values.scheduleGroupName || "").trim();
+  const id = String(values.scheduleGroupId || "").trim();
+  if (!name) {
+    return {
+      scheduleGroupId: "",
+      scheduleGroupName: "",
+      scheduleGroupMode: ""
+    };
+  }
+  return {
+    scheduleGroupId: id || existingTask?.scheduleGroupId || values.id,
+    scheduleGroupName: name,
+    scheduleGroupMode: values.scheduleGroupMode || TASK_SCHEDULE_GROUP_MODE_SAME_DAY
+  };
+}
+
 export function buildTaskActionPayload(options = {}) {
   const {
     values,
@@ -151,6 +172,7 @@ export function buildTaskActionPayload(options = {}) {
     timeMapOverrides: normalizeTimeMapOverrides(values.timeMapOverrides),
     section: values.section,
     subsection: values.subsection,
+    ...resolveTaskScheduleGroup(values, existingTask),
     order,
     subtaskScheduleMode,
     repeat,

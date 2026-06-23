@@ -443,6 +443,9 @@ describe("task action state", () => {
         availabilityRules: [{ days: [0, 6], startTime: "09:00", endTime: "18:00" }],
         section: "s1",
         subsection: "sub-1",
+        scheduleGroupId: "group-1",
+        scheduleGroupName: "Parents errands",
+        scheduleGroupMode: "same-day",
         streakEnabled: true
       },
       existingTask: {
@@ -465,6 +468,9 @@ describe("task action state", () => {
 
     assert.strictEqual(payload.notes, "Fresh notes");
     assert.deepStrictEqual(payload.timeMapIds, ["tm-2"]);
+    assert.strictEqual(payload.scheduleGroupId, "group-1");
+    assert.strictEqual(payload.scheduleGroupName, "Parents errands");
+    assert.strictEqual(payload.scheduleGroupMode, "same-day");
     assert.deepStrictEqual(payload.availabilityRules, [
       { days: [0, 6], startTime: "09:00", endTime: "18:00" }
     ]);

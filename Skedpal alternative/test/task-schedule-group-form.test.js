@@ -1,0 +1,438 @@
+import assert from "assert";
+import { describe, it } from "mocha";
+
+import {
+  closeTaskScheduleGroupPanel,
+  filterTaskScheduleGroupOptions,
+  getTaskScheduleGroupEditValues,
+  getTaskScheduleGroupFormValues,
+  openTaskScheduleGroupPanel,
+  renderTaskScheduleGroupOptions,
+  setTaskScheduleGroupValue,
+  syncTaskScheduleGroupIdFromName,
+  syncTaskScheduleGroupClearButton
+} from "../src/ui/tasks/task-schedule-group-form.js";
+import { setupTaskScheduleGroupListeners } from "../src/ui/tasks/task-schedule-group-listeners.js";
+import { state } from "../src/ui/state/page-state.js";
+
+describe("task schedule group form", () => {
+  class FakeClassList {
+    constructor() {
+      this.values = new Set();
+    }
+
+    toggle(name, force) {
+      if (force) {
+        this.values.add(name);
+      } else {
+        this.values.delete(name);
+      }
+    }
+
+    contains(name) {
+      return this.values.has(name);
+    }
+  }
+
+  class FakeElement {
+    constructor() {
+      this.attributes = {};
+      this.children = [];
+      this.classList = new FakeClassList();
+      this.dataset = {};
+      this.hidden = false;
+      this.listeners = {};
+      this.textContent = "";
+      this.value = "";
+    }
+
+    addEventListener(type, handler) {
+      this.listeners[type] = this.listeners[type] || [];
+      this.listeners[type].push(handler);
+    }
+
+    removeEventListener(type, handler) {
+      this.listeners[type] = (this.listeners[type] || []).filter((entry) => entry !== handler);
+    }
+
+    dispatchEvent(event) {
+      (this.listeners[event.type] || []).forEach((handler) => handler(event));
+    }
+
+    focus() {
+      this.dispatchEvent(new Event("focus"));
+    }
+
+    closest(selector) {
+      return this.attributes[selector] ? this : null;
+    }
+
+    setAttribute(name, value) {
+      this.attributes[name] = String(value);
+    }
+  }
+
+  function withFakeDocument(callback) {
+    const originalDocument = global.document;
+    global.document = {
+      createElement: () => ({
+        dataset: {},
+        attributes: {},
+        classList: new FakeClassList(),
+        value: "",
+        textContent: "",
+        setAttribute(name, value) {
+          this.attributes[name] = String(value);
+          if (name.startsWith("data-")) {
+            const key = name.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+            this.dataset[key] = String(value);
+          }
+        }
+      })
+    };
+    try {
+      callback();
+    } finally {
+      global.document = originalDocument;
+    }
+  }
+
+  it("reads same-day schedule group values from task form refs", () => {
+    const domRefs = {
+      taskScheduleGroupIdInput: { value: "group-1" },
+      taskScheduleGroupNameInput: { value: " Parents errands " }
+    };
+
+    assert.deepStrictEqual(getTaskScheduleGroupFormValues(domRefs), {
+      scheduleGroupId: "group-1",
+      scheduleGroupName: "Parents errands",
+      scheduleGroupMode: "same-day"
+    });
+  });
+
+  it("clears schedule group id and mode when the name is blank", () => {
+    const domRefs = {
+      taskScheduleGroupIdInput: { value: "group-1" },
+      taskScheduleGroupNameInput: { value: "  " }
+    };
+
+    assert.deepStrictEqual(getTaskScheduleGroupFormValues(domRefs), {
+      scheduleGroupId: "",
+      scheduleGroupName: "",
+      scheduleGroupMode: ""
+    });
+  });
+
+  it("handles missing form refs while reading schedule group values", () => {
+    assert.deepStrictEqual(getTaskScheduleGroupFormValues({}), {
+      scheduleGroupId: "",
+      scheduleGroupName: "",
+      scheduleGroupMode: ""
+    });
+    assert.deepStrictEqual(getTaskScheduleGroupFormValues({
+      taskScheduleGroupNameInput: { value: "Parents errands" }
+    }), {
+      scheduleGroupId: "",
+      scheduleGroupName: "Parents errands",
+      scheduleGroupMode: "same-day"
+    });
+  });
+
+  it("writes schedule group fields and syncs clear button visibility", () => {
+    const idInput = { value: "" };
+    const nameInput = { value: "" };
+    const clearBtn = new FakeElement();
+    const toggleCalls = [];
+
+    setTaskScheduleGroupValue(
+      {
+        taskScheduleGroupIdInput: idInput,
+        taskScheduleGroupNameInput: nameInput,
+        taskScheduleGroupClearBtn: clearBtn
+      },
+      { scheduleGroupId: "group-1", scheduleGroupName: "Parents errands" },
+      (input, button) => toggleCalls.push({ input, button })
+    );
+
+    assert.strictEqual(idInput.value, "group-1");
+    assert.strictEqual(nameInput.value, "Parents errands");
+    assert.deepStrictEqual(toggleCalls, []);
+    assert.strictEqual(clearBtn.classList.contains("hidden"), false);
+    assert.strictEqual(clearBtn.hidden, false);
+  });
+
+  it("defaults missing schedule group values to empty strings", () => {
+    const idInput = { value: "old-id" };
+    const nameInput = { value: "old name" };
+    const clearBtn = new FakeElement();
+    setTaskScheduleGroupValue(
+      {
+        taskScheduleGroupIdInput: idInput,
+        taskScheduleGroupNameInput: nameInput,
+        taskScheduleGroupClearBtn: clearBtn
+      },
+      {},
+      () => {}
+    );
+
+    assert.strictEqual(idInput.value, "");
+    assert.strictEqual(nameInput.value, "");
+    assert.strictEqual(clearBtn.classList.contains("hidden"), true);
+    assert.strictEqual(clearBtn.hidden, true);
+  });
+
+  it("renders sorted unique existing schedule group options", () => {
+    withFakeDocument(() => {
+      const options = {
+        innerHTML: "old",
+        children: [],
+        appendChild(child) {
+          this.children.push(child);
+        }
+      };
+
+      renderTaskScheduleGroupOptions({ taskScheduleGroupOptions: options }, [
+        { scheduleGroupId: "group-2", scheduleGroupName: "Zoo errands" },
+        { scheduleGroupId: "group-1", scheduleGroupName: "Parents errands" },
+        { scheduleGroupId: "group-1", scheduleGroupName: "Duplicate ignored" },
+        { scheduleGroupId: "", scheduleGroupName: "No id" },
+        { scheduleGroupId: "group-3", scheduleGroupName: "" }
+      ]);
+
+      assert.strictEqual(options.innerHTML, "");
+      assert.deepStrictEqual(options.children.map((child) => child.textContent), [
+        "Parents errands",
+        "Zoo errands"
+      ]);
+      assert.strictEqual(options.children[0].dataset.scheduleGroupId, "group-1");
+      assert.strictEqual(options.children[0].dataset.scheduleGroupName, "Parents errands");
+      assert.strictEqual(options.children[0].attributes["data-task-schedule-group-option"], "true");
+      assert.strictEqual(options.children[0].attributes["data-test-skedpal"], "task-schedule-group-option");
+    });
+  });
+
+  it("filters custom schedule group dropdown options", () => {
+    withFakeDocument(() => {
+      const options = {
+        innerHTML: "old",
+        children: [],
+        appendChild(child) {
+          this.children.push(child);
+        }
+      };
+      const emptyState = { classList: new FakeClassList() };
+
+      renderTaskScheduleGroupOptions(
+        {
+          taskScheduleGroupOptions: options,
+          taskScheduleGroupEmptyState: emptyState,
+          taskScheduleGroupNameInput: { value: "" }
+        },
+        [
+          { scheduleGroupId: "parents", scheduleGroupName: "Parents" },
+          { scheduleGroupId: "aquarium", scheduleGroupName: "Aquarium" }
+        ]
+      );
+
+      assert.strictEqual(filterTaskScheduleGroupOptions({
+        taskScheduleGroupOptions: options,
+        taskScheduleGroupEmptyState: emptyState
+      }, "aqua"), true);
+      assert.strictEqual(options.children[0].classList.contains("hidden"), false);
+      assert.strictEqual(options.children[1].classList.contains("hidden"), true);
+      assert.strictEqual(emptyState.classList.contains("hidden"), true);
+
+      filterTaskScheduleGroupOptions({
+        taskScheduleGroupOptions: options,
+        taskScheduleGroupEmptyState: emptyState
+      }, "missing");
+
+      assert.strictEqual(options.children[0].classList.contains("hidden"), true);
+      assert.strictEqual(options.children[1].classList.contains("hidden"), true);
+      assert.strictEqual(emptyState.classList.contains("hidden"), false);
+    });
+  });
+
+  it("opens and closes the custom schedule group dropdown panel", () => {
+    const panel = { classList: new FakeClassList() };
+    const input = {
+      value: "",
+      attributes: {},
+      setAttribute(name, value) {
+        this.attributes[name] = String(value);
+      }
+    };
+    const domRefs = {
+      taskScheduleGroupPanel: panel,
+      taskScheduleGroupNameInput: input,
+      taskScheduleGroupOptions: { children: [] },
+      taskScheduleGroupEmptyState: { classList: new FakeClassList() }
+    };
+
+    openTaskScheduleGroupPanel(domRefs);
+
+    assert.strictEqual(panel.classList.contains("hidden"), false);
+    assert.strictEqual(input.attributes["aria-expanded"], "true");
+
+    closeTaskScheduleGroupPanel(domRefs);
+
+    assert.strictEqual(panel.classList.contains("hidden"), true);
+    assert.strictEqual(input.attributes["aria-expanded"], "false");
+  });
+
+  it("closes the schedule group dropdown after selecting an option", () => {
+    const originalDocument = global.document;
+    const originalTasks = state.tasksCache;
+    const documentListeners = {};
+    global.document = {
+      addEventListener: (type, handler) => {
+        documentListeners[type] = handler;
+      },
+      removeEventListener: (type, handler) => {
+        if (documentListeners[type] === handler) {
+          delete documentListeners[type];
+        }
+      }
+    };
+    state.tasksCache = [
+      { scheduleGroupId: "diapers", scheduleGroupName: "Refill diapers/formula" }
+    ];
+
+    const input = new FakeElement();
+    const idInput = new FakeElement();
+    const panel = new FakeElement();
+    const options = new FakeElement();
+    const clearBtn = new FakeElement();
+    const emptyState = new FakeElement();
+    const option = new FakeElement();
+    option.dataset.scheduleGroupId = "diapers";
+    option.dataset.scheduleGroupName = "Refill diapers/formula";
+    option.dataset.scheduleGroupSearchText = "Refill diapers/formula";
+    option.textContent = "Refill diapers/formula";
+    option.closest = (selector) => (
+      selector === '[data-task-schedule-group-option="true"]' ? option : null
+    );
+    options.children = [option];
+    const cleanupFns = [];
+
+    try {
+      setupTaskScheduleGroupListeners({
+        taskScheduleGroupNameInput: input,
+        taskScheduleGroupIdInput: idInput,
+        taskScheduleGroupPanel: panel,
+        taskScheduleGroupOptions: options,
+        taskScheduleGroupClearBtn: clearBtn,
+        taskScheduleGroupEmptyState: emptyState
+      }, cleanupFns);
+      input.focus();
+      assert.strictEqual(panel.classList.contains("hidden"), false);
+
+      options.dispatchEvent({
+        type: "click",
+        target: option,
+        preventDefault() {}
+      });
+
+      assert.strictEqual(input.value, "Refill diapers/formula");
+      assert.strictEqual(idInput.value, "diapers");
+      assert.strictEqual(panel.classList.contains("hidden"), true);
+      assert.strictEqual(input.attributes["aria-expanded"], "false");
+      assert.strictEqual(clearBtn.classList.contains("hidden"), false);
+      assert.strictEqual(clearBtn.hidden, false);
+    } finally {
+      cleanupFns.forEach((cleanup) => cleanup());
+      state.tasksCache = originalTasks;
+      global.document = originalDocument;
+    }
+  });
+
+  it("handles missing schedule group option controls and non-list task caches", () => {
+    renderTaskScheduleGroupOptions({}, [
+      { scheduleGroupId: "group-1", scheduleGroupName: "Parents errands" }
+    ]);
+    withFakeDocument(() => {
+      const options = {
+        innerHTML: "old",
+        children: [],
+        appendChild(child) {
+          this.children.push(child);
+        }
+      };
+
+      renderTaskScheduleGroupOptions({ taskScheduleGroupOptions: options }, null);
+
+      assert.strictEqual(options.innerHTML, "");
+      assert.deepStrictEqual(options.children, []);
+    });
+  });
+
+  it("syncs the hidden schedule group id from an existing group name", () => {
+    const domRefs = {
+      taskScheduleGroupIdInput: { value: "" },
+      taskScheduleGroupNameInput: { value: " parents errands " }
+    };
+
+    syncTaskScheduleGroupIdFromName(domRefs, [
+      { scheduleGroupId: "group-1", scheduleGroupName: "Parents errands" }
+    ]);
+
+    assert.strictEqual(domRefs.taskScheduleGroupIdInput.value, "group-1");
+  });
+
+  it("ignores missing schedule group sync inputs", () => {
+    syncTaskScheduleGroupIdFromName({}, [
+      { scheduleGroupId: "group-1", scheduleGroupName: "Parents errands" }
+    ]);
+    syncTaskScheduleGroupIdFromName({
+      taskScheduleGroupNameInput: { value: "Parents errands" }
+    }, [
+      { scheduleGroupId: "group-1", scheduleGroupName: "Parents errands" }
+    ]);
+  });
+
+  it("clears the hidden schedule group id for blank group names", () => {
+    const domRefs = {
+      taskScheduleGroupIdInput: { value: "group-1" },
+      taskScheduleGroupNameInput: { value: " " }
+    };
+
+    syncTaskScheduleGroupIdFromName(domRefs, [
+      { scheduleGroupId: "group-1", scheduleGroupName: "Parents errands" }
+    ]);
+
+    assert.strictEqual(domRefs.taskScheduleGroupIdInput.value, "");
+  });
+
+  it("keeps the hidden schedule group id when the name is a new unmatched value", () => {
+    const domRefs = {
+      taskScheduleGroupIdInput: { value: "group-1" },
+      taskScheduleGroupNameInput: { value: "New errands" }
+    };
+
+    syncTaskScheduleGroupIdFromName(domRefs, [
+      { scheduleGroupId: "group-1", scheduleGroupName: "Parents errands" }
+    ]);
+
+    assert.strictEqual(domRefs.taskScheduleGroupIdInput.value, "group-1");
+  });
+
+  it("ignores missing schedule group clear controls", () => {
+    let called = false;
+    syncTaskScheduleGroupClearButton(null, {}, () => {
+      called = true;
+    });
+
+    assert.strictEqual(called, false);
+    assert.deepStrictEqual(getTaskScheduleGroupEditValues(null), {
+      scheduleGroupId: "",
+      scheduleGroupName: ""
+    });
+    assert.deepStrictEqual(getTaskScheduleGroupEditValues({
+      scheduleGroupId: "group-1",
+      scheduleGroupName: "Parents errands"
+    }), {
+      scheduleGroupId: "group-1",
+      scheduleGroupName: "Parents errands"
+    });
+  });
+});

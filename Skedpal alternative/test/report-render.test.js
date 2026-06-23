@@ -153,6 +153,10 @@ const {
   filterTimeMapUsageRowsByTaskSearch,
   getCachedTimeMapUsageData
 } = await import("../src/ui/report-timemap-cache.js");
+const {
+  buildTaskBatchesCard,
+  getTaskBatchRows
+} = await import("../src/ui/report-task-batches-card.js");
 
 describe("report render", () => {
   beforeEach(() => {
@@ -203,13 +207,15 @@ describe("report render", () => {
     assert.ok(nav);
     assert.ok(card);
     assert.strictEqual(repeatCard, null);
-    assert.strictEqual(sectionButtons.length, 3);
+    assert.strictEqual(sectionButtons.length, 4);
     assert.strictEqual(sectionButtons[0].dataset.reportSection, "timemaps");
     assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "true");
-    assert.strictEqual(sectionButtons[1].dataset.reportSection, "repeats");
+    assert.strictEqual(sectionButtons[1].dataset.reportSection, "task-batches");
     assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[2].dataset.reportSection, "reminders");
+    assert.strictEqual(sectionButtons[2].dataset.reportSection, "repeats");
     assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[3].dataset.reportSection, "reminders");
+    assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "false");
     assert.strictEqual(domRefs.reportBadge.textContent, "");
     assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), true);
   });
@@ -230,8 +236,150 @@ describe("report render", () => {
     assert.strictEqual(timemapCard, null);
     assert.ok(repeatCard);
     assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "true");
+    assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "false");
+  });
+
+  it("renders task batches from schedule groups", () => {
+    state.reportActiveSection = "task-batches";
+    renderReport([
+      {
+        id: "pay-parents",
+        title: "Pay parents for childcare",
+        priority: 5,
+        durationMin: 30,
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands"
+      },
+      {
+        id: "haircut",
+        title: "Get a haircut",
+        priority: 2,
+        durationMin: 60,
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands"
+      },
+      {
+        id: "solo",
+        title: "Unbatched task"
+      }
+    ]);
+
+    const batchCard = findByTestAttr(domRefs.reportList, "report-task-batches-card");
+    const rows = findAllByTestAttr(domRefs.reportList, "report-task-batch-row");
+    const name = findByTestAttr(domRefs.reportList, "report-task-batch-name");
+    const count = findByTestAttr(domRefs.reportList, "report-task-batch-count");
+    const duration = findByTestAttr(domRefs.reportList, "report-task-batch-duration");
+    const chips = findAllByTestAttr(domRefs.reportList, "report-task-batch-task");
+    const labels = findAllByTestAttr(domRefs.reportList, "report-task-batch-task-label");
+    const sectionButtons = findAllByTestAttr(domRefs.reportList, "report-section-button");
+    assert.ok(batchCard);
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(name.value, "Parents errands");
+    assert.strictEqual(name.attributes["data-report-task-batch-name-input"], "parents-errands");
+    assert.strictEqual(rows[0].attributes["data-report-task-batch-group"], "parents-errands");
+    assert.strictEqual(rows[0].dataset.scheduleGroupName, "Parents errands");
+    assert.strictEqual(count.textContent, "2 tasks");
+    assert.strictEqual(duration.textContent, "1h 30m");
+    assert.deepStrictEqual(
+      labels.map((label) => label.textContent),
+      ["Pay parents for childcare", "Get a haircut"]
+    );
+    assert.deepStrictEqual(chips.map((chip) => chip.tagName), ["BUTTON", "BUTTON"]);
+    assert.deepStrictEqual(chips.map((chip) => chip.draggable), [true, true]);
+    assert.deepStrictEqual(
+      chips.map((chip) => chip.dataset.taskBatchTaskId),
+      ["pay-parents", "haircut"]
+    );
+    assert.deepStrictEqual(chips.map((chip) => chip.dataset.priority), ["5", "2"]);
+    assert.ok((chips[0].style.backgroundColor || "").includes("--color-orange-500-rgb"));
+    assert.ok((chips[1].style.backgroundColor || "").includes("--color-lime-400-rgb"));
+    assert.strictEqual(
+      chips[0].attributes["aria-label"],
+      "Pay parents for childcare - Priority: P1 - highest priority - Open task in Tasks view"
+    );
     assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "true");
     assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
+  });
+
+  it("builds task batch rows with fallback labels and empty states", () => {
+    const rows = getTaskBatchRows([
+      null,
+      {
+        id: "done",
+        title: "Done grouped task",
+        completed: true,
+        scheduleGroupId: "parents"
+      },
+      {
+        id: "",
+        title: "",
+        priority: "",
+        durationMin: 15,
+        scheduleGroupId: "solo-group",
+        scheduleGroupName: ""
+      },
+      {
+        id: "beta",
+        title: "Beta",
+        priority: 1,
+        durationMin: 45,
+        scheduleGroupId: "alpha-group",
+        scheduleGroupName: "Alpha group"
+      },
+      {
+        id: "alpha",
+        title: "Alpha",
+        priority: 1,
+        durationMin: 30,
+        scheduleGroupId: "alpha-group",
+        scheduleGroupName: "Alpha group"
+      }
+    ]);
+
+    assert.strictEqual(rows.length, 2);
+    assert.strictEqual(rows[0].groupName, "Alpha group");
+    assert.deepStrictEqual(rows[0].tasks.map((task) => task.title), ["Alpha", "Beta"]);
+    assert.strictEqual(rows[0].totalDurationMin, 75);
+    assert.strictEqual(rows[1].groupName, "solo-group");
+    assert.strictEqual(rows[1].totalDurationMin, 15);
+    assert.strictEqual(rows[1].tasks[0].title, "Untitled task");
+
+    const card = buildTaskBatchesCard([rows[1]]);
+    const count = findByTestAttr(card, "report-task-batch-count");
+    const duration = findByTestAttr(card, "report-task-batch-duration");
+    const name = findByTestAttr(card, "report-task-batch-name");
+    const chip = findByTestAttr(card, "report-task-batch-task");
+    const label = findByTestAttr(card, "report-task-batch-task-label");
+    assert.strictEqual(count.textContent, "1 task");
+    assert.strictEqual(duration.textContent, "15m");
+    assert.strictEqual(name.value, "solo-group");
+    assert.strictEqual(chip.dataset.taskBatchTaskId, "");
+    assert.strictEqual(chip.dataset.priority, "0");
+    assert.strictEqual(label.textContent, "Untitled task");
+
+    const emptyCard = buildTaskBatchesCard();
+    const empty = findByTestAttr(emptyCard, "report-task-batches-empty");
+    assert.strictEqual(empty.textContent, "No task batches.");
+  });
+
+  it("keeps task batch order stable when task counts change", () => {
+    const initialRows = getTaskBatchRows([
+      { id: "parents-1", title: "Pay parents", scheduleGroupId: "parents", scheduleGroupName: "Parents" },
+      { id: "aquarium-1", title: "Water plant", scheduleGroupId: "aquarium", scheduleGroupName: "Aquarium" },
+      { id: "aquarium-2", title: "Refill fish food", scheduleGroupId: "aquarium", scheduleGroupName: "Aquarium" }
+    ]);
+    const movedRows = getTaskBatchRows([
+      { id: "parents-1", title: "Pay parents", scheduleGroupId: "parents", scheduleGroupName: "Parents" },
+      { id: "parents-2", title: "Get a haircut", scheduleGroupId: "parents", scheduleGroupName: "Parents" },
+      { id: "parents-3", title: "Get cash", scheduleGroupId: "parents", scheduleGroupName: "Parents" },
+      { id: "aquarium-1", title: "Water plant", scheduleGroupId: "aquarium", scheduleGroupName: "Aquarium" }
+    ]);
+
+    assert.deepStrictEqual(initialRows.map((row) => row.groupName), ["Aquarium", "Parents"]);
+    assert.deepStrictEqual(movedRows.map((row) => row.groupName), ["Aquarium", "Parents"]);
+    assert.deepStrictEqual(movedRows.map((row) => row.taskCount), [1, 3]);
   });
 
   it("renders only the reminder report section when reminders is active", () => {
@@ -262,7 +410,8 @@ describe("report render", () => {
     assert.ok(reminderCard);
     assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "false");
     assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "true");
+    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "true");
   });
 
   it("renders only when the report view is active", () => {

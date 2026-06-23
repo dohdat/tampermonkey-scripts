@@ -20,10 +20,11 @@ import {
 } from "./calendar-utils.js";
 import {
   buildEventMetaFromDataset,
+  buildUpdatedTasksForScheduleGroupDrag,
   buildUpdatedTaskForDrag,
   formatRescheduledMessage
 } from "./calendar-helpers.js";
-import { saveTask } from "../data/db.js";
+import { saveTask, saveTasks } from "../data/db.js";
 import { showNotificationBanner, showUndoBanner } from "./notifications.js";
 import {
   buildExternalEventMeta,
@@ -35,6 +36,13 @@ import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calenda
 import { HOUR_HEIGHT } from "./calendar-render.js";
 import { formatEventTimeRange } from "./calendar-event-formatting.js";
 import { hideActiveTooltip } from "./tooltip.js";
+import {
+  addCalendarDragTargetClasses,
+  buildCalendarDragGroup,
+  moveCalendarDragGroupNodes,
+  removeCalendarDragTargetClasses,
+  updateCalendarDragGroupTargets
+} from "./calendar-drag-groups.js";
 
 const DRAG_STEP_MINUTES = DEFAULT_TASK_MIN_BLOCK_MIN;
 const DRAG_ACTIVATION_DELAY = EIGHTY;
@@ -117,7 +125,14 @@ async function persistDraggedExternalEvent(payload) {
   } catch (error) {
     console.warn("Failed to update Google Calendar event; saving local override.", error);
   }
-  await persistExternalEventOverride(payload);
+  try {
+    await persistExternalEventOverride(payload);
+  } catch (error) {
+    console.warn("Failed to save local calendar event override.", error);
+    if (!savedToGoogle) {
+      throw error;
+    }
+  }
   markExternalEventsCacheDirty();
   await syncExternalEventsCache(state.calendarExternalEvents);
   return { savedToGoogle };
@@ -135,13 +150,31 @@ function updateResponseMatchesPayload(responseEvent, payload) {
   );
 }
 
-async function persistDraggedEvent(eventMeta, dayKey, minutes, durationMinutes) {
+async function persistDraggedEvent(eventMeta, dayKey, minutes, durationMinutes, options = {}) {
   const task = state.tasksCache.find((candidate) => candidate.id === eventMeta.taskId);
   if (!task) {return;}
   const startDate = getDateFromDayKey(dayKey);
   if (!startDate) {return;}
   startDate.setMinutes(minutes, 0, 0);
   const endDate = new Date(startDate.getTime() + durationMinutes * MS_PER_MINUTE);
+  if (options.includeScheduleGroup) {
+    const updates = buildUpdatedTasksForScheduleGroupDrag(
+      state.tasksCache,
+      eventMeta,
+      startDate,
+      endDate
+    );
+    if (updates.length) {
+      if (updates.length === 1) {
+        await saveTask(updates[0]);
+      } else {
+        await saveTasks(updates);
+      }
+      const updatedById = new Map(updates.map((updatedTask) => [updatedTask.id, updatedTask]));
+      state.tasksCache = state.tasksCache.map((item) => updatedById.get(item.id) || item);
+      return;
+    }
+  }
   const updated = buildUpdatedTaskForDrag(task, eventMeta, startDate, endDate);
   if (!updated) {return;}
   await saveTask(updated);
@@ -180,7 +213,7 @@ function updateResizeTarget(dayCol, block, startMinutes, endMinutes) {
 
 function clearDragState() {
   if (!dragState) {return;}
-  dragState.block?.classList?.remove("calendar-event--dragging");
+  removeCalendarDragTargetClasses(dragState);
   dragState.dayCol?.classList?.remove("calendar-day-col--drag-target");
   dragState.restoreTooltip?.();
   dragState = null;
@@ -214,11 +247,19 @@ function beginCalendarDrag(pending) {
     DRAG_STEP_MINUTES,
     Math.round((eventMeta.end.getTime() - eventMeta.start.getTime()) / MS_PER_MINUTE)
   );
+  const dragGroup = buildCalendarDragGroup(block, dayCol, eventMeta, durationMinutes, {
+    dragStepMinutes: DRAG_STEP_MINUTES,
+    getEventMetaFromBlock
+  });
   dragState = {
     block,
     dayCol,
     eventMeta,
     durationMinutes,
+    groupTargets: dragGroup.groupTargets,
+    groupRail: dragGroup.groupRail,
+    minStartMinutes: dragGroup.minStartMinutes,
+    maxStartMinutes: dragGroup.maxStartMinutes,
     originDayKey: dayCol.dataset.day,
     originMinutes: roundMinutesToStep(getMinutesIntoDay(eventMeta.start), DRAG_STEP_MINUTES),
     minutes: roundMinutesToStep(getMinutesIntoDay(eventMeta.start), DRAG_STEP_MINUTES),
@@ -227,7 +268,7 @@ function beginCalendarDrag(pending) {
     restoreTooltip: suppressCalendarEventTooltip(block)
   };
   clearPendingDrag();
-  block.classList.add("calendar-event--dragging");
+  addCalendarDragTargetClasses(dragState);
   dayCol.classList.add("calendar-day-col--drag-target");
   if (typeof block.setPointerCapture === "function") {
     block.setPointerCapture(pointerId);
@@ -320,7 +361,7 @@ function updateActiveDrag(event) {
   if (nextDayCol !== dragState.dayCol) {
     dragState.dayCol?.classList?.remove("calendar-day-col--drag-target");
     nextDayCol.classList.add("calendar-day-col--drag-target");
-    nextDayCol.appendChild(dragState.block);
+    moveCalendarDragGroupNodes(dragState, nextDayCol);
     dragState.dayCol = nextDayCol;
     dragState.moved = true;
   }
@@ -329,16 +370,13 @@ function updateActiveDrag(event) {
   const pointerMinutes = (y / rect.height) * HOURS_PER_DAY * MINUTES_PER_HOUR;
   const adjustedMinutes = pointerMinutes - (dragState.grabOffsetMinutes || 0);
   const roundedMinutes = roundMinutesToStep(adjustedMinutes, DRAG_STEP_MINUTES);
-  const maxStart = Math.max(
-    0,
-    HOURS_PER_DAY * MINUTES_PER_HOUR - dragState.durationMinutes
-  );
-  const minutes = clampMinutes(roundedMinutes, 0, maxStart);
+  const maxStart = Math.max(dragState.minStartMinutes || 0, dragState.maxStartMinutes);
+  const minutes = clampMinutes(roundedMinutes, dragState.minStartMinutes || 0, maxStart);
   if (minutes !== dragState.minutes) {
     dragState.moved = true;
   }
   dragState.minutes = minutes;
-  updateDragTarget(nextDayCol, dragState.block, minutes, dragState.durationMinutes);
+  updateCalendarDragGroupTargets(dragState, nextDayCol, minutes, updateDragTarget);
 }
 
 function updateActiveResize(event) {
@@ -445,7 +483,9 @@ async function handleCalendarDragEnd() {
       });
     }
   } else {
-    await persistDraggedEvent(eventMeta, dayCol.dataset.day, minutes, durationMinutes);
+    await persistDraggedEvent(eventMeta, dayCol.dataset.day, minutes, durationMinutes, {
+      includeScheduleGroup: true
+    });
   }
   calendarRenderHandler?.();
 }

@@ -67,9 +67,12 @@ import {
   runBulkEditDuplicateAction,
   runBulkEditReminderAction
 } from "./tasks/task-bulk-edit-actions.js";
+import { runScheduleGroupSelectedAction } from "./tasks/task-schedule-groups.js";
 import { setupTaskDurationControls } from "./tasks/task-duration-listeners.js";
 import { setupTaskLinkEditor } from "./tasks/task-link-editor.js";
+import { setupTaskScheduleGroupListeners } from "./tasks/task-schedule-group-listeners.js";
 import { isGrammarFixEnabled, syncTaskGrammarFeature } from "./tasks/task-grammar-feature.js";
+import { setupReportTaskBatchListeners } from "./report-task-batches-listeners.js";
 import {
   clearReportRepeatDragState,
   handleReportReminderMoreToggleClick,
@@ -177,6 +180,11 @@ async function handleTaskSelectionDuplicateClick() {
 
 function handleTaskSelectionReminderClick(event) {
   runBulkEditReminderAction(getSelectedTaskIds(), event);
+}
+
+async function handleTaskSelectionScheduleGroupClick() {
+  await runScheduleGroupSelectedAction(getSelectedTaskIds());
+  clearTaskSelection();
 }
 
 async function handleTaskSelectionCompleteClick() { await completeSelectedTasks(); }
@@ -491,11 +499,13 @@ function setupTaskSelectionBar(cleanupFns) {
   const selectionControls = [
     [domRefs.taskSelectionDateBtn, handleTaskSelectionDateClick], [domRefs.taskSelectionPriorityBtn, handleTaskSelectionPriorityClick],
     [domRefs.taskSelectionDuplicateBtn, handleTaskSelectionDuplicateClick], [domRefs.taskSelectionReminderBtn, handleTaskSelectionReminderClick],
+    [domRefs.taskSelectionScheduleGroupBtn, handleTaskSelectionScheduleGroupClick],
     [domRefs.taskSelectionEditBtn, handleTaskSelectionEditClick], [domRefs.taskSelectionCompleteBtn, handleTaskSelectionCompleteClick],
     [domRefs.taskSelectionDeleteBtn, handleTaskSelectionDeleteClick], [domRefs.taskSelectionClearBtn, handleTaskSelectionClearClick]
   ];
   const bulkEditControls = [
     [domRefs.taskBulkEditDuplicateBtn, handleTaskSelectionDuplicateClick], [domRefs.taskBulkEditReminderBtn, handleTaskSelectionReminderClick],
+    [domRefs.taskBulkEditScheduleGroupBtn, handleTaskSelectionScheduleGroupClick],
     [domRefs.taskBulkEditCompleteBtn, handleTaskSelectionCompleteClick], [domRefs.taskBulkEditDeleteBtn, handleTaskSelectionDeleteClick]
   ];
   [...selectionControls, ...bulkEditControls].forEach(([element, handler]) => {
@@ -570,6 +580,7 @@ function setupTaskLists(cleanupFns) {
       reportList.removeEventListener("dblclick", handleReportListDoubleClickEvent)
     );
     cleanupFns.push(() => reportList.removeEventListener("input", handleReportListInputEvent));
+    cleanupFns.push(setupReportTaskBatchListeners(reportList));
     cleanupFns.push(() =>
       reportList.removeEventListener("dragstart", handleReportRepeatTaskDragStart)
     );
@@ -619,6 +630,7 @@ export function registerTaskFormHandlers() {
   setupTaskDeadlineClear(cleanupFns);
   setupTaskDeadlineNotificationListeners(cleanupFns);
   setupTaskDuration(cleanupFns);
+  setupTaskScheduleGroupListeners(domRefs, cleanupFns);
   setupTaskTitle(cleanupFns);
   setupTaskPriority(cleanupFns);
   setupTaskToggle(cleanupFns);

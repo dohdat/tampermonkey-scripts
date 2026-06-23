@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, it } from "mocha";
 import { TASK_CARD_MISSED_COLOR, TASK_CARD_WARNING_COLOR } from "../src/ui/constants.js";
 import {
   buildTaskDueReminderBadge,
+  buildTaskScheduleGroupBadge,
   buildTaskMissedBadge,
   buildRepeatStreakBadge,
   buildSummaryIconFlags,
@@ -130,6 +131,23 @@ describe("task card summary", () => {
     assert.strictEqual(badge.children[0].style.backgroundColor, TASK_CARD_MISSED_COLOR);
     assert.strictEqual(badge.children[1].textContent, "Missed 2 of 4");
     assert.strictEqual(buildTaskMissedBadge({ expectedCount: 4, missedLastRun: 0 }), null);
+  });
+
+  it("builds schedule group badges for grouped task cards", () => {
+    const badge = buildTaskScheduleGroupBadge({
+      scheduleGroupId: "parents-errands",
+      scheduleGroupName: "Parents errands"
+    });
+
+    assert.ok(badge);
+    assert.strictEqual(badge.dataset.testSkedpal, "task-schedule-group-badge");
+    assert.strictEqual(
+      badge.attributes["data-skedpal-tooltip"],
+      "Same-day group: Parents errands"
+    );
+    assert.strictEqual(badge.children[0].dataset.testSkedpal, "task-schedule-group-badge-dot");
+    assert.strictEqual(badge.children[1].textContent, "Parents errands");
+    assert.strictEqual(buildTaskScheduleGroupBadge({ scheduleGroupName: "No id" }), null);
   });
 
   it("uses the same warning color for due and out-of-range task indicators", () => {

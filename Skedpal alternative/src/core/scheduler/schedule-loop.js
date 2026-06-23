@@ -74,7 +74,8 @@ export function runSchedulingLoop({
       slots: workingSlots,
       now,
       busy,
-      sequentialInfoById
+      sequentialInfoById,
+      placeTaskInSlots
     });
     if (sequentialResult?.handled) {
       if (sequentialResult.success) {
@@ -95,7 +96,7 @@ export function runSchedulingLoop({
       return;
     }
     const availableSlots = getAvailableSlotsForTask(workingSlots, busy, task);
-    const result = placeTaskInSlots(task, availableSlots, now);
+    const result = placeTaskInSlots(task, availableSlots, now, { allSlots: workingSlots, busy });
     if (result.success) {
       scheduled.push(...result.placements);
       workingSlots = applyPlacementsToSlots(workingSlots, result.placements);

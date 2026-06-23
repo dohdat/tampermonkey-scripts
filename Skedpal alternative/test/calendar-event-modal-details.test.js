@@ -192,6 +192,8 @@ describe("calendar event modal details", () => {
         durationMin: 30,
         minBlockMin: 15,
         priority: 4,
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands",
         link: "https://example.com",
         notes: "Prep notes"
       },
@@ -215,6 +217,7 @@ describe("calendar event modal details", () => {
     );
     assert.strictEqual(findHierarchyItem(container, "Section")?.textContent, "Work");
     assert.strictEqual(findHierarchyItem(container, "Subsection")?.textContent, "Planning");
+    assert.strictEqual(findRowByLabel(container, "Task batch")?.children?.[1]?.textContent, "Parents errands");
   });
 
   it("renders the repeat schedule for repeating tasks", () => {

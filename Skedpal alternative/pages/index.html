@@ -490,6 +490,19 @@
                 <span data-test-skedpal="task-selection-reminder-label">Reminder</span>
               </button>
               <button
+                id="task-selection-schedule-group"
+                type="button"
+                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                data-test-skedpal="task-selection-schedule-group"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M7.5 6.5h-1a3.5 3.5 0 0 0 0 7h1"></path>
+                  <path d="M12.5 6.5h1a3.5 3.5 0 0 1 0 7h-1"></path>
+                  <path d="M7.5 10h5"></path>
+                </svg>
+                <span data-test-skedpal="task-selection-schedule-group-label">Group</span>
+              </button>
+              <button
                 id="task-selection-complete"
                 type="button"
                 class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
@@ -836,6 +849,19 @@
                   <path d="M8 16.5a2 2 0 0 0 4 0" stroke-linecap="round"></path>
                 </svg>
                 <span data-test-skedpal="task-bulk-edit-reminder-label">Reminder</span>
+              </button>
+              <button
+                id="task-bulk-edit-schedule-group"
+                type="button"
+                class="task-bulk-edit-panel__footer-button"
+                data-test-skedpal="task-bulk-edit-schedule-group"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-test-skedpal="task-bulk-edit-schedule-group-icon">
+                  <path d="M7.5 6.5h-1a3.5 3.5 0 0 0 0 7h1"></path>
+                  <path d="M12.5 6.5h1a3.5 3.5 0 0 1 0 7h-1"></path>
+                  <path d="M7.5 10h5"></path>
+                </svg>
+                <span data-test-skedpal="task-bulk-edit-schedule-group-label">Group</span>
               </button>
               <button
                 id="task-bulk-edit-complete"
@@ -1874,6 +1900,26 @@
                           <span class="settings-general-unit" data-test-skedpal="horizon-label-suffix">days</span>
                     </span>
                   </div>
+                  <div class="settings-general-field-row" data-test-skedpal="schedule-group-window-row">
+                    <div class="settings-general-field-copy" data-test-skedpal="schedule-group-window-copy">
+                      <label class="settings-general-field-label" for="schedule-group-window-days" data-test-skedpal="schedule-group-window-label">Group window</label>
+                      <span class="settings-general-field-help" data-test-skedpal="schedule-group-window-help">
+                        Grouped tasks are pulled together when their natural dates land within this many days
+                      </span>
+                    </div>
+                    <span class="settings-general-inline-input" data-test-skedpal="schedule-group-window-input-row">
+                          <input
+                            id="schedule-group-window-days"
+                            type="number"
+                            min="1"
+                            max="60"
+                            class="settings-general-number-input"
+                            data-test-skedpal="schedule-group-window-input"
+                            aria-label="Schedule group window, in days"
+                          />
+                          <span class="settings-general-unit" data-test-skedpal="schedule-group-window-label-suffix">days</span>
+                    </span>
+                  </div>
                   <div class="settings-general-separator" data-test-skedpal="planning-automation-separator"></div>
                   <label class="settings-general-field-row settings-general-field-row--switch" data-test-skedpal="auto-reschedule-enabled-label">
                     <span class="settings-general-field-copy" data-test-skedpal="auto-reschedule-enabled-copy">
@@ -2014,6 +2060,7 @@
     <form id="task-form" class="task-modal__form task-modal__form--task" data-test-skedpal="task-modal-form">
       <input type="hidden" id="task-id" />
       <input type="hidden" id="task-parent-id" />
+      <input type="hidden" id="task-schedule-group-id" data-test-skedpal="task-schedule-group-id" />
       <div class="task-modal__body" data-test-skedpal="task-modal-body">
         <div class="task-modal__section task-modal__section--title" data-test-skedpal="task-modal-section-title">
           <div class="field task-form-grid__full" data-test-skedpal="task-title-field">
@@ -2487,7 +2534,7 @@
             </label>
             </div>
             <div
-              class="task-modal__section-grid task-modal__section-grid--two"
+              class="task-modal__section-grid task-modal__section-grid--two mt-2"
               data-test-skedpal="task-modal-section-organization-grid"
             >
               <label class="field" data-test-skedpal="task-section-field">
@@ -2510,7 +2557,18 @@
                       class="truncate"
                       data-test-skedpal="task-subsection-summary"
                     ></span>
-                    <span class="text-slate-400" aria-hidden="true" data-test-skedpal="task-subsection-caret">⌄</span>
+                    <span class="priority-dropdown__caret task-subsection-caret" aria-hidden="true" data-test-skedpal="task-subsection-caret">
+                      <svg viewBox="0 0 20 20" aria-hidden="true">
+                        <path
+                          d="m5 7 5 5 5-5"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                      </svg>
+                    </span>
                   </button>
                   <select id="task-subsection" class="field-input sr-only"></select>
                   <div
@@ -2561,6 +2619,66 @@
                   <option value="sequential-single">Sequential (One at a time)</option>
                 </select>
               </label>
+              <div class="field" id="task-schedule-group-wrap" data-test-skedpal="task-schedule-group-wrap">
+                <span class="field-label" data-test-skedpal="task-schedule-group-label">Task batch</span>
+                <div class="field-input-wrap task-schedule-group-search-wrap" data-test-skedpal="task-schedule-group-input-wrap">
+                  <input
+                    id="task-schedule-group-name"
+                    type="text"
+                    class="field-input pr-16"
+                    placeholder="Choose or type a batch"
+                    autocomplete="off"
+                    aria-controls="task-schedule-group-panel"
+                    aria-expanded="false"
+                    data-test-skedpal="task-schedule-group-name"
+                  />
+                  <span
+                    class="priority-dropdown__caret task-schedule-group-caret"
+                    aria-hidden="true"
+                    data-test-skedpal="task-schedule-group-caret"
+                  >
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <path
+                        d="m5 7 5 5 5-5"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                    </svg>
+                  </span>
+                  <button
+                    id="task-schedule-group-clear"
+                    type="button"
+                    class="modal-close-btn modal-close-btn--sm hidden"
+                    aria-label="Clear task batch"
+                    data-test-skedpal="task-schedule-group-clear"
+                  >
+                    <svg class="modal-close-icon modal-close-icon--sm" viewBox="0 0 20 20" aria-hidden="true" data-test-skedpal="task-schedule-group-clear-icon">
+                      <path d="M5 5 15 15M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+                    </svg>
+                    <span class="sr-only" data-test-skedpal="task-schedule-group-clear-label">Clear task batch</span>
+                  </button>
+                  <div
+                    id="task-schedule-group-panel"
+                    class="task-subsection-search-panel task-schedule-group-panel hidden absolute left-0 top-full w-full border border-slate-700 shadow-2xl"
+                    data-test-skedpal="task-schedule-group-panel"
+                    role="listbox"
+                  >
+                    <div
+                      id="task-schedule-group-options"
+                      class="max-h-[220px] overflow-y-auto py-1"
+                      data-test-skedpal="task-schedule-group-options"
+                    ></div>
+                    <div
+                      id="task-schedule-group-empty"
+                      class="hidden px-3 py-2 text-sm text-slate-400"
+                      data-test-skedpal="task-schedule-group-empty"
+                    >No matching task batches.</div>
+                  </div>
+                </div>
+              </div>
               <label class="field" data-test-skedpal="task-template-field">
                 <span class="field-label" data-test-skedpal="task-template-label">
                   Template (optional)

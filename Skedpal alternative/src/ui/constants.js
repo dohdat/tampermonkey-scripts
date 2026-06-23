@@ -44,6 +44,7 @@ export const REPORT_REPEAT_DROP_TARGET_OUTLINE_OFFSET = "2px";
 export const REPORT_SECTION_TIMEMAPS = "timemaps";
 export const REPORT_SECTION_REPEATS = "repeats";
 export const REPORT_SECTION_REMINDERS = "reminders";
+export const REPORT_SECTION_TASK_BATCHES = "task-batches";
 export const SETTINGS_SECTION_SECTIONS = "sections";
 export const SETTINGS_SECTION_TEMPLATES = "templates";
 export const SETTINGS_SECTION_COLORS = "colors";
@@ -61,7 +62,7 @@ export const REPORT_TIMEMAP_SEARCH_IGNORED_WORDS = Object.freeze([
   "the",
   "to"
 ]);
-export const REPORT_SECTION_OPTIONS = Object.freeze([{ id: REPORT_SECTION_TIMEMAPS, label: "TimeMaps" }, { id: REPORT_SECTION_REPEATS, label: "Repeats" }, { id: REPORT_SECTION_REMINDERS, label: "Reminders" }]);
+export const REPORT_SECTION_OPTIONS = Object.freeze([{ id: REPORT_SECTION_TIMEMAPS, label: "TimeMaps" }, { id: REPORT_SECTION_TASK_BATCHES, label: "Task Batches" }, { id: REPORT_SECTION_REPEATS, label: "Repeats" }, { id: REPORT_SECTION_REMINDERS, label: "Reminders" }]);
 export const SETTINGS_SECTION_OPTIONS = Object.freeze([
   { id: SETTINGS_SECTION_GENERAL, label: "General" },
   { id: SETTINGS_SECTION_TEMPLATES, label: "Templates" },
@@ -261,6 +262,7 @@ export const domRefs = {
   taskSelectionPriorityBtn: document.getElementById("task-selection-priority"),
   taskSelectionDuplicateBtn: document.getElementById("task-selection-duplicate"),
   taskSelectionReminderBtn: document.getElementById("task-selection-reminder"),
+  taskSelectionScheduleGroupBtn: document.getElementById("task-selection-schedule-group"),
   taskSelectionEditBtn: document.getElementById("task-selection-more"),
   taskSelectionCompleteBtn: document.getElementById("task-selection-complete"),
   taskSelectionDeleteBtn: document.getElementById("task-selection-delete"),
@@ -324,6 +326,7 @@ export const domRefs = {
   taskBulkEditCancelBtn: document.getElementById("task-bulk-edit-cancel"),
   taskBulkEditDuplicateBtn: document.getElementById("task-bulk-edit-duplicate"),
   taskBulkEditReminderBtn: document.getElementById("task-bulk-edit-reminder"),
+  taskBulkEditScheduleGroupBtn: document.getElementById("task-bulk-edit-schedule-group"),
   taskBulkEditCompleteBtn: document.getElementById("task-bulk-edit-complete"),
   taskBulkEditDeleteBtn: document.getElementById("task-bulk-edit-delete"),
   taskBulkEditPriorityInput: document.getElementById("task-bulk-edit-priority"),
@@ -363,6 +366,12 @@ export const domRefs = {
     ? document.querySelector("[data-test-skedpal='task-min-block-decrease']")
     : null,
   taskParentIdInput: document.getElementById("task-parent-id"),
+  taskScheduleGroupIdInput: document.getElementById("task-schedule-group-id"),
+  taskScheduleGroupNameInput: document.getElementById("task-schedule-group-name"),
+  taskScheduleGroupPanel: document.getElementById("task-schedule-group-panel"),
+  taskScheduleGroupOptions: document.getElementById("task-schedule-group-options"), taskScheduleGroupEmptyState: document.getElementById("task-schedule-group-empty"),
+  taskScheduleGroupClearBtn: document.getElementById("task-schedule-group-clear"),
+  taskScheduleGroupWrap: document.getElementById("task-schedule-group-wrap"),
   taskSectionSelect: document.getElementById("task-section"),
   taskSubsectionSelect: document.getElementById("task-subsection"),
   taskTemplateSelect: document.getElementById("task-template-select"),
@@ -500,6 +509,7 @@ export const domRefs = {
     ? document.querySelector("[data-test-skedpal='nav-tasks-reminder-badge']")
     : null,
   horizonInput: document.getElementById("horizon"),
+  scheduleGroupWindowDaysInput: document.getElementById("schedule-group-window-days"),
   staleOneOffTaskDaysInput: document.getElementById("stale-one-off-task-days"),
   autoSortNewTasksCheckbox: document.getElementById("auto-sort-new-tasks"),
   taskCompletionSoundEnabledCheckbox: document.getElementById("task-completion-sound-enabled"),

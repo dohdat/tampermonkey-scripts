@@ -34,6 +34,9 @@ import {
 } from "./calendar-event-title.js";
 import { isOptimisticCreateEvent } from "./calendar-create-state.js";
 import { buildTaskDueReminderBadge } from "./tasks/task-card-summary.js";
+import {
+  appendCalendarScheduleGroupRails
+} from "./calendar-schedule-group-rails.js";
 export const HOUR_HEIGHT = ONE_TWENTY;
 const EVENT_GUTTER = TWO;
 const EVENT_EDGE_INSET = EIGHT;
@@ -181,6 +184,8 @@ function applyTaskEventDataset(block, event) {
   block.dataset.eventTaskId = event.taskId;
   block.dataset.eventOccurrenceId = event.occurrenceId || "";
   block.dataset.eventTimeMapId = event.timeMapId || "";
+  block.dataset.eventScheduleGroupId = event.scheduleGroupId || "";
+  block.dataset.eventScheduleGroupName = event.scheduleGroupName || "";
   block.dataset.eventStart = event.start.toISOString();
   block.dataset.eventEnd = event.end.toISOString();
   block.dataset.eventInstanceIndex = String(event.instanceIndex);
@@ -363,9 +368,28 @@ function buildCalendarDueReminderBadge(event) {
   return badge;
 }
 
+function getScheduleGroupName(event) {
+  const groupId = String(event?.scheduleGroupId || "").trim();
+  const groupName = String(event?.scheduleGroupName || "").trim();
+  if (!groupId || !groupName) {return "";}
+  return groupName;
+}
+
 function applyFutureStartVisualState(block, event, source) {
   if (!shouldShowFutureStartIndicator(event, source)) {return;}
   block.classList.add("opacity-60");
+}
+
+function applyTaskCalendarEventClasses(block, event, source) {
+  if (source !== "task") {return;}
+  block.classList.add("calendar-event--task");
+  block.classList.add("calendar-event--pinnable");
+  if (getScheduleGroupName(event)) {
+    block.classList.add("calendar-event--grouped");
+  }
+  if (event.pinned) {
+    block.classList.add("calendar-event--pinned");
+  }
 }
 
 function appendCalendarEventControls(block, { source, event, statusWrap }) {
@@ -405,13 +429,7 @@ function buildCalendarEventBlock(item, timeMapColorById) {
   const showFutureStartIndicator = shouldShowFutureStartIndicator(item.event, source);
   const styles = getCalendarEventStyles(item.event, timeMapColorById);
   applyCalendarEventStyles(block, styles);
-  if (source === "task") {
-    block.classList.add("calendar-event--task");
-    block.classList.add("calendar-event--pinnable");
-    if (item.event.pinned) {
-      block.classList.add("calendar-event--pinned");
-    }
-  }
+  applyTaskCalendarEventClasses(block, item.event, source);
   applyFutureStartVisualState(block, item.event, source);
   if (item.eventEnd < new Date()) {
     block.classList.add("calendar-event--past");
@@ -541,6 +559,7 @@ function buildCalendarDays(range, events, timeMapColorById) {
       const block = buildCalendarEventBlock(item, timeMapColorById);
       col.appendChild(block);
     });
+    appendCalendarScheduleGroupRails(col, layout);
     daysWrap.appendChild(col);
   }
   return daysWrap;

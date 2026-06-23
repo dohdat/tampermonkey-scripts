@@ -80,6 +80,14 @@ function resolveCalendarTaskRepeatFields(task) {
   };
 }
 
+function resolveCalendarTaskScheduleGroupFields(task) {
+  return {
+    scheduleGroupId: task.scheduleGroupId || "",
+    scheduleGroupName: task.scheduleGroupName || "",
+    scheduleGroupMode: task.scheduleGroupMode || ""
+  };
+}
+
 function resolveScheduledEventDates(instance, parsedDates) {
   if (parsedDates) {return parsedDates;}
   return parseInstanceDates(instance);
@@ -94,6 +102,7 @@ export function buildScheduledEvent(task, instance, index, completedOccurrences,
     title: task.title || "Untitled task",
     link: task.link || "",
     notes: task.notes || "",
+    ...resolveCalendarTaskScheduleGroupFields(task),
     priority: Number(task.priority) || 0,
     timeMapOverrides: task.timeMapOverrides || {},
     ...resolveCalendarTaskRepeatFields(task),
@@ -219,6 +228,85 @@ export function buildUpdatedTaskForDrag(task, eventMeta, newStart, newEnd, optio
   };
 }
 
+function getTaskScheduleGroupId(task) {
+  return String(task?.scheduleGroupId || "").trim();
+}
+
+function buildEventMetaForInstance(task, instance, instanceIndex) {
+  const dates = parseInstanceDates(instance);
+  if (!dates) {return null;}
+  return {
+    taskId: task.id,
+    occurrenceId: instance.occurrenceId || "",
+    instanceIndex,
+    timeMapId: instance.timeMapId || "",
+    pinned: Boolean(instance.pinned),
+    scheduleGroupId: getTaskScheduleGroupId(task),
+    scheduleGroupName: task.scheduleGroupName || "",
+    start: dates.start,
+    end: dates.end
+  };
+}
+
+function resolveScheduleGroupInstanceIndex(task, draggedDateKey) {
+  const instances = Array.isArray(task?.scheduledInstances) ? task.scheduledInstances : [];
+  return instances.findIndex((instance) => {
+    const dates = parseInstanceDates(instance);
+    return dates && getLocalDateKey(dates.start) === draggedDateKey;
+  });
+}
+
+function hasValidScheduleGroupDragArgs(tasks, eventMeta, newStart, newEnd) {
+  return Array.isArray(tasks) &&
+    Boolean(eventMeta) &&
+    newStart instanceof Date &&
+    newEnd instanceof Date;
+}
+
+function buildScheduleGroupDragContext(tasks, eventMeta, newStart) {
+  const draggedTask = tasks.find((task) => task.id === eventMeta.taskId);
+  if (!draggedTask) {return null;}
+  const groupId = String(eventMeta.scheduleGroupId || draggedTask.scheduleGroupId || "").trim();
+  const draggedDateKey = eventMeta.start instanceof Date ? getLocalDateKey(eventMeta.start) : "";
+  if (!groupId || !draggedDateKey) {return null;}
+  return {
+    draggedTask,
+    draggedDateKey,
+    groupId,
+    deltaMs: newStart.getTime() - eventMeta.start.getTime()
+  };
+}
+
+function buildCompanionScheduleGroupDragUpdate(task, context) {
+  if (getTaskScheduleGroupId(task) !== context.groupId) {return null;}
+  const instanceIndex = resolveScheduleGroupInstanceIndex(task, context.draggedDateKey);
+  if (instanceIndex < 0) {return null;}
+  const instance = task.scheduledInstances?.[instanceIndex];
+  const companionMeta = buildEventMetaForInstance(task, instance, instanceIndex);
+  if (!companionMeta) {return null;}
+  return buildUpdatedTaskForDrag(
+    task,
+    companionMeta,
+    new Date(companionMeta.start.getTime() + context.deltaMs),
+    new Date(companionMeta.end.getTime() + context.deltaMs)
+  );
+}
+
+export function buildUpdatedTasksForScheduleGroupDrag(tasks, eventMeta, newStart, newEnd) {
+  if (!hasValidScheduleGroupDragArgs(tasks, eventMeta, newStart, newEnd)) {return [];}
+  const draggedTask = tasks.find((task) => task.id === eventMeta.taskId);
+  if (!draggedTask) {return [];}
+  const draggedUpdate = buildUpdatedTaskForDrag(draggedTask, eventMeta, newStart, newEnd);
+  if (!draggedUpdate) {return [];}
+  const context = buildScheduleGroupDragContext(tasks, eventMeta, newStart);
+  if (!context) {return [draggedUpdate];}
+  return tasks.flatMap((task) => {
+    if (task.id === draggedTask.id) {return [draggedUpdate];}
+    const companionUpdate = buildCompanionScheduleGroupDragUpdate(task, context);
+    return companionUpdate ? [companionUpdate] : [];
+  });
+}
+
 export function buildUpdatedTaskForPin(task, eventMeta, pinned) {
   if (!task || !eventMeta) {return null;}
   const instances = Array.isArray(task.scheduledInstances)
@@ -235,6 +323,31 @@ export function buildUpdatedTaskForPin(task, eventMeta, pinned) {
     ...task,
     scheduledInstances: instances
   };
+}
+
+function buildCompanionScheduleGroupPinUpdate(task, context, pinned) {
+  if (getTaskScheduleGroupId(task) !== context.groupId) {return null;}
+  const instanceIndex = resolveScheduleGroupInstanceIndex(task, context.draggedDateKey);
+  if (instanceIndex < 0) {return null;}
+  const instance = task.scheduledInstances?.[instanceIndex];
+  const companionMeta = buildEventMetaForInstance(task, instance, instanceIndex);
+  if (!companionMeta) {return null;}
+  return buildUpdatedTaskForPin(task, companionMeta, pinned);
+}
+
+export function buildUpdatedTasksForScheduleGroupPin(tasks, eventMeta, pinned) {
+  if (!Array.isArray(tasks) || !eventMeta) {return [];}
+  const task = tasks.find((candidate) => candidate.id === eventMeta.taskId);
+  if (!task) {return [];}
+  const updated = buildUpdatedTaskForPin(task, eventMeta, pinned);
+  if (!updated) {return [];}
+  const context = buildScheduleGroupDragContext(tasks, eventMeta, eventMeta.start);
+  if (!context) {return [updated];}
+  return tasks.flatMap((candidate) => {
+    if (candidate.id === task.id) {return [updated];}
+    const companionUpdate = buildCompanionScheduleGroupPinUpdate(candidate, context, pinned);
+    return companionUpdate ? [companionUpdate] : [];
+  });
 }
 
 export function formatRescheduledMessage(startDate) {
@@ -273,6 +386,8 @@ export function buildEventMetaFromDataset(dataset) {
     instanceIndex: resolvedInstanceIndex,
     timeMapId: safeDatasetString(dataset.eventTimeMapId),
     pinned: dataset.eventPinned === "true",
+    scheduleGroupId: safeDatasetString(dataset.eventScheduleGroupId),
+    scheduleGroupName: safeDatasetString(dataset.eventScheduleGroupName),
     start,
     end
   };

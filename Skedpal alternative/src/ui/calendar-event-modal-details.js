@@ -89,6 +89,16 @@ function getTaskTrackLabel(task) {
   return segments.join(" | ");
 }
 
+function getTaskBatchLabel(task, eventMeta) {
+  return String(
+    task?.scheduleGroupName ||
+    eventMeta?.scheduleGroupName ||
+    task?.scheduleGroupId ||
+    eventMeta?.scheduleGroupId ||
+    ""
+  ).trim();
+}
+
 function getTaskNotesLabel(task) {
   const notesValue = task?.notes || "";
   if (!hasTaskNotesContent(notesValue)) {return "";}
@@ -339,6 +349,7 @@ function buildTaskDetailRows(task, eventMeta) {
   });
   pushDetailRow(rows, "Duration", getTaskDurationLabel(task));
   pushDetailRow(rows, "Min duration", getTaskMinDurationLabel(task));
+  pushDetailRow(rows, "Task batch", getTaskBatchLabel(task, eventMeta));
   pushDetailRow(rows, "Deadline", getTaskDateLabel(task.deadline));
   pushDetailRow(rows, "Start from", getTaskDateLabel(task.startFrom));
   pushDetailRow(rows, "Repeat schedule", getTaskRepeatScheduleLabel(task));
@@ -466,7 +477,7 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
     {
       title: "Constraints",
       testId: "calendar-event-modal-constraints-section",
-      labels: new Set(["Duration", "Min duration", "Deadline", "Start from", "TimeMap", "Repeat schedule", "Track"])
+      labels: new Set(["Duration", "Min duration", "Task batch", "Deadline", "Start from", "TimeMap", "Repeat schedule", "Track"])
     },
     {
       title: "Details",

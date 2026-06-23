@@ -30,6 +30,11 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-duration-stepper"'));
     assert.ok(markup.includes('data-test-skedpal="task-min-block-stepper"'));
     assert.ok(markup.includes('data-test-skedpal="task-template-select"'));
+    assert.ok(markup.includes('data-test-skedpal="task-schedule-group-id"'));
+    assert.ok(markup.includes('data-test-skedpal="task-schedule-group-wrap"'));
+    assert.ok(markup.includes('data-test-skedpal="task-schedule-group-name"'));
+    assert.ok(markup.includes('data-test-skedpal="task-schedule-group-options"'));
+    assert.ok(markup.includes('data-test-skedpal="task-schedule-group-clear"'));
     assert.ok(markup.includes('data-test-skedpal="task-subsection-search"'));
     assert.ok(markup.includes('data-placeholder="Add notes..."'));
     assert.ok(markup.includes('class="flex items-center gap-2 rounded-md bg-slate-900/70 px-3 py-2 text-xs text-slate-200"'));
@@ -37,7 +42,17 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-deadline-date-icon"'));
     assert.ok(markup.includes('data-test-skedpal="task-modal-section-time-grid"'));
     assert.ok(markup.includes('data-test-skedpal="task-modal-section-organization-grid"'));
+    assert.ok(markup.includes('class="task-modal__section-grid task-modal__section-grid--two mt-2"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-priority-dropdown"'));
+    for (const sourceMarkup of readTaskModalMarkupSources()) {
+      assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-id"'));
+      assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-wrap"'));
+      assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-options"'));
+      assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-label">Task batch</span>'));
+      assert.ok(sourceMarkup.includes('placeholder="Choose or type a batch"'));
+      assert.ok(sourceMarkup.includes('aria-label="Clear task batch"'));
+      assert.ok(!sourceMarkup.includes('data-test-skedpal="task-schedule-group-label">Schedule group</span>'));
+    }
 
     const timemapsIndex = markup.indexOf('data-test-skedpal="task-modal-section-timemaps"');
     const notesIndex = markup.indexOf('data-test-skedpal="task-modal-section-notes"');

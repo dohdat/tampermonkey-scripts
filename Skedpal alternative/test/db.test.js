@@ -198,6 +198,7 @@ describe("db", () => {
   it("getSettings returns defaults when empty", async () => {
     const settings = await getSettings();
     assert.strictEqual(settings.schedulingHorizonDays, DEFAULT_SETTINGS.schedulingHorizonDays);
+    assert.strictEqual(settings.scheduleGroupWindowDays, DEFAULT_SETTINGS.scheduleGroupWindowDays);
     assert.strictEqual(settings.staleOneOffTaskDays, DEFAULT_SETTINGS.staleOneOffTaskDays);
     assert.deepStrictEqual(
       settings[STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY],
@@ -235,6 +236,7 @@ describe("db", () => {
     await saveSettings({ schedulingHorizonDays: 7, defaultTimeMapId: "tm-1" });
     const settings = await getSettings();
     assert.strictEqual(settings.schedulingHorizonDays, 7);
+    assert.strictEqual(settings.scheduleGroupWindowDays, DEFAULT_SETTINGS.scheduleGroupWindowDays);
     assert.strictEqual(settings.staleOneOffTaskDays, DEFAULT_SETTINGS.staleOneOffTaskDays);
     assert.deepStrictEqual(
       settings[STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY],

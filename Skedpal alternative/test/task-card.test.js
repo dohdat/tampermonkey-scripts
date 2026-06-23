@@ -126,7 +126,9 @@ describe("task card", () => {
       minBlockMin: 30,
       timeMapIds: ["tm-1"],
       completed: false,
-      scheduleStatus: "unscheduled"
+      scheduleStatus: "unscheduled",
+      scheduleGroupId: "bathroom",
+      scheduleGroupName: "Bathroom"
     };
     const context = {
       tasks: [task],
@@ -149,6 +151,7 @@ describe("task card", () => {
     const actionsWrap = findByTestAttr(card, "task-actions-wrap");
     const titleActions = findByTestAttr(card, "task-title-actions");
     const titleWrap = findByTestAttr(card, "task-title-wrap");
+    const scheduleGroupBadge = findByTestAttr(card, "task-schedule-group-badge");
     const completeIconDefault = findByTestAttr(card, "task-complete-icon-default");
     const completeIconHover = findByTestAttr(card, "task-complete-icon-hover");
     assert.ok(dragHandle);
@@ -159,6 +162,7 @@ describe("task card", () => {
     assert.strictEqual(actionsWrap.style.flex, undefined);
     assert.ok(completeIconDefault);
     assert.ok(completeIconHover);
+    assert.strictEqual(scheduleGroupBadge, null);
     assert.strictEqual(card.children[0], dragHandle);
     assert.strictEqual(card.children[1], surface);
     assert.strictEqual(surface.children[0].children[0], titleCluster);

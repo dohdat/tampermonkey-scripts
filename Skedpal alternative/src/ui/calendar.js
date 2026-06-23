@@ -11,8 +11,13 @@ import {
   animateCalendarGridTransition, applyCalendarViewModeAnimation, clearCalendarViewModeAnimation,
   getActiveCalendarViewMode, getCalendarViewStep
 } from "./calendar-view-ui.js";
-import { buildEventMetaFromDataset, buildUpdatedTaskForPin } from "./calendar-helpers.js";
-export { buildUpdatedTaskForDrag, formatRescheduledMessage } from "./calendar-helpers.js";
+import { buildEventMetaFromDataset, buildUpdatedTasksForScheduleGroupPin } from "./calendar-helpers.js";
+export {
+  buildUpdatedTaskForDrag,
+  buildUpdatedTasksForScheduleGroupDrag,
+  buildUpdatedTasksForScheduleGroupPin,
+  formatRescheduledMessage
+} from "./calendar-helpers.js";
 export { buildExternalUpdatePayload } from "./calendar-drag.js";
 export { focusCalendarEvent } from "./calendar-task-focus.js";
 import {
@@ -190,10 +195,15 @@ async function togglePinnedTaskEvent(eventMeta) {
   const task = state.tasksCache.find((candidate) => candidate.id === eventMeta.taskId);
   if (!task) {return;}
   const nextPinned = !eventMeta.pinned;
-  const updated = buildUpdatedTaskForPin(task, eventMeta, nextPinned);
-  if (!updated) {return;}
-  await saveTask(updated);
-  state.tasksCache = state.tasksCache.map((item) => (item.id === updated.id ? updated : item));
+  const updates = buildUpdatedTasksForScheduleGroupPin(state.tasksCache, eventMeta, nextPinned);
+  if (!updates.length) {return;}
+  if (updates.length === 1) {
+    await saveTask(updates[0]);
+  } else {
+    await saveTasks(updates);
+  }
+  const updatedById = new Map(updates.map((updated) => [updated.id, updated]));
+  state.tasksCache = state.tasksCache.map((item) => updatedById.get(item.id) || item);
   renderCalendar();
 }
 

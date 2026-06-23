@@ -98,6 +98,293 @@ describe("scheduler", () => {
     assert.strictEqual(slot.end.getMinutes(), 0);
   });
 
+  it("keeps same-day schedule group candidates together when slots allow", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const tomorrow = shiftDate(now, 1, 8, 0);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: [
+          { day: now.getDay(), startTime: "09:00", endTime: "11:00" },
+          { day: tomorrow.getDay(), startTime: "09:00", endTime: "11:00" }
+        ]
+      }
+    ];
+    const tasks = [
+      {
+        id: "group-a",
+        title: "Group A",
+        durationMin: 60,
+        minBlockMin: 60,
+        priority: 5,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 1, 23, 59),
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands"
+      },
+      {
+        id: "unrelated",
+        title: "Unrelated",
+        durationMin: 60,
+        minBlockMin: 60,
+        priority: 4,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 1, 23, 59)
+      },
+      {
+        id: "group-b",
+        title: "Group B",
+        durationMin: 60,
+        minBlockMin: 60,
+        priority: 1,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 1, 23, 59),
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands"
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 2,
+      now
+    });
+
+    const byTask = new Map(result.scheduled.map((placement) => [placement.taskId, placement]));
+    assert.strictEqual(toLocalDateKey(byTask.get("group-a").start), toLocalDateKey(now));
+    assert.strictEqual(
+      toLocalDateKey(byTask.get("group-b").start),
+      toLocalDateKey(byTask.get("group-a").start)
+    );
+    assert.strictEqual(byTask.get("group-a").end.getTime(), byTask.get("group-b").start.getTime());
+    assert.strictEqual(toLocalDateKey(byTask.get("unrelated").start), toLocalDateKey(tomorrow));
+  });
+
+  it("moves an earlier same-day group task to a later common day when needed", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const tomorrow = shiftDate(now, 1, 8, 0);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: [
+          { day: now.getDay(), startTime: "09:00", endTime: "10:00" },
+          { day: tomorrow.getDay(), startTime: "09:00", endTime: "11:00" }
+        ]
+      }
+    ];
+    const tasks = [
+      {
+        id: "group-early",
+        title: "Pay parents",
+        durationMin: 30,
+        minBlockMin: 30,
+        priority: 5,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 1, 23, 59),
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands"
+      },
+      {
+        id: "group-later",
+        title: "Get a haircut",
+        durationMin: 60,
+        minBlockMin: 60,
+        priority: 1,
+        timeMapIds: ["tm-1"],
+        startFrom: tomorrow,
+        deadline: shiftDate(now, 1, 23, 59),
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands"
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 2,
+      now
+    });
+
+    const byTask = new Map(result.scheduled.map((placement) => [placement.taskId, placement]));
+    assert.strictEqual(toLocalDateKey(byTask.get("group-early").start), toLocalDateKey(tomorrow));
+    assert.strictEqual(
+      toLocalDateKey(byTask.get("group-later").start),
+      toLocalDateKey(byTask.get("group-early").start)
+    );
+    assert.strictEqual(byTask.get("group-early").end.getTime(), byTask.get("group-later").start.getTime());
+  });
+
+  it("does not pull same-label schedule group tasks together outside the group window", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const later = shiftDate(now, 20, 8, 0);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: Array.from({ length: 7 }, (_, day) => ({
+          day,
+          startTime: "09:00",
+          endTime: "11:00"
+        }))
+      }
+    ];
+    const tasks = [
+      {
+        id: "group-early",
+        title: "Pay parents",
+        durationMin: 30,
+        minBlockMin: 30,
+        priority: 5,
+        timeMapIds: ["tm-1"],
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands"
+      },
+      {
+        id: "group-later",
+        title: "Get a haircut",
+        durationMin: 60,
+        minBlockMin: 60,
+        priority: 1,
+        timeMapIds: ["tm-1"],
+        startFrom: later,
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands"
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 30,
+      settings: { scheduleGroupWindowDays: 7 },
+      now
+    });
+
+    const byTask = new Map(result.scheduled.map((placement) => [placement.taskId, placement]));
+    assert.strictEqual(toLocalDateKey(byTask.get("group-early").start), toLocalDateKey(now));
+    assert.strictEqual(toLocalDateKey(byTask.get("group-later").start), toLocalDateKey(later));
+    assert.notStrictEqual(
+      toLocalDateKey(byTask.get("group-later").start),
+      toLocalDateKey(byTask.get("group-early").start)
+    );
+  });
+
+  it("pulls same-label schedule group tasks together inside a custom group window", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const later = shiftDate(now, 20, 8, 0);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: Array.from({ length: 7 }, (_, day) => ({
+          day,
+          startTime: "09:00",
+          endTime: "11:00"
+        }))
+      }
+    ];
+    const tasks = [
+      {
+        id: "group-early",
+        title: "Pay parents",
+        durationMin: 30,
+        minBlockMin: 30,
+        priority: 5,
+        timeMapIds: ["tm-1"],
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands"
+      },
+      {
+        id: "group-later",
+        title: "Get a haircut",
+        durationMin: 60,
+        minBlockMin: 60,
+        priority: 1,
+        timeMapIds: ["tm-1"],
+        startFrom: later,
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands"
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 30,
+      settings: { scheduleGroupWindowDays: 21 },
+      now
+    });
+
+    const byTask = new Map(result.scheduled.map((placement) => [placement.taskId, placement]));
+    assert.strictEqual(toLocalDateKey(byTask.get("group-early").start), toLocalDateKey(later));
+    assert.strictEqual(toLocalDateKey(byTask.get("group-later").start), toLocalDateKey(later));
+    assert.strictEqual(byTask.get("group-early").end.getTime(), byTask.get("group-later").start.getTime());
+  });
+
+  it("replans a group when earlier tasks consume the initial consecutive block", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: [
+          { day: now.getDay(), startTime: "09:00", endTime: "10:30" },
+          { day: now.getDay(), startTime: "13:00", endTime: "14:30" }
+        ]
+      }
+    ];
+    const tasks = [
+      {
+        id: "blocker",
+        title: "Daily required",
+        durationMin: 30,
+        minBlockMin: 30,
+        priority: 5,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59)
+      },
+      {
+        id: "group-early",
+        title: "Pay parents",
+        durationMin: 30,
+        minBlockMin: 30,
+        priority: 4,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59),
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands"
+      },
+      {
+        id: "group-later",
+        title: "Get a haircut",
+        durationMin: 60,
+        minBlockMin: 60,
+        priority: 3,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59),
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands"
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    const byTask = new Map(result.scheduled.map((placement) => [placement.taskId, placement]));
+    assert.strictEqual(byTask.get("blocker").start.getHours(), 9);
+    assert.strictEqual(byTask.get("group-early").start.getHours(), 13);
+    assert.strictEqual(byTask.get("group-early").end.getTime(), byTask.get("group-later").start.getTime());
+    assert.strictEqual(byTask.get("group-later").end.getHours(), 14);
+    assert.strictEqual(byTask.get("group-later").end.getMinutes(), 30);
+  });
+
   it("prefers regular timemap windows before fallback windows", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [

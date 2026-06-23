@@ -46,6 +46,10 @@ import {
   syncBackgroundAutoRescheduleAlarm,
   updateAutoRescheduleInputValue
 } from "./settings-auto-reschedule.js";
+import {
+  initScheduleGroupWindowSetting,
+  updateScheduleGroupWindowInputValue
+} from "./settings-schedule-group-window.js";
 import { applyAnimationsSetting } from "./theme.js";
 import { resetTaskCompletionSoundContext } from "./task-completion-sound.js";
 
@@ -389,6 +393,7 @@ async function applyBackupSnapshot(latest) {
   state.settingsCache = { ...DEFAULT_SETTINGS, ...(latest.settings || {}) };
   applyCollapsedPreferences(state.settingsCache);
   updateHorizonInputValue();
+  updateScheduleGroupWindowInputValue();
   updateStaleOneOffTaskDaysInputValue();
   updateAutoSortNewTasksToggle();
   updateTaskCompletionSoundToggle();
@@ -503,6 +508,7 @@ async function handleBackupTrimClick() {
     const result = await trimTaskCollection();
     state.settingsCache = { ...DEFAULT_SETTINGS, ...(result.settings || {}) };
     applyCollapsedPreferences(state.settingsCache);
+    updateScheduleGroupWindowInputValue();
     updateTaskCompletionSoundToggle();
     updateStaleOneOffTaskDaysInputValue();
     syncTaskCompletionSoundPreference();
@@ -588,6 +594,7 @@ export async function initSettings(prefetchedSettings) {
     state.taskTemplatesCleanup = null;
   }
   cleanupFns.push(initHorizonSettings(persistSettings));
+  cleanupFns.push(initScheduleGroupWindowSetting(persistSettings));
   cleanupFns.push(initStaleOneOffTaskDaysSetting(persistSettings));
   cleanupFns.push(initAutoSortNewTasksSetting(persistSettingsSafely));
   cleanupFns.push(initTaskCompletionSoundSetting(persistSettingsSafely));

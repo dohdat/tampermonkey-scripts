@@ -76,9 +76,14 @@ function focusTaskFromReport(taskId) {
 }
 
 export function handleReportTimeMapTaskClick(event) {
-  const btn = event.target.closest?.("[data-report-timemap-task]");
+  const btn = event.target.closest?.("[data-report-timemap-task],[data-report-task-batch-task]");
   if (!btn) {return false;}
-  return focusTaskFromReport(btn.dataset.reportTimemapTask || "");
+  return focusTaskFromReport(
+    btn.dataset.reportTimemapTask ||
+      btn.dataset.taskBatchTaskId ||
+      btn.getAttribute("data-report-task-batch-task") ||
+      ""
+  );
 }
 
 export function handleReportTimeMapMoreToggleClick(event) {

@@ -6,6 +6,7 @@ import {
   REPORT_SECTION_REMINDERS,
   REPORT_SECTION_OPTIONS,
   REPORT_SECTION_REPEATS,
+  REPORT_SECTION_TASK_BATCHES,
   REPORT_SECTION_TIMEMAPS,
   TEN,
   TWO,
@@ -42,17 +43,14 @@ import { buildSequentialSingleNextChildMap, isSequentialSingleBlocked } from "./
 import { buildRepeatScheduleCard } from "./report-repeat-card.js";
 import { buildReminderScheduleCard } from "./report-reminder-card.js";
 import { getReminderScheduleRows } from "./report-reminder-helpers.js";
+import { buildReportSectionLayout } from "./report-section-layout.js";
+import { buildTaskBatchesCard, getTaskBatchRows } from "./report-task-batches-card.js";
 import { buildRepeatSummary } from "./repeat-summary.js";
 export { getUniqueAvailabilityMinutes };
 
 function getActiveReportSection() {
-  if (state.reportActiveSection === REPORT_SECTION_REPEATS) {
-    return REPORT_SECTION_REPEATS;
-  }
-  if (state.reportActiveSection === REPORT_SECTION_REMINDERS) {
-    return REPORT_SECTION_REMINDERS;
-  }
-  return REPORT_SECTION_TIMEMAPS;
+  const activeSection = REPORT_SECTION_OPTIONS.find((option) => option.id === state.reportActiveSection);
+  return activeSection ? activeSection.id : REPORT_SECTION_TIMEMAPS;
 }
 
 export function setActiveReportSection(sectionId) {
@@ -466,55 +464,20 @@ function buildTimeMapUsageCard(rows, options = {}) {
   return card;
 }
 
-function buildReportSectionButton(option, activeSectionId) {
-  const isActive = option.id === activeSectionId;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = isActive
-    ? "w-full rounded-xl border-lime-400/60 bg-lime-400/10 px-3 py-2 text-left text-sm text-lime-200"
-    : "w-full rounded-xl border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100";
-  button.setAttribute("data-test-skedpal", "report-section-button");
-  button.setAttribute("data-report-section", option.id);
-  button.setAttribute("aria-pressed", isActive ? "true" : "false");
-  button.dataset.reportSection = option.id;
-
-  const label = document.createElement("div");
-  label.className = "font-semibold";
-  label.setAttribute("data-test-skedpal", "report-section-label");
-  label.textContent = option.label;
-
-  button.appendChild(label);
-  return button;
-}
-
-function buildReportSectionNav(activeSectionId) {
-  const nav = document.createElement("div");
-  nav.className = "grid gap-2";
-  nav.setAttribute("data-test-skedpal", "report-section-nav");
-  REPORT_SECTION_OPTIONS.forEach((option) => {
-    nav.appendChild(buildReportSectionButton(option, activeSectionId));
-  });
-  return nav;
-}
-
-function buildReportSectionLayout(activeSectionId, sectionCard) {
-  const wrap = document.createElement("div");
-  wrap.className = "grid gap-3 pt-3 md:grid-cols-[160px_1fr] md:items-start";
-  wrap.setAttribute("data-test-skedpal", "report-section-layout");
-
-  const sidebar = document.createElement("div");
-  sidebar.className = "rounded-2xl border-slate-800 bg-slate-900/50 p-2";
-  sidebar.setAttribute("data-test-skedpal", "report-section-sidebar");
-  sidebar.appendChild(buildReportSectionNav(activeSectionId));
-
-  const content = document.createElement("div");
-  content.className = "min-w-0";
-  content.setAttribute("data-test-skedpal", "report-section-content");
-  content.appendChild(sectionCard);
-
-  wrap.appendChild(sidebar);
-  wrap.appendChild(content);
-  return wrap;
+function buildStaticReportSectionCard(activeSectionId, tasks, repeatScheduleRows, reminderScheduleRows) {
+  const builders = {
+    [REPORT_SECTION_REPEATS]: () => buildRepeatScheduleCard(repeatScheduleRows, {
+      expandedSchedules: state.reportExpandedRepeatSchedules
+    }),
+    [REPORT_SECTION_TASK_BATCHES]: () => buildTaskBatchesCard(getTaskBatchRows(tasks)),
+    [REPORT_SECTION_REMINDERS]: () => buildReminderScheduleCard(reminderScheduleRows, {
+      expandedSchedules: state.reportExpandedReminderSchedules
+    })
+  };
+  const buildCard = builders[activeSectionId];
+  if (!buildCard) {return null;}
+  clearReportTimeMapRenderCache();
+  return buildCard();
 }
 
 export function renderReport(tasks = state.tasksCache) {
@@ -530,52 +493,44 @@ export function renderReport(tasks = state.tasksCache) {
   const repeatScheduleRows = getRepeatScheduleRows(tasks);
   const reminderScheduleRows = getReminderScheduleRows(tasks);
   const activeSectionId = getActiveReportSection();
-  let sectionCard = null;
-  if (activeSectionId === REPORT_SECTION_REPEATS) {
-    clearReportTimeMapRenderCache();
-    sectionCard = buildRepeatScheduleCard(repeatScheduleRows, {
-      expandedSchedules: state.reportExpandedRepeatSchedules
-    });
-  } else if (activeSectionId === REPORT_SECTION_REMINDERS) {
-    clearReportTimeMapRenderCache();
-    sectionCard = buildReminderScheduleCard(reminderScheduleRows, {
-      expandedSchedules: state.reportExpandedReminderSchedules
-    });
-  } else if (
-    shouldWaitForInitialReportExternalEvents(
-      tasks,
-      state.tasksTimeMapsCache,
-      horizonStart,
-      horizonEnd
-    )
-  ) {
-    clearReportTimeMapRenderCache();
-    sectionCard = buildTimeMapUsageLoadingCard();
-  } else {
-    const reportTimeMapData = getCachedTimeMapReportData(
-      tasks,
-      state.tasksTimeMapsCache,
-      state.settingsCache
-    );
-    const usageRows = filterTimeMapUsageRowsByTaskSearch(
-      reportTimeMapData.usageRows,
-      state.reportTimeMapTaskSearch || ""
-    );
-    if (canReuseRenderedTimeMapReport(reportList, reportTimeMapData, usageRows)) {
-      if (reportBadge) {
-        reportBadge.textContent = "";
-        reportBadge.classList.toggle("hidden", true);
+  let sectionCard = buildStaticReportSectionCard(activeSectionId, tasks, repeatScheduleRows, reminderScheduleRows);
+  if (!sectionCard) {
+    if (
+      shouldWaitForInitialReportExternalEvents(
+        tasks,
+        state.tasksTimeMapsCache,
+        horizonStart,
+        horizonEnd
+      )
+    ) {
+      clearReportTimeMapRenderCache();
+      sectionCard = buildTimeMapUsageLoadingCard();
+    } else {
+      const reportTimeMapData = getCachedTimeMapReportData(
+        tasks,
+        state.tasksTimeMapsCache,
+        state.settingsCache
+      );
+      const usageRows = filterTimeMapUsageRowsByTaskSearch(
+        reportTimeMapData.usageRows,
+        state.reportTimeMapTaskSearch || ""
+      );
+      if (canReuseRenderedTimeMapReport(reportList, reportTimeMapData, usageRows)) {
+        if (reportBadge) {
+          reportBadge.textContent = "";
+          reportBadge.classList.toggle("hidden", true);
+        }
+        return;
       }
-      return;
+      sectionCard = buildTimeMapUsageCard(usageRows, {
+        uniqueAvailabilityMinutes: reportTimeMapData.uniqueAvailabilityMinutes,
+        horizonStart: reportTimeMapData.horizonStart,
+        horizonEnd: reportTimeMapData.horizonEnd,
+        taskSearchQuery: state.reportTimeMapTaskSearch || "",
+        taskSearchSuggestions: reportTimeMapData.taskSearchSuggestions
+      });
+      cacheRenderedTimeMapReport(reportTimeMapData, usageRows);
     }
-    sectionCard = buildTimeMapUsageCard(usageRows, {
-      uniqueAvailabilityMinutes: reportTimeMapData.uniqueAvailabilityMinutes,
-      horizonStart: reportTimeMapData.horizonStart,
-      horizonEnd: reportTimeMapData.horizonEnd,
-      taskSearchQuery: state.reportTimeMapTaskSearch || "",
-      taskSearchSuggestions: reportTimeMapData.taskSearchSuggestions
-    });
-    cacheRenderedTimeMapReport(reportTimeMapData, usageRows);
   }
   reportList.innerHTML = "";
   reportList.appendChild(buildReportSectionLayout(activeSectionId, sectionCard));

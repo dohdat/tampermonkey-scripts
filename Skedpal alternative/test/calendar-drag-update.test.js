@@ -26,9 +26,16 @@ global.window = {
 
 const {
   buildUpdatedTaskForDrag,
+  buildUpdatedTasksForScheduleGroupDrag,
+  buildUpdatedTasksForScheduleGroupPin,
   buildExternalUpdatePayload,
   formatRescheduledMessage
 } = await import("../src/ui/calendar.js");
+const {
+  buildCalendarDragGroup,
+  getCalendarDragTargets,
+  moveCalendarDragGroupNodes
+} = await import("../src/ui/calendar-drag-groups.js");
 
 describe("calendar drag updates", () => {
   it("updates the matching instance and recomputes schedule bounds", () => {
@@ -202,6 +209,225 @@ describe("calendar drag updates", () => {
     assert.ok(updated);
     assert.strictEqual(updated.scheduledInstances[0].occurrenceId, "occ-new");
     assert.strictEqual(updated.scheduledInstances[0].timeMapId, "tm-4");
+  });
+
+  it("moves same-day schedule group task instances by the same drag delta", () => {
+    const tasks = [
+      {
+        id: "task-group-a",
+        scheduleStatus: "scheduled",
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands",
+        scheduledInstances: [
+          {
+            start: "2026-01-10T15:00:00.000Z",
+            end: "2026-01-10T15:30:00.000Z",
+            timeMapId: "tm-1",
+            occurrenceId: "occ-a",
+            pinned: false
+          }
+        ]
+      },
+      {
+        id: "task-group-b",
+        scheduleStatus: "scheduled",
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands",
+        scheduledInstances: [
+          {
+            start: "2026-01-10T15:30:00.000Z",
+            end: "2026-01-10T16:30:00.000Z",
+            timeMapId: "tm-1",
+            occurrenceId: "occ-b",
+            pinned: false
+          }
+        ]
+      },
+      {
+        id: "task-other",
+        scheduleStatus: "scheduled",
+        scheduledInstances: [
+          {
+            start: "2026-01-10T17:00:00.000Z",
+            end: "2026-01-10T17:30:00.000Z",
+            timeMapId: "tm-1",
+            occurrenceId: "occ-c",
+            pinned: false
+          }
+        ]
+      }
+    ];
+    const eventMeta = {
+      taskId: "task-group-a",
+      occurrenceId: "occ-a",
+      instanceIndex: 0,
+      scheduleGroupId: "parents-errands",
+      scheduleGroupName: "Parents errands",
+      start: new Date("2026-01-10T15:00:00.000Z"),
+      end: new Date("2026-01-10T15:30:00.000Z")
+    };
+
+    const updates = buildUpdatedTasksForScheduleGroupDrag(
+      tasks,
+      eventMeta,
+      new Date("2026-01-11T18:00:00.000Z"),
+      new Date("2026-01-11T18:30:00.000Z")
+    );
+
+    assert.strictEqual(updates.length, 2);
+    const first = updates.find((task) => task.id === "task-group-a");
+    const second = updates.find((task) => task.id === "task-group-b");
+    assert.strictEqual(first.scheduledInstances[0].start, "2026-01-11T18:00:00.000Z");
+    assert.strictEqual(first.scheduledInstances[0].end, "2026-01-11T18:30:00.000Z");
+    assert.strictEqual(first.scheduledInstances[0].pinned, true);
+    assert.strictEqual(second.scheduledInstances[0].start, "2026-01-11T18:30:00.000Z");
+    assert.strictEqual(second.scheduledInstances[0].end, "2026-01-11T19:30:00.000Z");
+    assert.strictEqual(second.scheduledInstances[0].pinned, true);
+  });
+
+  it("pins same-day schedule group task instances together", () => {
+    const tasks = [
+      {
+        id: "task-group-a",
+        scheduleStatus: "scheduled",
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands",
+        scheduledInstances: [
+          {
+            start: "2026-01-10T15:00:00.000Z",
+            end: "2026-01-10T15:30:00.000Z",
+            timeMapId: "tm-1",
+            occurrenceId: "occ-a",
+            pinned: false
+          }
+        ]
+      },
+      {
+        id: "task-group-b",
+        scheduleStatus: "scheduled",
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands",
+        scheduledInstances: [
+          {
+            start: "2026-01-10T15:30:00.000Z",
+            end: "2026-01-10T16:30:00.000Z",
+            timeMapId: "tm-1",
+            occurrenceId: "occ-b",
+            pinned: false
+          }
+        ]
+      },
+      {
+        id: "task-group-other-day",
+        scheduleStatus: "scheduled",
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands",
+        scheduledInstances: [
+          {
+            start: "2026-01-11T15:30:00.000Z",
+            end: "2026-01-11T16:30:00.000Z",
+            timeMapId: "tm-1",
+            occurrenceId: "occ-other-day",
+            pinned: false
+          }
+        ]
+      }
+    ];
+    const eventMeta = {
+      taskId: "task-group-a",
+      occurrenceId: "occ-a",
+      instanceIndex: 0,
+      scheduleGroupId: "parents-errands",
+      scheduleGroupName: "Parents errands",
+      start: new Date("2026-01-10T15:00:00.000Z"),
+      end: new Date("2026-01-10T15:30:00.000Z")
+    };
+
+    const updates = buildUpdatedTasksForScheduleGroupPin(tasks, eventMeta, true);
+
+    assert.strictEqual(updates.length, 2);
+    const first = updates.find((task) => task.id === "task-group-a");
+    const second = updates.find((task) => task.id === "task-group-b");
+    assert.strictEqual(first.scheduledInstances[0].pinned, true);
+    assert.strictEqual(second.scheduledInstances[0].pinned, true);
+    assert.strictEqual(updates.some((task) => task.id === "task-group-other-day"), false);
+  });
+
+  it("falls back to the clicked task when pinning without group metadata", () => {
+    const tasks = [
+      {
+        id: "task-single",
+        scheduleStatus: "scheduled",
+        scheduledInstances: [
+          {
+            start: "2026-01-10T15:00:00.000Z",
+            end: "2026-01-10T15:30:00.000Z",
+            timeMapId: "tm-1",
+            occurrenceId: "occ-single",
+            pinned: true
+          }
+        ]
+      }
+    ];
+    const eventMeta = {
+      taskId: "task-single",
+      occurrenceId: "occ-single",
+      instanceIndex: 0,
+      scheduleGroupId: "",
+      start: new Date("2026-01-10T15:00:00.000Z"),
+      end: new Date("2026-01-10T15:30:00.000Z")
+    };
+
+    const updates = buildUpdatedTasksForScheduleGroupPin(tasks, eventMeta, false);
+
+    assert.strictEqual(updates.length, 1);
+    assert.strictEqual(updates[0].id, "task-single");
+    assert.strictEqual(updates[0].scheduledInstances[0].pinned, false);
+  });
+
+  it("returns no grouped pin updates for invalid input", () => {
+    assert.deepStrictEqual(buildUpdatedTasksForScheduleGroupPin(null, null, true), []);
+    assert.deepStrictEqual(
+      buildUpdatedTasksForScheduleGroupPin([], { taskId: "missing" }, true),
+      []
+    );
+  });
+
+  it("moves grouped drag blocks and the group rail into the hovered day", () => {
+    const blockA = { id: "block-a" };
+    const blockB = { id: "block-b" };
+    const rail = { id: "rail" };
+    const appended = [];
+    const dayCol = {
+      appendChild: (node) => appended.push(node)
+    };
+
+    moveCalendarDragGroupNodes({
+      groupTargets: [{ block: blockA }, { block: blockB }],
+      groupRail: rail
+    }, dayCol);
+
+    assert.deepStrictEqual(appended, [blockA, blockB, rail]);
+  });
+
+  it("falls back to single-card grouped drag state when no group metadata is available", () => {
+    const block = { id: "block" };
+    const dayCol = { querySelectorAll: () => [] };
+    const eventMeta = {
+      start: new Date("2026-01-10T15:00:00.000Z")
+    };
+
+    const group = buildCalendarDragGroup(block, dayCol, eventMeta, 45, {
+      getEventMetaFromBlock: () => null
+    });
+    const targets = getCalendarDragTargets({ block });
+
+    assert.deepStrictEqual(group.groupTargets, []);
+    assert.strictEqual(group.groupRail, null);
+    assert.strictEqual(group.minStartMinutes, 0);
+    assert.strictEqual(group.maxStartMinutes, 1395);
+    assert.strictEqual(targets.length, 1);
+    assert.strictEqual(targets[0].durationMinutes, 15);
   });
 
   it("formats reschedule messages defensively", () => {

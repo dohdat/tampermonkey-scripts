@@ -3,6 +3,7 @@ import {
   isOccurrenceCompleted
 } from "./completion-utils.js";
 import { buildTaskMap } from "./sequential-utils.js";
+import { filterPinnedSchedulingByDisabledTasks } from "./subsection-scheduling-utils.js";
 
 function buildCompletedStoreByTask(tasks) {
   const storeByTaskId = new Map();
@@ -92,4 +93,19 @@ export function filterPinnedInputs(tasks, pinnedPlacements, pinnedOccurrenceIds,
     filteredOccurrenceIds,
     filteredTaskIds
   };
+}
+
+export function buildFilteredPinnedInputs({
+  tasks,
+  pinnedPlacements,
+  pinnedOccurrenceIds,
+  pinnedTaskIds,
+  schedulingDisabledTaskIds
+}) {
+  return filterPinnedInputs(
+    tasks,
+    filterPinnedSchedulingByDisabledTasks(pinnedPlacements, schedulingDisabledTaskIds),
+    filterPinnedSchedulingByDisabledTasks(pinnedOccurrenceIds, schedulingDisabledTaskIds),
+    filterPinnedSchedulingByDisabledTasks(pinnedTaskIds, schedulingDisabledTaskIds)
+  );
 }

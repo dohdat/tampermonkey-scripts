@@ -53,6 +53,7 @@ import { normalizeTaskLinksInputValue } from "./task-links.js";
 import { renderTaskLinkEditor } from "./task-link-editor.js";
 import { resetTaskSubsectionSearch } from "./task-subsection-search.js";
 import { renderTaskFormAttachments } from "./task-form-attachments.js";
+import { getTaskScheduleGroupEditValues, renderTaskScheduleGroupOptions, setTaskScheduleGroupValue } from "./task-schedule-group-form.js";
 
 const {
   taskDeadlineInput,
@@ -63,7 +64,7 @@ const {
   taskMinBlockInput,
   taskPriorityInput,
   taskParentIdInput,
-  taskTitleInput,
+  taskScheduleGroupWrap, taskTitleInput,
   taskSectionSelect,
   taskSubsectionSelect,
   taskSectionField,
@@ -261,18 +262,15 @@ function setTaskFormMode(mode) {
   resetTaskListAssistant();
   state.taskFormMode = mode;
   if (!mode) {
-    setTaskFormCopy(TASK_FORM_COPY);
-    setTaskFormSectionsVisible(true);
+    setTaskFormCopy(TASK_FORM_COPY); setTaskFormSectionsVisible(true); taskScheduleGroupWrap?.classList.remove("hidden");
     return;
   }
   if (mode.type === "template-parent") {
-    setTaskFormCopy(TEMPLATE_FORM_COPY);
-    setTaskFormSectionsVisible(false);
+    setTaskFormCopy(TEMPLATE_FORM_COPY); setTaskFormSectionsVisible(false); taskScheduleGroupWrap?.classList.add("hidden");
     return;
   }
   if (mode.type === "template-subtask") {
-    setTaskFormCopy(TEMPLATE_SUBTASK_COPY);
-    setTaskFormSectionsVisible(false);
+    setTaskFormCopy(TEMPLATE_SUBTASK_COPY); setTaskFormSectionsVisible(false); taskScheduleGroupWrap?.classList.add("hidden");
   }
 }
 
@@ -344,6 +342,7 @@ export function resetTaskForm(shouldClose = false) {
   repeatStore.repeatTarget = "task";
   document.getElementById("task-id").value = "";
   taskParentIdInput.value = "";
+  setTaskScheduleGroupValue(domRefs, {}, toggleClearButtonVisibility); renderTaskScheduleGroupOptions(domRefs, state.tasksCache);
   resetTaskTemplateSelect();
   setTaskTitleValue("");
   setTaskLinkValue("");
@@ -390,11 +389,13 @@ function setTaskFormBasics({
   availabilityRules = [],
   timeMapOverrides = {},
   repeat = { ...DEFAULT_TASK_REPEAT },
-  streakEnabled = DEFAULT_TASK_STREAK_ENABLED
+  streakEnabled = DEFAULT_TASK_STREAK_ENABLED,
+  scheduleGroupId = "", scheduleGroupName = ""
 }) {
   resetTaskTemplateSelect();
   document.getElementById("task-id").value = id;
   taskParentIdInput.value = parentId;
+  setTaskScheduleGroupValue(domRefs, { scheduleGroupId, scheduleGroupName }, toggleClearButtonVisibility); renderTaskScheduleGroupOptions(domRefs, state.tasksCache);
   setTaskTitleValue(title);
   setTaskCreatedHelper(createdAt);
   setTaskLinkValue(link);
@@ -533,7 +534,8 @@ function populateTaskEditBasics(task) {
     availabilityRules: task.availabilityRules || [],
     timeMapOverrides: task.timeMapOverrides || {},
     repeat: task.repeat,
-    streakEnabled: task.streakEnabled
+    streakEnabled: task.streakEnabled,
+    ...getTaskScheduleGroupEditValues(task)
   });
   setTaskCreatedHelper(task.createdAt);
   populateTaskDeadlineNotification(task.reminders || []);

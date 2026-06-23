@@ -218,6 +218,34 @@ export function buildTaskDueReminderBadge(task, now = new Date()) {
   return badge;
 }
 
+export function buildTaskScheduleGroupBadge(task) {
+  const name = String(task?.scheduleGroupName || "").trim();
+  const groupId = String(task?.scheduleGroupId || "").trim();
+  if (!groupId || !name) {return null;}
+  const badge = document.createElement("span");
+  badge.className = "task-schedule-group-badge inline-flex items-center gap-1 text-xs font-semibold";
+  badge.setAttribute("data-test-skedpal", "task-schedule-group-badge");
+  badge.setAttribute("data-skedpal-tooltip", `Same-day group: ${name}`);
+  badge.style.color = themeColors.sky400;
+
+  const dot = document.createElement("span");
+  dot.className = "task-schedule-group-badge-dot";
+  dot.setAttribute("data-test-skedpal", "task-schedule-group-badge-dot");
+  dot.setAttribute("aria-hidden", "true");
+  dot.style.width = "4px";
+  dot.style.height = "4px";
+  dot.style.borderRadius = "999px";
+  dot.style.backgroundColor = themeColors.sky400;
+
+  const label = document.createElement("span");
+  label.setAttribute("data-test-skedpal", "task-schedule-group-badge-label");
+  label.textContent = name;
+
+  badge.appendChild(dot);
+  badge.appendChild(label);
+  return badge;
+}
+
 export function getTaskMissedBadgeLabel(row) {
   if (!row) {return "";}
   const expectedCount = Number(row.expectedCount) || 0;

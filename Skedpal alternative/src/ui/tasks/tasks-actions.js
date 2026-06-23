@@ -71,6 +71,7 @@ import {
 import { copyTemplateImagesToTasks } from "./task-template-images.js";
 import { applySelectedTemplateSubtasks } from "./task-template-apply.js";
 import { maybeShowRescheduleFallbackNotification } from "./reschedule-fallback-notice.js";
+import { getTaskScheduleGroupFormValues } from "./task-schedule-group-form.js";
 import {
   resetTaskForm,
   resetTaskFormMode,
@@ -298,9 +299,9 @@ function getTaskFormValues() {
     timeMapIds,
     availabilityRules: collectTaskAvailabilityRules(),
     timeMapOverrides: collectTaskTimeMapOverrides(timeMapIds),
-    section: taskSectionSelect.value || (state.settingsCache.sections || [])[0]?.id || "",
-    subsection: taskSubsectionSelect.value || "",
+    section: taskSectionSelect.value || (state.settingsCache.sections || [])[0]?.id || "", subsection: taskSubsectionSelect.value || "",
     parentId: (taskParentIdInput.value || "").trim(),
+    ...getTaskScheduleGroupFormValues(domRefs),
     templateId: taskTemplateSelect?.value || "",
     streakEnabled: Boolean(taskStreakEnabledInput?.checked)
   };

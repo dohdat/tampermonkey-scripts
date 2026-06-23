@@ -437,6 +437,132 @@ describe("calendar render", () => {
     assert.ok(events[0].className.includes("calendar-event--task"));
   });
 
+  it("links same-day schedule group events with card-edge connectors", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const tasks = [
+      {
+        id: "task-grouped-a",
+        title: "Pay parents",
+        scheduleStatus: "scheduled",
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands",
+        scheduleGroupMode: "same-day",
+        scheduledInstances: [
+          {
+            start: new Date(2026, 0, 6, 11, 0, 0).toISOString(),
+            end: new Date(2026, 0, 6, 11, 30, 0).toISOString(),
+            timeMapId: "tm-quick"
+          }
+        ]
+      },
+      {
+        id: "task-grouped-b",
+        title: "Get a haircut",
+        scheduleStatus: "scheduled",
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands",
+        scheduleGroupMode: "same-day",
+        scheduledInstances: [
+          {
+            start: new Date(2026, 0, 6, 11, 30, 0).toISOString(),
+            end: new Date(2026, 0, 6, 12, 30, 0).toISOString(),
+            timeMapId: "tm-quick"
+          }
+        ]
+      }
+    ];
+    state.tasksTimeMapsCache = [{ id: "tm-quick", color: "#22c55e" }];
+    state.calendarExternalEvents = [
+      {
+        id: "ext-overlap",
+        calendarId: "cal-overlap",
+        title: "Long calendar block",
+        start: new Date(2026, 0, 6, 10, 0, 0),
+        end: new Date(2026, 0, 6, 13, 0, 0),
+        source: "external"
+      }
+    ];
+    const range = getCalendarRange(state.calendarAnchorDate, state.calendarViewMode);
+    const bufferedRange = buildBufferedRange(range);
+    state.calendarExternalRange = bufferedRange;
+    state.calendarExternalRangeKey = buildRangeKey(
+      bufferedRange,
+      state.calendarViewMode,
+      state.settingsCache.googleCalendarIds
+    );
+
+    await renderCalendar(tasks);
+
+    const events = findByTestId(domRefs.calendarGrid, "calendar-event");
+    assert.strictEqual(events.length, 3);
+    const groupedEvents = events.filter((event) => event.dataset.eventScheduleGroupId === "parents-errands");
+    assert.strictEqual(groupedEvents.length, 2);
+    assert.ok(groupedEvents[0].className.includes("calendar-event--grouped"));
+    assert.ok(groupedEvents[1].className.includes("calendar-event--grouped"));
+    assert.strictEqual(groupedEvents[0].dataset.eventScheduleGroupId, "parents-errands");
+    assert.strictEqual(groupedEvents[0].dataset.eventScheduleGroupName, "Parents errands");
+    const rails = findByTestId(domRefs.calendarGrid, "calendar-schedule-group-rail");
+    assert.strictEqual(rails.length, 1);
+    assert.strictEqual(rails[0].parentElement, findByTestId(domRefs.calendarGrid, "calendar-day-col")[0]);
+    assert.strictEqual(rails[0].style.top, "1350px");
+    assert.strictEqual(rails[0].style.height, "90px");
+    assert.ok(rails[0].style.left.includes("2 * ((100% - 2px) / 2)"));
+    assert.ok(rails[0].style.left.includes("var(--size-14px) / 2"));
+    const icons = findByTestId(domRefs.calendarGrid, "calendar-schedule-group-rail-icon");
+    assert.strictEqual(icons.length, 2);
+    assert.strictEqual(icons[0].parentElement, rails[0]);
+    assert.strictEqual(icons[1].parentElement, rails[0]);
+    assert.strictEqual(icons[0].style.top, "0px");
+    assert.strictEqual(icons[1].style.top, "90px");
+    assert.strictEqual(rails[0].dataset.scheduleGroupId, "parents-errands");
+    assert.strictEqual(rails[0].dataset.scheduleGroupName, "Parents errands");
+    assert.strictEqual(rails[0].attributes["data-skedpal-tooltip"], "Group: Parents errands");
+    assert.strictEqual(rails[0].attributes["aria-label"], "Group: Parents errands");
+  });
+
+  it("aligns single-column schedule group connectors to the card edge", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const tasks = [
+      {
+        id: "task-single-column-a",
+        title: "Pay parents",
+        scheduleStatus: "scheduled",
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands",
+        scheduleGroupMode: "same-day",
+        scheduledInstances: [
+          {
+            start: new Date(2026, 0, 6, 11, 0, 0).toISOString(),
+            end: new Date(2026, 0, 6, 11, 30, 0).toISOString(),
+            timeMapId: "tm-quick"
+          }
+        ]
+      },
+      {
+        id: "task-single-column-b",
+        title: "Get a haircut",
+        scheduleStatus: "scheduled",
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands",
+        scheduleGroupMode: "same-day",
+        scheduledInstances: [
+          {
+            start: new Date(2026, 0, 6, 11, 30, 0).toISOString(),
+            end: new Date(2026, 0, 6, 12, 30, 0).toISOString(),
+            timeMapId: "tm-quick"
+          }
+        ]
+      }
+    ];
+    state.tasksTimeMapsCache = [{ id: "tm-quick", color: "#22c55e" }];
+
+    await renderCalendar(tasks);
+
+    const rails = findByTestId(domRefs.calendarGrid, "calendar-schedule-group-rail");
+    assert.strictEqual(rails.length, 1);
+    assert.strictEqual(rails[0].style.left, "calc(calc(100% - 8px) - (var(--size-14px) / 2))");
+  });
+
   it("dims scheduled task events and shows a future start icon when start-from is in the future", async () => {
     const { domRefs, renderCalendar } = testRefs;
     const start = new Date(2026, 0, 6, 11, 0, 0);

@@ -124,6 +124,14 @@ export function buildWindows(timeMaps, now, horizonEnd, options = {}) {
   return windows.sort((a, b) => a.start - b.start);
 }
 
+export function buildSchedulingWindows(tasks, timeMaps, now, horizonEnd, settings = {}) {
+  const options = { holidayDates: settings.holidayDates };
+  return [
+    ...buildWindows(timeMaps, now, horizonEnd, options),
+    ...buildTaskTimeMapOverrideWindows(tasks, timeMaps, now, horizonEnd, options)
+  ].sort((a, b) => a.start - b.start);
+}
+
 function resolveTimeMapById(timeMaps = []) {
   return new Map(
     (Array.isArray(timeMaps) ? timeMaps : [])

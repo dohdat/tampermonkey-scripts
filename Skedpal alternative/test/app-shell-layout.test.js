@@ -285,6 +285,7 @@ describe("app shell layout", () => {
   it("keeps the split calendar layout within the viewport width", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const markup = readProjectFile("pages", "partials", "app-shell.html");
+    const indexMarkup = readProjectFile("pages", "index.html");
 
     assert.ok(
       css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"]{display:grid;gap:var(--space-1);align-items:start;min-width:0}')
@@ -342,17 +343,24 @@ describe("app shell layout", () => {
     assert.ok(!markup.includes('data-test-skedpal="task-bulk-edit-date-action"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-duplicate"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-reminder"'));
+    assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-schedule-group"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-complete"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-delete"'));
     assert.ok(!markup.includes('data-test-skedpal="task-bulk-edit-more-action"'));
     assert.ok(markup.includes('data-test-skedpal="task-selection-duplicate"'));
     assert.ok(markup.includes('data-test-skedpal="task-selection-reminder"'));
+    assert.ok(markup.includes('data-test-skedpal="task-selection-schedule-group"'));
+    assert.ok(indexMarkup.includes('data-test-skedpal="task-selection-schedule-group"'));
+    assert.ok(indexMarkup.includes('data-test-skedpal="task-bulk-edit-schedule-group"'));
     const priorityIndex = markup.indexOf('data-test-skedpal="task-selection-priority"');
     const duplicateIndex = markup.indexOf('data-test-skedpal="task-selection-duplicate"');
     const reminderIndex = markup.indexOf('data-test-skedpal="task-selection-reminder"');
-    assert.ok(priorityIndex !== -1 && duplicateIndex !== -1 && reminderIndex !== -1);
+    const groupIndex = markup.indexOf('data-test-skedpal="task-selection-schedule-group"');
+    assert.ok(priorityIndex !== -1 && duplicateIndex !== -1 && reminderIndex !== -1 && groupIndex !== -1);
     assert.ok(priorityIndex < duplicateIndex);
     assert.ok(duplicateIndex < reminderIndex);
+    assert.ok(reminderIndex < groupIndex);
+    assert.ok(indexMarkup.indexOf('data-test-skedpal="task-selection-reminder"') < indexMarkup.indexOf('data-test-skedpal="task-selection-schedule-group"'));
     assert.ok(markup.includes('data-test-skedpal="task-selection-delete"'));
     assert.ok(markup.includes('<path d="M4 6h12"></path>'));
     assert.ok(markup.includes('<path d="M8 6v9m4-9v9"></path>'));
@@ -611,8 +619,10 @@ describe("app shell layout", () => {
     assert.ok(markup.includes("Feedback & Notifications"));
     assert.ok(markup.includes("Planning & Automation"));
     assert.ok(markup.includes("Planning window"));
+    assert.ok(markup.includes("Group window"));
     assert.ok(markup.includes("One-off task alerts"));
     assert.ok(markup.includes("Tasks beyond this are counted outside the horizon"));
+    assert.ok(markup.includes("Grouped tasks are pulled together when their natural dates land within this many days"));
     assert.ok(markup.includes("Run scheduling algorithm periodically"));
     assert.ok(markup.includes("Reschedule tasks automatically"));
     assert.ok(markup.includes('data-test-skedpal="auto-reschedule-last-run-inline"'));
@@ -624,6 +634,7 @@ describe("app shell layout", () => {
     const autoSortIndex = markup.indexOf('data-test-skedpal="auto-sort-new-tasks-label"');
     const staleOneOffIndex = markup.indexOf('data-test-skedpal="stale-one-off-task-days-label"');
     const horizonIndex = markup.indexOf('data-test-skedpal="horizon-copy"');
+    const scheduleGroupWindowIndex = markup.indexOf('data-test-skedpal="schedule-group-window-copy"');
     const automationToggleIndex = markup.indexOf('data-test-skedpal="auto-reschedule-enabled-label"');
     const automationIndex = markup.indexOf('data-test-skedpal="auto-reschedule-label"');
     const lastRunIndex = markup.indexOf('data-test-skedpal="auto-reschedule-last-run-inline"');
@@ -632,6 +643,7 @@ describe("app shell layout", () => {
       autoSortIndex !== -1 &&
       staleOneOffIndex !== -1 &&
       horizonIndex !== -1 &&
+      scheduleGroupWindowIndex !== -1 &&
       automationToggleIndex !== -1 &&
       automationIndex !== -1 &&
       lastRunIndex !== -1 &&
@@ -639,7 +651,8 @@ describe("app shell layout", () => {
     );
     assert.ok(autoSortIndex < staleOneOffIndex);
     assert.ok(staleOneOffIndex < horizonIndex);
-    assert.ok(horizonIndex < automationToggleIndex);
+    assert.ok(horizonIndex < scheduleGroupWindowIndex);
+    assert.ok(scheduleGroupWindowIndex < automationToggleIndex);
     assert.ok(automationToggleIndex < automationIndex);
     assert.ok(automationIndex < lastRunIndex);
     assert.ok(lastRunIndex < automationInputIndex);
@@ -739,6 +752,9 @@ describe("app shell layout", () => {
       css.includes(".calendar-event-pin-ribbon{position:absolute;top:var(--space-0-35);right:var(--space-0-35);display:flex;align-items:center;justify-content:center;width:var(--size-20px);height:var(--size-20px);border-radius:var(--radius-ui-sm);background:transparent;box-shadow:none;opacity:0;visibility:hidden;transform:translate3d(0, calc(var(--size-1px) * -1), 0);transition:opacity var(--motion-base) ease,transform var(--motion-base) ease,box-shadow var(--motion-base) ease,background var(--motion-base) ease}")
     );
     assert.ok(
+      css.includes('.calendar-event:hover .calendar-event-pin-ribbon,.calendar-event--pinned .calendar-event-pin-ribbon,[data-event-pinned="true"] .calendar-event-pin-ribbon{opacity:1;visibility:visible;transform:translate3d(0, 0, 0)}')
+    );
+    assert.ok(
       css.includes(".calendar-event-status-wrap .calendar-event-icon{width:var(--size-20px);height:var(--size-20px);border:0;border-radius:var(--radius-ui-sm);background:transparent;padding:var(--size-2px);line-height:0}")
     );
     assert.ok(
@@ -782,6 +798,9 @@ describe("app shell layout", () => {
     );
     assert.ok(
       css.includes(".calendar-event-pin--active{color:var(--color-lime-300)}")
+    );
+    assert.ok(
+      css.includes('.calendar-event--grouped.calendar-event--pinned,.calendar-event--grouped[data-event-pinned="true"]{box-shadow:inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98),0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22)}')
     );
     assert.ok(
       css.includes(".calendar-event-pin svg{display:block;width:var(--size-12px);height:var(--size-12px)}")

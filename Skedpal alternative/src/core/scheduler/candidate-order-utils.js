@@ -1,4 +1,7 @@
-import { INDEX_NOT_FOUND } from "../../constants.js";
+import {
+  INDEX_NOT_FOUND,
+  TASK_SCHEDULE_GROUP_MODE_SAME_DAY
+} from "../../constants.js";
 import { compareSequentialIndex } from "./sequential-utils.js";
 
 function compareNumeric(aValue, bValue) {
@@ -122,7 +125,64 @@ function applySequentialCandidateOrdering(sortedCandidates, sequentialInfoById) 
   return ordered;
 }
 
-export function sortCandidates(candidates, sequentialInfoById) {
+function getScheduleGroupId(candidate) {
+  return String(candidate?.scheduleGroupId || "").trim();
+}
+
+function getCandidateKey(candidate) {
+  return candidate?.occurrenceId || candidate?.id || "";
+}
+
+function getEffectiveScheduleGroupId(candidate, scheduleGroupPlanKeyByCandidateKey) {
+  const candidateKey = getCandidateKey(candidate);
+  return scheduleGroupPlanKeyByCandidateKey?.get?.(candidateKey) || getScheduleGroupId(candidate);
+}
+
+function shouldClusterScheduleGroupCandidate(candidate, sequentialInfoById, scheduleGroupPlanKeyByCandidateKey) {
+  const groupId = getScheduleGroupId(candidate);
+  if (!groupId) {return false;}
+  if (scheduleGroupPlanKeyByCandidateKey && !scheduleGroupPlanKeyByCandidateKey.has(getCandidateKey(candidate))) {
+    return false;
+  }
+  const mode = candidate?.scheduleGroupMode || TASK_SCHEDULE_GROUP_MODE_SAME_DAY;
+  if (mode !== TASK_SCHEDULE_GROUP_MODE_SAME_DAY) {return false;}
+  const sequentialInfo = sequentialInfoById.get(candidate.id);
+  return !sequentialInfo?.groupId;
+}
+
+function applyScheduleGroupCandidateOrdering(sortedCandidates, sequentialInfoById, options = {}) {
+  if (options.disableScheduleGroupOrdering) {
+    return sortedCandidates;
+  }
+  const { scheduleGroupPlanKeyByCandidateKey } = options;
+  const emittedGroupIds = new Set();
+  const emittedOccurrenceIds = new Set();
+  const ordered = [];
+  sortedCandidates.forEach((candidate) => {
+    const candidateKey = getCandidateKey(candidate);
+    if (emittedOccurrenceIds.has(candidateKey)) {return;}
+    if (!shouldClusterScheduleGroupCandidate(candidate, sequentialInfoById, scheduleGroupPlanKeyByCandidateKey)) {
+      ordered.push(candidate);
+      emittedOccurrenceIds.add(candidateKey);
+      return;
+    }
+    const groupId = getEffectiveScheduleGroupId(candidate, scheduleGroupPlanKeyByCandidateKey);
+    if (emittedGroupIds.has(groupId)) {return;}
+    sortedCandidates.forEach((entry) => {
+      const entryKey = getCandidateKey(entry);
+      if (emittedOccurrenceIds.has(entryKey)) {return;}
+      if (getEffectiveScheduleGroupId(entry, scheduleGroupPlanKeyByCandidateKey) !== groupId) {return;}
+      if (!shouldClusterScheduleGroupCandidate(entry, sequentialInfoById, scheduleGroupPlanKeyByCandidateKey)) {return;}
+      ordered.push(entry);
+      emittedOccurrenceIds.add(entryKey);
+    });
+    emittedGroupIds.add(groupId);
+  });
+  return ordered;
+}
+
+export function sortCandidates(candidates, sequentialInfoById, options = {}) {
   const baseOrder = [...candidates].sort(compareCandidateOrder);
-  return applySequentialCandidateOrdering(baseOrder, sequentialInfoById);
+  const sequentialOrder = applySequentialCandidateOrdering(baseOrder, sequentialInfoById);
+  return applyScheduleGroupCandidateOrdering(sequentialOrder, sequentialInfoById, options);
 }

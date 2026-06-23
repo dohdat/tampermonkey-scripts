@@ -19,23 +19,20 @@ import {
   resolveSequentialCompletionEntries
 } from "./scheduler/sequential-repeat-utils.js";
 import {
-  compareCandidateOrder,
-  sortCandidates
+  compareCandidateOrder
 } from "./scheduler/candidate-order-utils.js";
 import {
   applyPlacementsToSlots,
-  buildWindows,
-  buildTaskTimeMapOverrideWindows,
+  buildSchedulingWindows,
   getAvailableSlotsForTask,
   removeBlockFromSlots,
   subtractBusy
 } from "./scheduler/slots-utils.js";
 import { buildPinnedSchedulingState } from "./scheduler/pinned-utils.js";
-import { filterPinnedInputs } from "./scheduler/pinned-filter-utils.js";
+import { buildFilteredPinnedInputs } from "./scheduler/pinned-filter-utils.js";
 import { runSchedulingLoop } from "./scheduler/schedule-loop.js";
 import {
-  buildSchedulingDisabledTaskIdSet,
-  filterPinnedSchedulingByDisabledTasks
+  buildSchedulingDisabledTaskIdSet
 } from "./scheduler/subsection-scheduling-utils.js";
 import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
@@ -49,6 +46,7 @@ import {
   buildCompletedOccurrenceStore,
   isOccurrenceCompleted
 } from "./scheduler/completion-utils.js";
+import { buildScheduleGroupSchedulingState } from "./scheduler/schedule-group-week-utils.js";
 import { isTaskInactive } from "./task-state.js";
 
 export { getUpcomingOccurrences };
@@ -458,6 +456,7 @@ function buildSequentialState(current, mode, result) {
 
 function handleSequentialTask(task, state) {
   const { parentState, slots, now, busy, sequentialInfoById } = state;
+  const placeTaskInSlotsFn = state.placeTaskInSlots || placeTaskInSlots;
   const info = sequentialInfoById.get(task.id);
   const ancestors = info?.ancestors || [];
   if (!ancestors.length) {return null;}
@@ -496,7 +495,7 @@ function handleSequentialTask(task, state) {
   const requireSingleBlock = stateEntries.some(
     ({ ancestor }) => ancestor.mode === "sequential-single"
   );
-  const result = placeTaskInSlots(candidate, availableSlots, now, { requireSingleBlock });
+  const result = placeTaskInSlotsFn(candidate, availableSlots, now, { requireSingleBlock, allSlots: slots, busy });
   const nextSlots = result.success ? applyPlacementsToSlots(slots, result.placements) : slots;
   const nextStates = stateEntries.map(({ ancestor, current }) => ({
     ancestorId: ancestor.id,
@@ -512,14 +511,6 @@ function handleSequentialTask(task, state) {
   };
 }
 
-function buildSchedulingWindows(tasks, timeMaps, now, horizonEnd, settings = {}) {
-  const options = { holidayDates: settings.holidayDates };
-  return [
-    ...buildWindows(timeMaps, now, horizonEnd, options),
-    ...buildTaskTimeMapOverrideWindows(tasks, timeMaps, now, horizonEnd, options)
-  ].sort((a, b) => a.start - b.start);
-}
-
 export function scheduleTasks({
   tasks,
   timeMaps,
@@ -533,16 +524,10 @@ export function scheduleTasks({
 }) {
   const horizonEnd = endOfDay(addDays(now, schedulingHorizonDays));
   const schedulingDisabledTaskIds = buildSchedulingDisabledTaskIdSet(tasks, settings);
-  const {
-    filteredPlacements,
-    filteredOccurrenceIds,
-    filteredTaskIds
-  } = filterPinnedInputs(
-    tasks,
-    filterPinnedSchedulingByDisabledTasks(pinnedPlacements, schedulingDisabledTaskIds),
-    filterPinnedSchedulingByDisabledTasks(pinnedOccurrenceIds, schedulingDisabledTaskIds),
-    filterPinnedSchedulingByDisabledTasks(pinnedTaskIds, schedulingDisabledTaskIds)
-  );
+  const filteredPinned = buildFilteredPinnedInputs({
+    tasks, pinnedPlacements, pinnedOccurrenceIds, pinnedTaskIds, schedulingDisabledTaskIds
+  });
+  const { filteredPlacements, filteredOccurrenceIds, filteredTaskIds } = filteredPinned;
   const windows = buildSchedulingWindows(tasks, timeMaps, now, horizonEnd, settings);
   const freeSlots = subtractBusy(windows, busy);
   const pinnedState = buildPinnedSchedulingState({
@@ -572,8 +557,19 @@ export function scheduleTasks({
     }
   );
 
-  const sortedCandidates = sortCandidates(candidates, sequentialInfoById);
-
+  const { groupedPlaceTaskInSlots, sortedCandidates } = buildScheduleGroupSchedulingState({
+    candidates,
+    pinnedState,
+    sequentialInfoById,
+    busy,
+    now,
+    initialUnscheduled: immediatelyUnscheduled,
+    handleSequentialTask,
+    placeTaskInSlots,
+    getAvailableSlotsForTask,
+    applyPlacementsToSlots, buildSequentialState,
+    scheduleGroupWindowDays: settings.scheduleGroupWindowDays
+  });
   const { scheduled, unscheduled, deferred, ignored: loopIgnored } = runSchedulingLoop({
     sortedCandidates,
     slots: pinnedState.slots,
@@ -583,7 +579,7 @@ export function scheduleTasks({
     pinnedState,
     initialUnscheduled: immediatelyUnscheduled,
     handleSequentialTask,
-    placeTaskInSlots,
+    placeTaskInSlots: groupedPlaceTaskInSlots,
     getAvailableSlotsForTask,
     applyPlacementsToSlots,
     buildSequentialState

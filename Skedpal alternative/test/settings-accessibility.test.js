@@ -38,6 +38,8 @@ describe("settings accessibility", () => {
     assert.ok(markup.includes('data-test-skedpal="google-calendar-status" role="status" aria-live="polite"'));
     assert.ok(markup.includes('data-test-skedpal="horizon-input"'));
     assert.ok(markup.includes('aria-label="Planning horizon, in days"'));
+    assert.ok(markup.includes('data-test-skedpal="schedule-group-window-input"'));
+    assert.ok(markup.includes('aria-label="Schedule group window, in days"'));
     assert.ok(markup.includes('data-test-skedpal="stale-one-off-task-days-input"'));
     assert.ok(markup.includes('aria-label="Days before a one-off task is marked stale"'));
     assert.ok(markup.includes('data-test-skedpal="auto-sort-new-tasks-checkbox"'));

@@ -51,6 +51,8 @@ describe("task modal layout", () => {
       assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-label">Task batch</span>'));
       assert.ok(sourceMarkup.includes('placeholder="Choose or type a batch"'));
       assert.ok(sourceMarkup.includes('aria-label="Clear task batch"'));
+      assert.ok(sourceMarkup.includes('class="modal-close-btn field-clear-btn hidden"'));
+      assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-clear-icon"'));
       assert.ok(!sourceMarkup.includes('data-test-skedpal="task-schedule-group-label">Schedule group</span>'));
     }
 

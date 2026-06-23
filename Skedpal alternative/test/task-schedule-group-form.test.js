@@ -346,6 +346,140 @@ describe("task schedule group form", () => {
     }
   });
 
+  it("clears a selected schedule group and closes the dropdown on outside click", () => {
+    const originalDocument = global.document;
+    const originalTasks = state.tasksCache;
+    const documentListeners = {};
+    global.document = {
+      addEventListener: (type, handler) => {
+        documentListeners[type] = handler;
+      },
+      removeEventListener: (type, handler) => {
+        if (documentListeners[type] === handler) {
+          delete documentListeners[type];
+        }
+      }
+    };
+    state.tasksCache = [
+      { scheduleGroupId: "diapers", scheduleGroupName: "Refill diapers/formula" }
+    ];
+
+    const input = new FakeElement();
+    input.value = "Refill diapers/formula";
+    const idInput = new FakeElement();
+    idInput.value = "diapers";
+    const panel = new FakeElement();
+    const options = new FakeElement();
+    const clearBtn = new FakeElement();
+    const emptyState = new FakeElement();
+    const cleanupFns = [];
+
+    try {
+      setupTaskScheduleGroupListeners({
+        taskScheduleGroupNameInput: input,
+        taskScheduleGroupIdInput: idInput,
+        taskScheduleGroupPanel: panel,
+        taskScheduleGroupOptions: options,
+        taskScheduleGroupClearBtn: clearBtn,
+        taskScheduleGroupEmptyState: emptyState
+      }, cleanupFns);
+
+      clearBtn.dispatchEvent({ type: "click" });
+
+      assert.strictEqual(input.value, "");
+      assert.strictEqual(idInput.value, "");
+      assert.strictEqual(panel.classList.contains("hidden"), false);
+
+      documentListeners.mousedown({
+        target: {
+          closest: () => null
+        }
+      });
+
+      assert.strictEqual(panel.classList.contains("hidden"), true);
+      assert.strictEqual(input.attributes["aria-expanded"], "false");
+    } finally {
+      cleanupFns.forEach((cleanup) => cleanup());
+      state.tasksCache = originalTasks;
+      global.document = originalDocument;
+    }
+  });
+
+  it("handles schedule group listener fallback paths", () => {
+    const originalDocument = global.document;
+    const originalTasks = state.tasksCache;
+    const documentListeners = {};
+    global.document = {
+      addEventListener: (type, handler) => {
+        documentListeners[type] = handler;
+      },
+      removeEventListener: (type, handler) => {
+        if (documentListeners[type] === handler) {
+          delete documentListeners[type];
+        }
+      }
+    };
+    state.tasksCache = [];
+
+    const input = new FakeElement();
+    const panel = new FakeElement();
+    const options = new FakeElement();
+    const clearBtn = new FakeElement();
+    const emptyState = new FakeElement();
+    const option = new FakeElement();
+    option.textContent = "Typed fallback batch";
+    option.closest = (selector) => (
+      selector === '[data-task-schedule-group-option="true"]' ? option : null
+    );
+    options.children = [option];
+    const cleanupFns = [];
+
+    try {
+      setupTaskScheduleGroupListeners({}, []);
+      setupTaskScheduleGroupListeners({
+        taskScheduleGroupNameInput: input,
+        taskScheduleGroupPanel: panel,
+        taskScheduleGroupOptions: options,
+        taskScheduleGroupClearBtn: clearBtn,
+        taskScheduleGroupEmptyState: emptyState
+      }, cleanupFns);
+
+      input.dispatchEvent({ type: "click" });
+      assert.strictEqual(panel.classList.contains("hidden"), false);
+
+      options.dispatchEvent({
+        type: "click",
+        target: {
+          closest: () => null
+        },
+        preventDefault() {
+          throw new Error("Unexpected preventDefault for missing option");
+        }
+      });
+
+      options.dispatchEvent({
+        type: "click",
+        target: option,
+        preventDefault() {}
+      });
+
+      assert.strictEqual(input.value, "Typed fallback batch");
+      assert.strictEqual(panel.classList.contains("hidden"), true);
+
+      documentListeners.mousedown({
+        target: {
+          closest: () => true
+        }
+      });
+
+      assert.strictEqual(panel.classList.contains("hidden"), true);
+    } finally {
+      cleanupFns.forEach((cleanup) => cleanup());
+      state.tasksCache = originalTasks;
+      global.document = originalDocument;
+    }
+  });
+
   it("handles missing schedule group option controls and non-list task caches", () => {
     renderTaskScheduleGroupOptions({}, [
       { scheduleGroupId: "group-1", scheduleGroupName: "Parents errands" }

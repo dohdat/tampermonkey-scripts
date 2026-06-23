@@ -116,4 +116,37 @@ describe("icon button helper", () => {
     assert.ok(button.children[0].innerHTML.includes("<svg"));
     assert.strictEqual(button.attributes["data-test-skedpal"], "timemap-delete");
   });
+
+  it("does not duplicate variant classes already present on custom classes", async () => {
+    global.document = {
+      createElement: (tagName) => new FakeElement(tagName)
+    };
+
+    const { buildIconButton } = await import("../src/ui/icon-button.js");
+    const button = buildIconButton({
+      className: "title-icon-btn title-icon-btn--delete",
+      preset: "delete"
+    });
+
+    assert.strictEqual(button.className, "title-icon-btn title-icon-btn--delete");
+  });
+
+  it("ignores color styling when the created button has no style object", async () => {
+    global.document = {
+      createElement: (tagName) => {
+        const element = new FakeElement(tagName);
+        delete element.style;
+        return element;
+      }
+    };
+
+    const { buildIconButton } = await import("../src/ui/icon-button.js");
+    const button = buildIconButton({
+      label: "No style",
+      color: "#22c55f"
+    });
+
+    assert.strictEqual(button.style, undefined);
+    assert.strictEqual(button.attributes["aria-label"], "No style");
+  });
 });

@@ -475,7 +475,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-subsection-search-option{background:var(--color-slate-900);border-radius:0}
 .task-subsection-search-option:hover,.task-subsection-search-option:focus-visible{background:var(--color-slate-800)}
 .task-schedule-group-search-wrap{align-items:stretch}
-.task-schedule-group-search-wrap .modal-close-btn{position:absolute;left:auto;right:30px;top:50%;z-index:2;width:var(--size-20px);height:var(--size-20px);margin-left:0;border:0!important;background:transparent!important;transform:translateY(-50%)}
+.task-schedule-group-search-wrap .field-clear-btn{right:30px;z-index:2}
 .task-subsection-caret{color:var(--color-slate-400)}
 #task-subsection-trigger[aria-expanded="true"] .task-subsection-caret svg{transform:rotate(180deg)}
 .task-schedule-group-caret{position:absolute;right:10px;top:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--color-slate-400);line-height:1;pointer-events:none;transform:translateY(-50%)}

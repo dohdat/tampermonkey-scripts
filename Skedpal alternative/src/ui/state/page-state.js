@@ -32,6 +32,7 @@ export const state = {
   rescheduleFallbackNoticeTaskIds: [],
   rescheduleFallbackNoticeSignature: "",
   rescheduleFallbackNoticeDismissedSignature: "",
+  scheduleIssueNotificationsEnabled: false,
   needsSchedulingNoticeSignature: "",
   needsSchedulingNoticeCount: 0,
   notificationCenterOpen: false,

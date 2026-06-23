@@ -9,9 +9,20 @@ function buildNeedsSchedulingNoticeSignature(tasks = []) {
     .join("|");
 }
 
-function clearNeedsSchedulingNoticeState() {
+export function clearNeedsSchedulingNoticeState() {
   state.needsSchedulingNoticeSignature = "";
   state.needsSchedulingNoticeCount = 0;
+}
+
+export function enableScheduleIssueNotifications() {
+  state.scheduleIssueNotificationsEnabled = true;
+}
+
+export function clearScheduleIssueNotifications(options = {}) {
+  const syncToggleFn = options.syncNotificationToggleStateFn || syncNotificationToggleState;
+  state.scheduleIssueNotificationsEnabled = false;
+  clearNeedsSchedulingNoticeState();
+  syncToggleFn();
 }
 
 export function maybeNotifyNeedsSchedulingTasks(tasks = [], options = {}) {

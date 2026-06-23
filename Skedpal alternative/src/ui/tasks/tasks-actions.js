@@ -20,7 +20,11 @@ import {
 import { parseMinutesInputValue } from "../duration-utils.js";
 import { buildScheduleSummaryMarkup, getScheduleSummaryCounts } from "./schedule-summary.js";
 import { setupScheduleSummaryInteractions } from "./schedule-summary-interactions.js";
-import { maybeNotifyNeedsSchedulingTasks } from "./schedule-summary-notification.js";
+import {
+  clearScheduleIssueNotifications,
+  enableScheduleIssueNotifications,
+  maybeNotifyNeedsSchedulingTasks
+} from "./schedule-summary-notification.js";
 import {
   formatLocalDateInputValue,
   parseTitleDates,
@@ -461,6 +465,7 @@ function getDefaultTaskSubmitDependencies(options = {}) {
     applySelectedTemplateSubtasksFn: applySelectedTemplateSubtasks,
     applyTaskAiSuggestionsFn: applyTaskAiSuggestions,
     updateParentTaskDescendantsFn: updateParentTaskDescendants,
+    clearScheduleIssueNotificationsFn: clearScheduleIssueNotifications,
     resetTaskFormFn: resetTaskForm,
     maybeAutoSortSubsectionOnAddFn: maybeAutoSortSubsectionOnAdd,
     loadTasksFn: loadTasks,
@@ -511,6 +516,7 @@ export async function handleTaskSubmit(event, options = {}) {
   if (isParentTask && existingTask) {
     await deps.updateParentTaskDescendantsFn(values.id, updatedTask);
   }
+  deps.clearScheduleIssueNotificationsFn();
   deps.resetTaskFormFn(true);
   if (isNewTask && !updatedTask.subtaskParentId) {
     await deps.maybeAutoSortSubsectionOnAddFn(updatedTask.section, updatedTask.subsection);
@@ -543,6 +549,7 @@ export async function handleReschedule(options = {}) {
     requestRescheduleFn: requestReschedule,
     buildRescheduleStatusMessageFn: buildRescheduleStatusMessage,
     maybeShowRescheduleFallbackNotificationFn: maybeShowRescheduleFallbackNotification,
+    enableScheduleIssueNotificationsFn: enableScheduleIssueNotifications,
     maybeNotifyNeedsSchedulingTasksFn: maybeNotifyNeedsSchedulingTasks,
     loadTasksFn: loadTasks,
     applyRescheduleTaskUpdatesFn: applyRescheduleTaskUpdates,
@@ -571,6 +578,7 @@ export async function handleReschedule(options = {}) {
       deps.scheduleStatus.textContent = deps.buildRescheduleStatusMessageFn(response);
     }
     deps.maybeShowRescheduleFallbackNotificationFn(response);
+    deps.enableScheduleIssueNotificationsFn();
     didReschedule = true;
   } catch (error) {
     if (deps.scheduleStatus) {
@@ -587,6 +595,7 @@ export async function handleReschedule(options = {}) {
 }
 
 function handleTasksUpdated() {
+  clearScheduleIssueNotifications();
   queueTasksUpdatedRefresh(loadTasks, updateScheduleSummary, {
     shouldDefer: () => Boolean(state.draggingTaskId)
   });

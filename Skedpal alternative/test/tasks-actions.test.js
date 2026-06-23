@@ -910,6 +910,7 @@ describe("tasks actions", () => {
     state.taskTemplatesCache = [];
     state.taskFormMode = null;
     state.pendingSettingsSave = null;
+    state.scheduleIssueNotificationsEnabled = false;
     state.needsSchedulingNoticeSignature = "";
     state.needsSchedulingNoticeCount = 0;
     repeatStore.lastRepeatSelection = { type: "none" };
@@ -1066,6 +1067,10 @@ describe("tasks actions", () => {
     const descendantUpdates = [];
     const actionsCalled = [];
 
+    state.scheduleIssueNotificationsEnabled = true;
+    state.needsSchedulingNoticeSignature = "task-a";
+    state.needsSchedulingNoticeCount = 1;
+
     const updatedTask = await handleTaskSubmit(
       {
         preventDefault: () => {
@@ -1182,6 +1187,9 @@ describe("tasks actions", () => {
       "close-overlay"
     ]);
     assert.strictEqual(updatedTask.notes, "Updated notes");
+    assert.strictEqual(state.scheduleIssueNotificationsEnabled, false);
+    assert.strictEqual(state.needsSchedulingNoticeSignature, "");
+    assert.strictEqual(state.needsSchedulingNoticeCount, 0);
   });
 
   it("stops task submit on validation errors", async () => {
@@ -1894,6 +1902,7 @@ describe("tasks actions", () => {
     assert.deepStrictEqual(fallbackNotifications, [1]);
     assert.deepStrictEqual(needsSchedulingNotifications, [["needs-1"]]);
     assert.deepStrictEqual(summaryCalls, [["task-a"]]);
+    assert.strictEqual(state.scheduleIssueNotificationsEnabled, true);
   });
 
   it("merges reschedule updates without reloading all tasks", async () => {

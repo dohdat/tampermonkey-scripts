@@ -562,18 +562,22 @@ export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) 
   const settings = options.settings || state.settingsCache;
   const now = options.now instanceof Date ? options.now : new Date(options.now || Date.now());
   const nowTime = now.getTime();
+  const showScheduleIssues = typeof options.scheduleIssueNotificationsEnabled === "boolean"
+    ? options.scheduleIssueNotificationsEnabled
+    : Boolean(state.scheduleIssueNotificationsEnabled);
   const staleOneOffThresholdDays = getStaleOneOffThresholdDays(settings);
   const schedulingDisabledTaskIds = buildSchedulingDisabledTaskIdSet(tasks, settings);
   getMissedTaskRows(tasks, settings, now).forEach((row) => {
+    const issueRow = showScheduleIssues ? row : { ...row, firstOccurrenceUnscheduled: false };
     const task = (tasks || []).find((entry) => entry?.id && entry.id === row.id) || null;
-    if (isSchedulingDisabledTask(row, schedulingDisabledTaskIds)) {return;}
+    if (isSchedulingDisabledTask(issueRow, schedulingDisabledTaskIds)) {return;}
     if (shouldSuppressMissedSummaryForTask(task, now)) {return;}
-    if (!shouldIncludeTaskIssueRow(row)) {return;}
+    if (!shouldIncludeTaskIssueRow(issueRow)) {return;}
     const entry = {
-      ...row,
-      notificationTypes: getMissedNotificationTypes(row),
-      notificationSummaryTexts: buildMissedNotificationSummaryTexts(row),
-      notificationCreatedAt: row.deadline || row.startFrom || ""
+      ...issueRow,
+      notificationTypes: getMissedNotificationTypes(issueRow),
+      notificationSummaryTexts: buildMissedNotificationSummaryTexts(issueRow),
+      notificationCreatedAt: issueRow.deadline || issueRow.startFrom || ""
     };
     rows.push(entry);
     rowsById.set(entry.id, entry);

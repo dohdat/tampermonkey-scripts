@@ -122,6 +122,7 @@ describe("notification center task rows", () => {
       subsections: { "sec-1": [{ id: "sub-1", name: "Inbox" }] },
       schedulingHorizonDays: 14
     };
+    state.scheduleIssueNotificationsEnabled = false;
     state.tasksTimeMapsCache = [];
     state.expandedTaskDetails = new Set();
   });
@@ -778,7 +779,7 @@ describe("notification center task rows", () => {
             }
           ]
         }
-      ], { now: fixedNow });
+      ], { now: fixedNow, scheduleIssueNotificationsEnabled: true });
 
       assert.strictEqual(rows.length, 1);
       assert.strictEqual(rows[0].id, "standup-notes");
@@ -788,6 +789,38 @@ describe("notification center task rows", () => {
     } finally {
       global.Date = OriginalDate;
     }
+  });
+
+  it("suppresses first-occurrence schedule issue rows until manual reschedule enables them", () => {
+    const now = new Date(2026, 3, 21, 12, 0, 0, 0);
+    const task = {
+      id: "quiet-repeat",
+      title: "Quiet repeat",
+      scheduleStatus: "scheduled",
+      priority: 3,
+      durationMin: 15,
+      timeMapIds: [],
+      repeatAnchor: new Date(2026, 3, 21, 9, 0, 0, 0).toISOString(),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      completedOccurrences: [],
+      scheduledInstances: [
+        {
+          start: new Date(2026, 3, 22, 9, 0, 0, 0).toISOString(),
+          end: new Date(2026, 3, 22, 9, 15, 0, 0).toISOString(),
+          occurrenceId: "quiet-repeat-2026-04-22"
+        }
+      ]
+    };
+
+    assert.deepStrictEqual(getNotificationTaskRows([task], { now }), []);
+
+    const rows = getNotificationTaskRows([task], {
+      now,
+      scheduleIssueNotificationsEnabled: true
+    });
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].id, "quiet-repeat");
+    assert.strictEqual(rows[0].firstOccurrenceUnscheduled, true);
   });
 
   it("skips first-occurrence notifications for daily repeats on days outside assigned TimeMaps", () => {

@@ -249,6 +249,7 @@ describe("notifications", () => {
     state.rescheduleFallbackNoticeTaskIds = [];
     state.rescheduleFallbackNoticeSignature = "";
     state.rescheduleFallbackNoticeDismissedSignature = "";
+    state.scheduleIssueNotificationsEnabled = false;
     state.needsSchedulingNoticeSignature = "";
     state.needsSchedulingNoticeCount = 0;
     state.notificationCenterOpen = false;
@@ -611,6 +612,7 @@ describe("notifications", () => {
       const badge = elements.get("notification-toggle-badge");
       const content = elements.get("notification-center-content");
       elements.get("notification-banner").classList.add("hidden");
+      state.scheduleIssueNotificationsEnabled = true;
       state.settingsCache = {
         ...state.settingsCache,
         schedulingHorizonDays: 14
@@ -1085,6 +1087,7 @@ describe("notifications", () => {
     };
 
     try {
+      state.scheduleIssueNotificationsEnabled = true;
       state.settingsCache = { sections: [], subsections: {}, schedulingHorizonDays: 14 };
       state.tasksCache = [
         {

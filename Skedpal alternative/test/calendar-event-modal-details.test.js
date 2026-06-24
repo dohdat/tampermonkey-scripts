@@ -218,6 +218,37 @@ describe("calendar event modal details", () => {
     assert.strictEqual(findHierarchyItem(container, "Section")?.textContent, "Work");
     assert.strictEqual(findHierarchyItem(container, "Subsection")?.textContent, "Planning");
     assert.strictEqual(findRowByLabel(container, "Task batch")?.children?.[1]?.textContent, "Parents errands");
+    assert.strictEqual(
+      findRowByLabel(container, "Task batch")?.children?.[1]?.dataset?.detailActionType,
+      "task-batch"
+    );
+  });
+
+  it("invokes the action handler when clicking the task batch detail", () => {
+    const container = new FakeElement("div");
+    let action = null;
+    renderTaskDetailRows(
+      {
+        id: "task-1",
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands"
+      },
+      { timeMapId: "tm-1" },
+      container,
+      (payload) => {
+        action = payload;
+      }
+    );
+
+    const taskBatchButton = findActionButton(container, "task-batch");
+    assert.ok(taskBatchButton);
+    assert.strictEqual(taskBatchButton.dataset.scheduleGroupId, "parents-errands");
+    taskBatchButton.listeners.click({ currentTarget: taskBatchButton });
+    assert.deepStrictEqual(action, {
+      type: "task-batch",
+      timeMapId: "",
+      scheduleGroupId: "parents-errands"
+    });
   });
 
   it("renders the repeat schedule for repeating tasks", () => {

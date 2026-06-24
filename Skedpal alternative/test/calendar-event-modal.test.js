@@ -218,7 +218,7 @@ describe("calendar event modal", () => {
       __skedpalRenderCalendar: async () => {}
     };
     global.requestAnimationFrame = (cb) => cb();
-    global.history = { replaceState: () => {} };
+    global.history = { pushState: () => {}, replaceState: () => {} };
     global.Event = class Event {
       constructor(type, init) {
         this.type = type;
@@ -278,6 +278,8 @@ describe("calendar event modal", () => {
         section: "section-work",
         subsection: "subsection-1",
         timeMapIds: ["tm-1"],
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands",
         completed: false
       }
     ];
@@ -490,6 +492,41 @@ describe("calendar event modal", () => {
     assert.strictEqual(state.zoomFilter?.sectionId, "section-work");
     assert.strictEqual(state.zoomFilter?.subsectionId, "subsection-1");
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+  });
+
+  it("opens the Task Batches report when clicking the task batch detail", async () => {
+    const tasksView = new FakeElement("section");
+    tasksView.id = "tasks";
+    const reportView = new FakeElement("section");
+    reportView.id = "report";
+    reportView.className = "hidden";
+    const tasksNav = new FakeElement("button");
+    tasksNav.dataset.view = "tasks";
+    const reportNav = new FakeElement("button");
+    reportNav.dataset.view = "report";
+    domRefs.appShell = new FakeElement("div");
+    domRefs.views = [tasksView, reportView];
+    domRefs.navButtons = [tasksNav, reportNav];
+    domRefs.reportList = new FakeElement("div");
+    delete window.__skedpalZoomFromModal;
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    openCalendarEventModal(eventMeta);
+    const taskBatchRow = findDetailRow(refs.details, "Task batch");
+    const taskBatchButton = taskBatchRow?.children?.[1];
+    assert.strictEqual(taskBatchButton?.dataset?.detailActionType, "task-batch");
+    await taskBatchButton?.listeners?.click?.({ currentTarget: taskBatchButton });
+
+    assert.strictEqual(state.reportActiveSection, "task-batches");
+    assert.strictEqual(domRefs.appShell.dataset.activeView, "report");
+    assert.strictEqual(reportView.classList.contains("hidden"), false);
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+    assert.ok(findByTestId(domRefs.reportList, "report-task-batches-card").length);
   });
 
   it("uses the existing complete button when available", () => {

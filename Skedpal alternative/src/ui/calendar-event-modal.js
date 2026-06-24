@@ -1,7 +1,4 @@
-import {
-  CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP,
-  domRefs
-} from "./constants.js";
+import { CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH, CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP, REPORT_SECTION_TASK_BATCHES, domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 import {
   applyCalendarEventActionIcons,
@@ -132,6 +129,14 @@ async function openTimeMapEditFromModal(timeMapId) {
   await openTimeMapEditById(timeMapId, state.tasksTimeMapsCache || [], { openInPlace: true });
 }
 
+async function openTaskBatchesReportFromModal() {
+  const { setActiveReportSection } = await import("./report.js");
+  const { switchView } = await import("./navigation.js");
+  setActiveReportSection(REPORT_SECTION_TASK_BATCHES);
+  switchView("report", { focusCalendar: false });
+  closeCalendarEventModal();
+}
+
 function triggerTaskButton(selector) {
   const btn = typeof document?.querySelector === "function"
     ? document.querySelector(selector)
@@ -249,19 +254,21 @@ function applyCalendarEventModalFields(task, eventMeta) {
     "calendar-event-modal-details"
   );
   renderTaskDetailRows(task, eventMeta, calendarEventModalDetails, (payload) => {
-    if (!payload) {return;}
+    if (!payload) {return null;}
     if (payload.type === CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP && payload.timeMapId) {
-      openTimeMapEditFromModal(payload.timeMapId);
-      return;
+      return openTimeMapEditFromModal(payload.timeMapId);
+    }
+    if (payload.type === CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH) {
+      return openTaskBatchesReportFromModal();
     }
     if (payload.type === "task" && payload.taskId) {
       const targetTask = state.tasksCache.find((entry) => entry.id === payload.taskId);
       if (targetTask) {
-        zoomTaskFromModal(targetTask);
+        return zoomTaskFromModal(targetTask);
       }
-      return;
+      return null;
     }
-    zoomFromModal(payload.sectionId, payload.subsectionId, payload.type);
+    return zoomFromModal(payload.sectionId, payload.subsectionId, payload.type);
   });
 }
 

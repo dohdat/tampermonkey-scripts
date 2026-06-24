@@ -7,6 +7,7 @@ import { buildRepeatSummary } from "./repeat-summary.js";
 import { state } from "./state/page-state.js";
 import {
   calendarIconSvg,
+  CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH,
   CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP,
   CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH,
   noteIconSvg,
@@ -189,6 +190,7 @@ function buildDetailValueNode(row) {
       "calendar-event-modal__detail-value calendar-event-modal__detail-link calendar-event-modal__detail-link--zoom";
     value.dataset.detailActionType = row.actionType;
     value.dataset.timeMapId = row.timeMapId || "";
+    value.dataset.scheduleGroupId = row.scheduleGroupId || "";
     value.title = row.title || "";
     value.addEventListener("click", handleDetailActionClick);
     detailActionButtons.push(value);
@@ -349,7 +351,11 @@ function buildTaskDetailRows(task, eventMeta) {
   });
   pushDetailRow(rows, "Duration", getTaskDurationLabel(task));
   pushDetailRow(rows, "Min duration", getTaskMinDurationLabel(task));
-  pushDetailRow(rows, "Task batch", getTaskBatchLabel(task, eventMeta));
+  pushDetailRow(rows, "Task batch", getTaskBatchLabel(task, eventMeta), {
+    actionType: CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH,
+    scheduleGroupId: task?.scheduleGroupId || eventMeta?.scheduleGroupId || "",
+    title: "Open Task Batches report"
+  });
   pushDetailRow(rows, "Deadline", getTaskDateLabel(task.deadline));
   pushDetailRow(rows, "Start from", getTaskDateLabel(task.startFrom));
   pushDetailRow(rows, "Repeat schedule", getTaskRepeatScheduleLabel(task));
@@ -420,13 +426,17 @@ function handleDetailZoomClick(event) {
 
 function handleDetailActionClick(event) {
   const target = event?.currentTarget || null;
-  if (!target?.dataset || typeof detailActionHandler !== "function") {return;}
+  if (!target?.dataset || typeof detailActionHandler !== "function") {return null;}
   const actionType = target.dataset.detailActionType || "";
-  if (!actionType) {return;}
-  detailActionHandler({
+  if (!actionType) {return null;}
+  const payload = {
     type: actionType,
     timeMapId: target.dataset.timeMapId || ""
-  });
+  };
+  if (target.dataset.scheduleGroupId) {
+    payload.scheduleGroupId = target.dataset.scheduleGroupId;
+  }
+  return detailActionHandler(payload);
 }
 
 function clearDetailZoomListeners() {

@@ -28,6 +28,7 @@ import {
 } from "./task-drag-tooltips.js";
 import { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
 import { getDesiredParentIdForDrop } from "./task-drop-parent.js";
+import { resolveTaskDropTargetMeta } from "./task-drop-target-meta.js";
 const getTaskList = () => domRefs.taskList;
 let multiDragMounted = false;
 export { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
@@ -203,9 +204,7 @@ function buildSortContext(evt) {
   const targetZone = evt.to?.closest?.("[data-drop-section]");
   if (!movedTaskId || !targetZone) {return null;}
   if (evt.from === evt.to && evt.oldIndex === evt.newIndex) {return null;}
-  const targetSection = (targetZone.dataset.dropSection || "").trim();
-  const targetSubsection = (targetZone.dataset.dropSubsection || "").trim();
-  const targetParent = (targetZone.dataset.dropParent || "").trim();
+  const { targetSection, targetSubsection, targetParent } = resolveTaskDropTargetMeta(targetZone);
   const dropBeforeId = getDropBeforeId(evt.item);
   const prevTaskId = findPreviousTaskId(evt.item);
   return {

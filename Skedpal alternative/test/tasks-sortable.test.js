@@ -501,6 +501,51 @@ describe("task sortable", () => {
     );
   });
 
+  it("resolves zoom child drop metadata from the active zoom parent", async () => {
+    installTasksSortableDomStubs();
+    const { resolveTaskDropTargetMeta } = await import(
+      "../src/ui/tasks/task-drop-target-meta.js"
+    );
+    const originalTasks = state.tasksCache;
+    const originalZoomFilter = state.zoomFilter;
+    const staleZoomZone = new FakeSortableNode({
+      dropSection: "old-section",
+      dropSubsection: "old-subsection",
+      dropParent: "old-parent",
+      testSkedpal: "task-zoom-zone"
+    });
+    const regularZone = new FakeSortableNode({
+      dropSection: "old-section",
+      dropSubsection: "old-subsection",
+      dropParent: "old-parent"
+    });
+
+    try {
+      state.tasksCache = [
+        {
+          id: "current-parent",
+          section: "current-section",
+          subsection: "current-subsection"
+        }
+      ];
+      state.zoomFilter = { type: "task", taskId: "current-parent" };
+
+      assert.deepStrictEqual(resolveTaskDropTargetMeta(staleZoomZone), {
+        targetSection: "current-section",
+        targetSubsection: "current-subsection",
+        targetParent: "current-parent"
+      });
+      assert.deepStrictEqual(resolveTaskDropTargetMeta(regularZone), {
+        targetSection: "old-section",
+        targetSubsection: "old-subsection",
+        targetParent: "old-parent"
+      });
+    } finally {
+      state.tasksCache = originalTasks;
+      state.zoomFilter = originalZoomFilter;
+    }
+  });
+
   it("removes only the temporary parent collapse after dragging a task subtree", async () => {
     installTasksSortableDomStubs();
     const { restoreTaskCollapseAfterDrag } = await import("../src/ui/tasks/tasks-sortable.js");

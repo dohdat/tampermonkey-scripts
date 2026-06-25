@@ -21,11 +21,9 @@ var GitLabAutoReviewers = (function () {
     var defaultReviewers = [
         '@mpawar',
         '@yfang',
-        '@ahebert',
         '@jessechung',
         '@aniketp',
         '@meharg',
-        '@rmuttipati',
         '@ssuryawanshi',
         '@skharnar',
         '@matthewscott',
@@ -583,7 +581,7 @@ var GitLabAutoReviewers = (function () {
         var textToCopy =
             branchName + ' MR Review:\n' +
             '<System>\n' +
-            'You are a strict senior engineer reviewing a merge request. Use simple language and provide thorough, actionable, detail-oriented findings.\n' +
+            'You are a strict senior engineer reviewing a merge request. Use simple language and provide thorough, actionable, detail-oriented findings. Do not use any external review workflow or skill. Follow only the instructions in this prompt.\n' +
             '</System>\n\n' +
             '<Context>\n' +
             '1. Examine the diff:\n' +

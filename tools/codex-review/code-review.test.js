@@ -22,6 +22,10 @@ class FakeElement {
     this.attributes[name] = value;
   }
 
+  getAttribute(name) {
+    return this.attributes[name];
+  }
+
   querySelector(selector) {
     return this.querySelectorAll(selector)[0] || null;
   }
@@ -72,6 +76,63 @@ test("buildCodexLaunchUrl requests the remote launcher when remote is set", () =
   const parsedUrl = new URL(launchUrl);
 
   assert.equal(parsedUrl.searchParams.get("remote"), "1");
+});
+
+test("buildReviewPrompt uses the merge request target branch for the diff base", () => {
+  const prompt = GitLabAutoReviewers.buildReviewPrompt(
+    "ITSI-45375",
+    "author",
+    "release/5.0.x",
+  );
+
+  assert.match(
+    prompt,
+    /git diff --minimal origin\/release\/5\.0\.x\.\.\.origin\/ITSI-45375/u,
+  );
+  assert.doesNotMatch(prompt, /origin\/develop\.\.\.origin\/ITSI-45375/u);
+});
+
+test("buildReviewPrompt falls back to develop when the target branch is unavailable", () => {
+  const prompt = GitLabAutoReviewers.buildReviewPrompt("feature/ITSI-44173", "author");
+
+  assert.match(
+    prompt,
+    /git diff --minimal origin\/develop\.\.\.origin\/feature\/ITSI-44173/u,
+  );
+});
+
+test("getReviewContext reads source and target branches from the merge request header", () => {
+  const originalDocument = global.document;
+  const sourceBranch = new FakeElement("a");
+  const targetBranch = new FakeElement("a");
+  const authorLink = new FakeElement("a");
+
+  sourceBranch.textContent = " ITSI-45375 ";
+  targetBranch.textContent = " release/5.0.x ";
+  authorLink.setAttribute("data-username", "jessechung");
+
+  global.document = {
+    title: "ITSI-45375: Preserve mappings - Merge requests - GitLab",
+    querySelector: (selector) => {
+      if (selector === "a.ref-container") return sourceBranch;
+      if (selector === ".author-link[data-username]") return authorLink;
+      return null;
+    },
+    querySelectorAll: (selector) => (
+      selector === "a.ref-container" ? [sourceBranch, targetBranch] : []
+    ),
+  };
+
+  try {
+    const context = GitLabAutoReviewers.getReviewContext();
+
+    assert.equal(context.author, "jessechung");
+    assert.equal(context.branchName, "ITSI-45375");
+    assert.equal(context.targetBranchName, "release/5.0.x");
+    assert.equal(context.mergeRequestTitle, "ITSI-45375: Preserve mappings");
+  } finally {
+    global.document = originalDocument;
+  }
 });
 
 test("flow button labels keep local and remote flows separate", () => {

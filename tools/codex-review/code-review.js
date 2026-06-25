@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.51
+// @version      0.52
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -577,7 +577,25 @@ var GitLabAutoReviewers = (function () {
         log('Finished adding reviewers');
     }
 
-    function buildReviewPrompt(branchName, author) {
+    function getMergeRequestBranchLinks() {
+        return Array.prototype.slice.call(
+            document.querySelectorAll(SELECTORS.BRANCH_LINK)
+        ).filter(function (branchLink) {
+            return normalizeWhitespace(branchLink.textContent);
+        });
+    }
+
+    function getMergeRequestBranchNames() {
+        var branchLinks = getMergeRequestBranchLinks();
+
+        return {
+            source: branchLinks[0] ? normalizeWhitespace(branchLinks[0].textContent) : '',
+            target: branchLinks[1] ? normalizeWhitespace(branchLinks[1].textContent) : 'develop'
+        };
+    }
+
+    function buildReviewPrompt(branchName, author, targetBranchName) {
+        var targetBranch = normalizeWhitespace(targetBranchName) || 'develop';
         var textToCopy =
             branchName + ' MR Review:\n' +
             '<System>\n' +
@@ -585,7 +603,7 @@ var GitLabAutoReviewers = (function () {
             '</System>\n\n' +
             '<Context>\n' +
             '1. Examine the diff:\n' +
-            '   ( git fetch origin && git diff --minimal origin/develop...origin/' + branchName + ' )\n\n' +
+            '   ( git fetch origin && git diff --minimal origin/' + targetBranch + '...origin/' + branchName + ' )\n\n' +
             '2. Enforce the following review filters:\n' +
             '   - For UI work, ensure developers use only components from @splunk/react-ui and avoid handcrafted replacements.\n' +
             '   - For frontend tests and page objects, verify Splunk UI controls use the correct `SUI` selector suffix when targeting rendered SUI elements, for example `${SUI.link}`, `${SUI.button}`, `${SUI.select}`, `${SUI.dropdown}`, `${SUI.multiselect}`, `${SUI.table}`, or `${SUI.modal}`. Flag bare `[data-test-itsi="..."]` selectors for obvious SUI controls unless the element is custom/non-SUI or `data-test-itsi` is already on the exact rendered element.\n' +
@@ -774,8 +792,8 @@ var GitLabAutoReviewers = (function () {
     }
 
     function getReviewContext() {
-        var branchLink = findElement(SELECTORS.BRANCH_LINK);
-        if (!branchLink) {
+        var branchNames = getMergeRequestBranchNames();
+        if (!branchNames.source) {
             log('Branch link not found', 'error');
             setStatusMessage('Branch link not found.', 'error');
             return null;
@@ -784,7 +802,8 @@ var GitLabAutoReviewers = (function () {
         var authorLink = document.querySelector('.author-link[data-username]');
         return {
             author: authorLink ? authorLink.getAttribute('data-username') : 'author',
-            branchName: normalizeWhitespace(branchLink.textContent),
+            branchName: branchNames.source,
+            targetBranchName: branchNames.target,
             mergeRequestTitle: getMergeRequestTitle()
         };
     }
@@ -795,7 +814,11 @@ var GitLabAutoReviewers = (function () {
             return false;
         }
 
-        var textToCopy = buildReviewPrompt(reviewContext.branchName, reviewContext.author);
+        var textToCopy = buildReviewPrompt(
+            reviewContext.branchName,
+            reviewContext.author,
+            reviewContext.targetBranchName
+        );
 
         try {
             await navigator.clipboard.writeText(textToCopy);
@@ -818,7 +841,11 @@ var GitLabAutoReviewers = (function () {
             return false;
         }
 
-        var promptText = buildReviewPrompt(reviewContext.branchName, reviewContext.author);
+        var promptText = buildReviewPrompt(
+            reviewContext.branchName,
+            reviewContext.author,
+            reviewContext.targetBranchName
+        );
 
         try {
             if (navigator.clipboard && navigator.clipboard.writeText) {

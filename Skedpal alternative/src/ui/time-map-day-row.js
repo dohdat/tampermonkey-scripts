@@ -92,6 +92,8 @@ function createDuplicateDayPicker(day) {
     button.className = "timemap-day-duplicate-picker__preset";
     button.textContent = preset.label;
     button.dataset.duplicateDayPreset = preset.days.join(",");
+    button.dataset.selected = "false";
+    button.setAttribute("aria-pressed", "false");
     button.setAttribute("aria-label", `Select ${preset.label}`);
     button.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-preset");
     presets.appendChild(button);

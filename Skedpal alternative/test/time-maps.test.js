@@ -1583,12 +1583,24 @@ describe("time maps", () => {
     otherPicker.hidden = false;
     const duplicateButton = new FakeElement("button");
     duplicateButton.dataset.dayDuplicate = "true";
+    const optionZero = new FakeElement("button");
+    optionZero.dataset.duplicateTargetDay = "0";
+    optionZero.dataset.selected = "true";
     const optionOne = new FakeElement("button");
     optionOne.dataset.duplicateTargetDay = "1";
     optionOne.dataset.selected = "true";
     const optionTwo = new FakeElement("button");
     optionTwo.dataset.duplicateTargetDay = "2";
     optionTwo.dataset.selected = "false";
+    const optionThree = new FakeElement("button");
+    optionThree.dataset.duplicateTargetDay = "3";
+    optionThree.dataset.selected = "true";
+    const optionFour = new FakeElement("button");
+    optionFour.dataset.duplicateTargetDay = "4";
+    optionFour.dataset.selected = "true";
+    const optionFive = new FakeElement("button");
+    optionFive.dataset.duplicateTargetDay = "5";
+    optionFive.dataset.selected = "true";
     const optionSix = new FakeElement("button");
     optionSix.dataset.duplicateTargetDay = "6";
     optionSix.dataset.selected = "true";
@@ -1605,8 +1617,12 @@ describe("time maps", () => {
     dayRow.appendChild(duplicateButton);
     dayRow.appendChild(picker);
     otherDayRow.appendChild(otherPicker);
+    picker.appendChild(optionZero);
     picker.appendChild(optionOne);
     picker.appendChild(optionTwo);
+    picker.appendChild(optionThree);
+    picker.appendChild(optionFour);
+    picker.appendChild(optionFive);
     picker.appendChild(optionSix);
     picker.appendChild(weekdaysPreset);
     picker.appendChild(weekendsPreset);
@@ -1622,28 +1638,114 @@ describe("time maps", () => {
     assert.strictEqual(optionTwo.attributes["aria-pressed"], "true");
 
     assert.strictEqual(handleDuplicateDayPickerClick(weekdaysPreset, rows, () => false), true);
+    assert.strictEqual(optionZero.dataset.selected, "false");
     assert.strictEqual(optionOne.dataset.selected, "true");
     assert.strictEqual(optionTwo.dataset.selected, "true");
+    assert.strictEqual(optionThree.dataset.selected, "true");
+    assert.strictEqual(optionFour.dataset.selected, "true");
+    assert.strictEqual(optionFive.dataset.selected, "true");
     assert.strictEqual(optionSix.dataset.selected, "false");
     assert.strictEqual(optionSix.attributes["aria-pressed"], "false");
+    assert.strictEqual(weekdaysPreset.dataset.selected, "true");
+    assert.strictEqual(weekdaysPreset.attributes["aria-pressed"], "true");
+    assert.strictEqual(weekendsPreset.dataset.selected, "false");
 
     assert.strictEqual(handleDuplicateDayPickerClick(weekendsPreset, rows, () => false), true);
-    assert.strictEqual(optionOne.dataset.selected, "false");
-    assert.strictEqual(optionTwo.dataset.selected, "false");
+    assert.strictEqual(optionZero.dataset.selected, "true");
+    assert.strictEqual(optionOne.dataset.selected, "true");
+    assert.strictEqual(optionTwo.dataset.selected, "true");
+    assert.strictEqual(optionThree.dataset.selected, "true");
+    assert.strictEqual(optionFour.dataset.selected, "true");
+    assert.strictEqual(optionFive.dataset.selected, "true");
     assert.strictEqual(optionSix.dataset.selected, "true");
+    assert.strictEqual(weekdaysPreset.dataset.selected, "true");
+    assert.strictEqual(weekendsPreset.dataset.selected, "true");
+    assert.strictEqual(weekendsPreset.attributes["aria-pressed"], "true");
+
+    assert.strictEqual(handleDuplicateDayPickerClick(weekendsPreset, rows, () => false), true);
+    assert.strictEqual(optionZero.dataset.selected, "false");
+    assert.strictEqual(optionOne.dataset.selected, "true");
+    assert.strictEqual(optionSix.dataset.selected, "false");
+    assert.strictEqual(weekdaysPreset.dataset.selected, "true");
+    assert.strictEqual(weekendsPreset.dataset.selected, "false");
+
+    assert.strictEqual(handleDuplicateDayPickerClick(weekendsPreset, rows, () => false), true);
+    assert.strictEqual(optionZero.dataset.selected, "true");
+    assert.strictEqual(optionSix.dataset.selected, "true");
+    assert.strictEqual(weekendsPreset.dataset.selected, "true");
 
     let appliedDays = [];
     assert.strictEqual(handleDuplicateDayPickerClick(applyButton, rows, ({ selectedDays }) => {
       appliedDays = selectedDays;
       return true;
     }), true);
-    assert.deepStrictEqual(appliedDays, [6]);
+    assert.deepStrictEqual(appliedDays, [0, 1, 2, 3, 4, 5, 6]);
     assert.strictEqual(picker.hidden, true);
 
     picker.hidden = false;
     assert.strictEqual(handleDuplicateDayPickerClick(cancelButton, rows, () => false), true);
     assert.strictEqual(picker.hidden, true);
     assert.strictEqual(handleDuplicateDayPickerClick(new FakeElement("button"), rows, () => false), false);
+  });
+
+  it("opens duplicate day pickers above the row when lower space is clipped", () => {
+    global.window = {
+      innerHeight: 260,
+      getComputedStyle: () => ({ overflow: "visible", overflowY: "visible" })
+    };
+    const rows = new FakeElement("div");
+    const dayRow = new FakeElement("div");
+    dayRow.dataset.dayRow = "1";
+    const duplicateButton = new FakeElement("button");
+    duplicateButton.dataset.dayDuplicate = "true";
+    const picker = new FakeElement("div");
+    picker.dataset.dayDuplicatePicker = "true";
+    picker.hidden = true;
+    picker.getBoundingClientRect = () => ({ bottom: 280 });
+    rows.appendChild(dayRow);
+    dayRow.appendChild(duplicateButton);
+    dayRow.appendChild(picker);
+
+    assert.strictEqual(handleDuplicateDayPickerClick(duplicateButton, rows, () => false), true);
+    assert.strictEqual(picker.classList.contains("timemap-day-duplicate-picker--above"), true);
+    assert.strictEqual(handleDuplicateDayPickerClick(duplicateButton, rows, () => false), true);
+    assert.strictEqual(picker.classList.contains("timemap-day-duplicate-picker--above"), false);
+
+    const clippedRows = new FakeElement("div");
+    const clippedDayRow = new FakeElement("div");
+    clippedDayRow.dataset.dayRow = "2";
+    clippedDayRow.getBoundingClientRect = () => ({ bottom: 240 });
+    const clippedButton = new FakeElement("button");
+    clippedButton.dataset.dayDuplicate = "true";
+    const clippedPicker = new FakeElement("div");
+    clippedPicker.dataset.dayDuplicatePicker = "true";
+    clippedPicker.hidden = true;
+    clippedPicker.getBoundingClientRect = () => ({ bottom: 250 });
+    global.window = {
+      innerHeight: 500,
+      getComputedStyle: () => ({ overflow: "hidden", overflowY: "hidden" })
+    };
+    clippedRows.appendChild(clippedDayRow);
+    clippedDayRow.appendChild(clippedButton);
+    clippedDayRow.appendChild(clippedPicker);
+    assert.strictEqual(handleDuplicateDayPickerClick(clippedButton, clippedRows, () => false), true);
+    assert.strictEqual(clippedPicker.classList.contains("timemap-day-duplicate-picker--above"), true);
+
+    const fallbackRows = new FakeElement("div");
+    const fallbackDayRow = new FakeElement("div");
+    fallbackDayRow.dataset.dayRow = "3";
+    const fallbackButton = new FakeElement("button");
+    fallbackButton.dataset.dayDuplicate = "true";
+    const fallbackPicker = new FakeElement("div");
+    fallbackPicker.dataset.dayDuplicatePicker = "true";
+    fallbackPicker.hidden = true;
+    fallbackPicker.getBoundingClientRect = () => ({ bottom: 280 });
+    global.window = { innerHeight: 260 };
+    fallbackRows.appendChild(fallbackDayRow);
+    fallbackDayRow.appendChild(fallbackButton);
+    fallbackDayRow.appendChild(fallbackPicker);
+    assert.strictEqual(handleDuplicateDayPickerClick(fallbackButton, fallbackRows, () => false), true);
+    assert.strictEqual(fallbackPicker.classList.contains("timemap-day-duplicate-picker--above"), true);
   });
 
   it("closes duplicate day pickers on outside clicks and cleans up the listener", () => {
@@ -1706,6 +1808,10 @@ describe("time maps", () => {
       pickerPresets.children.map((button) => button.textContent),
       ["Weekdays", "Weekends"]
     );
+    pickerPresets.children.forEach((button) => {
+      assert.strictEqual(button.dataset.selected, "false");
+      assert.strictEqual(button.attributes["aria-pressed"], "false");
+    });
   });
 
   it("wires day list interactions and cleans up listeners", () => {

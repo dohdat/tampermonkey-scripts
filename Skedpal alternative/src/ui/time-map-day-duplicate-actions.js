@@ -1,3 +1,5 @@
+import { TIMEMAP_DUPLICATE_PICKER_EDGE_PADDING_PX } from "./constants.js";
+
 function getSelectedDuplicateTargetDays(picker) {
   return [...(picker?.querySelectorAll?.("[data-duplicate-target-day]") || [])]
     .filter((button) => button?.dataset?.selected === "true")
@@ -7,6 +9,7 @@ function getSelectedDuplicateTargetDays(picker) {
 
 function closeDuplicateDayPicker(picker) {
   if (!picker) {return;}
+  picker.classList?.remove?.("timemap-day-duplicate-picker--above");
   picker.hidden = true;
   picker.setAttribute("aria-hidden", "true");
 }
@@ -30,14 +33,64 @@ function isDuplicateDayPickerClick(target) {
   );
 }
 
+function getDuplicatePickerViewportBottom() {
+  const viewportHeight = typeof window !== "undefined" ? Number(window.innerHeight) : 0;
+  const documentHeight = typeof document !== "undefined"
+    ? Number(document.documentElement?.clientHeight)
+    : 0;
+  return viewportHeight || documentHeight || 0;
+}
+
+function getDuplicatePickerNodeStyle(node) {
+  if (typeof window === "undefined" || typeof window.getComputedStyle !== "function") {
+    return null;
+  }
+  return window.getComputedStyle(node);
+}
+
+function isDuplicatePickerClippingNode(node) {
+  const style = getDuplicatePickerNodeStyle(node);
+  const overflowY = `${style?.overflowY || ""} ${style?.overflow || ""}`;
+  return /(auto|scroll|hidden|clip)/u.test(overflowY)
+    && typeof node?.getBoundingClientRect === "function";
+}
+
+function getDuplicatePickerBoundaryRect(picker) {
+  let node = picker?.parentElement || picker?.parentNode;
+  const body = typeof document !== "undefined" ? document.body : null;
+  while (node && node !== body) {
+    if (isDuplicatePickerClippingNode(node)) {
+      return node.getBoundingClientRect();
+    }
+    node = node.parentElement || node.parentNode;
+  }
+  return { bottom: getDuplicatePickerViewportBottom() };
+}
+
+function syncDuplicatePickerPlacement(picker) {
+  if (typeof picker?.getBoundingClientRect !== "function") {return;}
+  picker.classList?.remove?.("timemap-day-duplicate-picker--above");
+  const pickerRect = picker.getBoundingClientRect();
+  const boundaryRect = getDuplicatePickerBoundaryRect(picker);
+  const boundaryBottom = Number(boundaryRect?.bottom) || getDuplicatePickerViewportBottom();
+  if (pickerRect.bottom > boundaryBottom - TIMEMAP_DUPLICATE_PICKER_EDGE_PADDING_PX) {
+    picker.classList?.add?.("timemap-day-duplicate-picker--above");
+  }
+}
+
 function toggleDuplicateDayPicker(button, rows) {
   const dayRow = button?.closest?.("[data-day-row]");
   const picker = dayRow?.querySelector?.("[data-day-duplicate-picker]");
   if (!picker) {return;}
   const willOpen = Boolean(picker.hidden);
+  if (!willOpen) {
+    closeDuplicateDayPicker(picker);
+    return;
+  }
   closeOtherDuplicateDayPickers(rows, picker);
-  picker.hidden = !willOpen;
-  picker.setAttribute("aria-hidden", willOpen ? "false" : "true");
+  picker.hidden = false;
+  picker.setAttribute("aria-hidden", "false");
+  syncDuplicatePickerPlacement(picker);
 }
 
 function handleDuplicateTargetDayClick(button) {
@@ -53,6 +106,27 @@ function getDuplicateDayPresetDays(button) {
     .filter((day) => Number.isFinite(day));
 }
 
+function isDuplicateDayPresetMode(picker) {
+  return picker?.dataset?.duplicatePresetMode === "true";
+}
+
+function setDuplicateDayPresetButtonState(button, selectedDays, presetMode) {
+  const presetDays = getDuplicateDayPresetDays(button);
+  const isSelected = Boolean(presetMode)
+    && presetDays.length > 0
+    && presetDays.every((day) => selectedDays.has(day));
+  button.dataset.selected = isSelected ? "true" : "false";
+  button.setAttribute("aria-pressed", isSelected ? "true" : "false");
+}
+
+function updateDuplicateDayPresetSelections(picker) {
+  const selectedDays = new Set(getSelectedDuplicateTargetDays(picker));
+  const presetMode = isDuplicateDayPresetMode(picker);
+  picker?.querySelectorAll?.("[data-duplicate-day-preset]")?.forEach((button) => {
+    setDuplicateDayPresetButtonState(button, selectedDays, presetMode);
+  });
+}
+
 function setDuplicateTargetDaySelections(picker, days) {
   const selectedDays = new Set(days);
   picker?.querySelectorAll?.("[data-duplicate-target-day]")?.forEach((button) => {
@@ -60,11 +134,25 @@ function setDuplicateTargetDaySelections(picker, days) {
     button.dataset.selected = isSelected ? "true" : "false";
     button.setAttribute("aria-pressed", isSelected ? "true" : "false");
   });
+  updateDuplicateDayPresetSelections(picker);
 }
 
 function handleDuplicateDayPresetClick(button) {
   const picker = button?.closest?.("[data-day-duplicate-picker]");
-  setDuplicateTargetDaySelections(picker, getDuplicateDayPresetDays(button));
+  const presetDays = getDuplicateDayPresetDays(button);
+  const selectedDays = isDuplicateDayPresetMode(picker)
+    ? new Set(getSelectedDuplicateTargetDays(picker))
+    : new Set();
+  const presetIsSelected = presetDays.every((day) => selectedDays.has(day));
+  if (presetIsSelected) {
+    presetDays.forEach((day) => selectedDays.delete(day));
+  } else {
+    presetDays.forEach((day) => selectedDays.add(day));
+  }
+  if (picker?.dataset) {
+    picker.dataset.duplicatePresetMode = "true";
+  }
+  setDuplicateTargetDaySelections(picker, selectedDays);
 }
 
 function applyDuplicateDaySelection(button, applySelection) {
@@ -89,6 +177,7 @@ export function handleDuplicateDayPickerClick(target, rows, applySelection) {
   const duplicateTargetDayBtn = target?.closest?.("[data-duplicate-target-day]");
   if (duplicateTargetDayBtn) {
     handleDuplicateTargetDayClick(duplicateTargetDayBtn);
+    updateDuplicateDayPresetSelections(duplicateTargetDayBtn.closest?.("[data-day-duplicate-picker]"));
     return true;
   }
   const duplicateApplyBtn = target?.closest?.("[data-day-duplicate-apply]");

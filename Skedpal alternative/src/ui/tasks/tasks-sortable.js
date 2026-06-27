@@ -1,6 +1,7 @@
 import Sortable, { MultiDrag } from "../../../vendor/sortable.esm.js";
 import { INDEX_NOT_FOUND, ONE_HUNDRED, domRefs } from "../constants.js";
 import {
+  TASK_DRAG_HIDDEN_CLASS,
   TASK_PLACEHOLDER_CLASS,
   TASK_SELECTED_CLASS,
   TASK_SORT_GROUP,
@@ -9,12 +10,9 @@ import {
 } from "../constants.js";
 import { ensureSortableStyles } from "../sortable-styles.js";
 import {
-  getContainerKey,
-  getNextSubtaskOrder,
-  getTaskAndDescendants,
-  getTaskDepth,
   buildInheritedSubtaskUpdate,
-  sortTasksByOrder
+  getContainerKey,
+  getTaskAndDescendants,
 } from "../utils.js";
 import { state } from "../state/page-state.js";
 import { saveTask } from "../../data/db.js";
@@ -57,12 +55,19 @@ export function setTaskSortablesEnabled(enabled) {
 }
 
 export { ensureSortableStyles } from "../sortable-styles.js";
+export {
+  buildOutdentUpdates,
+  findIndentParentId,
+  getOutdentContextByTaskId,
+  indentTaskUnderPrevious,
+  outdentTask
+} from "./task-indent-actions.js";
 
-export function getDropBeforeId(element) {
+export function getDropBeforeId(element, excludedIds = new Set()) {
   let node = element?.nextElementSibling || null;
   while (node) {
     const taskId = node.dataset?.taskId;
-    if (taskId && !isHiddenTaskDropNode(node)) {
+    if (taskId && !excludedIds.has(taskId) && !isHiddenTaskDropNode(node)) {
       return taskId;
     }
     node = node.nextElementSibling || null;
@@ -74,7 +79,8 @@ function isHiddenTaskDropNode(node) {
   return Boolean(
     node?.hidden ||
     node?.getAttribute?.("aria-hidden") === "true" ||
-    node?.classList?.contains?.("hidden")
+    node?.classList?.contains?.("hidden") ||
+    node?.classList?.contains?.(TASK_DRAG_HIDDEN_CLASS)
   );
 }
 
@@ -89,7 +95,7 @@ async function reloadTasksAfterRejectedDrop() {
   await loadTasks();
 }
 
-function findAdjacentTaskIdExcluding(card, direction, excludedIds) {
+function findAdjacentTaskIdExcluding(card, direction, excludedIds = new Set()) {
   if (!card) {return "";}
   let node = direction > 0 ? card.nextElementSibling : card.previousElementSibling;
   while (node) {
@@ -102,12 +108,12 @@ function findAdjacentTaskIdExcluding(card, direction, excludedIds) {
   return "";
 }
 
-export function findPreviousTaskId(card) {
+export function findPreviousTaskId(card, excludedIds = new Set()) {
   if (!card) {return "";}
   let prev = card.previousElementSibling;
   while (prev) {
     const prevId = prev.dataset?.taskId;
-    if (prevId && !isHiddenTaskDropNode(prev)) {return prevId;}
+    if (prevId && !excludedIds.has(prevId) && !isHiddenTaskDropNode(prev)) {return prevId;}
     prev = prev.previousElementSibling;
   }
   return "";
@@ -118,16 +124,52 @@ function findTaskById(id) {
   return state.tasksCache.find((task) => task.id === id) || null;
 }
 
-function getMovedTaskIdsFromEvent(evt) {
+function getRawMovedTaskIdsFromEvent(evt) {
   const items = Array.isArray(evt.items) && evt.items.length ? evt.items : [evt.item];
   return items
     .map((item) => item?.dataset?.taskId)
     .filter((taskId) => Boolean(taskId));
 }
 
-function getTaskIdsFromZoneDom(zone) {
+function getSelectedTaskIdsForDrag() {
+  return state.taskSelectionIds instanceof Set
+    ? [...state.taskSelectionIds].filter(Boolean)
+    : [];
+}
+
+export function getMovedTaskIdsFromEvent(evt, draggedTaskId = evt?.item?.dataset?.taskId || "") {
+  const selectedIds = getSelectedTaskIdsForDrag();
+  const selectedSet = new Set(selectedIds);
+  if (!draggedTaskId || !selectedSet.has(draggedTaskId) || selectedIds.length <= 1) {
+    return draggedTaskId ? [draggedTaskId] : [];
+  }
+  const itemIds = getRawMovedTaskIdsFromEvent(evt);
+  const selectedItemIds = itemIds.filter((taskId) => selectedSet.has(taskId));
+  return selectedItemIds.length ? selectedItemIds : selectedIds;
+}
+
+function getTaskIdsFromZoneDom(zone, excludedIds = new Set()) {
   return Array.from(zone?.children || [])
     .map((child) => child?.dataset?.taskId || "")
+    .filter((taskId, index) => {
+      const child = zone?.children?.[index];
+      return taskId && !excludedIds.has(taskId) && !isHiddenTaskDropNode(child);
+    })
+    .filter(Boolean);
+}
+
+function getUnexpectedSortableItemIds(evt, intendedSubtreeIds) {
+  return getRawMovedTaskIdsFromEvent(evt)
+    .filter((taskId) => !intendedSubtreeIds.has(taskId));
+}
+
+function getExcludedDropScanIds(evt, movedSubtreeIds) {
+  return new Set(getUnexpectedSortableItemIds(evt, movedSubtreeIds));
+}
+
+function getTargetOrderIds(evt, excludedIds) {
+  if (excludedIds.size > 0) {return [];}
+  return getTaskIdsFromZoneDom(evt.to)
     .filter(Boolean);
 }
 
@@ -151,7 +193,7 @@ function getSortableElement(sortableOrElement) {
 }
 
 function getEffectiveRootIdsForDrop(evt, movedTaskId) {
-  const movedTaskIds = getMovedTaskIdsFromEvent(evt);
+  const movedTaskIds = getMovedTaskIdsFromEvent(evt, movedTaskId);
   const movedRootIds = movedTaskIds.length
     ? getRootTaskIds(movedTaskIds, state.tasksCache)
     : [movedTaskId];
@@ -205,15 +247,11 @@ function buildSortContext(evt) {
   if (!movedTaskId || !targetZone) {return null;}
   if (evt.from === evt.to && evt.oldIndex === evt.newIndex) {return null;}
   const { targetSection, targetSubsection, targetParent } = resolveTaskDropTargetMeta(targetZone);
-  const dropBeforeId = getDropBeforeId(evt.item);
-  const prevTaskId = findPreviousTaskId(evt.item);
   return {
     movedTaskId,
     targetSection,
     targetSubsection,
-    targetParent,
-    dropBeforeId,
-    prevTaskId
+    targetParent
   };
 }
 
@@ -310,18 +348,19 @@ export async function handleTaskSortEnd(evt) {
     movedTaskId,
     targetSection,
     targetSubsection,
-    targetParent,
-    dropBeforeId,
-    prevTaskId
+    targetParent
   } = context;
   const targetKey = getContainerKey(targetSection, targetSubsection);
   const effectiveRootIds = getEffectiveRootIdsForDrop(evt, movedTaskId);
-  const targetOrderIds = getTaskIdsFromZoneDom(evt.to);
   const movedSubtreeIds = new Set(
     effectiveRootIds
       .flatMap((taskId) => getTaskAndDescendants(taskId, state.tasksCache))
       .map((task) => task.id)
   );
+  const excludedDropScanIds = getExcludedDropScanIds(evt, movedSubtreeIds);
+  const dropBeforeId = getDropBeforeId(evt.item, excludedDropScanIds);
+  const prevTaskId = findPreviousTaskId(evt.item, excludedDropScanIds);
+  const targetOrderIds = getTargetOrderIds(evt, excludedDropScanIds);
   const { adjustedDropBeforeId, adjustedDropBeforeTask, adjustedPrevTask } = resolveDropTargets({
     evt,
     movedSubtreeIds,
@@ -415,7 +454,7 @@ export function setupTaskSortables() {
         const descendants = getTaskAndDescendants(taskId, state.tasksCache).slice(1);
         descendants.forEach((task) => {
           const node = taskList.querySelector(`[data-task-id="${task.id}"]`);
-          node?.classList.add("task-drag-hidden");
+          node?.classList.add(TASK_DRAG_HIDDEN_CLASS);
         });
       },
       onEnd: (event) => {
@@ -444,192 +483,4 @@ export function setupTaskSortables() {
   if (state.bulkEditActive) {
     setTaskSortablesEnabled(false);
   }
-}
-
-export async function indentTaskUnderPrevious(card) {
-  if (!card) {return;}
-  const childId = card.dataset.taskId;
-  const childDepth = getTaskDepth(childId, state.tasksCache);
-  const parentId = findIndentParentId(card, childDepth);
-  if (!childId || !parentId) {return;}
-  const childTask = state.tasksCache.find((t) => t.id === childId);
-  const parentTask = state.tasksCache.find((t) => t.id === parentId);
-  if (!childTask || !parentTask) {return;}
-  const childDescendants = new Set(getTaskAndDescendants(childId, state.tasksCache).map((t) => t.id));
-  if (childDescendants.has(parentTask.id)) {return;}
-  const section = parentTask.section || "";
-  const subsection = parentTask.subsection || "";
-  const nextOrder = getNextSubtaskOrder(parentTask, section, subsection, state.tasksCache);
-  const updatedChild = {
-    ...childTask,
-    section,
-    subsection,
-    subtaskParentId: parentTask.id,
-    order: nextOrder
-  };
-  const inheritedChild = buildInheritedSubtaskUpdate(updatedChild, parentTask) || updatedChild;
-  await saveTask(inheritedChild);
-  const { loadTasks } = await import("./tasks-actions.js");
-  await loadTasks();
-}
-
-export function findIndentParentId(card, childDepth) {
-  let prev = card.previousElementSibling;
-  while (prev) {
-    const pid = prev.dataset?.taskId;
-    if (pid) {
-      const prevDepth = getTaskDepth(pid, state.tasksCache);
-      if (prevDepth <= childDepth) {
-        return pid;
-      }
-    }
-    prev = prev.previousElementSibling;
-  }
-  return "";
-}
-
-export async function outdentTask(card) {
-  const taskId = card?.dataset?.taskId || "";
-  const context = getOutdentContextByTaskId(taskId, state.tasksCache);
-  if (!context) {return;}
-  const updates = buildOutdentUpdates(context, state.tasksCache);
-  if (updates.length === 0) {return;}
-  await Promise.all(updates.map((t) => saveTask(t)));
-  const { loadTasks } = await import("./tasks-actions.js");
-  await loadTasks();
-}
-
-export function getOutdentContextByTaskId(taskId, tasks) {
-  if (!taskId) {return null;}
-  const childTask = (tasks || []).find((t) => t.id === taskId);
-  if (!childTask || !childTask.subtaskParentId) {return null;}
-  const parentTask = (tasks || []).find((t) => t.id === childTask.subtaskParentId);
-  if (!parentTask) {return null;}
-  const subtree = getTaskAndDescendants(childTask.id, tasks);
-  const descendantIds = new Set(subtree.filter((t) => t.id !== childTask.id).map((t) => t.id));
-  return {
-    childId: childTask.id,
-    childTask,
-    parentTask,
-    descendantIds,
-    oldSection: childTask.section || "",
-    oldSubsection: childTask.subsection || ""
-  };
-}
-
-export function buildOutdentUpdates(context, tasks) {
-  const data = buildOutdentData(context, tasks);
-  return collectOutdentUpdates(data);
-}
-
-function buildOutdentData(context, tasks) {
-  const {
-    childId,
-    childTask,
-    parentTask,
-    descendantIds,
-    oldSection,
-    oldSubsection
-  } = context;
-  const newParentId = parentTask.subtaskParentId || null;
-  const section = parentTask.section || "";
-  const subsection = parentTask.subsection || "";
-  const sourceKey = getContainerKey(oldSection, oldSubsection);
-  const originalById = new Map((tasks || []).map((t) => [t.id, t]));
-  const adjustedContainerTasks = buildAdjustedContainerTasks({
-    sourceKey,
-    childId,
-    descendantIds,
-    parentId: parentTask.id,
-    section,
-    subsection,
-    tasks
-  });
-  const adoptedIds = new Set(
-    adjustedContainerTasks.filter((t) => t.subtaskParentId === parentTask.id).map((t) => t.id)
-  );
-  const finalList = [
-    ...adjustedContainerTasks,
-    { ...childTask, section, subsection, subtaskParentId: newParentId }
-  ];
-  return {
-    childId,
-    parentId: parentTask.id,
-    newParentId,
-    descendantIds,
-    adoptedIds,
-    finalList,
-    originalById
-  };
-}
-
-function buildAdjustedContainerTasks({
-  sourceKey,
-  childId,
-  descendantIds,
-  parentId,
-  section,
-  subsection,
-  tasks
-}) {
-  return sortTasksByOrder(
-    (tasks || [])
-      .filter((t) => getContainerKey(t.section, t.subsection) === sourceKey)
-      .filter((t) => t.id !== childId)
-      .map((t) =>
-        descendantIds.has(t.id)
-          ? { ...t, subtaskParentId: parentId, section, subsection }
-          : t
-      )
-  );
-}
-
-function computeOutdentParentId(task, childId, newParentId, parentId, descendantIds, adoptedIds) {
-  if (task.id === childId) {return newParentId;}
-  if (descendantIds.has(task.id) || adoptedIds.has(task.id)) {return parentId;}
-  return task.subtaskParentId;
-}
-
-function collectOutdentUpdates(data) {
-  const updates = [];
-  data.finalList.forEach((task, idx) => {
-    const update = buildOutdentUpdate(data, task, idx);
-    if (update) {
-      updates.push(update);
-    }
-  });
-  return updates;
-}
-
-function buildOutdentUpdate(data, task, idx) {
-  const desiredOrder = idx + 1;
-  const desiredSection = task.section || "";
-  const desiredSubsection = task.subsection || "";
-  const desiredParentId = computeOutdentParentId(
-    task,
-    data.childId,
-    data.newParentId,
-    data.parentId,
-    data.descendantIds,
-    data.adoptedIds
-  );
-  const original = data.originalById.get(task.id);
-  if (!shouldUpdateOutdent(original, desiredOrder, desiredSection, desiredSubsection, desiredParentId)) {
-    return null;
-  }
-  return {
-    ...task,
-    section: desiredSection,
-    subsection: desiredSubsection,
-    order: desiredOrder,
-    subtaskParentId: desiredParentId
-  };
-}
-
-function shouldUpdateOutdent(original, order, section, subsection, parentId) {
-  if (!original) {return true;}
-  if (original.order !== order) {return true;}
-  if ((original.section || "") !== section) {return true;}
-  if ((original.subsection || "") !== subsection) {return true;}
-  return (original.subtaskParentId || "") !== (parentId || "");
 }

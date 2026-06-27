@@ -37,6 +37,13 @@ class FakeSortableNode {
     this.dataset = dataset;
     this.attributes = {};
     this.nextElementSibling = null;
+    this.previousElementSibling = null;
+    this.classes = new Set();
+    this.classList = {
+      add: (className) => this.classes.add(className),
+      remove: (className) => this.classes.delete(className),
+      contains: (className) => this.classes.has(className)
+    };
   }
 
   getAttribute(name) {
@@ -444,6 +451,29 @@ describe("task sortable", () => {
     assert.strictEqual(getDropBeforeId(draggedParent), "parent-3");
   });
 
+  it("skips temporarily hidden drag descendants when finding adjacent drop tasks", async () => {
+    installTasksSortableDomStubs();
+    const { TASK_DRAG_HIDDEN_CLASS } = await import("../src/ui/constants.js");
+    const { findPreviousTaskId, getDropBeforeId } = await import(
+      "../src/ui/tasks/tasks-sortable.js"
+    );
+    const previousParent = new FakeSortableNode({ taskId: "parent-1" });
+    const draggedParent = new FakeSortableNode({ taskId: "parent-2" });
+    const hiddenChild = new FakeSortableNode({ taskId: "parent-2-child" });
+    const nextParent = new FakeSortableNode({ taskId: "parent-3" });
+    hiddenChild.classList.add(TASK_DRAG_HIDDEN_CLASS);
+
+    previousParent.nextElementSibling = draggedParent;
+    draggedParent.previousElementSibling = previousParent;
+    draggedParent.nextElementSibling = hiddenChild;
+    hiddenChild.previousElementSibling = draggedParent;
+    hiddenChild.nextElementSibling = nextParent;
+    nextParent.previousElementSibling = hiddenChild;
+
+    assert.strictEqual(getDropBeforeId(draggedParent), "parent-3");
+    assert.strictEqual(findPreviousTaskId(nextParent), "parent-2");
+  });
+
   it("skips hidden collapsed descendants when finding the previous drop task", async () => {
     installTasksSortableDomStubs();
     const { findPreviousTaskId } = await import("../src/ui/tasks/tasks-sortable.js");
@@ -456,6 +486,44 @@ describe("task sortable", () => {
     draggedParent.previousElementSibling = hiddenChild;
 
     assert.strictEqual(findPreviousTaskId(draggedParent), "parent-1");
+  });
+
+  it("ignores stale Sortable multi-drag items when the dragged task is not selected", async () => {
+    installTasksSortableDomStubs();
+    const { getMovedTaskIdsFromEvent } = await import("../src/ui/tasks/tasks-sortable.js");
+    const originalSelection = state.taskSelectionIds;
+    const dragged = new FakeSortableNode({ taskId: "dragged" });
+    const staleSelected = new FakeSortableNode({ taskId: "stale-selected" });
+
+    try {
+      state.taskSelectionIds = new Set(["stale-selected"]);
+
+      assert.deepStrictEqual(
+        getMovedTaskIdsFromEvent({ item: dragged, items: [staleSelected, dragged] }, "dragged"),
+        ["dragged"]
+      );
+    } finally {
+      state.taskSelectionIds = originalSelection;
+    }
+  });
+
+  it("keeps intentional multi-drag items when the dragged task is selected", async () => {
+    installTasksSortableDomStubs();
+    const { getMovedTaskIdsFromEvent } = await import("../src/ui/tasks/tasks-sortable.js");
+    const originalSelection = state.taskSelectionIds;
+    const dragged = new FakeSortableNode({ taskId: "dragged" });
+    const selectedPeer = new FakeSortableNode({ taskId: "selected-peer" });
+
+    try {
+      state.taskSelectionIds = new Set(["dragged", "selected-peer"]);
+
+      assert.deepStrictEqual(
+        getMovedTaskIdsFromEvent({ item: dragged, items: [dragged, selectedPeer] }, "dragged"),
+        ["dragged", "selected-peer"]
+      );
+    } finally {
+      state.taskSelectionIds = originalSelection;
+    }
   });
 
   it("detects task drops that moved the DOM without a persisted reorder", async () => {

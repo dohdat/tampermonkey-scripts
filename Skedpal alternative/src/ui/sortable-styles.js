@@ -1,4 +1,5 @@
 import {
+  TASK_DRAG_HIDDEN_CLASS,
   TASK_SELECTED_CLASS,
   TASK_SORTABLE_STYLE_ID
 } from "./constants.js";
@@ -19,7 +20,7 @@ export function ensureSortableStyles() {
   border-radius: var(--radius-ui-sm);
   box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.7), 0 10px 25px rgba(74, 222, 128, 0.45);
 }
-.task-drag-hidden { display: none !important; }
+.${TASK_DRAG_HIDDEN_CLASS} { display: none !important; }
 `;
   document.head.appendChild(style);
 }

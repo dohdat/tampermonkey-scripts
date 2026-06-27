@@ -2,6 +2,7 @@ import {
   dayOptions,
   duplicateIconSvg,
   plusIconSvg,
+  TIMEMAP_DUPLICATE_DAY_PRESETS,
   TIMEMAP_DUPLICATE_APPLY_LABEL,
   TIMEMAP_DUPLICATE_BUTTON_LABEL,
   TIMEMAP_DUPLICATE_CANCEL_LABEL,
@@ -81,6 +82,21 @@ function createDuplicateDayPicker(day) {
   label.textContent = TIMEMAP_DUPLICATE_PICKER_LABEL;
   label.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-label");
   picker.appendChild(label);
+
+  const presets = document.createElement("div");
+  presets.className = "timemap-day-duplicate-picker__presets";
+  presets.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-presets");
+  TIMEMAP_DUPLICATE_DAY_PRESETS.forEach((preset) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "timemap-day-duplicate-picker__preset";
+    button.textContent = preset.label;
+    button.dataset.duplicateDayPreset = preset.days.join(",");
+    button.setAttribute("aria-label", `Select ${preset.label}`);
+    button.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-preset");
+    presets.appendChild(button);
+  });
+  picker.appendChild(presets);
 
   const options = document.createElement("div");
   options.className = "timemap-day-duplicate-picker__days";

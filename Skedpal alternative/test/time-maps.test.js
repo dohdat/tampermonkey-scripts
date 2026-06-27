@@ -274,7 +274,7 @@ function installDomStubs() {
 }
 
 installDomStubs();
-const { domRefs, dayOptions } = await import("../src/ui/constants.js");
+const { domRefs, dayOptions, TIMEMAP_DUPLICATE_DAY_PRESETS } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { getAllTimeMaps, saveTask, saveTimeMap } = await import("../src/data/db.js");
 domRefs.timeMapColorInput = elements.get("timemap-color");
@@ -1589,6 +1589,13 @@ describe("time maps", () => {
     const optionTwo = new FakeElement("button");
     optionTwo.dataset.duplicateTargetDay = "2";
     optionTwo.dataset.selected = "false";
+    const optionSix = new FakeElement("button");
+    optionSix.dataset.duplicateTargetDay = "6";
+    optionSix.dataset.selected = "true";
+    const weekdaysPreset = new FakeElement("button");
+    weekdaysPreset.dataset.duplicateDayPreset = "1,2,3,4,5";
+    const weekendsPreset = new FakeElement("button");
+    weekendsPreset.dataset.duplicateDayPreset = "0,6";
     const applyButton = new FakeElement("button");
     applyButton.dataset.dayDuplicateApply = "true";
     const cancelButton = new FakeElement("button");
@@ -1600,6 +1607,9 @@ describe("time maps", () => {
     otherDayRow.appendChild(otherPicker);
     picker.appendChild(optionOne);
     picker.appendChild(optionTwo);
+    picker.appendChild(optionSix);
+    picker.appendChild(weekdaysPreset);
+    picker.appendChild(weekendsPreset);
     picker.appendChild(applyButton);
     picker.appendChild(cancelButton);
 
@@ -1611,12 +1621,23 @@ describe("time maps", () => {
     assert.strictEqual(optionTwo.dataset.selected, "true");
     assert.strictEqual(optionTwo.attributes["aria-pressed"], "true");
 
+    assert.strictEqual(handleDuplicateDayPickerClick(weekdaysPreset, rows, () => false), true);
+    assert.strictEqual(optionOne.dataset.selected, "true");
+    assert.strictEqual(optionTwo.dataset.selected, "true");
+    assert.strictEqual(optionSix.dataset.selected, "false");
+    assert.strictEqual(optionSix.attributes["aria-pressed"], "false");
+
+    assert.strictEqual(handleDuplicateDayPickerClick(weekendsPreset, rows, () => false), true);
+    assert.strictEqual(optionOne.dataset.selected, "false");
+    assert.strictEqual(optionTwo.dataset.selected, "false");
+    assert.strictEqual(optionSix.dataset.selected, "true");
+
     let appliedDays = [];
     assert.strictEqual(handleDuplicateDayPickerClick(applyButton, rows, ({ selectedDays }) => {
       appliedDays = selectedDays;
       return true;
     }), true);
-    assert.deepStrictEqual(appliedDays, [1, 2]);
+    assert.deepStrictEqual(appliedDays, [6]);
     assert.strictEqual(picker.hidden, true);
 
     picker.hidden = false;
@@ -1653,6 +1674,7 @@ describe("time maps", () => {
     cleanup();
     assert.strictEqual(document._handlers.click, undefined);
     assert.strictEqual(cleanupFns.length, 1);
+    assert.strictEqual(setupDuplicateDayPickerOutsideDismiss(null, [])(), undefined);
   });
 
   it("keeps inline day actions free of native hover titles", () => {
@@ -1677,6 +1699,12 @@ describe("time maps", () => {
     assert.strictEqual(
       pickerDays.children.filter((button) => button.dataset.sourceDay === "true").length,
       1
+    );
+    const pickerPresets = findByTestAttr(dayRows, "timemap-day-duplicate-picker-presets");
+    assert.strictEqual(pickerPresets.children.length, TIMEMAP_DUPLICATE_DAY_PRESETS.length);
+    assert.deepStrictEqual(
+      pickerPresets.children.map((button) => button.textContent),
+      ["Weekdays", "Weekends"]
     );
   });
 

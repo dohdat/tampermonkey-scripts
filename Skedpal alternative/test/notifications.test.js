@@ -176,6 +176,7 @@ const {
   buildNotificationCenterItem
 } = await import("../src/ui/notification-center-dom.js");
 const {
+  getNotificationItemReadId,
   getNotificationReadIds
 } = await import("../src/ui/notification-read-state.js");
 const {
@@ -593,6 +594,25 @@ describe("notifications", () => {
     assert.strictEqual(focusButton[0].dataset.subsectionId, "subsection-work");
   });
 
+  it("keeps new needs-scheduling signatures unread when the count is unchanged", () => {
+    const badge = elements.get("notification-toggle-badge");
+    const content = elements.get("notification-center-content");
+    const readOldTwoTaskNoticeId = getNotificationItemReadId({
+      id: "needs-scheduling:old-a|old-b",
+      message: "2 tasks need scheduling.",
+      count: 2
+    });
+    state.notificationReadIds = new Set([readOldTwoTaskNoticeId]);
+    state.needsSchedulingNoticeSignature = "holiday-a|holiday-b";
+    state.needsSchedulingNoticeCount = 2;
+
+    openNotificationCenter({ tab: "notifications" });
+
+    assert.strictEqual(findByTestId(content, "notification-center-item").length, 1);
+    assert.strictEqual(badge.classList.contains("hidden"), false);
+    assert.strictEqual(badge.textContent, "2");
+  });
+
   it("counts first-occurrence unscheduled repeat tasks in the red badge", () => {
     const OriginalDate = Date;
     const fixedNow = new OriginalDate(2026, 3, 21, 12, 0, 0, 0);
@@ -721,7 +741,8 @@ describe("notifications", () => {
     const content = elements.get("notification-center-content");
     const badge = elements.get("notification-toggle-badge");
     const banner = elements.get("notification-banner");
-    const now = new Date();
+    const originalDateNow = Date.now;
+    const now = new Date(2026, 4, 1, 12, 0, 0);
     const past = new Date(now.getTime() - 3600000).toISOString();
     const olderPast = new Date(now.getTime() - 7200000).toISOString();
     const future = new Date(now.getTime() + 3600000).toISOString();
@@ -732,44 +753,49 @@ describe("notifications", () => {
       year: "numeric"
     });
 
-    state.tasksCache = [
-      { id: "done", title: "Done", completed: true, reminders: [{ remindAt: past }] },
-      { id: "skip", title: "Skip", reminders: [{ remindAt: future }, { remindAt: past, dismissedAt: past }] },
-      { id: "task-1", title: "Standup", reminders: [{ remindAt: past, dismissedAt: "" }] },
-      {
-        id: "task-2",
-        title: "Deep work",
-        deadline,
-        reminders: [
-          {
-            remindAt: olderPast,
-            dismissedAt: "",
-            deadline,
-            source: TASK_DEADLINE_NOTIFICATION_SOURCE
-          }
-        ]
-      }
-    ];
+    try {
+      Date.now = () => now.getTime();
+      state.tasksCache = [
+        { id: "done", title: "Done", completed: true, reminders: [{ remindAt: past }] },
+        { id: "skip", title: "Skip", reminders: [{ remindAt: future }, { remindAt: past, dismissedAt: past }] },
+        { id: "task-1", title: "Standup", reminders: [{ remindAt: past, dismissedAt: "" }] },
+        {
+          id: "task-2",
+          title: "Deep work",
+          deadline,
+          reminders: [
+            {
+              remindAt: olderPast,
+              dismissedAt: "",
+              deadline,
+              source: TASK_DEADLINE_NOTIFICATION_SOURCE
+            }
+          ]
+        }
+      ];
 
-    showNotificationBanner(`Due soon: ${deadlineLabel}`, { autoHideMs: 0 });
-    content.replaceChildren = undefined;
-    content.children = [new FakeElement("div")];
-    content.textContent = "stale";
-    openNotificationCenter();
-    assert.strictEqual(isNotificationCenterOpen(), true);
-    setNotificationCenterTab("bogus");
+      showNotificationBanner(`Due soon: ${deadlineLabel}`, { autoHideMs: 0 });
+      content.replaceChildren = undefined;
+      content.children = [new FakeElement("div")];
+      content.textContent = "stale";
+      openNotificationCenter();
+      assert.strictEqual(isNotificationCenterOpen(), true);
+      setNotificationCenterTab("bogus");
 
-    const rows = findByTestId(content, "notification-center-task-row");
-    const cards = findByTestId(content, "task-card");
-    const summaries = findByTestId(content, "notification-center-task-summary-text-0")
-      .map((entry) => entry.textContent)
-      .sort();
-    assert.strictEqual(rows.length, 2);
-    assert.strictEqual(cards.length, 2);
-    assert.deepStrictEqual(summaries, ["1 overdue reminder", `Due soon: ${deadlineLabel}`]);
-    assert.strictEqual(findByTestId(content, "notification-center-item").length, 0);
-    assert.strictEqual(banner.classList.contains("hidden"), true);
-    assert.strictEqual(badge.textContent, "2");
+      const rows = findByTestId(content, "notification-center-task-row");
+      const cards = findByTestId(content, "task-card");
+      const summaries = findByTestId(content, "notification-center-task-summary-text-0")
+        .map((entry) => entry.textContent)
+        .sort();
+      assert.strictEqual(rows.length, 2);
+      assert.strictEqual(cards.length, 2);
+      assert.deepStrictEqual(summaries, ["1 overdue reminder", `Due soon: ${deadlineLabel}`]);
+      assert.strictEqual(findByTestId(content, "notification-center-item").length, 0);
+      assert.strictEqual(banner.classList.contains("hidden"), true);
+      assert.strictEqual(badge.textContent, "2");
+    } finally {
+      Date.now = originalDateNow;
+    }
   });
 
   it("deduplicates activities and handles undo failures", async () => {
@@ -1190,7 +1216,7 @@ describe("notifications", () => {
     assert.strictEqual(findByTestId(content, "notification-center-item").length, 0);
     assert.strictEqual(findByTestId(content, "notification-center-empty").length, 1);
     assert.strictEqual(markReadButton.disabled, true);
-    assert.strictEqual(elements.get("notification-toggle-badge").textContent, "1");
+    assert.strictEqual(elements.get("notification-toggle-badge").classList.contains("hidden"), true);
   });
 
   it("selects all visible notifications from the header action", () => {

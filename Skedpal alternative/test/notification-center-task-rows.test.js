@@ -167,8 +167,8 @@ describe("notification center task rows", () => {
   });
 
   it("separates overdue reminder and due soon notification summaries", () => {
-    const now = Date.now();
-    const past = new Date(now - 3600000).toISOString();
+    const now = new Date(2026, 4, 1, 12, 0, 0);
+    const past = new Date(now.getTime() - 3600000).toISOString();
     const deadline = new Date(2026, 5, 14).toISOString();
     const deadlineLabel = new Date(2026, 5, 14).toLocaleDateString(undefined, {
       month: "short",
@@ -222,7 +222,7 @@ describe("notification center task rows", () => {
           }
         ]
       }
-    ]);
+    ], { now });
 
     const comboRow = rows.find((row) => row.id === "combo-task");
     const expectedRow = rows.find((row) => row.id === "expected-task");

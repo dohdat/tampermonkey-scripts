@@ -122,6 +122,7 @@ function getOverdueReminderEntries(tasks = state.tasksCache) {
       id: "reminder-summary",
       title: "Overdue reminders",
       message: `You have ${count} overdue reminder${count === 1 ? "" : "s"}.`,
+      count,
       createdAt: ""
     });
   }
@@ -159,16 +160,19 @@ function getNotificationTaskRowIssueCount(row) {
     staleOneOffCount;
 }
 
-function getNotificationTaskIssueCount(tasks = state.tasksCache) {
-  const taskIssueCount = getNotificationTaskRows(tasks)
-    .reduce((sum, row) => sum + getNotificationTaskRowIssueCount(row), 0);
-  return taskIssueCount || Number(state.reminderBannerCount) || 0;
+function getNotificationItemIssueCount(item) {
+  return Math.max(0, Number(item?.count) || 0);
 }
 
 function getNotificationIssueCount() {
-  return getNotificationTaskIssueCount() +
-    (Number(state.needsSchedulingNoticeCount) || 0) +
-    (state.rescheduleFallbackNoticeActive ? Number(state.rescheduleFallbackNoticeCount) || 0 : 0);
+  const taskRows = getNotificationTaskRows();
+  const taskIssueCount = taskRows
+    .filter((row) => !isNotificationRead(getNotificationTaskRowReadId(row)))
+    .reduce((sum, row) => sum + getNotificationTaskRowIssueCount(row), 0);
+  const itemIssueCount = getNotificationCenterItems(taskRows)
+    .filter((item) => !isNotificationRead(getNotificationItemReadId(item)))
+    .reduce((sum, item) => sum + getNotificationItemIssueCount(item), 0);
+  return taskIssueCount + itemIssueCount;
 }
 
 function getNeedsSchedulingAffectedTasks() {
@@ -192,7 +196,7 @@ function buildNeedsSchedulingNotificationItem() {
   const count = affectedTasks.length || noticeCount;
   if (count <= 0) {return null;}
   return {
-    id: "needs-scheduling",
+    id: `needs-scheduling:${state.needsSchedulingNoticeSignature || count}`,
     title: "Needs a schedule",
     message: `${count} ${count === 1 ? "task needs" : "tasks need"} scheduling.`,
     count,

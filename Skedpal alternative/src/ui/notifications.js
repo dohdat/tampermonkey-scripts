@@ -134,46 +134,14 @@ function getOverdueReminderEntries(tasks = state.tasksCache) {
   });
 }
 
-function getNotificationSummaryIssueCount(text) {
-  const summary = String(text || "");
-  if (summary.startsWith("Missed ")) {return 1;}
-  if (summary === "At risk" || summary === "Last chance") {return 1;}
-  if (summary.includes("overdue reminder")) {
-    const [countText] = summary.split(" ");
-    const count = Number(countText);
-    return Number.isFinite(count) && count > 0 ? count : 1;
-  }
-  return 0;
-}
-
-function getNotificationTaskRowIssueCount(row) {
-  if (!row) {return 0;}
-  const summaryCount = (row.notificationSummaryTexts || [])
-    .reduce((sum, text) => sum + getNotificationSummaryIssueCount(text), 0);
-  const deadlineNotificationCount = Number(row.notificationDeadlineNotificationCount) || 0;
-  const staleOneOffCount = row.staleOneOffTask &&
-    !isNotificationRead(getNotificationTaskRowReadId(row))
-    ? 1
-    : 0;
-  return summaryCount +
-    deadlineNotificationCount +
-    (row.firstOccurrenceUnscheduled ? 1 : 0) +
-    staleOneOffCount;
-}
-
-function getNotificationItemIssueCount(item) {
-  return Math.max(0, Number(item?.count) || 0);
-}
-
-function getNotificationIssueCount() {
+function getUnreadNotificationCount() {
   const taskRows = getNotificationTaskRows();
-  const taskIssueCount = taskRows
-    .filter((row) => !isNotificationRead(getNotificationTaskRowReadId(row)))
-    .reduce((sum, row) => sum + getNotificationTaskRowIssueCount(row), 0);
-  const itemIssueCount = getNotificationCenterItems(taskRows)
-    .filter((item) => !isNotificationRead(getNotificationItemReadId(item)))
-    .reduce((sum, item) => sum + getNotificationItemIssueCount(item), 0);
-  return taskIssueCount + itemIssueCount;
+  const taskRowCount = taskRows
+    .filter((row) => !isNotificationRead(getNotificationTaskRowReadId(row))).length;
+  const itemCount = getNotificationCenterItems(taskRows)
+    .filter((item) => item?.id !== "active-banner")
+    .filter((item) => !isNotificationRead(getNotificationItemReadId(item))).length;
+  return taskRowCount + itemCount;
 }
 
 function getNeedsSchedulingAffectedTasks() {
@@ -456,7 +424,7 @@ export function isNotificationBannerVisible(banner = getNotificationNodes().bann
 
 export function syncNotificationToggleState() {
   const { buttons, badges } = getNotificationToggleNodes();
-  const issueCount = getNotificationIssueCount();
+  const issueCount = getUnreadNotificationCount();
   const hasActiveAlert = isActiveAlertBannerVisible() || issueCount > 0;
   buttons.forEach((button) => {
     setNodeAttribute(button, "aria-pressed", state.notificationCenterOpen ? "true" : "false");

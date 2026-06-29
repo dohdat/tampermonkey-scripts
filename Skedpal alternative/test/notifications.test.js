@@ -438,10 +438,10 @@ describe("notifications", () => {
     state.reminderBannerCount = 2;
     syncNotificationToggleState();
     assert.strictEqual(button.attributes["aria-pressed"], "false");
-    assert.strictEqual(button.attributes["aria-label"], "Notifications (2 alerts)");
-    assert.strictEqual(button.attributes.title, "Notifications (2 alerts)");
+    assert.strictEqual(button.attributes["aria-label"], "Notifications (1 alert)");
+    assert.strictEqual(button.attributes.title, "Notifications (1 alert)");
     assert.strictEqual(badge.classList.contains("hidden"), false);
-    assert.strictEqual(badge.textContent, "2");
+    assert.strictEqual(badge.textContent, "1");
     assert.strictEqual(button.classList.contains("bg-lime-400/10"), false);
     assert.strictEqual(button.classList.contains("border-lime-400"), true);
     assert.strictEqual(button.classList.contains("text-lime-300"), true);
@@ -473,10 +473,10 @@ describe("notifications", () => {
       state.reminderBannerCount = 2;
       syncNotificationToggleState();
 
-      assert.strictEqual(sidebarButton.attributes["aria-label"], "Notifications (2 alerts)");
-      assert.strictEqual(headerButton.attributes["aria-label"], "Notifications (2 alerts)");
-      assert.strictEqual(sidebarBadge.textContent, "2");
-      assert.strictEqual(headerBadge.textContent, "2");
+      assert.strictEqual(sidebarButton.attributes["aria-label"], "Notifications (1 alert)");
+      assert.strictEqual(headerButton.attributes["aria-label"], "Notifications (1 alert)");
+      assert.strictEqual(sidebarBadge.textContent, "1");
+      assert.strictEqual(headerBadge.textContent, "1");
       assert.strictEqual(headerBadge.classList.contains("hidden"), false);
       assert.strictEqual(headerButton.classList.contains("border-lime-400"), true);
     } finally {
@@ -542,7 +542,7 @@ describe("notifications", () => {
     assert.strictEqual(focusButton[0].dataset.taskId, "parent-a");
   });
 
-  it("counts needs-scheduling notices in the red badge and notification center", () => {
+  it("counts a needs-scheduling item once in the red badge and shows affected count in the center", () => {
     const badge = elements.get("notification-toggle-badge");
     const content = elements.get("notification-center-content");
 
@@ -552,7 +552,7 @@ describe("notifications", () => {
     syncNotificationToggleState();
     assert.strictEqual(badge.classList.contains("hidden"), false);
     assert.strictEqual(badge.classList.contains("bg-[color:var(--color-red-600)]"), true);
-    assert.strictEqual(badge.textContent, "2");
+    assert.strictEqual(badge.textContent, "1");
 
     openNotificationCenter({ tab: "notifications" });
     const title = findByTestId(content, "notification-center-item-title-0");
@@ -665,7 +665,7 @@ describe("notifications", () => {
 
     assert.strictEqual(findByTestId(content, "notification-center-item").length, 1);
     assert.strictEqual(badge.classList.contains("hidden"), false);
-    assert.strictEqual(badge.textContent, "2");
+    assert.strictEqual(badge.textContent, "1");
   });
 
   it("counts first-occurrence unscheduled repeat tasks in the red badge", () => {
@@ -785,7 +785,7 @@ describe("notifications", () => {
     const messages = findByTestId(content, "notification-center-item-message-0");
     assert.strictEqual(items.length, 1);
     assert.strictEqual(messages[0].textContent, "You have 2 overdue reminders.");
-    assert.strictEqual(badge.textContent, "2");
+    assert.strictEqual(badge.textContent, "1");
 
     setNotificationCenterTab("activities");
     const emptyTitle = findByTestId(content, "notification-center-empty-title");
@@ -1120,34 +1120,36 @@ describe("notifications", () => {
     }
   });
 
-  it("counts multiple important events from the same task row on the red badge", () => {
+  it("counts a task row with multiple notification reasons once on the red badge", () => {
     const badge = elements.get("notification-toggle-badge");
-    const past = new Date(Date.now() - 3600000).toISOString();
+    const originalDateNow = Date.now;
+    const now = new Date(2026, 3, 20, 12, 0, 0);
+    const past = new Date(now.getTime() - 3600000).toISOString();
 
-    state.settingsCache = { sections: [], subsections: {}, schedulingHorizonDays: 14 };
-    state.tasksCache = [
-      {
-        id: "missed-reminded",
-        title: "Fix backlog",
-        scheduleStatus: "unscheduled",
-        missedCount: 2,
-        missedLastRun: 0,
-        expectedCount: 0,
-        priority: 1,
-        durationMin: 30,
-        timeMapIds: [],
-        repeat: { type: "none" },
-        reminders: [
-          { remindAt: past, dismissedAt: "" },
-          { remindAt: past, dismissedAt: "" }
-        ]
-      }
-    ];
+    try {
+      Date.now = () => now.getTime();
+      state.settingsCache = { sections: [], subsections: {}, schedulingHorizonDays: 14 };
+      state.tasksCache = [
+        {
+          id: "reminded-stale-one-off",
+          title: "Fix backlog",
+          scheduleStatus: "unscheduled",
+          priority: 1,
+          durationMin: 30,
+          timeMapIds: [],
+          startFrom: new Date(2026, 3, 1, 9, 0, 0).toISOString(),
+          repeat: { type: "none" },
+          reminders: [{ remindAt: past, dismissedAt: "" }]
+        }
+      ];
 
-    syncNotificationToggleState();
-    assert.strictEqual(badge.classList.contains("hidden"), false);
-    assert.strictEqual(badge.classList.contains("bg-[color:var(--color-red-600)]"), true);
-    assert.strictEqual(badge.textContent, "3");
+      syncNotificationToggleState();
+      assert.strictEqual(badge.classList.contains("hidden"), false);
+      assert.strictEqual(badge.classList.contains("bg-[color:var(--color-red-600)]"), true);
+      assert.strictEqual(badge.textContent, "1");
+    } finally {
+      Date.now = originalDateNow;
+    }
   });
 
   it("renders first-occurrence unscheduled tasks in notifications and counts them on the bell", () => {

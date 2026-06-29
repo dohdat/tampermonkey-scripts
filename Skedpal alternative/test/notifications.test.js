@@ -578,8 +578,7 @@ describe("notifications", () => {
         durationMin: 30,
         section: "section-work-default",
         subsection: "subsection-work",
-        repeat: { type: "custom", unit: "week", interval: 1 },
-        expectedCount: 2,
+        repeat: { type: "none" },
         timeMapIds: ["work-map"]
       }
     ];
@@ -592,6 +591,62 @@ describe("notifications", () => {
     assert.strictEqual(focusButton[0].dataset.taskId, "task-a");
     assert.strictEqual(focusButton[0].dataset.sectionId, "section-work-default");
     assert.strictEqual(focusButton[0].dataset.subsectionId, "subsection-work");
+  });
+
+  it("hides needs-scheduling notices when affected tasks are dated in the future", () => {
+    const OriginalDate = Date;
+    const fixedNow = new OriginalDate("2026-06-29T12:00:00.000Z");
+    global.Date = class extends OriginalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          return new OriginalDate(fixedNow.getTime());
+        }
+        return new OriginalDate(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
+
+    try {
+      const badge = elements.get("notification-toggle-badge");
+      const content = elements.get("notification-center-content");
+      state.needsSchedulingNoticeSignature = "future-a|future-b";
+      state.needsSchedulingNoticeCount = 2;
+      state.settingsCache = {
+        ...state.settingsCache,
+        schedulingHorizonDays: 21
+      };
+      state.tasksCache = [
+        {
+          id: "future-a",
+          title: "Book Internal Sprint Demo",
+          completed: false,
+          scheduleStatus: "unscheduled",
+          durationMin: 30,
+          deadline: "2026-07-06T09:00:00.000Z",
+          repeat: { type: "none" }
+        },
+        {
+          id: "future-b",
+          title: "Prep for the Demo",
+          completed: false,
+          scheduleStatus: "unscheduled",
+          durationMin: 30,
+          repeatAnchor: "2026-07-06T10:00:00.000Z",
+          repeat: { type: "custom", unit: "week", interval: 1 }
+        }
+      ];
+
+      syncNotificationToggleState();
+      openNotificationCenter({ tab: "notifications" });
+
+      assert.strictEqual(badge.classList.contains("hidden"), true);
+      assert.strictEqual(findByTestId(content, "notification-center-item").length, 0);
+      assert.strictEqual(findByTestId(content, "notification-center-empty").length, 1);
+    } finally {
+      global.Date = OriginalDate;
+    }
   });
 
   it("keeps new needs-scheduling signatures unread when the count is unchanged", () => {
@@ -966,7 +1021,7 @@ describe("notifications", () => {
       assert.strictEqual(cards[0].dataset.taskId, "old-one-off");
       assert.strictEqual(
         summaries[0].textContent,
-        "Renew license has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
+        "This task has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
       );
       assert.strictEqual(badge.textContent, "1");
     } finally {
@@ -1057,7 +1112,7 @@ describe("notifications", () => {
       assert.strictEqual(dots.length, 1);
       assert.strictEqual(
         summaries[0].textContent,
-        "Renew license has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
+        "This task has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
       );
       assert.strictEqual(badge.textContent, "1");
     } finally {

@@ -1,5 +1,6 @@
 import { syncNotificationToggleState } from "../notifications.js";
 import { state } from "../state/page-state.js";
+import { filterActionableNeedsSchedulingTasks } from "./needs-scheduling-notification-utils.js";
 
 function buildNeedsSchedulingNoticeSignature(tasks = []) {
   return tasks
@@ -27,13 +28,14 @@ export function clearScheduleIssueNotifications(options = {}) {
 
 export function maybeNotifyNeedsSchedulingTasks(tasks = [], options = {}) {
   const syncToggleFn = options.syncNotificationToggleStateFn || syncNotificationToggleState;
-  const taskCount = Array.isArray(tasks) ? tasks.length : 0;
+  const actionableTasks = filterActionableNeedsSchedulingTasks(tasks, { now: options.now });
+  const taskCount = actionableTasks.length;
   if (taskCount <= 0) {
     clearNeedsSchedulingNoticeState();
     syncToggleFn();
     return false;
   }
-  const signature = buildNeedsSchedulingNoticeSignature(tasks);
+  const signature = buildNeedsSchedulingNoticeSignature(actionableTasks);
   if (!signature || signature === state.needsSchedulingNoticeSignature) {
     return false;
   }

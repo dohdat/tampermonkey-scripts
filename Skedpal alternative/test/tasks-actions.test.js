@@ -1683,6 +1683,52 @@ describe("tasks actions", () => {
     assert.strictEqual(syncCount, 2);
   });
 
+  it("does not notify for needs scheduling tasks dated in the future", () => {
+    let syncCount = 0;
+    const now = new Date("2026-06-29T12:00:00.000Z");
+    const options = {
+      now,
+      syncNotificationToggleStateFn: () => {
+        syncCount += 1;
+      }
+    };
+
+    state.needsSchedulingNoticeSignature = "old-future-task";
+    state.needsSchedulingNoticeCount = 1;
+
+    assert.strictEqual(
+      maybeNotifyNeedsSchedulingTasks([
+        {
+          id: "future-start-task",
+          startFrom: "2026-07-06T09:00:00.000Z"
+        },
+        {
+          id: "future-deadline-task",
+          deadline: "2026-07-06T09:00:00.000Z"
+        },
+        {
+          id: "future-repeat-task",
+          repeatAnchor: "2026-07-06T09:00:00.000Z"
+        },
+        {
+          id: "future-weekly-task",
+          scheduleStatus: "unscheduled",
+          repeat: {
+            type: "custom",
+            unit: "week",
+            interval: 1,
+            weeklyMode: "any",
+            weeklyDays: [2]
+          }
+        }
+      ], options),
+      false
+    );
+    assert.strictEqual(state.needsSchedulingNoticeSignature, "");
+    assert.strictEqual(state.needsSchedulingNoticeCount, 0);
+    assert.strictEqual(syncCount, 1);
+  });
+
   it("opens needs scheduling details and focuses tasks from the schedule summary", () => {
     const root = new FakeElement("div");
     const list = new FakeElement("div");

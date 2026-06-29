@@ -29,6 +29,7 @@ import {
   selectNotificationReadIds,
   toggleNotificationSelected
 } from "./notification-read-state.js";
+import { filterActionableNeedsSchedulingTasks } from "./tasks/needs-scheduling-notification-utils.js";
 import {
   appendTaskRowUnreadDot,
   buildNotificationCenterActivityItem,
@@ -182,7 +183,10 @@ function getNeedsSchedulingAffectedTasks() {
     collapsedTasks: state.collapsedTasks,
     schedulingHorizonDays: state.settingsCache.schedulingHorizonDays
   });
-  return counts.unscheduledTasks.map((task) => ({
+  return filterActionableNeedsSchedulingTasks(counts.unscheduledTasks, {
+    allTasks: state.tasksCache,
+    settings: state.settingsCache
+  }).map((task) => ({
     id: task.id,
     title: task.title,
     sectionId: task.section,
@@ -193,7 +197,8 @@ function getNeedsSchedulingAffectedTasks() {
 function buildNeedsSchedulingNotificationItem() {
   const affectedTasks = getNeedsSchedulingAffectedTasks();
   const noticeCount = Number(state.needsSchedulingNoticeCount) || 0;
-  const count = affectedTasks.length || noticeCount;
+  const hasLoadedTasks = Array.isArray(state.tasksCache) && state.tasksCache.length > 0;
+  const count = affectedTasks.length || (hasLoadedTasks ? 0 : noticeCount);
   if (count <= 0) {return null;}
   return {
     id: `needs-scheduling:${state.needsSchedulingNoticeSignature || count}`,

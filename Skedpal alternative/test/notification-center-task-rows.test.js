@@ -391,7 +391,7 @@ describe("notification center task rows", () => {
     assert.strictEqual(rows[0].staleOneOffTaskAgeDays, 19);
     assert.deepStrictEqual(rows[0].notificationTypes, [NOTIFICATION_TYPE_STALE_ONE_OFF]);
     assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
-      "Renew license has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
+      "This task has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
     ]);
 
     const wrapper = buildNotificationCenterTaskRow(
@@ -455,7 +455,7 @@ describe("notification center task rows", () => {
     assert.strictEqual(rows[0].staleOneOffTaskAgeDays, 19);
     assert.deepStrictEqual(rows[0].notificationTypes, [NOTIFICATION_TYPE_STALE_ONE_OFF]);
     assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
-      "Launch prep has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
+      "This task has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
     ]);
   });
 
@@ -494,7 +494,7 @@ describe("notification center task rows", () => {
     ]);
     assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
       "1 overdue reminder",
-      "Launch prep has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
+      "This task has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
     ]);
 
     const snoozedRows = getNotificationTaskRows([parent, child], {
@@ -576,7 +576,7 @@ describe("notification center task rows", () => {
     ]);
     assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
       "1 overdue reminder",
-      "Renew license has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
+      "This task has been in backlog for more than 14 days. Please schedule it, complete it, or remove it."
     ]);
   });
 
@@ -663,7 +663,7 @@ describe("notification center task rows", () => {
     });
     assert.strictEqual(rows.length, 1);
     assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
-      "Renew license has been in backlog for more than 7 days. Please schedule it, complete it, or remove it."
+      "This task has been in backlog for more than 7 days. Please schedule it, complete it, or remove it."
     ]);
   });
 

@@ -192,10 +192,9 @@ function isStaleOneOffTask(
 }
 
 function getStaleOneOffSummaryText(task, thresholdDays = STALE_ONE_OFF_TASK_DAYS_DEFAULT) {
-  const title = toText(task?.title, "This task").trim() || "This task";
   const safeThresholdDays = Math.max(1, Number(thresholdDays) || STALE_ONE_OFF_TASK_DAYS_DEFAULT);
   const unit = safeThresholdDays === 1 ? "day" : "days";
-  return `${title}${STALE_ONE_OFF_SUMMARY_MARKER}${safeThresholdDays} ${unit}. Please schedule it, complete it, or remove it.`;
+  return `This task${STALE_ONE_OFF_SUMMARY_MARKER}${safeThresholdDays} ${unit}. Please schedule it, complete it, or remove it.`;
 }
 
 function buildReminderNotificationSummaryTexts(summary) {

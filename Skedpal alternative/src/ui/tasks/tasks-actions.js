@@ -590,7 +590,7 @@ export async function handleReschedule(options = {}) {
     const tasks = await refreshTasksAfterReschedule({ deps, didReschedule, response });
     const counts = await deps.updateScheduleSummaryFn(tasks);
     if (didReschedule) {
-      deps.maybeNotifyNeedsSchedulingTasksFn(counts?.unscheduledTasks || []);
+      deps.maybeNotifyNeedsSchedulingTasksFn(counts?.unscheduledTasks || [], { allTasks: tasks, settings: state.settingsCache });
     }
   }
 }

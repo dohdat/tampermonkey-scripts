@@ -173,10 +173,7 @@ function hasFutureActiveReminder(task, nowTime) {
 function getStaleOneOffThresholdDays(settings = state.settingsCache) {
   const days = Number(settings?.staleOneOffTaskDays);
   if (!Number.isFinite(days)) {return STALE_ONE_OFF_TASK_DAYS_DEFAULT;}
-  return Math.min(
-    STALE_ONE_OFF_TASK_DAYS_MAX,
-    Math.max(STALE_ONE_OFF_TASK_DAYS_MIN, Math.round(days))
-  );
+  return Math.min(STALE_ONE_OFF_TASK_DAYS_MAX, Math.max(STALE_ONE_OFF_TASK_DAYS_MIN, Math.round(days)));
 }
 
 function isStaleOneOffTask(
@@ -188,6 +185,7 @@ function isStaleOneOffTask(
   if (!task || task.completed) {return false;}
   if (!isNonRepeatingTask(task)) {return false;}
   if (task.scheduleStatus === TASK_STATUS_SCHEDULED) {return false;}
+  if (parseTaskTime(task.startFrom) > nowTime) {return false;}
   if (isStaleOneOffSnoozed(task, nowTime, thresholdDays, settings)) {return false;}
   if (hasFutureActiveReminder(task, nowTime)) {return false;}
   return getStaleOneOffAgeDays(task, nowTime) >= thresholdDays;
@@ -641,10 +639,12 @@ export function buildNotificationCenterTaskRow(row, context) {
   const wrap = document.createElement("div");
   wrap.setAttribute("data-test-skedpal", "notification-center-task-row");
   const type = getPrimaryNotificationType(row);
+  const label = getNotificationTypeLabel(type);
   const icon = document.createElement("span");
   icon.className = `notification-center__type-icon notification-center__type-icon--${type}`;
   icon.innerHTML = getNotificationTypeIconSvg(type);
-  icon.setAttribute("aria-label", getNotificationTypeLabel(type));
+  icon.setAttribute("aria-label", label);
+  icon.setAttribute("data-skedpal-tooltip", label);
   icon.setAttribute("data-test-skedpal", "notification-center-task-type-icon");
   icon.dataset.notificationType = type;
   const card = renderTaskCard(row, context);

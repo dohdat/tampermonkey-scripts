@@ -401,6 +401,26 @@ describe("notification center task rows", () => {
     const icon = findByTestId(wrapper, "notification-center-task-type-icon")[0];
     assert.strictEqual(icon.dataset.notificationType, NOTIFICATION_TYPE_STALE_ONE_OFF);
     assert.strictEqual(icon.attributes["aria-label"], "Old one-off task");
+    assert.strictEqual(icon.attributes["data-skedpal-tooltip"], "Old one-off task");
+  });
+
+  it("skips old one-off backlog alerts before a future start date", () => {
+    const now = new Date(2026, 5, 29, 12, 0, 0);
+    const rows = getNotificationTaskRows([
+      {
+        id: "future-start-one-off",
+        title: "Capture 1231 loss when selling home",
+        scheduleStatus: "unscheduled",
+        priority: 2,
+        durationMin: 30,
+        timeMapIds: [],
+        createdAt: new Date(2026, 5, 14, 9, 51, 16).toISOString(),
+        startFrom: new Date(2026, 11, 14, 12, 0, 0).toISOString(),
+        repeat: { type: "none" }
+      }
+    ], { now });
+
+    assert.deepStrictEqual(rows, []);
   });
 
   it("shows old one-off subtask backlog alerts on the parent task", () => {

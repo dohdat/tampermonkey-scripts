@@ -62,7 +62,7 @@ export const REPORT_TIMEMAP_SEARCH_IGNORED_WORDS = Object.freeze([
   "the",
   "to"
 ]);
-export const REPORT_SECTION_OPTIONS = Object.freeze([{ id: REPORT_SECTION_TIMEMAPS, label: "TimeMaps" }, { id: REPORT_SECTION_TASK_BATCHES, label: "Task Batches" }, { id: REPORT_SECTION_REPEATS, label: "Repeats" }, { id: REPORT_SECTION_REMINDERS, label: "Reminders" }]);
+export const REPORT_SECTION_OPTIONS = Object.freeze([{ id: REPORT_SECTION_TIMEMAPS, label: "TimeMaps" }, { id: REPORT_SECTION_REPEATS, label: "Repeats" }, { id: REPORT_SECTION_REMINDERS, label: "Reminders" }, { id: REPORT_SECTION_TASK_BATCHES, label: "Task Batches" }]);
 export const SETTINGS_SECTION_OPTIONS = Object.freeze([
   { id: SETTINGS_SECTION_GENERAL, label: "General" },
   { id: SETTINGS_SECTION_TEMPLATES, label: "Templates" },

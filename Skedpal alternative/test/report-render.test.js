@@ -210,11 +210,11 @@ describe("report render", () => {
     assert.strictEqual(sectionButtons.length, 4);
     assert.strictEqual(sectionButtons[0].dataset.reportSection, "timemaps");
     assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "true");
-    assert.strictEqual(sectionButtons[1].dataset.reportSection, "task-batches");
+    assert.strictEqual(sectionButtons[1].dataset.reportSection, "repeats");
     assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[2].dataset.reportSection, "repeats");
+    assert.strictEqual(sectionButtons[2].dataset.reportSection, "reminders");
     assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[3].dataset.reportSection, "reminders");
+    assert.strictEqual(sectionButtons[3].dataset.reportSection, "task-batches");
     assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "false");
     assert.strictEqual(domRefs.reportBadge.textContent, "");
     assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), true);
@@ -236,8 +236,8 @@ describe("report render", () => {
     assert.strictEqual(timemapCard, null);
     assert.ok(repeatCard);
     assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "true");
+    assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "true");
+    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
     assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "false");
   });
 
@@ -299,8 +299,8 @@ describe("report render", () => {
       chips[0].attributes["aria-label"],
       "Pay parents for childcare - Priority: P1 - highest priority - Open task in Tasks view"
     );
-    assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "true");
-    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "true");
   });
 
   it("builds task batch rows with fallback labels and empty states", () => {
@@ -410,8 +410,8 @@ describe("report render", () => {
     assert.ok(reminderCard);
     assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "false");
     assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "true");
+    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "true");
+    assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "false");
   });
 
   it("renders only when the report view is active", () => {

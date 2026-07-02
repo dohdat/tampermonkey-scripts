@@ -33,6 +33,7 @@ const {
   CALENDAR_EXTERNAL_BUFFER_HOURS,
   MS_PER_HOUR
 } = await import("../src/constants.js");
+const { REPORT_SECTION_OPTIONS } = await import("../src/ui/constants.js");
 
 function buildRangeKey(range, viewMode, calendarIds) {
   const idsKey = Array.isArray(calendarIds)
@@ -133,6 +134,13 @@ describe("report", () => {
     } finally {
       state.reportActiveSection = previousSection;
     }
+  });
+
+  it("keeps task batches below reminders in the report navigation", () => {
+    assert.deepStrictEqual(
+      REPORT_SECTION_OPTIONS.map((option) => option.label),
+      ["TimeMaps", "Repeats", "Reminders", "Task Batches"]
+    );
   });
 
   it("includes scheduled tasks when they have missed counts", () => {

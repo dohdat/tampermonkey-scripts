@@ -1,6 +1,5 @@
 import { getAllTasks, getAllTimeMaps, saveTask, saveTaskTemplate } from "../../data/db.js";
 import {
-  DEFAULT_TASK_MIN_BLOCK_MIN,
   DEFAULT_TASK_REPEAT,
   TASK_DURATION_STEP_MIN,
   domRefs
@@ -17,7 +16,6 @@ import {
   parseLocalDateInput,
   resolveRepeatAnchor
 } from "../utils.js";
-import { parseMinutesInputValue } from "../duration-utils.js";
 import { buildScheduleSummaryMarkup, getScheduleSummaryCounts } from "./schedule-summary.js";
 import { setupScheduleSummaryInteractions } from "./schedule-summary-interactions.js";
 import {
@@ -39,7 +37,7 @@ import {
   renderTaskSectionOptions
 } from "../sections.js";
 import { renderFavoriteShortcuts } from "../sections-favorites.js";
-import { buildTimeMapsWithUsageCounts, renderTaskTimeMapOptions, renderTimeMaps, collectSelectedValues } from "../time-maps.js";
+import { buildTimeMapsWithUsageCounts, renderTaskTimeMapOptions, renderTimeMaps } from "../time-maps.js";
 import { ensureTaskIds, migrateSectionsAndTasks } from "./tasks.js";
 import { maybeAutoSortSubsectionOnAdd } from "./task-auto-sort.js";
 import { showUndoBanner, syncNotificationToggleState } from "../notifications.js";
@@ -51,10 +49,6 @@ import {
   validateAvailabilityRules,
   validateTaskForm
 } from "./task-form-helpers.js";
-import { collectTaskAvailabilityRules } from "./task-availability.js";
-import { collectTaskTimeMapOverrides } from "./task-timemap-overrides.js";
-import { getTaskNotesEditorValue } from "./task-notes.js";
-import { readTaskDeadlineNotificationState } from "./task-deadline-notifications.js";
 import { syncTaskDeadlineRemindersFromBackground } from "./task-deadline-reminder-sync.js";
 import { mergeReminderEntries } from "./task-reminders-helpers.js";
 import { requestCreateTaskOverlayClose } from "../overlay-messaging.js";
@@ -71,7 +65,7 @@ import {
 import { copyTemplateImagesToTasks } from "./task-template-images.js";
 import { applySelectedTemplateSubtasks } from "./task-template-apply.js";
 import { maybeShowRescheduleFallbackNotification } from "./reschedule-fallback-notice.js";
-import { getTaskScheduleGroupFormValues } from "./task-schedule-group-form.js";
+import { getTaskFormValues } from "./task-form-values.js";
 import {
   resetTaskForm,
   resetTaskFormMode,
@@ -92,7 +86,6 @@ import { applyRescheduleTaskUpdates, refreshTasksAfterReschedule } from "./resch
 import { cancelQueuedTasksUpdatedRefresh, queueTasksUpdatedRefresh } from "./tasks-updated-refresh.js";
 import { handleRepeatOccurrenceCompleteAction, handleRepeatOccurrenceRemoveAction } from "./repeat-occurrence-actions.js";
 import { renderTimeMapsAndTasks } from "./task-view-refresh.js";
-import { normalizeTaskLinksInputValue } from "./task-links.js";
 import {
   buildDescendantTaskUpdates,
   buildParsedTaskFormValues,
@@ -118,19 +111,9 @@ import {
 } from "./task-action-dependencies.js";
 
 const {
-  taskTimeMapOptions,
-  taskDeadlineInput,
-  taskStartFromInput,
-  taskLinkInput,
-  taskMinBlockInput,
-  taskParentIdInput,
-  taskSectionSelect,
-  taskSubsectionSelect,
   taskSubtaskScheduleSelect,
   taskSubtaskScheduleWrap,
   taskRepeatSelect,
-  taskStreakEnabledInput,
-  taskTemplateSelect,
   scheduleStatus,
   rescheduleButtons,
   scheduleSummary
@@ -280,31 +263,6 @@ export async function applyTaskTemplateToSubsection(
   await Promise.all(newTasks.map((task) => saveTaskFn(task)));
   await loadTasksFn();
   return true;
-}
-
-function getTaskFormValues() {
-  const timeMapIds = collectSelectedValues(taskTimeMapOptions);
-  return {
-    id: document.getElementById("task-id").value || uuid(),
-    title: document.getElementById("task-title").value.trim(),
-    durationMin: parseMinutesInputValue(document.getElementById("task-duration").value),
-    minBlockMin:
-      parseMinutesInputValue(taskMinBlockInput.value) || DEFAULT_TASK_MIN_BLOCK_MIN,
-    priority: Number(document.getElementById("task-priority").value),
-    deadline: taskDeadlineInput.value,
-    deadlineNotification: readTaskDeadlineNotificationState(),
-    startFrom: taskStartFromInput.value,
-    link: normalizeTaskLinksInputValue(taskLinkInput.value || ""),
-    notes: getTaskNotesEditorValue(),
-    timeMapIds,
-    availabilityRules: collectTaskAvailabilityRules(),
-    timeMapOverrides: collectTaskTimeMapOverrides(timeMapIds),
-    section: taskSectionSelect.value || (state.settingsCache.sections || [])[0]?.id || "", subsection: taskSubsectionSelect.value || "",
-    parentId: (taskParentIdInput.value || "").trim(),
-    ...getTaskScheduleGroupFormValues(domRefs),
-    templateId: taskTemplateSelect?.value || "",
-    streakEnabled: Boolean(taskStreakEnabledInput?.checked)
-  };
 }
 
 export { validateTaskForm };

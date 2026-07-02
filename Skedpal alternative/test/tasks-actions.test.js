@@ -83,7 +83,8 @@ const elementIds = [
   "task-min-block",
   "task-parent-id",
   "task-template-select",
-  "task-streak-enabled"
+  "task-streak-enabled",
+  "task-suppress-missed-repeat-notifications"
 ];
 
 const elementMap = new Map(elementIds.map((id) => [id, new FakeElement("input")]));
@@ -195,6 +196,7 @@ const sectionSelect = elementMap.get("task-section");
 const subsectionSelect = elementMap.get("task-subsection");
 const templateSelect = elementMap.get("task-template-select");
 const streakEnabledInput = elementMap.get("task-streak-enabled");
+const suppressMissedRepeatNotificationsInput = elementMap.get("task-suppress-missed-repeat-notifications");
 const timeMapOptions = new FakeElement("div");
 const scheduleStatus = new FakeElement("div");
 const scheduleSummary = new FakeElement("div");
@@ -213,6 +215,7 @@ domRefs.taskSubtaskScheduleSelect = subtaskScheduleSelect;
 domRefs.taskSubtaskScheduleWrap = subtaskScheduleWrap;
 domRefs.taskRepeatSelect = repeatSelect;
 domRefs.taskStreakEnabledInput = streakEnabledInput;
+domRefs.taskSuppressMissedRepeatNotificationsInput = suppressMissedRepeatNotificationsInput;
 domRefs.taskTemplateSelect = templateSelect;
 domRefs.scheduleStatus = scheduleStatus;
 domRefs.rescheduleButtons = rescheduleButtons;
@@ -271,6 +274,7 @@ describe("task form helpers", () => {
     assert.strictEqual(values.minBlockMin, 15);
     assert.strictEqual(values.priority, 3);
     assert.strictEqual(values.streakEnabled, false);
+    assert.strictEqual(values.suppressMissedRepeatNotifications, false);
     assert.deepStrictEqual(values.repeat, { type: "none" });
   });
 
@@ -292,6 +296,7 @@ describe("task form helpers", () => {
     assert.strictEqual(values.title, "");
     assert.strictEqual(values.link, "");
     assert.strictEqual(values.streakEnabled, false);
+    assert.strictEqual(values.suppressMissedRepeatNotifications, false);
   });
 
   it("copies availability rules into subtask form values", () => {
@@ -446,7 +451,8 @@ describe("task action state", () => {
         scheduleGroupId: "group-1",
         scheduleGroupName: "Parents errands",
         scheduleGroupMode: "same-day",
-        streakEnabled: true
+        streakEnabled: true,
+        suppressMissedRepeatNotifications: true
       },
       existingTask: {
         id: "task-1",
@@ -484,6 +490,7 @@ describe("task action state", () => {
     assert.strictEqual(payload.completed, true);
     assert.strictEqual(payload.completedAt, "2026-04-01T00:00:00.000Z");
     assert.strictEqual(payload.createdAt, "2026-04-01T08:00:00.000Z");
+    assert.strictEqual(payload.suppressMissedRepeatNotifications, true);
 
     const inheritedPayload = buildTaskActionPayload({
       values: {

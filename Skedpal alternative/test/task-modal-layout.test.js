@@ -30,6 +30,11 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-duration-stepper"'));
     assert.ok(markup.includes('data-test-skedpal="task-min-block-stepper"'));
     assert.ok(markup.includes('data-test-skedpal="task-template-select"'));
+    assert.ok(markup.includes('data-test-skedpal="task-suppress-missed-repeat-notifications-input"'));
+    assert.ok(markup.includes('class="shrink-0 cursor-pointer"'));
+    assert.ok(markup.includes('Skip missed repeat alerts'));
+    assert.ok(!markup.includes('Keep count'));
+    assert.ok(!markup.includes('data-test-skedpal="task-streak-enabled-wrap"'));
     assert.ok(markup.includes('data-test-skedpal="task-schedule-group-id"'));
     assert.ok(markup.includes('data-test-skedpal="task-schedule-group-wrap"'));
     assert.ok(markup.includes('data-test-skedpal="task-schedule-group-name"'));

@@ -147,8 +147,14 @@ function isRepeatOutsideHorizon(task) {
   return (Number(task.expectedCount) || 0) === 0;
 }
 
+function shouldSuppressMissedRepeatNotifications(task) {
+  const isRepeating = Boolean(task?.repeat && task.repeat.type !== TASK_REPEAT_NONE);
+  return isRepeating && Boolean(task?.suppressMissedRepeatNotifications);
+}
+
 function shouldIncludeMissedTask(task, parentIds, nextChildByParent, now) {
   if (task.completed) {return false;}
+  if (shouldSuppressMissedRepeatNotifications(task)) {return false;}
   if (isStartFromInFuture(task, now)) {return false;}
   if (parentIds.has(task.id)) {return false;}
   if (isSequentialSingleBlocked(task, nextChildByParent)) {return false;}

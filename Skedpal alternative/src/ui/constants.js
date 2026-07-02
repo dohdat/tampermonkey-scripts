@@ -384,7 +384,7 @@ export const domRefs = {
   taskSubtaskScheduleSelect: document.getElementById("task-subtask-schedule"),
   taskRepeatSelect: document.getElementById("task-repeat"),
   taskStreakEnabledWrap: document.getElementById("task-streak-enabled-wrap"),
-  taskStreakEnabledInput: document.getElementById("task-streak-enabled"),
+  taskStreakEnabledInput: document.getElementById("task-streak-enabled"), taskSuppressMissedRepeatNotificationsField: document.querySelector ? document.querySelector("[data-test-skedpal='task-suppress-missed-repeat-notifications-field']") : null, taskSuppressMissedRepeatNotificationsInput: document.getElementById("task-suppress-missed-repeat-notifications"),
   taskAiButton: document.getElementById("task-ai-generate"),
   taskAiStatus: document.getElementById("task-ai-status"),
   taskAiOutput: document.getElementById("task-ai-output"),

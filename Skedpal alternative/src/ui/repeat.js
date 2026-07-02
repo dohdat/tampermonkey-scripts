@@ -37,6 +37,8 @@ function getRepeatRefs() {
     taskRepeatSelect: domRefs.taskRepeatSelect,
     taskStreakEnabledWrap: domRefs.taskStreakEnabledWrap,
     taskStreakEnabledInput: domRefs.taskStreakEnabledInput,
+    taskSuppressMissedRepeatNotificationsField: domRefs.taskSuppressMissedRepeatNotificationsField,
+    taskSuppressMissedRepeatNotificationsInput: domRefs.taskSuppressMissedRepeatNotificationsInput,
     taskRepeatUnit: domRefs.taskRepeatUnit,
     taskRepeatInterval: domRefs.taskRepeatInterval,
     taskRepeatDayMode: domRefs.taskRepeatDayMode,
@@ -171,6 +173,19 @@ function syncTaskStreakEnabledControl() {
   taskStreakEnabledInput.disabled = !isRepeating;
 }
 
+function syncTaskMissedRepeatAlertsControl() {
+  const {
+    taskSuppressMissedRepeatNotificationsField,
+    taskSuppressMissedRepeatNotificationsInput
+  } = getRepeatRefs();
+  if (!taskSuppressMissedRepeatNotificationsField) {return;}
+  const isRepeating = repeatStore.lastRepeatSelection?.type === "custom";
+  taskSuppressMissedRepeatNotificationsField.classList.toggle("hidden", !isRepeating);
+  if (taskSuppressMissedRepeatNotificationsInput) {
+    taskSuppressMissedRepeatNotificationsInput.disabled = !isRepeating;
+  }
+}
+
 export function renderRepeatUI(target = repeatStore.repeatTarget) {
   const {
     taskRepeatUnit,
@@ -230,6 +245,7 @@ export function renderRepeatUI(target = repeatStore.repeatTarget) {
   syncRepeatEndControls(repeatState);
   syncRepeatTargetSelect(target);
   syncTaskStreakEnabledControl();
+  syncTaskMissedRepeatAlertsControl();
 }
 function resolveRepeatUnit(repeat) {
   if (repeat.unit) {return repeat.unit;}

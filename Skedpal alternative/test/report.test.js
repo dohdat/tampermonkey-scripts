@@ -158,6 +158,36 @@ describe("report", () => {
     assert.strictEqual(rows[0].missedLastRun, 4);
   });
 
+  it("excludes repeat tasks that suppress missed repeat notifications", () => {
+    const tasks = [
+      {
+        id: "quiet-repeat",
+        title: "Walk",
+        scheduleStatus: "unscheduled",
+        missedCount: 3,
+        expectedCount: 5,
+        missedLastRun: 3,
+        priority: 3,
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        suppressMissedRepeatNotifications: true
+      },
+      {
+        id: "normal-repeat",
+        title: "Workout",
+        scheduleStatus: "unscheduled",
+        missedCount: 1,
+        expectedCount: 5,
+        missedLastRun: 1,
+        priority: 3,
+        repeat: { type: "custom", unit: "day", interval: 1 }
+      }
+    ];
+
+    const rows = getMissedTaskRows(tasks, {});
+
+    assert.deepStrictEqual(rows.map((row) => row.id), ["normal-repeat"]);
+  });
+
   it("excludes scheduled tasks with zero missed runs", () => {
     const tasks = [
       {

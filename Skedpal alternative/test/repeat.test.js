@@ -91,6 +91,8 @@ initRef("taskStartFromInput", "input");
 initRef("taskRepeatSelect", "select");
 initRef("taskStreakEnabledWrap", "div");
 initRef("taskStreakEnabledInput", "input");
+initRef("taskSuppressMissedRepeatNotificationsField", "div");
+initRef("taskSuppressMissedRepeatNotificationsInput", "input");
 initRef("taskRepeatCustom", "div");
 initRef("taskRepeatUnit", "select");
 initRef("taskRepeatInterval", "input");
@@ -439,6 +441,22 @@ describe("repeat utils", () => {
     assert.strictEqual(domRefs.taskStreakEnabledInput.disabled, false);
   });
 
+  it("shows and enables missed repeat alert controls when task repeat is enabled", () => {
+    setRepeatFromSelection({
+      type: "custom",
+      unit: "week",
+      interval: 1,
+      weeklyDays: [1],
+      end: { type: "never" }
+    });
+
+    assert.strictEqual(
+      domRefs.taskSuppressMissedRepeatNotificationsField.classList.contains("hidden"),
+      false
+    );
+    assert.strictEqual(domRefs.taskSuppressMissedRepeatNotificationsInput.disabled, false);
+  });
+
   it("hides and disables the streak toggle when the task repeat is disabled", () => {
     domRefs.taskStreakEnabledInput.checked = true;
     setRepeatFromSelection({ type: "none" });
@@ -446,6 +464,18 @@ describe("repeat utils", () => {
     assert.strictEqual(domRefs.taskStreakEnabledWrap.classList.contains("hidden"), true);
     assert.strictEqual(domRefs.taskStreakEnabledInput.disabled, true);
     assert.strictEqual(domRefs.taskStreakEnabledInput.checked, true);
+  });
+
+  it("hides and disables missed repeat alert controls when task repeat is disabled", () => {
+    domRefs.taskSuppressMissedRepeatNotificationsInput.checked = true;
+    setRepeatFromSelection({ type: "none" });
+
+    assert.strictEqual(
+      domRefs.taskSuppressMissedRepeatNotificationsField.classList.contains("hidden"),
+      true
+    );
+    assert.strictEqual(domRefs.taskSuppressMissedRepeatNotificationsInput.disabled, true);
+    assert.strictEqual(domRefs.taskSuppressMissedRepeatNotificationsInput.checked, true);
   });
 
   it("keeps weekly mode counts at one per week", () => {

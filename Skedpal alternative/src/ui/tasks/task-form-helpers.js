@@ -45,7 +45,8 @@ function buildCommonFormValues(source = {}) {
     scheduleGroupName = "",
     scheduleGroupMode = "",
     repeat = { ...DEFAULT_TASK_REPEAT },
-    streakEnabled = DEFAULT_TASK_STREAK_ENABLED
+    streakEnabled = DEFAULT_TASK_STREAK_ENABLED,
+    suppressMissedRepeatNotifications = false
   } = safeSource;
   return {
     title,
@@ -64,7 +65,8 @@ function buildCommonFormValues(source = {}) {
     scheduleGroupName,
     scheduleGroupMode,
     repeat,
-    streakEnabled: Boolean(streakEnabled)
+    streakEnabled: Boolean(streakEnabled),
+    suppressMissedRepeatNotifications: Boolean(suppressMissedRepeatNotifications)
   };
 }
 
@@ -93,7 +95,8 @@ export function buildSubtaskFormValues(task) {
       : [],
     timeMapOverrides: normalizeTimeMapOverrides(task.timeMapOverrides),
     repeat: task.repeat || { ...DEFAULT_TASK_REPEAT },
-    streakEnabled: Boolean(task?.streakEnabled ?? DEFAULT_TASK_STREAK_ENABLED)
+    streakEnabled: Boolean(task?.streakEnabled ?? DEFAULT_TASK_STREAK_ENABLED),
+    suppressMissedRepeatNotifications: Boolean(task?.suppressMissedRepeatNotifications)
   };
 }
 

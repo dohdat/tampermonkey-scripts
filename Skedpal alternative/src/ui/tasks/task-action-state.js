@@ -177,6 +177,7 @@ export function buildTaskActionPayload(options = {}) {
     subtaskScheduleMode,
     repeat,
     streakEnabled,
+    suppressMissedRepeatNotifications: Boolean(values.suppressMissedRepeatNotifications),
     reminders: resolveTaskReminders(reminders, existingTask),
     imageIds: Array.isArray(existingTask?.imageIds) ? [...existingTask.imageIds] : [],
     ...completionState,

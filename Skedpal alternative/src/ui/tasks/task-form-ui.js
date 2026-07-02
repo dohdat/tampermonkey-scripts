@@ -16,13 +16,6 @@ import {
   uuid
 } from "../utils.js";
 import { formatMinutesInputValue, setMinutesInputValue } from "../duration-utils.js";
-import {
-  buildTitleConversionHighlightsHtml,
-  parseTitleLiteralList,
-  pruneTitleLiteralList,
-  serializeTitleLiteralList
-} from "../title-date-utils.js";
-import { resolveTrailingTitleConversionLiteral } from "../title-conversion-backspace.js";
 import { state } from "../state/page-state.js";
 import {
   renderTaskSectionOptions,
@@ -54,6 +47,13 @@ import { renderTaskLinkEditor } from "./task-link-editor.js";
 import { resetTaskSubsectionSearch } from "./task-subsection-search.js";
 import { renderTaskFormAttachments } from "./task-form-attachments.js";
 import { getTaskScheduleGroupEditValues, renderTaskScheduleGroupOptions, setTaskScheduleGroupValue } from "./task-schedule-group-form.js";
+import { setTaskTitleValue } from "./task-title-field.js";
+export {
+  handleTaskTitleConversionPreviewClick,
+  handleTaskTitleInputBackspace,
+  updateTaskTitleConversionPreview,
+  updateTaskTitleHelper
+} from "./task-title-field.js";
 
 const {
   taskDeadlineInput,
@@ -78,8 +78,7 @@ const {
   taskModalSubmit,
   taskTemplateSelect,
   taskStreakEnabledInput,
-  taskTitleHelper,
-  taskTitleConversionPreview
+  taskSuppressMissedRepeatNotificationsInput
 } = domRefs;
 
 const TASK_FORM_COPY = {
@@ -100,112 +99,6 @@ const TEMPLATE_SUBTASK_COPY = {
   subtitle: "Define a reusable subtask for this template.",
   submit: "Save subtask"
 };
-
-function setTaskTitleValue(value) {
-  if (!taskTitleInput) {return;}
-  taskTitleInput.maxLength = TASK_TITLE_MAX_LENGTH;
-  taskTitleInput.value = value;
-  delete taskTitleInput.dataset.titleLiterals;
-  updateTaskTitleHelper();
-  updateTaskTitleConversionPreview();
-}
-
-function readTitleLiterals(input, value) {
-  if (!input) {return [];}
-  const stored = parseTitleLiteralList(input.dataset.titleLiterals);
-  const pruned = pruneTitleLiteralList(value, stored);
-  if (pruned.length) {
-    input.dataset.titleLiterals = serializeTitleLiteralList(pruned);
-  } else {
-    delete input.dataset.titleLiterals;
-  }
-  return pruned;
-}
-
-function addTitleLiteral(input, value, literal) {
-  if (!input || !literal) {return false;}
-  const existing = readTitleLiterals(input, value);
-  if (existing.includes(literal)) {return false;}
-  const next = [...existing, literal];
-  input.dataset.titleLiterals = serializeTitleLiteralList(next);
-  return true;
-}
-
-export function updateTaskTitleHelper() {
-  if (!taskTitleInput || !taskTitleHelper) {return;}
-  const length = taskTitleInput.value?.length || 0;
-  taskTitleHelper.textContent = `${length}/${TASK_TITLE_MAX_LENGTH}`;
-  taskTitleHelper.classList.toggle("text-orange-300", length >= TASK_TITLE_MAX_LENGTH);
-}
-
-export function updateTaskTitleConversionPreview() {
-  if (!taskTitleInput || !taskTitleConversionPreview) {return;}
-  const value = taskTitleInput.value || "";
-  const literals = readTitleLiterals(taskTitleInput, value);
-  const preview = buildTitleConversionHighlightsHtml(value, { literals });
-  if (!preview.hasRanges) {
-    taskTitleConversionPreview.textContent = "";
-    taskTitleConversionPreview.classList.add("opacity-0", "pointer-events-none");
-    return;
-  }
-  taskTitleConversionPreview.innerHTML = preview.html;
-  taskTitleConversionPreview.classList.remove("opacity-0", "pointer-events-none");
-}
-
-export function handleTaskTitleConversionPreviewClick(event) {
-  if (!taskTitleInput) {return;}
-  const target = event.target;
-  const chip = target?.closest?.("[data-title-literal]");
-  if (!chip) {return;}
-  const literal = chip.dataset?.titleLiteral || "";
-  if (!literal) {return;}
-  const value = taskTitleInput.value || "";
-  if (!addTitleLiteral(taskTitleInput, value, literal)) {return;}
-  updateTaskTitleConversionPreview();
-  event.preventDefault();
-  event.stopPropagation();
-}
-
-function isPlainBackspace(event) {
-  return Boolean(
-    event?.key === "Backspace" &&
-    !event.altKey &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.shiftKey
-  );
-}
-
-function shouldHandleTaskTitleBackspace(event) {
-  if (!taskTitleInput || event?.target !== taskTitleInput || !isPlainBackspace(event)) {
-    return false;
-  }
-  const value = taskTitleInput.value || "";
-  const selectionStart = Number.isFinite(taskTitleInput.selectionStart)
-    ? taskTitleInput.selectionStart
-    : value.length;
-  const selectionEnd = Number.isFinite(taskTitleInput.selectionEnd)
-    ? taskTitleInput.selectionEnd
-    : value.length;
-  return selectionStart === selectionEnd && selectionEnd === value.length;
-}
-
-export function handleTaskTitleInputBackspace(event) {
-  if (!shouldHandleTaskTitleBackspace(event)) {
-    return false;
-  }
-  const value = taskTitleInput.value || "";
-  const literals = readTitleLiterals(taskTitleInput, value);
-  const result = resolveTrailingTitleConversionLiteral(value, { literals });
-  if (!result.found) {
-    return false;
-  }
-  addTitleLiteral(taskTitleInput, value, result.literal);
-  event.preventDefault();
-  updateTaskTitleConversionPreview();
-  taskTitleInput.setSelectionRange?.(value.length, value.length);
-  return true;
-}
 
 function setTaskFormCopy(copy) {
   if (taskModalEyebrow) {taskModalEyebrow.textContent = copy.eyebrow;}
@@ -359,6 +252,10 @@ export function resetTaskForm(shouldClose = false) {
   resetTaskAvailabilityRules();
   resetTaskTimeMapOverrides();
   setCheckboxValue(taskStreakEnabledInput, DEFAULT_TASK_STREAK_ENABLED);
+  setCheckboxValue(
+    taskSuppressMissedRepeatNotificationsInput,
+    false
+  );
   setRepeatFromSelection({ ...DEFAULT_TASK_REPEAT }, "task");
   renderTaskSectionOptions();
   resetTaskSubsectionSearch();
@@ -390,6 +287,7 @@ function setTaskFormBasics({
   timeMapOverrides = {},
   repeat = { ...DEFAULT_TASK_REPEAT },
   streakEnabled = DEFAULT_TASK_STREAK_ENABLED,
+  suppressMissedRepeatNotifications = false,
   scheduleGroupId = "", scheduleGroupName = ""
 }) {
   resetTaskTemplateSelect();
@@ -412,6 +310,7 @@ function setTaskFormBasics({
   renderTaskAvailabilityRules(availabilityRules);
   renderTaskTimeMapOverrides(timeMapOverrides);
   setCheckboxValue(taskStreakEnabledInput, streakEnabled);
+  setCheckboxValue(taskSuppressMissedRepeatNotificationsInput, suppressMissedRepeatNotifications);
   setRepeatFromSelection(repeat, "task");
 }
 
@@ -535,6 +434,7 @@ function populateTaskEditBasics(task) {
     timeMapOverrides: task.timeMapOverrides || {},
     repeat: task.repeat,
     streakEnabled: task.streakEnabled,
+    suppressMissedRepeatNotifications: task.suppressMissedRepeatNotifications,
     ...getTaskScheduleGroupEditValues(task)
   });
   setTaskCreatedHelper(task.createdAt);

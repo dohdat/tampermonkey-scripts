@@ -361,7 +361,10 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-modal__section-grid{display:grid;gap:var(--space-0-75)}
 .task-modal__section-grid--two{grid-template-columns:repeat(auto-fit,minmax(var(--size-240px),1fr))}
 .task-modal__section-grid--three{grid-template-columns:repeat(auto-fit,minmax(var(--size-210px),1fr))}
+.task-modal__section-grid--organization{grid-template-columns:repeat(auto-fit,minmax(var(--size-210px),1fr));align-items:end}
 .task-modal__section-full{grid-column:1/-1}
+.task-modal__optional-field{max-width:var(--size-210px);width:100%}
+.task-modal__optional-field .field-label{font-size:var(--font-size-xs);color:var(--color-slate-400)}
 .field-label__required{color:var(--color-lime-400);font-weight:var(--font-weight-bold);margin-left:var(--space-0-15)}
 .task-modal__actions--spaced{margin-top:var(--space-0-75);padding-top:var(--space-0-85);border-top:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.6)}
 .subsection-modal__form{padding:var(--space-0-85) var(--space-1-25) var(--space-1-25);gap:var(--space-0-85)}
@@ -392,6 +395,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .subsection-modal__form select.field-input{color-scheme:dark}
 .subsection-modal__form select.field-input option,.subsection-modal__form select.field-input optgroup{background:var(--color-slate-900);color:var(--color-slate-200)}
 @media (max-width:767px){.subsection-modal__field--span-2{grid-column:auto}}
+@media (max-width:767px){.task-modal__optional-field{max-width:none}}
 .field{display:flex;flex-direction:column;gap:var(--space-0-35)}
 .field.hidden{display:none!important}
 .field-label{font-size:var(--font-size-sm);text-transform:uppercase;letter-spacing:var(--letter-spacing-normal);font-weight:var(--font-weight-bold);color:var(--color-slate-300)}

@@ -47,7 +47,9 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-deadline-date-icon"'));
     assert.ok(markup.includes('data-test-skedpal="task-modal-section-time-grid"'));
     assert.ok(markup.includes('data-test-skedpal="task-modal-section-organization-grid"'));
-    assert.ok(markup.includes('class="task-modal__section-grid task-modal__section-grid--two mt-2"'));
+    assert.ok(markup.includes('class="task-modal__section-grid task-modal__section-grid--organization mt-2"'));
+    assert.ok(markup.includes('class="field task-modal__optional-field"'));
+    assert.ok(markup.includes('class="field task-modal__optional-field" data-test-skedpal="task-template-field"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-priority-dropdown"'));
     for (const sourceMarkup of readTaskModalMarkupSources()) {
       assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-id"'));
@@ -96,6 +98,10 @@ describe("task modal layout", () => {
 
     assert.ok(styles.includes(".task-modal__section:not(.task-modal__section--title) .field-input,.task-modal__section:not(.task-modal__section--title) .priority-dropdown__trigger{min-height:calc(var(--space-2-5) + var(--size-4px));padding-top:var(--space-0-45);padding-bottom:var(--space-0-45);font-size:var(--font-size-sm);line-height:var(--line-height-tight)}"));
     assert.ok(styles.includes(".task-modal__section[data-collapsible=\"true\"] .task-modal__section-header{cursor:pointer;user-select:none}"));
+    assert.ok(styles.includes(".task-modal__section-grid--organization{grid-template-columns:repeat(auto-fit,minmax(var(--size-210px),1fr));align-items:end}"));
+    assert.ok(styles.includes(".task-modal__optional-field{max-width:var(--size-210px);width:100%}"));
+    assert.ok(styles.includes(".task-modal__optional-field .field-label{font-size:var(--font-size-xs);color:var(--color-slate-400)}"));
+    assert.ok(styles.includes("@media (max-width:767px){.task-modal__optional-field{max-width:none}}"));
     assert.ok(styles.includes(".task-form-attachments{flex-direction:row!important;align-items:center;align-self:stretch;width:100%;min-height:var(--size-28px);padding:0 0 0 var(--space-0-6)!important;border:0!important;background:transparent!important;box-shadow:none!important;gap:0!important}"));
     assert.ok(styles.includes(".task-modal__section--title + .task-form-attachments{margin-top:calc(var(--space-0-65) * -1)}"));
     assert.ok(styles.includes(".task-form-attachments__attach{order:0;display:inline-flex;align-items:center;justify-content:center;width:var(--size-28px);min-width:var(--size-28px);height:var(--size-28px);min-height:var(--size-28px);padding:0;"));

@@ -527,7 +527,7 @@
             </label>
             </div>
             <div
-              class="task-modal__section-grid task-modal__section-grid--two mt-2"
+              class="task-modal__section-grid task-modal__section-grid--organization mt-2"
               data-test-skedpal="task-modal-section-organization-grid"
             >
               <label class="field" data-test-skedpal="task-section-field">
@@ -612,7 +612,11 @@
                   <option value="sequential-single">Sequential (One at a time)</option>
                 </select>
               </label>
-              <div class="field" id="task-schedule-group-wrap" data-test-skedpal="task-schedule-group-wrap">
+              <div
+                class="field task-modal__optional-field"
+                id="task-schedule-group-wrap"
+                data-test-skedpal="task-schedule-group-wrap"
+              >
                 <span class="field-label" data-test-skedpal="task-schedule-group-label">Task batch</span>
                 <div class="field-input-wrap task-schedule-group-search-wrap" data-test-skedpal="task-schedule-group-input-wrap">
                   <input
@@ -684,9 +688,9 @@
                   </div>
                 </div>
               </div>
-              <label class="field" data-test-skedpal="task-template-field">
+              <label class="field task-modal__optional-field" data-test-skedpal="task-template-field">
                 <span class="field-label" data-test-skedpal="task-template-label">
-                  Template (optional)
+                  Template
                 </span>
                 <select
                   id="task-template-select"

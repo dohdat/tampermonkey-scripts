@@ -46,8 +46,11 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-start-from-date-icon"'));
     assert.ok(markup.includes('data-test-skedpal="task-deadline-date-icon"'));
     assert.ok(markup.includes('data-test-skedpal="task-modal-section-time-grid"'));
+    assert.ok(markup.includes('data-test-skedpal="task-modal-section-organization"'));
+    assert.ok(markup.includes('data-test-skedpal="task-modal-section-organization-title"'));
+    assert.ok(markup.includes('Organization'));
     assert.ok(markup.includes('data-test-skedpal="task-modal-section-organization-grid"'));
-    assert.ok(markup.includes('class="task-modal__section-grid task-modal__section-grid--organization mt-2"'));
+    assert.ok(markup.includes('class="task-modal__section-grid task-modal__section-grid--organization"'));
     assert.ok(markup.includes('class="field task-modal__optional-field"'));
     assert.ok(markup.includes('class="field task-modal__optional-field" data-test-skedpal="task-template-field"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-priority-dropdown"'));
@@ -63,10 +66,14 @@ describe("task modal layout", () => {
       assert.ok(!sourceMarkup.includes('data-test-skedpal="task-schedule-group-label">Schedule group</span>'));
     }
 
+    const timeIndex = markup.indexOf('data-test-skedpal="task-modal-section-time"');
+    const organizationIndex = markup.indexOf('data-test-skedpal="task-modal-section-organization"');
     const timemapsIndex = markup.indexOf('data-test-skedpal="task-modal-section-timemaps"');
     const notesIndex = markup.indexOf('data-test-skedpal="task-modal-section-notes"');
     const actionsIndex = markup.indexOf('data-test-skedpal="task-modal-actions"');
-    assert.ok(timemapsIndex !== -1 && notesIndex !== -1 && actionsIndex !== -1);
+    assert.ok(timeIndex !== -1 && organizationIndex !== -1 && timemapsIndex !== -1 && notesIndex !== -1 && actionsIndex !== -1);
+    assert.ok(timeIndex < organizationIndex);
+    assert.ok(organizationIndex < timemapsIndex);
     assert.ok(timemapsIndex < notesIndex);
     assert.ok(notesIndex < actionsIndex);
   });

@@ -102,12 +102,12 @@ class FakeElement {
   }
 }
 
-function buildSection(id, { collapsed = false, defaultSection = false } = {}) {
+function buildSection(id, { collapsed = false, testId = "" } = {}) {
   const section = new FakeElement("section");
   section.setAttribute("data-collapsible", "true");
   section.dataset.collapsed = collapsed ? "true" : "false";
-  if (defaultSection) {
-    section.setAttribute("data-test-skedpal", "task-modal-section-time");
+  if (testId) {
+    section.setAttribute("data-test-skedpal", testId);
   }
   const header = new FakeElement("div");
   header.classList.add("task-modal__section-header");
@@ -126,19 +126,29 @@ describe("task modal sections", () => {
   let form = null;
   let sectionA = null;
   let sectionB = null;
+  let sectionC = null;
   let notesInput = null;
   const originalWindow = global.window;
   const originalDocument = global.document;
 
   beforeEach(() => {
-    const builtA = buildSection("section-a", { collapsed: true, defaultSection: true });
+    const builtA = buildSection("section-a", {
+      collapsed: true,
+      testId: "task-modal-section-time"
+    });
     const builtB = buildSection("section-b", { collapsed: false });
+    const builtC = buildSection("section-c", {
+      collapsed: true,
+      testId: "task-modal-section-organization"
+    });
     sectionA = builtA;
     sectionB = builtB;
+    sectionC = builtC;
     sectionB.section.setAttribute("data-test-skedpal", "task-modal-section-notes");
     form = new FakeElement("form");
     form.appendChild(builtA.section);
     form.appendChild(builtB.section);
+    form.appendChild(builtC.section);
     notesInput = { value: "" };
 
     global.document = {
@@ -167,10 +177,11 @@ describe("task modal sections", () => {
     global.document = originalDocument;
   });
 
-  it("resets modal sections to only keep the default expanded", () => {
+  it("resets modal sections to keep default task setup sections expanded", () => {
     resetTaskModalSections();
     assert.strictEqual(sectionA.section.dataset.collapsed, "false");
     assert.strictEqual(sectionB.section.dataset.collapsed, "true");
+    assert.strictEqual(sectionC.section.dataset.collapsed, "false");
   });
 
   it("keeps the notes section expanded when notes already exist", () => {
@@ -180,6 +191,7 @@ describe("task modal sections", () => {
 
     assert.strictEqual(sectionA.section.dataset.collapsed, "false");
     assert.strictEqual(sectionB.section.dataset.collapsed, "false");
+    assert.strictEqual(sectionC.section.dataset.collapsed, "false");
   });
 
   it("expands the notes section and collapses siblings on demand", () => {

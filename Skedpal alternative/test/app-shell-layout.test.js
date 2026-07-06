@@ -921,6 +921,29 @@ describe("app shell layout", () => {
     assert.ok(notificationsViewIndex < panelIndex);
   });
 
+  it("includes a faded sidebar version label at the bottom", () => {
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+    const pageMarkup = readProjectFile("pages", "index.html");
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(markup.includes('class="sidebar-version"'));
+    assert.ok(markup.includes('data-test-skedpal="sidebar-version"'));
+    assert.ok(markup.includes('data-test-skedpal="sidebar-version-value"'));
+    assert.ok(pageMarkup.includes('class="sidebar-version"'));
+    assert.ok(pageMarkup.includes('data-test-skedpal="sidebar-version"'));
+    assert.ok(pageMarkup.includes('data-test-skedpal="sidebar-version-value"'));
+    assert.ok(
+      css.includes(".sidebar-version{margin-top:auto;padding:var(--space-0-75) var(--space-0-9) var(--space-0-25);color:var(--color-slate-400);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);letter-spacing:var(--letter-spacing-wide);line-height:var(--line-height-tight);opacity:.58}")
+    );
+
+    const navIndex = markup.indexOf('class="sidebar-nav"');
+    const versionIndex = markup.indexOf('data-test-skedpal="sidebar-version"');
+    const asideEndIndex = markup.indexOf("</aside>");
+    assert.ok(navIndex !== -1 && versionIndex !== -1 && asideEndIndex !== -1);
+    assert.ok(navIndex < versionIndex);
+    assert.ok(versionIndex < asideEndIndex);
+  });
+
   it("keeps the Google Calendar actions left-aligned in settings", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 

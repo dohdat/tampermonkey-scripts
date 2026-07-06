@@ -29,6 +29,7 @@ import { refreshExternalEvents } from "./calendar-external.js";
 import { applyTheme } from "./theme.js";
 import { registerEventListeners } from "./page-listeners.js";
 import { pinCurrentExtensionTabFromUrl } from "./tab-pin.js";
+import { initSidebarVersion } from "./app-version.js";
 
 let newTaskIntentHandled = false;
 
@@ -128,6 +129,7 @@ function markPageBooted() {
 }
 
 applyTheme();
+initSidebarVersion();
 pinCurrentExtensionTabFromUrl();
 initViewFromUrl(parseViewFromUrl);
 registerEventListeners();

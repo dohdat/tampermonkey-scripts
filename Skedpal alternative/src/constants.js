@@ -177,6 +177,7 @@ export const ADD_TASK_GRAMMAR_WRAP_TEST_ID = "task-add-grammar-wrap";
 export const ADD_TASK_GRAMMAR_BUTTON_TEST_ID = "task-add-grammar-btn";
 export const ADD_TASK_GRAMMAR_DEFAULT_LABEL = "Fix grammar";
 export const TASK_TITLE_GRAMMAR_UNDO_BANNER_MESSAGE = "Grammar fixed.";
+export const APP_VERSION_LABEL_PREFIX = "v";
 export const TIME_MAP_MODE_KEEP = "keep";
 export const TIME_MAP_MODE_REPLACE = "replace";
 export const TIME_MAP_RULE_MODE_REGULAR = "regular";

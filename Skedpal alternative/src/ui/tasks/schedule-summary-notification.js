@@ -28,7 +28,7 @@ export function clearScheduleIssueNotifications(options = {}) {
 
 export function maybeNotifyNeedsSchedulingTasks(tasks = [], options = {}) {
   const syncToggleFn = options.syncNotificationToggleStateFn || syncNotificationToggleState;
-  const actionableTasks = filterActionableNeedsSchedulingTasks(tasks, { now: options.now });
+  const actionableTasks = filterActionableNeedsSchedulingTasks(tasks, options);
   const taskCount = actionableTasks.length;
   if (taskCount <= 0) {
     clearNeedsSchedulingNoticeState();

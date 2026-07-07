@@ -29,7 +29,14 @@ import {
   deleteChatSkill,
   trimTaskCollection
 } from "../src/data/db.js";
-import { DB_VERSION, STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY } from "../src/constants.js";
+import {
+  DB_VERSION,
+  DEFAULT_WORK_TIMEMAP,
+  STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY
+} from "../src/constants.js";
+import FDBFactoryModule from "fake-indexeddb/build/FDBFactory.js";
+
+const FDBFactory = FDBFactoryModule.default;
 
 const DB_NAME = "personal-skedpal";
 const STORES = [
@@ -184,6 +191,19 @@ describe("db", () => {
     assert.deepStrictEqual(await getAllTimeMaps(), [timeMap]);
     await deleteTimeMap(timeMap.id);
     assert.deepStrictEqual(await getAllTimeMaps(), []);
+  });
+
+  it("seeds a Work time map for a fresh database", async () => {
+    const originalIndexedDB = global.indexedDB;
+    try {
+      global.indexedDB = new FDBFactory();
+
+      assert.deepStrictEqual(await getAllTimeMaps(), [DEFAULT_WORK_TIMEMAP]);
+      const settings = await getSettings();
+      assert.strictEqual(settings.defaultTimeMapId, DEFAULT_WORK_TIMEMAP.id);
+    } finally {
+      global.indexedDB = originalIndexedDB;
+    }
   });
 
   it("saveTaskTemplate and deleteTaskTemplate round trip", async () => {

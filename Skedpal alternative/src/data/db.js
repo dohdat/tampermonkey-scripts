@@ -4,6 +4,7 @@ import {
   DB_VERSION,
   DEFAULT_SCHEDULE_GROUP_WINDOW_DAYS,
   DEFAULT_SCHEDULING_HORIZON_DAYS,
+  DEFAULT_WORK_TIMEMAP,
   STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY,
   STALE_ONE_OFF_TASK_DAYS_DEFAULT,
   TASK_COMPLETION_SOUND_ENABLED_DEFAULT
@@ -56,6 +57,10 @@ const DEFAULT_SETTINGS = {
     [DEFAULT_SECTIONS[1].id]: []
   }
 };
+const FRESH_DEFAULT_SETTINGS = {
+  ...DEFAULT_SETTINGS,
+  defaultTimeMapId: DEFAULT_WORK_TIMEMAP.id
+};
 
 let dbPromise = null;
 let cachedIndexedDbFactory = null;
@@ -67,6 +72,18 @@ function resetCachedDb() {
 
 function shouldRetryTransactionOpen(error) {
   return error?.name === "InvalidStateError";
+}
+
+function cloneDefaultValue(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function seedFreshDatabaseDefaults(tx) {
+  tx.objectStore("timemaps").put(cloneDefaultValue(DEFAULT_WORK_TIMEMAP));
+  tx.objectStore("settings").put({
+    id: "settings",
+    value: cloneDefaultValue(FRESH_DEFAULT_SETTINGS)
+  });
 }
 
 function openDb() {
@@ -104,6 +121,9 @@ function openDb() {
       }
       if (!db.objectStoreNames.contains("chat-skills")) {
         db.createObjectStore("chat-skills", { keyPath: "id" });
+      }
+      if (event.oldVersion === 0) {
+        seedFreshDatabaseDefaults(event.target.transaction);
       }
     };
     request.onblocked = () => {

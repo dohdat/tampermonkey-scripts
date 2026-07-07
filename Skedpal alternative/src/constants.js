@@ -182,6 +182,20 @@ export const TIME_MAP_MODE_KEEP = "keep";
 export const TIME_MAP_MODE_REPLACE = "replace";
 export const TIME_MAP_RULE_MODE_REGULAR = "regular";
 export const TIME_MAP_RULE_MODE_FALLBACK = "fallback";
+export const DEFAULT_WORK_TIMEMAP = Object.freeze({
+  id: "timemap-work-default",
+  name: "Work",
+  color: "#22c55e",
+  skipHolidays: false,
+  holidayFallbackTimeMapIds: Object.freeze([]),
+  rules: Object.freeze([
+    Object.freeze({ day: ONE, startTime: "08:00", endTime: "17:00", mode: TIME_MAP_RULE_MODE_REGULAR }),
+    Object.freeze({ day: TWO, startTime: "08:00", endTime: "17:00", mode: TIME_MAP_RULE_MODE_REGULAR }),
+    Object.freeze({ day: THREE, startTime: "08:00", endTime: "17:00", mode: TIME_MAP_RULE_MODE_REGULAR }),
+    Object.freeze({ day: FOUR, startTime: "08:00", endTime: "17:00", mode: TIME_MAP_RULE_MODE_REGULAR }),
+    Object.freeze({ day: FIVE, startTime: "08:00", endTime: "17:00", mode: TIME_MAP_RULE_MODE_REGULAR })
+  ])
+});
 export const PRIORITY_MIN = ONE;
 export const PRIORITY_MAX = FIVE;
 export const UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS = THREE_SIXTY_FIVE;

@@ -9,6 +9,7 @@ import {
   TASK_STATUS_UNSCHEDULED
 } from "../../constants.js";
 import { isTaskInactive } from "../../core/task-state.js";
+import { filterActionableNeedsSchedulingTasks } from "./needs-scheduling-notification-utils.js";
 
 function getLatestRun(tasks = []) {
   return tasks.reduce((latest, task) => {
@@ -266,11 +267,20 @@ export function getScheduleSummaryCounts(tasks = [], options = {}) {
     !hasFutureStartOutsideHorizon(task, horizonEnd) &&
     !isWaitingUnscheduledTask(task, context)
   );
-  const unscheduledIssueRows = foldCollapsedTaskIssueRows(unscheduledTasks, context);
+  const actionableUnscheduledTasks = filterActionableNeedsSchedulingTasks(unscheduledTasks, {
+    now: options.now,
+    allTasks: activeTasks,
+    settings: options.settings,
+    horizonDays: options.schedulingHorizonDays
+  });
+  const actionableTaskIds = new Set(actionableUnscheduledTasks.map((task) => task.id));
+  const quietUnscheduledTasks = unscheduledTasks.filter((task) => !actionableTaskIds.has(task.id));
+  const unscheduledIssueRows = foldCollapsedTaskIssueRows(actionableUnscheduledTasks, context);
   const ignoredTasks = [
     ...leafTasks.filter((task) => task.scheduleStatus === TASK_STATUS_IGNORED),
     ...futureUnscheduledTasks,
-    ...waitingUnscheduledTasks
+    ...waitingUnscheduledTasks,
+    ...quietUnscheduledTasks
   ];
 
   return {

@@ -490,7 +490,8 @@ export async function updateScheduleSummary(tasks = state.tasksCache, options = 
   const counts = getScheduleSummaryCounts(tasks, {
     now: options.now,
     collapsedTasks: state.collapsedTasks,
-    schedulingHorizonDays: options.schedulingHorizonDays ?? state.settingsCache?.schedulingHorizonDays
+    schedulingHorizonDays: options.schedulingHorizonDays ?? state.settingsCache?.schedulingHorizonDays,
+    settings: options.settings ?? state.settingsCache
   });
   if (!scheduleSummaryEl) {return counts;}
   scheduleSummaryEl.innerHTML = buildScheduleSummaryMarkup(counts);

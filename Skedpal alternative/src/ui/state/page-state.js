@@ -35,6 +35,7 @@ export const state = {
   scheduleIssueNotificationsEnabled: false,
   needsSchedulingNoticeSignature: "",
   needsSchedulingNoticeCount: 0,
+  needsSchedulingNoticeRunAt: "",
   notificationCenterOpen: false,
   notificationCenterTab: "notifications",
   notificationActivityItems: [],

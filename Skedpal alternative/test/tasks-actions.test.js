@@ -1675,6 +1675,7 @@ describe("tasks actions", () => {
     );
     assert.strictEqual(state.needsSchedulingNoticeSignature, "task-a|task-b");
     assert.strictEqual(state.needsSchedulingNoticeCount, 2);
+    assert.strictEqual(state.needsSchedulingNoticeRunAt, "");
     assert.deepStrictEqual(notices, []);
     assert.strictEqual(syncCount, 1);
 
@@ -1687,6 +1688,32 @@ describe("tasks actions", () => {
     assert.strictEqual(maybeNotifyNeedsSchedulingTasks([], options), false);
     assert.strictEqual(state.needsSchedulingNoticeSignature, "");
     assert.strictEqual(state.needsSchedulingNoticeCount, 0);
+    assert.strictEqual(syncCount, 2);
+  });
+
+  it("tracks a new needs scheduling notice for the same tasks after a later scheduler run", () => {
+    let syncCount = 0;
+    const options = {
+      syncNotificationToggleStateFn: () => {
+        syncCount += 1;
+      }
+    };
+    const firstRunTasks = [
+      { id: "task-a", lastScheduledRun: "2026-07-06T21:00:00.000Z" },
+      { id: "task-b", lastScheduledRun: "2026-07-06T21:00:00.000Z" }
+    ];
+    const secondRunTasks = [
+      { id: "task-a", lastScheduledRun: "2026-07-07T06:14:19.000Z" },
+      { id: "task-b", lastScheduledRun: "2026-07-07T06:14:19.000Z" }
+    ];
+
+    assert.strictEqual(maybeNotifyNeedsSchedulingTasks(firstRunTasks, options), true);
+    assert.strictEqual(state.needsSchedulingNoticeSignature, "task-a|task-b");
+    assert.strictEqual(state.needsSchedulingNoticeRunAt, "2026-07-06T21:00:00.000Z");
+
+    assert.strictEqual(maybeNotifyNeedsSchedulingTasks(secondRunTasks, options), true);
+    assert.strictEqual(state.needsSchedulingNoticeSignature, "task-a|task-b");
+    assert.strictEqual(state.needsSchedulingNoticeRunAt, "2026-07-07T06:14:19.000Z");
     assert.strictEqual(syncCount, 2);
   });
 

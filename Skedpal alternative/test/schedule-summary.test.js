@@ -250,4 +250,67 @@ describe("schedule summary helper", () => {
     assert.strictEqual(counts.unscheduled, 0);
     assert.ok(counts.ignoredTasks.some((task) => task.id === "branch-b-child"));
   });
+
+  it("keeps repeat tasks with upcoming due dates out of needs scheduling", () => {
+    const counts = getScheduleSummaryCounts([
+      {
+        id: "scheduled-task",
+        scheduleStatus: "scheduled"
+      },
+      {
+        id: "upcoming-repeat",
+        title: "Submit standup notes to Slack",
+        scheduleStatus: "unscheduled",
+        repeatAnchor: "2026-07-06T08:00:00.000Z",
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        lastScheduledRun: "2026-07-06T18:00:00.000Z"
+      }
+    ], {
+      now: new Date("2026-07-06T19:00:00.000Z"),
+      schedulingHorizonDays: 21,
+      settings: {
+        schedulingHorizonDays: 21,
+        holidayDates: ["2026-07-06"]
+      }
+    });
+
+    assert.strictEqual(counts.unscheduled, 0);
+    assert.strictEqual(counts.ignored, 1);
+    assert.deepStrictEqual(counts.unscheduledTasks, []);
+    assert.ok(counts.ignoredTasks.some((task) => task.id === "upcoming-repeat"));
+  });
+
+  it("keeps sequential-single children out of needs scheduling while an earlier sibling is scheduled", () => {
+    const counts = getScheduleSummaryCounts([
+      {
+        id: "insurance-parent",
+        title: "Pay for Home Insurance",
+        subtaskScheduleMode: "sequential-single"
+      },
+      {
+        id: "scheduled-insurance",
+        title: "142 Puerto Golfito Ct Insurance",
+        subtaskParentId: "insurance-parent",
+        order: 1,
+        scheduleStatus: "scheduled",
+        scheduledStart: "2026-07-09T15:00:00.000Z"
+      },
+      {
+        id: "waiting-insurance",
+        title: "2925 Florence Ave, #60 Insurance",
+        subtaskParentId: "insurance-parent",
+        order: 2,
+        scheduleStatus: "unscheduled",
+        lastScheduledRun: "2026-07-06T18:00:00.000Z"
+      }
+    ], {
+      now: new Date("2026-07-06T19:00:00.000Z"),
+      schedulingHorizonDays: 21
+    });
+
+    assert.strictEqual(counts.unscheduled, 0);
+    assert.strictEqual(counts.ignored, 1);
+    assert.deepStrictEqual(counts.unscheduledTasks, []);
+    assert.ok(counts.ignoredTasks.some((task) => task.id === "waiting-insurance"));
+  });
 });

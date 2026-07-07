@@ -253,6 +253,7 @@ describe("notifications", () => {
     state.scheduleIssueNotificationsEnabled = false;
     state.needsSchedulingNoticeSignature = "";
     state.needsSchedulingNoticeCount = 0;
+    state.needsSchedulingNoticeRunAt = "";
     state.notificationCenterOpen = false;
     state.notificationCenterTab = "notifications";
     state.notificationActivityItems = [];
@@ -660,6 +661,26 @@ describe("notifications", () => {
     state.notificationReadIds = new Set([readOldTwoTaskNoticeId]);
     state.needsSchedulingNoticeSignature = "holiday-a|holiday-b";
     state.needsSchedulingNoticeCount = 2;
+
+    openNotificationCenter({ tab: "notifications" });
+
+    assert.strictEqual(findByTestId(content, "notification-center-item").length, 1);
+    assert.strictEqual(badge.classList.contains("hidden"), false);
+    assert.strictEqual(badge.textContent, "1");
+  });
+
+  it("keeps needs-scheduling notices unread after a newer scheduler run", () => {
+    const badge = elements.get("notification-toggle-badge");
+    const content = elements.get("notification-center-content");
+    const readPreviousRunNoticeId = getNotificationItemReadId({
+      id: "needs-scheduling:task-a|task-b:run:2026-07-06T21:00:00.000Z",
+      message: "2 tasks need scheduling.",
+      count: 2
+    });
+    state.notificationReadIds = new Set([readPreviousRunNoticeId]);
+    state.needsSchedulingNoticeSignature = "task-a|task-b";
+    state.needsSchedulingNoticeCount = 2;
+    state.needsSchedulingNoticeRunAt = "2026-07-07T06:14:19.000Z";
 
     openNotificationCenter({ tab: "notifications" });
 

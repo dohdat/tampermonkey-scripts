@@ -10,9 +10,27 @@ function buildNeedsSchedulingNoticeSignature(tasks = []) {
     .join("|");
 }
 
+function getLatestScheduledRunToken(tasks = []) {
+  return tasks.reduce((latest, task) => {
+    const time = Date.parse(task?.lastScheduledRun || "");
+    if (!Number.isFinite(time)) {return latest;}
+    return Math.max(latest, time);
+  }, 0);
+}
+
+function buildNeedsSchedulingNoticeRunAt(tasks = [], options = {}) {
+  const allTasks = Array.isArray(options.allTasks) ? options.allTasks : [];
+  const latestRun = Math.max(
+    getLatestScheduledRunToken(tasks),
+    getLatestScheduledRunToken(allTasks)
+  );
+  return latestRun > 0 ? new Date(latestRun).toISOString() : "";
+}
+
 export function clearNeedsSchedulingNoticeState() {
   state.needsSchedulingNoticeSignature = "";
   state.needsSchedulingNoticeCount = 0;
+  state.needsSchedulingNoticeRunAt = "";
 }
 
 export function enableScheduleIssueNotifications() {
@@ -36,11 +54,19 @@ export function maybeNotifyNeedsSchedulingTasks(tasks = [], options = {}) {
     return false;
   }
   const signature = buildNeedsSchedulingNoticeSignature(actionableTasks);
-  if (!signature || signature === state.needsSchedulingNoticeSignature) {
+  const runAt = buildNeedsSchedulingNoticeRunAt(actionableTasks, options);
+  if (
+    !signature ||
+    (
+      signature === state.needsSchedulingNoticeSignature &&
+      runAt === state.needsSchedulingNoticeRunAt
+    )
+  ) {
     return false;
   }
   state.needsSchedulingNoticeSignature = signature;
   state.needsSchedulingNoticeCount = taskCount;
+  state.needsSchedulingNoticeRunAt = runAt;
   syncToggleFn();
   return true;
 }

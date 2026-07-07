@@ -149,7 +149,8 @@ function getNeedsSchedulingAffectedTasks() {
   if (noticeCount <= 0) {return [];}
   const counts = getScheduleSummaryCounts(state.tasksCache, {
     collapsedTasks: state.collapsedTasks,
-    schedulingHorizonDays: state.settingsCache.schedulingHorizonDays
+    schedulingHorizonDays: state.settingsCache.schedulingHorizonDays,
+    settings: state.settingsCache
   });
   return filterActionableNeedsSchedulingTasks(counts.unscheduledTasks, {
     allTasks: state.tasksCache,
@@ -168,8 +169,11 @@ function buildNeedsSchedulingNotificationItem() {
   const hasLoadedTasks = Array.isArray(state.tasksCache) && state.tasksCache.length > 0;
   const count = affectedTasks.length || (hasLoadedTasks ? 0 : noticeCount);
   if (count <= 0) {return null;}
+  const runToken = state.needsSchedulingNoticeRunAt
+    ? `:run:${state.needsSchedulingNoticeRunAt}`
+    : "";
   return {
-    id: `needs-scheduling:${state.needsSchedulingNoticeSignature || count}`,
+    id: `needs-scheduling:${state.needsSchedulingNoticeSignature || count}${runToken}`,
     title: "Needs a schedule",
     message: `${count} ${count === 1 ? "task needs" : "tasks need"} scheduling.`,
     count,

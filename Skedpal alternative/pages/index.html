@@ -410,7 +410,7 @@
         >
         <div
           id="task-selection-banner"
-          class="hidden pointer-events-auto rounded-2xl border border-slate-800/80 bg-slate-950/95 px-2 py-2 opacity-0 translate-y-2 scale-[0.98] shadow-[0_24px_60px_rgba(15,23,42,0.45)] transition-[opacity,transform] duration-150 ease-out will-change-transform"
+          class="hidden pointer-events-auto rounded-xl border border-slate-800/80 bg-slate-950/95 px-1.5 py-1.5 opacity-0 translate-y-2 scale-[0.98] shadow-[0_24px_60px_rgba(15,23,42,0.45)] transition-[opacity,transform] duration-150 ease-out will-change-transform"
           role="toolbar"
           aria-label="Selected task actions"
           data-test-skedpal="task-selection-banner"
@@ -419,7 +419,7 @@
             <button
               id="task-selection-clear"
               type="button"
-              class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-transparent text-slate-300 transition hover:bg-slate-800 hover:text-white"
+              class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-slate-300 transition hover:bg-slate-800 hover:text-white"
               aria-label="Clear selection"
               data-test-skedpal="task-selection-clear"
             >
@@ -430,7 +430,7 @@
             </button>
             <span
               id="task-selection-count"
-              class="min-w-[5.5rem] px-2 text-sm font-semibold text-white"
+              class="min-w-[4.75rem] px-1 text-xs font-semibold text-white"
               role="status"
               aria-live="polite"
               data-test-skedpal="task-selection-count"
@@ -441,7 +441,7 @@
               <button
                 id="task-selection-date"
                 type="button"
-                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
                 aria-haspopup="dialog"
                 aria-controls="task-bulk-edit-banner"
                 aria-expanded="false"
@@ -456,7 +456,7 @@
               <button
                 id="task-selection-priority"
                 type="button"
-                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
                 aria-haspopup="dialog"
                 aria-controls="task-bulk-edit-banner"
                 aria-expanded="false"
@@ -469,9 +469,26 @@
                 <span data-test-skedpal="task-selection-priority-label">Priority</span>
               </button>
               <button
+                id="task-selection-move-to"
+                type="button"
+                class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                aria-haspopup="dialog"
+                aria-controls="task-bulk-edit-banner"
+                aria-expanded="false"
+                data-test-skedpal="task-selection-move-to"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 6.5h7.5"></path>
+                  <path d="M8.5 3.5 11.5 6.5 8.5 9.5"></path>
+                  <path d="M16 13.5H8.5"></path>
+                  <path d="M11.5 10.5 8.5 13.5 11.5 16.5"></path>
+                </svg>
+                <span data-test-skedpal="task-selection-move-to-label">Move to</span>
+              </button>
+              <button
                 id="task-selection-duplicate"
                 type="button"
-                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
                 data-test-skedpal="task-selection-duplicate"
               >
                 <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -483,7 +500,7 @@
               <button
                 id="task-selection-reminder"
                 type="button"
-                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
                 data-test-skedpal="task-selection-reminder"
               >
                 <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -495,7 +512,7 @@
               <button
                 id="task-selection-schedule-group"
                 type="button"
-                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
                 data-test-skedpal="task-selection-schedule-group"
               >
                 <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -508,7 +525,7 @@
               <button
                 id="task-selection-complete"
                 type="button"
-                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
                 data-test-skedpal="task-selection-complete"
               >
                 <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -519,7 +536,7 @@
               <button
                 id="task-selection-delete"
                 type="button"
-                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-red-500/10 hover:text-red-200"
+                class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-semibold text-slate-200 transition hover:bg-red-500/10 hover:text-red-200"
                 data-test-skedpal="task-selection-delete"
               >
                 <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -533,7 +550,7 @@
               <button
                 id="task-selection-more"
                 type="button"
-                class="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
                 aria-haspopup="dialog"
                 aria-controls="task-bulk-edit-banner"
                 aria-expanded="false"

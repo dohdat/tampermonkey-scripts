@@ -154,19 +154,9 @@ function handleTaskToggleClick() {
   startTaskInSection();
 }
 
-function handleTaskSelectionDateClick(event) {
-  openBulkEditBanner("", {
-    focusField: "deadline",
-    triggerElement: event?.currentTarget || null
-  });
-}
-
-function handleTaskSelectionPriorityClick(event) {
-  openBulkEditBanner("", {
-    focusField: "priority",
-    triggerElement: event?.currentTarget || null
-  });
-}
+function handleTaskSelectionDateClick(event) { openBulkEditBanner("", { focusField: "deadline", triggerElement: event?.currentTarget || null }); }
+function handleTaskSelectionPriorityClick(event) { openBulkEditBanner("", { focusField: "priority", triggerElement: event?.currentTarget || null }); }
+function handleTaskSelectionMoveToClick(event) { openBulkEditBanner("", { focusField: "moveTo", triggerElement: event?.currentTarget || null }); }
 
 function handleTaskSelectionEditClick(event) {
   openBulkEditBanner("", {
@@ -498,6 +488,7 @@ function setupTaskToggle(cleanupFns) {
 function setupTaskSelectionBar(cleanupFns) {
   const selectionControls = [
     [domRefs.taskSelectionDateBtn, handleTaskSelectionDateClick], [domRefs.taskSelectionPriorityBtn, handleTaskSelectionPriorityClick],
+    [domRefs.taskSelectionMoveToBtn, handleTaskSelectionMoveToClick],
     [domRefs.taskSelectionDuplicateBtn, handleTaskSelectionDuplicateClick], [domRefs.taskSelectionReminderBtn, handleTaskSelectionReminderClick],
     [domRefs.taskSelectionScheduleGroupBtn, handleTaskSelectionScheduleGroupClick],
     [domRefs.taskSelectionEditBtn, handleTaskSelectionEditClick], [domRefs.taskSelectionCompleteBtn, handleTaskSelectionCompleteClick],

@@ -1,18 +1,22 @@
 import { saveSettings } from "../data/db.js";
 import { ONE_HUNDRED, editIconSvg, removeIconSvg } from "./constants.js";
+import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
 import { state } from "./state/page-state.js";
 import { uuid } from "./utils.js";
 
 function getZoneNodes() {
+  const modal = document.getElementById("task-zone-modal");
   return {
     list: document.getElementById("task-zone-list"),
+    modal,
     form: document.getElementById("task-zone-form"),
+    modalTitle: document.getElementById("task-zone-modal-title"),
     idInput: document.getElementById("task-zone-id"),
     nameInput: document.getElementById("task-zone-name"),
     maxDayInput: document.getElementById("task-zone-max-day"),
     maxWeekInput: document.getElementById("task-zone-max-week"),
     saveBtn: document.getElementById("task-zone-save"),
-    cancelBtn: document.getElementById("task-zone-cancel"),
+    closeButtons: modal ? [...modal.querySelectorAll("[data-task-zone-modal-close]")] : [],
     newBtn: document.getElementById("task-zone-new"),
     taskSelect: document.getElementById("task-zone")
   };
@@ -39,8 +43,25 @@ function getTaskZones(settings = state.settingsCache) {
   return normalizeTaskZones(settings?.zones);
 }
 
-function setZoneFormVisible(nodes, visible) {
-  nodes.form?.classList.toggle("hidden", !visible);
+function setZoneModalTitle(nodes, mode) {
+  if (nodes.modalTitle) {
+    nodes.modalTitle.textContent = mode === "edit" ? "Edit zone" : "Add zone";
+  }
+}
+
+function openZoneModal(nodes, mode = "add") {
+  setZoneModalTitle(nodes, mode);
+  nodes.modal?.classList.remove("hidden");
+  nodes.modal?.removeAttribute("hidden");
+  nodes.modal?.setAttribute("aria-hidden", "false");
+  document.body?.classList?.add("modal-open");
+  nodes.nameInput?.focus();
+}
+
+function closeZoneModal(nodes) {
+  nodes.modal?.classList.add("hidden");
+  nodes.modal?.setAttribute("aria-hidden", "true");
+  document.body?.classList?.remove("modal-open");
 }
 
 function resetZoneForm(nodes) {
@@ -157,15 +178,19 @@ function confirmZoneDelete(zoneName) {
 
 export function initTaskZonesSettings(persistSettings) {
   const nodes = getZoneNodes();
-  if (!nodes.list || !nodes.form) {return () => {};}
+  if (!nodes.list || !nodes.form || !nodes.modal) {return () => {};}
   const handleNewClick = function handleTaskZoneNewClick() {
     resetZoneForm(nodes);
-    setZoneFormVisible(nodes, true);
-    nodes.nameInput?.focus();
+    openZoneModal(nodes, "add");
   };
   const handleCancelClick = function handleTaskZoneCancelClick() {
     resetZoneForm(nodes);
-    setZoneFormVisible(nodes, false);
+    closeZoneModal(nodes);
+  };
+  const handleModalClick = function handleTaskZoneModalClick(event) {
+    if (event.target === nodes.modal) {
+      handleCancelClick();
+    }
   };
   const handleSubmit = function handleTaskZoneSubmit(event) {
     event.preventDefault();
@@ -178,7 +203,7 @@ export function initTaskZonesSettings(persistSettings) {
       : [...zones, zone];
     void persistZones(nextZones, persistSettings).then(() => {
       resetZoneForm(nodes);
-      setZoneFormVisible(nodes, false);
+      closeZoneModal(nodes);
     }).catch((error) => console.warn("Failed to save zone.", error));
   };
   const handleListClick = function handleTaskZoneListClick(event) {
@@ -190,8 +215,7 @@ export function initTaskZonesSettings(persistSettings) {
       const zone = zones.find((entry) => entry.id === editId);
       if (zone) {
         setZoneFormValues(nodes, zone);
-        setZoneFormVisible(nodes, true);
-        nodes.nameInput?.focus();
+        openZoneModal(nodes, "edit");
       }
       return;
     }
@@ -201,15 +225,24 @@ export function initTaskZonesSettings(persistSettings) {
     void persistZones(zones.filter((entry) => entry.id !== deleteId), persistSettings)
       .catch((error) => console.warn("Failed to delete zone.", error));
   };
+  const cleanupKeyboardShortcuts = initModalKeyboardShortcuts([
+    {
+      getModal: () => nodes.modal,
+      onClose: handleCancelClick
+    }
+  ]);
   nodes.newBtn?.addEventListener("click", handleNewClick);
-  nodes.cancelBtn?.addEventListener("click", handleCancelClick);
+  nodes.closeButtons.forEach((button) => button.addEventListener("click", handleCancelClick));
+  nodes.modal.addEventListener("click", handleModalClick);
   nodes.form.addEventListener("submit", handleSubmit);
   nodes.list.addEventListener("click", handleListClick);
   updateTaskZonesSettingsUi();
   return () => {
     nodes.newBtn?.removeEventListener("click", handleNewClick);
-    nodes.cancelBtn?.removeEventListener("click", handleCancelClick);
+    nodes.closeButtons.forEach((button) => button.removeEventListener("click", handleCancelClick));
+    nodes.modal.removeEventListener("click", handleModalClick);
     nodes.form.removeEventListener("submit", handleSubmit);
     nodes.list.removeEventListener("click", handleListClick);
+    cleanupKeyboardShortcuts();
   };
 }

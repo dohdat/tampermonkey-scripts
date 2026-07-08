@@ -1841,26 +1841,51 @@
                   </button>
                 </div>
               </div>
-              <form id="task-zone-form" class="hidden mt-3 grid gap-2 rounded-xl border border-slate-800 bg-slate-950/50 p-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,.8fr)_minmax(0,.8fr)_auto] md:items-end" data-test-skedpal="task-zone-form">
-                <input id="task-zone-id" type="hidden" data-test-skedpal="task-zone-id" />
-                <label class="field" data-test-skedpal="task-zone-name-field">
-                  <span class="field-label" data-test-skedpal="task-zone-name-label">Name</span>
-                  <input id="task-zone-name" class="field-input" placeholder="Deep work" required data-test-skedpal="task-zone-name" aria-label="Zone name" />
-                </label>
-                <label class="field" data-test-skedpal="task-zone-max-day-field">
-                  <span class="field-label" data-test-skedpal="task-zone-max-day-label">Max hours per day</span>
-                  <input id="task-zone-max-day" class="field-input" type="number" min="0.25" step="0.25" placeholder="Not set" data-test-skedpal="task-zone-max-day" aria-label="Zone max hours per day" />
-                </label>
-                <label class="field" data-test-skedpal="task-zone-max-week-field">
-                  <span class="field-label" data-test-skedpal="task-zone-max-week-label">Max hours per week</span>
-                  <input id="task-zone-max-week" class="field-input" type="number" min="0.25" step="0.25" placeholder="Not set" data-test-skedpal="task-zone-max-week" aria-label="Zone max hours per week" />
-                </label>
-                <div class="flex flex-wrap items-center gap-2" data-test-skedpal="task-zone-form-actions">
-                  <button id="task-zone-cancel" type="button" class="rounded-md border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-300 hover:border-lime-400" data-test-skedpal="task-zone-cancel">Cancel</button>
-                  <button id="task-zone-save" type="submit" class="rounded-md bg-lime-400 px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-lime-300" data-test-skedpal="task-zone-save">Save</button>
-                </div>
-              </form>
               <div id="task-zone-list" class="mt-3 grid gap-2" data-test-skedpal="task-zone-list"></div>
+              <div
+                id="task-zone-modal"
+                class="task-modal hidden"
+                data-test-skedpal="task-zone-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-hidden="true"
+                aria-labelledby="task-zone-modal-title"
+              >
+                <form id="task-zone-form" class="task-modal__panel task-modal__panel--surface grid w-[min(34rem,calc(100vw-2rem))] gap-4 rounded-xl p-4" data-test-skedpal="task-zone-form">
+                  <div class="flex items-start justify-between gap-3" data-test-skedpal="task-zone-modal-header">
+                    <div class="min-w-0" data-test-skedpal="task-zone-modal-title-block">
+                      <p class="task-modal__eyebrow" data-test-skedpal="task-zone-modal-eyebrow">Scheduling Limits</p>
+                      <h4 id="task-zone-modal-title" class="task-modal__title" data-test-skedpal="task-zone-modal-title">Add zone</h4>
+                    </div>
+                    <button type="button" class="modal-close-btn" data-task-zone-modal-close data-test-skedpal="task-zone-modal-close" aria-label="Close zone modal">
+                      <svg viewBox="0 0 20 20" aria-hidden="true" class="modal-close-icon" data-test-skedpal="task-zone-modal-close-icon">
+                        <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+                      </svg>
+                    </button>
+                  </div>
+                  <input id="task-zone-id" type="hidden" data-test-skedpal="task-zone-id" />
+                  <div class="grid gap-3" data-test-skedpal="task-zone-fields">
+                    <label class="field" data-test-skedpal="task-zone-name-field">
+                      <span class="field-label" data-test-skedpal="task-zone-name-label">Name</span>
+                      <input id="task-zone-name" class="field-input" placeholder="Deep work" required data-test-skedpal="task-zone-name" aria-label="Zone name" />
+                    </label>
+                    <div class="grid gap-3 sm:grid-cols-2" data-test-skedpal="task-zone-limit-fields">
+                      <label class="field" data-test-skedpal="task-zone-max-day-field">
+                        <span class="field-label" data-test-skedpal="task-zone-max-day-label">Max hours per day</span>
+                        <input id="task-zone-max-day" class="field-input" type="number" min="0.25" step="0.25" placeholder="Not set" data-test-skedpal="task-zone-max-day" aria-label="Zone max hours per day" />
+                      </label>
+                      <label class="field" data-test-skedpal="task-zone-max-week-field">
+                        <span class="field-label" data-test-skedpal="task-zone-max-week-label">Max hours per week</span>
+                        <input id="task-zone-max-week" class="field-input" type="number" min="0.25" step="0.25" placeholder="Not set" data-test-skedpal="task-zone-max-week" aria-label="Zone max hours per week" />
+                      </label>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap justify-end gap-2" data-test-skedpal="task-zone-form-actions">
+                    <button id="task-zone-cancel" type="button" class="rounded-md border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-300 hover:border-lime-400" data-task-zone-modal-close data-test-skedpal="task-zone-cancel">Cancel</button>
+                    <button id="task-zone-save" type="submit" class="rounded-md bg-lime-400 px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-lime-300" data-test-skedpal="task-zone-save">Save</button>
+                  </div>
+                </form>
+              </div>
             </div>
 
             <div class="hidden settings-general-card" data-test-skedpal="settings-backup" data-settings-panel="general">

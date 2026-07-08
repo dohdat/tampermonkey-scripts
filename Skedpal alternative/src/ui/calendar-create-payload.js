@@ -3,6 +3,10 @@ import {
   buildCalendarDescriptionWithVideoLink,
   buildCalendarVideoLinkResult
 } from "./calendar-video-link.js";
+import {
+  GOOGLE_CALENDAR_TRANSPARENCY_BUSY,
+  GOOGLE_CALENDAR_TRANSPARENCY_FREE
+} from "../constants.js";
 
 function buildStartDate(dateValue, timeValue, parseTimeInput) {
   if (!dateValue || !timeValue) {return { error: "Pick date/time." };}
@@ -24,6 +28,12 @@ function buildVideoLinkPayload(domRefs) {
       videoLinkResult.videoLink
     )
   };
+}
+
+function normalizeTransparency(value) {
+  return value === GOOGLE_CALENDAR_TRANSPARENCY_FREE
+    ? GOOGLE_CALENDAR_TRANSPARENCY_FREE
+    : GOOGLE_CALENDAR_TRANSPARENCY_BUSY;
 }
 
 export function buildCalendarCreatePayload({
@@ -52,6 +62,7 @@ export function buildCalendarCreatePayload({
     title,
     start: startResult.date,
     end,
+    transparency: normalizeTransparency(domRefs.calendarCreateAvailabilitySelect?.value || ""),
     guestEmails: guestResult.guestEmails,
     ...videoLinkPayload
   };

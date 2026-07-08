@@ -1,4 +1,5 @@
 import { saveSettings } from "../data/db.js";
+import { GOOGLE_CALENDAR_TRANSPARENCY_FREE } from "../constants.js";
 import { state } from "./state/page-state.js";
 
 function hasOwn(object, key) {
@@ -27,6 +28,11 @@ function applyOptionalTextFields(override, value) {
   }
   if (hasOwn(value, "description")) {
     override.description = value.description || "";
+  }
+  if (hasOwn(value, "isBlocking")) {
+    override.isBlocking = value.isBlocking !== false;
+  } else if (hasOwn(value, "transparency")) {
+    override.isBlocking = value.transparency !== GOOGLE_CALENDAR_TRANSPARENCY_FREE;
   }
   return override;
 }
@@ -85,6 +91,9 @@ export function applyExternalEventOverrides(events = [], settings = state.settin
     }
     if (hasOwn(override, "description")) {
       next.description = override.description || "";
+    }
+    if (hasOwn(override, "isBlocking")) {
+      next.isBlocking = override.isBlocking !== false;
     }
     return next;
   });

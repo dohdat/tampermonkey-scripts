@@ -184,6 +184,26 @@ describe("calendar external drag helpers", () => {
     assert.strictEqual(captured.end, payload.end.toISOString());
   });
 
+  it("sends update transparency when provided", async () => {
+    const payload = {
+      calendarId: "cal-1",
+      eventId: "evt-1",
+      start: new Date("2026-01-07T10:00:00Z"),
+      end: new Date("2026-01-07T11:00:00Z"),
+      transparency: "transparent"
+    };
+    let captured = null;
+    const runtime = {
+      lastError: null,
+      sendMessage: (msg, cb) => {
+        captured = msg;
+        cb({ ok: true });
+      }
+    };
+    await sendExternalUpdateRequest(runtime, payload);
+    assert.strictEqual(captured.transparency, "transparent");
+  });
+
   it("sends update titles when provided", async () => {
     const payload = {
       calendarId: "cal-1",
@@ -365,5 +385,25 @@ describe("calendar external drag helpers", () => {
     assert.strictEqual(captured.title, "");
     assert.strictEqual(captured.start, payload.start.toISOString());
     assert.strictEqual(captured.end, payload.end.toISOString());
+  });
+
+  it("sends create transparency when provided", async () => {
+    const payload = {
+      calendarId: "cal-1",
+      title: "New event",
+      start: new Date("2026-01-07T10:00:00Z"),
+      end: new Date("2026-01-07T11:00:00Z"),
+      transparency: "transparent"
+    };
+    let captured = null;
+    const runtime = {
+      lastError: null,
+      sendMessage: (msg, cb) => {
+        captured = msg;
+        cb({ ok: true });
+      }
+    };
+    await sendExternalCreateRequest(runtime, payload);
+    assert.strictEqual(captured.transparency, "transparent");
   });
 });

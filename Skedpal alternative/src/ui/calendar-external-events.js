@@ -1,3 +1,21 @@
+import {
+  GOOGLE_CALENDAR_TRANSPARENCY_FREE
+} from "../constants.js";
+
+function hasOwn(object, key) {
+  return Object.prototype.hasOwnProperty.call(object || {}, key);
+}
+
+function getPayloadTextValue(payload, event, key) {
+  return hasOwn(payload, key) ? payload[key] || "" : event[key];
+}
+
+function getPayloadIsBlocking(payload, event) {
+  return hasOwn(payload, "transparency")
+    ? payload.transparency !== GOOGLE_CALENDAR_TRANSPARENCY_FREE
+    : event.isBlocking;
+}
+
 export function buildExternalEventMeta(dataset) {
   if (!dataset) {return null;}
   const start = new Date(dataset.eventStart || "");
@@ -20,12 +38,9 @@ export function getUpdatedExternalEvents(events, payload) {
     if (event.id === payload.eventId && event.calendarId === payload.calendarId) {
       return {
         ...event,
-        title: Object.prototype.hasOwnProperty.call(payload || {}, "title")
-          ? payload.title || ""
-          : event.title,
-        description: Object.prototype.hasOwnProperty.call(payload || {}, "description")
-          ? payload.description || ""
-          : event.description,
+        title: getPayloadTextValue(payload, event, "title"),
+        description: getPayloadTextValue(payload, event, "description"),
+        isBlocking: getPayloadIsBlocking(payload, event),
         start: new Date(payload.start),
         end: new Date(payload.end)
       };
@@ -43,13 +58,29 @@ function hasValidResponseEventTime(responseEvent, start, end) {
   );
 }
 
+function applyResponseBlocking(update, responseEvent, fallbackPayload) {
+  if (hasOwn(responseEvent, "isBlocking")) {
+    update.isBlocking = responseEvent.isBlocking !== false;
+  } else if (hasOwn(fallbackPayload, "isBlocking")) {
+    update.isBlocking = fallbackPayload.isBlocking !== false;
+  }
+  return update;
+}
+
+function applyFallbackTransparency(update, fallbackPayload) {
+  if (hasOwn(fallbackPayload, "transparency")) {
+    update.transparency = fallbackPayload.transparency || "";
+  }
+  return update;
+}
+
 export function buildExternalUpdatePayloadFromResponse(responseEvent, fallbackPayload) {
   const start = new Date(responseEvent?.start || "");
   const end = new Date(responseEvent?.end || "");
   if (!hasValidResponseEventTime(responseEvent, start, end)) {
     return fallbackPayload;
   }
-  return {
+  const update = {
     ...fallbackPayload,
     eventId: responseEvent.id,
     calendarId: responseEvent.calendarId,
@@ -58,6 +89,23 @@ export function buildExternalUpdatePayloadFromResponse(responseEvent, fallbackPa
     start,
     end
   };
+  return applyFallbackTransparency(
+    applyResponseBlocking(update, responseEvent, fallbackPayload),
+    fallbackPayload
+  );
+}
+
+function applyOptionalUpdateMessageFields(message, payload) {
+  if (hasOwn(payload, "title")) {
+    message.title = payload.title || "";
+  }
+  if (hasOwn(payload, "description")) {
+    message.description = payload.description || "";
+  }
+  if (hasOwn(payload, "transparency")) {
+    message.transparency = payload.transparency || "";
+  }
+  return message;
 }
 
 export async function sendExternalUpdateRequest(runtime, payload) {
@@ -71,12 +119,7 @@ export async function sendExternalUpdateRequest(runtime, payload) {
     start: payload.start.toISOString(),
     end: payload.end.toISOString()
   };
-  if (Object.prototype.hasOwnProperty.call(payload || {}, "title")) {
-    message.title = payload.title || "";
-  }
-  if (Object.prototype.hasOwnProperty.call(payload || {}, "description")) {
-    message.description = payload.description || "";
-  }
+  applyOptionalUpdateMessageFields(message, payload);
   return new Promise((resolve, reject) => {
     runtime.sendMessage(message, (resp) => {
       if (runtime.lastError) {
@@ -168,7 +211,8 @@ export async function sendExternalCreateRequest(runtime, payload) {
         title: payload.title || "",
         start: payload.start.toISOString(),
         end: payload.end.toISOString(),
-        description: payload.description || ""
+        description: payload.description || "",
+        transparency: payload.transparency || ""
       },
       (resp) => {
         if (runtime.lastError) {

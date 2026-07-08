@@ -1,4 +1,4 @@
-import { CALENDAR_CREATE_CLICK_STEP_MINUTES, DEFAULT_TASK_MIN_BLOCK_MIN, FIFTY, HOURS_PER_DAY, MINUTES_PER_HOUR, MS_PER_MINUTE, SIXTY, TWO, TWENTY, TWO_THOUSAND_FIVE_HUNDRED, THREE_THOUSAND_FIVE_HUNDRED, domRefs } from "./constants.js";
+import { CALENDAR_CREATE_CLICK_STEP_MINUTES, DEFAULT_TASK_MIN_BLOCK_MIN, FIFTY, GOOGLE_CALENDAR_TRANSPARENCY_BUSY, GOOGLE_CALENDAR_TRANSPARENCY_FREE, HOURS_PER_DAY, MINUTES_PER_HOUR, MS_PER_MINUTE, SIXTY, TWO, TWENTY, TWO_THOUSAND_FIVE_HUNDRED, THREE_THOUSAND_FIVE_HUNDRED, domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { getDateFromDayKey, clampMinutes } from "./calendar-utils.js";
 import { showNotificationBanner } from "./notifications.js";
@@ -120,8 +120,19 @@ function resolveEditModalDefaults(event) {
     title: sanitizeExternalEditTitle(event.title),
     dayKey,
     startMinutes,
-    durationMinutes
+    durationMinutes,
+    transparency: event.isBlocking === false
+      ? GOOGLE_CALENDAR_TRANSPARENCY_FREE
+      : GOOGLE_CALENDAR_TRANSPARENCY_BUSY
   };
+}
+
+function setCalendarCreateAvailability(value = GOOGLE_CALENDAR_TRANSPARENCY_BUSY) {
+  if (!domRefs.calendarCreateAvailabilitySelect) {return;}
+  domRefs.calendarCreateAvailabilitySelect.value =
+    value === GOOGLE_CALENDAR_TRANSPARENCY_FREE
+      ? GOOGLE_CALENDAR_TRANSPARENCY_FREE
+      : GOOGLE_CALENDAR_TRANSPARENCY_BUSY;
 }
 
 function setCalendarSelectDisabled(disabled) {
@@ -314,6 +325,7 @@ function applyModalDefaults(options) {
   if (calendarCreateDuration) {
     setMinutesInputValue(calendarCreateDuration, DEFAULT_DURATION_MIN);
   }
+  setCalendarCreateAvailability(GOOGLE_CALENDAR_TRANSPARENCY_BUSY);
   syncCalendarCreateDurationHelper();
 }
 
@@ -374,6 +386,7 @@ export async function openCalendarEditModal(event, anchorEl = null) {
   if (domRefs.calendarCreateDuration) {
     setMinutesInputValue(domRefs.calendarCreateDuration, defaults.durationMinutes);
   }
+  setCalendarCreateAvailability(defaults.transparency);
   syncCalendarCreateDurationHelper();
   if (calendarCreateTitle) {
     calendarCreateTitle.value = defaults.title;

@@ -770,6 +770,24 @@ describe("google calendar helpers", () => {
     assert.ok(capturedBody.includes("\"colorId\":\"9\""));
   });
 
+  it("includes transparency when updating calendar events", async () => {
+    installChrome();
+    let capturedBody = "";
+    globalThis.fetch = async (_url, options) => {
+      capturedBody = options?.body || "";
+      return { ok: true, status: 200, text: async () => "" };
+    };
+    await updateCalendarEvent(
+      "cal-1",
+      "evt-2",
+      "2026-01-07T12:00:00Z",
+      "2026-01-07T13:00:00Z",
+      { transparency: "transparent" }
+    );
+    const parsed = JSON.parse(capturedBody);
+    assert.strictEqual(parsed.transparency, "transparent");
+  });
+
   it("adds calendar event guests without dropping existing attendees", async () => {
     installChrome();
     const requests = [];
@@ -1009,6 +1027,35 @@ describe("google calendar helpers", () => {
     );
     const parsed = JSON.parse(capturedBody);
     assert.strictEqual(parsed.description, "Task notes\n\nsource=skedpal");
+  });
+
+  it("includes transparency when creating calendar events", async () => {
+    installChrome();
+    let capturedBody = "";
+    globalThis.fetch = async (_url, options) => {
+      capturedBody = options?.body || "";
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: "evt-7",
+          summary: "Created",
+          start: { dateTime: "2026-01-07T10:00:00Z" },
+          end: { dateTime: "2026-01-07T11:00:00Z" },
+          transparency: "transparent"
+        })
+      };
+    };
+    const event = await createCalendarEvent(
+      "cal-1",
+      "Created",
+      "2026-01-07T10:00:00Z",
+      "2026-01-07T11:00:00Z",
+      { transparency: "transparent" }
+    );
+    const parsed = JSON.parse(capturedBody);
+    assert.strictEqual(parsed.transparency, "transparent");
+    assert.strictEqual(event.isBlocking, false);
   });
 
   it("throws when create responses fail", async () => {

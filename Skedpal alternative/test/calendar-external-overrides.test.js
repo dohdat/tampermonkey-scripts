@@ -50,7 +50,8 @@ describe("calendar external event overrides", () => {
         eventId: "evt-1",
         start: "2026-05-10T16:30:00.000Z",
         end: "2026-05-10T23:00:00.000Z",
-        title: "Personal title"
+        title: "Personal title",
+        isBlocking: false
       }
     };
     const events = applyExternalEventOverrides([
@@ -66,6 +67,7 @@ describe("calendar external event overrides", () => {
     assert.strictEqual(events[0].start.toISOString(), "2026-05-10T16:30:00.000Z");
     assert.strictEqual(events[0].end.toISOString(), "2026-05-10T23:00:00.000Z");
     assert.strictEqual(events[0].title, "Personal title");
+    assert.strictEqual(events[0].isBlocking, false);
     assert.strictEqual(events[0].localOverride, true);
   });
 
@@ -76,7 +78,8 @@ describe("calendar external event overrides", () => {
         calendarId: "cal-1",
         eventId: "evt-1",
         start: new Date("2026-05-10T16:30:00.000Z"),
-        end: new Date("2026-05-10T23:00:00.000Z")
+        end: new Date("2026-05-10T23:00:00.000Z"),
+        transparency: "transparent"
       },
       {
         saveSettingsFn: async (settings) => {
@@ -90,6 +93,10 @@ describe("calendar external event overrides", () => {
     assert.strictEqual(
       state.settingsCache.googleCalendarEventOverrides["cal-1::evt-1"].start,
       "2026-05-10T16:30:00.000Z"
+    );
+    assert.strictEqual(
+      state.settingsCache.googleCalendarEventOverrides["cal-1::evt-1"].isBlocking,
+      false
     );
   });
 });

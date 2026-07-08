@@ -1,16 +1,4 @@
-import {
-  CALENDAR_COLOR_OVERRIDES,
-  DEFAULT_CALENDAR_IDS,
-  GOOGLE_API_BASE,
-  GOOGLE_CALENDAR_SKEDPAL_SYNC_NAME,
-  GOOGLE_CALENDAR_SKEDPAL_TASKS_NAME,
-  HTTP_STATUS_GONE,
-  HTTP_STATUS_FORBIDDEN,
-  HTTP_STATUS_NOT_FOUND,
-  HTTP_STATUS_UNAUTHORIZED,
-  THREE,
-  TWO_THOUSAND_FIVE_HUNDRED
-} from "../constants.js";
+import { CALENDAR_COLOR_OVERRIDES, DEFAULT_CALENDAR_IDS, GOOGLE_API_BASE, GOOGLE_CALENDAR_SKEDPAL_SYNC_NAME, GOOGLE_CALENDAR_SKEDPAL_TASKS_NAME, GOOGLE_CALENDAR_TRANSPARENCY_BUSY, GOOGLE_CALENDAR_TRANSPARENCY_FREE, HTTP_STATUS_GONE, HTTP_STATUS_FORBIDDEN, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_UNAUTHORIZED, THREE, TWO_THOUSAND_FIVE_HUNDRED } from "../constants.js";
 import {
   clearCachedAuthTokens,
   connectGoogleCalendarAuth,
@@ -51,6 +39,12 @@ function resolveEventCreatedAt(event) {
   return event.created ?? "";
 }
 
+function normalizeGoogleTransparency(value) {
+  return value === GOOGLE_CALENDAR_TRANSPARENCY_FREE
+    ? GOOGLE_CALENDAR_TRANSPARENCY_FREE
+    : GOOGLE_CALENDAR_TRANSPARENCY_BUSY;
+}
+
 function normalizeCancelledEvent(event, calendarId, includeCancelled) {
   if (event.status !== "cancelled") {return null;}
   if (!includeCancelled || !event.id) {return null;}
@@ -75,7 +69,7 @@ function normalizeTimedEvent(event, calendarId) {
     attendees: normalizeGoogleEventAttendees(event.attendees),
     extendedProperties: event.extendedProperties || null,
     allDay,
-    isBlocking: event?.transparency !== "transparent",
+    isBlocking: event?.transparency !== GOOGLE_CALENDAR_TRANSPARENCY_FREE,
     start,
     end,
     source: "external"
@@ -360,6 +354,9 @@ function buildUpdateEventPayload(start, end, options = {}) {
   if (options?.colorId) {
     payload.colorId = options.colorId;
   }
+  if (Object.prototype.hasOwnProperty.call(options, "transparency")) {
+    payload.transparency = normalizeGoogleTransparency(options.transparency);
+  }
   return payload;
 }
 
@@ -500,13 +497,17 @@ function buildCreateEventPayload(title, start, end, options = {}) {
   const extendedProperties = options.extendedProperties || null;
   const description = options.description || "";
   const colorId = options.colorId || "";
+  const transparency = Object.prototype.hasOwnProperty.call(options, "transparency")
+    ? normalizeGoogleTransparency(options.transparency)
+    : "";
   return {
     summary: title || "",
     start: { dateTime: start },
     end: { dateTime: end },
     description,
     ...(extendedProperties ? { extendedProperties } : {}),
-    ...(colorId ? { colorId } : {})
+    ...(colorId ? { colorId } : {}),
+    ...(transparency ? { transparency } : {})
   };
 }
 

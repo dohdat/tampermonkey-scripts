@@ -31,6 +31,7 @@ describe("calendar create state", () => {
       calendarId,
       title: "Planning",
       description: "Notes",
+      transparency: "transparent",
       start: new Date("2026-01-08T10:00:00.000Z"),
       end: new Date("2026-01-08T10:30:00.000Z")
     }, "optimistic-create:test");
@@ -38,6 +39,7 @@ describe("calendar create state", () => {
     assert.strictEqual(event.id, "optimistic-create:test");
     assert.strictEqual(event.calendarId, calendarId);
     assert.strictEqual(event.colorHex, CALENDAR_COLOR_OVERRIDES[calendarId]);
+    assert.strictEqual(event.isBlocking, false);
     assert.strictEqual(event.source, "external");
     assert.strictEqual(event.pendingCreate, true);
     assert.strictEqual(isOptimisticCreateEvent(event), true);
@@ -85,12 +87,14 @@ describe("calendar create state", () => {
       calendarId: "cal-1",
       title: "New",
       description: "Video link: https://zoom.us/j/123",
+      transparency: "transparent",
       start: new Date("2026-01-08T11:00:00.000Z"),
       end: new Date("2026-01-08T11:30:00.000Z")
     });
 
     assert.strictEqual(updated[0].title, "New");
     assert.strictEqual(updated[0].description, "Video link: https://zoom.us/j/123");
+    assert.strictEqual(updated[0].isBlocking, false);
     assert.strictEqual(updated[1], events[1]);
   });
 });

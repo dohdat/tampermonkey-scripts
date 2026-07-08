@@ -461,14 +461,25 @@ function handleCalendarDeleteMessage(message, sendResponse) {
   return true;
 }
 
+function copyOptionalCalendarOption(options, message, key) {
+  if (Object.prototype.hasOwnProperty.call(message || {}, key)) {
+    options[key] = message[key] || "";
+  }
+  return options;
+}
+
 function buildCalendarUpdateOptions(message) {
   const options = {};
-  if (Object.prototype.hasOwnProperty.call(message || {}, "title")) {
-    options.title = message.title || "";
-  }
-  if (Object.prototype.hasOwnProperty.call(message || {}, "description")) {
-    options.description = message.description || "";
-  }
+  copyOptionalCalendarOption(options, message, "title");
+  copyOptionalCalendarOption(options, message, "description");
+  copyOptionalCalendarOption(options, message, "transparency");
+  return options;
+}
+
+function buildCalendarCreateOptions(message) {
+  const options = {};
+  copyOptionalCalendarOption(options, message, "description");
+  copyOptionalCalendarOption(options, message, "transparency");
   return options;
 }
 
@@ -502,9 +513,7 @@ function handleCalendarCreateMessage(message, sendResponse) {
   const title = message.title || "";
   const start = message.start || "";
   const end = message.end || "";
-  const options = Object.prototype.hasOwnProperty.call(message || {}, "description")
-    ? { description: message.description || "" }
-    : {};
+  const options = buildCalendarCreateOptions(message);
   createCalendarEvent(calendarId, title, start, end, options)
     .then((event) => {
       if (!event) {

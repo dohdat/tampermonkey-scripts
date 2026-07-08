@@ -1,7 +1,9 @@
 import {
+  GOOGLE_CALENDAR_TRANSPARENCY_BUSY,
+  GOOGLE_CALENDAR_TRANSPARENCY_FREE,
   THREE_THOUSAND_FIVE_HUNDRED,
   TWO_THOUSAND_FIVE_HUNDRED
-} from "./constants.js";
+} from "../constants.js";
 import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calendar-external.js";
 import {
   applyUpdatedEventAttendees,
@@ -54,6 +56,7 @@ function findPreviousEventSnapshot(payload) {
     description: event.description || "",
     start,
     end,
+    isBlocking: event.isBlocking !== false,
     attendees: cloneAttendees(event.attendees)
   };
 }
@@ -66,6 +69,9 @@ function buildUndoPayload(previousEvent) {
     description: previousEvent.description,
     start: cloneDate(previousEvent.start),
     end: cloneDate(previousEvent.end),
+    transparency: previousEvent.isBlocking === false
+      ? GOOGLE_CALENDAR_TRANSPARENCY_FREE
+      : GOOGLE_CALENDAR_TRANSPARENCY_BUSY,
     guestEmails: normalizeGuestEmails(
       previousEvent.attendees.map((attendee) => attendee?.email || "")
     )

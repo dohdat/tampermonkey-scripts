@@ -47,15 +47,39 @@ export function formatSignedInPrefix(profile = {}) {
   return profile.email ? `Signed in as ${profile.email}. ` : "Signed in. ";
 }
 
-export function syncInitialCalendarAuthStatus(setCalendarStatus) {
+export function getCalendarConnectButtonCopy(isConnected = false) {
+  return isConnected
+    ? {
+      label: "Reconnect",
+      title: "Reconnect Google Calendar",
+      ariaLabel: "Reconnect Google Calendar"
+    }
+    : {
+      label: "Sign in",
+      title: "Sign in with Google Calendar",
+      ariaLabel: "Sign in with Google Calendar"
+    };
+}
+
+export function applyCalendarConnectButtonState(button, isConnected = false) {
+  if (!button) {return;}
+  const copy = getCalendarConnectButtonCopy(isConnected);
+  button.textContent = copy.label;
+  button.title = copy.title;
+  button.setAttribute("aria-label", copy.ariaLabel);
+}
+
+export function syncInitialCalendarAuthStatus(setCalendarStatus, setCalendarConnectButtonConnected = () => {}) {
   requestCalendarAuthStatus()
     .then((status) => {
       if (!status?.signedIn) {
+        setCalendarConnectButtonConnected(false);
         if (!getSelectedCalendarCount()) {
           setCalendarStatus("Sign in with Google to load your calendars.");
         }
         return;
       }
+      setCalendarConnectButtonConnected(true);
       if (!getSelectedCalendarCount()) {
         setCalendarStatus(`${formatSignedInPrefix(status.profile)}Load calendars to choose calendars.`);
       }

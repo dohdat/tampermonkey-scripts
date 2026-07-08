@@ -272,6 +272,10 @@ function placeExistingGroupPlan(task, preferredSlots, now, options, plan, state)
   );
 }
 
+function placeScheduleGroupTaskInSingleBlock(task, slots, now, options, placeTaskInSlots) {
+  return placeTaskInSlots(task, slots, now, { ...options, requireSingleBlock: true });
+}
+
 function placeDynamicGroupPlan(task, freeSlots, now, options, plan, state) {
   if (!plan || state.nextStartById.has(state.groupId)) {return null;}
   const dynamicPlan = findDynamicGroupPlan(
@@ -308,8 +312,11 @@ export function buildScheduleGroupPlacementFn(
   const nextStartById = new Map();
   return (task, freeSlots, now, options = {}) => {
     const scheduleGroupPlanKeyByCandidateKey = context.scheduleGroupPlanKeyByCandidateKey || null;
-    if (!shouldUseScheduleGroupPlan(task, scheduleGroupPlanKeyByCandidateKey)) {
+    if (!shouldUseScheduleGroupPreference(task)) {
       return placeTaskInSlots(task, freeSlots, now, options);
+    }
+    if (!shouldUseScheduleGroupPlan(task, scheduleGroupPlanKeyByCandidateKey)) {
+      return placeScheduleGroupTaskInSingleBlock(task, freeSlots, now, options, placeTaskInSlots);
     }
     const groupId = getEffectiveScheduleGroupId(task, scheduleGroupPlanKeyByCandidateKey);
     const preferredDateKey = scheduleGroupDateById.get(groupId) || "";
@@ -319,13 +326,19 @@ export function buildScheduleGroupPlacementFn(
       const state = { context, groupId, nextStartById, placeTaskInSlots, scheduleGroupDateById, scheduleGroupPlanById };
       const planResult = placeExistingGroupPlan(task, preferredSlots, now, options, plan, state) ||
         placeDynamicGroupPlan(task, freeSlots, now, options, plan, state);
-      const preferredResult = planResult || placeTaskInSlots(task, preferredSlots, now, options);
+      const preferredResult = planResult || placeScheduleGroupTaskInSingleBlock(
+        task,
+        preferredSlots,
+        now,
+        options,
+        placeTaskInSlots
+      );
       if (preferredResult.success) {
         recordScheduleGroupDate(task, preferredResult, scheduleGroupDateById, scheduleGroupPlanKeyByCandidateKey);
         return preferredResult;
       }
     }
-    const result = placeTaskInSlots(task, freeSlots, now, options);
+    const result = placeScheduleGroupTaskInSingleBlock(task, freeSlots, now, options, placeTaskInSlots);
     recordScheduleGroupDate(task, result, scheduleGroupDateById, scheduleGroupPlanKeyByCandidateKey);
     return result;
   };

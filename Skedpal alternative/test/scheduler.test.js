@@ -385,6 +385,59 @@ describe("scheduler", () => {
     assert.strictEqual(byTask.get("group-later").end.getMinutes(), 30);
   });
 
+  it("keeps task batch members from splitting when the full batch cannot fit together", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    now.setHours(7, 30, 0, 0);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: [
+          { day: now.getDay(), startTime: "07:45", endTime: "08:30" },
+          { day: now.getDay(), startTime: "15:15", endTime: "16:00" }
+        ]
+      }
+    ];
+    const tasks = [
+      {
+        id: "wash",
+        title: "Wash sleep blankets",
+        durationMin: 45,
+        minBlockMin: 15,
+        priority: 5,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59),
+        scheduleGroupId: "cleaning-batch",
+        scheduleGroupName: "Cleaning batch"
+      },
+      {
+        id: "other",
+        title: "Clean bathtub",
+        durationMin: 30,
+        minBlockMin: 30,
+        priority: 4,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59),
+        scheduleGroupId: "cleaning-batch",
+        scheduleGroupName: "Cleaning batch"
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [{ start: shiftDate(now, 0, 8, 0), end: shiftDate(now, 0, 8, 30) }],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    const washPlacements = result.scheduled.filter((placement) => placement.taskId === "wash");
+    assert.strictEqual(washPlacements.length, 1);
+    assert.strictEqual(washPlacements[0].start.getHours(), 15);
+    assert.strictEqual(washPlacements[0].start.getMinutes(), 15);
+    assert.strictEqual(washPlacements[0].end.getHours(), 16);
+    assert.strictEqual(washPlacements[0].end.getMinutes(), 0);
+  });
+
   it("prefers regular timemap windows before fallback windows", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [

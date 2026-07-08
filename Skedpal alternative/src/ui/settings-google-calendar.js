@@ -10,16 +10,14 @@ import { buildHiddenGoogleCalendarSettingsPatch, buildSkedpalSetupCalendarSettin
 import { buildCalendarSyncDaysField, buildCalendarSyncToggle, getMaxSyncDays, handleCalendarSyncDaysChange, handleCalendarSyncToggleChange as handleCalendarSyncSettingToggleChange, setCalendarSyncControlsEnabled } from "./settings-google-calendar-sync.js";
 import { buildCalendarDefaultToggle, getDefaultCalendarId, handleCalendarDefaultToggleChange, updateDefaultCalendarToggles } from "./settings-google-calendar-default.js";
 import { initCalendarEventReminderSetting, syncBackgroundCalendarEventReminders } from "./settings-google-calendar-reminders.js";
-import {
-  formatSignedInPrefix,
-  requestCalendarConnect,
-  syncInitialCalendarAuthStatus
-} from "./settings-google-calendar-auth.js";
+import { applyCalendarConnectButtonState, formatSignedInPrefix, requestCalendarConnect, syncInitialCalendarAuthStatus } from "./settings-google-calendar-auth.js";
 const { googleCalendarConnectBtn, googleCalendarRefreshBtn, googleCalendarDisconnectBtn, googleCalendarStatus, googleCalendarList } = domRefs;
-function getRuntime() { return globalThis.chrome?.runtime || null; }
-function setCalendarStatus(message) { if (googleCalendarStatus) {googleCalendarStatus.textContent = message;} }
+function getRuntime() { return globalThis.chrome?.runtime || null; } function setCalendarStatus(message) { if (googleCalendarStatus) {googleCalendarStatus.textContent = message;} }
+function hasCalendarConnectionIndicators(ids = []) { return Boolean(ids.length || state.googleCalendarListCache?.length); }
+function syncCalendarConnectButton(isConnected = false) { applyCalendarConnectButtonState(googleCalendarConnectBtn, isConnected); }
 export function updateCalendarStatusFromSettings() {
   const ids = Array.isArray(state.settingsCache.googleCalendarIds) ? state.settingsCache.googleCalendarIds : [];
+  syncCalendarConnectButton(hasCalendarConnectionIndicators(ids));
   setCalendarStatus(ids.length ? `Selected ${ids.length} calendar(s).` : "Sign in to load your calendars.");
 }
 function createSectionOption(value, label, selected, testId) {
@@ -325,6 +323,7 @@ function applyInitialCalendarStatus() {
   const initialSelectedIds = Array.isArray(state.settingsCache.googleCalendarIds)
     ? state.settingsCache.googleCalendarIds
     : [];
+  syncCalendarConnectButton(hasCalendarConnectionIndicators(initialSelectedIds));
   if (googleCalendarStatus && initialSelectedIds.length) {setCalendarStatus(`Selected ${initialSelectedIds.length} calendar(s).`);}
 }
 function createCalendarTaskSettingsUpdater(persistSettingsSafely) {
@@ -379,6 +378,7 @@ function handleCalendarSelectionChange(persistSettingsSafely) {
     googleCalendarIds: ids,
     defaultGoogleCalendarId
   });
+  syncCalendarConnectButton(hasCalendarConnectionIndicators(ids));
   updateDefaultCalendarToggles(ids, defaultGoogleCalendarId);
   invalidateExternalEventsCache();
   refreshOpenTimeMapOptionUIs();
@@ -521,6 +521,7 @@ function createCalendarConnectHandler(persistSettingsSafely) {
         console.warn("Failed to cache calendar list.", error);
       });
       renderCalendarList(visibleCalendars, visibleSelection);
+      syncCalendarConnectButton(true);
       const loadedStatus = formatLoadedCalendarStatus(visibleCalendars, visibleSelection);
       const setupStatus = setupPatch ? "Configured default Skedpal calendars. " : "";
       setCalendarStatus(
@@ -551,6 +552,7 @@ function createCalendarDisconnectHandler(persistSettingsSafely) {
         googleCalendarIds: [],
         defaultGoogleCalendarId: ""
       });
+      syncCalendarConnectButton(false);
       invalidateExternalEventsCache();
       setCalendarStatus("Disconnected. Sign in to load your calendars.");
     } catch (error) {
@@ -577,7 +579,7 @@ function attachCalendarListeners(onConnect, onDisconnect, onListChange, onListCl
 }
 export function initGoogleCalendarSettings(persistSettingsSafely) {
   applyInitialCalendarStatus();
-  syncInitialCalendarAuthStatus(setCalendarStatus);
+  syncInitialCalendarAuthStatus(setCalendarStatus, syncCalendarConnectButton);
   if (state.googleCalendarListCache?.length) {renderCalendarList(state.googleCalendarListCache, Array.isArray(state.settingsCache.googleCalendarIds) ? state.settingsCache.googleCalendarIds : []);}
   const updateCalendarTaskSettings = createCalendarTaskSettingsUpdater(persistSettingsSafely);
   const onListChange = createCalendarListChangeHandler(

@@ -32,6 +32,13 @@ import { buildPinnedSchedulingState } from "./scheduler/pinned-utils.js";
 import { buildFilteredPinnedInputs } from "./scheduler/pinned-filter-utils.js";
 import { runSchedulingLoop } from "./scheduler/schedule-loop.js";
 import {
+  addPlacementZoneUsage,
+  addPlacementsZoneUsage,
+  buildZoneSchedulingContext,
+  cloneZoneUsage,
+  getZoneRemainingMs
+} from "./scheduler/zone-utils.js";
+import {
   buildSchedulingDisabledTaskIdSet
 } from "./scheduler/subsection-scheduling-utils.js";
 import {
@@ -320,7 +327,18 @@ function buildSlotSegments(slot, slotStartMs, slotEndLimitMs, chunkMs, deadlineM
   return [...before, ...afterFirst, ...afterDeadline];
 }
 
-function placeTaskInSingleSlot(task, freeSlots, now) {
+function getZoneLimitedAvailableMs(task, slotStartMs, availableMs, options = {}) {
+  if (!options.zoneById || !options.zoneUsage) {return availableMs;}
+  const remainingMs = getZoneRemainingMs(
+    task,
+    new Date(slotStartMs),
+    options.zoneById,
+    options.zoneUsage
+  );
+  return Math.min(availableMs, remainingMs);
+}
+
+function placeTaskInSingleSlot(task, freeSlots, now, options = {}) {
   let slots = [...freeSlots];
   const deadlineMs = task.deadline.getTime();
   for (let i = 0; i < slots.length; i += 1) {
@@ -329,7 +347,9 @@ function placeTaskInSingleSlot(task, freeSlots, now) {
     const rawStartMs = Math.max(slot.start.getTime(), now.getTime(), task.startFrom.getTime());
     const slotStartMs = alignStartToSchedulingStep(rawStartMs);
     const slotEndLimitMs = Math.min(slot.end.getTime(), deadlineMs);
-    if (slotEndLimitMs - slotStartMs < task.durationMs) {continue;}
+    const availableMs = slotEndLimitMs - slotStartMs;
+    const cappedAvailableMs = getZoneLimitedAvailableMs(task, slotStartMs, availableMs, options);
+    if (cappedAvailableMs < task.durationMs) {continue;}
     const placement = {
       taskId: task.id,
       occurrenceId: task.occurrenceId,
@@ -349,15 +369,23 @@ function placeTaskInSingleSlot(task, freeSlots, now) {
       [...slots.slice(0, i), ...segments, ...slots.slice(i + 1)],
       placement
     );
-    return { success: true, placements: [placement], nextSlots: slots };
+    return {
+      success: true,
+      placements: [placement],
+      nextSlots: slots,
+      nextZoneUsage: options.zoneUsage
+        ? addPlacementsZoneUsage(options.zoneUsage, task, [placement], options.zoneById)
+        : null
+    };
   }
   return { success: false, placements: [], nextSlots: freeSlots };
 }
 
-function placeTaskInMultipleSlots(task, freeSlots, now) {
+function placeTaskInMultipleSlots(task, freeSlots, now, options = {}) {
   let remaining = task.durationMs;
   const placements = [];
   let slots = [...freeSlots];
+  const zoneUsage = options.zoneUsage ? cloneZoneUsage(options.zoneUsage) : null;
   const deadlineMs = task.deadline.getTime();
   const minRequired = Math.min(task.minBlockMs, task.durationMs);
 
@@ -371,9 +399,15 @@ function placeTaskInMultipleSlots(task, freeSlots, now) {
 
     const effectiveMin = Math.min(task.minBlockMs, remaining);
     const availableMs = slotEndLimitMs - slotStartMs;
-    if (availableMs < effectiveMin) {continue;}
+    const cappedAvailableMs = getZoneLimitedAvailableMs(
+      task,
+      slotStartMs,
+      availableMs,
+      zoneUsage ? { ...options, zoneUsage } : options
+    );
+    if (cappedAvailableMs < effectiveMin) {continue;}
 
-    const chunkMs = Math.min(remaining, availableMs);
+    const chunkMs = Math.min(remaining, cappedAvailableMs);
     const placement = {
       taskId: task.id,
       occurrenceId: task.occurrenceId,
@@ -384,6 +418,9 @@ function placeTaskInMultipleSlots(task, freeSlots, now) {
     };
     placements.push(placement);
     remaining -= chunkMs;
+    if (zoneUsage) {
+      addPlacementZoneUsage(zoneUsage, task, placement, options.zoneById);
+    }
 
     const segments = buildSlotSegments(
       slot,
@@ -402,15 +439,15 @@ function placeTaskInMultipleSlots(task, freeSlots, now) {
   if (remaining > 0) {
     return { success: false, placements: [], nextSlots: freeSlots };
   }
-  return { success: true, placements, nextSlots: slots };
+  return { success: true, placements, nextSlots: slots, nextZoneUsage: zoneUsage };
 }
 
 function attemptPlaceTaskInSlots(task, freeSlots, now, options = {}) {
   const requireSingleBlock = Boolean(options.requireSingleBlock);
   if (requireSingleBlock) {
-    return placeTaskInSingleSlot(task, freeSlots, now);
+    return placeTaskInSingleSlot(task, freeSlots, now, options);
   }
-  return placeTaskInMultipleSlots(task, freeSlots, now);
+  return placeTaskInMultipleSlots(task, freeSlots, now, options);
 }
 
 function getRegularSlots(freeSlots) {
@@ -455,7 +492,7 @@ function buildSequentialState(current, mode, result) {
 }
 
 function handleSequentialTask(task, state) {
-  const { parentState, slots, now, busy, sequentialInfoById } = state;
+  const { parentState, slots, now, busy, sequentialInfoById, zoneById, zoneUsage } = state;
   const placeTaskInSlotsFn = state.placeTaskInSlots || placeTaskInSlots;
   const info = sequentialInfoById.get(task.id);
   const ancestors = info?.ancestors || [];
@@ -495,7 +532,13 @@ function handleSequentialTask(task, state) {
   const requireSingleBlock = stateEntries.some(
     ({ ancestor }) => ancestor.mode === "sequential-single"
   );
-  const result = placeTaskInSlotsFn(candidate, availableSlots, now, { requireSingleBlock, allSlots: slots, busy });
+  const result = placeTaskInSlotsFn(candidate, availableSlots, now, {
+    requireSingleBlock,
+    allSlots: slots,
+    busy,
+    zoneById,
+    zoneUsage
+  });
   const nextSlots = result.success ? applyPlacementsToSlots(slots, result.placements) : slots;
   const nextStates = stateEntries.map(({ ancestor, current }) => ({
     ancestorId: ancestor.id,
@@ -507,6 +550,7 @@ function handleSequentialTask(task, state) {
     blocked: false,
     placements: result.placements,
     nextSlots,
+    nextZoneUsage: result.nextZoneUsage || zoneUsage || null,
     nextStates
   };
 }
@@ -536,9 +580,8 @@ export function scheduleTasks({
     pinnedTaskIds: filteredTaskIds,
     windows
   });
-  const tasksById = buildTaskMap(tasks);
-  const parentModeById = buildParentModeMap(tasks);
-  const subtaskOrderById = buildSubtaskOrderMap(tasks);
+  const zoneContext = buildZoneSchedulingContext(settings, tasks, pinnedState.scheduled);
+  const tasksById = buildTaskMap(tasks), parentModeById = buildParentModeMap(tasks), subtaskOrderById = buildSubtaskOrderMap(tasks);
   const sequentialInfoById = buildSequentialInfoMap(
     tasks,
     tasksById,
@@ -582,12 +625,12 @@ export function scheduleTasks({
     placeTaskInSlots: groupedPlaceTaskInSlots,
     getAvailableSlotsForTask,
     applyPlacementsToSlots,
-    buildSequentialState
+    buildSequentialState,
+    zoneContext
   });
 
   return {
-    scheduled,
-    unscheduled: Array.from(unscheduled),
+    scheduled, unscheduled: Array.from(unscheduled),
     ignored: [...new Set([...ignored, ...loopIgnored])],
     deferred: Array.from(deferred),
     freeSlotsCount: freeSlots.length

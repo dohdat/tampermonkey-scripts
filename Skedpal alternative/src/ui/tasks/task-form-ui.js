@@ -24,6 +24,7 @@ import {
   getSubsectionTemplate
 } from "../sections.js";
 import { renderTaskTimeMapOptions } from "../time-maps.js";
+import { renderTaskZoneOptions } from "../task-zones.js";
 import { repeatStore, setRepeatFromSelection } from "../repeat.js";
 import {
   buildSubtaskFormValues,
@@ -260,6 +261,7 @@ export function resetTaskForm(shouldClose = false) {
   renderTaskSectionOptions();
   resetTaskSubsectionSearch();
   renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], []);
+  renderTaskZoneOptions("");
   if (taskSubtaskScheduleWrap) {
     taskSubtaskScheduleWrap.classList.add("hidden");
   }
@@ -285,6 +287,7 @@ function setTaskFormBasics({
   startFrom = "",
   availabilityRules = [],
   timeMapOverrides = {},
+  zoneId = "",
   repeat = { ...DEFAULT_TASK_REPEAT },
   streakEnabled = DEFAULT_TASK_STREAK_ENABLED,
   suppressMissedRepeatNotifications = false,
@@ -309,10 +312,13 @@ function setTaskFormBasics({
   syncTaskDateClearButtons();
   renderTaskAvailabilityRules(availabilityRules);
   renderTaskTimeMapOverrides(timeMapOverrides);
+  renderTaskZoneOptions(zoneId);
   setCheckboxValue(taskStreakEnabledInput, streakEnabled);
   setCheckboxValue(taskSuppressMissedRepeatNotificationsInput, suppressMissedRepeatNotifications);
   setRepeatFromSelection(repeat, "task");
 }
+
+function getTaskZoneId(task) {return task?.zoneId || "";}
 
 function setTaskFormSectionFields(sectionId = "", subsectionId = "") {
   renderTaskSectionOptions(sectionId);
@@ -359,6 +365,7 @@ function applyTaskFormSubsectionTemplate(
   setTaskFormBasics(values);
   setTaskFormSectionFields(sectionId, subsectionId);
   renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], template?.timeMapIds || []);
+  renderTaskZoneOptions(values.zoneId || "");
   setTaskSubtaskScheduleMode(templateSubtaskScheduleMode);
   setTaskTemplateSelection(
     shouldApplyTaskTemplate ? template?.taskTemplateId || "" : ""
@@ -410,6 +417,7 @@ export function startSubtaskFromTask(task, options = {}) {
   setTaskFormBasics(buildSubtaskFormValues(task));
   setTaskFormSectionFields(task.section || "", task.subsection || "");
   renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], task.timeMapIds || []);
+  renderTaskZoneOptions(task.zoneId || "");
   setTaskSubtaskScheduleMode(resolveInheritedSubtaskScheduleMode(task));
   openTaskForm();
   if (options.switchView !== false) {
@@ -432,6 +440,7 @@ function populateTaskEditBasics(task) {
     startFrom: task.startFrom || "",
     availabilityRules: task.availabilityRules || [],
     timeMapOverrides: task.timeMapOverrides || {},
+    zoneId: getTaskZoneId(task),
     repeat: task.repeat,
     streakEnabled: task.streakEnabled,
     suppressMissedRepeatNotifications: task.suppressMissedRepeatNotifications,
@@ -465,6 +474,7 @@ export function openTaskEdit(task, options = {}) {
   renderTaskSectionOptions(task.section);
   renderTaskSubsectionOptions(task.subsection);
   renderTaskTimeMapOptions(state.tasksTimeMapsCache, task.timeMapIds);
+  renderTaskZoneOptions(task.zoneId || "");
   syncTaskEditScheduling(task, isParentTask);
   openTaskForm({ focusTarget: focusNotes ? "notes" : "title" });
   if (shouldSwitchView) {
@@ -517,6 +527,7 @@ export function openTemplateEditor(template) {
   setTaskFormMode({ type: "template-parent", templateId: values.id });
   setTaskFormBasics(values);
   renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], template?.timeMapIds || []);
+  renderTaskZoneOptions(values.zoneId || "");
   if (taskSubtaskScheduleWrap) {
     taskSubtaskScheduleWrap.classList.remove("hidden");
   }
@@ -543,6 +554,7 @@ export function openTemplateSubtaskEditor(template, subtask, parentSubtaskId = n
   setTaskFormBasics(values);
   const timeMapIds = resolveTemplateSubtaskTimeMapIds(subtask, template);
   renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], timeMapIds);
+  renderTaskZoneOptions(values.zoneId || template?.zoneId || "");
   if (taskSubtaskScheduleWrap) {
     taskSubtaskScheduleWrap.classList.add("hidden");
   }

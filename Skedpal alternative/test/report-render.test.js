@@ -1,5 +1,10 @@
 import assert from "assert";
 import { describe, it, beforeEach, afterEach } from "mocha";
+import FDBFactory from "fake-indexeddb/build/FDBFactory.js";
+import FDBKeyRange from "fake-indexeddb/build/FDBKeyRange.js";
+
+globalThis.indexedDB ??= new FDBFactory.default();
+globalThis.IDBKeyRange ??= FDBKeyRange.default;
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -157,6 +162,10 @@ const {
   buildTaskBatchesCard,
   getTaskBatchRows
 } = await import("../src/ui/report-task-batches-card.js");
+const {
+  buildZonesReportCard,
+  getZoneReportRows
+} = await import("../src/ui/report-zones-card.js");
 
 describe("report render", () => {
   beforeEach(() => {
@@ -175,6 +184,7 @@ describe("report render", () => {
     state.reportTimeMapTaskSearch = "";
     state.reportTimeMapUsageCache = null;
     state.reportTimeMapRenderCache = null;
+    state.settingsCache = { ...state.settingsCache, zones: [] };
     state.calendarExternalEvents = [];
     state.calendarExternalRangeKey = "";
     state.calendarExternalPendingKey = "";
@@ -207,15 +217,17 @@ describe("report render", () => {
     assert.ok(nav);
     assert.ok(card);
     assert.strictEqual(repeatCard, null);
-    assert.strictEqual(sectionButtons.length, 4);
+    assert.strictEqual(sectionButtons.length, 5);
     assert.strictEqual(sectionButtons[0].dataset.reportSection, "timemaps");
     assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "true");
-    assert.strictEqual(sectionButtons[1].dataset.reportSection, "repeats");
+    assert.strictEqual(sectionButtons[1].dataset.reportSection, "zones");
     assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[2].dataset.reportSection, "reminders");
+    assert.strictEqual(sectionButtons[2].dataset.reportSection, "repeats");
     assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[3].dataset.reportSection, "task-batches");
+    assert.strictEqual(sectionButtons[3].dataset.reportSection, "reminders");
     assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[4].dataset.reportSection, "task-batches");
+    assert.strictEqual(sectionButtons[4].attributes["aria-pressed"], "false");
     assert.strictEqual(domRefs.reportBadge.textContent, "");
     assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), true);
   });
@@ -236,9 +248,88 @@ describe("report render", () => {
     assert.strictEqual(timemapCard, null);
     assert.ok(repeatCard);
     assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "true");
-    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "true");
     assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[4].attributes["aria-pressed"], "false");
+  });
+
+  it("renders zone report rows and draggable task chips", () => {
+    state.reportActiveSection = "zones";
+    state.settingsCache = {
+      ...state.settingsCache,
+      zones: [
+        { id: "deep", name: "Deep Work", maxHoursPerDay: 3, maxHoursPerWeek: 12 },
+        { id: "admin", name: "Admin", maxHoursPerDay: 1, maxHoursPerWeek: null }
+      ]
+    };
+    renderReport([
+      { id: "focus", title: "Focus task", priority: 5, durationMin: 90, zoneId: "deep" },
+      { id: "alpha", title: "Alpha task", priority: 2, durationMin: "bad", zoneId: "deep" },
+      { id: "zeta", title: "Zeta task", priority: 2, durationMin: 0, zoneId: "deep" },
+      { id: "inbox", title: "Inbox task", priority: 2, durationMin: 30, zoneId: "" },
+      { id: "done", title: "Done task", completed: true, zoneId: "deep" }
+    ]);
+
+    const zoneCard = findByTestAttr(domRefs.reportList, "report-zones-card");
+    const names = findAllByTestAttr(domRefs.reportList, "report-zone-name");
+    const caps = findAllByTestAttr(domRefs.reportList, "report-zone-caps");
+    const counts = findAllByTestAttr(domRefs.reportList, "report-zone-count");
+    const rows = findAllByTestAttr(domRefs.reportList, "report-zone-row");
+    const chips = findAllByTestAttr(domRefs.reportList, "report-zone-task");
+    const labels = findAllByTestAttr(domRefs.reportList, "report-zone-task-label");
+
+    assert.ok(zoneCard);
+    assert.deepStrictEqual(names.map((name) => name.textContent), ["Admin", "Deep Work", "No zone"]);
+    assert.deepStrictEqual(caps.map((cap) => cap.textContent), [
+      "1h/day / No week cap",
+      "3h/day / 12h/week",
+      "No caps"
+    ]);
+    assert.deepStrictEqual(counts.map((count) => count.textContent), [
+      "0 tasks",
+      "3 tasks",
+      "1 task"
+    ]);
+    assert.deepStrictEqual(rows.map((row) => row.dataset.reportZoneId), ["admin", "deep", ""]);
+    assert.deepStrictEqual(labels.map((label) => label.textContent), [
+      "Focus task",
+      "Alpha task",
+      "Zeta task",
+      "Inbox task"
+    ]);
+    assert.deepStrictEqual(chips.map((chip) => chip.dataset.zoneTaskId), [
+      "focus",
+      "alpha",
+      "zeta",
+      "inbox"
+    ]);
+    assert.deepStrictEqual(chips.map((chip) => chip.draggable), [true, true, true, true]);
+  });
+
+  it("builds zone report fallback rows and empty cards", () => {
+    const emptyCard = buildZonesReportCard(null);
+    assert.strictEqual(findAllByTestAttr(emptyCard, "report-zone-row").length, 0);
+
+    const rows = getZoneReportRows(
+      [
+        null,
+        { title: "", priority: "bad", durationMin: -1, zoneId: "missing-zone" }
+      ],
+      { zones: null }
+    );
+    const card = buildZonesReportCard(rows);
+    const names = findAllByTestAttr(card, "report-zone-name");
+    const caps = findAllByTestAttr(card, "report-zone-caps");
+    const chips = findAllByTestAttr(card, "report-zone-task");
+    const labels = findAllByTestAttr(card, "report-zone-task-label");
+
+    assert.deepStrictEqual(names.map((name) => name.textContent), ["Unknown zone", "No zone"]);
+    assert.deepStrictEqual(caps.map((cap) => cap.textContent), ["Missing from settings", "No caps"]);
+    assert.deepStrictEqual(labels.map((label) => label.textContent), ["Untitled task"]);
+    assert.strictEqual(chips[0].draggable, false);
+    assert.strictEqual(chips[0].dataset.zoneTaskId, "");
+    assert.strictEqual(chips[0].dataset.priority, "0");
   });
 
   it("renders task batches from schedule groups", () => {
@@ -299,8 +390,11 @@ describe("report render", () => {
       chips[0].attributes["aria-label"],
       "Pay parents for childcare - Priority: P1 - highest priority - Open task in Tasks view"
     );
+    assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "false");
     assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "true");
+    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[4].attributes["aria-pressed"], "true");
   });
 
   it("builds task batch rows with fallback labels and empty states", () => {
@@ -410,8 +504,9 @@ describe("report render", () => {
     assert.ok(reminderCard);
     assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "false");
     assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "true");
-    assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "true");
+    assert.strictEqual(sectionButtons[4].attributes["aria-pressed"], "false");
   });
 
   it("renders only when the report view is active", () => {
@@ -1213,6 +1308,7 @@ describe("report render", () => {
       assert.ok(meta);
       assert.ok(searchInput);
       assert.ok(assignedTitle);
+      assert.strictEqual(row.dataset.reportTimemapId, "tm-over");
       assert.strictEqual(assignedTitle.textContent, "Tasks (2):");
       assert.strictEqual(assignedTasks.length, 2);
       assert.strictEqual(assignedLabels[0].textContent, "Beta task");
@@ -1223,6 +1319,10 @@ describe("report render", () => {
       assert.ok((assignedTasks[1].style.backgroundColor || "").includes("--color-green-500-rgb"));
       assert.strictEqual(assignedTasks[0].dataset.reportTimemapTask, "t201");
       assert.strictEqual(assignedTasks[1].dataset.reportTimemapTask, "t200");
+      assert.strictEqual(assignedTasks[0].dataset.reportTimemapSourceId, "tm-over");
+      assert.strictEqual(assignedTasks[1].dataset.reportTimemapSourceId, "tm-over");
+      assert.strictEqual(assignedTasks[0].draggable, true);
+      assert.strictEqual(assignedTasks[1].draggable, true);
       assert.strictEqual(overrideIndicators.length, 1);
       assert.strictEqual(overrideIndicators[0], assignedTasks[0].children[1]);
       assert.ok((overrideIndicators[0].className || "").includes("rounded-full"));

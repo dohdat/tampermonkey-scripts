@@ -10,6 +10,10 @@ import { readTaskDeadlineNotificationState } from "./task-deadline-notifications
 import { getTaskScheduleGroupFormValues } from "./task-schedule-group-form.js";
 import { uuid } from "../utils.js";
 
+function getTaskZoneId() {
+  return (domRefs.taskZoneSelect?.value || "").trim();
+}
+
 export function getTaskFormValues() {
   const timeMapIds = collectSelectedValues(domRefs.taskTimeMapOptions);
   return {
@@ -29,6 +33,7 @@ export function getTaskFormValues() {
     timeMapOverrides: collectTaskTimeMapOverrides(timeMapIds),
     section: domRefs.taskSectionSelect.value || (state.settingsCache.sections || [])[0]?.id || "",
     subsection: domRefs.taskSubsectionSelect.value || "",
+    zoneId: getTaskZoneId(),
     parentId: (domRefs.taskParentIdInput.value || "").trim(),
     ...getTaskScheduleGroupFormValues(domRefs),
     templateId: domRefs.taskTemplateSelect?.value || "",

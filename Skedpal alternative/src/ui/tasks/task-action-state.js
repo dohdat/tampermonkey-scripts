@@ -166,6 +166,7 @@ export function buildTaskActionPayload(options = {}) {
     notes: values.notes || "",
     createdAt: existingTask?.createdAt || now.toISOString(),
     timeMapIds: values.timeMapIds,
+    zoneId: values.zoneId || "",
     availabilityRules: normalizeAvailabilityRules(
       values.availabilityRules?.length ? values.availabilityRules : existingTask?.availabilityRules
     ),

@@ -8,6 +8,7 @@ import {
   REPORT_SECTION_REPEATS,
   REPORT_SECTION_TASK_BATCHES,
   REPORT_SECTION_TIMEMAPS,
+  REPORT_SECTION_ZONES,
   TEN,
   TWO,
   TASK_REPEAT_NONE,
@@ -45,6 +46,7 @@ import { buildReminderScheduleCard } from "./report-reminder-card.js";
 import { getReminderScheduleRows } from "./report-reminder-helpers.js";
 import { buildReportSectionLayout } from "./report-section-layout.js";
 import { buildTaskBatchesCard, getTaskBatchRows } from "./report-task-batches-card.js";
+import { buildZonesReportCard, getZoneReportRows } from "./report-zones-card.js";
 import { buildRepeatSummary } from "./repeat-summary.js";
 export { getUniqueAvailabilityMinutes };
 
@@ -394,6 +396,8 @@ function buildTimeMapUsageRow(row) {
   item.className =
     "relative overflow-hidden rounded-xl border-slate-800 bg-slate-950/50 px-3 py-2 text-xs text-slate-200";
   item.setAttribute("data-test-skedpal", "report-timemap-row");
+  item.setAttribute("data-report-timemap-drop", "true");
+  item.dataset.reportTimemapId = row.id || "";
   if (row.color) {
     item.style.borderColor = row.color;
   }
@@ -476,6 +480,7 @@ function buildStaticReportSectionCard(activeSectionId, tasks, repeatScheduleRows
       expandedSchedules: state.reportExpandedRepeatSchedules
     }),
     [REPORT_SECTION_TASK_BATCHES]: () => buildTaskBatchesCard(getTaskBatchRows(tasks)),
+    [REPORT_SECTION_ZONES]: () => buildZonesReportCard(getZoneReportRows(tasks, state.settingsCache)),
     [REPORT_SECTION_REMINDERS]: () => buildReminderScheduleCard(reminderScheduleRows, {
       expandedSchedules: state.reportExpandedReminderSchedules
     })

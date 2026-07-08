@@ -1152,23 +1152,29 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 [data-test-skedpal="task-background-grid"],
 [data-test-skedpal="animations-grid"],
 [data-test-skedpal="timemaps-grid"],
+[data-test-skedpal="task-zones-grid"],
 [data-test-skedpal="google-calendar-grid"],
 [data-test-skedpal="backup-grid"],
 [data-test-skedpal="reschedule-grid"]{display:grid;grid-template-columns:minmax(0,1fr)!important;align-items:start;gap:var(--space-0-85);min-width:0}
 [data-test-skedpal="settings-sections-grid"]{display:flex!important;flex-wrap:wrap;align-items:center;gap:var(--space-0-65)}
 [data-test-skedpal="task-templates-grid"],
-[data-test-skedpal="timemaps-grid"]{grid-template-columns:minmax(0,1fr) auto!important;align-items:start;column-gap:var(--space-1);row-gap:var(--space-0-35)}
+[data-test-skedpal="timemaps-grid"],
+[data-test-skedpal="task-zones-grid"]{grid-template-columns:minmax(0,1fr) auto!important;align-items:start;column-gap:var(--space-1);row-gap:var(--space-0-35)}
 [data-test-skedpal="task-templates-title-block"],
-[data-test-skedpal="timemaps-title-block"]{grid-column:1;grid-row:1}
+[data-test-skedpal="timemaps-title-block"],
+[data-test-skedpal="task-zones-title-block"]{grid-column:1;grid-row:1}
 [data-test-skedpal="task-templates-subtitle"],
-[data-test-skedpal="timemaps-subtitle"]{grid-column:1 / -1;grid-row:2}
+[data-test-skedpal="timemaps-subtitle"],
+[data-test-skedpal="task-zones-subtitle"]{grid-column:1 / -1;grid-row:2}
 [data-test-skedpal="task-templates-actions"],
-[data-test-skedpal="timemap-actions"]{grid-column:2;grid-row:1;align-self:start;justify-self:end}
+[data-test-skedpal="timemap-actions"],
+[data-test-skedpal="task-zone-actions"]{grid-column:2;grid-row:1;align-self:start;justify-self:end}
 [data-test-skedpal="sections-title-block"],
 [data-test-skedpal="task-templates-title-block"],
 [data-test-skedpal="task-background-title-block"],
 [data-test-skedpal="animations-title-block"],
 [data-test-skedpal="timemaps-title-block"],
+[data-test-skedpal="task-zones-title-block"],
 [data-test-skedpal="google-calendar-title-block"],
 [data-test-skedpal="backup-title-block"],
 [data-test-skedpal="reschedule-title-block"]{min-width:0}
@@ -1176,15 +1182,18 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 [data-test-skedpal="task-templates-subtitle"],
 [data-test-skedpal="task-background-subtitle"],
 [data-test-skedpal="animations-subtitle"],
-[data-test-skedpal="timemaps-subtitle"]{max-width:48rem;font-size:var(--font-size-sm);line-height:1.45;color:var(--color-slate-400)}
+[data-test-skedpal="timemaps-subtitle"],
+[data-test-skedpal="task-zones-subtitle"]{max-width:48rem;font-size:var(--font-size-sm);line-height:1.45;color:var(--color-slate-400)}
 [data-test-skedpal="section-list"],
 [data-test-skedpal="task-templates-actions"],
 [data-test-skedpal="timemap-actions"],
+[data-test-skedpal="task-zone-actions"],
 [data-test-skedpal="google-calendar-actions"],
 [data-test-skedpal="backup-actions"],
 [data-test-skedpal="reschedule-controls"]{min-width:0}
 [data-test-skedpal="task-templates-actions"],
 [data-test-skedpal="timemap-actions"],
+[data-test-skedpal="task-zone-actions"],
 [data-test-skedpal="google-calendar-actions"],
 [data-test-skedpal="backup-actions"]{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:var(--space-0-5)}
 [data-test-skedpal="reschedule-controls"]{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-0-75);padding:var(--space-0-85);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.62);border-radius:var(--size-18px);background:rgba(var(--color-slate-950-rgb),.34)}
@@ -1721,5 +1730,5 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 [class*="hover:border-lime"]:hover,[class*="hover:border-amber"]:hover{border-color:transparent!important;background-color:rgba(var(--color-lime-400-rgb),.1)!important}
 [class*="hover:border-orange"]:hover,[class*="hover:border-red"]:hover{border-color:transparent!important;background-color:rgba(var(--color-orange-400-rgb),.1)!important}
 [class*="hover:border-slate"]:hover{border-color:transparent!important;background-color:rgba(var(--color-slate-800-rgb),.72)!important}
-.task-modal__section,.subsection-modal__card,.settings-switch,.settings-switch--compact,.settings-general-card,[data-test-skedpal="settings-section-sidebar"],[data-test-skedpal="settings-compact-card"],[data-test-skedpal="settings-section-button"],[data-test-skedpal="task-card-surface"],[data-test-skedpal="task-template-card"],[data-test-skedpal="task-template-subtask-row"],[data-test-skedpal="timemap-card"],.date-picker-panel,.date-picker-card,.date-picker-calendar,.date-picker-summary,.date-picker-quick-option,.priority-dropdown__menu,.priority-dropdown__option,.calendar-guest-picker__menu,.calendar-guest-picker__option,.notification-center__item{border-radius:var(--radius-ui-sm)}
+.task-modal__section,.subsection-modal__card,.settings-switch,.settings-switch--compact,.settings-general-card,[data-test-skedpal="settings-section-sidebar"],[data-test-skedpal="settings-compact-card"],[data-test-skedpal="settings-section-button"],[data-test-skedpal="task-card-surface"],[data-test-skedpal="task-template-card"],[data-test-skedpal="task-template-subtask-row"],[data-test-skedpal="timemap-card"],[data-test-skedpal="task-zone-card"],.date-picker-panel,.date-picker-card,.date-picker-calendar,.date-picker-summary,.date-picker-quick-option,.priority-dropdown__menu,.priority-dropdown__option,.calendar-guest-picker__menu,.calendar-guest-picker__option,.notification-center__item{border-radius:var(--radius-ui-sm)}
 

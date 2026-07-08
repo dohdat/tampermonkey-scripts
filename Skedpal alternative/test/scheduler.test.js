@@ -3660,4 +3660,73 @@ describe("scheduler", () => {
     assert.strictEqual(result.scheduled.length, 1);
     assert.strictEqual(result.scheduled[0].taskId, "parent");
   });
+
+  it("respects zone max hours per day", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const timeMaps = [
+      { id: "tm-1", rules: [{ day: now.getDay(), startTime: "09:00", endTime: "12:00" }] }
+    ];
+    const tasks = ["t1", "t2"].map((id) => ({
+      id,
+      title: id,
+      durationMin: 60,
+      minBlockMin: 60,
+      priority: id === "t1" ? 5 : 4,
+      timeMapIds: ["tm-1"],
+      zoneId: "zone-a",
+      deadline: shiftDate(now, 0, 23, 59)
+    }));
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now,
+      settings: {
+        zones: [{ id: "zone-a", name: "Zone A", maxHoursPerDay: 1, maxHoursPerWeek: null }]
+      }
+    });
+
+    assert.strictEqual(result.scheduled.length, 1);
+    assert.deepStrictEqual(result.unscheduled.sort(), ["t2"]);
+  });
+
+  it("respects zone max hours per week", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const tomorrow = shiftDate(now, 1, 8, 0);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: [
+          { day: now.getDay(), startTime: "09:00", endTime: "10:00" },
+          { day: tomorrow.getDay(), startTime: "09:00", endTime: "10:00" }
+        ]
+      }
+    ];
+    const tasks = ["t1", "t2"].map((id, index) => ({
+      id,
+      title: id,
+      durationMin: 60,
+      minBlockMin: 60,
+      priority: 5 - index,
+      timeMapIds: ["tm-1"],
+      zoneId: "zone-a",
+      deadline: shiftDate(now, 1, 23, 59)
+    }));
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 2,
+      now,
+      settings: {
+        zones: [{ id: "zone-a", name: "Zone A", maxHoursPerDay: null, maxHoursPerWeek: 1 }]
+      }
+    });
+
+    assert.strictEqual(result.scheduled.length, 1);
+    assert.deepStrictEqual(result.unscheduled.sort(), ["t2"]);
+  });
 });

@@ -177,6 +177,7 @@ const elementIds = [
   "subsection-task-title",
   "subsection-task-link",
   "subsection-task-template",
+  "subsection-task-zone",
   "subsection-task-duration",
   "subsection-task-min-block",
   "subsection-task-priority",
@@ -218,6 +219,7 @@ const elementIds = [
   "task-subtask-schedule-wrap",
   "task-subtask-schedule",
   "task-template-select",
+  "task-zone",
   "task-streak-enabled"
 ];
 
@@ -225,6 +227,7 @@ const elementMap = new Map(elementIds.map((id) => [id, new FakeElement("div")]))
 elementMap.set("task-section", new FakeElement("select"));
 elementMap.set("task-subsection", new FakeElement("select"));
 elementMap.set("subsection-task-template", new FakeElement("select"));
+elementMap.set("subsection-task-zone", new FakeElement("select"));
 elementMap.set("subsection-task-schedule-group-id", new FakeElement("input"));
 elementMap.set("subsection-task-schedule-group-name", new FakeElement("input"));
 elementMap.set("subsection-task-schedule-group-clear", new FakeElement("button"));
@@ -236,6 +239,7 @@ elementMap.set("task-schedule-group-name", new FakeElement("input"));
 elementMap.set("task-schedule-group-clear", new FakeElement("button"));
 elementMap.set("task-subtask-schedule", new FakeElement("select"));
 elementMap.set("task-template-select", new FakeElement("select"));
+elementMap.set("task-zone", new FakeElement("select"));
 
 function resetElements() {
   for (const el of elementMap.values()) {
@@ -315,6 +319,7 @@ const originalTaskFormDomRefs = {
   taskSubtaskScheduleWrap: domRefs.taskSubtaskScheduleWrap,
   taskSubtaskScheduleSelect: domRefs.taskSubtaskScheduleSelect,
   taskTemplateSelect: domRefs.taskTemplateSelect,
+  taskZoneSelect: domRefs.taskZoneSelect,
   taskLinkClearBtn: domRefs.taskLinkClearBtn,
   taskTitleHelper: domRefs.taskTitleHelper,
   taskTitleConversionPreview: domRefs.taskTitleConversionPreview,
@@ -345,6 +350,7 @@ function wireDomRefs() {
   domRefs.subsectionTaskTitleInput = elementMap.get("subsection-task-title");
   domRefs.subsectionTaskLinkInput = elementMap.get("subsection-task-link");
   domRefs.subsectionTaskTemplateSelect = elementMap.get("subsection-task-template");
+  domRefs.subsectionTaskZoneSelect = elementMap.get("subsection-task-zone");
   domRefs.subsectionTaskDurationInput = elementMap.get("subsection-task-duration");
   domRefs.subsectionTaskMinBlockInput = elementMap.get("subsection-task-min-block");
   domRefs.subsectionTaskPriorityInput = elementMap.get("subsection-task-priority");
@@ -385,6 +391,7 @@ function wireDomRefs() {
   domRefs.taskSubtaskScheduleWrap = elementMap.get("task-subtask-schedule-wrap");
   domRefs.taskSubtaskScheduleSelect = elementMap.get("task-subtask-schedule");
   domRefs.taskTemplateSelect = elementMap.get("task-template-select");
+  domRefs.taskZoneSelect = elementMap.get("task-zone");
   domRefs.taskLinkClearBtn = null;
   domRefs.taskTitleHelper = elementMap.get("task-title-helper");
   domRefs.taskTitleConversionPreview = elementMap.get("task-title-conversion-preview");
@@ -1019,6 +1026,7 @@ describe("sections ui", () => {
 
   it("inherits parent subsection template when adding a child", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.settingsCache.zones = [{ id: "zone-focus", name: "Focus" }];
     state.taskTemplatesCache = [{ id: "tpl-1", title: "Bugfix Template" }];
     state.settingsCache.subsections = {
       s1: [
@@ -1040,6 +1048,7 @@ describe("sections ui", () => {
             scheduleGroupMode: "same-day",
             repeat: { type: "none" },
             timeMapIds: ["tm-1"],
+            zoneId: "zone-focus",
             subtaskScheduleMode: "sequential"
           }
         }
@@ -1053,6 +1062,7 @@ describe("sections ui", () => {
     assert.strictEqual(domRefs.subsectionTaskTitleInput.value, "Template task");
     assert.strictEqual(domRefs.subsectionTaskLinkInput.value, "https://example.com");
     assert.strictEqual(domRefs.subsectionTaskTemplateSelect.value, "tpl-1");
+    assert.strictEqual(domRefs.subsectionTaskZoneSelect.value, "zone-focus");
     assert.strictEqual(domRefs.subsectionTaskDurationInput.value, "45m");
     assert.strictEqual(domRefs.subsectionTaskMinBlockInput.value, "1h");
     assert.strictEqual(domRefs.subsectionTaskPriorityInput.value, "1");
@@ -1241,6 +1251,7 @@ describe("sections ui", () => {
 
   it("saves edits when submitting an existing subsection form", async () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.settingsCache.zones = [{ id: "zone-admin", name: "Admin" }];
     state.taskTemplatesCache = [{ id: "tpl-1", title: "Default Template" }];
     state.tasksTimeMapsCache = [{ id: "tm-work", name: "Work" }];
     state.settingsCache.subsections = {
@@ -1250,6 +1261,7 @@ describe("sections ui", () => {
 
     domRefs.subsectionNameInput.value = "Deep Work";
     domRefs.subsectionTaskTemplateSelect.value = "tpl-1";
+    domRefs.subsectionTaskZoneSelect.value = "zone-admin";
     domRefs.subsectionTaskReminderDaysInput.value = "4";
     domRefs.subsectionTaskScheduleGroupIdInput.value = "group-1";
     domRefs.subsectionTaskScheduleGroupNameInput.value = "Parents errands";
@@ -1262,6 +1274,7 @@ describe("sections ui", () => {
     assert.strictEqual(state.settingsCache.subsections.s1[0].schedulingDisabled, true);
     assert.strictEqual(state.settingsCache.subsections.s1[0].showWhenEmptyInFavorites, true);
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.taskTemplateId, "tpl-1");
+    assert.strictEqual(state.settingsCache.subsections.s1[0].template.zoneId, "zone-admin");
     assert.deepStrictEqual(state.settingsCache.subsections.s1[0].template.reminderDays, [4]);
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.scheduleGroupId, "group-1");
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.scheduleGroupName, "Parents errands");
@@ -1850,6 +1863,7 @@ describe("sections ui", () => {
 
   it("syncs new task form values from the selected subsection template", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.settingsCache.zones = [{ id: "zone-focus", name: "Focus" }];
     state.taskTemplatesCache = [{ id: "tpl-1", title: "Planning Template" }];
     state.settingsCache.subsections = {
       s1: [
@@ -1869,6 +1883,7 @@ describe("sections ui", () => {
             scheduleGroupName: "Parents errands",
             scheduleGroupMode: "same-day",
             repeat: { type: "none" },
+            zoneId: "zone-focus",
             subtaskScheduleMode: "sequential"
           }
         }
@@ -1897,6 +1912,7 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-schedule-group-name").value, "Parents errands");
     assert.strictEqual(elementMap.get("task-subtask-schedule").value, "sequential");
     assert.strictEqual(elementMap.get("task-template-select").value, "tpl-1");
+    assert.strictEqual(elementMap.get("task-zone").value, "zone-focus");
   });
 
   it("does not copy subsection reference links into new task links", () => {

@@ -313,6 +313,7 @@ export function buildQuickCreateTask({
     link: String(link || "").trim(),
     notes: template?.notes || "",
     timeMapIds: resolveDefaultTimeMapIds(settings, timeMaps, template),
+    zoneId: template?.zoneId || "",
     availabilityRules: cloneArray(template?.availabilityRules),
     timeMapOverrides: { ...(template?.timeMapOverrides || {}) },
     ...resolveTemplateScheduleGroup(template),

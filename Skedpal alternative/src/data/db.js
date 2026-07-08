@@ -25,6 +25,7 @@ const DEFAULT_SETTINGS = {
   staleOneOffTaskDays: STALE_ONE_OFF_TASK_DAYS_DEFAULT,
   [STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY]: {},
   defaultTimeMapId: null,
+  zones: [],
   autoSortNewTasks: AUTO_SORT_NEW_TASKS_DEFAULT,
   taskCompletionSoundEnabled: TASK_COMPLETION_SOUND_ENABLED_DEFAULT,
   animationsEnabled: true,

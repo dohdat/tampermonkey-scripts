@@ -73,6 +73,8 @@ import { setupTaskLinkEditor } from "./tasks/task-link-editor.js";
 import { setupTaskScheduleGroupListeners } from "./tasks/task-schedule-group-listeners.js";
 import { isGrammarFixEnabled, syncTaskGrammarFeature } from "./tasks/task-grammar-feature.js";
 import { setupReportTaskBatchListeners } from "./report-task-batches-listeners.js";
+import { setupReportTimeMapListeners } from "./report-timemap-listeners.js";
+import { setupReportZoneListeners } from "./report-zones-listeners.js";
 import {
   clearReportRepeatDragState,
   handleReportReminderMoreToggleClick,
@@ -572,6 +574,8 @@ function setupTaskLists(cleanupFns) {
     );
     cleanupFns.push(() => reportList.removeEventListener("input", handleReportListInputEvent));
     cleanupFns.push(setupReportTaskBatchListeners(reportList));
+    cleanupFns.push(setupReportTimeMapListeners(reportList));
+    cleanupFns.push(setupReportZoneListeners(reportList));
     cleanupFns.push(() =>
       reportList.removeEventListener("dragstart", handleReportRepeatTaskDragStart)
     );

@@ -369,7 +369,36 @@ function appendAssignedTaskLabel(taskBtn, task) {
   }
 }
 
+function buildAssignedTaskButton(task, timeMapId) {
+  const rawPriority = Number(task.priority) || 0;
+  const boundedPriority = Math.min(PRIORITY_MAX, Math.max(PRIORITY_MIN, rawPriority));
+  const priorityRgbVar =
+    REPORT_PRIORITY_RGB_VAR_BY_VALUE[boundedPriority] || "--color-slate-400-rgb";
+  const taskBtn = document.createElement("button");
+  taskBtn.type = "button";
+  taskBtn.draggable = Boolean(task.id && timeMapId);
+  taskBtn.className =
+    "inline-flex max-w-full cursor-grab items-center rounded px-1.5 py-0.5 text-xs text-slate-100 transition-colors hover:brightness-110 active:cursor-grabbing";
+  taskBtn.setAttribute("data-test-skedpal", "report-timemap-assigned-task");
+  taskBtn.setAttribute("data-report-timemap-task", task.id || "");
+  taskBtn.setAttribute("data-report-timemap-source-id", timeMapId);
+  taskBtn.dataset.reportTimemapTask = task.id || "";
+  taskBtn.dataset.reportTimemapSourceId = timeMapId;
+  taskBtn.dataset.sectionId = task.sectionId || "";
+  taskBtn.dataset.subsectionId = task.subsectionId || "";
+  taskBtn.dataset.priority = String(rawPriority);
+  taskBtn.setAttribute(
+    "aria-label",
+    `${task.title || "Untitled task"} - Priority: ${getPriorityLabel(boundedPriority)} - Open task in Tasks view`
+  );
+  taskBtn.style.backgroundColor = `rgba(var(${priorityRgbVar}), .30)`;
+  taskBtn.style.border = `1px solid rgba(var(${priorityRgbVar}), .78)`;
+  appendAssignedTaskLabel(taskBtn, task);
+  return taskBtn;
+}
+
 export function buildTimeMapAssignedTasksBlock(row) {
+  const timeMapId = String(row?.id || "");
   const wrap = document.createElement("div");
   wrap.className = "relative mt-2";
   wrap.setAttribute("data-test-skedpal", "report-timemap-assigned");
@@ -387,38 +416,13 @@ export function buildTimeMapAssignedTasksBlock(row) {
   title.textContent = `Tasks (${row.assignedTaskCount}):`;
   wrap.appendChild(title);
 
-  const buildAssignedTaskButton = (task) => {
-    const rawPriority = Number(task.priority) || 0;
-    const boundedPriority = Math.min(PRIORITY_MAX, Math.max(PRIORITY_MIN, rawPriority));
-    const priorityRgbVar =
-      REPORT_PRIORITY_RGB_VAR_BY_VALUE[boundedPriority] || "--color-slate-400-rgb";
-    const taskBtn = document.createElement("button");
-    taskBtn.type = "button";
-    taskBtn.className =
-      "inline-flex max-w-full items-center rounded px-1.5 py-0.5 text-xs text-slate-100 transition-colors hover:brightness-110";
-    taskBtn.setAttribute("data-test-skedpal", "report-timemap-assigned-task");
-    taskBtn.setAttribute("data-report-timemap-task", task.id || "");
-    taskBtn.dataset.reportTimemapTask = task.id || "";
-    taskBtn.dataset.sectionId = task.sectionId || "";
-    taskBtn.dataset.subsectionId = task.subsectionId || "";
-    taskBtn.dataset.priority = String(rawPriority);
-    taskBtn.setAttribute(
-      "aria-label",
-      `${task.title || "Untitled task"} - Priority: ${getPriorityLabel(boundedPriority)} - Open task in Tasks view`
-    );
-    taskBtn.style.backgroundColor = `rgba(var(${priorityRgbVar}), .30)`;
-    taskBtn.style.border = `1px solid rgba(var(${priorityRgbVar}), .78)`;
-    appendAssignedTaskLabel(taskBtn, task);
-    return taskBtn;
-  };
-
   const list = document.createElement("div");
   list.className = "mt-1 flex flex-wrap items-center gap-1.5";
   list.setAttribute("data-test-skedpal", "report-timemap-assigned-list");
   const previewTasks = row.assignedTasks.slice(0, REPORT_TIMEMAP_ASSIGNED_PREVIEW_COUNT);
   const hiddenTasks = row.assignedTasks.slice(REPORT_TIMEMAP_ASSIGNED_PREVIEW_COUNT);
   previewTasks.forEach((task) => {
-    list.appendChild(buildAssignedTaskButton(task));
+    list.appendChild(buildAssignedTaskButton(task, timeMapId));
   });
   if (hiddenTasks.length) {
     const moreWrap = document.createElement("div");
@@ -437,7 +441,7 @@ export function buildTimeMapAssignedTasksBlock(row) {
     moreList.className = "mt-1 hidden flex flex-wrap items-center gap-1.5";
     moreList.setAttribute("data-test-skedpal", "report-timemap-assigned-more-list");
     hiddenTasks.forEach((task) => {
-      moreList.appendChild(buildAssignedTaskButton(task));
+      moreList.appendChild(buildAssignedTaskButton(task, timeMapId));
     });
     moreWrap.appendChild(moreList);
     moreWrap.appendChild(toggleBtn);

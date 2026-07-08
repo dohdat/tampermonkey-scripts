@@ -239,7 +239,7 @@ export function getInheritedSubtaskFields(parentTask) {
     section: normalizeInheritedString(parentTask.section),
     subsection: normalizeInheritedString(parentTask.subsection),
     durationMin: normalizeInheritedNumber(parentTask.durationMin),
-    timeMapIds: cloneInheritedTimeMapIds(parentTask.timeMapIds),
+    timeMapIds: cloneInheritedTimeMapIds(parentTask.timeMapIds), zoneId: normalizeInheritedString(parentTask.zoneId),
     availabilityRules: cloneInheritedAvailabilityRules(parentTask.availabilityRules),
     timeMapOverrides: normalizeTimeMapOverrides(parentTask.timeMapOverrides),
     priority: normalizeInheritedNumber(parentTask.priority),

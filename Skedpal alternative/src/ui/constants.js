@@ -42,13 +42,14 @@ export const REPORT_REPEAT_DRAG_SOURCE_OPACITY = "0.6";
 export const REPORT_REPEAT_DROP_TARGET_OUTLINE = "2px solid rgba(163, 230, 53, 0.7)";
 export const REPORT_REPEAT_DROP_TARGET_OUTLINE_OFFSET = "2px";
 export const REPORT_SECTION_TIMEMAPS = "timemaps";
+export const REPORT_SECTION_ZONES = "zones";
 export const REPORT_SECTION_REPEATS = "repeats";
 export const REPORT_SECTION_REMINDERS = "reminders";
 export const REPORT_SECTION_TASK_BATCHES = "task-batches";
 export const SETTINGS_SECTION_SECTIONS = "sections";
 export const SETTINGS_SECTION_TEMPLATES = "templates";
 export const SETTINGS_SECTION_COLORS = "colors";
-export const SETTINGS_SECTION_TIMEMAPS = "timemaps", SETTINGS_SECTION_SKILLS = "skills";
+export const SETTINGS_SECTION_TIMEMAPS = "timemaps", SETTINGS_SECTION_ZONES = "zones", SETTINGS_SECTION_SKILLS = "skills";
 export const SETTINGS_SECTION_CALENDAR = "calendar";
 export const SETTINGS_SECTION_BACKUP = "backup";
 export const SETTINGS_SECTION_RESCHEDULE = "reschedule";
@@ -62,11 +63,12 @@ export const REPORT_TIMEMAP_SEARCH_IGNORED_WORDS = Object.freeze([
   "the",
   "to"
 ]);
-export const REPORT_SECTION_OPTIONS = Object.freeze([{ id: REPORT_SECTION_TIMEMAPS, label: "TimeMaps" }, { id: REPORT_SECTION_REPEATS, label: "Repeats" }, { id: REPORT_SECTION_REMINDERS, label: "Reminders" }, { id: REPORT_SECTION_TASK_BATCHES, label: "Task Batches" }]);
+export const REPORT_SECTION_OPTIONS = Object.freeze([{ id: REPORT_SECTION_TIMEMAPS, label: "TimeMaps" }, { id: REPORT_SECTION_ZONES, label: "Zones" }, { id: REPORT_SECTION_REPEATS, label: "Repeats" }, { id: REPORT_SECTION_REMINDERS, label: "Reminders" }, { id: REPORT_SECTION_TASK_BATCHES, label: "Task Batches" }]);
 export const SETTINGS_SECTION_OPTIONS = Object.freeze([
   { id: SETTINGS_SECTION_GENERAL, label: "General" },
   { id: SETTINGS_SECTION_TEMPLATES, label: "Templates" },
   { id: SETTINGS_SECTION_TIMEMAPS, label: "TimeMaps" },
+  { id: SETTINGS_SECTION_ZONES, label: "Zones" },
   { id: SETTINGS_SECTION_SKILLS, label: "Skills" }
 ]);
 export const FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS = 140;
@@ -369,6 +371,7 @@ export const domRefs = {
   taskScheduleGroupWrap: document.getElementById("task-schedule-group-wrap"),
   taskSectionSelect: document.getElementById("task-section"),
   taskSubsectionSelect: document.getElementById("task-subsection"),
+  taskZoneSelect: document.getElementById("task-zone"),
   taskTemplateSelect: document.getElementById("task-template-select"),
   taskSectionField: document.querySelector
     ? document.querySelector("[data-test-skedpal='task-section-field']")
@@ -456,6 +459,7 @@ export const domRefs = {
   subsectionTaskTitleInput: document.getElementById("subsection-task-title"),
   subsectionTaskLinkInput: document.getElementById("subsection-task-link"),
   subsectionTaskTemplateSelect: document.getElementById("subsection-task-template"),
+  subsectionTaskZoneSelect: document.getElementById("subsection-task-zone"),
   subsectionTaskDurationInput: document.getElementById("subsection-task-duration"),
   subsectionTaskDurationIncreaseBtn: document.querySelector
     ? document.querySelector("[data-test-skedpal='subsection-task-duration-increase']")

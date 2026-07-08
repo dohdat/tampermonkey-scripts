@@ -26,6 +26,7 @@ export const DEFAULT_SUBSECTION_TEMPLATE = {
   scheduleGroupMode: "",
   repeat: { ...DEFAULT_TASK_REPEAT },
   timeMapIds: [],
+  zoneId: "",
   subtaskScheduleMode: SUBTASK_SCHEDULE_PARALLEL
 };
 

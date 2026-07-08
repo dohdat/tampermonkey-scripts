@@ -497,11 +497,13 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-settings-section="templates"'));
     assert.ok(markup.includes('data-settings-section="skills"'));
     assert.ok(markup.includes('data-settings-section="timemaps"'));
+    assert.ok(markup.includes('data-settings-section="zones"'));
     assert.ok(markup.includes('data-settings-section="general"'));
     assert.ok(markup.includes('class="hidden w-full rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"\n                data-test-skedpal="settings-section-button"\n                data-settings-section="skills"\n                aria-pressed="false"\n                hidden'));
     assert.ok(markup.includes('data-settings-panel="templates"'));
     assert.ok(markup.includes('data-settings-panel="skills"'));
     assert.ok(markup.includes('data-settings-panel="timemaps"'));
+    assert.ok(markup.includes('data-settings-panel="zones"'));
     assert.ok(markup.includes('data-settings-panel="general"'));
     assert.ok(markup.includes('data-test-skedpal="settings-codex-features"'));
     assert.ok(markup.includes('data-test-skedpal="codex-chat-enabled-checkbox"'));
@@ -512,10 +514,12 @@ describe("app shell layout", () => {
     const generalIndex = markup.indexOf('data-settings-section="general"');
     const templatesIndex = markup.indexOf('data-settings-section="templates"');
     const timemapsIndex = markup.indexOf('data-settings-section="timemaps"');
+    const zonesIndex = markup.indexOf('data-settings-section="zones"');
     const skillsIndex = markup.indexOf('data-settings-section="skills"');
     assert.ok(generalIndex < templatesIndex);
     assert.ok(templatesIndex < timemapsIndex);
-    assert.ok(timemapsIndex < skillsIndex);
+    assert.ok(timemapsIndex < zonesIndex);
+    assert.ok(zonesIndex < skillsIndex);
     assert.ok(markup.includes('data-test-skedpal="settings-chat-skills"'));
     assert.ok(markup.includes('data-test-skedpal="chat-skill-add"'));
     assert.ok(markup.includes('data-test-skedpal="chat-skill-modal"'));
@@ -729,6 +733,20 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .open-in-new-tab-icon{opacity:0!important;transform:none!important;transition:none!important}')
     );
+  });
+
+  it("adds zones settings for scheduler caps", () => {
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    assert.ok(markup.includes('data-test-skedpal="settings-zones" data-settings-panel="zones"'));
+    assert.ok(markup.includes('data-test-skedpal="task-zones-grid"'));
+    assert.ok(markup.includes('data-test-skedpal="task-zone-actions"'));
+    assert.ok(markup.includes('data-test-skedpal="task-zone-new"'));
+    assert.ok(markup.includes('id="task-zone-form"'));
+    assert.ok(markup.includes('id="task-zone-name"'));
+    assert.ok(markup.includes('id="task-zone-max-day"'));
+    assert.ok(markup.includes('id="task-zone-max-week"'));
+    assert.ok(markup.includes('id="task-zone-list"'));
   });
 
   it("uses compact week-calendar rules for narrower desktop widths", () => {

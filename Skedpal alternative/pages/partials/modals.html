@@ -762,6 +762,24 @@
                   </option>
                 </select>
               </label>
+              <label class="field task-modal__optional-field" data-test-skedpal="task-zone-field">
+                <span class="field-label" data-test-skedpal="task-zone-label">
+                  Zone
+                </span>
+                <select
+                  id="task-zone"
+                  class="field-input"
+                  data-test-skedpal="task-zone-select"
+                >
+                  <option
+                    value=""
+                    selected
+                    data-test-skedpal="task-zone-option-none"
+                  >
+                    No zone
+                  </option>
+                </select>
+              </label>
             </div>
           </div>
         </div>
@@ -2661,6 +2679,18 @@
                     class="field-input"
                     data-test-skedpal="subsection-task-template-select"
                   ></select>
+                </label>
+                <label class="field" data-test-skedpal="subsection-modal-zone-field">
+                  <span class="field-label">Default zone</span>
+                  <select
+                    id="subsection-task-zone"
+                    class="field-input"
+                    data-test-skedpal="subsection-task-zone-select"
+                  >
+                    <option value="" selected data-test-skedpal="subsection-task-zone-option-none">
+                      No zone
+                    </option>
+                  </select>
                 </label>
                 <input type="hidden" id="subsection-task-schedule-group-id" data-test-skedpal="subsection-task-schedule-group-id" />
                 <div class="field" id="subsection-task-schedule-group-wrap" data-test-skedpal="subsection-task-schedule-group-wrap">

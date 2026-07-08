@@ -25,7 +25,8 @@ import { repeatStore, setRepeatFromSelection, syncSubsectionRepeatLabel } from "
 import { renderTimeMapOptions } from "./time-maps.js";
 import { renderFavoriteShortcuts } from "./sections-favorites.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
-import { renderTaskTemplateSelect } from "./tasks/task-template-select.js";
+import { renderSubsectionTaskTemplateOptions } from "./subsection-task-template-options.js";
+import { renderZoneOptions } from "./task-zones.js";
 import {
   applySubsectionScheduleGroupTemplate,
   getSubsectionScheduleGroupTemplateValues,
@@ -36,7 +37,6 @@ import { DEFAULT_SUBSECTION_TEMPLATE, formatReminderDayValue, formatTemplateDate
 import { clearSubsectionTimeMapValidation, collectRequiredSubsectionTimeMapIds, validateSubsectionTimeMapContainer } from "./subsection-timemap-validation.js";
 
 export { findSubsectionMatchByReferenceLink } from "./sections-data.js";
-
 const {
   sectionList,
   sectionInput,
@@ -49,6 +49,7 @@ const {
   subsectionTaskTitleInput,
   subsectionTaskLinkInput,
   subsectionTaskTemplateSelect,
+  subsectionTaskZoneSelect,
   subsectionTaskDurationInput,
   subsectionTaskMinBlockInput,
   subsectionTaskPriorityInput,
@@ -65,7 +66,6 @@ const {
 let editingSubsectionId = "";
 let editingSectionId = "";
 let subsectionMinuteHelperCleanup = null;
-
 async function runLoadTasks() {
   const testOverride = globalThis?.__skedpalTestLoadTasks;
   if (typeof testOverride === "function") {
@@ -230,22 +230,12 @@ export function getSubsectionTemplate(sectionId, subsectionId) {
   return sub?.template || null;
 }
 
-function renderSubsectionTaskTemplateOptions(selectedTemplateId = "") {
-  renderTaskTemplateSelect(subsectionTaskTemplateSelect, state.taskTemplatesCache || [], {
-    placeholderText: "No default template",
-    emptyText: "No templates yet",
-    placeholderTestId: "subsection-task-template-placeholder",
-    emptyTestId: "subsection-task-template-empty",
-    optionTestId: "subsection-task-template-option",
-    selectedValue: selectedTemplateId
-  });
-}
-
 function buildSubsectionTemplateFromInputs() {
   return {
     title: getInputValue(subsectionTaskTitleInput, ""),
     link: getInputValue(subsectionTaskLinkInput, ""),
     taskTemplateId: getInputValue(subsectionTaskTemplateSelect, ""),
+    zoneId: getInputValue(subsectionTaskZoneSelect, ""),
     durationMin: getMinutesInputValue(subsectionTaskDurationInput, DEFAULT_TASK_DURATION_MIN),
     minBlockMin: getMinutesInputValue(subsectionTaskMinBlockInput, DEFAULT_TASK_MIN_BLOCK_MIN),
     priority: getNumberInputValue(subsectionTaskPriorityInput, DEFAULT_TASK_PRIORITY),
@@ -329,7 +319,8 @@ function setupSubsectionMinuteHelperListeners() {
 function applySubsectionTemplateFields(template, existing = null) {
   setInputValue(subsectionTaskTitleInput, template.title || "");
   setInputValue(subsectionTaskLinkInput, template.link || "");
-  renderSubsectionTaskTemplateOptions(template.taskTemplateId || "");
+  renderSubsectionTaskTemplateOptions(subsectionTaskTemplateSelect, template.taskTemplateId || "");
+  renderZoneOptions(subsectionTaskZoneSelect, template.zoneId || "");
   setMinutesInputValue(subsectionTaskDurationInput, template.durationMin || DEFAULT_TASK_DURATION_MIN);
   setMinutesInputValue(subsectionTaskMinBlockInput, template.minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
   setInputValue(subsectionTaskPriorityInput, String(template.priority || DEFAULT_TASK_PRIORITY));

@@ -1,3 +1,5 @@
+import { cloneZoneUsage } from "./zone-utils.js";
+
 function updateSequentialStateForPinned(task, placements, parentState, sequentialInfoById, buildSequentialState) {
   if (!placements.length) {return;}
   const info = sequentialInfoById.get(task.id);
@@ -33,6 +35,70 @@ function seedSequentialStateForPinnedTasks(
   });
 }
 
+function createLoopState(slots, zoneContext) {
+  return {
+    workingSlots: slots,
+    zoneUsage: zoneContext?.usage ? cloneZoneUsage(zoneContext.usage) : null,
+    zoneById: zoneContext?.zoneById || null
+  };
+}
+
+function buildZonePlacementOptions(loopState) {
+  return {
+    zoneById: loopState.zoneById,
+    zoneUsage: loopState.zoneUsage
+  };
+}
+
+function updateZoneUsage(loopState, nextZoneUsage) {
+  if (nextZoneUsage) {
+    loopState.zoneUsage = nextZoneUsage;
+  }
+}
+
+function applySequentialResult(sequentialResult, collections, loopState, parentState) {
+  if (sequentialResult.success) {
+    collections.scheduled.push(...sequentialResult.placements);
+    loopState.workingSlots = sequentialResult.nextSlots;
+    updateZoneUsage(loopState, sequentialResult.nextZoneUsage);
+  } else if (sequentialResult.ignored) {
+    collections.ignored.add(sequentialResult.taskId);
+  } else if (sequentialResult.blocked) {
+    collections.deferred.add(sequentialResult.taskId);
+  } else {
+    collections.unscheduled.add(sequentialResult.taskId);
+  }
+  sequentialResult.nextStates?.forEach(({ ancestorId, state }) => {
+    parentState.set(ancestorId, state);
+  });
+}
+
+function applyPlacementResult(task, result, collections, loopState, applyPlacementsToSlots) {
+  if (result.success) {
+    collections.scheduled.push(...result.placements);
+    loopState.workingSlots = applyPlacementsToSlots(loopState.workingSlots, result.placements);
+    updateZoneUsage(loopState, result.nextZoneUsage);
+  } else if (result.ignored) {
+    collections.ignored.add(task.id);
+  } else {
+    collections.unscheduled.add(task.id);
+  }
+}
+
+function handlePinnedCandidate(task, pinnedState, parentState, sequentialInfoById, buildSequentialState) {
+  if (!pinnedState.pinnedOccurrenceSet.has(task.occurrenceId)) {return false;}
+  const pinnedPlacementsForTask =
+    pinnedState.pinnedByOccurrence.get(task.occurrenceId) || [];
+  updateSequentialStateForPinned(
+    task,
+    pinnedPlacementsForTask,
+    parentState,
+    sequentialInfoById,
+    buildSequentialState
+  );
+  return true;
+}
+
 export function runSchedulingLoop({
   sortedCandidates,
   slots,
@@ -45,73 +111,49 @@ export function runSchedulingLoop({
   placeTaskInSlots,
   getAvailableSlotsForTask,
   applyPlacementsToSlots,
-  buildSequentialState
+  buildSequentialState,
+  zoneContext = null
 }) {
-  const scheduled = [...pinnedState.scheduled];
-  const unscheduled = new Set(initialUnscheduled);
-  const deferred = new Set();
-  const ignored = new Set();
+  const collections = {
+    scheduled: [...pinnedState.scheduled],
+    unscheduled: new Set(initialUnscheduled),
+    deferred: new Set(),
+    ignored: new Set()
+  };
   const parentState = new Map();
-  let workingSlots = slots;
+  const loopState = createLoopState(slots, zoneContext);
 
   seedSequentialStateForPinnedTasks(parentState, pinnedState, sequentialInfoById, buildSequentialState);
 
   sortedCandidates.forEach((task) => {
-    if (pinnedState.pinnedOccurrenceSet.has(task.occurrenceId)) {
-      const pinnedPlacementsForTask =
-        pinnedState.pinnedByOccurrence.get(task.occurrenceId) || [];
-      updateSequentialStateForPinned(
-        task,
-        pinnedPlacementsForTask,
-        parentState,
-        sequentialInfoById,
-        buildSequentialState
-      );
+    if (handlePinnedCandidate(task, pinnedState, parentState, sequentialInfoById, buildSequentialState)) {
       return;
     }
     const sequentialResult = handleSequentialTask(task, {
       parentState,
-      slots: workingSlots,
+      slots: loopState.workingSlots,
       now,
       busy,
       sequentialInfoById,
-      placeTaskInSlots
+      placeTaskInSlots,
+      ...buildZonePlacementOptions(loopState)
     });
     if (sequentialResult?.handled) {
-      if (sequentialResult.success) {
-        scheduled.push(...sequentialResult.placements);
-        workingSlots = sequentialResult.nextSlots;
-      } else if (sequentialResult.ignored) {
-        ignored.add(task.id);
-      } else {
-        if (sequentialResult.blocked) {
-          deferred.add(task.id);
-        } else {
-          unscheduled.add(task.id);
-        }
-      }
-      sequentialResult.nextStates?.forEach(({ ancestorId, state }) => {
-        parentState.set(ancestorId, state);
-      });
+      applySequentialResult({ ...sequentialResult, taskId: task.id }, collections, loopState, parentState);
       return;
     }
-    const availableSlots = getAvailableSlotsForTask(workingSlots, busy, task);
-    const result = placeTaskInSlots(task, availableSlots, now, { allSlots: workingSlots, busy });
-    if (result.success) {
-      scheduled.push(...result.placements);
-      workingSlots = applyPlacementsToSlots(workingSlots, result.placements);
-    } else if (result.ignored) {
-      ignored.add(task.id);
-    } else {
-      unscheduled.add(task.id);
-    }
+    const availableSlots = getAvailableSlotsForTask(loopState.workingSlots, busy, task);
+    const result = placeTaskInSlots(task, availableSlots, now, {
+      allSlots: loopState.workingSlots,
+      busy,
+      ...buildZonePlacementOptions(loopState)
+    });
+    applyPlacementResult(task, result, collections, loopState, applyPlacementsToSlots);
   });
 
   return {
-    scheduled,
-    unscheduled,
-    deferred,
-    ignored,
-    slots: workingSlots
+    ...collections,
+    slots: loopState.workingSlots,
+    zoneUsage: loopState.zoneUsage
   };
 }

@@ -30,6 +30,7 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-duration-stepper"'));
     assert.ok(markup.includes('data-test-skedpal="task-min-block-stepper"'));
     assert.ok(markup.includes('data-test-skedpal="task-template-select"'));
+    assert.ok(markup.includes('data-test-skedpal="task-zone-select"'));
     assert.ok(markup.includes('data-test-skedpal="task-suppress-missed-repeat-notifications-input"'));
     assert.ok(markup.includes('class="shrink-0 cursor-pointer"'));
     assert.ok(markup.includes('Skip missed repeat alerts'));
@@ -53,6 +54,9 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('class="task-modal__section-grid task-modal__section-grid--organization"'));
     assert.ok(markup.includes('class="field task-modal__optional-field"'));
     assert.ok(markup.includes('class="field task-modal__optional-field" data-test-skedpal="task-template-field"'));
+    assert.ok(markup.includes('class="field task-modal__optional-field" data-test-skedpal="task-zone-field"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-modal-zone-field"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-zone-select"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-priority-dropdown"'));
     for (const sourceMarkup of readTaskModalMarkupSources()) {
       assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-id"'));
@@ -63,6 +67,7 @@ describe("task modal layout", () => {
       assert.ok(sourceMarkup.includes('aria-label="Clear task batch"'));
       assert.ok(sourceMarkup.includes('class="modal-close-btn field-clear-btn hidden"'));
       assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-clear-icon"'));
+      assert.ok(sourceMarkup.includes('data-test-skedpal="subsection-task-zone-select"'));
       assert.ok(!sourceMarkup.includes('data-test-skedpal="task-schedule-group-label">Schedule group</span>'));
     }
 
@@ -116,7 +121,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".btn{border-radius:var(--radius-ui-sm);"));
     assert.ok(styles.includes(".btn.primary:hover{border-color:transparent!important;background:var(--color-lime-500);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.18),var(--shadow-card)}"));
     assert.ok(styles.includes("button[class]{border-radius:var(--radius-ui-sm)}"));
-    assert.ok(styles.includes(".task-modal__section,.subsection-modal__card,.settings-switch,.settings-switch--compact,.settings-general-card,[data-test-skedpal=\"settings-section-sidebar\"],[data-test-skedpal=\"settings-compact-card\"],[data-test-skedpal=\"settings-section-button\"],[data-test-skedpal=\"task-card-surface\"],[data-test-skedpal=\"task-template-card\"],[data-test-skedpal=\"task-template-subtask-row\"],[data-test-skedpal=\"timemap-card\"],.date-picker-panel,.date-picker-card,.date-picker-calendar,.date-picker-summary,.date-picker-quick-option,.priority-dropdown__menu,.priority-dropdown__option,.calendar-guest-picker__menu,.calendar-guest-picker__option,.notification-center__item{border-radius:var(--radius-ui-sm)}"));
+    assert.ok(styles.includes(".task-modal__section,.subsection-modal__card,.settings-switch,.settings-switch--compact,.settings-general-card,[data-test-skedpal=\"settings-section-sidebar\"],[data-test-skedpal=\"settings-compact-card\"],[data-test-skedpal=\"settings-section-button\"],[data-test-skedpal=\"task-card-surface\"],[data-test-skedpal=\"task-template-card\"],[data-test-skedpal=\"task-template-subtask-row\"],[data-test-skedpal=\"timemap-card\"],[data-test-skedpal=\"task-zone-card\"],.date-picker-panel,.date-picker-card,.date-picker-calendar,.date-picker-summary,.date-picker-quick-option,.priority-dropdown__menu,.priority-dropdown__option,.calendar-guest-picker__menu,.calendar-guest-picker__option,.notification-center__item{border-radius:var(--radius-ui-sm)}"));
     assert.ok(styles.includes(".modal-close-btn{margin-left:auto;height:var(--size-35px);width:var(--size-35px);border-radius:var(--size-8px);"));
     assert.ok(styles.includes(".modal-close-btn:hover{border-color:transparent!important;background:rgba(var(--color-slate-700-rgb),.78)!important;color:var(--color-slate-100)}"));
     assert.ok(styles.includes(".btn.muted:hover{border-color:transparent!important;background:rgba(var(--color-slate-700-rgb),.78)!important;color:var(--color-white)}"));

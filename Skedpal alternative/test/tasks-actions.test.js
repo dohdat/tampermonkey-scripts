@@ -82,6 +82,7 @@ const elementIds = [
   "task-link",
   "task-min-block",
   "task-parent-id",
+  "task-zone",
   "task-template-select",
   "task-streak-enabled",
   "task-suppress-missed-repeat-notifications"
@@ -91,6 +92,7 @@ const elementMap = new Map(elementIds.map((id) => [id, new FakeElement("input")]
 elementMap.set("task-section", new FakeElement("select"));
 elementMap.set("task-subsection", new FakeElement("select"));
 elementMap.set("task-priority", new FakeElement("select"));
+elementMap.set("task-zone", new FakeElement("select"));
 elementMap.set("task-template-select", new FakeElement("select"));
 
 const windowListeners = new Map();

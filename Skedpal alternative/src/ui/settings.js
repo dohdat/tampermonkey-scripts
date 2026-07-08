@@ -24,6 +24,7 @@ import { normalizeHorizonDays, debounce } from "./utils.js";
 import { invalidateExternalEventsCache } from "./calendar-external.js";
 import { loadTasks, updateScheduleSummary, renderTimeMapsAndTasks } from "./tasks/tasks-actions.js";
 import { initTaskTemplates, loadTaskTemplates } from "./task-templates.js";
+import { initTaskZonesSettings, updateTaskZonesSettingsUi } from "./task-zones.js";
 import { initTimeMapSectionToggle } from "./time-map-settings-toggle.js";
 import { initGoogleCalendarSectionToggle } from "./settings-google-calendar-toggle.js";
 import { buildBackupExportPayload, parseBackupImportJson } from "./backup-transfer.js";
@@ -401,6 +402,7 @@ async function applyBackupSnapshot(latest) {
   updateAnimationsEnabledToggle();
   applyAnimationsPreference();
   updateCodexFeatureToggles();
+  updateTaskZonesSettingsUi();
   syncCodexChatbotFeature(state.settingsCache);
   updateAutoRescheduleInputValue();
   updateCalendarStatusFromSettings();
@@ -515,6 +517,7 @@ async function handleBackupTrimClick() {
     updateAnimationsEnabledToggle();
     applyAnimationsPreference();
     updateCodexFeatureToggles();
+    updateTaskZonesSettingsUi();
     syncCodexChatbotFeature(state.settingsCache);
     await loadTasks();
     await updateScheduleSummary();
@@ -603,6 +606,7 @@ export async function initSettings(prefetchedSettings) {
   cleanupFns.push(initAutoRescheduleSetting(persistSettings));
   cleanupFns.push(initTaskBackgroundSetting(persistSettingsSafely));
   cleanupFns.push(initSettingsSectionNav());
+  cleanupFns.push(initTaskZonesSettings(persistSettings));
   cleanupFns.push(initTimeMapSectionToggle());
   cleanupFns.push(initGoogleCalendarSectionToggle());
   cleanupFns.push(initGoogleCalendarSettings(persistSettingsSafely));

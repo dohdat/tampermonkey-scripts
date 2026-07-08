@@ -41,6 +41,7 @@ function buildCommonFormValues(source = {}) {
     startFrom = "",
     availabilityRules = [],
     timeMapOverrides = {},
+    zoneId = "",
     scheduleGroupId = "",
     scheduleGroupName = "",
     scheduleGroupMode = "",
@@ -61,6 +62,7 @@ function buildCommonFormValues(source = {}) {
       ? availabilityRules.map((rule) => ({ ...rule }))
       : [],
     timeMapOverrides: normalizeTimeMapOverrides(timeMapOverrides),
+    zoneId: String(zoneId || ""),
     scheduleGroupId,
     scheduleGroupName,
     scheduleGroupMode,
@@ -69,6 +71,8 @@ function buildCommonFormValues(source = {}) {
     suppressMissedRepeatNotifications: Boolean(suppressMissedRepeatNotifications)
   };
 }
+
+function getTaskZoneId(task) {return task.zoneId || "";}
 
 export function buildTemplateFormValues(template) {
   return {
@@ -94,6 +98,7 @@ export function buildSubtaskFormValues(task) {
       ? task.availabilityRules.map((rule) => ({ ...rule }))
       : [],
     timeMapOverrides: normalizeTimeMapOverrides(task.timeMapOverrides),
+    zoneId: getTaskZoneId(task),
     repeat: task.repeat || { ...DEFAULT_TASK_REPEAT },
     streakEnabled: Boolean(task?.streakEnabled ?? DEFAULT_TASK_STREAK_ENABLED),
     suppressMissedRepeatNotifications: Boolean(task?.suppressMissedRepeatNotifications)

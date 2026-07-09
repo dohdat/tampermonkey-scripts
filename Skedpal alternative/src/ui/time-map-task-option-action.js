@@ -2,6 +2,7 @@ import { clockIconSvg } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
 import {
   hasTaskTimeMapOverride,
+  readBulkEditTimeMapOverrides,
   readSubsectionTimeMapOverrides,
   readTaskTimeMapOverrides
 } from "./tasks/task-timemap-overrides-state.js";
@@ -32,6 +33,21 @@ export function buildSubsectionTimeMapOverrideAction(tm, isSelected) {
     testId: "subsection-timemap-override",
     iconTestId: "subsection-timemap-override-icon",
     labelTestId: "subsection-timemap-override-label",
+    color: hasOverride ? tm.color : ""
+  });
+}
+
+export function buildBulkEditTimeMapOverrideAction(tm, isSelected) {
+  if (!isSelected) {return null;}
+  const hasOverride = hasTaskTimeMapOverride(readBulkEditTimeMapOverrides(), tm.id);
+  return buildIconButton({
+    label: hasOverride ? "Edit bulk TimeMap override" : "Customize this bulk TimeMap",
+    iconSvg: clockIconSvg,
+    className: `task-timemap-override-btn${hasOverride ? " task-timemap-override-btn--active" : ""}`,
+    dataset: { taskBulkEditTimemapOverride: tm.id },
+    testId: "task-bulk-edit-timemap-override",
+    iconTestId: "task-bulk-edit-timemap-override-icon",
+    labelTestId: "task-bulk-edit-timemap-override-label",
     color: hasOverride ? tm.color : ""
   });
 }

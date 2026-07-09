@@ -16,6 +16,7 @@ import {
 } from "../duration-utils.js";
 import { setupMinutesFieldControls } from "../duration-stepper.js";
 import { collectSelectedValues, renderTimeMapOptions } from "../time-maps.js";
+import { buildBulkEditTimeMapOverrideAction } from "../time-map-task-option-action.js";
 import {
   BULK_EDIT_DATE_MODE_CLEAR,
   BULK_EDIT_DATE_MODE_KEEP,
@@ -39,6 +40,11 @@ import {
   resetBulkEditMoveUi,
   setupBulkEditMoveUi
 } from "./task-bulk-edit-move-ui.js";
+import {
+  collectBulkEditTimeMapOverrides,
+  resetBulkEditTimeMapOverrides
+} from "./task-timemap-overrides.js";
+import { filterTaskTimeMapOverrides } from "./task-timemap-overrides-state.js";
 import {
   getSelectedTaskCards,
   refreshTaskSelectionUi
@@ -147,8 +153,11 @@ function resetBulkEditForm(nodes) {
   resetBulkEditScalarInputs(nodes);
   resetBulkEditMoveUi(nodes, state.settingsCache);
   if (nodes.timeMapOptions) {
-    renderTimeMapOptions(nodes.timeMapOptions, [], state.tasksTimeMapsCache || []);
+    renderTimeMapOptions(nodes.timeMapOptions, [], state.tasksTimeMapsCache || [], {
+      buildActionNode: buildBulkEditTimeMapOverrideAction
+    });
   }
+  resetBulkEditTimeMapOverrides();
   syncBulkEditDurationHelper(nodes);
   syncBulkEditMinBlockHelper(nodes);
   syncBulkEditDateClearButtons(nodes);
@@ -179,9 +188,19 @@ function applyTimeMapUpdate(next, task, values) {
     return false;
   }
   const current = Array.isArray(task.timeMapIds) ? task.timeMapIds : [];
-  if (arraysHaveSameValues(current, values.timeMapIds)) {return false;}
-  next.timeMapIds = [...values.timeMapIds];
-  return true;
+  const nextOverrides = filterTaskTimeMapOverrides(values.timeMapOverrides || {}, values.timeMapIds);
+  const currentOverrides = filterTaskTimeMapOverrides(task.timeMapOverrides || {}, values.timeMapIds);
+  const nextOverrideJson = JSON.stringify(nextOverrides);
+  let changed = false;
+  if (!arraysHaveSameValues(current, values.timeMapIds)) {
+    next.timeMapIds = [...values.timeMapIds];
+    changed = true;
+  }
+  if (JSON.stringify(currentOverrides) !== nextOverrideJson) {
+    next.timeMapOverrides = nextOverrides;
+    changed = true;
+  }
+  return changed;
 }
 
 function applyMinBlockDurationBound(next, task) {
@@ -388,6 +407,9 @@ function getBulkEditValues(nodes) {
     timeMapMode === TIME_MAP_MODE_REPLACE && nodes?.timeMapOptions
       ? collectSelectedValues(nodes.timeMapOptions)
       : [];
+  const timeMapOverrides = timeMapMode === TIME_MAP_MODE_REPLACE
+    ? collectBulkEditTimeMapOverrides(timeMapIds)
+    : {};
   const values = {
     priority: parseOptionalNumber(priority),
     deadline: parseBulkEditDateInput(nodes?.deadlineInput),
@@ -399,7 +421,8 @@ function getBulkEditValues(nodes) {
     section: moveTarget.section,
     subsection: moveTarget.subsection,
     timeMapMode,
-    timeMapIds
+    timeMapIds,
+    timeMapOverrides
   };
   return values;
 }

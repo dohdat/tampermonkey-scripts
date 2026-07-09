@@ -140,6 +140,8 @@ describe("task TimeMap overrides UI", () => {
     [
       "task-timemap-options",
       "task-timemap-overrides",
+      "task-bulk-edit-timemap-options",
+      "task-bulk-edit-timemap-overrides",
       "subsection-timemap-options",
       "subsection-timemap-overrides",
       "task-timemap-override-modal",
@@ -157,6 +159,7 @@ describe("task TimeMap overrides UI", () => {
     elements.set("task-timemap-override-save", new FakeElement("button"));
     elements.set("task-timemap-override-reset", new FakeElement("button"));
     elements.get("task-timemap-overrides").value = "{}";
+    elements.get("task-bulk-edit-timemap-overrides").value = "{}";
     elements.get("subsection-timemap-overrides").value = "{}";
     closeButtons = [new FakeElement("button"), new FakeElement("button")];
     global.document = createDocumentStub(elements, closeButtons);
@@ -277,6 +280,48 @@ describe("task TimeMap overrides UI", () => {
     });
     elements.get("task-timemap-override-reset")._handlers.click();
     assert.deepStrictEqual(collectSubsectionTimeMapOverrides(["tm-2"]), {});
+    cleanup();
+  });
+
+  it("opens saves and collects bulk edit TimeMap overrides", async () => {
+    const { domRefs } = await import("../src/ui/constants.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { renderTimeMapOptions } = await import("../src/ui/time-maps.js");
+    const { buildBulkEditTimeMapOverrideAction } = await import("../src/ui/time-map-task-option-action.js");
+    const {
+      collectBulkEditTimeMapOverrides,
+      initTaskTimeMapOverrides,
+      resetBulkEditTimeMapOverrides
+    } = await import("../src/ui/tasks/task-timemap-overrides.js");
+    domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
+    domRefs.taskBulkEditTimeMapOptions = elements.get("task-bulk-edit-timemap-options");
+    state.tasksTimeMapsCache = [{
+      id: "tm-bulk",
+      name: "Bulk",
+      color: "#22c55e",
+      rules: [{ day: 4, startTime: "08:00", endTime: "17:00" }]
+    }];
+    renderTimeMapOptions(domRefs.taskBulkEditTimeMapOptions, ["tm-bulk"], state.tasksTimeMapsCache, {
+      buildActionNode: buildBulkEditTimeMapOverrideAction
+    });
+    const cleanup = initTaskTimeMapOverrides();
+
+    domRefs.taskBulkEditTimeMapOptions._handlers.click({
+      target: domRefs.taskBulkEditTimeMapOptions.querySelector("[data-task-bulk-edit-timemap-override]"),
+      preventDefault() {},
+      stopPropagation() {}
+    });
+    const rows = elements.get("task-timemap-override-day-rows");
+    const block = rows.querySelector("[data-block]");
+    block.dataset.startMinute = "600";
+    block.dataset.endMinute = "720";
+    elements.get("task-timemap-override-save")._handlers.click();
+
+    assert.deepStrictEqual(collectBulkEditTimeMapOverrides(["tm-bulk"]), {
+      "tm-bulk": { rules: [{ day: 4, startTime: "10:00", endTime: "12:00" }] }
+    });
+    resetBulkEditTimeMapOverrides();
+    assert.deepStrictEqual(collectBulkEditTimeMapOverrides(["tm-bulk"]), {});
     cleanup();
   });
 });

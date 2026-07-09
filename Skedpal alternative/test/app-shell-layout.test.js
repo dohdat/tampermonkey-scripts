@@ -339,6 +339,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-input"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-options"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-empty"'));
+    assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-timemap-overrides"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-footer"'));
     assert.ok(!markup.includes('data-test-skedpal="task-bulk-edit-date-action"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-duplicate"'));
@@ -354,6 +355,7 @@ describe("app shell layout", () => {
     assert.ok(indexMarkup.includes('data-test-skedpal="task-selection-move-to"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="task-selection-schedule-group"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="task-bulk-edit-schedule-group"'));
+    assert.ok(indexMarkup.includes('data-test-skedpal="task-bulk-edit-timemap-overrides"'));
     const priorityIndex = markup.indexOf('data-test-skedpal="task-selection-priority"');
     const moveToIndex = markup.indexOf('data-test-skedpal="task-selection-move-to"');
     const duplicateIndex = markup.indexOf('data-test-skedpal="task-selection-duplicate"');

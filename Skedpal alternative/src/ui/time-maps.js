@@ -8,6 +8,7 @@ import { pickTimeMapColor } from "./time-map-colors.js";
 import { appendExternalCalendarOptions, getExternalCalendarOptionNodes } from "./time-map-external-options.js";
 import { buildTimeMapOptionLabel, buildTimeMapOptionSection } from "./time-map-option-groups.js";
 import {
+  buildBulkEditTimeMapOverrideAction,
   buildSubsectionTimeMapOverrideAction,
   buildTaskTimeMapOverrideAction
 } from "./time-map-task-option-action.js";
@@ -283,7 +284,8 @@ export function refreshOpenTimeMapOptionUIs(timeMaps = state.tasksTimeMapsCache 
   renderTimeMapOptions(
     domRefs.taskBulkEditTimeMapOptions,
     collectSelectedValues(domRefs.taskBulkEditTimeMapOptions),
-    timeMaps
+    timeMaps,
+    { buildActionNode: buildBulkEditTimeMapOverrideAction }
   );
   renderTimeMapOptions(
     domRefs.subsectionTimeMapOptions,

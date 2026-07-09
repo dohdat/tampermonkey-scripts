@@ -169,6 +169,7 @@ const elements = {
   "task-bulk-edit-move-to": new FakeElement(),
   "task-bulk-edit-move-to-options": new FakeElement(),
   "task-bulk-edit-move-to-empty": new FakeElement(),
+  "task-bulk-edit-timemap-overrides": new FakeElement(),
   "task-bulk-edit-timemap-options": new FakeElement()
 };
 
@@ -274,6 +275,7 @@ describe("task bulk edit", () => {
     state.bulkEditActive = false;
     state.sortableInstances = [];
     state.settingsCache = { ...state.settingsCache, sections: [], subsections: {} };
+    state.tasksTimeMapsCache = [];
     global.document.activeElement = null;
   });
 
@@ -563,6 +565,45 @@ describe("task bulk edit", () => {
       assert.deepStrictEqual(task.timeMapIds, ["tm-9"]);
       assert.strictEqual(task.scheduleStatus, TASK_STATUS_UNSCHEDULED);
     });
+  });
+
+  it("replaces task TimeMaps with bulk edit overrides", () => {
+    const tasks = [
+      {
+        id: "task-a",
+        priority: 2,
+        deadline: null,
+        startFrom: null,
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: ["tm-old"],
+        timeMapOverrides: {
+          "tm-old": { rules: [{ day: 1, startTime: "08:00", endTime: "09:00" }] }
+        }
+      }
+    ];
+    const values = {
+      priority: undefined,
+      deadline: undefined,
+      startFrom: undefined,
+      durationMin: undefined,
+      minBlockMin: undefined,
+      timeMapMode: "replace",
+      timeMapIds: ["tm-new"],
+      timeMapOverrides: {
+        "tm-new": { rules: [{ day: 2, startTime: "10:00", endTime: "12:00" }] },
+        "tm-other": { rules: [{ day: 3, startTime: "10:00", endTime: "12:00" }] }
+      }
+    };
+
+    const { updates, changed } = buildBulkEditUpdates(tasks, ["task-a"], values);
+
+    assert.strictEqual(changed, true);
+    assert.deepStrictEqual(updates[0].timeMapIds, ["tm-new"]);
+    assert.deepStrictEqual(updates[0].timeMapOverrides, {
+      "tm-new": { rules: [{ day: 2, startTime: "10:00", endTime: "12:00" }] }
+    });
+    assert.strictEqual(updates[0].scheduleStatus, TASK_STATUS_UNSCHEDULED);
   });
 
   it("deduplicates descendant updates when parent and child are both selected", () => {

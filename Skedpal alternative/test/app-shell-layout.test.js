@@ -17,7 +17,7 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
-      css.includes("@media (max-width:109.375rem){")
+      css.includes("@media (max-width:95.9375rem){")
     );
     assert.ok(
       css.includes(".sidebar{position:fixed;left:0;top:0;z-index:var(--z-modal);transform:translate3d(-100%,0,0);will-change:transform;backface-visibility:hidden;contain:paint}")
@@ -29,7 +29,7 @@ describe("app shell layout", () => {
       css.includes('.app-shell[data-sidebar-expanded="true"] .sidebar-backdrop{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}')
     );
     assert.ok(
-      css.includes("@media (min-width:109.4375rem){.notification-banner{left:var(--space-1);width:calc(var(--app-sidebar-width) - var(--space-2));min-width:0;max-width:calc(var(--app-sidebar-width) - var(--space-2))}}")
+      css.includes("@media (min-width:96rem){.notification-banner{left:var(--space-1);width:calc(var(--app-sidebar-width) - var(--space-2));min-width:0;max-width:calc(var(--app-sidebar-width) - var(--space-2))}}")
     );
   });
 
@@ -882,13 +882,13 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="app-shell"][data-active-view="settings"] [data-test-skedpal="app-header"]{display:none}')
     );
     assert.ok(
-      css.includes('@media (max-width:109.375rem){[data-test-skedpal="app-shell"][data-active-view="report"] [data-test-skedpal="app-header"],[data-test-skedpal="app-shell"][data-active-view="settings"] [data-test-skedpal="app-header"]{display:block;position:fixed;left:var(--space-1);top:var(--space-1);')
+      css.includes('@media (max-width:95.9375rem){[data-test-skedpal="app-shell"][data-active-view="report"] [data-test-skedpal="app-header"],[data-test-skedpal="app-shell"][data-active-view="settings"] [data-test-skedpal="app-header"]{display:block;position:fixed;left:var(--space-1);top:var(--space-1);')
     );
     assert.ok(
       css.includes('[data-test-skedpal="app-shell"][data-active-view="report"] [data-test-skedpal="notification-toggle-header"],[data-test-skedpal="app-shell"][data-active-view="settings"] [data-test-skedpal="notification-toggle-header"]{display:none}')
     );
     assert.ok(
-      css.includes('@media (max-width:109.375rem){[data-test-skedpal="app-shell"][data-active-view="report"] [data-test-skedpal="app-main-content"],[data-test-skedpal="app-shell"][data-active-view="settings"] [data-test-skedpal="app-main-content"]{padding-top:var(--space-1-5);padding-left:calc(var(--space-2-5) + var(--size-20px))}}')
+      css.includes('@media (max-width:95.9375rem){[data-test-skedpal="app-shell"][data-active-view="report"] [data-test-skedpal="app-main-content"],[data-test-skedpal="app-shell"][data-active-view="settings"] [data-test-skedpal="app-main-content"]{padding-top:var(--space-1-5);padding-left:calc(var(--space-2-5) + var(--size-20px))}}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-header"]{display:none}')

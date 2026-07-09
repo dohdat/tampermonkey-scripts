@@ -161,6 +161,7 @@ const elements = {
   "task-bulk-edit-duration": new FakeElement(),
   "task-bulk-edit-min-block": new FakeElement(),
   "task-bulk-edit-timemap-mode": new FakeElement(),
+  "task-bulk-edit-zone": new FakeElement(),
   "task-bulk-edit-move-to-wrap": new FakeElement(),
   "task-bulk-edit-move-to-trigger": new FakeElement(),
   "task-bulk-edit-move-to-summary": new FakeElement(),
@@ -205,6 +206,7 @@ const {
   runBulkEditDuplicateAction,
   runBulkEditReminderAction
 } = await import("../src/ui/tasks/task-bulk-edit-actions.js");
+const { parseBulkEditZoneValue } = await import("../src/ui/tasks/task-bulk-edit-zone.js");
 const { domRefs } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
@@ -252,6 +254,7 @@ describe("task bulk edit", () => {
     domRefs.taskBulkEditDurationInput = elements["task-bulk-edit-duration"];
     domRefs.taskBulkEditMinBlockInput = elements["task-bulk-edit-min-block"];
     domRefs.taskBulkEditTimeMapMode = elements["task-bulk-edit-timemap-mode"];
+    domRefs.taskBulkEditZoneInput = elements["task-bulk-edit-zone"];
     domRefs.taskBulkEditMoveToTrigger = elements["task-bulk-edit-move-to-trigger"];
     domRefs.taskBulkEditMoveToSummary = elements["task-bulk-edit-move-to-summary"];
     domRefs.taskBulkEditMoveToPanel = elements["task-bulk-edit-move-to-panel"];
@@ -274,7 +277,7 @@ describe("task bulk edit", () => {
     state.bulkEditSelectionIds = [];
     state.bulkEditActive = false;
     state.sortableInstances = [];
-    state.settingsCache = { ...state.settingsCache, sections: [], subsections: {} };
+    state.settingsCache = { ...state.settingsCache, sections: [], subsections: {}, zones: [] };
     state.tasksTimeMapsCache = [];
     global.document.activeElement = null;
   });
@@ -358,6 +361,7 @@ describe("task bulk edit", () => {
       startFrom: undefined,
       durationMin: undefined,
       minBlockMin: undefined,
+      zoneId: "zone-focus",
       timeMapMode: "keep",
       timeMapIds: []
     };
@@ -365,12 +369,54 @@ describe("task bulk edit", () => {
     assert.strictEqual(changed, true);
     assert.strictEqual(updates.length, 1);
     assert.strictEqual(updates[0].priority, 4);
+    assert.strictEqual(updates[0].zoneId, "zone-focus");
     assert.strictEqual(updates[0].deadline, "2026-01-05T00:00:00.000Z");
     assert.strictEqual(updates[0].scheduleStatus, TASK_STATUS_UNSCHEDULED);
     assert.strictEqual(updates[0].scheduledStart, null);
     assert.strictEqual(updates[0].scheduledEnd, null);
     assert.strictEqual(updates[0].scheduledTimeMapId, null);
     assert.deepStrictEqual(updates[0].scheduledInstances, []);
+  });
+
+  it("clears zones through bulk edit and skips already unzoned tasks", () => {
+    const zonedTask = {
+      id: "task-zoned",
+      priority: 3,
+      durationMin: 30,
+      minBlockMin: 30,
+      zoneId: "zone-focus",
+      timeMapIds: []
+    };
+    const unzonedTask = {
+      id: "task-plain",
+      priority: 3,
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: []
+    };
+    const values = {
+      priority: undefined,
+      deadline: undefined,
+      startFrom: undefined,
+      durationMin: undefined,
+      minBlockMin: undefined,
+      zoneId: "",
+      timeMapMode: "keep",
+      timeMapIds: []
+    };
+
+    const zonedResult = buildBulkEditUpdates([zonedTask], ["task-zoned"], values);
+    assert.strictEqual(zonedResult.changed, true);
+    assert.strictEqual(zonedResult.updates[0].zoneId, "");
+
+    const unzonedResult = buildBulkEditUpdates([unzonedTask], ["task-plain"], values);
+    assert.strictEqual(unzonedResult.changed, false);
+  });
+
+  it("parses bulk edit zone keep, clear, and set values", () => {
+    assert.strictEqual(parseBulkEditZoneValue(""), undefined);
+    assert.strictEqual(parseBulkEditZoneValue("__skedpal_no_zone"), "");
+    assert.strictEqual(parseBulkEditZoneValue("zone-focus"), "zone-focus");
   });
 
   it("clamps min block when a bulk duration update makes it too large", () => {
@@ -643,6 +689,7 @@ describe("task bulk edit", () => {
       startFrom: undefined,
       durationMin: undefined,
       minBlockMin: undefined,
+      zoneId: "zone-focus",
       timeMapMode: "keep",
       timeMapIds: []
     };
@@ -1517,6 +1564,26 @@ describe("task bulk edit", () => {
     openBulkEditBanner("task-15");
     elements["task-bulk-edit-timemap-mode"].value = "";
     elements["task-bulk-edit-timemap-mode"].trigger("change");
+    elements["task-bulk-edit-cancel"].click();
+  });
+
+  it("renders bulk edit zone options from settings", () => {
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-zone-options";
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+    state.settingsCache = {
+      ...state.settingsCache,
+      zones: [{ id: "zone-focus", name: "Focus", maxHoursPerDay: 2 }]
+    };
+
+    openBulkEditBanner("task-zone-options");
+
+    assert.deepStrictEqual(
+      elements["task-bulk-edit-zone"].children.map((option) => option.textContent),
+      ["Keep", "No zone", "Focus"]
+    );
+    assert.strictEqual(elements["task-bulk-edit-zone"].value, "");
     elements["task-bulk-edit-cancel"].click();
   });
 

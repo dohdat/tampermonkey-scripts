@@ -45,6 +45,7 @@ import {
   resetBulkEditTimeMapOverrides
 } from "./task-timemap-overrides.js";
 import { filterTaskTimeMapOverrides } from "./task-timemap-overrides-state.js";
+import { parseBulkEditZoneValue, renderBulkEditZoneOptions } from "./task-bulk-edit-zone.js";
 import {
   getSelectedTaskCards,
   refreshTaskSelectionUi
@@ -143,6 +144,7 @@ function resetBulkEditScalarInputs(nodes) {
   if (nodes.startFromInput) {nodes.startFromInput.value = "";}
   if (nodes.durationInput) {nodes.durationInput.value = "";}
   if (nodes.minBlockInput) {nodes.minBlockInput.value = "";}
+  if (nodes.zoneInput) {nodes.zoneInput.value = "";}
   if (nodes.timeMapMode) {nodes.timeMapMode.value = TIME_MAP_MODE_KEEP;}
   setBulkEditDateMode(nodes.deadlineInput, BULK_EDIT_DATE_MODE_KEEP);
   setBulkEditDateMode(nodes.startFromInput, BULK_EDIT_DATE_MODE_KEEP);
@@ -151,6 +153,7 @@ function resetBulkEditScalarInputs(nodes) {
 function resetBulkEditForm(nodes) {
   if (!nodes) {return;}
   resetBulkEditScalarInputs(nodes);
+  renderBulkEditZoneOptions(nodes.zoneInput, state.settingsCache);
   resetBulkEditMoveUi(nodes, state.settingsCache);
   if (nodes.timeMapOptions) {
     renderTimeMapOptions(nodes.timeMapOptions, [], state.tasksTimeMapsCache || [], {
@@ -203,6 +206,14 @@ function applyTimeMapUpdate(next, task, values) {
   return changed;
 }
 
+function applyZoneUpdate(next, task, zoneId) {
+  if (zoneId === undefined) {return false;}
+  const currentZoneId = task.zoneId || "";
+  if (currentZoneId === zoneId) {return false;}
+  next.zoneId = zoneId;
+  return true;
+}
+
 function applyMinBlockDurationBound(next, task) {
   const boundedNext = clampMinBlockToDuration(next);
   return applyScalarUpdate(next, task, "minBlockMin", boundedNext.minBlockMin);
@@ -215,6 +226,7 @@ function applyBulkEditScalarUpdates(next, task, values) {
   changed = applyScalarUpdate(next, task, "startFrom", values.startFrom) || changed;
   changed = applyScalarUpdate(next, task, "durationMin", values.durationMin) || changed;
   changed = applyScalarUpdate(next, task, "minBlockMin", values.minBlockMin) || changed;
+  changed = applyZoneUpdate(next, task, values.zoneId) || changed;
   return applyMinBlockDurationBound(next, task) || changed;
 }
 
@@ -401,6 +413,7 @@ function getBulkEditValues(nodes) {
   const priority = nodes?.priorityInput?.value || "";
   const duration = nodes?.durationInput?.value || "";
   const minBlock = nodes?.minBlockInput?.value || "";
+  const zone = nodes?.zoneInput?.value || "";
   const moveTarget = decodeBulkEditMoveTarget(nodes?.moveToInput?.value || "");
   const timeMapMode = nodes?.timeMapMode?.value || TIME_MAP_MODE_KEEP;
   const timeMapIds =
@@ -418,6 +431,7 @@ function getBulkEditValues(nodes) {
     startFromMode: getBulkEditDateMode(nodes?.startFromInput),
     durationMin: parseOptionalMinutes(duration),
     minBlockMin: parseOptionalMinutes(minBlock),
+    zoneId: parseBulkEditZoneValue(zone),
     section: moveTarget.section,
     subsection: moveTarget.subsection,
     timeMapMode,

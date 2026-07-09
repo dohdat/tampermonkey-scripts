@@ -179,6 +179,9 @@ describe("task card detail edit builders", () => {
       }
     });
     const select = result.item.valueEl.children[0];
+    const sevenHourOption = select.children.find?.((child) => child.value === "420");
+    assert.ok(sevenHourOption);
+    assert.strictEqual(sevenHourOption.textContent, "7h");
     select.value = "45";
     const handlers = [...(select._handlers.get("change") || [])];
     await handlers[0]();
@@ -217,6 +220,9 @@ describe("task card detail edit builders", () => {
     });
     const select = result.item.valueEl.children[0];
     assert.strictEqual(select.dataset.testSkedpal, "task-detail-min-block-select");
+    const sevenHourOption = select.children.find?.((child) => child.value === "420");
+    assert.ok(sevenHourOption);
+    assert.strictEqual(sevenHourOption.textContent, "7h");
     select.value = "45";
     const handlers = [...(select._handlers.get("change") || [])];
     await handlers[0]();

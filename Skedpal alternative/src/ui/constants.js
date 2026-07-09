@@ -1,4 +1,4 @@
-import { EIGHT, FIFTEEN, FIFTY, FIVE, FOURTEEN, FOUR, HOURS_PER_DAY, MINUTES_PER_HOUR, ONE, SIX, SIX_THOUSAND_FIVE_HUNDRED, SIXTEEN, TWO, THREE, TWELVE, TWENTY, TWENTY_FOUR, ZERO } from "../constants.js";
+import { DEFAULT_TASK_DURATION_MIN, EIGHT, FIFTEEN, FIFTY, FIVE, FOURTEEN, FOUR, HOURS_PER_DAY, MINUTES_PER_HOUR, NINETY, ONE, ONE_TWENTY, SEVEN, SIX, SIX_THOUSAND_FIVE_HUNDRED, SIXTEEN, TWO, THREE, TWELVE, TWENTY, TWENTY_FOUR, ZERO } from "../constants.js";
 import { themeColors } from "./theme.js";
 
 export * from "../constants.js";
@@ -27,8 +27,7 @@ export const VIDEO_MEETING_HOST_PATTERNS = Object.freeze([/(^|\.)webex\.com$/i, 
 export const SETTINGS_TASK_ORGANIZATION_BATCH_SIZE = 20;
 export const SETTINGS_TASK_ORGANIZATION_CACHE_LIMIT = 500;
 export const SETTINGS_TASK_ORGANIZATION_LOADING_LABEL = "Reviewing...";
-export const DURATION_STEPPER_INCREMENT = ONE;
-export const DURATION_STEPPER_DECREMENT = -ONE;
+export const DURATION_STEPPER_INCREMENT = ONE, DURATION_STEPPER_DECREMENT = -ONE, DURATION_STEPPER_HOLD_DELAY_MS = 350, DURATION_STEPPER_HOLD_INTERVAL_MS = 90;
 export const SETTINGS_TASK_ORGANIZATION_MAX_COMPLETION_TOKENS = 8192;
 export const SETTINGS_TASK_ORGANIZATION_REQUEST_TOKEN_BUDGET = SIX_THOUSAND_FIVE_HUNDRED;
 export const SETTINGS_TASK_ORGANIZATION_ESTIMATED_CHARS_PER_TOKEN = THREE;
@@ -116,7 +115,7 @@ export const UI_TOOLTIP_DEFAULT_VIEWPORT_HEIGHT_PX = 768;
 export const TASK_ACTION_MENU_VIEWPORT_PADDING_PX = EIGHT;
 export const TASK_ACTION_MENU_POINTER_OFFSET_PX = FOUR;
 export const TASK_ACTION_MENU_FALLBACK_WIDTH_PX = 176;
-export const TASK_ACTION_MENU_FALLBACK_HEIGHT_PX = 220;
+export const TASK_ACTION_MENU_FALLBACK_HEIGHT_PX = 220, TASK_DURATION_PRESET_MINUTES = Object.freeze([FIFTEEN, DEFAULT_TASK_DURATION_MIN, DEFAULT_TASK_DURATION_MIN + FIFTEEN, MINUTES_PER_HOUR, NINETY, ONE_TWENTY, FIVE * DEFAULT_TASK_DURATION_MIN, THREE * MINUTES_PER_HOUR, THREE * MINUTES_PER_HOUR + DEFAULT_TASK_DURATION_MIN, FOUR * MINUTES_PER_HOUR, FOUR * MINUTES_PER_HOUR + DEFAULT_TASK_DURATION_MIN, FIVE * MINUTES_PER_HOUR, FIVE * MINUTES_PER_HOUR + DEFAULT_TASK_DURATION_MIN, SIX * MINUTES_PER_HOUR, SIX * MINUTES_PER_HOUR + DEFAULT_TASK_DURATION_MIN, SEVEN * MINUTES_PER_HOUR]);
 export const TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS = Object.freeze({ a: "task-menu-add-subtask", d: "task-menu-duplicate", e: "task-menu-edit", m: "task-menu-move", n: "task-menu-min-duration", p: "task-menu-priority", r: "task-menu-remind", u: "task-menu-duration", x: "task-menu-delete" });
 export const TASK_SELECTION_BULK_SHORTCUT_FOCUS_FIELDS = Object.freeze({ e: "", m: "moveTo", n: "minBlock", p: "priority", u: "duration" });
 export const UI_GLOBAL_SEARCH_RESULT_LIMIT = 40, UI_GLOBAL_SEARCH_SUGGESTION_LIMIT = 18;
@@ -344,7 +343,7 @@ export const domRefs = {
   taskBulkEditMinBlockDecreaseBtn: document.querySelector
     ? document.querySelector("[data-test-skedpal='task-bulk-edit-min-block-decrease']")
     : null,
-  taskBulkEditTimeMapMode: document.getElementById("task-bulk-edit-timemap-mode"),
+  taskBulkEditTimeMapMode: document.getElementById("task-bulk-edit-timemap-mode"), taskBulkEditZoneInput: document.getElementById("task-bulk-edit-zone"),
   taskBulkEditMoveToTrigger: document.getElementById("task-bulk-edit-move-to-trigger"),
   taskBulkEditMoveToSummary: document.getElementById("task-bulk-edit-move-to-summary"),
   taskBulkEditMoveToPanel: document.getElementById("task-bulk-edit-move-to-panel"),

@@ -3,16 +3,13 @@ import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
   DEFAULT_TASK_PRIORITY,
   EIGHT,
-  FIFTEEN,
   FIVE,
   FOUR,
-  NINETY,
   ONE,
-  ONE_TWENTY,
-  SIXTY,
   THREE,
   TWO,
   TWELVE,
+  TASK_DURATION_PRESET_MINUTES,
   UI_PRIORITY_COLOR_HEX_BY_VALUE,
   caretRightIconSvg,
   clockIconSvg,
@@ -32,16 +29,6 @@ import { getPriorityShortLabel } from "./task-priority-dropdown.js";
 const TASK_MENU_PANEL_MAX_HEIGHT_PX = 220;
 const TASK_MENU_SUBMENU_MIN_WIDTH_PX = 220;
 const taskMenuMinDurationIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="12" height="4" rx="1.5"></rect><rect x="4" y="11" width="12" height="4" rx="1.5"></rect></svg>`;
-const TASK_MENU_DURATION_VALUES = Object.freeze([
-  FIFTEEN,
-  DEFAULT_TASK_DURATION_MIN,
-  DEFAULT_TASK_DURATION_MIN + FIFTEEN,
-  SIXTY,
-  NINETY,
-  ONE_TWENTY,
-  FIVE * DEFAULT_TASK_DURATION_MIN,
-  THREE * SIXTY
-]);
 
 function getTaskActionDatasetAttrName(key = "") {
   return `data-${String(key).replace(/([A-Z])/g, "-$1").toLowerCase()}`;
@@ -264,7 +251,7 @@ export function buildPriorityTaskMenuItem(task) {
 
 function buildDurationTaskMenuOptions(task) {
   const currentDuration = Number(task.durationMin) || DEFAULT_TASK_DURATION_MIN;
-  const optionValues = [...TASK_MENU_DURATION_VALUES];
+  const optionValues = [...TASK_DURATION_PRESET_MINUTES];
   if (!optionValues.includes(currentDuration)) {
     optionValues.push(currentDuration);
     optionValues.sort((a, b) => a - b);
@@ -294,7 +281,7 @@ function getTaskMenuMinDuration(task) {
 function buildMinDurationTaskMenuOptions(task) {
   const currentDuration = Number(task.durationMin) || DEFAULT_TASK_DURATION_MIN;
   const currentMinDuration = getTaskMenuMinDuration(task);
-  const optionValues = [...TASK_MENU_DURATION_VALUES];
+  const optionValues = [...TASK_DURATION_PRESET_MINUTES];
   if (!optionValues.includes(currentDuration)) {
     optionValues.push(currentDuration);
   }
@@ -326,7 +313,8 @@ export function buildDurationTaskMenuItem(task) {
   const panel = buildTaskActionSubmenuPanel(
     "duration",
     "task-menu-duration-panel",
-    buildDurationTaskMenuOptions(task)
+    buildDurationTaskMenuOptions(task),
+    { scrollable: true }
   );
   return buildTaskActionSubmenuItem(toggle, panel, "duration");
 }
@@ -343,7 +331,8 @@ export function buildMinDurationTaskMenuItem(task) {
   const panel = buildTaskActionSubmenuPanel(
     "min-duration",
     "task-menu-min-duration-panel",
-    buildMinDurationTaskMenuOptions(task)
+    buildMinDurationTaskMenuOptions(task),
+    { scrollable: true }
   );
   return buildTaskActionSubmenuItem(toggle, panel, "min-duration");
 }

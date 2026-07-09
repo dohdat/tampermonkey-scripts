@@ -2,21 +2,11 @@ import {
   DEFAULT_TASK_DURATION_MIN,
   DEFAULT_TASK_MIN_BLOCK_MIN,
   MINUTES_PER_HOUR,
+  TASK_DURATION_PRESET_MINUTES,
   PRIORITY_MAX,
   PRIORITY_MIN
 } from "../constants.js";
 import { getPriorityShortLabel } from "./task-priority-dropdown.js";
-
-const durationOptions = [
-  { label: "15m", value: 15 },
-  { label: "30m", value: 30 },
-  { label: "45m", value: 45 },
-  { label: "1h", value: 60 },
-  { label: "1h30", value: 90 },
-  { label: "2h", value: 120 },
-  { label: "2h30", value: 150 },
-  { label: "3h", value: 180 }
-];
 
 function formatDurationLabel(minutes) {
   const total = Number(minutes) || 0;
@@ -113,18 +103,18 @@ export function buildDurationDetailItem({
   const select = document.createElement("select");
   select.className = "task-detail-select task-duration-select";
   select.setAttribute("data-test-skedpal", "task-detail-duration-select");
-  durationOptions.forEach((optionDef) => {
+  TASK_DURATION_PRESET_MINUTES.forEach((duration) => {
     const option = document.createElement("option");
-    option.value = String(optionDef.value);
-    option.textContent = optionDef.label;
+    option.value = String(duration);
+    option.textContent = formatDurationLabel(duration);
     option.setAttribute(
       "data-test-skedpal",
-      `task-detail-duration-option-${optionDef.value}`
+      `task-detail-duration-option-${duration}`
     );
     select.appendChild(option);
   });
   const currentDuration = Number(task.durationMin) || 0;
-  if (!durationOptions.some((optionDef) => optionDef.value === currentDuration)) {
+  if (!TASK_DURATION_PRESET_MINUTES.includes(currentDuration)) {
     const option = document.createElement("option");
     option.value = String(currentDuration);
     option.textContent = formatDurationLabel(currentDuration);
@@ -134,7 +124,7 @@ export function buildDurationDetailItem({
     );
     select.appendChild(option);
   }
-  select.value = String(currentDuration || durationOptions[1].value);
+  select.value = String(currentDuration || DEFAULT_TASK_DURATION_MIN);
   valueEl.textContent = "";
   valueEl.appendChild(select);
 
@@ -145,7 +135,7 @@ export function buildDurationDetailItem({
     try {
       await onUpdate({ durationMin: nextDuration });
     } catch (error) {
-      select.value = String(task.durationMin || durationOptions[1].value);
+      select.value = String(task.durationMin || DEFAULT_TASK_DURATION_MIN);
       console.error("Failed to update task duration", error);
     }
   }
@@ -190,18 +180,18 @@ export function buildMinBlockDetailItem({
   const select = document.createElement("select");
   select.className = "task-detail-select task-min-block-select";
   select.setAttribute("data-test-skedpal", "task-detail-min-block-select");
-  durationOptions.forEach((optionDef) => {
+  TASK_DURATION_PRESET_MINUTES.forEach((duration) => {
     const option = document.createElement("option");
-    option.value = String(optionDef.value);
-    option.textContent = optionDef.label;
+    option.value = String(duration);
+    option.textContent = formatDurationLabel(duration);
     option.setAttribute(
       "data-test-skedpal",
-      `task-detail-min-block-option-${optionDef.value}`
+      `task-detail-min-block-option-${duration}`
     );
     select.appendChild(option);
   });
   const currentMinBlock = getCurrentMinBlock(task);
-  if (!durationOptions.some((optionDef) => optionDef.value === currentMinBlock)) {
+  if (!TASK_DURATION_PRESET_MINUTES.includes(currentMinBlock)) {
     const option = document.createElement("option");
     option.value = String(currentMinBlock);
     option.textContent = formatDurationLabel(currentMinBlock);

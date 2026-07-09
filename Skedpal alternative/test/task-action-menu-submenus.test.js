@@ -98,9 +98,15 @@ describe("task action menu submenus", () => {
       durationMin: 25
     });
     const customDurationOption = findByTestAttr(wrap, "task-menu-duration-option-25");
+    const sevenHourDurationOption = findByTestAttr(wrap, "task-menu-duration-option-420");
+    const durationPanel = findByTestAttr(wrap, "task-menu-duration-panel");
 
     assert.ok(customDurationOption);
     assert.strictEqual(customDurationOption.textContent, "25m");
+    assert.ok(sevenHourDurationOption);
+    assert.strictEqual(sevenHourDurationOption.textContent, "7h");
+    assert.strictEqual(durationPanel.style.maxHeight, "220px");
+    assert.strictEqual(durationPanel.style.overflowY, "auto");
   });
 
   it("uses the same option set as duration for min duration and keeps the current value active", () => {
@@ -112,6 +118,8 @@ describe("task action menu submenus", () => {
     const minDurationToggle = findByTestAttr(wrap, "task-menu-min-duration");
     const activeMinDuration = findByTestAttr(wrap, "task-menu-min-duration-option-30");
     const tooLargeOption = findByTestAttr(wrap, "task-menu-min-duration-option-60");
+    const sevenHourDurationOption = findByTestAttr(wrap, "task-menu-min-duration-option-420");
+    const minDurationPanel = findByTestAttr(wrap, "task-menu-min-duration-panel");
 
     assert.ok(minDurationToggle);
     assert.ok(minDurationToggle.innerHTML.includes("30m"));
@@ -119,6 +127,10 @@ describe("task action menu submenus", () => {
     assert.strictEqual(activeMinDuration.attributes["aria-pressed"], "true");
     assert.ok(tooLargeOption);
     assert.strictEqual(tooLargeOption.textContent, "1h");
+    assert.ok(sevenHourDurationOption);
+    assert.strictEqual(sevenHourDurationOption.textContent, "7h");
+    assert.strictEqual(minDurationPanel.style.maxHeight, "220px");
+    assert.strictEqual(minDurationPanel.style.overflowY, "auto");
   });
 
   it("keeps the move row clean and marks the current destination inside the submenu", () => {

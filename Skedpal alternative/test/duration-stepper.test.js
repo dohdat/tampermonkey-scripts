@@ -5,6 +5,36 @@ import {
   setupMinutesFieldControls
 } from "../src/ui/duration-stepper.js";
 
+function installFakeTimers() {
+  const originalSetTimeout = global.setTimeout;
+  const originalClearTimeout = global.clearTimeout;
+  let nextId = 1;
+  const timeouts = new Map();
+
+  global.setTimeout = (callback) => {
+    const id = nextId;
+    nextId += 1;
+    timeouts.set(id, callback);
+    return id;
+  };
+  global.clearTimeout = (id) => {
+    timeouts.delete(id);
+  };
+
+  return {
+    runTimeouts: () => {
+      const callbacks = [...timeouts.values()];
+      timeouts.clear();
+      callbacks.forEach((callback) => callback());
+    },
+    getTimerCount: () => timeouts.size,
+    restore: () => {
+      global.setTimeout = originalSetTimeout;
+      global.clearTimeout = originalClearTimeout;
+    }
+  };
+}
+
 class FakeElement {
   constructor(value = "") {
     this.value = value;
@@ -45,7 +75,72 @@ describe("duration stepper", () => {
 
     cleanup();
     assert.strictEqual(increaseBtn.listeners.click, undefined);
+    assert.strictEqual(increaseBtn.listeners.pointerdown, undefined);
+    assert.strictEqual(increaseBtn.listeners.pointerup, undefined);
+    assert.strictEqual(increaseBtn.listeners.pointerleave, undefined);
+    assert.strictEqual(increaseBtn.listeners.pointercancel, undefined);
     assert.strictEqual(decreaseBtn.listeners.click, undefined);
+    assert.strictEqual(decreaseBtn.listeners.pointerdown, undefined);
+  });
+
+  it("repeats stepper changes while holding a control and suppresses the release click", () => {
+    const timers = installFakeTimers();
+    try {
+      const input = new FakeElement("30m");
+      const increaseBtn = new FakeElement();
+      const changedValues = [];
+      const clickEvent = {
+        prevented: false,
+        stopped: false,
+        preventDefault() { this.prevented = true; },
+        stopPropagation() { this.stopped = true; }
+      };
+
+      const cleanup = bindMinutesStepper({
+        input,
+        increaseBtn,
+        onChange: (field) => changedValues.push(field.value)
+      });
+
+      increaseBtn.listeners.pointerdown({ button: 0 });
+      assert.strictEqual(input.value, "30m");
+      timers.runTimeouts();
+      assert.strictEqual(input.value, "45m");
+      timers.runTimeouts();
+      timers.runTimeouts();
+      assert.strictEqual(input.value, "1h 15m");
+      increaseBtn.listeners.pointerup();
+      increaseBtn.listeners.click(clickEvent);
+
+      assert.strictEqual(input.value, "1h 15m");
+      assert.strictEqual(clickEvent.prevented, true);
+      assert.strictEqual(clickEvent.stopped, true);
+      assert.deepStrictEqual(changedValues, ["45m", "1h", "1h 15m"]);
+
+      cleanup();
+      assert.strictEqual(timers.getTimerCount(), 0);
+    } finally {
+      timers.restore();
+    }
+  });
+
+  it("clears pending hold timers on cleanup", () => {
+    const timers = installFakeTimers();
+    try {
+      const input = new FakeElement("30m");
+      const increaseBtn = new FakeElement();
+      const cleanup = bindMinutesStepper({ input, increaseBtn });
+
+      increaseBtn.listeners.pointerdown({ button: 0 });
+      assert.strictEqual(timers.getTimerCount(), 1);
+      cleanup();
+      timers.runTimeouts();
+
+      assert.strictEqual(input.value, "30m");
+      assert.strictEqual(timers.getTimerCount(), 0);
+    } finally {
+      timers.restore();
+    }
   });
 
   it("formats the field on init and responds to blur and change events", () => {

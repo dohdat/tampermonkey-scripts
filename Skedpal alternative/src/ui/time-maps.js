@@ -7,7 +7,10 @@ import { buildTimeMapCard } from "./time-map-card.js";
 import { pickTimeMapColor } from "./time-map-colors.js";
 import { appendExternalCalendarOptions, getExternalCalendarOptionNodes } from "./time-map-external-options.js";
 import { buildTimeMapOptionLabel, buildTimeMapOptionSection } from "./time-map-option-groups.js";
-import { buildTaskTimeMapOverrideAction } from "./time-map-task-option-action.js";
+import {
+  buildSubsectionTimeMapOverrideAction,
+  buildTaskTimeMapOverrideAction
+} from "./time-map-task-option-action.js";
 import { buildDefaultTimeMapRules, getDuplicatedRulesForAllDays, getDuplicatedRulesForSelectedDays, getTimeMapDayRowsList, sortTimeMapDayRows, syncTimeMapDaySelectOptions } from "./time-map-day-utils.js";
 import { appendTimeMapBlockRow, removeTimeMapBlockRow } from "./time-map-row-actions.js";
 import { ensureTimeMapSectionExpanded, portalTimeMapModalToBody, registerClickListener, restoreTimeMapModalParent } from "./time-map-modal-portal.js";
@@ -229,22 +232,28 @@ export function renderTaskTimeMapOptions(
 export function renderTimeMapOptions(
   container,
   selectedIds = [],
-  timeMaps = state.tasksTimeMapsCache || []
+  timeMaps = state.tasksTimeMapsCache || [],
+  options = {}
 ) {
   if (!container) {return;}
   container.innerHTML = "";
   const normalized = timeMaps.map(normalizeTimeMap);
   const selection = new Set(Array.isArray(selectedIds) ? selectedIds : []);
+  const buildActionNode = typeof options.buildActionNode === "function"
+    ? options.buildActionNode
+    : null;
   const regularOptionNodes = normalized.map((tm) => {
     const id = `tm-option-${tm.id}`;
+    const isSelected = selection.has(tm.id);
     return buildTimeMapOptionLabel({
       className: "flex items-center gap-2 rounded-lg border-slate-800 bg-slate-950/80 px-3 py-2 text-xs text-slate-200",
       id,
-      checked: selection.has(tm.id),
+      checked: isSelected,
       value: tm.id,
       name: tm.name || "Unnamed TimeMap",
       color: tm.color || themeColors.green500,
-      testIdPrefix: "timemap"
+      testIdPrefix: "timemap",
+      actionNode: buildActionNode?.(tm, isSelected) || null
     });
   });
   const externalOptionNodes = getExternalCalendarOptionNodes(selectedIds);
@@ -279,7 +288,8 @@ export function refreshOpenTimeMapOptionUIs(timeMaps = state.tasksTimeMapsCache 
   renderTimeMapOptions(
     domRefs.subsectionTimeMapOptions,
     collectSelectedValues(domRefs.subsectionTimeMapOptions),
-    timeMaps
+    timeMaps,
+    { buildActionNode: buildSubsectionTimeMapOverrideAction }
   );
 }
 

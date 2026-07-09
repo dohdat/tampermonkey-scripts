@@ -4,6 +4,10 @@ function getTaskTimeMapOverridesInput() {
   return document.getElementById("task-timemap-overrides");
 }
 
+function getSubsectionTimeMapOverridesInput() {
+  return document.getElementById("subsection-timemap-overrides");
+}
+
 export function parseTaskTimeMapOverridesValue(value = "") {
   if (!value || typeof value !== "string") {return {};}
   try {
@@ -21,6 +25,17 @@ export function writeTaskTimeMapOverrides(overrides = {}, input = getTaskTimeMap
   if (!input) {return;}
   const normalized = normalizeTimeMapOverrides(overrides);
   input.value = JSON.stringify(normalized);
+}
+
+export function readSubsectionTimeMapOverrides(input = getSubsectionTimeMapOverridesInput()) {
+  return parseTaskTimeMapOverridesValue(input?.value || "");
+}
+
+export function writeSubsectionTimeMapOverrides(
+  overrides = {},
+  input = getSubsectionTimeMapOverridesInput()
+) {
+  writeTaskTimeMapOverrides(overrides, input);
 }
 
 export function hasTaskTimeMapOverride(overrides, timeMapId) {

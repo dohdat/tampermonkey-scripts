@@ -656,7 +656,15 @@ describe("time maps", () => {
         subsections: {
           sectionA: [
             { id: "sub-a" },
-            { id: "sub-b", template: { timeMapIds: ["tm-keep"] } }
+            {
+              id: "sub-b",
+              template: {
+                timeMapIds: ["tm-keep"],
+                timeMapOverrides: {
+                  "tm-keep": { rules: [{ day: 1, startTime: "09:00", endTime: "12:00" }] }
+                }
+              }
+            }
           ]
         }
       },
@@ -667,6 +675,38 @@ describe("time maps", () => {
     });
     assert.strictEqual(unchangedPlan.settingsChanged, false);
     assert.deepStrictEqual(unchangedPlan.taskUpdates, []);
+
+    const subsectionOverridePlan = buildTimeMapDeletePlan({
+      settings: {
+        defaultTimeMapId: "tm-keep",
+        subsections: {
+          sectionA: [
+            {
+              id: "sub-c",
+              template: {
+                timeMapIds: ["tm-keep", "tm-delete"],
+                timeMapOverrides: {
+                  "tm-keep": { rules: [{ day: 1, startTime: "09:00", endTime: "12:00" }] },
+                  "tm-delete": { rules: [{ day: 2, startTime: "13:00", endTime: "16:00" }] }
+                }
+              }
+            }
+          ]
+        }
+      },
+      remainingTimeMaps: [{ id: "tm-keep", name: "Keep" }],
+      deletedId: "tm-delete"
+    });
+    assert.strictEqual(subsectionOverridePlan.settingsChanged, true);
+    assert.deepStrictEqual(
+      subsectionOverridePlan.nextSettings.subsections.sectionA[0].template,
+      {
+        timeMapIds: ["tm-keep"],
+        timeMapOverrides: {
+          "tm-keep": { rules: [{ day: 1, startTime: "09:00", endTime: "12:00" }] }
+        }
+      }
+    );
 
     const emptyFallbackPlan = buildTimeMapDeletePlan({
       settings: { defaultTimeMapId: "tm-delete" },

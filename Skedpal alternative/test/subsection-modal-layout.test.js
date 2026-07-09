@@ -44,6 +44,8 @@ describe("subsection modal layout", () => {
     assert.ok(markup.includes("Keep visible in Favorites when empty"));
     assert.ok(readProjectFile("pages", "index.html").includes('data-test-skedpal="subsection-show-empty-favorite"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-timemap-options"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-timemap-overrides"'));
+    assert.ok(readProjectFile("pages", "index.html").includes('data-test-skedpal="subsection-timemap-overrides"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-clear"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-start-from-clear"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-date-icon"'));

@@ -140,6 +140,8 @@ describe("task TimeMap overrides UI", () => {
     [
       "task-timemap-options",
       "task-timemap-overrides",
+      "subsection-timemap-options",
+      "subsection-timemap-overrides",
       "task-timemap-override-modal",
       "task-timemap-override-panel",
       "task-timemap-override-title",
@@ -155,6 +157,7 @@ describe("task TimeMap overrides UI", () => {
     elements.set("task-timemap-override-save", new FakeElement("button"));
     elements.set("task-timemap-override-reset", new FakeElement("button"));
     elements.get("task-timemap-overrides").value = "{}";
+    elements.get("subsection-timemap-overrides").value = "{}";
     closeButtons = [new FakeElement("button"), new FakeElement("button")];
     global.document = createDocumentStub(elements, closeButtons);
     global.window = { addEventListener() {}, removeEventListener() {} };
@@ -224,6 +227,56 @@ describe("task TimeMap overrides UI", () => {
     rows._handlers.click({ target: duplicateButton, currentTarget: rows });
     elements.get("task-timemap-override-reset")._handlers.click();
     assert.deepStrictEqual(collectTaskTimeMapOverrides(["tm-1"]), {});
+    cleanup();
+  });
+
+  it("opens saves and resets subsection TimeMap overrides", async () => {
+    const { domRefs } = await import("../src/ui/constants.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { renderTimeMapOptions } = await import("../src/ui/time-maps.js");
+    const { buildSubsectionTimeMapOverrideAction } = await import("../src/ui/time-map-task-option-action.js");
+    const {
+      collectSubsectionTimeMapOverrides,
+      initTaskTimeMapOverrides,
+      renderSubsectionTimeMapOverrides
+    } = await import("../src/ui/tasks/task-timemap-overrides.js");
+    domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
+    domRefs.subsectionTimeMapOptions = elements.get("subsection-timemap-options");
+    state.tasksTimeMapsCache = [{
+      id: "tm-2",
+      name: "Maintenance",
+      color: "#22c55e",
+      rules: [{ day: 2, startTime: "08:00", endTime: "17:00" }]
+    }];
+    renderSubsectionTimeMapOverrides({
+      "tm-2": { rules: [{ day: 2, startTime: "10:00", endTime: "12:00" }] }
+    });
+    renderTimeMapOptions(domRefs.subsectionTimeMapOptions, ["tm-2"], state.tasksTimeMapsCache, {
+      buildActionNode: buildSubsectionTimeMapOverrideAction
+    });
+    const cleanup = initTaskTimeMapOverrides();
+
+    domRefs.subsectionTimeMapOptions._handlers.click({
+      target: domRefs.subsectionTimeMapOptions.querySelector("[data-subsection-timemap-override]"),
+      preventDefault() {},
+      stopPropagation() {}
+    });
+    const rows = elements.get("task-timemap-override-day-rows");
+    const block = rows.querySelector("[data-block]");
+    block.dataset.startMinute = "540";
+    block.dataset.endMinute = "720";
+    elements.get("task-timemap-override-save")._handlers.click();
+    assert.deepStrictEqual(collectSubsectionTimeMapOverrides(["tm-2"]), {
+      "tm-2": { rules: [{ day: 2, startTime: "09:00", endTime: "12:00" }] }
+    });
+
+    domRefs.subsectionTimeMapOptions._handlers.click({
+      target: domRefs.subsectionTimeMapOptions.querySelector("[data-subsection-timemap-override]"),
+      preventDefault() {},
+      stopPropagation() {}
+    });
+    elements.get("task-timemap-override-reset")._handlers.click();
+    assert.deepStrictEqual(collectSubsectionTimeMapOverrides(["tm-2"]), {});
     cleanup();
   });
 });

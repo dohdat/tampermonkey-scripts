@@ -23,6 +23,7 @@ import { setMinutesInputValue } from "./duration-utils.js";
 import { state } from "./state/page-state.js";
 import { repeatStore, setRepeatFromSelection, syncSubsectionRepeatLabel } from "./repeat.js";
 import { renderTimeMapOptions } from "./time-maps.js";
+import { buildSubsectionTimeMapOverrideAction } from "./time-map-task-option-action.js";
 import { renderFavoriteShortcuts } from "./sections-favorites.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { renderSubsectionTaskTemplateOptions } from "./subsection-task-template-options.js";
@@ -35,6 +36,7 @@ import {
 import { setupMinutesFieldControls } from "./duration-stepper.js";
 import { DEFAULT_SUBSECTION_TEMPLATE, formatReminderDayValue, formatTemplateDate, getInputValue, getMinutesInputValue, getNumberInputValue, getReminderDayValues, resolveSubsectionRepeatSelection, resolveSubsectionTemplateTimeMapIds, setInputValue } from "./sections-helpers.js";
 import { clearSubsectionTimeMapValidation, collectRequiredSubsectionTimeMapIds, validateSubsectionTimeMapContainer } from "./subsection-timemap-validation.js";
+import { collectSubsectionTimeMapOverrides, renderSubsectionTimeMapOverrides } from "./tasks/task-timemap-overrides.js";
 
 export { findSubsectionMatchByReferenceLink } from "./sections-data.js";
 const {
@@ -231,6 +233,7 @@ export function getSubsectionTemplate(sectionId, subsectionId) {
 }
 
 function buildSubsectionTemplateFromInputs() {
+  const timeMapIds = collectRequiredSubsectionTimeMapIds(subsectionTimeMapOptions, state.settingsCache);
   return {
     title: getInputValue(subsectionTaskTitleInput, ""),
     link: getInputValue(subsectionTaskLinkInput, ""),
@@ -244,7 +247,8 @@ function buildSubsectionTemplateFromInputs() {
     startFrom: getInputValue(subsectionTaskStartFromInput, ""),
     reminderDays: getReminderDayValues(subsectionTaskReminderDaysInput),
     ...getSubsectionScheduleGroupTemplateValues(domRefs),
-    timeMapIds: collectRequiredSubsectionTimeMapIds(subsectionTimeMapOptions, state.settingsCache),
+    timeMapIds,
+    timeMapOverrides: collectSubsectionTimeMapOverrides(timeMapIds),
     subtaskScheduleMode: normalizeSubtaskScheduleMode(subsectionTaskSubtaskScheduleSelect?.value)
   };
 }
@@ -333,7 +337,10 @@ function applySubsectionTemplateFields(template, existing = null) {
   applySubsectionRepeatTemplate(template);
   applySubsectionSchedulingTemplate(template);
   const timeMapIds = resolveSubsectionTemplateTimeMapIds(template, existing, state.settingsCache);
-  renderTimeMapOptions(subsectionTimeMapOptions, timeMapIds, state.tasksTimeMapsCache);
+  renderSubsectionTimeMapOverrides(template.timeMapOverrides || {});
+  renderTimeMapOptions(subsectionTimeMapOptions, timeMapIds, state.tasksTimeMapsCache, {
+    buildActionNode: buildSubsectionTimeMapOverrideAction
+  });
   clearSubsectionTimeMapValidation(subsectionTimeMapOptions);
   syncSubsectionDateClearButtons();
 }

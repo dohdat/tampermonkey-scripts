@@ -196,6 +196,7 @@ const elementIds = [
   "subsection-task-scheduling-disabled",
   "subsection-show-empty-favorite",
   "subsection-timemap-options",
+  "subsection-timemap-overrides",
   "task-id",
   "task-parent-id",
   "task-title",
@@ -210,6 +211,7 @@ const elementIds = [
   "task-start-from",
   "task-start-from-clear",
   "task-timemap-options",
+  "task-timemap-overrides",
   "task-schedule-group-id",
   "task-schedule-group-name",
   "task-schedule-group-panel",
@@ -1253,11 +1255,25 @@ describe("sections ui", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.settingsCache.zones = [{ id: "zone-admin", name: "Admin" }];
     state.taskTemplatesCache = [{ id: "tpl-1", title: "Default Template" }];
-    state.tasksTimeMapsCache = [{ id: "tm-work", name: "Work" }];
+    state.tasksTimeMapsCache = [{ id: "tm-work", name: "Work", rules: [] }];
     state.settingsCache.subsections = {
-      s1: [{ id: "sub1", name: "Deep", parentId: "", template: { timeMapIds: ["tm-work"] } }]
+      s1: [{
+        id: "sub1",
+        name: "Deep",
+        parentId: "",
+        template: {
+          timeMapIds: ["tm-work"],
+          timeMapOverrides: {
+            "tm-work": { rules: [{ day: 1, startTime: "09:00", endTime: "11:00" }] }
+          }
+        }
+      }]
     };
     sectionsModule.openSubsectionModal("s1", "", "sub1");
+    assert.strictEqual(
+      elementMap.get("subsection-timemap-overrides").value,
+      "{\"tm-work\":{\"rules\":[{\"day\":1,\"startTime\":\"09:00\",\"endTime\":\"11:00\"}]}}"
+    );
 
     domRefs.subsectionNameInput.value = "Deep Work";
     domRefs.subsectionTaskTemplateSelect.value = "tpl-1";
@@ -1267,6 +1283,8 @@ describe("sections ui", () => {
     domRefs.subsectionTaskScheduleGroupNameInput.value = "Parents errands";
     domRefs.subsectionTaskSchedulingDisabledInput.checked = true;
     domRefs.subsectionShowEmptyFavoriteInput.checked = true;
+    elementMap.get("subsection-timemap-overrides").value =
+      "{\"tm-work\":{\"rules\":[{\"day\":2,\"startTime\":\"10:00\",\"endTime\":\"12:00\"}]}}";
 
     await sectionsModule.handleSubsectionFormSubmit();
 
@@ -1279,6 +1297,9 @@ describe("sections ui", () => {
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.scheduleGroupId, "group-1");
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.scheduleGroupName, "Parents errands");
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.scheduleGroupMode, "same-day");
+    assert.deepStrictEqual(state.settingsCache.subsections.s1[0].template.timeMapOverrides, {
+      "tm-work": { rules: [{ day: 2, startTime: "10:00", endTime: "12:00" }] }
+    });
   });
 
   it("creates a stable task batch id when saving a new subsection batch name", async () => {
@@ -1883,6 +1904,10 @@ describe("sections ui", () => {
             scheduleGroupName: "Parents errands",
             scheduleGroupMode: "same-day",
             repeat: { type: "none" },
+            timeMapIds: ["tm-focus"],
+            timeMapOverrides: {
+              "tm-focus": { rules: [{ day: 1, startTime: "09:00", endTime: "11:00" }] }
+            },
             zoneId: "zone-focus",
             subtaskScheduleMode: "sequential"
           }
@@ -1890,7 +1915,7 @@ describe("sections ui", () => {
       ]
     };
     state.taskFormMode = null;
-    state.tasksTimeMapsCache = [];
+    state.tasksTimeMapsCache = [{ id: "tm-focus", name: "Focus", rules: [] }];
 
     elementMap.get("task-id").value = "";
     elementMap.get("task-title").value = "Original title";
@@ -1913,6 +1938,9 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-subtask-schedule").value, "sequential");
     assert.strictEqual(elementMap.get("task-template-select").value, "tpl-1");
     assert.strictEqual(elementMap.get("task-zone").value, "zone-focus");
+    assert.deepStrictEqual(JSON.parse(elementMap.get("task-timemap-overrides").value), {
+      "tm-focus": { rules: [{ day: 1, startTime: "09:00", endTime: "11:00" }] }
+    });
   });
 
   it("does not copy subsection reference links into new task links", () => {

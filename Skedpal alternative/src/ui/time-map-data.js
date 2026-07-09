@@ -140,6 +140,15 @@ function hasSameTimeMapIds(currentIds = [], nextIds = []) {
   );
 }
 
+function filterTimeMapOverrideIds(overrides = {}, remainingIds = new Set()) {
+  if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) {return {};}
+  return Object.entries(overrides).reduce((next, [timeMapId, value]) => {
+    if (!remainingIds.has(timeMapId)) {return next;}
+    next[timeMapId] = value;
+    return next;
+  }, {});
+}
+
 export function buildTimeMapDeletePlan(options = {}) {
   const {
     settings = {},
@@ -161,15 +170,24 @@ export function buildTimeMapDeletePlan(options = {}) {
   const subsections = { ...(nextSettings.subsections || {}) };
   Object.entries(subsections).forEach(([sectionId, list]) => {
     const updatedList = (list || []).map((subsection) => {
-      if (!Array.isArray(subsection?.template?.timeMapIds)) {return subsection;}
-      const filtered = subsection.template.timeMapIds.filter((id) => remainingIds.has(id));
-      if (filtered.length === subsection.template.timeMapIds.length) {return subsection;}
+      if (!subsection?.template) {return subsection;}
+      const currentTimeMapIds = Array.isArray(subsection.template.timeMapIds)
+        ? subsection.template.timeMapIds
+        : [];
+      const filtered = currentTimeMapIds.filter((id) => remainingIds.has(id));
+      const currentOverrides = subsection.template.timeMapOverrides || {};
+      const filteredOverrides = filterTimeMapOverrideIds(currentOverrides, remainingIds);
+      const timeMapIdsChanged = filtered.length !== currentTimeMapIds.length;
+      const overridesChanged =
+        Object.keys(filteredOverrides).length !== Object.keys(currentOverrides).length;
+      if (!timeMapIdsChanged && !overridesChanged) {return subsection;}
       settingsChanged = true;
       return {
         ...subsection,
         template: {
           ...subsection.template,
-          timeMapIds: filtered
+          timeMapIds: filtered,
+          timeMapOverrides: filteredOverrides
         }
       };
     });

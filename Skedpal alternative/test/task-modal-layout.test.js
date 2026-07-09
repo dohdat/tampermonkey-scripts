@@ -160,6 +160,7 @@ describe("task modal layout", () => {
 
     assert.ok(styles.includes(".task-modal__panel--task .task-modal__section:not(.task-modal__section--title):has(.priority-dropdown__trigger[aria-expanded=\"true\"]){z-index:calc(var(--z-modal) + 2)}"));
     assert.ok(styles.includes(".task-modal__panel--task .task-modal__section:not(.task-modal__section--title):has(#task-subsection-trigger[aria-expanded=\"true\"]){z-index:calc(var(--z-modal) + 3)}"));
+    assert.ok(styles.includes("#task-timemap-override-modal{z-index:calc(var(--z-modal) + 6)}"));
   });
 
   it("starts the reminder modal save action disabled in the source markup", () => {

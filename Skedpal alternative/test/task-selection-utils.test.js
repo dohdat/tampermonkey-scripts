@@ -365,23 +365,54 @@ describe("task selection utils", () => {
   it("handles modifier-based task card clicks", () => {
     const cards = [createFakeCard("t1"), createFakeCard("t2"), createFakeCard("t3")];
     domRefs.taskList = createTaskList(cards);
+    let prevented = 0;
+    let clearedRanges = 0;
+    global.window.getSelection = () => ({
+      removeAllRanges() {
+        clearedRanges += 1;
+      }
+    });
 
     handleTaskSelectionClick({
       target: createTarget({ card: cards[0] }),
       ctrlKey: true,
       metaKey: false,
       shiftKey: false,
-      defaultPrevented: false
+      defaultPrevented: false,
+      preventDefault() {
+        prevented += 1;
+      }
     });
     handleTaskSelectionClick({
       target: createTarget({ card: cards[2] }),
       ctrlKey: false,
       metaKey: false,
       shiftKey: true,
-      defaultPrevented: false
+      defaultPrevented: false,
+      preventDefault() {
+        prevented += 1;
+      }
     });
 
     assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2", "t3"]);
+    assert.strictEqual(prevented, 2);
+    assert.strictEqual(clearedRanges, 2);
+  });
+
+  it("clears native text selection when selecting all visible tasks", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    let clearedRanges = 0;
+    global.window.getSelection = () => ({
+      removeAllRanges() {
+        clearedRanges += 1;
+      }
+    });
+
+    selectAllVisibleTasks();
+
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2"]);
+    assert.strictEqual(clearedRanges, 1);
   });
 
   it("clears selection when clicking away from tasks and selection controls", () => {

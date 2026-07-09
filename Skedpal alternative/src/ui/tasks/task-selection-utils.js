@@ -60,6 +60,15 @@ function applyTaskCardSelection(card, selected) {
   toggleTaskCardClass(card, selected);
 }
 
+function clearNativeTextSelection() {
+  if (typeof window === "undefined" || typeof window.getSelection !== "function") {
+    return;
+  }
+  const selection = window.getSelection();
+  if (!selection || typeof selection.removeAllRanges !== "function") {return;}
+  selection.removeAllRanges();
+}
+
 function syncCardsToSelectionSet() {
   const selectedIds = ensureSelectionSet();
   getTaskCards().forEach((card) => {
@@ -105,6 +114,7 @@ function replaceSelectedTaskIds(taskIds, anchorId = undefined) {
   if (anchorId !== undefined) {
     state.taskSelectionAnchorId = anchorId || "";
   }
+  clearNativeTextSelection();
   syncCardsToSelectionSet();
   refreshTaskSelectionUi();
   return [...state.taskSelectionIds];
@@ -133,6 +143,7 @@ function resolveSelectionTargetFromEvent(event) {
 
 function applySelectionGesture(taskId, event) {
   if (!taskId) {return false;}
+  event?.preventDefault?.();
   if (event.shiftKey) {
     selectTaskRange(taskId, { append: Boolean(event.metaKey || event.ctrlKey) });
     return true;

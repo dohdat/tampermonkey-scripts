@@ -331,6 +331,11 @@ describe("app shell layout", () => {
     assert.ok(css.includes(".task-bulk-edit-panel__footer{display:flex;align-items:center;justify-content:space-between"));
     assert.ok(markup.includes('data-test-skedpal="task-floating-panels"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-field"'));
+    const bulkEditFieldsIndex = markup.indexOf('data-test-skedpal="task-bulk-edit-fields"');
+    const bulkEditStartIndex = markup.indexOf('data-test-skedpal="task-bulk-edit-start-from-field"', bulkEditFieldsIndex);
+    const bulkEditDeadlineIndex = markup.indexOf('data-test-skedpal="task-bulk-edit-deadline-field"', bulkEditFieldsIndex);
+    assert.ok(bulkEditStartIndex !== -1 && bulkEditDeadlineIndex !== -1);
+    assert.ok(bulkEditStartIndex < bulkEditDeadlineIndex);
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-wrap"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-panel"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-trigger"'));

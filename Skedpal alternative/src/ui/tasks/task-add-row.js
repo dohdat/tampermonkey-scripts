@@ -1,4 +1,4 @@
-import { ADD_TASK_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_DEFAULT_LABEL, ADD_TASK_GRAMMAR_WRAP_TEST_ID, ADD_TASK_INPUT_TEST_ID, ADD_TASK_ROW_TEST_ID, DEFAULT_TASK_DURATION_MIN, DEFAULT_TASK_MIN_BLOCK_MIN, DEFAULT_TASK_PRIORITY, DEFAULT_TASK_REPEAT, SUBTASK_SCHEDULE_PARALLEL, TASK_CHILD_INDENT_PX, TASK_CHILD_SPLIT_INDENT_PX, TASK_SCHEDULE_GROUP_MODE_SAME_DAY, TASK_STATUS_UNSCHEDULED, TASK_TITLE_MAX_LENGTH, plusIconSvg, sparklesIconSvg } from "../constants.js";
+import { ADD_TASK_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_DEFAULT_LABEL, ADD_TASK_GRAMMAR_WRAP_TEST_ID, ADD_TASK_INPUT_TEST_ID, ADD_TASK_ROW_TEST_ID, DEFAULT_TASK_REPEAT, TASK_CHILD_INDENT_PX, TASK_CHILD_SPLIT_INDENT_PX, TASK_STATUS_UNSCHEDULED, TASK_TITLE_MAX_LENGTH, plusIconSvg, sparklesIconSvg } from "../constants.js";
 import { REMINDER_CADENCE_REPEAT, REMINDER_REPEAT_MODE_LAST_REMINDER } from "../../constants.js";
 import { state } from "../state/page-state.js";
 import { getSubsectionTemplate } from "../sections.js";
@@ -21,8 +21,6 @@ import {
   buildInheritedSubtaskUpdate,
   getNextOrder,
   getNextSubtaskOrder,
-  normalizeSubtaskScheduleMode,
-  parseLocalDateInput,
   resolveRepeatAnchor,
   uuid
 } from "../utils.js";
@@ -35,6 +33,10 @@ import {
   serializeTitleLiteralList
 } from "../title-date-utils.js";
 import { mergeReminderEntries } from "./task-reminders-helpers.js";
+import {
+  resolveQuickAddContext,
+  resolveQuickAddDefaults
+} from "./task-add-row-defaults.js";
 const CLIPBOARD_LINE_REGEX = /\r?\n/;
 const CLIPBOARD_BULLET_REGEX = /^(?:[-*]|\d+[).])\s+/;
 async function noopAsync() {} function getRowParts(row) {
@@ -132,58 +134,7 @@ export function collapseAddTaskRowForInput(input) {
   if (!row) {return;}
   collapseAddTaskRow(row);
 }
-function resolveTemplateForLocation(sectionId, subsectionId, templateOverride) {
-  if (templateOverride) {return templateOverride;}
-  if (!sectionId || !subsectionId) {return null;}
-  return getSubsectionTemplate(sectionId, subsectionId);
-}
-function resolveTimeMapIds(template, settings) {
-  const ids = Array.isArray(template?.timeMapIds) && template.timeMapIds.length
-    ? [...template.timeMapIds]
-    : [];
-  const defaultId = settings?.defaultTimeMapId;
-  if (ids.length) {return ids;}
-  return defaultId ? [defaultId] : [];
-}
-function resolveNumber(value, fallback) { const parsed = Number(value); return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback; }
-function resolveQuickAddContext(sectionId, subsectionId, parentTask, template) {
-  const inheritedSection = parentTask?.section || sectionId;
-  const inheritedSubsection = parentTask?.subsection || subsectionId;
-  const resolvedTemplate = resolveTemplateForLocation(
-    inheritedSection,
-    inheritedSubsection,
-    template
-  );
-  return { inheritedSection, inheritedSubsection, resolvedTemplate };
-}
 function resolveQuickAddOrder(parentTask, sectionId, subsectionId, tasks) { return parentTask ? getNextSubtaskOrder(parentTask, sectionId, subsectionId, tasks) : getNextOrder(sectionId, subsectionId, tasks); }
-function resolveTemplateRepeat(template) {
-  return template?.repeat ? { ...template.repeat } : { ...DEFAULT_TASK_REPEAT };
-}
-function resolveTemplateScheduleMode(template) { return normalizeSubtaskScheduleMode(template?.subtaskScheduleMode || SUBTASK_SCHEDULE_PARALLEL); }
-function resolveTemplateDeadline(template) { return parseLocalDateInput(template?.deadline || ""); }
-function resolveTemplateStartFrom(template) { return parseLocalDateInput(template?.startFrom || ""); }
-function resolveQuickAddDefaults(resolvedTemplate, settings) {
-  return {
-    durationMin: resolveNumber(
-      resolvedTemplate?.durationMin,
-      DEFAULT_TASK_DURATION_MIN
-    ),
-    minBlockMin: resolveNumber(
-      resolvedTemplate?.minBlockMin,
-      DEFAULT_TASK_MIN_BLOCK_MIN
-    ),
-    priority: resolveNumber(resolvedTemplate?.priority, DEFAULT_TASK_PRIORITY),
-    timeMapIds: resolveTimeMapIds(resolvedTemplate, settings),
-    zoneId: resolvedTemplate?.zoneId || "",
-    streakEnabled: Boolean(resolvedTemplate?.streakEnabled),
-    repeat: resolveTemplateRepeat(resolvedTemplate),
-    scheduleGroupId: resolvedTemplate?.scheduleGroupName ? String(resolvedTemplate?.scheduleGroupId || "").trim() : "", scheduleGroupName: String(resolvedTemplate?.scheduleGroupName || "").trim(), scheduleGroupMode: resolvedTemplate?.scheduleGroupName ? String(resolvedTemplate?.scheduleGroupMode || TASK_SCHEDULE_GROUP_MODE_SAME_DAY) : "",
-    subtaskScheduleMode: resolveTemplateScheduleMode(resolvedTemplate),
-    deadline: resolveTemplateDeadline(resolvedTemplate),
-    startFrom: resolveTemplateStartFrom(resolvedTemplate)
-  };
-}
 function normalizeOptionalString(value) { return value || ""; }
 function normalizeClipboardTaskTitle(value) {
   const trimmed = (value || "").trim();
@@ -264,6 +215,8 @@ function buildQuickAddBasePayload({
     startFrom: dateRange.startFrom,
     link: "",
     timeMapIds: defaults.timeMapIds,
+    availabilityRules: defaults.availabilityRules,
+    timeMapOverrides: defaults.timeMapOverrides,
     zoneId: defaults.zoneId || "",
     section: normalizeOptionalString(inheritedSection),
     subsection: normalizeOptionalString(inheritedSubsection),

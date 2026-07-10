@@ -11,13 +11,9 @@ import {
 } from "./scheduler/occurrences.js";
 import { normalizeTask } from "./scheduler/task-utils.js";
 import {
-  buildSequentialInfoMap,
-  buildTaskMap
-} from "./scheduler/sequential-utils.js";
-import {
-  buildPreviousSequentialTaskMap,
   resolveSequentialCompletionEntries
 } from "./scheduler/sequential-repeat-utils.js";
+import { buildSchedulerSequentialContext } from "./scheduler/sequential-context.js";
 import { applyCandidateHierarchyRank, buildCandidateHierarchyRank, compareCandidateOrder } from "./scheduler/candidate-order-utils.js";
 import {
   applyPlacementsToSlots,
@@ -55,53 +51,6 @@ import { buildScheduleGroupSchedulingState } from "./scheduler/schedule-group-we
 import { isTaskInactive } from "./task-state.js";
 
 export { getUpcomingOccurrences };
-
-function normalizeSubtaskScheduleMode(value) { return value === "sequential" || value === "sequential-single" ? value : "parallel"; }
-
-function buildParentModeMap(tasks) {
-  const map = new Map();
-  tasks.forEach((task) => {
-    if (!task?.id) {return;}
-    map.set(task.id, normalizeSubtaskScheduleMode(task.subtaskScheduleMode));
-  });
-  return map;
-}
-
-function parseOrderValue(value) {
-  if (value === null || value === undefined) {return Number.NaN;}
-  if (typeof value === "string" && value.trim() === "") {return Number.NaN;}
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? numeric : Number.NaN;
-}
-
-function buildSubtaskOrderMap(tasks) {
-  const groups = new Map();
-  tasks.forEach((task, index) => {
-    const parentId = task.subtaskParentId;
-    if (!parentId) {return;}
-    if (!groups.has(parentId)) {groups.set(parentId, []);}
-    groups.get(parentId).push({
-      id: task.id,
-      order: parseOrderValue(task.order),
-      index,
-      title: task.title || ""
-    });
-  });
-  const orderMap = new Map();
-  groups.forEach((items) => {
-    items.sort((a, b) => {
-      const aOrder = Number.isFinite(a.order) ? a.order : Number.MAX_SAFE_INTEGER;
-      const bOrder = Number.isFinite(b.order) ? b.order : Number.MAX_SAFE_INTEGER;
-      if (aOrder !== bOrder) {return aOrder - bOrder;}
-      if (a.title !== b.title) {return a.title.localeCompare(b.title);}
-      return a.index - b.index;
-    });
-    items.forEach((item, position) => {
-      orderMap.set(item.id, position);
-    });
-  });
-  return orderMap;
-}
 
 function clampDayInMonth(year, monthIndex, day) {
   const lastDay = new Date(year, monthIndex + 1, 0).getDate();
@@ -577,14 +526,7 @@ export function scheduleTasks({
     windows
   });
   const zoneContext = buildZoneSchedulingContext(settings, tasks, pinnedState.scheduled), hierarchyRank = buildCandidateHierarchyRank(settings);
-  const tasksById = buildTaskMap(tasks), parentModeById = buildParentModeMap(tasks), subtaskOrderById = buildSubtaskOrderMap(tasks);
-  const sequentialInfoById = buildSequentialInfoMap(
-    tasks,
-    tasksById,
-    parentModeById,
-    subtaskOrderById
-  );
-  const previousSequentialTaskById = buildPreviousSequentialTaskMap(tasks, sequentialInfoById);
+  const { sequentialInfoById, previousSequentialTaskById } = buildSchedulerSequentialContext(tasks, settings);
   const { sorted: candidates, ignored, immediatelyUnscheduled } = buildScheduleCandidates(
     tasks,
     now,

@@ -2335,6 +2335,136 @@ describe("scheduler", () => {
     assert.strictEqual(placements[1].start.getHours(), 10);
   });
 
+  it("uses subsection sequential mode for root tasks in that subsection", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 4);
+    const tomorrow = shiftDate(now, 1, 9, 0);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: [
+          { day: now.getDay(), startTime: "09:00", endTime: "12:00" },
+          { day: tomorrow.getDay(), startTime: "09:00", endTime: "12:00" }
+        ]
+      }
+    ];
+    const tasks = [
+      {
+        id: "qualification-1",
+        title: "First qualification",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 2, 23, 59),
+        startFrom: tomorrow,
+        section: "work",
+        subsection: "qualifications",
+        order: 1
+      },
+      {
+        id: "qualification-2",
+        title: "Second qualification",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 2, 23, 59),
+        section: "work",
+        subsection: "qualifications",
+        order: 2
+      },
+      {
+        id: "open-task",
+        title: "Open task",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 2, 23, 59),
+        section: "work",
+        subsection: "open",
+        order: 3
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 2,
+      now,
+      settings: {
+        sections: [{ id: "work", name: "Work" }],
+        subsections: {
+          work: [
+            {
+              id: "qualifications",
+              name: "Qualifications",
+              template: { subtaskScheduleMode: "sequential" }
+            },
+            { id: "open", name: "Open" }
+          ]
+        }
+      }
+    });
+
+    const byTaskId = new Map(result.scheduled.map((placement) => [placement.taskId, placement]));
+    assert.ok(byTaskId.get("qualification-1").start >= tomorrow);
+    assert.ok(byTaskId.get("qualification-2").start >= byTaskId.get("qualification-1").end);
+    assert.strictEqual(byTaskId.get("open-task").start.getDate(), now.getDate());
+  });
+
+  it("uses subsection sequential-single mode for root tasks in that subsection", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 4);
+    const timeMaps = [
+      { id: "tm-1", rules: [{ day: now.getDay(), startTime: "09:00", endTime: "12:00" }] }
+    ];
+    const tasks = [
+      {
+        id: "qualification-1",
+        title: "First qualification",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59),
+        section: "work",
+        subsection: "qualifications",
+        order: 1
+      },
+      {
+        id: "qualification-2",
+        title: "Second qualification",
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59),
+        section: "work",
+        subsection: "qualifications",
+        order: 2
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now,
+      settings: {
+        sections: [{ id: "work", name: "Work" }],
+        subsections: {
+          work: [
+            {
+              id: "qualifications",
+              name: "Qualifications",
+              template: { subtaskScheduleMode: "sequential-single" }
+            }
+          ]
+        }
+      }
+    });
+
+    assert.deepStrictEqual(result.scheduled.map((placement) => placement.taskId), ["qualification-1"]);
+    assert.deepStrictEqual(result.deferred, ["qualification-2"]);
+  });
+
   it("keeps sequential ordering stable with mixed candidate sorting", () => {
     const now = new Date("2026-01-21T19:22:31.471Z");
     const timeMaps = [

@@ -87,6 +87,12 @@ describe("task add row helpers", () => {
       streakEnabled: true,
       repeat: { type: "custom", interval: 2 },
       timeMapIds: ["tm-a"],
+      availabilityRules: [{ days: [1], startTime: "09:00", endTime: "10:00" }],
+      timeMapOverrides: {
+        "tm-a": {
+          rules: [{ day: 2, startTime: "11:00", endTime: "12:00" }]
+        }
+      },
       scheduleGroupId: "group-1",
       scheduleGroupName: "Parents errands",
       scheduleGroupMode: "same-day",
@@ -109,6 +115,8 @@ describe("task add row helpers", () => {
     assert.strictEqual(payload.link, "");
     assert.strictEqual(payload.streakEnabled, true);
     assert.deepStrictEqual(payload.timeMapIds, ["tm-a"]);
+    assert.deepStrictEqual(payload.availabilityRules, template.availabilityRules);
+    assert.deepStrictEqual(payload.timeMapOverrides, template.timeMapOverrides);
     assert.strictEqual(payload.scheduleGroupId, "group-1");
     assert.strictEqual(payload.scheduleGroupName, "Parents errands");
     assert.strictEqual(payload.scheduleGroupMode, "same-day");

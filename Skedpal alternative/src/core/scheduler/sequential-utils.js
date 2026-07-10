@@ -1,4 +1,9 @@
-import { INDEX_NOT_FOUND } from "../../constants.js";
+import {
+  INDEX_NOT_FOUND,
+  SUBTASK_SCHEDULE_PARALLEL,
+  SUBTASK_SCHEDULE_SEQUENTIAL,
+  SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE
+} from "../../constants.js";
 
 export function buildTaskMap(tasks) {
   const map = new Map();
@@ -9,9 +14,32 @@ export function buildTaskMap(tasks) {
   return map;
 }
 
-export function getSequentialAncestors(task, tasksById, parentModeById) {
+function normalizeSubtaskScheduleMode(value) {
+  return value === SUBTASK_SCHEDULE_SEQUENTIAL || value === SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE
+    ? value
+    : SUBTASK_SCHEDULE_PARALLEL;
+}
+
+export function buildParentModeMap(tasks, extraParentModeById = new Map()) {
+  const map = new Map();
+  tasks.forEach((task) => {
+    if (!task?.id) {return;}
+    map.set(task.id, normalizeSubtaskScheduleMode(task.subtaskScheduleMode));
+  });
+  extraParentModeById.forEach((mode, parentId) => {
+    if (!parentId) {return;}
+    map.set(parentId, normalizeSubtaskScheduleMode(mode));
+  });
+  return map;
+}
+
+function getSequenceParentId(task, parentIdByTaskId = new Map()) {
+  return task?.subtaskParentId || parentIdByTaskId.get(task?.id) || "";
+}
+
+export function getSequentialAncestors(task, tasksById, parentModeById, parentIdByTaskId = new Map()) {
   const ancestors = [];
-  let parentId = task.subtaskParentId;
+  let parentId = getSequenceParentId(task, parentIdByTaskId);
   while (parentId) {
     const mode = parentModeById.get(parentId) || "parallel";
     if (mode !== "parallel") {
@@ -19,12 +47,12 @@ export function getSequentialAncestors(task, tasksById, parentModeById) {
     }
     const parentTask = tasksById.get(parentId);
     if (!parentTask) {break;}
-    parentId = parentTask.subtaskParentId;
+    parentId = getSequenceParentId(parentTask, parentIdByTaskId);
   }
   return ancestors.reverse();
 }
 
-export function buildSequentialPath(taskId, groupId, tasksById, subtaskOrderById) {
+export function buildSequentialPath(taskId, groupId, tasksById, subtaskOrderById, parentIdByTaskId = new Map()) {
   if (!groupId) {return [];}
   const path = [];
   let currentId = taskId;
@@ -35,35 +63,42 @@ export function buildSequentialPath(taskId, groupId, tasksById, subtaskOrderById
     path.push(order);
     const currentTask = tasksById.get(currentId);
     if (!currentTask) {break;}
-    currentId = currentTask.subtaskParentId;
+    currentId = getSequenceParentId(currentTask, parentIdByTaskId);
   }
   if (currentId !== groupId) {return [];}
   return path.reverse();
 }
 
-export function buildSequentialInfoMap(tasks, tasksById, parentModeById, subtaskOrderById) {
+export function buildSequentialInfoMap(
+  tasks,
+  tasksById,
+  parentModeById,
+  subtaskOrderById,
+  parentIdByTaskId = new Map()
+) {
   const flatOrderByGroup = buildSequentialOrderIndexMap(
     tasks,
     tasksById,
     parentModeById,
-    subtaskOrderById
+    subtaskOrderById,
+    parentIdByTaskId
   );
   const map = new Map();
   tasks.forEach((task) => {
     if (!task?.id) {return;}
-    const ancestors = getSequentialAncestors(task, tasksById, parentModeById);
+    const ancestors = getSequentialAncestors(task, tasksById, parentModeById, parentIdByTaskId);
     const groupId = ancestors.length ? ancestors[0].id : "";
-    const path = buildSequentialPath(task.id, groupId, tasksById, subtaskOrderById);
+    const path = buildSequentialPath(task.id, groupId, tasksById, subtaskOrderById, parentIdByTaskId);
     const flatIndex = flatOrderByGroup.get(groupId)?.get(task.id);
     map.set(task.id, { ancestors, groupId, path, flatIndex });
   });
   return map;
 }
 
-function buildChildrenByParent(tasks) {
+function buildChildrenByParent(tasks, parentIdByTaskId = new Map()) {
   const map = new Map();
   tasks.forEach((task) => {
-    const parentId = task.subtaskParentId || "";
+    const parentId = getSequenceParentId(task, parentIdByTaskId);
     if (!map.has(parentId)) {
       map.set(parentId, []);
     }
@@ -77,6 +112,35 @@ function parseOrderValue(value) {
   if (typeof value === "string" && value.trim() === "") {return Number.NaN;}
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : Number.NaN;
+}
+
+export function buildSubtaskOrderMap(tasks, parentIdByTaskId = new Map()) {
+  const groups = new Map();
+  tasks.forEach((task, index) => {
+    const parentId = task.subtaskParentId || parentIdByTaskId.get(task.id);
+    if (!parentId) {return;}
+    if (!groups.has(parentId)) {groups.set(parentId, []);}
+    groups.get(parentId).push({
+      id: task.id,
+      order: parseOrderValue(task.order),
+      index,
+      title: task.title || ""
+    });
+  });
+  const orderMap = new Map();
+  groups.forEach((items) => {
+    items.sort((a, b) => {
+      const aOrder = Number.isFinite(a.order) ? a.order : Number.MAX_SAFE_INTEGER;
+      const bOrder = Number.isFinite(b.order) ? b.order : Number.MAX_SAFE_INTEGER;
+      if (aOrder !== bOrder) {return aOrder - bOrder;}
+      if (a.title !== b.title) {return a.title.localeCompare(b.title);}
+      return a.index - b.index;
+    });
+    items.forEach((item, position) => {
+      orderMap.set(item.id, position);
+    });
+  });
+  return orderMap;
 }
 
 function buildIndexById(tasks) {
@@ -151,13 +215,19 @@ function buildFlatOrderForParent({
   });
 }
 
-function buildSequentialOrderIndexMap(tasks, tasksById, parentModeById, subtaskOrderById) {
-  const childrenByParent = buildChildrenByParent(tasks);
+function buildSequentialOrderIndexMap(
+  tasks,
+  tasksById,
+  parentModeById,
+  subtaskOrderById,
+  parentIdByTaskId = new Map()
+) {
+  const childrenByParent = buildChildrenByParent(tasks, parentIdByTaskId);
   const indexById = buildIndexById(tasks);
   const byGroup = new Map();
   tasks.forEach((task) => {
     if (!task?.id) {return;}
-    const ancestors = getSequentialAncestors(task, tasksById, parentModeById);
+    const ancestors = getSequentialAncestors(task, tasksById, parentModeById, parentIdByTaskId);
     if (!ancestors.length) {return;}
     const groupId = ancestors[0].id;
     if (byGroup.has(groupId)) {return;}

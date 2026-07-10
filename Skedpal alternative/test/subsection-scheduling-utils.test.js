@@ -2,6 +2,7 @@ import assert from "assert";
 import { describe, it } from "mocha";
 
 import {
+  buildSubsectionSequenceContext,
   buildSchedulingDisabledTaskIdSet,
   filterPinnedSchedulingByDisabledTasks
 } from "../src/core/scheduler/subsection-scheduling-utils.js";
@@ -44,6 +45,46 @@ describe("subsection scheduling utils", () => {
         subsections: { Focus: [{ id: "blocked" }] }
       }),
       new Set()
+    );
+  });
+
+  it("builds sequence parents for root tasks in sequential subsections", () => {
+    const context = buildSubsectionSequenceContext(
+      [
+        { id: "task-a", section: "section-1", subsection: "qualifications" },
+        { id: "task-b", section: "Work", subsection: "qualifications" },
+        { id: "task-c", section: "section-1", subsection: "parallel-subsection" },
+        { id: "task-d", section: "section-1", subsection: "qualifications", subtaskParentId: "task-a" }
+      ],
+      {
+        sections: [{ id: "section-1", name: "Work" }],
+        subsections: {
+          Work: [
+            {
+              id: "qualifications",
+              template: { subtaskScheduleMode: "sequential" }
+            },
+            {
+              id: "parallel-subsection",
+              template: { subtaskScheduleMode: "parallel" }
+            }
+          ]
+        }
+      }
+    );
+
+    assert.strictEqual(context.parentIdByTaskId.size, 2);
+    assert.strictEqual(
+      context.parentIdByTaskId.get("task-a"),
+      "subsection-sequence:section-1:qualifications"
+    );
+    assert.strictEqual(
+      context.parentIdByTaskId.get("task-b"),
+      "subsection-sequence:section-1:qualifications"
+    );
+    assert.strictEqual(
+      context.parentModeById.get("subsection-sequence:section-1:qualifications"),
+      "sequential"
     );
   });
 

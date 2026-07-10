@@ -45,9 +45,11 @@ import {
 } from "./task-list-menu.js";
 import {
   applyTaskMenuDurationUpdate,
+  applyTaskMenuDeadlineUpdate,
   applyTaskMenuMinDurationUpdate,
   applyTaskMenuMoveUpdate,
-  applyTaskMenuPriorityUpdate
+  applyTaskMenuPriorityUpdate,
+  applyTaskMenuStartFromUpdate
 } from "./task-menu-action-updates.js";
 import { handleTaskMenuMoveSearchInput } from "./task-menu-move-search.js";
 import { reviewTaskOrganizationScope } from "../settings-task-organization.js";
@@ -196,6 +198,10 @@ function parseTaskListClick(btn) {
     durationValue: btn.dataset.durationValue,
     setTaskMinDurationId: btn.dataset.setTaskMinDuration,
     minDurationValue: btn.dataset.minDurationValue,
+    setTaskStartFromId: btn.dataset.setTaskStartFrom,
+    startFromValue: btn.dataset.startFromValue,
+    setTaskDeadlineId: btn.dataset.setTaskDeadline,
+    deadlineValue: btn.dataset.deadlineValue,
     setTaskMoveId: btn.dataset.setTaskMove,
     moveValue: btn.dataset.moveValue,
     deleteId: btn.dataset.delete,
@@ -471,6 +477,14 @@ async function handleTaskActions(action, options = {}) {
       when: Boolean(action.setTaskMinDurationId),
       run: () =>
         applyTaskMenuMinDurationUpdate(action.setTaskMinDurationId, action.minDurationValue)
+    },
+    {
+      when: Boolean(action.setTaskStartFromId),
+      run: () => applyTaskMenuStartFromUpdate(action.setTaskStartFromId, action.startFromValue)
+    },
+    {
+      when: Boolean(action.setTaskDeadlineId),
+      run: () => applyTaskMenuDeadlineUpdate(action.setTaskDeadlineId, action.deadlineValue)
     },
     {
       when: Boolean(action.setTaskMoveId),

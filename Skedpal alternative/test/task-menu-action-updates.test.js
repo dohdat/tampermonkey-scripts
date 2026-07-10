@@ -3,7 +3,15 @@ import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
 
 function installDomStubs() {
+  const fakeElement = () => ({
+    appendChild: () => {},
+    classList: { add: () => {}, remove: () => {}, toggle: () => {} },
+    dataset: {},
+    setAttribute: () => {},
+    style: {}
+  });
   global.document = {
+    createElement: fakeElement,
     querySelectorAll: () => [],
     getElementById: () => null,
     querySelector: () => null
@@ -16,10 +24,12 @@ const { DB_NAME } = await import("../src/constants.js");
 const { getAllTasks, saveTask } = await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const {
+  applyTaskMenuDeadlineUpdate,
   applyTaskMenuDurationUpdate,
   applyTaskMenuMinDurationUpdate,
   applyTaskMenuMoveUpdate,
-  applyTaskMenuPriorityUpdate
+  applyTaskMenuPriorityUpdate,
+  applyTaskMenuStartFromUpdate
 } = await import("../src/ui/tasks/task-menu-action-updates.js");
 
 function clearDb() {
@@ -86,6 +96,66 @@ describe("task menu action updates", () => {
     const updated = saved.find((entry) => entry.id === task.id);
     assert.strictEqual(updated?.durationMin, 15);
     assert.strictEqual(updated?.minBlockMin, 15);
+  });
+
+  it("updates start-from and due dates directly from the menu", async () => {
+    const task = {
+      id: "task-menu-dates",
+      title: "Menu dates",
+      priority: 2,
+      durationMin: 30,
+      section: "section-a",
+      subsection: ""
+    };
+    state.tasksCache = [task];
+    await saveTask(task);
+
+    assert.strictEqual(
+      await applyTaskMenuStartFromUpdate(task.id, "2026-05-02T07:00:00.000Z"),
+      true
+    );
+    assert.strictEqual(
+      await applyTaskMenuDeadlineUpdate(task.id, "2026-05-04T07:00:00.000Z"),
+      true
+    );
+
+    const saved = await getAllTasks();
+    const updated = saved.find((entry) => entry.id === task.id);
+    assert.strictEqual(updated?.startFrom, "2026-05-02T07:00:00.000Z");
+    assert.strictEqual(updated?.deadline, "2026-05-04T07:00:00.000Z");
+  });
+
+  it("keeps menu date ranges valid when one side crosses the other", async () => {
+    const task = {
+      id: "task-menu-date-range",
+      title: "Menu date range",
+      priority: 2,
+      durationMin: 30,
+      section: "section-a",
+      subsection: "",
+      startFrom: "2026-05-10T07:00:00.000Z",
+      deadline: "2026-05-12T07:00:00.000Z"
+    };
+    state.tasksCache = [task];
+    await saveTask(task);
+
+    assert.strictEqual(
+      await applyTaskMenuDeadlineUpdate(task.id, "2026-05-08T07:00:00.000Z"),
+      true
+    );
+    let saved = await getAllTasks();
+    let updated = saved.find((entry) => entry.id === task.id);
+    assert.strictEqual(updated?.startFrom, null);
+    assert.strictEqual(updated?.deadline, "2026-05-08T07:00:00.000Z");
+
+    assert.strictEqual(
+      await applyTaskMenuStartFromUpdate(task.id, "2026-05-14T07:00:00.000Z"),
+      true
+    );
+    saved = await getAllTasks();
+    updated = saved.find((entry) => entry.id === task.id);
+    assert.strictEqual(updated?.startFrom, "2026-05-14T07:00:00.000Z");
+    assert.strictEqual(updated?.deadline, null);
   });
 
   it("moves a task to a new section and subsection from the menu", async () => {

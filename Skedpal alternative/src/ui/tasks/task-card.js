@@ -43,9 +43,11 @@ import {
 import { state } from "../state/page-state.js";
 import {
   buildDurationTaskMenuItem,
+  buildDueTaskMenuItem,
   buildMinDurationTaskMenuItem,
   buildMoveTaskMenuItem,
-  buildPriorityTaskMenuItem
+  buildPriorityTaskMenuItem,
+  buildStartFromTaskMenuItem
 } from "./task-action-menu-submenus.js";
 
 function escapeHtmlAttribute(value) {
@@ -261,6 +263,8 @@ function buildTaskActionsMenu(task) {
     ...buildPriorityTaskMenuItem(task),
     ...buildDurationTaskMenuItem(task),
     ...buildMinDurationTaskMenuItem(task),
+    ...buildStartFromTaskMenuItem(task),
+    ...buildDueTaskMenuItem(task),
     ...buildMoveTaskMenuItem(task, state.settingsCache),
     buildTaskActionButton({
       taskId: task.id,

@@ -5,14 +5,19 @@ import {
   EIGHT,
   FIVE,
   FOUR,
+  FOURTEEN,
   ONE,
+  SEVEN,
   THREE,
   TWO,
   TWELVE,
+  ZERO,
   TASK_DURATION_PRESET_MINUTES,
   UI_PRIORITY_COLOR_HEX_BY_VALUE,
   caretRightIconSvg,
+  calendarIconSvg,
   clockIconSvg,
+  deferIconSvg,
   grammarSuccessIconSvg,
   priorityFlagFilledIconSvg,
   priorityFlagIconSvg,
@@ -20,6 +25,7 @@ import {
 } from "../constants.js";
 import { formatDurationShort } from "../duration-utils.js";
 import { themeColors } from "../theme.js";
+import { formatDate, parseLocalDateInput } from "../utils.js";
 import {
   buildBulkEditMoveOptionDefs,
   encodeBulkEditMoveTarget
@@ -29,6 +35,14 @@ import { getPriorityShortLabel } from "./task-priority-dropdown.js";
 const TASK_MENU_PANEL_MAX_HEIGHT_PX = 220;
 const TASK_MENU_SUBMENU_MIN_WIDTH_PX = 220;
 const taskMenuMinDurationIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="12" height="4" rx="1.5"></rect><rect x="4" y="11" width="12" height="4" rx="1.5"></rect></svg>`;
+const TASK_MENU_DATE_OPTIONS = Object.freeze([
+  { label: "Clear", offsetDays: null },
+  { label: "Today", offsetDays: ZERO },
+  { label: "Tomorrow", offsetDays: ONE },
+  { label: "In 2 days", offsetDays: TWO },
+  { label: "Next week", offsetDays: SEVEN },
+  { label: "In 2 weeks", offsetDays: FOURTEEN }
+]);
 
 function getTaskActionDatasetAttrName(key = "") {
   return `data-${String(key).replace(/([A-Z])/g, "-$1").toLowerCase()}`;
@@ -302,6 +316,50 @@ function buildMinDurationTaskMenuOptions(task) {
   );
 }
 
+function formatLocalDateInput(date) {
+  const year = date.getFullYear();
+  const month = `${date.getMonth() + ONE}`.padStart(TWO, "0");
+  const day = `${date.getDate()}`.padStart(TWO, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function buildTaskMenuDateValue(offsetDays) {
+  if (offsetDays === null) {return "";}
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() + offsetDays);
+  return parseLocalDateInput(formatLocalDateInput(date)) || "";
+}
+
+function getTaskMenuDateKey(value) {
+  if (!value) {return "";}
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {return "";}
+  return formatLocalDateInput(date);
+}
+
+function buildDateTaskMenuOptions({ task, field, datasetKey, valueKey, testPrefix }) {
+  const currentKey = getTaskMenuDateKey(task?.[field]);
+  return TASK_MENU_DATE_OPTIONS.map((option) => {
+    const value = buildTaskMenuDateValue(option.offsetDays);
+    const optionKey = option.offsetDays === null ? "" : getTaskMenuDateKey(value);
+    const suffix = option.offsetDays === null ? "clear" : `${option.offsetDays}-days`;
+    return buildTaskActionSubmenuOptionButton({
+      label: option.label,
+      dataset: {
+        [datasetKey]: task.id,
+        [valueKey]: value
+      },
+      testAttr: `${testPrefix}-option-${suffix}`,
+      active: currentKey === optionKey
+    });
+  });
+}
+
+function getDateTaskMenuSummary(value) {
+  return value ? formatDate(value) : "None";
+}
+
 export function buildDurationTaskMenuItem(task) {
   const toggle = buildTaskActionSubmenuToggle({
     label: "Duration",
@@ -335,6 +393,50 @@ export function buildMinDurationTaskMenuItem(task) {
     { scrollable: true }
   );
   return buildTaskActionSubmenuItem(toggle, panel, "min-duration");
+}
+
+export function buildStartFromTaskMenuItem(task) {
+  const toggle = buildTaskActionSubmenuToggle({
+    label: "Start from",
+    panelKey: "start-from",
+    iconSvg: deferIconSvg,
+    testAttr: "task-menu-start-from",
+    summary: getDateTaskMenuSummary(task.startFrom)
+  });
+  const panel = buildTaskActionSubmenuPanel(
+    "start-from",
+    "task-menu-start-from-panel",
+    buildDateTaskMenuOptions({
+      task,
+      field: "startFrom",
+      datasetKey: "setTaskStartFrom",
+      valueKey: "startFromValue",
+      testPrefix: "task-menu-start-from"
+    })
+  );
+  return buildTaskActionSubmenuItem(toggle, panel, "start-from");
+}
+
+export function buildDueTaskMenuItem(task) {
+  const toggle = buildTaskActionSubmenuToggle({
+    label: "Due",
+    panelKey: "due",
+    iconSvg: calendarIconSvg,
+    testAttr: "task-menu-due",
+    summary: getDateTaskMenuSummary(task.deadline)
+  });
+  const panel = buildTaskActionSubmenuPanel(
+    "due",
+    "task-menu-due-panel",
+    buildDateTaskMenuOptions({
+      task,
+      field: "deadline",
+      datasetKey: "setTaskDeadline",
+      valueKey: "deadlineValue",
+      testPrefix: "task-menu-due"
+    })
+  );
+  return buildTaskActionSubmenuItem(toggle, panel, "due");
 }
 
 export function buildMoveTaskMenuItem(task, settings = {}) {

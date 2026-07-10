@@ -1757,6 +1757,10 @@ describe("task card", () => {
     const durationPanel = findByTestAttr(card, "task-menu-duration-panel");
     const minDurationBtn = findByTestAttr(card, "task-menu-min-duration");
     const minDurationPanel = findByTestAttr(card, "task-menu-min-duration-panel");
+    const startFromBtn = findByTestAttr(card, "task-menu-start-from");
+    const startFromPanel = findByTestAttr(card, "task-menu-start-from-panel");
+    const dueBtn = findByTestAttr(card, "task-menu-due");
+    const duePanel = findByTestAttr(card, "task-menu-due-panel");
     const moveBtn = findByTestAttr(card, "task-menu-move");
     const movePanel = findByTestAttr(card, "task-menu-move-panel");
     const moveSearch = findByTestAttr(card, "task-menu-move-search");
@@ -1769,6 +1773,10 @@ describe("task card", () => {
     assert.ok(durationPanel);
     assert.ok(minDurationBtn);
     assert.ok(minDurationPanel);
+    assert.ok(startFromBtn);
+    assert.ok(startFromPanel);
+    assert.ok(dueBtn);
+    assert.ok(duePanel);
     assert.ok(moveBtn);
     assert.ok(movePanel);
     assert.ok(moveSearch);
@@ -1778,6 +1786,8 @@ describe("task card", () => {
     assert.strictEqual(priorityBtn.dataset.taskMenuPanelToggle, "priority");
     assert.strictEqual(durationBtn.dataset.taskMenuPanelToggle, "duration");
     assert.strictEqual(minDurationBtn.dataset.taskMenuPanelToggle, "min-duration");
+    assert.strictEqual(startFromBtn.dataset.taskMenuPanelToggle, "start-from");
+    assert.strictEqual(dueBtn.dataset.taskMenuPanelToggle, "due");
     assert.strictEqual(moveBtn.dataset.taskMenuPanelToggle, "move");
     assert.strictEqual(completionModalBtn.dataset.openCompletionModal, task.id);
     assert.strictEqual(editMenuBtn.style.borderColor, themeColors.green500);
@@ -1790,6 +1800,8 @@ describe("task card", () => {
         "task-menu-priority-wrap",
         "task-menu-duration-wrap",
         "task-menu-min-duration-wrap",
+        "task-menu-start-from-wrap",
+        "task-menu-due-wrap",
         "task-menu-move-wrap",
         "task-menu-completion-modal",
         "task-menu-duplicate",

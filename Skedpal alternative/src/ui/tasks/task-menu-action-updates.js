@@ -1,6 +1,7 @@
 import { saveTask } from "../../data/db.js";
 import { state } from "../state/page-state.js";
 import { getTaskAndDescendants } from "../utils.js";
+import { resolveMergedDateRange } from "../title-date-utils.js";
 import { updateTaskDetailField } from "./task-detail-updates.js";
 import { decodeBulkEditMoveTarget } from "./task-bulk-edit-move.js";
 
@@ -38,6 +39,27 @@ function hasTaskMenuUpdatesChanged(task, updates) {
 function parseTaskMenuNumber(value) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function parseTaskMenuDateValue(value) {
+  if (!value) {return null;}
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function buildTaskMenuDateUpdates(task, field, value) {
+  const parsed = parseTaskMenuDateValue(value);
+  const next = {
+    startFrom: task?.startFrom || null,
+    deadline: task?.deadline || null,
+    [field]: parsed
+  };
+  return resolveMergedDateRange({
+    startFrom: next.startFrom,
+    deadline: next.deadline,
+    startFromSource: field === "startFrom" ? "parsed" : "existing",
+    deadlineSource: field === "deadline" ? "parsed" : "existing"
+  });
 }
 
 function shouldDetachMovedTaskFromParent(task, section, subsection) {
@@ -104,6 +126,18 @@ export async function applyTaskMenuMinDurationUpdate(taskId, minDurationValue) {
       ? Math.min(minBlockMin, durationMin)
       : minBlockMin;
   return updateTaskFromMenu(taskId, { minBlockMin: nextMinBlockMin });
+}
+
+export async function applyTaskMenuStartFromUpdate(taskId, startFromValue) {
+  const task = findTaskInCache(taskId);
+  if (!task) {return false;}
+  return updateTaskFromMenu(taskId, buildTaskMenuDateUpdates(task, "startFrom", startFromValue));
+}
+
+export async function applyTaskMenuDeadlineUpdate(taskId, deadlineValue) {
+  const task = findTaskInCache(taskId);
+  if (!task) {return false;}
+  return updateTaskFromMenu(taskId, buildTaskMenuDateUpdates(task, "deadline", deadlineValue));
 }
 
 export async function applyTaskMenuMoveUpdate(taskId, moveValue, options = {}) {

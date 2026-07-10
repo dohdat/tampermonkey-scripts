@@ -52,9 +52,11 @@ installDomStubs();
 
 const {
   buildDurationTaskMenuItem,
+  buildDueTaskMenuItem,
   buildMinDurationTaskMenuItem,
   buildMoveTaskMenuItem,
-  buildPriorityTaskMenuItem
+  buildPriorityTaskMenuItem,
+  buildStartFromTaskMenuItem
 } = await import("../src/ui/tasks/task-action-menu-submenus.js");
 
 describe("task action menu submenus", () => {
@@ -131,6 +133,41 @@ describe("task action menu submenus", () => {
     assert.strictEqual(sevenHourDurationOption.textContent, "7h");
     assert.strictEqual(minDurationPanel.style.maxHeight, "220px");
     assert.strictEqual(minDurationPanel.style.overflowY, "auto");
+  });
+
+  it("builds start-from and due date submenus with clear and preset options", () => {
+    const [startWrap] = buildStartFromTaskMenuItem({
+      id: "task-date",
+      startFrom: null
+    });
+    const [dueWrap] = buildDueTaskMenuItem({
+      id: "task-date",
+      deadline: null
+    });
+    const startToggle = findByTestAttr(startWrap, "task-menu-start-from");
+    const startClear = findByTestAttr(startWrap, "task-menu-start-from-option-clear");
+    const startTomorrow = findByTestAttr(startWrap, "task-menu-start-from-option-1-days");
+    const startTwoWeeks = findByTestAttr(startWrap, "task-menu-start-from-option-14-days");
+    const dueToggle = findByTestAttr(dueWrap, "task-menu-due");
+    const dueClear = findByTestAttr(dueWrap, "task-menu-due-option-clear");
+    const dueTwoWeeks = findByTestAttr(dueWrap, "task-menu-due-option-14-days");
+
+    assert.ok(startToggle);
+    assert.ok(startToggle.innerHTML.includes("Start from"));
+    assert.ok(startToggle.innerHTML.includes("None"));
+    assert.strictEqual(startClear.dataset.setTaskStartFrom, "task-date");
+    assert.strictEqual(startClear.dataset.startFromValue, "");
+    assert.strictEqual(startClear.attributes["aria-pressed"], "true");
+    assert.strictEqual(startTomorrow.dataset.setTaskStartFrom, "task-date");
+    assert.ok(startTomorrow.dataset.startFromValue);
+    assert.strictEqual(startTwoWeeks.dataset.setTaskStartFrom, "task-date");
+    assert.ok(startTwoWeeks.dataset.startFromValue);
+    assert.ok(dueToggle);
+    assert.ok(dueToggle.innerHTML.includes("Due"));
+    assert.strictEqual(dueClear.dataset.setTaskDeadline, "task-date");
+    assert.strictEqual(dueClear.dataset.deadlineValue, "");
+    assert.strictEqual(dueTwoWeeks.dataset.setTaskDeadline, "task-date");
+    assert.ok(dueTwoWeeks.dataset.deadlineValue);
   });
 
   it("keeps the move row clean and marks the current destination inside the submenu", () => {

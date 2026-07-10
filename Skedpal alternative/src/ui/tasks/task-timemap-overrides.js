@@ -1,13 +1,16 @@
 import {
   HOURS_PER_DAY,
+  ONE,
   ONE_HUNDRED,
   TIME_MAP_MINUTES_IN_DAY,
   TIME_MAP_LABEL_HOURS,
   TWO,
   domRefs
 } from "../constants.js";
-import { normalizeTimeMap } from "../utils.js";
+import { saveTimeMap } from "../../data/db.js";
+import { normalizeTimeMap, uuid } from "../utils.js";
 import { state } from "../state/page-state.js";
+import { pickTimeMapColor } from "../time-map-colors.js";
 import {
   collectSelectedValues,
   collectTimeMapRules,
@@ -58,6 +61,7 @@ function getOverrideNodes() {
     dayAdd: document.getElementById("task-timemap-override-day-add"),
     closeButtons: document.querySelectorAll("[data-task-timemap-override-close]"),
     saveBtn: document.getElementById("task-timemap-override-save"),
+    createTimeMapBtn: document.getElementById("task-timemap-override-create-timemap"),
     resetBtn: document.getElementById("task-timemap-override-reset")
   };
 }
@@ -200,30 +204,80 @@ function refreshTaskTimeMapOptions() {
   renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], selected);
 }
 
-function refreshSubsectionTimeMapOptions() {
-  const selected = collectSelectedValues(domRefs.subsectionTimeMapOptions);
+function refreshSubsectionTimeMapOptions(selectedOverride = null) {
+  const selected = selectedOverride || collectSelectedValues(domRefs.subsectionTimeMapOptions);
   renderTimeMapOptions(domRefs.subsectionTimeMapOptions, selected, state.tasksTimeMapsCache || [], {
     buildActionNode: buildSubsectionTimeMapOverrideAction
   });
 }
 
-function refreshBulkEditTimeMapOptions() {
-  const selected = collectSelectedValues(domRefs.taskBulkEditTimeMapOptions);
+function refreshBulkEditTimeMapOptions(selectedOverride = null) {
+  const selected = selectedOverride || collectSelectedValues(domRefs.taskBulkEditTimeMapOptions);
   renderTimeMapOptions(domRefs.taskBulkEditTimeMapOptions, selected, state.tasksTimeMapsCache || [], {
     buildActionNode: buildBulkEditTimeMapOverrideAction
   });
 }
 
-function refreshActiveTimeMapOptions() {
+function refreshActiveTimeMapOptions(selectedOverride = null) {
   if (isBulkEditOverrideContext()) {
-    refreshBulkEditTimeMapOptions();
+    refreshBulkEditTimeMapOptions(selectedOverride);
     return;
   }
   if (isSubsectionOverrideContext()) {
-    refreshSubsectionTimeMapOptions();
+    refreshSubsectionTimeMapOptions(selectedOverride);
+    return;
+  }
+  if (selectedOverride) {
+    renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], selectedOverride);
     return;
   }
   refreshTaskTimeMapOptions();
+}
+
+function getActiveTimeMapOptionsContainer() {
+  if (isBulkEditOverrideContext()) {return domRefs.taskBulkEditTimeMapOptions;}
+  if (isSubsectionOverrideContext()) {return domRefs.subsectionTimeMapOptions;}
+  return domRefs.taskTimeMapOptions;
+}
+
+function replaceActiveSelectionWithTimeMapId(nextTimeMapId) {
+  const selected = collectSelectedValues(getActiveTimeMapOptionsContainer())
+    .map((id) => String(id));
+  const nextSelected = selected.length ? selected : [activeTimeMapId];
+  const replaced = nextSelected.map((id) => (id === activeTimeMapId ? nextTimeMapId : id));
+  if (!replaced.includes(nextTimeMapId)) {
+    replaced.push(nextTimeMapId);
+  }
+  return [...new Set(replaced)];
+}
+
+function resolveCreatedTimeMapName(sourceTimeMap, timeMaps = state.tasksTimeMapsCache || []) {
+  const baseName = `${sourceTimeMap?.name || "TimeMap"} override`;
+  const names = new Set((timeMaps || []).map((timeMap) => String(timeMap?.name || "").toLowerCase()));
+  if (!names.has(baseName.toLowerCase())) {return baseName;}
+  let suffix = TWO;
+  let candidate = `${baseName} ${suffix}`;
+  while (names.has(candidate.toLowerCase())) {
+    suffix += ONE;
+    candidate = `${baseName} ${suffix}`;
+  }
+  return candidate;
+}
+
+function buildTimeMapFromOverride(timeMap, rules, options = {}) {
+  const createId = options.createId || uuid;
+  const existingTimeMaps = state.tasksTimeMapsCache || [];
+  const id = createId();
+  return {
+    id,
+    name: resolveCreatedTimeMapName(timeMap, existingTimeMaps),
+    color: (options.pickColor || pickTimeMapColor)(existingTimeMaps, `${id}:${timeMap?.name || ""}`),
+    rules: rules.map((rule) => ({ ...rule })),
+    skipHolidays: Boolean(timeMap?.skipHolidays),
+    holidayFallbackTimeMapIds: Array.isArray(timeMap?.holidayFallbackTimeMapIds)
+      ? [...timeMap.holidayFallbackTimeMapIds]
+      : []
+  };
 }
 
 function handleTaskTimeMapOptionClick(event) {
@@ -343,6 +397,47 @@ function handleOverrideResetClick() {
   closeOverrideModal();
 }
 
+export async function createTimeMapFromActiveOverride(options = {}) {
+  const nodes = getOverrideNodes();
+  const timeMap = getActiveTimeMap();
+  if (!nodes.rows || !timeMap) {return null;}
+  const rules = collectTimeMapRules(nodes.rows);
+  if (!rules.length) {
+    alert("Add at least one TimeMap range before creating a TimeMap.");
+    return null;
+  }
+  const createdTimeMap = buildTimeMapFromOverride(timeMap, rules, options);
+  const saveTimeMapFn = options.saveTimeMapFn || saveTimeMap;
+  await saveTimeMapFn(createdTimeMap);
+  state.tasksTimeMapsCache = [
+    ...(state.tasksTimeMapsCache || []).filter((entry) => entry.id !== createdTimeMap.id),
+    createdTimeMap
+  ];
+  const loadTasksFn =
+    options.loadTasksFn || (await import("./tasks-actions.js")).loadTasks;
+  await loadTasksFn({ reloadTimeMaps: true, renderTimeMapList: true });
+  const overrides = readActiveTimeMapOverrides();
+  delete overrides[timeMap.id];
+  writeActiveTimeMapOverrides(overrides);
+  const selectedIds = replaceActiveSelectionWithTimeMapId(createdTimeMap.id);
+  refreshActiveTimeMapOptions(selectedIds);
+  closeOverrideModal();
+  return createdTimeMap;
+}
+
+async function handleOverrideCreateTimeMapClick(event) {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await createTimeMapFromActiveOverride();
+  } catch (error) {
+    console.error("Failed to create TimeMap from override.", error);
+    alert("Could not create TimeMap from override.");
+  } finally {
+    button.disabled = false;
+  }
+}
+
 export function renderTaskTimeMapOverrides(overrides = {}) {
   writeTaskTimeMapOverrides(overrides);
 }
@@ -426,6 +521,12 @@ export function initTaskTimeMapOverrides() {
   if (nodes.saveBtn) {
     nodes.saveBtn.addEventListener("click", handleOverrideSaveClick);
     cleanupFns.push(() => nodes.saveBtn.removeEventListener("click", handleOverrideSaveClick));
+  }
+  if (nodes.createTimeMapBtn) {
+    nodes.createTimeMapBtn.addEventListener("click", handleOverrideCreateTimeMapClick);
+    cleanupFns.push(() =>
+      nodes.createTimeMapBtn.removeEventListener("click", handleOverrideCreateTimeMapClick)
+    );
   }
   if (nodes.resetBtn) {
     nodes.resetBtn.addEventListener("click", handleOverrideResetClick);

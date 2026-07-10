@@ -1205,7 +1205,10 @@
       <div id="task-timemap-override-day-rows" class="flex flex-col gap-1 overflow-y-auto pr-1" data-test-skedpal="task-timemap-override-day-rows"></div>
       <div class="task-modal__actions task-modal__actions--spaced" data-test-skedpal="task-timemap-override-actions">
         <button type="button" class="btn muted" data-task-timemap-override-close data-test-skedpal="task-timemap-override-cancel">Cancel</button>
-        <button id="task-timemap-override-save" type="button" class="btn primary" data-test-skedpal="task-timemap-override-save">Save override</button>
+        <div class="flex items-center gap-2" data-test-skedpal="task-timemap-override-primary-actions">
+          <button id="task-timemap-override-create-timemap" type="button" class="btn muted" data-test-skedpal="task-timemap-override-create-timemap">Save as TimeMap</button>
+          <button id="task-timemap-override-save" type="button" class="btn primary" data-test-skedpal="task-timemap-override-save">Save override</button>
+        </div>
       </div>
     </div>
   </div>

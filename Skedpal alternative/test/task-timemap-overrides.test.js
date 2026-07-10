@@ -118,6 +118,7 @@ function walk(node, visit) {
 
 const previousDocument = global.document;
 const previousWindow = global.window;
+const previousAlert = global.alert;
 
 function createDocumentStub(elements, closeButtons) {
   return {
@@ -151,11 +152,13 @@ describe("task TimeMap overrides UI", () => {
       "task-timemap-override-day-rows",
       "task-timemap-override-day-select",
       "task-timemap-override-day-add",
+      "task-timemap-override-create-timemap",
       "task-timemap-override-save",
       "task-timemap-override-reset",
       "task-timemap-override-timeline-header-track"
     ].forEach((id) => elements.set(id, new FakeElement(id.includes("select") ? "select" : "div")));
     elements.set("task-timemap-override-day-add", new FakeElement("button"));
+    elements.set("task-timemap-override-create-timemap", new FakeElement("button"));
     elements.set("task-timemap-override-save", new FakeElement("button"));
     elements.set("task-timemap-override-reset", new FakeElement("button"));
     elements.get("task-timemap-overrides").value = "{}";
@@ -169,6 +172,7 @@ describe("task TimeMap overrides UI", () => {
   afterEach(() => {
     global.document = previousDocument;
     global.window = previousWindow;
+    global.alert = previousAlert;
   });
 
   it("opens edits saves and resets task-only TimeMap overrides", async () => {
@@ -230,6 +234,301 @@ describe("task TimeMap overrides UI", () => {
     rows._handlers.click({ target: duplicateButton, currentTarget: rows });
     elements.get("task-timemap-override-reset")._handlers.click();
     assert.deepStrictEqual(collectTaskTimeMapOverrides(["tm-1"]), {});
+    cleanup();
+  });
+
+  it("creates a regular TimeMap from an active task override", async () => {
+    const { domRefs } = await import("../src/ui/constants.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { renderTaskTimeMapOptions } = await import("../src/ui/time-maps.js");
+    const {
+      collectTaskTimeMapOverrides,
+      createTimeMapFromActiveOverride,
+      initTaskTimeMapOverrides,
+      renderTaskTimeMapOverrides
+    } = await import("../src/ui/tasks/task-timemap-overrides.js");
+    const savedTimeMaps = [];
+    const loadTasksCalls = [];
+    domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
+    state.tasksTimeMapsCache = [
+      {
+        id: "tm-1",
+        name: "Weekend",
+        color: "#84cc16",
+        rules: [{ day: 6, startTime: "07:00", endTime: "22:00" }]
+      },
+      {
+        id: "tm-existing",
+        name: "Weekend override",
+        color: "#22c55e",
+        rules: [{ day: 1, startTime: "09:00", endTime: "12:00" }]
+      }
+    ];
+    renderTaskTimeMapOverrides({
+      "tm-1": { rules: [{ day: 6, startTime: "09:00", endTime: "18:00" }] }
+    });
+    renderTaskTimeMapOptions(state.tasksTimeMapsCache, ["tm-1"]);
+    const cleanup = initTaskTimeMapOverrides();
+
+    domRefs.taskTimeMapOptions._handlers.click({
+      target: domRefs.taskTimeMapOptions.querySelector("[data-task-timemap-override]"),
+      preventDefault() {},
+      stopPropagation() {}
+    });
+    const rows = elements.get("task-timemap-override-day-rows");
+    const block = rows.querySelector("[data-block]");
+    block.dataset.startMinute = "600";
+    block.dataset.endMinute = "720";
+    const created = await createTimeMapFromActiveOverride({
+      createId: () => "tm-created",
+      pickColor: () => "#0ea5e9",
+      saveTimeMapFn: async (timeMap) => {
+        savedTimeMaps.push(timeMap);
+      },
+      loadTasksFn: async (options) => {
+        loadTasksCalls.push(options);
+      }
+    });
+
+    assert.strictEqual(created?.id, "tm-created");
+    assert.strictEqual(created?.name, "Weekend override 2");
+    assert.strictEqual(created?.color, "#0ea5e9");
+    assert.deepStrictEqual(savedTimeMaps, [{
+      id: "tm-created",
+      name: "Weekend override 2",
+      color: "#0ea5e9",
+      rules: [{ day: 6, startTime: "10:00", endTime: "12:00", mode: "regular" }],
+      skipHolidays: false,
+      holidayFallbackTimeMapIds: []
+    }]);
+    assert.deepStrictEqual(loadTasksCalls, [{ reloadTimeMaps: true, renderTimeMapList: true }]);
+    assert.deepStrictEqual(collectTaskTimeMapOverrides(["tm-1"]), {});
+    const checkboxes = domRefs.taskTimeMapOptions.querySelectorAll("input[type='checkbox']");
+    assert.strictEqual(
+      checkboxes.find((checkbox) => checkbox.value === "tm-created")?.checked,
+      true
+    );
+    assert.strictEqual(
+      checkboxes.find((checkbox) => checkbox.value === "tm-1")?.checked,
+      false
+    );
+    cleanup();
+  });
+
+  it("requires override ranges before creating a regular TimeMap", async () => {
+    const { domRefs } = await import("../src/ui/constants.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { renderTaskTimeMapOptions } = await import("../src/ui/time-maps.js");
+    const {
+      initTaskTimeMapOverrides,
+      renderTaskTimeMapOverrides
+    } = await import("../src/ui/tasks/task-timemap-overrides.js");
+    const alerts = [];
+    domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
+    global.alert = (message) => alerts.push(message);
+    state.tasksTimeMapsCache = [{
+      id: "tm-empty",
+      name: "Empty",
+      color: "#84cc16",
+      rules: [{ day: 6, startTime: "07:00", endTime: "22:00" }]
+    }];
+    renderTaskTimeMapOverrides({
+      "tm-empty": { rules: [{ day: 6, startTime: "09:00", endTime: "18:00" }] }
+    });
+    renderTaskTimeMapOptions(state.tasksTimeMapsCache, ["tm-empty"]);
+    const cleanup = initTaskTimeMapOverrides();
+
+    domRefs.taskTimeMapOptions._handlers.click({
+      target: domRefs.taskTimeMapOptions.querySelector("[data-task-timemap-override]"),
+      preventDefault() {},
+      stopPropagation() {}
+    });
+    elements.get("task-timemap-override-day-rows").innerHTML = "";
+    const createButton = elements.get("task-timemap-override-create-timemap");
+    await createButton._handlers.click({
+      currentTarget: createButton
+    });
+
+    assert.deepStrictEqual(alerts, ["Add at least one TimeMap range before creating a TimeMap."]);
+    assert.strictEqual(createButton.disabled, false);
+    cleanup();
+  });
+
+  it("creates a TimeMap with the base override name and holiday settings", async () => {
+    const { domRefs } = await import("../src/ui/constants.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { renderTaskTimeMapOptions } = await import("../src/ui/time-maps.js");
+    const {
+      createTimeMapFromActiveOverride,
+      initTaskTimeMapOverrides,
+      renderTaskTimeMapOverrides
+    } = await import("../src/ui/tasks/task-timemap-overrides.js");
+    const savedTimeMaps = [];
+    domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
+    state.tasksTimeMapsCache = [{
+      id: "tm-office",
+      name: "Office",
+      color: "#84cc16",
+      skipHolidays: true,
+      holidayFallbackTimeMapIds: ["tm-fallback"],
+      rules: [{ day: 1, startTime: "09:00", endTime: "17:00" }]
+    }];
+    renderTaskTimeMapOverrides({
+      "tm-office": { rules: [{ day: 1, startTime: "12:00", endTime: "16:00" }] }
+    });
+    renderTaskTimeMapOptions(state.tasksTimeMapsCache, ["tm-office"]);
+    const cleanup = initTaskTimeMapOverrides();
+
+    domRefs.taskTimeMapOptions._handlers.click({
+      target: domRefs.taskTimeMapOptions.querySelector("[data-task-timemap-override]"),
+      preventDefault() {},
+      stopPropagation() {}
+    });
+    const created = await createTimeMapFromActiveOverride({
+      createId: () => "tm-office-created",
+      pickColor: () => "#14b8a6",
+      saveTimeMapFn: async (timeMap) => {
+        savedTimeMaps.push(timeMap);
+      },
+      loadTasksFn: async () => {}
+    });
+
+    assert.strictEqual(created?.name, "Office override");
+    assert.deepStrictEqual(savedTimeMaps[0]?.holidayFallbackTimeMapIds, ["tm-fallback"]);
+    assert.strictEqual(savedTimeMaps[0]?.skipHolidays, true);
+    cleanup();
+  });
+
+  it("creates a TimeMap with default id and color helpers", async () => {
+    const { domRefs } = await import("../src/ui/constants.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { renderTaskTimeMapOptions } = await import("../src/ui/time-maps.js");
+    const {
+      createTimeMapFromActiveOverride,
+      initTaskTimeMapOverrides,
+      renderTaskTimeMapOverrides
+    } = await import("../src/ui/tasks/task-timemap-overrides.js");
+    const savedTimeMaps = [];
+    domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
+    state.tasksTimeMapsCache = [{
+      id: "tm-default",
+      name: "Default",
+      color: "#84cc16",
+      rules: [{ day: 3, startTime: "09:00", endTime: "17:00" }]
+    }];
+    renderTaskTimeMapOverrides({
+      "tm-default": { rules: [{ day: 3, startTime: "13:00", endTime: "15:00" }] }
+    });
+    renderTaskTimeMapOptions(state.tasksTimeMapsCache, ["tm-default"]);
+    const cleanup = initTaskTimeMapOverrides();
+
+    domRefs.taskTimeMapOptions._handlers.click({
+      target: domRefs.taskTimeMapOptions.querySelector("[data-task-timemap-override]"),
+      preventDefault() {},
+      stopPropagation() {}
+    });
+    const created = await createTimeMapFromActiveOverride({
+      saveTimeMapFn: async (timeMap) => {
+        savedTimeMaps.push(timeMap);
+      },
+      loadTasksFn: async () => {}
+    });
+
+    assert.strictEqual(typeof created?.id, "string");
+    assert.ok(created.id.length > 0);
+    assert.strictEqual(typeof created.color, "string");
+    assert.strictEqual(savedTimeMaps[0]?.name, "Default override");
+    cleanup();
+  });
+
+  it("clears a task override when saved ranges match the global TimeMap", async () => {
+    const { domRefs } = await import("../src/ui/constants.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { renderTaskTimeMapOptions } = await import("../src/ui/time-maps.js");
+    const {
+      collectTaskTimeMapOverrides,
+      initTaskTimeMapOverrides,
+      renderTaskTimeMapOverrides
+    } = await import("../src/ui/tasks/task-timemap-overrides.js");
+    domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
+    state.tasksTimeMapsCache = [{
+      id: "tm-clear",
+      name: "Clear",
+      color: "#84cc16",
+      rules: [{ day: 2, startTime: "08:00", endTime: "12:00" }]
+    }];
+    renderTaskTimeMapOverrides({
+      "tm-clear": { rules: [{ day: 2, startTime: "08:00", endTime: "12:00" }] }
+    });
+    renderTaskTimeMapOptions(state.tasksTimeMapsCache, ["tm-clear"]);
+    const cleanup = initTaskTimeMapOverrides();
+
+    domRefs.taskTimeMapOptions._handlers.click({
+      target: domRefs.taskTimeMapOptions.querySelector("[data-task-timemap-override]"),
+      preventDefault() {},
+      stopPropagation() {}
+    });
+    elements.get("task-timemap-override-save")._handlers.click();
+
+    assert.deepStrictEqual(collectTaskTimeMapOverrides(["tm-clear"]), {});
+    cleanup();
+  });
+
+  it("does not create a TimeMap when no override target is active", async () => {
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { createTimeMapFromActiveOverride } = await import("../src/ui/tasks/task-timemap-overrides.js");
+    state.tasksTimeMapsCache = [];
+
+    const created = await createTimeMapFromActiveOverride({
+      saveTimeMapFn: async () => {
+        throw new Error("should not save without an active TimeMap");
+      },
+      loadTasksFn: async () => {}
+    });
+
+    assert.strictEqual(created, null);
+  });
+
+  it("refreshes TimeMap override options when selector checkboxes change", async () => {
+    const { domRefs } = await import("../src/ui/constants.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { renderTaskTimeMapOptions, renderTimeMapOptions } = await import("../src/ui/time-maps.js");
+    const {
+      buildBulkEditTimeMapOverrideAction,
+      buildSubsectionTimeMapOverrideAction
+    } = await import("../src/ui/time-map-task-option-action.js");
+    const { initTaskTimeMapOverrides } = await import("../src/ui/tasks/task-timemap-overrides.js");
+    domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
+    domRefs.subsectionTimeMapOptions = elements.get("subsection-timemap-options");
+    domRefs.taskBulkEditTimeMapOptions = elements.get("task-bulk-edit-timemap-options");
+    state.tasksTimeMapsCache = [{
+      id: "tm-change",
+      name: "Change",
+      color: "#84cc16",
+      rules: [{ day: 1, startTime: "09:00", endTime: "17:00" }]
+    }];
+    renderTaskTimeMapOptions(state.tasksTimeMapsCache, ["tm-change"]);
+    renderTimeMapOptions(domRefs.subsectionTimeMapOptions, ["tm-change"], state.tasksTimeMapsCache, {
+      buildActionNode: buildSubsectionTimeMapOverrideAction
+    });
+    renderTimeMapOptions(domRefs.taskBulkEditTimeMapOptions, ["tm-change"], state.tasksTimeMapsCache, {
+      buildActionNode: buildBulkEditTimeMapOverrideAction
+    });
+    const cleanup = initTaskTimeMapOverrides();
+
+    [
+      domRefs.taskTimeMapOptions,
+      domRefs.subsectionTimeMapOptions,
+      domRefs.taskBulkEditTimeMapOptions
+    ].forEach((container) => {
+      const checkbox = container.querySelector("input[type='checkbox']");
+      container._handlers.change({ target: checkbox });
+      container._handlers.change({ target: new FakeElement("div") });
+    });
+
+    assert.ok(domRefs.taskTimeMapOptions.querySelector("[data-task-timemap-override]"));
+    assert.ok(domRefs.subsectionTimeMapOptions.querySelector("[data-subsection-timemap-override]"));
+    assert.ok(domRefs.taskBulkEditTimeMapOptions.querySelector("[data-task-bulk-edit-timemap-override]"));
     cleanup();
   });
 

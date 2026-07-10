@@ -2672,6 +2672,22 @@
                 </p>
               </div>
               <div class="subsection-modal__card-body" data-test-skedpal="subsection-modal-scheduling-body">
+                <label
+                  class="field"
+                  id="subsection-task-subtask-schedule-wrap"
+                  data-test-skedpal="subsection-subtask-schedule-wrap"
+                >
+                  <span class="field-label">Task sequencing mode</span>
+                  <select
+                    id="subsection-task-subtask-schedule"
+                    class="field-input"
+                    data-test-skedpal="subsection-subtask-schedule"
+                  >
+                    <option value="parallel">Parallel</option>
+                    <option value="sequential">Sequential</option>
+                    <option value="sequential-single">Sequential (One at a time)</option>
+                  </select>
+                </label>
                 <label class="field" data-test-skedpal="subsection-modal-template-field">
                   <span class="field-label">Default template</span>
                   <select
@@ -2765,22 +2781,6 @@
                     </div>
                   </div>
                 </div>
-                <label
-                  class="field"
-                  id="subsection-task-subtask-schedule-wrap"
-                  data-test-skedpal="subsection-subtask-schedule-wrap"
-                >
-                  <span class="field-label">Task sequencing mode</span>
-                  <select
-                    id="subsection-task-subtask-schedule"
-                    class="field-input"
-                    data-test-skedpal="subsection-subtask-schedule"
-                  >
-                    <option value="parallel">Parallel</option>
-                    <option value="sequential">Sequential</option>
-                    <option value="sequential-single">Sequential (One at a time)</option>
-                  </select>
-                </label>
                 <div class="subsection-modal__option-group" data-test-skedpal="subsection-scheduling-options">
                   <label
                     class="subsection-modal__checkbox-row"

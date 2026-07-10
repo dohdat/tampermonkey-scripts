@@ -22,6 +22,66 @@ function resolveOrderValue(value) {
   return Number.isFinite(numeric) ? numeric : Number.MAX_SAFE_INTEGER;
 }
 
+function resolveRankValue(value) {
+  const numeric = parseOrderValue(value);
+  return Number.isFinite(numeric) ? numeric : Number.MAX_SAFE_INTEGER;
+}
+
+function buildSubsectionChildrenIndex(subsections = []) {
+  const childrenByParent = new Map();
+  (Array.isArray(subsections) ? subsections : []).forEach((subsection) => {
+    const parentId = subsection?.parentId || "";
+    if (!childrenByParent.has(parentId)) {
+      childrenByParent.set(parentId, []);
+    }
+    childrenByParent.get(parentId).push(subsection);
+  });
+  return childrenByParent;
+}
+
+function rankSubsectionChildren(childrenByParent, sectionId, parentId, rankState) {
+  const children = childrenByParent.get(parentId || "") || [];
+  children.forEach((subsection) => {
+    if (!subsection?.id || rankState.seen.has(subsection.id)) {return;}
+    rankState.seen.add(subsection.id);
+    rankState.ranks.set(`${sectionId}:${subsection.id}`, rankState.nextRank);
+    rankState.nextRank += 1;
+    rankSubsectionChildren(childrenByParent, sectionId, subsection.id, rankState);
+  });
+}
+
+export function buildCandidateHierarchyRank(settings = {}) {
+  const sectionRank = new Map();
+  const subsectionRank = new Map();
+  (Array.isArray(settings?.sections) ? settings.sections : []).forEach((section, index) => {
+    if (!section?.id) {return;}
+    sectionRank.set(section.id, index);
+  });
+  Object.entries(settings?.subsections || {}).forEach(([sectionId, subsections]) => {
+    const rankState = {
+      nextRank: 0,
+      ranks: subsectionRank,
+      seen: new Set()
+    };
+    rankSubsectionChildren(
+      buildSubsectionChildrenIndex(subsections),
+      sectionId,
+      "",
+      rankState
+    );
+  });
+  return { sectionRank, subsectionRank };
+}
+
+export function applyCandidateHierarchyRank(candidate, hierarchyRank = {}) {
+  if (!candidate) {return candidate;}
+  return {
+    ...candidate,
+    sectionOrderRank: hierarchyRank.sectionRank?.get(candidate.section || ""),
+    subsectionOrderRank: hierarchyRank.subsectionRank?.get(`${candidate.section || ""}:${candidate.subsection || ""}`)
+  };
+}
+
 function isDailyRequiredRepeat(candidate) {
   if (!candidate?.isRepeating || candidate?.repeat?.unit !== "day") {return false;}
   const interval = Number(candidate.repeat.interval) || 1;
@@ -66,9 +126,11 @@ export function compareCandidateOrder(a, b) {
     ),
     () => compareNumeric(a.deadline, b.deadline),
     () => compareNumeric(a.startFrom, b.startFrom),
+    () => compareNumeric(resolveRankValue(a.sectionOrderRank), resolveRankValue(b.sectionOrderRank)),
+    () => compareNumeric(resolveRankValue(a.subsectionOrderRank), resolveRankValue(b.subsectionOrderRank)),
+    () => compareNumeric(resolveOrderValue(a.order), resolveOrderValue(b.order)),
     () => (a.section || "").localeCompare(b.section || ""),
     () => (a.subsection || "").localeCompare(b.subsection || ""),
-    () => compareNumeric(resolveOrderValue(a.order), resolveOrderValue(b.order)),
     () => (a.title || "").localeCompare(b.title || "")
   ];
   for (const compare of comparisons) {

@@ -18,9 +18,7 @@ import {
   buildPreviousSequentialTaskMap,
   resolveSequentialCompletionEntries
 } from "./scheduler/sequential-repeat-utils.js";
-import {
-  compareCandidateOrder
-} from "./scheduler/candidate-order-utils.js";
+import { applyCandidateHierarchyRank, buildCandidateHierarchyRank, compareCandidateOrder } from "./scheduler/candidate-order-utils.js";
 import {
   applyPlacementsToSlots,
   buildSchedulingWindows,
@@ -228,6 +226,7 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
   const pinnedTaskIds = options.pinnedTaskIds || new Set();
   const previousSequentialTaskById = options.previousSequentialTaskById || new Map();
   const schedulingDisabledTaskIds = options.schedulingDisabledTaskIds || new Set();
+  const hierarchyRank = options.hierarchyRank || {};
   const ignored = new Set();
   const immediatelyUnscheduled = new Set();
   const parentIds = new Set(
@@ -284,21 +283,18 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
         const repeatWindowDays = isRepeating
           ? computeRepeatWindowDays(occurrenceStart || earliestStart, schedulingDeadline)
           : 0;
-        candidates.push({
+        const candidate = {
           ...normalized,
           hasExplicitDeadline,
           isOverdue: isOverdueCandidate(isRepeating, occurrenceStart, occurrenceDate, now),
           isRepeating,
           repeatWindowDays,
           occurrenceCycleStart: entry.cycleStart || null,
-          occurrenceId: buildOccurrenceId(
-            normalized.id || normalized.taskId || task.id,
-            occurrenceDate,
-            index
-          ),
+          occurrenceId: buildOccurrenceId(normalized.id || normalized.taskId || task.id, occurrenceDate, index),
           deadline: schedulingDeadline,
           startFrom: earliestStart
-        });
+        };
+        candidates.push(applyCandidateHierarchyRank(candidate, hierarchyRank));
       });
     });
 
@@ -580,7 +576,7 @@ export function scheduleTasks({
     pinnedTaskIds: filteredTaskIds,
     windows
   });
-  const zoneContext = buildZoneSchedulingContext(settings, tasks, pinnedState.scheduled);
+  const zoneContext = buildZoneSchedulingContext(settings, tasks, pinnedState.scheduled), hierarchyRank = buildCandidateHierarchyRank(settings);
   const tasksById = buildTaskMap(tasks), parentModeById = buildParentModeMap(tasks), subtaskOrderById = buildSubtaskOrderMap(tasks);
   const sequentialInfoById = buildSequentialInfoMap(
     tasks,
@@ -596,7 +592,8 @@ export function scheduleTasks({
     {
       pinnedTaskIds: pinnedState.pinnedTaskIdSet,
       schedulingDisabledTaskIds,
-      previousSequentialTaskById
+      previousSequentialTaskById,
+      hierarchyRank
     }
   );
 

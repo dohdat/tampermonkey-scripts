@@ -27,6 +27,62 @@ function toLocalDateKey(date) {
 }
 
 describe("scheduler", () => {
+  it("uses visible subsection hierarchy order before raw subsection ids", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const timeMaps = [
+      { id: "tm-1", rules: [{ day: now.getDay(), startTime: "09:00", endTime: "12:00" }] }
+    ];
+    const tasks = [
+      {
+        id: "project",
+        title: "Project task",
+        durationMin: 60,
+        minBlockMin: 60,
+        priority: 4,
+        section: "personal",
+        subsection: "0ef-projects",
+        order: 1,
+        timeMapIds: ["tm-1"]
+      },
+      {
+        id: "qualification",
+        title: "Qualification task",
+        durationMin: 60,
+        minBlockMin: 60,
+        priority: 4,
+        section: "personal",
+        subsection: "aba-qualifications",
+        order: 1,
+        timeMapIds: ["tm-1"]
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now,
+      settings: {
+        sections: [{ id: "personal", name: "Personal" }],
+        subsections: {
+          personal: [
+            { id: "dataannotation", name: "DataAnnotation", parentId: "" },
+            { id: "aba-qualifications", name: "Qualifications", parentId: "dataannotation" },
+            { id: "0ef-projects", name: "Projects", parentId: "dataannotation" }
+          ]
+        }
+      }
+    });
+
+    assert.deepStrictEqual(
+      result.scheduled.map((placement) => placement.taskId),
+      ["qualification", "project"]
+    );
+    assert.strictEqual(result.scheduled[0].start.getHours(), 9);
+    assert.strictEqual(result.scheduled[1].start.getHours(), 10);
+  });
+
   it("splits around busy blocks and respects min blocks", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [

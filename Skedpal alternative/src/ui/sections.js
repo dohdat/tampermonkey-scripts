@@ -37,6 +37,7 @@ import { setupMinutesFieldControls } from "./duration-stepper.js";
 import { DEFAULT_SUBSECTION_TEMPLATE, formatReminderDayValue, formatTemplateDate, getInputValue, getMinutesInputValue, getNumberInputValue, getReminderDayValues, resolveSubsectionRepeatSelection, resolveSubsectionTemplateTimeMapIds, setInputValue } from "./sections-helpers.js";
 import { clearSubsectionTimeMapValidation, collectRequiredSubsectionTimeMapIds, validateSubsectionTimeMapContainer } from "./subsection-timemap-validation.js";
 import { collectSubsectionTimeMapOverrides, renderSubsectionTimeMapOverrides } from "./tasks/task-timemap-overrides.js";
+import { removeSubsectionWithUndo } from "./section-subsection-delete-undo.js";
 
 export { findSubsectionMatchByReferenceLink } from "./sections-data.js";
 const {
@@ -524,41 +525,21 @@ export async function handleRenameSubsection(sectionId, subsectionId) {
 }
 
 export async function handleRemoveSubsection(sectionId, subsectionId) {
-  const removal = buildSubsectionRemoval(sectionId, subsectionId);
-  if (!removal) {return;}
-  const { subsections, target, parentId, nextList } = removal;
-  const confirmRemove = confirm(
-    `Delete subsection "${target?.name || "Untitled subsection"}" and move its tasks to the parent subsection?`
-  );
-  if (!confirmRemove) {return;}
-  subsections[sectionId] = nextList;
-  state.settingsCache = { ...state.settingsCache, subsections };
-  await saveSettings(state.settingsCache);
-  const tasks = await getAllTasks();
-  const nextSubsectionId = parentId || "";
-  const updates = tasks
-    .filter((t) => t.section === sectionId && t.subsection === subsectionId)
-    .map((t) => saveTask({ ...t, subsection: nextSubsectionId }));
-  if (updates.length) {
-    await Promise.all(updates);
-  }
-  renderTaskSectionOptions(sectionId);
-  renderFavoriteShortcuts();
-  await runLoadTasks();
-}
-
-function buildSubsectionRemoval(sectionId, subsectionId) {
-  if (!sectionId || !subsectionId) {return null;}
-  const subsections = { ...(state.settingsCache.subsections || {}) };
-  const sectionList = subsections[sectionId] || [];
-  const target = sectionList.find((s) => s.id === subsectionId);
-  if (!target) {return null;}
-  const parentId = target.parentId || "";
-  const nextList = sectionList
-    .filter((s) => s.id !== subsectionId)
-    .map((s) => (s.parentId === subsectionId ? { ...s, parentId } : s));
-  if (nextList.length === sectionList.length) {return null;}
-  return { subsections, target, parentId, nextList };
+  await removeSubsectionWithUndo({
+    sectionId,
+    subsectionId,
+    confirmFn: confirm,
+    renderAfterDelete: async () => {
+      renderTaskSectionOptions(sectionId);
+      renderFavoriteShortcuts();
+      await runLoadTasks();
+    },
+    renderAfterRestore: async () => {
+      renderTaskSectionOptions(sectionId);
+      renderFavoriteShortcuts();
+      await runLoadTasks();
+    }
+  });
 }
 
 export async function handleToggleSectionFavorite(sectionId) {

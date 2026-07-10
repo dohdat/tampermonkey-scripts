@@ -222,7 +222,11 @@ const elementIds = [
   "task-subtask-schedule",
   "task-template-select",
   "task-zone",
-  "task-streak-enabled"
+  "task-streak-enabled",
+  "notification-banner",
+  "notification-message",
+  "notification-undo",
+  "notification-close"
 ];
 
 const elementMap = new Map(elementIds.map((id) => [id, new FakeElement("div")]));
@@ -280,7 +284,9 @@ function installDomStubs() {
     addEventListener: () => {},
     removeEventListener: () => {},
     dispatchEvent: () => {},
-    scrollTo: () => {}
+    scrollTo: () => {},
+    setTimeout: () => 0,
+    clearTimeout: () => {}
   };
   global.history = {
     replaceState: () => {},
@@ -1372,22 +1378,41 @@ describe("sections ui", () => {
     assert.deepStrictEqual(state.settingsCache.subsections.s1[0].template.timeMapIds, ["tm-work"]);
   });
 
-  it("removes a subsection and moves tasks to the parent", async () => {
+  it("removes a subsection with an undo notification that restores moved tasks and child subsections", async () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.settingsCache.subsections = {
       s1: [
         { id: "parent", name: "Parent", parentId: "" },
-        { id: "child", name: "Child", parentId: "parent" }
+        { id: "child", name: "Child", parentId: "parent" },
+        { id: "grandchild", name: "Grandchild", parentId: "child" }
       ]
     };
     await saveTask({ id: "task-2", section: "s1", subsection: "child" });
 
     await sectionsModule.handleRemoveSubsection("s1", "child");
 
-    assert.strictEqual(state.settingsCache.subsections.s1.length, 1);
-    const tasks = await getAllTasks();
+    assert.strictEqual(state.settingsCache.subsections.s1.length, 2);
+    assert.strictEqual(
+      state.settingsCache.subsections.s1.find((subsection) => subsection.id === "grandchild").parentId,
+      "parent"
+    );
+    let tasks = await getAllTasks();
     const updated = tasks.find((task) => task.id === "task-2");
     assert.strictEqual(updated.subsection, "parent");
+    assert.strictEqual(elementMap.get("notification-message").textContent, 'Deleted subsection "Child".');
+    assert.strictEqual(elementMap.get("notification-undo").classList.contains("hidden"), false);
+    assert.strictEqual(typeof elementMap.get("notification-undo").onclick, "function");
+
+    await elementMap.get("notification-undo").onclick();
+
+    assert.strictEqual(state.settingsCache.subsections.s1.length, 3);
+    assert.strictEqual(state.settingsCache.subsections.s1[1].id, "child");
+    assert.strictEqual(
+      state.settingsCache.subsections.s1.find((subsection) => subsection.id === "grandchild").parentId,
+      "child"
+    );
+    tasks = await getAllTasks();
+    assert.strictEqual(tasks.find((task) => task.id === "task-2").subsection, "child");
   });
 
   it("toggles section and subsection favorites", async () => {

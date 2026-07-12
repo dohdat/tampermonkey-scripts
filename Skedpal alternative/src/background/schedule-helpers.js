@@ -1,5 +1,5 @@
 import { getUpcomingOccurrences } from "../core/scheduler.js";
-import { getOccurrenceEntries } from "../core/scheduler/occurrences.js";
+import { buildOccurrenceId, getOccurrenceEntries } from "../core/scheduler/occurrences.js";
 import { addDays, endOfDay, startOfDay, startOfWeek } from "../core/scheduler/date-utils.js";
 import { normalizeTask } from "../core/scheduler/task-utils.js";
 import {
@@ -97,13 +97,19 @@ export function getDueOccurrenceCount(task, now, horizonDays, allTasks = null) {
     ? startOfDay(windowEnd)
     : resolveEffectiveStart(task, windowEnd, effectiveHorizonDays);
   const normalized = normalizeTask(task, effectiveStart, windowEnd);
-  const occurrences = getOccurrenceEntries(task, effectiveStart, windowEnd, allTasks)
-    .map((entry) => entry.date);
+  const occurrences = getOccurrenceEntries(task, effectiveStart, windowEnd, allTasks);
   if (!occurrences.length) {return 0;}
   const completedStore = buildCompletedOccurrenceStore(task.completedOccurrences);
-  return occurrences.filter((date) => {
+  return occurrences.filter((entry, index) => {
+    const date = entry.date;
+    const occurrenceId = buildOccurrenceId(
+      normalized.id || normalized.taskId || task.id,
+      date,
+      index,
+      entry.occurrenceIndex
+    );
     const dueDate = resolveOccurrenceDueDate(normalized.repeat, date, windowEnd);
     if (dueDate > windowEnd) {return false;}
-    return !isOccurrenceCompleted(completedStore, date, normalized.repeat);
+    return !isOccurrenceCompleted(completedStore, date, normalized.repeat, occurrenceId);
   }).length;
 }

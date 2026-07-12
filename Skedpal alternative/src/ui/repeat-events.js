@@ -18,6 +18,7 @@ import {
   syncRepeatSelectLabel,
   syncSubsectionRepeatLabel
 } from "./repeat.js";
+import { registerRepeatWeeklyHandlers } from "./repeat-weekly-events.js";
 
 function getRepeatEventRefs() {
   return {
@@ -25,9 +26,6 @@ function getRepeatEventRefs() {
     taskRepeatUnit: domRefs.taskRepeatUnit,
     taskRepeatInterval: domRefs.taskRepeatInterval,
     taskRepeatDayMode: domRefs.taskRepeatDayMode,
-    taskRepeatWeekdays: domRefs.taskRepeatWeekdays,
-    taskRepeatWeeklyModeAny: domRefs.taskRepeatWeeklyModeAny,
-    taskRepeatWeeklyModeAll: domRefs.taskRepeatWeeklyModeAll,
     taskRepeatMonthlyMode: domRefs.taskRepeatMonthlyMode,
     taskRepeatMonthlyDay: domRefs.taskRepeatMonthlyDay,
     taskRepeatMonthlyNth: domRefs.taskRepeatMonthlyNth,
@@ -165,39 +163,6 @@ function handleRepeatDayModeChange() {
   if (!taskRepeatDayMode) {return;}
   repeatStore.repeatState.dayMode =
     taskRepeatDayMode.value === "completion" ? "completion" : "anchor";
-}
-
-function handleRepeatWeekdaysClick(event) {
-  const btn = event.target.closest("button[data-day-value]");
-  if (!btn) {return;}
-  const day = Number(btn.dataset.dayValue);
-  const set = new Set(repeatStore.repeatState.weeklyDays || []);
-  if (set.has(day)) {
-    set.delete(day);
-  } else {
-    set.add(day);
-  }
-  if (set.size === 0) {set.add(getStartDate().getDay());}
-  repeatStore.repeatState.weeklyDays = Array.from(set);
-  renderRepeatUI();
-}
-
-function handleRepeatWeeklyModeAnyChange() {
-  const { taskRepeatWeeklyModeAny } = getRepeatEventRefs();
-  if (!taskRepeatWeeklyModeAny) {return;}
-  if (taskRepeatWeeklyModeAny.checked) {
-    repeatStore.repeatState.weeklyMode = "any";
-    renderRepeatUI();
-  }
-}
-
-function handleRepeatWeeklyModeAllChange() {
-  const { taskRepeatWeeklyModeAll } = getRepeatEventRefs();
-  if (!taskRepeatWeeklyModeAll) {return;}
-  if (taskRepeatWeeklyModeAll.checked) {
-    repeatStore.repeatState.weeklyMode = "all";
-    renderRepeatUI();
-  }
 }
 
 function handleRepeatMonthlyModeChange() {
@@ -456,31 +421,6 @@ function registerRepeatIntervalHandlers() {
     taskRepeatDayMode.addEventListener("change", handleRepeatDayModeChange);
     cleanupFns.push(() =>
       taskRepeatDayMode.removeEventListener("change", handleRepeatDayModeChange)
-    );
-  }
-  return cleanupFns;
-}
-
-function registerRepeatWeeklyHandlers() {
-  const cleanupFns = [];
-  const { taskRepeatWeekdays, taskRepeatWeeklyModeAny, taskRepeatWeeklyModeAll } =
-    getRepeatEventRefs();
-  if (taskRepeatWeekdays) {
-    taskRepeatWeekdays.addEventListener("click", handleRepeatWeekdaysClick);
-    cleanupFns.push(() =>
-      taskRepeatWeekdays.removeEventListener("click", handleRepeatWeekdaysClick)
-    );
-  }
-  if (taskRepeatWeeklyModeAny) {
-    taskRepeatWeeklyModeAny.addEventListener("change", handleRepeatWeeklyModeAnyChange);
-    cleanupFns.push(() =>
-      taskRepeatWeeklyModeAny.removeEventListener("change", handleRepeatWeeklyModeAnyChange)
-    );
-  }
-  if (taskRepeatWeeklyModeAll) {
-    taskRepeatWeeklyModeAll.addEventListener("change", handleRepeatWeeklyModeAllChange);
-    cleanupFns.push(() =>
-      taskRepeatWeeklyModeAll.removeEventListener("change", handleRepeatWeeklyModeAllChange)
     );
   }
   return cleanupFns;

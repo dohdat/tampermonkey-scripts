@@ -1,5 +1,6 @@
 import {
   DEFAULT_TASK_REPEAT,
+  ONE,
   TASK_REPEAT_DAY_MODE_DEFAULT,
   TASK_REPEAT_NONE,
   TEN,
@@ -26,6 +27,7 @@ import {
 import { getDateParts, syncYearlyRangeInputs } from "./repeat-yearly.js";
 import {
   renderRepeatWeekdayOptions,
+  normalizeWeeklyCount,
   resolveWeeklyMode,
   syncWeeklyModeInputs,
   syncWeeklyModeLabels
@@ -87,6 +89,8 @@ export function defaultRepeatState(startDate = getStartDate()) {
     dayMode: TASK_REPEAT_DAY_MODE_DEFAULT,
     weeklyDays: [weekday],
     weeklyMode: "any",
+    weeklyAnyCount: ONE,
+    weeklyAllCount: ONE,
     monthlyMode: "day",
     monthlyDay: monthDay,
     monthlyNth: nth,
@@ -294,6 +298,9 @@ function findSelectOption(select, value) {
 function resolveRepeatInterval(repeat) {
   return Math.max(1, Number(repeat.interval) || 1);
 }
+function resolveWeeklyCount(repeat, key, base) {
+  return normalizeWeeklyCount(repeat[key] ?? base[key]);
+}
 function resolveDayMode(repeat, base) {
   if (repeat.dayMode === "anchor") {return "anchor";}
   if (repeat.dayMode === "completion") {return "completion";}
@@ -336,6 +343,8 @@ export function setRepeatFromSelection(
     dayMode,
     weeklyDays,
     weeklyMode,
+    weeklyAnyCount: resolveWeeklyCount(repeat, "weeklyAnyCount", base),
+    weeklyAllCount: resolveWeeklyCount(repeat, "weeklyAllCount", base),
     monthlyMode,
     monthlyDay: resolveMonthlyDay(repeat, base),
     monthlyNth: resolveMonthlyNth(repeat, base),
@@ -441,6 +450,8 @@ export function buildRepeatFromState() {
       : {}),
     weeklyDays: repeatState.weeklyDays,
     weeklyMode: repeatState.weeklyMode,
+    weeklyAnyCount: normalizeWeeklyCount(repeatState.weeklyAnyCount),
+    weeklyAllCount: normalizeWeeklyCount(repeatState.weeklyAllCount),
     monthlyMode: repeatState.monthlyMode,
     monthlyDay: repeatState.monthlyDay,
     monthlyNth: repeatState.monthlyNth,

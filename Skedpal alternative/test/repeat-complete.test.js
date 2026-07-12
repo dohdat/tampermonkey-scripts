@@ -373,7 +373,8 @@ describe("repeat complete modal", () => {
 
     assert.deepStrictEqual(getRepeatCompleteSelection(), {
       taskId: "task-list-click",
-      occurrenceIso: option.dataset.repeatCompleteDate
+      occurrenceIso: option.dataset.repeatCompleteDate,
+      occurrenceId: ""
     });
 
     const separator = new FakeElement("button");
@@ -638,7 +639,11 @@ describe("repeat complete modal", () => {
     openRepeatCompleteModal(task);
     setRepeatCompleteSelection("", "");
 
-    assert.deepStrictEqual(getRepeatCompleteSelection(), { taskId: "", occurrenceIso: "" });
+    assert.deepStrictEqual(getRepeatCompleteSelection(), {
+      taskId: "",
+      occurrenceIso: "",
+      occurrenceId: ""
+    });
     assert.strictEqual(domRefs.repeatCompleteConfirmBtn.disabled, true);
   });
 
@@ -647,7 +652,11 @@ describe("repeat complete modal", () => {
     domRefs.repeatCompleteModal = null;
 
     try {
-      assert.deepStrictEqual(getRepeatCompleteSelection(), { taskId: "", occurrenceIso: "" });
+      assert.deepStrictEqual(getRepeatCompleteSelection(), {
+        taskId: "",
+        occurrenceIso: "",
+        occurrenceId: ""
+      });
       assert.deepStrictEqual(getRepeatCompleteEditTarget(), { taskId: "", occurrenceIso: "" });
       assert.doesNotThrow(() => setRepeatCompleteSelection("task-1", "2026-01-05T23:59:59.999Z"));
     } finally {

@@ -46,7 +46,20 @@ function getCompletedOccurrenceKey(value) {
   return getLocalDateKey(date) || "";
 }
 
-function hasCompletedOccurrence(completedOccurrences, occurrenceIso) {
+function getCompletedOccurrenceId(value) {
+  return value && typeof value === "object" && !(value instanceof Date)
+    ? value.occurrenceId || ""
+    : "";
+}
+
+function hasCompletedOccurrence(completedOccurrences, occurrenceIso, occurrenceId = "") {
+  if (occurrenceId) {
+    return completedOccurrences.some((value) => {
+      const completedId = getCompletedOccurrenceId(value);
+      if (completedId) {return completedId === occurrenceId;}
+      return getCompletedOccurrenceKey(value) === getCompletedOccurrenceKey(occurrenceIso);
+    });
+  }
   const occurrenceKey = getCompletedOccurrenceKey(occurrenceIso);
   if (!occurrenceKey) {return false;}
   return completedOccurrences.some((value) => getCompletedOccurrenceKey(value) === occurrenceKey);
@@ -82,11 +95,15 @@ function resolveStoredCompletionOccurrenceIso(task, occurrenceIso, mode) {
     : occurrenceIso;
 }
 
-function buildCompletedOccurrenceMarker(occurrenceIso, now) {
-  return {
+function buildCompletedOccurrenceMarker(occurrenceIso, now, occurrenceId = "") {
+  const marker = {
     occurrenceDate: occurrenceIso,
     completedAt: getCompletionTimestamp(now).toISOString()
   };
+  if (occurrenceId) {
+    marker.occurrenceId = occurrenceId;
+  }
+  return marker;
 }
 
 function getCompletedOccurrenceCompletedAt(value) {
@@ -157,6 +174,7 @@ export async function handleRepeatOccurrenceCompleteAction({
   closeRepeatCompleteModal,
   showUndoBanner,
   completionDateMode,
+  occurrenceId,
   now,
 }) {
   if (!taskId || !occurrenceIso) {return;}
@@ -171,14 +189,14 @@ export async function handleRepeatOccurrenceCompleteAction({
   const completedOccurrences = Array.isArray(task.completedOccurrences)
     ? task.completedOccurrences
     : [];
-  if (hasCompletedOccurrence(completedOccurrences, storedOccurrenceIso)) {
+  if (hasCompletedOccurrence(completedOccurrences, storedOccurrenceIso, occurrenceId)) {
     closeRepeatCompleteModal();
     return;
   }
   void playTaskCompletionSound();
   const nextTask = buildRepeatOccurrenceSavePayload(task, [
     ...completedOccurrences,
-    buildCompletedOccurrenceMarker(storedOccurrenceIso, now)
+    buildCompletedOccurrenceMarker(storedOccurrenceIso, now, occurrenceId)
   ]);
   await saveTask(nextTask);
   await loadTasks();

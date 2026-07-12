@@ -393,12 +393,8 @@ export const domRefs = {
   taskRepeatWeekdays: document.getElementById("task-repeat-weekdays"),
   taskRepeatWeeklyModeAny: document.getElementById("task-repeat-weekly-mode-any"),
   taskRepeatWeeklyModeAll: document.getElementById("task-repeat-weekly-mode-all"),
-  taskRepeatWeeklyAnyCount: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-repeat-weekly-any-count']")
-    : null,
-  taskRepeatWeeklyAllCount: document.querySelector
-    ? document.querySelector("[data-test-skedpal='task-repeat-weekly-all-count']")
-    : null,
+  taskRepeatWeeklyAnyCount: document.getElementById("task-repeat-weekly-any-count"),
+  taskRepeatWeeklyAllCount: document.getElementById("task-repeat-weekly-all-count"),
   taskRepeatMonthlyMode: document.getElementById("task-repeat-monthly-mode"),
   taskRepeatMonthlyDay: document.getElementById("task-repeat-monthly-day"),
   taskRepeatMonthlyNth: document.getElementById("task-repeat-monthly-nth"),

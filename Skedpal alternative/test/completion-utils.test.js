@@ -44,6 +44,27 @@ describe("completion utils", () => {
     assert.strictEqual(isOccurrenceCompleted(store, occurrenceDate, repeat), true);
   });
 
+  it("matches completion markers by occurrence id when duplicate occurrences share a date", () => {
+    const repeat = { type: "custom", unit: "week", weeklyMode: "all", weeklyAllCount: 2 };
+    const occurrenceDate = new Date(2026, 1, 12);
+    const store = buildCompletedOccurrenceStore([
+      {
+        occurrenceDate: "2026-02-12",
+        occurrenceId: "task-2026-02-12",
+        completedAt: "2026-02-13T04:45:00.000Z"
+      }
+    ]);
+
+    assert.strictEqual(
+      isOccurrenceCompleted(store, occurrenceDate, repeat, "task-2026-02-12"),
+      true
+    );
+    assert.strictEqual(
+      isOccurrenceCompleted(store, occurrenceDate, repeat, "task-2026-02-12-2"),
+      false
+    );
+  });
+
   it("handles yearly range dates provided as Date objects", () => {
     const repeat = {
       type: "custom",

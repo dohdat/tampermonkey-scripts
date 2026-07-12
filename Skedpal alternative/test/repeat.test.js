@@ -100,8 +100,8 @@ initRef("taskRepeatDayMode", "select");
 initRef("taskRepeatWeekdays", "div");
 initRef("taskRepeatWeeklyModeAny", "input");
 initRef("taskRepeatWeeklyModeAll", "input");
-initRef("taskRepeatWeeklyAnyCount", "span");
-initRef("taskRepeatWeeklyAllCount", "span");
+initRef("taskRepeatWeeklyAnyCount", "input");
+initRef("taskRepeatWeeklyAllCount", "input");
 initRef("taskRepeatMonthlyMode", "select");
 initRef("taskRepeatMonthlyDay", "input");
 initRef("taskRepeatMonthlyNth", "select");
@@ -486,8 +486,8 @@ describe("repeat utils", () => {
       weeklyMode: "any"
     };
     renderRepeatUI("task");
-    assert.strictEqual(domRefs.taskRepeatWeeklyAnyCount.textContent, "1");
-    assert.strictEqual(domRefs.taskRepeatWeeklyAllCount.textContent, "1");
+    assert.strictEqual(domRefs.taskRepeatWeeklyAnyCount.value, "1");
+    assert.strictEqual(domRefs.taskRepeatWeeklyAllCount.value, "1");
   });
 
   it("renders range fields for yearly mode", () => {
@@ -663,6 +663,34 @@ describe("repeat utils", () => {
     domRefs.taskRepeatWeeklyModeAll.checked = true;
     domRefs.taskRepeatWeeklyModeAll._handlers.change();
     assert.strictEqual(repeatStore.repeatState.weeklyMode, "all");
+  });
+
+  it("updates weekly count inputs and persists them in repeat payloads", () => {
+    registerRepeatEventHandlers();
+    repeatStore.repeatState.unit = "week";
+
+    domRefs.taskRepeatWeeklyAnyCount.value = "2";
+    domRefs.taskRepeatWeeklyAnyCount._handlers.input();
+    domRefs.taskRepeatWeeklyAllCount.value = "3";
+    domRefs.taskRepeatWeeklyAllCount._handlers.input();
+
+    assert.strictEqual(repeatStore.repeatState.weeklyAnyCount, 2);
+    assert.strictEqual(repeatStore.repeatState.weeklyAllCount, 3);
+
+    const built = buildRepeatFromState();
+    assert.strictEqual(built.weeklyAnyCount, 2);
+    assert.strictEqual(built.weeklyAllCount, 3);
+
+    setRepeatFromSelection({
+      type: "custom",
+      unit: "week",
+      weeklyAnyCount: 4,
+      weeklyAllCount: 5
+    });
+    assert.strictEqual(repeatStore.repeatState.weeklyAnyCount, 4);
+    assert.strictEqual(repeatStore.repeatState.weeklyAllCount, 5);
+    assert.strictEqual(domRefs.taskRepeatWeeklyAnyCount.value, "4");
+    assert.strictEqual(domRefs.taskRepeatWeeklyAllCount.value, "5");
   });
 
   it("updates yearly range fields and keeps invalid values", () => {
@@ -850,6 +878,8 @@ describe("repeat utils", () => {
     assert.strictEqual(domRefs.taskRepeatEndDate._handlers.input, undefined);
     assert.strictEqual(domRefs.taskRepeatInterval._handlers.focus, undefined);
     assert.strictEqual(domRefs.taskRepeatInterval._handlers.click, undefined);
+    assert.strictEqual(domRefs.taskRepeatWeeklyAnyCount._handlers.input, undefined);
+    assert.strictEqual(domRefs.taskRepeatWeeklyAllCount._handlers.input, undefined);
   });
 
   it("handles repeat end count changes", () => {

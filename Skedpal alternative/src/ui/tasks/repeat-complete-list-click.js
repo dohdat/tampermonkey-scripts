@@ -99,7 +99,8 @@ function handleRepeatCompleteOptionClick(target) {
   if (!optionBtn) {return;}
   setRepeatCompleteSelection(
     optionBtn.dataset.repeatCompleteTask,
-    optionBtn.dataset.repeatCompleteDate
+    optionBtn.dataset.repeatCompleteDate,
+    optionBtn.dataset.repeatCompleteOccurrenceId || ""
   );
 }
 
@@ -107,7 +108,8 @@ export async function handleRepeatCompleteConfirm() {
   const selection = getRepeatCompleteSelection();
   if (!selection.taskId || !selection.occurrenceIso) {return;}
   await handleRepeatOccurrenceComplete(selection.taskId, selection.occurrenceIso, {
-    completionDateMode: "previous-interval"
+    completionDateMode: "previous-interval",
+    occurrenceId: selection.occurrenceId
   });
 }
 

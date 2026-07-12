@@ -96,6 +96,94 @@ describe("scheduler occurrences", () => {
     assert.strictEqual(dates[0].getDay(), 0);
   });
 
+  it("emits multiple weekly any occurrences per interval when count is configured", () => {
+    const localNow = new Date(2026, 0, 5);
+    const localHorizon = new Date(2026, 0, 18, 23, 59, 59, 999);
+    const task = {
+      id: "weekly-any-count",
+      repeatAnchor: localNow,
+      repeat: {
+        type: "custom",
+        unit: "week",
+        interval: 1,
+        weeklyMode: "any",
+        weeklyDays: [2, 4],
+        weeklyAnyCount: 2
+      }
+    };
+
+    const dates = buildOccurrenceDates(task, localNow, localHorizon);
+
+    assert.strictEqual(dates.length, 4);
+    assert.strictEqual(dates[0].getDate(), 6);
+    assert.strictEqual(dates[1].getDate(), 6);
+    assert.strictEqual(dates[2].getDate(), 13);
+    assert.strictEqual(dates[3].getDate(), 13);
+  });
+
+  it("emits multiple weekly all occurrences for every selected day", () => {
+    const localNow = new Date(2026, 0, 5);
+    const localHorizon = new Date(2026, 0, 11, 23, 59, 59, 999);
+    const task = {
+      id: "weekly-all-count",
+      repeatAnchor: localNow,
+      repeat: {
+        type: "custom",
+        unit: "week",
+        interval: 1,
+        weeklyMode: "all",
+        weeklyDays: [2, 4],
+        weeklyAllCount: 2
+      }
+    };
+
+    const dates = buildOccurrenceDates(task, localNow, localHorizon);
+
+    assert.strictEqual(dates.length, 4);
+    assert.deepStrictEqual(dates.map((date) => date.getDate()), [6, 6, 8, 8]);
+  });
+
+  it("keeps duplicate weekly occurrence ids distinct and completes only the selected duplicate", () => {
+    const localNow = new Date(2026, 0, 5);
+    const task = {
+      id: "weekly-duplicate-completion",
+      repeatAnchor: localNow,
+      repeat: {
+        type: "custom",
+        unit: "week",
+        interval: 1,
+        weeklyMode: "all",
+        weeklyDays: [2],
+        weeklyAllCount: 2
+      },
+      completedOccurrences: []
+    };
+
+    const first = getUpcomingOccurrences(task, localNow, 2, 7);
+    assert.strictEqual(first.length, 2);
+    assert.strictEqual(first[0].occurrenceId, "weekly-duplicate-completion-2026-01-06");
+    assert.strictEqual(first[1].occurrenceId, "weekly-duplicate-completion-2026-01-06-2");
+
+    const afterCompletion = getUpcomingOccurrences(
+      {
+        ...task,
+        completedOccurrences: [
+          {
+            occurrenceDate: first[0].date.toISOString(),
+            occurrenceId: first[0].occurrenceId,
+            completedAt: "2026-01-06T18:00:00.000Z"
+          }
+        ]
+      },
+      localNow,
+      2,
+      7
+    );
+
+    assert.strictEqual(afterCompletion.length, 1);
+    assert.strictEqual(afterCompletion[0].occurrenceId, first[1].occurrenceId);
+  });
+
   it("uses the monthly range end day for range repeats", () => {
     const task = {
       id: "t7",

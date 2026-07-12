@@ -24,6 +24,7 @@ global.document = {
 
 const {
   renderRepeatWeekdayOptions,
+  normalizeWeeklyCount,
   resolveWeeklyMode,
   syncWeeklyModeInputs,
   syncWeeklyModeLabels
@@ -54,6 +55,13 @@ describe("repeat weekly helpers", () => {
     assert.strictEqual(resolveWeeklyMode({}, "all"), "all");
   });
 
+  it("normalizes weekly occurrence counts", () => {
+    assert.strictEqual(normalizeWeeklyCount(3), 3);
+    assert.strictEqual(normalizeWeeklyCount("4"), 4);
+    assert.strictEqual(normalizeWeeklyCount(0), 1);
+    assert.strictEqual(normalizeWeeklyCount("bad"), 1);
+  });
+
   it("syncs weekly radio inputs from repeat state", () => {
     const anyInput = { checked: false };
     const allInput = { checked: false };
@@ -65,12 +73,12 @@ describe("repeat weekly helpers", () => {
     assert.strictEqual(allInput.checked, true);
   });
 
-  it("syncs weekly mode labels with static count value", () => {
-    const anyCountEl = { textContent: "" };
-    const allCountEl = { textContent: "" };
-    syncWeeklyModeLabels({ weeklyMode: "any" }, anyCountEl, allCountEl);
-    assert.strictEqual(anyCountEl.textContent, "1");
-    assert.strictEqual(allCountEl.textContent, "1");
+  it("syncs weekly mode count inputs from repeat state", () => {
+    const anyCountEl = { value: "" };
+    const allCountEl = { value: "" };
+    syncWeeklyModeLabels({ weeklyAnyCount: 2, weeklyAllCount: 3 }, anyCountEl, allCountEl);
+    assert.strictEqual(anyCountEl.value, "2");
+    assert.strictEqual(allCountEl.value, "3");
     assert.doesNotThrow(() => syncWeeklyModeLabels({}, null, null));
   });
 });

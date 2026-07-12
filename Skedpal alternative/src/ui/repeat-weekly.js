@@ -23,14 +23,26 @@ export function resolveWeeklyMode(repeat, fallback = "all") {
   return repeat.weeklyMode || fallback;
 }
 
+export function normalizeWeeklyCount(value) {
+  return Math.max(ONE, Number(value) || ONE);
+}
+
 export function syncWeeklyModeInputs(repeatState, anyInput, allInput) {
   if (anyInput) {anyInput.checked = repeatState.weeklyMode === "any";}
   if (allInput) {allInput.checked = repeatState.weeklyMode !== "any";}
 }
 
-export function syncWeeklyModeLabels(repeatState, anyCountEl, allCountEl) {
-  const value = ONE;
-  const label = String(value);
-  if (anyCountEl) {anyCountEl.textContent = label;}
-  if (allCountEl) {allCountEl.textContent = label;}
+function setWeeklyCountValue(input, value) {
+  if (!input) {return;}
+  const label = String(normalizeWeeklyCount(value));
+  if ("value" in input) {
+    input.value = label;
+  } else {
+    input.textContent = label;
+  }
+}
+
+export function syncWeeklyModeLabels(repeatState, anyCountInput, allCountInput) {
+  setWeeklyCountValue(anyCountInput, repeatState.weeklyAnyCount);
+  setWeeklyCountValue(allCountInput, repeatState.weeklyAllCount);
 }

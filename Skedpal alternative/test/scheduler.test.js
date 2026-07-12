@@ -1436,6 +1436,50 @@ describe("scheduler", () => {
     assert.ok(result.scheduled.every((slot) => slot.start.getDay() === 2));
   });
 
+  it("schedules multiple weekly any-mode repeats per week", () => {
+    const now = new Date(2026, 0, 5, 8, 0, 0, 0); // Monday
+    const timeMaps = [
+      {
+        id: "tm-week-any-count",
+        rules: [
+          { day: 2, startTime: "09:00", endTime: "11:00" },
+          { day: 4, startTime: "09:00", endTime: "11:00" }
+        ]
+      }
+    ];
+    const tasks = [
+      {
+        id: "weekly-any-count",
+        title: "Weekly any count",
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: ["tm-week-any-count"],
+        repeat: {
+          type: "custom",
+          unit: "week",
+          interval: 1,
+          weeklyDays: [2, 4],
+          weeklyMode: "any",
+          weeklyAnyCount: 2
+        }
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 7,
+      now
+    });
+
+    assert.strictEqual(result.scheduled.length, 2);
+    assert.deepStrictEqual(
+      result.scheduled.map((slot) => slot.occurrenceId),
+      ["weekly-any-count-2026-01-06", "weekly-any-count-2026-01-06-2"]
+    );
+  });
+
   it("schedules weekly any-mode repeats later in the week when the first day is blocked", () => {
     const now = new Date(2026, 0, 5, 8, 0, 0, 0); // Monday
     const tuesday = new Date(2026, 0, 6, 9, 0, 0, 0);

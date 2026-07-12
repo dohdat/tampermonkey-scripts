@@ -180,6 +180,7 @@ export function buildOccurrenceButton({ task, date, occurrenceId, isNext, isOutO
   }
   btn.dataset.repeatCompleteTask = task.id;
   btn.dataset.repeatCompleteDate = date.toISOString();
+  btn.dataset.repeatCompleteOccurrenceId = occurrenceId || "";
   btn.dataset.repeatCompleteSelectable = "true";
   btn.setAttribute("data-test-skedpal", "repeat-complete-option");
   btn.setAttribute("aria-pressed", String(Boolean(isSelected)));

@@ -401,6 +401,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .field.hidden{display:none!important}
 .field-label{font-size:var(--font-size-sm);text-transform:uppercase;letter-spacing:var(--letter-spacing-normal);font-weight:var(--font-weight-bold);color:var(--color-slate-300)}
 .field-input{width:100%;border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--radius-ui-sm);background:var(--color-slate-900);padding:var(--space-0-65) var(--space-0-85);color:var(--color-slate-200);box-shadow:var(--shadow-input)}
+.task-repeat-weekly-count-input{display:inline-block;width:var(--size-44px,44px)!important;height:var(--size-32px,32px);min-height:var(--size-32px,32px)!important;padding:0 var(--space-0-45)!important;text-align:center;line-height:var(--line-height-tight)}
 .field-input--compact{padding:var(--space-0-45) var(--space-0-75);font-size:var(--font-size-sm)}
 .field-input--link-list{min-height:calc(var(--space-4) + var(--space-0-5));resize:vertical;line-height:var(--line-height-snug)}
 .task-link-editor{display:flex;flex-direction:column;overflow:hidden}

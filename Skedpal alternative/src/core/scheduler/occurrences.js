@@ -113,6 +113,19 @@ function getWeeklyDays(repeat, anchor) {
   return [anchor.getDay()];
 }
 
+function normalizeWeeklyOccurrenceCount(value) {
+  return Math.max(1, Number(value) || 1);
+}
+
+function appendOccurrenceCopies(occurrences, candidate, copyCount, maxCount, emitted) {
+  let nextEmitted = emitted;
+  for (let copyIndex = 0; copyIndex < copyCount && nextEmitted < maxCount; copyIndex += 1) {
+    occurrences.push(endOfDay(candidate));
+    nextEmitted += 1;
+  }
+  return nextEmitted;
+}
+
 function buildWeeklyAnyCandidate(weekStart, weeklyDays, anchor, nowStart, limitDate, horizonEnd) {
   for (const day of weeklyDays) {
     const candidate = addDays(weekStart, day);
@@ -130,9 +143,11 @@ function buildWeeklyAllOccurrences({
   maxCount,
   nowStart,
   horizonEnd,
-  weeklyDays
+  weeklyDays,
+  repeat
 }) {
   const occurrences = [];
+  const occurrenceCount = normalizeWeeklyOccurrenceCount(repeat.weeklyAllCount);
   let weekStart = startOfWeek(anchor);
   let emitted = 0;
   while (weekStart <= limitDate && emitted < maxCount) {
@@ -140,8 +155,7 @@ function buildWeeklyAllOccurrences({
       const candidate = addDays(weekStart, day);
       if (candidate < anchor || candidate < nowStart) {continue;}
       if (candidate > limitDate || candidate > horizonEnd) {continue;}
-      occurrences.push(endOfDay(candidate));
-      emitted += 1;
+      emitted = appendOccurrenceCopies(occurrences, candidate, occurrenceCount, maxCount, emitted);
       if (emitted >= maxCount) {break;}
     }
     weekStart = addDays(weekStart, DAYS_PER_WEEK * interval);
@@ -156,10 +170,12 @@ function buildWeeklyAnyOccurrences({
   maxCount,
   nowStart,
   horizonEnd,
-  weeklyDays
+  weeklyDays,
+  repeat
 }) {
   const anyDays = weeklyDays.length ? weeklyDays : [anchor.getDay()];
   const occurrences = [];
+  const occurrenceCount = normalizeWeeklyOccurrenceCount(repeat.weeklyAnyCount);
   let weekStart = startOfWeek(anchor);
   let emitted = 0;
   while (weekStart <= limitDate && emitted < maxCount) {
@@ -172,8 +188,7 @@ function buildWeeklyAnyOccurrences({
       horizonEnd
     );
     if (candidate) {
-      occurrences.push(endOfDay(candidate));
-      emitted += 1;
+      emitted = appendOccurrenceCopies(occurrences, candidate, occurrenceCount, maxCount, emitted);
     }
     weekStart = addDays(weekStart, DAYS_PER_WEEK * interval);
   }
@@ -190,7 +205,8 @@ function buildWeeklyOccurrences({ anchor, interval, limitDate, maxCount, nowStar
       maxCount,
       nowStart,
       horizonEnd,
-      weeklyDays
+      weeklyDays,
+      repeat
     });
   }
   return buildWeeklyAllOccurrences({
@@ -200,7 +216,8 @@ function buildWeeklyOccurrences({ anchor, interval, limitDate, maxCount, nowStar
     maxCount,
     nowStart,
     horizonEnd,
-    weeklyDays
+    weeklyDays,
+    repeat
   });
 }
 
@@ -407,6 +424,21 @@ function resolveRepeatHandler(unit) {
   return handlers[unit] || null;
 }
 
+function getOccurrenceEntryKey(date, fallbackIndex) {
+  const isValid = date instanceof Date && !Number.isNaN(date.getTime());
+  return getLocalDateKey(date) || (isValid ? date.toISOString() : "") || String(fallbackIndex);
+}
+
+function buildOccurrenceEntriesFromDates(dates) {
+  const countsByKey = new Map();
+  return dates.map((date, index) => {
+    const key = getOccurrenceEntryKey(date, index);
+    const occurrenceIndex = countsByKey.get(key) || 0;
+    countsByKey.set(key, occurrenceIndex + 1);
+    return { date, occurrenceIndex };
+  });
+}
+
 export function buildOccurrenceDates(task, now, horizonEnd) {
   const repeat = task.repeat || { type: "none" };
   if (isNonRepeating(repeat)) {
@@ -438,7 +470,7 @@ export function getOccurrenceEntries(
     const entry = buildCompletionBasedDailyOccurrenceEntry(context);
     return entry ? [entry] : [];
   }
-  return buildOccurrenceDates(normalized, now, effectiveHorizonEnd).map((date) => ({ date }));
+  return buildOccurrenceEntriesFromDates(buildOccurrenceDates(normalized, now, effectiveHorizonEnd));
 }
 
 export function getUpcomingOccurrences(
@@ -454,17 +486,29 @@ export function getUpcomingOccurrences(
   const occurrences = getOccurrenceEntries(task, now, horizonEnd, allTasks);
   const completedOccurrences = buildCompletedOccurrenceStore(task.completedOccurrences);
   return occurrences
-    .map((entry, index) => ({
-      date: entry.date,
-      occurrenceId: buildOccurrenceId(normalized.id || normalized.taskId || task.id, entry.date, index)
-    }))
-    .filter((entry) => !isOccurrenceCompleted(completedOccurrences, entry.date, normalized.repeat))
+    .map((entry, index) => {
+      const occurrenceId = buildOccurrenceId(
+        normalized.id || normalized.taskId || task.id,
+        entry.date,
+        index,
+        entry.occurrenceIndex
+      );
+      return {
+        date: entry.date,
+        occurrenceId,
+        occurrenceIndex: entry.occurrenceIndex || 0
+      };
+    })
+    .filter((entry) =>
+      !isOccurrenceCompleted(completedOccurrences, entry.date, normalized.repeat, entry.occurrenceId)
+    )
     .slice(0, count);
 }
 
-export function buildOccurrenceId(baseId, date, index) {
+export function buildOccurrenceId(baseId, date, index, occurrenceIndex = 0) {
   const id = baseId || "";
   const isValidDate = date instanceof Date && !Number.isNaN(date.getTime());
   const key = getLocalDateKey(date) || (isValidDate ? date.toISOString() : "") || String(index);
-  return id ? `${id}-${key}` : key;
+  const occurrenceSuffix = occurrenceIndex > 0 ? `-${occurrenceIndex + 1}` : "";
+  return id ? `${id}-${key}${occurrenceSuffix}` : `${key}${occurrenceSuffix}`;
 }

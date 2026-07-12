@@ -36,7 +36,7 @@ function shouldKeepPinnedPlacement(placement, taskById, completedStoreByTaskId) 
   const start = placement.start instanceof Date ? placement.start : new Date(placement.start);
   if (Number.isNaN(start.getTime())) {return false;}
   const completedStore = completedStoreByTaskId.get(task.id);
-  return !isOccurrenceCompleted(completedStore, start, task.repeat);
+  return !isOccurrenceCompleted(completedStore, start, task.repeat, placement.occurrenceId || "");
 }
 
 function normalizeIdCollection(values) {
@@ -48,7 +48,7 @@ function normalizeIdCollection(values) {
 
 function resolveTaskIdFromOccurrenceId(occurrenceId) {
   if (typeof occurrenceId !== "string" || !occurrenceId.trim()) {return null;}
-  const localKeyMatch = occurrenceId.match(/^(.*)-\d{4}-\d{2}-\d{2}$/);
+  const localKeyMatch = occurrenceId.match(/^(.*)-\d{4}-\d{2}-\d{2}(?:-\d+)?$/);
   if (!localKeyMatch || !localKeyMatch[1]) {return null;}
   return localKeyMatch[1];
 }

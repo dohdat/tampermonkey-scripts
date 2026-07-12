@@ -54,6 +54,7 @@ function resetRepeatCompleteSelection() {
   if (repeatCompleteModal) {
     delete repeatCompleteModal.dataset.repeatCompleteSelectedTask;
     delete repeatCompleteModal.dataset.repeatCompleteSelectedDate;
+    delete repeatCompleteModal.dataset.repeatCompleteSelectedOccurrenceId;
     delete repeatCompleteModal.dataset.repeatCompleteEditTask;
     delete repeatCompleteModal.dataset.repeatCompleteEditDate;
   }
@@ -68,6 +69,7 @@ function syncRepeatCompleteSelectionUi() {
   if (!repeatCompleteModal || !repeatCompleteList) {return;}
   const selectedTask = repeatCompleteModal.dataset.repeatCompleteSelectedTask || "";
   const selectedDate = repeatCompleteModal.dataset.repeatCompleteSelectedDate || "";
+  const selectedOccurrenceId = repeatCompleteModal.dataset.repeatCompleteSelectedOccurrenceId || "";
   const hasEditTarget = Boolean(
     repeatCompleteModal.dataset.repeatCompleteEditTask &&
     repeatCompleteModal.dataset.repeatCompleteEditDate
@@ -75,7 +77,8 @@ function syncRepeatCompleteSelectionUi() {
   collectRepeatCompleteSelectableOptions(repeatCompleteList).forEach((option) => {
     const isSelected =
       option.dataset.repeatCompleteTask === selectedTask &&
-      option.dataset.repeatCompleteDate === selectedDate;
+      option.dataset.repeatCompleteDate === selectedDate &&
+      (option.dataset.repeatCompleteOccurrenceId || "") === selectedOccurrenceId;
     option.classList.toggle("repeat-complete-option--selected", isSelected);
     option.setAttribute("aria-pressed", String(isSelected));
     const radio = option.children?.[0]?.children?.[0];
@@ -91,7 +94,7 @@ function syncRepeatCompleteSelectionUi() {
   }
 }
 
-export function setRepeatCompleteSelection(taskId, occurrenceIso) {
+export function setRepeatCompleteSelection(taskId, occurrenceIso, occurrenceId = "") {
   const { repeatCompleteModal } = getRepeatCompleteRefs();
   if (!repeatCompleteModal) {return;}
   if (!taskId || !occurrenceIso) {
@@ -100,17 +103,19 @@ export function setRepeatCompleteSelection(taskId, occurrenceIso) {
   }
   repeatCompleteModal.dataset.repeatCompleteSelectedTask = taskId;
   repeatCompleteModal.dataset.repeatCompleteSelectedDate = occurrenceIso;
+  repeatCompleteModal.dataset.repeatCompleteSelectedOccurrenceId = occurrenceId || "";
   syncRepeatCompleteSelectionUi();
 }
 
 export function getRepeatCompleteSelection() {
   const { repeatCompleteModal } = getRepeatCompleteRefs();
   if (!repeatCompleteModal) {
-    return { taskId: "", occurrenceIso: "" };
+    return { taskId: "", occurrenceIso: "", occurrenceId: "" };
   }
   return {
     taskId: repeatCompleteModal.dataset.repeatCompleteSelectedTask || "",
-    occurrenceIso: repeatCompleteModal.dataset.repeatCompleteSelectedDate || ""
+    occurrenceIso: repeatCompleteModal.dataset.repeatCompleteSelectedDate || "",
+    occurrenceId: repeatCompleteModal.dataset.repeatCompleteSelectedOccurrenceId || ""
   };
 }
 
@@ -405,7 +410,7 @@ export function openRepeatCompleteModal(task, options = {}) {
     });
     inRange.slice(0, REPEAT_COMPLETE_PREVIEW_LIMIT).forEach(({ date, occurrenceId }, index) => {
       if (!defaultSelection) {
-        defaultSelection = { taskId: task.id, occurrenceIso: date.toISOString() };
+        defaultSelection = { taskId: task.id, occurrenceIso: date.toISOString(), occurrenceId };
       }
       const btn = buildOccurrenceButton({
         task,
@@ -418,13 +423,21 @@ export function openRepeatCompleteModal(task, options = {}) {
       repeatCompleteList.appendChild(btn);
     });
     if (!defaultSelection && outOfRange[0]) {
-      defaultSelection = { taskId: task.id, occurrenceIso: outOfRange[0].date.toISOString() };
+      defaultSelection = {
+        taskId: task.id,
+        occurrenceIso: outOfRange[0].date.toISOString(),
+        occurrenceId: outOfRange[0].occurrenceId || ""
+      };
     }
     appendCompleted();
     appendOutOfRangeSection({ task, outOfRange });
   }
   if (defaultSelection) {
-    setRepeatCompleteSelection(defaultSelection.taskId, defaultSelection.occurrenceIso);
+    setRepeatCompleteSelection(
+      defaultSelection.taskId,
+      defaultSelection.occurrenceIso,
+      defaultSelection.occurrenceId
+    );
   } else {
     resetRepeatCompleteSelection();
   }

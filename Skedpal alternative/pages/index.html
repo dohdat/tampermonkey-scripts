@@ -5078,7 +5078,7 @@
         <div class="space-y-2">
           <span class="field-label">Repeat</span>
           <label
-            class="flex items-start gap-2 text-xs text-slate-200"
+            class="flex items-center gap-2 text-xs text-slate-200"
             data-test-skedpal="task-repeat-weekly-mode-any-label"
           >
             <input
@@ -5088,14 +5088,25 @@
               value="any"
               data-test-skedpal="task-repeat-weekly-mode-any"
             />
-            <span>
+            <span
+              class="inline-flex flex-wrap items-center gap-1"
+              data-test-skedpal="task-repeat-weekly-mode-any-text"
+            >
               Repeat
-              <span data-test-skedpal="task-repeat-weekly-any-count">1</span>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value="1"
+                class="field-input task-repeat-weekly-count-input"
+                id="task-repeat-weekly-any-count"
+                data-test-skedpal="task-repeat-weekly-any-count"
+              />
               time(s) a week on any selected days
             </span>
           </label>
           <label
-            class="flex items-start gap-2 text-xs text-slate-200"
+            class="flex items-center gap-2 text-xs text-slate-200"
             data-test-skedpal="task-repeat-weekly-mode-all-label"
           >
             <input
@@ -5106,9 +5117,20 @@
               data-test-skedpal="task-repeat-weekly-mode-all"
               checked
             />
-            <span>
+            <span
+              class="inline-flex flex-wrap items-center gap-1"
+              data-test-skedpal="task-repeat-weekly-mode-all-text"
+            >
               Repeat
-              <span data-test-skedpal="task-repeat-weekly-all-count">1</span>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value="1"
+                class="field-input task-repeat-weekly-count-input"
+                id="task-repeat-weekly-all-count"
+                data-test-skedpal="task-repeat-weekly-all-count"
+              />
               time(s) on every selected day
             </span>
           </label>

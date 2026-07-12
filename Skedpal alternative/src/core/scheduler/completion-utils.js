@@ -37,6 +37,11 @@ function getCompletedOccurrenceDateValue(value) {
   return [value.occurrenceDate, value.date, value.occurrenceIso].find(Boolean) || "";
 }
 
+function getCompletedOccurrenceIdValue(value) {
+  if (!value || value instanceof Date || typeof value !== "object") {return "";}
+  return typeof value.occurrenceId === "string" ? value.occurrenceId.trim() : "";
+}
+
 function parseCompletedOccurrenceDate(value) {
   const dateValue = getCompletedOccurrenceDateValue(value);
   if (!dateValue) {return null;}
@@ -103,35 +108,47 @@ function getWeeklyAnyWindow(repeat, occurrenceDate) {
 
 export function buildCompletedOccurrenceStore(values) {
   const set = new Set();
+  const occurrenceIds = new Set();
   const dates = [];
+  const rangeDates = [];
   (values || []).forEach((value) => {
     if (!value) {return;}
-    if (typeof value === "string" && value.trim()) {
+    const occurrenceId = getCompletedOccurrenceIdValue(value);
+    if (occurrenceId) {
+      occurrenceIds.add(occurrenceId);
+    }
+    if (!occurrenceId && typeof value === "string" && value.trim()) {
       set.add(value);
     }
     const date = parseCompletedOccurrenceDate(value);
     if (!date) {return;}
     dates.push(date);
-    set.add(date.toISOString());
-    const localKey = getLocalDateKey(date);
-    if (localKey) {set.add(localKey);}
+    if (!occurrenceId) {
+      rangeDates.push(date);
+      set.add(date.toISOString());
+      const localKey = getLocalDateKey(date);
+      if (localKey) {set.add(localKey);}
+    }
   });
-  return { set, dates };
+  return { set, occurrenceIds, dates, rangeDates };
 }
 
-export function isOccurrenceCompleted(store, occurrenceDate, repeat) {
+export function isOccurrenceCompleted(store, occurrenceDate, repeat, occurrenceId = "") {
   if (!store?.set || !occurrenceDate) {return false;}
   if (Number.isNaN(occurrenceDate.getTime())) {return false;}
+  if (occurrenceId && store.occurrenceIds?.has(occurrenceId)) {
+    return true;
+  }
   if (
     store.set.has(occurrenceDate.toISOString()) ||
     store.set.has(getLocalDateKey(occurrenceDate))
   ) {
     return true;
   }
-  if (!store.dates?.length) {return false;}
+  if (!store.rangeDates?.length) {return false;}
   const window = getOccurrenceCompletionWindow(repeat, occurrenceDate);
   if (!window) {return false;}
-  return store.dates.some((date) => date >= window.start && date <= window.end);
+  return store.rangeDates.some((date) => date >= window.start && date <= window.end);
 }
 
 export function getOccurrenceCompletionWindow(repeat, occurrenceDate) {

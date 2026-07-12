@@ -171,6 +171,15 @@ function isOverdueCandidate(isRepeating, occurrenceStart, occurrenceDate, now) {
   return comparisonDate instanceof Date && !Number.isNaN(comparisonDate.getTime()) && comparisonDate < now;
 }
 
+function buildCandidateOccurrenceId(task, normalized, occurrenceDate, index, occurrenceIndex) {
+  return buildOccurrenceId(
+    normalized.id || normalized.taskId || task.id,
+    occurrenceDate,
+    index,
+    occurrenceIndex
+  );
+}
+
 function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
   const pinnedTaskIds = options.pinnedTaskIds || new Set();
   const previousSequentialTaskById = options.previousSequentialTaskById || new Map();
@@ -213,7 +222,8 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
       effectiveEntries.forEach((entry, index) => {
         const deadline = entry.date;
         const occurrenceDate = deadline;
-        if (isOccurrenceCompleted(completedOccurrences, occurrenceDate, normalized.repeat)) {
+        const occurrenceId = buildCandidateOccurrenceId(task, normalized, occurrenceDate, index, entry.occurrenceIndex);
+        if (isOccurrenceCompleted(completedOccurrences, occurrenceDate, normalized.repeat, occurrenceId)) {
           return;
         }
         const occurrenceStart = isRepeating
@@ -239,7 +249,7 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
           isRepeating,
           repeatWindowDays,
           occurrenceCycleStart: entry.cycleStart || null,
-          occurrenceId: buildOccurrenceId(normalized.id || normalized.taskId || task.id, occurrenceDate, index),
+          occurrenceId,
           deadline: schedulingDeadline,
           startFrom: earliestStart
         };

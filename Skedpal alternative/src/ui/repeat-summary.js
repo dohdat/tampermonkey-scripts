@@ -1,4 +1,4 @@
-import { TASK_REPEAT_NONE } from "../constants.js";
+import { ONE, TASK_REPEAT_NONE, WEEKLY_REPEAT_MINIMUM_GAP_DEFAULT_HOURS, ZERO } from "../constants.js";
 import { formatDate, formatOrdinal, getWeekdayShortLabel } from "./utils.js";
 
 export function resolveWeeklyDays(repeat, fallback) {
@@ -26,6 +26,29 @@ export function buildWeeklySummaryPart(repeat, unit, fallbackDays) {
     return `on any of ${labels.join(", ")}`;
   }
   return `on ${labels.join(", ")}`;
+}
+
+function normalizeWeeklyCount(value) {
+  return Math.max(ONE, Number(value) || ONE);
+}
+
+function getActiveWeeklyCount(repeat) {
+  return repeat?.weeklyMode === "any"
+    ? normalizeWeeklyCount(repeat.weeklyAnyCount)
+    : normalizeWeeklyCount(repeat?.weeklyAllCount);
+}
+
+function normalizeWeeklyMinimumGapHours(value) {
+  const numeric = Number(value);
+  return Number.isFinite(numeric)
+    ? Math.max(ZERO, numeric)
+    : WEEKLY_REPEAT_MINIMUM_GAP_DEFAULT_HOURS;
+}
+
+export function buildWeeklyMinimumGapPart(repeat, unit) {
+  if (unit !== "week" || getActiveWeeklyCount(repeat) <= ONE) {return "";}
+  const gapHours = normalizeWeeklyMinimumGapHours(repeat?.weeklyMinimumGapHours);
+  return `min gap ${gapHours} hour${gapHours === ONE ? "" : "s"}`;
 }
 
 export function buildMonthlySummaryPart(repeat, unit) {
@@ -69,6 +92,7 @@ export function buildRepeatSummary(repeat, fallbackWeeklyDays = []) {
     buildRepeatFrequencyPart(unit, interval),
     buildDailySummaryPart(repeat, unit),
     buildWeeklySummaryPart(repeat, unit, fallbackWeeklyDays),
+    buildWeeklyMinimumGapPart(repeat, unit),
     buildMonthlySummaryPart(repeat, unit),
     buildYearlySummaryPart(repeat, unit),
     buildRepeatEndPart(end)

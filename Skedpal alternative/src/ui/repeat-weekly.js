@@ -1,4 +1,4 @@
-import { ONE, WEEKLY_REPEAT_MINIMUM_GAP_DEFAULT_HOURS, dayOptions } from "./constants.js";
+import { ONE, WEEKLY_REPEAT_MINIMUM_GAP_DEFAULT_HOURS, ZERO, dayOptions } from "./constants.js";
 import { getWeekdayShortLabel } from "./utils.js";
 
 export function renderRepeatWeekdayOptions(container, selected = []) {
@@ -30,7 +30,7 @@ export function normalizeWeeklyCount(value) {
 export function normalizeWeeklyMinimumGapHours(value) {
   const numeric = Number(value);
   return Number.isFinite(numeric)
-    ? Math.max(ONE, numeric)
+    ? Math.max(ZERO, numeric)
     : WEEKLY_REPEAT_MINIMUM_GAP_DEFAULT_HOURS;
 }
 

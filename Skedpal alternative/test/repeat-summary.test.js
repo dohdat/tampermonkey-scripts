@@ -12,6 +12,7 @@ const {
   buildRepeatSummary,
   buildRepeatEndPart,
   buildRepeatFrequencyPart,
+  buildWeeklyMinimumGapPart,
   buildWeeklySummaryPart,
   buildYearlySummaryPart,
   resolveWeeklyDays
@@ -40,6 +41,31 @@ describe("repeat summary helpers", () => {
     );
     assert.strictEqual(buildWeeklySummaryPart({ weeklyDays: [] }, "week", [9]), "");
     assert.strictEqual(buildWeeklySummaryPart({ weeklyDays: [1] }, "day", []), "");
+  });
+
+  it("builds weekly minimum gap summary only for multi-repeat weekly rules", () => {
+    assert.strictEqual(
+      buildWeeklyMinimumGapPart(
+        { weeklyMode: "all", weeklyAllCount: 2, weeklyMinimumGapHours: 1 },
+        "week"
+      ),
+      "min gap 1 hour"
+    );
+    assert.strictEqual(
+      buildWeeklyMinimumGapPart(
+        { weeklyMode: "any", weeklyAnyCount: 2, weeklyMinimumGapHours: 0 },
+        "week"
+      ),
+      "min gap 0 hours"
+    );
+    assert.strictEqual(
+      buildWeeklyMinimumGapPart(
+        { weeklyMode: "all", weeklyAllCount: 1, weeklyMinimumGapHours: 4 },
+        "week"
+      ),
+      ""
+    );
+    assert.strictEqual(buildWeeklyMinimumGapPart({ weeklyAnyCount: 2 }, "day"), "");
   });
 
   it("builds yearly summary for range and fixed day modes", () => {
@@ -82,9 +108,11 @@ describe("repeat summary helpers", () => {
         interval: 2,
         weeklyDays: [1, 3],
         weeklyMode: "all",
+        weeklyAllCount: 2,
+        weeklyMinimumGapHours: 4,
         end: { type: "after", count: 3 }
       }),
-      "Every 2 weeks, on Mon, Wed, for 3 times"
+      "Every 2 weeks, on Mon, Wed, min gap 4 hours, for 3 times"
     );
   });
 });

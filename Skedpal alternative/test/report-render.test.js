@@ -701,6 +701,75 @@ describe("report render", () => {
     );
   });
 
+  it("shows weekly minimum gap in expanded repeat report group labels", () => {
+    state.reportActiveSection = "repeats";
+    state.reportExpandedRepeatSchedules = new Set(["Weekly"]);
+    renderReport([
+      {
+        id: "weekly-a",
+        title: "Alpha",
+        priority: 1,
+        repeat: {
+          type: "custom",
+          unit: "week",
+          interval: 1,
+          weeklyDays: [0, 1, 2],
+          weeklyMode: "any",
+          weeklyAnyCount: 2,
+          weeklyMinimumGapHours: 0
+        }
+      },
+      {
+        id: "weekly-b",
+        title: "Beta",
+        priority: 1,
+        repeat: {
+          type: "custom",
+          unit: "week",
+          interval: 1,
+          weeklyDays: [0, 1, 2],
+          weeklyMode: "any",
+          weeklyAnyCount: 2,
+          weeklyMinimumGapHours: 0
+        }
+      },
+      {
+        id: "weekly-c",
+        title: "Gamma",
+        priority: 1,
+        repeat: {
+          type: "custom",
+          unit: "week",
+          interval: 1,
+          weeklyDays: [0, 1, 2],
+          weeklyMode: "any",
+          weeklyAnyCount: 2,
+          weeklyMinimumGapHours: 0
+        }
+      },
+      {
+        id: "weekly-d",
+        title: "Delta",
+        priority: 1,
+        repeat: {
+          type: "custom",
+          unit: "week",
+          interval: 1,
+          weeklyDays: [0, 1, 2],
+          weeklyMode: "any",
+          weeklyAnyCount: 2,
+          weeklyMinimumGapHours: 0
+        }
+      }
+    ]);
+
+    const moreGroupLabels = findAllByTestAttr(domRefs.reportList, "report-repeat-more-group-label");
+    assert.deepStrictEqual(
+      moreGroupLabels.map((group) => group.textContent),
+      ["Every 1 week, on any of Sun, Mon, Tue, min gap 0 hours"]
+    );
+  });
+
   it("falls back to an empty repeat schedule label on toggle metadata", () => {
     const card = buildRepeatScheduleCard([
       {

@@ -17,7 +17,7 @@ function getWeeklyOccurrenceCount(repeat) {
 
 export function normalizeWeeklyMinimumGapHours(value) {
   const numeric = Number(value);
-  return Number.isFinite(numeric) ? Math.max(ONE, numeric) : TWO;
+  return Number.isFinite(numeric) ? Math.max(ZERO, numeric) : TWO;
 }
 
 export function resolveWeeklyMinimumGapMs(repeat) {

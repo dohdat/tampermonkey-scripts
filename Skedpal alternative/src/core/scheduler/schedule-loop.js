@@ -56,6 +56,13 @@ function updateZoneUsage(loopState, nextZoneUsage) {
   }
 }
 
+function buildEffectiveBusy(task, busy, scheduledPlacements, buildTaskBusy) {
+  if (typeof buildTaskBusy !== "function") {
+    return busy;
+  }
+  return buildTaskBusy(task, busy, scheduledPlacements);
+}
+
 function applySequentialResult(sequentialResult, collections, loopState, parentState) {
   if (sequentialResult.success) {
     collections.scheduled.push(...sequentialResult.placements);
@@ -112,6 +119,7 @@ export function runSchedulingLoop({
   getAvailableSlotsForTask,
   applyPlacementsToSlots,
   buildSequentialState,
+  buildTaskBusy = null,
   zoneContext = null
 }) {
   const collections = {
@@ -134,6 +142,8 @@ export function runSchedulingLoop({
       slots: loopState.workingSlots,
       now,
       busy,
+      scheduledPlacements: collections.scheduled,
+      buildTaskBusy,
       sequentialInfoById,
       placeTaskInSlots,
       ...buildZonePlacementOptions(loopState)
@@ -142,10 +152,11 @@ export function runSchedulingLoop({
       applySequentialResult({ ...sequentialResult, taskId: task.id }, collections, loopState, parentState);
       return;
     }
-    const availableSlots = getAvailableSlotsForTask(loopState.workingSlots, busy, task);
+    const effectiveBusy = buildEffectiveBusy(task, busy, collections.scheduled, buildTaskBusy);
+    const availableSlots = getAvailableSlotsForTask(loopState.workingSlots, effectiveBusy, task);
     const result = placeTaskInSlots(task, availableSlots, now, {
       allSlots: loopState.workingSlots,
-      busy,
+      busy: effectiveBusy,
       ...buildZonePlacementOptions(loopState)
     });
     applyPlacementResult(task, result, collections, loopState, applyPlacementsToSlots);

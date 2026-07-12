@@ -25,9 +25,12 @@ global.document = {
 const {
   renderRepeatWeekdayOptions,
   normalizeWeeklyCount,
+  normalizeWeeklyMinimumGapHours,
   resolveWeeklyMode,
+  shouldShowWeeklyMinimumGap,
   syncWeeklyModeInputs,
-  syncWeeklyModeLabels
+  syncWeeklyModeLabels,
+  syncWeeklyMinimumGap
 } = await import("../src/ui/repeat-weekly.js");
 
 describe("repeat weekly helpers", () => {
@@ -62,6 +65,13 @@ describe("repeat weekly helpers", () => {
     assert.strictEqual(normalizeWeeklyCount("bad"), 1);
   });
 
+  it("normalizes weekly minimum gap hours", () => {
+    assert.strictEqual(normalizeWeeklyMinimumGapHours(6), 6);
+    assert.strictEqual(normalizeWeeklyMinimumGapHours("4"), 4);
+    assert.strictEqual(normalizeWeeklyMinimumGapHours(0), 1);
+    assert.strictEqual(normalizeWeeklyMinimumGapHours("bad"), 2);
+  });
+
   it("syncs weekly radio inputs from repeat state", () => {
     const anyInput = { checked: false };
     const allInput = { checked: false };
@@ -80,5 +90,46 @@ describe("repeat weekly helpers", () => {
     assert.strictEqual(anyCountEl.value, "2");
     assert.strictEqual(allCountEl.value, "3");
     assert.doesNotThrow(() => syncWeeklyModeLabels({}, null, null));
+  });
+
+  it("shows minimum gap only when the active weekly count is greater than one", () => {
+    assert.strictEqual(
+      shouldShowWeeklyMinimumGap({ weeklyMode: "any", weeklyAnyCount: 2, weeklyAllCount: 1 }),
+      true
+    );
+    assert.strictEqual(
+      shouldShowWeeklyMinimumGap({ weeklyMode: "all", weeklyAnyCount: 2, weeklyAllCount: 1 }),
+      false
+    );
+  });
+
+  it("syncs the weekly minimum gap row and input", () => {
+    const hiddenClasses = new Set(["hidden"]);
+    const gapWrap = {
+      classList: {
+        toggle: (name, force) => {
+          if (force) {hiddenClasses.add(name);}
+          else {hiddenClasses.delete(name);}
+        },
+        contains: (name) => hiddenClasses.has(name)
+      }
+    };
+    const gapInput = { value: "", disabled: false };
+    syncWeeklyMinimumGap(
+      { weeklyMode: "any", weeklyAnyCount: 2, weeklyMinimumGapHours: 6 },
+      gapWrap,
+      gapInput
+    );
+    assert.strictEqual(gapWrap.classList.contains("hidden"), false);
+    assert.strictEqual(gapInput.disabled, false);
+    assert.strictEqual(gapInput.value, "6");
+
+    syncWeeklyMinimumGap(
+      { weeklyMode: "any", weeklyAnyCount: 1, weeklyMinimumGapHours: 6 },
+      gapWrap,
+      gapInput
+    );
+    assert.strictEqual(gapWrap.classList.contains("hidden"), true);
+    assert.strictEqual(gapInput.disabled, true);
   });
 });

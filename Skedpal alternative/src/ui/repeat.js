@@ -28,9 +28,11 @@ import { getDateParts, syncYearlyRangeInputs } from "./repeat-yearly.js";
 import {
   renderRepeatWeekdayOptions,
   normalizeWeeklyCount,
+  normalizeWeeklyMinimumGapHours,
   resolveWeeklyMode,
   syncWeeklyModeInputs,
-  syncWeeklyModeLabels
+  syncWeeklyModeLabels,
+  syncWeeklyMinimumGap
 } from "./repeat-weekly.js";
 
 function getRepeatRefs() {
@@ -49,6 +51,8 @@ function getRepeatRefs() {
     taskRepeatWeeklyModeAll: domRefs.taskRepeatWeeklyModeAll,
     taskRepeatWeeklyAnyCount: domRefs.taskRepeatWeeklyAnyCount,
     taskRepeatWeeklyAllCount: domRefs.taskRepeatWeeklyAllCount,
+    taskRepeatWeeklyMinimumGapWrap: domRefs.taskRepeatWeeklyMinimumGapWrap,
+    taskRepeatWeeklyMinimumGap: domRefs.taskRepeatWeeklyMinimumGap,
     taskRepeatMonthlyMode: domRefs.taskRepeatMonthlyMode,
     taskRepeatMonthlyDay: domRefs.taskRepeatMonthlyDay,
     taskRepeatMonthlyNth: domRefs.taskRepeatMonthlyNth,
@@ -91,6 +95,7 @@ export function defaultRepeatState(startDate = getStartDate()) {
     weeklyMode: "any",
     weeklyAnyCount: ONE,
     weeklyAllCount: ONE,
+    weeklyMinimumGapHours: normalizeWeeklyMinimumGapHours(),
     monthlyMode: "day",
     monthlyDay: monthDay,
     monthlyNth: nth,
@@ -204,6 +209,8 @@ export function renderRepeatUI(target = repeatStore.repeatTarget) {
     taskRepeatWeeklyModeAll,
     taskRepeatWeeklyAnyCount,
     taskRepeatWeeklyAllCount,
+    taskRepeatWeeklyMinimumGapWrap,
+    taskRepeatWeeklyMinimumGap,
     taskRepeatMonthlyMode,
     taskRepeatMonthlyDay,
     taskRepeatMonthlyNth,
@@ -229,6 +236,7 @@ export function renderRepeatUI(target = repeatStore.repeatTarget) {
   renderRepeatWeekdayOptions(taskRepeatWeekdays, repeatState.weeklyDays || []);
   syncWeeklyModeInputs(repeatState, taskRepeatWeeklyModeAny, taskRepeatWeeklyModeAll);
   syncWeeklyModeLabels(repeatState, taskRepeatWeeklyAnyCount, taskRepeatWeeklyAllCount);
+  syncWeeklyMinimumGap(repeatState, taskRepeatWeeklyMinimumGapWrap, taskRepeatWeeklyMinimumGap);
   setInputValue(taskRepeatMonthlyMode, repeatState.monthlyMode || "day");
   setInputValue(taskRepeatMonthlyDay, repeatState.monthlyDay || 1);
   setInputValue(taskRepeatMonthlyNth, String(repeatState.monthlyNth || 1));
@@ -345,6 +353,9 @@ export function setRepeatFromSelection(
     weeklyMode,
     weeklyAnyCount: resolveWeeklyCount(repeat, "weeklyAnyCount", base),
     weeklyAllCount: resolveWeeklyCount(repeat, "weeklyAllCount", base),
+    weeklyMinimumGapHours: normalizeWeeklyMinimumGapHours(
+      repeat.weeklyMinimumGapHours ?? base.weeklyMinimumGapHours
+    ),
     monthlyMode,
     monthlyDay: resolveMonthlyDay(repeat, base),
     monthlyNth: resolveMonthlyNth(repeat, base),
@@ -452,6 +463,7 @@ export function buildRepeatFromState() {
     weeklyMode: repeatState.weeklyMode,
     weeklyAnyCount: normalizeWeeklyCount(repeatState.weeklyAnyCount),
     weeklyAllCount: normalizeWeeklyCount(repeatState.weeklyAllCount),
+    weeklyMinimumGapHours: normalizeWeeklyMinimumGapHours(repeatState.weeklyMinimumGapHours),
     monthlyMode: repeatState.monthlyMode,
     monthlyDay: repeatState.monthlyDay,
     monthlyNth: repeatState.monthlyNth,

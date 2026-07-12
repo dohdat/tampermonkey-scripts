@@ -155,6 +155,7 @@ export const STALE_ONE_OFF_TASK_DAYS_MIN = ONE;
 export const STALE_ONE_OFF_TASK_DAYS_MAX = DAYS_PER_YEAR;
 export const STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY = "staleOneOffNotificationSnoozes";
 export const FLEXIBLE_REPEAT_WINDOW_DAYS = THREE;
+export const WEEKLY_REPEAT_MINIMUM_GAP_DEFAULT_HOURS = TWO;
 export const JSON_INDENT = TWO;
 export const CALENDAR_EVENT_MODAL_MARGIN_PX = TWELVE;
 export const CALENDAR_LIST_CACHE_KEY = "google-calendar-list";

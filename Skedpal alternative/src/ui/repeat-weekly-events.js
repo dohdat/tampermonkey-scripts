@@ -4,7 +4,10 @@ import {
   renderRepeatUI,
   repeatStore
 } from "./repeat.js";
-import { normalizeWeeklyCount } from "./repeat-weekly.js";
+import {
+  normalizeWeeklyCount,
+  normalizeWeeklyMinimumGapHours
+} from "./repeat-weekly.js";
 
 function getRepeatWeeklyEventRefs() {
   return {
@@ -12,7 +15,8 @@ function getRepeatWeeklyEventRefs() {
     taskRepeatWeeklyModeAny: domRefs.taskRepeatWeeklyModeAny,
     taskRepeatWeeklyModeAll: domRefs.taskRepeatWeeklyModeAll,
     taskRepeatWeeklyAnyCount: domRefs.taskRepeatWeeklyAnyCount,
-    taskRepeatWeeklyAllCount: domRefs.taskRepeatWeeklyAllCount
+    taskRepeatWeeklyAllCount: domRefs.taskRepeatWeeklyAllCount,
+    taskRepeatWeeklyMinimumGap: domRefs.taskRepeatWeeklyMinimumGap
   };
 }
 
@@ -55,6 +59,7 @@ function handleRepeatWeeklyAnyCountInput() {
   const value = normalizeWeeklyCount(taskRepeatWeeklyAnyCount.value);
   repeatStore.repeatState.weeklyAnyCount = value;
   taskRepeatWeeklyAnyCount.value = value;
+  renderRepeatUI();
 }
 
 function handleRepeatWeeklyAllCountInput() {
@@ -63,6 +68,15 @@ function handleRepeatWeeklyAllCountInput() {
   const value = normalizeWeeklyCount(taskRepeatWeeklyAllCount.value);
   repeatStore.repeatState.weeklyAllCount = value;
   taskRepeatWeeklyAllCount.value = value;
+  renderRepeatUI();
+}
+
+function handleRepeatWeeklyMinimumGapInput() {
+  const { taskRepeatWeeklyMinimumGap } = getRepeatWeeklyEventRefs();
+  if (!taskRepeatWeeklyMinimumGap) {return;}
+  const value = normalizeWeeklyMinimumGapHours(taskRepeatWeeklyMinimumGap.value);
+  repeatStore.repeatState.weeklyMinimumGapHours = value;
+  taskRepeatWeeklyMinimumGap.value = value;
 }
 
 export function registerRepeatWeeklyHandlers() {
@@ -72,7 +86,8 @@ export function registerRepeatWeeklyHandlers() {
     taskRepeatWeeklyModeAny,
     taskRepeatWeeklyModeAll,
     taskRepeatWeeklyAnyCount,
-    taskRepeatWeeklyAllCount
+    taskRepeatWeeklyAllCount,
+    taskRepeatWeeklyMinimumGap
   } = getRepeatWeeklyEventRefs();
   if (taskRepeatWeekdays) {
     taskRepeatWeekdays.addEventListener("click", handleRepeatWeekdaysClick);
@@ -102,6 +117,12 @@ export function registerRepeatWeeklyHandlers() {
     taskRepeatWeeklyAllCount.addEventListener("input", handleRepeatWeeklyAllCountInput);
     cleanupFns.push(() =>
       taskRepeatWeeklyAllCount.removeEventListener("input", handleRepeatWeeklyAllCountInput)
+    );
+  }
+  if (taskRepeatWeeklyMinimumGap) {
+    taskRepeatWeeklyMinimumGap.addEventListener("input", handleRepeatWeeklyMinimumGapInput);
+    cleanupFns.push(() =>
+      taskRepeatWeeklyMinimumGap.removeEventListener("input", handleRepeatWeeklyMinimumGapInput)
     );
   }
   return cleanupFns;

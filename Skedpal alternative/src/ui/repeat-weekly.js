@@ -1,4 +1,4 @@
-import { ONE, dayOptions } from "./constants.js";
+import { ONE, WEEKLY_REPEAT_MINIMUM_GAP_DEFAULT_HOURS, dayOptions } from "./constants.js";
 import { getWeekdayShortLabel } from "./utils.js";
 
 export function renderRepeatWeekdayOptions(container, selected = []) {
@@ -27,6 +27,23 @@ export function normalizeWeeklyCount(value) {
   return Math.max(ONE, Number(value) || ONE);
 }
 
+export function normalizeWeeklyMinimumGapHours(value) {
+  const numeric = Number(value);
+  return Number.isFinite(numeric)
+    ? Math.max(ONE, numeric)
+    : WEEKLY_REPEAT_MINIMUM_GAP_DEFAULT_HOURS;
+}
+
+function getActiveWeeklyCount(repeatState) {
+  return repeatState.weeklyMode === "any"
+    ? normalizeWeeklyCount(repeatState.weeklyAnyCount)
+    : normalizeWeeklyCount(repeatState.weeklyAllCount);
+}
+
+export function shouldShowWeeklyMinimumGap(repeatState) {
+  return getActiveWeeklyCount(repeatState) > ONE;
+}
+
 export function syncWeeklyModeInputs(repeatState, anyInput, allInput) {
   if (anyInput) {anyInput.checked = repeatState.weeklyMode === "any";}
   if (allInput) {allInput.checked = repeatState.weeklyMode !== "any";}
@@ -45,4 +62,15 @@ function setWeeklyCountValue(input, value) {
 export function syncWeeklyModeLabels(repeatState, anyCountInput, allCountInput) {
   setWeeklyCountValue(anyCountInput, repeatState.weeklyAnyCount);
   setWeeklyCountValue(allCountInput, repeatState.weeklyAllCount);
+}
+
+export function syncWeeklyMinimumGap(repeatState, gapWrap, gapInput) {
+  const isVisible = shouldShowWeeklyMinimumGap(repeatState);
+  if (gapWrap) {
+    gapWrap.classList.toggle("hidden", !isVisible);
+  }
+  if (gapInput) {
+    gapInput.disabled = !isVisible;
+    gapInput.value = String(normalizeWeeklyMinimumGapHours(repeatState.weeklyMinimumGapHours));
+  }
 }

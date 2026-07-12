@@ -395,6 +395,8 @@ export const domRefs = {
   taskRepeatWeeklyModeAll: document.getElementById("task-repeat-weekly-mode-all"),
   taskRepeatWeeklyAnyCount: document.getElementById("task-repeat-weekly-any-count"),
   taskRepeatWeeklyAllCount: document.getElementById("task-repeat-weekly-all-count"),
+  taskRepeatWeeklyMinimumGapWrap: document.getElementById("task-repeat-weekly-minimum-gap-wrap"),
+  taskRepeatWeeklyMinimumGap: document.getElementById("task-repeat-weekly-minimum-gap"),
   taskRepeatMonthlyMode: document.getElementById("task-repeat-monthly-mode"),
   taskRepeatMonthlyDay: document.getElementById("task-repeat-monthly-day"),
   taskRepeatMonthlyNth: document.getElementById("task-repeat-monthly-nth"),

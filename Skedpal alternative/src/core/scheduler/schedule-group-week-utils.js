@@ -116,6 +116,7 @@ export function buildNaturalScheduleGroupPlanKeyMap({
   getAvailableSlotsForTask,
   applyPlacementsToSlots,
   buildSequentialState,
+  buildTaskBusy,
   scheduleGroupWindowDays
 }) {
   const naturalOrder = sortCandidates(candidates, sequentialInfoById, {
@@ -133,7 +134,8 @@ export function buildNaturalScheduleGroupPlanKeyMap({
     placeTaskInSlots,
     getAvailableSlotsForTask,
     applyPlacementsToSlots,
-    buildSequentialState
+    buildSequentialState,
+    buildTaskBusy
   });
   return buildScheduleGroupPlanKeyMap(
     candidates,
@@ -177,6 +179,7 @@ export function buildScheduleGroupSchedulingState({
   getAvailableSlotsForTask,
   applyPlacementsToSlots,
   buildSequentialState,
+  buildTaskBusy,
   scheduleGroupWindowDays
 }) {
   const scheduleGroupPlanKeyByCandidateKey = buildNaturalScheduleGroupPlanKeyMap({
@@ -191,6 +194,7 @@ export function buildScheduleGroupSchedulingState({
     getAvailableSlotsForTask,
     applyPlacementsToSlots,
     buildSequentialState,
+    buildTaskBusy,
     scheduleGroupWindowDays
   });
   const sortedCandidates = sortCandidates(candidates, sequentialInfoById, {

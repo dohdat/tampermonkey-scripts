@@ -3010,10 +3010,33 @@
             </span>
           </label>
         </div>
-        <div class="mt-4" data-test-skedpal="task-repeat-weekly-days-wrap">
+        <div
+          class="mt-6 hidden"
+          id="task-repeat-weekly-minimum-gap-wrap"
+          data-test-skedpal="task-repeat-weekly-minimum-gap-wrap"
+        >
+          <span class="field-label">Minimum gap</span>
+          <label
+            class="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-200"
+            data-test-skedpal="task-repeat-weekly-minimum-gap-label"
+          >
+            Space at least
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value="2"
+              class="field-input task-repeat-weekly-count-input"
+              id="task-repeat-weekly-minimum-gap"
+              data-test-skedpal="task-repeat-weekly-minimum-gap"
+            />
+            hours apart
+          </label>
+        </div>
+        <div class="mt-6" data-test-skedpal="task-repeat-weekly-days-wrap">
           <span class="field-label">Repeat on</span>
           <div
-            class="flex flex-wrap gap-2"
+            class="mt-2 flex flex-wrap gap-2"
             id="task-repeat-weekdays"
             data-test-skedpal="task-repeat-weekdays"
           ></div>

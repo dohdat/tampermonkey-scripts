@@ -48,6 +48,10 @@ import {
   isOccurrenceCompleted
 } from "./scheduler/completion-utils.js";
 import { buildScheduleGroupSchedulingState } from "./scheduler/schedule-group-week-utils.js";
+import {
+  buildTaskBusyWithMinimumGap,
+  resolveWeeklyMinimumGapMs
+} from "./scheduler/weekly-repeat-gap-utils.js";
 import { isTaskInactive } from "./task-state.js";
 
 export { getUpcomingOccurrences };
@@ -248,6 +252,7 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
           isOverdue: isOverdueCandidate(isRepeating, occurrenceStart, occurrenceDate, now),
           isRepeating,
           repeatWindowDays,
+          minimumGapMs: resolveWeeklyMinimumGapMs(normalized.repeat),
           occurrenceCycleStart: entry.cycleStart || null,
           occurrenceId,
           deadline: schedulingDeadline,
@@ -483,14 +488,17 @@ function handleSequentialTask(task, state) {
     }
   });
   const candidate = { ...task, startFrom };
-  const availableSlots = getAvailableSlotsForTask(slots, busy, candidate);
+  const effectiveBusy = state.buildTaskBusy
+    ? state.buildTaskBusy(candidate, busy, state.scheduledPlacements)
+    : busy;
+  const availableSlots = getAvailableSlotsForTask(slots, effectiveBusy, candidate);
   const requireSingleBlock = stateEntries.some(
     ({ ancestor }) => ancestor.mode === "sequential-single"
   );
   const result = placeTaskInSlotsFn(candidate, availableSlots, now, {
     requireSingleBlock,
     allSlots: slots,
-    busy,
+    busy: effectiveBusy,
     zoneById,
     zoneUsage
   });
@@ -560,6 +568,7 @@ export function scheduleTasks({
     placeTaskInSlots,
     getAvailableSlotsForTask,
     applyPlacementsToSlots, buildSequentialState,
+    buildTaskBusy: buildTaskBusyWithMinimumGap,
     scheduleGroupWindowDays: settings.scheduleGroupWindowDays
   });
   const { scheduled, unscheduled, deferred, ignored: loopIgnored } = runSchedulingLoop({
@@ -575,6 +584,7 @@ export function scheduleTasks({
     getAvailableSlotsForTask,
     applyPlacementsToSlots,
     buildSequentialState,
+    buildTaskBusy: buildTaskBusyWithMinimumGap,
     zoneContext
   });
 

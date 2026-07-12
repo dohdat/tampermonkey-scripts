@@ -102,6 +102,8 @@ initRef("taskRepeatWeeklyModeAny", "input");
 initRef("taskRepeatWeeklyModeAll", "input");
 initRef("taskRepeatWeeklyAnyCount", "input");
 initRef("taskRepeatWeeklyAllCount", "input");
+initRef("taskRepeatWeeklyMinimumGapWrap", "div");
+initRef("taskRepeatWeeklyMinimumGap", "input");
 initRef("taskRepeatMonthlyMode", "select");
 initRef("taskRepeatMonthlyDay", "input");
 initRef("taskRepeatMonthlyNth", "select");
@@ -195,6 +197,8 @@ describe("repeat utils", () => {
       "taskRepeatWeeklyModeAll",
       "taskRepeatWeeklyAnyCount",
       "taskRepeatWeeklyAllCount",
+      "taskRepeatWeeklyMinimumGapWrap",
+      "taskRepeatWeeklyMinimumGap",
       "taskRepeatMonthlyMode",
       "taskRepeatMonthlyDay",
       "taskRepeatMonthlyNth",
@@ -673,24 +677,31 @@ describe("repeat utils", () => {
     domRefs.taskRepeatWeeklyAnyCount._handlers.input();
     domRefs.taskRepeatWeeklyAllCount.value = "3";
     domRefs.taskRepeatWeeklyAllCount._handlers.input();
+    domRefs.taskRepeatWeeklyMinimumGap.value = "6";
+    domRefs.taskRepeatWeeklyMinimumGap._handlers.input();
 
     assert.strictEqual(repeatStore.repeatState.weeklyAnyCount, 2);
     assert.strictEqual(repeatStore.repeatState.weeklyAllCount, 3);
+    assert.strictEqual(repeatStore.repeatState.weeklyMinimumGapHours, 6);
 
     const built = buildRepeatFromState();
     assert.strictEqual(built.weeklyAnyCount, 2);
     assert.strictEqual(built.weeklyAllCount, 3);
+    assert.strictEqual(built.weeklyMinimumGapHours, 6);
 
     setRepeatFromSelection({
       type: "custom",
       unit: "week",
       weeklyAnyCount: 4,
-      weeklyAllCount: 5
+      weeklyAllCount: 5,
+      weeklyMinimumGapHours: 7
     });
     assert.strictEqual(repeatStore.repeatState.weeklyAnyCount, 4);
     assert.strictEqual(repeatStore.repeatState.weeklyAllCount, 5);
+    assert.strictEqual(repeatStore.repeatState.weeklyMinimumGapHours, 7);
     assert.strictEqual(domRefs.taskRepeatWeeklyAnyCount.value, "4");
     assert.strictEqual(domRefs.taskRepeatWeeklyAllCount.value, "5");
+    assert.strictEqual(domRefs.taskRepeatWeeklyMinimumGap.value, "7");
   });
 
   it("updates yearly range fields and keeps invalid values", () => {
@@ -880,6 +891,7 @@ describe("repeat utils", () => {
     assert.strictEqual(domRefs.taskRepeatInterval._handlers.click, undefined);
     assert.strictEqual(domRefs.taskRepeatWeeklyAnyCount._handlers.input, undefined);
     assert.strictEqual(domRefs.taskRepeatWeeklyAllCount._handlers.input, undefined);
+    assert.strictEqual(domRefs.taskRepeatWeeklyMinimumGap._handlers.input, undefined);
   });
 
   it("handles repeat end count changes", () => {

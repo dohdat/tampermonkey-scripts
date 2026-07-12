@@ -1480,6 +1480,48 @@ describe("scheduler", () => {
     );
   });
 
+  it("spaces multiple weekly repeats by the configured minimum gap", () => {
+    const now = new Date(2026, 0, 5, 8, 0, 0, 0); // Monday
+    const timeMaps = [
+      {
+        id: "tm-week-gap",
+        rules: [{ day: 2, startTime: "09:00", endTime: "18:00" }]
+      }
+    ];
+    const tasks = [
+      {
+        id: "weekly-gap",
+        title: "Weekly gap",
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: ["tm-week-gap"],
+        repeat: {
+          type: "custom",
+          unit: "week",
+          interval: 1,
+          weeklyDays: [2],
+          weeklyMode: "any",
+          weeklyAnyCount: 2,
+          weeklyMinimumGapHours: 6
+        }
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 7,
+      now
+    });
+
+    assert.strictEqual(result.scheduled.length, 2);
+    assert.deepStrictEqual(
+      result.scheduled.map((slot) => `${slot.start.getHours()}:${slot.start.getMinutes()}`),
+      ["9:0", "15:0"]
+    );
+  });
+
   it("schedules weekly any-mode repeats later in the week when the first day is blocked", () => {
     const now = new Date(2026, 0, 5, 8, 0, 0, 0); // Monday
     const tuesday = new Date(2026, 0, 6, 9, 0, 0, 0);

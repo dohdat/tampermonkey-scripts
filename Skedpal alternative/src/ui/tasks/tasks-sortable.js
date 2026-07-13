@@ -5,8 +5,7 @@ import {
   TASK_PLACEHOLDER_CLASS,
   TASK_SELECTED_CLASS,
   TASK_SORT_GROUP,
-  TASK_ZONE_CLASS,
-  sortableHighlightClasses
+  TASK_ZONE_CLASS
 } from "../constants.js";
 import { ensureSortableStyles } from "../sortable-styles.js";
 import {
@@ -44,10 +43,8 @@ let multiDragMounted = false;
 let activeTaskSortableMoveEvent = null;
 export { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
 export function toggleZoneHighlight(zone, shouldHighlight) {
-  if (!zone) {return;}
-  sortableHighlightClasses.forEach((cls) =>
-    zone.classList[shouldHighlight ? "add" : "remove"](cls)
-  );
+  void zone;
+  void shouldHighlight;
 }
 
 export function destroyTaskSortables() {

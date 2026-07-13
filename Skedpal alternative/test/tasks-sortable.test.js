@@ -78,6 +78,17 @@ class FakeSortableNode {
 }
 
 describe("task sortable", () => {
+  it("does not add an outer zone ring while task dragging", async () => {
+    installTasksSortableDomStubs();
+    const { toggleZoneHighlight } = await import("../src/ui/tasks/tasks-sortable.js");
+    const zone = new FakeSortableNode();
+
+    toggleZoneHighlight(zone, true);
+
+    assert.strictEqual(zone.classList.contains("ring-1"), false);
+    assert.strictEqual(zone.classList.contains("ring-lime-400/50"), false);
+  });
+
   it("inherits parent fields when becoming a subtask", () => {
     const parent = {
       id: "parent-1",

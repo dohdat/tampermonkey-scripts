@@ -143,6 +143,51 @@ function buildEmptyPreviewTarget({
   };
 }
 
+function isNoopReorderPreview({ evt, zone, movedSubtreeIds, targetOrderIds, dropBeforeId }) {
+  const originalOrderIds = getTaskIdsFromZoneDom(zone);
+  const primaryDraggedTaskId = getPrimaryDraggedTaskId(evt);
+  if (!primaryDraggedTaskId || !originalOrderIds.includes(primaryDraggedTaskId)) {
+    return false;
+  }
+  const movedOrderIds = originalOrderIds.filter((taskId) => movedSubtreeIds.has(taskId));
+  if (!movedOrderIds.length) {return false;}
+  const insertIndex = dropBeforeId ? targetOrderIds.indexOf(dropBeforeId) : targetOrderIds.length;
+  if (insertIndex < 0) {return false;}
+  const previewOrderIds = [...targetOrderIds];
+  previewOrderIds.splice(insertIndex, 0, ...movedOrderIds);
+  return previewOrderIds.join("\0") === originalOrderIds.join("\0");
+}
+
+function buildCardPreviewTarget({
+  evt,
+  card,
+  zone,
+  pointerY,
+  movedSubtreeIds,
+  targetOrderIds,
+  targetSection,
+  targetSubsection,
+  targetParent
+}) {
+  const position = isPointerBeforeCard(card, pointerY) ? "before" : "after";
+  const dropBeforeId = position === "before"
+    ? card.dataset.taskId
+    : getNextTaskIdAfterCard(card, movedSubtreeIds);
+  if (isNoopReorderPreview({ evt, zone, movedSubtreeIds, targetOrderIds, dropBeforeId })) {
+    return null;
+  }
+  return {
+    card,
+    zone,
+    position,
+    dropBeforeId,
+    targetOrderIds,
+    targetSection,
+    targetSubsection,
+    targetParent
+  };
+}
+
 function getNextTaskIdAfterCard(card, movedSubtreeIds) {
   let node = card?.nextElementSibling || null;
   while (node) {
@@ -263,20 +308,17 @@ function buildPreviewTarget(evt, originalEvent) {
       targetParent
     });
   }
-  const position = isPointerBeforeCard(card, pointerY) ? "before" : "after";
-  const dropBeforeId = position === "before"
-    ? card.dataset.taskId
-    : getNextTaskIdAfterCard(card, movedSubtreeIds);
-  return {
+  return buildCardPreviewTarget({
+    evt,
     card,
     zone,
-    position,
-    dropBeforeId,
+    pointerY,
+    movedSubtreeIds,
     targetOrderIds,
     targetSection,
     targetSubsection,
     targetParent
-  };
+  });
 }
 
 function applyTaskReorderDropPreview(preview) {

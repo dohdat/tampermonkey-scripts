@@ -737,6 +737,22 @@ describe("task sortable", () => {
     );
   });
 
+  it("skips persisting reorder when the pointer ends over the dragged task", async () => {
+    installTasksSortableDomStubs();
+    const { handleTaskSortEnd } = await import("../src/ui/tasks/tasks-sortable.js");
+    const zone = new FakeSortableNode({ dropSection: "section-1" });
+    const dragged = new FakeSortableNode({ taskId: "dragged" });
+
+    assert.strictEqual(
+      await handleTaskSortEnd(
+        { item: dragged, from: new FakeSortableNode(), to: zone, oldIndex: 0, newIndex: 3 },
+        { skipReorder: true }
+      ),
+      false
+    );
+  });
+
+
   it("scopes same-parent subtask reorders outside task zoom zones", async () => {
     installTasksSortableDomStubs();
     const { resolveScopedReorderParentId } = await import(
@@ -1204,5 +1220,6 @@ describe("task sortable", () => {
     assert.ok(!source.includes("const collapsedOnDrag = restoreTaskCollapseAfterDrag(event.item);"));
     assert.ok(source.includes("flashTaskDropSettle([targetTaskId]);"));
     assert.ok(source.includes("flashTaskDropSettle(movedTaskIds);"));
+    assert.ok(source.includes("skipReorder"));
   });
 });

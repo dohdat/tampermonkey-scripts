@@ -53,6 +53,16 @@ function getPointerTaskCards(originalEvent) {
     .filter((card, index, cards) => card && cards.indexOf(card) === index);
 }
 
+function hasPointerHitTest(originalEvent) {
+  const pointerX = Number(originalEvent?.clientX);
+  const pointerY = Number(originalEvent?.clientY);
+  return (
+    Number.isFinite(pointerX) &&
+    Number.isFinite(pointerY) &&
+    typeof globalThis.document?.elementsFromPoint === "function"
+  );
+}
+
 function getDropZone(node) {
   return node?.closest?.(TASK_DROP_ZONE_SELECTOR) || null;
 }
@@ -111,6 +121,26 @@ function getTaskIdsFromZoneDom(zone, excludedIds = new Set()) {
     .filter((child) => !isHiddenTaskDropNode(child))
     .map((child) => child?.dataset?.taskId || "")
     .filter((taskId) => taskId && !excludedIds.has(taskId));
+}
+
+function buildEmptyPreviewTarget({
+  zone,
+  targetOrderIds,
+  targetSection,
+  targetSubsection,
+  targetParent
+}) {
+  if (targetOrderIds.length > 0) {return null;}
+  return {
+    card: null,
+    zone,
+    position: "empty",
+    dropBeforeId: null,
+    targetOrderIds,
+    targetSection,
+    targetSubsection,
+    targetParent
+  };
 }
 
 function getNextTaskIdAfterCard(card, movedSubtreeIds) {
@@ -177,18 +207,44 @@ function isPointerBeforeCard(card, pointerY) {
 }
 
 function getPreviewCard(evt, originalEvent, movedSubtreeIds) {
-  const cards = [
-    ...getPointerTaskCards(originalEvent),
-    getTaskCard(evt?.related)
-  ].filter(Boolean);
-  return cards.find((card) => {
+  const isValidPreviewCard = (card) => {
     const taskId = card?.dataset?.taskId || "";
     return taskId && !movedSubtreeIds.has(taskId);
-  }) || null;
+  };
+  const pointerCard = getPointerTaskCards(originalEvent).find(isValidPreviewCard);
+  if (pointerCard) {return pointerCard;}
+  if (hasPointerHitTest(originalEvent)) {return null;}
+  return isValidPreviewCard(getTaskCard(evt?.related)) ? getTaskCard(evt?.related) : null;
+}
+
+function getPrimaryDraggedTaskId(evt) {
+  return evt?.dragged?.dataset?.taskId || evt?.item?.dataset?.taskId || "";
+}
+
+function isPointerOnMovedTask(evt, originalEvent, movedSubtreeIds) {
+  const primaryDraggedTaskId = getPrimaryDraggedTaskId(evt);
+  const isMovedCard = (card) => {
+    const taskId = card?.dataset?.taskId || "";
+    return taskId && movedSubtreeIds.has(taskId);
+  };
+  const isPrimaryDraggedCard = (card) => {
+    const taskId = card?.dataset?.taskId || "";
+    return Boolean(primaryDraggedTaskId && taskId === primaryDraggedTaskId);
+  };
+  const eventCard = getTaskCard(originalEvent?.target);
+  if (isMovedCard(eventCard)) {return true;}
+  const pointerCards = getPointerTaskCards(originalEvent);
+  if (pointerCards.some(isPrimaryDraggedCard)) {return true;}
+  return pointerCards.length > 0 && pointerCards.every(isMovedCard);
+}
+
+export function isTaskReorderPointerOnDraggedTask(evt, originalEvent) {
+  return isPointerOnMovedTask(evt, originalEvent, getMovedSubtreeIds(evt));
 }
 
 function buildPreviewTarget(evt, originalEvent) {
   const movedSubtreeIds = getMovedSubtreeIds(evt);
+  if (isPointerOnMovedTask(evt, originalEvent, movedSubtreeIds)) {return null;}
   const card = getPreviewCard(evt, originalEvent, movedSubtreeIds);
   const pointerY = Number(originalEvent?.clientY);
   const zone = card ? getDropZone(card) || evt?.to : getPointerDropZone(originalEvent, evt?.to);
@@ -199,16 +255,13 @@ function buildPreviewTarget(evt, originalEvent) {
   const { targetSection, targetSubsection, targetParent } = resolveTaskDropTargetMeta(zone);
   const targetOrderIds = getTaskIdsFromZoneDom(zone, movedSubtreeIds);
   if (!card) {
-    return {
-      card: null,
+    return buildEmptyPreviewTarget({
       zone,
-      position: "empty",
-      dropBeforeId: null,
       targetOrderIds,
       targetSection,
       targetSubsection,
       targetParent
-    };
+    });
   }
   const position = isPointerBeforeCard(card, pointerY) ? "before" : "after";
   const dropBeforeId = position === "before"

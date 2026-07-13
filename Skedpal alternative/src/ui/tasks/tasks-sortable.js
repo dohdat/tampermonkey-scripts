@@ -1,44 +1,22 @@
 import Sortable, { MultiDrag } from "../../../vendor/sortable.esm.js";
 import { INDEX_NOT_FOUND, ONE_HUNDRED, domRefs } from "../constants.js";
-import {
-  TASK_DRAG_HIDDEN_CLASS,
-  TASK_PLACEHOLDER_CLASS,
-  TASK_SELECTED_CLASS,
-  TASK_SORT_GROUP,
-  TASK_ZONE_CLASS
-} from "../constants.js";
+import { TASK_DRAG_HIDDEN_CLASS, TASK_PLACEHOLDER_CLASS, TASK_SELECTED_CLASS, TASK_SORT_GROUP, TASK_ZONE_CLASS } from "../constants.js";
 import { ensureSortableStyles } from "../sortable-styles.js";
-import {
-  buildInheritedSubtaskUpdate,
-  getContainerKey,
-  getTaskAndDescendants,
-} from "../utils.js";
+import { buildInheritedSubtaskUpdate, getContainerKey, getTaskAndDescendants } from "../utils.js";
 import { state } from "../state/page-state.js";
 import { saveTask } from "../../data/db.js";
 import { computeTaskReorderUpdates, computeTaskReorderUpdatesForMultiple } from "./tasks.js";
 import { resolveScopedReorderParentId } from "./task-reorder-scoped.js";
 import { scheduleTaskVirtualizationUpdate } from "./task-virtualization.js";
 import { syncTaskSelectionToDom } from "./task-selection-utils.js";
-import {
-  restoreTaskDragTooltips,
-  suppressTaskDragTooltips
-} from "./task-drag-tooltips.js";
+import { restoreTaskDragTooltips, suppressTaskDragTooltips } from "./task-drag-tooltips.js";
 import { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
 import { clearTaskDropSettleHighlights, flashTaskDropSettle } from "./task-drop-settle.js";
 import { getDesiredParentIdForDrop } from "./task-drop-parent.js";
 import { buildSortContext, getSortDropOrderContext } from "./task-sort-drop-context.js";
 import { buildTaskSubtaskDropUpdates } from "./task-subtask-drop-updates.js";
-import {
-  clearTaskReorderDropPreview,
-  getActiveTaskReorderDropTarget,
-  updateTaskReorderDropPreview
-} from "./task-reorder-drop-preview.js";
-import {
-  clearTaskSubtaskDropPreview,
-  getActiveTaskSubtaskDropPreviewTargetId,
-  handleTaskSubtaskDropPreviewDragOver,
-  updateTaskSubtaskDropPreview
-} from "./task-subtask-drop-preview.js";
+import { clearTaskReorderDropPreview, getActiveTaskReorderDropTarget, isTaskReorderPointerOnDraggedTask, updateTaskReorderDropPreview } from "./task-reorder-drop-preview.js";
+import { clearTaskSubtaskDropPreview, getActiveTaskSubtaskDropPreviewTargetId, handleTaskSubtaskDropPreviewDragOver, updateTaskSubtaskDropPreview } from "./task-subtask-drop-preview.js";
 const getTaskList = () => domRefs.taskList;
 let multiDragMounted = false;
 let activeTaskSortableMoveEvent = null;
@@ -494,6 +472,7 @@ export async function handleTaskSortEnd(evt, options = {}) {
     const didDropAsSubtask = await handleTaskSubtaskDrop(evt, options.subtaskDropTargetId);
     if (didDropAsSubtask) {return true;}
   }
+  if (options.skipReorder) {return false;}
   const reorderDropTarget = options.reorderDropTarget || null;
   const context = buildSortContext(evt, reorderDropTarget);
   if (!context) {return false;}
@@ -525,13 +504,18 @@ function handleTaskSortableStart(event, taskList) {
 
 function syncTaskDropPreviewsForEnd(event) {
   const syncedSubtaskDrop = syncTaskSubtaskDropPreviewForEnd(event);
-  if (!syncedSubtaskDrop) {
+  const skipReorder = !syncedSubtaskDrop && isTaskReorderPointerOnDraggedTask(
+    activeTaskSortableMoveEvent || event,
+    event?.originalEvent || null
+  );
+  if (!syncedSubtaskDrop && !skipReorder) {
     syncTaskReorderDropPreviewForEnd(event);
   }
   const subtaskDropTargetId = getActiveTaskSubtaskDropPreviewTargetId();
   return {
     subtaskDropTargetId,
-    reorderDropTarget: subtaskDropTargetId ? null : getActiveTaskReorderDropTarget()
+    reorderDropTarget: subtaskDropTargetId ? null : getActiveTaskReorderDropTarget(),
+    skipReorder
   };
 }
 

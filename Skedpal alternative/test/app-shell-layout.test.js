@@ -496,7 +496,7 @@ describe("app shell layout", () => {
   });
 
   it("splits settings into a left nav with sections folded into general", () => {
-    const markup = readProjectFile("pages", "partials", "app-shell.html");
+    const markup = readProjectFile("pages", "partials", "app-shell.html").replace(/\r\n/g, "\n");
     const styles = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(markup.includes('data-test-skedpal="settings-section-layout"'));

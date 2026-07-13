@@ -81,6 +81,7 @@ describe("task modal layout", () => {
     assert.ok(organizationIndex < timemapsIndex);
     assert.ok(timemapsIndex < notesIndex);
     assert.ok(notesIndex < actionsIndex);
+    assert.ok(markup.includes('type="submit" form="task-form" class="btn primary" data-test-skedpal="task-modal-submit"'));
   });
 
   it("keeps edit task image attachment action beside title grammar in every modal source", () => {
@@ -118,6 +119,12 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-modal__section--title + .task-form-attachments{margin-top:calc(var(--space-0-65) * -1)}"));
     assert.ok(styles.includes(".task-form-attachments__attach{order:0;display:inline-flex;align-items:center;justify-content:center;width:var(--size-28px);min-width:var(--size-28px);height:var(--size-28px);min-height:var(--size-28px);padding:0;"));
     assert.ok(styles.includes(".task-modal__panel{width:min(var(--size-900px),100%);max-height:calc(100vh - var(--space-2-5));background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--size-10px);"));
+    assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header){display:flex;flex-direction:column}"));
+    assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) > .task-modal__form{flex:1 1 auto;min-height:0;overflow-y:auto}"));
+    assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) .task-modal__actions{position:sticky;bottom:0;z-index:1;align-items:flex-end;margin:calc(var(--space-0-85) * -1) calc(var(--space-1-25) * -1) calc(var(--space-1-25) * -1);padding:var(--space-0-85) var(--space-1-25) var(--space-1-25);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));"));
+    assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) > .task-modal__form--task .task-modal__actions{min-height:var(--space-5);margin-right:calc(var(--space-1) * -1);margin-bottom:calc(var(--space-1) * -1);margin-left:calc(var(--space-1) * -1);padding-top:var(--space-2);padding-right:var(--space-1);padding-bottom:var(--space-1);padding-left:var(--space-1)}"));
+    assert.ok(styles.includes(".task-modal__panel--task > .task-modal__actions{position:relative;bottom:auto;flex:0 0 auto;min-height:var(--space-5);margin:0;padding:var(--space-2) var(--space-1) var(--space-1);align-items:flex-end;background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));"));
+    assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) .task-modal__actions--spaced{margin-top:calc(var(--space-0-85) * -1)}"));
     assert.ok(styles.includes(".btn{border-radius:var(--radius-ui-sm);"));
     assert.ok(styles.includes(".btn.primary:hover{border-color:transparent!important;background:var(--color-lime-500);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.18),var(--shadow-card)}"));
     assert.ok(styles.includes("button[class]{border-radius:var(--radius-ui-sm)}"));

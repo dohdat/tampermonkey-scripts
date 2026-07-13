@@ -130,6 +130,123 @@ describe("task sortable", () => {
     assert.deepStrictEqual(updated.scheduledInstances, []);
   });
 
+  it("builds subtask updates for a middle-card drop target", async () => {
+    installTasksSortableDomStubs();
+    const { buildTaskSubtaskDropUpdates } = await import("../src/ui/tasks/tasks-sortable.js");
+    const originalTasks = state.tasksCache;
+    const originalSelection = state.taskSelectionIds;
+
+    try {
+      state.tasksCache = [
+        {
+          id: "target",
+          title: "Target",
+          section: "section-2",
+          subsection: "subsection-2",
+          order: 4,
+          durationMin: 90,
+          priority: 5,
+          timeMapIds: ["tm-target"],
+          minBlockMin: 45,
+          deadline: "2026-02-01T00:00:00.000Z",
+          startFrom: "2026-01-20T00:00:00.000Z",
+          repeat: { type: "weekly", interval: 1 },
+          subtaskScheduleMode: "parallel"
+        },
+        {
+          id: "target-child",
+          title: "Existing child",
+          section: "section-2",
+          subsection: "subsection-2",
+          order: 4.01,
+          subtaskParentId: "target"
+        },
+        {
+          id: "moved",
+          title: "Moved",
+          section: "section-1",
+          subsection: "subsection-1",
+          order: 1,
+          durationMin: 15,
+          priority: 1,
+          timeMapIds: ["tm-old"],
+          minBlockMin: 15,
+          scheduleStatus: "scheduled",
+          scheduledStart: "2026-01-05T10:00:00.000Z",
+          scheduledEnd: "2026-01-05T11:00:00.000Z",
+          scheduledTimeMapId: "tm-old",
+          scheduledInstances: [{ start: "2026-01-05T10:00:00.000Z" }]
+        },
+        {
+          id: "moved-child",
+          title: "Moved child",
+          section: "section-1",
+          subsection: "subsection-1",
+          order: 1.01,
+          subtaskParentId: "moved",
+          durationMin: 15,
+          scheduleStatus: "scheduled",
+          scheduledStart: "2026-01-05T12:00:00.000Z",
+          scheduledEnd: "2026-01-05T13:00:00.000Z",
+          scheduledInstances: [{ start: "2026-01-05T12:00:00.000Z" }]
+        }
+      ];
+      state.taskSelectionIds = new Set();
+
+      const updates = buildTaskSubtaskDropUpdates(
+        { item: new FakeSortableNode({ taskId: "moved" }) },
+        "target"
+      );
+      const byId = new Map(updates.map((task) => [task.id, task]));
+
+      assert.strictEqual(updates.length, 2);
+      assert.strictEqual(byId.get("moved")?.subtaskParentId, "target");
+      assert.strictEqual(byId.get("moved")?.section, "section-2");
+      assert.strictEqual(byId.get("moved")?.subsection, "subsection-2");
+      assert.ok(byId.get("moved")?.order > 4.01);
+      assert.strictEqual(byId.get("moved")?.durationMin, 90);
+      assert.strictEqual(byId.get("moved")?.priority, 5);
+      assert.deepStrictEqual(byId.get("moved")?.timeMapIds, ["tm-target"]);
+      assert.strictEqual(byId.get("moved")?.scheduleStatus, "unscheduled");
+      assert.strictEqual(byId.get("moved")?.scheduledStart, null);
+      assert.deepStrictEqual(byId.get("moved")?.scheduledInstances, []);
+      assert.strictEqual(byId.get("moved-child")?.section, "section-2");
+      assert.strictEqual(byId.get("moved-child")?.subsection, "subsection-2");
+      assert.strictEqual(byId.get("moved-child")?.subtaskParentId, "moved");
+      assert.strictEqual(byId.get("moved-child")?.durationMin, 90);
+      assert.strictEqual(byId.get("moved-child")?.scheduleStatus, "unscheduled");
+      assert.strictEqual(byId.get("moved-child")?.scheduledStart, null);
+      assert.deepStrictEqual(
+        buildTaskSubtaskDropUpdates(
+          { item: new FakeSortableNode({ taskId: "moved" }) },
+          "moved-child"
+        ),
+        []
+      );
+      assert.deepStrictEqual(
+        buildTaskSubtaskDropUpdates({ item: new FakeSortableNode({}) }, "target"),
+        []
+      );
+      assert.deepStrictEqual(
+        buildTaskSubtaskDropUpdates(
+          { item: new FakeSortableNode({ taskId: "moved" }) },
+          "missing"
+        ),
+        []
+      );
+      assert.strictEqual(
+        buildTaskSubtaskDropUpdates(
+          { dragged: new FakeSortableNode({ taskId: "moved" }) },
+          "target"
+        ).some((task) => task.id === "moved"),
+        true
+      );
+    } finally {
+      state.tasksCache = originalTasks;
+      state.taskSelectionIds = originalSelection;
+    }
+  });
+
   it("reorders multiple tasks as a block", () => {
     const tasks = [
       { id: "t1", section: "s1", subsection: "", order: 1, subtaskParentId: null },
@@ -731,6 +848,60 @@ describe("task sortable", () => {
     }
   });
 
+  it("blocks Sortable swaps while showing the middle-card subtask preview", async () => {
+    installTasksSortableDomStubs();
+    const { handleTaskSortableMove } = await import("../src/ui/tasks/tasks-sortable.js");
+    const originalTasks = state.tasksCache;
+    const originalSelection = state.taskSelectionIds;
+    const dragged = new FakeSortableNode({ taskId: "dragged" });
+    const target = new FakeSortableNode({ taskId: "target" });
+    target.setAttribute("data-test-skedpal", "task-card");
+    target.getBoundingClientRect = () => ({ top: 20, height: 80, left: 100, width: 400 });
+
+    try {
+      state.tasksCache = [
+        { id: "dragged", title: "Dragged" },
+        { id: "target", title: "Target" }
+      ];
+      state.taskSelectionIds = new Set();
+
+      const middleResult = handleTaskSortableMove(
+        { dragged, related: target },
+        { clientX: 300, clientY: 60 }
+      );
+
+      assert.strictEqual(middleResult, false);
+      assert.strictEqual(target.dataset.subtaskDropPreview, "true");
+      assert.strictEqual(
+        target.classList.contains("task-card-shell--subtask-drop-preview"),
+        true
+      );
+
+      const edgeResult = handleTaskSortableMove(
+        { dragged, related: target },
+        { clientX: 300, clientY: 33 }
+      );
+
+      assert.strictEqual(edgeResult, undefined);
+      assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
+      assert.strictEqual(
+        target.classList.contains("task-card-shell--subtask-drop-preview"),
+        false
+      );
+
+      const handleColumnResult = handleTaskSortableMove(
+        { dragged, related: target },
+        { clientX: 199, clientY: 60 }
+      );
+
+      assert.strictEqual(handleColumnResult, undefined);
+      assert.strictEqual(target.dataset.subtaskDropPreview, "true");
+    } finally {
+      state.tasksCache = originalTasks;
+      state.taskSelectionIds = originalSelection;
+    }
+  });
+
   it("restricts dragging to the task drag handle selector", () => {
     const source = fs.readFileSync(
       path.join(projectRoot, "src", "ui", "tasks", "tasks-sortable.js"),
@@ -760,7 +931,7 @@ describe("task sortable", () => {
       "utf8"
     );
     const computeIndex = source.indexOf("const changed = updates.length > 0 || reorderResult.changed;");
-    const restoreIndex = source.indexOf("restoreTaskCollapseAfterDrag(evt.item);");
+    const restoreIndex = source.indexOf("restoreTaskCollapseAfterDrag(evt.item);", computeIndex);
     const loadIndex = source.indexOf("await loadTasks();", restoreIndex);
 
     assert.ok(computeIndex >= 0);

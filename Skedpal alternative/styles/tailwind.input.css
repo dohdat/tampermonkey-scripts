@@ -954,6 +954,8 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-card-shell{position:relative;overflow:visible;padding-left:calc((var(--size-26px) * 2) + var(--space-0-3))}
 .task-card-shell--has-collapse{padding-left:calc((var(--size-26px) * 2) + var(--space-0-3))}
 .task-card-surface{margin-left:0}
+.task-card-shell--subtask-drop-preview::after{content:"";position:absolute;left:calc((var(--size-26px) * 2) + var(--space-0-6));right:0;top:50%;height:calc(100% - var(--space-0-35));transform:translateY(-50%);border:var(--size-1px) dashed rgba(var(--color-lime-300-rgb),.9);border-radius:var(--radius-ui-sm);background:rgba(var(--color-lime-400-rgb),.08);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-slate-950-rgb),.38),0 0 var(--size-16px) rgba(var(--color-lime-300-rgb),.18);pointer-events:none;z-index:2}
+.task-card-shell--subtask-drop-preview [data-test-skedpal="task-card-surface"]{border-color:rgba(var(--color-lime-300-rgb),.92)!important;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-300-rgb),.32)}
 .task-add-row{padding-left:calc((var(--size-26px) * 2) + var(--space-0-3))}
 [data-test-skedpal="task-add-button"]{min-height:var(--size-30px);line-height:1;padding-left:calc(var(--size-2px) + var(--size-4px) + var(--size-1px))}
 [data-test-skedpal="task-add-icon"]{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-16px);width:var(--size-16px);height:var(--size-16px);line-height:0}

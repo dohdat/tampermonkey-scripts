@@ -240,12 +240,11 @@ export const TASK_IMAGE_DELETED_ALL_LABEL = "Attachments deleted.";
 export const TASK_ZONE_CLASS = "task-drop-zone";
 export const TASK_PLACEHOLDER_CLASS = "task-drop-placeholder", TASK_DRAG_HIDDEN_CLASS = "task-drag-hidden";
 export const TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS = "min-h-8";
-export const TASK_SORT_GROUP = "tasks-board";
-export const TASK_SORTABLE_STYLE_ID = "task-sortable-styles";
-export const SECTION_SORTABLE_STYLE_ID = "section-sortable-styles";
+export const TASK_SORT_GROUP = "tasks-board", TASK_SORTABLE_STYLE_ID = "task-sortable-styles", SECTION_SORTABLE_STYLE_ID = "section-sortable-styles";
 export const TASK_CARD_SELECTOR = "[data-task-id]";
 export const TASK_SELECTED_CLASS = "sortable-selected";
 export const TASK_SELECTION_MIN_COUNT = TWO;
+export const TASK_SUBTASK_DROP_MIDDLE_BAND_RATIO = 0.65, TASK_SUBTASK_DROP_EDGE_BAND_DIVISOR = TWO, TASK_SUBTASK_DROP_BODY_HORIZONTAL_RATIO = 0.25, TASK_SUBTASK_DROP_HANDLE_DELAY_MS = 150;
 export const sortableHighlightClasses = ["ring-1", "ring-lime-400/50"];
 export const TASK_FUTURE_START_SEPARATOR_TEST_ID = "task-future-start-separator", TASK_FUTURE_START_COLLAPSE_LABEL = "Collapse future-start tasks", TASK_FUTURE_START_EXPAND_LABEL = "Expand future-start tasks", TASK_SEQUENTIAL_FUTURE_BLOCKED_TOOLTIP_PREFIX = "Waiting for earlier sequential task";
 function queryByTestId(testId) { return document.querySelector ? document.querySelector(`[data-test-skedpal='${testId}']`) : null; }

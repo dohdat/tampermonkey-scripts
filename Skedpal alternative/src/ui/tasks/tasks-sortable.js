@@ -6,12 +6,14 @@ import {
   TASK_SELECTED_CLASS,
   TASK_SORT_GROUP,
   TASK_ZONE_CLASS,
+  SUBTASK_ORDER_OFFSET,
   sortableHighlightClasses
 } from "../constants.js";
 import { ensureSortableStyles } from "../sortable-styles.js";
 import {
   buildInheritedSubtaskUpdate,
   getContainerKey,
+  getNextSubtaskOrder,
   getTaskAndDescendants,
 } from "../utils.js";
 import { state } from "../state/page-state.js";
@@ -27,6 +29,12 @@ import {
 import { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
 import { getDesiredParentIdForDrop } from "./task-drop-parent.js";
 import { resolveTaskDropTargetMeta } from "./task-drop-target-meta.js";
+import {
+  clearTaskSubtaskDropPreview,
+  getActiveTaskSubtaskDropPreviewTargetId,
+  handleTaskSubtaskDropPreviewDragOver,
+  updateTaskSubtaskDropPreview
+} from "./task-subtask-drop-preview.js";
 const getTaskList = () => domRefs.taskList;
 let multiDragMounted = false;
 export { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
@@ -39,6 +47,8 @@ export function toggleZoneHighlight(zone, shouldHighlight) {
 
 export function destroyTaskSortables() {
   restoreTaskDragTooltips();
+  document.removeEventListener("dragover", handleTaskSubtaskDropPreviewDragOver, true);
+  clearTaskSubtaskDropPreview();
   state.sortableInstances.forEach((instance) => instance?.destroy?.());
   state.sortableInstances = [];
 }
@@ -241,6 +251,10 @@ export function canPutTaskInZone(to, _from, dragEl) {
   return hasCompatibleDraggedTaskSources(getDraggedTaskIdsForDrop(dragEl));
 }
 
+export function handleTaskSortableMove(event, originalEvent) {
+  return updateTaskSubtaskDropPreview(event, originalEvent) ? false : undefined;
+}
+
 function buildSortContext(evt) {
   const movedTaskId = evt.item?.dataset?.taskId;
   const targetZone = evt.to?.closest?.("[data-drop-section]");
@@ -341,7 +355,89 @@ function applyParentUpdatesForRoots(updates, rootIds, parentId, parentTask) {
   return next;
 }
 
-export async function handleTaskSortEnd(evt) {
+function buildSubtaskDropDescendantUpdate(task, parentTask, targetSection, targetSubsection) {
+  if (!task || !parentTask) {return null;}
+  const base = {
+    ...task,
+    section: targetSection,
+    subsection: targetSubsection,
+    subtaskParentId: parentTask.id
+  };
+  return buildInheritedSubtaskUpdate(base, parentTask) || base;
+}
+
+export function buildTaskSubtaskDropUpdates(evt, targetTaskId) {
+  const movedTaskId = evt?.item?.dataset?.taskId || evt?.dragged?.dataset?.taskId || "";
+  const targetTask = findTaskById(targetTaskId);
+  if (!movedTaskId || !targetTask) {return [];}
+  const effectiveRootIds = getEffectiveRootIdsForDrop(evt, movedTaskId);
+  const movedSubtree = effectiveRootIds.flatMap((taskId) =>
+    getTaskAndDescendants(taskId, state.tasksCache)
+  );
+  const movedSubtreeIds = new Set(movedSubtree.map((task) => task.id).filter(Boolean));
+  if (movedSubtreeIds.has(targetTask.id)) {return [];}
+  const targetSection = targetTask.section || "";
+  const targetSubsection = targetTask.subsection || "";
+  const firstOrder = getNextSubtaskOrder(
+    targetTask,
+    targetSection,
+    targetSubsection,
+    state.tasksCache
+  );
+  const updatesById = new Map();
+  effectiveRootIds.forEach((taskId, index) => {
+    const task = findTaskById(taskId);
+    if (!task) {return;}
+    const order = firstOrder + SUBTASK_ORDER_OFFSET * index;
+    const rootUpdate = buildInheritedSubtaskUpdate(
+      {
+        ...task,
+        section: targetSection,
+        subsection: targetSubsection,
+        subtaskParentId: targetTask.id,
+        order
+      },
+      targetTask
+    ) || {
+      ...task,
+      section: targetSection,
+      subsection: targetSubsection,
+      subtaskParentId: targetTask.id,
+      order
+    };
+    updatesById.set(task.id, rootUpdate);
+    getTaskAndDescendants(task.id, state.tasksCache).slice(1).forEach((descendant) => {
+      const parentTask = updatesById.get(descendant.subtaskParentId) ||
+        findTaskById(descendant.subtaskParentId);
+      const descendantUpdate = buildSubtaskDropDescendantUpdate(
+        descendant,
+        parentTask,
+        targetSection,
+        targetSubsection
+      );
+      if (descendantUpdate) {
+        updatesById.set(descendant.id, descendantUpdate);
+      }
+    });
+  });
+  return [...updatesById.values()];
+}
+
+export async function handleTaskSubtaskDrop(evt, targetTaskId) {
+  const updates = buildTaskSubtaskDropUpdates(evt, targetTaskId);
+  if (!updates.length) {return false;}
+  await Promise.all(updates.map((task) => saveTask(task)));
+  const { loadTasks } = await import("./tasks-actions.js");
+  restoreTaskCollapseAfterDrag(evt.item);
+  await loadTasks();
+  return true;
+}
+
+export async function handleTaskSortEnd(evt, options = {}) {
+  if (options.subtaskDropTargetId) {
+    const didDropAsSubtask = await handleTaskSubtaskDrop(evt, options.subtaskDropTargetId);
+    if (didDropAsSubtask) {return true;}
+  }
   const context = buildSortContext(evt);
   if (!context) {return false;}
   const {
@@ -440,8 +536,10 @@ export function setupTaskSortables() {
       preventOnFilter: false,
       swapThreshold: 0.65,
       fallbackOnBody: true,
+      onMove: handleTaskSortableMove,
       onStart: (event) => {
         toggleZoneHighlight(event.from, true);
+        document.addEventListener("dragover", handleTaskSubtaskDropPreviewDragOver, true);
         suppressTaskDragTooltips(event);
         const taskId = event.item?.dataset?.taskId;
         state.draggingTaskId = taskId || null;
@@ -460,11 +558,14 @@ export function setupTaskSortables() {
       onEnd: (event) => {
         toggleZoneHighlight(event.from, false);
         toggleZoneHighlight(event.to, false);
+        document.removeEventListener("dragover", handleTaskSubtaskDropPreviewDragOver, true);
+        const subtaskDropTargetId = getActiveTaskSubtaskDropPreviewTargetId();
+        clearTaskSubtaskDropPreview();
         restoreTaskDragTooltips();
         state.draggingTaskId = null;
         scheduleTaskVirtualizationUpdate();
         const collapsedOnDrag = event.item?.dataset?.collapsedOnDrag === "1";
-        handleTaskSortEnd(event)
+        handleTaskSortEnd(event, { subtaskDropTargetId })
           .then(async (changed) => {
             if (!changed && (collapsedOnDrag || didSortableEventMoveDom(event))) {
               restoreTaskCollapseAfterDrag(event.item);

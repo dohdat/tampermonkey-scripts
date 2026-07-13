@@ -68,6 +68,7 @@ describe("repeat weekly helpers", () => {
   it("normalizes weekly minimum gap hours", () => {
     assert.strictEqual(normalizeWeeklyMinimumGapHours(6), 6);
     assert.strictEqual(normalizeWeeklyMinimumGapHours("4"), 4);
+    assert.strictEqual(normalizeWeeklyMinimumGapHours("1.5"), 1.5);
     assert.strictEqual(normalizeWeeklyMinimumGapHours(0), 0);
     assert.strictEqual(normalizeWeeklyMinimumGapHours("bad"), 2);
   });

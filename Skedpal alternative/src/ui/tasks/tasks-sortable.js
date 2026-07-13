@@ -24,6 +24,7 @@ import {
   suppressTaskDragTooltips
 } from "./task-drag-tooltips.js";
 import { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
+import { clearTaskDropSettleHighlights, flashTaskDropSettle } from "./task-drop-settle.js";
 import { getDesiredParentIdForDrop } from "./task-drop-parent.js";
 import { buildSortContext, getSortDropOrderContext } from "./task-sort-drop-context.js";
 import { buildTaskSubtaskDropUpdates } from "./task-subtask-drop-updates.js";
@@ -52,6 +53,7 @@ export function destroyTaskSortables() {
   document.removeEventListener("dragover", handleTaskSortableDocumentDragOver, true);
   clearTaskSubtaskDropPreview();
   clearTaskReorderDropPreview();
+  clearTaskDropSettleHighlights();
   activeTaskSortableMoveEvent = null;
   state.sortableInstances.forEach((instance) => instance?.destroy?.());
   state.sortableInstances = [];
@@ -468,11 +470,12 @@ function buildTaskReorderUpdatePlan(evt, context, reorderDropTarget = null) {
   return { updates, changed: updates.length > 0 || reorderResult.changed };
 }
 
-async function saveTaskSortUpdates(evt, updates) {
+async function saveTaskSortUpdates(evt, updates, movedTaskIds = []) {
   await Promise.all(updates.map((t) => saveTask(t)));
   const { loadTasks } = await import("./tasks-actions.js");
   restoreTaskCollapseAfterDrag(evt.item);
   await loadTasks();
+  flashTaskDropSettle(movedTaskIds);
 }
 
 export async function handleTaskSubtaskDrop(evt, targetTaskId) {
@@ -482,6 +485,7 @@ export async function handleTaskSubtaskDrop(evt, targetTaskId) {
   const { loadTasks } = await import("./tasks-actions.js");
   restoreTaskCollapseAfterDrag(evt.item);
   await loadTasks();
+  flashTaskDropSettle([targetTaskId]);
   return true;
 }
 
@@ -495,7 +499,7 @@ export async function handleTaskSortEnd(evt, options = {}) {
   if (!context) {return false;}
   const { updates, changed } = buildTaskReorderUpdatePlan(evt, context, reorderDropTarget);
   if (!changed) {return false;}
-  await saveTaskSortUpdates(evt, updates);
+  await saveTaskSortUpdates(evt, updates, getMovedTaskIdsFromEvent(evt, context.movedTaskId));
   return true;
 }
 

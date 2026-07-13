@@ -19,6 +19,7 @@ describe("animation styles", () => {
     assert.ok(css.includes("@keyframes notificationCenterIn"));
     assert.ok(css.includes("@keyframes modalOverlayFadeIn"));
     assert.ok(css.includes("@keyframes taskModalPanelIn"));
+    assert.ok(css.includes("@keyframes taskDropSettleFlash"));
     assert.ok(css.includes("@keyframes appViewIn"));
     assert.ok(css.includes(".calendar-event-modal__panel{animation:calendarModalIn .1s ease-out}"));
     assert.ok(css.includes(".calendar-event-modal__panel{transition:none}"));
@@ -27,6 +28,7 @@ describe("animation styles", () => {
     assert.ok(css.includes("@keyframes appViewIn{0%{opacity:0;transform:translateY(6px) scale(.997)}100%{opacity:1;transform:translateY(0) scale(1)}}"));
     assert.ok(css.includes(".task-modal:not(.hidden){animation:modalOverlayFadeIn"));
     assert.ok(css.includes(".task-modal .task-modal__panel{animation:taskModalPanelIn"));
+    assert.ok(css.includes(".task-card-shell--drop-settle [data-test-skedpal=\"task-card-surface\"]{animation:taskDropSettleFlash .52s ease-out}"));
     assert.ok(css.includes(".view:not(.hidden){animation:appViewIn"));
     assert.ok(css.includes('.view[data-suppress-view-animation="true"]:not(.hidden){animation:none}'));
     assert.ok(!css.includes('[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="calendar-view"]:not(.hidden){animation:none}'));

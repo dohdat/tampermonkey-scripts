@@ -11,6 +11,11 @@ import {
   isPointerInTaskCardMiddleBand,
   updateTaskSubtaskDropPreview
 } from "../src/ui/tasks/task-subtask-drop-preview.js";
+import {
+  clearTaskReorderDropPreview,
+  getActiveTaskReorderDropTarget,
+  updateTaskReorderDropPreview
+} from "../src/ui/tasks/task-reorder-drop-preview.js";
 
 class FakeTaskCard {
   constructor(taskId, rect = { top: 0, height: 100, left: 0, width: 200 }) {
@@ -46,6 +51,54 @@ class FakeTaskCard {
   }
 }
 
+class FakeTaskAction {
+  constructor(card, testId) {
+    this.card = card;
+    this.attributes = { "data-test-skedpal": testId };
+    this.dataset = {};
+  }
+
+  closest(selector) {
+    if (selector === '[data-test-skedpal="task-card"]') {
+      return this.card;
+    }
+    if (selector.includes(`[data-test-skedpal="${this.attributes["data-test-skedpal"]}"]`)) {
+      return this;
+    }
+    return null;
+  }
+
+  getAttribute(name) {
+    return this.attributes[name] || null;
+  }
+}
+
+class FakeTaskZone {
+  constructor(dataset = {}) {
+    this.dataset = dataset;
+    this.children = [];
+    this.attributes = {};
+    this.classes = new Set();
+    this.classList = {
+      add: (className) => this.classes.add(className),
+      remove: (className) => this.classes.delete(className),
+      contains: (className) => this.classes.has(className)
+    };
+  }
+
+  closest(selector) {
+    return selector === "[data-drop-section]" ? this : null;
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+  }
+
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
+}
+
 const originalTasksCache = state.tasksCache;
 const originalSelectionIds = state.taskSelectionIds;
 
@@ -58,6 +111,7 @@ describe("task subtask drop preview", () => {
 
   afterEach(() => {
     clearTaskSubtaskDropPreview();
+    clearTaskReorderDropPreview();
     state.tasksCache = originalTasksCache;
     state.taskSelectionIds = originalSelectionIds;
   });
@@ -79,12 +133,29 @@ describe("task subtask drop preview", () => {
 
   it("detects the task body separately from the drag handle edge", () => {
     const card = new FakeTaskCard("target", { top: 0, height: 100, left: 100, width: 400 });
-    assert.strictEqual(isPointerInTaskCardBody(card, 199), false);
-    assert.strictEqual(isPointerInTaskCardBody(card, 200), true);
+    assert.strictEqual(isPointerInTaskCardBody(card, 195), false);
+    assert.strictEqual(isPointerInTaskCardBody(card, 196), true);
     assert.strictEqual(isPointerInTaskCardBody(card, 300), true);
+    assert.strictEqual(isPointerInTaskCardBody(new FakeTaskCard("wide", { left: 100, width: 1200 }), 195), false);
+    assert.strictEqual(isPointerInTaskCardBody(new FakeTaskCard("wide", { left: 100, width: 1200 }), 196), true);
     assert.strictEqual(isPointerInTaskCardBody(null, 300), false);
     assert.strictEqual(isPointerInTaskCardBody(new FakeTaskCard("target", { width: 0 }), 300), false);
     assert.strictEqual(isPointerInTaskCardBody(new FakeTaskCard("target"), Number.NaN), false);
+  });
+
+  it("treats completion checkbox as nesting and drag handle as reorder", () => {
+    const card = new FakeTaskCard("target", { top: 0, height: 100, left: 100, width: 400 });
+    const completeBtn = new FakeTaskAction(card, "task-complete-btn");
+    const dragHandle = new FakeTaskAction(card, "task-drag-handle");
+
+    assert.strictEqual(
+      isPointerInTaskCardBody(card, 120, { clientX: 120, clientY: 50, target: completeBtn }),
+      true
+    );
+    assert.strictEqual(
+      isPointerInTaskCardBody(card, 300, { clientX: 300, clientY: 50, target: dragHandle }),
+      false
+    );
   });
 
   it("marks and clears the hovered middle card as a subtask drop preview", () => {
@@ -113,34 +184,39 @@ describe("task subtask drop preview", () => {
     assert.strictEqual(target.classList.contains("task-card-shell--subtask-drop-preview"), false);
   });
 
-  it("previews a handle-column middle hover immediately and blocks after a short delay", () => {
+  it("keeps the drag-handle side as a reorder zone without nesting preview", () => {
     state.tasksCache = [
       { id: "dragged", title: "Dragged" },
       { id: "target", title: "Target" }
     ];
-    const originalPerformance = global.performance;
     const dragged = new FakeTaskCard("dragged");
     const target = new FakeTaskCard("target", { top: 0, height: 120, left: 0, width: 400 });
-    let now = 1000;
-    global.performance = { now: () => now };
+    const result = updateTaskSubtaskDropPreview(
+      { dragged, related: target },
+      { clientX: 80, clientY: 60 }
+    );
 
-    try {
-      const firstResult = updateTaskSubtaskDropPreview(
-        { dragged, related: target },
-        { clientX: 80, clientY: 60 }
-      );
-      now += 151;
-      const delayedResult = updateTaskSubtaskDropPreview(
-        { dragged, related: target },
-        { clientX: 80, clientY: 60 }
-      );
+    assert.strictEqual(result, false);
+    assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
+    assert.strictEqual(getActiveTaskSubtaskDropPreviewTargetId(), "");
+  });
 
-      assert.strictEqual(firstResult, false);
-      assert.strictEqual(delayedResult, true);
-      assert.strictEqual(target.dataset.subtaskDropPreview, "true");
-    } finally {
-      global.performance = originalPerformance;
-    }
+  it("previews nesting over the completion checkbox even in the left gutter", () => {
+    state.tasksCache = [
+      { id: "dragged", title: "Dragged" },
+      { id: "target", title: "Target" }
+    ];
+    const dragged = new FakeTaskCard("dragged");
+    const target = new FakeTaskCard("target", { top: 0, height: 120, left: 0, width: 400 });
+    const completeBtn = new FakeTaskAction(target, "task-complete-btn");
+    const result = updateTaskSubtaskDropPreview(
+      { dragged, related: target },
+      { clientX: 40, clientY: 60, target: completeBtn }
+    );
+
+    assert.strictEqual(result, true);
+    assert.strictEqual(target.dataset.subtaskDropPreview, "true");
+    assert.strictEqual(getActiveTaskSubtaskDropPreviewTargetId(), "target");
   });
 
   it("uses the pointer target before Sortable related metadata", () => {
@@ -155,7 +231,7 @@ describe("task subtask drop preview", () => {
 
     const previewCard = getTaskSubtaskDropPreviewCard(
       { dragged, related },
-      { clientX: 50, clientY: 60, target }
+      { clientX: 120, clientY: 60, target }
     );
 
     assert.strictEqual(previewCard, target);
@@ -177,7 +253,7 @@ describe("task subtask drop preview", () => {
     try {
       const previewCard = getTaskSubtaskDropPreviewCard(
         { dragged, related: dragged },
-        { clientX: 80, clientY: 60, target: nested }
+        { clientX: 120, clientY: 60, target: nested }
       );
 
       assert.strictEqual(previewCard, target);
@@ -205,7 +281,7 @@ describe("task subtask drop preview", () => {
       null
     );
     assert.strictEqual(
-      getTaskSubtaskDropPreviewCard({ dragged, related: other }, { clientX: 80, clientY: 60 }),
+      getTaskSubtaskDropPreviewCard({ dragged, related: other }, { clientX: 120, clientY: 60 }),
       other
     );
   });
@@ -226,7 +302,7 @@ describe("task subtask drop preview", () => {
       null
     );
     assert.strictEqual(
-      getTaskSubtaskDropPreviewCard({ dragged, related: target }, { clientX: 80, clientY: 60 }),
+      getTaskSubtaskDropPreviewCard({ dragged, related: target }, { clientX: 120, clientY: 60 }),
       target
     );
   });
@@ -274,9 +350,196 @@ describe("task subtask drop preview", () => {
     const target = new FakeTaskCard("target", { top: 0, height: 120 });
 
     updateTaskSubtaskDropPreview({ dragged, related: target }, { clientX: 80, clientY: 60 });
-    handleTaskSubtaskDropPreviewDragOver({ clientY: 4 });
+    handleTaskSubtaskDropPreviewDragOver({ clientX: 80, clientY: 4 });
 
     assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
     assert.strictEqual(target.classList.contains("task-card-shell--subtask-drop-preview"), false);
+  });
+
+  it("clears the active preview during dragover after moving into the reorder zone", () => {
+    state.tasksCache = [
+      { id: "dragged", title: "Dragged" },
+      { id: "target", title: "Target" }
+    ];
+    const dragged = new FakeTaskCard("dragged");
+    const target = new FakeTaskCard("target", { top: 0, height: 120, left: 0, width: 400 });
+
+    updateTaskSubtaskDropPreview({ dragged, related: target }, { clientX: 120, clientY: 60 });
+    handleTaskSubtaskDropPreviewDragOver({ clientX: 80, clientY: 60 });
+
+    assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
+    assert.strictEqual(target.classList.contains("task-card-shell--subtask-drop-preview"), false);
+  });
+
+  it("shows and clears reorder drop line previews", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    const target = new FakeTaskCard("target", { top: 20, height: 80, left: 100, width: 400 });
+    const next = new FakeTaskCard("next");
+    const zone = new FakeTaskZone({
+      dropSection: "section-1",
+      dropSubsection: "subsection-1",
+      dropParent: "parent-1"
+    });
+    zone.children = [target, next];
+    target.nextElementSibling = next;
+    target.closest = (selector) => {
+      if (selector === '[data-test-skedpal="task-card"]') {return target;}
+      return selector === "[data-drop-section]" ? zone : null;
+    };
+    next.closest = (selector) => (selector === "[data-drop-section]" ? zone : next);
+    state.tasksCache = [
+      { id: "dragged" },
+      { id: "target" },
+      { id: "next" }
+    ];
+
+    try {
+      global.document = { elementsFromPoint: () => [target] };
+      const beforeTarget = updateTaskReorderDropPreview(
+        { dragged, related: target, to: zone },
+        { clientX: 120, clientY: 40 }
+      );
+
+      assert.deepStrictEqual(beforeTarget, {
+        dropBeforeId: "target",
+        targetOrderIds: ["target", "next"],
+        targetSection: "section-1",
+        targetSubsection: "subsection-1",
+        targetParent: "parent-1"
+      });
+      assert.strictEqual(target.dataset.reorderDropPreview, "before");
+      assert.strictEqual(target.classList.contains("task-card-shell--reorder-drop-before"), true);
+
+      const afterTarget = updateTaskReorderDropPreview(
+        { dragged, related: target, to: zone },
+        { clientX: 120, clientY: 80 }
+      );
+
+      assert.strictEqual(afterTarget.dropBeforeId, "next");
+      assert.strictEqual(target.dataset.reorderDropPreview, "after");
+      assert.strictEqual(target.classList.contains("task-card-shell--reorder-drop-before"), false);
+      assert.strictEqual(target.classList.contains("task-card-shell--reorder-drop-after"), true);
+
+      clearTaskReorderDropPreview();
+      assert.strictEqual(getActiveTaskReorderDropTarget(), null);
+      assert.strictEqual(target.dataset.reorderDropPreview, undefined);
+    } finally {
+      global.document = originalDocument;
+      state.taskSelectionIds = new Set();
+    }
+  });
+
+  it("skips selected dragged cards when choosing a reorder line target", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    const selectedTarget = new FakeTaskCard("selected-target", { top: 20, height: 80 });
+    const next = new FakeTaskCard("next", { top: 120, height: 80 });
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    zone.children = [selectedTarget, next];
+    selectedTarget.closest = (selector) => (selector === "[data-drop-section]" ? zone : selectedTarget);
+    next.closest = (selector) => (selector === "[data-drop-section]" ? zone : next);
+    state.tasksCache = [
+      { id: "dragged" },
+      { id: "selected-target" },
+      { id: "next" }
+    ];
+    state.taskSelectionIds = new Set(["dragged", "selected-target"]);
+
+    try {
+      global.document = { elementsFromPoint: () => [selectedTarget, next] };
+      const preview = updateTaskReorderDropPreview(
+        { dragged, related: selectedTarget, to: zone },
+        { clientX: 120, clientY: 140 }
+      );
+
+      assert.strictEqual(preview.dropBeforeId, "next");
+      assert.strictEqual(next.dataset.reorderDropPreview, "before");
+      assert.strictEqual(selectedTarget.dataset.reorderDropPreview, undefined);
+    } finally {
+      global.document = originalDocument;
+      state.taskSelectionIds = new Set();
+    }
+  });
+
+  it("falls back to an after-line when reorder card geometry is invalid", () => {
+    const dragged = new FakeTaskCard("dragged");
+    const target = new FakeTaskCard("target", { top: 20, height: 0 });
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    zone.children = [target];
+    target.closest = (selector) => (selector === "[data-drop-section]" ? zone : target);
+    state.tasksCache = [{ id: "dragged" }, { id: "target" }];
+
+    const preview = updateTaskReorderDropPreview(
+      { dragged, related: target, to: zone },
+      { clientX: 120, clientY: 20 }
+    );
+
+    assert.strictEqual(preview.dropBeforeId, null);
+    assert.strictEqual(target.dataset.reorderDropPreview, "after");
+  });
+
+  it("uses the drag event target when elementFromPoint is unavailable", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    const target = new FakeTaskCard("target", { top: 20, height: 80 });
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    zone.children = [target];
+    target.closest = (selector) => (selector === "[data-drop-section]" ? zone : target);
+    state.tasksCache = [{ id: "dragged" }, { id: "target" }];
+
+    try {
+      global.document = {};
+      const preview = updateTaskReorderDropPreview(
+        { dragged, to: zone },
+        { clientX: 120, clientY: 40, target }
+      );
+
+      assert.strictEqual(preview.dropBeforeId, "target");
+      assert.strictEqual(target.dataset.reorderDropPreview, "before");
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("shows an empty-zone reorder drop line", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    state.tasksCache = [{ id: "dragged" }];
+
+    try {
+      global.document = { elementsFromPoint: () => [zone] };
+      const preview = updateTaskReorderDropPreview(
+        { dragged, to: zone },
+        { clientX: 100, clientY: 20 }
+      );
+
+      assert.strictEqual(preview.dropBeforeId, null);
+      assert.deepStrictEqual(preview.targetOrderIds, []);
+      assert.strictEqual(zone.dataset.reorderDropPreview, "empty");
+      assert.strictEqual(zone.classList.contains("task-drop-zone--reorder-drop-empty"), true);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("skips reorder preview when no drop zone can be resolved", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    state.tasksCache = [{ id: "dragged" }];
+
+    try {
+      global.document = { elementsFromPoint: () => [] };
+      const preview = updateTaskReorderDropPreview(
+        { dragged },
+        { clientX: 100, clientY: 20 }
+      );
+
+      assert.strictEqual(preview, null);
+      assert.strictEqual(getActiveTaskReorderDropTarget(), null);
+    } finally {
+      global.document = originalDocument;
+    }
   });
 });

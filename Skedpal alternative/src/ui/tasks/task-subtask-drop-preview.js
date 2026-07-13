@@ -2,18 +2,18 @@ import { state } from "../state/page-state.js";
 import {
   TASK_SUBTASK_DROP_BODY_HORIZONTAL_RATIO,
   TASK_SUBTASK_DROP_EDGE_BAND_DIVISOR,
-  TASK_SUBTASK_DROP_HANDLE_DELAY_MS,
-  TASK_SUBTASK_DROP_MIDDLE_BAND_RATIO
+  TASK_SUBTASK_DROP_MIDDLE_BAND_RATIO,
+  TASK_SUBTASK_DROP_REORDER_ZONE_MAX_PX
 } from "../constants.js";
 import { getTaskAndDescendants } from "../utils.js";
 
 const TASK_CARD_SELECTOR = '[data-test-skedpal="task-card"]';
+const TASK_COMPLETE_SELECTOR = '[data-complete-task], [data-test-skedpal="task-complete-btn"]';
+const TASK_DRAG_HANDLE_SELECTOR = '[data-task-drag-handle], [data-test-skedpal="task-drag-handle"]';
 const SUBTASK_DROP_PREVIEW_CLASS = "task-card-shell--subtask-drop-preview";
 const SUBTASK_DROP_PREVIEW_ATTR = "data-subtask-drop-preview";
 
 let activePreviewCard = null;
-let pendingPreviewCard = null;
-let pendingPreviewStartedAt = 0;
 
 function getTaskCard(node) {
   if (!node) {return null;}
@@ -44,6 +44,41 @@ function getPointerTaskCards(originalEvent) {
     });
   }
   return cards;
+}
+
+function getPointerNodes(originalEvent) {
+  const nodes = [];
+  const pointerX = Number(originalEvent?.clientX);
+  const pointerY = Number(originalEvent?.clientY);
+  const ownerDocument = globalThis.document;
+  const elementsFromPoint = ownerDocument?.elementsFromPoint;
+  if (
+    Number.isFinite(pointerX) &&
+    Number.isFinite(pointerY) &&
+    typeof elementsFromPoint === "function"
+  ) {
+    elementsFromPoint.call(ownerDocument, pointerX, pointerY).forEach((node) => {
+      if (node && !nodes.includes(node)) {
+        nodes.push(node);
+      }
+    });
+  }
+  if (!nodes.length && originalEvent?.target) {
+    nodes.push(originalEvent.target);
+  }
+  return nodes;
+}
+
+function isNodeInTaskCard(node, card) {
+  if (!node || !card) {return false;}
+  return node === card || getTaskCard(node) === card || Boolean(card.contains?.(node));
+}
+
+function isPointerOnCardAction(card, originalEvent, selector) {
+  return getPointerNodes(originalEvent).some((node) => {
+    const action = node?.closest?.(selector) || null;
+    return action && isNodeInTaskCard(action, card);
+  });
 }
 
 function getDraggedTaskIds(evt) {
@@ -77,19 +112,27 @@ export function isPointerInTaskCardMiddleBand(card, pointerY) {
   return pointerY >= top + inset && pointerY <= top + height - inset;
 }
 
-export function isPointerInTaskCardBody(card, pointerX) {
+export function isPointerInTaskCardBody(card, pointerX, originalEvent = null) {
+  if (isPointerOnCardAction(card, originalEvent, TASK_COMPLETE_SELECTOR)) {
+    return true;
+  }
+  if (isPointerOnCardAction(card, originalEvent, TASK_DRAG_HANDLE_SELECTOR)) {
+    return false;
+  }
   const rect = card?.getBoundingClientRect?.();
   const left = Number(rect?.left);
   const width = Number(rect?.width);
   if (!Number.isFinite(pointerX) || !Number.isFinite(left) || !Number.isFinite(width) || width <= 0) {
     return false;
   }
-  return pointerX >= left + width * TASK_SUBTASK_DROP_BODY_HORIZONTAL_RATIO;
+  const reorderZoneWidth = Math.min(
+    width * TASK_SUBTASK_DROP_BODY_HORIZONTAL_RATIO,
+    TASK_SUBTASK_DROP_REORDER_ZONE_MAX_PX
+  );
+  return pointerX >= left + reorderZoneWidth;
 }
 
 export function clearTaskSubtaskDropPreview(card = activePreviewCard) {
-  pendingPreviewCard = null;
-  pendingPreviewStartedAt = 0;
   if (!card) {return;}
   card.classList?.remove?.(SUBTASK_DROP_PREVIEW_CLASS);
   card.removeAttribute?.(SUBTASK_DROP_PREVIEW_ATTR);
@@ -118,6 +161,7 @@ function setTaskSubtaskDropPreview(card) {
 }
 
 export function getTaskSubtaskDropPreviewCard(evt, originalEvent) {
+  const pointerX = Number(originalEvent?.clientX);
   const pointerY = Number(originalEvent?.clientY);
   const movedSubtreeIds = getMovedSubtreeIds(evt);
   const cards = [
@@ -129,26 +173,11 @@ export function getTaskSubtaskDropPreviewCard(evt, originalEvent) {
     if (!targetTaskId || movedSubtreeIds.has(targetTaskId)) {
       continue;
     }
-    if (isPointerInTaskCardMiddleBand(card, pointerY)) {
+    if (isPointerInTaskCardMiddleBand(card, pointerY) && isPointerInTaskCardBody(card, pointerX, originalEvent)) {
       return card;
     }
   }
   return null;
-}
-
-function getNow() {
-  const now = globalThis.performance?.now?.();
-  return Number.isFinite(now) ? now : Date.now();
-}
-
-function shouldBlockHandleColumnPreview(card) {
-  const now = getNow();
-  if (pendingPreviewCard !== card) {
-    pendingPreviewCard = card;
-    pendingPreviewStartedAt = now;
-    return false;
-  }
-  return now - pendingPreviewStartedAt >= TASK_SUBTASK_DROP_HANDLE_DELAY_MS;
 }
 
 export function updateTaskSubtaskDropPreview(evt, originalEvent) {
@@ -158,17 +187,15 @@ export function updateTaskSubtaskDropPreview(evt, originalEvent) {
     return false;
   }
   setTaskSubtaskDropPreview(card);
-  if (isPointerInTaskCardBody(card, Number(originalEvent?.clientX))) {
-    pendingPreviewCard = null;
-    pendingPreviewStartedAt = 0;
-    return true;
-  }
-  return shouldBlockHandleColumnPreview(card);
+  return true;
 }
 
 export function handleTaskSubtaskDropPreviewDragOver(event) {
   if (!activePreviewCard) {return;}
-  if (!isPointerInTaskCardMiddleBand(activePreviewCard, Number(event?.clientY))) {
+  if (
+    !isPointerInTaskCardMiddleBand(activePreviewCard, Number(event?.clientY)) ||
+    !isPointerInTaskCardBody(activePreviewCard, Number(event?.clientX), event)
+  ) {
     clearTaskSubtaskDropPreview();
   }
 }

@@ -6,14 +6,12 @@ import {
   TASK_SELECTED_CLASS,
   TASK_SORT_GROUP,
   TASK_ZONE_CLASS,
-  SUBTASK_ORDER_OFFSET,
   sortableHighlightClasses
 } from "../constants.js";
 import { ensureSortableStyles } from "../sortable-styles.js";
 import {
   buildInheritedSubtaskUpdate,
   getContainerKey,
-  getNextSubtaskOrder,
   getTaskAndDescendants,
 } from "../utils.js";
 import { state } from "../state/page-state.js";
@@ -28,7 +26,13 @@ import {
 } from "./task-drag-tooltips.js";
 import { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
 import { getDesiredParentIdForDrop } from "./task-drop-parent.js";
-import { resolveTaskDropTargetMeta } from "./task-drop-target-meta.js";
+import { buildSortContext, getSortDropOrderContext } from "./task-sort-drop-context.js";
+import { buildTaskSubtaskDropUpdates } from "./task-subtask-drop-updates.js";
+import {
+  clearTaskReorderDropPreview,
+  getActiveTaskReorderDropTarget,
+  updateTaskReorderDropPreview
+} from "./task-reorder-drop-preview.js";
 import {
   clearTaskSubtaskDropPreview,
   getActiveTaskSubtaskDropPreviewTargetId,
@@ -37,6 +41,7 @@ import {
 } from "./task-subtask-drop-preview.js";
 const getTaskList = () => domRefs.taskList;
 let multiDragMounted = false;
+let activeTaskSortableMoveEvent = null;
 export { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
 export function toggleZoneHighlight(zone, shouldHighlight) {
   if (!zone) {return;}
@@ -47,8 +52,10 @@ export function toggleZoneHighlight(zone, shouldHighlight) {
 
 export function destroyTaskSortables() {
   restoreTaskDragTooltips();
-  document.removeEventListener("dragover", handleTaskSubtaskDropPreviewDragOver, true);
+  document.removeEventListener("dragover", handleTaskSortableDocumentDragOver, true);
   clearTaskSubtaskDropPreview();
+  clearTaskReorderDropPreview();
+  activeTaskSortableMoveEvent = null;
   state.sortableInstances.forEach((instance) => instance?.destroy?.());
   state.sortableInstances = [];
 }
@@ -72,6 +79,7 @@ export {
   indentTaskUnderPrevious,
   outdentTask
 } from "./task-indent-actions.js";
+export { buildTaskSubtaskDropUpdates } from "./task-subtask-drop-updates.js";
 
 export function getDropBeforeId(element, excludedIds = new Set()) {
   let node = element?.nextElementSibling || null;
@@ -252,21 +260,45 @@ export function canPutTaskInZone(to, _from, dragEl) {
 }
 
 export function handleTaskSortableMove(event, originalEvent) {
-  return updateTaskSubtaskDropPreview(event, originalEvent) ? false : undefined;
+  activeTaskSortableMoveEvent = event || null;
+  if (updateTaskSubtaskDropPreview(event, originalEvent)) {
+    clearTaskReorderDropPreview();
+    return false;
+  }
+  updateTaskReorderDropPreview(event, originalEvent);
+  return false;
 }
 
-function buildSortContext(evt) {
-  const movedTaskId = evt.item?.dataset?.taskId;
-  const targetZone = evt.to?.closest?.("[data-drop-section]");
-  if (!movedTaskId || !targetZone) {return null;}
-  if (evt.from === evt.to && evt.oldIndex === evt.newIndex) {return null;}
-  const { targetSection, targetSubsection, targetParent } = resolveTaskDropTargetMeta(targetZone);
-  return {
-    movedTaskId,
-    targetSection,
-    targetSubsection,
-    targetParent
-  };
+export function handleTaskSortableDocumentDragOver(event) {
+  if (activeTaskSortableMoveEvent) {
+    if (updateTaskSubtaskDropPreview(activeTaskSortableMoveEvent, event)) {
+      clearTaskReorderDropPreview();
+      return;
+    }
+    updateTaskReorderDropPreview(activeTaskSortableMoveEvent, event);
+    return;
+  }
+  handleTaskSubtaskDropPreviewDragOver(event);
+}
+
+export function syncTaskSubtaskDropPreviewForEnd(event) {
+  const originalEvent = event?.originalEvent || null;
+  const pointerX = Number(originalEvent?.clientX);
+  const pointerY = Number(originalEvent?.clientY);
+  if (!Number.isFinite(pointerX) || !Number.isFinite(pointerY)) {
+    return false;
+  }
+  return updateTaskSubtaskDropPreview(activeTaskSortableMoveEvent || event, originalEvent);
+}
+
+export function syncTaskReorderDropPreviewForEnd(event) {
+  const originalEvent = event?.originalEvent || null;
+  const pointerX = Number(originalEvent?.clientX);
+  const pointerY = Number(originalEvent?.clientY);
+  if (!Number.isFinite(pointerX) || !Number.isFinite(pointerY)) {
+    return null;
+  }
+  return updateTaskReorderDropPreview(activeTaskSortableMoveEvent || event, originalEvent);
 }
 
 function mergeParentUpdate(updates, movedTaskId, movedTask, desiredParentId, desiredParentTask) {
@@ -355,119 +387,54 @@ function applyParentUpdatesForRoots(updates, rootIds, parentId, parentTask) {
   return next;
 }
 
-function buildSubtaskDropDescendantUpdate(task, parentTask, targetSection, targetSubsection) {
-  if (!task || !parentTask) {return null;}
-  const base = {
-    ...task,
-    section: targetSection,
-    subsection: targetSubsection,
-    subtaskParentId: parentTask.id
-  };
-  return buildInheritedSubtaskUpdate(base, parentTask) || base;
-}
-
-export function buildTaskSubtaskDropUpdates(evt, targetTaskId) {
-  const movedTaskId = evt?.item?.dataset?.taskId || evt?.dragged?.dataset?.taskId || "";
-  const targetTask = findTaskById(targetTaskId);
-  if (!movedTaskId || !targetTask) {return [];}
-  const effectiveRootIds = getEffectiveRootIdsForDrop(evt, movedTaskId);
-  const movedSubtree = effectiveRootIds.flatMap((taskId) =>
-    getTaskAndDescendants(taskId, state.tasksCache)
-  );
-  const movedSubtreeIds = new Set(movedSubtree.map((task) => task.id).filter(Boolean));
-  if (movedSubtreeIds.has(targetTask.id)) {return [];}
-  const targetSection = targetTask.section || "";
-  const targetSubsection = targetTask.subsection || "";
-  const firstOrder = getNextSubtaskOrder(
-    targetTask,
-    targetSection,
-    targetSubsection,
-    state.tasksCache
-  );
-  const updatesById = new Map();
-  effectiveRootIds.forEach((taskId, index) => {
-    const task = findTaskById(taskId);
-    if (!task) {return;}
-    const order = firstOrder + SUBTASK_ORDER_OFFSET * index;
-    const rootUpdate = buildInheritedSubtaskUpdate(
-      {
-        ...task,
-        section: targetSection,
-        subsection: targetSubsection,
-        subtaskParentId: targetTask.id,
-        order
-      },
-      targetTask
-    ) || {
-      ...task,
-      section: targetSection,
-      subsection: targetSubsection,
-      subtaskParentId: targetTask.id,
-      order
-    };
-    updatesById.set(task.id, rootUpdate);
-    getTaskAndDescendants(task.id, state.tasksCache).slice(1).forEach((descendant) => {
-      const parentTask = updatesById.get(descendant.subtaskParentId) ||
-        findTaskById(descendant.subtaskParentId);
-      const descendantUpdate = buildSubtaskDropDescendantUpdate(
-        descendant,
-        parentTask,
-        targetSection,
-        targetSubsection
-      );
-      if (descendantUpdate) {
-        updatesById.set(descendant.id, descendantUpdate);
-      }
-    });
-  });
-  return [...updatesById.values()];
-}
-
-export async function handleTaskSubtaskDrop(evt, targetTaskId) {
-  const updates = buildTaskSubtaskDropUpdates(evt, targetTaskId);
-  if (!updates.length) {return false;}
-  await Promise.all(updates.map((task) => saveTask(task)));
-  const { loadTasks } = await import("./tasks-actions.js");
-  restoreTaskCollapseAfterDrag(evt.item);
-  await loadTasks();
-  return true;
-}
-
-export async function handleTaskSortEnd(evt, options = {}) {
-  if (options.subtaskDropTargetId) {
-    const didDropAsSubtask = await handleTaskSubtaskDrop(evt, options.subtaskDropTargetId);
-    if (didDropAsSubtask) {return true;}
-  }
-  const context = buildSortContext(evt);
-  if (!context) {return false;}
-  const {
-    movedTaskId,
-    targetSection,
-    targetSubsection,
-    targetParent
-  } = context;
-  const targetKey = getContainerKey(targetSection, targetSubsection);
-  const effectiveRootIds = getEffectiveRootIdsForDrop(evt, movedTaskId);
-  const movedSubtreeIds = new Set(
+function getMovedSubtreeIdsForRoots(effectiveRootIds) {
+  return new Set(
     effectiveRootIds
       .flatMap((taskId) => getTaskAndDescendants(taskId, state.tasksCache))
       .map((task) => task.id)
   );
+}
+
+function getResolvedDropTargetContext({
+  evt,
+  reorderDropTarget,
+  effectiveRootIds,
+  movedSubtreeIds
+}) {
   const excludedDropScanIds = getExcludedDropScanIds(evt, movedSubtreeIds);
-  const dropBeforeId = getDropBeforeId(evt.item, excludedDropScanIds);
-  const prevTaskId = findPreviousTaskId(evt.item, excludedDropScanIds);
-  const targetOrderIds = getTargetOrderIds(evt, excludedDropScanIds);
-  const { adjustedDropBeforeId, adjustedDropBeforeTask, adjustedPrevTask } = resolveDropTargets({
+  const orderContext = getSortDropOrderContext({
+    evt,
+    reorderDropTarget,
+    excludedDropScanIds,
+    getDropBeforeId,
+    getTargetOrderIds,
+    findPreviousTaskId
+  });
+  const resolved = resolveDropTargets({
     evt,
     movedSubtreeIds,
-    dropBeforeId,
-    prevTaskId,
-    isMultiDrag: effectiveRootIds.length > 1
+    dropBeforeId: orderContext.dropBeforeId,
+    prevTaskId: orderContext.prevTaskId,
+    isMultiDrag: effectiveRootIds.length > 1 && !reorderDropTarget
+  });
+  return { ...orderContext, ...resolved };
+}
+
+function buildTaskReorderUpdatePlan(evt, context, reorderDropTarget = null) {
+  const { movedTaskId, targetSection, targetSubsection, targetParent } = context;
+  const targetKey = getContainerKey(targetSection, targetSubsection);
+  const effectiveRootIds = getEffectiveRootIdsForDrop(evt, movedTaskId);
+  const movedSubtreeIds = getMovedSubtreeIdsForRoots(effectiveRootIds);
+  const dropContext = getResolvedDropTargetContext({
+    evt,
+    reorderDropTarget,
+    effectiveRootIds,
+    movedSubtreeIds
   });
   const movedTask = state.tasksCache.find((task) => task.id === effectiveRootIds[0]) || null;
   const effectiveDesiredParentId = getDesiredParentIdForDrop({
-    dropBeforeTask: adjustedDropBeforeTask,
-    prevTask: adjustedPrevTask,
+    dropBeforeTask: dropContext.adjustedDropBeforeTask,
+    prevTask: dropContext.adjustedPrevTask,
     movedTask,
     movedSubtreeIds,
     targetKey,
@@ -488,26 +455,108 @@ export async function handleTaskSortEnd(evt, options = {}) {
     movedTaskId,
     targetSection,
     targetSubsection,
-    dropBeforeId: adjustedDropBeforeId,
+    dropBeforeId: dropContext.adjustedDropBeforeId,
     reorderParentId,
-    targetOrderIds
+    targetOrderIds: dropContext.targetOrderIds
   });
-  let updates = reorderResult.updates || [];
-  if (effectiveDesiredParentId !== undefined) {
-    updates = applyParentUpdatesForRoots(
-      updates,
+  const baseUpdates = reorderResult.updates || [];
+  const updates = effectiveDesiredParentId === undefined
+    ? baseUpdates
+    : applyParentUpdatesForRoots(
+      baseUpdates,
       effectiveRootIds,
       effectiveDesiredParentId,
       desiredParentTask
     );
-  }
-  const changed = updates.length > 0 || reorderResult.changed;
-  if (!changed) {return false;}
+  return { updates, changed: updates.length > 0 || reorderResult.changed };
+}
+
+async function saveTaskSortUpdates(evt, updates) {
   await Promise.all(updates.map((t) => saveTask(t)));
   const { loadTasks } = await import("./tasks-actions.js");
   restoreTaskCollapseAfterDrag(evt.item);
   await loadTasks();
+}
+
+export async function handleTaskSubtaskDrop(evt, targetTaskId) {
+  const updates = buildTaskSubtaskDropUpdates(evt, targetTaskId);
+  if (!updates.length) {return false;}
+  await Promise.all(updates.map((task) => saveTask(task)));
+  const { loadTasks } = await import("./tasks-actions.js");
+  restoreTaskCollapseAfterDrag(evt.item);
+  await loadTasks();
   return true;
+}
+
+export async function handleTaskSortEnd(evt, options = {}) {
+  if (options.subtaskDropTargetId) {
+    const didDropAsSubtask = await handleTaskSubtaskDrop(evt, options.subtaskDropTargetId);
+    if (didDropAsSubtask) {return true;}
+  }
+  const reorderDropTarget = options.reorderDropTarget || null;
+  const context = buildSortContext(evt, reorderDropTarget);
+  if (!context) {return false;}
+  const { updates, changed } = buildTaskReorderUpdatePlan(evt, context, reorderDropTarget);
+  if (!changed) {return false;}
+  await saveTaskSortUpdates(evt, updates);
+  return true;
+}
+
+function handleTaskSortableStart(event, taskList) {
+  toggleZoneHighlight(event.from, true);
+  activeTaskSortableMoveEvent = event;
+  document.addEventListener("dragover", handleTaskSortableDocumentDragOver, true);
+  suppressTaskDragTooltips(event);
+  const taskId = event.item?.dataset?.taskId;
+  state.draggingTaskId = taskId || null;
+  scheduleTaskVirtualizationUpdate();
+  if (!taskId) {return;}
+  const hasChildren = state.tasksCache.some((task) => task.subtaskParentId === taskId);
+  if (!hasChildren || state.collapsedTasks.has(taskId)) {return;}
+  state.collapsedTasks.add(taskId);
+  event.item.dataset.collapsedOnDrag = "1";
+  const descendants = getTaskAndDescendants(taskId, state.tasksCache).slice(1);
+  descendants.forEach((task) => {
+    const node = taskList.querySelector(`[data-task-id="${task.id}"]`);
+    node?.classList.add(TASK_DRAG_HIDDEN_CLASS);
+  });
+}
+
+function syncTaskDropPreviewsForEnd(event) {
+  const syncedSubtaskDrop = syncTaskSubtaskDropPreviewForEnd(event);
+  if (!syncedSubtaskDrop) {
+    syncTaskReorderDropPreviewForEnd(event);
+  }
+  const subtaskDropTargetId = getActiveTaskSubtaskDropPreviewTargetId();
+  return {
+    subtaskDropTargetId,
+    reorderDropTarget: subtaskDropTargetId ? null : getActiveTaskReorderDropTarget()
+  };
+}
+
+function handleTaskSortableEnd(event) {
+  toggleZoneHighlight(event.from, false);
+  toggleZoneHighlight(event.to, false);
+  document.removeEventListener("dragover", handleTaskSortableDocumentDragOver, true);
+  const dropTargets = syncTaskDropPreviewsForEnd(event);
+  clearTaskSubtaskDropPreview();
+  clearTaskReorderDropPreview();
+  activeTaskSortableMoveEvent = null;
+  restoreTaskDragTooltips();
+  state.draggingTaskId = null;
+  scheduleTaskVirtualizationUpdate();
+  const collapsedOnDrag = event.item?.dataset?.collapsedOnDrag === "1";
+  handleTaskSortEnd(event, dropTargets)
+    .then(async (changed) => {
+      if (!changed && (collapsedOnDrag || didSortableEventMoveDom(event))) {
+        restoreTaskCollapseAfterDrag(event.item);
+        await reloadTasksAfterRejectedDrop();
+      }
+    })
+    .catch((error) => {
+      restoreTaskCollapseAfterDrag(event.item);
+      console.error("Task sort failed", error);
+    });
 }
 
 export function setupTaskSortables() {
@@ -537,46 +586,8 @@ export function setupTaskSortables() {
       swapThreshold: 0.65,
       fallbackOnBody: true,
       onMove: handleTaskSortableMove,
-      onStart: (event) => {
-        toggleZoneHighlight(event.from, true);
-        document.addEventListener("dragover", handleTaskSubtaskDropPreviewDragOver, true);
-        suppressTaskDragTooltips(event);
-        const taskId = event.item?.dataset?.taskId;
-        state.draggingTaskId = taskId || null;
-        scheduleTaskVirtualizationUpdate();
-        if (!taskId) {return;}
-        const hasChildren = state.tasksCache.some((task) => task.subtaskParentId === taskId);
-        if (!hasChildren || state.collapsedTasks.has(taskId)) {return;}
-        state.collapsedTasks.add(taskId);
-        event.item.dataset.collapsedOnDrag = "1";
-        const descendants = getTaskAndDescendants(taskId, state.tasksCache).slice(1);
-        descendants.forEach((task) => {
-          const node = taskList.querySelector(`[data-task-id="${task.id}"]`);
-          node?.classList.add(TASK_DRAG_HIDDEN_CLASS);
-        });
-      },
-      onEnd: (event) => {
-        toggleZoneHighlight(event.from, false);
-        toggleZoneHighlight(event.to, false);
-        document.removeEventListener("dragover", handleTaskSubtaskDropPreviewDragOver, true);
-        const subtaskDropTargetId = getActiveTaskSubtaskDropPreviewTargetId();
-        clearTaskSubtaskDropPreview();
-        restoreTaskDragTooltips();
-        state.draggingTaskId = null;
-        scheduleTaskVirtualizationUpdate();
-        const collapsedOnDrag = event.item?.dataset?.collapsedOnDrag === "1";
-        handleTaskSortEnd(event, { subtaskDropTargetId })
-          .then(async (changed) => {
-            if (!changed && (collapsedOnDrag || didSortableEventMoveDom(event))) {
-              restoreTaskCollapseAfterDrag(event.item);
-              await reloadTasksAfterRejectedDrop();
-            }
-          })
-          .catch((error) => {
-            restoreTaskCollapseAfterDrag(event.item);
-            console.error("Task sort failed", error);
-          });
-      }
+      onStart: (event) => handleTaskSortableStart(event, taskList),
+      onEnd: handleTaskSortableEnd
     });
     state.sortableInstances.push(sortable);
   });

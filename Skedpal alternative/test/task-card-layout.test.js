@@ -70,6 +70,24 @@ describe("task card layout styles", () => {
       css.includes(".task-card-shell:hover .task-drag-handle,.task-drag-handle:focus-visible{color:var(--color-lime-300)}")
     );
     assert.ok(
+      css.includes(".task-card-shell--reorder-drop-before::before,.task-card-shell--reorder-drop-after::before{content:\"\";position:absolute;left:calc((var(--size-26px) * 2) + var(--space-0-6) + var(--size-8px));right:0;height:var(--size-2px)")
+    );
+    assert.ok(
+      css.includes(".task-card-shell--reorder-drop-before::after,.task-card-shell--reorder-drop-after::after,.task-drop-zone--reorder-drop-empty::after{content:\"\";position:absolute;left:calc((var(--size-26px) * 2) + var(--space-0-6) - var(--size-4px));width:var(--size-8px);height:var(--size-8px)")
+    );
+    assert.ok(
+      css.includes(".task-drop-zone--reorder-drop-empty::before{content:\"\";position:absolute;left:calc((var(--size-26px) * 2) + var(--space-0-6) + var(--size-8px));right:0;top:var(--space-0-4);height:var(--size-2px)")
+    );
+    assert.ok(
+      css.includes(".task-card-shell.sortable-ghost,.task-card-shell.sortable-chosen:not(.sortable-drag){opacity:.36;transform:none;filter:none}")
+    );
+    assert.ok(
+      css.includes(".task-card-shell.sortable-drag{z-index:var(--z-modal);opacity:1!important;transform:translate3d(var(--space-0-5),calc(var(--space-0-3) * -1),0) scale(1.018);filter:drop-shadow")
+    );
+    assert.ok(
+      css.includes(".task-card-shell.sortable-drag [data-test-skedpal=\"task-card-surface\"]{border-color:rgba(var(--color-lime-300-rgb),.86)!important;box-shadow:")
+    );
+    assert.ok(
       css.includes(".task-title-cluster{display:flex;align-items:center;gap:var(--space-0-3);flex:1 1 auto;min-width:0}")
     );
     assert.ok(

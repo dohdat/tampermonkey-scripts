@@ -241,6 +241,69 @@ describe("task sortable", () => {
         ).some((task) => task.id === "moved"),
         true
       );
+
+      state.tasksCache.push({
+        id: "moved-2",
+        title: "Moved 2",
+        section: "section-1",
+        subsection: "subsection-1",
+        order: 2
+      });
+      state.taskSelectionIds = new Set(["moved", "moved-child", "moved-2"]);
+
+      const multiUpdates = buildTaskSubtaskDropUpdates(
+        {
+          item: new FakeSortableNode({ taskId: "moved" }),
+          items: [
+            new FakeSortableNode({ taskId: "moved" }),
+            new FakeSortableNode({ taskId: "moved-child" }),
+            new FakeSortableNode({ taskId: "moved-2" })
+          ]
+        },
+        "target"
+      );
+      const multiIds = multiUpdates.map((task) => task.id);
+
+      assert.deepStrictEqual(multiIds, ["moved", "moved-child", "moved-2"]);
+      assert.strictEqual(multiUpdates.find((task) => task.id === "moved-2")?.subtaskParentId, "target");
+    } finally {
+      state.tasksCache = originalTasks;
+      state.taskSelectionIds = originalSelection;
+    }
+  });
+
+  it("builds subtask updates with blank target metadata and non-set selection state", async () => {
+    installTasksSortableDomStubs();
+    const { buildTaskSubtaskDropUpdates } = await import("../src/ui/tasks/tasks-sortable.js");
+    const originalTasks = state.tasksCache;
+    const originalSelection = state.taskSelectionIds;
+
+    try {
+      state.tasksCache = [
+        { id: "target", title: "Target", order: 1 },
+        { id: "moved", title: "Moved", section: "old", subsection: "old-sub", order: 2 },
+        {
+          id: "moved-child",
+          title: "Moved child",
+          section: "old",
+          subsection: "old-sub",
+          order: 2.01,
+          subtaskParentId: "moved"
+        }
+      ];
+      state.taskSelectionIds = null;
+
+      const updates = buildTaskSubtaskDropUpdates(
+        { item: new FakeSortableNode({ taskId: "moved" }) },
+        "target"
+      );
+      const byId = new Map(updates.map((task) => [task.id, task]));
+
+      assert.strictEqual(byId.get("moved")?.section, "");
+      assert.strictEqual(byId.get("moved")?.subsection, "");
+      assert.strictEqual(byId.get("moved")?.subtaskParentId, "target");
+      assert.strictEqual(byId.get("moved-child")?.section, "");
+      assert.strictEqual(byId.get("moved-child")?.subsection, "");
     } finally {
       state.tasksCache = originalTasks;
       state.taskSelectionIds = originalSelection;
@@ -850,11 +913,23 @@ describe("task sortable", () => {
 
   it("blocks Sortable swaps while showing the middle-card subtask preview", async () => {
     installTasksSortableDomStubs();
-    const { handleTaskSortableMove } = await import("../src/ui/tasks/tasks-sortable.js");
+    const {
+      destroyTaskSortables,
+      handleTaskSortableDocumentDragOver,
+      handleTaskSortableMove,
+      syncTaskReorderDropPreviewForEnd,
+      syncTaskSubtaskDropPreviewForEnd
+    } = await import("../src/ui/tasks/tasks-sortable.js");
+    const { clearTaskReorderDropPreview } = await import("../src/ui/tasks/task-reorder-drop-preview.js");
+    const { clearTaskSubtaskDropPreview } = await import("../src/ui/tasks/task-subtask-drop-preview.js");
     const originalTasks = state.tasksCache;
     const originalSelection = state.taskSelectionIds;
+    const originalDocument = global.document;
     const dragged = new FakeSortableNode({ taskId: "dragged" });
     const target = new FakeSortableNode({ taskId: "target" });
+    const zone = new FakeSortableNode({ dropSection: "" });
+    zone.children = [target];
+    target.closest = (selector) => (selector === "[data-drop-section]" ? zone : null);
     target.setAttribute("data-test-skedpal", "task-card");
     target.getBoundingClientRect = () => ({ top: 20, height: 80, left: 100, width: 400 });
 
@@ -866,7 +941,7 @@ describe("task sortable", () => {
       state.taskSelectionIds = new Set();
 
       const middleResult = handleTaskSortableMove(
-        { dragged, related: target },
+        { dragged, related: target, to: zone },
         { clientX: 300, clientY: 60 }
       );
 
@@ -878,28 +953,194 @@ describe("task sortable", () => {
       );
 
       const edgeResult = handleTaskSortableMove(
-        { dragged, related: target },
+        { dragged, related: target, to: zone },
         { clientX: 300, clientY: 33 }
       );
 
-      assert.strictEqual(edgeResult, undefined);
+      assert.strictEqual(edgeResult, false);
       assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
       assert.strictEqual(
         target.classList.contains("task-card-shell--subtask-drop-preview"),
         false
       );
-
-      const handleColumnResult = handleTaskSortableMove(
-        { dragged, related: target },
-        { clientX: 199, clientY: 60 }
+      assert.strictEqual(target.dataset.reorderDropPreview, "before");
+      assert.strictEqual(
+        target.classList.contains("task-card-shell--reorder-drop-before"),
+        true
       );
 
-      assert.strictEqual(handleColumnResult, undefined);
+      const handleColumnResult = handleTaskSortableMove(
+        { dragged, related: target, to: zone },
+        { clientX: 195, clientY: 60 }
+      );
+
+      assert.strictEqual(handleColumnResult, false);
+      assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
+      assert.strictEqual(target.dataset.reorderDropPreview, "after");
+      assert.strictEqual(
+        target.classList.contains("task-card-shell--reorder-drop-after"),
+        true
+      );
+
+      global.document = {
+        ...originalDocument,
+        elementsFromPoint: () => [target]
+      };
+
+      handleTaskSortableDocumentDragOver({ clientX: 300, clientY: 60 });
+
       assert.strictEqual(target.dataset.subtaskDropPreview, "true");
+
+      clearTaskSubtaskDropPreview();
+      handleTaskSortableMove(
+        { dragged, related: target, to: zone },
+        { clientX: 195, clientY: 60 }
+      );
+
+      const syncedForEnd = syncTaskSubtaskDropPreviewForEnd({
+        item: dragged,
+        related: target,
+        originalEvent: { clientX: 300, clientY: 60 }
+      });
+
+      assert.strictEqual(syncedForEnd, true);
+      assert.strictEqual(target.dataset.subtaskDropPreview, "true");
+      assert.strictEqual(syncTaskSubtaskDropPreviewForEnd({ item: dragged }), false);
+
+      clearTaskSubtaskDropPreview();
+      const reorderTarget = syncTaskReorderDropPreviewForEnd({
+        item: dragged,
+        related: target,
+        to: zone,
+        originalEvent: { clientX: 300, clientY: 33 }
+      });
+
+      assert.strictEqual(reorderTarget.dropBeforeId, "target");
+      assert.deepStrictEqual(reorderTarget.targetOrderIds, ["target"]);
+      assert.strictEqual(target.dataset.reorderDropPreview, "before");
+
+      clearTaskReorderDropPreview();
+      clearTaskSubtaskDropPreview();
+      destroyTaskSortables();
+      handleTaskSortableDocumentDragOver({ clientX: 300, clientY: 60 });
+      assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
     } finally {
+      global.document = originalDocument;
+      clearTaskReorderDropPreview();
+      clearTaskSubtaskDropPreview();
+      destroyTaskSortables();
       state.tasksCache = originalTasks;
       state.taskSelectionIds = originalSelection;
     }
+  });
+
+  it("resolves reorder drop context from preview targets or DOM movement", async () => {
+    const {
+      buildSortContext,
+      getSortDropOrderContext
+    } = await import("../src/ui/tasks/task-sort-drop-context.js");
+    const item = new FakeSortableNode({ taskId: "moved" });
+    const zone = new FakeSortableNode({
+      dropSection: "section-1",
+      dropSubsection: "subsection-1",
+      dropParent: "parent-1"
+    });
+    zone.closest = (selector) => (selector === "[data-drop-section]" ? zone : null);
+
+    assert.deepStrictEqual(
+      buildSortContext({ item }, {
+        targetSection: "section-2",
+        targetSubsection: "subsection-2",
+        targetParent: "parent-2"
+      }),
+      {
+        movedTaskId: "moved",
+        targetSection: "section-2",
+        targetSubsection: "subsection-2",
+        targetParent: "parent-2"
+      }
+    );
+    assert.deepStrictEqual(
+      buildSortContext({ item, to: zone, from: new FakeSortableNode(), oldIndex: 0, newIndex: 1 }),
+      {
+        movedTaskId: "moved",
+        targetSection: "section-1",
+        targetSubsection: "subsection-1",
+        targetParent: "parent-1"
+      }
+    );
+    assert.strictEqual(buildSortContext({ item, to: zone, from: zone, oldIndex: 0, newIndex: 0 }), null);
+    assert.strictEqual(buildSortContext({ item: new FakeSortableNode(), to: zone }), null);
+    assert.strictEqual(buildSortContext({ item, to: new FakeSortableNode() }), null);
+
+    const previewOrder = getSortDropOrderContext({
+      evt: { item },
+      reorderDropTarget: { targetOrderIds: ["a", "b"], dropBeforeId: "b" },
+      excludedDropScanIds: new Set(),
+      getDropBeforeId: () => "unused",
+      getTargetOrderIds: () => ["unused"],
+      findPreviousTaskId: () => "unused"
+    });
+
+    assert.deepStrictEqual(previewOrder, {
+      targetOrderIds: ["a", "b"],
+      dropBeforeId: "b",
+      prevTaskId: "a"
+    });
+
+    const appendOrder = getSortDropOrderContext({
+      evt: { item },
+      reorderDropTarget: { targetOrderIds: ["a"], dropBeforeId: null },
+      excludedDropScanIds: new Set(),
+      getDropBeforeId: () => "unused",
+      getTargetOrderIds: () => ["unused"],
+      findPreviousTaskId: () => "unused"
+    });
+
+    assert.strictEqual(appendOrder.prevTaskId, "a");
+    assert.strictEqual(
+      getSortDropOrderContext({
+        evt: { item },
+        reorderDropTarget: { targetOrderIds: [], dropBeforeId: null },
+        excludedDropScanIds: new Set(),
+        getDropBeforeId: () => "unused",
+        getTargetOrderIds: () => ["unused"],
+        findPreviousTaskId: () => "unused"
+      }).prevTaskId,
+      ""
+    );
+    assert.strictEqual(
+      getSortDropOrderContext({
+        evt: { item },
+        reorderDropTarget: { targetOrderIds: ["b"], dropBeforeId: "b" },
+        excludedDropScanIds: new Set(),
+        getDropBeforeId: () => "unused",
+        getTargetOrderIds: () => ["unused"],
+        findPreviousTaskId: () => "unused"
+      }).prevTaskId,
+      ""
+    );
+    assert.strictEqual(
+      getSortDropOrderContext({
+        evt: { item },
+        reorderDropTarget: { targetOrderIds: [""], dropBeforeId: null },
+        excludedDropScanIds: new Set(),
+        getDropBeforeId: () => "unused",
+        getTargetOrderIds: () => ["unused"],
+        findPreviousTaskId: () => "unused"
+      }).prevTaskId,
+      ""
+    );
+    assert.deepStrictEqual(
+      getSortDropOrderContext({
+        evt: { item },
+        excludedDropScanIds: new Set(["x"]),
+        getDropBeforeId: () => "c",
+        getTargetOrderIds: () => ["a", "c"],
+        findPreviousTaskId: () => "a"
+      }),
+      { targetOrderIds: ["a", "c"], dropBeforeId: "c", prevTaskId: "a" }
+    );
   });
 
   it("restricts dragging to the task drag handle selector", () => {
@@ -930,12 +1171,14 @@ describe("task sortable", () => {
       path.join(projectRoot, "src", "ui", "tasks", "tasks-sortable.js"),
       "utf8"
     );
-    const computeIndex = source.indexOf("const changed = updates.length > 0 || reorderResult.changed;");
-    const restoreIndex = source.indexOf("restoreTaskCollapseAfterDrag(evt.item);", computeIndex);
+    const computeIndex = source.indexOf("const { updates, changed } = buildTaskReorderUpdatePlan");
+    const saveIndex = source.indexOf("async function saveTaskSortUpdates");
+    const restoreIndex = source.indexOf("restoreTaskCollapseAfterDrag(evt.item);", saveIndex);
     const loadIndex = source.indexOf("await loadTasks();", restoreIndex);
 
     assert.ok(computeIndex >= 0);
-    assert.ok(restoreIndex > computeIndex);
+    assert.ok(saveIndex >= 0);
+    assert.ok(restoreIndex > saveIndex);
     assert.ok(loadIndex > restoreIndex);
     assert.ok(!source.includes("const collapsedOnDrag = restoreTaskCollapseAfterDrag(event.item);"));
   });

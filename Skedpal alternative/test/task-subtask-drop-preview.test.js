@@ -99,6 +99,25 @@ class FakeTaskZone {
   }
 }
 
+class FakeFutureStartSeparator {
+  constructor(rect = { top: 100 }) {
+    this.attributes = { "data-test-skedpal": "task-future-start-separator" };
+    this.rect = rect;
+  }
+
+  closest(selector) {
+    return selector.includes('[data-test-skedpal="task-future-start-separator"]') ? this : null;
+  }
+
+  getAttribute(name) {
+    return this.attributes[name] || null;
+  }
+
+  getBoundingClientRect() {
+    return this.rect;
+  }
+}
+
 const originalTasksCache = state.tasksCache;
 const originalSelectionIds = state.taskSelectionIds;
 
@@ -427,6 +446,66 @@ describe("task subtask drop preview", () => {
     } finally {
       global.document = originalDocument;
       state.taskSelectionIds = new Set();
+    }
+  });
+
+  it("does not show reorder preview for regular tasks over the future-start section", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    const target = new FakeTaskCard("future-target", { top: 120, height: 80 });
+    const separator = new FakeFutureStartSeparator({ top: 100 });
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    zone.children = [separator, target];
+    target.previousElementSibling = separator;
+    target.closest = (selector) => (selector === "[data-drop-section]" ? zone : target);
+    state.tasksCache = [
+      { id: "dragged" },
+      { id: "future-target", startFrom: "2999-01-01" }
+    ];
+
+    try {
+      global.document = { elementsFromPoint: () => [target] };
+      const preview = updateTaskReorderDropPreview(
+        { dragged, related: target, to: zone },
+        { clientX: 120, clientY: 140 }
+      );
+
+      assert.strictEqual(preview, null);
+      assert.strictEqual(getActiveTaskReorderDropTarget(), null);
+      assert.strictEqual(target.dataset.reorderDropPreview, undefined);
+      assert.strictEqual(target.classList.contains("task-card-shell--reorder-drop-before"), false);
+      assert.strictEqual(target.classList.contains("task-card-shell--reorder-drop-after"), false);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("still shows reorder preview for future-start tasks within the future-start section", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("future-dragged");
+    const target = new FakeTaskCard("future-target", { top: 120, height: 80 });
+    const separator = new FakeFutureStartSeparator({ top: 100 });
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    zone.children = [separator, target];
+    target.previousElementSibling = separator;
+    target.closest = (selector) => (selector === "[data-drop-section]" ? zone : target);
+    state.tasksCache = [
+      { id: "future-dragged", startFrom: "2999-01-01" },
+      { id: "future-target", startFrom: "2999-01-02" }
+    ];
+
+    try {
+      global.document = { elementsFromPoint: () => [target] };
+      const preview = updateTaskReorderDropPreview(
+        { dragged, related: target, to: zone },
+        { clientX: 120, clientY: 140 }
+      );
+
+      assert.strictEqual(preview.dropBeforeId, "future-target");
+      assert.strictEqual(target.dataset.reorderDropPreview, "before");
+      assert.strictEqual(target.classList.contains("task-card-shell--reorder-drop-before"), true);
+    } finally {
+      global.document = originalDocument;
     }
   });
 

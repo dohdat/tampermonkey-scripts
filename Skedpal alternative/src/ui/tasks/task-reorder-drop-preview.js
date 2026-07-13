@@ -1,17 +1,20 @@
 import {
   TASK_DRAG_HIDDEN_CLASS,
+  TASK_FUTURE_START_SEPARATOR_TEST_ID,
   TASK_REORDER_DROP_AFTER_CLASS,
   TASK_REORDER_DROP_BEFORE_CLASS,
   TASK_REORDER_DROP_EMPTY_CLASS,
   TWO
 } from "../constants.js";
 import { state } from "../state/page-state.js";
-import { getTaskAndDescendants } from "../utils.js";
+import { getTaskAndDescendants, isStartFromNotToday } from "../utils.js";
 import { resolveTaskDropTargetMeta } from "./task-drop-target-meta.js";
 
 const TASK_CARD_SELECTOR = '[data-test-skedpal="task-card"]';
 const TASK_DROP_ZONE_SELECTOR = "[data-drop-section]";
 const REORDER_DROP_PREVIEW_ATTR = "data-reorder-drop-preview";
+const FUTURE_START_SEPARATOR_SELECTOR =
+  `[data-test-skedpal="${TASK_FUTURE_START_SEPARATOR_TEST_ID}"]`;
 
 let activePreview = null;
 
@@ -81,6 +84,19 @@ function getDraggedTaskIds(evt) {
   return draggedId ? [draggedId] : [];
 }
 
+function isTaskFutureStart(task, now = new Date()) {
+  return Boolean(task && !task.completed && isStartFromNotToday(task.startFrom, now));
+}
+
+function areDraggedTasksAllFutureStart(evt) {
+  const draggedTaskIds = getDraggedTaskIds(evt);
+  if (!draggedTaskIds.length) {return false;}
+  return draggedTaskIds.every((taskId) => {
+    const task = state.tasksCache.find((candidate) => candidate?.id === taskId);
+    return isTaskFutureStart(task);
+  });
+}
+
 function getMovedSubtreeIds(evt) {
   return new Set(
     getDraggedTaskIds(evt)
@@ -107,6 +123,47 @@ function getNextTaskIdAfterCard(card, movedSubtreeIds) {
     node = node.nextElementSibling || null;
   }
   return null;
+}
+
+function isFutureStartSeparator(node) {
+  return node?.getAttribute?.("data-test-skedpal") === TASK_FUTURE_START_SEPARATOR_TEST_ID;
+}
+
+function hasFutureStartSeparatorBeforeNode(node) {
+  let previous = node?.previousElementSibling || null;
+  while (previous) {
+    if (isFutureStartSeparator(previous)) {return true;}
+    previous = previous.previousElementSibling || null;
+  }
+  return false;
+}
+
+function getFutureStartSeparator(zone) {
+  return Array.from(zone?.children || []).find(isFutureStartSeparator) || null;
+}
+
+function isPointerOnFutureStartSeparator(originalEvent) {
+  return getPointerNodes(originalEvent).some((node) =>
+    isFutureStartSeparator(node) ||
+    Boolean(node?.closest?.(FUTURE_START_SEPARATOR_SELECTOR))
+  );
+}
+
+function isPointerBelowFutureStartSeparator(zone, originalEvent) {
+  const separator = getFutureStartSeparator(zone);
+  const pointerY = Number(originalEvent?.clientY);
+  const separatorTop = Number(separator?.getBoundingClientRect?.()?.top);
+  return Number.isFinite(pointerY) && Number.isFinite(separatorTop) && pointerY >= separatorTop;
+}
+
+function isFutureStartDropRegion(zone, card, originalEvent) {
+  if (card) {
+    return hasFutureStartSeparatorBeforeNode(card);
+  }
+  return (
+    isPointerOnFutureStartSeparator(originalEvent) ||
+    isPointerBelowFutureStartSeparator(zone, originalEvent)
+  );
 }
 
 function isPointerBeforeCard(card, pointerY) {
@@ -136,6 +193,9 @@ function buildPreviewTarget(evt, originalEvent) {
   const pointerY = Number(originalEvent?.clientY);
   const zone = card ? getDropZone(card) || evt?.to : getPointerDropZone(originalEvent, evt?.to);
   if (!zone) {return null;}
+  if (!areDraggedTasksAllFutureStart(evt) && isFutureStartDropRegion(zone, card, originalEvent)) {
+    return null;
+  }
   const { targetSection, targetSubsection, targetParent } = resolveTaskDropTargetMeta(zone);
   const targetOrderIds = getTaskIdsFromZoneDom(zone, movedSubtreeIds);
   if (!card) {

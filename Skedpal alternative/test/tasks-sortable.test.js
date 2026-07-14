@@ -938,7 +938,7 @@ describe("task sortable", () => {
     }
   });
 
-  it("blocks Sortable swaps while showing the middle-card subtask preview", async () => {
+  it("blocks Sortable swaps while showing the task-body subtask preview", async () => {
     installTasksSortableDomStubs();
     const {
       destroyTaskSortables,
@@ -979,21 +979,21 @@ describe("task sortable", () => {
         true
       );
 
-      const edgeResult = handleTaskSortableMove(
+      const edgeBodyResult = handleTaskSortableMove(
         { dragged, related: target, to: zone },
         { clientX: 300, clientY: 33 }
       );
 
-      assert.strictEqual(edgeResult, false);
-      assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
+      assert.strictEqual(edgeBodyResult, false);
+      assert.strictEqual(target.dataset.subtaskDropPreview, "true");
       assert.strictEqual(
         target.classList.contains("task-card-shell--subtask-drop-preview"),
-        false
+        true
       );
-      assert.strictEqual(target.dataset.reorderDropPreview, "before");
+      assert.strictEqual(target.dataset.reorderDropPreview, undefined);
       assert.strictEqual(
         target.classList.contains("task-card-shell--reorder-drop-before"),
-        true
+        false
       );
 
       const handleColumnResult = handleTaskSortableMove(

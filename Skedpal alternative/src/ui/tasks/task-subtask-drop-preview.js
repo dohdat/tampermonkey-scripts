@@ -112,6 +112,16 @@ export function isPointerInTaskCardMiddleBand(card, pointerY) {
   return pointerY >= top + inset && pointerY <= top + height - inset;
 }
 
+function isPointerInsideTaskCardVerticalBounds(card, pointerY) {
+  const rect = card?.getBoundingClientRect?.();
+  const top = Number(rect?.top);
+  const height = Number(rect?.height);
+  if (!Number.isFinite(pointerY) || !Number.isFinite(top) || !Number.isFinite(height) || height <= 0) {
+    return false;
+  }
+  return pointerY >= top && pointerY <= top + height;
+}
+
 export function isPointerInTaskCardBody(card, pointerX, originalEvent = null) {
   if (isPointerOnCardAction(card, originalEvent, TASK_COMPLETE_SELECTOR)) {
     return true;
@@ -173,7 +183,10 @@ export function getTaskSubtaskDropPreviewCard(evt, originalEvent) {
     if (!targetTaskId || movedSubtreeIds.has(targetTaskId)) {
       continue;
     }
-    if (isPointerInTaskCardMiddleBand(card, pointerY) && isPointerInTaskCardBody(card, pointerX, originalEvent)) {
+    if (
+      isPointerInsideTaskCardVerticalBounds(card, pointerY) &&
+      isPointerInTaskCardBody(card, pointerX, originalEvent)
+    ) {
       return card;
     }
   }
@@ -193,7 +206,7 @@ export function updateTaskSubtaskDropPreview(evt, originalEvent) {
 export function handleTaskSubtaskDropPreviewDragOver(event) {
   if (!activePreviewCard) {return;}
   if (
-    !isPointerInTaskCardMiddleBand(activePreviewCard, Number(event?.clientY)) ||
+    !isPointerInsideTaskCardVerticalBounds(activePreviewCard, Number(event?.clientY)) ||
     !isPointerInTaskCardBody(activePreviewCard, Number(event?.clientX), event)
   ) {
     clearTaskSubtaskDropPreview();

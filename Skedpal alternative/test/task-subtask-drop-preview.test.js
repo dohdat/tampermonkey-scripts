@@ -261,6 +261,38 @@ describe("task subtask drop preview", () => {
     assert.strictEqual(target.classList.contains("task-card-shell--subtask-drop-preview"), false);
   });
 
+  it("uses the full task body as the nesting zone", () => {
+    state.tasksCache = [
+      { id: "dragged", title: "Dragged" },
+      { id: "target", title: "Target" }
+    ];
+    const dragged = new FakeTaskCard("dragged");
+    const target = new FakeTaskCard("target", { top: 0, height: 120, left: 0, width: 400 });
+
+    assert.strictEqual(
+      getTaskSubtaskDropPreviewCard({ dragged, related: target }, { clientX: 180, clientY: 4 }),
+      target
+    );
+    assert.strictEqual(
+      getTaskSubtaskDropPreviewCard({ dragged, related: target }, { clientX: 180, clientY: 116 }),
+      target
+    );
+  });
+
+  it("does not reuse a stale related card after the pointer leaves below it", () => {
+    state.tasksCache = [
+      { id: "dragged", title: "Dragged" },
+      { id: "target", title: "Target" }
+    ];
+    const dragged = new FakeTaskCard("dragged");
+    const target = new FakeTaskCard("target", { top: 0, height: 120, left: 0, width: 400 });
+
+    assert.strictEqual(
+      getTaskSubtaskDropPreviewCard({ dragged, related: target }, { clientX: 180, clientY: 150 }),
+      null
+    );
+  });
+
   it("keeps the drag-handle side as a reorder zone without nesting preview", () => {
     state.tasksCache = [
       { id: "dragged", title: "Dragged" },
@@ -403,7 +435,7 @@ describe("task subtask drop preview", () => {
     assert.strictEqual(second.classList.contains("task-card-shell--subtask-drop-preview"), true);
   });
 
-  it("clears the previous card when the pointer leaves the middle band", () => {
+  it("clears the previous card when the pointer moves into the reorder zone", () => {
     state.tasksCache = [
       { id: "dragged", title: "Dragged" },
       { id: "target", title: "Target" }
@@ -412,13 +444,13 @@ describe("task subtask drop preview", () => {
     const target = new FakeTaskCard("target", { top: 0, height: 120 });
 
     updateTaskSubtaskDropPreview({ dragged, related: target }, { clientX: 80, clientY: 60 });
-    updateTaskSubtaskDropPreview({ dragged, related: target }, { clientX: 80, clientY: 10 });
+    updateTaskSubtaskDropPreview({ dragged, related: target }, { clientX: 20, clientY: 60 });
 
     assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
     assert.strictEqual(target.classList.contains("task-card-shell--subtask-drop-preview"), false);
   });
 
-  it("clears the active preview during dragover after leaving the middle band", () => {
+  it("keeps the active preview during dragover across the full task body", () => {
     state.tasksCache = [
       { id: "dragged", title: "Dragged" },
       { id: "target", title: "Target" }
@@ -428,6 +460,21 @@ describe("task subtask drop preview", () => {
 
     updateTaskSubtaskDropPreview({ dragged, related: target }, { clientX: 80, clientY: 60 });
     handleTaskSubtaskDropPreviewDragOver({ clientX: 80, clientY: 4 });
+
+    assert.strictEqual(target.dataset.subtaskDropPreview, "true");
+    assert.strictEqual(target.classList.contains("task-card-shell--subtask-drop-preview"), true);
+  });
+
+  it("clears the active preview during dragover after leaving the card bounds", () => {
+    state.tasksCache = [
+      { id: "dragged", title: "Dragged" },
+      { id: "target", title: "Target" }
+    ];
+    const dragged = new FakeTaskCard("dragged");
+    const target = new FakeTaskCard("target", { top: 0, height: 120 });
+
+    updateTaskSubtaskDropPreview({ dragged, related: target }, { clientX: 80, clientY: 60 });
+    handleTaskSubtaskDropPreviewDragOver({ clientX: 80, clientY: 150 });
 
     assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
     assert.strictEqual(target.classList.contains("task-card-shell--subtask-drop-preview"), false);

@@ -48,6 +48,53 @@ function collectDescendantSubsectionIds(subsections, subsectionId) {
   return descendants;
 }
 
+function getChildrenByParent(subsections) {
+  const childrenByParent = new Map();
+  (Array.isArray(subsections) ? subsections : []).forEach((subsection) => {
+    if (!subsection?.id) {return;}
+    const parentId = subsection.parentId || "";
+    if (!childrenByParent.has(parentId)) {
+      childrenByParent.set(parentId, []);
+    }
+    childrenByParent.get(parentId).push(subsection);
+  });
+  return childrenByParent;
+}
+
+function hasSchedulingHold(subsection) {
+  return Boolean(subsection?.schedulingHoldUntil || subsection?.schedulingPausedUntil);
+}
+
+function shouldReleaseParentHold(subsections, childSubsectionId) {
+  const child = (Array.isArray(subsections) ? subsections : []).find((sub) => sub?.id === childSubsectionId);
+  const parentId = child?.parentId || "";
+  if (!parentId) {return null;}
+  const parent = subsections.find((sub) => sub?.id === parentId);
+  if (!hasSchedulingHold(parent)) {return null;}
+  const siblings = getChildrenByParent(subsections).get(parentId) || [];
+  if (!siblings.length) {return null;}
+  return siblings.every((sub) => sub?.id === childSubsectionId || sub?.schedulingHoldInheritanceReleased)
+    ? parentId
+    : null;
+}
+
+function releaseSubsectionHoldAndDescendantReleaseFlags(sectionId, subsectionId) {
+  const subsections = { ...(state.settingsCache.subsections || {}) };
+  const list = subsections[sectionId] || [];
+  const descendantIds = collectDescendantSubsectionIds(list, subsectionId);
+  subsections[sectionId] = list.map((sub) => {
+    if (sub?.id !== subsectionId && !descendantIds.has(sub?.id)) {return sub;}
+    const updated = { ...sub };
+    if (sub.id === subsectionId) {
+      delete updated.schedulingHoldUntil;
+      delete updated.schedulingPausedUntil;
+    }
+    delete updated.schedulingHoldInheritanceReleased;
+    return updated;
+  });
+  state.settingsCache = { ...state.settingsCache, subsections };
+}
+
 async function saveSubsectionHoldChanges() {
   await saveSettings(state.settingsCache);
   renderFavoriteShortcuts();
@@ -98,5 +145,10 @@ export async function handleReleaseSubsectionInheritedHold(sectionId, subsection
     ...sub,
     schedulingHoldInheritanceReleased: true
   }))) {return;}
+  const list = state.settingsCache.subsections?.[sectionId] || [];
+  const parentId = shouldReleaseParentHold(list, subsectionId);
+  if (parentId) {
+    releaseSubsectionHoldAndDescendantReleaseFlags(sectionId, parentId);
+  }
   await saveSubsectionHoldChanges();
 }

@@ -64,6 +64,23 @@ describe("app shell layout", () => {
     );
   });
 
+  it("keeps the date picker body scrollable above its footer", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes(".date-picker-panel{width:min(920px,100%);max-height:calc(100vh - var(--space-2-5));border-radius:var(--size-10px);display:flex;flex-direction:column;overflow:hidden}")
+    );
+    assert.ok(
+      css.includes(".date-picker-body{display:grid;flex:1 1 auto;gap:var(--space-0-75);padding:var(--space-0-75) var(--space-0-85) var(--space-0-85);align-items:start;min-height:0;overflow-y:auto}")
+    );
+    assert.ok(
+      css.includes(".date-picker-quick-option{display:flex;align-items:center;justify-content:space-between;gap:var(--space-0-75);min-height:var(--size-30px);padding:var(--space-0-35) var(--space-0-65);border-radius:var(--size-10px);")
+    );
+    assert.ok(
+      css.includes(".date-picker-footer{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-0-75);flex:0 0 auto;padding:var(--space-0-55) var(--space-1) var(--space-0-75);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 calc(var(--size-1px) * -1) 0 rgba(var(--color-slate-700-rgb),.72)}")
+    );
+  });
+
   it("uses a dark image viewer backdrop without blur", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

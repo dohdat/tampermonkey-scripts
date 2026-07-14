@@ -1476,7 +1476,7 @@ describe("sections ui", () => {
     assert.strictEqual(state.settingsCache.subsections.s1[0].schedulingHoldUntil, undefined);
   });
 
-  it("releases inherited subsection holds from the child hold button", async () => {
+  it("releases the parent hold when all child subsections release inherited holds", async () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work", favorite: false }];
     state.settingsCache.subsections = {
       s1: [
@@ -1495,7 +1495,48 @@ describe("sections ui", () => {
     });
 
     assert.strictEqual(handled, true);
+    assert.strictEqual(state.settingsCache.subsections.s1[0].schedulingHoldUntil, undefined);
+    assert.strictEqual(state.settingsCache.subsections.s1[1].schedulingHoldInheritanceReleased, undefined);
+  });
+
+  it("keeps the parent hold while any child subsection remains inherited", async () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work", favorite: false }];
+    state.settingsCache.subsections = {
+      s1: [
+        { id: "parent", name: "Parent", favorite: false, schedulingHoldUntil: "2026-04-10" },
+        { id: "child-a", name: "Child A", parentId: "parent", favorite: false },
+        { id: "child-b", name: "Child B", parentId: "parent", favorite: false }
+      ]
+    };
+
+    const handled = await handleSectionSubsectionActions({
+      parentSectionId: "s1",
+      holdSubsectionId: "child-a",
+      holdSourceSubsectionId: "parent",
+      holdActive: "true",
+      holdInherited: "true",
+      holdUntil: "2026-04-10"
+    });
+
+    assert.strictEqual(handled, true);
     assert.strictEqual(state.settingsCache.subsections.s1[0].schedulingHoldUntil, "2026-04-10");
+    assert.strictEqual(state.settingsCache.subsections.s1[1].schedulingHoldInheritanceReleased, true);
+    assert.strictEqual(state.settingsCache.subsections.s1[2].schedulingHoldInheritanceReleased, undefined);
+  });
+
+  it("does not release a parent when an inherited hold release has no held parent", async () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work", favorite: false }];
+    state.settingsCache.subsections = {
+      s1: [
+        { id: "parent", name: "Parent", favorite: false },
+        { id: "child", name: "Child", parentId: "parent", favorite: false }
+      ]
+    };
+
+    await sectionsModule.handleReleaseSubsectionInheritedHold("s1", "missing");
+    await sectionsModule.handleReleaseSubsectionInheritedHold("s1", "child");
+
+    assert.strictEqual(state.settingsCache.subsections.s1[0].schedulingHoldUntil, undefined);
     assert.strictEqual(state.settingsCache.subsections.s1[1].schedulingHoldInheritanceReleased, true);
   });
 

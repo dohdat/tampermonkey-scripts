@@ -69,8 +69,10 @@ describe("subsection modal layout", () => {
   it("defines subsection-specific layout styles for the redesigned modal", () => {
     const styles = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(styles.includes(".subsection-modal__layout{display:flex;flex-direction:column;gap:var(--space-1);padding-bottom:var(--space-2)}"));
-    assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) .task-modal__actions.subsection-modal__actions{margin-bottom:calc(var(--space-1-25) * -1);padding-top:var(--space-0-55);padding-bottom:var(--space-0-55)}"));
+    assert.ok(styles.includes('[data-test-skedpal="subsection-modal-panel"]{position:relative}'));
+    assert.ok(styles.includes(".subsection-modal__form{padding:var(--space-0-85) var(--space-1-25) var(--space-5);gap:var(--space-0-85);scroll-padding-bottom:var(--space-5)}"));
+    assert.ok(styles.includes(".subsection-modal__layout{display:flex;flex-direction:column;gap:var(--space-1);padding-bottom:var(--space-1)}"));
+    assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) .task-modal__actions.subsection-modal__actions{position:absolute;right:0;bottom:0;left:0;z-index:3;margin:0;padding:var(--space-0-75) var(--space-1-25) var(--space-0-85);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 calc(var(--size-1px) * -1) 0 rgba(var(--color-slate-700-rgb),.72),0 -18px 28px rgba(var(--color-slate-900-rgb),.88)}"));
     assert.ok(styles.includes(".subsection-modal__grid--top{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}"));
     assert.ok(styles.includes(".subsection-modal__grid--temporal{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}"));
     assert.ok(styles.includes(".subsection-modal__divider::before,.subsection-modal__divider::after{content:\"\";"));

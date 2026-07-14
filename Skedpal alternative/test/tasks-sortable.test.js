@@ -1061,6 +1061,82 @@ describe("task sortable", () => {
     }
   });
 
+  it("keeps a boundary reorder target when mouseup is over the dragged card", async () => {
+    installTasksSortableDomStubs();
+    const {
+      destroyTaskSortables,
+      handleTaskSortableMove,
+      syncTaskDropPreviewsForEnd
+    } = await import("../src/ui/tasks/tasks-sortable.js");
+    const { clearTaskReorderDropPreview } = await import("../src/ui/tasks/task-reorder-drop-preview.js");
+    const { clearTaskSubtaskDropPreview } = await import("../src/ui/tasks/task-subtask-drop-preview.js");
+    const originalTasks = state.tasksCache;
+    const originalSelection = state.taskSelectionIds;
+    const originalDocument = global.document;
+    const dragged = new FakeSortableNode({ taskId: "dragged" });
+    const target = new FakeSortableNode({ taskId: "target" });
+    const addRow = new FakeSortableNode({ addTaskRow: "true" });
+    const zone = new FakeSortableNode({ dropSection: "section-1" });
+    const outside = new FakeSortableNode();
+    zone.children = [target, addRow];
+    target.nextElementSibling = addRow;
+    zone.closest = (selector) => (selector === "[data-drop-section]" ? zone : null);
+    zone.getBoundingClientRect = () => ({ top: 20, bottom: 120, height: 100 });
+    dragged.setAttribute("data-test-skedpal", "task-card");
+    target.setAttribute("data-test-skedpal", "task-card");
+    addRow.setAttribute("data-test-skedpal", "task-add-row");
+    target.closest = (selector) => (selector === "[data-drop-section]" ? zone : null);
+    dragged.closest = (selector) => (
+      selector === '[data-test-skedpal="task-card"]' ? dragged : null
+    );
+
+    try {
+      state.tasksCache = [
+        { id: "dragged", title: "Dragged", section: "section-1", order: 1 },
+        { id: "target", title: "Target", section: "section-1", order: 2 }
+      ];
+      state.taskSelectionIds = new Set();
+      global.document = {
+        ...originalDocument,
+        elementsFromPoint: () => [outside],
+        querySelectorAll: () => [addRow]
+      };
+
+      handleTaskSortableMove(
+        { dragged, item: dragged, to: zone },
+        { clientX: 100, clientY: 180, target: outside }
+      );
+
+      assert.strictEqual(addRow.dataset.reorderDropPreview, "bottom");
+
+      global.document = {
+        ...originalDocument,
+        elementsFromPoint: () => [dragged],
+        querySelectorAll: () => [addRow]
+      };
+      const dropTargets = syncTaskDropPreviewsForEnd({
+        item: dragged,
+        to: zone,
+        from: zone,
+        oldIndex: 0,
+        newIndex: 0,
+        originalEvent: { clientX: 100, clientY: 180, target: dragged }
+      });
+
+      assert.strictEqual(dropTargets.skipReorder, false);
+      assert.strictEqual(dropTargets.reorderDropTarget.dropBeforeId, null);
+      assert.deepStrictEqual(dropTargets.reorderDropTarget.targetOrderIds, ["target"]);
+      assert.strictEqual(addRow.dataset.reorderDropPreview, "bottom");
+    } finally {
+      global.document = originalDocument;
+      clearTaskReorderDropPreview();
+      clearTaskSubtaskDropPreview();
+      destroyTaskSortables();
+      state.tasksCache = originalTasks;
+      state.taskSelectionIds = originalSelection;
+    }
+  });
+
   it("resolves reorder drop context from preview targets or DOM movement", async () => {
     const {
       buildSortContext,

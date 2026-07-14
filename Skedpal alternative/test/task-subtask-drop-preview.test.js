@@ -100,6 +100,63 @@ class FakeTaskZone {
   }
 }
 
+class FakeTaskZoneWrapper {
+  constructor(zone) {
+    this.zone = zone;
+  }
+
+  closest() {
+    return null;
+  }
+
+  querySelector(selector) {
+    return selector === "[data-drop-section]" ? this.zone : null;
+  }
+
+  getBoundingClientRect() {
+    return { top: 0, bottom: 240, height: 240 };
+  }
+}
+
+class FakeAddTaskRow {
+  constructor(rect = { top: 124, height: 24 }) {
+    this.dataset = { addTaskRow: "true" };
+    this.attributes = { "data-test-skedpal": "task-add-row" };
+    this.rect = { top: 124, height: 24, ...rect };
+    this.classes = new Set();
+    this.classList = {
+      add: (className) => this.classes.add(className),
+      remove: (className) => this.classes.delete(className),
+      contains: (className) => this.classes.has(className)
+    };
+  }
+
+  closest() {
+    return null;
+  }
+
+  getAttribute(name) {
+    return this.attributes[name] || null;
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+  }
+
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
+
+  getBoundingClientRect() {
+    return {
+      ...this.rect,
+      bottom: Number.isFinite(Number(this.rect.bottom))
+        ? this.rect.bottom
+        : this.rect.top + this.rect.height
+    };
+  }
+}
+
 class FakeFutureStartSeparator {
   constructor(rect = { top: 100 }) {
     this.attributes = { "data-test-skedpal": "task-future-start-separator" };
@@ -809,11 +866,265 @@ describe("task subtask drop preview", () => {
     }
   });
 
-  it("clears the empty-zone reorder line when the pointer leaves all drop zones", () => {
+  it("shows the bottom boundary reorder line when the pointer leaves below a populated zone", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    const first = new FakeTaskCard("first", { top: 20, height: 40 });
+    const last = new FakeTaskCard("last", { top: 70, height: 40 });
+    const addRow = new FakeAddTaskRow();
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    const outside = { closest: () => null };
+    zone.children = [first, last, addRow];
+    first.nextElementSibling = last;
+    last.nextElementSibling = addRow;
+    zone.getBoundingClientRect = () => ({ top: 20, bottom: 120, height: 100 });
+    state.tasksCache = [{ id: "dragged" }, { id: "first" }, { id: "last" }];
+
+    try {
+      global.document = { elementsFromPoint: () => [outside], querySelectorAll: () => [last] };
+      const preview = updateTaskReorderDropPreview(
+        { dragged, to: zone },
+        { clientX: 100, clientY: 160, target: outside }
+      );
+
+      assert.strictEqual(preview.dropBeforeId, null);
+      assert.deepStrictEqual(preview.targetOrderIds, ["first", "last"]);
+      assert.strictEqual(addRow.dataset.reorderDropPreview, "bottom");
+      assert.strictEqual(addRow.classList.contains("task-add-row--reorder-drop-before"), true);
+      assert.strictEqual(zone.dataset.reorderDropPreview, undefined);
+      assert.strictEqual(zone.classList.contains("task-add-row--reorder-drop-before"), false);
+      assert.strictEqual(last.dataset.reorderDropPreview, undefined);
+      assert.strictEqual(last.classList.contains("task-card-shell--reorder-drop-after"), false);
+
+      clearTaskReorderDropPreview();
+
+      assert.strictEqual(addRow.dataset.reorderDropPreview, undefined);
+      assert.strictEqual(addRow.classList.contains("task-add-row--reorder-drop-before"), false);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("uses a nested drop zone when Sortable reports a wrapper as the target", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    const first = new FakeTaskCard("first", { top: 20, height: 40 });
+    const last = new FakeTaskCard("last", { top: 70, height: 40 });
+    const addRow = new FakeAddTaskRow();
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    const wrapper = new FakeTaskZoneWrapper(zone);
+    const outside = { closest: () => null };
+    zone.children = [first, last, addRow];
+    first.nextElementSibling = last;
+    last.nextElementSibling = addRow;
+    zone.getBoundingClientRect = () => ({ top: 20, bottom: 120, height: 100 });
+    state.tasksCache = [{ id: "dragged" }, { id: "first" }, { id: "last" }];
+
+    try {
+      global.document = { elementsFromPoint: () => [outside], querySelectorAll: () => [addRow] };
+      const preview = updateTaskReorderDropPreview(
+        { dragged, to: wrapper },
+        { clientX: 100, clientY: 160, target: outside }
+      );
+
+      assert.strictEqual(preview.dropBeforeId, null);
+      assert.deepStrictEqual(preview.targetOrderIds, ["first", "last"]);
+      assert.strictEqual(addRow.dataset.reorderDropPreview, "bottom");
+      assert.strictEqual(addRow.classList.contains("task-add-row--reorder-drop-before"), true);
+      assert.strictEqual(wrapper.dataset, undefined);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("shows the bottom add-task reorder line when the pointer is over the add row", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    const first = new FakeTaskCard("first", { top: 20, height: 40 });
+    const addRow = new FakeAddTaskRow({ top: 72, height: 24 });
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    zone.children = [first, addRow];
+    first.nextElementSibling = addRow;
+    zone.getBoundingClientRect = () => ({ top: 20, bottom: 120, height: 100 });
+    state.tasksCache = [{ id: "dragged" }, { id: "first" }];
+
+    try {
+      global.document = { elementsFromPoint: () => [addRow], querySelectorAll: () => [addRow] };
+      const preview = updateTaskReorderDropPreview(
+        { dragged, to: zone },
+        { clientX: 100, clientY: 82, target: addRow }
+      );
+
+      assert.strictEqual(preview.dropBeforeId, null);
+      assert.deepStrictEqual(preview.targetOrderIds, ["first"]);
+      assert.strictEqual(addRow.dataset.reorderDropPreview, "bottom");
+      assert.strictEqual(addRow.classList.contains("task-add-row--reorder-drop-before"), true);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("shows the bottom add-task reorder line near the add row", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    const first = new FakeTaskCard("first", { top: 20, height: 40 });
+    const addRow = new FakeAddTaskRow({ top: 82, height: 24 });
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    const gap = { closest: (selector) => (selector === "[data-drop-section]" ? zone : null) };
+    zone.children = [first, addRow];
+    first.nextElementSibling = addRow;
+    zone.getBoundingClientRect = () => ({ top: 20, bottom: 140, height: 120 });
+    state.tasksCache = [{ id: "dragged" }, { id: "first" }];
+
+    try {
+      global.document = { elementsFromPoint: () => [gap], querySelectorAll: () => [addRow] };
+      const preview = updateTaskReorderDropPreview(
+        { dragged, to: zone },
+        { clientX: 100, clientY: 74, target: gap }
+      );
+
+      assert.strictEqual(preview.dropBeforeId, null);
+      assert.deepStrictEqual(preview.targetOrderIds, ["first"]);
+      assert.strictEqual(addRow.dataset.reorderDropPreview, "bottom");
+      assert.strictEqual(addRow.classList.contains("task-add-row--reorder-drop-before"), true);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("shows the bottom add-task reorder line near the add row when the dragged card is under the pointer", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    const first = new FakeTaskCard("first", { top: 20, height: 40 });
+    const addRow = new FakeAddTaskRow({ top: 82, height: 24 });
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    zone.children = [first, addRow];
+    first.nextElementSibling = addRow;
+    zone.getBoundingClientRect = () => ({ top: 20, bottom: 140, height: 120 });
+    dragged.closest = (selector) => (
+      selector === '[data-test-skedpal="task-card"]' ? dragged : null
+    );
+    state.tasksCache = [{ id: "dragged" }, { id: "first" }];
+
+    try {
+      global.document = { elementsFromPoint: () => [dragged], querySelectorAll: () => [addRow] };
+      const preview = updateTaskReorderDropPreview(
+        { dragged, to: zone },
+        { clientX: 100, clientY: 74, target: dragged }
+      );
+
+      assert.strictEqual(preview.dropBeforeId, null);
+      assert.deepStrictEqual(preview.targetOrderIds, ["first"]);
+      assert.strictEqual(addRow.dataset.reorderDropPreview, "bottom");
+      assert.strictEqual(addRow.classList.contains("task-add-row--reorder-drop-before"), true);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("shows the bottom add-task reorder line below a future-start separator", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    const first = new FakeTaskCard("first", { top: 20, height: 40 });
+    const addRow = new FakeAddTaskRow();
+    const separator = new FakeFutureStartSeparator({ top: 120 });
+    const future = new FakeTaskCard("future", { top: 150, height: 40 });
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    const wrapper = new FakeTaskZoneWrapper(zone);
+    const outside = { closest: () => null };
+    zone.children = [first, addRow, separator, future];
+    first.nextElementSibling = addRow;
+    addRow.nextElementSibling = separator;
+    separator.nextElementSibling = future;
+    zone.getBoundingClientRect = () => ({ top: 20, bottom: 200, height: 180 });
+    state.tasksCache = [
+      { id: "dragged" },
+      { id: "first" },
+      { id: "future", startFrom: "2099-01-01", completed: false }
+    ];
+
+    try {
+      global.document = { elementsFromPoint: () => [outside], querySelectorAll: () => [addRow] };
+      const preview = updateTaskReorderDropPreview(
+        { dragged, to: wrapper },
+        { clientX: 100, clientY: 320, target: outside }
+      );
+
+      assert.strictEqual(preview.dropBeforeId, null);
+      assert.deepStrictEqual(preview.targetOrderIds, ["first", "future"]);
+      assert.strictEqual(addRow.dataset.reorderDropPreview, "bottom");
+      assert.strictEqual(addRow.classList.contains("task-add-row--reorder-drop-before"), true);
+      assert.strictEqual(zone.dataset.reorderDropPreview, undefined);
+      assert.strictEqual(future.dataset.reorderDropPreview, undefined);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("shows the bottom add-task reorder line when all zone cards are moving", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    const child = new FakeTaskCard("child", { top: 70, height: 40 });
+    const addRow = new FakeAddTaskRow();
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    const outside = { closest: () => null };
+    zone.children = [child, addRow];
+    child.nextElementSibling = addRow;
+    zone.getBoundingClientRect = () => ({ top: 20, bottom: 120, height: 100 });
+    state.tasksCache = [{ id: "dragged" }, { id: "child", subtaskParentId: "dragged" }];
+
+    try {
+      global.document = { elementsFromPoint: () => [outside], querySelectorAll: () => [addRow] };
+      const preview = updateTaskReorderDropPreview(
+        { dragged, to: zone },
+        { clientX: 100, clientY: 180, target: outside }
+      );
+
+      assert.strictEqual(preview.dropBeforeId, null);
+      assert.deepStrictEqual(preview.targetOrderIds, []);
+      assert.strictEqual(addRow.dataset.reorderDropPreview, "bottom");
+      assert.strictEqual(addRow.classList.contains("task-add-row--reorder-drop-before"), true);
+      assert.strictEqual(zone.dataset.reorderDropPreview, undefined);
+      assert.strictEqual(zone.classList.contains("task-drop-zone--reorder-drop-empty"), false);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("shows the top boundary reorder line when the pointer leaves above a populated zone", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    const first = new FakeTaskCard("first", { top: 20, height: 40 });
+    const last = new FakeTaskCard("last", { top: 70, height: 40 });
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    const outside = { closest: () => null };
+    zone.children = [first, last];
+    first.nextElementSibling = last;
+    zone.getBoundingClientRect = () => ({ top: 20, bottom: 120, height: 100 });
+    state.tasksCache = [{ id: "dragged" }, { id: "first" }, { id: "last" }];
+
+    try {
+      global.document = { elementsFromPoint: () => [outside], querySelectorAll: () => [first] };
+      const preview = updateTaskReorderDropPreview(
+        { dragged, to: zone },
+        { clientX: 100, clientY: 4, target: outside }
+      );
+
+      assert.strictEqual(preview.dropBeforeId, "first");
+      assert.deepStrictEqual(preview.targetOrderIds, ["first", "last"]);
+      assert.strictEqual(first.dataset.reorderDropPreview, "before");
+      assert.strictEqual(first.classList.contains("task-card-shell--reorder-drop-before"), true);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("keeps the empty-zone reorder line when the pointer leaves below an empty zone", () => {
     const originalDocument = global.document;
     const dragged = new FakeTaskCard("dragged");
     const zone = new FakeTaskZone({ dropSection: "section-1" });
     const outside = { closest: () => null };
+    zone.getBoundingClientRect = () => ({ top: 20, bottom: 120, height: 100 });
     state.tasksCache = [{ id: "dragged" }];
 
     try {
@@ -832,10 +1143,10 @@ describe("task subtask drop preview", () => {
         { clientX: 100, clientY: 420, target: outside }
       );
 
-      assert.strictEqual(preview, null);
-      assert.strictEqual(getActiveTaskReorderDropTarget(), null);
-      assert.strictEqual(zone.dataset.reorderDropPreview, undefined);
-      assert.strictEqual(zone.classList.contains("task-drop-zone--reorder-drop-empty"), false);
+      assert.strictEqual(preview.dropBeforeId, null);
+      assert.deepStrictEqual(preview.targetOrderIds, []);
+      assert.strictEqual(zone.dataset.reorderDropPreview, "empty");
+      assert.strictEqual(zone.classList.contains("task-drop-zone--reorder-drop-empty"), true);
     } finally {
       global.document = originalDocument;
     }
@@ -852,6 +1163,7 @@ describe("task subtask drop preview", () => {
         querySelectorAll: (selector) => {
           assert.ok(selector.includes("[data-reorder-drop-preview]"));
           assert.ok(selector.includes(".task-drop-zone--reorder-drop-empty"));
+          assert.ok(selector.includes(".task-add-row--reorder-drop-before"));
           return [zone];
         }
       };

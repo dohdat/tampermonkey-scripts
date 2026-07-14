@@ -1,8 +1,11 @@
 import {
+  ADD_TASK_ROW_TEST_ID,
   TASK_DRAG_HIDDEN_CLASS,
   TASK_FUTURE_START_SEPARATOR_TEST_ID,
+  TASK_REORDER_DROP_ADD_ROW_SLOP_PX,
   TASK_REORDER_DROP_AFTER_CLASS,
   TASK_REORDER_DROP_BEFORE_CLASS,
+  TASK_REORDER_DROP_BOTTOM_CLASS,
   TASK_REORDER_DROP_EMPTY_CLASS,
   TWO
 } from "../constants.js";
@@ -13,6 +16,7 @@ import { resolveTaskDropTargetMeta } from "./task-drop-target-meta.js";
 const TASK_CARD_SELECTOR = '[data-test-skedpal="task-card"]';
 const TASK_DROP_ZONE_SELECTOR = "[data-drop-section]";
 const REORDER_DROP_PREVIEW_ATTR = "data-reorder-drop-preview";
+const ADD_TASK_ROW_SELECTOR = `[data-test-skedpal="${ADD_TASK_ROW_TEST_ID}"]`;
 const FUTURE_START_SEPARATOR_SELECTOR =
   `[data-test-skedpal="${TASK_FUTURE_START_SEPARATOR_TEST_ID}"]`;
 
@@ -67,13 +71,37 @@ function getDropZone(node) {
   return node?.closest?.(TASK_DROP_ZONE_SELECTOR) || null;
 }
 
+function getFallbackDropZone(fallbackZone) {
+  return (
+    getDropZone(fallbackZone) ||
+    fallbackZone?.querySelector?.(TASK_DROP_ZONE_SELECTOR) ||
+    fallbackZone ||
+    null
+  );
+}
+
 function getPointerDropZone(originalEvent, fallbackZone) {
   const nodeZone = getPointerNodes(originalEvent)
     .map((node) => getDropZone(node))
     .find(Boolean);
   if (nodeZone) {return nodeZone;}
   if (hasPointerHitTest(originalEvent)) {return null;}
-  return getDropZone(fallbackZone) || fallbackZone || null;
+  return getFallbackDropZone(fallbackZone);
+}
+
+function getZoneBoundaryPosition(zone, originalEvent) {
+  const pointerY = Number(originalEvent?.clientY);
+  const rect = zone?.getBoundingClientRect?.();
+  const top = Number(rect?.top);
+  const bottom = Number.isFinite(Number(rect?.bottom))
+    ? Number(rect.bottom)
+    : top + Number(rect?.height);
+  if (!Number.isFinite(pointerY) || !Number.isFinite(top) || !Number.isFinite(bottom)) {
+    return "";
+  }
+  if (pointerY < top) {return "top";}
+  if (pointerY > bottom) {return "bottom";}
+  return "";
 }
 
 function isHiddenTaskDropNode(node) {
@@ -125,6 +153,55 @@ function getTaskIdsFromZoneDom(zone, excludedIds = new Set()) {
     .filter((taskId) => taskId && !excludedIds.has(taskId));
 }
 
+function getTaskCardsFromZoneDom(zone, excludedIds = new Set()) {
+  return Array.from(zone?.children || [])
+    .filter((child) => !isHiddenTaskDropNode(child))
+    .map((child) => getTaskCard(child))
+    .filter((card, index, cards) => {
+      const taskId = card?.dataset?.taskId || "";
+      return taskId && !excludedIds.has(taskId) && cards.indexOf(card) === index;
+    });
+}
+
+function isAddTaskRow(node) {
+  return Boolean(
+    node?.dataset?.addTaskRow === "true" ||
+    node?.getAttribute?.("data-test-skedpal") === ADD_TASK_ROW_TEST_ID ||
+    node?.classList?.contains?.("task-add-row")
+  );
+}
+
+function getAddTaskRowFromZone(zone) {
+  return Array.from(zone?.children || [])
+    .find((child) => !isHiddenTaskDropNode(child) && isAddTaskRow(child)) ||
+    zone?.querySelector?.(ADD_TASK_ROW_SELECTOR) ||
+    null;
+}
+
+function getPointerAddTaskRow(originalEvent, zone) {
+  const pointerAddRow = getPointerNodes(originalEvent)
+    .map((node) => {
+      if (isAddTaskRow(node)) {return node;}
+      return node?.closest?.(ADD_TASK_ROW_SELECTOR) || null;
+    })
+    .find(Boolean);
+  if (pointerAddRow) {return pointerAddRow;}
+  const addRow = getAddTaskRowFromZone(zone);
+  const pointerY = Number(originalEvent?.clientY);
+  const rect = addRow?.getBoundingClientRect?.();
+  const top = Number(rect?.top);
+  const bottom = Number.isFinite(Number(rect?.bottom))
+    ? Number(rect.bottom)
+    : top + Number(rect?.height);
+  if (!Number.isFinite(pointerY) || !Number.isFinite(top) || !Number.isFinite(bottom)) {
+    return null;
+  }
+  return pointerY >= top - TASK_REORDER_DROP_ADD_ROW_SLOP_PX &&
+    pointerY <= bottom + TASK_REORDER_DROP_ADD_ROW_SLOP_PX
+    ? addRow
+    : null;
+}
+
 function buildEmptyPreviewTarget({
   zone,
   targetOrderIds,
@@ -143,6 +220,139 @@ function buildEmptyPreviewTarget({
     targetSubsection,
     targetParent
   };
+}
+
+function buildZoneBoundaryPreviewTarget({
+  evt,
+  zone,
+  boundary,
+  movedSubtreeIds,
+  targetOrderIds,
+  targetSection,
+  targetSubsection,
+  targetParent
+}) {
+  const cards = getTaskCardsFromZoneDom(zone, movedSubtreeIds);
+  const isTop = boundary === "top";
+  if (!isTop) {
+    const addRow = getAddTaskRowFromZone(zone);
+    if (addRow) {
+      return {
+        addRow,
+        card: null,
+        zone,
+        position: "bottom",
+        dropBeforeId: null,
+        targetOrderIds,
+        targetSection,
+        targetSubsection,
+        targetParent
+      };
+    }
+  }
+  if (!cards.length) {
+    return buildEmptyPreviewTarget({
+      zone,
+      targetOrderIds,
+      targetSection,
+      targetSubsection,
+      targetParent
+    });
+  }
+  if (!isTop) {
+    const lastCard = cards[cards.length - 1];
+    if (isNoopReorderPreview({ evt, zone, movedSubtreeIds, targetOrderIds, dropBeforeId: null })) {
+      return null;
+    }
+    return {
+      addRow: null,
+      card: lastCard,
+      zone,
+      position: "after",
+      dropBeforeId: null,
+      targetOrderIds,
+      targetSection,
+      targetSubsection,
+      targetParent
+    };
+  }
+  const card = isTop ? cards[0] : cards[cards.length - 1];
+  const dropBeforeId = card.dataset.taskId;
+  if (isNoopReorderPreview({ evt, zone, movedSubtreeIds, targetOrderIds, dropBeforeId })) {
+    return null;
+  }
+  return {
+    addRow: null,
+    card,
+    zone,
+    position: isTop ? "before" : "after",
+    dropBeforeId,
+    targetOrderIds,
+    targetSection,
+    targetSubsection,
+    targetParent
+  };
+}
+
+function getPreviewPointerZone(card, originalEvent, fallbackZone) {
+  if (card) {
+    return getDropZone(card) || fallbackZone;
+  }
+  return getPointerDropZone(originalEvent, fallbackZone);
+}
+
+function getPreviewBoundary(card, pointerZone, fallbackZone, originalEvent) {
+  if (card) {return "";}
+  const zone = pointerZone || fallbackZone;
+  if (zone && getPointerAddTaskRow(originalEvent, zone)) {
+    return "bottom";
+  }
+  if (!pointerZone) {
+    return getZoneBoundaryPosition(fallbackZone, originalEvent);
+  }
+  return "";
+}
+
+function getPreviewZoneContext(evt, originalEvent, card) {
+  const fallbackZone = getFallbackDropZone(evt?.to);
+  const pointerZone = getPreviewPointerZone(card, originalEvent, fallbackZone);
+  const boundary = getPreviewBoundary(card, pointerZone, fallbackZone, originalEvent);
+  const zone = pointerZone || (boundary ? fallbackZone : null);
+  return {
+    zone,
+    boundary
+  };
+}
+
+function buildZoneOnlyPreviewTarget({
+  evt,
+  zone,
+  boundary,
+  movedSubtreeIds,
+  targetOrderIds,
+  targetSection,
+  targetSubsection,
+  targetParent
+}) {
+  if (boundary) {
+    return buildZoneBoundaryPreviewTarget({
+      evt,
+      zone,
+      boundary,
+      movedSubtreeIds,
+      targetOrderIds,
+      targetSection,
+      targetSubsection,
+      targetParent
+    });
+  }
+  return buildEmptyPreviewTarget({
+    zone,
+    targetOrderIds,
+    targetSection,
+    targetSubsection,
+    targetParent
+  });
 }
 
 function isNoopReorderPreview({ evt, zone, movedSubtreeIds, targetOrderIds, dropBeforeId }) {
@@ -291,19 +501,24 @@ export function isTaskReorderPointerOnDraggedTask(evt, originalEvent) {
 
 function buildPreviewTarget(evt, originalEvent) {
   const movedSubtreeIds = getMovedSubtreeIds(evt);
-  if (isPointerOnMovedTask(evt, originalEvent, movedSubtreeIds)) {return null;}
+  const pointerOnMovedTask = isPointerOnMovedTask(evt, originalEvent, movedSubtreeIds);
   const card = getPreviewCard(evt, originalEvent, movedSubtreeIds);
   const pointerY = Number(originalEvent?.clientY);
-  const zone = card ? getDropZone(card) || evt?.to : getPointerDropZone(originalEvent, evt?.to);
+  const { zone, boundary } = getPreviewZoneContext(evt, originalEvent, card);
+  if (pointerOnMovedTask && !boundary) {return null;}
   if (!zone) {return null;}
-  if (!areDraggedTasksAllFutureStart(evt) && isFutureStartDropRegion(zone, card, originalEvent)) {
+  const isBottomAddTaskBoundary = !card && boundary === "bottom" && getAddTaskRowFromZone(zone);
+  if (!isBottomAddTaskBoundary && !areDraggedTasksAllFutureStart(evt) && isFutureStartDropRegion(zone, card, originalEvent)) {
     return null;
   }
   const { targetSection, targetSubsection, targetParent } = resolveTaskDropTargetMeta(zone);
   const targetOrderIds = getTaskIdsFromZoneDom(zone, movedSubtreeIds);
   if (!card) {
-    return buildEmptyPreviewTarget({
+    return buildZoneOnlyPreviewTarget({
+      evt,
       zone,
+      boundary,
+      movedSubtreeIds,
       targetOrderIds,
       targetSection,
       targetSubsection,
@@ -324,6 +539,14 @@ function buildPreviewTarget(evt, originalEvent) {
 }
 
 function applyTaskReorderDropPreview(preview) {
+  if (preview.addRow) {
+    preview.addRow.classList?.add?.(TASK_REORDER_DROP_BOTTOM_CLASS);
+    preview.addRow.setAttribute?.(REORDER_DROP_PREVIEW_ATTR, "bottom");
+    if (preview.addRow.dataset) {
+      preview.addRow.dataset.reorderDropPreview = "bottom";
+    }
+    return;
+  }
   if (preview.card) {
     const className = preview.position === "before"
       ? TASK_REORDER_DROP_BEFORE_CLASS
@@ -335,16 +558,20 @@ function applyTaskReorderDropPreview(preview) {
     }
     return;
   }
-  preview.zone.classList?.add?.(TASK_REORDER_DROP_EMPTY_CLASS);
-  preview.zone.setAttribute?.(REORDER_DROP_PREVIEW_ATTR, "empty");
+  const className = preview.position === "bottom"
+    ? TASK_REORDER_DROP_BOTTOM_CLASS
+    : TASK_REORDER_DROP_EMPTY_CLASS;
+  preview.zone.classList?.add?.(className);
+  preview.zone.setAttribute?.(REORDER_DROP_PREVIEW_ATTR, preview.position);
   if (preview.zone.dataset) {
-    preview.zone.dataset.reorderDropPreview = "empty";
+    preview.zone.dataset.reorderDropPreview = preview.position;
   }
 }
 
 function clearTaskReorderDropPreviewNode(node) {
   node?.classList?.remove?.(TASK_REORDER_DROP_BEFORE_CLASS);
   node?.classList?.remove?.(TASK_REORDER_DROP_AFTER_CLASS);
+  node?.classList?.remove?.(TASK_REORDER_DROP_BOTTOM_CLASS);
   node?.classList?.remove?.(TASK_REORDER_DROP_EMPTY_CLASS);
   node?.removeAttribute?.(REORDER_DROP_PREVIEW_ATTR);
   if (node?.dataset) {
@@ -359,6 +586,7 @@ function clearDocumentTaskReorderDropPreviews() {
     `[${REORDER_DROP_PREVIEW_ATTR}]`,
     `.${TASK_REORDER_DROP_BEFORE_CLASS}`,
     `.${TASK_REORDER_DROP_AFTER_CLASS}`,
+    `.${TASK_REORDER_DROP_BOTTOM_CLASS}`,
     `.${TASK_REORDER_DROP_EMPTY_CLASS}`
   ].join(",");
   Array.from(querySelectorAll.call(globalThis.document, selector))
@@ -367,6 +595,7 @@ function clearDocumentTaskReorderDropPreviews() {
 
 export function clearTaskReorderDropPreview(preview = activePreview) {
   if (preview) {
+    clearTaskReorderDropPreviewNode(preview.addRow);
     clearTaskReorderDropPreviewNode(preview.card);
     clearTaskReorderDropPreviewNode(preview.zone);
     if (activePreview === preview) {

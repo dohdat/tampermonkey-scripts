@@ -245,7 +245,7 @@ export const TASK_CARD_SELECTOR = "[data-task-id]";
 export const TASK_SELECTED_CLASS = "sortable-selected";
 export const TASK_SELECTION_MIN_COUNT = TWO;
 export const TASK_SUBTASK_DROP_MIDDLE_BAND_RATIO = 0.65, TASK_SUBTASK_DROP_EDGE_BAND_DIVISOR = TWO, TASK_SUBTASK_DROP_BODY_HORIZONTAL_RATIO = 0.25, TASK_SUBTASK_DROP_REORDER_ZONE_MAX_PX = 96;
-export const TASK_REORDER_DROP_BEFORE_CLASS = "task-card-shell--reorder-drop-before", TASK_REORDER_DROP_AFTER_CLASS = "task-card-shell--reorder-drop-after", TASK_REORDER_DROP_EMPTY_CLASS = "task-drop-zone--reorder-drop-empty";
+export const TASK_REORDER_DROP_BEFORE_CLASS = "task-card-shell--reorder-drop-before", TASK_REORDER_DROP_AFTER_CLASS = "task-card-shell--reorder-drop-after", TASK_REORDER_DROP_EMPTY_CLASS = "task-drop-zone--reorder-drop-empty", TASK_REORDER_DROP_BOTTOM_CLASS = "task-add-row--reorder-drop-before", TASK_REORDER_DROP_ADD_ROW_SLOP_PX = 12;
 export const TASK_DROP_SETTLE_CLASS = "task-card-shell--drop-settle", TASK_DROP_SETTLE_HIGHLIGHT_MS = FIVE * ONE_HUNDRED + TWENTY;
 export const sortableHighlightClasses = ["ring-1", "ring-lime-400/50"];
 export const TASK_FUTURE_START_SEPARATOR_TEST_ID = "task-future-start-separator", TASK_FUTURE_START_COLLAPSE_LABEL = "Collapse future-start tasks", TASK_FUTURE_START_EXPAND_LABEL = "Expand future-start tasks", TASK_SEQUENTIAL_FUTURE_BLOCKED_TOOLTIP_PREFIX = "Waiting for earlier sequential task";

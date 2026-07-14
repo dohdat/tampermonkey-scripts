@@ -502,13 +502,15 @@ function handleTaskSortableStart(event, taskList) {
   });
 }
 
-function syncTaskDropPreviewsForEnd(event) {
+export function syncTaskDropPreviewsForEnd(event) {
   const syncedSubtaskDrop = syncTaskSubtaskDropPreviewForEnd(event);
-  const skipReorder = !syncedSubtaskDrop && isTaskReorderPointerOnDraggedTask(
+  const existingReorderDropTarget = getActiveTaskReorderDropTarget();
+  const pointerOnDraggedTask = !syncedSubtaskDrop && isTaskReorderPointerOnDraggedTask(
     activeTaskSortableMoveEvent || event,
     event?.originalEvent || null
   );
-  if (!syncedSubtaskDrop && !skipReorder) {
+  const skipReorder = pointerOnDraggedTask && !existingReorderDropTarget;
+  if (!syncedSubtaskDrop && !skipReorder && !(pointerOnDraggedTask && existingReorderDropTarget)) {
     syncTaskReorderDropPreviewForEnd(event);
   }
   const subtaskDropTargetId = getActiveTaskSubtaskDropPreviewTargetId();

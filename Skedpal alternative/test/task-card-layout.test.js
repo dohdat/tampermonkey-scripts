@@ -73,10 +73,13 @@ describe("task card layout styles", () => {
       css.includes(".task-card-shell--reorder-drop-before::before,.task-card-shell--reorder-drop-after::before{content:\"\";position:absolute;left:calc((var(--size-26px) * 2) + var(--space-0-6) + var(--size-8px));right:0;height:var(--size-2px)")
     );
     assert.ok(
-      css.includes(".task-card-shell--reorder-drop-before::after,.task-card-shell--reorder-drop-after::after,.task-drop-zone--reorder-drop-empty::after{content:\"\";position:absolute;left:calc((var(--size-26px) * 2) + var(--space-0-6) - var(--size-4px));width:var(--size-8px);height:var(--size-8px)")
+      css.includes(".task-card-shell--reorder-drop-before::after,.task-card-shell--reorder-drop-after::after,.task-drop-zone--reorder-drop-empty::after,.task-add-row--reorder-drop-before::after{content:\"\";position:absolute;left:calc((var(--size-26px) * 2) + var(--space-0-6) - var(--size-4px));width:var(--size-8px);height:var(--size-8px)")
     );
     assert.ok(
       css.includes(".task-drop-zone--reorder-drop-empty::before{content:\"\";position:absolute;left:calc((var(--size-26px) * 2) + var(--space-0-6) + var(--size-8px));right:0;top:var(--space-0-4);height:var(--size-2px)")
+    );
+    assert.ok(
+      css.includes(".task-add-row--reorder-drop-before::before{content:\"\";position:absolute;left:calc((var(--size-26px) * 2) + var(--space-0-6) + var(--size-8px));right:0;top:calc(var(--space-0-4) * -1);height:var(--size-2px)")
     );
     assert.ok(
       css.includes(".task-card-shell.sortable-ghost,.task-card-shell.sortable-chosen:not(.sortable-drag){opacity:.36;transform:none;filter:none}")

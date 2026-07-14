@@ -85,13 +85,13 @@ describe("task card layout styles", () => {
       css.includes(".task-card-shell.sortable-ghost,.task-card-shell.sortable-chosen:not(.sortable-drag){opacity:.36;transform:none;filter:none}")
     );
     assert.ok(
-      css.includes(".task-card-shell.sortable-drag{z-index:var(--z-modal);opacity:1!important;transform:translate3d(var(--space-0-5),calc(var(--space-0-3) * -1),0);filter:drop-shadow")
+      css.includes(".task-card-shell.sortable-drag{z-index:var(--z-modal);opacity:.68!important;transform:translate3d(var(--space-0-5),calc(var(--space-0-3) * -1),0);filter:drop-shadow")
     );
     assert.ok(
-      !css.includes(".task-card-shell.sortable-drag{z-index:var(--z-modal);opacity:1!important;transform:translate3d(var(--space-0-5),calc(var(--space-0-3) * -1),0) scale(")
+      !css.includes(".task-card-shell.sortable-drag{z-index:var(--z-modal);opacity:.68!important;transform:translate3d(var(--space-0-5),calc(var(--space-0-3) * -1),0) scale(")
     );
     assert.ok(
-      css.includes(".task-card-shell.sortable-drag [data-test-skedpal=\"task-card-surface\"]{border-color:rgba(var(--color-lime-300-rgb),.86)!important;box-shadow:")
+      css.includes(".task-card-shell.sortable-drag [data-test-skedpal=\"task-card-surface\"]{border-color:rgba(var(--color-lime-300-rgb),.72)!important;box-shadow:")
     );
     assert.ok(
       css.includes(".task-title-cluster{display:flex;align-items:center;gap:var(--space-0-3);flex:1 1 auto;min-width:0}")

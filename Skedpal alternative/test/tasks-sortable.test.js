@@ -1039,7 +1039,7 @@ describe("task sortable", () => {
         item: dragged,
         related: target,
         to: zone,
-        originalEvent: { clientX: 300, clientY: 33 }
+        originalEvent: { clientX: 195, clientY: 33 }
       });
 
       assert.strictEqual(reorderTarget.dropBeforeId, "target");

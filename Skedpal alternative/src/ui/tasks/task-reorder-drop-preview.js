@@ -12,6 +12,7 @@ import {
 import { state } from "../state/page-state.js";
 import { getTaskAndDescendants, isStartFromNotToday } from "../utils.js";
 import { resolveTaskDropTargetMeta } from "./task-drop-target-meta.js";
+import { isPointerInTaskCardBody } from "./task-subtask-drop-preview.js";
 
 const TASK_CARD_SELECTOR = '[data-test-skedpal="task-card"]';
 const TASK_DROP_ZONE_SELECTOR = "[data-drop-section]";
@@ -478,6 +479,18 @@ function getPrimaryDraggedTaskId(evt) {
   return evt?.dragged?.dataset?.taskId || evt?.item?.dataset?.taskId || "";
 }
 
+function isPointerInTaskCardBodyForReorder(card, originalEvent) {
+  if (!card) {return false;}
+  return isPointerInTaskCardBody(card, Number(originalEvent?.clientX), originalEvent);
+}
+
+function shouldBlockFutureStartReorder(evt, zone, card, originalEvent, isBottomAddTaskBoundary) {
+  if (isBottomAddTaskBoundary || areDraggedTasksAllFutureStart(evt)) {
+    return false;
+  }
+  return isFutureStartDropRegion(zone, card, originalEvent);
+}
+
 function isPointerOnMovedTask(evt, originalEvent, movedSubtreeIds) {
   const primaryDraggedTaskId = getPrimaryDraggedTaskId(evt);
   const isMovedCard = (card) => {
@@ -504,11 +517,14 @@ function buildPreviewTarget(evt, originalEvent) {
   const pointerOnMovedTask = isPointerOnMovedTask(evt, originalEvent, movedSubtreeIds);
   const card = getPreviewCard(evt, originalEvent, movedSubtreeIds);
   const pointerY = Number(originalEvent?.clientY);
+  if (isPointerInTaskCardBodyForReorder(card, originalEvent)) {
+    return null;
+  }
   const { zone, boundary } = getPreviewZoneContext(evt, originalEvent, card);
   if (pointerOnMovedTask && !boundary) {return null;}
   if (!zone) {return null;}
   const isBottomAddTaskBoundary = !card && boundary === "bottom" && getAddTaskRowFromZone(zone);
-  if (!isBottomAddTaskBoundary && !areDraggedTasksAllFutureStart(evt) && isFutureStartDropRegion(zone, card, originalEvent)) {
+  if (shouldBlockFutureStartReorder(evt, zone, card, originalEvent, isBottomAddTaskBoundary)) {
     return null;
   }
   const { targetSection, targetSubsection, targetParent } = resolveTaskDropTargetMeta(zone);

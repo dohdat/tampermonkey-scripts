@@ -69,6 +69,8 @@ describe("subsection modal layout", () => {
   it("defines subsection-specific layout styles for the redesigned modal", () => {
     const styles = readProjectFile("styles", "tailwind.input.css");
 
+    assert.ok(styles.includes(".subsection-modal__layout{display:flex;flex-direction:column;gap:var(--space-1);padding-bottom:var(--space-2)}"));
+    assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) .task-modal__actions.subsection-modal__actions{margin-bottom:calc(var(--space-1-25) * -1);padding-top:var(--space-0-55);padding-bottom:var(--space-0-55)}"));
     assert.ok(styles.includes(".subsection-modal__grid--top{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}"));
     assert.ok(styles.includes(".subsection-modal__grid--temporal{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}"));
     assert.ok(styles.includes(".subsection-modal__divider::before,.subsection-modal__divider::after{content:\"\";"));

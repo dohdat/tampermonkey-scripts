@@ -377,7 +377,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .field-label__required{color:var(--color-lime-400);font-weight:var(--font-weight-bold);margin-left:var(--space-0-15)}
 .task-modal__actions--spaced{margin-top:var(--space-0-75);padding-top:var(--space-0-85);border-top:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.6)}
 .subsection-modal__form{padding:var(--space-0-85) var(--space-1-25) var(--space-1-25);gap:var(--space-0-85)}
-.subsection-modal__layout{display:flex;flex-direction:column;gap:var(--space-1)}
+.subsection-modal__layout{display:flex;flex-direction:column;gap:var(--space-1);padding-bottom:var(--space-2)}
 .subsection-modal__grid{display:grid;gap:var(--space-0-75)}
 .subsection-modal__grid--top{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 .subsection-modal__grid--temporal{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
@@ -398,6 +398,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .subsection-modal__checkbox{width:var(--space-0-95);height:var(--space-0-95);accent-color:var(--color-lime-400);cursor:pointer}
 .subsection-modal__timemap-pills{align-content:flex-start}
 .subsection-modal__actions{margin-top:0}
+.task-modal__panel:has(> .task-modal__header) .task-modal__actions.subsection-modal__actions{margin-bottom:calc(var(--space-1-25) * -1);padding-top:var(--space-0-55);padding-bottom:var(--space-0-55)}
 .subsection-modal__form .field-label{font-size:var(--font-size-xs);letter-spacing:var(--letter-spacing-wide);color:var(--color-slate-400)}
 .subsection-modal__form .field-input{min-height:calc(var(--space-2-5) + var(--size-4px));border-color:rgba(var(--color-slate-700-rgb),.85);background:rgba(var(--color-slate-900-rgb),.92)}
 .subsection-modal__form .priority-dropdown__trigger{min-height:calc(var(--space-2-5) + var(--size-4px));padding-top:var(--space-0-45);padding-bottom:var(--space-0-45);font-size:var(--font-size-sm);line-height:var(--line-height-tight);border-color:rgba(var(--color-slate-700-rgb),.85)!important;background:rgba(var(--color-slate-900-rgb),.92)}

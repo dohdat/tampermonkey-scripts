@@ -1,5 +1,6 @@
 import assert from "assert";
 import { beforeEach, describe, it } from "mocha";
+import { SUBSECTION_HOLD_UNTIL_RELEASE } from "../src/constants.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -65,6 +66,7 @@ describe("tasks render helpers", () => {
     const themeColors = {
       green500: "#22c55e",
       orange500: "#f97316",
+      amber400: "#fbbf24",
       lime400: "#a3e635",
       sky400: "#38bdf8"
     };
@@ -73,6 +75,8 @@ describe("tasks render helpers", () => {
       caretRightIconSvg: "<svg></svg>",
       editIconSvg: "<svg></svg>",
       favoriteIconSvg: "<svg></svg>",
+      holdIconSvg: "<svg></svg>",
+      releaseHoldIconSvg: "<svg data-release='true'></svg>",
       removeIconSvg: "<svg></svg>",
       subtaskIconSvg: "<svg></svg>",
       sortIconSvg: "<svg></svg>"
@@ -92,11 +96,28 @@ describe("tasks render helpers", () => {
       icons
     });
     const noSectionSubsectionButtons = buildSubsectionActionButtons({
-      sub: { id: "sub-loose", favorite: true },
+      sub: { id: "sub-loose", favorite: true, schedulingHoldUntil: "2026-04-10" },
       sectionId: "section-home",
       isNoSection: true,
       themeColors,
-      icons
+      icons,
+      isSchedulingOnHold: true
+    });
+    const legacyHoldSubsectionButtons = buildSubsectionActionButtons({
+      sub: { id: "sub-legacy", favorite: false, schedulingPausedUntil: "2026-04-11" },
+      sectionId: "section-home",
+      isNoSection: false,
+      themeColors,
+      icons,
+      isSchedulingOnHold: true
+    });
+    const indefiniteHoldSubsectionButtons = buildSubsectionActionButtons({
+      sub: { id: "sub-indefinite", favorite: false, schedulingHoldUntil: SUBSECTION_HOLD_UNTIL_RELEASE },
+      sectionId: "section-home",
+      isNoSection: false,
+      themeColors,
+      icons,
+      isSchedulingOnHold: true
     });
     const defaultSectionButtons = buildSectionActionButtons({
       section: { id: "section-work-default", favorite: true },
@@ -132,6 +153,18 @@ describe("tasks render helpers", () => {
       subsectionButtons.sortSubBtn.attributes["aria-label"],
       "Sort tasks by priority"
     );
+    assert.strictEqual(
+      subsectionButtons.holdSubBtn.attributes["aria-label"],
+      "Put subsection on hold"
+    );
+    assert.strictEqual(subsectionButtons.holdSubBtn.dataset.holdSubsection, "sub-cleaning");
+    assert.strictEqual(subsectionButtons.holdSubBtn.dataset.holdActive, "false");
+    assert.strictEqual(subsectionButtons.holdSubBtn.innerHTML, icons.holdIconSvg);
+    assert.strictEqual(legacyHoldSubsectionButtons.holdSubBtn.dataset.holdUntil, "2026-04-11");
+    assert.strictEqual(
+      indefiniteHoldSubsectionButtons.holdSubBtn.attributes["aria-label"],
+      "Release hold"
+    );
     assert.strictEqual(sectionButtons.editSectionBtn.attributes["aria-label"], "Edit section");
     assert.strictEqual(sectionButtons.zoomSectionBtn, undefined);
     assert.strictEqual(
@@ -146,6 +179,12 @@ describe("tasks render helpers", () => {
     assert.strictEqual(sectionButtons.favoriteSectionBtn.attributes["aria-label"], "Favorite section");
     assert.strictEqual(subsectionButtons.favoriteSubBtn.className.includes("favorite-active"), false);
     assert.ok(noSectionSubsectionButtons.favoriteSubBtn.className.includes("favorite-active"));
+    assert.ok(noSectionSubsectionButtons.holdSubBtn.className.includes("subsection-hold-active"));
+    assert.strictEqual(noSectionSubsectionButtons.holdSubBtn.innerHTML, icons.releaseHoldIconSvg);
+    assert.strictEqual(
+      noSectionSubsectionButtons.holdSubBtn.attributes["aria-label"],
+      "Remove hold until 2026-04-10"
+    );
     assert.strictEqual(noSectionSubsectionButtons.addChildSubBtn.dataset.sectionId, "");
     assert.strictEqual(noSectionSubsectionButtons.addChildSubBtn.attributes["aria-label"], "Add subsection");
     assert.strictEqual(dragHandle.dataset.subsectionDragHandle, "sub-cleaning");

@@ -11,15 +11,7 @@ import { state } from "../state/page-state.js";
 import { getTaskAndDescendants } from "../utils.js";
 import { showUndoBanner } from "../notifications.js";
 import { computeSubsectionPrioritySortUpdates } from "./tasks.js";
-import {
-  openSubsectionModal,
-  handleAddSubsection,
-  handleToggleSectionFavorite,
-  handleToggleSubsectionFavorite,
-  handleRenameSection,
-  handleRemoveSection,
-  handleRemoveSubsection
-} from "../sections.js";
+import { handleAddSubsection, openSubsectionModal } from "../sections.js";
 import { navigateToZoomFilter, setZoomFilter } from "../navigation.js";
 import {
   openRepeatCompleteModal,
@@ -63,6 +55,7 @@ import {
 } from "./task-completion-feedback.js";
 import { buildTaskCompletionActivityMessage } from "./task-completion-activity.js";
 import { handleSubsectionCollapseAction } from "./task-subsection-disclosure.js";
+import { handleSectionSubsectionActions } from "./task-list-section-actions.js";
 export { handleTaskTitleClick, handleTaskTitleDoubleClick } from "./task-inline-edit.js";
 
 function formatTaskCountLabel(count, action) {
@@ -186,6 +179,11 @@ function parseTaskListClick(btn) {
     removeSectionId: btn.dataset.removeSection,
     editSubsectionId: btn.dataset.editSubsection,
     favoriteSubsectionId: btn.dataset.favoriteSubsection,
+    holdSubsectionId: btn.dataset.holdSubsection,
+    holdActive: btn.dataset.holdActive,
+    holdInherited: btn.dataset.holdInherited,
+    holdSourceSubsectionId: btn.dataset.holdSourceSubsection,
+    holdUntil: btn.dataset.holdUntil,
     removeSubsectionId: btn.dataset.removeSubsection,
     parentSectionId: btn.dataset.parentSection,
     sortSubsectionPriorityId: btn.dataset.sortSubsectionPriority,
@@ -270,6 +268,7 @@ async function handleTaskComplete(completeTaskId, completeBtn = null) {
     }
   );
 }
+
 function handleZoomAction(action) {
   const handlers = [
     {
@@ -313,37 +312,6 @@ async function handleChildSubsectionSubmit(btn, submitChildSubsectionId) {
   form?.classList.add("hidden");
 }
 
-async function handleSectionActions(action) {
-  if (action.favoriteSectionId !== undefined) {
-    await handleToggleSectionFavorite(action.favoriteSectionId);
-    return true;
-  }
-  if (action.editSectionId !== undefined) {
-    await handleRenameSection(action.editSectionId);
-    return true;
-  }
-  if (action.removeSectionId !== undefined) {
-    await handleRemoveSection(action.removeSectionId);
-    return true;
-  }
-  return false;
-}
-
-async function handleSubsectionActions(action) {
-  if (action.favoriteSubsectionId !== undefined) {
-    await handleToggleSubsectionFavorite(action.parentSectionId, action.favoriteSubsectionId);
-    return true;
-  }
-  if (action.editSubsectionId !== undefined) {
-    openSubsectionModal(action.parentSectionId || "", "", action.editSubsectionId);
-    return true;
-  }
-  if (action.removeSubsectionId !== undefined) {
-    await handleRemoveSubsection(action.parentSectionId, action.removeSubsectionId);
-    return true;
-  }
-  return false;
-}
 async function sortSubsectionTasksByPriority(sectionId, subsectionId) {
   if (!sectionId || !subsectionId) {return false;}
   const { updates, changed } = computeSubsectionPrioritySortUpdates(
@@ -559,12 +527,6 @@ async function handleChildSubsectionActions(action, btn) {
     await handleChildSubsectionSubmit(btn, action.submitChildSubsectionId);
     return true;
   }
-  return false;
-}
-
-async function handleSectionSubsectionActions(action) {
-  if (await handleSectionActions(action)) {return true;}
-  if (await handleSubsectionActions(action)) {return true;}
   return false;
 }
 

@@ -1,5 +1,6 @@
 import assert from "assert";
 import { beforeEach, describe, it } from "mocha";
+import { SUBSECTION_HOLD_UNTIL_RELEASE } from "../src/constants.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -364,6 +365,78 @@ describe("tasks render flow", () => {
       "Do not schedule tasks in this subsection"
     );
     assert.strictEqual(badge.textContent, "");
+  });
+
+  it("renders subsection hold controls, on-hold badges, and faded held tasks", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "section-1", name: "Work" }],
+      subsections: {
+        "section-1": [{
+          id: "sub-1",
+          name: "Planning",
+          parentId: "",
+          schedulingHoldUntil: SUBSECTION_HOLD_UNTIL_RELEASE
+        }, {
+          id: "sub-2",
+          name: "Later",
+          parentId: "sub-1"
+        }]
+      }
+    };
+
+    renderTasks([
+      {
+        id: "task-1",
+        title: "Held task",
+        section: "section-1",
+        subsection: "sub-1",
+        durationMin: 30,
+        priority: 3
+      },
+      {
+        id: "task-2",
+        title: "Date-time held task",
+        section: "section-1",
+        subsection: "sub-2",
+        durationMin: 30,
+        priority: 3
+      }
+    ], []);
+
+    const holdButtons = taskList.querySelectorAll("[data-test-skedpal='subsection-hold-btn']");
+    const holdBtn = holdButtons[0];
+    const childHoldBtn = holdButtons[1];
+    const taskCards = taskList.querySelectorAll("[data-test-skedpal='task-card']");
+    const taskHoldIcons = taskList.querySelectorAll("[data-test-skedpal='task-summary-on-hold']");
+
+    assert.ok(holdBtn);
+    assert.ok(childHoldBtn);
+    assert.strictEqual(holdButtons.length, 2);
+    assert.strictEqual(holdBtn.dataset.holdSubsection, "sub-1");
+    assert.strictEqual(holdBtn.dataset.holdSourceSubsection, "sub-1");
+    assert.strictEqual(holdBtn.dataset.holdInherited, "false");
+    assert.strictEqual(holdBtn.dataset.parentSection, "section-1");
+    assert.strictEqual(holdBtn.dataset.holdActive, "true");
+    assert.strictEqual(holdBtn.dataset.holdUntil, SUBSECTION_HOLD_UNTIL_RELEASE);
+    assert.strictEqual(childHoldBtn.dataset.holdSubsection, "sub-2");
+    assert.strictEqual(childHoldBtn.dataset.holdSourceSubsection, "sub-1");
+    assert.strictEqual(childHoldBtn.dataset.holdInherited, "true");
+    assert.strictEqual(childHoldBtn.dataset.holdActive, "true");
+    assert.strictEqual(childHoldBtn.dataset.holdUntil, SUBSECTION_HOLD_UNTIL_RELEASE);
+    assert.ok(holdBtn.className.includes("subsection-hold-active"));
+    assert.ok(childHoldBtn.className.includes("subsection-hold-active"));
+    assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='subsection-scheduling-on-hold-badge']").length, 0);
+    assert.strictEqual(holdBtn.attributes["data-skedpal-tooltip"], "Release hold");
+    assert.strictEqual(childHoldBtn.attributes["data-skedpal-tooltip"], "Release hold");
+    const taskCard = taskCards.find((card) => card.dataset.taskId === "task-1");
+    const childTaskCard = taskCards.find((card) => card.dataset.taskId === "task-2");
+    assert.ok(taskCard.className.includes("task-card--on-hold"));
+    assert.ok(childTaskCard.className.includes("task-card--on-hold"));
+    assert.strictEqual(taskCard.dataset.schedulingOnHold, "true");
+    assert.strictEqual(childTaskCard.dataset.schedulingOnHold, "true");
+    assert.strictEqual(taskHoldIcons[0].attributes["data-skedpal-tooltip"], "On hold until release");
+    assert.strictEqual(taskHoldIcons[1].attributes["data-skedpal-tooltip"], "On hold until release");
   });
 
   it("omits the section quick add row when the section has subsections", () => {

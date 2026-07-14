@@ -7,6 +7,7 @@ import { resolveOccurrenceDueDate } from "../../background/schedule-helpers.js";
 import {
   TASK_REPEAT_NONE,
   TASK_STATUS_UNSCHEDULED,
+  SUBSECTION_HOLD_UNTIL_RELEASE,
   UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
   dragHandleIconSvg
 } from "../constants.js";
@@ -394,16 +395,85 @@ function buildSubsectionSortButton({ subsectionId, sectionId, themeColors, icons
   return sortSubBtn;
 }
 
+const DATE_ONLY_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function formatHoldUntilTooltip(holdUntil) {
+  if (!holdUntil) {return "Remove hold";}
+  if (holdUntil === SUBSECTION_HOLD_UNTIL_RELEASE) {return "Release hold";}
+  if (DATE_ONLY_VALUE_PATTERN.test(holdUntil)) {
+    return `Remove hold until ${holdUntil}`;
+  }
+  const date = new Date(holdUntil);
+  if (!Number.isNaN(date.getTime())) {
+    return `Remove hold until ${date.toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit"
+    })}`;
+  }
+  return `Remove hold until ${holdUntil}`;
+}
+
+function buildSubsectionHoldButton({
+  sub,
+  sectionId,
+  holdSubsectionId = sub.id,
+  holdSourceSubsectionId = holdSubsectionId,
+  isHoldInherited = false,
+  isSchedulingOnHold,
+  themeColors,
+  icons
+}) {
+  let holdUntil = "";
+  if (typeof sub.schedulingHoldUntil === "string") {
+    holdUntil = sub.schedulingHoldUntil;
+  } else if (typeof sub.schedulingPausedUntil === "string") {
+    holdUntil = sub.schedulingPausedUntil;
+  }
+  const label = isSchedulingOnHold ? formatHoldUntilTooltip(holdUntil) : "Put subsection on hold";
+  const holdSubBtn = document.createElement("button");
+  holdSubBtn.type = "button";
+  holdSubBtn.dataset.holdSubsection = holdSubsectionId;
+  holdSubBtn.dataset.holdSourceSubsection = holdSourceSubsectionId;
+  holdSubBtn.dataset.holdInherited = isHoldInherited ? "true" : "false";
+  holdSubBtn.dataset.parentSection = sectionId;
+  holdSubBtn.dataset.holdActive = isSchedulingOnHold ? "true" : "false";
+  holdSubBtn.dataset.holdUntil = holdUntil;
+  holdSubBtn.className = `title-icon-btn${isSchedulingOnHold ? " subsection-hold-active" : ""}`;
+  holdSubBtn.setAttribute("data-skedpal-tooltip", label);
+  holdSubBtn.setAttribute("aria-label", label);
+  holdSubBtn.innerHTML = isSchedulingOnHold ? icons.releaseHoldIconSvg : icons.holdIconSvg;
+  holdSubBtn.style.borderColor = themeColors.amber400;
+  holdSubBtn.style.color = themeColors.amber400;
+  holdSubBtn.setAttribute("data-test-skedpal", "subsection-hold-btn");
+  return holdSubBtn;
+}
+
 export function buildSubsectionActionButtons({
   sub,
   sectionId,
   isNoSection,
   themeColors,
-  icons
+  icons,
+  holdSubsectionId = sub.id,
+  holdSourceSubsectionId = holdSubsectionId,
+  isHoldInherited = false,
+  isSchedulingOnHold = false
 }) {
   const sortSubBtn = buildSubsectionSortButton({
     subsectionId: sub.id,
     sectionId,
+    themeColors,
+    icons
+  });
+  const holdSubBtn = buildSubsectionHoldButton({
+    sub,
+    sectionId,
+    holdSubsectionId,
+    holdSourceSubsectionId,
+    isHoldInherited,
+    isSchedulingOnHold,
     themeColors,
     icons
   });
@@ -451,6 +521,7 @@ export function buildSubsectionActionButtons({
 
   return {
     sortSubBtn,
+    holdSubBtn,
     editSubBtn,
     favoriteSubBtn,
     removeSubBtn,

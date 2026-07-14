@@ -88,9 +88,14 @@ describe("section header layout", () => {
     assert.ok(renderSource.includes('badge.setAttribute("data-test-skedpal", "subsection-scheduling-disabled-badge");'));
     assert.ok(renderSource.includes('badge.setAttribute("data-skedpal-tooltip", "Do not schedule tasks in this subsection");'));
     assert.ok(renderSource.includes("badge.innerHTML = scheduleDisabledIconSvg;"));
+    assert.ok(!renderSource.includes('badge.setAttribute("data-test-skedpal", "subsection-scheduling-on-hold-badge");'));
     assert.ok(
       renderSource.indexOf("subTitle.appendChild(buildCollapsedSubsectionTaskCount(taskCount));") <
         renderSource.indexOf("subTitle.appendChild(buildSchedulingDisabledBadge());")
+    );
+    assert.ok(
+      renderSource.indexOf("subTitleActions.appendChild(favoriteSubBtn);") <
+        renderSource.indexOf("subTitleActions.appendChild(holdSubBtn);")
     );
   });
 });

@@ -12,6 +12,7 @@ import {
   plusIconSvg,
   reminderIconSvg,
   removeIconSvg,
+  SUBSECTION_HOLD_UNTIL_RELEASE,
   TASK_CHILD_INDENT_PX,
   TASK_CHILD_SPLIT_INDENT_PX
 } from "../constants.js";
@@ -426,7 +427,9 @@ function buildTaskHeader(task, options) {
     summaryRow = buildTaskSummaryRow(task, {
       showOutOfRangeIcon: options.showOutOfRangeIcon,
       showUnscheduledIcon: options.showUnscheduledIcon,
-      showFutureStartIcon: options.showFutureStartIcon
+      showFutureStartIcon: options.showFutureStartIcon,
+      showOnHoldIcon: options.showOnHoldIcon,
+      onHoldLabel: options.onHoldLabel
     });
   }
   const actionsWrap = buildTaskSummaryWrap(summaryRow);
@@ -474,6 +477,32 @@ function applyTaskCardIndicators(taskCard, task, now, context = {}) {
   if (startsLater || sequentialReason) {
     taskCard.classList.add("task-card--start-from-not-today");
   }
+  if (context.schedulingOnHoldTaskInfoById?.has(task.id)) {
+    taskCard.classList.add("task-card--on-hold");
+    taskCard.dataset.schedulingOnHold = "true";
+  }
+}
+
+const DATE_ONLY_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function formatTaskOnHoldLabel(holdUntil) {
+  if (!holdUntil) {return "On hold";}
+  if (holdUntil === SUBSECTION_HOLD_UNTIL_RELEASE) {
+    return "On hold until release";
+  }
+  if (DATE_ONLY_VALUE_PATTERN.test(holdUntil)) {
+    return `On hold until ${holdUntil}`;
+  }
+  const date = new Date(holdUntil);
+  if (!Number.isNaN(date.getTime())) {
+    return `On hold until ${date.toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit"
+    })}`;
+  }
+  return `On hold until ${holdUntil}`;
 }
 
 export function renderTaskCard(task, context) {
@@ -513,6 +542,8 @@ export function renderTaskCard(task, context) {
       context
     }
   );
+  const onHoldInfo = context.schedulingOnHoldTaskInfoById?.get(task.id);
+  const onHoldLabel = formatTaskOnHoldLabel(onHoldInfo?.holdUntil || "");
   const header = buildTaskHeader(task, {
     hasChildren,
     isCollapsed,
@@ -525,7 +556,9 @@ export function renderTaskCard(task, context) {
     hideSummaryRow,
     showFutureStartIcon,
     showOutOfRangeIcon,
-    showUnscheduledIcon
+    showUnscheduledIcon,
+    showOnHoldIcon: Boolean(onHoldInfo),
+    onHoldLabel
   });
   taskCardSurface.appendChild(header);
   if (task.completed) {

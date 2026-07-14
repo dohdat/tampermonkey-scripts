@@ -1,10 +1,13 @@
 import {
   SUBTASK_SCHEDULE_PARALLEL,
   SUBTASK_SCHEDULE_SEQUENTIAL,
-  SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE
+  SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE,
+  SUBSECTION_HOLD_UNTIL_RELEASE
 } from "../../constants.js";
+import { getLocalDateKey } from "./date-utils.js";
 
 const SUBSECTION_SEQUENCE_PARENT_PREFIX = "subsection-sequence:";
+const DATE_ONLY_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function normalizeSubtaskScheduleMode(value) {
   return value === SUBTASK_SCHEDULE_SEQUENTIAL || value === SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE
@@ -28,8 +31,7 @@ function buildSectionKeyMaps(settings = {}) {
   };
 }
 
-function collectDisabledSubsectionIds(subsections = []) {
-  const disabled = new Set();
+function buildSubsectionChildrenByParent(subsections = []) {
   const childrenByParent = new Map();
   (Array.isArray(subsections) ? subsections : []).forEach((subsection) => {
     if (!subsection?.id) {return;}
@@ -37,26 +39,88 @@ function collectDisabledSubsectionIds(subsections = []) {
     if (!childrenByParent.has(parentId)) {
       childrenByParent.set(parentId, []);
     }
-    childrenByParent.get(parentId).push(subsection.id);
+    childrenByParent.get(parentId).push(subsection);
   });
+  return childrenByParent;
+}
+
+export function getSubsectionSchedulingHoldUntil(subsection) {
+  const holdUntil = subsection?.schedulingHoldUntil || subsection?.schedulingPausedUntil;
+  return typeof holdUntil === "string" ? holdUntil : "";
+}
+
+export function isSubsectionSchedulingOnHold(subsection, now = new Date()) {
+  const holdUntil = getSubsectionSchedulingHoldUntil(subsection);
+  if (!holdUntil) {
+    return false;
+  }
+  if (holdUntil === SUBSECTION_HOLD_UNTIL_RELEASE) {
+    return true;
+  }
+  if (DATE_ONLY_VALUE_PATTERN.test(holdUntil)) {
+    const todayKey = getLocalDateKey(now);
+    return Boolean(todayKey && holdUntil >= todayKey);
+  }
+  const holdUntilDate = new Date(holdUntil);
+  return !Number.isNaN(holdUntilDate.getTime()) && holdUntilDate.getTime() > now.getTime();
+}
+
+function collectDisabledSubsectionIds(subsections = [], now = new Date()) {
+  const disabled = new Set();
+  const childrenByParent = buildSubsectionChildrenByParent(subsections);
   function addWithDescendants(subsectionId) {
     if (!subsectionId || disabled.has(subsectionId)) {return;}
     disabled.add(subsectionId);
-    (childrenByParent.get(subsectionId) || []).forEach(addWithDescendants);
+    (childrenByParent.get(subsectionId) || []).forEach((child) => addWithDescendants(child.id));
   }
   (Array.isArray(subsections) ? subsections : []).forEach((subsection) => {
     if (subsection?.schedulingDisabled) {
       addWithDescendants(subsection.id);
     }
   });
+  collectOnHoldSubsectionIds(subsections, now).forEach((_holdInfo, subsectionId) => {
+    disabled.add(subsectionId);
+  });
   return disabled;
 }
 
-export function buildSchedulingDisabledTaskIdSet(tasks = [], settings = {}) {
+function collectOnHoldSubsectionIds(subsections = [], now = new Date()) {
+  const onHold = new Map();
+  const childrenByParent = buildSubsectionChildrenByParent(subsections);
+  const visited = new Set();
+  function visitSubsection(subsection, inheritedHoldInfo = null) {
+    if (!subsection?.id || visited.has(subsection.id)) {return;}
+    visited.add(subsection.id);
+    const ownHoldUntil = isSubsectionSchedulingOnHold(subsection, now)
+      ? getSubsectionSchedulingHoldUntil(subsection)
+      : "";
+    let holdInfo = ownHoldUntil
+      ? { holdUntil: ownHoldUntil, sourceSubsectionId: subsection.id }
+      : inheritedHoldInfo;
+    if (!ownHoldUntil && subsection.schedulingHoldInheritanceReleased) {
+      holdInfo = null;
+    }
+    if (holdInfo?.holdUntil) {
+      onHold.set(subsection.id, holdInfo);
+    }
+    (childrenByParent.get(subsection.id) || []).forEach((child) => visitSubsection(child, holdInfo));
+  }
+  (childrenByParent.get("") || []).forEach((subsection) => visitSubsection(subsection));
+  (Array.isArray(subsections) ? subsections : []).forEach((subsection) => {
+    visitSubsection(subsection);
+  });
+  return onHold;
+}
+
+export function buildSchedulingOnHoldSubsectionInfoMap(subsections = [], now = new Date()) {
+  return collectOnHoldSubsectionIds(subsections, now);
+}
+
+export function buildSchedulingDisabledTaskIdSet(tasks = [], settings = {}, now = new Date()) {
   const disabledSubsectionsBySection = new Map();
   const { sectionNameById, sectionIdByName } = buildSectionKeyMaps(settings);
   Object.entries(settings?.subsections || {}).forEach(([sectionKey, subsectionList]) => {
-    const disabledIds = collectDisabledSubsectionIds(subsectionList);
+    const disabledIds = collectDisabledSubsectionIds(subsectionList, now);
     if (!disabledIds.size) {return;}
     disabledSubsectionsBySection.set(sectionKey, disabledIds);
     const sectionId = sectionIdByName.get(sectionKey);
@@ -75,6 +139,32 @@ export function buildSchedulingDisabledTaskIdSet(tasks = [], settings = {}) {
     }
   });
   return taskIds;
+}
+
+export function buildSchedulingOnHoldTaskInfoMap(tasks = [], settings = {}, now = new Date()) {
+  const onHoldSubsectionsBySection = new Map();
+  const { sectionNameById, sectionIdByName } = buildSectionKeyMaps(settings);
+  Object.entries(settings?.subsections || {}).forEach(([sectionKey, subsectionList]) => {
+    const onHoldIds = collectOnHoldSubsectionIds(subsectionList, now);
+    if (!onHoldIds.size) {return;}
+    onHoldSubsectionsBySection.set(sectionKey, onHoldIds);
+    const sectionId = sectionIdByName.get(sectionKey);
+    if (sectionId) {
+      onHoldSubsectionsBySection.set(sectionId, onHoldIds);
+    }
+  });
+  const taskInfoById = new Map();
+  (Array.isArray(tasks) ? tasks : []).forEach((task) => {
+    if (!task?.id || !task.section || !task.subsection) {return;}
+    const onHoldIds =
+      onHoldSubsectionsBySection.get(task.section) ||
+      onHoldSubsectionsBySection.get(sectionNameById.get(task.section));
+    const holdInfo = onHoldIds?.get(task.subsection);
+    if (holdInfo?.holdUntil) {
+      taskInfoById.set(task.id, { holdUntil: holdInfo.holdUntil });
+    }
+  });
+  return taskInfoById;
 }
 
 function collectSubsectionSequenceModes(subsections = []) {

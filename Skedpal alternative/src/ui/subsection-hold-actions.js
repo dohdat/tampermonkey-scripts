@@ -1,0 +1,102 @@
+import { saveSettings } from "../data/db.js";
+import { SUBSECTION_HOLD_UNTIL_RELEASE } from "../constants.js";
+import { renderFavoriteShortcuts } from "./sections-favorites.js";
+import { state } from "./state/page-state.js";
+
+const DATE_ONLY_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+async function runLoadTasks() {
+  const testOverride = globalThis?.__skedpalTestLoadTasks;
+  if (typeof testOverride === "function") {
+    await testOverride();
+    return;
+  }
+  const { loadTasks } = await import("./tasks/tasks-actions.js");
+  await loadTasks();
+}
+
+function updateSubsection(sectionId, subsectionId, updater) {
+  if (!sectionId || !subsectionId) {return false;}
+  const subsections = { ...(state.settingsCache.subsections || {}) };
+  const list = subsections[sectionId] || [];
+  const idx = list.findIndex((s) => s.id === subsectionId);
+  if (idx < 0) {return false;}
+  subsections[sectionId] = list.map((sub, index) => (index === idx ? updater(sub) : sub));
+  state.settingsCache = { ...state.settingsCache, subsections };
+  return true;
+}
+
+function collectDescendantSubsectionIds(subsections, subsectionId) {
+  const descendants = new Set();
+  const childrenByParent = new Map();
+  (Array.isArray(subsections) ? subsections : []).forEach((subsection) => {
+    if (!subsection?.id) {return;}
+    const parentId = subsection.parentId || "";
+    if (!childrenByParent.has(parentId)) {
+      childrenByParent.set(parentId, []);
+    }
+    childrenByParent.get(parentId).push(subsection);
+  });
+  function collect(parentId) {
+    (childrenByParent.get(parentId) || []).forEach((child) => {
+      if (!child?.id || descendants.has(child.id)) {return;}
+      descendants.add(child.id);
+      collect(child.id);
+    });
+  }
+  collect(subsectionId);
+  return descendants;
+}
+
+async function saveSubsectionHoldChanges() {
+  await saveSettings(state.settingsCache);
+  renderFavoriteShortcuts();
+  await runLoadTasks();
+}
+
+function normalizeSubsectionHoldUntil(value) {
+  if (typeof value !== "string") {return "";}
+  const trimmed = value.trim();
+  if (trimmed === SUBSECTION_HOLD_UNTIL_RELEASE) {return trimmed;}
+  if (DATE_ONLY_VALUE_PATTERN.test(trimmed)) {return trimmed;}
+  const date = new Date(trimmed);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString();
+}
+
+export async function handleSetSubsectionHold(sectionId, subsectionId, holdUntil) {
+  const schedulingHoldUntil = normalizeSubsectionHoldUntil(holdUntil);
+  if (!updateSubsection(sectionId, subsectionId, (sub) => {
+    const updated = { ...sub };
+    delete updated.schedulingPausedUntil;
+    delete updated.schedulingHoldInheritanceReleased;
+    if (schedulingHoldUntil) {
+      updated.schedulingHoldUntil = schedulingHoldUntil;
+    } else {
+      delete updated.schedulingHoldUntil;
+    }
+    return updated;
+  })) {return;}
+  if (schedulingHoldUntil) {
+    const subsections = { ...(state.settingsCache.subsections || {}) };
+    const list = subsections[sectionId] || [];
+    const descendantIds = collectDescendantSubsectionIds(list, subsectionId);
+    if (descendantIds.size) {
+      subsections[sectionId] = list.map((sub) => {
+        if (!descendantIds.has(sub?.id) || !sub.schedulingHoldInheritanceReleased) {return sub;}
+        const updated = { ...sub };
+        delete updated.schedulingHoldInheritanceReleased;
+        return updated;
+      });
+      state.settingsCache = { ...state.settingsCache, subsections };
+    }
+  }
+  await saveSubsectionHoldChanges();
+}
+
+export async function handleReleaseSubsectionInheritedHold(sectionId, subsectionId) {
+  if (!updateSubsection(sectionId, subsectionId, (sub) => ({
+    ...sub,
+    schedulingHoldInheritanceReleased: true
+  }))) {return;}
+  await saveSubsectionHoldChanges();
+}

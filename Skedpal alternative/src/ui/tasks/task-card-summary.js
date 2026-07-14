@@ -6,6 +6,7 @@ import {
   TASK_CARD_WARNING_COLOR,
   TASK_REPEAT_NONE,
   calendarIconSvg,
+  holdIconSvg,
   outOfRangeIconSvg,
   streakIconSvg,
   unscheduledIconSvg
@@ -125,6 +126,16 @@ function appendScheduleSummary(summaryRow, task) {
 }
 
 function appendOccurrenceStatusIcon(summaryRow, options) {
+  if (options.showOnHoldIcon) {
+    summaryRow.appendChild(buildSummaryIcon({
+      tooltip: options.onHoldLabel || "On hold",
+      testId: "task-summary-on-hold",
+      iconSvg: holdIconSvg,
+      color: themeColors.amber400,
+      ariaLabel: options.onHoldLabel || "On hold"
+    }));
+    return true;
+  }
   if (options.showOutOfRangeIcon) {
     summaryRow.appendChild(buildSummaryIcon({
       tooltip: "First occurrence is outside the scheduling horizon",

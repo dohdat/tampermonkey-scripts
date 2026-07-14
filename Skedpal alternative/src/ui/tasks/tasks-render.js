@@ -1,4 +1,8 @@
-import { TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS, TASK_ZONE_CLASS, caretDownIconSvg, caretRightIconSvg, editIconSvg, favoriteIconSvg, sortIconSvg, subtaskIconSvg, removeIconSvg, scheduleDisabledIconSvg, domRefs } from "../constants.js";
+import { TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS, TASK_ZONE_CLASS, caretDownIconSvg, caretRightIconSvg, editIconSvg, favoriteIconSvg, sortIconSvg, subtaskIconSvg, removeIconSvg, scheduleDisabledIconSvg, holdIconSvg, releaseHoldIconSvg, domRefs } from "../constants.js";
+import {
+  buildSchedulingOnHoldSubsectionInfoMap,
+  isSubsectionSchedulingOnHold
+} from "../../core/scheduler/subsection-scheduling-utils.js";
 import { renderTaskCards } from "./task-cards-render.js";
 import { sortTasksByOrder, getSubsectionDescendantIds, renderInBatches } from "../utils.js";
 import { state } from "../state/page-state.js";
@@ -181,8 +185,28 @@ function buildSchedulingDisabledBadge() {
   return badge;
 }
 
+function buildSubsectionCollapseButton(sub, section, subCollapsed) {
+  const collapseSubBtn = document.createElement("button");
+  collapseSubBtn.type = "button";
+  collapseSubBtn.dataset.toggleSubsectionCollapse = sub.id;
+  collapseSubBtn.dataset.parentSection = section.id;
+  collapseSubBtn.className = "title-icon-btn";
+  collapseSubBtn.setAttribute("data-test-skedpal", "subsection-collapse-btn");
+  collapseSubBtn.setAttribute("data-skedpal-tooltip", "Show or hide subsection tasks");
+  collapseSubBtn.setAttribute("aria-expanded", subCollapsed ? "false" : "true");
+  collapseSubBtn.innerHTML = subCollapsed ? caretRightIconSvg : caretDownIconSvg;
+  return collapseSubBtn;
+}
+
 function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
-  const { subCollapsed = false, taskCount = 0 } = options;
+  const {
+    schedulingHoldSourceSubsectionId = sub.id,
+    schedulingHoldUntil = "",
+    subCollapsed = false,
+    taskCount = 0
+  } = options;
+  const holdSubsection = schedulingHoldUntil ? { ...sub, schedulingHoldUntil } : sub;
+  const isSchedulingOnHold = isSubsectionSchedulingOnHold(holdSubsection);
   const subHeader = document.createElement("div");
   subHeader.className =
     "flex items-center justify-between border-b border-slate-800/60 pb-1 text-base font-semibold text-slate-200";
@@ -202,30 +226,29 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
     datasetValue: sub.id,
     testId: "subsection-drag-handle"
   });
-  const collapseSubBtn = document.createElement("button");
-  collapseSubBtn.type = "button";
-  collapseSubBtn.dataset.toggleSubsectionCollapse = sub.id;
-  collapseSubBtn.dataset.parentSection = section.id;
-  collapseSubBtn.className = "title-icon-btn";
-  collapseSubBtn.setAttribute("data-test-skedpal", "subsection-collapse-btn");
-  collapseSubBtn.setAttribute("data-skedpal-tooltip", "Show or hide subsection tasks");
-  collapseSubBtn.setAttribute("aria-expanded", subCollapsed ? "false" : "true");
-  collapseSubBtn.innerHTML = subCollapsed ? caretRightIconSvg : caretDownIconSvg;
+  const collapseSubBtn = buildSubsectionCollapseButton(sub, section, subCollapsed);
   const {
     editSubBtn,
     favoriteSubBtn,
     removeSubBtn,
     addChildSubBtn,
+    holdSubBtn,
     sortSubBtn
   } = buildSubsectionActionButtons({
-    sub,
+    sub: holdSubsection,
     sectionId: section.id,
     isNoSection,
     themeColors,
+    holdSubsectionId: sub.id,
+    holdSourceSubsectionId: schedulingHoldSourceSubsectionId,
+    isHoldInherited: schedulingHoldSourceSubsectionId !== sub.id,
+    isSchedulingOnHold,
     icons: {
       editIconSvg,
       favoriteIconSvg,
       removeIconSvg,
+      holdIconSvg,
+      releaseHoldIconSvg,
       subtaskIconSvg,
       sortIconSvg
     }
@@ -240,6 +263,7 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
     subTitle.appendChild(buildSchedulingDisabledBadge());
   }
   subTitleActions.appendChild(favoriteSubBtn);
+  subTitleActions.appendChild(holdSubBtn);
   subTitleActions.appendChild(addChildSubBtn);
   subTitleActions.appendChild(sortSubBtn);
   subTitleActions.appendChild(editSubBtn);
@@ -247,6 +271,18 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
   subTitle.appendChild(subTitleActions);
   subHeader.appendChild(subTitle);
   return { subHeader, subCollapsed };
+}
+
+function buildSubsectionHeaderOptions(sub, sectionTasks, buildChildren, schedulingOnHoldSubsectionInfoById) {
+  const subCollapsed = state.collapsedSubsections.has(sub.id);
+  const taskCount = subCollapsed ? countSubsectionTasks(sub.id, sectionTasks, buildChildren) : 0;
+  const schedulingHoldInfo = schedulingOnHoldSubsectionInfoById?.get(sub.id);
+  return {
+    schedulingHoldSourceSubsectionId: schedulingHoldInfo?.sourceSubsectionId || sub.id,
+    schedulingHoldUntil: schedulingHoldInfo?.holdUntil || "",
+    subCollapsed,
+    taskCount
+  };
 }
 
 function renderSubsection(sub, section, sectionTasks, context, options) {
@@ -265,9 +301,14 @@ function renderSubsection(sub, section, sectionTasks, context, options) {
   subWrap.dataset.sectionId = section.id || "";
   subWrap.setAttribute("data-test-skedpal", "subsection-card");
   const children = buildChildren(sub.id);
-  const subCollapsed = state.collapsedSubsections.has(sub.id);
-  const taskCount = subCollapsed ? countSubsectionTasks(sub.id, sectionTasks, buildChildren) : 0;
-  const { subHeader } = buildSubsectionHeader(sub, section, isNoSection, { subCollapsed, taskCount });
+  const headerOptions = buildSubsectionHeaderOptions(
+    sub,
+    sectionTasks,
+    buildChildren,
+    options.schedulingOnHoldSubsectionInfoById
+  );
+  const subCollapsed = headerOptions.subCollapsed;
+  const { subHeader } = buildSubsectionHeader(sub, section, isNoSection, headerOptions);
   const isCollapsed = Boolean(isAncestorCollapsed || subCollapsed);
   subWrap.appendChild(subHeader);
   const subBody = document.createElement("div");
@@ -348,6 +389,7 @@ function renderSectionCard(section, context, options) {
     getSubsectionName
   );
   const filteredSubs = filterSubsectionsForZoom(subsections, taskSubsections, section.id);
+  const schedulingOnHoldSubsectionInfoById = buildSchedulingOnHoldSubsectionInfoMap(subsections);
   appendUngroupedTasks(sectionBody, ungroupedTasks, isNoSection, context, renderToken, {
     sectionId,
     hasSubsections: filteredSubs.length > 0
@@ -358,7 +400,8 @@ function renderSectionCard(section, context, options) {
     isSubsectionZoom,
     renderToken,
     enableVirtualization,
-    isSectionCollapsed: isCollapsed
+    isSectionCollapsed: isCollapsed,
+    schedulingOnHoldSubsectionInfoById
   });
   card.appendChild(sectionBody);
   return card;
@@ -402,7 +445,8 @@ function appendSubsections(sectionBody, filteredSubs, section, sectionTasks, con
     isSubsectionZoom,
     renderToken,
     enableVirtualization,
-    isSectionCollapsed
+    isSectionCollapsed,
+    schedulingOnHoldSubsectionInfoById
   } = options;
   const subsectionChildrenIndex = buildSubsectionChildrenIndex(filteredSubs);
   const buildChildren = (parentId = "") => subsectionChildrenIndex.get(parentId || "") || [];
@@ -423,7 +467,8 @@ function appendSubsections(sectionBody, filteredSubs, section, sectionTasks, con
           buildChildren,
           renderToken,
           enableVirtualization,
-          isAncestorCollapsed: isSectionCollapsed
+          isAncestorCollapsed: isSectionCollapsed,
+          schedulingOnHoldSubsectionInfoById
         })
       );
     }
@@ -438,7 +483,8 @@ function appendSubsections(sectionBody, filteredSubs, section, sectionTasks, con
         buildChildren,
         renderToken,
         enableVirtualization,
-        isAncestorCollapsed: isSectionCollapsed
+        isAncestorCollapsed: isSectionCollapsed,
+        schedulingOnHoldSubsectionInfoById
       })
     );
   });

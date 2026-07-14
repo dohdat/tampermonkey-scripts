@@ -419,6 +419,9 @@ const sectionsModule = await import("../src/ui/sections.js");
 const favoritesModule = await import("../src/ui/sections-favorites.js");
 const sectionsDataModule = await import("../src/ui/sections-data.js");
 const { hasRequiredTimeMapSelection } = await import("../src/ui/sections-helpers.js");
+const { handleSectionSubsectionActions } = await import("../src/ui/tasks/task-list-section-actions.js");
+const { promptForSubsectionHoldUntil } = await import("../src/ui/tasks/subsection-hold-date-picker.js");
+const { SUBSECTION_HOLD_UNTIL_RELEASE } = await import("../src/constants.js");
 const {
   handleTaskTitleInputBackspace,
   handleTaskTitleConversionPreviewClick,
@@ -1428,6 +1431,149 @@ describe("sections ui", () => {
 
     assert.strictEqual(state.settingsCache.subsections.s1[0].favorite, true);
     assert.strictEqual(state.settingsCache.subsections.s1[0].favoriteOrder, 2);
+  });
+
+  it("sets and clears subsection scheduling holds", async () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work", favorite: false }];
+    state.settingsCache.subsections = { s1: [{ id: "sub1", name: "Deep", favorite: false, schedulingPausedUntil: "2026-04-09" }] };
+
+    await sectionsModule.handleSetSubsectionHold("s1", "sub1", "2026-04-10");
+
+    assert.strictEqual(state.settingsCache.subsections.s1[0].schedulingHoldUntil, "2026-04-10");
+    assert.strictEqual(state.settingsCache.subsections.s1[0].schedulingPausedUntil, undefined);
+
+    await sectionsModule.handleSetSubsectionHold("s1", "sub1", "");
+
+    assert.strictEqual(state.settingsCache.subsections.s1[0].schedulingHoldUntil, undefined);
+  });
+
+  it("sets indefinite subsection scheduling holds", async () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work", favorite: false }];
+    state.settingsCache.subsections = { s1: [{ id: "sub1", name: "Deep", favorite: false }] };
+
+    await sectionsModule.handleSetSubsectionHold("s1", "sub1", SUBSECTION_HOLD_UNTIL_RELEASE);
+
+    assert.strictEqual(
+      state.settingsCache.subsections.s1[0].schedulingHoldUntil,
+      SUBSECTION_HOLD_UNTIL_RELEASE
+    );
+  });
+
+  it("clears subsection scheduling holds from the active hold button", async () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work", favorite: false }];
+    state.settingsCache.subsections = {
+      s1: [{ id: "sub1", name: "Deep", favorite: false, schedulingHoldUntil: "2026-04-10" }]
+    };
+
+    const handled = await handleSectionSubsectionActions({
+      parentSectionId: "s1",
+      holdSubsectionId: "sub1",
+      holdActive: "true",
+      holdUntil: "2026-04-10"
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(state.settingsCache.subsections.s1[0].schedulingHoldUntil, undefined);
+  });
+
+  it("releases inherited subsection holds from the child hold button", async () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work", favorite: false }];
+    state.settingsCache.subsections = {
+      s1: [
+        { id: "parent", name: "Parent", favorite: false, schedulingHoldUntil: "2026-04-10" },
+        { id: "child", name: "Child", parentId: "parent", favorite: false }
+      ]
+    };
+
+    const handled = await handleSectionSubsectionActions({
+      parentSectionId: "s1",
+      holdSubsectionId: "child",
+      holdSourceSubsectionId: "parent",
+      holdActive: "true",
+      holdInherited: "true",
+      holdUntil: "2026-04-10"
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(state.settingsCache.subsections.s1[0].schedulingHoldUntil, "2026-04-10");
+    assert.strictEqual(state.settingsCache.subsections.s1[1].schedulingHoldInheritanceReleased, true);
+  });
+
+  it("clears stale child hold releases when putting a parent subsection on hold again", async () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work", favorite: false }];
+    state.settingsCache.subsections = {
+      s1: [
+        { id: "parent", name: "Parent", favorite: false },
+        {
+          id: "child",
+          name: "Child",
+          parentId: "parent",
+          favorite: false,
+          schedulingHoldInheritanceReleased: true
+        },
+        {
+          id: "grandchild",
+          name: "Grandchild",
+          parentId: "child",
+          favorite: false,
+          schedulingHoldInheritanceReleased: true
+        }
+      ]
+    };
+
+    await sectionsModule.handleSetSubsectionHold("s1", "parent", SUBSECTION_HOLD_UNTIL_RELEASE);
+
+    assert.strictEqual(
+      state.settingsCache.subsections.s1[0].schedulingHoldUntil,
+      SUBSECTION_HOLD_UNTIL_RELEASE
+    );
+    assert.strictEqual(state.settingsCache.subsections.s1[1].schedulingHoldInheritanceReleased, undefined);
+    assert.strictEqual(state.settingsCache.subsections.s1[2].schedulingHoldInheritanceReleased, undefined);
+  });
+
+  it("routes section and subsection favorites from task list actions", async () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work", favorite: false }];
+    state.settingsCache.subsections = { s1: [{ id: "sub1", name: "Deep", favorite: false }] };
+
+    assert.strictEqual(await handleSectionSubsectionActions({ favoriteSectionId: "s1" }), true);
+    assert.strictEqual(await handleSectionSubsectionActions({
+      parentSectionId: "s1",
+      favoriteSubsectionId: "sub1"
+    }), true);
+    assert.strictEqual(await handleSectionSubsectionActions({}), false);
+    assert.strictEqual(state.settingsCache.sections[0].favorite, true);
+    assert.strictEqual(state.settingsCache.subsections.s1[0].favorite, true);
+  });
+
+  it("cleans up subsection hold picker input when no date picker modal exists", async () => {
+    const result = await promptForSubsectionHoldUntil("2026-04-10");
+
+    assert.strictEqual(result, null);
+    assert.strictEqual(document.body.children.length, 0);
+  });
+
+  it("returns null from subsection hold picker without a document body", async () => {
+    const originalDocument = global.document;
+    delete global.document;
+
+    try {
+      assert.strictEqual(await promptForSubsectionHoldUntil("2026-04-10"), null);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("ignores invalid subsection scheduling hold requests", async () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work", favorite: false }];
+    state.settingsCache.subsections = { s1: [{ id: "sub1", name: "Deep", favorite: false }] };
+
+    await sectionsModule.handleSetSubsectionHold("", "sub1", "2026-04-10");
+    await sectionsModule.handleSetSubsectionHold("s1", "", "2026-04-10");
+    await sectionsModule.handleSetSubsectionHold("s1", "missing", "2026-04-10");
+    await sectionsModule.handleSetSubsectionHold("s1", "sub1", "bad-date");
+    await sectionsModule.handleSetSubsectionHold("s1", "sub1", 20260410);
+
+    assert.strictEqual(state.settingsCache.subsections.s1[0].schedulingHoldUntil, undefined);
   });
 
   it("updates favorite order and toggles favorites expansion states", async () => {

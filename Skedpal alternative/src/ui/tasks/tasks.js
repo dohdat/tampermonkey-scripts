@@ -262,6 +262,16 @@ function getSubsectionSchedulingDisabled(item) {
   return Boolean(item && typeof item === "object" && item.schedulingDisabled);
 }
 
+function getSubsectionSchedulingHoldUntil(item) {
+  if (!item || typeof item !== "object") {return "";}
+  const holdUntil = item.schedulingHoldUntil || item.schedulingPausedUntil;
+  return typeof holdUntil === "string" ? holdUntil : "";
+}
+
+function getSubsectionSchedulingHoldInheritanceReleased(item) {
+  return Boolean(item && typeof item === "object" && item.schedulingHoldInheritanceReleased);
+}
+
 function getSubsectionTemplate(item) {
   if (item && typeof item === "object" && item.template) {
     return { ...item.template };
@@ -278,6 +288,8 @@ function normalizeSubsectionItem(item) {
     showWhenEmptyInFavorites: getSubsectionShowWhenEmptyInFavorites(item),
     parentId: getSubsectionParentId(item),
     schedulingDisabled: getSubsectionSchedulingDisabled(item),
+    schedulingHoldInheritanceReleased: getSubsectionSchedulingHoldInheritanceReleased(item),
+    schedulingHoldUntil: getSubsectionSchedulingHoldUntil(item),
     template: getSubsectionTemplate(item)
   };
 }
@@ -291,6 +303,8 @@ function addSubsectionEntry(item, targetSectionId, subsections, subsectionIdMaps
     showWhenEmptyInFavorites,
     parentId,
     schedulingDisabled,
+    schedulingHoldInheritanceReleased,
+    schedulingHoldUntil,
     template
   } = normalizeSubsectionItem(item);
   if (subsectionIdMaps[targetSectionId].has(id)) {return;}
@@ -302,6 +316,8 @@ function addSubsectionEntry(item, targetSectionId, subsections, subsectionIdMaps
     showWhenEmptyInFavorites,
     parentId,
     schedulingDisabled,
+    schedulingHoldInheritanceReleased,
+    schedulingHoldUntil,
     ...(template ? { template } : {})
   };
   subsections[targetSectionId].push(sub);

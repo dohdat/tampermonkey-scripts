@@ -115,6 +115,7 @@ export const TASK_STATUS_SCHEDULED = "scheduled";
 export const TASK_STATUS_UNSCHEDULED = "unscheduled";
 export const TASK_STATUS_IGNORED = "ignored";
 export const TASK_STATUS_COMPLETED = "completed";
+export const SUBSECTION_HOLD_UNTIL_RELEASE = "until-release";
 export const SUBTASK_SCHEDULE_PARALLEL = "parallel";
 export const SUBTASK_SCHEDULE_SEQUENTIAL = "sequential";
 export const SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE = "sequential-single";

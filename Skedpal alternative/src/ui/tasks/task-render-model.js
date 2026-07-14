@@ -12,6 +12,7 @@ import {
   buildFirstOccurrenceOutOfRangeMap,
   buildFirstOccurrenceUnscheduledMap
 } from "./tasks-render-helpers.js";
+import { buildSchedulingOnHoldTaskInfoMap } from "../../core/scheduler/subsection-scheduling-utils.js";
 
 function buildZoomTaskIds(baseTasks) {
   if (state.zoomFilter?.type !== "task") {return null;}
@@ -80,6 +81,11 @@ function buildTaskCardContext(
     getTaskDepthById,
     hasCollapsedAncestor,
     firstOccurrenceOutOfRangeByTaskId: buildFirstOccurrenceOutOfRangeMap(baseTasks, state.settingsCache),
+    schedulingOnHoldTaskInfoById: buildSchedulingOnHoldTaskInfoMap(
+      baseTasks,
+      state.settingsCache,
+      now
+    ),
     firstOccurrenceUnscheduledByTaskId: buildFirstOccurrenceUnscheduledMap(
       baseTasks,
       state.settingsCache,

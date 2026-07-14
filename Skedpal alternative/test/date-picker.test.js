@@ -3,12 +3,14 @@ import { describe, it } from "mocha";
 import {
   applyJumpToToday,
   cleanupDatePicker,
-  initDatePicker
+  initDatePicker,
+  openDatePickerForInput
 } from "../src/ui/date-picker.js";
 import {
   buildReportDelaySuggestions,
   buildSuggestedQuickOptions
 } from "../src/ui/date-picker-suggestions.js";
+import { SUBSECTION_HOLD_UNTIL_RELEASE } from "../src/constants.js";
 import { DATE_PICKER_SUGGESTED_COUNT } from "../src/ui/constants.js";
 import { state as pageState } from "../src/ui/state/page-state.js";
 
@@ -106,6 +108,18 @@ describe("date picker suggested quick picks", () => {
     assert.strictEqual(state.viewDate.getDate(), 1);
     assert.strictEqual(state.activeInput.value, "2026-01-10");
     assert.strictEqual(state.selectedDate.getMonth(), 0);
+  });
+
+  it("returns false when programmatic opening has no input or modal", () => {
+    const originalDocument = global.document;
+    cleanupDatePicker();
+
+    assert.strictEqual(openDatePickerForInput(null), false);
+    global.document = { getElementById: () => null };
+    assert.strictEqual(openDatePickerForInput({}), false);
+
+    cleanupDatePicker();
+    global.document = originalDocument;
   });
 
   it("renders calendar placeholders when nodes are available", () => {
@@ -412,12 +426,19 @@ describe("date picker suggested quick picks", () => {
     const input = new FakeElement("input");
     input.dataset.datePicker = "true";
     input.dataset.datePickerHours = "true";
+    input.dataset.datePickerIndefinite = "true";
+    input.dataset.datePickerIndefiniteValue = SUBSECTION_HOLD_UNTIL_RELEASE;
     input.value = "2026-01-20";
     let changeCount = 0;
+    let closeCount = 0;
     function onInputChange() {
       changeCount += 1;
     }
+    function onDatePickerClose() {
+      closeCount += 1;
+    }
     input.addEventListener("change", onInputChange);
+    input.addEventListener("date-picker-close", onDatePickerClose);
 
     modal.querySelector = (selector) => {
       if (selector === "#date-picker-subtitle") {return subtitle;}
@@ -462,7 +483,7 @@ describe("date picker suggested quick picks", () => {
     };
 
     initDatePicker();
-    input.dispatchEvent(new Event("click", { bubbles: true }));
+    assert.strictEqual(openDatePickerForInput(input), true);
     assert.strictEqual(modal.classList.contains("hidden"), false);
     assert.strictEqual(footer.classList.contains("hidden"), false);
     assert.strictEqual(summaryHint.classList.contains("hidden"), false);
@@ -479,6 +500,7 @@ describe("date picker suggested quick picks", () => {
       timeQuick.children.map((child) => child.children[0]?.textContent),
       ["+1h", "+2h", "+4h", "+6h"]
     );
+    assert.ok(quickLater.children.some((child) => child.children[0]?.textContent === "Until release"));
 
     const dateQuick = quickSoon.children[0];
     quickSoon.dispatchEvent({ type: "click", target: dateQuick });
@@ -517,6 +539,19 @@ describe("date picker suggested quick picks", () => {
     assert.strictEqual(input.value, expectedValue);
     assert.strictEqual(changeCount > 0, true);
     assert.strictEqual(modal.classList.contains("hidden"), true);
+    assert.strictEqual(closeCount, 1);
+
+    assert.strictEqual(openDatePickerForInput(input), true);
+    const indefiniteQuick = quickLater.children.find(
+      (child) => child.dataset.datePickerQuick === SUBSECTION_HOLD_UNTIL_RELEASE
+    );
+    assert.ok(indefiniteQuick);
+    assert.strictEqual(indefiniteQuick.children[0].textContent, "Until release");
+    assert.strictEqual(indefiniteQuick.children[1].textContent, "Indefinite");
+    quickLater.dispatchEvent({ type: "click", target: indefiniteQuick });
+    assert.strictEqual(input.value, SUBSECTION_HOLD_UNTIL_RELEASE);
+    assert.strictEqual(modal.classList.contains("hidden"), true);
+    assert.strictEqual(closeCount, 2);
 
     cleanupDatePicker();
     global.document = originalDocument;

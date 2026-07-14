@@ -6,12 +6,9 @@ import {
   DEFAULT_TASK_REPEAT,
   DEFAULT_SUBSECTION_SHOW_WHEN_EMPTY_IN_FAVORITES,
   TASK_REPEAT_NONE,
-  closeIconSvg,
-  plusIconSvg,
   domRefs
 } from "./constants.js";
 import { getNextFavoriteOrder, toggleFavoriteById } from "./favorites.js";
-import { buildIconButton } from "./icon-button.js";
 import {
   applyPrioritySelectColor,
   isStartAfterDeadline,
@@ -25,7 +22,7 @@ import { repeatStore, setRepeatFromSelection, syncSubsectionRepeatLabel } from "
 import { renderTimeMapOptions } from "./time-maps.js";
 import { buildSubsectionTimeMapOverrideAction } from "./time-map-task-option-action.js";
 import { renderFavoriteShortcuts } from "./sections-favorites.js";
-import { getSectionName, getSubsectionsFor } from "./sections-data.js";
+import { getSubsectionsFor } from "./sections-data.js";
 import { renderSubsectionTaskTemplateOptions } from "./subsection-task-template-options.js";
 import { renderZoneOptions } from "./task-zones.js";
 import {
@@ -38,13 +35,16 @@ import { DEFAULT_SUBSECTION_TEMPLATE, formatReminderDayValue, formatTemplateDate
 import { clearSubsectionTimeMapValidation, collectRequiredSubsectionTimeMapIds, validateSubsectionTimeMapContainer } from "./subsection-timemap-validation.js";
 import { collectSubsectionTimeMapOverrides, renderSubsectionTimeMapOverrides } from "./tasks/task-timemap-overrides.js";
 import { removeSubsectionWithUndo } from "./section-subsection-delete-undo.js";
+import { closeSectionForm, renderSections } from "./sections-render.js";
 
 export { findSubsectionMatchByReferenceLink } from "./sections-data.js";
+export {
+  handleReleaseSubsectionInheritedHold,
+  handleSetSubsectionHold
+} from "./subsection-hold-actions.js";
+export { closeSectionForm, openSectionForm, renderSections } from "./sections-render.js";
 const {
-  sectionList,
   sectionInput,
-  sectionFormRow,
-  sectionFormToggle,
   subsectionFormWrap,
   subsectionSectionIdInput,
   subsectionParentIdInput,
@@ -109,64 +109,6 @@ export async function ensureDefaultSectionsPresent() {
     await saveSettings(state.settingsCache);
   }
   return state.settingsCache.sections;
-}
-
-export function renderSections() {
-  sectionList.innerHTML = "";
-  (state.settingsCache.sections || []).forEach((section) => {
-    const isDefault =
-      section.id === "section-work-default" || section.id === "section-personal-default";
-    const chip = document.createElement("div");
-    chip.className =
-      "flex items-center gap-1 rounded-full border-slate-700 bg-slate-800/70 px-3 py-1 text-xs font-semibold text-slate-200";
-    chip.setAttribute("data-test-skedpal", "section-chip");
-    const label = document.createElement("span");
-    label.textContent = getSectionName(section.id) || section.name;
-    label.setAttribute("data-test-skedpal", "section-chip-name");
-    const removeBtnLabel = "Delete section";
-    const removeBtn = buildIconButton({
-      label: removeBtnLabel,
-      preset: "delete",
-      className:
-        "title-icon-btn h-5 w-5 border-slate-700 bg-transparent text-slate-300",
-      dataset: { removeSection: section.id },
-      testId: "section-remove-btn",
-      iconTestId: "section-remove-btn-icon",
-      labelTestId: "section-remove-btn-label"
-    });
-    if (isDefault) {
-      removeBtn.classList.add("hidden");
-    }
-    chip.appendChild(label);
-    chip.appendChild(removeBtn);
-    sectionList.appendChild(chip);
-  });
-}
-
-export function openSectionForm() {
-  if (sectionFormRow) {
-    sectionFormRow.classList.remove("hidden");
-  }
-  if (sectionFormToggle) {
-    sectionFormToggle.innerHTML = closeIconSvg;
-    sectionFormToggle.title = "Hide section form";
-    sectionFormToggle.setAttribute("aria-label", "Hide section form");
-  }
-  sectionInput?.focus();
-}
-
-export function closeSectionForm() {
-  if (sectionFormRow) {
-    sectionFormRow.classList.add("hidden");
-  }
-  if (sectionFormToggle) {
-    sectionFormToggle.innerHTML = plusIconSvg;
-    sectionFormToggle.title = "Add a new section";
-    sectionFormToggle.setAttribute("aria-label", "Add a new section");
-  }
-  if (sectionInput) {
-    sectionInput.value = "";
-  }
 }
 
 export function renderTaskSectionOptions(selected, options = {}) {

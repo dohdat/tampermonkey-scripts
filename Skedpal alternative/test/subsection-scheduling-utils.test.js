@@ -2,8 +2,14 @@ import assert from "assert";
 import { describe, it } from "mocha";
 
 import {
+  SUBSECTION_HOLD_UNTIL_RELEASE
+} from "../src/constants.js";
+import {
   buildSubsectionSequenceContext,
+  buildSchedulingOnHoldSubsectionInfoMap,
+  buildSchedulingOnHoldTaskInfoMap,
   buildSchedulingDisabledTaskIdSet,
+  isSubsectionSchedulingOnHold,
   filterPinnedSchedulingByDisabledTasks
 } from "../src/core/scheduler/subsection-scheduling-utils.js";
 
@@ -35,6 +41,160 @@ describe("subsection scheduling utils", () => {
     );
 
     assert.deepStrictEqual(disabledTaskIds, new Set(["task-a", "task-b"]));
+  });
+
+  it("collects tasks from held subsections and descendants until the hold date passes", () => {
+    const tasks = [
+      { id: "task-a", section: "section-1", subsection: "held" },
+      { id: "task-b", section: "section-1", subsection: "child" },
+      { id: "task-c", section: "section-1", subsection: "expired" },
+      { id: "task-d", section: "section-1", subsection: "open" }
+    ];
+    const settings = {
+      sections: [{ id: "section-1", name: "Focus" }],
+      subsections: {
+        "section-1": [
+          { id: "held", schedulingHoldUntil: "2026-04-11" },
+          { id: "child", parentId: "held" },
+          { id: "expired", schedulingHoldUntil: "2026-04-09" },
+          { id: "open" }
+        ]
+      }
+    };
+
+    const disabledTaskIds = buildSchedulingDisabledTaskIdSet(
+      tasks,
+      settings,
+      new Date(2026, 3, 10, 12, 0, 0, 0)
+    );
+
+    assert.deepStrictEqual(disabledTaskIds, new Set(["task-a", "task-b"]));
+
+    const onHoldInfo = buildSchedulingOnHoldTaskInfoMap(
+      tasks,
+      settings,
+      new Date(2026, 3, 10, 12, 0, 0, 0)
+    );
+    assert.strictEqual(onHoldInfo.get("task-a").holdUntil, "2026-04-11");
+    assert.strictEqual(onHoldInfo.get("task-b").holdUntil, "2026-04-11");
+    assert.strictEqual(onHoldInfo.has("task-c"), false);
+  });
+
+  it("keeps indefinite subsection holds active until release", () => {
+    const tasks = [
+      { id: "task-a", section: "section-1", subsection: "held" },
+      { id: "task-b", section: "section-1", subsection: "child" }
+    ];
+    const settings = {
+      sections: [{ id: "section-1", name: "Focus" }],
+      subsections: {
+        "section-1": [
+          { id: "held", schedulingHoldUntil: SUBSECTION_HOLD_UNTIL_RELEASE },
+          { id: "child", parentId: "held" }
+        ]
+      }
+    };
+
+    assert.deepStrictEqual(
+      buildSchedulingDisabledTaskIdSet(tasks, settings, new Date(2099, 0, 1)),
+      new Set(["task-a", "task-b"])
+    );
+    const onHoldInfo = buildSchedulingOnHoldTaskInfoMap(tasks, settings, new Date(2099, 0, 1));
+    assert.strictEqual(onHoldInfo.get("task-a").holdUntil, SUBSECTION_HOLD_UNTIL_RELEASE);
+    assert.strictEqual(onHoldInfo.get("task-b").holdUntil, SUBSECTION_HOLD_UNTIL_RELEASE);
+  });
+
+  it("builds held task info when subsection settings are keyed by section name", () => {
+    const onHoldInfo = buildSchedulingOnHoldTaskInfoMap(
+      [{ id: "task-a", section: "section-1", subsection: "held" }],
+      {
+        sections: [{ id: "section-1", name: "Focus" }],
+        subsections: {
+          Focus: [{ id: "held", schedulingHoldUntil: "2026-04-11" }]
+        }
+      },
+      new Date(2026, 3, 10, 12, 0, 0, 0)
+    );
+
+    assert.strictEqual(onHoldInfo.get("task-a").holdUntil, "2026-04-11");
+  });
+
+  it("builds held subsection info for descendants", () => {
+    const onHoldInfo = buildSchedulingOnHoldSubsectionInfoMap(
+      [
+        { id: "held", schedulingHoldUntil: "2026-04-11" },
+        { id: "child", parentId: "held" },
+        { id: "expired", schedulingHoldUntil: "2026-04-09" }
+      ],
+      new Date(2026, 3, 10, 12, 0, 0, 0)
+    );
+
+    assert.deepStrictEqual(onHoldInfo.get("held"), {
+      holdUntil: "2026-04-11",
+      sourceSubsectionId: "held"
+    });
+    assert.deepStrictEqual(onHoldInfo.get("child"), {
+      holdUntil: "2026-04-11",
+      sourceSubsectionId: "held"
+    });
+    assert.strictEqual(onHoldInfo.has("expired"), false);
+  });
+
+  it("lets a child subsection opt out of an inherited parent hold", () => {
+    const tasks = [
+      { id: "task-parent", section: "section-1", subsection: "held" },
+      { id: "task-child", section: "section-1", subsection: "released-child" },
+      { id: "task-grandchild", section: "section-1", subsection: "grandchild" },
+      { id: "task-explicit", section: "section-1", subsection: "explicit-held" }
+    ];
+    const settings = {
+      sections: [{ id: "section-1", name: "Focus" }],
+      subsections: {
+        "section-1": [
+          { id: "held", schedulingHoldUntil: "2026-04-11" },
+          { id: "released-child", parentId: "held", schedulingHoldInheritanceReleased: true },
+          { id: "grandchild", parentId: "released-child" },
+          { id: "explicit-held", parentId: "released-child", schedulingHoldUntil: "2026-04-12" }
+        ]
+      }
+    };
+
+    const onHoldInfo = buildSchedulingOnHoldTaskInfoMap(
+      tasks,
+      settings,
+      new Date(2026, 3, 10, 12, 0, 0, 0)
+    );
+
+    assert.strictEqual(onHoldInfo.get("task-parent").holdUntil, "2026-04-11");
+    assert.strictEqual(onHoldInfo.has("task-child"), false);
+    assert.strictEqual(onHoldInfo.has("task-grandchild"), false);
+    assert.strictEqual(onHoldInfo.get("task-explicit").holdUntil, "2026-04-12");
+    assert.deepStrictEqual(
+      buildSchedulingDisabledTaskIdSet(tasks, settings, new Date(2026, 3, 10, 12, 0, 0, 0)),
+      new Set(["task-parent", "task-explicit"])
+    );
+  });
+
+  it("detects active subsection scheduling holds defensively", () => {
+    const now = new Date(2026, 3, 10, 12, 0, 0, 0);
+
+    assert.strictEqual(isSubsectionSchedulingOnHold({ schedulingHoldUntil: "2026-04-10" }, now), true);
+    assert.strictEqual(
+      isSubsectionSchedulingOnHold({ schedulingHoldUntil: SUBSECTION_HOLD_UNTIL_RELEASE }, now),
+      true
+    );
+    assert.strictEqual(isSubsectionSchedulingOnHold({ schedulingHoldUntil: "2026-04-09" }, now), false);
+    assert.strictEqual(isSubsectionSchedulingOnHold({ schedulingHoldUntil: "2026-4-10" }, now), false);
+    assert.strictEqual(
+      isSubsectionSchedulingOnHold({ schedulingHoldUntil: new Date(2026, 3, 10, 13, 0, 0, 0).toISOString() }, now),
+      true
+    );
+    assert.strictEqual(
+      isSubsectionSchedulingOnHold({ schedulingHoldUntil: new Date(2026, 3, 10, 11, 0, 0, 0).toISOString() }, now),
+      false
+    );
+    assert.strictEqual(isSubsectionSchedulingOnHold({ schedulingPausedUntil: "2026-04-10" }, now), true);
+    assert.strictEqual(isSubsectionSchedulingOnHold(null, now), false);
   });
 
   it("handles missing or invalid settings defensively", () => {

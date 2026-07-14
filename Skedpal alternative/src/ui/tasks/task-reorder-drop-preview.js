@@ -71,7 +71,9 @@ function getPointerDropZone(originalEvent, fallbackZone) {
   const nodeZone = getPointerNodes(originalEvent)
     .map((node) => getDropZone(node))
     .find(Boolean);
-  return nodeZone || getDropZone(fallbackZone) || fallbackZone || null;
+  if (nodeZone) {return nodeZone;}
+  if (hasPointerHitTest(originalEvent)) {return null;}
+  return getDropZone(fallbackZone) || fallbackZone || null;
 }
 
 function isHiddenTaskDropNode(node) {
@@ -340,24 +342,38 @@ function applyTaskReorderDropPreview(preview) {
   }
 }
 
+function clearTaskReorderDropPreviewNode(node) {
+  node?.classList?.remove?.(TASK_REORDER_DROP_BEFORE_CLASS);
+  node?.classList?.remove?.(TASK_REORDER_DROP_AFTER_CLASS);
+  node?.classList?.remove?.(TASK_REORDER_DROP_EMPTY_CLASS);
+  node?.removeAttribute?.(REORDER_DROP_PREVIEW_ATTR);
+  if (node?.dataset) {
+    delete node.dataset.reorderDropPreview;
+  }
+}
+
+function clearDocumentTaskReorderDropPreviews() {
+  const querySelectorAll = globalThis.document?.querySelectorAll;
+  if (typeof querySelectorAll !== "function") {return;}
+  const selector = [
+    `[${REORDER_DROP_PREVIEW_ATTR}]`,
+    `.${TASK_REORDER_DROP_BEFORE_CLASS}`,
+    `.${TASK_REORDER_DROP_AFTER_CLASS}`,
+    `.${TASK_REORDER_DROP_EMPTY_CLASS}`
+  ].join(",");
+  Array.from(querySelectorAll.call(globalThis.document, selector))
+    .forEach(clearTaskReorderDropPreviewNode);
+}
+
 export function clearTaskReorderDropPreview(preview = activePreview) {
-  if (!preview) {return;}
-  const card = preview.card;
-  card?.classList?.remove?.(TASK_REORDER_DROP_BEFORE_CLASS);
-  card?.classList?.remove?.(TASK_REORDER_DROP_AFTER_CLASS);
-  card?.removeAttribute?.(REORDER_DROP_PREVIEW_ATTR);
-  if (card?.dataset) {
-    delete card.dataset.reorderDropPreview;
+  if (preview) {
+    clearTaskReorderDropPreviewNode(preview.card);
+    clearTaskReorderDropPreviewNode(preview.zone);
+    if (activePreview === preview) {
+      activePreview = null;
+    }
   }
-  const zone = preview.zone;
-  zone?.classList?.remove?.(TASK_REORDER_DROP_EMPTY_CLASS);
-  zone?.removeAttribute?.(REORDER_DROP_PREVIEW_ATTR);
-  if (zone?.dataset) {
-    delete zone.dataset.reorderDropPreview;
-  }
-  if (activePreview === preview) {
-    activePreview = null;
-  }
+  clearDocumentTaskReorderDropPreviews();
 }
 
 export function getActiveTaskReorderDropTarget() {

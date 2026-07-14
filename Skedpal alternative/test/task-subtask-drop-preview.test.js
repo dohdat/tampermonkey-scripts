@@ -787,6 +787,85 @@ describe("task subtask drop preview", () => {
     }
   });
 
+  it("falls back to the sortable zone for empty-zone previews when hit testing is unavailable", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    state.tasksCache = [{ id: "dragged" }];
+
+    try {
+      global.document = {};
+      const preview = updateTaskReorderDropPreview(
+        { dragged, to: zone },
+        { clientX: 100, clientY: 20 }
+      );
+
+      assert.strictEqual(preview.dropBeforeId, null);
+      assert.deepStrictEqual(preview.targetOrderIds, []);
+      assert.strictEqual(zone.dataset.reorderDropPreview, "empty");
+      assert.strictEqual(zone.classList.contains("task-drop-zone--reorder-drop-empty"), true);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("clears the empty-zone reorder line when the pointer leaves all drop zones", () => {
+    const originalDocument = global.document;
+    const dragged = new FakeTaskCard("dragged");
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    const outside = { closest: () => null };
+    state.tasksCache = [{ id: "dragged" }];
+
+    try {
+      global.document = { elementsFromPoint: () => [zone], querySelectorAll: () => [zone] };
+      updateTaskReorderDropPreview(
+        { dragged, to: zone },
+        { clientX: 100, clientY: 20 }
+      );
+
+      assert.strictEqual(zone.dataset.reorderDropPreview, "empty");
+      assert.strictEqual(zone.classList.contains("task-drop-zone--reorder-drop-empty"), true);
+
+      global.document = { elementsFromPoint: () => [outside], querySelectorAll: () => [zone] };
+      const preview = updateTaskReorderDropPreview(
+        { dragged, to: zone },
+        { clientX: 100, clientY: 420, target: outside }
+      );
+
+      assert.strictEqual(preview, null);
+      assert.strictEqual(getActiveTaskReorderDropTarget(), null);
+      assert.strictEqual(zone.dataset.reorderDropPreview, undefined);
+      assert.strictEqual(zone.classList.contains("task-drop-zone--reorder-drop-empty"), false);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("clears orphaned empty-zone reorder markers from the document", () => {
+    const originalDocument = global.document;
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    zone.classList.add("task-drop-zone--reorder-drop-empty");
+    zone.setAttribute("data-reorder-drop-preview", "empty");
+
+    try {
+      global.document = {
+        querySelectorAll: (selector) => {
+          assert.ok(selector.includes("[data-reorder-drop-preview]"));
+          assert.ok(selector.includes(".task-drop-zone--reorder-drop-empty"));
+          return [zone];
+        }
+      };
+
+      clearTaskReorderDropPreview();
+
+      assert.strictEqual(zone.dataset.reorderDropPreview, undefined);
+      assert.strictEqual(zone.attributes["data-reorder-drop-preview"], undefined);
+      assert.strictEqual(zone.classList.contains("task-drop-zone--reorder-drop-empty"), false);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
   it("skips reorder preview when no drop zone can be resolved", () => {
     const originalDocument = global.document;
     const dragged = new FakeTaskCard("dragged");

@@ -1272,7 +1272,8 @@ describe("task sortable", () => {
       "utf8"
     );
     const subtaskPreviewRule = cssSource.match(/\.task-card-shell--subtask-drop-preview \[data-test-skedpal="task-card-surface"\]\{[^}]+\}/)?.[0] || "";
-    assert.ok(subtaskPreviewRule.includes("border:var(--size-1px) solid var(--color-lime-200)!important;"));
+    assert.ok(!subtaskPreviewRule.includes("border:"));
+    assert.ok(subtaskPreviewRule.includes("inset 0 0 0 var(--size-1px) var(--color-lime-200)"));
     assert.ok(subtaskPreviewRule.includes("inset 0 0 0 var(--size-2px) rgba(var(--color-lime-400-rgb),.86)"));
     assert.ok(!subtaskPreviewRule.includes("--color-lime-200-rgb"));
     assert.ok(!subtaskPreviewRule.includes("--color-lime-300-rgb"));

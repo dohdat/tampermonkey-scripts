@@ -77,6 +77,9 @@ describe("subsection modal layout", () => {
     assert.ok(styles.includes(".subsection-modal__split{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));"));
     assert.ok(styles.includes(".subsection-modal__column{display:flex;flex-direction:column;gap:var(--space-0-85);min-height:100%}"));
     assert.ok(styles.includes(".subsection-modal__column .subsection-modal__card,.subsection-modal__card--compact{min-height:0}"));
+    assert.ok(styles.includes('[data-test-skedpal="subsection-modal-scheduling-card"]{gap:var(--space-0-55);padding:var(--space-0-65)}'));
+    assert.ok(styles.includes('[data-test-skedpal="subsection-modal-scheduling-card"] .subsection-modal__card-body{gap:var(--space-0-45)}'));
+    assert.ok(styles.includes('[data-test-skedpal="subsection-modal-scheduling-card"] .field-input,[data-test-skedpal="subsection-modal-scheduling-card"] .priority-dropdown__trigger{min-height:var(--space-2-25);padding-top:var(--space-0-35);padding-bottom:var(--space-0-35)}'));
     assert.ok(styles.includes(".timemap-pills label{opacity:.58;filter:grayscale(1) saturate(.2);"));
     assert.ok(styles.includes(".timemap-pills label:has(input:checked){opacity:1;filter:none;"));
     assert.ok(styles.includes(".subsection-modal__form select.field-input{color-scheme:dark}"));

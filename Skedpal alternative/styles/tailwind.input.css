@@ -392,6 +392,11 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .subsection-modal__card-title{font-size:var(--font-size-sm);font-weight:var(--font-weight-bold);text-transform:uppercase;letter-spacing:var(--letter-spacing-wide);color:var(--color-slate-200)}
 .subsection-modal__card-copy{font-size:var(--font-size-xs);color:var(--color-slate-400);max-width:32rem}
 .subsection-modal__card-body{display:flex;flex-direction:column;gap:var(--space-0-75)}
+[data-test-skedpal="subsection-modal-scheduling-card"]{gap:var(--space-0-55);padding:var(--space-0-65)}
+[data-test-skedpal="subsection-modal-scheduling-card"] .subsection-modal__card-header{gap:var(--space-0-15)}
+[data-test-skedpal="subsection-modal-scheduling-card"] .subsection-modal__card-body{gap:var(--space-0-45)}
+[data-test-skedpal="subsection-modal-scheduling-card"] .field{gap:var(--space-0-25)}
+[data-test-skedpal="subsection-modal-scheduling-card"] .field-input,[data-test-skedpal="subsection-modal-scheduling-card"] .priority-dropdown__trigger{min-height:var(--space-2-25);padding-top:var(--space-0-35);padding-bottom:var(--space-0-35)}
 .subsection-modal__option-group{display:flex;flex-direction:column;gap:var(--space-0-25)}
 .subsection-modal__option-group .field-label{margin:0}
 .subsection-modal__checkbox-row{display:flex;align-items:center;gap:var(--space-0-55);min-height:var(--size-24px);padding:0;border:0;background:transparent;font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);color:var(--color-slate-200);cursor:pointer;user-select:none}

@@ -135,7 +135,7 @@ export function refreshTaskSelectionUi() {
   updateSelectionCountLabel(count);
   syncSelectionFloatingPanelAnchor(count);
   if (!domRefs.taskSelectionBanner) {return count;}
-  const showBanner = count >= TASK_SELECTION_MIN_COUNT && !state.bulkEditActive;
+  const showBanner = count >= TASK_SELECTION_MIN_COUNT && !state.bulkEditActive && !state.draggingTaskId;
   if (showBanner) {
     showTaskFloatingPanel(domRefs.taskSelectionBanner);
   } else {

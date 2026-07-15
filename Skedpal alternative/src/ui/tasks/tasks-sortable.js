@@ -8,11 +8,12 @@ import { saveTask } from "../../data/db.js";
 import { computeTaskReorderUpdates, computeTaskReorderUpdatesForMultiple } from "./tasks.js";
 import { resolveScopedReorderParentId } from "./task-reorder-scoped.js";
 import { scheduleTaskVirtualizationUpdate } from "./task-virtualization.js";
-import { syncTaskSelectionToDom } from "./task-selection-utils.js";
+import { refreshTaskSelectionUi, syncTaskSelectionToDom } from "./task-selection-utils.js";
 import { restoreTaskDragTooltips, suppressTaskDragTooltips } from "./task-drag-tooltips.js";
 import { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
 import { clearTaskDropSettleHighlights, flashTaskDropSettle } from "./task-drop-settle.js";
 import { getDesiredParentIdForDrop } from "./task-drop-parent.js";
+import { getSortableEventItem, restoreTaskSortablePreviewMargin, updateTaskSortableIndentPreview } from "./task-sortable-indent-preview.js";
 import { buildSortContext, getSortDropOrderContext } from "./task-sort-drop-context.js";
 import { buildTaskSubtaskDropUpdates } from "./task-subtask-drop-updates.js";
 import { clearTaskReorderDropPreview, isTaskReorderPointerOnDraggedTask, updateTaskReorderDropPreview } from "./task-reorder-drop-preview.js";
@@ -20,6 +21,7 @@ import { clearTaskSubtaskDropPreview, getActiveTaskSubtaskDropPreviewTargetId, h
 const getTaskList = () => domRefs.taskList;
 let multiDragMounted = false;
 let activeTaskSortableMoveEvent = null;
+let activeTaskSortableItem = null;
 export { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
 export function toggleZoneHighlight(zone, shouldHighlight) {
   void zone;
@@ -29,10 +31,12 @@ export function toggleZoneHighlight(zone, shouldHighlight) {
 export function destroyTaskSortables() {
   restoreTaskDragTooltips();
   document.removeEventListener("dragover", handleTaskSortableDocumentDragOver, true);
+  restoreTaskSortablePreviewMargin(activeTaskSortableItem);
   clearTaskSubtaskDropPreview();
   clearTaskReorderDropPreview();
   clearTaskDropSettleHighlights();
   activeTaskSortableMoveEvent = null;
+  activeTaskSortableItem = null;
   state.sortableInstances.forEach((instance) => instance?.destroy?.());
   state.sortableInstances = [];
 }
@@ -238,21 +242,26 @@ export function canPutTaskInZone(to, _from, dragEl) {
 
 export function handleTaskSortableMove(event, originalEvent) {
   activeTaskSortableMoveEvent = event || null;
+  activeTaskSortableItem = getSortableEventItem(event) || activeTaskSortableItem;
   if (updateTaskSubtaskDropPreview(event, originalEvent)) {
+    restoreTaskSortablePreviewMargin(getSortableEventItem(event));
     clearTaskReorderDropPreview();
     return false;
   }
   clearTaskReorderDropPreview();
+  updateTaskSortableIndentPreview(event);
   return true;
 }
 
 export function handleTaskSortableDocumentDragOver(event) {
   if (activeTaskSortableMoveEvent) {
     if (updateTaskSubtaskDropPreview(activeTaskSortableMoveEvent, event)) {
+      restoreTaskSortablePreviewMargin(getSortableEventItem(activeTaskSortableMoveEvent));
       clearTaskReorderDropPreview();
       return;
     }
     clearTaskReorderDropPreview();
+    updateTaskSortableIndentPreview(activeTaskSortableMoveEvent);
     return;
   }
   handleTaskSubtaskDropPreviewDragOver(event);
@@ -485,10 +494,12 @@ export async function handleTaskSortEnd(evt, options = {}) {
 function handleTaskSortableStart(event, taskList) {
   toggleZoneHighlight(event.from, true);
   activeTaskSortableMoveEvent = event;
+  activeTaskSortableItem = getSortableEventItem(event);
   document.addEventListener("dragover", handleTaskSortableDocumentDragOver, true);
   suppressTaskDragTooltips(event);
   const taskId = event.item?.dataset?.taskId;
   state.draggingTaskId = taskId || null;
+  refreshTaskSelectionUi();
   scheduleTaskVirtualizationUpdate();
   if (!taskId) {return;}
   const hasChildren = state.tasksCache.some((task) => task.subtaskParentId === taskId);
@@ -524,9 +535,12 @@ function handleTaskSortableEnd(event) {
   const dropTargets = syncTaskDropPreviewsForEnd(event);
   clearTaskSubtaskDropPreview();
   clearTaskReorderDropPreview();
+  restoreTaskSortablePreviewMargin(event.item);
   activeTaskSortableMoveEvent = null;
+  activeTaskSortableItem = null;
   restoreTaskDragTooltips();
   state.draggingTaskId = null;
+  refreshTaskSelectionUi();
   scheduleTaskVirtualizationUpdate();
   const collapsedOnDrag = event.item?.dataset?.collapsedOnDrag === "1";
   handleTaskSortEnd(event, dropTargets)

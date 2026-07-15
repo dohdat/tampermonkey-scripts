@@ -116,6 +116,7 @@ describe("task selection utils", () => {
     state.taskSelectionIds = new Set();
     state.taskSelectionAnchorId = "";
     state.bulkEditActive = false;
+    state.draggingTaskId = null;
     global.document.activeElement = null;
   });
 
@@ -295,6 +296,24 @@ describe("task selection utils", () => {
 
     assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), true);
     assert.strictEqual(domRefs.taskSelectionCount.textContent, "2 selected");
+  });
+
+  it("hides the selection banner while a task drag is active", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    state.draggingTaskId = "t1";
+
+    toggleTaskSelection("t1");
+    toggleTaskSelection("t2");
+    refreshTaskSelectionUi();
+
+    assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), true);
+    assert.strictEqual(domRefs.taskSelectionCount.textContent, "2 selected");
+
+    state.draggingTaskId = null;
+    refreshTaskSelectionUi();
+
+    assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), false);
   });
 
   it("returns the current count when the selection banner is missing", () => {

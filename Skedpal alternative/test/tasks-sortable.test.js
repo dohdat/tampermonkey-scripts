@@ -36,6 +36,7 @@ class FakeSortableNode {
   constructor(dataset = {}) {
     this.dataset = dataset;
     this.attributes = {};
+    this.style = {};
     this.nextElementSibling = null;
     this.previousElementSibling = null;
     this.classes = new Set();
@@ -1195,6 +1196,266 @@ describe("task sortable", () => {
       destroyTaskSortables();
       state.tasksCache = originalTasks;
       state.taskSelectionIds = originalSelection;
+    }
+  });
+
+  it("indents the active Sortable preview to the inferred nested drop depth", async () => {
+    installTasksSortableDomStubs();
+    const {
+      destroyTaskSortables,
+      handleTaskSortableMove
+    } = await import("../src/ui/tasks/tasks-sortable.js");
+    const { TASK_CHILD_INDENT_PX } = await import("../src/ui/constants.js");
+    const originalTasks = state.tasksCache;
+    const originalSelection = state.taskSelectionIds;
+    const originalSplit = state.tasksCalendarSplit;
+    const parent = new FakeSortableNode({ taskId: "parent" });
+    const dragged = new FakeSortableNode({ taskId: "dragged" });
+    const child = new FakeSortableNode({ taskId: "child" });
+    const zone = new FakeSortableNode({ dropSection: "section-1" });
+    zone.children = [parent, dragged, child];
+    zone.closest = (selector) => (selector === "[data-drop-section]" ? zone : null);
+    parent.nextElementSibling = dragged;
+    dragged.previousElementSibling = parent;
+    dragged.nextElementSibling = child;
+    child.previousElementSibling = dragged;
+
+    try {
+      state.tasksCache = [
+        { id: "parent", title: "Parent", section: "section-1", order: 1 },
+        {
+          id: "child",
+          title: "Child",
+          section: "section-1",
+          order: 1.01,
+          subtaskParentId: "parent"
+        },
+        { id: "dragged", title: "Dragged", section: "section-1", order: 2 }
+      ];
+      state.taskSelectionIds = new Set();
+      state.tasksCalendarSplit = false;
+
+      const moveResult = handleTaskSortableMove(
+        { item: dragged, dragged, related: child, to: zone },
+        { clientX: 100, clientY: 120 }
+      );
+
+      assert.strictEqual(moveResult, true);
+      assert.strictEqual(dragged.style.marginLeft, `${TASK_CHILD_INDENT_PX}px`);
+
+      destroyTaskSortables();
+
+      assert.strictEqual(dragged.style.marginLeft, "");
+    } finally {
+      destroyTaskSortables();
+      state.tasksCache = originalTasks;
+      state.taskSelectionIds = originalSelection;
+      state.tasksCalendarSplit = originalSplit;
+    }
+  });
+
+  it("updates and restores Sortable preview indentation from related nested targets", async () => {
+    const {
+      getSortableEventItem,
+      restoreTaskSortablePreviewMargin,
+      updateTaskSortableIndentPreview
+    } = await import("../src/ui/tasks/task-sortable-indent-preview.js");
+    const { TASK_CHILD_SPLIT_INDENT_PX } = await import("../src/ui/constants.js");
+    const originalTasks = state.tasksCache;
+    const originalSelection = state.taskSelectionIds;
+    const originalSplit = state.tasksCalendarSplit;
+    const dragged = new FakeSortableNode({ taskId: "dragged" });
+    const draggedChild = new FakeSortableNode({ taskId: "dragged-child" });
+    const unexpected = new FakeSortableNode({ taskId: "unexpected" });
+    const sibling = new FakeSortableNode({ taskId: "sibling" });
+    const parent = new FakeSortableNode({ taskId: "parent" });
+    const child = new FakeSortableNode({ taskId: "child" });
+    const childTwo = new FakeSortableNode({ taskId: "child-two" });
+    const orphanChild = new FakeSortableNode({ taskId: "orphan-child" });
+    const externalChild = new FakeSortableNode({ taskId: "external-child" });
+    const zone = new FakeSortableNode({ dropSection: "section-1" });
+    const unknownZone = new FakeSortableNode({});
+    zone.children = [parent, child];
+    zone.closest = (selector) => (selector === "[data-drop-section]" ? zone : null);
+    unknownZone.closest = () => null;
+    dragged.style.marginLeft = "20px";
+
+    try {
+      state.tasksCache = [
+        { id: "parent", title: "Parent", section: "section-1", order: 1 },
+        {
+          id: "child",
+          title: "Child",
+          section: "section-1",
+          order: 1.01,
+          subtaskParentId: "parent"
+        },
+        {
+          id: "child-two",
+          title: "Child two",
+          section: "section-1",
+          order: 1.02,
+          subtaskParentId: "parent"
+        },
+        {
+          id: "orphan-child",
+          title: "Orphan child",
+          section: "section-1",
+          order: 1.03,
+          subtaskParentId: "missing-parent"
+        },
+        {
+          id: "external-parent",
+          title: "External parent",
+          section: "section-2",
+          order: 1
+        },
+        {
+          id: "external-child",
+          title: "External child",
+          section: "section-1",
+          order: 1.04,
+          subtaskParentId: "external-parent"
+        },
+        { id: "dragged", title: "Dragged", section: "section-1", order: 2 },
+        {
+          id: "dragged-child",
+          title: "Dragged child",
+          section: "section-1",
+          order: 2.01,
+          subtaskParentId: "dragged"
+        },
+        { id: "sibling", title: "Sibling", section: "section-1", order: 3 },
+        { id: "unexpected", title: "Unexpected", section: "section-1", order: 4 }
+      ];
+      state.taskSelectionIds = new Set();
+      state.tasksCalendarSplit = true;
+
+      assert.strictEqual(getSortableEventItem({ dragged }), dragged);
+      assert.strictEqual(getSortableEventItem({}), null);
+      assert.strictEqual(updateTaskSortableIndentPreview({}), false);
+      assert.strictEqual(updateTaskSortableIndentPreview({ item: dragged, to: unknownZone }), false);
+      assert.strictEqual(
+        updateTaskSortableIndentPreview({ item: dragged, related: child, to: zone }),
+        true
+      );
+      assert.strictEqual(dragged.style.marginLeft, `${TASK_CHILD_SPLIT_INDENT_PX}px`);
+
+      restoreTaskSortablePreviewMargin(dragged);
+      restoreTaskSortablePreviewMargin(dragged);
+
+      assert.strictEqual(dragged.style.marginLeft, "20px");
+
+      zone.children = [parent, child, dragged, childTwo];
+      parent.nextElementSibling = child;
+      child.previousElementSibling = parent;
+      child.nextElementSibling = dragged;
+      dragged.previousElementSibling = child;
+      dragged.nextElementSibling = childTwo;
+      childTwo.previousElementSibling = dragged;
+      assert.strictEqual(
+        updateTaskSortableIndentPreview({
+          item: dragged,
+          related: childTwo,
+          willInsertAfter: true,
+          to: zone
+        }),
+        true
+      );
+      assert.strictEqual(dragged.style.marginLeft, `${TASK_CHILD_SPLIT_INDENT_PX}px`);
+
+      restoreTaskSortablePreviewMargin(dragged);
+      zone.children = [parent, orphanChild, dragged];
+      parent.nextElementSibling = orphanChild;
+      orphanChild.previousElementSibling = parent;
+      orphanChild.nextElementSibling = dragged;
+      dragged.previousElementSibling = orphanChild;
+      dragged.nextElementSibling = null;
+      assert.strictEqual(
+        updateTaskSortableIndentPreview({
+          item: dragged,
+          related: orphanChild,
+          to: zone
+        }),
+        true
+      );
+      assert.strictEqual(dragged.style.marginLeft, "");
+
+      zone.children = [parent, externalChild, dragged];
+      parent.nextElementSibling = externalChild;
+      externalChild.previousElementSibling = parent;
+      externalChild.nextElementSibling = dragged;
+      dragged.previousElementSibling = externalChild;
+      assert.strictEqual(
+        updateTaskSortableIndentPreview({
+          item: dragged,
+          related: externalChild,
+          to: zone
+        }),
+        true
+      );
+      assert.strictEqual(dragged.style.marginLeft, "");
+
+      restoreTaskSortablePreviewMargin(dragged);
+      assert.strictEqual(
+        updateTaskSortableIndentPreview({
+          item: dragged,
+          related: parent,
+          to: zone
+        }),
+        true
+      );
+      assert.strictEqual(dragged.style.marginLeft, "");
+
+      state.taskSelectionIds = new Set(["dragged", "sibling"]);
+      zone.children = [parent, dragged, sibling, child];
+      parent.nextElementSibling = dragged;
+      dragged.previousElementSibling = parent;
+      dragged.nextElementSibling = sibling;
+      sibling.previousElementSibling = dragged;
+      sibling.nextElementSibling = child;
+      child.previousElementSibling = sibling;
+
+      assert.strictEqual(
+        updateTaskSortableIndentPreview({
+          item: dragged,
+          items: [dragged, sibling],
+          to: zone
+        }),
+        true
+      );
+      assert.strictEqual(dragged.style.marginLeft, `${TASK_CHILD_SPLIT_INDENT_PX}px`);
+
+      state.taskSelectionIds = new Set(["dragged", "dragged-child"]);
+      assert.strictEqual(
+        updateTaskSortableIndentPreview({
+          item: dragged,
+          items: [dragged, draggedChild],
+          to: zone
+        }),
+        true
+      );
+
+      state.taskSelectionIds = new Set();
+      zone.children = [parent, unexpected, dragged];
+      parent.nextElementSibling = unexpected;
+      unexpected.previousElementSibling = parent;
+      unexpected.nextElementSibling = dragged;
+      dragged.previousElementSibling = unexpected;
+      dragged.nextElementSibling = null;
+      assert.strictEqual(
+        updateTaskSortableIndentPreview({
+          item: dragged,
+          items: [unexpected],
+          to: zone
+        }),
+        true
+      );
+    } finally {
+      restoreTaskSortablePreviewMargin(dragged);
+      state.tasksCache = originalTasks;
+      state.taskSelectionIds = originalSelection;
+      state.tasksCalendarSplit = originalSplit;
     }
   });
 

@@ -355,6 +355,8 @@ describe("calendar event modal", () => {
     });
     assert.ok(refs.actions[0].innerHTML.includes("calendar-event-modal-complete-icon-default"));
     assert.ok(refs.actions[0].innerHTML.includes("calendar-event-modal-complete-icon-hover"));
+    assert.ok(refs.actions[1].innerHTML.includes("calendar-event-modal-zoom-dot"));
+    assert.ok(!refs.actions[1].innerHTML.includes("M9 4h2"));
     assert.strictEqual(refs.actions[0].attributes["data-skedpal-tooltip"], "Complete");
     assert.strictEqual(refs.actions[1].attributes["data-skedpal-tooltip"], "Zoom in");
     assert.strictEqual(refs.actions[2].attributes["data-skedpal-tooltip"], "Defer");

@@ -5,8 +5,7 @@ import {
   completionHistoryIconSvg,
   deferIconSvg,
   editIconSvg,
-  removeIconSvg,
-  zoomInIconSvg
+  removeIconSvg
 } from "./constants.js";
 
 export const TASK_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
@@ -29,7 +28,11 @@ export const EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
 
 const CALENDAR_EVENT_ACTION_ICON_MAP = Object.freeze({
   complete: { iconSvg: checkboxIconSvg, tooltip: "Complete" },
-  zoom: { iconSvg: zoomInIconSvg, tooltip: "Zoom in" },
+  zoom: {
+    iconSvg:
+      '<span class="task-drag-handle__dot" data-test-skedpal="calendar-event-modal-zoom-dot" aria-hidden="true"></span>',
+    tooltip: "Zoom in"
+  },
   history: { iconSvg: completionHistoryIconSvg, tooltip: "Completion history" },
   defer: { iconSvg: deferIconSvg, tooltip: "Defer" },
   edit: { iconSvg: editIconSvg, tooltip: "Edit" },

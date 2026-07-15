@@ -64,6 +64,18 @@ describe("app shell layout", () => {
     );
   });
 
+  it("animates task zoom entry without overriding reduced motion", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes("@keyframes taskZoomViewIn{0%{opacity:.74;transform:translateY(var(--space-0-45)) scale(.994);filter:saturate(.92)}100%{opacity:1;transform:translateY(0) scale(1);filter:saturate(1)}}")
+    );
+    assert.ok(
+      css.includes(".task-zoom-view--enter{transform-origin:top center;animation:taskZoomViewIn var(--motion-medium) cubic-bezier(.2,.9,.2,1)}")
+    );
+    assert.ok(css.includes(".task-zoom-view--enter,"));
+  });
+
   it("keeps the date picker body scrollable above its footer", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

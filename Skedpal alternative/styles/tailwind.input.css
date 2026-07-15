@@ -101,8 +101,10 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 @keyframes taskCompleteRipple{0%{opacity:.42;transform:translate(-50%,-50%) scale(.55)}72%{opacity:.14;transform:translate(-50%,-50%) scale(1.25)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}}
 @keyframes notificationCenterIn{0%{opacity:0;transform:translateY(-4px) scale(.992)}100%{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes appViewIn{0%{opacity:0;transform:translateY(6px) scale(.997)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes taskZoomViewIn{0%{opacity:.74;transform:translateY(var(--space-0-45)) scale(.994);filter:saturate(.92)}100%{opacity:1;transform:translateY(0) scale(1);filter:saturate(1)}}
 @keyframes calendarViewModeForward{0%{opacity:.7;transform:translate3d(8px,0,0) scale(.996)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
 @keyframes calendarViewModeBackward{0%{opacity:.7;transform:translate3d(-8px,0,0) scale(.996)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+.task-zoom-view--enter{transform-origin:top center;animation:taskZoomViewIn var(--motion-medium) cubic-bezier(.2,.9,.2,1)}
 .ui-tooltip{position:fixed;left:0;top:0;z-index:var(--z-tooltip);max-width:min(240px,calc(100vw - var(--space-2)));padding:var(--space-0-45) var(--space-0-65);border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.18);border-radius:var(--radius-ui-sm);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));color:var(--color-slate-100);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);letter-spacing:var(--letter-spacing-tight);line-height:1.25;box-shadow:var(--shadow-tooltip);opacity:0;visibility:hidden;pointer-events:none;transform:translate3d(0,3px,0) scale(.985);transform-origin:center top;transition:opacity var(--motion-medium) cubic-bezier(.2,.9,.2,1),transform var(--motion-medium) cubic-bezier(.2,.9,.2,1),visibility 0s linear var(--motion-medium)}
 .ui-tooltip--visible{opacity:1;visibility:visible;transition-delay:0s}
 .ui-tooltip[data-placement="top"]{transform:translate3d(0,3px,0) scale(.985);transform-origin:center bottom}
@@ -124,6 +126,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
   .task-reminder-modal .task-modal__panel,
   .notification-center,
   .view,
+  .task-zoom-view--enter,
   .calendar-grid--view-transition .calendar-grid-header,
   .calendar-grid--view-transition .calendar-all-day-row,
   .calendar-grid--view-transition .calendar-grid-body,

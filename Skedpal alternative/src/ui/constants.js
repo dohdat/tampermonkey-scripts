@@ -239,7 +239,7 @@ export const TASK_IMAGE_DELETED_LABEL = "Attachment deleted.";
 export const TASK_IMAGE_DELETE_ALL_LABEL = "Delete all attachments";
 export const TASK_IMAGE_DELETING_ALL_LABEL = "Deleting attachments...";
 export const TASK_IMAGE_DELETED_ALL_LABEL = "Attachments deleted.";
-export const TASK_ZONE_CLASS = "task-drop-zone";
+export const TASK_ZONE_CLASS = "task-drop-zone", TASK_ZOOM_ENTER_CLASS = "task-zoom-view--enter";
 export const TASK_PLACEHOLDER_CLASS = "task-drop-placeholder", TASK_DRAG_HIDDEN_CLASS = "task-drag-hidden";
 export const TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS = "min-h-8";
 export const TASK_SORT_GROUP = "tasks-board", TASK_SORTABLE_STYLE_ID = "task-sortable-styles", SECTION_SORTABLE_STYLE_ID = "section-sortable-styles";

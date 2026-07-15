@@ -1,4 +1,4 @@
-import { TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS, TASK_ZONE_CLASS, caretDownIconSvg, caretRightIconSvg, editIconSvg, favoriteIconSvg, sortIconSvg, subtaskIconSvg, removeIconSvg, scheduleDisabledIconSvg, holdIconSvg, releaseHoldIconSvg, domRefs } from "../constants.js";
+import { TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS, TASK_ZONE_CLASS, TASK_ZOOM_ENTER_CLASS, caretDownIconSvg, caretRightIconSvg, editIconSvg, favoriteIconSvg, sortIconSvg, subtaskIconSvg, removeIconSvg, scheduleDisabledIconSvg, holdIconSvg, releaseHoldIconSvg, domRefs } from "../constants.js";
 import {
   buildSchedulingOnHoldSubsectionInfoMap,
   isSubsectionSchedulingOnHold
@@ -30,7 +30,7 @@ import {
   buildDragHandleButton,
   buildSectionActionButtons
 } from "./tasks-render-helpers.js";
-const getTaskList = () => domRefs.taskList; let taskRenderToken = 0; let prewarmedTaskRender = null;
+const getTaskList = () => domRefs.taskList; let taskRenderToken = 0; let prewarmedTaskRender = null; let lastTaskZoomAnimationKey = "";
 export function drainTaskDetailCleanupMap(cleanupMap = state.taskDetailCleanup) {
   if (!(cleanupMap instanceof Map) || cleanupMap.size === 0) {return;}
   const cleanupEntries = [...cleanupMap.values()];
@@ -39,11 +39,30 @@ export function drainTaskDetailCleanupMap(cleanupMap = state.taskDetailCleanup) 
 }
 
 function buildShouldCancel(renderToken) { return Number.isFinite(renderToken) ? () => renderToken !== taskRenderToken : null; }
-function renderZoomTasks(filteredTasks, context, renderToken, zoomMeta) {
-  const taskList = getTaskList(); if (!taskList) {return;}
-  taskList.appendChild(
-    buildZoomTaskZone(filteredTasks, context, renderToken, zoomMeta, buildShouldCancel(renderToken))
+function getTaskZoomAnimationKey() {
+  const filter = state.zoomFilter;
+  return [filter.taskId || "", filter.sectionId || "", filter.subsectionId || ""].join("|");
+}
+function hasRenderedTaskZoomView(taskList) {
+  return Boolean(
+    taskList.querySelector("[data-test-skedpal='task-zoom-container']") ||
+    taskList.querySelector("[data-test-skedpal='task-zoom-zone']")
   );
+}
+function shouldAnimateTaskZoomView(wasTaskZoomRendered) {
+  const animationKey = getTaskZoomAnimationKey();
+  const shouldAnimate = !wasTaskZoomRendered || animationKey !== lastTaskZoomAnimationKey;
+  lastTaskZoomAnimationKey = animationKey;
+  return shouldAnimate;
+}
+function renderZoomTasks(filteredTasks, context, renderToken, zoomMeta, animate) {
+  const taskList = getTaskList(); if (!taskList) {return;}
+  const zoomNode = buildZoomTaskZone(filteredTasks, context, renderToken, zoomMeta, buildShouldCancel(renderToken));
+  if (animate) {
+    zoomNode.classList.add(TASK_ZOOM_ENTER_CLASS);
+    zoomNode.dataset.zoomEnter = "true";
+  }
+  taskList.appendChild(zoomNode);
 }
 function buildSectionHeader(section, options, getSectionName) {
   const { isNoSection, isCollapsed } = options;
@@ -514,13 +533,13 @@ function renderEmptyTasksState() {
     '<div class="flex items-center justify-center rounded-xl border-dashed border-slate-700 bg-slate-900/60 px-3 py-4 text-sm text-slate-400">No sections yet. Add a section to begin.</div>';
 }
 
-function renderTaskZoomView(baseTasks, filteredTasks, context, renderToken) {
+function renderTaskZoomView(baseTasks, filteredTasks, context, renderToken, wasTaskZoomRendered) {
   const zoomTask = baseTasks.find((task) => task.id === state.zoomFilter?.taskId) || null;
   renderZoomTasks(filteredTasks, context, renderToken, {
     sectionId: state.zoomFilter.sectionId || zoomTask?.section || "",
     subsectionId: state.zoomFilter.subsectionId || zoomTask?.subsection || "",
     parentId: state.zoomFilter.taskId || ""
-  });
+  }, shouldAnimateTaskZoomView(wasTaskZoomRendered));
   initializeTaskVirtualizers();
   setupTaskSortables();
 }
@@ -558,14 +577,16 @@ export function renderTasks(tasks, timeMaps) {
   destroySectionSortables();
   destroyTaskVirtualizers();
   drainTaskDetailCleanupMap();
+  const wasTaskZoomRendered = hasRenderedTaskZoomView(taskList);
   taskList.innerHTML = "";
   const renderSignature = syncRenderedTasksViewSignature(tasks, timeMaps);
   const model = takePrewarmedTaskRenderModel(renderSignature) || buildTaskRenderModel(tasks, timeMaps);
   const renderToken = ++taskRenderToken;
   if (state.zoomFilter?.type === "task") {
-    renderTaskZoomView(model.baseTasks, model.filteredTasks, model.context, renderToken);
+    renderTaskZoomView(model.baseTasks, model.filteredTasks, model.context, renderToken, wasTaskZoomRendered);
     return;
   }
+  lastTaskZoomAnimationKey = "";
   if (model.allSections.length === 0) {
     renderEmptyTasksState();
     return;

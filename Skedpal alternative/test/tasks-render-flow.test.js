@@ -200,7 +200,7 @@ function installDomStubs() {
 
 installDomStubs();
 
-const { domRefs, TASK_ZONE_CLASS } = await import("../src/ui/constants.js");
+const { domRefs, TASK_ZONE_CLASS, TASK_ZOOM_ENTER_CLASS } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { cancelTaskZoomPrewarm, prewarmTaskZoomFilter, renderTasks } =
   await import("../src/ui/tasks/tasks-render.js");
@@ -666,6 +666,65 @@ describe("tasks render flow", () => {
 
     assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='task-zoom-zone']").length, 1);
     assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='task-add-row']").length, 1);
+  });
+
+  it("animates only when entering a new task zoom", () => {
+    const tasks = [
+      {
+        id: "task-1",
+        title: "Draft roadmap",
+        section: "section-1",
+        subsection: "sub-1",
+        order: 1,
+        timeMapIds: [],
+        priority: 3,
+        durationMin: 30,
+        minBlockMin: 30,
+        completed: false
+      },
+      {
+        id: "task-2",
+        title: "Second task",
+        section: "section-1",
+        subsection: "sub-1",
+        order: 2,
+        timeMapIds: [],
+        priority: 3,
+        durationMin: 30,
+        minBlockMin: 30,
+        completed: false
+      }
+    ];
+    state.zoomFilter = {
+      type: "task",
+      taskId: "task-1",
+      sectionId: "section-1",
+      subsectionId: "sub-1"
+    };
+
+    renderTasks(tasks, []);
+
+    let zoomContainer = taskList.querySelector("[data-test-skedpal='task-zoom-container']");
+    assert.ok(zoomContainer.classList.contains(TASK_ZOOM_ENTER_CLASS));
+    assert.strictEqual(zoomContainer.dataset.zoomEnter, "true");
+
+    renderTasks(tasks, []);
+
+    zoomContainer = taskList.querySelector("[data-test-skedpal='task-zoom-container']");
+    assert.ok(!zoomContainer.classList.contains(TASK_ZOOM_ENTER_CLASS));
+    assert.strictEqual(zoomContainer.dataset.zoomEnter, undefined);
+
+    state.zoomFilter = {
+      type: "task",
+      taskId: "task-2",
+      sectionId: "section-1",
+      subsectionId: "sub-1"
+    };
+    renderTasks(tasks, []);
+
+    zoomContainer = taskList.querySelector("[data-test-skedpal='task-zoom-container']");
+    assert.ok(zoomContainer.classList.contains(TASK_ZOOM_ENTER_CLASS));
+    assert.strictEqual(zoomContainer.dataset.zoomEnter, "true");
   });
 
   it("falls back to empty section caches when settings collections are null", () => {

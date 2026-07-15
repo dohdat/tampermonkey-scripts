@@ -67,11 +67,27 @@ describe("task reminder modal position", () => {
     assert.strictEqual(panel.style.position, "fixed");
     assert.ok(panel.style.left);
     assert.ok(panel.style.top);
+    assert.strictEqual(panel.style.maxHeight, "582px");
 
     resetReminderPanelPosition();
     assert.strictEqual(panel.style.position, "");
     assert.strictEqual(panel.style.left, "");
     assert.strictEqual(panel.style.top, "");
+    assert.strictEqual(panel.style.maxHeight, "");
+  });
+
+  it("caps a positioned reminder panel to the viewport space below it", () => {
+    const modal = new FakeElement();
+    const panel = new FakeElement();
+    panel.attributes = { "data-test-skedpal": "task-reminder-panel" };
+    panel.getBoundingClientRect = () => ({ width: 360, height: 120 });
+    modal.appendChild(panel);
+    domRefs.taskReminderModal = modal;
+
+    applyReminderPanelPosition({ x: 200, y: 520 });
+
+    assert.strictEqual(panel.style.top, "496px");
+    assert.strictEqual(panel.style.maxHeight, "212px");
   });
 
   it("safely no-ops when the reminder panel is unavailable", () => {

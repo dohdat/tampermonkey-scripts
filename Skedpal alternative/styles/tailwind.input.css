@@ -224,7 +224,9 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .calendar-create-modal{justify-content:flex-start;align-items:flex-start;padding:0}
 .calendar-create-modal .task-modal__panel{width:min(var(--size-520px),calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-2));animation:calendarModalIn .12s ease-out}
 .task-reminder-modal{z-index:calc(var(--z-modal) + 5);justify-content:flex-end;align-items:flex-start}
-.task-reminder-modal .task-modal__panel{width:min(360px,100%);border-radius:var(--size-10px) 0 0 var(--size-10px);animation:calendarCreateSlideIn .2s ease-out}
+.task-reminder-modal .task-modal__panel{position:relative;width:min(360px,100%);border-radius:var(--size-10px) 0 0 var(--size-10px);animation:calendarCreateSlideIn .2s ease-out}
+.task-reminder-modal .task-modal__form{padding-bottom:calc(var(--space-4) + var(--space-1));overflow-y:auto}
+.task-reminder-modal .task-modal__panel:has(> .task-modal__header) .task-modal__actions{position:absolute;right:0;bottom:0;left:0;z-index:3;margin:0;padding:var(--space-0-75) var(--space-1) var(--space-0-85);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 calc(var(--size-1px) * -1) 0 rgba(var(--color-slate-700-rgb),.72),0 -18px 28px rgba(var(--color-slate-900-rgb),.88)}
 @keyframes calendarCreateSlideIn{0%{opacity:0;transform:translateX(40px)}100%{opacity:1;transform:translateX(0)}}
 @media (max-width:768px){.timemap-modal__panel{width:min(76rem,calc(100vw - var(--space-1)))}} 
 .task-modal__header{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-1);padding:var(--space-1-25) var(--space-1-25) var(--space-0-75) var(--space-1-25);border-bottom:var(--size-1px) solid var(--color-slate-700)}

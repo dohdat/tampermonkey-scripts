@@ -47,12 +47,22 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".task-reminder-modal{z-index:calc(var(--z-modal) + 5);justify-content:flex-end;align-items:flex-start}")
     );
+    assert.ok(
+      css.includes(".task-reminder-modal .task-modal__panel{position:relative;width:min(360px,100%);border-radius:var(--size-10px) 0 0 var(--size-10px);animation:calendarCreateSlideIn .2s ease-out}")
+    );
+    assert.ok(
+      css.includes(".task-reminder-modal .task-modal__form{padding-bottom:calc(var(--space-4) + var(--space-1));overflow-y:auto}")
+    );
+    assert.ok(
+      css.includes(".task-reminder-modal .task-modal__panel:has(> .task-modal__header) .task-modal__actions{position:absolute;right:0;bottom:0;left:0;z-index:3;margin:0;padding:var(--space-0-75) var(--space-1) var(--space-0-85);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 calc(var(--size-1px) * -1) 0 rgba(var(--color-slate-700-rgb),.72),0 -18px 28px rgba(var(--color-slate-900-rgb),.88)}")
+    );
     assert.ok(modals.includes('class="task-modal task-modal--floating calendar-create-modal hidden"'));
     assert.ok(
       css.includes(".calendar-create-modal .task-modal__panel{width:min(var(--size-520px),calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-2));animation:calendarModalIn .12s ease-out}")
     );
     assert.ok(modals.includes('class="task-modal task-modal--floating task-reminder-modal hidden"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface task-modal__panel--task" data-test-skedpal="task-reminder-panel"'));
+    assert.ok(modals.includes('class="task-modal__actions" data-test-skedpal="task-reminder-actions"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface task-modal__panel--task calendar-event-modal__panel"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface repeat-complete-panel" data-test-skedpal="repeat-complete-panel"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface date-picker-panel" data-test-skedpal="date-picker-panel"'));

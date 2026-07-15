@@ -23,6 +23,7 @@ export function resetReminderPanelPosition() {
   panel.style.left = "";
   panel.style.top = "";
   panel.style.right = "";
+  panel.style.maxHeight = "";
   panel.style.transform = "";
   panel.style.margin = "";
 }
@@ -62,6 +63,10 @@ export function applyReminderPanelPosition(anchor) {
   panel.style.left = `${left}px`;
   panel.style.top = `${top}px`;
   panel.style.right = "auto";
+  panel.style.maxHeight = `${Math.max(
+    REMINDER_PANEL_PADDING_PX,
+    window.innerHeight - top - REMINDER_PANEL_PADDING_PX
+  )}px`;
   panel.style.transform = "translate(0, 0)";
   panel.style.margin = "0";
 }

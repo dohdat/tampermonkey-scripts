@@ -599,6 +599,58 @@ describe("sections ui", () => {
     assert.ok(findByTestAttr(row, "sidebar-fav-button"));
   });
 
+  it("renders favorite tasks in the sidebar", () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Work", favorite: false }
+    ];
+    state.settingsCache.subsections = { s1: [] };
+    state.tasksCache = [
+      createScheduledTask({
+        id: "task-favorite",
+        title: "Favorite task",
+        section: "s1",
+        favorite: true,
+        favoriteOrder: 1
+      })
+    ];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    const row = findByDataset(sidebar, "favKey", "task:task-favorite");
+    const button = findByTestAttr(row, "sidebar-fav-button");
+    assert.ok(row);
+    assert.strictEqual(button.dataset.favType, "task");
+    assert.strictEqual(button.dataset.taskId, "task-favorite");
+    assert.strictEqual(button.dataset.sectionId, "s1");
+  });
+
+  it("nests favorite tasks under their favorite subsection", () => {
+    state.settingsCache.sections = [
+      { id: "s1", name: "Personal", favorite: false }
+    ];
+    state.settingsCache.subsections = {
+      s1: [{ id: "sub1", name: "Fixing/Cleaning", favorite: true, favoriteOrder: 1 }]
+    };
+    state.tasksCache = [
+      createScheduledTask({
+        id: "task-favorite",
+        title: "Move the massage to storage",
+        section: "s1",
+        subsection: "sub1",
+        favorite: true,
+        favoriteOrder: 2
+      })
+    ];
+
+    favoritesModule.renderFavoriteShortcuts();
+
+    const sidebar = elementMap.get("sidebar-favorites");
+    const taskRow = findByDataset(sidebar, "favKey", "task:task-favorite");
+    assert.ok(taskRow);
+    assert.strictEqual(taskRow.parentNode.dataset.favSubList, "sub1");
+  });
+
   it("keeps favorites visible when tasks are only scheduled in the future", () => {
     state.settingsCache.sections = [
       { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
@@ -827,10 +879,13 @@ describe("sections ui", () => {
     const subList = findByTestAttr(sidebar, "sidebar-fav-sub-list");
     const row = findByDataset(sidebar, "favKey", "subsection:s1:sub1");
     const button = findByTestAttr(row, "sidebar-fav-button");
+    const childRow = findByDataset(sidebar, "favKey", "subsection:s1:sub2");
+    const childButton = findByTestAttr(childRow, "sidebar-fav-button");
 
     assert.ok(subList);
     assert.strictEqual(subList.classList.contains("hidden"), true);
     assert.strictEqual(button.classList.contains("is-collapsed"), true);
+    assert.ok(!childButton.innerHTML.includes("margin-left"));
   });
 
   it("adds zoom metadata to favorite group headers", () => {

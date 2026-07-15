@@ -10,12 +10,21 @@ export function getFavoriteZoomFilter(btn) {
   const type = btn.dataset.favType;
   const sectionId = btn.dataset.sectionId || "";
   const subsectionId = btn.dataset.subsectionId || "";
+  const taskId = btn.dataset.taskId || "";
+  if (type === "task") {
+    return { type, taskId, sectionId, subsectionId };
+  }
   return type === "subsection" ? { type, sectionId, subsectionId } : { type: "section", sectionId };
 }
 
 function getFavoriteZoomFilterKey(filter) {
   if (!filter) {return "";}
-  return [filter.type || "", filter.sectionId || "", filter.subsectionId || ""].join("|");
+  return [
+    filter.type || "",
+    filter.sectionId || "",
+    filter.subsectionId || "",
+    filter.taskId || ""
+  ].join("|");
 }
 
 export function clearFavoritePrewarmTimer() {

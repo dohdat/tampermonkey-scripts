@@ -6,6 +6,7 @@ import {
   completionHistoryIconSvg,
   duplicateIconSvg,
   editIconSvg,
+  favoriteIconSvg,
   noteIconSvg,
   openInNewTabIconSvg,
   paperclipIconSvg,
@@ -260,6 +261,14 @@ function buildTaskActionsMenu(task) {
       iconSvg: editIconSvg,
       testAttr: "task-menu-edit",
       color: themeColors.green500
+    }),
+    buildTaskActionButton({
+      taskId: task.id,
+      label: task.favorite ? "Remove favorite" : "Favorite",
+      dataset: { favoriteTask: task.id },
+      iconSvg: favoriteIconSvg,
+      testAttr: "task-menu-favorite",
+      color: task.favorite ? themeColors.lime400 : null
     }),
     ...buildPriorityTaskMenuItem(task),
     ...buildDurationTaskMenuItem(task),

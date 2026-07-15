@@ -501,6 +501,23 @@ describe("app shell layout", () => {
     );
   });
 
+  it("truncates long sidebar favorite titles", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes(".sidebar-fav-group-list,.sidebar-fav-sub-list{display:grid;box-sizing:border-box;min-width:0;max-width:100%;margin:0;list-style:none;gap:var(--space-0-25);overflow:hidden;")
+    );
+    assert.ok(
+      css.includes(".sidebar-fav-item{display:flex;box-sizing:border-box;align-items:center;gap:var(--space-0-4);width:100%;max-width:100%;min-width:0;min-height:var(--size-35px);overflow:hidden;")
+    );
+    assert.ok(
+      css.includes(".sidebar-fav-text{display:flex;flex:1 1 0;min-width:0;width:100%;flex-direction:column;align-items:flex-start;gap:var(--space-0-1);overflow:hidden}")
+    );
+    assert.ok(
+      css.includes(".sidebar-fav-label{display:block;min-width:0;width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:var(--line-height-tight)}")
+    );
+  });
+
   it("keeps the task templates settings area compact", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 

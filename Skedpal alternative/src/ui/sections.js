@@ -516,7 +516,7 @@ export async function handleRemoveSubsection(sectionId, subsectionId) {
 
 export async function handleToggleSectionFavorite(sectionId) {
   const sections = state.settingsCache.sections || [];
-  const nextOrder = getNextFavoriteOrder(state.settingsCache);
+  const nextOrder = getNextFavoriteOrder(state.settingsCache, state.tasksCache || []);
   const updatedSections = toggleFavoriteById(sections, sectionId, nextOrder);
   state.settingsCache = { ...state.settingsCache, sections: updatedSections };
   await saveSettings(state.settingsCache);
@@ -529,7 +529,7 @@ export async function handleToggleSubsectionFavorite(sectionId, subsectionId) {
   if (!sectionId || !subsectionId) {return;}
   const subsections = { ...(state.settingsCache.subsections || {}) };
   const list = subsections[sectionId] || [];
-  const nextOrder = getNextFavoriteOrder(state.settingsCache);
+  const nextOrder = getNextFavoriteOrder(state.settingsCache, state.tasksCache || []);
   const updatedList = toggleFavoriteById(list, subsectionId, nextOrder);
   subsections[sectionId] = updatedList;
   state.settingsCache = { ...state.settingsCache, subsections };

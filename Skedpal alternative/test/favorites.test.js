@@ -3,13 +3,14 @@ import { describe, it } from "mocha";
 
 import {
   applyFavoriteOrder,
+  applyTaskFavoriteOrder,
   buildFavoriteKey,
   getNextFavoriteOrder,
   toggleFavoriteById
 } from "../src/ui/favorites.js";
 
 describe("favorites", () => {
-  it("builds favorite keys for sections and subsections", () => {
+  it("builds favorite keys for sections, subsections, and tasks", () => {
     assert.strictEqual(
       buildFavoriteKey({ type: "section", sectionId: "work" }),
       "section:work"
@@ -20,9 +21,11 @@ describe("favorites", () => {
     );
     assert.strictEqual(buildFavoriteKey({ type: "section" }), "section:");
     assert.strictEqual(buildFavoriteKey({ type: "subsection" }), "subsection::");
+    assert.strictEqual(buildFavoriteKey({ type: "task", taskId: "task-1" }), "task:task-1");
+    assert.strictEqual(buildFavoriteKey({ type: "task" }), "task:");
   });
 
-  it("calculates next favorite order across sections and subsections", () => {
+  it("calculates next favorite order across sections, subsections, and tasks", () => {
     const settings = {
       sections: [
         { id: "s1", favorite: true, favoriteOrder: 2 },
@@ -36,8 +39,12 @@ describe("favorites", () => {
         s2: null
       }
     };
+    const tasks = [
+      { id: "task-1", favorite: true, favoriteOrder: 8 },
+      { id: "task-2", favorite: false, favoriteOrder: 99 }
+    ];
 
-    assert.strictEqual(getNextFavoriteOrder(settings), 6);
+    assert.strictEqual(getNextFavoriteOrder(settings, tasks), 9);
     assert.strictEqual(getNextFavoriteOrder(null), 1);
   });
 
@@ -88,5 +95,19 @@ describe("favorites", () => {
     assert.strictEqual(updated.sections[1].favoriteOrder, 9);
     assert.strictEqual(updated.subsections.s1[0].favoriteOrder, 2);
     assert.strictEqual(updated.subsections.s2[0].favoriteOrder, 4);
+  });
+
+  it("applies task favorite order without changing non-favorite tasks", () => {
+    const tasks = [
+      { id: "task-1", favorite: true, favoriteOrder: null },
+      { id: "task-2", favorite: false, favoriteOrder: 9 },
+      { id: "task-3", favorite: true, favoriteOrder: 5 }
+    ];
+
+    const updated = applyTaskFavoriteOrder(tasks, ["task:task-3", "task:task-1"]);
+
+    assert.strictEqual(updated[0].favoriteOrder, 2);
+    assert.strictEqual(updated[1].favoriteOrder, 9);
+    assert.strictEqual(updated[2].favoriteOrder, 1);
   });
 });

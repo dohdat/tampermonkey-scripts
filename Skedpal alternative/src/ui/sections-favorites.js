@@ -1,14 +1,14 @@
-import { saveSettings } from "../data/db.js";
-import { buildFavoriteKey, applyFavoriteOrder } from "./favorites.js";
-import { getSectionName } from "./sections-data.js";
-import { getSectionColorMap, getSubsectionDescendantIds, isStartFromNotToday } from "./utils.js";
+import { saveSettings, saveTask } from "../data/db.js";
+import { buildFavoriteKey, applyFavoriteOrder, applyTaskFavoriteOrder } from "./favorites.js";
 import { state } from "./state/page-state.js";
-import { areAnimationsEnabled, themeColors } from "./theme.js";
-import { FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS, FOURTEEN, domRefs } from "./constants.js";
-
-function normalizeFavoriteOrder(order) {
-  return Number.isFinite(order) ? order : Number.MAX_SAFE_INTEGER;
-}
+import { areAnimationsEnabled } from "./theme.js";
+import { FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS, domRefs } from "./constants.js";
+import {
+  getFavoriteGroups,
+  getTaskCountForFavorite,
+  normalizeFavoriteOrder,
+  sortFavoriteItems
+} from "./sections-favorite-groups.js";
 
 function getSidebarFavorites() {
   return domRefs.sidebarFavorites;
@@ -76,6 +76,9 @@ function getActiveFavoriteKey(filter) {
       sectionId: filter.sectionId || "",
       subsectionId: filter.subsectionId || ""
     });
+  }
+  if (filter?.type === "task") {
+    return buildFavoriteKey({ type: "task", taskId: filter.taskId || "" });
   }
   return "";
 }
@@ -228,95 +231,6 @@ function animateFavoriteDisclosure(toggleNode, listNode, expanded) {
   timeoutId = setTimeout(finish, FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS);
 }
 
-function sortFavoriteItems(items = []) {
-  return [...items].sort((a, b) => {
-    const aOrder = normalizeFavoriteOrder(a.favoriteOrder);
-    const bOrder = normalizeFavoriteOrder(b.favoriteOrder);
-    if (aOrder !== bOrder) {return aOrder - bOrder;}
-    return a.label.localeCompare(b.label);
-  });
-}
-
-function getFavoriteGroups() {
-  const tasks = state.tasksCache || [];
-  const sections = state.settingsCache.sections || [];
-  const favoriteSections = sections
-    .filter((s) => s.favorite)
-    .filter((s) => hasRelevantTasksForFavoriteSection(s.id, tasks));
-  const subsectionMap = state.settingsCache.subsections || {};
-  const favoriteSubsections = Object.entries(subsectionMap).flatMap(([sectionId, list]) =>
-    (list || [])
-      .filter((s) => s.favorite)
-      .filter(
-        (s) =>
-          s.showWhenEmptyInFavorites ||
-          hasRelevantTasksForFavoriteSubsection(sectionId, s.id, tasks)
-      )
-      .map((s) => ({ ...s, sectionId, parentId: s.parentId || "" }))
-  );
-  if (!favoriteSections.length && !favoriteSubsections.length) {
-    return [];
-  }
-  const sectionColorMap = getSectionColorMap(sections);
-  const fallbackColor = {
-    dot: themeColors.lime400,
-    glow: themeColors.lime400Glow
-  };
-  const groups = new Map();
-
-  const ensureGroup = (sectionId) => {
-    if (groups.has(sectionId)) {return groups.get(sectionId);}
-    const label = getSectionName(sectionId) || "No section";
-    const colors = (sectionColorMap.get(sectionId) || fallbackColor) ?? fallbackColor;
-    const group = {
-      sectionId,
-      label,
-      colors,
-      items: []
-    };
-    groups.set(sectionId, group);
-    return group;
-  };
-
-  favoriteSections.forEach((section) => {
-    const group = ensureGroup(section.id || "");
-    group.items.push({
-      type: "section",
-      label: getSectionName(section.id) || section.name || "Untitled section",
-      sectionId: section.id || "",
-      favoriteOrder: section.favoriteOrder,
-      ...group.colors
-    });
-  });
-
-  favoriteSubsections.forEach((sub) => {
-    const group = ensureGroup(sub.sectionId || "");
-    group.items.push({
-      type: "subsection",
-      label: sub.name || "Untitled subsection",
-      sectionId: sub.sectionId || "",
-      subsectionId: sub.id,
-      parentId: sub.parentId || "",
-      favoriteOrder: sub.favoriteOrder,
-      ...group.colors
-    });
-  });
-
-  const sortedGroups = [...groups.values()].map((group) => ({
-    ...group,
-    items: sortFavoriteItems(group.items)
-  }));
-
-  sortedGroups.sort((a, b) => {
-    const aMin = Math.min(...a.items.map((item) => normalizeFavoriteOrder(item.favoriteOrder)));
-    const bMin = Math.min(...b.items.map((item) => normalizeFavoriteOrder(item.favoriteOrder)));
-    if (aMin !== bMin) {return aMin - bMin;}
-    return a.label.localeCompare(b.label);
-  });
-
-  return sortedGroups;
-}
-
 function buildGroupUsageMap(groups) {
   const usageBySection = new Map();
   (state.tasksCache || []).forEach((task) => {
@@ -370,64 +284,17 @@ function resolveExpandedSubsections(items) {
   return expanded;
 }
 
-function getTaskCountForFavorite(item, tasks) {
-  if (!item) {return 0;}
-  return getFavoriteTasks(item, tasks).length;
-}
-
-function getActiveFavoriteTasks(tasks, includeSubtasks = false) {
-  if (!Array.isArray(tasks)) {return [];}
-  return tasks.filter((task) => !task.completed && (includeSubtasks || !task.subtaskParentId));
-}
-
-function getFavoriteTasks(item, tasks, { includeSubtasks = false } = {}) {
-  const visibleTasks = getActiveFavoriteTasks(tasks, includeSubtasks);
-  if (item.type === "subsection") {
-    const subsectionList = state.settingsCache.subsections?.[item.sectionId] || [];
-    const descendantIds = getSubsectionDescendantIds(subsectionList, item.subsectionId);
-    if (!descendantIds.size) {return [];}
-    return visibleTasks.filter(
-      (task) => task.section === item.sectionId && descendantIds.has(task.subsection)
-    );
-  }
-  return visibleTasks.filter((task) => task.section === item.sectionId);
-}
-
-function isFutureOnlyTask(task, referenceDate = new Date()) {
-  return isStartFromNotToday(task?.startFrom, referenceDate);
-}
-
-function hasRelevantTasksForFavorite(item, tasks) {
-  return getFavoriteTasks(item, tasks, { includeSubtasks: true }).some(
-    (task) => !isFutureOnlyTask(task)
-  );
-}
-
-function hasRelevantTasksForFavoriteSection(sectionId, tasks) {
-  return hasRelevantTasksForFavorite(
-    {
-      type: "section",
-      sectionId: sectionId || ""
-    },
-    tasks
-  );
-}
-
-function hasRelevantTasksForFavoriteSubsection(sectionId, subsectionId, tasks) {
-  return (
-    hasRelevantTasksForFavorite(
-      {
-        type: "subsection",
-        sectionId: sectionId || "",
-        subsectionId: subsectionId || ""
-      },
-      tasks
-    )
-  );
+function applyFavoriteButtonDataset(btn, item) {
+  btn.dataset.favKey = buildFavoriteKey(item);
+  btn.dataset.favJump = "true";
+  btn.dataset.favType = item.type;
+  btn.dataset.sectionId = item.sectionId || "";
+  if (item.taskId) {btn.dataset.taskId = item.taskId;}
+  if (item.subsectionId) {btn.dataset.subsectionId = item.subsectionId;}
 }
 
 function buildFavoriteButton(item, options = {}) {
-  const { hasChildren = false, expanded = true, depth = 0 } = options;
+  const { hasChildren = false, expanded = true } = options;
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "sidebar-fav-item";
@@ -440,17 +307,12 @@ function buildFavoriteButton(item, options = {}) {
   }
   btn.setAttribute("data-test-skedpal", "sidebar-fav-button");
   btn.setAttribute("data-fav-button", "true");
-  btn.dataset.favKey = buildFavoriteKey(item);
-  btn.dataset.favJump = "true";
-  btn.dataset.favType = item.type;
-  btn.dataset.sectionId = item.sectionId || "";
-  if (item.subsectionId) {btn.dataset.subsectionId = item.subsectionId;}
+  applyFavoriteButtonDataset(btn, item);
   const count = getTaskCountForFavorite(item, state.tasksCache || []);
   const countMarkup =
     count > 0
       ? `<span class="sidebar-fav-count" data-test-skedpal="sidebar-fav-count">${count}</span>`
       : `<span class="sidebar-fav-count sidebar-fav-count--empty" data-test-skedpal="sidebar-fav-count" aria-hidden="true"></span>`;
-  const indent = depth > 0 ? `style="margin-left:${depth * FOURTEEN}px"` : "";
   const toggle = hasChildren
     ? `
       <span class="sidebar-fav-sub-toggle" data-test-skedpal="sidebar-fav-sub-toggle" data-fav-sub-toggle="${item.subsectionId}">
@@ -464,7 +326,7 @@ function buildFavoriteButton(item, options = {}) {
     : "";
   btn.innerHTML = `
       <span class="sidebar-fav-dot" aria-hidden="true" data-test-skedpal="sidebar-fav-dot" style="background:${item.dot};box-shadow:0 0 0 2px ${item.glow};"></span>
-      <span class="sidebar-fav-text" ${indent}>
+      <span class="sidebar-fav-text">
         <span class="sidebar-fav-label" data-test-skedpal="sidebar-fav-label">${item.label}</span>
       </span>
       ${countMarkup}
@@ -485,10 +347,10 @@ function buildFavoriteRow(item, options = {}) {
   return li;
 }
 
-function buildFavoriteSubsectionTree(items) {
+function buildFavoriteSubsectionTree(items, taskItems = []) {
   const nodesById = new Map();
   items.forEach((item) => {
-    nodesById.set(item.subsectionId, { item, children: [] });
+    nodesById.set(item.subsectionId, { item, children: [], tasks: [] });
   });
   const roots = [];
   nodesById.forEach((node) => {
@@ -498,6 +360,15 @@ function buildFavoriteSubsectionTree(items) {
       parent.children.push(node);
     } else {
       roots.push(node);
+    }
+  });
+  const rootTasks = [];
+  taskItems.forEach((item) => {
+    const parentNode = item.subsectionId ? nodesById.get(item.subsectionId) : null;
+    if (parentNode) {
+      parentNode.tasks.push(item);
+    } else {
+      rootTasks.push(item);
     }
   });
   const sortNodes = (nodes) => {
@@ -510,11 +381,14 @@ function buildFavoriteSubsectionTree(items) {
     nodes.forEach((node) => sortNodes(node.children));
   };
   sortNodes(roots);
-  return roots;
+  nodesById.forEach((node) => {
+    node.tasks = sortFavoriteItems(node.tasks);
+  });
+  return { roots, rootTasks: sortFavoriteItems(rootTasks) };
 }
 
 function renderFavoriteSubsectionNode(node, expandedMap, depth = 0) {
-  const hasChildren = node.children.length > 0;
+  const hasChildren = node.children.length > 0 || node.tasks.length > 0;
   const expanded = Boolean(expandedMap[node.item.subsectionId]);
   const row = buildFavoriteRow(node.item, { hasChildren, expanded, depth });
   if (hasChildren) {
@@ -524,6 +398,9 @@ function renderFavoriteSubsectionNode(node, expandedMap, depth = 0) {
     list.dataset.favSubList = node.item.subsectionId;
     node.children.forEach((child) => {
       list.appendChild(renderFavoriteSubsectionNode(child, expandedMap, depth + 1));
+    });
+    node.tasks.forEach((item) => {
+      list.appendChild(buildFavoriteRow(item, { depth: depth + 1 }));
     });
     setFavoriteDisclosureState(findNodeByDataset(row, "subsectionId", node.item.subsectionId), list, expanded);
     row.appendChild(list);
@@ -566,10 +443,12 @@ function buildFavoriteGroup(group, expanded, expandedSubsections) {
   list.setAttribute("data-test-skedpal", "sidebar-fav-group-list");
   list.dataset.favGroupList = group.sectionId;
   const sectionItems = group.items.filter((item) => item.type === "section");
+  const taskItems = group.items.filter((item) => item.type === "task");
   const subsectionItems = group.items.filter((item) => item.type === "subsection");
   sortFavoriteItems(sectionItems).forEach((item) => list.appendChild(buildFavoriteRow(item)));
-  const subsectionTree = buildFavoriteSubsectionTree(subsectionItems);
-  subsectionTree.forEach((node) => {
+  const subsectionTree = buildFavoriteSubsectionTree(subsectionItems, taskItems);
+  subsectionTree.rootTasks.forEach((item) => list.appendChild(buildFavoriteRow(item)));
+  subsectionTree.roots.forEach((node) => {
     list.appendChild(renderFavoriteSubsectionNode(node, expandedSubsections));
   });
   setFavoriteDisclosureState(header, list, expanded);
@@ -587,7 +466,8 @@ export function renderFavoriteShortcuts() {
   const subsectionMap = state.settingsCache.subsections || {};
   const hasConfiguredFavorites =
     sections.some((section) => section.favorite) ||
-    Object.values(subsectionMap).some((list) => (list || []).some((subsection) => subsection.favorite));
+    Object.values(subsectionMap).some((list) => (list || []).some((subsection) => subsection.favorite)) ||
+    (state.tasksCache || []).some((task) => task.favorite);
 
   if (!groups.length) {
     const empty = document.createElement("li");
@@ -614,8 +494,15 @@ export function renderFavoriteShortcuts() {
 
 export async function updateFavoriteOrder(orderedKeys = []) {
   const updatedSettings = applyFavoriteOrder(state.settingsCache, orderedKeys);
+  const updatedTasks = applyTaskFavoriteOrder(state.tasksCache || [], orderedKeys);
+  const changedTasks = updatedTasks.filter((task, index) => {
+    const original = (state.tasksCache || [])[index];
+    return task !== original && task.favoriteOrder !== original?.favoriteOrder;
+  });
   state.settingsCache = updatedSettings;
+  state.tasksCache = updatedTasks;
   await saveSettings(state.settingsCache);
+  await Promise.all(changedTasks.map((task) => saveTask(task)));
   renderFavoriteShortcuts();
 }
 

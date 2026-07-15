@@ -10,6 +10,8 @@ import {
 import { state } from "../state/page-state.js";
 import { getTaskAndDescendants } from "../utils.js";
 import { showUndoBanner } from "../notifications.js";
+import { getNextFavoriteOrder } from "../favorites.js";
+import { renderFavoriteShortcuts } from "../sections-favorites.js";
 import { computeSubsectionPrioritySortUpdates } from "./tasks.js";
 import { handleAddSubsection, openSubsectionModal } from "../sections.js";
 import { navigateToZoomFilter, setZoomFilter } from "../navigation.js";
@@ -204,6 +206,7 @@ function parseTaskListClick(btn) {
     moveValue: btn.dataset.moveValue,
     deleteId: btn.dataset.delete,
     duplicateTaskId: btn.dataset.duplicateTask,
+    favoriteTaskId: btn.dataset.favoriteTask,
     openCompletionModalTaskId: btn.dataset.openCompletionModal,
     remindTaskId: btn.dataset.remindTask,
     dismissReminderTaskId: btn.dataset.dismissReminder,
@@ -321,6 +324,26 @@ async function sortSubsectionTasksByPriority(sectionId, subsectionId) {
   );
   if (!changed) {return false;}
   await Promise.all(updates.map((task) => saveTask(task)));
+  await loadTasks();
+  return true;
+}
+
+export async function toggleTaskFavorite(taskId) {
+  const task = (state.tasksCache || []).find((candidate) => candidate.id === taskId);
+  if (!task) {return false;}
+  const favorite = !task.favorite;
+  const updatedTask = {
+    ...task,
+    favorite,
+    favoriteOrder: favorite
+      ? task.favoriteOrder || getNextFavoriteOrder(state.settingsCache, state.tasksCache || [])
+      : null
+  };
+  state.tasksCache = (state.tasksCache || []).map((candidate) =>
+    candidate.id === taskId ? updatedTask : candidate
+  );
+  await saveTask(updatedTask);
+  renderFavoriteShortcuts();
   await loadTasks();
   return true;
 }
@@ -468,6 +491,10 @@ async function handleTaskActions(action, options = {}) {
     {
       when: Boolean(action.duplicateTaskId),
       run: () => duplicateTaskWithChildren(action.duplicateTaskId)
+    },
+    {
+      when: Boolean(action.favoriteTaskId),
+      run: () => toggleTaskFavorite(action.favoriteTaskId)
     },
     {
       when: Boolean(action.openCompletionModalTaskId),

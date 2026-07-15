@@ -9,6 +9,7 @@ import {
 import {
   getContainerKey,
   getLocalDateKey,
+  getSubsectionDescendantIds,
   uuid
 } from "../utils.js";
 export {
@@ -70,6 +71,20 @@ export function computeSubsectionPrioritySortUpdates(
       updates.push({ ...task, order: desiredOrder });
     }
   });
+  return { updates, changed: updates.length > 0 };
+}
+
+export function computeSubsectionTreePrioritySortUpdates(
+  tasks,
+  sectionId,
+  subsectionId,
+  subsections = [],
+  options = {}
+) {
+  const subsectionIds = [...getSubsectionDescendantIds(subsections, subsectionId)];
+  const updates = subsectionIds.flatMap((id) =>
+    computeSubsectionPrioritySortUpdates(tasks, sectionId, id, options).updates
+  );
   return { updates, changed: updates.length > 0 };
 }
 

@@ -12,7 +12,7 @@ import { getTaskAndDescendants } from "../utils.js";
 import { showUndoBanner } from "../notifications.js";
 import { getNextFavoriteOrder } from "../favorites.js";
 import { renderFavoriteShortcuts } from "../sections-favorites.js";
-import { computeSubsectionPrioritySortUpdates } from "./tasks.js";
+import { computeSubsectionTreePrioritySortUpdates } from "./tasks.js";
 import { handleAddSubsection, openSubsectionModal } from "../sections.js";
 import { navigateToZoomFilter, setZoomFilter } from "../navigation.js";
 import {
@@ -317,10 +317,11 @@ async function handleChildSubsectionSubmit(btn, submitChildSubsectionId) {
 
 async function sortSubsectionTasksByPriority(sectionId, subsectionId) {
   if (!sectionId || !subsectionId) {return false;}
-  const { updates, changed } = computeSubsectionPrioritySortUpdates(
+  const { updates, changed } = computeSubsectionTreePrioritySortUpdates(
     state.tasksCache,
     sectionId,
-    subsectionId
+    subsectionId,
+    state.settingsCache?.subsections?.[sectionId] || []
   );
   if (!changed) {return false;}
   await Promise.all(updates.map((task) => saveTask(task)));

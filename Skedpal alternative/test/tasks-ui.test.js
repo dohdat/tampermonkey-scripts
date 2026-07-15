@@ -16,6 +16,7 @@ const {
   computeTaskReorderUpdates,
   computeTaskReorderUpdatesForMultiple,
   computeSubsectionPrioritySortUpdates,
+  computeSubsectionTreePrioritySortUpdates,
   ensureTaskIds,
   migrateSectionsAndTasks
 } = await import("../src/ui/tasks/tasks.js");
@@ -530,6 +531,85 @@ describe("subsection priority sort", () => {
     assert.strictEqual(byId.get("alpha").order, 1);
     assert.strictEqual(byId.get("beta").order, 2);
     assert.strictEqual(byId.get("gamma").order, 3);
+  });
+
+  it("sorts a parent subsection and descendant subsections independently", () => {
+    const subsections = [
+      { id: "parent" },
+      { id: "child-a", parentId: "parent" },
+      { id: "child-b", parentId: "child-a" },
+      { id: "sibling" }
+    ];
+    const tasks = [
+      {
+        id: "parent-low",
+        title: "Parent low",
+        section: "s1",
+        subsection: "parent",
+        order: 1,
+        priority: 1
+      },
+      {
+        id: "parent-high",
+        title: "Parent high",
+        section: "s1",
+        subsection: "parent",
+        order: 2,
+        priority: 5
+      },
+      {
+        id: "child-low",
+        title: "Child low",
+        section: "s1",
+        subsection: "child-a",
+        order: 1,
+        priority: 1
+      },
+      {
+        id: "child-high",
+        title: "Child high",
+        section: "s1",
+        subsection: "child-a",
+        order: 2,
+        priority: 5
+      },
+      {
+        id: "deep-low",
+        title: "Deep low",
+        section: "s1",
+        subsection: "child-b",
+        order: 1,
+        priority: 1
+      },
+      {
+        id: "deep-high",
+        title: "Deep high",
+        section: "s1",
+        subsection: "child-b",
+        order: 2,
+        priority: 5
+      },
+      {
+        id: "sibling-high",
+        title: "Sibling high",
+        section: "s1",
+        subsection: "sibling",
+        order: 2,
+        priority: 5
+      }
+    ];
+
+    const result = computeSubsectionTreePrioritySortUpdates(tasks, "s1", "parent", subsections);
+    const byId = new Map(result.updates.map((task) => [task.id, task]));
+
+    assert.strictEqual(result.changed, true);
+    assert.strictEqual(byId.get("parent-high").order, 1);
+    assert.strictEqual(byId.get("parent-low").order, 2);
+    assert.strictEqual(byId.get("child-high").order, 1);
+    assert.strictEqual(byId.get("child-low").order, 2);
+    assert.strictEqual(byId.get("deep-high").order, 1);
+    assert.strictEqual(byId.get("deep-low").order, 2);
+    assert.strictEqual(byId.has("sibling-high"), false);
   });
 });
 

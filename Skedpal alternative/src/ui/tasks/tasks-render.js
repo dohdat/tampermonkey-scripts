@@ -477,11 +477,13 @@ function appendSubsections(sectionBody, filteredSubs, section, sectionTasks, con
   subsectionContainer.dataset.subsectionContainer = "true";
   subsectionContainer.dataset.parentSubsectionId = "";
   subsectionContainer.dataset.sectionId = section.id || "";
+  subsectionContainer.dataset.subsectionSortRoot = "true";
   subsectionContainer.setAttribute("data-test-skedpal", "subsection-container");
   if (isSubsectionZoom) {
     const targetId = state.zoomFilter.subsectionId || "";
     const targetSub = filteredSubs.find((sub) => sub.id === targetId);
     if (targetSub) {
+      subsectionContainer.dataset.parentSubsectionId = targetSub.parentId || "";
       subsectionContainer.appendChild(
         renderSubsection(targetSub, section, sectionTasks, context, {
           isNoSection,

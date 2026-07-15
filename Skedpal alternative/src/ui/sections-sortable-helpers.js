@@ -26,6 +26,19 @@ export function didSortableEventMoveDom(event) {
   return event.oldIndex !== event.newIndex;
 }
 
+export function canDropSubsectionInContainer(targetContainer, dragEl, zoomFilter = null) {
+  if (!dragEl || !targetContainer) {return false;}
+  if (dragEl.contains?.(targetContainer)) {return false;}
+  const draggedSubsectionId = dragEl.dataset?.subsectionCard || "";
+  const isZoomRoot =
+    zoomFilter?.type === "subsection" &&
+    targetContainer.dataset?.subsectionSortRoot === "true";
+  if (isZoomRoot && draggedSubsectionId !== (zoomFilter.subsectionId || "")) {
+    return false;
+  }
+  return true;
+}
+
 export function addCollapsedId(list, id) {
   if (!id) {return Array.isArray(list) ? list : [];}
   const base = Array.isArray(list) ? list.filter(Boolean) : [];

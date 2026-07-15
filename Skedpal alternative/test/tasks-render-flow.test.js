@@ -694,6 +694,36 @@ describe("tasks render flow", () => {
     assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='task-add-row']").length, 1);
   });
 
+  it("keeps subsection zoom sort roots tied to the zoomed subsection parent", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "section-1", name: "Personal" }],
+      subsections: {
+        "section-1": [
+          { id: "sub-parent", name: "Non-recurring", parentId: "" },
+          { id: "sub-child", name: "Fixing/Cleaning", parentId: "sub-parent" },
+          { id: "sub-grandchild", name: "Test", parentId: "sub-child" }
+        ]
+      }
+    };
+    state.zoomFilter = {
+      type: "subsection",
+      sectionId: "section-1",
+      subsectionId: "sub-child"
+    };
+
+    renderTasks([], []);
+
+    const container = findByTestAttr(taskList, "subsection-container");
+    const renderedSubsections = taskList.querySelectorAll("[data-test-skedpal='subsection-card']");
+    assert.strictEqual(container.dataset.parentSubsectionId, "sub-parent");
+    assert.strictEqual(container.dataset.subsectionSortRoot, "true");
+    assert.deepStrictEqual(
+      renderedSubsections.map((node) => node.dataset.subsectionCard),
+      ["sub-child", "sub-grandchild"]
+    );
+  });
+
   it("animates only when entering a new task zoom", () => {
     const tasks = [
       {

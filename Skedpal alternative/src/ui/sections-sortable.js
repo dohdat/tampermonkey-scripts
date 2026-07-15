@@ -9,6 +9,7 @@ import {
   buildSectionOrder,
   buildSubsectionListFromOrder,
   addCollapsedId,
+  canDropSubsectionInContainer,
   didSortableEventMoveDom
 } from "./sections-sortable-helpers.js";
 
@@ -62,12 +63,12 @@ function buildSubsectionOrderNodes(container, parentId, nodes) {
 }
 
 function getSubsectionOrderNodes(sectionCard) {
-  const topContainer = sectionCard?.querySelector?.(
-    '[data-subsection-container][data-parent-subsection-id=""]'
-  );
+  const topContainer =
+    sectionCard?.querySelector?.('[data-subsection-container][data-subsection-sort-root="true"]') ||
+    sectionCard?.querySelector?.('[data-subsection-container][data-parent-subsection-id=""]');
   if (!topContainer) {return [];}
   const nodes = [];
-  buildSubsectionOrderNodes(topContainer, "", nodes);
+  buildSubsectionOrderNodes(topContainer, topContainer.dataset.parentSubsectionId || "", nodes);
   return nodes;
 }
 
@@ -92,13 +93,12 @@ function isSubsectionMoveValid(event) {
   const dragged = event?.dragged;
   const targetContainer = event?.to;
   if (!dragged || !targetContainer) {return true;}
-  return !dragged.contains(targetContainer);
+  return canDropSubsectionInContainer(targetContainer, dragged, state.zoomFilter);
 }
 
 function canPutSubsectionInContainer(to, _from, dragEl) {
   const targetContainer = to?.el || to || null;
-  if (!dragEl || !targetContainer) {return false;}
-  return !dragEl.contains(targetContainer);
+  return canDropSubsectionInContainer(targetContainer, dragEl, state.zoomFilter);
 }
 
 function getSubsectionSortUpdate(event) {

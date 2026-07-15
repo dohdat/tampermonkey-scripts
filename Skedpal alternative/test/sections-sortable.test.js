@@ -8,6 +8,7 @@ const {
   buildSectionOrder,
   buildSubsectionListFromOrder,
   addCollapsedId,
+  canDropSubsectionInContainer,
   didSortableEventMoveDom
 } = await import("../src/ui/sections-sortable-helpers.js");
 
@@ -78,6 +79,89 @@ describe("sections sortable", () => {
     );
   });
 
+  it("blocks dragging a child subsection out into the subsection zoom root", () => {
+    const zoomRoot = {
+      dataset: { subsectionSortRoot: "true" }
+    };
+    const childSubsection = {
+      dataset: { subsectionCard: "sub-child" },
+      contains: () => false
+    };
+    const zoomFilter = {
+      type: "subsection",
+      subsectionId: "sub-parent"
+    };
+
+    assert.strictEqual(
+      canDropSubsectionInContainer(zoomRoot, childSubsection, zoomFilter),
+      false
+    );
+  });
+
+  it("allows valid subsection drops outside the subsection zoom root", () => {
+    const regularContainer = {
+      dataset: { parentSubsectionId: "sub-parent" }
+    };
+    const childSubsection = {
+      dataset: { subsectionCard: "sub-child" },
+      contains: () => false
+    };
+    const zoomFilter = {
+      type: "subsection",
+      subsectionId: "sub-parent"
+    };
+
+    assert.strictEqual(
+      canDropSubsectionInContainer(regularContainer, childSubsection, zoomFilter),
+      true
+    );
+  });
+
+  it("allows dragging the zoomed subsection within its zoom root", () => {
+    const zoomRoot = {
+      dataset: { subsectionSortRoot: "true" }
+    };
+    const zoomedSubsection = {
+      dataset: { subsectionCard: "sub-parent" },
+      contains: () => false
+    };
+    const zoomFilter = {
+      type: "subsection",
+      subsectionId: "sub-parent"
+    };
+
+    assert.strictEqual(
+      canDropSubsectionInContainer(zoomRoot, zoomedSubsection, zoomFilter),
+      true
+    );
+  });
+
+  it("blocks dropping a subsection inside its own descendants", () => {
+    const descendantContainer = {
+      dataset: { parentSubsectionId: "sub-child" }
+    };
+    const parentSubsection = {
+      dataset: { subsectionCard: "sub-parent" },
+      contains: (node) => node === descendantContainer
+    };
+
+    assert.strictEqual(
+      canDropSubsectionInContainer(descendantContainer, parentSubsection, null),
+      false
+    );
+  });
+
+  it("rejects subsection drops with missing drag or target elements", () => {
+    const container = { dataset: {} };
+    const dragEl = {
+      dataset: { subsectionCard: "sub-child" },
+      contains: () => false
+    };
+
+    assert.strictEqual(canDropSubsectionInContainer(null, dragEl, null), false);
+    assert.strictEqual(canDropSubsectionInContainer(container, null, null), false);
+  });
+
   it("starts subsection collapse only after Sortable drag begins", () => {
     const source = fs.readFileSync(
       path.join(projectRoot, "src", "ui", "sections-sortable.js"),
@@ -92,6 +176,8 @@ describe("sections sortable", () => {
     assert.ok(subsectionSortableBlock.includes("onEnd: handleSubsectionSortEndAndSync"));
     assert.ok(subsectionSortableBlock.includes("put: canPutSubsectionInContainer"));
     assert.ok(!subsectionSortableBlock.includes("forceFallback: true"));
+    assert.ok(source.includes('[data-subsection-container][data-subsection-sort-root="true"]'));
+    assert.ok(source.includes("topContainer.dataset.parentSubsectionId || \"\""));
     assert.ok(source.includes('const handle = event.target?.closest?.("[data-section-drag-handle]");'));
     assert.ok(source.includes('style.setAttribute("data-test-skedpal", "section-sortable-styles");'));
   });

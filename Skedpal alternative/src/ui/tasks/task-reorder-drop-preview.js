@@ -11,6 +11,7 @@ import {
 } from "../constants.js";
 import { state } from "../state/page-state.js";
 import { getTaskAndDescendants, isStartFromNotToday } from "../utils.js";
+import { isPointerOnTaskReorderControl } from "./task-drag-handle-hit-test.js";
 import { resolveTaskDropTargetMeta } from "./task-drop-target-meta.js";
 import { isPointerInTaskCardBody } from "./task-subtask-drop-preview.js";
 
@@ -484,6 +485,12 @@ function isPointerInTaskCardBodyForReorder(card, originalEvent) {
   return isPointerInTaskCardBody(card, Number(originalEvent?.clientX), originalEvent);
 }
 
+function shouldSkipTaskReorderCardPreview(card, originalEvent) {
+  if (!card) {return false;}
+  if (isPointerInTaskCardBodyForReorder(card, originalEvent)) {return true;}
+  return !isPointerOnTaskReorderControl(card, originalEvent);
+}
+
 function shouldBlockFutureStartReorder(evt, zone, card, originalEvent, isBottomAddTaskBoundary) {
   if (isBottomAddTaskBoundary || areDraggedTasksAllFutureStart(evt)) {
     return false;
@@ -517,7 +524,7 @@ function buildPreviewTarget(evt, originalEvent) {
   const pointerOnMovedTask = isPointerOnMovedTask(evt, originalEvent, movedSubtreeIds);
   const card = getPreviewCard(evt, originalEvent, movedSubtreeIds);
   const pointerY = Number(originalEvent?.clientY);
-  if (isPointerInTaskCardBodyForReorder(card, originalEvent)) {
+  if (shouldSkipTaskReorderCardPreview(card, originalEvent)) {
     return null;
   }
   const { zone, boundary } = getPreviewZoneContext(evt, originalEvent, card);

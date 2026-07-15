@@ -954,11 +954,46 @@ describe("task sortable", () => {
     const originalDocument = global.document;
     const dragged = new FakeSortableNode({ taskId: "dragged" });
     const target = new FakeSortableNode({ taskId: "target" });
+    const dragHandle = new FakeSortableNode({ taskDragHandle: "target" });
+    const completeButton = new FakeSortableNode({ completeTask: "target" });
     const zone = new FakeSortableNode({ dropSection: "" });
     zone.children = [target];
     target.closest = (selector) => (selector === "[data-drop-section]" ? zone : null);
     target.setAttribute("data-test-skedpal", "task-card");
     target.getBoundingClientRect = () => ({ top: 20, height: 80, left: 100, width: 400 });
+    dragHandle.setAttribute("data-test-skedpal", "task-drag-handle");
+    dragHandle.closest = (selector) => {
+      if (selector === '[data-test-skedpal="task-card"]') {return target;}
+      if (selector.includes('[data-test-skedpal="task-drag-handle"]') || selector.includes("[data-task-drag-handle]")) {
+        return dragHandle;
+      }
+      return null;
+    };
+    dragHandle.getBoundingClientRect = () => ({ top: 20, height: 80, left: 100, width: 32 });
+    completeButton.setAttribute("data-test-skedpal", "task-complete-btn");
+    completeButton.closest = (selector) => {
+      if (selector === '[data-test-skedpal="task-card"]') {return target;}
+      if (selector.includes('[data-test-skedpal="task-complete-btn"]') || selector.includes("[data-complete-task]")) {
+        return completeButton;
+      }
+      return null;
+    };
+    completeButton.getBoundingClientRect = () => ({ top: 20, height: 80, left: 132, width: 32 });
+    target.querySelector = (selector) => {
+      if (
+        selector.includes('[data-test-skedpal="task-drag-handle"]') ||
+        selector.includes("[data-task-drag-handle]")
+      ) {
+        return dragHandle;
+      }
+      if (
+        selector.includes('[data-test-skedpal="task-complete-btn"]') ||
+        selector.includes("[data-complete-task]")
+      ) {
+        return completeButton;
+      }
+      return null;
+    };
 
     try {
       state.tasksCache = [
@@ -996,9 +1031,35 @@ describe("task sortable", () => {
         false
       );
 
+      const completeColumnResult = handleTaskSortableMove(
+        { dragged, related: target, to: zone },
+        { clientX: 150, clientY: 60 }
+      );
+
+      assert.strictEqual(completeColumnResult, false);
+      assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
+      assert.strictEqual(target.dataset.reorderDropPreview, "after");
+      assert.strictEqual(
+        target.classList.contains("task-card-shell--reorder-drop-after"),
+        true
+      );
+
+      const leftGapResult = handleTaskSortableMove(
+        { dragged, related: target, to: zone },
+        { clientX: 180, clientY: 60 }
+      );
+
+      assert.strictEqual(leftGapResult, false);
+      assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
+      assert.strictEqual(target.dataset.reorderDropPreview, undefined);
+      assert.strictEqual(
+        target.classList.contains("task-card-shell--reorder-drop-after"),
+        false
+      );
+
       const handleColumnResult = handleTaskSortableMove(
         { dragged, related: target, to: zone },
-        { clientX: 195, clientY: 60 }
+        { clientX: 120, clientY: 60 }
       );
 
       assert.strictEqual(handleColumnResult, false);
@@ -1021,7 +1082,7 @@ describe("task sortable", () => {
       clearTaskSubtaskDropPreview();
       handleTaskSortableMove(
         { dragged, related: target, to: zone },
-        { clientX: 195, clientY: 60 }
+        { clientX: 120, clientY: 60 }
       );
 
       const syncedForEnd = syncTaskSubtaskDropPreviewForEnd({
@@ -1039,7 +1100,7 @@ describe("task sortable", () => {
         item: dragged,
         related: target,
         to: zone,
-        originalEvent: { clientX: 195, clientY: 33 }
+        originalEvent: { clientX: 120, clientY: 33 }
       });
 
       assert.strictEqual(reorderTarget.dropBeforeId, "target");

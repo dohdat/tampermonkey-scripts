@@ -6,10 +6,9 @@ import {
   TASK_SUBTASK_DROP_REORDER_ZONE_MAX_PX
 } from "../constants.js";
 import { getTaskAndDescendants } from "../utils.js";
+import { isPointerOnTaskReorderControl } from "./task-drag-handle-hit-test.js";
 
 const TASK_CARD_SELECTOR = '[data-test-skedpal="task-card"]';
-const TASK_COMPLETE_SELECTOR = '[data-complete-task], [data-test-skedpal="task-complete-btn"]';
-const TASK_DRAG_HANDLE_SELECTOR = '[data-task-drag-handle], [data-test-skedpal="task-drag-handle"]';
 const SUBTASK_DROP_PREVIEW_CLASS = "task-card-shell--subtask-drop-preview";
 const SUBTASK_DROP_PREVIEW_ATTR = "data-subtask-drop-preview";
 
@@ -44,41 +43,6 @@ function getPointerTaskCards(originalEvent) {
     });
   }
   return cards;
-}
-
-function getPointerNodes(originalEvent) {
-  const nodes = [];
-  const pointerX = Number(originalEvent?.clientX);
-  const pointerY = Number(originalEvent?.clientY);
-  const ownerDocument = globalThis.document;
-  const elementsFromPoint = ownerDocument?.elementsFromPoint;
-  if (
-    Number.isFinite(pointerX) &&
-    Number.isFinite(pointerY) &&
-    typeof elementsFromPoint === "function"
-  ) {
-    elementsFromPoint.call(ownerDocument, pointerX, pointerY).forEach((node) => {
-      if (node && !nodes.includes(node)) {
-        nodes.push(node);
-      }
-    });
-  }
-  if (!nodes.length && originalEvent?.target) {
-    nodes.push(originalEvent.target);
-  }
-  return nodes;
-}
-
-function isNodeInTaskCard(node, card) {
-  if (!node || !card) {return false;}
-  return node === card || getTaskCard(node) === card || Boolean(card.contains?.(node));
-}
-
-function isPointerOnCardAction(card, originalEvent, selector) {
-  return getPointerNodes(originalEvent).some((node) => {
-    const action = node?.closest?.(selector) || null;
-    return action && isNodeInTaskCard(action, card);
-  });
 }
 
 function getDraggedTaskIds(evt) {
@@ -123,10 +87,7 @@ function isPointerInsideTaskCardVerticalBounds(card, pointerY) {
 }
 
 export function isPointerInTaskCardBody(card, pointerX, originalEvent = null) {
-  if (isPointerOnCardAction(card, originalEvent, TASK_COMPLETE_SELECTOR)) {
-    return true;
-  }
-  if (isPointerOnCardAction(card, originalEvent, TASK_DRAG_HANDLE_SELECTOR)) {
+  if (isPointerOnTaskReorderControl(card, originalEvent)) {
     return false;
   }
   const rect = card?.getBoundingClientRect?.();

@@ -12,6 +12,10 @@ import {
   updateTaskSubtaskDropPreview
 } from "../src/ui/tasks/task-subtask-drop-preview.js";
 import {
+  isPointerOnTaskDragHandle,
+  isPointerOnTaskReorderControl
+} from "../src/ui/tasks/task-drag-handle-hit-test.js";
+import {
   clearTaskReorderDropPreview,
   getActiveTaskReorderDropTarget,
   isTaskReorderPointerOnDraggedTask,
@@ -23,6 +27,60 @@ class FakeTaskCard {
     this.dataset = { taskId };
     this.attributes = { "data-test-skedpal": "task-card" };
     this.rect = { top: 0, height: 100, left: 0, width: 200, ...rect };
+    const handleRect = rect.dragHandleRect || {
+      left: this.rect.left,
+      top: this.rect.top,
+      width: 32,
+      height: this.rect.height
+    };
+    this.dragHandle = {
+      dataset: { taskDragHandle: taskId },
+      attributes: { "data-test-skedpal": "task-drag-handle" },
+      closest: (selector) => {
+        if (selector === '[data-test-skedpal="task-card"]') {return this;}
+        if (selector.includes('[data-test-skedpal="task-drag-handle"]') || selector.includes("[data-task-drag-handle]")) {
+          return this.dragHandle;
+        }
+        return null;
+      },
+      getAttribute: (name) => this.dragHandle.attributes[name] || null,
+      getBoundingClientRect: () => ({
+        ...handleRect,
+        right: Number.isFinite(Number(handleRect.right))
+          ? handleRect.right
+          : handleRect.left + handleRect.width,
+        bottom: Number.isFinite(Number(handleRect.bottom))
+          ? handleRect.bottom
+        : handleRect.top + handleRect.height
+      })
+    };
+    const completeRect = rect.completeRect || {
+      left: this.rect.left + 32,
+      top: this.rect.top,
+      width: 32,
+      height: this.rect.height
+    };
+    this.completeButton = {
+      dataset: { completeTask: taskId },
+      attributes: { "data-test-skedpal": "task-complete-btn" },
+      closest: (selector) => {
+        if (selector === '[data-test-skedpal="task-card"]') {return this;}
+        if (selector.includes('[data-test-skedpal="task-complete-btn"]') || selector.includes("[data-complete-task]")) {
+          return this.completeButton;
+        }
+        return null;
+      },
+      getAttribute: (name) => this.completeButton.attributes[name] || null,
+      getBoundingClientRect: () => ({
+        ...completeRect,
+        right: Number.isFinite(Number(completeRect.right))
+          ? completeRect.right
+          : completeRect.left + completeRect.width,
+        bottom: Number.isFinite(Number(completeRect.bottom))
+          ? completeRect.bottom
+          : completeRect.top + completeRect.height
+      })
+    };
     this.classes = new Set();
     this.classList = {
       add: (className) => this.classes.add(className),
@@ -33,6 +91,16 @@ class FakeTaskCard {
 
   closest(selector) {
     return selector === '[data-test-skedpal="task-card"]' ? this : null;
+  }
+
+  querySelector(selector) {
+    if (selector.includes('[data-test-skedpal="task-drag-handle"]') || selector.includes("[data-task-drag-handle]")) {
+      return this.dragHandle;
+    }
+    if (selector.includes('[data-test-skedpal="task-complete-btn"]') || selector.includes("[data-complete-task]")) {
+      return this.completeButton;
+    }
+    return null;
   }
 
   getAttribute(name) {
@@ -227,19 +295,57 @@ describe("task subtask drop preview", () => {
     assert.strictEqual(isPointerInTaskCardBody(new FakeTaskCard("target"), Number.NaN), false);
   });
 
-  it("treats completion checkbox as nesting and drag handle as reorder", () => {
+  it("treats completion checkbox and drag handle as reorder controls", () => {
     const card = new FakeTaskCard("target", { top: 0, height: 100, left: 100, width: 400 });
     const completeBtn = new FakeTaskAction(card, "task-complete-btn");
     const dragHandle = new FakeTaskAction(card, "task-drag-handle");
 
     assert.strictEqual(
       isPointerInTaskCardBody(card, 120, { clientX: 120, clientY: 50, target: completeBtn }),
-      true
+      false
     );
     assert.strictEqual(
       isPointerInTaskCardBody(card, 300, { clientX: 300, clientY: 50, target: dragHandle }),
       false
     );
+  });
+
+  it("hit-tests the task drag handle by pointer node and handle bounds", () => {
+    const originalDocument = global.document;
+    const card = new FakeTaskCard("target", { top: 0, height: 100, left: 100, width: 400 });
+
+    try {
+      global.document = { elementsFromPoint: () => [card.dragHandle] };
+      assert.strictEqual(
+        isPointerOnTaskDragHandle(card, { clientX: 300, clientY: 50 }),
+        true
+      );
+
+      global.document = { elementsFromPoint: () => [card] };
+      assert.strictEqual(
+        isPointerOnTaskDragHandle(card, { clientX: 120, clientY: 50 }),
+        true
+      );
+      assert.strictEqual(
+        isPointerOnTaskDragHandle(card, { clientX: 150, clientY: 50 }),
+        false
+      );
+      assert.strictEqual(
+        isPointerOnTaskReorderControl(card, { clientX: 150, clientY: 50 }),
+        true
+      );
+      assert.strictEqual(
+        isPointerOnTaskReorderControl(card, { clientX: 180, clientY: 50 }),
+        false
+      );
+      assert.strictEqual(
+        isPointerOnTaskDragHandle(card, { clientX: Number.NaN, clientY: 50 }),
+        false
+      );
+      assert.strictEqual(isPointerOnTaskDragHandle(null, { clientX: 120, clientY: 50 }), false);
+    } finally {
+      global.document = originalDocument;
+    }
   });
 
   it("marks and clears the hovered middle card as a subtask drop preview", () => {
@@ -317,7 +423,7 @@ describe("task subtask drop preview", () => {
     assert.strictEqual(getActiveTaskSubtaskDropPreviewTargetId(), "");
   });
 
-  it("previews nesting over the completion checkbox even in the left gutter", () => {
+  it("keeps the completion checkbox as a reorder zone without nesting preview", () => {
     state.tasksCache = [
       { id: "dragged", title: "Dragged" },
       { id: "target", title: "Target" }
@@ -330,9 +436,9 @@ describe("task subtask drop preview", () => {
       { clientX: 40, clientY: 60, target: completeBtn }
     );
 
-    assert.strictEqual(result, true);
-    assert.strictEqual(target.dataset.subtaskDropPreview, "true");
-    assert.strictEqual(getActiveTaskSubtaskDropPreviewTargetId(), "target");
+    assert.strictEqual(result, false);
+    assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
+    assert.strictEqual(getActiveTaskSubtaskDropPreviewTargetId(), "");
   });
 
   it("uses the pointer target before Sortable related metadata", () => {
@@ -588,12 +694,28 @@ describe("task subtask drop preview", () => {
         false
       );
 
-      const gutterPreview = updateTaskReorderDropPreview(
+      const completePreview = updateTaskReorderDropPreview(
+        { dragged, related: target, to: zone },
+        { clientX: 150, clientY: 40 }
+      );
+
+      assert.strictEqual(completePreview.dropBeforeId, "target");
+      assert.strictEqual(target.dataset.reorderDropPreview, "before");
+
+      const gapPreview = updateTaskReorderDropPreview(
+        { dragged, related: target, to: zone },
+        { clientX: 180, clientY: 40 }
+      );
+
+      assert.strictEqual(gapPreview, null);
+      assert.strictEqual(target.dataset.reorderDropPreview, undefined);
+
+      const handlePreview = updateTaskReorderDropPreview(
         { dragged, related: target, to: zone },
         { clientX: 120, clientY: 40 }
       );
 
-      assert.strictEqual(gutterPreview.dropBeforeId, "target");
+      assert.strictEqual(handlePreview.dropBeforeId, "target");
       assert.strictEqual(target.dataset.reorderDropPreview, "before");
     } finally {
       global.document = originalDocument;

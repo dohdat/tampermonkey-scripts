@@ -6,7 +6,11 @@ import {
   domRefs
 } from "../constants.js";
 import { state } from "../state/page-state.js";
-import { hideTaskFloatingPanel, showTaskFloatingPanel } from "./task-floating-panel.js";
+import {
+  hideTaskFloatingPanel,
+  setTaskFloatingPanelAnchorRect,
+  showTaskFloatingPanel
+} from "./task-floating-panel.js";
 
 function ensureSelectionSet() {
   if (!(state.taskSelectionIds instanceof Set)) {
@@ -81,6 +85,36 @@ function updateSelectionCountLabel(count) {
   domRefs.taskSelectionCount.textContent = `${count} selected`;
 }
 
+function mergeTaskCardRects(cards) {
+  const rects = cards
+    .map((card) => card?.getBoundingClientRect?.())
+    .filter((rect) =>
+      rect &&
+      [rect.left, rect.top, rect.right, rect.bottom].every(Number.isFinite)
+    );
+  if (!rects.length) {return null;}
+  const left = Math.min(...rects.map((rect) => rect.left));
+  const top = Math.min(...rects.map((rect) => rect.top));
+  const right = Math.max(...rects.map((rect) => rect.right));
+  const bottom = Math.max(...rects.map((rect) => rect.bottom));
+  return {
+    left,
+    top,
+    right,
+    bottom,
+    width: right - left,
+    height: bottom - top
+  };
+}
+
+function syncSelectionFloatingPanelAnchor(count) {
+  if (count <= 0) {
+    setTaskFloatingPanelAnchorRect(null);
+    return;
+  }
+  setTaskFloatingPanelAnchorRect(mergeTaskCardRects(getSelectedTaskCards()));
+}
+
 function focusTaskList() {
   if (!domRefs.taskList || typeof domRefs.taskList.focus !== "function") {return;}
   domRefs.taskList.focus({ preventScroll: true });
@@ -99,6 +133,7 @@ export function refreshTaskSelectionUi() {
   const selectedIds = pruneSelectionState();
   const count = selectedIds.length;
   updateSelectionCountLabel(count);
+  syncSelectionFloatingPanelAnchor(count);
   if (!domRefs.taskSelectionBanner) {return count;}
   const showBanner = count >= TASK_SELECTION_MIN_COUNT && !state.bulkEditActive;
   if (showBanner) {

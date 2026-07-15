@@ -1,15 +1,21 @@
-import { TASK_FLOATING_PANEL_ANIMATION_MS, domRefs } from "../constants.js";
+import { HALF, TASK_FLOATING_PANEL_ANIMATION_MS, domRefs } from "../constants.js";
 import { areAnimationsEnabled } from "../theme.js";
 
 const TASK_FLOATING_PANEL_VISIBLE_CLASSES = ["opacity-100", "translate-y-0", "scale-100"];
 const TASK_FLOATING_PANEL_HIDDEN_CLASSES = ["opacity-0", "translate-y-2", "scale-[0.98]"];
 const TASK_FLOATING_PANEL_VIEWPORT_MARGIN_PX = 12;
-const TASK_FLOATING_PANEL_STYLE_KEYS = ["left", "right", "width", "maxWidth", "transform"];
+const TASK_FLOATING_PANEL_ANCHOR_GAP_PX = 8;
+const TASK_FLOATING_PANEL_MIN_WIDTH_PX = 672;
+const TASK_FLOATING_PANEL_MAX_WIDTH_PX = 1152;
+const TASK_FLOATING_PANEL_FALLBACK_HEIGHT_PX = 52;
+const TASK_FLOATING_PANEL_MARGIN_SIDES = 2;
+const TASK_FLOATING_PANEL_STYLE_KEYS = ["left", "right", "top", "bottom", "width", "maxWidth", "transform"];
 
 const hidePanelTimers = new WeakMap();
 
 let taskFloatingPanelPositioningCleanup = null;
 let taskFloatingPanelSyncFrameId = 0;
+let taskFloatingPanelAnchorRect = null;
 
 function setPanelAriaHidden(panel, hidden) {
   if (!panel || typeof panel.setAttribute !== "function") {return;}
@@ -63,12 +69,86 @@ function resolveTaskFloatingPanelViewportWidth() {
   return null;
 }
 
+function resolveTaskFloatingPanelViewportHeight() {
+  if (typeof window !== "undefined" && Number.isFinite(window.innerHeight)) {
+    return window.innerHeight;
+  }
+  return null;
+}
+
 function resolveTaskFloatingPanelTasksRect() {
   if (!domRefs.tasksView?.getBoundingClientRect) {return null;}
   return domRefs.tasksView.getBoundingClientRect();
 }
 
-export function resolveTaskFloatingPanelContainerStyles(options = {}) {
+function resolveTaskFloatingPanelContainerRect(container) {
+  if (!container?.getBoundingClientRect) {return null;}
+  return container.getBoundingClientRect();
+}
+
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max);
+}
+
+function normalizeFloatingPanelRect(rect) {
+  if (!rect) {return null;}
+  const left = Number(rect.left);
+  const top = Number(rect.top);
+  const right = Number(rect.right);
+  const bottom = Number(rect.bottom);
+  if (![left, top, right, bottom].every(Number.isFinite)) {return null;}
+  const width = Number.isFinite(rect.width) ? rect.width : right - left;
+  const height = Number.isFinite(rect.height) ? rect.height : bottom - top;
+  return { left, top, right, bottom, width, height };
+}
+
+export function setTaskFloatingPanelAnchorRect(rect) {
+  taskFloatingPanelAnchorRect = normalizeFloatingPanelRect(rect);
+  scheduleTaskFloatingPanelSync();
+}
+
+function resolveAnchoredFloatingPanelStyles(options) {
+  const {
+    anchorRect,
+    containerRect = null,
+    viewportWidth,
+    viewportHeight,
+    margin,
+    gap = TASK_FLOATING_PANEL_ANCHOR_GAP_PX
+  } = options;
+  if (!anchorRect || !Number.isFinite(viewportWidth) || !Number.isFinite(viewportHeight)) {
+    return null;
+  }
+  const availableWidth = Math.max(0, viewportWidth - margin * TASK_FLOATING_PANEL_MARGIN_SIDES);
+  const desiredWidth = Math.max(
+    Math.min(anchorRect.width || 0, TASK_FLOATING_PANEL_MAX_WIDTH_PX),
+    Math.min(TASK_FLOATING_PANEL_MIN_WIDTH_PX, availableWidth)
+  );
+  const width = Math.min(availableWidth, desiredWidth);
+  if (!Number.isFinite(width) || width <= 0) {return null;}
+  const anchorCenter = anchorRect.left + (anchorRect.width || (anchorRect.right - anchorRect.left)) * HALF;
+  const left = clamp(anchorCenter - width * HALF, margin, viewportWidth - margin - width);
+  const panelHeight = Math.max(
+    TASK_FLOATING_PANEL_FALLBACK_HEIGHT_PX,
+    Number(containerRect?.height) || 0
+  );
+  const belowTop = anchorRect.bottom + gap;
+  const aboveTop = anchorRect.top - gap - panelHeight;
+  const top = belowTop + panelHeight <= viewportHeight - margin
+    ? belowTop
+    : clamp(aboveTop, margin, Math.max(margin, viewportHeight - margin - panelHeight));
+  return {
+    left: `${Math.round(left)}px`,
+    right: "auto",
+    top: `${Math.round(top)}px`,
+    bottom: "auto",
+    width: `${Math.round(width)}px`,
+    maxWidth: `${Math.round(width)}px`,
+    transform: "none"
+  };
+}
+
+function resolveSplitFloatingPanelStyles(options) {
   const {
     isSplit = false,
     tasksRect = null,
@@ -92,13 +172,35 @@ export function resolveTaskFloatingPanelContainerStyles(options = {}) {
   };
 }
 
+export function resolveTaskFloatingPanelContainerStyles(options = {}) {
+  const {
+    viewportWidth = null,
+    viewportHeight = null,
+    margin = TASK_FLOATING_PANEL_VIEWPORT_MARGIN_PX,
+    anchorRect = null,
+    containerRect = null
+  } = options;
+  const anchoredStyles = resolveAnchoredFloatingPanelStyles({
+    anchorRect,
+    containerRect,
+    viewportWidth,
+    viewportHeight,
+    margin
+  });
+  if (anchoredStyles) {return anchoredStyles;}
+  return resolveSplitFloatingPanelStyles(options);
+}
+
 export function syncTaskFloatingPanelContainer() {
   const container = resolveTaskFloatingPanelsContainer();
   if (!container?.style) {return;}
   const styles = resolveTaskFloatingPanelContainerStyles({
     isSplit: domRefs.tasksCalendarSplitWrap?.dataset?.split === "true",
     tasksRect: resolveTaskFloatingPanelTasksRect(),
-    viewportWidth: resolveTaskFloatingPanelViewportWidth()
+    viewportWidth: resolveTaskFloatingPanelViewportWidth(),
+    viewportHeight: resolveTaskFloatingPanelViewportHeight(),
+    anchorRect: taskFloatingPanelAnchorRect,
+    containerRect: resolveTaskFloatingPanelContainerRect(container)
   });
   if (!styles) {
     clearTaskFloatingPanelContainerInlineStyles(container);
@@ -128,6 +230,7 @@ function handleTaskFloatingPanelViewportChange() {
 }
 
 export function cleanupTaskFloatingPanelPositioning() {
+  taskFloatingPanelAnchorRect = null;
   if (typeof taskFloatingPanelPositioningCleanup === "function") {
     taskFloatingPanelPositioningCleanup();
     return;

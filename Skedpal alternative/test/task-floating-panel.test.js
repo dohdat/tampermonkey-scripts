@@ -40,12 +40,19 @@ class FakeElement {
 
 function installDomStubs() {
   global.document = {
+    createElement: () => ({
+      style: {},
+      getElementsByTagName: () => []
+    }),
+    addEventListener: () => {},
+    removeEventListener: () => {},
     getElementById: () => null,
     querySelector: () => null,
     querySelectorAll: () => []
   };
   global.window = {
     innerWidth: 1280,
+    innerHeight: 720,
     listeners: {},
     addEventListener(type, handler) {
       this.listeners[type] = handler;
@@ -80,6 +87,7 @@ const {
   hideTaskFloatingPanel,
   initTaskFloatingPanelPositioning,
   resolveTaskFloatingPanelContainerStyles,
+  setTaskFloatingPanelAnchorRect,
   showTaskFloatingPanel,
   syncTaskFloatingPanelContainer
 } = await import("../src/ui/tasks/task-floating-panel.js");
@@ -251,6 +259,60 @@ describe("task floating panel", () => {
     });
   });
 
+  it("positions the floating panel near a selected task range", () => {
+    const styles = resolveTaskFloatingPanelContainerStyles({
+      isSplit: false,
+      anchorRect: {
+        left: 120,
+        top: 180,
+        right: 900,
+        bottom: 246,
+        width: 780,
+        height: 66
+      },
+      containerRect: { height: 44 },
+      viewportWidth: 1280,
+      viewportHeight: 720
+    });
+
+    assert.deepStrictEqual(styles, {
+      left: "120px",
+      right: "auto",
+      top: "254px",
+      bottom: "auto",
+      width: "780px",
+      maxWidth: "780px",
+      transform: "none"
+    });
+  });
+
+  it("places anchored floating panels above the selection when bottom space is tight", () => {
+    const styles = resolveTaskFloatingPanelContainerStyles({
+      isSplit: false,
+      anchorRect: {
+        left: 900,
+        top: 640,
+        right: 1160,
+        bottom: 690,
+        width: 260,
+        height: 50
+      },
+      containerRect: { height: 60 },
+      viewportWidth: 1280,
+      viewportHeight: 720
+    });
+
+    assert.deepStrictEqual(styles, {
+      left: "596px",
+      right: "auto",
+      top: "572px",
+      bottom: "auto",
+      width: "672px",
+      maxWidth: "672px",
+      transform: "none"
+    });
+  });
+
   it("applies and clears inline styles as split mode changes", () => {
     domRefs.tasksCalendarSplitWrap.dataset.split = "true";
 
@@ -270,9 +332,35 @@ describe("task floating panel", () => {
     assert.deepStrictEqual(domRefs.taskFloatingPanels.style, {
       left: "",
       right: "",
+      top: "",
+      bottom: "",
       width: "",
       maxWidth: "",
       transform: ""
+    });
+  });
+
+  it("applies selected task anchor styles through sync", () => {
+    setTaskFloatingPanelAnchorRect({
+      left: 80,
+      top: 120,
+      right: 620,
+      bottom: 164,
+      width: 540,
+      height: 44
+    });
+    domRefs.taskFloatingPanels.getBoundingClientRect = () => ({ height: 48 });
+
+    syncTaskFloatingPanelContainer();
+
+    assert.deepStrictEqual(domRefs.taskFloatingPanels.style, {
+      left: "14px",
+      right: "auto",
+      top: "172px",
+      bottom: "auto",
+      width: "672px",
+      maxWidth: "672px",
+      transform: "none"
     });
   });
 

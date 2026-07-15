@@ -23,6 +23,7 @@ import { renderTimeMapOptions } from "./time-maps.js";
 import { buildSubsectionTimeMapOverrideAction } from "./time-map-task-option-action.js";
 import { renderFavoriteShortcuts } from "./sections-favorites.js";
 import { getSubsectionsFor } from "./sections-data.js";
+import { showNotificationBanner } from "./notifications.js";
 import { renderSubsectionTaskTemplateOptions } from "./subsection-task-template-options.js";
 import { renderZoneOptions } from "./task-zones.js";
 import {
@@ -303,14 +304,15 @@ function hasInvalidSubsectionDates() {
   return false;
 }
 
-function isDuplicateSubsectionName(list, parentId, name, ignoreId = "") {
-  return list.some(
+function findDuplicateSubsectionName(list, name, ignoreId = "") {
+  const normalizedName = String(name).trim().toLowerCase();
+  if (!normalizedName) {return null;}
+  return list.find(
     (s) =>
       s.id !== ignoreId &&
-      (s.parentId || "") === (parentId || "") &&
-      s.name &&
-      s.name.toLowerCase() === name.toLowerCase()
-  );
+      String(s.name).trim() &&
+      String(s.name).trim().toLowerCase() === normalizedName
+  ) || null;
 }
 
 function promptForName(title, currentValue) {
@@ -319,10 +321,37 @@ function promptForName(title, currentValue) {
   return next.trim();
 }
 
-function isValidRename(name, currentName, list, subsectionId, parentId) {
+function isValidRename(name, currentName, list, subsectionId) {
   if (!name) {return false;}
   if (name.toLowerCase() === (currentName || "").toLowerCase()) {return false;}
-  return !isDuplicateSubsectionName(list, parentId || "", name, subsectionId);
+  return !findDuplicateSubsectionName(list, name, subsectionId);
+}
+
+function setSubsectionNameValidity(message = "") {
+  subsectionNameInput?.setCustomValidity?.(message);
+  if (!message) {return;}
+  subsectionNameInput?.reportValidity?.();
+  subsectionNameInput?.focus?.();
+  subsectionNameInput?.select?.();
+}
+
+function validateUniqueSubsectionName(sectionId, name, ignoreId = "") {
+  const list = (state.settingsCache.subsections || {})[sectionId] || [];
+  if (!findDuplicateSubsectionName(list, name, ignoreId)) {
+    setSubsectionNameValidity("");
+    return true;
+  }
+  const message = "A subsection with this name already exists.";
+  setSubsectionNameValidity(message);
+  showNotificationBanner(message, { autoHideMs: 3500 });
+  return false;
+}
+
+function canSubmitSubsectionForm(sectionId, name) {
+  if (!sectionId || !name) {return false;}
+  if (hasInvalidSubsectionDates()) {return false;}
+  if (!validateSubsectionTimeMapContainer(subsectionTimeMapOptions)) {return false;}
+  return validateUniqueSubsectionName(sectionId, name, editingSubsectionId);
 }
 
 function focusSubsectionNameInput() {
@@ -345,6 +374,7 @@ export function openSubsectionModal(sectionId, parentId = "", existingSubsection
   const parent = !existing && parentId ? subs.find((s) => s.id === parentId) : null;
   editingSubsectionId = existing ? existing.id : "";
   editingSectionId = sectionId;
+  setSubsectionNameValidity("");
   setSubsectionModalTitle(existing);
   subsectionSectionIdInput.value = sectionId || "";
   subsectionParentIdInput.value = parentId || existing?.parentId || "";
@@ -414,7 +444,7 @@ export async function handleAddSubsection(sectionId, value, parentSubsectionId =
   const subsections = { ...(state.settingsCache.subsections || {}) };
   const list = subsections[sectionId] || [];
   const parentId = parentSubsectionId || "";
-  const existing = list.find((entry) => (entry.parentId || "") === parentId && (entry.name || "").toLowerCase() === name.toLowerCase());
+  const existing = findDuplicateSubsectionName(list, name);
   if (existing) {return existing;}
   const entry = {
     id: uuid(),
@@ -457,7 +487,7 @@ export async function handleRenameSubsection(sectionId, subsectionId) {
   if (!target) {return;}
   const name = promptForName("Rename subsection", target.name || "");
   if (name === null) {return;}
-  if (!isValidRename(name, target.name, list, subsectionId, target.parentId)) {return;}
+  if (!isValidRename(name, target.name, list, subsectionId)) {return;}
   const updatedList = list.map((s) => (s.id === subsectionId ? { ...s, name } : s));
   subsections[sectionId] = updatedList;
   state.settingsCache = { ...state.settingsCache, subsections };
@@ -511,6 +541,7 @@ export async function handleToggleSubsectionFavorite(sectionId, subsectionId) {
 
 export function closeSubsectionModal() {
   if (subsectionFormWrap) {subsectionFormWrap.classList.add("hidden");}
+  setSubsectionNameValidity("");
   cleanupSubsectionMinuteHelperListeners();
   syncSubsectionDateClearButtons();
   editingSubsectionId = "";
@@ -530,9 +561,8 @@ export function getEditingSectionId() {
 export async function handleSubsectionFormSubmit() {
   const sectionId = subsectionSectionIdInput.value || editingSectionId || "";
   const parentId = subsectionParentIdInput.value || "";
-  const name = subsectionNameInput.value || "";
-  if (!sectionId || !name) {return;}
-  if (hasInvalidSubsectionDates() || !validateSubsectionTimeMapContainer(subsectionTimeMapOptions)) {return;}
+  const name = (subsectionNameInput.value || "").trim();
+  if (!canSubmitSubsectionForm(sectionId, name)) {return;}
   if (editingSubsectionId) {
     await saveEditedSubsection(sectionId, editingSubsectionId, name, parentId);
   } else {

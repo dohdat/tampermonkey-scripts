@@ -1381,6 +1381,56 @@ describe("sections ui", () => {
     assert.deepStrictEqual(state.settingsCache.subsections.s1[0].template.timeMapIds, ["tm-work"]);
   });
 
+  it("blocks saving a new subsection when the name already exists", async () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      defaultTimeMapId: "tm-work",
+      sections: [{ id: "s1", name: "Work" }],
+      subsections: {
+        s1: [{ id: "sub1", name: "Inbox", parentId: "" }]
+      }
+    };
+    state.tasksTimeMapsCache = [{ id: "tm-work", name: "Work" }];
+    sectionsModule.openSubsectionModal("s1");
+    domRefs.subsectionNameInput.value = " inbox ";
+
+    await sectionsModule.handleSubsectionFormSubmit();
+
+    assert.strictEqual(state.settingsCache.subsections.s1.length, 1);
+    assert.strictEqual(domRefs.subsectionFormWrap.classList.contains("hidden"), false);
+    assert.strictEqual(domRefs.subsectionNameInput.validationMessage, "A subsection with this name already exists.");
+    assert.strictEqual(domRefs.subsectionNameInput.reportValidityCalled, true);
+    assert.strictEqual(elementMap.get("notification-message").textContent, "A subsection with this name already exists.");
+
+    sectionsModule.closeSubsectionModal();
+
+    assert.strictEqual(domRefs.subsectionNameInput.validationMessage, "");
+  });
+
+  it("blocks saving an edited subsection when the name already exists", async () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      defaultTimeMapId: "tm-work",
+      sections: [{ id: "s1", name: "Work" }],
+      subsections: {
+        s1: [
+          { id: "sub1", name: "Inbox", parentId: "", template: { timeMapIds: ["tm-work"] } },
+          { id: "sub2", name: "Deep", parentId: "", template: { timeMapIds: ["tm-work"] } }
+        ]
+      }
+    };
+    state.tasksTimeMapsCache = [{ id: "tm-work", name: "Work" }];
+    sectionsModule.openSubsectionModal("s1", "", "sub2");
+    domRefs.subsectionNameInput.value = "Inbox";
+
+    await sectionsModule.handleSubsectionFormSubmit();
+
+    assert.strictEqual(state.settingsCache.subsections.s1[1].name, "Deep");
+    assert.strictEqual(domRefs.subsectionFormWrap.classList.contains("hidden"), false);
+    assert.strictEqual(domRefs.subsectionNameInput.validationMessage, "A subsection with this name already exists.");
+    assert.strictEqual(domRefs.subsectionNameInput.reportValidityCalled, true);
+  });
+
   it("removes a subsection with an undo notification that restores moved tasks and child subsections", async () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.settingsCache.subsections = {

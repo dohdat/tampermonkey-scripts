@@ -518,6 +518,27 @@ describe("app shell layout", () => {
     );
   });
 
+  it("styles the sidebar favorite context menu", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes(".favorite-context-menu{position:fixed;z-index:var(--z-tooltip);width:11rem;"));
+    assert.ok(css.includes(".favorite-context-menu__item{display:flex;align-items:center;gap:var(--space-0-45);width:100%;min-height:2rem;"));
+    assert.ok(css.includes(".favorite-context-menu__item:hover,.favorite-context-menu__item:focus-visible{background:rgba(var(--color-lime-400-rgb), .12);color:var(--color-lime-200);outline:none}"));
+  });
+
+  it("registers right-click removal for sidebar favorites", () => {
+    const listeners = readProjectFile("src", "ui", "page-listeners.js");
+    const sidebarListeners = readProjectFile("src", "ui", "favorite-sidebar-listeners.js");
+    const contextMenu = readProjectFile("src", "ui", "favorite-context-menu.js");
+
+    assert.ok(listeners.includes("registerFavoritesHandlers(sidebarFavorites)"));
+    assert.ok(sidebarListeners.includes("setupFavoriteContextMenu(sidebarFavorites, { removeFavorite: removeFavoriteFromContextTarget })"));
+    assert.ok(contextMenu.includes('sidebarFavorites.addEventListener("contextmenu", handleContextMenu);'));
+    assert.ok(contextMenu.includes('sidebarFavorites.removeEventListener("contextmenu", handleContextMenu);'));
+    assert.ok(contextMenu.includes('removeBtn.setAttribute("data-test-skedpal", "favorite-context-menu-remove");'));
+    assert.ok(contextMenu.includes("Remove favorite"));
+  });
+
   it("keeps the task templates settings area compact", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 

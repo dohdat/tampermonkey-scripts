@@ -1,4 +1,4 @@
-import { DEFAULT_TASK_REPEAT, HALF, domRefs } from "./constants.js";
+import { DEFAULT_TASK_REPEAT, domRefs } from "./constants.js";
 import { CALENDAR_SPLIT_VIEW_MODE } from "../core/constants.js";
 import { resetTimeMapForm, initTimeMapFormInteractions, handleTimeMapSubmit, handleTimeMapListClick, openTimeMapForm, closeTimeMapForm } from "./time-maps.js";
 import { setRepeatFromSelection } from "./repeat.js";
@@ -10,7 +10,7 @@ import {
   handleRepeatCompleteListClick
 } from "./tasks/repeat-complete-list-click.js";
 import { handleTaskListInputKeydown, handleTaskListInputPaste } from "./tasks/task-list-inputs.js";
-import { clearFavoritePrewarmTimer, getFavoriteZoomFilter, setupFavoritePrewarm } from "./favorite-prewarm.js";
+import { registerFavoritesHandlers } from "./favorite-sidebar-listeners.js";
 import { setupReportPrewarm } from "./report-prewarm.js";
 import { prewarmReportView } from "./report.js";
 import { initTaskReminderModal, cleanupTaskReminderModal } from "./tasks/task-reminders.js";
@@ -18,7 +18,6 @@ import { registerTaskFormHandlers } from "./page-task-listeners.js";
 import { renderTaskSubsectionOptions, openSectionForm, closeSectionForm, handleAddSection, closeSubsectionModal, handleSubsectionFormSubmit, syncSubsectionDateClearButtons } from "./sections.js";
 import { syncTaskFormWithSelectedSubsection } from "./tasks/task-form-ui.js";
 import { handleSectionInputKeydown, handleSectionListClick } from "./section-inputs.js";
-import { updateFavoriteOrder, toggleFavoriteGroup, toggleFavoriteSubsection } from "./sections-favorites.js";
 import { applyNavigationFromUrl, handleNavigationShortcuts, handleNavigationMouseButtons, navigateToZoomFilter, switchView, goHome } from "./navigation.js";
 import { applyPrioritySelectColor } from "./utils.js";
 import { closeTaskForm } from "./ui.js";
@@ -146,77 +145,6 @@ function handleNavButtonClick(event) {
 }
 
 function handleSettingsToggleClick() { switchView("settings"); }
-async function handleFavoritesClick(event) {
-  const toggleBtn = event.target.closest("[data-fav-toggle]");
-  if (toggleBtn) {
-    await toggleFavoriteGroup(toggleBtn.dataset.favToggle || "");
-    return;
-  }
-  const subToggleBtn = event.target.closest("[data-fav-sub-toggle]");
-  if (subToggleBtn) {
-    await toggleFavoriteSubsection(subToggleBtn.dataset.favSubToggle || "");
-    return;
-  }
-  const btn = event.target.closest("[data-fav-jump]");
-  if (!btn) {return;}
-  clearFavoritePrewarmTimer();
-  const filter = getFavoriteZoomFilter(btn);
-  if (filter) {navigateToZoomFilter(filter);}
-}
-
-
-function handleFavoritesDragStart(event) {
-  const item = event.target.closest("[data-fav-row]");
-  if (!item) {return;}
-  const favKey = item.dataset.favKey || "";
-  if (!favKey) {return;}
-  const favGroup = item.dataset.favGroup || "";
-  event.dataTransfer.effectAllowed = "move";
-  event.dataTransfer.setData("text/plain", favKey);
-  item.classList.add("opacity-60");
-  sidebarFavorites.dataset.draggingKey = favKey;
-  sidebarFavorites.dataset.draggingGroup = favGroup;
-}
-
-function handleFavoritesDragOver(event) {
-  event.preventDefault();
-  const draggingKey = sidebarFavorites.dataset.draggingKey;
-  if (!draggingKey) {return;}
-  const draggingGroup = sidebarFavorites.dataset.draggingGroup;
-  const target = event.target.closest("[data-fav-row]");
-  if (!target || target.dataset.favKey === draggingKey) {return;}
-  if (draggingGroup && target.dataset.favGroup !== draggingGroup) {return;}
-  const rect = target.getBoundingClientRect();
-  const after = event.clientY > rect.top + rect.height * HALF;
-  if (after) {
-    target.after(
-      sidebarFavorites.querySelector(`[data-fav-row][data-fav-key="${draggingKey}"]`)
-    );
-  } else {
-    target.before(
-      sidebarFavorites.querySelector(`[data-fav-row][data-fav-key="${draggingKey}"]`)
-    );
-  }
-}
-
-async function handleFavoritesDrop(event) {
-  event.preventDefault();
-  const draggingKey = sidebarFavorites.dataset.draggingKey;
-  if (!draggingKey) {return;}
-  const orderedKeys = [...sidebarFavorites.querySelectorAll("[data-fav-row]")]
-    .map((node) => node.dataset.favKey || "")
-    .filter(Boolean);
-  await updateFavoriteOrder(orderedKeys);
-}
-
-function handleFavoritesDragEnd(event) {
-  const item = event.target.closest("[data-fav-row]");
-  if (item) {
-    item.classList.remove("opacity-60");
-  }
-  delete sidebarFavorites.dataset.draggingKey;
-  delete sidebarFavorites.dataset.draggingGroup;
-}
 
 async function handleSubsectionFormSubmitEvent(event) {
   event.preventDefault();
@@ -309,7 +237,7 @@ export function registerEventListeners() {
     registerSectionHandlers(),
     registerNavigationHandlers(),
     initSidebarToggle(),
-    registerFavoritesHandlers(),
+    registerFavoritesHandlers(sidebarFavorites),
     registerListHandlers(),
     registerSubsectionHandlers(),
     registerModalHandlers(),
@@ -432,33 +360,6 @@ function registerNavigationHandlers() {
   window.addEventListener("popstate", applyNavigationFromUrl);
   cleanupFns.push(() => window.removeEventListener("popstate", applyNavigationFromUrl));
   return () => {
-    cleanupFns.forEach((cleanup) => cleanup());
-  };
-}
-
-function registerFavoritesHandlers() {
-  const cleanupFns = [];
-  if (sidebarFavorites) {
-    sidebarFavorites.addEventListener("click", handleFavoritesClick);
-    sidebarFavorites.addEventListener("dragstart", handleFavoritesDragStart);
-    sidebarFavorites.addEventListener("dragover", handleFavoritesDragOver);
-    sidebarFavorites.addEventListener("drop", handleFavoritesDrop);
-    sidebarFavorites.addEventListener("dragend", handleFavoritesDragEnd);
-    cleanupFns.push(() => sidebarFavorites.removeEventListener("click", handleFavoritesClick));
-    cleanupFns.push(setupFavoritePrewarm(sidebarFavorites));
-    cleanupFns.push(() =>
-      sidebarFavorites.removeEventListener("dragstart", handleFavoritesDragStart)
-    );
-    cleanupFns.push(() =>
-      sidebarFavorites.removeEventListener("dragover", handleFavoritesDragOver)
-    );
-    cleanupFns.push(() => sidebarFavorites.removeEventListener("drop", handleFavoritesDrop));
-    cleanupFns.push(() =>
-      sidebarFavorites.removeEventListener("dragend", handleFavoritesDragEnd)
-    );
-  }
-  return () => {
-    clearFavoritePrewarmTimer();
     cleanupFns.forEach((cleanup) => cleanup());
   };
 }

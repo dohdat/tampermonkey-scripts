@@ -938,7 +938,7 @@ describe("task sortable", () => {
     }
   });
 
-  it("blocks Sortable swaps while showing the task-body subtask preview", async () => {
+  it("blocks Sortable swaps only while showing the task-body subtask preview", async () => {
     installTasksSortableDomStubs();
     const {
       destroyTaskSortables,
@@ -1036,12 +1036,12 @@ describe("task sortable", () => {
         { clientX: 150, clientY: 60 }
       );
 
-      assert.strictEqual(completeColumnResult, false);
+      assert.strictEqual(completeColumnResult, true);
       assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
-      assert.strictEqual(target.dataset.reorderDropPreview, "after");
+      assert.strictEqual(target.dataset.reorderDropPreview, undefined);
       assert.strictEqual(
         target.classList.contains("task-card-shell--reorder-drop-after"),
-        true
+        false
       );
 
       const leftGapResult = handleTaskSortableMove(
@@ -1049,7 +1049,7 @@ describe("task sortable", () => {
         { clientX: 180, clientY: 60 }
       );
 
-      assert.strictEqual(leftGapResult, false);
+      assert.strictEqual(leftGapResult, true);
       assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
       assert.strictEqual(target.dataset.reorderDropPreview, undefined);
       assert.strictEqual(
@@ -1062,12 +1062,12 @@ describe("task sortable", () => {
         { clientX: 120, clientY: 60 }
       );
 
-      assert.strictEqual(handleColumnResult, false);
+      assert.strictEqual(handleColumnResult, true);
       assert.strictEqual(target.dataset.subtaskDropPreview, undefined);
-      assert.strictEqual(target.dataset.reorderDropPreview, "after");
+      assert.strictEqual(target.dataset.reorderDropPreview, undefined);
       assert.strictEqual(
         target.classList.contains("task-card-shell--reorder-drop-after"),
-        true
+        false
       );
 
       global.document = {
@@ -1122,7 +1122,7 @@ describe("task sortable", () => {
     }
   });
 
-  it("keeps a boundary reorder target when mouseup is over the dragged card", async () => {
+  it("uses Sortable DOM movement for task reorders instead of custom reorder targets", async () => {
     installTasksSortableDomStubs();
     const {
       destroyTaskSortables,
@@ -1163,12 +1163,13 @@ describe("task sortable", () => {
         querySelectorAll: () => [addRow]
       };
 
-      handleTaskSortableMove(
+      const moveResult = handleTaskSortableMove(
         { dragged, item: dragged, to: zone },
         { clientX: 100, clientY: 180, target: outside }
       );
 
-      assert.strictEqual(addRow.dataset.reorderDropPreview, "bottom");
+      assert.strictEqual(moveResult, true);
+      assert.strictEqual(addRow.dataset.reorderDropPreview, undefined);
 
       global.document = {
         ...originalDocument,
@@ -1184,10 +1185,9 @@ describe("task sortable", () => {
         originalEvent: { clientX: 100, clientY: 180, target: dragged }
       });
 
-      assert.strictEqual(dropTargets.skipReorder, false);
-      assert.strictEqual(dropTargets.reorderDropTarget.dropBeforeId, null);
-      assert.deepStrictEqual(dropTargets.reorderDropTarget.targetOrderIds, ["target"]);
-      assert.strictEqual(addRow.dataset.reorderDropPreview, "bottom");
+      assert.strictEqual(dropTargets.skipReorder, true);
+      assert.strictEqual(dropTargets.reorderDropTarget, null);
+      assert.strictEqual(addRow.dataset.reorderDropPreview, undefined);
     } finally {
       global.document = originalDocument;
       clearTaskReorderDropPreview();

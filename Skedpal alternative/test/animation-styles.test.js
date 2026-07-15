@@ -113,11 +113,12 @@ describe("animation styles", () => {
     assert.ok(!css.includes(".task-card-shell:focus-within .task-drag-handle"));
   });
 
-  it("keeps dragged task text subdued so reorder markers stay readable", () => {
+  it("keeps dragged task text subdued during Sortable drag feedback", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(css.includes("z-index:calc(var(--z-modal) + 3);transform-origin:left center;animation:taskReorderMarkerLineIn .3s ease-out"));
     assert.ok(css.includes("z-index:calc(var(--z-modal) + 4);animation:taskReorderMarkerDotIn .3s ease-out"));
+    assert.ok(css.includes(".task-card-shell.sortable-ghost,.task-card-shell.sortable-chosen,.task-card-shell.sortable-drag{box-shadow:none!important;outline:none!important}"));
     assert.ok(css.includes(".task-card-shell.sortable-drag{z-index:var(--z-modal);opacity:.68!important"));
     assert.ok(css.includes("background:linear-gradient(180deg,rgba(var(--color-slate-700-rgb),.28),rgba(var(--color-slate-800-rgb),.24))"));
     assert.ok(css.includes(".task-card-shell.sortable-drag .task-title-cluster,.task-card-shell.sortable-drag .task-summary-row{opacity:.16}"));

@@ -88,6 +88,9 @@ describe("task card layout styles", () => {
       css.includes(".task-add-row--reorder-drop-before::before{content:\"\";position:absolute;left:calc((var(--size-26px) * 2) + var(--space-0-6) + var(--size-8px));right:0;top:calc(var(--space-0-4) * -1);height:var(--size-2px)")
     );
     assert.ok(
+      css.includes(".task-card-shell.sortable-ghost,.task-card-shell.sortable-chosen,.task-card-shell.sortable-drag{box-shadow:none!important;outline:none!important}")
+    );
+    assert.ok(
       css.includes(".task-card-shell.sortable-ghost,.task-card-shell.sortable-chosen:not(.sortable-drag){opacity:.36;transform:none;filter:none}")
     );
     assert.ok(

@@ -15,7 +15,7 @@ import { clearTaskDropSettleHighlights, flashTaskDropSettle } from "./task-drop-
 import { getDesiredParentIdForDrop } from "./task-drop-parent.js";
 import { buildSortContext, getSortDropOrderContext } from "./task-sort-drop-context.js";
 import { buildTaskSubtaskDropUpdates } from "./task-subtask-drop-updates.js";
-import { clearTaskReorderDropPreview, getActiveTaskReorderDropTarget, isTaskReorderPointerOnDraggedTask, updateTaskReorderDropPreview } from "./task-reorder-drop-preview.js";
+import { clearTaskReorderDropPreview, isTaskReorderPointerOnDraggedTask, updateTaskReorderDropPreview } from "./task-reorder-drop-preview.js";
 import { clearTaskSubtaskDropPreview, getActiveTaskSubtaskDropPreviewTargetId, handleTaskSubtaskDropPreviewDragOver, updateTaskSubtaskDropPreview } from "./task-subtask-drop-preview.js";
 const getTaskList = () => domRefs.taskList;
 let multiDragMounted = false;
@@ -242,8 +242,8 @@ export function handleTaskSortableMove(event, originalEvent) {
     clearTaskReorderDropPreview();
     return false;
   }
-  updateTaskReorderDropPreview(event, originalEvent);
-  return false;
+  clearTaskReorderDropPreview();
+  return true;
 }
 
 export function handleTaskSortableDocumentDragOver(event) {
@@ -252,7 +252,7 @@ export function handleTaskSortableDocumentDragOver(event) {
       clearTaskReorderDropPreview();
       return;
     }
-    updateTaskReorderDropPreview(activeTaskSortableMoveEvent, event);
+    clearTaskReorderDropPreview();
     return;
   }
   handleTaskSubtaskDropPreviewDragOver(event);
@@ -504,19 +504,15 @@ function handleTaskSortableStart(event, taskList) {
 
 export function syncTaskDropPreviewsForEnd(event) {
   const syncedSubtaskDrop = syncTaskSubtaskDropPreviewForEnd(event);
-  const existingReorderDropTarget = getActiveTaskReorderDropTarget();
   const pointerOnDraggedTask = !syncedSubtaskDrop && isTaskReorderPointerOnDraggedTask(
     activeTaskSortableMoveEvent || event,
     event?.originalEvent || null
   );
-  const skipReorder = pointerOnDraggedTask && !existingReorderDropTarget;
-  if (!syncedSubtaskDrop && !skipReorder && !(pointerOnDraggedTask && existingReorderDropTarget)) {
-    syncTaskReorderDropPreviewForEnd(event);
-  }
+  const skipReorder = pointerOnDraggedTask && !didSortableEventMoveDom(event);
   const subtaskDropTargetId = getActiveTaskSubtaskDropPreviewTargetId();
   return {
     subtaskDropTargetId,
-    reorderDropTarget: subtaskDropTargetId ? null : getActiveTaskReorderDropTarget(),
+    reorderDropTarget: null,
     skipReorder
   };
 }

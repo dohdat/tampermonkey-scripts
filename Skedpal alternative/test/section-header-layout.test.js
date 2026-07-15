@@ -42,6 +42,9 @@ describe("section header layout", () => {
       css.includes(".title-icon-btn[data-task-drag-handle],.title-icon-btn[data-section-drag-handle],.title-icon-btn[data-subsection-drag-handle],[data-template-drag-handle],[data-template-subtask-drag-handle]{cursor:all-scroll!important}")
     );
     assert.ok(
+      css.includes(".title-icon-btn.task-drag-handle[data-task-drag-handle],.title-icon-btn[data-subsection-drag-handle][data-zoom-subsection]{cursor:pointer!important}")
+    );
+    assert.ok(
       css.includes('.section-title-row:hover [data-test-skedpal="section-drag-handle"],.subsection-title-row:hover [data-test-skedpal="subsection-drag-handle"],[data-test-skedpal="section-drag-handle"]:hover,[data-test-skedpal="section-drag-handle"]:focus-visible,[data-test-skedpal="subsection-drag-handle"]:hover,[data-test-skedpal="subsection-drag-handle"]:focus-visible,.template-sortable-chosen [data-test-skedpal="section-drag-handle"],.template-sortable-chosen [data-test-skedpal="subsection-drag-handle"],.template-sortable-drag [data-test-skedpal="section-drag-handle"],.template-sortable-drag [data-test-skedpal="subsection-drag-handle"]{opacity:.92;pointer-events:auto}')
     );
     assert.ok(

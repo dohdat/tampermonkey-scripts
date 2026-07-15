@@ -73,7 +73,7 @@ describe("task card layout styles", () => {
       css.includes(".task-drag-handle__dot{display:block;width:var(--size-6px);height:var(--size-6px);border-radius:999px;background:currentColor;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-slate-950-rgb),.55)}")
     );
     assert.ok(
-      css.includes(".title-icon-btn.task-drag-handle[data-task-drag-handle]{cursor:pointer!important}")
+      css.includes(".title-icon-btn.task-drag-handle[data-task-drag-handle],.title-icon-btn[data-subsection-drag-handle][data-zoom-subsection]{cursor:pointer!important}")
     );
     assert.ok(
       css.includes(".task-card-shell--reorder-drop-before::before,.task-card-shell--reorder-drop-after::before{content:\"\";position:absolute;left:calc((var(--size-26px) * 2) + var(--space-0-6) + var(--size-8px));right:0;height:var(--size-2px)")

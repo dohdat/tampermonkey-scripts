@@ -367,6 +367,32 @@ describe("tasks render flow", () => {
     assert.strictEqual(badge.textContent, "");
   });
 
+  it("makes subsection drag handles zoomable", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [{ id: "section-1", name: "Work" }],
+      subsections: {
+        "section-1": [{ id: "sub-1", name: "Planning", parentId: "" }]
+      }
+    };
+
+    renderTasks([], []);
+
+    const dragHandle = findByTestAttr(taskList, "subsection-drag-handle");
+    assert.ok(dragHandle);
+    assert.strictEqual(dragHandle.dataset.subsectionDragHandle, "sub-1");
+    assert.strictEqual(dragHandle.dataset.zoomSection, "section-1");
+    assert.strictEqual(dragHandle.dataset.zoomSubsection, "sub-1");
+    assert.strictEqual(
+      dragHandle.attributes["data-skedpal-tooltip"],
+      "Click to zoom; drag to move"
+    );
+    assert.strictEqual(
+      dragHandle.attributes["aria-label"],
+      "Zoom into subsection or drag subsection"
+    );
+  });
+
   it("renders subsection hold controls, on-hold badges, and faded held tasks", () => {
     state.settingsCache = {
       ...state.settingsCache,

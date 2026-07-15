@@ -240,11 +240,14 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
   subTitleActions.className = "title-actions";
   subTitleActions.setAttribute("data-test-skedpal", "subsection-title-actions");
   const dragHandle = buildDragHandleButton({
-    label: "Drag subsection",
+    label: "Click to zoom; drag to move",
     datasetKey: "subsectionDragHandle",
     datasetValue: sub.id,
     testId: "subsection-drag-handle"
   });
+  dragHandle.dataset.zoomSection = isNoSection ? "" : section.id;
+  dragHandle.dataset.zoomSubsection = sub.id;
+  dragHandle.setAttribute("aria-label", "Zoom into subsection or drag subsection");
   const collapseSubBtn = buildSubsectionCollapseButton(sub, section, subCollapsed);
   const {
     editSubBtn,

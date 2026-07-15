@@ -524,9 +524,11 @@ export function renderTaskCard(task, context) {
   const displayDurationMin = hasChildren ? computeTotalDuration(task) : baseDurationMin;
   const streak = getRepeatStreak(task);
   const taskCard = buildTaskCardShell(task, { depth, timeMapById, hasChildren });
-  const dragHandle = buildTaskDragHandle(task);
   const taskCardSurface = taskCard.children[0];
-  prependTaskChild(taskCard, dragHandle, taskCardSurface);
+  const shouldSuppressZoomHandle = context.suppressZoomTaskHandleIds?.has?.(task.id);
+  if (!shouldSuppressZoomHandle) {
+    prependTaskChild(taskCard, buildTaskDragHandle(task), taskCardSurface);
+  }
   if (hasChildren) {
     prependTaskChild(taskCard, buildTaskCollapseButton(task, isCollapsed), taskCardSurface);
   }

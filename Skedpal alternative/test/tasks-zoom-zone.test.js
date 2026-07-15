@@ -54,6 +54,18 @@ function installDomStubs() {
 
 installDomStubs();
 
+function findByTestAttr(node, value) {
+  if (!node) {return null;}
+  if (node.dataset?.testSkedpal === value || node.attributes?.["data-test-skedpal"] === value) {
+    return node;
+  }
+  for (const child of node.children || []) {
+    const match = findByTestAttr(child, value);
+    if (match) {return match;}
+  }
+  return null;
+}
+
 const { buildZoomTaskZone } = await import("../src/ui/tasks/tasks-zoom-zone.js");
 const { TASK_ZONE_CLASS } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
@@ -141,5 +153,7 @@ describe("tasks zoom zone", () => {
     assert.ok(zone.classList.contains(TASK_ZONE_CLASS));
     assert.strictEqual(zone.children[0].dataset.taskId, "child");
     assert.strictEqual(zone.children.some((childNode) => childNode.dataset.taskId === "parent"), false);
+    assert.strictEqual(findByTestAttr(parentAnchor, "task-drag-handle-dot"), null);
+    assert.ok(findByTestAttr(zone, "task-drag-handle-dot"));
   });
 });

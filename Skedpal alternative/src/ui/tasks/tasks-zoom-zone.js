@@ -17,7 +17,10 @@ function buildZoomParentAnchor(parentTask, context) {
   anchor.className = "space-y-2";
   anchor.dataset.zoomParentAnchor = "true";
   anchor.setAttribute("data-test-skedpal", "task-zoom-parent-anchor");
-  anchor.appendChild(renderTaskCard(parentTask, context));
+  anchor.appendChild(renderTaskCard(parentTask, {
+    ...context,
+    suppressZoomTaskHandleIds: new Set([parentTask.id])
+  }));
   return anchor;
 }
 

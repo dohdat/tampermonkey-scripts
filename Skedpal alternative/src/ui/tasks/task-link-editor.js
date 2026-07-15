@@ -1,5 +1,6 @@
 import {
   caretDownIconSvg,
+  dragHandleIconSvg,
   linkIconSvg,
   openInNewTabIconSvg
 } from "../constants.js";
@@ -153,7 +154,7 @@ function createTaskLinkRow(item, index) {
   handle.setAttribute("aria-label", "Drag link");
   handle.setAttribute("data-task-link-drag-handle", "true");
   handle.setAttribute(TEST_ATTR, `task-link-handle-${index}`);
-  handle.innerHTML = linkIconSvg;
+  handle.innerHTML = dragHandleIconSvg;
 
   const titleInput = createTaskLinkInput({
     className: "task-link-editor__title-input",

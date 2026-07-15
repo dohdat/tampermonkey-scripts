@@ -524,7 +524,7 @@ export function renderTaskCard(task, context) {
   const displayDurationMin = hasChildren ? computeTotalDuration(task) : baseDurationMin;
   const streak = getRepeatStreak(task);
   const taskCard = buildTaskCardShell(task, { depth, timeMapById, hasChildren });
-  const dragHandle = buildTaskDragHandle(task.id);
+  const dragHandle = buildTaskDragHandle(task);
   const taskCardSurface = taskCard.children[0];
   prependTaskChild(taskCard, dragHandle, taskCardSurface);
   if (hasChildren) {

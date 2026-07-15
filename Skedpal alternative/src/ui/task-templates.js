@@ -5,6 +5,7 @@ import {
 } from "../data/db.js";
 import {
   SORT_AFTER,
+  dragHandleIconSvg,
   domRefs
 } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
@@ -95,10 +96,10 @@ function buildSubtaskRow(subtask, templateId) {
   const dragHandle = document.createElement("button");
   dragHandle.type = "button";
   dragHandle.className =
-    "cursor-all-scroll rounded-lg border border-slate-800 px-1.5 py-0.5 text-xs font-semibold text-slate-400 opacity-0 transition group-hover:opacity-100 hover:border-lime-400 hover:text-lime-300";
+    "inline-flex h-6 w-6 cursor-all-scroll items-center justify-center border-0 bg-transparent p-0 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:text-lime-300";
   dragHandle.title = "Drag subtask";
   dragHandle.setAttribute("aria-label", "Drag subtask");
-  dragHandle.innerHTML = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path d="M7 4.5a1.25 1.25 0 1 1-2.5 0A1.25 1.25 0 0 1 7 4.5ZM7 10a1.25 1.25 0 1 1-2.5 0A1.25 1.25 0 0 1 7 10Zm-1.25 6.75a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5ZM15.5 4.5a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0ZM14.25 11.25a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Zm1.25 4a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Z"></path></svg>`;
+  dragHandle.innerHTML = dragHandleIconSvg;
   dragHandle.setAttribute("data-template-subtask-drag-handle", "true");
   dragHandle.setAttribute("data-test-skedpal", "task-template-subtask-drag-handle");
 
@@ -225,10 +226,10 @@ function buildTemplateTitle(template, subtaskCount) {
   const dragHandle = document.createElement("button");
   dragHandle.type = "button";
   dragHandle.className =
-    "cursor-all-scroll rounded-lg border border-slate-700 px-1.5 py-0.5 text-xs font-semibold text-slate-300 opacity-0 transition group-hover:opacity-100 hover:border-lime-400 hover:text-lime-300";
+    "inline-flex h-6 w-6 cursor-all-scroll items-center justify-center border-0 bg-transparent p-0 text-slate-300 opacity-0 transition group-hover:opacity-100 hover:text-lime-300";
   dragHandle.title = "Drag template";
   dragHandle.setAttribute("aria-label", "Drag template");
-  dragHandle.innerHTML = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path d="M7 4.5a1.25 1.25 0 1 1-2.5 0A1.25 1.25 0 0 1 7 4.5ZM7 10a1.25 1.25 0 1 1-2.5 0A1.25 1.25 0 0 1 7 10Zm-1.25 6.75a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5ZM15.5 4.5a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0ZM14.25 11.25a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Zm1.25 4a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Z"></path></svg>`;
+  dragHandle.innerHTML = dragHandleIconSvg;
   dragHandle.setAttribute("data-template-drag-handle", "true");
   dragHandle.setAttribute("data-test-skedpal", "task-template-drag-handle");
   const title = document.createElement("span");

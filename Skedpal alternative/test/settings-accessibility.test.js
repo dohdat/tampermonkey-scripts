@@ -108,6 +108,8 @@ describe("settings accessibility", () => {
     const templateSource = readProjectFile("src", "ui", "task-templates.js");
     const taskOrganizationSource = readProjectFile("src", "ui", "task-organization-modal.js");
     const notificationSource = readProjectFile("src", "ui", "notifications.js");
+    const constantsSource = readProjectFile("src", "ui", "constants.js");
+    const taskLinkEditorSource = readProjectFile("src", "ui", "tasks", "task-link-editor.js");
 
     assert.ok(googleCalendarSource.includes('checkbox.title = `Select ${calendarName}`;'));
     assert.ok(googleCalendarSource.includes('taskToggle.title = `Treat events from ${calendarName} as tasks`;'));
@@ -127,6 +129,10 @@ describe("settings accessibility", () => {
     assert.ok(googleCalendarSyncSource.includes('daysInput.title = `Number of days to sync from ${calendarName}`;'));
     assert.ok(templateSource.includes('dragHandle.title = "Drag subtask";'));
     assert.ok(templateSource.includes('dragHandle.title = "Drag template";'));
+    assert.ok(templateSource.includes("dragHandle.innerHTML = dragHandleIconSvg;"));
+    assert.ok(taskLinkEditorSource.includes("handle.innerHTML = dragHandleIconSvg;"));
+    assert.ok(constantsSource.includes('<circle cx="10" cy="10" r="4.25"></circle>'));
+    assert.ok(!constantsSource.includes("A1.25 1.25"));
     assert.ok(templateSource.includes("title.title = title.textContent;"));
     assert.ok(templateSource.includes("label.title = label.textContent;"));
     assert.ok(taskOrganizationSource.includes('status.setAttribute("role", "status");'));

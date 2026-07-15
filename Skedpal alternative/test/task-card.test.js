@@ -157,6 +157,11 @@ describe("task card", () => {
     assert.ok(dragHandle);
     assert.ok(surface);
     assert.strictEqual(dragHandle.dataset.taskDragHandle, "t1");
+    assert.strictEqual(dragHandle.dataset.zoomTask, "t1");
+    assert.strictEqual(dragHandle.dataset.zoomSection, "");
+    assert.strictEqual(dragHandle.dataset.zoomSubsection, "");
+    assert.strictEqual(dragHandle.attributes["aria-label"], "Zoom into task or drag task");
+    assert.ok(findByTestAttr(card, "task-drag-handle-dot"));
     assert.strictEqual(duration.textContent, "30m");
     assert.strictEqual(actionsWrap.style.flexWrap, undefined);
     assert.strictEqual(actionsWrap.style.flex, undefined);

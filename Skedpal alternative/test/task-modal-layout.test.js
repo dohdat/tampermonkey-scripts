@@ -44,6 +44,7 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-schedule-group-clear"'));
     assert.ok(markup.includes('data-test-skedpal="task-subsection-search"'));
     assert.ok(markup.includes('data-placeholder="Add notes..."'));
+    assert.ok(markup.includes('Notes &amp; Links'));
     assert.ok(markup.includes('class="flex items-center gap-2 rounded-md bg-slate-900/70 px-3 py-2 text-xs text-slate-200"'));
     assert.ok(markup.includes('data-test-skedpal="task-start-from-date-icon"'));
     assert.ok(markup.includes('data-test-skedpal="task-deadline-date-icon"'));
@@ -94,10 +95,16 @@ describe("task modal layout", () => {
       const titleInputIndex = markup.indexOf('data-test-skedpal="task-title-input-wrap"');
       const imagesPlumbingIndex = markup.indexOf('data-test-skedpal="task-form-attachments"');
       const linksIndex = markup.indexOf('data-test-skedpal="task-link-inline-field"');
+      const notesIndex = markup.indexOf('data-test-skedpal="task-modal-section-notes"');
+      const notesFieldIndex = markup.indexOf('data-test-skedpal="task-notes-field"');
+      const actionsIndex = markup.indexOf('data-test-skedpal="task-modal-actions"');
 
       assert.ok(grammarIndex !== -1);
       assert.ok(attachIndex !== -1);
       assert.ok(imagesPlumbingIndex !== -1);
+      assert.ok(linksIndex !== -1);
+      assert.ok(notesIndex !== -1);
+      assert.ok(notesFieldIndex !== -1);
       assert.ok(!markup.includes('data-test-skedpal="task-form-view-attachments"'));
       assert.ok(markup.includes('class="sr-only task-form-attachments__heading"'));
       assert.ok(markup.includes('aria-label="Attach image"'));
@@ -105,7 +112,10 @@ describe("task modal layout", () => {
       assert.ok(markup.includes('class="title-icon-btn shrink-0 task-form-attachments__attach hidden"'));
       assert.ok(grammarIndex < attachIndex);
       assert.ok(attachIndex < titleInputIndex);
-      assert.ok(imagesPlumbingIndex < linksIndex);
+      assert.ok(imagesPlumbingIndex < notesIndex);
+      assert.ok(notesIndex < linksIndex);
+      assert.ok(linksIndex < notesFieldIndex);
+      assert.ok(notesFieldIndex < actionsIndex);
     }
   });
 
@@ -125,6 +135,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-form-attachments{flex-direction:row!important;align-items:center;align-self:stretch;width:100%;min-height:var(--size-28px);padding:0 0 0 var(--space-0-6)!important;border:0!important;background:transparent!important;box-shadow:none!important;gap:0!important}"));
     assert.ok(styles.includes(".task-modal__section--title + .task-form-attachments{margin-top:calc(var(--space-0-65) * -1)}"));
     assert.ok(styles.includes(".task-form-attachments__attach{order:0;display:inline-flex;align-items:center;justify-content:center;width:var(--size-28px);min-width:var(--size-28px);height:var(--size-28px);min-height:var(--size-28px);padding:0;"));
+    assert.ok(styles.includes(".task-link-editor--embedded{margin-bottom:var(--space-0-75);padding-bottom:var(--space-0-65);border-bottom:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72);overflow:visible}"));
     assert.ok(styles.includes(".task-modal__panel{width:min(var(--size-900px),100%);max-height:calc(100vh - var(--space-2-5));background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--size-10px);"));
     assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header){display:flex;flex-direction:column}"));
     assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) > .task-modal__form{flex:1 1 auto;min-height:0;overflow-y:auto}"));

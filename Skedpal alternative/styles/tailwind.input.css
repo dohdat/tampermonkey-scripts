@@ -447,7 +447,11 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .field-input--link-list{min-height:calc(var(--space-4) + var(--space-0-5));resize:vertical;line-height:var(--line-height-snug)}
 .task-link-editor{display:flex;flex-direction:column;overflow:hidden}
 .task-modal__panel--task .task-link-editor[data-collapsed="true"]{border-color:transparent;background:transparent;box-shadow:none;transform:none}
-.task-link-editor__header{cursor:pointer}
+.task-link-editor__header{display:flex;align-items:center;gap:var(--space-0-45);min-width:0}
+.task-link-editor[data-collapsible="true"] .task-link-editor__header{cursor:pointer}
+.task-link-editor--embedded{margin-bottom:var(--space-0-75);padding-bottom:var(--space-0-65);border-bottom:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72);overflow:visible}
+.task-link-editor--embedded .task-link-editor__header{margin-bottom:var(--space-0-45)}
+.task-link-editor--embedded .task-link-editor__body{padding:0}
 .task-link-editor__add{order:2;align-self:flex-end;width:var(--size-28px,28px);height:var(--size-28px,28px);padding:0}
 .task-link-editor__add:hover,.task-link-editor__add:focus-visible{outline:none}
 .task-link-editor__add svg{width:var(--size-14px);height:var(--size-14px)}

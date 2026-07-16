@@ -125,69 +125,6 @@
           </div>
           <p class="task-form-attachments__status" data-test-skedpal="task-form-attachments-status" role="status" aria-live="polite"></p>
         </section>
-          <section
-            class="task-modal__section task-link-editor"
-            data-test-skedpal="task-link-inline-field"
-            data-collapsible="true"
-            data-collapsed="true"
-          >
-            <div class="task-modal__section-header task-link-editor__header" data-test-skedpal="task-link-label-row">
-              <span class="task-modal__section-icon task-link-editor__icon" aria-hidden="true" data-test-skedpal="task-link-header-icon"></span>
-              <div class="task-link-editor__title" data-test-skedpal="task-link-inline-label">
-                <span class="task-link-editor__heading" data-test-skedpal="task-link-heading">Links</span>
-                <span class="task-link-editor__optional" data-test-skedpal="task-link-optional">(optional)</span>
-                <span class="task-link-editor__count" data-test-skedpal="task-link-count">0</span>
-              </div>
-              <button
-                type="button"
-                class="task-modal__section-toggle task-link-editor__collapse"
-                aria-label="Collapse links"
-                aria-expanded="true"
-                data-test-skedpal="task-link-collapse"
-              >
-                <span
-                  class="task-modal__section-toggle-icon task-link-editor__chevron"
-                  aria-hidden="true"
-                  data-test-skedpal="task-link-collapse-icon"
-                ></span>
-              </button>
-              <button
-                type="button"
-                class="modal-close-btn modal-close-btn--sm task-link-clear-btn hidden"
-                aria-label="Clear links"
-                data-skedpal-tooltip-ignore="true"
-                data-test-skedpal="task-link-clear"
-                data-task-link-header-action="ignore"
-              >
-                <span class="sr-only" data-test-skedpal="modal-close-label">Clear links</span>
-              </button>
-            </div>
-            <div class="task-modal__section-content task-link-editor__body" data-test-skedpal="task-link-body">
-              <textarea
-                id="task-link"
-                rows="2"
-                placeholder="Paste links or [Title](https://...)"
-                class="task-link-source"
-                data-test-skedpal="task-link-input"
-              ></textarea>
-              <button
-                type="button"
-                class="title-icon-btn title-icon-btn--add task-link-editor__add"
-                title="Add link"
-                aria-label="Add link"
-                data-test-skedpal="task-link-add"
-              >
-                <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="task-link-add-icon">
-                  <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
-                </svg>
-                <span class="sr-only" data-test-skedpal="task-link-add-label">Add link</span>
-              </button>
-              <div class="task-link-editor__list" data-test-skedpal="task-link-list"></div>
-              <div class="task-link-editor__empty" data-test-skedpal="task-link-empty">
-                No links attached.
-              </div>
-            </div>
-          </section>
         <div
           class="task-modal__section"
           data-test-skedpal="task-modal-section-time"
@@ -1100,7 +1037,7 @@
             </div>
             <div class="task-modal__section-text" data-test-skedpal="task-modal-section-notes-text">
               <p class="task-modal__section-title" data-test-skedpal="task-modal-section-notes-title">
-                Notes
+                Notes &amp; Links
               </p>
             </div>
             <button
@@ -1132,6 +1069,54 @@
             id="task-modal-section-notes-content"
             data-test-skedpal="task-modal-section-notes-content"
           >
+            <div
+              class="task-link-editor task-link-editor--embedded"
+              data-test-skedpal="task-link-inline-field"
+            >
+              <div class="task-link-editor__header" data-test-skedpal="task-link-label-row">
+                <span class="task-link-editor__icon" aria-hidden="true" data-test-skedpal="task-link-header-icon"></span>
+                <div class="task-link-editor__title" data-test-skedpal="task-link-inline-label">
+                  <span class="task-link-editor__heading" data-test-skedpal="task-link-heading">Links</span>
+                  <span class="task-link-editor__optional" data-test-skedpal="task-link-optional">(optional)</span>
+                  <span class="task-link-editor__count" data-test-skedpal="task-link-count">0</span>
+                </div>
+                <button
+                  type="button"
+                  class="modal-close-btn modal-close-btn--sm task-link-clear-btn hidden"
+                  aria-label="Clear links"
+                  data-skedpal-tooltip-ignore="true"
+                  data-test-skedpal="task-link-clear"
+                  data-task-link-header-action="ignore"
+                >
+                  <span class="sr-only" data-test-skedpal="modal-close-label">Clear links</span>
+                </button>
+              </div>
+              <div class="task-link-editor__body" data-test-skedpal="task-link-body">
+                <textarea
+                  id="task-link"
+                  rows="2"
+                  placeholder="Paste links or [Title](https://...)"
+                  class="task-link-source"
+                  data-test-skedpal="task-link-input"
+                ></textarea>
+                <button
+                  type="button"
+                  class="title-icon-btn title-icon-btn--add task-link-editor__add"
+                  title="Add link"
+                  aria-label="Add link"
+                  data-test-skedpal="task-link-add"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="task-link-add-icon">
+                    <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
+                  </svg>
+                  <span class="sr-only" data-test-skedpal="task-link-add-label">Add link</span>
+                </button>
+                <div class="task-link-editor__list" data-test-skedpal="task-link-list"></div>
+                <div class="task-link-editor__empty" data-test-skedpal="task-link-empty">
+                  No links attached.
+                </div>
+              </div>
+            </div>
             <label class="field task-form-grid__full" data-test-skedpal="task-notes-field">
               <div class="task-notes-editor-wrap" data-test-skedpal="task-notes-editor-wrap">
                 <div

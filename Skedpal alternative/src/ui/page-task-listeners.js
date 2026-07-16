@@ -360,7 +360,8 @@ function setupTaskDuration(cleanupFns) {
       durationDecreaseBtn: domRefs.taskDurationDecreaseBtn,
       minBlockInput: domRefs.taskMinBlockInput,
       minBlockIncreaseBtn: domRefs.taskMinBlockIncreaseBtn,
-      minBlockDecreaseBtn: domRefs.taskMinBlockDecreaseBtn
+      minBlockDecreaseBtn: domRefs.taskMinBlockDecreaseBtn,
+      syncButton: domRefs.taskDurationSyncBtn
     })
   );
 }

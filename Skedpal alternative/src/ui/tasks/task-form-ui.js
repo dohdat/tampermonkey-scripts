@@ -49,6 +49,7 @@ import { resetTaskSubsectionSearch } from "./task-subsection-search.js";
 import { renderTaskFormAttachments } from "./task-form-attachments.js";
 import { getTaskScheduleGroupEditValues, renderTaskScheduleGroupOptions, setTaskScheduleGroupValue } from "./task-schedule-group-form.js";
 import { setTaskTitleValue } from "./task-title-field.js";
+import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
 export {
   handleTaskTitleConversionPreviewClick,
   handleTaskTitleInputBackspace,
@@ -63,6 +64,7 @@ const {
   taskLinkClearBtn,
   taskDurationInput,
   taskMinBlockInput,
+  taskDurationSyncBtn,
   taskPriorityInput,
   taskParentIdInput,
   taskScheduleGroupWrap, taskTitleInput,
@@ -211,6 +213,10 @@ function setCheckboxValue(input, checked) {
   }
 }
 
+function setTaskDurationSyncValue(durationMin, minBlockMin) {
+  setTaskDurationSyncButtonState(taskDurationSyncBtn, Number(durationMin) === Number(minBlockMin));
+}
+
 function notifyPriorityChange() {
   if (!taskPriorityInput) {return;}
   if (typeof Event === "function") {
@@ -243,6 +249,7 @@ export function resetTaskForm(shouldClose = false) {
   setTaskNotesEditorValue("");
   setMinutesInputValue(document.getElementById("task-duration"), DEFAULT_TASK_DURATION_MIN);
   setMinutesInputValue(taskMinBlockInput, DEFAULT_TASK_MIN_BLOCK_MIN);
+  setTaskDurationSyncValue(DEFAULT_TASK_DURATION_MIN, DEFAULT_TASK_MIN_BLOCK_MIN);
   document.getElementById("task-priority").value = String(DEFAULT_TASK_PRIORITY);
   applyPrioritySelectColor(taskPriorityInput);
   notifyPriorityChange();
@@ -303,6 +310,10 @@ function setTaskFormBasics({
   setTaskNotesEditorValue(notes);
   setMinutesInputValue(document.getElementById("task-duration"), durationMin || DEFAULT_TASK_DURATION_MIN);
   setMinutesInputValue(taskMinBlockInput, minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
+  setTaskDurationSyncValue(
+    durationMin || DEFAULT_TASK_DURATION_MIN,
+    minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN
+  );
   document.getElementById("task-priority").value = String(priority || DEFAULT_TASK_PRIORITY);
   applyPrioritySelectColor(taskPriorityInput);
   notifyPriorityChange();

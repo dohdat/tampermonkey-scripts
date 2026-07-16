@@ -275,8 +275,22 @@
                   </div>
                 </div>
               </label>
-              <label class="field">
-                <span class="field-label">Min block length</span>
+              <div class="task-duration-sync-slot" data-test-skedpal="task-duration-sync-slot">
+                <button
+                  id="task-duration-sync"
+                  type="button"
+                  class="title-icon-btn task-duration-sync-btn"
+                  aria-label="Connect duration and minimum block length"
+                  aria-pressed="false"
+                  data-skedpal-tooltip="Unlinked"
+                  data-test-skedpal="task-duration-sync-btn"
+                >
+                  <span class="pointer-events-none" data-test-skedpal="task-duration-sync-icon"></span>
+                  <span class="sr-only" data-test-skedpal="task-duration-sync-label">Connect duration and minimum block length</span>
+                </button>
+              </div>
+              <div class="field" data-test-skedpal="task-min-block-field">
+                <span class="field-label" data-test-skedpal="task-min-block-label">Min block length</span>
                 <div class="field-input-wrap" data-test-skedpal="task-min-block-wrap">
                   <input
                     id="task-min-block"
@@ -302,7 +316,7 @@
                     ></button>
                   </div>
                 </div>
-              </label>
+              </div>
             <label class="field" data-test-skedpal="task-priority-field">
               <span class="field-label">Priority (1-5)</span>
               <div class="priority-dropdown priority-dropdown--compact" data-test-skedpal="task-priority-dropdown">

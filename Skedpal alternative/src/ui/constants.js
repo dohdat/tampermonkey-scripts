@@ -352,6 +352,7 @@ export const domRefs = {
     ? document.querySelector("[data-test-skedpal='task-link-clear']")
     : null,
   taskMinBlockInput: document.getElementById("task-min-block"),
+  taskDurationSyncBtn: document.getElementById("task-duration-sync"),
   taskMinBlockIncreaseBtn: document.querySelector
     ? document.querySelector("[data-test-skedpal='task-min-block-increase']")
     : null,

@@ -29,6 +29,7 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-priority-dropdown"'));
     assert.ok(markup.includes('data-test-skedpal="task-duration-stepper"'));
     assert.ok(markup.includes('data-test-skedpal="task-min-block-stepper"'));
+    assert.ok(markup.includes('data-test-skedpal="task-duration-sync-btn"'));
     assert.ok(markup.includes('data-test-skedpal="task-template-select"'));
     assert.ok(markup.includes('data-test-skedpal="task-zone-select"'));
     assert.ok(markup.includes('data-test-skedpal="task-suppress-missed-repeat-notifications-input"'));

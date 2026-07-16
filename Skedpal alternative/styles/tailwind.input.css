@@ -970,7 +970,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-card-shell{position:relative;overflow:visible;padding-left:calc((var(--size-26px) * 2) + var(--space-0-3))}
 .task-card-shell--has-collapse{padding-left:calc((var(--size-26px) * 2) + var(--space-0-3))}
 .task-card-surface{margin-left:0}
-@keyframes taskDropSettleFlash{0%{transform:scale(.992);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-300-rgb),.62),0 0 var(--size-18px) rgba(var(--color-lime-300-rgb),.22)}45%{transform:scale(1.006);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-300-rgb),.48),0 var(--size-10px) var(--size-24px) rgba(var(--color-black-rgb),.24)}100%{transform:scale(1);box-shadow:none}}
+@keyframes taskDropSettleFlash{0%{box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-300-rgb),.62),0 0 var(--size-18px) rgba(var(--color-lime-300-rgb),.22)}45%{box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-300-rgb),.48),0 var(--size-10px) var(--size-24px) rgba(var(--color-black-rgb),.24)}100%{box-shadow:none}}
 @keyframes taskReorderMarkerLineIn{0%{opacity:.3;transform:scaleX(.985)}100%{opacity:1;transform:scaleX(1)}}
 @keyframes taskReorderMarkerDotIn{0%{opacity:.35;transform:scale(.82)}100%{opacity:1;transform:scale(1)}}
 .task-card-shell--drop-settle [data-test-skedpal="task-card-surface"]{animation:taskDropSettleFlash .52s ease-out}

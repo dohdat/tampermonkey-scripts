@@ -20,6 +20,11 @@ describe("animation styles", () => {
     assert.ok(css.includes("@keyframes modalOverlayFadeIn"));
     assert.ok(css.includes("@keyframes taskModalPanelIn"));
     assert.ok(css.includes("@keyframes taskDropSettleFlash"));
+    const dropSettleKeyframes = css
+      .split("\n")
+      .find((line) => line.startsWith("@keyframes taskDropSettleFlash")) || "";
+    assert.ok(dropSettleKeyframes.includes("box-shadow:"));
+    assert.ok(!dropSettleKeyframes.includes("transform:"));
     assert.ok(css.includes("@keyframes taskReorderMarkerLineIn"));
     assert.ok(css.includes("@keyframes taskReorderMarkerDotIn"));
     assert.ok(css.includes("@keyframes appViewIn"));

@@ -145,6 +145,9 @@ describe("task modal layout", () => {
     assert.ok(styles.includes("#task-subsection-trigger:not(:hover):not(:focus-visible):not([aria-expanded=\"true\"]){border-color:var(--color-slate-700)!important}"));
     assert.ok(styles.includes(".priority-dropdown__trigger:hover,.priority-dropdown__trigger[aria-expanded=\"true\"]{background:rgba(var(--color-lime-400-rgb),.1)}"));
     assert.ok(styles.includes(".priority-dropdown__trigger:focus-visible{outline:none;border-color:var(--color-lime-400)!important;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb), .35),0 var(--size-10px) var(--size-30px) rgba(var(--color-black-rgb), .25)}"));
+    assert.ok(styles.includes("[data-test-skedpal=\"task-modal-section-time-grid\"]{grid-template-columns:minmax(0,1fr) var(--size-18px) minmax(0,1fr);align-items:end;column-gap:var(--space-0-25);row-gap:var(--space-0-75)}"));
+    assert.ok(styles.includes(".title-icon-btn.task-duration-sync-btn{width:var(--size-18px);min-width:var(--size-18px);height:calc(var(--space-2-5) + var(--size-4px));min-height:calc(var(--space-2-5) + var(--size-4px));background:transparent;color:var(--color-slate-500);border-color:transparent!important;box-shadow:none;transition:color var(--motion-fast) ease}"));
+    assert.ok(styles.includes(".task-duration-sync-btn[data-sync-state=\"connected\"]{background:transparent;color:var(--color-lime-300);border-color:transparent!important;box-shadow:none}"));
     assert.ok(styles.includes(".priority-dropdown__option[data-priority=\"2\"] .priority-dropdown__icon{color:var(--color-priority-2);background:rgba(var(--color-priority-2-rgb),.15)}"));
     assert.ok(styles.includes(".priority-dropdown[data-priority=\"1\"] .priority-dropdown__trigger .priority-dropdown__icon{color:var(--color-priority-1);background:rgba(var(--color-priority-1-rgb),.15)}"));
     assert.ok(styles.includes("select.field-input{-webkit-appearance:none;-moz-appearance:none;appearance:none;"));

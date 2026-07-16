@@ -543,7 +543,7 @@
           </div>
         </div>
         <div
-          class="task-modal__section"
+          class="task-modal__section task-modal__section--organization"
           data-test-skedpal="task-modal-section-organization"
           data-collapsible="true"
           data-collapsed="false"
@@ -599,11 +599,11 @@
               class="task-modal__section-grid task-modal__section-grid--organization"
               data-test-skedpal="task-modal-section-organization-grid"
             >
-              <label class="field" data-test-skedpal="task-section-field">
+              <label class="field task-organization-control" data-test-skedpal="task-section-field">
                 <span class="field-label">Section</span>
                 <select id="task-section" class="field-input"></select>
               </label>
-              <label class="field" data-test-skedpal="task-subsection-field">
+              <label class="field task-organization-control" data-test-skedpal="task-subsection-field">
                 <span class="field-label">Subsection</span>
                 <div class="relative" data-test-skedpal="task-subsection-search-wrap">
                   <button
@@ -666,7 +666,7 @@
                 </div>
               </label>
               <label
-                class="field hidden"
+                class="field task-organization-control hidden"
                 id="task-subtask-schedule-wrap"
                 data-test-skedpal="task-subtask-schedule-wrap"
               >
@@ -682,7 +682,7 @@
                 </select>
               </label>
               <div
-                class="field task-modal__optional-field"
+                class="field task-modal__optional-field task-organization-control"
                 id="task-schedule-group-wrap"
                 data-test-skedpal="task-schedule-group-wrap"
               >
@@ -757,7 +757,7 @@
                   </div>
                 </div>
               </div>
-              <label class="field task-modal__optional-field" data-test-skedpal="task-template-field">
+              <label class="field task-modal__optional-field task-organization-control" data-test-skedpal="task-template-field">
                 <span class="field-label" data-test-skedpal="task-template-label">
                   Template
                 </span>
@@ -776,7 +776,7 @@
                   </option>
                 </select>
               </label>
-              <label class="field task-modal__optional-field" data-test-skedpal="task-zone-field">
+              <label class="field task-modal__optional-field task-organization-control" data-test-skedpal="task-zone-field">
                 <span class="field-label" data-test-skedpal="task-zone-label">
                   Zone
                 </span>

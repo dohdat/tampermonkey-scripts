@@ -53,9 +53,11 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('Organization'));
     assert.ok(markup.includes('data-test-skedpal="task-modal-section-organization-grid"'));
     assert.ok(markup.includes('class="task-modal__section-grid task-modal__section-grid--organization"'));
-    assert.ok(markup.includes('class="field task-modal__optional-field"'));
-    assert.ok(markup.includes('class="field task-modal__optional-field" data-test-skedpal="task-template-field"'));
-    assert.ok(markup.includes('class="field task-modal__optional-field" data-test-skedpal="task-zone-field"'));
+    assert.ok(markup.includes('class="task-modal__section task-modal__section--organization"'));
+    assert.ok(markup.includes('class="field task-organization-control" data-test-skedpal="task-section-field"'));
+    assert.ok(markup.includes('class="field task-organization-control" data-test-skedpal="task-subsection-field"'));
+    assert.ok(markup.includes('class="field task-modal__optional-field task-organization-control" data-test-skedpal="task-template-field"'));
+    assert.ok(markup.includes('class="field task-modal__optional-field task-organization-control" data-test-skedpal="task-zone-field"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-modal-zone-field"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-zone-select"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-priority-dropdown"'));
@@ -112,7 +114,11 @@ describe("task modal layout", () => {
 
     assert.ok(styles.includes(".task-modal__section:not(.task-modal__section--title) .field-input,.task-modal__section:not(.task-modal__section--title) .priority-dropdown__trigger{min-height:calc(var(--space-2-5) + var(--size-4px));padding-top:var(--space-0-45);padding-bottom:var(--space-0-45);font-size:var(--font-size-sm);line-height:var(--line-height-tight)}"));
     assert.ok(styles.includes(".task-modal__section[data-collapsible=\"true\"] .task-modal__section-header{cursor:pointer;user-select:none}"));
-    assert.ok(styles.includes(".task-modal__section-grid--organization{grid-template-columns:repeat(auto-fit,minmax(var(--size-210px),1fr));align-items:end}"));
+    assert.ok(styles.includes(".task-modal__section--organization{padding:0;gap:0;overflow:visible;border-color:rgba(var(--color-slate-700-rgb),.5);background:rgba(var(--color-slate-900-rgb),.48)}"));
+    assert.ok(styles.includes(".task-modal__section-grid--organization{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:var(--space-0-75);padding:var(--space-0-75)}"));
+    assert.ok(styles.includes(".task-modal__section-grid--organization .task-modal__optional-field{max-width:none}"));
+    assert.ok(styles.includes(".task-organization-control{min-width:0;width:100%;max-width:none}"));
+    assert.ok(styles.includes("@media (max-width:640px){.task-modal__section-grid--organization{grid-template-columns:1fr}}"));
     assert.ok(styles.includes(".task-modal__optional-field{max-width:var(--size-210px);width:100%}"));
     assert.ok(styles.includes(".task-modal__optional-field .field-label{font-size:var(--font-size-xs);color:var(--color-slate-400)}"));
     assert.ok(styles.includes("@media (max-width:767px){.task-modal__optional-field{max-width:none}}"));

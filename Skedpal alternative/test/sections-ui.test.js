@@ -530,6 +530,8 @@ describe("sections ui", () => {
     const sectionSelect = elementMap.get("task-section");
     const subsectionSelect = elementMap.get("task-subsection");
     assert.strictEqual(sectionSelect.children.length, 3);
+    assert.strictEqual(sectionSelect.children[0].textContent, "No section");
+    assert.strictEqual(sectionSelect.children[0].hidden, true);
     assert.strictEqual(sectionSelect.children[2].textContent, "Personal");
     assert.strictEqual(subsectionSelect.children.length, 2);
     assert.strictEqual(subsectionSelect.children[0].textContent, "Morning");

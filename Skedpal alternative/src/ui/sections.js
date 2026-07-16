@@ -123,6 +123,7 @@ export function renderTaskSectionOptions(selected, options = {}) {
   const noneOpt = document.createElement("option");
   noneOpt.value = "";
   noneOpt.textContent = "No section";
+  noneOpt.hidden = true;
   if (!selectedSection) {noneOpt.selected = true;}
   taskSectionSelect.appendChild(noneOpt);
   sections.forEach((section) => {

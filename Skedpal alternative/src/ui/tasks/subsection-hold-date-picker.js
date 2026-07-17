@@ -9,7 +9,14 @@ function cleanupActiveHoldPicker() {
   }
 }
 
-export function promptForSubsectionHoldUntil(currentValue = "") {
+export function promptForSchedulingHoldUntil(
+  currentValue = "",
+  {
+    ariaLabel = "Put subsection on hold until",
+    testId = "subsection-hold-date-input",
+    className = "subsection-hold-date-input sr-only"
+  } = {}
+) {
   if (typeof document === "undefined" || !document.body) {return Promise.resolve(null);}
   cleanupActiveHoldPicker();
   return new Promise((resolve) => {
@@ -22,9 +29,9 @@ export function promptForSubsectionHoldUntil(currentValue = "") {
     input.dataset.datePickerManual = "true";
     input.dataset.datePickerIndefinite = "true";
     input.dataset.datePickerIndefiniteValue = SUBSECTION_HOLD_UNTIL_RELEASE;
-    input.className = "subsection-hold-date-input sr-only";
-    input.setAttribute("aria-label", "Put subsection on hold until");
-    input.setAttribute("data-test-skedpal", "subsection-hold-date-input");
+    input.className = className;
+    input.setAttribute("aria-label", ariaLabel);
+    input.setAttribute("data-test-skedpal", testId);
 
     function cleanupHoldPickerInput() {
       input.removeEventListener("change", handleHoldDateChange);
@@ -66,4 +73,8 @@ export function promptForSubsectionHoldUntil(currentValue = "") {
       finishWithoutSelection();
     }
   });
+}
+
+export function promptForSubsectionHoldUntil(currentValue = "") {
+  return promptForSchedulingHoldUntil(currentValue);
 }

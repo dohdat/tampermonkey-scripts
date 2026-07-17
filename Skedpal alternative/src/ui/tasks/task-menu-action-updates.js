@@ -1,4 +1,5 @@
 import { saveTask } from "../../data/db.js";
+import { SUBSECTION_HOLD_UNTIL_RELEASE } from "../../constants.js";
 import { state } from "../state/page-state.js";
 import { getTaskAndDescendants } from "../utils.js";
 import { resolveMergedDateRange } from "../title-date-utils.js";
@@ -45,6 +46,18 @@ function parseTaskMenuDateValue(value) {
   if (!value) {return null;}
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+const DATE_ONLY_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function normalizeTaskMenuHoldValue(value) {
+  if (typeof value !== "string") {return undefined;}
+  const trimmed = value.trim();
+  if (!trimmed) {return null;}
+  if (trimmed === SUBSECTION_HOLD_UNTIL_RELEASE) {return trimmed;}
+  if (DATE_ONLY_VALUE_PATTERN.test(trimmed)) {return trimmed;}
+  const date = new Date(trimmed);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
 function buildTaskMenuDateUpdates(task, field, value) {
@@ -138,6 +151,15 @@ export async function applyTaskMenuDeadlineUpdate(taskId, deadlineValue) {
   const task = findTaskInCache(taskId);
   if (!task) {return false;}
   return updateTaskFromMenu(taskId, buildTaskMenuDateUpdates(task, "deadline", deadlineValue));
+}
+
+export async function applyTaskMenuHoldUpdate(taskId, holdValue) {
+  if (!findTaskInCache(taskId)) {return false;}
+  const schedulingHoldUntil = normalizeTaskMenuHoldValue(holdValue);
+  if (schedulingHoldUntil === undefined) {return false;}
+  return updateTaskFromMenu(taskId, {
+    schedulingHoldUntil
+  });
 }
 
 export async function applyTaskMenuMoveUpdate(taskId, moveValue, options = {}) {

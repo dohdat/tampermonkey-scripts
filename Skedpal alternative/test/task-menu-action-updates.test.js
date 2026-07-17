@@ -26,6 +26,7 @@ const { state } = await import("../src/ui/state/page-state.js");
 const {
   applyTaskMenuDeadlineUpdate,
   applyTaskMenuDurationUpdate,
+  applyTaskMenuHoldUpdate,
   applyTaskMenuMinDurationUpdate,
   applyTaskMenuMoveUpdate,
   applyTaskMenuPriorityUpdate,
@@ -123,6 +124,29 @@ describe("task menu action updates", () => {
     const updated = saved.find((entry) => entry.id === task.id);
     assert.strictEqual(updated?.startFrom, "2026-05-02T07:00:00.000Z");
     assert.strictEqual(updated?.deadline, "2026-05-04T07:00:00.000Z");
+  });
+
+  it("sets and releases task scheduling holds from the menu", async () => {
+    const task = {
+      id: "task-menu-hold",
+      title: "Menu hold",
+      priority: 2,
+      durationMin: 30,
+      section: "section-a",
+      subsection: ""
+    };
+    state.tasksCache = [task];
+    await saveTask(task);
+
+    assert.strictEqual(await applyTaskMenuHoldUpdate(task.id, "2026-05-02"), true);
+    let saved = await getAllTasks();
+    let updated = saved.find((entry) => entry.id === task.id);
+    assert.strictEqual(updated?.schedulingHoldUntil, "2026-05-02");
+
+    assert.strictEqual(await applyTaskMenuHoldUpdate(task.id, ""), true);
+    saved = await getAllTasks();
+    updated = saved.find((entry) => entry.id === task.id);
+    assert.strictEqual(updated?.schedulingHoldUntil, null);
   });
 
   it("keeps menu date ranges valid when one side crosses the other", async () => {
@@ -339,5 +363,6 @@ describe("task menu action updates", () => {
     assert.strictEqual(await applyTaskMenuDurationUpdate("missing", "30"), false);
     assert.strictEqual(await applyTaskMenuMinDurationUpdate(task.id, "bad"), false);
     assert.strictEqual(await applyTaskMenuMoveUpdate(task.id, "not-json"), false);
+    assert.strictEqual(await applyTaskMenuHoldUpdate(task.id, "bad-date"), false);
   });
 });

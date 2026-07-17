@@ -44,13 +44,30 @@ function buildSubsectionChildrenByParent(subsections = []) {
   return childrenByParent;
 }
 
-export function getSubsectionSchedulingHoldUntil(subsection) {
-  const holdUntil = subsection?.schedulingHoldUntil || subsection?.schedulingPausedUntil;
+function buildTaskChildrenByParent(tasks = []) {
+  const childrenByParent = new Map();
+  (Array.isArray(tasks) ? tasks : []).forEach((task) => {
+    if (!task?.id) {return;}
+    const parentId = task.subtaskParentId || "";
+    if (!childrenByParent.has(parentId)) {
+      childrenByParent.set(parentId, []);
+    }
+    childrenByParent.get(parentId).push(task);
+  });
+  return childrenByParent;
+}
+
+export function getSchedulingHoldUntil(item) {
+  const holdUntil = item?.schedulingHoldUntil || item?.schedulingPausedUntil;
   return typeof holdUntil === "string" ? holdUntil : "";
 }
 
-export function isSubsectionSchedulingOnHold(subsection, now = new Date()) {
-  const holdUntil = getSubsectionSchedulingHoldUntil(subsection);
+export function getSubsectionSchedulingHoldUntil(subsection) {
+  return getSchedulingHoldUntil(subsection);
+}
+
+export function isSchedulingOnHold(item, now = new Date()) {
+  const holdUntil = getSchedulingHoldUntil(item);
   if (!holdUntil) {
     return false;
   }
@@ -63,6 +80,10 @@ export function isSubsectionSchedulingOnHold(subsection, now = new Date()) {
   }
   const holdUntilDate = new Date(holdUntil);
   return !Number.isNaN(holdUntilDate.getTime()) && holdUntilDate.getTime() > now.getTime();
+}
+
+export function isSubsectionSchedulingOnHold(subsection, now = new Date()) {
+  return isSchedulingOnHold(subsection, now);
 }
 
 function collectDisabledSubsectionIds(subsections = [], now = new Date()) {
@@ -116,6 +137,29 @@ export function buildSchedulingOnHoldSubsectionInfoMap(subsections = [], now = n
   return collectOnHoldSubsectionIds(subsections, now);
 }
 
+function collectOnHoldTaskIds(tasks = [], now = new Date()) {
+  const onHold = new Map();
+  const childrenByParent = buildTaskChildrenByParent(tasks);
+  const visited = new Set();
+  function visitTask(task, inheritedHoldInfo = null) {
+    if (!task?.id || visited.has(task.id)) {return;}
+    visited.add(task.id);
+    const ownHoldUntil = isSchedulingOnHold(task, now) ? getSchedulingHoldUntil(task) : "";
+    const holdInfo = ownHoldUntil
+      ? { holdUntil: ownHoldUntil, sourceTaskId: task.id }
+      : inheritedHoldInfo;
+    if (holdInfo?.holdUntil) {
+      onHold.set(task.id, holdInfo);
+    }
+    (childrenByParent.get(task.id) || []).forEach((child) => visitTask(child, holdInfo));
+  }
+  (childrenByParent.get("") || []).forEach((task) => visitTask(task));
+  (Array.isArray(tasks) ? tasks : []).forEach((task) => {
+    visitTask(task);
+  });
+  return onHold;
+}
+
 export function buildSchedulingDisabledTaskIdSet(tasks = [], settings = {}, now = new Date()) {
   const disabledSubsectionsBySection = new Map();
   const { sectionNameById, sectionIdByName } = buildSectionKeyMaps(settings);
@@ -128,9 +172,10 @@ export function buildSchedulingDisabledTaskIdSet(tasks = [], settings = {}, now 
       disabledSubsectionsBySection.set(sectionId, disabledIds);
     }
   });
-  const taskIds = new Set();
+  const taskIds = new Set(collectOnHoldTaskIds(tasks, now).keys());
   (Array.isArray(tasks) ? tasks : []).forEach((task) => {
-    if (!task?.id || !task.section || !task.subsection) {return;}
+    if (!task?.id) {return;}
+    if (!task.section || !task.subsection) {return;}
     const disabledIds =
       disabledSubsectionsBySection.get(task.section) ||
       disabledSubsectionsBySection.get(sectionNameById.get(task.section));
@@ -153,9 +198,13 @@ export function buildSchedulingOnHoldTaskInfoMap(tasks = [], settings = {}, now 
       onHoldSubsectionsBySection.set(sectionId, onHoldIds);
     }
   });
-  const taskInfoById = new Map();
+  const taskInfoById = collectOnHoldTaskIds(tasks, now);
   (Array.isArray(tasks) ? tasks : []).forEach((task) => {
-    if (!task?.id || !task.section || !task.subsection) {return;}
+    if (!task?.id) {return;}
+    if (taskInfoById.has(task.id)) {
+      return;
+    }
+    if (!task.section || !task.subsection) {return;}
     const onHoldIds =
       onHoldSubsectionsBySection.get(task.section) ||
       onHoldSubsectionsBySection.get(sectionNameById.get(task.section));

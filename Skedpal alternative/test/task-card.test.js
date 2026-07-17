@@ -106,7 +106,8 @@ const {
   caretRightIconSvg,
   copyIconSvg,
   EXTERNAL_CALENDAR_TIMEMAP_PREFIX,
-  grammarSuccessIconSvg
+  grammarSuccessIconSvg,
+  SUBSECTION_HOLD_UNTIL_RELEASE
 } = await import("../src/ui/constants.js");
 const { themeColors } = await import("../src/ui/theme.js");
 const { parseLocalDateInput } = await import("../src/ui/utils.js");
@@ -1769,6 +1770,7 @@ describe("task card", () => {
     const moveBtn = findByTestAttr(card, "task-menu-move");
     const movePanel = findByTestAttr(card, "task-menu-move-panel");
     const moveSearch = findByTestAttr(card, "task-menu-move-search");
+    const holdBtn = findByTestAttr(card, "task-menu-hold");
     const completionModalBtn = findByTestAttr(card, "task-menu-completion-modal");
     const menu = findByTestAttr(card, "task-actions-menu");
     assert.ok(remindBtn);
@@ -1785,6 +1787,7 @@ describe("task card", () => {
     assert.ok(moveBtn);
     assert.ok(movePanel);
     assert.ok(moveSearch);
+    assert.ok(holdBtn);
     assert.ok(completionModalBtn);
     assert.ok(menu);
     const editMenuBtn = findByTestAttr(card, "task-menu-edit");
@@ -1795,6 +1798,9 @@ describe("task card", () => {
     assert.strictEqual(startFromBtn.dataset.taskMenuPanelToggle, "start-from");
     assert.strictEqual(dueBtn.dataset.taskMenuPanelToggle, "due");
     assert.strictEqual(moveBtn.dataset.taskMenuPanelToggle, "move");
+    assert.strictEqual(holdBtn.dataset.setTaskHold, task.id);
+    assert.strictEqual(holdBtn.dataset.taskHoldActive, "false");
+    assert.ok(holdBtn.innerHTML.includes("Put on hold"));
     assert.strictEqual(completionModalBtn.dataset.openCompletionModal, task.id);
     assert.strictEqual(favoriteMenuBtn.dataset.favoriteTask, task.id);
     assert.strictEqual(favoriteMenuBtn.innerHTML.includes("Favorite"), true);
@@ -1812,6 +1818,7 @@ describe("task card", () => {
         "task-menu-start-from-wrap",
         "task-menu-due-wrap",
         "task-menu-move-wrap",
+        "task-menu-hold",
         "task-menu-completion-modal",
         "task-menu-duplicate",
         "task-menu-remind",
@@ -1819,6 +1826,35 @@ describe("task card", () => {
       ]
     );
     assert.strictEqual(card.classList.contains("task-card--reminder-alert"), true);
+  });
+
+  it("renders release hold action for individually held tasks", () => {
+    const task = {
+      id: "task-held",
+      title: "Held",
+      durationMin: 20,
+      timeMapIds: [],
+      completed: false,
+      schedulingHoldUntil: SUBSECTION_HOLD_UNTIL_RELEASE
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map(),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    const holdBtn = findByTestAttr(card, "task-menu-hold");
+    assert.strictEqual(holdBtn.dataset.setTaskHold, task.id);
+    assert.strictEqual(holdBtn.dataset.taskHoldActive, "true");
+    assert.strictEqual(holdBtn.dataset.taskHoldUntil, SUBSECTION_HOLD_UNTIL_RELEASE);
+    assert.strictEqual(holdBtn.style.color, themeColors.lime400);
+    assert.ok(holdBtn.innerHTML.includes("Release hold"));
   });
 
   it("shows missed task badge in the title cluster", () => {

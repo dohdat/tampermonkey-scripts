@@ -7,12 +7,14 @@ import {
   duplicateIconSvg,
   editIconSvg,
   favoriteIconSvg,
+  holdIconSvg,
   noteIconSvg,
   openInNewTabIconSvg,
   paperclipIconSvg,
   plusIconSvg,
   reminderIconSvg,
   removeIconSvg,
+  releaseHoldIconSvg,
   SUBSECTION_HOLD_UNTIL_RELEASE,
   TASK_CHILD_INDENT_PX,
   TASK_CHILD_SPLIT_INDENT_PX
@@ -51,6 +53,10 @@ import {
   buildPriorityTaskMenuItem,
   buildStartFromTaskMenuItem
 } from "./task-action-menu-submenus.js";
+import {
+  getSchedulingHoldUntil,
+  isSchedulingOnHold
+} from "../../core/scheduler/subsection-scheduling-utils.js";
 
 function escapeHtmlAttribute(value) {
   return String(value || "")
@@ -238,6 +244,23 @@ function buildTaskActionButton({ label, dataset, iconSvg, testAttr, color }) {
   return btn;
 }
 
+function buildTaskHoldMenuButton(task) {
+  const holdUntil = getSchedulingHoldUntil(task);
+  const isOnHold = isSchedulingOnHold(task);
+  return buildTaskActionButton({
+    taskId: task.id,
+    label: isOnHold ? "Release hold" : "Put on hold",
+    dataset: {
+      setTaskHold: task.id,
+      taskHoldActive: isOnHold ? "true" : "false",
+      taskHoldUntil: holdUntil
+    },
+    iconSvg: isOnHold ? releaseHoldIconSvg : holdIconSvg,
+    testAttr: "task-menu-hold",
+    color: isOnHold ? themeColors.lime400 : null
+  });
+}
+
 function buildTaskActionsMenu(task) {
   const menu = document.createElement("div");
   menu.className =
@@ -276,6 +299,7 @@ function buildTaskActionsMenu(task) {
     ...buildStartFromTaskMenuItem(task),
     ...buildDueTaskMenuItem(task),
     ...buildMoveTaskMenuItem(task, state.settingsCache),
+    buildTaskHoldMenuButton(task),
     buildTaskActionButton({
       taskId: task.id,
       label: "Completion history",

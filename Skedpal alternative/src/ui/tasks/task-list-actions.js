@@ -40,12 +40,14 @@ import {
 import {
   applyTaskMenuDurationUpdate,
   applyTaskMenuDeadlineUpdate,
+  applyTaskMenuHoldUpdate,
   applyTaskMenuMinDurationUpdate,
   applyTaskMenuMoveUpdate,
   applyTaskMenuPriorityUpdate,
   applyTaskMenuStartFromUpdate
 } from "./task-menu-action-updates.js";
 import { handleTaskMenuMoveSearchInput } from "./task-menu-move-search.js";
+import { promptForSchedulingHoldUntil } from "./subsection-hold-date-picker.js";
 import { reviewTaskOrganizationScope } from "../settings-task-organization.js";
 import { playTaskCompletionSound } from "../task-completion-sound.js";
 import { persistGoogleCalendarTaskStateSettings } from "../google-calendar-task-completion-settings.js";
@@ -202,6 +204,9 @@ function parseTaskListClick(btn) {
     startFromValue: btn.dataset.startFromValue,
     setTaskDeadlineId: btn.dataset.setTaskDeadline,
     deadlineValue: btn.dataset.deadlineValue,
+    setTaskHoldId: btn.dataset.setTaskHold,
+    taskHoldActive: btn.dataset.taskHoldActive,
+    taskHoldUntil: btn.dataset.taskHoldUntil,
     setTaskMoveId: btn.dataset.setTaskMove,
     moveValue: btn.dataset.moveValue,
     deleteId: btn.dataset.delete,
@@ -368,6 +373,21 @@ async function handleTaskOrganizationReviewAction(action, btn) {
   return false;
 }
 
+async function handleTaskHoldAction(action) {
+  if (action.taskHoldActive === "true") {
+    await applyTaskMenuHoldUpdate(action.setTaskHoldId, "");
+    return;
+  }
+  const holdUntil = await promptForSchedulingHoldUntil(action.taskHoldUntil || "", {
+    ariaLabel: "Put task on hold until",
+    testId: "task-hold-date-input",
+    className: "task-hold-date-input sr-only"
+  });
+  if (holdUntil) {
+    await applyTaskMenuHoldUpdate(action.setTaskHoldId, holdUntil);
+  }
+}
+
 function handleCollapseActions(btn, action) {
   if (btn.dataset.toggleSubsectionCollapse !== undefined) {
     return handleSubsectionCollapseAction({
@@ -457,27 +477,16 @@ async function handleTaskActions(action, options = {}) {
       when: Boolean(action.editId),
       run: () => openTaskEditById(action.editId, { switchView: options.switchView !== false })
     },
-    {
-      when: Boolean(action.setTaskPriorityId),
-      run: () => applyTaskMenuPriorityUpdate(action.setTaskPriorityId, action.priorityValue)
-    },
-    {
-      when: Boolean(action.setTaskDurationId),
-      run: () => applyTaskMenuDurationUpdate(action.setTaskDurationId, action.durationValue)
-    },
+    { when: Boolean(action.setTaskPriorityId), run: () => applyTaskMenuPriorityUpdate(action.setTaskPriorityId, action.priorityValue) },
+    { when: Boolean(action.setTaskDurationId), run: () => applyTaskMenuDurationUpdate(action.setTaskDurationId, action.durationValue) },
     {
       when: Boolean(action.setTaskMinDurationId),
       run: () =>
         applyTaskMenuMinDurationUpdate(action.setTaskMinDurationId, action.minDurationValue)
     },
-    {
-      when: Boolean(action.setTaskStartFromId),
-      run: () => applyTaskMenuStartFromUpdate(action.setTaskStartFromId, action.startFromValue)
-    },
-    {
-      when: Boolean(action.setTaskDeadlineId),
-      run: () => applyTaskMenuDeadlineUpdate(action.setTaskDeadlineId, action.deadlineValue)
-    },
+    { when: Boolean(action.setTaskStartFromId), run: () => applyTaskMenuStartFromUpdate(action.setTaskStartFromId, action.startFromValue) },
+    { when: Boolean(action.setTaskDeadlineId), run: () => applyTaskMenuDeadlineUpdate(action.setTaskDeadlineId, action.deadlineValue) },
+    { when: Boolean(action.setTaskHoldId), run: () => handleTaskHoldAction(action) },
     {
       when: Boolean(action.setTaskMoveId),
       run: () =>

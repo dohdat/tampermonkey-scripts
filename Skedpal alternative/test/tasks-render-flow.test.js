@@ -461,8 +461,14 @@ describe("tasks render flow", () => {
     assert.ok(childTaskCard.className.includes("task-card--on-hold"));
     assert.strictEqual(taskCard.dataset.schedulingOnHold, "true");
     assert.strictEqual(childTaskCard.dataset.schedulingOnHold, "true");
-    assert.strictEqual(taskHoldIcons[0].attributes["data-skedpal-tooltip"], "On hold until release");
-    assert.strictEqual(taskHoldIcons[1].attributes["data-skedpal-tooltip"], "On hold until release");
+    taskHoldIcons.forEach((icon) => {
+      assert.strictEqual(icon.tagName, "BUTTON");
+      assert.strictEqual(icon.dataset.parentSection, "section-1");
+      assert.strictEqual(icon.dataset.holdSubsection, "sub-1");
+      assert.strictEqual(icon.dataset.holdActive, "true");
+      assert.ok(icon.className.includes("task-summary-status-icon--action"));
+      assert.strictEqual(icon.attributes["data-skedpal-tooltip"], "On hold until release");
+    });
   });
 
   it("omits the section quick add row when the section has subsections", () => {

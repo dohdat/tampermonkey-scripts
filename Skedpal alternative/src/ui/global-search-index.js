@@ -1,16 +1,19 @@
 import {
   REPORT_SECTION_OPTIONS,
   SETTINGS_SECTION_OPTIONS,
+  SUBSECTION_HOLD_UNTIL_RELEASE,
   UI_GLOBAL_SEARCH_GROUP_ORDER,
   UI_GLOBAL_SEARCH_RESULT_LIMIT,
   UI_GLOBAL_SEARCH_SUGGESTION_LIMIT,
   calendarIconSvg,
+  holdIconSvg,
   homeIconSvg,
   plusIconSvg,
   searchIconSvg,
   sparklesIconSvg
 } from "./constants.js";
 import { state } from "./state/page-state.js";
+import { buildSchedulingOnHoldTaskInfoMap } from "../core/scheduler/subsection-scheduling-utils.js";
 
 const SEARCH_WEIGHT_BASE = Object.freeze({
   command: 960,
@@ -112,6 +115,17 @@ function buildCommandEntries() {
       keywords: "reschedule schedule scheduler run now refresh planning command",
       weight: SEARCH_WEIGHT_BASE.command + SEARCH_WEIGHT_TOP_BOOST,
       payload: { commandId: "reschedule" }
+    }),
+    buildGlobalSearchEntry({
+      id: "filter:on-hold",
+      kind: "search-filter",
+      group: "Commands",
+      title: "Tasks on hold",
+      subtitle: "Show held tasks",
+      iconSvg: holdIconSvg,
+      keywords: "tasks on hold held paused scheduling paused filter",
+      weight: SEARCH_WEIGHT_BASE.command + SEARCH_WEIGHT_PRIMARY_BOOST,
+      payload: { query: "on hold" }
     }),
     buildGlobalSearchEntry({
       id: "command:new-task",
@@ -227,11 +241,41 @@ function buildReportEntries() {
   );
 }
 
+const DATE_ONLY_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function formatGlobalSearchTaskHoldLabel(holdUntil = "") {
+  if (holdUntil === SUBSECTION_HOLD_UNTIL_RELEASE) {return "On hold until release";}
+  if (DATE_ONLY_VALUE_PATTERN.test(holdUntil)) {return `On hold until ${holdUntil}`;}
+  const date = new Date(holdUntil);
+  if (!Number.isNaN(date.getTime())) {
+    return `On hold until ${date.toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric"
+    })}`;
+  }
+  return holdUntil ? `On hold until ${holdUntil}` : "";
+}
+
+function buildGlobalSearchTaskHoldKeywords(holdInfo) {
+  const holdLabel = formatGlobalSearchTaskHoldLabel(holdInfo?.holdUntil || "");
+  return holdLabel ? `${holdLabel} on hold hold paused scheduling paused` : "";
+}
+
+function resolveTaskSubtitle(location, holdInfo) {
+  const holdLabel = formatGlobalSearchTaskHoldLabel(holdInfo?.holdUntil || "");
+  return holdLabel ? `${location} · ${holdLabel}` : location;
+}
+
+function getTaskHoldLabel(holdInfo) {
+  return formatGlobalSearchTaskHoldLabel(holdInfo?.holdUntil || "");
+}
+
 function buildTaskEntries(tasks = [], settings = {}) {
   const sectionNames = getSectionNameMap(settings);
+  const onHoldTaskInfoById = buildSchedulingOnHoldTaskInfoMap(tasks, settings);
   return (Array.isArray(tasks) ? tasks : [])
     .filter((task) => task && !task.deleted && !task.completed)
-    .map((task) => buildTaskEntry(task, settings, sectionNames));
+    .map((task) => buildTaskEntry(task, settings, sectionNames, onHoldTaskInfoById.get(task.id)));
 }
 
 function resolveTaskSectionLabel(task, sectionNames) {
@@ -243,23 +287,26 @@ function resolveTaskLocation(sectionLabel, subsectionLabel) {
   return subsectionLabel ? `${sectionLabel} / ${subsectionLabel}` : sectionLabel;
 }
 
-function buildTaskEntry(task, settings, sectionNames) {
+function buildTaskEntry(task, settings, sectionNames, holdInfo = null) {
   const sectionLabel = resolveTaskSectionLabel(task, sectionNames);
   const subsectionLabel = getSubsectionName(settings, task.section || "", task.subsection || "");
   const location = resolveTaskLocation(sectionLabel, subsectionLabel);
   const priority = Number(task.priority) || 0;
+  const holdLabel = getTaskHoldLabel(holdInfo);
+  const holdKeywords = buildGlobalSearchTaskHoldKeywords(holdInfo);
   return buildGlobalSearchEntry({
     id: `task:${task.id}`,
     kind: "task",
     group: "Tasks",
     title: task.title || "Untitled task",
-    subtitle: location,
-    keywords: [task.link || "", sectionLabel, subsectionLabel, `priority ${priority}`],
+    subtitle: resolveTaskSubtitle(location, holdInfo),
+    keywords: [task.link || "", sectionLabel, subsectionLabel, `priority ${priority}`, holdKeywords],
     weight: SEARCH_WEIGHT_BASE.task + priority,
     payload: {
       taskId: task.id,
       sectionId: task.section || "",
-      subsectionId: task.subsection || ""
+      subsectionId: task.subsection || "",
+      holdLabel
     }
   });
 }
@@ -423,10 +470,13 @@ export function filterGlobalSearchEntries(
 ) {
   const normalizedQuery = normalizeGlobalSearchText(query);
   const tokens = getGlobalSearchTokens(normalizedQuery);
+  const searchableEntries = normalizedQuery
+    ? entries.filter((entry) => entry?.kind !== "search-filter")
+    : entries;
   const resultLimit = normalizedQuery
     ? limit
     : Math.min(limit, UI_GLOBAL_SEARCH_SUGGESTION_LIMIT);
-  return [...entries]
+  return [...searchableEntries]
     .map((entry, index) => ({
       entry,
       index,

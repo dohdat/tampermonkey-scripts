@@ -192,10 +192,16 @@ export function buildSchedulingOnHoldTaskInfoMap(tasks = [], settings = {}, now 
   Object.entries(settings?.subsections || {}).forEach(([sectionKey, subsectionList]) => {
     const onHoldIds = collectOnHoldSubsectionIds(subsectionList, now);
     if (!onHoldIds.size) {return;}
-    onHoldSubsectionsBySection.set(sectionKey, onHoldIds);
+    const onHoldIdsWithSection = new Map(
+      Array.from(onHoldIds.entries()).map(([subsectionId, holdInfo]) => [
+        subsectionId,
+        { ...holdInfo, sourceSectionId: sectionKey }
+      ])
+    );
+    onHoldSubsectionsBySection.set(sectionKey, onHoldIdsWithSection);
     const sectionId = sectionIdByName.get(sectionKey);
     if (sectionId) {
-      onHoldSubsectionsBySection.set(sectionId, onHoldIds);
+      onHoldSubsectionsBySection.set(sectionId, onHoldIdsWithSection);
     }
   });
   const taskInfoById = collectOnHoldTaskIds(tasks, now);
@@ -210,7 +216,11 @@ export function buildSchedulingOnHoldTaskInfoMap(tasks = [], settings = {}, now 
       onHoldSubsectionsBySection.get(sectionNameById.get(task.section));
     const holdInfo = onHoldIds?.get(task.subsection);
     if (holdInfo?.holdUntil) {
-      taskInfoById.set(task.id, { holdUntil: holdInfo.holdUntil });
+      taskInfoById.set(task.id, {
+        holdUntil: holdInfo.holdUntil,
+        sourceSubsectionId: holdInfo.sourceSubsectionId,
+        sourceSectionId: holdInfo.sourceSectionId
+      });
     }
   });
   return taskInfoById;

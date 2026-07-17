@@ -15,13 +15,10 @@ import {
   reminderIconSvg,
   removeIconSvg,
   releaseHoldIconSvg,
-  SUBSECTION_HOLD_UNTIL_RELEASE,
   TASK_CHILD_INDENT_PX,
   TASK_CHILD_SPLIT_INDENT_PX
 } from "../constants.js";
-import {
-  isStartFromNotToday
-} from "../utils.js";
+import { isStartFromNotToday } from "../utils.js";
 import { formatDurationShort } from "../duration-utils.js";
 import { themeColors } from "../theme.js";
 import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
@@ -30,6 +27,7 @@ import { getOverdueReminders } from "./task-reminders.js";
 import { applyTaskBackgroundStyle } from "./task-card-styles.js";
 import { prependTaskChild } from "./task-card-dom.js";
 import { buildTaskDragHandle } from "./task-card-drag-handle.js";
+import { formatTaskOnHoldLabel, getTaskOnHoldReleaseOptions } from "./task-card-hold.js";
 import { getTaskLinks } from "./task-links.js";
 import {
   buildRepeatStreakBadge,
@@ -462,7 +460,10 @@ function buildTaskHeader(task, options) {
       showUnscheduledIcon: options.showUnscheduledIcon,
       showFutureStartIcon: options.showFutureStartIcon,
       showOnHoldIcon: options.showOnHoldIcon,
-      onHoldLabel: options.onHoldLabel
+      onHoldLabel: options.onHoldLabel,
+      onHoldReleaseTaskId: options.onHoldReleaseTaskId,
+      onHoldReleaseSectionId: options.onHoldReleaseSectionId,
+      onHoldReleaseSubsectionId: options.onHoldReleaseSubsectionId
     });
   }
   const actionsWrap = buildTaskSummaryWrap(summaryRow);
@@ -516,28 +517,6 @@ function applyTaskCardIndicators(taskCard, task, now, context = {}) {
   }
 }
 
-const DATE_ONLY_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-function formatTaskOnHoldLabel(holdUntil) {
-  if (!holdUntil) {return "On hold";}
-  if (holdUntil === SUBSECTION_HOLD_UNTIL_RELEASE) {
-    return "On hold until release";
-  }
-  if (DATE_ONLY_VALUE_PATTERN.test(holdUntil)) {
-    return `On hold until ${holdUntil}`;
-  }
-  const date = new Date(holdUntil);
-  if (!Number.isNaN(date.getTime())) {
-    return `On hold until ${date.toLocaleString(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit"
-    })}`;
-  }
-  return `On hold until ${holdUntil}`;
-}
-
 export function renderTaskCard(task, context) {
   const {
     tasks,
@@ -579,6 +558,7 @@ export function renderTaskCard(task, context) {
   );
   const onHoldInfo = context.schedulingOnHoldTaskInfoById?.get(task.id);
   const onHoldLabel = formatTaskOnHoldLabel(onHoldInfo?.holdUntil || "");
+  const onHoldReleaseOptions = getTaskOnHoldReleaseOptions(onHoldInfo);
   const header = buildTaskHeader(task, {
     hasChildren,
     isCollapsed,
@@ -593,13 +573,12 @@ export function renderTaskCard(task, context) {
     showOutOfRangeIcon,
     showUnscheduledIcon,
     showOnHoldIcon: Boolean(onHoldInfo),
-    onHoldLabel
+    onHoldLabel,
+    ...onHoldReleaseOptions
   });
   taskCardSurface.appendChild(header);
   if (task.completed) {
     taskCard.classList.add("task-card--completed");
-  }
-  if (task.completed) {
     const titleTextWrap = header.querySelector?.('[data-test-skedpal="task-title"]') || null;
     const completeBtn = header.querySelector?.('[data-test-skedpal="task-complete-btn"]') || null;
     applyCompletedTaskVisualState(taskCard, titleTextWrap, completeBtn);

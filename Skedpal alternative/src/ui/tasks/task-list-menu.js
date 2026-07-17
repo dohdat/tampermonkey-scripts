@@ -6,6 +6,7 @@ import {
   TASK_ACTION_MENU_FALLBACK_HEIGHT_PX,
   TASK_ACTION_MENU_FALLBACK_WIDTH_PX,
   TASK_ACTION_MENU_POINTER_OFFSET_PX,
+  TASK_ACTION_MENU_TOGGLE_OFFSET_PX,
   TASK_ACTION_MENU_VIEWPORT_PADDING_PX,
   UI_TOOLTIP_DEFAULT_VIEWPORT_HEIGHT_PX,
   UI_TOOLTIP_DEFAULT_VIEWPORT_WIDTH_PX
@@ -35,6 +36,8 @@ function resetTaskActionMenuPosition(menu) {
   menu.style.left = "";
   menu.style.top = "";
   menu.style.marginTop = "";
+  menu.style.maxHeight = "";
+  menu.style.overflowY = "";
 }
 
 function getTaskActionMenuSize(menu) {
@@ -60,20 +63,66 @@ function clampTaskActionMenuCoordinate(value, size, viewportSize) {
   return Math.min(Math.max(value, min), max);
 }
 
+function getTaskActionToggleRect(toggleBtn) {
+  const rect = typeof toggleBtn?.getBoundingClientRect === "function"
+    ? toggleBtn.getBoundingClientRect()
+    : null;
+  const left = rect?.left || 0;
+  const top = rect?.top || 0;
+  const width = rect?.width || toggleBtn?.offsetWidth || 0;
+  const height = rect?.height || toggleBtn?.offsetHeight || 0;
+  return {
+    left,
+    top,
+    right: rect?.right || left + width,
+    bottom: rect?.bottom || top + height,
+    width,
+    height
+  };
+}
+
+function applyTaskActionMenuViewportBounds(menu, viewport) {
+  const maxHeight = Math.max(
+    TASK_ACTION_MENU_FALLBACK_HEIGHT_PX,
+    viewport.height -
+      TASK_ACTION_MENU_VIEWPORT_PADDING_PX -
+      TASK_ACTION_MENU_VIEWPORT_PADDING_PX
+  );
+  menu.style.maxHeight = `${maxHeight}px`;
+  menu.style.overflowY = "auto";
+}
+
+function getTaskActionMenuToggleTop(toggleRect, menuHeight, viewportHeight) {
+  const belowTop = toggleRect.bottom + TASK_ACTION_MENU_TOGGLE_OFFSET_PX;
+  const aboveTop = toggleRect.top - menuHeight - TASK_ACTION_MENU_TOGGLE_OFFSET_PX;
+  const viewportBottom = viewportHeight - TASK_ACTION_MENU_VIEWPORT_PADDING_PX;
+  const hasRoomBelow = belowTop + menuHeight <= viewportBottom;
+  const hasRoomAbove = aboveTop >= TASK_ACTION_MENU_VIEWPORT_PADDING_PX;
+  return !hasRoomBelow && hasRoomAbove ? aboveTop : belowTop;
+}
+
 function applyTaskActionMenuPosition(menu, position = null) {
   if (!menu) {return;}
-  if (!position || position.type !== "pointer") {
+  if (!position || !["pointer", "toggle"].includes(position.type)) {
     resetTaskActionMenuPosition(menu);
     return;
   }
   const { width, height } = getTaskActionMenuSize(menu);
   const viewport = getTaskActionMenuViewport();
-  const rawLeft = Number(position.x) + TASK_ACTION_MENU_POINTER_OFFSET_PX;
-  const rawTop = Number(position.y) + TASK_ACTION_MENU_POINTER_OFFSET_PX;
+  const toggleRect = position.type === "toggle"
+    ? getTaskActionToggleRect(position.toggleBtn)
+    : null;
+  const rawLeft = toggleRect
+    ? toggleRect.left
+    : Number(position.x) + TASK_ACTION_MENU_POINTER_OFFSET_PX;
+  const rawTop = toggleRect
+    ? getTaskActionMenuToggleTop(toggleRect, height, viewport.height)
+    : Number(position.y) + TASK_ACTION_MENU_POINTER_OFFSET_PX;
   menu.style.position = "fixed";
   menu.style.left = `${clampTaskActionMenuCoordinate(rawLeft, width, viewport.width)}px`;
   menu.style.top = `${clampTaskActionMenuCoordinate(rawTop, height, viewport.height)}px`;
   menu.style.marginTop = "0";
+  applyTaskActionMenuViewportBounds(menu, viewport);
 }
 
 function getTaskActionSubmenuSize(panel) {
@@ -83,18 +132,6 @@ function getTaskActionSubmenuSize(panel) {
   return {
     width: rect?.width || panel?.offsetWidth || TASK_ACTION_MENU_FALLBACK_WIDTH_PX,
     height: rect?.height || panel?.offsetHeight || TASK_ACTION_MENU_FALLBACK_HEIGHT_PX
-  };
-}
-
-function getTaskActionToggleRect(toggleBtn) {
-  const rect = typeof toggleBtn?.getBoundingClientRect === "function"
-    ? toggleBtn.getBoundingClientRect()
-    : null;
-  return {
-    left: rect?.left || 0,
-    top: rect?.top || 0,
-    width: rect?.width || toggleBtn?.offsetWidth || 0,
-    height: rect?.height || toggleBtn?.offsetHeight || 0
   };
 }
 
@@ -109,14 +146,18 @@ function positionTaskActionSubmenu(panel, toggleBtn) {
       TASK_ACTION_SUBMENU_OFFSET_PX +
       panelSize.width >
     viewport.width - TASK_ACTION_MENU_VIEWPORT_PADDING_PX;
+  const desiredLeft = openLeft
+    ? toggleRect.left - TASK_ACTION_SUBMENU_OFFSET_PX - panelSize.width
+    : toggleRect.right + TASK_ACTION_SUBMENU_OFFSET_PX;
   const desiredTop = clampTaskActionMenuCoordinate(
     toggleRect.top,
     panelSize.height,
     viewport.height
   );
-  panel.style.left = openLeft ? "auto" : `calc(100% + ${TASK_ACTION_SUBMENU_OFFSET_PX}px)`;
-  panel.style.right = openLeft ? `calc(100% + ${TASK_ACTION_SUBMENU_OFFSET_PX}px)` : "auto";
-  panel.style.top = `${desiredTop - toggleRect.top}px`;
+  panel.style.position = "fixed";
+  panel.style.left = `${clampTaskActionMenuCoordinate(desiredLeft, panelSize.width, viewport.width)}px`;
+  panel.style.right = "auto";
+  panel.style.top = `${desiredTop}px`;
 }
 
 function focusTaskActionSubmenuSearchInput(panel) {
@@ -272,7 +313,10 @@ export function openTaskActionMenu(taskId, options = {}) {
   closeTaskActionMenus(taskId);
   closeTaskActionSubmenus(menu);
   menu.classList.remove("hidden");
-  applyTaskActionMenuPosition(menu, options.position || null);
+  applyTaskActionMenuPosition(
+    menu,
+    options.position || (toggleBtn ? { type: "toggle", toggleBtn } : null)
+  );
   setTaskMenuOpenState(menu, true);
   toggleBtn?.setAttribute("aria-expanded", "true");
   setupTaskMenuListeners(taskId, { ...options, menu, toggleBtn });

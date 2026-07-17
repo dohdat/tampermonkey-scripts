@@ -54,11 +54,19 @@ function buildTaskSummaryRowElement() {
   return summaryRow;
 }
 
-function buildSummaryIcon({ tooltip, testId, iconSvg, color, ariaLabel = "" }) {
-  const icon = document.createElement("span");
-  icon.className = "title-icon-btn task-summary-status-icon";
+function buildSummaryIcon({ tooltip, testId, iconSvg, color, ariaLabel = "", dataset = null }) {
+  const icon = dataset ? document.createElement("button") : document.createElement("span");
+  if (dataset) {
+    icon.type = "button";
+    Object.entries(dataset).forEach(([key, value]) => {
+      icon.dataset[key] = value;
+    });
+  }
+  icon.className = `title-icon-btn task-summary-status-icon${dataset ? " task-summary-status-icon--action" : ""}`;
   if (ariaLabel) {
-    icon.setAttribute("role", "img");
+    if (!dataset) {
+      icon.setAttribute("role", "img");
+    }
     icon.setAttribute("aria-label", ariaLabel);
   }
   icon.setAttribute("data-skedpal-tooltip", tooltip);
@@ -66,7 +74,7 @@ function buildSummaryIcon({ tooltip, testId, iconSvg, color, ariaLabel = "" }) {
   icon.innerHTML = iconSvg;
   icon.style.borderColor = color;
   icon.style.color = color;
-  icon.style.cursor = "default";
+  icon.style.cursor = dataset ? "pointer" : "default";
   return icon;
 }
 
@@ -125,14 +133,35 @@ function appendScheduleSummary(summaryRow, task) {
   return buildViewCalendarButton(task, scheduledDate);
 }
 
+function getOnHoldReleaseDataset(options) {
+  if (options.onHoldReleaseTaskId) {
+    return {
+      setTaskHold: options.onHoldReleaseTaskId,
+      taskHoldActive: "true"
+    };
+  }
+  if (options.onHoldReleaseSectionId && options.onHoldReleaseSubsectionId) {
+    return {
+      parentSection: options.onHoldReleaseSectionId,
+      holdSubsection: options.onHoldReleaseSubsectionId,
+      holdActive: "true"
+    };
+  }
+  return null;
+}
+
 function appendOccurrenceStatusIcon(summaryRow, options) {
   if (options.showOnHoldIcon) {
+    const releaseDataset = getOnHoldReleaseDataset(options);
+    const canReleaseHold = Boolean(releaseDataset);
+    const holdLabel = options.onHoldLabel || "On hold";
     summaryRow.appendChild(buildSummaryIcon({
-      tooltip: options.onHoldLabel || "On hold",
+      tooltip: holdLabel,
       testId: "task-summary-on-hold",
       iconSvg: holdIconSvg,
       color: themeColors.amber400,
-      ariaLabel: options.onHoldLabel || "On hold"
+      ariaLabel: canReleaseHold ? `Release hold: ${holdLabel}` : holdLabel,
+      dataset: canReleaseHold ? releaseDataset : null
     }));
     return true;
   }

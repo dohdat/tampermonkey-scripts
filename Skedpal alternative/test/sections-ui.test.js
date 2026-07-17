@@ -1511,9 +1511,9 @@ describe("sections ui", () => {
     assert.strictEqual(updated.subsection, "parent");
     assert.strictEqual(elementMap.get("notification-message").textContent, 'Deleted subsection "Child".');
     assert.strictEqual(elementMap.get("notification-undo").classList.contains("hidden"), false);
-    assert.strictEqual(typeof elementMap.get("notification-undo").onclick, "function");
+    assert.strictEqual(typeof state.notificationUndoHandler, "function");
 
-    await elementMap.get("notification-undo").onclick();
+    await state.notificationUndoHandler();
 
     assert.strictEqual(state.settingsCache.subsections.s1.length, 3);
     assert.strictEqual(state.settingsCache.subsections.s1[1].id, "child");

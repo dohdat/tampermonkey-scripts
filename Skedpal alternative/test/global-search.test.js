@@ -205,7 +205,7 @@ global.document = {
   createElement: (tagName) => new FakeElement(tagName)
 };
 
-const { domRefs } = await import("../src/ui/constants.js");
+const { domRefs, SUBSECTION_HOLD_UNTIL_RELEASE } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { activateGlobalSearchEntry } = await import("../src/ui/global-search-actions.js");
 const {
@@ -271,6 +271,7 @@ describe("global search", () => {
     assert.ok(entries.some((entry) => entry.kind === "timemap" && entry.title === "Deep Work"));
     assert.ok(entries.some((entry) => entry.kind === "settings-section" && entry.title === "Templates"));
     assert.ok(entries.some((entry) => entry.id === "command:reschedule" && entry.title === "Reschedule"));
+    assert.ok(entries.some((entry) => entry.id === "filter:on-hold" && entry.title === "Tasks on hold"));
   });
 
   it("does not index completed tasks", () => {
@@ -324,6 +325,62 @@ describe("global search", () => {
 
     assert.strictEqual(filtered[0].title, "Laundry");
     assert.strictEqual(groups[0].group, "Tasks");
+  });
+
+  it("lets on-hold tasks be found from global search", () => {
+    const entries = buildGlobalSearchEntries({
+      tasks: [
+        {
+          id: "task-held",
+          title: "Wait for package",
+          section: "home",
+          subsection: "cleaning",
+          priority: 3,
+          schedulingHoldUntil: SUBSECTION_HOLD_UNTIL_RELEASE,
+          deleted: false
+        },
+        {
+          id: "task-subsection-held",
+          title: "Deferred cleaning",
+          section: "home",
+          subsection: "paused",
+          priority: 2,
+          deleted: false
+        },
+        {
+          id: "task-normal",
+          title: "Active cleaning",
+          section: "home",
+          subsection: "cleaning",
+          priority: 1,
+          deleted: false
+        }
+      ],
+      templates: [],
+      settings: {
+        sections: [{ id: "home", name: "Home" }],
+        subsections: {
+          home: [
+            { id: "cleaning", name: "Cleaning" },
+            { id: "paused", name: "Paused", schedulingHoldUntil: "2099-05-02" }
+          ]
+        }
+      },
+      timeMaps: []
+    });
+
+    const filtered = filterGlobalSearchEntries(entries, "on hold");
+    const taskResults = filtered.filter((entry) => entry.kind === "task");
+
+    assert.strictEqual(filtered.some((entry) => entry.id === "filter:on-hold"), false);
+    assert.deepStrictEqual(taskResults.map((entry) => entry.id), [
+      "task:task-held",
+      "task:task-subsection-held"
+    ]);
+    assert.strictEqual(taskResults[0].subtitle, "Home / Cleaning · On hold until release");
+    assert.strictEqual(taskResults[1].subtitle, "Home / Paused · On hold until 2099-05-02");
+    assert.strictEqual(taskResults[0].payload.holdLabel, "On hold until release");
+    assert.strictEqual(taskResults[1].payload.holdLabel, "On hold until 2099-05-02");
   });
 
   it("caches entries until task, template, settings, or timemap refs change", () => {
@@ -736,6 +793,123 @@ describe("global search", () => {
 
     modal.listeners.click({ target: modal });
     assert.strictEqual(modal.classList.contains("hidden"), true);
+
+    cleanup();
+  });
+
+  it("renders on-hold task results with a visible hold badge and detail", async () => {
+    state.tasksCache = [
+      {
+        id: "task-held",
+        title: "Wait for package",
+        section: "home",
+        subsection: "cleaning",
+        priority: 3,
+        schedulingHoldUntil: SUBSECTION_HOLD_UNTIL_RELEASE,
+        deleted: false
+      }
+    ];
+    state.taskTemplatesCache = [];
+    state.tasksTimeMapsCache = [];
+    state.settingsCache = {
+      sections: [{ id: "home", name: "Home" }],
+      subsections: {
+        home: [{ id: "cleaning", name: "Cleaning" }]
+      }
+    };
+    invalidateGlobalSearchEntriesCache();
+
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+
+    trigger.listeners.click(createHandledEvent());
+    input.listeners.input({ currentTarget: { value: "on hold" } });
+    await waitForGlobalSearchDebounce();
+
+    const result = findByTestAttr(results, "global-search-result");
+    const badge = findByTestAttr(results, "global-search-result-hold-badge");
+    const subtitle = findByTestAttr(results, "global-search-result-subtitle");
+
+    assert.strictEqual(result?.attributes["data-global-search-on-hold"], "true");
+    assert.strictEqual(result?.attributes["aria-label"], "Wait for package, On hold until release");
+    assert.strictEqual(badge?.textContent, "On hold");
+    assert.strictEqual(badge?.title, "On hold until release");
+    assert.strictEqual(subtitle?.textContent, "Home / Cleaning · On hold until release");
+    assert.strictEqual(subtitle?.attributes["data-global-search-result-hold"], "true");
+
+    cleanup();
+  });
+
+  it("lets the on-hold shortcut filter search results without typing", () => {
+    state.tasksCache = [
+      {
+        id: "task-held",
+        title: "Wait for package",
+        section: "home",
+        subsection: "cleaning",
+        priority: 3,
+        schedulingHoldUntil: SUBSECTION_HOLD_UNTIL_RELEASE,
+        deleted: false
+      },
+      {
+        id: "task-active",
+        title: "Active package",
+        section: "home",
+        subsection: "cleaning",
+        priority: 1,
+        deleted: false
+      }
+    ];
+    state.taskTemplatesCache = [];
+    state.tasksTimeMapsCache = [];
+    state.settingsCache = {
+      sections: [{ id: "home", name: "Home" }],
+      subsections: {
+        home: [{ id: "cleaning", name: "Cleaning" }]
+      }
+    };
+    invalidateGlobalSearchEntriesCache();
+
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+
+    trigger.listeners.click(createHandledEvent());
+    const shortcut = findAllByTestAttr(results, "global-search-result")
+      .find((node) => node.dataset.globalSearchEntryId === "filter:on-hold");
+    assert.ok(shortcut);
+
+    results.listeners.click({ target: shortcut });
+
+    const resultButtons = findAllByTestAttr(results, "global-search-result");
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.strictEqual(input.value, "on hold");
+    assert.strictEqual(resultButtons.some((node) => node.dataset.globalSearchEntryId === "filter:on-hold"), false);
+    assert.ok(resultButtons.some((node) => node.dataset.globalSearchEntryId === "task:task-held"));
+    assert.strictEqual(resultButtons.some((node) => node.dataset.globalSearchEntryId === "task:task-active"), false);
 
     cleanup();
   });

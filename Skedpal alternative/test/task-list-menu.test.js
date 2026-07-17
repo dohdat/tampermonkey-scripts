@@ -268,6 +268,41 @@ describe("task list menu", () => {
     assert.strictEqual(handleTaskMenuToggle({}, toggle), false);
   });
 
+  it("positions the menu above a low toggle so actions stay visible", () => {
+    const { root, toggle, menu } = buildTaskMenuDom();
+    toggle.getBoundingClientRect = () => ({
+      left: 440,
+      right: 472,
+      top: 650,
+      bottom: 682,
+      width: 32,
+      height: 32
+    });
+    menu.getBoundingClientRect = () => ({
+      left: 0,
+      right: 224,
+      top: 0,
+      bottom: 300,
+      width: 224,
+      height: 300
+    });
+    installDomStub(root);
+
+    assert.strictEqual(handleTaskMenuToggle({ taskMenuToggleId: "task-1" }, toggle), true);
+
+    assert.strictEqual(menu.style.position, "fixed");
+    assert.strictEqual(menu.style.left, "440px");
+    assert.strictEqual(menu.style.top, "342px");
+    assert.strictEqual(menu.style.maxHeight, "704px");
+    assert.strictEqual(menu.style.overflowY, "auto");
+
+    closeTaskActionMenus();
+
+    assert.strictEqual(menu.style.position, "");
+    assert.strictEqual(menu.style.maxHeight, "");
+    assert.strictEqual(menu.style.overflowY, "");
+  });
+
   it("keeps the requested menu open when closing all except one task id", () => {
     const { root, hoverGroup, toggle, menu } = buildTaskMenuDom();
     installDomStub(root);
@@ -480,9 +515,10 @@ describe("task list menu", () => {
     assert.strictEqual(priorityButton.attributes["aria-expanded"], "true");
     assert.strictEqual(menu.style.left, "980px");
     assert.strictEqual(menu.style.top, "450px");
-    assert.strictEqual(priorityPanel.style.left, "auto");
-    assert.strictEqual(priorityPanel.style.right, "calc(100% + 6px)");
-    assert.strictEqual(priorityPanel.style.top, "0px");
+    assert.strictEqual(priorityPanel.style.position, "fixed");
+    assert.strictEqual(priorityPanel.style.left, "754px");
+    assert.strictEqual(priorityPanel.style.right, "auto");
+    assert.strictEqual(priorityPanel.style.top, "450px");
     assert.notStrictEqual(priorityCaret.innerHTML, "");
 
     assert.strictEqual(handleTaskMenuPanelToggle({ taskMenuPanelToggleId: "priority" }, priorityButton), true);
@@ -494,9 +530,10 @@ describe("task list menu", () => {
     assert.strictEqual(movePanel.classList.contains("hidden"), false);
     assert.strictEqual(priorityButton.attributes["aria-expanded"], "false");
     assert.strictEqual(moveButton.attributes["aria-expanded"], "true");
-    assert.strictEqual(movePanel.style.left, "calc(100% + 6px)");
+    assert.strictEqual(movePanel.style.position, "fixed");
+    assert.strictEqual(movePanel.style.left, "706px");
     assert.strictEqual(movePanel.style.right, "auto");
-    assert.strictEqual(movePanel.style.top, "0px");
+    assert.strictEqual(movePanel.style.top, "450px");
     assert.strictEqual(moveSearch.focusCount, 1);
     assert.notStrictEqual(priorityCaret.innerHTML, moveCaret.innerHTML);
 
@@ -558,9 +595,58 @@ describe("task list menu", () => {
       handleTaskMenuPanelToggle({ taskMenuPanelToggleId: "duration" }, durationButton),
       true
     );
-    assert.strictEqual(durationPanel.style.left, "calc(100% + 6px)");
+    assert.strictEqual(durationPanel.style.position, "fixed");
+    assert.strictEqual(durationPanel.style.left, "506px");
     assert.strictEqual(durationPanel.style.right, "auto");
-    assert.strictEqual(durationPanel.style.top, "-158px");
+    assert.strictEqual(durationPanel.style.top, "532px");
+  });
+
+  it("aligns a submenu to its row inside a fixed task menu", () => {
+    const { root, menu } = buildTaskMenuDom();
+    const moveButton = new FakeElement("button");
+    moveButton.setAttribute("data-test-skedpal", "task-menu-move");
+    moveButton.setAttribute("data-task-menu-panel-toggle", "move");
+    const movePanel = new FakeElement("div");
+    movePanel.setAttribute("data-task-menu-panel", "move");
+    movePanel.classList.add("hidden");
+    menu.appendChild(moveButton);
+    menu.appendChild(movePanel);
+    installDomStub(root);
+
+    assert.strictEqual(handleTaskMenuToggle({ taskMenuToggleId: "task-1" }), true);
+    menu.getBoundingClientRect = () => ({
+      left: 180,
+      right: 404,
+      top: 120,
+      bottom: 420,
+      width: 224,
+      height: 300
+    });
+    moveButton.getBoundingClientRect = () => ({
+      left: 196,
+      right: 376,
+      top: 240,
+      bottom: 268,
+      width: 180,
+      height: 28
+    });
+    movePanel.getBoundingClientRect = () => ({
+      left: 0,
+      right: 260,
+      top: 0,
+      bottom: 220,
+      width: 260,
+      height: 220
+    });
+
+    assert.strictEqual(
+      handleTaskMenuPanelToggle({ taskMenuPanelToggleId: "move" }, moveButton),
+      true
+    );
+    assert.strictEqual(movePanel.style.position, "fixed");
+    assert.strictEqual(movePanel.style.left, "382px");
+    assert.strictEqual(movePanel.style.right, "auto");
+    assert.strictEqual(movePanel.style.top, "240px");
   });
 
   it("uses submenu offset sizes when bounding rects are unavailable", () => {
@@ -586,7 +672,8 @@ describe("task list menu", () => {
       handleTaskMenuPanelToggle({ taskMenuPanelToggleId: "priority" }, priorityButton),
       true
     );
-    assert.strictEqual(priorityPanel.style.left, "calc(100% + 6px)");
+    assert.strictEqual(priorityPanel.style.position, "fixed");
+    assert.strictEqual(priorityPanel.style.left, "126px");
     assert.strictEqual(priorityPanel.style.right, "auto");
     assert.strictEqual(priorityPanel.style.top, "8px");
   });
@@ -691,10 +778,10 @@ describe("task list menu", () => {
 
     handleTaskMenuToggle({ taskMenuToggleId: "task-1" }, toggle);
     assert.strictEqual(menu.classList.contains("hidden"), false);
-    assert.strictEqual(menu.style.position, "");
-    assert.strictEqual(menu.style.left, "");
-    assert.strictEqual(menu.style.top, "");
-    assert.strictEqual(menu.style.marginTop, "");
+    assert.strictEqual(menu.style.position, "fixed");
+    assert.strictEqual(menu.style.left, "8px");
+    assert.strictEqual(menu.style.top, "8px");
+    assert.strictEqual(menu.style.marginTop, "0");
   });
 
   it("clamps the right-click menu position to the viewport", () => {

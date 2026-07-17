@@ -1842,6 +1842,12 @@ describe("task card", () => {
       timeMapById: new Map(),
       collapsedTasks: new Set(),
       expandedTaskDetails: new Set(),
+      schedulingOnHoldTaskInfoById: new Map([
+        ["task-held", {
+          holdUntil: SUBSECTION_HOLD_UNTIL_RELEASE,
+          sourceTaskId: "task-held"
+        }]
+      ]),
       computeTotalDuration: () => 0,
       getTaskDepthById: () => 0,
       getSectionName: () => "",
@@ -1855,6 +1861,59 @@ describe("task card", () => {
     assert.strictEqual(holdBtn.dataset.taskHoldUntil, SUBSECTION_HOLD_UNTIL_RELEASE);
     assert.strictEqual(holdBtn.style.color, themeColors.lime400);
     assert.ok(holdBtn.innerHTML.includes("Release hold"));
+    const holdSummary = findByTestAttr(card, "task-summary-on-hold");
+    assert.strictEqual(holdSummary.tagName, "BUTTON");
+    assert.strictEqual(holdSummary.dataset.setTaskHold, task.id);
+    assert.strictEqual(holdSummary.dataset.taskHoldActive, "true");
+    assert.ok(holdSummary.className.includes("task-summary-status-icon--action"));
+    assert.strictEqual(holdSummary.attributes["aria-label"], "Release hold: On hold until release");
+    assert.strictEqual(
+      holdSummary.attributes["data-skedpal-tooltip"],
+      "On hold until release"
+    );
+    assert.strictEqual(holdSummary.style.cursor, "pointer");
+  });
+
+  it("renders release hold action for subsection-held tasks", () => {
+    const task = {
+      id: "task-subsection-held",
+      title: "Subsection held",
+      durationMin: 20,
+      timeMapIds: [],
+      completed: false
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map(),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      schedulingOnHoldTaskInfoById: new Map([
+        ["task-subsection-held", {
+          holdUntil: SUBSECTION_HOLD_UNTIL_RELEASE,
+          sourceSubsectionId: "held-subsection",
+          sourceSectionId: "section-1"
+        }]
+      ]),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    const holdSummary = findByTestAttr(card, "task-summary-on-hold");
+    assert.strictEqual(holdSummary.tagName, "BUTTON");
+    assert.strictEqual(holdSummary.dataset.setTaskHold, undefined);
+    assert.strictEqual(holdSummary.dataset.parentSection, "section-1");
+    assert.strictEqual(holdSummary.dataset.holdSubsection, "held-subsection");
+    assert.strictEqual(holdSummary.dataset.holdActive, "true");
+    assert.ok(holdSummary.className.includes("task-summary-status-icon--action"));
+    assert.strictEqual(holdSummary.attributes["aria-label"], "Release hold: On hold until release");
+    assert.strictEqual(
+      holdSummary.attributes["data-skedpal-tooltip"],
+      "On hold until release"
+    );
+    assert.strictEqual(holdSummary.style.cursor, "pointer");
   });
 
   it("shows missed task badge in the title cluster", () => {

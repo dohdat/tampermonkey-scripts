@@ -60,6 +60,30 @@ function getGlobalSearchResultId(entryId = "") {
   return entryId ? `global-search-result-${entryId}` : "";
 }
 
+function getGlobalSearchHoldLabel(entry) {
+  return String(entry?.payload?.holdLabel || "").trim();
+}
+
+function createGlobalSearchHoldBadge(holdLabel) {
+  const badge = document.createElement("span");
+  badge.className = "shrink-0 rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none text-amber-300";
+  badge.textContent = "On hold";
+  badge.title = holdLabel;
+  badge.setAttribute("data-test-skedpal", "global-search-result-hold-badge");
+  return badge;
+}
+
+function createGlobalSearchResultSubtitle(entry, holdLabel) {
+  const subtitleText = String(entry.subtitle || holdLabel || "").trim();
+  if (!subtitleText || !holdLabel) {return null;}
+  const subtitle = document.createElement("span");
+  subtitle.className = "mt-0.5 block truncate text-[11px] font-medium leading-tight text-amber-300";
+  subtitle.textContent = subtitleText;
+  subtitle.setAttribute("data-global-search-result-hold", "true");
+  subtitle.setAttribute("data-test-skedpal", "global-search-result-subtitle");
+  return subtitle;
+}
+
 function syncGlobalSearchComboboxState(controller) {
   const expanded = isGlobalSearchModalOpen(controller);
   controller.nodes.input.setAttribute("aria-expanded", expanded ? "true" : "false");
@@ -82,6 +106,7 @@ function syncGlobalSearchComboboxState(controller) {
 function createGlobalSearchResultButton(entry, active) {
   const button = document.createElement("button");
   const resultId = getGlobalSearchResultId(entry.id);
+  const holdLabel = getGlobalSearchHoldLabel(entry);
   button.type = "button";
   button.id = resultId;
   button.className = active
@@ -93,6 +118,11 @@ function createGlobalSearchResultButton(entry, active) {
   button.setAttribute("data-global-search-entry-id", entry.id);
   button.setAttribute("data-test-skedpal", "global-search-result");
   button.setAttribute("aria-selected", active ? "true" : "false");
+  if (holdLabel) {
+    button.dataset.globalSearchOnHold = "true";
+    button.setAttribute("data-global-search-on-hold", "true");
+    button.setAttribute("aria-label", `${entry.title}, ${holdLabel}`);
+  }
 
   const iconWrap = document.createElement("span");
   iconWrap.className = "global-search-result-icon inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg";
@@ -104,12 +134,24 @@ function createGlobalSearchResultButton(entry, active) {
   textWrap.className = "min-w-0 flex-1";
   textWrap.setAttribute("data-test-skedpal", "global-search-result-text");
 
+  const titleRow = document.createElement("span");
+  titleRow.className = "flex min-w-0 items-center gap-2";
+  titleRow.setAttribute("data-test-skedpal", "global-search-result-title-row");
+
   const title = document.createElement("span");
-  title.className = "block truncate text-[13px] font-medium leading-5";
+  title.className = "block min-w-0 flex-1 truncate text-[13px] font-medium leading-5";
   title.textContent = entry.title;
   title.setAttribute("data-test-skedpal", "global-search-result-title");
 
-  textWrap.appendChild(title);
+  titleRow.appendChild(title);
+  if (holdLabel) {
+    titleRow.appendChild(createGlobalSearchHoldBadge(holdLabel));
+  }
+  textWrap.appendChild(titleRow);
+  const subtitle = createGlobalSearchResultSubtitle(entry, holdLabel);
+  if (subtitle) {
+    textWrap.appendChild(subtitle);
+  }
   button.appendChild(iconWrap);
   button.appendChild(textWrap);
   return button;
@@ -204,6 +246,18 @@ function scheduleGlobalSearchResultsSync(controller, query = "") {
   }, GLOBAL_SEARCH_DEBOUNCE_MS);
 }
 
+function isGlobalSearchFilterEntry(entry) {
+  return entry?.kind === "search-filter" && typeof entry?.payload?.query === "string";
+}
+
+function applyGlobalSearchFilterEntry(controller, entry) {
+  const query = entry.payload.query;
+  controller.nodes.input.value = query;
+  controller.activeEntryId = "";
+  syncGlobalSearchResults(controller, query);
+  focusGlobalSearchInput(controller);
+}
+
 function openGlobalSearch(controller) {
   clearGlobalSearchDebounce(controller);
   controller.nodes.input.value = "";
@@ -243,6 +297,10 @@ async function activateGlobalSearchResult(controller, entryId = controller.activ
   const entry =
     controller.currentEntries.find((item) => item.id === entryId) || controller.currentEntries[0];
   if (!entry) {return;}
+  if (isGlobalSearchFilterEntry(entry)) {
+    applyGlobalSearchFilterEntry(controller, entry);
+    return;
+  }
   closeGlobalSearch(controller);
   await activateGlobalSearchEntry(entry);
 }

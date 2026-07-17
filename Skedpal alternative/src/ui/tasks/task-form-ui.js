@@ -467,7 +467,9 @@ function populateTaskEditBasics(task) {
     ...getTaskScheduleGroupEditValues(task)
   });
   setTaskCreatedHelper(task.createdAt);
-  populateTaskDeadlineNotification(task.reminders || []);
+  populateTaskDeadlineNotification(task.reminders || [], {
+    ensureDefaultForDeadline: Boolean(task.deadline)
+  });
   renderTaskFormAttachments(task);
 }
 

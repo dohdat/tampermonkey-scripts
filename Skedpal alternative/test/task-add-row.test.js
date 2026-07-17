@@ -247,6 +247,34 @@ describe("task add row helpers", () => {
     );
   });
 
+  it("adds the default deadline notification for quick-add date-only due dates", () => {
+    const now = new Date(2026, 6, 17, 9, 0, 0);
+    const payload = buildQuickAddTaskPayload({
+      id: "task-date-only-deadline",
+      title: "Test task due next week",
+      sectionId: "section-b",
+      subsectionId: "sub-1",
+      tasks: [],
+      settings: {},
+      now
+    });
+    const expectedDeadline = new Date(2026, 6, 24, 0, 0, 0).toISOString();
+    const deadlineReminder = payload.reminders.find(
+      (entry) => entry.source === TASK_DEADLINE_NOTIFICATION_SOURCE
+    );
+
+    assert.strictEqual(payload.title, "Test task");
+    assert.strictEqual(parseLocalDateInput(payload.deadline), expectedDeadline);
+    assert.ok(deadlineReminder);
+    assert.strictEqual(deadlineReminder.offsetValue, 1);
+    assert.strictEqual(deadlineReminder.offsetUnit, "days");
+    assert.strictEqual(deadlineReminder.deadline, expectedDeadline);
+    assert.strictEqual(
+      deadlineReminder.remindAt,
+      new Date(new Date(expectedDeadline).getTime() - 24 * 60 * 60 * 1000).toISOString()
+    );
+  });
+
   it("builds quick-add subtasks from a subsection default template", () => {
     const previousSettings = state.settingsCache;
     const previousTemplates = state.taskTemplatesCache;
@@ -471,6 +499,72 @@ describe("task add row helpers", () => {
     const savedTasks = await getAllTasks();
     assert.strictEqual(created.length, 1);
     assert.strictEqual(savedTasks.filter((task) => task.id === "task-parent-no-template").length, 1);
+  });
+
+  it("persists a default deadline notification for quick-add deadline tasks", async () => {
+    const deadline = new Date(2026, 6, 24, 0, 0, 0).toISOString();
+    const created = await saveQuickAddTaskWithTemplate(
+      {
+        id: "task-quick-add-deadline",
+        title: "Parent task",
+        section: "sectionX",
+        subsection: "subX",
+        timeMapIds: ["tm-1"],
+        createdAt: new Date(2026, 6, 17, 9, 0, 0).toISOString(),
+        deadline,
+        reminders: []
+      },
+      []
+    );
+
+    const savedTasks = await getAllTasks();
+    const savedTask = savedTasks.find((task) => task.id === "task-quick-add-deadline");
+    const deadlineReminder = savedTask.reminders.find(
+      (entry) => entry.source === TASK_DEADLINE_NOTIFICATION_SOURCE
+    );
+
+    assert.strictEqual(created.length, 1);
+    assert.ok(deadlineReminder);
+    assert.strictEqual(deadlineReminder.offsetValue, 1);
+    assert.strictEqual(deadlineReminder.offsetUnit, "days");
+    assert.strictEqual(deadlineReminder.deadline, deadline);
+  });
+
+  it("keeps existing quick-add deadline notification values when saving", async () => {
+    const deadline = new Date(2026, 6, 24, 0, 0, 0).toISOString();
+    await saveQuickAddTaskWithTemplate(
+      {
+        id: "task-existing-deadline-notification",
+        title: "Parent task",
+        section: "sectionX",
+        subsection: "subX",
+        timeMapIds: ["tm-1"],
+        createdAt: new Date(2026, 6, 17, 9, 0, 0).toISOString(),
+        deadline,
+        reminders: [
+          {
+            id: "custom-deadline-reminder",
+            days: 2 / 24,
+            remindAt: new Date(new Date(deadline).getTime() - 2 * 60 * 60 * 1000).toISOString(),
+            source: TASK_DEADLINE_NOTIFICATION_SOURCE,
+            offsetValue: 2,
+            offsetUnit: "hours"
+          }
+        ]
+      },
+      []
+    );
+
+    const savedTasks = await getAllTasks();
+    const savedTask = savedTasks.find((task) => task.id === "task-existing-deadline-notification");
+    const deadlineReminders = savedTask.reminders.filter(
+      (entry) => entry.source === TASK_DEADLINE_NOTIFICATION_SOURCE
+    );
+
+    assert.strictEqual(deadlineReminders.length, 1);
+    assert.strictEqual(deadlineReminders[0].id, "custom-deadline-reminder");
+    assert.strictEqual(deadlineReminders[0].offsetValue, 2);
+    assert.strictEqual(deadlineReminders[0].offsetUnit, "hours");
   });
 
   it("returns an empty list when quick-add save is called without a task", async () => {

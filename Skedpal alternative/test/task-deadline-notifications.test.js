@@ -352,6 +352,17 @@ describe("task deadline notifications", () => {
     assert.strictEqual(getNotificationRows().length, 0);
   });
 
+  it("defaults a deadline notification row when editing a deadline task without reminders", () => {
+    elementMap.get("task-deadline").value = "2026-05-04";
+    populateTaskDeadlineNotification([], { ensureDefaultForDeadline: true });
+
+    const rows = getNotificationRows();
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(getRowValue(rows[0]).value, "1");
+    assert.strictEqual(getRowUnit(rows[0]).value, "days");
+    assert.strictEqual(elementMap.get("task-deadline-notification-wrap").classList.contains("hidden"), false);
+  });
+
   it("wires add and remove listeners with cleanup", () => {
     const cleanupFns = [];
     elementMap.get("task-deadline").value = "2026-05-04";

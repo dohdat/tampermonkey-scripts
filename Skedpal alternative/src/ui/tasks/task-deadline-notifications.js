@@ -278,7 +278,7 @@ export function hideTaskDeadlineNotificationRow() {
   syncTaskDeadlineNotificationUi();
 }
 
-export function populateTaskDeadlineNotification(reminders = []) {
+export function populateTaskDeadlineNotification(reminders = [], options = {}) {
   const notifications = Array.isArray(reminders)
     ? reminders
       .filter((entry) => isDeadlineNotificationReminder(entry) && !entry.dismissedAt)
@@ -287,7 +287,11 @@ export function populateTaskDeadlineNotification(reminders = []) {
         unit: normalizeDeadlineNotificationUnit(entry.offsetUnit)
       }))
     : [];
-  renderDeadlineNotificationRows(notifications);
+  renderDeadlineNotificationRows(
+    notifications.length || !options.ensureDefaultForDeadline
+      ? notifications
+      : [getDefaultDeadlineNotification()]
+  );
   syncTaskDeadlineNotificationUi();
 }
 

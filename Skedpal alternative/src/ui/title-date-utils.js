@@ -7,6 +7,7 @@ import {
 } from "./constants.js";
 import { mergeReminderEntries } from "./tasks/task-reminders-helpers.js";
 import { parseLocalDateInput } from "./utils.js";
+import { formatReadableDateTimeInput } from "./date-time-input.js";
 import {
   BETWEEN_RANGE_REGEX,
   REPEAT_MONTHLY_RANGE_REGEX,
@@ -314,11 +315,21 @@ function buildCleanedTitle(title, matchText, matchIndex) {
   return normalized || title;
 }
 
+function hasExplicitChronoTime(component) {
+  return Boolean(component?.isCertain?.("hour") || component?.isCertain?.("minute"));
+}
+
+function buildParsedIsoDate(component) {
+  const date = component?.date?.() || null;
+  if (!date || Number.isNaN(date.getTime())) {return null;}
+  return hasExplicitChronoTime(component)
+    ? formatReadableDateTimeInput(date)
+    : parseLocalDateInput(formatLocalDateInputValue(date));
+}
+
 function buildParsedIsoDates(result) {
-  const startDate = result?.start?.date?.() || null;
-  const endDate = result?.end?.date?.() || null;
-  const startIso = parseLocalDateInput(formatLocalDateInputValue(startDate));
-  const endIso = parseLocalDateInput(formatLocalDateInputValue(endDate));
+  const startIso = buildParsedIsoDate(result?.start);
+  const endIso = buildParsedIsoDate(result?.end);
   return { startIso, endIso };
 }
 

@@ -55,6 +55,21 @@ describe("utils date parsing", () => {
     assert.strictEqual(parsed.getHours(), 0);
   });
 
+  it("preserves valid date-time inputs", () => {
+    const value = "2026-01-07T15:30:00.000Z";
+    assert.strictEqual(parseLocalDateInput(value), value);
+  });
+
+  it("parses readable local date-time inputs", () => {
+    const iso = parseLocalDateInput("2026-01-07 5:30 PM");
+    const parsed = new Date(iso);
+    assert.strictEqual(parsed.getFullYear(), 2026);
+    assert.strictEqual(parsed.getMonth(), 0);
+    assert.strictEqual(parsed.getDate(), 7);
+    assert.strictEqual(parsed.getHours(), 17);
+    assert.strictEqual(parsed.getMinutes(), 30);
+  });
+
   it("returns null for invalid input", () => {
     assert.strictEqual(parseLocalDateInput(""), null);
     assert.strictEqual(parseLocalDateInput("2026-13-99"), null);
@@ -101,6 +116,16 @@ describe("utils date parsing", () => {
     assert.strictEqual(parsed.startFrom, parseLocalDateInput("2026-01-12"));
     assert.strictEqual(parsed.deadline, null);
     assert.strictEqual(parsed.hasDate, true);
+  });
+
+  it("preserves explicit times from parsed start-date title phrases", () => {
+    const referenceDate = new Date(2026, 0, 5, 9, 0, 0);
+    const parsed = parseTitleDates("Test task from next week 5pm", { referenceDate });
+    const startFrom = new Date(parsed.startFrom);
+    assert.strictEqual(parsed.title, "Test task");
+    assert.strictEqual(startFrom.getHours(), 17);
+    assert.strictEqual(startFrom.getMinutes(), 0);
+    assert.strictEqual(parsed.deadline, null);
   });
 
   it("handles titles without dates", () => {
@@ -173,6 +198,16 @@ describe("utils date parsing", () => {
     const parsed = parseTitleDates("Due tomorrow Report", { referenceDate });
     assert.strictEqual(parsed.title, "Report");
     assert.strictEqual(parsed.deadline, parseLocalDateInput("2026-01-06"));
+  });
+
+  it("preserves explicit times from parsed deadline title phrases", () => {
+    const referenceDate = new Date(2026, 0, 5, 9, 0, 0);
+    const parsed = parseTitleDates("Submit taxes due Friday 3:30pm", { referenceDate });
+    const deadline = new Date(parsed.deadline);
+    assert.strictEqual(parsed.title, "Submit taxes");
+    assert.strictEqual(deadline.getHours(), 15);
+    assert.strictEqual(deadline.getMinutes(), 30);
+    assert.strictEqual(parsed.startFrom, null);
   });
 
   it("extracts ranges when both start and end are present", () => {

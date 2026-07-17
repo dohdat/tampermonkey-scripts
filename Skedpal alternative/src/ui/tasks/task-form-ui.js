@@ -50,6 +50,7 @@ import { renderTaskFormAttachments } from "./task-form-attachments.js";
 import { getTaskScheduleGroupEditValues, renderTaskScheduleGroupOptions, setTaskScheduleGroupValue } from "./task-schedule-group-form.js";
 import { setTaskTitleValue } from "./task-title-field.js";
 import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
+import { toDateTimeInputValue } from "../date-picker-utils.js";
 export {
   handleTaskTitleConversionPreviewClick,
   handleTaskTitleInputBackspace,
@@ -108,6 +109,14 @@ function setTaskFormCopy(copy) {
   if (taskModalTitle) {taskModalTitle.textContent = copy.title;}
   if (taskModalSubtitle) {taskModalSubtitle.textContent = copy.subtitle;}
   if (taskModalSubmit) {taskModalSubmit.textContent = copy.submit;}
+}
+
+function formatTaskDatePickerInputValue(value = "") {
+  if (!value || /^\d{4}-\d{2}-\d{2}$/.test(value)) {return value || "";}
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {return value;}
+  const isMidnight = (date.getHours() === 0 && date.getMinutes() === 0) || (date.getUTCHours() === 0 && date.getUTCMinutes() === 0);
+  return isMidnight ? value.slice(0, TEN) : toDateTimeInputValue(date);
 }
 
 function formatTaskCreatedHelperText(createdAt) {
@@ -317,9 +326,9 @@ function setTaskFormBasics({
   document.getElementById("task-priority").value = String(priority || DEFAULT_TASK_PRIORITY);
   applyPrioritySelectColor(taskPriorityInput);
   notifyPriorityChange();
-  taskDeadlineInput.value = deadline ? deadline.slice(0, TEN) : "";
+  taskDeadlineInput.value = formatTaskDatePickerInputValue(deadline);
   syncTaskDeadlineNotificationUi();
-  taskStartFromInput.value = startFrom ? startFrom.slice(0, TEN) : "";
+  taskStartFromInput.value = formatTaskDatePickerInputValue(startFrom);
   syncTaskDateClearButtons();
   renderTaskAvailabilityRules(availabilityRules);
   renderTaskTimeMapOverrides(timeMapOverrides);

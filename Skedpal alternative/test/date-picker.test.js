@@ -537,7 +537,7 @@ describe("date picker suggested quick picks", () => {
     const firstQuick = timeQuick.children[0];
     const expectedValue = firstQuick.dataset.datePickerTimeQuick;
     assert.strictEqual(firstQuick.children[0].textContent, "+1h");
-    assert.ok(expectedValue.includes("T"));
+    assert.ok(expectedValue.includes(" PM") || expectedValue.includes(" AM"));
     timeQuick.dispatchEvent({ type: "click", target: firstQuick });
 
     assert.strictEqual(input.value, "2026-01-20");
@@ -551,6 +551,12 @@ describe("date picker suggested quick picks", () => {
 
     assert.strictEqual(openDatePickerForInput(input), true);
     assert.strictEqual(timeToggle.attributes["aria-checked"], "true");
+    input.value = new originalDate(2026, 6, 25, 17, 0, 0).toISOString();
+    assert.strictEqual(openDatePickerForInput(input), true);
+    assert.strictEqual(timeToggle.attributes["aria-checked"], "true");
+    assert.strictEqual(timeHour.textContent, "05");
+    assert.strictEqual(timeMinute.textContent, "00");
+    assert.strictEqual(timeMeridiem.textContent, "PM");
     const indefiniteQuick = quickLater.children.find(
       (child) => child.dataset.datePickerQuick === SUBSECTION_HOLD_UNTIL_RELEASE
     );

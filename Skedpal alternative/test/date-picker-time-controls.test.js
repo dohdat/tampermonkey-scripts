@@ -9,6 +9,7 @@ import {
   renderTimeControls,
   stepDatePickerTime
 } from "../src/ui/date-picker-time-controls.js";
+import { toDateTimeInputValue } from "../src/ui/date-picker-utils.js";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -117,7 +118,7 @@ describe("date picker time controls", () => {
     assert.strictEqual(stepDatePickerTime(state, "unknown", 1), null);
     assert.strictEqual(stepDatePickerTime({ supportsTime: false }, "hour", 1), null);
 
-    assert.strictEqual(getTimeControlDateValue(state), selectedDate.toISOString());
+    assert.strictEqual(getTimeControlDateValue(state), toDateTimeInputValue(selectedDate));
     state.timeEnabled = false;
     assert.strictEqual(getTimeControlDateValue(state), "2026-01-10");
 

@@ -418,7 +418,7 @@ wireDomRefs();
 const sectionsModule = await import("../src/ui/sections.js");
 const favoritesModule = await import("../src/ui/sections-favorites.js");
 const sectionsDataModule = await import("../src/ui/sections-data.js");
-const { hasRequiredTimeMapSelection } = await import("../src/ui/sections-helpers.js");
+const { formatTemplateDate, hasRequiredTimeMapSelection } = await import("../src/ui/sections-helpers.js");
 const { handleSectionSubsectionActions } = await import("../src/ui/tasks/task-list-section-actions.js");
 const { promptForSubsectionHoldUntil } = await import("../src/ui/tasks/subsection-hold-date-picker.js");
 const { SUBSECTION_HOLD_UNTIL_RELEASE } = await import("../src/constants.js");
@@ -1090,6 +1090,14 @@ describe("sections ui", () => {
     assert.strictEqual(hasRequiredTimeMapSelection(["external-calendar:cal-1"]), false);
     assert.strictEqual(hasRequiredTimeMapSelection([]), false);
     assert.strictEqual(hasRequiredTimeMapSelection(null), false);
+  });
+
+  it("formats template date fields without dropping selected times", () => {
+    assert.strictEqual(formatTemplateDate(""), "");
+    assert.strictEqual(formatTemplateDate("2026-01-10"), "2026-01-10");
+    assert.strictEqual(formatTemplateDate("2026-01-10T00:00:00.000Z"), "2026-01-10");
+    assert.strictEqual(formatTemplateDate("2026-01-10T15:30:00.000Z"), "2026-01-10 7:30 AM");
+    assert.strictEqual(formatTemplateDate("not-a-date"), "not-a-date");
   });
 
   it("inherits parent subsection template when adding a child", () => {

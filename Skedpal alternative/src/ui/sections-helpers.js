@@ -10,6 +10,7 @@ import {
 import { repeatStore } from "./repeat.js";
 import { parseMinutesInputValue } from "./duration-utils.js";
 import { isExternalCalendarTimeMapId } from "./utils.js";
+import { toDateTimeInputValue } from "./date-picker-utils.js";
 
 export const DEFAULT_SUBSECTION_TEMPLATE = {
   title: "",
@@ -51,7 +52,11 @@ export function resolveSubsectionRepeatSelection() {
 }
 
 export function formatTemplateDate(value) {
-  return value ? value.slice(0, TEN) : "";
+  if (!value || /^\d{4}-\d{2}-\d{2}$/.test(value)) {return value || "";}
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {return value;}
+  const isMidnight = (date.getHours() === 0 && date.getMinutes() === 0) || (date.getUTCHours() === 0 && date.getUTCMinutes() === 0);
+  return isMidnight ? value.slice(0, TEN) : toDateTimeInputValue(date);
 }
 
 export function getInputValue(input, fallback = "") {

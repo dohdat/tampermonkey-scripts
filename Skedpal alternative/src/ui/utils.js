@@ -31,6 +31,7 @@ import {
 } from "./constants.js";
 import { DEFAULT_SCHEDULING_HORIZON_DAYS } from "../data/db.js";
 import { normalizeTimeMapOverrides } from "../core/scheduler/availability-utils.js";
+import { parseLocalDateOnlyInput, parseReadableDateTimeInput } from "./date-time-input.js";
 
 function buildZoomParam(filter) {
   if (!filter) {return "";}
@@ -295,22 +296,13 @@ export function isStartFromNotToday(startFrom, now) {
   return startKey > todayKey;
 }
 
-export function parseLocalDateInput(value) {
-  if (!value) {return null;}
-  const parts = value.split("-").map((part) => Number(part));
-  if (parts.length !== THREE || parts.some((part) => !Number.isFinite(part))) {return null;}
-  const [year, month, day] = parts;
-  const localDate = new Date(year, month - 1, day, 0, 0, 0, 0);
-  if (Number.isNaN(localDate.getTime())) {return null;}
-  if (
-    localDate.getFullYear() !== year ||
-    localDate.getMonth() !== month - 1 ||
-    localDate.getDate() !== day
-  ) {
-    return null;
-  }
-  return localDate.toISOString();
+function parseDateTimeInput(value) {
+  const readableDateTime = parseReadableDateTimeInput(value);
+  if (readableDateTime) {return readableDateTime.toISOString();}
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(value)) {return null;}
+  const dateTime = new Date(value); return Number.isNaN(dateTime.getTime()) ? null : value;
 }
+export function parseLocalDateInput(value) { const date = value ? parseLocalDateOnlyInput(value) : null; return value ? (parseDateTimeInput(value) || date?.toISOString() || null) : null; }
 
 function normalizeRepeatAnchorValue(value) {
   if (!value) {return null;}

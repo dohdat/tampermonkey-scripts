@@ -7,7 +7,8 @@ import {
   getMonthLabel,
   parseDateInputValue,
   parseDatePickerValue,
-  toDateInputValue
+  toDateInputValue,
+  toDateTimeInputValue
 } from "./date-picker-utils.js";
 import { ENTER_KEY, ESC_KEY, NEXT_MONTH_OFFSET, SPACE_KEY } from "../constants.js";
 import { buildReportDelaySuggestions } from "./date-picker-suggestions.js";
@@ -291,7 +292,7 @@ function resolveInitialPickerSelection(input, now, supportsTime, timeEnabled = f
   if (supportsTime && DATE_ONLY_VALUE_PATTERN.test(inputValue)) {
     selectedDate.setHours(now.getHours(), now.getMinutes(), 0, 0);
   }
-  if (supportsTime && timeEnabled) {return { selectedDate, selectedValue: selectedDate.toISOString() };}
+  if (supportsTime && timeEnabled) {return { selectedDate, selectedValue: toDateTimeInputValue(selectedDate) };}
   return { selectedDate, selectedValue: inputValue || toDateInputValue(selectedDate) };
 }
 
@@ -367,7 +368,7 @@ function selectDateTime(state, nodes, date, value = "") {
   if (!date) {return;}
   state.selectedDate = date;
   state.timeEnabled = true;
-  state.selectedValue = value || date.toISOString();
+  state.selectedValue = value || toDateTimeInputValue(date);
   state.viewDate = new Date(date.getFullYear(), date.getMonth(), 1);
   refreshPickerSelection(state, nodes);
   renderCalendar(state, nodes);
@@ -474,7 +475,7 @@ function createTimeSpinnerHandler(state, nodes) {
     const direction = Number(btn.dataset.datePickerTimeDirection || 1);
     const date = stepDatePickerTime(state, btn.dataset.datePickerTimeStep, direction);
     if (!date) {return;}
-    selectDateTime(state, nodes, date, date.toISOString());
+    selectDateTime(state, nodes, date, toDateTimeInputValue(date));
   }
   return onTimeSpinnerClick;
 }

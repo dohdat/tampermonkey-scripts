@@ -1,7 +1,8 @@
 import {
   buildHourQuickOptions,
   formatShortDateLabel,
-  toDateInputValue
+  toDateInputValue,
+  toDateTimeInputValue
 } from "./date-picker-utils.js";
 import {
   FIFTEEN,
@@ -127,5 +128,5 @@ export function stepDatePickerTime(state, part, direction) {
 }
 
 export function getTimeControlDateValue(state) {
-  return state.timeEnabled ? state.selectedDate.toISOString() : toDateInputValue(state.selectedDate);
+  return state.timeEnabled ? toDateTimeInputValue(state.selectedDate) : toDateInputValue(state.selectedDate);
 }

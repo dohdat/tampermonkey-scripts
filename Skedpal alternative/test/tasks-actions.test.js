@@ -185,6 +185,7 @@ const { mergeReminderEntries } = await import("../src/ui/tasks/task-reminders-he
 const {
   TASK_DEADLINE_NOTIFICATION_SOURCE
 } = await import("../src/ui/constants.js");
+const { formatLocalDateInputValue } = await import("../src/ui/title-date-utils.js");
 
 const repeatSelect = new FakeElement("select");
 const subtaskScheduleSelect = new FakeElement("select");
@@ -396,6 +397,8 @@ describe("task form helpers", () => {
 
 describe("task action state", () => {
   it("builds parsed task values and repeat selections from title parsing", () => {
+    const deadline = new Date(2026, 4, 4, 0, 0, 0).toISOString();
+    const startFrom = new Date(2026, 4, 2, 0, 0, 0).toISOString();
     const parsed = buildParsedTaskFormValues(
       {
         title: "Review spec tomorrow",
@@ -404,11 +407,11 @@ describe("task action state", () => {
       },
       {
         title: "Review spec",
-        deadline: "2026-05-04T00:00:00.000Z",
-        startFrom: "2026-05-02T00:00:00.000Z",
+        deadline,
+        startFrom,
         repeat: { type: "custom", unit: "week" }
       },
-      (date) => date.toISOString().slice(0, 10)
+      formatLocalDateInputValue
     );
 
     assert.deepStrictEqual(parsed, {
@@ -431,6 +434,19 @@ describe("task action state", () => {
         repeatSelection: null
       }
     );
+  });
+
+  it("preserves parsed task values with explicit times", () => {
+    const deadline = new Date(2026, 4, 8, 15, 30, 0).toISOString();
+    const startFrom = new Date(2026, 4, 2, 17, 0, 0).toISOString();
+    const parsed = buildParsedTaskFormValues(
+      { title: "Timed task", deadline: "", startFrom: "" },
+      { title: "Timed task", deadline, startFrom },
+      formatLocalDateInputValue
+    );
+
+    assert.strictEqual(parsed.values.deadline, deadline);
+    assert.strictEqual(parsed.values.startFrom, startFrom);
   });
 
   it("builds task payloads with notes reminders time maps and schedule resets", () => {
@@ -1181,8 +1197,8 @@ describe("tasks actions", () => {
     assert.deepStrictEqual(savedTasks, [{
       id: "task-1",
       title: "Review spec",
-      deadline: "2026-05-08",
-      startFrom: "2026-05-02",
+      deadline: "2026-05-08T12:00:00.000Z",
+      startFrom: "2026-05-02T12:00:00.000Z",
       notes: "Updated notes",
       timeMapIds: ["tm-2"],
       reminders: [{ id: "new-rem" }],

@@ -14,16 +14,24 @@ import {
   preserveOrClearTaskSchedule
 } from "./task-schedule-preservation.js";
 
+function formatParsedTaskDateValue(value, formatLocalDateInputValue) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {return value;}
+  return date.getHours() === 0 && date.getMinutes() === 0
+    ? formatLocalDateInputValue(date)
+    : value;
+}
+
 export function buildParsedTaskFormValues(values, parsed = {}, formatLocalDateInputValue) {
   const nextValues = { ...values };
   if (parsed.title !== nextValues.title) {
     nextValues.title = parsed.title;
   }
   if (parsed.deadline) {
-    nextValues.deadline = formatLocalDateInputValue(new Date(parsed.deadline));
+    nextValues.deadline = formatParsedTaskDateValue(parsed.deadline, formatLocalDateInputValue);
   }
   if (parsed.startFrom) {
-    nextValues.startFrom = formatLocalDateInputValue(new Date(parsed.startFrom));
+    nextValues.startFrom = formatParsedTaskDateValue(parsed.startFrom, formatLocalDateInputValue);
   }
   return {
     values: nextValues,

@@ -12,7 +12,8 @@ import {
   getMonthData,
   parseDateInputValue,
   parseDatePickerValue,
-  toDateInputValue
+  toDateInputValue,
+  toDateTimeInputValue
 } from "../src/ui/date-picker-utils.js";
 
 describe("date picker utils", () => {
@@ -61,7 +62,7 @@ describe("date picker utils", () => {
       quick.map((option) => option.label),
       ["+1h", "+2h", "+4h", "+6h"]
     );
-    assert.strictEqual(quick[1].value, addHours(base, 2).toISOString());
+    assert.strictEqual(quick[1].value, toDateTimeInputValue(addHours(base, 2)));
     assert.strictEqual(parseDatePickerValue(quick[1].value).getTime(), addHours(base, 2).getTime());
   });
 

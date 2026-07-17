@@ -11,6 +11,7 @@ import {
   TWENTY_ONE,
   TWO
 } from "../constants.js";
+import { formatReadableDateTimeInput, parseReadableDateTimeInput } from "./date-time-input.js";
 
 function getDaysInMonth(year, monthIndex) {
   return new Date(year, monthIndex + 1, 0).getDate();
@@ -22,6 +23,10 @@ export function toDateInputValue(date) {
   const month = `${date.getMonth() + 1}`.padStart(TWO, "0");
   const day = `${date.getDate()}`.padStart(TWO, "0");
   return `${year}-${month}-${day}`;
+}
+
+export function toDateTimeInputValue(date) {
+  return formatReadableDateTimeInput(date);
 }
 
 export function parseDateInputValue(value) {
@@ -104,7 +109,7 @@ function buildHourQuickOption(baseDate, hours) {
   return {
     label: `+${hours}h`,
     date,
-    value: date.toISOString(),
+    value: toDateTimeInputValue(date),
     metaLabel: formatShortTimeLabel(date)
   };
 }
@@ -112,6 +117,8 @@ function buildHourQuickOption(baseDate, hours) {
 export function parseDatePickerValue(value) {
   const localDate = parseDateInputValue(value);
   if (localDate) {return localDate;}
+  const localDateTime = parseReadableDateTimeInput(value);
+  if (localDateTime) {return localDateTime;}
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 }

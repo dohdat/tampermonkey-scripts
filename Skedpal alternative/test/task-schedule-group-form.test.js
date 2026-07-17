@@ -7,6 +7,7 @@ import {
   getTaskScheduleGroupEditValues,
   getTaskScheduleGroupFormValues,
   openTaskScheduleGroupPanel,
+  positionTaskScheduleGroupPanel,
   renderTaskScheduleGroupOptions,
   setTaskScheduleGroupValue,
   syncTaskScheduleGroupIdFromName,
@@ -42,8 +43,30 @@ describe("task schedule group form", () => {
       this.dataset = {};
       this.hidden = false;
       this.listeners = {};
+      this.nextSibling = null;
+      this.parentNode = null;
+      this.style = {};
       this.textContent = "";
       this.value = "";
+    }
+
+    appendChild(child) {
+      child.parentNode = this;
+      child.nextSibling = null;
+      this.children.push(child);
+      return child;
+    }
+
+    insertBefore(child, nextSibling) {
+      child.parentNode = this;
+      child.nextSibling = nextSibling || null;
+      const index = this.children.indexOf(nextSibling);
+      if (index === -1) {
+        this.children.push(child);
+      } else {
+        this.children.splice(index, 0, child);
+      }
+      return child;
     }
 
     addEventListener(type, handler) {
@@ -65,6 +88,10 @@ describe("task schedule group form", () => {
 
     closest(selector) {
       return this.attributes[selector] ? this : null;
+    }
+
+    contains(target) {
+      return target === this || this.children.includes(target);
     }
 
     setAttribute(name, value) {
@@ -278,6 +305,55 @@ describe("task schedule group form", () => {
 
     assert.strictEqual(panel.classList.contains("hidden"), true);
     assert.strictEqual(input.attributes["aria-expanded"], "false");
+  });
+
+  it("positions the task schedule group panel against the viewport", () => {
+    const originalWindow = global.window;
+    const originalDocument = global.document;
+    global.window = { innerWidth: 600, innerHeight: 480 };
+    const body = new FakeElement();
+    global.document = {
+      body,
+      documentElement: { clientWidth: 600, clientHeight: 480 }
+    };
+    const input = {
+      value: "",
+      getBoundingClientRect: () => ({
+        left: 48,
+        bottom: 140,
+        width: 260
+      })
+    };
+    const originalParent = new FakeElement();
+    const panel = new FakeElement();
+    originalParent.appendChild(panel);
+    const domRefs = {
+      taskScheduleGroupNameInput: input,
+      taskScheduleGroupPanel: panel,
+      taskScheduleGroupOptions: { children: [] },
+      taskScheduleGroupEmptyState: { classList: new FakeClassList() }
+    };
+
+    try {
+      assert.strictEqual(positionTaskScheduleGroupPanel(domRefs), true);
+      assert.strictEqual(panel.parentNode, body);
+      assert.strictEqual(panel.classList.contains("task-schedule-group-panel--floating"), true);
+      assert.strictEqual(panel.style.left, "48px");
+      assert.strictEqual(panel.style.top, "146px");
+      assert.strictEqual(panel.style.width, "260px");
+      assert.strictEqual(panel.style.maxHeight, "322px");
+
+      closeTaskScheduleGroupPanel(domRefs);
+      assert.strictEqual(panel.parentNode, originalParent);
+      assert.strictEqual(panel.classList.contains("task-schedule-group-panel--floating"), false);
+      assert.strictEqual(panel.style.left, "");
+      assert.strictEqual(panel.style.top, "");
+      assert.strictEqual(panel.style.width, "");
+      assert.strictEqual(panel.style.maxHeight, "");
+    } finally {
+      global.window = originalWindow;
+      global.document = originalDocument;
+    }
   });
 
   it("closes the schedule group dropdown after selecting an option", () => {

@@ -4,6 +4,7 @@ import {
   closeTaskScheduleGroupPanel,
   filterTaskScheduleGroupOptions,
   openTaskScheduleGroupPanel,
+  positionTaskScheduleGroupPanel,
   syncTaskScheduleGroupClearButton,
   syncTaskScheduleGroupIdFromName
 } from "./task-schedule-group-form.js";
@@ -45,6 +46,10 @@ export function setupTaskScheduleGroupListeners(domRefs, cleanupFns, options = {
   const handleInputFocus = () => openTaskScheduleGroupPanel(domRefs);
   const handleInputClick = () => openTaskScheduleGroupPanel(domRefs);
   const handleClearClick = () => handleTaskScheduleGroupClearClick(domRefs);
+  const repositionOpenPanel = () => {
+    if (domRefs.taskScheduleGroupPanel?.classList?.contains?.("hidden")) {return;}
+    positionTaskScheduleGroupPanel(domRefs);
+  };
   const handleOptionClick = (event) => {
     const option = event?.target?.closest?.('[data-task-schedule-group-option="true"]');
     if (!option) {return;}
@@ -53,6 +58,7 @@ export function setupTaskScheduleGroupListeners(domRefs, cleanupFns, options = {
   };
   const handleDocumentMouseDown = (event) => {
     if (event?.target?.closest?.(`[data-test-skedpal="${inputWrapTestId}"]`)) {return;}
+    if (domRefs.taskScheduleGroupPanel?.contains?.(event?.target)) {return;}
     closeTaskScheduleGroupPanel(domRefs);
   };
   input.addEventListener("input", syncScheduleGroupClear);
@@ -62,6 +68,8 @@ export function setupTaskScheduleGroupListeners(domRefs, cleanupFns, options = {
   clearBtn.addEventListener("click", handleClearClick);
   domRefs.taskScheduleGroupOptions?.addEventListener?.("click", handleOptionClick);
   document.addEventListener("mousedown", handleDocumentMouseDown);
+  globalThis.window?.addEventListener?.("resize", repositionOpenPanel);
+  globalThis.window?.addEventListener?.("scroll", repositionOpenPanel, true);
   syncScheduleGroupClear();
   cleanupFns.push(() => input.removeEventListener("input", syncScheduleGroupClear));
   cleanupFns.push(() => input.removeEventListener("change", syncScheduleGroupClear));
@@ -70,4 +78,6 @@ export function setupTaskScheduleGroupListeners(domRefs, cleanupFns, options = {
   cleanupFns.push(() => clearBtn.removeEventListener("click", handleClearClick));
   cleanupFns.push(() => domRefs.taskScheduleGroupOptions?.removeEventListener?.("click", handleOptionClick));
   cleanupFns.push(() => document.removeEventListener("mousedown", handleDocumentMouseDown));
+  cleanupFns.push(() => globalThis.window?.removeEventListener?.("resize", repositionOpenPanel));
+  cleanupFns.push(() => globalThis.window?.removeEventListener?.("scroll", repositionOpenPanel, true));
 }

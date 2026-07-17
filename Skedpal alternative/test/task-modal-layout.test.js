@@ -55,6 +55,10 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-modal-section-organization-grid"'));
     assert.ok(markup.includes('class="task-modal__section-grid task-modal__section-grid--organization"'));
     assert.ok(markup.includes('class="task-modal__section task-modal__section--organization"'));
+    assert.ok(markup.includes('data-test-skedpal="task-organization-more"'));
+    assert.ok(markup.includes('data-test-skedpal="task-organization-more-summary"'));
+    assert.ok(markup.includes('data-test-skedpal="task-organization-more-grid"'));
+    assert.ok(markup.includes('Task batch, template, zone'));
     assert.ok(markup.includes('class="field task-organization-control" data-test-skedpal="task-section-field"'));
     assert.ok(markup.includes('class="field task-organization-control" data-test-skedpal="task-subsection-field"'));
     assert.ok(markup.includes('class="field task-modal__optional-field task-organization-control" data-test-skedpal="task-template-field"'));
@@ -128,7 +132,11 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-modal__section-grid--organization{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:var(--space-0-75);padding:var(--space-0-75)}"));
     assert.ok(styles.includes(".task-modal__section-grid--organization .task-modal__optional-field{max-width:none}"));
     assert.ok(styles.includes(".task-organization-control{min-width:0;width:100%;max-width:none}"));
+    assert.ok(styles.includes(".task-organization-more{grid-column:1/-1;min-width:0;overflow:visible}"));
+    assert.ok(styles.includes(".task-organization-more__summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--space-0-45);min-height:var(--size-24px);padding:0 var(--space-0-25);border:0;border-radius:0;background:transparent;"));
+    assert.ok(styles.includes(".task-organization-more__grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:var(--space-0-75);padding-top:var(--space-0-75)}"));
     assert.ok(styles.includes("@media (max-width:640px){.task-modal__section-grid--organization{grid-template-columns:1fr}}"));
+    assert.ok(styles.includes("@media (max-width:767px){.task-organization-more__grid{grid-template-columns:1fr}}"));
     assert.ok(styles.includes(".task-modal__optional-field{max-width:var(--size-210px);width:100%}"));
     assert.ok(styles.includes(".task-modal__optional-field .field-label{font-size:var(--font-size-xs);color:var(--color-slate-400)}"));
     assert.ok(styles.includes("@media (max-width:767px){.task-modal__optional-field{max-width:none}}"));
@@ -174,6 +182,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes("select.field-input option,select.field-input optgroup{background:var(--color-slate-900);color:var(--color-slate-200)}"));
     assert.ok(styles.includes(".task-subsection-search-panel{z-index:120;background:var(--color-slate-900);isolation:isolate}"));
     assert.ok(styles.includes(".task-subsection-search-option{background:var(--color-slate-900);border-radius:0}"));
+    assert.ok(styles.includes(".task-schedule-group-panel--floating{position:fixed!important;right:auto!important;z-index:calc(var(--z-modal) + 6);overflow-y:auto}"));
     assert.ok(styles.includes(".btn:disabled{cursor:not-allowed;opacity:.5;box-shadow:none}"));
     assert.ok(styles.includes(".btn.primary:disabled{background:var(--color-slate-700);border-color:var(--color-slate-700);color:var(--color-slate-400)}"));
   });

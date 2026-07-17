@@ -12,7 +12,8 @@ import {
 } from "../src/ui/constants.js";
 import {
   REMINDER_CADENCE_REPEAT,
-  REMINDER_REPEAT_MODE_LAST_REMINDER
+  REMINDER_REPEAT_MODE_LAST_REMINDER,
+  TASK_DEADLINE_NOTIFICATION_SOURCE
 } from "../src/constants.js";
 import {
   buildQuickAddTaskPayload,
@@ -216,6 +217,34 @@ describe("task add row helpers", () => {
     assert.strictEqual(recurringReminder.cadence, REMINDER_CADENCE_REPEAT);
     assert.strictEqual(recurringReminder.repeatMode, REMINDER_REPEAT_MODE_LAST_REMINDER);
     assert.notStrictEqual(oneTimeReminder.cadence, REMINDER_CADENCE_REPEAT);
+  });
+
+  it("adds the default deadline notification for quick-add timed due dates", () => {
+    const now = new Date(2026, 6, 17, 9, 0, 0);
+    const payload = buildQuickAddTaskPayload({
+      id: "task-timed-deadline",
+      title: "Test task due next week 6pm",
+      sectionId: "section-b",
+      subsectionId: "sub-1",
+      tasks: [],
+      settings: {},
+      now
+    });
+    const expectedDeadline = new Date(2026, 6, 24, 18, 0, 0).toISOString();
+    const deadlineReminder = payload.reminders.find(
+      (entry) => entry.source === TASK_DEADLINE_NOTIFICATION_SOURCE
+    );
+
+    assert.strictEqual(payload.title, "Test task");
+    assert.strictEqual(parseLocalDateInput(payload.deadline), expectedDeadline);
+    assert.ok(deadlineReminder);
+    assert.strictEqual(deadlineReminder.offsetValue, 1);
+    assert.strictEqual(deadlineReminder.offsetUnit, "days");
+    assert.strictEqual(deadlineReminder.deadline, expectedDeadline);
+    assert.strictEqual(
+      deadlineReminder.remindAt,
+      new Date(new Date(expectedDeadline).getTime() - 24 * 60 * 60 * 1000).toISOString()
+    );
   });
 
   it("builds quick-add subtasks from a subsection default template", () => {

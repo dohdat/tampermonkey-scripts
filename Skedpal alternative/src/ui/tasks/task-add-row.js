@@ -33,6 +33,7 @@ import {
   serializeTitleLiteralList
 } from "../title-date-utils.js";
 import { mergeReminderEntries } from "./task-reminders-helpers.js";
+import { resolveDeadlineNotificationReminders } from "./task-deadline-notifications.js";
 import {
   resolveQuickAddContext,
   resolveQuickAddDefaults
@@ -192,6 +193,15 @@ function resolveQuickAddDateRange(parsedStartFrom, parsedDeadline, defaults) {
     deadlineSource: parsedDeadline ? "parsed" : "existing"
   });
 }
+function resolveQuickAddRemindersWithDeadlineNotification(reminders, dateRange, now, shouldAdd) {
+  if (!shouldAdd || !dateRange?.deadline) {return reminders;}
+  return resolveDeadlineNotificationReminders(reminders, {
+    deadline: dateRange.deadline,
+    deadlineNotification: {
+      enabled: true
+    }
+  }, now);
+}
 function buildQuickAddBasePayload({
   id,
   title,
@@ -286,7 +296,13 @@ function buildQuickAddPayload({
   const reminderTask = { timeMapIds: defaults.timeMapIds, availabilityRules: defaults.availabilityRules, timeMapOverrides: defaults.timeMapOverrides };
   const reminderOptions = { task: reminderTask, timeMaps: state.tasksTimeMapsCache || [], settings };
   const templateReminders = mergeReminderEntries([], templateReminderDays, now, { ...reminderOptions, cadence: REMINDER_CADENCE_REPEAT, repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER }).reminders;
-  const reminders = mergeReminderEntries(templateReminders, parsedReminderDays || [], now, reminderOptions).reminders;
+  const mergedReminders = mergeReminderEntries(templateReminders, parsedReminderDays || [], now, reminderOptions).reminders;
+  const reminders = resolveQuickAddRemindersWithDeadlineNotification(
+    mergedReminders,
+    dateRange,
+    now,
+    Boolean(parsedDeadline)
+  );
   const basePayload = buildQuickAddBasePayload({
     id,
     title,
@@ -313,7 +329,7 @@ export function buildQuickAddTaskPayload({
   titleLiterals = [],
   now = new Date()
 } = {}) {
-  const parsed = parseTitleDates(title, { literals: titleLiterals });
+  const parsed = parseTitleDates(title, { literals: titleLiterals, referenceDate: now });
   const trimmedTitle = (parsed.title || "").trim().slice(0, TASK_TITLE_MAX_LENGTH);
   if (parentTask) {
     return buildQuickAddPayload({

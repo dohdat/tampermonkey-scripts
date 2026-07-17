@@ -618,29 +618,12 @@
                   <option value="sequential-single">Sequential (One at a time)</option>
                 </select>
               </label>
-              <div
-                class="field task-modal__optional-field task-organization-control"
-                id="task-schedule-group-wrap"
-                data-test-skedpal="task-schedule-group-wrap"
-              >
-                <span class="field-label" data-test-skedpal="task-schedule-group-label">Task batch</span>
-                <div class="field-input-wrap task-schedule-group-search-wrap" data-test-skedpal="task-schedule-group-input-wrap">
-                  <input
-                    id="task-schedule-group-name"
-                    type="text"
-                    class="field-input pr-16"
-                    placeholder="Choose or type a batch"
-                    autocomplete="off"
-                    aria-controls="task-schedule-group-panel"
-                    aria-expanded="false"
-                    data-test-skedpal="task-schedule-group-name"
-                  />
-                  <span
-                    class="priority-dropdown__caret task-schedule-group-caret"
-                    aria-hidden="true"
-                    data-test-skedpal="task-schedule-group-caret"
-                  >
-                    <svg viewBox="0 0 20 20" aria-hidden="true">
+              <details class="task-organization-more task-modal__section-full" data-test-skedpal="task-organization-more">
+                <summary class="task-organization-more__summary" data-test-skedpal="task-organization-more-summary">
+                  <span class="task-organization-more__label" data-test-skedpal="task-organization-more-label">More options</span>
+                  <span class="task-organization-more__hint" data-test-skedpal="task-organization-more-hint">Task batch, template, zone</span>
+                  <span class="task-organization-more__caret" aria-hidden="true" data-test-skedpal="task-organization-more-caret">
+                    <svg viewBox="0 0 20 20" aria-hidden="true" data-test-skedpal="task-organization-more-caret-icon">
                       <path
                         d="m5 7 5 5 5-5"
                         fill="none"
@@ -651,86 +634,123 @@
                       ></path>
                     </svg>
                   </span>
-                  <button
-                    id="task-schedule-group-clear"
-                    type="button"
-                    class="modal-close-btn field-clear-btn hidden"
-                    aria-label="Clear task batch"
-                    data-test-skedpal="task-schedule-group-clear"
-                  >
-                    <svg
-                      class="modal-close-icon"
-                      aria-hidden="true"
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      data-test-skedpal="task-schedule-group-clear-icon"
-                    >
-                      <path
-                        stroke="currentColor"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M6 18 17.94 6M18 18 6.06 6"
-                      ></path>
-                    </svg>
-                    <span class="sr-only" data-test-skedpal="task-schedule-group-clear-label">Clear task batch</span>
-                  </button>
+                </summary>
+                <div class="task-organization-more__grid" data-test-skedpal="task-organization-more-grid">
                   <div
-                    id="task-schedule-group-panel"
-                    class="task-subsection-search-panel task-schedule-group-panel hidden absolute left-0 top-full w-full border border-slate-700 shadow-2xl"
-                    data-test-skedpal="task-schedule-group-panel"
-                    role="listbox"
+                    class="field task-modal__optional-field task-organization-control"
+                    id="task-schedule-group-wrap"
+                    data-test-skedpal="task-schedule-group-wrap"
                   >
-                    <div
-                      id="task-schedule-group-options"
-                      class="max-h-[220px] overflow-y-auto py-1"
-                      data-test-skedpal="task-schedule-group-options"
-                    ></div>
-                    <div
-                      id="task-schedule-group-empty"
-                      class="hidden px-3 py-2 text-sm text-slate-400"
-                      data-test-skedpal="task-schedule-group-empty"
-                    >No matching task batches.</div>
+                    <span class="field-label" data-test-skedpal="task-schedule-group-label">Task batch</span>
+                    <div class="field-input-wrap task-schedule-group-search-wrap" data-test-skedpal="task-schedule-group-input-wrap">
+                      <input
+                        id="task-schedule-group-name"
+                        type="text"
+                        class="field-input pr-16"
+                        placeholder="Choose or type a batch"
+                        autocomplete="off"
+                        aria-controls="task-schedule-group-panel"
+                        aria-expanded="false"
+                        data-test-skedpal="task-schedule-group-name"
+                      />
+                      <span
+                        class="priority-dropdown__caret task-schedule-group-caret"
+                        aria-hidden="true"
+                        data-test-skedpal="task-schedule-group-caret"
+                      >
+                        <svg viewBox="0 0 20 20" aria-hidden="true">
+                          <path
+                            d="m5 7 5 5 5-5"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.6"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          ></path>
+                        </svg>
+                      </span>
+                      <button
+                        id="task-schedule-group-clear"
+                        type="button"
+                        class="modal-close-btn field-clear-btn hidden"
+                        aria-label="Clear task batch"
+                        data-test-skedpal="task-schedule-group-clear"
+                      >
+                        <svg
+                          class="modal-close-icon"
+                          aria-hidden="true"
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 24 24"
+                          data-test-skedpal="task-schedule-group-clear-icon"
+                        >
+                          <path
+                            stroke="currentColor"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M6 18 17.94 6M18 18 6.06 6"
+                          ></path>
+                        </svg>
+                        <span class="sr-only" data-test-skedpal="task-schedule-group-clear-label">Clear task batch</span>
+                      </button>
+                      <div
+                        id="task-schedule-group-panel"
+                        class="task-subsection-search-panel task-schedule-group-panel hidden absolute left-0 top-full w-full border border-slate-700 shadow-2xl"
+                        data-test-skedpal="task-schedule-group-panel"
+                        role="listbox"
+                      >
+                        <div
+                          id="task-schedule-group-options"
+                          class="max-h-[220px] overflow-y-auto py-1"
+                          data-test-skedpal="task-schedule-group-options"
+                        ></div>
+                        <div
+                          id="task-schedule-group-empty"
+                          class="hidden px-3 py-2 text-sm text-slate-400"
+                          data-test-skedpal="task-schedule-group-empty"
+                        >No matching task batches.</div>
+                      </div>
+                    </div>
                   </div>
+                  <label class="field task-modal__optional-field task-organization-control" data-test-skedpal="task-template-field">
+                    <span class="field-label" data-test-skedpal="task-template-label">
+                      Template
+                    </span>
+                    <select
+                      id="task-template-select"
+                      class="field-input"
+                      data-test-skedpal="task-template-select"
+                    >
+                      <option
+                        value=""
+                        selected
+                        disabled
+                        data-test-skedpal="task-template-select-placeholder"
+                      >
+                        Choose a template...
+                      </option>
+                    </select>
+                  </label>
+                  <label class="field task-modal__optional-field task-organization-control" data-test-skedpal="task-zone-field">
+                    <span class="field-label" data-test-skedpal="task-zone-label">
+                      Zone
+                    </span>
+                    <select
+                      id="task-zone"
+                      class="field-input"
+                      data-test-skedpal="task-zone-select"
+                    >
+                      <option
+                        value=""
+                        selected
+                        data-test-skedpal="task-zone-option-none"
+                      >
+                        No zone
+                      </option>
+                    </select>
+                  </label>
                 </div>
-              </div>
-              <label class="field task-modal__optional-field task-organization-control" data-test-skedpal="task-template-field">
-                <span class="field-label" data-test-skedpal="task-template-label">
-                  Template
-                </span>
-                <select
-                  id="task-template-select"
-                  class="field-input"
-                  data-test-skedpal="task-template-select"
-                >
-                  <option
-                    value=""
-                    selected
-                    disabled
-                    data-test-skedpal="task-template-select-placeholder"
-                  >
-                    Choose a template...
-                  </option>
-                </select>
-              </label>
-              <label class="field task-modal__optional-field task-organization-control" data-test-skedpal="task-zone-field">
-                <span class="field-label" data-test-skedpal="task-zone-label">
-                  Zone
-                </span>
-                <select
-                  id="task-zone"
-                  class="field-input"
-                  data-test-skedpal="task-zone-select"
-                >
-                  <option
-                    value=""
-                    selected
-                    data-test-skedpal="task-zone-option-none"
-                  >
-                    No zone
-                  </option>
-                </select>
-              </label>
+              </details>
             </div>
           </div>
         </div>

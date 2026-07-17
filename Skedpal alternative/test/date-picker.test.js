@@ -426,6 +426,7 @@ describe("date picker suggested quick picks", () => {
     const input = new FakeElement("input");
     input.dataset.datePicker = "true";
     input.dataset.datePickerHours = "true";
+    input.dataset.datePickerManual = "true";
     input.dataset.datePickerIndefinite = "true";
     input.dataset.datePickerIndefiniteValue = SUBSECTION_HOLD_UNTIL_RELEASE;
     input.value = "2026-01-20";
@@ -491,16 +492,23 @@ describe("date picker suggested quick picks", () => {
     assert.ok(quickSoon.children.some((child) => child.children[0]?.textContent === "Today"));
     assert.strictEqual(quickSoon.children[0].children[0].textContent, "Today");
     assert.strictEqual(timeSection.classList.contains("hidden"), false);
-    assert.strictEqual(timeToggle.attributes["aria-checked"], "true");
-    assert.strictEqual(timeSpinner.hidden, false);
+    assert.strictEqual(timeToggle.attributes["aria-checked"], "false");
+    assert.strictEqual(timeSpinner.hidden, true);
     assert.strictEqual(timeHour.textContent, "03");
     assert.strictEqual(timeMinute.textContent, "37");
     assert.strictEqual(timeMeridiem.textContent, "PM");
+    assert.deepStrictEqual(timeQuick.children.map((child) => child.children[0]?.textContent), []);
+    assert.ok(quickLater.children.some((child) => child.children[0]?.textContent === "Until release"));
+
+    timeToggle.dispatchEvent({ type: "click", currentTarget: timeToggle });
+    assert.strictEqual(timeToggle.attributes["aria-checked"], "true");
+    assert.strictEqual(timeQuick.hidden, false);
+    assert.strictEqual(timeCaption.hidden, false);
+    assert.strictEqual(timeSpinner.hidden, false);
     assert.deepStrictEqual(
       timeQuick.children.map((child) => child.children[0]?.textContent),
       ["+1h", "+2h", "+4h", "+6h"]
     );
-    assert.ok(quickLater.children.some((child) => child.children[0]?.textContent === "Until release"));
 
     const dateQuick = quickSoon.children[0];
     quickSoon.dispatchEvent({ type: "click", target: dateQuick });
@@ -542,6 +550,7 @@ describe("date picker suggested quick picks", () => {
     assert.strictEqual(closeCount, 1);
 
     assert.strictEqual(openDatePickerForInput(input), true);
+    assert.strictEqual(timeToggle.attributes["aria-checked"], "true");
     const indefiniteQuick = quickLater.children.find(
       (child) => child.dataset.datePickerQuick === SUBSECTION_HOLD_UNTIL_RELEASE
     );

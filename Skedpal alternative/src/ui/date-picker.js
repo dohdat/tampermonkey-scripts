@@ -156,6 +156,8 @@ function createDatePickerState() {
   };
 }
 
+function valueIncludesTime(value) { return Boolean(value && !DATE_ONLY_VALUE_PATTERN.test(value) && parseDatePickerValue(value)); }
+
 function updateSubtitle(state, nodes) {
   if (!state.selectedDate) {
     setNodeText(nodes.subtitle, "");
@@ -282,16 +284,15 @@ export function applyJumpToToday(state, nodes, now = new Date()) {
   renderCalendar(state, nodes);
 }
 
-function resolveInitialPickerSelection(input, now, supportsTime) {
-  const hasIndefiniteValue = isIndefiniteInputValue(input);
-  const parsedDate = hasIndefiniteValue ? null : parseDatePickerValue(input.value);
-  const selectedDate = parsedDate || now;
-  if (supportsTime && parsedDate && DATE_ONLY_VALUE_PATTERN.test(input.value || "")) {
+function resolveInitialPickerSelection(input, now, supportsTime, timeEnabled = false) {
+  if (isIndefiniteInputValue(input)) {return { selectedDate: now, selectedValue: input.value };}
+  const inputValue = input.value || "";
+  const selectedDate = parseDatePickerValue(inputValue) || now;
+  if (supportsTime && DATE_ONLY_VALUE_PATTERN.test(inputValue)) {
     selectedDate.setHours(now.getHours(), now.getMinutes(), 0, 0);
   }
-  if (hasIndefiniteValue) {return { selectedDate, selectedValue: input.value };}
-  if (supportsTime) {return { selectedDate, selectedValue: selectedDate.toISOString() };}
-  return { selectedDate, selectedValue: input.value || toDateInputValue(selectedDate) };
+  if (supportsTime && timeEnabled) {return { selectedDate, selectedValue: selectedDate.toISOString() };}
+  return { selectedDate, selectedValue: inputValue || toDateInputValue(selectedDate) };
 }
 
 function openDatePicker(state, nodes, quickPickMap, input) {
@@ -299,9 +300,9 @@ function openDatePicker(state, nodes, quickPickMap, input) {
   const now = new Date();
   state.activeInput = input;
   state.supportsTime = input.dataset.datePickerHours === "true";
-  state.timeEnabled = state.supportsTime;
+  state.timeEnabled = state.supportsTime && valueIncludesTime(input.value);
   state.autoApply = !state.timeEnabled && input.dataset.datePickerManual !== "true";
-  const initialSelection = resolveInitialPickerSelection(input, now, state.supportsTime);
+  const initialSelection = resolveInitialPickerSelection(input, now, state.supportsTime, state.timeEnabled);
   state.selectedDate = initialSelection.selectedDate;
   state.timeQuickBaseDate = now;
   state.selectedValue = initialSelection.selectedValue;

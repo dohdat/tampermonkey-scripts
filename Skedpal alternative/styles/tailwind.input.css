@@ -223,6 +223,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .timemap-modal__panel{width:min(76rem,calc(100vw - var(--space-2)));max-width:none;display:flex;flex-direction:column;overflow:hidden}
 .calendar-create-modal{justify-content:flex-start;align-items:flex-start;padding:0}
 .calendar-create-modal .task-modal__panel{width:min(var(--size-520px),calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-2));animation:calendarModalIn .12s ease-out}
+.calendar-create-modal .task-form-grid{padding-bottom:var(--space-4)}
 .task-reminder-modal{z-index:calc(var(--z-modal) + 5);justify-content:flex-end;align-items:flex-start}
 .task-reminder-modal .task-modal__panel{position:relative;width:min(360px,100%);border-radius:var(--size-10px) 0 0 var(--size-10px);animation:calendarCreateSlideIn .2s ease-out}
 .task-reminder-modal .task-modal__form{padding-bottom:calc(var(--space-4) + var(--space-1));overflow-y:auto}

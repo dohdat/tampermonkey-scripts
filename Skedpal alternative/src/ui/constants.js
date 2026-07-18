@@ -22,6 +22,7 @@ export const TASK_AVAILABILITY_DEFAULT_START = "09:00", TASK_AVAILABILITY_DEFAUL
 export const TIME_MAP_LABEL_HOURS = [ZERO, FOUR, EIGHT, TWELVE, SIXTEEN, TWENTY, TWENTY_FOUR];
 export const DATE_PICKER_SUGGESTED_COUNT = THREE;
 export const CALENDAR_ALL_DAY_LABEL = "All day";
+export const CALENDAR_ALL_DAY_VISIBLE_LIMIT = ONE, CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT = ONE;
 export const CALENDAR_VIDEO_LINK_DESCRIPTION_PREFIX = "Video link:";
 export const VIDEO_MEETING_HOST_PATTERNS = Object.freeze([/(^|\.)webex\.com$/i, /(^|\.)zoom\.us$/i, /(^|\.)meet\.google\.com$/i, /(^|\.)teams\.microsoft\.com$/i, /(^|\.)teams\.live\.com$/i, /(^|\.)meet\.jit\.si$/i, /(^|\.)jitsi\.org$/i, /(^|\.)whereby\.com$/i, /(^|\.)gotomeeting\.com$/i, /(^|\.)bluejeans\.com$/i, /(^|\.)ringcentral\.com$/i, /(^|\.)8x8\.vc$/i, /(^|\.)chime\.aws$/i]);
 export const SETTINGS_TASK_ORGANIZATION_BATCH_SIZE = 20;

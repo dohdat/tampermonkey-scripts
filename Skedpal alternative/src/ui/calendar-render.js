@@ -2,6 +2,8 @@ import { addCalendarDays, getDayKey } from "./calendar-utils.js";
 import { buildDayEventLayout } from "./calendar-layout.js";
 import {
   CALENDAR_ALL_DAY_LABEL,
+  CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT,
+  CALENDAR_ALL_DAY_VISIBLE_LIMIT,
   EIGHT,
   FOUR,
   HOURS_PER_DAY,
@@ -493,23 +495,48 @@ function buildAllDayEventBlock(event, timeMapColorById) {
   applyCalendarEventAccessibility(block, item, { allDay: true });
   const title = buildEventTitle(item);
   setCalendarEventTitleTooltip(block, getEventTitleMeta(item).fallbackTitle);
-  const time = document.createElement("div");
-  time.className = "calendar-event-time";
-  time.textContent = CALENDAR_ALL_DAY_LABEL;
-  time.setAttribute("data-test-skedpal", "calendar-event-time");
   block.appendChild(title);
   if (source === "external") {
     block.appendChild(buildExternalDeleteButton(event));
   }
-  block.appendChild(time);
   return block;
 }
 
-function buildAllDayRow(range, allDayEvents, timeMapColorById) {
+function getAllDayVisibleLimit(options = {}) {
+  return options.splitView ? CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT : CALENDAR_ALL_DAY_VISIBLE_LIMIT;
+}
+
+function buildAllDayOverflow(hiddenEvents, timeMapColorById) {
+  const hiddenCount = hiddenEvents.length;
+  if (hiddenCount <= 0) {return null;}
+  const details = document.createElement("details");
+  details.className = "calendar-all-day-overflow";
+  details.setAttribute("data-test-skedpal", "calendar-all-day-overflow");
+  const summary = document.createElement("summary");
+  summary.className = "calendar-all-day-overflow-trigger";
+  summary.textContent = `+${hiddenCount} more`;
+  summary.setAttribute("aria-label", `Show ${hiddenCount} more all-day events`);
+  summary.setAttribute("data-test-skedpal", "calendar-all-day-overflow-trigger");
+  details.appendChild(summary);
+  const popover = document.createElement("div");
+  popover.className = "calendar-all-day-overflow-popover";
+  popover.setAttribute("data-test-skedpal", "calendar-all-day-overflow-popover");
+  hiddenEvents.forEach((event) => {
+    const block = buildAllDayEventBlock(event, timeMapColorById);
+    block.classList.add("calendar-event--all-day-overflow-item");
+    popover.appendChild(block);
+  });
+  details.appendChild(popover);
+  return details;
+}
+
+function buildAllDayRow(range, allDayEvents, timeMapColorById, options = {}) {
   if (!Array.isArray(allDayEvents) || !allDayEvents.length) {return null;}
+  const visibleLimit = getAllDayVisibleLimit(options);
   const row = document.createElement("div");
   row.className = "calendar-all-day-row";
   row.setAttribute("data-test-skedpal", "calendar-all-day-row");
+  row.dataset.visibleLimit = String(visibleLimit);
   row.style.gridTemplateColumns = `var(--calendar-time-column-width, 90px) repeat(${range.days}, minmax(0, 1fr))`;
   const label = document.createElement("div");
   label.className = "calendar-all-day-label";
@@ -527,9 +554,13 @@ function buildAllDayRow(range, allDayEvents, timeMapColorById) {
     const dayEvents = sortAllDayEvents(
       allDayEvents.filter((event) => event.end > dayStart && event.start < dayEnd)
     );
-    dayEvents.forEach((event) => {
+    dayEvents.slice(0, visibleLimit).forEach((event) => {
       col.appendChild(buildAllDayEventBlock(event, timeMapColorById));
     });
+    const overflow = buildAllDayOverflow(dayEvents.slice(visibleLimit), timeMapColorById);
+    if (overflow) {
+      col.appendChild(overflow);
+    }
     row.appendChild(col);
   }
   return row;
@@ -565,6 +596,18 @@ function buildCalendarDays(range, events, timeMapColorById) {
   return daysWrap;
 }
 
+function buildCalendarStickyHeader(header, allDayRow) {
+  if (!header) {return null;}
+  const stickyHeader = document.createElement("div");
+  stickyHeader.className = "calendar-sticky-header";
+  stickyHeader.setAttribute("data-test-skedpal", "calendar-sticky-header");
+  stickyHeader.appendChild(header);
+  if (allDayRow) {
+    stickyHeader.appendChild(allDayRow);
+  }
+  return stickyHeader;
+}
+
 export function renderCalendarGrid(range, events, timeMapColorById, calendarGrid, options = {}) {
   if (!calendarGrid) {return;}
   calendarGrid.innerHTML = "";
@@ -573,7 +616,7 @@ export function renderCalendarGrid(range, events, timeMapColorById, calendarGrid
   const header = options.splitView
     ? null
     : buildCalendarHeader(range, options);
-  const allDayRow = buildAllDayRow(range, allDayEvents, timeMapColorById);
+  const allDayRow = buildAllDayRow(range, allDayEvents, timeMapColorById, options);
   const body = document.createElement("div");
   body.className = "calendar-grid-body";
   body.setAttribute("data-test-skedpal", "calendar-grid-body");
@@ -582,10 +625,10 @@ export function renderCalendarGrid(range, events, timeMapColorById, calendarGrid
   const daysWrap = buildCalendarDays(range, timedEvents, timeMapColorById);
   body.appendChild(timeCol);
   body.appendChild(daysWrap);
-  if (header) {
-    calendarGrid.appendChild(header);
-  }
-  if (allDayRow) {
+  const stickyHeader = buildCalendarStickyHeader(header, allDayRow);
+  if (stickyHeader) {
+    calendarGrid.appendChild(stickyHeader);
+  } else if (allDayRow) {
     calendarGrid.appendChild(allDayRow);
   }
   calendarGrid.appendChild(body);

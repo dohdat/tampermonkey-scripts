@@ -866,6 +866,12 @@ describe("calendar render", () => {
     await renderCalendar([]);
 
     const allDayRows = findByTestId(domRefs.calendarGrid, "calendar-all-day-row");
+    const stickyHeaders = findByTestId(domRefs.calendarGrid, "calendar-sticky-header");
+    const dayHeaders = findByTestId(stickyHeaders[0], "calendar-grid-header");
+    const stickyAllDayRows = findByTestId(stickyHeaders[0], "calendar-all-day-row");
+    assert.strictEqual(stickyHeaders.length, 1);
+    assert.strictEqual(dayHeaders.length, 1);
+    assert.strictEqual(stickyAllDayRows.length, 1);
     assert.strictEqual(allDayRows.length, 1);
     const allDayEvents = findByTestId(allDayRows[0], "calendar-event");
     assert.strictEqual(allDayEvents.length, 1);
@@ -874,13 +880,107 @@ describe("calendar render", () => {
     assert.strictEqual(allDayEvents[0].attributes["data-skedpal-tooltip"], "Holiday");
     assert.strictEqual(allDayEvents[0].attributes.title, undefined);
     const timeLabels = findByTestId(allDayEvents[0], "calendar-event-time");
-    assert.strictEqual(timeLabels.length, 1);
-    assert.strictEqual(timeLabels[0].textContent, "All day");
+    assert.strictEqual(timeLabels.length, 0);
 
     const dayCols = findByTestId(domRefs.calendarGrid, "calendar-day-col");
     assert.strictEqual(dayCols.length, 1);
     const timedEvents = findByTestId(dayCols[0], "calendar-event");
     assert.strictEqual(timedEvents.length, 0);
+  });
+
+  it("does not wrap split-view all-day events in the sticky header", async () => {
+    const { domRefs } = testRefs;
+    state.calendarExternalEvents = [
+      {
+        id: "ext-all-day-split",
+        calendarId: "cal-all-day-split",
+        title: "Holiday",
+        start: new Date(2026, 0, 6, 0, 0, 0),
+        end: new Date(2026, 0, 7, 0, 0, 0),
+        allDay: true,
+        source: "external"
+      }
+    ];
+    const { renderCalendarGrid } = await import("../src/ui/calendar-render.js");
+    const range = getCalendarRange(state.calendarAnchorDate, state.calendarViewMode);
+
+    renderCalendarGrid(range, state.calendarExternalEvents, new Map(), domRefs.calendarGrid, {
+      splitView: true
+    });
+
+    const stickyHeaders = findByTestId(domRefs.calendarGrid, "calendar-sticky-header");
+    const allDayRows = findByTestId(domRefs.calendarGrid, "calendar-all-day-row");
+    const bodies = findByTestId(domRefs.calendarGrid, "calendar-grid-body");
+    assert.strictEqual(stickyHeaders.length, 0);
+    assert.strictEqual(allDayRows.length, 1);
+    assert.strictEqual(domRefs.calendarGrid.children[0], allDayRows[0]);
+    assert.strictEqual(domRefs.calendarGrid.children[1], bodies[0]);
+  });
+
+  it("caps all-day events and exposes overflow in the sticky row", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    state.calendarExternalEvents = [1, 2, 3, 4].map((index) => ({
+      id: `ext-all-day-overflow-${index}`,
+      calendarId: "cal-all-day-overflow",
+      title: `Holiday ${index}`,
+      start: new Date(2026, 0, 6, 0, 0, 0),
+      end: new Date(2026, 0, 7, 0, 0, 0),
+      allDay: true,
+      source: "external"
+    }));
+
+    const range = getCalendarRange(state.calendarAnchorDate, state.calendarViewMode);
+    const bufferedRange = buildBufferedRange(range);
+    state.calendarExternalRange = bufferedRange;
+    state.calendarExternalRangeKey = buildRangeKey(
+      bufferedRange,
+      state.calendarViewMode,
+      state.settingsCache.googleCalendarIds
+    );
+    await renderCalendar([]);
+
+    const allDayCols = findByTestId(domRefs.calendarGrid, "calendar-all-day-col");
+    const visibleEvents = allDayCols[0].children.filter((child) =>
+      child.className.includes("calendar-event--all-day")
+    );
+    const overflow = findByTestId(allDayCols[0], "calendar-all-day-overflow");
+    const overflowTriggers = findByTestId(allDayCols[0], "calendar-all-day-overflow-trigger");
+    const popovers = findByTestId(allDayCols[0], "calendar-all-day-overflow-popover");
+    const popoverEvents = findByTestId(popovers[0], "calendar-event");
+    assert.strictEqual(visibleEvents.length, 1);
+    assert.strictEqual(overflow.length, 1);
+    assert.strictEqual(overflowTriggers[0].textContent, "+3 more");
+    assert.strictEqual(popoverEvents.length, 3);
+  });
+
+  it("uses a tighter all-day overflow cap in split view", async () => {
+    const { domRefs } = testRefs;
+    state.calendarExternalEvents = [1, 2, 3].map((index) => ({
+      id: `ext-all-day-split-overflow-${index}`,
+      calendarId: "cal-all-day-split-overflow",
+      title: `Split ${index}`,
+      start: new Date(2026, 0, 6, 0, 0, 0),
+      end: new Date(2026, 0, 7, 0, 0, 0),
+      allDay: true,
+      source: "external"
+    }));
+    const { renderCalendarGrid } = await import("../src/ui/calendar-render.js");
+    const range = getCalendarRange(state.calendarAnchorDate, state.calendarViewMode);
+
+    renderCalendarGrid(range, state.calendarExternalEvents, new Map(), domRefs.calendarGrid, {
+      splitView: true
+    });
+
+    const allDayCols = findByTestId(domRefs.calendarGrid, "calendar-all-day-col");
+    const visibleEvents = allDayCols[0].children.filter((child) =>
+      child.className.includes("calendar-event--all-day")
+    );
+    const overflowTriggers = findByTestId(allDayCols[0], "calendar-all-day-overflow-trigger");
+    const popovers = findByTestId(allDayCols[0], "calendar-all-day-overflow-popover");
+    const popoverEvents = findByTestId(popovers[0], "calendar-event");
+    assert.strictEqual(visibleEvents.length, 1);
+    assert.strictEqual(overflowTriggers[0].textContent, "+2 more");
+    assert.strictEqual(popoverEvents.length, 2);
   });
 
   it("prefers title URLs over event links and strips UID", async () => {

@@ -28,6 +28,10 @@ describe("extension reload helper", () => {
       packageJson.scripts["reload:extension"],
       "npm run sync:runtime && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reload-extension.ps1"
     );
+    assert.equal(
+      packageJson.scripts["debug:chromium"],
+      "npm run sync:runtime && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/open-chromium-debug.ps1"
+    );
     assert.equal(packageJson.scripts["sync:runtime"], "node scripts/sync-runtime.mjs");
   });
 
@@ -61,5 +65,23 @@ describe("extension reload helper", () => {
     assert.doesNotMatch(script, /codex-chrome-profile/);
     assert.doesNotMatch(script, /Chromium\\Application\\chrome\.exe/);
     assert.doesNotMatch(script, /--user-data-dir/);
+  });
+
+  it("launches Chromium debug with quoted extension paths and a dedicated profile", async () => {
+    const script = await fs.readFile(path.join(rootDir, "scripts", "open-chromium-debug.ps1"), "utf8");
+
+    assert.match(script, /Chromium\\Application\\chrome\.exe/);
+    assert.match(script, /codex-chrome-profile/);
+    assert.match(script, /\$env:CHROME_DEBUG_PROFILE_DIR/);
+    assert.match(script, /Refusing to launch Chromium debug with a daily Chrome profile/);
+    assert.match(script, /--remote-debugging-address=127\.0\.0\.1/);
+    assert.match(script, /--remote-debugging-port=\$Port/);
+    assert.match(script, /--remote-allow-origins=\*/);
+    assert.match(script, /--user-data-dir=`"\$ResolvedProfileDir`"/);
+    assert.match(script, /--load-extension=`"\$ResolvedExtensionRoot`"/);
+    assert.match(script, /--disable-extensions-except=`"\$ResolvedExtensionRoot`"/);
+    assert.match(script, /Stop-DedicatedDebugChromium/);
+    assert.match(script, /Test-CleanDebugTargets/);
+    assert.match(script, /src\/background\/background\\\.js/);
   });
 });

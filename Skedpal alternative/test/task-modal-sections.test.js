@@ -177,11 +177,11 @@ describe("task modal sections", () => {
     global.document = originalDocument;
   });
 
-  it("resets modal sections to keep default task setup sections expanded", () => {
+  it("resets modal sections to keep the combined setup section expanded", () => {
     resetTaskModalSections();
     assert.strictEqual(sectionA.section.dataset.collapsed, "false");
     assert.strictEqual(sectionB.section.dataset.collapsed, "true");
-    assert.strictEqual(sectionC.section.dataset.collapsed, "false");
+    assert.strictEqual(sectionC.section.dataset.collapsed, "true");
   });
 
   it("keeps the notes section expanded when notes already exist", () => {
@@ -191,7 +191,7 @@ describe("task modal sections", () => {
 
     assert.strictEqual(sectionA.section.dataset.collapsed, "false");
     assert.strictEqual(sectionB.section.dataset.collapsed, "false");
-    assert.strictEqual(sectionC.section.dataset.collapsed, "false");
+    assert.strictEqual(sectionC.section.dataset.collapsed, "true");
   });
 
   it("expands the notes section and collapses siblings on demand", () => {

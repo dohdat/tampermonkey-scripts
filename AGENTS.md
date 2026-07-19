@@ -69,20 +69,15 @@ function setupResizeListener() {
 - If the endpoint returns an extension `page` target and the MV3 `service_worker`, do not kill or relaunch Chromium. Attach to that target, or navigate the existing page target to the desired view with DevTools/CDP.
 - If the page target is `chrome-error://chromewebdata/`, keep the same Chromium process and navigate the target again to `chrome-extension://<current-debug-profile-extension-id>/pages/index.html?view=tasks`; do not restart Chromium just for this.
 - If the Chrome DevTools MCP has no selected page or returns an empty page list while `http://127.0.0.1:9222/json/list` shows valid targets, use the raw DevTools target from `json/list` instead of restarting Chromium or searching for other browser tools.
-- If the endpoint returns only non-extension targets, targets like `http://alternative/out`, or no MV3 service worker, treat it as a bad stale launch. Close only the dedicated debug Chromium process, then relaunch with the quoted command below.
-- Only launch Chromium when the `9222` endpoint is unavailable or the existing `9222` session is the bad stale launch described above. From `Skedpal alternative`, run this exact PowerShell block; do not hand-type unquoted `--load-extension` paths because the repo directory contains a space:
+- If the endpoint returns only non-extension targets, targets like `http://alternative/out`, or no MV3 service worker, treat it as a bad stale launch. Close only the dedicated debug Chromium process, then relaunch with the repo launcher below.
+- Only launch Chromium when the `9222` endpoint is unavailable or the existing `9222` session is the bad stale launch described above. From `Skedpal alternative`, run the launcher script; do not hand-type `--load-extension` paths because the repo directory contains a space:
+  ```powershell
+  npm run debug:chromium
+  ```
+- If the stale "Error Loading Extension" dialog is already open, run:
   ```powershell
   npm run sync:runtime
-  $chrome = "C:\Users\datd\AppData\Local\Chromium\Application\chrome.exe"
-  $ext = (Resolve-Path ".\out").Path
-  $profile = $env:CHROME_DEBUG_PROFILE_DIR
-  if (-not $profile) {
-    $profile = "C:\Users\datd\AppData\Local\codex-chrome-profile"
-  }
-  $argLine = "--remote-debugging-port=9222 --user-data-dir=`"$profile`" --load-extension=`"$ext`" --disable-extensions-except=`"$ext`" chrome://newtab"
-  Start-Process -FilePath $chrome -ArgumentList $argLine -WindowStyle Hidden
-  Start-Sleep -Seconds 4
-  Invoke-RestMethod -Uri "http://127.0.0.1:9222/json/list" -TimeoutSec 5 | ConvertTo-Json -Depth 6
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/open-chromium-debug.ps1 -ForceRelaunch
   ```
 - A clean launch must show both an extension page target or `chrome://newtab` plus the MV3 service worker target `chrome-extension://<current-debug-profile-extension-id>/src/background/background.js`. If the service worker is missing, the extension did not load cleanly.
 - If debugging the extension directly, open URLs like `chrome-extension://<current-debug-profile-extension-id>/pages/index.html?view=tasks`.

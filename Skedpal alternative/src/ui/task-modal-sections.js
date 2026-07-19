@@ -29,8 +29,7 @@ function syncSectionState(section) {
 }
 
 const DEFAULT_EXPANDED_SECTION_IDS = new Set([
-  "task-modal-section-time",
-  "task-modal-section-organization"
+  "task-modal-section-time"
 ]);
 
 function shouldExpandSectionByDefault(section) {

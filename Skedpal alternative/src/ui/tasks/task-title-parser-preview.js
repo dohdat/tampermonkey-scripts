@@ -25,6 +25,39 @@ function resolveLineHeight(styles) {
   ) * TASK_TITLE_INLINE_FALLBACK_LINE_HEIGHT_RATIO;
 }
 
+function canSyncPreviewTypography(input, preview) {
+  const doc = input?.ownerDocument;
+  const view = doc?.defaultView;
+  return Boolean(preview?.style && typeof view?.getComputedStyle === "function");
+}
+
+function syncPreviewTypography(input, preview) {
+  if (!canSyncPreviewTypography(input, preview)) {return;}
+  const styles = input.ownerDocument.defaultView.getComputedStyle(input);
+  preview.style.fontFamily = styles.fontFamily;
+  preview.style.fontSize = styles.fontSize;
+  preview.style.fontStyle = styles.fontStyle;
+  preview.style.fontVariant = styles.fontVariant;
+  preview.style.fontWeight = styles.fontWeight;
+  preview.style.letterSpacing = styles.letterSpacing;
+  preview.style.lineHeight = styles.lineHeight;
+  preview.style.textTransform = styles.textTransform;
+}
+
+function isInlinePreview(preview) {
+  return Boolean(preview?.classList?.contains?.("task-title-parser-preview--inline"));
+}
+
+function syncPreviewInputBox(input, preview) {
+  if (isInlinePreview(preview) || !canSyncPreviewTypography(input, preview)) {return;}
+  const styles = input.ownerDocument.defaultView.getComputedStyle(input);
+  const top = readPixelValue(styles.borderTopWidth) + readPixelValue(styles.paddingTop);
+  const right = readPixelValue(styles.borderRightWidth) + readPixelValue(styles.paddingRight);
+  const bottom = readPixelValue(styles.borderBottomWidth) + readPixelValue(styles.paddingBottom);
+  const left = readPixelValue(styles.borderLeftWidth) + readPixelValue(styles.paddingLeft);
+  preview.style.padding = `${top}px ${right}px ${bottom}px ${left}px`;
+}
+
 function canRenderMeasuredPreview(input, preview) {
   const doc = input?.ownerDocument;
   const view = doc?.defaultView;
@@ -128,6 +161,8 @@ export function renderTaskTitleParserPreview(input, preview, value, options = {}
     clearTaskTitleParserPreview(input, preview);
     return result;
   }
+  syncPreviewTypography(input, preview);
+  syncPreviewInputBox(input, preview);
   preview.innerHTML = result.html;
   preview.scrollLeft = input.scrollLeft || 0;
   preview.classList.remove("opacity-0", "pointer-events-none");
@@ -147,6 +182,7 @@ export function renderInlineTaskTitleParserPreview(input, preview, value, option
     return renderTaskTitleParserPreview(input, preview, value, options);
   }
 
+  syncPreviewTypography(input, preview);
   const context = buildMeasuredPreviewContext(input, preview);
   preview.textContent = "";
   ranges.forEach((range) => {

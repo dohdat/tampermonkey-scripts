@@ -65,10 +65,14 @@ function setupResizeListener() {
 - Signing into the dedicated debug profile can turn Enhanced Safe Browsing back on via sync or account policy, so re-check `Default\\Preferences` if unpacked loading suddenly stops working again.
 - Do not launch debug against `C:\Users\datd\AppData\Local\Google\Chrome\User Data\Default` or any real daily-use profile.
 - Codex is configured with `chrome-devtools-mcp` in `C:\Users\datd\.codex\config.toml` and connects through `--browser-url=http://127.0.0.1:9222`.
-- When explicit browser debugging is needed, check available DevTools targets at `http://127.0.0.1:9222/json/list`.
+- Fast path for "open Chromium debug": first try to reuse the existing debugging session. Run `Invoke-RestMethod -Uri "http://127.0.0.1:9222/json/list" -TimeoutSec 3` and inspect the returned `page` and `service_worker` targets before launching anything.
+- If the endpoint returns an extension `page` target and the MV3 `service_worker`, do not kill or relaunch Chromium. Attach to that target, or navigate the existing page target to the desired view with DevTools/CDP.
+- If the page target is `chrome-error://chromewebdata/`, keep the same Chromium process and navigate the target again to `chrome-extension://<current-debug-profile-extension-id>/pages/index.html?view=tasks`; do not restart Chromium just for this.
+- If the Chrome DevTools MCP has no selected page or returns an empty page list while `http://127.0.0.1:9222/json/list` shows valid targets, use the raw DevTools target from `json/list` instead of restarting Chromium or searching for other browser tools.
+- Only launch Chromium when the `9222` endpoint is unavailable. From `Skedpal alternative`, run `npm run sync:runtime`, then start the dedicated Chromium binary with `--remote-debugging-port=9222`, `--user-data-dir="C:\Users\datd\AppData\Local\codex-chrome-profile"`, `--load-extension="<repo>\Skedpal alternative\out"`, and `--disable-extensions-except="<repo>\Skedpal alternative\out"`.
 - If debugging the extension directly, open URLs like `chrome-extension://<current-debug-profile-extension-id>/pages/index.html?view=tasks`.
-- Do not hardcode an old extension ID in docs or scripts; the launcher rewrites stale IDs automatically, and the current debug profile is presently using `chrome-extension://fiejanjcaefafbnpnhiokapionaglcgl/pages/index.html?view=tasks`.
-- The launcher should auto-reload extension pages on startup through DevTools; if a startup tab is still blocked, open the same extension URL again once the browser is up.
+- Do not hardcode an old extension ID in docs or scripts. Read the current extension ID from `http://127.0.0.1:9222/json/list` by using the host from an existing `chrome-extension://...` page or service worker URL.
+- The launcher should auto-reload extension pages on startup through DevTools; if a startup tab is still blocked, navigate the existing extension page target again once the browser is up.
 - When explicitly verifying extension load through DevTools, a `chrome-extension://...` page target by itself is not enough to prove success; verify the document is not `chrome-error://chromewebdata/` and confirm the MV3 service worker target is present.
 
 ## Quick Review Checklist

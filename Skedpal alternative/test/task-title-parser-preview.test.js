@@ -122,6 +122,69 @@ describe("task title parser preview", () => {
     assert.strictEqual(input.classList.contains("task-title-parser-input--highlighted"), false);
   });
 
+  it("syncs full preview typography from the input before hiding parsed title text", () => {
+    const doc = buildMeasuredDocument({
+      fontFamily: "Inter",
+      fontSize: "13px",
+      fontStyle: "italic",
+      fontVariant: "small-caps",
+      fontWeight: "500",
+      letterSpacing: "1px",
+      lineHeight: "18px",
+      paddingTop: "7px",
+      paddingRight: "22px",
+      paddingBottom: "8px",
+      paddingLeft: "11px",
+      borderTopWidth: "1px",
+      borderRightWidth: "2px",
+      borderBottomWidth: "3px",
+      borderLeftWidth: "4px",
+      textTransform: "uppercase"
+    });
+    const input = doc.createElement("input");
+    const preview = doc.createElement("div");
+    input.ownerDocument = doc;
+    preview.ownerDocument = doc;
+
+    renderTaskTitleParserPreview(input, preview, "Pay bill tomorrow", {
+      referenceDate: new Date(2026, 0, 6)
+    });
+
+    assert.strictEqual(preview.style.fontFamily, "Inter");
+    assert.strictEqual(preview.style.fontSize, "13px");
+    assert.strictEqual(preview.style.fontStyle, "italic");
+    assert.strictEqual(preview.style.fontVariant, "small-caps");
+    assert.strictEqual(preview.style.fontWeight, "500");
+    assert.strictEqual(preview.style.letterSpacing, "1px");
+    assert.strictEqual(preview.style.lineHeight, "18px");
+    assert.strictEqual(preview.style.padding, "8px 24px 11px 15px");
+    assert.strictEqual(preview.style.textTransform, "uppercase");
+  });
+
+  it("keeps inline preview box alignment on the measured inline path", () => {
+    const doc = buildMeasuredDocument({
+      paddingTop: "7px",
+      paddingRight: "22px",
+      paddingBottom: "8px",
+      paddingLeft: "11px",
+      borderTopWidth: "1px",
+      borderRightWidth: "2px",
+      borderBottomWidth: "3px",
+      borderLeftWidth: "4px"
+    });
+    const input = doc.createElement("input");
+    const preview = doc.createElement("div");
+    input.ownerDocument = doc;
+    preview.ownerDocument = doc;
+    preview.classList.add("task-title-parser-preview--inline");
+
+    renderInlineTaskTitleParserPreview(input, preview, "Pay bill tomorrow", {
+      referenceDate: new Date(2026, 0, 6)
+    });
+
+    assert.strictEqual(preview.style.padding, undefined);
+  });
+
   it("renders measured inline highlights without leading spaces", () => {
     const doc = buildMeasuredDocument();
     const input = doc.createElement("input");

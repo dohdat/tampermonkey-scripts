@@ -2741,10 +2741,29 @@
                   <option value="sequential-single">Sequential (One at a time)</option>
                 </select>
               </label>
+              <label class="field task-modal__optional-field task-organization-control" data-test-skedpal="task-template-field">
+                <span class="field-label" data-test-skedpal="task-template-label">
+                  Template
+                </span>
+                <select
+                  id="task-template-select"
+                  class="field-input"
+                  data-test-skedpal="task-template-select"
+                >
+                  <option
+                    value=""
+                    selected
+                    disabled
+                    data-test-skedpal="task-template-select-placeholder"
+                  >
+                    Choose a template...
+                  </option>
+                </select>
+              </label>
               <details class="task-organization-more task-modal__section-full" data-test-skedpal="task-organization-more">
                 <summary class="task-organization-more__summary" data-test-skedpal="task-organization-more-summary">
                   <span class="task-organization-more__label" data-test-skedpal="task-organization-more-label">More options</span>
-                  <span class="task-organization-more__hint" data-test-skedpal="task-organization-more-hint">Task batch, template, zone</span>
+                  <span class="task-organization-more__hint" data-test-skedpal="task-organization-more-hint">Task batch, zone</span>
                   <span class="task-organization-more__caret" aria-hidden="true" data-test-skedpal="task-organization-more-caret">
                     <svg viewBox="0 0 20 20" aria-hidden="true" data-test-skedpal="task-organization-more-caret-icon">
                       <path
@@ -2835,25 +2854,6 @@
                       </div>
                     </div>
                   </div>
-                  <label class="field task-modal__optional-field task-organization-control" data-test-skedpal="task-template-field">
-                    <span class="field-label" data-test-skedpal="task-template-label">
-                      Template
-                    </span>
-                    <select
-                      id="task-template-select"
-                      class="field-input"
-                      data-test-skedpal="task-template-select"
-                    >
-                      <option
-                        value=""
-                        selected
-                        disabled
-                        data-test-skedpal="task-template-select-placeholder"
-                      >
-                        Choose a template...
-                      </option>
-                    </select>
-                  </label>
                   <label class="field task-modal__optional-field task-organization-control" data-test-skedpal="task-zone-field">
                     <span class="field-label" data-test-skedpal="task-zone-label">
                       Zone

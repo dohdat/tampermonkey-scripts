@@ -102,6 +102,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 @keyframes notificationCenterIn{0%{opacity:0;transform:translateY(-4px) scale(.992)}100%{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes appViewIn{0%{opacity:0;transform:translateY(6px) scale(.997)}100%{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes taskZoomViewIn{0%{opacity:.74;transform:translateY(var(--space-0-45)) scale(.994);filter:saturate(.92)}100%{opacity:1;transform:translateY(0) scale(1);filter:saturate(1)}}
+@keyframes taskTitleInlineEditIn{0%{opacity:.74;transform:translateY(calc(var(--size-1px) * -1)) scale(.996)}100%{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes calendarViewModeForward{0%{opacity:.7;transform:translate3d(8px,0,0) scale(.996)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
 @keyframes calendarViewModeBackward{0%{opacity:.7;transform:translate3d(-8px,0,0) scale(.996)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
 .task-zoom-view--enter{transform-origin:top center;animation:taskZoomViewIn var(--motion-medium) cubic-bezier(.2,.9,.2,1)}
@@ -127,6 +128,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
   .notification-center,
   .view,
   .task-zoom-view--enter,
+  .task-title-row--edit-enter [data-test-skedpal="task-title-inline-edit-row"],
   .calendar-grid--view-transition .calendar-grid-header,
   .calendar-grid--view-transition .calendar-all-day-row,
   .calendar-grid--view-transition .calendar-grid-body,
@@ -1054,6 +1056,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-title-row--editing .task-title-main>.title-icon-btn{align-self:flex-start;margin-top:var(--space-0-25)}
 .task-title-row--editing .task-title-text{flex:1 1 0%;width:100%;flex-direction:column;align-items:stretch;overflow:visible}
 .task-title-row--editing [data-test-skedpal="task-title-inline-edit-row"]{width:100%;min-width:0}
+.task-title-row--edit-enter [data-test-skedpal="task-title-inline-edit-row"]{transform-origin:left center;animation:taskTitleInlineEditIn var(--motion-fast) cubic-bezier(.2,.9,.2,1)}
 .task-title-row--editing [data-test-skedpal="task-title-inline-input"]{min-width:0;min-height:var(--size-30px);line-height:var(--line-height-tight)}
 .task-title-cluster{display:flex;align-items:center;gap:var(--space-0-3);flex:1 1 auto;min-width:0}
 .task-title-main{display:flex;align-items:center;gap:var(--space-0-2);flex:0 1 auto;min-width:0;max-width:100%;min-height:var(--size-26px);overflow:hidden}

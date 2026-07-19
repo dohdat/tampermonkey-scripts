@@ -58,7 +58,8 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-organization-more"'));
     assert.ok(markup.includes('data-test-skedpal="task-organization-more-summary"'));
     assert.ok(markup.includes('data-test-skedpal="task-organization-more-grid"'));
-    assert.ok(markup.includes('Task batch, template, zone'));
+    assert.ok(markup.includes('Task batch, zone'));
+    assert.ok(!markup.includes('Task batch, template, zone'));
     assert.ok(markup.includes('class="field task-organization-control" data-test-skedpal="task-section-field"'));
     assert.ok(markup.includes('class="field task-organization-control" data-test-skedpal="task-subsection-field"'));
     assert.ok(markup.includes('class="field task-modal__optional-field task-organization-control" data-test-skedpal="task-template-field"'));
@@ -76,7 +77,15 @@ describe("task modal layout", () => {
       assert.ok(sourceMarkup.includes('class="modal-close-btn field-clear-btn hidden"'));
       assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-clear-icon"'));
       assert.ok(sourceMarkup.includes('data-test-skedpal="subsection-task-zone-select"'));
+      assert.ok(sourceMarkup.includes('Task batch, zone'));
+      assert.ok(!sourceMarkup.includes('Task batch, template, zone'));
       assert.ok(!sourceMarkup.includes('data-test-skedpal="task-schedule-group-label">Schedule group</span>'));
+
+      const templateFieldIndex = sourceMarkup.indexOf('data-test-skedpal="task-template-field"');
+      const moreOptionsIndex = sourceMarkup.indexOf('data-test-skedpal="task-organization-more"');
+      assert.ok(templateFieldIndex !== -1);
+      assert.ok(moreOptionsIndex !== -1);
+      assert.ok(templateFieldIndex < moreOptionsIndex);
     }
 
     const timeIndex = markup.indexOf('data-test-skedpal="task-modal-section-time"');
@@ -196,6 +205,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-title-row--editing .task-title-main>.title-icon-btn{align-self:flex-start;margin-top:var(--space-0-25)}"));
     assert.ok(styles.includes(".task-title-row--editing .task-title-text{flex:1 1 0%;width:100%;flex-direction:column;align-items:stretch;overflow:visible}"));
     assert.ok(styles.includes(".task-title-row--editing [data-test-skedpal=\"task-title-inline-edit-row\"]{width:100%;min-width:0}"));
+    assert.ok(styles.includes(".task-title-row--edit-enter [data-test-skedpal=\"task-title-inline-edit-row\"]{transform-origin:left center;animation:taskTitleInlineEditIn var(--motion-fast) cubic-bezier(.2,.9,.2,1)}"));
     assert.ok(styles.includes(".task-title-row--editing [data-test-skedpal=\"task-title-inline-input\"]{min-width:0;min-height:var(--size-30px);line-height:var(--line-height-tight)}"));
   });
 

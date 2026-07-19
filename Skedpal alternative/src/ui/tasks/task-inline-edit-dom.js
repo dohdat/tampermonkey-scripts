@@ -47,8 +47,10 @@ function syncInlineTitleAuxiliaryVisibility(row, isEditing) {
 export function setInlineTitleRowEditing(titleEl, isEditing) {
   const row = titleEl?.closest?.(".task-title-row");
   if (!row) {return;}
-  row.classList.toggle("task-title-row--editing", Boolean(isEditing));
-  syncInlineTitleAuxiliaryVisibility(row, isEditing);
+  const shouldEdit = Boolean(isEditing);
+  row.classList.toggle("task-title-row--editing", shouldEdit);
+  row.classList.toggle("task-title-row--edit-enter", shouldEdit);
+  syncInlineTitleAuxiliaryVisibility(row, shouldEdit);
 }
 
 function getInputClickX(input, clientX) {

@@ -20,6 +20,7 @@ describe("animation styles", () => {
     assert.ok(css.includes("@keyframes modalOverlayFadeIn"));
     assert.ok(css.includes("@keyframes taskModalPanelIn"));
     assert.ok(css.includes("@keyframes taskDropSettleFlash"));
+    assert.ok(css.includes("@keyframes taskTitleInlineEditIn{0%{opacity:.74;transform:translateY(calc(var(--size-1px) * -1)) scale(.996)}100%{opacity:1;transform:translateY(0) scale(1)}}"));
     const dropSettleKeyframes = css
       .split("\n")
       .find((line) => line.startsWith("@keyframes taskDropSettleFlash")) || "";
@@ -36,6 +37,7 @@ describe("animation styles", () => {
     assert.ok(css.includes(".task-modal:not(.hidden){animation:modalOverlayFadeIn"));
     assert.ok(css.includes(".task-modal .task-modal__panel{animation:taskModalPanelIn"));
     assert.ok(css.includes(".task-card-shell--drop-settle [data-test-skedpal=\"task-card-surface\"]{animation:taskDropSettleFlash .52s ease-out}"));
+    assert.ok(css.includes(".task-title-row--edit-enter [data-test-skedpal=\"task-title-inline-edit-row\"]{transform-origin:left center;animation:taskTitleInlineEditIn var(--motion-fast) cubic-bezier(.2,.9,.2,1)}"));
     assert.ok(css.includes("animation:taskReorderMarkerLineIn .3s ease-out"));
     assert.ok(css.includes("animation:taskReorderMarkerDotIn .3s ease-out"));
     assert.ok(css.includes(".view:not(.hidden){animation:appViewIn"));

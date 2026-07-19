@@ -492,6 +492,7 @@ describe("inline edit parsing guard", () => {
     });
 
     assert.strictEqual(row.classList.contains("task-title-row--editing"), true);
+    assert.strictEqual(row.classList.contains("task-title-row--edit-enter"), true);
     assert.strictEqual(duration.style.display, "none");
     assert.strictEqual(actions.style.display, "none");
     assert.strictEqual(streak.style.display, "none");
@@ -503,6 +504,7 @@ describe("inline edit parsing guard", () => {
     input.dispatchEvent({ type: "keydown", key: "Escape", preventDefault: () => {} });
 
     assert.strictEqual(row.classList.contains("task-title-row--editing"), false);
+    assert.strictEqual(row.classList.contains("task-title-row--edit-enter"), false);
     assert.strictEqual(duration.style.display, "");
     assert.strictEqual(actions.style.display, "");
     assert.strictEqual(streak.style.display, "");

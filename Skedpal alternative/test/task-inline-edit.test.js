@@ -499,7 +499,7 @@ describe("inline edit parsing guard", () => {
     assert.strictEqual(summaryWrap.style.display, "none");
     assert.strictEqual(summaryRow.style.display, "none");
     assert.strictEqual(titleEl.style.display, "flex");
-    assert.strictEqual(titleEl.style.overflow, "hidden");
+    assert.strictEqual(titleEl.style.overflow, "visible");
     assert.strictEqual(titleEl.style.maxHeight, "var(--size-26px)");
 
     const input = findByTestAttr(titleEl, "task-title-inline-input");

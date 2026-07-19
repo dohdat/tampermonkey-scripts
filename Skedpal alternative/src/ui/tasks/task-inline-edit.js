@@ -116,7 +116,7 @@ function applyInlineTitleEditingStyles(titleEl) {
   titleEl.dataset.inlineEditingLineClamp = titleEl.style.webkitLineClamp || "";
   titleEl.dataset.inlineEditingBoxOrient = titleEl.style.webkitBoxOrient || "";
   titleEl.style.display = "flex";
-  titleEl.style.overflow = "hidden";
+  titleEl.style.overflow = "visible";
   titleEl.style.maxHeight = "var(--size-26px)";
   titleEl.style.webkitLineClamp = "unset";
   titleEl.style.webkitBoxOrient = "unset";

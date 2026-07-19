@@ -204,4 +204,24 @@ describe("task title parser preview", () => {
     assert.deepStrictEqual(emptyResult, { html: "", hasRanges: false });
     assert.strictEqual(input.classList.contains("task-title-parser-input--highlighted"), false);
   });
+
+  it("measures inline highlights that start at the beginning of the title", () => {
+    const doc = buildMeasuredDocument();
+    const input = doc.createElement("input");
+    const preview = doc.createElement("div");
+    input.ownerDocument = doc;
+    preview.ownerDocument = doc;
+    input.clientHeight = 22;
+    input.getBoundingClientRect = () => ({ left: 10, top: 4, height: 0 });
+    preview.getBoundingClientRect = () => ({ left: 8, top: 2 });
+
+    renderInlineTaskTitleParserPreview(input, preview, "tomorrow", {
+      referenceDate: new Date(2026, 0, 6)
+    });
+
+    const [highlight] = preview.children;
+    assert.strictEqual(highlight.textContent, "tomorrow");
+    assert.strictEqual(highlight.style.left, "4px");
+    assert.strictEqual(highlight.style.top, "3px");
+  });
 });

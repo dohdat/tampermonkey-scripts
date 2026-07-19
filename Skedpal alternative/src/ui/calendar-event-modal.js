@@ -430,6 +430,7 @@ async function applyTaskDateActionResult(result) {
 async function handleDeferChange(event) {
   const { activeTask, activeEventMeta } = getActiveCalendarEventModalState();
   if (!event?.target?.value || !activeTask) {return;}
+  closeCalendarEventModal();
   const result = await deferScheduledTaskToDate({
     task: activeTask,
     eventMeta: activeEventMeta,

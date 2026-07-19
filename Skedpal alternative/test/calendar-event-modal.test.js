@@ -919,6 +919,30 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
   });
 
+  it("hides the calendar modal before waiting for defer rerender", async () => {
+    let resolveRender = null;
+    const renderPending = new Promise((resolve) => {
+      resolveRender = resolve;
+    });
+    window.__skedpalRenderCalendar = async () => renderPending;
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    initCalendarEventModal();
+    openCalendarEventModal(eventMeta);
+    refs.defer.value = "2026-01-09";
+    const changePromise = refs.defer.listeners.change({ target: refs.defer });
+
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+
+    resolveRender();
+    await changePromise;
+  });
+
   it("keeps the calendar task modal open while selecting a defer date", async () => {
     let renderedTasks = null;
     window.__skedpalRenderCalendar = async (tasks) => {

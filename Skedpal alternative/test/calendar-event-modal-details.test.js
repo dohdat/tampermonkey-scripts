@@ -80,6 +80,22 @@ function findActionButton(container, type) {
   return visit(container);
 }
 
+function findClearDateButton(container, field) {
+  const visit = (node) => {
+    for (const child of node.children || []) {
+      if (child?.dataset?.detailDateClearField === field) {
+        return child;
+      }
+      const match = visit(child);
+      if (match) {
+        return match;
+      }
+    }
+    return null;
+  };
+  return visit(container);
+}
+
 function findByTestId(root, testId) {
   const matches = [];
   const visit = (node) => {
@@ -448,6 +464,68 @@ describe("calendar event modal details", () => {
     assert.strictEqual(secondLinkRow.children?.[1]?.href, "https://second.example/spec");
   });
 
+  it("renders clear buttons for task start and due dates", () => {
+    const container = new FakeElement("div");
+    renderTaskDetailRows(
+      {
+        id: "task-1",
+        deadline: "2026-05-04T07:00:00.000Z",
+        startFrom: "2026-05-02T07:00:00.000Z"
+      },
+      { timeMapId: "tm-1" },
+      container,
+      null
+    );
+
+    const dueClear = findClearDateButton(container, "deadline");
+    const startClear = findClearDateButton(container, "startFrom");
+    assert.ok(dueClear);
+    assert.ok(startClear);
+    assert.strictEqual(dueClear.dataset.detailDateClearTaskId, "task-1");
+    assert.strictEqual(startClear.dataset.detailDateClearTaskId, "task-1");
+    assert.strictEqual(dueClear.attributes["aria-label"], "Clear due date");
+    assert.strictEqual(startClear.attributes["aria-label"], "Clear start from");
+    assert.strictEqual(
+      findByTestId(container, "calendar-event-modal-clear-deadline")?.[0],
+      dueClear
+    );
+    assert.strictEqual(
+      findByTestId(container, "calendar-event-modal-clear-start-from")?.[0],
+      startClear
+    );
+  });
+
+  it("invokes the detail action handler when clearing task dates", () => {
+    const container = new FakeElement("div");
+    let action = null;
+    renderTaskDetailRows(
+      {
+        id: "task-1",
+        deadline: "2026-05-04T07:00:00.000Z",
+        startFrom: "2026-05-02T07:00:00.000Z"
+      },
+      { timeMapId: "tm-1" },
+      container,
+      (payload) => {
+        action = payload;
+      }
+    );
+
+    const startClear = findClearDateButton(container, "startFrom");
+    assert.ok(startClear);
+    startClear.listeners.click({
+      currentTarget: startClear,
+      preventDefault() {},
+      stopPropagation() {}
+    });
+
+    assert.deepStrictEqual(action, {
+      type: "clear-date",
+      field: "startFrom",
+      taskId: "task-1"
+    });
+  });
+
   it("renders titled task links in modal details", () => {
     const container = new FakeElement("div");
     renderTaskDetailRows(
@@ -682,8 +760,10 @@ describe("calendar event modal details", () => {
 
     const zoomButton = findZoomButton(container, "subsection");
     const timeMapButton = findActionButton(container, "timemap");
+    const startClearButton = findClearDateButton(container, "startFrom");
     assert.ok(zoomButton?.listeners?.click);
     assert.ok(timeMapButton?.listeners?.click);
+    assert.strictEqual(startClearButton, null);
     cleanupCalendarEventModalDetails();
     assert.strictEqual(zoomButton.listeners.click, undefined);
     assert.strictEqual(timeMapButton.listeners.click, undefined);

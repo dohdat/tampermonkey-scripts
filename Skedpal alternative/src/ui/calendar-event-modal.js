@@ -1,4 +1,4 @@
-import { CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH, CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP, REPORT_SECTION_TASK_BATCHES, domRefs } from "./constants.js";
+import { CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE, CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH, CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP, domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 import {
   applyCalendarEventActionIcons,
@@ -8,11 +8,7 @@ import {
   setActionButtonVisibility,
   TASK_CALENDAR_EVENT_ACTION_VISIBILITY
 } from "./calendar-event-actions.js";
-import {
-  getCalendarEventModalPanel,
-  resetCalendarModalPosition,
-  scheduleCalendarEventModalPosition
-} from "./calendar-event-modal-layout.js";
+import { getCalendarEventModalPanel, resetCalendarModalPosition, scheduleCalendarEventModalPosition } from "./calendar-event-modal-layout.js";
 import {
   cleanupCalendarEventModalDetails,
   renderExternalDetailRows,
@@ -42,10 +38,14 @@ import {
 } from "./calendar-event-modal-ui.js";
 import { showNotificationBanner } from "./notifications.js";
 import { getPriorityShortLabel } from "./tasks/task-priority-dropdown.js";
+import { deferScheduledTaskToDate, toggleTaskCompletionFallback } from "./calendar-event-modal-task-actions.js";
+import { clearTaskDateFromCalendarModal } from "./calendar-event-modal-date-actions.js";
 import {
-  deferScheduledTaskToDate,
-  toggleTaskCompletionFallback
-} from "./calendar-event-modal-task-actions.js";
+  openTaskBatchesReportFromCalendarEventModal,
+  openTimeMapEditFromCalendarEventModal,
+  zoomFromCalendarEventModal,
+  zoomTaskFromCalendarEventModal
+} from "./calendar-event-modal-navigation.js";
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
 
 let calendarEventModalInitializedFor = null;
@@ -78,63 +78,6 @@ function setSelectedCalendarEventAnchor(anchorEl = null) {
   if (!selectedCalendarEventAnchor) {return;}
   selectedCalendarEventAnchor.classList?.add("calendar-event--selected");
   selectedCalendarEventAnchor.setAttribute?.("aria-selected", "true");
-}
-
-async function zoomFromModal(sectionId, subsectionId, type) {
-  if (!sectionId) {return;}
-  if (typeof window !== "undefined" && typeof window.__skedpalZoomFromModal === "function") {
-    window.__skedpalZoomFromModal({
-      type,
-      sectionId,
-      subsectionId: subsectionId || ""
-    });
-    closeCalendarEventModal();
-    return;
-  }
-  const { navigateToZoomFilter } = await import("./navigation.js");
-  if (type === "subsection") {
-    navigateToZoomFilter({
-      type: "subsection",
-      sectionId,
-      subsectionId: subsectionId || ""
-    });
-  } else {
-    navigateToZoomFilter({ type: "section", sectionId });
-  }
-  closeCalendarEventModal();
-}
-
-async function zoomTaskFromModal(task) {
-  if (!task) {return;}
-  const payload = {
-    type: "task",
-    taskId: task.id,
-    sectionId: task.section || "",
-    subsectionId: task.subsection || ""
-  };
-  if (typeof window !== "undefined" && typeof window.__skedpalZoomFromModal === "function") {
-    window.__skedpalZoomFromModal(payload);
-    closeCalendarEventModal();
-    return;
-  }
-  const { navigateToZoomFilter } = await import("./navigation.js");
-  navigateToZoomFilter(payload);
-  closeCalendarEventModal();
-}
-
-async function openTimeMapEditFromModal(timeMapId) {
-  if (!timeMapId) {return;}
-  const { openTimeMapEditById } = await import("./time-maps.js");
-  closeCalendarEventModal();
-  await openTimeMapEditById(timeMapId, state.tasksTimeMapsCache || [], { openInPlace: true });
-}
-
-async function openTaskBatchesReportFromModal() {
-  const { setActiveReportSection } = await import("./report.js");
-  const { switchView } = await import("./navigation.js");
-  setActiveReportSection(REPORT_SECTION_TASK_BATCHES);
-  switchView("report", { focusCalendar: false });
-  closeCalendarEventModal();
 }
 
 function triggerTaskButton(selector) {
@@ -255,20 +198,33 @@ function applyCalendarEventModalFields(task, eventMeta) {
   );
   renderTaskDetailRows(task, eventMeta, calendarEventModalDetails, (payload) => {
     if (!payload) {return null;}
+    if (payload.type === CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE) {
+      return clearTaskDateFromCalendarModal(payload, {
+        renderFields: applyCalendarEventModalFields
+      });
+    }
     if (payload.type === CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP && payload.timeMapId) {
-      return openTimeMapEditFromModal(payload.timeMapId);
+      return openTimeMapEditFromCalendarEventModal(payload.timeMapId, {
+        onClose: closeCalendarEventModal
+      });
     }
     if (payload.type === CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH) {
-      return openTaskBatchesReportFromModal();
+      return openTaskBatchesReportFromCalendarEventModal({
+        onClose: closeCalendarEventModal
+      });
     }
     if (payload.type === "task" && payload.taskId) {
       const targetTask = state.tasksCache.find((entry) => entry.id === payload.taskId);
       if (targetTask) {
-        return zoomTaskFromModal(targetTask);
+        return zoomTaskFromCalendarEventModal(targetTask, {
+          onClose: closeCalendarEventModal
+        });
       }
       return null;
     }
-    return zoomFromModal(payload.sectionId, payload.subsectionId, payload.type);
+    return zoomFromCalendarEventModal(payload.sectionId, payload.subsectionId, payload.type, {
+      onClose: closeCalendarEventModal
+    });
   });
 }
 
@@ -410,7 +366,9 @@ function handleZoomAction() {
   const targetTask = resolveCalendarEventZoomTargetTask(activeTask, state.tasksCache);
   const handled = triggerTaskButton(`[data-zoom-task="${targetTask.id}"]`);
   if (!handled) {
-    zoomTaskFromModal(targetTask);
+    zoomTaskFromCalendarEventModal(targetTask, {
+      onClose: closeCalendarEventModal
+    });
     return;
   }
   closeCalendarEventModal();

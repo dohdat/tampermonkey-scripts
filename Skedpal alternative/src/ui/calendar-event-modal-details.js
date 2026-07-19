@@ -7,14 +7,17 @@ import { buildRepeatSummary } from "./repeat-summary.js";
 import { state } from "./state/page-state.js";
 import {
   calendarIconSvg,
+  CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE,
   CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH,
   CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP,
   CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH,
+  closeIconSvg,
   noteIconSvg,
   subtaskIconSvg,
   THREE,
   TWO
 } from "./constants.js";
+import { buildIconButton } from "./icon-button.js";
 import { extractTaskNotesPlainText, hasTaskNotesContent } from "./tasks/task-notes.js";
 import { getTaskLinkItems, getTaskLinkLabel } from "./tasks/task-links.js";
 
@@ -22,6 +25,8 @@ let detailZoomButtons = [];
 let detailZoomHandler = null;
 let detailActionButtons = [];
 let detailActionHandler = null;
+let detailDateClearButtons = [];
+let detailDateClearHandler = null;
 let detailCopyCleanups = [];
 
 function getSectionLabel(sectionId) {
@@ -201,6 +206,41 @@ function buildDetailValueNode(row) {
   return value;
 }
 
+function buildDetailDateClearButton(row) {
+  const testSuffix = row.clearDateField === "startFrom" ? "start-from" : "deadline";
+  const button = buildIconButton({
+    label: row.clearDateLabel || `Clear ${row.label.toLowerCase()}`,
+    iconSvg: closeIconSvg,
+    className: "calendar-event-modal__detail-clear-btn",
+    testId: `calendar-event-modal-clear-${testSuffix}`,
+    iconTestId: `calendar-event-modal-clear-${testSuffix}-icon`,
+    labelTestId: `calendar-event-modal-clear-${testSuffix}-label`,
+    dataset: {
+      detailDateClearField: row.clearDateField,
+      detailDateClearTaskId: row.taskId || ""
+    }
+  });
+  button.addEventListener("click", handleDetailDateClearClick);
+  detailDateClearButtons.push(button);
+  return button;
+}
+
+function appendDetailDateValue(value, row, index) {
+  if (!row.clearDateField) {
+    value.textContent = row.value;
+    value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
+    return;
+  }
+  value.classList.add("calendar-event-modal__detail-date-value");
+  value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
+  const text = document.createElement("span");
+  text.className = "calendar-event-modal__detail-date-text";
+  text.textContent = row.value;
+  text.setAttribute("data-test-skedpal", `calendar-event-modal-detail-date-text-${index}`);
+  value.appendChild(text);
+  value.appendChild(buildDetailDateClearButton(row));
+}
+
 const TASK_DETAIL_SECTION_ICON_BY_TITLE = Object.freeze({
   Hierarchy: subtaskIconSvg,
   Constraints: calendarIconSvg,
@@ -282,8 +322,7 @@ function appendTaskDetailRow(container, row, index) {
   if (row.isLink) {
     applyLinkValueAttributes(value, row, index);
   } else {
-    value.textContent = row.value;
-    value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
+    appendDetailDateValue(value, row, index);
     if (row.multiline) {
       value.classList.add("calendar-event-modal__detail-value--multiline");
     }
@@ -356,8 +395,16 @@ function buildTaskDetailRows(task, eventMeta) {
     scheduleGroupId: task?.scheduleGroupId || eventMeta?.scheduleGroupId || "",
     title: "Open Task Batches report"
   });
-  pushDetailRow(rows, "Deadline", getTaskDateLabel(task.deadline));
-  pushDetailRow(rows, "Start from", getTaskDateLabel(task.startFrom));
+  pushDetailRow(rows, "Deadline", getTaskDateLabel(task.deadline), {
+    clearDateField: "deadline",
+    clearDateLabel: "Clear due date",
+    taskId: task?.id || ""
+  });
+  pushDetailRow(rows, "Start from", getTaskDateLabel(task.startFrom), {
+    clearDateField: "startFrom",
+    clearDateLabel: "Clear start from",
+    taskId: task?.id || ""
+  });
   pushDetailRow(rows, "Repeat schedule", getTaskRepeatScheduleLabel(task));
   pushDetailRow(rows, "Track", getTaskTrackLabel(task));
   pushTaskLinkRows(rows, task);
@@ -439,6 +486,20 @@ function handleDetailActionClick(event) {
   return detailActionHandler(payload);
 }
 
+function handleDetailDateClearClick(event) {
+  event?.preventDefault?.();
+  event?.stopPropagation?.();
+  const target = event?.currentTarget || null;
+  if (!target?.dataset || typeof detailDateClearHandler !== "function") {return null;}
+  const field = target.dataset.detailDateClearField || "";
+  if (!field) {return null;}
+  return detailDateClearHandler({
+    type: CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE,
+    field,
+    taskId: target.dataset.detailDateClearTaskId || ""
+  });
+}
+
 function clearDetailZoomListeners() {
   detailZoomButtons.forEach((button) => {
     button.removeEventListener("click", handleDetailZoomClick);
@@ -455,6 +516,14 @@ function clearDetailActionListeners() {
   detailActionHandler = null;
 }
 
+function clearDetailDateClearListeners() {
+  detailDateClearButtons.forEach((button) => {
+    button.removeEventListener("click", handleDetailDateClearClick);
+  });
+  detailDateClearButtons = [];
+  detailDateClearHandler = null;
+}
+
 function clearDetailCopyListeners() {
   detailCopyCleanups.forEach((cleanup) => cleanup());
   detailCopyCleanups = [];
@@ -463,6 +532,7 @@ function clearDetailCopyListeners() {
 export function cleanupCalendarEventModalDetails() {
   clearDetailZoomListeners();
   clearDetailActionListeners();
+  clearDetailDateClearListeners();
   clearDetailCopyListeners();
 }
 
@@ -470,9 +540,11 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
   if (!container) {return;}
   clearDetailZoomListeners();
   clearDetailActionListeners();
+  clearDetailDateClearListeners();
   clearDetailCopyListeners();
   detailZoomHandler = onZoom;
   detailActionHandler = onZoom;
+  detailDateClearHandler = onZoom;
   clearDetailContainer(container);
   container.classList?.add("calendar-event-modal__details--task");
   container.classList?.remove("calendar-event-modal__details--external");
@@ -517,6 +589,7 @@ export function renderExternalDetailRows(event, container) {
   if (!container) {return;}
   clearDetailZoomListeners();
   clearDetailActionListeners();
+  clearDetailDateClearListeners();
   clearDetailCopyListeners();
   clearDetailContainer(container);
   container.classList?.remove("calendar-event-modal__details--task");

@@ -149,6 +149,22 @@ function findDetailRow(root, labelText) {
     .find((row) => row.children?.[0]?.textContent === labelText);
 }
 
+function findClearDateButton(root, field) {
+  const visit = (node) => {
+    for (const child of node.children || []) {
+      if (child?.dataset?.detailDateClearField === field) {
+        return child;
+      }
+      const match = visit(child);
+      if (match) {
+        return match;
+      }
+    }
+    return null;
+  };
+  return visit(root);
+}
+
 function findHierarchyItem(root, labelText) {
   const visit = (node) => {
     for (const child of node.children || []) {
@@ -474,6 +490,33 @@ describe("calendar event modal", () => {
       child.children.some((inner) => inner.tagName === "A")
     );
     assert.strictEqual(hasLink, false);
+  });
+
+  it("clears task dates from the calendar detail rows and keeps the modal open", async () => {
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    initCalendarEventModal();
+    openCalendarEventModal(eventMeta);
+    const dueClear = findClearDateButton(refs.details, "deadline");
+    assert.ok(dueClear);
+
+    await dueClear.listeners.click({
+      currentTarget: dueClear,
+      preventDefault() {},
+      stopPropagation() {}
+    });
+
+    const updatedTask = state.tasksCache.find((task) => task.id === "task-1");
+    assert.strictEqual(updatedTask?.deadline, null);
+    assert.ok(updatedTask?.startFrom);
+    assert.strictEqual(findDetailRow(refs.details, "Deadline"), undefined);
+    assert.ok(findDetailRow(refs.details, "Start from"));
+    assert.strictEqual(refs.modal.classList.contains("hidden"), false);
   });
 
   it("zooms to subsection when clicking detail value", async () => {

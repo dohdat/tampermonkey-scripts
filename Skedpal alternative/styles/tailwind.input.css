@@ -1704,6 +1704,11 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-modal__notes-copy-btn{width:var(--size-22px);height:var(--size-22px);color:var(--color-slate-400)}
 .calendar-event-modal__notes-copy-btn svg{width:var(--size-14px);height:var(--size-14px)}
 .calendar-event-modal__detail-value{display:block;min-width:0;align-self:baseline;line-height:var(--line-height-base);color:var(--color-slate-200)}
+.calendar-event-modal__detail-date-value{display:inline-flex;align-items:center;gap:var(--space-0-35)}
+.calendar-event-modal__detail-date-text{display:inline-flex;min-width:0}
+.calendar-event-modal__detail-clear-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-18px);height:var(--size-18px);padding:0;border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.7);background:rgba(var(--color-slate-900-rgb),.5);color:var(--color-slate-400);cursor:pointer;transition:background-color var(--motion-base) ease,border-color var(--motion-base) ease,color var(--motion-base) ease}
+.calendar-event-modal__detail-clear-btn svg{width:var(--size-12px);height:var(--size-12px)}
+.calendar-event-modal__detail-clear-btn:hover,.calendar-event-modal__detail-clear-btn:focus-visible{border-color:rgba(var(--color-orange-400-rgb),.7);background:rgba(var(--color-orange-400-rgb),.12);color:var(--color-orange-300);outline:none}
 .calendar-event-modal__detail-label--multiline,.calendar-event-modal__detail-value--multiline{align-self:start}
 .calendar-event-modal__detail-value--multiline{white-space:pre-wrap;word-break:break-word}
 .calendar-event-modal__detail-link{display:inline-flex;justify-self:start;align-items:center;gap:var(--space-0-25);width:fit-content;max-width:100%;padding:0;border:0;background:none;color:var(--color-blue-400);text-decoration:underline;text-decoration-thickness:var(--size-1px);text-underline-offset:var(--size-2px);cursor:pointer;transition:color var(--motion-base) ease,text-decoration-color var(--motion-base) ease}

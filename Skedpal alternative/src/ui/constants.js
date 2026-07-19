@@ -85,7 +85,7 @@ export const TASK_CHILD_SPLIT_INDENT_PX = SIX;
 export const TASK_CARD_DEADLINE_REMINDER_DAYS = THREE, TASK_CARD_WARNING_COLOR = themeColors.amber400, TASK_CARD_MISSED_COLOR = themeColors.red400;
 export const TIMEMAP_GROUP_REGULAR_LABEL = "Regular TimeMaps";
 export const TIMEMAP_GROUP_GOOGLE_CALENDAR_LABEL = "Google Calendar TimeMaps";
-export const REPEAT_COMPLETE_REMOVE_LATEST_LABEL = "Remove latest completed occurrence", REPEAT_COMPLETE_CONFIRM_LABEL = "Confirm Selection";
+export const REPEAT_COMPLETE_REMOVE_LATEST_LABEL = "Remove latest completed occurrence", REPEAT_COMPLETE_CONFIRM_LABEL = "Mark Complete";
 export const REPEAT_COMPLETE_EDIT_LATEST_LABEL = "Move latest completed occurrence", REPEAT_COMPLETE_UPDATE_LABEL = "Update Completion";
 export const TASK_COMPLETE_SOUND_NOTE_E5 = 659.25;
 export const TASK_COMPLETE_SOUND_NOTE_G5 = 783.99;

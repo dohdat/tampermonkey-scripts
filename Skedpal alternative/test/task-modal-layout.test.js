@@ -155,6 +155,8 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".repeat-complete-form{padding:var(--space-0-65) var(--space-1) var(--space-0-85) var(--space-1);gap:var(--space-0-35);overflow:hidden!important}"));
     assert.ok(styles.includes(".repeat-complete-list-wrap{-ms-overflow-style:none;flex:1 1 auto;min-height:96px;max-height:none;overflow-x:hidden;overflow-y:auto;padding-right:0;scrollbar-width:none}"));
     assert.ok(styles.includes(".task-modal__panel:has(> .repeat-complete-header) .repeat-complete-actions{position:relative;bottom:auto;z-index:auto;flex:0 0 auto;margin:0 calc(var(--space-1) * -1) calc(var(--space-0-85) * -1);padding:var(--space-0-65) var(--space-1) var(--space-0-85);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));"));
+    assert.ok(styles.includes(".repeat-complete-actions--dual{display:flex;justify-content:flex-end;align-items:center;gap:var(--space-0-6)}"));
+    assert.ok(!styles.includes(".repeat-complete-confirm-btn{min-height:40px;min-width:190px;"));
     assert.ok(styles.includes(".btn{border-radius:var(--radius-ui-sm);"));
     assert.ok(styles.includes(".btn.primary:hover{border-color:transparent!important;background:var(--color-lime-500);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.18),var(--shadow-card)}"));
     assert.ok(styles.includes("button[class]{border-radius:var(--radius-ui-sm)}"));

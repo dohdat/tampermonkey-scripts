@@ -6,7 +6,6 @@ import {
   sparklesIconSvg
 } from "../constants.js";
 import {
-  buildTitleConversionHighlightsHtml,
   buildTitleUpdateFromInput,
   parseTitleLiteralList,
   pruneTitleLiteralList,
@@ -25,6 +24,7 @@ import { buildOpenInNewTabIcon } from "../utils.js";
 import { handleInlineTitleInputBackspace } from "./task-inline-edit-backspace.js";
 import { getPrimaryTaskLink } from "./task-links.js";
 import { isGrammarFixEnabled } from "./task-grammar-feature.js";
+import { renderInlineTaskTitleParserPreview } from "./task-title-parser-preview.js";
 
 const inlineTitleGrammarSuccessTimers = new WeakMap();
 const INLINE_GRAMMAR_DEFAULT_LABEL = "Fix grammar";
@@ -115,9 +115,9 @@ function applyInlineTitleEditingStyles(titleEl) {
   titleEl.dataset.inlineEditingMaxHeight = titleEl.style.maxHeight || "";
   titleEl.dataset.inlineEditingLineClamp = titleEl.style.webkitLineClamp || "";
   titleEl.dataset.inlineEditingBoxOrient = titleEl.style.webkitBoxOrient || "";
-  titleEl.style.display = "block";
-  titleEl.style.overflow = "visible";
-  titleEl.style.maxHeight = "none";
+  titleEl.style.display = "flex";
+  titleEl.style.overflow = "hidden";
+  titleEl.style.maxHeight = "var(--size-26px)";
   titleEl.style.webkitLineClamp = "unset";
   titleEl.style.webkitBoxOrient = "unset";
 }
@@ -132,25 +132,21 @@ function updateInlineTitleConversionPreview(input, preview) {
   } else {
     delete input.dataset.titleLiterals;
   }
-  const result = buildTitleConversionHighlightsHtml(value, { literals });
-  if (!result.hasRanges) {
-    preview.textContent = "";
-    preview.classList.add("opacity-0", "pointer-events-none");
-    return;
-  }
-  preview.innerHTML = result.html;
-  preview.classList.remove("opacity-0", "pointer-events-none");
+  renderInlineTaskTitleParserPreview(input, preview, value, { literals });
 }
 
-function createInlineTitleConversionPreview(titleEl, input) {
+function createInlineTitleConversionPreview(inputWrap, input) {
   const preview = document.createElement("div");
-  preview.className =
-    "mt-1 h-3 w-full min-w-0 truncate text-left text-[10px] text-slate-400 opacity-0 pointer-events-none pl-2";
+  preview.className = "task-title-parser-preview task-title-parser-preview--inline opacity-0 pointer-events-none";
   preview.setAttribute("data-test-skedpal", "task-title-inline-conversion-preview");
-  titleEl.appendChild(preview);
+  inputWrap.appendChild(preview);
 
   function handleInlineTitleInput() {
     ensureInlineTitleParsingState(input, true);
+    updateInlineTitleConversionPreview(input, preview);
+  }
+
+  function handleInlineTitleScroll() {
     updateInlineTitleConversionPreview(input, preview);
   }
 
@@ -176,6 +172,7 @@ function createInlineTitleConversionPreview(titleEl, input) {
   }
 
   input.addEventListener("input", handleInlineTitleInput);
+  input.addEventListener("scroll", handleInlineTitleScroll);
   preview.addEventListener("click", handleInlineTitleLiteralClick);
   preview.addEventListener("pointerdown", handleInlineTitlePreviewPointerDown);
   updateInlineTitleConversionPreview(input, preview);
@@ -184,6 +181,7 @@ function createInlineTitleConversionPreview(titleEl, input) {
     preview,
     cleanup: () => {
       input.removeEventListener("input", handleInlineTitleInput);
+      input.removeEventListener("scroll", handleInlineTitleScroll);
       preview.removeEventListener("click", handleInlineTitleLiteralClick);
       preview.removeEventListener("pointerdown", handleInlineTitlePreviewPointerDown);
       preview.remove();
@@ -234,7 +232,12 @@ function createInlineTitleEditingNodes(titleEl, taskId, originalTitle) {
   const editRow = document.createElement("div");
   editRow.className = "flex items-center gap-1";
   editRow.setAttribute("data-test-skedpal", "task-title-inline-edit-row");
-  editRow.appendChild(input);
+  const inputWrap = document.createElement("div");
+  inputWrap.className = "task-title-parser-input-wrap task-title-parser-input-wrap--inline";
+  inputWrap.setAttribute("data-test-skedpal", "task-title-inline-input-wrap");
+  const inlinePreview = createInlineTitleConversionPreview(inputWrap, input);
+  inputWrap.appendChild(input);
+  editRow.appendChild(inputWrap);
   editRow.appendChild(grammarBtn);
 
   titleEl.dataset.inlineEditing = "true";
@@ -242,7 +245,6 @@ function createInlineTitleEditingNodes(titleEl, taskId, originalTitle) {
   titleEl.textContent = "";
   titleEl.appendChild(editRow);
 
-  const inlinePreview = createInlineTitleConversionPreview(titleEl, input);
   return {
     input,
     grammarBtn,

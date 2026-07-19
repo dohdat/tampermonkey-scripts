@@ -1,10 +1,10 @@
 import {
-  buildTitleConversionHighlightsHtml,
   parseTitleLiteralList,
   pruneTitleLiteralList,
   serializeTitleLiteralList
 } from "../title-date-utils.js";
 import { resolveTrailingTitleConversionLiteral } from "../title-conversion-backspace.js";
+import { renderTaskTitleParserPreview } from "./task-title-parser-preview.js";
 
 function readTitleLiterals(input, value) {
   if (!input) {return [];}
@@ -33,14 +33,7 @@ function updateAddTaskConversionPreview(input) {
   if (!preview) {return;}
   const value = input.value || "";
   const literals = readTitleLiterals(input, value);
-  const result = buildTitleConversionHighlightsHtml(value, { literals });
-  if (!result.hasRanges) {
-    preview.textContent = "";
-    preview.classList.add("opacity-0", "pointer-events-none");
-    return;
-  }
-  preview.innerHTML = result.html;
-  preview.classList.remove("opacity-0", "pointer-events-none");
+  renderTaskTitleParserPreview(input, preview, value, { literals });
 }
 
 function isAddTaskInput(input) {

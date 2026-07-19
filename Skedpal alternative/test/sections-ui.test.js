@@ -2405,6 +2405,8 @@ describe("sections ui", () => {
     updateTaskTitleConversionPreview();
 
     assert.ok(preview.innerHTML.includes("data-title-literal=\"tomorrow\""));
+    assert.ok(preview.innerHTML.includes("Review docs"));
+    assert.strictEqual(titleInput.classList.contains("task-title-parser-input--highlighted"), true);
     assert.strictEqual(preview.classList.contains("opacity-0"), false);
 
     let prevented = false;
@@ -2424,6 +2426,7 @@ describe("sections ui", () => {
 
     assert.ok(titleInput.dataset.titleLiterals.includes("tomorrow"));
     assert.strictEqual(preview.classList.contains("opacity-0"), true);
+    assert.strictEqual(titleInput.classList.contains("task-title-parser-input--highlighted"), false);
     assert.strictEqual(prevented, true);
     assert.strictEqual(stopped, true);
 
@@ -2448,6 +2451,7 @@ describe("sections ui", () => {
     updateTaskTitleConversionPreview();
     assert.strictEqual(preview.textContent, "");
     assert.strictEqual(preview.classList.contains("opacity-0"), true);
+    assert.strictEqual(titleInput.classList.contains("task-title-parser-input--highlighted"), false);
   });
 
   it("keeps task edit title text while removing trailing parsed token on Backspace", () => {

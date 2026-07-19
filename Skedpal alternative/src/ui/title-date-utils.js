@@ -266,6 +266,16 @@ function escapeHtml(value) {
     .replace(/'/g, "&#039;");
 }
 
+function buildTitleConversionHighlightSpan(rawMatchText) {
+  const text = String(rawMatchText || "");
+  const leading = text.match(/^\s*/)?.[0] || "";
+  const trailing = text.match(/\s*$/)?.[0] || "";
+  const coreEnd = text.length - trailing.length;
+  const core = text.slice(leading.length, coreEnd);
+  const attrText = escapeHtml(rawMatchText);
+  return `${escapeHtml(leading)}<span class="bg-lime-400/10 text-lime-300" data-test-skedpal="task-title-conversion-highlight" data-title-literal="${attrText}">${escapeHtml(core)}</span>${escapeHtml(trailing)}`;
+}
+
 export function buildTitleConversionPreviewHtml(rawTitle, options = {}) {
   const title = typeof rawTitle === "string" ? rawTitle : "";
   const ranges = getTitleConversionRanges(title, options);
@@ -278,12 +288,7 @@ export function buildTitleConversionPreviewHtml(rawTitle, options = {}) {
     if (cursor < range.start) {
       parts.push(escapeHtml(title.slice(cursor, range.start)));
     }
-    const rawMatchText = title.slice(range.start, range.end);
-    const matchText = escapeHtml(rawMatchText);
-    const attrText = escapeHtml(rawMatchText);
-    parts.push(
-      `<span class="rounded bg-lime-400/10 px-1 text-lime-300" data-test-skedpal="task-title-conversion-highlight" data-title-literal="${attrText}">${matchText}</span>`
-    );
+    parts.push(buildTitleConversionHighlightSpan(title.slice(range.start, range.end)));
     cursor = range.end;
   });
   if (cursor < title.length) {
@@ -299,10 +304,7 @@ export function buildTitleConversionHighlightsHtml(rawTitle, options = {}) {
     return { html: "", hasRanges: false };
   }
   const highlights = ranges.map((range) => {
-    const rawMatchText = title.slice(range.start, range.end);
-    const matchText = escapeHtml(rawMatchText);
-    const attrText = escapeHtml(rawMatchText);
-    return `<span class="rounded bg-lime-400/10 px-1 text-lime-300" data-test-skedpal="task-title-conversion-highlight" data-title-literal="${attrText}">${matchText}</span>`;
+    return buildTitleConversionHighlightSpan(title.slice(range.start, range.end));
   });
   return { html: highlights.join(" "), hasRanges: true };
 }

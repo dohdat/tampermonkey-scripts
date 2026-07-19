@@ -25,13 +25,13 @@ import {
   uuid
 } from "../utils.js";
 import {
-  buildTitleConversionHighlightsHtml,
   parseTitleDates,
   parseTitleLiteralList,
   pruneTitleLiteralList,
   resolveMergedDateRange,
   serializeTitleLiteralList
 } from "../title-date-utils.js";
+import { clearTaskTitleParserPreview, renderTaskTitleParserPreview } from "./task-title-parser-preview.js";
 import { mergeReminderEntries } from "./task-reminders-helpers.js";
 import { resolveDeadlineNotificationReminders } from "./task-deadline-notifications.js";
 import {
@@ -76,8 +76,7 @@ function collapseAddTaskRow(row, options = {}) {
     }
   }
   if (preview) {
-    preview.textContent = "";
-    preview.classList.add("opacity-0", "pointer-events-none");
+    clearTaskTitleParserPreview(input, preview);
   }
   if (grammarWrap) {
     grammarWrap.classList.add("hidden");
@@ -167,14 +166,7 @@ function updateAddTaskConversionPreview(input) {
   if (!preview) {return;}
   const value = input.value || "";
   const literals = readTitleLiterals(input, value);
-  const result = buildTitleConversionHighlightsHtml(value, { literals });
-  if (!result.hasRanges) {
-    preview.textContent = "";
-    preview.classList.add("opacity-0", "pointer-events-none");
-    return;
-  }
-  preview.innerHTML = result.html;
-  preview.classList.remove("opacity-0", "pointer-events-none");
+  renderTaskTitleParserPreview(input, preview, value, { literals });
 }
 export function parseClipboardTaskTitles(text) {
   if (!text) {return [];}
@@ -504,7 +496,7 @@ export function buildAddTaskRow({ sectionId = "", subsectionId = "", parentId = 
   const row = document.createElement("div");
   const isSubtaskRow = Boolean(parentId);
   row.className =
-    `task-add-row group opacity-40 transition-opacity hover:opacity-90 focus-within:opacity-100${isSubtaskRow ? " task-add-row--subtask" : ""}`;
+    `task-add-row group relative opacity-40 transition-opacity hover:opacity-90 focus-within:opacity-100${isSubtaskRow ? " task-add-row--subtask" : ""}`;
   row.dataset.addTaskRow = "true";
   row.dataset.sectionId = sectionId;
   row.dataset.subsectionId = subsectionId;
@@ -561,7 +553,7 @@ export function buildAddTaskRow({ sectionId = "", subsectionId = "", parentId = 
   row.appendChild(grammarWrap);
   const preview = document.createElement("div");
   preview.className =
-    "mt-1 w-full min-w-0 break-words text-left text-[10px] leading-tight text-slate-400 opacity-0 pointer-events-none pl-3";
+    "task-title-parser-preview task-title-parser-preview--add opacity-0 pointer-events-none";
   preview.setAttribute("data-test-skedpal", "task-add-conversion-preview");
   row.appendChild(preview);
   return row;

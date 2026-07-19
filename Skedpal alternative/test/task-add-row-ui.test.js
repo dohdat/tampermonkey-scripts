@@ -180,7 +180,9 @@ describe("task add row ui helpers", () => {
     assert.strictEqual(grammarButton.className.includes("right-2"), true);
     assert.strictEqual(grammarWrap.className.includes("relative"), true);
     assert.strictEqual(grammarWrap.className.includes("w-full"), true);
+    assert.strictEqual(row.className.includes("relative"), true);
     assert.strictEqual(preview.attributes["data-test-skedpal"], "task-add-conversion-preview");
+    assert.strictEqual(preview.className.includes("task-title-parser-preview--add"), true);
     assert.strictEqual(button.dataset.addTaskParent, "parent-1");
     assert.strictEqual(input.dataset.addTaskSubsection, "sub-1");
   });
@@ -197,6 +199,8 @@ describe("task add row ui helpers", () => {
 
     handleAddTaskInputConversion({ target: input });
     assert.ok(preview.innerHTML || preview.textContent === "");
+    assert.ok(preview.innerHTML.includes("Pay bills"));
+    assert.strictEqual(input.classList.contains("task-title-parser-input--highlighted"), true);
     assert.strictEqual(preview.classList.contains("opacity-0"), false);
 
     const other = new FakeElement("input");

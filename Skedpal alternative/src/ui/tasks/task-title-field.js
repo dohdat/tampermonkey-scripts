@@ -1,11 +1,11 @@
 import { TASK_TITLE_MAX_LENGTH, domRefs } from "../constants.js";
 import {
-  buildTitleConversionHighlightsHtml,
   parseTitleLiteralList,
   pruneTitleLiteralList,
   serializeTitleLiteralList
 } from "../title-date-utils.js";
 import { resolveTrailingTitleConversionLiteral } from "../title-conversion-backspace.js";
+import { renderTaskTitleParserPreview } from "./task-title-parser-preview.js";
 
 function getTitleNodes() {
   return {
@@ -59,14 +59,7 @@ export function updateTaskTitleConversionPreview() {
   if (!input || !preview) {return;}
   const value = input.value || "";
   const literals = readTitleLiterals(input, value);
-  const result = buildTitleConversionHighlightsHtml(value, { literals });
-  if (!result.hasRanges) {
-    preview.textContent = "";
-    preview.classList.add("opacity-0", "pointer-events-none");
-    return;
-  }
-  preview.innerHTML = result.html;
-  preview.classList.remove("opacity-0", "pointer-events-none");
+  renderTaskTitleParserPreview(input, preview, value, { literals });
 }
 
 export function handleTaskTitleConversionPreviewClick(event) {

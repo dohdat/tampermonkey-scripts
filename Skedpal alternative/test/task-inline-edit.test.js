@@ -498,6 +498,9 @@ describe("inline edit parsing guard", () => {
     assert.strictEqual(streak.style.display, "none");
     assert.strictEqual(summaryWrap.style.display, "none");
     assert.strictEqual(summaryRow.style.display, "none");
+    assert.strictEqual(titleEl.style.display, "flex");
+    assert.strictEqual(titleEl.style.overflow, "hidden");
+    assert.strictEqual(titleEl.style.maxHeight, "var(--size-26px)");
 
     const input = findByTestAttr(titleEl, "task-title-inline-input");
     assert.ok(input);
@@ -510,6 +513,9 @@ describe("inline edit parsing guard", () => {
     assert.strictEqual(streak.style.display, "");
     assert.strictEqual(summaryWrap.style.display, "");
     assert.strictEqual(summaryRow.style.display, "");
+    assert.strictEqual(titleEl.style.display, "");
+    assert.strictEqual(titleEl.style.overflow, "");
+    assert.strictEqual(titleEl.style.maxHeight, "");
   });
 
   it("applies grammar fix from the inline grammar icon", async () => {
@@ -1212,6 +1218,8 @@ describe("inline edit parsing guard", () => {
     assert.ok(preview);
     input.dispatchEvent({ type: "input" });
     assert.ok(preview.innerHTML.includes("task-title-conversion-highlight"));
+    assert.ok(preview.innerHTML.includes("Pay bill"));
+    assert.strictEqual(input.classList.contains("task-title-parser-input--highlighted"), true);
     let prevented = false;
     preview.dispatchEvent({
       type: "pointerdown",
@@ -1284,6 +1292,7 @@ describe("inline edit parsing guard", () => {
     assert.strictEqual(input.value, "Test task weekly");
     assert.ok(input.dataset.titleLiterals.includes("weekly"));
     assert.strictEqual(preview.classList.contains("opacity-0"), true);
+    assert.strictEqual(input.classList.contains("task-title-parser-input--highlighted"), false);
   });
 
   it("keeps remaining inline title highlights visible when Backspace removes only the trailing token", async () => {

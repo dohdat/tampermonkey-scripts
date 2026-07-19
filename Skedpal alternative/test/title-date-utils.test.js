@@ -84,6 +84,17 @@ describe("title date utils", () => {
     assert.ok(result.html.includes("data-test-skedpal"));
   });
 
+  it("keeps whitespace outside conversion highlight spans", () => {
+    const result = buildTitleConversionPreviewHtml("Test task from next 2 days", {
+      referenceDate: new Date(2026, 0, 6)
+    });
+    assert.strictEqual(result.hasRanges, true);
+    assert.ok(result.html.startsWith("Test task <span"));
+    assert.ok(result.html.includes(">from next 2 days</span>"));
+    assert.ok(!result.html.includes("> from next 2 days</span>"));
+    assert.ok(result.html.includes('data-title-literal=" from next 2 days"'));
+  });
+
   it("finds a trailing chrono conversion literal", () => {
     const result = resolveTrailingTitleConversionLiteral("Pay rent tomorrow", {
       referenceDate: new Date(2026, 0, 6)

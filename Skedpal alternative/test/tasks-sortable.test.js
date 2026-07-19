@@ -1589,6 +1589,12 @@ describe("task sortable", () => {
     assert.ok(
       sortableStylesSource.includes('box-shadow: 0 0 0 1px rgba(var(--color-lime-400-rgb), 0.6), 0 0 0 3px rgba(var(--color-lime-400-rgb), 0.35);')
     );
+    assert.ok(
+      sortableStylesSource.includes('.task-card-shell:has(.task-title-row--editing).${TASK_SELECTED_CLASS} {')
+    );
+    assert.ok(
+      sortableStylesSource.includes('box-shadow: none;')
+    );
     const cssSource = fs.readFileSync(
       path.join(projectRoot, "styles", "tailwind.input.css"),
       "utf8"

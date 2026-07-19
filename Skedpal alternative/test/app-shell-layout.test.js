@@ -31,6 +31,21 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes("@media (min-width:96rem){.notification-banner{left:var(--space-1);width:calc(var(--app-sidebar-width) - var(--space-2));min-width:0;max-width:calc(var(--app-sidebar-width) - var(--space-2))}}")
     );
+    assert.ok(
+      css.includes("padding:var(--space-0-85) var(--space-1);border-radius:var(--radius-ui-sm);border:0;background:rgba(var(--color-slate-800-rgb), .95);")
+    );
+    assert.ok(
+      css.includes(".notification-banner__undo,.notification-center__activity-undo{border:var(--size-1px) solid var(--color-slate-700);")
+    );
+    assert.ok(
+      css.includes("background:var(--color-slate-900);color:var(--color-green-300);font-size:var(--font-size-sm);font-weight:var(--font-weight-bold);line-height:1.35;")
+    );
+    assert.ok(
+      css.includes(".notification-banner__undo:hover,.notification-center__activity-undo:hover{background:var(--color-slate-800);color:var(--color-green-300);")
+    );
+    assert.ok(
+      css.includes(".notification-banner__zoom{border:var(--size-1px) solid var(--color-slate-700);")
+    );
   });
 
   it("keeps app modals above the desktop sidebar layer", () => {

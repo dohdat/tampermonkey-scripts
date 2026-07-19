@@ -66,6 +66,17 @@ describe("theme", () => {
     assert.strictEqual(themeVars["--radius-ui-sm"], "6px");
   });
 
+  it("keeps notification banner shadows neutral", () => {
+    assert.strictEqual(
+      themeVars["--shadow-banner"],
+      "0 15px 30px rgba(var(--color-black-rgb), .35),0 0 0 1px rgba(var(--color-slate-400-rgb), .12)"
+    );
+    assert.strictEqual(
+      themeVars["--shadow-banner-undo"],
+      "0 10px 20px rgba(var(--color-black-rgb), .24)"
+    );
+  });
+
   it("defines the 3px size token used by slim accents", () => {
     assert.strictEqual(themeVars["--size-3px"], "3px");
   });

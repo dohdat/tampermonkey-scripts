@@ -658,12 +658,21 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 @media (max-width:720px){.task-floating-panels:has(.task-bulk-edit-panel:not(.hidden)){width:calc(100vw - var(--space-1-5));max-width:calc(100vw - var(--space-1-5))}.task-bulk-edit-panel__header{flex-wrap:wrap}.task-bulk-edit-panel__top-actions{width:100%;justify-content:flex-end}.task-bulk-edit-panel__fields{grid-template-columns:1fr}.task-bulk-edit-panel__footer{align-items:flex-start;flex-direction:column}.task-bulk-edit-panel__footer-more{margin-left:0;align-self:flex-end}}
 .task-deadline-notification-list{display:grid;gap:var(--space-0-5);width:max-content;max-width:100%}
 .task-deadline-notification-list.hidden{display:none}
-.task-deadline-notification-row{display:grid;grid-template-columns:18px 5rem minmax(7rem,9rem) 28px;align-items:center;gap:var(--space-0-5);max-width:max-content}
-.task-deadline-notification-row .field-input{width:100%;min-height:36px;border-radius:var(--radius-ui-sm);padding-top:var(--space-0-45);padding-bottom:var(--space-0-45)}
-.task-deadline-notification-row select.field-input{padding-right:var(--space-2)}
-.task-deadline-notification-row .task-deadline-notification-value{text-align:left}
-.task-deadline-notification-row .modal-close-btn{width:28px;height:28px}
-.task-deadline-notification-add{display:inline-flex;align-items:center;justify-content:center;width:max-content;min-height:34px;margin-left:18px;margin-top:var(--space-0-35);padding:0 var(--space-1);border:var(--size-1px) solid rgba(var(--color-lime-400-rgb),.18);border-radius:var(--size-999px);background:rgba(var(--color-slate-900-rgb),.72);color:var(--color-lime-300);font-size:var(--font-size-xs);font-weight:700;line-height:1.2;box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.03);transition:background-color var(--motion-base) ease,color var(--motion-base) ease,border-color var(--motion-base) ease,box-shadow var(--motion-base) ease}
+.task-deadline-notification-row{display:flex;align-items:center;gap:var(--space-0-35);width:max-content;max-width:100%}
+.task-deadline-notification-row [data-test-skedpal="task-deadline-notification-icon"]{display:inline-flex;align-items:center;justify-content:center;flex:0 0 18px;width:18px}
+.task-modal__section .task-deadline-notification-row .field-input{width:100%;height:30px;min-height:30px;border-radius:var(--radius-ui-sm);padding-top:0;padding-bottom:0;font-size:var(--font-size-xs);line-height:1}
+.task-deadline-notification-row .task-deadline-notification-value-wrap{flex:0 0 52px;width:52px}
+.task-deadline-notification-row .task-deadline-notification-value{padding-right:20px;padding-left:10px;text-align:left}
+.task-deadline-notification-row .task-deadline-notification-value::-webkit-outer-spin-button,.task-deadline-notification-row .task-deadline-notification-value::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.task-deadline-notification-row .task-deadline-notification-value[type="number"]{-moz-appearance:textfield}
+.task-deadline-notification-row .field-stepper{right:3px;gap:1px}
+.task-deadline-notification-row .field-stepper-btn{width:14px;height:9px;border-radius:var(--size-3px)}
+.task-deadline-notification-row .field-stepper-btn::before{border-left-width:3px;border-right-width:3px}
+.task-deadline-notification-row .field-stepper-btn--up::before{border-bottom-width:4px}
+.task-deadline-notification-row .field-stepper-btn--down::before{border-top-width:4px}
+.task-modal__section .task-deadline-notification-row select.field-input{flex:0 0 82px;width:82px;padding-left:10px;padding-right:22px;background-position:right 9px center;background-size:8px 5px}
+.task-deadline-notification-row .modal-close-btn{flex:0 0 24px;width:24px;height:24px}
+.task-deadline-notification-add{display:inline-flex;align-items:center;justify-content:center;width:max-content;min-height:30px;margin-left:18px;margin-top:var(--space-0-35);padding:0 var(--space-0-85);border:var(--size-1px) solid rgba(var(--color-lime-400-rgb),.18);border-radius:var(--size-999px);background:rgba(var(--color-slate-900-rgb),.72);color:var(--color-lime-300);font-size:var(--font-size-xs);font-weight:700;line-height:1.2;box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.03);transition:background-color var(--motion-base) ease,color var(--motion-base) ease,border-color var(--motion-base) ease,box-shadow var(--motion-base) ease}
 .task-deadline-notification-add:hover,.task-deadline-notification-add:focus-visible{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-200);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.08)}
 .task-deadline-notification-add.hidden{display:none}
 .settings-switch-list{display:grid;gap:var(--space-0-75);width:100%}

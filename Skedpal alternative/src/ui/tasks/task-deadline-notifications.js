@@ -20,6 +20,8 @@ const DEADLINE_NOTIFICATION_UNIT_SELECTOR =
   '[data-test-skedpal="task-deadline-notification-unit"]';
 const DEADLINE_NOTIFICATION_REMOVE_SELECTOR =
   '[data-test-skedpal="task-deadline-notification-remove"]';
+const DEADLINE_NOTIFICATION_STEPPER_SELECTOR =
+  '[data-deadline-notification-step]';
 const UNIT_OPTION_BY_VALUE = new Map(
   TASK_DEADLINE_NOTIFICATION_UNIT_OPTIONS.map((option) => [option.value, option])
 );
@@ -172,6 +174,10 @@ function buildDeadlineNotificationRow(notification = {}) {
     "task-deadline-notification-icon-path"
   );
 
+  const valueWrap = document.createElement("div");
+  valueWrap.className = "field-input-wrap task-deadline-notification-value-wrap";
+  setTestAttribute(valueWrap, "task-deadline-notification-value-wrap");
+
   const value = document.createElement("input");
   value.type = "number";
   value.min = "1";
@@ -180,6 +186,29 @@ function buildDeadlineNotificationRow(notification = {}) {
   value.className = "field-input task-deadline-notification-value";
   value.setAttribute("aria-label", "Deadline notification amount");
   setTestAttribute(value, "task-deadline-notification-value");
+
+  const stepper = document.createElement("div");
+  stepper.className = "field-stepper";
+  setTestAttribute(stepper, "task-deadline-notification-stepper");
+
+  const increase = document.createElement("button");
+  increase.type = "button";
+  increase.className = "field-stepper-btn field-stepper-btn--up";
+  increase.dataset.deadlineNotificationStep = "1";
+  increase.setAttribute("aria-label", "Increase deadline notification amount");
+  setTestAttribute(increase, "task-deadline-notification-increase");
+
+  const decrease = document.createElement("button");
+  decrease.type = "button";
+  decrease.className = "field-stepper-btn field-stepper-btn--down";
+  decrease.dataset.deadlineNotificationStep = "-1";
+  decrease.setAttribute("aria-label", "Decrease deadline notification amount");
+  setTestAttribute(decrease, "task-deadline-notification-decrease");
+
+  stepper.appendChild(increase);
+  stepper.appendChild(decrease);
+  valueWrap.appendChild(value);
+  valueWrap.appendChild(stepper);
 
   const unit = buildDeadlineNotificationUnitSelect(notification.unit);
 
@@ -201,7 +230,7 @@ function buildDeadlineNotificationRow(notification = {}) {
   );
 
   row.appendChild(icon);
-  row.appendChild(value);
+  row.appendChild(valueWrap);
   row.appendChild(unit);
   row.appendChild(remove);
   return row;
@@ -331,6 +360,20 @@ function handleDeadlineNotificationAddClick() {
 }
 
 function handleDeadlineNotificationListClick(event) {
+  const stepButton = event.target?.closest?.(DEADLINE_NOTIFICATION_STEPPER_SELECTOR);
+  if (stepButton) {
+    const valueInput = stepButton
+      .closest?.(DEADLINE_NOTIFICATION_ROW_SELECTOR)
+      ?.querySelector?.(DEADLINE_NOTIFICATION_VALUE_SELECTOR);
+    const direction = Number(stepButton.dataset.deadlineNotificationStep);
+    const currentValue = normalizeDeadlineNotificationValue(valueInput?.value);
+    if (valueInput && Number.isFinite(direction)) {
+      valueInput.value = String(Math.max(1, currentValue + direction));
+      valueInput.dispatchEvent?.(new Event("input", { bubbles: true }));
+      valueInput.focus?.();
+    }
+    return;
+  }
   const removeButton = event.target?.closest?.(DEADLINE_NOTIFICATION_REMOVE_SELECTOR);
   if (!removeButton) {return;}
   removeButton.closest?.(DEADLINE_NOTIFICATION_ROW_SELECTOR)?.remove?.();

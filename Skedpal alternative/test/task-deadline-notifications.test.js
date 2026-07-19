@@ -99,6 +99,9 @@ class FakeElement {
     if (dataTestMatch) {
       return this.attributes["data-test-skedpal"] === dataTestMatch[1];
     }
+    if (selector === "[data-deadline-notification-step]") {
+      return Boolean(this.dataset.deadlineNotificationStep);
+    }
     if (selector.startsWith(".")) {
       return this.classList.contains(selector.slice(1));
     }
@@ -207,6 +210,14 @@ function getRowValue(row) {
 
 function getRowUnit(row) {
   return row.querySelector('[data-test-skedpal="task-deadline-notification-unit"]');
+}
+
+function getRowIncrease(row) {
+  return row.querySelector('[data-test-skedpal="task-deadline-notification-increase"]');
+}
+
+function getRowDecrease(row) {
+  return row.querySelector('[data-test-skedpal="task-deadline-notification-decrease"]');
 }
 
 describe("task deadline notifications", () => {
@@ -360,6 +371,10 @@ describe("task deadline notifications", () => {
     assert.strictEqual(rows.length, 1);
     assert.strictEqual(getRowValue(rows[0]).value, "1");
     assert.strictEqual(getRowUnit(rows[0]).value, "days");
+    assert.ok(rows[0].querySelector('[data-test-skedpal="task-deadline-notification-value-wrap"]'));
+    assert.ok(rows[0].querySelector('[data-test-skedpal="task-deadline-notification-stepper"]'));
+    assert.ok(getRowIncrease(rows[0]));
+    assert.ok(getRowDecrease(rows[0]));
     assert.strictEqual(elementMap.get("task-deadline-notification-wrap").classList.contains("hidden"), false);
   });
 
@@ -414,6 +429,28 @@ describe("task deadline notifications", () => {
     elementMap.get("task-deadline").value = "2026-05-05";
     elementMap.get("task-deadline")._handlers.input();
     assert.strictEqual(getNotificationRows().length, 1);
+
+    cleanupFns.forEach((cleanup) => cleanup());
+  });
+
+  it("steps the deadline notification amount with compact controls", () => {
+    const cleanupFns = [];
+    elementMap.get("task-deadline").value = "2026-05-04";
+    setupTaskDeadlineNotificationListeners(cleanupFns);
+    elementMap.get("task-deadline-notification-add")._handlers.click();
+
+    const row = getNotificationRows()[0];
+    const value = getRowValue(row);
+    const increase = getRowIncrease(row);
+    const decrease = getRowDecrease(row);
+
+    elementMap.get("task-deadline-notification-wrap")._handlers.click({ target: increase });
+    assert.strictEqual(value.value, "2");
+    assert.strictEqual(value.focused, true);
+
+    elementMap.get("task-deadline-notification-wrap")._handlers.click({ target: decrease });
+    elementMap.get("task-deadline-notification-wrap")._handlers.click({ target: decrease });
+    assert.strictEqual(value.value, "1");
 
     cleanupFns.forEach((cleanup) => cleanup());
   });

@@ -63,7 +63,7 @@ describe("app shell layout", () => {
       css.includes(".task-reminder-modal{z-index:calc(var(--z-modal) + 5);justify-content:flex-end;align-items:flex-start}")
     );
     assert.ok(
-      css.includes(".task-reminder-modal .task-modal__panel{position:relative;width:min(360px,100%);border-radius:var(--size-10px) 0 0 var(--size-10px);animation:calendarCreateSlideIn .2s ease-out}")
+      css.includes(".task-reminder-modal .task-modal__panel{position:relative;width:min(360px,100%);border-radius:var(--radius-ui-sm) 0 0 var(--radius-ui-sm);animation:calendarCreateSlideIn .2s ease-out}")
     );
     assert.ok(
       css.includes(".task-reminder-modal .task-modal__form{padding-bottom:calc(var(--space-4) + var(--space-1));overflow-y:auto}")
@@ -73,7 +73,16 @@ describe("app shell layout", () => {
     );
     assert.ok(modals.includes('class="task-modal task-modal--floating calendar-create-modal hidden"'));
     assert.ok(
-      css.includes(".calendar-create-modal .task-modal__panel{width:min(var(--size-520px),calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-2));animation:calendarModalIn .12s ease-out}")
+      css.includes(".calendar-create-modal .task-modal__panel{position:relative;width:min(var(--size-520px),calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-2));animation:calendarModalIn .12s ease-out}")
+    );
+    assert.ok(
+      css.includes('.calendar-create-modal .task-modal__form{padding-bottom:calc(var(--size-35px) + var(--space-1-25))}')
+    );
+    assert.ok(
+      css.includes(".calendar-create-modal .task-form-grid{padding-bottom:var(--space-0-55)}")
+    );
+    assert.ok(
+      css.includes('.calendar-create-modal .task-modal__panel:has(> .task-modal__header) [data-test-skedpal="calendar-create-actions"]{position:absolute;right:0;bottom:0;left:0;z-index:3;align-items:center;min-height:calc(var(--size-35px) + var(--space-0-9));margin:0;padding:var(--space-0-45) var(--space-1);border-top:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 calc(var(--size-1px) * -1) 0 rgba(var(--color-slate-700-rgb),.72),0 -14px 22px rgba(var(--color-slate-900-rgb),.78)}')
     );
     assert.ok(modals.includes('class="task-modal task-modal--floating task-reminder-modal hidden"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface task-modal__panel--task" data-test-skedpal="task-reminder-panel"'));
@@ -114,13 +123,13 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
-      css.includes(".date-picker-panel{width:min(920px,100%);max-height:calc(100vh - var(--space-2-5));border-radius:var(--size-10px);display:flex;flex-direction:column;overflow:hidden}")
+      css.includes(".date-picker-panel{width:min(920px,100%);max-height:calc(100vh - var(--space-2-5));border-radius:var(--radius-ui-sm);display:flex;flex-direction:column;overflow:hidden}")
     );
     assert.ok(
       css.includes(".date-picker-body{display:grid;flex:1 1 auto;gap:var(--space-0-75);padding:var(--space-0-75) var(--space-0-85) var(--space-0-85);align-items:start;min-height:0;overflow-y:auto}")
     );
     assert.ok(
-      css.includes(".date-picker-quick-option{display:flex;align-items:center;justify-content:space-between;gap:var(--space-0-75);min-height:var(--size-30px);padding:var(--space-0-35) var(--space-0-65);border-radius:var(--size-10px);")
+      css.includes(".date-picker-quick-option{display:flex;align-items:center;justify-content:space-between;gap:var(--space-0-75);min-height:var(--size-30px);padding:var(--space-0-35) var(--space-0-65);border-radius:var(--radius-ui-sm);")
     );
     assert.ok(
       css.includes(".date-picker-footer{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-0-75);flex:0 0 auto;padding:var(--space-0-55) var(--space-1) var(--space-0-75);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 calc(var(--size-1px) * -1) 0 rgba(var(--color-slate-700-rgb),.72)}")
@@ -137,7 +146,7 @@ describe("app shell layout", () => {
       css.includes(".task-image-viewer-gallery .lg-outer{background:rgba(var(--color-slate-980-rgb), .82);box-shadow:0 28px 96px rgba(var(--color-black-rgb),.52)}")
     );
     assert.ok(
-      css.includes(".task-image-viewer-gallery .lg-object{display:block;width:94%!important;height:94%!important;max-width:94%!important;max-height:94%!important;margin:auto;border-radius:18px;object-fit:contain;box-shadow:0 20px 48px rgba(var(--color-black-rgb),.3);transition-duration:0ms!important}")
+      css.includes(".task-image-viewer-gallery .lg-object{display:block;width:94%!important;height:94%!important;max-width:94%!important;max-height:94%!important;margin:auto;border-radius:var(--radius-ui-sm);object-fit:contain;box-shadow:0 20px 48px rgba(var(--color-black-rgb),.3);transition-duration:0ms!important}")
     );
     assert.ok(
       css.includes(".task-image-viewer-gallery .lg-item,.task-image-viewer-gallery .lg-img-wrap,.task-image-viewer-gallery .lg-image,.task-image-viewer-gallery .lg-inner{transition-duration:80ms!important}")
@@ -513,7 +522,7 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
-      css.includes('.sidebar-search-trigger{gap:var(--space-0-6);padding:var(--space-0-55) var(--space-0-75);border-radius:var(--size-12px);background:rgba(var(--color-slate-900-rgb), .18);font-size:var(--font-size-sm)}')
+      css.includes('.sidebar-search-trigger{gap:var(--space-0-6);padding:var(--space-0-55) var(--space-0-75);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-900-rgb), .18);font-size:var(--font-size-sm)}')
     );
     assert.ok(
       css.includes('.sidebar-search-trigger [data-test-skedpal="global-search-trigger-shortcut"]{min-height:var(--size-18px);padding:0 var(--space-0-35);border-color:rgba(var(--color-slate-700-rgb),.42);background:rgba(var(--color-slate-900-rgb),.28);color:var(--color-slate-500);font-size:var(--font-size-xxs);letter-spacing:normal;opacity:.72}')
@@ -805,6 +814,9 @@ describe("app shell layout", () => {
     assert.ok(navGroupIndex < titleWrapIndex);
     assert.ok(sidebarSlotIndex < todayIndex);
     assert.ok(viewOnlyIndex < rescheduleSlotIndex);
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.ok(css.includes('.calendar-toolbar-actions [data-test-skedpal="calendar-view-day-only"],.calendar-toolbar-actions [data-test-skedpal="reschedule-btn"]{border-radius:var(--radius-ui-sm)}'));
+    assert.ok(css.includes(".calendar-view-btn{display:inline-flex;align-items:center;justify-content:center;min-height:var(--size-35px);padding:0 var(--space-0-85);border-radius:var(--radius-ui-sm);"));
   });
 
   it("applies scroll performance rules to the calendar grid", () => {
@@ -950,7 +962,7 @@ describe("app shell layout", () => {
       css.includes(".calendar-event-title-main--with-inline-icons .calendar-event-icon--notes{margin-left:var(--space-0-25);margin-right:0}")
     );
     assert.ok(
-      css.includes('.calendar-grid{--calendar-toolbar-height:var(--size-60px);--calendar-time-column-width:var(--size-90px);display:flex;flex-direction:column;gap:0;border-radius:var(--size-16px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb), .6);overflow:visible}')
+      css.includes('.calendar-grid{--calendar-toolbar-height:var(--size-60px);--calendar-time-column-width:var(--size-90px);display:flex;flex-direction:column;gap:0;border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb), .6);overflow:visible}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="calendar-today"]{padding:0 var(--space-1);min-width:calc(var(--size-35px) * 2);border-radius:var(--radius-ui-sm)}')
@@ -1111,7 +1123,7 @@ describe("app shell layout", () => {
     assert.ok(css.includes("@media (min-width:768px){.settings-switch-list{grid-template-columns:repeat(2,minmax(0,1fr))}}"));
     assert.ok(css.includes(".settings-switch-list--stack{grid-template-columns:minmax(0,1fr)}"));
     assert.ok(css.includes(".settings-switch-list--fit{width:fit-content;max-width:100%}"));
-    assert.ok(css.includes(".settings-switch--compact{min-height:var(--space-2-25);padding:var(--space-0-45) var(--space-0-65);gap:var(--space-0-75);border-color:rgba(var(--color-slate-700-rgb),.72);border-radius:var(--size-12px);background:rgba(var(--color-slate-900-rgb),.72);box-shadow:none}"));
+    assert.ok(css.includes(".settings-switch--compact{min-height:var(--space-2-25);padding:var(--space-0-45) var(--space-0-65);gap:var(--space-0-75);border-color:rgba(var(--color-slate-700-rgb),.72);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-900-rgb),.72);box-shadow:none}"));
     assert.ok(
       css.includes(
         ".settings-switch__input:checked+.settings-switch__track{background:rgba(var(--color-lime-400-rgb),.22);border-color:rgba(var(--color-lime-400-rgb),.72);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.18)}"

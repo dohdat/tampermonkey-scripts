@@ -95,6 +95,7 @@ describe("animation styles", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(css.includes(".calendar-event{"));
+    assert.ok(css.includes("border-radius:var(--radius-ui-sm);background:rgba(var(--color-sky-400-rgb), .12)"));
     assert.ok(css.includes("cursor:pointer;user-select:none;touch-action:none"));
     assert.ok(css.includes(".calendar-event-resize-handle{position:absolute;left:0;right:0;bottom:0;height:var(--size-10px);border-radius:0;background:transparent;cursor:ns-resize;opacity:0;visibility:visible;pointer-events:auto}"));
     assert.ok(css.includes(".calendar-event--dragging{cursor:all-scroll!important"));
@@ -106,9 +107,9 @@ describe("animation styles", () => {
   it("keeps reminder alert task cards from blinking", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes(".task-card--reminder-alert{border-radius:var(--size-14px)}"));
+    assert.ok(css.includes(".task-card--reminder-alert{border-radius:var(--radius-ui-sm)}"));
     assert.ok(!css.includes("reminderCardPulse"));
-    assert.ok(!css.includes(".task-card--reminder-alert{border-radius:var(--size-14px);animation"));
+    assert.ok(!css.includes(".task-card--reminder-alert{border-radius:var(--radius-ui-sm);animation"));
   });
 
   it("does not keep task drag handles visible from focused child controls", () => {
@@ -154,8 +155,8 @@ describe("animation styles", () => {
   it("keeps week calendar event titles inset from the left border", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{padding:var(--size-5px) var(--size-8px) var(--size-5px) var(--size-10px);border-radius:var(--size-8px)}'));
-    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{padding:var(--size-4px) var(--size-6px) var(--size-4px) var(--size-8px);border-radius:var(--size-8px);box-shadow:0 8px 18px rgba(var(--color-black-rgb),.14)}'));
+    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{padding:var(--size-5px) var(--size-8px) var(--size-5px) var(--size-10px);border-radius:var(--radius-ui-sm)}'));
+    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{padding:var(--size-4px) var(--size-6px) var(--size-4px) var(--size-8px);border-radius:var(--radius-ui-sm);box-shadow:0 8px 18px rgba(var(--color-black-rgb),.14)}'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task .calendar-event-title,'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task .calendar-event-time{padding-left:calc(var(--size-20px) + var(--space-0-45));padding-right:0}'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--external .calendar-event-title{padding-left:var(--size-4px);padding-right:0}'));

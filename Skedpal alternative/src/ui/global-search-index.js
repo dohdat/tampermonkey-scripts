@@ -71,6 +71,7 @@ function buildGlobalSearchEntry({
   subtitle = "",
   iconSvg = searchIconSvg,
   keywords = "",
+  queryText = "",
   weight = 0,
   payload = {}
 }) {
@@ -78,6 +79,7 @@ function buildGlobalSearchEntry({
   const subtitleText = String(subtitle || "").trim();
   const keywordText = Array.isArray(keywords) ? keywords.join(" ") : String(keywords || "");
   const searchText = normalizeGlobalSearchText(`${titleText} ${subtitleText} ${group} ${keywordText}`);
+  const queryTextValue = Array.isArray(queryText) ? queryText.join(" ") : String(queryText || "");
   return {
     id,
     kind,
@@ -88,6 +90,7 @@ function buildGlobalSearchEntry({
     weight,
     payload,
     searchText,
+    querySearchText: queryTextValue ? normalizeGlobalSearchText(`${titleText} ${queryTextValue}`) : searchText,
     titleSearchText: normalizeGlobalSearchText(titleText)
   };
 }
@@ -328,6 +331,7 @@ function buildTaskEntry(task, settings, sectionNames, holdInfo = null) {
     title: task.title || "Untitled task",
     subtitle: resolveTaskSubtitle(location, holdInfo),
     keywords: [task.link || "", sectionLabel, subsectionLabel, `priority ${priority}`, holdKeywords],
+    queryText: [task.link || "", holdKeywords],
     weight: SEARCH_WEIGHT_BASE.task + priority,
     payload: {
       taskId: task.id,
@@ -484,7 +488,7 @@ function getTokenMatchBonus(titleText, token) {
 
 function getGlobalSearchEntryScore(entry, normalizedQuery, tokens) {
   if (!normalizedQuery) {return entry.weight;}
-  const searchText = entry.searchText;
+  const searchText = entry.querySearchText || entry.searchText;
   if (!tokens.every((token) => searchText.includes(token))) {
     return Number.NEGATIVE_INFINITY;
   }

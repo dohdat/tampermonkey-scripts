@@ -573,7 +573,7 @@ describe("app shell layout", () => {
       css.includes(".global-search-results{min-height:0;max-height:none;scrollbar-color:rgba(var(--color-slate-500-rgb),.9) rgba(var(--color-slate-980-rgb),.18)}")
     );
     assert.ok(
-      css.includes('.global-search-result--active{border-color:rgba(var(--color-lime-400-rgb),.72);background:linear-gradient(90deg,rgba(var(--color-lime-400-rgb),.1),rgba(var(--color-lime-400-rgb),.03));color:var(--color-slate-100)}')
+      css.includes(".global-search-result--active{border-color:rgba(var(--color-slate-500-rgb),.82);background:rgba(var(--color-slate-800-rgb),.58);color:var(--color-slate-100)}")
     );
   });
 

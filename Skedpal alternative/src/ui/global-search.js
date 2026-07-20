@@ -4,6 +4,9 @@ import {
   searchIconSvg
 } from "./constants.js";
 import { activateGlobalSearchEntry } from "./global-search-actions.js";
+import { formatDurationShort } from "./duration-utils.js";
+import { state } from "./state/page-state.js";
+import { applyTaskBackgroundStyle } from "./tasks/task-card-styles.js";
 import {
   syncGlobalSearchFilters
 } from "./global-search-filters.js";
@@ -95,6 +98,57 @@ function createGlobalSearchResultSubtitle(entry, holdLabel) {
   return subtitle;
 }
 
+function formatGlobalSearchTaskDuration(minutes) {
+  const duration = Math.round(Number(minutes));
+  if (!Number.isFinite(duration) || duration <= 0) {return "";}
+  return formatDurationShort(duration);
+}
+
+function createGlobalSearchTaskMetaChip(label, className, testAttr) {
+  const chip = document.createElement("span");
+  chip.className = `global-search-result-task-meta-chip ${className}`;
+  chip.textContent = label;
+  chip.setAttribute("data-test-skedpal", testAttr);
+  return chip;
+}
+
+function createGlobalSearchTaskMeta(entry) {
+  if (entry?.kind !== "task") {return null;}
+  const durationLabel = formatGlobalSearchTaskDuration(entry?.payload?.durationMin);
+  if (!durationLabel) {return null;}
+
+  const meta = document.createElement("span");
+  meta.className = "global-search-result-task-meta";
+  meta.setAttribute("data-test-skedpal", "global-search-result-task-meta");
+
+  meta.appendChild(createGlobalSearchTaskMetaChip(
+    durationLabel,
+    "global-search-result-duration",
+    "global-search-result-duration"
+  ));
+
+  return meta;
+}
+
+function buildGlobalSearchTimeMapById() {
+  return new Map(
+    (Array.isArray(state.tasksTimeMapsCache) ? state.tasksTimeMapsCache : [])
+      .map((timeMap) => [timeMap.id, timeMap])
+  );
+}
+
+function applyGlobalSearchTaskResultBackground(button, entry) {
+  if (entry?.kind !== "task") {return;}
+  const priority = Number(entry?.payload?.priority) || 0;
+  const task = {
+    priority,
+    timeMapIds: Array.isArray(entry?.payload?.timeMapIds) ? entry.payload.timeMapIds : []
+  };
+  button.dataset.globalSearchTaskPriority = String(priority);
+  button.setAttribute("data-global-search-task-priority", String(priority));
+  applyTaskBackgroundStyle(button, task, buildGlobalSearchTimeMapById());
+}
+
 function syncGlobalSearchComboboxState(controller) {
   const expanded = isGlobalSearchModalOpen(controller);
   controller.nodes.input.setAttribute("aria-expanded", expanded ? "true" : "false");
@@ -129,6 +183,7 @@ function createGlobalSearchResultButton(entry, active) {
   button.setAttribute("data-global-search-entry-id", entry.id);
   button.setAttribute("data-test-skedpal", "global-search-result");
   button.setAttribute("aria-selected", active ? "true" : "false");
+  applyGlobalSearchTaskResultBackground(button, entry);
   if (holdLabel) {
     button.dataset.globalSearchOnHold = "true";
     button.setAttribute("data-global-search-on-hold", "true");
@@ -155,6 +210,10 @@ function createGlobalSearchResultButton(entry, active) {
   title.setAttribute("data-test-skedpal", "global-search-result-title");
 
   titleRow.appendChild(title);
+  const taskMeta = createGlobalSearchTaskMeta(entry);
+  if (taskMeta) {
+    titleRow.appendChild(taskMeta);
+  }
   if (holdLabel) {
     titleRow.appendChild(createGlobalSearchHoldBadge(holdLabel));
   }

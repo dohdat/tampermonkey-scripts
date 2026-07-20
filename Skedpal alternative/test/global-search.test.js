@@ -210,7 +210,7 @@ global.document = {
   createElement: (tagName) => new FakeElement(tagName)
 };
 
-const { domRefs, SUBSECTION_HOLD_UNTIL_RELEASE } = await import("../src/ui/constants.js");
+const { domRefs, SUBSECTION_HOLD_UNTIL_RELEASE, UI_PRIORITY_COLOR_HEX_BY_VALUE } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { activateGlobalSearchEntry } = await import("../src/ui/global-search-actions.js");
 const {
@@ -531,6 +531,42 @@ describe("global search", () => {
       filterGlobalSearchEntries(entries, "", 40, { deadline: "this-month" })
         .some((entry) => entry.id === "task:task-tomorrow")
     );
+  });
+
+  it("does not match task text queries against section or subsection labels", () => {
+    const entries = buildGlobalSearchEntries({
+      tasks: [
+        {
+          id: "task-title-match",
+          title: "Clean fridge",
+          section: "home",
+          subsection: "cleaning",
+          priority: 2,
+          deleted: false
+        },
+        {
+          id: "task-subsection-only-match",
+          title: "Flush water heater",
+          section: "home",
+          subsection: "cleaning",
+          priority: 2,
+          deleted: false
+        }
+      ],
+      templates: [],
+      settings: {
+        sections: [{ id: "home", name: "Home" }],
+        subsections: {
+          home: [{ id: "cleaning", name: "Cleaning" }]
+        }
+      },
+      timeMaps: []
+    });
+
+    const taskResults = filterGlobalSearchEntries(entries, "clean", 40, { priority: "2" })
+      .filter((entry) => entry.kind === "task");
+
+    assert.deepStrictEqual(taskResults.map((entry) => entry.id), ["task:task-title-match"]);
   });
 
   it("lets on-hold tasks be found from global search", () => {
@@ -1039,6 +1075,7 @@ describe("global search", () => {
         section: "home",
         subsection: "cleaning",
         priority: 3,
+        durationMin: 90,
         schedulingHoldUntil: SUBSECTION_HOLD_UNTIL_RELEASE,
         deleted: false
       }
@@ -1075,9 +1112,15 @@ describe("global search", () => {
     const result = findByTestAttr(results, "global-search-result");
     const badge = findByTestAttr(results, "global-search-result-hold-badge");
     const subtitle = findByTestAttr(results, "global-search-result-subtitle");
+    const priority = findByTestAttr(results, "global-search-result-priority");
+    const duration = findByTestAttr(results, "global-search-result-duration");
 
     assert.strictEqual(result?.attributes["data-global-search-on-hold"], "true");
+    assert.strictEqual(result?.attributes["data-global-search-task-priority"], "3");
+    assert.strictEqual(result?.style.backgroundColor, `${UI_PRIORITY_COLOR_HEX_BY_VALUE[3]}1a`);
     assert.strictEqual(result?.attributes["aria-label"], "Wait for package, On hold until release");
+    assert.strictEqual(priority, null);
+    assert.strictEqual(duration?.textContent, "1.5h");
     assert.strictEqual(badge?.textContent, "On hold");
     assert.strictEqual(badge?.title, "On hold until release");
     assert.strictEqual(subtitle?.textContent, "Home / Cleaning · On hold until release");

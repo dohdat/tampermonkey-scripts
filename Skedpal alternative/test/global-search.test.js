@@ -1646,6 +1646,48 @@ describe("global search", () => {
     cleanup();
   });
 
+  it("refreshes saved filters from settings after delayed settings hydration", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      globalSearchSavedFilters: []
+    };
+
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const matchCount = new FakeElement("span");
+    const filterToggle = new FakeElement("button");
+    const filters = new FakeElement("div");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchMatchCount = matchCount;
+    domRefs.globalSearchFilterToggle = filterToggle;
+    domRefs.globalSearchFilters = filters;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+
+    state.settingsCache = {
+      ...state.settingsCache,
+      globalSearchSavedFilters: [
+        { id: "session-4", filters: { priority: "4" }, name: "P2 saved" }
+      ]
+    };
+
+    trigger.listeners.click(createHandledEvent());
+    filterToggle.listeners.click(createHandledEvent());
+
+    assert.strictEqual(findByTestAttr(filters, "global-search-saved-filter-label")?.textContent, "P2 saved");
+
+    cleanup();
+  });
+
   it("keeps saved filters in settings when persistence fails", async () => {
     const originalWarn = console.warn;
     const warnings = [];
@@ -1786,6 +1828,11 @@ describe("global search", () => {
     assert.strictEqual(
       findByTestAttr(expandedMoreOptionsGroup, "global-search-filter-more-toggle")?.attributes["aria-expanded"],
       "true"
+    );
+    assert.deepStrictEqual(
+      findAllByTestAttr(expandedMoreOptionsGroup, "global-search-more-options-cluster-label")
+        .map((node) => node.textContent),
+      ["Task data", "Schedule", "Subtasks"]
     );
     const attachmentsOption = findAllByTestAttr(filters, "global-search-filter-option")
       .find((node) =>
@@ -2137,7 +2184,7 @@ describe("global search", () => {
     cleanup();
   });
 
-  it("captures global search task menu edit actions before closing search", async () => {
+  it("keeps global search open while handling task menu edit actions", async () => {
     const menu = new FakeElement("div");
     menu.dataset.taskMenu = "task-1";
     const editAction = new FakeElement("button");
@@ -2164,7 +2211,7 @@ describe("global search", () => {
     }), true);
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.strictEqual(prevented, true);
-    assert.strictEqual(closed, true);
+    assert.strictEqual(closed, false);
     assert.strictEqual(handledTarget, editAction);
     assert.deepStrictEqual(handledOptions, { switchView: false });
   });

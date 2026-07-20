@@ -1,5 +1,6 @@
 import {
   UI_GLOBAL_SEARCH_FILTER_DEFS,
+  UI_GLOBAL_SEARCH_MORE_OPTION_GROUPS,
   UI_GLOBAL_SEARCH_FILTER_OPTION_TOOLTIPS,
   UI_GLOBAL_SEARCH_SAVED_FILTER_LABEL_LIMIT,
   closeIconSvg,
@@ -373,6 +374,57 @@ function createGlobalSearchMoreOptionsToggle(controller, active) {
   return button;
 }
 
+function createGlobalSearchMoreOptionsCluster(definition, labelText, options, selectedValue) {
+  const cluster = document.createElement("div");
+  cluster.className = "global-search-more-options-cluster";
+  cluster.setAttribute("data-test-skedpal", "global-search-more-options-cluster");
+
+  const label = document.createElement("div");
+  label.className = "global-search-more-options-cluster-label";
+  label.textContent = labelText;
+  label.setAttribute("data-test-skedpal", "global-search-more-options-cluster-label");
+  cluster.appendChild(label);
+
+  const list = document.createElement("div");
+  list.className = "global-search-filter-options";
+  list.setAttribute("data-test-skedpal", "global-search-filter-options");
+  list.setAttribute("role", "listbox");
+  list.setAttribute("aria-label", `${definition.label} ${labelText} options`);
+  options.forEach((option) => {
+    list.appendChild(createGlobalSearchFilterOptionButton(definition, option, selectedValue));
+  });
+  cluster.appendChild(list);
+  return cluster;
+}
+
+function createGlobalSearchMoreOptionsClusters(definition, options, selectedValue) {
+  const optionsByValue = new Map(options.map((option) => [option.value, option]));
+  const usedValues = new Set();
+  const clusters = document.createElement("div");
+  clusters.className = "global-search-more-options-clusters";
+  clusters.setAttribute("data-test-skedpal", "global-search-more-options-clusters");
+
+  UI_GLOBAL_SEARCH_MORE_OPTION_GROUPS.forEach((group) => {
+    const groupOptions = group.values
+      .map((value) => optionsByValue.get(value))
+      .filter(Boolean);
+    if (!groupOptions.length) {return;}
+    groupOptions.forEach((option) => usedValues.add(option.value));
+    clusters.appendChild(createGlobalSearchMoreOptionsCluster(
+      definition,
+      group.label,
+      groupOptions,
+      selectedValue
+    ));
+  });
+
+  const remainingOptions = options.filter((option) => !usedValues.has(option.value));
+  if (remainingOptions.length) {
+    clusters.appendChild(createGlobalSearchMoreOptionsCluster(definition, "Other", remainingOptions, selectedValue));
+  }
+  return clusters;
+}
+
 function createGlobalSearchMoreOptionsGroup(controller, definition, options, selectedValue) {
   const section = createGlobalSearchFilterGroupShell(definition);
   const open = Boolean(controller.moreOptionsOpen);
@@ -381,15 +433,7 @@ function createGlobalSearchMoreOptionsGroup(controller, definition, options, sel
   section.appendChild(createGlobalSearchMoreOptionsToggle(controller, Boolean(selectedValue || childActive)));
   if (!open) {return section;}
 
-  const list = document.createElement("div");
-  list.className = "global-search-filter-options";
-  list.setAttribute("data-test-skedpal", "global-search-filter-options");
-  list.setAttribute("role", "listbox");
-  list.setAttribute("aria-label", `${definition.label} options`);
-  options.forEach((option) => {
-    list.appendChild(createGlobalSearchFilterOptionButton(definition, option, selectedValue));
-  });
-  section.appendChild(list);
+  section.appendChild(createGlobalSearchMoreOptionsClusters(definition, options, selectedValue));
   childDefinitions.forEach((childDefinition) => {
     section.appendChild(createGlobalSearchFilterGroup(controller, childDefinition));
   });

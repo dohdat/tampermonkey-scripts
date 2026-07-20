@@ -259,7 +259,8 @@ function createTaskMenuHandlers(taskId, options = {}) {
     const toggleBtn =
       scopedToggle || document.querySelector?.(`[data-task-menu-toggle="${taskId}"]`);
     const target = event.target;
-    if (menu && toggleBtn && (menu.contains(target) || toggleBtn.contains(target))) {return;}
+    if (menu?.contains?.(target)) {return;}
+    if (toggleBtn?.contains?.(target)) {return;}
     closeTaskActionMenus();
   }
 

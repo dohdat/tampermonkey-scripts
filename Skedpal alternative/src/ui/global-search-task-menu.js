@@ -57,14 +57,6 @@ export function handleGlobalSearchResultContextMenu(event, controller, consumeEv
   });
 }
 
-function shouldCloseGlobalSearchAfterTaskMenuClick(target) {
-  const button = target?.closest?.("button") || null;
-  if (!button) {return false;}
-  if (button.dataset?.taskMenuPanelToggle !== undefined) {return false;}
-  if (button.dataset?.taskMenuToggle !== undefined) {return false;}
-  return true;
-}
-
 function consumeTaskMenuClick(event) {
   event?.preventDefault?.();
   event?.stopPropagation?.();
@@ -94,12 +86,8 @@ export function handleGlobalSearchResultMenuClick(event, options = {}) {
   if (!menu?.dataset?.taskMenu) {return false;}
   const button = event.target?.closest?.("button") || null;
   if (!button) {return false;}
-  const shouldCloseSearch = shouldCloseGlobalSearchAfterTaskMenuClick(button);
   const actionEvent = createTaskMenuClickEvent(event, button);
   consumeTaskMenuClick(event);
-  if (shouldCloseSearch) {
-    options.closeSearch?.();
-  }
   void getTaskListClickHandler(options)
     .then(async (handleTaskListClick) => {
       await handleTaskListClick(actionEvent, { switchView: false });

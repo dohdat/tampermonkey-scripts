@@ -167,6 +167,7 @@ function applyGlobalSearchFilterEntry(controller, entry) {
 
 function openGlobalSearch(controller) {
   clearGlobalSearchDebounce(controller);
+  refreshGlobalSearchSavedFiltersFromSettings(controller);
   controller.nodes.input.value = "";
   controller.filters = {};
   controller.filtersOpen = false;
@@ -292,6 +293,22 @@ function createGlobalSearchController({ saveSettingsFn = null } = {}) {
   };
 }
 
+function getGlobalSearchSavedFiltersStateSignature(savedFilters = []) {
+  return JSON.stringify(Array.isArray(savedFilters) ? savedFilters : []);
+}
+
+function refreshGlobalSearchSavedFiltersFromSettings(controller) {
+  const { savedFilters, savedFilterIdCounter } = getPersistentGlobalSearchSavedFilterState(state.settingsCache);
+  controller.savedFilterIdCounter = Math.max(controller.savedFilterIdCounter || 0, savedFilterIdCounter);
+  if (getGlobalSearchSavedFiltersStateSignature(controller.savedFilters) === getGlobalSearchSavedFiltersStateSignature(savedFilters)) {
+    return;
+  }
+  controller.savedFilters = savedFilters;
+  if (controller.renamingSavedFilterId && !savedFilters.some((entry) => entry.id === controller.renamingSavedFilterId)) {
+    controller.renamingSavedFilterId = "";
+  }
+}
+
 function applyGlobalSearchFilterState(controller, nextFilters = {}, { focusInput = true } = {}) {
   controller.filters = nextFilters;
   syncGlobalSearchFilters(controller);
@@ -333,6 +350,7 @@ function selectGlobalSearchFilterOption(controller, option, event) {
 function toggleGlobalSearchFilters(controller, event) {
   controller.filtersOpen = !controller.filtersOpen;
   consumeGlobalSearchEvent(event);
+  refreshGlobalSearchSavedFiltersFromSettings(controller);
   syncGlobalSearchFilters(controller);
   return true;
 }

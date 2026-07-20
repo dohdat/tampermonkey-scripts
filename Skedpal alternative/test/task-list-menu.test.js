@@ -469,6 +469,28 @@ describe("task list menu", () => {
     assert.strictEqual(hoverGroup.classList.contains("task-actions-menu-open"), false);
   });
 
+  it("keeps a scoped context menu open on inside pointerdown without a toggle button", () => {
+    const root = new FakeElement("div");
+    const menu = new FakeElement("div");
+    menu.setAttribute("data-task-menu", "task-search");
+    menu.classList.add("hidden");
+    const actionButton = new FakeElement("button");
+    menu.appendChild(actionButton);
+    root.appendChild(menu);
+    const listeners = installDomStub(root);
+
+    assert.strictEqual(openTaskActionMenu("task-search", { menu }), true);
+    assert.strictEqual(menu.classList.contains("hidden"), false);
+
+    const pointerdownHandler = listeners.get("pointerdown");
+    assert.strictEqual(typeof pointerdownHandler, "function");
+    pointerdownHandler({ target: actionButton });
+    assert.strictEqual(menu.classList.contains("hidden"), false);
+
+    pointerdownHandler({ target: new FakeElement("div") });
+    assert.strictEqual(menu.classList.contains("hidden"), true);
+  });
+
   it("opens one submenu panel at a time and closes it before the full menu on escape", () => {
     const { root, menu } = buildTaskMenuDom();
     const priorityButton = new FakeElement("button");

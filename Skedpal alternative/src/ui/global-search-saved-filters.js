@@ -1,9 +1,41 @@
 export function getGlobalSearchFilterSignature(filters = {}) {
-  return JSON.stringify(
+  const entries = Object.entries(filters || {})
+    .filter(([, value]) => String(value || "").trim())
+    .sort(([a], [b]) => a.localeCompare(b));
+  return entries.length ? JSON.stringify(entries) : "";
+}
+
+function cloneGlobalSearchFilters(filters = {}) {
+  return Object.fromEntries(
     Object.entries(filters || {})
       .filter(([, value]) => String(value || "").trim())
-      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, value]) => [key, String(value || "").trim()])
   );
+}
+
+export function normalizeGlobalSearchSavedFilters(savedFilters = []) {
+  if (!Array.isArray(savedFilters)) {return [];}
+  const ids = new Set();
+  const signatures = new Set();
+  const normalized = [];
+  savedFilters.forEach((savedFilter) => {
+    const id = String(savedFilter?.id || "").trim();
+    const filters = cloneGlobalSearchFilters(savedFilter?.filters);
+    const signature = getGlobalSearchFilterSignature(filters);
+    if (!id || !signature || ids.has(id) || signatures.has(signature)) {return;}
+    ids.add(id);
+    signatures.add(signature);
+    const name = String(savedFilter?.name || "").trim();
+    normalized.push(name ? { id, filters, name } : { id, filters });
+  });
+  return normalized;
+}
+
+export function getGlobalSearchSavedFilterIdCounter(savedFilters = []) {
+  return normalizeGlobalSearchSavedFilters(savedFilters).reduce((maxId, savedFilter) => {
+    const match = /^session-(\d+)$/.exec(savedFilter.id);
+    return match ? Math.max(maxId, Number(match[1])) : maxId;
+  }, 0);
 }
 
 function getEventTargetDataValue(target, dataKey, attrName) {
@@ -21,9 +53,10 @@ function saveCurrentGlobalSearchFilters(controller, event, actions) {
       ...controller.savedFilters,
       {
         id: `session-${controller.savedFilterIdCounter}`,
-        filters: { ...controller.filters }
+        filters: cloneGlobalSearchFilters(controller.filters)
       }
     ];
+    actions.persistSavedFilters?.(controller);
   }
   actions.syncFilters(controller);
   actions.focusInput(controller);
@@ -50,6 +83,7 @@ function deleteSavedGlobalSearchFilter(controller, savedFilterId = "", event, ac
   if (controller.renamingSavedFilterId === savedFilterId) {
     controller.renamingSavedFilterId = "";
   }
+  actions.persistSavedFilters?.(controller);
   actions.syncFilters(controller);
   actions.focusInput(controller);
   return true;
@@ -75,6 +109,7 @@ function commitRenameSavedGlobalSearchFilter(controller, input, event, actions) 
   if (!savedFilter) {return false;}
   actions.consumeEvent(event);
   const nextName = String(input.value || "").trim();
+  const changed = nextName ? savedFilter.name !== nextName : Boolean(savedFilter.name);
   controller.savedFilters = controller.savedFilters.map((entry) => {
     if (entry.id !== savedFilterId) {return entry;}
     const nextEntry = { ...entry };
@@ -86,6 +121,9 @@ function commitRenameSavedGlobalSearchFilter(controller, input, event, actions) 
     return nextEntry;
   });
   controller.renamingSavedFilterId = "";
+  if (changed) {
+    actions.persistSavedFilters?.(controller);
+  }
   actions.syncFilters(controller);
   return true;
 }

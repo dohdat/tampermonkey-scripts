@@ -232,8 +232,12 @@ const {
   getGlobalSearchFilterSignature,
   handleGlobalSearchSavedFilterClick,
   handleGlobalSearchSavedFilterInput,
-  handleGlobalSearchSavedFilterKeydown
+  handleGlobalSearchSavedFilterKeydown,
+  normalizeGlobalSearchSavedFilters
 } = await import("../src/ui/global-search-saved-filters.js");
+const {
+  buildGlobalSearchSavedFilterActions
+} = await import("../src/ui/global-search-saved-filter-persistence.js");
 const { initGlobalSearch } = await import("../src/ui/global-search.js");
 
 describe("global search", () => {
@@ -263,6 +267,7 @@ describe("global search", () => {
         home: [{ id: "cleaning", name: "Cleaning" }]
       }
     };
+    state.pendingSettingsSave = null;
     state.globalSearchEntriesCache = null;
   });
 
@@ -367,6 +372,7 @@ describe("global search", () => {
           subsection: "cleaning",
           priority: 5,
           durationMin: 45,
+          minBlockMin: 15,
           templateId: "template-focus",
           deadline: todayKey,
           scheduledStart: "2099-05-02T09:00:00",
@@ -491,6 +497,7 @@ describe("global search", () => {
     const hasNotes = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "has-notes" });
     const hasLinks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "has-links" });
     const startsInFuture = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "starts-in-future" });
+    const unlinkedDuration = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "duration-unlinked" });
     const parallelSubtasks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: SUBTASK_SCHEDULE_PARALLEL });
     const sequentialSubtasks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: SUBTASK_SCHEDULE_SEQUENTIAL });
     const sequentialSingleSubtasks = filterGlobalSearchEntries(entries, "", 40, {
@@ -541,6 +548,7 @@ describe("global search", () => {
     assert.deepStrictEqual(hasNotes.map((entry) => entry.id), ["task:task-no-deadline"]);
     assert.deepStrictEqual(hasLinks.map((entry) => entry.id), ["task:task-overdue"]);
     assert.deepStrictEqual(startsInFuture.map((entry) => entry.id), ["task:task-no-priority"]);
+    assert.deepStrictEqual(unlinkedDuration.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(parallelSubtasks.map((entry) => entry.id).sort(), [
       "task:task-focus",
       "task:task-no-priority",
@@ -1217,6 +1225,9 @@ describe("global search", () => {
       },
       syncFilters() {
         calls.push("sync");
+      },
+      persistSavedFilters() {
+        calls.push("persist");
       }
     };
 
@@ -1231,9 +1242,12 @@ describe("global search", () => {
     assert.strictEqual(handleGlobalSearchSavedFilterClick({ target: saveTarget }, controller, actions), true);
     assert.strictEqual(controller.savedFilters.length, 1);
     assert.strictEqual(getGlobalSearchFilterSignature(controller.savedFilters[0].filters), '[["priority","5"]]');
+    assert.ok(calls.includes("persist"));
 
+    calls.length = 0;
     assert.strictEqual(handleGlobalSearchSavedFilterClick({ target: saveTarget }, controller, actions), true);
     assert.strictEqual(controller.savedFilters.length, 1);
+    assert.strictEqual(calls.includes("persist"), false);
 
     const missingApplyTarget = new FakeElement("button");
     missingApplyTarget.setAttribute("data-global-search-saved-filter-id", "missing");
@@ -1260,9 +1274,15 @@ describe("global search", () => {
     const renameInput = new FakeElement("input");
     renameInput.setAttribute("data-global-search-saved-filter-rename-input-id", controller.savedFilters[0].id);
     renameInput.value = "Urgent notes";
+    controller.savedFilters = [
+      ...controller.savedFilters,
+      { id: "session-other", filters: { duration: "30" }, name: "Other" }
+    ];
     assert.strictEqual(handleGlobalSearchSavedFilterInput({ target: renameInput }, controller, actions), true);
     assert.strictEqual(controller.savedFilters[0].name, "Urgent notes");
+    assert.strictEqual(controller.savedFilters[1].name, "Other");
     assert.strictEqual(controller.renamingSavedFilterId, "");
+    assert.ok(calls.includes("persist"));
 
     const emptyRenameInput = new FakeElement("input");
     assert.strictEqual(handleGlobalSearchSavedFilterInput({ target: emptyRenameInput }, controller, actions), false);
@@ -1272,11 +1292,13 @@ describe("global search", () => {
 
     assert.strictEqual(handleGlobalSearchSavedFilterClick({ target: renameTarget }, controller, actions), true);
     renameInput.value = "   ";
+    calls.length = 0;
     assert.strictEqual(handleGlobalSearchSavedFilterKeydown({
       ...createHandledEvent({ key: "Enter" }),
       target: renameInput
     }, controller, actions), true);
     assert.strictEqual(controller.savedFilters[0].name, undefined);
+    assert.ok(calls.includes("persist"));
 
     assert.strictEqual(handleGlobalSearchSavedFilterClick({ target: renameTarget }, controller, actions), true);
     assert.strictEqual(handleGlobalSearchSavedFilterKeydown({
@@ -1297,9 +1319,108 @@ describe("global search", () => {
     assert.strictEqual(controller.renamingSavedFilterId, controller.savedFilters[0].id);
     const deleteTarget = new FakeElement("button");
     deleteTarget.setAttribute("data-global-search-saved-filter-delete-id", controller.savedFilters[0].id);
+    calls.length = 0;
     assert.strictEqual(handleGlobalSearchSavedFilterClick({ target: deleteTarget }, controller, actions), true);
-    assert.strictEqual(controller.savedFilters.length, 0);
+    assert.strictEqual(controller.savedFilters.length, 1);
     assert.strictEqual(controller.renamingSavedFilterId, "");
+    assert.ok(calls.includes("persist"));
+
+    assert.strictEqual(handleGlobalSearchSavedFilterClick({ target: new FakeElement("span") }, controller, actions), false);
+    assert.strictEqual(handleGlobalSearchSavedFilterKeydown({
+      target: new FakeElement("div"),
+      key: "Enter"
+    }, controller, actions), false);
+  });
+
+  it("hydrates saved filters from settings and continues persisted ids", async () => {
+    assert.deepStrictEqual(
+      normalizeGlobalSearchSavedFilters([
+        { id: "session-3", filters: { priority: "3" } },
+        { id: "session-duplicate", filters: { priority: "3" } },
+        { id: "", filters: { duration: "60" } },
+        { id: "empty", filters: {} }
+      ]),
+      [{ id: "session-3", filters: { priority: "3" } }]
+    );
+    state.settingsCache = {
+      ...state.settingsCache,
+      globalSearchSavedFilters: [
+        { id: "session-7", filters: { priority: "3" }, name: "Middle" }
+      ]
+    };
+
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const filterToggle = new FakeElement("button");
+    const filters = new FakeElement("div");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchFilterToggle = filterToggle;
+    domRefs.globalSearchFilters = filters;
+    domRefs.globalSearchResults = results;
+
+    const savedSettings = [];
+    const cleanup = initGlobalSearch({
+      saveSettingsFn: async (settings) => {
+        savedSettings.push(JSON.parse(JSON.stringify(settings)));
+        return settings;
+      }
+    });
+
+    filterToggle.listeners.click(createHandledEvent());
+    assert.strictEqual(findByTestAttr(filters, "global-search-saved-filter-label")?.textContent, "Middle");
+
+    const priorityOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "5");
+    assert.ok(priorityOption);
+    filters.listeners.click({ target: priorityOption });
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: findByTestAttr(filters, "global-search-saved-filter-save")
+    });
+    await state.pendingSettingsSave;
+
+    assert.deepStrictEqual(savedSettings.at(-1)?.globalSearchSavedFilters, [
+      { id: "session-7", filters: { priority: "3" }, name: "Middle" },
+      { id: "session-8", filters: { priority: "5" } }
+    ]);
+
+    cleanup();
+  });
+
+  it("keeps saved filters in settings when persistence fails", async () => {
+    const originalWarn = console.warn;
+    const warnings = [];
+    console.warn = (...args) => {
+      warnings.push(args);
+    };
+    try {
+      const actions = buildGlobalSearchSavedFilterActions();
+      const controller = {
+        savedFilters: [{ id: "session-1", filters: { priority: "3" } }],
+        saveSettingsFn: async () => {
+          throw new Error("save failed");
+        }
+      };
+      state.settingsCache = null;
+      const persisted = await actions.persistSavedFilters(controller);
+      assert.deepStrictEqual(persisted.globalSearchSavedFilters, [
+        { id: "session-1", filters: { priority: "3" } }
+      ]);
+      assert.deepStrictEqual(state.settingsCache.globalSearchSavedFilters, [
+        { id: "session-1", filters: { priority: "3" } }
+      ]);
+      assert.strictEqual(warnings.length, 1);
+    } finally {
+      console.warn = originalWarn;
+    }
   });
 
   it("renders dropdown task filters and applies them without typing", async () => {
@@ -1355,7 +1476,13 @@ describe("global search", () => {
     domRefs.globalSearchFilters = filters;
     domRefs.globalSearchResults = results;
 
-    const cleanup = initGlobalSearch();
+    const savedSettings = [];
+    const cleanup = initGlobalSearch({
+      saveSettingsFn: async (settings) => {
+        savedSettings.push(JSON.parse(JSON.stringify(settings)));
+        return settings;
+      }
+    });
 
     trigger.listeners.click(createHandledEvent());
 
@@ -1472,10 +1599,17 @@ describe("global search", () => {
       ...createHandledEvent(),
       target: saveCurrentFilter
     });
+    await state.pendingSettingsSave;
     const savedFilter = findByTestAttr(filters, "global-search-saved-filter");
     assert.strictEqual(findByTestAttr(savedFilter, "global-search-saved-filter-label")?.textContent, "P1");
     assert.strictEqual(savedFilter?.attributes["aria-pressed"], "true");
     assert.strictEqual(findByTestAttr(filters, "global-search-saved-filter-save")?.disabled, true);
+    assert.deepStrictEqual(savedSettings.at(-1)?.globalSearchSavedFilters, [
+      {
+        id: "session-1",
+        filters: { priority: "5" }
+      }
+    ]);
     const savedFilterRename = findByTestAttr(filters, "global-search-saved-filter-rename");
     assert.ok(savedFilterRename);
     filters.listeners.click({
@@ -1486,14 +1620,22 @@ describe("global search", () => {
     assert.ok(savedFilterRenameInput);
     assert.strictEqual(savedFilterRenameInput.value, "P1");
     savedFilterRenameInput.value = "Urgent";
-    filters.listeners.change({
+    filters.listeners.focusout({
       ...createHandledEvent(),
       target: savedFilterRenameInput
     });
+    await state.pendingSettingsSave;
     assert.strictEqual(
       findByTestAttr(findByTestAttr(filters, "global-search-saved-filter"), "global-search-saved-filter-label")?.textContent,
       "Urgent"
     );
+    assert.deepStrictEqual(savedSettings.at(-1)?.globalSearchSavedFilters, [
+      {
+        id: "session-1",
+        filters: { priority: "5" },
+        name: "Urgent"
+      }
+    ]);
 
     const longDurationOption = findAllByTestAttr(filters, "global-search-filter-option")
       .find((node) => node.dataset.globalSearchFilter === "duration" && node.dataset.globalSearchFilterValue === "gt-60");
@@ -1550,6 +1692,8 @@ describe("global search", () => {
       ...createHandledEvent(),
       target: savedFilterDelete
     });
+    await state.pendingSettingsSave;
+    assert.deepStrictEqual(savedSettings.at(-1)?.globalSearchSavedFilters, []);
     filters.listeners.click({
       ...createHandledEvent(),
       target: findByTestAttr(filters, "global-search-filter-clear")

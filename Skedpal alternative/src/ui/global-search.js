@@ -9,7 +9,12 @@ import { formatDurationShort } from "./duration-utils.js";
 import { state } from "./state/page-state.js";
 import { applyTaskBackgroundStyle } from "./tasks/task-card-styles.js";
 import { syncGlobalSearchFilters } from "./global-search-filters.js";
-import { handleGlobalSearchSavedFilterClick, handleGlobalSearchSavedFilterInput, handleGlobalSearchSavedFilterKeydown } from "./global-search-saved-filters.js";
+import { buildGlobalSearchSavedFilterActions, getPersistentGlobalSearchSavedFilterState } from "./global-search-saved-filter-persistence.js";
+import {
+  handleGlobalSearchSavedFilterClick,
+  handleGlobalSearchSavedFilterInput,
+  handleGlobalSearchSavedFilterKeydown
+} from "./global-search-saved-filters.js";
 import {
   getCachedGlobalSearchEntries,
   filterGlobalSearchEntries,
@@ -73,6 +78,10 @@ function focusGlobalSearchInput(controller) {
 function focusGlobalSearchSavedFilterRenameInput(controller, savedFilterId = "") {
   const selector = `[data-global-search-saved-filter-rename-input-id="${savedFilterId}"]`;
   const input = controller.nodes.filters?.querySelector?.(selector); input?.focus?.(); input?.select?.();
+}
+
+function createGlobalSearchSavedFilterActions() {
+  return buildGlobalSearchSavedFilterActions({ applyFilterState: applyGlobalSearchFilterState, consumeEvent: consumeGlobalSearchEvent, focusInput: focusGlobalSearchInput, focusSavedFilterRenameInput: focusGlobalSearchSavedFilterRenameInput, hasActiveFilters: hasGlobalSearchActiveFilters, syncFilters: syncGlobalSearchFilters });
 }
 
 function getGlobalSearchResultId(entryId = "") {
@@ -438,7 +447,8 @@ function handleGlobalSearchOpenModalKeydown(event, controller) {
   return false;
 }
 
-function createGlobalSearchController() {
+function createGlobalSearchController({ saveSettingsFn = null } = {}) {
+  const { savedFilters, savedFilterIdCounter } = getPersistentGlobalSearchSavedFilterState(state.settingsCache);
   return {
     nodes: {
       trigger: domRefs.globalSearchTrigger,
@@ -450,8 +460,8 @@ function createGlobalSearchController() {
       results: domRefs.globalSearchResults
     },
     filters: {},
-    savedFilters: [],
-    savedFilterIdCounter: 0,
+    savedFilters,
+    savedFilterIdCounter,
     renamingSavedFilterId: "",
     filtersOpen: false,
     deadlineCustomOpen: false,
@@ -460,6 +470,7 @@ function createGlobalSearchController() {
     currentEntries: [],
     renderedButtons: new Map(),
     searchDebounceTimer: null,
+    saveSettingsFn,
     bodyWasLocked: false
   };
 }
@@ -550,7 +561,7 @@ function handleGlobalSearchFiltersInput(event, controller) {
 }
 
 function handleGlobalSearchFiltersClick(event, controller) {
-  if (handleGlobalSearchSavedFilterClick(event, controller, { applyFilterState: applyGlobalSearchFilterState, consumeEvent: consumeGlobalSearchEvent, focusInput: focusGlobalSearchInput, focusSavedFilterRenameInput: focusGlobalSearchSavedFilterRenameInput, hasActiveFilters: hasGlobalSearchActiveFilters, syncFilters: syncGlobalSearchFilters })) {return;}
+  if (handleGlobalSearchSavedFilterClick(event, controller, createGlobalSearchSavedFilterActions())) {return;}
   const clearButton = event.target?.closest?.("[data-global-search-filter-clear]");
   if (clearButton) {
     clearGlobalSearchFilters(controller, event);
@@ -598,12 +609,12 @@ function registerGlobalSearchListeners(controller) {
   }
 
   function handleFiltersChange(event) {
-    if (handleGlobalSearchSavedFilterInput(event, controller, { consumeEvent: consumeGlobalSearchEvent, syncFilters: syncGlobalSearchFilters })) {return;}
+    if (handleGlobalSearchSavedFilterInput(event, controller, createGlobalSearchSavedFilterActions())) {return;}
     handleGlobalSearchFiltersInput(event, controller);
   }
 
   function handleFiltersKeydown(event) {
-    handleGlobalSearchSavedFilterKeydown(event, controller, { consumeEvent: consumeGlobalSearchEvent, focusInput: focusGlobalSearchInput, syncFilters: syncGlobalSearchFilters });
+    handleGlobalSearchSavedFilterKeydown(event, controller, createGlobalSearchSavedFilterActions());
   }
 
   function handleResultsClick(event) {
@@ -624,7 +635,7 @@ function registerGlobalSearchListeners(controller) {
   filterToggle?.addEventListener("click", handleFilterToggleClick);
   filters?.addEventListener("click", handleFiltersClick);
   filters?.addEventListener("input", handleFiltersInput);
-  filters?.addEventListener("change", handleFiltersChange);
+  filters?.addEventListener("change", handleFiltersChange); filters?.addEventListener("focusout", handleFiltersChange);
   filters?.addEventListener("keydown", handleFiltersKeydown);
   results.addEventListener("click", handleResultsClick);
   document.addEventListener("keydown", handleDocumentKeydown);
@@ -638,14 +649,15 @@ function registerGlobalSearchListeners(controller) {
     filters?.removeEventListener("click", handleFiltersClick);
     filters?.removeEventListener("input", handleFiltersInput);
     filters?.removeEventListener("change", handleFiltersChange);
+    filters?.removeEventListener("focusout", handleFiltersChange);
     filters?.removeEventListener("keydown", handleFiltersKeydown);
     results.removeEventListener("click", handleResultsClick);
     document.removeEventListener("keydown", handleDocumentKeydown);
   };
 }
 
-export function initGlobalSearch() {
-  const controller = createGlobalSearchController();
+export function initGlobalSearch(options = {}) {
+  const controller = createGlobalSearchController(options);
   if (!controller.nodes.trigger || !controller.nodes.modal || !controller.nodes.input || !controller.nodes.results) {
     return () => {};
   }

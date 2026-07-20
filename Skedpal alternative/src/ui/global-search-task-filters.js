@@ -123,20 +123,24 @@ function matchesStatusFilter(payload = {}, filterValue) {
   }
 }
 
+const MORE_OPTIONS_FILTER_MATCHERS = Object.freeze({
+  "has-template": (payload = {}) => Boolean(payload.hasTemplate),
+  "has-attachments": (payload = {}) => Boolean(payload.hasAttachments),
+  "has-reminders": (payload = {}) => Boolean(payload.hasReminders),
+  "has-notes": (payload = {}) => Boolean(payload.hasNotes),
+  "has-links": (payload = {}) => Boolean(payload.hasLinks),
+  "starts-in-future": (payload = {}) => Boolean(payload.startsInFuture),
+  "duration-unlinked": (payload = {}) => {
+    const durationMin = Number(payload.durationMin);
+    const minBlockMin = Number(payload.minBlockMin);
+    return durationMin > 0 && minBlockMin > 0 && durationMin !== minBlockMin;
+  }
+});
+
 function matchesMoreOptionsFilter(payload = {}, filterValue) {
+  const matcher = MORE_OPTIONS_FILTER_MATCHERS[filterValue];
+  if (matcher) {return matcher(payload);}
   switch (filterValue) {
-    case "has-template":
-      return Boolean(payload.hasTemplate);
-    case "has-attachments":
-      return Boolean(payload.hasAttachments);
-    case "has-reminders":
-      return Boolean(payload.hasReminders);
-    case "has-notes":
-      return Boolean(payload.hasNotes);
-    case "has-links":
-      return Boolean(payload.hasLinks);
-    case "starts-in-future":
-      return Boolean(payload.startsInFuture);
     case SUBTASK_SCHEDULE_PARALLEL:
     case SUBTASK_SCHEDULE_SEQUENTIAL:
     case SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE:

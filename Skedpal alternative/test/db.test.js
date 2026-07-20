@@ -229,6 +229,7 @@ describe("db", () => {
     assert.deepStrictEqual(settings.googleCalendarTaskSettings, DEFAULT_SETTINGS.googleCalendarTaskSettings);
     assert.deepStrictEqual(settings.lastCalendarGuestEmails, DEFAULT_SETTINGS.lastCalendarGuestEmails);
     assert.strictEqual(settings.codexChatEnabled, false);
+    assert.deepStrictEqual(settings.globalSearchSavedFilters, DEFAULT_SETTINGS.globalSearchSavedFilters);
     assert.deepStrictEqual(settings.collapsedSections, DEFAULT_SETTINGS.collapsedSections);
     assert.deepStrictEqual(settings.collapsedSubsections, DEFAULT_SETTINGS.collapsedSubsections);
     assert.deepStrictEqual(settings.collapsedTasks, DEFAULT_SETTINGS.collapsedTasks);
@@ -267,6 +268,7 @@ describe("db", () => {
     assert.deepStrictEqual(settings.googleCalendarTaskSettings, DEFAULT_SETTINGS.googleCalendarTaskSettings);
     assert.deepStrictEqual(settings.lastCalendarGuestEmails, DEFAULT_SETTINGS.lastCalendarGuestEmails);
     assert.strictEqual(settings.codexChatEnabled, false);
+    assert.deepStrictEqual(settings.globalSearchSavedFilters, DEFAULT_SETTINGS.globalSearchSavedFilters);
     assert.strictEqual(settings.autoSortNewTasks, DEFAULT_SETTINGS.autoSortNewTasks);
     assert.strictEqual(
       settings.taskCompletionSoundEnabled,

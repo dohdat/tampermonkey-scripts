@@ -755,10 +755,10 @@
             data-test-skedpal="task-modal-section-scheduling-content"
           >
             <div
-              class="task-modal__section-grid task-modal__section-grid--two"
+              class="task-modal__section-grid task-modal__section-grid--scheduling"
               data-test-skedpal="task-modal-section-scheduling-grid"
             >
-            <label class="field">
+            <label class="field" data-test-skedpal="task-start-from-field">
               <span class="field-label">Start from</span>
               <div class="field-input-wrap" data-test-skedpal="task-start-from-wrap">
                 <input
@@ -811,7 +811,7 @@
                 </button>
               </div>
             </label>
-            <label class="field">
+            <label class="field" data-test-skedpal="task-deadline-field">
               <span class="field-label">Deadline</span>
               <div class="field-input-wrap" data-test-skedpal="task-deadline-wrap">
                 <input
@@ -864,6 +864,14 @@
                 </button>
               </div>
             </label>
+              <label class="field" data-test-skedpal="task-repeat-field">
+                <span class="field-label">Repeat</span>
+                <select id="task-repeat" class="field-input" data-test-skedpal="task-repeat-select">
+                  <option value="none" selected>Does not repeat</option>
+                  <option value="custom">Saved pattern</option>
+                  <option value="custom-new">Custom...</option>
+                </select>
+              </label>
               <div
                 id="task-deadline-notification-field"
                 class="field task-modal__section-full hidden"
@@ -883,14 +891,6 @@
                   <span data-test-skedpal="task-deadline-notification-add-label">Add notification</span>
                 </button>
               </div>
-              <label class="field task-modal__section-full" data-test-skedpal="task-repeat-field">
-                <span class="field-label">Repeat</span>
-                <select id="task-repeat" class="field-input" data-test-skedpal="task-repeat-select">
-                  <option value="none" selected>Does not repeat</option>
-                  <option value="custom">Saved pattern</option>
-                  <option value="custom-new">Custom...</option>
-                </select>
-              </label>
               <label
                 class="field task-modal__section-full cursor-pointer"
                 data-test-skedpal="task-suppress-missed-repeat-notifications-field"

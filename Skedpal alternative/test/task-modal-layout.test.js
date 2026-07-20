@@ -48,6 +48,9 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('class="flex items-center gap-2 rounded-md bg-slate-900/70 px-3 py-2 text-xs text-slate-200"'));
     assert.ok(markup.includes('data-test-skedpal="task-start-from-date-icon"'));
     assert.ok(markup.includes('data-test-skedpal="task-deadline-date-icon"'));
+    assert.ok(markup.includes('class="task-modal__section-grid task-modal__section-grid--scheduling"'));
+    assert.ok(markup.includes('data-test-skedpal="task-start-from-field"'));
+    assert.ok(markup.includes('data-test-skedpal="task-deadline-field"'));
     assert.ok(markup.includes('class="task-modal__section task-modal__section--setup"'));
     assert.ok(markup.includes('data-test-skedpal="task-modal-section-time-title"'));
     assert.ok(markup.includes('Setup'));
@@ -82,6 +85,18 @@ describe("task modal layout", () => {
       assert.ok(sourceMarkup.includes('data-test-skedpal="subsection-task-zone-select"'));
       assert.ok(sourceMarkup.includes('Task batch, template, zone'));
       assert.ok(!sourceMarkup.includes('data-test-skedpal="task-schedule-group-label">Schedule group</span>'));
+
+      const startFromIndex = sourceMarkup.indexOf('data-test-skedpal="task-start-from-field"');
+      const deadlineIndex = sourceMarkup.indexOf('data-test-skedpal="task-deadline-field"');
+      const repeatIndex = sourceMarkup.indexOf('data-test-skedpal="task-repeat-field"');
+      const notificationIndex = sourceMarkup.indexOf('data-test-skedpal="task-deadline-notification-field"');
+      assert.ok(startFromIndex !== -1);
+      assert.ok(deadlineIndex !== -1);
+      assert.ok(repeatIndex !== -1);
+      assert.ok(notificationIndex !== -1);
+      assert.ok(startFromIndex < deadlineIndex);
+      assert.ok(deadlineIndex < repeatIndex);
+      assert.ok(repeatIndex < notificationIndex);
 
       const templateFieldIndex = sourceMarkup.indexOf('data-test-skedpal="task-template-field"');
       const moreOptionsIndex = sourceMarkup.indexOf('data-test-skedpal="task-organization-more"');
@@ -145,7 +160,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-modal__section:not(.task-modal__section--title) .field-input,.task-modal__section:not(.task-modal__section--title) .priority-dropdown__trigger{min-height:calc(var(--space-2-5) + var(--size-4px));padding-top:var(--space-0-45);padding-bottom:var(--space-0-45);font-size:var(--font-size-sm);line-height:var(--line-height-tight)}"));
     assert.ok(styles.includes(".task-modal__section[data-collapsible=\"true\"] .task-modal__section-header{cursor:pointer;user-select:none}"));
     assert.ok(styles.includes(".task-modal__section--setup{padding:0;gap:0;overflow:visible;border-color:rgba(var(--color-slate-700-rgb),.5);background:rgba(var(--color-slate-900-rgb),.48)}"));
-    assert.ok(styles.includes(".task-modal__section--setup .task-modal__section-header{min-height:var(--size-40px,40px);margin-bottom:0;padding:var(--space-0-55) var(--space-0-75);border-bottom:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.45)}"));
+    assert.ok(styles.includes(".task-modal__section--setup .task-modal__section-header{min-height:var(--size-40px,40px);margin-bottom:0;padding:var(--space-0-55) var(--space-0-75);border-bottom:0}"));
     assert.ok(styles.includes(".task-modal__section-stack--setup{display:grid;gap:var(--space-0-65);padding:var(--space-0-75)}"));
     assert.ok(styles.includes(".task-modal__section-grid--organization{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:var(--space-0-65);padding-top:var(--space-0-65);border-top:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.45)}"));
     assert.ok(styles.includes(".task-modal__section-grid--organization .task-modal__optional-field{max-width:none}"));
@@ -197,6 +212,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-duration-sync-slot{display:flex;align-items:center;justify-content:center;grid-column:1/3;grid-row:1;align-self:end;justify-self:center;z-index:1;width:var(--size-18px);height:calc(var(--space-2-5) + var(--size-4px));pointer-events:none}"));
     assert.ok(styles.includes(".task-duration-sync-slot + [data-test-skedpal=\"task-min-block-field\"]{grid-column:2;grid-row:1;min-width:0}"));
     assert.ok(styles.includes("[data-test-skedpal=\"task-modal-section-time-grid\"]>[data-test-skedpal=\"task-priority-field\"]{grid-column:3;grid-row:1;min-width:0}"));
+    assert.ok(styles.includes(".task-modal__section-grid--scheduling{grid-template-columns:minmax(0,.75fr) minmax(0,.75fr) minmax(0,1.5fr);align-items:end;gap:var(--space-0-65)}"));
     assert.ok(styles.includes(".title-icon-btn.task-duration-sync-btn{width:var(--size-18px);min-width:var(--size-18px);height:calc(var(--space-2-5) + var(--size-4px));min-height:calc(var(--space-2-5) + var(--size-4px));background:transparent;color:var(--color-slate-500);border-color:transparent!important;box-shadow:none;transition:color var(--motion-fast) ease}"));
     assert.ok(styles.includes(".task-duration-sync-btn[data-sync-state=\"connected\"]{background:transparent;color:var(--color-lime-300);border-color:transparent!important;box-shadow:none}"));
     assert.ok(styles.includes(".priority-dropdown__option[data-priority=\"2\"] .priority-dropdown__icon{color:var(--color-priority-2);background:rgba(var(--color-priority-2-rgb),.15)}"));

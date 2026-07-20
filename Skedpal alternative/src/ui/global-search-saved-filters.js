@@ -69,7 +69,12 @@ function applySavedGlobalSearchFilter(controller, savedFilterId = "", event, act
   actions.consumeEvent(event);
   controller.filtersOpen = true;
   controller.deadlineCustomOpen = Boolean(savedFilter.filters?.deadlineFrom || savedFilter.filters?.deadlineTo);
-  controller.moreOptionsOpen = Boolean(savedFilter.filters?.moreOptions);
+  controller.moreOptionsOpen = Boolean(
+    savedFilter.filters?.moreOptions ||
+    savedFilter.filters?.completed ||
+    savedFilter.filters?.taskBatch ||
+    savedFilter.filters?.zone
+  );
   actions.applyFilterState(controller, { ...savedFilter.filters });
   return true;
 }

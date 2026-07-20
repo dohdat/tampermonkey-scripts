@@ -1,5 +1,6 @@
 import {
   UI_GLOBAL_SEARCH_FILTER_DEFS,
+  UI_GLOBAL_SEARCH_FILTER_OPTION_TOOLTIPS,
   UI_GLOBAL_SEARCH_SAVED_FILTER_LABEL_LIMIT,
   closeIconSvg,
   editIconSvg,
@@ -16,6 +17,15 @@ const GLOBAL_SEARCH_DEADLINE_FILTER_VALUES = Object.freeze([
   "this-week",
   "next-week",
   "this-month"
+]);
+
+const GLOBAL_SEARCH_COMPLETED_FILTER_VALUES = Object.freeze([
+  "any",
+  "today",
+  "yesterday",
+  "last-week",
+  "last-2-weeks",
+  "last-month"
 ]);
 
 function clearElementChildren(node) {
@@ -63,6 +73,31 @@ function getDynamicGlobalSearchFilterOptions(definition) {
         .filter((option) => option.value)
     ];
   }
+  if (definition.dynamic === "taskBatches") {
+    const batches = new Map();
+    (Array.isArray(state.tasksCache) ? state.tasksCache : []).forEach((task) => {
+      const value = String(task?.scheduleGroupId || "").trim();
+      const label = String(task?.scheduleGroupName || "").trim() || value;
+      if (value && !batches.has(value)) {
+        batches.set(value, { value, label });
+      }
+    });
+    return [
+      { value: "", label: definition.label },
+      ...[...batches.values()].sort((a, b) => a.label.localeCompare(b.label))
+    ];
+  }
+  if (definition.dynamic === "zones") {
+    return [
+      { value: "", label: definition.label },
+      ...(Array.isArray(state.settingsCache?.zones) ? state.settingsCache.zones : [])
+        .map((zone) => ({
+          value: String(zone?.id || ""),
+          label: zone?.name || "Untitled zone"
+        }))
+        .filter((option) => option.value)
+    ];
+  }
   return definition.options || [{ value: "", label: definition.label }];
 }
 
@@ -101,11 +136,17 @@ function getGlobalSearchFilterOptionTone(definitionId = "", value = "") {
 }
 
 function getGlobalSearchFilterOptionIcon(definitionId = "", value = "") {
-  if (definitionId === "deadline") {return "calendar";}
+  if (definitionId === "deadline" || definitionId === "completed") {return "calendar";}
   if (definitionId === "status" && value === "on-hold") {return "hold";}
   if (definitionId === "status") {return "status";}
   if (definitionId === "priority") {return "dot";}
   return "";
+}
+
+function getGlobalSearchFilterOptionTooltip(definitionId = "", value = "") {
+  return UI_GLOBAL_SEARCH_FILTER_OPTION_TOOLTIPS[`${definitionId}:${value}`] ||
+    UI_GLOBAL_SEARCH_FILTER_OPTION_TOOLTIPS[`${definitionId}:*`] ||
+    "";
 }
 
 function appendGlobalSearchCalendarMarker(marker) {
@@ -145,6 +186,13 @@ function createGlobalSearchFilterOptionButton(definition, option, selectedValue)
   if (option.meta) {
     button.className += " global-search-filter-option--has-meta";
   }
+  if (option.wide) {
+    button.className += " global-search-filter-option--wide";
+  }
+  const tooltip = getGlobalSearchFilterOptionTooltip(definition.id, option.value);
+  if (tooltip) {
+    button.setAttribute("data-skedpal-tooltip", tooltip);
+  }
   appendGlobalSearchFilterOptionMarker(button, getGlobalSearchFilterOptionIcon(definition.id, option.value));
 
   const text = document.createElement("span");
@@ -179,6 +227,22 @@ function appendGlobalSearchDeadlineOptions(section, definition, selectedValue) {
   list.setAttribute("role", "listbox");
   list.setAttribute("aria-label", "Deadline options");
   GLOBAL_SEARCH_DEADLINE_FILTER_VALUES.forEach((value) => {
+    const option = optionsByValue.get(value);
+    if (option) {
+      list.appendChild(createGlobalSearchFilterOptionButton(definition, option, selectedValue));
+    }
+  });
+  section.appendChild(list);
+}
+
+function appendGlobalSearchCompletedOptions(section, definition, selectedValue) {
+  const optionsByValue = new Map(getDynamicGlobalSearchFilterOptions(definition).map((option) => [option.value, option]));
+  const list = document.createElement("div");
+  list.className = "global-search-filter-options global-search-filter-completed-options";
+  list.setAttribute("data-test-skedpal", "global-search-filter-completed-options");
+  list.setAttribute("role", "listbox");
+  list.setAttribute("aria-label", "Completed options");
+  GLOBAL_SEARCH_COMPLETED_FILTER_VALUES.forEach((value) => {
     const option = optionsByValue.get(value);
     if (option) {
       list.appendChild(createGlobalSearchFilterOptionButton(definition, option, selectedValue));
@@ -243,6 +307,14 @@ function createGlobalSearchDeadlineGroup(controller, definition) {
   return section;
 }
 
+function createGlobalSearchCompletedGroup(controller, definition) {
+  const selectedValue = String(controller.filters?.[definition.id] || "");
+  const section = createGlobalSearchFilterGroupShell(definition);
+  appendGlobalSearchFilterGroupLabel(section, definition.label);
+  appendGlobalSearchCompletedOptions(section, definition, selectedValue);
+  return section;
+}
+
 function createGlobalSearchFilterGroupShell(definition) {
   const section = document.createElement("section");
   section.className = `global-search-filter-group global-search-filter-group--${definition.id}`;
@@ -264,6 +336,9 @@ function createGlobalSearchFilterGroup(controller, definition) {
   const options = getDynamicGlobalSearchFilterOptions(definition).filter((option) => option.value);
   if (definition.id === "deadline") {
     return createGlobalSearchDeadlineGroup(controller, definition);
+  }
+  if (definition.id === "completed") {
+    return createGlobalSearchCompletedGroup(controller, definition);
   }
   if (definition.id === "moreOptions") {
     return createGlobalSearchMoreOptionsGroup(controller, definition, options, selectedValue);
@@ -301,7 +376,9 @@ function createGlobalSearchMoreOptionsToggle(controller, active) {
 function createGlobalSearchMoreOptionsGroup(controller, definition, options, selectedValue) {
   const section = createGlobalSearchFilterGroupShell(definition);
   const open = Boolean(controller.moreOptionsOpen);
-  section.appendChild(createGlobalSearchMoreOptionsToggle(controller, Boolean(selectedValue)));
+  const childDefinitions = UI_GLOBAL_SEARCH_FILTER_DEFS.filter((entry) => entry.parent === definition.id);
+  const childActive = childDefinitions.some((entry) => Boolean(controller.filters?.[entry.id]));
+  section.appendChild(createGlobalSearchMoreOptionsToggle(controller, Boolean(selectedValue || childActive)));
   if (!open) {return section;}
 
   const list = document.createElement("div");
@@ -313,6 +390,9 @@ function createGlobalSearchMoreOptionsGroup(controller, definition, options, sel
     list.appendChild(createGlobalSearchFilterOptionButton(definition, option, selectedValue));
   });
   section.appendChild(list);
+  childDefinitions.forEach((childDefinition) => {
+    section.appendChild(createGlobalSearchFilterGroup(controller, childDefinition));
+  });
   return section;
 }
 
@@ -501,7 +581,7 @@ export function syncGlobalSearchFilters(controller) {
   const controls = document.createElement("div");
   controls.className = "global-search-filter-controls";
   controls.setAttribute("data-test-skedpal", "global-search-filter-controls");
-  UI_GLOBAL_SEARCH_FILTER_DEFS.forEach((definition) => {
+  UI_GLOBAL_SEARCH_FILTER_DEFS.filter((definition) => !definition.parent).forEach((definition) => {
     controls.appendChild(createGlobalSearchFilterGroup(controller, definition));
   });
   content.appendChild(controls);

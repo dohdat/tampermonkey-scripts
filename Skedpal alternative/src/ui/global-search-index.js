@@ -2,6 +2,7 @@ import {
   REPORT_SECTION_OPTIONS,
   SETTINGS_SECTION_OPTIONS,
   SUBSECTION_HOLD_UNTIL_RELEASE,
+  TASK_REPEAT_NONE,
   UI_GLOBAL_SEARCH_GROUP_ORDER,
   UI_GLOBAL_SEARCH_RESULT_LIMIT,
   UI_GLOBAL_SEARCH_SUGGESTION_LIMIT,
@@ -16,6 +17,7 @@ import {
   matchesGlobalSearchTaskFilters
 } from "./global-search-task-filters.js";
 import { state } from "./state/page-state.js";
+import { hasAnyTaskTimeMapOverride } from "./tasks/task-timemap-overrides-state.js";
 import { getTaskLinkCount } from "./tasks/task-links.js";
 import { isStartFromNotToday, normalizeSubtaskScheduleMode } from "./utils.js";
 import { buildSchedulingOnHoldTaskInfoMap } from "../core/scheduler/subsection-scheduling-utils.js";
@@ -306,6 +308,10 @@ function hasTaskLinks(task) {
   return getTaskLinkCount(task) > 0;
 }
 
+function isTaskRecurring(task) {
+  return Boolean(task?.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE);
+}
+
 function doesTaskStartInFuture(task) {
   return isStartFromNotToday(task?.startFrom, new Date());
 }
@@ -323,7 +329,7 @@ function buildTaskEntries(tasks = [], settings = {}) {
   const sectionNames = getSectionNameMap(settings);
   const onHoldTaskInfoById = buildSchedulingOnHoldTaskInfoMap(tasks, settings);
   return (Array.isArray(tasks) ? tasks : [])
-    .filter((task) => task && !task.deleted && !task.completed)
+    .filter((task) => task && !task.deleted)
     .map((task) => buildTaskEntry(task, settings, sectionNames, onHoldTaskInfoById.get(task.id)));
 }
 
@@ -334,6 +340,18 @@ function resolveTaskSectionLabel(task, sectionNames) {
 
 function resolveTaskLocation(sectionLabel, subsectionLabel) {
   return subsectionLabel ? `${sectionLabel} / ${subsectionLabel}` : sectionLabel;
+}
+
+function getTaskCompletedAt(task) {
+  return typeof task?.completedAt === "string" ? task.completedAt : "";
+}
+
+function getTaskScheduleGroupId(task) {
+  return String(task?.scheduleGroupId || "").trim();
+}
+
+function getTaskZoneId(task) {
+  return String(task?.zoneId || "").trim();
 }
 
 function buildTaskEntry(task, settings, sectionNames, holdInfo = null) {
@@ -360,13 +378,19 @@ function buildTaskEntry(task, settings, sectionNames, holdInfo = null) {
       durationMin: getTaskDurationMin(task),
       minBlockMin: getTaskMinBlockMin(task),
       deadline: task.deadline || "",
+      completed: Boolean(task.completed),
+      completedAt: getTaskCompletedAt(task),
       timeMapIds: getTaskTimeMapIds(task),
+      taskBatchId: getTaskScheduleGroupId(task),
+      zoneId: getTaskZoneId(task),
       scheduled: hasTaskSchedule(task),
       hasTemplate: hasTaskTemplate(task),
       hasAttachments: hasTaskAttachments(task),
       hasReminders: hasTaskReminders(task),
       hasNotes: hasTaskNotes(task),
       hasLinks: hasTaskLinks(task),
+      hasTimeMapOverrides: hasAnyTaskTimeMapOverride(task.timeMapOverrides),
+      recurring: isTaskRecurring(task),
       startsInFuture: doesTaskStartInFuture(task),
       subtaskScheduleMode: normalizeSubtaskScheduleMode(task.subtaskScheduleMode),
       holdLabel

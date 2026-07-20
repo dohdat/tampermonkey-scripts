@@ -40,9 +40,14 @@ function matchesDataSelector(node, selector) {
   const match = selector.match(/^\[data-([a-z0-9-]+)(?:=["']?([^"'\]]+)["']?)?\]$/i);
   if (!match) {return false;}
   const attrName = `data-${match[1]}`;
-  if (!(attrName in (node.attributes || {}))) {return false;}
+  const datasetName = match[1].replace(/-([a-z0-9])/gi, (_, char) => char.toUpperCase());
+  const value =
+    attrName in (node.attributes || {})
+      ? node.attributes[attrName]
+      : node.dataset?.[datasetName];
+  if (value === undefined) {return false;}
   if (match[2] === undefined) {return true;}
-  return node.attributes[attrName] === match[2];
+  return value === match[2];
 }
 
 function findByTestAttr(root, value) {
@@ -103,7 +108,7 @@ class FakeElement {
   }
 
   getAttribute(name) {
-    return this.attributes[name];
+    return this.attributes[name] ?? null;
   }
 
   addEventListener(type, handler) {
@@ -114,6 +119,14 @@ class FakeElement {
     if (this.listeners[type] === handler) {
       delete this.listeners[type];
     }
+  }
+
+  dispatchEvent(event) {
+    const handler = this.listeners[event?.type];
+    if (handler) {
+      handler(event);
+    }
+    return true;
   }
 
   focus() {
@@ -128,10 +141,33 @@ class FakeElement {
     this._scrolled = true;
   }
 
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+
+  querySelectorAll(selector) {
+    const matches = [];
+    const visit = (node) => {
+      if (matchesDataSelector(node, selector)) {
+        matches.push(node);
+      }
+      (node.children || []).forEach(visit);
+    };
+    (this.children || []).forEach(visit);
+    return matches;
+  }
+
   closest(selector) {
     let current = this;
+    const tagSelectors = selector
+      .split(",")
+      .map((item) => item.trim().toUpperCase())
+      .filter((item) => item && !item.startsWith("["));
     while (current) {
       if (matchesDataSelector(current, selector)) {
+        return current;
+      }
+      if (tagSelectors.includes(current.tagName)) {
         return current;
       }
       current = current.parentElement;
@@ -190,6 +226,7 @@ class FakeDocument {
 }
 
 const previousDocument = global.document;
+const previousWindow = global.window;
 const importDocument = new FakeDocument();
 const importElementMap = new Map();
 function getImportElement(key) {
@@ -238,6 +275,10 @@ const {
 const {
   buildGlobalSearchSavedFilterActions
 } = await import("../src/ui/global-search-saved-filter-persistence.js");
+const {
+  handleGlobalSearchResultMenuClick,
+  handleGlobalSearchResultMenuInput
+} = await import("../src/ui/global-search-task-menu.js");
 const { initGlobalSearch } = await import("../src/ui/global-search.js");
 
 describe("global search", () => {
@@ -269,10 +310,20 @@ describe("global search", () => {
     };
     state.pendingSettingsSave = null;
     state.globalSearchEntriesCache = null;
+    global.window = {
+      innerWidth: 1280,
+      innerHeight: 720
+    };
   });
 
   afterEach(() => {
+    if (typeof state.taskMenuCleanup === "function") {
+      state.taskMenuCleanup();
+    }
+    state.taskMenuCleanup = null;
+    state.taskMenuOpenId = "";
     global.document = previousDocument;
+    global.window = previousWindow;
     invalidateGlobalSearchEntriesCache();
     state.globalSearchEntriesCache = null;
     domRefs.globalSearchTrigger = null;
@@ -300,7 +351,7 @@ describe("global search", () => {
     assert.ok(entries.some((entry) => entry.id === "command:reschedule" && entry.title === "Reschedule"));
   });
 
-  it("does not index completed tasks", () => {
+  it("hides completed tasks unless a completed filter is active", () => {
     const entries = buildGlobalSearchEntries({
       tasks: [
         ...state.tasksCache,
@@ -311,6 +362,7 @@ describe("global search", () => {
           subsection: "cleaning",
           priority: 2,
           completed: true,
+          completedAt: new Date().toISOString(),
           deleted: false
         }
       ],
@@ -319,7 +371,12 @@ describe("global search", () => {
       timeMaps: state.tasksTimeMapsCache
     });
 
-    assert.strictEqual(entries.some((entry) => entry.id === "task:task-complete"), false);
+    assert.strictEqual(entries.some((entry) => entry.id === "task:task-complete"), true);
+    assert.deepStrictEqual(filterGlobalSearchEntries(entries, "Done", 40).map((entry) => entry.id), []);
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries(entries, "Done", 40, { completed: "any" }).map((entry) => entry.id),
+      ["task:task-complete"]
+    );
     assert.ok(entries.some((entry) => entry.id === "task:task-1"));
   });
 
@@ -377,6 +434,13 @@ describe("global search", () => {
           deadline: todayKey,
           scheduledStart: "2099-05-02T09:00:00",
           timeMapIds: ["timemap-1"],
+          timeMapOverrides: {
+            "timemap-1": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }] }
+          },
+          repeat: { type: "custom", unit: "week", interval: 1, weeklyDays: [1] },
+          scheduleGroupId: "batch-focus",
+          scheduleGroupName: "Focus batch",
+          zoneId: "zone-focus",
           subtaskScheduleMode: SUBTASK_SCHEDULE_PARALLEL,
           deleted: false
         },
@@ -412,6 +476,7 @@ describe("global search", () => {
           durationMin: 90,
           reminders: [{ id: "reminder-held" }],
           schedulingHoldUntil: SUBSECTION_HOLD_UNTIL_RELEASE,
+          zoneId: "zone-errands",
           subtaskScheduleMode: SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE,
           deleted: false
         },
@@ -458,7 +523,11 @@ describe("global search", () => {
         ],
         subsections: {
           home: [{ id: "cleaning", name: "Cleaning" }]
-        }
+        },
+        zones: [
+          { id: "zone-focus", name: "Focus" },
+          { id: "zone-errands", name: "Errands" }
+        ]
       },
       timeMaps: [
         { id: "timemap-1", name: "Deep Work" },
@@ -496,6 +565,11 @@ describe("global search", () => {
     const hasReminders = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "has-reminders" });
     const hasNotes = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "has-notes" });
     const hasLinks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "has-links" });
+    const hasTimeMapOverrides = filterGlobalSearchEntries(entries, "", 40, {
+      moreOptions: "has-timemap-overrides"
+    });
+    const recurringTasks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "recurring" });
+    const oneOffTasks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "one-off" });
     const startsInFuture = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "starts-in-future" });
     const unlinkedDuration = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "duration-unlinked" });
     const parallelSubtasks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: SUBTASK_SCHEDULE_PARALLEL });
@@ -503,6 +577,8 @@ describe("global search", () => {
     const sequentialSingleSubtasks = filterGlobalSearchEntries(entries, "", 40, {
       moreOptions: SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE
     });
+    const focusBatch = filterGlobalSearchEntries(entries, "", 40, { taskBatch: "batch-focus" });
+    const errandsZone = filterGlobalSearchEntries(entries, "", 40, { zone: "zone-errands" });
 
     assert.deepStrictEqual(focused.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(held.map((entry) => entry.id), ["task:task-held"]);
@@ -547,6 +623,16 @@ describe("global search", () => {
     assert.deepStrictEqual(hasReminders.map((entry) => entry.id), ["task:task-held"]);
     assert.deepStrictEqual(hasNotes.map((entry) => entry.id), ["task:task-no-deadline"]);
     assert.deepStrictEqual(hasLinks.map((entry) => entry.id), ["task:task-overdue"]);
+    assert.deepStrictEqual(hasTimeMapOverrides.map((entry) => entry.id), ["task:task-focus"]);
+    assert.deepStrictEqual(recurringTasks.map((entry) => entry.id), ["task:task-focus"]);
+    assert.deepStrictEqual(oneOffTasks.map((entry) => entry.id).sort(), [
+      "task:task-held",
+      "task:task-medium-natural-deadline",
+      "task:task-no-deadline",
+      "task:task-no-priority",
+      "task:task-overdue",
+      "task:task-short"
+    ].sort());
     assert.deepStrictEqual(startsInFuture.map((entry) => entry.id), ["task:task-no-priority"]);
     assert.deepStrictEqual(unlinkedDuration.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(parallelSubtasks.map((entry) => entry.id).sort(), [
@@ -562,6 +648,8 @@ describe("global search", () => {
       "task:task-held",
       "task:task-no-deadline"
     ].sort());
+    assert.deepStrictEqual(focusBatch.map((entry) => entry.id), ["task:task-focus"]);
+    assert.deepStrictEqual(errandsZone.map((entry) => entry.id), ["task:task-held"]);
     assert.strictEqual(focused.some((entry) => entry.kind === "command"), false);
   });
 
@@ -597,6 +685,82 @@ describe("global search", () => {
     assert.ok(
       filterGlobalSearchEntries(entries, "", 40, { deadline: "this-month" })
         .some((entry) => entry.id === "task:task-tomorrow")
+    );
+  });
+
+  it("filters completed tasks by quick-pick windows", () => {
+    const toDateKey = (date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const sixDaysAgo = new Date(today);
+    sixDaysAgo.setDate(sixDaysAgo.getDate() - 6);
+    const tenDaysAgo = new Date(today);
+    tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
+    const twentyDaysAgo = new Date(today);
+    twentyDaysAgo.setDate(twentyDaysAgo.getDate() - 20);
+    const entries = buildGlobalSearchEntries({
+      tasks: [
+        { id: "task-active", title: "Active", priority: 3, completed: false, deleted: false },
+        { id: "task-completed-today", title: "Done today", priority: 3, completed: true, completedAt: toDateKey(today), deleted: false },
+        { id: "task-completed-yesterday", title: "Done yesterday", priority: 3, completed: true, completedAt: toDateKey(yesterday), deleted: false },
+        { id: "task-completed-six-days", title: "Done six days ago", priority: 3, completed: true, completedAt: toDateKey(sixDaysAgo), deleted: false },
+        { id: "task-completed-ten-days", title: "Done ten days ago", priority: 3, completed: true, completedAt: toDateKey(tenDaysAgo), deleted: false },
+        { id: "task-completed-twenty-days", title: "Done twenty days ago", priority: 3, completed: true, completedAt: toDateKey(twentyDaysAgo), deleted: false },
+        { id: "task-completed-no-date", title: "Done without date", priority: 3, completed: true, deleted: false }
+      ],
+      templates: [],
+      settings: { sections: [], subsections: {} },
+      timeMaps: []
+    });
+
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries(entries, "Active", 40).map((entry) => entry.id),
+      ["task:task-active"]
+    );
+    assert.deepStrictEqual(filterGlobalSearchEntries(entries, "Done", 40).map((entry) => entry.id), []);
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries(entries, "", 40, { completed: "any" }).map((entry) => entry.id).sort(),
+      [
+        "task:task-completed-no-date",
+        "task:task-completed-six-days",
+        "task:task-completed-ten-days",
+        "task:task-completed-today",
+        "task:task-completed-twenty-days",
+        "task:task-completed-yesterday"
+      ].sort()
+    );
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries(entries, "", 40, { completed: "yesterday" }).map((entry) => entry.id),
+      ["task:task-completed-yesterday"]
+    );
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries(entries, "", 40, { completed: "last-week" }).map((entry) => entry.id).sort(),
+      [
+        "task:task-completed-six-days",
+        "task:task-completed-today",
+        "task:task-completed-yesterday"
+      ].sort()
+    );
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries(entries, "", 40, { completed: "last-2-weeks" }).map((entry) => entry.id).sort(),
+      [
+        "task:task-completed-six-days",
+        "task:task-completed-ten-days",
+        "task:task-completed-today",
+        "task:task-completed-yesterday"
+      ].sort()
+    );
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries(entries, "", 40, { completed: "last-month" }).map((entry) => entry.id).sort(),
+      [
+        "task:task-completed-six-days",
+        "task:task-completed-ten-days",
+        "task:task-completed-today",
+        "task:task-completed-twenty-days",
+        "task:task-completed-yesterday"
+      ].sort()
     );
   });
 
@@ -992,6 +1156,13 @@ describe("global search", () => {
       },
       overrides
     );
+    const completedTaskActivated = await activateGlobalSearchEntry(
+      {
+        kind: "task",
+        payload: { taskId: "task-complete", sectionId: "home", subsectionId: "cleaning", completed: true }
+      },
+      overrides
+    );
     await activateGlobalSearchEntry({ kind: "template", payload: { templateId: "template-1" } }, overrides);
     await activateGlobalSearchEntry({ kind: "report-section", payload: { sectionId: "repeats" } }, overrides);
 
@@ -1000,6 +1171,7 @@ describe("global search", () => {
 
     assert.strictEqual(invalidView, false);
     assert.strictEqual(unknown, false);
+    assert.strictEqual(completedTaskActivated, false);
     assert.deepStrictEqual(calls, [
       ["new-task"],
       ["reschedule"],
@@ -1196,6 +1368,85 @@ describe("global search", () => {
     cleanup();
   });
 
+  it("renders completed task results as historical rows without zoom or task menu", async () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const completedAt =
+      `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
+    state.tasksCache = [
+      {
+        id: "task-completed",
+        title: "Completed task",
+        section: "home",
+        subsection: "cleaning",
+        priority: 3,
+        durationMin: 30,
+        completed: true,
+        completedAt,
+        deleted: false
+      }
+    ];
+    state.taskTemplatesCache = [];
+    state.tasksTimeMapsCache = [];
+    invalidateGlobalSearchEntriesCache();
+
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const filterToggle = new FakeElement("button");
+    const filters = new FakeElement("div");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchFilterToggle = filterToggle;
+    domRefs.globalSearchFilters = filters;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+
+    trigger.listeners.click(createHandledEvent());
+    filterToggle.listeners.click(createHandledEvent());
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: findByTestAttr(findFilterGroup(filters, "moreOptions"), "global-search-filter-more-toggle")
+    });
+    const completedYesterdayOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "completed" &&
+        node.dataset.globalSearchFilterValue === "yesterday"
+      );
+    filters.listeners.click({ ...createHandledEvent(), target: completedYesterdayOption });
+
+    const result = findByTestAttr(results, "global-search-result");
+    assert.strictEqual(result?.dataset.globalSearchEntryId, "task:task-completed");
+    assert.strictEqual(result?.attributes["aria-disabled"], "true");
+    assert.strictEqual(result?.attributes["data-global-search-disabled"], "true");
+    assert.ok(result?.className.includes("global-search-result--disabled"));
+    assert.strictEqual(result?.title, "Completed tasks cannot be zoomed to.");
+    assert.strictEqual(findByTestAttr(result?.parentElement, "task-actions-menu"), null);
+
+    results.listeners.click({ ...createHandledEvent(), target: result });
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+    let contextPrevented = false;
+    results.listeners.contextmenu({
+      target: result,
+      preventDefault() {
+        contextPrevented = true;
+      },
+      stopPropagation() {},
+      stopImmediatePropagation() {}
+    });
+    assert.strictEqual(contextPrevented, true);
+    assert.strictEqual(state.taskMenuOpenId, "");
+
+    cleanup();
+  });
+
   it("handles saved filter prototype actions defensively", () => {
     const controller = {
       filters: {},
@@ -1255,9 +1506,9 @@ describe("global search", () => {
 
     const applyTarget = new FakeElement("button");
     applyTarget.setAttribute("data-global-search-saved-filter-id", controller.savedFilters[0].id);
-    controller.savedFilters[0].filters = { deadlineFrom: "2026-07-20", moreOptions: "has-notes" };
+    controller.savedFilters[0].filters = { deadlineFrom: "2026-07-20", completed: "yesterday" };
     assert.strictEqual(handleGlobalSearchSavedFilterClick({ target: applyTarget }, controller, actions), true);
-    assert.deepStrictEqual(controller.filters, { deadlineFrom: "2026-07-20", moreOptions: "has-notes" });
+    assert.deepStrictEqual(controller.filters, { deadlineFrom: "2026-07-20", completed: "yesterday" });
     assert.strictEqual(controller.filtersOpen, true);
     assert.strictEqual(controller.deadlineCustomOpen, true);
     assert.strictEqual(controller.moreOptionsOpen, true);
@@ -1435,6 +1686,13 @@ describe("global search", () => {
         deadline: "2026-07-20",
         imageIds: ["image-p3"],
         timeMapIds: ["timemap-1"],
+        timeMapOverrides: {
+          "timemap-1": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }] }
+        },
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        scheduleGroupId: "batch-house",
+        scheduleGroupName: "House batch",
+        zoneId: "zone-home",
         deleted: false
       },
       {
@@ -1455,6 +1713,10 @@ describe("global search", () => {
       { id: "timemap-1", name: "House" },
       { id: "timemap-2", name: "Deep Work" }
     ];
+    state.settingsCache = {
+      ...state.settingsCache,
+      zones: [{ id: "zone-home", name: "Home zone" }]
+    };
     invalidateGlobalSearchEntriesCache();
 
     const fakeDocument = new FakeDocument();
@@ -1540,10 +1802,40 @@ describe("global search", () => {
         node.dataset.globalSearchFilter === "moreOptions" &&
         node.dataset.globalSearchFilterValue === "has-links"
       );
+    const customTimeMapsOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === "has-timemap-overrides"
+      );
+    const recurringOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === "recurring"
+      );
+    const oneOffOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === "one-off"
+      );
     const futureStartOption = findAllByTestAttr(filters, "global-search-filter-option")
       .find((node) =>
         node.dataset.globalSearchFilter === "moreOptions" &&
         node.dataset.globalSearchFilterValue === "starts-in-future"
+      );
+    const completedYesterdayOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "completed" &&
+        node.dataset.globalSearchFilterValue === "yesterday"
+      );
+    const taskBatchOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "taskBatch" &&
+        node.dataset.globalSearchFilterValue === "batch-house"
+      );
+    const zoneOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "zone" &&
+        node.dataset.globalSearchFilterValue === "zone-home"
       );
     const parallelOption = findAllByTestAttr(filters, "global-search-filter-option")
       .find((node) =>
@@ -1563,11 +1855,75 @@ describe("global search", () => {
     assert.ok(attachmentsOption);
     assert.ok(notesOption);
     assert.ok(linksOption);
+    assert.ok(customTimeMapsOption);
+    assert.ok(recurringOption);
+    assert.ok(oneOffOption);
     assert.ok(futureStartOption);
+    assert.ok(completedYesterdayOption);
+    assert.ok(taskBatchOption);
+    assert.ok(zoneOption);
     assert.ok(parallelOption);
     assert.ok(sequentialOption);
     assert.ok(sequentialSingleOption);
+    assert.strictEqual(attachmentsOption.attributes["data-skedpal-tooltip"], "Tasks with image attachments.");
+    assert.strictEqual(notesOption.attributes["data-skedpal-tooltip"], "Tasks with notes.");
+    assert.strictEqual(linksOption.attributes["data-skedpal-tooltip"], "Tasks with links.");
+    assert.strictEqual(customTimeMapsOption.attributes["data-skedpal-tooltip"], "Tasks with customized TimeMap rules.");
+    assert.strictEqual(recurringOption.attributes["data-skedpal-tooltip"], "Tasks with a repeat schedule.");
+    assert.strictEqual(oneOffOption.attributes["data-skedpal-tooltip"], "Tasks without a repeat schedule.");
+    assert.strictEqual(futureStartOption.attributes["data-skedpal-tooltip"], "Tasks with a start date after today.");
+    assert.strictEqual(completedYesterdayOption.attributes["data-skedpal-tooltip"], "Tasks completed yesterday.");
+    assert.strictEqual(taskBatchOption.attributes["data-skedpal-tooltip"], "Tasks in this task batch.");
+    assert.strictEqual(zoneOption.attributes["data-skedpal-tooltip"], "Tasks assigned to this zone.");
+    assert.strictEqual(parallelOption.attributes["data-skedpal-tooltip"], "Tasks whose subtasks can be scheduled in parallel.");
+    assert.strictEqual(sequentialOption.attributes["data-skedpal-tooltip"], "Tasks whose subtasks are scheduled in order.");
+    assert.strictEqual(sequentialSingleOption.attributes["data-skedpal-tooltip"], "Tasks that schedule only one subtask at a time.");
     filters.listeners.click({ target: attachmentsOption });
+    assert.deepStrictEqual(
+      findAllByTestAttr(results, "global-search-result").map((node) => node.dataset.globalSearchEntryId),
+      ["task:task-p3"]
+    );
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: findByTestAttr(filters, "global-search-filter-clear")
+    });
+    filters.listeners.click({ target: customTimeMapsOption });
+    assert.deepStrictEqual(
+      findAllByTestAttr(results, "global-search-result").map((node) => node.dataset.globalSearchEntryId),
+      ["task:task-p3"]
+    );
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: findByTestAttr(filters, "global-search-filter-clear")
+    });
+    filters.listeners.click({ target: recurringOption });
+    assert.deepStrictEqual(
+      findAllByTestAttr(results, "global-search-result").map((node) => node.dataset.globalSearchEntryId),
+      ["task:task-p3"]
+    );
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: findByTestAttr(filters, "global-search-filter-clear")
+    });
+    filters.listeners.click({ target: oneOffOption });
+    assert.deepStrictEqual(
+      findAllByTestAttr(results, "global-search-result").map((node) => node.dataset.globalSearchEntryId),
+      ["task:task-p1"]
+    );
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: findByTestAttr(filters, "global-search-filter-clear")
+    });
+    filters.listeners.click({ target: taskBatchOption });
+    assert.deepStrictEqual(
+      findAllByTestAttr(results, "global-search-result").map((node) => node.dataset.globalSearchEntryId),
+      ["task:task-p3"]
+    );
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: findByTestAttr(filters, "global-search-filter-clear")
+    });
+    filters.listeners.click({ target: zoneOption });
     assert.deepStrictEqual(
       findAllByTestAttr(results, "global-search-result").map((node) => node.dataset.globalSearchEntryId),
       ["task:task-p3"]
@@ -1755,8 +2111,105 @@ describe("global search", () => {
     await waitForGlobalSearchDebounce();
     assert.strictEqual(matchCount.textContent, "1 match");
     assert.ok(!matchCount.classList.contains("hidden"));
+    const attachedTaskResult = findAllByTestAttr(results, "global-search-result")
+      .find((node) => node.dataset.globalSearchEntryId === "task:task-p3");
+    const attachedTaskMenu = findByTestAttr(attachedTaskResult?.parentElement, "task-actions-menu");
+    assert.ok(attachedTaskResult);
+    assert.ok(attachedTaskMenu);
+    assert.ok(findByTestAttr(attachedTaskMenu, "task-menu-edit"));
+    let contextPrevented = false;
+    results.listeners.contextmenu({
+      target: attachedTaskResult,
+      clientX: 300,
+      clientY: 120,
+      preventDefault() {
+        contextPrevented = true;
+      },
+      stopPropagation() {},
+      stopImmediatePropagation() {}
+    });
+    assert.strictEqual(contextPrevented, true);
+    assert.strictEqual(state.taskMenuOpenId, "task-p3");
+    assert.strictEqual(attachedTaskMenu.style.position, "fixed");
+    assert.strictEqual(attachedTaskMenu.style.left, "304px");
+    assert.strictEqual(attachedTaskMenu.style.top, "124px");
 
     cleanup();
+  });
+
+  it("captures global search task menu edit actions before closing search", async () => {
+    const menu = new FakeElement("div");
+    menu.dataset.taskMenu = "task-1";
+    const editAction = new FakeElement("button");
+    editAction.dataset.edit = "task-1";
+    menu.appendChild(editAction);
+    let closed = false;
+    let prevented = false;
+    let handledTarget = null;
+    let handledOptions = null;
+
+    assert.strictEqual(handleGlobalSearchResultMenuClick({
+      target: editAction,
+      preventDefault() {
+        prevented = true;
+      },
+      stopPropagation() {},
+      stopImmediatePropagation() {}
+    }, {
+      closeSearch: () => { closed = true; },
+      handleTaskListClick: async (event, options) => {
+        handledTarget = event.target;
+        handledOptions = options;
+      }
+    }), true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(closed, true);
+    assert.strictEqual(handledTarget, editAction);
+    assert.deepStrictEqual(handledOptions, { switchView: false });
+  });
+
+  it("keeps global search open for task menu submenus and delegates menu input", async () => {
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+    global.window = {
+      innerWidth: 1280,
+      innerHeight: 720,
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+    const menu = new FakeElement("div");
+    menu.dataset.taskMenu = "task-1";
+    const toggle = new FakeElement("button");
+    toggle.dataset.taskMenuPanelToggle = "duration";
+    toggle.setAttribute("data-task-menu-panel-toggle", "duration");
+    const panel = new FakeElement("div");
+    panel.dataset.taskMenuPanel = "duration";
+    panel.setAttribute("data-task-menu-panel", "duration");
+    panel.classList.add("hidden");
+    menu.appendChild(toggle);
+    menu.appendChild(panel);
+
+    let closed = false;
+    let prevented = false;
+    assert.strictEqual(handleGlobalSearchResultMenuClick({
+      target: toggle,
+      preventDefault() {
+        prevented = true;
+      },
+      stopPropagation() {},
+      stopImmediatePropagation() {}
+    }, { closeSearch: () => { closed = true; } }), true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(closed, false);
+    assert.strictEqual(panel.classList.contains("hidden"), false);
+
+    const input = new FakeElement("input");
+    menu.appendChild(input);
+    assert.strictEqual(handleGlobalSearchResultMenuInput({ target: input }), true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.strictEqual(handleGlobalSearchResultMenuInput({ target: new FakeElement("input") }), false);
   });
 
   it("renders fallback filter options and ignores unrelated filter events", () => {

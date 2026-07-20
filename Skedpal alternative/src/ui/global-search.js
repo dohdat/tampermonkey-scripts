@@ -1,14 +1,21 @@
 import {
   domRefs,
-  GLOBAL_SEARCH_DEBOUNCE_MS,
-  holdIconSvg,
-  searchIconSvg
+  GLOBAL_SEARCH_DEBOUNCE_MS
 } from "./constants.js";
 import { activateGlobalSearchEntry } from "./global-search-actions.js";
-import { formatDurationShort } from "./duration-utils.js";
-import { state } from "./state/page-state.js";
-import { applyTaskBackgroundStyle } from "./tasks/task-card-styles.js";
 import { syncGlobalSearchFilters } from "./global-search-filters.js";
+import { state } from "./state/page-state.js";
+import {
+  handleGlobalSearchResultContextMenu,
+  handleGlobalSearchResultMenuClick,
+  handleGlobalSearchResultMenuInput
+} from "./global-search-task-menu.js";
+import {
+  createGlobalSearchGroup,
+  renderEmptyGlobalSearchState,
+  syncGlobalSearchActiveButton,
+  syncGlobalSearchComboboxState
+} from "./global-search-results.js";
 import { buildGlobalSearchSavedFilterActions, getPersistentGlobalSearchSavedFilterState } from "./global-search-saved-filter-persistence.js";
 import {
   handleGlobalSearchSavedFilterClick,
@@ -84,203 +91,8 @@ function createGlobalSearchSavedFilterActions() {
   return buildGlobalSearchSavedFilterActions({ applyFilterState: applyGlobalSearchFilterState, consumeEvent: consumeGlobalSearchEvent, focusInput: focusGlobalSearchInput, focusSavedFilterRenameInput: focusGlobalSearchSavedFilterRenameInput, hasActiveFilters: hasGlobalSearchActiveFilters, syncFilters: syncGlobalSearchFilters });
 }
 
-function getGlobalSearchResultId(entryId = "") {
-  return entryId ? `global-search-result-${entryId}` : "";
-}
-
-function getGlobalSearchHoldLabel(entry) {
-  return String(entry?.payload?.holdLabel || "").trim();
-}
-
-function createGlobalSearchHoldBadge(holdLabel) {
-  const badge = document.createElement("span");
-  badge.className = "global-search-result-hold-badge";
-  badge.innerHTML = holdIconSvg;
-  badge.title = holdLabel;
-  badge.setAttribute("aria-label", holdLabel || "On hold");
-  badge.setAttribute("data-test-skedpal", "global-search-result-hold-badge");
-  return badge;
-}
-
-function formatGlobalSearchTaskDuration(minutes) {
-  const duration = Math.round(Number(minutes));
-  if (!Number.isFinite(duration) || duration <= 0) {return "";}
-  return formatDurationShort(duration);
-}
-
-function createGlobalSearchTaskMetaChip(label, className, testAttr) {
-  const chip = document.createElement("span");
-  chip.className = `global-search-result-task-meta-chip ${className}`;
-  chip.textContent = label;
-  chip.setAttribute("data-test-skedpal", testAttr);
-  return chip;
-}
-
-function createGlobalSearchTaskMeta(entry) {
-  if (entry?.kind !== "task") {return null;}
-  const durationLabel = formatGlobalSearchTaskDuration(entry?.payload?.durationMin);
-  if (!durationLabel) {return null;}
-
-  const meta = document.createElement("span");
-  meta.className = "global-search-result-task-meta";
-  meta.setAttribute("data-test-skedpal", "global-search-result-task-meta");
-
-  meta.appendChild(createGlobalSearchTaskMetaChip(
-    durationLabel,
-    "global-search-result-duration",
-    "global-search-result-duration"
-  ));
-
-  return meta;
-}
-
-function buildGlobalSearchTimeMapById() {
-  return new Map(
-    (Array.isArray(state.tasksTimeMapsCache) ? state.tasksTimeMapsCache : [])
-      .map((timeMap) => [timeMap.id, timeMap])
-  );
-}
-
-function applyGlobalSearchTaskResultBackground(button, entry) {
-  if (entry?.kind !== "task") {return;}
-  const priority = Number(entry?.payload?.priority) || 0;
-  const task = {
-    priority,
-    timeMapIds: Array.isArray(entry?.payload?.timeMapIds) ? entry.payload.timeMapIds : []
-  };
-  button.dataset.globalSearchTaskPriority = String(priority);
-  button.setAttribute("data-global-search-task-priority", String(priority));
-  applyTaskBackgroundStyle(button, task, buildGlobalSearchTimeMapById());
-}
-
-function syncGlobalSearchComboboxState(controller) {
-  const expanded = isGlobalSearchModalOpen(controller);
-  controller.nodes.input.setAttribute("aria-expanded", expanded ? "true" : "false");
-  const activeDescendant = controller.activeEntryId
-    ? getGlobalSearchResultId(controller.activeEntryId)
-    : "";
-  if (activeDescendant) {
-    controller.nodes.input.setAttribute("aria-activedescendant", activeDescendant);
-    return;
-  }
-  if (typeof controller.nodes.input.removeAttribute === "function") {
-    controller.nodes.input.removeAttribute("aria-activedescendant");
-    return;
-  }
-  if (controller.nodes.input.attributes) {
-    delete controller.nodes.input.attributes["aria-activedescendant"];
-  }
-}
-
-function createGlobalSearchResultButton(entry, active) {
-  const button = document.createElement("button");
-  const resultId = getGlobalSearchResultId(entry.id);
-  const holdLabel = getGlobalSearchHoldLabel(entry);
-  button.type = "button";
-  button.id = resultId;
-  button.className = active
-    ? "global-search-result global-search-result--active flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left"
-    : "global-search-result flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left";
-  button.setAttribute("id", resultId);
-  button.setAttribute("role", "option");
-  button.dataset.globalSearchEntryId = entry.id;
-  button.setAttribute("data-global-search-entry-id", entry.id);
-  button.setAttribute("data-test-skedpal", "global-search-result");
-  button.setAttribute("aria-selected", active ? "true" : "false");
-  applyGlobalSearchTaskResultBackground(button, entry);
-  if (holdLabel) {
-    button.dataset.globalSearchOnHold = "true";
-    button.setAttribute("data-global-search-on-hold", "true");
-    button.setAttribute("aria-label", `${entry.title}, ${holdLabel}`);
-  }
-
-  const iconWrap = document.createElement("span");
-  iconWrap.className = "global-search-result-icon inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg";
-  iconWrap.setAttribute("aria-hidden", "true");
-  iconWrap.setAttribute("data-test-skedpal", "global-search-result-icon");
-  iconWrap.innerHTML = entry.iconSvg || searchIconSvg;
-
-  const textWrap = document.createElement("span");
-  textWrap.className = "min-w-0 flex-1";
-  textWrap.setAttribute("data-test-skedpal", "global-search-result-text");
-
-  const titleRow = document.createElement("span");
-  titleRow.className = "flex min-w-0 items-center gap-2";
-  titleRow.setAttribute("data-test-skedpal", "global-search-result-title-row");
-
-  const title = document.createElement("span");
-  title.className = "block min-w-0 flex-1 truncate text-[13px] font-medium leading-5";
-  title.textContent = entry.title;
-  title.setAttribute("data-test-skedpal", "global-search-result-title");
-
-  titleRow.appendChild(title);
-  const taskMeta = createGlobalSearchTaskMeta(entry);
-  if (taskMeta) {
-    titleRow.appendChild(taskMeta);
-  }
-  if (holdLabel) {
-    titleRow.appendChild(createGlobalSearchHoldBadge(holdLabel));
-  }
-  textWrap.appendChild(titleRow);
-  button.appendChild(iconWrap);
-  button.appendChild(textWrap);
-  return button;
-}
-
-function createGlobalSearchGroup(controller, group) {
-  const section = document.createElement("section");
-  section.className = "global-search-group px-1 py-1";
-  section.dataset.globalSearchGroup = group.group;
-  section.setAttribute("data-global-search-group", group.group);
-  section.setAttribute("data-test-skedpal", "global-search-group");
-
-  const label = document.createElement("div");
-  label.className = "global-search-group-label px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.18em]";
-  label.textContent = group.group;
-  label.setAttribute("data-test-skedpal", "global-search-group-label");
-  section.appendChild(label);
-
-  const list = document.createElement("div");
-  list.className = "grid gap-1";
-  list.setAttribute("data-test-skedpal", "global-search-group-list");
-  group.entries.forEach((entry) => {
-    const button = createGlobalSearchResultButton(entry, entry.id === controller.activeEntryId);
-    controller.renderedButtons.set(entry.id, button);
-    list.appendChild(button);
-  });
-  section.appendChild(list);
-  return section;
-}
-
-function renderEmptyGlobalSearchState(resultsNode) {
-  const empty = document.createElement("div");
-  empty.className = "global-search-empty px-4 py-8 text-center text-sm";
-  empty.textContent = "No matching results.";
-  empty.setAttribute("data-test-skedpal", "global-search-empty");
-  resultsNode.appendChild(empty);
-}
-
 function ensureGlobalSearchActiveResultVisible(controller) {
   controller.renderedButtons.get(controller.activeEntryId)?.scrollIntoView?.({ block: "nearest" });
-}
-
-function updateGlobalSearchResultButtonState(button, active) {
-  if (!button) {return;}
-  button.className = active
-    ? "global-search-result global-search-result--active flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left"
-    : "global-search-result flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left";
-  button.setAttribute("aria-selected", active ? "true" : "false");
-}
-
-function syncGlobalSearchActiveButton(controller, previousEntryId = "") {
-  if (previousEntryId && previousEntryId !== controller.activeEntryId) {
-    updateGlobalSearchResultButtonState(controller.renderedButtons.get(previousEntryId), false);
-  }
-  updateGlobalSearchResultButtonState(
-    controller.renderedButtons.get(controller.activeEntryId),
-    Boolean(controller.activeEntryId)
-  );
-  syncGlobalSearchComboboxState(controller);
 }
 
 function syncGlobalSearchMatchCount(controller, query = "") {
@@ -335,6 +147,10 @@ function scheduleGlobalSearchResultsSync(controller, query = "") {
 
 function isGlobalSearchFilterEntry(entry) {
   return entry?.kind === "search-filter" && typeof entry?.payload?.query === "string";
+}
+
+function isGlobalSearchEntryDisabled(entry) {
+  return entry?.kind === "task" && Boolean(entry?.payload?.completed);
 }
 
 function applyGlobalSearchFilterEntry(controller, entry) {
@@ -401,6 +217,7 @@ async function activateGlobalSearchResult(controller, entryId = controller.activ
     applyGlobalSearchFilterEntry(controller, entry);
     return;
   }
+  if (isGlobalSearchEntryDisabled(entry)) {return;}
   closeGlobalSearch(controller);
   await activateGlobalSearchEntry(entry);
 }
@@ -575,6 +392,12 @@ function handleGlobalSearchFiltersClick(event, controller) {
   if (option && selectGlobalSearchFilterOption(controller, option, event)) {return;}
 }
 
+function handleGlobalSearchTaskMenuClick(controller, event) {
+  return handleGlobalSearchResultMenuClick(event, {
+    closeSearch: () => closeGlobalSearch(controller)
+  });
+}
+
 function registerGlobalSearchListeners(controller) {
   const { trigger, modal, input, filterToggle, filters, results } = controller.nodes;
 
@@ -618,9 +441,18 @@ function registerGlobalSearchListeners(controller) {
   }
 
   function handleResultsClick(event) {
+    if (handleGlobalSearchTaskMenuClick(controller, event)) {return;}
     const button = event.target?.closest?.("[data-global-search-entry-id]");
     if (!button) {return;}
     void activateGlobalSearchResult(controller, button.dataset.globalSearchEntryId || "");
+  }
+
+  function handleResultsContextMenu(event) {
+    handleGlobalSearchResultContextMenu(event, controller, consumeGlobalSearchEvent);
+  }
+
+  function handleResultsInput(event) {
+    handleGlobalSearchResultMenuInput(event);
   }
 
   function handleDocumentKeydown(event) {
@@ -638,6 +470,8 @@ function registerGlobalSearchListeners(controller) {
   filters?.addEventListener("change", handleFiltersChange); filters?.addEventListener("focusout", handleFiltersChange);
   filters?.addEventListener("keydown", handleFiltersKeydown);
   results.addEventListener("click", handleResultsClick);
+  results.addEventListener("contextmenu", handleResultsContextMenu);
+  results.addEventListener("input", handleResultsInput);
   document.addEventListener("keydown", handleDocumentKeydown);
 
   return () => {
@@ -652,6 +486,8 @@ function registerGlobalSearchListeners(controller) {
     filters?.removeEventListener("focusout", handleFiltersChange);
     filters?.removeEventListener("keydown", handleFiltersKeydown);
     results.removeEventListener("click", handleResultsClick);
+    results.removeEventListener("contextmenu", handleResultsContextMenu);
+    results.removeEventListener("input", handleResultsInput);
     document.removeEventListener("keydown", handleDocumentKeydown);
   };
 }

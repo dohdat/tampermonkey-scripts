@@ -2,13 +2,15 @@ import {
   DEFAULT_TASK_DURATION_MIN,
   FIFTEEN,
   MINUTES_PER_HOUR,
+  ONE,
   SEVEN,
   SIXTEEN,
   SUBTASK_SCHEDULE_PARALLEL,
   SUBTASK_SCHEDULE_SEQUENTIAL,
   SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE,
   THIRTY_ONE,
-  TWO
+  TWO,
+  UI_GLOBAL_SEARCH_COMPLETED_LAST_MONTH_DAYS
 } from "./constants.js";
 
 const DEADLINE_FILTER_MATCHERS = Object.freeze({
@@ -21,6 +23,17 @@ const DEADLINE_FILTER_MATCHERS = Object.freeze({
     deadlineKey >= nextWeekStartKey && deadlineKey <= nextWeekEndKey,
   "this-month": ({ deadlineKey, todayKey, monthEndKey }) =>
     deadlineKey >= todayKey && deadlineKey <= monthEndKey
+});
+
+const COMPLETED_FILTER_MATCHERS = Object.freeze({
+  today: ({ completedKey, todayKey }) => completedKey === todayKey,
+  yesterday: ({ completedKey, yesterdayKey }) => completedKey === yesterdayKey,
+  "last-week": ({ completedKey, lastWeekStartKey, todayKey }) =>
+    completedKey >= lastWeekStartKey && completedKey <= todayKey,
+  "last-2-weeks": ({ completedKey, lastTwoWeeksStartKey, todayKey }) =>
+    completedKey >= lastTwoWeeksStartKey && completedKey <= todayKey,
+  "last-month": ({ completedKey, lastMonthStartKey, todayKey }) =>
+    completedKey >= lastMonthStartKey && completedKey <= todayKey
 });
 
 function getActiveGlobalSearchFilterEntries(filters = {}) {
@@ -95,11 +108,32 @@ function getDeadlineFilterContext(deadline) {
   };
 }
 
+function getCompletedFilterContext(completedAt) {
+  const today = new Date();
+  return {
+    completedKey: getDateFilterKey(completedAt),
+    todayKey: toLocalDateKey(today),
+    yesterdayKey: toLocalDateKey(addDays(today, -ONE)),
+    lastWeekStartKey: toLocalDateKey(addDays(today, -SEVEN)),
+    lastTwoWeeksStartKey: toLocalDateKey(addDays(today, -(SEVEN * TWO))),
+    lastMonthStartKey: toLocalDateKey(addDays(today, -UI_GLOBAL_SEARCH_COMPLETED_LAST_MONTH_DAYS))
+  };
+}
+
 function matchesDeadlineFilter(deadline, filterValue) {
   const context = getDeadlineFilterContext(deadline);
   if (filterValue === "none") {return !context.deadlineKey;}
   if (!context.deadlineKey) {return false;}
   const matcher = DEADLINE_FILTER_MATCHERS[filterValue];
+  return matcher ? matcher(context) : true;
+}
+
+function matchesCompletedFilter(payload = {}, filterValue) {
+  if (!payload.completed) {return false;}
+  if (filterValue === "any") {return true;}
+  const context = getCompletedFilterContext(payload.completedAt);
+  if (!context.completedKey) {return false;}
+  const matcher = COMPLETED_FILTER_MATCHERS[filterValue];
   return matcher ? matcher(context) : true;
 }
 
@@ -129,6 +163,9 @@ const MORE_OPTIONS_FILTER_MATCHERS = Object.freeze({
   "has-reminders": (payload = {}) => Boolean(payload.hasReminders),
   "has-notes": (payload = {}) => Boolean(payload.hasNotes),
   "has-links": (payload = {}) => Boolean(payload.hasLinks),
+  "has-timemap-overrides": (payload = {}) => Boolean(payload.hasTimeMapOverrides),
+  recurring: (payload = {}) => Boolean(payload.recurring),
+  "one-off": (payload = {}) => !payload.recurring,
   "starts-in-future": (payload = {}) => Boolean(payload.startsInFuture),
   "duration-unlinked": (payload = {}) => {
     const durationMin = Number(payload.durationMin);
@@ -156,9 +193,12 @@ const GLOBAL_SEARCH_TASK_FILTER_MATCHERS = Object.freeze({
   deadline: (payload, value) => matchesDeadlineFilter(payload.deadline, value),
   deadlineFrom: (payload, value) => matchesDeadlineRangeFilter(payload.deadline, value, "from"),
   deadlineTo: (payload, value) => matchesDeadlineRangeFilter(payload.deadline, value, "to"),
+  completed: (payload, value) => matchesCompletedFilter(payload, value),
   status: (payload, value) => matchesStatusFilter(payload, value),
   section: (payload, value) => String(payload.sectionId || "") === value,
   timeMap: (payload, value) => Array.isArray(payload.timeMapIds) && payload.timeMapIds.includes(value),
+  taskBatch: (payload, value) => String(payload.taskBatchId || "") === value,
+  zone: (payload, value) => String(payload.zoneId || "") === value,
   moreOptions: (payload, value) => matchesMoreOptionsFilter(payload, value)
 });
 
@@ -169,6 +209,8 @@ function matchesGlobalSearchTaskFilter(entry, key, value) {
 
 export function matchesGlobalSearchTaskFilters(entry, filters = {}) {
   const activeFilters = getActiveGlobalSearchFilterEntries(filters);
+  const completedFilterActive = activeFilters.some(([key]) => key === "completed");
+  if (entry?.kind === "task" && entry?.payload?.completed && !completedFilterActive) {return false;}
   if (!activeFilters.length) {return true;}
   if (entry?.kind !== "task") {return false;}
   return activeFilters.every(([key, value]) => matchesGlobalSearchTaskFilter(entry, key, value));

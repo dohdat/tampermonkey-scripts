@@ -259,7 +259,7 @@ function buildTaskHoldMenuButton(task) {
   });
 }
 
-function buildTaskActionsMenu(task) {
+export function buildTaskActionsMenu(task) {
   const menu = document.createElement("div");
   menu.className =
     "task-actions-menu absolute left-0 top-full z-20 mt-2 hidden w-56 rounded-xl border-slate-800 bg-slate-950/90 p-2 text-xs text-slate-200 shadow-lg";

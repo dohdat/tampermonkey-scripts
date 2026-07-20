@@ -538,7 +538,10 @@ describe("app shell layout", () => {
       css.includes("#global-search-modal{background:rgba(var(--color-slate-980-rgb), .82);backdrop-filter:none;-webkit-backdrop-filter:none}")
     );
     assert.ok(
-      css.includes(".global-search-panel{display:grid;grid-template-columns:minmax(34rem,40rem) minmax(0,1fr);width:min(92vw,104rem);max-width:calc(100vw - var(--space-3));height:min(78vh,42rem);max-height:calc(100vh - var(--space-2-5));")
+      css.includes(".global-search-panel{display:grid;grid-template-columns:minmax(34rem,40rem) minmax(0,1fr);width:min(92vw,58rem);max-width:calc(100vw - var(--space-3));height:min(78vh,42rem);max-height:calc(100vh - var(--space-2-5));")
+    );
+    assert.ok(
+      css.includes(".global-search-panel:has(.global-search-filters:not(.hidden)){width:min(92vw,104rem)}")
     );
     assert.ok(
       css.includes(".global-search-filter-content--with-saved{grid-template-columns:minmax(10rem,12rem) minmax(0,1fr);align-items:start}")

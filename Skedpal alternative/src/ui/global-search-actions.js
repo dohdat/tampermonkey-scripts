@@ -128,6 +128,7 @@ async function handleSubsectionEntry(payload, controls) {
 }
 
 async function handleTaskEntry(payload, controls) {
+  if (payload.completed) {return false;}
   await controls.navigateToZoomFilter({
     type: "task",
     taskId: payload.taskId || "",

@@ -70,7 +70,8 @@ function setupResizeListener() {
 - If the page target is `chrome-error://chromewebdata/`, keep the same Chromium process and navigate the target again to `chrome-extension://<current-debug-profile-extension-id>/pages/index.html?view=tasks`; do not restart Chromium just for this.
 - If the Chrome DevTools MCP has no selected page or returns an empty page list while `http://127.0.0.1:9222/json/list` shows valid targets, use the raw DevTools target from `json/list` instead of restarting Chromium or searching for other browser tools.
 - If the endpoint returns only non-extension targets, targets like `http://alternative/out`, or no MV3 service worker, treat it as a bad stale launch. Close only the dedicated debug Chromium process, then relaunch with the repo launcher below.
-- Only launch Chromium when the `9222` endpoint is unavailable or the existing `9222` session is the bad stale launch described above. From `Skedpal alternative`, run the launcher script; do not hand-type `--load-extension` paths because the repo directory contains a space:
+- If Chromium shows `Error Loading Extension` for `D:\tampermonkey-scripts\Skedpal`, the launch command split the `Skedpal alternative` path at the space. Dismiss the dialog, close only the dedicated debug Chromium process, and relaunch with `npm run debug:chromium` or the `-ForceRelaunch` command below.
+- Only launch Chromium when the `9222` endpoint is unavailable or the existing `9222` session is the bad stale launch described above. From `Skedpal alternative`, run the launcher script; do not hand-type Chromium commands, `Start-Process` calls, `--load-extension`, or `--disable-extensions-except` paths because the repo directory contains a space and failed quoting loads the nonexistent `D:\tampermonkey-scripts\Skedpal` path:
   ```powershell
   npm run debug:chromium
   ```

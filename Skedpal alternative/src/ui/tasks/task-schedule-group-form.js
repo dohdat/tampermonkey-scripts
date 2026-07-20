@@ -114,7 +114,7 @@ export function positionTaskScheduleGroupPanel(domRefs) {
   return true;
 }
 
-function buildTaskScheduleGroupOption(group, optionTestId = "task-schedule-group-option") {
+function buildTaskScheduleGroupOption(group, optionTestId = "task-schedule-group-option", selectedGroupId = "") {
   const option = document.createElement("button");
   option.type = "button";
   option.className = "task-subsection-search-option block w-full px-3 py-1 text-left text-sm text-slate-100";
@@ -124,7 +124,11 @@ function buildTaskScheduleGroupOption(group, optionTestId = "task-schedule-group
   option.setAttribute("data-task-schedule-group-option", "true");
   option.setAttribute("data-test-skedpal", optionTestId);
   option.setAttribute("role", "option");
+  option.setAttribute("aria-selected", group.id === selectedGroupId ? "true" : "false");
   option.textContent = group.name;
+  if (group.id === selectedGroupId) {
+    option.classList?.add?.("task-subsection-search-option--active");
+  }
   return option;
 }
 
@@ -150,8 +154,9 @@ export function renderTaskScheduleGroupOptions(domRefs, tasks = [], options = {}
   const optionContainer = domRefs.taskScheduleGroupOptions;
   if (!optionContainer) {return;}
   optionContainer.innerHTML = "";
+  const selectedGroupId = String(domRefs.taskScheduleGroupIdInput?.value || "").trim();
   getTaskScheduleGroups(tasks).forEach((group) => {
-    optionContainer.appendChild(buildTaskScheduleGroupOption(group, options.optionTestId));
+    optionContainer.appendChild(buildTaskScheduleGroupOption(group, options.optionTestId, selectedGroupId));
   });
   filterTaskScheduleGroupOptions(domRefs, domRefs.taskScheduleGroupNameInput?.value || "");
 }

@@ -46,6 +46,7 @@ import { switchView } from "../navigation.js";
 import { normalizeTaskLinksInputValue } from "./task-links.js";
 import { renderTaskLinkEditor } from "./task-link-editor.js";
 import { resetTaskSubsectionSearch } from "./task-subsection-search.js";
+import { syncTaskCustomSelects } from "./task-custom-select.js";
 import { renderTaskFormAttachments } from "./task-form-attachments.js";
 import { getTaskScheduleGroupEditValues, renderTaskScheduleGroupOptions, setTaskScheduleGroupValue } from "./task-schedule-group-form.js";
 import { setTaskTitleValue } from "./task-title-field.js";
@@ -498,6 +499,7 @@ export function openTaskEdit(task, options = {}) {
   renderTaskTimeMapOptions(state.tasksTimeMapsCache, task.timeMapIds);
   renderTaskZoneOptions(task.zoneId || "");
   syncTaskEditScheduling(task, isParentTask);
+  syncTaskCustomSelects();
   openTaskForm({ focusTarget: focusNotes ? "notes" : "title" });
   if (shouldSwitchView) {
     switchView("tasks");

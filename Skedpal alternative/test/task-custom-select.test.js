@@ -1,0 +1,299 @@
+import assert from "assert";
+import { beforeEach, describe, it } from "mocha";
+
+class FakeClassList {
+  constructor(values = []) {
+    this.values = new Set(values);
+  }
+
+  add(...names) {
+    names.forEach((name) => this.values.add(name));
+  }
+
+  remove(...names) {
+    names.forEach((name) => this.values.delete(name));
+  }
+
+  contains(name) {
+    return this.values.has(name);
+  }
+}
+
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = tagName.toUpperCase();
+    this.attributes = {};
+    this.children = [];
+    this.classList = new FakeClassList();
+    this.dataset = {};
+    this.listeners = {};
+    this.parentNode = null;
+    this.textContent = "";
+    this.value = "";
+    this.disabled = false;
+  }
+
+  set className(value) {
+    this._className = String(value);
+    this.classList = new FakeClassList(this._className.split(/\s+/).filter(Boolean));
+  }
+
+  get className() {
+    return this._className || "";
+  }
+
+  get options() {
+    return this.children.filter((child) => child.tagName === "OPTION");
+  }
+
+  get selectedOptions() {
+    return this.options.filter((option) => option.value === this.value);
+  }
+
+  set innerHTML(value) {
+    this._innerHTML = String(value);
+    this.children = [];
+  }
+
+  get innerHTML() {
+    return this._innerHTML || "";
+  }
+
+  append(...children) {
+    children.forEach((child) => this.appendChild(child));
+  }
+
+  appendChild(child) {
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
+
+  insertBefore(child) {
+    child.parentNode = this;
+    this.children.unshift(child);
+    return child;
+  }
+
+  replaceWith(child) {
+    if (!this.parentNode) {return;}
+    const index = this.parentNode.children.indexOf(this);
+    if (index >= 0) {
+      child.parentNode = this.parentNode;
+      this.parentNode.children[index] = child;
+    }
+  }
+
+  contains(target) {
+    if (target === this) {return true;}
+    return this.children.some((child) => child.contains?.(target));
+  }
+
+  closest(selector) {
+    if (selector === ".task-custom-select__option" && this.classList.contains("task-custom-select__option")) {
+      return this;
+    }
+    return this.parentNode?.closest?.(selector) || null;
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+    if (name.startsWith("data-")) {
+      const key = name.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+      this.dataset[key] = String(value);
+    }
+  }
+
+  getAttribute(name) {
+    return this.attributes[name] || null;
+  }
+
+  addEventListener(type, handler) {
+    this.listeners[type] = this.listeners[type] || [];
+    this.listeners[type].push(handler);
+  }
+
+  removeEventListener(type, handler) {
+    this.listeners[type] = (this.listeners[type] || []).filter((entry) => entry !== handler);
+    if (!this.listeners[type].length) {
+      delete this.listeners[type];
+    }
+  }
+
+  dispatchEvent(event) {
+    (this.listeners[event.type] || []).forEach((handler) => handler(event));
+    return true;
+  }
+}
+
+let selects = [];
+const documentListeners = {};
+
+function buildSelect() {
+  const parent = new FakeElement("label");
+  const select = new FakeElement("select");
+  const first = new FakeElement("option");
+  const second = new FakeElement("option");
+  select.id = "task-repeat";
+  select.value = "none";
+  select.classList.add("field-input");
+  select.setAttribute("data-test-skedpal", "task-repeat-select");
+  first.value = "none";
+  first.textContent = "Does not repeat";
+  second.value = "custom";
+  second.textContent = "Saved pattern";
+  select.appendChild(first);
+  select.appendChild(second);
+  parent.appendChild(select);
+  return { parent, select };
+}
+
+function installDom() {
+  global.Event = class FakeEvent {
+    constructor(type) {
+      this.type = type;
+    }
+  };
+  global.MutationObserver = class FakeMutationObserver {
+    observe() {}
+    disconnect() {}
+  };
+  global.document = {
+    createElement: (tagName) => new FakeElement(tagName),
+    createElementNS: (_namespace, tagName) => new FakeElement(tagName),
+    querySelectorAll: () => selects,
+    addEventListener: (type, handler) => {
+      documentListeners[type] = handler;
+    },
+    removeEventListener: (type, handler) => {
+      if (documentListeners[type] === handler) {
+        delete documentListeners[type];
+      }
+    }
+  };
+}
+
+installDom();
+const {
+  cleanupTaskCustomSelects,
+  initTaskCustomSelects,
+  syncTaskCustomSelects
+} = await import("../src/ui/tasks/task-custom-select.js");
+
+describe("task custom select", () => {
+  beforeEach(() => {
+    cleanupTaskCustomSelects();
+    selects = [];
+    Object.keys(documentListeners).forEach((key) => delete documentListeners[key]);
+    installDom();
+  });
+
+  it("enhances native task modal selects with priority-style menus", () => {
+    const { select } = buildSelect();
+    selects = [select];
+    let changeCount = 0;
+
+    function handleSelectChange() {
+      changeCount += 1;
+    }
+
+    select.addEventListener("change", handleSelectChange);
+
+    const cleanup = initTaskCustomSelects();
+    const wrap = select.parentNode;
+    const trigger = wrap.children[1];
+    const menu = wrap.children[2];
+
+    assert.strictEqual(select.classList.contains("sr-only"), true);
+    assert.strictEqual(trigger.attributes["data-test-skedpal"], "task-repeat-select-custom-trigger");
+    assert.strictEqual(trigger.children[0].textContent, "Does not repeat");
+
+    trigger.listeners.click[0]();
+    assert.strictEqual(trigger.attributes["aria-expanded"], "true");
+    assert.strictEqual(menu.classList.contains("hidden"), false);
+
+    menu.listeners.click[0]({ target: menu.children[1] });
+    assert.strictEqual(select.value, "custom");
+    assert.strictEqual(changeCount, 1);
+    assert.strictEqual(trigger.children[0].textContent, "Saved pattern");
+    assert.strictEqual(trigger.attributes["aria-expanded"], "false");
+
+    cleanup();
+    assert.strictEqual(select.classList.contains("sr-only"), false);
+  });
+
+  it("ignores unavailable or already enhanced selects", () => {
+    selects = [];
+    const emptyCleanup = initTaskCustomSelects();
+    assert.strictEqual(typeof emptyCleanup, "function");
+    emptyCleanup();
+
+    const { select } = buildSelect();
+    select.dataset.taskCustomSelectEnhanced = "true";
+    selects = [select];
+    const enhancedCleanup = initTaskCustomSelects();
+    assert.strictEqual(typeof enhancedCleanup, "function");
+    enhancedCleanup();
+    assert.strictEqual(select.parentNode.classList.contains("task-custom-select"), false);
+  });
+
+  it("closes custom select menus from document interactions", () => {
+    const { select } = buildSelect();
+    selects = [select];
+    const cleanup = initTaskCustomSelects();
+    const wrap = select.parentNode;
+    const trigger = wrap.children[1];
+
+    assert.strictEqual(initTaskCustomSelects(), cleanup);
+
+    trigger.listeners.click[0]();
+    documentListeners.click({ target: trigger });
+    assert.strictEqual(trigger.attributes["aria-expanded"], "true");
+    documentListeners.keydown({ key: "Tab" });
+    assert.strictEqual(trigger.attributes["aria-expanded"], "true");
+    documentListeners.click({ target: new FakeElement("div") });
+    assert.strictEqual(trigger.attributes["aria-expanded"], "false");
+    trigger.listeners.click[0]();
+    documentListeners.keydown({ key: "Escape" });
+    assert.strictEqual(trigger.attributes["aria-expanded"], "false");
+
+    cleanupTaskCustomSelects();
+    cleanupTaskCustomSelects();
+  });
+
+  it("syncs visible labels after programmatic native value updates", () => {
+    const { select } = buildSelect();
+    selects = [select];
+    const cleanup = initTaskCustomSelects();
+    const trigger = select.parentNode.children[1];
+
+    select.value = "custom";
+    assert.strictEqual(trigger.children[0].textContent, "Does not repeat");
+    syncTaskCustomSelects();
+    assert.strictEqual(trigger.children[0].textContent, "Saved pattern");
+
+    cleanup();
+  });
+
+  it("keeps value unchanged for disabled or missing menu options", () => {
+    const { select } = buildSelect();
+    selects = [select];
+    select.children[1].disabled = true;
+    const cleanup = initTaskCustomSelects();
+    const menu = select.parentNode.children[2];
+
+    menu.listeners.click[0]({ target: menu.children[1] });
+    assert.strictEqual(select.value, "none");
+    menu.listeners.click[0]({ target: new FakeElement("span") });
+    assert.strictEqual(select.value, "none");
+
+    cleanup();
+  });
+
+  it("falls back when document querySelectorAll is unavailable", () => {
+    global.document = {};
+    const cleanup = initTaskCustomSelects();
+    assert.strictEqual(typeof cleanup, "function");
+    cleanup();
+  });
+});

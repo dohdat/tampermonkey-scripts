@@ -226,10 +226,17 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-duration-sync-btn[data-sync-state=\"connected\"]{background:transparent;color:var(--color-lime-300);border-color:transparent!important;box-shadow:none}"));
     assert.ok(styles.includes(".priority-dropdown__option[data-priority=\"2\"] .priority-dropdown__icon{color:var(--color-priority-2);background:rgba(var(--color-priority-2-rgb),.15)}"));
     assert.ok(styles.includes(".priority-dropdown[data-priority=\"1\"] .priority-dropdown__trigger .priority-dropdown__icon{color:var(--color-priority-1);background:rgba(var(--color-priority-1-rgb),.15)}"));
+    assert.ok(styles.includes(".task-custom-select{position:relative;width:100%}"));
+    assert.ok(styles.includes(".task-custom-select__trigger{display:flex;align-items:center;justify-content:space-between;gap:var(--space-0-75);text-align:left}"));
+    assert.ok(styles.includes(".task-custom-select__trigger:not(:hover):not(:focus-visible):not([aria-expanded=\"true\"]){border-color:var(--color-slate-700)!important}"));
+    assert.ok(styles.includes(".task-custom-select__trigger[aria-expanded=\"true\"]{border-color:rgba(var(--color-lime-400-rgb),.58)!important;box-shadow:var(--shadow-input),0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.18)}"));
+    assert.ok(styles.includes(".task-custom-select__menu{max-height:min(18rem,calc(100vh - var(--space-8)));overflow:auto}"));
     assert.ok(styles.includes("select.field-input{-webkit-appearance:none;-moz-appearance:none;appearance:none;"));
     assert.ok(styles.includes("select.field-input option,select.field-input optgroup{background:var(--color-slate-900);color:var(--color-slate-200)}"));
-    assert.ok(styles.includes(".task-subsection-search-panel{z-index:120;background:var(--color-slate-900);isolation:isolate}"));
-    assert.ok(styles.includes(".task-subsection-search-option{background:var(--color-slate-900);border-radius:0}"));
+    assert.ok(styles.includes(".task-subsection-search-panel{z-index:120;border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.7)!important;border-radius:var(--radius-ui-sm);background:var(--color-slate-900);box-shadow:var(--shadow-card);padding:var(--space-0-35);isolation:isolate}"));
+    assert.ok(styles.includes(".task-subsection-search-panel .field-input{border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.78);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.55);box-shadow:none}"));
+    assert.ok(styles.includes(".task-subsection-search-option{display:flex;align-items:center;min-height:var(--space-2-25);border:var(--size-1px) solid transparent!important;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.6);padding:var(--space-0-6) var(--space-0-75);color:var(--color-slate-200);font-weight:var(--font-weight-semibold);line-height:var(--line-height-tight);transition:background-color var(--motion-base) ease,border-color var(--motion-base) ease;text-align:left}"));
+    assert.ok(styles.includes(".task-subsection-search-option--active{border-color:var(--color-lime-400)!important;background:rgba(var(--color-slate-800-rgb),.9)}"));
     assert.ok(styles.includes(".task-schedule-group-panel--floating{position:fixed!important;right:auto!important;z-index:calc(var(--z-modal) + 6);overflow-y:auto}"));
     assert.ok(styles.includes(".btn:disabled{cursor:not-allowed;opacity:.5;box-shadow:none}"));
     assert.ok(styles.includes(".btn.primary:disabled{background:var(--color-slate-700);border-color:var(--color-slate-700);color:var(--color-slate-400)}"));
@@ -268,6 +275,7 @@ describe("task modal layout", () => {
 
     assert.ok(styles.includes(".task-modal__panel--task .task-modal__section:not(.task-modal__section--title):has(.priority-dropdown__trigger[aria-expanded=\"true\"]){z-index:calc(var(--z-modal) + 2)}"));
     assert.ok(styles.includes(".task-modal__panel--task .task-modal__section:not(.task-modal__section--title):has(#task-subsection-trigger[aria-expanded=\"true\"]){z-index:calc(var(--z-modal) + 3)}"));
+    assert.ok(styles.includes(".task-modal__panel--task .task-modal__section:not(.task-modal__section--title):has(.task-custom-select__trigger[aria-expanded=\"true\"]){z-index:calc(var(--z-modal) + 2)}"));
     assert.ok(styles.includes("#task-timemap-override-modal{z-index:calc(var(--z-modal) + 6)}"));
   });
 

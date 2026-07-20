@@ -6,6 +6,10 @@ class FakeClassList {
     this.values = new Set();
   }
 
+  add(name) {
+    this.values.add(name);
+  }
+
   toggle(name, force) {
     if (force) {
       this.values.add(name);
@@ -186,6 +190,7 @@ describe("task subsection search", () => {
     assert.strictEqual(refs.optionsWrap.children.length, 3);
     assert.strictEqual(refs.optionsWrap.children[0].disabled, true);
     assert.strictEqual(refs.optionsWrap.children[1].textContent, "Customer tickets");
+    assert.strictEqual(refs.optionsWrap.children[1].classList.contains("task-subsection-search-option--active"), true);
   });
 
   it("filters the custom dropdown options to matching labels", () => {

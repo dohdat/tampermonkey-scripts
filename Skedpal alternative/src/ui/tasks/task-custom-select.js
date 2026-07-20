@@ -1,0 +1,201 @@
+let taskCustomSelectCleanup = null;
+let taskCustomSelectNodes = [];
+
+function getSelectLabel(select) {
+  const option = select?.selectedOptions?.[0] || Array.from(select?.options || []).find((entry) => entry.value === select.value);
+  return option?.textContent?.trim() || "";
+}
+
+function getSelectKey(select) {
+  return select?.getAttribute?.("data-test-skedpal") || select?.id || "task-select";
+}
+
+function closeSelect(nodes) {
+  nodes.menu.classList.add("hidden");
+  nodes.trigger.setAttribute("aria-expanded", "false");
+}
+
+function openSelect(nodes) {
+  syncCustomSelect(nodes);
+  nodes.menu.classList.remove("hidden");
+  nodes.trigger.setAttribute("aria-expanded", "true");
+}
+
+function setSelectOpen(nodes, isOpen) {
+  if (isOpen) {
+    openSelect(nodes);
+    return;
+  }
+  closeSelect(nodes);
+}
+
+function buildOptionButton(nodes, option) {
+  const button = document.createElement("button");
+  const isSelected = option.value === nodes.select.value;
+  button.type = "button";
+  button.className = "task-custom-select__option priority-dropdown__option";
+  button.disabled = Boolean(option.disabled);
+  button.dataset.value = option.value || "";
+  button.setAttribute("data-test-skedpal", `${nodes.key}-option`);
+  button.setAttribute("role", "option");
+  button.setAttribute("aria-selected", isSelected ? "true" : "false");
+  button.textContent = option.textContent || "";
+  if (isSelected) {
+    button.classList.add("priority-dropdown__option--active");
+  }
+  return button;
+}
+
+function buildCaretIcon(key) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  svg.setAttribute("viewBox", "0 0 20 20");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("data-test-skedpal", `${key}-custom-caret-svg`);
+  path.setAttribute("d", "m5 7 5 5 5-5");
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "1.6");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  path.setAttribute("data-test-skedpal", `${key}-custom-caret-path`);
+  svg.appendChild(path);
+  return svg;
+}
+
+function syncCustomSelect(nodes) {
+  nodes.triggerLabel.textContent = getSelectLabel(nodes.select);
+  nodes.menu.innerHTML = "";
+  Array.from(nodes.select.options || []).forEach((option) => {
+    nodes.menu.appendChild(buildOptionButton(nodes, option));
+  });
+}
+
+function enhanceSelect(select) {
+  const parent = select?.parentNode;
+  if (!parent || select.dataset.taskCustomSelectEnhanced === "true") {return null;}
+  const key = getSelectKey(select);
+  const wrap = document.createElement("div");
+  const trigger = document.createElement("button");
+  const triggerLabel = document.createElement("span");
+  const caret = document.createElement("span");
+  const menu = document.createElement("div");
+  const menuId = `${select.id || key}-custom-menu`;
+
+  wrap.className = "task-custom-select";
+  wrap.setAttribute("data-test-skedpal", `${key}-custom-select`);
+  trigger.type = "button";
+  trigger.className = "task-custom-select__trigger field-input";
+  trigger.setAttribute("data-test-skedpal", `${key}-custom-trigger`);
+  trigger.setAttribute("aria-haspopup", "listbox");
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.setAttribute("aria-controls", menuId);
+  triggerLabel.className = "task-custom-select__label";
+  triggerLabel.setAttribute("data-test-skedpal", `${key}-custom-label`);
+  caret.className = "priority-dropdown__caret task-custom-select__caret";
+  caret.setAttribute("data-test-skedpal", `${key}-custom-caret`);
+  caret.setAttribute("aria-hidden", "true");
+  caret.appendChild(buildCaretIcon(key));
+  menu.id = menuId;
+  menu.className = "task-custom-select__menu priority-dropdown__menu hidden";
+  menu.setAttribute("data-test-skedpal", `${key}-custom-menu`);
+  menu.setAttribute("role", "listbox");
+
+  parent.insertBefore(wrap, select);
+  wrap.appendChild(select);
+  trigger.append(triggerLabel, caret);
+  wrap.append(trigger, menu);
+  select.classList.add("sr-only", "task-custom-select__native");
+  select.dataset.taskCustomSelectEnhanced = "true";
+
+  const nodes = { caret, key, menu, select, trigger, triggerLabel, wrap };
+  syncCustomSelect(nodes);
+  return nodes;
+}
+
+function resolveNativeTaskSelects() {
+  if (typeof document?.querySelectorAll !== "function") {return [];}
+  return [...document.querySelectorAll(".task-modal__panel--task select.field-input:not(.sr-only)")];
+}
+
+function closeOtherSelects(nodesList, activeNodes = null) {
+  nodesList.forEach((nodes) => {
+    if (nodes === activeNodes) {return;}
+    closeSelect(nodes);
+  });
+}
+
+export function initTaskCustomSelects() {
+  if (taskCustomSelectCleanup) {return taskCustomSelectCleanup;}
+  const nodesList = resolveNativeTaskSelects().map(enhanceSelect).filter(Boolean);
+  if (!nodesList.length) {return () => {};}
+  taskCustomSelectNodes = nodesList;
+  const cleanupFns = [];
+
+  nodesList.forEach((nodes) => {
+    function handleTriggerClick() {
+      const isOpen = nodes.trigger.getAttribute("aria-expanded") === "true";
+      closeOtherSelects(nodesList, isOpen ? null : nodes);
+      setSelectOpen(nodes, !isOpen);
+    }
+
+    function handleMenuClick(event) {
+      const option = event.target?.closest?.(".task-custom-select__option");
+      if (!option || option.disabled) {return;}
+      nodes.select.value = option.dataset.value || "";
+      nodes.select.dispatchEvent(new Event("change", { bubbles: true }));
+      syncCustomSelect(nodes);
+      closeSelect(nodes);
+    }
+
+    function handleSelectChange() {
+      syncCustomSelect(nodes);
+    }
+
+    nodes.trigger.addEventListener("click", handleTriggerClick);
+    cleanupFns.push(() => nodes.trigger.removeEventListener("click", handleTriggerClick));
+    nodes.menu.addEventListener("click", handleMenuClick);
+    cleanupFns.push(() => nodes.menu.removeEventListener("click", handleMenuClick));
+    nodes.select.addEventListener("change", handleSelectChange);
+    cleanupFns.push(() => nodes.select.removeEventListener("change", handleSelectChange));
+
+  });
+
+  function handleDocumentClick(event) {
+    nodesList.forEach((nodes) => {
+      if (nodes.wrap.contains(event.target)) {return;}
+      closeSelect(nodes);
+    });
+  }
+
+  function handleDocumentKeydown(event) {
+    if (event.key !== "Escape") {return;}
+    closeOtherSelects(nodesList);
+  }
+
+  document.addEventListener("click", handleDocumentClick);
+  cleanupFns.push(() => document.removeEventListener("click", handleDocumentClick));
+  document.addEventListener("keydown", handleDocumentKeydown);
+  cleanupFns.push(() => document.removeEventListener("keydown", handleDocumentKeydown));
+
+  taskCustomSelectCleanup = () => {
+    cleanupFns.forEach((cleanup) => cleanup());
+    nodesList.forEach((nodes) => {
+      nodes.select.classList.remove("sr-only", "task-custom-select__native");
+      delete nodes.select.dataset.taskCustomSelectEnhanced;
+      nodes.wrap.replaceWith(nodes.select);
+    });
+    taskCustomSelectNodes = [];
+    taskCustomSelectCleanup = null;
+  };
+  return taskCustomSelectCleanup;
+}
+
+export function syncTaskCustomSelects() {
+  taskCustomSelectNodes.forEach((nodes) => syncCustomSelect(nodes));
+}
+
+export function cleanupTaskCustomSelects() {
+  if (!taskCustomSelectCleanup) {return;}
+  taskCustomSelectCleanup();
+}

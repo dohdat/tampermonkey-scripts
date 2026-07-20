@@ -22,6 +22,10 @@ describe("task schedule group form", () => {
       this.values = new Set();
     }
 
+    add(name) {
+      this.values.add(name);
+    }
+
     toggle(name, force) {
       if (force) {
         this.values.add(name);
@@ -235,6 +239,23 @@ describe("task schedule group form", () => {
       assert.strictEqual(options.children[0].dataset.scheduleGroupName, "Parents errands");
       assert.strictEqual(options.children[0].attributes["data-task-schedule-group-option"], "true");
       assert.strictEqual(options.children[0].attributes["data-test-skedpal"], "task-schedule-group-option");
+
+      const selectedOptions = {
+        innerHTML: "",
+        children: [],
+        appendChild(child) {
+          this.children.push(child);
+        }
+      };
+      renderTaskScheduleGroupOptions({
+        taskScheduleGroupIdInput: { value: "group-2" },
+        taskScheduleGroupNameInput: { value: "" },
+        taskScheduleGroupOptions: selectedOptions
+      }, [
+        { scheduleGroupId: "group-2", scheduleGroupName: "Zoo errands" }
+      ]);
+      assert.strictEqual(selectedOptions.children[0].attributes["aria-selected"], "true");
+      assert.strictEqual(selectedOptions.children[0].classList.contains("task-subsection-search-option--active"), true);
     });
   });
 

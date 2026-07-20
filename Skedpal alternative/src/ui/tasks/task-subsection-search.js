@@ -1,5 +1,4 @@
 import { EIGHT, TWELVE } from "../constants.js";
-import { themeColors } from "../theme.js";
 
 function normalizeSubsectionSearchText(value = "") {
   return String(value).toLowerCase().replace(/\s+/g, " ").trim();
@@ -83,8 +82,7 @@ function buildOptionButton(option, select) {
     button.style.cursor = "default";
   }
   if (isActive) {
-    button.style.backgroundColor = themeColors.sky400 || "#93c5fd";
-    button.style.color = themeColors.slate900 || "#0f172a";
+    button.classList?.add?.("task-subsection-search-option--active");
   }
   return button;
 }

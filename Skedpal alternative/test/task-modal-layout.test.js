@@ -152,7 +152,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-organization-control{min-width:0;width:100%;max-width:none}"));
     assert.ok(styles.includes(".task-organization-more{grid-column:1/-1;min-width:0;overflow:visible}"));
     assert.ok(styles.includes(".task-organization-more__summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--space-0-45);min-height:var(--size-24px);padding:0 var(--space-0-25);border:0;border-radius:0;background:transparent;"));
-    assert.ok(styles.includes(".task-organization-more__grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:var(--space-0-75);padding-top:var(--space-0-75)}"));
+    assert.ok(styles.includes(".task-organization-more__grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:var(--space-0-65);padding-top:var(--space-0-75)}"));
     assert.ok(styles.includes("@media (max-width:640px){.task-modal__section-grid--organization{grid-template-columns:1fr}}"));
     assert.ok(styles.includes("@media (max-width:767px){.task-organization-more__grid{grid-template-columns:1fr}}"));
     assert.ok(styles.includes(".task-modal__optional-field{max-width:var(--size-210px);width:100%}"));
@@ -193,8 +193,10 @@ describe("task modal layout", () => {
     assert.ok(styles.includes("#task-subsection-trigger:not(:hover):not(:focus-visible):not([aria-expanded=\"true\"]){border-color:var(--color-slate-700)!important}"));
     assert.ok(styles.includes(".priority-dropdown__trigger:hover,.priority-dropdown__trigger[aria-expanded=\"true\"]{background:rgba(var(--color-lime-400-rgb),.1)}"));
     assert.ok(styles.includes(".priority-dropdown__trigger:focus-visible{outline:none;border-color:var(--color-lime-400)!important;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb), .35),0 var(--size-10px) var(--size-30px) rgba(var(--color-black-rgb), .25)}"));
-    assert.ok(styles.includes("[data-test-skedpal=\"task-modal-section-time-grid\"]{grid-template-columns:minmax(0,1fr) var(--size-18px) minmax(0,1fr) minmax(0,1fr);align-items:end;column-gap:var(--space-0-35);row-gap:var(--space-0-65)}"));
-    assert.ok(styles.includes("[data-test-skedpal=\"task-modal-section-time-grid\"]>[data-test-skedpal=\"task-priority-field\"]{grid-column:4;grid-row:1;min-width:0}"));
+    assert.ok(styles.includes("[data-test-skedpal=\"task-modal-section-time-grid\"]{position:relative;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;column-gap:var(--space-0-65);row-gap:var(--space-0-65)}"));
+    assert.ok(styles.includes(".task-duration-sync-slot{display:flex;align-items:center;justify-content:center;grid-column:1/3;grid-row:1;align-self:end;justify-self:center;z-index:1;width:var(--size-18px);height:calc(var(--space-2-5) + var(--size-4px));pointer-events:none}"));
+    assert.ok(styles.includes(".task-duration-sync-slot + [data-test-skedpal=\"task-min-block-field\"]{grid-column:2;grid-row:1;min-width:0}"));
+    assert.ok(styles.includes("[data-test-skedpal=\"task-modal-section-time-grid\"]>[data-test-skedpal=\"task-priority-field\"]{grid-column:3;grid-row:1;min-width:0}"));
     assert.ok(styles.includes(".title-icon-btn.task-duration-sync-btn{width:var(--size-18px);min-width:var(--size-18px);height:calc(var(--space-2-5) + var(--size-4px));min-height:calc(var(--space-2-5) + var(--size-4px));background:transparent;color:var(--color-slate-500);border-color:transparent!important;box-shadow:none;transition:color var(--motion-fast) ease}"));
     assert.ok(styles.includes(".task-duration-sync-btn[data-sync-state=\"connected\"]{background:transparent;color:var(--color-lime-300);border-color:transparent!important;box-shadow:none}"));
     assert.ok(styles.includes(".priority-dropdown__option[data-priority=\"2\"] .priority-dropdown__icon{color:var(--color-priority-2);background:rgba(var(--color-priority-2-rgb),.15)}"));

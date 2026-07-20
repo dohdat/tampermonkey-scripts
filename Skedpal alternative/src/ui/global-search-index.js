@@ -17,7 +17,7 @@ import {
 } from "./global-search-task-filters.js";
 import { state } from "./state/page-state.js";
 import { getTaskLinkCount } from "./tasks/task-links.js";
-import { isStartFromNotToday } from "./utils.js";
+import { isStartFromNotToday, normalizeSubtaskScheduleMode } from "./utils.js";
 import { buildSchedulingOnHoldTaskInfoMap } from "../core/scheduler/subsection-scheduling-utils.js";
 
 const SEARCH_WEIGHT_BASE = Object.freeze({
@@ -368,6 +368,7 @@ function buildTaskEntry(task, settings, sectionNames, holdInfo = null) {
       hasNotes: hasTaskNotes(task),
       hasLinks: hasTaskLinks(task),
       startsInFuture: doesTaskStartInFuture(task),
+      subtaskScheduleMode: normalizeSubtaskScheduleMode(task.subtaskScheduleMode),
       holdLabel
     }
   });

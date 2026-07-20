@@ -213,6 +213,9 @@ global.document = {
 const {
   domRefs,
   SUBSECTION_HOLD_UNTIL_RELEASE,
+  SUBTASK_SCHEDULE_PARALLEL,
+  SUBTASK_SCHEDULE_SEQUENTIAL,
+  SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE,
   UI_PRIORITY_COLOR_HEX_BY_VALUE,
   holdIconSvg
 } = await import("../src/ui/constants.js");
@@ -362,6 +365,7 @@ describe("global search", () => {
           deadline: todayKey,
           scheduledStart: "2099-05-02T09:00:00",
           timeMapIds: ["timemap-1"],
+          subtaskScheduleMode: SUBTASK_SCHEDULE_PARALLEL,
           deleted: false
         },
         {
@@ -373,6 +377,7 @@ describe("global search", () => {
           durationMin: 15,
           imageIds: ["image-short"],
           timeMapIds: ["timemap-2"],
+          subtaskScheduleMode: SUBTASK_SCHEDULE_SEQUENTIAL,
           deleted: false
         },
         {
@@ -383,6 +388,7 @@ describe("global search", () => {
           priority: 2,
           durationMin: 20,
           deadline: new Date().toString(),
+          subtaskScheduleMode: SUBTASK_SCHEDULE_SEQUENTIAL,
           deleted: false
         },
         {
@@ -394,6 +400,7 @@ describe("global search", () => {
           durationMin: 90,
           reminders: [{ id: "reminder-held" }],
           schedulingHoldUntil: SUBSECTION_HOLD_UNTIL_RELEASE,
+          subtaskScheduleMode: SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE,
           deleted: false
         },
         {
@@ -405,6 +412,7 @@ describe("global search", () => {
           durationMin: 30,
           deadline: yesterdayKey,
           link: "[Insurance](https://example.com/insurance)",
+          subtaskScheduleMode: SUBTASK_SCHEDULE_PARALLEL,
           deleted: false
         },
         {
@@ -415,6 +423,7 @@ describe("global search", () => {
           priority: 4,
           durationMin: 30,
           notes: "<p>Bring the receipt</p>",
+          subtaskScheduleMode: SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE,
           deleted: false
         },
         {
@@ -425,6 +434,7 @@ describe("global search", () => {
           priority: 0,
           durationMin: 30,
           startFrom: `${tomorrowKey}T12:00:00`,
+          subtaskScheduleMode: SUBTASK_SCHEDULE_PARALLEL,
           deleted: false
         }
       ],
@@ -475,6 +485,11 @@ describe("global search", () => {
     const hasNotes = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "has-notes" });
     const hasLinks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "has-links" });
     const startsInFuture = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "starts-in-future" });
+    const parallelSubtasks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: SUBTASK_SCHEDULE_PARALLEL });
+    const sequentialSubtasks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: SUBTASK_SCHEDULE_SEQUENTIAL });
+    const sequentialSingleSubtasks = filterGlobalSearchEntries(entries, "", 40, {
+      moreOptions: SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE
+    });
 
     assert.deepStrictEqual(focused.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(held.map((entry) => entry.id), ["task:task-held"]);
@@ -520,6 +535,19 @@ describe("global search", () => {
     assert.deepStrictEqual(hasNotes.map((entry) => entry.id), ["task:task-no-deadline"]);
     assert.deepStrictEqual(hasLinks.map((entry) => entry.id), ["task:task-overdue"]);
     assert.deepStrictEqual(startsInFuture.map((entry) => entry.id), ["task:task-no-priority"]);
+    assert.deepStrictEqual(parallelSubtasks.map((entry) => entry.id).sort(), [
+      "task:task-focus",
+      "task:task-no-priority",
+      "task:task-overdue"
+    ].sort());
+    assert.deepStrictEqual(sequentialSubtasks.map((entry) => entry.id).sort(), [
+      "task:task-medium-natural-deadline",
+      "task:task-short"
+    ].sort());
+    assert.deepStrictEqual(sequentialSingleSubtasks.map((entry) => entry.id).sort(), [
+      "task:task-held",
+      "task:task-no-deadline"
+    ].sort());
     assert.strictEqual(focused.some((entry) => entry.kind === "command"), false);
   });
 
@@ -1270,10 +1298,28 @@ describe("global search", () => {
         node.dataset.globalSearchFilter === "moreOptions" &&
         node.dataset.globalSearchFilterValue === "starts-in-future"
       );
+    const parallelOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === SUBTASK_SCHEDULE_PARALLEL
+      );
+    const sequentialOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === SUBTASK_SCHEDULE_SEQUENTIAL
+      );
+    const sequentialSingleOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE
+      );
     assert.ok(attachmentsOption);
     assert.ok(notesOption);
     assert.ok(linksOption);
     assert.ok(futureStartOption);
+    assert.ok(parallelOption);
+    assert.ok(sequentialOption);
+    assert.ok(sequentialSingleOption);
     filters.listeners.click({ target: attachmentsOption });
     assert.deepStrictEqual(
       findAllByTestAttr(results, "global-search-result").map((node) => node.dataset.globalSearchEntryId),

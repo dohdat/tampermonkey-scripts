@@ -4,6 +4,9 @@ import {
   MINUTES_PER_HOUR,
   SEVEN,
   SIXTEEN,
+  SUBTASK_SCHEDULE_PARALLEL,
+  SUBTASK_SCHEDULE_SEQUENTIAL,
+  SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE,
   THIRTY_ONE,
   TWO
 } from "./constants.js";
@@ -134,6 +137,10 @@ function matchesMoreOptionsFilter(payload = {}, filterValue) {
       return Boolean(payload.hasLinks);
     case "starts-in-future":
       return Boolean(payload.startsInFuture);
+    case SUBTASK_SCHEDULE_PARALLEL:
+    case SUBTASK_SCHEDULE_SEQUENTIAL:
+    case SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE:
+      return payload.subtaskScheduleMode === filterValue;
     default:
       return true;
   }

@@ -1,6 +1,7 @@
 import {
   domRefs,
   GLOBAL_SEARCH_DEBOUNCE_MS,
+  holdIconSvg,
   searchIconSvg
 } from "./constants.js";
 import { activateGlobalSearchEntry } from "./global-search-actions.js";
@@ -80,22 +81,12 @@ function getGlobalSearchHoldLabel(entry) {
 
 function createGlobalSearchHoldBadge(holdLabel) {
   const badge = document.createElement("span");
-  badge.className = "shrink-0 rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none text-amber-300";
-  badge.textContent = "On hold";
+  badge.className = "global-search-result-hold-badge";
+  badge.innerHTML = holdIconSvg;
   badge.title = holdLabel;
+  badge.setAttribute("aria-label", holdLabel || "On hold");
   badge.setAttribute("data-test-skedpal", "global-search-result-hold-badge");
   return badge;
-}
-
-function createGlobalSearchResultSubtitle(entry, holdLabel) {
-  const subtitleText = String(entry.subtitle || holdLabel || "").trim();
-  if (!subtitleText || !holdLabel) {return null;}
-  const subtitle = document.createElement("span");
-  subtitle.className = "mt-0.5 block truncate text-[11px] font-medium leading-tight text-amber-300";
-  subtitle.textContent = subtitleText;
-  subtitle.setAttribute("data-global-search-result-hold", "true");
-  subtitle.setAttribute("data-test-skedpal", "global-search-result-subtitle");
-  return subtitle;
 }
 
 function formatGlobalSearchTaskDuration(minutes) {
@@ -218,10 +209,6 @@ function createGlobalSearchResultButton(entry, active) {
     titleRow.appendChild(createGlobalSearchHoldBadge(holdLabel));
   }
   textWrap.appendChild(titleRow);
-  const subtitle = createGlobalSearchResultSubtitle(entry, holdLabel);
-  if (subtitle) {
-    textWrap.appendChild(subtitle);
-  }
   button.appendChild(iconWrap);
   button.appendChild(textWrap);
   return button;
@@ -461,6 +448,7 @@ function createGlobalSearchController() {
     filters: {},
     filtersOpen: false,
     deadlineCustomOpen: false,
+    moreOptionsOpen: false,
     activeEntryId: "",
     currentEntries: [],
     renderedButtons: new Map(),
@@ -482,6 +470,7 @@ function applyGlobalSearchFilterState(controller, nextFilters = {}, { focusInput
 function clearGlobalSearchFilters(controller, event) {
   consumeGlobalSearchEvent(event);
   controller.deadlineCustomOpen = false;
+  controller.moreOptionsOpen = false;
   applyGlobalSearchFilterState(controller, {});
 }
 
@@ -515,6 +504,13 @@ function toggleGlobalSearchFilters(controller, event) {
 
 function toggleGlobalSearchDeadlineCustomRange(controller, event) {
   controller.deadlineCustomOpen = !controller.deadlineCustomOpen;
+  consumeGlobalSearchEvent(event);
+  syncGlobalSearchFilters(controller);
+  return true;
+}
+
+function toggleGlobalSearchMoreOptions(controller, event) {
+  controller.moreOptionsOpen = !controller.moreOptionsOpen;
   consumeGlobalSearchEvent(event);
   syncGlobalSearchFilters(controller);
   return true;
@@ -554,6 +550,8 @@ function handleGlobalSearchFiltersClick(event, controller) {
   }
   const customDeadlineToggle = event.target?.closest?.("[data-global-search-deadline-custom-toggle]");
   if (customDeadlineToggle && toggleGlobalSearchDeadlineCustomRange(controller, event)) {return;}
+  const moreOptionsToggle = event.target?.closest?.("[data-global-search-more-options-toggle]");
+  if (moreOptionsToggle && toggleGlobalSearchMoreOptions(controller, event)) {return;}
   const option = event.target?.closest?.("[data-global-search-filter-value]");
   if (option && selectGlobalSearchFilterOption(controller, option, event)) {return;}
 }

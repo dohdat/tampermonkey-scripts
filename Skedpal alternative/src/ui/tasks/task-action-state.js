@@ -96,6 +96,10 @@ function resolveTaskReminders(reminders, existingTask) {
   return existingTask?.reminders || [];
 }
 
+function resolveTaskTemplateId(values, existingTask) {
+  return values.templateId || existingTask?.templateId || "";
+}
+
 function resolveTaskCompletionState(existingTask) {
   return {
     completed: existingTask?.completed || false,
@@ -172,6 +176,7 @@ export function buildTaskActionPayload(options = {}) {
     subtaskParentId: resolveTaskParentId(values, parentTask),
     link: values.link || "",
     notes: values.notes || "",
+    templateId: resolveTaskTemplateId(values, existingTask),
     createdAt: existingTask?.createdAt || now.toISOString(),
     timeMapIds: values.timeMapIds,
     zoneId: values.zoneId || "",

@@ -6,7 +6,6 @@ import {
   UI_GLOBAL_SEARCH_RESULT_LIMIT,
   UI_GLOBAL_SEARCH_SUGGESTION_LIMIT,
   calendarIconSvg,
-  holdIconSvg,
   homeIconSvg,
   plusIconSvg,
   searchIconSvg,
@@ -17,6 +16,8 @@ import {
   matchesGlobalSearchTaskFilters
 } from "./global-search-task-filters.js";
 import { state } from "./state/page-state.js";
+import { getTaskLinkCount } from "./tasks/task-links.js";
+import { isStartFromNotToday } from "./utils.js";
 import { buildSchedulingOnHoldTaskInfoMap } from "../core/scheduler/subsection-scheduling-utils.js";
 
 const SEARCH_WEIGHT_BASE = Object.freeze({
@@ -122,17 +123,6 @@ function buildCommandEntries() {
       keywords: "reschedule schedule scheduler run now refresh planning command",
       weight: SEARCH_WEIGHT_BASE.command + SEARCH_WEIGHT_TOP_BOOST,
       payload: { commandId: "reschedule" }
-    }),
-    buildGlobalSearchEntry({
-      id: "filter:on-hold",
-      kind: "search-filter",
-      group: "Commands",
-      title: "Tasks on hold",
-      subtitle: "Show held tasks",
-      iconSvg: holdIconSvg,
-      keywords: "tasks on hold held paused scheduling paused filter",
-      weight: SEARCH_WEIGHT_BASE.command + SEARCH_WEIGHT_PRIMARY_BOOST,
-      payload: { query: "on hold" }
     }),
     buildGlobalSearchEntry({
       id: "command:new-task",
@@ -291,6 +281,35 @@ function hasTaskSchedule(task) {
   );
 }
 
+function hasTaskTemplate(task) {
+  return Boolean(String(task?.templateId || task?.sourceTemplateId || "").trim());
+}
+
+function hasTaskAttachments(task) {
+  return Array.isArray(task?.imageIds) && task.imageIds.some((id) => String(id || "").trim());
+}
+
+function hasTaskReminders(task) {
+  return Array.isArray(task?.reminders) && task.reminders.some((entry) => entry && !entry.dismissedAt);
+}
+
+function hasTaskNotes(task) {
+  return Boolean(
+    String(task?.notes || "")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&nbsp;/gi, " ")
+      .trim()
+  );
+}
+
+function hasTaskLinks(task) {
+  return getTaskLinkCount(task) > 0;
+}
+
+function doesTaskStartInFuture(task) {
+  return isStartFromNotToday(task?.startFrom, new Date());
+}
+
 function resolveTaskSubtitle(location, holdInfo) {
   const holdLabel = formatGlobalSearchTaskHoldLabel(holdInfo?.holdUntil || "");
   return holdLabel ? `${location} · ${holdLabel}` : location;
@@ -343,6 +362,12 @@ function buildTaskEntry(task, settings, sectionNames, holdInfo = null) {
       deadline: task.deadline || "",
       timeMapIds: getTaskTimeMapIds(task),
       scheduled: hasTaskSchedule(task),
+      hasTemplate: hasTaskTemplate(task),
+      hasAttachments: hasTaskAttachments(task),
+      hasReminders: hasTaskReminders(task),
+      hasNotes: hasTaskNotes(task),
+      hasLinks: hasTaskLinks(task),
+      startsInFuture: doesTaskStartInFuture(task),
       holdLabel
     }
   });

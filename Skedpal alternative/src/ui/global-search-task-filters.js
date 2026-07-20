@@ -120,6 +120,25 @@ function matchesStatusFilter(payload = {}, filterValue) {
   }
 }
 
+function matchesMoreOptionsFilter(payload = {}, filterValue) {
+  switch (filterValue) {
+    case "has-template":
+      return Boolean(payload.hasTemplate);
+    case "has-attachments":
+      return Boolean(payload.hasAttachments);
+    case "has-reminders":
+      return Boolean(payload.hasReminders);
+    case "has-notes":
+      return Boolean(payload.hasNotes);
+    case "has-links":
+      return Boolean(payload.hasLinks);
+    case "starts-in-future":
+      return Boolean(payload.startsInFuture);
+    default:
+      return true;
+  }
+}
+
 const GLOBAL_SEARCH_TASK_FILTER_MATCHERS = Object.freeze({
   priority: (payload, value) => String(payload.priority ?? "") === value,
   duration: (payload, value) => matchesDurationFilter(Number(payload.durationMin), value),
@@ -128,7 +147,8 @@ const GLOBAL_SEARCH_TASK_FILTER_MATCHERS = Object.freeze({
   deadlineTo: (payload, value) => matchesDeadlineRangeFilter(payload.deadline, value, "to"),
   status: (payload, value) => matchesStatusFilter(payload, value),
   section: (payload, value) => String(payload.sectionId || "") === value,
-  timeMap: (payload, value) => Array.isArray(payload.timeMapIds) && payload.timeMapIds.includes(value)
+  timeMap: (payload, value) => Array.isArray(payload.timeMapIds) && payload.timeMapIds.includes(value),
+  moreOptions: (payload, value) => matchesMoreOptionsFilter(payload, value)
 });
 
 function matchesGlobalSearchTaskFilter(entry, key, value) {

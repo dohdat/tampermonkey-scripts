@@ -1,4 +1,4 @@
-import { UI_GLOBAL_SEARCH_FILTER_DEFS } from "./constants.js";
+import { UI_GLOBAL_SEARCH_FILTER_DEFS, holdIconSvg } from "./constants.js";
 import { state } from "./state/page-state.js";
 
 const GLOBAL_SEARCH_DEADLINE_FILTER_VALUES = Object.freeze([
@@ -69,8 +69,9 @@ function getGlobalSearchFilterOptionTone(definitionId = "", value = "") {
   return "";
 }
 
-function getGlobalSearchFilterOptionIcon(definitionId = "") {
+function getGlobalSearchFilterOptionIcon(definitionId = "", value = "") {
   if (definitionId === "deadline") {return "calendar";}
+  if (definitionId === "status" && value === "on-hold") {return "hold";}
   if (definitionId === "status") {return "status";}
   if (definitionId === "priority") {return "dot";}
   return "";
@@ -81,6 +82,10 @@ function appendGlobalSearchCalendarMarker(marker) {
     '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="12" height="11" rx="2"></rect><path d="M7 3v4M13 3v4M4 9h12"></path></svg>';
 }
 
+function appendGlobalSearchHoldMarker(marker) {
+  marker.innerHTML = holdIconSvg;
+}
+
 function appendGlobalSearchFilterOptionMarker(button, iconType) {
   if (!iconType) {return;}
   const marker = document.createElement("span");
@@ -89,6 +94,8 @@ function appendGlobalSearchFilterOptionMarker(button, iconType) {
   marker.setAttribute("data-test-skedpal", "global-search-filter-option-marker");
   if (iconType === "calendar") {
     appendGlobalSearchCalendarMarker(marker);
+  } else if (iconType === "hold") {
+    appendGlobalSearchHoldMarker(marker);
   }
   button.appendChild(marker);
 }
@@ -107,7 +114,7 @@ function createGlobalSearchFilterOptionButton(definition, option, selectedValue)
   if (option.meta) {
     button.className += " global-search-filter-option--has-meta";
   }
-  appendGlobalSearchFilterOptionMarker(button, getGlobalSearchFilterOptionIcon(definition.id));
+  appendGlobalSearchFilterOptionMarker(button, getGlobalSearchFilterOptionIcon(definition.id, option.value));
 
   const text = document.createElement("span");
   text.className = "global-search-filter-option-text";
@@ -227,8 +234,44 @@ function createGlobalSearchFilterGroup(controller, definition) {
   if (definition.id === "deadline") {
     return createGlobalSearchDeadlineGroup(controller, definition);
   }
+  if (definition.id === "moreOptions") {
+    return createGlobalSearchMoreOptionsGroup(controller, definition, options, selectedValue);
+  }
   const section = createGlobalSearchFilterGroupShell(definition);
   appendGlobalSearchFilterGroupLabel(section, definition.label);
+
+  const list = document.createElement("div");
+  list.className = "global-search-filter-options";
+  list.setAttribute("data-test-skedpal", "global-search-filter-options");
+  list.setAttribute("role", "listbox");
+  list.setAttribute("aria-label", `${definition.label} options`);
+  options.forEach((option) => {
+    list.appendChild(createGlobalSearchFilterOptionButton(definition, option, selectedValue));
+  });
+  section.appendChild(list);
+  return section;
+}
+
+function createGlobalSearchMoreOptionsToggle(controller, active) {
+  const open = Boolean(controller.moreOptionsOpen);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = active
+    ? "global-search-filter-more-toggle global-search-filter-more-toggle--active"
+    : "global-search-filter-more-toggle";
+  button.textContent = "More options";
+  button.dataset.globalSearchMoreOptionsToggle = "true";
+  button.setAttribute("data-global-search-more-options-toggle", "true");
+  button.setAttribute("data-test-skedpal", "global-search-filter-more-toggle");
+  button.setAttribute("aria-expanded", open ? "true" : "false");
+  return button;
+}
+
+function createGlobalSearchMoreOptionsGroup(controller, definition, options, selectedValue) {
+  const section = createGlobalSearchFilterGroupShell(definition);
+  const open = Boolean(controller.moreOptionsOpen);
+  section.appendChild(createGlobalSearchMoreOptionsToggle(controller, Boolean(selectedValue)));
+  if (!open) {return section;}
 
   const list = document.createElement("div");
   list.className = "global-search-filter-options";

@@ -210,7 +210,12 @@ global.document = {
   createElement: (tagName) => new FakeElement(tagName)
 };
 
-const { domRefs, SUBSECTION_HOLD_UNTIL_RELEASE, UI_PRIORITY_COLOR_HEX_BY_VALUE } = await import("../src/ui/constants.js");
+const {
+  domRefs,
+  SUBSECTION_HOLD_UNTIL_RELEASE,
+  UI_PRIORITY_COLOR_HEX_BY_VALUE,
+  holdIconSvg
+} = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { activateGlobalSearchEntry } = await import("../src/ui/global-search-actions.js");
 const {
@@ -279,7 +284,6 @@ describe("global search", () => {
     assert.ok(entries.some((entry) => entry.kind === "timemap" && entry.title === "Deep Work"));
     assert.ok(entries.some((entry) => entry.kind === "settings-section" && entry.title === "Templates"));
     assert.ok(entries.some((entry) => entry.id === "command:reschedule" && entry.title === "Reschedule"));
-    assert.ok(entries.some((entry) => entry.id === "filter:on-hold" && entry.title === "Tasks on hold"));
   });
 
   it("does not index completed tasks", () => {
@@ -340,8 +344,11 @@ describe("global search", () => {
       `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
     const todayKey = toDateKey(new Date());
     const yesterdayKey = toDateKey(yesterday);
+    const tomorrowKey = toDateKey(tomorrow);
     const entries = buildGlobalSearchEntries({
       tasks: [
         {
@@ -351,6 +358,7 @@ describe("global search", () => {
           subsection: "cleaning",
           priority: 5,
           durationMin: 45,
+          templateId: "template-focus",
           deadline: todayKey,
           scheduledStart: "2099-05-02T09:00:00",
           timeMapIds: ["timemap-1"],
@@ -363,6 +371,7 @@ describe("global search", () => {
           subsection: "cleaning",
           priority: 2,
           durationMin: 15,
+          imageIds: ["image-short"],
           timeMapIds: ["timemap-2"],
           deleted: false
         },
@@ -383,6 +392,7 @@ describe("global search", () => {
           subsection: "",
           priority: 1,
           durationMin: 90,
+          reminders: [{ id: "reminder-held" }],
           schedulingHoldUntil: SUBSECTION_HOLD_UNTIL_RELEASE,
           deleted: false
         },
@@ -394,6 +404,7 @@ describe("global search", () => {
           priority: 3,
           durationMin: 30,
           deadline: yesterdayKey,
+          link: "[Insurance](https://example.com/insurance)",
           deleted: false
         },
         {
@@ -403,6 +414,7 @@ describe("global search", () => {
           subsection: "",
           priority: 4,
           durationMin: 30,
+          notes: "<p>Bring the receipt</p>",
           deleted: false
         },
         {
@@ -412,6 +424,7 @@ describe("global search", () => {
           subsection: "",
           priority: 0,
           durationMin: 30,
+          startFrom: `${tomorrowKey}T12:00:00`,
           deleted: false
         }
       ],
@@ -456,6 +469,12 @@ describe("global search", () => {
     const unknownDeadline = filterGlobalSearchEntries(entries, "", 40, { deadline: "custom" });
     const unknownStatus = filterGlobalSearchEntries(entries, "", 40, { status: "custom" });
     const unknownFilter = filterGlobalSearchEntries(entries, "", 40, { missing: "value" });
+    const hasTemplate = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "has-template" });
+    const hasAttachments = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "has-attachments" });
+    const hasReminders = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "has-reminders" });
+    const hasNotes = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "has-notes" });
+    const hasLinks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "has-links" });
+    const startsInFuture = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "starts-in-future" });
 
     assert.deepStrictEqual(focused.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(held.map((entry) => entry.id), ["task:task-held"]);
@@ -495,6 +514,12 @@ describe("global search", () => {
     assert.strictEqual(unknownDeadline.filter((entry) => entry.kind === "task").length, 3);
     assert.strictEqual(unknownStatus.filter((entry) => entry.kind === "task").length, 7);
     assert.strictEqual(unknownFilter.filter((entry) => entry.kind === "task").length, 7);
+    assert.deepStrictEqual(hasTemplate.map((entry) => entry.id), ["task:task-focus"]);
+    assert.deepStrictEqual(hasAttachments.map((entry) => entry.id), ["task:task-short"]);
+    assert.deepStrictEqual(hasReminders.map((entry) => entry.id), ["task:task-held"]);
+    assert.deepStrictEqual(hasNotes.map((entry) => entry.id), ["task:task-no-deadline"]);
+    assert.deepStrictEqual(hasLinks.map((entry) => entry.id), ["task:task-overdue"]);
+    assert.deepStrictEqual(startsInFuture.map((entry) => entry.id), ["task:task-no-priority"]);
     assert.strictEqual(focused.some((entry) => entry.kind === "command"), false);
   });
 
@@ -1121,72 +1146,10 @@ describe("global search", () => {
     assert.strictEqual(result?.attributes["aria-label"], "Wait for package, On hold until release");
     assert.strictEqual(priority, null);
     assert.strictEqual(duration?.textContent, "1.5h");
-    assert.strictEqual(badge?.textContent, "On hold");
+    assert.strictEqual(badge?.innerHTML, holdIconSvg);
+    assert.strictEqual(badge?.attributes["aria-label"], "On hold until release");
     assert.strictEqual(badge?.title, "On hold until release");
-    assert.strictEqual(subtitle?.textContent, "Home / Cleaning · On hold until release");
-    assert.strictEqual(subtitle?.attributes["data-global-search-result-hold"], "true");
-
-    cleanup();
-  });
-
-  it("lets the on-hold shortcut filter search results without typing", () => {
-    state.tasksCache = [
-      {
-        id: "task-held",
-        title: "Wait for package",
-        section: "home",
-        subsection: "cleaning",
-        priority: 3,
-        schedulingHoldUntil: SUBSECTION_HOLD_UNTIL_RELEASE,
-        deleted: false
-      },
-      {
-        id: "task-active",
-        title: "Active package",
-        section: "home",
-        subsection: "cleaning",
-        priority: 1,
-        deleted: false
-      }
-    ];
-    state.taskTemplatesCache = [];
-    state.tasksTimeMapsCache = [];
-    state.settingsCache = {
-      sections: [{ id: "home", name: "Home" }],
-      subsections: {
-        home: [{ id: "cleaning", name: "Cleaning" }]
-      }
-    };
-    invalidateGlobalSearchEntriesCache();
-
-    const fakeDocument = new FakeDocument();
-    global.document = fakeDocument;
-
-    const trigger = new FakeElement("button");
-    const modal = new FakeElement("div");
-    modal.classList.add("hidden");
-    const input = new FakeElement("input");
-    const results = new FakeElement("div");
-    domRefs.globalSearchTrigger = trigger;
-    domRefs.globalSearchModal = modal;
-    domRefs.globalSearchInput = input;
-    domRefs.globalSearchResults = results;
-
-    const cleanup = initGlobalSearch();
-
-    trigger.listeners.click(createHandledEvent());
-    const shortcut = findAllByTestAttr(results, "global-search-result")
-      .find((node) => node.dataset.globalSearchEntryId === "filter:on-hold");
-    assert.ok(shortcut);
-
-    results.listeners.click({ target: shortcut });
-
-    const resultButtons = findAllByTestAttr(results, "global-search-result");
-    assert.strictEqual(modal.classList.contains("hidden"), false);
-    assert.strictEqual(input.value, "on hold");
-    assert.strictEqual(resultButtons.some((node) => node.dataset.globalSearchEntryId === "filter:on-hold"), false);
-    assert.ok(resultButtons.some((node) => node.dataset.globalSearchEntryId === "task:task-held"));
-    assert.strictEqual(resultButtons.some((node) => node.dataset.globalSearchEntryId === "task:task-active"), false);
+    assert.strictEqual(subtitle, null);
 
     cleanup();
   });
@@ -1201,6 +1164,7 @@ describe("global search", () => {
         priority: 3,
         durationMin: 30,
         deadline: "2026-07-20",
+        imageIds: ["image-p3"],
         timeMapIds: ["timemap-1"],
         deleted: false
       },
@@ -1212,6 +1176,8 @@ describe("global search", () => {
         priority: 5,
         durationMin: 75,
         deadline: "2026-07-21",
+        templateId: "template-p1",
+        reminders: [{ id: "reminder-p1" }],
         timeMapIds: ["timemap-2"],
         deleted: false
       }
@@ -1253,14 +1219,70 @@ describe("global search", () => {
     assert.ok(findFilterGroup(filters, "priority"));
     assert.ok(findFilterGroup(filters, "section"));
     assert.ok(findFilterGroup(filters, "timeMap"));
+    const moreOptionsGroup = findFilterGroup(filters, "moreOptions");
+    assert.ok(moreOptionsGroup);
+    const moreOptionsToggle = findByTestAttr(moreOptionsGroup, "global-search-filter-more-toggle");
+    assert.strictEqual(moreOptionsToggle?.attributes["aria-expanded"], "false");
+    assert.strictEqual(
+      findAllByTestAttr(moreOptionsGroup, "global-search-filter-option").length,
+      0
+    );
     assert.strictEqual(findByTestAttr(filters, "global-search-filter-duration-rail"), null);
     assert.strictEqual(findByTestAttr(filters, "global-search-filter-duration-range"), null);
     assert.ok(findByTestAttr(filters, "global-search-filter-option-marker"));
+    const holdStatusOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) => node.dataset.globalSearchFilter === "status" && node.dataset.globalSearchFilterValue === "on-hold");
+    const holdStatusMarker = findByTestAttr(holdStatusOption, "global-search-filter-option-marker");
+    assert.ok(holdStatusMarker?.className.includes("global-search-filter-option-marker--hold"));
+    assert.strictEqual(holdStatusMarker?.innerHTML, holdIconSvg);
     assert.strictEqual(
       findAllByTestAttr(filters, "global-search-filter-option")
         .some((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "0"),
       false
     );
+
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: moreOptionsToggle
+    });
+    const expandedMoreOptionsGroup = findFilterGroup(filters, "moreOptions");
+    assert.strictEqual(
+      findByTestAttr(expandedMoreOptionsGroup, "global-search-filter-more-toggle")?.attributes["aria-expanded"],
+      "true"
+    );
+    const attachmentsOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === "has-attachments"
+      );
+    const notesOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === "has-notes"
+      );
+    const linksOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === "has-links"
+      );
+    const futureStartOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === "starts-in-future"
+      );
+    assert.ok(attachmentsOption);
+    assert.ok(notesOption);
+    assert.ok(linksOption);
+    assert.ok(futureStartOption);
+    filters.listeners.click({ target: attachmentsOption });
+    assert.deepStrictEqual(
+      findAllByTestAttr(results, "global-search-result").map((node) => node.dataset.globalSearchEntryId),
+      ["task:task-p3"]
+    );
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: findByTestAttr(filters, "global-search-filter-clear")
+    });
 
     const priorityOption = findAllByTestAttr(filters, "global-search-filter-option")
       .find((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "5");

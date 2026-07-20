@@ -35,6 +35,7 @@ import { setupMinutesFieldControls } from "./duration-stepper.js";
 import { DEFAULT_SUBSECTION_TEMPLATE, formatReminderDayValue, formatTemplateDate, getInputValue, getMinutesInputValue, getNumberInputValue, getReminderDayValues, resolveSubsectionRepeatSelection, resolveSubsectionTemplateTimeMapIds, setInputValue } from "./sections-helpers.js";
 import { clearSubsectionTimeMapValidation, collectRequiredSubsectionTimeMapIds, validateSubsectionTimeMapContainer } from "./subsection-timemap-validation.js";
 import { collectSubsectionTimeMapOverrides, renderSubsectionTimeMapOverrides } from "./tasks/task-timemap-overrides.js";
+import { syncTaskCustomSelects } from "./tasks/task-custom-select.js";
 import { removeSubsectionWithUndo } from "./section-subsection-delete-undo.js";
 import { closeSectionForm, renderSections } from "./sections-render.js";
 
@@ -288,6 +289,7 @@ function applySubsectionTemplateFields(template, existing = null) {
   });
   clearSubsectionTimeMapValidation(subsectionTimeMapOptions);
   syncSubsectionDateClearButtons();
+  syncTaskCustomSelects();
 }
 
 export function syncSubsectionDateClearButtons() {

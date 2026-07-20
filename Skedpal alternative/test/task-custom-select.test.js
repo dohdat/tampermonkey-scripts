@@ -127,6 +127,7 @@ class FakeElement {
 }
 
 let selects = [];
+let querySelectorSelector = "";
 const documentListeners = {};
 
 function buildSelect() {
@@ -161,7 +162,10 @@ function installDom() {
   global.document = {
     createElement: (tagName) => new FakeElement(tagName),
     createElementNS: (_namespace, tagName) => new FakeElement(tagName),
-    querySelectorAll: () => selects,
+    querySelectorAll: (selector) => {
+      querySelectorSelector = selector;
+      return selects;
+    },
     addEventListener: (type, handler) => {
       documentListeners[type] = handler;
     },
@@ -184,6 +188,7 @@ describe("task custom select", () => {
   beforeEach(() => {
     cleanupTaskCustomSelects();
     selects = [];
+    querySelectorSelector = "";
     Object.keys(documentListeners).forEach((key) => delete documentListeners[key]);
     installDom();
   });
@@ -205,6 +210,8 @@ describe("task custom select", () => {
     const menu = wrap.children[2];
 
     assert.strictEqual(select.classList.contains("sr-only"), true);
+    assert.ok(querySelectorSelector.includes(".task-modal__panel--task select.field-input:not(.sr-only)"));
+    assert.ok(querySelectorSelector.includes(".subsection-modal__form select.field-input:not(.sr-only)"));
     assert.strictEqual(trigger.attributes["data-test-skedpal"], "task-repeat-select-custom-trigger");
     assert.strictEqual(trigger.children[0].textContent, "Does not repeat");
 

@@ -115,7 +115,11 @@ function enhanceSelect(select) {
 
 function resolveNativeTaskSelects() {
   if (typeof document?.querySelectorAll !== "function") {return [];}
-  return [...document.querySelectorAll(".task-modal__panel--task select.field-input:not(.sr-only)")];
+  return [
+    ...document.querySelectorAll(
+      ".task-modal__panel--task select.field-input:not(.sr-only), .subsection-modal__form select.field-input:not(.sr-only)"
+    )
+  ];
 }
 
 function closeOtherSelects(nodesList, activeNodes = null) {

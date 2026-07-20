@@ -85,6 +85,8 @@ describe("subsection modal layout", () => {
     assert.ok(styles.includes(".timemap-pills label{opacity:.58;filter:grayscale(1) saturate(.2);"));
     assert.ok(styles.includes(".timemap-pills label:has(input:checked){opacity:1;filter:none;"));
     assert.ok(styles.includes(".subsection-modal__form select.field-input{color-scheme:dark}"));
+    assert.ok(styles.includes(".subsection-modal__form select.field-input,.subsection-modal__form button.field-input{cursor:pointer}"));
+    assert.ok(styles.includes(".subsection-modal__form .field-input:hover,.subsection-modal__form .priority-dropdown__trigger:hover{border-color:rgba(var(--color-lime-400-rgb),.58)!important;box-shadow:var(--shadow-input),0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.18)}"));
     assert.ok(styles.includes(".subsection-modal__option-group{display:flex;flex-direction:column;gap:var(--space-0-25)}"));
     assert.ok(styles.includes(".subsection-modal__checkbox-row{display:flex;align-items:center;"));
     assert.ok(styles.includes("min-height:var(--size-24px);padding:0;border:0;background:transparent;font-size:var(--font-size-sm)"));

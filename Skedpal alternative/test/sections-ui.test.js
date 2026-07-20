@@ -112,6 +112,10 @@ class FakeElement {
     }
   }
 
+  getAttribute(name) {
+    return this.attributes[name];
+  }
+
   focus() {
     this._focused = true;
   }
@@ -179,6 +183,7 @@ const elementIds = [
   "subsection-task-template",
   "subsection-task-zone",
   "subsection-task-duration",
+  "subsection-task-duration-sync",
   "subsection-task-min-block",
   "subsection-task-priority",
   "subsection-task-deadline",
@@ -360,6 +365,7 @@ function wireDomRefs() {
   domRefs.subsectionTaskTemplateSelect = elementMap.get("subsection-task-template");
   domRefs.subsectionTaskZoneSelect = elementMap.get("subsection-task-zone");
   domRefs.subsectionTaskDurationInput = elementMap.get("subsection-task-duration");
+  domRefs.subsectionTaskDurationSyncBtn = elementMap.get("subsection-task-duration-sync");
   domRefs.subsectionTaskMinBlockInput = elementMap.get("subsection-task-min-block");
   domRefs.subsectionTaskPriorityInput = elementMap.get("subsection-task-priority");
   domRefs.subsectionTaskDeadlineInput = elementMap.get("subsection-task-deadline");
@@ -1141,6 +1147,8 @@ describe("sections ui", () => {
     assert.strictEqual(domRefs.subsectionTaskZoneSelect.value, "zone-focus");
     assert.strictEqual(domRefs.subsectionTaskDurationInput.value, "45m");
     assert.strictEqual(domRefs.subsectionTaskMinBlockInput.value, "1h");
+    assert.strictEqual(domRefs.subsectionTaskDurationSyncBtn.getAttribute("aria-pressed"), "false");
+    assert.strictEqual(domRefs.subsectionTaskDurationSyncBtn.dataset.syncState, "disconnected");
     assert.strictEqual(domRefs.subsectionTaskPriorityInput.value, "1");
     assert.strictEqual(domRefs.subsectionTaskDeadlineInput.value, "2026-01-05");
     assert.strictEqual(domRefs.subsectionTaskStartFromInput.value, "2026-01-01");

@@ -27,11 +27,14 @@ import { showNotificationBanner } from "./notifications.js";
 import { renderSubsectionTaskTemplateOptions } from "./subsection-task-template-options.js";
 import { renderZoneOptions } from "./task-zones.js";
 import {
+  setTaskDurationSyncButtonState,
+  setupTaskDurationControls
+} from "./tasks/task-duration-listeners.js";
+import {
   applySubsectionScheduleGroupTemplate,
   getSubsectionScheduleGroupTemplateValues,
   setupSubsectionScheduleGroupListeners
 } from "./sections-schedule-group.js";
-import { setupMinutesFieldControls } from "./duration-stepper.js";
 import { DEFAULT_SUBSECTION_TEMPLATE, formatReminderDayValue, formatTemplateDate, getInputValue, getMinutesInputValue, getNumberInputValue, getReminderDayValues, resolveSubsectionRepeatSelection, resolveSubsectionTemplateTimeMapIds, setInputValue } from "./sections-helpers.js";
 import { clearSubsectionTimeMapValidation, collectRequiredSubsectionTimeMapIds, validateSubsectionTimeMapContainer } from "./subsection-timemap-validation.js";
 import { collectSubsectionTimeMapOverrides, renderSubsectionTimeMapOverrides } from "./tasks/task-timemap-overrides.js";
@@ -57,6 +60,7 @@ const {
   subsectionTaskZoneSelect,
   subsectionTaskDurationInput,
   subsectionTaskMinBlockInput,
+  subsectionTaskDurationSyncBtn,
   subsectionTaskPriorityInput,
   subsectionTaskDeadlineInput,
   subsectionTaskDeadlineClearBtn,
@@ -212,6 +216,12 @@ function applySubsectionRepeatTemplate(template) {
 
 function applySubsectionSchedulingTemplate(template) { if (!subsectionTaskSubtaskScheduleSelect) {return;} subsectionTaskSubtaskScheduleSelect.value = normalizeSubtaskScheduleMode(template.subtaskScheduleMode); }
 
+function shouldSyncSubsectionDuration(template) {
+  const durationMin = Number(template.durationMin || DEFAULT_TASK_DURATION_MIN);
+  const minBlockMin = Number(template.minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
+  return durationMin === minBlockMin;
+}
+
 function isSubsectionSchedulingDisabledChecked() {
   return Boolean(subsectionTaskSchedulingDisabledInput?.checked);
 }
@@ -246,15 +256,15 @@ function setupSubsectionMinuteHelperListeners() {
     subsectionTaskReminderDaysInput.value = formatReminderDayValue(getReminderDayValues(subsectionTaskReminderDaysInput));
   }
   const cleanupFns = [
-    setupMinutesFieldControls({
-      input: domRefs.subsectionTaskDurationInput,
-      increaseBtn: domRefs.subsectionTaskDurationIncreaseBtn,
-      decreaseBtn: domRefs.subsectionTaskDurationDecreaseBtn
-    }),
-    setupMinutesFieldControls({
-      input: domRefs.subsectionTaskMinBlockInput,
-      increaseBtn: domRefs.subsectionTaskMinBlockIncreaseBtn,
-      decreaseBtn: domRefs.subsectionTaskMinBlockDecreaseBtn
+    setupTaskDurationControls({
+      durationInput: domRefs.subsectionTaskDurationInput,
+      durationIncreaseBtn: domRefs.subsectionTaskDurationIncreaseBtn,
+      durationDecreaseBtn: domRefs.subsectionTaskDurationDecreaseBtn,
+      minBlockInput: domRefs.subsectionTaskMinBlockInput,
+      minBlockIncreaseBtn: domRefs.subsectionTaskMinBlockIncreaseBtn,
+      minBlockDecreaseBtn: domRefs.subsectionTaskMinBlockDecreaseBtn,
+      syncButton: domRefs.subsectionTaskDurationSyncBtn,
+      enforceMinBlockBound: false
     })
   ];
   subsectionTaskReminderDaysInput?.addEventListener("blur", syncSubsectionReminderDaysInput);
@@ -273,6 +283,7 @@ function applySubsectionTemplateFields(template, existing = null) {
   renderZoneOptions(subsectionTaskZoneSelect, template.zoneId || "");
   setMinutesInputValue(subsectionTaskDurationInput, template.durationMin || DEFAULT_TASK_DURATION_MIN);
   setMinutesInputValue(subsectionTaskMinBlockInput, template.minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
+  setTaskDurationSyncButtonState(subsectionTaskDurationSyncBtn, shouldSyncSubsectionDuration(template));
   setInputValue(subsectionTaskPriorityInput, String(template.priority || DEFAULT_TASK_PRIORITY));
   applyPrioritySelectColor(subsectionTaskPriorityInput);
   notifySubsectionPriorityChange();

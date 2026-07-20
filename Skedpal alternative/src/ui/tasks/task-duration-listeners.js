@@ -52,7 +52,8 @@ export function setupTaskDurationControls({
   minBlockInput,
   minBlockIncreaseBtn,
   minBlockDecreaseBtn,
-  syncButton
+  syncButton,
+  enforceMinBlockBound = true
 } = {}) {
   const cleanupFns = [];
 
@@ -61,6 +62,7 @@ export function setupTaskDurationControls({
       syncTaskDurationPair(durationInput, minBlockInput, sourceInput || durationInput);
       return;
     }
+    if (!enforceMinBlockBound) {return;}
     syncTaskMinBlockBound(durationInput, minBlockInput);
   }
 

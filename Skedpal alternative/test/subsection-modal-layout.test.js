@@ -51,6 +51,7 @@ describe("subsection modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-date-icon"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-start-from-date-icon"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-duration-input"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-duration-sync-btn"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-min-block-input"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-duration-increase"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-duration-decrease"'));
@@ -74,7 +75,12 @@ describe("subsection modal layout", () => {
     assert.ok(styles.includes(".subsection-modal__layout{display:flex;flex-direction:column;gap:var(--space-1);padding-bottom:var(--space-1)}"));
     assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) .task-modal__actions.subsection-modal__actions{position:absolute;right:0;bottom:0;left:0;z-index:3;margin:0;padding:var(--space-0-75) var(--space-1-25) var(--space-0-85);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 calc(var(--size-1px) * -1) 0 rgba(var(--color-slate-700-rgb),.72),0 -18px 28px rgba(var(--color-slate-900-rgb),.88)}"));
     assert.ok(styles.includes(".subsection-modal__grid--top{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}"));
-    assert.ok(styles.includes(".subsection-modal__grid--temporal{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}"));
+    assert.ok(styles.includes(".subsection-modal__grid--temporal{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;column-gap:var(--space-0-65);row-gap:var(--space-0-65)}"));
+    assert.ok(styles.includes(".subsection-modal__grid--temporal>[data-test-skedpal=\"subsection-modal-duration-field\"]{grid-column:1;grid-row:1;min-width:0}"));
+    assert.ok(styles.includes(".subsection-duration-sync-slot{grid-column:1/3;grid-row:1}"));
+    assert.ok(styles.includes(".subsection-duration-sync-slot + [data-test-skedpal=\"subsection-modal-min-block-field\"]{grid-column:2;grid-row:1;min-width:0}"));
+    assert.ok(styles.includes(".subsection-modal__grid--temporal>[data-test-skedpal=\"subsection-modal-priority-field\"]{grid-column:3;grid-row:1;min-width:0}"));
+    assert.ok(styles.includes("@media (max-width:767px){.subsection-modal__grid--temporal{grid-template-columns:repeat(2,minmax(0,1fr))}.subsection-modal__grid--temporal>[data-test-skedpal=\"subsection-modal-priority-field\"]{grid-column:1/-1;grid-row:2}}"));
     assert.ok(styles.includes(".subsection-modal__divider::before,.subsection-modal__divider::after{content:\"\";"));
     assert.ok(styles.includes(".subsection-modal__split{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));"));
     assert.ok(styles.includes(".subsection-modal__column{display:flex;flex-direction:column;gap:var(--space-0-85);min-height:100%}"));

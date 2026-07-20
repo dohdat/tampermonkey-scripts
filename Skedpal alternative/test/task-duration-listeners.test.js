@@ -55,6 +55,25 @@ describe("task duration listeners", () => {
     assert.strictEqual(minBlockInput.listeners.change, undefined);
   });
 
+  it("can leave min block unbounded when sync is off", () => {
+    const durationInput = new FakeElement("30m");
+    const minBlockInput = new FakeElement("1h");
+
+    const cleanup = setupTaskDurationControls({
+      durationInput,
+      minBlockInput,
+      enforceMinBlockBound: false
+    });
+
+    assert.strictEqual(minBlockInput.value, "1h");
+
+    durationInput.value = "15m";
+    durationInput.listeners.change();
+    assert.strictEqual(minBlockInput.value, "1h");
+
+    cleanup();
+  });
+
   it("copies duration changes to min block when sync is pressed", () => {
     const durationInput = new FakeElement("30m");
     const minBlockInput = new FakeElement("15m");

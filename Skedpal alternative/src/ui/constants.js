@@ -460,7 +460,7 @@ export const domRefs = {
   subsectionTaskLinkInput: document.getElementById("subsection-task-link"),
   subsectionTaskTemplateSelect: document.getElementById("subsection-task-template"),
   subsectionTaskZoneSelect: document.getElementById("subsection-task-zone"),
-  subsectionTaskDurationInput: document.getElementById("subsection-task-duration"),
+  subsectionTaskDurationInput: document.getElementById("subsection-task-duration"), subsectionTaskDurationSyncBtn: document.getElementById("subsection-task-duration-sync"),
   subsectionTaskDurationIncreaseBtn: document.querySelector
     ? document.querySelector("[data-test-skedpal='subsection-task-duration-increase']")
     : null,

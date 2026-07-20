@@ -481,9 +481,16 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('id="global-search-modal"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-modal"'));
     assert.ok(markup.includes('id="global-search-input"'));
+    assert.ok(markup.includes('id="global-search-match-count"'));
+    assert.ok(markup.includes('data-test-skedpal="global-search-match-count"'));
+    assert.ok(markup.includes('id="global-search-filter-toggle"'));
+    assert.ok(markup.includes('data-test-skedpal="global-search-filter-toggle"'));
+    assert.ok(markup.includes('id="global-search-filters"'));
+    assert.ok(markup.includes('data-test-skedpal="global-search-filters"'));
+    assert.ok(markup.includes('data-test-skedpal="global-search-main"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-results"'));
-    assert.ok(markup.includes('class="global-search-panel w-full max-w-2xl overflow-hidden rounded-2xl"'));
-    assert.ok(!markup.includes('class="global-search-panel w-full max-w-2xl overflow-hidden rounded-2xl backdrop-blur"'));
+    assert.ok(markup.includes('class="global-search-panel w-full max-w-6xl overflow-hidden rounded-2xl"'));
+    assert.ok(!markup.includes('class="global-search-panel w-full max-w-6xl overflow-hidden rounded-2xl backdrop-blur"'));
     assert.ok(markup.includes('class="global-search-input w-full border-0 bg-transparent px-0 py-0 text-base focus:outline-none"'));
     const searchIndex = markup.indexOf('data-test-skedpal="global-search-trigger"');
     const favoritesIndex = markup.indexOf('data-test-skedpal="sidebar-favorites"');
@@ -531,10 +538,36 @@ describe("app shell layout", () => {
       css.includes("#global-search-modal{background:rgba(var(--color-slate-980-rgb), .82);backdrop-filter:none;-webkit-backdrop-filter:none}")
     );
     assert.ok(
-      css.includes(".global-search-panel{display:grid;grid-template-rows:auto minmax(0,1fr);height:min(78vh,42rem);max-height:calc(100vh - var(--space-2-5));border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.92);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 var(--size-24px) var(--size-48px) rgba(var(--color-black-rgb),.42)}")
+      css.includes(".global-search-panel{display:grid;grid-template-columns:minmax(17rem,20rem) minmax(0,1fr);height:min(78vh,42rem);max-height:calc(100vh - var(--space-2-5));")
+    );
+    assert.ok(
+      css.includes(".global-search-main{grid-column:2;display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0}")
     );
     assert.ok(
       css.includes(".global-search-header{border-bottom:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.9);background:var(--color-slate-900)}")
+    );
+    assert.ok(
+      css.includes(".global-search-match-count{display:inline-flex;align-items:center;min-height:var(--size-28px);")
+    );
+    assert.ok(
+      css.includes(".global-search-filter-toggle{box-sizing:border-box;display:inline-flex;align-items:center;gap:var(--space-0-45);height:var(--size-30px);padding:0 var(--space-0-7,0.7rem);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.86)!important;")
+    );
+    assert.ok(
+      css.includes(".global-search-filters{grid-column:1;display:flex;flex-direction:column;gap:var(--space-0-75);min-width:0;min-height:0;overflow-y:auto;")
+    );
+    assert.ok(
+      css.includes(".global-search-filters.hidden+.global-search-main{grid-column:1/-1}")
+    );
+    assert.ok(
+      css.includes(".global-search-filter-deadline-options{display:flex;flex-wrap:wrap;gap:var(--space-0-3)}")
+    );
+    assert.ok(
+      css.includes(".global-search-filter-date-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-0-35);min-width:0}")
+    );
+    assert.ok(!css.includes("global-search-filter-duration-rail"));
+    assert.ok(!css.includes("global-search-filter-duration-range"));
+    assert.ok(
+      css.includes(".global-search-filter-option--selected,.global-search-filter-option--selected:hover,.global-search-filter-option--selected:focus-visible{border-color:rgba(var(--color-lime-400-rgb),.7)!important;background:transparent;")
     );
     assert.ok(
       css.includes(".global-search-results{min-height:0;max-height:none;scrollbar-color:rgba(var(--color-slate-500-rgb),.9) rgba(var(--color-slate-980-rgb),.18)}")

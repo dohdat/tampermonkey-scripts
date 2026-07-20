@@ -1,0 +1,144 @@
+import {
+  DEFAULT_TASK_DURATION_MIN,
+  FIFTEEN,
+  MINUTES_PER_HOUR,
+  SEVEN,
+  SIXTEEN,
+  THIRTY_ONE,
+  TWO
+} from "./constants.js";
+
+const DEADLINE_FILTER_MATCHERS = Object.freeze({
+  overdue: ({ deadlineKey, todayKey }) => deadlineKey < todayKey,
+  today: ({ deadlineKey, todayKey }) => deadlineKey === todayKey,
+  tomorrow: ({ deadlineKey, tomorrowKey }) => deadlineKey === tomorrowKey,
+  "this-week": ({ deadlineKey, todayKey, weekEndKey }) =>
+    deadlineKey >= todayKey && deadlineKey <= weekEndKey,
+  "next-week": ({ deadlineKey, nextWeekStartKey, nextWeekEndKey }) =>
+    deadlineKey >= nextWeekStartKey && deadlineKey <= nextWeekEndKey,
+  "this-month": ({ deadlineKey, todayKey, monthEndKey }) =>
+    deadlineKey >= todayKey && deadlineKey <= monthEndKey
+});
+
+function getActiveGlobalSearchFilterEntries(filters = {}) {
+  return Object.entries(filters || {})
+    .map(([key, value]) => [key, String(value || "").trim()])
+    .filter(([, value]) => Boolean(value));
+}
+
+export function hasActiveGlobalSearchFilters(filters = {}) {
+  return getActiveGlobalSearchFilterEntries(filters).length > 0;
+}
+
+function addDays(date, days) {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
+function getWeekStart(date) {
+  const start = new Date(date);
+  start.setDate(start.getDate() - start.getDay());
+  return start;
+}
+
+function getMonthEnd(date) {
+  return new Date(date.getFullYear(), date.getMonth() + 1, 0);
+}
+
+function toLocalDateKey(date) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {return "";}
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(TWO, "0");
+  const day = String(date.getDate()).padStart(TWO, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function getDateFilterKey(value = "") {
+  const text = String(value || "").trim();
+  if (!text) {return "";}
+  const dateOnlyMatch = text.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (dateOnlyMatch) {return dateOnlyMatch[1];}
+  return toLocalDateKey(new Date(text));
+}
+
+function matchesDurationFilter(minutes, filterValue) {
+  if (!Number.isFinite(minutes) || minutes <= 0) {return false;}
+  switch (filterValue) {
+    case "lte-15":
+      return minutes <= FIFTEEN;
+    case "16-30":
+      return minutes >= SIXTEEN && minutes <= DEFAULT_TASK_DURATION_MIN;
+    case "31-60":
+      return minutes >= THIRTY_ONE && minutes <= MINUTES_PER_HOUR;
+    case "gt-60":
+      return minutes > MINUTES_PER_HOUR;
+    default:
+      return true;
+  }
+}
+
+function getDeadlineFilterContext(deadline) {
+  const today = new Date();
+  const weekStart = getWeekStart(today);
+  return {
+    deadlineKey: getDateFilterKey(deadline),
+    todayKey: toLocalDateKey(today),
+    tomorrowKey: toLocalDateKey(addDays(today, 1)),
+    weekEndKey: toLocalDateKey(addDays(weekStart, SEVEN - 1)),
+    nextWeekStartKey: toLocalDateKey(addDays(weekStart, SEVEN)),
+    nextWeekEndKey: toLocalDateKey(addDays(weekStart, (SEVEN * TWO) - 1)),
+    monthEndKey: toLocalDateKey(getMonthEnd(today))
+  };
+}
+
+function matchesDeadlineFilter(deadline, filterValue) {
+  const context = getDeadlineFilterContext(deadline);
+  if (filterValue === "none") {return !context.deadlineKey;}
+  if (!context.deadlineKey) {return false;}
+  const matcher = DEADLINE_FILTER_MATCHERS[filterValue];
+  return matcher ? matcher(context) : true;
+}
+
+function matchesDeadlineRangeFilter(deadline, filterValue, direction) {
+  const deadlineKey = getDateFilterKey(deadline);
+  const boundaryKey = getDateFilterKey(filterValue);
+  if (!deadlineKey || !boundaryKey) {return false;}
+  return direction === "from" ? deadlineKey >= boundaryKey : deadlineKey <= boundaryKey;
+}
+
+function matchesStatusFilter(payload = {}, filterValue) {
+  switch (filterValue) {
+    case "on-hold":
+      return Boolean(payload.holdLabel);
+    case "scheduled":
+      return Boolean(payload.scheduled);
+    case "unscheduled":
+      return !payload.scheduled;
+    default:
+      return true;
+  }
+}
+
+const GLOBAL_SEARCH_TASK_FILTER_MATCHERS = Object.freeze({
+  priority: (payload, value) => String(payload.priority ?? "") === value,
+  duration: (payload, value) => matchesDurationFilter(Number(payload.durationMin), value),
+  deadline: (payload, value) => matchesDeadlineFilter(payload.deadline, value),
+  deadlineFrom: (payload, value) => matchesDeadlineRangeFilter(payload.deadline, value, "from"),
+  deadlineTo: (payload, value) => matchesDeadlineRangeFilter(payload.deadline, value, "to"),
+  status: (payload, value) => matchesStatusFilter(payload, value),
+  section: (payload, value) => String(payload.sectionId || "") === value,
+  timeMap: (payload, value) => Array.isArray(payload.timeMapIds) && payload.timeMapIds.includes(value)
+});
+
+function matchesGlobalSearchTaskFilter(entry, key, value) {
+  const matcher = GLOBAL_SEARCH_TASK_FILTER_MATCHERS[key];
+  return matcher ? matcher(entry?.payload || {}, value) : true;
+}
+
+export function matchesGlobalSearchTaskFilters(entry, filters = {}) {
+  const activeFilters = getActiveGlobalSearchFilterEntries(filters);
+  if (!activeFilters.length) {return true;}
+  if (entry?.kind !== "task") {return false;}
+  return activeFilters.every(([key, value]) => matchesGlobalSearchTaskFilter(entry, key, value));
+}

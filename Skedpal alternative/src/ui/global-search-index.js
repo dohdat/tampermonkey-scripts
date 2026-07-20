@@ -12,6 +12,10 @@ import {
   searchIconSvg,
   sparklesIconSvg
 } from "./constants.js";
+import {
+  hasActiveGlobalSearchFilters,
+  matchesGlobalSearchTaskFilters
+} from "./global-search-task-filters.js";
 import { state } from "./state/page-state.js";
 import { buildSchedulingOnHoldTaskInfoMap } from "../core/scheduler/subsection-scheduling-utils.js";
 
@@ -261,6 +265,29 @@ function buildGlobalSearchTaskHoldKeywords(holdInfo) {
   return holdLabel ? `${holdLabel} on hold hold paused scheduling paused` : "";
 }
 
+function getTaskDurationMin(task) {
+  const minutes = Number(task?.durationMin);
+  return Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
+}
+
+function getTaskMinBlockMin(task) {
+  const minutes = Number(task?.minBlockMin);
+  return Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
+}
+
+function getTaskTimeMapIds(task) {
+  return Array.isArray(task?.timeMapIds)
+    ? task.timeMapIds.map((id) => String(id || "")).filter(Boolean)
+    : [];
+}
+
+function hasTaskSchedule(task) {
+  return Boolean(
+    task?.scheduledStart ||
+    (Array.isArray(task?.scheduledInstances) && task.scheduledInstances.length > 0)
+  );
+}
+
 function resolveTaskSubtitle(location, holdInfo) {
   const holdLabel = formatGlobalSearchTaskHoldLabel(holdInfo?.holdUntil || "");
   return holdLabel ? `${location} · ${holdLabel}` : location;
@@ -306,6 +333,12 @@ function buildTaskEntry(task, settings, sectionNames, holdInfo = null) {
       taskId: task.id,
       sectionId: task.section || "",
       subsectionId: task.subsection || "",
+      priority,
+      durationMin: getTaskDurationMin(task),
+      minBlockMin: getTaskMinBlockMin(task),
+      deadline: task.deadline || "",
+      timeMapIds: getTaskTimeMapIds(task),
+      scheduled: hasTaskSchedule(task),
       holdLabel
     }
   });
@@ -463,19 +496,25 @@ function getGlobalSearchEntryScore(entry, normalizedQuery, tokens) {
     tokens.reduce((total, token) => total + getTokenMatchBonus(titleText, token), 0);
 }
 
+function getGlobalSearchResultLimit(normalizedQuery, hasActiveFilters, limit) {
+  if (normalizedQuery || hasActiveFilters) {return limit;}
+  return Math.min(limit, UI_GLOBAL_SEARCH_SUGGESTION_LIMIT);
+}
+
 export function filterGlobalSearchEntries(
   entries = [],
   query = "",
-  limit = UI_GLOBAL_SEARCH_RESULT_LIMIT
+  limit = UI_GLOBAL_SEARCH_RESULT_LIMIT,
+  filters = {}
 ) {
   const normalizedQuery = normalizeGlobalSearchText(query);
   const tokens = getGlobalSearchTokens(normalizedQuery);
-  const searchableEntries = normalizedQuery
-    ? entries.filter((entry) => entry?.kind !== "search-filter")
-    : entries;
-  const resultLimit = normalizedQuery
-    ? limit
-    : Math.min(limit, UI_GLOBAL_SEARCH_SUGGESTION_LIMIT);
+  const hasActiveFilters = hasActiveGlobalSearchFilters(filters);
+  const searchableEntries = entries.filter((entry) => {
+    if (entry?.kind === "search-filter" && (normalizedQuery || hasActiveFilters)) {return false;}
+    return matchesGlobalSearchTaskFilters(entry, filters);
+  });
+  const resultLimit = getGlobalSearchResultLimit(normalizedQuery, hasActiveFilters, limit);
   return [...searchableEntries]
     .map((entry, index) => ({
       entry,

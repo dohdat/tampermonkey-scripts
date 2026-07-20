@@ -1,0 +1,297 @@
+import { UI_GLOBAL_SEARCH_FILTER_DEFS } from "./constants.js";
+import { state } from "./state/page-state.js";
+
+const GLOBAL_SEARCH_DEADLINE_FILTER_VALUES = Object.freeze([
+  "overdue",
+  "none",
+  "today",
+  "tomorrow",
+  "this-week",
+  "next-week",
+  "this-month"
+]);
+
+function clearElementChildren(node) {
+  if (!node) {return;}
+  if (typeof node.replaceChildren === "function") {
+    node.replaceChildren();
+    return;
+  }
+  node.innerHTML = "";
+  if (Array.isArray(node.children)) {
+    node.children.length = 0;
+  }
+}
+
+function getGlobalSearchActiveFilterCount(filters = {}) {
+  const activeKeys = Object.entries(filters || {})
+    .filter(([, value]) => String(value || "").trim())
+    .map(([key]) => key);
+  const deadlineRangeActive = activeKeys.includes("deadlineFrom") || activeKeys.includes("deadlineTo");
+  return activeKeys
+    .filter((key) => key !== "deadlineFrom" && key !== "deadlineTo")
+    .length + (deadlineRangeActive ? 1 : 0);
+}
+
+function getDynamicGlobalSearchFilterOptions(definition) {
+  if (definition.dynamic === "sections") {
+    return [
+      { value: "", label: definition.label },
+      ...(Array.isArray(state.settingsCache?.sections) ? state.settingsCache.sections : [])
+        .map((section) => ({
+          value: String(section?.id || ""),
+          label: section?.name || "Untitled section"
+        }))
+        .filter((option) => option.value)
+    ];
+  }
+  if (definition.dynamic === "timeMaps") {
+    return [
+      { value: "", label: definition.label },
+      ...(Array.isArray(state.tasksTimeMapsCache) ? state.tasksTimeMapsCache : [])
+        .map((timeMap) => ({
+          value: String(timeMap?.id || ""),
+          label: timeMap?.name || "Untitled TimeMap"
+        }))
+        .filter((option) => option.value)
+    ];
+  }
+  return definition.options || [{ value: "", label: definition.label }];
+}
+
+function getGlobalSearchFilterOptionTone(definitionId = "", value = "") {
+  if (definitionId === "priority") {
+    return { 0: "none", 5: "urgent", 4: "high", 3: "medium", 2: "low", 1: "lowest" }[value] || "";
+  }
+  if (definitionId === "status") {
+    return { scheduled: "scheduled", unscheduled: "unscheduled", "on-hold": "hold" }[value] || "";
+  }
+  return "";
+}
+
+function getGlobalSearchFilterOptionIcon(definitionId = "") {
+  if (definitionId === "deadline") {return "calendar";}
+  if (definitionId === "status") {return "status";}
+  if (definitionId === "priority") {return "dot";}
+  return "";
+}
+
+function appendGlobalSearchCalendarMarker(marker) {
+  marker.innerHTML =
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="12" height="11" rx="2"></rect><path d="M7 3v4M13 3v4M4 9h12"></path></svg>';
+}
+
+function appendGlobalSearchFilterOptionMarker(button, iconType) {
+  if (!iconType) {return;}
+  const marker = document.createElement("span");
+  marker.className = `global-search-filter-option-marker global-search-filter-option-marker--${iconType}`;
+  marker.setAttribute("aria-hidden", "true");
+  marker.setAttribute("data-test-skedpal", "global-search-filter-option-marker");
+  if (iconType === "calendar") {
+    appendGlobalSearchCalendarMarker(marker);
+  }
+  button.appendChild(marker);
+}
+
+function createGlobalSearchFilterOptionButton(definition, option, selectedValue) {
+  const button = document.createElement("button");
+  const selected = option.value === selectedValue;
+  const tone = getGlobalSearchFilterOptionTone(definition.id, option.value);
+  button.type = "button";
+  button.className = selected
+    ? "global-search-filter-option global-search-filter-option--selected"
+    : "global-search-filter-option";
+  if (tone) {
+    button.className += ` global-search-filter-option--${tone}`;
+  }
+  if (option.meta) {
+    button.className += " global-search-filter-option--has-meta";
+  }
+  appendGlobalSearchFilterOptionMarker(button, getGlobalSearchFilterOptionIcon(definition.id));
+
+  const text = document.createElement("span");
+  text.className = "global-search-filter-option-text";
+  text.textContent = option.label;
+  text.setAttribute("data-test-skedpal", "global-search-filter-option-text");
+  button.appendChild(text);
+  if (option.meta) {
+    const meta = document.createElement("span");
+    meta.className = "global-search-filter-option-meta";
+    meta.textContent = option.meta;
+    meta.setAttribute("data-test-skedpal", "global-search-filter-option-meta");
+    button.appendChild(meta);
+  }
+
+  button.dataset.globalSearchFilter = definition.id;
+  button.dataset.globalSearchFilterValue = option.value;
+  button.setAttribute("data-global-search-filter", definition.id);
+  button.setAttribute("data-global-search-filter-value", option.value);
+  button.setAttribute("data-test-skedpal", "global-search-filter-option");
+  button.setAttribute("data-global-search-filter-option-test", `global-search-filter-option-${definition.id}`);
+  button.setAttribute("role", "option");
+  button.setAttribute("aria-selected", selected ? "true" : "false");
+  return button;
+}
+
+function appendGlobalSearchDeadlineOptions(section, definition, selectedValue) {
+  const optionsByValue = new Map(getDynamicGlobalSearchFilterOptions(definition).map((option) => [option.value, option]));
+  const list = document.createElement("div");
+  list.className = "global-search-filter-options global-search-filter-deadline-options";
+  list.setAttribute("data-test-skedpal", "global-search-filter-deadline-options");
+  list.setAttribute("role", "listbox");
+  list.setAttribute("aria-label", "Deadline options");
+  GLOBAL_SEARCH_DEADLINE_FILTER_VALUES.forEach((value) => {
+    const option = optionsByValue.get(value);
+    if (option) {
+      list.appendChild(createGlobalSearchFilterOptionButton(definition, option, selectedValue));
+    }
+  });
+  section.appendChild(list);
+}
+
+function appendGlobalSearchDeadlineCustomRange(section, controller) {
+  const rangeOpen = Boolean(
+    controller.deadlineCustomOpen ||
+    controller.filters?.deadlineFrom ||
+    controller.filters?.deadlineTo
+  );
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "global-search-filter-deadline-custom";
+  button.textContent = "Custom range ->";
+  button.dataset.globalSearchDeadlineCustomToggle = "true";
+  button.setAttribute("data-global-search-deadline-custom-toggle", "true");
+  button.setAttribute("data-test-skedpal", "global-search-filter-deadline-custom");
+  button.setAttribute("aria-expanded", rangeOpen ? "true" : "false");
+  section.appendChild(button);
+  if (!rangeOpen) {return;}
+
+  const range = document.createElement("div");
+  range.className = "global-search-filter-date-range";
+  range.setAttribute("data-test-skedpal", "global-search-filter-date-range");
+  [
+    ["deadlineFrom", "From"],
+    ["deadlineTo", "To"]
+  ].forEach(([key, labelText]) => {
+    const label = document.createElement("label");
+    label.className = "global-search-filter-date-field";
+    label.setAttribute("data-test-skedpal", `global-search-filter-${key}`);
+
+    const labelSpan = document.createElement("span");
+    labelSpan.className = "global-search-filter-date-label";
+    labelSpan.textContent = labelText;
+    labelSpan.setAttribute("data-test-skedpal", "global-search-filter-date-label");
+    label.appendChild(labelSpan);
+
+    const input = document.createElement("input");
+    input.type = "date";
+    input.className = "global-search-filter-date-input";
+    input.value = String(controller.filters?.[key] || "");
+    input.dataset.globalSearchDeadlineRangeField = key;
+    input.setAttribute("data-global-search-deadline-range-field", key);
+    input.setAttribute("data-test-skedpal", "global-search-filter-date-input");
+    label.appendChild(input);
+    range.appendChild(label);
+  });
+  section.appendChild(range);
+}
+
+function createGlobalSearchDeadlineGroup(controller, definition) {
+  const selectedValue = String(controller.filters?.[definition.id] || "");
+  const section = createGlobalSearchFilterGroupShell(definition);
+  appendGlobalSearchFilterGroupLabel(section, definition.label);
+  appendGlobalSearchDeadlineOptions(section, definition, selectedValue);
+  appendGlobalSearchDeadlineCustomRange(section, controller);
+  return section;
+}
+
+function createGlobalSearchFilterGroupShell(definition) {
+  const section = document.createElement("section");
+  section.className = `global-search-filter-group global-search-filter-group--${definition.id}`;
+  section.setAttribute("data-test-skedpal", "global-search-filter-group");
+  section.setAttribute("data-global-search-filter-group", definition.id);
+  return section;
+}
+
+function appendGlobalSearchFilterGroupLabel(section, labelText) {
+  const label = document.createElement("div");
+  label.className = "global-search-filter-group-label";
+  label.textContent = labelText;
+  label.setAttribute("data-test-skedpal", "global-search-filter-group-label");
+  section.appendChild(label);
+}
+
+function createGlobalSearchFilterGroup(controller, definition) {
+  const selectedValue = String(controller.filters?.[definition.id] || "");
+  const options = getDynamicGlobalSearchFilterOptions(definition).filter((option) => option.value);
+  if (definition.id === "deadline") {
+    return createGlobalSearchDeadlineGroup(controller, definition);
+  }
+  const section = createGlobalSearchFilterGroupShell(definition);
+  appendGlobalSearchFilterGroupLabel(section, definition.label);
+
+  const list = document.createElement("div");
+  list.className = "global-search-filter-options";
+  list.setAttribute("data-test-skedpal", "global-search-filter-options");
+  list.setAttribute("role", "listbox");
+  list.setAttribute("aria-label", `${definition.label} options`);
+  options.forEach((option) => {
+    list.appendChild(createGlobalSearchFilterOptionButton(definition, option, selectedValue));
+  });
+  section.appendChild(list);
+  return section;
+}
+
+function createGlobalSearchFilterHeader(activeCount) {
+  const header = document.createElement("div");
+  header.className = "global-search-filter-panel-header";
+  header.setAttribute("data-test-skedpal", "global-search-filter-panel-header");
+
+  const title = document.createElement("div");
+  title.className = "global-search-filter-panel-title";
+  title.textContent = activeCount > 0 ? `Filters (${activeCount})` : "Filters";
+  title.setAttribute("data-test-skedpal", "global-search-filter-panel-title");
+  header.appendChild(title);
+  if (activeCount > 0) {
+    header.appendChild(createGlobalSearchFilterClearButton());
+  }
+  return header;
+}
+
+function createGlobalSearchFilterClearButton() {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "global-search-filter-clear";
+  button.textContent = "Clear";
+  button.dataset.globalSearchFilterClear = "true";
+  button.setAttribute("data-global-search-filter-clear", "true");
+  button.setAttribute("data-test-skedpal", "global-search-filter-clear");
+  return button;
+}
+
+function syncGlobalSearchFilterToggle(controller, activeCount) {
+  const toggle = controller.nodes.filterToggle;
+  if (!toggle) {return;}
+  toggle.className = activeCount
+    ? "global-search-filter-toggle global-search-filter-toggle--active"
+    : "global-search-filter-toggle";
+  toggle.setAttribute("aria-expanded", controller.filtersOpen ? "true" : "false");
+  const label = toggle.querySelector?.("[data-test-skedpal='global-search-filter-toggle-label']");
+  if (label) {
+    label.textContent = activeCount > 0 ? `Filters (${activeCount})` : "Filters";
+  }
+}
+
+export function syncGlobalSearchFilters(controller) {
+  const filtersNode = controller.nodes.filters;
+  const activeCount = getGlobalSearchActiveFilterCount(controller.filters);
+  syncGlobalSearchFilterToggle(controller, activeCount);
+  if (!filtersNode) {return;}
+  filtersNode.classList?.toggle("hidden", !controller.filtersOpen);
+  filtersNode.setAttribute("aria-hidden", controller.filtersOpen ? "false" : "true");
+  clearElementChildren(filtersNode);
+  filtersNode.appendChild(createGlobalSearchFilterHeader(activeCount));
+  UI_GLOBAL_SEARCH_FILTER_DEFS.forEach((definition) => {
+    filtersNode.appendChild(createGlobalSearchFilterGroup(controller, definition));
+  });
+}

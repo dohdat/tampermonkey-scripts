@@ -66,6 +66,11 @@ function findAllByTestAttr(root, value, matches = []) {
   return matches;
 }
 
+function findFilterGroup(root, filterId) {
+  return findAllByTestAttr(root, "global-search-filter-group")
+    .find((node) => node.attributes?.["data-global-search-filter-group"] === filterId) || null;
+}
+
 class FakeElement {
   constructor(tagName = "div") {
     this.tagName = tagName.toUpperCase();
@@ -254,6 +259,9 @@ describe("global search", () => {
     domRefs.globalSearchTrigger = null;
     domRefs.globalSearchModal = null;
     domRefs.globalSearchInput = null;
+    domRefs.globalSearchMatchCount = null;
+    domRefs.globalSearchFilterToggle = null;
+    domRefs.globalSearchFilters = null;
     domRefs.globalSearchResults = null;
     domRefs.settingsView = null;
   });
@@ -327,6 +335,204 @@ describe("global search", () => {
     assert.strictEqual(groups[0].group, "Tasks");
   });
 
+  it("filters task results by selected filter values", () => {
+    const toDateKey = (date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const todayKey = toDateKey(new Date());
+    const yesterdayKey = toDateKey(yesterday);
+    const entries = buildGlobalSearchEntries({
+      tasks: [
+        {
+          id: "task-focus",
+          title: "Focused planning",
+          section: "home",
+          subsection: "cleaning",
+          priority: 5,
+          durationMin: 45,
+          deadline: todayKey,
+          scheduledStart: "2099-05-02T09:00:00",
+          timeMapIds: ["timemap-1"],
+          deleted: false
+        },
+        {
+          id: "task-short",
+          title: "Quick dishes",
+          section: "home",
+          subsection: "cleaning",
+          priority: 2,
+          durationMin: 15,
+          timeMapIds: ["timemap-2"],
+          deleted: false
+        },
+        {
+          id: "task-medium-natural-deadline",
+          title: "Medium note",
+          section: "home",
+          subsection: "cleaning",
+          priority: 2,
+          durationMin: 20,
+          deadline: new Date().toString(),
+          deleted: false
+        },
+        {
+          id: "task-held",
+          title: "Held errand",
+          section: "errands",
+          subsection: "",
+          priority: 1,
+          durationMin: 90,
+          schedulingHoldUntil: SUBSECTION_HOLD_UNTIL_RELEASE,
+          deleted: false
+        },
+        {
+          id: "task-overdue",
+          title: "Overdue note",
+          section: "home",
+          subsection: "",
+          priority: 3,
+          durationMin: 30,
+          deadline: yesterdayKey,
+          deleted: false
+        },
+        {
+          id: "task-no-deadline",
+          title: "Floating note",
+          section: "home",
+          subsection: "",
+          priority: 4,
+          durationMin: 30,
+          deleted: false
+        },
+        {
+          id: "task-no-priority",
+          title: "Unprioritized note",
+          section: "home",
+          subsection: "",
+          priority: 0,
+          durationMin: 30,
+          deleted: false
+        }
+      ],
+      templates: state.taskTemplatesCache,
+      settings: {
+        sections: [
+          { id: "home", name: "Home" },
+          { id: "errands", name: "Errands" }
+        ],
+        subsections: {
+          home: [{ id: "cleaning", name: "Cleaning" }]
+        }
+      },
+      timeMaps: [
+        { id: "timemap-1", name: "Deep Work" },
+        { id: "timemap-2", name: "House" }
+      ]
+    });
+
+    const focused = filterGlobalSearchEntries(entries, "", 40, {
+      priority: "5",
+      duration: "31-60",
+      section: "home",
+      timeMap: "timemap-1",
+      status: "scheduled"
+    });
+    const held = filterGlobalSearchEntries(entries, "", 40, { status: "on-hold" });
+    const short = filterGlobalSearchEntries(entries, "", 40, { duration: "lte-15" });
+    const medium = filterGlobalSearchEntries(entries, "", 40, { duration: "16-30" });
+    const noDeadline = filterGlobalSearchEntries(entries, "", 40, { deadline: "none" });
+    const overdue = filterGlobalSearchEntries(entries, "", 40, { deadline: "overdue" });
+    const dueToday = filterGlobalSearchEntries(entries, "", 40, { deadline: "today" });
+    const dueThisWeek = filterGlobalSearchEntries(entries, "", 40, { deadline: "this-week" });
+    const dueRange = filterGlobalSearchEntries(entries, "", 40, {
+      deadlineFrom: yesterdayKey,
+      deadlineTo: todayKey
+    });
+    const unscheduled = filterGlobalSearchEntries(entries, "", 40, { status: "unscheduled" });
+    const noPriority = filterGlobalSearchEntries(entries, "", 40, { priority: "0" });
+    const unknownDuration = filterGlobalSearchEntries(entries, "", 40, { duration: "unknown-range" });
+    const longDuration = filterGlobalSearchEntries(entries, "", 40, { duration: "gt-60" });
+    const unknownDeadline = filterGlobalSearchEntries(entries, "", 40, { deadline: "custom" });
+    const unknownStatus = filterGlobalSearchEntries(entries, "", 40, { status: "custom" });
+    const unknownFilter = filterGlobalSearchEntries(entries, "", 40, { missing: "value" });
+
+    assert.deepStrictEqual(focused.map((entry) => entry.id), ["task:task-focus"]);
+    assert.deepStrictEqual(held.map((entry) => entry.id), ["task:task-held"]);
+    assert.deepStrictEqual(short.map((entry) => entry.id), ["task:task-short"]);
+    assert.ok(medium.some((entry) => entry.id === "task:task-medium-natural-deadline"));
+    assert.deepStrictEqual(noDeadline.map((entry) => entry.id).sort(), [
+      "task:task-held",
+      "task:task-no-deadline",
+      "task:task-no-priority",
+      "task:task-short",
+    ].sort());
+    assert.deepStrictEqual(overdue.map((entry) => entry.id), ["task:task-overdue"]);
+    assert.deepStrictEqual(dueToday.map((entry) => entry.id).sort(), [
+      "task:task-focus",
+      "task:task-medium-natural-deadline"
+    ].sort());
+    assert.deepStrictEqual(dueThisWeek.map((entry) => entry.id).sort(), [
+      "task:task-focus",
+      "task:task-medium-natural-deadline"
+    ].sort());
+    assert.deepStrictEqual(dueRange.map((entry) => entry.id).sort(), [
+      "task:task-focus",
+      "task:task-medium-natural-deadline",
+      "task:task-overdue"
+    ].sort());
+    assert.deepStrictEqual(longDuration.map((entry) => entry.id), ["task:task-held"]);
+    assert.deepStrictEqual(noPriority.map((entry) => entry.id), ["task:task-no-priority"]);
+    assert.deepStrictEqual(unscheduled.map((entry) => entry.id).sort(), [
+      "task:task-held",
+      "task:task-medium-natural-deadline",
+      "task:task-no-deadline",
+      "task:task-no-priority",
+      "task:task-overdue",
+      "task:task-short"
+    ].sort());
+    assert.strictEqual(unknownDuration.filter((entry) => entry.kind === "task").length, 7);
+    assert.strictEqual(unknownDeadline.filter((entry) => entry.kind === "task").length, 3);
+    assert.strictEqual(unknownStatus.filter((entry) => entry.kind === "task").length, 7);
+    assert.strictEqual(unknownFilter.filter((entry) => entry.kind === "task").length, 7);
+    assert.strictEqual(focused.some((entry) => entry.kind === "command"), false);
+  });
+
+  it("filters task deadlines by quick-pick windows", () => {
+    const toDateKey = (date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const today = new Date();
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const weekStart = new Date(today);
+    weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+    const nextWeek = new Date(weekStart);
+    nextWeek.setDate(nextWeek.getDate() + 7);
+    const entries = buildGlobalSearchEntries({
+      tasks: [
+        { id: "task-tomorrow", title: "Tomorrow", priority: 3, deadline: toDateKey(tomorrow), deleted: false },
+        { id: "task-next-week", title: "Next week", priority: 3, deadline: toDateKey(nextWeek), deleted: false },
+        { id: "task-no-date", title: "No date", priority: 3, deleted: false }
+      ],
+      templates: [],
+      settings: { sections: [], subsections: {} },
+      timeMaps: []
+    });
+
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries(entries, "", 40, { deadline: "tomorrow" }).map((entry) => entry.id),
+      ["task:task-tomorrow"]
+    );
+    assert.deepStrictEqual(
+      filterGlobalSearchEntries(entries, "", 40, { deadline: "next-week" }).map((entry) => entry.id),
+      ["task:task-next-week"]
+    );
+    assert.ok(
+      filterGlobalSearchEntries(entries, "", 40, { deadline: "this-month" })
+        .some((entry) => entry.id === "task:task-tomorrow")
+    );
+  });
+
   it("lets on-hold tasks be found from global search", () => {
     const entries = buildGlobalSearchEntries({
       tasks: [
@@ -381,6 +587,34 @@ describe("global search", () => {
     assert.strictEqual(taskResults[1].subtitle, "Home / Paused · On hold until 2099-05-02");
     assert.strictEqual(taskResults[0].payload.holdLabel, "On hold until release");
     assert.strictEqual(taskResults[1].payload.holdLabel, "On hold until 2099-05-02");
+  });
+
+  it("formats non-date-only hold labels for global search results", () => {
+    const entries = buildGlobalSearchEntries({
+      tasks: [
+        {
+          id: "task-date-time-held",
+          title: "Timed hold",
+          section: "home",
+          subsection: "cleaning",
+          priority: 3,
+          schedulingHoldUntil: "2099-05-02T08:00:00",
+          deleted: false
+        }
+      ],
+      templates: [],
+      settings: {
+        sections: [{ id: "home", name: "Home" }],
+        subsections: {
+          home: [{ id: "cleaning", name: "Cleaning" }]
+        }
+      },
+      timeMaps: []
+    });
+
+    const timed = entries.find((entry) => entry.id === "task:task-date-time-held");
+
+    assert.ok(timed?.payload.holdLabel.startsWith("On hold until "));
   });
 
   it("caches entries until task, template, settings, or timemap refs change", () => {
@@ -914,6 +1148,230 @@ describe("global search", () => {
     cleanup();
   });
 
+  it("renders dropdown task filters and applies them without typing", async () => {
+    state.tasksCache = [
+      {
+        id: "task-p3",
+        title: "Laundry",
+        section: "home",
+        subsection: "cleaning",
+        priority: 3,
+        durationMin: 30,
+        deadline: "2026-07-20",
+        timeMapIds: ["timemap-1"],
+        deleted: false
+      },
+      {
+        id: "task-p1",
+        title: "Read book",
+        section: "home",
+        subsection: "",
+        priority: 5,
+        durationMin: 75,
+        deadline: "2026-07-21",
+        timeMapIds: ["timemap-2"],
+        deleted: false
+      }
+    ];
+    state.tasksTimeMapsCache = [
+      { id: "timemap-1", name: "House" },
+      { id: "timemap-2", name: "Deep Work" }
+    ];
+    invalidateGlobalSearchEntriesCache();
+
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const matchCount = new FakeElement("div");
+    const filterToggle = new FakeElement("button");
+    const filters = new FakeElement("div");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchMatchCount = matchCount;
+    domRefs.globalSearchFilterToggle = filterToggle;
+    domRefs.globalSearchFilters = filters;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+
+    trigger.listeners.click(createHandledEvent());
+
+    assert.ok(matchCount.classList.contains("hidden"));
+    assert.strictEqual(filterToggle.getAttribute("aria-expanded"), "false");
+    filterToggle.listeners.click(createHandledEvent());
+    assert.strictEqual(filterToggle.getAttribute("aria-expanded"), "true");
+    assert.ok(!filters.classList.contains("hidden"));
+    assert.ok(findFilterGroup(filters, "priority"));
+    assert.ok(findFilterGroup(filters, "section"));
+    assert.ok(findFilterGroup(filters, "timeMap"));
+    assert.strictEqual(findByTestAttr(filters, "global-search-filter-duration-rail"), null);
+    assert.strictEqual(findByTestAttr(filters, "global-search-filter-duration-range"), null);
+    assert.ok(findByTestAttr(filters, "global-search-filter-option-marker"));
+    assert.strictEqual(
+      findAllByTestAttr(filters, "global-search-filter-option")
+        .some((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "0"),
+      false
+    );
+
+    const priorityOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "5");
+    assert.ok(priorityOption);
+    filters.listeners.click({ target: priorityOption });
+
+    const filteredButtons = findAllByTestAttr(results, "global-search-result");
+    assert.strictEqual(input.value, "");
+    assert.strictEqual(matchCount.textContent, "1 match");
+    assert.ok(!matchCount.classList.contains("hidden"));
+    assert.ok(findByTestAttr(filters, "global-search-filter-clear"));
+    assert.strictEqual(findByTestAttr(filters, "global-search-filter-option-check"), null);
+    assert.deepStrictEqual(
+      filteredButtons.map((node) => node.dataset.globalSearchEntryId),
+      ["task:task-p1"]
+    );
+    assert.ok(filterToggle.className.includes("global-search-filter-toggle--active"));
+
+    const longDurationOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) => node.dataset.globalSearchFilter === "duration" && node.dataset.globalSearchFilterValue === "gt-60");
+    assert.ok(longDurationOption);
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: longDurationOption
+    });
+    assert.deepStrictEqual(
+      findAllByTestAttr(results, "global-search-result").map((node) => node.dataset.globalSearchEntryId),
+      ["task:task-p1"]
+    );
+
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "Escape" }));
+    assert.strictEqual(filterToggle.getAttribute("aria-expanded"), "false");
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+
+    filterToggle.listeners.click(createHandledEvent());
+    const selectedPriorityOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "5");
+    assert.ok(selectedPriorityOption);
+    filters.listeners.click({ target: selectedPriorityOption });
+    assert.ok(findByTestAttr(filters, "global-search-filter-clear"));
+
+    const nextPriorityOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "5");
+    assert.ok(nextPriorityOption);
+    filters.listeners.click({ target: nextPriorityOption });
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: findByTestAttr(filters, "global-search-filter-clear")
+    });
+
+    assert.strictEqual(findByTestAttr(filters, "global-search-filter-clear"), null);
+    assert.ok(matchCount.classList.contains("hidden"));
+    assert.ok(
+      findAllByTestAttr(results, "global-search-result")
+        .some((node) => node.dataset.globalSearchEntryId === "command:reschedule")
+    );
+
+    const customDeadlineToggle = findByTestAttr(filters, "global-search-filter-deadline-custom");
+    assert.ok(customDeadlineToggle);
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: customDeadlineToggle
+    });
+    assert.ok(findByTestAttr(filters, "global-search-filter-date-range"));
+    const fromInput = findAllByTestAttr(filters, "global-search-filter-date-input")
+      .find((node) => node.attributes?.["data-global-search-deadline-range-field"] === "deadlineFrom");
+    assert.ok(fromInput);
+    fromInput.value = "2026-07-21";
+    filters.listeners.change({
+      ...createHandledEvent(),
+      target: fromInput
+    });
+    assert.deepStrictEqual(
+      findAllByTestAttr(results, "global-search-result").map((node) => node.dataset.globalSearchEntryId),
+      ["task:task-p1"]
+    );
+    assert.strictEqual(matchCount.textContent, "1 match");
+    const todayDeadlineOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) => node.dataset.globalSearchFilter === "deadline" && node.dataset.globalSearchFilterValue === "today");
+    assert.ok(todayDeadlineOption);
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: todayDeadlineOption
+    });
+    assert.strictEqual(findByTestAttr(filters, "global-search-filter-date-range"), null);
+    assert.deepStrictEqual(
+      findAllByTestAttr(results, "global-search-result").map((node) => node.dataset.globalSearchEntryId),
+      ["task:task-p3"]
+    );
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: findByTestAttr(filters, "global-search-filter-clear")
+    });
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: findByTestAttr(filters, "global-search-filter-deadline-custom")
+    });
+    const emptyFromInput = findAllByTestAttr(filters, "global-search-filter-date-input")
+      .find((node) => node.attributes?.["data-global-search-deadline-range-field"] === "deadlineFrom");
+    assert.ok(emptyFromInput);
+    emptyFromInput.value = "";
+    filters.listeners.change({
+      ...createHandledEvent(),
+      target: emptyFromInput
+    });
+    assert.strictEqual(findByTestAttr(filters, "global-search-filter-clear"), null);
+
+    input.value = "Laundry";
+    input.listeners.input({ currentTarget: input });
+    await waitForGlobalSearchDebounce();
+    assert.strictEqual(matchCount.textContent, "1 match");
+    assert.ok(!matchCount.classList.contains("hidden"));
+
+    cleanup();
+  });
+
+  it("renders fallback filter options and ignores unrelated filter events", () => {
+    state.settingsCache = {};
+    state.tasksTimeMapsCache = null;
+    invalidateGlobalSearchEntriesCache();
+
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const filterToggle = new FakeElement("button");
+    const filters = new FakeElement("div");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchFilterToggle = filterToggle;
+    domRefs.globalSearchFilters = filters;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+
+    trigger.listeners.click(createHandledEvent());
+    filterToggle.listeners.click(createHandledEvent());
+
+    assert.strictEqual(findFilterGroup(filters, "section")?.children[1]?.children.length, 0);
+    assert.strictEqual(findFilterGroup(filters, "timeMap")?.children[1]?.children.length, 0);
+
+    filters.listeners.click({ target: new FakeElement("div") });
+
+    assert.strictEqual(findByTestAttr(filters, "global-search-filter-clear"), null);
+    assert.ok(results.children.length > 0);
+
+    cleanup();
+  });
+
   it("supports arrow navigation, enter on empty results, and existing body locks", async () => {
     const fakeDocument = new FakeDocument();
     global.document = fakeDocument;
@@ -1057,6 +1515,34 @@ describe("global search", () => {
     modal.listeners.click({ target: modal });
     assert.strictEqual(modal.classList.contains("hidden"), true);
     assert.strictEqual(results.innerHTML, "");
+
+    cleanup();
+  });
+
+  it("removes empty active descendant state with DOM-style inputs", () => {
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    input.removeAttribute = function removeAttribute(name) {
+      delete this.attributes[name];
+    };
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+
+    trigger.listeners.click(createHandledEvent());
+    assert.ok(input.attributes["aria-activedescendant"]);
+
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "Escape" }));
+    assert.strictEqual(input.attributes["aria-activedescendant"], undefined);
 
     cleanup();
   });

@@ -8,9 +8,8 @@ import { activateGlobalSearchEntry } from "./global-search-actions.js";
 import { formatDurationShort } from "./duration-utils.js";
 import { state } from "./state/page-state.js";
 import { applyTaskBackgroundStyle } from "./tasks/task-card-styles.js";
-import {
-  syncGlobalSearchFilters
-} from "./global-search-filters.js";
+import { syncGlobalSearchFilters } from "./global-search-filters.js";
+import { handleGlobalSearchSavedFilterClick, handleGlobalSearchSavedFilterInput, handleGlobalSearchSavedFilterKeydown } from "./global-search-saved-filters.js";
 import {
   getCachedGlobalSearchEntries,
   filterGlobalSearchEntries,
@@ -69,6 +68,11 @@ function setGlobalSearchModalVisibility(controller, open) {
 function focusGlobalSearchInput(controller) {
   controller.nodes.input.focus?.();
   controller.nodes.input.select?.();
+}
+
+function focusGlobalSearchSavedFilterRenameInput(controller, savedFilterId = "") {
+  const selector = `[data-global-search-saved-filter-rename-input-id="${savedFilterId}"]`;
+  const input = controller.nodes.filters?.querySelector?.(selector); input?.focus?.(); input?.select?.();
 }
 
 function getGlobalSearchResultId(entryId = "") {
@@ -446,6 +450,9 @@ function createGlobalSearchController() {
       results: domRefs.globalSearchResults
     },
     filters: {},
+    savedFilters: [],
+    savedFilterIdCounter: 0,
+    renamingSavedFilterId: "",
     filtersOpen: false,
     deadlineCustomOpen: false,
     moreOptionsOpen: false,
@@ -543,6 +550,7 @@ function handleGlobalSearchFiltersInput(event, controller) {
 }
 
 function handleGlobalSearchFiltersClick(event, controller) {
+  if (handleGlobalSearchSavedFilterClick(event, controller, { applyFilterState: applyGlobalSearchFilterState, consumeEvent: consumeGlobalSearchEvent, focusInput: focusGlobalSearchInput, focusSavedFilterRenameInput: focusGlobalSearchSavedFilterRenameInput, hasActiveFilters: hasGlobalSearchActiveFilters, syncFilters: syncGlobalSearchFilters })) {return;}
   const clearButton = event.target?.closest?.("[data-global-search-filter-clear]");
   if (clearButton) {
     clearGlobalSearchFilters(controller, event);
@@ -589,6 +597,15 @@ function registerGlobalSearchListeners(controller) {
     handleGlobalSearchFiltersInput(event, controller);
   }
 
+  function handleFiltersChange(event) {
+    if (handleGlobalSearchSavedFilterInput(event, controller, { consumeEvent: consumeGlobalSearchEvent, syncFilters: syncGlobalSearchFilters })) {return;}
+    handleGlobalSearchFiltersInput(event, controller);
+  }
+
+  function handleFiltersKeydown(event) {
+    handleGlobalSearchSavedFilterKeydown(event, controller, { consumeEvent: consumeGlobalSearchEvent, focusInput: focusGlobalSearchInput, syncFilters: syncGlobalSearchFilters });
+  }
+
   function handleResultsClick(event) {
     const button = event.target?.closest?.("[data-global-search-entry-id]");
     if (!button) {return;}
@@ -607,7 +624,8 @@ function registerGlobalSearchListeners(controller) {
   filterToggle?.addEventListener("click", handleFilterToggleClick);
   filters?.addEventListener("click", handleFiltersClick);
   filters?.addEventListener("input", handleFiltersInput);
-  filters?.addEventListener("change", handleFiltersInput);
+  filters?.addEventListener("change", handleFiltersChange);
+  filters?.addEventListener("keydown", handleFiltersKeydown);
   results.addEventListener("click", handleResultsClick);
   document.addEventListener("keydown", handleDocumentKeydown);
 
@@ -619,7 +637,8 @@ function registerGlobalSearchListeners(controller) {
     filterToggle?.removeEventListener("click", handleFilterToggleClick);
     filters?.removeEventListener("click", handleFiltersClick);
     filters?.removeEventListener("input", handleFiltersInput);
-    filters?.removeEventListener("change", handleFiltersInput);
+    filters?.removeEventListener("change", handleFiltersChange);
+    filters?.removeEventListener("keydown", handleFiltersKeydown);
     results.removeEventListener("click", handleResultsClick);
     document.removeEventListener("keydown", handleDocumentKeydown);
   };

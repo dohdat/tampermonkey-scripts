@@ -1,0 +1,164 @@
+export function getGlobalSearchFilterSignature(filters = {}) {
+  return JSON.stringify(
+    Object.entries(filters || {})
+      .filter(([, value]) => String(value || "").trim())
+      .sort(([a], [b]) => a.localeCompare(b))
+  );
+}
+
+function getEventTargetDataValue(target, dataKey, attrName) {
+  return target?.dataset?.[dataKey] || target?.getAttribute?.(attrName) || "";
+}
+
+function saveCurrentGlobalSearchFilters(controller, event, actions) {
+  if (!actions.hasActiveFilters(controller)) {return false;}
+  const signature = getGlobalSearchFilterSignature(controller.filters);
+  if (!signature) {return false;}
+  actions.consumeEvent(event);
+  if (!controller.savedFilters.some((savedFilter) => getGlobalSearchFilterSignature(savedFilter.filters) === signature)) {
+    controller.savedFilterIdCounter += 1;
+    controller.savedFilters = [
+      ...controller.savedFilters,
+      {
+        id: `session-${controller.savedFilterIdCounter}`,
+        filters: { ...controller.filters }
+      }
+    ];
+  }
+  actions.syncFilters(controller);
+  actions.focusInput(controller);
+  return true;
+}
+
+function applySavedGlobalSearchFilter(controller, savedFilterId = "", event, actions) {
+  const savedFilter = controller.savedFilters.find((entry) => entry.id === savedFilterId);
+  if (!savedFilter) {return false;}
+  actions.consumeEvent(event);
+  controller.filtersOpen = true;
+  controller.deadlineCustomOpen = Boolean(savedFilter.filters?.deadlineFrom || savedFilter.filters?.deadlineTo);
+  controller.moreOptionsOpen = Boolean(savedFilter.filters?.moreOptions);
+  actions.applyFilterState(controller, { ...savedFilter.filters });
+  return true;
+}
+
+function deleteSavedGlobalSearchFilter(controller, savedFilterId = "", event, actions) {
+  if (!savedFilterId) {return false;}
+  const nextSavedFilters = controller.savedFilters.filter((entry) => entry.id !== savedFilterId);
+  if (nextSavedFilters.length === controller.savedFilters.length) {return false;}
+  actions.consumeEvent(event);
+  controller.savedFilters = nextSavedFilters;
+  if (controller.renamingSavedFilterId === savedFilterId) {
+    controller.renamingSavedFilterId = "";
+  }
+  actions.syncFilters(controller);
+  actions.focusInput(controller);
+  return true;
+}
+
+function beginRenameSavedGlobalSearchFilter(controller, savedFilterId = "", event, actions) {
+  if (!controller.savedFilters.some((entry) => entry.id === savedFilterId)) {return false;}
+  actions.consumeEvent(event);
+  controller.renamingSavedFilterId = savedFilterId;
+  actions.syncFilters(controller);
+  actions.focusSavedFilterRenameInput?.(controller, savedFilterId);
+  return true;
+}
+
+function commitRenameSavedGlobalSearchFilter(controller, input, event, actions) {
+  const savedFilterId = getEventTargetDataValue(
+    input,
+    "globalSearchSavedFilterRenameInputId",
+    "data-global-search-saved-filter-rename-input-id"
+  );
+  if (!savedFilterId) {return false;}
+  const savedFilter = controller.savedFilters.find((entry) => entry.id === savedFilterId);
+  if (!savedFilter) {return false;}
+  actions.consumeEvent(event);
+  const nextName = String(input.value || "").trim();
+  controller.savedFilters = controller.savedFilters.map((entry) => {
+    if (entry.id !== savedFilterId) {return entry;}
+    const nextEntry = { ...entry };
+    if (nextName) {
+      nextEntry.name = nextName;
+    } else {
+      delete nextEntry.name;
+    }
+    return nextEntry;
+  });
+  controller.renamingSavedFilterId = "";
+  actions.syncFilters(controller);
+  return true;
+}
+
+function cancelRenameSavedGlobalSearchFilter(controller, input, event, actions) {
+  if (!getEventTargetDataValue(
+    input,
+    "globalSearchSavedFilterRenameInputId",
+    "data-global-search-saved-filter-rename-input-id"
+  )) {return false;}
+  actions.consumeEvent(event);
+  controller.renamingSavedFilterId = "";
+  actions.syncFilters(controller);
+  actions.focusInput(controller);
+  return true;
+}
+
+export function handleGlobalSearchSavedFilterClick(event, controller, actions) {
+  const savedFilterDelete = event.target?.closest?.("[data-global-search-saved-filter-delete-id]");
+  if (savedFilterDelete) {
+    return deleteSavedGlobalSearchFilter(
+      controller,
+      getEventTargetDataValue(
+        savedFilterDelete,
+        "globalSearchSavedFilterDeleteId",
+        "data-global-search-saved-filter-delete-id"
+      ),
+      event,
+      actions
+    );
+  }
+
+  const savedFilterRename = event.target?.closest?.("[data-global-search-saved-filter-rename-id]");
+  if (savedFilterRename) {
+    return beginRenameSavedGlobalSearchFilter(
+      controller,
+      getEventTargetDataValue(
+        savedFilterRename,
+        "globalSearchSavedFilterRenameId",
+        "data-global-search-saved-filter-rename-id"
+      ),
+      event,
+      actions
+    );
+  }
+
+  const savedFilter = event.target?.closest?.("[data-global-search-saved-filter-id]");
+  if (savedFilter) {
+    return applySavedGlobalSearchFilter(
+      controller,
+      getEventTargetDataValue(savedFilter, "globalSearchSavedFilterId", "data-global-search-saved-filter-id"),
+      event,
+      actions
+    );
+  }
+
+  const savedFilterSave = event.target?.closest?.("[data-global-search-saved-filter-save]");
+  return savedFilterSave ? saveCurrentGlobalSearchFilters(controller, event, actions) : false;
+}
+
+export function handleGlobalSearchSavedFilterInput(event, controller, actions) {
+  const renameInput = event.target?.closest?.("[data-global-search-saved-filter-rename-input-id]");
+  return renameInput ? commitRenameSavedGlobalSearchFilter(controller, renameInput, event, actions) : false;
+}
+
+export function handleGlobalSearchSavedFilterKeydown(event, controller, actions) {
+  const renameInput = event.target?.closest?.("[data-global-search-saved-filter-rename-input-id]");
+  if (!renameInput) {return false;}
+  if (event.key === "Enter") {
+    return commitRenameSavedGlobalSearchFilter(controller, renameInput, event, actions);
+  }
+  if (event.key === "Escape") {
+    return cancelRenameSavedGlobalSearchFilter(controller, renameInput, event, actions);
+  }
+  return false;
+}

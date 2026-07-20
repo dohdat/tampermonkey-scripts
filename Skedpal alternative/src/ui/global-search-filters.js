@@ -1,4 +1,11 @@
-import { UI_GLOBAL_SEARCH_FILTER_DEFS, holdIconSvg } from "./constants.js";
+import {
+  UI_GLOBAL_SEARCH_FILTER_DEFS,
+  UI_GLOBAL_SEARCH_SAVED_FILTER_LABEL_LIMIT,
+  closeIconSvg,
+  editIconSvg,
+  holdIconSvg
+} from "./constants.js";
+import { getGlobalSearchFilterSignature } from "./global-search-saved-filters.js";
 import { state } from "./state/page-state.js";
 
 const GLOBAL_SEARCH_DEADLINE_FILTER_VALUES = Object.freeze([
@@ -57,6 +64,30 @@ function getDynamicGlobalSearchFilterOptions(definition) {
     ];
   }
   return definition.options || [{ value: "", label: definition.label }];
+}
+
+function getGlobalSearchFilterLabel(filterId = "", value = "") {
+  if (filterId === "deadlineFrom" || filterId === "deadlineTo") {return "";}
+  const definition = UI_GLOBAL_SEARCH_FILTER_DEFS.find((entry) => entry.id === filterId);
+  if (!definition) {return "";}
+  const option = getDynamicGlobalSearchFilterOptions(definition)
+    .find((entry) => String(entry.value || "") === String(value || ""));
+  return option?.label || "";
+}
+
+function getGlobalSearchSavedFilterName(filters = {}) {
+  const labels = Object.entries(filters || {})
+    .map(([key, value]) => getGlobalSearchFilterLabel(key, value))
+    .filter(Boolean);
+  if (filters.deadlineFrom || filters.deadlineTo) {
+    labels.push("Custom deadline");
+  }
+  if (!labels.length) {return "Saved filter";}
+  const visibleLabels = labels.slice(0, UI_GLOBAL_SEARCH_SAVED_FILTER_LABEL_LIMIT);
+  const remainingCount = labels.length - visibleLabels.length;
+  return remainingCount > 0
+    ? `${visibleLabels.join(" + ")} +${remainingCount}`
+    : visibleLabels.join(" + ");
 }
 
 function getGlobalSearchFilterOptionTone(definitionId = "", value = "") {
@@ -312,6 +343,130 @@ function createGlobalSearchFilterClearButton() {
   return button;
 }
 
+function createGlobalSearchSavedFilterSaveButton(activeCount, currentFilterSaved = false) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "global-search-saved-filter-save";
+  button.textContent = "Save current";
+  button.disabled = activeCount <= 0 || currentFilterSaved;
+  button.dataset.globalSearchSavedFilterSave = "true";
+  button.setAttribute("data-global-search-saved-filter-save", "true");
+  button.setAttribute("data-test-skedpal", "global-search-saved-filter-save");
+  return button;
+}
+
+function createGlobalSearchSavedFilterChip(savedFilter, activeSignature) {
+  const row = document.createElement("div");
+  row.className = "global-search-saved-filter-row";
+  row.setAttribute("data-test-skedpal", "global-search-saved-filter-row");
+
+  const filterSignature = getGlobalSearchFilterSignature(savedFilter.filters);
+  const selected = filterSignature && filterSignature === activeSignature;
+  const labelText = savedFilter.name || getGlobalSearchSavedFilterName(savedFilter.filters);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = selected
+    ? "global-search-saved-filter global-search-saved-filter--selected"
+    : "global-search-saved-filter";
+  button.dataset.globalSearchSavedFilterId = savedFilter.id;
+  button.setAttribute("data-global-search-saved-filter-id", savedFilter.id);
+  button.setAttribute("data-test-skedpal", "global-search-saved-filter");
+  button.setAttribute("aria-pressed", selected ? "true" : "false");
+
+  const label = document.createElement("span");
+  label.className = "global-search-saved-filter-label";
+  label.textContent = labelText;
+  label.setAttribute("data-test-skedpal", "global-search-saved-filter-label");
+  button.appendChild(label);
+
+  const rename = document.createElement("button");
+  rename.type = "button";
+  rename.className = "global-search-saved-filter-rename";
+  rename.innerHTML = editIconSvg;
+  rename.dataset.globalSearchSavedFilterRenameId = savedFilter.id;
+  rename.setAttribute("data-global-search-saved-filter-rename-id", savedFilter.id);
+  rename.setAttribute("data-test-skedpal", "global-search-saved-filter-rename");
+  rename.setAttribute("aria-label", `Rename ${labelText}`);
+
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "global-search-saved-filter-delete";
+  remove.innerHTML = closeIconSvg;
+  remove.dataset.globalSearchSavedFilterDeleteId = savedFilter.id;
+  remove.setAttribute("data-global-search-saved-filter-delete-id", savedFilter.id);
+  remove.setAttribute("data-test-skedpal", "global-search-saved-filter-delete");
+  remove.setAttribute("aria-label", `Delete ${labelText}`);
+
+  row.appendChild(button);
+  row.appendChild(rename);
+  row.appendChild(remove);
+  return row;
+}
+
+function createGlobalSearchSavedFilterRenameInput(savedFilter) {
+  const row = document.createElement("div");
+  row.className = "global-search-saved-filter-row global-search-saved-filter-row--editing";
+  row.setAttribute("data-test-skedpal", "global-search-saved-filter-row");
+
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "global-search-saved-filter-input";
+  input.value = savedFilter.name || getGlobalSearchSavedFilterName(savedFilter.filters);
+  input.dataset.globalSearchSavedFilterRenameInputId = savedFilter.id;
+  input.setAttribute("data-global-search-saved-filter-rename-input-id", savedFilter.id);
+  input.setAttribute("data-test-skedpal", "global-search-saved-filter-rename-input");
+  input.setAttribute("aria-label", "Saved filter name");
+  row.appendChild(input);
+
+  return row;
+}
+
+function createGlobalSearchSavedFiltersSection(controller, activeCount) {
+  const savedFilters = Array.isArray(controller.savedFilters) ? controller.savedFilters : [];
+  if (!activeCount && !savedFilters.length) {return null;}
+  const activeSignature = getGlobalSearchFilterSignature(controller.filters);
+  const currentFilterSaved = Boolean(activeSignature) && savedFilters.some((savedFilter) => (
+    getGlobalSearchFilterSignature(savedFilter.filters) === activeSignature
+  ));
+  const section = document.createElement("section");
+  section.className = "global-search-saved-filters";
+  section.setAttribute("data-test-skedpal", "global-search-saved-filters");
+
+  const header = document.createElement("div");
+  header.className = "global-search-saved-filter-header";
+  header.setAttribute("data-test-skedpal", "global-search-saved-filter-header");
+
+  const title = document.createElement("div");
+  title.className = "global-search-saved-filter-title";
+  title.textContent = "Saved filters";
+  title.setAttribute("data-test-skedpal", "global-search-saved-filter-title");
+  header.appendChild(title);
+  header.appendChild(createGlobalSearchSavedFilterSaveButton(activeCount, currentFilterSaved));
+  section.appendChild(header);
+
+  if (savedFilters.length) {
+    const list = document.createElement("div");
+    list.className = "global-search-saved-filter-list";
+    list.setAttribute("data-test-skedpal", "global-search-saved-filter-list");
+    savedFilters.forEach((savedFilter) => {
+      list.appendChild(
+        controller.renamingSavedFilterId === savedFilter.id
+          ? createGlobalSearchSavedFilterRenameInput(savedFilter)
+          : createGlobalSearchSavedFilterChip(savedFilter, activeSignature)
+      );
+    });
+    section.appendChild(list);
+    return section;
+  }
+
+  const empty = document.createElement("div");
+  empty.className = "global-search-saved-filter-empty";
+  empty.textContent = "Save active filters for quick reuse.";
+  empty.setAttribute("data-test-skedpal", "global-search-saved-filter-empty");
+  section.appendChild(empty);
+  return section;
+}
+
 function syncGlobalSearchFilterToggle(controller, activeCount) {
   const toggle = controller.nodes.filterToggle;
   if (!toggle) {return;}
@@ -334,7 +489,21 @@ export function syncGlobalSearchFilters(controller) {
   filtersNode.setAttribute("aria-hidden", controller.filtersOpen ? "false" : "true");
   clearElementChildren(filtersNode);
   filtersNode.appendChild(createGlobalSearchFilterHeader(activeCount));
+  const savedFiltersSection = createGlobalSearchSavedFiltersSection(controller, activeCount);
+  const content = document.createElement("div");
+  content.className = savedFiltersSection
+    ? "global-search-filter-content global-search-filter-content--with-saved"
+    : "global-search-filter-content";
+  content.setAttribute("data-test-skedpal", "global-search-filter-content");
+  if (savedFiltersSection) {
+    content.appendChild(savedFiltersSection);
+  }
+  const controls = document.createElement("div");
+  controls.className = "global-search-filter-controls";
+  controls.setAttribute("data-test-skedpal", "global-search-filter-controls");
   UI_GLOBAL_SEARCH_FILTER_DEFS.forEach((definition) => {
-    filtersNode.appendChild(createGlobalSearchFilterGroup(controller, definition));
+    controls.appendChild(createGlobalSearchFilterGroup(controller, definition));
   });
+  content.appendChild(controls);
+  filtersNode.appendChild(content);
 }

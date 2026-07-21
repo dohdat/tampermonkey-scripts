@@ -1,5 +1,5 @@
 import assert from "assert";
-import { describe, it } from "mocha";
+import { beforeEach, describe, it } from "mocha";
 
 global.document = {
   querySelectorAll: () => [],
@@ -51,6 +51,10 @@ function buildBufferedRange(range) {
 }
 
 describe("report", () => {
+  beforeEach(() => {
+    state.tasksTimeMapsCache = [];
+  });
+
   it("ranks missed tasks by missed percentage then priority", () => {
     const tasks = [
       {
@@ -571,6 +575,46 @@ describe("report", () => {
     const rows = getMissedTaskRows(tasks, settings, now);
 
     assert.strictEqual(rows.length, 0);
+  });
+
+  it("excludes missed repeat rows when assigned TimeMap dates are skipped holidays", () => {
+    const now = new Date(2026, 6, 21, 23, 59, 59, 999);
+    const task = {
+      id: "internal-demo",
+      title: "Book Internal Sprint Demo",
+      scheduleStatus: "scheduled",
+      repeat: { type: "custom", unit: "week", interval: 1, weeklyDays: [2] },
+      repeatAnchor: new Date(2026, 6, 21, 9, 0, 0, 0).toISOString(),
+      completedOccurrences: [],
+      expectedCount: 99,
+      missedLastRun: 99,
+      missedCount: 99,
+      timeMapIds: ["work"]
+    };
+    const timeMaps = [
+      {
+        id: "work",
+        skipHolidays: true,
+        rules: [{ day: 2, startTime: "09:00", endTime: "17:00" }]
+      }
+    ];
+    const settings = {
+      schedulingHorizonDays: 7,
+      holidayDates: ["2026-07-21", "2026-07-28"]
+    };
+
+    const holidayRows = getMissedTaskRows([task], settings, now, timeMaps);
+    const activeRows = getMissedTaskRows(
+      [task],
+      { ...settings, holidayDates: [] },
+      now,
+      timeMaps
+    );
+
+    assert.deepStrictEqual(holidayRows, []);
+    assert.strictEqual(activeRows.length, 1);
+    assert.strictEqual(activeRows[0].id, "internal-demo");
+    assert.strictEqual(activeRows[0].missedLastRun, 1);
   });
 
   it("groups active repeating tasks by repeat schedule summary", () => {

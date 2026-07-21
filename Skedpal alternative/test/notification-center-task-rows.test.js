@@ -1005,6 +1005,42 @@ describe("notification center task rows", () => {
     assert.strictEqual(rows.length, 0);
   });
 
+  it("skips missed repeat notifications for holiday-skipped TimeMaps", () => {
+    const now = new Date(2026, 6, 21, 23, 59, 59, 999);
+    state.tasksTimeMapsCache = [
+      {
+        id: "work",
+        skipHolidays: true,
+        rules: [{ day: 2, startTime: "09:00", endTime: "17:00" }]
+      }
+    ];
+
+    const rows = getNotificationTaskRows([
+      {
+        id: "internal-demo",
+        title: "Book Internal Sprint Demo",
+        scheduleStatus: "scheduled",
+        priority: 3,
+        durationMin: 15,
+        timeMapIds: ["work"],
+        repeatAnchor: new Date(2026, 6, 21, 9, 0, 0, 0).toISOString(),
+        repeat: { type: "custom", unit: "week", interval: 1, weeklyDays: [2] },
+        completedOccurrences: [],
+        expectedCount: 99,
+        missedLastRun: 99,
+        missedCount: 99
+      }
+    ], {
+      now,
+      settings: {
+        schedulingHorizonDays: 7,
+        holidayDates: ["2026-07-21", "2026-07-28"]
+      }
+    });
+
+    assert.strictEqual(rows.length, 0);
+  });
+
   it("skips first-occurrence notifications for fallback-only repeat days", () => {
     const now = new Date(2026, 4, 9, 12, 0, 0, 0);
     state.tasksTimeMapsCache = [

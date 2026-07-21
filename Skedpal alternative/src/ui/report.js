@@ -18,7 +18,9 @@ import {
   domRefs
 } from "./constants.js";
 import { DEFAULT_SCHEDULING_HORIZON_DAYS } from "../data/db.js";
-import { getDueOccurrenceCount, getExpectedOccurrenceCount } from "../background/schedule-helpers.js";
+import {
+  buildTaskReportMetrics
+} from "./report-repeat-metrics.js";
 import { state } from "./state/page-state.js";
 import { buildFirstOccurrenceUnscheduledMap } from "./tasks/tasks-render-helpers.js";
 import { ensureExternalEvents } from "./calendar-external.js";
@@ -131,13 +133,6 @@ function shouldIncludeMissedByStatus(task) {
   return shouldIncludeStoredMissCount(task, expectedCount, missedCount);
 }
 
-function getReportHorizonDays(settings) {
-  const horizonDays = Number(settings?.schedulingHorizonDays);
-  return Number.isFinite(horizonDays) && horizonDays > 0
-    ? horizonDays
-    : DEFAULT_SCHEDULING_HORIZON_DAYS;
-}
-
 function isOutOfRangeRepeatTask(task, expectedCount) {
   const isRepeating = Boolean(task?.repeat && task.repeat.type !== TASK_REPEAT_NONE);
   return isRepeating && expectedCount === 0;
@@ -196,21 +191,6 @@ function getRepeatTypeLabel(repeat) {
   return "Custom repeat";
 }
 
-function buildTaskReportMetrics(task, now, settings) {
-  const isRepeating = Boolean(task?.repeat && task.repeat.type !== TASK_REPEAT_NONE);
-  if (!isRepeating) {
-    return {
-      expectedCount: Number(task.expectedCount) || 0,
-      missedLastRun: Number(task.missedLastRun) || 0
-    };
-  }
-  const horizonDays = getReportHorizonDays(settings);
-  return {
-    expectedCount: getExpectedOccurrenceCount(task, now, horizonDays),
-    missedLastRun: getDueOccurrenceCount(task, now, horizonDays)
-  };
-}
-
 function isStartFromInFuture(task, now) {
   if (!task?.startFrom) {return false;}
   const startFrom = new Date(task.startFrom);
@@ -261,16 +241,17 @@ export function handleReportPrewarmExternalResult(didFetch) {
 export function getMissedTaskRows(
   tasks = [],
   settings = state.settingsCache,
-  now = new Date()
+  now = new Date(),
+  timeMaps = state.tasksTimeMapsCache
 ) {
   const firstOccurrenceUnscheduledByTaskId = buildFirstOccurrenceUnscheduledMap(
     tasks,
     settings,
     now,
-    state.tasksTimeMapsCache
+    timeMaps
   );
   const tasksWithMetrics = (tasks || []).map((task) => {
-    const metrics = buildTaskReportMetrics(task, now, settings);
+    const metrics = buildTaskReportMetrics(task, now, settings, tasks, timeMaps);
     return {
       ...task,
       firstOccurrenceUnscheduled: firstOccurrenceUnscheduledByTaskId.has(task.id),

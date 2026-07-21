@@ -1134,6 +1134,7 @@ describe("app shell layout", () => {
     assert.ok(css.includes(".notification-toggle-badge:not(.hidden){display:grid;grid-template-columns:1fr;grid-template-rows:1fr;place-items:center}"));
     assert.ok(css.includes(".notification-toggle-badge__count{display:grid;place-items:center;align-self:stretch;justify-self:stretch;width:100%;height:100%;font-size:11px;font-weight:var(--font-weight-bold);line-height:1;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:0}"));
     assert.ok(css.includes('[data-test-skedpal="notification-toggle-icon"],[data-test-skedpal="notification-toggle-header-icon"]{overflow:visible;color:currentColor}'));
+    assert.ok(css.includes('.notification-toggle--empty [data-test-skedpal="notification-toggle-icon"],.notification-toggle--empty [data-test-skedpal="notification-toggle-header-icon"]{opacity:.45;transition:opacity var(--motion-base) ease}'));
     assert.ok(markup.includes('data-test-skedpal="notifications-view"'));
     assert.ok(markup.includes('data-test-skedpal="notifications-view-header"'));
     assert.ok(markup.includes('data-test-skedpal="notifications-view-title"'));

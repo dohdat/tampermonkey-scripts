@@ -453,6 +453,7 @@ export function syncNotificationToggleState() {
     toggleNodeClass(button, "border-lime-400", hasActiveAlert);
     toggleNodeClass(button, "bg-lime-400/10", state.notificationCenterOpen && hasActiveAlert);
     toggleNodeClass(button, "text-lime-300", hasActiveAlert);
+    toggleNodeClass(button, "notification-toggle--empty", !hasActiveAlert);
   });
   badges.forEach((badge) => {
     const showCount = issueCount > 0;

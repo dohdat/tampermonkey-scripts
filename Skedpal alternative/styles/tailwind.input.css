@@ -1376,6 +1376,8 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 .notification-toggle-badge:not(.hidden){display:grid;grid-template-columns:1fr;grid-template-rows:1fr;place-items:center}
 .notification-toggle-badge__count{display:grid;place-items:center;align-self:stretch;justify-self:stretch;width:100%;height:100%;font-size:11px;font-weight:var(--font-weight-bold);line-height:1;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:0}
 [data-test-skedpal="notification-toggle-icon"],[data-test-skedpal="notification-toggle-header-icon"]{overflow:visible;color:currentColor}
+.notification-toggle--empty [data-test-skedpal="notification-toggle-icon"],.notification-toggle--empty [data-test-skedpal="notification-toggle-header-icon"]{opacity:.45;transition:opacity var(--motion-base) ease}
+.notification-toggle--empty:hover [data-test-skedpal="notification-toggle-icon"],.notification-toggle--empty:focus-visible [data-test-skedpal="notification-toggle-icon"],.notification-toggle--empty:hover [data-test-skedpal="notification-toggle-header-icon"],.notification-toggle--empty:focus-visible [data-test-skedpal="notification-toggle-header-icon"]{opacity:.78}
 .header-notification-toggle{display:none}
 .sidebar-backdrop{display:none}
 .sidebar-nav{display:grid;gap:var(--space-0-55)}

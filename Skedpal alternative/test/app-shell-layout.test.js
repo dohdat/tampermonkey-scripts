@@ -406,6 +406,12 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="app-shell"][data-active-view="tasks"] [data-test-skedpal="app-header"][data-split="true"] [data-test-skedpal="app-header-main"]{max-width:none}')
     );
     assert.ok(
+      css.includes('[data-test-skedpal="app-shell"][data-active-view="notifications"] [data-test-skedpal="app-header"]{max-width:100%;margin-left:0;margin-right:0}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="app-shell"][data-active-view="notifications"] [data-test-skedpal="app-header-main"]{max-width:none;margin-left:0;margin-right:0}')
+    );
+    assert.ok(
       css.includes('[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"]{max-width:100%}')
     );
     assert.ok(
@@ -1116,8 +1122,8 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-icon"'));
     assert.ok(markup.includes('viewBox="0 0 24 24" width="24" height="24" fill="currentColor" data-test-skedpal="notification-toggle-icon"'));
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-badge"'));
-    assert.ok(markup.includes('class="notification-toggle-badge absolute hidden h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[color:var(--color-red-600)] px-[2px] text-[9px] font-semibold leading-none text-white"'));
-    assert.ok(css.includes(".notification-toggle-badge{top:calc(var(--size-3px) + var(--size-2px));right:calc(var(--size-3px) + var(--size-2px));height:var(--size-15px);min-width:var(--size-15px);padding:0 var(--size-2px);border:0;box-sizing:border-box;box-shadow:0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.28);font-size:9px;z-index:1}"));
+    assert.ok(markup.includes('class="notification-toggle-badge absolute hidden h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[color:var(--color-red-600)] px-[2px] text-[10px] font-bold leading-none text-white"'));
+    assert.ok(css.includes(".notification-toggle-badge{top:calc(var(--size-3px) + var(--size-2px));right:calc(var(--size-3px) + var(--size-2px));align-items:center;justify-content:center;height:calc(var(--size-16px) + var(--size-1px));min-width:calc(var(--size-16px) + var(--size-1px));padding:0 var(--size-2px);border:0;box-sizing:border-box;box-shadow:0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.28);font-size:10px;font-weight:var(--font-weight-bold);font-variant-numeric:tabular-nums;letter-spacing:0;line-height:1;text-align:center;z-index:1}"));
     assert.ok(css.includes('[data-test-skedpal="notification-toggle-icon"],[data-test-skedpal="notification-toggle-header-icon"]{overflow:visible;color:currentColor}'));
     assert.ok(markup.includes('data-test-skedpal="notifications-view"'));
     assert.ok(markup.includes('data-test-skedpal="notifications-view-header"'));

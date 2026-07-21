@@ -1801,6 +1801,26 @@ describe("global search", () => {
       }
     });
 
+    trigger.listeners.click(createHandledEvent());
+    assert.deepStrictEqual(
+      findAllByTestAttr(results, "global-search-group-label")
+        .slice(0, 2)
+        .map((node) => node.textContent),
+      ["Commands", "Saved Filters"]
+    );
+    assert.strictEqual(input.attributes["aria-activedescendant"], "global-search-result-command:reschedule");
+    const savedFilterResult = findAllGlobalSearchResults(results)
+      .find((node) => node.dataset.globalSearchEntryId === "saved-filter:session-7");
+    assert.ok(savedFilterResult);
+    results.listeners.click({
+      ...createHandledEvent(),
+      target: savedFilterResult
+    });
+    assert.deepStrictEqual(
+      findAllGlobalSearchResults(results).map((node) => node.dataset.globalSearchEntryId),
+      ["task:task-1"]
+    );
+
     filterToggle.listeners.click(createHandledEvent());
     assert.strictEqual(findByTestAttr(filters, "global-search-saved-filter-label")?.textContent, "Middle");
 
@@ -1818,6 +1838,12 @@ describe("global search", () => {
       { id: "session-7", filters: { priority: "3" }, name: "Middle" },
       { id: "session-8", filters: { priority: "5" } }
     ]);
+    assert.deepStrictEqual(
+      findAllGlobalSearchResults(results)
+        .filter((node) => String(node.dataset.globalSearchEntryId || "").startsWith("saved-filter:"))
+        .map((node) => node.dataset.globalSearchEntryId),
+      []
+    );
 
     cleanup();
   });

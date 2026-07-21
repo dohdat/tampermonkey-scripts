@@ -74,7 +74,7 @@ function saveCurrentGlobalSearchFilters(controller, event, actions) {
   return true;
 }
 
-function applySavedGlobalSearchFilter(controller, savedFilterId = "", event, actions) {
+export function applySavedGlobalSearchFilter(controller, savedFilterId = "", event, actions) {
   const savedFilter = controller.savedFilters.find((entry) => entry.id === savedFilterId);
   if (!savedFilter) {return false;}
   actions.consumeEvent(event);

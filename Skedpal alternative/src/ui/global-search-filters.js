@@ -123,7 +123,7 @@ function getGlobalSearchFilterLabels(filterId = "", value = "") {
     .filter(Boolean);
 }
 
-function getGlobalSearchSavedFilterName(filters = {}) {
+export function getGlobalSearchSavedFilterName(filters = {}) {
   const labels = Object.entries(filters || {})
     .flatMap(([key, value]) => getGlobalSearchFilterLabels(key, value));
   if (filters.deadlineFrom || filters.deadlineTo) {

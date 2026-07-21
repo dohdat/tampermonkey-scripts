@@ -1,102 +1,70 @@
-import { UI_PRIORITY_COLOR_HEX_BY_VALUE, holdIconSvg, searchIconSvg } from "./constants.js";
-import { formatDurationShort } from "./duration-utils.js";
-import { createGlobalSearchTaskActionMenu } from "./global-search-task-menu.js";
+import { searchIconSvg } from "./constants.js";
 import { state } from "./state/page-state.js";
-import { applyTaskBackgroundStyle } from "./tasks/task-card-styles.js";
+import { renderTaskCard } from "./tasks/task-card.js";
+import { buildSchedulingOnHoldTaskInfoMap } from "../core/scheduler/subsection-scheduling-utils.js";
 
 function getGlobalSearchResultId(entryId = "") {
   return entryId ? `global-search-result-${entryId}` : "";
 }
 
-function getGlobalSearchHoldLabel(entry) {
-  return String(entry?.payload?.holdLabel || "").trim();
-}
-
-function createGlobalSearchHoldBadge(holdLabel) {
-  const badge = document.createElement("span");
-  badge.className = "global-search-result-hold-badge";
-  badge.innerHTML = holdIconSvg;
-  badge.title = holdLabel;
-  badge.setAttribute("aria-label", holdLabel || "On hold");
-  badge.setAttribute("data-test-skedpal", "global-search-result-hold-badge");
-  return badge;
-}
-
-function formatGlobalSearchTaskDuration(minutes) {
-  const duration = Math.round(Number(minutes));
-  if (!Number.isFinite(duration) || duration <= 0) {return "";}
-  return formatDurationShort(duration);
-}
-
-function createGlobalSearchTaskMetaChip(label, className, testAttr) {
-  const chip = document.createElement("span");
-  chip.className = `global-search-result-task-meta-chip ${className}`;
-  chip.textContent = label;
-  chip.setAttribute("data-test-skedpal", testAttr);
-  return chip;
-}
-
-function createGlobalSearchTaskMeta(entry) {
-  if (entry?.kind !== "task") {return null;}
-  const durationLabel = formatGlobalSearchTaskDuration(entry?.payload?.durationMin);
-  if (!durationLabel) {return null;}
-
-  const meta = document.createElement("span");
-  meta.className = "global-search-result-task-meta";
-  meta.setAttribute("data-test-skedpal", "global-search-result-task-meta");
-
-  meta.appendChild(createGlobalSearchTaskMetaChip(
-    durationLabel,
-    "global-search-result-duration",
-    "global-search-result-duration"
-  ));
-
-  return meta;
-}
-
 function buildGlobalSearchTimeMapById() {
   return new Map(
-    (Array.isArray(state.tasksTimeMapsCache) ? state.tasksTimeMapsCache : [])
-      .map((timeMap) => [timeMap.id, timeMap])
+    state.tasksTimeMapsCache.map((timeMap) => [timeMap.id, timeMap])
   );
 }
 
-function applyGlobalSearchTaskResultBackground(button, entry) {
-  if (entry?.kind !== "task") {return;}
-  const priority = Number(entry?.payload?.priority) || 0;
-  const task = {
-    priority,
-    timeMapIds: Array.isArray(entry?.payload?.timeMapIds) ? entry.payload.timeMapIds : []
-  };
-  button.dataset.globalSearchTaskPriority = String(priority);
-  button.setAttribute("data-global-search-task-priority", String(priority));
-  applyTaskBackgroundStyle(button, task, buildGlobalSearchTimeMapById());
+function findGlobalSearchTaskById(taskId = "") {
+  return state.tasksCache.find((task) => task?.id === taskId) || null;
 }
 
-function isGlobalSearchResultDisabled(entry) {
-  return entry?.kind === "task" && Boolean(entry?.payload?.completed);
+function buildGlobalSearchChildrenByParent(tasks = []) {
+  return tasks.reduce((map, task) => {
+    const parentId = task?.subtaskParentId || "";
+    if (!parentId) {return map;}
+    if (!map.has(parentId)) {map.set(parentId, []);}
+    map.get(parentId).push(task);
+    return map;
+  }, new Map());
+}
+
+function buildGlobalSearchDurationCalculator(childrenByParent) {
+  const durationMemo = new Map();
+  const computeTotalDuration = (task) => {
+    if (!task?.id) {return Number(task?.durationMin) || 0;}
+    if (durationMemo.has(task.id)) {return durationMemo.get(task.id);}
+    const children = childrenByParent.get(task.id) || [];
+    const total = children.length
+      ? children.reduce((sum, child) => sum + computeTotalDuration(child), 0)
+      : Number(task.durationMin) || 0;
+    durationMemo.set(task.id, total);
+    return total;
+  };
+  return computeTotalDuration;
+}
+
+function buildGlobalSearchTaskCardContext() {
+  const tasks = state.tasksCache;
+  const childrenByParent = buildGlobalSearchChildrenByParent(tasks);
+  const suppressZoomTaskHandleIds = new Set(tasks.map((task) => task?.id).filter(Boolean));
+  return {
+    tasks,
+    timeMapById: buildGlobalSearchTimeMapById(),
+    collapsedTasks: state.collapsedTasks instanceof Set ? state.collapsedTasks : new Set(),
+    expandedTaskDetails:
+      state.expandedTaskDetails instanceof Set ? state.expandedTaskDetails : new Set(),
+    computeTotalDuration: buildGlobalSearchDurationCalculator(childrenByParent),
+    getTaskDepthById: () => 0,
+    schedulingOnHoldTaskInfoById: buildSchedulingOnHoldTaskInfoMap(tasks, state.settingsCache),
+    suppressZoomTaskHandleIds,
+    hideSummaryRow: false
+  };
 }
 
 function isGlobalSearchModalOpen(controller) {
   return !controller.nodes.modal.classList.contains("hidden");
 }
 
-function createGlobalSearchTaskPriorityDot(entry) {
-  const iconWrap = document.createElement("span");
-  const priority = Number(entry?.payload?.priority) || 0;
-  iconWrap.className = "global-search-result-priority-dot";
-  if (priority) {
-    iconWrap.style.backgroundColor = UI_PRIORITY_COLOR_HEX_BY_VALUE[priority] || "";
-  }
-  iconWrap.setAttribute("aria-hidden", "true");
-  iconWrap.setAttribute("data-test-skedpal", "global-search-result-priority-dot");
-  return iconWrap;
-}
-
 function createGlobalSearchResultIcon(entry) {
-  if (entry?.kind === "task") {
-    return createGlobalSearchTaskPriorityDot(entry);
-  }
   const iconWrap = document.createElement("span");
   iconWrap.className = "global-search-result-icon inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg";
   iconWrap.setAttribute("aria-hidden", "true");
@@ -126,14 +94,9 @@ export function syncGlobalSearchComboboxState(controller, modalOpen = isGlobalSe
 function createGlobalSearchResultButton(entry, active) {
   const button = document.createElement("button");
   const resultId = getGlobalSearchResultId(entry.id);
-  const holdLabel = getGlobalSearchHoldLabel(entry);
-  const disabled = isGlobalSearchResultDisabled(entry);
   let buttonClassName = "global-search-result flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left";
   if (active) {
     buttonClassName = "global-search-result global-search-result--active flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left";
-  }
-  if (disabled) {
-    buttonClassName = "global-search-result global-search-result--disabled flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left";
   }
   button.type = "button";
   button.id = resultId;
@@ -144,18 +107,6 @@ function createGlobalSearchResultButton(entry, active) {
   button.setAttribute("data-global-search-entry-id", entry.id);
   button.setAttribute("data-test-skedpal", "global-search-result");
   button.setAttribute("aria-selected", active ? "true" : "false");
-  if (disabled) {
-    button.dataset.globalSearchDisabled = "true";
-    button.setAttribute("data-global-search-disabled", "true");
-    button.setAttribute("aria-disabled", "true");
-    button.title = "Completed tasks cannot be zoomed to.";
-  }
-  applyGlobalSearchTaskResultBackground(button, entry);
-  if (holdLabel) {
-    button.dataset.globalSearchOnHold = "true";
-    button.setAttribute("data-global-search-on-hold", "true");
-    button.setAttribute("aria-label", `${entry.title}, ${holdLabel}`);
-  }
 
   const textWrap = document.createElement("span");
   textWrap.className = "min-w-0 flex-1";
@@ -171,30 +122,69 @@ function createGlobalSearchResultButton(entry, active) {
   title.setAttribute("data-test-skedpal", "global-search-result-title");
 
   titleRow.appendChild(title);
-  const taskMeta = createGlobalSearchTaskMeta(entry);
-  if (taskMeta) {
-    titleRow.appendChild(taskMeta);
-  }
-  if (holdLabel) {
-    titleRow.appendChild(createGlobalSearchHoldBadge(holdLabel));
-  }
   textWrap.appendChild(titleRow);
   button.appendChild(createGlobalSearchResultIcon(entry));
   button.appendChild(textWrap);
   return button;
 }
 
+function setClassNamePresence(node, className, present) {
+  if (!node) {return;}
+  const classes = new Set(String(node.className || "").split(/\s+/).filter(Boolean));
+  if (present) {
+    classes.add(className);
+  } else {
+    classes.delete(className);
+  }
+  node.className = Array.from(classes).join(" ");
+}
+
+function applyGlobalSearchTaskCardResultState(surface, entry, active) {
+  const resultId = getGlobalSearchResultId(entry.id);
+  surface.id = resultId;
+  surface.setAttribute("id", resultId);
+  surface.setAttribute("role", "option");
+  surface.dataset.globalSearchEntryId = entry.id;
+  surface.setAttribute("data-global-search-entry-id", entry.id);
+  surface.dataset.globalSearchTaskResult = "true";
+  surface.setAttribute("data-global-search-task-result", "true");
+  surface.setAttribute("aria-selected", active ? "true" : "false");
+  surface.dataset.globalSearchTaskPriority = String(Number(entry?.payload?.priority) || 0);
+  surface.setAttribute(
+    "data-global-search-task-priority",
+    String(Number(entry?.payload?.priority) || 0)
+  );
+  setClassNamePresence(surface, "global-search-result", true);
+  setClassNamePresence(surface, "global-search-result--task", true);
+  setClassNamePresence(surface, "global-search-result--active", active);
+}
+
+function createGlobalSearchTaskCardNode(entry, active) {
+  const task = findGlobalSearchTaskById(entry?.payload?.taskId || "");
+  if (!task) {
+    return createGlobalSearchResultButton(entry, active);
+  }
+  const taskCard = renderTaskCard(task, buildGlobalSearchTaskCardContext());
+  taskCard.className = `${taskCard.className} global-search-result-task-card`;
+  const surface = taskCard.querySelector('[data-test-skedpal="task-card-surface"]');
+  surface.dataset.globalSearchResultTaskSurface = "true";
+  surface.setAttribute("data-global-search-result-task-surface", "true");
+  applyGlobalSearchTaskCardResultState(surface, entry, active);
+  return taskCard;
+}
+
 function createGlobalSearchResultNode(controller, entry) {
   const wrap = document.createElement("div");
   wrap.className = "global-search-result-wrap relative";
   wrap.setAttribute("data-test-skedpal", "global-search-result-wrap");
-  const button = createGlobalSearchResultButton(entry, entry.id === controller.activeEntryId);
-  controller.renderedButtons.set(entry.id, button);
-  wrap.appendChild(button);
-  const menu = createGlobalSearchTaskActionMenu(entry);
-  if (menu) {
-    wrap.appendChild(menu);
-  }
+  const resultNode = entry?.kind === "task"
+    ? createGlobalSearchTaskCardNode(entry, entry.id === controller.activeEntryId)
+    : createGlobalSearchResultButton(entry, entry.id === controller.activeEntryId);
+  wrap.appendChild(resultNode);
+  const resultTarget = resultNode.dataset?.globalSearchEntryId
+    ? resultNode
+    : resultNode.querySelector?.("[data-global-search-entry-id]") || resultNode;
+  controller.renderedButtons.set(entry.id, resultTarget);
   return wrap;
 }
 
@@ -231,13 +221,14 @@ export function renderEmptyGlobalSearchState(resultsNode) {
 
 function updateGlobalSearchResultButtonState(button, active) {
   if (!button) {return;}
-  const disabled = button.dataset?.globalSearchDisabled === "true";
+  if (button.dataset?.globalSearchTaskResult === "true") {
+    setClassNamePresence(button, "global-search-result--active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
+    return;
+  }
   let className = "global-search-result flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left";
   if (active) {
     className = "global-search-result global-search-result--active flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left";
-  }
-  if (disabled) {
-    className = "global-search-result global-search-result--disabled flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left";
   }
   button.className = className;
   button.setAttribute("aria-selected", active ? "true" : "false");

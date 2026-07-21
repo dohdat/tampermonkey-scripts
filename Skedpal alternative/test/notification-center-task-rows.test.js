@@ -107,6 +107,7 @@ const {
   NOTIFICATION_TYPE_DUE_SOON,
   NOTIFICATION_TYPE_FIRST_UNSCHEDULED,
   NOTIFICATION_TYPE_MISSED,
+  NOTIFICATION_TYPE_OVERDUE,
   NOTIFICATION_TYPE_REMINDER,
   NOTIFICATION_TYPE_STALE_ONE_OFF,
   NOTIFICATION_TYPE_STREAK,
@@ -272,6 +273,97 @@ describe("notification center task rows", () => {
       findByTestId(wrapper, "notification-center-task-type-icon")[0].dataset.notificationType,
       NOTIFICATION_TYPE_DUE_SOON
     );
+  });
+
+  it("shows incomplete tasks with past deadlines as overdue notifications", () => {
+    const now = new Date(2026, 6, 21, 12, 0, 0);
+    const overdueDeadline = new Date(2026, 6, 20, 17, 0, 0).toISOString();
+    const futureDeadline = new Date(2026, 6, 22, 17, 0, 0).toISOString();
+    const overdueLabel = new Date(overdueDeadline).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric"
+    });
+    const rows = getNotificationTaskRows([
+      {
+        id: "overdue-task",
+        title: "File paperwork",
+        scheduleStatus: "unscheduled",
+        priority: 2,
+        durationMin: 30,
+        timeMapIds: [],
+        deadline: overdueDeadline,
+        repeat: { type: "none" }
+      },
+      {
+        id: "future-task",
+        title: "Future paperwork",
+        scheduleStatus: "unscheduled",
+        priority: 2,
+        durationMin: 30,
+        timeMapIds: [],
+        deadline: futureDeadline,
+        repeat: { type: "none" }
+      },
+      {
+        id: "completed-overdue-task",
+        title: "Done paperwork",
+        completed: true,
+        deadline: overdueDeadline,
+        repeat: { type: "none" }
+      }
+    ], { now });
+
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].id, "overdue-task");
+    assert.deepStrictEqual(rows[0].notificationTypes, [NOTIFICATION_TYPE_OVERDUE]);
+    assert.deepStrictEqual(rows[0].notificationSummaryTexts, [`Overdue: ${overdueLabel}`]);
+
+    const wrapper = buildNotificationCenterTaskRow(
+      rows[0],
+      buildNotificationTaskRowContext(rows)
+    );
+    const icon = findByTestId(wrapper, "notification-center-task-type-icon")[0];
+    assert.strictEqual(icon.dataset.notificationType, NOTIFICATION_TYPE_OVERDUE);
+    assert.strictEqual(icon.attributes["aria-label"], "Overdue deadline");
+    assert.strictEqual(
+      findByTestId(wrapper, "notification-center-task-summary-text-0")[0].textContent,
+      `Overdue: ${overdueLabel}`
+    );
+  });
+
+  it("merges overdue deadline notifications into existing task rows", () => {
+    const now = new Date(2026, 6, 21, 12, 0, 0);
+    const overdueDeadline = new Date(2026, 6, 20, 17, 0, 0).toISOString();
+    const pastReminder = new Date(now.getTime() - 3600000).toISOString();
+    const overdueLabel = new Date(overdueDeadline).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric"
+    });
+    const rows = getNotificationTaskRows([
+      {
+        id: "overdue-reminded-task",
+        title: "Call insurance",
+        scheduleStatus: "unscheduled",
+        priority: 2,
+        durationMin: 30,
+        timeMapIds: [],
+        deadline: overdueDeadline,
+        reminders: [{ remindAt: pastReminder, dismissedAt: "" }],
+        repeat: { type: "none" }
+      }
+    ], { now });
+
+    assert.strictEqual(rows.length, 1);
+    assert.deepStrictEqual(rows[0].notificationTypes, [
+      NOTIFICATION_TYPE_REMINDER,
+      NOTIFICATION_TYPE_OVERDUE
+    ]);
+    assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
+      "1 overdue reminder",
+      `Overdue: ${overdueLabel}`
+    ]);
   });
 
   it("adds and merges at-risk streak summaries for streak-enabled repeat tasks", () => {

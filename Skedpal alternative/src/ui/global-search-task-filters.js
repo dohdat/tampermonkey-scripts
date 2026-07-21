@@ -38,7 +38,12 @@ const COMPLETED_FILTER_MATCHERS = Object.freeze({
 
 function getActiveGlobalSearchFilterEntries(filters = {}) {
   return Object.entries(filters || {})
-    .map(([key, value]) => [key, String(value || "").trim()])
+    .flatMap(([key, value]) => {
+      if (Array.isArray(value)) {
+        return value.map((entry) => [key, String(entry || "").trim()]);
+      }
+      return [[key, String(value || "").trim()]];
+    })
     .filter(([, value]) => Boolean(value));
 }
 

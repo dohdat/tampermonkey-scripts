@@ -1,6 +1,12 @@
 export function getGlobalSearchFilterSignature(filters = {}) {
   const entries = Object.entries(filters || {})
-    .filter(([, value]) => String(value || "").trim())
+    .map(([key, value]) => [
+      key,
+      Array.isArray(value)
+        ? value.map((entry) => String(entry || "").trim()).filter(Boolean).sort()
+        : String(value || "").trim()
+    ])
+    .filter(([, value]) => Array.isArray(value) ? value.length > 0 : Boolean(value))
     .sort(([a], [b]) => a.localeCompare(b));
   return entries.length ? JSON.stringify(entries) : "";
 }
@@ -8,8 +14,13 @@ export function getGlobalSearchFilterSignature(filters = {}) {
 function cloneGlobalSearchFilters(filters = {}) {
   return Object.fromEntries(
     Object.entries(filters || {})
-      .filter(([, value]) => String(value || "").trim())
-      .map(([key, value]) => [key, String(value || "").trim()])
+      .map(([key, value]) => [
+        key,
+        Array.isArray(value)
+          ? [...new Set(value.map((entry) => String(entry || "").trim()).filter(Boolean))]
+          : String(value || "").trim()
+      ])
+      .filter(([, value]) => Array.isArray(value) ? value.length > 0 : Boolean(value))
   );
 }
 

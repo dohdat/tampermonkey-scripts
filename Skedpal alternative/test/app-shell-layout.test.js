@@ -183,6 +183,28 @@ describe("app shell layout", () => {
     );
   });
 
+  it("caps inline task TimeMap selects so long options do not stretch task cards", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes(".task-details__value{min-width:0;max-width:100%;")
+    );
+    assert.ok(
+      css.includes(".task-timemap-select{width:clamp(var(--size-110px),22ch,var(--size-210px));max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}")
+    );
+  });
+
+  it("keeps on-hold task cards neutral inside global search results", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes('.global-search-result-task-card.task-card--on-hold [data-test-skedpal="task-card-surface"]{border-color:rgba(var(--color-slate-600-rgb),.72);background-image:none}')
+    );
+    assert.ok(
+      css.includes(".global-search-result-task-card.task-card--on-hold .global-search-result--active{border-color:rgba(var(--color-slate-600-rgb),.82)}")
+    );
+  });
+
   it("styles clickable calendar modal detail values as interactive chips", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const modals = readProjectFile("pages", "partials", "modals.html");

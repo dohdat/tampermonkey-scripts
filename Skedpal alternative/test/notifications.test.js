@@ -206,6 +206,7 @@ const {
   TASK_IMAGE_DELETED_LABEL,
   TASK_LINK_ATTACHED_LABEL,
   TASK_DEADLINE_NOTIFICATION_SOURCE,
+  NOTIFICATION_TYPE_OVERDUE,
   STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY
 } = await import("../src/ui/constants.js");
 const {
@@ -1167,6 +1168,43 @@ describe("notifications", () => {
       syncNotificationToggleState();
       assert.strictEqual(badge.classList.contains("hidden"), false);
       assert.strictEqual(badge.classList.contains("bg-[color:var(--color-red-600)]"), true);
+      assert.strictEqual(badge.textContent, "1");
+    } finally {
+      Date.now = originalDateNow;
+    }
+  });
+
+  it("counts overdue deadline tasks on the red badge", () => {
+    const content = elements.get("notification-center-content");
+    const badge = elements.get("notification-toggle-badge");
+    const originalDateNow = Date.now;
+    const now = new Date(2026, 6, 21, 12, 0, 0);
+    const overdueDeadline = new Date(2026, 6, 20, 17, 0, 0).toISOString();
+
+    try {
+      Date.now = () => now.getTime();
+      state.settingsCache = { sections: [], subsections: {}, schedulingHorizonDays: 14 };
+      state.tasksCache = [
+        {
+          id: "overdue-deadline-task",
+          title: "Pay property taxes",
+          scheduleStatus: "unscheduled",
+          priority: 1,
+          durationMin: 30,
+          timeMapIds: [],
+          deadline: overdueDeadline,
+          repeat: { type: "none" }
+        }
+      ];
+
+      openNotificationCenter({ tab: "notifications" });
+      const dots = findByTestId(content, "notification-center-task-unread-dot");
+      const cards = findByTestId(content, "task-card");
+      const icons = findByTestId(content, "notification-center-task-type-icon");
+      assert.strictEqual(dots.length, 1);
+      assert.strictEqual(cards.length, 1);
+      assert.strictEqual(cards[0].dataset.taskId, "overdue-deadline-task");
+      assert.strictEqual(icons[0].dataset.notificationType, NOTIFICATION_TYPE_OVERDUE);
       assert.strictEqual(badge.textContent, "1");
     } finally {
       Date.now = originalDateNow;

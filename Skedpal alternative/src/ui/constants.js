@@ -37,7 +37,7 @@ export const RESCHEDULE_BUTTON_LABEL = "Reschedule", RESCHEDULE_BUTTON_LOADING_L
 export const REPORT_TIMEMAP_ASSIGNED_PREVIEW_COUNT = THREE;
 export const REPORT_REPEAT_TASK_PREVIEW_COUNT = THREE;
 export const REPORT_TIMEMAP_TASK_SEARCH_PLACEHOLDER = "Search tasks...";
-export const REPORT_TIMEMAP_SEARCH_DEBOUNCE_MS = 180, GLOBAL_SEARCH_DEBOUNCE_MS = 120;
+export const REPORT_TIMEMAP_SEARCH_DEBOUNCE_MS = 180, GLOBAL_SEARCH_DEBOUNCE_MS = 80;
 export const REPORT_REPEAT_DRAG_SOURCE_OPACITY = "0.6";
 export const REPORT_REPEAT_DROP_TARGET_OUTLINE = "2px solid rgba(163, 230, 53, 0.7)";
 export const REPORT_REPEAT_DROP_TARGET_OUTLINE_OFFSET = "2px";
@@ -142,7 +142,7 @@ export const UI_PRIORITY_COLOR_HEX_BY_VALUE = Object.freeze({
 export const TITLE_REMINDER_REGEX =
   /\bremind(?:er)?(?:\s+me)?\s+(?:in\s+)?(\d+(?:\.\d+)?)\s*(?:day|days|d)\b/i;
 export const TITLE_REMINDER_PREFIX_REGEX = /(?:^|\s)(remind(?:er)?(?:\s+me)?)(?:\s+(?:in|on|at|by))?\s+/i;
-export const NOTIFICATION_TYPE_ACTIVE = "active", NOTIFICATION_TYPE_DUE_SOON = "due-soon", NOTIFICATION_TYPE_FALLBACK = "fallback", NOTIFICATION_TYPE_FIRST_UNSCHEDULED = "first-unscheduled", NOTIFICATION_TYPE_MISSED = "missed", NOTIFICATION_TYPE_NEEDS_SCHEDULING = "needs-scheduling", NOTIFICATION_TYPE_REMINDER = "reminder", NOTIFICATION_TYPE_STALE_ONE_OFF = "stale-one-off", NOTIFICATION_TYPE_STREAK = "streak", FIRST_UNSCHEDULED_TASK_MESSAGE = "Next repeat has no available time slot", STALE_ONE_OFF_SUMMARY_MARKER = " has been in backlog for more than ", STALE_ONE_OFF_SUMMARY_PREFIX = "Review this one-off task:";
+export const NOTIFICATION_TYPE_ACTIVE = "active", NOTIFICATION_TYPE_DUE_SOON = "due-soon", NOTIFICATION_TYPE_FALLBACK = "fallback", NOTIFICATION_TYPE_FIRST_UNSCHEDULED = "first-unscheduled", NOTIFICATION_TYPE_MISSED = "missed", NOTIFICATION_TYPE_NEEDS_SCHEDULING = "needs-scheduling", NOTIFICATION_TYPE_OVERDUE = "overdue", NOTIFICATION_TYPE_REMINDER = "reminder", NOTIFICATION_TYPE_STALE_ONE_OFF = "stale-one-off", NOTIFICATION_TYPE_STREAK = "streak", FIRST_UNSCHEDULED_TASK_MESSAGE = "Next repeat has no available time slot", STALE_ONE_OFF_SUMMARY_MARKER = " has been in backlog for more than ", STALE_ONE_OFF_SUMMARY_PREFIX = "Review this one-off task:";
 export const STALE_ONE_OFF_SUMMARY_REGEX = /(?: has been in backlog for more than |^Review this one-off task:|^Review one-off:)/;
 
 export const editIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path d="M14.7 2.3a1 1 0 0 1 1.4 0l1.6 1.6a1 1 0 0 1 0 1.4l-9.2 9.2-3.3.7a.5.5 0 0 1-.6-.6l.7-3.3 9.2-9.2Z"></path><path d="M2.5 17.5h15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>`;

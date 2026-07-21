@@ -13,6 +13,7 @@ const runtimePageBundlePath = path.join(runtimeDir, "src", "ui", "page.bundle.js
 const runtimeIndexPath = path.join(runtimeDir, "pages", "index.html");
 const sourcePageScript = "../src/ui/page.js";
 const bundledPageScript = "../src/ui/page.bundle.js";
+const runtimeOauthClientId = (process.env.SKEDPAL_RUNTIME_OAUTH_CLIENT_ID || "").trim();
 const runtimeItems = [
   "manifest.json",
   "pages",
@@ -37,6 +38,18 @@ function copyRuntimeItem(itemName) {
     recursive: true,
     force: true
   });
+}
+
+function applyRuntimeManifestOverrides() {
+  if (!runtimeOauthClientId) {return;}
+  const runtimeManifestPath = path.join(runtimeDir, "manifest.json");
+  const manifest = JSON.parse(fs.readFileSync(runtimeManifestPath, "utf8"));
+  manifest.oauth2 = {
+    ...(manifest.oauth2 || {}),
+    client_id: runtimeOauthClientId
+  };
+  fs.writeFileSync(runtimeManifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  console.log("Applied runtime OAuth client override.");
 }
 
 async function bundlePageEntry() {
@@ -76,6 +89,7 @@ for (const itemName of runtimeItems) {
   copyRuntimeItem(itemName);
 }
 
+applyRuntimeManifestOverrides();
 await bundlePageEntry();
 pointRuntimeIndexAtBundle();
 

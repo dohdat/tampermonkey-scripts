@@ -1,18 +1,4 @@
-import { state } from "./state/page-state.js";
-import { buildTaskActionsMenu } from "./tasks/task-card.js";
 import { openTaskActionMenu } from "./tasks/task-list-menu.js";
-
-function findGlobalSearchTaskById(taskId = "") {
-  return (Array.isArray(state.tasksCache) ? state.tasksCache : [])
-    .find((task) => task?.id === taskId) || null;
-}
-
-export function createGlobalSearchTaskActionMenu(entry) {
-  const taskId = entry?.payload?.taskId || "";
-  if (entry?.kind !== "task" || !taskId || entry?.payload?.completed) {return null;}
-  const task = findGlobalSearchTaskById(taskId);
-  return task ? buildTaskActionsMenu(task) : null;
-}
 
 function findTaskMenuInNode(node, taskId = "") {
   if (!node || !taskId) {return null;}
@@ -22,10 +8,6 @@ function findTaskMenuInNode(node, taskId = "") {
     if (match) {return match;}
   }
   return null;
-}
-
-function isCompletedTaskEntry(entry) {
-  return entry?.kind === "task" && Boolean(entry?.payload?.completed);
 }
 
 function getContextMenuTaskTarget(event, controller) {
@@ -40,10 +22,6 @@ export function handleGlobalSearchResultContextMenu(event, controller, consumeEv
   if (event.target?.closest?.("[data-task-menu]")) {return false;}
   const { button, entry, taskId } = getContextMenuTaskTarget(event, controller);
   if (entry?.kind !== "task" || !taskId) {return false;}
-  if (isCompletedTaskEntry(entry)) {
-    consumeEvent(event);
-    return true;
-  }
   const menu = findTaskMenuInNode(button.parentElement, taskId);
   if (!menu) {return false;}
   consumeEvent(event);
@@ -63,6 +41,11 @@ function consumeTaskMenuClick(event) {
   event?.stopImmediatePropagation?.();
 }
 
+function consumeTaskCardPassiveControlClick(event) {
+  event?.stopPropagation?.();
+  event?.stopImmediatePropagation?.();
+}
+
 function createTaskMenuClickEvent(event, button) {
   return {
     ...event,
@@ -74,11 +57,30 @@ function createTaskMenuClickEvent(event, button) {
   };
 }
 
+function isNodeWithin(parent, node) {
+  if (!parent || !node) {return false;}
+  if (typeof parent.contains === "function") {return parent.contains(node);}
+  let current = node;
+  while (current) {
+    if (current === parent) {return true;}
+    current = current.parentElement || null;
+  }
+  return false;
+}
+
 function getTaskListClickHandler(options = {}) {
   if (typeof options.handleTaskListClick === "function") {
     return Promise.resolve(options.handleTaskListClick);
   }
   return import("./tasks/task-list-actions.js").then(({ handleTaskListClick }) => handleTaskListClick);
+}
+
+function findClosestTarget(event, selectors = []) {
+  for (const selector of selectors) {
+    const match = event.target?.closest?.(selector);
+    if (match) {return match;}
+  }
+  return null;
 }
 
 export function handleGlobalSearchResultMenuClick(event, options = {}) {
@@ -94,6 +96,38 @@ export function handleGlobalSearchResultMenuClick(event, options = {}) {
     })
     .catch((error) => console.error("Failed to handle global search task action.", error));
   return true;
+}
+
+export function handleGlobalSearchTaskCardControlClick(event, options = {}) {
+  const taskCard = event.target?.closest?.('[data-test-skedpal="task-card"]') || null;
+  if (!taskCard) {return false;}
+  const button =
+    findClosestTarget(event, ["[data-view-task-attachments]", "button"]);
+  if (button && isNodeWithin(taskCard, button)) {
+    const actionEvent = createTaskMenuClickEvent(event, button);
+    consumeTaskMenuClick(event);
+    void getTaskListClickHandler(options)
+      .then(async (handleTaskListClick) => {
+        await handleTaskListClick(actionEvent, { switchView: false });
+      })
+      .catch((error) => console.error("Failed to handle global search task control.", error));
+    return true;
+  }
+
+  const passiveControl = findClosestTarget(event, [
+    "select",
+    "input",
+    "textarea",
+    "a",
+    "label",
+    "[contenteditable='true']",
+    "[role='button']"
+  ]);
+  if (passiveControl && isNodeWithin(taskCard, passiveControl)) {
+    consumeTaskCardPassiveControlClick(event);
+    return true;
+  }
+  return false;
 }
 
 export function handleGlobalSearchResultMenuInput(event) {

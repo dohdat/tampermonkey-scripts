@@ -8,7 +8,8 @@ import { state } from "./state/page-state.js";
 import {
   handleGlobalSearchResultContextMenu,
   handleGlobalSearchResultMenuClick,
-  handleGlobalSearchResultMenuInput
+  handleGlobalSearchResultMenuInput,
+  handleGlobalSearchTaskCardControlClick
 } from "./global-search-task-menu.js";
 import {
   createGlobalSearchGroup,
@@ -54,7 +55,9 @@ function isGlobalSearchModalOpen(controller) {
 }
 
 function hasGlobalSearchActiveFilters(controller) {
-  return Object.values(controller.filters || {}).some((value) => String(value || "").trim());
+  return Object.values(controller.filters || {}).some((value) => Array.isArray(value)
+    ? value.some((entry) => String(entry || "").trim())
+    : String(value || "").trim());
 }
 
 function updateGlobalSearchBodyLock(controller, open) {
@@ -95,17 +98,36 @@ function ensureGlobalSearchActiveResultVisible(controller) {
   controller.renderedButtons.get(controller.activeEntryId)?.scrollIntoView?.({ block: "nearest" });
 }
 
-function syncGlobalSearchMatchCount(controller, query = "") {
+function hasGlobalSearchVisibleQuery(controller, query = "") {
+  return Boolean(String(query || "").trim()) || hasGlobalSearchActiveFilters(controller);
+}
+
+function syncGlobalSearchMatchCount(controller, query = "", { pending = false } = {}) {
   const node = controller.nodes.matchCount;
   if (!node) {return;}
-  const shouldShow = Boolean(String(query || "").trim()) || hasGlobalSearchActiveFilters(controller);
+  const shouldShow = hasGlobalSearchVisibleQuery(controller, query);
   node.classList?.toggle("hidden", !shouldShow);
-  node.textContent = shouldShow
-    ? `${controller.currentEntries.length} ${controller.currentEntries.length === 1 ? "match" : "matches"}`
-    : "";
+  node.classList?.toggle("global-search-match-count--pending", Boolean(pending && shouldShow));
+  if (!shouldShow) {
+    node.textContent = "";
+    return;
+  }
+  if (pending) {
+    node.textContent = "Searching...";
+    return;
+  }
+  node.textContent = `${controller.currentEntries.length} ${controller.currentEntries.length === 1 ? "match" : "matches"}`;
+}
+
+function syncGlobalSearchPendingState(controller, pending, query = controller.nodes.input?.value || "") {
+  controller.searchPending = Boolean(pending);
+  controller.nodes.results?.classList?.toggle?.("global-search-results--pending", controller.searchPending);
+  controller.nodes.results?.setAttribute?.("aria-busy", controller.searchPending ? "true" : "false");
+  syncGlobalSearchMatchCount(controller, query, { pending: controller.searchPending });
 }
 
 function syncGlobalSearchResults(controller, query = "") {
+  syncGlobalSearchPendingState(controller, false, query);
   controller.currentEntries = filterGlobalSearchEntries(
     getCachedGlobalSearchEntries(),
     query,
@@ -132,13 +154,25 @@ function syncGlobalSearchResults(controller, query = "") {
 }
 
 function clearGlobalSearchDebounce(controller) {
-  if (controller.searchDebounceTimer === null) {return;}
-  globalThis.clearTimeout(controller.searchDebounceTimer);
-  controller.searchDebounceTimer = null;
+  if (controller.searchDebounceTimer !== null) {
+    globalThis.clearTimeout(controller.searchDebounceTimer);
+    controller.searchDebounceTimer = null;
+  }
+  if (controller.searchPending) {
+    syncGlobalSearchPendingState(controller, false);
+  }
+}
+
+function flushGlobalSearchPendingResults(controller) {
+  if (controller.searchDebounceTimer === null) {return false;}
+  clearGlobalSearchDebounce(controller);
+  syncGlobalSearchResults(controller, controller.nodes.input?.value || "");
+  return true;
 }
 
 function scheduleGlobalSearchResultsSync(controller, query = "") {
   clearGlobalSearchDebounce(controller);
+  syncGlobalSearchPendingState(controller, true, query);
   controller.searchDebounceTimer = globalThis.setTimeout(() => {
     controller.searchDebounceTimer = null;
     if (controller.disposed) {return;}
@@ -250,16 +284,19 @@ function handleGlobalSearchOpenModalKeydown(event, controller) {
   }
   if (event.key === "ArrowDown") {
     consumeGlobalSearchEvent(event);
+    flushGlobalSearchPendingResults(controller);
     moveGlobalSearchActiveResult(controller, ACTIVE_RESULT_NEXT);
     return true;
   }
   if (event.key === "ArrowUp") {
     consumeGlobalSearchEvent(event);
+    flushGlobalSearchPendingResults(controller);
     moveGlobalSearchActiveResult(controller, ACTIVE_RESULT_PREVIOUS);
     return true;
   }
   if (event.key === "Enter" && !event.shiftKey) {
     consumeGlobalSearchEvent(event);
+    flushGlobalSearchPendingResults(controller);
     void activateGlobalSearchResult(controller);
     return true;
   }
@@ -289,6 +326,7 @@ function createGlobalSearchController({ saveSettingsFn = null } = {}) {
     currentEntries: [],
     renderedButtons: new Map(),
     searchDebounceTimer: null,
+    searchPending: false,
     saveSettingsFn,
     disposed: false,
     bodyWasLocked: false
@@ -328,22 +366,53 @@ function clearGlobalSearchFilters(controller, event) {
   applyGlobalSearchFilterState(controller, {});
 }
 
+function getGlobalSearchFilterOptionId(option) {
+  return option.dataset?.globalSearchFilter || option.getAttribute?.("data-global-search-filter") || "";
+}
+
+function getGlobalSearchFilterOptionValue(option) {
+  return option.dataset?.globalSearchFilterValue || option.getAttribute?.("data-global-search-filter-value") || "";
+}
+
+function getGlobalSearchMultiFilterValues(value) {
+  return (Array.isArray(value) ? value : [value])
+    .map((entry) => String(entry || "").trim())
+    .filter(Boolean);
+}
+
+function toggleGlobalSearchMultiFilterValue(currentValue, value) {
+  const currentValues = getGlobalSearchMultiFilterValues(currentValue);
+  return currentValues.includes(value)
+    ? currentValues.filter((entry) => entry !== value)
+    : [...currentValues, value];
+}
+
+function setGlobalSearchFilterValue(nextFilters, filterId, currentValue, value) {
+  if (filterId === "moreOptions") {
+    nextFilters[filterId] = toggleGlobalSearchMultiFilterValue(currentValue, value);
+    return;
+  }
+  nextFilters[filterId] = currentValue === value ? "" : value;
+}
+
+function pruneEmptyGlobalSearchFilter(nextFilters, filterId) {
+  const value = nextFilters[filterId];
+  if (Array.isArray(value) ? value.length > 0 : Boolean(value)) {return;}
+  delete nextFilters[filterId];
+}
+
 function selectGlobalSearchFilterOption(controller, option, event) {
-  const filterId = option.dataset?.globalSearchFilter || option.getAttribute?.("data-global-search-filter") || "";
+  const filterId = getGlobalSearchFilterOptionId(option);
   if (!filterId) {return false;}
-  const value = option.dataset?.globalSearchFilterValue || option.getAttribute?.("data-global-search-filter-value") || "";
-  const nextFilters = {
-    ...controller.filters,
-    [filterId]: controller.filters?.[filterId] === value ? "" : value
-  };
+  const value = getGlobalSearchFilterOptionValue(option);
+  const nextFilters = { ...controller.filters };
+  setGlobalSearchFilterValue(nextFilters, filterId, controller.filters?.[filterId], value);
   if (filterId === "deadline") {
     delete nextFilters.deadlineFrom;
     delete nextFilters.deadlineTo;
     controller.deadlineCustomOpen = false;
   }
-  if (!nextFilters[filterId]) {
-    delete nextFilters[filterId];
-  }
+  pruneEmptyGlobalSearchFilter(nextFilters, filterId);
   consumeGlobalSearchEvent(event);
   applyGlobalSearchFilterState(controller, nextFilters);
   return true;
@@ -413,7 +482,12 @@ function handleGlobalSearchFiltersClick(event, controller) {
 }
 
 function handleGlobalSearchTaskMenuClick(controller, event) {
-  return handleGlobalSearchResultMenuClick(event, {
+  if (handleGlobalSearchResultMenuClick(event, {
+    closeSearch: () => closeGlobalSearch(controller)
+  })) {
+    return true;
+  }
+  return handleGlobalSearchTaskCardControlClick(event, {
     closeSearch: () => closeGlobalSearch(controller)
   });
 }

@@ -3,19 +3,13 @@ import {
   NOTIFICATION_TYPE_DUE_SOON,
   NOTIFICATION_TYPE_FIRST_UNSCHEDULED,
   NOTIFICATION_TYPE_MISSED,
+  NOTIFICATION_TYPE_OVERDUE,
   NOTIFICATION_TYPE_REMINDER,
   NOTIFICATION_TYPE_STALE_ONE_OFF,
   NOTIFICATION_TYPE_STREAK,
-  MS_PER_DAY,
-  STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY,
-  STALE_ONE_OFF_TASK_DAYS_DEFAULT,
-  STALE_ONE_OFF_TASK_DAYS_MAX,
-  STALE_ONE_OFF_TASK_DAYS_MIN,
-  STALE_ONE_OFF_SUMMARY_MARKER,
   STALE_ONE_OFF_SUMMARY_REGEX,
   TASK_DEADLINE_NOTIFICATION_SOURCE,
   TASK_REPEAT_NONE,
-  TASK_STATUS_SCHEDULED,
   TASK_STATUS_UNSCHEDULED,
   calendarIconSvg,
   clockIconSvg,
@@ -30,6 +24,14 @@ import { state } from "./state/page-state.js";
 import { getMissedTaskRows } from "./report.js";
 import { renderTaskCard } from "./tasks/task-card.js";
 import { formatDueSoonDeadlineDate } from "./tasks/task-reminder-notification-summary.js";
+import { buildOverdueDeadlineSummary } from "./notification-overdue-deadline.js";
+import {
+  getStaleOneOffAgeDays,
+  getStaleOneOffNotificationEntries,
+  getStaleOneOffReferenceTime,
+  getStaleOneOffSummaryText,
+  getStaleOneOffThresholdDays
+} from "./notification-stale-one-off-rows.js";
 import { normalizeTimeMap } from "./utils.js";
 
 function formatMissedTaskMessage(row) {
@@ -109,94 +111,6 @@ function getReminderNotificationTotal(summary) {
     (Number(summary?.dueSoonNotificationCount) || 0);
 }
 
-function isNonRepeatingTask(task) {
-  return !task?.repeat || task.repeat.type === TASK_REPEAT_NONE;
-}
-
-function parseTaskTime(value) {
-  const time = Date.parse(value || "");
-  return Number.isFinite(time) ? time : Number.NaN;
-}
-
-function getStaleOneOffReferenceTime(task) {
-  return [
-    task?.startFrom,
-    task?.createdAt,
-    task?.deadline
-  ].reduce((oldestTime, value) => {
-    const time = parseTaskTime(value);
-    if (!Number.isFinite(time)) {return oldestTime;}
-    return Math.min(oldestTime, time);
-  }, Number.POSITIVE_INFINITY);
-}
-
-function getStaleOneOffAgeDays(task, nowTime) {
-  const referenceTime = getStaleOneOffReferenceTime(task);
-  if (!Number.isFinite(referenceTime) || referenceTime > nowTime) {return 0;}
-  return Math.floor((nowTime - referenceTime) / MS_PER_DAY);
-}
-
-function getStaleOneOffSnoozeEntry(task, settings = state.settingsCache) {
-  const taskId = task?.id ? String(task.id) : "";
-  const snoozes = settings?.[STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY];
-  if (!taskId || !snoozes || typeof snoozes !== "object") {return null;}
-  const entry = snoozes[taskId];
-  if (!entry) {return null;}
-  return typeof entry === "string" ? { dismissedAt: entry } : entry;
-}
-
-function getStaleOneOffSnoozeUntilTime(task, thresholdDays, settings = state.settingsCache) {
-  const entry = getStaleOneOffSnoozeEntry(task, settings);
-  const dismissedTime = Date.parse(entry?.dismissedAt || "");
-  if (!Number.isFinite(dismissedTime)) {return Number.NaN;}
-  const snoozeDays = Number(entry?.snoozeDays);
-  const effectiveDays = Number.isFinite(snoozeDays) && snoozeDays > 0
-    ? Math.round(snoozeDays)
-    : thresholdDays;
-  return dismissedTime + effectiveDays * MS_PER_DAY;
-}
-
-function isStaleOneOffSnoozed(task, nowTime, thresholdDays, settings = state.settingsCache) {
-  const snoozeUntil = getStaleOneOffSnoozeUntilTime(task, thresholdDays, settings);
-  return Number.isFinite(snoozeUntil) && nowTime < snoozeUntil;
-}
-
-function hasFutureActiveReminder(task, nowTime) {
-  const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
-  return reminders.some((entry) => {
-    if (!entry || entry.dismissedAt) {return false;}
-    const remindTime = Date.parse(entry.remindAt);
-    return Number.isFinite(remindTime) && remindTime > nowTime;
-  });
-}
-
-function getStaleOneOffThresholdDays(settings = state.settingsCache) {
-  const days = Number(settings?.staleOneOffTaskDays);
-  if (!Number.isFinite(days)) {return STALE_ONE_OFF_TASK_DAYS_DEFAULT;}
-  return Math.min(STALE_ONE_OFF_TASK_DAYS_MAX, Math.max(STALE_ONE_OFF_TASK_DAYS_MIN, Math.round(days)));
-}
-
-function isStaleOneOffTask(
-  task,
-  nowTime,
-  thresholdDays = STALE_ONE_OFF_TASK_DAYS_DEFAULT,
-  settings = state.settingsCache
-) {
-  if (!task || task.completed) {return false;}
-  if (!isNonRepeatingTask(task)) {return false;}
-  if (task.scheduleStatus === TASK_STATUS_SCHEDULED) {return false;}
-  if (parseTaskTime(task.startFrom) > nowTime) {return false;}
-  if (isStaleOneOffSnoozed(task, nowTime, thresholdDays, settings)) {return false;}
-  if (hasFutureActiveReminder(task, nowTime)) {return false;}
-  return getStaleOneOffAgeDays(task, nowTime) >= thresholdDays;
-}
-
-function getStaleOneOffSummaryText(task, thresholdDays = STALE_ONE_OFF_TASK_DAYS_DEFAULT) {
-  const safeThresholdDays = Math.max(1, Number(thresholdDays) || STALE_ONE_OFF_TASK_DAYS_DEFAULT);
-  const unit = safeThresholdDays === 1 ? "day" : "days";
-  return `This task${STALE_ONE_OFF_SUMMARY_MARKER}${safeThresholdDays} ${unit}. Please schedule it, complete it, or remove it.`;
-}
-
 function buildReminderNotificationSummaryTexts(summary) {
   const texts = [];
   const overdueReminderCount = Number(summary?.overdueReminderCount) || 0;
@@ -217,6 +131,7 @@ function getStreakSummaryText(streak) {
 function getNotificationTypeLabel(type) {
   if (type === NOTIFICATION_TYPE_FIRST_UNSCHEDULED) {return "Unscheduled occurrence";}
   if (type === NOTIFICATION_TYPE_MISSED) {return "Missed task";}
+  if (type === NOTIFICATION_TYPE_OVERDUE) {return "Overdue deadline";}
   if (type === NOTIFICATION_TYPE_DUE_SOON) {return "Due soon";}
   if (type === NOTIFICATION_TYPE_REMINDER) {return "Reminder";}
   if (type === NOTIFICATION_TYPE_STALE_ONE_OFF) {return "Old one-off task";}
@@ -227,6 +142,7 @@ function getNotificationTypeLabel(type) {
 function getNotificationTypeIconSvg(type) {
   if (type === NOTIFICATION_TYPE_FIRST_UNSCHEDULED) {return unscheduledIconSvg;}
   if (type === NOTIFICATION_TYPE_MISSED) {return clockIconSvg;}
+  if (type === NOTIFICATION_TYPE_OVERDUE) {return calendarIconSvg;}
   if (type === NOTIFICATION_TYPE_DUE_SOON) {return calendarIconSvg;}
   if (type === NOTIFICATION_TYPE_STREAK) {return streakIconSvg;}
   if (type === NOTIFICATION_TYPE_STALE_ONE_OFF) {return clockIconSvg;}
@@ -270,23 +186,31 @@ function isStaleOneOffSummaryText(summary) {
   return STALE_ONE_OFF_SUMMARY_REGEX.test(summary);
 }
 
+const SUMMARY_NOTIFICATION_TYPE_MATCHERS = Object.freeze([
+  { type: NOTIFICATION_TYPE_MISSED, matches: (summary) => summary.startsWith("Missed ") },
+  {
+    type: NOTIFICATION_TYPE_OVERDUE,
+    matches: (summary) => summary.startsWith("Overdue:") || summary === "Overdue deadline"
+  },
+  { type: NOTIFICATION_TYPE_REMINDER, matches: (summary) => summary.includes("overdue reminder") },
+  {
+    type: NOTIFICATION_TYPE_DUE_SOON,
+    matches: (summary) => summary.startsWith("Due soon:") || summary.includes("due soon notification")
+  },
+  { type: NOTIFICATION_TYPE_STALE_ONE_OFF, matches: isStaleOneOffSummaryText },
+  {
+    type: NOTIFICATION_TYPE_STREAK,
+    matches: (summary) => summary === "At risk" || summary === "Last chance"
+  }
+]);
+
+function getNotificationTypeFromSummaryText(text) {
+  const summary = String(text || "");
+  return SUMMARY_NOTIFICATION_TYPE_MATCHERS.find((entry) => entry.matches(summary))?.type || "";
+}
+
 function getNotificationTypesFromSummaryTexts(summaryTexts = []) {
-  const types = [];
-  summaryTexts.forEach((text) => {
-    const summary = String(text || "");
-    if (summary.startsWith("Missed ")) {
-      types.push(NOTIFICATION_TYPE_MISSED);
-    } else if (summary.includes("overdue reminder")) {
-      types.push(NOTIFICATION_TYPE_REMINDER);
-    } else if (summary.startsWith("Due soon:") || summary.includes("due soon notification")) {
-      types.push(NOTIFICATION_TYPE_DUE_SOON);
-    } else if (isStaleOneOffSummaryText(summary)) {
-      types.push(NOTIFICATION_TYPE_STALE_ONE_OFF);
-    } else if (summary === "At risk" || summary === "Last chance") {
-      types.push(NOTIFICATION_TYPE_STREAK);
-    }
-  });
-  return types;
+  return summaryTexts.map(getNotificationTypeFromSummaryText).filter(Boolean);
 }
 
 function getPrimaryNotificationType(row) {
@@ -495,6 +419,16 @@ function buildTaskReminderNotificationSummary(task, nowTime) {
   return summary;
 }
 
+function appendOverdueDeadlineSummary(existing, summary) {
+  if (!existing || !summary) {return;}
+  appendNotificationType(existing, NOTIFICATION_TYPE_OVERDUE);
+  appendNotificationSummary(existing, summary.summaryText);
+  setEarlierNotificationCreatedAt(
+    existing,
+    Number.isFinite(summary.deadlineTime) ? new Date(summary.deadlineTime).toISOString() : ""
+  );
+}
+
 export function getAtRiskStreakCount(tasks = state.tasksCache, options = {}) {
   const now = options.now instanceof Date ? options.now : new Date(options.now || Date.now());
   return (tasks || []).reduce((count, task) => {
@@ -510,27 +444,9 @@ function shouldSuppressMissedSummaryForTask(task, now) {
   return streak.isAtRisk;
 }
 
-function getTaskByIdMap(tasks = []) {
-  return new Map((tasks || []).filter((task) => task?.id).map((task) => [task.id, task]));
-}
-
-function getStaleOneOffNotificationTask(task, tasksById) {
-  const parentId = toText(task?.subtaskParentId);
-  if (!parentId) {return task;}
-  const parent = tasksById.get(parentId);
-  if (!parent || parent.completed) {return task;}
-  return parent;
-}
-
 function appendStaleOneOffRows(tasks, rows, rowsById, nowTime, thresholdDays, settings) {
-  const tasksById = getTaskByIdMap(tasks);
-  (tasks || []).forEach((task) => {
-    if (!isStaleOneOffTask(task, nowTime, thresholdDays, settings)) {return;}
-    const notificationTask = getStaleOneOffNotificationTask(task, tasksById);
-    if (notificationTask !== task &&
-      isStaleOneOffSnoozed(notificationTask, nowTime, thresholdDays, settings)) {
-      return;
-    }
+  getStaleOneOffNotificationEntries(tasks, nowTime, thresholdDays, settings)
+    .forEach(({ task, notificationTask }) => {
     const existing = rowsById.get(notificationTask?.id || "");
     if (existing) {
       appendStaleOneOffSummary(existing, notificationTask, nowTime, thresholdDays, task);
@@ -551,6 +467,31 @@ function appendStaleOneOffRows(tasks, rows, rowsById, nowTime, thresholdDays, se
 
 function isSchedulingDisabledTask(task, schedulingDisabledTaskIds) {
   return Boolean(task?.id && schedulingDisabledTaskIds?.has(task.id));
+}
+
+function appendOverdueDeadlineRows(tasks, rows, rowsById, nowTime) {
+  (tasks || []).forEach((task) => {
+    const overdueDeadlineSummary = buildOverdueDeadlineSummary(task, nowTime);
+    if (!overdueDeadlineSummary) {return;}
+    const existing = rowsById.get(task?.id || "");
+    if (existing) {
+      appendOverdueDeadlineSummary(existing, overdueDeadlineSummary);
+      return;
+    }
+    const overdueRow = buildReminderNotificationRow(task, {
+      earliestTime: overdueDeadlineSummary.deadlineTime
+    });
+    overdueRow.notificationTypes = [NOTIFICATION_TYPE_OVERDUE];
+    overdueRow.notificationSummaryTexts = [overdueDeadlineSummary.summaryText];
+    overdueRow.notificationCreatedAt =
+      Number.isFinite(overdueDeadlineSummary.deadlineTime)
+        ? new Date(overdueDeadlineSummary.deadlineTime).toISOString()
+        : "";
+    rows.push(overdueRow);
+    if (task?.id) {
+      rowsById.set(task.id, overdueRow);
+    }
+  });
 }
 
 export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) {
@@ -598,6 +539,7 @@ export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) 
     rows.push(reminderRow);
     rowsById.set(reminderRow.id, reminderRow);
   });
+  appendOverdueDeadlineRows(tasks, rows, rowsById, nowTime);
   (tasks || []).forEach((task) => {
     if (task?.completed) {return;}
     if (isSchedulingDisabledTask(task, schedulingDisabledTaskIds)) {return;}
@@ -623,14 +565,7 @@ export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) 
       rowsById.set(task.id, streakRow);
     }
   });
-  appendStaleOneOffRows(
-    (tasks || []).filter((task) => !isSchedulingDisabledTask(task, schedulingDisabledTaskIds)),
-    rows,
-    rowsById,
-    nowTime,
-    staleOneOffThresholdDays,
-    settings
-  );
+  appendStaleOneOffRows((tasks || []).filter((task) => !isSchedulingDisabledTask(task, schedulingDisabledTaskIds)), rows, rowsById, nowTime, staleOneOffThresholdDays, settings);
   return rows;
 }
 

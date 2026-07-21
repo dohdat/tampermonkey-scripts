@@ -43,7 +43,9 @@ function clearElementChildren(node) {
 
 function getGlobalSearchActiveFilterCount(filters = {}) {
   const activeKeys = Object.entries(filters || {})
-    .filter(([, value]) => String(value || "").trim())
+    .filter(([, value]) => Array.isArray(value)
+      ? value.some((entry) => String(entry || "").trim())
+      : String(value || "").trim())
     .map(([key]) => key);
   const deadlineRangeActive = activeKeys.includes("deadlineFrom") || activeKeys.includes("deadlineTo");
   return activeKeys
@@ -111,10 +113,19 @@ function getGlobalSearchFilterLabel(filterId = "", value = "") {
   return option?.label || "";
 }
 
+function getGlobalSearchFilterLabels(filterId = "", value = "") {
+  if (!Array.isArray(value)) {
+    const label = getGlobalSearchFilterLabel(filterId, value);
+    return label ? [label] : [];
+  }
+  return value
+    .map((entry) => getGlobalSearchFilterLabel(filterId, entry))
+    .filter(Boolean);
+}
+
 function getGlobalSearchSavedFilterName(filters = {}) {
   const labels = Object.entries(filters || {})
-    .map(([key, value]) => getGlobalSearchFilterLabel(key, value))
-    .filter(Boolean);
+    .flatMap(([key, value]) => getGlobalSearchFilterLabels(key, value));
   if (filters.deadlineFrom || filters.deadlineTo) {
     labels.push("Custom deadline");
   }
@@ -175,7 +186,9 @@ function appendGlobalSearchFilterOptionMarker(button, iconType) {
 
 function createGlobalSearchFilterOptionButton(definition, option, selectedValue) {
   const button = document.createElement("button");
-  const selected = option.value === selectedValue;
+  const selected = Array.isArray(selectedValue)
+    ? selectedValue.includes(option.value)
+    : option.value === selectedValue;
   const tone = getGlobalSearchFilterOptionTone(definition.id, option.value);
   button.type = "button";
   button.className = selected
@@ -333,7 +346,7 @@ function appendGlobalSearchFilterGroupLabel(section, labelText) {
 }
 
 function createGlobalSearchFilterGroup(controller, definition) {
-  const selectedValue = String(controller.filters?.[definition.id] || "");
+  const selectedValue = controller.filters?.[definition.id] || "";
   const options = getDynamicGlobalSearchFilterOptions(definition).filter((option) => option.value);
   if (definition.id === "deadline") {
     return createGlobalSearchDeadlineGroup(controller, definition);
@@ -389,6 +402,7 @@ function createGlobalSearchMoreOptionsCluster(definition, labelText, options, se
   list.className = "global-search-filter-options";
   list.setAttribute("data-test-skedpal", "global-search-filter-options");
   list.setAttribute("role", "listbox");
+  list.setAttribute("aria-multiselectable", "true");
   list.setAttribute("aria-label", `${definition.label} ${labelText} options`);
   options.forEach((option) => {
     list.appendChild(createGlobalSearchFilterOptionButton(definition, option, selectedValue));
@@ -430,7 +444,8 @@ function createGlobalSearchMoreOptionsGroup(controller, definition, options, sel
   const open = Boolean(controller.moreOptionsOpen);
   const childDefinitions = UI_GLOBAL_SEARCH_FILTER_DEFS.filter((entry) => entry.parent === definition.id);
   const childActive = childDefinitions.some((entry) => Boolean(controller.filters?.[entry.id]));
-  section.appendChild(createGlobalSearchMoreOptionsToggle(controller, Boolean(selectedValue || childActive)));
+  const selected = Array.isArray(selectedValue) ? selectedValue.length > 0 : Boolean(selectedValue);
+  section.appendChild(createGlobalSearchMoreOptionsToggle(controller, Boolean(selected || childActive)));
   if (!open) {return section;}
 
   section.appendChild(createGlobalSearchMoreOptionsClusters(definition, options, selectedValue));

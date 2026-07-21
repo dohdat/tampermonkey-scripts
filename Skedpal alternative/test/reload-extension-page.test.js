@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 
 const rootDir = process.cwd();
+const execFileAsync = promisify(execFile);
 
 describe("extension reload helper", () => {
   it("packages a private reload page that calls chrome.runtime.reload", async () => {
@@ -45,6 +48,38 @@ describe("extension reload helper", () => {
     assert.match(script, /minify: true/);
     assert.match(script, /markup\.replace\(sourcePageScript, bundledPageScript\)/);
     assert.match(script, /const bundledPageScript = "\.\.\/src\/ui\/page\.bundle\.js"/);
+    assert.match(script, /SKEDPAL_RUNTIME_OAUTH_CLIENT_ID/);
+    assert.match(script, /Applied runtime OAuth client override/);
+  });
+
+  it("can stamp a release-only OAuth client into the synced runtime manifest", async function () {
+    this.timeout(10000);
+
+    const releaseClientId = "release-client.apps.googleusercontent.com";
+    const runtimeDir = path.join(rootDir, `out-runtime-override-test-${process.pid}-${Date.now()}`);
+
+    try {
+      await execFileAsync(process.execPath, [path.join(rootDir, "scripts", "sync-runtime.mjs")], {
+        cwd: rootDir,
+        env: {
+          ...process.env,
+          SKEDPAL_RUNTIME_DIR: runtimeDir,
+          SKEDPAL_RUNTIME_OAUTH_CLIENT_ID: releaseClientId
+        }
+      });
+
+      const [runtimeManifestText, sourceManifestText] = await Promise.all([
+        fs.readFile(path.join(runtimeDir, "manifest.json"), "utf8"),
+        fs.readFile(path.join(rootDir, "manifest.json"), "utf8")
+      ]);
+      const runtimeManifest = JSON.parse(runtimeManifestText);
+      const sourceManifest = JSON.parse(sourceManifestText);
+
+      assert.equal(runtimeManifest.oauth2.client_id, releaseClientId);
+      assert.notEqual(sourceManifest.oauth2.client_id, releaseClientId);
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
+    }
   });
 
   it("targets regular Chrome without forcing the debug profile", async () => {

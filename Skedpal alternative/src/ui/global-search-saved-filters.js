@@ -1,3 +1,5 @@
+const SAVED_FILTER_DROP_MIDPOINT_RATIO = 0.5;
+
 export function getGlobalSearchFilterSignature(filters = {}) {
   const entries = Object.entries(filters || {})
     .map(([key, value]) => [
@@ -53,6 +55,25 @@ function getEventTargetDataValue(target, dataKey, attrName) {
   return target?.dataset?.[dataKey] || target?.getAttribute?.(attrName) || "";
 }
 
+function getSavedGlobalSearchFilterRow(target) {
+  return target?.closest?.("[data-global-search-saved-filter-row-id]") || null;
+}
+
+function getSavedGlobalSearchFilterRowId(row) {
+  return getEventTargetDataValue(
+    row,
+    "globalSearchSavedFilterRowId",
+    "data-global-search-saved-filter-row-id"
+  );
+}
+
+function clearSavedGlobalSearchFilterDropTarget(controller) {
+  const target = controller.savedFilterDropTarget;
+  target?.classList?.remove("global-search-saved-filter-row--drop-before");
+  target?.classList?.remove("global-search-saved-filter-row--drop-after");
+  controller.savedFilterDropTarget = null;
+}
+
 function saveCurrentGlobalSearchFilters(controller, event, actions) {
   if (!actions.hasActiveFilters(controller)) {return false;}
   const signature = getGlobalSearchFilterSignature(controller.filters);
@@ -71,6 +92,22 @@ function saveCurrentGlobalSearchFilters(controller, event, actions) {
   }
   actions.syncFilters(controller);
   actions.focusInput(controller);
+  return true;
+}
+
+function reorderSavedGlobalSearchFilters(controller, sourceId = "", targetId = "", placeAfter = false) {
+  if (!sourceId || !targetId || sourceId === targetId || !Array.isArray(controller.savedFilters)) {return false;}
+  const originalOrder = controller.savedFilters.map((entry) => entry.id).join("\n");
+  const sourceIndex = controller.savedFilters.findIndex((entry) => entry.id === sourceId);
+  const targetIndex = controller.savedFilters.findIndex((entry) => entry.id === targetId);
+  if (sourceIndex < 0 || targetIndex < 0) {return false;}
+  const nextSavedFilters = [...controller.savedFilters];
+  const [moved] = nextSavedFilters.splice(sourceIndex, 1);
+  const targetIndexAfterRemoval = nextSavedFilters.findIndex((entry) => entry.id === targetId);
+  const insertIndex = targetIndexAfterRemoval + (placeAfter ? 1 : 0);
+  nextSavedFilters.splice(insertIndex, 0, moved);
+  if (nextSavedFilters.map((entry) => entry.id).join("\n") === originalOrder) {return false;}
+  controller.savedFilters = nextSavedFilters;
   return true;
 }
 
@@ -198,6 +235,70 @@ export function handleGlobalSearchSavedFilterClick(event, controller, actions) {
 
   const savedFilterSave = event.target?.closest?.("[data-global-search-saved-filter-save]");
   return savedFilterSave ? saveCurrentGlobalSearchFilters(controller, event, actions) : false;
+}
+
+export function handleGlobalSearchSavedFilterDragStart(event, controller) {
+  const row = getSavedGlobalSearchFilterRow(event.target);
+  const savedFilterId = getSavedGlobalSearchFilterRowId(row);
+  if (!row || !savedFilterId || controller.renamingSavedFilterId === savedFilterId) {return false;}
+  event.dataTransfer?.setData?.("text/plain", savedFilterId);
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = "move";
+  }
+  controller.draggingSavedFilterId = savedFilterId;
+  row.classList?.add("global-search-saved-filter-row--dragging");
+  return true;
+}
+
+export function handleGlobalSearchSavedFilterDragOver(event, controller) {
+  const draggingId = controller.draggingSavedFilterId || event.dataTransfer?.getData?.("text/plain") || "";
+  if (!draggingId) {return false;}
+  const row = getSavedGlobalSearchFilterRow(event.target);
+  const targetId = getSavedGlobalSearchFilterRowId(row);
+  if (!row || !targetId || targetId === draggingId) {
+    clearSavedGlobalSearchFilterDropTarget(controller);
+    return false;
+  }
+  event.preventDefault?.();
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = "move";
+  }
+  const rect = row.getBoundingClientRect?.();
+  const placeAfter = rect
+    ? event.clientY > rect.top + rect.height * SAVED_FILTER_DROP_MIDPOINT_RATIO
+    : false;
+  clearSavedGlobalSearchFilterDropTarget(controller);
+  row.classList?.add(placeAfter
+    ? "global-search-saved-filter-row--drop-after"
+    : "global-search-saved-filter-row--drop-before");
+  controller.savedFilterDropTarget = row;
+  controller.savedFilterDropAfter = placeAfter;
+  return true;
+}
+
+export function handleGlobalSearchSavedFilterDrop(event, controller, actions) {
+  const draggingId = controller.draggingSavedFilterId || event.dataTransfer?.getData?.("text/plain") || "";
+  const row = getSavedGlobalSearchFilterRow(event.target);
+  const targetId = getSavedGlobalSearchFilterRowId(row);
+  clearSavedGlobalSearchFilterDropTarget(controller);
+  if (!draggingId || !targetId || draggingId === targetId) {return false;}
+  actions.consumeEvent(event);
+  if (!reorderSavedGlobalSearchFilters(controller, draggingId, targetId, Boolean(controller.savedFilterDropAfter))) {
+    return false;
+  }
+  actions.persistSavedFilters?.(controller);
+  actions.syncFilters(controller);
+  actions.focusInput(controller);
+  return true;
+}
+
+export function handleGlobalSearchSavedFilterDragEnd(event, controller) {
+  const row = getSavedGlobalSearchFilterRow(event.target);
+  row?.classList?.remove("global-search-saved-filter-row--dragging");
+  clearSavedGlobalSearchFilterDropTarget(controller);
+  controller.draggingSavedFilterId = "";
+  controller.savedFilterDropAfter = false;
+  return true;
 }
 
 export function handleGlobalSearchSavedFilterInput(event, controller, actions) {

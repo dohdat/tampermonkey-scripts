@@ -577,6 +577,11 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".global-search-saved-filter-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:var(--size-26px)}")
     );
+    assert.ok(css.includes('.global-search-saved-filter-row[draggable="true"]{cursor:grab}'));
+    assert.ok(css.includes('.global-search-saved-filter-row--dragging{opacity:.58}'));
+    assert.ok(
+      css.includes('.global-search-saved-filter-row--drop-before::before,.global-search-saved-filter-row--drop-after::after{content:"";position:absolute;left:0;right:0;height:var(--size-2px);border-radius:999px;background:var(--color-lime-300);box-shadow:0 0 var(--size-8px) rgba(var(--color-lime-300-rgb),.45);pointer-events:none}')
+    );
     assert.ok(
       css.includes(".global-search-main{grid-column:2;display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0}")
     );

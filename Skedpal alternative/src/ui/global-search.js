@@ -27,6 +27,7 @@ import {
   handleGlobalSearchSavedFilterInput,
   handleGlobalSearchSavedFilterKeydown
 } from "./global-search-saved-filters.js";
+import { registerGlobalSearchSavedFilterDragListeners } from "./global-search-saved-filter-drag-listeners.js";
 import {
   getCachedGlobalSearchEntries,
   filterGlobalSearchEntries,
@@ -375,6 +376,9 @@ function createGlobalSearchController({ saveSettingsFn = null } = {}) {
     renderedButtons: new Map(),
     searchDebounceTimer: null,
     searchPending: false,
+    draggingSavedFilterId: "",
+    savedFilterDropTarget: null,
+    savedFilterDropAfter: false,
     saveSettingsFn,
     disposed: false,
     bodyWasLocked: false
@@ -615,6 +619,7 @@ function registerGlobalSearchListeners(controller) {
   filters?.addEventListener("input", handleFiltersInput);
   filters?.addEventListener("change", handleFiltersChange); filters?.addEventListener("focusout", handleFiltersChange);
   filters?.addEventListener("keydown", handleFiltersKeydown);
+  const cleanupSavedFilterDragListeners = registerGlobalSearchSavedFilterDragListeners(filters, controller, createGlobalSearchSavedFilterActions);
   results.addEventListener("click", handleResultsClick);
   results.addEventListener("contextmenu", handleResultsContextMenu);
   results.addEventListener("input", handleResultsInput);
@@ -632,6 +637,7 @@ function registerGlobalSearchListeners(controller) {
     filters?.removeEventListener("change", handleFiltersChange);
     filters?.removeEventListener("focusout", handleFiltersChange);
     filters?.removeEventListener("keydown", handleFiltersKeydown);
+    cleanupSavedFilterDragListeners();
     results.removeEventListener("click", handleResultsClick);
     results.removeEventListener("contextmenu", handleResultsContextMenu);
     results.removeEventListener("input", handleResultsInput);

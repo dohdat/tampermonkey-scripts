@@ -276,6 +276,10 @@ const {
 const {
   getGlobalSearchFilterSignature,
   handleGlobalSearchSavedFilterClick,
+  handleGlobalSearchSavedFilterDragEnd,
+  handleGlobalSearchSavedFilterDragOver,
+  handleGlobalSearchSavedFilterDragStart,
+  handleGlobalSearchSavedFilterDrop,
   handleGlobalSearchSavedFilterInput,
   handleGlobalSearchSavedFilterKeydown,
   normalizeGlobalSearchSavedFilters
@@ -1751,6 +1755,129 @@ describe("global search", () => {
     }, controller, actions), false);
   });
 
+  it("reorders saved filters by dragging rows", () => {
+    const controller = {
+      savedFilters: [
+        { id: "session-1", filters: { priority: "1" }, name: "P1" },
+        { id: "session-2", filters: { priority: "2" }, name: "P2" },
+        { id: "session-3", filters: { priority: "3" }, name: "P3" }
+      ],
+      renamingSavedFilterId: "",
+      draggingSavedFilterId: "",
+      savedFilterDropTarget: null,
+      savedFilterDropAfter: false
+    };
+    const calls = [];
+    const actions = {
+      consumeEvent() {
+        calls.push("consume");
+      },
+      focusInput() {
+        calls.push("focus");
+      },
+      persistSavedFilters() {
+        calls.push("persist");
+      },
+      syncFilters() {
+        calls.push("sync");
+      }
+    };
+    const firstRow = new FakeElement("div");
+    firstRow.setAttribute("data-global-search-saved-filter-row-id", "session-1");
+    firstRow.getBoundingClientRect = () => ({ top: 0, height: 24 });
+    const thirdRow = new FakeElement("div");
+    thirdRow.setAttribute("data-global-search-saved-filter-row-id", "session-3");
+    thirdRow.getBoundingClientRect = () => ({ top: 48, height: 24 });
+    const secondRow = new FakeElement("div");
+    secondRow.setAttribute("data-global-search-saved-filter-row-id", "session-2");
+    secondRow.getBoundingClientRect = () => ({ top: 24, height: 24 });
+    const dataTransfer = {
+      data: {},
+      setData(type, value) {
+        this.data[type] = value;
+      },
+      getData(type) {
+        return this.data[type] || "";
+      }
+    };
+
+    assert.strictEqual(handleGlobalSearchSavedFilterDragStart({
+      target: new FakeElement("div"),
+      dataTransfer
+    }, controller), false);
+    controller.renamingSavedFilterId = "session-2";
+    assert.strictEqual(handleGlobalSearchSavedFilterDragStart({
+      target: secondRow,
+      dataTransfer
+    }, controller), false);
+    controller.renamingSavedFilterId = "";
+    assert.strictEqual(handleGlobalSearchSavedFilterDragOver({
+      target: secondRow,
+      dataTransfer
+    }, controller), false);
+
+    assert.strictEqual(handleGlobalSearchSavedFilterDragStart({
+      target: firstRow,
+      dataTransfer
+    }, controller), true);
+    assert.strictEqual(controller.draggingSavedFilterId, "session-1");
+    assert.strictEqual(dataTransfer.data["text/plain"], "session-1");
+    assert.strictEqual(dataTransfer.effectAllowed, "move");
+    assert.strictEqual(firstRow.classList.contains("global-search-saved-filter-row--dragging"), true);
+    assert.strictEqual(handleGlobalSearchSavedFilterDragOver({
+      target: firstRow,
+      dataTransfer
+    }, controller), false);
+
+    let prevented = false;
+    assert.strictEqual(handleGlobalSearchSavedFilterDragOver({
+      target: thirdRow,
+      clientY: 72,
+      dataTransfer,
+      preventDefault() {
+        prevented = true;
+      }
+    }, controller), true);
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(dataTransfer.dropEffect, "move");
+    assert.strictEqual(thirdRow.classList.contains("global-search-saved-filter-row--drop-after"), true);
+
+    assert.strictEqual(handleGlobalSearchSavedFilterDrop({
+      target: thirdRow,
+      dataTransfer
+    }, controller, actions), true);
+    assert.deepStrictEqual(controller.savedFilters.map((entry) => entry.id), [
+      "session-2",
+      "session-3",
+      "session-1"
+    ]);
+    assert.deepStrictEqual(calls, ["consume", "persist", "sync", "focus"]);
+
+    assert.strictEqual(handleGlobalSearchSavedFilterDragEnd({ target: firstRow }, controller), true);
+    assert.strictEqual(controller.draggingSavedFilterId, "");
+    assert.strictEqual(firstRow.classList.contains("global-search-saved-filter-row--dragging"), false);
+    assert.strictEqual(thirdRow.classList.contains("global-search-saved-filter-row--drop-after"), false);
+
+    controller.savedFilters = [
+      { id: "session-1", filters: { priority: "1" }, name: "P1" },
+      { id: "session-2", filters: { priority: "2" }, name: "P2" }
+    ];
+    calls.length = 0;
+    assert.strictEqual(handleGlobalSearchSavedFilterDragStart({ target: firstRow, dataTransfer }, controller), true);
+    assert.strictEqual(handleGlobalSearchSavedFilterDragOver({
+      target: secondRow,
+      clientY: 24,
+      dataTransfer,
+      preventDefault() {}
+    }, controller), true);
+    assert.strictEqual(handleGlobalSearchSavedFilterDrop({
+      target: secondRow,
+      dataTransfer
+    }, controller, actions), false);
+    assert.deepStrictEqual(controller.savedFilters.map((entry) => entry.id), ["session-1", "session-2"]);
+    assert.deepStrictEqual(calls, ["consume"]);
+  });
+
   it("hydrates saved filters from settings and continues persisted ids", async () => {
     assert.deepStrictEqual(
       normalizeGlobalSearchSavedFilters([
@@ -1800,6 +1927,10 @@ describe("global search", () => {
         return settings;
       }
     });
+    assert.strictEqual(typeof filters.listeners.dragstart, "function");
+    assert.strictEqual(typeof filters.listeners.dragover, "function");
+    assert.strictEqual(typeof filters.listeners.drop, "function");
+    assert.strictEqual(typeof filters.listeners.dragend, "function");
 
     trigger.listeners.click(createHandledEvent());
     assert.deepStrictEqual(
@@ -1822,6 +1953,9 @@ describe("global search", () => {
     );
 
     filterToggle.listeners.click(createHandledEvent());
+    const savedFilterRow = findByTestAttr(filters, "global-search-saved-filter-row");
+    assert.strictEqual(savedFilterRow?.draggable, true);
+    assert.strictEqual(savedFilterRow?.attributes["data-global-search-saved-filter-row-id"], "session-7");
     assert.strictEqual(findByTestAttr(filters, "global-search-saved-filter-label")?.textContent, "Middle");
 
     const priorityOption = findAllByTestAttr(filters, "global-search-filter-option")
@@ -1838,6 +1972,41 @@ describe("global search", () => {
       { id: "session-7", filters: { priority: "3" }, name: "Middle" },
       { id: "session-8", filters: { priority: "5" } }
     ]);
+    const savedFilterRows = findAllByTestAttr(filters, "global-search-saved-filter-row");
+    assert.strictEqual(savedFilterRows.length, 2);
+    savedFilterRows[0].getBoundingClientRect = () => ({ top: 0, height: 24 });
+    savedFilterRows[1].getBoundingClientRect = () => ({ top: 24, height: 24 });
+    const dragDataTransfer = {
+      data: {},
+      setData(type, value) {
+        this.data[type] = value;
+      },
+      getData(type) {
+        return this.data[type] || "";
+      }
+    };
+    filters.listeners.dragstart({
+      target: savedFilterRows[0],
+      dataTransfer: dragDataTransfer
+    });
+    filters.listeners.dragover({
+      ...createHandledEvent({ clientY: 48 }),
+      target: savedFilterRows[1],
+      dataTransfer: dragDataTransfer
+    });
+    filters.listeners.drop({
+      ...createHandledEvent(),
+      target: savedFilterRows[1],
+      dataTransfer: dragDataTransfer
+    });
+    filters.listeners.dragend({
+      target: savedFilterRows[0]
+    });
+    await state.pendingSettingsSave;
+    assert.deepStrictEqual(
+      savedSettings.at(-1)?.globalSearchSavedFilters.map((entry) => entry.id),
+      ["session-8", "session-7"]
+    );
     assert.deepStrictEqual(
       findAllGlobalSearchResults(results)
         .filter((node) => String(node.dataset.globalSearchEntryId || "").startsWith("saved-filter:"))
@@ -1846,6 +2015,10 @@ describe("global search", () => {
     );
 
     cleanup();
+    assert.strictEqual(filters.listeners.dragstart, undefined);
+    assert.strictEqual(filters.listeners.dragover, undefined);
+    assert.strictEqual(filters.listeners.drop, undefined);
+    assert.strictEqual(filters.listeners.dragend, undefined);
   });
 
   it("refreshes saved filters from settings after delayed settings hydration", () => {

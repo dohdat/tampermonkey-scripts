@@ -497,6 +497,9 @@ function createGlobalSearchSavedFilterSaveButton(activeCount, currentFilterSaved
 function createGlobalSearchSavedFilterChip(savedFilter, activeSignature) {
   const row = document.createElement("div");
   row.className = "global-search-saved-filter-row";
+  row.draggable = true;
+  row.dataset.globalSearchSavedFilterRowId = savedFilter.id;
+  row.setAttribute("data-global-search-saved-filter-row-id", savedFilter.id);
   row.setAttribute("data-test-skedpal", "global-search-saved-filter-row");
 
   const filterSignature = getGlobalSearchFilterSignature(savedFilter.filters);
@@ -545,6 +548,8 @@ function createGlobalSearchSavedFilterChip(savedFilter, activeSignature) {
 function createGlobalSearchSavedFilterRenameInput(savedFilter) {
   const row = document.createElement("div");
   row.className = "global-search-saved-filter-row global-search-saved-filter-row--editing";
+  row.dataset.globalSearchSavedFilterRowId = savedFilter.id;
+  row.setAttribute("data-global-search-saved-filter-row-id", savedFilter.id);
   row.setAttribute("data-test-skedpal", "global-search-saved-filter-row");
 
   const input = document.createElement("input");

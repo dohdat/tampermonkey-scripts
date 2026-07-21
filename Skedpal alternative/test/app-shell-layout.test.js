@@ -1114,10 +1114,10 @@ describe("app shell layout", () => {
 
     assert.ok(markup.includes('data-test-skedpal="notification-toggle"'));
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-icon"'));
-    assert.ok(markup.includes('viewBox="0 0 24 24" width="22" height="22" fill="currentColor" data-test-skedpal="notification-toggle-icon"'));
+    assert.ok(markup.includes('viewBox="0 0 24 24" width="24" height="24" fill="currentColor" data-test-skedpal="notification-toggle-icon"'));
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-badge"'));
-    assert.ok(markup.includes('class="notification-toggle-badge absolute hidden h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[color:var(--color-red-600)] px-[3px] text-[9px] font-semibold leading-none text-white"'));
-    assert.ok(css.includes(".notification-toggle-badge{top:var(--size-2px);right:var(--size-2px);height:var(--size-16px);min-width:var(--size-16px);padding:0 var(--size-3px);border:var(--size-1px) solid var(--color-white);box-sizing:border-box;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.92),0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.28);font-size:9px;z-index:1}"));
+    assert.ok(markup.includes('class="notification-toggle-badge absolute hidden h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[color:var(--color-red-600)] px-[2px] text-[9px] font-semibold leading-none text-white"'));
+    assert.ok(css.includes(".notification-toggle-badge{top:calc(var(--size-3px) + var(--size-2px));right:calc(var(--size-3px) + var(--size-2px));height:var(--size-15px);min-width:var(--size-15px);padding:0 var(--size-2px);border:0;box-sizing:border-box;box-shadow:0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.28);font-size:9px;z-index:1}"));
     assert.ok(css.includes('[data-test-skedpal="notification-toggle-icon"],[data-test-skedpal="notification-toggle-header-icon"]{overflow:visible;color:currentColor}'));
     assert.ok(markup.includes('data-test-skedpal="notifications-view"'));
     assert.ok(markup.includes('data-test-skedpal="notifications-view-header"'));

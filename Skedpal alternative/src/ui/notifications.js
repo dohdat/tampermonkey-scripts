@@ -67,6 +67,21 @@ function buildNotificationToggleLabel(issueCount) {
   return `Notifications (${labelCount} ${noun})`;
 }
 
+function getNotificationBadgeCountNode(badge) {
+  if (!badge) {return null;}
+  const existing = badge.querySelector?.(".notification-toggle-badge__count");
+  if (existing) {return existing;}
+  if (typeof document?.createElement !== "function" || typeof badge.appendChild !== "function") {
+    return badge;
+  }
+  const count = document.createElement("span");
+  count.className = "notification-toggle-badge__count";
+  count.setAttribute?.("data-test-skedpal", "notification-toggle-badge-count");
+  badge.textContent = "";
+  badge.appendChild(count);
+  return count;
+}
+
 function getVisibleNotificationSelectReadIds(content) {
   if (typeof content?.querySelectorAll !== "function") {return [];}
   return [...content.querySelectorAll("[data-notification-select]")]
@@ -447,7 +462,10 @@ export function syncNotificationToggleState() {
         ? `${NOTIFICATION_BADGE_CAP}+`
         : String(issueCount);
     }
-    badge.textContent = badgeText;
+    const countNode = getNotificationBadgeCountNode(badge);
+    if (countNode) {
+      countNode.textContent = badgeText;
+    }
     toggleNodeClass(badge, "hidden", !showCount);
     toggleNodeClass(badge, "inline-flex", showCount);
     toggleNodeClass(badge, "bg-[color:var(--color-red-600)]", showCount);

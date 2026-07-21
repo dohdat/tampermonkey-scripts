@@ -132,7 +132,7 @@ function syncGlobalSearchResults(controller, query = "") {
 }
 
 function clearGlobalSearchDebounce(controller) {
-  if (!controller.searchDebounceTimer) {return;}
+  if (controller.searchDebounceTimer === null) {return;}
   globalThis.clearTimeout(controller.searchDebounceTimer);
   controller.searchDebounceTimer = null;
 }
@@ -141,6 +141,7 @@ function scheduleGlobalSearchResultsSync(controller, query = "") {
   clearGlobalSearchDebounce(controller);
   controller.searchDebounceTimer = globalThis.setTimeout(() => {
     controller.searchDebounceTimer = null;
+    if (controller.disposed) {return;}
     syncGlobalSearchResults(controller, query);
   }, GLOBAL_SEARCH_DEBOUNCE_MS);
 }
@@ -289,6 +290,7 @@ function createGlobalSearchController({ saveSettingsFn = null } = {}) {
     renderedButtons: new Map(),
     searchDebounceTimer: null,
     saveSettingsFn,
+    disposed: false,
     bodyWasLocked: false
   };
 }
@@ -493,6 +495,7 @@ function registerGlobalSearchListeners(controller) {
   document.addEventListener("keydown", handleDocumentKeydown);
 
   return () => {
+    controller.disposed = true;
     clearGlobalSearchDebounce(controller);
     trigger.removeEventListener("click", handleTriggerClick);
     modal.removeEventListener("click", handleModalClick);

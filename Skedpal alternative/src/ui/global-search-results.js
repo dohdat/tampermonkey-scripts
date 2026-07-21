@@ -1,4 +1,4 @@
-import { holdIconSvg, searchIconSvg } from "./constants.js";
+import { UI_PRIORITY_COLOR_HEX_BY_VALUE, holdIconSvg, searchIconSvg } from "./constants.js";
 import { formatDurationShort } from "./duration-utils.js";
 import { createGlobalSearchTaskActionMenu } from "./global-search-task-menu.js";
 import { state } from "./state/page-state.js";
@@ -81,6 +81,30 @@ function isGlobalSearchModalOpen(controller) {
   return !controller.nodes.modal.classList.contains("hidden");
 }
 
+function createGlobalSearchTaskPriorityDot(entry) {
+  const iconWrap = document.createElement("span");
+  const priority = Number(entry?.payload?.priority) || 0;
+  iconWrap.className = "global-search-result-priority-dot";
+  if (priority) {
+    iconWrap.style.backgroundColor = UI_PRIORITY_COLOR_HEX_BY_VALUE[priority] || "";
+  }
+  iconWrap.setAttribute("aria-hidden", "true");
+  iconWrap.setAttribute("data-test-skedpal", "global-search-result-priority-dot");
+  return iconWrap;
+}
+
+function createGlobalSearchResultIcon(entry) {
+  if (entry?.kind === "task") {
+    return createGlobalSearchTaskPriorityDot(entry);
+  }
+  const iconWrap = document.createElement("span");
+  iconWrap.className = "global-search-result-icon inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg";
+  iconWrap.setAttribute("aria-hidden", "true");
+  iconWrap.setAttribute("data-test-skedpal", "global-search-result-icon");
+  iconWrap.innerHTML = entry.iconSvg || searchIconSvg;
+  return iconWrap;
+}
+
 export function syncGlobalSearchComboboxState(controller, modalOpen = isGlobalSearchModalOpen(controller)) {
   controller.nodes.input.setAttribute("aria-expanded", modalOpen ? "true" : "false");
   const activeDescendant = controller.activeEntryId
@@ -133,12 +157,6 @@ function createGlobalSearchResultButton(entry, active) {
     button.setAttribute("aria-label", `${entry.title}, ${holdLabel}`);
   }
 
-  const iconWrap = document.createElement("span");
-  iconWrap.className = "global-search-result-icon inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg";
-  iconWrap.setAttribute("aria-hidden", "true");
-  iconWrap.setAttribute("data-test-skedpal", "global-search-result-icon");
-  iconWrap.innerHTML = entry.iconSvg || searchIconSvg;
-
   const textWrap = document.createElement("span");
   textWrap.className = "min-w-0 flex-1";
   textWrap.setAttribute("data-test-skedpal", "global-search-result-text");
@@ -161,7 +179,7 @@ function createGlobalSearchResultButton(entry, active) {
     titleRow.appendChild(createGlobalSearchHoldBadge(holdLabel));
   }
   textWrap.appendChild(titleRow);
-  button.appendChild(iconWrap);
+  button.appendChild(createGlobalSearchResultIcon(entry));
   button.appendChild(textWrap);
   return button;
 }

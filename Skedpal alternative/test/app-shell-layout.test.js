@@ -582,6 +582,15 @@ describe("app shell layout", () => {
       css.includes(".global-search-results{min-height:0;max-height:none;scrollbar-color:rgba(var(--color-slate-500-rgb),.9) rgba(var(--color-slate-980-rgb),.18)}")
     );
     assert.ok(
+      css.includes(".global-search-result-priority-dot{display:block;width:var(--size-6px);height:var(--size-6px);flex:0 0 var(--size-6px);")
+    );
+    assert.ok(
+      css.includes("background:var(--color-slate-500);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-slate-950-rgb),.55);opacity:0;")
+    );
+    assert.ok(
+      css.includes(".global-search-result:hover .global-search-result-priority-dot,.global-search-result:focus-visible .global-search-result-priority-dot{opacity:.92;")
+    );
+    assert.ok(
       css.includes(".global-search-result--active{border-color:rgba(var(--color-slate-500-rgb),.82);background:rgba(var(--color-slate-800-rgb),.58);color:var(--color-slate-100)}")
     );
   });

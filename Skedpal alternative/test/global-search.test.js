@@ -1349,6 +1349,7 @@ describe("global search", () => {
     await waitForGlobalSearchDebounce();
 
     const result = findByTestAttr(results, "global-search-result");
+    const priorityDot = findByTestAttr(results, "global-search-result-priority-dot");
     const badge = findByTestAttr(results, "global-search-result-hold-badge");
     const subtitle = findByTestAttr(results, "global-search-result-subtitle");
     const priority = findByTestAttr(results, "global-search-result-priority");
@@ -1358,6 +1359,7 @@ describe("global search", () => {
     assert.strictEqual(result?.attributes["data-global-search-task-priority"], "3");
     assert.strictEqual(result?.style.backgroundColor, `${UI_PRIORITY_COLOR_HEX_BY_VALUE[3]}1a`);
     assert.strictEqual(result?.attributes["aria-label"], "Wait for package, On hold until release");
+    assert.strictEqual(priorityDot?.style.backgroundColor, UI_PRIORITY_COLOR_HEX_BY_VALUE[3]);
     assert.strictEqual(priority, null);
     assert.strictEqual(duration?.textContent, "1.5h");
     assert.strictEqual(badge?.innerHTML, holdIconSvg);

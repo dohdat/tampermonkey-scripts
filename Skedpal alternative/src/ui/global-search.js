@@ -112,28 +112,16 @@ function hasGlobalSearchVisibleQuery(controller, query = "") {
   return Boolean(String(query || "").trim()) || hasGlobalSearchActiveFilters(controller);
 }
 
-function syncGlobalSearchMatchCount(controller, query = "", { pending = false } = {}) {
+function syncGlobalSearchMatchCount(controller, query = "") {
   const node = controller.nodes.matchCount;
   if (!node) {return;}
   const shouldShow = hasGlobalSearchVisibleQuery(controller, query);
   node.classList?.toggle("hidden", !shouldShow);
-  node.classList?.toggle("global-search-match-count--pending", Boolean(pending && shouldShow));
   if (!shouldShow) {
     node.textContent = "";
     return;
   }
-  if (pending) {
-    node.textContent = "Searching...";
-    return;
-  }
   node.textContent = `${controller.currentEntries.length} ${controller.currentEntries.length === 1 ? "match" : "matches"}`;
-}
-
-function syncGlobalSearchPendingState(controller, pending, query = controller.nodes.input?.value || "") {
-  controller.searchPending = Boolean(pending);
-  controller.nodes.results?.classList?.toggle?.("global-search-results--pending", controller.searchPending);
-  controller.nodes.results?.setAttribute?.("aria-busy", controller.searchPending ? "true" : "false");
-  syncGlobalSearchMatchCount(controller, query, { pending: controller.searchPending });
 }
 
 function createGlobalSearchSavedFilterEntry(savedFilter, index) {
@@ -168,7 +156,8 @@ function getGlobalSearchEntriesForCurrentState(controller) {
 }
 
 function syncGlobalSearchResults(controller, query = "") {
-  syncGlobalSearchPendingState(controller, false, query);
+  controller.nodes.results?.classList?.remove?.("global-search-results--pending");
+  controller.nodes.results?.setAttribute?.("aria-busy", "false");
   controller.currentEntries = filterGlobalSearchEntries(
     getGlobalSearchEntriesForCurrentState(controller),
     query,
@@ -199,9 +188,6 @@ function clearGlobalSearchDebounce(controller) {
     globalThis.clearTimeout(controller.searchDebounceTimer);
     controller.searchDebounceTimer = null;
   }
-  if (controller.searchPending) {
-    syncGlobalSearchPendingState(controller, false);
-  }
 }
 
 function flushGlobalSearchPendingResults(controller) {
@@ -213,7 +199,6 @@ function flushGlobalSearchPendingResults(controller) {
 
 function scheduleGlobalSearchResultsSync(controller, query = "") {
   clearGlobalSearchDebounce(controller);
-  syncGlobalSearchPendingState(controller, true, query);
   controller.searchDebounceTimer = globalThis.setTimeout(() => {
     controller.searchDebounceTimer = null;
     if (controller.disposed) {return;}
@@ -375,7 +360,6 @@ function createGlobalSearchController({ saveSettingsFn = null } = {}) {
     currentEntries: [],
     renderedButtons: new Map(),
     searchDebounceTimer: null,
-    searchPending: false,
     draggingSavedFilterId: "",
     savedFilterDropTarget: null,
     savedFilterDropAfter: false,

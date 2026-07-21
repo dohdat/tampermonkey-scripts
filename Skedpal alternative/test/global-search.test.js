@@ -195,7 +195,7 @@ function createHandledEvent(overrides = {}) {
 
 function waitForGlobalSearchDebounce() {
   return new Promise((resolve) => {
-    setTimeout(resolve, 150);
+    setTimeout(resolve, 240);
   });
 }
 
@@ -1316,9 +1316,9 @@ describe("global search", () => {
     const resultCountBeforeDebounce = results.children.length;
     input.listeners.input({ currentTarget: { value: "no-match-value" } });
     assert.strictEqual(results.children.length, resultCountBeforeDebounce);
-    assert.strictEqual(matchCount.textContent, "Searching...");
-    assert.strictEqual(results.attributes["aria-busy"], "true");
-    assert.ok(results.classList.contains("global-search-results--pending"));
+    assert.notStrictEqual(matchCount.textContent, "Searching...");
+    assert.notStrictEqual(results.attributes["aria-busy"], "true");
+    assert.ok(!results.classList.contains("global-search-results--pending"));
     await waitForGlobalSearchDebounce();
     assert.strictEqual(results.attributes["aria-busy"], "false");
     assert.ok(!results.classList.contains("global-search-results--pending"));
@@ -2814,7 +2814,7 @@ describe("global search", () => {
     fakeDocument.listeners.keydown(createHandledEvent({ key: "k", ctrlKey: true }));
     input.value = "Laundry";
     input.listeners.input({ currentTarget: input });
-    assert.strictEqual(results.attributes["aria-busy"], "true");
+    assert.notStrictEqual(results.attributes["aria-busy"], "true");
 
     fakeDocument.listeners.keydown(createHandledEvent({ key: "ArrowDown" }));
 

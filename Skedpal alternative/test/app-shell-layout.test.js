@@ -574,6 +574,7 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".global-search-filter-content--with-saved{grid-template-columns:minmax(10rem,12rem) minmax(0,1fr);align-items:start}")
     );
+    assert.ok(!css.includes("globalSearchSavedFiltersIn"));
     assert.ok(
       css.includes(".global-search-saved-filter-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:var(--size-26px)}")
     );

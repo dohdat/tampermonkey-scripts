@@ -447,7 +447,7 @@ describe("global search", () => {
           templateId: "template-focus",
           deadline: todayKey,
           scheduledStart: "2099-05-02T09:00:00",
-          timeMapIds: ["timemap-1"],
+          timeMapIds: ["timemap-1", "timemap-2"],
           timeMapOverrides: {
             "timemap-1": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }] }
           },
@@ -583,6 +583,7 @@ describe("global search", () => {
     const hasTimeMapOverrides = filterGlobalSearchEntries(entries, "", 40, {
       moreOptions: "has-timemap-overrides"
     });
+    const multiTimeMap = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "multi-timemap" });
     const recurringWithCustomTimeMaps = filterGlobalSearchEntries(entries, "", 40, {
       moreOptions: ["recurring", "has-timemap-overrides"]
     });
@@ -643,6 +644,7 @@ describe("global search", () => {
     assert.deepStrictEqual(hasNotes.map((entry) => entry.id), ["task:task-no-deadline"]);
     assert.deepStrictEqual(hasLinks.map((entry) => entry.id), ["task:task-overdue"]);
     assert.deepStrictEqual(hasTimeMapOverrides.map((entry) => entry.id), ["task:task-focus"]);
+    assert.deepStrictEqual(multiTimeMap.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(recurringWithCustomTimeMaps.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(recurringTasks.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(skipAlerts.map((entry) => entry.id), ["task:task-focus"]);
@@ -2252,6 +2254,11 @@ describe("global search", () => {
         node.dataset.globalSearchFilter === "moreOptions" &&
         node.dataset.globalSearchFilterValue === "has-timemap-overrides"
       );
+    const multiTimeMapOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === "multi-timemap"
+      );
     const recurringOption = findAllByTestAttr(filters, "global-search-filter-option")
       .find((node) =>
         node.dataset.globalSearchFilter === "moreOptions" &&
@@ -2306,6 +2313,8 @@ describe("global search", () => {
     assert.ok(notesOption);
     assert.ok(linksOption);
     assert.ok(customTimeMapsOption);
+    assert.ok(multiTimeMapOption);
+    assert.strictEqual(findByTestAttr(multiTimeMapOption, "global-search-filter-option-text")?.textContent, "Multi maps");
     assert.ok(recurringOption);
     assert.ok(oneOffOption);
     assert.ok(skipAlertsOption);
@@ -2321,6 +2330,7 @@ describe("global search", () => {
     assert.strictEqual(notesOption.attributes["data-skedpal-tooltip"], "Tasks with notes.");
     assert.strictEqual(linksOption.attributes["data-skedpal-tooltip"], "Tasks with links.");
     assert.strictEqual(customTimeMapsOption.attributes["data-skedpal-tooltip"], "Tasks with customized TimeMap rules.");
+    assert.strictEqual(multiTimeMapOption.attributes["data-skedpal-tooltip"], "Tasks assigned to multiple TimeMaps.");
     assert.strictEqual(recurringOption.attributes["data-skedpal-tooltip"], "Tasks with a repeat schedule.");
     assert.strictEqual(oneOffOption.attributes["data-skedpal-tooltip"], "Tasks without a repeat schedule.");
     assert.strictEqual(skipAlertsOption.attributes["data-skedpal-tooltip"], "Tasks that skip missed repeat alerts.");

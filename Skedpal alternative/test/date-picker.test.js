@@ -564,6 +564,9 @@ describe("date picker suggested quick picks", () => {
     assert.strictEqual(indefiniteQuick.children[0].textContent, "Until release");
     assert.strictEqual(indefiniteQuick.children[1].textContent, "Indefinite");
     quickLater.dispatchEvent({ type: "click", target: indefiniteQuick });
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.notStrictEqual(input.value, SUBSECTION_HOLD_UNTIL_RELEASE);
+    applyBtn.dispatchEvent({ type: "click", currentTarget: applyBtn });
     assert.strictEqual(input.value, SUBSECTION_HOLD_UNTIL_RELEASE);
     assert.strictEqual(modal.classList.contains("hidden"), true);
     assert.strictEqual(closeCount, 2);
@@ -1020,18 +1023,27 @@ describe("date picker suggested quick picks", () => {
     const quickButton = quickSoon.children.find((child) => child.dataset?.datePickerQuick);
     assert.ok(quickButton);
     quickSoon.dispatchEvent({ type: "click", target: quickButton });
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.strictEqual(footer.classList.contains("hidden"), false);
+    assert.strictEqual(summaryHint.classList.contains("hidden"), false);
+    assert.strictEqual(input.value, "");
+    applyBtn.dispatchEvent({ type: "click", currentTarget: applyBtn });
     assert.strictEqual(modal.classList.contains("hidden"), true);
     assert.ok(input.value);
+    input.value = "";
 
     input.dispatchEvent(new Event("click", { bubbles: true }));
     jumpBtn.dispatchEvent({ type: "click", currentTarget: jumpBtn });
-    assert.strictEqual(footer.classList.contains("hidden"), true);
-    assert.strictEqual(summaryHint.classList.contains("hidden"), true);
+    assert.strictEqual(footer.classList.contains("hidden"), false);
+    assert.strictEqual(summaryHint.classList.contains("hidden"), false);
     prevBtn.dispatchEvent({ type: "click", currentTarget: prevBtn });
     nextBtn.dispatchEvent({ type: "click", currentTarget: nextBtn });
 
     const dayButton = grid.children.find((child) => child.dataset?.datePickerDay);
     grid.dispatchEvent({ type: "click", target: dayButton });
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.strictEqual(input.value, "");
+    applyBtn.dispatchEvent({ type: "click", currentTarget: applyBtn });
     assert.ok(input.value);
 
     input.dispatchEvent(new Event("click", { bubbles: true }));

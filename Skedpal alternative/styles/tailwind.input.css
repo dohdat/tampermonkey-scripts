@@ -152,7 +152,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-modal__panel:has(> .task-modal__header) .task-modal__actions--spaced{margin-top:calc(var(--space-0-55) * -1)}
 .task-modal__panel--surface{border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.82);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 28px 72px rgba(var(--color-black-rgb),.52),0 0 0 1px rgba(var(--color-slate-700-rgb),.55)}
 #repeat-modal:not(.hidden){animation:none}
-#repeat-modal .task-modal__panel{position:relative;height:min(42rem,calc(100vh - var(--space-1)));max-height:calc(100vh - var(--space-1))}
+#repeat-modal .task-modal__panel{position:relative;max-height:calc(100vh - var(--space-1))}
 #repeat-modal .task-modal__panel.task-modal__panel--surface{animation:repeatModalPanelIn var(--motion-ui) ease-out}
 #repeat-modal .task-modal__header{padding:var(--space-0-85) var(--space-1) var(--space-0-65)}
 #repeat-modal .task-modal__subtitle{font-size:var(--font-size-sm)}

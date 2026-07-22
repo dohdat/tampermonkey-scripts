@@ -170,6 +170,7 @@ const MORE_OPTIONS_FILTER_MATCHERS = Object.freeze({
   "has-links": (payload = {}) => Boolean(payload.hasLinks),
   "has-timemap-overrides": (payload = {}) => Boolean(payload.hasTimeMapOverrides),
   "multi-timemap": (payload = {}) => Array.isArray(payload.timeMapIds) && payload.timeMapIds.length > 1,
+  "uses-fallback-timemap": (payload = {}) => Boolean(payload.usesFallbackTimeMap),
   recurring: (payload = {}) => Boolean(payload.recurring),
   "one-off": (payload = {}) => !payload.recurring,
   "skip-alerts": (payload = {}) => Boolean(payload.skipMissedRepeatAlerts),

@@ -262,6 +262,7 @@ const {
   SUBTASK_SCHEDULE_SEQUENTIAL,
   SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE,
   TASK_CACHE_UPDATED_EVENT,
+  TIME_MAP_RULE_MODE_FALLBACK,
   UI_PRIORITY_COLOR_HEX_BY_VALUE,
   holdIconSvg
 } = await import("../src/ui/constants.js");
@@ -546,7 +547,11 @@ describe("global search", () => {
         ]
       },
       timeMaps: [
-        { id: "timemap-1", name: "Deep Work" },
+        {
+          id: "timemap-1",
+          name: "Deep Work",
+          rules: [{ day: 1, startTime: "13:00", endTime: "14:00", mode: TIME_MAP_RULE_MODE_FALLBACK }]
+        },
         { id: "timemap-2", name: "House" }
       ]
     });
@@ -585,6 +590,9 @@ describe("global search", () => {
       moreOptions: "has-timemap-overrides"
     });
     const multiTimeMap = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "multi-timemap" });
+    const fallbackTimeMap = filterGlobalSearchEntries(entries, "", 40, {
+      moreOptions: "uses-fallback-timemap"
+    });
     const recurringWithCustomTimeMaps = filterGlobalSearchEntries(entries, "", 40, {
       moreOptions: ["recurring", "has-timemap-overrides"]
     });
@@ -646,6 +654,7 @@ describe("global search", () => {
     assert.deepStrictEqual(hasLinks.map((entry) => entry.id), ["task:task-overdue"]);
     assert.deepStrictEqual(hasTimeMapOverrides.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(multiTimeMap.map((entry) => entry.id), ["task:task-focus"]);
+    assert.deepStrictEqual(fallbackTimeMap.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(recurringWithCustomTimeMaps.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(recurringTasks.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(skipAlerts.map((entry) => entry.id), ["task:task-focus"]);
@@ -2350,6 +2359,11 @@ describe("global search", () => {
         node.dataset.globalSearchFilter === "moreOptions" &&
         node.dataset.globalSearchFilterValue === "multi-timemap"
       );
+    const fallbackTimeMapOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === "uses-fallback-timemap"
+      );
     const recurringOption = findAllByTestAttr(filters, "global-search-filter-option")
       .find((node) =>
         node.dataset.globalSearchFilter === "moreOptions" &&
@@ -2406,6 +2420,11 @@ describe("global search", () => {
     assert.ok(customTimeMapsOption);
     assert.ok(multiTimeMapOption);
     assert.strictEqual(findByTestAttr(multiTimeMapOption, "global-search-filter-option-text")?.textContent, "Multi maps");
+    assert.ok(fallbackTimeMapOption);
+    assert.strictEqual(
+      findByTestAttr(fallbackTimeMapOption, "global-search-filter-option-text")?.textContent,
+      "Fallback mode"
+    );
     assert.ok(recurringOption);
     assert.ok(oneOffOption);
     assert.ok(skipAlertsOption);
@@ -2422,6 +2441,10 @@ describe("global search", () => {
     assert.strictEqual(linksOption.attributes["data-skedpal-tooltip"], "Tasks with links.");
     assert.strictEqual(customTimeMapsOption.attributes["data-skedpal-tooltip"], "Tasks with customized TimeMap rules.");
     assert.strictEqual(multiTimeMapOption.attributes["data-skedpal-tooltip"], "Tasks assigned to multiple TimeMaps.");
+    assert.strictEqual(
+      fallbackTimeMapOption.attributes["data-skedpal-tooltip"],
+      "Tasks assigned to TimeMaps with fallback ranges."
+    );
     assert.strictEqual(recurringOption.attributes["data-skedpal-tooltip"], "Tasks with a repeat schedule.");
     assert.strictEqual(oneOffOption.attributes["data-skedpal-tooltip"], "Tasks without a repeat schedule.");
     assert.strictEqual(skipAlertsOption.attributes["data-skedpal-tooltip"], "Tasks that skip missed repeat alerts.");

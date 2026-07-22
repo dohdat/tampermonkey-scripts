@@ -188,7 +188,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-modal.task-modal--under-repeat{background:transparent;pointer-events:none}"));
     assert.ok(styles.includes(".task-modal.task-modal--under-repeat .task-modal__panel{opacity:0;transform:scale(.985)}"));
     assert.ok(styles.includes("#repeat-modal:not(.hidden){animation:none}"));
-    assert.ok(styles.includes("#repeat-modal .task-modal__panel{position:relative;height:min(42rem,calc(100vh - var(--space-1)));max-height:calc(100vh - var(--space-1))}"));
+    assert.ok(styles.includes("#repeat-modal .task-modal__panel{position:relative;max-height:calc(100vh - var(--space-1))}"));
     assert.ok(styles.includes("#repeat-modal .task-modal__panel.task-modal__panel--surface{animation:repeatModalPanelIn var(--motion-ui) ease-out}"));
     assert.ok(styles.includes("#repeat-modal .task-modal__header{padding:var(--space-0-85) var(--space-1) var(--space-0-65)}"));
     assert.ok(styles.includes("#repeat-modal .task-modal__subtitle{font-size:var(--font-size-sm)}"));

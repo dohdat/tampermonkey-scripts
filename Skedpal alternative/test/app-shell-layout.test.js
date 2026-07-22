@@ -509,6 +509,11 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('id="global-search-modal"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-modal"'));
     assert.ok(markup.includes('id="global-search-input"'));
+    assert.ok(markup.includes('id="global-search-clear"'));
+    assert.ok(markup.includes('class="global-search-clear modal-close-btn modal-close-btn--sm hidden"'));
+    assert.ok(markup.includes('data-test-skedpal="global-search-clear"'));
+    assert.ok(markup.includes('class="modal-close-icon modal-close-icon--sm"'));
+    assert.ok(markup.includes('data-test-skedpal="global-search-clear-icon"'));
     assert.ok(markup.includes('id="global-search-match-count"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-match-count"'));
     assert.ok(markup.includes('id="global-search-filter-toggle"'));
@@ -519,6 +524,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="global-search-results"'));
     assert.ok(markup.includes('class="global-search-panel w-full max-w-6xl overflow-hidden rounded-2xl"'));
     assert.ok(!markup.includes('class="global-search-panel w-full max-w-6xl overflow-hidden rounded-2xl backdrop-blur"'));
+    assert.ok(markup.includes('class="global-search-input-wrap min-w-0 flex-1"'));
     assert.ok(markup.includes('class="global-search-input w-full border-0 bg-transparent px-0 py-0 text-base focus:outline-none"'));
     const searchIndex = markup.indexOf('data-test-skedpal="global-search-trigger"');
     const favoritesIndex = markup.indexOf('data-test-skedpal="sidebar-favorites"');
@@ -578,6 +584,10 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".global-search-saved-filter-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:var(--size-26px)}")
     );
+    assert.ok(
+      css.includes(".global-search-saved-filter-actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-0-6);width:100%;min-width:0}")
+    );
+    assert.ok(css.includes(".global-search-saved-filter-actions .global-search-filter-clear{margin-right:auto}"));
     assert.ok(css.includes('.global-search-saved-filter-row[draggable="true"]{cursor:grab}'));
     assert.ok(css.includes('.global-search-saved-filter-row--dragging{opacity:.58}'));
     assert.ok(
@@ -589,6 +599,11 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".global-search-header{border-bottom:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.9);background:var(--color-slate-900)}")
     );
+    assert.ok(css.includes(".global-search-input-wrap{position:relative}"));
+    assert.ok(css.includes(".global-search-input{padding-right:var(--space-2)!important;color:var(--color-slate-100)}"));
+    assert.ok(css.includes(".global-search-clear{position:absolute;right:0;top:50%;margin-left:0;color:var(--color-slate-500);transform:translateY(-50%)}"));
+    assert.ok(css.includes(".global-search-clear:hover,.global-search-clear:focus-visible{color:var(--color-slate-100);outline:none}"));
+    assert.ok(css.includes(".global-search-clear.hidden{display:none}"));
     assert.ok(
       css.includes(".global-search-match-count{display:inline-flex;align-items:center;min-height:var(--size-28px);")
     );

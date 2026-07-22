@@ -91,6 +91,12 @@ function focusGlobalSearchInput(controller) {
   controller.nodes.input.select?.();
 }
 
+function syncGlobalSearchClearButton(controller, query = controller.nodes.input?.value || "") {
+  const clearButton = controller.nodes.clear;
+  if (!clearButton) {return;}
+  clearButton.classList?.toggle("hidden", !String(query || ""));
+}
+
 function focusGlobalSearchSavedFilterRenameInput(controller, savedFilterId = "") {
   const selector = `[data-global-search-saved-filter-rename-input-id="${savedFilterId}"]`;
   const input = controller.nodes.filters?.querySelector?.(selector); input?.focus?.(); input?.select?.();
@@ -156,6 +162,7 @@ function getGlobalSearchEntriesForCurrentState(controller) {
 }
 
 function syncGlobalSearchResults(controller, query = "") {
+  syncGlobalSearchClearButton(controller, query);
   controller.nodes.results?.classList?.remove?.("global-search-results--pending");
   controller.nodes.results?.setAttribute?.("aria-busy", "false");
   controller.currentEntries = filterGlobalSearchEntries(
@@ -239,6 +246,7 @@ function openGlobalSearch(controller) {
   controller.deadlineCustomOpen = false;
   syncGlobalSearchFilterSurfaces(controller);
   controller.activeEntryId = "";
+  syncGlobalSearchClearButton(controller);
   syncGlobalSearchResults(controller, "");
   setGlobalSearchModalVisibility(controller, true);
   syncGlobalSearchComboboxState(controller);
@@ -259,6 +267,7 @@ function closeGlobalSearch(controller) {
   clearElementChildren(controller.nodes.results);
   syncGlobalSearchMatchCount(controller, "");
   syncGlobalSearchComboboxState(controller);
+  syncGlobalSearchClearButton(controller);
 }
 
 function moveGlobalSearchActiveResult(controller, direction) {
@@ -344,6 +353,7 @@ function createGlobalSearchController({ saveSettingsFn = null } = {}) {
       trigger: domRefs.globalSearchTrigger,
       modal: domRefs.globalSearchModal,
       input: domRefs.globalSearchInput,
+      clear: domRefs.globalSearchClear,
       matchCount: domRefs.globalSearchMatchCount,
       filterToggle: domRefs.globalSearchFilterToggle,
       filters: domRefs.globalSearchFilters,
@@ -400,6 +410,16 @@ function clearGlobalSearchFilters(controller, event) {
   controller.deadlineCustomOpen = false;
   controller.moreOptionsOpen = false;
   applyGlobalSearchFilterState(controller, {});
+}
+
+function clearGlobalSearchQuery(controller, event) {
+  consumeGlobalSearchEvent(event);
+  clearGlobalSearchDebounce(controller);
+  controller.nodes.input.value = "";
+  controller.activeEntryId = "";
+  syncGlobalSearchClearButton(controller);
+  syncGlobalSearchResults(controller, "");
+  focusGlobalSearchInput(controller);
 }
 
 function getGlobalSearchFilterOptionId(option) {
@@ -536,7 +556,7 @@ function handleGlobalSearchResultClick(event, controller) {
 }
 
 function registerGlobalSearchListeners(controller) {
-  const { trigger, modal, input, filterToggle, filters, results } = controller.nodes;
+  const { trigger, modal, input, clear, filterToggle, filters, results } = controller.nodes;
 
   function handleTriggerClick(event) {
     consumeGlobalSearchEvent(event);
@@ -553,41 +573,33 @@ function registerGlobalSearchListeners(controller) {
   }
 
   function handleInput(event) {
-    scheduleGlobalSearchResultsSync(controller, event.currentTarget?.value || "");
+    const query = event.currentTarget?.value || "";
+    syncGlobalSearchClearButton(controller, query);
+    scheduleGlobalSearchResultsSync(controller, query);
   }
 
-  function handleFilterToggleClick(event) {
-    toggleGlobalSearchFilters(controller, event);
-  }
+  function handleClearClick(event) { clearGlobalSearchQuery(controller, event); }
 
-  function handleFiltersClick(event) {
-    handleGlobalSearchFiltersClick(event, controller);
-  }
+  function handleFilterToggleClick(event) { toggleGlobalSearchFilters(controller, event); }
 
-  function handleFiltersInput(event) {
-    handleGlobalSearchFiltersInput(event, controller);
-  }
+  function handleFiltersClick(event) { handleGlobalSearchFiltersClick(event, controller); }
+
+  function handleFiltersInput(event) { handleGlobalSearchFiltersInput(event, controller); }
 
   function handleFiltersChange(event) {
     if (handleGlobalSearchSavedFilterInput(event, controller, createGlobalSearchSavedFilterActions())) {return;}
     handleGlobalSearchFiltersInput(event, controller);
   }
 
-  function handleFiltersKeydown(event) {
-    handleGlobalSearchSavedFilterKeydown(event, controller, createGlobalSearchSavedFilterActions());
-  }
+  function handleFiltersKeydown(event) { handleGlobalSearchSavedFilterKeydown(event, controller, createGlobalSearchSavedFilterActions()); }
 
-  function handleResultsClick(event) {
-    handleGlobalSearchResultClick(event, controller);
-  }
+  function handleResultsClick(event) { handleGlobalSearchResultClick(event, controller); }
 
   function handleResultsContextMenu(event) {
     handleGlobalSearchResultContextMenu(event, controller, consumeGlobalSearchEvent);
   }
 
-  function handleResultsInput(event) {
-    handleGlobalSearchResultMenuInput(event);
-  }
+  function handleResultsInput(event) { handleGlobalSearchResultMenuInput(event); }
 
   function handleDocumentKeydown(event) {
     if (handleGlobalSearchShortcut(event, controller)) {return;}
@@ -598,6 +610,7 @@ function registerGlobalSearchListeners(controller) {
   trigger.addEventListener("click", handleTriggerClick);
   modal.addEventListener("click", handleModalClick);
   input.addEventListener("input", handleInput);
+  clear?.addEventListener("click", handleClearClick);
   filterToggle?.addEventListener("click", handleFilterToggleClick);
   filters?.addEventListener("click", handleFiltersClick);
   filters?.addEventListener("input", handleFiltersInput);
@@ -615,6 +628,7 @@ function registerGlobalSearchListeners(controller) {
     trigger.removeEventListener("click", handleTriggerClick);
     modal.removeEventListener("click", handleModalClick);
     input.removeEventListener("input", handleInput);
+    clear?.removeEventListener("click", handleClearClick);
     filterToggle?.removeEventListener("click", handleFilterToggleClick);
     filters?.removeEventListener("click", handleFiltersClick);
     filters?.removeEventListener("input", handleFiltersInput);
@@ -638,6 +652,7 @@ export function initGlobalSearch(options = {}) {
   controller.nodes.input.setAttribute("aria-autocomplete", "list");
   controller.nodes.input.setAttribute("aria-controls", "global-search-results");
   controller.nodes.results.setAttribute("role", "listbox");
+  syncGlobalSearchClearButton(controller);
   syncGlobalSearchFilterSurfaces(controller);
   syncGlobalSearchComboboxState(controller);
   return registerGlobalSearchListeners(controller);

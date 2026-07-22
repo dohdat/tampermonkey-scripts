@@ -391,6 +391,7 @@ function buildTaskEntry(task, settings, sectionNames, holdInfo = null) {
       hasLinks: hasTaskLinks(task),
       hasTimeMapOverrides: hasAnyTaskTimeMapOverride(task.timeMapOverrides),
       recurring: isTaskRecurring(task),
+      skipMissedRepeatAlerts: Boolean(task.suppressMissedRepeatNotifications),
       startsInFuture: doesTaskStartInFuture(task),
       subtaskScheduleMode: normalizeSubtaskScheduleMode(task.subtaskScheduleMode),
       holdLabel

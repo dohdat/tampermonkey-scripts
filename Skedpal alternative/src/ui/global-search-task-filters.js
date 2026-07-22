@@ -171,6 +171,7 @@ const MORE_OPTIONS_FILTER_MATCHERS = Object.freeze({
   "has-timemap-overrides": (payload = {}) => Boolean(payload.hasTimeMapOverrides),
   recurring: (payload = {}) => Boolean(payload.recurring),
   "one-off": (payload = {}) => !payload.recurring,
+  "skip-alerts": (payload = {}) => Boolean(payload.skipMissedRepeatAlerts),
   "starts-in-future": (payload = {}) => Boolean(payload.startsInFuture),
   "duration-unlinked": (payload = {}) => {
     const durationMin = Number(payload.durationMin);

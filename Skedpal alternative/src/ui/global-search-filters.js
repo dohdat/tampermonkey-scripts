@@ -465,9 +465,6 @@ function createGlobalSearchFilterHeader(activeCount) {
   title.textContent = activeCount > 0 ? `Filters (${activeCount})` : "Filters";
   title.setAttribute("data-test-skedpal", "global-search-filter-panel-title");
   header.appendChild(title);
-  if (activeCount > 0) {
-    header.appendChild(createGlobalSearchFilterClearButton());
-  }
   return header;
 }
 
@@ -492,6 +489,15 @@ function createGlobalSearchSavedFilterSaveButton(activeCount, currentFilterSaved
   button.setAttribute("data-global-search-saved-filter-save", "true");
   button.setAttribute("data-test-skedpal", "global-search-saved-filter-save");
   return button;
+}
+
+function createGlobalSearchSavedFilterActions(activeCount, currentFilterSaved = false) {
+  const actions = document.createElement("div");
+  actions.className = "global-search-saved-filter-actions";
+  actions.setAttribute("data-test-skedpal", "global-search-saved-filter-actions");
+  if (activeCount > 0) {actions.appendChild(createGlobalSearchFilterClearButton());}
+  actions.appendChild(createGlobalSearchSavedFilterSaveButton(activeCount, currentFilterSaved));
+  return actions;
 }
 
 function createGlobalSearchSavedFilterChip(savedFilter, activeSignature) {
@@ -580,12 +586,7 @@ function createGlobalSearchSavedFiltersSection(controller, activeCount) {
   header.className = "global-search-saved-filter-header";
   header.setAttribute("data-test-skedpal", "global-search-saved-filter-header");
 
-  const title = document.createElement("div");
-  title.className = "global-search-saved-filter-title";
-  title.textContent = "Saved filters";
-  title.setAttribute("data-test-skedpal", "global-search-saved-filter-title");
-  header.appendChild(title);
-  header.appendChild(createGlobalSearchSavedFilterSaveButton(activeCount, currentFilterSaved));
+  header.appendChild(createGlobalSearchSavedFilterActions(activeCount, currentFilterSaved));
   section.appendChild(header);
 
   if (savedFilters.length) {

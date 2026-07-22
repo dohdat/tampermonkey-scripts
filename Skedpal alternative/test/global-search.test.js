@@ -342,6 +342,7 @@ describe("global search", () => {
     domRefs.globalSearchTrigger = null;
     domRefs.globalSearchModal = null;
     domRefs.globalSearchInput = null;
+    domRefs.globalSearchClear = null;
     domRefs.globalSearchMatchCount = null;
     domRefs.globalSearchFilterToggle = null;
     domRefs.globalSearchFilters = null;
@@ -451,6 +452,7 @@ describe("global search", () => {
             "timemap-1": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }] }
           },
           repeat: { type: "custom", unit: "week", interval: 1, weeklyDays: [1] },
+          suppressMissedRepeatNotifications: true,
           scheduleGroupId: "batch-focus",
           scheduleGroupName: "Focus batch",
           zoneId: "zone-focus",
@@ -586,6 +588,7 @@ describe("global search", () => {
     });
     const recurringTasks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "recurring" });
     const oneOffTasks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "one-off" });
+    const skipAlerts = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "skip-alerts" });
     const startsInFuture = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "starts-in-future" });
     const unlinkedDuration = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "duration-unlinked" });
     const parallelSubtasks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: SUBTASK_SCHEDULE_PARALLEL });
@@ -642,6 +645,7 @@ describe("global search", () => {
     assert.deepStrictEqual(hasTimeMapOverrides.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(recurringWithCustomTimeMaps.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(recurringTasks.map((entry) => entry.id), ["task:task-focus"]);
+    assert.deepStrictEqual(skipAlerts.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(oneOffTasks.map((entry) => entry.id).sort(), [
       "task:task-held",
       "task:task-medium-natural-deadline",
@@ -1295,15 +1299,18 @@ describe("global search", () => {
     const modal = new FakeElement("div");
     modal.classList.add("hidden");
     const input = new FakeElement("input");
+    const clear = new FakeElement("button");
     const matchCount = new FakeElement("span");
     const results = new FakeElement("div");
     domRefs.globalSearchTrigger = trigger;
     domRefs.globalSearchModal = modal;
     domRefs.globalSearchInput = input;
+    domRefs.globalSearchClear = clear;
     domRefs.globalSearchMatchCount = matchCount;
     domRefs.globalSearchResults = results;
 
     const cleanup = initGlobalSearch();
+    assert.ok(clear.classList.contains("hidden"));
 
     trigger.listeners.click(createHandledEvent());
     modal.listeners.click({ target: new FakeElement("div") });
@@ -1314,7 +1321,9 @@ describe("global search", () => {
     assert.strictEqual(fakeDocument.activeElement, input);
 
     const resultCountBeforeDebounce = results.children.length;
+    input.value = "no-match-value";
     input.listeners.input({ currentTarget: { value: "no-match-value" } });
+    assert.ok(!clear.classList.contains("hidden"));
     assert.strictEqual(results.children.length, resultCountBeforeDebounce);
     assert.notStrictEqual(matchCount.textContent, "Searching...");
     assert.notStrictEqual(results.attributes["aria-busy"], "true");
@@ -1323,11 +1332,17 @@ describe("global search", () => {
     assert.strictEqual(results.attributes["aria-busy"], "false");
     assert.ok(!results.classList.contains("global-search-results--pending"));
     assert.strictEqual(findByTestAttr(results, "global-search-empty")?.textContent, "No matching results.");
+    clear.listeners.click(createHandledEvent());
+    assert.strictEqual(input.value, "");
+    assert.ok(clear.classList.contains("hidden"));
+    assert.notStrictEqual(findByTestAttr(results, "global-search-empty")?.textContent, "No matching results.");
+    assert.strictEqual(fakeDocument.activeElement, input);
 
     modal.listeners.click({ target: modal });
     assert.strictEqual(modal.classList.contains("hidden"), true);
 
     cleanup();
+    assert.strictEqual(clear.listeners.click, undefined);
   });
 
   it("renders on-hold task results with a visible hold badge and detail", async () => {
@@ -2247,6 +2262,11 @@ describe("global search", () => {
         node.dataset.globalSearchFilter === "moreOptions" &&
         node.dataset.globalSearchFilterValue === "one-off"
       );
+    const skipAlertsOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === "skip-alerts"
+      );
     const futureStartOption = findAllByTestAttr(filters, "global-search-filter-option")
       .find((node) =>
         node.dataset.globalSearchFilter === "moreOptions" &&
@@ -2288,6 +2308,8 @@ describe("global search", () => {
     assert.ok(customTimeMapsOption);
     assert.ok(recurringOption);
     assert.ok(oneOffOption);
+    assert.ok(skipAlertsOption);
+    assert.strictEqual(findByTestAttr(skipAlertsOption, "global-search-filter-option-text")?.textContent, "Skip alerts");
     assert.ok(futureStartOption);
     assert.ok(completedYesterdayOption);
     assert.ok(taskBatchOption);
@@ -2301,6 +2323,7 @@ describe("global search", () => {
     assert.strictEqual(customTimeMapsOption.attributes["data-skedpal-tooltip"], "Tasks with customized TimeMap rules.");
     assert.strictEqual(recurringOption.attributes["data-skedpal-tooltip"], "Tasks with a repeat schedule.");
     assert.strictEqual(oneOffOption.attributes["data-skedpal-tooltip"], "Tasks without a repeat schedule.");
+    assert.strictEqual(skipAlertsOption.attributes["data-skedpal-tooltip"], "Tasks that skip missed repeat alerts.");
     assert.strictEqual(futureStartOption.attributes["data-skedpal-tooltip"], "Tasks with a start date after today.");
     assert.strictEqual(completedYesterdayOption.attributes["data-skedpal-tooltip"], "Tasks completed yesterday.");
     assert.strictEqual(taskBatchOption.attributes["data-skedpal-tooltip"], "Tasks in this task batch.");
@@ -2386,6 +2409,12 @@ describe("global search", () => {
     assert.strictEqual(matchCount.textContent, "1 match");
     assert.ok(!matchCount.classList.contains("hidden"));
     assert.ok(findByTestAttr(filters, "global-search-filter-clear"));
+    assert.strictEqual(findByTestAttr(findByTestAttr(filters, "global-search-filter-panel-header"), "global-search-filter-clear"), null);
+    assert.ok(findByTestAttr(findByTestAttr(filters, "global-search-saved-filter-header"), "global-search-filter-clear"));
+    assert.deepStrictEqual(
+      Array.from(findByTestAttr(filters, "global-search-saved-filter-actions").children).map((child) => child.attributes["data-test-skedpal"]),
+      ["global-search-filter-clear", "global-search-saved-filter-save"]
+    );
     assert.strictEqual(findByTestAttr(filters, "global-search-filter-option-check"), null);
     assert.deepStrictEqual(
       filteredButtons.map((node) => node.dataset.globalSearchEntryId),

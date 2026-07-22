@@ -2,19 +2,70 @@ import {
   DURATION_STEPPER_DECREMENT,
   DURATION_STEPPER_HOLD_DELAY_MS,
   DURATION_STEPPER_HOLD_INTERVAL_MS,
-  DURATION_STEPPER_INCREMENT
+  DURATION_STEPPER_INCREMENT,
+  NUMBER_STEPPER_MAX_DECIMAL_PLACES,
+  STRING_INDEX_NOT_FOUND
 } from "./constants.js";
 import { formatMinutesInputValue } from "./duration-utils.js";
 import { stepMinutesInputValue } from "./duration-utils.js";
 
-function bindStepperButton({ button, input, direction, onChange } = {}) {
+function getDecimalPlaces(value) {
+  const text = String(value);
+  const decimalIndex = text.indexOf(".");
+  return decimalIndex === STRING_INDEX_NOT_FOUND ? 0 : text.length - decimalIndex + STRING_INDEX_NOT_FOUND;
+}
+
+function formatSteppedNumber(value, step) {
+  const precision = Math.min(NUMBER_STEPPER_MAX_DECIMAL_PLACES, getDecimalPlaces(step));
+  return precision ? value.toFixed(precision).replace(/\.?0+$/, "") : String(Math.round(value));
+}
+
+function resolveNumberStep(input) {
+  const rawStep = input.step === "any" ? 1 : Number(input.step);
+  return Number.isFinite(rawStep) && rawStep > 0 ? rawStep : 1;
+}
+
+function resolveNumberLimit(value, fallback) {
+  if (value === "") {return fallback;}
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function resolveNumberBase(input, min) {
+  const current = Number(input.value);
+  if (Number.isFinite(current)) {return current;}
+  if (Number.isFinite(min)) {return min;}
+  return 0;
+}
+
+function stepNumberInputValue(input, direction) {
+  if (!input) {return;}
+  const step = resolveNumberStep(input);
+  const min = resolveNumberLimit(input.min, -Infinity);
+  const max = resolveNumberLimit(input.max, Infinity);
+  const base = resolveNumberBase(input, min);
+  const next = base + (direction > 0 ? step : -step);
+  const clamped = Math.min(max, Math.max(min, next));
+  input.value = formatSteppedNumber(clamped, step);
+}
+
+function createStepperButton({ label, modifierClass, testId }) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `field-stepper-btn ${modifierClass}`;
+  button.setAttribute("aria-label", label);
+  button.setAttribute("data-test-skedpal", testId);
+  return button;
+}
+
+function bindStepperButton({ button, input, direction, onChange, stepInputValue = stepMinutesInputValue } = {}) {
   const cleanupFns = [];
   let holdDelayId = null;
   let holdRepeatId = null;
   let suppressNextClick = false;
 
   function stepButton() {
-    stepMinutesInputValue(input, direction);
+    stepInputValue(input, direction);
     onChange?.(input);
   }
 
@@ -80,6 +131,80 @@ function bindStepperButton({ button, input, direction, onChange } = {}) {
   return () => {
     clearHoldTimers();
     cleanupFns.forEach((cleanup) => cleanup());
+  };
+}
+
+export function bindNumberStepper({ input, increaseBtn, decreaseBtn, onChange } = {}) {
+  const cleanupFns = [];
+
+  cleanupFns.push(bindStepperButton({
+    button: increaseBtn,
+    input,
+    direction: DURATION_STEPPER_INCREMENT,
+    onChange,
+    stepInputValue: stepNumberInputValue
+  }));
+  cleanupFns.push(bindStepperButton({
+    button: decreaseBtn,
+    input,
+    direction: DURATION_STEPPER_DECREMENT,
+    onChange,
+    stepInputValue: stepNumberInputValue
+  }));
+
+  return () => {
+    cleanupFns.forEach((cleanup) => cleanup());
+  };
+}
+
+export function attachNumberFieldStepper({ input, onChange, testId, wrapClassName = "" } = {}) {
+  if (!input?.parentNode || input.dataset?.numberStepperAttached === "true") {
+    return () => {};
+  }
+  const parent = input.parentNode;
+  const nextSibling = input.nextSibling;
+  const wrap = document.createElement("span");
+  wrap.className = `field-input-wrap field-number-stepper-wrap ${wrapClassName}`.trim();
+  wrap.setAttribute("data-test-skedpal", `${testId}-wrap`);
+  const stepper = document.createElement("span");
+  stepper.className = "field-stepper";
+  stepper.setAttribute("data-test-skedpal", `${testId}-stepper`);
+  const increase = createStepperButton({
+    label: `Increase ${input.getAttribute?.("aria-label") || "value"}`,
+    modifierClass: "field-stepper-btn--up",
+    testId: `${testId}-increase`
+  });
+  const decrease = createStepperButton({
+    label: `Decrease ${input.getAttribute?.("aria-label") || "value"}`,
+    modifierClass: "field-stepper-btn--down",
+    testId: `${testId}-decrease`
+  });
+
+  parent.insertBefore(wrap, input);
+  wrap.appendChild(input);
+  stepper.appendChild(increase);
+  stepper.appendChild(decrease);
+  wrap.appendChild(stepper);
+  input.dataset.numberStepperAttached = "true";
+
+  const cleanupStepper = bindNumberStepper({
+    input,
+    increaseBtn: increase,
+    decreaseBtn: decrease,
+    onChange
+  });
+
+  return () => {
+    cleanupStepper();
+    delete input.dataset.numberStepperAttached;
+    if (wrap.parentNode) {
+      wrap.parentNode.insertBefore(input, wrap);
+      wrap.remove();
+      return;
+    }
+    if (!input.parentNode && parent.insertBefore) {
+      parent.insertBefore(input, nextSibling);
+    }
   };
 }
 

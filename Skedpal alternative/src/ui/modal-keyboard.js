@@ -48,6 +48,10 @@ export function triggerModalFormSubmit(form, fallbackButton = null) {
   }
 }
 
+function findActiveModalConfig(configs) {
+  return [...configs].reverse().find((config) => isModalOpen(config?.getModal?.()));
+}
+
 export function initModalKeyboardShortcuts(configs = []) {
   if (typeof document?.addEventListener !== "function") {
     return () => {};
@@ -55,7 +59,7 @@ export function initModalKeyboardShortcuts(configs = []) {
 
   function handleDocumentKeydown(event) {
     if (event?.defaultPrevented) {return;}
-    const activeConfig = configs.find((config) => isModalOpen(config?.getModal?.()));
+    const activeConfig = findActiveModalConfig(configs);
     if (!activeConfig) {return;}
     if (event.key === "Escape") {
       event.preventDefault?.();

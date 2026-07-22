@@ -1,5 +1,5 @@
 import { domRefs } from "./constants.js";
-import { closeRepeatModal } from "./repeat.js";
+import { cancelRepeatModalChanges } from "./repeat.js";
 import { closeSubsectionModal } from "./sections.js";
 import { closeTaskForm } from "./ui.js";
 import { closeTaskOrganizationModal } from "./settings-task-organization.js";
@@ -54,7 +54,7 @@ export function buildPageModalKeyboardConfigs() {
     },
     {
       getModal: () => domRefs.repeatModal,
-      onClose: closeRepeatModal,
+      onClose: cancelRepeatModalChanges,
       shortcuts: [
         {
           key: "Enter",
@@ -70,4 +70,3 @@ export function buildPageModalKeyboardConfigs() {
     }
   ];
 }
-

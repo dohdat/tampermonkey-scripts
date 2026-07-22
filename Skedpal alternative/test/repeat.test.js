@@ -88,6 +88,7 @@ const initRef = (key, tag = "div") => {
 
 initRef("taskDeadlineInput", "input");
 initRef("taskStartFromInput", "input");
+initRef("taskFormWrap", "div");
 initRef("taskRepeatSelect", "select");
 initRef("taskStreakEnabledWrap", "div");
 initRef("taskStreakEnabledInput", "input");
@@ -127,6 +128,7 @@ initRef("taskRepeatEndDate", "input");
 initRef("taskRepeatEndCount", "input");
 initRef("repeatModal", "div");
 initRef("repeatModalSaveBtn", "button");
+initRef("subsectionFormWrap", "div");
 initRef("subsectionTaskRepeatSelect", "select");
 domRefs.repeatModalCloseBtns = [new FakeElement("button"), new FakeElement("button")];
 
@@ -136,6 +138,8 @@ const {
   getRepeatSummary,
   buildRepeatFromState,
   repeatStore,
+  openRepeatModal,
+  closeRepeatModal,
   renderRepeatUI,
   setRepeatFromSelection,
   registerRepeatEventHandlers,
@@ -185,6 +189,7 @@ describe("repeat utils", () => {
     [
       "taskDeadlineInput",
       "taskStartFromInput",
+      "taskFormWrap",
       "taskRepeatSelect",
       "taskStreakEnabledWrap",
       "taskStreakEnabledInput",
@@ -222,6 +227,7 @@ describe("repeat utils", () => {
       "taskRepeatEndCount",
       "repeatModal",
       "repeatModalSaveBtn",
+      "subsectionFormWrap",
       "subsectionTaskRepeatSelect"
     ].forEach((key) => reset(domRefs[key]));
     domRefs.repeatModalCloseBtns.forEach((btn) => reset(btn));
@@ -573,6 +579,8 @@ describe("repeat utils", () => {
     domRefs.taskRepeatSelect.value = "custom-new";
     domRefs.taskRepeatSelect._handlers.change();
     assert.strictEqual(domRefs.repeatModal.classList.contains("hidden"), false);
+    assert.strictEqual(domRefs.taskRepeatSelect.value, "none");
+    assert.strictEqual(repeatStore.lastRepeatSelection.type, "none");
 
     domRefs.taskRepeatEndAfter.checked = true;
     domRefs.taskRepeatEndCount.value = 2;
@@ -667,6 +675,59 @@ describe("repeat utils", () => {
     domRefs.taskRepeatWeeklyModeAll.checked = true;
     domRefs.taskRepeatWeeklyModeAll._handlers.change();
     assert.strictEqual(repeatStore.repeatState.weeklyMode, "all");
+  });
+
+  it("suspends parent modals while the repeat modal is open", () => {
+    domRefs.taskFormWrap.classList.remove("hidden");
+    domRefs.subsectionFormWrap.classList.add("hidden");
+
+    openRepeatModal();
+
+    assert.strictEqual(domRefs.taskFormWrap.classList.contains("task-modal--under-repeat"), true);
+    assert.strictEqual(domRefs.taskFormWrap.attributes["aria-hidden"], "true");
+    assert.strictEqual(domRefs.subsectionFormWrap.classList.contains("task-modal--under-repeat"), false);
+
+    closeRepeatModal();
+
+    assert.strictEqual(domRefs.taskFormWrap.classList.contains("task-modal--under-repeat"), false);
+    assert.strictEqual(domRefs.taskFormWrap.attributes["aria-hidden"], "false");
+  });
+
+  it("defers parent modal suspension until after the repeat modal opens", () => {
+    const originalRequestAnimationFrame = globalThis.requestAnimationFrame;
+    const originalCancelAnimationFrame = globalThis.cancelAnimationFrame;
+    const callbacks = new Map();
+    let frameId = 0;
+    globalThis.requestAnimationFrame = (callback) => {
+      frameId += 1;
+      callbacks.set(frameId, callback);
+      return frameId;
+    };
+    globalThis.cancelAnimationFrame = (id) => callbacks.delete(id);
+    domRefs.taskFormWrap.classList.remove("hidden");
+
+    try {
+      openRepeatModal();
+
+      assert.strictEqual(domRefs.repeatModal.classList.contains("hidden"), false);
+      assert.strictEqual(domRefs.taskFormWrap.classList.contains("task-modal--under-repeat"), false);
+
+      [...callbacks.values()][0]();
+
+      assert.strictEqual(domRefs.taskFormWrap.classList.contains("task-modal--under-repeat"), true);
+    } finally {
+      closeRepeatModal();
+      if (originalRequestAnimationFrame === undefined) {
+        delete globalThis.requestAnimationFrame;
+      } else {
+        globalThis.requestAnimationFrame = originalRequestAnimationFrame;
+      }
+      if (originalCancelAnimationFrame === undefined) {
+        delete globalThis.cancelAnimationFrame;
+      } else {
+        globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
+      }
+    }
   });
 
   it("updates weekly count inputs and persists them in repeat payloads", () => {
@@ -963,6 +1024,31 @@ describe("repeat utils", () => {
     };
     domRefs.taskRepeatSelect.value = "none";
     domRefs.repeatModalCloseBtns[0]._handlers.click();
+    assert.strictEqual(domRefs.taskRepeatSelect.value, "custom");
+  });
+
+  it("keeps new repeat drafts uncommitted until the repeat modal is saved", () => {
+    registerRepeatEventHandlers();
+    repeatStore.lastRepeatSelection = { type: "none" };
+    domRefs.taskRepeatSelect.value = "custom-new";
+
+    domRefs.taskRepeatSelect._handlers.change();
+
+    assert.strictEqual(domRefs.repeatModal.classList.contains("hidden"), false);
+    assert.strictEqual(repeatStore.repeatState.unit, "week");
+    assert.strictEqual(repeatStore.lastRepeatSelection.type, "none");
+    assert.strictEqual(domRefs.taskRepeatSelect.value, "none");
+
+    domRefs.repeatModalCloseBtns[0]._handlers.click();
+
+    assert.strictEqual(repeatStore.lastRepeatSelection.type, "none");
+    assert.strictEqual(domRefs.taskRepeatSelect.value, "none");
+
+    domRefs.taskRepeatSelect.value = "custom-new";
+    domRefs.taskRepeatSelect._handlers.change();
+    domRefs.repeatModalSaveBtn._handlers.click();
+
+    assert.strictEqual(repeatStore.lastRepeatSelection.type, "custom");
     assert.strictEqual(domRefs.taskRepeatSelect.value, "custom");
   });
 

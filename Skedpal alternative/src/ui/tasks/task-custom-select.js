@@ -1,5 +1,10 @@
 let taskCustomSelectCleanup = null;
 let taskCustomSelectNodes = [];
+const TASK_CUSTOM_SELECT_QUERY = [
+  ".task-modal__panel--task select.field-input:not(.sr-only)",
+  ".subsection-modal__form select.field-input:not(.sr-only)",
+  "#repeat-modal select.field-input:not(.sr-only)"
+].join(", ");
 
 function getSelectLabel(select) {
   const option = select?.selectedOptions?.[0] || Array.from(select?.options || []).find((entry) => entry.value === select.value);
@@ -115,11 +120,7 @@ function enhanceSelect(select) {
 
 function resolveNativeTaskSelects() {
   if (typeof document?.querySelectorAll !== "function") {return [];}
-  return [
-    ...document.querySelectorAll(
-      ".task-modal__panel--task select.field-input:not(.sr-only), .subsection-modal__form select.field-input:not(.sr-only)"
-    )
-  ];
+  return [...document.querySelectorAll(TASK_CUSTOM_SELECT_QUERY)];
 }
 
 function closeOtherSelects(nodesList, activeNodes = null) {

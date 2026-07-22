@@ -212,6 +212,7 @@ describe("task custom select", () => {
     assert.strictEqual(select.classList.contains("sr-only"), true);
     assert.ok(querySelectorSelector.includes(".task-modal__panel--task select.field-input:not(.sr-only)"));
     assert.ok(querySelectorSelector.includes(".subsection-modal__form select.field-input:not(.sr-only)"));
+    assert.ok(querySelectorSelector.includes("#repeat-modal select.field-input:not(.sr-only)"));
     assert.strictEqual(trigger.attributes["data-test-skedpal"], "task-repeat-select-custom-trigger");
     assert.strictEqual(trigger.children[0].textContent, "Does not repeat");
 

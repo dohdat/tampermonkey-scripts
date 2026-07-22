@@ -21,7 +21,7 @@ describe("modal keyboard", () => {
     ({ initModalKeyboardShortcuts, triggerModalFormSubmit } = await import("../src/ui/modal-keyboard.js"));
   });
 
-  it("closes the first open modal on Escape", () => {
+  it("closes the open modal on Escape", () => {
     let closed = 0;
     const cleanup = initModalKeyboardShortcuts([
       {
@@ -43,6 +43,36 @@ describe("modal keyboard", () => {
     assert.strictEqual(closed, 1);
     cleanup();
     assert.strictEqual(documentListeners.keydown, undefined);
+  });
+
+  it("uses the last open modal config as the active top modal", () => {
+    const closed = [];
+    initModalKeyboardShortcuts([
+      {
+        getModal: () => ({
+          classList: { contains: () => false }
+        }),
+        onClose: () => {
+          closed.push("task");
+        }
+      },
+      {
+        getModal: () => ({
+          classList: { contains: () => false }
+        }),
+        onClose: () => {
+          closed.push("repeat");
+        }
+      }
+    ]);
+
+    documentListeners.keydown({
+      key: "Escape",
+      preventDefault: () => {},
+      stopPropagation: () => {}
+    });
+
+    assert.deepStrictEqual(closed, ["repeat"]);
   });
 
   it("ignores plain character shortcuts while typing into inputs", () => {

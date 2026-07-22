@@ -1,9 +1,17 @@
 import assert from "assert";
 import { describe, it } from "mocha";
-import {
+
+global.document = {
+  getElementById: () => null,
+  querySelectorAll: () => []
+};
+
+const {
+  attachNumberFieldStepper,
+  bindNumberStepper,
   bindMinutesStepper,
   setupMinutesFieldControls
-} from "../src/ui/duration-stepper.js";
+} = await import("../src/ui/duration-stepper.js");
 
 function installFakeTimers() {
   const originalSetTimeout = global.setTimeout;
@@ -38,7 +46,15 @@ function installFakeTimers() {
 class FakeElement {
   constructor(value = "") {
     this.value = value;
+    this.min = "";
+    this.max = "";
+    this.step = "";
     this.listeners = {};
+    this.children = [];
+    this.dataset = {};
+    this.attributes = {};
+    this.parentNode = null;
+    this.nextSibling = null;
   }
 
   addEventListener(type, handler) {
@@ -49,6 +65,52 @@ class FakeElement {
     if (this.listeners[type] === handler) {
       delete this.listeners[type];
     }
+  }
+
+  appendChild(child) {
+    if (child.parentNode) {
+      child.parentNode.children = child.parentNode.children.filter((item) => item !== child);
+    }
+    child.parentNode = this;
+    this.children.push(child);
+    this.syncSiblings();
+    return child;
+  }
+
+  insertBefore(child, reference) {
+    if (child.parentNode) {
+      child.parentNode.children = child.parentNode.children.filter((item) => item !== child);
+    }
+    const index = this.children.indexOf(reference);
+    child.parentNode = this;
+    if (index === -1) {
+      this.children.push(child);
+    } else {
+      this.children.splice(index, 0, child);
+    }
+    this.syncSiblings();
+    return child;
+  }
+
+  remove() {
+    if (!this.parentNode) {return;}
+    this.parentNode.children = this.parentNode.children.filter((item) => item !== this);
+    this.parentNode.syncSiblings();
+    this.parentNode = null;
+  }
+
+  syncSiblings() {
+    this.children.forEach((child, index) => {
+      child.nextSibling = this.children[index + 1] || null;
+    });
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = value;
+  }
+
+  getAttribute(name) {
+    return this.attributes[name] || "";
   }
 }
 
@@ -121,6 +183,119 @@ describe("duration stepper", () => {
       assert.strictEqual(timers.getTimerCount(), 0);
     } finally {
       timers.restore();
+    }
+  });
+
+  it("steps plain number fields using min, max, and decimal step values", () => {
+    const input = new FakeElement("2");
+    input.min = "1";
+    input.max = "3";
+    input.step = "0.5";
+    const increaseBtn = new FakeElement();
+    const decreaseBtn = new FakeElement();
+    const changedValues = [];
+
+    const cleanup = bindNumberStepper({
+      input,
+      increaseBtn,
+      decreaseBtn,
+      onChange: (field) => changedValues.push(field.value)
+    });
+
+    increaseBtn.listeners.click();
+    assert.strictEqual(input.value, "2.5");
+    increaseBtn.listeners.click();
+    increaseBtn.listeners.click();
+    assert.strictEqual(input.value, "3");
+    decreaseBtn.listeners.click();
+    assert.strictEqual(input.value, "2.5");
+    assert.deepStrictEqual(changedValues, ["2.5", "3", "3", "2.5"]);
+
+    cleanup();
+    assert.strictEqual(increaseBtn.listeners.click, undefined);
+    assert.strictEqual(decreaseBtn.listeners.click, undefined);
+  });
+
+  it("starts invalid number fields from their minimum or zero fallback", () => {
+    const minInput = new FakeElement("bad");
+    minInput.min = "2";
+    const zeroInput = new FakeElement("bad");
+    const minIncreaseBtn = new FakeElement();
+    const zeroIncreaseBtn = new FakeElement();
+
+    const cleanupMin = bindNumberStepper({ input: minInput, increaseBtn: minIncreaseBtn });
+    const cleanupZero = bindNumberStepper({ input: zeroInput, increaseBtn: zeroIncreaseBtn });
+
+    minIncreaseBtn.listeners.click();
+    zeroIncreaseBtn.listeners.click();
+    assert.strictEqual(minInput.value, "3");
+    assert.strictEqual(zeroInput.value, "1");
+
+    cleanupMin();
+    cleanupZero();
+  });
+
+  it("attaches custom number controls around a field and restores it on cleanup", () => {
+    const originalCreateElement = global.document.createElement;
+    global.document.createElement = () => new FakeElement();
+    try {
+      const parent = new FakeElement();
+      const input = new FakeElement("1");
+      input.min = "1";
+      input.max = "3";
+      input.step = "1";
+      input.setAttribute("aria-label", "Repeat interval");
+      parent.appendChild(input);
+
+      const cleanup = attachNumberFieldStepper({
+        input,
+        testId: "task-repeat-interval",
+        wrapClassName: "task-repeat-number-wrap"
+      });
+      const noopCleanup = attachNumberFieldStepper({ input, testId: "duplicate" });
+      const wrap = parent.children[0];
+      const stepper = wrap.children[1];
+      const increase = stepper.children[0];
+
+      assert.strictEqual(input.parentNode, wrap);
+      assert.strictEqual(wrap.attributes["data-test-skedpal"], "task-repeat-interval-wrap");
+      assert.strictEqual(stepper.attributes["data-test-skedpal"], "task-repeat-interval-stepper");
+      increase.listeners.click();
+      assert.strictEqual(input.value, "2");
+      noopCleanup();
+      cleanup();
+
+      assert.strictEqual(parent.children[0], input);
+      assert.strictEqual(input.parentNode, parent);
+      assert.strictEqual(input.dataset.numberStepperAttached, undefined);
+      assert.strictEqual(increase.listeners.click, undefined);
+    } finally {
+      global.document.createElement = originalCreateElement;
+    }
+  });
+
+  it("restores a stepped field when cleanup runs after wrapper detachment", () => {
+    const originalCreateElement = global.document.createElement;
+    global.document.createElement = () => new FakeElement();
+    try {
+      const parent = new FakeElement();
+      const input = new FakeElement("1");
+      parent.appendChild(input);
+      const cleanup = attachNumberFieldStepper({
+        input,
+        testId: "task-repeat-end-count",
+        wrapClassName: "task-repeat-number-wrap"
+      });
+      const wrap = parent.children[0];
+      wrap.parentNode = null;
+      input.parentNode = null;
+
+      cleanup();
+
+      assert.strictEqual(input.parentNode, parent);
+      assert.ok(parent.children.includes(input));
+    } finally {
+      global.document.createElement = originalCreateElement;
     }
   });
 

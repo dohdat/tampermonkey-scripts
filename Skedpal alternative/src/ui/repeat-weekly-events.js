@@ -8,6 +8,7 @@ import {
   normalizeWeeklyCount,
   normalizeWeeklyMinimumGapHours
 } from "./repeat-weekly.js";
+import { attachNumberFieldStepper } from "./duration-stepper.js";
 
 function getRepeatWeeklyEventRefs() {
   return {
@@ -108,18 +109,36 @@ export function registerRepeatWeeklyHandlers() {
     );
   }
   if (taskRepeatWeeklyAnyCount) {
+    cleanupFns.push(attachNumberFieldStepper({
+      input: taskRepeatWeeklyAnyCount,
+      onChange: handleRepeatWeeklyAnyCountInput,
+      testId: "task-repeat-weekly-any-count",
+      wrapClassName: "task-repeat-number-wrap task-repeat-weekly-count-wrap"
+    }));
     taskRepeatWeeklyAnyCount.addEventListener("input", handleRepeatWeeklyAnyCountInput);
     cleanupFns.push(() =>
       taskRepeatWeeklyAnyCount.removeEventListener("input", handleRepeatWeeklyAnyCountInput)
     );
   }
   if (taskRepeatWeeklyAllCount) {
+    cleanupFns.push(attachNumberFieldStepper({
+      input: taskRepeatWeeklyAllCount,
+      onChange: handleRepeatWeeklyAllCountInput,
+      testId: "task-repeat-weekly-all-count",
+      wrapClassName: "task-repeat-number-wrap task-repeat-weekly-count-wrap"
+    }));
     taskRepeatWeeklyAllCount.addEventListener("input", handleRepeatWeeklyAllCountInput);
     cleanupFns.push(() =>
       taskRepeatWeeklyAllCount.removeEventListener("input", handleRepeatWeeklyAllCountInput)
     );
   }
   if (taskRepeatWeeklyMinimumGap) {
+    cleanupFns.push(attachNumberFieldStepper({
+      input: taskRepeatWeeklyMinimumGap,
+      onChange: handleRepeatWeeklyMinimumGapInput,
+      testId: "task-repeat-weekly-minimum-gap",
+      wrapClassName: "task-repeat-number-wrap task-repeat-weekly-count-wrap"
+    }));
     taskRepeatWeeklyMinimumGap.addEventListener("input", handleRepeatWeeklyMinimumGapInput);
     cleanupFns.push(() =>
       taskRepeatWeeklyMinimumGap.removeEventListener("input", handleRepeatWeeklyMinimumGapInput)

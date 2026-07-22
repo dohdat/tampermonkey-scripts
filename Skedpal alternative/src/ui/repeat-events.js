@@ -9,16 +9,19 @@ import { getDateParts, syncYearlyRangeInputs } from "./repeat-yearly.js";
 import { updateMonthlyRangeState } from "./repeat-monthly.js";
 import {
   buildRepeatFromState,
+  cancelRepeatModalChanges,
   closeRepeatModal,
   getStartDate,
   openRepeatModal,
   renderRepeatUI,
   repeatStore,
+  setRepeatDraftFromSelection,
   setRepeatFromSelection,
   syncRepeatSelectLabel,
   syncSubsectionRepeatLabel
 } from "./repeat.js";
 import { registerRepeatWeeklyHandlers } from "./repeat-weekly-events.js";
+import { attachNumberFieldStepper } from "./duration-stepper.js";
 
 function getRepeatEventRefs() {
   return {
@@ -59,7 +62,6 @@ function handleTaskRepeatSelectChange() {
   if (value === "custom" || value === "custom-new") {
     repeatStore.repeatTarget = "task";
     repeatStore.repeatSelectionBeforeModal = baseSelection;
-    openRepeatModal();
     const initial =
       repeatStore.lastRepeatSelection?.type === "custom"
         ? repeatStore.lastRepeatSelection
@@ -70,7 +72,8 @@ function handleTaskRepeatSelectChange() {
               ? "week"
               : repeatStore.repeatState.unit
         };
-    setRepeatFromSelection(initial);
+    setRepeatDraftFromSelection(initial);
+    openRepeatModal();
   } else {
     setRepeatFromSelection({ ...DEFAULT_TASK_REPEAT });
   }
@@ -87,7 +90,6 @@ function handleSubsectionRepeatSelectChange() {
   if (value === "custom" || value === "custom-new") {
     repeatStore.repeatTarget = "subsection";
     repeatStore.subsectionRepeatBeforeModal = baseSelection;
-    openRepeatModal();
     const initial =
       repeatStore.subsectionRepeatSelection?.type === "custom"
         ? repeatStore.subsectionRepeatSelection
@@ -98,7 +100,8 @@ function handleSubsectionRepeatSelectChange() {
               ? "week"
               : repeatStore.repeatState.unit
         };
-    setRepeatFromSelection(initial, "subsection");
+    setRepeatDraftFromSelection(initial, "subsection");
+    openRepeatModal();
   } else {
     repeatStore.repeatTarget = "subsection";
     setRepeatFromSelection({ ...DEFAULT_TASK_REPEAT }, "subsection");
@@ -311,27 +314,7 @@ function handleRepeatEndCountInput() {
 }
 
 function handleRepeatModalCloseClick() {
-  closeRepeatModal();
-  if (repeatStore.repeatTarget === "subsection") {
-    setRepeatFromSelection(repeatStore.subsectionRepeatBeforeModal || { ...DEFAULT_TASK_REPEAT }, "subsection");
-    const prev = repeatStore.subsectionRepeatBeforeModal || { ...DEFAULT_TASK_REPEAT };
-    const subsectionTaskRepeatSelect = getSubsectionRepeatSelect();
-    if (subsectionTaskRepeatSelect) {
-      subsectionTaskRepeatSelect.value = prev.type === "custom" ? "custom" : TASK_REPEAT_NONE;
-    }
-    syncSubsectionRepeatLabel();
-  } else {
-    setRepeatFromSelection(repeatStore.repeatSelectionBeforeModal || { ...DEFAULT_TASK_REPEAT }, "task");
-    const prev = repeatStore.repeatSelectionBeforeModal || { ...DEFAULT_TASK_REPEAT };
-    const { taskRepeatSelect } = getRepeatEventRefs();
-    if (!taskRepeatSelect) {
-      repeatStore.repeatTarget = "task";
-      return;
-    }
-    taskRepeatSelect.value = prev.type === "custom" ? "custom" : TASK_REPEAT_NONE;
-    syncRepeatSelectLabel();
-  }
-  repeatStore.repeatTarget = "task";
+  cancelRepeatModalChanges();
 }
 
 function handleRepeatModalSaveClick() {
@@ -404,6 +387,12 @@ function registerRepeatIntervalHandlers() {
   const cleanupFns = [];
   const { taskRepeatInterval, taskRepeatDayMode } = getRepeatEventRefs();
   if (taskRepeatInterval) {
+    cleanupFns.push(attachNumberFieldStepper({
+      input: taskRepeatInterval,
+      onChange: handleRepeatIntervalInput,
+      testId: "task-repeat-interval",
+      wrapClassName: "task-repeat-number-wrap"
+    }));
     taskRepeatInterval.addEventListener("input", handleRepeatIntervalInput);
     taskRepeatInterval.addEventListener("focus", handleRepeatIntervalFocus);
     taskRepeatInterval.addEventListener("click", handleRepeatIntervalClick);
@@ -443,6 +432,12 @@ function registerRepeatMonthlyHandlers() {
     );
   }
   if (taskRepeatMonthlyDay) {
+    cleanupFns.push(attachNumberFieldStepper({
+      input: taskRepeatMonthlyDay,
+      onChange: handleRepeatMonthlyDayInput,
+      testId: "task-repeat-monthly-day",
+      wrapClassName: "task-repeat-number-wrap"
+    }));
     taskRepeatMonthlyDay.addEventListener("input", handleRepeatMonthlyDayInput);
     cleanupFns.push(() =>
       taskRepeatMonthlyDay.removeEventListener("input", handleRepeatMonthlyDayInput)
@@ -519,6 +514,12 @@ function registerRepeatEndHandlers() {
     cleanupFns.push(() => taskRepeatEndDate.removeEventListener("input", updateRepeatEnd));
   }
   if (taskRepeatEndCount) {
+    cleanupFns.push(attachNumberFieldStepper({
+      input: taskRepeatEndCount,
+      onChange: handleRepeatEndCountInput,
+      testId: "task-repeat-end-count",
+      wrapClassName: "task-repeat-number-wrap"
+    }));
     taskRepeatEndCount.addEventListener("input", handleRepeatEndCountInput);
     cleanupFns.push(() =>
       taskRepeatEndCount.removeEventListener("input", handleRepeatEndCountInput)

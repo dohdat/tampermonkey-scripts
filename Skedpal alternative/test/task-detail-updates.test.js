@@ -74,7 +74,7 @@ function installDomStubs() {
 installDomStubs();
 
 const { DB_NAME } = await import("../src/constants.js");
-const { domRefs } = await import("../src/ui/constants.js");
+const { domRefs, TASK_CACHE_UPDATED_EVENT } = await import("../src/ui/constants.js");
 const { getAllTasks, saveTask } = await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { updateTaskDetailField } = await import("../src/ui/tasks/task-detail-updates.js");
@@ -121,7 +121,7 @@ describe("task detail updates", () => {
     await updateTaskDetailField(null, { title: "noop" });
   });
 
-  it("propagates inherited fields to descendants and updates the cache without dispatching", async () => {
+  it("propagates inherited fields to descendants and announces the refreshed cache", async () => {
     const parent = {
       id: "parent",
       title: "Parent task",
@@ -160,7 +160,7 @@ describe("task detail updates", () => {
     assert.strictEqual(savedChild.section, "s2");
     assert.strictEqual(savedChild.durationMin, 60);
     assert.strictEqual(savedChild.priority, 5);
-    assert.strictEqual(dispatched, "");
+    assert.strictEqual(dispatched, TASK_CACHE_UPDATED_EVENT);
     assert.strictEqual(state.tasksCache.find((entry) => entry.id === "parent")?.section, "s2");
     assert.strictEqual(state.tasksCache.find((entry) => entry.id === "child")?.durationMin, 60);
     assert.strictEqual(state.tasksCache.find((entry) => entry.id === "child")?.priority, 5);

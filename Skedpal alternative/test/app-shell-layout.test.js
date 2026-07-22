@@ -569,11 +569,12 @@ describe("app shell layout", () => {
       css.includes('.sidebar-search-trigger [data-test-skedpal="global-search-trigger-shortcut"]{min-height:var(--size-18px);padding:0 var(--space-0-35);border-color:rgba(var(--color-slate-700-rgb),.42);background:rgba(var(--color-slate-900-rgb),.28);color:var(--color-slate-500);font-size:var(--font-size-xxs);letter-spacing:normal;opacity:.72}')
     );
     assert.ok(
-      css.includes("#global-search-modal{background:rgba(var(--color-slate-980-rgb), .82);backdrop-filter:none;-webkit-backdrop-filter:none}")
+      css.includes("#global-search-modal{background:rgba(var(--color-slate-980-rgb), .82);backdrop-filter:none;-webkit-backdrop-filter:none;overscroll-behavior:contain}")
     );
     assert.ok(
       css.includes(".global-search-panel{display:grid;grid-template-columns:minmax(34rem,40rem) minmax(0,1fr);width:min(92vw,58rem);max-width:calc(100vw - var(--space-3));height:min(78vh,42rem);max-height:calc(100vh - var(--space-2-5));")
     );
+    assert.ok(css.includes("box-shadow:0 var(--size-24px) var(--size-48px) rgba(var(--color-black-rgb),.42);overscroll-behavior:contain;transition:width"));
     assert.ok(
       css.includes(".global-search-panel:has(.global-search-filters:not(.hidden)){width:min(92vw,104rem)}")
     );
@@ -611,7 +612,7 @@ describe("app shell layout", () => {
       css.includes(".global-search-filter-toggle{box-sizing:border-box;display:inline-flex;align-items:center;gap:var(--space-0-45);height:var(--size-30px);padding:0 var(--space-0-7,0.7rem);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.86)!important;")
     );
     assert.ok(
-      css.includes(".global-search-filters{grid-column:1;display:flex;flex-direction:column;gap:var(--space-0-75);min-width:0;min-height:0;overflow-y:auto;")
+      css.includes(".global-search-filters{grid-column:1;display:flex;flex-direction:column;gap:var(--space-0-75);min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;")
     );
     assert.ok(
       css.includes(".global-search-filters.hidden+.global-search-main{grid-column:1/-1}")
@@ -628,7 +629,7 @@ describe("app shell layout", () => {
       css.includes(".global-search-filter-option--selected,.global-search-filter-option--selected:hover,.global-search-filter-option--selected:focus-visible{border-color:rgba(var(--color-lime-400-rgb),.7)!important;background:transparent;")
     );
     assert.ok(
-      css.includes(".global-search-results{min-height:0;max-height:none;scrollbar-color:rgba(var(--color-slate-500-rgb),.9) rgba(var(--color-slate-980-rgb),.18)}")
+      css.includes(".global-search-results{min-height:0;max-height:none;overscroll-behavior:contain;scrollbar-color:rgba(var(--color-slate-500-rgb),.9) rgba(var(--color-slate-980-rgb),.18)}")
     );
     assert.ok(
       css.includes(".global-search-result-priority-dot{display:block;width:var(--size-6px);height:var(--size-6px);flex:0 0 var(--size-6px);")

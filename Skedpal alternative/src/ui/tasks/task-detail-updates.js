@@ -1,4 +1,5 @@
 import { saveTask } from "../../data/db.js";
+import { TASK_CACHE_UPDATED_EVENT } from "../constants.js";
 import { getInheritedSubtaskFields, getTaskAndDescendants } from "../utils.js";
 import { state } from "../state/page-state.js";
 import { renderFavoriteShortcuts } from "../sections-favorites.js";
@@ -6,6 +7,14 @@ import { markTasksViewNeedsRender } from "./task-view-signature.js";
 import { computeSubsectionPrioritySortUpdates } from "./tasks.js";
 import { clampMinBlockToDuration } from "./task-duration-rules.js";
 import { preserveOrClearTaskSchedule } from "./task-schedule-preservation.js";
+
+function emitTaskCacheUpdated() {
+  if (typeof globalThis.window?.dispatchEvent !== "function") {return;}
+  const event = typeof CustomEvent === "function"
+    ? new CustomEvent(TASK_CACHE_UPDATED_EVENT)
+    : { type: TASK_CACHE_UPDATED_EVENT };
+  globalThis.window.dispatchEvent(event);
+}
 
 function didTaskPriorityChange(task, updates, updatedTask) {
   if (!updates || !Object.prototype.hasOwnProperty.call(updates, "priority")) {return false;}
@@ -50,6 +59,7 @@ export async function updateTaskDetailField(task, updates) {
   }
   renderFavoriteShortcuts();
   await refreshTaskViewsFromCache();
+  emitTaskCacheUpdated();
 }
 
 function mergeTasksIntoCache(cache, updates) {

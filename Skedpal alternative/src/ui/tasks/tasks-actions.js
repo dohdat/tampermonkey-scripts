@@ -2,6 +2,7 @@ import { getAllTasks, getAllTimeMaps, saveTask, saveTaskTemplate } from "../../d
 import {
   DEFAULT_TASK_REPEAT,
   TASK_DURATION_STEP_MIN,
+  TASK_CACHE_UPDATED_EVENT,
   domRefs
 } from "../constants.js";
 import {
@@ -118,6 +119,14 @@ const {
   rescheduleButtons,
   scheduleSummary
 } = domRefs;
+
+function emitTaskCacheUpdated() {
+  if (typeof globalThis.window?.dispatchEvent !== "function") {return;}
+  const event = typeof CustomEvent === "function"
+    ? new CustomEvent(TASK_CACHE_UPDATED_EVENT)
+    : { type: TASK_CACHE_UPDATED_EVENT };
+  globalThis.window.dispatchEvent(event);
+}
 
 export {
   resetTaskForm,
@@ -482,6 +491,7 @@ export async function handleTaskSubmit(event, options = {}) {
     await deps.maybeAutoSortSubsectionOnAddFn(updatedTask.section, updatedTask.subsection);
   }
   await deps.loadTasksFn();
+  emitTaskCacheUpdated();
   deps.requestCreateTaskOverlayCloseFn();
   return updatedTask;
 }

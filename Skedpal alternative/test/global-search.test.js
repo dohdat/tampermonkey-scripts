@@ -261,6 +261,7 @@ const {
   SUBTASK_SCHEDULE_PARALLEL,
   SUBTASK_SCHEDULE_SEQUENTIAL,
   SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE,
+  TASK_CACHE_UPDATED_EVENT,
   UI_PRIORITY_COLOR_HEX_BY_VALUE,
   holdIconSvg
 } = await import("../src/ui/constants.js");
@@ -1276,6 +1277,27 @@ describe("global search", () => {
     assert.ok(findByTestAttr(results, "global-search-result-icon")?.className.includes("global-search-result-icon"));
     assert.strictEqual(findByTestAttr(results, "global-search-result-group"), null);
     assert.strictEqual(findByTestAttr(results, "global-search-result-subtitle"), null);
+    assert.strictEqual(typeof modal.listeners.wheel, "function");
+    assert.strictEqual(typeof modal.listeners.touchmove, "function");
+
+    let wheelPrevented = false;
+    modal.listeners.wheel({
+      target: modal,
+      currentTarget: modal,
+      preventDefault() { wheelPrevented = true; },
+      stopPropagation() {}
+    });
+    assert.strictEqual(wheelPrevented, true);
+
+    const panelTarget = new FakeElement("div");
+    let panelWheelPrevented = false;
+    modal.listeners.wheel({
+      target: panelTarget,
+      currentTarget: modal,
+      preventDefault() { panelWheelPrevented = true; },
+      stopPropagation() {}
+    });
+    assert.strictEqual(panelWheelPrevented, false);
 
     fakeDocument.listeners.keydown(createHandledEvent({ key: "Escape" }));
 
@@ -1288,6 +1310,8 @@ describe("global search", () => {
 
     assert.strictEqual(trigger.listeners.click, undefined);
     assert.strictEqual(modal.listeners.click, undefined);
+    assert.strictEqual(modal.listeners.wheel, undefined);
+    assert.strictEqual(modal.listeners.touchmove, undefined);
     assert.strictEqual(input.listeners.input, undefined);
     assert.strictEqual(results.listeners.click, undefined);
     assert.strictEqual(fakeDocument.listeners.keydown, undefined);
@@ -1552,6 +1576,73 @@ describe("global search", () => {
     assert.strictEqual(modal.classList.contains("hidden"), false);
 
     cleanup();
+  });
+
+  it("refreshes open global search results when the task cache changes", async () => {
+    state.tasksCache = [
+      {
+        id: "task-live-edit",
+        title: "Laundry",
+        section: "home",
+        subsection: "cleaning",
+        priority: 3,
+        durationMin: 30,
+        minBlockMin: 30,
+        deleted: false
+      }
+    ];
+    state.taskTemplatesCache = [];
+    state.tasksTimeMapsCache = [];
+    invalidateGlobalSearchEntriesCache();
+
+    const fakeDocument = new FakeDocument();
+    const windowListeners = new Map();
+    global.document = fakeDocument;
+    global.window = {
+      innerWidth: 1280,
+      innerHeight: 720,
+      addEventListener(type, handler) {
+        windowListeners.set(type, handler);
+      },
+      removeEventListener(type, handler) {
+        if (windowListeners.get(type) === handler) {
+          windowListeners.delete(type);
+        }
+      }
+    };
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+
+    trigger.listeners.click(createHandledEvent());
+    input.value = "Laundry";
+    input.listeners.input({ currentTarget: input });
+    await waitForGlobalSearchDebounce();
+
+    assert.strictEqual(
+      findByTestAttr(results, "task-title")?.attributes["data-skedpal-tooltip"],
+      "Laundry"
+    );
+
+    state.tasksCache[0] = { ...state.tasksCache[0], title: "Laundry room" };
+    windowListeners.get(TASK_CACHE_UPDATED_EVENT)?.({ type: TASK_CACHE_UPDATED_EVENT });
+
+    assert.strictEqual(
+      findByTestAttr(results, "task-title")?.attributes["data-skedpal-tooltip"],
+      "Laundry room"
+    );
+
+    cleanup();
+    assert.strictEqual(windowListeners.has(TASK_CACHE_UPDATED_EVENT), false);
   });
 
   it("renders completed task results with task-card controls without zooming", async () => {
@@ -2757,6 +2848,20 @@ describe("global search", () => {
     fakeDocument.listeners.keydown(createHandledEvent({ key: "ArrowDown" }));
     fakeDocument.listeners.keydown(createHandledEvent({ key: "ArrowUp" }));
     fakeDocument.listeners.keydown(createHandledEvent({ key: "Tab" }));
+
+    const taskFormWrap = new FakeElement("div");
+    const taskTitleInput = new FakeElement("input");
+    taskFormWrap.appendChild(taskTitleInput);
+    let outsideEnterPrevented = false;
+    fakeDocument.listeners.keydown(createHandledEvent({
+      key: "Enter",
+      target: taskTitleInput,
+      preventDefault() {
+        outsideEnterPrevented = true;
+      }
+    }));
+    assert.strictEqual(outsideEnterPrevented, false);
+    assert.strictEqual(modal.classList.contains("hidden"), false);
 
     input.listeners.input({ currentTarget: { value: "still-no-match" } });
     await waitForGlobalSearchDebounce();

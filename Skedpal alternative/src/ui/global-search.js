@@ -1,6 +1,7 @@
 import {
   domRefs,
   GLOBAL_SEARCH_DEBOUNCE_MS,
+  TASK_CACHE_UPDATED_EVENT,
   UI_GLOBAL_SEARCH_SAVED_FILTER_WEIGHT_BASE,
   searchIconSvg
 } from "./constants.js";
@@ -32,8 +33,10 @@ import {
   getCachedGlobalSearchEntries,
   filterGlobalSearchEntries,
   groupGlobalSearchEntries,
+  invalidateGlobalSearchEntriesCache,
   normalizeGlobalSearchText
 } from "./global-search-index.js";
+import { registerGlobalSearchScrollGuards, shouldHandleGlobalSearchModalKeydown } from "./global-search-keyboard.js";
 
 const ACTIVE_RESULT_PREVIOUS = -1;
 const ACTIVE_RESULT_NEXT = 1;
@@ -315,6 +318,7 @@ function handleGlobalSearchShortcut(event, controller) {
 }
 
 function handleGlobalSearchOpenModalKeydown(event, controller) {
+  if (!shouldHandleGlobalSearchModalKeydown(event, controller.nodes.modal)) {return false;}
   if (event.key === "Escape") {
       consumeGlobalSearchEvent(event);
       if (controller.filtersOpen) {
@@ -607,6 +611,7 @@ function registerGlobalSearchListeners(controller) {
     handleGlobalSearchOpenModalKeydown(event, controller);
   }
 
+  function handleTaskCacheUpdated() { if (controller.disposed || !isGlobalSearchModalOpen(controller)) {return;} invalidateGlobalSearchEntriesCache(); syncGlobalSearchResults(controller, controller.nodes.input?.value || ""); }
   trigger.addEventListener("click", handleTriggerClick);
   modal.addEventListener("click", handleModalClick);
   input.addEventListener("input", handleInput);
@@ -616,11 +621,12 @@ function registerGlobalSearchListeners(controller) {
   filters?.addEventListener("input", handleFiltersInput);
   filters?.addEventListener("change", handleFiltersChange); filters?.addEventListener("focusout", handleFiltersChange);
   filters?.addEventListener("keydown", handleFiltersKeydown);
-  const cleanupSavedFilterDragListeners = registerGlobalSearchSavedFilterDragListeners(filters, controller, createGlobalSearchSavedFilterActions);
+  const cleanupSavedFilterDragListeners = registerGlobalSearchSavedFilterDragListeners(filters, controller, createGlobalSearchSavedFilterActions), cleanupScrollGuards = registerGlobalSearchScrollGuards(modal);
   results.addEventListener("click", handleResultsClick);
   results.addEventListener("contextmenu", handleResultsContextMenu);
   results.addEventListener("input", handleResultsInput);
   document.addEventListener("keydown", handleDocumentKeydown);
+  window.addEventListener?.(TASK_CACHE_UPDATED_EVENT, handleTaskCacheUpdated);
 
   return () => {
     controller.disposed = true;
@@ -635,11 +641,12 @@ function registerGlobalSearchListeners(controller) {
     filters?.removeEventListener("change", handleFiltersChange);
     filters?.removeEventListener("focusout", handleFiltersChange);
     filters?.removeEventListener("keydown", handleFiltersKeydown);
-    cleanupSavedFilterDragListeners();
+    cleanupSavedFilterDragListeners(); cleanupScrollGuards();
     results.removeEventListener("click", handleResultsClick);
     results.removeEventListener("contextmenu", handleResultsContextMenu);
     results.removeEventListener("input", handleResultsInput);
     document.removeEventListener("keydown", handleDocumentKeydown);
+    window.removeEventListener?.(TASK_CACHE_UPDATED_EVENT, handleTaskCacheUpdated);
   };
 }
 

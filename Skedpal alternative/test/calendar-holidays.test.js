@@ -153,6 +153,16 @@ describe("calendar holidays", () => {
     assert.ok(findByTestId(popover, "calendar-holiday-range-close"));
   });
 
+  it("turns weekdays-only off by default when opened from a weekend", async () => {
+    const { buildHolidayRangePopover } = await import("../src/ui/calendar-holidays.js?weekend-popover=1");
+
+    const popover = buildHolidayRangePopover("2026-07-25", {});
+
+    assert.strictEqual(findByTestId(popover, "calendar-holiday-range-subtitle").textContent, "Sat, Jul 25");
+    assert.strictEqual(findByTestId(popover, "calendar-holiday-range-summary-count").textContent, "1 day selected");
+    assert.strictEqual(findByTestId(popover, "calendar-holiday-range-weekdays").checked, false);
+  });
+
   it("updates formatted date labels and selected count when range inputs change", async () => {
     const {
       buildHolidayRangePopover,

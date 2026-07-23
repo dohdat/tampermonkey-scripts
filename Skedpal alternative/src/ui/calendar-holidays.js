@@ -202,13 +202,18 @@ function createHolidayRangeDateInput({ id, label, value, testId }) {
   return field;
 }
 
-function createHolidayRangeWeekdaysOption() {
+function shouldDefaultHolidayRangeToWeekdaysOnly(dateKey = "") {
+  const date = getDateFromDayKey(dateKey);
+  return !date || isWeekday(date);
+}
+
+function createHolidayRangeWeekdaysOption(checked = true) {
   const label = document.createElement("label");
   label.className = "settings-switch settings-switch--compact calendar-holiday-range-popover__checkbox";
   label.setAttribute("data-test-skedpal", "calendar-holiday-range-weekdays-label");
   const input = document.createElement("input");
   input.type = "checkbox";
-  input.checked = true;
+  input.checked = Boolean(checked);
   input.className = "settings-switch__input";
   input.setAttribute("data-holiday-range-input", "weekdaysOnly");
   input.setAttribute("data-test-skedpal", "calendar-holiday-range-weekdays");
@@ -344,12 +349,13 @@ function buildHolidayRangeSummaryNode(initialSummary) {
 }
 
 function buildHolidayRangePopoverBody(dateKey) {
+  const weekdaysOnly = shouldDefaultHolidayRangeToWeekdaysOnly(dateKey);
   const body = document.createElement("div");
   body.className = "calendar-holiday-range-popover__body";
   body.setAttribute("data-test-skedpal", "calendar-holiday-range-body");
   body.appendChild(buildHolidayRangeFields(dateKey));
-  body.appendChild(buildHolidayRangeSummaryNode(buildHolidayRangeSummary(dateKey, dateKey)));
-  body.appendChild(createHolidayRangeWeekdaysOption());
+  body.appendChild(buildHolidayRangeSummaryNode(buildHolidayRangeSummary(dateKey, dateKey, { weekdaysOnly })));
+  body.appendChild(createHolidayRangeWeekdaysOption(weekdaysOnly));
   return body;
 }
 

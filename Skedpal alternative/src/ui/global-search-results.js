@@ -1,4 +1,4 @@
-import { searchIconSvg } from "./constants.js";
+import { checkboxCheckedIconSvg, checkboxIconSvg, searchIconSvg } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { renderTaskCard } from "./tasks/task-card.js";
 import { buildSchedulingOnHoldTaskInfoMap } from "../core/scheduler/subsection-scheduling-utils.js";
@@ -45,7 +45,6 @@ function buildGlobalSearchDurationCalculator(childrenByParent) {
 function buildGlobalSearchTaskCardContext() {
   const tasks = state.tasksCache;
   const childrenByParent = buildGlobalSearchChildrenByParent(tasks);
-  const suppressZoomTaskHandleIds = new Set(tasks.map((task) => task?.id).filter(Boolean));
   return {
     tasks,
     timeMapById: buildGlobalSearchTimeMapById(),
@@ -55,7 +54,7 @@ function buildGlobalSearchTaskCardContext() {
     computeTotalDuration: buildGlobalSearchDurationCalculator(childrenByParent),
     getTaskDepthById: () => 0,
     schedulingOnHoldTaskInfoById: buildSchedulingOnHoldTaskInfoMap(tasks, state.settingsCache),
-    suppressZoomTaskHandleIds,
+    suppressCollapseTaskHandleIds: new Set(tasks.map((task) => task.id)),
     hideSummaryRow: false
   };
 }
@@ -159,6 +158,34 @@ function applyGlobalSearchTaskCardResultState(surface, entry, active) {
   setClassNamePresence(surface, "global-search-result--active", active);
 }
 
+function buildGlobalSearchSelectionIcon(testAttr, iconSvg, extraClass = "") {
+  const icon = document.createElement("span");
+  icon.className = `task-complete-btn__icon ${extraClass}`.trim();
+  icon.setAttribute("data-test-skedpal", testAttr);
+  icon.setAttribute("aria-hidden", "true");
+  icon.innerHTML = iconSvg;
+  return icon;
+}
+
+function configureGlobalSearchTaskSelectionButton(taskCard, task) {
+  const selectButton = taskCard.querySelector('[data-test-skedpal="task-complete-btn"]');
+  if (!selectButton) {return;}
+  delete selectButton.dataset.completeTask;
+  selectButton.removeAttribute?.("data-complete-task");
+  selectButton.classList?.remove?.("task-complete-btn--checked");
+  selectButton.dataset.globalSearchSelectTask = task.id;
+  selectButton.setAttribute("data-global-search-select-task", task.id);
+  selectButton.classList?.add?.("global-search-task-select-btn");
+  selectButton.setAttribute("data-test-skedpal", "global-search-task-select");
+  selectButton.setAttribute("data-skedpal-tooltip", "Select for bulk edit");
+  selectButton.setAttribute("aria-label", "Select task for bulk edit");
+  selectButton.setAttribute("aria-pressed", "false");
+  selectButton.replaceChildren?.(
+    buildGlobalSearchSelectionIcon("global-search-task-select-icon-default", checkboxIconSvg, "task-complete-btn__icon--default"),
+    buildGlobalSearchSelectionIcon("global-search-task-select-icon-selected", checkboxCheckedIconSvg, "task-complete-btn__icon--hover")
+  );
+}
+
 function createGlobalSearchTaskCardNode(entry, active) {
   const task = findGlobalSearchTaskById(entry?.payload?.taskId || "");
   if (!task) {
@@ -166,6 +193,7 @@ function createGlobalSearchTaskCardNode(entry, active) {
   }
   const taskCard = renderTaskCard(task, buildGlobalSearchTaskCardContext());
   taskCard.className = `${taskCard.className} global-search-result-task-card`;
+  configureGlobalSearchTaskSelectionButton(taskCard, task);
   const surface = taskCard.querySelector('[data-test-skedpal="task-card-surface"]');
   surface.dataset.globalSearchResultTaskSurface = "true";
   surface.setAttribute("data-global-search-result-task-surface", "true");

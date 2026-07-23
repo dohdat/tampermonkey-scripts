@@ -517,6 +517,17 @@ function applyTaskCardIndicators(taskCard, task, now, context = {}) {
   }
 }
 
+function prependTaskCardControls(taskCard, task, taskCardSurface, context, hasChildren, isCollapsed) {
+  const shouldSuppressZoomHandle = context.suppressZoomTaskHandleIds?.has?.(task.id);
+  if (!shouldSuppressZoomHandle) {
+    prependTaskChild(taskCard, buildTaskDragHandle(task), taskCardSurface);
+  }
+  const shouldSuppressCollapseHandle = context.suppressCollapseTaskHandleIds?.has?.(task.id);
+  if (hasChildren && !shouldSuppressCollapseHandle) {
+    prependTaskChild(taskCard, buildTaskCollapseButton(task, isCollapsed), taskCardSurface);
+  }
+}
+
 export function renderTaskCard(task, context) {
   const {
     tasks,
@@ -535,15 +546,14 @@ export function renderTaskCard(task, context) {
   const baseDurationMin = Number(task.durationMin) || 0;
   const displayDurationMin = hasChildren ? computeTotalDuration(task) : baseDurationMin;
   const streak = getRepeatStreak(task);
-  const taskCard = buildTaskCardShell(task, { depth, timeMapById, hasChildren });
+  const shouldSuppressCollapseHandle = context.suppressCollapseTaskHandleIds?.has?.(task.id);
+  const taskCard = buildTaskCardShell(task, {
+    depth,
+    timeMapById,
+    hasChildren: hasChildren && !shouldSuppressCollapseHandle
+  });
   const taskCardSurface = taskCard.children[0];
-  const shouldSuppressZoomHandle = context.suppressZoomTaskHandleIds?.has?.(task.id);
-  if (!shouldSuppressZoomHandle) {
-    prependTaskChild(taskCard, buildTaskDragHandle(task), taskCardSurface);
-  }
-  if (hasChildren) {
-    prependTaskChild(taskCard, buildTaskCollapseButton(task, isCollapsed), taskCardSurface);
-  }
+  prependTaskCardControls(taskCard, task, taskCardSurface, context, hasChildren, isCollapsed);
   const titleMarkup = buildTitleMarkup(task);
   const detailsOpen = expandedTaskDetails.has(task.id);
   const disableInteractions = Boolean(context?.disableTaskDetailInteractions);

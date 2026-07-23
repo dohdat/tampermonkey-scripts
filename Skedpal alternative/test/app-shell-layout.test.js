@@ -518,6 +518,8 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="global-search-match-count"'));
     assert.ok(markup.includes('id="global-search-selected-count"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-selected-count"'));
+    assert.ok(markup.includes('id="global-search-select-all"'));
+    assert.ok(markup.includes('data-test-skedpal="global-search-select-all"'));
     assert.ok(markup.includes('id="global-search-bulk-edit"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-bulk-edit"'));
     assert.ok(markup.includes('id="global-search-filter-toggle"'));
@@ -633,7 +635,7 @@ describe("app shell layout", () => {
       css.includes(".global-search-filter-option--selected,.global-search-filter-option--selected:hover,.global-search-filter-option--selected:focus-visible{border-color:rgba(var(--color-lime-400-rgb),.7)!important;background:transparent;")
     );
     assert.ok(
-      css.includes(".global-search-results{min-height:0;max-height:none;overscroll-behavior:contain;scrollbar-color:rgba(var(--color-slate-500-rgb),.9) rgba(var(--color-slate-980-rgb),.18)}")
+      css.includes(".global-search-results{min-height:0;max-height:none;overflow-x:hidden;overscroll-behavior:contain;scrollbar-color:rgba(var(--color-slate-500-rgb),.9) rgba(var(--color-slate-980-rgb),.18)}")
     );
     assert.ok(
       css.includes(".global-search-result-priority-dot{display:block;width:var(--size-6px);height:var(--size-6px);flex:0 0 var(--size-6px);")
@@ -645,8 +647,26 @@ describe("app shell layout", () => {
       css.includes(".global-search-result:hover .global-search-result-priority-dot,.global-search-result:focus-visible .global-search-result-priority-dot{opacity:.92;")
     );
     assert.ok(
+      css.includes(".global-search-select-all,.global-search-bulk-edit{display:inline-flex;align-items:center;gap:var(--space-0-35);height:var(--size-30px);")
+    );
+    assert.ok(
       css.includes(".global-search-result--active{border-color:rgba(var(--color-slate-500-rgb),.82);background:rgba(var(--color-slate-800-rgb),.58);color:var(--color-slate-100)}")
     );
+    assert.ok(css.includes(".global-search-result--task{cursor:default}"));
+    assert.ok(css.includes(".global-search-result-wrap{min-width:0;max-width:100%}"));
+    assert.ok(
+      css.includes(".global-search-result-task-card.task-card-shell{box-sizing:border-box;width:100%;max-width:100%;min-width:0;padding-left:calc(var(--size-26px) + var(--space-0-35));overflow:visible;outline:none}")
+    );
+    assert.ok(
+      css.includes('.global-search-result-task-card [data-test-skedpal="task-card-surface"]{box-sizing:border-box;width:100%;max-width:100%;min-width:0;cursor:default;outline:none}')
+    );
+    assert.ok(
+      css.includes(".global-search-result-task-card.task-card-shell:not(.task-card-shell--has-collapse) .task-drag-handle{left:0}")
+    );
+    assert.ok(
+      css.includes(".global-search-task-select-btn.global-search-task-select-btn--selected{color:var(--color-lime-300);opacity:1}")
+    );
+    assert.ok(!css.includes(".global-search-result-task-card .task-drag-handle,"));
   });
 
   it("truncates long sidebar favorite titles", () => {

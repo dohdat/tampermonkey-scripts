@@ -83,6 +83,14 @@ function findClosestTarget(event, selectors = []) {
   return null;
 }
 
+function isTaskZoomControl(button) {
+  return Boolean(
+    button?.dataset?.zoomTask !== undefined ||
+    button?.dataset?.zoomSubsection !== undefined ||
+    button?.dataset?.zoomSection !== undefined
+  );
+}
+
 export function handleGlobalSearchResultMenuClick(event, options = {}) {
   const menu = event.target?.closest?.("[data-task-menu]") || null;
   if (!menu?.dataset?.taskMenu) {return false;}
@@ -105,10 +113,14 @@ export function handleGlobalSearchTaskCardControlClick(event, options = {}) {
     findClosestTarget(event, ["[data-view-task-attachments]", "button"]);
   if (button && isNodeWithin(taskCard, button)) {
     const actionEvent = createTaskMenuClickEvent(event, button);
+    const shouldCloseSearch = isTaskZoomControl(button);
     consumeTaskMenuClick(event);
     void getTaskListClickHandler(options)
       .then(async (handleTaskListClick) => {
         await handleTaskListClick(actionEvent, { switchView: false });
+        if (shouldCloseSearch) {
+          options.closeSearch?.();
+        }
       })
       .catch((error) => console.error("Failed to handle global search task control.", error));
     return true;

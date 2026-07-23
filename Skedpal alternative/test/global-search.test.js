@@ -199,6 +199,11 @@ function waitForGlobalSearchDebounce() {
   });
 }
 
+async function flushAsyncHandlers() {
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
 class FakeDocument {
   constructor() {
     this.listeners = {};
@@ -290,6 +295,7 @@ const {
   buildGlobalSearchSavedFilterActions
 } = await import("../src/ui/global-search-saved-filter-persistence.js");
 const {
+  handleGlobalSearchTaskCardControlClick,
   handleGlobalSearchResultMenuClick,
   handleGlobalSearchResultMenuInput
 } = await import("../src/ui/global-search-task-menu.js");
@@ -351,6 +357,7 @@ describe("global search", () => {
     domRefs.globalSearchClear = null;
     domRefs.globalSearchMatchCount = null;
     domRefs.globalSearchSelectedCount = null;
+    domRefs.globalSearchSelectAll = null;
     domRefs.globalSearchBulkEdit = null;
     domRefs.globalSearchFilterToggle = null;
     domRefs.globalSearchFilters = null;
@@ -1467,7 +1474,7 @@ describe("global search", () => {
     const result = findGlobalSearchResult(results);
     const taskCard = findByTestAttr(results, "task-card");
     const taskSurface = findByTestAttr(taskCard, "task-card-surface");
-    const completeBtn = findByTestAttr(taskCard, "task-complete-btn");
+    const selectBtn = findByTestAttr(taskCard, "global-search-task-select");
     const menuToggle = findByTestAttr(taskCard, "task-actions-menu-toggle");
     const detailsToggle = findByTestAttr(taskCard, "task-details-toggle");
     const dragHandle = findByTestAttr(taskCard, "task-drag-handle");
@@ -1484,10 +1491,17 @@ describe("global search", () => {
     assert.strictEqual(result?.attributes["data-global-search-task-result"], "true");
     assert.strictEqual(result?.attributes["data-global-search-task-priority"], "3");
     assert.strictEqual(taskSurface?.style.backgroundColor, `${UI_PRIORITY_COLOR_HEX_BY_VALUE[3]}1a`);
-    assert.strictEqual(completeBtn?.dataset.completeTask, "task-held");
+    assert.strictEqual(selectBtn?.dataset.completeTask, undefined);
+    assert.strictEqual(selectBtn?.dataset.globalSearchSelectTask, "task-held");
+    assert.strictEqual(selectBtn?.attributes["aria-label"], "Select task for bulk edit");
+    assert.strictEqual(selectBtn?.attributes["aria-pressed"], "false");
     assert.strictEqual(menuToggle?.dataset.taskMenuToggle, "task-held");
     assert.strictEqual(detailsToggle?.dataset.toggleTaskDetails, "task-held");
-    assert.strictEqual(dragHandle, null);
+    assert.strictEqual(dragHandle?.dataset.zoomTask, "task-held");
+    assert.strictEqual(dragHandle?.dataset.zoomSection, "home");
+    assert.strictEqual(dragHandle?.dataset.zoomSubsection, "cleaning");
+    assert.strictEqual(dragHandle?.attributes["aria-label"], "Zoom into task or drag task");
+    assert.ok(findByTestAttr(dragHandle, "task-drag-handle-dot"));
     assert.strictEqual(priority, null);
     assert.strictEqual(duration?.textContent, "1.5h");
     assert.strictEqual(badge?.innerHTML, holdIconSvg);
@@ -1495,7 +1509,35 @@ describe("global search", () => {
     assert.strictEqual(badge?.attributes["data-skedpal-tooltip"], "On hold until release");
     assert.strictEqual(subtitle, null);
 
+    results.listeners.click({ ...createHandledEvent(), target: result });
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+
     cleanup();
+  });
+
+  it("routes only the task-card zoom dot from global search task results", async () => {
+    const card = new FakeElement("div");
+    card.setAttribute("data-test-skedpal", "task-card");
+    const zoomDot = new FakeElement("button");
+    zoomDot.dataset.zoomTask = "task-zoom";
+    zoomDot.dataset.zoomSection = "home";
+    zoomDot.dataset.zoomSubsection = "cleaning";
+    card.appendChild(zoomDot);
+    let handledTarget = null;
+    let closeCount = 0;
+
+    assert.strictEqual(handleGlobalSearchTaskCardControlClick(createHandledEvent({ target: zoomDot }), {
+      handleTaskListClick: async (event) => {
+        handledTarget = event.target;
+      },
+      closeSearch: () => {
+        closeCount += 1;
+      }
+    }), true);
+    await flushAsyncHandlers();
+
+    assert.strictEqual(handledTarget, zoomDot);
+    assert.strictEqual(closeCount, 1);
   });
 
   it("renders parent task results with shared task-card duration totals", async () => {
@@ -1559,7 +1601,8 @@ describe("global search", () => {
     assert.strictEqual(result?.dataset.globalSearchEntryId, "task:task-parent");
     assert.strictEqual(taskCard?.dataset.taskId, "task-parent");
     assert.strictEqual(duration?.textContent, "45m");
-    assert.strictEqual(collapseBtn?.dataset.toggleTaskCollapse, "task-parent");
+    assert.strictEqual(collapseBtn, null);
+    assert.strictEqual(taskCard?.classList.contains("task-card-shell--has-collapse"), false);
 
     input.listeners.input({ currentTarget: { value: "Measure rooms" } });
     await waitForGlobalSearchDebounce();
@@ -1662,6 +1705,8 @@ describe("global search", () => {
     const results = new FakeElement("div");
     const selectedCount = new FakeElement("div");
     selectedCount.classList.add("hidden");
+    const selectAll = new FakeElement("button");
+    selectAll.classList.add("hidden");
     const bulkEdit = new FakeElement("button");
     bulkEdit.classList.add("hidden");
     domRefs.globalSearchTrigger = trigger;
@@ -1669,6 +1714,7 @@ describe("global search", () => {
     domRefs.globalSearchInput = input;
     domRefs.globalSearchResults = results;
     domRefs.globalSearchSelectedCount = selectedCount;
+    domRefs.globalSearchSelectAll = selectAll;
     domRefs.globalSearchBulkEdit = bulkEdit;
 
     let openedSelectionIds = [];
@@ -1682,13 +1728,16 @@ describe("global search", () => {
     input.listeners.input({ currentTarget: { value: "tax" } });
     await waitForGlobalSearchDebounce();
 
-    const resultButtons = findAllGlobalSearchResults(results);
+    const selectButtons = findAllByTestAttr(results, "global-search-task-select");
+    assert.strictEqual(selectAll.classList.contains("hidden"), false);
+    assert.strictEqual(selectAll.disabled, false);
+    assert.strictEqual(selectAll.attributes["aria-disabled"], "false");
     results.listeners.click(createHandledEvent({
-      target: resultButtons[0],
-      ctrlKey: true
+      target: selectButtons[0]
     }));
+    assert.deepStrictEqual([...state.taskSelectionIds], ["task-tax-1"]);
     results.listeners.click(createHandledEvent({
-      target: resultButtons[1],
+      target: selectButtons[1],
       shiftKey: true
     }));
 
@@ -1696,6 +1745,16 @@ describe("global search", () => {
     assert.strictEqual(selectedCount.textContent, "2 selected");
     assert.strictEqual(selectedCount.classList.contains("hidden"), false);
     assert.strictEqual(bulkEdit.classList.contains("hidden"), false);
+    assert.strictEqual(selectButtons[0]?.attributes["aria-pressed"], "true");
+    assert.strictEqual(selectButtons[1]?.attributes["aria-pressed"], "true");
+
+    results.listeners.click(createHandledEvent({ target: selectButtons[0] }));
+    assert.deepStrictEqual([...state.taskSelectionIds], ["task-tax-2"]);
+    selectAll.listeners.click(createHandledEvent({ currentTarget: selectAll }));
+    assert.deepStrictEqual([...state.taskSelectionIds], ["task-tax-1", "task-tax-2"]);
+    assert.strictEqual(selectedCount.textContent, "2 selected");
+    assert.strictEqual(selectButtons[0]?.attributes["aria-pressed"], "true");
+    assert.strictEqual(selectButtons[1]?.attributes["aria-pressed"], "true");
 
     bulkEdit.listeners.click(createHandledEvent({ currentTarget: bulkEdit }));
 
@@ -1829,11 +1888,12 @@ describe("global search", () => {
 
     const result = findGlobalSearchResult(results);
     const taskCard = findByTestAttr(results, "task-card");
-    const completeBtn = findByTestAttr(taskCard, "task-complete-btn");
+    const selectBtn = findByTestAttr(taskCard, "global-search-task-select");
     const menuToggle = findByTestAttr(taskCard, "task-actions-menu-toggle");
     assert.strictEqual(result?.dataset.globalSearchEntryId, "task:task-completed");
-    assert.strictEqual(completeBtn?.dataset.completeTask, "task-completed");
-    assert.strictEqual(completeBtn?.attributes["aria-pressed"], "true");
+    assert.strictEqual(selectBtn?.dataset.completeTask, undefined);
+    assert.strictEqual(selectBtn?.dataset.globalSearchSelectTask, "task-completed");
+    assert.strictEqual(selectBtn?.attributes["aria-pressed"], "false");
     assert.strictEqual(menuToggle?.dataset.taskMenuToggle, "task-completed");
     assert.strictEqual(taskCard?.classList.contains("task-card--completed"), true);
     assert.ok(findByTestAttr(taskCard, "task-actions-menu"));

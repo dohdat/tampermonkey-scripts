@@ -91,6 +91,10 @@ class FakeElement {
     return matches;
   }
 
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+
   closest(selector) {
     let node = this;
     while (node) {
@@ -153,12 +157,14 @@ const elements = {
   "notification-message": new FakeElement(),
   "task-bulk-edit-apply": new FakeElement(),
   "task-bulk-edit-cancel": new FakeElement(),
+  "task-bulk-edit-close": new FakeElement(),
   "task-bulk-edit-priority": new FakeElement(),
   "task-bulk-edit-deadline": new FakeElement(),
   "task-bulk-edit-deadline-clear": new FakeElement(),
   "task-bulk-edit-start-from": new FakeElement(),
   "task-bulk-edit-start-from-clear": new FakeElement(),
   "task-bulk-edit-duration": new FakeElement(),
+  "task-bulk-edit-duration-sync": new FakeElement(),
   "task-bulk-edit-min-block": new FakeElement(),
   "task-bulk-edit-timemap-mode": new FakeElement(),
   "task-bulk-edit-zone": new FakeElement(),
@@ -246,12 +252,14 @@ describe("task bulk edit", () => {
     domRefs.taskBulkEditReminderBtn = elements["task-bulk-edit-reminder"];
     domRefs.taskBulkEditApplyBtn = elements["task-bulk-edit-apply"];
     domRefs.taskBulkEditCancelBtn = elements["task-bulk-edit-cancel"];
+    domRefs.taskBulkEditCloseBtn = elements["task-bulk-edit-close"];
     domRefs.taskBulkEditPriorityInput = elements["task-bulk-edit-priority"];
     domRefs.taskBulkEditDeadlineInput = elements["task-bulk-edit-deadline"];
     domRefs.taskBulkEditDeadlineClearBtn = elements["task-bulk-edit-deadline-clear"];
     domRefs.taskBulkEditStartFromInput = elements["task-bulk-edit-start-from"];
     domRefs.taskBulkEditStartFromClearBtn = elements["task-bulk-edit-start-from-clear"];
     domRefs.taskBulkEditDurationInput = elements["task-bulk-edit-duration"];
+    domRefs.taskBulkEditDurationSyncBtn = elements["task-bulk-edit-duration-sync"];
     domRefs.taskBulkEditMinBlockInput = elements["task-bulk-edit-min-block"];
     domRefs.taskBulkEditTimeMapMode = elements["task-bulk-edit-timemap-mode"];
     domRefs.taskBulkEditZoneInput = elements["task-bulk-edit-zone"];
@@ -270,6 +278,9 @@ describe("task bulk edit", () => {
     elements["task-bulk-edit-move-to-panel"].appendChild(elements["task-bulk-edit-move-to-search"]);
     elements["task-bulk-edit-move-to-panel"].appendChild(elements["task-bulk-edit-move-to-options"]);
     elements["task-bulk-edit-move-to-panel"].appendChild(elements["task-bulk-edit-move-to-empty"]);
+    const durationSyncIcon = new FakeElement();
+    durationSyncIcon.setAttribute("data-test-skedpal", "task-duration-sync-icon");
+    elements["task-bulk-edit-duration-sync"].appendChild(durationSyncIcon);
     domRefs.taskSelectionDateBtn = new FakeElement();
     domRefs.taskSelectionPriorityBtn = new FakeElement();
     domRefs.taskSelectionEditBtn = new FakeElement();
@@ -445,6 +456,79 @@ describe("task bulk edit", () => {
     assert.strictEqual(changed, true);
     assert.strictEqual(updates[0].durationMin, 15);
     assert.strictEqual(updates[0].minBlockMin, 15);
+  });
+
+  it("links min block to each task duration when bulk duration is kept", () => {
+    const tasks = [
+      {
+        id: "task-long",
+        priority: 3,
+        durationMin: 60,
+        minBlockMin: 15,
+        timeMapIds: []
+      },
+      {
+        id: "task-short",
+        priority: 3,
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: []
+      }
+    ];
+    const values = {
+      priority: undefined,
+      deadline: undefined,
+      startFrom: undefined,
+      durationMin: undefined,
+      minBlockMin: undefined,
+      syncMinBlockToDuration: true,
+      timeMapMode: "keep",
+      timeMapIds: []
+    };
+
+    const { updates, changed } = buildBulkEditUpdates(tasks, ["task-long", "task-short"], values);
+
+    assert.strictEqual(changed, true);
+    assert.strictEqual(updates.length, 2);
+    assert.strictEqual(updates[0].minBlockMin, 60);
+    assert.strictEqual(updates[1].minBlockMin, 30);
+  });
+
+  it("unlinks min block from task duration when the bulk link toggle is turned off", () => {
+    const tasks = [
+      {
+        id: "task-linked-long",
+        priority: 3,
+        durationMin: 60,
+        minBlockMin: 60,
+        timeMapIds: []
+      },
+      {
+        id: "task-linked-medium",
+        priority: 3,
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: []
+      }
+    ];
+    const values = {
+      priority: undefined,
+      deadline: undefined,
+      startFrom: undefined,
+      durationMin: undefined,
+      minBlockMin: undefined,
+      syncMinBlockToDuration: false,
+      unlinkMinBlockFromDuration: true,
+      timeMapMode: "keep",
+      timeMapIds: []
+    };
+
+    const { updates, changed } = buildBulkEditUpdates(tasks, ["task-linked-long", "task-linked-medium"], values);
+
+    assert.strictEqual(changed, true);
+    assert.strictEqual(updates.length, 2);
+    assert.strictEqual(updates[0].minBlockMin, 15);
+    assert.strictEqual(updates[1].minBlockMin, 15);
   });
 
   it("moves tasks to a selected destination", () => {
@@ -915,6 +999,11 @@ describe("task bulk edit", () => {
 
     openBulkEditBanner();
 
+    assert.strictEqual(elements["task-bulk-edit-duration"].value, "");
+    assert.strictEqual(elements["task-bulk-edit-min-block"].value, "");
+    assert.strictEqual(elements["task-bulk-edit-duration-sync"].getAttribute("aria-pressed"), "false");
+    assert.strictEqual(elements["task-bulk-edit-duration-sync"].getAttribute("data-skedpal-tooltip"), "Unlinked");
+
     elements["task-bulk-edit-duration"].value = "90";
     elements["task-bulk-edit-duration"].trigger("change");
     elements["task-bulk-edit-min-block"].value = "45";
@@ -922,6 +1011,40 @@ describe("task bulk edit", () => {
 
     assert.strictEqual(elements["task-bulk-edit-duration"].value, "1h 30m");
     assert.strictEqual(elements["task-bulk-edit-min-block"].value, "45m");
+
+    elements["task-bulk-edit-duration-sync"].trigger("click", {
+      preventDefault() {}
+    });
+    assert.strictEqual(elements["task-bulk-edit-duration-sync"].getAttribute("aria-pressed"), "true");
+    assert.strictEqual(elements["task-bulk-edit-duration-sync"].getAttribute("data-skedpal-tooltip"), "Linked");
+    assert.strictEqual(elements["task-bulk-edit-min-block"].value, "1h 30m");
+
+    elements["task-bulk-edit-duration"].value = "2h";
+    elements["task-bulk-edit-duration"].trigger("change");
+    assert.strictEqual(elements["task-bulk-edit-min-block"].value, "2h");
+  });
+
+  it("opens bulk edit with linked duration state when all selected tasks are linked", () => {
+    state.tasksCache = [
+      { id: "task-linked-a", durationMin: 60, minBlockMin: 60 },
+      { id: "task-linked-b", durationMin: 30, minBlockMin: 30 }
+    ];
+    elements["task-list"].selectedCards = [
+      { dataset: { taskId: "task-linked-a" } },
+      { dataset: { taskId: "task-linked-b" } }
+    ];
+
+    openBulkEditBanner();
+
+    assert.strictEqual(elements["task-bulk-edit-duration-sync"].getAttribute("aria-pressed"), "true");
+    assert.strictEqual(elements["task-bulk-edit-duration-sync"].getAttribute("data-skedpal-tooltip"), "Linked");
+
+    elements["task-bulk-edit-duration-sync"].trigger("click", {
+      preventDefault() {}
+    });
+
+    assert.strictEqual(elements["task-bulk-edit-duration-sync"].getAttribute("aria-pressed"), "false");
+    assert.strictEqual(elements["task-bulk-edit-duration-sync"].dataset.bulkEditSyncTouched, "true");
   });
 
   it("replaces timemaps when requested", () => {
@@ -1077,6 +1200,31 @@ describe("task bulk edit", () => {
     assert.strictEqual(elements["task-bulk-edit-count"].textContent, "2 selected");
     assert.strictEqual(state.bulkEditActive, true);
     assert.deepStrictEqual(state.bulkEditSelectionIds, ["task-search-1", "task-search-2"]);
+  });
+
+  it("closes the bulk edit banner from the header close button", () => {
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-close";
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+    const sortableState = { disabled: null };
+    state.sortableInstances = [
+      {
+        option: (key, value) => {
+          if (key === "disabled") {
+            sortableState.disabled = value;
+          }
+        }
+      }
+    ];
+
+    openBulkEditBanner("task-close");
+    assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
+
+    elements["task-bulk-edit-close"].click();
+
+    assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), true);
+    assert.strictEqual(sortableState.disabled, false);
   });
 
   it("positions search bulk edit before showing it", () => {

@@ -1,6 +1,5 @@
 import assert from "assert";
 import { describe, it } from "mocha";
-import { setupTaskDurationControls } from "../src/ui/tasks/task-duration-listeners.js";
 
 class FakeElement {
   constructor(value = "") {
@@ -37,6 +36,15 @@ class FakeElement {
   }
 }
 
+global.document = {
+  getElementById: () => null,
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  createElement: () => new FakeElement()
+};
+
+const { setupTaskDurationControls } = await import("../src/ui/tasks/task-duration-listeners.js");
+
 describe("task duration listeners", () => {
   it("keeps min block at or below duration when sync is off", () => {
     const durationInput = new FakeElement("30m");
@@ -70,6 +78,22 @@ describe("task duration listeners", () => {
     durationInput.value = "15m";
     durationInput.listeners.change();
     assert.strictEqual(minBlockInput.value, "1h");
+
+    cleanup();
+  });
+
+  it("keeps blank values blank when blank inputs are allowed", () => {
+    const durationInput = new FakeElement("");
+    const minBlockInput = new FakeElement("");
+
+    const cleanup = setupTaskDurationControls({
+      durationInput,
+      minBlockInput,
+      allowBlank: true
+    });
+
+    assert.strictEqual(durationInput.value, "");
+    assert.strictEqual(minBlockInput.value, "");
 
     cleanup();
   });

@@ -183,6 +183,7 @@ const {
 } = await import("../src/ui/tasks/task-action-state.js");
 const { mergeReminderEntries } = await import("../src/ui/tasks/task-reminders-helpers.js");
 const {
+  TASK_CACHE_UPDATED_EVENT,
   TASK_DEADLINE_NOTIFICATION_SOURCE
 } = await import("../src/ui/constants.js");
 const { formatLocalDateInputValue } = await import("../src/ui/title-date-utils.js");
@@ -991,6 +992,36 @@ describe("tasks actions", () => {
       "refresh-repeat-modal",
       "sync-notifications"
     ]);
+  });
+
+  it("emits a task cache update event after loading tasks", async () => {
+    const dispatchedEvents = [];
+    global.window.dispatchEvent = (event) => {
+      dispatchedEvents.push(event.type);
+      return true;
+    };
+
+    await loadTasks({
+      getAllTasksFn: async () => [{ id: "task-1" }],
+      getAllTimeMapsFn: async () => [],
+      ensureTaskIdsFn: async (loadedTasks) => loadedTasks,
+      migrateSectionsAndTasksFn: async (loadedTasks) => ({
+        tasks: loadedTasks,
+        settings: {}
+      }),
+      ensureDefaultSectionsPresentFn: async () => {},
+      renderSectionsFn: () => {},
+      renderFavoriteShortcutsFn: () => {},
+      renderTaskSectionOptionsFn: () => {},
+      renderTaskTimeMapOptionsFn: () => {},
+      buildTimeMapsWithUsageCountsFn: () => [],
+      renderTimeMapsFn: () => {},
+      renderTimeMapsAndTasksFn: () => {},
+      refreshOpenRepeatCompleteModalFn: () => {},
+      syncNotificationToggleStateFn: () => {}
+    });
+
+    assert.deepStrictEqual(dispatchedEvents, [TASK_CACHE_UPDATED_EVENT]);
   });
 
   it("keeps open edit task section selections during background loads", async () => {

@@ -181,6 +181,11 @@ const MORE_OPTIONS_FILTER_MATCHERS = Object.freeze({
   "one-off": (payload = {}) => !payload.recurring,
   "skip-alerts": (payload = {}) => Boolean(payload.skipMissedRepeatAlerts),
   "starts-in-future": (payload = {}) => Boolean(payload.startsInFuture),
+  "duration-linked": (payload = {}) => {
+    const durationMin = Number(payload.durationMin);
+    const minBlockMin = Number(payload.minBlockMin);
+    return durationMin > 0 && minBlockMin > 0 && durationMin === minBlockMin;
+  },
   "duration-unlinked": (payload = {}) => {
     const durationMin = Number(payload.durationMin);
     const minBlockMin = Number(payload.minBlockMin);

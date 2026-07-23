@@ -668,12 +668,18 @@
           data-test-skedpal="task-bulk-edit-banner"
         >
           <div class="task-bulk-edit-panel__header" data-test-skedpal="task-bulk-edit-header">
-            <span class="task-bulk-edit-panel__close-mark" aria-hidden="true" data-test-skedpal="task-bulk-edit-close-mark">
+            <button
+              id="task-bulk-edit-close"
+              type="button"
+              class="task-bulk-edit-panel__close-mark"
+              aria-label="Close bulk edit"
+              data-test-skedpal="task-bulk-edit-close"
+            >
               <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" data-test-skedpal="task-bulk-edit-close-mark-icon">
                 <path d="M5 5 15 15"></path>
                 <path d="M15 5 5 15"></path>
               </svg>
-            </span>
+            </button>
             <span
               id="task-bulk-edit-count"
               class="task-bulk-edit-panel__count"
@@ -834,6 +840,20 @@
                 </div>
               </div>
             </label>
+            <div class="task-duration-sync-slot task-bulk-edit-duration-sync-slot" data-test-skedpal="task-bulk-edit-duration-sync-slot">
+              <button
+                id="task-bulk-edit-duration-sync"
+                type="button"
+                class="title-icon-btn task-duration-sync-btn task-bulk-edit-duration-sync-btn"
+                aria-label="Connect duration and minimum block length"
+                aria-pressed="false"
+                data-skedpal-tooltip="Unlinked"
+                data-test-skedpal="task-bulk-edit-duration-sync-btn"
+              >
+                <span class="pointer-events-none" data-test-skedpal="task-duration-sync-icon"></span>
+                <span class="sr-only" data-test-skedpal="task-bulk-edit-duration-sync-label">Connect duration and minimum block length</span>
+              </button>
+            </div>
             <label class="field min-w-0" data-test-skedpal="task-bulk-edit-min-block-field">
               <span class="field-label text-[10px]">Min block</span>
               <div class="field-input-wrap" data-test-skedpal="task-bulk-edit-min-block-wrap">

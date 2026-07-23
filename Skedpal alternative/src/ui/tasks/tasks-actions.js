@@ -234,6 +234,7 @@ export async function loadTasks(options = {}) {
   deps.renderTimeMapsAndTasksFn(timeMaps);
   deps.refreshOpenRepeatCompleteModalFn();
   deps.syncNotificationToggleStateFn();
+  emitTaskCacheUpdated();
   return tasks;
 }
 
@@ -491,7 +492,6 @@ export async function handleTaskSubmit(event, options = {}) {
     await deps.maybeAutoSortSubsectionOnAddFn(updatedTask.section, updatedTask.subsection);
   }
   await deps.loadTasksFn();
-  emitTaskCacheUpdated();
   deps.requestCreateTaskOverlayCloseFn();
   return updatedTask;
 }

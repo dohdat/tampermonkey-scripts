@@ -53,7 +53,9 @@ export function setupTaskDurationControls({
   minBlockIncreaseBtn,
   minBlockDecreaseBtn,
   syncButton,
-  enforceMinBlockBound = true
+  enforceMinBlockBound = true,
+  allowBlank = false,
+  onSyncToggle
 } = {}) {
   const cleanupFns = [];
 
@@ -68,7 +70,9 @@ export function setupTaskDurationControls({
 
   function handleSyncButtonClick(event) {
     event?.preventDefault?.();
-    setTaskDurationSyncButtonState(syncButton, !isSyncEnabled(syncButton));
+    const nextSyncEnabled = !isSyncEnabled(syncButton);
+    setTaskDurationSyncButtonState(syncButton, nextSyncEnabled);
+    onSyncToggle?.(nextSyncEnabled);
     syncDurationValues(durationInput);
   }
 
@@ -83,6 +87,7 @@ export function setupTaskDurationControls({
       input: durationInput,
       increaseBtn: durationIncreaseBtn,
       decreaseBtn: durationDecreaseBtn,
+      allowBlank,
       onChange: syncDurationValues
     })
   );
@@ -91,6 +96,7 @@ export function setupTaskDurationControls({
       input: minBlockInput,
       increaseBtn: minBlockIncreaseBtn,
       decreaseBtn: minBlockDecreaseBtn,
+      allowBlank,
       onChange: syncDurationValues
     })
   );

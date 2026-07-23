@@ -582,7 +582,8 @@ function getGlobalSearchEntryScore(entry, normalizedQuery, tokens) {
 }
 
 function getGlobalSearchResultLimit(normalizedQuery, hasActiveFilters, limit) {
-  if (normalizedQuery || hasActiveFilters) {return limit;}
+  if (hasActiveFilters) {return Number.POSITIVE_INFINITY;}
+  if (normalizedQuery) {return limit;}
   return Math.min(limit, UI_GLOBAL_SEARCH_SUGGESTION_LIMIT);
 }
 

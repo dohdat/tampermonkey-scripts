@@ -522,6 +522,7 @@ describe("global search", () => {
           subsection: "",
           priority: 3,
           durationMin: 30,
+          minBlockMin: 30,
           deadline: yesterdayKey,
           link: "[Insurance](https://example.com/insurance)",
           subtaskScheduleMode: SUBTASK_SCHEDULE_PARALLEL,
@@ -618,6 +619,7 @@ describe("global search", () => {
     const oneOffTasks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "one-off" });
     const skipAlerts = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "skip-alerts" });
     const startsInFuture = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "starts-in-future" });
+    const linkedDuration = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "duration-linked" });
     const unlinkedDuration = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "duration-unlinked" });
     const parallelSubtasks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: SUBTASK_SCHEDULE_PARALLEL });
     const sequentialSubtasks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: SUBTASK_SCHEDULE_SEQUENTIAL });
@@ -692,6 +694,7 @@ describe("global search", () => {
       "task:task-short"
     ].sort());
     assert.deepStrictEqual(startsInFuture.map((entry) => entry.id), ["task:task-no-priority"]);
+    assert.deepStrictEqual(linkedDuration.map((entry) => entry.id), ["task:task-overdue"]);
     assert.deepStrictEqual(unlinkedDuration.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(parallelSubtasks.map((entry) => entry.id).sort(), [
       "task:task-focus",
@@ -1161,6 +1164,26 @@ describe("global search", () => {
     assert.deepStrictEqual(
       filterGlobalSearchEntries([entries[3]], "hidden", 2).map((entry) => entry.id),
       []
+    );
+  });
+
+  it("does not cap filtered task results at the default search result limit", () => {
+    const entries = Array.from({ length: 45 }, (_, index) => ({
+      id: `task-${index}`,
+      kind: "task",
+      group: "Tasks",
+      title: `Task ${index}`,
+      searchText: `task ${index} tasks`,
+      titleSearchText: `task ${index}`,
+      weight: 100 - index,
+      payload: { priority: 3 }
+    }));
+
+    assert.strictEqual(filterGlobalSearchEntries(entries, "", 40).length, 18);
+    assert.strictEqual(filterGlobalSearchEntries(entries, "task", 40).length, 40);
+    assert.strictEqual(
+      filterGlobalSearchEntries(entries, "", 40, { priority: ["3"] }).length,
+      45
     );
   });
 
@@ -1694,6 +1717,15 @@ describe("global search", () => {
         priority: 3,
         durationMin: 30,
         deleted: false
+      },
+      {
+        id: "task-tax-3",
+        title: "Tax estimate review",
+        section: "home",
+        subsection: "cleaning",
+        priority: 3,
+        durationMin: 30,
+        deleted: false
       }
     ];
     state.taskTemplatesCache = [];
@@ -1756,34 +1788,41 @@ describe("global search", () => {
     assert.strictEqual(selectAll.classList.contains("hidden"), false);
     assert.strictEqual(selectAll.disabled, false);
     assert.strictEqual(selectAll.attributes["aria-disabled"], "false");
+    const taskResults = findAllGlobalSearchResults(results)
+      .filter((node) => String(node.dataset.globalSearchEntryId || "").startsWith("task:"));
+    const renderedTaskIds = taskResults.map((node) =>
+      String(node.dataset.globalSearchEntryId || "").replace(/^task:/, "")
+    );
     results.listeners.click(createHandledEvent({
       target: selectButtons[0]
     }));
-    assert.deepStrictEqual([...state.taskSelectionIds], ["task-tax-1"]);
+    assert.deepStrictEqual([...state.taskSelectionIds], [renderedTaskIds[0]]);
     results.listeners.click(createHandledEvent({
-      target: selectButtons[1],
+      target: taskResults[2],
       shiftKey: true
     }));
 
-    assert.deepStrictEqual([...state.taskSelectionIds], ["task-tax-1", "task-tax-2"]);
-    assert.strictEqual(selectedCount.textContent, "2 selected");
+    assert.deepStrictEqual([...state.taskSelectionIds], renderedTaskIds);
+    assert.strictEqual(selectedCount.textContent, "3 selected");
     assert.strictEqual(selectedCount.classList.contains("hidden"), false);
     assert.strictEqual(bulkEdit.classList.contains("hidden"), false);
     assert.strictEqual(selectButtons[0]?.attributes["aria-pressed"], "true");
     assert.strictEqual(selectButtons[1]?.attributes["aria-pressed"], "true");
+    assert.strictEqual(selectButtons[2]?.attributes["aria-pressed"], "true");
 
     results.listeners.click(createHandledEvent({ target: selectButtons[0] }));
-    assert.deepStrictEqual([...state.taskSelectionIds], ["task-tax-2"]);
+    assert.deepStrictEqual([...state.taskSelectionIds], renderedTaskIds.slice(1));
     assert.strictEqual(selectAll.classList.contains("hidden"), false);
     selectAll.listeners.click(createHandledEvent({ currentTarget: selectAll }));
-    assert.deepStrictEqual([...state.taskSelectionIds], ["task-tax-1", "task-tax-2"]);
-    assert.strictEqual(selectedCount.textContent, "2 selected");
+    assert.deepStrictEqual([...state.taskSelectionIds], renderedTaskIds);
+    assert.strictEqual(selectedCount.textContent, "3 selected");
     assert.strictEqual(selectAll.classList.contains("hidden"), true);
     assert.strictEqual(selectAll.disabled, true);
     assert.strictEqual(selectAll.attributes["aria-disabled"], "true");
     assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), true);
     assert.strictEqual(selectButtons[0]?.attributes["aria-pressed"], "true");
     assert.strictEqual(selectButtons[1]?.attributes["aria-pressed"], "true");
+    assert.strictEqual(selectButtons[2]?.attributes["aria-pressed"], "true");
 
     handleTaskSelectionDocumentClick(createHandledEvent({ target: new FakeElement("div") }));
     assert.deepStrictEqual([...state.taskSelectionIds], []);
@@ -1794,13 +1833,14 @@ describe("global search", () => {
     assert.strictEqual(bulkEdit.classList.contains("hidden"), true);
     assert.strictEqual(selectButtons[0]?.attributes["aria-pressed"], "false");
     assert.strictEqual(selectButtons[1]?.attributes["aria-pressed"], "false");
+    assert.strictEqual(selectButtons[2]?.attributes["aria-pressed"], "false");
 
     selectAll.listeners.click(createHandledEvent({ currentTarget: selectAll }));
-    assert.deepStrictEqual([...state.taskSelectionIds], ["task-tax-1", "task-tax-2"]);
+    assert.deepStrictEqual([...state.taskSelectionIds], renderedTaskIds);
 
     results.listeners.click(createHandledEvent({ target: bulkEdit }));
 
-    assert.deepStrictEqual(openedSelectionIds, ["task-tax-1", "task-tax-2"]);
+    assert.deepStrictEqual(openedSelectionIds, renderedTaskIds);
     assert.strictEqual(openedOptions.triggerElement, bulkEdit);
     assert.deepStrictEqual(openedOptions.anchorRect, {
       left: 680,
@@ -1812,7 +1852,7 @@ describe("global search", () => {
     });
     assert.strictEqual(openedOptions.overGlobalSearch, true);
     assert.strictEqual(modal.classList.contains("hidden"), false);
-    assert.deepStrictEqual([...state.taskSelectionIds], ["task-tax-1", "task-tax-2"]);
+    assert.deepStrictEqual([...state.taskSelectionIds], renderedTaskIds);
 
     fakeDocument.listeners.keydown(createHandledEvent({ key: "Escape" }));
     assert.strictEqual(closedBulkEdits, 1);
@@ -2656,6 +2696,16 @@ describe("global search", () => {
         node.dataset.globalSearchFilter === "moreOptions" &&
         node.dataset.globalSearchFilterValue === "starts-in-future"
       );
+    const linkedDurationOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === "duration-linked"
+      );
+    const unlinkedDurationOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === "duration-unlinked"
+      );
     const completedYesterdayOption = findAllByTestAttr(filters, "global-search-filter-option")
       .find((node) =>
         node.dataset.globalSearchFilter === "completed" &&
@@ -2702,6 +2752,10 @@ describe("global search", () => {
     assert.ok(skipAlertsOption);
     assert.strictEqual(findByTestAttr(skipAlertsOption, "global-search-filter-option-text")?.textContent, "Skip alerts");
     assert.ok(futureStartOption);
+    assert.ok(linkedDurationOption);
+    assert.strictEqual(findByTestAttr(linkedDurationOption, "global-search-filter-option-text")?.textContent, "Linked");
+    assert.ok(unlinkedDurationOption);
+    assert.strictEqual(findByTestAttr(unlinkedDurationOption, "global-search-filter-option-text")?.textContent, "Unlinked");
     assert.ok(completedYesterdayOption);
     assert.ok(taskBatchOption);
     assert.ok(zoneOption);

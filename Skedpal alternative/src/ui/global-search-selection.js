@@ -76,10 +76,6 @@ export function registerGlobalSearchSelectionSync(controller) {
   });
 }
 
-function isGlobalSearchTaskSelectionGesture(event) {
-  return Boolean(event?.ctrlKey || event?.metaKey || event?.shiftKey);
-}
-
 function handleGlobalSearchTaskSelectionButtonClick(controller, event) {
   const selectButton = event.target?.closest?.("[data-global-search-select-task]");
   const taskId = selectButton?.dataset?.globalSearchSelectTask || "";
@@ -99,7 +95,6 @@ function handleGlobalSearchTaskSelectionButtonClick(controller, event) {
 
 export function handleGlobalSearchTaskSelectionClick(controller, event) {
   if (handleGlobalSearchTaskSelectionButtonClick(controller, event)) {return true;}
-  if (!isGlobalSearchTaskSelectionGesture(event)) {return false;}
   if (!event.target?.closest?.('[data-test-skedpal="task-card"]')) {return false;}
   const button = event.target?.closest?.("[data-global-search-entry-id]");
   const entryId = button?.dataset?.globalSearchEntryId || "";

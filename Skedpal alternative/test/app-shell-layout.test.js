@@ -501,6 +501,7 @@ describe("app shell layout", () => {
 
   it("includes a sidebar search trigger and global search modal", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
+    const indexMarkup = readProjectFile("pages", "index.html");
 
     assert.ok(markup.includes('id="global-search-trigger"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-trigger"'));
@@ -520,6 +521,8 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="global-search-selected-count"'));
     assert.ok(markup.includes('id="global-search-select-all"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-select-all"'));
+    assert.ok(indexMarkup.includes('id="global-search-select-all"'));
+    assert.ok(indexMarkup.includes('data-test-skedpal="global-search-select-all"'));
     assert.ok(markup.includes('id="global-search-bulk-edit"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-bulk-edit"'));
     assert.ok(markup.includes('id="global-search-filter-toggle"'));

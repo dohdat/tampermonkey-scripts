@@ -13,6 +13,8 @@ import {
 } from "./task-floating-panel.js";
 
 let taskSelectionRoot = null;
+let taskSelectionBannerSuppressed = false;
+const taskSelectionChangeListeners = new Set();
 
 function ensureSelectionSet() {
   if (!(state.taskSelectionIds instanceof Set)) {
@@ -87,6 +89,12 @@ function syncCardsToSelectionSet() {
   });
 }
 
+function notifyTaskSelectionChange(selectedIds) {
+  taskSelectionChangeListeners.forEach((listener) => {
+    listener([...selectedIds]);
+  });
+}
+
 function updateSelectionCountLabel(count) {
   if (!domRefs.taskSelectionCount) {return;}
   domRefs.taskSelectionCount.textContent = `${count} selected`;
@@ -142,7 +150,10 @@ export function refreshTaskSelectionUi() {
   updateSelectionCountLabel(count);
   syncSelectionFloatingPanelAnchor(count);
   if (!domRefs.taskSelectionBanner) {return count;}
-  const showBanner = count >= TASK_SELECTION_MIN_COUNT && !state.bulkEditActive && !state.draggingTaskId;
+  const showBanner = count >= TASK_SELECTION_MIN_COUNT &&
+    !taskSelectionBannerSuppressed &&
+    !state.bulkEditActive &&
+    !state.draggingTaskId;
   if (showBanner) {
     showTaskFloatingPanel(domRefs.taskSelectionBanner);
   } else {
@@ -159,6 +170,7 @@ function replaceSelectedTaskIds(taskIds, anchorId = undefined) {
   clearNativeTextSelection();
   syncCardsToSelectionSet();
   refreshTaskSelectionUi();
+  notifyTaskSelectionChange(state.taskSelectionIds);
   return [...state.taskSelectionIds];
 }
 
@@ -223,14 +235,24 @@ export function clearTaskSelection(options = {}) {
   replaceSelectedTaskIds([], keepAnchor ? state.taskSelectionAnchorId : "");
   if (!keepRoot) {
     taskSelectionRoot = null;
+    taskSelectionBannerSuppressed = false;
   }
   if (shouldRestoreFocus) {
     focusTaskList();
   }
 }
 
-export function setTaskSelectionRoot(root = null) {
+export function registerTaskSelectionChangeListener(listener) {
+  if (typeof listener !== "function") {return () => {};}
+  taskSelectionChangeListeners.add(listener);
+  return () => {
+    taskSelectionChangeListeners.delete(listener);
+  };
+}
+
+export function setTaskSelectionRoot(root = null, options = {}) {
   taskSelectionRoot = root || null;
+  taskSelectionBannerSuppressed = Boolean(root && options.suppressBanner);
   syncCardsToSelectionSet();
 }
 

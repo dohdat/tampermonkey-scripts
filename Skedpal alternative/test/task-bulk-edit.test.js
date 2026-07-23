@@ -273,6 +273,11 @@ describe("task bulk edit", () => {
     domRefs.taskSelectionDateBtn = new FakeElement();
     domRefs.taskSelectionPriorityBtn = new FakeElement();
     domRefs.taskSelectionEditBtn = new FakeElement();
+    domRefs.taskFloatingPanels = null;
+    domRefs.appShell = null;
+    domRefs.tasksCalendarSplitWrap = null;
+    domRefs.tasksView = null;
+    domRefs.appMainContent = null;
     state.bulkEditCleanup = null;
     state.bulkEditSelectionIds = [];
     state.bulkEditActive = false;
@@ -1072,6 +1077,53 @@ describe("task bulk edit", () => {
     assert.strictEqual(elements["task-bulk-edit-count"].textContent, "2 selected");
     assert.strictEqual(state.bulkEditActive, true);
     assert.deepStrictEqual(state.bulkEditSelectionIds, ["task-search-1", "task-search-2"]);
+  });
+
+  it("positions search bulk edit before showing it", () => {
+    const container = new FakeElement();
+    let stylesWhenShown = null;
+    const originalRemove = elements["task-bulk-edit-banner"].classList.remove.bind(
+      elements["task-bulk-edit-banner"].classList
+    );
+    domRefs.taskFloatingPanels = container;
+    global.window = {
+      innerWidth: 1600,
+      innerHeight: 1200,
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+    container.getBoundingClientRect = () => ({ height: 180 });
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+    elements["task-bulk-edit-banner"].classList.remove = (...names) => {
+      if (names.includes("hidden") && elements["task-bulk-edit-banner"].style.visibility !== "hidden") {
+        stylesWhenShown = { ...container.style };
+      }
+      originalRemove(...names);
+    };
+
+    openBulkEditBanner("", {
+      selectionIds: ["task-search-1", "task-search-2"],
+      overGlobalSearch: true,
+      anchorRect: {
+        left: 680,
+        top: 780,
+        right: 1520,
+        bottom: 780,
+        width: 840,
+        height: 0
+      }
+    });
+
+    assert.deepStrictEqual(stylesWhenShown, {
+      left: "680px",
+      right: "auto",
+      top: "788px",
+      bottom: "auto",
+      width: "840px",
+      maxWidth: "840px",
+      transform: "none"
+    });
+    assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("task-bulk-edit-panel--over-search"), true);
   });
 
   it("renders move destinations when opening bulk edit", () => {

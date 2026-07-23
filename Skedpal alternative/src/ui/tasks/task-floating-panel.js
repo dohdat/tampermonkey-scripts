@@ -8,7 +8,6 @@ const TASK_FLOATING_PANEL_ANCHOR_GAP_PX = 8;
 const TASK_FLOATING_PANEL_MIN_WIDTH_PX = 672;
 const TASK_FLOATING_PANEL_MAX_WIDTH_PX = 1152;
 const TASK_FLOATING_PANEL_FALLBACK_HEIGHT_PX = 52;
-const TASK_FLOATING_PANEL_MARGIN_SIDES = 2;
 const TASK_FLOATING_PANEL_STYLE_KEYS = ["left", "right", "top", "bottom", "width", "maxWidth", "transform"];
 
 const hidePanelTimers = new WeakMap();
@@ -48,10 +47,24 @@ function canAnimateTaskFloatingPanel() {
     typeof globalThis.setTimeout === "function";
 }
 
+function resolveTaskFloatingPanelsHost() {
+  return domRefs.appShell || globalThis.document?.body || null;
+}
+
+function hoistTaskFloatingPanelsContainer(container) {
+  const host = resolveTaskFloatingPanelsHost();
+  if (!container || !host || container.parentElement === host) {return;}
+  if (!container.closest?.(".view")) {return;}
+  host.appendChild?.(container);
+}
+
 function resolveTaskFloatingPanelsContainer() {
-  if (domRefs.taskFloatingPanels) {return domRefs.taskFloatingPanels;}
-  if (domRefs.taskSelectionBanner?.parentElement) {return domRefs.taskSelectionBanner.parentElement;}
-  if (domRefs.taskBulkEditBanner?.parentElement) {return domRefs.taskBulkEditBanner.parentElement;}
+  const container = domRefs.taskFloatingPanels ||
+    domRefs.taskSelectionBanner?.parentElement ||
+    domRefs.taskBulkEditBanner?.parentElement ||
+    null;
+  hoistTaskFloatingPanelsContainer(container);
+  if (container) {return container;}
   return null;
 }
 
@@ -90,6 +103,18 @@ function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }
 
+function resolveFloatingPanelHorizontalBounds(boundaryRect, viewportWidth, margin) {
+  const viewportLeft = margin;
+  const viewportRight = viewportWidth - margin;
+  if (!boundaryRect) {
+    return { left: viewportLeft, right: viewportRight };
+  }
+  return {
+    left: Number.isFinite(boundaryRect.left) ? Math.max(viewportLeft, boundaryRect.left + margin) : viewportLeft,
+    right: Number.isFinite(boundaryRect.right) ? Math.min(viewportRight, boundaryRect.right - margin) : viewportRight
+  };
+}
+
 function normalizeFloatingPanelRect(rect) {
   if (!rect) {return null;}
   const left = Number(rect.left);
@@ -110,6 +135,7 @@ export function setTaskFloatingPanelAnchorRect(rect) {
 function resolveAnchoredFloatingPanelStyles(options) {
   const {
     anchorRect,
+    boundaryRect = null,
     containerRect = null,
     viewportWidth,
     viewportHeight,
@@ -119,7 +145,9 @@ function resolveAnchoredFloatingPanelStyles(options) {
   if (!anchorRect || !Number.isFinite(viewportWidth) || !Number.isFinite(viewportHeight)) {
     return null;
   }
-  const availableWidth = Math.max(0, viewportWidth - margin * TASK_FLOATING_PANEL_MARGIN_SIDES);
+  const bounds = resolveFloatingPanelHorizontalBounds(boundaryRect, viewportWidth, margin);
+  const boundaryWidth = bounds.right - bounds.left;
+  const availableWidth = Math.max(0, boundaryWidth);
   const desiredWidth = Math.max(
     Math.min(anchorRect.width || 0, TASK_FLOATING_PANEL_MAX_WIDTH_PX),
     Math.min(TASK_FLOATING_PANEL_MIN_WIDTH_PX, availableWidth)
@@ -127,7 +155,7 @@ function resolveAnchoredFloatingPanelStyles(options) {
   const width = Math.min(availableWidth, desiredWidth);
   if (!Number.isFinite(width) || width <= 0) {return null;}
   const anchorCenter = anchorRect.left + (anchorRect.width || (anchorRect.right - anchorRect.left)) * HALF;
-  const left = clamp(anchorCenter - width * HALF, margin, viewportWidth - margin - width);
+  const left = clamp(anchorCenter - width * HALF, bounds.left, bounds.right - width);
   const panelHeight = Math.max(
     TASK_FLOATING_PANEL_FALLBACK_HEIGHT_PX,
     Number(containerRect?.height) || 0
@@ -182,6 +210,7 @@ export function resolveTaskFloatingPanelContainerStyles(options = {}) {
   } = options;
   const anchoredStyles = resolveAnchoredFloatingPanelStyles({
     anchorRect,
+    boundaryRect: options.isSplit ? options.tasksRect : null,
     containerRect,
     viewportWidth,
     viewportHeight,
@@ -223,6 +252,22 @@ function scheduleTaskFloatingPanelSync() {
     return;
   }
   syncTaskFloatingPanelContainer();
+}
+
+function premeasureHiddenTaskFloatingPanel(panel) {
+  if (!panel?.classList?.contains?.("hidden") || !panel.style) {
+    syncTaskFloatingPanelContainer();
+    return;
+  }
+  const previousVisibility = panel.style.visibility;
+  const previousPointerEvents = panel.style.pointerEvents;
+  panel.style.visibility = "hidden";
+  panel.style.pointerEvents = "none";
+  panel.classList.remove("hidden");
+  syncTaskFloatingPanelContainer();
+  panel.classList.add("hidden");
+  panel.style.visibility = previousVisibility;
+  panel.style.pointerEvents = previousPointerEvents;
 }
 
 function handleTaskFloatingPanelViewportChange() {
@@ -296,13 +341,20 @@ export function initTaskFloatingPanelPositioning() {
   return cleanupTaskFloatingPanels;
 }
 
-export function showTaskFloatingPanel(panel) {
+export function showTaskFloatingPanel(panel, options = {}) {
   if (!panel) {return;}
   initTaskFloatingPanelPositioning();
-  scheduleTaskFloatingPanelSync();
   clearTaskFloatingPanelHideTimer(panel);
+  if (options.premeasure) {
+    premeasureHiddenTaskFloatingPanel(panel);
+  }
+  scheduleTaskFloatingPanelSync();
   panel.classList?.remove("hidden");
   setPanelAriaHidden(panel, false);
+  if (options.instant) {
+    applyTaskFloatingPanelState(panel, true);
+    return;
+  }
   if (!canAnimateTaskFloatingPanel()) {
     applyTaskFloatingPanelState(panel, true);
     return;
@@ -313,13 +365,17 @@ export function showTaskFloatingPanel(panel) {
   });
 }
 
-export function hideTaskFloatingPanel(panel) {
+export function hideTaskFloatingPanel(panel, options = {}) {
   if (!panel) {return;}
   initTaskFloatingPanelPositioning();
   scheduleTaskFloatingPanelSync();
   clearTaskFloatingPanelHideTimer(panel);
   setPanelAriaHidden(panel, true);
   applyTaskFloatingPanelState(panel, false);
+  if (options.instant) {
+    panel.classList?.add("hidden");
+    return;
+  }
   if (!canAnimateTaskFloatingPanel()) {
     panel.classList?.add("hidden");
     return;

@@ -299,6 +299,11 @@ const {
   handleGlobalSearchResultMenuClick,
   handleGlobalSearchResultMenuInput
 } = await import("../src/ui/global-search-task-menu.js");
+const { openGlobalSearchBulkEdit } = await import("../src/ui/global-search-selection.js");
+const {
+  handleTaskSelectionDocumentClick,
+  setTaskSelectionRoot
+} = await import("../src/ui/tasks/task-selection-utils.js");
 const { initGlobalSearch } = await import("../src/ui/global-search.js");
 
 describe("global search", () => {
@@ -1702,13 +1707,23 @@ describe("global search", () => {
     const modal = new FakeElement("div");
     modal.classList.add("hidden");
     const input = new FakeElement("input");
+    const panel = new FakeElement("div");
+    panel.setAttribute("data-test-skedpal", "global-search-panel");
+    panel.getBoundingClientRect = () => ({ left: 80, top: 40, right: 1520, bottom: 780 });
+    const main = new FakeElement("div");
+    main.setAttribute("data-test-skedpal", "global-search-main");
+    main.getBoundingClientRect = () => ({ left: 680, top: 40, right: 1520, bottom: 780 });
     const results = new FakeElement("div");
+    panel.appendChild(main);
+    main.appendChild(results);
     const selectedCount = new FakeElement("div");
     selectedCount.classList.add("hidden");
     const selectAll = new FakeElement("button");
     selectAll.classList.add("hidden");
+    selectAll.setAttribute("data-test-skedpal", "global-search-select-all");
     const bulkEdit = new FakeElement("button");
     bulkEdit.classList.add("hidden");
+    bulkEdit.setAttribute("data-test-skedpal", "global-search-bulk-edit");
     domRefs.globalSearchTrigger = trigger;
     domRefs.globalSearchModal = modal;
     domRefs.globalSearchInput = input;
@@ -1716,12 +1731,18 @@ describe("global search", () => {
     domRefs.globalSearchSelectedCount = selectedCount;
     domRefs.globalSearchSelectAll = selectAll;
     domRefs.globalSearchBulkEdit = bulkEdit;
+    domRefs.taskSelectionBanner = new FakeElement("div");
+    domRefs.taskSelectionCount = new FakeElement("div");
 
+    let openedOptions = {};
     let openedSelectionIds = [];
+    let closedBulkEdits = 0;
     const cleanup = initGlobalSearch({
       openBulkEditBannerFn: (fallbackTaskId, options = {}) => {
+        openedOptions = options;
         openedSelectionIds = options.selectionIds || [];
-      }
+      },
+      closeBulkEditBannerFn: () => {closedBulkEdits += 1;}
     });
 
     trigger.listeners.click(createHandledEvent());
@@ -1729,6 +1750,9 @@ describe("global search", () => {
     await waitForGlobalSearchDebounce();
 
     const selectButtons = findAllByTestAttr(results, "global-search-task-select");
+    const taskGroupActions = findByTestAttr(results, "global-search-group-actions");
+    assert.strictEqual(selectAll.parentElement, taskGroupActions);
+    assert.strictEqual(bulkEdit.parentElement, taskGroupActions);
     assert.strictEqual(selectAll.classList.contains("hidden"), false);
     assert.strictEqual(selectAll.disabled, false);
     assert.strictEqual(selectAll.attributes["aria-disabled"], "false");
@@ -1750,19 +1774,88 @@ describe("global search", () => {
 
     results.listeners.click(createHandledEvent({ target: selectButtons[0] }));
     assert.deepStrictEqual([...state.taskSelectionIds], ["task-tax-2"]);
+    assert.strictEqual(selectAll.classList.contains("hidden"), false);
     selectAll.listeners.click(createHandledEvent({ currentTarget: selectAll }));
     assert.deepStrictEqual([...state.taskSelectionIds], ["task-tax-1", "task-tax-2"]);
     assert.strictEqual(selectedCount.textContent, "2 selected");
+    assert.strictEqual(selectAll.classList.contains("hidden"), true);
+    assert.strictEqual(selectAll.disabled, true);
+    assert.strictEqual(selectAll.attributes["aria-disabled"], "true");
+    assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), true);
     assert.strictEqual(selectButtons[0]?.attributes["aria-pressed"], "true");
     assert.strictEqual(selectButtons[1]?.attributes["aria-pressed"], "true");
 
-    bulkEdit.listeners.click(createHandledEvent({ currentTarget: bulkEdit }));
+    handleTaskSelectionDocumentClick(createHandledEvent({ target: new FakeElement("div") }));
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(selectedCount.classList.contains("hidden"), true);
+    assert.strictEqual(selectAll.classList.contains("hidden"), false);
+    assert.strictEqual(selectAll.disabled, false);
+    assert.strictEqual(selectAll.attributes["aria-disabled"], "false");
+    assert.strictEqual(bulkEdit.classList.contains("hidden"), true);
+    assert.strictEqual(selectButtons[0]?.attributes["aria-pressed"], "false");
+    assert.strictEqual(selectButtons[1]?.attributes["aria-pressed"], "false");
+
+    selectAll.listeners.click(createHandledEvent({ currentTarget: selectAll }));
+    assert.deepStrictEqual([...state.taskSelectionIds], ["task-tax-1", "task-tax-2"]);
+
+    results.listeners.click(createHandledEvent({ target: bulkEdit }));
 
     assert.deepStrictEqual(openedSelectionIds, ["task-tax-1", "task-tax-2"]);
+    assert.strictEqual(openedOptions.triggerElement, bulkEdit);
+    assert.deepStrictEqual(openedOptions.anchorRect, {
+      left: 680,
+      top: 780,
+      right: 1520,
+      bottom: 780,
+      width: 840,
+      height: 0
+    });
+    assert.strictEqual(openedOptions.overGlobalSearch, true);
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["task-tax-1", "task-tax-2"]);
+
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "Escape" }));
+    assert.strictEqual(closedBulkEdits, 1);
     assert.strictEqual(modal.classList.contains("hidden"), true);
-    assert.deepStrictEqual([...state.taskSelectionIds], []);
 
     cleanup();
+  });
+
+  it("falls back to the search bulk edit trigger rect when panel bounds are missing", () => {
+    const results = new FakeElement("div");
+    const card = new FakeElement("div");
+    card.dataset.taskId = "task-fallback-anchor";
+    results.appendChild(card);
+    const trigger = new FakeElement("button");
+    trigger.getBoundingClientRect = () => ({
+      left: 120,
+      top: 80,
+      right: 220,
+      bottom: 112
+    });
+    state.taskSelectionIds = new Set(["task-fallback-anchor"]);
+    setTaskSelectionRoot(results);
+    let openedOptions = {};
+
+    const handled = openGlobalSearchBulkEdit({
+      nodes: { results },
+      openBulkEditBannerFn: (fallbackTaskId, options = {}) => {
+        openedOptions = options;
+      }
+    }, createHandledEvent({ currentTarget: trigger }));
+
+    assert.strictEqual(handled, true);
+    assert.deepStrictEqual(openedOptions.selectionIds, ["task-fallback-anchor"]);
+    assert.deepStrictEqual(openedOptions.anchorRect, {
+      left: 120,
+      top: 80,
+      right: 220,
+      bottom: 112,
+      width: 100,
+      height: 32
+    });
+    assert.strictEqual(openedOptions.overGlobalSearch, true);
+    setTaskSelectionRoot(null);
   });
 
   it("refreshes open global search results when the task cache changes", async () => {

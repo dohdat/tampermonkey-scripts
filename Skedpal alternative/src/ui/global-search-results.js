@@ -223,11 +223,26 @@ export function createGlobalSearchGroup(controller, group) {
   section.setAttribute("data-global-search-group", group.group);
   section.setAttribute("data-test-skedpal", "global-search-group");
 
+  const header = document.createElement("div");
+  header.className = "global-search-group-header flex items-center gap-2 px-2 pb-1 pt-2";
+  header.setAttribute("data-test-skedpal", "global-search-group-header");
+
   const label = document.createElement("div");
-  label.className = "global-search-group-label px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.18em]";
+  label.className = "global-search-group-label text-[11px] font-semibold uppercase tracking-[0.18em]";
   label.textContent = group.group;
   label.setAttribute("data-test-skedpal", "global-search-group-label");
-  section.appendChild(label);
+  header.appendChild(label);
+
+  if (group.group === "Tasks") {
+    const actions = document.createElement("div");
+    actions.className = "global-search-group-actions ml-auto flex items-center gap-2";
+    actions.setAttribute("data-test-skedpal", "global-search-group-actions");
+    [controller.nodes.selectedCount, controller.nodes.selectAll, controller.nodes.bulkEdit]
+      .filter(Boolean)
+      .forEach((node) => actions.appendChild(node));
+    header.appendChild(actions);
+  }
+  section.appendChild(header);
 
   const list = document.createElement("div");
   list.className = "grid gap-1";

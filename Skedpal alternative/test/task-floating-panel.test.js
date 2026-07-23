@@ -24,6 +24,8 @@ class FakeElement {
     this.dataset = {};
     this.style = {};
     this.listeners = {};
+    this.children = [];
+    this.closestResult = {};
     this.parentElement = null;
   }
 
@@ -35,6 +37,16 @@ class FakeElement {
     if (this.listeners[type] === handler) {
       delete this.listeners[type];
     }
+  }
+
+  appendChild(child) {
+    child.parentElement = this;
+    this.children.push(child);
+    return child;
+  }
+
+  closest(selector) {
+    return this.closestResult?.[selector] || null;
   }
 }
 
@@ -103,6 +115,7 @@ describe("task floating panel", () => {
     domRefs.taskFloatingPanels = new FakeElement();
     domRefs.tasksCalendarSplitWrap = new FakeElement();
     domRefs.tasksView = new FakeElement();
+    domRefs.appShell = new FakeElement();
     domRefs.appMainContent = new FakeElement();
     domRefs.tasksCalendarSplitWrap.dataset.split = "false";
     domRefs.tasksView.getBoundingClientRect = () => ({
@@ -173,6 +186,38 @@ describe("task floating panel", () => {
     const pendingHide = [...timeouts.values()][0];
     pendingHide?.();
     assert.strictEqual(panel.classList.contains("hidden"), true);
+  });
+
+  it("can show and hide instantly even when animation support is available", () => {
+    const rafQueue = [];
+    const timeouts = new Map();
+
+    global.window = {
+      requestAnimationFrame: (callback) => {
+        rafQueue.push(callback);
+        return rafQueue.length;
+      }
+    };
+    global.setTimeout = (callback) => {
+      const timerId = timeouts.size + 1;
+      timeouts.set(timerId, callback);
+      return timerId;
+    };
+    global.clearTimeout = (timerId) => {
+      timeouts.delete(timerId);
+    };
+
+    const panel = createFakePanel();
+
+    showTaskFloatingPanel(panel, { instant: true });
+    assert.strictEqual(panel.classList.contains("hidden"), false);
+    assert.strictEqual(panel.classList.contains("opacity-100"), true);
+    assert.strictEqual(panel.classList.contains("translate-y-0"), true);
+
+    hideTaskFloatingPanel(panel, { instant: true });
+    assert.strictEqual(panel.classList.contains("hidden"), true);
+    assert.strictEqual(panel.classList.contains("opacity-0"), true);
+    assert.strictEqual(timeouts.size, 0);
   });
 
   it("shows and hides immediately when animations are disabled in settings", () => {
@@ -313,6 +358,34 @@ describe("task floating panel", () => {
     });
   });
 
+  it("keeps anchored floating panels inside the split task pane", () => {
+    const styles = resolveTaskFloatingPanelContainerStyles({
+      isSplit: true,
+      tasksRect: { left: 360, right: 1120, width: 760 },
+      anchorRect: {
+        left: 420,
+        top: 180,
+        right: 1780,
+        bottom: 398,
+        width: 1360,
+        height: 218
+      },
+      containerRect: { height: 56 },
+      viewportWidth: 1920,
+      viewportHeight: 900
+    });
+
+    assert.deepStrictEqual(styles, {
+      left: "372px",
+      right: "auto",
+      top: "406px",
+      bottom: "auto",
+      width: "736px",
+      maxWidth: "736px",
+      transform: "none"
+    });
+  });
+
   it("applies and clears inline styles as split mode changes", () => {
     domRefs.tasksCalendarSplitWrap.dataset.split = "true";
 
@@ -362,6 +435,17 @@ describe("task floating panel", () => {
       maxWidth: "672px",
       transform: "none"
     });
+  });
+
+  it("hoists the floating panel container out of hidden app views", () => {
+    const hiddenView = new FakeElement();
+    domRefs.taskFloatingPanels.parentElement = hiddenView;
+    domRefs.taskFloatingPanels.closestResult[".view"] = hiddenView;
+
+    syncTaskFloatingPanelContainer();
+
+    assert.strictEqual(domRefs.taskFloatingPanels.parentElement, domRefs.appShell);
+    assert.deepStrictEqual(domRefs.appShell.children, [domRefs.taskFloatingPanels]);
   });
 
   it("falls back to the banner parent element when the shared panel ref is missing", () => {

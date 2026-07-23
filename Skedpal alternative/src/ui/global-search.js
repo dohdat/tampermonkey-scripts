@@ -16,10 +16,12 @@ import {
 } from "./global-search-task-menu.js";
 import {
   clearGlobalSearchSelection,
+  closeGlobalSearchBulkEditBanner,
   handleGlobalSearchTaskSelectionClick,
   openGlobalSearchBulkEdit,
   openGlobalSearchBulkEditBanner,
   prepareGlobalSearchSelectionRoot,
+  registerGlobalSearchSelectionSync,
   selectAllGlobalSearchTaskResults,
   syncGlobalSearchRenderedSelection,
   syncGlobalSearchSelectionControls
@@ -275,6 +277,7 @@ function openGlobalSearch(controller) {
 
 function closeGlobalSearch(controller) {
   clearGlobalSearchDebounce(controller);
+  if (controller.searchBulkEditOpen) {controller.closeBulkEditBannerFn?.(); controller.searchBulkEditOpen = false;}
   clearGlobalSearchSelection();
   setGlobalSearchModalVisibility(controller, false);
   controller.nodes.input.value = "";
@@ -369,7 +372,7 @@ function handleGlobalSearchOpenModalKeydown(event, controller) {
   return false;
 }
 
-function createGlobalSearchController({ saveSettingsFn = null, openBulkEditBannerFn = openGlobalSearchBulkEditBanner } = {}) {
+function createGlobalSearchController({ saveSettingsFn = null, openBulkEditBannerFn = openGlobalSearchBulkEditBanner, closeBulkEditBannerFn = closeGlobalSearchBulkEditBanner } = {}) {
   const { savedFilters, savedFilterIdCounter } = getPersistentGlobalSearchSavedFilterState(state.settingsCache);
   return {
     nodes: {
@@ -401,8 +404,10 @@ function createGlobalSearchController({ saveSettingsFn = null, openBulkEditBanne
     savedFilterDropAfter: false,
     saveSettingsFn,
     openBulkEditBannerFn,
+    closeBulkEditBannerFn,
     disposed: false,
-    bodyWasLocked: false
+    bodyWasLocked: false,
+    searchBulkEditOpen: false
   };
 }
 
@@ -472,6 +477,11 @@ function getGlobalSearchFilterEventDeps() {
 }
 
 function handleGlobalSearchResultClick(event, controller) {
+  const bulkEditButton = event.target?.closest?.('[data-test-skedpal="global-search-bulk-edit"]');
+  if (bulkEditButton) {
+    if (openGlobalSearchBulkEdit(controller, event, { consumeEvent: consumeGlobalSearchEvent, triggerElement: bulkEditButton })) {controller.searchBulkEditOpen = true;}
+    return;
+  }
   if (handleGlobalSearchTaskSelectionClick(controller, event)) {return;}
   if (handleGlobalSearchTaskMenuClick(controller, event)) {return;}
   const button = event.target?.closest?.("[data-global-search-entry-id]");
@@ -507,7 +517,7 @@ function registerGlobalSearchListeners(controller) {
   function handleSelectAllClick(event) { selectAllGlobalSearchTaskResults(controller, event, { consumeEvent: consumeGlobalSearchEvent }); }
   function handleFilterToggleClick(event) { toggleGlobalSearchFilters(controller, event, getGlobalSearchFilterEventDeps()); }
 
-  function handleBulkEditClick(event) { openGlobalSearchBulkEdit(controller, event, { consumeEvent: consumeGlobalSearchEvent, closeSearch: () => closeGlobalSearch(controller) }); }
+  function handleBulkEditClick(event) { if (openGlobalSearchBulkEdit(controller, event, { consumeEvent: consumeGlobalSearchEvent, triggerElement: event.currentTarget })) {controller.searchBulkEditOpen = true;} }
 
   function handleFiltersClick(event) { handleGlobalSearchFiltersClick(event, controller, getGlobalSearchFilterEventDeps()); }
 
@@ -543,7 +553,7 @@ function registerGlobalSearchListeners(controller) {
   filters?.addEventListener("input", handleFiltersInput);
   filters?.addEventListener("change", handleFiltersChange); filters?.addEventListener("focusout", handleFiltersChange);
   filters?.addEventListener("keydown", handleFiltersKeydown);
-  const cleanupSavedFilterDragListeners = registerGlobalSearchSavedFilterDragListeners(filters, controller, createGlobalSearchSavedFilterActions), cleanupScrollGuards = registerGlobalSearchScrollGuards(modal);
+  const cleanupSavedFilterDragListeners = registerGlobalSearchSavedFilterDragListeners(filters, controller, createGlobalSearchSavedFilterActions), cleanupScrollGuards = registerGlobalSearchScrollGuards(modal), cleanupSelectionSync = registerGlobalSearchSelectionSync(controller);
   results.addEventListener("click", handleResultsClick);
   results.addEventListener("contextmenu", handleResultsContextMenu);
   results.addEventListener("input", handleResultsInput);
@@ -572,6 +582,7 @@ function registerGlobalSearchListeners(controller) {
     results.removeEventListener("input", handleResultsInput);
     document.removeEventListener("keydown", handleDocumentKeydown);
     window.removeEventListener?.(TASK_CACHE_UPDATED_EVENT, handleTaskCacheUpdated);
+    cleanupSelectionSync();
   };
 }
 

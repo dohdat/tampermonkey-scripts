@@ -424,11 +424,13 @@ describe("app shell layout", () => {
       !css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-title"]{display:none}')
     );
     assert.ok(
-      markup.includes('class="task-bulk-edit-panel hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-visible opacity-0 translate-y-2 scale-[0.98] transition-[opacity,transform] duration-150 ease-out will-change-transform"')
+      markup.includes('class="task-bulk-edit-panel hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-visible opacity-0 translate-y-2 scale-[0.98]"')
     );
+    assert.ok(css.includes(".task-bulk-edit-panel{border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.78);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-980-rgb),.96);box-shadow:0 24px 60px rgba(var(--color-black-rgb),.34),inset 0 1px 0 rgba(var(--color-white-rgb),.03);transition:none!important;will-change:auto}"));
     assert.ok(!markup.includes("will-change-transform backdrop-blur"));
     assert.ok(css.includes(".task-bulk-edit-panel__fields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))"));
     assert.ok(css.includes(".task-bulk-edit-panel__footer{display:flex;align-items:center;justify-content:space-between"));
+    assert.ok(css.includes('[data-test-skedpal="task-floating-panels"]:has(.task-bulk-edit-panel--over-search:not(.hidden)){z-index:calc(var(--z-modal) + 8)!important}'));
     assert.ok(markup.includes('data-test-skedpal="task-floating-panels"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-field"'));
     const bulkEditFieldsIndex = markup.indexOf('data-test-skedpal="task-bulk-edit-fields"');

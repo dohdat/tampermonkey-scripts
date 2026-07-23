@@ -261,6 +261,23 @@ describe("task selection utils", () => {
     assert.strictEqual(mainCards[0].classList.contains("sortable-selected"), false);
   });
 
+  it("suppresses the page selection banner for alternate search roots", () => {
+    const searchCards = [createFakeCard("search-task-1"), createFakeCard("search-task-2")];
+    setTaskSelectionRoot(createTaskList(searchCards), { suppressBanner: true });
+
+    selectAllVisibleTasks();
+
+    assert.deepStrictEqual([...state.taskSelectionIds], ["search-task-1", "search-task-2"]);
+    assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), true);
+    assert.strictEqual(domRefs.taskSelectionCount.textContent, "2 selected");
+
+    clearTaskSelection();
+    domRefs.taskList = createTaskList([createFakeCard("t1"), createFakeCard("t2")]);
+    selectAllVisibleTasks();
+
+    assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), false);
+  });
+
   it("uses the Sortable selection API when it is available", () => {
     const cards = [createFakeCard("t1")];
     cards[0].parentNode = {};

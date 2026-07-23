@@ -1,8 +1,9 @@
-import { openBulkEditBanner } from "./tasks/task-bulk-edit.js";
+import { closeBulkEditBanner, openBulkEditBanner } from "./tasks/task-bulk-edit.js";
 import {
   clearTaskSelection,
   getSelectedTaskIds,
   handleTaskSelectionClick,
+  registerTaskSelectionChangeListener,
   selectAllVisibleTasks,
   selectTaskRange,
   setTaskSelectionRoot,
@@ -11,9 +12,10 @@ import {
 } from "./tasks/task-selection-utils.js";
 
 export const openGlobalSearchBulkEditBanner = openBulkEditBanner;
+export const closeGlobalSearchBulkEditBanner = closeBulkEditBanner;
 
 export function prepareGlobalSearchSelectionRoot(controller) {
-  setTaskSelectionRoot(controller.nodes.results);
+  setTaskSelectionRoot(controller.nodes.results, { suppressBanner: true });
   clearTaskSelection({ keepRoot: true });
 }
 
@@ -50,8 +52,9 @@ export function syncGlobalSearchSelectionControls(controller) {
   const countNode = controller.nodes.selectedCount;
   const selectAllButton = controller.nodes.selectAll;
   const bulkEditButton = controller.nodes.bulkEdit;
+  const allRenderedTasksSelected = taskCount > 0 && count >= taskCount;
   countNode?.classList?.toggle("hidden", count === 0);
-  selectAllButton?.classList?.toggle("hidden", taskCount === 0);
+  selectAllButton?.classList?.toggle("hidden", taskCount === 0 || allRenderedTasksSelected);
   bulkEditButton?.classList?.toggle("hidden", count === 0);
   if (countNode) {
     countNode.textContent = `${count} selected`;
@@ -61,10 +64,16 @@ export function syncGlobalSearchSelectionControls(controller) {
     bulkEditButton.setAttribute("aria-disabled", count === 0 ? "true" : "false");
   }
   if (selectAllButton) {
-    selectAllButton.disabled = taskCount === 0;
-    selectAllButton.setAttribute("aria-disabled", taskCount === 0 ? "true" : "false");
+    selectAllButton.disabled = taskCount === 0 || allRenderedTasksSelected;
+    selectAllButton.setAttribute("aria-disabled", taskCount === 0 || allRenderedTasksSelected ? "true" : "false");
   }
   syncGlobalSearchSelectionButtons(controller, selectedIds);
+}
+
+export function registerGlobalSearchSelectionSync(controller) {
+  return registerTaskSelectionChangeListener(() => {
+    syncGlobalSearchSelectionControls(controller);
+  });
 }
 
 function isGlobalSearchTaskSelectionGesture(event) {
@@ -78,7 +87,7 @@ function handleGlobalSearchTaskSelectionButtonClick(controller, event) {
   event?.preventDefault?.();
   event?.stopPropagation?.();
   event?.stopImmediatePropagation?.();
-  setTaskSelectionRoot(controller.nodes.results);
+  setTaskSelectionRoot(controller.nodes.results, { suppressBanner: true });
   if (event?.shiftKey) {
     selectTaskRange(taskId, { append: Boolean(event?.ctrlKey || event?.metaKey) });
   } else {
@@ -96,7 +105,7 @@ export function handleGlobalSearchTaskSelectionClick(controller, event) {
   const entryId = button?.dataset?.globalSearchEntryId || "";
   const entry = controller.currentEntries.find((item) => item.id === entryId);
   if (entry?.kind !== "task") {return false;}
-  setTaskSelectionRoot(controller.nodes.results);
+  setTaskSelectionRoot(controller.nodes.results, { suppressBanner: true });
   const handled = handleTaskSelectionClick(event);
   if (handled) {
     syncGlobalSearchSelectionControls(controller);
@@ -108,20 +117,42 @@ export function selectAllGlobalSearchTaskResults(controller, event, handlers = {
   const taskCount = getGlobalSearchRenderedTaskCount(controller);
   if (!taskCount) {return false;}
   handlers.consumeEvent?.(event);
-  setTaskSelectionRoot(controller.nodes.results);
+  setTaskSelectionRoot(controller.nodes.results, { suppressBanner: true });
   selectAllVisibleTasks();
   syncGlobalSearchSelectionControls(controller);
   return true;
 }
 
+function getRectBounds(rect) {
+  const left = Number(rect?.left);
+  const top = Number(rect?.top);
+  const right = Number(rect?.right);
+  const bottom = Number(rect?.bottom);
+  if (![left, top, right, bottom].every(Number.isFinite)) {return null;}
+  return { left, top, right, bottom, width: right - left, height: bottom - top };
+}
+
+function resolveGlobalSearchBulkEditAnchorRect(controller, triggerElement) {
+  const main = controller.nodes.results?.closest?.('[data-test-skedpal="global-search-main"]') || null;
+  const panel = controller.nodes.results?.closest?.('[data-test-skedpal="global-search-panel"]') || main;
+  const mainRect = getRectBounds(main?.getBoundingClientRect?.());
+  const panelRect = getRectBounds(panel?.getBoundingClientRect?.());
+  if (mainRect && panelRect) {
+    return { left: mainRect.left, top: panelRect.bottom, right: mainRect.right, bottom: panelRect.bottom, width: mainRect.width, height: 0 };
+  }
+  return getRectBounds(triggerElement?.getBoundingClientRect?.());
+}
+
 export function openGlobalSearchBulkEdit(controller, event, handlers = {}) {
   const selectedIds = getSelectedTaskIds();
   if (!selectedIds.length) {return false;}
+  const triggerElement = handlers.triggerElement || event?.currentTarget || null;
   handlers.consumeEvent?.(event);
-  handlers.closeSearch?.();
   controller.openBulkEditBannerFn("", {
     selectionIds: selectedIds,
-    triggerElement: event?.currentTarget || null
+    triggerElement,
+    anchorRect: resolveGlobalSearchBulkEditAnchorRect(controller, triggerElement),
+    overGlobalSearch: true
   });
   return true;
 }

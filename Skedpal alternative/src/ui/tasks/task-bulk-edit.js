@@ -1,57 +1,22 @@
 import { saveTask } from "../../data/db.js";
-import {
-  PRIORITY_MAX,
-  PRIORITY_MIN,
-  TIME_MAP_MODE_KEEP,
-  TIME_MAP_MODE_REPLACE,
-  TASK_DURATION_STEP_MIN,
-  TASK_STATUS_UNSCHEDULED,
-  domRefs
-} from "../constants.js";
+import { PRIORITY_MAX, PRIORITY_MIN, TIME_MAP_MODE_KEEP, TIME_MAP_MODE_REPLACE, TASK_DURATION_STEP_MIN, TASK_STATUS_UNSCHEDULED, domRefs } from "../constants.js";
 import { showNotificationBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
 import { getNextOrder, getTaskAndDescendants, parseLocalDateInput } from "../utils.js";
-import {
-  parseMinutesInputValue
-} from "../duration-utils.js";
+import { parseMinutesInputValue } from "../duration-utils.js";
 import { setupMinutesFieldControls } from "../duration-stepper.js";
 import { collectSelectedValues, renderTimeMapOptions } from "../time-maps.js";
 import { buildBulkEditTimeMapOverrideAction } from "../time-map-task-option-action.js";
-import {
-  BULK_EDIT_DATE_MODE_CLEAR,
-  BULK_EDIT_DATE_MODE_KEEP,
-  BULK_EDIT_DATE_MODE_SET,
-  getBulkEditDateMode,
-  getBulkEditNodes,
-  setBulkEditDateMode,
-  syncBulkEditDateField,
-  syncBulkEditDurationHelper,
-  syncBulkEditMinBlockHelper,
-  updateTimeMapMode
-} from "./task-bulk-edit-form.js";
+import { BULK_EDIT_DATE_MODE_CLEAR, BULK_EDIT_DATE_MODE_KEEP, BULK_EDIT_DATE_MODE_SET, getBulkEditDateMode, getBulkEditNodes, setBulkEditDateMode, syncBulkEditDateField, syncBulkEditDurationHelper, syncBulkEditMinBlockHelper, updateTimeMapMode } from "./task-bulk-edit-form.js";
 export { getBulkEditDateMode, setBulkEditDateMode, syncBulkEditDateField } from "./task-bulk-edit-form.js";
-import {
-  applyBulkEditMoveMetadataUpdate,
-  decodeBulkEditMoveTarget,
-  validateBulkEditMoveTarget
-} from "./task-bulk-edit-move.js";
-import {
-  focusBulkEditMoveUi,
-  resetBulkEditMoveUi,
-  setupBulkEditMoveUi
-} from "./task-bulk-edit-move-ui.js";
-import {
-  collectBulkEditTimeMapOverrides,
-  resetBulkEditTimeMapOverrides
-} from "./task-timemap-overrides.js";
+import { applyBulkEditMoveMetadataUpdate, decodeBulkEditMoveTarget, validateBulkEditMoveTarget } from "./task-bulk-edit-move.js";
+import { focusBulkEditMoveUi, resetBulkEditMoveUi, setupBulkEditMoveUi } from "./task-bulk-edit-move-ui.js";
+import { collectBulkEditTimeMapOverrides, resetBulkEditTimeMapOverrides } from "./task-timemap-overrides.js";
 import { filterTaskTimeMapOverrides } from "./task-timemap-overrides-state.js";
 import { parseBulkEditZoneValue, renderBulkEditZoneOptions } from "./task-bulk-edit-zone.js";
-import {
-  getSelectedTaskCards,
-  refreshTaskSelectionUi
-} from "./task-selection-utils.js";
+import { getSelectedTaskCards, refreshTaskSelectionUi } from "./task-selection-utils.js";
 import { clampMinBlockToDuration, getMinBlockDurationError } from "./task-duration-rules.js";
-import { hideTaskFloatingPanel, showTaskFloatingPanel } from "./task-floating-panel.js";
+import { hideTaskFloatingPanel, setTaskFloatingPanelAnchorRect, showTaskFloatingPanel, syncTaskFloatingPanelContainer } from "./task-floating-panel.js";
 
 let bulkEditFallbackId = "";
 let bulkEditReturnFocusTarget = null;
@@ -80,6 +45,10 @@ function resolveBulkEditReturnFocusTarget(options = {}) {
   }
   const activeElement = document?.activeElement;
   return isFocusableElement(activeElement) ? activeElement : null;
+}
+
+function resolveBulkEditAnchorRect(options = {}) {
+  return options.anchorRect || options.anchorElement?.getBoundingClientRect?.() || null;
 }
 
 function focusTaskListFallback() {
@@ -445,7 +414,7 @@ export function closeBulkEditBanner(options = {}) {
   const nodes = getBulkEditNodes();
   const shouldRestoreFocus = shouldRestoreBulkEditFocus(nodes, Boolean(options.restoreFocus));
   if (nodes.banner) {
-    hideTaskFloatingPanel(nodes.banner);
+    nodes.banner.classList?.remove("task-bulk-edit-panel--over-search"); hideTaskFloatingPanel(nodes.banner, { instant: true });
   }
   syncBulkEditTriggerButtons(false);
   setTaskSortablesEnabled(true);
@@ -638,11 +607,20 @@ export function openBulkEditBanner(fallbackTaskId = "", options = {}) {
   initializeBulkEditSelectionIds(options.selectionIds);
   const count = updateBulkEditCount(nodes, state.bulkEditSelectionIds);
   if (count === 0) {return;}
-  showTaskFloatingPanel(nodes.banner);
+  const anchorRect = resolveBulkEditAnchorRect(options);
+  nodes.banner.classList?.toggle("task-bulk-edit-panel--over-search", Boolean(options.overGlobalSearch));
   syncBulkEditTriggerButtons(true);
   setTaskSortablesEnabled(false);
   state.bulkEditActive = true;
   refreshTaskSelectionUi();
+  if (options.overGlobalSearch && anchorRect) {
+    setTaskFloatingPanelAnchorRect(anchorRect);
+    syncTaskFloatingPanelContainer();
+  }
+  showTaskFloatingPanel(nodes.banner, {
+    instant: true,
+    premeasure: Boolean(options.overGlobalSearch && anchorRect)
+  });
   if (typeof state.bulkEditCleanup === "function") {
     state.bulkEditCleanup();
   }

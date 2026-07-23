@@ -115,6 +115,24 @@ describe("calendar holidays", () => {
     };
   });
 
+  it("clears existing weekends inside weekday-only holiday ranges", async () => {
+    const { buildHolidayDateRangeUpdate } = await import("../src/ui/calendar-holidays.js?range-update=1");
+
+    const nextSettings = buildHolidayDateRangeUpdate(
+      { holidayDates: ["2026-07-25", "2026-07-26", "2026-07-30"] },
+      "2026-07-23",
+      "2026-07-27",
+      { weekdaysOnly: true }
+    );
+
+    assert.deepStrictEqual(nextSettings.holidayDates, [
+      "2026-07-23",
+      "2026-07-24",
+      "2026-07-27",
+      "2026-07-30"
+    ]);
+  });
+
   it("builds a holiday range popover with date fields and same-day toggle", async () => {
     const { buildHolidayRangePopover } = await import("../src/ui/calendar-holidays.js?popover=1");
 
@@ -129,7 +147,7 @@ describe("calendar holidays", () => {
     assert.strictEqual(findByTestId(popover, "calendar-holiday-range-summary-range").textContent, "Jan 6 → Jan 6");
     assert.strictEqual(findByTestId(popover, "calendar-holiday-range-toggle-day-text").textContent, "Unmark this day");
     assert.strictEqual(findByTestId(popover, "calendar-holiday-range-mark-text").textContent, "Mark as holiday range");
-    assert.ok(findByTestId(popover, "calendar-holiday-range-weekdays"));
+    assert.strictEqual(findByTestId(popover, "calendar-holiday-range-weekdays").checked, true);
     assert.ok(findByTestId(popover, "calendar-holiday-range-close"));
   });
 
@@ -144,13 +162,13 @@ describe("calendar holidays", () => {
 
     assert.strictEqual(handleHolidayRangeInputChange({ target: end }), true);
     assert.strictEqual(findByTestId(popover, "calendar-holiday-range-end-display").textContent, "Jan 12, 2026");
-    assert.strictEqual(findByTestId(popover, "calendar-holiday-range-summary-count").textContent, "4 days selected");
+    assert.strictEqual(findByTestId(popover, "calendar-holiday-range-summary-count").textContent, "2 days selected");
     assert.strictEqual(findByTestId(popover, "calendar-holiday-range-summary-range").textContent, "Jan 9 → Jan 12");
 
     const weekdays = findByTestId(popover, "calendar-holiday-range-weekdays");
-    weekdays.checked = true;
+    weekdays.checked = false;
     assert.strictEqual(handleHolidayRangeInputChange({ target: weekdays }), true);
-    assert.strictEqual(findByTestId(popover, "calendar-holiday-range-summary-count").textContent, "2 days selected");
+    assert.strictEqual(findByTestId(popover, "calendar-holiday-range-summary-count").textContent, "4 days selected");
   });
 
   it("opens the paired native date picker when a range date control is clicked", async () => {

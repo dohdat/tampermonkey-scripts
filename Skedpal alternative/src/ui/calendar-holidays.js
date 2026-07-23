@@ -107,13 +107,24 @@ export function buildHolidayDateToggleUpdate(settings = {}, dateKey = "") {
 
 export function buildHolidayDateRangeUpdate(settings = {}, startDateKey = "", endDateKey = "", options = {}) {
   const holidayDateSet = new Set(normalizeHolidayDates(settings.holidayDates));
-  buildHolidayDateRangeKeys(startDateKey, endDateKey, options).forEach((dateKey) => {
-    if (options.action === "unmark") {
+  const rangeKeys = buildHolidayDateRangeKeys(startDateKey, endDateKey);
+  const selectedKeys = new Set(buildHolidayDateRangeKeys(startDateKey, endDateKey, options));
+  if (options.action === "unmark") {
+    selectedKeys.forEach((dateKey) => {
       holidayDateSet.delete(dateKey);
-      return;
+    });
+  } else {
+    if (options.weekdaysOnly) {
+      rangeKeys.forEach((dateKey) => {
+        if (!selectedKeys.has(dateKey)) {
+          holidayDateSet.delete(dateKey);
+        }
+      });
     }
-    holidayDateSet.add(dateKey);
-  });
+    selectedKeys.forEach((dateKey) => {
+      holidayDateSet.add(dateKey);
+    });
+  }
   return {
     ...settings,
     holidayDates: [...holidayDateSet].sort()
@@ -194,6 +205,7 @@ function createHolidayRangeWeekdaysOption() {
   label.setAttribute("data-test-skedpal", "calendar-holiday-range-weekdays-label");
   const input = document.createElement("input");
   input.type = "checkbox";
+  input.checked = true;
   input.className = "settings-switch__input";
   input.setAttribute("data-holiday-range-input", "weekdaysOnly");
   input.setAttribute("data-test-skedpal", "calendar-holiday-range-weekdays");

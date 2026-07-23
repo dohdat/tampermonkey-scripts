@@ -1,4 +1,9 @@
 import {
+  getGlobalSearchSubsectionFilterParts,
+  getGlobalSearchSubsectionFilterValue
+} from "./global-search-filter-options.js";
+import { state } from "./state/page-state.js";
+import {
   handleGlobalSearchSavedFilterClick,
   handleGlobalSearchSavedFilterInput,
   handleGlobalSearchSavedFilterKeydown
@@ -39,6 +44,40 @@ function pruneEmptyGlobalSearchFilter(nextFilters, filterId) {
   delete nextFilters[filterId];
 }
 
+function isLegacySubsectionFilterAllowed(subsectionId, sectionIds) {
+  return sectionIds.some((sectionId) => {
+    const subsections = state.settingsCache?.subsections?.[sectionId] || [];
+    return (Array.isArray(subsections) ? subsections : [])
+      .some((subsection) => String(subsection?.id || "") === subsectionId);
+  });
+}
+
+function isSubsectionFilterAllowed(value, sectionIds) {
+  const { sectionId, subsectionId } = getGlobalSearchSubsectionFilterParts(value);
+  if (!subsectionId || !sectionIds.length) {return false;}
+  return sectionId
+    ? sectionIds.includes(sectionId)
+    : isLegacySubsectionFilterAllowed(subsectionId, sectionIds);
+}
+
+function normalizeSubsectionFilterValue(value, sectionIds) {
+  const { sectionId, subsectionId } = getGlobalSearchSubsectionFilterParts(value);
+  if (sectionId || !sectionIds.length) {return value;}
+  return getGlobalSearchSubsectionFilterValue(sectionIds[0], subsectionId);
+}
+
+function pruneInvalidSubsectionFilters(nextFilters) {
+  const sectionIds = getGlobalSearchMultiFilterValues(nextFilters.section);
+  const subsectionValues = getGlobalSearchMultiFilterValues(nextFilters.subsection)
+    .filter((value) => isSubsectionFilterAllowed(value, sectionIds))
+    .map((value) => normalizeSubsectionFilterValue(value, sectionIds));
+  if (subsectionValues.length) {
+    nextFilters.subsection = subsectionValues;
+  } else {
+    delete nextFilters.subsection;
+  }
+}
+
 function selectGlobalSearchFilterOption(controller, option, event, deps) {
   const filterId = getGlobalSearchFilterOptionId(option);
   if (!filterId) {return false;}
@@ -51,6 +90,9 @@ function selectGlobalSearchFilterOption(controller, option, event, deps) {
     controller.deadlineCustomOpen = false;
   }
   pruneEmptyGlobalSearchFilter(nextFilters, filterId);
+  if (filterId === "section") {
+    pruneInvalidSubsectionFilters(nextFilters);
+  }
   deps.consumeEvent(event);
   deps.applyFilterState(controller, nextFilters);
   return true;

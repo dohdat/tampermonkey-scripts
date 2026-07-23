@@ -28,6 +28,7 @@ import {
 } from "./global-search-selection.js";
 import {
   createGlobalSearchGroup,
+  renderGlobalSearchHiddenResultsRestore,
   renderEmptyGlobalSearchState,
   syncGlobalSearchActiveButton,
   syncGlobalSearchComboboxState
@@ -184,12 +185,14 @@ function syncGlobalSearchResults(controller, query = "") {
   syncGlobalSearchClearButton(controller, query);
   controller.nodes.results?.classList?.remove?.("global-search-results--pending");
   controller.nodes.results?.setAttribute?.("aria-busy", "false");
-  controller.currentEntries = filterGlobalSearchEntries(
+  const filteredEntries = filterGlobalSearchEntries(
     getGlobalSearchEntriesForCurrentState(controller),
     query,
     undefined,
     controller.filters
   );
+  controller.hiddenResultCount = filteredEntries.filter((entry) => controller.hiddenEntryIds.has(entry.id)).length;
+  controller.currentEntries = filteredEntries.filter((entry) => !controller.hiddenEntryIds.has(entry.id));
   if (!controller.currentEntries.some((entry) => entry.id === controller.activeEntryId)) {
     controller.activeEntryId = controller.currentEntries[0]?.id || "";
   }
@@ -199,6 +202,7 @@ function syncGlobalSearchResults(controller, query = "") {
     syncGlobalSearchComboboxState(controller);
     syncGlobalSearchMatchCount(controller, query);
     renderEmptyGlobalSearchState(controller.nodes.results);
+    renderGlobalSearchHiddenResultsRestore(controller.nodes.results, controller);
     syncGlobalSearchSelectionControls(controller);
     return;
   }
@@ -266,6 +270,7 @@ function openGlobalSearch(controller) {
   controller.filters = {};
   controller.filtersOpen = false;
   controller.deadlineCustomOpen = false;
+  controller.hiddenEntryIds.clear();
   syncGlobalSearchFilterSurfaces(controller);
   controller.activeEntryId = "";
   syncGlobalSearchClearButton(controller);
@@ -284,6 +289,7 @@ function closeGlobalSearch(controller) {
   controller.filters = {};
   controller.filtersOpen = false;
   controller.deadlineCustomOpen = false;
+  controller.hiddenEntryIds.clear();
   syncGlobalSearchFilterSurfaces(controller);
   controller.activeEntryId = "";
   controller.currentEntries = [];
@@ -397,6 +403,8 @@ function createGlobalSearchController({ saveSettingsFn = null, openBulkEditBanne
     moreOptionsOpen: false,
     activeEntryId: "",
     currentEntries: [],
+    hiddenEntryIds: new Set(),
+    hiddenResultCount: 0,
     renderedButtons: new Map(),
     searchDebounceTimer: null,
     draggingSavedFilterId: "",
@@ -456,7 +464,15 @@ function clearGlobalSearchQuery(controller, event) {
 
 function handleGlobalSearchTaskMenuClick(controller, event) {
   if (handleGlobalSearchResultMenuClick(event, {
-    closeSearch: () => closeGlobalSearch(controller)
+    closeSearch: () => closeGlobalSearch(controller),
+    hideResult: (entryId) => {
+      if (!entryId) {return;}
+      controller.hiddenEntryIds.add(entryId);
+      clearGlobalSearchSelection();
+      controller.activeEntryId = "";
+      syncGlobalSearchResults(controller, controller.nodes.input?.value || "");
+      focusGlobalSearchInput(controller);
+    }
   })) {
     return true;
   }
@@ -477,6 +493,15 @@ function getGlobalSearchFilterEventDeps() {
 }
 
 function handleGlobalSearchResultClick(event, controller) {
+  const unhideButton = event.target?.closest?.("[data-global-search-unhide-results]");
+  if (unhideButton?.dataset?.globalSearchUnhideResults === "true") {
+    consumeGlobalSearchEvent(event);
+    controller.hiddenEntryIds.clear();
+    controller.activeEntryId = "";
+    syncGlobalSearchResults(controller, controller.nodes.input?.value || "");
+    focusGlobalSearchInput(controller);
+    return;
+  }
   const bulkEditButton = event.target?.closest?.('[data-test-skedpal="global-search-bulk-edit"]');
   if (bulkEditButton) {
     if (openGlobalSearchBulkEdit(controller, event, { consumeEvent: consumeGlobalSearchEvent, triggerElement: bulkEditButton })) {controller.searchBulkEditOpen = true;}

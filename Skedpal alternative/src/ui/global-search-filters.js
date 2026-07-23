@@ -2,13 +2,17 @@ import {
   UI_GLOBAL_SEARCH_FILTER_DEFS,
   UI_GLOBAL_SEARCH_MORE_OPTION_GROUPS,
   UI_GLOBAL_SEARCH_FILTER_OPTION_TOOLTIPS,
-  UI_GLOBAL_SEARCH_SAVED_FILTER_LABEL_LIMIT,
   closeIconSvg,
   editIconSvg,
   holdIconSvg
 } from "./constants.js";
+import {
+  getDynamicGlobalSearchFilterOptions,
+  getGlobalSearchSavedFilterName
+} from "./global-search-filter-options.js";
 import { getGlobalSearchFilterSignature } from "./global-search-saved-filters.js";
-import { state } from "./state/page-state.js";
+
+export { getGlobalSearchSavedFilterName } from "./global-search-filter-options.js";
 
 const GLOBAL_SEARCH_DEADLINE_FILTER_VALUES = Object.freeze([
   "overdue",
@@ -51,90 +55,6 @@ function getGlobalSearchActiveFilterCount(filters = {}) {
   return activeKeys
     .filter((key) => key !== "deadlineFrom" && key !== "deadlineTo")
     .length + (deadlineRangeActive ? 1 : 0);
-}
-
-function getDynamicGlobalSearchFilterOptions(definition) {
-  if (definition.dynamic === "sections") {
-    return [
-      { value: "", label: definition.label },
-      ...(Array.isArray(state.settingsCache?.sections) ? state.settingsCache.sections : [])
-        .map((section) => ({
-          value: String(section?.id || ""),
-          label: section?.name || "Untitled section"
-        }))
-        .filter((option) => option.value)
-    ];
-  }
-  if (definition.dynamic === "timeMaps") {
-    return [
-      { value: "", label: definition.label },
-      ...(Array.isArray(state.tasksTimeMapsCache) ? state.tasksTimeMapsCache : [])
-        .map((timeMap) => ({
-          value: String(timeMap?.id || ""),
-          label: timeMap?.name || "Untitled TimeMap"
-        }))
-        .filter((option) => option.value)
-    ];
-  }
-  if (definition.dynamic === "taskBatches") {
-    const batches = new Map();
-    (Array.isArray(state.tasksCache) ? state.tasksCache : []).forEach((task) => {
-      const value = String(task?.scheduleGroupId || "").trim();
-      const label = String(task?.scheduleGroupName || "").trim() || value;
-      if (value && !batches.has(value)) {
-        batches.set(value, { value, label });
-      }
-    });
-    return [
-      { value: "", label: definition.label },
-      ...[...batches.values()].sort((a, b) => a.label.localeCompare(b.label))
-    ];
-  }
-  if (definition.dynamic === "zones") {
-    return [
-      { value: "", label: definition.label },
-      ...(Array.isArray(state.settingsCache?.zones) ? state.settingsCache.zones : [])
-        .map((zone) => ({
-          value: String(zone?.id || ""),
-          label: zone?.name || "Untitled zone"
-        }))
-        .filter((option) => option.value)
-    ];
-  }
-  return definition.options || [{ value: "", label: definition.label }];
-}
-
-function getGlobalSearchFilterLabel(filterId = "", value = "") {
-  if (filterId === "deadlineFrom" || filterId === "deadlineTo") {return "";}
-  const definition = UI_GLOBAL_SEARCH_FILTER_DEFS.find((entry) => entry.id === filterId);
-  if (!definition) {return "";}
-  const option = getDynamicGlobalSearchFilterOptions(definition)
-    .find((entry) => String(entry.value || "") === String(value || ""));
-  return option?.label || "";
-}
-
-function getGlobalSearchFilterLabels(filterId = "", value = "") {
-  if (!Array.isArray(value)) {
-    const label = getGlobalSearchFilterLabel(filterId, value);
-    return label ? [label] : [];
-  }
-  return value
-    .map((entry) => getGlobalSearchFilterLabel(filterId, entry))
-    .filter(Boolean);
-}
-
-export function getGlobalSearchSavedFilterName(filters = {}) {
-  const labels = Object.entries(filters || {})
-    .flatMap(([key, value]) => getGlobalSearchFilterLabels(key, value));
-  if (filters.deadlineFrom || filters.deadlineTo) {
-    labels.push("Custom deadline");
-  }
-  if (!labels.length) {return "Saved filter";}
-  const visibleLabels = labels.slice(0, UI_GLOBAL_SEARCH_SAVED_FILTER_LABEL_LIMIT);
-  const remainingCount = labels.length - visibleLabels.length;
-  return remainingCount > 0
-    ? `${visibleLabels.join(" + ")} +${remainingCount}`
-    : visibleLabels.join(" + ");
 }
 
 function getGlobalSearchFilterOptionTone(definitionId = "", value = "") {
@@ -349,7 +269,7 @@ function appendGlobalSearchFilterGroupLabel(section, labelText) {
 
 function createGlobalSearchFilterGroup(controller, definition) {
   const selectedValue = controller.filters?.[definition.id] || "";
-  const options = getDynamicGlobalSearchFilterOptions(definition).filter((option) => option.value);
+  const options = getDynamicGlobalSearchFilterOptions(definition, controller.filters).filter((option) => option.value);
   if (definition.id === "deadline") {
     return createGlobalSearchDeadlineGroup(controller, definition);
   }
@@ -358,6 +278,9 @@ function createGlobalSearchFilterGroup(controller, definition) {
   }
   if (definition.id === "moreOptions") {
     return createGlobalSearchMoreOptionsGroup(controller, definition, options, selectedValue);
+  }
+  if (definition.id === "subsection" && !options.length && !selectedValue) {
+    return null;
   }
   const section = createGlobalSearchFilterGroupShell(definition);
   appendGlobalSearchFilterGroupLabel(section, definition.label);
@@ -453,7 +376,10 @@ function createGlobalSearchMoreOptionsGroup(controller, definition, options, sel
 
   section.appendChild(createGlobalSearchMoreOptionsClusters(definition, options, selectedValue));
   childDefinitions.forEach((childDefinition) => {
-    section.appendChild(createGlobalSearchFilterGroup(controller, childDefinition));
+    const childGroup = createGlobalSearchFilterGroup(controller, childDefinition);
+    if (childGroup) {
+      section.appendChild(childGroup);
+    }
   });
   return section;
 }
@@ -650,7 +576,10 @@ export function syncGlobalSearchFilters(controller) {
   controls.className = "global-search-filter-controls";
   controls.setAttribute("data-test-skedpal", "global-search-filter-controls");
   UI_GLOBAL_SEARCH_FILTER_DEFS.filter((definition) => !definition.parent).forEach((definition) => {
-    controls.appendChild(createGlobalSearchFilterGroup(controller, definition));
+    const group = createGlobalSearchFilterGroup(controller, definition);
+    if (group) {
+      controls.appendChild(group);
+    }
   });
   content.appendChild(controls);
   filtersNode.appendChild(content);

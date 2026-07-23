@@ -67,6 +67,19 @@ function getGlobalSearchTokens(query = "") {
   return normalized ? normalized.split(" ").filter(Boolean) : [];
 }
 
+function parseGlobalSearchQuery(query = "") {
+  const tokens = getGlobalSearchTokens(query);
+  const positiveTokens = [], negativeTokens = [];
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index], nextToken = tokens[index + 1];
+    if (token === "not" && nextToken) {
+      negativeTokens.push(nextToken); index += 1; continue;
+    }
+    positiveTokens.push(token);
+  }
+  return { normalizedQuery: positiveTokens.join(" "), positiveTokens, negativeTokens, hasQuery: tokens.length > 0 };
+}
+
 function buildGlobalSearchEntry({
   id,
   kind,
@@ -567,10 +580,18 @@ function getTokenMatchBonus(titleText, token) {
   return SEARCH_SCORE_BONUS.tokenFallback;
 }
 
-function getGlobalSearchEntryScore(entry, normalizedQuery, tokens) {
-  if (!normalizedQuery) {return entry.weight;}
+function getGlobalSearchEntryScore(entry, queryParts) {
+  const {
+    normalizedQuery,
+    positiveTokens,
+    negativeTokens
+  } = queryParts;
   const searchText = entry.querySearchText || entry.searchText;
-  if (!tokens.every((token) => searchText.includes(token))) {
+  if (negativeTokens.some((token) => searchText.includes(token))) {
+    return Number.NEGATIVE_INFINITY;
+  }
+  if (!normalizedQuery) {return entry.weight;}
+  if (!positiveTokens.every((token) => searchText.includes(token))) {
     return Number.NEGATIVE_INFINITY;
   }
   const titleText = entry.titleSearchText;
@@ -578,7 +599,7 @@ function getGlobalSearchEntryScore(entry, normalizedQuery, tokens) {
     ? SEARCH_SCORE_BONUS.queryPrefix
     : 0;
   return entry.weight + getExactMatchBonus(titleText, normalizedQuery) + queryPrefixBonus +
-    tokens.reduce((total, token) => total + getTokenMatchBonus(titleText, token), 0);
+    positiveTokens.reduce((total, token) => total + getTokenMatchBonus(titleText, token), 0);
 }
 
 function getGlobalSearchResultLimit(normalizedQuery, hasActiveFilters, limit) {
@@ -593,19 +614,18 @@ export function filterGlobalSearchEntries(
   limit = UI_GLOBAL_SEARCH_RESULT_LIMIT,
   filters = {}
 ) {
-  const normalizedQuery = normalizeGlobalSearchText(query);
-  const tokens = getGlobalSearchTokens(normalizedQuery);
+  const queryParts = parseGlobalSearchQuery(query);
   const hasActiveFilters = hasActiveGlobalSearchFilters(filters);
   const searchableEntries = entries.filter((entry) => {
-    if (entry?.kind === "search-filter" && (normalizedQuery || hasActiveFilters)) {return false;}
+    if (entry?.kind === "search-filter" && (queryParts.hasQuery || hasActiveFilters)) {return false;}
     return matchesGlobalSearchTaskFilters(entry, filters);
   });
-  const resultLimit = getGlobalSearchResultLimit(normalizedQuery, hasActiveFilters, limit);
+  const resultLimit = getGlobalSearchResultLimit(queryParts.hasQuery, hasActiveFilters, limit);
   return [...searchableEntries]
     .map((entry, index) => ({
       entry,
       index,
-      score: getGlobalSearchEntryScore(entry, normalizedQuery, tokens)
+      score: getGlobalSearchEntryScore(entry, queryParts)
     }))
     .filter((item) => Number.isFinite(item.score))
     .sort((a, b) => {

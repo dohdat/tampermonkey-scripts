@@ -1,4 +1,4 @@
-import { checkboxCheckedIconSvg, checkboxIconSvg, searchIconSvg } from "./constants.js";
+import { checkboxCheckedIconSvg, checkboxIconSvg, closeIconSvg, searchIconSvg } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { renderTaskCard } from "./tasks/task-card.js";
 import { buildSchedulingOnHoldTaskInfoMap } from "../core/scheduler/subsection-scheduling-utils.js";
@@ -186,6 +186,36 @@ function configureGlobalSearchTaskSelectionButton(taskCard, task) {
   );
 }
 
+function buildGlobalSearchHideResultMenuButton(entry) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className =
+    "flex w-full items-center gap-2 rounded-lg border-slate-800 px-2 py-1 text-left text-xs text-slate-200 hover:border-lime-400";
+  button.dataset.globalSearchHideResult = entry.id;
+  button.setAttribute("data-global-search-hide-result", entry.id);
+  button.setAttribute("data-test-skedpal", "global-search-hide-result");
+  button.setAttribute("data-skedpal-tooltip", "Hide from results");
+  button.setAttribute("role", "menuitem");
+
+  const icon = document.createElement("span");
+  icon.setAttribute("data-test-skedpal", "global-search-hide-result-icon");
+  icon.setAttribute("aria-hidden", "true");
+  icon.innerHTML = closeIconSvg;
+  button.appendChild(icon);
+
+  const label = document.createElement("span");
+  label.textContent = "Hide from results";
+  label.setAttribute("data-test-skedpal", "global-search-hide-result-label");
+  button.appendChild(label);
+  return button;
+}
+
+function appendGlobalSearchHideResultAction(taskCard, entry) {
+  const menu = taskCard.querySelector?.("[data-task-menu]") || null;
+  if (!menu) {return;}
+  menu.appendChild(buildGlobalSearchHideResultMenuButton(entry));
+}
+
 function createGlobalSearchTaskCardNode(entry, active) {
   const task = findGlobalSearchTaskById(entry?.payload?.taskId || "");
   if (!task) {
@@ -194,6 +224,7 @@ function createGlobalSearchTaskCardNode(entry, active) {
   const taskCard = renderTaskCard(task, buildGlobalSearchTaskCardContext());
   taskCard.className = `${taskCard.className} global-search-result-task-card`;
   configureGlobalSearchTaskSelectionButton(taskCard, task);
+  appendGlobalSearchHideResultAction(taskCard, entry);
   const surface = taskCard.querySelector('[data-test-skedpal="task-card-surface"]');
   surface.dataset.globalSearchResultTaskSurface = "true";
   surface.setAttribute("data-global-search-result-task-surface", "true");
@@ -213,6 +244,30 @@ function createGlobalSearchResultNode(controller, entry) {
     ? resultNode
     : resultNode.querySelector?.("[data-global-search-entry-id]") || resultNode;
   controller.renderedButtons.set(entry.id, resultTarget);
+  return wrap;
+}
+
+function createGlobalSearchHiddenResultsAction(controller) {
+  const count = Number(controller.hiddenResultCount) || 0;
+  if (count <= 0) {return null;}
+  const wrap = document.createElement("div");
+  wrap.className = "global-search-hidden-results flex items-center gap-2 text-xs";
+  wrap.setAttribute("data-test-skedpal", "global-search-hidden-results");
+
+  const label = document.createElement("span");
+  label.className = "global-search-hidden-results-label text-slate-400";
+  label.textContent = `${count} hidden`;
+  label.setAttribute("data-test-skedpal", "global-search-hidden-results-label");
+  wrap.appendChild(label);
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "global-search-hidden-results-unhide rounded-lg px-2 py-1 font-semibold text-lime-300 hover:bg-lime-400/10";
+  button.textContent = "Unhide all";
+  button.dataset.globalSearchUnhideResults = "true";
+  button.setAttribute("data-global-search-unhide-results", "true");
+  button.setAttribute("data-test-skedpal", "global-search-unhide-results");
+  wrap.appendChild(button);
   return wrap;
 }
 
@@ -237,7 +292,7 @@ export function createGlobalSearchGroup(controller, group) {
     const actions = document.createElement("div");
     actions.className = "global-search-group-actions ml-auto flex items-center gap-2";
     actions.setAttribute("data-test-skedpal", "global-search-group-actions");
-    [controller.nodes.selectedCount, controller.nodes.selectAll, controller.nodes.bulkEdit]
+    [createGlobalSearchHiddenResultsAction(controller), controller.nodes.selectedCount, controller.nodes.selectAll, controller.nodes.bulkEdit]
       .filter(Boolean)
       .forEach((node) => actions.appendChild(node));
     header.appendChild(actions);
@@ -260,6 +315,13 @@ export function renderEmptyGlobalSearchState(resultsNode) {
   empty.textContent = "No matching results.";
   empty.setAttribute("data-test-skedpal", "global-search-empty");
   resultsNode.appendChild(empty);
+}
+
+export function renderGlobalSearchHiddenResultsRestore(resultsNode, controller) {
+  const action = createGlobalSearchHiddenResultsAction(controller);
+  if (!action) {return;}
+  action.className += " justify-center px-4 pb-4";
+  resultsNode.appendChild(action);
 }
 
 function updateGlobalSearchResultButtonState(button, active) {

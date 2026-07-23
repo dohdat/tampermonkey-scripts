@@ -10,7 +10,8 @@ import {
   SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE,
   THIRTY_ONE,
   TWO,
-  UI_GLOBAL_SEARCH_COMPLETED_LAST_MONTH_DAYS
+  UI_GLOBAL_SEARCH_COMPLETED_LAST_MONTH_DAYS,
+  UI_GLOBAL_SEARCH_SUBSECTION_FILTER_SEPARATOR
 } from "./constants.js";
 
 const DEADLINE_FILTER_MATCHERS = Object.freeze({
@@ -168,6 +169,18 @@ function matchesStatusFilter(payload = {}, filterValue) {
   }
 }
 
+function matchesSubsectionFilter(payload = {}, filterValue = "") {
+  const value = String(filterValue || "").trim();
+  const separatorIndex = value.indexOf(UI_GLOBAL_SEARCH_SUBSECTION_FILTER_SEPARATOR);
+  if (separatorIndex < 0) {
+    return String(payload.subsectionId || "") === value;
+  }
+  return (
+    String(payload.sectionId || "") === value.slice(0, separatorIndex) &&
+    String(payload.subsectionId || "") === value.slice(separatorIndex + UI_GLOBAL_SEARCH_SUBSECTION_FILTER_SEPARATOR.length)
+  );
+}
+
 const MORE_OPTIONS_FILTER_MATCHERS = Object.freeze({
   "has-template": (payload = {}) => Boolean(payload.hasTemplate),
   "has-attachments": (payload = {}) => Boolean(payload.hasAttachments),
@@ -215,6 +228,7 @@ const GLOBAL_SEARCH_TASK_FILTER_MATCHERS = Object.freeze({
   completed: (payload, value) => matchesCompletedFilter(payload, value),
   status: (payload, value) => matchesStatusFilter(payload, value),
   section: (payload, value) => String(payload.sectionId || "") === value,
+  subsection: (payload, value) => matchesSubsectionFilter(payload, value),
   timeMap: (payload, value) => Array.isArray(payload.timeMapIds) && payload.timeMapIds.includes(value),
   taskBatch: (payload, value) => String(payload.taskBatchId || "") === value,
   zone: (payload, value) => String(payload.zoneId || "") === value,

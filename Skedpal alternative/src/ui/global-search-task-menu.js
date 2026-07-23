@@ -1,4 +1,4 @@
-import { openTaskActionMenu } from "./tasks/task-list-menu.js";
+import { closeTaskActionMenus, openTaskActionMenu } from "./tasks/task-list-menu.js";
 
 function findTaskMenuInNode(node, taskId = "") {
   if (!node || !taskId) {return null;}
@@ -92,6 +92,13 @@ function isTaskZoomControl(button) {
 }
 
 export function handleGlobalSearchResultMenuClick(event, options = {}) {
+  const hideResultButton = event.target?.closest?.("[data-global-search-hide-result]") || null;
+  if (hideResultButton) {
+    consumeTaskMenuClick(event);
+    closeTaskActionMenus();
+    options.hideResult?.(hideResultButton.dataset?.globalSearchHideResult || "");
+    return true;
+  }
   const menu = event.target?.closest?.("[data-task-menu]") || null;
   if (!menu?.dataset?.taskMenu) {return false;}
   const button = event.target?.closest?.("button") || null;

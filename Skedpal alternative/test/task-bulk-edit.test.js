@@ -1063,6 +1063,17 @@ describe("task bulk edit", () => {
     assert.strictEqual(sortableState.disabled, false);
   });
 
+  it("opens bulk edit with explicit selection ids from another surface", () => {
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+
+    openBulkEditBanner("", { selectionIds: ["task-search-1", "task-search-2", "task-search-1"] });
+
+    assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
+    assert.strictEqual(elements["task-bulk-edit-count"].textContent, "2 selected");
+    assert.strictEqual(state.bulkEditActive, true);
+    assert.deepStrictEqual(state.bulkEditSelectionIds, ["task-search-1", "task-search-2"]);
+  });
+
   it("renders move destinations when opening bulk edit", () => {
     const selectedCard = new FakeElement();
     selectedCard.dataset.taskId = "task-destination";

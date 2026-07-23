@@ -255,6 +255,27 @@
             aria-live="polite"
           ></div>
           <div
+            id="global-search-selected-count"
+            class="global-search-selected-count hidden"
+            data-test-skedpal="global-search-selected-count"
+            aria-live="polite"
+          ></div>
+          <button
+            id="global-search-bulk-edit"
+            type="button"
+            class="global-search-bulk-edit hidden"
+            data-test-skedpal="global-search-bulk-edit"
+            aria-haspopup="dialog"
+            aria-controls="task-bulk-edit-banner"
+            aria-disabled="true"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor" data-test-skedpal="global-search-bulk-edit-icon">
+              <path d="M14.7 2.3a1 1 0 0 1 1.4 0l1.6 1.6a1 1 0 0 1 0 1.4l-9.2 9.2-3.3.7a.5.5 0 0 1-.6-.6l.7-3.3 9.2-9.2Z"></path>
+              <path d="M2.5 17.5h15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+            </svg>
+            <span data-test-skedpal="global-search-bulk-edit-label">Bulk edit</span>
+          </button>
+          <div
             class="global-search-shortcut inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
             data-test-skedpal="global-search-modal-shortcut"
             aria-hidden="true"

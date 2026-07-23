@@ -12,6 +12,8 @@ import {
   showTaskFloatingPanel
 } from "./task-floating-panel.js";
 
+let taskSelectionRoot = null;
+
 function ensureSelectionSet() {
   if (!(state.taskSelectionIds instanceof Set)) {
     state.taskSelectionIds = new Set(state.taskSelectionIds || []);
@@ -23,9 +25,14 @@ function getTaskIdFromCard(card) {
   return card?.dataset?.taskId || "";
 }
 
+function getTaskSelectionRoot() {
+  return taskSelectionRoot || domRefs.taskList;
+}
+
 function getTaskCards() {
-  if (!domRefs.taskList?.querySelectorAll) {return [];}
-  return [...domRefs.taskList.querySelectorAll(TASK_CARD_SELECTOR)];
+  const root = getTaskSelectionRoot();
+  if (!root?.querySelectorAll) {return [];}
+  return [...root.querySelectorAll(TASK_CARD_SELECTOR)];
 }
 
 function getVisibleTaskIds() {
@@ -211,12 +218,20 @@ export function syncTaskSelectionToDom() {
 }
 
 export function clearTaskSelection(options = {}) {
-  const { keepAnchor = false, restoreFocus = false } = options;
+  const { keepAnchor = false, keepRoot = false, restoreFocus = false } = options;
   const shouldRestoreFocus = restoreFocus || shouldRestoreTaskSelectionFocus();
   replaceSelectedTaskIds([], keepAnchor ? state.taskSelectionAnchorId : "");
+  if (!keepRoot) {
+    taskSelectionRoot = null;
+  }
   if (shouldRestoreFocus) {
     focusTaskList();
   }
+}
+
+export function setTaskSelectionRoot(root = null) {
+  taskSelectionRoot = root || null;
+  syncCardsToSelectionSet();
 }
 
 export function selectSingleTask(taskId) {

@@ -14,6 +14,7 @@ import {
   selectAllVisibleTasks,
   selectSingleTask,
   selectTaskRange,
+  setTaskSelectionRoot,
   syncTaskSelectionToDom,
   toggleTaskSelection
 } from "../src/ui/tasks/task-selection-utils.js";
@@ -118,6 +119,7 @@ describe("task selection utils", () => {
     state.bulkEditActive = false;
     state.draggingTaskId = null;
     global.document.activeElement = null;
+    setTaskSelectionRoot(null);
   });
 
   afterEach(() => {
@@ -243,6 +245,20 @@ describe("task selection utils", () => {
 
     assert.deepStrictEqual([...state.taskSelectionIds], []);
     assert.strictEqual(state.taskSelectionAnchorId, "");
+  });
+
+  it("selects and syncs cards from an alternate task selection root", () => {
+    const mainCards = [createFakeCard("main-task")];
+    const searchCards = [createFakeCard("search-task-1"), createFakeCard("search-task-2")];
+    domRefs.taskList = createTaskList(mainCards);
+    const searchRoot = createTaskList(searchCards);
+    setTaskSelectionRoot(searchRoot);
+
+    toggleTaskSelection("search-task-2");
+
+    assert.deepStrictEqual(getSelectedTaskCards(), [searchCards[1]]);
+    assert.strictEqual(searchCards[1].classList.contains("sortable-selected"), true);
+    assert.strictEqual(mainCards[0].classList.contains("sortable-selected"), false);
   });
 
   it("uses the Sortable selection API when it is available", () => {

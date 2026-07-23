@@ -110,6 +110,7 @@ describe("calendar holidays", () => {
   beforeEach(() => {
     global.document = {
       createElement: (tagName) => new FakeElement(tagName),
+      getElementById: () => null,
       querySelectorAll: () => [],
       querySelector: () => null
     };

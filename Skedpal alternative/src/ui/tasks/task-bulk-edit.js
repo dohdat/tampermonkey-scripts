@@ -541,7 +541,18 @@ function handleBulkEditStartFromClearClick() {
 }
 
 function handleBulkEditPageHide() { closeBulkEditBanner(); }
-function initializeBulkEditSelectionIds() {
+function normalizeBulkEditSelectionIds(selectionIds = []) {
+  return [...new Set((Array.isArray(selectionIds) ? selectionIds : [])
+    .map((taskId) => String(taskId || "").trim())
+    .filter(Boolean))];
+}
+
+function initializeBulkEditSelectionIds(selectionIds = []) {
+  const explicitIds = normalizeBulkEditSelectionIds(selectionIds);
+  if (explicitIds.length) {
+    state.bulkEditSelectionIds = explicitIds;
+    return;
+  }
   const initialIds = getSelectedTaskIds();
   if (initialIds.length) {state.bulkEditSelectionIds = initialIds; return;}
   state.bulkEditSelectionIds = bulkEditFallbackId ? [bulkEditFallbackId] : [];
@@ -624,7 +635,7 @@ export function openBulkEditBanner(fallbackTaskId = "", options = {}) {
   bulkEditFallbackId = fallbackTaskId || "";
   bulkEditReturnFocusTarget = resolveBulkEditReturnFocusTarget(options);
   resetBulkEditForm(nodes);
-  initializeBulkEditSelectionIds();
+  initializeBulkEditSelectionIds(options.selectionIds);
   const count = updateBulkEditCount(nodes, state.bulkEditSelectionIds);
   if (count === 0) {return;}
   showTaskFloatingPanel(nodes.banner);

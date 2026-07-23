@@ -187,7 +187,7 @@ function appendGlobalSearchFilterOptionMarker(button, iconType) {
 function createGlobalSearchFilterOptionButton(definition, option, selectedValue) {
   const button = document.createElement("button");
   const selected = Array.isArray(selectedValue)
-    ? selectedValue.includes(option.value)
+    ? selectedValue.map((entry) => String(entry || "")).includes(String(option.value || ""))
     : option.value === selectedValue;
   const tone = getGlobalSearchFilterOptionTone(definition.id, option.value);
   button.type = "button";
@@ -239,6 +239,7 @@ function appendGlobalSearchDeadlineOptions(section, definition, selectedValue) {
   list.className = "global-search-filter-options global-search-filter-deadline-options";
   list.setAttribute("data-test-skedpal", "global-search-filter-deadline-options");
   list.setAttribute("role", "listbox");
+  list.setAttribute("aria-multiselectable", "true");
   list.setAttribute("aria-label", "Deadline options");
   GLOBAL_SEARCH_DEADLINE_FILTER_VALUES.forEach((value) => {
     const option = optionsByValue.get(value);
@@ -255,6 +256,7 @@ function appendGlobalSearchCompletedOptions(section, definition, selectedValue) 
   list.className = "global-search-filter-options global-search-filter-completed-options";
   list.setAttribute("data-test-skedpal", "global-search-filter-completed-options");
   list.setAttribute("role", "listbox");
+  list.setAttribute("aria-multiselectable", "true");
   list.setAttribute("aria-label", "Completed options");
   GLOBAL_SEARCH_COMPLETED_FILTER_VALUES.forEach((value) => {
     const option = optionsByValue.get(value);
@@ -313,7 +315,7 @@ function appendGlobalSearchDeadlineCustomRange(section, controller) {
 }
 
 function createGlobalSearchDeadlineGroup(controller, definition) {
-  const selectedValue = String(controller.filters?.[definition.id] || "");
+  const selectedValue = controller.filters?.[definition.id] || "";
   const section = createGlobalSearchFilterGroupShell(definition);
   appendGlobalSearchFilterGroupLabel(section, definition.label);
   appendGlobalSearchDeadlineOptions(section, definition, selectedValue);
@@ -322,7 +324,7 @@ function createGlobalSearchDeadlineGroup(controller, definition) {
 }
 
 function createGlobalSearchCompletedGroup(controller, definition) {
-  const selectedValue = String(controller.filters?.[definition.id] || "");
+  const selectedValue = controller.filters?.[definition.id] || "";
   const section = createGlobalSearchFilterGroupShell(definition);
   appendGlobalSearchFilterGroupLabel(section, definition.label);
   appendGlobalSearchCompletedOptions(section, definition, selectedValue);
@@ -364,6 +366,7 @@ function createGlobalSearchFilterGroup(controller, definition) {
   list.className = "global-search-filter-options";
   list.setAttribute("data-test-skedpal", "global-search-filter-options");
   list.setAttribute("role", "listbox");
+  list.setAttribute("aria-multiselectable", "true");
   list.setAttribute("aria-label", `${definition.label} options`);
   options.forEach((option) => {
     list.appendChild(createGlobalSearchFilterOptionButton(definition, option, selectedValue));

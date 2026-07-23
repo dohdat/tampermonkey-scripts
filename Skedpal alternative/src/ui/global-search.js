@@ -15,6 +15,15 @@ import {
   handleGlobalSearchTaskCardControlClick
 } from "./global-search-task-menu.js";
 import {
+  clearGlobalSearchSelection,
+  handleGlobalSearchTaskSelectionClick,
+  openGlobalSearchBulkEdit,
+  openGlobalSearchBulkEditBanner,
+  prepareGlobalSearchSelectionRoot,
+  syncGlobalSearchRenderedSelection,
+  syncGlobalSearchSelectionControls
+} from "./global-search-selection.js";
+import {
   createGlobalSearchGroup,
   renderEmptyGlobalSearchState,
   syncGlobalSearchActiveButton,
@@ -23,11 +32,15 @@ import {
 import { buildGlobalSearchSavedFilterActions, getPersistentGlobalSearchSavedFilterState } from "./global-search-saved-filter-persistence.js";
 import {
   applySavedGlobalSearchFilter,
-  getGlobalSearchFilterSignature,
-  handleGlobalSearchSavedFilterClick,
-  handleGlobalSearchSavedFilterInput,
-  handleGlobalSearchSavedFilterKeydown
+  getGlobalSearchFilterSignature
 } from "./global-search-saved-filters.js";
+import {
+  handleGlobalSearchFiltersChange,
+  handleGlobalSearchFiltersClick,
+  handleGlobalSearchFiltersInput,
+  handleGlobalSearchFiltersKeydown,
+  toggleGlobalSearchFilters
+} from "./global-search-filter-events.js";
 import { registerGlobalSearchSavedFilterDragListeners } from "./global-search-saved-filter-drag-listeners.js";
 import {
   getCachedGlobalSearchEntries,
@@ -183,11 +196,13 @@ function syncGlobalSearchResults(controller, query = "") {
     syncGlobalSearchComboboxState(controller);
     syncGlobalSearchMatchCount(controller, query);
     renderEmptyGlobalSearchState(controller.nodes.results);
+    syncGlobalSearchSelectionControls(controller);
     return;
   }
   groupGlobalSearchEntries(controller.currentEntries).forEach((group) => {
     controller.nodes.results.appendChild(createGlobalSearchGroup(controller, group));
   });
+  syncGlobalSearchRenderedSelection(controller);
   syncGlobalSearchComboboxState(controller);
   syncGlobalSearchMatchCount(controller, query);
   ensureGlobalSearchActiveResultVisible(controller);
@@ -242,6 +257,7 @@ function applyGlobalSearchFilterEntry(controller, entry) {
 
 function openGlobalSearch(controller) {
   clearGlobalSearchDebounce(controller);
+  prepareGlobalSearchSelectionRoot(controller);
   refreshGlobalSearchSavedFiltersFromSettings(controller);
   controller.nodes.input.value = "";
   controller.filters = {};
@@ -258,6 +274,7 @@ function openGlobalSearch(controller) {
 
 function closeGlobalSearch(controller) {
   clearGlobalSearchDebounce(controller);
+  clearGlobalSearchSelection();
   setGlobalSearchModalVisibility(controller, false);
   controller.nodes.input.value = "";
   controller.filters = {};
@@ -350,7 +367,7 @@ function handleGlobalSearchOpenModalKeydown(event, controller) {
   return false;
 }
 
-function createGlobalSearchController({ saveSettingsFn = null } = {}) {
+function createGlobalSearchController({ saveSettingsFn = null, openBulkEditBannerFn = openGlobalSearchBulkEditBanner } = {}) {
   const { savedFilters, savedFilterIdCounter } = getPersistentGlobalSearchSavedFilterState(state.settingsCache);
   return {
     nodes: {
@@ -360,8 +377,10 @@ function createGlobalSearchController({ saveSettingsFn = null } = {}) {
       clear: domRefs.globalSearchClear,
       matchCount: domRefs.globalSearchMatchCount,
       filterToggle: domRefs.globalSearchFilterToggle,
-      filters: domRefs.globalSearchFilters,
-      results: domRefs.globalSearchResults
+    filters: domRefs.globalSearchFilters,
+      results: domRefs.globalSearchResults,
+      selectedCount: domRefs.globalSearchSelectedCount,
+      bulkEdit: domRefs.globalSearchBulkEdit
     },
     filters: {},
     savedFilters,
@@ -378,6 +397,7 @@ function createGlobalSearchController({ saveSettingsFn = null } = {}) {
     savedFilterDropTarget: null,
     savedFilterDropAfter: false,
     saveSettingsFn,
+    openBulkEditBannerFn,
     disposed: false,
     bodyWasLocked: false
   };
@@ -426,121 +446,6 @@ function clearGlobalSearchQuery(controller, event) {
   focusGlobalSearchInput(controller);
 }
 
-function getGlobalSearchFilterOptionId(option) {
-  return option.dataset?.globalSearchFilter || option.getAttribute?.("data-global-search-filter") || "";
-}
-
-function getGlobalSearchFilterOptionValue(option) {
-  return option.dataset?.globalSearchFilterValue || option.getAttribute?.("data-global-search-filter-value") || "";
-}
-
-function getGlobalSearchMultiFilterValues(value) {
-  return (Array.isArray(value) ? value : [value])
-    .map((entry) => String(entry || "").trim())
-    .filter(Boolean);
-}
-
-function toggleGlobalSearchMultiFilterValue(currentValue, value) {
-  const currentValues = getGlobalSearchMultiFilterValues(currentValue);
-  return currentValues.includes(value)
-    ? currentValues.filter((entry) => entry !== value)
-    : [...currentValues, value];
-}
-
-function setGlobalSearchFilterValue(nextFilters, filterId, currentValue, value) {
-  if (filterId === "moreOptions") {
-    nextFilters[filterId] = toggleGlobalSearchMultiFilterValue(currentValue, value);
-    return;
-  }
-  nextFilters[filterId] = currentValue === value ? "" : value;
-}
-
-function pruneEmptyGlobalSearchFilter(nextFilters, filterId) {
-  const value = nextFilters[filterId];
-  if (Array.isArray(value) ? value.length > 0 : Boolean(value)) {return;}
-  delete nextFilters[filterId];
-}
-
-function selectGlobalSearchFilterOption(controller, option, event) {
-  const filterId = getGlobalSearchFilterOptionId(option);
-  if (!filterId) {return false;}
-  const value = getGlobalSearchFilterOptionValue(option);
-  const nextFilters = { ...controller.filters };
-  setGlobalSearchFilterValue(nextFilters, filterId, controller.filters?.[filterId], value);
-  if (filterId === "deadline") {
-    delete nextFilters.deadlineFrom;
-    delete nextFilters.deadlineTo;
-    controller.deadlineCustomOpen = false;
-  }
-  pruneEmptyGlobalSearchFilter(nextFilters, filterId);
-  consumeGlobalSearchEvent(event);
-  applyGlobalSearchFilterState(controller, nextFilters);
-  return true;
-}
-
-function toggleGlobalSearchFilters(controller, event) {
-  controller.filtersOpen = !controller.filtersOpen;
-  consumeGlobalSearchEvent(event);
-  refreshGlobalSearchSavedFiltersFromSettings(controller);
-  syncGlobalSearchFilterSurfaces(controller);
-  return true;
-}
-
-function toggleGlobalSearchDeadlineCustomRange(controller, event) {
-  controller.deadlineCustomOpen = !controller.deadlineCustomOpen;
-  consumeGlobalSearchEvent(event);
-  syncGlobalSearchFilterSurfaces(controller);
-  return true;
-}
-
-function toggleGlobalSearchMoreOptions(controller, event) {
-  controller.moreOptionsOpen = !controller.moreOptionsOpen;
-  consumeGlobalSearchEvent(event);
-  syncGlobalSearchFilterSurfaces(controller);
-  return true;
-}
-
-function selectGlobalSearchDeadlineRange(controller, input, event) {
-  const filterId = input.dataset?.globalSearchDeadlineRangeField ||
-    input.getAttribute?.("data-global-search-deadline-range-field") ||
-    "";
-  if (!filterId) {return false;}
-  const value = String(input.value || "").trim();
-  const nextFilters = { ...controller.filters };
-  delete nextFilters.deadline;
-  if (value) {
-    nextFilters[filterId] = value;
-  } else {
-    delete nextFilters[filterId];
-  }
-  controller.deadlineCustomOpen = true;
-  consumeGlobalSearchEvent(event);
-  applyGlobalSearchFilterState(controller, nextFilters, { focusInput: false });
-  return true;
-}
-
-function handleGlobalSearchFiltersInput(event, controller) {
-  const deadlineRange = event.target?.closest?.("[data-global-search-deadline-range-field]");
-  if (deadlineRange) {
-    selectGlobalSearchDeadlineRange(controller, deadlineRange, event);
-  }
-}
-
-function handleGlobalSearchFiltersClick(event, controller) {
-  if (handleGlobalSearchSavedFilterClick(event, controller, createGlobalSearchSavedFilterActions())) {return;}
-  const clearButton = event.target?.closest?.("[data-global-search-filter-clear]");
-  if (clearButton) {
-    clearGlobalSearchFilters(controller, event);
-    return;
-  }
-  const customDeadlineToggle = event.target?.closest?.("[data-global-search-deadline-custom-toggle]");
-  if (customDeadlineToggle && toggleGlobalSearchDeadlineCustomRange(controller, event)) {return;}
-  const moreOptionsToggle = event.target?.closest?.("[data-global-search-more-options-toggle]");
-  if (moreOptionsToggle && toggleGlobalSearchMoreOptions(controller, event)) {return;}
-  const option = event.target?.closest?.("[data-global-search-filter-value]");
-  if (option && selectGlobalSearchFilterOption(controller, option, event)) {return;}
-}
-
 function handleGlobalSearchTaskMenuClick(controller, event) {
   if (handleGlobalSearchResultMenuClick(event, {
     closeSearch: () => closeGlobalSearch(controller)
@@ -552,15 +457,27 @@ function handleGlobalSearchTaskMenuClick(controller, event) {
   });
 }
 
+function getGlobalSearchFilterEventDeps() {
+  return {
+    consumeEvent: consumeGlobalSearchEvent,
+    applyFilterState: applyGlobalSearchFilterState,
+    syncFilterSurfaces: syncGlobalSearchFilterSurfaces,
+    refreshSavedFiltersFromSettings: refreshGlobalSearchSavedFiltersFromSettings,
+    createSavedFilterActions: createGlobalSearchSavedFilterActions,
+    clearFilters: clearGlobalSearchFilters
+  };
+}
+
 function handleGlobalSearchResultClick(event, controller) {
   if (handleGlobalSearchTaskMenuClick(controller, event)) {return;}
+  if (handleGlobalSearchTaskSelectionClick(controller, event)) {return;}
   const button = event.target?.closest?.("[data-global-search-entry-id]");
   if (!button) {return;}
   void activateGlobalSearchResult(controller, button.dataset.globalSearchEntryId || "");
 }
 
 function registerGlobalSearchListeners(controller) {
-  const { trigger, modal, input, clear, filterToggle, filters, results } = controller.nodes;
+  const { trigger, modal, input, clear, filterToggle, filters, results, bulkEdit } = controller.nodes;
 
   function handleTriggerClick(event) {
     consumeGlobalSearchEvent(event);
@@ -584,18 +501,19 @@ function registerGlobalSearchListeners(controller) {
 
   function handleClearClick(event) { clearGlobalSearchQuery(controller, event); }
 
-  function handleFilterToggleClick(event) { toggleGlobalSearchFilters(controller, event); }
-
-  function handleFiltersClick(event) { handleGlobalSearchFiltersClick(event, controller); }
-
-  function handleFiltersInput(event) { handleGlobalSearchFiltersInput(event, controller); }
-
-  function handleFiltersChange(event) {
-    if (handleGlobalSearchSavedFilterInput(event, controller, createGlobalSearchSavedFilterActions())) {return;}
-    handleGlobalSearchFiltersInput(event, controller);
+  function handleFilterToggleClick(event) {
+    toggleGlobalSearchFilters(controller, event, getGlobalSearchFilterEventDeps());
   }
 
-  function handleFiltersKeydown(event) { handleGlobalSearchSavedFilterKeydown(event, controller, createGlobalSearchSavedFilterActions()); }
+  function handleBulkEditClick(event) { openGlobalSearchBulkEdit(controller, event, { consumeEvent: consumeGlobalSearchEvent, closeSearch: () => closeGlobalSearch(controller) }); }
+
+  function handleFiltersClick(event) { handleGlobalSearchFiltersClick(event, controller, getGlobalSearchFilterEventDeps()); }
+
+  function handleFiltersInput(event) { handleGlobalSearchFiltersInput(event, controller, getGlobalSearchFilterEventDeps()); }
+
+  function handleFiltersChange(event) { handleGlobalSearchFiltersChange(event, controller, getGlobalSearchFilterEventDeps()); }
+
+  function handleFiltersKeydown(event) { handleGlobalSearchFiltersKeydown(event, controller, getGlobalSearchFilterEventDeps()); }
 
   function handleResultsClick(event) { handleGlobalSearchResultClick(event, controller); }
 
@@ -617,6 +535,7 @@ function registerGlobalSearchListeners(controller) {
   input.addEventListener("input", handleInput);
   clear?.addEventListener("click", handleClearClick);
   filterToggle?.addEventListener("click", handleFilterToggleClick);
+  bulkEdit?.addEventListener("click", handleBulkEditClick);
   filters?.addEventListener("click", handleFiltersClick);
   filters?.addEventListener("input", handleFiltersInput);
   filters?.addEventListener("change", handleFiltersChange); filters?.addEventListener("focusout", handleFiltersChange);
@@ -631,11 +550,13 @@ function registerGlobalSearchListeners(controller) {
   return () => {
     controller.disposed = true;
     clearGlobalSearchDebounce(controller);
+    clearGlobalSearchSelection();
     trigger.removeEventListener("click", handleTriggerClick);
     modal.removeEventListener("click", handleModalClick);
     input.removeEventListener("input", handleInput);
     clear?.removeEventListener("click", handleClearClick);
     filterToggle?.removeEventListener("click", handleFilterToggleClick);
+    bulkEdit?.removeEventListener("click", handleBulkEditClick);
     filters?.removeEventListener("click", handleFiltersClick);
     filters?.removeEventListener("input", handleFiltersInput);
     filters?.removeEventListener("change", handleFiltersChange);

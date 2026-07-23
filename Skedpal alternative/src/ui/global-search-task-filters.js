@@ -36,15 +36,21 @@ const COMPLETED_FILTER_MATCHERS = Object.freeze({
     completedKey >= lastMonthStartKey && completedKey <= todayKey
 });
 
-function getActiveGlobalSearchFilterEntries(filters = {}) {
+function getGlobalSearchFilterValues(value) {
+  return (Array.isArray(value) ? value : [value])
+    .map((entry) => String(entry || "").trim())
+    .filter(Boolean);
+}
+
+function getActiveGlobalSearchFilterGroups(filters = {}) {
   return Object.entries(filters || {})
-    .flatMap(([key, value]) => {
-      if (Array.isArray(value)) {
-        return value.map((entry) => [key, String(entry || "").trim()]);
-      }
-      return [[key, String(value || "").trim()]];
-    })
-    .filter(([, value]) => Boolean(value));
+    .map(([key, value]) => [key, getGlobalSearchFilterValues(value)])
+    .filter(([, values]) => values.length > 0);
+}
+
+function getActiveGlobalSearchFilterEntries(filters = {}) {
+  return getActiveGlobalSearchFilterGroups(filters)
+    .flatMap(([key, values]) => values.map((value) => [key, value]));
 }
 
 export function hasActiveGlobalSearchFilters(filters = {}) {
@@ -215,11 +221,18 @@ function matchesGlobalSearchTaskFilter(entry, key, value) {
   return matcher ? matcher(entry?.payload || {}, value) : true;
 }
 
+function matchesGlobalSearchTaskFilterGroup(entry, key, values = []) {
+  if (key === "moreOptions") {
+    return values.every((value) => matchesGlobalSearchTaskFilter(entry, key, value));
+  }
+  return values.some((value) => matchesGlobalSearchTaskFilter(entry, key, value));
+}
+
 export function matchesGlobalSearchTaskFilters(entry, filters = {}) {
-  const activeFilters = getActiveGlobalSearchFilterEntries(filters);
+  const activeFilters = getActiveGlobalSearchFilterGroups(filters);
   const completedFilterActive = activeFilters.some(([key]) => key === "completed");
   if (entry?.kind === "task" && entry?.payload?.completed && !completedFilterActive) {return false;}
   if (!activeFilters.length) {return true;}
   if (entry?.kind !== "task") {return false;}
-  return activeFilters.every(([key, value]) => matchesGlobalSearchTaskFilter(entry, key, value));
+  return activeFilters.every(([key, values]) => matchesGlobalSearchTaskFilterGroup(entry, key, values));
 }

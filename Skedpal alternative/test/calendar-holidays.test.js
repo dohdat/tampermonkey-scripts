@@ -141,6 +141,8 @@ describe("calendar holidays", () => {
     assert.strictEqual(findByTestId(popover, "calendar-holiday-range-title").textContent, "Holiday Range");
     assert.strictEqual(findByTestId(popover, "calendar-holiday-range-subtitle").textContent, "Tue, Jan 6 · Holiday");
     assert.strictEqual(findByTestId(popover, "calendar-holiday-range-start").value, "2026-01-06");
+    assert.strictEqual(findByTestId(popover, "calendar-holiday-range-start").type, "text");
+    assert.strictEqual(findByTestId(popover, "calendar-holiday-range-start").dataset.datePicker, "true");
     assert.strictEqual(findByTestId(popover, "calendar-holiday-range-end").value, "2026-01-06");
     assert.strictEqual(findByTestId(popover, "calendar-holiday-range-start-display").textContent, "Jan 6, 2026");
     assert.strictEqual(findByTestId(popover, "calendar-holiday-range-summary-count").textContent, "1 day selected");
@@ -171,7 +173,7 @@ describe("calendar holidays", () => {
     assert.strictEqual(findByTestId(popover, "calendar-holiday-range-summary-count").textContent, "4 days selected");
   });
 
-  it("opens the paired native date picker when a range date control is clicked", async () => {
+  it("opens the shared date picker when a range date control is clicked", async () => {
     const {
       buildHolidayRangePopover,
       handleHolidayToggleClick
@@ -179,27 +181,24 @@ describe("calendar holidays", () => {
     const popover = buildHolidayRangePopover("2026-01-09", {});
     const control = findByTestId(popover, "calendar-holiday-range-start-control");
     const input = findByTestId(popover, "calendar-holiday-range-start");
-    let showPickerCount = 0;
-    let focusCount = 0;
+    let openedInput = null;
     let stopped = false;
-    input.showPicker = () => {
-      showPickerCount += 1;
-    };
-    input.focus = () => {
-      focusCount += 1;
-    };
 
     assert.strictEqual(handleHolidayToggleClick({
       target: control,
       isTrusted: true,
       stopPropagation: () => { stopped = true; }
+    }, {
+      openDatePickerForInputFn: (targetInput) => {
+        openedInput = targetInput;
+        return true;
+      }
     }), true);
-    assert.strictEqual(focusCount, 1);
-    assert.strictEqual(showPickerCount, 1);
+    assert.strictEqual(openedInput, input);
     assert.strictEqual(stopped, true);
   });
 
-  it("opens the paired native date picker from range date control keyboard activation", async () => {
+  it("opens the shared date picker from range date control keyboard activation", async () => {
     const {
       buildHolidayRangePopover,
       handleHolidayRangePickerKeydown
@@ -207,13 +206,9 @@ describe("calendar holidays", () => {
     const popover = buildHolidayRangePopover("2026-01-09", {});
     const control = findByTestId(popover, "calendar-holiday-range-end-control");
     const input = findByTestId(popover, "calendar-holiday-range-end");
-    let showPickerCount = 0;
+    let openedInput = null;
     let prevented = false;
     let stopped = false;
-    input.showPicker = () => {
-      showPickerCount += 1;
-    };
-    input.focus = () => {};
 
     assert.strictEqual(handleHolidayRangePickerKeydown({
       target: control,
@@ -221,13 +216,18 @@ describe("calendar holidays", () => {
       isTrusted: true,
       preventDefault: () => { prevented = true; },
       stopPropagation: () => { stopped = true; }
+    }, {
+      openDatePickerForInputFn: (targetInput) => {
+        openedInput = targetInput;
+        return true;
+      }
     }), true);
-    assert.strictEqual(showPickerCount, 1);
+    assert.strictEqual(openedInput, input);
     assert.strictEqual(prevented, true);
     assert.strictEqual(stopped, true);
   });
 
-  it("keeps date picker activation safe when the browser rejects showPicker", async () => {
+  it("focuses range date input when the shared date picker is unavailable", async () => {
     const {
       buildHolidayRangePopover,
       handleHolidayToggleClick
@@ -236,9 +236,6 @@ describe("calendar holidays", () => {
     const control = findByTestId(popover, "calendar-holiday-range-start-control");
     const input = findByTestId(popover, "calendar-holiday-range-start");
     let focusCount = 0;
-    input.showPicker = () => {
-      throw new Error("blocked");
-    };
     input.focus = () => {
       focusCount += 1;
     };
@@ -247,6 +244,8 @@ describe("calendar holidays", () => {
       target: control,
       isTrusted: true,
       stopPropagation: () => {}
+    }, {
+      openDatePickerForInputFn: () => false
     }), true);
     assert.strictEqual(focusCount, 1);
   });
@@ -277,7 +276,7 @@ describe("calendar holidays", () => {
     }), false);
   });
 
-  it("focuses range date input when showPicker is unavailable", async () => {
+  it("does not focus range date input when the shared date picker opens", async () => {
     const {
       buildHolidayRangePopover,
       handleHolidayToggleClick
@@ -294,8 +293,10 @@ describe("calendar holidays", () => {
       target: control,
       isTrusted: true,
       stopPropagation: () => {}
+    }, {
+      openDatePickerForInputFn: () => true
     }), true);
-    assert.strictEqual(focusCount, 1);
+    assert.strictEqual(focusCount, 0);
   });
 
   it("opens and closes the holiday range popover through the delegated handler", async () => {

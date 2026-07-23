@@ -8,6 +8,7 @@ import {
 } from "./constants.js";
 import { addCalendarDays, getDateFromDayKey, getDayKey } from "./calendar-utils.js";
 import { buildIconButton } from "./icon-button.js";
+import { openDatePickerForInput } from "./date-picker.js";
 
 let holidayRangeSelectionStartDate = "";
 
@@ -188,10 +189,12 @@ function createHolidayRangeDateInput({ id, label, value, testId }) {
   display.setAttribute("data-test-skedpal", `${testId}-display`);
   control.appendChild(display);
   const input = document.createElement("input");
-  input.type = "date";
+  input.type = "text";
   input.className = "calendar-holiday-range-popover__date-input";
   input.value = value;
+  input.readOnly = true;
   input.setAttribute("value", value);
+  input.setAttribute("data-date-picker", "true");
   input.setAttribute("data-holiday-range-input", id);
   input.setAttribute("data-test-skedpal", testId);
   field.appendChild(control);
@@ -462,33 +465,29 @@ export function handleHolidayRangeInputChange(event) {
   return syncHolidayRangePopoverSummary(popover);
 }
 
-function openHolidayRangeDatePicker(input, event) {
+function openHolidayRangeDatePicker(input, options = {}) {
   if (!input) {return false;}
-  input.focus?.();
-  if (!event?.isTrusted) {return true;}
-  if (typeof input.showPicker === "function") {
-    try {
-      input.showPicker();
-    } catch (_error) {
-      // Browsers can reject showPicker without a direct user gesture.
-    }
+  const openPicker = options.openDatePickerForInputFn || openDatePickerForInput;
+  if (openPicker(input)) {
+    return true;
   }
+  input.focus?.();
   return true;
 }
 
-function handleHolidayRangeDatePickerTarget(target, event) {
+function handleHolidayRangeDatePickerTarget(target, options = {}) {
   const picker = target?.closest?.("[data-holiday-range-picker]");
   const popover = picker?.closest?.('[data-holiday-range-popover="true"]');
   const id = picker?.dataset?.holidayRangePicker || "";
   if (!picker || !popover || !id) {return false;}
   const input = popover.querySelector?.(`[data-holiday-range-input="${id}"]`);
-  return openHolidayRangeDatePicker(input, event);
+  return openHolidayRangeDatePicker(input, options);
 }
 
-export function handleHolidayRangePickerKeydown(event) {
+export function handleHolidayRangePickerKeydown(event, options = {}) {
   const key = String(event?.key || "");
   if (key !== "Enter" && key !== " ") {return false;}
-  if (!handleHolidayRangeDatePickerTarget(event?.target, event)) {return false;}
+  if (!handleHolidayRangeDatePickerTarget(event?.target, options)) {return false;}
   event.preventDefault?.();
   event.stopPropagation?.();
   return true;
@@ -519,7 +518,7 @@ function handleHolidayRangeAction(actionButton, options = {}) {
 }
 
 export function handleHolidayToggleClick(event, options = {}) {
-  if (handleHolidayRangeDatePickerTarget(event?.target, event)) {
+  if (handleHolidayRangeDatePickerTarget(event?.target, options)) {
     event.stopPropagation?.();
     return true;
   }

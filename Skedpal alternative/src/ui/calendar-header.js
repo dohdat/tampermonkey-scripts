@@ -19,10 +19,10 @@ function buildHolidayToggle(dayKey, isHoliday) {
     isHoliday ? "calendar-day-header__holiday-btn--active" : ""
   ].filter(Boolean).join(" ");
   const holidayBtn = buildIconButton({
-    label: isHoliday ? "Unmark holiday" : "Mark holiday",
+    label: "Holiday options",
     iconSvg: calendarIconSvg,
     className: holidayClass,
-    dataset: { holidayDate: dayKey },
+    dataset: { holidayRangeTrigger: dayKey },
     testId: "calendar-holiday-toggle",
     iconTestId: "calendar-holiday-toggle-icon",
     labelTestId: "calendar-holiday-toggle-label"

@@ -5,6 +5,8 @@ import { describe, it, beforeEach } from "mocha";
 let state = null;
 let getCalendarRange = null;
 let buildHolidayDateToggleUpdate = null;
+let buildHolidayDateRangeKeys = null;
+let buildHolidayDateRangeUpdate = null;
 let normalizeHolidayDates = null;
 let renderCalendar = null;
 let CALENDAR_EVENTS_CACHE_PREFIX = "";
@@ -133,6 +135,8 @@ async function installDomStubs() {
   ({ renderCalendar } = await import("../src/ui/calendar.js"));
   ({
     buildHolidayDateToggleUpdate,
+    buildHolidayDateRangeKeys,
+    buildHolidayDateRangeUpdate,
     normalizeHolidayDates
   } = await import("../src/ui/calendar-holidays.js"));
   domRefs.calendarGrid = new FakeElement("div");
@@ -247,9 +251,9 @@ describe("calendar render", () => {
     const headerTexts = findByTestId(domRefs.calendarGrid, "calendar-day-header-text");
     assert.strictEqual(headerTexts[0].textContent, "🌴 Tue, Jan 6 · Holiday");
     assert.ok(headerTexts[0].className.includes("calendar-day-header__text--holiday"));
-    assert.strictEqual(toggles[0].dataset.holidayDate, "2026-01-06");
+    assert.strictEqual(toggles[0].dataset.holidayRangeTrigger, "2026-01-06");
     assert.strictEqual(toggles[0].attributes["aria-pressed"], "true");
-    assert.strictEqual(toggles[0].attributes["data-skedpal-tooltip"], "Unmark holiday");
+    assert.strictEqual(toggles[0].attributes["data-skedpal-tooltip"], "Holiday options");
   });
 
   it("builds holiday date toggle updates", () => {
@@ -264,6 +268,35 @@ describe("calendar render", () => {
     assert.deepStrictEqual(
       buildHolidayDateToggleUpdate({ holidayDates: ["2026-01-06"] }, "2026-01-06").holidayDates,
       []
+    );
+  });
+
+  it("builds holiday date range updates", () => {
+    assert.deepStrictEqual(
+      buildHolidayDateRangeKeys("2026-01-09", "2026-01-06"),
+      ["2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09"]
+    );
+    assert.deepStrictEqual(
+      buildHolidayDateRangeKeys("2026-01-09", "2026-01-12", { weekdaysOnly: true }),
+      ["2026-01-09", "2026-01-12"]
+    );
+    assert.deepStrictEqual(
+      buildHolidayDateRangeUpdate(
+        { holidayDates: ["2026-01-06", "2026-01-10"] },
+        "2026-01-07",
+        "2026-01-09",
+        { action: "mark" }
+      ).holidayDates,
+      ["2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09", "2026-01-10"]
+    );
+    assert.deepStrictEqual(
+      buildHolidayDateRangeUpdate(
+        { holidayDates: ["2026-01-06", "2026-01-07", "2026-01-08"] },
+        "2026-01-07",
+        "2026-01-08",
+        { action: "unmark" }
+      ).holidayDates,
+      ["2026-01-06"]
     );
   });
 

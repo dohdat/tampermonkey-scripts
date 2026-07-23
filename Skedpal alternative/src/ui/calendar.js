@@ -57,7 +57,11 @@ import { saveSettings, saveTask, saveTasks } from "../data/db.js";
 import { getTaskAndDescendants } from "./utils.js";
 import { showNotificationBanner, showUndoBanner } from "./notifications.js";
 import { HOUR_HEIGHT } from "./calendar-render.js";
-import { handleHolidayToggleClick } from "./calendar-holidays.js";
+import {
+  handleHolidayRangeInputChange,
+  handleHolidayRangePickerKeydown,
+  handleHolidayToggleClick
+} from "./calendar-holidays.js";
 import { buildCalendarFrameDataSignature, buildCalendarRenderSignature, renderCalendarFrame } from "./calendar-frame.js";
 import { playTaskCompletionSound } from "./task-completion-sound.js";
 import { triggerCalendarCompletionFeedback, waitForTaskCompletionFeedback } from "./tasks/task-completion-feedback.js";
@@ -374,6 +378,7 @@ function handleCalendarGridClick(event) {
     saveSettingsFn: saveSettings,
     applySettingsFn: applyCalendarHolidaySettings,
     renderCalendarFn: renderCalendar,
+    calendarGrid: domRefs.calendarGrid,
     onError: handleCalendarHolidayToggleError
   })) {
     return true;
@@ -387,6 +392,14 @@ function handleCalendarGridClick(event) {
     return true;
   }
   return openCalendarCreateFromClick(event);
+}
+
+function handleCalendarGridChange(event) {
+  return handleHolidayRangeInputChange(event);
+}
+
+function handleCalendarGridKeydown(event) {
+  return handleHolidayRangePickerKeydown(event);
 }
 
 function handleCalendarHolidayToggleError(error) {
@@ -570,6 +583,8 @@ export function cleanupCalendarView() {
   calendarDayBtn?.removeEventListener?.("click", handleCalendarDayClick);
   calendarThreeBtn?.removeEventListener?.("click", handleCalendarThreeClick);
   calendarWeekBtn?.removeEventListener?.("click", handleCalendarWeekClick);
+  domRefs.calendarGrid?.removeEventListener?.("change", handleCalendarGridChange);
+  domRefs.calendarGrid?.removeEventListener?.("keydown", handleCalendarGridKeydown);
   calendarRenderVersion += 1;
   stopNowIndicatorTimer();
   cancelExternalEventsPrefetch();
@@ -607,6 +622,8 @@ export function initCalendarView() {
   calendarDayBtn?.addEventListener?.("click", handleCalendarDayClick);
   calendarThreeBtn?.addEventListener?.("click", handleCalendarThreeClick);
   calendarWeekBtn?.addEventListener?.("click", handleCalendarWeekClick);
+  domRefs.calendarGrid?.addEventListener?.("change", handleCalendarGridChange);
+  domRefs.calendarGrid?.addEventListener?.("keydown", handleCalendarGridKeydown);
   const renderPromise = renderCalendar();
   initCalendarCreateModal({ onRender: renderCalendar });
   initCalendarEventModal();

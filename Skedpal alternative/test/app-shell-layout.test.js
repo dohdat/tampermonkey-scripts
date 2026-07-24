@@ -459,7 +459,8 @@ describe("app shell layout", () => {
     assert.ok(indexMarkup.includes('id="task-bulk-edit-duration-sync"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="task-bulk-edit-duration-sync-slot"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="task-bulk-edit-duration-sync-btn"'));
-    assert.ok(css.includes('.task-bulk-edit-duration-sync-slot{grid-column:4/6;grid-row:1;align-self:end;justify-self:center;margin-bottom:var(--size-1px)}'));
+    assert.ok(css.includes('.task-bulk-edit-duration-sync-slot{grid-column:4;grid-row:1;align-self:end;justify-self:end;width:var(--size-18px);height:36px;margin-right:calc(-1 * ((var(--space-0-85) + var(--size-18px)) / 2));margin-bottom:0}'));
+    assert.ok(css.includes('.task-bulk-edit-duration-sync-slot .task-bulk-edit-duration-sync-btn{width:var(--size-24px);min-width:var(--size-24px);height:36px;min-height:36px}'));
     assert.ok(css.includes('.task-bulk-edit-duration-sync-slot + [data-test-skedpal="task-bulk-edit-min-block-field"]{grid-column:5;grid-row:1;min-width:0}'));
     const bulkEditDurationIndex = markup.indexOf('data-test-skedpal="task-bulk-edit-duration-field"', bulkEditFieldsIndex);
     const bulkEditDurationSyncIndex = markup.indexOf('data-test-skedpal="task-bulk-edit-duration-sync-slot"', bulkEditFieldsIndex);

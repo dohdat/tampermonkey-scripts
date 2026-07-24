@@ -148,9 +148,11 @@ describe("task action menu submenus", () => {
     const startClear = findByTestAttr(startWrap, "task-menu-start-from-option-clear");
     const startTomorrow = findByTestAttr(startWrap, "task-menu-start-from-option-1-days");
     const startTwoWeeks = findByTestAttr(startWrap, "task-menu-start-from-option-14-days");
+    const startPicker = findByTestAttr(startWrap, "task-menu-start-from-option-picker");
     const dueToggle = findByTestAttr(dueWrap, "task-menu-due");
     const dueClear = findByTestAttr(dueWrap, "task-menu-due-option-clear");
     const dueTwoWeeks = findByTestAttr(dueWrap, "task-menu-due-option-14-days");
+    const duePicker = findByTestAttr(dueWrap, "task-menu-due-option-picker");
 
     assert.ok(startToggle);
     assert.ok(startToggle.innerHTML.includes("Start from"));
@@ -162,12 +164,16 @@ describe("task action menu submenus", () => {
     assert.ok(startTomorrow.dataset.startFromValue);
     assert.strictEqual(startTwoWeeks.dataset.setTaskStartFrom, "task-date");
     assert.ok(startTwoWeeks.dataset.startFromValue);
+    assert.strictEqual(startPicker.dataset.openTaskStartFromPicker, "task-date");
+    assert.strictEqual(startPicker.textContent, "Pick date...");
     assert.ok(dueToggle);
     assert.ok(dueToggle.innerHTML.includes("Due"));
     assert.strictEqual(dueClear.dataset.setTaskDeadline, "task-date");
     assert.strictEqual(dueClear.dataset.deadlineValue, "");
     assert.strictEqual(dueTwoWeeks.dataset.setTaskDeadline, "task-date");
     assert.ok(dueTwoWeeks.dataset.deadlineValue);
+    assert.strictEqual(duePicker.dataset.openTaskDeadlinePicker, "task-date");
+    assert.strictEqual(duePicker.textContent, "Pick date...");
   });
 
   it("keeps the move row clean and marks the current destination inside the submenu", () => {

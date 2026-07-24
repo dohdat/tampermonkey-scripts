@@ -1,7 +1,7 @@
 import { saveTask } from "../../data/db.js";
 import { SUBSECTION_HOLD_UNTIL_RELEASE } from "../../constants.js";
 import { state } from "../state/page-state.js";
-import { getTaskAndDescendants } from "../utils.js";
+import { getTaskAndDescendants, parseLocalDateInput } from "../utils.js";
 import { resolveMergedDateRange } from "../title-date-utils.js";
 import { updateTaskDetailField } from "./task-detail-updates.js";
 import { decodeBulkEditMoveTarget } from "./task-bulk-edit-move.js";
@@ -44,8 +44,7 @@ function parseTaskMenuNumber(value) {
 
 function parseTaskMenuDateValue(value) {
   if (!value) {return null;}
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  return parseLocalDateInput(value);
 }
 
 const DATE_ONLY_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

@@ -340,7 +340,7 @@ function getTaskMenuDateKey(value) {
 
 function buildDateTaskMenuOptions({ task, field, datasetKey, valueKey, testPrefix }) {
   const currentKey = getTaskMenuDateKey(task?.[field]);
-  return TASK_MENU_DATE_OPTIONS.map((option) => {
+  const options = TASK_MENU_DATE_OPTIONS.map((option) => {
     const value = buildTaskMenuDateValue(option.offsetDays);
     const optionKey = option.offsetDays === null ? "" : getTaskMenuDateKey(value);
     const suffix = option.offsetDays === null ? "clear" : `${option.offsetDays}-days`;
@@ -354,6 +354,16 @@ function buildDateTaskMenuOptions({ task, field, datasetKey, valueKey, testPrefi
       active: currentKey === optionKey
     });
   });
+  const pickerDatasetKey =
+    field === "startFrom" ? "openTaskStartFromPicker" : "openTaskDeadlinePicker";
+  options.push(buildTaskActionSubmenuOptionButton({
+    label: "Pick date...",
+    dataset: {
+      [pickerDatasetKey]: task.id
+    },
+    testAttr: `${testPrefix}-option-picker`
+  }));
+  return options;
 }
 
 function getDateTaskMenuSummary(value) {

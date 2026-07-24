@@ -1,7 +1,4 @@
-import {
-  saveTask,
-  saveSettings
-} from "../../data/db.js";
+import { saveTask, saveSettings } from "../../data/db.js";
 import {
   TASK_REPEAT_NONE,
   TASK_STATUS_COMPLETED,
@@ -40,14 +37,14 @@ import {
 import {
   applyTaskMenuDurationUpdate,
   applyTaskMenuDeadlineUpdate,
-  applyTaskMenuHoldUpdate,
   applyTaskMenuMinDurationUpdate,
   applyTaskMenuMoveUpdate,
   applyTaskMenuPriorityUpdate,
   applyTaskMenuStartFromUpdate
 } from "./task-menu-action-updates.js";
 import { handleTaskMenuMoveSearchInput } from "./task-menu-move-search.js";
-import { promptForSchedulingHoldUntil } from "./subsection-hold-date-picker.js";
+import { handleTaskMenuDatePickerAction } from "./task-menu-date-picker.js";
+import { handleTaskHoldMenuAction } from "./subsection-hold-date-picker.js";
 import { reviewTaskOrganizationScope } from "../settings-task-organization.js";
 import { playTaskCompletionSound } from "../task-completion-sound.js";
 import { persistGoogleCalendarTaskStateSettings } from "../google-calendar-task-completion-settings.js";
@@ -204,6 +201,8 @@ function parseTaskListClick(btn) {
     startFromValue: btn.dataset.startFromValue,
     setTaskDeadlineId: btn.dataset.setTaskDeadline,
     deadlineValue: btn.dataset.deadlineValue,
+    openTaskStartFromPickerId: btn.dataset.openTaskStartFromPicker,
+    openTaskDeadlinePickerId: btn.dataset.openTaskDeadlinePicker,
     setTaskHoldId: btn.dataset.setTaskHold,
     taskHoldActive: btn.dataset.taskHoldActive,
     taskHoldUntil: btn.dataset.taskHoldUntil,
@@ -373,21 +372,6 @@ async function handleTaskOrganizationReviewAction(action, btn) {
   return false;
 }
 
-async function handleTaskHoldAction(action) {
-  if (action.taskHoldActive === "true") {
-    await applyTaskMenuHoldUpdate(action.setTaskHoldId, "");
-    return;
-  }
-  const holdUntil = await promptForSchedulingHoldUntil(action.taskHoldUntil || "", {
-    ariaLabel: "Put task on hold until",
-    testId: "task-hold-date-input",
-    className: "task-hold-date-input sr-only"
-  });
-  if (holdUntil) {
-    await applyTaskMenuHoldUpdate(action.setTaskHoldId, holdUntil);
-  }
-}
-
 function handleCollapseActions(btn, action) {
   if (btn.dataset.toggleSubsectionCollapse !== undefined) {
     return handleSubsectionCollapseAction({
@@ -486,7 +470,16 @@ async function handleTaskActions(action, options = {}) {
     },
     { when: Boolean(action.setTaskStartFromId), run: () => applyTaskMenuStartFromUpdate(action.setTaskStartFromId, action.startFromValue) },
     { when: Boolean(action.setTaskDeadlineId), run: () => applyTaskMenuDeadlineUpdate(action.setTaskDeadlineId, action.deadlineValue) },
-    { when: Boolean(action.setTaskHoldId), run: () => handleTaskHoldAction(action) },
+    {
+      when: Boolean(action.openTaskStartFromPickerId || action.openTaskDeadlinePickerId),
+      run: () => handleTaskMenuDatePickerAction(action, {
+        tasks: state.tasksCache,
+        closeTaskActionMenusFn: closeTaskActionMenus,
+        applyStartFromUpdateFn: applyTaskMenuStartFromUpdate,
+        applyDeadlineUpdateFn: applyTaskMenuDeadlineUpdate
+      })
+    },
+    { when: Boolean(action.setTaskHoldId), run: () => handleTaskHoldMenuAction(action) },
     {
       when: Boolean(action.setTaskMoveId),
       run: () =>

@@ -1,5 +1,6 @@
 import { openDatePickerForInput } from "../date-picker.js";
 import { SUBSECTION_HOLD_UNTIL_RELEASE } from "../../constants.js";
+import { applyTaskMenuHoldUpdate } from "./task-menu-action-updates.js";
 
 let activeHoldPickerCleanup = null;
 
@@ -77,4 +78,25 @@ export function promptForSchedulingHoldUntil(
 
 export function promptForSubsectionHoldUntil(currentValue = "") {
   return promptForSchedulingHoldUntil(currentValue);
+}
+
+export async function handleTaskHoldMenuAction(
+  action,
+  {
+    applyTaskMenuHoldUpdateFn = applyTaskMenuHoldUpdate,
+    promptForSchedulingHoldUntilFn = promptForSchedulingHoldUntil
+  } = {}
+) {
+  if (action.taskHoldActive === "true") {
+    await applyTaskMenuHoldUpdateFn(action.setTaskHoldId, "");
+    return;
+  }
+  const holdUntil = await promptForSchedulingHoldUntilFn(action.taskHoldUntil || "", {
+    ariaLabel: "Put task on hold until",
+    testId: "task-hold-date-input",
+    className: "task-hold-date-input sr-only"
+  });
+  if (holdUntil) {
+    await applyTaskMenuHoldUpdateFn(action.setTaskHoldId, holdUntil);
+  }
 }

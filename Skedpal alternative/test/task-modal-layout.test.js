@@ -33,6 +33,8 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-template-select"'));
     assert.ok(markup.includes('data-test-skedpal="task-zone-select"'));
     assert.ok(markup.includes('data-test-skedpal="task-suppress-missed-repeat-notifications-input"'));
+    assert.ok(markup.includes('class="field task-repeat-alert-field cursor-pointer"'));
+    assert.ok(markup.includes('class="task-repeat-alert-row"'));
     assert.ok(markup.includes('class="shrink-0 cursor-pointer"'));
     assert.ok(markup.includes('Skip missed repeat alerts'));
     assert.ok(!markup.includes('Keep count'));
@@ -45,7 +47,6 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-subsection-search"'));
     assert.ok(markup.includes('data-placeholder="Add notes..."'));
     assert.ok(markup.includes('Notes &amp; Links'));
-    assert.ok(markup.includes('class="flex items-center gap-2 rounded-md bg-slate-900/70 px-3 py-2 text-xs text-slate-200"'));
     assert.ok(markup.includes('data-test-skedpal="task-start-from-date-icon"'));
     assert.ok(markup.includes('data-test-skedpal="task-deadline-date-icon"'));
     assert.ok(markup.includes('class="task-modal__section-grid task-modal__section-grid--scheduling"'));
@@ -237,6 +238,9 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-duration-sync-slot + [data-test-skedpal=\"task-min-block-field\"]{grid-column:2;grid-row:1;min-width:0}"));
     assert.ok(styles.includes("[data-test-skedpal=\"task-modal-section-time-grid\"]>[data-test-skedpal=\"task-priority-field\"]{grid-column:3;grid-row:1;min-width:0}"));
     assert.ok(styles.includes(".task-modal__section-grid--scheduling{grid-template-columns:minmax(0,.75fr) minmax(0,.75fr) minmax(0,1.5fr);align-items:end;gap:var(--space-0-65)}"));
+    assert.ok(styles.includes(".task-repeat-alert-field{grid-column:3;align-self:start;gap:0;margin-top:calc(var(--space-0-35) * -1)}"));
+    assert.ok(styles.includes(".task-repeat-alert-row{display:inline-flex;align-items:center;gap:var(--space-0-45);width:max-content;max-width:100%;min-height:var(--size-24px);padding:0 var(--space-0-25);color:var(--color-slate-300);font-size:var(--font-size-xs);line-height:var(--line-height-tight)}"));
+    assert.ok(styles.includes(".task-repeat-alert-row input{width:var(--size-14px);height:var(--size-14px)}"));
     assert.ok(styles.includes(".title-icon-btn.task-duration-sync-btn{width:var(--size-18px);min-width:var(--size-18px);height:calc(var(--space-2-5) + var(--size-4px));min-height:calc(var(--space-2-5) + var(--size-4px));background:transparent;color:var(--color-slate-500);border-color:transparent!important;box-shadow:none;transition:color var(--motion-fast) ease}"));
     assert.ok(styles.includes(".task-duration-sync-btn[data-sync-state=\"connected\"]{background:transparent;color:var(--color-lime-300);border-color:transparent!important;box-shadow:none}"));
     assert.ok(styles.includes(".priority-dropdown__option[data-priority=\"2\"] .priority-dropdown__icon{color:var(--color-priority-2);background:rgba(var(--color-priority-2-rgb),.15)}"));

@@ -412,6 +412,9 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-duration-sync-slot + [data-test-skedpal="task-min-block-field"]{grid-column:2;grid-row:1;min-width:0}
 [data-test-skedpal="task-modal-section-time-grid"]>[data-test-skedpal="task-priority-field"]{grid-column:3;grid-row:1;min-width:0}
 .task-modal__section-grid--scheduling{grid-template-columns:minmax(0,.75fr) minmax(0,.75fr) minmax(0,1.5fr);align-items:end;gap:var(--space-0-65)}
+.task-repeat-alert-field{grid-column:3;align-self:start;gap:0;margin-top:calc(var(--space-0-35) * -1)}
+.task-repeat-alert-row{display:inline-flex;align-items:center;gap:var(--space-0-45);width:max-content;max-width:100%;min-height:var(--size-24px);padding:0 var(--space-0-25);color:var(--color-slate-300);font-size:var(--font-size-xs);line-height:var(--line-height-tight)}
+.task-repeat-alert-row input{width:var(--size-14px);height:var(--size-14px)}
 .task-modal__section-grid--organization{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:var(--space-0-65);padding-top:var(--space-0-65);border-top:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.45)}
 .task-modal__section-grid--organization .task-modal__optional-field{max-width:none}
 .task-organization-control{min-width:0;width:100%;max-width:none}
@@ -428,7 +431,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-organization-more__caret svg{width:var(--size-14px);height:var(--size-14px);transition:transform var(--motion-base) ease}
 .task-organization-more[open] .task-organization-more__caret svg{transform:rotate(180deg)}
 .task-organization-more__grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:var(--space-0-65);padding-top:var(--space-0-75)}
-@media (max-width:767px){[data-test-skedpal="task-modal-section-time-grid"]{grid-template-columns:repeat(2,minmax(0,1fr))}[data-test-skedpal="task-modal-section-time-grid"]>[data-test-skedpal="task-priority-field"]{grid-column:1/-1;grid-row:2}.task-modal__section-grid--scheduling,.task-modal__section-grid--organization{grid-template-columns:1fr}}
+@media (max-width:767px){[data-test-skedpal="task-modal-section-time-grid"]{grid-template-columns:repeat(2,minmax(0,1fr))}[data-test-skedpal="task-modal-section-time-grid"]>[data-test-skedpal="task-priority-field"]{grid-column:1/-1;grid-row:2}.task-modal__section-grid--scheduling,.task-modal__section-grid--organization{grid-template-columns:1fr}.task-repeat-alert-field{grid-column:1;margin-top:calc(var(--space-0-25) * -1)}}
 @media (max-width:520px){[data-test-skedpal="task-modal-section-time-grid"]{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-0-75)}.title-icon-btn.task-duration-sync-btn{width:var(--size-18px);min-width:var(--size-18px)}}
 @media (max-width:640px){.task-modal__section-grid--organization{grid-template-columns:1fr}}
 @media (max-width:767px){.task-organization-more__grid{grid-template-columns:1fr}}

@@ -9,7 +9,6 @@ import {
   handleGlobalSearchSavedFilterKeydown
 } from "./global-search-saved-filters.js";
 import { openDatePickerForInput } from "./date-picker.js";
-import { toDateInputValue } from "./date-picker-utils.js";
 import { ENTER_KEY, ESC_KEY, SPACE_KEY } from "../constants.js";
 
 function getGlobalSearchFilterOptionId(option) {
@@ -124,18 +123,8 @@ export function toggleGlobalSearchFilters(controller, event, deps) {
 }
 
 function toggleGlobalSearchDeadlineCustomRange(controller, event, deps) {
-  const opening = !controller.deadlineCustomOpen;
-  controller.deadlineCustomOpen = opening;
+  controller.deadlineCustomOpen = !controller.deadlineCustomOpen;
   deps.consumeEvent(event);
-  if (opening && !controller.filters?.deadlineFrom && !controller.filters?.deadlineTo) {
-    const nextFilters = {
-      ...controller.filters,
-      deadlineFrom: toDateInputValue(new Date())
-    };
-    delete nextFilters.deadline;
-    deps.applyFilterState(controller, nextFilters, { focusInput: false });
-    return true;
-  }
   deps.syncFilterSurfaces(controller);
   return true;
 }
@@ -154,14 +143,20 @@ function selectGlobalSearchDeadlineRange(controller, input, event, deps) {
     input.getAttribute?.("data-global-search-deadline-range-field") ||
     "";
   if (!filterId) {return false;}
-  const value = String(input.value || "").trim();
   const nextFilters = { ...controller.filters };
   delete nextFilters.deadline;
-  if (value) {
-    nextFilters[filterId] = value;
-  } else {
-    delete nextFilters[filterId];
-  }
+  const range = input.closest?.("[data-test-skedpal='global-search-filter-date-range']");
+  ["deadlineFrom", "deadlineTo"].forEach((key) => {
+    const rangeInput = range?.querySelector?.(`[data-global-search-deadline-range-field="${key}"]`);
+    const value = String(rangeInput?.value || (key === filterId ? input.value : "") || "").trim();
+    const draft = rangeInput?.dataset?.globalSearchDeadlineRangeDraft === "true";
+    const shouldCommit = Boolean(value) && (!draft || key === filterId || filterId === "deadlineTo");
+    if (shouldCommit) {
+      nextFilters[key] = value;
+    } else {
+      delete nextFilters[key];
+    }
+  });
   controller.deadlineCustomOpen = true;
   deps.consumeEvent(event);
   deps.applyFilterState(controller, nextFilters, { focusInput: false });

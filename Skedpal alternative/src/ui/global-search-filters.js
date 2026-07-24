@@ -10,6 +10,7 @@ import {
 import { getDynamicGlobalSearchFilterOptions } from "./global-search-filter-options.js";
 import { createGlobalSearchFilterEmptyState } from "./global-search-filter-search.js";
 import { createGlobalSearchSavedFiltersSection } from "./global-search-filter-saved-section.js";
+import { toDateInputValue } from "./date-picker-utils.js";
 
 export { getGlobalSearchSavedFilterName } from "./global-search-filter-options.js";
 
@@ -178,6 +179,7 @@ function appendGlobalSearchDeadlineCustomRange(section, controller) {
   const range = document.createElement("div");
   range.className = "global-search-filter-date-range";
   range.setAttribute("data-test-skedpal", "global-search-filter-date-range");
+  const useDraftFrom = Boolean(controller.deadlineCustomOpen && !controller.filters?.deadlineFrom && !controller.filters?.deadlineTo);
   [
     ["deadlineFrom", "From"],
     ["deadlineTo", "To"]
@@ -200,11 +202,15 @@ function appendGlobalSearchDeadlineCustomRange(section, controller) {
     input.type = "text";
     input.readOnly = true;
     input.className = "field-input field-input--clearable global-search-filter-date-input";
-    input.value = String(controller.filters?.[key] || "");
+    input.value = String(controller.filters?.[key] || (useDraftFrom && key === "deadlineFrom" ? toDateInputValue(new Date()) : ""));
     input.placeholder = "Pick date";
     input.dataset.datePicker = "true";
     input.dataset.datePickerManual = "true";
     input.dataset.globalSearchDeadlineRangeField = key;
+    if (useDraftFrom && key === "deadlineFrom") {
+      input.dataset.globalSearchDeadlineRangeDraft = "true";
+      input.setAttribute("data-global-search-deadline-range-draft", "true");
+    }
     input.setAttribute("aria-label", `Pick deadline ${labelText.toLowerCase()} date`);
     input.setAttribute("data-date-picker", "true");
     input.setAttribute("data-date-picker-manual", "true");

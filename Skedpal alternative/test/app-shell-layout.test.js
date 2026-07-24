@@ -619,8 +619,9 @@ describe("app shell layout", () => {
       css.includes(".global-search-saved-filter-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:var(--size-26px)}")
     );
     assert.ok(
-      css.includes(".global-search-saved-filter-actions{display:flex;align-items:center;justify-content:space-between;gap:var(--space-0-5);width:100%;min-width:0}")
+      css.includes(".global-search-saved-filter-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-0-5);width:100%;min-width:0}")
     );
+    assert.ok(css.includes(".global-search-saved-filter-actions .global-search-saved-filter-save{grid-column:2}"));
     assert.ok(
       css.includes(".global-search-saved-filters{display:grid;gap:var(--space-0-45);align-content:start;min-width:0;padding:0 var(--space-0-75) 0 0;border-right:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72)}")
     );

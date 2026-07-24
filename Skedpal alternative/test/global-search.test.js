@@ -3579,8 +3579,19 @@ describe("global search", () => {
     assert.strictEqual(fromInput.type, "text");
     assert.strictEqual(fromInput.readOnly, true);
     assert.strictEqual(fromInput.value, todayKey);
-    assert.strictEqual(matchCount.textContent, "2 matches");
-    assert.ok(findByTestAttr(filters, "global-search-filter-clear"));
+    assert.strictEqual(fromInput.dataset.globalSearchDeadlineRangeDraft, "true");
+    assert.strictEqual(matchCount.textContent, "");
+    assert.strictEqual(findByTestAttr(filters, "global-search-filter-clear"), null);
+    assert.strictEqual(
+      findByTestAttr(findFilterGroup(filters, "deadline"), "global-search-filter-category-toggle")
+        ?.dataset.globalSearchFilterActiveCount,
+      "0"
+    );
+    assert.strictEqual(
+      findAllByTestAttr(filters, "global-search-active-filter-chip")
+        .some((node) => node.dataset.globalSearchActiveFilterRemove === "deadlineRange"),
+      false
+    );
     assert.ok(fromInput.className.includes("field-input"));
     assert.strictEqual(fromInput.dataset.datePicker, "true");
     assert.strictEqual(fromInput.dataset.datePickerManual, "true");
@@ -3618,6 +3629,11 @@ describe("global search", () => {
     toInput = findAllByTestAttr(filters, "global-search-filter-date-input")
       .find((node) => node.attributes?.["data-global-search-deadline-range-field"] === "deadlineTo");
     assert.strictEqual(toInput?.value, todayKey);
+    const appliedTodayRangeChip = findAllByTestAttr(filters, "global-search-active-filter-chip")
+      .find((node) => node.dataset.globalSearchActiveFilterRemove === "deadlineRange");
+    assert.ok(appliedTodayRangeChip);
+    assert.strictEqual(getActiveFilterChipParts(appliedTodayRangeChip).value, `${todayKey} - ${todayKey}`);
+    assert.ok(findByTestAttr(filters, "global-search-filter-clear"));
     cleanupDatePicker();
     fakeDocument.getElementById = () => null;
     filters.listeners.click({

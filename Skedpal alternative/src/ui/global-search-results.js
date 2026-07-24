@@ -42,7 +42,7 @@ function buildGlobalSearchDurationCalculator(childrenByParent) {
   return computeTotalDuration;
 }
 
-function buildGlobalSearchTaskCardContext() {
+export function buildGlobalSearchTaskCardContext() {
   const tasks = state.tasksCache;
   const childrenByParent = buildGlobalSearchChildrenByParent(tasks);
   return {
@@ -271,7 +271,7 @@ function createGlobalSearchHiddenResultsAction(controller) {
   return wrap;
 }
 
-export function createGlobalSearchGroup(controller, group) {
+export function createGlobalSearchGroupShell(controller, group) {
   const section = document.createElement("section");
   section.className = "global-search-group px-1 py-1";
   section.dataset.globalSearchGroup = group.group;
@@ -302,13 +302,22 @@ export function createGlobalSearchGroup(controller, group) {
   const list = document.createElement("div");
   list.className = "grid gap-1";
   list.setAttribute("data-test-skedpal", "global-search-group-list");
+  section.appendChild(list);
+  return { section, list };
+}
+
+export function appendGlobalSearchGroupEntries(controller, list, entries, taskCardContext = null) {
+  entries.forEach((entry) => {
+    list.appendChild(createGlobalSearchResultNode(controller, entry, taskCardContext));
+  });
+}
+
+export function createGlobalSearchGroup(controller, group) {
+  const { section, list } = createGlobalSearchGroupShell(controller, group);
   const taskCardContext = group.entries.some((entry) => entry?.kind === "task")
     ? buildGlobalSearchTaskCardContext()
     : null;
-  group.entries.forEach((entry) => {
-    list.appendChild(createGlobalSearchResultNode(controller, entry, taskCardContext));
-  });
-  section.appendChild(list);
+  appendGlobalSearchGroupEntries(controller, list, group.entries, taskCardContext);
   return section;
 }
 

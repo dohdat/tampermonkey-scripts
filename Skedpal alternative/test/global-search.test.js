@@ -215,6 +215,12 @@ function waitForGlobalSearchDebounce() {
   });
 }
 
+function waitForGlobalSearchRenderFrame() {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
 async function flushAsyncHandlers() {
   await Promise.resolve();
   await Promise.resolve();
@@ -3646,6 +3652,125 @@ describe("global search", () => {
     assert.strictEqual(
       findAllGlobalSearchResults(results).some((node) => node.dataset.globalSearchEntryId === "task:task-p3"),
       false
+    );
+
+    cleanup();
+  });
+
+  it("renders large filtered task result sets in batches", async () => {
+    state.tasksCache = Array.from({ length: 65 }, (_, index) => ({
+      id: `task-large-${index}`,
+      title: `Large result ${index}`,
+      priority: 3,
+      durationMin: 30,
+      completed: false,
+      deleted: false
+    }));
+    state.taskTemplatesCache = [];
+    state.tasksTimeMapsCache = [];
+    state.settingsCache = { sections: [], subsections: {} };
+    invalidateGlobalSearchEntriesCache();
+
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const matchCount = new FakeElement("div");
+    const filterToggle = new FakeElement("button");
+    const filters = new FakeElement("div");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchMatchCount = matchCount;
+    domRefs.globalSearchFilterToggle = filterToggle;
+    domRefs.globalSearchFilters = filters;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+    trigger.listeners.click(createHandledEvent());
+    filterToggle.listeners.click(createHandledEvent());
+    const priorityOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "3");
+    assert.ok(priorityOption);
+
+    filters.listeners.click({ target: priorityOption });
+
+    assert.strictEqual(matchCount.textContent, "65 matches");
+    assert.strictEqual(findAllGlobalSearchResults(results).length, 16);
+    assert.strictEqual(results.attributes["aria-busy"], "true");
+    assert.ok(results.classList.contains("global-search-results--pending"));
+
+    await waitForGlobalSearchRenderFrame();
+    assert.strictEqual(findAllGlobalSearchResults(results).length, 22);
+
+    for (let index = 0; index < 9 && findAllGlobalSearchResults(results).length < 65; index += 1) {
+      await waitForGlobalSearchRenderFrame();
+    }
+    assert.strictEqual(findAllGlobalSearchResults(results).length, 65);
+    assert.strictEqual(results.attributes["aria-busy"], "false");
+    assert.ok(!results.classList.contains("global-search-results--pending"));
+
+    cleanup();
+  });
+
+  it("cancels pending large result renders when filters change", async () => {
+    state.tasksCache = Array.from({ length: 65 }, (_, index) => ({
+      id: `task-cancel-${index}`,
+      title: `Cancelable result ${index}`,
+      priority: 3,
+      durationMin: 30,
+      completed: false,
+      deleted: false
+    }));
+    state.taskTemplatesCache = [];
+    state.tasksTimeMapsCache = [];
+    state.settingsCache = { sections: [], subsections: {} };
+    invalidateGlobalSearchEntriesCache();
+
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const matchCount = new FakeElement("div");
+    const filterToggle = new FakeElement("button");
+    const filters = new FakeElement("div");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchMatchCount = matchCount;
+    domRefs.globalSearchFilterToggle = filterToggle;
+    domRefs.globalSearchFilters = filters;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+    trigger.listeners.click(createHandledEvent());
+    filterToggle.listeners.click(createHandledEvent());
+    const priorityOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "3");
+    assert.ok(priorityOption);
+    filters.listeners.click({ target: priorityOption });
+    assert.strictEqual(findAllGlobalSearchResults(results).length, 16);
+    assert.ok(results.classList.contains("global-search-results--pending"));
+
+    const selectedPriorityOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "3");
+    filters.listeners.click({ target: selectedPriorityOption });
+    assert.ok(!results.classList.contains("global-search-results--pending"));
+    assert.strictEqual(results.attributes["aria-busy"], "false");
+
+    await waitForGlobalSearchRenderFrame();
+    assert.ok(findAllGlobalSearchResults(results).length <= 18);
+    assert.ok(
+      findAllGlobalSearchResults(results)
+        .every((node) => !String(node.dataset.globalSearchEntryId || "").startsWith("task:task-cancel-"))
     );
 
     cleanup();

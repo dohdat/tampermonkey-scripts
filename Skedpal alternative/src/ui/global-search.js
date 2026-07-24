@@ -23,16 +23,20 @@ import {
   prepareGlobalSearchSelectionRoot,
   registerGlobalSearchSelectionSync,
   selectAllGlobalSearchTaskResults,
-  syncGlobalSearchRenderedSelection,
   syncGlobalSearchSelectionControls
 } from "./global-search-selection.js";
 import {
-  createGlobalSearchGroup,
   renderGlobalSearchHiddenResultsRestore,
   renderEmptyGlobalSearchState,
   syncGlobalSearchActiveButton,
   syncGlobalSearchComboboxState
 } from "./global-search-results.js";
+import {
+  cancelGlobalSearchResultsRender,
+  ensureGlobalSearchActiveResultVisible,
+  renderGlobalSearchResultGroups,
+  syncGlobalSearchMatchCount
+} from "./global-search-result-renderer.js";
 import { buildGlobalSearchSavedFilterActions, getPersistentGlobalSearchSavedFilterState } from "./global-search-saved-filter-persistence.js";
 import {
   applySavedGlobalSearchFilter,
@@ -130,26 +134,6 @@ function syncGlobalSearchFilterSurfaces(controller) {
   syncGlobalSearchFilters(controller);
 }
 
-function ensureGlobalSearchActiveResultVisible(controller) {
-  controller.renderedButtons.get(controller.activeEntryId)?.scrollIntoView?.({ block: "nearest" });
-}
-
-function hasGlobalSearchVisibleQuery(controller, query = "") {
-  return Boolean(String(query || "").trim()) || hasGlobalSearchActiveFilters(controller);
-}
-
-function syncGlobalSearchMatchCount(controller, query = "") {
-  const node = controller.nodes.matchCount;
-  if (!node) {return;}
-  const shouldShow = hasGlobalSearchVisibleQuery(controller, query);
-  node.classList?.toggle("hidden", !shouldShow);
-  if (!shouldShow) {
-    node.textContent = "";
-    return;
-  }
-  node.textContent = `${controller.currentEntries.length} ${controller.currentEntries.length === 1 ? "match" : "matches"}`;
-}
-
 function createGlobalSearchSavedFilterEntry(savedFilter, index) {
   const title = savedFilter.name || getGlobalSearchSavedFilterName(savedFilter.filters);
   const searchText = normalizeGlobalSearchText(
@@ -182,6 +166,7 @@ function getGlobalSearchEntriesForCurrentState(controller) {
 }
 
 function syncGlobalSearchResults(controller, query = "") {
+  cancelGlobalSearchResultsRender(controller);
   syncGlobalSearchClearButton(controller, query);
   controller.nodes.results?.classList?.remove?.("global-search-results--pending");
   controller.nodes.results?.setAttribute?.("aria-busy", "false");
@@ -206,13 +191,7 @@ function syncGlobalSearchResults(controller, query = "") {
     syncGlobalSearchSelectionControls(controller);
     return;
   }
-  groupGlobalSearchEntries(controller.currentEntries).forEach((group) => {
-    controller.nodes.results.appendChild(createGlobalSearchGroup(controller, group));
-  });
-  syncGlobalSearchRenderedSelection(controller);
-  syncGlobalSearchComboboxState(controller);
-  syncGlobalSearchMatchCount(controller, query);
-  ensureGlobalSearchActiveResultVisible(controller);
+  renderGlobalSearchResultGroups(controller, groupGlobalSearchEntries(controller.currentEntries), query);
 }
 
 function clearGlobalSearchDebounce(controller) {
@@ -284,6 +263,7 @@ function openGlobalSearch(controller) {
 
 function closeGlobalSearch(controller) {
   clearGlobalSearchDebounce(controller);
+  cancelGlobalSearchResultsRender(controller);
   if (controller.searchBulkEditOpen) {controller.closeBulkEditBannerFn?.(); controller.searchBulkEditOpen = false;}
   clearGlobalSearchSelection();
   setGlobalSearchModalVisibility(controller, false);
@@ -411,6 +391,9 @@ function createGlobalSearchController({ saveSettingsFn = null, openBulkEditBanne
     hiddenResultCount: 0,
     renderedButtons: new Map(),
     searchDebounceTimer: null,
+    resultsRenderFrameId: null,
+    resultsRenderToken: 0,
+    resultsRenderingPending: false,
     draggingSavedFilterId: "",
     savedFilterDropTarget: null,
     savedFilterDropAfter: false,
@@ -596,6 +579,7 @@ function registerGlobalSearchListeners(controller) {
   return () => {
     controller.disposed = true;
     clearGlobalSearchDebounce(controller);
+    cancelGlobalSearchResultsRender(controller);
     clearGlobalSearchSelection();
     trigger.removeEventListener("click", handleTriggerClick);
     modal.removeEventListener("click", handleModalClick);

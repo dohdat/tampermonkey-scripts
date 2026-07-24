@@ -694,6 +694,7 @@ describe("app shell layout", () => {
       css.includes(".global-search-task-select-btn.global-search-task-select-btn--selected{color:var(--color-lime-300);opacity:1}")
     );
     assert.ok(!css.includes(".global-search-result-task-card .task-drag-handle,"));
+    assert.ok(!css.includes(".global-search-result-task-card .global-search-result--active .title-actions{opacity:1;pointer-events:auto}"));
   });
 
   it("truncates long sidebar favorite titles", () => {

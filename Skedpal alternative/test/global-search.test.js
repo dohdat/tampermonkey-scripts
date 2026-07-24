@@ -1610,6 +1610,7 @@ describe("global search", () => {
     const selectBtn = findByTestAttr(taskCard, "global-search-task-select");
     const menuToggle = findByTestAttr(taskCard, "task-actions-menu-toggle");
     const detailsToggle = findByTestAttr(taskCard, "task-details-toggle");
+    const hoverActions = findByTestAttr(taskCard, "task-title-hover-actions");
     const dragHandle = findByTestAttr(taskCard, "task-drag-handle");
     const badge = findByTestAttr(results, "task-summary-on-hold");
     const subtitle = findByTestAttr(results, "global-search-result-subtitle");
@@ -1623,6 +1624,8 @@ describe("global search", () => {
     assert.strictEqual(result?.attributes.role, "option");
     assert.strictEqual(result?.attributes["data-global-search-task-result"], "true");
     assert.strictEqual(result?.attributes["data-global-search-task-priority"], "3");
+    assert.ok(result?.className.includes("global-search-result--active"));
+    assert.strictEqual(hoverActions?.className, "title-actions task-title-hover-actions");
     assert.strictEqual(taskSurface?.style.backgroundColor, `${UI_PRIORITY_COLOR_HEX_BY_VALUE[3]}1a`);
     assert.strictEqual(selectBtn?.dataset.completeTask, undefined);
     assert.strictEqual(selectBtn?.dataset.globalSearchSelectTask, "task-held");

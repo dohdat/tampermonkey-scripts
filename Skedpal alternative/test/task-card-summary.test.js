@@ -195,6 +195,26 @@ describe("task card summary", () => {
     });
   });
 
+  it("suppresses first-occurrence unscheduled icons when repeat alerts are skipped", () => {
+    const flags = buildSummaryIconFlags(
+      {
+        id: "repeat-skip-alerts",
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        suppressMissedRepeatNotifications: true
+      },
+      {
+        hasChildren: false,
+        now: new Date("2026-04-12T09:00:00.000Z"),
+        context: {
+          firstOccurrenceOutOfRangeByTaskId: new Map(),
+          firstOccurrenceUnscheduledByTaskId: new Map([["repeat-skip-alerts", true]])
+        }
+      }
+    );
+
+    assert.strictEqual(flags.showUnscheduledIcon, false);
+  });
+
   it("builds streak badges for at-risk, last-chance, and steady streaks", () => {
     const atRisk = buildRepeatStreakBadge({
       current: 4,

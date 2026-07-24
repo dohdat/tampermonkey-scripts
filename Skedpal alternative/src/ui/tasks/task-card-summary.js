@@ -24,16 +24,22 @@ function shouldShowFutureStartIcon(task, now) {
   return startFrom > now;
 }
 
+function shouldSuppressRepeatAlertIcons(task) {
+  const isRepeating = task?.repeat && task.repeat.type !== TASK_REPEAT_NONE;
+  return Boolean(isRepeating && task?.suppressMissedRepeatNotifications);
+}
+
 export function buildSummaryIconFlags(task, options) {
   const { hasChildren, now, context } = options;
   const isRepeating = task.repeat && task.repeat.type !== TASK_REPEAT_NONE;
   const suppressSummaryIcons = isRepeating && hasChildren;
+  const suppressRepeatAlertIcons = shouldSuppressRepeatAlertIcons(task);
   return {
     showFutureStartIcon: suppressSummaryIcons ? false : shouldShowFutureStartIcon(task, now),
     showOutOfRangeIcon: suppressSummaryIcons
       ? false
       : Boolean(context.firstOccurrenceOutOfRangeByTaskId?.get(task.id)),
-    showUnscheduledIcon: suppressSummaryIcons
+    showUnscheduledIcon: suppressSummaryIcons || suppressRepeatAlertIcons
       ? false
       : Boolean(context.firstOccurrenceUnscheduledByTaskId?.get(task.id))
   };

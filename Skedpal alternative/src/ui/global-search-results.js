@@ -216,12 +216,12 @@ function appendGlobalSearchHideResultAction(taskCard, entry) {
   menu.appendChild(buildGlobalSearchHideResultMenuButton(entry));
 }
 
-function createGlobalSearchTaskCardNode(entry, active) {
+function createGlobalSearchTaskCardNode(entry, active, taskCardContext) {
   const task = findGlobalSearchTaskById(entry?.payload?.taskId || "");
   if (!task) {
     return createGlobalSearchResultButton(entry, active);
   }
-  const taskCard = renderTaskCard(task, buildGlobalSearchTaskCardContext());
+  const taskCard = renderTaskCard(task, taskCardContext || buildGlobalSearchTaskCardContext());
   taskCard.className = `${taskCard.className} global-search-result-task-card`;
   configureGlobalSearchTaskSelectionButton(taskCard, task);
   appendGlobalSearchHideResultAction(taskCard, entry);
@@ -232,12 +232,12 @@ function createGlobalSearchTaskCardNode(entry, active) {
   return taskCard;
 }
 
-function createGlobalSearchResultNode(controller, entry) {
+function createGlobalSearchResultNode(controller, entry, taskCardContext = null) {
   const wrap = document.createElement("div");
   wrap.className = "global-search-result-wrap relative";
   wrap.setAttribute("data-test-skedpal", "global-search-result-wrap");
   const resultNode = entry?.kind === "task"
-    ? createGlobalSearchTaskCardNode(entry, entry.id === controller.activeEntryId)
+    ? createGlobalSearchTaskCardNode(entry, entry.id === controller.activeEntryId, taskCardContext)
     : createGlobalSearchResultButton(entry, entry.id === controller.activeEntryId);
   wrap.appendChild(resultNode);
   const resultTarget = resultNode.dataset?.globalSearchEntryId
@@ -302,8 +302,11 @@ export function createGlobalSearchGroup(controller, group) {
   const list = document.createElement("div");
   list.className = "grid gap-1";
   list.setAttribute("data-test-skedpal", "global-search-group-list");
+  const taskCardContext = group.entries.some((entry) => entry?.kind === "task")
+    ? buildGlobalSearchTaskCardContext()
+    : null;
   group.entries.forEach((entry) => {
-    list.appendChild(createGlobalSearchResultNode(controller, entry));
+    list.appendChild(createGlobalSearchResultNode(controller, entry, taskCardContext));
   });
   section.appendChild(list);
   return section;

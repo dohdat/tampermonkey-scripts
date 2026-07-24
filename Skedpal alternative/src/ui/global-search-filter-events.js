@@ -8,6 +8,8 @@ import {
   handleGlobalSearchSavedFilterInput,
   handleGlobalSearchSavedFilterKeydown
 } from "./global-search-saved-filters.js";
+import { openDatePickerForInput } from "./date-picker.js";
+import { ENTER_KEY, ESC_KEY, SPACE_KEY } from "../constants.js";
 
 function getGlobalSearchFilterOptionId(option) {
   return option.dataset?.globalSearchFilter || option.getAttribute?.("data-global-search-filter") || "";
@@ -15,6 +17,16 @@ function getGlobalSearchFilterOptionId(option) {
 
 function getGlobalSearchFilterOptionValue(option) {
   return option.dataset?.globalSearchFilterValue || option.getAttribute?.("data-global-search-filter-value") || "";
+}
+
+function getGlobalSearchFilterCategoryId(node) {
+  return node?.dataset?.globalSearchFilterCategory ||
+    node?.getAttribute?.("data-global-search-filter-category") ||
+    "";
+}
+
+function getClosestGlobalSearchFilterCategoryId(target) {
+  return getGlobalSearchFilterCategoryId(target?.closest?.("[data-global-search-filter-category]"));
 }
 
 function getGlobalSearchMultiFilterValues(value) {
@@ -78,6 +90,10 @@ function pruneInvalidSubsectionFilters(nextFilters) {
   }
 }
 
+function removeGlobalSearchMultiFilterValue(currentValue, value) {
+  return getGlobalSearchMultiFilterValues(currentValue).filter((entry) => entry !== value);
+}
+
 function selectGlobalSearchFilterOption(controller, option, event, deps) {
   const filterId = getGlobalSearchFilterOptionId(option);
   if (!filterId) {return false;}
@@ -94,7 +110,7 @@ function selectGlobalSearchFilterOption(controller, option, event, deps) {
     pruneInvalidSubsectionFilters(nextFilters);
   }
   deps.consumeEvent(event);
-  deps.applyFilterState(controller, nextFilters);
+  deps.applyFilterState(controller, nextFilters, { focusInput: false });
   return true;
 }
 
@@ -113,8 +129,10 @@ function toggleGlobalSearchDeadlineCustomRange(controller, event, deps) {
   return true;
 }
 
-function toggleGlobalSearchMoreOptions(controller, event, deps) {
-  controller.moreOptionsOpen = !controller.moreOptionsOpen;
+function toggleGlobalSearchFilterCategory(controller, toggle, event, deps) {
+  const categoryId = getGlobalSearchFilterCategoryId(toggle);
+  if (!categoryId) {return false;}
+  controller.openFilterCategoryId = controller.openFilterCategoryId === categoryId ? "" : categoryId;
   deps.consumeEvent(event);
   deps.syncFilterSurfaces(controller);
   return true;
@@ -139,6 +157,73 @@ function selectGlobalSearchDeadlineRange(controller, input, event, deps) {
   return true;
 }
 
+function openGlobalSearchDeadlineRangePicker(controller, input, event, deps) {
+  const filterId = input?.dataset?.globalSearchDeadlineRangeField ||
+    input?.getAttribute?.("data-global-search-deadline-range-field") ||
+    "";
+  if (!filterId) {return false;}
+  controller.deadlineCustomOpen = true;
+  deps.consumeEvent(event);
+  if (!openDatePickerForInput(input)) {
+    input.focus?.({ preventScroll: true });
+  }
+  return true;
+}
+
+function removeGlobalSearchActiveFilter(controller, chip, event, deps) {
+  const filterId = chip.dataset?.globalSearchActiveFilterRemove ||
+    chip.getAttribute?.("data-global-search-active-filter-remove") ||
+    "";
+  if (!filterId) {return false;}
+  const value = chip.dataset?.globalSearchActiveFilterValue ||
+    chip.getAttribute?.("data-global-search-active-filter-value") ||
+    "";
+  const nextFilters = { ...controller.filters };
+  if (filterId === "deadlineRange") {
+    delete nextFilters.deadlineFrom;
+    delete nextFilters.deadlineTo;
+    controller.deadlineCustomOpen = false;
+  } else if (Array.isArray(nextFilters[filterId])) {
+    nextFilters[filterId] = removeGlobalSearchMultiFilterValue(nextFilters[filterId], value);
+    pruneEmptyGlobalSearchFilter(nextFilters, filterId);
+  } else {
+    delete nextFilters[filterId];
+  }
+  if (filterId === "section") {
+    pruneInvalidSubsectionFilters(nextFilters);
+  }
+  controller.openFilterCategoryId = "";
+  deps.consumeEvent(event);
+  deps.applyFilterState(controller, nextFilters, { focusInput: false });
+  return true;
+}
+
+function closeOpenGlobalSearchFilterCategoryFromOutsideClick(event, controller, deps) {
+  if (!controller.openFilterCategoryId) {return false;}
+  const categoryId = getClosestGlobalSearchFilterCategoryId(event.target);
+  if (categoryId === controller.openFilterCategoryId) {return false;}
+  controller.openFilterCategoryId = "";
+  deps.syncFilterSurfaces(controller);
+  return true;
+}
+
+function handleGlobalSearchFilterPanelCommand(event, controller, deps) {
+  const clearButton = event.target?.closest?.("[data-global-search-filter-clear]");
+  if (clearButton) {
+    deps.clearFilters(controller, event);
+    return true;
+  }
+  const customDeadlineToggle = event.target?.closest?.("[data-global-search-deadline-custom-toggle]");
+  if (customDeadlineToggle) {return toggleGlobalSearchDeadlineCustomRange(controller, event, deps);}
+  const deadlineRange = event.target?.closest?.("[data-global-search-deadline-range-field]");
+  if (deadlineRange) {return openGlobalSearchDeadlineRangePicker(controller, deadlineRange, event, deps);}
+  const activeFilterRemove = event.target?.closest?.("[data-global-search-active-filter-remove]");
+  if (activeFilterRemove) {return removeGlobalSearchActiveFilter(controller, activeFilterRemove, event, deps);}
+  const categoryToggle = event.target?.closest?.("[data-global-search-filter-category-toggle]");
+  if (categoryToggle) {return toggleGlobalSearchFilterCategory(controller, categoryToggle, event, deps);}
+  return false;
+}
+
 export function handleGlobalSearchFiltersInput(event, controller, deps) {
   const deadlineRange = event.target?.closest?.("[data-global-search-deadline-range-field]");
   if (deadlineRange) {
@@ -147,18 +232,17 @@ export function handleGlobalSearchFiltersInput(event, controller, deps) {
 }
 
 export function handleGlobalSearchFiltersClick(event, controller, deps) {
-  if (handleGlobalSearchSavedFilterClick(event, controller, deps.createSavedFilterActions())) {return;}
-  const clearButton = event.target?.closest?.("[data-global-search-filter-clear]");
-  if (clearButton) {
-    deps.clearFilters(controller, event);
+  const clickedOpenCategory = getClosestGlobalSearchFilterCategoryId(event.target) === controller.openFilterCategoryId;
+  if (handleGlobalSearchSavedFilterClick(event, controller, deps.createSavedFilterActions())) {
+    if (!clickedOpenCategory) {
+      closeOpenGlobalSearchFilterCategoryFromOutsideClick(event, controller, deps);
+    }
     return;
   }
-  const customDeadlineToggle = event.target?.closest?.("[data-global-search-deadline-custom-toggle]");
-  if (customDeadlineToggle && toggleGlobalSearchDeadlineCustomRange(controller, event, deps)) {return;}
-  const moreOptionsToggle = event.target?.closest?.("[data-global-search-more-options-toggle]");
-  if (moreOptionsToggle && toggleGlobalSearchMoreOptions(controller, event, deps)) {return;}
+  if (handleGlobalSearchFilterPanelCommand(event, controller, deps)) {return;}
   const option = event.target?.closest?.("[data-global-search-filter-value]");
   if (option && selectGlobalSearchFilterOption(controller, option, event, deps)) {return;}
+  closeOpenGlobalSearchFilterCategoryFromOutsideClick(event, controller, deps);
 }
 
 export function handleGlobalSearchFiltersChange(event, controller, deps) {
@@ -167,5 +251,14 @@ export function handleGlobalSearchFiltersChange(event, controller, deps) {
 }
 
 export function handleGlobalSearchFiltersKeydown(event, controller, deps) {
-  handleGlobalSearchSavedFilterKeydown(event, controller, deps.createSavedFilterActions());
+  if (handleGlobalSearchSavedFilterKeydown(event, controller, deps.createSavedFilterActions())) {return;}
+  const deadlineRange = event.target?.closest?.("[data-global-search-deadline-range-field]");
+  if (deadlineRange && (event.key === ENTER_KEY || event.key === SPACE_KEY)) {
+    openGlobalSearchDeadlineRangePicker(controller, deadlineRange, event, deps);
+    return;
+  }
+  if (event.key !== ESC_KEY || !controller.openFilterCategoryId) {return;}
+  controller.openFilterCategoryId = "";
+  deps.consumeEvent(event);
+  deps.syncFilterSurfaces(controller);
 }

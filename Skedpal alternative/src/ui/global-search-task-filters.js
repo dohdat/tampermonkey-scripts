@@ -1,6 +1,8 @@
 import {
   DEFAULT_TASK_DURATION_MIN,
   FIFTEEN,
+  FORTY_FIVE,
+  FORTY_SIX,
   MINUTES_PER_HOUR,
   ONE,
   SEVEN,
@@ -35,6 +37,14 @@ const COMPLETED_FILTER_MATCHERS = Object.freeze({
     completedKey >= lastTwoWeeksStartKey && completedKey <= todayKey,
   "last-month": ({ completedKey, lastMonthStartKey, todayKey }) =>
     completedKey >= lastMonthStartKey && completedKey <= todayKey
+});
+
+const DURATION_FILTER_MATCHERS = Object.freeze({
+  "lte-15": (minutes) => minutes <= FIFTEEN,
+  "16-30": (minutes) => minutes >= SIXTEEN && minutes <= DEFAULT_TASK_DURATION_MIN,
+  "31-45": (minutes) => minutes >= THIRTY_ONE && minutes <= FORTY_FIVE,
+  "46-60": (minutes) => minutes >= FORTY_SIX && minutes <= MINUTES_PER_HOUR,
+  "gt-60": (minutes) => minutes > MINUTES_PER_HOUR
 });
 
 function getGlobalSearchFilterValues(value) {
@@ -92,18 +102,8 @@ function getDateFilterKey(value = "") {
 
 function matchesDurationFilter(minutes, filterValue) {
   if (!Number.isFinite(minutes) || minutes <= 0) {return false;}
-  switch (filterValue) {
-    case "lte-15":
-      return minutes <= FIFTEEN;
-    case "16-30":
-      return minutes >= SIXTEEN && minutes <= DEFAULT_TASK_DURATION_MIN;
-    case "31-60":
-      return minutes >= THIRTY_ONE && minutes <= MINUTES_PER_HOUR;
-    case "gt-60":
-      return minutes > MINUTES_PER_HOUR;
-    default:
-      return true;
-  }
+  const matcher = DURATION_FILTER_MATCHERS[filterValue];
+  return matcher ? matcher(minutes) : true;
 }
 
 function getDeadlineFilterContext(deadline) {
@@ -194,6 +194,8 @@ const MORE_OPTIONS_FILTER_MATCHERS = Object.freeze({
   "one-off": (payload = {}) => !payload.recurring,
   "skip-alerts": (payload = {}) => Boolean(payload.skipMissedRepeatAlerts),
   "starts-in-future": (payload = {}) => Boolean(payload.startsInFuture),
+  "not-starts-in-future": (payload = {}) => !payload.startsInFuture,
+  "outside-horizon": (payload = {}) => Boolean(payload.outsideSchedulingHorizon),
   "duration-linked": (payload = {}) => {
     const durationMin = Number(payload.durationMin);
     const minBlockMin = Number(payload.minBlockMin);

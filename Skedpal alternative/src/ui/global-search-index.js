@@ -20,6 +20,7 @@ import {
 import { state } from "./state/page-state.js";
 import { hasAnyTaskTimeMapOverride } from "./tasks/task-timemap-overrides-state.js";
 import { getTaskLinkCount } from "./tasks/task-links.js";
+import { buildFirstOccurrenceOutOfRangeMap } from "./tasks/tasks-render-helpers.js";
 import { isStartFromNotToday, normalizeSubtaskScheduleMode, normalizeTimeMap } from "./utils.js";
 import { buildSchedulingOnHoldTaskInfoMap } from "../core/scheduler/subsection-scheduling-utils.js";
 
@@ -284,37 +285,35 @@ function getTaskMinBlockMin(task) {
   return Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
 }
 
-function getTaskTimeMapIds(task) {
-  return Array.isArray(task?.timeMapIds)
-    ? task.timeMapIds.map((id) => String(id || "")).filter(Boolean)
-    : [];
-}
-
-function hasFallbackTimeMapRule(rules = []) {
-  return Array.isArray(rules) && rules.some((rule) => rule?.mode === TIME_MAP_RULE_MODE_FALLBACK);
-}
+function getTaskTimeMapIds(task) { return Array.isArray(task?.timeMapIds) ? task.timeMapIds.map((id) => String(id || "")).filter(Boolean) : []; }
+function hasFallbackTimeMapRule(rules = []) { return Array.isArray(rules) && rules.some((rule) => rule?.mode === TIME_MAP_RULE_MODE_FALLBACK); }
 
 function buildFallbackTimeMapIdSet(timeMaps = []) {
   return (Array.isArray(timeMaps) ? timeMaps : []).reduce((ids, timeMap) => {
     const timeMapId = String(timeMap?.id || "").trim();
     if (!timeMapId) {return ids;}
-    if (hasFallbackTimeMapRule(normalizeTimeMap(timeMap).rules)) {
-      ids.add(timeMapId);
-    }
+    if (hasFallbackTimeMapRule(normalizeTimeMap(timeMap).rules)) {ids.add(timeMapId);}
     return ids;
   }, new Set());
 }
 
-function hasTaskFallbackTimeMapOverride(overrides = {}) {
-  if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) {return false;}
-  return Object.values(overrides).some((override) => hasFallbackTimeMapRule(override?.rules));
+function addTaskFallbackOverrideTimeMapIds(ids, overrides = {}) {
+  if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) {return ids;}
+  Object.entries(overrides).forEach(([timeMapId, override]) => {
+    const normalizedTimeMapId = String(timeMapId || "").trim();
+    if (normalizedTimeMapId && hasFallbackTimeMapRule(override?.rules)) {ids.add(normalizedTimeMapId);}
+  });
+  return ids;
 }
 
 function doesTaskUseFallbackTimeMap(task, fallbackTimeMapIds = new Set()) {
-  return (
-    getTaskTimeMapIds(task).some((id) => fallbackTimeMapIds.has(id)) ||
-    hasTaskFallbackTimeMapOverride(task?.timeMapOverrides)
-  );
+  const ids = addTaskFallbackOverrideTimeMapIds(new Set(fallbackTimeMapIds), task?.timeMapOverrides);
+  const instances = Array.isArray(task?.scheduledInstances) ? task.scheduledInstances : [];
+  const scheduledTimeMapIds = [task?.scheduledTimeMapId, ...instances.map((instance) => instance?.timeMapId)]
+    .map((id) => String(id || "").trim())
+    .filter(Boolean);
+  return scheduledTimeMapIds.some((id) => ids.has(id)) ||
+    instances.some((instance) => instance?.timeMapMode === TIME_MAP_RULE_MODE_FALLBACK);
 }
 
 function hasTaskSchedule(task) {
@@ -367,12 +366,11 @@ function getTaskHoldLabel(holdInfo) {
 }
 
 function buildTaskEntries(tasks = [], settings = {}, timeMaps = []) {
+  const taskList = Array.isArray(tasks) ? tasks : [];
   const sectionNames = getSectionNameMap(settings);
-  const onHoldTaskInfoById = buildSchedulingOnHoldTaskInfoMap(tasks, settings);
-  const fallbackTimeMapIds = buildFallbackTimeMapIdSet(timeMaps);
-  return (Array.isArray(tasks) ? tasks : [])
-    .filter((task) => task && !task.deleted)
-    .map((task) => buildTaskEntry(task, settings, sectionNames, onHoldTaskInfoById.get(task.id), fallbackTimeMapIds));
+  const onHoldTaskInfoById = buildSchedulingOnHoldTaskInfoMap(taskList, settings);
+  const context = { fallbackTimeMapIds: buildFallbackTimeMapIdSet(timeMaps), outOfRangeById: buildFirstOccurrenceOutOfRangeMap(taskList, settings) };
+  return taskList.filter((task) => task && !task.deleted).map((task) => buildTaskEntry(task, settings, sectionNames, onHoldTaskInfoById.get(task.id), context));
 }
 
 function resolveTaskSectionLabel(task, sectionNames) {
@@ -398,7 +396,7 @@ function getTaskZoneId(task) {
 
 function getTaskSubtaskParentId(task) { return String(task?.subtaskParentId || "").trim(); }
 
-function buildTaskEntry(task, settings, sectionNames, holdInfo = null, fallbackTimeMapIds = new Set()) {
+function buildTaskEntry(task, settings, sectionNames, holdInfo = null, context = {}) {
   const sectionLabel = resolveTaskSectionLabel(task, sectionNames);
   const subsectionLabel = getSubsectionName(settings, task.section || "", task.subsection || "");
   const location = resolveTaskLocation(sectionLabel, subsectionLabel);
@@ -434,7 +432,8 @@ function buildTaskEntry(task, settings, sectionNames, holdInfo = null, fallbackT
       hasNotes: hasTaskNotes(task),
       hasLinks: hasTaskLinks(task),
       hasTimeMapOverrides: hasAnyTaskTimeMapOverride(task.timeMapOverrides),
-      usesFallbackTimeMap: doesTaskUseFallbackTimeMap(task, fallbackTimeMapIds),
+      usesFallbackTimeMap: doesTaskUseFallbackTimeMap(task, context.fallbackTimeMapIds),
+      outsideSchedulingHorizon: Boolean(context.outOfRangeById?.get(task.id)),
       recurring: isTaskRecurring(task),
       skipMissedRepeatAlerts: Boolean(task.suppressMissedRepeatNotifications),
       startsInFuture: doesTaskStartInFuture(task),

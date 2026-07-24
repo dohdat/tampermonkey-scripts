@@ -255,6 +255,7 @@ function applyGlobalSearchFilterEntry(controller, entry) {
   controller.nodes.input.value = query;
   controller.filters = {};
   controller.filtersOpen = false;
+  controller.openFilterCategoryId = "";
   controller.deadlineCustomOpen = false;
   syncGlobalSearchFilterSurfaces(controller);
   controller.activeEntryId = "";
@@ -269,6 +270,7 @@ function openGlobalSearch(controller) {
   controller.nodes.input.value = "";
   controller.filters = {};
   controller.filtersOpen = false;
+  controller.openFilterCategoryId = "";
   controller.deadlineCustomOpen = false;
   controller.hiddenEntryIds.clear();
   syncGlobalSearchFilterSurfaces(controller);
@@ -288,6 +290,7 @@ function closeGlobalSearch(controller) {
   controller.nodes.input.value = "";
   controller.filters = {};
   controller.filtersOpen = false;
+  controller.openFilterCategoryId = "";
   controller.deadlineCustomOpen = false;
   controller.hiddenEntryIds.clear();
   syncGlobalSearchFilterSurfaces(controller);
@@ -399,6 +402,7 @@ function createGlobalSearchController({ saveSettingsFn = null, openBulkEditBanne
     savedFilterIdCounter,
     renamingSavedFilterId: "",
     filtersOpen: false,
+    openFilterCategoryId: "",
     deadlineCustomOpen: false,
     moreOptionsOpen: false,
     activeEntryId: "",
@@ -449,6 +453,7 @@ function clearGlobalSearchFilters(controller, event) {
   consumeGlobalSearchEvent(event);
   controller.deadlineCustomOpen = false;
   controller.moreOptionsOpen = false;
+  controller.openFilterCategoryId = "";
   applyGlobalSearchFilterState(controller, {});
 }
 
@@ -479,6 +484,12 @@ function handleGlobalSearchTaskMenuClick(controller, event) {
   return handleGlobalSearchTaskCardControlClick(event, {
     closeSearch: () => closeGlobalSearch(controller)
   });
+}
+
+function closeGlobalSearchFilterCategoryFromModalClick(controller, event) {
+  if (!controller.openFilterCategoryId || event.target?.closest?.("[data-global-search-filter-category]")) {return;}
+  controller.openFilterCategoryId = "";
+  syncGlobalSearchFilterSurfaces(controller);
 }
 
 function getGlobalSearchFilterEventDeps() {
@@ -526,10 +537,7 @@ function registerGlobalSearchListeners(controller) {
     openGlobalSearch(controller);
   }
 
-  function handleModalClick(event) {
-    if (event.target !== modal) {return;}
-    closeGlobalSearch(controller);
-  }
+  function handleModalClick(event) { if (event.target === modal) { closeGlobalSearch(controller); return; } closeGlobalSearchFilterCategoryFromModalClick(controller, event); }
 
   function handleInput(event) {
     const query = event.currentTarget?.value || "";

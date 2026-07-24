@@ -1,4 +1,11 @@
 import {
+  DEFAULT_TASK_DURATION_MIN,
+  FIFTEEN,
+  FORTY_FIVE,
+  FORTY_SIX,
+  MINUTES_PER_HOUR,
+  SIXTEEN,
+  THIRTY_ONE,
   UI_GLOBAL_SEARCH_FILTER_DEFS,
   UI_GLOBAL_SEARCH_SAVED_FILTER_LABEL_LIMIT,
   UI_GLOBAL_SEARCH_SUBSECTION_FILTER_SEPARATOR
@@ -101,7 +108,35 @@ function getZoneOptions(definition) {
   ];
 }
 
+const DURATION_OPTION_MATCHERS = Object.freeze({
+  "lte-15": (minutes) => minutes <= FIFTEEN,
+  "16-30": (minutes) => minutes >= SIXTEEN && minutes <= DEFAULT_TASK_DURATION_MIN,
+  "31-45": (minutes) => minutes >= THIRTY_ONE && minutes <= FORTY_FIVE,
+  "46-60": (minutes) => minutes >= FORTY_SIX && minutes <= MINUTES_PER_HOUR,
+  "gt-60": (minutes) => minutes > MINUTES_PER_HOUR
+});
+
+function getUsedDurationFilterValues(filters = {}) {
+  const values = new Set(getGlobalSearchFilterValues(filters.duration));
+  const includeCompletedTasks = getGlobalSearchFilterValues(filters.completed).length > 0;
+  (Array.isArray(state.tasksCache) ? state.tasksCache : []).forEach((task) => {
+    const minutes = Number(task?.durationMin);
+    if (task?.deleted || (task?.completed && !includeCompletedTasks) || !Number.isFinite(minutes) || minutes <= 0) {return;}
+    Object.entries(DURATION_OPTION_MATCHERS).forEach(([value, matcher]) => {
+      if (matcher(minutes)) {values.add(value);}
+    });
+  });
+  return values;
+}
+
+function getDurationOptions(definition, filters = {}) {
+  const usedValues = getUsedDurationFilterValues(filters);
+  const options = (definition.options || []).filter((option) => !option.value || usedValues.has(option.value));
+  return options.length > 1 ? options : [{ value: "", label: definition.label }];
+}
+
 const GLOBAL_SEARCH_DYNAMIC_OPTION_GETTERS = Object.freeze({
+  duration: getDurationOptions,
   sections: getSectionOptions,
   subsections: getGlobalSearchSubsectionOptions,
   timeMaps: getTimeMapOptions,
@@ -110,7 +145,7 @@ const GLOBAL_SEARCH_DYNAMIC_OPTION_GETTERS = Object.freeze({
 });
 
 export function getDynamicGlobalSearchFilterOptions(definition, filters = {}, options = {}) {
-  const getter = GLOBAL_SEARCH_DYNAMIC_OPTION_GETTERS[definition.dynamic];
+  const getter = GLOBAL_SEARCH_DYNAMIC_OPTION_GETTERS[definition.dynamic] || GLOBAL_SEARCH_DYNAMIC_OPTION_GETTERS[definition.id];
   return getter ? getter(definition, filters, options) : definition.options || [{ value: "", label: definition.label }];
 }
 

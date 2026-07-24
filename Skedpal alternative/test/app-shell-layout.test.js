@@ -612,16 +612,21 @@ describe("app shell layout", () => {
       css.includes(".global-search-panel:has(.global-search-filters:not(.hidden)){width:min(92vw,104rem)}")
     );
     assert.ok(
-      css.includes(".global-search-filter-content--with-saved{grid-template-columns:minmax(10rem,12rem) minmax(0,1fr);align-items:start}")
+      css.includes(".global-search-filter-content--with-saved{grid-template-columns:minmax(10rem,13rem) minmax(0,1fr);align-items:start}")
     );
     assert.ok(!css.includes("globalSearchSavedFiltersIn"));
     assert.ok(
       css.includes(".global-search-saved-filter-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:var(--size-26px)}")
     );
     assert.ok(
-      css.includes(".global-search-saved-filter-actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-0-6);width:100%;min-width:0}")
+      css.includes(".global-search-saved-filter-actions{display:flex;align-items:center;justify-content:space-between;gap:var(--space-0-5);width:100%;min-width:0}")
     );
-    assert.ok(css.includes(".global-search-saved-filter-actions .global-search-filter-clear{margin-right:auto}"));
+    assert.ok(
+      css.includes(".global-search-saved-filters{display:grid;gap:var(--space-0-45);align-content:start;min-width:0;padding:0 var(--space-0-75) 0 0;border-right:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72)}")
+    );
+    assert.ok(
+      css.includes(".global-search-saved-filter-save{min-height:var(--size-30px);padding:0 var(--space-0-65);border:var(--size-1px) solid transparent!important;border-radius:var(--radius-ui-sm);background:var(--color-lime-400);")
+    );
     assert.ok(css.includes('.global-search-saved-filter-row[draggable="true"]{cursor:grab}'));
     assert.ok(css.includes('.global-search-saved-filter-row--dragging{opacity:.58}'));
     assert.ok(
@@ -656,10 +661,22 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".global-search-filter-date-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-0-35);min-width:0}")
     );
+    assert.ok(
+      css.includes(".global-search-filter-popover{left:0;right:auto;z-index:calc(var(--z-modal) + 5);box-sizing:border-box;width:max-content;min-width:100%;max-width:min(20rem,calc(100vw - var(--space-2)));")
+    );
+    assert.ok(
+      css.includes(".global-search-filter-group--deadline .global-search-filter-popover{min-width:min(18rem,calc(100vw - var(--space-2)));max-height:min(24rem,calc(100vh - var(--space-8)))}")
+    );
+    assert.ok(
+      css.includes(".global-search-filter-controls>.global-search-filter-group:nth-child(3n) .global-search-filter-popover{left:auto;right:0}")
+    );
     assert.ok(!css.includes("global-search-filter-duration-rail"));
     assert.ok(!css.includes("global-search-filter-duration-range"));
     assert.ok(
-      css.includes(".global-search-filter-option--selected,.global-search-filter-option--selected:hover,.global-search-filter-option--selected:focus-visible{border-color:rgba(var(--color-lime-400-rgb),.7)!important;background:transparent;")
+      css.includes(".global-search-filter-popover .priority-dropdown__option.global-search-filter-option--selected,.global-search-filter-popover .priority-dropdown__option.global-search-filter-option--selected:hover,.global-search-filter-popover .priority-dropdown__option.global-search-filter-option--selected:focus-visible{border-color:transparent!important;background:rgba(var(--color-lime-400-rgb),.12);")
+    );
+    assert.ok(
+      css.includes(".global-search-filter-popover .priority-dropdown__option.global-search-filter-option{box-sizing:border-box;")
     );
     assert.ok(
       css.includes(".global-search-results{min-height:0;max-height:none;overflow-x:hidden;overscroll-behavior:contain;scrollbar-color:rgba(var(--color-slate-500-rgb),.9) rgba(var(--color-slate-980-rgb),.18)}")
@@ -674,7 +691,7 @@ describe("app shell layout", () => {
       css.includes(".global-search-result:hover .global-search-result-priority-dot,.global-search-result:focus-visible .global-search-result-priority-dot{opacity:.92;")
     );
     assert.ok(
-      css.includes(".global-search-select-all,.global-search-bulk-edit{display:inline-flex;align-items:center;gap:var(--space-0-35);height:var(--size-30px);")
+      css.includes(".global-search-select-all,.global-search-bulk-edit{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-0-35);min-height:var(--size-30px);padding:0 var(--space-0-65);")
     );
     assert.ok(
       css.includes(".global-search-result--active{border-color:rgba(var(--color-slate-500-rgb),.82);background:rgba(var(--color-slate-800-rgb),.58);color:var(--color-slate-100)}")

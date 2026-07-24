@@ -9,6 +9,7 @@ import {
   handleGlobalSearchSavedFilterKeydown
 } from "./global-search-saved-filters.js";
 import { openDatePickerForInput } from "./date-picker.js";
+import { toDateInputValue } from "./date-picker-utils.js";
 import { ENTER_KEY, ESC_KEY, SPACE_KEY } from "../constants.js";
 
 function getGlobalSearchFilterOptionId(option) {
@@ -123,8 +124,18 @@ export function toggleGlobalSearchFilters(controller, event, deps) {
 }
 
 function toggleGlobalSearchDeadlineCustomRange(controller, event, deps) {
-  controller.deadlineCustomOpen = !controller.deadlineCustomOpen;
+  const opening = !controller.deadlineCustomOpen;
+  controller.deadlineCustomOpen = opening;
   deps.consumeEvent(event);
+  if (opening && !controller.filters?.deadlineFrom && !controller.filters?.deadlineTo) {
+    const nextFilters = {
+      ...controller.filters,
+      deadlineFrom: toDateInputValue(new Date())
+    };
+    delete nextFilters.deadline;
+    deps.applyFilterState(controller, nextFilters, { focusInput: false });
+    return true;
+  }
   deps.syncFilterSurfaces(controller);
   return true;
 }
@@ -157,6 +168,36 @@ function selectGlobalSearchDeadlineRange(controller, input, event, deps) {
   return true;
 }
 
+function cleanupGlobalSearchDeadlineRangePicker(controller) {
+  controller.deadlineRangePickerCleanup?.();
+  controller.deadlineRangePickerCleanup = null;
+}
+
+function bindGlobalSearchDeadlineRangePickerInput(controller, input, deps) {
+  cleanupGlobalSearchDeadlineRangePicker(controller);
+
+  function cleanupDeadlineRangePickerInput() {
+    input.removeEventListener("change", handleDeadlineRangePickerChange);
+    input.removeEventListener("date-picker-close", handleDeadlineRangePickerClose);
+    if (controller.deadlineRangePickerCleanup === cleanupDeadlineRangePickerInput) {
+      controller.deadlineRangePickerCleanup = null;
+    }
+  }
+
+  function handleDeadlineRangePickerChange(event) {
+    selectGlobalSearchDeadlineRange(controller, input, event, deps);
+    cleanupDeadlineRangePickerInput();
+  }
+
+  function handleDeadlineRangePickerClose() {
+    cleanupDeadlineRangePickerInput();
+  }
+
+  input.addEventListener("change", handleDeadlineRangePickerChange);
+  input.addEventListener("date-picker-close", handleDeadlineRangePickerClose);
+  controller.deadlineRangePickerCleanup = cleanupDeadlineRangePickerInput;
+}
+
 function openGlobalSearchDeadlineRangePicker(controller, input, event, deps) {
   const filterId = input?.dataset?.globalSearchDeadlineRangeField ||
     input?.getAttribute?.("data-global-search-deadline-range-field") ||
@@ -164,7 +205,9 @@ function openGlobalSearchDeadlineRangePicker(controller, input, event, deps) {
   if (!filterId) {return false;}
   controller.deadlineCustomOpen = true;
   deps.consumeEvent(event);
+  bindGlobalSearchDeadlineRangePickerInput(controller, input, deps);
   if (!openDatePickerForInput(input)) {
+    cleanupGlobalSearchDeadlineRangePicker(controller);
     input.focus?.({ preventScroll: true });
   }
   return true;
@@ -200,6 +243,7 @@ function removeGlobalSearchActiveFilter(controller, chip, event, deps) {
 
 function closeOpenGlobalSearchFilterCategoryFromOutsideClick(event, controller, deps) {
   if (!controller.openFilterCategoryId) {return false;}
+  if (event.target?.closest?.("#date-picker-modal")) {return false;}
   const categoryId = getClosestGlobalSearchFilterCategoryId(event.target);
   if (categoryId === controller.openFilterCategoryId) {return false;}
   controller.openFilterCategoryId = "";

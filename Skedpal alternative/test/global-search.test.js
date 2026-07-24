@@ -260,6 +260,68 @@ class FakeDocument {
   }
 }
 
+function createFakeDatePickerModal() {
+  const modal = new FakeElement("div");
+  modal.id = "date-picker-modal";
+  modal.classList.add("hidden");
+  const nodes = {
+    subtitle: new FakeElement("div"),
+    summaryValue: new FakeElement("div"),
+    monthLabel: new FakeElement("div"),
+    grid: new FakeElement("div"),
+    quickSuggested: new FakeElement("div"),
+    suggestedCard: new FakeElement("div"),
+    quickSoon: new FakeElement("div"),
+    quickMonth: new FakeElement("div"),
+    quickLater: new FakeElement("div"),
+    prevBtn: new FakeElement("button"),
+    nextBtn: new FakeElement("button"),
+    jumpBtn: new FakeElement("button"),
+    timeSection: new FakeElement("div"),
+    timeToggle: new FakeElement("button"),
+    timeCaption: new FakeElement("div"),
+    timeQuick: new FakeElement("div"),
+    timeSpinner: new FakeElement("div"),
+    timeHour: new FakeElement("div"),
+    timeMinute: new FakeElement("div"),
+    timeMeridiem: new FakeElement("div"),
+    closeBtn: new FakeElement("button"),
+    cancelBtn: new FakeElement("button"),
+    applyBtn: new FakeElement("button"),
+    footer: new FakeElement("div"),
+    summaryHint: new FakeElement("div")
+  };
+  const selectorMap = new Map([
+    ["#date-picker-subtitle", nodes.subtitle],
+    ["#date-picker-summary-value", nodes.summaryValue],
+    ["#date-picker-month", nodes.monthLabel],
+    ["#date-picker-grid", nodes.grid],
+    ["#date-picker-quick-suggested", nodes.quickSuggested],
+    ["[data-test-skedpal='date-picker-card-suggested']", nodes.suggestedCard],
+    ["#date-picker-quick-soon", nodes.quickSoon],
+    ["#date-picker-quick-month", nodes.quickMonth],
+    ["#date-picker-quick-later", nodes.quickLater],
+    ["[data-date-picker-prev]", nodes.prevBtn],
+    ["[data-date-picker-next]", nodes.nextBtn],
+    ["#date-picker-jump", nodes.jumpBtn],
+    ["[data-test-skedpal='date-picker-time-section']", nodes.timeSection],
+    ["[data-test-skedpal='date-picker-time-toggle']", nodes.timeToggle],
+    ["[data-test-skedpal='date-picker-time-caption']", nodes.timeCaption],
+    ["#date-picker-time-quick", nodes.timeQuick],
+    ["[data-test-skedpal='date-picker-time-spinner']", nodes.timeSpinner],
+    ["[data-test-skedpal='date-picker-time-hour']", nodes.timeHour],
+    ["[data-test-skedpal='date-picker-time-minute']", nodes.timeMinute],
+    ["[data-test-skedpal='date-picker-time-meridiem']", nodes.timeMeridiem],
+    ["[data-date-picker-close]", nodes.closeBtn],
+    ["[data-date-picker-cancel]", nodes.cancelBtn],
+    ["[data-date-picker-apply]", nodes.applyBtn],
+    ["[data-test-skedpal='date-picker-footer']", nodes.footer],
+    ["[data-test-skedpal='date-picker-summary-hint']", nodes.summaryHint]
+  ]);
+  modal.querySelector = (selector) => selectorMap.get(selector) || null;
+  return { modal, nodes };
+}
+
 const previousDocument = global.document;
 const previousWindow = global.window;
 const importDocument = new FakeDocument();
@@ -323,6 +385,7 @@ const {
   handleGlobalSearchFiltersClick,
   handleGlobalSearchFiltersKeydown
 } = await import("../src/ui/global-search-filter-events.js");
+const { cleanupDatePicker } = await import("../src/ui/date-picker.js");
 const {
   buildGlobalSearchSavedFilterActions
 } = await import("../src/ui/global-search-saved-filter-persistence.js");
@@ -372,13 +435,23 @@ describe("global search", () => {
     state.taskSelectionAnchorId = "";
     state.bulkEditSelectionIds = [];
     state.bulkEditActive = false;
+    const windowListeners = new Map();
     global.window = {
       innerWidth: 1280,
-      innerHeight: 720
+      innerHeight: 720,
+      addEventListener(type, handler) {
+        windowListeners.set(type, handler);
+      },
+      removeEventListener(type, handler) {
+        if (windowListeners.get(type) === handler) {
+          windowListeners.delete(type);
+        }
+      }
     };
   });
 
   afterEach(() => {
+    cleanupDatePicker();
     if (typeof state.taskMenuCleanup === "function") {
       state.taskMenuCleanup();
     }
@@ -2898,6 +2971,8 @@ describe("global search", () => {
     invalidateGlobalSearchEntriesCache();
 
     const fakeDocument = new FakeDocument();
+    const datePicker = createFakeDatePickerModal();
+    fakeDocument.getElementById = (id) => (id === "date-picker-modal" ? datePicker.modal : null);
     global.document = fakeDocument;
 
     const trigger = new FakeElement("button");
@@ -3498,11 +3573,14 @@ describe("global search", () => {
       target: customDeadlineToggle
     });
     assert.ok(findByTestAttr(filters, "global-search-filter-date-range"));
-    const fromInput = findAllByTestAttr(filters, "global-search-filter-date-input")
+    let fromInput = findAllByTestAttr(filters, "global-search-filter-date-input")
       .find((node) => node.attributes?.["data-global-search-deadline-range-field"] === "deadlineFrom");
     assert.ok(fromInput);
     assert.strictEqual(fromInput.type, "text");
     assert.strictEqual(fromInput.readOnly, true);
+    assert.strictEqual(fromInput.value, todayKey);
+    assert.strictEqual(matchCount.textContent, "2 matches");
+    assert.ok(findByTestAttr(filters, "global-search-filter-clear"));
     assert.ok(fromInput.className.includes("field-input"));
     assert.strictEqual(fromInput.dataset.datePicker, "true");
     assert.strictEqual(fromInput.dataset.datePickerManual, "true");
@@ -3520,6 +3598,41 @@ describe("global search", () => {
     });
     assert.strictEqual(datePickerClickConsumed, true);
     assert.ok(findByTestAttr(filters, "global-search-filter-date-range"));
+    fromInput.dispatchEvent({ type: "date-picker-close" });
+    modal.listeners.click({
+      ...createHandledEvent(),
+      target: {
+        closest: (selector) => selector === "#date-picker-modal" ? {} : null
+      }
+    });
+    assert.ok(findByTestAttr(filters, "global-search-filter-date-range"));
+    let toInput = findAllByTestAttr(filters, "global-search-filter-date-input")
+      .find((node) => node.attributes?.["data-global-search-deadline-range-field"] === "deadlineTo");
+    assert.ok(toInput);
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: toInput
+    });
+    assert.ok(!datePicker.modal.classList.contains("hidden"));
+    datePicker.nodes.applyBtn.listeners.click();
+    toInput = findAllByTestAttr(filters, "global-search-filter-date-input")
+      .find((node) => node.attributes?.["data-global-search-deadline-range-field"] === "deadlineTo");
+    assert.strictEqual(toInput?.value, todayKey);
+    cleanupDatePicker();
+    fakeDocument.getElementById = () => null;
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: toInput
+    });
+    assert.strictEqual(fakeDocument.activeElement, toInput);
+    fakeDocument.getElementById = (id) => (id === "date-picker-modal" ? datePicker.modal : null);
+    toInput.value = "";
+    filters.listeners.change({
+      ...createHandledEvent(),
+      target: toInput
+    });
+    fromInput = findAllByTestAttr(filters, "global-search-filter-date-input")
+      .find((node) => node.attributes?.["data-global-search-deadline-range-field"] === "deadlineFrom");
     fromInput.value = tomorrowKey;
     filters.listeners.change({
       ...createHandledEvent(),
@@ -3655,6 +3768,7 @@ describe("global search", () => {
     );
 
     cleanup();
+    cleanupDatePicker();
   });
 
   it("renders large filtered task result sets in batches", async () => {

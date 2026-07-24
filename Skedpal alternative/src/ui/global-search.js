@@ -394,6 +394,7 @@ function createGlobalSearchController({ saveSettingsFn = null, openBulkEditBanne
     resultsRenderFrameId: null,
     resultsRenderToken: 0,
     resultsRenderingPending: false,
+    deadlineRangePickerCleanup: null,
     draggingSavedFilterId: "",
     savedFilterDropTarget: null,
     savedFilterDropAfter: false,
@@ -470,6 +471,7 @@ function handleGlobalSearchTaskMenuClick(controller, event) {
 }
 
 function closeGlobalSearchFilterCategoryFromModalClick(controller, event) {
+  if (event.target?.closest?.("#date-picker-modal")) {return;}
   if (!controller.openFilterCategoryId || event.target?.closest?.("[data-global-search-filter-category]")) {return;}
   controller.openFilterCategoryId = "";
   syncGlobalSearchFilterSurfaces(controller);
@@ -580,6 +582,8 @@ function registerGlobalSearchListeners(controller) {
     controller.disposed = true;
     clearGlobalSearchDebounce(controller);
     cancelGlobalSearchResultsRender(controller);
+    controller.deadlineRangePickerCleanup?.();
+    controller.deadlineRangePickerCleanup = null;
     clearGlobalSearchSelection();
     trigger.removeEventListener("click", handleTriggerClick);
     modal.removeEventListener("click", handleModalClick);

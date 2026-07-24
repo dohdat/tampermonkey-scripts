@@ -54,10 +54,17 @@ class FakeClassList {
   }
 }
 
-function createFakeCard(taskId) {
+function createFakeCard(taskId, options = {}) {
   return {
     dataset: { taskId },
-    classList: new FakeClassList()
+    classList: new FakeClassList(),
+    hidden: Boolean(options.hidden),
+    parentElement: options.parentElement || null,
+    style: options.style || {},
+    attributes: options.attributes || {},
+    getAttribute(name) {
+      return this.attributes[name];
+    }
   };
 }
 
@@ -225,6 +232,43 @@ describe("task selection utils", () => {
 
     assert.deepStrictEqual([...state.taskSelectionIds], ["t1"]);
     assert.strictEqual(state.taskSelectionAnchorId, "t1");
+  });
+
+  it("does not count selected task cards hidden by collapse state", () => {
+    const cards = [
+      createFakeCard("t1"),
+      createFakeCard("t2", { hidden: true }),
+      createFakeCard("t3", { attributes: { "aria-hidden": "true" } }),
+      createFakeCard("t4")
+    ];
+    cards[2].classList.add("sortable-selected");
+    domRefs.taskList = createTaskList(cards);
+    state.taskSelectionIds = new Set(["t1", "t2", "t3", "t4"]);
+    state.taskSelectionAnchorId = "t3";
+
+    syncTaskSelectionToDom();
+
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t4"]);
+    assert.strictEqual(state.taskSelectionAnchorId, "t4");
+    assert.strictEqual(domRefs.taskSelectionCount.textContent, "2 selected");
+    assert.deepStrictEqual(getSelectedTaskCards(), [cards[0], cards[3]]);
+  });
+
+  it("does not count selected task cards inside hidden containers", () => {
+    const collapsedBody = { style: { display: "none" }, parentElement: null };
+    const invisibleBody = { style: { visibility: "hidden" }, parentElement: null };
+    const cards = [
+      createFakeCard("t1"),
+      createFakeCard("t2", { parentElement: collapsedBody }),
+      createFakeCard("t3", { parentElement: invisibleBody })
+    ];
+    domRefs.taskList = createTaskList(cards);
+    state.taskSelectionIds = new Set(["t1", "t2", "t3"]);
+
+    refreshTaskSelectionUi();
+
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1"]);
+    assert.strictEqual(domRefs.taskSelectionCount.textContent, "1 selected");
   });
 
   it("selects all visible task cards on the page", () => {

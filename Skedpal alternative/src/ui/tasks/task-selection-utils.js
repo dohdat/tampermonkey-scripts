@@ -37,8 +37,30 @@ function getTaskCards() {
   return [...root.querySelectorAll(TASK_CARD_SELECTOR)];
 }
 
+function isTaskSelectionNodeHidden(node) {
+  return Boolean(
+    node?.hidden ||
+    node?.getAttribute?.("aria-hidden") === "true" ||
+    node?.classList?.contains?.("hidden") ||
+    node?.style?.display === "none" ||
+    node?.style?.visibility === "hidden"
+  );
+}
+
+function isTaskSelectionCardVisible(card) {
+  let node = card;
+  while (node) {
+    if (isTaskSelectionNodeHidden(node)) {return false;}
+    node = node.parentElement || null;
+  }
+  return true;
+}
+
 function getVisibleTaskIds() {
-  return getTaskCards().map(getTaskIdFromCard).filter(Boolean);
+  return getTaskCards()
+    .filter(isTaskSelectionCardVisible)
+    .map(getTaskIdFromCard)
+    .filter(Boolean);
 }
 
 function pruneSelectionState() {
@@ -213,10 +235,13 @@ function applySelectionGesture(taskId, event) {
 export function getSelectedTaskCards() {
   const selectedIds = ensureSelectionSet();
   if (selectedIds.size > 0) {
-    return getTaskCards().filter((card) => selectedIds.has(getTaskIdFromCard(card)));
+    return getTaskCards()
+      .filter(isTaskSelectionCardVisible)
+      .filter((card) => selectedIds.has(getTaskIdFromCard(card)));
   }
   if (!domRefs.taskList?.querySelectorAll) {return [];}
-  return [...domRefs.taskList.querySelectorAll(`.${TASK_SELECTED_CLASS}[data-task-id]`)];
+  return [...domRefs.taskList.querySelectorAll(`.${TASK_SELECTED_CLASS}[data-task-id]`)]
+    .filter(isTaskSelectionCardVisible);
 }
 
 export function getSelectedTaskIds() {

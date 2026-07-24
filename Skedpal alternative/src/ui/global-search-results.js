@@ -232,7 +232,7 @@ function createGlobalSearchTaskCardNode(entry, active, taskCardContext) {
   return taskCard;
 }
 
-function createGlobalSearchResultNode(controller, entry, taskCardContext = null) {
+export function createGlobalSearchResultNode(controller, entry, taskCardContext = null) {
   const wrap = document.createElement("div");
   wrap.className = "global-search-result-wrap relative";
   wrap.setAttribute("data-test-skedpal", "global-search-result-wrap");
@@ -352,6 +352,7 @@ function updateGlobalSearchResultButtonState(button, active) {
 }
 
 export function syncGlobalSearchActiveButton(controller, previousEntryId = "", modalOpen = isGlobalSearchModalOpen(controller)) {
+  controller.resultsVirtualizer?.ensureEntryRendered?.(controller.activeEntryId);
   if (previousEntryId && previousEntryId !== controller.activeEntryId) {
     updateGlobalSearchResultButtonState(controller.renderedButtons.get(previousEntryId), false);
   }

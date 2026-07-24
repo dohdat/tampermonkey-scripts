@@ -230,11 +230,14 @@ class FakeDocument {
   constructor() {
     this.listeners = {};
     this.body = new FakeElement("body");
+    this.body.ownerDocument = this;
     this.activeElement = null;
   }
 
   createElement(tagName) {
-    return new FakeElement(tagName);
+    const element = new FakeElement(tagName);
+    element.ownerDocument = this;
+    return element;
   }
 
   addEventListener(type, handler) {
@@ -400,6 +403,15 @@ const {
   setTaskSelectionRoot
 } = await import("../src/ui/tasks/task-selection-utils.js");
 const { initGlobalSearch } = await import("../src/ui/global-search.js");
+const {
+  destroyGlobalSearchResultsVirtualizer,
+  renderVirtualizedGlobalSearchResultGroups,
+  shouldVirtualizeGlobalSearchResults
+} = await import("../src/ui/global-search-virtualization.js");
+const {
+  cleanupTooltipController,
+  initTooltipController
+} = await import("../src/ui/tooltip.js");
 
 describe("global search", () => {
   beforeEach(() => {
@@ -451,6 +463,7 @@ describe("global search", () => {
   });
 
   afterEach(() => {
+    cleanupTooltipController();
     cleanupDatePicker();
     if (typeof state.taskMenuCleanup === "function") {
       state.taskMenuCleanup();
@@ -1782,6 +1795,38 @@ describe("global search", () => {
     assert.strictEqual(input.listeners.input, undefined);
     assert.strictEqual(results.listeners.click, undefined);
     assert.strictEqual(fakeDocument.listeners.keydown, undefined);
+  });
+
+  it("hides stale tooltips when opening global search", () => {
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const hoveredTask = new FakeElement("button");
+    hoveredTask.setAttribute("data-skedpal-tooltip", "Calendar task behind search");
+    fakeDocument.body.appendChild(hoveredTask);
+    initTooltipController();
+    fakeDocument.listeners.focusin({ target: hoveredTask });
+    const tooltip = fakeDocument.body.children.find((node) => node.id === "skedpal-ui-tooltip");
+    assert.ok(tooltip);
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+    trigger.listeners.click(createHandledEvent());
+
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+
+    cleanup();
   });
 
   it("keeps the modal open for inside clicks, focuses when reopened, and renders debounced empty input matches", async () => {
@@ -3787,7 +3832,7 @@ describe("global search", () => {
     cleanupDatePicker();
   });
 
-  it("renders large filtered task result sets in batches", async () => {
+  it("virtualizes large filtered task result sets", async () => {
     state.tasksCache = Array.from({ length: 65 }, (_, index) => ({
       id: `task-large-${index}`,
       title: `Large result ${index}`,
@@ -3829,25 +3874,275 @@ describe("global search", () => {
 
     filters.listeners.click({ target: priorityOption });
 
+    const renderedInitialResults = findAllGlobalSearchResults(results);
+    const virtualizedList = findByTestAttr(results, "global-search-virtualized-group-list");
+
     assert.strictEqual(matchCount.textContent, "65 matches");
-    assert.strictEqual(findAllGlobalSearchResults(results).length, 16);
-    assert.strictEqual(results.attributes["aria-busy"], "true");
-    assert.ok(results.classList.contains("global-search-results--pending"));
-
-    await waitForGlobalSearchRenderFrame();
-    assert.strictEqual(findAllGlobalSearchResults(results).length, 22);
-
-    for (let index = 0; index < 9 && findAllGlobalSearchResults(results).length < 65; index += 1) {
-      await waitForGlobalSearchRenderFrame();
-    }
-    assert.strictEqual(findAllGlobalSearchResults(results).length, 65);
+    assert.ok(virtualizedList);
+    assert.strictEqual(virtualizedList.dataset.globalSearchVirtualized, "true");
+    assert.ok(renderedInitialResults.length > 0);
+    assert.ok(renderedInitialResults.length < 65);
+    assert.strictEqual(renderedInitialResults[0].dataset.globalSearchEntryId, "task:task-large-0");
     assert.strictEqual(results.attributes["aria-busy"], "false");
     assert.ok(!results.classList.contains("global-search-results--pending"));
+
+    initTooltipController();
+    renderedInitialResults[0].setAttribute("data-skedpal-tooltip", "Scrolled result tooltip");
+    fakeDocument.listeners.focusin({ target: renderedInitialResults[0] });
+    const tooltip = fakeDocument.body.children.find((node) => node.id === "skedpal-ui-tooltip");
+    assert.ok(tooltip);
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+
+    const initialPaddingTop = virtualizedList.style.paddingTop;
+    results.scrollTop = 20;
+    results.listeners.scroll({ currentTarget: results });
+    await waitForGlobalSearchRenderFrame();
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(virtualizedList.style.paddingTop, initialPaddingTop);
+    assert.strictEqual(findAllGlobalSearchResults(results)[0], renderedInitialResults[0]);
+
+    results.scrollTop = 2600;
+    results.listeners.scroll({ currentTarget: results });
+    await waitForGlobalSearchRenderFrame();
+
+    const renderedScrolledResults = findAllGlobalSearchResults(results);
+    assert.ok(renderedScrolledResults.length > 0);
+    assert.ok(renderedScrolledResults.length < 65);
+    assert.notStrictEqual(renderedScrolledResults[0].dataset.globalSearchEntryId, "task:task-large-0");
+    assert.ok(Number.parseInt(virtualizedList.style.paddingTop, 10) > 0);
 
     cleanup();
   });
 
-  it("cancels pending large result renders when filters change", async () => {
+  it("keeps keyboard navigation usable with virtualized result sets", async () => {
+    state.tasksCache = Array.from({ length: 65 }, (_, index) => ({
+      id: `task-nav-${index}`,
+      title: `Keyboard result ${index}`,
+      priority: 3,
+      durationMin: 30,
+      completed: false,
+      deleted: false
+    }));
+    state.taskTemplatesCache = [];
+    state.tasksTimeMapsCache = [];
+    state.settingsCache = { sections: [], subsections: {} };
+    invalidateGlobalSearchEntriesCache();
+
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const filterToggle = new FakeElement("button");
+    const filters = new FakeElement("div");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchFilterToggle = filterToggle;
+    domRefs.globalSearchFilters = filters;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+    trigger.listeners.click(createHandledEvent());
+    filterToggle.listeners.click(createHandledEvent());
+    const priorityOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "3");
+    filters.listeners.click({ target: priorityOption });
+
+    results.scrollTop = 2600;
+    results.listeners.scroll({ currentTarget: results });
+    await waitForGlobalSearchRenderFrame();
+    assert.strictEqual(
+      findAllGlobalSearchResults(results).some((node) => node.dataset.globalSearchEntryId === "task:task-nav-0"),
+      false
+    );
+
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "ArrowUp" }));
+
+    assert.strictEqual(input.attributes["aria-activedescendant"], "global-search-result-task:task-nav-64");
+    assert.ok(findAllGlobalSearchResults(results).some((node) => node.dataset.globalSearchEntryId === "task:task-nav-64"));
+    assert.ok(findAllGlobalSearchResults(results).length < 65);
+
+    cleanup();
+  });
+
+  it("covers virtualizer defensive paths and teardown", async () => {
+    const previousResizeObserver = global.ResizeObserver;
+    const previousGetComputedStyle = global.getComputedStyle;
+    let resizeObserver = null;
+    let resizeHandler = null;
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+    global.window = {
+      innerHeight: 80,
+      addEventListener(type, handler) {
+        if (type === "resize") {
+          resizeHandler = handler;
+        }
+      },
+      removeEventListener(type, handler) {
+        if (type === "resize" && resizeHandler === handler) {
+          resizeHandler = null;
+        }
+      }
+    };
+    global.getComputedStyle = () => ({ rowGap: "6px", gap: "6px" });
+    global.ResizeObserver = class {
+      constructor(callback) {
+        this.callback = callback;
+        this.disconnected = false;
+        resizeObserver = this;
+      }
+
+      observe() {}
+
+      disconnect() {
+        this.disconnected = true;
+      }
+    };
+
+    state.tasksCache = Array.from({ length: 45 }, (_, index) => ({
+      id: `task-virtual-${index}`,
+      title: `Virtual task ${index}`,
+      priority: 3,
+      durationMin: 30,
+      completed: false,
+      deleted: false
+    }));
+    state.taskSelectionIds = new Set(["task-virtual-25"]);
+    const entries = state.tasksCache.map((task) => ({
+      id: `task:${task.id}`,
+      kind: "task",
+      group: "Tasks",
+      title: task.title,
+      payload: { taskId: task.id, priority: task.priority }
+    }));
+    const results = new FakeElement("div");
+    results.clientHeight = 80;
+    results.scrollTop = 0;
+    const modal = new FakeElement("div");
+    const input = new FakeElement("input");
+    const controller = {
+      nodes: {
+        results,
+        modal,
+        input,
+        selectedCount: new FakeElement("div"),
+        selectAll: new FakeElement("button"),
+        bulkEdit: new FakeElement("button")
+      },
+      currentEntries: entries,
+      renderedButtons: new Map(),
+      activeEntryId: "",
+      resultsVirtualizer: null
+    };
+
+    assert.strictEqual(shouldVirtualizeGlobalSearchResults(40), false);
+    assert.strictEqual(shouldVirtualizeGlobalSearchResults(41), true);
+
+    renderVirtualizedGlobalSearchResultGroups(controller, [{ group: "Tasks", entries }]);
+    assert.ok(controller.resultsVirtualizer);
+    assert.ok(resizeObserver);
+    assert.strictEqual(
+      findAllGlobalSearchResults(results).some((node) => node.dataset.globalSearchEntryId === "task:task-virtual-25"),
+      false
+    );
+    assert.ok(findAllGlobalSearchResults(results).length < 45);
+    assert.strictEqual(controller.resultsVirtualizer.ensureEntryRendered(""), false);
+    assert.strictEqual(controller.resultsVirtualizer.scrollEntryIntoView("missing"), false);
+
+    const firstResult = findAllGlobalSearchResults(results)[0];
+    resizeObserver.callback([
+      { target: firstResult, contentRect: { height: 60 } },
+      { target: new FakeElement("div"), contentRect: { height: 42 } }
+    ]);
+    resizeHandler();
+    assert.ok(controller.resultsVirtualizer.frameId !== null);
+    destroyGlobalSearchResultsVirtualizer(controller);
+
+    assert.strictEqual(controller.resultsVirtualizer, null);
+    assert.strictEqual(resizeHandler, null);
+    assert.strictEqual(resizeObserver.disconnected, true);
+
+    global.ResizeObserver = previousResizeObserver;
+    global.getComputedStyle = previousGetComputedStyle;
+  });
+
+  it("handles virtualizer alternate geometry and non-task entries", async () => {
+    const previousGetComputedStyle = global.getComputedStyle;
+    const previousWindow = global.window;
+    let resizeHandler = null;
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+    global.window = {
+      innerHeight: 120,
+      addEventListener(type, handler) {
+        if (type === "resize") {
+          resizeHandler = handler;
+        }
+      },
+      removeEventListener(type, handler) {
+        if (type === "resize" && resizeHandler === handler) {
+          resizeHandler = null;
+        }
+      }
+    };
+    global.getComputedStyle = () => ({ rowGap: "", gap: "auto" });
+
+    const entries = Array.from({ length: 45 }, (_, index) => ({
+      id: `view:virtual-${index}`,
+      kind: "view",
+      group: "Views",
+      title: `Virtual view ${index}`
+    }));
+    const results = new FakeElement("div");
+    results.scrollTop = 0;
+    results.getBoundingClientRect = () => ({ top: 10, height: 90 });
+    const controller = {
+      nodes: {
+        results,
+        modal: new FakeElement("div"),
+        input: new FakeElement("input"),
+        selectedCount: new FakeElement("div"),
+        selectAll: new FakeElement("button"),
+        bulkEdit: new FakeElement("button")
+      },
+      currentEntries: entries,
+      renderedButtons: new Map(),
+      activeEntryId: "",
+      resultsVirtualizer: null
+    };
+
+    renderVirtualizedGlobalSearchResultGroups(controller, [{ group: "Views", entries }]);
+    const virtualizedList = findByTestAttr(results, "global-search-virtualized-group-list");
+    assert.ok(virtualizedList);
+    virtualizedList.getBoundingClientRect = () => ({ top: 34 });
+    controller.resultsVirtualizer.update(true);
+    controller.resultsVirtualizer.update();
+
+    assert.strictEqual(controller.resultsVirtualizer.ensureEntryRendered("view:virtual-44"), true);
+    assert.ok(results.scrollTop > 0);
+    const scrolledDownTop = results.scrollTop;
+    virtualizedList.offsetTop = 20;
+    assert.strictEqual(controller.resultsVirtualizer.scrollEntryIntoView("view:virtual-0"), true);
+    assert.ok(results.scrollTop < scrolledDownTop);
+
+    results.listeners.scroll({ currentTarget: new FakeElement("div") });
+    assert.strictEqual(controller.resultsVirtualizer.frameId, null);
+    resizeHandler();
+    assert.ok(controller.resultsVirtualizer.frameId !== null);
+    destroyGlobalSearchResultsVirtualizer(controller);
+
+    assert.strictEqual(controller.resultsVirtualizer, null);
+    assert.strictEqual(resizeHandler, null);
+    global.getComputedStyle = previousGetComputedStyle;
+    global.window = previousWindow;
+  });
+
+  it("destroys virtualized large result renders when filters change", async () => {
     state.tasksCache = Array.from({ length: 65 }, (_, index) => ({
       id: `task-cancel-${index}`,
       title: `Cancelable result ${index}`,
@@ -3887,8 +4182,9 @@ describe("global search", () => {
       .find((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "3");
     assert.ok(priorityOption);
     filters.listeners.click({ target: priorityOption });
-    assert.strictEqual(findAllGlobalSearchResults(results).length, 16);
-    assert.ok(results.classList.contains("global-search-results--pending"));
+    assert.ok(findByTestAttr(results, "global-search-virtualized-group-list"));
+    assert.ok(findAllGlobalSearchResults(results).length < 65);
+    assert.ok(!results.classList.contains("global-search-results--pending"));
 
     const selectedPriorityOption = findAllByTestAttr(filters, "global-search-filter-option")
       .find((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "3");
@@ -3898,6 +4194,7 @@ describe("global search", () => {
 
     await waitForGlobalSearchRenderFrame();
     assert.ok(findAllGlobalSearchResults(results).length <= 18);
+    assert.strictEqual(findByTestAttr(results, "global-search-virtualized-group-list"), null);
     assert.ok(
       findAllGlobalSearchResults(results)
         .every((node) => !String(node.dataset.globalSearchEntryId || "").startsWith("task:task-cancel-"))

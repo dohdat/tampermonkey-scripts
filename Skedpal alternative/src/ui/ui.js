@@ -26,6 +26,17 @@ export function openTaskForm(options = {}) {
         return;
       }
     }
+    const focusTargetIdByName = {
+      duration: "task-duration",
+      minBlock: "task-min-block"
+    };
+    const focusTargetId = focusTargetIdByName[focusTarget] || "";
+    const focusTargetNode = focusTargetId ? document.getElementById(focusTargetId) : null;
+    if (focusTargetNode) {
+      focusTargetNode.focus?.();
+      focusTargetNode.select?.();
+      return;
+    }
     document.getElementById("task-title")?.focus();
   }, FIFTY);
 }

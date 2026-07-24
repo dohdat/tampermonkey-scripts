@@ -441,6 +441,69 @@ describe("scheduler", () => {
     assert.strictEqual(byTask.get("group-later").end.getMinutes(), 30);
   });
 
+  it("revalidates a task batch before placing the first member", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    now.setHours(7, 0, 0, 0);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: [
+          { day: now.getDay(), startTime: "07:15", endTime: "10:00" }
+        ]
+      }
+    ];
+    const tasks = [
+      {
+        id: "walk",
+        title: "Go for a walk with Cece",
+        durationMin: 60,
+        minBlockMin: 60,
+        priority: 6,
+        timeMapIds: ["tm-1"],
+        startFrom: shiftDate(now, 0, 8, 0),
+        deadline: shiftDate(now, 0, 23, 59)
+      },
+      {
+        id: "wash",
+        title: "Wash clothes",
+        durationMin: 45,
+        minBlockMin: 45,
+        priority: 5,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59),
+        scheduleGroupId: "laundry-batch",
+        scheduleGroupName: "Laundry batch"
+      },
+      {
+        id: "dry",
+        title: "Dry clothes",
+        durationMin: 15,
+        minBlockMin: 15,
+        priority: 4,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59),
+        scheduleGroupId: "laundry-batch",
+        scheduleGroupName: "Laundry batch"
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    const byTask = new Map(result.scheduled.map((placement) => [placement.taskId, placement]));
+    assert.strictEqual(byTask.get("walk").start.getHours(), 8);
+    assert.strictEqual(byTask.get("wash").start.getHours(), 9);
+    assert.strictEqual(byTask.get("wash").start.getMinutes(), 0);
+    assert.strictEqual(byTask.get("wash").end.getTime(), byTask.get("dry").start.getTime());
+    assert.strictEqual(byTask.get("dry").end.getHours(), 10);
+    assert.strictEqual(byTask.get("dry").end.getMinutes(), 0);
+  });
+
   it("keeps task batch members from splitting when the full batch cannot fit together", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     now.setHours(7, 30, 0, 0);

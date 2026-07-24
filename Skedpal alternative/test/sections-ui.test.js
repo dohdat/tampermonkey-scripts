@@ -2697,7 +2697,8 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-subsection").value, "");
   });
 
-  it("opens task edit directly and by task id", () => {
+  it("opens task edit directly and by task id", async () => {
+    const originalSetTimeout = global.setTimeout;
     state.tasksTimeMapsCache = [{ id: "tm-1", name: "Morning", color: "#22c55e" }];
     const task = {
       id: "task-1",
@@ -2718,52 +2719,71 @@ describe("sections ui", () => {
       subtaskScheduleMode: "sequential"
     };
     state.tasksCache = [task, { id: "child-1", subtaskParentId: "task-1" }];
+    domRefs.taskFormWrap = elementMap.get("task-form-wrap");
     elementMap.get("task-deadline-clear").classList.add("hidden");
     elementMap.get("task-start-from-clear").classList.add("hidden");
 
-    openTaskEdit(null, { switchView: false });
-    assert.strictEqual(elementMap.get("task-id").value, "");
+    try {
+      openTaskEdit(null, { switchView: false });
+      assert.strictEqual(elementMap.get("task-id").value, "");
 
-    openTaskEdit(task, { switchView: false, focusNotes: true });
+      openTaskEdit(task, { switchView: false, focusNotes: true });
 
-    assert.strictEqual(elementMap.get("task-id").value, "task-1");
-    assert.strictEqual(elementMap.get("task-modal-title").textContent, "Edit task");
-    assert.strictEqual(elementMap.get("task-title").value, "Write spec");
-    assert.strictEqual(elementMap.get("task-link").value, "https://example.com/spec");
-    assert.ok(elementMap.get("task-notes").value.includes("Review acceptance criteria"));
-    assert.strictEqual(elementMap.get("task-duration").value, "1h");
-    assert.strictEqual(elementMap.get("task-min-block").value, "20m");
-    assert.strictEqual(elementMap.get("task-priority").value, "5");
-    assert.strictEqual(elementMap.get("task-deadline").value, "2026-03-10");
-    assert.strictEqual(elementMap.get("task-start-from").value, "2026-03-05");
-    assert.match(elementMap.get("task-created-helper").textContent, /^Created /);
-    assert.strictEqual(elementMap.get("task-created-helper").classList.contains("hidden"), false);
-    assert.strictEqual(elementMap.get("task-deadline-clear").classList.contains("hidden"), false);
-    assert.strictEqual(elementMap.get("task-start-from-clear").classList.contains("hidden"), false);
-    assert.strictEqual(elementMap.get("task-subtask-schedule-wrap").classList.contains("hidden"), false);
-    assert.strictEqual(elementMap.get("task-subtask-schedule").value, "sequential");
+      assert.strictEqual(elementMap.get("task-id").value, "task-1");
+      assert.strictEqual(elementMap.get("task-modal-title").textContent, "Edit task");
+      assert.strictEqual(elementMap.get("task-title").value, "Write spec");
+      assert.strictEqual(elementMap.get("task-link").value, "https://example.com/spec");
+      assert.ok(elementMap.get("task-notes").value.includes("Review acceptance criteria"));
+      assert.strictEqual(elementMap.get("task-duration").value, "1h");
+      assert.strictEqual(elementMap.get("task-min-block").value, "20m");
+      assert.strictEqual(elementMap.get("task-priority").value, "5");
+      assert.strictEqual(elementMap.get("task-deadline").value, "2026-03-10");
+      assert.strictEqual(elementMap.get("task-start-from").value, "2026-03-05");
+      assert.match(elementMap.get("task-created-helper").textContent, /^Created /);
+      assert.strictEqual(elementMap.get("task-created-helper").classList.contains("hidden"), false);
+      assert.strictEqual(elementMap.get("task-deadline-clear").classList.contains("hidden"), false);
+      assert.strictEqual(elementMap.get("task-start-from-clear").classList.contains("hidden"), false);
+      assert.strictEqual(elementMap.get("task-subtask-schedule-wrap").classList.contains("hidden"), false);
+      assert.strictEqual(elementMap.get("task-subtask-schedule").value, "sequential");
 
-    elementMap.get("task-id").value = "";
-    openTaskEditById("missing", { switchView: false });
-    assert.strictEqual(elementMap.get("task-id").value, "");
+      elementMap.get("task-duration")._focused = false;
+      elementMap.get("task-duration")._selected = false;
+      openTaskEditById("task-1", { switchView: false, focusTarget: "duration" });
+      await new Promise((resolve) => originalSetTimeout(resolve, 70));
+      assert.strictEqual(elementMap.get("task-duration")._focused, true);
+      assert.strictEqual(elementMap.get("task-duration")._selected, true);
 
-    openTaskEditById("task-1", { switchView: false });
-    assert.strictEqual(elementMap.get("task-id").value, "task-1");
+      elementMap.get("task-min-block")._focused = false;
+      elementMap.get("task-min-block")._selected = false;
+      openTaskEditById("task-1", { switchView: false, focusTarget: "minBlock" });
+      await new Promise((resolve) => originalSetTimeout(resolve, 70));
+      assert.strictEqual(elementMap.get("task-min-block")._focused, true);
+      assert.strictEqual(elementMap.get("task-min-block")._selected, true);
 
-    openTaskEditById("task-1");
+      elementMap.get("task-id").value = "";
+      openTaskEditById("missing", { switchView: false });
+      assert.strictEqual(elementMap.get("task-id").value, "");
 
-    state.tasksCache = [{ id: "task-2", title: "Minimal edit task", durationMin: 30 }];
-    openTaskEditById("task-2", { switchView: false });
-    assert.strictEqual(elementMap.get("task-link").value, "");
-    assert.strictEqual(elementMap.get("task-notes").value, "");
-    assert.strictEqual(elementMap.get("task-min-block").value, "15m");
-    assert.strictEqual(elementMap.get("task-priority").value, "3");
-    assert.strictEqual(elementMap.get("task-deadline").value, "");
-    assert.strictEqual(elementMap.get("task-start-from").value, "");
-    assert.strictEqual(elementMap.get("task-created-helper").textContent, "");
-    assert.strictEqual(elementMap.get("task-created-helper").classList.contains("hidden"), true);
-    assert.strictEqual(elementMap.get("task-deadline-clear").classList.contains("hidden"), true);
-    assert.strictEqual(elementMap.get("task-start-from-clear").classList.contains("hidden"), true);
+      openTaskEditById("task-1", { switchView: false });
+      assert.strictEqual(elementMap.get("task-id").value, "task-1");
+
+      openTaskEditById("task-1");
+
+      state.tasksCache = [{ id: "task-2", title: "Minimal edit task", durationMin: 30 }];
+      openTaskEditById("task-2", { switchView: false });
+      assert.strictEqual(elementMap.get("task-link").value, "");
+      assert.strictEqual(elementMap.get("task-notes").value, "");
+      assert.strictEqual(elementMap.get("task-min-block").value, "15m");
+      assert.strictEqual(elementMap.get("task-priority").value, "3");
+      assert.strictEqual(elementMap.get("task-deadline").value, "");
+      assert.strictEqual(elementMap.get("task-start-from").value, "");
+      assert.strictEqual(elementMap.get("task-created-helper").textContent, "");
+      assert.strictEqual(elementMap.get("task-created-helper").classList.contains("hidden"), true);
+      assert.strictEqual(elementMap.get("task-deadline-clear").classList.contains("hidden"), true);
+      assert.strictEqual(elementMap.get("task-start-from-clear").classList.contains("hidden"), true);
+    } finally {
+      global.setTimeout = originalSetTimeout;
+    }
   });
 
   it("opens template editors with template-specific modal copy", () => {

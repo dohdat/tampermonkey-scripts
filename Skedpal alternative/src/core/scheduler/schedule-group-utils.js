@@ -303,6 +303,125 @@ function placeDynamicGroupPlan(task, freeSlots, now, options, plan, state) {
   );
 }
 
+function replaceScheduleGroupPlan(state, dynamicPlan) {
+  state.scheduleGroupPlanById.set(state.groupId, dynamicPlan);
+  state.scheduleGroupDateById.set(state.groupId, dynamicPlan.dateKey);
+}
+
+function resolveCurrentGroupPlan(task, now, options, plan, state) {
+  if (!plan) {return null;}
+  if (!isFirstGroupPlanCandidate(task, plan) || !Array.isArray(options.allSlots) || !options.allSlots.length) {
+    return plan;
+  }
+  const dynamicPlan = findDynamicGroupPlan(
+    task,
+    state.groupId,
+    options.allSlots,
+    now,
+    plan,
+    {
+      ...state.context,
+      placeTaskInSlots: state.placeTaskInSlots,
+      busy: options.busy || state.context.busy || []
+    }
+  );
+  if (!dynamicPlan) {return null;}
+  replaceScheduleGroupPlan(state, dynamicPlan);
+  return dynamicPlan;
+}
+
+function placeCurrentGroupPlan(task, freeSlots, preferredSlots, now, options, plan, state) {
+  const currentPlan = resolveCurrentGroupPlan(task, now, options, plan, state);
+  if (!currentPlan) {return null;}
+  const currentSlots = currentPlan === plan ? preferredSlots : getSlotsForScheduleGroupDate(freeSlots, currentPlan.dateKey);
+  return placeExistingGroupPlan(task, currentSlots, now, options, currentPlan, state);
+}
+
+function buildFailedPlacementResult() {
+  return { success: false, placements: [] };
+}
+
+function shouldRequireConsecutiveGroupPlan(task, scheduleGroupPlanKeyByCandidateKey) {
+  return Boolean(scheduleGroupPlanKeyByCandidateKey?.has?.(getCandidateKey(task)));
+}
+
+function buildScheduleGroupPlacementState({
+  context,
+  groupId,
+  nextStartById,
+  placeTaskInSlots,
+  scheduleGroupDateById,
+  scheduleGroupPlanById
+}) {
+  return { context, groupId, nextStartById, placeTaskInSlots, scheduleGroupDateById, scheduleGroupPlanById };
+}
+
+function placeTaskOnPreferredScheduleGroupDate({
+  task,
+  freeSlots,
+  now,
+  options,
+  plan,
+  state,
+  preferredSlots,
+  requiresConsecutiveGroupPlan,
+  scheduleGroupDateById,
+  scheduleGroupPlanKeyByCandidateKey
+}) {
+  if (!preferredSlots.length) {return null;}
+  const planResult = placeCurrentGroupPlan(task, freeSlots, preferredSlots, now, options, plan, state) ||
+    placeDynamicGroupPlan(task, freeSlots, now, options, plan, state);
+  if (requiresConsecutiveGroupPlan && !planResult?.success) {
+    return buildFailedPlacementResult();
+  }
+  const preferredResult = planResult || placeScheduleGroupTaskInSingleBlock(
+    task,
+    preferredSlots,
+    now,
+    options,
+    state.placeTaskInSlots
+  );
+  if (!preferredResult.success) {return null;}
+  recordScheduleGroupDate(task, preferredResult, scheduleGroupDateById, scheduleGroupPlanKeyByCandidateKey);
+  return preferredResult;
+}
+
+function placeScheduleGroupTaskWithPreference({
+  task,
+  freeSlots,
+  now,
+  options,
+  state,
+  plan,
+  requiresConsecutiveGroupPlan,
+  scheduleGroupDateById,
+  scheduleGroupPlanKeyByCandidateKey
+}) {
+  if (requiresConsecutiveGroupPlan && !plan) {
+    return buildFailedPlacementResult();
+  }
+  const preferredDateKey = scheduleGroupDateById.get(state.groupId) || "";
+  const preferredResult = placeTaskOnPreferredScheduleGroupDate({
+    task,
+    freeSlots,
+    now,
+    options,
+    plan,
+    state,
+    preferredSlots: getSlotsForScheduleGroupDate(freeSlots, preferredDateKey),
+    requiresConsecutiveGroupPlan,
+    scheduleGroupDateById,
+    scheduleGroupPlanKeyByCandidateKey
+  });
+  if (preferredResult) {return preferredResult;}
+  if (requiresConsecutiveGroupPlan) {
+    return buildFailedPlacementResult();
+  }
+  const result = placeScheduleGroupTaskInSingleBlock(task, freeSlots, now, options, state.placeTaskInSlots);
+  recordScheduleGroupDate(task, result, scheduleGroupDateById, scheduleGroupPlanKeyByCandidateKey);
+  return result;
+}
+
 export function buildScheduleGroupPlacementFn(
   placeTaskInSlots,
   scheduleGroupDateById,
@@ -319,27 +438,26 @@ export function buildScheduleGroupPlacementFn(
       return placeScheduleGroupTaskInSingleBlock(task, freeSlots, now, options, placeTaskInSlots);
     }
     const groupId = getEffectiveScheduleGroupId(task, scheduleGroupPlanKeyByCandidateKey);
-    const preferredDateKey = scheduleGroupDateById.get(groupId) || "";
-    const preferredSlots = getSlotsForScheduleGroupDate(freeSlots, preferredDateKey);
-    if (preferredSlots.length) {
-      const plan = scheduleGroupPlanById.get(groupId) || null;
-      const state = { context, groupId, nextStartById, placeTaskInSlots, scheduleGroupDateById, scheduleGroupPlanById };
-      const planResult = placeExistingGroupPlan(task, preferredSlots, now, options, plan, state) ||
-        placeDynamicGroupPlan(task, freeSlots, now, options, plan, state);
-      const preferredResult = planResult || placeScheduleGroupTaskInSingleBlock(
-        task,
-        preferredSlots,
-        now,
-        options,
-        placeTaskInSlots
-      );
-      if (preferredResult.success) {
-        recordScheduleGroupDate(task, preferredResult, scheduleGroupDateById, scheduleGroupPlanKeyByCandidateKey);
-        return preferredResult;
-      }
-    }
-    const result = placeScheduleGroupTaskInSingleBlock(task, freeSlots, now, options, placeTaskInSlots);
-    recordScheduleGroupDate(task, result, scheduleGroupDateById, scheduleGroupPlanKeyByCandidateKey);
-    return result;
+    const requiresConsecutiveGroupPlan = shouldRequireConsecutiveGroupPlan(task, scheduleGroupPlanKeyByCandidateKey);
+    const plan = scheduleGroupPlanById.get(groupId) || null;
+    const state = buildScheduleGroupPlacementState({
+      context,
+      groupId,
+      nextStartById,
+      placeTaskInSlots,
+      scheduleGroupDateById,
+      scheduleGroupPlanById
+    });
+    return placeScheduleGroupTaskWithPreference({
+      task,
+      freeSlots,
+      now,
+      options,
+      state,
+      plan,
+      requiresConsecutiveGroupPlan,
+      scheduleGroupDateById,
+      scheduleGroupPlanKeyByCandidateKey
+    });
   };
 }

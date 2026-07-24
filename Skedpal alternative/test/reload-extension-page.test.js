@@ -49,7 +49,9 @@ describe("extension reload helper", () => {
     assert.match(script, /markup\.replace\(sourcePageScript, bundledPageScript\)/);
     assert.match(script, /const bundledPageScript = "\.\.\/src\/ui\/page\.bundle\.js"/);
     assert.match(script, /SKEDPAL_RUNTIME_OAUTH_CLIENT_ID/);
-    assert.match(script, /Applied runtime OAuth client override/);
+    assert.match(script, /SKEDPAL_RUNTIME_MANIFEST_KEY/);
+    assert.match(script, /manifest\.key = runtimeManifestKey/);
+    assert.match(script, /Applied runtime manifest override/);
   });
 
   it("can stamp a release-only OAuth client into the synced runtime manifest", async function () {
@@ -80,6 +82,53 @@ describe("extension reload helper", () => {
     } finally {
       await fs.rm(runtimeDir, { recursive: true, force: true });
     }
+  });
+
+  it("can stamp a release-only manifest key into the synced runtime manifest", async function () {
+    this.timeout(10000);
+
+    const manifestKey = Buffer.from("fake-public-key").toString("base64");
+    const runtimeDir = path.join(rootDir, `out-runtime-key-test-${process.pid}-${Date.now()}`);
+
+    try {
+      await execFileAsync(process.execPath, [path.join(rootDir, "scripts", "sync-runtime.mjs")], {
+        cwd: rootDir,
+        env: {
+          ...process.env,
+          SKEDPAL_RUNTIME_DIR: runtimeDir,
+          SKEDPAL_RUNTIME_MANIFEST_KEY: manifestKey
+        }
+      });
+
+      const [runtimeManifestText, sourceManifestText] = await Promise.all([
+        fs.readFile(path.join(runtimeDir, "manifest.json"), "utf8"),
+        fs.readFile(path.join(rootDir, "manifest.json"), "utf8")
+      ]);
+      const runtimeManifest = JSON.parse(runtimeManifestText);
+      const sourceManifest = JSON.parse(sourceManifestText);
+
+      assert.equal(runtimeManifest.key, manifestKey);
+      assert.equal(sourceManifest.key, undefined);
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
+    }
+  });
+
+  it("exposes a Web Store auth smoke test command", async () => {
+    const [packageText, script] = await Promise.all([
+      fs.readFile(path.join(rootDir, "package.json"), "utf8"),
+      fs.readFile(path.join(rootDir, "scripts", "smoke-webstore-auth.ps1"), "utf8")
+    ]);
+    const packageJson = JSON.parse(packageText);
+
+    assert.equal(
+      packageJson.scripts["smoke:webstore-auth"],
+      "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-webstore-auth.ps1"
+    );
+    assert.match(script, /SKEDPAL_WEBSTORE_MANIFEST_KEY/);
+    assert.match(script, /ConvertTo-ExtensionId/);
+    assert.match(script, /oenjkbhicgdadcjgimdadiopgahcfkii/);
+    assert.match(script, /Settings > Google Calendar > Sign in/);
   });
 
   it("targets regular Chrome without forcing the debug profile", async () => {

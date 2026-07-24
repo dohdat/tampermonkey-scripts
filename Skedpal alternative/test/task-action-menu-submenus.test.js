@@ -94,24 +94,28 @@ describe("task action menu submenus", () => {
     assert.strictEqual(findByTestAttr(wrap, "task-menu-priority-option-5-check"), null);
   });
 
-  it("includes custom duration values in the duration submenu", () => {
+  it("limits duration submenu presets and opens full edit for custom values", () => {
     const [wrap] = buildDurationTaskMenuItem({
       id: "task-2",
       durationMin: 25
     });
-    const customDurationOption = findByTestAttr(wrap, "task-menu-duration-option-25");
+    const customDurationOption = findByTestAttr(wrap, "task-menu-duration-option-custom");
     const sevenHourDurationOption = findByTestAttr(wrap, "task-menu-duration-option-420");
     const durationPanel = findByTestAttr(wrap, "task-menu-duration-panel");
 
     assert.ok(customDurationOption);
-    assert.strictEqual(customDurationOption.textContent, "25m");
-    assert.ok(sevenHourDurationOption);
-    assert.strictEqual(sevenHourDurationOption.textContent, "7h");
-    assert.strictEqual(durationPanel.style.maxHeight, "220px");
-    assert.strictEqual(durationPanel.style.overflowY, "auto");
+    assert.strictEqual(customDurationOption.textContent, "Custom...");
+    assert.strictEqual(customDurationOption.dataset.openTaskDurationEditor, "task-2");
+    assert.ok(findByTestAttr(wrap, "task-menu-duration-option-120"));
+    assert.strictEqual(findByTestAttr(wrap, "task-menu-duration-option-150"), null);
+    assert.strictEqual(sevenHourDurationOption, null);
+    assert.strictEqual(durationPanel.children.length, 7);
+    assert.strictEqual(durationPanel.children[6], customDurationOption);
+    assert.strictEqual(durationPanel.style.maxHeight, undefined);
+    assert.strictEqual(durationPanel.style.overflowY, undefined);
   });
 
-  it("uses the same option set as duration for min duration and keeps the current value active", () => {
+  it("limits min duration submenu presets and opens full edit for custom values", () => {
     const [wrap] = buildMinDurationTaskMenuItem({
       id: "task-2b",
       durationMin: 45,
@@ -119,20 +123,24 @@ describe("task action menu submenus", () => {
     });
     const minDurationToggle = findByTestAttr(wrap, "task-menu-min-duration");
     const activeMinDuration = findByTestAttr(wrap, "task-menu-min-duration-option-30");
-    const tooLargeOption = findByTestAttr(wrap, "task-menu-min-duration-option-60");
+    const customMinDurationOption = findByTestAttr(wrap, "task-menu-min-duration-option-custom");
     const sevenHourDurationOption = findByTestAttr(wrap, "task-menu-min-duration-option-420");
     const minDurationPanel = findByTestAttr(wrap, "task-menu-min-duration-panel");
 
     assert.ok(minDurationToggle);
     assert.ok(minDurationToggle.innerHTML.includes("30m"));
+    assert.ok(customMinDurationOption);
+    assert.strictEqual(customMinDurationOption.textContent, "Custom...");
+    assert.strictEqual(customMinDurationOption.dataset.openTaskMinDurationEditor, "task-2b");
     assert.ok(activeMinDuration);
     assert.strictEqual(activeMinDuration.attributes["aria-pressed"], "true");
-    assert.ok(tooLargeOption);
-    assert.strictEqual(tooLargeOption.textContent, "1h");
-    assert.ok(sevenHourDurationOption);
-    assert.strictEqual(sevenHourDurationOption.textContent, "7h");
-    assert.strictEqual(minDurationPanel.style.maxHeight, "220px");
-    assert.strictEqual(minDurationPanel.style.overflowY, "auto");
+    assert.ok(findByTestAttr(wrap, "task-menu-min-duration-option-120"));
+    assert.strictEqual(findByTestAttr(wrap, "task-menu-min-duration-option-150"), null);
+    assert.strictEqual(sevenHourDurationOption, null);
+    assert.strictEqual(minDurationPanel.children.length, 7);
+    assert.strictEqual(minDurationPanel.children[6], customMinDurationOption);
+    assert.strictEqual(minDurationPanel.style.maxHeight, undefined);
+    assert.strictEqual(minDurationPanel.style.overflowY, undefined);
   });
 
   it("builds start-from and due date submenus with clear and preset options", () => {

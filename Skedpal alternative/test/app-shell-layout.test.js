@@ -530,6 +530,9 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('id="global-search-trigger"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-trigger"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-trigger-shortcut"'));
+    assert.ok(markup.includes('class="global-search-trigger-shortcut ml-auto" data-test-skedpal="global-search-trigger-shortcut" aria-hidden="true">Ctrl K</span>'));
+    assert.ok(indexMarkup.includes('data-test-skedpal="global-search-trigger-shortcut"'));
+    assert.ok(!markup.includes('data-test-skedpal="global-search-modal-shortcut"'));
     assert.ok(markup.includes('class="nav-btn sidebar-link sidebar-search-trigger"'));
     assert.ok(markup.includes('id="global-search-modal"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-modal"'));
@@ -598,9 +601,8 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes('.sidebar-search-trigger{gap:var(--space-0-6);padding:var(--space-0-55) var(--space-0-75);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-900-rgb), .18);font-size:var(--font-size-sm)}')
     );
-    assert.ok(
-      css.includes('.sidebar-search-trigger [data-test-skedpal="global-search-trigger-shortcut"]{min-height:var(--size-18px);padding:0 var(--space-0-35);border-color:rgba(var(--color-slate-700-rgb),.42);background:rgba(var(--color-slate-900-rgb),.28);color:var(--color-slate-500);font-size:var(--font-size-xxs);letter-spacing:normal;opacity:.72}')
-    );
+    assert.ok(css.includes(".global-search-trigger-shortcut{display:inline-flex;align-items:center;justify-content:center;min-height:var(--size-26px);padding:0 var(--space-0-5);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.72);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.26);color:var(--color-slate-400);font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);line-height:1;white-space:nowrap}"));
+    assert.ok(!css.includes(".global-search-shortcut"));
     assert.ok(
       css.includes("#global-search-modal{background:rgba(var(--color-slate-980-rgb), .82);backdrop-filter:none;-webkit-backdrop-filter:none;overscroll-behavior:contain}")
     );

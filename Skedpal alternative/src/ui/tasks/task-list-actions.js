@@ -197,6 +197,8 @@ function parseTaskListClick(btn) {
     durationValue: btn.dataset.durationValue,
     setTaskMinDurationId: btn.dataset.setTaskMinDuration,
     minDurationValue: btn.dataset.minDurationValue,
+    openTaskDurationEditorId: btn.dataset.openTaskDurationEditor,
+    openTaskMinDurationEditorId: btn.dataset.openTaskMinDurationEditor,
     setTaskStartFromId: btn.dataset.setTaskStartFrom,
     startFromValue: btn.dataset.startFromValue,
     setTaskDeadlineId: btn.dataset.setTaskDeadline,
@@ -447,6 +449,21 @@ function handleCollapseActions(btn, action) {
   return true;
 }
 
+function handleTaskEditAction(action, options = {}) {
+  const editTargets = [
+    { taskId: action.editId, focusTarget: "" },
+    { taskId: action.openTaskDurationEditorId, focusTarget: "duration" },
+    { taskId: action.openTaskMinDurationEditorId, focusTarget: "minBlock" }
+  ];
+  const target = editTargets.find((item) => Boolean(item.taskId));
+  if (!target) {return false;}
+  openTaskEditById(target.taskId, {
+    switchView: options.switchView !== false,
+    ...(target.focusTarget ? { focusTarget: target.focusTarget } : {})
+  });
+  return true;
+}
+
 async function handleTaskActions(action, options = {}) {
   const handlers = [
     {
@@ -457,10 +474,7 @@ async function handleTaskActions(action, options = {}) {
       when: action.toggleSubsectionFor !== undefined || action.addSubsectionFor !== undefined,
       run: () => openSubsectionModal(action.toggleSubsectionFor || action.addSubsectionFor, "")
     },
-    {
-      when: Boolean(action.editId),
-      run: () => openTaskEditById(action.editId, { switchView: options.switchView !== false })
-    },
+    { when: Boolean(action.editId || action.openTaskDurationEditorId || action.openTaskMinDurationEditorId), run: () => handleTaskEditAction(action, options) },
     { when: Boolean(action.setTaskPriorityId), run: () => applyTaskMenuPriorityUpdate(action.setTaskPriorityId, action.priorityValue) },
     { when: Boolean(action.setTaskDurationId), run: () => applyTaskMenuDurationUpdate(action.setTaskDurationId, action.durationValue) },
     {

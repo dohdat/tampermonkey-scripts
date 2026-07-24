@@ -2023,7 +2023,7 @@ describe("task card", () => {
     }
   });
 
-  it("keeps move rows summary-free and includes custom duration submenu values", () => {
+  it("keeps move rows summary-free and exposes custom duration edit actions", () => {
     const task = {
       id: "t-custom-duration",
       title: "Custom duration",
@@ -2046,15 +2046,21 @@ describe("task card", () => {
 
     const card = renderTaskCard(task, context);
     const moveBtn = findByTestAttr(card, "task-menu-move");
-    const customDurationOption = findByTestAttr(card, "task-menu-duration-option-25");
-    const minDurationOption = findByTestAttr(card, "task-menu-min-duration-option-25");
+    const durationPanel = findByTestAttr(card, "task-menu-duration-panel");
+    const minDurationPanel = findByTestAttr(card, "task-menu-min-duration-panel");
+    const customDurationOption = findByTestAttr(card, "task-menu-duration-option-custom");
+    const minDurationOption = findByTestAttr(card, "task-menu-min-duration-option-custom");
 
     assert.ok(moveBtn);
     assert.ok(!moveBtn.innerHTML.includes("No section"));
-    assert.ok(customDurationOption);
-    assert.ok(minDurationOption);
-    assert.strictEqual(customDurationOption.textContent, "25m");
-    assert.strictEqual(minDurationOption.textContent, "25m");
+    assert.strictEqual(customDurationOption.textContent, "Custom...");
+    assert.strictEqual(customDurationOption.dataset.openTaskDurationEditor, "t-custom-duration");
+    assert.strictEqual(durationPanel.children[6], customDurationOption);
+    assert.strictEqual(minDurationOption.textContent, "Custom...");
+    assert.strictEqual(minDurationOption.dataset.openTaskMinDurationEditor, "t-custom-duration");
+    assert.strictEqual(minDurationPanel.children[6], minDurationOption);
+    assert.strictEqual(findByTestAttr(card, "task-menu-duration-option-25"), null);
+    assert.strictEqual(findByTestAttr(card, "task-menu-min-duration-option-25"), null);
   });
 
   it("hides reminder alert when dismissed", () => {

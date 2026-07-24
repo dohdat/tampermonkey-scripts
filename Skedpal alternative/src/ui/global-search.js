@@ -58,6 +58,7 @@ import {
   normalizeGlobalSearchText
 } from "./global-search-index.js";
 import { registerGlobalSearchScrollGuards, shouldHandleGlobalSearchModalKeydown } from "./global-search-keyboard.js";
+import { hideActiveTooltip } from "./tooltip.js";
 
 const ACTIVE_RESULT_PREVIOUS = -1;
 const ACTIVE_RESULT_NEXT = 1;
@@ -243,6 +244,7 @@ function applyGlobalSearchFilterEntry(controller, entry) {
 }
 
 function openGlobalSearch(controller) {
+  hideActiveTooltip();
   clearGlobalSearchDebounce(controller);
   prepareGlobalSearchSelectionRoot(controller);
   refreshGlobalSearchSavedFiltersFromSettings(controller);
@@ -394,6 +396,7 @@ function createGlobalSearchController({ saveSettingsFn = null, openBulkEditBanne
     resultsRenderFrameId: null,
     resultsRenderToken: 0,
     resultsRenderingPending: false,
+    resultsVirtualizer: null,
     deadlineRangePickerCleanup: null,
     draggingSavedFilterId: "",
     savedFilterDropTarget: null,

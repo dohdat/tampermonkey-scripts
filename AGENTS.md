@@ -12,6 +12,7 @@
 - Always add a `data-test-skedpal` attribute to any DOM elements you create or modify, to make debugging and test selectors stable and explicit.
 - Any constants should be defined in `src/core/constants.js` or `src/ui/constants.js` as appropriate.
 - Use theme.js colors and Tailwind classes consistently for UI elements; avoid hardcoded colors or styles.
+- Reuse existing components, layout patterns, spacing, typography, and interaction styles before adding new UI so new features look and behave like the existing pages.
 - Reuse shared icons before creating new SVGs. Any icon used in more than one place belongs in `src/ui/constants.js`; callers should import that constant instead of duplicating markup. For icon-only buttons, use `buildIconButton` from `src/ui/icon-button.js`, and add or reuse presets/variants when an action pattern repeats so repeated actions stay visually consistent.
 - Favor small, single-purpose functions and composable helpers; keep shared utilities in `src/ui/utils.js` or nearby.
 - Be defensive with DOM access (null checks, stable selectors). Avoid brittle selectors tied to cosmetic changes on target sites.

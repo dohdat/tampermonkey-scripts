@@ -4,7 +4,8 @@ import {
   UI_GLOBAL_SEARCH_FILTER_OPTION_TOOLTIPS,
   closeIconSvg,
   editIconSvg,
-  holdIconSvg
+  holdIconSvg,
+  priorityFlagFilledIconSvg
 } from "./constants.js";
 import {
   getDynamicGlobalSearchFilterOptions,
@@ -71,7 +72,7 @@ function getGlobalSearchFilterOptionIcon(definitionId = "", value = "") {
   if (definitionId === "deadline" || definitionId === "completed") {return "calendar";}
   if (definitionId === "status" && value === "on-hold") {return "hold";}
   if (definitionId === "status") {return "status";}
-  if (definitionId === "priority") {return "dot";}
+  if (definitionId === "priority") {return "priority";}
   return "";
 }
 
@@ -90,6 +91,10 @@ function appendGlobalSearchHoldMarker(marker) {
   marker.innerHTML = holdIconSvg;
 }
 
+function appendGlobalSearchPriorityMarker(marker) {
+  marker.innerHTML = priorityFlagFilledIconSvg;
+}
+
 function appendGlobalSearchFilterOptionMarker(button, iconType) {
   if (!iconType) {return;}
   const marker = document.createElement("span");
@@ -100,6 +105,8 @@ function appendGlobalSearchFilterOptionMarker(button, iconType) {
     appendGlobalSearchCalendarMarker(marker);
   } else if (iconType === "hold") {
     appendGlobalSearchHoldMarker(marker);
+  } else if (iconType === "priority") {
+    appendGlobalSearchPriorityMarker(marker);
   }
   button.appendChild(marker);
 }

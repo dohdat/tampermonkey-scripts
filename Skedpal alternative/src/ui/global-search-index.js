@@ -396,6 +396,8 @@ function getTaskZoneId(task) {
   return String(task?.zoneId || "").trim();
 }
 
+function getTaskSubtaskParentId(task) { return String(task?.subtaskParentId || "").trim(); }
+
 function buildTaskEntry(task, settings, sectionNames, holdInfo = null, fallbackTimeMapIds = new Set()) {
   const sectionLabel = resolveTaskSectionLabel(task, sectionNames);
   const subsectionLabel = getSubsectionName(settings, task.section || "", task.subsection || "");
@@ -436,6 +438,7 @@ function buildTaskEntry(task, settings, sectionNames, holdInfo = null, fallbackT
       recurring: isTaskRecurring(task),
       skipMissedRepeatAlerts: Boolean(task.suppressMissedRepeatNotifications),
       startsInFuture: doesTaskStartInFuture(task),
+      subtaskParentId: getTaskSubtaskParentId(task),
       subtaskScheduleMode: normalizeSubtaskScheduleMode(task.subtaskScheduleMode),
       holdLabel
     }

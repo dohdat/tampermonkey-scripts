@@ -203,7 +203,9 @@ const MORE_OPTIONS_FILTER_MATCHERS = Object.freeze({
     const durationMin = Number(payload.durationMin);
     const minBlockMin = Number(payload.minBlockMin);
     return durationMin > 0 && minBlockMin > 0 && durationMin !== minBlockMin;
-  }
+  },
+  "parent-tasks": (payload = {}) => !payload.subtaskParentId,
+  subtasks: (payload = {}) => Boolean(payload.subtaskParentId)
 });
 
 function matchesMoreOptionsFilter(payload = {}, filterValue) {

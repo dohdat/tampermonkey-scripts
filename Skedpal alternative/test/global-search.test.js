@@ -270,7 +270,8 @@ const {
   TIME_MAP_RULE_MODE_FALLBACK,
   UI_GLOBAL_SEARCH_FILTER_DEFS,
   UI_PRIORITY_COLOR_HEX_BY_VALUE,
-  holdIconSvg
+  holdIconSvg,
+  priorityFlagFilledIconSvg
 } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { activateGlobalSearchEntry } = await import("../src/ui/global-search-actions.js");
@@ -753,6 +754,32 @@ describe("global search", () => {
       "task:task-short"
     ].sort());
     assert.strictEqual(focused.some((entry) => entry.kind === "command"), false);
+  });
+
+  it("filters parent task and subtask results by hierarchy", () => {
+    const entries = buildGlobalSearchEntries({
+      tasks: [
+        { id: "task-parent", title: "Parent task", priority: 3, deleted: false },
+        { id: "task-child", title: "Nested subtask", priority: 4, subtaskParentId: "task-parent", deleted: false },
+        { id: "task-other", title: "Standalone task", priority: 2, deleted: false }
+      ],
+      templates: [],
+      settings: { sections: [], subsections: {} },
+      timeMaps: []
+    });
+
+    const parentTasks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "parent-tasks" });
+    const subtaskTasks = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "subtasks" });
+    const impossibleHierarchy = filterGlobalSearchEntries(entries, "", 40, {
+      moreOptions: ["parent-tasks", "subtasks"]
+    });
+
+    assert.deepStrictEqual(parentTasks.map((entry) => entry.id).sort(), [
+      "task:task-other",
+      "task:task-parent"
+    ].sort());
+    assert.deepStrictEqual(subtaskTasks.map((entry) => entry.id), ["task:task-child"]);
+    assert.deepStrictEqual(impossibleHierarchy.map((entry) => entry.id), []);
   });
 
   it("shows only subsection filter options that contain visible tasks", () => {
@@ -2741,6 +2768,11 @@ describe("global search", () => {
     assert.strictEqual(findByTestAttr(filters, "global-search-filter-duration-rail"), null);
     assert.strictEqual(findByTestAttr(filters, "global-search-filter-duration-range"), null);
     assert.ok(findByTestAttr(filters, "global-search-filter-option-marker"));
+    const priorityP3Option = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "3");
+    const priorityMarker = findByTestAttr(priorityP3Option, "global-search-filter-option-marker");
+    assert.ok(priorityMarker?.className.includes("global-search-filter-option-marker--priority"));
+    assert.strictEqual(priorityMarker?.innerHTML, priorityFlagFilledIconSvg);
     const holdStatusOption = findAllByTestAttr(filters, "global-search-filter-option")
       .find((node) => node.dataset.globalSearchFilter === "status" && node.dataset.globalSearchFilterValue === "on-hold");
     const holdStatusMarker = findByTestAttr(holdStatusOption, "global-search-filter-option-marker");
@@ -2849,6 +2881,16 @@ describe("global search", () => {
         node.dataset.globalSearchFilter === "moreOptions" &&
         node.dataset.globalSearchFilterValue === "duration-unlinked"
       );
+    const parentTasksOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === "parent-tasks"
+      );
+    const subtasksOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === "subtasks"
+      );
     const completedYesterdayOption = findAllByTestAttr(filters, "global-search-filter-option")
       .find((node) =>
         node.dataset.globalSearchFilter === "completed" &&
@@ -2899,6 +2941,13 @@ describe("global search", () => {
     assert.strictEqual(findByTestAttr(linkedDurationOption, "global-search-filter-option-text")?.textContent, "Linked");
     assert.ok(unlinkedDurationOption);
     assert.strictEqual(findByTestAttr(unlinkedDurationOption, "global-search-filter-option-text")?.textContent, "Unlinked");
+    assert.ok(parentTasksOption);
+    assert.strictEqual(
+      findByTestAttr(parentTasksOption, "global-search-filter-option-text")?.textContent,
+      "Parent tasks"
+    );
+    assert.ok(subtasksOption);
+    assert.strictEqual(findByTestAttr(subtasksOption, "global-search-filter-option-text")?.textContent, "Subtasks");
     assert.ok(completedYesterdayOption);
     assert.ok(taskBatchOption);
     assert.ok(zoneOption);
@@ -2918,6 +2967,11 @@ describe("global search", () => {
     assert.strictEqual(oneOffOption.attributes["data-skedpal-tooltip"], "Tasks without a repeat schedule.");
     assert.strictEqual(skipAlertsOption.attributes["data-skedpal-tooltip"], "Tasks that skip missed repeat alerts.");
     assert.strictEqual(futureStartOption.attributes["data-skedpal-tooltip"], "Tasks with a start date after today.");
+    assert.strictEqual(
+      parentTasksOption.attributes["data-skedpal-tooltip"],
+      "Top-level tasks that are not nested under another task."
+    );
+    assert.strictEqual(subtasksOption.attributes["data-skedpal-tooltip"], "Tasks nested under a parent task.");
     assert.strictEqual(completedYesterdayOption.attributes["data-skedpal-tooltip"], "Tasks completed yesterday.");
     assert.strictEqual(taskBatchOption.attributes["data-skedpal-tooltip"], "Tasks in this task batch.");
     assert.strictEqual(zoneOption.attributes["data-skedpal-tooltip"], "Tasks assigned to this zone.");

@@ -93,7 +93,8 @@ describe("task template utils", () => {
     card.queryResult = subtaskList;
     const button = new FakeElement();
 
-    toggleTemplateSubtaskList(card, button);
+    const expanded = toggleTemplateSubtaskList(card, button);
+    assert.strictEqual(expanded, true);
     assert.strictEqual(button.title, undefined);
     assert.strictEqual(button.attributes["data-skedpal-tooltip"], "Collapse");
     assert.strictEqual(button.attributes["aria-expanded"], "true");
@@ -101,11 +102,11 @@ describe("task template utils", () => {
   });
 
   it("returns early when required nodes are missing", () => {
-    toggleTemplateSubtaskList(null, null);
+    assert.strictEqual(toggleTemplateSubtaskList(null, null), false);
     const card = new FakeElement();
     card.queryResult = null;
     const button = new FakeElement();
-    toggleTemplateSubtaskList(card, button);
+    assert.strictEqual(toggleTemplateSubtaskList(card, button), false);
     assert.strictEqual(button.title, undefined);
     assert.strictEqual(button.attributes["data-skedpal-tooltip"], undefined);
   });

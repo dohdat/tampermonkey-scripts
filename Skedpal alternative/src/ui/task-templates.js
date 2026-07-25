@@ -5,12 +5,15 @@ import {
 } from "../data/db.js";
 import {
   SORT_AFTER,
-  dragHandleIconSvg,
+  caretDownIconSvg,
+  caretRightIconSvg,
   domRefs
 } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
+import { formatDurationShort } from "./duration-utils.js";
 import { state } from "./state/page-state.js";
 import { openTemplateEditor, openTemplateSubtaskEditor } from "./tasks/tasks-actions.js";
+import { buildTaskCardShell } from "./tasks/task-card.js";
 import {
   buildTemplateAttachImageButton,
   buildTemplateAttachmentCountButton,
@@ -22,12 +25,31 @@ import {
 } from "./task-template-attachments.js";
 import {
   setDisclosureButtonState,
-  toggleTemplateSubtaskList,
-  getExpandedTemplateIds,
+  toggleTemplateSubtaskList
 } from "./task-templates-utils.js";
 import { destroyTemplateSortables, setupTemplateSortables } from "./task-template-sortable.js";
 
 const SORT_BEFORE = -1;
+
+function buildTemplateTaskShell(template, { dataTest, depth = 0, hasChildren = false } = {}) {
+  const shell = buildTaskCardShell(
+    {
+      id: template?.id || "",
+      title: getTemplateTitle(template),
+      durationMin: Number(template?.durationMin) || 0
+    },
+    {
+      dataTest,
+      depth,
+      hasChildren
+    }
+  );
+  const surface = shell.querySelector?.('[data-test-skedpal="task-card-surface"]') || shell.children?.[0];
+  if (surface?.style) {
+    surface.style.padding = "var(--space-0-55)";
+  }
+  return { shell, surface };
+}
 
 function buildTemplateActionButton({
   label,
@@ -51,6 +73,69 @@ function buildTemplateActionButton({
 
 function getTemplateTitle(template) {
   return template?.title || "Untitled template";
+}
+
+function buildTemplateDragHandle({ subtaskId = "" } = {}) {
+  const dragHandle = document.createElement("button");
+  dragHandle.type = "button";
+  dragHandle.className = "title-icon-btn task-drag-handle cursor-all-scroll";
+  dragHandle.setAttribute("data-skedpal-tooltip", "Drag to move");
+  dragHandle.setAttribute("aria-label", "Drag to move");
+  const handleAttr = subtaskId ? "data-template-subtask-drag-handle" : "data-template-drag-handle";
+  dragHandle.setAttribute(handleAttr, "true");
+  dragHandle.setAttribute(
+    "data-test-skedpal",
+    subtaskId ? "task-template-subtask-drag-handle" : "task-template-drag-handle"
+  );
+  if (subtaskId) {
+    dragHandle.dataset.subtaskId = subtaskId;
+  }
+  const dot = document.createElement("span");
+  dot.className = "task-drag-handle__dot";
+  dot.setAttribute("aria-hidden", "true");
+  dot.setAttribute("data-test-skedpal", "task-template-drag-handle-dot");
+  dragHandle.appendChild(dot);
+  return dragHandle;
+}
+
+function buildTemplateCollapseButton(template, isExpanded) {
+  const tooltipText = isExpanded ? "Collapse template subtasks" : "Expand template subtasks";
+  const collapseBtn = document.createElement("button");
+  collapseBtn.type = "button";
+  collapseBtn.dataset.templateToggleSubtasks = template?.id || "";
+  collapseBtn.className = "title-icon-btn task-collapse-btn";
+  collapseBtn.setAttribute("data-skedpal-tooltip", tooltipText);
+  collapseBtn.setAttribute("aria-label", tooltipText);
+  collapseBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
+  collapseBtn.setAttribute("data-test-skedpal", "task-template-collapse-btn");
+  collapseBtn.innerHTML = isExpanded ? caretDownIconSvg : caretRightIconSvg;
+  return collapseBtn;
+}
+
+function buildTemplateSubtaskCollapseButton(subtask, isExpanded = true) {
+  const tooltipText = isExpanded ? "Collapse template subtasks" : "Expand template subtasks";
+  const collapseBtn = document.createElement("button");
+  collapseBtn.type = "button";
+  collapseBtn.dataset.templateToggleSubtaskChildren = subtask?.id || "";
+  collapseBtn.className = "title-icon-btn task-collapse-btn";
+  collapseBtn.setAttribute("data-skedpal-tooltip", tooltipText);
+  collapseBtn.setAttribute("aria-label", tooltipText);
+  collapseBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
+  collapseBtn.setAttribute("data-test-skedpal", "task-template-subtask-collapse-btn");
+  collapseBtn.innerHTML = isExpanded ? caretDownIconSvg : caretRightIconSvg;
+  return collapseBtn;
+}
+
+function toggleTemplateSubtaskChildren(btn) {
+  if (!btn) {return;}
+  const node = btn.closest?.("[data-template-subtask-node]");
+  const childWrap = node?.querySelector?.(":scope > [data-template-subtask-container]");
+  if (!childWrap) {return;}
+  const isHidden = childWrap.classList.toggle("hidden");
+  setDisclosureButtonState(btn, !isHidden, {
+    expandedLabel: "Collapse template subtasks",
+    collapsedLabel: "Expand template subtasks"
+  });
 }
 
 function getTemplateOrder(template) {
@@ -80,37 +165,36 @@ function renderEmptyTemplateList(container) {
   container.appendChild(empty);
 }
 
-function buildSubtaskRow(subtask, templateId) {
-  const row = document.createElement("div");
-  row.className =
-    "group grid gap-1.5 rounded-xl border border-slate-800/70 bg-slate-950/60 px-2.5 py-1.5 text-sm text-slate-200 md:grid-cols-[minmax(0,1fr)_auto] md:items-center";
+function appendTemplateSubtaskControls(row, subtask, hasChildren) {
+  row.appendChild(buildTemplateDragHandle({ subtaskId: subtask.id || "" }));
+  if (hasChildren) {
+    row.appendChild(buildTemplateSubtaskCollapseButton(subtask, false));
+  }
+}
+
+function buildSubtaskRow(subtask, templateId, hasChildren = false) {
+  const { shell: row, surface } = buildTemplateTaskShell(subtask, {
+    dataTest: "task-template-subtask-row",
+    depth: 0,
+    hasChildren
+  });
   row.setAttribute("data-test-skedpal", "task-template-subtask-row");
   row.setAttribute("data-template-subtask-row", "true");
   row.dataset.subtaskId = subtask.id || "";
-  row.tabIndex = 0;
+  row.dataset.templateId = templateId || "";
+  appendTemplateSubtaskControls(row, subtask, hasChildren);
 
-  const content = document.createElement("div");
-  content.className = "flex min-w-0 items-center gap-1.5";
-  content.setAttribute("data-test-skedpal", "task-template-subtask-content");
+  const header = document.createElement("div");
+  header.className = "task-title-row title-hover-group";
+  header.setAttribute("data-test-skedpal", "task-template-subtask-title-row");
 
-  const dragHandle = document.createElement("button");
-  dragHandle.type = "button";
-  dragHandle.className =
-    "inline-flex h-6 w-6 cursor-all-scroll items-center justify-center border-0 bg-transparent p-0 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:text-lime-300";
-  dragHandle.title = "Drag subtask";
-  dragHandle.setAttribute("aria-label", "Drag subtask");
-  dragHandle.innerHTML = dragHandleIconSvg;
-  dragHandle.setAttribute("data-template-subtask-drag-handle", "true");
-  dragHandle.setAttribute("data-test-skedpal", "task-template-subtask-drag-handle");
-
-  const label = document.createElement("div");
-  label.className = "min-w-0 break-words text-sm font-semibold leading-tight text-slate-100";
-  label.textContent = getTemplateTitle(subtask);
-  label.setAttribute("data-test-skedpal", "task-template-subtask-title");
-  label.title = label.textContent;
+  const titleCluster = document.createElement("div");
+  titleCluster.className = "task-title-cluster";
+  titleCluster.setAttribute("data-test-skedpal", "task-template-subtask-title-cluster");
+  const titleWrap = buildTemplateTitle(subtask, 0, { isSubtask: true, showCount: false });
 
   const actions = document.createElement("div");
-  actions.className = "task-template-subtask-actions flex flex-wrap items-center gap-1";
+  actions.className = "task-template-subtask-actions task-title-actions title-actions task-title-hover-actions";
   actions.setAttribute("data-test-skedpal", "task-template-subtask-actions");
 
   const addChildBtn = buildTemplateActionButton({
@@ -149,10 +233,10 @@ function buildSubtaskRow(subtask, templateId) {
   actions.appendChild(addChildBtn);
   actions.appendChild(editBtn);
   actions.appendChild(removeBtn);
-  content.appendChild(dragHandle);
-  content.appendChild(label);
-  row.appendChild(content);
-  row.appendChild(actions);
+  titleCluster.appendChild(titleWrap);
+  titleCluster.appendChild(actions);
+  header.appendChild(titleCluster);
+  surface.appendChild(header);
   return row;
 }
 
@@ -202,11 +286,11 @@ function renderSubtaskTree(container, templateId, subtasks) {
     node.dataset.subtaskId = subtask.id || "";
     node.setAttribute("data-template-subtask-node", "true");
     node.setAttribute("data-test-skedpal", "task-template-subtask-node");
-    node.appendChild(buildSubtaskRow(subtask, templateId));
     const children = childrenByParent.get(subtask.id) || [];
+    node.appendChild(buildSubtaskRow(subtask, templateId, children.length > 0));
     if (children.length) {
       const childWrap = document.createElement("div");
-      childWrap.className = "ml-3 space-y-1.5 border-l border-slate-800/60 pl-3";
+      childWrap.className = "ml-3 hidden space-y-1.5 border-l border-slate-800/60 pl-2";
       childWrap.setAttribute("data-test-skedpal", "task-template-subtask-children");
       childWrap.setAttribute("data-template-subtask-container", "true");
       childWrap.dataset.parentSubtaskId = subtask.id || "";
@@ -219,38 +303,34 @@ function renderSubtaskTree(container, templateId, subtasks) {
   roots.forEach((subtask) => appendSubtask(subtask, container));
 }
 
-function buildTemplateTitle(template, subtaskCount) {
-  const titleWrap = document.createElement("div");
-  titleWrap.className = "group flex min-w-0 items-center gap-1.5";
+function buildTemplateTitle(template, subtaskCount, { isSubtask = false, showCount = true } = {}) {
+  const titleWrap = document.createElement("h3");
+  titleWrap.className = `task-title-main ${isSubtask ? "text-sm" : "text-base"} ${
+    subtaskCount > 0 ? "font-semibold" : "font-normal"
+  }`;
   titleWrap.setAttribute("data-test-skedpal", "task-template-title-wrap");
-  const dragHandle = document.createElement("button");
-  dragHandle.type = "button";
-  dragHandle.className =
-    "inline-flex h-6 w-6 cursor-all-scroll items-center justify-center border-0 bg-transparent p-0 text-slate-300 opacity-0 transition group-hover:opacity-100 hover:text-lime-300";
-  dragHandle.title = "Drag template";
-  dragHandle.setAttribute("aria-label", "Drag template");
-  dragHandle.innerHTML = dragHandleIconSvg;
-  dragHandle.setAttribute("data-template-drag-handle", "true");
-  dragHandle.setAttribute("data-test-skedpal", "task-template-drag-handle");
-  const title = document.createElement("span");
-  title.className = "min-w-0 truncate text-sm font-semibold text-slate-100";
+  const title = document.createElement("div");
+  title.className = "task-title-text";
   title.textContent = getTemplateTitle(template);
-  title.setAttribute("data-test-skedpal", "task-template-title");
-  title.title = title.textContent;
-  const count = document.createElement("span");
-  count.className =
-    "rounded-full border border-slate-700 bg-slate-800/70 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-slate-200";
-  count.textContent = `${subtaskCount} ${subtaskCount === 1 ? "subtask" : "subtasks"}`;
-  count.setAttribute("data-test-skedpal", "task-template-subtask-count");
-  titleWrap.appendChild(dragHandle);
+  title.setAttribute("data-test-skedpal", isSubtask ? "task-template-subtask-title" : "task-template-title");
+  title.setAttribute("data-skedpal-tooltip", title.textContent);
+  if (isSubtask) {
+    title.classList.add("task-title-text--subtask");
+  }
   titleWrap.appendChild(title);
-  titleWrap.appendChild(count);
+  if (showCount) {
+    const count = document.createElement("span");
+    count.className = "pill pill-muted";
+    count.textContent = `${subtaskCount} ${subtaskCount === 1 ? "subtask" : "subtasks"}`;
+    count.setAttribute("data-test-skedpal", "task-template-subtask-count");
+    titleWrap.appendChild(count);
+  }
   return titleWrap;
 }
 
-function buildTemplateActions(template, subtaskCount, isExpanded) {
+function buildTemplateActions(template) {
   const actions = document.createElement("div");
-  actions.className = "task-template-actions flex flex-wrap items-center gap-1";
+  actions.className = "task-template-actions task-title-actions title-actions task-title-hover-actions";
   actions.setAttribute("data-test-skedpal", "task-template-actions");
   const addSubtaskBtn = buildTemplateActionButton({
     label: "Add subtask",
@@ -287,26 +367,13 @@ function buildTemplateActions(template, subtaskCount, isExpanded) {
   actions.appendChild(addSubtaskBtn);
   actions.appendChild(editBtn);
   actions.appendChild(deleteBtn);
-  if (subtaskCount > 0) {
-    const toggleBtn = buildTemplateActionButton({
-      label: isExpanded ? "Collapse template subtasks" : "Expand template subtasks",
-      iconSvg: "",
-      dataset: { templateToggleSubtasks: template.id || "" },
-      testId: "task-template-toggle"
-    });
-    setDisclosureButtonState(toggleBtn, isExpanded, {
-      expandedLabel: "Collapse template subtasks",
-      collapsedLabel: "Expand template subtasks"
-    });
-    actions.appendChild(toggleBtn);
-  }
   return actions;
 }
 
 function buildTemplateSubtaskList(template, isExpanded) {
   if (!Array.isArray(template.subtasks) || template.subtasks.length === 0) {return null;}
   const subtaskList = document.createElement("div");
-  subtaskList.className = `grid gap-1.5${isExpanded ? "" : " hidden"}`;
+  subtaskList.className = `grid gap-1.5 pt-1${isExpanded ? "" : " hidden"}`;
   subtaskList.dataset.templateSubtaskList = template.id || "";
   subtaskList.dataset.templateId = template.id || "";
   subtaskList.dataset.parentSubtaskId = "";
@@ -317,27 +384,41 @@ function buildTemplateSubtaskList(template, isExpanded) {
 }
 
 function buildTemplateCard(template, isExpanded) {
-  const card = document.createElement("div");
-  card.className = "space-y-2 rounded-2xl border border-slate-800 bg-slate-900/70 p-3 shadow-sm";
+  const subtaskCount = (template.subtasks || []).length;
+  const { shell: card, surface } = buildTemplateTaskShell(template, {
+    dataTest: "task-template-card",
+    hasChildren: subtaskCount > 0
+  });
   card.setAttribute("data-test-skedpal", "task-template-card");
   card.setAttribute("data-template-card", "true");
   card.dataset.templateId = template.id || "";
-  card.tabIndex = 0;
+  card.appendChild(buildTemplateDragHandle());
+  if (subtaskCount > 0) {
+    card.appendChild(buildTemplateCollapseButton(template, isExpanded));
+  }
 
   const header = document.createElement("div");
-  header.className = "grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-center";
+  header.className = "task-title-row title-hover-group";
   header.setAttribute("data-test-skedpal", "task-template-header");
 
-  const subtaskCount = (template.subtasks || []).length;
   const titleWrap = buildTemplateTitle(template, subtaskCount);
-  const actions = buildTemplateActions(template, subtaskCount, isExpanded);
-  header.appendChild(titleWrap);
-  header.appendChild(actions);
-  card.appendChild(header);
+  const durationPill = document.createElement("span");
+  durationPill.className = "pill pill-muted pill--subtask";
+  durationPill.setAttribute("data-test-skedpal", "task-template-duration");
+  durationPill.textContent = formatDurationShort(Number(template.durationMin) || 0);
+  const titleCluster = document.createElement("div");
+  titleCluster.className = "task-title-cluster";
+  titleCluster.setAttribute("data-test-skedpal", "task-template-title-cluster");
+  const actions = buildTemplateActions(template);
+  titleCluster.appendChild(titleWrap);
+  titleCluster.appendChild(durationPill);
+  titleCluster.appendChild(actions);
+  header.appendChild(titleCluster);
+  surface.appendChild(header);
 
   const subtaskList = buildTemplateSubtaskList(template, isExpanded);
   if (subtaskList) {
-    card.appendChild(subtaskList);
+    surface.appendChild(subtaskList);
   }
 
   return card;
@@ -346,7 +427,7 @@ function buildTemplateCard(template, isExpanded) {
 export function renderTaskTemplates() {
   const list = domRefs.taskTemplateList;
   if (!list) {return;}
-  const expandedIds = getExpandedTemplateIds(list);
+  const expandedIds = state.expandedTaskTemplateIds instanceof Set ? state.expandedTaskTemplateIds : new Set();
   list.innerHTML = "";
   const templates = sortTemplates(state.taskTemplatesCache || []);
   if (!templates.length) {
@@ -411,7 +492,21 @@ const templateClickHandlers = [
     when: (btn) => Boolean(btn.dataset.templateToggleSubtasks),
     run: (btn) => {
       const card = btn.closest?.("[data-template-id]");
-      toggleTemplateSubtaskList(card, btn);
+      const isExpanded = toggleTemplateSubtaskList(card, btn);
+      const templateId = btn.dataset.templateToggleSubtasks || card?.dataset?.templateId || "";
+      if (!templateId) {return;}
+      if (!(state.expandedTaskTemplateIds instanceof Set)) {state.expandedTaskTemplateIds = new Set();}
+      if (isExpanded) {
+        state.expandedTaskTemplateIds.add(templateId);
+      } else {
+        state.expandedTaskTemplateIds.delete(templateId);
+      }
+    }
+  },
+  {
+    when: (btn) => Boolean(btn.dataset.templateToggleSubtaskChildren),
+    run: (btn) => {
+      toggleTemplateSubtaskChildren(btn);
     }
   },
   {

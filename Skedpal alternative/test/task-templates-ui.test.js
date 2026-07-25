@@ -63,15 +63,17 @@ describe("task template ui", () => {
     const btn = new FakeElement();
     setDisclosureButtonState(btn, false);
 
-    toggleTemplateSubtaskList(card, btn);
+    const expanded = toggleTemplateSubtaskList(card, btn);
     assert.strictEqual(list.classList.contains("hidden"), false);
+    assert.strictEqual(expanded, true);
     assert.strictEqual(btn.title, undefined);
     assert.strictEqual(btn.attributes["data-skedpal-tooltip"], "Collapse");
     assert.strictEqual(btn.attributes["aria-expanded"], "true");
     assert.ok(btn.innerHTML.includes("<svg"));
 
-    toggleTemplateSubtaskList(card, btn);
+    const collapsed = toggleTemplateSubtaskList(card, btn);
     assert.strictEqual(list.classList.contains("hidden"), true);
+    assert.strictEqual(collapsed, false);
     assert.strictEqual(btn.title, undefined);
     assert.strictEqual(btn.attributes["data-skedpal-tooltip"], "Expand");
     assert.strictEqual(btn.attributes["aria-expanded"], "false");

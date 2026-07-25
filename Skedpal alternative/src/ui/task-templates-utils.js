@@ -22,11 +22,12 @@ export function setDisclosureButtonState(
 }
 
 export function toggleTemplateSubtaskList(card, btn) {
-  if (!card || !btn) {return;}
+  if (!card || !btn) {return false;}
   const subtaskList = card.querySelector?.("[data-template-subtask-list]");
-  if (!subtaskList) {return;}
+  if (!subtaskList) {return false;}
   const isHidden = subtaskList.classList.toggle("hidden");
   setDisclosureButtonState(btn, !isHidden);
+  return !isHidden;
 }
 
 export function getNextTemplateOrder(templates) {

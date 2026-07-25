@@ -10,6 +10,7 @@ import { buildReminderDetailItem } from "./task-card-details.js";
 import {
   buildDeadlineDetailItem,
   buildDurationDetailItem,
+  buildDurationSyncDetailItem,
   buildMinBlockDetailItem,
   buildPriorityDetailItem,
   buildRepeatDetailItem,
@@ -114,6 +115,7 @@ function appendMinBlockDetailItem(meta, task, cleanupFns, disableInteractions) {
     buildDetailItemElement,
     iconSvg: detailStackIconSvg,
     onUpdate: (updates) => updateTaskDetailField(task, updates),
+    onCustom: () => openTaskDetailEditor(task.id, "minBlock"),
     disableInteractions
   });
   meta.appendChild(minBlockDetail.item);
@@ -128,12 +130,30 @@ function appendDurationDetailItem(meta, task, cleanupFns, disableInteractions) {
     buildDetailItemElement,
     iconSvg: detailClockIconSvg,
     onUpdate: (updates) => updateTaskDetailField(task, updates),
+    onCustom: () => openTaskDetailEditor(task.id, "duration"),
     disableInteractions
   });
   meta.appendChild(durationDetail.item);
   if (!disableInteractions) {
     cleanupFns.push(durationDetail.cleanup);
   }
+}
+
+function appendDurationSyncDetailItem(meta, task, cleanupFns, disableInteractions) {
+  const durationSyncDetail = buildDurationSyncDetailItem({
+    task,
+    onUpdate: (updates) => updateTaskDetailField(task, updates),
+    disableInteractions
+  });
+  meta.appendChild(durationSyncDetail.item);
+  if (!disableInteractions) {
+    cleanupFns.push(durationSyncDetail.cleanup);
+  }
+}
+
+async function openTaskDetailEditor(taskId, focusTarget) {
+  const { openTaskEditById } = await import("./task-form-ui.js");
+  openTaskEditById(taskId, { switchView: false, focusTarget });
 }
 
 function appendPriorityDetailItem(meta, task, cleanupFns, disableInteractions) {
@@ -263,8 +283,9 @@ export function buildTaskMeta(
   appendReminderDetailItem(meta, task);
   appendDeadlineDetailItem(meta, task, cleanupFns, disableInteractions);
   appendStartFromDetailItem(meta, task, cleanupFns, disableInteractions);
-  appendMinBlockDetailItem(meta, task, cleanupFns, disableInteractions);
   appendDurationDetailItem(meta, task, cleanupFns, disableInteractions);
+  appendDurationSyncDetailItem(meta, task, cleanupFns, disableInteractions);
+  appendMinBlockDetailItem(meta, task, cleanupFns, disableInteractions);
   appendPriorityDetailItem(meta, task, cleanupFns, disableInteractions);
   appendTimeMapsDetailItem(meta, task, timeMapOptions, cleanupFns, disableInteractions);
   appendRepeatDetailItem(meta, task, repeatSummary, cleanupFns, disableInteractions);

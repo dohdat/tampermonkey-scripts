@@ -1438,11 +1438,11 @@ describe("task card", () => {
     };
 
     const card = renderTaskCard(task, context);
-    assert.ok(findByTestAttr(card, "task-detail-duration-option-95"));
+    assert.ok(findByTestAttr(card, "task-detail-duration-option-custom"));
     assert.ok(findByTestAttr(card, "task-detail-timemap-option-multiple"));
   });
 
-  it("formats custom duration labels for edge cases", () => {
+  it("renders the custom duration entry for edge cases", () => {
     const baseContext = {
       timeMapById: new Map(),
       collapsedTasks: new Set(),
@@ -1464,7 +1464,7 @@ describe("task card", () => {
         expandedTaskDetails: new Set([task.id])
       };
       const card = renderTaskCard(task, context);
-      assert.ok(findByTestAttr(card, `task-detail-duration-option-${task.durationMin}`));
+      assert.ok(findByTestAttr(card, "task-detail-duration-option-custom"));
     });
   });
 

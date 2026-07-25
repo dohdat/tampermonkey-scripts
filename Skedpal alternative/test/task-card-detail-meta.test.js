@@ -118,6 +118,18 @@ describe("task card detail meta", () => {
     );
     assert.strictEqual(meta.dataset.testSkedpal, "task-meta");
     assert.ok(meta.children.length >= 5);
+    const durationIndex = meta.children.findIndex(
+      (child) => child.dataset.testSkedpal === "task-detail-duration"
+    );
+    const syncIndex = meta.children.findIndex(
+      (child) => child.dataset.testSkedpal === "task-detail-duration-sync"
+    );
+    const minBlockIndex = meta.children.findIndex(
+      (child) => child.dataset.testSkedpal === "task-detail-min-block"
+    );
+    assert.ok(durationIndex !== -1 && syncIndex !== -1 && minBlockIndex !== -1);
+    assert.ok(durationIndex < syncIndex);
+    assert.ok(syncIndex < minBlockIndex);
     assert.ok(findByTestAttr(meta, "task-detail-min-block-select"));
     assert.doesNotThrow(() => cleanup());
   });

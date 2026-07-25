@@ -2,11 +2,19 @@ import {
   DEFAULT_TASK_DURATION_MIN,
   DEFAULT_TASK_MIN_BLOCK_MIN,
   MINUTES_PER_HOUR,
+  TASK_ACTION_MENU_DURATION_PRESET_COUNT,
   TASK_DURATION_PRESET_MINUTES,
   PRIORITY_MAX,
   PRIORITY_MIN
 } from "../constants.js";
 import { getPriorityShortLabel } from "./task-priority-dropdown.js";
+import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
+
+const TASK_DETAIL_CUSTOM_DURATION_VALUE = "__custom__";
+const TASK_DETAIL_CUSTOM_DURATION_LABEL = "Custom...";
+const TASK_DETAIL_DURATION_PRESET_OPTIONS = Object.freeze(
+  TASK_DURATION_PRESET_MINUTES.slice(0, TASK_ACTION_MENU_DURATION_PRESET_COUNT)
+);
 
 function formatDurationLabel(minutes) {
   const total = Number(minutes) || 0;
@@ -23,6 +31,31 @@ function buildSafeTestToken(value) {
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+function appendDurationPresetOptions(select, testPrefix) {
+  TASK_DETAIL_DURATION_PRESET_OPTIONS.forEach((duration) => {
+    const option = document.createElement("option");
+    option.value = String(duration);
+    option.textContent = formatDurationLabel(duration);
+    option.setAttribute(
+      "data-test-skedpal",
+      `${testPrefix}-option-${duration}`
+    );
+    select.appendChild(option);
+  });
+  const customOption = document.createElement("option");
+  customOption.value = TASK_DETAIL_CUSTOM_DURATION_VALUE;
+  customOption.textContent = TASK_DETAIL_CUSTOM_DURATION_LABEL;
+  customOption.setAttribute("data-test-skedpal", `${testPrefix}-option-custom`);
+  select.appendChild(customOption);
+}
+
+function getDurationSelectValue(minutes) {
+  const value = Number(minutes) || DEFAULT_TASK_DURATION_MIN;
+  return TASK_DETAIL_DURATION_PRESET_OPTIONS.includes(value)
+    ? String(value)
+    : TASK_DETAIL_CUSTOM_DURATION_VALUE;
 }
 
 export function buildPriorityDetailItem({
@@ -92,6 +125,7 @@ export function buildDurationDetailItem({
   buildDetailItemElement,
   iconSvg,
   onUpdate,
+  onCustom,
   disableInteractions = false
 }) {
   const { item, valueEl } = buildDetailItemElement({
@@ -103,39 +137,25 @@ export function buildDurationDetailItem({
   const select = document.createElement("select");
   select.className = "task-detail-select task-duration-select";
   select.setAttribute("data-test-skedpal", "task-detail-duration-select");
-  TASK_DURATION_PRESET_MINUTES.forEach((duration) => {
-    const option = document.createElement("option");
-    option.value = String(duration);
-    option.textContent = formatDurationLabel(duration);
-    option.setAttribute(
-      "data-test-skedpal",
-      `task-detail-duration-option-${duration}`
-    );
-    select.appendChild(option);
-  });
   const currentDuration = Number(task.durationMin) || 0;
-  if (!TASK_DURATION_PRESET_MINUTES.includes(currentDuration)) {
-    const option = document.createElement("option");
-    option.value = String(currentDuration);
-    option.textContent = formatDurationLabel(currentDuration);
-    option.setAttribute(
-      "data-test-skedpal",
-      `task-detail-duration-option-${currentDuration}`
-    );
-    select.appendChild(option);
-  }
-  select.value = String(currentDuration || DEFAULT_TASK_DURATION_MIN);
+  appendDurationPresetOptions(select, "task-detail-duration");
+  select.value = getDurationSelectValue(currentDuration);
   valueEl.textContent = "";
   valueEl.appendChild(select);
 
   async function handleDurationChange() {
+    if (select.value === TASK_DETAIL_CUSTOM_DURATION_VALUE) {
+      select.value = getDurationSelectValue(currentDuration);
+      await onCustom?.();
+      return;
+    }
     const nextDuration = Number(select.value);
     if (!Number.isFinite(nextDuration)) {return;}
     if (nextDuration === Number(task.durationMin)) {return;}
     try {
       await onUpdate({ durationMin: nextDuration });
     } catch (error) {
-      select.value = String(task.durationMin || DEFAULT_TASK_DURATION_MIN);
+      select.value = getDurationSelectValue(task.durationMin);
       console.error("Failed to update task duration", error);
     }
   }
@@ -164,11 +184,77 @@ function getCurrentMinBlock(task) {
   return Math.min(DEFAULT_TASK_MIN_BLOCK_MIN, currentDuration);
 }
 
+function isDurationLinked(task) {
+  return Number(task.durationMin) === getCurrentMinBlock(task);
+}
+
+function getUnlinkedMinBlock(task) {
+  const currentDuration = Number(task.durationMin) || DEFAULT_TASK_DURATION_MIN;
+  return Math.min(DEFAULT_TASK_MIN_BLOCK_MIN, currentDuration);
+}
+
+export function buildDurationSyncDetailItem({
+  task,
+  onUpdate,
+  disableInteractions = false
+}) {
+  const item = document.createElement("span");
+  item.className = "task-detail-duration-sync-slot";
+  item.setAttribute("data-test-skedpal", "task-detail-duration-sync");
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "title-icon-btn task-duration-sync-btn task-detail-duration-sync-btn";
+  button.setAttribute("data-test-skedpal", "task-detail-duration-sync-btn");
+
+  const icon = document.createElement("span");
+  icon.setAttribute("data-test-skedpal", "task-duration-sync-icon");
+  button.appendChild(icon);
+
+  const label = document.createElement("span");
+  label.className = "sr-only";
+  label.setAttribute("data-test-skedpal", "task-detail-duration-sync-label");
+  label.textContent = "Connect duration and minimum block length";
+  button.appendChild(label);
+
+  setTaskDurationSyncButtonState(button, isDurationLinked(task));
+  item.appendChild(button);
+
+  async function handleDurationSyncClick(event) {
+    event?.preventDefault?.();
+    const nextMinBlock = isDurationLinked(task)
+      ? getUnlinkedMinBlock(task)
+      : Number(task.durationMin) || DEFAULT_TASK_DURATION_MIN;
+    if (nextMinBlock === getCurrentMinBlock(task)) {return;}
+    try {
+      await onUpdate({ minBlockMin: nextMinBlock });
+    } catch (error) {
+      setTaskDurationSyncButtonState(button, isDurationLinked(task));
+      console.error("Failed to update task duration sync", error);
+    }
+  }
+
+  if (!disableInteractions) {
+    button.addEventListener("click", handleDurationSyncClick);
+  } else {
+    button.disabled = true;
+  }
+
+  return {
+    item,
+    cleanup: () => {
+      if (disableInteractions) {return;}
+      button.removeEventListener("click", handleDurationSyncClick);
+    }
+  };
+}
+
 export function buildMinBlockDetailItem({
   task,
   buildDetailItemElement,
   iconSvg,
   onUpdate,
+  onCustom,
   disableInteractions = false
 }) {
   const { item, valueEl } = buildDetailItemElement({
@@ -180,39 +266,25 @@ export function buildMinBlockDetailItem({
   const select = document.createElement("select");
   select.className = "task-detail-select task-min-block-select";
   select.setAttribute("data-test-skedpal", "task-detail-min-block-select");
-  TASK_DURATION_PRESET_MINUTES.forEach((duration) => {
-    const option = document.createElement("option");
-    option.value = String(duration);
-    option.textContent = formatDurationLabel(duration);
-    option.setAttribute(
-      "data-test-skedpal",
-      `task-detail-min-block-option-${duration}`
-    );
-    select.appendChild(option);
-  });
   const currentMinBlock = getCurrentMinBlock(task);
-  if (!TASK_DURATION_PRESET_MINUTES.includes(currentMinBlock)) {
-    const option = document.createElement("option");
-    option.value = String(currentMinBlock);
-    option.textContent = formatDurationLabel(currentMinBlock);
-    option.setAttribute(
-      "data-test-skedpal",
-      `task-detail-min-block-option-${currentMinBlock}`
-    );
-    select.appendChild(option);
-  }
-  select.value = String(currentMinBlock);
+  appendDurationPresetOptions(select, "task-detail-min-block");
+  select.value = getDurationSelectValue(currentMinBlock);
   valueEl.textContent = "";
   valueEl.appendChild(select);
 
   async function handleMinBlockChange() {
+    if (select.value === TASK_DETAIL_CUSTOM_DURATION_VALUE) {
+      select.value = getDurationSelectValue(currentMinBlock);
+      await onCustom?.();
+      return;
+    }
     const nextMinBlock = Number(select.value);
     if (!Number.isFinite(nextMinBlock)) {return;}
     if (nextMinBlock === getCurrentMinBlock(task)) {return;}
     try {
       await onUpdate({ minBlockMin: nextMinBlock });
     } catch (error) {
-      select.value = String(getCurrentMinBlock(task));
+      select.value = getDurationSelectValue(getCurrentMinBlock(task));
       console.error("Failed to update task minimum duration", error);
     }
   }

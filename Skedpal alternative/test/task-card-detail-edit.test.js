@@ -4,6 +4,7 @@ import { describe, it, beforeEach, afterEach } from "mocha";
 import {
   buildPriorityDetailItem,
   buildDurationDetailItem,
+  buildDurationSyncDetailItem,
   buildMinBlockDetailItem,
   buildTimeMapDetailItem,
   buildStartFromDetailItem,
@@ -58,6 +59,21 @@ class FakeElement {
 
   removeEventListener(type, handler) {
     this._handlers.get(type)?.delete(handler);
+  }
+
+  querySelector(selector) {
+    const match = selector.match(/^\[data-test-skedpal=['"]?([^'"\]]+)['"]?\]$/);
+    if (!match) {return null;}
+    const target = match[1];
+    const visit = (node) => {
+      if (node.dataset?.testSkedpal === target) {return node;}
+      for (const child of node.children || []) {
+        const found = visit(child);
+        if (found) {return found;}
+      }
+      return null;
+    };
+    return visit(this);
   }
 }
 
@@ -179,9 +195,14 @@ describe("task card detail edit builders", () => {
       }
     });
     const select = result.item.valueEl.children[0];
-    const sevenHourOption = select.children.find?.((child) => child.value === "420");
-    assert.ok(sevenHourOption);
-    assert.strictEqual(sevenHourOption.textContent, "7h");
+    assert.deepStrictEqual(
+      select.children.map((child) => child.textContent),
+      ["15m", "30m", "45m", "1h", "1h30", "2h", "Custom..."]
+    );
+    assert.strictEqual(
+      select.children.find?.((child) => child.value === "420"),
+      undefined
+    );
     select.value = "45";
     const handlers = [...(select._handlers.get("change") || [])];
     await handlers[0]();
@@ -198,11 +219,11 @@ describe("task card detail edit builders", () => {
       onUpdate: async () => {}
     });
     const select = result.item.valueEl.children[0];
-    const customOption = select.children.find?.(
-      (child) => child.value === "75"
-    );
+    const customOption = select.children.find?.((child) => child.value === "__custom__");
     assert.ok(customOption);
-    assert.strictEqual(customOption.textContent, "1h15");
+    assert.strictEqual(customOption.textContent, "Custom...");
+    assert.strictEqual(customOption.dataset.testSkedpal, "task-detail-duration-option-custom");
+    assert.strictEqual(select.value, "__custom__");
     result.cleanup();
   });
 
@@ -220,12 +241,60 @@ describe("task card detail edit builders", () => {
     });
     const select = result.item.valueEl.children[0];
     assert.strictEqual(select.dataset.testSkedpal, "task-detail-min-block-select");
-    const sevenHourOption = select.children.find?.((child) => child.value === "420");
-    assert.ok(sevenHourOption);
-    assert.strictEqual(sevenHourOption.textContent, "7h");
+    assert.deepStrictEqual(
+      select.children.map((child) => child.textContent),
+      ["15m", "30m", "45m", "1h", "1h30", "2h", "Custom..."]
+    );
+    assert.strictEqual(
+      select.children.find?.((child) => child.value === "420"),
+      undefined
+    );
     select.value = "45";
     const handlers = [...(select._handlers.get("change") || [])];
     await handlers[0]();
+    assert.strictEqual(updateCalls, 1);
+    result.cleanup();
+  });
+
+  it("builds duration sync detail button and links min block to duration", async () => {
+    let updateCalls = 0;
+    const task = { durationMin: 60, minBlockMin: 30 };
+    const result = buildDurationSyncDetailItem({
+      task,
+      onUpdate: async (payload) => {
+        updateCalls += 1;
+        assert.deepStrictEqual(payload, { minBlockMin: 60 });
+      }
+    });
+    const button = result.item.children[0];
+    const icon = button.children[0];
+    assert.strictEqual(result.item.dataset.testSkedpal, "task-detail-duration-sync");
+    assert.strictEqual(button.dataset.testSkedpal, "task-detail-duration-sync-btn");
+    assert.strictEqual(button.attributes["aria-pressed"], "false");
+    assert.ok(icon.innerHTML.includes("<svg"));
+
+    const handlers = [...(button._handlers.get("click") || [])];
+    await handlers[0]({ preventDefault() {} });
+    assert.strictEqual(updateCalls, 1);
+    result.cleanup();
+    assert.strictEqual(button._handlers.get("click")?.size || 0, 0);
+  });
+
+  it("unlinks duration sync by restoring the default bounded min block", async () => {
+    let updateCalls = 0;
+    const task = { durationMin: 60, minBlockMin: 60 };
+    const result = buildDurationSyncDetailItem({
+      task,
+      onUpdate: async (payload) => {
+        updateCalls += 1;
+        assert.deepStrictEqual(payload, { minBlockMin: 15 });
+      }
+    });
+    const button = result.item.children[0];
+    assert.strictEqual(button.attributes["aria-pressed"], "true");
+
+    const handlers = [...(button._handlers.get("click") || [])];
+    await handlers[0]({ preventDefault() {} });
     assert.strictEqual(updateCalls, 1);
     result.cleanup();
   });
@@ -252,11 +321,61 @@ describe("task card detail edit builders", () => {
       onUpdate: async () => {}
     });
     const select = result.item.valueEl.children[0];
-    const customOption = select.children.find?.(
-      (child) => child.value === "10"
-    );
+    const customOption = select.children.find?.((child) => child.value === "__custom__");
     assert.ok(customOption);
-    assert.strictEqual(customOption.textContent, "10m");
+    assert.strictEqual(customOption.textContent, "Custom...");
+    assert.strictEqual(customOption.dataset.testSkedpal, "task-detail-min-block-option-custom");
+    assert.strictEqual(select.value, "__custom__");
+    result.cleanup();
+  });
+
+  it("opens custom duration editing without applying a select update", async () => {
+    let updateCalls = 0;
+    let customCalls = 0;
+    const task = { durationMin: 30 };
+    const result = buildDurationDetailItem({
+      task,
+      buildDetailItemElement,
+      iconSvg: "<svg />",
+      onUpdate: async () => {
+        updateCalls += 1;
+      },
+      onCustom: async () => {
+        customCalls += 1;
+      }
+    });
+    const select = result.item.valueEl.children[0];
+    select.value = "__custom__";
+    const handlers = [...(select._handlers.get("change") || [])];
+    await handlers[0]();
+    assert.strictEqual(updateCalls, 0);
+    assert.strictEqual(customCalls, 1);
+    assert.strictEqual(select.value, "30");
+    result.cleanup();
+  });
+
+  it("opens custom min block editing without applying a select update", async () => {
+    let updateCalls = 0;
+    let customCalls = 0;
+    const task = { durationMin: 60, minBlockMin: 30 };
+    const result = buildMinBlockDetailItem({
+      task,
+      buildDetailItemElement,
+      iconSvg: "<svg />",
+      onUpdate: async () => {
+        updateCalls += 1;
+      },
+      onCustom: async () => {
+        customCalls += 1;
+      }
+    });
+    const select = result.item.valueEl.children[0];
+    select.value = "__custom__";
+    const handlers = [...(select._handlers.get("change") || [])];
+    await handlers[0]();
+    assert.strictEqual(updateCalls, 0);
+    assert.strictEqual(customCalls, 1);
+    assert.strictEqual(select.value, "30");
     result.cleanup();
   });
 

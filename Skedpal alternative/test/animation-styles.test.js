@@ -154,6 +154,18 @@ describe("animation styles", () => {
     assert.ok(!css.includes(".subsection-title-row:focus-within [data-test-skedpal=\"subsection-drag-handle\"]"));
   });
 
+  it("keeps TimeMap card action buttons from moving on hover", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    const editTransitionRule = css.match(/\.timemap-edit-btn\{[^}]+\}/)?.[0] || "";
+    const editHoverRule = css.match(/\.timemap-edit-btn:hover\{[^}]+\}/)?.[0] || "";
+
+    assert.ok(editTransitionRule.includes("transition:filter var(--motion-base) ease,box-shadow var(--motion-base) ease"));
+    assert.ok(!editTransitionRule.includes("transform"));
+    assert.ok(!editHoverRule.includes("transform"));
+    assert.ok(css.includes('[data-test-skedpal="timemap-card"] [data-test-skedpal="timemap-actions"] .title-icon-btn{transform:none!important}'));
+    assert.ok(css.includes('[data-test-skedpal="timemap-card"] [data-test-skedpal="timemap-actions"] .title-icon-btn:hover,[data-test-skedpal="timemap-card"] [data-test-skedpal="timemap-actions"] .title-icon-btn:focus-visible{transform:none!important}'));
+  });
+
   it("keeps week calendar event titles inset from the left border", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

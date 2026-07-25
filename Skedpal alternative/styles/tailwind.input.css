@@ -1111,8 +1111,10 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .title-icon-btn[data-task-drag-handle],.title-icon-btn[data-section-drag-handle],.title-icon-btn[data-subsection-drag-handle],[data-template-drag-handle],[data-template-subtask-drag-handle]{cursor:all-scroll!important}
 .title-icon-btn[data-task-drag-handle] *,.title-icon-btn[data-section-drag-handle] *,.title-icon-btn[data-subsection-drag-handle] *,[data-template-drag-handle] *,[data-template-subtask-drag-handle] *{cursor:inherit}
 .title-icon-btn.task-drag-handle[data-task-drag-handle],.title-icon-btn[data-subsection-drag-handle][data-zoom-subsection]{cursor:pointer!important}
-.timemap-edit-btn{transition:filter var(--motion-base) ease,box-shadow var(--motion-base) ease,transform var(--motion-base) ease}
-.timemap-edit-btn:hover{filter:brightness(1.08) saturate(1.12);box-shadow:0 0 0 1px rgba(var(--color-white-rgb),.12);transform:translateY(-1px)}
+.timemap-edit-btn{transition:filter var(--motion-base) ease,box-shadow var(--motion-base) ease}
+.timemap-edit-btn:hover{filter:brightness(1.08) saturate(1.12);box-shadow:0 0 0 1px rgba(var(--color-white-rgb),.12)}
+[data-test-skedpal="timemap-card"] [data-test-skedpal="timemap-actions"] .title-icon-btn{transform:none!important}
+[data-test-skedpal="timemap-card"] [data-test-skedpal="timemap-actions"] .title-icon-btn:hover,[data-test-skedpal="timemap-card"] [data-test-skedpal="timemap-actions"] .title-icon-btn:focus-visible{transform:none!important}
 .title-icon-btn--edit{border-color:var(--color-green-500)!important;color:var(--color-green-500)!important}
 .title-icon-btn--edit:hover{background:rgba(var(--color-green-300-rgb),.12)!important;color:var(--color-green-300)!important}
 .title-icon-btn--delete{border-color:var(--color-orange-500)!important;color:var(--color-orange-500)!important}

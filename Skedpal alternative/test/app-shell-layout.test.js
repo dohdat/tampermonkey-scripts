@@ -453,6 +453,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-input"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-options"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-empty"'));
+    assert.ok(css.includes('[data-test-skedpal="task-bulk-edit-move-to-trigger"].field-input{border-color:rgba(var(--color-slate-600-rgb),.86)!important;background:rgba(var(--color-slate-900-rgb),.82)}'));
     assert.ok(markup.includes('id="task-bulk-edit-duration-sync"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-duration-sync-slot"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-duration-sync-btn"'));

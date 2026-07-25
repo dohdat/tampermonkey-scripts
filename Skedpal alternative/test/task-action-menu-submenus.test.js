@@ -173,7 +173,7 @@ describe("task action menu submenus", () => {
     assert.strictEqual(startTwoWeeks.dataset.setTaskStartFrom, "task-date");
     assert.ok(startTwoWeeks.dataset.startFromValue);
     assert.strictEqual(startPicker.dataset.openTaskStartFromPicker, "task-date");
-    assert.strictEqual(startPicker.textContent, "Pick date...");
+    assert.strictEqual(startPicker.textContent, "Custom...");
     assert.ok(dueToggle);
     assert.ok(dueToggle.innerHTML.includes("Due"));
     assert.strictEqual(dueClear.dataset.setTaskDeadline, "task-date");
@@ -181,7 +181,7 @@ describe("task action menu submenus", () => {
     assert.strictEqual(dueTwoWeeks.dataset.setTaskDeadline, "task-date");
     assert.ok(dueTwoWeeks.dataset.deadlineValue);
     assert.strictEqual(duePicker.dataset.openTaskDeadlinePicker, "task-date");
-    assert.strictEqual(duePicker.textContent, "Pick date...");
+    assert.strictEqual(duePicker.textContent, "Custom...");
   });
 
   it("keeps the move row clean and marks the current destination inside the submenu", () => {

@@ -374,7 +374,7 @@ function buildDateTaskMenuOptions({ task, field, datasetKey, valueKey, testPrefi
   const pickerDatasetKey =
     field === "startFrom" ? "openTaskStartFromPicker" : "openTaskDeadlinePicker";
   options.push(buildTaskActionSubmenuOptionButton({
-    label: "Pick date...",
+    label: "Custom...",
     dataset: {
       [pickerDatasetKey]: task.id
     },

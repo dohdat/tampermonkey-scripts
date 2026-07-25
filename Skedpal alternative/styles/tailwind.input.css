@@ -706,6 +706,8 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-bulk-edit-panel .field-input::placeholder{color:var(--color-slate-200);opacity:1}
 .task-bulk-edit-panel .field-input-wrap{width:100%}
 .task-bulk-edit-panel select.field-input{padding-right:var(--space-2-4)}
+.task-bulk-edit-panel [data-test-skedpal="task-bulk-edit-move-to-trigger"].field-input{border-color:rgba(var(--color-slate-600-rgb),.86)!important;background:rgba(var(--color-slate-900-rgb),.82)}
+.task-bulk-edit-panel [data-test-skedpal="task-bulk-edit-move-to-trigger"].field-input:hover,.task-bulk-edit-panel [data-test-skedpal="task-bulk-edit-move-to-trigger"].field-input:focus-visible{border-color:rgba(var(--color-lime-400-rgb),.58)!important;background:rgba(var(--color-slate-800-rgb),.72);outline:none}
 .task-bulk-edit-panel .field-stepper-btn{border-radius:var(--size-3px)}
 .task-bulk-edit-panel__timemaps{padding:0 var(--space-1) var(--space-0-85)}
 .task-bulk-edit-panel__timemaps:empty{display:none}

@@ -556,7 +556,9 @@ export function initTaskTimeMapOverrides() {
   if (nodes.rows) {
     nodes.rows.addEventListener("click", handleOverrideDayRowsClick);
     cleanupFns.push(() => nodes.rows.removeEventListener("click", handleOverrideDayRowsClick));
-    setupDuplicateDayPickerOutsideDismiss(nodes.rows, cleanupFns);
+    setupDuplicateDayPickerOutsideDismiss(nodes.rows, cleanupFns, (payload) =>
+      applyOverrideDuplicateSelection(payload, nodes.rows, getActiveTimeMap())
+    );
     cleanupFns.push(setupTimeMapTimelineInteractions(nodes.rows));
     cleanupFns.push(setupTimeMapTimelineRowReorderInteractions(nodes.rows));
   }

@@ -1,5 +1,6 @@
 import {
   dayOptions,
+  closeIconSvg,
   duplicateIconSvg,
   plusIconSvg,
   TIMEMAP_DUPLICATE_DAY_PRESETS,
@@ -89,8 +90,8 @@ function createDuplicateDayPickerHeader(day) {
 
   const cancelButton = document.createElement("button");
   cancelButton.type = "button";
-  cancelButton.className = "timemap-day-duplicate-picker__cancel";
-  cancelButton.textContent = "x";
+  cancelButton.className = "modal-close-btn modal-close-btn--sm timemap-day-duplicate-picker__cancel";
+  cancelButton.innerHTML = closeIconSvg;
   cancelButton.setAttribute("aria-label", TIMEMAP_DUPLICATE_CANCEL_LABEL);
   cancelButton.setAttribute("data-day-duplicate-cancel", "true");
   cancelButton.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-cancel");
@@ -114,6 +115,7 @@ function createDuplicateDayPicker(day) {
   picker.dataset.duplicatePresetMode = "true";
   picker.setAttribute("aria-hidden", "true");
   picker.setAttribute("data-day-duplicate-picker", "true");
+  picker.setAttribute("data-skedpal-tooltip-ignore", "true");
   picker.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker");
 
   const { header, subtitle } = createDuplicateDayPickerHeader(day);

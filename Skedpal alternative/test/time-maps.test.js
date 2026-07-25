@@ -48,6 +48,12 @@ class FakeElement {
     return this.children.filter((child) => child.tagName === "OPTION");
   }
 
+  get nextSibling() {
+    const siblings = this.parentNode?.children || [];
+    const index = siblings.indexOf(this);
+    return index >= 0 ? siblings[index + 1] || null : null;
+  }
+
   appendChild(child) {
     if (child?.parentNode) {
       const siblings = child.parentNode.children || [];
@@ -55,6 +61,23 @@ class FakeElement {
     }
     this.children = this.children.filter((node) => node !== child);
     this.children.push(child);
+    if (child && typeof child === "object") {
+      child.parentNode = this;
+    }
+    return child;
+  }
+
+  insertBefore(child, before) {
+    if (!before || !this.children.includes(before)) {
+      return this.appendChild(child);
+    }
+    if (child?.parentNode) {
+      const siblings = child.parentNode.children || [];
+      child.parentNode.children = siblings.filter((node) => node !== child);
+    }
+    this.children = this.children.filter((node) => node !== child);
+    const beforeIndex = this.children.indexOf(before);
+    this.children.splice(beforeIndex, 0, child);
     if (child && typeof child === "object") {
       child.parentNode = this;
     }
@@ -75,6 +98,10 @@ class FakeElement {
       const key = name.slice(5).replace(/-([a-z])/gu, (_, char) => char.toUpperCase());
       this.dataset[key] = value;
     }
+  }
+
+  getAttribute(name) {
+    return this.attributes[name];
   }
 
   addEventListener(type, handler) {
@@ -1695,6 +1722,9 @@ describe("time maps", () => {
     const weekendsPreset = new FakeElement("button");
     weekendsPreset.dataset.duplicateDayPreset = "0,6";
     weekendsPreset.dataset.selected = "false";
+    const emptyPreset = new FakeElement("button");
+    emptyPreset.dataset.duplicateDayPreset = "";
+    emptyPreset.dataset.selected = "false";
     const applyButton = new FakeElement("button");
     applyButton.dataset.dayDuplicateApply = "true";
     const cancelButton = new FakeElement("button");
@@ -1713,6 +1743,7 @@ describe("time maps", () => {
     picker.appendChild(optionSix);
     picker.appendChild(weekdaysPreset);
     picker.appendChild(weekendsPreset);
+    picker.appendChild(emptyPreset);
     picker.appendChild(applyButton);
     picker.appendChild(cancelButton);
 
@@ -1730,6 +1761,12 @@ describe("time maps", () => {
     assert.strictEqual(optionTwo.dataset.selected, "true");
     assert.strictEqual(optionTwo.attributes["aria-pressed"], "true");
     assert.strictEqual(applyButton.textContent, "Copy to 4 days");
+    assert.strictEqual(handleDuplicateDayPickerClick(optionThree, rows, () => false), true);
+    assert.strictEqual(optionThree.dataset.selected, "false");
+    assert.strictEqual(optionThree.attributes["aria-pressed"], "false");
+    assert.strictEqual(handleDuplicateDayPickerClick(optionThree, rows, () => false), true);
+    assert.strictEqual(optionThree.dataset.selected, "true");
+    assert.strictEqual(optionThree.attributes["aria-pressed"], "true");
 
     assert.strictEqual(handleDuplicateDayPickerClick(weekdaysPreset, rows, () => false), true);
     assert.strictEqual(optionZero.dataset.selected, "false");
@@ -1753,7 +1790,16 @@ describe("time maps", () => {
     }), true);
     assert.strictEqual(didApplyEmptySelection, false);
     assert.strictEqual(picker.hidden, false);
+    applyButton.disabled = false;
+    applyButton.setAttribute("aria-disabled", "true");
+    assert.strictEqual(handleDuplicateDayPickerClick(applyButton, rows, () => {
+      didApplyEmptySelection = true;
+      return true;
+    }), true);
+    assert.strictEqual(didApplyEmptySelection, false);
+    applyButton.setAttribute("aria-disabled", "false");
 
+    picker.dataset.duplicatePresetMode = "false";
     assert.strictEqual(handleDuplicateDayPickerClick(weekendsPreset, rows, () => false), true);
     assert.strictEqual(optionZero.dataset.selected, "true");
     assert.strictEqual(optionOne.dataset.selected, "false");
@@ -1780,6 +1826,8 @@ describe("time maps", () => {
     assert.strictEqual(optionZero.dataset.selected, "true");
     assert.strictEqual(optionSix.dataset.selected, "true");
     assert.strictEqual(weekendsPreset.dataset.selected, "true");
+    assert.strictEqual(handleDuplicateDayPickerClick(emptyPreset, rows, () => false), true);
+    assert.strictEqual(emptyPreset.dataset.selected, "false");
 
     let appliedDays = [];
     assert.strictEqual(handleDuplicateDayPickerClick(applyButton, rows, ({ selectedDays }) => {
@@ -1790,46 +1838,69 @@ describe("time maps", () => {
     assert.strictEqual(picker.hidden, true);
 
     picker.hidden = false;
+    dayRow.appendChild(picker);
+    let appliedDayRow = null;
+    assert.strictEqual(handleDuplicateDayPickerClick(applyButton, rows, ({ dayRow: sourceDayRow }) => {
+      appliedDayRow = sourceDayRow;
+      return false;
+    }), true);
+    assert.strictEqual(appliedDayRow, dayRow);
+
+    picker.hidden = false;
     assert.strictEqual(handleDuplicateDayPickerClick(cancelButton, rows, () => false), true);
     assert.strictEqual(picker.hidden, true);
     assert.strictEqual(handleDuplicateDayPickerClick(new FakeElement("button"), rows, () => false), false);
   });
 
-  it("opens duplicate day pickers above the row when lower space is clipped", () => {
+  it("positions duplicate day pickers as fixed overlays", () => {
     global.window = {
-      innerHeight: 260,
-      getComputedStyle: () => ({ overflow: "visible", overflowY: "visible" })
+      innerHeight: 400,
+      innerWidth: 500
     };
     const rows = new FakeElement("div");
     const dayRow = new FakeElement("div");
     dayRow.dataset.dayRow = "1";
     const duplicateButton = new FakeElement("button");
     duplicateButton.dataset.dayDuplicate = "true";
+    duplicateButton.getBoundingClientRect = () => ({ top: 50, right: 260, bottom: 80 });
     const picker = new FakeElement("div");
     picker.dataset.dayDuplicatePicker = "true";
     picker.hidden = true;
-    picker.getBoundingClientRect = () => ({ bottom: 280 });
+    picker.getBoundingClientRect = () => ({ width: 200, height: 100, top: 0, bottom: 100 });
+    const removeButton = new FakeElement("button");
+    removeButton.dataset.blockRemove = "true";
     rows.appendChild(dayRow);
     dayRow.appendChild(duplicateButton);
     dayRow.appendChild(picker);
+    dayRow.appendChild(removeButton);
 
     assert.strictEqual(handleDuplicateDayPickerClick(duplicateButton, rows, () => false), true);
-    assert.strictEqual(picker.classList.contains("timemap-day-duplicate-picker--above"), true);
+    assert.strictEqual(picker.classList.contains("timemap-day-duplicate-picker--floating"), true);
+    assert.strictEqual(picker.classList.contains("timemap-day-duplicate-picker--above"), false);
+    assert.strictEqual(picker.parentNode, document.body);
+    assert.strictEqual(picker.style.position, "fixed");
+    assert.strictEqual(picker.style.left, "60px");
+    assert.strictEqual(picker.style.top, "92px");
     assert.strictEqual(handleDuplicateDayPickerClick(duplicateButton, rows, () => false), true);
+    assert.strictEqual(picker.parentNode, dayRow);
+    assert.deepStrictEqual(dayRow.children, [duplicateButton, picker, removeButton]);
+    assert.strictEqual(picker.hidden, true);
+    assert.strictEqual(picker.classList.contains("timemap-day-duplicate-picker--floating"), false);
     assert.strictEqual(picker.classList.contains("timemap-day-duplicate-picker--above"), false);
 
     const clippedRows = new FakeElement("div");
     const clippedDayRow = new FakeElement("div");
     clippedDayRow.dataset.dayRow = "2";
-    clippedDayRow.getBoundingClientRect = () => ({ bottom: 240 });
     const clippedButton = new FakeElement("button");
     clippedButton.dataset.dayDuplicate = "true";
     const clippedPicker = new FakeElement("div");
     clippedPicker.dataset.dayDuplicatePicker = "true";
     clippedPicker.hidden = true;
-    clippedPicker.getBoundingClientRect = () => ({ bottom: 250 });
+    clippedButton.getBoundingClientRect = () => ({ top: 260, right: 360, bottom: 290 });
+    clippedPicker.getBoundingClientRect = () => ({ width: 240, height: 90, top: 0, bottom: 90 });
     global.window = {
-      innerHeight: 500,
+      innerHeight: 360,
+      innerWidth: 420,
       getComputedStyle: () => ({ overflow: "hidden", overflowY: "hidden" })
     };
     clippedRows.appendChild(clippedDayRow);
@@ -1837,47 +1908,92 @@ describe("time maps", () => {
     clippedDayRow.appendChild(clippedPicker);
     assert.strictEqual(handleDuplicateDayPickerClick(clippedButton, clippedRows, () => false), true);
     assert.strictEqual(clippedPicker.classList.contains("timemap-day-duplicate-picker--above"), true);
+    assert.strictEqual(clippedPicker.classList.contains("timemap-day-duplicate-picker--floating"), true);
+    assert.strictEqual(clippedPicker.style.position, "fixed");
+    assert.strictEqual(clippedPicker.style.left, "120px");
+    assert.strictEqual(clippedPicker.style.top, "158px");
+    assert.strictEqual(handleDuplicateDayPickerClick(clippedButton, clippedRows, () => false), true);
+    assert.strictEqual(clippedPicker.hidden, true);
 
-    const fallbackRows = new FakeElement("div");
-    const fallbackDayRow = new FakeElement("div");
-    fallbackDayRow.dataset.dayRow = "3";
+    const invalidRows = new FakeElement("div");
+    const invalidDayRow = new FakeElement("div");
+    invalidDayRow.dataset.dayRow = "3";
+    const invalidButton = new FakeElement("button");
+    invalidButton.dataset.dayDuplicate = "true";
+    invalidButton.getBoundingClientRect = () => ({});
+    const invalidPicker = new FakeElement("div");
+    invalidPicker.dataset.dayDuplicatePicker = "true";
+    invalidPicker.hidden = true;
+    invalidPicker.getBoundingClientRect = () => ({ width: 120, height: 80 });
+    invalidRows.appendChild(invalidDayRow);
+    invalidDayRow.appendChild(invalidButton);
+    invalidDayRow.appendChild(invalidPicker);
+    assert.strictEqual(handleDuplicateDayPickerClick(invalidButton, invalidRows, () => false), true);
+    assert.strictEqual(invalidPicker.style.left, "12px");
+    assert.strictEqual(invalidPicker.style.top, "12px");
+    assert.strictEqual(handleDuplicateDayPickerClick(invalidButton, invalidRows, () => false), true);
+    assert.strictEqual(invalidPicker.hidden, true);
+  });
+
+  it("handles duplicate day picker defensive fallback paths", () => {
     const fallbackButton = new FakeElement("button");
     fallbackButton.dataset.dayDuplicate = "true";
     const fallbackPicker = new FakeElement("div");
     fallbackPicker.dataset.dayDuplicatePicker = "true";
     fallbackPicker.hidden = true;
-    fallbackPicker.getBoundingClientRect = () => ({ bottom: 280 });
-    global.window = { innerHeight: 260 };
-    fallbackRows.appendChild(fallbackDayRow);
-    fallbackDayRow.appendChild(fallbackButton);
-    fallbackDayRow.appendChild(fallbackPicker);
-    assert.strictEqual(handleDuplicateDayPickerClick(fallbackButton, fallbackRows, () => false), true);
-    assert.strictEqual(fallbackPicker.classList.contains("timemap-day-duplicate-picker--above"), true);
+    fallbackButton.__timemapDuplicatePicker = fallbackPicker;
 
-    const topClippedRows = new FakeElement("div");
-    const topClippedDayRow = new FakeElement("div");
-    topClippedDayRow.dataset.dayRow = "4";
-    const topClippedButton = new FakeElement("button");
-    topClippedButton.dataset.dayDuplicate = "true";
-    const topClippedPicker = new FakeElement("div");
-    topClippedPicker.dataset.dayDuplicatePicker = "true";
-    topClippedPicker.hidden = true;
-    let topClippedMeasureCount = 0;
-    topClippedPicker.getBoundingClientRect = () => {
-      topClippedMeasureCount += 1;
-      return topClippedMeasureCount === 1
-        ? { bottom: 280 }
-        : { top: -12, bottom: 120 };
-    };
-    global.window = {
-      innerHeight: 260,
-      getComputedStyle: () => ({ overflow: "visible", overflowY: "visible" })
-    };
-    topClippedRows.appendChild(topClippedDayRow);
-    topClippedDayRow.appendChild(topClippedButton);
-    topClippedDayRow.appendChild(topClippedPicker);
-    assert.strictEqual(handleDuplicateDayPickerClick(topClippedButton, topClippedRows, () => false), true);
-    assert.strictEqual(topClippedPicker.classList.contains("timemap-day-duplicate-picker--above"), false);
+    assert.strictEqual(handleDuplicateDayPickerClick(fallbackButton, null, null), true);
+    assert.strictEqual(fallbackPicker.hidden, false);
+    assert.strictEqual(fallbackPicker.__timemapDuplicateSourceDayRow, null);
+    assert.strictEqual(fallbackPicker.__timemapDuplicateRows, null);
+    assert.strictEqual(fallbackPicker.__timemapDuplicateApplySelection, null);
+
+    const applyButton = new FakeElement("button");
+    applyButton.dataset.dayDuplicateApply = "true";
+    fallbackPicker.appendChild(applyButton);
+    assert.strictEqual(handleDuplicateDayPickerClick(applyButton, null, null), true);
+    assert.strictEqual(fallbackPicker.hidden, false);
+    assert.strictEqual(handleDuplicateDayPickerClick(fallbackButton, null, null), true);
+    assert.strictEqual(fallbackPicker.hidden, true);
+
+    const originalDocument = global.document;
+    try {
+      const noDocumentRows = new FakeElement("div");
+      const noDocumentDayRow = new FakeElement("div");
+      noDocumentDayRow.dataset.dayRow = "4";
+      const noDocumentButton = new FakeElement("button");
+      noDocumentButton.dataset.dayDuplicate = "true";
+      const noDocumentPicker = new FakeElement("div");
+      noDocumentPicker.dataset.dayDuplicatePicker = "true";
+      noDocumentPicker.hidden = true;
+      noDocumentRows.appendChild(noDocumentDayRow);
+      noDocumentDayRow.appendChild(noDocumentButton);
+      noDocumentDayRow.appendChild(noDocumentPicker);
+      global.document = undefined;
+      assert.strictEqual(handleDuplicateDayPickerClick(noDocumentButton, noDocumentRows, () => false), true);
+      assert.strictEqual(noDocumentPicker.hidden, false);
+      assert.strictEqual(noDocumentPicker.parentNode, noDocumentDayRow);
+    } finally {
+      global.document = originalDocument;
+    }
+
+    const zeroRows = new FakeElement("div");
+    const zeroDayRow = new FakeElement("div");
+    zeroDayRow.dataset.dayRow = "5";
+    const zeroButton = new FakeElement("button");
+    zeroButton.dataset.dayDuplicate = "true";
+    zeroButton.getBoundingClientRect = () => ({ top: 20, right: 60, bottom: 40 });
+    const zeroPicker = new FakeElement("div");
+    zeroPicker.dataset.dayDuplicatePicker = "true";
+    zeroPicker.hidden = true;
+    zeroPicker.getBoundingClientRect = () => ({});
+    zeroRows.appendChild(zeroDayRow);
+    zeroDayRow.appendChild(zeroButton);
+    zeroDayRow.appendChild(zeroPicker);
+    assert.strictEqual(handleDuplicateDayPickerClick(zeroButton, zeroRows, () => false), true);
+    assert.strictEqual(zeroPicker.style.left, "60px");
+    assert.strictEqual(zeroPicker.style.top, "52px");
   });
 
   it("closes duplicate day pickers on outside clicks and cleans up the listener", () => {
@@ -1887,19 +2003,67 @@ describe("time maps", () => {
     const picker = new FakeElement("div");
     picker.dataset.dayDuplicatePicker = "true";
     picker.hidden = false;
+    picker.getBoundingClientRect = () => ({ width: 200, height: 100, top: 0, bottom: 100 });
     const pickerButton = new FakeElement("button");
     pickerButton.dataset.duplicateTargetDay = "2";
+    pickerButton.dataset.selected = "false";
+    const secondPickerButton = new FakeElement("button");
+    secondPickerButton.dataset.duplicateTargetDay = "3";
+    secondPickerButton.dataset.selected = "false";
+    const presetButton = new FakeElement("button");
+    presetButton.dataset.duplicateDayPreset = "2,3";
+    presetButton.dataset.selected = "false";
     const duplicateButton = new FakeElement("button");
     duplicateButton.dataset.dayDuplicate = "true";
+    duplicateButton.getBoundingClientRect = () => ({ top: 50, right: 260, bottom: 80 });
     rows.appendChild(dayRow);
     dayRow.appendChild(duplicateButton);
     dayRow.appendChild(picker);
+    picker.appendChild(presetButton);
     picker.appendChild(pickerButton);
+    picker.appendChild(secondPickerButton);
 
     const cleanupFns = [];
     const cleanup = setupDuplicateDayPickerOutsideDismiss(rows, cleanupFns);
-    document._handlers.click({ target: pickerButton });
+    picker.hidden = true;
+    handleDuplicateDayPickerClick(duplicateButton, rows, () => false);
+    assert.strictEqual(picker.parentNode, document.body);
+    assert.strictEqual(typeof picker._handlers.click, "function");
+    picker._handlers.click({ target: pickerButton, currentTarget: picker, stopPropagation: () => {} });
+    assert.strictEqual(pickerButton.dataset.selected, "true");
+    picker._handlers.click({ target: { parentElement: pickerButton }, currentTarget: picker, stopPropagation: () => {} });
+    assert.strictEqual(pickerButton.dataset.selected, "false");
+    let ignoredStopped = false;
+    picker._handlers.click({
+      target: new FakeElement("span"),
+      currentTarget: picker,
+      stopPropagation: () => {
+        ignoredStopped = true;
+      }
+    });
+    assert.strictEqual(ignoredStopped, false);
+    let stopped = false;
+    document._handlers.click({
+      target: { parentElement: pickerButton },
+      stopPropagation: () => {
+        stopped = true;
+      }
+    });
     assert.strictEqual(picker.hidden, false);
+    assert.strictEqual(pickerButton.dataset.selected, "false");
+    assert.strictEqual(stopped, false);
+    picker._handlers.click({ target: presetButton, currentTarget: picker, stopPropagation: () => {} });
+    assert.strictEqual(presetButton.dataset.selected, "true");
+    document._handlers.click({ target: new FakeElement("button") });
+    assert.strictEqual(picker.hidden, true);
+    assert.strictEqual(picker._handlers.click, undefined);
+    picker.hidden = false;
+    const cancelButton = new FakeElement("button");
+    cancelButton.dataset.dayDuplicateCancel = "true";
+    picker.appendChild(cancelButton);
+    handleDuplicateDayPickerClick(cancelButton, rows, () => false);
+    assert.strictEqual(picker.hidden, true);
+    picker.hidden = false;
     document._handlers.click({ target: duplicateButton });
     assert.strictEqual(picker.hidden, false);
     document._handlers.click({ target: new FakeElement("button") });
@@ -1934,7 +2098,9 @@ describe("time maps", () => {
     assert.strictEqual(pickerApply.textContent, "Copy to 4 days");
     assert.strictEqual(pickerApply.disabled, false);
     assert.strictEqual(pickerApply.attributes["aria-disabled"], "false");
-    assert.strictEqual(pickerCancel.textContent, "x");
+    assert.ok(pickerCancel.className.includes("modal-close-btn"));
+    assert.ok(pickerCancel.className.includes("modal-close-btn--sm"));
+    assert.ok(pickerCancel.innerHTML.includes("modal-close-icon"));
     assert.strictEqual(pickerCancel.attributes["aria-label"], "Close");
     assert.strictEqual(pickerDays.children.length, dayOptions.length);
     assert.deepStrictEqual(

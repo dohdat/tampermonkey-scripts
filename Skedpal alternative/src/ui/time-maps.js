@@ -480,7 +480,7 @@ function setupTimeMapDayRowsInteractions(timeMapDayRows, cleanupFns) {
   if (!timeMapDayRows) {return;}
   timeMapDayRows.addEventListener("click", handleTimeMapDayRowsClick);
   cleanupFns.push(() => timeMapDayRows.removeEventListener("click", handleTimeMapDayRowsClick));
-  setupDuplicateDayPickerOutsideDismiss(timeMapDayRows, cleanupFns);
+  setupDuplicateDayPickerOutsideDismiss(timeMapDayRows, cleanupFns, applyTimeMapDuplicateSelection);
   cleanupFns.push(setupTimeMapTimelineInteractions(timeMapDayRows));
   cleanupFns.push(setupTimeMapTimelineRowReorderInteractions(timeMapDayRows));
 }

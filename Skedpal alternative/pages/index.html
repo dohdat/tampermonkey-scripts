@@ -1640,7 +1640,7 @@
                     class="hidden task-modal__panel task-modal__panel--surface task-modal__panel--task timemap-modal__panel max-h-[85vh] overflow-hidden rounded-xl p-4"
                     data-test-skedpal="timemap-form-wrap"
                   >
-                    <div class="flex items-center justify-between gap-3" data-test-skedpal="timemap-form-header">
+                    <div class="flex items-center justify-between gap-3 timemap-editor-header" data-test-skedpal="timemap-form-header">
                       <div data-test-skedpal="timemap-form-title-block">
                         <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="timemap-form-eyebrow">Create TimeMap</p>
                         <h4 id="timemap-modal-title" class="text-base font-semibold" data-test-skedpal="timemap-form-title">Define available windows</h4>
@@ -1668,22 +1668,22 @@
                         </button>
                       </div>
                     </div>
-                    <form id="timemap-form" class="space-y-3" data-test-skedpal="timemap-form">
+                    <form id="timemap-form" class="space-y-3 timemap-editor-form" data-test-skedpal="timemap-form">
                       <input id="timemap-id" type="hidden" data-test-skedpal="timemap-id" />
-                      <label class="field" data-test-skedpal="timemap-name-field">
-                        <span class="field-label" data-test-skedpal="timemap-name-label">Name</span>
-                        <input
-                          id="timemap-name"
-                          required
-                          placeholder="Morning focus"
-                          class="field-input"
-                          data-test-skedpal="timemap-name"
-                          title="TimeMap name"
-                          aria-label="TimeMap name"
-                        />
-                      </label>
-                      <div class="grid gap-3 md:grid-cols-[160px_1fr] md:items-center" data-test-skedpal="timemap-config-row">
-                        <div class="field" data-test-skedpal="timemap-color-field">
+                      <div class="timemap-editor-config" data-test-skedpal="timemap-config-row">
+                        <label class="field timemap-editor-name-field" data-test-skedpal="timemap-name-field">
+                          <span class="field-label" data-test-skedpal="timemap-name-label">Name</span>
+                          <input
+                            id="timemap-name"
+                            required
+                            placeholder="Morning focus"
+                            class="field-input"
+                            data-test-skedpal="timemap-name"
+                            title="TimeMap name"
+                            aria-label="TimeMap name"
+                          />
+                        </label>
+                        <div class="field timemap-editor-color-field" data-test-skedpal="timemap-color-field">
                           <span class="field-label" data-test-skedpal="timemap-color-label">Color</span>
                           <div class="flex items-center gap-3" data-test-skedpal="timemap-color-inline">
                             <input
@@ -1709,42 +1709,90 @@
                             </button>
                           </div>
                         </div>
-                        <div class="flex items-end gap-2" data-test-skedpal="timemap-day-row">
-                          <div class="field w-full" data-test-skedpal="timemap-day-field">
-                            <span class="field-label" data-test-skedpal="timemap-day-label">Add day</span>
-                            <select
-                              id="timemap-day-select"
-                              class="field-input"
-                              data-test-skedpal="timemap-day-select"
-                              title="Choose a day"
-                              aria-label="Choose a day"
-                            >
-                              <option value="0">Sunday</option>
-                              <option value="1">Monday</option>
-                              <option value="2">Tuesday</option>
-                              <option value="3">Wednesday</option>
-                              <option value="4">Thursday</option>
-                              <option value="5">Friday</option>
-                              <option value="6">Saturday</option>
-                            </select>
-                          </div>
-                          <button
-                            type="button"
-                            class="rounded-lg border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 hover:border-lime-400"
-                            id="timemap-day-add"
-                            data-test-skedpal="timemap-day-add"
-                            title="Add selected day"
-                            aria-label="Add day"
+                        <div class="flex flex-wrap items-center gap-2 timemap-editor-options" data-test-skedpal="timemap-compact-options">
+                          <label
+                            class="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-200"
+                            data-test-skedpal="timemap-set-default-label"
                           >
-                            +
-                          </button>
+                            <input
+                              id="timemap-set-default"
+                              type="checkbox"
+                              class="h-3.5 w-3.5 rounded border-slate-600 bg-black accent-lime-400"
+                              data-test-skedpal="timemap-set-default"
+                            />
+                            <span class="whitespace-nowrap" data-test-skedpal="timemap-set-default-text">Set as default</span>
+                          </label>
+                          <div class="timemap-editor-skip-holidays-wrap" data-test-skedpal="timemap-skip-holidays-wrap">
+                            <label
+                              id="timemap-skip-holidays-label"
+                              class="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-200"
+                              data-timemap-holiday-fallback-trigger="true"
+                              data-test-skedpal="timemap-skip-holidays-label"
+                            >
+                              <input
+                                id="timemap-skip-holidays"
+                                type="checkbox"
+                                class="h-3.5 w-3.5 rounded border-slate-600 bg-black accent-lime-400"
+                                data-test-skedpal="timemap-skip-holidays"
+                              />
+                              <span class="whitespace-nowrap" data-test-skedpal="timemap-skip-holidays-text">Skip holidays</span>
+                            </label>
+                            <div
+                              id="timemap-holiday-fallback-field"
+                              class="field hidden timemap-editor-fallback-field"
+                              data-timemap-holiday-fallback-popover="true"
+                              data-test-skedpal="timemap-holiday-fallback-field"
+                              aria-hidden="true"
+                              role="dialog"
+                              aria-label="Fill skipped holidays with TimeMaps"
+                            >
+                              <div class="timemap-editor-fallback-header" data-test-skedpal="timemap-holiday-fallback-header">
+                                <span class="field-label" data-test-skedpal="timemap-holiday-fallback-label">Fill with</span>
+                                <button
+                                  type="button"
+                                  class="modal-close-btn modal-close-btn--sm timemap-editor-fallback-close"
+                                  data-timemap-holiday-fallback-close="true"
+                                  data-test-skedpal="timemap-holiday-fallback-close"
+                                  aria-label="Close holiday fallback options"
+                                >
+                                  <svg
+                                    class="modal-close-icon modal-close-icon--sm"
+                                    aria-hidden="true"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    viewBox="0 0 24 24"
+                                    data-test-skedpal="timemap-holiday-fallback-close-icon"
+                                  >
+                                    <path
+                                      stroke="currentColor"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      stroke-width="2"
+                                      d="M6 18 17.94 6M18 18 6.06 6"
+                                    ></path>
+                                  </svg>
+                                  <span class="sr-only" data-test-skedpal="timemap-holiday-fallback-close-label">Close</span>
+                                </button>
+                              </div>
+                              <div
+                                id="timemap-holiday-fallback-options"
+                                class="flex flex-col gap-2"
+                                data-test-skedpal="timemap-holiday-fallback-options"
+                              ></div>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="timemap-editor-day-controls" data-test-skedpal="timemap-day-row">
+                          <span class="field-label" data-test-skedpal="timemap-day-label">Days</span>
+                          <div
+                            id="timemap-day-chips"
+                            class="timemap-editor-day-chips"
+                            data-test-skedpal="timemap-day-chips"
+                            role="group"
+                            aria-label="Add TimeMap days"
+                          ></div>
                         </div>
                       </div>
-                      <div data-test-skedpal="timemap-day-rows-wrap">
-                        <span class="field-label block" data-test-skedpal="timemap-day-rows-label">Time ranges</span>
-                        <span class="mt-1 block text-xs leading-tight text-slate-500" data-test-skedpal="timemap-day-rows-helper">
-                          Double-click a time range to toggle fallback mode.
-                        </span>
+                      <div class="timemap-editor-day-rows-wrap" data-test-skedpal="timemap-day-rows-wrap">
                           <div
                             id="timemap-timeline-header"
                             class="timemap-timeline-header"
@@ -1772,43 +1820,9 @@
                               ></span>
                             </div>
                           </div>
-                        <div id="timemap-day-rows" class="grid gap-2" data-test-skedpal="timemap-day-rows"></div>
+                        <div id="timemap-day-rows" class="grid gap-2 timemap-editor-day-rows" data-test-skedpal="timemap-day-rows"></div>
                       </div>
-                      <div class="space-y-3" data-test-skedpal="timemap-form-actions">
-                        <div class="flex flex-wrap items-center gap-2" data-test-skedpal="timemap-compact-options">
-                          <label
-                            class="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-200"
-                            data-test-skedpal="timemap-set-default-label"
-                          >
-                            <input
-                              id="timemap-set-default"
-                              type="checkbox"
-                              class="h-3.5 w-3.5 rounded border-slate-600 bg-black accent-lime-400"
-                              data-test-skedpal="timemap-set-default"
-                            />
-                            <span class="whitespace-nowrap" data-test-skedpal="timemap-set-default-text">Set as default</span>
-                          </label>
-                          <label
-                            class="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-200"
-                            data-test-skedpal="timemap-skip-holidays-label"
-                          >
-                            <input
-                              id="timemap-skip-holidays"
-                              type="checkbox"
-                              class="h-3.5 w-3.5 rounded border-slate-600 bg-black accent-lime-400"
-                              data-test-skedpal="timemap-skip-holidays"
-                            />
-                            <span class="whitespace-nowrap" data-test-skedpal="timemap-skip-holidays-text">Skip holidays</span>
-                          </label>
-                        </div>
-                        <div id="timemap-holiday-fallback-field" class="field hidden" data-test-skedpal="timemap-holiday-fallback-field" aria-hidden="true">
-                          <span class="field-label" data-test-skedpal="timemap-holiday-fallback-label">Fill skipped holidays with</span>
-                          <div
-                            id="timemap-holiday-fallback-options"
-                            class="flex flex-col gap-2"
-                            data-test-skedpal="timemap-holiday-fallback-options"
-                          ></div>
-                        </div>
+                      <div class="space-y-3 timemap-editor-actions" data-test-skedpal="timemap-form-actions">
                         <div class="flex flex-wrap items-center justify-between gap-3" data-test-skedpal="timemap-form-actions-row">
                           <button
                             class="rounded-lg border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-lime-400"
@@ -1821,6 +1835,9 @@
                           >
                             Cancel
                           </button>
+                          <span class="timemap-editor-actions-helper" data-test-skedpal="timemap-day-rows-helper">
+                            Double-click a time range to toggle fallback mode.
+                          </span>
                           <div class="ml-auto flex flex-wrap items-center justify-end gap-2" data-test-skedpal="timemap-form-actions-right">
                             <button
                               id="timemap-reset"
@@ -3354,11 +3371,10 @@
     class="hidden task-modal__panel task-modal__panel--surface task-modal__panel--task timemap-modal__panel max-h-[85vh] overflow-hidden rounded-xl p-4"
     data-test-skedpal="task-timemap-override-panel"
   >
-    <div class="task-modal__header task-modal__header--task" data-test-skedpal="task-timemap-override-header">
+    <div class="flex items-center justify-between gap-3 timemap-editor-header" data-test-skedpal="task-timemap-override-header">
       <div data-test-skedpal="task-timemap-override-heading">
-        <p class="task-modal__eyebrow" data-test-skedpal="task-timemap-override-eyebrow">Task-only TimeMap</p>
-        <h3 class="task-modal__title" id="task-timemap-override-title" data-test-skedpal="task-timemap-override-title">TimeMap override</h3>
-        <p class="task-modal__subtitle" id="task-timemap-override-subtitle" data-test-skedpal="task-timemap-override-subtitle"></p>
+        <h3 class="text-base font-semibold" id="task-timemap-override-title" data-test-skedpal="task-timemap-override-title">TimeMap override</h3>
+        <p class="mt-1 text-sm leading-tight text-slate-400" id="task-timemap-override-subtitle" data-test-skedpal="task-timemap-override-subtitle"></p>
       </div>
       <div class="flex items-center gap-2" data-test-skedpal="task-timemap-override-header-actions">
         <button
@@ -3380,28 +3396,29 @@
         </button>
       </div>
     </div>
-    <div class="task-modal__form task-timemap-override-form" data-test-skedpal="task-timemap-override-form">
-      <div class="flex items-end gap-2" data-test-skedpal="task-timemap-override-day-controls">
-        <label class="field flex-1" data-test-skedpal="task-timemap-override-day-field">
-          <span class="field-label" data-test-skedpal="task-timemap-override-day-label">Add day</span>
-          <select id="task-timemap-override-day-select" class="field-input" data-test-skedpal="task-timemap-override-day-select"></select>
-        </label>
-        <button id="task-timemap-override-day-add" type="button" class="btn muted" data-test-skedpal="task-timemap-override-day-add">Add</button>
+    <div class="space-y-3 timemap-editor-form task-timemap-override-form" data-test-skedpal="task-timemap-override-form">
+      <div class="timemap-editor-day-controls" data-test-skedpal="task-timemap-override-day-controls">
+        <span class="field-label" data-test-skedpal="task-timemap-override-day-label">Days</span>
+        <div id="task-timemap-override-day-chips" class="timemap-editor-day-chips" data-test-skedpal="task-timemap-override-day-chips" role="group" aria-label="Add override days"></div>
       </div>
-      <div class="timemap-timeline-header" data-test-skedpal="task-timemap-override-timeline-header">
-        <span class="timemap-timeline-header__day-spacer" data-test-skedpal="task-timemap-override-day-spacer">Day</span>
-        <div class="timemap-timeline-header__body" data-test-skedpal="task-timemap-override-timeline-header-body">
-          <span class="timemap-timeline-header__drag-spacer" data-test-skedpal="task-timemap-override-drag-spacer"></span>
-          <div id="task-timemap-override-timeline-header-track" class="timemap-timeline-header__track" data-test-skedpal="task-timemap-override-timeline-header-track"></div>
-          <span class="timemap-timeline-header__remove-spacer" data-test-skedpal="task-timemap-override-remove-spacer"></span>
+      <div class="timemap-editor-day-rows-wrap" data-test-skedpal="task-timemap-override-day-rows-wrap">
+        <div class="timemap-timeline-header" data-test-skedpal="task-timemap-override-timeline-header">
+          <span class="timemap-timeline-header__day-spacer" data-test-skedpal="task-timemap-override-day-spacer">Day</span>
+          <div class="timemap-timeline-header__body" data-test-skedpal="task-timemap-override-timeline-header-body">
+            <span class="timemap-timeline-header__drag-spacer" data-test-skedpal="task-timemap-override-drag-spacer"></span>
+            <div id="task-timemap-override-timeline-header-track" class="timemap-timeline-header__track" data-test-skedpal="task-timemap-override-timeline-header-track"></div>
+            <span class="timemap-timeline-header__remove-spacer" data-test-skedpal="task-timemap-override-remove-spacer"></span>
+          </div>
         </div>
+        <div id="task-timemap-override-day-rows" class="grid gap-2 timemap-editor-day-rows" data-test-skedpal="task-timemap-override-day-rows"></div>
       </div>
-      <div id="task-timemap-override-day-rows" class="flex flex-col gap-1 overflow-y-auto pr-1" data-test-skedpal="task-timemap-override-day-rows"></div>
-      <div class="task-modal__actions task-modal__actions--spaced" data-test-skedpal="task-timemap-override-actions">
-        <button type="button" class="btn muted" data-task-timemap-override-close data-test-skedpal="task-timemap-override-cancel">Cancel</button>
-        <div class="flex items-center gap-2" data-test-skedpal="task-timemap-override-primary-actions">
-          <button id="task-timemap-override-create-timemap" type="button" class="btn muted" data-test-skedpal="task-timemap-override-create-timemap">Save as TimeMap</button>
-          <button id="task-timemap-override-save" type="button" class="btn primary" data-test-skedpal="task-timemap-override-save">Save override</button>
+      <div class="space-y-3 timemap-editor-actions" data-test-skedpal="task-timemap-override-actions">
+        <div class="flex flex-wrap items-center justify-between gap-3" data-test-skedpal="task-timemap-override-actions-row">
+          <button type="button" class="rounded-lg border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-lime-400" data-task-timemap-override-close data-test-skedpal="task-timemap-override-cancel">Cancel</button>
+          <div class="ml-auto flex flex-wrap items-center justify-end gap-2" data-test-skedpal="task-timemap-override-primary-actions">
+            <button id="task-timemap-override-create-timemap" type="button" class="rounded-lg border-slate-700 px-4 py-2 text-sm font-semibold text-lime-300 hover:border-lime-400 hover:text-lime-200" data-test-skedpal="task-timemap-override-create-timemap">Save as TimeMap</button>
+            <button id="task-timemap-override-save" type="button" class="rounded-lg bg-lime-400 px-4 py-2 text-sm font-semibold text-slate-900 shadow hover:bg-lime-300" data-test-skedpal="task-timemap-override-save">Save override</button>
+          </div>
         </div>
       </div>
     </div>

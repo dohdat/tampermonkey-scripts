@@ -1,4 +1,4 @@
-import { DEFAULT_TASK_DURATION_MIN, EIGHT, FIFTEEN, FIFTY, FIVE, FOURTEEN, FOUR, HOURS_PER_DAY, MINUTES_PER_HOUR, NINETY, ONE, ONE_HUNDRED, ONE_TWENTY, SEVEN, SIX, SIX_THOUSAND_FIVE_HUNDRED, SIXTEEN, TWO, THREE, TWELVE, TWENTY, TWENTY_FOUR, ZERO } from "../constants.js";
+import { DEFAULT_TASK_DURATION_MIN, EIGHT, EIGHTEEN, FIFTEEN, FIFTY, FIVE, FOURTEEN, FOUR, HOURS_PER_DAY, MINUTES_PER_HOUR, NINE, NINETY, ONE, ONE_HUNDRED, ONE_TWENTY, SEVEN, SIX, SIX_THOUSAND_FIVE_HUNDRED, TWO, THREE, TWELVE, TWENTY, TWENTY_FOUR, TWENTY_ONE, ZERO } from "../constants.js";
 import { themeColors } from "./theme.js";
 
 export * from "../constants.js";
@@ -16,10 +16,11 @@ export const dayOptions = [
 export const TIME_MAP_MINUTES_IN_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR, TIME_MAP_MINUTE_STEP = FIFTEEN, TIMEMAP_DUPLICATE_PICKER_EDGE_PADDING_PX = TWELVE, TIMEMAP_DUPLICATE_DAY_PRESETS = Object.freeze([{ label: "Weekdays", days: [ONE, TWO, THREE, FOUR, FIVE] }, { label: "Weekends", days: [ZERO, SIX] }]);
 export const TIME_MAP_RULE_FALLBACK_SUFFIX = " (Fallback)", CALENDAR_CREATE_CLICK_STEP_MINUTES = 30;
 export const CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH = 36, TASK_REPEAT_DAY_MODE_DEFAULT = "completion";
-export const TIME_MAP_DEFAULT_START = "07:00", TIME_MAP_DEFAULT_END = "23:00", TIMEMAP_DUPLICATE_BUTTON_LABEL = "Duplicate", TIMEMAP_DUPLICATE_PICKER_LABEL = "Copy to", TIMEMAP_DUPLICATE_APPLY_LABEL = "Apply", TIMEMAP_DUPLICATE_CANCEL_LABEL = "Cancel";
+export const TIME_MAP_DEFAULT_START = "07:00", TIME_MAP_DEFAULT_END = "23:00", TIMEMAP_DUPLICATE_BUTTON_LABEL = "Duplicate", TIMEMAP_DUPLICATE_PICKER_LABEL = "Copy to", TIMEMAP_DUPLICATE_PICKER_SUBTITLE_PREFIX = "Copying", TIMEMAP_DUPLICATE_PICKER_SUBTITLE_SUFFIX = "schedule to...", TIMEMAP_DUPLICATE_APPLY_LABEL = "Copy to", TIMEMAP_DUPLICATE_CANCEL_LABEL = "Close";
+export const TASK_TIMEMAP_OVERRIDE_EMPTY_MESSAGE = "No days selected - toggle days above to add them.";
 export const CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP = "timemap", CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH = "task-batch", CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE = "clear-date";
 export const TASK_AVAILABILITY_DEFAULT_START = "09:00", TASK_AVAILABILITY_DEFAULT_END = "23:59", TIME_MAP_COMPACT_LABEL_THRESHOLD_PERCENT = FOURTEEN;
-export const TIME_MAP_LABEL_HOURS = [ZERO, FOUR, EIGHT, TWELVE, SIXTEEN, TWENTY, TWENTY_FOUR];
+export const TIME_MAP_LABEL_HOURS = [ZERO, THREE, SIX, NINE, TWELVE, FIFTEEN, EIGHTEEN, TWENTY_ONE, TWENTY_FOUR];
 export const DATE_PICKER_SUGGESTED_COUNT = THREE;
 export const CALENDAR_ALL_DAY_LABEL = "All day";
 export const CALENDAR_ALL_DAY_VISIBLE_LIMIT = ONE, CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT = ONE;
@@ -276,8 +277,7 @@ export const domRefs = {
   fixGrammarEnabledCheckbox: document.getElementById("fix-grammar-enabled"),
   timeMapList: document.getElementById("timemap-list"),
   timeMapDayRows: document.getElementById("timemap-day-rows"),
-  timeMapDaySelect: document.getElementById("timemap-day-select"),
-  timeMapDayAdd: document.getElementById("timemap-day-add"),
+  timeMapDayChips: document.getElementById("timemap-day-chips"),
   timeMapSectionToggleBtn: document.getElementById("timemap-section-toggle"),
   timeMapSectionContent: document.getElementById("timemap-section-content"),
   timeMapModal: document.getElementById("timemap-modal"),

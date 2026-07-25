@@ -200,19 +200,17 @@ function getEffectiveScheduleGroupId(candidate, scheduleGroupPlanKeyByCandidateK
   return scheduleGroupPlanKeyByCandidateKey?.get?.(candidateKey) || getScheduleGroupId(candidate);
 }
 
-function shouldClusterScheduleGroupCandidate(candidate, sequentialInfoById, scheduleGroupPlanKeyByCandidateKey) {
+function shouldClusterScheduleGroupCandidate(candidate, scheduleGroupPlanKeyByCandidateKey) {
   const groupId = getScheduleGroupId(candidate);
   if (!groupId) {return false;}
   if (scheduleGroupPlanKeyByCandidateKey && !scheduleGroupPlanKeyByCandidateKey.has(getCandidateKey(candidate))) {
     return false;
   }
   const mode = candidate?.scheduleGroupMode || TASK_SCHEDULE_GROUP_MODE_SAME_DAY;
-  if (mode !== TASK_SCHEDULE_GROUP_MODE_SAME_DAY) {return false;}
-  const sequentialInfo = sequentialInfoById.get(candidate.id);
-  return !sequentialInfo?.groupId;
+  return mode === TASK_SCHEDULE_GROUP_MODE_SAME_DAY;
 }
 
-function applyScheduleGroupCandidateOrdering(sortedCandidates, sequentialInfoById, options = {}) {
+function applyScheduleGroupCandidateOrdering(sortedCandidates, options = {}) {
   if (options.disableScheduleGroupOrdering) {
     return sortedCandidates;
   }
@@ -223,7 +221,7 @@ function applyScheduleGroupCandidateOrdering(sortedCandidates, sequentialInfoByI
   sortedCandidates.forEach((candidate) => {
     const candidateKey = getCandidateKey(candidate);
     if (emittedOccurrenceIds.has(candidateKey)) {return;}
-    if (!shouldClusterScheduleGroupCandidate(candidate, sequentialInfoById, scheduleGroupPlanKeyByCandidateKey)) {
+    if (!shouldClusterScheduleGroupCandidate(candidate, scheduleGroupPlanKeyByCandidateKey)) {
       ordered.push(candidate);
       emittedOccurrenceIds.add(candidateKey);
       return;
@@ -234,7 +232,7 @@ function applyScheduleGroupCandidateOrdering(sortedCandidates, sequentialInfoByI
       const entryKey = getCandidateKey(entry);
       if (emittedOccurrenceIds.has(entryKey)) {return;}
       if (getEffectiveScheduleGroupId(entry, scheduleGroupPlanKeyByCandidateKey) !== groupId) {return;}
-      if (!shouldClusterScheduleGroupCandidate(entry, sequentialInfoById, scheduleGroupPlanKeyByCandidateKey)) {return;}
+      if (!shouldClusterScheduleGroupCandidate(entry, scheduleGroupPlanKeyByCandidateKey)) {return;}
       ordered.push(entry);
       emittedOccurrenceIds.add(entryKey);
     });
@@ -246,5 +244,5 @@ function applyScheduleGroupCandidateOrdering(sortedCandidates, sequentialInfoByI
 export function sortCandidates(candidates, sequentialInfoById, options = {}) {
   const baseOrder = [...candidates].sort(compareCandidateOrder);
   const sequentialOrder = applySequentialCandidateOrdering(baseOrder, sequentialInfoById);
-  return applyScheduleGroupCandidateOrdering(sequentialOrder, sequentialInfoById, options);
+  return applyScheduleGroupCandidateOrdering(sequentialOrder, options);
 }

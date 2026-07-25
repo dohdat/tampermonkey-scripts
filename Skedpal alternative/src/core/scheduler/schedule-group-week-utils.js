@@ -22,13 +22,11 @@ function getScheduleGroupId(candidate) {
   return String(candidate?.scheduleGroupId || "").trim();
 }
 
-function shouldUseNaturalScheduleGroup(candidate, sequentialInfoById) {
+function shouldUseNaturalScheduleGroup(candidate) {
   const groupId = getScheduleGroupId(candidate);
   if (!groupId) {return false;}
   const mode = candidate?.scheduleGroupMode || TASK_SCHEDULE_GROUP_MODE_SAME_DAY;
-  if (mode !== TASK_SCHEDULE_GROUP_MODE_SAME_DAY) {return false;}
-  const sequentialInfo = sequentialInfoById.get(candidate.id);
-  return !sequentialInfo?.groupId;
+  return mode === TASK_SCHEDULE_GROUP_MODE_SAME_DAY;
 }
 
 function normalizeScheduleGroupWindowDays(value) {
@@ -59,14 +57,13 @@ function isWithinScheduleGroupWindow(candidateStart, windowStart, windowDays) {
 function buildScheduleGroupPlanKeyMap(
   candidates,
   naturalScheduled,
-  sequentialInfoById,
   scheduleGroupWindowDays
 ) {
   const windowDays = normalizeScheduleGroupWindowDays(scheduleGroupWindowDays);
   const placementStartByKey = getPlacementStartByCandidateKey(naturalScheduled);
   const candidatesByGroup = new Map();
   candidates.forEach((candidate) => {
-    if (!shouldUseNaturalScheduleGroup(candidate, sequentialInfoById)) {return;}
+    if (!shouldUseNaturalScheduleGroup(candidate)) {return;}
     const candidateKey = getCandidateKey(candidate);
     const placementStart = placementStartByKey.get(candidateKey);
     if (!placementStart) {return;}
@@ -140,7 +137,6 @@ export function buildNaturalScheduleGroupPlanKeyMap({
   return buildScheduleGroupPlanKeyMap(
     candidates,
     scheduled,
-    sequentialInfoById,
     scheduleGroupWindowDays
   );
 }

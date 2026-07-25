@@ -444,9 +444,11 @@ export function setupTimeMapTimelineInteractions(container) {
       active.block.releasePointerCapture?.(active.pointerId);
     }
     active = null;
-    window.removeEventListener("pointermove", handlePointerMove);
-    window.removeEventListener("pointerup", handlePointerUp);
-    window.removeEventListener("pointercancel", handlePointerUp);
+    if (typeof window !== "undefined") {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
+    }
   }
 
   function handlePointerMove(event) {

@@ -1129,11 +1129,10 @@
     class="hidden task-modal__panel task-modal__panel--surface task-modal__panel--task timemap-modal__panel max-h-[85vh] overflow-hidden rounded-xl p-4"
     data-test-skedpal="task-timemap-override-panel"
   >
-    <div class="task-modal__header task-modal__header--task" data-test-skedpal="task-timemap-override-header">
+    <div class="flex items-center justify-between gap-3 timemap-editor-header" data-test-skedpal="task-timemap-override-header">
       <div data-test-skedpal="task-timemap-override-heading">
-        <p class="task-modal__eyebrow" data-test-skedpal="task-timemap-override-eyebrow">Task-only TimeMap</p>
-        <h3 class="task-modal__title" id="task-timemap-override-title" data-test-skedpal="task-timemap-override-title">TimeMap override</h3>
-        <p class="task-modal__subtitle" id="task-timemap-override-subtitle" data-test-skedpal="task-timemap-override-subtitle"></p>
+        <h3 class="text-base font-semibold" id="task-timemap-override-title" data-test-skedpal="task-timemap-override-title">TimeMap override</h3>
+        <p class="mt-1 text-sm leading-tight text-slate-400" id="task-timemap-override-subtitle" data-test-skedpal="task-timemap-override-subtitle"></p>
       </div>
       <div class="flex items-center gap-2" data-test-skedpal="task-timemap-override-header-actions">
         <button
@@ -1155,28 +1154,29 @@
         </button>
       </div>
     </div>
-    <div class="task-modal__form task-timemap-override-form" data-test-skedpal="task-timemap-override-form">
-      <div class="flex items-end gap-2" data-test-skedpal="task-timemap-override-day-controls">
-        <label class="field flex-1" data-test-skedpal="task-timemap-override-day-field">
-          <span class="field-label" data-test-skedpal="task-timemap-override-day-label">Add day</span>
-          <select id="task-timemap-override-day-select" class="field-input" data-test-skedpal="task-timemap-override-day-select"></select>
-        </label>
-        <button id="task-timemap-override-day-add" type="button" class="btn muted" data-test-skedpal="task-timemap-override-day-add">Add</button>
+    <div class="space-y-3 timemap-editor-form task-timemap-override-form" data-test-skedpal="task-timemap-override-form">
+      <div class="timemap-editor-day-controls" data-test-skedpal="task-timemap-override-day-controls">
+        <span class="field-label" data-test-skedpal="task-timemap-override-day-label">Days</span>
+        <div id="task-timemap-override-day-chips" class="timemap-editor-day-chips" data-test-skedpal="task-timemap-override-day-chips" role="group" aria-label="Add override days"></div>
       </div>
-      <div class="timemap-timeline-header" data-test-skedpal="task-timemap-override-timeline-header">
-        <span class="timemap-timeline-header__day-spacer" data-test-skedpal="task-timemap-override-day-spacer">Day</span>
-        <div class="timemap-timeline-header__body" data-test-skedpal="task-timemap-override-timeline-header-body">
-          <span class="timemap-timeline-header__drag-spacer" data-test-skedpal="task-timemap-override-drag-spacer"></span>
-          <div id="task-timemap-override-timeline-header-track" class="timemap-timeline-header__track" data-test-skedpal="task-timemap-override-timeline-header-track"></div>
-          <span class="timemap-timeline-header__remove-spacer" data-test-skedpal="task-timemap-override-remove-spacer"></span>
+      <div class="timemap-editor-day-rows-wrap" data-test-skedpal="task-timemap-override-day-rows-wrap">
+        <div class="timemap-timeline-header" data-test-skedpal="task-timemap-override-timeline-header">
+          <span class="timemap-timeline-header__day-spacer" data-test-skedpal="task-timemap-override-day-spacer">Day</span>
+          <div class="timemap-timeline-header__body" data-test-skedpal="task-timemap-override-timeline-header-body">
+            <span class="timemap-timeline-header__drag-spacer" data-test-skedpal="task-timemap-override-drag-spacer"></span>
+            <div id="task-timemap-override-timeline-header-track" class="timemap-timeline-header__track" data-test-skedpal="task-timemap-override-timeline-header-track"></div>
+            <span class="timemap-timeline-header__remove-spacer" data-test-skedpal="task-timemap-override-remove-spacer"></span>
+          </div>
         </div>
+        <div id="task-timemap-override-day-rows" class="grid gap-2 timemap-editor-day-rows" data-test-skedpal="task-timemap-override-day-rows"></div>
       </div>
-      <div id="task-timemap-override-day-rows" class="flex flex-col gap-1 overflow-y-auto pr-1" data-test-skedpal="task-timemap-override-day-rows"></div>
-      <div class="task-modal__actions task-modal__actions--spaced" data-test-skedpal="task-timemap-override-actions">
-        <button type="button" class="btn muted" data-task-timemap-override-close data-test-skedpal="task-timemap-override-cancel">Cancel</button>
-        <div class="flex items-center gap-2" data-test-skedpal="task-timemap-override-primary-actions">
-          <button id="task-timemap-override-create-timemap" type="button" class="btn muted" data-test-skedpal="task-timemap-override-create-timemap">Save as TimeMap</button>
-          <button id="task-timemap-override-save" type="button" class="btn primary" data-test-skedpal="task-timemap-override-save">Save override</button>
+      <div class="space-y-3 timemap-editor-actions" data-test-skedpal="task-timemap-override-actions">
+        <div class="flex flex-wrap items-center justify-between gap-3" data-test-skedpal="task-timemap-override-actions-row">
+          <button type="button" class="rounded-lg border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-lime-400" data-task-timemap-override-close data-test-skedpal="task-timemap-override-cancel">Cancel</button>
+          <div class="ml-auto flex flex-wrap items-center justify-end gap-2" data-test-skedpal="task-timemap-override-primary-actions">
+            <button id="task-timemap-override-create-timemap" type="button" class="rounded-lg border-slate-700 px-4 py-2 text-sm font-semibold text-lime-300 hover:border-lime-400 hover:text-lime-200" data-test-skedpal="task-timemap-override-create-timemap">Save as TimeMap</button>
+            <button id="task-timemap-override-save" type="button" class="rounded-lg bg-lime-400 px-4 py-2 text-sm font-semibold text-slate-900 shadow hover:bg-lime-300" data-test-skedpal="task-timemap-override-save">Save override</button>
+          </div>
         </div>
       </div>
     </div>

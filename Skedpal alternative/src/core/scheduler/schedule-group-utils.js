@@ -27,11 +27,6 @@ function shouldUseScheduleGroupPlan(task, scheduleGroupPlanKeyByCandidateKey) {
   return scheduleGroupPlanKeyByCandidateKey.has(getCandidateKey(task));
 }
 
-function isSequentialCandidate(task, sequentialInfoById) {
-  const info = sequentialInfoById?.get?.(task?.id);
-  return Boolean(info?.groupId);
-}
-
 function getFirstPlacementDateKey(result) {
   const firstPlacement = Array.isArray(result?.placements) ? result.placements[0] : null;
   return firstPlacement ? getLocalDateKey(firstPlacement.start) : "";
@@ -85,11 +80,10 @@ function dateMatches(date, dateKey) {
   return date instanceof Date && !Number.isNaN(date.getTime()) && getLocalDateKey(date) === dateKey;
 }
 
-function groupScheduleCandidates(candidates, sequentialInfoById, scheduleGroupPlanKeyByCandidateKey) {
+function groupScheduleCandidates(candidates, scheduleGroupPlanKeyByCandidateKey) {
   const groups = new Map();
   (Array.isArray(candidates) ? candidates : []).forEach((candidate) => {
     if (!shouldUseScheduleGroupPlan(candidate, scheduleGroupPlanKeyByCandidateKey)) {return;}
-    if (isSequentialCandidate(candidate, sequentialInfoById)) {return;}
     const groupId = getEffectiveScheduleGroupId(candidate, scheduleGroupPlanKeyByCandidateKey);
     if (!groups.has(groupId)) {
       groups.set(groupId, []);
@@ -177,7 +171,6 @@ function findConsecutiveGroupPlanOnDate(group, dateSlots, dateKey, context) {
 
 export function buildScheduleGroupPlanMap(candidates, slots, context = {}) {
   const {
-    sequentialInfoById,
     busy = [],
     now,
     placeTaskInSlots,
@@ -194,7 +187,7 @@ export function buildScheduleGroupPlanMap(candidates, slots, context = {}) {
   }
   const dateKeys = getDateKeysFromSlots(Array.isArray(slots) ? slots : []);
   const groupPlans = new Map();
-  groupScheduleCandidates(candidates, sequentialInfoById, scheduleGroupPlanKeyByCandidateKey).forEach((group, groupId) => {
+  groupScheduleCandidates(candidates, scheduleGroupPlanKeyByCandidateKey).forEach((group, groupId) => {
     if (group.length < TWO) {return;}
     const plan = dateKeys.map((key) => (
       findConsecutiveGroupPlanOnDate(group, getSlotsForScheduleGroupDate(slots, key), key, {

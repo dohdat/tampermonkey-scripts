@@ -20,10 +20,13 @@ describe("time map layout styles", () => {
       css.includes(".timemap-timeline{position:relative;height:var(--size-35px);border-radius:var(--radius-ui-sm);")
     );
     assert.ok(
+      css.includes("background:repeating-linear-gradient(90deg,transparent 0,transparent calc(12.5% - var(--size-1px)),rgba(var(--color-slate-500-rgb),.18)")
+    );
+    assert.ok(
       css.includes(".timemap-block-range{position:absolute;top:var(--size-2px);bottom:var(--size-2px);border-radius:var(--radius-ui-sm);")
     );
     assert.ok(
-      css.includes(".timemap-block-drag-handle{height:var(--size-24px);width:var(--size-24px);border:0;background:transparent;color:var(--color-slate-400);display:inline-flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;cursor:all-scroll!important;")
+      css.includes(".timemap-block-drag-handle{height:14px;width:14px;border:0;background:transparent;color:var(--color-slate-400);display:inline-flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;cursor:all-scroll!important;")
     );
     assert.ok(css.includes(".timemap-block-drag-handle *{cursor:inherit}"));
     assert.ok(

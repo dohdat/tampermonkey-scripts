@@ -68,15 +68,27 @@ describe("schedule group placement utils", () => {
     assert.deepStrictEqual(buildScheduleGroupDateMap(null, null, context), new Map());
   });
 
-  it("skips sequential and single-member schedule groups while building group date maps", () => {
+  it("skips single-member schedule groups while building group date maps", () => {
     const context = buildDateMapContext();
-    const sequentialInfoById = new Map([["t1", { groupId: "parent-1" }]]);
 
-    assert.deepStrictEqual(
-      buildScheduleGroupDateMap([groupedTask], [todaySlot], { ...context, sequentialInfoById }),
-      new Map()
-    );
     assert.deepStrictEqual(buildScheduleGroupDateMap([groupedTask], [todaySlot], context), new Map());
+  });
+
+  it("includes sequential task batch members while building group date maps", () => {
+    const context = buildDateMapContext();
+    const sequentialInfoById = new Map([
+      ["t1", { groupId: "parent-1" }],
+      ["t2", { groupId: "parent-1" }]
+    ]);
+    const dateMap = buildScheduleGroupDateMap([
+      groupedTask,
+      { ...groupedTask, id: "t2" }
+    ], [
+      todaySlot,
+      { ...todaySlot, start: new Date(2026, 0, 5, 10, 0), end: new Date(2026, 0, 5, 11, 0) }
+    ], { ...context, sequentialInfoById });
+
+    assert.strictEqual(dateMap.get("group-1"), "2026-01-05");
   });
 
   it("finds the first date where every same-day group member can fit", () => {

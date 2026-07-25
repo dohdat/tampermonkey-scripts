@@ -187,6 +187,10 @@ describe("time map timeline helpers", () => {
     global.window = previousWindow;
   });
 
+  it("uses three-hour timeline label intervals", () => {
+    assert.deepStrictEqual(TIME_MAP_LABEL_HOURS, [0, 3, 6, 9, 12, 15, 18, 21, 24]);
+  });
+
   it("converts between time strings and minutes", () => {
     assert.strictEqual(timeStringToMinutes("09:30", 0), 570);
     assert.strictEqual(timeStringToMinutes("bad", 15), 15);

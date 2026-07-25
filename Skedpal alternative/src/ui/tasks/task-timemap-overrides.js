@@ -4,6 +4,7 @@ import {
   ONE_HUNDRED,
   TIME_MAP_MINUTES_IN_DAY,
   TIME_MAP_LABEL_HOURS,
+  TASK_TIMEMAP_OVERRIDE_EMPTY_MESSAGE,
   TWO,
   domRefs
 } from "../constants.js";
@@ -30,8 +31,9 @@ import {
 import { appendTimeMapBlockRow, removeTimeMapBlockRow } from "../time-map-row-actions.js";
 import {
   getDuplicatedRulesForSelectedDays,
+  removeTimeMapDay,
   sortTimeMapDayRows,
-  syncTimeMapDaySelectOptions
+  syncTimeMapDayChips
 } from "../time-map-day-utils.js";
 import { createTimeMapDayRow } from "../time-map-day-row.js";
 import { handleDuplicateDayPickerClick, setupDuplicateDayPickerOutsideDismiss } from "../time-map-day-duplicate-actions.js";
@@ -57,8 +59,7 @@ function getOverrideNodes() {
     title: document.getElementById("task-timemap-override-title"),
     subtitle: document.getElementById("task-timemap-override-subtitle"),
     rows: document.getElementById("task-timemap-override-day-rows"),
-    daySelect: document.getElementById("task-timemap-override-day-select"),
-    dayAdd: document.getElementById("task-timemap-override-day-add"),
+    dayChips: document.getElementById("task-timemap-override-day-chips"),
     closeButtons: document.querySelectorAll("[data-task-timemap-override-close]"),
     saveBtn: document.getElementById("task-timemap-override-save"),
     createTimeMapBtn: document.getElementById("task-timemap-override-create-timemap"),
@@ -166,9 +167,49 @@ function applyGlobalRangeBlocks(rows, globalRules) {
   });
 }
 
-function syncOverrideRows(rows, daySelect, timeMap) {
+function syncOverrideRows(rows, dayChips, timeMap) {
+  removeOverrideRowsWithoutEditableBlocks(rows);
   applyGlobalRangeBlocks(rows, timeMap.rules || []);
-  syncTimeMapDaySelectOptions(daySelect, rows);
+  syncOverrideDayChips(dayChips, rows);
+  syncOverrideEmptyState(rows);
+}
+
+function removeOverrideRowsWithoutEditableBlocks(rows) {
+  rows?.querySelectorAll?.("[data-day-row]").forEach((dayRow) => {
+    if (dayRow.querySelector?.("[data-block]")) {return;}
+    dayRow.remove?.();
+  });
+}
+
+function createOverrideEmptyState() {
+  const empty = document.createElement("div");
+  empty.className = "task-timemap-override-empty";
+  empty.textContent = TASK_TIMEMAP_OVERRIDE_EMPTY_MESSAGE;
+  empty.setAttribute("data-test-skedpal", "task-timemap-override-empty");
+  return empty;
+}
+
+function syncOverrideEmptyState(rows) {
+  rows.querySelectorAll?.("[data-test-skedpal='task-timemap-override-empty']")
+    .forEach((empty) => empty.remove?.());
+  if (getEditableOverrideDays(rows).size > 0) {return;}
+  rows.appendChild(createOverrideEmptyState());
+}
+
+function getEditableOverrideDays(rows) {
+  return new Set(
+    [...(rows?.querySelectorAll?.("[data-day-row]") || [])]
+      .filter((dayRow) => dayRow.querySelector?.("[data-block]"))
+      .map((dayRow) => Number(dayRow.dataset?.dayRow))
+      .filter((day) => Number.isFinite(day))
+  );
+}
+
+function syncOverrideDayChips(dayChips, rows) {
+  syncTimeMapDayChips(dayChips, rows, {
+    getUsedDays: getEditableOverrideDays,
+    testIdPrefix: "task-timemap-override"
+  });
 }
 
 function openOverrideModal(timeMapId, context = "task") {
@@ -188,7 +229,7 @@ function openOverrideModal(timeMapId, context = "task") {
   }
   syncOverrideTimelineHeader();
   renderDayRows(nodes.rows, getEditableRules(timeMap));
-  syncOverrideRows(nodes.rows, nodes.daySelect, timeMap);
+  syncOverrideRows(nodes.rows, nodes.dayChips, timeMap);
   showTimeMapModal(nodes.modal, nodes.panel);
 }
 
@@ -332,18 +373,18 @@ function handleOverrideDayRowsClick(event) {
   const addBlockBtn = target?.closest?.("[data-block-add]");
   if (addBlockBtn) {
     appendTimeMapBlockRow(addBlockBtn);
-    syncOverrideRows(rows, getOverrideNodes().daySelect, timeMap);
+    syncOverrideRows(rows, getOverrideNodes().dayChips, timeMap);
     return;
   }
   const removeBlockBtn = target?.closest?.("[data-block-remove]");
   if (removeBlockBtn) {
     removeTimeMapBlockRow(
       removeBlockBtn,
-      () => getOverrideNodes().daySelect,
+      () => getOverrideNodes().dayChips,
       () => rows,
-      syncTimeMapDaySelectOptions
+      syncOverrideDayChips
     );
-    syncOverrideRows(rows, getOverrideNodes().daySelect, timeMap);
+    syncOverrideRows(rows, getOverrideNodes().dayChips, timeMap);
     return;
   }
 }
@@ -357,18 +398,27 @@ function applyOverrideDuplicateSelection({ dayRow, selectedDays }, rows, timeMap
   );
   if (!duplicated.length) {return false;}
   renderDayRows(rows, duplicated);
-  syncOverrideRows(rows, getOverrideNodes().daySelect, timeMap);
+  syncOverrideRows(rows, getOverrideNodes().dayChips, timeMap);
   return true;
 }
 
-function handleOverrideDayAddClick() {
+function handleOverrideDayChipsClick(event) {
   const nodes = getOverrideNodes();
   const timeMap = getActiveTimeMap();
-  const day = nodes.daySelect?.value;
+  const button = event?.target?.closest?.("[data-timemap-day-add]");
+  const day = button?.dataset?.timemapDayAdd;
+  if (!button) {return;}
   if (!nodes.rows || !day || !timeMap) {return;}
+  const hasExistingOverrideDay = [...(nodes.rows.querySelectorAll?.(`[data-day-row="${day}"]`) || [])]
+    .some((dayRow) => dayRow.querySelector?.("[data-block]"));
+  if (hasExistingOverrideDay) {
+    removeTimeMapDay(nodes.rows, day);
+    syncOverrideRows(nodes.rows, nodes.dayChips, timeMap);
+    return;
+  }
   nodes.rows.appendChild(createTimeMapDayRow(day, []));
   sortTimeMapDayRows(nodes.rows);
-  syncOverrideRows(nodes.rows, nodes.daySelect, timeMap);
+  syncOverrideRows(nodes.rows, nodes.dayChips, timeMap);
 }
 
 function handleOverrideSaveClick() {
@@ -510,9 +560,9 @@ export function initTaskTimeMapOverrides() {
     cleanupFns.push(setupTimeMapTimelineInteractions(nodes.rows));
     cleanupFns.push(setupTimeMapTimelineRowReorderInteractions(nodes.rows));
   }
-  if (nodes.dayAdd) {
-    nodes.dayAdd.addEventListener("click", handleOverrideDayAddClick);
-    cleanupFns.push(() => nodes.dayAdd.removeEventListener("click", handleOverrideDayAddClick));
+  if (nodes.dayChips) {
+    nodes.dayChips.addEventListener("click", handleOverrideDayChipsClick);
+    cleanupFns.push(() => nodes.dayChips.removeEventListener("click", handleOverrideDayChipsClick));
   }
   nodes.closeButtons.forEach((button) => {
     button.addEventListener("click", closeOverrideModal);

@@ -19,6 +19,14 @@ function readTaskModalMarkupSources() {
   ];
 }
 
+function readTimeMapMarkupSources() {
+  return [
+    readProjectFile("pages", "index.html"),
+    readProjectFile("pages", "partials", "app-shell.html"),
+    readProjectFile("pages", "partials", "modals.html")
+  ];
+}
+
 describe("task modal layout", () => {
   it("keeps the task intake modal on shared field primitives", () => {
     const markup = readProjectFile("pages", "partials", "modals.html");
@@ -301,6 +309,125 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-modal__panel--task .task-modal__section:not(.task-modal__section--title):has(#task-subsection-trigger[aria-expanded=\"true\"]){z-index:calc(var(--z-modal) + 3)}"));
     assert.ok(styles.includes(".task-modal__panel--task .task-modal__section:not(.task-modal__section--title):has(.task-custom-select__trigger[aria-expanded=\"true\"]){z-index:calc(var(--z-modal) + 2)}"));
     assert.ok(styles.includes("#task-timemap-override-modal{z-index:calc(var(--z-modal) + 10)}"));
+  });
+
+  it("keeps task TimeMap overrides on shared TimeMap editor layout primitives", () => {
+    const styles = readProjectFile("styles", "tailwind.input.css").replace(/\r\n/g, "\n");
+
+    assert.ok(styles.includes(".timemap-modal__panel{--timemap-day-label-column:32px;--timemap-row-control-column:12px;--timemap-row-control-gap:var(--space-0-25);--timemap-time-range-gap:var(--space-0-25);position:relative;width:min(70rem,calc(100vw - var(--space-2)));max-width:none;height:min(82vh,48rem);"));
+    assert.ok(styles.includes(".timemap-editor-header{flex:0 0 auto;margin-bottom:var(--space-0-65)}"));
+    assert.ok(styles.includes(".timemap-editor-header :is(h3,h4){font-size:var(--font-size-base-plus);line-height:var(--line-height-tight);font-weight:var(--font-weight-bold);letter-spacing:0}"));
+    assert.ok(styles.includes(".timemap-editor-form{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden;gap:var(--space-0-75)}"));
+    assert.ok(styles.includes(".timemap-editor-config{display:grid;grid-template-columns:minmax(14rem,1.1fr) auto auto minmax(18rem,1fr);gap:var(--space-0-75);align-items:end;flex:0 0 auto}"));
+    assert.ok(styles.includes(".timemap-editor-config .field-input{min-height:var(--size-35px);padding-top:var(--space-0-45);padding-bottom:var(--space-0-45);font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);line-height:var(--line-height-tight)}"));
+    assert.ok(styles.includes(".timemap-editor-color-field [data-test-skedpal=\"timemap-color-swatch\"]{width:var(--size-35px)!important;height:var(--size-35px)!important}"));
+    assert.ok(styles.includes(".timemap-editor-options{align-self:end;display:flex!important;align-items:center;min-height:var(--size-35px);gap:var(--space-0-45)}"));
+    assert.ok(styles.includes(".timemap-editor-skip-holidays-wrap{position:relative;display:inline-flex;align-items:center}"));
+    assert.ok(styles.includes(".timemap-editor-fallback-field{position:absolute;right:0;top:calc(100% + var(--space-0-35));z-index:calc(var(--z-modal) + 3);display:flex;width:min(18rem,calc(100vw - var(--space-2)));"));
+    assert.ok(styles.includes(".timemap-editor-fallback-header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-0-75)}"));
+    assert.ok(styles.includes(".timemap-editor-fallback-option-row{display:flex;min-width:0;min-height:var(--size-35px);align-items:center;gap:var(--space-0-55);border:0;border-radius:var(--radius-ui-sm);padding:0 var(--space-0-65);background:rgba(var(--color-slate-800-rgb),.78);"));
+    assert.ok(styles.includes('.timemap-editor-fallback-field [data-test-skedpal="timemap-holiday-fallback-regular-heading"]{display:none}'));
+    assert.ok(styles.includes(".timemap-editor-day-controls{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-0-45);max-width:min(28rem,100%)}"));
+    assert.ok(styles.includes(".timemap-editor-day-controls>.field-label{font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);letter-spacing:var(--letter-spacing-wide);text-transform:uppercase;color:var(--color-slate-500)}"));
+    assert.ok(styles.includes(".timemap-editor-day-chips{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-0-35)}"));
+    assert.ok(styles.includes(".timemap-editor-day-chip{display:inline-flex;align-items:center;justify-content:center;width:var(--size-35px);"));
+    assert.ok(styles.includes("height:var(--size-35px);min-height:var(--size-35px);padding:0;border:var(--size-1px) solid"));
+    assert.ok(styles.includes("border-color:rgba(var(--color-slate-600-rgb),.86)!important;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.72);"));
+    assert.ok(styles.includes(".timemap-editor-day-chip:not(:hover){border-color:rgba(var(--color-slate-600-rgb),.86)!important}"));
+    assert.ok(styles.includes(".timemap-editor-day-chip[aria-pressed=\"true\"],.timemap-editor-day-chip[aria-pressed=\"true\"]:not(:hover){border-color:rgba(var(--color-lime-400-rgb),.78)!important;background:var(--color-lime-400);"));
+    assert.ok(styles.includes(".timemap-editor-day-chip[aria-pressed=\"true\"]:disabled{opacity:1}"));
+    assert.ok(styles.includes(".timemap-editor-day-rows-wrap{display:flex;flex-direction:column;gap:var(--space-0-45);flex:1 1 auto;min-height:0;overflow-y:auto;padding-top:var(--space-0-4);padding-right:var(--space-0-35);scrollbar-gutter:stable;border-top:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72)}"));
+    assert.ok(styles.includes(".timemap-editor-day-rows{align-content:start;align-items:start;gap:var(--space-0-75)}"));
+    assert.ok(styles.includes(".timemap-editor-actions-helper{flex:1 1 14rem;min-width:min(14rem,100%);color:var(--color-slate-500);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:var(--line-height-tight)}"));
+    assert.ok(styles.includes('.timemap-editor-day-rows[data-test-skedpal="task-timemap-override-day-rows"]{display:flex;flex:1 1 auto;min-height:0;flex-direction:column;align-items:stretch}'));
+    assert.ok(styles.includes(".task-timemap-override-empty{display:flex;flex:1 1 auto;min-height:16rem;align-items:center;justify-content:center;padding:var(--space-2);border:0;"));
+    assert.ok(styles.includes(".timemap-timeline-header{display:grid;grid-template-columns:var(--timemap-day-label-column) minmax(0,1fr);column-gap:var(--space-0-25);"));
+    assert.ok(styles.includes(".timemap-timeline-header__body{display:grid;grid-template-columns:var(--timemap-row-control-column) minmax(0,1fr) var(--timemap-row-control-column);column-gap:var(--timemap-row-control-gap);"));
+    assert.ok(styles.includes(".timemap-day-row{padding:var(--space-0-25) 0 var(--space-1-25);border:0;background:transparent}"));
+    assert.ok(styles.includes(".timemap-day-layout{display:grid;grid-template-columns:var(--timemap-day-label-column) minmax(0,1fr);gap:var(--space-0-25);align-items:start}"));
+    assert.ok(styles.includes(".timemap-day-label{display:block;height:var(--size-30px);min-height:var(--size-30px);padding-top:0;font-size:var(--font-size-sm-plus);font-weight:var(--font-weight-bold);line-height:var(--size-30px);"));
+    assert.ok(styles.includes(".timemap-day-body{position:relative;display:block;min-width:0}"));
+    assert.ok(styles.includes(".timemap-day-footer{position:absolute;left:calc(var(--timemap-row-control-column) + var(--timemap-row-control-gap));top:calc(100% + var(--space-0-35));display:flex;"));
+    assert.ok(styles.includes("[data-test-skedpal=\"timemap-timeline-stack\"]{display:grid;gap:var(--timemap-time-range-gap)}"));
+    assert.ok(styles.includes(".timemap-timeline-row{position:relative;display:grid;grid-template-columns:var(--timemap-row-control-column) minmax(0,1fr) var(--timemap-row-control-column);gap:var(--timemap-row-control-gap);"));
+    assert.ok(styles.includes(".timemap-block-drag-handle{height:14px;width:14px;"));
+    assert.ok(styles.includes(".timemap-block-remove{height:14px;width:14px;"));
+    assert.ok(styles.includes(".timemap-editor-day-rows-wrap > .timemap-timeline-header{margin-top:var(--space-0-25);margin-bottom:var(--space-0-2);height:var(--size-16px)}"));
+    assert.ok(styles.includes(".timemap-editor-actions{flex:0 0 auto;margin:0 calc(var(--space-1-5) * -1);padding:var(--space-0-65) var(--space-1-5) var(--space-0-75);border-top:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72);background:linear-gradient(135deg,var(--color-slate-850),var(--color-slate-900))}"));
+    assert.ok(!styles.includes("[data-test-skedpal=\"task-timemap-override-day-controls\"]{"));
+    assert.ok(!styles.includes("[data-test-skedpal=\"task-timemap-override-day-add\"]{"));
+    assert.ok(!styles.includes("[data-test-skedpal=\"task-timemap-override-actions\"] .btn{min-height:var(--size-30px)"));
+    assert.ok(!styles.includes("[data-test-skedpal=\"task-timemap-override-panel\"]:has(> .task-modal__header) > [data-test-skedpal=\"task-timemap-override-actions\"]"));
+
+    for (const markup of readTimeMapMarkupSources()) {
+      if (markup.includes('id="timemap-modal"')) {
+        const configIndex = markup.indexOf('data-test-skedpal="timemap-config-row"');
+        const optionsIndex = markup.indexOf('data-test-skedpal="timemap-compact-options"');
+        const skipIndex = markup.indexOf('data-test-skedpal="timemap-skip-holidays-label"');
+        const dayControlsIndex = markup.indexOf('data-test-skedpal="timemap-day-row"');
+        const fallbackIndex = markup.indexOf('data-test-skedpal="timemap-holiday-fallback-field"');
+        const rowsIndex = markup.indexOf('data-test-skedpal="timemap-day-rows-wrap"');
+        const actionsIndex = markup.indexOf('data-test-skedpal="timemap-form-actions"');
+        assert.ok(markup.includes('class="flex items-center justify-between gap-3 timemap-editor-header" data-test-skedpal="timemap-form-header"'));
+        assert.ok(markup.includes('class="space-y-3 timemap-editor-form" data-test-skedpal="timemap-form"'));
+        assert.ok(markup.includes('class="timemap-editor-config" data-test-skedpal="timemap-config-row"'));
+        assert.ok(markup.includes('class="field timemap-editor-name-field" data-test-skedpal="timemap-name-field"'));
+        assert.ok(markup.includes('class="field timemap-editor-color-field" data-test-skedpal="timemap-color-field"'));
+        assert.ok(markup.includes('class="flex flex-wrap items-center gap-2 timemap-editor-options" data-test-skedpal="timemap-compact-options"'));
+        assert.ok(markup.includes('class="timemap-editor-day-controls" data-test-skedpal="timemap-day-row"'));
+        assert.ok(markup.includes('data-test-skedpal="timemap-day-label">Days</span>'));
+        assert.ok(markup.includes('id="timemap-day-chips"'));
+        assert.ok(markup.includes('class="timemap-editor-day-chips"'));
+        assert.ok(markup.includes('class="timemap-editor-skip-holidays-wrap" data-test-skedpal="timemap-skip-holidays-wrap"'));
+        assert.ok(markup.includes('id="timemap-skip-holidays-label"'));
+        assert.ok(markup.includes('data-timemap-holiday-fallback-trigger="true"'));
+        assert.ok(markup.includes('class="field hidden timemap-editor-fallback-field"'));
+        assert.ok(markup.includes('data-timemap-holiday-fallback-popover="true"'));
+        assert.ok(markup.includes('data-test-skedpal="timemap-holiday-fallback-label">Fill with</span>'));
+        assert.ok(markup.includes('data-test-skedpal="timemap-holiday-fallback-close"'));
+        assert.ok(!markup.includes('id="timemap-day-select"'));
+        assert.ok(!markup.includes('id="timemap-day-add"'));
+        assert.ok(markup.includes('class="timemap-editor-day-rows-wrap" data-test-skedpal="timemap-day-rows-wrap"'));
+        assert.ok(!markup.includes('data-test-skedpal="timemap-day-rows-label"'));
+        assert.ok(!markup.includes('>Time ranges</span>'));
+        assert.ok(markup.includes('class="grid gap-2 timemap-editor-day-rows" data-test-skedpal="timemap-day-rows"'));
+        assert.ok(markup.includes('class="space-y-3 timemap-editor-actions" data-test-skedpal="timemap-form-actions"'));
+        assert.ok(markup.includes('class="timemap-editor-actions-helper" data-test-skedpal="timemap-day-rows-helper"'));
+        assert.ok(configIndex !== -1);
+        assert.ok(optionsIndex > configIndex);
+        assert.ok(skipIndex > optionsIndex);
+        assert.ok(dayControlsIndex > skipIndex);
+        assert.ok(fallbackIndex > skipIndex);
+        assert.ok(fallbackIndex < dayControlsIndex);
+        assert.ok(rowsIndex > dayControlsIndex);
+        assert.ok(actionsIndex > rowsIndex);
+      }
+    }
+
+    for (const markup of readTaskModalMarkupSources()) {
+      const modalStartIndex = markup.indexOf('id="task-timemap-override-modal"');
+      const nextModalIndex = markup.indexOf('id="calendar-create-modal"', modalStartIndex);
+      const modalMarkup = markup.slice(modalStartIndex, nextModalIndex);
+      const actionsIndex = modalMarkup.indexOf('data-test-skedpal="task-timemap-override-actions"');
+      const rowsIndex = modalMarkup.indexOf('data-test-skedpal="task-timemap-override-day-rows"');
+      assert.ok(modalMarkup.includes('class="flex items-center justify-between gap-3 timemap-editor-header" data-test-skedpal="task-timemap-override-header"'));
+      assert.ok(!modalMarkup.includes('data-test-skedpal="task-timemap-override-eyebrow"'));
+      assert.ok(!modalMarkup.includes('Task-only TimeMap'));
+      assert.ok(modalMarkup.includes('class="space-y-3 timemap-editor-form task-timemap-override-form" data-test-skedpal="task-timemap-override-form"'));
+      assert.ok(modalMarkup.includes('class="timemap-editor-day-controls" data-test-skedpal="task-timemap-override-day-controls"'));
+      assert.ok(modalMarkup.includes('data-test-skedpal="task-timemap-override-day-label">Days</span>'));
+      assert.ok(modalMarkup.includes('id="task-timemap-override-day-chips"'));
+      assert.ok(modalMarkup.includes('class="timemap-editor-day-chips" data-test-skedpal="task-timemap-override-day-chips"'));
+      assert.ok(!modalMarkup.includes('id="task-timemap-override-day-select"'));
+      assert.ok(!modalMarkup.includes('id="task-timemap-override-day-add"'));
+      assert.ok(modalMarkup.includes('class="timemap-editor-day-rows-wrap" data-test-skedpal="task-timemap-override-day-rows-wrap"'));
+      assert.ok(modalMarkup.includes('class="grid gap-2 timemap-editor-day-rows" data-test-skedpal="task-timemap-override-day-rows"'));
+      assert.ok(modalMarkup.includes('class="space-y-3 timemap-editor-actions" data-test-skedpal="task-timemap-override-actions"'));
+      assert.ok(!modalMarkup.includes('class="task-modal__form task-timemap-override-form"'));
+      assert.ok(!modalMarkup.includes('class="task-modal__actions task-modal__actions--spaced" data-test-skedpal="task-timemap-override-actions"'));
+      assert.ok(rowsIndex !== -1);
+      assert.ok(actionsIndex > rowsIndex);
+    }
   });
 
   it("starts the reminder modal save action disabled in the source markup", () => {

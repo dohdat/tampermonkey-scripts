@@ -42,37 +42,50 @@ export function sortTimeMapDayRows(container) {
   rows.forEach((row) => container.appendChild(row));
 }
 
-export function syncTimeMapDaySelectOptions(select, rowsContainer) {
-  if (!select || !rowsContainer) {return;}
-  const used = new Set(
+export function getUsedTimeMapDays(rowsContainer) {
+  return new Set(
     getTimeMapDayRowsList(rowsContainer)
       .map((row) => Number(row.dataset?.dayRow))
       .filter((day) => Number.isFinite(day))
   );
-  const currentValue = select.value;
-  select.innerHTML = "";
+}
+
+function createTimeMapDayChip(day, used, testIdPrefix) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "timemap-editor-day-chip";
+  button.textContent = day.label.slice(0, 1);
+  button.title = used ? `Remove ${day.label}` : `Add ${day.label}`;
+  button.setAttribute("aria-label", used ? `Remove ${day.label}` : `Add ${day.label}`);
+  button.setAttribute("aria-pressed", used ? "true" : "false");
+  button.setAttribute("data-day-value", String(day.value));
+  button.setAttribute("data-timemap-day-add", String(day.value));
+  button.setAttribute("data-test-skedpal", `${testIdPrefix}-day-chip`);
+  return button;
+}
+
+export function removeTimeMapDay(rowsContainer, day) {
+  if (!rowsContainer) {return false;}
+  const parsedDay = Number(day);
+  if (!Number.isFinite(parsedDay)) {return false;}
+  const rows = getTimeMapDayRowsList(rowsContainer).filter(
+    (row) => String(row.dataset?.dayRow) === String(parsedDay)
+  );
+  if (!rows.length) {return false;}
+  rows.forEach((row) => row.remove?.());
+  return true;
+}
+
+export function syncTimeMapDayChips(chipsContainer, rowsContainer, options = {}) {
+  if (!chipsContainer || !rowsContainer) {return;}
+  const usedDays = typeof options.getUsedDays === "function"
+    ? options.getUsedDays(rowsContainer)
+    : getUsedTimeMapDays(rowsContainer);
+  const testIdPrefix = options.testIdPrefix || "timemap";
+  chipsContainer.innerHTML = "";
   dayOptions.forEach((day) => {
-    if (used.has(day.value)) {return;}
-    const option = document.createElement("option");
-    option.value = String(day.value);
-    option.textContent = day.label;
-    select.appendChild(option);
+    chipsContainer.appendChild(createTimeMapDayChip(day, usedDays.has(day.value), testIdPrefix));
   });
-  if (select.options.length === 0) {
-    const option = document.createElement("option");
-    option.value = "";
-    option.textContent = "All days added";
-    option.disabled = true;
-    select.appendChild(option);
-    select.value = "";
-    return;
-  }
-  const stillAvailable = [...select.options].some((option) => option.value === currentValue);
-  if (stillAvailable) {
-    select.value = currentValue;
-    return;
-  }
-  select.selectedIndex = 0;
 }
 
 function getSourceTimeMapDayRow(rowsContainer, activeElement) {

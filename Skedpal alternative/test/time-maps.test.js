@@ -236,6 +236,7 @@ elements.set("timemap-color", new FakeElement("input"));
 elements.set("timemap-color-auto-assign", new FakeElement("button"));
 elements.set("timemap-color-swatch", new FakeElement("div"));
 elements.set("timemap-day-rows", new FakeElement("div"));
+elements.set("timemap-day-chips", new FakeElement("div"));
 elements.set("timemap-section-content", new FakeElement("div"));
 elements.set("timemap-section-toggle", new FakeElement("button"));
 elements.set("timemap-modal", new FakeElement("div"));
@@ -244,6 +245,7 @@ elements.set("timemap-form-wrap", new FakeElement("div"));
 elements.set("timemap-toggle", new FakeElement("button"));
 elements.set("timemap-set-default", new FakeElement("input"));
 elements.set("timemap-skip-holidays", new FakeElement("input"));
+elements.set("timemap-skip-holidays-label", new FakeElement("label"));
 elements.set("timemap-holiday-fallback-field", new FakeElement("div"));
 elements.set("timemap-holiday-fallback-options", new FakeElement("div"));
 elements.set("task-timemap-options", new FakeElement("div"));
@@ -281,6 +283,7 @@ domRefs.timeMapColorInput = elements.get("timemap-color");
 domRefs.timeMapColorAutoAssignBtn = elements.get("timemap-color-auto-assign");
 domRefs.timeMapColorSwatch = elements.get("timemap-color-swatch");
 domRefs.timeMapDayRows = elements.get("timemap-day-rows");
+domRefs.timeMapDayChips = elements.get("timemap-day-chips");
 domRefs.timeMapSectionContent = elements.get("timemap-section-content");
 domRefs.timeMapSectionToggleBtn = elements.get("timemap-section-toggle");
 domRefs.timeMapModal = elements.get("timemap-modal");
@@ -323,7 +326,11 @@ const {
 } = timeMapData;
 const { getDuplicatedRulesForSelectedDays } = timeMapDayUtils;
 const { handleDuplicateDayPickerClick, setupDuplicateDayPickerOutsideDismiss } = timeMapDayDuplicateActions;
-const { syncTimeMapHolidayFallbackOptions } = timeMapHolidayFallback;
+const {
+  setupTimeMapHolidayFallbackVisibility,
+  syncTimeMapHolidayFallbackOptions,
+  syncTimeMapHolidayFallbackVisibility
+} = timeMapHolidayFallback;
 
 describe("time maps", () => {
   const originalElement = global.Element;
@@ -335,6 +342,7 @@ describe("time maps", () => {
     domRefs.timeMapColorAutoAssignBtn = elements.get("timemap-color-auto-assign");
     domRefs.timeMapColorSwatch = elements.get("timemap-color-swatch");
     domRefs.timeMapDayRows = elements.get("timemap-day-rows");
+    domRefs.timeMapDayChips = elements.get("timemap-day-chips");
     domRefs.timeMapSectionContent = elements.get("timemap-section-content");
     domRefs.timeMapSectionToggleBtn = elements.get("timemap-section-toggle");
     domRefs.timeMapModal = elements.get("timemap-modal");
@@ -347,6 +355,7 @@ describe("time maps", () => {
     state.tasksCache = [];
     state.tasksTimeMapsCache = [];
     elements.get("timemap-day-rows").children = [];
+    elements.get("timemap-day-chips").children = [];
     elements.get("timemap-list").children = [];
     elements.get("task-timemap-options").children = [];
     elements.get("timemap-id").value = "";
@@ -354,8 +363,13 @@ describe("time maps", () => {
     elements.get("timemap-color").value = "";
     elements.get("timemap-set-default").checked = false;
     elements.get("timemap-skip-holidays").checked = false;
+    elements.get("timemap-skip-holidays-label").attributes = {};
+    elements.get("timemap-skip-holidays-label").dataset = {};
+    elements.get("timemap-skip-holidays-label").setAttribute("data-timemap-holiday-fallback-trigger", "true");
     elements.get("timemap-holiday-fallback-field").classList.remove("hidden");
     elements.get("timemap-holiday-fallback-field").attributes = {};
+    elements.get("timemap-holiday-fallback-field").dataset = {};
+    elements.get("timemap-holiday-fallback-field").setAttribute("data-timemap-holiday-fallback-popover", "true");
     elements.get("timemap-holiday-fallback-options").children = [];
     global.confirm = () => true;
   });
@@ -759,10 +773,9 @@ describe("time maps", () => {
     assert.ok(addBlockBtn);
   });
 
-  it("syncs day select options for full and partial day sets", () => {
-    const daySelect = new FakeElement("select");
-    daySelect.value = "2";
-    domRefs.timeMapDaySelect = daySelect;
+  it("syncs day chips for full and partial day sets", () => {
+    const dayChips = new FakeElement("div");
+    domRefs.timeMapDayChips = dayChips;
     domRefs.timeMapDayRows = elements.get("timemap-day-rows");
 
     renderDayRows(
@@ -773,17 +786,43 @@ describe("time maps", () => {
         endTime: "10:00"
       }))
     );
-    assert.strictEqual(daySelect.options.length, 1);
-    assert.strictEqual(daySelect.options[0].textContent, "All days added");
-    assert.strictEqual(daySelect.value, "");
+    assert.strictEqual(dayChips.children.length, dayOptions.length);
+    assert.ok(dayChips.children.every((chip) => !chip.disabled));
+    assert.ok(dayChips.children.every((chip) => chip.attributes["aria-pressed"] === "true"));
 
     elements.get("timemap-day-rows").children = [];
-    daySelect.value = "2";
     renderDayRows(elements.get("timemap-day-rows"), [
       { day: 1, startTime: "09:00", endTime: "10:00" },
       { day: 3, startTime: "09:00", endTime: "10:00" }
     ]);
-    assert.strictEqual(daySelect.value, "2");
+    const tuesdayChip = dayChips.children.find((chip) => chip.dataset.dayValue === "2");
+    const mondayChip = dayChips.children.find((chip) => chip.dataset.dayValue === "1");
+    assert.strictEqual(tuesdayChip.disabled, false);
+    assert.strictEqual(tuesdayChip.attributes["aria-pressed"], "false");
+    assert.strictEqual(mondayChip.disabled, false);
+    assert.strictEqual(mondayChip.attributes["aria-pressed"], "true");
+  });
+
+  it("toggles selected day chips to remove regular TimeMap days", () => {
+    const dayChips = elements.get("timemap-day-chips");
+    const rows = elements.get("timemap-day-rows");
+    const cleanup = initTimeMapFormInteractions();
+
+    renderDayRows(rows, [
+      { day: 1, startTime: "09:00", endTime: "10:00" },
+      { day: 2, startTime: "09:00", endTime: "10:00" }
+    ]);
+    const mondayChip = dayChips.children.find((chip) => chip.dataset.dayValue === "1");
+    assert.strictEqual(mondayChip.attributes["aria-pressed"], "true");
+
+    dayChips._handlers.click({ target: mondayChip });
+
+    const updatedMondayChip = dayChips.children.find((chip) => chip.dataset.dayValue === "1");
+    assert.ok(!rows.querySelector("[data-day-row=\"1\"]"));
+    assert.ok(rows.querySelector("[data-day-row=\"2\"]"));
+    assert.strictEqual(updatedMondayChip.disabled, false);
+    assert.strictEqual(updatedMondayChip.attributes["aria-pressed"], "false");
+    cleanup();
   });
 
   it("renders day rows with a container that cannot remove children", () => {
@@ -806,7 +845,7 @@ describe("time maps", () => {
 
     const container = new BareContainer();
     domRefs.timeMapDayRows = container;
-    domRefs.timeMapDaySelect = null;
+    domRefs.timeMapDayChips = null;
     addTimeMapDay(1);
     addTimeMapDay(0);
     assert.strictEqual(container.children.length, 2);
@@ -1049,6 +1088,9 @@ describe("time maps", () => {
     assert.strictEqual(inputs.length, 1);
     assert.strictEqual(inputs[0].value, "tm-personal");
     assert.strictEqual(inputs[0].checked, true);
+    const option = findByTestAttr(container, "timemap-holiday-fallback-option");
+    assert.ok(option);
+    assert.strictEqual(option.className, "timemap-editor-fallback-option-row");
     assert.ok(findByTestAttr(container, "timemap-holiday-fallback-option-label"));
   });
 
@@ -1310,8 +1352,9 @@ describe("time maps", () => {
     assert.strictEqual(elements.get("timemap-name").value, "Office");
     assert.strictEqual(elements.get("timemap-set-default").checked, true);
     assert.strictEqual(elements.get("timemap-skip-holidays").checked, true);
-    assert.strictEqual(elements.get("timemap-holiday-fallback-field").classList.contains("hidden"), false);
-    assert.strictEqual(elements.get("timemap-holiday-fallback-field").attributes["aria-hidden"], "false");
+    assert.strictEqual(elements.get("timemap-holiday-fallback-field").classList.contains("hidden"), true);
+    assert.strictEqual(elements.get("timemap-holiday-fallback-field").attributes["aria-hidden"], "true");
+    assert.strictEqual(elements.get("timemap-skip-holidays-label").attributes["aria-expanded"], "false");
     assert.ok(
       getHolidayFallbackInputs()
         .some((input) => input.value === "tm-personal" && input.checked)
@@ -1617,6 +1660,7 @@ describe("time maps", () => {
     otherDayRow.dataset.dayRow = "2";
     const picker = new FakeElement("div");
     picker.dataset.dayDuplicatePicker = "true";
+    picker.dataset.duplicatePresetMode = "true";
     picker.hidden = true;
     const otherPicker = new FakeElement("div");
     otherPicker.dataset.dayDuplicatePicker = "true";
@@ -1625,10 +1669,11 @@ describe("time maps", () => {
     duplicateButton.dataset.dayDuplicate = "true";
     const optionZero = new FakeElement("button");
     optionZero.dataset.duplicateTargetDay = "0";
-    optionZero.dataset.selected = "true";
+    optionZero.dataset.selected = "false";
     const optionOne = new FakeElement("button");
     optionOne.dataset.duplicateTargetDay = "1";
-    optionOne.dataset.selected = "true";
+    optionOne.dataset.selected = "false";
+    optionOne.dataset.sourceDay = "true";
     const optionTwo = new FakeElement("button");
     optionTwo.dataset.duplicateTargetDay = "2";
     optionTwo.dataset.selected = "false";
@@ -1643,11 +1688,13 @@ describe("time maps", () => {
     optionFive.dataset.selected = "true";
     const optionSix = new FakeElement("button");
     optionSix.dataset.duplicateTargetDay = "6";
-    optionSix.dataset.selected = "true";
+    optionSix.dataset.selected = "false";
     const weekdaysPreset = new FakeElement("button");
     weekdaysPreset.dataset.duplicateDayPreset = "1,2,3,4,5";
+    weekdaysPreset.dataset.selected = "true";
     const weekendsPreset = new FakeElement("button");
     weekendsPreset.dataset.duplicateDayPreset = "0,6";
+    weekendsPreset.dataset.selected = "false";
     const applyButton = new FakeElement("button");
     applyButton.dataset.dayDuplicateApply = "true";
     const cancelButton = new FakeElement("button");
@@ -1672,41 +1719,61 @@ describe("time maps", () => {
     assert.strictEqual(handleDuplicateDayPickerClick(duplicateButton, rows, () => false), true);
     assert.strictEqual(picker.hidden, false);
     assert.strictEqual(otherPicker.hidden, true);
+    assert.strictEqual(applyButton.textContent, "Copy to 3 days");
+    assert.strictEqual(applyButton.disabled, false);
+    assert.strictEqual(applyButton.attributes["aria-disabled"], "false");
+
+    assert.strictEqual(handleDuplicateDayPickerClick(optionOne, rows, () => false), true);
+    assert.strictEqual(optionOne.dataset.selected, "false");
 
     assert.strictEqual(handleDuplicateDayPickerClick(optionTwo, rows, () => false), true);
     assert.strictEqual(optionTwo.dataset.selected, "true");
     assert.strictEqual(optionTwo.attributes["aria-pressed"], "true");
+    assert.strictEqual(applyButton.textContent, "Copy to 4 days");
 
     assert.strictEqual(handleDuplicateDayPickerClick(weekdaysPreset, rows, () => false), true);
     assert.strictEqual(optionZero.dataset.selected, "false");
-    assert.strictEqual(optionOne.dataset.selected, "true");
-    assert.strictEqual(optionTwo.dataset.selected, "true");
-    assert.strictEqual(optionThree.dataset.selected, "true");
-    assert.strictEqual(optionFour.dataset.selected, "true");
-    assert.strictEqual(optionFive.dataset.selected, "true");
+    assert.strictEqual(optionOne.dataset.selected, "false");
+    assert.strictEqual(optionTwo.dataset.selected, "false");
+    assert.strictEqual(optionThree.dataset.selected, "false");
+    assert.strictEqual(optionFour.dataset.selected, "false");
+    assert.strictEqual(optionFive.dataset.selected, "false");
     assert.strictEqual(optionSix.dataset.selected, "false");
     assert.strictEqual(optionSix.attributes["aria-pressed"], "false");
-    assert.strictEqual(weekdaysPreset.dataset.selected, "true");
-    assert.strictEqual(weekdaysPreset.attributes["aria-pressed"], "true");
+    assert.strictEqual(weekdaysPreset.dataset.selected, "false");
+    assert.strictEqual(weekdaysPreset.attributes["aria-pressed"], "false");
     assert.strictEqual(weekendsPreset.dataset.selected, "false");
+    assert.strictEqual(applyButton.textContent, "Copy to 0 days");
+    assert.strictEqual(applyButton.disabled, true);
+    assert.strictEqual(applyButton.attributes["aria-disabled"], "true");
+    let didApplyEmptySelection = false;
+    assert.strictEqual(handleDuplicateDayPickerClick(applyButton, rows, () => {
+      didApplyEmptySelection = true;
+      return true;
+    }), true);
+    assert.strictEqual(didApplyEmptySelection, false);
+    assert.strictEqual(picker.hidden, false);
 
     assert.strictEqual(handleDuplicateDayPickerClick(weekendsPreset, rows, () => false), true);
     assert.strictEqual(optionZero.dataset.selected, "true");
-    assert.strictEqual(optionOne.dataset.selected, "true");
-    assert.strictEqual(optionTwo.dataset.selected, "true");
-    assert.strictEqual(optionThree.dataset.selected, "true");
-    assert.strictEqual(optionFour.dataset.selected, "true");
-    assert.strictEqual(optionFive.dataset.selected, "true");
+    assert.strictEqual(optionOne.dataset.selected, "false");
+    assert.strictEqual(optionTwo.dataset.selected, "false");
+    assert.strictEqual(optionThree.dataset.selected, "false");
+    assert.strictEqual(optionFour.dataset.selected, "false");
+    assert.strictEqual(optionFive.dataset.selected, "false");
     assert.strictEqual(optionSix.dataset.selected, "true");
-    assert.strictEqual(weekdaysPreset.dataset.selected, "true");
+    assert.strictEqual(weekdaysPreset.dataset.selected, "false");
     assert.strictEqual(weekendsPreset.dataset.selected, "true");
     assert.strictEqual(weekendsPreset.attributes["aria-pressed"], "true");
+    assert.strictEqual(applyButton.textContent, "Copy to 2 days");
+    assert.strictEqual(applyButton.disabled, false);
+    assert.strictEqual(applyButton.attributes["aria-disabled"], "false");
 
     assert.strictEqual(handleDuplicateDayPickerClick(weekendsPreset, rows, () => false), true);
     assert.strictEqual(optionZero.dataset.selected, "false");
-    assert.strictEqual(optionOne.dataset.selected, "true");
+    assert.strictEqual(optionOne.dataset.selected, "false");
     assert.strictEqual(optionSix.dataset.selected, "false");
-    assert.strictEqual(weekdaysPreset.dataset.selected, "true");
+    assert.strictEqual(weekdaysPreset.dataset.selected, "false");
     assert.strictEqual(weekendsPreset.dataset.selected, "false");
 
     assert.strictEqual(handleDuplicateDayPickerClick(weekendsPreset, rows, () => false), true);
@@ -1719,7 +1786,7 @@ describe("time maps", () => {
       appliedDays = selectedDays;
       return true;
     }), true);
-    assert.deepStrictEqual(appliedDays, [0, 1, 2, 3, 4, 5, 6]);
+    assert.deepStrictEqual(appliedDays, [0, 6]);
     assert.strictEqual(picker.hidden, true);
 
     picker.hidden = false;
@@ -1786,6 +1853,31 @@ describe("time maps", () => {
     fallbackDayRow.appendChild(fallbackPicker);
     assert.strictEqual(handleDuplicateDayPickerClick(fallbackButton, fallbackRows, () => false), true);
     assert.strictEqual(fallbackPicker.classList.contains("timemap-day-duplicate-picker--above"), true);
+
+    const topClippedRows = new FakeElement("div");
+    const topClippedDayRow = new FakeElement("div");
+    topClippedDayRow.dataset.dayRow = "4";
+    const topClippedButton = new FakeElement("button");
+    topClippedButton.dataset.dayDuplicate = "true";
+    const topClippedPicker = new FakeElement("div");
+    topClippedPicker.dataset.dayDuplicatePicker = "true";
+    topClippedPicker.hidden = true;
+    let topClippedMeasureCount = 0;
+    topClippedPicker.getBoundingClientRect = () => {
+      topClippedMeasureCount += 1;
+      return topClippedMeasureCount === 1
+        ? { bottom: 280 }
+        : { top: -12, bottom: 120 };
+    };
+    global.window = {
+      innerHeight: 260,
+      getComputedStyle: () => ({ overflow: "visible", overflowY: "visible" })
+    };
+    topClippedRows.appendChild(topClippedDayRow);
+    topClippedDayRow.appendChild(topClippedButton);
+    topClippedDayRow.appendChild(topClippedPicker);
+    assert.strictEqual(handleDuplicateDayPickerClick(topClippedButton, topClippedRows, () => false), true);
+    assert.strictEqual(topClippedPicker.classList.contains("timemap-day-duplicate-picker--above"), false);
   });
 
   it("closes duplicate day pickers on outside clicks and cleans up the listener", () => {
@@ -1828,30 +1920,43 @@ describe("time maps", () => {
     const addButton = findByTestAttr(dayRows, "timemap-block-add");
     const duplicateButton = findByTestAttr(dayRows, "timemap-day-duplicate");
     const pickerDays = findByTestAttr(dayRows, "timemap-day-duplicate-picker-days");
+    const pickerLabel = findByTestAttr(dayRows, "timemap-day-duplicate-picker-label");
+    const pickerSubtitle = findByTestAttr(dayRows, "timemap-day-duplicate-picker-subtitle");
+    const pickerApply = findByTestAttr(dayRows, "timemap-day-duplicate-picker-apply");
+    const pickerCancel = findByTestAttr(dayRows, "timemap-day-duplicate-picker-cancel");
 
     assert.strictEqual(addButton.attributes["aria-label"], "Add time range");
     assert.strictEqual(duplicateButton.attributes["aria-label"], "Duplicate");
     assert.strictEqual(addButton.title, undefined);
     assert.strictEqual(duplicateButton.title, undefined);
+    assert.strictEqual(pickerLabel.textContent, "Copy to");
+    assert.strictEqual(pickerSubtitle.textContent, "Copying Mon's schedule to...");
+    assert.strictEqual(pickerApply.textContent, "Copy to 4 days");
+    assert.strictEqual(pickerApply.disabled, false);
+    assert.strictEqual(pickerApply.attributes["aria-disabled"], "false");
+    assert.strictEqual(pickerCancel.textContent, "x");
+    assert.strictEqual(pickerCancel.attributes["aria-label"], "Close");
     assert.strictEqual(pickerDays.children.length, dayOptions.length);
-    pickerDays.children.forEach((button) => {
-      assert.strictEqual(button.dataset.selected, "true");
-      assert.strictEqual(button.attributes["aria-pressed"], "true");
-    });
+    assert.deepStrictEqual(
+      pickerDays.children.map((button) => button.dataset.selected),
+      ["false", "false", "true", "true", "true", "true", "false"]
+    );
     assert.strictEqual(
       pickerDays.children.filter((button) => button.dataset.sourceDay === "true").length,
       1
     );
+    assert.strictEqual(pickerDays.children[1].disabled, true);
+    assert.strictEqual(pickerDays.children[1].attributes["aria-disabled"], "true");
     const pickerPresets = findByTestAttr(dayRows, "timemap-day-duplicate-picker-presets");
     assert.strictEqual(pickerPresets.children.length, TIMEMAP_DUPLICATE_DAY_PRESETS.length);
     assert.deepStrictEqual(
       pickerPresets.children.map((button) => button.textContent),
       ["Weekdays", "Weekends"]
     );
-    pickerPresets.children.forEach((button) => {
-      assert.strictEqual(button.dataset.selected, "false");
-      assert.strictEqual(button.attributes["aria-pressed"], "false");
-    });
+    assert.strictEqual(pickerPresets.children[0].dataset.selected, "true");
+    assert.strictEqual(pickerPresets.children[0].attributes["aria-pressed"], "true");
+    assert.strictEqual(pickerPresets.children[1].dataset.selected, "false");
+    assert.strictEqual(pickerPresets.children[1].attributes["aria-pressed"], "false");
   });
 
   it("wires day list interactions and cleans up listeners", () => {
@@ -1861,13 +1966,12 @@ describe("time maps", () => {
       removeEventListener: () => {}
     };
 
-    const dayAdd = new FakeElement("button");
+    const dayChips = new FakeElement("div");
     const colorAutoAssign = elements.get("timemap-color-auto-assign");
     const dayRows = new FakeElement("div");
-    domRefs.timeMapDayAdd = dayAdd;
+    domRefs.timeMapDayChips = dayChips;
     domRefs.timeMapColorAutoAssignBtn = colorAutoAssign;
     domRefs.timeMapDayRows = dayRows;
-    domRefs.timeMapDaySelect = new FakeElement("select");
     domRefs.timeMapColorInput.value = "";
 
     const dayRow = new FakeElement("div");
@@ -1918,23 +2022,21 @@ describe("time maps", () => {
     };
 
     const dayRows = new FakeElement("div");
-    const dayAdd = new FakeElement("button");
+    const dayChips = new FakeElement("div");
     domRefs.timeMapDayRows = dayRows;
-    domRefs.timeMapDayAdd = dayAdd;
+    domRefs.timeMapDayChips = dayChips;
     domRefs.timeMapColorAutoAssignBtn = elements.get("timemap-color-auto-assign");
-    domRefs.timeMapDaySelect = null;
     elements.get("timemap-name").value = "Dismiss me";
     elements.get("timemap-id").value = "tm-dismiss";
     openTimeMapForm();
 
     const cleanup = initTimeMapFormInteractions();
-    dayAdd._handlers.click();
     assert.strictEqual(dayRows.children.length, dayOptions.length);
 
-    domRefs.timeMapDaySelect = new FakeElement("select");
-    domRefs.timeMapDaySelect.value = "2";
     dayRows.children = [];
-    dayAdd._handlers.click();
+    renderDayRows(dayRows, []);
+    const tuesdayChip = dayChips.children.find((chip) => chip.dataset.dayValue === "2");
+    dayChips._handlers.click({ target: tuesdayChip });
     assert.strictEqual(dayRows.children.length, 1);
 
     domRefs.timeMapModal._handlers.click({ target: domRefs.timeMapModal });
@@ -1952,10 +2054,10 @@ describe("time maps", () => {
       removeEventListener: () => {}
     };
     const dayRows = new FakeElement("div");
-    const dayAdd = new FakeElement("button");
+    const dayChips = new FakeElement("div");
     const colorAutoAssign = elements.get("timemap-color-auto-assign");
     domRefs.timeMapDayRows = dayRows;
-    domRefs.timeMapDayAdd = dayAdd;
+    domRefs.timeMapDayChips = dayChips;
     domRefs.timeMapColorAutoAssignBtn = colorAutoAssign;
     domRefs.timeMapColorInput = elements.get("timemap-color");
     elements.get("timemap-color").value = "#123456";
@@ -1967,23 +2069,60 @@ describe("time maps", () => {
     cleanup();
   });
 
-  it("shows holiday fallback options only when skip holidays is checked", () => {
+  it("opens holiday fallback options from skip holidays and closes the popover", () => {
     global.Element = FakeElement;
     global.window = {
       addEventListener: () => {},
       removeEventListener: () => {}
     };
     const skipHolidays = elements.get("timemap-skip-holidays");
+    const skipHolidaysLabel = elements.get("timemap-skip-holidays-label");
     const fallbackField = elements.get("timemap-holiday-fallback-field");
 
     const cleanup = initTimeMapFormInteractions();
     assert.strictEqual(fallbackField.classList.contains("hidden"), true);
     assert.strictEqual(fallbackField.attributes["aria-hidden"], "true");
+    assert.strictEqual(skipHolidaysLabel.attributes["aria-expanded"], "false");
 
     skipHolidays.checked = true;
     skipHolidays._handlers.change();
     assert.strictEqual(fallbackField.classList.contains("hidden"), false);
     assert.strictEqual(fallbackField.attributes["aria-hidden"], "false");
+    assert.strictEqual(skipHolidaysLabel.attributes["aria-expanded"], "true");
+
+    const closeButton = new FakeElement("button");
+    closeButton.closestResult = {
+      "[data-timemap-holiday-fallback-close]": closeButton
+    };
+    fallbackField._handlers.click({
+      target: closeButton,
+      preventDefault() {}
+    });
+    assert.strictEqual(fallbackField.classList.contains("hidden"), true);
+    assert.strictEqual(fallbackField.attributes["aria-hidden"], "true");
+
+    let prevented = false;
+    skipHolidaysLabel._handlers.click({
+      target: skipHolidaysLabel,
+      preventDefault() {
+        prevented = true;
+      }
+    });
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(fallbackField.classList.contains("hidden"), false);
+    assert.strictEqual(fallbackField.attributes["aria-hidden"], "false");
+
+    const popoverTarget = new FakeElement("div");
+    popoverTarget.closestResult = {
+      "[data-timemap-holiday-fallback-popover]": fallbackField
+    };
+    document._handlers.click({ target: popoverTarget });
+    assert.strictEqual(fallbackField.classList.contains("hidden"), false);
+    assert.strictEqual(fallbackField.attributes["aria-hidden"], "false");
+
+    document._handlers.click({ target: new FakeElement("div") });
+    assert.strictEqual(fallbackField.classList.contains("hidden"), true);
+    assert.strictEqual(fallbackField.attributes["aria-hidden"], "true");
 
     skipHolidays.checked = false;
     skipHolidays._handlers.change();
@@ -1992,6 +2131,41 @@ describe("time maps", () => {
 
     cleanup();
     assert.strictEqual(skipHolidays._handlers.change, undefined);
+    assert.strictEqual(skipHolidaysLabel._handlers.click, undefined);
+    assert.strictEqual(fallbackField._handlers.click, undefined);
+    assert.strictEqual(document._handlers.click, undefined);
+  });
+
+  it("handles holiday fallback popover defensive branches", () => {
+    const skipHolidays = elements.get("timemap-skip-holidays");
+    const skipHolidaysLabel = elements.get("timemap-skip-holidays-label");
+    const fallbackField = elements.get("timemap-holiday-fallback-field");
+    const cleanupFns = [];
+    setupTimeMapHolidayFallbackVisibility(null, cleanupFns);
+    assert.strictEqual(cleanupFns.length, 0);
+
+    setupTimeMapHolidayFallbackVisibility(skipHolidays, cleanupFns);
+    skipHolidays.checked = true;
+    skipHolidaysLabel._handlers.click({
+      target: skipHolidays
+    });
+    assert.strictEqual(fallbackField.classList.contains("hidden"), false);
+
+    fallbackField._handlers.click({
+      target: new FakeElement("div")
+    });
+    assert.strictEqual(fallbackField.classList.contains("hidden"), false);
+
+    document._handlers.click({ target: {} });
+    assert.strictEqual(fallbackField.classList.contains("hidden"), false);
+
+    const originalGetElementById = document.getElementById;
+    document.getElementById = (id) =>
+      id === "timemap-holiday-fallback-field" ? null : originalGetElementById(id);
+    syncTimeMapHolidayFallbackVisibility();
+    document.getElementById = originalGetElementById;
+
+    cleanupFns.forEach((cleanup) => cleanup());
   });
 
   it("handles day row click edge cases and fallback labels", () => {
@@ -2002,7 +2176,7 @@ describe("time maps", () => {
     };
     const dayRows = new FakeElement("div");
     domRefs.timeMapDayRows = dayRows;
-    domRefs.timeMapDaySelect = new FakeElement("select");
+    domRefs.timeMapDayChips = new FakeElement("div");
     const addBlockBtn = new FakeElement("button");
     addBlockBtn.closestResult = { "[data-block-add]": addBlockBtn };
     const addBlockNoTimeline = new FakeElement("button");
@@ -2030,12 +2204,11 @@ describe("time maps", () => {
     };
 
     const dayRows = new FakeElement("div");
-    const dayAdd = new FakeElement("button");
+    const dayChips = new FakeElement("div");
     const colorAutoAssign = elements.get("timemap-color-auto-assign");
     domRefs.timeMapDayRows = dayRows;
-    domRefs.timeMapDayAdd = dayAdd;
+    domRefs.timeMapDayChips = dayChips;
     domRefs.timeMapColorAutoAssignBtn = colorAutoAssign;
-    domRefs.timeMapDaySelect = new FakeElement("select");
 
     const dayRow = new FakeElement("div");
     dayRow.dataset.dayRow = "1";
@@ -2070,12 +2243,11 @@ describe("time maps", () => {
     };
 
     const dayRows = new FakeElement("div");
-    const dayAdd = new FakeElement("button");
+    const dayChips = new FakeElement("div");
     const colorAutoAssign = elements.get("timemap-color-auto-assign");
     domRefs.timeMapDayRows = dayRows;
-    domRefs.timeMapDayAdd = dayAdd;
+    domRefs.timeMapDayChips = dayChips;
     domRefs.timeMapColorAutoAssignBtn = colorAutoAssign;
-    domRefs.timeMapDaySelect = new FakeElement("select");
 
     const dayRow = new FakeElement("div");
     dayRow.dataset.dayRow = "1";

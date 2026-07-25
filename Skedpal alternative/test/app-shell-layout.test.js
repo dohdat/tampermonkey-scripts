@@ -833,7 +833,7 @@ describe("app shell layout", () => {
     assert.ok(styles.includes('[data-test-skedpal="section-new-name"]{border-radius:var(--radius-ui-sm)!important}'));
   });
 
-  it("uses compact checkbox controls and reordered TimeMap footer actions", () => {
+  it("uses compact checkbox controls and holiday fallback options", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
     const styles = readProjectFile("styles", "tailwind.input.css");
 
@@ -842,10 +842,28 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('type="checkbox"'));
     assert.ok(markup.includes('data-test-skedpal="timemap-compact-options"'));
     assert.ok(markup.includes('data-test-skedpal="timemap-set-default-label"'));
-    assert.ok(markup.includes('data-test-skedpal="timemap-skip-holidays-label"'));
-    assert.ok(markup.includes('id="timemap-holiday-fallback-field" class="field hidden"'));
-    assert.ok(markup.includes('data-test-skedpal="timemap-holiday-fallback-field" aria-hidden="true"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-skip-holidays-wrap"'));
+    assert.ok(markup.includes('id="timemap-skip-holidays-label"'));
+    assert.ok(markup.includes('data-timemap-holiday-fallback-trigger="true"'));
+    assert.ok(markup.includes('id="timemap-holiday-fallback-field"'));
+    assert.ok(markup.includes('class="field hidden timemap-editor-fallback-field"'));
+    assert.ok(markup.includes('data-timemap-holiday-fallback-popover="true"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-holiday-fallback-field"'));
+    assert.ok(markup.includes('aria-hidden="true"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-holiday-fallback-header"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-holiday-fallback-close"'));
+    assert.ok(markup.includes('class="modal-close-btn modal-close-btn--sm timemap-editor-fallback-close"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-holiday-fallback-close-icon"'));
+    assert.ok(markup.includes('data-test-skedpal="timemap-holiday-fallback-close-label"'));
+    assert.ok(!markup.includes('title="Close holiday fallback options"'));
+    assert.ok(markup.indexOf('data-test-skedpal="timemap-holiday-fallback-field"') > markup.indexOf('data-test-skedpal="timemap-skip-holidays-label"'));
+    assert.ok(markup.indexOf('data-test-skedpal="timemap-holiday-fallback-field"') < markup.indexOf('data-test-skedpal="timemap-day-row"'));
     assert.ok(styles.includes(".field.hidden{display:none!important}"));
+    assert.ok(styles.includes('.timemap-editor-options{align-self:end;display:flex!important;align-items:center;min-height:var(--size-35px);gap:var(--space-0-45)}'));
+    assert.ok(styles.includes('.timemap-editor-skip-holidays-wrap{position:relative;display:inline-flex;align-items:center}'));
+    assert.ok(styles.includes('.timemap-editor-fallback-field{position:absolute;right:0;top:calc(100% + var(--space-0-35));z-index:calc(var(--z-modal) + 3);display:flex;width:min(18rem,calc(100vw - var(--space-2)));'));
+    assert.ok(styles.includes('.timemap-editor-fallback-option-row{display:flex;min-width:0;min-height:var(--size-35px);align-items:center;gap:var(--space-0-55);border:0;border-radius:var(--radius-ui-sm);padding:0 var(--space-0-65);background:rgba(var(--color-slate-800-rgb),.78);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-slate-500-rgb),.28);'));
+    assert.ok(styles.includes('.timemap-editor-fallback-empty{padding:var(--space-0-75);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.58);'));
     assert.ok(styles.includes('[data-test-skedpal="timemap-set-default-label"],[data-test-skedpal="timemap-skip-holidays-label"],[data-test-skedpal="timemap-set-default"],[data-test-skedpal="timemap-skip-holidays"],[data-test-skedpal="timemap-holiday-fallback-option"],[data-test-skedpal="timemap-holiday-fallback-option-checkbox"]{cursor:pointer}'));
     assert.ok(
       markup.includes(
@@ -859,11 +877,13 @@ describe("app shell layout", () => {
 
     const cancelIndex = markup.indexOf('data-test-skedpal="timemap-cancel"');
     const defaultIndex = markup.indexOf('data-test-skedpal="timemap-set-default"');
+    const rowsIndex = markup.indexOf('data-test-skedpal="timemap-day-rows-wrap"');
     const resetIndex = markup.indexOf('data-test-skedpal="timemap-reset"');
     const saveIndex = markup.indexOf('data-test-skedpal="timemap-save"');
 
-    assert.ok(cancelIndex !== -1 && defaultIndex !== -1 && resetIndex !== -1 && saveIndex !== -1);
-    assert.ok(defaultIndex < cancelIndex);
+    assert.ok(cancelIndex !== -1 && defaultIndex !== -1 && rowsIndex !== -1 && resetIndex !== -1 && saveIndex !== -1);
+    assert.ok(defaultIndex < rowsIndex);
+    assert.ok(rowsIndex < cancelIndex);
     assert.ok(cancelIndex < resetIndex);
     assert.ok(resetIndex < saveIndex);
   });

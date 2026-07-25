@@ -12,7 +12,7 @@ import {
   buildSubsectionTimeMapOverrideAction,
   buildTaskTimeMapOverrideAction
 } from "./time-map-task-option-action.js";
-import { buildDefaultTimeMapRules, getDuplicatedRulesForAllDays, getDuplicatedRulesForSelectedDays, getTimeMapDayRowsList, sortTimeMapDayRows, syncTimeMapDaySelectOptions } from "./time-map-day-utils.js";
+import { buildDefaultTimeMapRules, getDuplicatedRulesForAllDays, getDuplicatedRulesForSelectedDays, getTimeMapDayRowsList, removeTimeMapDay, sortTimeMapDayRows, syncTimeMapDayChips } from "./time-map-day-utils.js";
 import { appendTimeMapBlockRow, removeTimeMapBlockRow } from "./time-map-row-actions.js";
 import { ensureTimeMapSectionExpanded, portalTimeMapModalToBody, registerClickListener, restoreTimeMapModalParent } from "./time-map-modal-portal.js";
 import { setupTimeMapTimelineInteractions, setupTimeMapTimelineRowReorderInteractions, syncTimeMapTimelineHeader } from "./time-map-timeline.js";
@@ -27,7 +27,7 @@ const getTimeMapList = () => domRefs.timeMapList, getTimeMapDayRows = () => domR
 const getTimeMapModal = () => domRefs.timeMapModal, getTimeMapFormWrap = () => domRefs.timeMapFormWrap;
 const getTaskTimeMapOptions = () => domRefs.taskTimeMapOptions, getTimeMapColorInput = () => domRefs.timeMapColorInput;
 const getTimeMapColorSwatch = () => domRefs.timeMapColorSwatch, getTimeMapColorAutoAssignBtn = () => domRefs.timeMapColorAutoAssignBtn;
-const getTimeMapDaySelect = () => domRefs.timeMapDaySelect, getTimeMapDayAdd = () => domRefs.timeMapDayAdd;
+const getTimeMapDayChips = () => domRefs.timeMapDayChips;
 const getTimeMapSectionContent = () => domRefs.timeMapSectionContent, getTimeMapSectionToggleBtn = () => domRefs.timeMapSectionToggleBtn;
 const getTimeMapSetDefaultInput = () => document.getElementById("timemap-set-default");
 const getTimeMapSkipHolidaysInput = () => document.getElementById("timemap-skip-holidays");
@@ -50,19 +50,24 @@ function assignAutoUnusedTimeMapColor(seed = uuid()) {
   syncTimeMapColorSwatch(nextColor);
 }
 function handleTimeMapColorAutoAssignClick() { assignAutoUnusedTimeMapColor(); }
-function handleRemoveBlockClick(trigger) {
-  removeTimeMapBlockRow(trigger, getTimeMapDaySelect, getTimeMapDayRows, syncTimeMapDaySelectOptions);
-}
+function handleRemoveBlockClick(trigger) { removeTimeMapBlockRow(trigger, getTimeMapDayChips, getTimeMapDayRows, syncTimeMapDayChips); }
 function handleAddBlockClick(trigger) { appendTimeMapBlockRow(trigger); }
-function handleTimeMapDayAddClick() {
-  const timeMapDaySelect = getTimeMapDaySelect();
-  if (!timeMapDaySelect) {return;}
-  addTimeMapDay(timeMapDaySelect.value);
+function handleTimeMapDayChipsClick(event) {
+  const button = event?.target?.closest?.("[data-timemap-day-add]");
+  const rows = getTimeMapDayRows();
+  if (!button || !rows) {return;}
+  const day = button.dataset.timemapDayAdd;
+  const pressed = button.getAttribute?.("aria-pressed") || button.attributes?.["aria-pressed"];
+  if (pressed === "true") {
+    removeTimeMapDay(rows, day);
+    syncTimeMapDayChips(getTimeMapDayChips(), rows);
+    return;
+  }
+  addTimeMapDay(day);
 }
 function duplicateTimeMapDayRangesToDays(dayRow, selectedDays) {
-  if (!dayRow) {return false;}
   const timeMapDayRows = getTimeMapDayRows();
-  if (!timeMapDayRows) {return false;}
+  if (!dayRow || !timeMapDayRows) {return false;}
   const duplicatedRules = getDuplicatedRulesForSelectedDays(
     timeMapDayRows,
     dayRow,
@@ -108,7 +113,7 @@ export function renderDayRows(container, rules = []) {
   sortedDays.forEach((day) => {
     container.appendChild(createTimeMapDayRow(day, rulesMap.get(day)));
   });
-  syncTimeMapDaySelectOptions(getTimeMapDaySelect(), getTimeMapDayRows());
+  syncTimeMapDayChips(getTimeMapDayChips(), getTimeMapDayRows());
 }
 export function renderTimeMaps(timeMaps) {
   const timeMapList = getTimeMapList();
@@ -339,7 +344,7 @@ export function addTimeMapDay(day) {
   if (exists) {return;}
   timeMapDayRows.appendChild(createTimeMapDayRow(parsedDay, []));
   sortTimeMapDayRows(timeMapDayRows);
-  syncTimeMapDaySelectOptions(getTimeMapDaySelect(), getTimeMapDayRows());
+  syncTimeMapDayChips(getTimeMapDayChips(), getTimeMapDayRows());
 }
 
 export function duplicateCurrentTimeMapRangesAcrossAllDays() {
@@ -503,10 +508,10 @@ function ensureDefaultTimeMapDayRows(timeMapDayRows) {
 
 export function initTimeMapFormInteractions() {
   const cleanupFns = [];
-  const timeMapDayAdd = getTimeMapDayAdd();
+  const timeMapDayChips = getTimeMapDayChips();
   const timeMapColorAutoAssignBtn = getTimeMapColorAutoAssignBtn();
   const timeMapDayRows = getTimeMapDayRows();
-  registerClickListener(timeMapDayAdd, handleTimeMapDayAddClick, cleanupFns);
+  registerClickListener(timeMapDayChips, handleTimeMapDayChipsClick, cleanupFns);
   registerClickListener(timeMapColorAutoAssignBtn, handleTimeMapColorAutoAssignClick, cleanupFns);
   setupTimeMapDayRowsInteractions(timeMapDayRows, cleanupFns);
   setupTimeMapHolidayFallbackVisibility(getTimeMapSkipHolidaysInput(), cleanupFns);
@@ -517,6 +522,7 @@ export function initTimeMapFormInteractions() {
   }));
   ensureTimeMapColorInitialized(getTimeMapColorInput());
   ensureDefaultTimeMapDayRows(timeMapDayRows);
+  syncTimeMapDayChips(getTimeMapDayChips(), timeMapDayRows);
   syncTimeMapHolidayFallbackOptions({
     container: getTimeMapHolidayFallbackOptions(),
     timeMaps: state.tasksTimeMapsCache || [],

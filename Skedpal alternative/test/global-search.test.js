@@ -1105,6 +1105,10 @@ describe("global search", () => {
     weekStart.setDate(weekStart.getDate() - weekStart.getDay());
     const nextWeek = new Date(weekStart);
     nextWeek.setDate(nextWeek.getDate() + 7);
+    const tomorrowStartsNextWeek = toDateKey(nextWeek) === toDateKey(tomorrow);
+    if (tomorrowStartsNextWeek) {
+      nextWeek.setDate(nextWeek.getDate() + 1);
+    }
     const entries = buildGlobalSearchEntries({
       tasks: [
         { id: "task-tomorrow", title: "Tomorrow", priority: 3, deadline: toDateKey(tomorrow), deleted: false },
@@ -1122,7 +1126,9 @@ describe("global search", () => {
     );
     assert.deepStrictEqual(
       filterGlobalSearchEntries(entries, "", 40, { deadline: "next-week" }).map((entry) => entry.id),
-      ["task:task-next-week"]
+      tomorrowStartsNextWeek
+        ? ["task:task-tomorrow", "task:task-next-week"]
+        : ["task:task-next-week"]
     );
     assert.ok(
       filterGlobalSearchEntries(entries, "", 40, { deadline: "this-month" })

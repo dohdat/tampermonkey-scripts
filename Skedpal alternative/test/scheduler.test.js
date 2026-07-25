@@ -504,6 +504,76 @@ describe("scheduler", () => {
     assert.strictEqual(byTask.get("dry").end.getMinutes(), 0);
   });
 
+  it("does not let sequential task batch members sandwich another task", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    now.setHours(7, 0, 0, 0);
+    const timeMaps = [
+      {
+        id: "tm-1",
+        rules: [
+          { day: now.getDay(), startTime: "07:45", endTime: "10:00" }
+        ]
+      }
+    ];
+    const tasks = [
+      {
+        id: "laundry-parent",
+        title: "Laundry",
+        completed: true,
+        subtaskScheduleMode: "sequential"
+      },
+      {
+        id: "wash",
+        title: "Wash clothes",
+        durationMin: 15,
+        minBlockMin: 15,
+        priority: 6,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59),
+        scheduleGroupId: "laundry-batch",
+        scheduleGroupName: "Laundry batch",
+        subtaskParentId: "laundry-parent",
+        order: 1
+      },
+      {
+        id: "walk",
+        title: "Go for a walk with Cece",
+        durationMin: 60,
+        minBlockMin: 60,
+        priority: 5,
+        timeMapIds: ["tm-1"],
+        startFrom: shiftDate(now, 0, 8, 0),
+        deadline: shiftDate(now, 0, 23, 59)
+      },
+      {
+        id: "dry",
+        title: "Dry clothes",
+        durationMin: 15,
+        minBlockMin: 15,
+        priority: 4,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59),
+        scheduleGroupId: "laundry-batch",
+        scheduleGroupName: "Laundry batch",
+        subtaskParentId: "laundry-parent",
+        order: 2
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    const placements = [...result.scheduled].sort((a, b) => a.start - b.start);
+    const byTask = new Map(placements.map((placement) => [placement.taskId, placement]));
+    assert.strictEqual(byTask.get("wash").end.getTime(), byTask.get("dry").start.getTime());
+    assert.deepStrictEqual(placements.map((placement) => placement.taskId), ["wash", "dry", "walk"]);
+  });
+
   it("keeps task batch members from splitting when the full batch cannot fit together", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     now.setHours(7, 30, 0, 0);

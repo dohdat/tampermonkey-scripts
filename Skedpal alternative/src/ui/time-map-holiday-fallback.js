@@ -7,9 +7,15 @@ function getHolidayFallbackField() {
   return document.getElementById("timemap-holiday-fallback-field");
 }
 
+function getHolidayFallbackTrigger() {
+  return document.getElementById("timemap-skip-holidays-label");
+}
+
 function getSkipHolidaysInput() {
   return document.getElementById("timemap-skip-holidays");
 }
+
+let holidayFallbackPopoverOpen = false;
 
 function normalizeSelectedTimeMapIds(selectedIds = []) {
   return new Set(
@@ -21,7 +27,7 @@ function normalizeSelectedTimeMapIds(selectedIds = []) {
 
 function buildEmptyFallbackMessage() {
   const empty = document.createElement("div");
-  empty.className = "rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-slate-500";
+  empty.className = "timemap-editor-fallback-empty";
   empty.textContent = "No other TimeMaps available.";
   empty.setAttribute("data-test-skedpal", "timemap-holiday-fallback-empty");
   return empty;
@@ -30,19 +36,76 @@ function buildEmptyFallbackMessage() {
 export function syncTimeMapHolidayFallbackVisibility() {
   const field = getHolidayFallbackField();
   if (!field) {return;}
-  const isVisible = Boolean(getSkipHolidaysInput()?.checked);
+  const trigger = getHolidayFallbackTrigger();
+  const skipHolidaysInput = getSkipHolidaysInput();
+  if (!skipHolidaysInput?.checked) {
+    holidayFallbackPopoverOpen = false;
+  }
+  const isVisible = Boolean(skipHolidaysInput?.checked && holidayFallbackPopoverOpen);
   field.classList.toggle("hidden", !isVisible);
   field.setAttribute("aria-hidden", String(!isVisible));
+  trigger?.setAttribute?.("aria-expanded", String(isVisible));
+}
+
+function openTimeMapHolidayFallbackPopover() {
+  holidayFallbackPopoverOpen = true;
+  syncTimeMapHolidayFallbackVisibility();
+}
+
+function closeTimeMapHolidayFallbackPopover() {
+  holidayFallbackPopoverOpen = false;
+  syncTimeMapHolidayFallbackVisibility();
 }
 
 function handleTimeMapSkipHolidaysChange() {
-  syncTimeMapHolidayFallbackVisibility();
+  if (getSkipHolidaysInput()?.checked) {
+    openTimeMapHolidayFallbackPopover();
+    return;
+  }
+  closeTimeMapHolidayFallbackPopover();
+}
+
+function handleTimeMapSkipHolidaysLabelClick(event) {
+  const input = getSkipHolidaysInput();
+  if (!input?.checked || event?.target === input) {return;}
+  event?.preventDefault?.();
+  openTimeMapHolidayFallbackPopover();
+}
+
+function handleTimeMapHolidayFallbackFieldClick(event) {
+  if (!event?.target?.closest?.("[data-timemap-holiday-fallback-close]")) {return;}
+  event.preventDefault?.();
+  closeTimeMapHolidayFallbackPopover();
+}
+
+function handleTimeMapHolidayFallbackOutsideClick(event) {
+  const target = event?.target;
+  if (!target?.closest) {return;}
+  if (
+    target.closest("[data-timemap-holiday-fallback-trigger]") ||
+    target.closest("[data-timemap-holiday-fallback-popover]")
+  ) {
+    return;
+  }
+  closeTimeMapHolidayFallbackPopover();
 }
 
 export function setupTimeMapHolidayFallbackVisibility(input, cleanupFns = []) {
   if (!input) {return;}
+  const trigger = getHolidayFallbackTrigger();
+  const field = getHolidayFallbackField();
   input.addEventListener("change", handleTimeMapSkipHolidaysChange);
   cleanupFns.push(() => input.removeEventListener("change", handleTimeMapSkipHolidaysChange));
+  if (trigger) {
+    trigger.addEventListener("click", handleTimeMapSkipHolidaysLabelClick);
+    cleanupFns.push(() => trigger.removeEventListener("click", handleTimeMapSkipHolidaysLabelClick));
+  }
+  if (field) {
+    field.addEventListener("click", handleTimeMapHolidayFallbackFieldClick);
+    cleanupFns.push(() => field.removeEventListener("click", handleTimeMapHolidayFallbackFieldClick));
+  }
+  document.addEventListener("click", handleTimeMapHolidayFallbackOutsideClick);
+  cleanupFns.push(() => document.removeEventListener("click", handleTimeMapHolidayFallbackOutsideClick));
 }
 
 export function syncTimeMapHolidayFallbackOptions({
@@ -58,7 +121,7 @@ export function syncTimeMapHolidayFallbackOptions({
     .map(normalizeTimeMap)
     .filter((timeMap) => timeMap.id && timeMap.id !== currentTimeMapId)
     .map((timeMap) => buildTimeMapOptionLabel({
-      className: "flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-2 text-xs text-slate-200 transition hover:border-lime-400/60 hover:bg-slate-900",
+      className: "timemap-editor-fallback-option-row",
       id: `timemap-holiday-fallback-${timeMap.id}`,
       checked: selected.has(String(timeMap.id)),
       value: timeMap.id,

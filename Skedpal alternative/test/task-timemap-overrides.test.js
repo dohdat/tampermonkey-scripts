@@ -11,6 +11,7 @@ class FakeElement {
     this.textContent = "";
     this.value = "";
     this.checked = false;
+    this.disabled = false;
     this.style = {};
     this._handlers = {};
     this._classSet = new Set();
@@ -150,14 +151,12 @@ describe("task TimeMap overrides UI", () => {
       "task-timemap-override-title",
       "task-timemap-override-subtitle",
       "task-timemap-override-day-rows",
-      "task-timemap-override-day-select",
-      "task-timemap-override-day-add",
+      "task-timemap-override-day-chips",
       "task-timemap-override-create-timemap",
       "task-timemap-override-save",
       "task-timemap-override-reset",
       "task-timemap-override-timeline-header-track"
     ].forEach((id) => elements.set(id, new FakeElement(id.includes("select") ? "select" : "div")));
-    elements.set("task-timemap-override-day-add", new FakeElement("button"));
     elements.set("task-timemap-override-create-timemap", new FakeElement("button"));
     elements.set("task-timemap-override-save", new FakeElement("button"));
     elements.set("task-timemap-override-reset", new FakeElement("button"));
@@ -218,8 +217,9 @@ describe("task TimeMap overrides UI", () => {
       preventDefault() {},
       stopPropagation() {}
     });
-    elements.get("task-timemap-override-day-select").value = "0";
-    elements.get("task-timemap-override-day-add")._handlers.click();
+    const sundayChip = elements.get("task-timemap-override-day-chips").children
+      .find((chip) => chip.dataset.dayValue === "0");
+    elements.get("task-timemap-override-day-chips")._handlers.click({ target: sundayChip });
     const addButton = rows.querySelector("[data-block-add]");
     rows._handlers.click({ target: addButton, currentTarget: rows });
     const firstDayRow = rows.querySelector("[data-day-row]");
@@ -234,6 +234,47 @@ describe("task TimeMap overrides UI", () => {
     rows._handlers.click({ target: duplicateButton, currentTarget: rows });
     elements.get("task-timemap-override-reset")._handlers.click();
     assert.deepStrictEqual(collectTaskTimeMapOverrides(["tm-1"]), {});
+    cleanup();
+  });
+
+  it("shows an empty message when no override days are selected", async () => {
+    const { domRefs } = await import("../src/ui/constants.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { renderTaskTimeMapOptions } = await import("../src/ui/time-maps.js");
+    const {
+      initTaskTimeMapOverrides,
+      renderTaskTimeMapOverrides
+    } = await import("../src/ui/tasks/task-timemap-overrides.js");
+    domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
+    state.tasksTimeMapsCache = [{
+      id: "tm-empty",
+      name: "Non-working hours",
+      color: "#84cc16",
+      rules: []
+    }];
+    renderTaskTimeMapOverrides({});
+    renderTaskTimeMapOptions(state.tasksTimeMapsCache, ["tm-empty"]);
+    const cleanup = initTaskTimeMapOverrides();
+
+    domRefs.taskTimeMapOptions._handlers.click({
+      target: domRefs.taskTimeMapOptions.querySelector("[data-task-timemap-override]"),
+      preventDefault() {},
+      stopPropagation() {}
+    });
+
+    const rows = elements.get("task-timemap-override-day-rows");
+    const emptyState = rows.querySelector("[data-test-skedpal='task-timemap-override-empty']");
+    assert.ok(emptyState);
+    assert.strictEqual(
+      emptyState.textContent,
+      "No days selected - toggle days above to add them."
+    );
+
+    const sundayChip = elements.get("task-timemap-override-day-chips").children
+      .find((chip) => chip.dataset.dayValue === "0");
+    elements.get("task-timemap-override-day-chips")._handlers.click({ target: sundayChip });
+    assert.strictEqual(rows.querySelector("[data-test-skedpal='task-timemap-override-empty']"), null);
+    assert.ok(rows.querySelector("[data-day-row]"));
     cleanup();
   });
 
@@ -471,6 +512,112 @@ describe("task TimeMap overrides UI", () => {
     elements.get("task-timemap-override-save")._handlers.click();
 
     assert.deepStrictEqual(collectTaskTimeMapOverrides(["tm-clear"]), {});
+    cleanup();
+  });
+
+  it("makes removed override days available in the day chips", async () => {
+    const { dayOptions, domRefs } = await import("../src/ui/constants.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { renderTaskTimeMapOptions } = await import("../src/ui/time-maps.js");
+    const {
+      initTaskTimeMapOverrides,
+      renderTaskTimeMapOverrides
+    } = await import("../src/ui/tasks/task-timemap-overrides.js");
+    domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
+    state.tasksTimeMapsCache = [{
+      id: "tm-all-days",
+      name: "All days",
+      color: "#84cc16",
+      rules: dayOptions.map((day) => ({
+        day: day.value,
+        startTime: "07:00",
+        endTime: "23:00"
+      }))
+    }];
+    renderTaskTimeMapOverrides({
+      "tm-all-days": {
+        rules: dayOptions.map((day) => ({
+          day: day.value,
+          startTime: "07:00",
+          endTime: "23:00"
+        }))
+      }
+    });
+    renderTaskTimeMapOptions(state.tasksTimeMapsCache, ["tm-all-days"]);
+    const cleanup = initTaskTimeMapOverrides();
+
+    domRefs.taskTimeMapOptions._handlers.click({
+      target: domRefs.taskTimeMapOptions.querySelector("[data-task-timemap-override]"),
+      preventDefault() {},
+      stopPropagation() {}
+    });
+    const dayChips = elements.get("task-timemap-override-day-chips");
+    assert.strictEqual(dayChips.children.length, 7);
+    assert.ok(dayChips.children.every((chip) => !chip.disabled));
+    assert.ok(dayChips.children.every((chip) => chip.attributes["aria-pressed"] === "true"));
+
+    const rows = elements.get("task-timemap-override-day-rows");
+    const removedDayRow = rows.querySelector("[data-day-row=\"1\"]");
+    const removeButton = removedDayRow.querySelector("[data-block-remove]");
+    rows._handlers.click({ target: removeButton, currentTarget: rows });
+
+    const mondayChip = dayChips.children.find((chip) => chip.dataset.dayValue === "1");
+    assert.ok(!rows.querySelector("[data-day-row=\"1\"]"));
+    assert.strictEqual(mondayChip.disabled, false);
+    assert.strictEqual(mondayChip.attributes["aria-pressed"], "false");
+    cleanup();
+  });
+
+  it("removes a newly added override day from the day chips", async () => {
+    const { domRefs } = await import("../src/ui/constants.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { renderTaskTimeMapOptions } = await import("../src/ui/time-maps.js");
+    const {
+      initTaskTimeMapOverrides,
+      renderTaskTimeMapOverrides
+    } = await import("../src/ui/tasks/task-timemap-overrides.js");
+    const existingRules = [
+      { day: 4, startTime: "17:00", endTime: "23:00" },
+      { day: 5, startTime: "17:00", endTime: "23:00" },
+      { day: 6, startTime: "07:00", endTime: "23:00" }
+    ];
+    domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
+    state.tasksTimeMapsCache = [{
+      id: "tm-partial-days",
+      name: "Partial days",
+      color: "#84cc16",
+      rules: existingRules
+    }];
+    renderTaskTimeMapOverrides({
+      "tm-partial-days": { rules: existingRules }
+    });
+    renderTaskTimeMapOptions(state.tasksTimeMapsCache, ["tm-partial-days"]);
+    const cleanup = initTaskTimeMapOverrides();
+
+    domRefs.taskTimeMapOptions._handlers.click({
+      target: domRefs.taskTimeMapOptions.querySelector("[data-task-timemap-override]"),
+      preventDefault() {},
+      stopPropagation() {}
+    });
+    const dayChips = elements.get("task-timemap-override-day-chips");
+    const sundayChip = dayChips.children.find((chip) => chip.dataset.dayValue === "0");
+    assert.strictEqual(sundayChip.disabled, false);
+    assert.strictEqual(sundayChip.attributes["aria-pressed"], "false");
+
+    dayChips._handlers.click({ target: sundayChip });
+
+    const rows = elements.get("task-timemap-override-day-rows");
+    assert.ok(rows.querySelector("[data-day-row=\"0\"]"));
+    const updatedSundayChip = dayChips.children.find((chip) => chip.dataset.dayValue === "0");
+    assert.strictEqual(updatedSundayChip.disabled, false);
+    assert.strictEqual(updatedSundayChip.attributes["aria-pressed"], "true");
+
+    dayChips._handlers.click({ target: updatedSundayChip });
+
+    const removedSundayChip = dayChips.children.find((chip) => chip.dataset.dayValue === "0");
+    assert.ok(!rows.querySelector("[data-day-row=\"0\"]"));
+    assert.strictEqual(removedSundayChip.disabled, false);
+    assert.strictEqual(removedSundayChip.attributes["aria-pressed"], "false");
     cleanup();
   });
 

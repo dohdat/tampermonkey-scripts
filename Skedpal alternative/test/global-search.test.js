@@ -1999,6 +1999,29 @@ describe("global search", () => {
     assert.strictEqual(closeCount, 1);
   });
 
+  it("closes global search after routing task-card calendar navigation", async () => {
+    const card = new FakeElement("div");
+    card.setAttribute("data-test-skedpal", "task-card");
+    const calendarButton = new FakeElement("button");
+    calendarButton.dataset.viewCalendarTask = "task-calendar";
+    card.appendChild(calendarButton);
+    let handledTarget = null;
+    let closeCount = 0;
+
+    assert.strictEqual(handleGlobalSearchTaskCardControlClick(createHandledEvent({ target: calendarButton }), {
+      handleTaskListClick: async (event) => {
+        handledTarget = event.target;
+      },
+      closeSearch: () => {
+        closeCount += 1;
+      }
+    }), true);
+    await flushAsyncHandlers();
+
+    assert.strictEqual(handledTarget, calendarButton);
+    assert.strictEqual(closeCount, 1);
+  });
+
   it("renders parent task results with shared task-card duration totals", async () => {
     state.tasksCache = [
       {

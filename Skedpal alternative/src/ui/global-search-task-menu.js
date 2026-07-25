@@ -91,6 +91,10 @@ function isTaskZoomControl(button) {
   );
 }
 
+function shouldCloseSearchAfterTaskControl(button) {
+  return isTaskZoomControl(button) || Boolean(button?.dataset?.viewCalendarTask);
+}
+
 export function handleGlobalSearchResultMenuClick(event, options = {}) {
   const hideResultButton = event.target?.closest?.("[data-global-search-hide-result]") || null;
   if (hideResultButton) {
@@ -120,7 +124,7 @@ export function handleGlobalSearchTaskCardControlClick(event, options = {}) {
     findClosestTarget(event, ["[data-view-task-attachments]", "button"]);
   if (button && isNodeWithin(taskCard, button)) {
     const actionEvent = createTaskMenuClickEvent(event, button);
-    const shouldCloseSearch = isTaskZoomControl(button);
+    const shouldCloseSearch = shouldCloseSearchAfterTaskControl(button);
     consumeTaskMenuClick(event);
     void getTaskListClickHandler(options)
       .then(async (handleTaskListClick) => {

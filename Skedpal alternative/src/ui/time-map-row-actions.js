@@ -18,13 +18,73 @@ function resolveDayRowFromTimelineStack(trigger, timelineStack) {
   );
 }
 
+function getNodeChildren(node) {
+  return [...(node?.children || [])];
+}
+
+function getTimelineActions(timelineRow) {
+  return timelineRow?.querySelector?.("[data-test-skedpal='timemap-timeline-actions']")
+    || null;
+}
+
+function isDayActionNode(node) {
+  return Boolean(
+    node?.dataset?.blockAdd !== undefined
+    || node?.dataset?.dayDuplicate !== undefined
+    || node?.dataset?.dayDuplicatePicker !== undefined
+  );
+}
+
+function getDayActionNodes(timelineRow) {
+  return getNodeChildren(getTimelineActions(timelineRow)).filter(isDayActionNode);
+}
+
+function appendBeforeRemove(actions, action) {
+  const removeButton = actions?.querySelector?.("[data-block-remove]");
+  if (removeButton && typeof actions.insertBefore === "function") {
+    actions.insertBefore(action, removeButton);
+    return;
+  }
+  actions?.appendChild?.(action);
+}
+
+function getLastTimelineRow(timelineStack) {
+  const rows = getNodeChildren(timelineStack);
+  return rows[rows.length - 1] || null;
+}
+
+function getLastTimelineRowBefore(timelineStack, timelineRow) {
+  const rows = getNodeChildren(timelineStack).filter((row) => row !== timelineRow);
+  return rows[rows.length - 1] || null;
+}
+
+function moveDayActionsToTimelineRow(sourceRow, targetRow) {
+  if (!sourceRow || !targetRow || sourceRow === targetRow) {return;}
+  const targetActions = getTimelineActions(targetRow);
+  if (!targetActions || getDayActionNodes(targetRow).length) {return;}
+  getDayActionNodes(sourceRow).forEach((action) => {
+    appendBeforeRemove(targetActions, action);
+  });
+}
+
+function transferDayActionsToLastTimelineRow(timelineRow, timelineStack) {
+  moveDayActionsToTimelineRow(timelineRow, getLastTimelineRow(timelineStack));
+}
+
+function transferDayActionsBeforeRemovingTimelineRow(timelineRow, timelineStack) {
+  moveDayActionsToTimelineRow(timelineRow, getLastTimelineRowBefore(timelineStack, timelineRow));
+}
+
 export function appendTimeMapBlockRow(trigger) {
   const day = trigger?.dataset?.day;
   if (!day) {return;}
   const row = trigger.closest?.("[data-day-row]");
   const timelineStack = row?.querySelector?.(`[data-timeline-stack="${day}"]`);
   if (!timelineStack) {return;}
-  timelineStack.appendChild(createTimelineRow(day));
+  const previousLastRow = getLastTimelineRow(timelineStack);
+  const nextRow = createTimelineRow(day);
+  timelineStack.appendChild(nextRow);
+  transferDayActionsToLastTimelineRow(previousLastRow, timelineStack);
 }
 
 function getTimelineNodes(blockRow) {
@@ -52,6 +112,7 @@ export function removeTimeMapBlockRow(trigger, getDaySelect, getDayRows, syncDay
   if (!blockRow) {return;}
   const { timeline, timelineRow, timelineStack } = getTimelineNodes(blockRow);
   blockRow.remove();
+  transferDayActionsBeforeRemovingTimelineRow(timelineRow, timelineStack);
   removeEmptyTimelineRow(timeline, timelineRow);
   removeEmptyDayRow(trigger, timelineStack, getDaySelect, getDayRows, syncDaySelectOptions);
 }

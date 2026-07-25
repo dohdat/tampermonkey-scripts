@@ -919,8 +919,11 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="timemap-timeline-header-drag-spacer"'));
     assert.ok(markup.includes('data-test-skedpal="timemap-timeline-header-track"'));
     assert.ok(markup.includes('data-test-skedpal="timemap-timeline-header-remove-spacer"'));
+    assert.ok(styles.includes(".timemap-timeline-header__body{display:grid;grid-template-columns:var(--timemap-row-control-column) minmax(0,1fr);column-gap:var(--timemap-row-control-gap);align-items:start;min-width:0;padding-right:calc(var(--timemap-row-actions-column) + var(--timemap-row-control-gap))}"));
+    assert.ok(styles.includes(".timemap-timeline-header__remove-spacer{display:none}"));
+    assert.ok(styles.includes(".timemap-timeline-actions{position:absolute;left:calc(100% + var(--timemap-row-control-gap));top:50%;display:flex;width:var(--timemap-row-actions-column);align-items:center;justify-content:flex-end;gap:var(--space-0-25);transform:translateY(-50%)}"));
     assert.ok(styles.includes(".timemap-day-inline-action:hover,.timemap-day-inline-action:focus-visible{background:rgba(var(--color-orange-400-rgb),.1);color:var(--color-orange-300)}"));
-    assert.ok(!styles.includes(".timemap-day-inline-action:hover{color:var(--color-orange-300);transform:translateY(-1px)}"));
+    assert.ok(!styles.includes(".timemap-day-inline-action:hover,.timemap-day-inline-action:focus-visible{background:rgba(var(--color-orange-400-rgb),.1);color:var(--color-orange-300);transform:translateY(-1px)}"));
   });
 
   it("includes toggle controls for the schedule settings row", () => {

@@ -60,12 +60,30 @@ class FakeElement {
   }
 
   appendChild(child) {
+    if (child.parentElement && child.parentElement !== this) {
+      const previousIndex = child.parentElement.children.indexOf(child);
+      if (previousIndex !== -1) {
+        child.parentElement.children.splice(previousIndex, 1);
+      }
+    }
+    if (child.parentElement === this) {
+      const currentIndex = this.children.indexOf(child);
+      if (currentIndex !== -1) {
+        this.children.splice(currentIndex, 1);
+      }
+    }
     child.parentElement = this;
     this.children.push(child);
     return child;
   }
 
   insertBefore(child, referenceChild) {
+    if (child.parentElement && child.parentElement !== this) {
+      const previousIndex = child.parentElement.children.indexOf(child);
+      if (previousIndex !== -1) {
+        child.parentElement.children.splice(previousIndex, 1);
+      }
+    }
     const currentIndex = this.children.indexOf(child);
     if (currentIndex !== -1) {
       this.children.splice(currentIndex, 1);
@@ -136,6 +154,15 @@ class FakeElement {
         return current;
       }
       if (selector === "[data-block-remove]" && current.dataset?.blockRemove) {
+        return current;
+      }
+      if (selector === "[data-block-add]" && current.dataset?.blockAdd) {
+        return current;
+      }
+      if (selector === "[data-day-duplicate]" && current.dataset?.dayDuplicate) {
+        return current;
+      }
+      if (selector === "[data-day-duplicate-picker]" && current.dataset?.dayDuplicatePicker) {
         return current;
       }
       if (selector === "[data-timeline-row-drag]" && current.dataset?.timelineRowDrag) {
@@ -270,7 +297,9 @@ describe("time map timeline helpers", () => {
     assert.ok(timeline.children[0].attributes["aria-label"].includes("7:00 AM"));
     assert.ok(timeline.children[0].attributes["aria-label"].includes("11:00 PM"));
     assert.strictEqual(timeline.children[0].attributes.title, undefined);
-    assert.strictEqual(timelineRow.children[2].dataset.blockRemove, "true");
+    const actions = timelineRow.children[2];
+    assert.strictEqual(actions.attributes["data-test-skedpal"], "timemap-timeline-actions");
+    assert.strictEqual(actions.children[0].dataset.blockRemove, "true");
   });
 
   it("creates a dedicated row per time range", () => {
@@ -289,7 +318,7 @@ describe("time map timeline helpers", () => {
       "Reorder time range"
     );
     assert.strictEqual(
-      extraRow.children[2].attributes["data-skedpal-tooltip"],
+      extraRow.children[2].children[0].attributes["data-skedpal-tooltip"],
       "Remove time range"
     );
   });
@@ -541,6 +570,69 @@ describe("time map timeline helpers", () => {
     global.Element = originalElement;
   });
 
+  it("does not start timeline dragging from row action controls", () => {
+    const originalElement = global.Element;
+    const container = new FakeElement("div");
+    const row = new FakeElement("div");
+    row.setAttribute("data-test-skedpal", "timemap-timeline-row");
+    const timeline = new FakeElement("div");
+    timeline.dataset.timeline = "mon";
+    const block = new FakeElement("div");
+    block.dataset.block = "mon";
+    block.dataset.startMinute = "420";
+    block.dataset.endMinute = "1080";
+    const actions = new FakeElement("div");
+    const addButton = new FakeElement("button");
+    addButton.setAttribute("data-block-add", "true");
+    const duplicateButton = new FakeElement("button");
+    duplicateButton.setAttribute("data-day-duplicate", "true");
+    const duplicatePicker = new FakeElement("div");
+    duplicatePicker.setAttribute("data-day-duplicate-picker", "true");
+    timeline.appendChild(block);
+    actions.appendChild(addButton);
+    actions.appendChild(duplicateButton);
+    actions.appendChild(duplicatePicker);
+    row.appendChild(new FakeElement("button"));
+    row.appendChild(timeline);
+    row.appendChild(actions);
+    container.appendChild(row);
+
+    global.Element = FakeElement;
+    global.window = {
+      _handlers: new Map(),
+      addEventListener(type, handler) {
+        if (!this._handlers.has(type)) {
+          this._handlers.set(type, new Set());
+        }
+        this._handlers.get(type).add(handler);
+      },
+      removeEventListener(type, handler) {
+        this._handlers.get(type)?.delete(handler);
+      }
+    };
+
+    const cleanup = setupTimeMapTimelineInteractions(container);
+    const pointerDown = [...(container._handlers.get("pointerdown") || [])][0];
+    [addButton, duplicateButton, duplicatePicker].forEach((target) => {
+      let prevented = false;
+      pointerDown({
+        target,
+        pointerType: "mouse",
+        button: 0,
+        clientX: 20,
+        pointerId: 11,
+        preventDefault() {
+          prevented = true;
+        }
+      });
+      assert.strictEqual(prevented, false);
+      assert.strictEqual((global.window._handlers.get("pointermove") || new Set()).size, 0);
+    });
+
+    cleanup();
+    global.Element = originalElement;
+  });
+
   it("repositions a time block when dragging from the timeline track", () => {
     const originalElement = global.Element;
     const container = new FakeElement("div");
@@ -608,6 +700,16 @@ describe("time map timeline helpers", () => {
     const container = new FakeElement("div");
     const firstRow = createTimelineRow("mon", { startTime: "01:00", endTime: "03:00" });
     const secondRow = createTimelineRow("mon", { startTime: "04:00", endTime: "06:00" });
+    const addButton = new FakeElement("button");
+    addButton.setAttribute("data-block-add", "true");
+    const duplicateButton = new FakeElement("button");
+    duplicateButton.setAttribute("data-day-duplicate", "true");
+    const duplicatePicker = new FakeElement("div");
+    duplicatePicker.setAttribute("data-day-duplicate-picker", "true");
+    const secondActions = secondRow.children[2];
+    secondActions.appendChild(addButton);
+    secondActions.appendChild(duplicateButton);
+    secondActions.appendChild(duplicatePicker);
     firstRow._rect = { top: 0, height: 40, width: 240, left: 0 };
     secondRow._rect = { top: 50, height: 40, width: 240, left: 0 };
     container.appendChild(firstRow);
@@ -645,6 +747,10 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(container.children[0], secondRow);
     assert.strictEqual(container.children[1], firstRow);
     assert.strictEqual(firstRow.classList.contains("timemap-timeline-row--drop-before"), false);
+    assert.strictEqual(secondActions.children.includes(addButton), false);
+    assert.strictEqual(firstRow.children[2].children.includes(addButton), true);
+    assert.strictEqual(firstRow.children[2].children.includes(duplicateButton), true);
+    assert.strictEqual(firstRow.children[2].children.includes(duplicatePicker), true);
 
     cleanup();
     global.Element = originalElement;

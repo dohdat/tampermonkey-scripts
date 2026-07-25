@@ -1959,6 +1959,23 @@ describe("time maps", () => {
     assert.strictEqual(pickerPresets.children[1].attributes["aria-pressed"], "false");
   });
 
+  it("renders day actions on the bottom time range row", () => {
+    const dayRows = elements.get("timemap-day-rows");
+    renderDayRows(dayRows, [
+      { day: 1, startTime: "08:00", endTime: "10:30" },
+      { day: 1, startTime: "12:00", endTime: "13:30" }
+    ]);
+
+    const renderedDayRow = dayRows.querySelector("[data-day-row=\"1\"]");
+    const timelineStack = renderedDayRow.querySelector("[data-timeline-stack=\"1\"]");
+    const timelineRows = timelineStack.children;
+    assert.strictEqual(timelineRows.length, 2);
+    assert.strictEqual(timelineRows[0].querySelector("[data-block-add]"), null);
+    assert.ok(timelineRows[1].querySelector("[data-block-add]"));
+    assert.ok(timelineRows[1].querySelector("[data-day-duplicate]"));
+    assert.ok(timelineRows[1].querySelector("[data-day-duplicate-picker]"));
+  });
+
   it("wires day list interactions and cleans up listeners", () => {
     global.Element = FakeElement;
     global.window = {
@@ -2217,20 +2234,36 @@ describe("time maps", () => {
     const firstTimelineRow = new FakeElement("div");
     const firstTimeline = new FakeElement("div");
     firstTimeline.dataset.timeline = "1";
-    firstTimelineRow.appendChild(firstTimeline);
-    timelineStack.appendChild(firstTimelineRow);
+    const firstActions = new FakeElement("div");
+    firstActions.setAttribute("data-test-skedpal", "timemap-timeline-actions");
     const addBlockBtn = new FakeElement("button");
+    addBlockBtn.setAttribute("data-block-add", "true");
     addBlockBtn.dataset.day = "1";
+    const duplicateBtn = new FakeElement("button");
+    duplicateBtn.setAttribute("data-day-duplicate", "true");
+    const duplicatePicker = new FakeElement("div");
+    duplicatePicker.setAttribute("data-day-duplicate-picker", "true");
+    const firstRemoveBtn = new FakeElement("button");
+    firstRemoveBtn.setAttribute("data-block-remove", "true");
+    firstActions.appendChild(addBlockBtn);
+    firstActions.appendChild(duplicateBtn);
+    firstActions.appendChild(duplicatePicker);
+    firstActions.appendChild(firstRemoveBtn);
+    firstTimelineRow.appendChild(firstTimeline);
+    firstTimelineRow.appendChild(firstActions);
+    timelineStack.appendChild(firstTimelineRow);
     addBlockBtn.closestResult = { "[data-day-row]": dayRow, "[data-block-add]": addBlockBtn };
     dayRow.appendChild(timelineStack);
-    dayRow.appendChild(addBlockBtn);
     dayRows.appendChild(dayRow);
 
     const cleanup = initTimeMapFormInteractions();
     dayRows._handlers.click({ target: addBlockBtn });
 
     assert.strictEqual(timelineStack.children.length, 2);
-    assert.strictEqual(dayRow.children[dayRow.children.length - 1], addBlockBtn);
+    const bottomActions = timelineStack.children[1].querySelector("[data-test-skedpal='timemap-timeline-actions']");
+    assert.strictEqual(bottomActions.querySelector("[data-block-add]"), addBlockBtn);
+    assert.strictEqual(bottomActions.querySelector("[data-day-duplicate]"), duplicateBtn);
+    assert.strictEqual(bottomActions.querySelector("[data-day-duplicate-picker]"), duplicatePicker);
 
     cleanup();
   });
@@ -2275,6 +2308,81 @@ describe("time maps", () => {
     dayRows._handlers.click({ target: removeBlockBtn });
 
     assert.strictEqual(dayRows.children.length, 0);
+
+    cleanup();
+  });
+
+  it("keeps day actions on the bottom range after removing the action row", () => {
+    global.Element = FakeElement;
+    global.window = {
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+
+    const dayRows = new FakeElement("div");
+    const dayChips = new FakeElement("div");
+    const colorAutoAssign = elements.get("timemap-color-auto-assign");
+    domRefs.timeMapDayRows = dayRows;
+    domRefs.timeMapDayChips = dayChips;
+    domRefs.timeMapColorAutoAssignBtn = colorAutoAssign;
+
+    const dayRow = new FakeElement("div");
+    dayRow.dataset.dayRow = "1";
+    const timelineStack = new FakeElement("div");
+    timelineStack.dataset.timelineStack = "1";
+    const firstTimelineRow = new FakeElement("div");
+    const firstTimeline = new FakeElement("div");
+    const firstBlock = new FakeElement("div");
+    firstBlock.dataset.block = "1";
+    const firstActions = new FakeElement("div");
+    firstActions.setAttribute("data-test-skedpal", "timemap-timeline-actions");
+    const addBlockBtn = new FakeElement("button");
+    addBlockBtn.setAttribute("data-block-add", "true");
+    const duplicateBtn = new FakeElement("button");
+    duplicateBtn.setAttribute("data-day-duplicate", "true");
+    const duplicatePicker = new FakeElement("div");
+    duplicatePicker.setAttribute("data-day-duplicate-picker", "true");
+    const firstRemoveBtn = new FakeElement("button");
+    firstRemoveBtn.setAttribute("data-block-remove", "true");
+    firstRemoveBtn.closestResult = {
+      "[data-block]": firstBlock,
+      "[data-block-remove]": firstRemoveBtn,
+      "[data-day-row]": dayRow
+    };
+
+    firstTimeline.appendChild(firstBlock);
+    firstActions.appendChild(addBlockBtn);
+    firstActions.appendChild(duplicateBtn);
+    firstActions.appendChild(duplicatePicker);
+    firstActions.appendChild(firstRemoveBtn);
+    firstTimelineRow.appendChild(firstTimeline);
+    firstTimelineRow.appendChild(firstActions);
+
+    const secondTimelineRow = new FakeElement("div");
+    const secondTimeline = new FakeElement("div");
+    const secondBlock = new FakeElement("div");
+    secondBlock.dataset.block = "1";
+    const secondActions = new FakeElement("div");
+    secondActions.setAttribute("data-test-skedpal", "timemap-timeline-actions");
+    const secondRemoveBtn = new FakeElement("button");
+    secondRemoveBtn.setAttribute("data-block-remove", "true");
+    secondTimeline.appendChild(secondBlock);
+    secondActions.appendChild(secondRemoveBtn);
+    secondTimelineRow.appendChild(secondTimeline);
+    secondTimelineRow.appendChild(secondActions);
+
+    timelineStack.appendChild(firstTimelineRow);
+    timelineStack.appendChild(secondTimelineRow);
+    dayRow.appendChild(timelineStack);
+    dayRows.appendChild(dayRow);
+
+    const cleanup = initTimeMapFormInteractions();
+    dayRows._handlers.click({ target: firstRemoveBtn });
+
+    assert.strictEqual(timelineStack.children.length, 1);
+    assert.strictEqual(secondActions.querySelector("[data-block-add]"), addBlockBtn);
+    assert.strictEqual(secondActions.querySelector("[data-day-duplicate]"), duplicateBtn);
+    assert.strictEqual(secondActions.querySelector("[data-day-duplicate-picker]"), duplicatePicker);
 
     cleanup();
   });

@@ -314,7 +314,7 @@ describe("task modal layout", () => {
   it("keeps task TimeMap overrides on shared TimeMap editor layout primitives", () => {
     const styles = readProjectFile("styles", "tailwind.input.css").replace(/\r\n/g, "\n");
 
-    assert.ok(styles.includes(".timemap-modal__panel{--timemap-day-label-column:32px;--timemap-row-control-column:12px;--timemap-row-control-gap:var(--space-0-25);--timemap-time-range-gap:var(--space-0-25);position:relative;width:min(70rem,calc(100vw - var(--space-2)));max-width:none;height:min(82vh,48rem);"));
+    assert.ok(styles.includes(".timemap-modal__panel{--timemap-day-label-column:32px;--timemap-row-control-column:12px;--timemap-row-actions-column:4.75rem;--timemap-row-control-gap:var(--space-0-25);--timemap-time-range-gap:var(--space-0-25);position:relative;width:min(70rem,calc(100vw - var(--space-2)));max-width:none;height:min(82vh,48rem);"));
     assert.ok(styles.includes(".timemap-editor-header{flex:0 0 auto;margin-bottom:var(--space-0-65)}"));
     assert.ok(styles.includes(".timemap-editor-header :is(h3,h4){font-size:var(--font-size-base-plus);line-height:var(--line-height-tight);font-weight:var(--font-weight-bold);letter-spacing:0}"));
     assert.ok(styles.includes(".timemap-editor-form{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden;gap:var(--space-0-75)}"));
@@ -336,22 +336,24 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".timemap-editor-day-chip:not(:hover){border-color:rgba(var(--color-slate-600-rgb),.86)!important}"));
     assert.ok(styles.includes(".timemap-editor-day-chip[aria-pressed=\"true\"],.timemap-editor-day-chip[aria-pressed=\"true\"]:not(:hover){border-color:rgba(var(--color-lime-400-rgb),.78)!important;background:var(--color-lime-400);"));
     assert.ok(styles.includes(".timemap-editor-day-chip[aria-pressed=\"true\"]:disabled{opacity:1}"));
-    assert.ok(styles.includes(".timemap-editor-day-rows-wrap{display:flex;flex-direction:column;gap:var(--space-0-45);flex:1 1 auto;min-height:0;overflow-y:auto;padding-top:var(--space-0-4);padding-right:var(--space-0-35);scrollbar-gutter:stable;border-top:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72)}"));
-    assert.ok(styles.includes(".timemap-editor-day-rows{align-content:start;align-items:start;gap:var(--space-0-75)}"));
+    assert.ok(styles.includes(".timemap-editor-day-rows-wrap{display:flex;flex-direction:column;gap:var(--space-0-45);flex:1 1 auto;min-height:0;overflow-y:auto;padding-top:var(--space-0-4);padding-right:0;border-top:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72)}"));
+    assert.ok(styles.includes(".timemap-editor-day-rows{align-content:start;align-items:start;gap:var(--space-0-25)}"));
     assert.ok(styles.includes(".timemap-editor-actions-helper{flex:1 1 14rem;min-width:min(14rem,100%);color:var(--color-slate-500);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:var(--line-height-tight)}"));
     assert.ok(styles.includes('.timemap-editor-day-rows[data-test-skedpal="task-timemap-override-day-rows"]{display:flex;flex:1 1 auto;min-height:0;flex-direction:column;align-items:stretch}'));
     assert.ok(styles.includes(".task-timemap-override-empty{display:flex;flex:1 1 auto;min-height:16rem;align-items:center;justify-content:center;padding:var(--space-2);border:0;"));
     assert.ok(styles.includes(".timemap-timeline-header{display:grid;grid-template-columns:var(--timemap-day-label-column) minmax(0,1fr);column-gap:var(--space-0-25);"));
-    assert.ok(styles.includes(".timemap-timeline-header__body{display:grid;grid-template-columns:var(--timemap-row-control-column) minmax(0,1fr) var(--timemap-row-control-column);column-gap:var(--timemap-row-control-gap);"));
-    assert.ok(styles.includes(".timemap-day-row{padding:var(--space-0-25) 0 var(--space-1-25);border:0;background:transparent}"));
+    assert.ok(styles.includes(".timemap-timeline-header__body{display:grid;grid-template-columns:var(--timemap-row-control-column) minmax(0,1fr);column-gap:var(--timemap-row-control-gap);align-items:start;min-width:0;padding-right:calc(var(--timemap-row-actions-column) + var(--timemap-row-control-gap))}"));
+    assert.ok(styles.includes(".timemap-timeline-header__remove-spacer{display:none}"));
+    assert.ok(styles.includes(".timemap-day-row{padding:var(--space-0-15) 0;border:0;background:transparent}"));
     assert.ok(styles.includes(".timemap-day-layout{display:grid;grid-template-columns:var(--timemap-day-label-column) minmax(0,1fr);gap:var(--space-0-25);align-items:start}"));
     assert.ok(styles.includes(".timemap-day-label{display:block;height:var(--size-30px);min-height:var(--size-30px);padding-top:0;font-size:var(--font-size-sm-plus);font-weight:var(--font-weight-bold);line-height:var(--size-30px);"));
-    assert.ok(styles.includes(".timemap-day-body{position:relative;display:block;min-width:0}"));
-    assert.ok(styles.includes(".timemap-day-footer{position:absolute;left:calc(var(--timemap-row-control-column) + var(--timemap-row-control-gap));top:calc(100% + var(--space-0-35));display:flex;"));
+    assert.ok(styles.includes(".timemap-day-body{position:relative;display:block;min-width:0;padding-right:calc(var(--timemap-row-actions-column) + var(--timemap-row-control-gap))}"));
+    assert.ok(styles.includes(".timemap-day-footer{display:contents}"));
     assert.ok(styles.includes("[data-test-skedpal=\"timemap-timeline-stack\"]{display:grid;gap:var(--timemap-time-range-gap)}"));
-    assert.ok(styles.includes(".timemap-timeline-row{position:relative;display:grid;grid-template-columns:var(--timemap-row-control-column) minmax(0,1fr) var(--timemap-row-control-column);gap:var(--timemap-row-control-gap);"));
+    assert.ok(styles.includes(".timemap-timeline-row{position:relative;display:grid;grid-template-columns:var(--timemap-row-control-column) minmax(0,1fr);gap:var(--timemap-row-control-gap);"));
     assert.ok(styles.includes(".timemap-block-drag-handle{height:14px;width:14px;"));
-    assert.ok(styles.includes(".timemap-block-remove{height:14px;width:14px;"));
+    assert.ok(styles.includes(".timemap-timeline-actions{position:absolute;left:calc(100% + var(--timemap-row-control-gap));top:50%;display:flex;width:var(--timemap-row-actions-column);align-items:center;justify-content:flex-end;gap:var(--space-0-25);transform:translateY(-50%)}"));
+    assert.ok(styles.includes(".timemap-block-remove{height:18px;width:18px;"));
     assert.ok(styles.includes(".timemap-editor-day-rows-wrap > .timemap-timeline-header{margin-top:var(--space-0-25);margin-bottom:var(--space-0-2);height:var(--size-16px)}"));
     assert.ok(styles.includes(".timemap-editor-actions{flex:0 0 auto;margin:0 calc(var(--space-1-5) * -1);padding:var(--space-0-65) var(--space-1-5) var(--space-0-75);border-top:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72);background:linear-gradient(135deg,var(--color-slate-850),var(--color-slate-900))}"));
     assert.ok(!styles.includes("[data-test-skedpal=\"task-timemap-override-day-controls\"]{"));

@@ -30,6 +30,7 @@ function createInlineActionButton({ actionName, label, iconSvg, testId }) {
   icon.innerHTML = iconSvg;
 
   const text = document.createElement("span");
+  text.className = "sr-only";
   text.textContent = label;
   text.setAttribute("data-test-skedpal", `timemap-day-${actionName}-label`);
 
@@ -177,8 +178,9 @@ function createDayBody(day, blocks) {
   const body = document.createElement("div");
   body.className = "timemap-day-body";
   body.setAttribute("data-test-skedpal", "timemap-day-body");
-  body.appendChild(createTimeline(day, blocks));
-  body.appendChild(createDayActions(day));
+  body.appendChild(createTimeline(day, blocks, {
+    rowActions: [...createDayActions(day).children]
+  }));
   return body;
 }
 

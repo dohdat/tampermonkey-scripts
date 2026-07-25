@@ -8,6 +8,7 @@ import {
   editIconSvg,
   favoriteIconSvg,
   holdIconSvg,
+  moreHorizontalIconSvg,
   noteIconSvg,
   openInNewTabIconSvg,
   paperclipIconSvg,
@@ -44,6 +45,7 @@ import {
 } from "./task-title-elements.js";
 import { state } from "../state/page-state.js";
 import {
+  buildCustomTaskMenuSubmenuItem,
   buildDurationTaskMenuItem,
   buildDueTaskMenuItem,
   buildMinDurationTaskMenuItem,
@@ -219,7 +221,7 @@ function buildMenuToggleButton(taskId, menuId) {
     menuToggleBtn.setAttribute("aria-controls", menuId);
   }
   menuToggleBtn.setAttribute("data-test-skedpal", "task-actions-menu-toggle");
-  menuToggleBtn.innerHTML = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><circle cx="4" cy="10" r="1.6"></circle><circle cx="10" cy="10" r="1.6"></circle><circle cx="16" cy="10" r="1.6"></circle></svg>`;
+  menuToggleBtn.innerHTML = moreHorizontalIconSvg;
   return menuToggleBtn;
 }
 
@@ -256,6 +258,39 @@ function buildTaskHoldMenuButton(task) {
     iconSvg: isOnHold ? releaseHoldIconSvg : holdIconSvg,
     testAttr: "task-menu-hold",
     color: isOnHold ? themeColors.lime400 : null
+  });
+}
+
+function buildTaskMoreMenuItem(task) {
+  return buildCustomTaskMenuSubmenuItem({
+    label: "More...",
+    panelKey: "more",
+    iconSvg: moreHorizontalIconSvg,
+    testAttr: "task-menu-more",
+    options: [
+      buildTaskHoldMenuButton(task),
+      buildTaskActionButton({
+        taskId: task.id,
+        label: "Completion history",
+        dataset: { openCompletionModal: task.id },
+        iconSvg: completionHistoryIconSvg,
+        testAttr: "task-menu-completion-modal"
+      }),
+      buildTaskActionButton({
+        taskId: task.id,
+        label: "Duplicate (D)",
+        dataset: { duplicateTask: task.id },
+        iconSvg: duplicateIconSvg,
+        testAttr: "task-menu-duplicate"
+      }),
+      buildTaskActionButton({
+        taskId: task.id,
+        label: "Remind me (R)",
+        dataset: { remindTask: task.id },
+        iconSvg: reminderIconSvg,
+        testAttr: "task-menu-remind"
+      })
+    ]
   });
 }
 
@@ -297,28 +332,7 @@ export function buildTaskActionsMenu(task) {
     ...buildStartFromTaskMenuItem(task),
     ...buildDueTaskMenuItem(task),
     ...buildMoveTaskMenuItem(task, state.settingsCache),
-    buildTaskHoldMenuButton(task),
-    buildTaskActionButton({
-      taskId: task.id,
-      label: "Completion history",
-      dataset: { openCompletionModal: task.id },
-      iconSvg: completionHistoryIconSvg,
-      testAttr: "task-menu-completion-modal"
-    }),
-    buildTaskActionButton({
-      taskId: task.id,
-      label: "Duplicate (D)",
-      dataset: { duplicateTask: task.id },
-      iconSvg: duplicateIconSvg,
-      testAttr: "task-menu-duplicate"
-    }),
-    buildTaskActionButton({
-      taskId: task.id,
-      label: "Remind me (R)",
-      dataset: { remindTask: task.id },
-      iconSvg: reminderIconSvg,
-      testAttr: "task-menu-remind"
-    }),
+    ...buildTaskMoreMenuItem(task),
     buildTaskActionButton({
       taskId: task.id,
       label: "Delete (X)",

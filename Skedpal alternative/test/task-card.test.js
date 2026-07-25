@@ -1770,6 +1770,8 @@ describe("task card", () => {
     const moveBtn = findByTestAttr(card, "task-menu-move");
     const movePanel = findByTestAttr(card, "task-menu-move-panel");
     const moveSearch = findByTestAttr(card, "task-menu-move-search");
+    const moreBtn = findByTestAttr(card, "task-menu-more");
+    const morePanel = findByTestAttr(card, "task-menu-more-panel");
     const holdBtn = findByTestAttr(card, "task-menu-hold");
     const completionModalBtn = findByTestAttr(card, "task-menu-completion-modal");
     const menu = findByTestAttr(card, "task-actions-menu");
@@ -1787,6 +1789,8 @@ describe("task card", () => {
     assert.ok(moveBtn);
     assert.ok(movePanel);
     assert.ok(moveSearch);
+    assert.ok(moreBtn);
+    assert.ok(morePanel);
     assert.ok(holdBtn);
     assert.ok(completionModalBtn);
     assert.ok(menu);
@@ -1798,6 +1802,7 @@ describe("task card", () => {
     assert.strictEqual(startFromBtn.dataset.taskMenuPanelToggle, "start-from");
     assert.strictEqual(dueBtn.dataset.taskMenuPanelToggle, "due");
     assert.strictEqual(moveBtn.dataset.taskMenuPanelToggle, "move");
+    assert.strictEqual(moreBtn.dataset.taskMenuPanelToggle, "more");
     assert.strictEqual(holdBtn.dataset.setTaskHold, task.id);
     assert.strictEqual(holdBtn.dataset.taskHoldActive, "false");
     assert.ok(holdBtn.innerHTML.includes("Put on hold"));
@@ -1818,11 +1823,17 @@ describe("task card", () => {
         "task-menu-start-from-wrap",
         "task-menu-due-wrap",
         "task-menu-move-wrap",
+        "task-menu-more-wrap",
+        "task-menu-delete"
+      ]
+    );
+    assert.deepStrictEqual(
+      Array.from(morePanel.children).map((node) => node.attributes?.["data-test-skedpal"]),
+      [
         "task-menu-hold",
         "task-menu-completion-modal",
         "task-menu-duplicate",
-        "task-menu-remind",
-        "task-menu-delete"
+        "task-menu-remind"
       ]
     );
     assert.strictEqual(card.classList.contains("task-card--reminder-alert"), true);

@@ -103,6 +103,31 @@ function buildTaskActionSubmenuItem(toggle, panel, panelKey) {
   return [wrap];
 }
 
+export function buildCustomTaskMenuSubmenuItem({
+  label,
+  panelKey,
+  iconSvg,
+  testAttr,
+  options = [],
+  summary = "",
+  scrollable = false
+}) {
+  const toggle = buildTaskActionSubmenuToggle({
+    label,
+    panelKey,
+    iconSvg,
+    testAttr,
+    summary
+  });
+  const panel = buildTaskActionSubmenuPanel(
+    panelKey,
+    `${testAttr}-panel`,
+    options,
+    { scrollable }
+  );
+  return buildTaskActionSubmenuItem(toggle, panel, panelKey);
+}
+
 function buildTaskActionSubmenuSearchInput(testAttr, dataset = {}) {
   const input = document.createElement("input");
   input.type = "text";

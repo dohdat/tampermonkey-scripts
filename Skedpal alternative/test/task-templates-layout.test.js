@@ -32,6 +32,7 @@ describe("task templates layout", () => {
     assert.ok(source.includes('"task-title-cluster"'));
     assert.ok(source.includes("task-title-main ${isSubtask ? \"text-sm\" : \"text-base\"}"));
     assert.ok(source.includes('"task-title-text"'));
+    assert.ok(!source.includes('surface.style.padding = "var(--space-0-55)"'));
     assert.ok(source.includes('"title-icon-btn task-drag-handle cursor-all-scroll"'));
     assert.ok(source.includes('"title-icon-btn task-collapse-btn"'));
     assert.ok(source.includes('"task-template-subtask-collapse-btn"'));
@@ -55,16 +56,16 @@ describe("task templates layout", () => {
     assert.ok(source.includes("state.expandedTaskTemplateIds instanceof Set"));
     assert.ok(css.includes('[data-test-skedpal="task-template-card"],[data-test-skedpal="task-template-subtask-row"]'));
     assert.ok(
-      css.includes('[data-test-skedpal="task-template-card"]>[data-test-skedpal="task-card-surface"],[data-test-skedpal="task-template-subtask-row"]>[data-test-skedpal="task-card-surface"]{border-color:rgba(var(--color-slate-600-rgb),.42);background:rgba(var(--color-slate-700-rgb),.28)')
+      css.includes('[data-test-skedpal="task-template-card"]>[data-test-skedpal="task-card-surface"],[data-test-skedpal="task-template-subtask-row"]>[data-test-skedpal="task-card-surface"]{padding:var(--size-2px) var(--space-0-35)!important;border-color:rgba(var(--color-slate-600-rgb),.42);background:rgba(var(--color-slate-700-rgb),.28)')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="task-template-card"]>[data-template-drag-handle].task-drag-handle{top:calc(var(--space-0-55) + (var(--size-26px) / 2));opacity:0;pointer-events:auto}')
+      css.includes('[data-test-skedpal="task-template-card"]>[data-template-drag-handle].task-drag-handle{top:calc(var(--size-2px) + (var(--size-26px) / 2));opacity:0;pointer-events:auto}')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="task-template-subtask-row"]>[data-template-subtask-drag-handle].task-drag-handle{top:calc(var(--space-0-55) + (var(--size-26px) / 2));opacity:0;pointer-events:none}')
+      css.includes('[data-test-skedpal="task-template-subtask-row"]>[data-template-subtask-drag-handle].task-drag-handle{top:calc(var(--size-2px) + (var(--size-26px) / 2));opacity:0;pointer-events:none}')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="task-template-card"]>[data-test-skedpal="task-template-collapse-btn"],[data-test-skedpal="task-template-subtask-row"]>[data-test-skedpal="task-template-subtask-collapse-btn"]{top:calc(var(--space-0-55) + (var(--size-26px) / 2))}')
+      css.includes('[data-test-skedpal="task-template-card"]>[data-test-skedpal="task-template-collapse-btn"],[data-test-skedpal="task-template-subtask-row"]>[data-test-skedpal="task-template-subtask-collapse-btn"]{top:calc(var(--size-2px) + (var(--size-26px) / 2))}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="task-template-card"] [data-template-subtask-drag-handle].task-drag-handle{opacity:0;pointer-events:none}')

@@ -45,9 +45,6 @@ function buildTemplateTaskShell(template, { dataTest, depth = 0, hasChildren = f
     }
   );
   const surface = shell.querySelector?.('[data-test-skedpal="task-card-surface"]') || shell.children?.[0];
-  if (surface?.style) {
-    surface.style.padding = "var(--space-0-55)";
-  }
   return { shell, surface };
 }
 

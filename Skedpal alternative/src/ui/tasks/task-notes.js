@@ -597,7 +597,7 @@ export function getTaskNotesEditorValue() {
 export function focusTaskNotesEditor() {
   const { taskNotesEditor } = getTaskNotesEditorRefs();
   if (!taskNotesEditor) {return false;}
-  taskNotesEditor.focus?.();
+  taskNotesEditor.focus?.({ preventScroll: true });
   return true;
 }
 

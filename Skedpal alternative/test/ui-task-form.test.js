@@ -22,8 +22,9 @@ class FakeElement {
     };
   }
 
-  focus() {
+  focus(options) {
     this._focused = true;
+    this._focusOptions = options;
   }
 }
 
@@ -100,6 +101,10 @@ describe("task form ui", () => {
       elementMap.get("task-title")._focused,
       true
     );
+    assert.deepStrictEqual(
+      elementMap.get("task-title")._focusOptions,
+      { preventScroll: true }
+    );
 
     closeTaskForm();
     assert.strictEqual(wrap.classList.contains("hidden"), true);
@@ -113,10 +118,42 @@ describe("task form ui", () => {
       elementMap.get("task-notes-editor")._focused,
       true
     );
+    assert.deepStrictEqual(
+      elementMap.get("task-notes-editor")._focusOptions,
+      { preventScroll: true }
+    );
     assert.strictEqual(
       elementMap.get("task-title")._focused,
       undefined
     );
+  });
+
+  it("can skip the opening animation for modal handoffs", () => {
+    const wrap = elementMap.get("task-form-wrap");
+    wrap.classList.add("hidden");
+
+    openTaskForm({ skipOpenAnimation: true });
+
+    assert.strictEqual(wrap.dataset.taskFormSkipOpenAnimation, "true");
+
+    closeTaskForm();
+
+    assert.strictEqual(wrap.dataset.taskFormSkipOpenAnimation, undefined);
+  });
+
+  it("can skip body scroll locking for calendar modal handoffs", () => {
+    const wrap = elementMap.get("task-form-wrap");
+    wrap.classList.add("hidden");
+
+    openTaskForm({ skipBodyScrollLock: true });
+
+    assert.strictEqual(wrap.dataset.taskFormSkipBodyScrollLock, "true");
+    assert.strictEqual(global.document.body.classList.contains("modal-open"), false);
+
+    closeTaskForm();
+
+    assert.strictEqual(wrap.dataset.taskFormSkipBodyScrollLock, undefined);
+    assert.strictEqual(global.document.body.classList.contains("modal-open"), false);
   });
 
   it("falls back to the title when notes focus is requested without an editor", () => {
@@ -130,6 +167,10 @@ describe("task form ui", () => {
       assert.strictEqual(
         elementMap.get("task-title")._focused,
         true
+      );
+      assert.deepStrictEqual(
+        elementMap.get("task-title")._focusOptions,
+        { preventScroll: true }
       );
     } finally {
       elementMap.set("task-notes-editor", new FakeElement("div"));

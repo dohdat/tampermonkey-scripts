@@ -214,6 +214,52 @@ describe("repeat complete modal", () => {
     assert.strictEqual(wraps[0].className.includes("hidden"), false);
   });
 
+  it("marks handoff opens to skip entry animation and clears the flag on close", () => {
+    const task = {
+      id: "task-no-open-animation",
+      title: "Repeat task",
+      startFrom: new Date(2026, 0, 5, 8, 0, 0, 0),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      completedOccurrences: []
+    };
+    domRefs.repeatCompleteModal.className = "hidden";
+
+    openRepeatCompleteModal(task, { skipOpenAnimation: true });
+
+    assert.strictEqual(domRefs.repeatCompleteModal.dataset.repeatCompleteSkipOpenAnimation, "true");
+
+    closeRepeatCompleteModal();
+
+    assert.strictEqual(domRefs.repeatCompleteModal.dataset.repeatCompleteSkipOpenAnimation, undefined);
+  });
+
+  it("can skip body scroll locking for calendar modal handoffs", () => {
+    const task = {
+      id: "task-skip-body-lock",
+      title: "Repeat task",
+      startFrom: new Date(2026, 0, 5, 8, 0, 0, 0),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      completedOccurrences: []
+    };
+    domRefs.repeatCompleteModal.className = "hidden";
+
+    openRepeatCompleteModal(task, { skipBodyScrollLock: true });
+
+    assert.strictEqual(
+      domRefs.repeatCompleteModal.dataset.repeatCompleteSkipBodyScrollLock,
+      "true"
+    );
+    assert.strictEqual(document.body.classList.contains("modal-open"), false);
+
+    closeRepeatCompleteModal();
+
+    assert.strictEqual(
+      domRefs.repeatCompleteModal.dataset.repeatCompleteSkipBodyScrollLock,
+      undefined
+    );
+    assert.strictEqual(document.body.classList.contains("modal-open"), false);
+  });
+
   it("selects the first available occurrence by default", () => {
     const task = {
       id: "task-default-select",

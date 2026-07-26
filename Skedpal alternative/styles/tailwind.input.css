@@ -88,6 +88,9 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-modal.hidden{display:none!important}
 .task-modal:not(.hidden){animation:modalOverlayFadeIn var(--motion-base) ease-out}
 .task-modal .task-modal__panel{animation:taskModalPanelIn var(--motion-ui) ease-out}
+.task-modal[data-task-form-skip-open-animation="true"]:not(.hidden),.task-modal[data-task-form-skip-open-animation="true"] .task-modal__panel{animation:none}
+.task-modal[data-repeat-complete-skip-open-animation="true"]:not(.hidden),.task-modal[data-repeat-complete-skip-open-animation="true"] .repeat-complete-panel{animation:none}
+.date-picker-modal[data-date-picker-skip-open-animation="true"]:not(.hidden),.date-picker-modal[data-date-picker-skip-open-animation="true"] .date-picker-panel{animation:none}
 .task-modal.task-modal--under-repeat{background:transparent;pointer-events:none}
 .task-modal.task-modal--under-repeat .task-modal__panel{opacity:0;transform:scale(.985)}
 .calendar-event-modal-overlay{background:transparent;backdrop-filter:none;pointer-events:none}

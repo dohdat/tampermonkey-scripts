@@ -76,6 +76,10 @@ class FakeElement {
     return true;
   }
 
+  blur() {
+    this._blurred = true;
+  }
+
   closest(selector) {
     let current = this;
     while (current) {
@@ -109,6 +113,8 @@ function buildDomRefs() {
   actions[3].dataset.calendarEventAction = "history";
   actions[4].dataset.calendarEventAction = "edit";
   actions[5].dataset.calendarEventAction = "delete";
+  const repeatCompleteModal = new FakeElement("div");
+  repeatCompleteModal.className = "hidden";
   return {
     modal,
     eyebrow: new FakeElement("p"),
@@ -120,7 +126,7 @@ function buildDomRefs() {
     defer: new FakeElement("input"),
     close: new FakeElement("button"),
     toolbar: new FakeElement("div"),
-    repeatCompleteModal: new FakeElement("div"),
+    repeatCompleteModal,
     repeatCompleteList: new FakeElement("div"),
     repeatCompleteEmpty: new FakeElement("div"),
     repeatCompleteConfirmBtn: new FakeElement("button"),
@@ -685,6 +691,25 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
   });
 
+  it("blurs focused calendar controls before hiding the modal", () => {
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+    const editAction = getActionButton(refs, "edit");
+    refs.modal.appendChild(editAction);
+    document.activeElement = editAction;
+
+    initCalendarEventModal();
+    openCalendarEventModal(eventMeta);
+    closeCalendarEventModal();
+
+    assert.strictEqual(editAction._blurred, true);
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+  });
+
   it("opens the completion modal from the calendar event history action", async () => {
     state.tasksCache = [
       {
@@ -712,6 +737,8 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
     assert.strictEqual(refs.repeatCompleteModal.classList.contains("hidden"), false);
     assert.strictEqual(refs.repeatCompleteModal.dataset.repeatCompleteTaskId, "task-history");
+    assert.strictEqual(refs.repeatCompleteModal.dataset.repeatCompleteSkipOpenAnimation, "true");
+    assert.strictEqual(refs.repeatCompleteModal.dataset.repeatCompleteSkipBodyScrollLock, "true");
     const completedWraps = findByTestId(
       refs.repeatCompleteList,
       "repeat-complete-completed-wrap"
@@ -867,6 +894,8 @@ describe("calendar event modal", () => {
     assert.strictEqual(dispatched.type, "skedpal:task-edit");
     assert.strictEqual(dispatched.detail.taskId, "task-1");
     assert.strictEqual(dispatched.detail.switchView, false);
+    assert.strictEqual(dispatched.detail.skipOpenAnimation, true);
+    assert.strictEqual(dispatched.detail.skipBodyScrollLock, true);
   });
 
   it("dispatches delete through the matching task delete button", () => {

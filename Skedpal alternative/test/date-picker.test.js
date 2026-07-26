@@ -485,6 +485,7 @@ describe("date picker suggested quick picks", () => {
 
     initDatePicker();
     assert.strictEqual(openDatePickerForInput(input), true);
+    assert.strictEqual(modal.dataset.datePickerSkipOpenAnimation, undefined);
     assert.strictEqual(modal.classList.contains("hidden"), false);
     assert.strictEqual(footer.classList.contains("hidden"), false);
     assert.strictEqual(summaryHint.classList.contains("hidden"), false);
@@ -547,7 +548,16 @@ describe("date picker suggested quick picks", () => {
     assert.strictEqual(input.value, expectedValue);
     assert.strictEqual(changeCount > 0, true);
     assert.strictEqual(modal.classList.contains("hidden"), true);
+    assert.strictEqual(modal.dataset.datePickerSkipOpenAnimation, undefined);
     assert.strictEqual(closeCount, 1);
+
+    input.dataset.datePickerSkipOpenAnimation = "true";
+    assert.strictEqual(openDatePickerForInput(input), true);
+    assert.strictEqual(modal.dataset.datePickerSkipOpenAnimation, "true");
+    cancelBtn.dispatchEvent({ type: "click", currentTarget: cancelBtn });
+    assert.strictEqual(modal.dataset.datePickerSkipOpenAnimation, undefined);
+    assert.strictEqual(closeCount, 2);
+    delete input.dataset.datePickerSkipOpenAnimation;
 
     assert.strictEqual(openDatePickerForInput(input), true);
     assert.strictEqual(timeToggle.attributes["aria-checked"], "true");
@@ -569,7 +579,7 @@ describe("date picker suggested quick picks", () => {
     applyBtn.dispatchEvent({ type: "click", currentTarget: applyBtn });
     assert.strictEqual(input.value, SUBSECTION_HOLD_UNTIL_RELEASE);
     assert.strictEqual(modal.classList.contains("hidden"), true);
-    assert.strictEqual(closeCount, 2);
+    assert.strictEqual(closeCount, 3);
 
     cleanupDatePicker();
     global.document = originalDocument;

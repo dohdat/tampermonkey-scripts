@@ -89,9 +89,29 @@ function triggerTaskButton(selector) {
   return true;
 }
 
+function isNodeInsideCalendarEventModal(calendarEventModal, node) {
+  if (!calendarEventModal || !node) {return false;}
+  if (typeof calendarEventModal.contains === "function") {
+    return calendarEventModal.contains(node);
+  }
+  let current = node;
+  while (current) {
+    if (current === calendarEventModal) {return true;}
+    current = current.parentElement || current.parentNode || null;
+  }
+  return false;
+}
+
+function blurCalendarEventModalFocus(calendarEventModal) {
+  const activeElement = document?.activeElement;
+  if (!isNodeInsideCalendarEventModal(calendarEventModal, activeElement)) {return;}
+  activeElement.blur?.();
+}
+
 export function closeCalendarEventModal() {
   const calendarEventModal = domRefs.calendarEventModal;
   if (!calendarEventModal) {return;}
+  blurCalendarEventModalFocus(calendarEventModal);
   if (calendarEventModal.classList) {
     calendarEventModal.classList.add("hidden");
   }
@@ -379,7 +399,11 @@ async function handleHistoryAction() {
   if (!activeTask) {return;}
   const { openRepeatCompleteModal } = await import("./tasks/repeat-complete.js");
   closeCalendarEventModal();
-  openRepeatCompleteModal(activeTask, { expandCompleted: true });
+  openRepeatCompleteModal(activeTask, {
+    expandCompleted: true,
+    skipOpenAnimation: true,
+    skipBodyScrollLock: true
+  });
 }
 
 function handleEditAction() {
@@ -389,7 +413,9 @@ function handleEditAction() {
     new CustomEvent("skedpal:task-edit", {
       detail: {
         taskId: activeTask.id,
-        switchView: false
+        switchView: false,
+        skipOpenAnimation: true,
+        skipBodyScrollLock: true
       }
     })
   );

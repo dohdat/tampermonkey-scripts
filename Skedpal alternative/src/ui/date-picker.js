@@ -295,6 +295,17 @@ function resolveInitialPickerSelection(input, now, supportsTime, timeEnabled = f
   return { selectedDate, selectedValue: inputValue || toDateInputValue(selectedDate) };
 }
 
+function setDatePickerOpenAnimationState(nodes, input) {
+  if (!nodes?.modal?.dataset) {return;}
+  const isOpeningHidden = nodes.modal.classList?.contains?.("hidden");
+  if (!isOpeningHidden) {return;}
+  if (input?.dataset?.datePickerSkipOpenAnimation === "true") {
+    nodes.modal.dataset.datePickerSkipOpenAnimation = "true";
+    return;
+  }
+  delete nodes.modal.dataset.datePickerSkipOpenAnimation;
+}
+
 function openDatePicker(state, nodes, quickPickMap, input) {
   if (!input) {return;}
   const now = new Date();
@@ -315,6 +326,7 @@ function openDatePicker(state, nodes, quickPickMap, input) {
   updateSummary(state, nodes);
   setFooterVisibility(nodes, true);
   setSummaryHintVisibility(nodes, true);
+  setDatePickerOpenAnimationState(nodes, input);
   nodes.modal.classList.remove("hidden");
   nodes.modal.setAttribute("aria-hidden", "false");
 }
@@ -323,6 +335,7 @@ function closeDatePicker(state, nodes) {
   const closingInput = state.activeInput;
   nodes.modal.classList.add("hidden");
   nodes.modal.setAttribute("aria-hidden", "true");
+  delete nodes.modal.dataset.datePickerSkipOpenAnimation;
   setFooterVisibility(nodes, true);
   setSummaryHintVisibility(nodes, true);
   if (state.activeInput?.dataset?.reportDelayTask) {

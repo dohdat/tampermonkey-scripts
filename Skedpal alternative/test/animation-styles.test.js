@@ -36,6 +36,9 @@ describe("animation styles", () => {
     assert.ok(css.includes("@keyframes appViewIn{0%{opacity:0;transform:translateY(6px) scale(.997)}100%{opacity:1;transform:translateY(0) scale(1)}}"));
     assert.ok(css.includes(".task-modal:not(.hidden){animation:modalOverlayFadeIn"));
     assert.ok(css.includes(".task-modal .task-modal__panel{animation:taskModalPanelIn"));
+    assert.ok(css.includes(".task-modal[data-task-form-skip-open-animation=\"true\"]:not(.hidden),.task-modal[data-task-form-skip-open-animation=\"true\"] .task-modal__panel{animation:none}"));
+    assert.ok(css.includes(".task-modal[data-repeat-complete-skip-open-animation=\"true\"]:not(.hidden),.task-modal[data-repeat-complete-skip-open-animation=\"true\"] .repeat-complete-panel{animation:none}"));
+    assert.ok(css.includes(".date-picker-modal[data-date-picker-skip-open-animation=\"true\"]:not(.hidden),.date-picker-modal[data-date-picker-skip-open-animation=\"true\"] .date-picker-panel{animation:none}"));
     assert.ok(css.includes(".task-card-shell--drop-settle [data-test-skedpal=\"task-card-surface\"]{animation:taskDropSettleFlash .52s ease-out}"));
     assert.ok(!css.includes("animation:taskTitleInlineEditIn"));
     assert.ok(css.includes("animation:taskReorderMarkerLineIn .3s ease-out"));

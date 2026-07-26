@@ -215,7 +215,11 @@ function handleTaskEditEvent(event) {
   const detail = event?.detail || {};
   if (!detail.taskId) {return;}
   const shouldSwitch = detail.switchView !== false;
-  openTaskEditById(detail.taskId, { switchView: shouldSwitch });
+  openTaskEditById(detail.taskId, {
+    switchView: shouldSwitch,
+    skipOpenAnimation: detail.skipOpenAnimation === true,
+    skipBodyScrollLock: detail.skipBodyScrollLock === true
+  });
 }
 
 function handleNotificationCenterOpenEvent() {

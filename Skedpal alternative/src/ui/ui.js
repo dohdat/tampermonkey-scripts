@@ -9,16 +9,38 @@ function getTaskFormRefs() {
   };
 }
 
+function setTaskFormOpenAnimationState(taskFormWrap, options = {}) {
+  if (!taskFormWrap?.dataset) {return;}
+  const isOpeningHidden = taskFormWrap.classList?.contains?.("hidden");
+  if (!isOpeningHidden) {return;}
+  if (options.skipOpenAnimation === true) {
+    taskFormWrap.dataset.taskFormSkipOpenAnimation = "true";
+    return;
+  }
+  delete taskFormWrap.dataset.taskFormSkipOpenAnimation;
+}
+
+function setTaskFormBodyLockState(taskFormWrap, options = {}) {
+  if (!taskFormWrap?.dataset) {return;}
+  if (options.skipBodyScrollLock === true) {
+    taskFormWrap.dataset.taskFormSkipBodyScrollLock = "true";
+    return;
+  }
+  delete taskFormWrap.dataset.taskFormSkipBodyScrollLock;
+  document.body.classList.add("modal-open");
+}
+
 export function openTaskForm(options = {}) {
   const { taskFormWrap, taskToggle } = getTaskFormRefs();
   if (!taskFormWrap) {return;}
   const { focusTarget = "title" } = options;
+  setTaskFormOpenAnimationState(taskFormWrap, options);
   taskFormWrap.classList.remove("hidden");
   resetTaskModalSections();
   if (taskToggle) {
     taskToggle.textContent = "Add task";
   }
-  document.body.classList.add("modal-open");
+  setTaskFormBodyLockState(taskFormWrap, options);
   setTimeout(() => {
     if (focusTarget === "notes") {
       expandTaskModalNotesSection();
@@ -33,20 +55,25 @@ export function openTaskForm(options = {}) {
     const focusTargetId = focusTargetIdByName[focusTarget] || "";
     const focusTargetNode = focusTargetId ? document.getElementById(focusTargetId) : null;
     if (focusTargetNode) {
-      focusTargetNode.focus?.();
+      focusTargetNode.focus?.({ preventScroll: true });
       focusTargetNode.select?.();
       return;
     }
-    document.getElementById("task-title")?.focus();
+    document.getElementById("task-title")?.focus({ preventScroll: true });
   }, FIFTY);
 }
 
 export function closeTaskForm() {
   const { taskFormWrap, taskToggle } = getTaskFormRefs();
   if (!taskFormWrap) {return;}
+  const skippedBodyLock = taskFormWrap.dataset.taskFormSkipBodyScrollLock === "true";
   taskFormWrap.classList.add("hidden");
+  delete taskFormWrap.dataset.taskFormSkipOpenAnimation;
+  delete taskFormWrap.dataset.taskFormSkipBodyScrollLock;
   if (taskToggle) {
     taskToggle.textContent = "Add task";
   }
-  document.body.classList.remove("modal-open");
+  if (!skippedBodyLock) {
+    document.body.classList.remove("modal-open");
+  }
 }

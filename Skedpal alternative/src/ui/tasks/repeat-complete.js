@@ -363,20 +363,48 @@ function isCompletedSectionExpanded() {
   return separator?.getAttribute("aria-expanded") === "true";
 }
 
+function setRepeatCompleteOpenAnimationState(repeatCompleteModal, options = {}) {
+  if (!repeatCompleteModal?.dataset) {return;}
+  const isOpeningHidden = repeatCompleteModal.classList?.contains?.("hidden");
+  if (!isOpeningHidden) {return;}
+  if (options.skipOpenAnimation === true) {
+    repeatCompleteModal.dataset.repeatCompleteSkipOpenAnimation = "true";
+    return;
+  }
+  delete repeatCompleteModal.dataset.repeatCompleteSkipOpenAnimation;
+}
+
+function setRepeatCompleteBodyLockState(repeatCompleteModal, options = {}) {
+  if (!repeatCompleteModal?.dataset) {return;}
+  if (options.skipBodyScrollLock === true) {
+    repeatCompleteModal.dataset.repeatCompleteSkipBodyScrollLock = "true";
+    return;
+  }
+  delete repeatCompleteModal.dataset.repeatCompleteSkipBodyScrollLock;
+  document.body.classList.add("modal-open");
+}
+
 export function closeRepeatCompleteModal() {
   const { repeatCompleteModal } = getRepeatCompleteRefs();
+  const skippedBodyLock = repeatCompleteModal?.dataset?.repeatCompleteSkipBodyScrollLock === "true";
   if (repeatCompleteModal) {
     repeatCompleteModal.classList.add("hidden");
     delete repeatCompleteModal.dataset.repeatCompleteTaskId;
+    delete repeatCompleteModal.dataset.repeatCompleteSkipOpenAnimation;
+    delete repeatCompleteModal.dataset.repeatCompleteSkipBodyScrollLock;
   }
   resetRepeatCompleteSelection();
-  document.body.classList.remove("modal-open");
+  if (!skippedBodyLock) {
+    document.body.classList.remove("modal-open");
+  }
 }
 
 export function openRepeatCompleteModal(task, options = {}) {
   const { repeatCompleteModal, repeatCompleteList, repeatCompleteEmpty } = getRepeatCompleteRefs();
   if (!repeatCompleteModal || !repeatCompleteList) {return;}
   if (!task?.id) {return;}
+  setRepeatCompleteOpenAnimationState(repeatCompleteModal, options);
+  setRepeatCompleteBodyLockState(repeatCompleteModal, options);
   repeatCompleteModal.dataset.repeatCompleteTaskId = task.id;
   repeatCompleteList.innerHTML = "";
   const horizonDays =
@@ -442,7 +470,6 @@ export function openRepeatCompleteModal(task, options = {}) {
     resetRepeatCompleteSelection();
   }
   repeatCompleteModal.classList.remove("hidden");
-  document.body.classList.add("modal-open");
 }
 
 export function refreshOpenRepeatCompleteModal() {
@@ -455,5 +482,9 @@ export function refreshOpenRepeatCompleteModal() {
     closeRepeatCompleteModal();
     return;
   }
-  openRepeatCompleteModal(task, { expandCompleted: isCompletedSectionExpanded() });
+  openRepeatCompleteModal(task, {
+    expandCompleted: isCompletedSectionExpanded(),
+    skipOpenAnimation: repeatCompleteModal.dataset.repeatCompleteSkipOpenAnimation === "true",
+    skipBodyScrollLock: repeatCompleteModal.dataset.repeatCompleteSkipBodyScrollLock === "true"
+  });
 }

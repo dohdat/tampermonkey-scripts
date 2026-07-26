@@ -491,7 +491,9 @@ export function openTaskEdit(task, options = {}) {
   const {
     switchView: shouldSwitchView = true,
     focusNotes = false,
-    focusTarget = "title"
+    focusTarget = "title",
+    skipOpenAnimation = false,
+    skipBodyScrollLock = false
   } = options;
   const isParentTask = state.tasksCache.some((t) => t.subtaskParentId === task.id);
   populateTaskEditBasics(task);
@@ -501,7 +503,11 @@ export function openTaskEdit(task, options = {}) {
   renderTaskZoneOptions(task.zoneId || "");
   syncTaskEditScheduling(task, isParentTask);
   syncTaskCustomSelects();
-  openTaskForm({ focusTarget: focusNotes ? "notes" : focusTarget });
+  openTaskForm({
+    focusTarget: focusNotes ? "notes" : focusTarget,
+    skipOpenAnimation,
+    skipBodyScrollLock
+  });
   if (shouldSwitchView) {
     switchView("tasks");
   }

@@ -618,6 +618,9 @@ describe("app shell layout", () => {
       css.includes(".global-search-panel:has(.global-search-filters:not(.hidden)){width:min(92vw,104rem)}")
     );
     assert.ok(
+      css.includes('@media (min-width:96rem){[data-test-skedpal="app-shell"][data-active-view="calendar"][data-global-search-open="true"]>[data-test-skedpal="sidebar"]{position:fixed;left:0;top:0;height:100vh;transform:none}[data-test-skedpal="app-shell"][data-active-view="calendar"][data-global-search-open="true"]>[data-test-skedpal="app-main"]{flex:0 1 calc(100% - var(--app-sidebar-width));width:calc(100% - var(--app-sidebar-width));margin-left:var(--app-sidebar-width)}}')
+    );
+    assert.ok(
       css.includes(".global-search-filter-content--with-saved{grid-template-columns:minmax(10rem,13rem) minmax(0,1fr);align-items:start}")
     );
     assert.ok(!css.includes("globalSearchSavedFiltersIn"));

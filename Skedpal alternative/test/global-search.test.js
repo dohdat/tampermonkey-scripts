@@ -485,6 +485,7 @@ describe("global search", () => {
     domRefs.globalSearchFilterToggle = null;
     domRefs.globalSearchFilters = null;
     domRefs.globalSearchResults = null;
+    domRefs.appShell = null;
     domRefs.settingsView = null;
   });
 
@@ -1741,6 +1742,8 @@ describe("global search", () => {
     domRefs.globalSearchInput = input;
     domRefs.globalSearchResults = results;
 
+    const appShell = new FakeElement("div");
+    domRefs.appShell = appShell;
     const cleanup = initGlobalSearch();
 
     assert.strictEqual(typeof fakeDocument.listeners.keydown, "function");
@@ -1748,6 +1751,7 @@ describe("global search", () => {
     fakeDocument.listeners.keydown(createHandledEvent({ key: "k", ctrlKey: true }));
 
     assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.strictEqual(appShell.dataset.globalSearchOpen, "true");
     assert.strictEqual(fakeDocument.body.classList.contains("modal-open"), true);
     assert.strictEqual(fakeDocument.activeElement, input);
     assert.strictEqual(input.attributes.role, "combobox");
@@ -1788,6 +1792,7 @@ describe("global search", () => {
     fakeDocument.listeners.keydown(createHandledEvent({ key: "Escape" }));
 
     assert.strictEqual(modal.classList.contains("hidden"), true);
+    assert.ok(!("globalSearchOpen" in appShell.dataset));
     assert.strictEqual(fakeDocument.body.classList.contains("modal-open"), false);
     assert.strictEqual(input.attributes["aria-expanded"], "false");
     assert.strictEqual(input.attributes["aria-activedescendant"], undefined);

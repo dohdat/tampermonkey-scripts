@@ -108,6 +108,13 @@ function setGlobalSearchModalVisibility(controller, open) {
   controller.nodes.modal.classList.toggle("hidden", !open);
   controller.nodes.modal.setAttribute("aria-hidden", open ? "false" : "true");
   controller.nodes.trigger.setAttribute("aria-expanded", open ? "true" : "false");
+  if (domRefs.appShell) {
+    if (open) {
+      domRefs.appShell.dataset.globalSearchOpen = "true";
+    } else {
+      delete domRefs.appShell.dataset.globalSearchOpen;
+    }
+  }
   updateGlobalSearchBodyLock(controller, open);
 }
 

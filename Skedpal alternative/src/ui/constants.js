@@ -52,7 +52,7 @@ export const REPORT_SECTION_TASK_BATCHES = "task-batches";
 export const SETTINGS_SECTION_SECTIONS = "sections";
 export const SETTINGS_SECTION_TEMPLATES = "templates";
 export const SETTINGS_SECTION_COLORS = "colors";
-export const SETTINGS_SECTION_TIMEMAPS = "timemaps", SETTINGS_SECTION_ZONES = "zones", SETTINGS_SECTION_SKILLS = "skills";
+export const SETTINGS_SECTION_TIMEMAPS = "timemaps", SETTINGS_SECTION_ZONES = "zones", SETTINGS_SECTION_TASK_BATCHES = "task-batches", SETTINGS_SECTION_SKILLS = "skills";
 export const SETTINGS_SECTION_CALENDAR = "calendar";
 export const SETTINGS_SECTION_BACKUP = "backup";
 export const SETTINGS_SECTION_RESCHEDULE = "reschedule";
@@ -74,6 +74,7 @@ export const SETTINGS_SECTION_OPTIONS = Object.freeze([
   { id: SETTINGS_SECTION_TEMPLATES, label: "Templates" },
   { id: SETTINGS_SECTION_TIMEMAPS, label: "TimeMaps" },
   { id: SETTINGS_SECTION_ZONES, label: "Zones" },
+  { id: SETTINGS_SECTION_TASK_BATCHES, label: "Task Batches" },
   { id: SETTINGS_SECTION_SKILLS, label: "Skills" }
 ]);
 export const FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS = 140;
@@ -341,6 +342,7 @@ export const domRefs = {
   taskBulkEditMinBlockIncreaseBtn: document.querySelector ? document.querySelector("[data-test-skedpal='task-bulk-edit-min-block-increase']") : null,
   taskBulkEditMinBlockDecreaseBtn: document.querySelector ? document.querySelector("[data-test-skedpal='task-bulk-edit-min-block-decrease']") : null,
   taskBulkEditTimeMapMode: document.getElementById("task-bulk-edit-timemap-mode"), taskBulkEditZoneInput: document.getElementById("task-bulk-edit-zone"),
+  taskBulkEditTaskBatchInput: document.getElementById("task-bulk-edit-task-batch"),
   taskBulkEditMoveToTrigger: document.getElementById("task-bulk-edit-move-to-trigger"),
   taskBulkEditMoveToSummary: document.getElementById("task-bulk-edit-move-to-summary"),
   taskBulkEditMoveToPanel: document.getElementById("task-bulk-edit-move-to-panel"),
@@ -360,12 +362,9 @@ export const domRefs = {
   taskMinBlockDecreaseBtn: document.querySelector
     ? document.querySelector("[data-test-skedpal='task-min-block-decrease']")
     : null,
-  taskParentIdInput: document.getElementById("task-parent-id"),
-  taskScheduleGroupIdInput: document.getElementById("task-schedule-group-id"),
-  taskScheduleGroupNameInput: document.getElementById("task-schedule-group-name"),
-  taskScheduleGroupPanel: document.getElementById("task-schedule-group-panel"), taskScheduleGroupOptions: document.getElementById("task-schedule-group-options"), taskScheduleGroupEmptyState: document.getElementById("task-schedule-group-empty"),
-  taskScheduleGroupClearBtn: document.getElementById("task-schedule-group-clear"),
-  taskScheduleGroupWrap: document.getElementById("task-schedule-group-wrap"),
+  taskParentIdInput: document.getElementById("task-parent-id"), taskScheduleGroupIdInput: document.getElementById("task-schedule-group-id"), taskScheduleGroupNameInput: document.getElementById("task-schedule-group-name"),
+  taskScheduleGroupTrigger: document.getElementById("task-schedule-group-trigger"), taskScheduleGroupSummary: document.getElementById("task-schedule-group-summary"), taskScheduleGroupSearchInput: document.getElementById("task-schedule-group-search"), taskScheduleGroupSearchClearBtn: document.getElementById("task-schedule-group-search-clear"),
+  taskScheduleGroupPanel: document.getElementById("task-schedule-group-panel"), taskScheduleGroupOptions: document.getElementById("task-schedule-group-options"), taskScheduleGroupEmptyState: document.getElementById("task-schedule-group-empty"), taskScheduleGroupClearBtn: document.getElementById("task-schedule-group-clear"), taskScheduleGroupWrap: document.getElementById("task-schedule-group-wrap"),
   taskSectionSelect: document.getElementById("task-section"),
   taskSubsectionSelect: document.getElementById("task-subsection"),
   taskZoneSelect: document.getElementById("task-zone"),

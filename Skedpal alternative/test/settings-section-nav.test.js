@@ -135,6 +135,29 @@ describe("settings section nav", () => {
     assert.strictEqual(setActiveSettingsSection("reschedule"), false);
   });
 
+  it("treats task batches as a first-class settings section", () => {
+    buttons = [
+      new FakeItem("settingsSection", "zones"),
+      new FakeItem("settingsSection", "task-batches"),
+      new FakeItem("settingsSection", "skills")
+    ];
+    panels = [
+      new FakeItem("settingsPanel", "zones"),
+      new FakeItem("settingsPanel", "task-batches"),
+      new FakeItem("settingsPanel", "skills")
+    ];
+    settingsView = new FakeSettingsView(buttons, panels);
+
+    assert.strictEqual(setActiveSettingsSection("task-batches"), true);
+    syncSettingsSectionNav(settingsView);
+
+    assert.strictEqual(state.settingsActiveSection, "task-batches");
+    assert.strictEqual(buttons[0].attributes["aria-pressed"], "false");
+    assert.strictEqual(buttons[1].attributes["aria-pressed"], "true");
+    assert.strictEqual(panels[0].hidden, true);
+    assert.strictEqual(panels[1].hidden, false);
+  });
+
   it("hides the skills section until chat skills are enabled", () => {
     buttons = [
       new FakeItem("settingsSection", "general"),

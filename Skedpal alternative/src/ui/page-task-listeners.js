@@ -56,11 +56,10 @@ import { handleReportDelayClick } from "./report-delay.js";
 import {
   clearTaskSelection,
   handleTaskSelectionDocumentClick,
-  handleTaskSelectionClick,
-  getSelectedTaskIds,
-  refreshTaskSelectionUi,
+  handleTaskSelectionClick, getSelectedTaskIds, registerTaskSelectionChangeListener, refreshTaskSelectionUi,
   selectAllVisibleTasks
 } from "./tasks/task-selection-utils.js";
+import { setupAutoOpenBulkEditOnTaskSelection } from "./tasks/task-selection-auto-bulk-edit.js";
 import { deleteSelectedTasks } from "./tasks/task-delete-selected.js";
 import { completeSelectedTasks } from "./tasks/task-complete-selected.js";
 import { createSelectedTaskImagePasteController } from "./tasks/task-selection-image-paste.js";
@@ -68,7 +67,6 @@ import {
   runBulkEditDuplicateAction,
   runBulkEditReminderAction
 } from "./tasks/task-bulk-edit-actions.js";
-import { runScheduleGroupSelectedAction } from "./tasks/task-schedule-groups.js";
 import { setupTaskDurationControls } from "./tasks/task-duration-listeners.js";
 import { setupTaskLinkEditor } from "./tasks/task-link-editor.js";
 import { setupTaskScheduleGroupListeners } from "./tasks/task-schedule-group-listeners.js";
@@ -175,9 +173,11 @@ function handleTaskSelectionReminderClick(event) {
   runBulkEditReminderAction(getSelectedTaskIds(), event);
 }
 
-async function handleTaskSelectionScheduleGroupClick() {
-  await runScheduleGroupSelectedAction(getSelectedTaskIds());
-  clearTaskSelection();
+function handleTaskSelectionScheduleGroupClick(event) {
+  openBulkEditBanner("", {
+    focusField: "taskBatch",
+    triggerElement: event?.currentTarget || null
+  });
 }
 
 async function handleTaskSelectionCompleteClick() { await completeSelectedTasks(); }
@@ -500,7 +500,6 @@ function setupTaskSelectionBar(cleanupFns) {
   ];
   const bulkEditControls = [
     [domRefs.taskBulkEditDuplicateBtn, handleTaskSelectionDuplicateClick], [domRefs.taskBulkEditReminderBtn, handleTaskSelectionReminderClick],
-    [domRefs.taskBulkEditScheduleGroupBtn, handleTaskSelectionScheduleGroupClick],
     [domRefs.taskBulkEditCompleteBtn, handleTaskSelectionCompleteClick], [domRefs.taskBulkEditDeleteBtn, handleTaskSelectionDeleteClick]
   ];
   [...selectionControls, ...bulkEditControls].forEach(([element, handler]) => {
@@ -508,6 +507,7 @@ function setupTaskSelectionBar(cleanupFns) {
     element.addEventListener("click", handler);
     cleanupFns.push(() => element.removeEventListener("click", handler));
   });
+  cleanupFns.push(setupAutoOpenBulkEditOnTaskSelection({ registerTaskSelectionChangeListener, openBulkEditBanner }));
 }
 
 function setupTaskSelectionDocumentClick(cleanupFns) {

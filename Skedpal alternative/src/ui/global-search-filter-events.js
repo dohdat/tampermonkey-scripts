@@ -2,6 +2,7 @@ import {
   getGlobalSearchSubsectionFilterParts,
   getGlobalSearchSubsectionFilterValue
 } from "./global-search-filter-options.js";
+import { filterGlobalSearchFilterCategoryOptions } from "./global-search-filter-search.js";
 import { state } from "./state/page-state.js";
 import {
   handleGlobalSearchSavedFilterClick,
@@ -132,9 +133,15 @@ function toggleGlobalSearchDeadlineCustomRange(controller, event, deps) {
 function toggleGlobalSearchFilterCategory(controller, toggle, event, deps) {
   const categoryId = getGlobalSearchFilterCategoryId(toggle);
   if (!categoryId) {return false;}
-  controller.openFilterCategoryId = controller.openFilterCategoryId === categoryId ? "" : categoryId;
+  const opening = controller.openFilterCategoryId !== categoryId;
+  controller.openFilterCategoryId = opening ? categoryId : "";
   deps.consumeEvent(event);
   deps.syncFilterSurfaces(controller);
+  if (opening) {
+    const searchInput = controller.nodes?.filters?.querySelector?.(`[data-global-search-filter-option-search-input-category="${categoryId}"]`);
+    searchInput?.focus?.({ preventScroll: true });
+    searchInput?.select?.();
+  }
   return true;
 }
 
@@ -160,6 +167,17 @@ function selectGlobalSearchDeadlineRange(controller, input, event, deps) {
   controller.deadlineCustomOpen = true;
   deps.consumeEvent(event);
   deps.applyFilterState(controller, nextFilters, { focusInput: false });
+  return true;
+}
+
+function clearGlobalSearchFilterCategorySearch(clearButton, event, deps) {
+  const popover = clearButton?.closest?.("[data-global-search-filter-category-popover]");
+  const input = popover?.querySelector?.("[data-global-search-filter-option-search-input]");
+  if (!input) {return false;}
+  input.value = "";
+  deps.consumeEvent(event);
+  filterGlobalSearchFilterCategoryOptions(input);
+  input.focus?.({ preventScroll: true });
   return true;
 }
 
@@ -252,6 +270,8 @@ function handleGlobalSearchFilterPanelCommand(event, controller, deps) {
     deps.clearFilters(controller, event);
     return true;
   }
+  const optionSearchClear = event.target?.closest?.("[data-global-search-filter-option-search-clear]");
+  if (optionSearchClear) {return clearGlobalSearchFilterCategorySearch(optionSearchClear, event, deps);}
   const customDeadlineToggle = event.target?.closest?.("[data-global-search-deadline-custom-toggle]");
   if (customDeadlineToggle) {return toggleGlobalSearchDeadlineCustomRange(controller, event, deps);}
   const deadlineRange = event.target?.closest?.("[data-global-search-deadline-range-field]");
@@ -264,6 +284,11 @@ function handleGlobalSearchFilterPanelCommand(event, controller, deps) {
 }
 
 export function handleGlobalSearchFiltersInput(event, controller, deps) {
+  const optionSearch = event.target?.closest?.("[data-global-search-filter-option-search-input]");
+  if (optionSearch) {
+    filterGlobalSearchFilterCategoryOptions(optionSearch);
+    return;
+  }
   const deadlineRange = event.target?.closest?.("[data-global-search-deadline-range-field]");
   if (deadlineRange) {
     selectGlobalSearchDeadlineRange(controller, deadlineRange, event, deps);

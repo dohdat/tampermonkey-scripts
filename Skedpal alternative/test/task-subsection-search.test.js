@@ -200,8 +200,13 @@ describe("task subsection search", () => {
     filterTaskSubsectionSelect(refs, "story");
 
     assert.strictEqual(refs.optionsWrap.children[0].classList.contains("hidden"), true);
+    assert.strictEqual(refs.optionsWrap.children[0].hidden, true);
+    assert.strictEqual(refs.optionsWrap.children[0].attributes["aria-hidden"], "true");
     assert.strictEqual(refs.optionsWrap.children[1].classList.contains("hidden"), true);
+    assert.strictEqual(refs.optionsWrap.children[1].hidden, true);
     assert.strictEqual(refs.optionsWrap.children[2].classList.contains("hidden"), false);
+    assert.strictEqual(refs.optionsWrap.children[2].hidden, false);
+    assert.strictEqual(refs.optionsWrap.children[2].attributes["aria-hidden"], "false");
   });
 
   it("selects a subsection and dispatches the native select change", () => {
@@ -246,6 +251,10 @@ describe("task subsection search", () => {
       refs.optionsWrap.children.map((option) => option.classList.contains("hidden")),
       [false, false, false]
     );
+    assert.deepStrictEqual(
+      refs.optionsWrap.children.map((option) => option.hidden),
+      [false, false, false]
+    );
   });
 
   it("clears the typed subsection search without closing the panel", () => {
@@ -268,7 +277,33 @@ describe("task subsection search", () => {
       refs.optionsWrap.children.map((option) => option.classList.contains("hidden")),
       [false, false, false]
     );
+    assert.deepStrictEqual(
+      refs.optionsWrap.children.map((option) => option.hidden),
+      [false, false, false]
+    );
     assert.strictEqual(refs.searchInput.focusCalls, 2);
+
+    cleanup();
+  });
+
+  it("keeps Enter in the subsection search from submitting the task form", () => {
+    const refs = createRefs();
+    const cleanup = setupTaskSubsectionSearch(refs);
+    let preventDefaultCalls = 0;
+    let stopPropagationCalls = 0;
+
+    refs.searchInput.trigger("keydown", {
+      key: "Enter",
+      preventDefault() {
+        preventDefaultCalls += 1;
+      },
+      stopPropagation() {
+        stopPropagationCalls += 1;
+      }
+    });
+
+    assert.strictEqual(preventDefaultCalls, 1);
+    assert.strictEqual(stopPropagationCalls, 1);
 
     cleanup();
   });

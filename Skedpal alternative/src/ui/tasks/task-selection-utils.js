@@ -192,8 +192,8 @@ function replaceSelectedTaskIds(taskIds, anchorId = undefined) {
   }
   clearNativeTextSelection();
   syncCardsToSelectionSet();
-  refreshTaskSelectionUi();
   notifyTaskSelectionChange(state.taskSelectionIds);
+  refreshTaskSelectionUi();
   return [...state.taskSelectionIds];
 }
 

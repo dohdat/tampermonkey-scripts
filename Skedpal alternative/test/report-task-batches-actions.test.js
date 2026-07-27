@@ -9,14 +9,12 @@ global.document = {
 
 const {
   buildReportTaskBatchMoveUpdate,
-  buildReportTaskBatchRenameUpdates,
   clearReportTaskBatchDragState,
   handleReportTaskBatchDragEnd,
   handleReportTaskBatchDragLeave,
   handleReportTaskBatchDragOver,
   handleReportTaskBatchDragStart,
-  handleReportTaskBatchDrop,
-  handleReportTaskBatchNameChange
+  handleReportTaskBatchDrop
 } = await import("../src/ui/report-task-batches-actions.js");
 const { setupReportTaskBatchListeners } = await import("../src/ui/report-task-batches-listeners.js");
 const { state } = await import("../src/ui/state/page-state.js");
@@ -79,7 +77,7 @@ describe("report task batch actions", () => {
     );
   });
 
-  it("skips invalid move and rename inputs", () => {
+  it("skips invalid move inputs", () => {
     assert.strictEqual(buildReportTaskBatchMoveUpdate(null, "target", "Target"), null);
     assert.strictEqual(buildReportTaskBatchMoveUpdate({ id: "task-1" }, "", "Target"), null);
     assert.strictEqual(
@@ -90,30 +88,14 @@ describe("report task batch actions", () => {
       ).scheduleGroupName,
       "target"
     );
-    assert.deepStrictEqual(buildReportTaskBatchRenameUpdates([], "", "Name"), []);
-    assert.deepStrictEqual(buildReportTaskBatchRenameUpdates(null, "target", "Name"), []);
-  });
-
-  it("renames every task in a batch and falls back to the id for blank names", () => {
-    const updates = buildReportTaskBatchRenameUpdates([
-      { id: "a", scheduleGroupId: "parents", scheduleGroupName: "Parents" },
-      { id: "b", scheduleGroupId: "parents", scheduleGroupName: "Parents" },
-      { id: "c", scheduleGroupId: "other", scheduleGroupName: "Other" }
-    ], "parents", "  ");
-
-    assert.deepStrictEqual(
-      updates.map((task) => [task.id, task.scheduleGroupName]),
-      [["a", "parents"], ["b", "parents"]]
-    );
   });
 
   it("wires and cleans up delegated task batch listeners", () => {
     const list = new FakeList();
     const cleanup = setupReportTaskBatchListeners(list);
 
-    assert.ok(list.listeners.change);
+    assert.strictEqual(list.listeners.change, undefined);
     assert.ok(list.listeners.dragstart);
-    list.listeners.change({ target: { closest: () => null } });
     cleanup();
 
     assert.strictEqual(list.listeners.change, undefined);
@@ -218,7 +200,7 @@ describe("report task batch actions", () => {
     assert.strictEqual(handleReportTaskBatchDragEnd(), true);
   });
 
-  it("ignores unmatched task batch drag and edit events", async () => {
+  it("ignores unmatched task batch drag events", async () => {
     clearReportTaskBatchDragState();
     const unmatched = { closest: () => null };
     assert.strictEqual(handleReportTaskBatchDragStart({ target: unmatched }), false);
@@ -226,7 +208,6 @@ describe("report task batch actions", () => {
     assert.strictEqual(handleReportTaskBatchDragLeave({ target: unmatched }), false);
     assert.strictEqual(await handleReportTaskBatchDrop({ target: unmatched }), false);
     assert.strictEqual(handleReportTaskBatchDragEnd(), false);
-    assert.strictEqual(await handleReportTaskBatchNameChange({ target: unmatched }), false);
   });
 
   it("ignores task batch drops onto the source batch", async () => {

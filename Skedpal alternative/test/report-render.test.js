@@ -367,8 +367,9 @@ describe("report render", () => {
     const sectionButtons = findAllByTestAttr(domRefs.reportList, "report-section-button");
     assert.ok(batchCard);
     assert.strictEqual(rows.length, 1);
-    assert.strictEqual(name.value, "Parents errands");
-    assert.strictEqual(name.attributes["data-report-task-batch-name-input"], "parents-errands");
+    assert.strictEqual(name.textContent, "Parents errands");
+    assert.strictEqual(name.attributes["data-report-task-batch-name-input"], undefined);
+    assert.strictEqual(name.tagName, "DIV");
     assert.strictEqual(rows[0].attributes["data-report-task-batch-group"], "parents-errands");
     assert.strictEqual(rows[0].dataset.scheduleGroupName, "Parents errands");
     assert.strictEqual(count.textContent, "2 tasks");
@@ -448,7 +449,8 @@ describe("report render", () => {
     const label = findByTestAttr(card, "report-task-batch-task-label");
     assert.strictEqual(count.textContent, "1 task");
     assert.strictEqual(duration.textContent, "15m");
-    assert.strictEqual(name.value, "solo-group");
+    assert.strictEqual(name.textContent, "solo-group");
+    assert.strictEqual(name.attributes["data-report-task-batch-name-input"], undefined);
     assert.strictEqual(chip.dataset.taskBatchTaskId, "");
     assert.strictEqual(chip.dataset.priority, "0");
     assert.strictEqual(label.textContent, "Untitled task");

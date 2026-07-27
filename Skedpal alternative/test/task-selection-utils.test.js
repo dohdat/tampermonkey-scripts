@@ -10,6 +10,7 @@ import {
   getSelectedTaskCards,
   handleTaskSelectionDocumentClick,
   handleTaskSelectionClick,
+  registerTaskSelectionChangeListener,
   refreshTaskSelectionUi,
   selectAllVisibleTasks,
   selectSingleTask,
@@ -371,6 +372,29 @@ describe("task selection utils", () => {
     toggleTaskSelection("t2");
     refreshTaskSelectionUi();
 
+    assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), true);
+    assert.strictEqual(domRefs.taskSelectionCount.textContent, "2 selected");
+  });
+
+  it("notifies selection listeners before rendering the multi-select banner", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    let listenerSelection = [];
+    const cleanup = registerTaskSelectionChangeListener((selectedIds) => {
+      listenerSelection = selectedIds;
+      if (selectedIds.length >= 2) {
+        state.bulkEditActive = true;
+      }
+    });
+
+    try {
+      toggleTaskSelection("t1");
+      toggleTaskSelection("t2");
+    } finally {
+      cleanup();
+    }
+
+    assert.deepStrictEqual(listenerSelection, ["t1", "t2"]);
     assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), true);
     assert.strictEqual(domRefs.taskSelectionCount.textContent, "2 selected");
   });

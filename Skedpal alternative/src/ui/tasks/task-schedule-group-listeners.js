@@ -16,7 +16,15 @@ function handleTaskScheduleGroupClearClick(domRefs) {
   if (!domRefs.taskScheduleGroupNameInput) {return;}
   domRefs.taskScheduleGroupNameInput.value = "";
   domRefs.taskScheduleGroupNameInput.dispatchEvent(new Event("input", { bubbles: true }));
-  domRefs.taskScheduleGroupNameInput.focus();
+  openTaskScheduleGroupPanel(domRefs);
+}
+
+function handleTaskScheduleGroupSearchClearClick(domRefs) {
+  const searchInput = domRefs.taskScheduleGroupSearchInput || domRefs.taskScheduleGroupNameInput;
+  if (!searchInput) {return;}
+  searchInput.value = "";
+  searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+  searchInput.focus?.({ preventScroll: true });
 }
 
 function selectTaskScheduleGroupOption(domRefs, option) {
@@ -35,17 +43,27 @@ function selectTaskScheduleGroupOption(domRefs, option) {
 
 export function setupTaskScheduleGroupListeners(domRefs, cleanupFns, options = {}) {
   const input = domRefs.taskScheduleGroupNameInput;
+  const trigger = domRefs.taskScheduleGroupTrigger || input;
+  const searchInput = domRefs.taskScheduleGroupSearchInput || input;
   const clearBtn = domRefs.taskScheduleGroupClearBtn;
+  const searchClearBtn = domRefs.taskScheduleGroupSearchClearBtn;
   if (!input || !clearBtn) {return;}
   const inputWrapTestId = options.inputWrapTestId || "task-schedule-group-input-wrap";
   const syncScheduleGroupClear = () => {
     syncTaskScheduleGroupIdFromName(domRefs, state.tasksCache);
     syncTaskScheduleGroupClearButton(input, clearBtn, toggleClearButtonVisibility, domRefs.taskScheduleGroupIdInput);
-    filterTaskScheduleGroupOptions(domRefs, input.value || "");
   };
-  const handleInputFocus = () => openTaskScheduleGroupPanel(domRefs);
-  const handleInputClick = () => openTaskScheduleGroupPanel(domRefs);
+  const handleSearchInput = () => {
+    filterTaskScheduleGroupOptions(domRefs, searchInput.value || "");
+  };
+  const handleSearchKeydown = (event) => {
+    if (event?.key !== "Enter") {return;}
+    event.preventDefault?.();
+    event.stopPropagation?.();
+  };
+  const handleTriggerClick = () => openTaskScheduleGroupPanel(domRefs);
   const handleClearClick = () => handleTaskScheduleGroupClearClick(domRefs);
+  const handleSearchClearClick = () => handleTaskScheduleGroupSearchClearClick(domRefs);
   const repositionOpenPanel = () => {
     if (domRefs.taskScheduleGroupPanel?.classList?.contains?.("hidden")) {return;}
     positionTaskScheduleGroupPanel(domRefs);
@@ -63,9 +81,12 @@ export function setupTaskScheduleGroupListeners(domRefs, cleanupFns, options = {
   };
   input.addEventListener("input", syncScheduleGroupClear);
   input.addEventListener("change", syncScheduleGroupClear);
-  input.addEventListener("focus", handleInputFocus);
-  input.addEventListener("click", handleInputClick);
+  trigger.addEventListener("focus", handleTriggerClick);
+  trigger.addEventListener("click", handleTriggerClick);
+  searchInput.addEventListener("input", handleSearchInput);
+  searchInput.addEventListener("keydown", handleSearchKeydown);
   clearBtn.addEventListener("click", handleClearClick);
+  searchClearBtn?.addEventListener?.("click", handleSearchClearClick);
   domRefs.taskScheduleGroupOptions?.addEventListener?.("click", handleOptionClick);
   document.addEventListener("mousedown", handleDocumentMouseDown);
   globalThis.window?.addEventListener?.("resize", repositionOpenPanel);
@@ -73,9 +94,12 @@ export function setupTaskScheduleGroupListeners(domRefs, cleanupFns, options = {
   syncScheduleGroupClear();
   cleanupFns.push(() => input.removeEventListener("input", syncScheduleGroupClear));
   cleanupFns.push(() => input.removeEventListener("change", syncScheduleGroupClear));
-  cleanupFns.push(() => input.removeEventListener("focus", handleInputFocus));
-  cleanupFns.push(() => input.removeEventListener("click", handleInputClick));
+  cleanupFns.push(() => trigger.removeEventListener("focus", handleTriggerClick));
+  cleanupFns.push(() => trigger.removeEventListener("click", handleTriggerClick));
+  cleanupFns.push(() => searchInput.removeEventListener("input", handleSearchInput));
+  cleanupFns.push(() => searchInput.removeEventListener("keydown", handleSearchKeydown));
   cleanupFns.push(() => clearBtn.removeEventListener("click", handleClearClick));
+  cleanupFns.push(() => searchClearBtn?.removeEventListener?.("click", handleSearchClearClick));
   cleanupFns.push(() => domRefs.taskScheduleGroupOptions?.removeEventListener?.("click", handleOptionClick));
   cleanupFns.push(() => document.removeEventListener("mousedown", handleDocumentMouseDown));
   cleanupFns.push(() => globalThis.window?.removeEventListener?.("resize", repositionOpenPanel));

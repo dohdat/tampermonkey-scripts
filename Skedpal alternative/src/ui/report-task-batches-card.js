@@ -102,16 +102,13 @@ function buildTaskBatchRow(row) {
   header.className = "flex flex-wrap items-center justify-between gap-2";
   header.setAttribute("data-test-skedpal", "report-task-batch-header");
 
-  const name = document.createElement("input");
-  name.type = "text";
-  name.value = row.groupName;
+  const name = document.createElement("div");
   name.className =
-    "min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold text-lime-200 outline-none transition-colors hover:border-slate-700 focus:border-lime-400/70 focus:bg-slate-900/70";
+    "min-w-0 flex-1 truncate px-1 py-0.5 text-sm font-semibold text-lime-200";
   name.setAttribute("data-test-skedpal", "report-task-batch-name");
-  name.setAttribute("data-report-task-batch-name-input", row.groupId);
   name.dataset.scheduleGroupId = row.groupId;
   name.dataset.scheduleGroupName = row.groupName;
-  name.setAttribute("aria-label", `Edit task batch name: ${row.groupName}`);
+  name.textContent = row.groupName;
 
   const count = document.createElement("div");
   count.className = "text-xs text-slate-400";

@@ -94,15 +94,6 @@ export function buildReportTaskBatchMoveUpdate(task, targetGroupId, targetGroupN
   };
 }
 
-export function buildReportTaskBatchRenameUpdates(tasks = [], groupId, nextName) {
-  const normalizedGroupId = String(groupId || "").trim();
-  if (!normalizedGroupId) {return [];}
-  const scheduleGroupName = normalizeBatchName(nextName, normalizedGroupId);
-  return (Array.isArray(tasks) ? tasks : [])
-    .filter((task) => getScheduleGroupId(task) === normalizedGroupId)
-    .map((task) => ({ ...task, scheduleGroupName }));
-}
-
 function resolveTaskBatchDropElement(target) {
   const element = target?.closest?.("[data-report-task-batch-group]");
   const targetGroupId = element?.dataset?.scheduleGroupId || "";
@@ -177,16 +168,5 @@ export async function handleReportTaskBatchDrop(event) {
 export function handleReportTaskBatchDragEnd() {
   if (!draggedTaskId && !dragSource && !dropTarget) {return false;}
   clearReportTaskBatchDragState();
-  return true;
-}
-
-export async function handleReportTaskBatchNameChange(event) {
-  const input = event.target.closest?.("[data-report-task-batch-name-input]");
-  const groupId = input?.dataset?.scheduleGroupId || "";
-  if (!input || !groupId) {return false;}
-  const updates = buildReportTaskBatchRenameUpdates(state.tasksCache, groupId, input.value);
-  const nextName = updates[0]?.scheduleGroupName || normalizeBatchName(input.value, groupId);
-  input.value = nextName;
-  await persistBatchUpdates(updates);
   return true;
 }

@@ -471,12 +471,14 @@ describe("app shell layout", () => {
     assert.ok(bulkEditDurationSyncIndex < bulkEditMinBlockIndex);
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-zone-field"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-zone-input"'));
+    assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-task-batch-field"'));
+    assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-task-batch-input"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-timemap-overrides"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-footer"'));
     assert.ok(!markup.includes('data-test-skedpal="task-bulk-edit-date-action"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-duplicate"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-reminder"'));
-    assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-schedule-group"'));
+    assert.ok(!markup.includes('data-test-skedpal="task-bulk-edit-schedule-group"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-complete"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-delete"'));
     assert.ok(!markup.includes('data-test-skedpal="task-bulk-edit-more-action"'));
@@ -486,7 +488,8 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-selection-schedule-group"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="task-selection-move-to"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="task-selection-schedule-group"'));
-    assert.ok(indexMarkup.includes('data-test-skedpal="task-bulk-edit-schedule-group"'));
+    assert.ok(indexMarkup.includes('data-test-skedpal="task-bulk-edit-task-batch-input"'));
+    assert.ok(!indexMarkup.includes('data-test-skedpal="task-bulk-edit-schedule-group"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="task-bulk-edit-timemap-overrides"'));
     const priorityIndex = markup.indexOf('data-test-skedpal="task-selection-priority"');
     const moveToIndex = markup.indexOf('data-test-skedpal="task-selection-move-to"');
@@ -791,12 +794,14 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-settings-section="skills"'));
     assert.ok(markup.includes('data-settings-section="timemaps"'));
     assert.ok(markup.includes('data-settings-section="zones"'));
+    assert.ok(markup.includes('data-settings-section="task-batches"'));
     assert.ok(markup.includes('data-settings-section="general"'));
     assert.ok(markup.includes('class="hidden w-full rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"\n                data-test-skedpal="settings-section-button"\n                data-settings-section="skills"\n                aria-pressed="false"\n                hidden'));
     assert.ok(markup.includes('data-settings-panel="templates"'));
     assert.ok(markup.includes('data-settings-panel="skills"'));
     assert.ok(markup.includes('data-settings-panel="timemaps"'));
     assert.ok(markup.includes('data-settings-panel="zones"'));
+    assert.ok(markup.includes('data-settings-panel="task-batches"'));
     assert.ok(markup.includes('data-settings-panel="general"'));
     assert.ok(markup.includes('data-test-skedpal="settings-codex-features"'));
     assert.ok(markup.includes('data-test-skedpal="codex-chat-enabled-checkbox"'));
@@ -808,11 +813,13 @@ describe("app shell layout", () => {
     const templatesIndex = markup.indexOf('data-settings-section="templates"');
     const timemapsIndex = markup.indexOf('data-settings-section="timemaps"');
     const zonesIndex = markup.indexOf('data-settings-section="zones"');
+    const taskBatchesIndex = markup.indexOf('data-settings-section="task-batches"');
     const skillsIndex = markup.indexOf('data-settings-section="skills"');
     assert.ok(generalIndex < templatesIndex);
     assert.ok(templatesIndex < timemapsIndex);
     assert.ok(timemapsIndex < zonesIndex);
-    assert.ok(zonesIndex < skillsIndex);
+    assert.ok(zonesIndex < taskBatchesIndex);
+    assert.ok(taskBatchesIndex < skillsIndex);
     assert.ok(markup.includes('data-test-skedpal="settings-chat-skills"'));
     assert.ok(markup.includes('data-test-skedpal="chat-skill-add"'));
     assert.ok(markup.includes('data-test-skedpal="chat-skill-modal"'));
@@ -1069,17 +1076,28 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('id="task-zone-max-day"'));
     assert.ok(markup.includes('id="task-zone-max-week"'));
     assert.ok(markup.includes('id="task-zone-list"'));
+  });
+
+  it("adds task batch settings between zones and skills", () => {
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    assert.ok(markup.includes('data-test-skedpal="settings-task-batches" data-settings-panel="task-batches"'));
     assert.ok(markup.includes('data-test-skedpal="task-batches-section"'));
     assert.ok(markup.includes('data-test-skedpal="task-batches-grid"'));
     assert.ok(markup.includes('data-test-skedpal="task-batch-actions"'));
     assert.ok(markup.includes('data-test-skedpal="task-batch-new"'));
     assert.ok(markup.includes("Add task batch"));
+    const taskBatchesGridIndex = markup.indexOf('data-test-skedpal="task-batches-grid"');
+    const taskBatchesActionsIndex = markup.indexOf('data-test-skedpal="task-batch-actions"', taskBatchesGridIndex);
+    const taskBatchesSubtitleIndex = markup.indexOf('data-test-skedpal="task-batches-subtitle"', taskBatchesGridIndex);
+    assert.ok(taskBatchesGridIndex !== -1 && taskBatchesActionsIndex !== -1 && taskBatchesSubtitleIndex !== -1);
+    assert.ok(taskBatchesActionsIndex < taskBatchesSubtitleIndex);
     assert.ok(markup.includes('id="task-batch-modal"'));
     assert.ok(markup.includes('data-test-skedpal="task-batch-modal"'));
     assert.ok(markup.includes('id="task-batch-form"'));
     assert.ok(markup.includes('id="task-batch-name"'));
     assert.ok(markup.includes('id="task-batch-list"'));
-    assert.ok(markup.indexOf('data-test-skedpal="task-zone-list"') < markup.indexOf('data-test-skedpal="task-batches-section"'));
+    assert.ok(markup.indexOf('data-settings-panel="zones"') < markup.indexOf('data-settings-panel="task-batches"'));
   });
 
   it("uses compact week-calendar rules for narrower desktop widths", () => {

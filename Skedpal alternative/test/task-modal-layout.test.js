@@ -50,6 +50,9 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-schedule-group-id"'));
     assert.ok(markup.includes('data-test-skedpal="task-schedule-group-wrap"'));
     assert.ok(markup.includes('data-test-skedpal="task-schedule-group-name"'));
+    assert.ok(markup.includes('data-test-skedpal="task-schedule-group-trigger"'));
+    assert.ok(markup.includes('data-test-skedpal="task-schedule-group-summary"'));
+    assert.ok(markup.includes('data-test-skedpal="task-schedule-group-search"'));
     assert.ok(markup.includes('data-test-skedpal="task-schedule-group-options"'));
     assert.ok(markup.includes('data-test-skedpal="task-schedule-group-clear"'));
     assert.ok(markup.includes('data-test-skedpal="task-subsection-search"'));
@@ -87,8 +90,11 @@ describe("task modal layout", () => {
       assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-wrap"'));
       assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-options"'));
       assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-label">Task batch</span>'));
-      assert.ok(sourceMarkup.includes('placeholder="Choose or type a batch"'));
+      assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-trigger"'));
+      assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-summary"'));
+      assert.ok(sourceMarkup.includes('placeholder="Search..."'));
       assert.ok(sourceMarkup.includes('aria-label="Clear task batch"'));
+      assert.ok(sourceMarkup.includes('aria-label="Clear task batch search"'));
       assert.ok(sourceMarkup.includes('class="modal-close-btn field-clear-btn hidden"'));
       assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-clear-icon"'));
       assert.ok(sourceMarkup.includes('data-test-skedpal="subsection-task-zone-select"'));
@@ -266,8 +272,10 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-repeat-weekly-count-wrap:has(.task-repeat-weekly-gap-input){width:var(--size-70px)}"));
     assert.ok(styles.includes("select.field-input option,select.field-input optgroup{background:var(--color-slate-900);color:var(--color-slate-200)}"));
     assert.ok(styles.includes(".task-subsection-search-panel{z-index:120;border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.7)!important;border-radius:var(--radius-ui-sm);background:var(--color-slate-900);box-shadow:var(--shadow-card);padding:var(--space-0-35);isolation:isolate}"));
+    assert.ok(styles.includes(".task-subsection-search-clear{position:absolute;right:var(--space-0-55);top:calc(50% - var(--space-0-15));"));
     assert.ok(styles.includes(".task-subsection-search-panel .field-input{border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.78);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.55);box-shadow:none}"));
     assert.ok(styles.includes(".task-subsection-search-option{display:flex;align-items:center;min-height:var(--space-2-25);border:var(--size-1px) solid transparent!important;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.6);padding:var(--space-0-6) var(--space-0-75);color:var(--color-slate-200);font-weight:var(--font-weight-semibold);line-height:var(--line-height-tight);transition:background-color var(--motion-base) ease,border-color var(--motion-base) ease;text-align:left}"));
+    assert.ok(styles.includes(".task-subsection-search-option.hidden,.task-subsection-search-option[hidden]{display:none}"));
     assert.ok(styles.includes(".task-subsection-search-option--active{border-color:var(--color-lime-400)!important;background:rgba(var(--color-slate-800-rgb),.9)}"));
     assert.ok(styles.includes(".task-schedule-group-panel--floating{position:fixed!important;right:auto!important;z-index:calc(var(--z-modal) + 6);overflow-y:auto}"));
     assert.ok(styles.includes(".btn:disabled{cursor:not-allowed;opacity:.5;box-shadow:none}"));

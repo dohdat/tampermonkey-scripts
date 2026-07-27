@@ -6,6 +6,7 @@ import {
   normalizeTaskBatches,
   renderTaskBatches
 } from "../src/ui/task-batches.js";
+import { TASK_CACHE_UPDATED_EVENT } from "../src/ui/constants.js";
 import { state } from "../src/ui/state/page-state.js";
 
 class FakeClassList {
@@ -212,6 +213,48 @@ describe("task batch settings modal", () => {
     renderTaskBatches();
     assert.strictEqual(root.getElementById("task-batch-list").children.length, 1);
     assert.strictEqual(root.getElementById("task-batch-list").children[0].textContent, "No task batches yet.");
+  });
+
+  it("refreshes existing assigned batches when the task cache loads", () => {
+    const root = global.document;
+    const windowListeners = {};
+    global.window = {
+      confirm: () => true,
+      addEventListener(type, handler) {
+        windowListeners[type] = handler;
+      },
+      removeEventListener(type, handler) {
+        if (windowListeners[type] === handler) {
+          delete windowListeners[type];
+        }
+      }
+    };
+    const cleanup = initTaskBatchesSettings(
+      () => Promise.resolve(),
+      { saveTasksFn: () => Promise.resolve(), loadTasksFn: () => Promise.resolve() }
+    );
+    const list = root.getElementById("task-batch-list");
+    assert.strictEqual(list.children.length, 1);
+    assert.strictEqual(list.children[0].dataset.testSkedpal, "task-batch-empty");
+
+    state.tasksCache = [
+      {
+        id: "task-1",
+        scheduleGroupId: "batch-kitchen",
+        scheduleGroupName: "Kitchen",
+        scheduleGroupMode: "same-day"
+      }
+    ];
+    windowListeners[TASK_CACHE_UPDATED_EVENT]();
+
+    assert.strictEqual(list.children.length, 1);
+    assert.strictEqual(list.children[0].dataset.testSkedpal, "task-batch-card");
+    assert.strictEqual(list.children[0].children[0].children[0].textContent, "Kitchen");
+    assert.strictEqual(list.children[0].children[1].dataset.batchEdit, "batch-kitchen");
+    assert.strictEqual(list.children[0].children[2].dataset.batchDelete, "batch-kitchen");
+
+    cleanup();
+    assert.strictEqual(windowListeners[TASK_CACHE_UPDATED_EVENT], undefined);
   });
 
   it("opens add flow and saves a new task batch", async () => {

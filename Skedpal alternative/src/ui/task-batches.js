@@ -1,5 +1,6 @@
 import { saveSettings, saveTasks } from "../data/db.js";
 import {
+  TASK_CACHE_UPDATED_EVENT,
   TASK_SCHEDULE_GROUP_MODE_SAME_DAY,
   editIconSvg,
   removeIconSvg
@@ -248,6 +249,30 @@ function confirmTaskBatchDelete(batchName) {
   return window.confirm(`Delete task batch "${batchName}"? Assigned tasks will be removed from this batch.`);
 }
 
+function handleTaskBatchesTaskCacheUpdated() {
+  updateTaskBatchesSettingsUi();
+}
+
+function registerTaskBatchSettingsListeners(
+  nodes,
+  { handleNewClick, handleCancelClick, handleModalClick, handleSubmit, handleListClick }
+) {
+  nodes.newBtn?.addEventListener("click", handleNewClick);
+  nodes.closeButtons.forEach((button) => button.addEventListener("click", handleCancelClick));
+  nodes.modal.addEventListener("click", handleModalClick);
+  nodes.form.addEventListener("submit", handleSubmit);
+  nodes.list.addEventListener("click", handleListClick);
+  window.addEventListener?.(TASK_CACHE_UPDATED_EVENT, handleTaskBatchesTaskCacheUpdated);
+  return () => {
+    nodes.newBtn?.removeEventListener("click", handleNewClick);
+    nodes.closeButtons.forEach((button) => button.removeEventListener("click", handleCancelClick));
+    nodes.modal.removeEventListener("click", handleModalClick);
+    nodes.form.removeEventListener("submit", handleSubmit);
+    nodes.list.removeEventListener("click", handleListClick);
+    window.removeEventListener?.(TASK_CACHE_UPDATED_EVENT, handleTaskBatchesTaskCacheUpdated);
+  };
+}
+
 export function initTaskBatchesSettings(persistSettings, options = {}) {
   const nodes = getTaskBatchNodes();
   if (!nodes.list || !nodes.form || !nodes.modal) {return () => {};}
@@ -313,18 +338,16 @@ export function initTaskBatchesSettings(persistSettings, options = {}) {
       onClose: handleCancelClick
     }
   ]);
-  nodes.newBtn?.addEventListener("click", handleNewClick);
-  nodes.closeButtons.forEach((button) => button.addEventListener("click", handleCancelClick));
-  nodes.modal.addEventListener("click", handleModalClick);
-  nodes.form.addEventListener("submit", handleSubmit);
-  nodes.list.addEventListener("click", handleListClick);
+  const cleanupListeners = registerTaskBatchSettingsListeners(nodes, {
+    handleNewClick,
+    handleCancelClick,
+    handleModalClick,
+    handleSubmit,
+    handleListClick
+  });
   updateTaskBatchesSettingsUi();
   return () => {
-    nodes.newBtn?.removeEventListener("click", handleNewClick);
-    nodes.closeButtons.forEach((button) => button.removeEventListener("click", handleCancelClick));
-    nodes.modal.removeEventListener("click", handleModalClick);
-    nodes.form.removeEventListener("submit", handleSubmit);
-    nodes.list.removeEventListener("click", handleListClick);
+    cleanupListeners();
     cleanupKeyboardShortcuts();
   };
 }

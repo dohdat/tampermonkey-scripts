@@ -26,6 +26,7 @@ export function getBulkEditNodes() {
     minBlockDecreaseBtn: domRefs.taskBulkEditMinBlockDecreaseBtn,
     timeMapMode: domRefs.taskBulkEditTimeMapMode,
     zoneInput: domRefs.taskBulkEditZoneInput,
+    taskBatchInput: domRefs.taskBulkEditTaskBatchInput,
     moveToTrigger: domRefs.taskBulkEditMoveToTrigger,
     moveToSummary: domRefs.taskBulkEditMoveToSummary,
     moveToPanel: domRefs.taskBulkEditMoveToPanel,

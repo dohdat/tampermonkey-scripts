@@ -3040,6 +3040,11 @@ describe("global search", () => {
         ],
         work: [{ id: "bugs", name: "Bugs" }]
       },
+      taskBatches: [
+        { id: "batch-outside", name: "Outside" },
+        { id: "batch-kitchen", name: "Kitchen" },
+        { id: "batch-aquarium", name: "Aquarium" }
+      ],
       zones: [{ id: "zone-home", name: "Home zone" }]
     };
     invalidateGlobalSearchEntriesCache();
@@ -3392,6 +3397,44 @@ describe("global search", () => {
     assert.strictEqual(parallelOption.attributes["data-skedpal-tooltip"], "Tasks whose subtasks can be scheduled in parallel.");
     assert.strictEqual(sequentialOption.attributes["data-skedpal-tooltip"], "Tasks whose subtasks are scheduled in order.");
     assert.strictEqual(sequentialSingleOption.attributes["data-skedpal-tooltip"], "Tasks that schedule only one subtask at a time.");
+
+    const taskBatchToggle = findByTestAttr(findFilterGroup(filters, "taskBatch"), "global-search-filter-category-toggle");
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: taskBatchToggle
+    });
+    const openedTaskBatchGroup = findFilterGroup(filters, "taskBatch");
+    const taskBatchSearchInput = findByTestAttr(openedTaskBatchGroup, "global-search-filter-option-search-input");
+    assert.ok(taskBatchSearchInput);
+    assert.strictEqual(global.document.activeElement, taskBatchSearchInput);
+    const openedTaskBatchOptions = findAllByTestAttr(openedTaskBatchGroup, "global-search-filter-option");
+    const kitchenOption = openedTaskBatchOptions.find((node) => node.dataset.globalSearchFilterValue === "batch-kitchen");
+    const aquariumOption = openedTaskBatchOptions.find((node) => node.dataset.globalSearchFilterValue === "batch-aquarium");
+    const outsideOption = openedTaskBatchOptions.find((node) => node.dataset.globalSearchFilterValue === "batch-outside");
+    assert.strictEqual(kitchenOption.dataset.globalSearchFilterOptionSearchText, "kitchen");
+    taskBatchSearchInput.value = "kitchen";
+    filters.listeners.input({
+      ...createHandledEvent(),
+      target: taskBatchSearchInput
+    });
+    assert.strictEqual(kitchenOption.hidden, false);
+    assert.strictEqual(aquariumOption.hidden, true);
+    assert.strictEqual(outsideOption.hidden, true);
+    const taskBatchSearchClear = findByTestAttr(openedTaskBatchGroup, "global-search-filter-option-search-clear");
+    assert.strictEqual(taskBatchSearchClear.hidden, false);
+    filters.listeners.click({
+      ...createHandledEvent(),
+      target: taskBatchSearchClear
+    });
+    assert.strictEqual(taskBatchSearchInput.value, "");
+    assert.strictEqual(aquariumOption.hidden, false);
+    assert.strictEqual(taskBatchSearchClear.hidden, true);
+    taskBatchSearchInput.value = "missing";
+    filters.listeners.input({
+      ...createHandledEvent(),
+      target: taskBatchSearchInput
+    });
+    assert.strictEqual(findByTestAttr(openedTaskBatchGroup, "global-search-filter-option-search-empty")?.hidden, false);
     filters.listeners.click({ target: attachmentsOption });
     assert.deepStrictEqual(
       findAllGlobalSearchResults(results).map((node) => node.dataset.globalSearchEntryId),

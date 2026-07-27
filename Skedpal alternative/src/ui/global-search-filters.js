@@ -8,7 +8,11 @@ import {
   priorityFlagFilledIconSvg
 } from "./constants.js";
 import { getDynamicGlobalSearchFilterOptions } from "./global-search-filter-options.js";
-import { createGlobalSearchFilterEmptyState } from "./global-search-filter-search.js";
+import {
+  createGlobalSearchFilterEmptyState,
+  filterGlobalSearchFilterCategoryOptions,
+  normalizeGlobalSearchFilterOptionSearchText
+} from "./global-search-filter-search.js";
 import { createGlobalSearchSavedFiltersSection } from "./global-search-filter-saved-section.js";
 import { toDateInputValue } from "./date-picker-utils.js";
 
@@ -110,6 +114,10 @@ function appendGlobalSearchFilterOptionMarker(button, iconType) {
   button.appendChild(marker);
 }
 
+function getGlobalSearchFilterOptionSearchText(option) {
+  return normalizeGlobalSearchFilterOptionSearchText(`${option.label || ""} ${option.meta || ""}`);
+}
+
 function createGlobalSearchFilterOptionButton(definition, option, selectedValue) {
   const button = document.createElement("button");
   const selected = Array.isArray(selectedValue)
@@ -150,8 +158,10 @@ function createGlobalSearchFilterOptionButton(definition, option, selectedValue)
 
   button.dataset.globalSearchFilter = definition.id;
   button.dataset.globalSearchFilterValue = option.value;
+  button.dataset.globalSearchFilterOptionSearchText = getGlobalSearchFilterOptionSearchText(option);
   button.setAttribute("data-global-search-filter", definition.id);
   button.setAttribute("data-global-search-filter-value", option.value);
+  button.setAttribute("data-global-search-filter-option-search-text", button.dataset.globalSearchFilterOptionSearchText);
   button.setAttribute("data-test-skedpal", "global-search-filter-option");
   button.setAttribute("data-global-search-filter-option-test", `global-search-filter-option-${definition.id}`);
   button.setAttribute("role", "option");
@@ -308,6 +318,50 @@ function getGlobalSearchVisibleCategoryOptions(category) {
   return category.options;
 }
 
+function isGlobalSearchSearchableFilterCategory(category) {
+  return category.definition.id === "taskBatch";
+}
+
+function createGlobalSearchFilterCategorySearch(category) {
+  const wrap = document.createElement("div");
+  wrap.className = "global-search-filter-option-search-wrap";
+  wrap.setAttribute("data-test-skedpal", "global-search-filter-option-search-wrap");
+
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "field-input global-search-filter-option-search-input";
+  input.placeholder = `Search ${category.label.toLowerCase()}`;
+  input.dataset.globalSearchFilterOptionSearchInput = "true";
+  input.dataset.globalSearchFilterOptionSearchInputCategory = category.id;
+  input.setAttribute("data-global-search-filter-option-search-input", "true");
+  input.setAttribute("data-global-search-filter-option-search-input-category", category.id);
+  input.setAttribute("data-test-skedpal", "global-search-filter-option-search-input");
+  input.setAttribute("aria-label", `Search ${category.label}`);
+  input.setAttribute("autocomplete", "off");
+  input.setAttribute("data-skedpal-tooltip-ignore", "true");
+  wrap.appendChild(input);
+
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.className = "global-search-filter-option-search-clear hidden";
+  clear.innerHTML = closeIconSvg;
+  clear.dataset.globalSearchFilterOptionSearchClear = "true";
+  clear.setAttribute("data-global-search-filter-option-search-clear", "true");
+  clear.setAttribute("data-test-skedpal", "global-search-filter-option-search-clear");
+  clear.setAttribute("aria-label", `Clear ${category.label} search`);
+  wrap.appendChild(clear);
+
+  const empty = createGlobalSearchFilterEmptyState();
+  empty.className += " hidden";
+  empty.hidden = true;
+  empty.dataset.globalSearchFilterOptionSearchEmpty = "true";
+  empty.setAttribute("data-global-search-filter-option-search-empty", "true");
+  empty.setAttribute("data-test-skedpal", "global-search-filter-option-search-empty");
+  wrap.appendChild(empty);
+
+  return wrap;
+}
+
 function createGlobalSearchFilterCategoryOptions(category, controller) {
   const options = getGlobalSearchVisibleCategoryOptions(category);
   const list = document.createElement("div");
@@ -339,7 +393,14 @@ function createGlobalSearchFilterCategoryPopover(category, controller, open) {
     popover.appendChild(createGlobalSearchFilterEmptyState());
     return popover;
   }
+  if (open && isGlobalSearchSearchableFilterCategory(category)) {
+    popover.appendChild(createGlobalSearchFilterCategorySearch(category));
+  }
   popover.appendChild(optionsList);
+  if (open && isGlobalSearchSearchableFilterCategory(category)) {
+    const searchInput = popover.querySelector?.("[data-global-search-filter-option-search-input]");
+    filterGlobalSearchFilterCategoryOptions(searchInput);
+  }
   if (showCustomRange) {
     appendGlobalSearchDeadlineCustomRange(popover, controller);
   }

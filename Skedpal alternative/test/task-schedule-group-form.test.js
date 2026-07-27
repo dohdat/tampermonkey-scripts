@@ -303,7 +303,11 @@ describe("task schedule group form", () => {
         taskScheduleGroupEmptyState: emptyState
       }, "aqua"), true);
       assert.strictEqual(options.children[0].classList.contains("hidden"), false);
+      assert.strictEqual(options.children[0].hidden, false);
+      assert.strictEqual(options.children[0].attributes["aria-hidden"], "false");
       assert.strictEqual(options.children[1].classList.contains("hidden"), true);
+      assert.strictEqual(options.children[1].hidden, true);
+      assert.strictEqual(options.children[1].attributes["aria-hidden"], "true");
       assert.strictEqual(emptyState.classList.contains("hidden"), true);
 
       filterTaskScheduleGroupOptions({
@@ -312,7 +316,9 @@ describe("task schedule group form", () => {
       }, "missing");
 
       assert.strictEqual(options.children[0].classList.contains("hidden"), true);
+      assert.strictEqual(options.children[0].hidden, true);
       assert.strictEqual(options.children[1].classList.contains("hidden"), true);
+      assert.strictEqual(options.children[1].hidden, true);
       assert.strictEqual(emptyState.classList.contains("hidden"), false);
     });
   });
@@ -452,6 +458,116 @@ describe("task schedule group form", () => {
       assert.strictEqual(input.attributes["aria-expanded"], "false");
       assert.strictEqual(clearBtn.classList.contains("hidden"), false);
       assert.strictEqual(clearBtn.hidden, false);
+    } finally {
+      cleanupFns.forEach((cleanup) => cleanup());
+      state.tasksCache = originalTasks;
+      global.document = originalDocument;
+    }
+  });
+
+  it("opens task batches from a trigger and searches inside the panel", () => {
+    const originalDocument = global.document;
+    const originalTasks = state.tasksCache;
+    const documentListeners = {};
+    global.document = {
+      addEventListener: (type, handler) => {
+        documentListeners[type] = handler;
+      },
+      removeEventListener: (type, handler) => {
+        if (documentListeners[type] === handler) {
+          delete documentListeners[type];
+        }
+      }
+    };
+    state.tasksCache = [
+      { scheduleGroupId: "diapers", scheduleGroupName: "Refill diapers/formula" },
+      { scheduleGroupId: "outside", scheduleGroupName: "Outside" }
+    ];
+
+    const input = new FakeElement();
+    const idInput = new FakeElement();
+    const trigger = new FakeElement();
+    const summary = new FakeElement();
+    const searchInput = new FakeElement();
+    const searchClearBtn = new FakeElement();
+    const panel = new FakeElement();
+    const options = new FakeElement();
+    const clearBtn = new FakeElement();
+    const emptyState = new FakeElement();
+    const diapersOption = new FakeElement();
+    diapersOption.dataset.scheduleGroupId = "diapers";
+    diapersOption.dataset.scheduleGroupName = "Refill diapers/formula";
+    diapersOption.dataset.scheduleGroupSearchText = "Refill diapers/formula";
+    diapersOption.textContent = "Refill diapers/formula";
+    diapersOption.closest = (selector) => (
+      selector === '[data-task-schedule-group-option="true"]' ? diapersOption : null
+    );
+    const outsideOption = new FakeElement();
+    outsideOption.dataset.scheduleGroupId = "outside";
+    outsideOption.dataset.scheduleGroupName = "Outside";
+    outsideOption.dataset.scheduleGroupSearchText = "Outside";
+    outsideOption.textContent = "Outside";
+    outsideOption.closest = (selector) => (
+      selector === '[data-task-schedule-group-option="true"]' ? outsideOption : null
+    );
+    options.children = [diapersOption, outsideOption];
+    const cleanupFns = [];
+
+    try {
+      setupTaskScheduleGroupListeners({
+        taskScheduleGroupNameInput: input,
+        taskScheduleGroupIdInput: idInput,
+        taskScheduleGroupTrigger: trigger,
+        taskScheduleGroupSummary: summary,
+        taskScheduleGroupSearchInput: searchInput,
+        taskScheduleGroupSearchClearBtn: searchClearBtn,
+        taskScheduleGroupPanel: panel,
+        taskScheduleGroupOptions: options,
+        taskScheduleGroupClearBtn: clearBtn,
+        taskScheduleGroupEmptyState: emptyState
+      }, cleanupFns);
+
+      trigger.dispatchEvent({ type: "click" });
+      assert.strictEqual(panel.classList.contains("hidden"), false);
+      assert.strictEqual(trigger.attributes["aria-expanded"], "true");
+
+      searchInput.value = "diapers";
+      searchInput.dispatchEvent({ type: "input" });
+      assert.strictEqual(diapersOption.classList.contains("hidden"), false);
+      assert.strictEqual(diapersOption.hidden, false);
+      assert.strictEqual(outsideOption.classList.contains("hidden"), true);
+      assert.strictEqual(outsideOption.hidden, true);
+      assert.strictEqual(searchClearBtn.classList.contains("hidden"), false);
+
+      searchClearBtn.dispatchEvent({ type: "click" });
+      assert.strictEqual(searchInput.value, "");
+      assert.strictEqual(outsideOption.classList.contains("hidden"), false);
+      assert.strictEqual(outsideOption.hidden, false);
+
+      let preventDefaultCalls = 0;
+      let stopPropagationCalls = 0;
+      searchInput.dispatchEvent({
+        type: "keydown",
+        key: "Enter",
+        preventDefault() {
+          preventDefaultCalls += 1;
+        },
+        stopPropagation() {
+          stopPropagationCalls += 1;
+        }
+      });
+      assert.strictEqual(preventDefaultCalls, 1);
+      assert.strictEqual(stopPropagationCalls, 1);
+
+      options.dispatchEvent({
+        type: "click",
+        target: diapersOption,
+        preventDefault() {}
+      });
+      assert.strictEqual(input.value, "Refill diapers/formula");
+      assert.strictEqual(idInput.value, "diapers");
+      assert.strictEqual(summary.textContent, "Refill diapers/formula");
+      assert.strictEqual(panel.classList.contains("hidden"), true);
     } finally {
       cleanupFns.forEach((cleanup) => cleanup());
       state.tasksCache = originalTasks;

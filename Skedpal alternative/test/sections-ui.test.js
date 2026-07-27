@@ -219,6 +219,10 @@ const elementIds = [
   "task-timemap-overrides",
   "task-schedule-group-id",
   "task-schedule-group-name",
+  "task-schedule-group-trigger",
+  "task-schedule-group-summary",
+  "task-schedule-group-search",
+  "task-schedule-group-search-clear",
   "task-schedule-group-panel",
   "task-schedule-group-options",
   "task-schedule-group-empty",
@@ -247,6 +251,9 @@ elementMap.set("subsection-show-empty-favorite", new FakeElement("input"));
 elementMap.set("task-priority", new FakeElement("select"));
 elementMap.set("task-schedule-group-id", new FakeElement("input"));
 elementMap.set("task-schedule-group-name", new FakeElement("input"));
+elementMap.set("task-schedule-group-trigger", new FakeElement("button"));
+elementMap.set("task-schedule-group-search", new FakeElement("input"));
+elementMap.set("task-schedule-group-search-clear", new FakeElement("button"));
 elementMap.set("task-schedule-group-clear", new FakeElement("button"));
 elementMap.set("task-subtask-schedule", new FakeElement("select"));
 elementMap.set("task-template-select", new FakeElement("select"));
@@ -325,6 +332,10 @@ const originalTaskFormDomRefs = {
   taskTimeMapOptions: domRefs.taskTimeMapOptions,
   taskScheduleGroupIdInput: domRefs.taskScheduleGroupIdInput,
   taskScheduleGroupNameInput: domRefs.taskScheduleGroupNameInput,
+  taskScheduleGroupTrigger: domRefs.taskScheduleGroupTrigger,
+  taskScheduleGroupSummary: domRefs.taskScheduleGroupSummary,
+  taskScheduleGroupSearchInput: domRefs.taskScheduleGroupSearchInput,
+  taskScheduleGroupSearchClearBtn: domRefs.taskScheduleGroupSearchClearBtn,
   taskScheduleGroupPanel: domRefs.taskScheduleGroupPanel,
   taskScheduleGroupOptions: domRefs.taskScheduleGroupOptions,
   taskScheduleGroupEmptyState: domRefs.taskScheduleGroupEmptyState,
@@ -398,6 +409,10 @@ function wireDomRefs() {
   domRefs.taskTimeMapOptions = elementMap.get("task-timemap-options");
   domRefs.taskScheduleGroupIdInput = elementMap.get("task-schedule-group-id");
   domRefs.taskScheduleGroupNameInput = elementMap.get("task-schedule-group-name");
+  domRefs.taskScheduleGroupTrigger = elementMap.get("task-schedule-group-trigger");
+  domRefs.taskScheduleGroupSummary = elementMap.get("task-schedule-group-summary");
+  domRefs.taskScheduleGroupSearchInput = elementMap.get("task-schedule-group-search");
+  domRefs.taskScheduleGroupSearchClearBtn = elementMap.get("task-schedule-group-search-clear");
   domRefs.taskScheduleGroupPanel = elementMap.get("task-schedule-group-panel");
   domRefs.taskScheduleGroupOptions = elementMap.get("task-schedule-group-options");
   domRefs.taskScheduleGroupEmptyState = elementMap.get("task-schedule-group-empty");

@@ -168,6 +168,7 @@ const elements = {
   "task-bulk-edit-min-block": new FakeElement(),
   "task-bulk-edit-timemap-mode": new FakeElement(),
   "task-bulk-edit-zone": new FakeElement(),
+  "task-bulk-edit-task-batch": new FakeElement(),
   "task-bulk-edit-move-to-wrap": new FakeElement(),
   "task-bulk-edit-move-to-trigger": new FakeElement(),
   "task-bulk-edit-move-to-summary": new FakeElement(),
@@ -213,6 +214,7 @@ const {
   runBulkEditReminderAction
 } = await import("../src/ui/tasks/task-bulk-edit-actions.js");
 const { parseBulkEditZoneValue } = await import("../src/ui/tasks/task-bulk-edit-zone.js");
+const { parseBulkEditTaskBatchValue } = await import("../src/ui/tasks/task-bulk-edit-task-batch.js");
 const { domRefs } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
@@ -263,6 +265,7 @@ describe("task bulk edit", () => {
     domRefs.taskBulkEditMinBlockInput = elements["task-bulk-edit-min-block"];
     domRefs.taskBulkEditTimeMapMode = elements["task-bulk-edit-timemap-mode"];
     domRefs.taskBulkEditZoneInput = elements["task-bulk-edit-zone"];
+    domRefs.taskBulkEditTaskBatchInput = elements["task-bulk-edit-task-batch"];
     domRefs.taskBulkEditMoveToTrigger = elements["task-bulk-edit-move-to-trigger"];
     domRefs.taskBulkEditMoveToSummary = elements["task-bulk-edit-move-to-summary"];
     domRefs.taskBulkEditMoveToPanel = elements["task-bulk-edit-move-to-panel"];
@@ -292,8 +295,9 @@ describe("task bulk edit", () => {
     state.bulkEditCleanup = null;
     state.bulkEditSelectionIds = [];
     state.bulkEditActive = false;
+    state.taskSelectionIds = new Set();
     state.sortableInstances = [];
-    state.settingsCache = { ...state.settingsCache, sections: [], subsections: {}, zones: [] };
+    state.settingsCache = { ...state.settingsCache, sections: [], subsections: {}, zones: [], taskBatches: [] };
     state.tasksTimeMapsCache = [];
     global.document.activeElement = null;
   });
@@ -433,6 +437,109 @@ describe("task bulk edit", () => {
     assert.strictEqual(parseBulkEditZoneValue(""), undefined);
     assert.strictEqual(parseBulkEditZoneValue("__skedpal_no_zone"), "");
     assert.strictEqual(parseBulkEditZoneValue("zone-focus"), "zone-focus");
+  });
+
+  it("sets task batches through bulk edit and clears scheduling metadata", () => {
+    const task = {
+      id: "task-batched",
+      priority: 3,
+      durationMin: 30,
+      minBlockMin: 30,
+      scheduleGroupId: "",
+      scheduleGroupName: "",
+      scheduleGroupMode: "",
+      timeMapIds: [],
+      scheduleStatus: "scheduled",
+      scheduledStart: "2026-01-02T10:00:00.000Z"
+    };
+    const values = {
+      priority: undefined,
+      deadline: undefined,
+      startFrom: undefined,
+      durationMin: undefined,
+      minBlockMin: undefined,
+      taskBatch: {
+        scheduleGroupId: "batch-house",
+        scheduleGroupName: "House work",
+        scheduleGroupMode: "same-day"
+      },
+      timeMapMode: "keep",
+      timeMapIds: []
+    };
+
+    const { updates, changed } = buildBulkEditUpdates([task], ["task-batched"], values);
+
+    assert.strictEqual(changed, true);
+    assert.strictEqual(updates[0].scheduleGroupId, "batch-house");
+    assert.strictEqual(updates[0].scheduleGroupName, "House work");
+    assert.strictEqual(updates[0].scheduleGroupMode, "same-day");
+    assert.strictEqual(updates[0].scheduleStatus, TASK_STATUS_UNSCHEDULED);
+    assert.strictEqual(updates[0].scheduledStart, null);
+  });
+
+  it("clears task batches through bulk edit and skips already unbatched tasks", () => {
+    const batchedTask = {
+      id: "task-batched",
+      priority: 3,
+      durationMin: 30,
+      minBlockMin: 30,
+      scheduleGroupId: "batch-house",
+      scheduleGroupName: "House work",
+      scheduleGroupMode: "same-day",
+      timeMapIds: []
+    };
+    const unbatchedTask = {
+      id: "task-plain",
+      priority: 3,
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: []
+    };
+    const values = {
+      priority: undefined,
+      deadline: undefined,
+      startFrom: undefined,
+      durationMin: undefined,
+      minBlockMin: undefined,
+      taskBatch: {
+        scheduleGroupId: "",
+        scheduleGroupName: "",
+        scheduleGroupMode: ""
+      },
+      timeMapMode: "keep",
+      timeMapIds: []
+    };
+
+    const batchedResult = buildBulkEditUpdates([batchedTask], ["task-batched"], values);
+    assert.strictEqual(batchedResult.changed, true);
+    assert.strictEqual(batchedResult.updates[0].scheduleGroupId, "");
+    assert.strictEqual(batchedResult.updates[0].scheduleGroupName, "");
+    assert.strictEqual(batchedResult.updates[0].scheduleGroupMode, "");
+
+    const unbatchedResult = buildBulkEditUpdates([unbatchedTask], ["task-plain"], values);
+    assert.strictEqual(unbatchedResult.changed, false);
+  });
+
+  it("parses bulk edit task batch keep, clear, and selected values", () => {
+    const select = elements["task-bulk-edit-task-batch"];
+    const option = new FakeElement();
+    option.value = "batch-house";
+    option.textContent = "Fallback name";
+    option.dataset.taskBatchName = "House work";
+    select.appendChild(option);
+
+    assert.strictEqual(parseBulkEditTaskBatchValue("", select), undefined);
+    assert.deepStrictEqual(parseBulkEditTaskBatchValue("__skedpal_no_task_batch", select), {
+      scheduleGroupId: "",
+      scheduleGroupName: "",
+      scheduleGroupMode: ""
+    });
+    assert.deepStrictEqual(parseBulkEditTaskBatchValue("batch-house", select), {
+      scheduleGroupId: "batch-house",
+      scheduleGroupName: "House work",
+      scheduleGroupMode: "same-day"
+    });
+    assert.strictEqual(parseBulkEditTaskBatchValue("missing", select), undefined);
   });
 
   it("clamps min block when a bulk duration update makes it too large", () => {
@@ -1644,10 +1751,12 @@ describe("task bulk edit", () => {
     selectedCard.dataset.taskId = "task-17";
     elements["task-list"].selectedCards = [selectedCard];
     domRefs.taskList.querySelectorAll = () => [selectedCard];
+    state.taskSelectionIds = new Set(["task-17"]);
     elements["task-bulk-edit-banner"].classList.add("hidden");
     openBulkEditBanner("fallback-17");
     assert.deepStrictEqual(state.bulkEditSelectionIds, ["task-17"]);
     elements["task-bulk-edit-cancel"].click();
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
   });
 
   it("uses explicit selection ids and handles no-change apply", () => {
@@ -1795,6 +1904,41 @@ describe("task bulk edit", () => {
       ["Keep", "No zone", "Focus"]
     );
     assert.strictEqual(elements["task-bulk-edit-zone"].value, "");
+    elements["task-bulk-edit-cancel"].click();
+  });
+
+  it("renders bulk edit task batch options from settings and assigned tasks", () => {
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-batch-options";
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+    state.settingsCache = {
+      ...state.settingsCache,
+      taskBatches: [{ id: "saved-batch", name: "Saved batch" }]
+    };
+    state.tasksCache = [
+      { id: "task-assigned", scheduleGroupId: "assigned-batch", scheduleGroupName: "Assigned batch" }
+    ];
+
+    openBulkEditBanner("task-batch-options");
+
+    assert.deepStrictEqual(
+      elements["task-bulk-edit-task-batch"].children.map((option) => option.textContent),
+      ["Keep", "No task batch", "Assigned batch", "Saved batch"]
+    );
+    assert.strictEqual(elements["task-bulk-edit-task-batch"].value, "");
+    elements["task-bulk-edit-cancel"].click();
+  });
+
+  it("focuses the task batch field from bulk edit", () => {
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-batch-focus";
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+
+    openBulkEditBanner("task-batch-focus", { focusField: "taskBatch" });
+
+    assert.strictEqual(elements["task-bulk-edit-task-batch"].focusCalls, 1);
     elements["task-bulk-edit-cancel"].click();
   });
 

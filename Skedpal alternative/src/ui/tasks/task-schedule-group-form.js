@@ -5,6 +5,11 @@ import {
   TWO
 } from "../constants.js";
 import { collectTaskBatches } from "../task-batches.js";
+import {
+  buildTaskSearchDropdownOptionButton,
+  filterTaskSearchDropdownOptions,
+  normalizeTaskSearchDropdownText
+} from "./task-subsection-search.js";
 
 const panelPortalState = new WeakMap();
 
@@ -16,24 +21,40 @@ function getTaskScheduleGroups(tasks = []) {
 }
 
 function findScheduleGroupByName(tasks, name) {
-  const normalizedName = String(name || "").trim().toLowerCase();
+  const normalizedName = normalizeTaskSearchDropdownText(name);
   if (!normalizedName) {return null;}
   return getTaskScheduleGroups(tasks).find((group) => (
-    group.name.toLowerCase() === normalizedName
+    normalizeTaskSearchDropdownText(group.name) === normalizedName
   )) || null;
 }
 
-function normalizeTaskScheduleGroupSearchText(value = "") {
-  return String(value).toLowerCase().replace(/\s+/g, " ").trim();
+function getTaskScheduleGroupSearchInput(domRefs) {
+  return domRefs.taskScheduleGroupSearchInput || domRefs.taskScheduleGroupNameInput;
 }
 
-function setTaskScheduleGroupEmptyState(domRefs, hasMatches) {
-  domRefs.taskScheduleGroupEmptyState?.classList?.toggle?.("hidden", hasMatches);
+function getTaskScheduleGroupAnchor(domRefs) {
+  return domRefs.taskScheduleGroupTrigger || domRefs.taskScheduleGroupNameInput;
+}
+
+function syncTaskScheduleGroupSummary(domRefs) {
+  if (!domRefs.taskScheduleGroupSummary) {return;}
+  const name = String(domRefs.taskScheduleGroupNameInput?.value || "").trim();
+  domRefs.taskScheduleGroupSummary.textContent = name || "No task batch";
+}
+
+function setTaskScheduleGroupSearchClearButtonVisibility(domRefs, query) {
+  const clearBtn = domRefs.taskScheduleGroupSearchClearBtn;
+  if (!clearBtn) {return;}
+  const isVisible = Boolean(String(query || "").trim());
+  clearBtn.classList?.toggle?.("hidden", !isVisible);
+  if ("hidden" in clearBtn) {
+    clearBtn.hidden = !isVisible;
+  }
 }
 
 function setTaskScheduleGroupPanelOpen(domRefs, isOpen) {
   domRefs.taskScheduleGroupPanel?.classList?.toggle?.("hidden", !isOpen);
-  domRefs.taskScheduleGroupNameInput?.setAttribute?.("aria-expanded", isOpen ? "true" : "false");
+  getTaskScheduleGroupAnchor(domRefs)?.setAttribute?.("aria-expanded", isOpen ? "true" : "false");
   if (!isOpen) {
     resetTaskScheduleGroupPanelPosition(domRefs.taskScheduleGroupPanel);
     restoreTaskScheduleGroupPanel(domRefs.taskScheduleGroupPanel);
@@ -88,7 +109,7 @@ function resetTaskScheduleGroupPanelPosition(panel) {
 }
 
 export function positionTaskScheduleGroupPanel(domRefs) {
-  const input = domRefs.taskScheduleGroupNameInput;
+  const input = getTaskScheduleGroupAnchor(domRefs);
   const panel = domRefs.taskScheduleGroupPanel;
   if (!input?.getBoundingClientRect || !panel?.style) {return false;}
   portalTaskScheduleGroupPanel(panel);
@@ -112,21 +133,22 @@ export function positionTaskScheduleGroupPanel(domRefs) {
 }
 
 function buildTaskScheduleGroupOption(group, optionTestId = "task-schedule-group-option", selectedGroupId = "") {
-  const option = document.createElement("button");
-  option.type = "button";
-  option.className = "task-subsection-search-option block w-full px-3 py-1 text-left text-sm text-slate-100";
-  option.dataset.scheduleGroupId = group.id;
-  option.dataset.scheduleGroupName = group.name;
-  option.dataset.scheduleGroupSearchText = group.name;
-  option.setAttribute("data-task-schedule-group-option", "true");
-  option.setAttribute("data-test-skedpal", optionTestId);
-  option.setAttribute("role", "option");
-  option.setAttribute("aria-selected", group.id === selectedGroupId ? "true" : "false");
-  option.textContent = group.name;
-  if (group.id === selectedGroupId) {
-    option.classList?.add?.("task-subsection-search-option--active");
-  }
-  return option;
+  return buildTaskSearchDropdownOptionButton({
+    label: group.name,
+    searchText: group.name,
+    active: group.id === selectedGroupId,
+    dataset: {
+      scheduleGroupId: group.id,
+      scheduleGroupName: group.name,
+      scheduleGroupSearchText: group.name
+    },
+    attributes: {
+      "data-task-schedule-group-option": "true",
+      role: "option",
+      "aria-selected": group.id === selectedGroupId ? "true" : "false"
+    },
+    optionTestId
+  });
 }
 
 function setTaskScheduleGroupClearButtonVisibility(clearBtn, isVisible) {
@@ -155,22 +177,20 @@ export function renderTaskScheduleGroupOptions(domRefs, tasks = [], options = {}
   getTaskScheduleGroups(tasks).forEach((group) => {
     optionContainer.appendChild(buildTaskScheduleGroupOption(group, options.optionTestId, selectedGroupId));
   });
-  filterTaskScheduleGroupOptions(domRefs, domRefs.taskScheduleGroupNameInput?.value || "");
+  syncTaskScheduleGroupSummary(domRefs);
+  filterTaskScheduleGroupOptions(domRefs, getTaskScheduleGroupSearchInput(domRefs)?.value || "");
 }
 
 export function filterTaskScheduleGroupOptions(domRefs, rawQuery = "") {
   const options = domRefs.taskScheduleGroupOptions;
   if (!options) {return false;}
-  const query = normalizeTaskScheduleGroupSearchText(rawQuery);
-  let hasMatches = false;
-  Array.from(options.children || []).forEach((option) => {
-    const haystack = normalizeTaskScheduleGroupSearchText(option.dataset?.scheduleGroupSearchText || "");
-    const isMatch = !query || haystack.includes(query);
-    option.classList?.toggle?.("hidden", !isMatch);
-    hasMatches = hasMatches || isMatch;
-  });
-  setTaskScheduleGroupEmptyState(domRefs, hasMatches);
-  return true;
+  const didFilter = filterTaskSearchDropdownOptions({
+    optionsWrap: options,
+    emptyState: domRefs.taskScheduleGroupEmptyState,
+    searchTextDatasetKey: "scheduleGroupSearchText"
+  }, rawQuery);
+  setTaskScheduleGroupSearchClearButtonVisibility(domRefs, normalizeTaskSearchDropdownText(rawQuery));
+  return didFilter;
 }
 
 export function closeTaskScheduleGroupPanel(domRefs) {
@@ -178,14 +198,19 @@ export function closeTaskScheduleGroupPanel(domRefs) {
 }
 
 export function openTaskScheduleGroupPanel(domRefs) {
-  filterTaskScheduleGroupOptions(domRefs, domRefs.taskScheduleGroupNameInput?.value || "");
+  filterTaskScheduleGroupOptions(domRefs, getTaskScheduleGroupSearchInput(domRefs)?.value || "");
   setTaskScheduleGroupPanelOpen(domRefs, true);
   positionTaskScheduleGroupPanel(domRefs);
+  if (domRefs.taskScheduleGroupSearchInput) {
+    domRefs.taskScheduleGroupSearchInput.focus?.({ preventScroll: true });
+    domRefs.taskScheduleGroupSearchInput.select?.();
+  }
 }
 
 export function syncTaskScheduleGroupIdFromName(domRefs, tasks = []) {
   const input = domRefs.taskScheduleGroupNameInput;
   const idInput = domRefs.taskScheduleGroupIdInput;
+  syncTaskScheduleGroupSummary(domRefs);
   if (!input || !idInput) {return;}
   const name = String(input.value || "").trim();
   if (!name) {
@@ -206,6 +231,7 @@ export function setTaskScheduleGroupValue(domRefs, values = {}, toggleClearButto
   if (domRefs.taskScheduleGroupNameInput) {
     domRefs.taskScheduleGroupNameInput.value = scheduleGroupName || "";
   }
+  syncTaskScheduleGroupSummary(domRefs);
   syncTaskScheduleGroupClearButton(
     domRefs.taskScheduleGroupNameInput,
     domRefs.taskScheduleGroupClearBtn,

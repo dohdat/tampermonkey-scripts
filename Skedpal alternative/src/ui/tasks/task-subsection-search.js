@@ -1,6 +1,6 @@
 import { EIGHT, TWELVE } from "../constants.js";
 
-function normalizeSubsectionSearchText(value = "") {
+export function normalizeTaskSearchDropdownText(value = "") {
   return String(value).toLowerCase().replace(/\s+/g, " ").trim();
 }
 
@@ -62,40 +62,101 @@ function dispatchSelectChange(select) {
   select.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
-function buildOptionButton(option, select) {
+export function buildTaskSearchDropdownOptionButton({
+  label = "",
+  searchText = label,
+  active = false,
+  disabled = false,
+  indent = 0,
+  dataset = {},
+  attributes = {},
+  optionTestId = "task-subsection-option-button"
+} = {}) {
   const button = document.createElement("button");
-  const label = getSubsectionOptionLabel(option);
-  const isActive = option.value === (select?.value || "");
   button.type = "button";
   button.className = "task-subsection-search-option block w-full px-3 py-1 text-left text-sm text-slate-100";
-  button.dataset.taskSubsectionOption = "true";
-  button.dataset.subsectionValue = option.value || "";
-  button.dataset.subsectionSearchText = label;
-  button.setAttribute("data-task-subsection-option", "true");
-  button.setAttribute("data-subsection-value", option.value || "");
-  button.setAttribute("data-test-skedpal", "task-subsection-option-button");
-  button.style.paddingLeft = `${EIGHT + getSubsectionOptionIndent(option) * TWELVE}px`;
-  button.textContent = label;
-  button.disabled = Boolean(option.disabled);
-  if (option.disabled) {
-    button.style.opacity = "0.65";
-    button.style.cursor = "default";
+  Object.entries(dataset).forEach(([key, dataValue]) => {
+    button.dataset[key] = String(dataValue || "");
+  });
+  Object.entries(attributes).forEach(([name, attributeValue]) => {
+    button.setAttribute(name, String(attributeValue || ""));
+  });
+  button.setAttribute("data-test-skedpal", optionTestId);
+  if (button.style) {
+    button.style.paddingLeft = `${EIGHT + indent * TWELVE}px`;
   }
-  if (isActive) {
+  button.textContent = label;
+  button.disabled = Boolean(disabled);
+  if (disabled) {
+    if (button.style) {
+      button.style.opacity = "0.65";
+      button.style.cursor = "default";
+    }
+  }
+  if (active) {
     button.classList?.add?.("task-subsection-search-option--active");
   }
+  if (!button.dataset.searchDropdownText) {
+    button.dataset.searchDropdownText = searchText;
+  }
   return button;
+}
+
+function buildOptionButton(option, select) {
+  const label = getSubsectionOptionLabel(option);
+  const value = option.value || "";
+  return buildTaskSearchDropdownOptionButton({
+    value,
+    label,
+    searchText: label,
+    active: value === (select?.value || ""),
+    disabled: Boolean(option.disabled),
+    indent: getSubsectionOptionIndent(option),
+    dataset: {
+      taskSubsectionOption: "true",
+      subsectionValue: value,
+      subsectionSearchText: label
+    },
+    attributes: {
+      "data-task-subsection-option": "true",
+      "data-subsection-value": value
+    },
+    optionTestId: "task-subsection-option-button"
+  });
+}
+
+export function filterTaskSearchDropdownOptions({
+  optionsWrap = null,
+  emptyState = null,
+  searchTextDatasetKey = "searchDropdownText"
+} = {}, query = "") {
+  if (!optionsWrap) {return false;}
+  const normalizedQuery = normalizeTaskSearchDropdownText(query);
+  let hasMatches = false;
+  Array.from(optionsWrap.children || []).forEach((button) => {
+    const label = normalizeTaskSearchDropdownText(
+      button.dataset?.[searchTextDatasetKey] || button.dataset?.searchDropdownText || ""
+    );
+    const hidden = Boolean(normalizedQuery && !label.includes(normalizedQuery));
+    button.hidden = hidden;
+    button.classList?.toggle?.("hidden", hidden);
+    button.setAttribute?.("aria-hidden", hidden ? "true" : "false");
+    hasMatches = hasMatches || !hidden;
+  });
+  emptyState?.classList?.toggle?.("hidden", hasMatches);
+  if (emptyState && "hidden" in emptyState) {
+    emptyState.hidden = hasMatches;
+  }
+  return true;
 }
 
 export function filterTaskSubsectionSelect(refs = {}, query = "") {
   const resolved = resolveRefs(refs);
   if (!resolved.select || !resolved.optionsWrap) {return false;}
-  const normalizedQuery = normalizeSubsectionSearchText(query);
-  Array.from(resolved.optionsWrap.children || []).forEach((button) => {
-    const label = normalizeSubsectionSearchText(button.dataset?.subsectionSearchText || "");
-    button.classList?.toggle?.("hidden", Boolean(normalizedQuery && !label.includes(normalizedQuery)));
-  });
-  return true;
+  return filterTaskSearchDropdownOptions({
+    optionsWrap: resolved.optionsWrap,
+    searchTextDatasetKey: "subsectionSearchText"
+  }, query);
 }
 
 export function renderTaskSubsectionSearchOptions(refs = {}) {
@@ -139,6 +200,12 @@ export function setupTaskSubsectionSearch(refs = {}) {
     filterTaskSubsectionSelect(resolved, resolved.searchInput?.value || "");
   }
 
+  function handleSearchKeydown(event) {
+    if (event?.key !== "Enter") {return;}
+    event.preventDefault?.();
+    event.stopPropagation?.();
+  }
+
   function handleClearSearchClick(event) {
     event?.preventDefault?.();
     if (resolved.searchInput) {
@@ -173,6 +240,7 @@ export function setupTaskSubsectionSearch(refs = {}) {
 
   resolved.trigger?.addEventListener?.("click", handleTriggerClick);
   resolved.searchInput?.addEventListener?.("input", handleSearchInput);
+  resolved.searchInput?.addEventListener?.("keydown", handleSearchKeydown);
   resolved.clearButton?.addEventListener?.("click", handleClearSearchClick);
   resolved.optionsWrap?.addEventListener?.("click", handleOptionClick);
   resolved.select?.addEventListener?.("change", handleSelectChange);
@@ -184,6 +252,7 @@ export function setupTaskSubsectionSearch(refs = {}) {
   return () => {
     resolved.trigger?.removeEventListener?.("click", handleTriggerClick);
     resolved.searchInput?.removeEventListener?.("input", handleSearchInput);
+    resolved.searchInput?.removeEventListener?.("keydown", handleSearchKeydown);
     resolved.clearButton?.removeEventListener?.("click", handleClearSearchClick);
     resolved.optionsWrap?.removeEventListener?.("click", handleOptionClick);
     resolved.select?.removeEventListener?.("change", handleSelectChange);

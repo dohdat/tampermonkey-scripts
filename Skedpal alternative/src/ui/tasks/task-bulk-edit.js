@@ -13,14 +13,14 @@ import { focusBulkEditMoveUi, resetBulkEditMoveUi, setupBulkEditMoveUi } from ".
 import { collectBulkEditTimeMapOverrides, resetBulkEditTimeMapOverrides } from "./task-timemap-overrides.js";
 import { filterTaskTimeMapOverrides } from "./task-timemap-overrides-state.js";
 import { parseBulkEditZoneValue, renderBulkEditZoneOptions } from "./task-bulk-edit-zone.js";
+import { applyBulkEditTaskBatchUpdate, parseBulkEditTaskBatchValue, renderBulkEditTaskBatchOptions } from "./task-bulk-edit-task-batch.js";
 import { getBulkEditDurationSyncIntent, getBulkEditUnlinkedMinBlock, syncBulkEditInitialDurationSyncState } from "./task-bulk-edit-duration.js";
-import { getSelectedTaskCards, refreshTaskSelectionUi } from "./task-selection-utils.js";
+import { clearTaskSelection, getSelectedTaskCards, refreshTaskSelectionUi } from "./task-selection-utils.js";
 import { clampMinBlockToDuration, getMinBlockDurationError } from "./task-duration-rules.js";
 import { setTaskDurationSyncButtonState, setupTaskDurationControls } from "./task-duration-listeners.js";
 import { hideTaskFloatingPanel, setTaskFloatingPanelAnchorRect, showTaskFloatingPanel, syncTaskFloatingPanelContainer } from "./task-floating-panel.js";
 
-let bulkEditFallbackId = "";
-let bulkEditReturnFocusTarget = null;
+let bulkEditFallbackId = "", bulkEditReturnFocusTarget = null;
 
 function getBulkEditTriggerButtons() {
   return [
@@ -74,7 +74,7 @@ function restoreBulkEditFocusTarget() {
 
 function resolveBulkEditFocusTarget(nodes, focusField = "") {
   if (!nodes) {return null;}
-  const focusMap = { deadline: nodes.deadlineInput, priority: nodes.priorityInput, startFrom: nodes.startFromInput, duration: nodes.durationInput, minBlock: nodes.minBlockInput, moveTo: nodes.moveToSearchInput || nodes.moveToInput };
+  const focusMap = { deadline: nodes.deadlineInput, priority: nodes.priorityInput, startFrom: nodes.startFromInput, duration: nodes.durationInput, minBlock: nodes.minBlockInput, taskBatch: nodes.taskBatchInput, moveTo: nodes.moveToSearchInput || nodes.moveToInput };
   return focusMap[focusField] || null;
 }
 
@@ -117,6 +117,7 @@ function resetBulkEditScalarInputs(nodes) {
   if (nodes.durationSyncBtn?.dataset) {delete nodes.durationSyncBtn.dataset.bulkEditSyncTouched;}
   setTaskDurationSyncButtonState(nodes.durationSyncBtn, false);
   if (nodes.zoneInput) {nodes.zoneInput.value = "";}
+  if (nodes.taskBatchInput) {nodes.taskBatchInput.value = "";}
   if (nodes.timeMapMode) {nodes.timeMapMode.value = TIME_MAP_MODE_KEEP;}
   setBulkEditDateMode(nodes.deadlineInput, BULK_EDIT_DATE_MODE_KEEP);
   setBulkEditDateMode(nodes.startFromInput, BULK_EDIT_DATE_MODE_KEEP);
@@ -126,6 +127,7 @@ function resetBulkEditForm(nodes) {
   if (!nodes) {return;}
   resetBulkEditScalarInputs(nodes);
   renderBulkEditZoneOptions(nodes.zoneInput, state.settingsCache);
+  renderBulkEditTaskBatchOptions(nodes.taskBatchInput, state.tasksCache, state.settingsCache);
   resetBulkEditMoveUi(nodes, state.settingsCache);
   if (nodes.timeMapOptions) {
     renderTimeMapOptions(nodes.timeMapOptions, [], state.tasksTimeMapsCache || [], {
@@ -205,6 +207,7 @@ function applyBulkEditScalarUpdates(next, task, values) {
   changed = applyScalarUpdate(next, task, "durationMin", values.durationMin) || changed;
   changed = applyBulkEditMinBlockUpdate(next, task, values) || changed;
   changed = applyZoneUpdate(next, task, values.zoneId) || changed;
+  changed = applyBulkEditTaskBatchUpdate(next, task, values.taskBatch) || changed;
   return applyMinBlockDurationBound(next, task) || changed;
 }
 
@@ -306,13 +309,9 @@ function parseOptionalNumber(value) {
   return parsed;
 }
 
-function parseOptionalMinutes(value) {
-  return parseMinutesInputValue(value, { allowBlank: true });
-}
+function parseOptionalMinutes(value) { return parseMinutesInputValue(value, { allowBlank: true }); }
 
-function parseOptionalDate(value) {
-  return value ? parseLocalDateInput(value) : undefined;
-}
+function parseOptionalDate(value) { return value ? parseLocalDateInput(value) : undefined; }
 
 export function parseBulkEditDateInput(input) {
   const mode = getBulkEditDateMode(input);
@@ -405,6 +404,7 @@ function getBulkEditValues(nodes) {
   const minBlock = nodes?.minBlockInput?.value || "";
   const { syncMinBlockToDuration, unlinkMinBlockFromDuration } = getBulkEditDurationSyncIntent(nodes);
   const zone = nodes?.zoneInput?.value || "";
+  const taskBatchValue = nodes?.taskBatchInput?.value || "";
   const moveTarget = decodeBulkEditMoveTarget(nodes?.moveToInput?.value || "");
   const timeMapMode = nodes?.timeMapMode?.value || TIME_MAP_MODE_KEEP;
   const { timeMapIds, timeMapOverrides } = getBulkEditTimeMapSelection(nodes, timeMapMode);
@@ -421,6 +421,7 @@ function getBulkEditValues(nodes) {
     syncMinBlockToDuration,
     unlinkMinBlockFromDuration,
     zoneId: parseBulkEditZoneValue(zone),
+    taskBatch: parseBulkEditTaskBatchValue(taskBatchValue, nodes?.taskBatchInput),
     section: moveTarget.section,
     subsection: moveTarget.subsection,
     timeMapMode,
@@ -454,6 +455,7 @@ export function closeBulkEditBanner(options = {}) {
 
 function handleBulkEditCancelClick() {
   closeBulkEditBanner();
+  clearTaskSelection();
 }
 
 async function handleBulkEditApplyClick() {
@@ -494,7 +496,6 @@ function handleBulkEditSelectionUpdate() {
 }
 
 function handleBulkEditTimeMapModeChange() { updateTimeMapMode(getBulkEditNodes()); }
-
 function handleBulkEditDeadlineInputChange() {
   const nodes = getBulkEditNodes();
   if (!nodes?.deadlineInput) {return;}

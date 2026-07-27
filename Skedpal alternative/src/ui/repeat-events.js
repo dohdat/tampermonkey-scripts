@@ -22,6 +22,7 @@ import {
 } from "./repeat.js";
 import { registerRepeatWeeklyHandlers } from "./repeat-weekly-events.js";
 import { attachNumberFieldStepper } from "./duration-stepper.js";
+import { initModalBackdropClose } from "./modal-backdrop.js";
 
 function getRepeatEventRefs() {
   return {
@@ -42,6 +43,7 @@ function getRepeatEventRefs() {
     taskRepeatEndAfter: domRefs.taskRepeatEndAfter,
     taskRepeatEndDate: domRefs.taskRepeatEndDate,
     taskRepeatEndCount: domRefs.taskRepeatEndCount,
+    repeatModal: domRefs.repeatModal,
     repeatModalCloseBtns: domRefs.repeatModalCloseBtns || [],
     repeatModalSaveBtn: domRefs.repeatModalSaveBtn
   };
@@ -541,7 +543,8 @@ function registerRepeatStateHandlers() {
 
 function registerRepeatModalHandlers() {
   const cleanupFns = [];
-  const { repeatModalCloseBtns, repeatModalSaveBtn } = getRepeatEventRefs();
+  const { repeatModal, repeatModalCloseBtns, repeatModalSaveBtn } = getRepeatEventRefs();
+  cleanupFns.push(initModalBackdropClose(repeatModal, handleRepeatModalCloseClick));
   repeatModalCloseBtns.forEach((btn) => {
     btn.addEventListener("click", handleRepeatModalCloseClick);
     cleanupFns.push(() => btn.removeEventListener("click", handleRepeatModalCloseClick));

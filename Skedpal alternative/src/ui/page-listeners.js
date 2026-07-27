@@ -42,6 +42,7 @@ import { clearSubsectionTimeMapValidation } from "./subsection-timemap-validatio
 import { initTaskFloatingPanelPositioning } from "./tasks/task-floating-panel.js";
 import { prepareViewStateForNavigation } from "./navigation-helpers.js";
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
+import { initModalBackdropClose } from "./modal-backdrop.js";
 import { buildPageModalKeyboardConfigs } from "./page-modal-keyboard.js";
 import { cleanupCodexChatbotFeature, syncCodexChatbotFeature } from "./codex-chat-feature.js";
 const handleTaskListKeydownEvent = (event) => handleTaskListInputKeydown(event, { refreshTasksFn: loadTasks });
@@ -50,6 +51,7 @@ const {
   timeMapFormWrap,
   timeMapToggle,
   timeMapModalCloseButtons,
+  taskFormWrap,
   taskModalCloseButtons,
   sectionAddBtn,
   sectionFormRow,
@@ -66,6 +68,7 @@ const {
   taskList,
   timeMapList,
   repeatCompleteList,
+  repeatCompleteModal,
   repeatCompleteConfirmBtn,
   repeatCompleteDatePickerInput,
   repeatCompleteCloseBtns,
@@ -75,6 +78,8 @@ const {
   subsectionTaskStartFromInput,
   subsectionTaskStartFromClearBtn,
   subsectionTimeMapOptions,
+  subsectionFormWrap,
+  taskOrganizationModal,
   taskOrganizationModalCloseBtns,
   taskOrganizationModalOutput
 } = domRefs;
@@ -440,10 +445,12 @@ function registerSubsectionHandlers() {
 
 function registerModalHandlers() {
   const cleanupFns = [];
+  cleanupFns.push(initModalBackdropClose(taskFormWrap, closeTaskForm));
   taskModalCloseButtons.forEach((btn) => {
     btn.addEventListener("click", closeTaskForm);
     cleanupFns.push(() => btn.removeEventListener("click", closeTaskForm));
   });
+  cleanupFns.push(initModalBackdropClose(repeatCompleteModal, closeRepeatCompleteModal));
   repeatCompleteCloseBtns.forEach((btn) => {
     btn.addEventListener("click", closeRepeatCompleteModal);
     cleanupFns.push(() => btn.removeEventListener("click", closeRepeatCompleteModal));
@@ -466,6 +473,7 @@ function registerModalHandlers() {
       repeatCompleteDatePickerInput.removeEventListener("change", handleRepeatCompleteDatePickerChange)
     );
   }
+  cleanupFns.push(initModalBackdropClose(taskOrganizationModal, closeTaskOrganizationModal));
   taskOrganizationModalCloseBtns.forEach((btn) => {
     btn.addEventListener("click", closeTaskOrganizationModal);
     cleanupFns.push(() => btn.removeEventListener("click", closeTaskOrganizationModal));
@@ -476,6 +484,7 @@ function registerModalHandlers() {
       taskOrganizationModalOutput.removeEventListener("click", handleTaskOrganizationModalClick)
     );
   }
+  cleanupFns.push(initModalBackdropClose(subsectionFormWrap, closeSubsectionModal));
   cleanupFns.push(initModalKeyboardShortcuts(buildPageModalKeyboardConfigs()));
   initTaskReminderModal();
   cleanupFns.push(() => cleanupTaskReminderModal());

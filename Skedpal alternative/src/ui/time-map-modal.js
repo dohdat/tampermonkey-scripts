@@ -1,10 +1,5 @@
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
-
-function dismissOnOverlayClick(event, getModal, onDismiss) {
-  const modal = getModal?.();
-  if (!modal || event.target !== modal) {return;}
-  onDismiss?.();
-}
+import { initModalBackdropClose } from "./modal-backdrop.js";
 
 export function showTimeMapModal(modal, panel) {
   if (modal) {
@@ -32,13 +27,8 @@ export function initTimeMapModalInteractions({ getModal, onDismiss, onPrimaryAct
   if (typeof document?.addEventListener !== "function") {
     return () => {};
   }
-  function handleOverlayClick(event) {
-    dismissOnOverlayClick(event, getModal, onDismiss);
-  }
   const modal = getModal?.();
-  if (modal) {
-    modal.addEventListener("click", handleOverlayClick);
-  }
+  const cleanupBackdropClose = initModalBackdropClose(modal, onDismiss);
   const cleanupKeyboardShortcuts = initModalKeyboardShortcuts([
     {
       getModal,
@@ -56,9 +46,7 @@ export function initTimeMapModalInteractions({ getModal, onDismiss, onPrimaryAct
     }
   ]);
   return () => {
-    if (modal) {
-      modal.removeEventListener("click", handleOverlayClick);
-    }
+    cleanupBackdropClose();
     cleanupKeyboardShortcuts();
   };
 }

@@ -1,5 +1,8 @@
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 
 import { TASK_REPEAT_NONE } from "../src/ui/constants.js";
 import {
@@ -7,6 +10,14 @@ import {
   buildTaskMeta,
   detailClockIconSvg
 } from "../src/ui/tasks/task-card-detail-meta.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const projectRoot = path.resolve(__dirname, "..");
+
+function readProjectFile(...segments) {
+  return fs.readFileSync(path.join(projectRoot, ...segments), "utf8");
+}
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -93,6 +104,13 @@ describe("task card detail meta", () => {
     assert.ok(item.className.includes("custom-class"));
     assert.strictEqual(item.dataset.testSkedpal, "task-detail-duration");
     assert.strictEqual(valueEl.dataset.testSkedpal, "task-duration-value");
+  });
+
+  it("keeps the inline duration sync control compact between detail chips", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.ok(css.includes(".task-detail-duration-sync-slot{display:inline-flex;align-items:center;justify-content:center;align-self:center;height:var(--size-26px);padding:0;margin-inline:calc(var(--space-0-45) * -1);z-index:1}"));
+    assert.ok(css.includes(".task-detail-duration-sync-btn.title-icon-btn{width:var(--size-14px);min-width:var(--size-14px);height:var(--size-14px);min-height:var(--size-14px)}"));
+    assert.ok(css.includes(".task-detail-duration-sync-btn.task-duration-sync-btn svg{width:var(--size-14px);height:var(--size-14px)}"));
   });
 
   it("builds task meta in non-interactive mode and returns safe cleanup", () => {

@@ -26,6 +26,7 @@ const DEFAULT_SETTINGS = {
   [STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY]: {},
   defaultTimeMapId: null,
   zones: [],
+  taskBatches: [],
   autoSortNewTasks: AUTO_SORT_NEW_TASKS_DEFAULT,
   taskCompletionSoundEnabled: TASK_COMPLETION_SOUND_ENABLED_DEFAULT,
   animationsEnabled: true,

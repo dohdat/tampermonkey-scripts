@@ -214,6 +214,8 @@ describe("task schedule group form", () => {
 
   it("renders sorted unique existing schedule group options", () => {
     withFakeDocument(() => {
+      const originalSettings = state.settingsCache;
+      state.settingsCache = { taskBatches: [] };
       const options = {
         innerHTML: "old",
         children: [],
@@ -239,6 +241,20 @@ describe("task schedule group form", () => {
       assert.strictEqual(options.children[0].dataset.scheduleGroupName, "Parents errands");
       assert.strictEqual(options.children[0].attributes["data-task-schedule-group-option"], "true");
       assert.strictEqual(options.children[0].attributes["data-test-skedpal"], "task-schedule-group-option");
+      state.settingsCache = {
+        taskBatches: [{ id: "saved-batch", name: "Saved batch" }]
+      };
+      const savedOptions = {
+        innerHTML: "",
+        children: [],
+        appendChild(child) {
+          this.children.push(child);
+        }
+      };
+      renderTaskScheduleGroupOptions({ taskScheduleGroupOptions: savedOptions }, []);
+      assert.deepStrictEqual(savedOptions.children.map((child) => child.textContent), ["Saved batch"]);
+      assert.strictEqual(savedOptions.children[0].dataset.scheduleGroupId, "saved-batch");
+      state.settingsCache = originalSettings;
 
       const selectedOptions = {
         innerHTML: "",

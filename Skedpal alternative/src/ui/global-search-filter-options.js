@@ -10,6 +10,7 @@ import {
   UI_GLOBAL_SEARCH_SAVED_FILTER_LABEL_LIMIT,
   UI_GLOBAL_SEARCH_SUBSECTION_FILTER_SEPARATOR
 } from "./constants.js";
+import { collectTaskBatches } from "./task-batches.js";
 import { state } from "./state/page-state.js";
 
 function getGlobalSearchFilterValues(value) {
@@ -88,15 +89,10 @@ function getTimeMapOptions(definition) {
 }
 
 function getTaskBatchOptions(definition) {
-  const batches = new Map();
-  (Array.isArray(state.tasksCache) ? state.tasksCache : []).forEach((task) => {
-    const value = String(task?.scheduleGroupId || "").trim();
-    const label = String(task?.scheduleGroupName || "").trim() || value;
-    if (value && !batches.has(value)) {
-      batches.set(value, { value, label });
-    }
-  });
-  return [{ value: "", label: definition.label }, ...[...batches.values()].sort((a, b) => a.label.localeCompare(b.label))];
+  return [
+    { value: "", label: definition.label },
+    ...collectTaskBatches().map((batch) => ({ value: batch.id, label: batch.name }))
+  ];
 }
 
 function getZoneOptions(definition) {

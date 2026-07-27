@@ -2020,6 +2020,65 @@
                   </div>
                 </form>
               </div>
+              <div class="mt-6 border-t border-slate-800/70 pt-4" data-test-skedpal="task-batches-section">
+                <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start" data-test-skedpal="task-batches-grid">
+                  <div data-test-skedpal="task-batches-title-block">
+                    <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="task-batches-eyebrow">Scheduling Limits</p>
+                    <h3 class="text-sm font-semibold" data-test-skedpal="task-batches-title">Task Batches</h3>
+                  </div>
+                  <p class="text-xs text-slate-400" data-test-skedpal="task-batches-subtitle">Keep related tasks scheduled together.</p>
+                  <div class="flex flex-wrap items-center gap-2" data-test-skedpal="task-batch-actions">
+                    <button
+                      id="task-batch-new"
+                      type="button"
+                      class="inline-flex items-center gap-2 rounded-md bg-lime-400 px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-lime-300"
+                      data-test-skedpal="task-batch-new"
+                      data-skedpal-tooltip="Create task batch"
+                      aria-label="Create task batch"
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="task-batch-new-icon">
+                        <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
+                      </svg>
+                      <span data-test-skedpal="task-batch-new-label">Add task batch</span>
+                    </button>
+                  </div>
+                </div>
+                <div id="task-batch-list" class="mt-3 grid gap-2" data-test-skedpal="task-batch-list"></div>
+                <div
+                  id="task-batch-modal"
+                  class="task-modal hidden"
+                  data-test-skedpal="task-batch-modal"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-hidden="true"
+                  aria-labelledby="task-batch-modal-title"
+                >
+                  <form id="task-batch-form" class="task-modal__panel task-modal__panel--surface grid w-[min(34rem,calc(100vw-2rem))] gap-4 rounded-xl p-4" data-test-skedpal="task-batch-form">
+                    <div class="flex items-start justify-between gap-3" data-test-skedpal="task-batch-modal-header">
+                      <div class="min-w-0" data-test-skedpal="task-batch-modal-title-block">
+                        <p class="task-modal__eyebrow" data-test-skedpal="task-batch-modal-eyebrow">Task Batch</p>
+                        <h4 id="task-batch-modal-title" class="task-modal__title" data-test-skedpal="task-batch-modal-title">Add task batch</h4>
+                      </div>
+                      <button type="button" class="modal-close-btn" data-task-batch-modal-close data-test-skedpal="task-batch-modal-close" aria-label="Close task batch modal">
+                        <svg viewBox="0 0 20 20" aria-hidden="true" class="modal-close-icon" data-test-skedpal="task-batch-modal-close-icon">
+                          <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+                        </svg>
+                      </button>
+                    </div>
+                    <input id="task-batch-id" type="hidden" data-test-skedpal="task-batch-id" />
+                    <div class="grid gap-3" data-test-skedpal="task-batch-fields">
+                      <label class="field" data-test-skedpal="task-batch-name-field">
+                        <span class="field-label" data-test-skedpal="task-batch-name-label">Name</span>
+                        <input id="task-batch-name" class="field-input" placeholder="Errands" required data-test-skedpal="task-batch-name" aria-label="Task batch name" />
+                      </label>
+                    </div>
+                    <div class="flex flex-wrap justify-end gap-2" data-test-skedpal="task-batch-form-actions">
+                      <button id="task-batch-cancel" type="button" class="rounded-md border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-300 hover:border-lime-400" data-task-batch-modal-close data-test-skedpal="task-batch-cancel">Cancel</button>
+                      <button id="task-batch-save" type="submit" class="rounded-md bg-lime-400 px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-lime-300" data-test-skedpal="task-batch-save">Save</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
             </div>
 
             <div class="hidden settings-general-card" data-test-skedpal="settings-backup" data-settings-panel="general">

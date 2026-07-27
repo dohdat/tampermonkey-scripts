@@ -4,18 +4,15 @@ import {
   TASK_SCHEDULE_GROUP_PANEL_VIEWPORT_PADDING_PX,
   TWO
 } from "../constants.js";
+import { collectTaskBatches } from "../task-batches.js";
 
 const panelPortalState = new WeakMap();
 
 function getTaskScheduleGroups(tasks = []) {
-  const groups = new Map();
-  (Array.isArray(tasks) ? tasks : []).forEach((task) => {
-    const id = String(task?.scheduleGroupId || "").trim();
-    const name = String(task?.scheduleGroupName || "").trim();
-    if (!id || !name || groups.has(id)) {return;}
-    groups.set(id, { id, name });
-  });
-  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return collectTaskBatches(tasks).map((batch) => ({
+    id: batch.id,
+    name: batch.name
+  }));
 }
 
 function findScheduleGroupByName(tasks, name) {

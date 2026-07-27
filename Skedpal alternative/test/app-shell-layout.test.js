@@ -1069,6 +1069,17 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('id="task-zone-max-day"'));
     assert.ok(markup.includes('id="task-zone-max-week"'));
     assert.ok(markup.includes('id="task-zone-list"'));
+    assert.ok(markup.includes('data-test-skedpal="task-batches-section"'));
+    assert.ok(markup.includes('data-test-skedpal="task-batches-grid"'));
+    assert.ok(markup.includes('data-test-skedpal="task-batch-actions"'));
+    assert.ok(markup.includes('data-test-skedpal="task-batch-new"'));
+    assert.ok(markup.includes("Add task batch"));
+    assert.ok(markup.includes('id="task-batch-modal"'));
+    assert.ok(markup.includes('data-test-skedpal="task-batch-modal"'));
+    assert.ok(markup.includes('id="task-batch-form"'));
+    assert.ok(markup.includes('id="task-batch-name"'));
+    assert.ok(markup.includes('id="task-batch-list"'));
+    assert.ok(markup.indexOf('data-test-skedpal="task-zone-list"') < markup.indexOf('data-test-skedpal="task-batches-section"'));
   });
 
   it("uses compact week-calendar rules for narrower desktop widths", () => {

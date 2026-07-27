@@ -246,6 +246,29 @@ describe("scheduler occurrences", () => {
     assert.strictEqual(dates[0].getDate(), 30);
   });
 
+  it("includes cross-month monthly range occurrences from the range start month", () => {
+    const localNow = new Date(2026, 6, 27, 8, 0, 0, 0);
+    const localHorizon = new Date(2026, 7, 10, 23, 59, 59, 999);
+    const task = {
+      id: "t7-cross-month",
+      repeatAnchor: new Date(2026, 7, 26),
+      repeat: {
+        type: "custom",
+        unit: "month",
+        interval: 1,
+        monthlyMode: "range",
+        monthlyRangeStart: 26,
+        monthlyRangeEnd: 5,
+        monthlyRangeStartDate: "2026-07-26",
+        monthlyRangeEndDate: "2026-08-05"
+      }
+    };
+    const dates = buildOccurrenceDates(task, localNow, localHorizon);
+    assert.strictEqual(dates.length, 1);
+    assert.strictEqual(dates[0].getMonth(), 7);
+    assert.strictEqual(dates[0].getDate(), 5);
+  });
+
   it("includes yearly range occurrences when the window overlaps the horizon", () => {
     const localNow = new Date(2026, 2, 9);
     const localHorizon = new Date(2026, 2, 23, 23, 59, 59, 999);
@@ -379,6 +402,36 @@ describe("scheduler occurrences", () => {
     );
     assert.strictEqual(second.length, 1);
     assert.strictEqual(second[0].date.getMonth(), 2);
+  });
+
+  it("treats cross-month monthly range completions within the window as completed", () => {
+    const localNow = new Date(2026, 6, 27);
+    const task = {
+      id: "t5-cross-month-range",
+      repeatAnchor: new Date(2026, 7, 26),
+      repeat: {
+        type: "custom",
+        unit: "month",
+        interval: 1,
+        monthlyMode: "range",
+        monthlyRangeStart: 26,
+        monthlyRangeEnd: 5,
+        monthlyRangeStartDate: "2026-07-26",
+        monthlyRangeEndDate: "2026-08-05"
+      }
+    };
+    const first = getUpcomingOccurrences(task, localNow, 1, 60);
+    assert.strictEqual(first.length, 1);
+    assert.strictEqual(first[0].date.getMonth(), 7);
+    assert.strictEqual(first[0].date.getDate(), 5);
+    const second = getUpcomingOccurrences(
+      { ...task, completedOccurrences: ["2026-07-27"] },
+      localNow,
+      1,
+      60
+    );
+    assert.strictEqual(second.length, 1);
+    assert.strictEqual(second[0].date.getMonth(), 8);
   });
 
   it("treats yearly range completions within the window as completed", () => {

@@ -1477,6 +1477,50 @@ describe("scheduler", () => {
     assert.strictEqual(result.scheduled.length, 0);
   });
 
+  it("schedules cross-month monthly ranges inside the active window", () => {
+    const now = new Date(2026, 6, 27, 8, 0, 0, 0);
+    const timeMaps = [
+      {
+        id: "tm-all",
+        days: [0, 1, 2, 3, 4, 5, 6],
+        startTime: "09:00",
+        endTime: "18:00"
+      }
+    ];
+    const tasks = [
+      {
+        id: "monthly-cross-month",
+        title: "Monthly cross-month",
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: ["tm-all"],
+        repeatAnchor: new Date(2026, 7, 26, 0, 0, 0, 0),
+        repeat: {
+          type: "custom",
+          unit: "month",
+          interval: 1,
+          monthlyMode: "range",
+          monthlyRangeStart: 26,
+          monthlyRangeEnd: 5,
+          monthlyRangeStartDate: "2026-07-26",
+          monthlyRangeEndDate: "2026-08-05"
+        }
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 14,
+      now
+    });
+
+    assert.strictEqual(result.scheduled.length, 1);
+    assert.strictEqual(result.scheduled[0].start.getMonth(), 6);
+    assert.strictEqual(result.scheduled[0].start.getDate(), 27);
+  });
+
   it("schedules monthly and yearly repeats and honors startFrom", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const startFrom = shiftDate(now, 0, 10, 0);

@@ -158,11 +158,26 @@ describe("repeat monthly helpers", () => {
       ""
     );
     assert.strictEqual(repeatState.monthlyRangeStart, 12);
-    assert.strictEqual(repeatState.monthlyRangeEnd, 12);
+    assert.strictEqual(repeatState.monthlyRangeEnd, 5);
     assert.strictEqual(repeatState.monthlyRangeStartDate, "2026-01-12");
-    assert.strictEqual(repeatState.monthlyRangeEndDate, "2026-01-12");
+    assert.strictEqual(repeatState.monthlyRangeEndDate, "2026-01-05");
     assert.strictEqual(rangeStartInput.value, "2026-01-12");
-    assert.strictEqual(rangeEndInput.value, "2026-01-12");
+    assert.strictEqual(rangeEndInput.value, "2026-01-05");
+  });
+
+  it("preserves cross-month monthly range dates", () => {
+    const repeatState = {
+      monthlyRangeStart: 1,
+      monthlyRangeEnd: 1,
+      monthlyRangeStartDate: "2026-07-26",
+      monthlyRangeEndDate: "2026-08-05"
+    };
+    normalizeMonthlyRange(repeatState, new Date(2026, 6, 27));
+
+    assert.strictEqual(repeatState.monthlyRangeStart, 26);
+    assert.strictEqual(repeatState.monthlyRangeEnd, 5);
+    assert.strictEqual(repeatState.monthlyRangeStartDate, "2026-07-26");
+    assert.strictEqual(repeatState.monthlyRangeEndDate, "2026-08-05");
   });
 
   it("resolves monthly modes from repeat metadata", () => {

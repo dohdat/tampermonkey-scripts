@@ -87,8 +87,14 @@ function isMonthDayAfter(start, end) {
 function resolveOccurrenceStart(repeat, deadline) {
   if (repeat?.unit === "month" && repeat.monthlyMode === "range") {
     const startDay = repeat.monthlyRangeStart || deadline.getDate();
-    const safeDay = clampDayInMonth(deadline.getFullYear(), deadline.getMonth(), startDay);
-    return startOfDay(new Date(deadline.getFullYear(), deadline.getMonth(), safeDay));
+    const endDay = repeat.monthlyRangeEnd || startDay;
+    const startBase = new Date(
+      deadline.getFullYear(),
+      deadline.getMonth() - (endDay < startDay ? 1 : 0),
+      1
+    );
+    const safeDay = clampDayInMonth(startBase.getFullYear(), startBase.getMonth(), startDay);
+    return startOfDay(new Date(startBase.getFullYear(), startBase.getMonth(), safeDay));
   }
   if (repeat?.unit === "year" && repeat.yearlyRangeStartDate) {
     const rangeStartParts = parseDateParts(repeat.yearlyRangeStartDate);

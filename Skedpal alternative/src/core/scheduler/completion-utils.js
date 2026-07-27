@@ -62,12 +62,23 @@ function hasDefinedValue(value) {
 function getMonthlyRangeWindow(repeat, occurrenceDate) {
   if (!repeat || repeat.unit !== "month" || repeat.monthlyMode !== "range") {return null;}
   if (!occurrenceDate) {return null;}
-  const year = occurrenceDate.getFullYear();
-  const monthIndex = occurrenceDate.getMonth();
   const startDay = repeat.monthlyRangeStart || occurrenceDate.getDate();
   const endDay = repeat.monthlyRangeEnd || startDay;
-  const start = new Date(year, monthIndex, clampDayInMonth(year, monthIndex, startDay));
-  const end = new Date(year, monthIndex, clampDayInMonth(year, monthIndex, endDay));
+  const startBase = new Date(
+    occurrenceDate.getFullYear(),
+    occurrenceDate.getMonth() - (endDay < startDay ? 1 : 0),
+    1
+  );
+  const start = new Date(
+    startBase.getFullYear(),
+    startBase.getMonth(),
+    clampDayInMonth(startBase.getFullYear(), startBase.getMonth(), startDay)
+  );
+  const end = new Date(
+    occurrenceDate.getFullYear(),
+    occurrenceDate.getMonth(),
+    clampDayInMonth(occurrenceDate.getFullYear(), occurrenceDate.getMonth(), endDay)
+  );
   return { start: startOfDay(start), end: endOfDay(end) };
 }
 

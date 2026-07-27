@@ -1,4 +1,5 @@
 import { THIRTY_ONE, TWO, dayOptions } from "./constants.js";
+import { parseLocalDateOnlyInput } from "./date-time-input.js";
 import { formatOrdinal, getNthWeekday } from "./utils.js";
 export { buildMonthlySummaryPart } from "./repeat-summary.js";
 
@@ -24,15 +25,18 @@ export function buildMonthDateValue(baseDate, day) {
   return `${year}-${pad2(monthIndex + 1)}-${pad2(safeDay)}`;
 }
 
+function getDateInputDay(value) {
+  const date = parseLocalDateOnlyInput(value);
+  return date ? date.getDate() : null;
+}
+
 export function normalizeMonthlyRange(repeatState, baseDate) {
-  const startDay = repeatState.monthlyRangeStartDate
-    ? new Date(repeatState.monthlyRangeStartDate).getDate()
-    : repeatState.monthlyRangeStart ?? baseDate.getDate();
-  const endDay = repeatState.monthlyRangeEndDate
-    ? new Date(repeatState.monthlyRangeEndDate).getDate()
-    : repeatState.monthlyRangeEnd ?? startDay;
+  const startDateDay = getDateInputDay(repeatState.monthlyRangeStartDate);
+  const startDay = startDateDay ?? repeatState.monthlyRangeStart ?? baseDate.getDate();
+  const endDateDay = getDateInputDay(repeatState.monthlyRangeEndDate);
+  const endDay = endDateDay ?? repeatState.monthlyRangeEnd ?? startDay;
   const start = clampDayValue(startDay);
-  const end = Math.max(start, clampDayValue(endDay));
+  const end = clampDayValue(endDay);
   repeatState.monthlyRangeStart = start;
   repeatState.monthlyRangeEnd = end;
   if (!repeatState.monthlyRangeStartDate) {
@@ -126,7 +130,7 @@ export function updateMonthlyRangeState(
   endDateValue
 ) {
   const start = clampDayValue(startDay);
-  const end = Math.max(start, clampDayValue(endDay));
+  const end = clampDayValue(endDay);
   repeatState.monthlyRangeStart = start;
   repeatState.monthlyRangeEnd = end;
   repeatState.monthlyRangeStartDate =

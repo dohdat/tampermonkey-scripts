@@ -226,6 +226,26 @@ function clampDayInMonth(year, monthIndex, day) {
   return Math.min(lastDay, Math.max(1, day));
 }
 
+function parseLocalDateOnly(value) {
+  if (typeof value !== "string") {return null;}
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) {return null;}
+  const [, yearText, monthText, dayText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const date = new Date(year, month - 1, day, 0, 0, 0, 0);
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+  return date;
+}
+
 function isMonthDayBeforeDate(monthIndex, day, date) {
   if (monthIndex !== date.getMonth()) {
     return monthIndex < date.getMonth();
@@ -267,9 +287,16 @@ function getMonthlyCandidate(cursor, anchor, repeat) {
     return nthWeekdayOfMonth(cursor.getFullYear(), cursor.getMonth(), weekday, nth);
   }
   if (repeat.monthlyMode === "range") {
+    const startDay = repeat.monthlyRangeStart || anchor.getDate();
     const endDay = repeat.monthlyRangeEnd || anchor.getDate();
-    const safeDay = clampDayInMonth(cursor.getFullYear(), cursor.getMonth(), endDay);
-    return new Date(cursor.getFullYear(), cursor.getMonth(), safeDay);
+    const candidateMonth = cursor.getMonth() + (endDay < startDay ? 1 : 0);
+    const candidateBase = new Date(cursor.getFullYear(), candidateMonth, 1);
+    const safeDay = clampDayInMonth(
+      candidateBase.getFullYear(),
+      candidateBase.getMonth(),
+      endDay
+    );
+    return new Date(candidateBase.getFullYear(), candidateBase.getMonth(), safeDay);
   }
   const day = repeat.monthlyDay || anchor.getDate();
   const safeDay = clampDayInMonth(cursor.getFullYear(), cursor.getMonth(), day);
@@ -279,8 +306,14 @@ function getMonthlyCandidate(cursor, anchor, repeat) {
 function getMonthlyRangeStartCandidate(candidate, repeat, anchor) {
   if (repeat.monthlyMode !== "range") {return null;}
   const startDay = repeat.monthlyRangeStart || anchor.getDate();
-  const safeDay = clampDayInMonth(candidate.getFullYear(), candidate.getMonth(), startDay);
-  return new Date(candidate.getFullYear(), candidate.getMonth(), safeDay);
+  const endDay = repeat.monthlyRangeEnd || startDay;
+  const startBase = new Date(
+    candidate.getFullYear(),
+    candidate.getMonth() - (endDay < startDay ? 1 : 0),
+    1
+  );
+  const safeDay = clampDayInMonth(startBase.getFullYear(), startBase.getMonth(), startDay);
+  return new Date(startBase.getFullYear(), startBase.getMonth(), safeDay);
 }
 
 function getYearlyRangeStartCandidate(candidateYear, rangeStartParts, wrapsYear) {
@@ -366,13 +399,22 @@ function isNonRepeating(repeat) {
 
 function normalizeAnchorDate(value, fallback) {
   if (!value) {return fallback;}
+  const localDate = parseLocalDateOnly(value);
+  if (localDate) {return localDate;}
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? fallback : date;
+}
+
+function resolveMonthlyRangeAnchorDate(task) {
+  const repeat = task?.repeat;
+  if (!repeat || repeat.unit !== "month" || repeat.monthlyMode !== "range") {return null;}
+  return normalizeAnchorDate(repeat.monthlyRangeStartDate, null);
 }
 
 function resolveRepeatAnchorDate(task, now) {
   const fallbackAnchor = now instanceof Date ? now : new Date();
   const anchorSource =
+    resolveMonthlyRangeAnchorDate(task) ||
     normalizeAnchorDate(task.repeatAnchor, null) ||
     normalizeAnchorDate(task.startFrom, null) ||
     normalizeAnchorDate(task.deadline, null) ||

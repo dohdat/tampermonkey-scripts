@@ -28,17 +28,27 @@ function isMonthDayAfter(start, end) {
   return start.day > end.day;
 }
 
+function resolveMonthlyOccurrenceRangeStart(repeat, occurrenceDate) {
+  const startDay = repeat.monthlyRangeStart || occurrenceDate.getDate();
+  const endDay = repeat.monthlyRangeEnd || startDay;
+  const startBase = new Date(
+    occurrenceDate.getFullYear(),
+    occurrenceDate.getMonth() - (endDay < startDay ? 1 : 0),
+    1
+  );
+  const safeDay = clampDayInMonth(
+    startBase.getFullYear(),
+    startBase.getMonth(),
+    startDay
+  );
+  return new Date(startBase.getFullYear(), startBase.getMonth(), safeDay);
+}
+
 export function resolveOccurrenceRangeStart(task, occurrenceDate) {
   const repeat = task?.repeat;
   if (!repeat) {return null;}
   if (repeat.unit === "month" && repeat.monthlyMode === "range") {
-    const startDay = repeat.monthlyRangeStart || occurrenceDate.getDate();
-    const safeDay = clampDayInMonth(
-      occurrenceDate.getFullYear(),
-      occurrenceDate.getMonth(),
-      startDay
-    );
-    return new Date(occurrenceDate.getFullYear(), occurrenceDate.getMonth(), safeDay);
+    return resolveMonthlyOccurrenceRangeStart(repeat, occurrenceDate);
   }
   if (repeat.unit === "year" && repeat.yearlyRangeStartDate) {
     const startParts = parseDateParts(repeat.yearlyRangeStartDate);

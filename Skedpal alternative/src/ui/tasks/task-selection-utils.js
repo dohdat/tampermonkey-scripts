@@ -169,7 +169,6 @@ function shouldRestoreTaskSelectionFocus() {
 export function refreshTaskSelectionUi() {
   const selectedIds = pruneSelectionState();
   const count = selectedIds.length;
-  updateSelectionCountLabel(count);
   syncSelectionFloatingPanelAnchor(count);
   if (!domRefs.taskSelectionBanner) {return count;}
   const showBanner = count >= TASK_SELECTION_MIN_COUNT &&
@@ -177,9 +176,11 @@ export function refreshTaskSelectionUi() {
     !state.bulkEditActive &&
     !state.draggingTaskId;
   if (showBanner) {
+    updateSelectionCountLabel(count);
     showTaskFloatingPanel(domRefs.taskSelectionBanner);
   } else {
-    hideTaskFloatingPanel(domRefs.taskSelectionBanner);
+    hideTaskFloatingPanel(domRefs.taskSelectionBanner, { instant: count === 0 });
+    updateSelectionCountLabel(count);
   }
   return count;
 }

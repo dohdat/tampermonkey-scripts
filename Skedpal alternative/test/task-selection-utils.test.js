@@ -525,6 +525,27 @@ describe("task selection utils", () => {
     assert.deepStrictEqual([...state.taskSelectionIds], []);
   });
 
+  it("hides the floating selection banner before rendering an empty dismiss count", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    global.document.documentElement = { dataset: {} };
+    global.window.requestAnimationFrame = (callback) => {
+      callback();
+      return 1;
+    };
+    toggleTaskSelection("t1");
+    toggleTaskSelection("t2");
+    assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), false);
+
+    const handled = handleTaskSelectionDocumentClick({
+      target: createTarget()
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), true);
+    assert.strictEqual(domRefs.taskSelectionCount.textContent, "0 selected");
+  });
+
   it("does nothing on document clicks when no tasks are selected", () => {
     const cards = [createFakeCard("t1")];
     domRefs.taskList = createTaskList(cards);

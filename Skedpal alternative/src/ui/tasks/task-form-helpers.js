@@ -124,8 +124,7 @@ export function resolveSavedSubtaskScheduleMode({
 
 export function shouldShowSubtaskSchedule(task, isParentTask) {
   if (isParentTask) {return true;}
-  if (!task) {return false;}
-  return !task.subtaskParentId;
+  return Boolean(task);
 }
 
 function isValidAvailabilityTime(value) {

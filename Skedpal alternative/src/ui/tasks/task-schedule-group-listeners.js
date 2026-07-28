@@ -41,12 +41,18 @@ function selectTaskScheduleGroupOption(domRefs, option) {
   return true;
 }
 
+function isTaskScheduleGroupPanelOpen(domRefs) {
+  const trigger = domRefs.taskScheduleGroupTrigger || domRefs.taskScheduleGroupNameInput;
+  return trigger?.getAttribute?.("aria-expanded") === "true" || trigger?.attributes?.["aria-expanded"] === "true";
+}
+
 export function setupTaskScheduleGroupListeners(domRefs, cleanupFns, options = {}) {
   const input = domRefs.taskScheduleGroupNameInput;
   const trigger = domRefs.taskScheduleGroupTrigger || input;
   const searchInput = domRefs.taskScheduleGroupSearchInput || input;
   const clearBtn = domRefs.taskScheduleGroupClearBtn;
   const searchClearBtn = domRefs.taskScheduleGroupSearchClearBtn;
+  const hasSeparateTrigger = Boolean(domRefs.taskScheduleGroupTrigger);
   if (!input || !clearBtn) {return;}
   const inputWrapTestId = options.inputWrapTestId || "task-schedule-group-input-wrap";
   const syncScheduleGroupClear = () => {
@@ -61,7 +67,15 @@ export function setupTaskScheduleGroupListeners(domRefs, cleanupFns, options = {
     event.preventDefault?.();
     event.stopPropagation?.();
   };
-  const handleTriggerClick = () => openTaskScheduleGroupPanel(domRefs);
+  const handleTriggerFocus = () => openTaskScheduleGroupPanel(domRefs);
+  const handleTriggerClick = (event) => {
+    event?.preventDefault?.();
+    if (isTaskScheduleGroupPanelOpen(domRefs)) {
+      closeTaskScheduleGroupPanel(domRefs);
+      return;
+    }
+    openTaskScheduleGroupPanel(domRefs);
+  };
   const handleClearClick = () => handleTaskScheduleGroupClearClick(domRefs);
   const handleSearchClearClick = () => handleTaskScheduleGroupSearchClearClick(domRefs);
   const repositionOpenPanel = () => {
@@ -81,7 +95,9 @@ export function setupTaskScheduleGroupListeners(domRefs, cleanupFns, options = {
   };
   input.addEventListener("input", syncScheduleGroupClear);
   input.addEventListener("change", syncScheduleGroupClear);
-  trigger.addEventListener("focus", handleTriggerClick);
+  if (!hasSeparateTrigger) {
+    trigger.addEventListener("focus", handleTriggerFocus);
+  }
   trigger.addEventListener("click", handleTriggerClick);
   searchInput.addEventListener("input", handleSearchInput);
   searchInput.addEventListener("keydown", handleSearchKeydown);
@@ -94,7 +110,9 @@ export function setupTaskScheduleGroupListeners(domRefs, cleanupFns, options = {
   syncScheduleGroupClear();
   cleanupFns.push(() => input.removeEventListener("input", syncScheduleGroupClear));
   cleanupFns.push(() => input.removeEventListener("change", syncScheduleGroupClear));
-  cleanupFns.push(() => trigger.removeEventListener("focus", handleTriggerClick));
+  if (!hasSeparateTrigger) {
+    cleanupFns.push(() => trigger.removeEventListener("focus", handleTriggerFocus));
+  }
   cleanupFns.push(() => trigger.removeEventListener("click", handleTriggerClick));
   cleanupFns.push(() => searchInput.removeEventListener("input", handleSearchInput));
   cleanupFns.push(() => searchInput.removeEventListener("keydown", handleSearchKeydown));

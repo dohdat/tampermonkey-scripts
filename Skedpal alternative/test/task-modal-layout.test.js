@@ -188,8 +188,9 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-modal__section-grid--organization .task-modal__optional-field{max-width:none}"));
     assert.ok(styles.includes(".task-organization-control{min-width:0;width:100%;max-width:none}"));
     assert.ok(styles.includes(".task-organization-more{grid-column:1/-1;min-width:0;overflow:visible}"));
-    assert.ok(styles.includes(".task-organization-more__summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--space-0-45);min-height:var(--size-24px);padding:0 var(--space-0-25);border:0;border-radius:0;background:transparent;"));
+    assert.ok(styles.includes(".task-organization-more__summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--space-0-45);min-height:var(--size-24px);padding:0 var(--space-0-25);border:0;border-radius:0;background:transparent;color:var(--color-slate-300);cursor:pointer;user-select:none;"));
     assert.ok(styles.includes(".task-organization-more__grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:var(--space-0-65);padding-top:var(--space-0-75)}"));
+    assert.ok(styles.includes(".task-organization-more__grid .field-label,.task-organization-more__grid select.field-input,.task-organization-more__grid [data-test-skedpal=\"task-schedule-group-trigger\"]{user-select:none}"));
     assert.ok(styles.includes("@media (max-width:640px){.task-modal__section-grid--organization{grid-template-columns:1fr}}"));
     assert.ok(styles.includes("@media (max-width:767px){.task-organization-more__grid{grid-template-columns:1fr}}"));
     assert.ok(styles.includes(".task-modal__optional-field{max-width:var(--size-210px);width:100%}"));

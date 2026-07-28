@@ -4972,50 +4972,62 @@
                   <div class="field-input-wrap task-schedule-group-search-wrap" data-test-skedpal="subsection-task-schedule-group-input-wrap">
                     <input
                       id="subsection-task-schedule-group-name"
-                      type="text"
-                      class="field-input pr-14"
-                      placeholder="Optional task batch"
-                      role="combobox"
-                      aria-controls="subsection-task-schedule-group-panel"
-                      aria-expanded="false"
-                      aria-autocomplete="list"
-                      data-test-skedpal="subsection-task-schedule-group-name"
+                      type="hidden"
                       autocomplete="off"
+                      data-test-skedpal="subsection-task-schedule-group-name"
                     />
-                    <span
-                      class="priority-dropdown__caret task-schedule-group-caret"
-                      aria-hidden="true"
-                      data-test-skedpal="subsection-task-schedule-group-caret"
+                    <button
+                      id="subsection-task-schedule-group-trigger"
+                      type="button"
+                      class="field-input flex w-full items-center justify-between gap-2 text-left"
+                      aria-controls="subsection-task-schedule-group-panel"
+                      aria-haspopup="listbox"
+                      aria-expanded="false"
+                      data-test-skedpal="subsection-task-schedule-group-trigger"
                     >
-                      <svg
-                        viewBox="0 0 20 20"
-                        width="16"
-                        height="16"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
+                      <span
+                        id="subsection-task-schedule-group-summary"
+                        class="truncate"
+                        data-test-skedpal="subsection-task-schedule-group-summary"
+                      >No task batch</span>
+                      <span
+                        class="priority-dropdown__caret task-schedule-group-caret"
+                        aria-hidden="true"
+                        data-test-skedpal="subsection-task-schedule-group-caret"
                       >
-                        <path d="M6 8l4 4 4-4" />
-                      </svg>
-                    </span>
+                        <svg viewBox="0 0 20 20" aria-hidden="true">
+                          <path
+                            d="m5 7 5 5 5-5"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.6"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          ></path>
+                        </svg>
+                      </span>
+                    </button>
                     <button
                       id="subsection-task-schedule-group-clear"
                       type="button"
-                      class="field-clear-btn task-link-editor__clear hidden"
+                      class="modal-close-btn field-clear-btn hidden"
                       aria-label="Clear task batch"
                       data-test-skedpal="subsection-task-schedule-group-clear"
                     >
                       <svg
+                        class="modal-close-icon"
                         aria-hidden="true"
-                        viewBox="0 0 20 20"
-                        width="12"
-                        height="12"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
                         data-test-skedpal="subsection-task-schedule-group-clear-icon"
                       >
-                        <path d="M5 5l10 10M15 5 5 15" />
+                        <path
+                          stroke="currentColor"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M6 18 17.94 6M18 18 6.06 6"
+                        ></path>
                       </svg>
                       <span class="sr-only" data-test-skedpal="subsection-task-schedule-group-clear-label">Clear task batch</span>
                     </button>
@@ -5023,19 +5035,39 @@
                       id="subsection-task-schedule-group-panel"
                       class="task-subsection-search-panel task-schedule-group-panel hidden absolute left-0 top-full w-full border border-slate-700 shadow-2xl"
                       data-test-skedpal="subsection-task-schedule-group-panel"
+                      role="listbox"
                     >
+                      <div class="task-subsection-search-input-wrap" data-test-skedpal="subsection-task-schedule-group-search-input-wrap">
+                        <input
+                          id="subsection-task-schedule-group-search"
+                          type="text"
+                          class="field-input rounded-none border-0 border-b border-slate-700 pr-10"
+                          placeholder="Search..."
+                          autocomplete="off"
+                          data-skedpal-tooltip-ignore="true"
+                          data-test-skedpal="subsection-task-schedule-group-search"
+                          aria-label="Search task batches"
+                        />
+                        <button
+                          id="subsection-task-schedule-group-search-clear"
+                          type="button"
+                          class="task-subsection-search-clear hidden"
+                          aria-label="Clear task batch search"
+                          data-test-skedpal="subsection-task-schedule-group-search-clear"
+                        >x</button>
+                      </div>
                       <div
                         id="subsection-task-schedule-group-options"
-                        role="listbox"
+                        class="max-h-[260px] overflow-y-auto"
                         data-test-skedpal="subsection-task-schedule-group-options"
                       ></div>
-                      <p
+                      <div
                         id="subsection-task-schedule-group-empty"
                         class="hidden px-3 py-2 text-sm text-slate-400"
                         data-test-skedpal="subsection-task-schedule-group-empty"
                       >
-                        No matching task batches
-                      </p>
+                        No matching task batches.
+                      </div>
                     </div>
                   </div>
                 </div>

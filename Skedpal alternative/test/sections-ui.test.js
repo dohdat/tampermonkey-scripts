@@ -192,6 +192,10 @@ const elementIds = [
   "subsection-task-repeat",
   "subsection-task-schedule-group-id",
   "subsection-task-schedule-group-name",
+  "subsection-task-schedule-group-trigger",
+  "subsection-task-schedule-group-summary",
+  "subsection-task-schedule-group-search",
+  "subsection-task-schedule-group-search-clear",
   "subsection-task-schedule-group-panel",
   "subsection-task-schedule-group-options",
   "subsection-task-schedule-group-empty",
@@ -245,6 +249,9 @@ elementMap.set("subsection-task-template", new FakeElement("select"));
 elementMap.set("subsection-task-zone", new FakeElement("select"));
 elementMap.set("subsection-task-schedule-group-id", new FakeElement("input"));
 elementMap.set("subsection-task-schedule-group-name", new FakeElement("input"));
+elementMap.set("subsection-task-schedule-group-trigger", new FakeElement("button"));
+elementMap.set("subsection-task-schedule-group-search", new FakeElement("input"));
+elementMap.set("subsection-task-schedule-group-search-clear", new FakeElement("button"));
 elementMap.set("subsection-task-schedule-group-clear", new FakeElement("button"));
 elementMap.set("subsection-task-scheduling-disabled", new FakeElement("input"));
 elementMap.set("subsection-show-empty-favorite", new FakeElement("input"));
@@ -385,6 +392,10 @@ function wireDomRefs() {
   domRefs.subsectionTaskRepeatSelect = elementMap.get("subsection-task-repeat");
   domRefs.subsectionTaskScheduleGroupIdInput = elementMap.get("subsection-task-schedule-group-id");
   domRefs.subsectionTaskScheduleGroupNameInput = elementMap.get("subsection-task-schedule-group-name");
+  domRefs.subsectionTaskScheduleGroupTrigger = elementMap.get("subsection-task-schedule-group-trigger");
+  domRefs.subsectionTaskScheduleGroupSummary = elementMap.get("subsection-task-schedule-group-summary");
+  domRefs.subsectionTaskScheduleGroupSearchInput = elementMap.get("subsection-task-schedule-group-search");
+  domRefs.subsectionTaskScheduleGroupSearchClearBtn = elementMap.get("subsection-task-schedule-group-search-clear");
   domRefs.subsectionTaskScheduleGroupPanel = elementMap.get("subsection-task-schedule-group-panel");
   domRefs.subsectionTaskScheduleGroupOptions = elementMap.get("subsection-task-schedule-group-options");
   domRefs.subsectionTaskScheduleGroupEmptyState = elementMap.get("subsection-task-schedule-group-empty");
@@ -550,10 +561,10 @@ describe("sections ui", () => {
     sectionsModule.renderTaskSectionOptions("s2");
     const sectionSelect = elementMap.get("task-section");
     const subsectionSelect = elementMap.get("task-subsection");
-    assert.strictEqual(sectionSelect.children.length, 3);
-    assert.strictEqual(sectionSelect.children[0].textContent, "No section");
-    assert.strictEqual(sectionSelect.children[0].hidden, true);
-    assert.strictEqual(sectionSelect.children[2].textContent, "Personal");
+    assert.strictEqual(sectionSelect.children.length, 2);
+    assert.strictEqual(sectionSelect.children[0].textContent, "Work");
+    assert.strictEqual(sectionSelect.children[1].textContent, "Personal");
+    assert.strictEqual(sectionSelect.value, "s2");
     assert.strictEqual(subsectionSelect.children.length, 2);
     assert.strictEqual(subsectionSelect.children[0].textContent, "Morning");
     assert.strictEqual(subsectionSelect.children[1].textContent, "-- Deep");
@@ -1230,7 +1241,7 @@ describe("sections ui", () => {
     assert.ok(Array.isArray(state.settingsCache.subsections["section-personal-default"]));
   });
 
-  it("selects the empty section option when no match exists", () => {
+  it("selects the default section option when no match exists", () => {
     state.settingsCache.sections = [
       { id: "s1", name: "Work" },
       { id: "s2", name: "Personal" }
@@ -1238,6 +1249,7 @@ describe("sections ui", () => {
 
     sectionsModule.renderTaskSectionOptions("missing");
     const sectionSelect = elementMap.get("task-section");
+    assert.strictEqual(sectionSelect.value, "s1");
     assert.strictEqual(sectionSelect.children[0].selected, true);
   });
 
@@ -2936,7 +2948,7 @@ describe("sections ui", () => {
     state.settingsCache.sections = [];
     sectionsModule.renderTaskSectionOptions();
     const sectionSelect = elementMap.get("task-section");
-    assert.strictEqual(sectionSelect.children[0].selected, true);
+    assert.strictEqual(sectionSelect.children.length, 0);
 
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.settingsCache.subsections = {

@@ -119,18 +119,13 @@ export async function ensureDefaultSectionsPresent() {
 
 export function renderTaskSectionOptions(selected, options = {}) {
   const sections = [...(state.settingsCache.sections || [])];
+  const defaultSection = sections.find((s) => s.name?.toLowerCase() === "work") || sections[0] || null;
   const selectedSection = selected
-    ? sections.find((s) => s.id === selected) || sections.find((s) => s.name === selected)
-    : sections.find((s) => s.name?.toLowerCase() === "work") || null;
+    ? sections.find((s) => s.id === selected) || sections.find((s) => s.name === selected) || defaultSection
+    : defaultSection;
   const { taskSectionSelect } = domRefs;
   if (!taskSectionSelect) {return;}
   taskSectionSelect.innerHTML = "";
-  const noneOpt = document.createElement("option");
-  noneOpt.value = "";
-  noneOpt.textContent = "No section";
-  noneOpt.hidden = true;
-  if (!selectedSection) {noneOpt.selected = true;}
-  taskSectionSelect.appendChild(noneOpt);
   sections.forEach((section) => {
     const opt = document.createElement("option");
     opt.value = section.id;

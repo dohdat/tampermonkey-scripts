@@ -426,7 +426,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-organization-more{grid-column:1/-1;min-width:0;overflow:visible}
 .task-organization-more>summary{list-style:none}
 .task-organization-more>summary::-webkit-details-marker{display:none}
-.task-organization-more__summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--space-0-45);min-height:var(--size-24px);padding:0 var(--space-0-25);border:0;border-radius:0;background:transparent;color:var(--color-slate-300);cursor:pointer;transition:color var(--motion-fast) ease}
+.task-organization-more__summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--space-0-45);min-height:var(--size-24px);padding:0 var(--space-0-25);border:0;border-radius:0;background:transparent;color:var(--color-slate-300);cursor:pointer;user-select:none;transition:color var(--motion-fast) ease}
 .task-organization-more__summary:hover,.task-organization-more__summary:focus-visible{background:transparent;color:var(--color-slate-100);outline:none}
 .task-organization-more[open]>.task-organization-more__summary{background:transparent;color:var(--color-slate-100)}
 .task-organization-more__label{font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);text-transform:uppercase;letter-spacing:var(--letter-spacing-wide);color:var(--color-lime-300)}
@@ -435,6 +435,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-organization-more__caret svg{width:var(--size-14px);height:var(--size-14px);transition:transform var(--motion-base) ease}
 .task-organization-more[open] .task-organization-more__caret svg{transform:rotate(180deg)}
 .task-organization-more__grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:var(--space-0-65);padding-top:var(--space-0-75)}
+.task-organization-more__grid .field-label,.task-organization-more__grid select.field-input,.task-organization-more__grid [data-test-skedpal="task-schedule-group-trigger"]{user-select:none}
 @media (max-width:767px){[data-test-skedpal="task-modal-section-time-grid"]{grid-template-columns:repeat(2,minmax(0,1fr))}[data-test-skedpal="task-modal-section-time-grid"]>[data-test-skedpal="task-priority-field"]{grid-column:1/-1;grid-row:2}.task-modal__section-grid--scheduling,.task-modal__section-grid--organization{grid-template-columns:1fr}}
 @media (max-width:520px){[data-test-skedpal="task-modal-section-time-grid"]{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-0-75)}.title-icon-btn.task-duration-sync-btn{width:var(--size-18px);min-width:var(--size-18px)}}
 @media (max-width:640px){.task-modal__section-grid--organization{grid-template-columns:1fr}}

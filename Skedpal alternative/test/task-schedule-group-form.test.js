@@ -531,6 +531,14 @@ describe("task schedule group form", () => {
       assert.strictEqual(panel.classList.contains("hidden"), false);
       assert.strictEqual(trigger.attributes["aria-expanded"], "true");
 
+      trigger.dispatchEvent({ type: "click" });
+      assert.strictEqual(panel.classList.contains("hidden"), true);
+      assert.strictEqual(trigger.attributes["aria-expanded"], "false");
+
+      trigger.dispatchEvent({ type: "click" });
+      assert.strictEqual(panel.classList.contains("hidden"), false);
+      assert.strictEqual(trigger.attributes["aria-expanded"], "true");
+
       searchInput.value = "diapers";
       searchInput.dispatchEvent({ type: "input" });
       assert.strictEqual(diapersOption.classList.contains("hidden"), false);

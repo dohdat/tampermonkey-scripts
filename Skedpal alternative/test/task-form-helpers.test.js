@@ -61,9 +61,9 @@ describe("task form helpers", () => {
     );
   });
 
-  it("shows subtask scheduling for parent tasks or top-level tasks", () => {
+  it("shows subtask scheduling for edited tasks", () => {
     assert.strictEqual(shouldShowSubtaskSchedule({ subtaskParentId: null }, false), true);
-    assert.strictEqual(shouldShowSubtaskSchedule({ subtaskParentId: "parent" }, false), false);
+    assert.strictEqual(shouldShowSubtaskSchedule({ subtaskParentId: "parent" }, false), true);
     assert.strictEqual(shouldShowSubtaskSchedule({ subtaskParentId: "parent" }, true), true);
     assert.strictEqual(shouldShowSubtaskSchedule(null, false), false);
   });

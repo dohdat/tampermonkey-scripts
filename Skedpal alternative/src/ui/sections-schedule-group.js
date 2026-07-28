@@ -12,6 +12,10 @@ function getSubsectionScheduleGroupRefs(domRefs) {
   return {
     taskScheduleGroupIdInput: domRefs.subsectionTaskScheduleGroupIdInput,
     taskScheduleGroupNameInput: domRefs.subsectionTaskScheduleGroupNameInput,
+    taskScheduleGroupTrigger: domRefs.subsectionTaskScheduleGroupTrigger,
+    taskScheduleGroupSummary: domRefs.subsectionTaskScheduleGroupSummary,
+    taskScheduleGroupSearchInput: domRefs.subsectionTaskScheduleGroupSearchInput,
+    taskScheduleGroupSearchClearBtn: domRefs.subsectionTaskScheduleGroupSearchClearBtn,
     taskScheduleGroupPanel: domRefs.subsectionTaskScheduleGroupPanel,
     taskScheduleGroupOptions: domRefs.subsectionTaskScheduleGroupOptions,
     taskScheduleGroupEmptyState: domRefs.subsectionTaskScheduleGroupEmptyState,

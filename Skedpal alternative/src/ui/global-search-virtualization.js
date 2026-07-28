@@ -66,13 +66,13 @@ function getContainerHeight(container) {
 }
 
 function getListOffsetTop(container, listEl) {
-  const offsetTop = Number(listEl?.offsetTop);
-  if (Number.isFinite(offsetTop) && offsetTop > 0) {return offsetTop;}
   const containerRect = container?.getBoundingClientRect?.();
   const listRect = listEl?.getBoundingClientRect?.();
   if (containerRect && listRect && Number.isFinite(containerRect.top) && Number.isFinite(listRect.top)) {
     return (Number(container?.scrollTop) || 0) + listRect.top - containerRect.top;
   }
+  const offsetTop = Number(listEl?.offsetTop);
+  if (Number.isFinite(offsetTop) && offsetTop > 0) {return offsetTop;}
   return 0;
 }
 

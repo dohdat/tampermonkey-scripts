@@ -4076,6 +4076,48 @@ describe("global search", () => {
     cleanup();
   });
 
+  it("measures virtualized list position from the search scroller instead of offsetTop", () => {
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+    const entries = Array.from({ length: 68 }, (_, index) => ({
+      id: `view:offset-${index}`,
+      kind: "view",
+      group: "Views",
+      title: `Offset result ${index}`
+    }));
+    const results = new FakeElement("div");
+    results.clientHeight = 600;
+    results.scrollTop = 0;
+    results.getBoundingClientRect = () => ({ top: 120, height: 600 });
+    const controller = {
+      nodes: {
+        results,
+        modal: new FakeElement("div"),
+        input: new FakeElement("input"),
+        selectedCount: new FakeElement("div"),
+        selectAll: new FakeElement("button"),
+        bulkEdit: new FakeElement("button")
+      },
+      currentEntries: entries,
+      renderedButtons: new Map(),
+      activeEntryId: "",
+      resultsVirtualizer: null
+    };
+
+    renderVirtualizedGlobalSearchResultGroups(controller, [{ group: "Views", entries }]);
+    const virtualizedList = findByTestAttr(results, "global-search-virtualized-group-list");
+    assert.ok(virtualizedList);
+    virtualizedList.offsetTop = 520;
+    virtualizedList.getBoundingClientRect = () => ({ top: 168 });
+    controller.resultsVirtualizer.update(true);
+
+    const renderedResults = findAllGlobalSearchResults(results);
+    assert.ok(renderedResults.length > 12);
+    assert.strictEqual(renderedResults[0].dataset.globalSearchEntryId, "view:offset-0");
+
+    destroyGlobalSearchResultsVirtualizer(controller);
+  });
+
   it("keeps keyboard navigation usable with virtualized result sets", async () => {
     state.tasksCache = Array.from({ length: 65 }, (_, index) => ({
       id: `task-nav-${index}`,
@@ -4289,6 +4331,9 @@ describe("global search", () => {
     assert.ok(results.scrollTop > 0);
     const scrolledDownTop = results.scrollTop;
     virtualizedList.offsetTop = 20;
+    virtualizedList.getBoundingClientRect = () => ({
+      top: 10 - (Number(results.scrollTop) || 0) + 20
+    });
     assert.strictEqual(controller.resultsVirtualizer.scrollEntryIntoView("view:virtual-0"), true);
     assert.ok(results.scrollTop < scrolledDownTop);
 

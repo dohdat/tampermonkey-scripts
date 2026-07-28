@@ -407,14 +407,14 @@ describe("tooltip controller", () => {
     assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
   });
 
-  it("ignores aria-label tooltips for hidden inputs but allows role buttons", () => {
+  it("ignores aria-label tooltips for text inputs but allows role buttons", () => {
     initTooltipController();
-    const hiddenInput = global.document.createElement("input");
-    hiddenInput.setAttribute("type", "hidden");
-    hiddenInput.setAttribute("aria-label", "Hidden input");
-    global.document.body.appendChild(hiddenInput);
+    const textInput = global.document.createElement("input");
+    textInput.setAttribute("type", "text");
+    textInput.setAttribute("aria-label", "Zone name");
+    global.document.body.appendChild(textInput);
 
-    global.document._dispatch("focusin", { target: hiddenInput });
+    global.document._dispatch("focusin", { target: textInput });
 
     const tooltip = global.document.getElementById("skedpal-ui-tooltip");
     assert.ok(tooltip);

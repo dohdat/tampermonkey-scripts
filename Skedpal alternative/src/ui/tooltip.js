@@ -47,14 +47,14 @@ function isElementLike(node) {
 function isInteractiveTooltipElement(element) {
   if (!isElementLike(element)) {return false;}
   const tagName = String(element.tagName || "").toUpperCase();
-  if (tagName === "BUTTON" || tagName === "SELECT" || tagName === "TEXTAREA") {
+  if (tagName === "BUTTON" || tagName === "SELECT") {
     return true;
   }
   if (tagName === "A") {
     return element.getAttribute("href") !== null;
   }
-  if (tagName === "INPUT") {
-    return normalizeTooltipText(element.getAttribute("type")).toLowerCase() !== "hidden";
+  if (tagName === "INPUT" || tagName === "TEXTAREA") {
+    return false;
   }
   return normalizeTooltipText(element.getAttribute("role")).toLowerCase() === "button";
 }

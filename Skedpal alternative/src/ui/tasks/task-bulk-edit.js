@@ -517,6 +517,8 @@ function handleBulkEditReminderClick(event) {
 
 function handleBulkEditPageHide() { closeBulkEditBanner(); }
 function isBulkEditSelectedTaskTarget(target) {
+  const datePickerModal = document?.getElementById?.("date-picker-modal");
+  if (datePickerModal && !datePickerModal.classList?.contains?.("hidden") && datePickerModal.contains?.(target)) {return true;}
   const taskCard = target?.closest?.('[data-test-skedpal="task-card"]');
   return Boolean(taskCard?.classList?.contains?.(TASK_SELECTED_CLASS));
 }

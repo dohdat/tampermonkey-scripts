@@ -179,7 +179,8 @@ const elements = {
   "task-bulk-edit-move-to-options": new FakeElement(),
   "task-bulk-edit-move-to-empty": new FakeElement(),
   "task-bulk-edit-timemap-overrides": new FakeElement(),
-  "task-bulk-edit-timemap-options": new FakeElement()
+  "task-bulk-edit-timemap-options": new FakeElement(),
+  "date-picker-modal": new FakeElement()
 };
 
 global.document = {
@@ -1822,6 +1823,41 @@ describe("task bulk edit", () => {
 
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
     assert.strictEqual(state.bulkEditActive, true);
+    elements["task-bulk-edit-cancel"].click();
+  });
+
+  it("keeps bulk edit open while choosing a bulk edit date", () => {
+    const documentListeners = {};
+    global.document = {
+      activeElement: null,
+      getElementById: (id) => elements[id] || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => new FakeElement(),
+      addEventListener: (type, handler) => {
+        documentListeners[type] = handler;
+      },
+      removeEventListener: (type, handler) => {
+        if (documentListeners[type] === handler) {
+          delete documentListeners[type];
+        }
+      }
+    };
+    const selectedCard = new FakeElement();
+    const datePickerTarget = new FakeElement();
+    selectedCard.dataset.taskId = "task-date-picker";
+    selectedCard.classList.add(TASK_SELECTED_CLASS);
+    elements["date-picker-modal"].appendChild(datePickerTarget);
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+    state.taskSelectionIds = new Set(["task-date-picker"]);
+
+    openBulkEditBanner("task-date-picker");
+    documentListeners.pointerdown({ target: datePickerTarget });
+
+    assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
+    assert.strictEqual(state.bulkEditActive, true);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["task-date-picker"]);
     elements["task-bulk-edit-cancel"].click();
   });
 

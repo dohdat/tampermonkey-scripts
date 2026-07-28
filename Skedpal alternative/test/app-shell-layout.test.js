@@ -429,9 +429,12 @@ describe("app shell layout", () => {
     assert.ok(css.includes(".task-bulk-edit-panel{border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.78);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-980-rgb),.96);box-shadow:0 24px 60px rgba(var(--color-black-rgb),.34),inset 0 1px 0 rgba(var(--color-white-rgb),.03);transition:none!important;will-change:auto}"));
     assert.ok(!markup.includes("will-change-transform backdrop-blur"));
     assert.ok(markup.includes('id="task-bulk-edit-close"'));
-    assert.ok(markup.includes('type="button"\n              class="task-bulk-edit-panel__close-mark"\n              aria-label="Close bulk edit"\n              data-test-skedpal="task-bulk-edit-close"'));
+    const normalizedMarkup = markup.replace(/\r\n/g, "\n");
+    assert.ok(normalizedMarkup.includes('type="button"\n              class="task-bulk-edit-panel__close-mark"\n              aria-label="Close bulk edit"\n              data-test-skedpal="task-bulk-edit-close"'));
     assert.ok(indexMarkup.includes('id="task-bulk-edit-close"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="task-bulk-edit-close"'));
+    assert.ok(!markup.includes('data-test-skedpal="task-bulk-edit-cancel"'));
+    assert.ok(!indexMarkup.includes('data-test-skedpal="task-bulk-edit-cancel"'));
     assert.ok(!markup.includes('data-test-skedpal="task-bulk-edit-close-mark"'));
     assert.ok(css.includes(".task-bulk-edit-panel__close-mark{display:inline-flex;align-items:center;justify-content:center;width:var(--size-24px);height:var(--size-24px);padding:0;border:0!important;background:transparent;color:var(--color-slate-400);flex:0 0 auto}"));
     assert.ok(css.includes(".task-bulk-edit-panel__close-mark:hover,.task-bulk-edit-panel__close-mark:focus-visible{background:rgba(var(--color-slate-700-rgb),.56)!important;color:var(--color-slate-100);outline:none}"));

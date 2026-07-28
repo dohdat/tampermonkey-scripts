@@ -40,6 +40,10 @@ class FakeElement {
   }
 
   appendChild(child) {
+    const previousParent = child.parentElement;
+    if (previousParent?.children) {
+      previousParent.children = previousParent.children.filter((item) => item !== child);
+    }
     child.parentElement = this;
     this.children.push(child);
     return child;
@@ -51,7 +55,9 @@ class FakeElement {
 }
 
 function installDomStubs() {
+  const body = new FakeElement();
   global.document = {
+    body,
     createElement: () => ({
       style: {},
       getElementsByTagName: () => []
@@ -258,14 +264,24 @@ describe("task floating panel", () => {
     assert.strictEqual(didScheduleHide, false);
   });
 
-  it("returns null styles outside split view", () => {
-    assert.strictEqual(
+  it("returns absolute bottom styles outside split view", () => {
+    assert.deepStrictEqual(
       resolveTaskFloatingPanelContainerStyles({
         isSplit: false,
         tasksRect: { left: 48, right: 648, width: 600 },
-        viewportWidth: 1280
+        viewportWidth: 1280,
+        viewportHeight: 720
       }),
-      null
+      {
+        position: "absolute",
+        left: "50%",
+        right: "auto",
+        top: "auto",
+        bottom: "12px",
+        width: "1152px",
+        maxWidth: "1152px",
+        transform: "translateX(-50%)"
+      }
     );
   });
 
@@ -295,9 +311,12 @@ describe("task floating panel", () => {
       viewportWidth: 480
     });
 
-    assert.deepStrictEqual(styles, {
+  assert.deepStrictEqual(styles, {
+      position: "absolute",
       left: "12px",
       right: "auto",
+      top: "auto",
+      bottom: "12px",
       width: "240px",
       maxWidth: "240px",
       transform: "none"
@@ -392,8 +411,11 @@ describe("task floating panel", () => {
     syncTaskFloatingPanelContainer();
 
     assert.deepStrictEqual(domRefs.taskFloatingPanels.style, {
+      position: "absolute",
       left: "60px",
       right: "auto",
+      top: "auto",
+      bottom: "12px",
       width: "576px",
       maxWidth: "576px",
       transform: "none"
@@ -403,13 +425,14 @@ describe("task floating panel", () => {
     syncTaskFloatingPanelContainer();
 
     assert.deepStrictEqual(domRefs.taskFloatingPanels.style, {
-      left: "",
-      right: "",
-      top: "",
-      bottom: "",
-      width: "",
-      maxWidth: "",
-      transform: ""
+      position: "absolute",
+      left: "50%",
+      right: "auto",
+      top: "auto",
+      bottom: "12px",
+      width: "1152px",
+      maxWidth: "1152px",
+      transform: "translateX(-50%)"
     });
   });
 
@@ -437,15 +460,26 @@ describe("task floating panel", () => {
     });
   });
 
-  it("hoists the floating panel container out of hidden app views", () => {
+  it("hoists the floating panel container out of hidden app views to app main content", () => {
     const hiddenView = new FakeElement();
-    domRefs.taskFloatingPanels.parentElement = hiddenView;
+    hiddenView.appendChild(domRefs.taskFloatingPanels);
     domRefs.taskFloatingPanels.closestResult[".view"] = hiddenView;
 
     syncTaskFloatingPanelContainer();
 
-    assert.strictEqual(domRefs.taskFloatingPanels.parentElement, domRefs.appShell);
-    assert.deepStrictEqual(domRefs.appShell.children, [domRefs.taskFloatingPanels]);
+    assert.strictEqual(domRefs.taskFloatingPanels.parentElement, domRefs.appMainContent);
+    assert.deepStrictEqual(domRefs.appMainContent.children, [domRefs.taskFloatingPanels]);
+    assert.deepStrictEqual(domRefs.appShell.children, []);
+  });
+
+  it("hoists the floating panel container out of the app shell to app main content", () => {
+    domRefs.appShell.appendChild(domRefs.taskFloatingPanels);
+
+    syncTaskFloatingPanelContainer();
+
+    assert.strictEqual(domRefs.taskFloatingPanels.parentElement, domRefs.appMainContent);
+    assert.deepStrictEqual(domRefs.appMainContent.children, [domRefs.taskFloatingPanels]);
+    assert.deepStrictEqual(domRefs.appShell.children, []);
   });
 
   it("falls back to the banner parent element when the shared panel ref is missing", () => {
@@ -457,8 +491,11 @@ describe("task floating panel", () => {
     syncTaskFloatingPanelContainer();
 
     assert.deepStrictEqual(fallbackContainer.style, {
+      position: "absolute",
       left: "60px",
       right: "auto",
+      top: "auto",
+      bottom: "12px",
       width: "576px",
       maxWidth: "576px",
       transform: "none"

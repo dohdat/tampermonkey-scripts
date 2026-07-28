@@ -1391,7 +1391,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-skedpal-booting="true"] [data-test-skedpal="floating-actions"]{visibility:hidden;opacity:0;pointer-events:none}
 .app-main{flex:1;min-width:0;padding-bottom:var(--space-2-5)}
 [data-test-skedpal="app-shell"]{min-width:0;width:100%}
-[data-test-skedpal="app-main-content"]{min-width:0}
+[data-test-skedpal="app-main-content"]{position:relative;min-width:0}
 [data-test-skedpal="settings-view"]{min-width:0;overflow-anchor:none}
 [data-test-skedpal="settings-section-layout"]{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-1);align-items:start;min-width:0;overflow-anchor:none}
 [data-test-skedpal="settings-section-layout"]>[data-test-skedpal]{min-width:0}

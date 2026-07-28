@@ -23,6 +23,7 @@ const getTaskList = () => domRefs.taskList;
 let multiDragMounted = false;
 let activeTaskSortableMoveEvent = null;
 let activeTaskSortableItem = null;
+let activeTaskSortableMovedMultiple = false;
 export { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
 export function toggleZoneHighlight(zone, shouldHighlight) {
   void zone;
@@ -38,6 +39,7 @@ export function destroyTaskSortables() {
   clearTaskDropSettleHighlights();
   activeTaskSortableMoveEvent = null;
   activeTaskSortableItem = null;
+  activeTaskSortableMovedMultiple = false;
   state.sortableInstances.forEach((instance) => instance?.destroy?.());
   state.sortableInstances = [];
 }
@@ -157,6 +159,10 @@ export function getMovedTaskIdsFromEvent(evt, draggedTaskId = evt?.item?.dataset
   }
   const selectedItemIds = itemIds.filter((taskId) => selectedSet.has(taskId));
   return selectedItemIds.length ? selectedItemIds : selectedIds;
+}
+
+export function didSortableEventMoveMultipleTasks(evt, movedTaskId = evt?.item?.dataset?.taskId || "") {
+  return getMovedTaskIdsFromEvent(evt, movedTaskId).length > 1;
 }
 
 function getTaskIdsFromZoneDom(zone, excludedIds = new Set()) {
@@ -505,6 +511,7 @@ function handleTaskSortableStart(event, taskList) {
   toggleZoneHighlight(event.from, true);
   activeTaskSortableMoveEvent = event;
   activeTaskSortableItem = getSortableEventItem(event);
+  activeTaskSortableMovedMultiple = didSortableEventMoveMultipleTasks(event);
   document.addEventListener("dragover", handleTaskSortableDocumentDragOver, true);
   suppressTaskDragTooltips(event);
   const taskId = event.item?.dataset?.taskId;
@@ -550,6 +557,13 @@ export function syncTaskSelectionAfterSortableEnd() {
   }
 }
 
+export async function closeBulkEditAfterMultiTaskSort(event, options = {}) {
+  const didMultiTaskSort = options.didMultiTaskSort ?? didSortableEventMoveMultipleTasks(event);
+  if (!state.bulkEditActive || !didMultiTaskSort) {return;}
+  const { closeBulkEditBanner } = await import("./task-bulk-edit.js");
+  closeBulkEditBanner({ clearSelection: true });
+}
+
 function handleTaskSortableEnd(event) {
   toggleZoneHighlight(event.from, false);
   toggleZoneHighlight(event.to, false);
@@ -560,6 +574,8 @@ function handleTaskSortableEnd(event) {
   restoreTaskSortablePreviewMargin(event.item);
   activeTaskSortableMoveEvent = null;
   activeTaskSortableItem = null;
+  const didMultiTaskSort = activeTaskSortableMovedMultiple || didSortableEventMoveMultipleTasks(event);
+  activeTaskSortableMovedMultiple = false;
   restoreTaskDragTooltips();
   state.draggingTaskId = null;
   refreshTaskSelectionUi();
@@ -568,6 +584,7 @@ function handleTaskSortableEnd(event) {
   const collapsedOnDrag = event.item?.dataset?.collapsedOnDrag === "1";
   handleTaskSortEnd(event, dropTargets)
     .then(async (changed) => {
+      await closeBulkEditAfterMultiTaskSort(event, { didMultiTaskSort });
       if (!changed && (collapsedOnDrag || didSortableEventMoveDom(event))) {
         restoreTaskCollapseAfterDrag(event.item);
         await reloadTasksAfterRejectedDrop();

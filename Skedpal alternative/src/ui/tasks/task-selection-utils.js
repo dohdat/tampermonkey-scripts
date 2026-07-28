@@ -247,7 +247,7 @@ function mergeTaskCardRects(cards) {
 }
 
 function syncSelectionFloatingPanelAnchor(count) {
-  if (count <= 0) {
+  if (count <= 0 || state.bulkEditActive) {
     setTaskFloatingPanelAnchorRect(null);
     return;
   }

@@ -1153,7 +1153,7 @@ describe("task bulk edit", () => {
     assert.strictEqual(elements["task-bulk-edit-min-block"].value, "2h");
   });
 
-  it("anchors the bulk edit panel near selected task cards", () => {
+  it("keeps the bulk edit panel at the bottom instead of anchoring to selected tasks", () => {
     global.window = {
       innerWidth: 1440,
       innerHeight: 900,
@@ -1192,11 +1192,11 @@ describe("task bulk edit", () => {
 
     openBulkEditBanner();
 
-    const top = Number.parseInt(floatingPanels.style.top, 10);
-    assert.ok(top >= 120 && top <= 220);
-    assert.strictEqual(floatingPanels.style.bottom, "auto");
-    assert.strictEqual(floatingPanels.style.left, "164px");
+    assert.strictEqual(floatingPanels.style.top, "auto");
+    assert.strictEqual(floatingPanels.style.bottom, "12px");
+    assert.strictEqual(floatingPanels.style.left, "50%");
     assert.strictEqual(floatingPanels.style.width, "1152px");
+    assert.strictEqual(floatingPanels.style.transform, "translateX(-50%)");
   });
 
   it("opens bulk edit with linked duration state when all selected tasks are linked", () => {
@@ -1447,13 +1447,14 @@ describe("task bulk edit", () => {
     });
 
     assert.deepStrictEqual(stylesWhenShown, {
-      left: "680px",
+      position: "absolute",
+      left: "50%",
       right: "auto",
-      top: "788px",
-      bottom: "auto",
-      width: "840px",
-      maxWidth: "840px",
-      transform: "none"
+      top: "auto",
+      bottom: "12px",
+      width: "1152px",
+      maxWidth: "1152px",
+      transform: "translateX(-50%)"
     });
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("task-bulk-edit-panel--over-search"), true);
   });

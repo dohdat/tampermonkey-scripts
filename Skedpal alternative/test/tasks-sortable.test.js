@@ -1138,6 +1138,120 @@ describe("task sortable", () => {
     }
   });
 
+  it("closes bulk edit after a successful multi-task drag", async () => {
+    installTasksSortableDomStubs();
+    const { closeBulkEditAfterMultiTaskSort } = await import("../src/ui/tasks/tasks-sortable.js");
+    const originalSelection = state.taskSelectionIds;
+    const originalAnchor = state.taskSelectionAnchorId;
+    const originalBulkEditActive = state.bulkEditActive;
+    const originalBulkEditSelectionIds = state.bulkEditSelectionIds;
+    const originalBulkEditCleanup = state.bulkEditCleanup;
+    const originalTaskList = domRefs.taskList;
+    const originalBulkEditBanner = domRefs.taskBulkEditBanner;
+    const originalSelectionBanner = domRefs.taskSelectionBanner;
+    const originalSelectionCount = domRefs.taskSelectionCount;
+    const dragged = new FakeSortableNode({ taskId: "dragged" });
+    const selectedPeer = new FakeSortableNode({ taskId: "selected-peer" });
+    const cards = [dragged, selectedPeer];
+    const banner = new FakeSortableNode();
+    let cleanupCalled = false;
+
+    try {
+      state.taskSelectionIds = new Set(["dragged", "selected-peer"]);
+      state.taskSelectionAnchorId = "selected-peer";
+      state.bulkEditActive = true;
+      state.bulkEditSelectionIds = ["dragged", "selected-peer"];
+      state.bulkEditCleanup = () => {
+        cleanupCalled = true;
+      };
+      dragged.classList.add("sortable-selected");
+      selectedPeer.classList.add("sortable-selected");
+      domRefs.taskList = {
+        querySelectorAll: () => cards,
+        focus: () => {}
+      };
+      domRefs.taskBulkEditBanner = banner;
+      domRefs.taskSelectionBanner = null;
+      domRefs.taskSelectionCount = null;
+      dragged.classList.remove("sortable-selected");
+      selectedPeer.classList.remove("sortable-selected");
+      state.taskSelectionIds = new Set([]);
+      domRefs.taskList.querySelectorAll = () => [];
+
+      await closeBulkEditAfterMultiTaskSort(
+        { item: dragged },
+        { didMultiTaskSort: true }
+      );
+
+      assert.strictEqual(state.bulkEditActive, false);
+      assert.deepStrictEqual([...state.taskSelectionIds], []);
+      assert.deepStrictEqual(state.bulkEditSelectionIds, []);
+      assert.strictEqual(cleanupCalled, true);
+      assert.strictEqual(dragged.classList.contains("sortable-selected"), false);
+      assert.strictEqual(selectedPeer.classList.contains("sortable-selected"), false);
+      assert.strictEqual(banner.classList.contains("hidden"), true);
+    } finally {
+      state.taskSelectionIds = originalSelection;
+      state.taskSelectionAnchorId = originalAnchor;
+      state.bulkEditActive = originalBulkEditActive;
+      state.bulkEditSelectionIds = originalBulkEditSelectionIds;
+      state.bulkEditCleanup = originalBulkEditCleanup;
+      domRefs.taskList = originalTaskList;
+      domRefs.taskBulkEditBanner = originalBulkEditBanner;
+      domRefs.taskSelectionBanner = originalSelectionBanner;
+      domRefs.taskSelectionCount = originalSelectionCount;
+      installTasksSortableDomStubs();
+    }
+  });
+
+  it("closes bulk edit after multi-task drag even when the reorder result is stale", async () => {
+    installTasksSortableDomStubs();
+    const { closeBulkEditAfterMultiTaskSort } = await import("../src/ui/tasks/tasks-sortable.js");
+    const originalSelection = state.taskSelectionIds;
+    const originalBulkEditActive = state.bulkEditActive;
+    const originalBulkEditSelectionIds = state.bulkEditSelectionIds;
+    const originalBulkEditCleanup = state.bulkEditCleanup;
+    const originalTaskList = domRefs.taskList;
+    const originalBulkEditBanner = domRefs.taskBulkEditBanner;
+    const dragged = new FakeSortableNode({ taskId: "dragged" });
+    const banner = new FakeSortableNode();
+    let cleanupCalled = false;
+
+    try {
+      state.taskSelectionIds = new Set(["dragged", "selected-peer"]);
+      state.bulkEditActive = true;
+      state.bulkEditSelectionIds = ["dragged", "selected-peer"];
+      state.bulkEditCleanup = () => {
+        cleanupCalled = true;
+      };
+      dragged.classList.remove("sortable-selected");
+      domRefs.taskList = {
+        querySelectorAll: () => [],
+        focus: () => {}
+      };
+      domRefs.taskBulkEditBanner = banner;
+
+      await closeBulkEditAfterMultiTaskSort(
+        { item: dragged },
+        { didMultiTaskSort: true }
+      );
+
+      assert.strictEqual(state.bulkEditActive, false);
+      assert.deepStrictEqual([...state.taskSelectionIds], []);
+      assert.deepStrictEqual(state.bulkEditSelectionIds, []);
+      assert.strictEqual(cleanupCalled, true);
+      assert.strictEqual(banner.classList.contains("hidden"), true);
+    } finally {
+      state.taskSelectionIds = originalSelection;
+      state.bulkEditActive = originalBulkEditActive;
+      state.bulkEditSelectionIds = originalBulkEditSelectionIds;
+      state.bulkEditCleanup = originalBulkEditCleanup;
+      domRefs.taskList = originalTaskList;
+      domRefs.taskBulkEditBanner = originalBulkEditBanner;
+      installTasksSortableDomStubs();
+    }
+  });
+
   it("detects task drops that moved the DOM without a persisted reorder", async () => {
     installTasksSortableDomStubs();
     const { didSortableEventMoveDom } = await import("../src/ui/tasks/tasks-sortable.js");

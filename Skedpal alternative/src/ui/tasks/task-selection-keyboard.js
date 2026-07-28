@@ -52,10 +52,6 @@ export function handleTaskSelectionKeydown(event, options = {}) {
       return;
     }
     consumeTaskSelectionShortcutEvent(event);
-    if (state.bulkEditActive && hasTaskSelection()) {
-      syncTaskSelectionAfterShortcut({ defer: false });
-      return;
-    }
     selectAllVisibleTasks();
     syncTaskSelectionAfterShortcut();
     return;

@@ -15,6 +15,7 @@ import {
 let taskSelectionRoot = null;
 let taskSelectionBannerSuppressed = false;
 let taskSelectionSelectableIds = null;
+let taskSelectionDomSyncDepth = 0;
 const taskSelectionChangeListeners = new Set();
 
 function ensureSelectionSet() {
@@ -55,10 +56,39 @@ function ensureTaskCardSelectionScope(taskCard) {
   resetTaskSelectionScope();
 }
 
-function getTaskCards() {
-  const root = getTaskSelectionRoot();
+function getTaskCardsForRoot(root) {
   if (!root?.querySelectorAll) {return [];}
   return [...root.querySelectorAll(TASK_CARD_SELECTOR)];
+}
+
+function getTaskCards() {
+  return getTaskCardsForRoot(getTaskSelectionRoot());
+}
+
+function getDomSelectedTaskCardsForRoot(root) {
+  if (!root?.querySelectorAll) {return [];}
+  return [...root.querySelectorAll(`.${TASK_SELECTED_CLASS}[data-task-id]`)]
+    .filter((card) => card?.classList?.contains?.(TASK_SELECTED_CLASS))
+    .filter(isTaskSelectionCardVisible);
+}
+
+function getDomSelectedTaskCards() {
+  return getDomSelectedTaskCardsForRoot(getTaskSelectionRoot());
+}
+
+function getVisibleTaskIdsForRoot(root) {
+  return getTaskCardsForRoot(root)
+    .filter(isTaskSelectionCardVisible)
+    .map(getTaskIdFromCard)
+    .filter(Boolean);
+}
+
+function resetStaleTaskSelectionScopeFromTaskList() {
+  if (!taskSelectionRoot || taskSelectionRoot === domRefs.taskList) {return false;}
+  if (getVisibleTaskIdsForRoot(taskSelectionRoot).length) {return false;}
+  if (!getVisibleTaskIdsForRoot(domRefs.taskList).length) {return false;}
+  resetTaskSelectionScope();
+  return true;
 }
 
 function collectTaskCardsForSelectionSync() {
@@ -96,14 +126,15 @@ function isTaskSelectionCardVisible(card) {
 }
 
 function getVisibleTaskIds() {
-  return getTaskCards()
-    .filter(isTaskSelectionCardVisible)
-    .map(getTaskIdFromCard)
-    .filter(Boolean);
+  return getVisibleTaskIdsForRoot(getTaskSelectionRoot());
 }
 
 function getSelectableTaskIds() {
   return taskSelectionSelectableIds ? [...taskSelectionSelectableIds] : getVisibleTaskIds();
+}
+
+function shouldReadSelectionFromDom() {
+  return !taskSelectionSelectableIds;
 }
 
 function getRangeFallbackAnchorId(taskId) {
@@ -161,9 +192,14 @@ function clearNativeTextSelection() {
 
 function syncCardsToSelectionSet() {
   const selectedIds = ensureSelectionSet();
-  collectTaskCardsForSelectionSync().forEach((card) => {
-    applyTaskCardSelection(card, selectedIds.has(getTaskIdFromCard(card)));
-  });
+  taskSelectionDomSyncDepth += 1;
+  try {
+    collectTaskCardsForSelectionSync().forEach((card) => {
+      applyTaskCardSelection(card, selectedIds.has(getTaskIdFromCard(card)));
+    });
+  } finally {
+    taskSelectionDomSyncDepth = Math.max(0, taskSelectionDomSyncDepth - 1);
+  }
 }
 
 function ensureSelectionSetFromRenderedSelection() {
@@ -314,6 +350,11 @@ function applySelectionGesture(taskId, event) {
 }
 
 export function getSelectedTaskCards() {
+  resetStaleTaskSelectionScopeFromTaskList();
+  if (shouldReadSelectionFromDom()) {
+    const domSelectedCards = getDomSelectedTaskCards();
+    if (domSelectedCards.length) {return domSelectedCards;}
+  }
   const selectedIds = ensureSelectionSet();
   if (selectedIds.size > 0) {
     return getTaskCards()
@@ -326,10 +367,21 @@ export function getSelectedTaskCards() {
 }
 
 export function getSelectedTaskIds() {
+  resetStaleTaskSelectionScopeFromTaskList();
+  if (shouldReadSelectionFromDom()) {
+    const domSelectedIds = getDomSelectedTaskCards()
+      .map(getTaskIdFromCard)
+      .filter(Boolean);
+    if (domSelectedIds.length) {
+      return syncTaskSelectionFromDom({ notify: false, refresh: false });
+    }
+  }
   return pruneSelectionState();
 }
 
 export function hasTaskSelection() {
+  resetStaleTaskSelectionScopeFromTaskList();
+  if (shouldReadSelectionFromDom() && getDomSelectedTaskCards().length) {return true;}
   return ensureSelectionSet().size > 0 || getSelectedTaskCards().length > 0;
 }
 
@@ -341,6 +393,30 @@ export function syncTaskSelectionToDom(options = {}) {
   }
   syncCardsToSelectionSet();
   return refreshTaskSelectionUi(options);
+}
+
+export function isTaskSelectionSyncingToDom() {
+  return taskSelectionDomSyncDepth > 0;
+}
+
+export function syncTaskSelectionFromDom(options = {}) {
+  const selectedIds = getDomSelectedTaskCards()
+    .map(getTaskIdFromCard)
+    .filter(Boolean);
+  state.taskSelectionIds = new Set(selectedIds);
+  if (state.taskSelectionAnchorId && !state.taskSelectionIds.has(state.taskSelectionAnchorId)) {
+    state.taskSelectionAnchorId = selectedIds[selectedIds.length - 1] || "";
+  }
+  if (!state.taskSelectionAnchorId && selectedIds.length) {
+    state.taskSelectionAnchorId = selectedIds[selectedIds.length - 1] || "";
+  }
+  if (options.notify !== false) {
+    notifyTaskSelectionChange(state.taskSelectionIds);
+  }
+  if (options.refresh !== false) {
+    refreshTaskSelectionUi({ prune: false });
+  }
+  return selectedIds;
 }
 
 export function clearTaskSelection(options = {}) {
@@ -414,6 +490,7 @@ export function selectTaskRange(taskId, options = {}) {
 }
 
 export function selectAllVisibleTasks() {
+  resetStaleTaskSelectionScopeFromTaskList();
   const visibleIds = getSelectableTaskIds();
   return replaceSelectedTaskIds(visibleIds, visibleIds[0] || "");
 }

@@ -148,6 +148,7 @@ describe("task sortable", () => {
     const { buildTaskSubtaskDropUpdates } = await import("../src/ui/tasks/tasks-sortable.js");
     const originalTasks = state.tasksCache;
     const originalSelection = state.taskSelectionIds;
+    const originalTaskList = domRefs.taskList;
 
     try {
       state.tasksCache = [
@@ -263,15 +264,18 @@ describe("task sortable", () => {
         order: 2
       });
       state.taskSelectionIds = new Set(["moved", "moved-child", "moved-2"]);
+      const movedNode = new FakeSortableNode({ taskId: "moved" });
+      const movedChildNode = new FakeSortableNode({ taskId: "moved-child" });
+      const movedSecondNode = new FakeSortableNode({ taskId: "moved-2" });
+      [movedNode, movedChildNode, movedSecondNode].forEach((node) => {
+        node.classList.add("sortable-selected");
+      });
+      domRefs.taskList = { querySelectorAll: () => [movedNode, movedChildNode, movedSecondNode] };
 
       const multiUpdates = buildTaskSubtaskDropUpdates(
         {
-          item: new FakeSortableNode({ taskId: "moved" }),
-          items: [
-            new FakeSortableNode({ taskId: "moved" }),
-            new FakeSortableNode({ taskId: "moved-child" }),
-            new FakeSortableNode({ taskId: "moved-2" })
-          ]
+          item: movedNode,
+          items: [movedNode, movedChildNode, movedSecondNode]
         },
         "target"
       );
@@ -282,6 +286,7 @@ describe("task sortable", () => {
     } finally {
       state.tasksCache = originalTasks;
       state.taskSelectionIds = originalSelection;
+      domRefs.taskList = originalTaskList;
     }
   });
 
@@ -700,7 +705,7 @@ describe("task sortable", () => {
     }
   });
 
-  it("clears stale Sortable selections in other task groups on plain select", async () => {
+  it("mirrors Sortable-selected cards on select", async () => {
     const selectedClass = "sortable-selected";
     const staleSelected = new FakeSortableNode({ taskId: "stale-selected" });
     const newlySelected = new FakeSortableNode({ taskId: "newly-selected" });
@@ -734,10 +739,10 @@ describe("task sortable", () => {
         originalEvent: { shiftKey: false, ctrlKey: false, metaKey: false }
       });
 
-      assert.strictEqual(staleSelected.classList.contains(selectedClass), false);
+      assert.strictEqual(staleSelected.classList.contains(selectedClass), true);
       assert.strictEqual(newlySelected.classList.contains(selectedClass), true);
-      assert.deepStrictEqual([...state.taskSelectionIds], ["newly-selected"]);
-      assert.strictEqual(state.taskSelectionAnchorId, "newly-selected");
+      assert.deepStrictEqual([...state.taskSelectionIds], ["stale-selected", "newly-selected"]);
+      assert.strictEqual(state.taskSelectionAnchorId, "stale-selected");
     } finally {
       state.taskSelectionIds = originalSelection;
       state.taskSelectionAnchorId = originalAnchor;
@@ -792,17 +797,14 @@ describe("task sortable", () => {
     }
   });
 
-  it("selects the clicked task when Sortable only emits a stale deselect", async () => {
+  it("mirrors remaining Sortable-selected cards on deselect", async () => {
     const selectedClass = "sortable-selected";
     const staleSelected = new FakeSortableNode({ taskId: "stale-selected" });
     const clicked = new FakeSortableNode({ taskId: "clicked" });
     const originalSelection = state.taskSelectionIds;
     const originalAnchor = state.taskSelectionAnchorId;
     const originalTaskList = domRefs.taskList;
-    const originalTarget = {
-      closest: (selector) => (selector === "[data-task-id]" ? clicked : null)
-    };
-    staleSelected.classList.add(selectedClass);
+    clicked.classList.add(selectedClass);
 
     try {
       global.document = {
@@ -825,7 +827,7 @@ describe("task sortable", () => {
 
       handleTaskSortableDeselect({
         item: staleSelected,
-        originalEvent: { target: originalTarget, shiftKey: false, ctrlKey: false, metaKey: false }
+        originalEvent: { shiftKey: false, ctrlKey: false, metaKey: false }
       });
 
       assert.strictEqual(staleSelected.classList.contains(selectedClass), false);
@@ -840,16 +842,13 @@ describe("task sortable", () => {
     }
   });
 
-  it("restores an existing multi-selection when Sortable deselects the clicked selected task", async () => {
+  it("does not restore cards Sortable has already deselected", async () => {
     const selectedClass = "sortable-selected";
     const first = new FakeSortableNode({ taskId: "first" });
     const second = new FakeSortableNode({ taskId: "second" });
     const originalSelection = state.taskSelectionIds;
     const originalAnchor = state.taskSelectionAnchorId;
     const originalTaskList = domRefs.taskList;
-    const originalTarget = {
-      closest: (selector) => (selector === "[data-task-id]" ? second : null)
-    };
     first.classList.add(selectedClass);
 
     try {
@@ -873,12 +872,12 @@ describe("task sortable", () => {
 
       handleTaskSortableDeselect({
         item: second,
-        originalEvent: { target: originalTarget, shiftKey: false, ctrlKey: false, metaKey: false }
+        originalEvent: { shiftKey: false, ctrlKey: false, metaKey: false }
       });
 
       assert.strictEqual(first.classList.contains(selectedClass), true);
-      assert.strictEqual(second.classList.contains(selectedClass), true);
-      assert.deepStrictEqual([...state.taskSelectionIds], ["first", "second"]);
+      assert.strictEqual(second.classList.contains(selectedClass), false);
+      assert.deepStrictEqual([...state.taskSelectionIds], ["first"]);
       assert.strictEqual(state.taskSelectionAnchorId, "first");
     } finally {
       state.taskSelectionIds = originalSelection;
@@ -888,7 +887,7 @@ describe("task sortable", () => {
     }
   });
 
-  it("uses Sortable deselect when clearing stale selected cards", async () => {
+  it("does not call Sortable deselect while mirroring selected cards", async () => {
     const selectedClass = "sortable-selected";
     const staleSelected = new FakeSortableNode({ taskId: "stale-selected" });
     const newlySelected = new FakeSortableNode({ taskId: "newly-selected" });
@@ -924,8 +923,8 @@ describe("task sortable", () => {
         originalEvent: { shiftKey: false, ctrlKey: false, metaKey: false }
       });
 
-      assert.strictEqual(deselectCalls > 0, true);
-      assert.strictEqual(staleSelected.classList.contains(selectedClass), false);
+      assert.strictEqual(deselectCalls, 0);
+      assert.strictEqual(staleSelected.classList.contains(selectedClass), true);
     } finally {
       Sortable.utils.deselect = originalDeselect;
       state.taskSelectionIds = originalSelection;
@@ -936,9 +935,11 @@ describe("task sortable", () => {
 
   it("handles Sortable selection when document querying is unavailable", async () => {
     const selected = new FakeSortableNode({ taskId: "selected" });
+    const selectedClass = "sortable-selected";
     const originalDocument = global.document;
     const originalSelection = state.taskSelectionIds;
     const originalTaskList = domRefs.taskList;
+    selected.classList.add(selectedClass);
 
     try {
       global.document = {};
@@ -968,6 +969,9 @@ describe("task sortable", () => {
     const originalSelection = state.taskSelectionIds;
     const originalAnchor = state.taskSelectionAnchorId;
     const originalTaskList = domRefs.taskList;
+    first.classList.add(selectedClass);
+    middle.classList.add(selectedClass);
+    last.classList.add(selectedClass);
 
     try {
       global.document = {
@@ -1035,7 +1039,7 @@ describe("task sortable", () => {
       });
 
       assert.strictEqual(staleSelected.classList.contains(selectedClass), true);
-      assert.deepStrictEqual([...state.taskSelectionIds], ["stale-selected"]);
+      assert.deepStrictEqual([...state.taskSelectionIds], ["stale-selected", "newly-selected"]);
     } finally {
       state.taskSelectionIds = originalSelection;
       domRefs.taskList = originalTaskList;
@@ -1043,7 +1047,7 @@ describe("task sortable", () => {
     }
   });
 
-  it("restores selected task classes after Sortable drag end cleanup", async () => {
+  it("mirrors remaining selected task classes after Sortable drag end cleanup", async () => {
     const selectedClass = "sortable-selected";
     const first = new FakeSortableNode({ taskId: "first" });
     const second = new FakeSortableNode({ taskId: "second" });
@@ -1072,19 +1076,20 @@ describe("task sortable", () => {
         return 1;
       };
       state.taskSelectionIds = new Set(["first", "second"]);
+      first.classList.add(selectedClass);
+      second.classList.add(selectedClass);
       const { syncTaskSelectionAfterSortableEnd } = await import("../src/ui/tasks/tasks-sortable.js");
 
       syncTaskSelectionAfterSortableEnd();
 
       assert.strictEqual(first.classList.contains(selectedClass), true);
       assert.strictEqual(second.classList.contains(selectedClass), true);
-      first.classList.remove(selectedClass);
       second.classList.remove(selectedClass);
       frameCallback();
 
       assert.strictEqual(first.classList.contains(selectedClass), true);
-      assert.strictEqual(second.classList.contains(selectedClass), true);
-      assert.deepStrictEqual([...state.taskSelectionIds], ["first", "second"]);
+      assert.strictEqual(second.classList.contains(selectedClass), false);
+      assert.deepStrictEqual([...state.taskSelectionIds], ["first"]);
     } finally {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
       state.taskSelectionIds = originalSelection;
@@ -1113,11 +1118,15 @@ describe("task sortable", () => {
     installTasksSortableDomStubs();
     const { getMovedTaskIdsFromEvent } = await import("../src/ui/tasks/tasks-sortable.js");
     const originalSelection = state.taskSelectionIds;
+    const originalTaskList = domRefs.taskList;
     const dragged = new FakeSortableNode({ taskId: "dragged" });
     const selectedPeer = new FakeSortableNode({ taskId: "selected-peer" });
 
     try {
       state.taskSelectionIds = new Set(["dragged", "selected-peer"]);
+      dragged.classList.add("sortable-selected");
+      selectedPeer.classList.add("sortable-selected");
+      domRefs.taskList = { querySelectorAll: () => [dragged, selectedPeer] };
 
       assert.deepStrictEqual(
         getMovedTaskIdsFromEvent({ item: dragged, items: [dragged, selectedPeer] }, "dragged"),
@@ -1125,6 +1134,7 @@ describe("task sortable", () => {
       );
     } finally {
       state.taskSelectionIds = originalSelection;
+      domRefs.taskList = originalTaskList;
     }
   });
 
@@ -1314,11 +1324,17 @@ describe("task sortable", () => {
     const originalSettings = state.settingsCache;
     const originalTasks = state.tasksCache;
     const originalSelection = state.taskSelectionIds;
+    const originalTaskList = domRefs.taskList;
+    const t1Node = new FakeSortableNode({ taskId: "t1" });
+    const t2Node = new FakeSortableNode({ taskId: "t2" });
 
     try {
       state.settingsCache = settings;
       state.tasksCache = tasks;
       state.taskSelectionIds = new Set(["t1", "t2"]);
+      t1Node.classList.add("sortable-selected");
+      t2Node.classList.add("sortable-selected");
+      domRefs.taskList = { querySelectorAll: () => [t1Node, t2Node] };
 
       assert.strictEqual(isKnownTaskDropZone({ el: validZone }, settings), true);
       assert.strictEqual(isKnownTaskDropZone(sectionZone, settings), true);
@@ -1330,10 +1346,12 @@ describe("task sortable", () => {
       assert.strictEqual(hasCompatibleDraggedTaskSources([], tasks), true);
       assert.strictEqual(hasCompatibleDraggedTaskSources(["t1"], tasks), true);
       assert.strictEqual(
-        canPutTaskInZone({ el: validZone }, null, new FakeSortableNode({ taskId: "t1" })),
+        canPutTaskInZone({ el: validZone }, null, t1Node),
         false
       );
       state.taskSelectionIds = new Set();
+      t1Node.classList.remove("sortable-selected");
+      t2Node.classList.remove("sortable-selected");
       assert.strictEqual(
         canPutTaskInZone({ el: validZone }, null, new FakeSortableNode({ taskId: "t1" })),
         true
@@ -1346,6 +1364,7 @@ describe("task sortable", () => {
       state.settingsCache = originalSettings;
       state.tasksCache = originalTasks;
       state.taskSelectionIds = originalSelection;
+      domRefs.taskList = originalTaskList;
     }
   });
 

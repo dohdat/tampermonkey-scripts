@@ -5,6 +5,7 @@ import {
   getNextSubtaskOrder,
   getTaskAndDescendants
 } from "../utils.js";
+import { getSelectedTaskIds } from "./task-selection-utils.js";
 
 function findTaskById(id) {
   if (!id) {return null;}
@@ -19,9 +20,7 @@ function getRawMovedTaskIdsFromEvent(evt) {
 }
 
 function getSelectedTaskIdsForDrag() {
-  return state.taskSelectionIds instanceof Set
-    ? [...state.taskSelectionIds].filter(Boolean)
-    : [];
+  return getSelectedTaskIds();
 }
 
 function getMovedTaskIdsFromEvent(evt, draggedTaskId = evt?.item?.dataset?.taskId || "") {

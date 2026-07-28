@@ -8,6 +8,7 @@ import { state } from "../state/page-state.js";
 import { getContainerKey, getTaskAndDescendants } from "../utils.js";
 import { getDesiredParentIdForDrop } from "./task-drop-parent.js";
 import { resolveTaskDropTargetMeta } from "./task-drop-target-meta.js";
+import { getSelectedTaskIds } from "./task-selection-utils.js";
 import { getSortDropOrderContext } from "./task-sort-drop-context.js";
 import { buildParentMap, buildTaskDepthGetter } from "./tasks-render-helpers.js";
 
@@ -48,9 +49,7 @@ function getRawMovedTaskIdsFromEvent(evt) {
 }
 
 function getSelectedTaskIdsForDrag() {
-  return state.taskSelectionIds instanceof Set
-    ? [...state.taskSelectionIds].filter(Boolean)
-    : [];
+  return getSelectedTaskIds();
 }
 
 function getMovedTaskIdsFromEvent(evt, draggedTaskId) {

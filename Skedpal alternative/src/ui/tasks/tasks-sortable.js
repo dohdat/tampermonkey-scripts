@@ -8,7 +8,7 @@ import { saveTask } from "../../data/db.js";
 import { computeTaskReorderUpdates, computeTaskReorderUpdatesForMultiple } from "./tasks.js";
 import { resolveScopedReorderParentId } from "./task-reorder-scoped.js";
 import { scheduleTaskVirtualizationUpdate } from "./task-virtualization.js";
-import { refreshTaskSelectionUi, syncTaskSelectionToDom } from "./task-selection-utils.js";
+import { getSelectedTaskIds, refreshTaskSelectionUi, syncTaskSelectionFromDom, syncTaskSelectionToDom } from "./task-selection-utils.js";
 import { restoreTaskDragTooltips, suppressTaskDragTooltips } from "./task-drag-tooltips.js";
 import { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
 import { clearTaskDropSettleHighlights, flashTaskDropSettle } from "./task-drop-settle.js";
@@ -133,18 +133,28 @@ function getRawMovedTaskIdsFromEvent(evt) {
 }
 
 function getSelectedTaskIdsForDrag() {
-  return state.taskSelectionIds instanceof Set
-    ? [...state.taskSelectionIds].filter(Boolean)
-    : [];
+  return getSelectedTaskIds();
+}
+
+function shouldTrustSortableMultiDragItems(evt, draggedTaskId, itemIds) {
+  return Boolean(
+    evt?.item?.classList?.contains?.(TASK_SELECTED_CLASS) === true &&
+    draggedTaskId &&
+    itemIds.length > 1 &&
+    itemIds.includes(draggedTaskId)
+  );
 }
 
 export function getMovedTaskIdsFromEvent(evt, draggedTaskId = evt?.item?.dataset?.taskId || "") {
+  const itemIds = getRawMovedTaskIdsFromEvent(evt);
+  if (shouldTrustSortableMultiDragItems(evt, draggedTaskId, itemIds)) {
+    return itemIds;
+  }
   const selectedIds = getSelectedTaskIdsForDrag();
   const selectedSet = new Set(selectedIds);
   if (!draggedTaskId || !selectedSet.has(draggedTaskId) || selectedIds.length <= 1) {
     return draggedTaskId ? [draggedTaskId] : [];
   }
-  const itemIds = getRawMovedTaskIdsFromEvent(evt);
   const selectedItemIds = itemIds.filter((taskId) => selectedSet.has(taskId));
   return selectedItemIds.length ? selectedItemIds : selectedIds;
 }
@@ -215,9 +225,7 @@ export function isKnownTaskDropZone(zone, settings = state.settingsCache) {
 
 function getDraggedTaskIdsForDrop(dragEl) {
   const draggedId = dragEl?.dataset?.taskId || "";
-  const selectedIds = state.taskSelectionIds instanceof Set
-    ? [...state.taskSelectionIds].filter(Boolean)
-    : [];
+  const selectedIds = getSelectedTaskIds();
   if (draggedId && selectedIds.includes(draggedId)) {
     return selectedIds;
   }
@@ -531,8 +539,8 @@ export function syncTaskDropPreviewsForEnd(event) {
 }
 
 export function syncTaskSelectionAfterSortableEnd() {
-  syncTaskSelectionToDom({ prune: false });
-  const syncSelection = () => syncTaskSelectionToDom({ prune: false });
+  syncTaskSelectionFromDom({ prune: false });
+  const syncSelection = () => syncTaskSelectionFromDom({ prune: false });
   if (typeof globalThis.requestAnimationFrame === "function") {
     globalThis.requestAnimationFrame(syncSelection);
     return;

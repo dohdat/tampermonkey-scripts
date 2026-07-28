@@ -7,6 +7,7 @@ import {
 } from "../constants.js";
 import { getTaskAndDescendants } from "../utils.js";
 import { isPointerOnTaskReorderControl } from "./task-drag-handle-hit-test.js";
+import { getSelectedTaskIds } from "./task-selection-utils.js";
 
 const TASK_CARD_SELECTOR = '[data-test-skedpal="task-card"]';
 const SUBTASK_DROP_PREVIEW_CLASS = "task-card-shell--subtask-drop-preview";
@@ -47,9 +48,7 @@ function getPointerTaskCards(originalEvent) {
 
 function getDraggedTaskIds(evt) {
   const draggedId = evt?.dragged?.dataset?.taskId || evt?.item?.dataset?.taskId || "";
-  const selectedIds = state.taskSelectionIds instanceof Set
-    ? [...state.taskSelectionIds].filter(Boolean)
-    : [];
+  const selectedIds = getSelectedTaskIds();
   if (draggedId && selectedIds.includes(draggedId)) {
     return selectedIds;
   }

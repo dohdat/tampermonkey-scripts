@@ -1,6 +1,7 @@
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
 
+import { TASK_SELECTED_CLASS, domRefs } from "../src/ui/constants.js";
 import { state } from "../src/ui/state/page-state.js";
 import {
   clearTaskSubtaskDropPreview,
@@ -118,6 +119,25 @@ class FakeTaskCard {
   getBoundingClientRect() {
     return this.rect;
   }
+}
+
+function createTaskSelectionList(cards) {
+  return {
+    querySelectorAll: (selector) => {
+      if (selector === '[data-test-skedpal="task-card"]') {
+        return cards;
+      }
+      if (selector === `.${TASK_SELECTED_CLASS}[data-task-id]`) {
+        return cards.filter((card) => card.classList.contains(TASK_SELECTED_CLASS));
+      }
+      return [];
+    }
+  };
+}
+
+function markSortableSelected(...cards) {
+  cards.forEach((card) => card.classList.add(TASK_SELECTED_CLASS));
+  domRefs.taskList = createTaskSelectionList(cards);
 }
 
 class FakeTaskAction {
@@ -253,6 +273,7 @@ class FakeFutureStartSeparator {
 
 const originalTasksCache = state.tasksCache;
 const originalSelectionIds = state.taskSelectionIds;
+const originalTaskList = domRefs.taskList;
 
 describe("task subtask drop preview", () => {
   beforeEach(() => {
@@ -266,6 +287,7 @@ describe("task subtask drop preview", () => {
     clearTaskReorderDropPreview();
     state.tasksCache = originalTasksCache;
     state.taskSelectionIds = originalSelectionIds;
+    domRefs.taskList = originalTaskList;
   });
 
   it("detects the middle band of a task card", () => {
@@ -518,6 +540,7 @@ describe("task subtask drop preview", () => {
     const dragged = new FakeTaskCard("dragged");
     const selectedPeer = new FakeTaskCard("selected-peer", { top: 0, height: 120 });
     const target = new FakeTaskCard("target", { top: 0, height: 120 });
+    markSortableSelected(dragged, selectedPeer);
 
     assert.strictEqual(
       getTaskSubtaskDropPreviewCard({ dragged, related: selectedPeer }, { clientX: 80, clientY: 60 }),
@@ -936,6 +959,7 @@ describe("task subtask drop preview", () => {
 
   it("skips selected dragged cards when choosing a reorder line target", () => {
     const originalDocument = global.document;
+    const originalTaskList = domRefs.taskList;
     const dragged = new FakeTaskCard("dragged");
     const selectedTarget = new FakeTaskCard("selected-target", { top: 20, height: 80 });
     const next = new FakeTaskCard("next", { top: 120, height: 80 });
@@ -949,6 +973,7 @@ describe("task subtask drop preview", () => {
       { id: "next" }
     ];
     state.taskSelectionIds = new Set(["dragged", "selected-target"]);
+    markSortableSelected(dragged, selectedTarget);
 
     try {
       global.document = { elementsFromPoint: () => [selectedTarget, next] };
@@ -966,6 +991,7 @@ describe("task subtask drop preview", () => {
       assert.strictEqual(selectedTarget.dataset.reorderDropPreview, undefined);
     } finally {
       global.document = originalDocument;
+      domRefs.taskList = originalTaskList;
       state.taskSelectionIds = new Set();
     }
   });

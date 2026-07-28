@@ -13,6 +13,7 @@ import { state } from "../state/page-state.js";
 import { getTaskAndDescendants, isStartFromNotToday } from "../utils.js";
 import { isPointerOnTaskReorderControl } from "./task-drag-handle-hit-test.js";
 import { resolveTaskDropTargetMeta } from "./task-drop-target-meta.js";
+import { getSelectedTaskIds } from "./task-selection-utils.js";
 import { isPointerInTaskCardBody } from "./task-subtask-drop-preview.js";
 
 const TASK_CARD_SELECTOR = '[data-test-skedpal="task-card"]';
@@ -117,9 +118,7 @@ function isHiddenTaskDropNode(node) {
 
 function getDraggedTaskIds(evt) {
   const draggedId = evt?.dragged?.dataset?.taskId || evt?.item?.dataset?.taskId || "";
-  const selectedIds = state.taskSelectionIds instanceof Set
-    ? [...state.taskSelectionIds].filter(Boolean)
-    : [];
+  const selectedIds = getSelectedTaskIds();
   if (draggedId && selectedIds.includes(draggedId)) {
     return selectedIds;
   }

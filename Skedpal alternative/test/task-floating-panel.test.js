@@ -264,7 +264,7 @@ describe("task floating panel", () => {
     assert.strictEqual(didScheduleHide, false);
   });
 
-  it("returns absolute bottom styles outside split view", () => {
+  it("returns fixed bottom styles outside split view", () => {
     assert.deepStrictEqual(
       resolveTaskFloatingPanelContainerStyles({
         isSplit: false,
@@ -273,7 +273,7 @@ describe("task floating panel", () => {
         viewportHeight: 720
       }),
       {
-        position: "absolute",
+        position: "fixed",
         left: "50%",
         right: "auto",
         top: "auto",
@@ -312,7 +312,7 @@ describe("task floating panel", () => {
     });
 
   assert.deepStrictEqual(styles, {
-      position: "absolute",
+      position: "fixed",
       left: "12px",
       right: "auto",
       top: "auto",
@@ -340,6 +340,7 @@ describe("task floating panel", () => {
     });
 
     assert.deepStrictEqual(styles, {
+      position: "fixed",
       left: "120px",
       right: "auto",
       top: "254px",
@@ -367,6 +368,7 @@ describe("task floating panel", () => {
     });
 
     assert.deepStrictEqual(styles, {
+      position: "fixed",
       left: "596px",
       right: "auto",
       top: "572px",
@@ -395,6 +397,7 @@ describe("task floating panel", () => {
     });
 
     assert.deepStrictEqual(styles, {
+      position: "fixed",
       left: "372px",
       right: "auto",
       top: "406px",
@@ -411,7 +414,7 @@ describe("task floating panel", () => {
     syncTaskFloatingPanelContainer();
 
     assert.deepStrictEqual(domRefs.taskFloatingPanels.style, {
-      position: "absolute",
+      position: "fixed",
       left: "60px",
       right: "auto",
       top: "auto",
@@ -425,7 +428,7 @@ describe("task floating panel", () => {
     syncTaskFloatingPanelContainer();
 
     assert.deepStrictEqual(domRefs.taskFloatingPanels.style, {
-      position: "absolute",
+      position: "fixed",
       left: "50%",
       right: "auto",
       top: "auto",
@@ -450,6 +453,7 @@ describe("task floating panel", () => {
     syncTaskFloatingPanelContainer();
 
     assert.deepStrictEqual(domRefs.taskFloatingPanels.style, {
+      position: "fixed",
       left: "14px",
       right: "auto",
       top: "172px",
@@ -491,7 +495,7 @@ describe("task floating panel", () => {
     syncTaskFloatingPanelContainer();
 
     assert.deepStrictEqual(fallbackContainer.style, {
-      position: "absolute",
+      position: "fixed",
       left: "60px",
       right: "auto",
       top: "auto",

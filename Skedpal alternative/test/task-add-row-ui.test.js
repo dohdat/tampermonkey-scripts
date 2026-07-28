@@ -20,6 +20,7 @@ import {
   buildQuickAddTaskPayloadsFromTitles,
   handleAddTaskInputConversion,
   handleAddTaskInputSelection,
+  handleAddTaskOutsideClick,
   handleAddTaskRowClick,
   handleAddTaskLiteralClick,
   parseClipboardTaskTitles
@@ -341,6 +342,57 @@ describe("task add row ui helpers", () => {
     assert.strictEqual(otherRow.children[1].classList.contains("hidden"), true);
     assert.strictEqual(otherInput.value, "");
     assert.strictEqual(otherInput.dataset.titleLiterals, undefined);
+  });
+
+  it("collapses an active quick-add row when clicking outside it", () => {
+    const row = buildAddTaskRow({ sectionId: "s1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', row.children[2]);
+    row.dataset.addTaskActive = "true";
+    input.classList.remove("hidden");
+    grammarWrap.classList.remove("hidden");
+    button.classList.add("hidden");
+    input.value = "Draft task";
+    input.dataset.titleLiterals = '["Draft"]';
+    global.document.querySelectorAll = () => [row];
+
+    const handled = handleAddTaskOutsideClick({ target: new FakeElement("div") });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(row.dataset.addTaskActive, undefined);
+    assert.strictEqual(input.classList.contains("hidden"), true);
+    assert.strictEqual(grammarWrap.classList.contains("hidden"), true);
+    assert.strictEqual(button.classList.contains("hidden"), false);
+    assert.strictEqual(input.value, "");
+    assert.strictEqual(input.dataset.titleLiterals, undefined);
+  });
+
+  it("keeps an active quick-add row open when clicking inside it", () => {
+    const row = buildAddTaskRow({ sectionId: "s1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarWrap.children[1]);
+    row.dataset.addTaskActive = "true";
+    input.value = "Draft task";
+    input._closest.set("[data-add-task-row]", row);
+    global.document.querySelectorAll = () => [row];
+
+    const handled = handleAddTaskOutsideClick({ target: input });
+
+    assert.strictEqual(handled, false);
+    assert.strictEqual(row.dataset.addTaskActive, "true");
+    assert.strictEqual(input.value, "Draft task");
   });
 
   it("prefills quick-add input with the subsection default task title when activated", () => {

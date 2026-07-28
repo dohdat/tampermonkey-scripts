@@ -134,6 +134,19 @@ export function collapseAddTaskRowForInput(input) {
   if (!row) {return;}
   collapseAddTaskRow(row);
 }
+export function handleAddTaskOutsideClick(event) {
+  const target = event?.target || null;
+  const clickedRow = target?.closest?.("[data-add-task-row]") || null;
+  const rows = document.querySelectorAll?.("[data-add-task-row]") || [];
+  let didCollapse = false;
+  rows.forEach((row) => {
+    if (row === clickedRow) {return;}
+    if (row.dataset?.addTaskActive !== "true") {return;}
+    collapseAddTaskRow(row);
+    didCollapse = true;
+  });
+  return didCollapse;
+}
 function resolveQuickAddOrder(parentTask, sectionId, subsectionId, tasks) { return parentTask ? getNextSubtaskOrder(parentTask, sectionId, subsectionId, tasks) : getNextOrder(sectionId, subsectionId, tasks); }
 function normalizeOptionalString(value) { return value || ""; }
 function normalizeClipboardTaskTitle(value) {

@@ -141,10 +141,6 @@ function resolveRectRight(rect) {
   return resolveRectLeft(rect) + (Number.isFinite(rect?.width) ? rect.width : 0);
 }
 
-function resolveRectWidth(rect) {
-  return Number.isFinite(rect?.width) ? rect.width : null;
-}
-
 export function setTaskFloatingPanelAnchorRect(rect) {
   taskFloatingPanelAnchorRect = normalizeFloatingPanelRect(rect);
   scheduleTaskFloatingPanelSync();
@@ -184,6 +180,7 @@ function resolveAnchoredFloatingPanelStyles(options) {
     ? belowTop
     : clamp(aboveTop, margin, Math.max(margin, viewportHeight - margin - panelHeight));
   return {
+    position: "fixed",
     left: `${Math.round(left)}px`,
     right: "auto",
     top: `${Math.round(top)}px`,
@@ -198,21 +195,19 @@ function resolveSplitFloatingPanelStyles(options) {
   const {
     isSplit = false,
     tasksRect = null,
-    parentRect = null,
     viewportWidth = null,
     margin = TASK_FLOATING_PANEL_VIEWPORT_MARGIN_PX
   } = options;
   if (!isSplit || !tasksRect || !Number.isFinite(viewportWidth)) {return null;}
-  const parentLeft = resolveRectLeft(parentRect);
-  const left = Math.max(margin, Math.round(resolveRectLeft(tasksRect) + margin - parentLeft));
+  const left = Math.max(margin, Math.round(resolveRectLeft(tasksRect) + margin));
   const right = Math.min(
-    viewportWidth - margin - parentLeft,
-    Math.round(resolveRectRight(tasksRect) - margin - parentLeft)
+    viewportWidth - margin,
+    Math.round(resolveRectRight(tasksRect) - margin)
   );
   const width = right - left;
   if (!Number.isFinite(width) || width <= 0) {return null;}
   return {
-    position: "absolute",
+    position: "fixed",
     left: `${left}px`,
     right: "auto",
     top: "auto",
@@ -226,31 +221,23 @@ function resolveSplitFloatingPanelStyles(options) {
 function resolveBottomFloatingPanelStyles(options) {
   const {
     viewportWidth = null,
-    parentRect = null,
     margin = TASK_FLOATING_PANEL_VIEWPORT_MARGIN_PX
   } = options;
-  const parentWidth = resolveRectWidth(parentRect);
-  const availableWidth = Number.isFinite(parentWidth) && parentWidth > 0
-    ? parentWidth
-    : viewportWidth;
-  if (!Number.isFinite(availableWidth)) {return null;}
+  if (!Number.isFinite(viewportWidth)) {return null;}
   const width = Math.min(
     TASK_FLOATING_PANEL_MAX_WIDTH_PX,
-    Math.max(0, availableWidth - margin / HALF)
+    Math.max(0, viewportWidth - margin / HALF)
   );
   if (!Number.isFinite(width) || width <= 0) {return null;}
-  const left = Number.isFinite(parentWidth) && parentWidth > 0
-    ? Math.max(margin, (parentWidth - width) * HALF)
-    : "50%";
   return {
-    position: "absolute",
-    left: typeof left === "number" ? `${Math.round(left)}px` : left,
+    position: "fixed",
+    left: "50%",
     right: "auto",
     top: "auto",
     bottom: `${margin}px`,
     width: `${Math.round(width)}px`,
     maxWidth: `${Math.round(width)}px`,
-    transform: typeof left === "number" ? "none" : "translateX(-50%)"
+    transform: "translateX(-50%)"
   };
 }
 

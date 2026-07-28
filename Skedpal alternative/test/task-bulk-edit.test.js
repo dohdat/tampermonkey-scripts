@@ -1450,7 +1450,7 @@ describe("task bulk edit", () => {
     });
 
     assert.deepStrictEqual(stylesWhenShown, {
-      position: "absolute",
+      position: "fixed",
       left: "50%",
       right: "auto",
       top: "auto",

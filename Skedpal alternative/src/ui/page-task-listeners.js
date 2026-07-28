@@ -24,6 +24,7 @@ import {
   handleAddTaskGrammarClick,
   handleAddTaskInputConversion,
   handleAddTaskInputSelection,
+  handleAddTaskOutsideClick,
   handleAddTaskLiteralClick
 } from "./tasks/task-add-row.js";
 import {
@@ -187,7 +188,10 @@ function handleTaskSelectionScheduleGroupClick(event) {
 async function handleTaskSelectionCompleteClick() { await completeSelectedTasks(); }
 async function handleTaskSelectionDeleteClick() { await deleteSelectedTasks(); }
 function handleTaskSelectionClearClick() { clearTaskSelection(); }
-function handleDocumentTaskSelectionClick(event) { handleTaskSelectionDocumentClick(event); }
+function handleDocumentTaskSelectionClick(event) {
+  handleTaskSelectionDocumentClick(event);
+  handleAddTaskOutsideClick(event);
+}
 function handleDocumentTaskSelectionPaste(event) { void taskSelectionImagePasteController.handlePaste(event); }
 
 function handleDocumentTaskSelectionKeydown(event) {

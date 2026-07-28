@@ -15,6 +15,7 @@ global.document = {
 const { buildInheritedSubtaskUpdate } = await import("../src/ui/utils.js");
 const { computeTaskReorderUpdatesForMultiple } = await import("../src/ui/tasks/tasks.js");
 const { getDesiredParentIdForDrop } = await import("../src/ui/tasks/task-drop-parent.js");
+const { domRefs } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -694,6 +695,415 @@ describe("task sortable", () => {
         getMovedTaskIdsFromEvent({ item: dragged, items: [staleSelected, dragged] }, "dragged"),
         ["dragged"]
       );
+    } finally {
+      state.taskSelectionIds = originalSelection;
+    }
+  });
+
+  it("clears stale Sortable selections in other task groups on plain select", async () => {
+    const selectedClass = "sortable-selected";
+    const staleSelected = new FakeSortableNode({ taskId: "stale-selected" });
+    const newlySelected = new FakeSortableNode({ taskId: "newly-selected" });
+    const originalSelection = state.taskSelectionIds;
+    const originalAnchor = state.taskSelectionAnchorId;
+    const originalTaskList = domRefs.taskList;
+    staleSelected.classList.add(selectedClass);
+    newlySelected.classList.add(selectedClass);
+
+    try {
+      global.document = {
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        querySelectorAll: () => [staleSelected, newlySelected],
+        querySelector: () => null,
+        getElementById: () => null,
+        createElement: () => ({ style: { cssText: "" } }),
+        head: { appendChild: () => {} },
+        activeElement: null
+      };
+      domRefs.taskList = {
+        querySelectorAll: () => [staleSelected, newlySelected],
+        focus: () => {}
+      };
+      state.taskSelectionIds = new Set(["stale-selected"]);
+      state.taskSelectionAnchorId = "stale-selected";
+      const { handleTaskSortableSelect } = await import("../src/ui/tasks/tasks-sortable.js");
+
+      handleTaskSortableSelect({
+        item: newlySelected,
+        originalEvent: { shiftKey: false, ctrlKey: false, metaKey: false }
+      });
+
+      assert.strictEqual(staleSelected.classList.contains(selectedClass), false);
+      assert.strictEqual(newlySelected.classList.contains(selectedClass), true);
+      assert.deepStrictEqual([...state.taskSelectionIds], ["newly-selected"]);
+      assert.strictEqual(state.taskSelectionAnchorId, "newly-selected");
+    } finally {
+      state.taskSelectionIds = originalSelection;
+      state.taskSelectionAnchorId = originalAnchor;
+      domRefs.taskList = originalTaskList;
+      installTasksSortableDomStubs();
+    }
+  });
+
+  it("preserves existing multi-selection when Sortable reselects a selected task", async () => {
+    const selectedClass = "sortable-selected";
+    const first = new FakeSortableNode({ taskId: "first" });
+    const second = new FakeSortableNode({ taskId: "second" });
+    const originalSelection = state.taskSelectionIds;
+    const originalAnchor = state.taskSelectionAnchorId;
+    const originalTaskList = domRefs.taskList;
+    first.classList.add(selectedClass);
+    second.classList.add(selectedClass);
+
+    try {
+      global.document = {
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        querySelectorAll: () => [first, second],
+        querySelector: () => null,
+        getElementById: () => null,
+        createElement: () => ({ style: { cssText: "" } }),
+        head: { appendChild: () => {} },
+        activeElement: null
+      };
+      domRefs.taskList = {
+        querySelectorAll: () => [first, second],
+        focus: () => {}
+      };
+      state.taskSelectionIds = new Set(["first", "second"]);
+      state.taskSelectionAnchorId = "first";
+      const { handleTaskSortableSelect } = await import("../src/ui/tasks/tasks-sortable.js");
+
+      handleTaskSortableSelect({
+        item: second,
+        originalEvent: { shiftKey: false, ctrlKey: false, metaKey: false }
+      });
+
+      assert.strictEqual(first.classList.contains(selectedClass), true);
+      assert.strictEqual(second.classList.contains(selectedClass), true);
+      assert.deepStrictEqual([...state.taskSelectionIds], ["first", "second"]);
+      assert.strictEqual(state.taskSelectionAnchorId, "first");
+    } finally {
+      state.taskSelectionIds = originalSelection;
+      state.taskSelectionAnchorId = originalAnchor;
+      domRefs.taskList = originalTaskList;
+      installTasksSortableDomStubs();
+    }
+  });
+
+  it("selects the clicked task when Sortable only emits a stale deselect", async () => {
+    const selectedClass = "sortable-selected";
+    const staleSelected = new FakeSortableNode({ taskId: "stale-selected" });
+    const clicked = new FakeSortableNode({ taskId: "clicked" });
+    const originalSelection = state.taskSelectionIds;
+    const originalAnchor = state.taskSelectionAnchorId;
+    const originalTaskList = domRefs.taskList;
+    const originalTarget = {
+      closest: (selector) => (selector === "[data-task-id]" ? clicked : null)
+    };
+    staleSelected.classList.add(selectedClass);
+
+    try {
+      global.document = {
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        querySelectorAll: () => [staleSelected, clicked],
+        querySelector: () => null,
+        getElementById: () => null,
+        createElement: () => ({ style: { cssText: "" } }),
+        head: { appendChild: () => {} },
+        activeElement: null
+      };
+      domRefs.taskList = {
+        querySelectorAll: () => [staleSelected, clicked],
+        focus: () => {}
+      };
+      state.taskSelectionIds = new Set(["stale-selected"]);
+      state.taskSelectionAnchorId = "stale-selected";
+      const { handleTaskSortableDeselect } = await import("../src/ui/tasks/tasks-sortable.js");
+
+      handleTaskSortableDeselect({
+        item: staleSelected,
+        originalEvent: { target: originalTarget, shiftKey: false, ctrlKey: false, metaKey: false }
+      });
+
+      assert.strictEqual(staleSelected.classList.contains(selectedClass), false);
+      assert.strictEqual(clicked.classList.contains(selectedClass), true);
+      assert.deepStrictEqual([...state.taskSelectionIds], ["clicked"]);
+      assert.strictEqual(state.taskSelectionAnchorId, "clicked");
+    } finally {
+      state.taskSelectionIds = originalSelection;
+      state.taskSelectionAnchorId = originalAnchor;
+      domRefs.taskList = originalTaskList;
+      installTasksSortableDomStubs();
+    }
+  });
+
+  it("restores an existing multi-selection when Sortable deselects the clicked selected task", async () => {
+    const selectedClass = "sortable-selected";
+    const first = new FakeSortableNode({ taskId: "first" });
+    const second = new FakeSortableNode({ taskId: "second" });
+    const originalSelection = state.taskSelectionIds;
+    const originalAnchor = state.taskSelectionAnchorId;
+    const originalTaskList = domRefs.taskList;
+    const originalTarget = {
+      closest: (selector) => (selector === "[data-task-id]" ? second : null)
+    };
+    first.classList.add(selectedClass);
+
+    try {
+      global.document = {
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        querySelectorAll: () => [first, second],
+        querySelector: () => null,
+        getElementById: () => null,
+        createElement: () => ({ style: { cssText: "" } }),
+        head: { appendChild: () => {} },
+        activeElement: null
+      };
+      domRefs.taskList = {
+        querySelectorAll: () => [first, second],
+        focus: () => {}
+      };
+      state.taskSelectionIds = new Set(["first", "second"]);
+      state.taskSelectionAnchorId = "first";
+      const { handleTaskSortableDeselect } = await import("../src/ui/tasks/tasks-sortable.js");
+
+      handleTaskSortableDeselect({
+        item: second,
+        originalEvent: { target: originalTarget, shiftKey: false, ctrlKey: false, metaKey: false }
+      });
+
+      assert.strictEqual(first.classList.contains(selectedClass), true);
+      assert.strictEqual(second.classList.contains(selectedClass), true);
+      assert.deepStrictEqual([...state.taskSelectionIds], ["first", "second"]);
+      assert.strictEqual(state.taskSelectionAnchorId, "first");
+    } finally {
+      state.taskSelectionIds = originalSelection;
+      state.taskSelectionAnchorId = originalAnchor;
+      domRefs.taskList = originalTaskList;
+      installTasksSortableDomStubs();
+    }
+  });
+
+  it("uses Sortable deselect when clearing stale selected cards", async () => {
+    const selectedClass = "sortable-selected";
+    const staleSelected = new FakeSortableNode({ taskId: "stale-selected" });
+    const newlySelected = new FakeSortableNode({ taskId: "newly-selected" });
+    const originalSelection = state.taskSelectionIds;
+    const originalTaskList = domRefs.taskList;
+    const { default: Sortable } = await import("../vendor/sortable.esm.js");
+    const originalDeselect = Sortable.utils.deselect;
+    let deselectCalls = 0;
+    staleSelected.parentNode = {};
+    staleSelected.classList.add(selectedClass);
+    newlySelected.classList.add(selectedClass);
+    Sortable.utils.deselect = () => {
+      deselectCalls += 1;
+    };
+
+    try {
+      global.document = {
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        querySelectorAll: () => [staleSelected, newlySelected],
+        querySelector: () => null,
+        getElementById: () => null,
+        createElement: () => ({ style: { cssText: "" } }),
+        head: { appendChild: () => {} },
+        activeElement: null
+      };
+      domRefs.taskList = { querySelectorAll: () => [staleSelected, newlySelected] };
+      state.taskSelectionIds = new Set(["stale-selected"]);
+      const { handleTaskSortableSelect } = await import("../src/ui/tasks/tasks-sortable.js");
+
+      handleTaskSortableSelect({
+        item: newlySelected,
+        originalEvent: { shiftKey: false, ctrlKey: false, metaKey: false }
+      });
+
+      assert.strictEqual(deselectCalls > 0, true);
+      assert.strictEqual(staleSelected.classList.contains(selectedClass), false);
+    } finally {
+      Sortable.utils.deselect = originalDeselect;
+      state.taskSelectionIds = originalSelection;
+      domRefs.taskList = originalTaskList;
+      installTasksSortableDomStubs();
+    }
+  });
+
+  it("handles Sortable selection when document querying is unavailable", async () => {
+    const selected = new FakeSortableNode({ taskId: "selected" });
+    const originalDocument = global.document;
+    const originalSelection = state.taskSelectionIds;
+    const originalTaskList = domRefs.taskList;
+
+    try {
+      global.document = {};
+      domRefs.taskList = { querySelectorAll: () => [selected] };
+      state.taskSelectionIds = new Set();
+      const { handleTaskSortableSelect } = await import("../src/ui/tasks/tasks-sortable.js");
+
+      handleTaskSortableSelect({
+        item: selected,
+        originalEvent: { shiftKey: false, ctrlKey: false, metaKey: false }
+      });
+
+      assert.deepStrictEqual([...state.taskSelectionIds], ["selected"]);
+    } finally {
+      global.document = originalDocument;
+      state.taskSelectionIds = originalSelection;
+      domRefs.taskList = originalTaskList;
+      installTasksSortableDomStubs();
+    }
+  });
+
+  it("selects task ranges for Shift Sortable selection gestures", async () => {
+    const selectedClass = "sortable-selected";
+    const first = new FakeSortableNode({ taskId: "first" });
+    const middle = new FakeSortableNode({ taskId: "middle" });
+    const last = new FakeSortableNode({ taskId: "last" });
+    const originalSelection = state.taskSelectionIds;
+    const originalAnchor = state.taskSelectionAnchorId;
+    const originalTaskList = domRefs.taskList;
+
+    try {
+      global.document = {
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        querySelectorAll: () => [first, middle, last],
+        querySelector: () => null,
+        getElementById: () => null,
+        createElement: () => ({ style: { cssText: "" } }),
+        head: { appendChild: () => {} },
+        activeElement: null
+      };
+      domRefs.taskList = {
+        querySelectorAll: () => [first, middle, last],
+        focus: () => {}
+      };
+      state.taskSelectionIds = new Set(["first"]);
+      state.taskSelectionAnchorId = "first";
+      const { handleTaskSortableSelect } = await import("../src/ui/tasks/tasks-sortable.js");
+
+      handleTaskSortableSelect({
+        item: last,
+        originalEvent: { shiftKey: true, ctrlKey: false, metaKey: false }
+      });
+
+      assert.deepStrictEqual([...state.taskSelectionIds], ["first", "middle", "last"]);
+      assert.strictEqual(first.classList.contains(selectedClass), true);
+      assert.strictEqual(middle.classList.contains(selectedClass), true);
+      assert.strictEqual(last.classList.contains(selectedClass), true);
+    } finally {
+      state.taskSelectionIds = originalSelection;
+      state.taskSelectionAnchorId = originalAnchor;
+      domRefs.taskList = originalTaskList;
+      installTasksSortableDomStubs();
+    }
+  });
+
+  it("keeps Sortable selections intact for ctrl/meta multi-select gestures", async () => {
+    const selectedClass = "sortable-selected";
+    const staleSelected = new FakeSortableNode({ taskId: "stale-selected" });
+    const newlySelected = new FakeSortableNode({ taskId: "newly-selected" });
+    const originalSelection = state.taskSelectionIds;
+    const originalTaskList = domRefs.taskList;
+    staleSelected.classList.add(selectedClass);
+    newlySelected.classList.add(selectedClass);
+
+    try {
+      global.document = {
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        querySelectorAll: () => [staleSelected, newlySelected],
+        querySelector: () => null,
+        getElementById: () => null,
+        createElement: () => ({ style: { cssText: "" } }),
+        head: { appendChild: () => {} },
+        activeElement: null
+      };
+      domRefs.taskList = { querySelectorAll: () => [staleSelected, newlySelected] };
+      state.taskSelectionIds = new Set(["stale-selected"]);
+      const { handleTaskSortableSelect } = await import("../src/ui/tasks/tasks-sortable.js");
+
+      handleTaskSortableSelect({
+        item: newlySelected,
+        originalEvent: { shiftKey: false, ctrlKey: true, metaKey: false }
+      });
+
+      assert.strictEqual(staleSelected.classList.contains(selectedClass), true);
+      assert.deepStrictEqual([...state.taskSelectionIds], ["stale-selected"]);
+    } finally {
+      state.taskSelectionIds = originalSelection;
+      domRefs.taskList = originalTaskList;
+      installTasksSortableDomStubs();
+    }
+  });
+
+  it("restores selected task classes after Sortable drag end cleanup", async () => {
+    const selectedClass = "sortable-selected";
+    const first = new FakeSortableNode({ taskId: "first" });
+    const second = new FakeSortableNode({ taskId: "second" });
+    const originalSelection = state.taskSelectionIds;
+    const originalTaskList = domRefs.taskList;
+    const originalRequestAnimationFrame = globalThis.requestAnimationFrame;
+    let frameCallback = null;
+
+    try {
+      global.document = {
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        querySelectorAll: () => [],
+        querySelector: () => null,
+        getElementById: () => null,
+        createElement: () => ({ style: { cssText: "" } }),
+        head: { appendChild: () => {} },
+        activeElement: null
+      };
+      domRefs.taskList = {
+        querySelectorAll: () => [first, second],
+        focus: () => {}
+      };
+      globalThis.requestAnimationFrame = (callback) => {
+        frameCallback = callback;
+        return 1;
+      };
+      state.taskSelectionIds = new Set(["first", "second"]);
+      const { syncTaskSelectionAfterSortableEnd } = await import("../src/ui/tasks/tasks-sortable.js");
+
+      syncTaskSelectionAfterSortableEnd();
+
+      assert.strictEqual(first.classList.contains(selectedClass), true);
+      assert.strictEqual(second.classList.contains(selectedClass), true);
+      first.classList.remove(selectedClass);
+      second.classList.remove(selectedClass);
+      frameCallback();
+
+      assert.strictEqual(first.classList.contains(selectedClass), true);
+      assert.strictEqual(second.classList.contains(selectedClass), true);
+      assert.deepStrictEqual([...state.taskSelectionIds], ["first", "second"]);
+    } finally {
+      globalThis.requestAnimationFrame = originalRequestAnimationFrame;
+      state.taskSelectionIds = originalSelection;
+      domRefs.taskList = originalTaskList;
+      installTasksSortableDomStubs();
+    }
+  });
+
+  it("ignores Sortable select events without a task id", async () => {
+    installTasksSortableDomStubs();
+    const originalSelection = state.taskSelectionIds;
+
+    try {
+      state.taskSelectionIds = new Set(["existing"]);
+      const { handleTaskSortableSelect } = await import("../src/ui/tasks/tasks-sortable.js");
+
+      handleTaskSortableSelect({ item: new FakeSortableNode() });
+
+      assert.deepStrictEqual([...state.taskSelectionIds], ["existing"]);
     } finally {
       state.taskSelectionIds = originalSelection;
     }
@@ -1584,13 +1994,19 @@ describe("task sortable", () => {
     );
     assert.ok(source.includes("put: canPutTaskInZone"));
     assert.ok(
+      sortableStylesSource.includes(`.task-card-shell:focus,
+.task-card-shell:focus-visible {
+  outline: none;
+}`)
+    );
+    assert.ok(
       sortableStylesSource.includes('border-radius: var(--radius-ui-sm);')
     );
     assert.ok(
       sortableStylesSource.includes('box-shadow: 0 0 0 1px rgba(var(--color-lime-400-rgb), 0.6), 0 0 0 3px rgba(var(--color-lime-400-rgb), 0.35);')
     );
     assert.ok(
-      sortableStylesSource.includes('.task-card-shell:has(.task-title-row--editing).${TASK_SELECTED_CLASS} {')
+      sortableStylesSource.includes('.task-card-shell:has(.task-title-row--editing).${TASK_SELECTED_CLASS} > [data-test-skedpal="task-card-surface"] {')
     );
     assert.ok(
       sortableStylesSource.includes('box-shadow: none;')

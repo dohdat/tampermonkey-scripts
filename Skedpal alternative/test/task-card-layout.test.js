@@ -91,6 +91,9 @@ describe("task card layout styles", () => {
       css.includes(".task-card-shell.sortable-ghost,.task-card-shell.sortable-chosen,.task-card-shell.sortable-drag{box-shadow:none!important;outline:none!important}")
     );
     assert.ok(
+      css.includes('[data-test-skedpal="task-list"]:focus,[data-test-skedpal="task-list"]:focus-visible,[data-test-skedpal="subsection-card"]:focus,[data-test-skedpal="subsection-card"]:focus-visible{outline:none}')
+    );
+    assert.ok(
       css.includes(".task-card-shell.sortable-ghost,.task-card-shell.sortable-chosen:not(.sortable-drag){opacity:.36;transform:none;filter:none}")
     );
     assert.ok(

@@ -9,6 +9,7 @@ export function getBulkEditNodes() {
   return {
     banner: domRefs.taskBulkEditBanner,
     count: domRefs.taskBulkEditCount,
+    reminderBtn: domRefs.taskBulkEditReminderBtn,
     applyBtn: domRefs.taskBulkEditApplyBtn,
     cancelBtn: domRefs.taskBulkEditCancelBtn,
     closeBtn: domRefs.taskBulkEditCloseBtn,

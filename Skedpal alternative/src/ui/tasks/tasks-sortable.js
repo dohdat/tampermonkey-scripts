@@ -18,6 +18,7 @@ import { buildSortContext, getSortDropOrderContext } from "./task-sort-drop-cont
 import { buildTaskSubtaskDropUpdates } from "./task-subtask-drop-updates.js";
 import { clearTaskReorderDropPreview, isTaskReorderPointerOnDraggedTask, updateTaskReorderDropPreview } from "./task-reorder-drop-preview.js";
 import { clearTaskSubtaskDropPreview, getActiveTaskSubtaskDropPreviewTargetId, handleTaskSubtaskDropPreviewDragOver, updateTaskSubtaskDropPreview } from "./task-subtask-drop-preview.js";
+import { handleTaskSortableDeselect, handleTaskSortableSelect } from "./task-sortable-selection.js";
 const getTaskList = () => domRefs.taskList;
 let multiDragMounted = false;
 let activeTaskSortableMoveEvent = null;
@@ -53,6 +54,7 @@ export function setTaskSortablesEnabled(enabled) {
 }
 
 export { ensureSortableStyles } from "../sortable-styles.js";
+export { handleTaskSortableDeselect, handleTaskSortableSelect } from "./task-sortable-selection.js";
 export {
   buildOutdentUpdates,
   findIndentParentId,
@@ -528,6 +530,18 @@ export function syncTaskDropPreviewsForEnd(event) {
   };
 }
 
+export function syncTaskSelectionAfterSortableEnd() {
+  syncTaskSelectionToDom({ prune: false });
+  const syncSelection = () => syncTaskSelectionToDom({ prune: false });
+  if (typeof globalThis.requestAnimationFrame === "function") {
+    globalThis.requestAnimationFrame(syncSelection);
+    return;
+  }
+  if (typeof globalThis.setTimeout === "function") {
+    globalThis.setTimeout(syncSelection, 0);
+  }
+}
+
 function handleTaskSortableEnd(event) {
   toggleZoneHighlight(event.from, false);
   toggleZoneHighlight(event.to, false);
@@ -541,6 +555,7 @@ function handleTaskSortableEnd(event) {
   restoreTaskDragTooltips();
   state.draggingTaskId = null;
   refreshTaskSelectionUi();
+  syncTaskSelectionAfterSortableEnd();
   scheduleTaskVirtualizationUpdate();
   const collapsedOnDrag = event.item?.dataset?.collapsedOnDrag === "1";
   handleTaskSortEnd(event, dropTargets)
@@ -583,13 +598,12 @@ export function setupTaskSortables() {
       swapThreshold: 0.65,
       fallbackOnBody: true,
       onMove: handleTaskSortableMove,
+      onSelect: handleTaskSortableSelect,
+      onDeselect: handleTaskSortableDeselect,
       onStart: (event) => handleTaskSortableStart(event, taskList),
       onEnd: handleTaskSortableEnd
     });
     state.sortableInstances.push(sortable);
   });
   syncTaskSelectionToDom();
-  if (state.bulkEditActive) {
-    setTaskSortablesEnabled(false);
-  }
 }

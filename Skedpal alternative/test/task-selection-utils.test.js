@@ -10,6 +10,8 @@ import {
   getSelectedTaskCards,
   handleTaskSelectionDocumentClick,
   handleTaskSelectionClick,
+  handleTaskSelectionPointerDown,
+  hasTaskSelection,
   registerTaskSelectionChangeListener,
   refreshTaskSelectionUi,
   selectAllVisibleTasks,
@@ -19,6 +21,7 @@ import {
   syncTaskSelectionToDom,
   toggleTaskSelection
 } from "../src/ui/tasks/task-selection-utils.js";
+import { handleTaskSelectionKeydown } from "../src/ui/tasks/task-selection-keyboard.js";
 
 class FakeClassList {
   constructor() {
@@ -89,6 +92,7 @@ function createTaskList(cards) {
 function createTarget({
   card = null,
   interactive = false,
+  completeButton = false,
   selectionBanner = false,
   bulkEditBanner = false
 } = {}) {
@@ -101,8 +105,11 @@ function createTarget({
       if (selector === '[data-test-skedpal="task-bulk-edit-banner"]') {
         return bulkEditBanner ? {} : null;
       }
+      if (selector === '[data-test-skedpal="task-complete-btn"], [data-complete-task]') {
+        return completeButton ? {} : null;
+      }
       if (selector === "button, a, input, textarea, select, label") {
-        return interactive ? {} : null;
+        return interactive || completeButton ? {} : null;
       }
       return null;
     }
@@ -115,9 +122,12 @@ global.document = {
 
 describe("task selection utils", () => {
   const originalWindow = global.window;
+  const originalRequestAnimationFrame = globalThis.requestAnimationFrame;
+  const originalSetTimeout = globalThis.setTimeout;
 
   beforeEach(() => {
     global.window = {};
+    delete globalThis.requestAnimationFrame;
     domRefs.taskList = null;
     domRefs.taskSelectionBanner = { classList: new FakeClassList() };
     domRefs.taskSelectionCount = { textContent: "" };
@@ -127,11 +137,14 @@ describe("task selection utils", () => {
     state.bulkEditActive = false;
     state.draggingTaskId = null;
     global.document.activeElement = null;
+    delete global.document.querySelectorAll;
     setTaskSelectionRoot(null);
   });
 
   afterEach(() => {
     global.window = originalWindow;
+    globalThis.requestAnimationFrame = originalRequestAnimationFrame;
+    globalThis.setTimeout = originalSetTimeout;
   });
 
   it("returns empty selections when the task list is missing", () => {
@@ -272,6 +285,17 @@ describe("task selection utils", () => {
     assert.strictEqual(domRefs.taskSelectionCount.textContent, "1 selected");
   });
 
+  it("checks for task selection without pruning stale selectable scopes", () => {
+    const cards = [createFakeCard("t1")];
+    domRefs.taskList = createTaskList(cards);
+    state.taskSelectionIds = new Set(["t1"]);
+    cards[0].classList.add("sortable-selected");
+    setTaskSelectionRoot(createTaskList([]), { selectableTaskIds: [] });
+
+    assert.strictEqual(hasTaskSelection(), true);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1"]);
+  });
+
   it("selects all visible task cards on the page", () => {
     const cards = [createFakeCard("t1"), createFakeCard("t2"), createFakeCard("t3")];
     domRefs.taskList = createTaskList(cards);
@@ -349,6 +373,230 @@ describe("task selection utils", () => {
 
     assert.strictEqual(selectCalls > 0, true);
     assert.strictEqual(deselectCalls > 0, true);
+  });
+
+  it("does not reselect already selected Sortable task cards during select all", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    cards.forEach((card) => { card.parentNode = {}; });
+    domRefs.taskList = createTaskList(cards);
+
+    const originalSelect = Sortable.utils.select;
+    const originalDeselect = Sortable.utils.deselect;
+    let selectCalls = 0;
+    let deselectCalls = 0;
+    Sortable.utils.select = () => {
+      selectCalls += 1;
+    };
+    Sortable.utils.deselect = () => {
+      deselectCalls += 1;
+    };
+
+    try {
+      selectAllVisibleTasks();
+      selectAllVisibleTasks();
+    } finally {
+      Sortable.utils.select = originalSelect;
+      Sortable.utils.deselect = originalDeselect;
+    }
+
+    assert.strictEqual(selectCalls, 2);
+    assert.strictEqual(deselectCalls, 0);
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), true);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2"]);
+  });
+
+  it("selects all tasks from the keyboard shortcut and resyncs selection classes", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    let prevented = false;
+    let stopped = 0;
+    let stoppedImmediate = 0;
+    globalThis.requestAnimationFrame = (callback) => {
+      callback();
+      return 1;
+    };
+
+    handleTaskSelectionKeydown({
+      key: "a",
+      ctrlKey: true,
+      target: createTarget(),
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => { stopped += 1; },
+      stopImmediatePropagation: () => { stoppedImmediate += 1; }
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(stopped, 1);
+    assert.strictEqual(stoppedImmediate, 1);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2"]);
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), true);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+  });
+
+  it("keeps the active bulk selection when select all is pressed again", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    state.taskSelectionIds = new Set(["t1"]);
+    state.bulkEditActive = true;
+    cards[0].classList.add("sortable-selected");
+    setTaskSelectionRoot(createTaskList([]), { selectableTaskIds: [] });
+    let prevented = false;
+    let stopped = 0;
+    let stoppedImmediate = 0;
+    globalThis.requestAnimationFrame = (callback) => {
+      callback();
+      return 1;
+    };
+
+    handleTaskSelectionKeydown({
+      key: "a",
+      ctrlKey: true,
+      target: createTarget(),
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => { stopped += 1; },
+      stopImmediatePropagation: () => { stoppedImmediate += 1; }
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(stopped, 1);
+    assert.strictEqual(stoppedImmediate, 1);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1"]);
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), true);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), false);
+  });
+
+  it("ignores non-select-all keyboard shortcuts", () => {
+    const cards = [createFakeCard("t1")];
+    domRefs.taskList = createTaskList(cards);
+    let prevented = false;
+
+    handleTaskSelectionKeydown(null);
+    handleTaskSelectionKeydown({ key: "a", ctrlKey: true, altKey: true, preventDefault: () => { prevented = true; } });
+    handleTaskSelectionKeydown({ key: "a", preventDefault: () => { prevented = true; } });
+    handleTaskSelectionKeydown({ key: "Enter", preventDefault: () => { prevented = true; } });
+
+    assert.strictEqual(prevented, false);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+  });
+
+  it("resyncs task selection when select all lands inside the bulk edit panel", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    state.taskSelectionIds = new Set(["t1", "t2"]);
+    state.bulkEditActive = true;
+    let prevented = false;
+    globalThis.requestAnimationFrame = (callback) => {
+      callback();
+      return 1;
+    };
+
+    handleTaskSelectionKeydown({
+      key: "a",
+      ctrlKey: true,
+      target: { tagName: "INPUT" },
+      preventDefault: () => { prevented = true; }
+    });
+
+    assert.strictEqual(prevented, false);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2"]);
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), true);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+  });
+
+  it("does not resync select all inside bulk edit when no tasks are selected", () => {
+    const cards = [createFakeCard("t1")];
+    domRefs.taskList = createTaskList(cards);
+    state.bulkEditActive = true;
+
+    handleTaskSelectionKeydown({
+      key: "a",
+      ctrlKey: true,
+      target: { tagName: "INPUT" }
+    });
+
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), false);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+  });
+
+  it("uses timeout fallback when resyncing selection after select all", () => {
+    const cards = [createFakeCard("t1")];
+    domRefs.taskList = createTaskList(cards);
+    state.taskSelectionIds = new Set(["t1"]);
+    state.bulkEditActive = true;
+    globalThis.setTimeout = (callback) => {
+      callback();
+      return 1;
+    };
+
+    handleTaskSelectionKeydown({
+      key: "a",
+      ctrlKey: true,
+      target: { tagName: "INPUT" }
+    });
+
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), true);
+  });
+
+  it("resyncs selection immediately when no scheduling API is available", () => {
+    const cards = [createFakeCard("t1")];
+    domRefs.taskList = createTaskList(cards);
+    state.taskSelectionIds = new Set(["t1"]);
+    state.bulkEditActive = true;
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.setTimeout;
+
+    handleTaskSelectionKeydown({
+      key: "a",
+      ctrlKey: true,
+      target: { tagName: "INPUT" }
+    });
+
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), true);
+  });
+
+  it("closes bulk edit from Escape", () => {
+    state.bulkEditActive = true;
+    let prevented = false;
+    let closeOptions = null;
+
+    handleTaskSelectionKeydown({
+      key: "Escape",
+      preventDefault: () => { prevented = true; }
+    }, {
+      closeBulkEditBanner: (options) => { closeOptions = options; }
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.deepStrictEqual(closeOptions, { restoreFocus: true, clearSelection: true });
+  });
+
+  it("clears task selection from Escape", () => {
+    const cards = [createFakeCard("t1")];
+    domRefs.taskList = createTaskList(cards);
+    state.taskSelectionIds = new Set(["t1"]);
+    cards[0].classList.add("sortable-selected");
+    let prevented = false;
+
+    handleTaskSelectionKeydown({
+      key: "Escape",
+      preventDefault: () => { prevented = true; }
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), false);
+  });
+
+  it("ignores Escape when no selection is active", () => {
+    let prevented = false;
+
+    handleTaskSelectionKeydown({
+      key: "Escape",
+      preventDefault: () => { prevented = true; }
+    });
+
+    assert.strictEqual(prevented, false);
   });
 
   it("shows the selection banner for multi-select while bulk edit is closed", () => {
@@ -443,7 +691,41 @@ describe("task selection utils", () => {
     assert.deepStrictEqual([...state.taskSelectionIds], []);
   });
 
-  it("ignores default-prevented selection clicks", () => {
+  it("keeps the complete button action available when selection is inactive", () => {
+    const card = createFakeCard("t1");
+    domRefs.taskList = createTaskList([card]);
+    const handled = handleTaskSelectionClick({
+      target: createTarget({ card, completeButton: true }),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      defaultPrevented: false
+    });
+
+    assert.strictEqual(handled, false);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+  });
+
+  it("uses the complete button as a selector while task selection is active", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    selectSingleTask("t1");
+
+    const handled = handleTaskSelectionClick({
+      target: createTarget({ card: cards[1], completeButton: true }),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      defaultPrevented: false
+    });
+
+    assert.strictEqual(handled, true);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t2"]);
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), false);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+  });
+
+  it("handles default-prevented task card clicks from Sortable", () => {
     const card = createFakeCard("t1");
     domRefs.taskList = createTaskList([card]);
 
@@ -455,8 +737,43 @@ describe("task selection utils", () => {
       defaultPrevented: true
     });
 
-    assert.strictEqual(handled, false);
-    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(handled, true);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1"]);
+    assert.strictEqual(card.classList.contains("sortable-selected"), true);
+  });
+
+  it("uses a DOM-selected card as the Shift range anchor before Sortable handles mousedown", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2"), createFakeCard("t3")];
+    domRefs.taskList = createTaskList(cards);
+    cards[0].classList.add("sortable-selected");
+    let prevented = 0;
+    let stopped = 0;
+    let stoppedImmediate = 0;
+
+    const handled = handleTaskSelectionPointerDown({
+      target: createTarget({ card: cards[2] }),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: true,
+      preventDefault() {
+        prevented += 1;
+      },
+      stopPropagation() {
+        stopped += 1;
+      },
+      stopImmediatePropagation() {
+        stoppedImmediate += 1;
+      }
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(prevented, 1);
+    assert.strictEqual(stopped, 1);
+    assert.strictEqual(stoppedImmediate, 1);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2", "t3"]);
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), true);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+    assert.strictEqual(cards[2].classList.contains("sortable-selected"), true);
   });
 
   it("handles task card clicks and clears selection on empty-space clicks", () => {
@@ -480,6 +797,60 @@ describe("task selection utils", () => {
       defaultPrevented: false
     });
     assert.deepStrictEqual([...state.taskSelectionIds], []);
+  });
+
+  it("moves the selected task highlight on normal task card clicks", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+
+    handleTaskSelectionClick({
+      target: createTarget({ card: cards[0] }),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      defaultPrevented: false
+    });
+    handleTaskSelectionClick({
+      target: createTarget({ card: cards[1] }),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      defaultPrevented: false
+    });
+
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t2"]);
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), false);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+  });
+
+  it("resets a stale alternate selection root before selecting task-list cards", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    const searchCards = [createFakeCard("search-task")];
+    domRefs.taskList = createTaskList(cards);
+    setTaskSelectionRoot(createTaskList(searchCards), {
+      suppressBanner: true,
+      selectableTaskIds: ["search-task"]
+    });
+
+    handleTaskSelectionClick({
+      target: createTarget({ card: cards[0] }),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      defaultPrevented: false
+    });
+    handleTaskSelectionClick({
+      target: createTarget({ card: cards[1] }),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      defaultPrevented: false
+    });
+
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t2"]);
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), false);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+    assert.strictEqual(domRefs.taskSelectionBanner.classList.contains("hidden"), true);
   });
 
   it("handles modifier-based task card clicks", () => {
@@ -547,6 +918,20 @@ describe("task selection utils", () => {
 
     assert.strictEqual(handled, true);
     assert.deepStrictEqual([...state.taskSelectionIds], []);
+  });
+
+  it("clears DOM-only selected task highlights when clicking away", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    cards[0].classList.add("sortable-selected");
+
+    const handled = handleTaskSelectionDocumentClick({
+      target: createTarget()
+    });
+
+    assert.strictEqual(handled, true);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), false);
   });
 
   it("hides the floating selection banner before rendering an empty dismiss count", () => {
@@ -693,6 +1078,21 @@ describe("task selection utils", () => {
     assert.deepStrictEqual([...state.taskSelectionIds], []);
     assert.strictEqual(cards[0].classList.contains("sortable-selected"), false);
     assert.strictEqual(cards[1].classList.contains("sortable-selected"), false);
+  });
+
+  it("clears stale selected classes from the task list when the selection root changed", () => {
+    const taskListCards = [createFakeCard("t1"), createFakeCard("t2")];
+    const searchCards = [createFakeCard("search-1")];
+    domRefs.taskList = createTaskList(taskListCards);
+    setTaskSelectionRoot(createTaskList(searchCards), { suppressBanner: true });
+    taskListCards.forEach((card) => card.classList.add("sortable-selected"));
+    state.taskSelectionIds = new Set(["t1", "t2"]);
+
+    clearTaskSelection();
+
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(taskListCards[0].classList.contains("sortable-selected"), false);
+    assert.strictEqual(taskListCards[1].classList.contains("sortable-selected"), false);
   });
 
   it("restores focus to the task list when clearing from floating controls", () => {

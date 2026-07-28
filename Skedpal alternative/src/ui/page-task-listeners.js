@@ -56,9 +56,13 @@ import { handleReportDelayClick } from "./report-delay.js";
 import {
   clearTaskSelection,
   handleTaskSelectionDocumentClick,
-  handleTaskSelectionClick, getSelectedTaskIds, registerTaskSelectionChangeListener, refreshTaskSelectionUi,
-  selectAllVisibleTasks
+  handleTaskSelectionClick,
+  handleTaskSelectionPointerDown,
+  getSelectedTaskIds,
+  registerTaskSelectionChangeListener,
+  refreshTaskSelectionUi
 } from "./tasks/task-selection-utils.js";
+import { handleTaskSelectionKeydown } from "./tasks/task-selection-keyboard.js";
 import { setupAutoOpenBulkEditOnTaskSelection } from "./tasks/task-selection-auto-bulk-edit.js";
 import { deleteSelectedTasks } from "./tasks/task-delete-selected.js";
 import { completeSelectedTasks } from "./tasks/task-complete-selected.js";
@@ -186,35 +190,8 @@ function handleTaskSelectionClearClick() { clearTaskSelection(); }
 function handleDocumentTaskSelectionClick(event) { handleTaskSelectionDocumentClick(event); }
 function handleDocumentTaskSelectionPaste(event) { void taskSelectionImagePasteController.handlePaste(event); }
 
-function isEditableTaskSelectionShortcutTarget(target) {
-  if (!target) {return false;}
-  if (target.isContentEditable) {return true;}
-  const tagName = typeof target.tagName === "string" ? target.tagName.toUpperCase() : "";
-  return tagName === "INPUT" || tagName === "TEXTAREA" || tagName === "SELECT";
-}
-
-function isSelectAllTaskSelectionShortcut(event) {
-  if (!event) {return false;}
-  if (event.altKey || event.shiftKey) {return false;}
-  if (!(event.ctrlKey || event.metaKey)) {return false;}
-  return event.key === "a" || event.key === "A";
-}
 function handleDocumentTaskSelectionKeydown(event) {
-  if (isSelectAllTaskSelectionShortcut(event)) {
-    if (isEditableTaskSelectionShortcutTarget(event.target)) {return;}
-    event.preventDefault();
-    selectAllVisibleTasks();
-    return;
-  }
-  if (event?.key !== "Escape") {return;}
-  if (state.bulkEditActive) {
-    event.preventDefault();
-    closeBulkEditBanner({ restoreFocus: true });
-    return;
-  }
-  if (getSelectedTaskIds().length === 0) {return;}
-  event.preventDefault();
-  clearTaskSelection({ restoreFocus: true });
+  handleTaskSelectionKeydown(event, { closeBulkEditBanner });
 }
 
 async function handleTaskListClickEvent(event) {
@@ -515,9 +492,13 @@ function setupTaskSelectionDocumentClick(cleanupFns) {
   cleanupFns.push(() =>
     document.removeEventListener("click", handleDocumentTaskSelectionClick)
   );
-  document.addEventListener("keydown", handleDocumentTaskSelectionKeydown);
+  window.addEventListener("keydown", handleDocumentTaskSelectionKeydown, true);
   cleanupFns.push(() =>
-    document.removeEventListener("keydown", handleDocumentTaskSelectionKeydown)
+    window.removeEventListener("keydown", handleDocumentTaskSelectionKeydown, true)
+  );
+  document.addEventListener("keydown", handleDocumentTaskSelectionKeydown, true);
+  cleanupFns.push(() =>
+    document.removeEventListener("keydown", handleDocumentTaskSelectionKeydown, true)
   );
   document.addEventListener("paste", handleDocumentTaskSelectionPaste);
   cleanupFns.push(() =>
@@ -530,6 +511,7 @@ function setupTaskLists(cleanupFns) {
   setupTaskSelectionBar(cleanupFns);
   setupTaskSelectionDocumentClick(cleanupFns);
   if (taskList) {
+    taskList.addEventListener("mousedown", handleTaskSelectionPointerDown, true);
     taskList.addEventListener("click", handleTaskListClickEvent);
     taskList.addEventListener("dblclick", handleTaskListDoubleClickEvent);
     taskList.addEventListener("contextmenu", handleTaskContextMenu);
@@ -538,13 +520,10 @@ function setupTaskLists(cleanupFns) {
     taskList.addEventListener("keyup", handleAddTaskInputSelection);
     taskList.addEventListener("mouseup", handleAddTaskInputSelection);
     taskList.addEventListener("focusout", handleAddTaskInputSelection);
+    cleanupFns.push(() => taskList.removeEventListener("mousedown", handleTaskSelectionPointerDown, true));
     cleanupFns.push(() => taskList.removeEventListener("click", handleTaskListClickEvent));
-    cleanupFns.push(() =>
-      taskList.removeEventListener("dblclick", handleTaskListDoubleClickEvent)
-    );
-    cleanupFns.push(() =>
-      taskList.removeEventListener("contextmenu", handleTaskContextMenu)
-    );
+    cleanupFns.push(() => taskList.removeEventListener("dblclick", handleTaskListDoubleClickEvent));
+    cleanupFns.push(() => taskList.removeEventListener("contextmenu", handleTaskContextMenu));
     cleanupFns.push(() => taskList.removeEventListener("input", handleTaskListInputEvent));
     cleanupFns.push(() => taskList.removeEventListener("select", handleAddTaskInputSelection));
     cleanupFns.push(() => taskList.removeEventListener("keyup", handleAddTaskInputSelection));

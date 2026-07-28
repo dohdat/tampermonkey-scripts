@@ -32,10 +32,48 @@ function getTaskSelectionRoot() {
   return taskSelectionRoot || domRefs.taskList;
 }
 
+function resetTaskSelectionScope() {
+  taskSelectionRoot = null;
+  taskSelectionBannerSuppressed = false;
+  taskSelectionSelectableIds = null;
+}
+
+function taskSelectionRootContainsCard(taskCard) {
+  if (!taskSelectionRoot || !taskCard) {return true;}
+  if (taskSelectionRoot === taskCard) {return true;}
+  if (typeof taskSelectionRoot.contains === "function") {
+    return taskSelectionRoot.contains(taskCard);
+  }
+  if (typeof taskSelectionRoot.querySelectorAll === "function") {
+    return [...taskSelectionRoot.querySelectorAll(TASK_CARD_SELECTOR)].includes(taskCard);
+  }
+  return false;
+}
+
+function ensureTaskCardSelectionScope(taskCard) {
+  if (taskSelectionRootContainsCard(taskCard)) {return;}
+  resetTaskSelectionScope();
+}
+
 function getTaskCards() {
   const root = getTaskSelectionRoot();
   if (!root?.querySelectorAll) {return [];}
   return [...root.querySelectorAll(TASK_CARD_SELECTOR)];
+}
+
+function collectTaskCardsForSelectionSync() {
+  const cards = [];
+  const seen = new Set();
+  const addCard = (card) => {
+    if (!card || seen.has(card)) {return;}
+    seen.add(card);
+    cards.push(card);
+  };
+  getTaskCards().forEach(addCard);
+  const selectedCardSelector = `.${TASK_SELECTED_CLASS}[data-task-id]`;
+  domRefs.taskList?.querySelectorAll?.(selectedCardSelector)?.forEach(addCard);
+  document?.querySelectorAll?.(selectedCardSelector)?.forEach(addCard);
+  return cards;
 }
 
 function isTaskSelectionNodeHidden(node) {
@@ -68,6 +106,17 @@ function getSelectableTaskIds() {
   return taskSelectionSelectableIds ? [...taskSelectionSelectableIds] : getVisibleTaskIds();
 }
 
+function getRangeFallbackAnchorId(taskId) {
+  return getTaskCards()
+    .filter(isTaskSelectionCardVisible)
+    .map((card) => ({
+      id: getTaskIdFromCard(card),
+      selected: card.classList?.contains?.(TASK_SELECTED_CLASS)
+    }))
+    .find((card) => card.selected && card.id && card.id !== taskId)
+    ?.id || "";
+}
+
 function pruneSelectionState() {
   const selectableIds = new Set(getSelectableTaskIds());
   const nextIds = [...ensureSelectionSet()].filter((taskId) => selectableIds.has(taskId));
@@ -84,13 +133,14 @@ function toggleTaskCardClass(card, selected) {
 
 function applyTaskCardSelection(card, selected) {
   if (!card) {return;}
+  const isSelected = card.classList?.contains?.(TASK_SELECTED_CLASS) === true;
   const sortableUtils = Sortable?.utils;
   const canUseSortableApi =
     sortableUtils &&
     typeof sortableUtils.select === "function" &&
     typeof sortableUtils.deselect === "function" &&
     card.parentNode;
-  if (canUseSortableApi) {
+  if (canUseSortableApi && isSelected !== selected) {
     if (selected) {
       sortableUtils.select(card);
     } else {
@@ -111,9 +161,20 @@ function clearNativeTextSelection() {
 
 function syncCardsToSelectionSet() {
   const selectedIds = ensureSelectionSet();
-  getTaskCards().forEach((card) => {
+  collectTaskCardsForSelectionSync().forEach((card) => {
     applyTaskCardSelection(card, selectedIds.has(getTaskIdFromCard(card)));
   });
+}
+
+function ensureSelectionSetFromRenderedSelection() {
+  const selectedIds = ensureSelectionSet();
+  if (selectedIds.size > 0) {return selectedIds;}
+  const renderedIds = getSelectedTaskCards()
+    .map(getTaskIdFromCard)
+    .filter(Boolean);
+  if (!renderedIds.length) {return selectedIds;}
+  state.taskSelectionIds = new Set(renderedIds);
+  return state.taskSelectionIds;
 }
 
 function notifyTaskSelectionChange(selectedIds) {
@@ -171,8 +232,8 @@ function shouldRestoreTaskSelectionFocus() {
   );
 }
 
-export function refreshTaskSelectionUi() {
-  const selectedIds = pruneSelectionState();
+export function refreshTaskSelectionUi(options = {}) {
+  const selectedIds = options.prune === false ? [...ensureSelectionSet()] : pruneSelectionState();
   const count = selectedIds.length;
   syncSelectionFloatingPanelAnchor(count);
   if (!domRefs.taskSelectionBanner) {return count;}
@@ -207,9 +268,23 @@ function getClosestTarget(target, selector) {
   return target.closest(selector);
 }
 
-function isSelectionInteractiveTarget(target) {
+function isTaskSelectionToggleTarget(target) {
+  return Boolean(getClosestTarget(target, '[data-test-skedpal="task-complete-btn"], [data-complete-task]'));
+}
+
+function isSelectionGestureModifier(event) {
+  return Boolean(event?.shiftKey || event?.metaKey || event?.ctrlKey);
+}
+
+function shouldUseInteractiveTargetForSelection(target, event) {
+  if (!isTaskSelectionToggleTarget(target)) {return false;}
+  return ensureSelectionSet().size > 0 || isSelectionGestureModifier(event);
+}
+
+function isSelectionInteractiveTarget(target, event) {
   if (!target) {return false;}
   if (target.isContentEditable) {return true;}
+  if (shouldUseInteractiveTargetForSelection(target, event)) {return false;}
   return Boolean(getClosestTarget(target, "button, a, input, textarea, select, label"));
 }
 
@@ -254,10 +329,18 @@ export function getSelectedTaskIds() {
   return pruneSelectionState();
 }
 
-export function syncTaskSelectionToDom() {
-  pruneSelectionState();
+export function hasTaskSelection() {
+  return ensureSelectionSet().size > 0 || getSelectedTaskCards().length > 0;
+}
+
+export function syncTaskSelectionToDom(options = {}) {
+  if (options.prune === false) {
+    ensureSelectionSetFromRenderedSelection();
+  } else {
+    pruneSelectionState();
+  }
   syncCardsToSelectionSet();
-  return refreshTaskSelectionUi();
+  return refreshTaskSelectionUi(options);
 }
 
 export function clearTaskSelection(options = {}) {
@@ -265,9 +348,7 @@ export function clearTaskSelection(options = {}) {
   const shouldRestoreFocus = restoreFocus || shouldRestoreTaskSelectionFocus();
   replaceSelectedTaskIds([], keepAnchor ? state.taskSelectionAnchorId : "");
   if (!keepRoot) {
-    taskSelectionRoot = null;
-    taskSelectionBannerSuppressed = false;
-    taskSelectionSelectableIds = null;
+    resetTaskSelectionScope();
   }
   if (shouldRestoreFocus) {
     focusTaskList();
@@ -317,7 +398,7 @@ export function selectTaskRange(taskId, options = {}) {
   const { append = false } = options;
   if (!taskId) {return getSelectedTaskIds();}
   const orderedIds = getSelectableTaskIds();
-  const anchorId = state.taskSelectionAnchorId || taskId;
+  const anchorId = state.taskSelectionAnchorId || getRangeFallbackAnchorId(taskId) || taskId;
   const anchorIndex = orderedIds.indexOf(anchorId);
   const targetIndex = orderedIds.indexOf(taskId);
   if (anchorIndex < 0 || targetIndex < 0) {
@@ -341,15 +422,30 @@ export function handleTaskSelectionClick(event) {
   if (state.bulkEditActive) {return false;}
   const { target, taskCard, taskId } = resolveSelectionTargetFromEvent(event);
   if (!taskCard) {
-    if (getSelectedTaskIds().length > 0) {
+    if (hasTaskSelection()) {
       clearTaskSelection();
     }
     return false;
   }
-  if (event?.defaultPrevented || isSelectionInteractiveTarget(target)) {
+  ensureTaskCardSelectionScope(taskCard);
+  if (isSelectionInteractiveTarget(target, event)) {
     return false;
   }
   return applySelectionGesture(taskId, event);
+}
+
+export function handleTaskSelectionPointerDown(event) {
+  if (!event?.shiftKey || state.bulkEditActive) {return false;}
+  const { target, taskCard, taskId } = resolveSelectionTargetFromEvent(event);
+  if (!taskCard) {return false;}
+  ensureTaskCardSelectionScope(taskCard);
+  if (isSelectionInteractiveTarget(target, event)) {return false;}
+  const handled = applySelectionGesture(taskId, event);
+  if (handled) {
+    event.stopPropagation?.();
+    event.stopImmediatePropagation?.();
+  }
+  return handled;
 }
 
 function shouldIgnoreTaskSelectionDocumentClick(target) {
@@ -360,7 +456,7 @@ function shouldIgnoreTaskSelectionDocumentClick(target) {
 }
 
 export function handleTaskSelectionDocumentClick(event) {
-  if (getSelectedTaskIds().length === 0) {return false;}
+  if (!hasTaskSelection()) {return false;}
   if (state.bulkEditActive) {return false;}
   const target = event?.target || null;
   if (shouldIgnoreTaskSelectionDocumentClick(target)) {return false;}

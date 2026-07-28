@@ -12,11 +12,19 @@ export function ensureSortableStyles() {
   style.textContent = `
 .sortable-ghost { opacity: 0.6; }
 .sortable-drag { opacity: 0.8; }
-.${TASK_SELECTED_CLASS} {
+.task-card-shell:focus,
+.task-card-shell:focus-visible {
+  outline: none;
+}
+.task-card-shell.${TASK_SELECTED_CLASS} {
+  border-radius: var(--radius-ui-sm);
+  box-shadow: none;
+}
+.task-card-shell.${TASK_SELECTED_CLASS} > [data-test-skedpal="task-card-surface"] {
   border-radius: var(--radius-ui-sm);
   box-shadow: 0 0 0 1px rgba(var(--color-lime-400-rgb), 0.6), 0 0 0 3px rgba(var(--color-lime-400-rgb), 0.35);
 }
-.task-card-shell:has(.task-title-row--editing).${TASK_SELECTED_CLASS} {
+.task-card-shell:has(.task-title-row--editing).${TASK_SELECTED_CLASS} > [data-test-skedpal="task-card-surface"] {
   box-shadow: none;
 }
 .sortable-chosen {

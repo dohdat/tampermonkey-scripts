@@ -105,7 +105,8 @@ class FakeElement {
   }
 
   contains(node) {
-    return node === this;
+    if (node === this) {return true;}
+    return this.children.some((child) => child?.contains?.(node));
   }
 
   appendChild(node) {
@@ -200,9 +201,12 @@ const {
   buildBulkEditBannerMessage,
   buildBulkEditUpdates,
   closeBulkEditBanner,
+  closeBulkEditBannerAfterApply,
   getBulkEditDateMode,
+  openBulkEditReminderEditor,
   openBulkEditBanner,
   parseBulkEditDateInput,
+  resolveBulkEditTargetIds,
   setBulkEditDateMode,
   syncBulkEditDateField,
   validateBulkEditValues
@@ -215,7 +219,7 @@ const {
 } = await import("../src/ui/tasks/task-bulk-edit-actions.js");
 const { parseBulkEditZoneValue } = await import("../src/ui/tasks/task-bulk-edit-zone.js");
 const { parseBulkEditTaskBatchValue } = await import("../src/ui/tasks/task-bulk-edit-task-batch.js");
-const { domRefs } = await import("../src/ui/constants.js");
+const { TASK_SELECTED_CLASS, domRefs } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
 describe("task bulk edit", () => {
@@ -358,6 +362,23 @@ describe("task bulk edit", () => {
     assert.strictEqual(opened, true);
     assert.deepStrictEqual(openedWith.taskIds, ["task-7", "task-8"]);
     assert.strictEqual(openedWith.options.event.clientX, 24);
+  });
+
+  it("opens bulk reminder editor with the active bulk edit selection", () => {
+    let openedWith = null;
+    state.bulkEditSelectionIds = ["task-current-a", "task-current-b"];
+
+    const opened = openBulkEditReminderEditor({ clientX: 12 }, {
+      runBulkEditReminderAction: (taskIds, event) => {
+        openedWith = { taskIds, event };
+        return true;
+      }
+    });
+
+    assert.strictEqual(opened, true);
+    assert.deepStrictEqual(resolveBulkEditTargetIds(), ["task-current-a", "task-current-b"]);
+    assert.deepStrictEqual(openedWith.taskIds, ["task-current-a", "task-current-b"]);
+    assert.strictEqual(openedWith.event.clientX, 12);
   });
 
   it("updates fields and clears scheduling metadata", () => {
@@ -1131,6 +1152,52 @@ describe("task bulk edit", () => {
     assert.strictEqual(elements["task-bulk-edit-min-block"].value, "2h");
   });
 
+  it("anchors the bulk edit panel near selected task cards", () => {
+    global.window = {
+      innerWidth: 1440,
+      innerHeight: 900,
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    };
+    const floatingPanels = new FakeElement();
+    floatingPanels.getBoundingClientRect = () => ({ height: 248 });
+    domRefs.taskFloatingPanels = floatingPanels;
+    const selectedCards = [
+      {
+        dataset: { taskId: "task-anchor-1" },
+        getBoundingClientRect: () => ({
+          left: 100,
+          top: 70,
+          right: 1380,
+          bottom: 102,
+          width: 1280,
+          height: 32
+        })
+      },
+      {
+        dataset: { taskId: "task-anchor-2" },
+        getBoundingClientRect: () => ({
+          left: 100,
+          top: 104,
+          right: 1380,
+          bottom: 136,
+          width: 1280,
+          height: 32
+        })
+      }
+    ];
+    elements["task-list"].selectedCards = selectedCards;
+    state.taskSelectionIds = new Set(["task-anchor-1", "task-anchor-2"]);
+
+    openBulkEditBanner();
+
+    const top = Number.parseInt(floatingPanels.style.top, 10);
+    assert.ok(top >= 120 && top <= 220);
+    assert.strictEqual(floatingPanels.style.bottom, "auto");
+    assert.strictEqual(floatingPanels.style.left, "164px");
+    assert.strictEqual(floatingPanels.style.width, "1152px");
+  });
+
   it("opens bulk edit with linked duration state when all selected tasks are linked", () => {
     state.tasksCache = [
       { id: "task-linked-a", durationMin: 60, minBlockMin: 60 },
@@ -1273,10 +1340,12 @@ describe("task bulk edit", () => {
     assert.strictEqual(updates.length, 0);
   });
 
-  it("opens the bulk edit banner and disables drag", () => {
+  it("opens the bulk edit banner and keeps drag enabled", () => {
     const selectedCard = new FakeElement();
     selectedCard.dataset.taskId = "task-4";
+    selectedCard.classList.add(TASK_SELECTED_CLASS);
     elements["task-list"].selectedCards = [selectedCard];
+    state.taskSelectionIds = new Set(["task-4"]);
     elements["task-bulk-edit-banner"].classList.add("hidden");
     const sortableState = { disabled: null };
     state.sortableInstances = [
@@ -1292,10 +1361,13 @@ describe("task bulk edit", () => {
     openBulkEditBanner("task-4");
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
     assert.strictEqual(elements["task-bulk-edit-count"].textContent, "1 selected");
-    assert.strictEqual(sortableState.disabled, true);
+    assert.strictEqual(typeof elements["task-bulk-edit-reminder"].listeners.click, "function");
+    assert.strictEqual(sortableState.disabled, null);
     elements["task-bulk-edit-cancel"].click();
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), true);
-    assert.strictEqual(sortableState.disabled, false);
+    assert.strictEqual(sortableState.disabled, null);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(selectedCard.classList.contains(TASK_SELECTED_CLASS), false);
   });
 
   it("opens bulk edit with explicit selection ids from another surface", () => {
@@ -1312,7 +1384,9 @@ describe("task bulk edit", () => {
   it("closes the bulk edit banner from the header close button", () => {
     const selectedCard = new FakeElement();
     selectedCard.dataset.taskId = "task-close";
+    selectedCard.classList.add(TASK_SELECTED_CLASS);
     elements["task-list"].selectedCards = [selectedCard];
+    state.taskSelectionIds = new Set(["task-close"]);
     elements["task-bulk-edit-banner"].classList.add("hidden");
     const sortableState = { disabled: null };
     state.sortableInstances = [
@@ -1331,7 +1405,9 @@ describe("task bulk edit", () => {
     elements["task-bulk-edit-close"].click();
 
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), true);
-    assert.strictEqual(sortableState.disabled, false);
+    assert.strictEqual(sortableState.disabled, null);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(selectedCard.classList.contains(TASK_SELECTED_CLASS), false);
   });
 
   it("positions search bulk edit before showing it", () => {
@@ -1600,6 +1676,23 @@ describe("task bulk edit", () => {
     assert.strictEqual(trigger.getAttribute("aria-expanded"), "false");
   });
 
+  it("clears selected tasks after a successful apply close", () => {
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-applied";
+    selectedCard.classList.add(TASK_SELECTED_CLASS);
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+    state.taskSelectionIds = new Set(["task-applied"]);
+
+    openBulkEditBanner("task-applied");
+    closeBulkEditBannerAfterApply();
+
+    assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), true);
+    assert.strictEqual(state.bulkEditActive, false);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(selectedCard.classList.contains(TASK_SELECTED_CLASS), false);
+  });
+
   it("refreshes bulk edit selection from task-list events and closes when it empties", () => {
     const firstCard = new FakeElement();
     const secondCard = new FakeElement();
@@ -1660,6 +1753,110 @@ describe("task bulk edit", () => {
     windowListeners.pagehide();
 
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), true);
+  });
+
+  it("closes bulk edit and clears selected tasks on outside pointerdown", () => {
+    const documentListeners = {};
+    global.document = {
+      activeElement: null,
+      getElementById: (id) => elements[id] || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => new FakeElement(),
+      addEventListener: (type, handler) => {
+        documentListeners[type] = handler;
+      },
+      removeEventListener: (type, handler) => {
+        if (documentListeners[type] === handler) {
+          delete documentListeners[type];
+        }
+      }
+    };
+    const selectedCard = new FakeElement();
+    const outsideTarget = new FakeElement();
+    selectedCard.dataset.taskId = "task-outside-close";
+    selectedCard.classList.add(TASK_SELECTED_CLASS);
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+    state.taskSelectionIds = new Set(["task-outside-close"]);
+
+    openBulkEditBanner("task-outside-close");
+    assert.strictEqual(typeof documentListeners.pointerdown, "function");
+
+    documentListeners.pointerdown({ target: outsideTarget });
+
+    assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), true);
+    assert.strictEqual(state.bulkEditActive, false);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(documentListeners.pointerdown, undefined);
+  });
+
+  it("keeps bulk edit open on inside pointerdown", () => {
+    const documentListeners = {};
+    global.document = {
+      activeElement: null,
+      getElementById: (id) => elements[id] || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => new FakeElement(),
+      addEventListener: (type, handler) => {
+        documentListeners[type] = handler;
+      },
+      removeEventListener: (type, handler) => {
+        if (documentListeners[type] === handler) {
+          delete documentListeners[type];
+        }
+      }
+    };
+    const selectedCard = new FakeElement();
+    const insideTarget = new FakeElement();
+    selectedCard.dataset.taskId = "task-inside-close";
+    selectedCard.classList.add(TASK_SELECTED_CLASS);
+    elements["task-bulk-edit-banner"].appendChild(insideTarget);
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+    state.taskSelectionIds = new Set(["task-inside-close"]);
+
+    openBulkEditBanner("task-inside-close");
+    documentListeners.pointerdown({ target: insideTarget });
+
+    assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
+    assert.strictEqual(state.bulkEditActive, true);
+    elements["task-bulk-edit-cancel"].click();
+  });
+
+  it("keeps bulk edit open when dragging from a selected task", () => {
+    const documentListeners = {};
+    global.document = {
+      activeElement: null,
+      getElementById: (id) => elements[id] || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => new FakeElement(),
+      addEventListener: (type, handler) => {
+        documentListeners[type] = handler;
+      },
+      removeEventListener: (type, handler) => {
+        if (documentListeners[type] === handler) {
+          delete documentListeners[type];
+        }
+      }
+    };
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-drag-close";
+    selectedCard.setAttribute("data-test-skedpal", "task-card");
+    selectedCard.classList.add(TASK_SELECTED_CLASS);
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+    state.taskSelectionIds = new Set(["task-drag-close"]);
+
+    openBulkEditBanner("task-drag-close");
+    documentListeners.pointerdown({ target: selectedCard });
+
+    assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
+    assert.strictEqual(state.bulkEditActive, true);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["task-drag-close"]);
+    elements["task-bulk-edit-cancel"].click();
   });
 
   it("falls back to the clicked task when nothing is selected", () => {
@@ -1836,14 +2033,14 @@ describe("task bulk edit", () => {
     assert.strictEqual(updates.length, 0);
   });
 
-  it("disables sortable instances without option()", () => {
+  it("leaves sortable instances enabled while bulk edit is open", () => {
     const selectedCard = new FakeElement();
     selectedCard.dataset.taskId = "task-7";
     elements["task-list"].selectedCards = [selectedCard];
     elements["task-bulk-edit-banner"].classList.add("hidden");
     state.sortableInstances = [{ disabled: false }];
     openBulkEditBanner("task-7");
-    assert.strictEqual(state.sortableInstances[0].disabled, true);
+    assert.strictEqual(state.sortableInstances[0].disabled, false);
     elements["task-bulk-edit-cancel"].click();
     assert.strictEqual(state.sortableInstances[0].disabled, false);
   });

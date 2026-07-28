@@ -14,6 +14,7 @@ import {
 
 let taskSelectionRoot = null;
 let taskSelectionBannerSuppressed = false;
+let taskSelectionSelectableIds = null;
 const taskSelectionChangeListeners = new Set();
 
 function ensureSelectionSet() {
@@ -63,9 +64,13 @@ function getVisibleTaskIds() {
     .filter(Boolean);
 }
 
+function getSelectableTaskIds() {
+  return taskSelectionSelectableIds ? [...taskSelectionSelectableIds] : getVisibleTaskIds();
+}
+
 function pruneSelectionState() {
-  const visibleIds = new Set(getVisibleTaskIds());
-  const nextIds = [...ensureSelectionSet()].filter((taskId) => visibleIds.has(taskId));
+  const selectableIds = new Set(getSelectableTaskIds());
+  const nextIds = [...ensureSelectionSet()].filter((taskId) => selectableIds.has(taskId));
   state.taskSelectionIds = new Set(nextIds);
   if (state.taskSelectionAnchorId && !state.taskSelectionIds.has(state.taskSelectionAnchorId)) {
     state.taskSelectionAnchorId = nextIds[nextIds.length - 1] || "";
@@ -262,6 +267,7 @@ export function clearTaskSelection(options = {}) {
   if (!keepRoot) {
     taskSelectionRoot = null;
     taskSelectionBannerSuppressed = false;
+    taskSelectionSelectableIds = null;
   }
   if (shouldRestoreFocus) {
     focusTaskList();
@@ -279,6 +285,10 @@ export function registerTaskSelectionChangeListener(listener) {
 export function setTaskSelectionRoot(root = null, options = {}) {
   taskSelectionRoot = root || null;
   taskSelectionBannerSuppressed = Boolean(root && options.suppressBanner);
+  taskSelectionSelectableIds =
+    root && Array.isArray(options.selectableTaskIds)
+      ? new Set(options.selectableTaskIds.filter(Boolean))
+      : null;
   syncCardsToSelectionSet();
 }
 
@@ -306,7 +316,7 @@ export function toggleTaskSelection(taskId) {
 export function selectTaskRange(taskId, options = {}) {
   const { append = false } = options;
   if (!taskId) {return getSelectedTaskIds();}
-  const orderedIds = getVisibleTaskIds();
+  const orderedIds = getSelectableTaskIds();
   const anchorId = state.taskSelectionAnchorId || taskId;
   const anchorIndex = orderedIds.indexOf(anchorId);
   const targetIndex = orderedIds.indexOf(taskId);
@@ -323,7 +333,7 @@ export function selectTaskRange(taskId, options = {}) {
 }
 
 export function selectAllVisibleTasks() {
-  const visibleIds = getVisibleTaskIds();
+  const visibleIds = getSelectableTaskIds();
   return replaceSelectedTaskIds(visibleIds, visibleIds[0] || "");
 }
 

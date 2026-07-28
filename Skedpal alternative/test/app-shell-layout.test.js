@@ -720,6 +720,12 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".global-search-task-select-btn.global-search-task-select-btn--selected{color:var(--color-lime-300);opacity:1}")
     );
+    assert.ok(
+      css.includes(".global-search-task-select-btn.global-search-task-select-btn--selected .task-complete-btn__icon--default{opacity:1;transform:scale(1)}")
+    );
+    assert.ok(
+      css.includes(".global-search-task-select-btn.global-search-task-select-btn--selected .task-complete-btn__icon--hover{opacity:0;transform:scale(.72)}")
+    );
     assert.ok(!css.includes(".global-search-result-task-card .task-drag-handle,"));
     assert.ok(!css.includes(".global-search-result-task-card .global-search-result--active .title-actions{opacity:1;pointer-events:auto}"));
   });

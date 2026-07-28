@@ -14,8 +14,22 @@ import {
 export const openGlobalSearchBulkEditBanner = openBulkEditBanner;
 export const closeGlobalSearchBulkEditBanner = closeBulkEditBanner;
 
+function getGlobalSearchTaskResultIds(controller) {
+  return [...new Set((controller.currentEntries || [])
+    .filter((entry) => entry?.kind === "task")
+    .map((entry) => entry?.payload?.taskId || "")
+    .filter(Boolean))];
+}
+
+function setGlobalSearchSelectionRoot(controller) {
+  setTaskSelectionRoot(controller.nodes.results, {
+    suppressBanner: true,
+    selectableTaskIds: getGlobalSearchTaskResultIds(controller)
+  });
+}
+
 export function prepareGlobalSearchSelectionRoot(controller) {
-  setTaskSelectionRoot(controller.nodes.results, { suppressBanner: true });
+  setGlobalSearchSelectionRoot(controller);
   clearTaskSelection({ keepRoot: true });
 }
 
@@ -40,12 +54,11 @@ function syncGlobalSearchSelectionButtons(controller, selectedIds) {
 }
 
 function getGlobalSearchRenderedTaskCount(controller) {
-  return [...(controller.nodes.results?.querySelectorAll?.('[data-test-skedpal="task-card"]') || [])]
-    .filter((card) => Boolean(card?.dataset?.taskId))
-    .length;
+  return getGlobalSearchTaskResultIds(controller).length;
 }
 
 export function syncGlobalSearchSelectionControls(controller) {
+  setGlobalSearchSelectionRoot(controller);
   const selectedIds = getSelectedTaskIds();
   const count = selectedIds.length;
   const taskCount = getGlobalSearchRenderedTaskCount(controller);
@@ -83,7 +96,7 @@ function handleGlobalSearchTaskSelectionButtonClick(controller, event) {
   event?.preventDefault?.();
   event?.stopPropagation?.();
   event?.stopImmediatePropagation?.();
-  setTaskSelectionRoot(controller.nodes.results, { suppressBanner: true });
+  setGlobalSearchSelectionRoot(controller);
   if (event?.shiftKey) {
     selectTaskRange(taskId, { append: Boolean(event?.ctrlKey || event?.metaKey) });
   } else {
@@ -100,7 +113,7 @@ export function handleGlobalSearchTaskSelectionClick(controller, event) {
   const entryId = button?.dataset?.globalSearchEntryId || "";
   const entry = controller.currentEntries.find((item) => item.id === entryId);
   if (entry?.kind !== "task") {return false;}
-  setTaskSelectionRoot(controller.nodes.results, { suppressBanner: true });
+  setGlobalSearchSelectionRoot(controller);
   const handled = handleTaskSelectionClick(event);
   if (handled) {
     syncGlobalSearchSelectionControls(controller);
@@ -112,7 +125,7 @@ export function selectAllGlobalSearchTaskResults(controller, event, handlers = {
   const taskCount = getGlobalSearchRenderedTaskCount(controller);
   if (!taskCount) {return false;}
   handlers.consumeEvent?.(event);
-  setTaskSelectionRoot(controller.nodes.results, { suppressBanner: true });
+  setGlobalSearchSelectionRoot(controller);
   selectAllVisibleTasks();
   syncGlobalSearchSelectionControls(controller);
   return true;

@@ -2326,6 +2326,91 @@ describe("global search", () => {
     cleanup();
   });
 
+  it("selects every matching task result when global search is virtualized", async () => {
+    state.tasksCache = Array.from({ length: 45 }, (_, index) => ({
+      id: `task-select-all-${index}`,
+      title: `Virtual select all result ${index}`,
+      section: "home",
+      subsection: "cleaning",
+      priority: 3,
+      durationMin: 30,
+      deleted: false
+    }));
+    state.taskTemplatesCache = [];
+    state.tasksTimeMapsCache = [];
+    invalidateGlobalSearchEntriesCache();
+
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const filterToggle = new FakeElement("button");
+    const filters = new FakeElement("div");
+    const results = new FakeElement("div");
+    results.clientHeight = 160;
+    const selectedCount = new FakeElement("div");
+    selectedCount.classList.add("hidden");
+    const selectAll = new FakeElement("button");
+    selectAll.classList.add("hidden");
+    selectAll.setAttribute("data-test-skedpal", "global-search-select-all");
+    const bulkEdit = new FakeElement("button");
+    bulkEdit.classList.add("hidden");
+    bulkEdit.setAttribute("data-test-skedpal", "global-search-bulk-edit");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchFilterToggle = filterToggle;
+    domRefs.globalSearchFilters = filters;
+    domRefs.globalSearchResults = results;
+    domRefs.globalSearchSelectedCount = selectedCount;
+    domRefs.globalSearchSelectAll = selectAll;
+    domRefs.globalSearchBulkEdit = bulkEdit;
+    domRefs.taskSelectionBanner = new FakeElement("div");
+    domRefs.taskSelectionCount = new FakeElement("div");
+
+    let openedSelectionIds = [];
+    const cleanup = initGlobalSearch({
+      openBulkEditBannerFn: (_fallbackTaskId, options = {}) => {
+        openedSelectionIds = options.selectionIds || [];
+      }
+    });
+
+    trigger.listeners.click(createHandledEvent());
+    filterToggle.listeners.click(createHandledEvent());
+    const priorityOption = findAllByTestAttr(filters, "global-search-filter-option")
+      .find((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "3");
+    assert.ok(priorityOption);
+    filters.listeners.click({ target: priorityOption });
+
+    const renderedResults = findAllGlobalSearchResults(results)
+      .filter((node) => String(node.dataset.globalSearchEntryId || "").startsWith("task:"));
+    const expectedTaskIds = state.tasksCache.map((task) => task.id);
+    assert.ok(renderedResults.length > 0);
+    assert.ok(renderedResults.length < expectedTaskIds.length);
+    assert.strictEqual(selectAll.classList.contains("hidden"), false);
+
+    selectAll.listeners.click(createHandledEvent({ currentTarget: selectAll }));
+
+    assert.deepStrictEqual([...state.taskSelectionIds], expectedTaskIds);
+    assert.strictEqual(selectedCount.textContent, "45 selected");
+    assert.strictEqual(selectAll.classList.contains("hidden"), true);
+    assert.strictEqual(selectAll.disabled, true);
+    assert.strictEqual(bulkEdit.classList.contains("hidden"), false);
+    renderedResults.forEach((node) => {
+      const selectButton = findByTestAttr(node, "global-search-task-select");
+      assert.strictEqual(selectButton?.attributes["aria-pressed"], "true");
+    });
+
+    results.listeners.click(createHandledEvent({ target: bulkEdit }));
+
+    assert.deepStrictEqual(openedSelectionIds, expectedTaskIds);
+
+    cleanup();
+  });
+
   it("falls back to the search bulk edit trigger rect when panel bounds are missing", () => {
     const results = new FakeElement("div");
     const card = new FakeElement("div");

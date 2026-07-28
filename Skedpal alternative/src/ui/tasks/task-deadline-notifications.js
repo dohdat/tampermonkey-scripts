@@ -253,6 +253,18 @@ function hasDeadlineValue() {
   return Boolean((domRefs.taskDeadlineInput?.value || "").trim());
 }
 
+function isTaskDeadlineDatePickerOpen() {
+  const modal = document.getElementById("date-picker-modal");
+  return (
+    modal?.dataset?.datePickerActiveInputId === "task-deadline" &&
+    !modal.classList?.contains?.("hidden")
+  );
+}
+
+function canEditDeadlineNotification() {
+  return hasDeadlineValue() || isTaskDeadlineDatePickerOpen();
+}
+
 function getDefaultDeadlineNotification() {
   return {
     value: TASK_DEADLINE_NOTIFICATION_DEFAULT_VALUE,
@@ -261,14 +273,15 @@ function getDefaultDeadlineNotification() {
 }
 
 function ensureDefaultDeadlineNotificationRow() {
-  if (!hasDeadlineValue() || getDeadlineNotificationRows().length > 0) {return null;}
+  if (!canEditDeadlineNotification() || getDeadlineNotificationRows().length > 0) {return null;}
   return showTaskDeadlineNotificationRow(getDefaultDeadlineNotification());
 }
 
 export function syncTaskDeadlineNotificationUi() {
   const refs = getDeadlineNotificationRefs();
-  const hasDeadline = hasDeadlineValue();
+  const hasDeadline = canEditDeadlineNotification();
   refs.field?.classList.toggle("hidden", !hasDeadline);
+  refs.field?.setAttribute("aria-hidden", hasDeadline ? "false" : "true");
   if (!hasDeadline) {
     refs.wrap?.classList.add("hidden");
     refs.add?.classList.add("hidden");
@@ -288,7 +301,7 @@ export function resetTaskDeadlineNotificationUi() {
 }
 
 export function showTaskDeadlineNotificationRow(notification = {}) {
-  if (!hasDeadlineValue()) {
+  if (!canEditDeadlineNotification()) {
     syncTaskDeadlineNotificationUi();
     return null;
   }
@@ -389,11 +402,19 @@ export function setupTaskDeadlineNotificationListeners(cleanupFns = []) {
   if (taskDeadlineInput) {
     taskDeadlineInput.addEventListener("input", handleDeadlineNotificationDeadlineInput);
     taskDeadlineInput.addEventListener("change", handleDeadlineNotificationDeadlineInput);
+    taskDeadlineInput.addEventListener("date-picker-open", handleDeadlineNotificationDeadlineInput);
+    taskDeadlineInput.addEventListener("date-picker-close", handleDeadlineNotificationDeadlineInput);
     cleanupFns.push(() =>
       taskDeadlineInput.removeEventListener("input", handleDeadlineNotificationDeadlineInput)
     );
     cleanupFns.push(() =>
       taskDeadlineInput.removeEventListener("change", handleDeadlineNotificationDeadlineInput)
+    );
+    cleanupFns.push(() =>
+      taskDeadlineInput.removeEventListener("date-picker-open", handleDeadlineNotificationDeadlineInput)
+    );
+    cleanupFns.push(() =>
+      taskDeadlineInput.removeEventListener("date-picker-close", handleDeadlineNotificationDeadlineInput)
     );
   }
   if (add) {

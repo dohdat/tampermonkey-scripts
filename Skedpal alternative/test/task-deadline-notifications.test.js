@@ -146,7 +146,8 @@ const elementIds = [
   "task-deadline",
   "task-deadline-notification-field",
   "task-deadline-notification-wrap",
-  "task-deadline-notification-add"
+  "task-deadline-notification-add",
+  "date-picker-modal"
 ];
 const elementMap = new Map(elementIds.map((id) => [id, new FakeElement("div")]));
 elementMap.set("task-deadline", new FakeElement("input"));
@@ -195,6 +196,7 @@ function resetElements() {
   elementMap.get("task-deadline-notification-field").classList.add("hidden");
   elementMap.get("task-deadline-notification-wrap").classList.add("hidden");
   elementMap.get("task-deadline-notification-add").classList.add("hidden");
+  elementMap.get("date-picker-modal").classList.add("hidden");
   domRefs.taskDeadlineInput = elementMap.get("task-deadline");
 }
 
@@ -429,6 +431,29 @@ describe("task deadline notifications", () => {
     elementMap.get("task-deadline").value = "2026-05-05";
     elementMap.get("task-deadline")._handlers.input();
     assert.strictEqual(getNotificationRows().length, 1);
+
+    cleanupFns.forEach((cleanup) => cleanup());
+  });
+
+  it("shows notifications while the deadline date picker is open", () => {
+    const cleanupFns = [];
+    setupTaskDeadlineNotificationListeners(cleanupFns);
+    const datePickerModal = elementMap.get("date-picker-modal");
+    datePickerModal.dataset.datePickerActiveInputId = "task-deadline";
+    datePickerModal.classList.remove("hidden");
+
+    elementMap.get("task-deadline")._handlers["date-picker-open"]();
+
+    assert.strictEqual(elementMap.get("task-deadline-notification-field").classList.contains("hidden"), false);
+    assert.strictEqual(elementMap.get("task-deadline-notification-add").classList.contains("hidden"), false);
+    assert.strictEqual(getNotificationRows().length, 1);
+
+    elementMap.get("task-deadline-notification-add")._handlers.click();
+    assert.strictEqual(getNotificationRows().length, 2);
+
+    datePickerModal.classList.add("hidden");
+    elementMap.get("task-deadline")._handlers["date-picker-close"]();
+    assert.strictEqual(elementMap.get("task-deadline-notification-field").classList.contains("hidden"), true);
 
     cleanupFns.forEach((cleanup) => cleanup());
   });

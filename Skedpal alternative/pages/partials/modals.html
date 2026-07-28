@@ -564,6 +564,126 @@
                   <option value="sequential-single">Sequential (One at a time)</option>
                 </select>
               </label>
+
+              <div
+                class="task-modal__section-grid task-modal__section-grid--scheduling task-modal__section-full"
+                data-test-skedpal="task-modal-section-scheduling-grid"
+              >
+              <label class="field" data-test-skedpal="task-start-from-field">
+                <span class="field-label">Start from</span>
+                <div class="field-input-wrap" data-test-skedpal="task-start-from-wrap">
+                  <input
+                    id="task-start-from"
+                    type="text"
+                    class="field-input field-input--clearable"
+                    data-date-picker="true"
+                    data-date-picker-hours="true"
+                    data-date-picker-manual="true"
+                    data-test-skedpal="task-start-from-input"
+                  />
+                  <span
+                    class="field-date-icon"
+                    aria-hidden="true"
+                    data-test-skedpal="task-start-from-date-icon"
+                  >
+                    <svg
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      data-test-skedpal="field-date-icon-svg"
+                    >
+                      <rect x="3" y="4" width="14" height="13" rx="2"></rect>
+                      <path d="M6.5 2.5v3M13.5 2.5v3M3 8h14"></path>
+                    </svg>
+                  </span>
+                  <button
+                    type="button"
+                    class="modal-close-btn field-clear-btn hidden"
+                    aria-label="Clear start from date"
+                    data-test-skedpal="task-start-from-clear"
+                  >
+                    <svg
+                      class="modal-close-icon"
+                      aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      data-test-skedpal="modal-close-icon"
+                    >
+                      <path
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M6 18 17.94 6M18 18 6.06 6"
+                      ></path>
+                    </svg>
+                    <span class="sr-only" data-test-skedpal="modal-close-label">Clear date</span>
+                  </button>
+                </div>
+              </label>
+              <label class="field" data-test-skedpal="task-deadline-field">
+                <span class="field-label">Deadline</span>
+                <div class="field-input-wrap" data-test-skedpal="task-deadline-wrap">
+                  <input
+                    id="task-deadline"
+                    type="text"
+                    class="field-input field-input--clearable"
+                    data-date-picker="true"
+                    data-date-picker-hours="true"
+                    data-date-picker-manual="true"
+                    data-test-skedpal="task-deadline-input"
+                  />
+                  <span
+                    class="field-date-icon"
+                    aria-hidden="true"
+                    data-test-skedpal="task-deadline-date-icon"
+                  >
+                    <svg
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      data-test-skedpal="field-date-icon-svg"
+                    >
+                      <rect x="3" y="4" width="14" height="13" rx="2"></rect>
+                      <path d="M6.5 2.5v3M13.5 2.5v3M3 8h14"></path>
+                    </svg>
+                  </span>
+                  <button
+                    type="button"
+                    class="modal-close-btn field-clear-btn hidden"
+                    aria-label="Clear deadline date"
+                    data-test-skedpal="task-deadline-clear"
+                  >
+                    <svg
+                      class="modal-close-icon"
+                      aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      data-test-skedpal="modal-close-icon"
+                    >
+                      <path
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M6 18 17.94 6M18 18 6.06 6"
+                      ></path>
+                    </svg>
+                    <span class="sr-only" data-test-skedpal="modal-close-label">Clear date</span>
+                  </button>
+                </div>
+              </label>
+                <label class="field" data-test-skedpal="task-repeat-field">
+                  <span class="field-label">Repeat</span>
+                  <select id="task-repeat" class="field-input" data-test-skedpal="task-repeat-select">
+                    <option value="none" selected>Does not repeat</option>
+                    <option value="custom">Saved pattern</option>
+                    <option value="custom-new">Custom...</option>
+                  </select>
+                </label>
+              </div>
               <details class="task-organization-more task-modal__section-full" data-test-skedpal="task-organization-more">
                 <summary class="task-organization-more__summary" data-test-skedpal="task-organization-more-summary">
                   <span class="task-organization-more__label" data-test-skedpal="task-organization-more-label">More options</span>
@@ -728,218 +848,6 @@
                 </div>
               </details>
             </div>
-            </div>
-          </div>
-        </div>
-        <div
-          class="task-modal__section"
-          data-test-skedpal="task-modal-section-scheduling"
-          data-collapsible="true"
-          data-collapsed="true"
-        >
-          <div class="task-modal__section-header" data-test-skedpal="task-modal-section-scheduling-header">
-            <div class="task-modal__section-icon" data-test-skedpal="task-modal-section-scheduling-icon">
-              <svg viewBox="0 0 24 24" aria-hidden="true" data-test-skedpal="task-modal-section-scheduling-icon-svg">
-                <path
-                  d="M7 3v3M17 3v3M4 9h16M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                ></path>
-              </svg>
-            </div>
-            <div class="task-modal__section-text" data-test-skedpal="task-modal-section-scheduling-text">
-              <p class="task-modal__section-title" data-test-skedpal="task-modal-section-scheduling-title">
-                Scheduling
-              </p>
-            </div>
-            <button
-              type="button"
-              class="task-modal__section-toggle"
-              data-test-skedpal="task-modal-section-scheduling-toggle"
-              aria-expanded="false"
-              aria-controls="task-modal-section-scheduling-content"
-            >
-              <svg
-                viewBox="0 0 20 20"
-                aria-hidden="true"
-                class="task-modal__section-toggle-icon"
-                data-test-skedpal="task-modal-section-scheduling-toggle-icon"
-              >
-                <path
-                  d="m5 7 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                ></path>
-              </svg>
-            </button>
-          </div>
-          <div
-            class="task-modal__section-content"
-            id="task-modal-section-scheduling-content"
-            data-test-skedpal="task-modal-section-scheduling-content"
-          >
-            <div
-              class="task-modal__section-grid task-modal__section-grid--scheduling"
-              data-test-skedpal="task-modal-section-scheduling-grid"
-            >
-            <label class="field" data-test-skedpal="task-start-from-field">
-              <span class="field-label">Start from</span>
-              <div class="field-input-wrap" data-test-skedpal="task-start-from-wrap">
-                <input
-                  id="task-start-from"
-                  type="text"
-                  class="field-input field-input--clearable"
-                  data-date-picker="true"
-                  data-date-picker-hours="true"
-                  data-date-picker-manual="true"
-                  data-test-skedpal="task-start-from-input"
-                />
-                <span
-                  class="field-date-icon"
-                  aria-hidden="true"
-                  data-test-skedpal="task-start-from-date-icon"
-                >
-                  <svg
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    data-test-skedpal="field-date-icon-svg"
-                  >
-                    <rect x="3" y="4" width="14" height="13" rx="2"></rect>
-                    <path d="M6.5 2.5v3M13.5 2.5v3M3 8h14"></path>
-                  </svg>
-                </span>
-                <button
-                  type="button"
-                  class="modal-close-btn field-clear-btn hidden"
-                  aria-label="Clear start from date"
-                  data-test-skedpal="task-start-from-clear"
-                >
-                  <svg
-                    class="modal-close-icon"
-                    aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    data-test-skedpal="modal-close-icon"
-                  >
-                    <path
-                      stroke="currentColor"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M6 18 17.94 6M18 18 6.06 6"
-                    ></path>
-                  </svg>
-                  <span class="sr-only" data-test-skedpal="modal-close-label">Clear date</span>
-                </button>
-              </div>
-            </label>
-            <label class="field" data-test-skedpal="task-deadline-field">
-              <span class="field-label">Deadline</span>
-              <div class="field-input-wrap" data-test-skedpal="task-deadline-wrap">
-                <input
-                  id="task-deadline"
-                  type="text"
-                  class="field-input field-input--clearable"
-                  data-date-picker="true"
-                  data-date-picker-hours="true"
-                  data-date-picker-manual="true"
-                  data-test-skedpal="task-deadline-input"
-                />
-                <span
-                  class="field-date-icon"
-                  aria-hidden="true"
-                  data-test-skedpal="task-deadline-date-icon"
-                >
-                  <svg
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    data-test-skedpal="field-date-icon-svg"
-                  >
-                    <rect x="3" y="4" width="14" height="13" rx="2"></rect>
-                    <path d="M6.5 2.5v3M13.5 2.5v3M3 8h14"></path>
-                  </svg>
-                </span>
-                <button
-                  type="button"
-                  class="modal-close-btn field-clear-btn hidden"
-                  aria-label="Clear deadline date"
-                  data-test-skedpal="task-deadline-clear"
-                >
-                  <svg
-                    class="modal-close-icon"
-                    aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    data-test-skedpal="modal-close-icon"
-                  >
-                    <path
-                      stroke="currentColor"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M6 18 17.94 6M18 18 6.06 6"
-                    ></path>
-                  </svg>
-                  <span class="sr-only" data-test-skedpal="modal-close-label">Clear date</span>
-                </button>
-              </div>
-            </label>
-              <label class="field" data-test-skedpal="task-repeat-field">
-                <span class="field-label">Repeat</span>
-                <select id="task-repeat" class="field-input" data-test-skedpal="task-repeat-select">
-                  <option value="none" selected>Does not repeat</option>
-                  <option value="custom">Saved pattern</option>
-                  <option value="custom-new">Custom...</option>
-                </select>
-              </label>
-              <div
-                id="task-deadline-notification-field"
-                class="field task-modal__section-full hidden"
-                data-test-skedpal="task-deadline-notification-field"
-              >
-                <div
-                  id="task-deadline-notification-wrap"
-                  class="task-deadline-notification-list hidden"
-                  data-test-skedpal="task-deadline-notification-wrap"
-                ></div>
-                <button
-                  id="task-deadline-notification-add"
-                  type="button"
-                  class="task-deadline-notification-add hidden"
-                  data-test-skedpal="task-deadline-notification-add"
-                >
-                  <span data-test-skedpal="task-deadline-notification-add-label">Add notification</span>
-                </button>
-              </div>
-              <label
-                class="field task-repeat-alert-field cursor-pointer"
-                data-test-skedpal="task-suppress-missed-repeat-notifications-field"
-              >
-                <span
-                  class="task-repeat-alert-row"
-                  data-test-skedpal="task-suppress-missed-repeat-notifications-row"
-                >
-                  <input
-                    id="task-suppress-missed-repeat-notifications"
-                    type="checkbox"
-                    class="shrink-0 cursor-pointer"
-                    data-test-skedpal="task-suppress-missed-repeat-notifications-input"
-                  />
-                  <span data-test-skedpal="task-suppress-missed-repeat-notifications-copy">
-                    Skip missed repeat alerts
-                  </span>
-                </span>
-              </label>
             </div>
           </div>
         </div>
@@ -2137,6 +2045,29 @@
             then choose Apply.
           </span>
         </div>
+        <div
+          id="task-deadline-notification-field"
+          class="date-picker-deadline-notification hidden"
+          data-test-skedpal="task-deadline-notification-field"
+          aria-hidden="true"
+        >
+          <div class="date-picker-card-title" data-test-skedpal="task-deadline-notification-title">
+            <span class="date-picker-card-label" data-test-skedpal="task-deadline-notification-label">Notification</span>
+          </div>
+          <div
+            id="task-deadline-notification-wrap"
+            class="task-deadline-notification-list hidden"
+            data-test-skedpal="task-deadline-notification-wrap"
+          ></div>
+          <button
+            id="task-deadline-notification-add"
+            type="button"
+            class="task-deadline-notification-add hidden"
+            data-test-skedpal="task-deadline-notification-add"
+          >
+            <span data-test-skedpal="task-deadline-notification-add-label">Add notification</span>
+          </button>
+        </div>
         <button
           type="button"
           id="date-picker-jump"
@@ -3151,6 +3082,25 @@
           </label>
         </div>
       </div>
+      <label
+        class="task-repeat-alert-field cursor-pointer hidden"
+        data-test-skedpal="task-suppress-missed-repeat-notifications-field"
+      >
+        <span
+          class="task-repeat-alert-row"
+          data-test-skedpal="task-suppress-missed-repeat-notifications-row"
+        >
+          <input
+            id="task-suppress-missed-repeat-notifications"
+            type="checkbox"
+            class="shrink-0 cursor-pointer"
+            data-test-skedpal="task-suppress-missed-repeat-notifications-input"
+          />
+          <span data-test-skedpal="task-suppress-missed-repeat-notifications-copy">
+            Skip missed repeat alerts
+          </span>
+        </span>
+      </label>
       <div class="mt-3 space-y-2">
         <span class="field-label">Ends</span>
         <label class="flex items-center gap-2 text-xs text-slate-200">

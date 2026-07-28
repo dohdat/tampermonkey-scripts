@@ -193,6 +193,8 @@ describe("repeat utils", () => {
       "taskRepeatSelect",
       "taskStreakEnabledWrap",
       "taskStreakEnabledInput",
+      "taskSuppressMissedRepeatNotificationsField",
+      "taskSuppressMissedRepeatNotificationsInput",
       "taskRepeatCustom",
       "taskRepeatUnit",
       "taskRepeatInterval",
@@ -266,6 +268,7 @@ describe("repeat utils", () => {
       { value: "4", label: "Thu" }
     ]);
     domRefs.repeatModal.classList.add("hidden");
+    repeatStore.repeatTarget = "task";
   });
 
   it("summarizes weekly and monthly repeats", () => {
@@ -465,6 +468,23 @@ describe("repeat utils", () => {
       false
     );
     assert.strictEqual(domRefs.taskSuppressMissedRepeatNotificationsInput.disabled, false);
+  });
+
+  it("hides missed repeat alert controls while editing subsection repeat", () => {
+    repeatStore.repeatTarget = "subsection";
+    setRepeatFromSelection({
+      type: "custom",
+      unit: "week",
+      interval: 1,
+      weeklyDays: [1],
+      end: { type: "never" }
+    }, "subsection");
+
+    assert.strictEqual(
+      domRefs.taskSuppressMissedRepeatNotificationsField.classList.contains("hidden"),
+      true
+    );
+    assert.strictEqual(domRefs.taskSuppressMissedRepeatNotificationsInput.disabled, true);
   });
 
   it("hides and disables the streak toggle when the task repeat is disabled", () => {

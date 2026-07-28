@@ -94,11 +94,14 @@ describe("date picker suggested quick picks", () => {
     assert.strictEqual(missingOptions.length, fallback.length);
   });
 
-  it("jumps to today without changing the active input value", () => {
+  it("jumps to today without applying to the active input value", () => {
     const state = {
       activeInput: { value: "2026-01-10" },
       selectedDate: new Date(2026, 0, 10),
-      viewDate: new Date(2026, 6, 1)
+      selectedValue: "2026-01-10",
+      viewDate: new Date(2026, 6, 1),
+      supportsTime: false,
+      timeEnabled: false
     };
     const now = new Date(2026, 2, 15, 10, 30, 0);
     applyJumpToToday(state, {}, now);
@@ -107,7 +110,10 @@ describe("date picker suggested quick picks", () => {
     assert.strictEqual(state.viewDate.getMonth(), 2);
     assert.strictEqual(state.viewDate.getDate(), 1);
     assert.strictEqual(state.activeInput.value, "2026-01-10");
-    assert.strictEqual(state.selectedDate.getMonth(), 0);
+    assert.strictEqual(state.selectedDate.getFullYear(), 2026);
+    assert.strictEqual(state.selectedDate.getMonth(), 2);
+    assert.strictEqual(state.selectedDate.getDate(), 15);
+    assert.strictEqual(state.selectedValue, "2026-03-15");
   });
 
   it("returns false when programmatic opening has no input or modal", () => {

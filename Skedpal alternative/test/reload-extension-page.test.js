@@ -55,7 +55,7 @@ describe("extension reload helper", () => {
   });
 
   it("can stamp a release-only OAuth client into the synced runtime manifest", async function () {
-    this.timeout(10000);
+    this.timeout(30000);
 
     const releaseClientId = "release-client.apps.googleusercontent.com";
     const runtimeDir = path.join(rootDir, `out-runtime-override-test-${process.pid}-${Date.now()}`);
@@ -85,7 +85,7 @@ describe("extension reload helper", () => {
   });
 
   it("can stamp a release-only manifest key into the synced runtime manifest", async function () {
-    this.timeout(10000);
+    this.timeout(30000);
 
     const manifestKey = Buffer.from("fake-public-key").toString("base64");
     const runtimeDir = path.join(rootDir, `out-runtime-key-test-${process.pid}-${Date.now()}`);

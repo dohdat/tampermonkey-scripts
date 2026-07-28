@@ -3,8 +3,6 @@ import {
   buildQuickPickSections,
   formatLongDateTimeLabel,
   formatLongDateLabel,
-  getMonthData,
-  getMonthLabel,
   parseDateInputValue,
   parseDatePickerValue,
   toDateInputValue,
@@ -23,6 +21,14 @@ import {
   stepDatePickerTime
 } from "./date-picker-time-controls.js";
 import { createQuickOption, isQuickOptionSelected } from "./date-picker-quick-options.js";
+import {
+  buildQuickPickMap,
+  clearNode,
+  createFragment,
+  renderCalendar,
+  replaceNodeChildren,
+  setNodeText
+} from "./date-picker-rendering.js";
 import { state as pageState } from "./state/page-state.js";
 
 const PREV_MONTH_OFFSET = -1;
@@ -30,86 +36,6 @@ const DATE_ONLY_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 let datePickerCleanup = null;
 let openDatePickerInput = null;
-
-function setNodeText(node, value) {
-  if (!node) {return;}
-  node.textContent = value;
-}
-
-function clearNode(node) {
-  if (!node) {return;}
-  if (node.replaceChildren) {
-    node.replaceChildren();
-    return;
-  }
-  while (node.firstChild) {
-    node.removeChild(node.firstChild);
-  }
-}
-
-function replaceNodeChildren(node, fragment) {
-  if (!node) {return;}
-  if (node.replaceChildren) {
-    node.replaceChildren(fragment);
-    return;
-  }
-  clearNode(node);
-  node.appendChild(fragment);
-}
-
-function createFragment(node) {
-  const doc = node?.ownerDocument || (typeof document !== "undefined" ? document : null);
-  if (!doc?.createDocumentFragment) {return null;}
-  return doc.createDocumentFragment();
-}
-
-function isSameDate(a, b) {
-  if (!a || !b) {return false;}
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
-}
-
-function createDayPlaceholder() {
-  const placeholder = document.createElement("div");
-  placeholder.className = "date-picker-day date-picker-day--empty";
-  placeholder.setAttribute("data-test-skedpal", "date-picker-day-empty");
-  placeholder.setAttribute("aria-hidden", "true");
-  placeholder.setAttribute("role", "presentation");
-  return placeholder;
-}
-
-function createDayButton(date, { selectedDate, today }) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "date-picker-day";
-  button.setAttribute("data-date-picker-day", toDateInputValue(date));
-  button.setAttribute("data-test-skedpal", "date-picker-day");
-  button.setAttribute("role", "gridcell");
-  button.setAttribute("aria-label", formatLongDateLabel(date));
-  button.textContent = `${date.getDate()}`;
-  if (isSameDate(date, today)) {
-    button.classList.add("date-picker-day--today");
-    button.setAttribute("aria-current", "date");
-  }
-  if (isSameDate(date, selectedDate)) {
-    button.classList.add("date-picker-day--selected");
-    button.setAttribute("aria-selected", "true");
-  } else {
-    button.setAttribute("aria-selected", "false");
-  }
-  return button;
-}
-
-function buildQuickPickMap(nodes) {
-  return new Map([
-    ["soon", nodes.quickSoon],
-    ["month", nodes.quickMonth],
-    ["later", nodes.quickLater]
-  ]);
-}
 
 function resolveNodes() {
   const modal = document.getElementById("date-picker-modal");
@@ -140,7 +66,8 @@ function resolveNodes() {
     cancelBtn: modal.querySelector("[data-date-picker-cancel]"),
     applyBtn: modal.querySelector("[data-date-picker-apply]"),
     footer: modal.querySelector("[data-test-skedpal='date-picker-footer']"),
-    summaryHint: modal.querySelector("[data-test-skedpal='date-picker-summary-hint']")
+    summaryHint: modal.querySelector("[data-test-skedpal='date-picker-summary-hint']"),
+    deadlineNotificationField: modal.querySelector("[data-test-skedpal='task-deadline-notification-field']")
   };
 }
 
@@ -194,6 +121,18 @@ function setSummaryHintVisibility(nodes, visible) {
   nodes.summaryHint.classList.toggle("hidden", !visible);
   nodes.summaryHint.hidden = !visible;
   nodes.summaryHint.setAttribute("aria-hidden", visible ? "false" : "true");
+}
+
+function setDeadlineNotificationPickerVisibility(nodes, input) {
+  if (!nodes.deadlineNotificationField) {return;}
+  const visible = input?.id === "task-deadline";
+  nodes.deadlineNotificationField.classList.toggle("hidden", !visible);
+  nodes.deadlineNotificationField.setAttribute("aria-hidden", visible ? "false" : "true");
+  if (visible) {
+    nodes.modal.dataset.datePickerActiveInputId = input.id;
+    return;
+  }
+  delete nodes.modal.dataset.datePickerActiveInputId;
 }
 
 function updateInputValue(state, date, value = "") {
@@ -254,34 +193,8 @@ function refreshPickerSelection(state, nodes) {
   renderTimeControls(state, nodes);
 }
 
-function renderCalendar(state, nodes) {
-  if (!nodes.grid || !nodes.monthLabel) {return;}
-  const { year, monthIndex, daysInMonth, startWeekday } = getMonthData(state.viewDate);
-  setNodeText(nodes.monthLabel, getMonthLabel(state.viewDate));
-  const fragment = createFragment(nodes.grid);
-  for (let i = 0; i < startWeekday; i += 1) {
-    if (fragment) {
-      fragment.appendChild(createDayPlaceholder());
-    } else {
-      nodes.grid.appendChild(createDayPlaceholder());
-    }
-  }
-  const today = new Date();
-  for (let day = 1; day <= daysInMonth; day += 1) {
-    const date = new Date(year, monthIndex, day);
-    if (fragment) {
-      fragment.appendChild(createDayButton(date, { selectedDate: state.selectedDate, today }));
-    } else {
-      nodes.grid.appendChild(createDayButton(date, { selectedDate: state.selectedDate, today }));
-    }
-  }
-  if (!fragment) {return;}
-  replaceNodeChildren(nodes.grid, fragment);
-}
-
 export function applyJumpToToday(state, nodes, now = new Date()) {
-  state.viewDate = new Date(now.getFullYear(), now.getMonth(), 1);
-  renderCalendar(state, nodes);
+  selectDate(state, nodes, now, toDateInputValue(now));
 }
 
 function resolveInitialPickerSelection(input, now, supportsTime, timeEnabled = false) {
@@ -326,9 +239,11 @@ function openDatePicker(state, nodes, quickPickMap, input) {
   updateSummary(state, nodes);
   setFooterVisibility(nodes, true);
   setSummaryHintVisibility(nodes, true);
+  setDeadlineNotificationPickerVisibility(nodes, input);
   setDatePickerOpenAnimationState(nodes, input);
   nodes.modal.classList.remove("hidden");
   nodes.modal.setAttribute("aria-hidden", "false");
+  input.dispatchEvent?.(new Event("date-picker-open", { bubbles: true }));
 }
 
 function closeDatePicker(state, nodes) {
@@ -338,6 +253,7 @@ function closeDatePicker(state, nodes) {
   delete nodes.modal.dataset.datePickerSkipOpenAnimation;
   setFooterVisibility(nodes, true);
   setSummaryHintVisibility(nodes, true);
+  setDeadlineNotificationPickerVisibility(nodes, null);
   if (state.activeInput?.dataset?.reportDelayTask) {
     state.activeInput.dataset.reportDelayTask = "";
   }

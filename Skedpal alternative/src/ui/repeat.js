@@ -247,10 +247,13 @@ function syncTaskMissedRepeatAlertsControl() {
     taskSuppressMissedRepeatNotificationsInput
   } = getRepeatRefs();
   if (!taskSuppressMissedRepeatNotificationsField) {return;}
-  const isRepeating = repeatStore.lastRepeatSelection?.type === "custom";
-  taskSuppressMissedRepeatNotificationsField.classList.toggle("hidden", !isRepeating);
+  const isTaskRepeatDraft =
+    repeatStore.repeatTarget === "task" &&
+    repeatStore.repeatState?.unit &&
+    repeatStore.repeatState.unit !== TASK_REPEAT_NONE;
+  taskSuppressMissedRepeatNotificationsField.classList.toggle("hidden", !isTaskRepeatDraft);
   if (taskSuppressMissedRepeatNotificationsInput) {
-    taskSuppressMissedRepeatNotificationsInput.disabled = !isRepeating;
+    taskSuppressMissedRepeatNotificationsInput.disabled = !isTaskRepeatDraft;
   }
 }
 

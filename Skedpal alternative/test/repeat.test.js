@@ -13,6 +13,7 @@ class FakeElement {
     this.value = "";
     this.checked = false;
     this.disabled = false;
+    this.hidden = false;
     this.style = {};
     this._handlers = {};
     this._options = new Map();
@@ -179,6 +180,7 @@ describe("repeat utils", () => {
       el.value = "";
       el.checked = false;
       el.disabled = false;
+      el.hidden = false;
       el.textContent = "";
       el.innerHTML = "";
       el.children = [];
@@ -1187,14 +1189,41 @@ describe("repeat utils", () => {
     };
     syncSubsectionRepeatLabel();
     const customOpt = domRefs.subsectionTaskRepeatSelect.querySelector('option[value="custom"]');
+    const customNewOpt = domRefs.subsectionTaskRepeatSelect.querySelector('option[value="custom-new"]');
     assert.ok(customOpt);
+    assert.strictEqual(customOpt.hidden, false);
+    assert.strictEqual(customOpt.disabled, false);
+    assert.strictEqual(customOpt.attributes["aria-hidden"], "false");
+    assert.strictEqual(customNewOpt.hidden, true);
+    assert.strictEqual(customNewOpt.disabled, true);
+    assert.strictEqual(customNewOpt.attributes["aria-hidden"], "true");
   });
 
-  it("syncs subsection labels for saved non-custom repeats", () => {
+  it("hides saved repeat options when no custom repeat exists", () => {
+    repeatStore.lastRepeatSelection = { type: "none" };
     repeatStore.subsectionRepeatSelection = { type: "none" };
+    syncRepeatSelectLabel();
     syncSubsectionRepeatLabel();
+    const taskCustomOpt = domRefs.taskRepeatSelect.querySelector('option[value="custom"]');
+    const taskCustomNewOpt = domRefs.taskRepeatSelect.querySelector('option[value="custom-new"]');
     const customOpt = domRefs.subsectionTaskRepeatSelect.querySelector('option[value="custom"]');
+    const customNewOpt = domRefs.subsectionTaskRepeatSelect.querySelector('option[value="custom-new"]');
+    assert.strictEqual(taskCustomOpt.textContent, "Saved pattern");
+    assert.strictEqual(taskCustomOpt.hidden, true);
+    assert.strictEqual(taskCustomOpt.disabled, true);
+    assert.strictEqual(taskCustomOpt.attributes["aria-hidden"], "true");
+    assert.strictEqual(taskCustomNewOpt.textContent, "Custom...");
+    assert.strictEqual(taskCustomNewOpt.hidden, false);
+    assert.strictEqual(taskCustomNewOpt.disabled, false);
+    assert.strictEqual(taskCustomNewOpt.attributes["aria-hidden"], "false");
     assert.strictEqual(customOpt.textContent, "Saved pattern");
+    assert.strictEqual(customOpt.hidden, true);
+    assert.strictEqual(customOpt.disabled, true);
+    assert.strictEqual(customOpt.attributes["aria-hidden"], "true");
+    assert.strictEqual(customNewOpt.textContent, "Custom...");
+    assert.strictEqual(customNewOpt.hidden, false);
+    assert.strictEqual(customNewOpt.disabled, false);
+    assert.strictEqual(customNewOpt.attributes["aria-hidden"], "false");
   });
 
   it("syncs repeat labels when selects only expose option arrays", () => {
@@ -1227,10 +1256,18 @@ describe("repeat utils", () => {
 
     assert.strictEqual(taskOptions[0].textContent, "Does not repeat");
     assert.strictEqual(taskOptions[1].textContent, "Saved pattern");
+    assert.strictEqual(taskOptions[1].hidden, true);
+    assert.strictEqual(taskOptions[1].disabled, true);
     assert.strictEqual(taskOptions[2].textContent, "Custom...");
+    assert.strictEqual(taskOptions[2].hidden, false);
+    assert.strictEqual(taskOptions[2].disabled, false);
     assert.strictEqual(subsectionOptions[0].textContent, "Does not repeat");
     assert.ok(subsectionOptions[1].textContent.includes("Every"));
+    assert.strictEqual(subsectionOptions[1].hidden, false);
+    assert.strictEqual(subsectionOptions[1].disabled, false);
     assert.strictEqual(subsectionOptions[2].textContent, "Custom...");
+    assert.strictEqual(subsectionOptions[2].hidden, true);
+    assert.strictEqual(subsectionOptions[2].disabled, true);
 
     domRefs.taskRepeatSelect = originalTaskSelect;
     domRefs.subsectionTaskRepeatSelect = originalSubsectionSelect;

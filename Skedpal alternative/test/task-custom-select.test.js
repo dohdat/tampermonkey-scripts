@@ -31,6 +31,7 @@ class FakeElement {
     this.textContent = "";
     this.value = "";
     this.disabled = false;
+    this.hidden = false;
   }
 
   set className(value) {
@@ -294,6 +295,22 @@ describe("task custom select", () => {
     assert.strictEqual(select.value, "none");
     menu.listeners.click[0]({ target: new FakeElement("span") });
     assert.strictEqual(select.value, "none");
+
+    cleanup();
+  });
+
+  it("omits hidden native options from custom menus", () => {
+    const { select } = buildSelect();
+    selects = [select];
+    select.children[1].hidden = true;
+    const cleanup = initTaskCustomSelects();
+    const menu = select.parentNode.children[2];
+
+    menu.classList.add("hidden");
+    select.parentNode.children[1].listeners.click[0]();
+
+    assert.strictEqual(menu.children.length, 1);
+    assert.strictEqual(menu.children[0].dataset.value, "none");
 
     cleanup();
   });

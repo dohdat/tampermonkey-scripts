@@ -72,6 +72,7 @@ function syncCustomSelect(nodes) {
   nodes.triggerLabel.textContent = getSelectLabel(nodes.select);
   nodes.menu.innerHTML = "";
   Array.from(nodes.select.options || []).forEach((option) => {
+    if (option.hidden) {return;}
     nodes.menu.appendChild(buildOptionButton(nodes, option));
   });
 }

@@ -366,6 +366,12 @@ function findSelectOption(select, value) {
     }) || null
   );
 }
+function setRepeatOptionAvailability(option, isAvailable) {
+  if (!option) {return;}
+  option.hidden = !isAvailable;
+  option.disabled = !isAvailable;
+  option.setAttribute?.("aria-hidden", isAvailable ? "false" : "true");
+}
 function resolveRepeatInterval(repeat) {
   return Math.max(1, Number(repeat.interval) || 1);
 }
@@ -459,14 +465,17 @@ export function syncRepeatSelectLabel() {
   const noneOpt = findSelectOption(taskRepeatSelect, TASK_REPEAT_NONE);
   const customOpt = findSelectOption(taskRepeatSelect, "custom");
   const customNewOpt = findSelectOption(taskRepeatSelect, "custom-new");
+  const hasSavedRepeat = repeatStore.lastRepeatSelection.type === "custom";
   if (noneOpt) {noneOpt.textContent = "Does not repeat";}
   if (customOpt) {
+    setRepeatOptionAvailability(customOpt, hasSavedRepeat);
     customOpt.textContent =
-      repeatStore.lastRepeatSelection.type === "custom"
+      hasSavedRepeat
         ? getRepeatSummary(repeatStore.lastRepeatSelection)
         : "Saved pattern";
   }
   if (customNewOpt) {
+    setRepeatOptionAvailability(customNewOpt, !hasSavedRepeat);
     customNewOpt.textContent = "Custom...";
   }
 }
@@ -476,14 +485,19 @@ export function syncSubsectionRepeatLabel() {
   const noneOpt = findSelectOption(subsectionTaskRepeatSelect, TASK_REPEAT_NONE);
   const customOpt = findSelectOption(subsectionTaskRepeatSelect, "custom");
   const customNewOpt = findSelectOption(subsectionTaskRepeatSelect, "custom-new");
+  const hasSavedRepeat = repeatStore.subsectionRepeatSelection.type === "custom";
   if (noneOpt) {noneOpt.textContent = "Does not repeat";}
   if (customOpt) {
+    setRepeatOptionAvailability(customOpt, hasSavedRepeat);
     customOpt.textContent =
-      repeatStore.subsectionRepeatSelection.type === "custom"
+      hasSavedRepeat
         ? getRepeatSummary(repeatStore.subsectionRepeatSelection)
         : "Saved pattern";
   }
-  if (customNewOpt) {customNewOpt.textContent = "Custom...";}
+  if (customNewOpt) {
+    setRepeatOptionAvailability(customNewOpt, !hasSavedRepeat);
+    customNewOpt.textContent = "Custom...";
+  }
 }
 function buildDailyRule(interval) {
   return `FREQ=DAILY;INTERVAL=${interval}`;

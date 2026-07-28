@@ -1,11 +1,13 @@
 import {
-  bulletIconSvg,
   calendarIconSvg,
   clockIconSvg,
   linkIconSvg,
   priorityFlagFilledIconSvg,
   priorityFlagIconSvg,
-  TIME_MAP_MODE_REPLACE
+  taskBatchIconSvg,
+  TIME_MAP_MODE_REPLACE,
+  timeMapIconSvg,
+  zoneIconSvg
 } from "../constants.js";
 import { openDatePickerForInput } from "../date-picker.js";
 import { collectSelectedValues } from "../time-maps.js";
@@ -81,7 +83,7 @@ const FIELD_DEFS = Object.freeze([
   {
     key: "timeMap",
     label: "Timemap",
-    iconSvg: bulletIconSvg,
+    iconSvg: timeMapIconSvg,
     fieldTestId: "task-bulk-edit-timemap-mode-field",
     inputKey: "timeMapMode",
     triggerTestId: "task-bulk-edit-timemap-trigger",
@@ -92,7 +94,7 @@ const FIELD_DEFS = Object.freeze([
   {
     key: "zone",
     label: "Zone",
-    iconSvg: bulletIconSvg,
+    iconSvg: zoneIconSvg,
     fieldTestId: "task-bulk-edit-zone-field",
     inputKey: "zoneInput",
     triggerTestId: "task-bulk-edit-zone-trigger",
@@ -102,7 +104,7 @@ const FIELD_DEFS = Object.freeze([
   {
     key: "taskBatch",
     label: "Batch",
-    iconSvg: bulletIconSvg,
+    iconSvg: taskBatchIconSvg,
     fieldTestId: "task-bulk-edit-task-batch-field",
     inputKey: "taskBatchInput",
     triggerTestId: "task-bulk-edit-task-batch-trigger",

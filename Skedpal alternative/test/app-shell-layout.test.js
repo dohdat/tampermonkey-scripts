@@ -380,6 +380,8 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const markup = readProjectFile("pages", "partials", "app-shell.html");
     const indexMarkup = readProjectFile("pages", "index.html");
+    const bulkEditPopoversSource = readProjectFile("src", "ui", "tasks", "task-bulk-edit-popovers.js");
+    const constantsSource = readProjectFile("src", "ui", "constants.js");
 
     assert.ok(
       css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"]{display:grid;gap:var(--space-1);align-items:start;min-width:0}')
@@ -504,6 +506,15 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-task-batch-field"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-task-batch-input"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-timemap-overrides"'));
+    assert.ok(constantsSource.includes("export const timeMapIconSvg"));
+    assert.ok(constantsSource.includes("export const zoneIconSvg"));
+    assert.ok(constantsSource.includes("export const taskBatchIconSvg"));
+    assert.ok(bulkEditPopoversSource.includes('key: "timeMap",\n    label: "Timemap",\n    iconSvg: timeMapIconSvg,'));
+    assert.ok(bulkEditPopoversSource.includes('key: "zone",\n    label: "Zone",\n    iconSvg: zoneIconSvg,'));
+    assert.ok(bulkEditPopoversSource.includes('key: "taskBatch",\n    label: "Batch",\n    iconSvg: taskBatchIconSvg,'));
+    assert.ok(!bulkEditPopoversSource.includes('label: "Timemap",\n    iconSvg: bulletIconSvg'));
+    assert.ok(!bulkEditPopoversSource.includes('label: "Zone",\n    iconSvg: bulletIconSvg'));
+    assert.ok(!bulkEditPopoversSource.includes('label: "Batch",\n    iconSvg: bulletIconSvg'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-footer"'));
     assert.ok(!markup.includes('data-test-skedpal="task-bulk-edit-date-action"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-duplicate"'));

@@ -443,6 +443,7 @@ function handleSelectOptionClick(nodes, event) {
   select.value = option.dataset.bulkEditSelectValue || "";
   select.dispatchEvent?.(new Event("change", { bubbles: true }));
   syncBulkEditFieldPills(nodes);
+  if (def.key === "timeMap") {return true;}
   closeBulkEditFieldPopovers(nodes);
   return true;
 }

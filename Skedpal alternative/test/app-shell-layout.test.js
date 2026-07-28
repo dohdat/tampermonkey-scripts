@@ -450,7 +450,7 @@ describe("app shell layout", () => {
     assert.ok(css.includes('.task-bulk-edit-popover-field[data-bulk-edit-popover="timeMap"],.task-bulk-edit-popover-field[data-bulk-edit-popover="zone"],.task-bulk-edit-popover-field[data-bulk-edit-popover="taskBatch"]{order:1}'));
     assert.ok(css.includes('[data-test-skedpal="task-bulk-edit-move-to-field"]{position:relative;order:2;flex:0 0 auto}'));
     assert.ok(css.includes(".task-bulk-edit-more-menu{position:relative;order:7;flex:0 0 auto}"));
-    assert.ok(css.includes(".task-bulk-edit-more-trigger{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px"));
+    assert.ok(css.includes(".task-bulk-edit-more-trigger{display:inline-flex;align-items:center;justify-content:center;width:32px;min-width:32px;height:32px;padding:0"));
     assert.ok(css.includes(".task-bulk-edit-more-panel{position:absolute;right:0;bottom:calc(100% + var(--space-0-55));z-index:calc(var(--z-modal) + 9);display:grid"));
     assert.ok(css.includes(".task-bulk-edit-more-panel .task-bulk-edit-popover{position:static;width:100%;min-width:0;max-width:none"));
     assert.ok(css.includes(".task-bulk-edit-more-panel .task-bulk-edit-select-list{min-width:0;max-height:12rem;overflow-y:auto"));

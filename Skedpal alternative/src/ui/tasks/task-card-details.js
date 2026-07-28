@@ -1,4 +1,4 @@
-import { copyIconSvg, grammarSuccessIconSvg, noteIconSvg } from "../constants.js";
+import { closeIconSvg, copyIconSvg, grammarSuccessIconSvg, noteIconSvg } from "../constants.js";
 import { buildIconButton } from "../icon-button.js";
 import { formatDateTime as formatTaskDateTime } from "../utils.js";
 import { writeTextToClipboard } from "../clipboard.js";
@@ -73,7 +73,10 @@ export function buildReminderDetailItem({ task, buildDetailItemElement, formatDa
   clearBtn.type = "button";
   clearBtn.className = "task-reminder-clear-btn";
   clearBtn.dataset.clearReminders = task.id;
-  clearBtn.textContent = "x";
+  clearBtn.innerHTML = closeIconSvg.replace(
+    "<svg ",
+    '<svg data-test-skedpal="task-reminder-clear-icon" '
+  );
   clearBtn.setAttribute("aria-label", "Clear reminders");
   clearBtn.setAttribute("data-test-skedpal", "task-reminder-clear");
   valueEl.appendChild(label);

@@ -385,6 +385,31 @@ describe("task bulk edit popovers", () => {
     assert.strictEqual(documentListeners.mousedown, undefined);
   });
 
+  it("keeps the more menu open after choosing replace for timemap", () => {
+    const nodes = buildNodes();
+    ensureBulkEditPopoverUi(nodes);
+    resetBulkEditFieldPills(nodes);
+    const cleanup = setupBulkEditPopoverListeners(nodes);
+
+    const moreTrigger = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-trigger"]');
+    const morePanel = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-panel"]');
+    const timeMapTrigger = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-timemap-trigger"]');
+    const timeMapPanel = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-timemap-panel"]');
+    moreTrigger.trigger("click", { target: moreTrigger });
+    timeMapTrigger.trigger("click", { target: timeMapTrigger });
+
+    const replaceOption = nodes.banner.querySelectorAll('[data-test-skedpal="task-bulk-edit-timemap-mode-options-option"]')[1];
+    replaceOption.trigger("click", { target: replaceOption });
+
+    assert.strictEqual(nodes.timeMapMode.value, "replace");
+    assert.strictEqual(morePanel.classList.contains("hidden"), false);
+    assert.strictEqual(timeMapPanel.classList.contains("hidden"), false);
+    assert.strictEqual(moreTrigger.getAttribute("aria-expanded"), "true");
+    assert.strictEqual(timeMapTrigger.getAttribute("aria-expanded"), "true");
+
+    cleanup();
+  });
+
   it("focuses requested field pills and closes all popovers", () => {
     const nodes = buildNodes();
     ensureBulkEditPopoverUi(nodes);

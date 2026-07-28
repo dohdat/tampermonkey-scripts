@@ -1582,6 +1582,49 @@ describe("task bulk edit", () => {
     elements["task-bulk-edit-cancel"].click();
   });
 
+  it("clears the move destination after closing and reopening bulk edit", () => {
+    const selectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-move-reset";
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+    state.settingsCache = {
+      ...state.settingsCache,
+      sections: [
+        { id: "section-a", name: "Work" },
+        { id: "section-b", name: "Home" }
+      ],
+      subsections: {
+        "section-a": [
+          { id: "sub-parent", name: "Projects", parentId: "" },
+          { id: "sub-leaf", name: "Planning", parentId: "sub-parent" }
+        ],
+        "section-b": []
+      }
+    };
+
+    openBulkEditBanner("task-move-reset");
+    elements["task-bulk-edit-move-to-options"].trigger("click", {
+      target: elements["task-bulk-edit-move-to-options"].children[4]
+    });
+    assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Planning");
+
+    elements["task-bulk-edit-close"].click();
+    openBulkEditBanner("task-move-reset");
+
+    assert.strictEqual(elements["task-bulk-edit-move-to"].value, "");
+    assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Keep");
+    assert.strictEqual(
+      elements["task-bulk-edit-move-to-options"].children[0].attributes["aria-pressed"],
+      "true"
+    );
+    assert.strictEqual(
+      elements["task-bulk-edit-move-to-options"].children[4].attributes["aria-pressed"],
+      "false"
+    );
+
+    elements["task-bulk-edit-cancel"].click();
+  });
+
   it("focuses the move destination field when opening the move action", () => {
     const selectedCard = new FakeElement();
     selectedCard.dataset.taskId = "task-move-focus";

@@ -35,6 +35,9 @@ export function closeBulkEditMovePopover(nodes) {
 }
 
 export function resetBulkEditMoveUi(nodes, settings = {}) {
+  if (nodes?.moveToInput) {
+    nodes.moveToInput.value = "";
+  }
   renderBulkEditMovePanel(
     {
       valueInput: nodes?.moveToInput,

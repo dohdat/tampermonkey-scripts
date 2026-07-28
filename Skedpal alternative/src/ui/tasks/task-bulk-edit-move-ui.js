@@ -26,7 +26,10 @@ function resetBulkEditMoveSearch(nodes) {
 
 function syncBulkEditMoveSummary(nodes, settings = {}) {
   if (!nodes?.moveToSummary) {return;}
-  nodes.moveToSummary.textContent = getBulkEditMoveSummaryText(settings, nodes.moveToInput?.value || "");
+  const value = nodes.moveToInput?.value || "";
+  const summary = getBulkEditMoveSummaryText(settings, value);
+  nodes.moveToSummary.textContent = value ? `Move to \u00b7 ${summary}` : "Move to";
+  nodes.moveToTrigger?.classList?.toggle?.("task-bulk-edit-pill--set", Boolean(value));
 }
 
 export function closeBulkEditMovePopover(nodes) {

@@ -426,7 +426,7 @@ describe("app shell layout", () => {
     assert.ok(
       markup.includes('class="task-bulk-edit-panel hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-visible opacity-0 translate-y-2 scale-[0.98]"')
     );
-    assert.ok(css.includes(".task-bulk-edit-panel{border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.78);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-980-rgb),.96);box-shadow:0 24px 60px rgba(var(--color-black-rgb),.34),inset 0 1px 0 rgba(var(--color-white-rgb),.03);transition:none!important;will-change:auto}"));
+    assert.ok(css.includes(".task-bulk-edit-panel{display:flex;align-items:center;gap:var(--space-0-35);min-height:46px"));
     assert.ok(!markup.includes("will-change-transform backdrop-blur"));
     assert.ok(markup.includes('id="task-bulk-edit-close"'));
     const normalizedMarkup = markup.replace(/\r\n/g, "\n");
@@ -438,8 +438,23 @@ describe("app shell layout", () => {
     assert.ok(!markup.includes('data-test-skedpal="task-bulk-edit-close-mark"'));
     assert.ok(css.includes(".task-bulk-edit-panel__close-mark{display:inline-flex;align-items:center;justify-content:center;width:var(--size-24px);height:var(--size-24px);padding:0;border:0!important;background:transparent;color:var(--color-slate-400);flex:0 0 auto}"));
     assert.ok(css.includes(".task-bulk-edit-panel__close-mark:hover,.task-bulk-edit-panel__close-mark:focus-visible{background:rgba(var(--color-slate-700-rgb),.56)!important;color:var(--color-slate-100);outline:none}"));
-    assert.ok(css.includes(".task-bulk-edit-panel__fields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))"));
-    assert.ok(css.includes(".task-bulk-edit-panel__footer{display:flex;align-items:center;justify-content:space-between"));
+    assert.ok(css.includes(".task-bulk-edit-panel__fields{display:flex;align-items:center;gap:var(--space-0-25);order:3"));
+    assert.ok(css.includes(".task-bulk-edit-panel__top-actions{display:flex;align-items:center;gap:var(--space-0-35);order:8"));
+    assert.ok(css.includes(".task-bulk-edit-panel__footer{display:contents}"));
+    assert.ok(css.includes(".task-bulk-edit-panel__footer-actions{display:flex;align-items:center;gap:var(--space-0-25);order:10"));
+    assert.ok(css.includes(".task-bulk-edit-pill{display:inline-flex;align-items:center;justify-content:center"));
+    assert.ok(css.includes(".task-bulk-edit-popover{position:absolute;left:0;bottom:calc(100% + var(--space-0-55))"));
+    assert.ok(css.includes(".task-bulk-edit-duration-stepper{display:grid;grid-template-columns:36px minmax(4rem,1fr) 36px"));
+    assert.ok(css.includes('.task-bulk-edit-popover-field[data-bulk-edit-popover="duration"]{order:2}'));
+    assert.ok(css.includes('.task-bulk-edit-popover-field[data-bulk-edit-popover="minBlock"]{order:4}'));
+    assert.ok(css.includes('.task-bulk-edit-popover-field[data-bulk-edit-popover="timeMap"],.task-bulk-edit-popover-field[data-bulk-edit-popover="zone"],.task-bulk-edit-popover-field[data-bulk-edit-popover="taskBatch"]{order:1}'));
+    assert.ok(css.includes('[data-test-skedpal="task-bulk-edit-move-to-field"]{position:relative;order:2;flex:0 0 auto}'));
+    assert.ok(css.includes(".task-bulk-edit-more-menu{position:relative;order:7;flex:0 0 auto}"));
+    assert.ok(css.includes(".task-bulk-edit-more-trigger{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px"));
+    assert.ok(css.includes(".task-bulk-edit-more-panel{position:absolute;right:0;bottom:calc(100% + var(--space-0-55));z-index:calc(var(--z-modal) + 9);display:grid"));
+    assert.ok(css.includes(".task-bulk-edit-more-panel .task-bulk-edit-popover{position:static;width:100%;min-width:0;max-width:none"));
+    assert.ok(css.includes(".task-bulk-edit-more-panel .task-bulk-edit-select-list{min-width:0;max-height:12rem;overflow-y:auto"));
+    assert.ok(css.includes('.task-bulk-edit-more-panel [data-test-skedpal="task-bulk-edit-move-to-panel"]{position:static!important;width:100%!important'));
     assert.ok(css.includes('[data-test-skedpal="task-floating-panels"]:has(.task-bulk-edit-panel--over-search:not(.hidden)){z-index:calc(var(--z-modal) + 8)!important}'));
     assert.ok(markup.includes('data-test-skedpal="task-floating-panels"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-field"'));
@@ -456,16 +471,18 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-input"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-options"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-empty"'));
-    assert.ok(css.includes('[data-test-skedpal="task-bulk-edit-move-to-trigger"].field-input{border-color:rgba(var(--color-slate-600-rgb),.86)!important;background:rgba(var(--color-slate-900-rgb),.82)}'));
+    assert.ok(css.includes('[data-test-skedpal="task-bulk-edit-move-to-trigger"].field-input{width:auto;min-width:auto;border:0!important;background:transparent!important}'));
     assert.ok(markup.includes('id="task-bulk-edit-duration-sync"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-duration-sync-slot"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-duration-sync-btn"'));
     assert.ok(indexMarkup.includes('id="task-bulk-edit-duration-sync"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="task-bulk-edit-duration-sync-slot"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="task-bulk-edit-duration-sync-btn"'));
-    assert.ok(css.includes('.task-bulk-edit-duration-sync-slot{grid-column:4;grid-row:1;align-self:end;justify-self:end;width:var(--size-18px);height:36px;margin-right:calc(-1 * ((var(--space-0-85) + var(--size-18px)) / 2));margin-bottom:0}'));
-    assert.ok(css.includes('.task-bulk-edit-duration-sync-slot .task-bulk-edit-duration-sync-btn{width:var(--size-24px);min-width:var(--size-24px);height:36px;min-height:36px}'));
-    assert.ok(css.includes('.task-bulk-edit-duration-sync-slot + [data-test-skedpal="task-bulk-edit-min-block-field"]{grid-column:5;grid-row:1;min-width:0}'));
+    assert.ok(css.includes(".task-bulk-edit-duration-sync-slot{display:flex;align-items:center;justify-content:center;order:3;flex:0 0 var(--size-14px);width:var(--size-14px);height:32px;margin-left:calc(-1 * var(--space-0-15));margin-right:calc(-1 * var(--space-0-15));pointer-events:none}"));
+    assert.ok(css.includes(".task-bulk-edit-duration-sync-slot .task-bulk-edit-duration-sync-btn{width:var(--size-16px);min-width:var(--size-16px);height:32px;min-height:32px;pointer-events:auto}"));
+    assert.ok(css.includes(".task-bulk-edit-duration-sync-slot .task-duration-sync-btn svg{width:var(--size-14px);height:var(--size-14px)}"));
+    assert.ok(css.includes(".task-bulk-edit-duration-stepper .field-stepper-btn--up::before{content:\"+\"}"));
+    assert.ok(css.includes(".task-bulk-edit-duration-stepper .field-stepper-btn--down::before{content:\"-\"}"));
     const bulkEditDurationIndex = markup.indexOf('data-test-skedpal="task-bulk-edit-duration-field"', bulkEditFieldsIndex);
     const bulkEditDurationSyncIndex = markup.indexOf('data-test-skedpal="task-bulk-edit-duration-sync-slot"', bulkEditFieldsIndex);
     const bulkEditMinBlockIndex = markup.indexOf('data-test-skedpal="task-bulk-edit-min-block-field"', bulkEditFieldsIndex);

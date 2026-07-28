@@ -180,7 +180,10 @@ const elements = {
   "task-bulk-edit-move-to-empty": new FakeElement(),
   "task-bulk-edit-timemap-overrides": new FakeElement(),
   "task-bulk-edit-timemap-options": new FakeElement(),
-  "date-picker-modal": new FakeElement()
+  "date-picker-modal": new FakeElement(),
+  "task-reminder-modal": new FakeElement(),
+  "task-timemap-override-modal": new FakeElement(),
+  "timemap-modal": new FakeElement()
 };
 
 global.document = {
@@ -1482,7 +1485,7 @@ describe("task bulk edit", () => {
     openBulkEditBanner("task-destination");
 
     assert.strictEqual(elements["task-bulk-edit-move-to"].value, "");
-    assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Keep");
+    assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Move to");
     assert.strictEqual(elements["task-bulk-edit-move-to-search"].value, "");
     assert.strictEqual(elements["task-bulk-edit-move-to-panel"].classList.contains("hidden"), true);
     assert.strictEqual(elements["task-bulk-edit-move-to-trigger"].getAttribute("aria-expanded"), "false");
@@ -1574,7 +1577,7 @@ describe("task bulk edit", () => {
       elements["task-bulk-edit-move-to-options"].children[4].attributes["aria-pressed"],
       "true"
     );
-    assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Planning");
+    assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Move to · Planning");
     assert.strictEqual(elements["task-bulk-edit-move-to-search"].value, "");
     assert.strictEqual(elements["task-bulk-edit-move-to-panel"].classList.contains("hidden"), true);
     assert.strictEqual(elements["task-bulk-edit-move-to-trigger"].getAttribute("aria-expanded"), "false");
@@ -1606,13 +1609,13 @@ describe("task bulk edit", () => {
     elements["task-bulk-edit-move-to-options"].trigger("click", {
       target: elements["task-bulk-edit-move-to-options"].children[4]
     });
-    assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Planning");
+    assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Move to · Planning");
 
     elements["task-bulk-edit-close"].click();
     openBulkEditBanner("task-move-reset");
 
     assert.strictEqual(elements["task-bulk-edit-move-to"].value, "");
-    assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Keep");
+    assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Move to");
     assert.strictEqual(
       elements["task-bulk-edit-move-to-options"].children[0].attributes["aria-pressed"],
       "true"
@@ -1902,6 +1905,44 @@ describe("task bulk edit", () => {
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
     assert.strictEqual(state.bulkEditActive, true);
     assert.deepStrictEqual([...state.taskSelectionIds], ["task-date-picker"]);
+    elements["task-bulk-edit-cancel"].click();
+  });
+
+  it("keeps bulk edit open while changing bulk edit reminder and timemap modals", () => {
+    const documentListeners = {};
+    global.document = {
+      activeElement: null,
+      getElementById: (id) => elements[id] || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => new FakeElement(),
+      addEventListener: (type, handler) => {
+        documentListeners[type] = handler;
+      },
+      removeEventListener: (type, handler) => {
+        if (documentListeners[type] === handler) {
+          delete documentListeners[type];
+        }
+      }
+    };
+    const selectedCard = new FakeElement();
+    const reminderTarget = new FakeElement();
+    const timeMapTarget = new FakeElement();
+    selectedCard.dataset.taskId = "task-modal-edit";
+    selectedCard.classList.add(TASK_SELECTED_CLASS);
+    elements["task-reminder-modal"].appendChild(reminderTarget);
+    elements["task-timemap-override-modal"].appendChild(timeMapTarget);
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+    state.taskSelectionIds = new Set(["task-modal-edit"]);
+
+    openBulkEditBanner("task-modal-edit");
+    documentListeners.pointerdown({ target: reminderTarget });
+    documentListeners.pointerdown({ target: timeMapTarget });
+
+    assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
+    assert.strictEqual(state.bulkEditActive, true);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["task-modal-edit"]);
     elements["task-bulk-edit-cancel"].click();
   });
 

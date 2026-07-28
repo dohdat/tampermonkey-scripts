@@ -1,0 +1,564 @@
+import {
+  bulletIconSvg,
+  calendarIconSvg,
+  clockIconSvg,
+  linkIconSvg,
+  priorityFlagIconSvg
+} from "../constants.js";
+import { collectSelectedValues } from "../time-maps.js";
+import { formatDurationLong, parseMinutesInputValue } from "../duration-utils.js";
+import {
+  getBulkEditDateMode,
+  BULK_EDIT_DATE_MODE_CLEAR,
+  BULK_EDIT_DATE_MODE_KEEP,
+  BULK_EDIT_DATE_MODE_SET,
+  setBulkEditDateMode,
+  syncBulkEditDateField,
+  updateTimeMapMode
+} from "./task-bulk-edit-form.js";
+import { setupTaskDurationControls } from "./task-duration-listeners.js";
+
+const BULK_EDIT_VALUE_SEPARATOR = " \u00b7 ";
+const MORE_FIELD_KEYS = new Set(["timeMap", "zone", "taskBatch"]);
+
+const FIELD_DEFS = Object.freeze([
+  {
+    key: "priority",
+    label: "Priority",
+    iconSvg: priorityFlagIconSvg,
+    fieldTestId: "task-bulk-edit-priority-field",
+    inputKey: "priorityInput",
+    triggerTestId: "task-bulk-edit-priority-trigger",
+    panelTestId: "task-bulk-edit-priority-panel",
+    selectListTestId: "task-bulk-edit-priority-options"
+  },
+  {
+    key: "duration",
+    label: "Duration",
+    iconSvg: clockIconSvg,
+    fieldTestId: "task-bulk-edit-duration-field",
+    inputKey: "durationInput",
+    triggerTestId: "task-bulk-edit-duration-trigger",
+    panelTestId: "task-bulk-edit-duration-panel",
+    stepValueTestId: "task-bulk-edit-duration-step-value"
+  },
+  {
+    key: "minBlock",
+    label: "Min block",
+    iconSvg: clockIconSvg,
+    fieldTestId: "task-bulk-edit-min-block-field",
+    inputKey: "minBlockInput",
+    triggerTestId: "task-bulk-edit-min-block-trigger",
+    panelTestId: "task-bulk-edit-min-block-panel",
+    stepValueTestId: "task-bulk-edit-min-block-step-value"
+  },
+  {
+    key: "startFrom",
+    label: "Start",
+    iconSvg: calendarIconSvg,
+    fieldTestId: "task-bulk-edit-start-from-field",
+    inputKey: "startFromInput",
+    triggerTestId: "task-bulk-edit-start-from-trigger",
+    panelTestId: "task-bulk-edit-start-from-panel"
+  },
+  {
+    key: "deadline",
+    label: "Deadline",
+    iconSvg: calendarIconSvg,
+    fieldTestId: "task-bulk-edit-deadline-field",
+    inputKey: "deadlineInput",
+    triggerTestId: "task-bulk-edit-deadline-trigger",
+    panelTestId: "task-bulk-edit-deadline-panel"
+  },
+  {
+    key: "timeMap",
+    label: "Timemap",
+    iconSvg: bulletIconSvg,
+    fieldTestId: "task-bulk-edit-timemap-mode-field",
+    inputKey: "timeMapMode",
+    triggerTestId: "task-bulk-edit-timemap-trigger",
+    panelTestId: "task-bulk-edit-timemap-panel",
+    selectListTestId: "task-bulk-edit-timemap-mode-options",
+    appendKey: "timeMapOptions"
+  },
+  {
+    key: "zone",
+    label: "Zone",
+    iconSvg: bulletIconSvg,
+    fieldTestId: "task-bulk-edit-zone-field",
+    inputKey: "zoneInput",
+    triggerTestId: "task-bulk-edit-zone-trigger",
+    panelTestId: "task-bulk-edit-zone-panel",
+    selectListTestId: "task-bulk-edit-zone-options"
+  },
+  {
+    key: "taskBatch",
+    label: "Batch",
+    iconSvg: bulletIconSvg,
+    fieldTestId: "task-bulk-edit-task-batch-field",
+    inputKey: "taskBatchInput",
+    triggerTestId: "task-bulk-edit-task-batch-trigger",
+    panelTestId: "task-bulk-edit-task-batch-panel",
+    selectListTestId: "task-bulk-edit-task-batch-options"
+  }
+]);
+
+function getFieldNode(nodes, def) {
+  return nodes?.[def.inputKey]?.closest?.(`[data-test-skedpal="${def.fieldTestId}"]`) || null;
+}
+
+function getPopoverWrapper(nodes, def) {
+  return nodes?.banner?.querySelector?.(`[data-bulk-edit-popover="${def.key}"]`) || null;
+}
+
+function getPopoverTrigger(nodes, def) {
+  return nodes?.banner?.querySelector?.(`[data-bulk-edit-popover-trigger="${def.key}"]`) || null;
+}
+
+function getPopoverPanel(nodes, def) {
+  return nodes?.banner?.querySelector?.(`[data-bulk-edit-popover-panel="${def.key}"]`) || null;
+}
+
+function getMoreMenu(nodes) {
+  return nodes?.banner?.querySelector?.('[data-test-skedpal="task-bulk-edit-more-menu"]') || null;
+}
+
+function getMoreTrigger(nodes) {
+  return nodes?.banner?.querySelector?.('[data-test-skedpal="task-bulk-edit-more-trigger"]') || null;
+}
+
+function getMorePanel(nodes) {
+  return nodes?.banner?.querySelector?.('[data-test-skedpal="task-bulk-edit-more-panel"]') || null;
+}
+
+function setHidden(node, hidden) {
+  node?.classList?.toggle?.("hidden", Boolean(hidden));
+}
+
+function getSelectedOptionLabel(select) {
+  const value = select?.value || "";
+  if (!value) {return "";}
+  const option = Array.from(select?.children || []).find((child) => child.value === value);
+  return String(option?.textContent || value).trim();
+}
+
+function getMinutesSummary(input) {
+  const minutes = parseMinutesInputValue(input?.value, { allowBlank: true });
+  if (!Number.isFinite(minutes)) {return "";}
+  return formatDurationLong(minutes);
+}
+
+function getDateSummary(input) {
+  const mode = getBulkEditDateMode(input);
+  if (mode === BULK_EDIT_DATE_MODE_CLEAR) {return "Clear";}
+  if (mode !== BULK_EDIT_DATE_MODE_SET) {return "";}
+  return String(input?.value || "").trim();
+}
+
+function getTimeMapSummary(nodes) {
+  if ((nodes?.timeMapMode?.value || "keep") !== "replace") {return "";}
+  const selectedCount = collectSelectedValues(nodes?.timeMapOptions).length;
+  return selectedCount ? `${selectedCount} selected` : "Replace";
+}
+
+function getFieldSummary(nodes, def) {
+  const input = nodes?.[def.inputKey];
+  if (def.key === "duration" || def.key === "minBlock") {return getMinutesSummary(input);}
+  if (def.key === "deadline" || def.key === "startFrom") {return getDateSummary(input);}
+  if (def.key === "timeMap") {return getTimeMapSummary(nodes);}
+  return getSelectedOptionLabel(input);
+}
+
+function buildPillText(label, summary) {
+  return summary ? `${label}${BULK_EDIT_VALUE_SEPARATOR}${summary}` : label;
+}
+
+function createPillTrigger(def) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "task-bulk-edit-pill";
+  button.setAttribute("aria-haspopup", "true");
+  button.setAttribute("aria-expanded", "false");
+  button.setAttribute("data-bulk-edit-popover-trigger", def.key);
+  button.setAttribute("data-test-skedpal", def.triggerTestId);
+
+  const icon = document.createElement("span");
+  icon.className = "task-bulk-edit-pill__icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("data-test-skedpal", `${def.triggerTestId}-icon`);
+  icon.innerHTML = def.iconSvg || "";
+  button.appendChild(icon);
+
+  const label = document.createElement("span");
+  label.className = "task-bulk-edit-pill__label";
+  label.textContent = def.label;
+  label.setAttribute("data-test-skedpal", `${def.triggerTestId}-label`);
+  button.appendChild(label);
+  return button;
+}
+
+function createPopoverPanel(def) {
+  const panel = document.createElement("div");
+  panel.className = "task-bulk-edit-popover hidden";
+  panel.setAttribute("data-bulk-edit-popover-panel", def.key);
+  panel.setAttribute("data-test-skedpal", def.panelTestId);
+  return panel;
+}
+
+function createPopoverWrapper(def) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "task-bulk-edit-popover-field";
+  wrapper.setAttribute("data-bulk-edit-popover", def.key);
+  wrapper.setAttribute("data-test-skedpal", `${def.triggerTestId}-wrap`);
+  return wrapper;
+}
+
+function createMoreMenu() {
+  const wrapper = document.createElement("div");
+  wrapper.className = "task-bulk-edit-more-menu";
+  wrapper.setAttribute("data-bulk-edit-more-menu", "true");
+  wrapper.setAttribute("data-test-skedpal", "task-bulk-edit-more-menu");
+
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = "task-bulk-edit-more-trigger";
+  trigger.textContent = "...";
+  trigger.setAttribute("aria-haspopup", "true");
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.setAttribute("aria-label", "More bulk edit actions");
+  trigger.setAttribute("data-test-skedpal", "task-bulk-edit-more-trigger");
+  wrapper.appendChild(trigger);
+
+  const panel = document.createElement("div");
+  panel.className = "task-bulk-edit-more-panel hidden";
+  panel.setAttribute("data-test-skedpal", "task-bulk-edit-more-panel");
+  wrapper.appendChild(panel);
+
+  return wrapper;
+}
+
+function moveTimemapOptionsIntoPanel(nodes, panel) {
+  const wrap = nodes?.timeMapOptions?.closest?.('[data-test-skedpal="task-bulk-edit-timemap-wrap"]');
+  if (wrap && wrap.parentNode !== panel) {
+    panel.appendChild(wrap);
+  }
+}
+
+function enhanceDurationPanel(nodes, def, field) {
+  if (!["duration", "minBlock"].includes(def.key)) {return;}
+  if (field.querySelector?.(`[data-test-skedpal="${def.stepValueTestId}"]`)) {return;}
+  const input = nodes?.[def.inputKey];
+  const increaseBtn = def.key === "duration" ? nodes?.durationIncreaseBtn : nodes?.minBlockIncreaseBtn;
+  const decreaseBtn = def.key === "duration" ? nodes?.durationDecreaseBtn : nodes?.minBlockDecreaseBtn;
+  if (!increaseBtn || !decreaseBtn) {return;}
+  const inputWrap = input?.closest?.(".field-input-wrap") || field;
+  const stepper = document.createElement("div");
+  stepper.className = "task-bulk-edit-duration-stepper";
+  stepper.setAttribute("data-test-skedpal", `${def.triggerTestId}-stepper`);
+  const value = document.createElement("span");
+  value.className = "task-bulk-edit-duration-stepper__value";
+  value.textContent = "-";
+  value.setAttribute("data-test-skedpal", def.stepValueTestId);
+  stepper.appendChild(decreaseBtn);
+  stepper.appendChild(value);
+  stepper.appendChild(increaseBtn);
+  inputWrap.parentNode?.insertBefore?.(stepper, inputWrap);
+}
+
+function ensureSelectOptionList(nodes, def) {
+  const select = nodes?.[def.inputKey];
+  if (!select || select.tagName !== "SELECT") {return;}
+  const field = getFieldNode(nodes, def);
+  if (!field) {return;}
+  let list = field.querySelector?.(`[data-test-skedpal="${def.selectListTestId}"]`);
+  if (!list) {
+    list = document.createElement("div");
+    list.className = "task-bulk-edit-select-list";
+    list.setAttribute("data-bulk-edit-select-list", def.key);
+    list.setAttribute("data-test-skedpal", def.selectListTestId);
+    select.parentNode?.insertBefore?.(list, select.nextSibling);
+  }
+  list.innerHTML = "";
+  Array.from(select.children || []).forEach((option) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "task-bulk-edit-select-option";
+    button.textContent = String(option.textContent || "").trim();
+    button.disabled = Boolean(option.disabled);
+    button.setAttribute("aria-pressed", option.value === select.value ? "true" : "false");
+    button.setAttribute("data-bulk-edit-select-option", def.key);
+    button.setAttribute("data-bulk-edit-select-value", option.value || "");
+    button.setAttribute("data-test-skedpal", `${def.selectListTestId}-option`);
+    list.appendChild(button);
+  });
+  select.classList.add("task-bulk-edit-select-native");
+}
+
+function ensureFieldPopover(nodes, def) {
+  if (!nodes?.banner || getPopoverWrapper(nodes, def)) {return;}
+  const field = getFieldNode(nodes, def);
+  if (!field?.parentNode) {return;}
+  const wrapper = createPopoverWrapper(def);
+  const trigger = createPillTrigger(def);
+  const panel = createPopoverPanel(def);
+  field.parentNode.insertBefore(wrapper, field);
+  wrapper.appendChild(trigger);
+  wrapper.appendChild(panel);
+  panel.appendChild(field);
+  if (def.appendKey === "timeMapOptions") {
+    moveTimemapOptionsIntoPanel(nodes, panel);
+  }
+  enhanceDurationPanel(nodes, def, field);
+}
+
+function appendToMorePanel(panel, node) {
+  if (!panel || !node || node.parentNode === panel) {return;}
+  panel.appendChild(node);
+}
+
+function ensureBulkEditMoreMenu(nodes) {
+  if (!nodes?.banner) {return;}
+  let menu = getMoreMenu(nodes);
+  if (!menu) {
+    menu = createMoreMenu();
+    nodes.banner.appendChild(menu);
+  }
+  const panel = getMorePanel(nodes);
+  FIELD_DEFS.forEach((def) => {
+    if (MORE_FIELD_KEYS.has(def.key)) {
+      appendToMorePanel(panel, getPopoverWrapper(nodes, def));
+    }
+  });
+  appendToMorePanel(panel, nodes.moveToTrigger?.closest?.('[data-test-skedpal="task-bulk-edit-move-to-field"]'));
+  appendToMorePanel(panel, nodes.banner.querySelector?.('[data-test-skedpal="task-bulk-edit-footer-actions"]'));
+}
+
+function syncFieldPill(nodes, def) {
+  const trigger = getPopoverTrigger(nodes, def);
+  if (!trigger) {return;}
+  const summary = getFieldSummary(nodes, def);
+  const label = trigger.querySelector?.(`[data-test-skedpal="${def.triggerTestId}-label"]`);
+  if (label) {
+    label.textContent = buildPillText(def.label, summary);
+  }
+  trigger.classList?.toggle?.("task-bulk-edit-pill--set", Boolean(summary));
+  const stepValue = nodes?.banner?.querySelector?.(`[data-test-skedpal="${def.stepValueTestId}"]`);
+  if (stepValue) {
+    stepValue.textContent = summary || "-";
+  }
+  ensureSelectOptionList(nodes, def);
+}
+
+export function ensureBulkEditPopoverUi(nodes) {
+  FIELD_DEFS.forEach((def) => ensureFieldPopover(nodes, def));
+  if (nodes?.moveToTrigger) {
+    nodes.moveToTrigger.classList.add("task-bulk-edit-pill", "task-bulk-edit-pill--move");
+    if (!nodes.moveToTrigger.querySelector?.('[data-test-skedpal="task-bulk-edit-move-to-trigger-icon"]')) {
+      const icon = document.createElement("span");
+      icon.className = "task-bulk-edit-pill__icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.setAttribute("data-test-skedpal", "task-bulk-edit-move-to-trigger-icon");
+      icon.innerHTML = linkIconSvg;
+      nodes.moveToTrigger.insertBefore?.(icon, nodes.moveToTrigger.firstChild);
+    }
+  }
+  ensureBulkEditMoreMenu(nodes);
+}
+
+export function closeBulkEditFieldPopovers(nodes) {
+  FIELD_DEFS.forEach((def) => {
+    setHidden(getPopoverPanel(nodes, def), true);
+    getPopoverTrigger(nodes, def)?.setAttribute?.("aria-expanded", "false");
+  });
+  setHidden(getMorePanel(nodes), true);
+  getMoreTrigger(nodes)?.setAttribute?.("aria-expanded", "false");
+}
+
+export function syncBulkEditFieldPills(nodes) {
+  FIELD_DEFS.forEach((def) => syncFieldPill(nodes, def));
+}
+
+export function resetBulkEditFieldPills(nodes) {
+  closeBulkEditFieldPopovers(nodes);
+  syncBulkEditFieldPills(nodes);
+}
+
+export function focusBulkEditFieldPill(nodes, fieldKey = "") {
+  const def = FIELD_DEFS.find((candidate) => candidate.key === fieldKey);
+  if (!def) {return false;}
+  const trigger = getPopoverTrigger(nodes, def);
+  if (!trigger) {return false;}
+  openBulkEditFieldPopover(nodes, def);
+  const input = nodes?.[def.inputKey];
+  if (typeof input?.focus === "function") {
+    input.focus({ preventScroll: true });
+  } else {
+    trigger.focus?.({ preventScroll: true });
+  }
+  return true;
+}
+
+function openBulkEditFieldPopover(nodes, def) {
+  FIELD_DEFS.forEach((candidate) => {
+    const isOpen = candidate.key === def.key;
+    setHidden(getPopoverPanel(nodes, candidate), !isOpen);
+    getPopoverTrigger(nodes, candidate)?.setAttribute?.("aria-expanded", isOpen ? "true" : "false");
+  });
+}
+
+function handleTriggerClick(nodes, event) {
+  const trigger = event?.target?.closest?.("[data-bulk-edit-popover-trigger]");
+  if (!trigger) {return false;}
+  const def = FIELD_DEFS.find((candidate) => candidate.key === trigger.dataset.bulkEditPopoverTrigger);
+  if (!def) {return false;}
+  const panel = getPopoverPanel(nodes, def);
+  const willOpen = panel?.classList?.contains?.("hidden");
+  if (willOpen) {
+    openBulkEditFieldPopover(nodes, def);
+  } else {
+    closeBulkEditFieldPopovers(nodes);
+  }
+  return true;
+}
+
+function handleMoreTriggerClick(nodes, event) {
+  const trigger = event?.target?.closest?.('[data-test-skedpal="task-bulk-edit-more-trigger"]');
+  if (!trigger) {return false;}
+  const panel = getMorePanel(nodes);
+  const willOpen = panel?.classList?.contains?.("hidden");
+  setHidden(panel, !willOpen);
+  trigger.setAttribute?.("aria-expanded", willOpen ? "true" : "false");
+  if (!willOpen) {
+    closeBulkEditFieldPopovers(nodes);
+  }
+  return true;
+}
+
+function handleSelectOptionClick(nodes, event) {
+  const option = event?.target?.closest?.("[data-bulk-edit-select-option]");
+  if (!option || option.disabled) {return false;}
+  const def = FIELD_DEFS.find((candidate) => candidate.key === option.dataset.bulkEditSelectOption);
+  const select = def ? nodes?.[def.inputKey] : null;
+  if (!select) {return false;}
+  select.value = option.dataset.bulkEditSelectValue || "";
+  select.dispatchEvent?.(new Event("change", { bubbles: true }));
+  syncBulkEditFieldPills(nodes);
+  closeBulkEditFieldPopovers(nodes);
+  return true;
+}
+
+function shouldKeepPopoverOpen(target) {
+  return Boolean(target?.closest?.("[data-bulk-edit-popover]") || target?.closest?.("[data-bulk-edit-more-menu]"));
+}
+
+function addBulkEditFieldListener(cleanupFns, element, type, handler) {
+  if (!element) {return;}
+  element.addEventListener(type, handler);
+  cleanupFns.push(() => element.removeEventListener(type, handler));
+}
+
+function syncDateInputChange(nodes, input, clearBtn) {
+  if (!input) {return;}
+  const hasValue = Boolean((input.value || "").trim());
+  setBulkEditDateMode(input, hasValue ? BULK_EDIT_DATE_MODE_SET : BULK_EDIT_DATE_MODE_KEEP);
+  syncBulkEditDateField(input, clearBtn);
+  syncBulkEditFieldPills(nodes);
+}
+
+function syncDateClearClick(nodes, input, clearBtn) {
+  if (!input) {return;}
+  input.value = "";
+  setBulkEditDateMode(input, BULK_EDIT_DATE_MODE_CLEAR);
+  syncBulkEditDateField(input, clearBtn);
+  syncBulkEditFieldPills(nodes);
+  input.focus({ preventScroll: true });
+}
+
+export function setupBulkEditFieldControlListeners(nodes) {
+  const cleanupFns = [];
+
+  function handleTimeMapModeChange() {
+    updateTimeMapMode(nodes);
+    syncBulkEditFieldPills(nodes);
+  }
+
+  function handleDeadlineInputChange() {
+    syncDateInputChange(nodes, nodes?.deadlineInput, nodes?.deadlineClearBtn);
+  }
+
+  function handleStartFromInputChange() {
+    syncDateInputChange(nodes, nodes?.startFromInput, nodes?.startFromClearBtn);
+  }
+
+  function handleDeadlineClearClick() {
+    syncDateClearClick(nodes, nodes?.deadlineInput, nodes?.deadlineClearBtn);
+  }
+
+  function handleStartFromClearClick() {
+    syncDateClearClick(nodes, nodes?.startFromInput, nodes?.startFromClearBtn);
+  }
+
+  function handleDurationSyncToggle() {
+    if (nodes?.durationSyncBtn?.dataset) {
+      nodes.durationSyncBtn.dataset.bulkEditSyncTouched = "true";
+    }
+    syncBulkEditFieldPills(nodes);
+  }
+
+  addBulkEditFieldListener(cleanupFns, nodes?.timeMapMode, "change", handleTimeMapModeChange);
+  addBulkEditFieldListener(cleanupFns, nodes?.deadlineInput, "input", handleDeadlineInputChange);
+  addBulkEditFieldListener(cleanupFns, nodes?.deadlineInput, "change", handleDeadlineInputChange);
+  addBulkEditFieldListener(cleanupFns, nodes?.deadlineClearBtn, "click", handleDeadlineClearClick);
+  addBulkEditFieldListener(cleanupFns, nodes?.startFromInput, "input", handleStartFromInputChange);
+  addBulkEditFieldListener(cleanupFns, nodes?.startFromInput, "change", handleStartFromInputChange);
+  addBulkEditFieldListener(cleanupFns, nodes?.startFromClearBtn, "click", handleStartFromClearClick);
+  cleanupFns.push(setupTaskDurationControls({
+    durationInput: nodes?.durationInput,
+    durationIncreaseBtn: nodes?.durationIncreaseBtn,
+    durationDecreaseBtn: nodes?.durationDecreaseBtn,
+    minBlockInput: nodes?.minBlockInput,
+    minBlockIncreaseBtn: nodes?.minBlockIncreaseBtn,
+    minBlockDecreaseBtn: nodes?.minBlockDecreaseBtn,
+    syncButton: nodes?.durationSyncBtn,
+    enforceMinBlockBound: false,
+    allowBlank: true,
+    onSyncToggle: handleDurationSyncToggle
+  }));
+
+  return () => {
+    cleanupFns.forEach((cleanup) => cleanup());
+  };
+}
+
+export function setupBulkEditPopoverListeners(nodes) {
+  const cleanupFns = [];
+
+  function handleBannerClick(event) {
+    if (handleMoreTriggerClick(nodes, event)) {return;}
+    if (handleTriggerClick(nodes, event)) {return;}
+    handleSelectOptionClick(nodes, event);
+    syncBulkEditFieldPills(nodes);
+  }
+
+  function handleBannerInput() {
+    syncBulkEditFieldPills(nodes);
+  }
+
+  function handleDocumentMouseDown(event) {
+    if (shouldKeepPopoverOpen(event?.target)) {return;}
+    closeBulkEditFieldPopovers(nodes);
+  }
+
+  nodes?.banner?.addEventListener?.("click", handleBannerClick);
+  nodes?.banner?.addEventListener?.("input", handleBannerInput);
+  nodes?.banner?.addEventListener?.("change", handleBannerInput);
+  document.addEventListener("mousedown", handleDocumentMouseDown);
+  cleanupFns.push(() => nodes?.banner?.removeEventListener?.("click", handleBannerClick));
+  cleanupFns.push(() => nodes?.banner?.removeEventListener?.("input", handleBannerInput));
+  cleanupFns.push(() => nodes?.banner?.removeEventListener?.("change", handleBannerInput));
+  cleanupFns.push(() => document.removeEventListener("mousedown", handleDocumentMouseDown));
+
+  return () => {
+    cleanupFns.forEach((cleanup) => cleanup());
+  };
+}

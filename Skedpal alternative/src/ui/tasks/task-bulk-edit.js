@@ -18,12 +18,14 @@ import { parseBulkEditZoneValue, renderBulkEditZoneOptions } from "./task-bulk-e
 import { applyBulkEditTaskBatchUpdate, parseBulkEditTaskBatchValue, renderBulkEditTaskBatchOptions } from "./task-bulk-edit-task-batch.js";
 import { runBulkEditReminderAction } from "./task-bulk-edit-actions.js";
 import { getBulkEditDurationSyncIntent, getBulkEditUnlinkedMinBlock, syncBulkEditInitialDurationSyncState } from "./task-bulk-edit-duration.js";
+import { closeBulkEditFieldPopovers, ensureBulkEditPopoverUi, focusBulkEditFieldPill, resetBulkEditFieldPills, setupBulkEditFieldControlListeners, setupBulkEditPopoverListeners } from "./task-bulk-edit-popovers.js";
 import { clearTaskSelection, getSelectedTaskCards, refreshTaskSelectionUi } from "./task-selection-utils.js";
 import { clampMinBlockToDuration, getMinBlockDurationError } from "./task-duration-rules.js";
-import { setTaskDurationSyncButtonState, setupTaskDurationControls } from "./task-duration-listeners.js";
+import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
 import { hideTaskFloatingPanel, setTaskFloatingPanelAnchorRect, showTaskFloatingPanel, syncTaskFloatingPanelContainer } from "./task-floating-panel.js";
 
 let bulkEditFallbackId = "", bulkEditReturnFocusTarget = null;
+const BULK_EDIT_KEEP_OPEN_MODAL_IDS = Object.freeze(["date-picker-modal", "task-reminder-modal", "task-timemap-override-modal", "timemap-modal"]);
 function isFocusableElement(node) {
   return Boolean(node && typeof node.focus === "function");
 }
@@ -103,6 +105,7 @@ function resetBulkEditScalarInputs(nodes) {
 
 function resetBulkEditForm(nodes) {
   if (!nodes) {return;}
+  ensureBulkEditPopoverUi(nodes);
   resetBulkEditScalarInputs(nodes);
   renderBulkEditZoneOptions(nodes.zoneInput, state.settingsCache);
   renderBulkEditTaskBatchOptions(nodes.taskBatchInput, state.tasksCache, state.settingsCache);
@@ -117,6 +120,7 @@ function resetBulkEditForm(nodes) {
   syncBulkEditMinBlockHelper(nodes);
   syncBulkEditDateClearButtons(nodes);
   updateTimeMapMode(nodes);
+  resetBulkEditFieldPills(nodes);
 }
 
 function updateBulkEditCount(nodes, targetIds) {
@@ -413,6 +417,7 @@ export function closeBulkEditBanner(options = {}) {
   const nodes = getBulkEditNodes();
   const shouldRestoreFocus = shouldRestoreBulkEditFocus(nodes, Boolean(options.restoreFocus));
   if (nodes.banner) {
+    closeBulkEditFieldPopovers(nodes);
     nodes.banner.classList?.remove("task-bulk-edit-panel--over-search"); hideTaskFloatingPanel(nodes.banner, { instant: true });
   }
   syncBulkEditTriggerButtons(false);
@@ -475,49 +480,18 @@ function handleBulkEditSelectionUpdate() {
   if (count === 0) {closeBulkEditBanner();}
 }
 
-function handleBulkEditTimeMapModeChange() { updateTimeMapMode(getBulkEditNodes()); }
-function handleBulkEditDeadlineInputChange() {
-  const nodes = getBulkEditNodes();
-  if (!nodes?.deadlineInput) {return;}
-  const hasValue = Boolean((nodes.deadlineInput.value || "").trim());
-  setBulkEditDateMode(nodes.deadlineInput, hasValue ? BULK_EDIT_DATE_MODE_SET : BULK_EDIT_DATE_MODE_KEEP);
-  syncBulkEditDateField(nodes.deadlineInput, nodes?.deadlineClearBtn);
-}
-
-function handleBulkEditStartFromInputChange() {
-  const nodes = getBulkEditNodes();
-  if (!nodes?.startFromInput) {return;}
-  const hasValue = Boolean((nodes.startFromInput.value || "").trim());
-  setBulkEditDateMode(nodes.startFromInput, hasValue ? BULK_EDIT_DATE_MODE_SET : BULK_EDIT_DATE_MODE_KEEP);
-  syncBulkEditDateField(nodes.startFromInput, nodes?.startFromClearBtn);
-}
-
-function handleBulkEditDeadlineClearClick() {
-  const nodes = getBulkEditNodes();
-  if (!nodes?.deadlineInput) {return;}
-  nodes.deadlineInput.value = "";
-  setBulkEditDateMode(nodes.deadlineInput, BULK_EDIT_DATE_MODE_CLEAR);
-  syncBulkEditDateField(nodes.deadlineInput, nodes.deadlineClearBtn);
-  nodes.deadlineInput.focus({ preventScroll: true });
-}
-
-function handleBulkEditStartFromClearClick() {
-  const nodes = getBulkEditNodes();
-  if (!nodes?.startFromInput) {return;}
-  nodes.startFromInput.value = "";
-  setBulkEditDateMode(nodes.startFromInput, BULK_EDIT_DATE_MODE_CLEAR);
-  syncBulkEditDateField(nodes.startFromInput, nodes.startFromClearBtn);
-  nodes.startFromInput.focus({ preventScroll: true });
-}
-
 function handleBulkEditReminderClick(event) {
   openBulkEditReminderEditor(event);
 }
 
 function handleBulkEditPageHide() { closeBulkEditBanner(); }
+function isVisibleBulkEditModalTarget(modalId, target) {
+  const modal = document?.getElementById?.(modalId);
+  return Boolean(modal && !modal.classList?.contains?.("hidden") && modal.contains?.(target));
+}
+
 function isBulkEditSelectedTaskTarget(target) {
-  const datePickerModal = document?.getElementById?.("date-picker-modal");
-  if (datePickerModal && !datePickerModal.classList?.contains?.("hidden") && datePickerModal.contains?.(target)) {return true;}
+  if (BULK_EDIT_KEEP_OPEN_MODAL_IDS.some((modalId) => isVisibleBulkEditModalTarget(modalId, target))) {return true;}
   const taskCard = target?.closest?.('[data-test-skedpal="task-card"]');
   return Boolean(taskCard?.classList?.contains?.(TASK_SELECTED_CLASS));
 }
@@ -540,6 +514,7 @@ function initializeBulkEditSelectionIds(selectionIds = []) {
 
 function focusOpenedBulkEditBanner(nodes, focusField = "") {
   if (focusField === "moveTo") {focusBulkEditMoveUi(nodes, state.settingsCache); return;}
+  if (focusBulkEditFieldPill(nodes, focusField)) {return;}
   const focusTarget = resolveBulkEditFocusTarget(nodes, focusField);
   if (focusTarget && typeof focusTarget.focus === "function") {focusTarget.focus({ preventScroll: true }); return;}
   if (nodes.banner && typeof nodes.banner.focus === "function") {nodes.banner.focus({ preventScroll: true });}
@@ -550,52 +525,15 @@ function addBulkEditListener(cleanupFns, element, type, handler) {
   element.addEventListener(type, handler);
   cleanupFns.push(() => element.removeEventListener(type, handler));
 }
-function setupBulkEditDateListeners(cleanupFns, input, inputHandler, clearBtn, clearHandler) {
-  addBulkEditListener(cleanupFns, input, "input", inputHandler);
-  addBulkEditListener(cleanupFns, input, "change", inputHandler);
-  addBulkEditListener(cleanupFns, clearBtn, "click", clearHandler);
-}
-
 function setupBulkEditListeners(nodes) {
   const cleanupFns = [];
   addBulkEditListener(cleanupFns, nodes.closeBtn, "click", handleBulkEditCancelClick);
   addBulkEditListener(cleanupFns, nodes.cancelBtn, "click", handleBulkEditCancelClick);
   addBulkEditListener(cleanupFns, nodes.applyBtn, "click", handleBulkEditApplyClick);
   addBulkEditListener(cleanupFns, nodes.reminderBtn, "click", handleBulkEditReminderClick);
-  addBulkEditListener(cleanupFns, nodes.timeMapMode, "change", handleBulkEditTimeMapModeChange);
+  cleanupFns.push(setupBulkEditFieldControlListeners(nodes));
+  cleanupFns.push(setupBulkEditPopoverListeners(nodes));
   cleanupFns.push(setupBulkEditMoveUi(nodes, () => state.settingsCache));
-  setupBulkEditDateListeners(
-    cleanupFns,
-    nodes.deadlineInput,
-    handleBulkEditDeadlineInputChange,
-    nodes.deadlineClearBtn,
-    handleBulkEditDeadlineClearClick
-  );
-  setupBulkEditDateListeners(
-    cleanupFns,
-    nodes.startFromInput,
-    handleBulkEditStartFromInputChange,
-    nodes.startFromClearBtn,
-    handleBulkEditStartFromClearClick
-  );
-  cleanupFns.push(
-    setupTaskDurationControls({
-      durationInput: nodes.durationInput,
-      durationIncreaseBtn: nodes.durationIncreaseBtn,
-      durationDecreaseBtn: nodes.durationDecreaseBtn,
-      minBlockInput: nodes.minBlockInput,
-      minBlockIncreaseBtn: nodes.minBlockIncreaseBtn,
-      minBlockDecreaseBtn: nodes.minBlockDecreaseBtn,
-      syncButton: nodes.durationSyncBtn,
-      enforceMinBlockBound: false,
-      allowBlank: true,
-      onSyncToggle: () => {
-        if (nodes.durationSyncBtn?.dataset) {
-          nodes.durationSyncBtn.dataset.bulkEditSyncTouched = "true";
-        }
-      }
-    })
-  );
   if (domRefs.taskList) {
     domRefs.taskList.addEventListener("click", handleBulkEditSelectionUpdate);
     domRefs.taskList.addEventListener("keyup", handleBulkEditSelectionUpdate);

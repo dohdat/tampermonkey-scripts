@@ -348,7 +348,7 @@ describe("task bulk edit move helpers", () => {
     assert.strictEqual(nodes.moveToTrigger.getAttribute("aria-expanded"), "true");
     assert.strictEqual(nodes.moveToPanel.classList.contains("hidden"), false);
     assert.strictEqual(nodes.moveToSearchInput.focusCalls, 1);
-    assert.strictEqual(nodes.moveToSummary.textContent, "Keep");
+    assert.strictEqual(nodes.moveToSummary.textContent, "Move to");
 
     nodes.moveToSearchInput.value = "home";
     nodes.moveToSearchInput.listeners.input({ target: {} });
@@ -375,7 +375,7 @@ describe("task bulk edit move helpers", () => {
       }
     });
     assert.strictEqual(nodes.moveToInput.value, enabledOption.dataset.moveValue);
-    assert.strictEqual(nodes.moveToSummary.textContent, "Home");
+    assert.strictEqual(nodes.moveToSummary.textContent, "Move to · Home");
     assert.strictEqual(nodes.moveToSearchInput.value, "");
     assert.strictEqual(nodes.moveToTrigger.getAttribute("aria-expanded"), "false");
     assert.strictEqual(nodes.moveToPanel.classList.contains("hidden"), true);

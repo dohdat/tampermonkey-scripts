@@ -1,0 +1,407 @@
+import assert from "assert";
+import { beforeEach, describe, it } from "mocha";
+
+class FakeClassList {
+  constructor() {
+    this.values = new Set();
+  }
+
+  add(...names) {
+    names.forEach((name) => this.values.add(name));
+  }
+
+  remove(...names) {
+    names.forEach((name) => this.values.delete(name));
+  }
+
+  toggle(name, force) {
+    if (force === undefined) {
+      if (this.values.has(name)) {
+        this.values.delete(name);
+        return false;
+      }
+      this.values.add(name);
+      return true;
+    }
+    if (force) {
+      this.values.add(name);
+      return true;
+    }
+    this.values.delete(name);
+    return false;
+  }
+
+  contains(name) {
+    return this.values.has(name);
+  }
+}
+
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = tagName.toUpperCase();
+    this.children = [];
+    this.parentNode = null;
+    this.parentElement = null;
+    this.attributes = {};
+    this.dataset = {};
+    this.classList = new FakeClassList();
+    this.listeners = {};
+    this.style = {};
+    this.value = "";
+    this.textContent = "";
+    this.innerHTML = "";
+    this.disabled = false;
+    this.focusCalls = 0;
+    this.type = "";
+  }
+
+  get className() {
+    return [...this.classList.values].join(" ");
+  }
+
+  set className(value) {
+    this.classList.values = new Set(String(value || "").split(/\s+/).filter(Boolean));
+  }
+
+  get firstChild() {
+    return this.children[0] || null;
+  }
+
+  get nextSibling() {
+    if (!this.parentNode) {return null;}
+    const index = this.parentNode.children.indexOf(this);
+    return index === -1 ? null : this.parentNode.children[index + 1] || null;
+  }
+
+  addEventListener(type, handler) {
+    this.listeners[type] = handler;
+  }
+
+  removeEventListener(type, handler) {
+    if (this.listeners[type] === handler) {
+      delete this.listeners[type];
+    }
+  }
+
+  dispatchEvent(event) {
+    if (!event.target) {
+      try {
+        event.target = this;
+      } catch {
+        Object.defineProperty(event, "target", { value: this });
+      }
+    }
+    this.listeners[event.type]?.(event);
+    if (event.bubbles) {
+      this.parentNode?.dispatchEvent?.(event);
+    }
+  }
+
+  trigger(type, event = {}) {
+    this.dispatchEvent({ ...event, type, target: event.target || this, bubbles: true });
+  }
+
+  focus() {
+    this.focusCalls += 1;
+  }
+
+  appendChild(child) {
+    if (!child) {return child;}
+    child.parentNode?.removeChild?.(child);
+    child.parentNode = this;
+    child.parentElement = this;
+    this.children.push(child);
+    return child;
+  }
+
+  insertBefore(child, before) {
+    if (!child) {return child;}
+    child.parentNode?.removeChild?.(child);
+    child.parentNode = this;
+    child.parentElement = this;
+    const index = before ? this.children.indexOf(before) : -1;
+    if (index === -1) {
+      this.children.push(child);
+      return child;
+    }
+    this.children.splice(index, 0, child);
+    return child;
+  }
+
+  removeChild(child) {
+    const index = this.children.indexOf(child);
+    if (index !== -1) {
+      this.children.splice(index, 1);
+      child.parentNode = null;
+      child.parentElement = null;
+    }
+    return child;
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+    if (name.startsWith("data-")) {
+      const key = name
+        .slice(5)
+        .replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase());
+      this.dataset[key] = String(value);
+    }
+  }
+
+  getAttribute(name) {
+    return this.attributes[name] || null;
+  }
+
+  matches(selector) {
+    const attrMatch = selector.match(/^\[([^=\]]+)="([^"]+)"\]$/);
+    if (attrMatch) {
+      return this.attributes[attrMatch[1]] === attrMatch[2];
+    }
+    const attrExistsMatch = selector.match(/^\[([^=\]]+)\]$/);
+    if (attrExistsMatch) {
+      return Object.prototype.hasOwnProperty.call(this.attributes, attrExistsMatch[1]);
+    }
+    if (selector.startsWith(".")) {
+      return this.classList.contains(selector.slice(1));
+    }
+    return selector.toUpperCase() === this.tagName;
+  }
+
+  querySelectorAll(selector) {
+    const matches = [];
+    for (const child of this.children) {
+      if (child.matches(selector)) {
+        matches.push(child);
+      }
+      matches.push(...child.querySelectorAll(selector));
+    }
+    return matches;
+  }
+
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+
+  closest(selector) {
+    let node = this;
+    while (node) {
+      if (node.matches(selector)) {return node;}
+      node = node.parentElement;
+    }
+    return null;
+  }
+}
+
+let documentListeners = {};
+
+global.document = {
+  createElement: (tagName = "div") => new FakeElement(tagName),
+  addEventListener: (type, handler) => {
+    documentListeners[type] = handler;
+  },
+  removeEventListener: (type, handler) => {
+    if (documentListeners[type] === handler) {
+      delete documentListeners[type];
+    }
+  }
+};
+
+const {
+  closeBulkEditFieldPopovers,
+  ensureBulkEditPopoverUi,
+  focusBulkEditFieldPill,
+  resetBulkEditFieldPills,
+  setupBulkEditPopoverListeners,
+  syncBulkEditFieldPills
+} = await import("../src/ui/tasks/task-bulk-edit-popovers.js");
+
+function createOption(value, text) {
+  const option = new FakeElement("option");
+  option.value = value;
+  option.textContent = text;
+  return option;
+}
+
+function appendField(fields, testId, control) {
+  const field = new FakeElement("label");
+  field.setAttribute("data-test-skedpal", testId);
+  field.classList.add("field");
+  const label = new FakeElement("span");
+  label.classList.add("field-label");
+  field.appendChild(label);
+  field.appendChild(control);
+  fields.appendChild(field);
+  return field;
+}
+
+function buildNodes() {
+  const banner = new FakeElement("div");
+  const fields = new FakeElement("div");
+  banner.appendChild(fields);
+
+  const priorityInput = new FakeElement("select");
+  priorityInput.appendChild(createOption("", "Keep"));
+  priorityInput.appendChild(createOption("5", "P1"));
+  priorityInput.appendChild(createOption("4", "P2"));
+  priorityInput.appendChild(createOption("3", "P3"));
+  appendField(fields, "task-bulk-edit-priority-field", priorityInput);
+
+  const durationWrap = new FakeElement("div");
+  durationWrap.classList.add("field-input-wrap");
+  const durationInput = new FakeElement("input");
+  const durationIncreaseBtn = new FakeElement("button");
+  const durationDecreaseBtn = new FakeElement("button");
+  durationIncreaseBtn.setAttribute("data-test-skedpal", "task-bulk-edit-duration-increase");
+  durationDecreaseBtn.setAttribute("data-test-skedpal", "task-bulk-edit-duration-decrease");
+  durationInput.value = "30";
+  durationWrap.appendChild(durationInput);
+  durationWrap.appendChild(durationIncreaseBtn);
+  durationWrap.appendChild(durationDecreaseBtn);
+  appendField(fields, "task-bulk-edit-duration-field", durationWrap);
+
+  const deadlineInput = new FakeElement("input");
+  deadlineInput.value = "2026-04-14";
+  deadlineInput.dataset.bulkEditDateMode = "set";
+  appendField(fields, "task-bulk-edit-deadline-field", deadlineInput);
+
+  const timeMapMode = new FakeElement("select");
+  timeMapMode.appendChild(createOption("keep", "Keep"));
+  timeMapMode.appendChild(createOption("replace", "Replace"));
+  appendField(fields, "task-bulk-edit-timemap-mode-field", timeMapMode);
+  const timeMapWrap = new FakeElement("div");
+  timeMapWrap.setAttribute("data-test-skedpal", "task-bulk-edit-timemap-wrap");
+  const timeMapOptions = new FakeElement("div");
+  timeMapOptions.setAttribute("data-test-skedpal", "task-bulk-edit-timemap-options");
+  timeMapWrap.appendChild(timeMapOptions);
+  banner.appendChild(timeMapWrap);
+
+  const footerActions = new FakeElement("div");
+  footerActions.setAttribute("data-test-skedpal", "task-bulk-edit-footer-actions");
+  const duplicateButton = new FakeElement("button");
+  duplicateButton.setAttribute("data-test-skedpal", "task-bulk-edit-duplicate");
+  footerActions.appendChild(duplicateButton);
+  banner.appendChild(footerActions);
+
+  return {
+    banner,
+    priorityInput,
+    durationInput,
+    durationIncreaseBtn,
+    durationDecreaseBtn,
+    deadlineInput,
+    timeMapMode,
+    timeMapOptions,
+    footerActions,
+    duplicateButton
+  };
+}
+
+describe("task bulk edit popovers", () => {
+  beforeEach(() => {
+    documentListeners = {};
+    global.document = {
+      createElement: (tagName = "div") => new FakeElement(tagName),
+      addEventListener: (type, handler) => {
+        documentListeners[type] = handler;
+      },
+      removeEventListener: (type, handler) => {
+        if (documentListeners[type] === handler) {
+          delete documentListeners[type];
+        }
+      }
+    };
+  });
+
+  it("wraps bulk edit fields in pill popovers and syncs labels", () => {
+    const nodes = buildNodes();
+
+    ensureBulkEditPopoverUi(nodes);
+    syncBulkEditFieldPills(nodes);
+
+    const priorityTrigger = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-priority-trigger"]');
+    const durationTrigger = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-duration-trigger"]');
+    const deadlineTrigger = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-deadline-trigger"]');
+
+    assert.strictEqual(
+      priorityTrigger.querySelector('[data-test-skedpal="task-bulk-edit-priority-trigger-label"]').textContent,
+      "Priority"
+    );
+    assert.strictEqual(
+      durationTrigger.querySelector('[data-test-skedpal="task-bulk-edit-duration-trigger-label"]').textContent,
+      "Duration · 30m"
+    );
+    assert.strictEqual(
+      deadlineTrigger.querySelector('[data-test-skedpal="task-bulk-edit-deadline-trigger-label"]').textContent,
+      "Deadline · 2026-04-14"
+    );
+    assert.strictEqual(
+      nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-duration-step-value"]').textContent,
+      "30m"
+    );
+    assert.ok(nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-priority-options"]'));
+    assert.strictEqual(
+      nodes.timeMapMode.closest('[data-bulk-edit-popover="timeMap"]').parentNode,
+      nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-panel"]')
+    );
+    assert.strictEqual(
+      nodes.footerActions.parentNode,
+      nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-panel"]')
+    );
+  });
+
+  it("opens one popover, applies select options, and closes on outside mousedown", () => {
+    const nodes = buildNodes();
+    ensureBulkEditPopoverUi(nodes);
+    resetBulkEditFieldPills(nodes);
+    const cleanup = setupBulkEditPopoverListeners(nodes);
+
+    const priorityTrigger = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-priority-trigger"]');
+    const priorityPanel = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-priority-panel"]');
+    priorityTrigger.trigger("click", { target: priorityTrigger });
+    assert.strictEqual(priorityTrigger.getAttribute("aria-expanded"), "true");
+    assert.strictEqual(priorityPanel.classList.contains("hidden"), false);
+
+    const option = nodes.banner.querySelectorAll('[data-test-skedpal="task-bulk-edit-priority-options-option"]')[3];
+    option.trigger("click", { target: option });
+    assert.strictEqual(nodes.priorityInput.value, "3");
+    assert.strictEqual(
+      priorityTrigger.querySelector('[data-test-skedpal="task-bulk-edit-priority-trigger-label"]').textContent,
+      "Priority · P3"
+    );
+    assert.strictEqual(priorityPanel.classList.contains("hidden"), true);
+
+    const moreTrigger = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-trigger"]');
+    const morePanel = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-panel"]');
+    moreTrigger.trigger("click", { target: moreTrigger });
+    assert.strictEqual(moreTrigger.getAttribute("aria-expanded"), "true");
+    assert.strictEqual(morePanel.classList.contains("hidden"), false);
+
+    priorityTrigger.trigger("click", { target: priorityTrigger });
+    documentListeners.mousedown({ target: new FakeElement("div") });
+    assert.strictEqual(priorityPanel.classList.contains("hidden"), true);
+    assert.strictEqual(morePanel.classList.contains("hidden"), true);
+
+    cleanup();
+    assert.strictEqual(documentListeners.mousedown, undefined);
+  });
+
+  it("focuses requested field pills and closes all popovers", () => {
+    const nodes = buildNodes();
+    ensureBulkEditPopoverUi(nodes);
+    resetBulkEditFieldPills(nodes);
+
+    assert.strictEqual(focusBulkEditFieldPill(nodes, "duration"), true);
+    assert.strictEqual(nodes.durationInput.focusCalls, 1);
+    assert.strictEqual(
+      nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-duration-panel"]').classList.contains("hidden"),
+      false
+    );
+
+    closeBulkEditFieldPopovers(nodes);
+    assert.strictEqual(
+      nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-duration-panel"]').classList.contains("hidden"),
+      true
+    );
+    assert.strictEqual(focusBulkEditFieldPill(nodes, "missing"), false);
+  });
+});

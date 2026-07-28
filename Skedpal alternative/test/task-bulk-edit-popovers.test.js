@@ -196,6 +196,9 @@ let documentListeners = {};
 
 global.document = {
   createElement: (tagName = "div") => new FakeElement(tagName),
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  getElementById: () => null,
   addEventListener: (type, handler) => {
     documentListeners[type] = handler;
   },
@@ -211,6 +214,7 @@ const {
   ensureBulkEditPopoverUi,
   focusBulkEditFieldPill,
   resetBulkEditFieldPills,
+  setupBulkEditFieldControlListeners,
   setupBulkEditPopoverListeners,
   syncBulkEditFieldPills
 } = await import("../src/ui/tasks/task-bulk-edit-popovers.js");
@@ -259,6 +263,9 @@ function buildNodes() {
   durationWrap.appendChild(durationDecreaseBtn);
   appendField(fields, "task-bulk-edit-duration-field", durationWrap);
 
+  const startFromInput = new FakeElement("input");
+  appendField(fields, "task-bulk-edit-start-from-field", startFromInput);
+
   const deadlineInput = new FakeElement("input");
   deadlineInput.value = "2026-04-14";
   deadlineInput.dataset.bulkEditDateMode = "set";
@@ -282,15 +289,36 @@ function buildNodes() {
   footerActions.appendChild(duplicateButton);
   banner.appendChild(footerActions);
 
+  const moveToField = new FakeElement("label");
+  moveToField.setAttribute("data-test-skedpal", "task-bulk-edit-move-to-field");
+  const moveToTrigger = new FakeElement("button");
+  moveToTrigger.setAttribute("data-test-skedpal", "task-bulk-edit-move-to-trigger");
+  const moveToPanel = new FakeElement("div");
+  moveToPanel.setAttribute("data-test-skedpal", "task-bulk-edit-move-to-panel");
+  const moveToSearchInput = new FakeElement("input");
+  const moveToInput = new FakeElement("input");
+  const moveToOptions = new FakeElement("div");
+  const moveToEmptyState = new FakeElement("div");
+  moveToField.appendChild(moveToTrigger);
+  moveToField.appendChild(moveToPanel);
+  banner.appendChild(moveToField);
+
   return {
     banner,
     priorityInput,
     durationInput,
     durationIncreaseBtn,
     durationDecreaseBtn,
+    startFromInput,
     deadlineInput,
     timeMapMode,
     timeMapOptions,
+    moveToTrigger,
+    moveToPanel,
+    moveToSearchInput,
+    moveToInput,
+    moveToOptions,
+    moveToEmptyState,
     footerActions,
     duplicateButton
   };
@@ -301,6 +329,9 @@ describe("task bulk edit popovers", () => {
     documentListeners = {};
     global.document = {
       createElement: (tagName = "div") => new FakeElement(tagName),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      getElementById: () => null,
       addEventListener: (type, handler) => {
         documentListeners[type] = handler;
       },
@@ -339,6 +370,18 @@ describe("task bulk edit popovers", () => {
       "30m"
     );
     assert.ok(nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-priority-options"]'));
+    const priorityOptions = nodes.banner.querySelectorAll('[data-test-skedpal="task-bulk-edit-priority-options-option"]');
+    assert.deepStrictEqual(
+      priorityOptions.map((option) => option.querySelector('[data-test-skedpal="task-bulk-edit-priority-options-option-label"]').textContent),
+      ["P1", "P2", "P3"]
+    );
+    assert.ok(priorityOptions[0].classList.contains("priority-dropdown__option"));
+    assert.strictEqual(priorityOptions[0].getAttribute("data-priority"), "5");
+    assert.ok(priorityOptions[0].querySelector('[data-test-skedpal="task-bulk-edit-priority-options-option-icon"]'));
+    assert.strictEqual(
+      nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-timemap-mode-options"]'),
+      null
+    );
     assert.strictEqual(
       nodes.timeMapMode.closest('[data-bulk-edit-popover="timeMap"]').parentNode,
       nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-panel"]')
@@ -361,7 +404,7 @@ describe("task bulk edit popovers", () => {
     assert.strictEqual(priorityTrigger.getAttribute("aria-expanded"), "true");
     assert.strictEqual(priorityPanel.classList.contains("hidden"), false);
 
-    const option = nodes.banner.querySelectorAll('[data-test-skedpal="task-bulk-edit-priority-options-option"]')[3];
+    const option = nodes.banner.querySelectorAll('[data-test-skedpal="task-bulk-edit-priority-options-option"]')[2];
     option.trigger("click", { target: option });
     assert.strictEqual(nodes.priorityInput.value, "3");
     assert.strictEqual(
@@ -385,7 +428,64 @@ describe("task bulk edit popovers", () => {
     assert.strictEqual(documentListeners.mousedown, undefined);
   });
 
-  it("keeps the more menu open after choosing replace for timemap", () => {
+  it("uses right-click menu quick date choices for bulk edit start and deadline", () => {
+    const nodes = buildNodes();
+    ensureBulkEditPopoverUi(nodes);
+    resetBulkEditFieldPills(nodes);
+    let openedInput = null;
+    const cleanup = setupBulkEditPopoverListeners(nodes, {
+      openDatePickerForInputFn: (input) => {
+        openedInput = input;
+        return true;
+      }
+    });
+
+    const startTrigger = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-start-from-trigger"]');
+    const startPanel = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-start-from-panel"]');
+    const startOptions = nodes.banner.querySelectorAll('[data-bulk-edit-date-option="startFrom"]');
+    assert.deepStrictEqual(
+      startOptions.map((option) => option.textContent),
+      ["Clear", "Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks"]
+    );
+    assert.strictEqual(
+      nodes.startFromInput.closest('[data-test-skedpal="task-bulk-edit-start-from-field"]').classList.contains("task-bulk-edit-date-backing-field"),
+      true
+    );
+    assert.strictEqual(
+      nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-start-from-trigger-option-custom"]').getAttribute("aria-pressed"),
+      "false"
+    );
+
+    startTrigger.trigger("click", { target: startTrigger });
+    nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-start-from-trigger-option-0"]').trigger("click");
+    assert.strictEqual(nodes.startFromInput.dataset.bulkEditDateMode, "set");
+    assert.match(nodes.startFromInput.value, /^\d{4}-\d{2}-\d{2}$/);
+    assert.strictEqual(startPanel.classList.contains("hidden"), true);
+    const startLabel = startTrigger.querySelector('[data-test-skedpal="task-bulk-edit-start-from-trigger-label"]').textContent;
+    assert.ok(startLabel.startsWith("Start"));
+    assert.ok(startLabel.includes(nodes.startFromInput.value));
+
+    const deadlineTrigger = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-deadline-trigger"]');
+    const deadlinePanel = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-deadline-panel"]');
+    deadlineTrigger.trigger("click", { target: deadlineTrigger });
+    nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-deadline-trigger-option-custom"]').trigger("click");
+    assert.strictEqual(openedInput, nodes.deadlineInput);
+    assert.strictEqual(nodes.deadlineInput.dataset.datePicker, "true");
+    assert.strictEqual(nodes.deadlineInput.dataset.datePickerManual, "true");
+    assert.strictEqual(nodes.deadlineInput.focusCalls, 0);
+    assert.strictEqual(deadlinePanel.classList.contains("hidden"), true);
+
+    nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-deadline-trigger-option-clear"]').trigger("click");
+    assert.strictEqual(nodes.deadlineInput.value, "");
+    assert.strictEqual(nodes.deadlineInput.dataset.bulkEditDateMode, "clear");
+    const deadlineLabel = deadlineTrigger.querySelector('[data-test-skedpal="task-bulk-edit-deadline-trigger-label"]').textContent;
+    assert.ok(deadlineLabel.startsWith("Deadline"));
+    assert.ok(deadlineLabel.includes("Clear"));
+
+    cleanup();
+  });
+
+  it("keeps only one nested bulk edit more panel open", () => {
     const nodes = buildNodes();
     ensureBulkEditPopoverUi(nodes);
     resetBulkEditFieldPills(nodes);
@@ -396,10 +496,47 @@ describe("task bulk edit popovers", () => {
     const timeMapTrigger = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-timemap-trigger"]');
     const timeMapPanel = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-timemap-panel"]');
     moreTrigger.trigger("click", { target: moreTrigger });
+    nodes.moveToPanel.classList.remove("hidden");
+    nodes.moveToTrigger.setAttribute("aria-expanded", "true");
+
     timeMapTrigger.trigger("click", { target: timeMapTrigger });
 
-    const replaceOption = nodes.banner.querySelectorAll('[data-test-skedpal="task-bulk-edit-timemap-mode-options-option"]')[1];
-    replaceOption.trigger("click", { target: replaceOption });
+    assert.strictEqual(morePanel.classList.contains("hidden"), false);
+    assert.strictEqual(timeMapPanel.classList.contains("hidden"), false);
+    assert.strictEqual(timeMapTrigger.getAttribute("aria-expanded"), "true");
+    assert.strictEqual(nodes.moveToPanel.classList.contains("hidden"), true);
+    assert.strictEqual(nodes.moveToTrigger.getAttribute("aria-expanded"), "false");
+
+    timeMapTrigger.trigger("click", { target: timeMapTrigger });
+
+    assert.strictEqual(morePanel.classList.contains("hidden"), false);
+    assert.strictEqual(timeMapPanel.classList.contains("hidden"), true);
+    assert.strictEqual(timeMapTrigger.getAttribute("aria-expanded"), "false");
+
+    cleanup();
+  });
+
+  it("keeps the more menu open and marks timemap replace when timemap options are changed", () => {
+    const nodes = buildNodes();
+    const checkbox = new FakeElement("input");
+    checkbox.type = "checkbox";
+    nodes.timeMapOptions.appendChild(checkbox);
+    ensureBulkEditPopoverUi(nodes);
+    resetBulkEditFieldPills(nodes);
+    const cleanupControls = setupBulkEditFieldControlListeners(nodes);
+    const cleanupPopovers = setupBulkEditPopoverListeners(nodes);
+
+    const moreTrigger = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-trigger"]');
+    const morePanel = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-panel"]');
+    const timeMapTrigger = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-timemap-trigger"]');
+    const timeMapPanel = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-timemap-panel"]');
+    moreTrigger.trigger("click", { target: moreTrigger });
+    timeMapTrigger.trigger("click", { target: timeMapTrigger });
+
+    nodes.timeMapOptions.trigger("click", { target: nodes.timeMapOptions });
+    assert.strictEqual(nodes.timeMapMode.value, "");
+
+    checkbox.trigger("change", { target: checkbox });
 
     assert.strictEqual(nodes.timeMapMode.value, "replace");
     assert.strictEqual(morePanel.classList.contains("hidden"), false);
@@ -407,7 +544,8 @@ describe("task bulk edit popovers", () => {
     assert.strictEqual(moreTrigger.getAttribute("aria-expanded"), "true");
     assert.strictEqual(timeMapTrigger.getAttribute("aria-expanded"), "true");
 
-    cleanup();
+    cleanupPopovers();
+    cleanupControls();
   });
 
   it("focuses requested field pills and closes all popovers", () => {

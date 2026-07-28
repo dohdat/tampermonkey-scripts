@@ -5,14 +5,13 @@ import {
   EIGHT,
   FIVE,
   FOUR,
-  FOURTEEN,
   ONE,
-  SEVEN,
   THREE,
   TWO,
   TWELVE,
   ZERO,
   TASK_ACTION_MENU_DURATION_PRESET_COUNT,
+  TASK_DATE_QUICK_OPTIONS,
   TASK_DURATION_PRESET_MINUTES,
   UI_PRIORITY_COLOR_HEX_BY_VALUE,
   caretRightIconSvg,
@@ -40,15 +39,6 @@ const TASK_MENU_DURATION_PRESET_OPTIONS = Object.freeze(
 );
 const TASK_MENU_CUSTOM_DURATION_LABEL = "Custom...";
 const taskMenuMinDurationIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="12" height="4" rx="1.5"></rect><rect x="4" y="11" width="12" height="4" rx="1.5"></rect></svg>`;
-const TASK_MENU_DATE_OPTIONS = Object.freeze([
-  { label: "Clear", offsetDays: null },
-  { label: "Today", offsetDays: ZERO },
-  { label: "Tomorrow", offsetDays: ONE },
-  { label: "In 2 days", offsetDays: TWO },
-  { label: "Next week", offsetDays: SEVEN },
-  { label: "In 2 weeks", offsetDays: FOURTEEN }
-]);
-
 function getTaskActionDatasetAttrName(key = "") {
   return `data-${String(key).replace(/([A-Z])/g, "-$1").toLowerCase()}`;
 }
@@ -382,7 +372,7 @@ function getTaskMenuDateKey(value) {
 
 function buildDateTaskMenuOptions({ task, field, datasetKey, valueKey, testPrefix }) {
   const currentKey = getTaskMenuDateKey(task?.[field]);
-  const options = TASK_MENU_DATE_OPTIONS.map((option) => {
+  const options = TASK_DATE_QUICK_OPTIONS.map((option) => {
     const value = buildTaskMenuDateValue(option.offsetDays);
     const optionKey = option.offsetDays === null ? "" : getTaskMenuDateKey(value);
     const suffix = option.offsetDays === null ? "clear" : `${option.offsetDays}-days`;

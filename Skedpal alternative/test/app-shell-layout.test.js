@@ -452,9 +452,13 @@ describe("app shell layout", () => {
     assert.ok(css.includes(".task-bulk-edit-more-menu{position:relative;order:7;flex:0 0 auto}"));
     assert.ok(css.includes(".task-bulk-edit-more-trigger{display:inline-flex;align-items:center;justify-content:center;width:32px;min-width:32px;height:32px;padding:0"));
     assert.ok(css.includes(".task-bulk-edit-more-panel{position:absolute;right:0;bottom:calc(100% + var(--space-0-55));z-index:calc(var(--z-modal) + 9);display:grid"));
-    assert.ok(css.includes(".task-bulk-edit-more-panel .task-bulk-edit-popover{position:static;width:100%;min-width:0;max-width:none"));
+    assert.ok(css.includes("max-width:min(24rem,calc(100vw - var(--space-2)));overflow:visible"));
+    assert.ok(css.includes(".task-bulk-edit-more-panel .task-bulk-edit-popover{position:absolute;left:calc(100% + var(--space-0-45));top:0;bottom:auto"));
+    assert.ok(css.includes("background:var(--color-slate-950);box-shadow:0 18px 44px rgba(var(--color-black-rgb),.42);isolation:isolate"));
     assert.ok(css.includes(".task-bulk-edit-more-panel .task-bulk-edit-select-list{min-width:0;max-height:12rem;overflow-y:auto"));
-    assert.ok(css.includes('.task-bulk-edit-more-panel [data-test-skedpal="task-bulk-edit-move-to-panel"]{position:static!important;width:100%!important'));
+    assert.ok(css.includes("border-radius:var(--radius-ui-sm);background:var(--color-slate-950);scrollbar-color:rgba(var(--color-slate-500-rgb),.74) var(--color-slate-950)"));
+    assert.ok(css.includes(".task-bulk-edit-more-panel .task-bulk-edit-select-option{min-height:32px;font-weight:var(--font-weight-medium)}"));
+    assert.ok(css.includes('.task-bulk-edit-more-panel [data-test-skedpal="task-bulk-edit-move-to-panel"]{position:absolute!important;left:calc(100% + var(--space-0-45))!important;top:0!important'));
     assert.ok(css.includes('[data-test-skedpal="task-floating-panels"]:has(.task-bulk-edit-panel--over-search:not(.hidden)){z-index:calc(var(--z-modal) + 8)!important}'));
     assert.ok(markup.includes('data-test-skedpal="task-floating-panels"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-field"'));

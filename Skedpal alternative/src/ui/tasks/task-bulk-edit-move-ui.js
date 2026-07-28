@@ -60,13 +60,14 @@ export function focusBulkEditMoveUi(nodes, settings = {}) {
   nodes?.moveToSearchInput?.focus?.({ preventScroll: true });
 }
 
-export function setupBulkEditMoveUi(nodes, getSettings) {
+export function setupBulkEditMoveUi(nodes, getSettings, options = {}) {
   const handleMoveTriggerClick = () => {
     const isOpen = nodes?.moveToTrigger?.getAttribute?.("aria-expanded") === "true";
     if (isOpen) {
       closeBulkEditMovePopover(nodes);
       return;
     }
+    options.onBeforeOpen?.();
     focusBulkEditMoveUi(nodes, getSettings?.() || {});
   };
 

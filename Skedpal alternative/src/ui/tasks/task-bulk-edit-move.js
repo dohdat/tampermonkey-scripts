@@ -68,7 +68,6 @@ function buildSectionMoveOptionDefs(settings = {}) {
 
 export function buildBulkEditMoveOptionDefs(settings = {}) {
   return [
-    buildMoveOptionDef("", "Keep", "task-bulk-edit-move-to-option-keep"),
     buildMoveOptionDef(
       encodeBulkEditMoveTarget("", ""),
       "No section",

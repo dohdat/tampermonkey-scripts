@@ -18,7 +18,7 @@ import { parseBulkEditZoneValue, renderBulkEditZoneOptions } from "./task-bulk-e
 import { applyBulkEditTaskBatchUpdate, parseBulkEditTaskBatchValue, renderBulkEditTaskBatchOptions } from "./task-bulk-edit-task-batch.js";
 import { runBulkEditReminderAction } from "./task-bulk-edit-actions.js";
 import { getBulkEditDurationSyncIntent, getBulkEditUnlinkedMinBlock, syncBulkEditInitialDurationSyncState } from "./task-bulk-edit-duration.js";
-import { closeBulkEditFieldPopovers, ensureBulkEditPopoverUi, focusBulkEditFieldPill, resetBulkEditFieldPills, setupBulkEditFieldControlListeners, setupBulkEditPopoverListeners } from "./task-bulk-edit-popovers.js";
+import { closeBulkEditFieldPopovers, closeBulkEditNestedFieldPopovers, ensureBulkEditPopoverUi, focusBulkEditFieldPill, resetBulkEditFieldPills, setupBulkEditFieldControlListeners, setupBulkEditPopoverListeners } from "./task-bulk-edit-popovers.js";
 import { clearTaskSelection, getSelectedTaskCards, refreshTaskSelectionUi } from "./task-selection-utils.js";
 import { clampMinBlockToDuration, getMinBlockDurationError } from "./task-duration-rules.js";
 import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
@@ -533,7 +533,9 @@ function setupBulkEditListeners(nodes) {
   addBulkEditListener(cleanupFns, nodes.reminderBtn, "click", handleBulkEditReminderClick);
   cleanupFns.push(setupBulkEditFieldControlListeners(nodes));
   cleanupFns.push(setupBulkEditPopoverListeners(nodes));
-  cleanupFns.push(setupBulkEditMoveUi(nodes, () => state.settingsCache));
+  cleanupFns.push(setupBulkEditMoveUi(nodes, () => state.settingsCache, {
+    onBeforeOpen: () => closeBulkEditNestedFieldPopovers(nodes)
+  }));
   if (domRefs.taskList) {
     domRefs.taskList.addEventListener("click", handleBulkEditSelectionUpdate);
     domRefs.taskList.addEventListener("keyup", handleBulkEditSelectionUpdate);

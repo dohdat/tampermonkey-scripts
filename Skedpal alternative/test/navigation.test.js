@@ -174,6 +174,9 @@ class FakeElement {
 
 function matchesSelector(node, selector) {
   if (!node) {return false;}
+  if (selector === ".sortable-selected[data-task-id]") {
+    return node.classList?.contains?.("sortable-selected") && Boolean(node.dataset?.taskId);
+  }
   const testAttrMatch = selector.match(/^\[data-test-skedpal=['"](.+)['"]\]$/);
   if (testAttrMatch) {
     return node.attributes["data-test-skedpal"] === testAttrMatch[1];
@@ -331,6 +334,8 @@ describe("navigation", () => {
     state.tasksViewRenderSignature = "";
     state.tasksViewPendingSignature = "";
     state.calendarAnchorDate = new Date("2026-04-20T12:00:00.000Z");
+    state.taskSelectionIds = new Set();
+    state.taskSelectionAnchorId = "";
   }
 
   before(async () => {
@@ -673,6 +678,27 @@ describe("navigation", () => {
       historyCalls.map((entry) => entry.method),
       ["pushState", "replaceState"]
     );
+  });
+
+  it("clears task selection highlights when zooming into a task", () => {
+    setupNavDom("tasks");
+    const selectedCard = new FakeElement("div");
+    selectedCard.dataset.taskId = "task-1";
+    selectedCard.classList.add("sortable-selected");
+    taskListElement.appendChild(selectedCard);
+    state.taskSelectionIds = new Set(["task-1"]);
+    state.taskSelectionAnchorId = "task-1";
+
+    navigation.setZoomFilter({
+      type: "task",
+      taskId: "task-1",
+      sectionId: "section-1",
+      subsectionId: "sub-1"
+    }, { updateUrl: false });
+
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(state.taskSelectionAnchorId, "");
+    assert.strictEqual(selectedCard.classList.contains("sortable-selected"), false);
   });
 
   it("applies favorite zoom before entering tasks from calendar", () => {

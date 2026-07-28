@@ -16,6 +16,7 @@ import {
   updateUrlWithZoom
 } from "./utils.js";
 import { renderTasks } from "./tasks/tasks-render.js";
+import { clearTaskSelection } from "./tasks/task-selection-utils.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { closeNotificationCenter, isTypingTarget, openNotificationCenter } from "./notifications.js";
 import {
@@ -376,6 +377,7 @@ export function setZoomFilter(filter, options = {}) {
   if (getActiveViewId(getViews()) !== "tasks") {
     switchView("tasks", { focusCalendar: false, updateUrl, historyMode });
   }
+  clearTaskSelection();
   maybeExpandZoomedTask(filter);
   state.zoomFilter = filter;
   syncFavoriteShortcutActiveState();
@@ -390,6 +392,7 @@ export function navigateToZoomFilter(filter, options = {}) {
   const currentView = getActiveViewId(getViews());
   const zoomHistoryMode = resolveZoomHistoryMode(currentView, updateUrl, historyMode);
   if (currentView !== "tasks") {
+    clearTaskSelection();
     maybeExpandZoomedTask(filter);
     state.zoomFilter = filter;
     syncFavoriteShortcutActiveState();

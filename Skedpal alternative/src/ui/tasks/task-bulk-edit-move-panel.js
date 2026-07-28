@@ -21,7 +21,7 @@ function getBulkEditMoveOptionLabel(label = "") {
 
 export function getBulkEditMoveSummaryText(settings = {}, value = "") {
   const match = buildBulkEditMoveOptionDefs(settings).find((optionDef) => optionDef.value === value);
-  return getBulkEditMoveOptionLabel(match?.label || "Keep");
+  return getBulkEditMoveOptionLabel(match?.label || "");
 }
 
 function clearBulkEditMoveChildren(container) {

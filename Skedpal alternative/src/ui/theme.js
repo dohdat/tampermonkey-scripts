@@ -230,6 +230,7 @@ export const themeVars = {
   "--font-size-base": "0.9rem",
   "--font-size-base-plus": "0.95rem",
   "--font-size-lg": "1.25rem",
+  "--font-weight-medium": "500",
   "--font-weight-semibold": "600",
   "--font-weight-bold": "700",
   "--font-weight-extrabold": "800",

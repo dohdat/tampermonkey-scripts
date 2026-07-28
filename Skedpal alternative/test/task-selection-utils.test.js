@@ -133,6 +133,8 @@ describe("task selection utils", () => {
     domRefs.taskSelectionBanner = { classList: new FakeClassList() };
     domRefs.taskSelectionCount = { textContent: "" };
     domRefs.taskBulkEditBanner = { contains: () => false };
+    domRefs.appShell = null;
+    domRefs.globalSearchModal = null;
     state.taskSelectionIds = new Set();
     state.taskSelectionAnchorId = "";
     state.bulkEditActive = false;
@@ -497,6 +499,54 @@ describe("task selection utils", () => {
     assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2"]);
     assert.strictEqual(cards[0].classList.contains("sortable-selected"), true);
     assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+  });
+
+  it("does not select background tasks from Ctrl+A while global search is open", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    domRefs.globalSearchModal = {
+      classList: new FakeClassList(),
+      getAttribute: (name) => name === "aria-hidden" ? "false" : null
+    };
+    let prevented = false;
+    let stopped = 0;
+    let stoppedImmediate = 0;
+
+    handleTaskSelectionKeydown({
+      key: "a",
+      ctrlKey: true,
+      target: createTarget(),
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => { stopped += 1; },
+      stopImmediatePropagation: () => { stoppedImmediate += 1; }
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(stopped, 1);
+    assert.strictEqual(stoppedImmediate, 1);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), false);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), false);
+  });
+
+  it("does not select background tasks when app shell marks global search open", () => {
+    const cards = [createFakeCard("t1")];
+    domRefs.taskList = createTaskList(cards);
+    domRefs.appShell = { dataset: { globalSearchOpen: "true" } };
+    let prevented = false;
+
+    handleTaskSelectionKeydown({
+      key: "A",
+      metaKey: true,
+      target: createTarget(),
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => {},
+      stopImmediatePropagation: () => {}
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), false);
   });
 
   it("returns selected task-list ids when paste reads after a stale empty scope", () => {

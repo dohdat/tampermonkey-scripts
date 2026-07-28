@@ -1023,7 +1023,7 @@ describe("task bulk edit", () => {
 
     input.value = "2026-04-14";
     setBulkEditDateMode(input, "set");
-    assert.strictEqual(input.placeholder, "Keep");
+    assert.strictEqual(input.placeholder, "");
     assert.strictEqual(
       new Date(parseBulkEditDateInput(input)).toISOString().slice(0, 10),
       "2026-04-14"
@@ -1043,7 +1043,7 @@ describe("task bulk edit", () => {
     input.value = "";
     syncBulkEditDateField(input, clearButton);
     assert.strictEqual(getBulkEditDateMode(input), "keep");
-    assert.strictEqual(input.placeholder, "Keep");
+    assert.strictEqual(input.placeholder, "");
   });
 
   it("handles bulk edit date helpers safely for missing nodes and invalid dates", () => {
@@ -1489,21 +1489,20 @@ describe("task bulk edit", () => {
     assert.strictEqual(elements["task-bulk-edit-move-to-search"].value, "");
     assert.strictEqual(elements["task-bulk-edit-move-to-panel"].classList.contains("hidden"), true);
     assert.strictEqual(elements["task-bulk-edit-move-to-trigger"].getAttribute("aria-expanded"), "false");
-    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children.length, 6);
-    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[0].dataset.moveValue, "");
-    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[0].children[0].children[0].textContent, "Keep");
-    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[1].children[0].children[0].textContent, "No section");
-    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[2].children[0].children[0].textContent, "Work");
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children.length, 5);
+    assert.notStrictEqual(elements["task-bulk-edit-move-to-options"].children[0].dataset.moveValue, "");
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[0].children[0].children[0].textContent, "No section");
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[1].children[0].children[0].textContent, "Work");
     assert.strictEqual(
-      elements["task-bulk-edit-move-to-options"].children[3].children[0].children[0].textContent,
+      elements["task-bulk-edit-move-to-options"].children[2].children[0].children[0].textContent,
       "Projects"
     );
-    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[3].disabled, true);
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[2].disabled, true);
     assert.strictEqual(
-      elements["task-bulk-edit-move-to-options"].children[4].children[0].children[0].textContent,
+      elements["task-bulk-edit-move-to-options"].children[3].children[0].children[0].textContent,
       "Planning"
     );
-    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[5].children[0].children[0].textContent, "Home");
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[4].children[0].children[0].textContent, "Home");
 
     elements["task-bulk-edit-cancel"].click();
   });
@@ -1547,13 +1546,13 @@ describe("task bulk edit", () => {
       target: elements["task-bulk-edit-move-to-search"]
     });
 
-    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children.length, 6);
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children.length, 5);
     assert.strictEqual(
       elements["task-bulk-edit-move-to-options"].children[0].classList.contains("hidden"),
-      false
+      true
     );
     assert.strictEqual(
-      elements["task-bulk-edit-move-to-options"].children[4].classList.contains("hidden"),
+      elements["task-bulk-edit-move-to-options"].children[3].classList.contains("hidden"),
       false
     );
     assert.strictEqual(
@@ -1566,15 +1565,15 @@ describe("task bulk edit", () => {
     );
 
     elements["task-bulk-edit-move-to-options"].trigger("click", {
-      target: elements["task-bulk-edit-move-to-options"].children[4]
+      target: elements["task-bulk-edit-move-to-options"].children[3]
     });
 
     assert.strictEqual(
       elements["task-bulk-edit-move-to"].value,
-      elements["task-bulk-edit-move-to-options"].children[4].dataset.moveValue
+      elements["task-bulk-edit-move-to-options"].children[3].dataset.moveValue
     );
     assert.strictEqual(
-      elements["task-bulk-edit-move-to-options"].children[4].attributes["aria-pressed"],
+      elements["task-bulk-edit-move-to-options"].children[3].attributes["aria-pressed"],
       "true"
     );
     assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Move to · Planning");
@@ -1607,7 +1606,7 @@ describe("task bulk edit", () => {
 
     openBulkEditBanner("task-move-reset");
     elements["task-bulk-edit-move-to-options"].trigger("click", {
-      target: elements["task-bulk-edit-move-to-options"].children[4]
+      target: elements["task-bulk-edit-move-to-options"].children[3]
     });
     assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Move to · Planning");
 
@@ -1618,10 +1617,10 @@ describe("task bulk edit", () => {
     assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Move to");
     assert.strictEqual(
       elements["task-bulk-edit-move-to-options"].children[0].attributes["aria-pressed"],
-      "true"
+      "false"
     );
     assert.strictEqual(
-      elements["task-bulk-edit-move-to-options"].children[4].attributes["aria-pressed"],
+      elements["task-bulk-edit-move-to-options"].children[3].attributes["aria-pressed"],
       "false"
     );
 
@@ -1688,7 +1687,7 @@ describe("task bulk edit", () => {
       elements["task-bulk-edit-deadline-clear"].classList.contains("hidden"),
       false
     );
-    assert.strictEqual(elements["task-bulk-edit-deadline"].placeholder, "Keep");
+    assert.strictEqual(elements["task-bulk-edit-deadline"].placeholder, "");
     elements["task-bulk-edit-deadline"].value = "2026-04-14";
     elements["task-bulk-edit-deadline"].trigger("input");
     elements["task-bulk-edit-deadline-clear"].click();
@@ -2308,7 +2307,7 @@ describe("task bulk edit", () => {
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
     elements["task-bulk-edit-cancel"].click();
   });
-  it("toggles timemap wrap visibility based on mode", () => {
+  it("keeps timemap options visible without the replace gate", () => {
     const selectedCard = new FakeElement();
     selectedCard.dataset.taskId = "task-9";
     elements["task-list"].selectedCards = [selectedCard];
@@ -2319,7 +2318,7 @@ describe("task bulk edit", () => {
     wrap.classList.remove("hidden");
     elements["task-bulk-edit-timemap-mode"].value = "keep";
     openBulkEditBanner("task-9");
-    assert.strictEqual(wrap.classList.contains("hidden"), true);
+    assert.strictEqual(wrap.classList.contains("hidden"), false);
     elements["task-bulk-edit-timemap-mode"].value = "replace";
     elements["task-bulk-edit-timemap-mode"].trigger("change");
     assert.strictEqual(wrap.classList.contains("hidden"), false);

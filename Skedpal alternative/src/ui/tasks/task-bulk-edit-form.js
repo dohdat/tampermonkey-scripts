@@ -1,4 +1,4 @@
-import { TIME_MAP_MODE_KEEP, TIME_MAP_MODE_REPLACE, domRefs } from "../constants.js";
+import { domRefs } from "../constants.js";
 import { formatMinutesInputValue } from "../duration-utils.js";
 
 export const BULK_EDIT_DATE_MODE_KEEP = "keep";
@@ -53,10 +53,7 @@ function setTimeMapOptionsEnabled(container, enabled) {
 
 export function updateTimeMapMode(nodes) {
   if (!nodes?.timeMapMode || !nodes.timeMapOptions) {return;}
-  setTimeMapOptionsEnabled(
-    nodes.timeMapOptions,
-    (nodes.timeMapMode.value || TIME_MAP_MODE_KEEP) === TIME_MAP_MODE_REPLACE
-  );
+  setTimeMapOptionsEnabled(nodes.timeMapOptions, true);
 }
 
 export function syncBulkEditDurationHelper(nodes) {
@@ -74,7 +71,7 @@ export function getBulkEditDateMode(input) {
 export function setBulkEditDateMode(input, mode) {
   if (!input?.dataset) {return;}
   input.dataset.bulkEditDateMode = mode;
-  input.placeholder = mode === BULK_EDIT_DATE_MODE_CLEAR ? "Clear" : "Keep";
+  input.placeholder = mode === BULK_EDIT_DATE_MODE_CLEAR ? "Clear" : "";
 }
 
 export function syncBulkEditDateField(input, clearButton) {

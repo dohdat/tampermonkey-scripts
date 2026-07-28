@@ -1,3 +1,4 @@
+import { domRefs } from "../constants.js";
 import { state } from "../state/page-state.js";
 import {
   clearTaskSelection,
@@ -18,6 +19,15 @@ function isSelectAllTaskSelectionShortcut(event) {
   if (event.altKey || event.shiftKey) {return false;}
   if (!(event.ctrlKey || event.metaKey)) {return false;}
   return event.key === "a" || event.key === "A";
+}
+
+function isGlobalSearchModalOpen() {
+  if (domRefs.appShell?.dataset?.globalSearchOpen === "true") {return true;}
+  const modal = domRefs.globalSearchModal;
+  if (!modal) {return false;}
+  const hiddenByClass = modal.classList?.contains?.("hidden") === true;
+  const hiddenByAria = modal.getAttribute?.("aria-hidden") === "true";
+  return !hiddenByClass && !hiddenByAria;
 }
 
 function consumeTaskSelectionShortcutEvent(event) {
@@ -49,6 +59,10 @@ export function handleTaskSelectionKeydown(event, options = {}) {
       if (state.bulkEditActive) {
         syncTaskSelectionAfterShortcut();
       }
+      return;
+    }
+    if (isGlobalSearchModalOpen()) {
+      consumeTaskSelectionShortcutEvent(event);
       return;
     }
     consumeTaskSelectionShortcutEvent(event);

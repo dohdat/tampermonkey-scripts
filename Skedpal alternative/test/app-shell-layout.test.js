@@ -427,6 +427,11 @@ describe("app shell layout", () => {
       markup.includes('class="task-bulk-edit-panel hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-visible opacity-0 translate-y-2 scale-[0.98]"')
     );
     assert.ok(css.includes(".task-bulk-edit-panel{display:flex;align-items:center;gap:var(--space-0-35);min-height:46px"));
+    assert.ok(css.includes(".task-bulk-edit-panel{display:flex;align-items:center;gap:var(--space-0-35);min-height:46px;border:0;"));
+    assert.ok(css.includes("border:0;border-radius:var(--radius-ui-sm);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));"));
+    assert.ok(css.includes("background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));padding:var(--space-0-35) var(--space-0-45);box-shadow:none;"));
+    assert.ok(!css.includes(".task-bulk-edit-panel{display:flex;align-items:center;gap:var(--space-0-35);min-height:46px;border:var(--size-1px)"));
+    assert.ok(!css.includes("box-shadow:0 24px 60px rgba(var(--color-black-rgb),.34)"));
     assert.ok(!markup.includes("will-change-transform backdrop-blur"));
     assert.ok(markup.includes('id="task-bulk-edit-close"'));
     const normalizedMarkup = markup.replace(/\r\n/g, "\n");

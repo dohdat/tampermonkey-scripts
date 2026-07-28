@@ -49,6 +49,7 @@ class FakeElement {
 
   appendChild(child) {
     child.parentElement = this;
+    child.parentNode = this;
     this.children.push(child);
     if (this.tagName === "SELECT" && child.selected) {
       this.value = child.value || "";
@@ -104,6 +105,22 @@ class FakeElement {
   getAttribute(name) {
     return this.attributes[name] || null;
   }
+
+  getBoundingClientRect() {
+    return this.rect || { left: 20, top: 120, bottom: 156, width: 240 };
+  }
+
+  insertBefore(child, nextSibling) {
+    child.parentElement = this;
+    child.parentNode = this;
+    const index = this.children.indexOf(nextSibling);
+    if (index === -1) {
+      this.children.push(child);
+    } else {
+      this.children.splice(index, 0, child);
+    }
+    return child;
+  }
 }
 
 const elements = {};
@@ -142,8 +159,12 @@ function installDom() {
     }
   };
   global.document = {
+    body: new FakeElement("body"),
+    documentElement: { clientWidth: 1024, clientHeight: 768 },
     createElement: (tagName) => new FakeElement(tagName),
     getElementById: (id) => elements[id] || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
     addEventListener: (type, handler) => {
       documentListeners[type] = handler;
     },
@@ -154,6 +175,8 @@ function installDom() {
     }
   };
   global.window = {
+    innerWidth: 1024,
+    innerHeight: 768,
     addEventListener: (type, handler) => {
       windowListeners[type] = handler;
     },
@@ -308,6 +331,31 @@ describe("task subsection search", () => {
     cleanup();
   });
 
+  it("floats the subsection panel outside the modal clipping container while open", () => {
+    const refs = createRefs();
+    const wrap = new FakeElement("div");
+    wrap.appendChild(refs.panel);
+    refs.trigger.rect = { left: 180, top: 690, bottom: 726, width: 220 };
+    const cleanup = setupTaskSubsectionSearch(refs);
+
+    refs.trigger.trigger("click");
+
+    assert.strictEqual(refs.panel.parentNode, document.body);
+    assert.strictEqual(refs.panel.classList.contains("task-subsection-search-panel--floating"), true);
+    assert.strictEqual(refs.panel.style.left, "180px");
+    assert.strictEqual(refs.panel.style.width, "220px");
+    assert.notStrictEqual(refs.panel.style.maxHeight, "");
+
+    refs.trigger.trigger("click");
+
+    assert.strictEqual(refs.panel.parentNode, wrap);
+    assert.strictEqual(refs.panel.classList.contains("task-subsection-search-panel--floating"), false);
+    assert.strictEqual(refs.panel.style.left, "");
+    assert.strictEqual(refs.panel.style.maxHeight, "");
+
+    cleanup();
+  });
+
   it("handles optional subsection dropdown values", () => {
     const refs = createRefs();
     const bareButton = new FakeElement("button");
@@ -367,6 +415,8 @@ describe("task subsection search", () => {
     assert.strictEqual(refs.clearButton.listeners.click, undefined);
     assert.strictEqual(documentListeners.mousedown, undefined);
     assert.strictEqual(windowListeners["skedpal:task-subsection-options-updated"], undefined);
+    assert.strictEqual(windowListeners.resize, undefined);
+    assert.strictEqual(windowListeners.scroll, undefined);
   });
 
   it("returns false when required dropdown refs are unavailable", () => {

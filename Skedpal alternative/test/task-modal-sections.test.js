@@ -184,13 +184,13 @@ describe("task modal sections", () => {
     assert.strictEqual(sectionC.section.dataset.collapsed, "true");
   });
 
-  it("keeps the notes section expanded when notes already exist", () => {
+  it("does not expand the links section when notes already exist", () => {
     notesInput.value = "Existing notes";
 
     resetTaskModalSections();
 
     assert.strictEqual(sectionA.section.dataset.collapsed, "false");
-    assert.strictEqual(sectionB.section.dataset.collapsed, "false");
+    assert.strictEqual(sectionB.section.dataset.collapsed, "true");
     assert.strictEqual(sectionC.section.dataset.collapsed, "true");
   });
 

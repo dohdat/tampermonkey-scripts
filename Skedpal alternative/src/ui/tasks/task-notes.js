@@ -37,6 +37,11 @@ import {
   resetTaskNotesToolbarPosition,
   resolveTaskNotesSelectionAnchorRect
 } from "./task-notes-toolbar-position.js";
+import {
+  extractTaskNotesEditorJsText,
+  isTaskNotesEditorJsValue,
+  renderTaskNotesEditorJsHtml
+} from "./task-notes-editorjs-data.js";
 
 const TASK_NOTES_ELEMENT_NODE = 1;
 const TASK_NOTES_TEXT_NODE = 3;
@@ -122,7 +127,9 @@ function sanitizeNotesHtmlWithDom(value) {
   if (typeof DOMParser !== "function") {
     return normalizeNotesHtmlSource(value);
   }
-  const sourceHtml = normalizeNotesHtmlSource(value);
+  const sourceHtml = isTaskNotesEditorJsValue(value)
+    ? renderTaskNotesEditorJsHtml(value)
+    : normalizeNotesHtmlSource(value);
   if (!sourceHtml) {return "";}
   const parser = new DOMParser();
   const doc = parser.parseFromString(`<div>${sourceHtml}</div>`, "text/html");
@@ -137,6 +144,9 @@ function sanitizeNotesHtmlFallback(value) {
 }
 
 function convertHtmlNotesToText(value) {
+  if (isTaskNotesEditorJsValue(value)) {
+    return extractTaskNotesEditorJsText(value);
+  }
   const normalized = normalizeNotesValue(value);
   if (!normalized) {return "";}
   if (!looksLikeHtml(normalized)) {return normalized;}
@@ -556,7 +566,9 @@ function resetTaskNotesPendingToolbarCommands(taskNotesEditor, commandIds = []) 
 }
 
 export function sanitizeTaskNotesHtml(value) {
-  const sourceHtml = normalizeNotesHtmlSource(value);
+  const sourceHtml = isTaskNotesEditorJsValue(value)
+    ? renderTaskNotesEditorJsHtml(value)
+    : normalizeNotesHtmlSource(value);
   if (!sourceHtml) {return "";}
   const sanitized = sanitizeNotesHtmlWithDom(sourceHtml);
   if (!sanitized) {return "";}
@@ -577,7 +589,7 @@ export function hasTaskNotesContent(value) {
 
 export function setTaskNotesEditorValue(value) {
   const { taskNotesEditor, taskNotesInput } = getTaskNotesEditorRefs();
-  const sanitized = sanitizeTaskNotesHtml(value);
+  const sanitized = isTaskNotesEditorJsValue(value) ? value : sanitizeTaskNotesHtml(value);
   if (taskNotesInput) {
     taskNotesInput.value = sanitized;
   }
@@ -589,7 +601,8 @@ export function setTaskNotesEditorValue(value) {
 export function getTaskNotesEditorValue() {
   const { taskNotesEditor, taskNotesInput } = getTaskNotesEditorRefs();
   if (!taskNotesEditor) {
-    return sanitizeTaskNotesHtml(taskNotesInput?.value || "");
+    const value = taskNotesInput?.value || "";
+    return isTaskNotesEditorJsValue(value) ? value : sanitizeTaskNotesHtml(value);
   }
   return syncTaskNotesInputFromEditor();
 }

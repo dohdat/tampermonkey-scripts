@@ -190,7 +190,7 @@ describe("task card details", () => {
     assert.ok(label.textContent.includes("formatted:2026-02-02T08:00:00Z"));
   });
 
-  it("returns no notes details when the task has no notes content", () => {
+  it("renders the notes editor immediately when the task has no notes content", () => {
     installDomStubs();
 
     const { item } = buildTaskNotesDetails({
@@ -198,7 +198,14 @@ describe("task card details", () => {
       notes: "   "
     });
 
-    assert.strictEqual(item, null);
+    assert.ok(item);
+    assert.strictEqual(item.attributes["data-test-skedpal"], "task-notes-details");
+    const bodyWrap = item.children[0];
+    const editorHolder = bodyWrap.children[0];
+    assert.strictEqual(bodyWrap.attributes["data-test-skedpal"], "task-notes-section-body");
+    assert.strictEqual(editorHolder.attributes["data-test-skedpal"], "task-notes-editorjs");
+    assert.strictEqual(editorHolder.dataset.editorState, "ready");
+    assert.strictEqual(editorHolder.dataset.notesEmpty, "true");
   });
 
   it("renders notes details without wiring interactions when disabled", () => {
@@ -213,25 +220,11 @@ describe("task card details", () => {
     );
 
     assert.ok(item);
-    const header = item.children[0];
-    const actions = header.children[1];
-    const copyBtn = actions.children[0];
-    const editBtn = actions.children[1];
-    const clearBtn = actions.children[2];
+    const bodyWrap = item.children[0];
+    const notesBody = bodyWrap.children[0];
 
-    assert.strictEqual(copyBtn.attributes["data-test-skedpal"], "task-notes-copy");
-    assert.strictEqual(editBtn.attributes["data-test-skedpal"], "task-notes-edit");
-    assert.strictEqual(clearBtn.attributes["data-test-skedpal"], "task-notes-clear");
-    assert.strictEqual(copyBtn.children.length, 0);
-    assert.strictEqual(editBtn.children.length, 2);
-    assert.strictEqual(clearBtn.children.length, 2);
-    assert.strictEqual(copyBtn.attributes["data-skedpal-tooltip"], "Copy notes");
-    assert.strictEqual(editBtn.attributes["data-skedpal-tooltip"], "Edit notes");
-    assert.strictEqual(clearBtn.attributes["data-skedpal-tooltip"], "Delete notes");
-    assert.ok(editBtn.className.includes("title-icon-btn--edit"));
-    assert.ok(clearBtn.className.includes("title-icon-btn--delete"));
-    assert.strictEqual(copyBtn.listeners, undefined);
-    const body = item.children[1];
-    assert.ok(body.className.includes("task-notes-rich--expanded"));
+    assert.strictEqual(bodyWrap.attributes["data-test-skedpal"], "task-notes-section-body");
+    assert.strictEqual(notesBody.attributes["data-test-skedpal"], "task-notes");
+    assert.ok(notesBody.innerHTML.includes("Line one"));
   });
 });

@@ -94,6 +94,7 @@ function createTarget({
   card = null,
   interactive = false,
   completeButton = false,
+  notesEditor = false,
   selectionBanner = false,
   bulkEditBanner = false
 } = {}) {
@@ -108,6 +109,9 @@ function createTarget({
       }
       if (selector === '[data-test-skedpal="task-complete-btn"], [data-complete-task]') {
         return completeButton ? {} : null;
+      }
+      if (selector === '[data-test-skedpal="task-notes-editorjs"]') {
+        return notesEditor ? {} : null;
       }
       if (selector === "button, a, input, textarea, select, label") {
         return interactive || completeButton ? {} : null;
@@ -435,6 +439,30 @@ describe("task selection utils", () => {
     assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2"]);
     assert.strictEqual(cards[0].classList.contains("sortable-selected"), true);
     assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+  });
+
+  it("does not select tasks from Ctrl+A inside the notes editor", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    let prevented = false;
+    let stopped = 0;
+    let stoppedImmediate = 0;
+
+    handleTaskSelectionKeydown({
+      key: "a",
+      ctrlKey: true,
+      target: createTarget({ notesEditor: true }),
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => { stopped += 1; },
+      stopImmediatePropagation: () => { stoppedImmediate += 1; }
+    });
+
+    assert.strictEqual(prevented, false);
+    assert.strictEqual(stopped, 0);
+    assert.strictEqual(stoppedImmediate, 0);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), false);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), false);
   });
 
   it("selects all visible tasks when select all is pressed again during bulk edit", () => {
@@ -779,6 +807,21 @@ describe("task selection utils", () => {
     domRefs.taskList = createTaskList([card]);
     const handled = handleTaskSelectionClick({
       target: createTarget({ card, interactive: true }),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      defaultPrevented: false
+    });
+
+    assert.strictEqual(handled, false);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+  });
+
+  it("ignores notes editor click targets when selecting", () => {
+    const card = createFakeCard("t1");
+    domRefs.taskList = createTaskList([card]);
+    const handled = handleTaskSelectionClick({
+      target: createTarget({ card, notesEditor: true }),
       ctrlKey: false,
       metaKey: false,
       shiftKey: false,

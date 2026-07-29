@@ -1,6 +1,6 @@
 import Sortable, { MultiDrag } from "../../../vendor/sortable.esm.js";
 import { INDEX_NOT_FOUND, ONE_HUNDRED, domRefs } from "../constants.js";
-import { TASK_DRAG_HIDDEN_CLASS, TASK_PLACEHOLDER_CLASS, TASK_SELECTED_CLASS, TASK_SORT_GROUP, TASK_ZONE_CLASS } from "../constants.js";
+import { TASK_DRAG_HIDDEN_CLASS, TASK_NOTES_EDITOR_SELECTOR, TASK_PLACEHOLDER_CLASS, TASK_SELECTED_CLASS, TASK_SORT_GROUP, TASK_ZONE_CLASS } from "../constants.js";
 import { ensureSortableStyles } from "../sortable-styles.js";
 import { buildInheritedSubtaskUpdate, getContainerKey, getTaskAndDescendants } from "../utils.js";
 import { state } from "../state/page-state.js";
@@ -612,7 +612,7 @@ export function setupTaskSortables() {
       animation: ONE_HUNDRED,
       draggable: "[data-task-id]",
       handle: "[data-task-drag-handle]",
-      filter: `.${TASK_PLACEHOLDER_CLASS}, input, textarea, select, label`,
+      filter: `.${TASK_PLACEHOLDER_CLASS}, input, textarea, select, label, ${TASK_NOTES_EDITOR_SELECTOR}, ${TASK_NOTES_EDITOR_SELECTOR} *`,
       multiDrag: true,
       selectedClass: TASK_SELECTED_CLASS,
       multiDragKey: "Shift",

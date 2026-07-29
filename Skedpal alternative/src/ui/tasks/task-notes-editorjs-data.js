@@ -1,0 +1,339 @@
+const EDITORJS_NOTES_SCHEMA = "skedpal-editorjs-notes-v1";
+const EDITORJS_PARAGRAPH_TYPE = "paragraph";
+const EDITORJS_CODE_TYPE = "code";
+const EDITORJS_DEFAULT_HEADER_LEVEL = 2;
+const EDITORJS_MIN_HEADER_LEVEL = 1;
+const EDITORJS_MAX_HEADER_LEVEL = 6;
+const EDITORJS_TEXT_NODE = 3;
+const EDITORJS_CHECKLIST_MARKER_PATTERN = /^\s*(?:-\s*)?\[([ xX])\]\s*(.*)$/s;
+const EDITORJS_CHECKLIST_MARKER_STATE_MATCH_INDEX = 1;
+const EDITORJS_CHECKLIST_MARKER_CONTENT_MATCH_INDEX = 2;
+
+function escapeHtml(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function looksLikeEditorJsData(value) {
+  return Boolean(value && typeof value === "object" && Array.isArray(value.blocks));
+}
+
+function parseChecklistMarkerContent(content) {
+  const sourceContent = String(content || "");
+  const markerMatch = sourceContent.match(EDITORJS_CHECKLIST_MARKER_PATTERN);
+  if (!markerMatch) {
+    return {
+      content: sourceContent,
+      checked: false,
+      isChecklist: false
+    };
+  }
+  return {
+    content: markerMatch[EDITORJS_CHECKLIST_MARKER_CONTENT_MATCH_INDEX] || "",
+    checked: markerMatch[EDITORJS_CHECKLIST_MARKER_STATE_MATCH_INDEX].toLowerCase() === "x",
+    isChecklist: true
+  };
+}
+
+export function parseTaskNotesEditorJsData(value) {
+  if (looksLikeEditorJsData(value)) {return value;}
+  if (typeof value !== "string") {return null;}
+  const trimmed = value.trim();
+  if (!trimmed || !trimmed.startsWith("{")) {return null;}
+  try {
+    const parsed = JSON.parse(trimmed);
+    return looksLikeEditorJsData(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isTaskNotesEditorJsValue(value) {
+  return Boolean(parseTaskNotesEditorJsData(value));
+}
+
+function normalizeEditorJsListItemsWithState(items = []) {
+  let hasChecklistMarkers = false;
+  const normalizedItems = (Array.isArray(items) ? items : [])
+    .map((item) => {
+      if (typeof item === "string") {
+        const parsedContent = parseChecklistMarkerContent(item);
+        hasChecklistMarkers = hasChecklistMarkers || parsedContent.isChecklist;
+        return {
+          content: parsedContent.content,
+          meta: parsedContent.isChecklist ? { checked: parsedContent.checked } : {},
+          items: []
+        };
+      }
+      const parsedContent = parseChecklistMarkerContent(item?.content);
+      const childResult = normalizeEditorJsListItemsWithState(item?.items);
+      hasChecklistMarkers = hasChecklistMarkers || parsedContent.isChecklist || childResult.hasChecklistMarkers;
+      return {
+        content: parsedContent.content,
+        meta: {
+          ...(item?.meta && typeof item.meta === "object" ? item.meta : {}),
+          ...(parsedContent.isChecklist ? { checked: parsedContent.checked } : {})
+        },
+        items: childResult.items
+      };
+    })
+    .filter((item) => item.content.trim() || item.items.length);
+  return {
+    items: normalizedItems,
+    hasChecklistMarkers
+  };
+}
+
+function normalizeEditorJsListItems(items = []) {
+  return normalizeEditorJsListItemsWithState(items).items;
+}
+
+function resolveNormalizedListStyle(style, listItemsResult) {
+  if (listItemsResult.hasChecklistMarkers) {return "checklist";}
+  return ["ordered", "unordered", "checklist"].includes(style) ? style : "unordered";
+}
+
+function normalizeEditorJsCodeBlock(block) {
+  return {
+    type: EDITORJS_CODE_TYPE,
+    data: {
+      code: String(block?.data?.code || "")
+    }
+  };
+}
+
+function normalizeEditorJsHeaderBlock(block, type) {
+  return {
+    type,
+    data: {
+      text: String(block?.data?.text || ""),
+      level: Math.min(
+        Math.max(Number(block?.data?.level) || EDITORJS_DEFAULT_HEADER_LEVEL, EDITORJS_MIN_HEADER_LEVEL),
+        EDITORJS_MAX_HEADER_LEVEL
+      )
+    }
+  };
+}
+
+function normalizeEditorJsListBlock(block, type) {
+  const listItemsResult = normalizeEditorJsListItemsWithState(block?.data?.items);
+  return {
+    type,
+    data: {
+      style: resolveNormalizedListStyle(block?.data?.style, listItemsResult),
+      meta: block?.data?.meta && typeof block.data.meta === "object" ? block.data.meta : {},
+      items: listItemsResult.items
+    }
+  };
+}
+
+function normalizeEditorJsBlock(block) {
+  const type = String(block?.type || EDITORJS_PARAGRAPH_TYPE);
+  if (type === EDITORJS_CODE_TYPE) {
+    return normalizeEditorJsCodeBlock(block);
+  }
+  if (type === "header") {
+    return normalizeEditorJsHeaderBlock(block, type);
+  }
+  if (type === "list") {
+    return normalizeEditorJsListBlock(block, type);
+  }
+  return {
+    type: EDITORJS_PARAGRAPH_TYPE,
+    data: {
+      text: String(block?.data?.text || "")
+    }
+  };
+}
+
+export function normalizeTaskNotesEditorJsData(data = {}) {
+  const blocks = (Array.isArray(data.blocks) ? data.blocks : [])
+    .map((block) => normalizeEditorJsBlock(block))
+    .filter((block) => {
+      if (block.type === "list") {return block.data.items.length;}
+      if (block.type === EDITORJS_CODE_TYPE) {return String(block.data.code || "").trim();}
+      return String(block.data.text || "").trim();
+    });
+  return {
+    schema: data.schema || EDITORJS_NOTES_SCHEMA,
+    time: Number(data.time) || Date.now(),
+    version: String(data.version || ""),
+    blocks
+  };
+}
+
+export function serializeTaskNotesEditorJsData(data) {
+  const normalized = normalizeTaskNotesEditorJsData(data);
+  if (!normalized.blocks.length) {return "";}
+  return JSON.stringify({
+    schema: EDITORJS_NOTES_SCHEMA,
+    time: Date.now(),
+    version: normalized.version,
+    blocks: normalized.blocks
+  });
+}
+
+function getElementInnerHtmlWithoutNestedLists(element) {
+  const clone = element?.cloneNode?.(true);
+  if (!clone) {return readElementContentHtml(element);}
+  clone.querySelectorAll?.("ul, ol").forEach((nested) => nested.remove());
+  return readElementContentHtml(clone);
+}
+
+function readElementContentHtml(element) {
+  if (!element) {return "";}
+  if (typeof element.innerHTML === "string" && element.innerHTML) {return element.innerHTML;}
+  if (typeof element.textContent === "string" && element.textContent) {return escapeHtml(element.textContent);}
+  return Array.from(element.childNodes || []).map((node) => {
+    if (node?.nodeType === EDITORJS_TEXT_NODE) {return escapeHtml(node.textContent || "");}
+    return readElementContentHtml(node);
+  }).join("");
+}
+
+function readElementPlainText(element) {
+  if (!element) {return "";}
+  if (typeof element.textContent === "string" && element.textContent) {return element.textContent;}
+  return Array.from(element.childNodes || []).map((node) => {
+    if (node?.nodeType === EDITORJS_TEXT_NODE) {return node.textContent || "";}
+    return readElementPlainText(node);
+  }).join("");
+}
+
+function convertListElementToItemsWithState(listElement) {
+  let hasChecklistMarkers = false;
+  const items = Array.from(listElement?.children || [])
+    .filter((child) => String(child?.tagName || "").toLowerCase() === "li")
+    .map((item) => {
+      const parsedContent = parseChecklistMarkerContent(getElementInnerHtmlWithoutNestedLists(item));
+      const childResults = Array.from(item.children || [])
+        .filter((child) => ["ul", "ol"].includes(String(child?.tagName || "").toLowerCase()))
+        .map((nestedList) => convertListElementToItemsWithState(nestedList));
+      hasChecklistMarkers = hasChecklistMarkers
+        || parsedContent.isChecklist
+        || childResults.some((childResult) => childResult.hasChecklistMarkers);
+      return {
+        content: parsedContent.content,
+        meta: parsedContent.isChecklist ? { checked: parsedContent.checked } : {},
+        items: childResults.flatMap((childResult) => childResult.items)
+      };
+    })
+    .filter((item) => item.content.trim() || item.items.length);
+  return {
+    items,
+    hasChecklistMarkers
+  };
+}
+
+function resolveConvertedListStyle(tagName, listItemsResult) {
+  if (listItemsResult.hasChecklistMarkers) {return "checklist";}
+  return tagName === "ol" ? "ordered" : "unordered";
+}
+
+function convertElementToEditorJsBlock(element) {
+  const tagName = String(element?.tagName || "").toLowerCase();
+  if (tagName === "pre" || tagName === "code") {
+    return {
+      type: EDITORJS_CODE_TYPE,
+      data: { code: readElementPlainText(element) }
+    };
+  }
+  if (/^h[1-6]$/.test(tagName)) {
+    return {
+      type: "header",
+      data: { text: readElementContentHtml(element), level: Number(tagName.slice(1)) }
+    };
+  }
+  if (tagName === "ul" || tagName === "ol") {
+    const listItemsResult = convertListElementToItemsWithState(element);
+    return {
+      type: "list",
+      data: {
+        style: resolveConvertedListStyle(tagName, listItemsResult),
+        meta: {},
+        items: listItemsResult.items
+      }
+    };
+  }
+  return {
+    type: EDITORJS_PARAGRAPH_TYPE,
+    data: { text: readElementContentHtml(element) }
+  };
+}
+
+export function buildTaskNotesEditorJsDataFromHtml(value = "") {
+  const existing = parseTaskNotesEditorJsData(value);
+  if (existing) {return normalizeTaskNotesEditorJsData(existing);}
+  const html = String(value || "").trim();
+  if (!html) {return { time: Date.now(), blocks: [] };}
+  if (typeof DOMParser !== "function") {
+    return normalizeTaskNotesEditorJsData({
+      blocks: [{ type: EDITORJS_PARAGRAPH_TYPE, data: { text: escapeHtml(html) } }]
+    });
+  }
+  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html");
+  const container = doc.body.firstElementChild || doc.body;
+  const blocks = Array.from(container.children || []).map((child) => convertElementToEditorJsBlock(child));
+  if (!blocks.length && container.textContent?.trim()) {
+    blocks.push({ type: EDITORJS_PARAGRAPH_TYPE, data: { text: escapeHtml(container.textContent) } });
+  }
+  return normalizeTaskNotesEditorJsData({ blocks });
+}
+
+function renderEditorJsListItems(items = [], style = "unordered") {
+  return normalizeEditorJsListItems(items).map((item) => {
+    const marker = style === "checklist" ? `[${item.meta?.checked ? "x" : " "}] ` : "";
+    const nested = item.items.length ? `<ul>${renderEditorJsListItems(item.items, style)}</ul>` : "";
+    return `<li>${marker}${item.content}${nested}</li>`;
+  }).join("");
+}
+
+function renderEditorJsBlock(block) {
+  const normalized = normalizeEditorJsBlock(block);
+  if (normalized.type === EDITORJS_CODE_TYPE) {
+    return `<pre><code>${escapeHtml(normalized.data.code)}</code></pre>`;
+  }
+  if (normalized.type === "header") {
+    const level = normalized.data.level;
+    return `<h${level}>${normalized.data.text}</h${level}>`;
+  }
+  if (normalized.type === "list") {
+    const tagName = normalized.data.style === "ordered" ? "ol" : "ul";
+    return `<${tagName}>${renderEditorJsListItems(normalized.data.items, normalized.data.style)}</${tagName}>`;
+  }
+  return `<p>${normalized.data.text}</p>`;
+}
+
+export function renderTaskNotesEditorJsHtml(value) {
+  const data = parseTaskNotesEditorJsData(value);
+  if (!data) {return "";}
+  return normalizeTaskNotesEditorJsData(data).blocks.map((block) => renderEditorJsBlock(block)).join("");
+}
+
+function extractListItemText(item, index, style) {
+  const prefix = style === "ordered" ? `${index + 1}. ` : "- ";
+  const checklist = style === "checklist" ? `[${item.meta?.checked ? "x" : " "}] ` : "";
+  const nested = item.items.map((child, childIndex) =>
+    extractListItemText(child, childIndex, style)
+  ).join("");
+  return `${prefix}${checklist}${item.content.replace(/<[^>]+>/g, "").trim()}\n${nested}`;
+}
+
+export function extractTaskNotesEditorJsText(value) {
+  const data = parseTaskNotesEditorJsData(value);
+  if (!data) {return "";}
+  return normalizeTaskNotesEditorJsData(data).blocks.map((block) => {
+    if (block.type === EDITORJS_CODE_TYPE) {
+      return block.data.code || "";
+    }
+    if (block.type === "list") {
+      return block.data.items.map((item, index) =>
+        extractListItemText(item, index, block.data.style)
+      ).join("");
+    }
+    return String(block.data.text || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "");
+  }).join("\n\n").trim();
+}

@@ -1,6 +1,7 @@
 import { Sortable } from "../../../vendor/sortable.esm.js";
 import {
   TASK_CARD_SELECTOR,
+  TASK_NOTES_EDITOR_SELECTOR,
   TASK_SELECTION_MIN_COUNT,
   TASK_SELECTED_CLASS,
   domRefs
@@ -320,6 +321,7 @@ function shouldUseInteractiveTargetForSelection(target, event) {
 function isSelectionInteractiveTarget(target, event) {
   if (!target) {return false;}
   if (target.isContentEditable) {return true;}
+  if (getClosestTarget(target, TASK_NOTES_EDITOR_SELECTOR)) {return true;}
   if (shouldUseInteractiveTargetForSelection(target, event)) {return false;}
   return Boolean(getClosestTarget(target, "button, a, input, textarea, select, label"));
 }

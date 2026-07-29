@@ -57,8 +57,10 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-schedule-group-options"'));
     assert.ok(markup.includes('data-test-skedpal="task-schedule-group-clear"'));
     assert.ok(markup.includes('data-test-skedpal="task-subsection-search"'));
-    assert.ok(markup.includes('data-placeholder="Add notes..."'));
-    assert.ok(markup.includes('Notes &amp; Links'));
+    assert.ok(!markup.includes('data-placeholder="Add notes..."'));
+    assert.ok(!markup.includes('data-test-skedpal="task-notes-editor"'));
+    assert.ok(markup.includes('data-test-skedpal="task-notes-input"'));
+    assert.ok(markup.includes('Links'));
     assert.ok(markup.includes('data-test-skedpal="task-start-from-date-icon"'));
     assert.ok(markup.includes('data-test-skedpal="task-deadline-date-icon"'));
     assert.ok(markup.includes('class="task-modal__section-grid task-modal__section-grid--scheduling task-modal__section-full"'));
@@ -153,7 +155,7 @@ describe("task modal layout", () => {
       const imagesPlumbingIndex = markup.indexOf('data-test-skedpal="task-form-attachments"');
       const linksIndex = markup.indexOf('data-test-skedpal="task-link-inline-field"');
       const notesIndex = markup.indexOf('data-test-skedpal="task-modal-section-notes"');
-      const notesFieldIndex = markup.indexOf('data-test-skedpal="task-notes-field"');
+      const notesInputIndex = markup.indexOf('data-test-skedpal="task-notes-input"');
       const actionsIndex = markup.indexOf('data-test-skedpal="task-modal-actions"');
 
       assert.ok(grammarIndex !== -1);
@@ -161,7 +163,7 @@ describe("task modal layout", () => {
       assert.ok(imagesPlumbingIndex !== -1);
       assert.ok(linksIndex !== -1);
       assert.ok(notesIndex !== -1);
-      assert.ok(notesFieldIndex !== -1);
+      assert.ok(notesInputIndex !== -1);
       assert.ok(!markup.includes('data-test-skedpal="task-form-view-attachments"'));
       assert.ok(markup.includes('class="sr-only task-form-attachments__heading"'));
       assert.ok(markup.includes('aria-label="Attach image"'));
@@ -171,8 +173,8 @@ describe("task modal layout", () => {
       assert.ok(attachIndex < titleInputIndex);
       assert.ok(imagesPlumbingIndex < notesIndex);
       assert.ok(notesIndex < linksIndex);
-      assert.ok(linksIndex < notesFieldIndex);
-      assert.ok(notesFieldIndex < actionsIndex);
+      assert.ok(linksIndex < notesInputIndex);
+      assert.ok(notesInputIndex < actionsIndex);
     }
   });
 

@@ -46,6 +46,32 @@ class FakeElement {
     return child;
   }
 
+  insertBefore(child, before) {
+    child.parentNode = this;
+    const index = this.children.indexOf(before);
+    if (index < 0) {
+      this.children.push(child);
+    } else {
+      this.children.splice(index, 0, child);
+    }
+    return child;
+  }
+
+  remove() {
+    if (!this.parentNode) {return;}
+    const index = this.parentNode.children.indexOf(this);
+    if (index >= 0) {
+      this.parentNode.children.splice(index, 1);
+    }
+    this.parentNode = null;
+  }
+
+  querySelector(selector) {
+    const testAttrMatch = String(selector || "").match(/^\[data-test-skedpal="([^"]+)"\]$/u);
+    if (!testAttrMatch) {return null;}
+    return findByDataset(this, "testSkedpal", testAttrMatch[1]);
+  }
+
   setAttribute(name, value) {
     this.attributes[name] = String(value);
     if (!name.startsWith("data-")) {return;}
@@ -77,7 +103,10 @@ const { DB_NAME } = await import("../src/constants.js");
 const { domRefs, TASK_CACHE_UPDATED_EVENT } = await import("../src/ui/constants.js");
 const { getAllTasks, saveTask } = await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
-const { updateTaskDetailField } = await import("../src/ui/tasks/task-detail-updates.js");
+const {
+  updateTaskDetailField,
+  updateTaskNotesDraft
+} = await import("../src/ui/tasks/task-detail-updates.js");
 
 function findByDataset(root, key, value) {
   if (!root) {return null;}
@@ -119,6 +148,110 @@ describe("task detail updates", () => {
 
   it("returns early when task is missing", async () => {
     await updateTaskDetailField(null, { title: "noop" });
+  });
+
+  it("saves inline notes drafts without refreshing mounted task views", async () => {
+    const task = {
+      id: "notes-draft",
+      title: "Notes draft",
+      notes: ""
+    };
+    const taskCard = new FakeElement("div");
+    taskCard.setAttribute("data-test-skedpal", "task-card");
+    taskCard.dataset.taskId = task.id;
+    const titleActions = new FakeElement("div");
+    titleActions.setAttribute("data-test-skedpal", "task-title-actions");
+    const hoverActions = new FakeElement("div");
+    hoverActions.setAttribute("data-test-skedpal", "task-title-hover-actions");
+    titleActions.appendChild(hoverActions);
+    taskCard.appendChild(titleActions);
+    global.document.querySelectorAll = () => [taskCard];
+    state.tasksCache = [task];
+    state.expandedTaskDetails = new Set([task.id]);
+    await saveTask(task);
+    let dispatched = "";
+    global.window = {
+      dispatchEvent: (event) => {
+        dispatched = event.type;
+      }
+    };
+
+    await updateTaskNotesDraft(task, "New inline notes");
+
+    const tasks = await getAllTasks();
+    assert.strictEqual(tasks.find((entry) => entry.id === "notes-draft")?.notes, "New inline notes");
+    assert.strictEqual(state.tasksCache.find((entry) => entry.id === "notes-draft")?.notes, "New inline notes");
+    assert.strictEqual(task.notes, "New inline notes");
+    assert.strictEqual(dispatched, TASK_CACHE_UPDATED_EVENT);
+    const notesButton = findByDataset(taskCard, "testSkedpal", "task-notes-btn");
+    assert.ok(notesButton);
+    assert.strictEqual(notesButton.dataset.toggleTaskDetails, task.id);
+    assert.strictEqual(notesButton.attributes["aria-label"], "Hide notes");
+    assert.strictEqual(notesButton.attributes["aria-pressed"], "true");
+    assert.strictEqual(findByDataset(taskCard, "testSkedpal", "task-notes-icon").innerHTML.includes("<svg"), true);
+    assert.strictEqual(titleActions.children[0], notesButton);
+    assert.strictEqual(titleActions.children[1], hoverActions);
+
+    await updateTaskNotesDraft(task, "");
+    assert.strictEqual(task.notes, "");
+    assert.strictEqual(findByDataset(taskCard, "testSkedpal", "task-notes-btn"), null);
+    await updateTaskNotesDraft(null, "noop");
+  });
+
+  it("updates existing inline notes buttons without duplicating them", async () => {
+    const task = {
+      id: "notes-existing",
+      title: "Notes existing",
+      notes: "Old"
+    };
+    const taskCard = new FakeElement("div");
+    taskCard.setAttribute("data-test-skedpal", "task-card");
+    taskCard.dataset.taskId = task.id;
+    const titleActions = new FakeElement("div");
+    titleActions.setAttribute("data-test-skedpal", "task-title-actions");
+    const existingButton = new FakeElement("button");
+    existingButton.setAttribute("data-test-skedpal", "task-notes-btn");
+    existingButton.setAttribute("aria-label", "Hide notes");
+    titleActions.appendChild(existingButton);
+    taskCard.appendChild(titleActions);
+    global.document.querySelectorAll = () => [taskCard];
+    state.tasksCache = [task];
+    state.expandedTaskDetails = new Set();
+    await saveTask(task);
+
+    await updateTaskNotesDraft(task, "Updated notes");
+
+    assert.strictEqual(titleActions.children.length, 1);
+    assert.strictEqual(titleActions.children[0], existingButton);
+    assert.strictEqual(existingButton.attributes["aria-label"], "Show notes");
+    assert.strictEqual(existingButton.attributes["aria-pressed"], "false");
+  });
+
+  it("handles inline notes button sync when rendered targets are missing", async () => {
+    const noActionsTask = { id: "notes-no-actions", title: "No actions", notes: "" };
+    const appendTask = { id: "notes-append", title: "Append", notes: "" };
+    const noActionsCard = new FakeElement("div");
+    noActionsCard.setAttribute("data-test-skedpal", "task-card");
+    noActionsCard.dataset.taskId = noActionsTask.id;
+    const appendCard = new FakeElement("div");
+    appendCard.setAttribute("data-test-skedpal", "task-card");
+    appendCard.dataset.taskId = appendTask.id;
+    const titleActions = new FakeElement("div");
+    titleActions.setAttribute("data-test-skedpal", "task-title-actions");
+    appendCard.appendChild(titleActions);
+    global.document.querySelectorAll = () => [noActionsCard, appendCard];
+    state.tasksCache = [noActionsTask, appendTask];
+    state.expandedTaskDetails = new Set();
+    await Promise.all([saveTask(noActionsTask), saveTask(appendTask)]);
+
+    await updateTaskNotesDraft(noActionsTask, "Notes");
+    await updateTaskNotesDraft(appendTask, "Notes");
+
+    assert.strictEqual(findByDataset(noActionsCard, "testSkedpal", "task-notes-btn"), null);
+    const notesButton = findByDataset(appendCard, "testSkedpal", "task-notes-btn");
+    assert.ok(notesButton);
+    assert.strictEqual(titleActions.children[0], notesButton);
+    assert.strictEqual(notesButton.attributes["aria-label"], "Show notes");
   });
 
   it("propagates inherited fields to descendants and announces the refreshed cache", async () => {

@@ -1,11 +1,12 @@
 import { saveTask } from "../../data/db.js";
-import { TASK_CACHE_UPDATED_EVENT } from "../constants.js";
+import { TASK_CACHE_UPDATED_EVENT, noteIconSvg } from "../constants.js";
 import { getInheritedSubtaskFields, getTaskAndDescendants } from "../utils.js";
 import { state } from "../state/page-state.js";
 import { renderFavoriteShortcuts } from "../sections-favorites.js";
 import { markTasksViewNeedsRender } from "./task-view-signature.js";
 import { computeSubsectionPrioritySortUpdates } from "./tasks.js";
 import { clampMinBlockToDuration } from "./task-duration-rules.js";
+import { hasTaskNotesContent } from "./task-notes.js";
 import { preserveOrClearTaskSchedule } from "./task-schedule-preservation.js";
 
 function emitTaskCacheUpdated() {
@@ -22,6 +23,63 @@ function didTaskPriorityChange(task, updates, updatedTask) {
   const nextPriority = Number(updatedTask?.priority);
   if (!Number.isFinite(nextPriority)) {return false;}
   return nextPriority !== previousPriority;
+}
+
+function getRenderedTaskCard(taskId) {
+  if (!taskId || typeof document?.querySelectorAll !== "function") {return null;}
+  return [...document.querySelectorAll('[data-test-skedpal="task-card"], [data-task-id]')]
+    .find((card) => card?.dataset?.taskId === taskId) || null;
+}
+
+function buildTaskNotesSummaryButton(taskId, detailsOpen) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.toggleTaskDetails = taskId;
+  button.className = "title-icon-btn task-notes-btn";
+  button.setAttribute("data-test-skedpal", "task-notes-btn");
+  updateTaskNotesSummaryButtonState(button, detailsOpen);
+  const icon = document.createElement("span");
+  icon.setAttribute("data-test-skedpal", "task-notes-icon");
+  icon.innerHTML = noteIconSvg;
+  button.appendChild(icon);
+  return button;
+}
+
+function updateTaskNotesSummaryButtonState(button, detailsOpen) {
+  if (!button) {return;}
+  const tooltipText = detailsOpen ? "Hide notes" : "Show notes";
+  button.setAttribute("data-skedpal-tooltip", tooltipText);
+  button.setAttribute("aria-label", tooltipText);
+  button.setAttribute("aria-pressed", detailsOpen ? "true" : "false");
+}
+
+function insertTaskNotesSummaryButton(taskCard, taskId, detailsOpen) {
+  const titleActions = taskCard.querySelector?.('[data-test-skedpal="task-title-actions"]') || null;
+  if (!titleActions) {return;}
+  const hoverActions = titleActions.querySelector?.('[data-test-skedpal="task-title-hover-actions"]') || null;
+  const notesButton = buildTaskNotesSummaryButton(taskId, detailsOpen);
+  if (hoverActions && typeof titleActions.insertBefore === "function") {
+    titleActions.insertBefore(notesButton, hoverActions);
+    return;
+  }
+  titleActions.appendChild(notesButton);
+}
+
+function syncTaskNotesSummaryButton(task) {
+  const taskId = task?.id || "";
+  const taskCard = getRenderedTaskCard(taskId);
+  if (!taskCard) {return;}
+  const existingButton = taskCard.querySelector?.('[data-test-skedpal="task-notes-btn"]') || null;
+  if (!hasTaskNotesContent(task?.notes || "")) {
+    existingButton?.remove?.();
+    return;
+  }
+  const detailsOpen = state.expandedTaskDetails?.has?.(taskId) === true;
+  if (existingButton) {
+    updateTaskNotesSummaryButtonState(existingButton, detailsOpen);
+    return;
+  }
+  insertTaskNotesSummaryButton(taskCard, taskId, detailsOpen);
 }
 
 export async function updateTaskDetailField(task, updates) {
@@ -59,6 +117,16 @@ export async function updateTaskDetailField(task, updates) {
   }
   renderFavoriteShortcuts();
   await refreshTaskViewsFromCache();
+  emitTaskCacheUpdated();
+}
+
+export async function updateTaskNotesDraft(task, notes) {
+  if (!task) {return;}
+  const updatedTask = { ...task, notes: notes || "" };
+  await saveTask(updatedTask);
+  state.tasksCache = mergeTasksIntoCache(state.tasksCache, [updatedTask]);
+  task.notes = updatedTask.notes;
+  syncTaskNotesSummaryButton(updatedTask);
   emitTaskCacheUpdated();
 }
 

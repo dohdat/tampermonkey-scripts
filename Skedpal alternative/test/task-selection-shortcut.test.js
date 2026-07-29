@@ -193,6 +193,14 @@ describe("task selection shortcut", () => {
         return null;
       }
     });
+    const notesEditorEvent = createKeyboardEvent("/", {
+      closest(selector) {
+        if (selector === '[data-test-skedpal="task-notes-editorjs"]') {
+          return {};
+        }
+        return null;
+      }
+    });
     const selectedCard = createFakeCard("task-1", ["task-menu-edit"]);
 
     const inputHandled = await handleTaskSelectionShortcutKeydown(inputEvent, {
@@ -201,9 +209,13 @@ describe("task selection shortcut", () => {
     const buttonHandled = await handleTaskSelectionShortcutKeydown(buttonEvent, {
       getSelectedTaskCards: () => [selectedCard]
     });
+    const notesEditorHandled = await handleTaskSelectionShortcutKeydown(notesEditorEvent, {
+      getSelectedTaskCards: () => [selectedCard]
+    });
 
     assert.strictEqual(inputHandled, false);
     assert.strictEqual(buttonHandled, false);
+    assert.strictEqual(notesEditorHandled, false);
     assert.strictEqual(selectedCard.buttons.get("task-menu-edit").clickCount, 0);
   });
 

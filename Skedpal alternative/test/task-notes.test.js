@@ -373,6 +373,18 @@ const {
   renderTaskNotesCheckboxes,
   toggleTaskNotesCheckboxAtIndex
 } = await import("../src/ui/tasks/task-notes-checkboxes.js");
+const {
+  buildTaskNotesEditorJsDataFromHtml,
+  extractTaskNotesEditorJsText,
+  isTaskNotesEditorJsValue,
+  normalizeTaskNotesEditorJsData,
+  parseTaskNotesEditorJsData,
+  renderTaskNotesEditorJsHtml,
+  serializeTaskNotesEditorJsData
+} = await import("../src/ui/tasks/task-notes-editorjs-data.js");
+const {
+  mountTaskNotesEditorJsWithLoader
+} = await import("../src/ui/tasks/task-notes-editorjs.js");
 
 describe("task notes", () => {
   beforeEach(() => {
@@ -422,6 +434,578 @@ describe("task notes", () => {
       html,
       "<h1>Title</h1><p><a href=\"https://example.com\">Link</a></p><pre><code>const x = 1;</code></pre>"
     );
+  });
+
+  it("renders and extracts Editor.js task notes data", () => {
+    const value = JSON.stringify({
+      blocks: [
+        { type: "header", data: { text: "Plan", level: 2 } },
+        { type: "paragraph", data: { text: "Line <b>one</b>" } },
+        { type: "code", data: { code: "const value = 1 < 2;" } },
+        {
+          type: "list",
+          data: {
+            style: "checklist",
+            items: [{ content: "Done", meta: { checked: true }, items: [] }]
+          }
+        }
+      ]
+    });
+
+    assert.strictEqual(
+      renderTaskNotesEditorJsHtml(value),
+      "<h2>Plan</h2><p>Line <b>one</b></p><pre><code>const value = 1 &lt; 2;</code></pre><ul><li>[x] Done</li></ul>"
+    );
+    assert.ok(extractTaskNotesEditorJsText(value).includes("Plan"));
+    assert.ok(extractTaskNotesEditorJsText(value).includes("const value = 1 < 2;"));
+    assert.ok(extractTaskNotesPlainText(value).includes("[x] Done"));
+    assert.ok(sanitizeTaskNotesHtml(value).includes("<h2>Plan</h2>"));
+  });
+
+  it("converts sanitized html notes into Editor.js blocks", () => {
+    global.DOMParser = class MockDomParser {
+      parseFromString() {
+        return {
+          body: {
+            firstElementChild: createElementNode("div", [
+              createElementNode("h1", [createTextNode("Title")]),
+              createElementNode("p", [createTextNode("Paragraph")]),
+              createElementNode("pre", [createTextNode("const value = 1;")]),
+              createElementNode("ul", [
+                createElementNode("li", [createTextNode("One")]),
+                createElementNode("li", [createTextNode("Two")])
+              ])
+            ])
+          }
+        };
+      }
+    };
+
+    const data = buildTaskNotesEditorJsDataFromHtml("<h1>Title</h1><p>Paragraph</p><ul><li>One</li><li>Two</li></ul>");
+    const serialized = serializeTaskNotesEditorJsData(data);
+    const parsed = JSON.parse(serialized);
+
+    assert.strictEqual(parsed.schema, "skedpal-editorjs-notes-v1");
+    assert.strictEqual(parsed.blocks[0].type, "header");
+    assert.strictEqual(parsed.blocks[1].data.text, "Paragraph");
+    assert.strictEqual(parsed.blocks[2].type, "code");
+    assert.strictEqual(parsed.blocks[2].data.code, "const value = 1;");
+    assert.strictEqual(parsed.blocks[3].data.items.length, 2);
+  });
+
+  it("converts legacy checkbox list markers into Editor.js checklist data", () => {
+    global.DOMParser = class MockDomParser {
+      parseFromString() {
+        return {
+          body: {
+            firstElementChild: createElementNode("div", [
+              createElementNode("ul", [
+                createElementNode("li", [createTextNode("[ ] Testing notes")]),
+                createElementNode("li", [createTextNode("[x] Done")])
+              ])
+            ])
+          }
+        };
+      }
+    };
+
+    const data = buildTaskNotesEditorJsDataFromHtml("<ul><li>[ ] Testing notes</li><li>[x] Done</li></ul>");
+
+    assert.strictEqual(data.blocks[0].data.style, "checklist");
+    assert.strictEqual(data.blocks[0].data.items[0].content, "Testing notes");
+    assert.deepStrictEqual(data.blocks[0].data.items[0].meta, { checked: false });
+    assert.strictEqual(data.blocks[0].data.items[1].content, "Done");
+    assert.deepStrictEqual(data.blocks[0].data.items[1].meta, { checked: true });
+  });
+
+  it("repairs saved Editor.js lists that contain literal checkbox markers", () => {
+    const data = normalizeTaskNotesEditorJsData({
+      blocks: [{
+        type: "list",
+        data: {
+          style: "unordered",
+          items: [
+            "[ ] Testing notes",
+            { content: "[x] Done", meta: {}, items: [] }
+          ]
+        }
+      }]
+    });
+
+    assert.strictEqual(data.blocks[0].data.style, "checklist");
+    assert.strictEqual(data.blocks[0].data.items[0].content, "Testing notes");
+    assert.deepStrictEqual(data.blocks[0].data.items[0].meta, { checked: false });
+    assert.strictEqual(data.blocks[0].data.items[1].content, "Done");
+    assert.deepStrictEqual(data.blocks[0].data.items[1].meta, { checked: true });
+  });
+
+  it("converts text-only and nested html notes into Editor.js blocks", () => {
+    let parseCount = 0;
+    global.DOMParser = class MockDomParser {
+      parseFromString() {
+        parseCount += 1;
+        if (parseCount === 1) {
+          return {
+            body: {
+              firstElementChild: {
+                children: [],
+                textContent: "Loose body text"
+              }
+            }
+          };
+        }
+        return {
+          body: {
+            firstElementChild: createElementNode("div", [
+              createElementNode("h2", [
+                createElementNode("span", [createTextNode("Nested title")])
+              ]),
+              createElementNode("ol", [
+                createElementNode("li", [createTextNode("First")])
+              ])
+            ])
+          }
+        };
+      }
+    };
+
+    const textOnly = buildTaskNotesEditorJsDataFromHtml("Loose body text");
+    const nested = buildTaskNotesEditorJsDataFromHtml("<h2><span>Nested title</span></h2><ol><li>First</li></ol>");
+
+    assert.strictEqual(textOnly.blocks[0].data.text, "Loose body text");
+    assert.strictEqual(nested.blocks[0].data.text, "Nested title");
+    assert.strictEqual(nested.blocks[1].data.style, "ordered");
+  });
+
+  it("normalizes invalid and fallback Editor.js note data", () => {
+    assert.strictEqual(parseTaskNotesEditorJsData("{bad json"), null);
+    assert.strictEqual(parseTaskNotesEditorJsData("plain"), null);
+    assert.strictEqual(isTaskNotesEditorJsValue({ blocks: [] }), true);
+    assert.strictEqual(renderTaskNotesEditorJsHtml("plain"), "");
+    assert.strictEqual(extractTaskNotesEditorJsText("plain"), "");
+    assert.strictEqual(serializeTaskNotesEditorJsData({ blocks: [] }), "");
+
+    const normalized = normalizeTaskNotesEditorJsData({
+      blocks: [
+        null,
+        { type: "header", data: { text: "Default level" } },
+        { type: "header", data: { text: "Deep", level: 99 } },
+        { type: "code", data: { code: "console.log('ok')" } },
+        { type: "list", data: { style: "bad", items: ["Loose item"] } },
+        { type: "list", data: { style: "unordered", items: { bad: true } } },
+        {
+          type: "list",
+          data: {
+            style: "unordered",
+            items: [{ content: "Object item", meta: "bad", items: [{ content: "", items: [] }] }]
+          }
+        },
+        { type: "unknown", data: { text: "Fallback paragraph" } },
+        { type: "paragraph", data: { text: "" } }
+      ]
+    });
+    const noBlocks = normalizeTaskNotesEditorJsData({ blocks: "bad" });
+
+    assert.strictEqual(normalized.blocks[0].data.level, 2);
+    assert.strictEqual(normalized.blocks[1].data.level, 6);
+    assert.strictEqual(normalized.blocks[2].type, "code");
+    assert.strictEqual(normalized.blocks[2].data.code, "console.log('ok')");
+    assert.strictEqual(normalized.blocks[3].data.style, "unordered");
+    assert.strictEqual(normalized.blocks[3].data.items[0].content, "Loose item");
+    assert.strictEqual(normalized.blocks[4].data.items[0].meta.constructor, Object);
+    assert.strictEqual(normalized.blocks[5].type, "paragraph");
+    assert.strictEqual(normalized.blocks.length, 6);
+    assert.deepStrictEqual(noBlocks.blocks, []);
+  });
+
+  it("builds Editor.js notes data without DOMParser and from existing data", () => {
+    delete global.DOMParser;
+    const fallback = buildTaskNotesEditorJsDataFromHtml("Raw <value>");
+    const existing = buildTaskNotesEditorJsDataFromHtml(JSON.stringify({
+      blocks: [{ type: "paragraph", data: { text: "Existing" } }]
+    }));
+
+    assert.strictEqual(fallback.blocks[0].data.text, "Raw &lt;value&gt;");
+    assert.strictEqual(existing.blocks[0].data.text, "Existing");
+  });
+
+  it("builds Editor.js notes data from DOMParser body fallbacks", () => {
+    global.DOMParser = class MockDomParser {
+      parseFromString() {
+        return {
+          body: {
+            firstElementChild: null,
+            children: [
+              createElementNode("p", [createTextNode("Body child")])
+            ],
+            textContent: "Body child"
+          }
+        };
+      }
+    };
+
+    const data = buildTaskNotesEditorJsDataFromHtml("<p>Body child</p>");
+
+    assert.strictEqual(data.blocks[0].data.text, "Body child");
+  });
+
+  it("builds Editor.js notes from mixed DOM element content paths", () => {
+    let removedNestedList = false;
+    const nestedList = createElementNode("ul", [
+      createElementNode("li", [createTextNode("Nested child")])
+    ]);
+    const listItem = {
+      nodeType: 1,
+      tagName: "li",
+      children: [nestedList],
+      childNodes: [createTextNode("Parent"), nestedList],
+      cloneNode() {
+        return {
+          innerHTML: "Parent",
+          querySelectorAll() {
+            return [{
+              remove() {
+                removedNestedList = true;
+              }
+            }];
+          }
+        };
+      }
+    };
+    global.DOMParser = class MockDomParser {
+      parseFromString() {
+        return {
+          body: {
+            firstElementChild: {
+              children: [
+                { tagName: "h3", innerHTML: "Inner <b>html</b>", children: [], childNodes: [] },
+                { tagName: "p", textContent: "Text only", children: [], childNodes: [] },
+                { tagName: "ul", children: [{ tagName: "span" }, listItem], childNodes: [] }
+              ],
+              textContent: "mixed"
+            }
+          }
+        };
+      }
+    };
+
+    const data = buildTaskNotesEditorJsDataFromHtml("<h3>Inner</h3><p>Text</p><ul><li>Parent</li></ul>");
+
+    assert.strictEqual(data.blocks[0].data.text, "Inner <b>html</b>");
+    assert.strictEqual(data.blocks[1].data.text, "Text only");
+    assert.strictEqual(data.blocks[2].data.items[0].content, "Parent");
+    assert.strictEqual(data.blocks[2].data.items[0].items[0].content, "Nested child");
+    assert.strictEqual(removedNestedList, true);
+  });
+
+  it("renders nested and unchecked Editor.js lists", () => {
+    const value = JSON.stringify({
+      blocks: [
+        {
+          type: "list",
+          data: {
+            style: "checklist",
+            items: [
+              {
+                content: "Parent",
+                meta: { checked: false },
+                items: [{ content: "Child <b>item</b>", meta: { checked: true }, items: [] }]
+              }
+            ]
+          }
+        },
+        {
+          type: "list",
+          data: {
+            style: "ordered",
+            items: [{ content: "Numbered", meta: {}, items: [] }]
+          }
+        }
+      ]
+    });
+
+    assert.strictEqual(
+      renderTaskNotesEditorJsHtml(value),
+      "<ul><li>[ ] Parent<ul><li>[x] Child <b>item</b></li></ul></li></ul><ol><li>Numbered</li></ol>"
+    );
+    assert.ok(extractTaskNotesEditorJsText(value).includes("- [ ] Parent"));
+    assert.ok(extractTaskNotesEditorJsText(value).includes("1. Numbered"));
+  });
+
+  it("extracts paragraph Editor.js notes with line breaks and empty fallbacks", () => {
+    const value = JSON.stringify({
+      blocks: [
+        { type: "paragraph", data: { text: "First<br>Second" } },
+        { type: "paragraph", data: {} }
+      ]
+    });
+
+    assert.strictEqual(extractTaskNotesEditorJsText(value), "First\nSecond");
+  });
+
+  it("mounts Editor.js notes with injected browser modules and debounced save", async () => {
+    const originalElement = global.Element;
+    const originalSetTimeout = global.setTimeout;
+    const originalClearTimeout = global.clearTimeout;
+    class FakeBrowserElement {
+      constructor() {
+        this.listeners = new Map();
+      }
+      addEventListener(type, handler) {
+        this.listeners.set(type, handler);
+      }
+      removeEventListener(type, handler) {
+        if (this.listeners.get(type) === handler) {
+          this.listeners.delete(type);
+        }
+      }
+      dispatchEvent(event) {
+        this.listeners.get(event.type)?.(event);
+      }
+    }
+    const holder = new FakeBrowserElement();
+    holder.dataset = {};
+    const task = { id: "task-editorjs", notes: "<p>Initial</p>" };
+    let savedNotes = "";
+    let timer = null;
+    let clearCount = 0;
+    let destroyed = false;
+    const editorConfigs = [];
+    let editorConfig = null;
+    class FakeEditor {
+      constructor(config) {
+        editorConfig = config;
+        editorConfigs.push(config);
+        config.onReady();
+      }
+      async save() {
+        return {
+          version: "test",
+          blocks: [{ type: "paragraph", data: { text: "Saved" } }]
+        };
+      }
+      destroy() {
+        destroyed = true;
+      }
+    }
+    global.Element = FakeBrowserElement;
+    global.setTimeout = (handler, delay) => {
+      timer = { handler, delay };
+      return timer;
+    };
+    global.clearTimeout = () => {
+      clearCount += 1;
+      timer = null;
+    };
+
+    try {
+      const cleanup = mountTaskNotesEditorJsWithLoader({
+        holder,
+        task,
+        initialHtml: "<p>Initial</p>",
+        onSave: async (notes) => {
+          savedNotes = notes;
+        }
+      }, async () => ({ EditorJS: FakeEditor, Header: class {}, EditorjsList: class {}, Code: class FakeCode {} }));
+      await Promise.resolve();
+
+      assert.strictEqual(holder.dataset.editorState, "ready");
+      assert.strictEqual(editorConfig.placeholder, "");
+      assert.deepStrictEqual(editorConfig.inlineToolbar, ["link", "bold", "italic", "strikethrough"]);
+      assert.deepStrictEqual(editorConfig.tools.header.inlineToolbar, editorConfig.inlineToolbar);
+      assert.deepStrictEqual(editorConfig.tools.list.inlineToolbar, editorConfig.inlineToolbar);
+      assert.strictEqual(editorConfig.tools.code.class.name, "FakeCode");
+      assert.strictEqual(editorConfig.tools.strikethrough.class.isInline, true);
+      assert.strictEqual(editorConfig.tools.strikethrough.class.title, "Strikethrough");
+      assert.deepStrictEqual(editorConfig.tools.strikethrough.class.sanitize, {
+        s: {},
+        strike: {},
+        del: {}
+      });
+      let propagationStopped = false;
+      let defaultPrevented = false;
+      [
+        { type: "pointerdown" },
+        { type: "mousedown" },
+        { type: "mouseup" },
+        { type: "click" },
+        { type: "dblclick" },
+        { type: "keydown", key: "/", ctrlKey: false },
+        { type: "keydown", key: "a", ctrlKey: true },
+        { type: "keydown", key: "a", metaKey: true },
+        { type: "keydown", key: "a", ctrlKey: true, shiftKey: true }
+      ].forEach((eventInit) => {
+        propagationStopped = false;
+        defaultPrevented = false;
+        holder.dispatchEvent({
+          ...eventInit,
+          stopPropagation() {
+            propagationStopped = true;
+          },
+          preventDefault() {
+            defaultPrevented = true;
+          }
+        });
+        assert.strictEqual(propagationStopped, true);
+        assert.strictEqual(defaultPrevented, false);
+      });
+      editorConfig.onChange();
+      const firstTimer = timer;
+      editorConfig.onChange();
+      assert.strictEqual(holder.dataset.editorState, "dirty");
+      assert.strictEqual(timer.delay, 650);
+      assert.notStrictEqual(timer, firstTimer);
+      assert.strictEqual(clearCount, 1);
+      timer.handler();
+      for (let index = 0; index < 4; index += 1) {
+        await Promise.resolve();
+      }
+
+      assert.ok(savedNotes.includes("Saved"));
+      assert.strictEqual(task.notes, savedNotes);
+      assert.strictEqual(holder.dataset.editorState, "saved");
+      editorConfig.onChange();
+      cleanup();
+      for (let index = 0; index < 4; index += 1) {
+        await Promise.resolve();
+      }
+      assert.strictEqual(destroyed, true);
+      assert.strictEqual(clearCount, 2);
+      ["pointerdown", "mousedown", "mouseup", "click", "dblclick", "keydown"].forEach((eventType) => {
+        assert.strictEqual(holder.listeners.has(eventType), false);
+      });
+
+      const emptyCleanup = mountTaskNotesEditorJsWithLoader({
+        holder,
+        task: { id: "empty-editorjs", notes: "" },
+        initialHtml: "",
+        onSave: async () => {}
+      }, async () => ({ EditorJS: FakeEditor, Header: class {}, EditorjsList: class {}, Code: class FakeCode {} }));
+      await Promise.resolve();
+      assert.strictEqual(editorConfigs.at(-1)?.placeholder, "Add notes...");
+      emptyCleanup();
+    } finally {
+      global.Element = originalElement;
+      global.setTimeout = originalSetTimeout;
+      global.clearTimeout = originalClearTimeout;
+    }
+  });
+
+  it("handles Editor.js mount fallbacks and save failures", async () => {
+    const originalElement = global.Element;
+    const originalSetTimeout = global.setTimeout;
+    const originalClearTimeout = global.clearTimeout;
+    const originalConsoleWarn = console.warn;
+    class FakeBrowserElement {}
+    const holder = new FakeBrowserElement();
+    holder.dataset = {};
+    let timer = null;
+    let destroyed = false;
+    let editorConfig = null;
+    class RejectingEditor {
+      constructor(config) {
+        editorConfig = config;
+        config.onReady();
+      }
+      async save() {
+        throw new Error("save failed");
+      }
+      destroy() {
+        destroyed = true;
+      }
+    }
+    global.Element = FakeBrowserElement;
+    global.setTimeout = (handler) => {
+      timer = { handler };
+      return timer;
+    };
+    global.clearTimeout = () => {
+      timer = null;
+    };
+    console.warn = () => {};
+
+    try {
+      const noHolderCleanup = mountTaskNotesEditorJsWithLoader({
+        holder: null,
+        task: {},
+        initialHtml: "",
+        onSave: async () => {}
+      }, async () => ({ EditorJS: RejectingEditor, Header: class {}, EditorjsList: class {}, Code: class FakeCode {} }));
+      assert.doesNotThrow(() => noHolderCleanup());
+
+      const cleanup = mountTaskNotesEditorJsWithLoader({
+        holder,
+        task: { id: "rejecting" },
+        initialHtml: "",
+        onSave: async () => {}
+      }, async () => ({ EditorJS: RejectingEditor, Header: class {}, EditorjsList: class {}, Code: class FakeCode {} }));
+      await Promise.resolve();
+
+      editorConfig.onChange();
+      timer.handler();
+      for (let index = 0; index < 4; index += 1) {
+        await Promise.resolve();
+      }
+
+      assert.strictEqual(holder.dataset.editorState, "error");
+      cleanup();
+      assert.strictEqual(destroyed, true);
+    } finally {
+      global.Element = originalElement;
+      global.setTimeout = originalSetTimeout;
+      global.clearTimeout = originalClearTimeout;
+      console.warn = originalConsoleWarn;
+    }
+  });
+
+  it("handles Editor.js load failure and cleanup before modules resolve", async () => {
+    const originalElement = global.Element;
+    const originalConsoleWarn = console.warn;
+    class FakeBrowserElement {}
+    const holder = new FakeBrowserElement();
+    holder.dataset = {};
+    let resolveModules = null;
+    let warned = false;
+    global.Element = FakeBrowserElement;
+    console.warn = () => {
+      warned = true;
+    };
+
+    try {
+      const failedCleanup = mountTaskNotesEditorJsWithLoader({
+        holder,
+        task: {},
+        initialHtml: "",
+        onSave: async () => {}
+      }, async () => {
+        throw new Error("load failed");
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      assert.strictEqual(holder.dataset.editorState, "error");
+      assert.strictEqual(warned, true);
+      failedCleanup();
+
+      holder.dataset = {};
+      const cleanupBeforeReady = mountTaskNotesEditorJsWithLoader({
+        holder,
+        task: {},
+        initialHtml: "",
+        onSave: async () => {}
+      }, () => new Promise((resolve) => {
+        resolveModules = resolve;
+      }));
+      cleanupBeforeReady();
+      resolveModules({ EditorJS: class {}, Header: class {}, EditorjsList: class {}, Code: class FakeCode {} });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      assert.strictEqual(holder.dataset.editorState, undefined);
+    } finally {
+      global.Element = originalElement;
+      console.warn = originalConsoleWarn;
+    }
   });
 
   it("detects markdown-style list shortcuts", () => {

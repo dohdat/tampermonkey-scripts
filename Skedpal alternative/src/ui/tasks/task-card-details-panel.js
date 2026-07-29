@@ -129,14 +129,14 @@ export function appendTaskDetailsToSurface(
   });
   const notesDetails = buildTaskNotesDetails(task, { disableInteractions });
   detailsWrap.appendChild(meta);
-  if (notesDetails.item) {
-    detailsWrap.appendChild(notesDetails.item);
-  }
   if (!(task.repeat && task.repeat.type !== TASK_REPEAT_NONE)) {
     const statusRow = buildTaskScheduleDetails(task);
     if (statusRow) {
       detailsWrap.appendChild(statusRow);
     }
+  }
+  if (notesDetails.item) {
+    detailsWrap.appendChild(notesDetails.item);
   }
   const createdHelper = buildTaskCreatedHelper(task);
   if (createdHelper) {

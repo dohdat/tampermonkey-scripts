@@ -1,5 +1,6 @@
 import {
   TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS,
+  TASK_NOTES_EDITOR_SELECTOR,
   TASK_SELECTION_BULK_SHORTCUT_FOCUS_FIELDS,
   domRefs
 } from "../constants.js";
@@ -22,6 +23,7 @@ function isEditableShortcutTarget(target) {
 
 function isInteractiveShortcutTarget(target) {
   if (isEditableShortcutTarget(target)) {return true;}
+  if (target?.closest?.(TASK_NOTES_EDITOR_SELECTOR)) {return true;}
   return Boolean(target?.closest?.("button, a, input, textarea, select, label"));
 }
 

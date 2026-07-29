@@ -2119,11 +2119,14 @@ describe("task sortable", () => {
     const sortableStylesSource = fs.readFileSync(
       path.join(projectRoot, "src", "ui", "sortable-styles.js"),
       "utf8"
-    );
+    ).replace(/\r\n/g, "\n");
 
     assert.ok(source.includes('handle: "[data-task-drag-handle]"'));
     assert.ok(
-      source.includes('filter: `.${TASK_PLACEHOLDER_CLASS}, input, textarea, select, label`')
+      source.includes("TASK_NOTES_EDITOR_SELECTOR")
+    );
+    assert.ok(
+      source.includes('filter: `.${TASK_PLACEHOLDER_CLASS}, input, textarea, select, label, ${TASK_NOTES_EDITOR_SELECTOR}, ${TASK_NOTES_EDITOR_SELECTOR} *`')
     );
     assert.ok(source.includes("put: canPutTaskInZone"));
     assert.ok(

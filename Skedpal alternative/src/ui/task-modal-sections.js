@@ -35,9 +35,7 @@ const DEFAULT_EXPANDED_SECTION_IDS = new Set([
 function shouldExpandSectionByDefault(section) {
   if (!section) {return false;}
   if (DEFAULT_EXPANDED_SECTION_IDS.has(section.dataset?.testSkedpal)) {return true;}
-  if (section.dataset?.testSkedpal !== "task-modal-section-notes") {return false;}
-  const notesInput = document.getElementById("task-notes");
-  return Boolean(notesInput?.value?.trim());
+  return false;
 }
 
 function toggleSectionCollapsed(section) {

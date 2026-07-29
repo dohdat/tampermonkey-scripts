@@ -179,7 +179,7 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
-      css.includes('.task-notes-editor-wrap .__editor pre,.task-notes-rich pre{margin:.6rem 0;padding:.75rem 1rem;border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.9);border-radius:var(--size-6px);')
+      css.includes('.task-notes-rich pre{margin:.6rem 0;padding:.75rem 1rem;border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.9);border-radius:var(--size-6px);')
     );
   });
 

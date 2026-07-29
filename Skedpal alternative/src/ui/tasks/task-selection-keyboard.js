@@ -1,4 +1,4 @@
-import { TASK_NOTES_EDITOR_SELECTOR, domRefs } from "../constants.js";
+import { TASK_NOTES_INTERACTION_SELECTOR, domRefs } from "../constants.js";
 import { state } from "../state/page-state.js";
 import {
   clearTaskSelection,
@@ -10,7 +10,7 @@ import {
 function isEditableTaskSelectionShortcutTarget(target) {
   if (!target) {return false;}
   if (target.isContentEditable) {return true;}
-  if (target.closest?.(TASK_NOTES_EDITOR_SELECTOR)) {return true;}
+  if (target.closest?.(TASK_NOTES_INTERACTION_SELECTOR)) {return true;}
   const tagName = typeof target.tagName === "string" ? target.tagName.toUpperCase() : "";
   return tagName === "INPUT" || tagName === "TEXTAREA" || tagName === "SELECT";
 }

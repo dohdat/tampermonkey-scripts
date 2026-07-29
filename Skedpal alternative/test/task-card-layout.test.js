@@ -201,41 +201,85 @@ describe("task card layout styles", () => {
     );
   });
 
-  it("keeps Editor.js notes block popovers stable without over-styling the inline toolbar", () => {
+  it("keeps Editor.js notes styling limited to dark mode and note actions", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.ok(
-      css.includes(".task-notes-editorjs .ce-popover:not(.ce-popover--inline),.ce-popover:not(.ce-popover--inline){--width:200px;--max-height:340px;--item-height:32px;--item-padding:3px}")
+      css.includes(".task-notes-section__body{position:relative;padding:var(--space-0-45) var(--space-1) var(--space-0-75)}")
     );
     assert.ok(
-      css.includes(".task-notes-editorjs .ce-toolbar__actions{align-items:center;gap:var(--space-0-15);padding-right:var(--space-0-35);transform:translateX(var(--space-0-45))}")
+      css.includes(".task-notes-section__actions{position:absolute;right:var(--space-0-65);top:var(--space-0-65);z-index:2;display:flex;align-items:center;gap:var(--space-0-35)}")
     );
     assert.ok(
-      css.includes(".task-notes-editorjs .ce-popover:not(.ce-popover--inline) *,.ce-popover:not(.ce-popover--inline) *{animation:none!important;transition:none!important}")
+      css.includes(".task-notes-section__action{display:inline-flex;align-items:center;justify-content:center;width:var(--size-28px);height:var(--size-28px);border:0;border-radius:var(--radius-ui-sm);")
     );
     assert.ok(
-      css.includes(".task-notes-editorjs .ce-popover:not(.ce-popover--inline) .ce-popover-item,.ce-popover:not(.ce-popover--inline) .ce-popover-item{box-sizing:border-box!important;width:100%;min-height:var(--item-height);height:var(--item-height);flex:0 0 var(--item-height);gap:var(--space-0-45)}")
+      css.includes(".task-notes-editorjs{position:relative;min-height:var(--size-36px);padding-left:calc(var(--size-38px) + var(--space-0-35));padding-right:calc((var(--size-28px) * 2) + var(--space-1));color:var(--color-slate-100)}")
     );
     assert.ok(
-      css.includes(".task-notes-editorjs .ce-popover--inline .ce-popover-item,.ce-popover--inline .ce-popover-item{width:auto!important;min-height:initial!important;height:auto!important;flex:0 0 auto!important;gap:initial!important;color:var(--color-slate-200)!important;background:transparent!important}")
+      css.includes(".task-notes-editorjs .codex-editor{color:var(--color-slate-100)}")
     );
     assert.ok(
-      css.includes(".task-notes-editorjs .ce-popover--inline>.ce-popover__container,.task-notes-editorjs .ce-popover--inline .ce-popover__items,.task-notes-editorjs .ce-inline-toolbar,.ce-popover--inline>.ce-popover__container,.ce-popover--inline .ce-popover__items{max-height:none!important;overflow:visible!important}")
+      css.includes(".task-notes-editorjs .codex-editor__redactor{padding-bottom:0!important}")
     );
     assert.ok(
-      css.includes(".task-notes-editorjs .ce-popover--inline .ce-popover-item__icon,.ce-popover--inline .ce-popover-item__icon{width:auto!important;height:auto!important;flex:0 0 auto!important;background:transparent!important;border-color:transparent!important;color:inherit!important}")
+      css.includes(".task-notes-editorjs .ce-block__content,.task-notes-editorjs .ce-toolbar__content{max-width:none;margin:0}")
     );
     assert.ok(
-      css.includes(".task-notes-editorjs .cdx-settings-button--focused-animated,.task-notes-editorjs .wobble{animation:none!important;transform:none!important}")
+      css.includes(".task-notes-editorjs h1.ce-header{font-size:var(--font-size-lg);font-weight:var(--font-weight-bold);line-height:var(--line-height-tight)}")
+    );
+    assert.ok(
+      css.includes(".task-notes-editorjs h2.ce-header{font-size:var(--font-size-base-plus);font-weight:var(--font-weight-bold);line-height:var(--line-height-tight)}")
+    );
+    assert.ok(
+      css.includes(".task-notes-editorjs h3.ce-header{font-size:var(--font-size-base);font-weight:var(--font-weight-bold);line-height:var(--line-height-snug)}")
+    );
+    assert.ok(
+      css.includes(".task-notes-editorjs .ce-block--selected .ce-block__content,.task-notes-editorjs .ce-block--focused .ce-block__content{background:rgba(var(--color-slate-600-rgb),.72)!important;color:var(--color-white)!important}")
+    );
+    assert.ok(
+      css.includes(".task-notes-editorjs .ce-toolbar__plus,.task-notes-editorjs .ce-toolbar__settings-btn{width:var(--size-24px);height:var(--size-24px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.72);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.56);color:rgba(var(--color-slate-300-rgb),.72);box-shadow:none;opacity:.72}")
+    );
+    assert.ok(
+      css.includes(".task-notes-editorjs .ce-toolbar__plus:hover,.task-notes-editorjs .ce-toolbar__plus:focus-visible,.task-notes-editorjs .ce-toolbar__settings-btn:hover,.task-notes-editorjs .ce-toolbar__settings-btn:focus-visible{background:rgba(var(--color-sky-400-rgb),.12);color:var(--color-slate-200);opacity:1}")
+    );
+    assert.ok(
+      css.includes(".task-notes-editorjs .ce-toolbar__plus svg,.task-notes-editorjs .ce-toolbar__settings-btn svg{width:var(--size-14px);height:var(--size-14px)}")
+    );
+    assert.ok(
+      css.includes(".task-notes-editorjs .ce-popover,.task-notes-editorjs .ce-popover__container,.task-notes-editorjs .ce-conversion-toolbar,.task-notes-editorjs .ce-settings,.task-notes-editorjs .ce-inline-toolbar,.task-notes-editorjs .ce-inline-toolbar__dropdown,.task-notes-editorjs .ce-inline-tool-input{background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900))!important;color:var(--color-slate-100)!important}")
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="task-notes-strikethrough-tool"]{display:inline-flex;align-items:center;justify-content:center}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="task-notes-strikethrough-icon"]{display:inline-flex;align-items:center;justify-content:center;font-size:17px;font-weight:var(--font-weight-bold);line-height:1;text-decoration:line-through;text-decoration-thickness:var(--size-2px);text-decoration-skip-ink:none;transform:translateY(0)}')
+    );
+    assert.ok(
+      !css.includes(".task-notes-editorjs .ce-toolbar__actions{")
+    );
+    assert.ok(
+      !css.includes(".task-notes-editorjs .ce-popover:not(.ce-popover--inline){--width:")
+    );
+    assert.ok(
+      !css.includes(".task-notes-editorjs .cdx-settings-button--focused-animated")
+    );
+    assert.ok(
+      !css.includes(".task-notes-editorjs .wobble")
     );
     const editorJs = readProjectFile("src", "ui", "tasks", "task-notes-editorjs.js");
     assert.ok(
       editorJs.includes('const TASK_NOTES_LIST_COUNTER_TYPES = Object.freeze(["numeric"]);')
     );
     assert.ok(
-      editorJs.includes('const TASK_NOTES_HIDDEN_LIST_SETTING_LABELS = new Set(["Start with", "Counter type"]);')
+      editorJs.includes('"Unordered"') &&
+      editorJs.includes('"Ordered"') &&
+      editorJs.includes('"Checklist"')
     );
     assert.ok(
       editorJs.includes("class TaskNotesListTool extends EditorjsList")
+    );
+    assert.ok(
+      editorJs.includes("static get conversionConfig()")
     );
     assert.ok(
       editorJs.includes("counterTypes: TASK_NOTES_LIST_COUNTER_TYPES")

@@ -1032,10 +1032,11 @@ describe("task card", () => {
     assert.strictEqual(toggle, null);
     assert.ok(body);
     assert.ok(editorHolder);
-    assert.strictEqual(body.children.length, 1);
-    assert.strictEqual(findByTestAttr(card, "task-notes-copy"), null);
+    assert.strictEqual(body.children.length, 2);
+    assert.ok(findByTestAttr(card, "task-notes-actions"));
+    assert.ok(findByTestAttr(card, "task-notes-copy"));
     assert.strictEqual(findByTestAttr(card, "task-notes-edit"), null);
-    assert.strictEqual(findByTestAttr(card, "task-notes-clear"), null);
+    assert.ok(findByTestAttr(card, "task-notes-clear"));
   });
 
   it("mounts the inline Editor.js notes holder from the notes section", () => {

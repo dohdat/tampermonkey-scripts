@@ -2123,10 +2123,10 @@ describe("task sortable", () => {
 
     assert.ok(source.includes('handle: "[data-task-drag-handle]"'));
     assert.ok(
-      source.includes("TASK_NOTES_EDITOR_SELECTOR")
+      source.includes("TASK_NOTES_INTERACTION_SELECTOR")
     );
     assert.ok(
-      source.includes('filter: `.${TASK_PLACEHOLDER_CLASS}, input, textarea, select, label, ${TASK_NOTES_EDITOR_SELECTOR}, ${TASK_NOTES_EDITOR_SELECTOR} *`')
+      source.includes('filter: `.${TASK_PLACEHOLDER_CLASS}, input, textarea, select, label, ${TASK_NOTES_INTERACTION_SELECTOR}`')
     );
     assert.ok(source.includes("put: canPutTaskInZone"));
     assert.ok(

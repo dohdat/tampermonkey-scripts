@@ -30,8 +30,7 @@ class FakeElement {
 
 const elementMap = new Map([
   ["task-form-wrap", new FakeElement("div")],
-  ["task-title", new FakeElement("input")],
-  ["task-notes-editor", new FakeElement("div")]
+  ["task-title", new FakeElement("input")]
 ]);
 
 function resetElements() {
@@ -111,20 +110,16 @@ describe("task form ui", () => {
     assert.strictEqual(toggle.textContent, "Add task");
   });
 
-  it("can focus the notes editor when requested", () => {
+  it("falls back to the title when notes focus is requested", () => {
     openTaskForm({ focusTarget: "notes" });
 
     assert.strictEqual(
-      elementMap.get("task-notes-editor")._focused,
+      elementMap.get("task-title")._focused,
       true
     );
     assert.deepStrictEqual(
-      elementMap.get("task-notes-editor")._focusOptions,
+      elementMap.get("task-title")._focusOptions,
       { preventScroll: true }
-    );
-    assert.strictEqual(
-      elementMap.get("task-title")._focused,
-      undefined
     );
   });
 
@@ -154,28 +149,6 @@ describe("task form ui", () => {
 
     assert.strictEqual(wrap.dataset.taskFormSkipBodyScrollLock, undefined);
     assert.strictEqual(global.document.body.classList.contains("modal-open"), false);
-  });
-
-  it("falls back to the title when notes focus is requested without an editor", () => {
-    const previousNotesEditorRef = domRefs.taskNotesEditor;
-    elementMap.delete("task-notes-editor");
-    domRefs.taskNotesEditor = null;
-
-    try {
-      openTaskForm({ focusTarget: "notes" });
-
-      assert.strictEqual(
-        elementMap.get("task-title")._focused,
-        true
-      );
-      assert.deepStrictEqual(
-        elementMap.get("task-title")._focusOptions,
-        { preventScroll: true }
-      );
-    } finally {
-      elementMap.set("task-notes-editor", new FakeElement("div"));
-      domRefs.taskNotesEditor = previousNotesEditorRef;
-    }
   });
 
   it("no-ops when task form wrap is missing", () => {

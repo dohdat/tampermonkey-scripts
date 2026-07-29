@@ -83,6 +83,11 @@ class FakeElement {
 
   matches(selector) {
     if (!selector) {return false;}
+    if (selector.includes(",")) {
+      return selector
+        .split(",")
+        .some((part) => this.matches(part.trim()));
+    }
     if (selector.startsWith(".")) {
       return String(this.className || "")
         .split(/\s+/)
@@ -378,6 +383,45 @@ describe("task list menu", () => {
     assert.strictEqual(editablePrevented, false);
     assert.strictEqual(deleteButton.clickCount, 1);
 
+    let plainTargetPrevented = false;
+    keydownHandler({
+      key: "x",
+      target: {},
+      preventDefault() {
+        plainTargetPrevented = true;
+      }
+    });
+    assert.strictEqual(plainTargetPrevented, true);
+    assert.strictEqual(deleteButton.clickCount, 2);
+
+    const contentEditableTarget = new FakeElement("div");
+    contentEditableTarget.isContentEditable = true;
+    let contentEditablePrevented = false;
+    keydownHandler({
+      key: "x",
+      target: contentEditableTarget,
+      preventDefault() {
+        contentEditablePrevented = true;
+      }
+    });
+    assert.strictEqual(contentEditablePrevented, false);
+    assert.strictEqual(deleteButton.clickCount, 2);
+
+    const editorPopover = new FakeElement("div");
+    editorPopover.className = "ce-popover";
+    const editorPopoverTarget = new FakeElement("button");
+    editorPopover.appendChild(editorPopoverTarget);
+    let editorPopoverPrevented = false;
+    keydownHandler({
+      key: "u",
+      target: editorPopoverTarget,
+      preventDefault() {
+        editorPopoverPrevented = true;
+      }
+    });
+    assert.strictEqual(editorPopoverPrevented, false);
+    assert.strictEqual(durationButton.clickCount, 0);
+
     let bulkPrevented = false;
     keydownHandler({
       key: "b",
@@ -391,7 +435,7 @@ describe("task list menu", () => {
     assert.strictEqual(priorityButton.clickCount, 0);
     assert.strictEqual(durationButton.clickCount, 0);
     assert.strictEqual(moveButton.clickCount, 0);
-    assert.strictEqual(deleteButton.clickCount, 1);
+    assert.strictEqual(deleteButton.clickCount, 2);
 
     let priorityPrevented = false;
     keydownHandler({
@@ -444,7 +488,7 @@ describe("task list menu", () => {
         prevented = true;
       }
     });
-    assert.strictEqual(deleteButton.clickCount, 1);
+    assert.strictEqual(deleteButton.clickCount, 2);
     assert.strictEqual(priorityButton.clickCount, 1);
     assert.strictEqual(durationButton.clickCount, 1);
     assert.strictEqual(minDurationButton.clickCount, 1);
@@ -460,7 +504,7 @@ describe("task list menu", () => {
     assert.strictEqual(menu.classList.contains("hidden"), true);
 
     keydownHandler({ key: "x", target: new FakeElement("div") });
-    assert.strictEqual(deleteButton.clickCount, 1);
+    assert.strictEqual(deleteButton.clickCount, 2);
 
     handleTaskMenuToggle({ taskMenuToggleId: "task-1" });
     assert.strictEqual(menu.classList.contains("hidden"), false);

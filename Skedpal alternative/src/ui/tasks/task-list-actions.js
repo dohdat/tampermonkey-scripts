@@ -1,5 +1,6 @@
 import { saveTask, saveSettings } from "../../data/db.js";
 import {
+  TASK_NOTES_INTERACTION_SELECTOR,
   TASK_REPEAT_NONE,
   TASK_STATUS_COMPLETED,
   TASK_STATUS_UNSCHEDULED
@@ -96,7 +97,7 @@ function persistCollapsedState(key, set) {
 function isInteractiveTarget(target) {
   if (!(target instanceof HTMLElement)) {return false;}
   if (target.isContentEditable) {return true;}
-  return Boolean(target.closest("button, a, input, textarea, select"));
+  return Boolean(target.closest(`${TASK_NOTES_INTERACTION_SELECTOR},button, a, input, textarea, select`));
 }
 function getZoomFilterForTaskCard(card) {
   const taskId = card?.dataset?.taskId || "";

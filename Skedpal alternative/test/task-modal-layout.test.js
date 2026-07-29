@@ -58,6 +58,7 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-schedule-group-clear"'));
     assert.ok(markup.includes('data-test-skedpal="task-subsection-search"'));
     assert.ok(!markup.includes('data-placeholder="Add notes..."'));
+    assert.ok(!markup.includes('data-test-skedpal="task-notes-editor-wrap"'));
     assert.ok(!markup.includes('data-test-skedpal="task-notes-editor"'));
     assert.ok(markup.includes('data-test-skedpal="task-notes-input"'));
     assert.ok(markup.includes('Links'));
@@ -248,8 +249,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-modal__panel--task .field-input:disabled,.task-modal__panel--task .priority-dropdown__trigger:disabled{cursor:not-allowed}"));
     assert.ok(styles.includes(".task-modal__panel--task .field-input:hover,.task-modal__panel--task .priority-dropdown__trigger:hover{border-color:rgba(var(--color-lime-400-rgb),.58)!important;box-shadow:var(--shadow-input),0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.18)}"));
     assert.ok(styles.includes(".field-date-icon{position:absolute;right:var(--space-0-85);top:50%;display:inline-flex;width:var(--size-16px);height:var(--size-16px);"));
-    assert.ok(styles.includes(".task-notes-editor-wrap .__editor{margin-top:0;min-height:5rem;max-height:15rem;overflow:auto;border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.85);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.72);color:var(--color-slate-100);font-family:inherit;padding:.75rem;cursor:text}"));
-    assert.ok(styles.includes(".task-notes-editor-wrap .__editor[data-placeholder]:empty::before{content:attr(data-placeholder);color:var(--color-slate-500);pointer-events:none}"));
+    assert.ok(!styles.includes(".task-notes-editor-wrap"));
     assert.ok(styles.includes("button.priority-dropdown__trigger:not(:hover):not(:focus-visible):not([aria-expanded=\"true\"]){border-color:var(--color-slate-700)!important}"));
     assert.ok(styles.includes("#task-subsection-trigger:not(:hover):not(:focus-visible):not([aria-expanded=\"true\"]){border-color:var(--color-slate-700)!important}"));
     assert.ok(styles.includes(".priority-dropdown__trigger{width:100%;display:flex;align-items:center;gap:var(--space-0-75);border:var(--size-1px) solid var(--color-slate-700)!important;border-radius:var(--radius-ui-sm);background:var(--color-slate-900);padding:var(--space-0-65) var(--space-0-85);color:var(--color-slate-200);box-shadow:var(--shadow-input);transition:border-color var(--motion-base) ease,box-shadow var(--motion-base) ease}"));

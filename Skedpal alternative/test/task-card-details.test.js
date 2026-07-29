@@ -9,6 +9,7 @@ class FakeElement {
     this.attributes = {};
     this.className = "";
     this.style = {};
+    this.listeners = {};
     this.textContent = "";
     this._classSet = new Set();
     this.classList = {
@@ -21,6 +22,20 @@ class FakeElement {
   appendChild(child) {
     this.children.push(child);
     return child;
+  }
+
+  addEventListener(type, handler) {
+    this.listeners[type] = handler;
+  }
+
+  removeEventListener(type, handler) {
+    if (this.listeners[type] === handler) {
+      delete this.listeners[type];
+    }
+  }
+
+  dispatchEvent(event) {
+    return this.listeners[event.type]?.(event);
   }
 
   setAttribute(name, value) {
@@ -38,6 +53,9 @@ class FakeElement {
 }
 
 const originalDocument = global.document;
+const originalNavigator = global.navigator;
+const originalSetTimeout = global.setTimeout;
+const originalClearTimeout = global.clearTimeout;
 
 function installDomStubs() {
   global.document = {
@@ -51,7 +69,9 @@ function installDomStubs() {
 installDomStubs();
 
 const {
+  buildTaskCreatedHelper,
   buildReminderDetailItem,
+  buildTaskNotesActions,
   buildTaskNotesDetails
 } = await import("../src/ui/tasks/task-card-details.js");
 
@@ -65,6 +85,12 @@ function buildDetailItemElement() {
 describe("task card details", () => {
   afterEach(() => {
     global.document = originalDocument;
+    Object.defineProperty(globalThis, "navigator", {
+      value: originalNavigator,
+      configurable: true
+    });
+    global.setTimeout = originalSetTimeout;
+    global.clearTimeout = originalClearTimeout;
   });
 
   it("returns null when there are no active reminders", () => {
@@ -120,6 +146,13 @@ describe("task card details", () => {
     );
     assert.ok(label.textContent.includes("1 reminder"));
     assert.ok(label.textContent.includes("formatted"));
+  });
+
+  it("returns no created helper for missing or invalid dates", () => {
+    installDomStubs();
+
+    assert.strictEqual(buildTaskCreatedHelper({}), null);
+    assert.strictEqual(buildTaskCreatedHelper({ createdAt: "bad-date" }), null);
   });
 
   it("renders an accept action for the next active reminder", () => {
@@ -202,10 +235,167 @@ describe("task card details", () => {
     assert.strictEqual(item.attributes["data-test-skedpal"], "task-notes-details");
     const bodyWrap = item.children[0];
     const editorHolder = bodyWrap.children[0];
+    const actions = bodyWrap.children[1];
     assert.strictEqual(bodyWrap.attributes["data-test-skedpal"], "task-notes-section-body");
     assert.strictEqual(editorHolder.attributes["data-test-skedpal"], "task-notes-editorjs");
     assert.strictEqual(editorHolder.dataset.editorState, "ready");
     assert.strictEqual(editorHolder.dataset.notesEmpty, "true");
+    assert.strictEqual(actions.attributes["data-test-skedpal"], "task-notes-actions");
+    assert.strictEqual(actions.children[0].attributes["data-test-skedpal"], "task-notes-copy");
+    assert.strictEqual(actions.children[1].attributes["data-test-skedpal"], "task-notes-clear");
+  });
+
+  it("copies live notes, clears notes, and cleans up note action listeners", async () => {
+    installDomStubs();
+    const copied = [];
+    let cleared = false;
+    let timer = null;
+    let timerCleared = false;
+    Object.defineProperty(globalThis, "navigator", {
+      value: {
+        clipboard: {
+          writeText: async (text) => copied.push(text)
+        }
+      },
+      configurable: true
+    });
+    global.setTimeout = (handler, delay) => {
+      timer = { handler, delay };
+      return timer;
+    };
+    global.clearTimeout = (timerRef) => {
+      if (timerRef === timer) {
+        timerCleared = true;
+      }
+    };
+
+    const { actions, cleanup } = buildTaskNotesActions({
+      task: { id: "task-actions", notes: "<p>Fallback</p>" },
+      editorActions: {
+        getNotesText: async () => "Live notes",
+        clearNotes: async () => {
+          cleared = true;
+        }
+      }
+    });
+    const copyButton = actions.children[0];
+    const clearButton = actions.children[1];
+
+    await copyButton.dispatchEvent({ type: "click", preventDefault() {}, stopPropagation() {} });
+    assert.deepStrictEqual(copied, ["Live notes"]);
+    assert.strictEqual(copyButton.attributes["aria-label"], "Copied");
+    assert.strictEqual(copyButton.children[0].attributes["data-test-skedpal"], "task-notes-copy-success-icon");
+
+    await copyButton.dispatchEvent({ type: "click", preventDefault() {}, stopPropagation() {} });
+    assert.deepStrictEqual(copied, ["Live notes", "Live notes"]);
+    assert.strictEqual(timerCleared, true);
+
+    timer.handler();
+    assert.strictEqual(copyButton.attributes["aria-label"], "Copy notes");
+    assert.strictEqual(copyButton.children[0].attributes["data-test-skedpal"], "task-notes-copy-icon");
+
+    await clearButton.dispatchEvent({ type: "click", preventDefault() {}, stopPropagation() {} });
+    assert.strictEqual(cleared, true);
+    cleanup();
+    assert.deepStrictEqual(copyButton.listeners, {});
+    assert.deepStrictEqual(clearButton.listeners, {});
+  });
+
+  it("copies saved task notes when live editor text is unavailable", async () => {
+    installDomStubs();
+    const copied = [];
+    Object.defineProperty(globalThis, "navigator", {
+      value: {
+        clipboard: {
+          writeText: async (text) => copied.push(text)
+        }
+      },
+      configurable: true
+    });
+
+    const { actions, cleanup } = buildTaskNotesActions({
+      task: { id: "task-actions-fallback", notes: "<p>Saved fallback</p>" },
+      editorActions: {}
+    });
+    const copyButton = actions.children[0];
+
+    await copyButton.dispatchEvent({ type: "click", preventDefault() {}, stopPropagation() {} });
+    assert.deepStrictEqual(copied, ["Saved fallback"]);
+    cleanup();
+  });
+
+  it("clears pending copy feedback timers on cleanup", async () => {
+    installDomStubs();
+    let timer = null;
+    let timerCleared = false;
+    Object.defineProperty(globalThis, "navigator", {
+      value: {
+        clipboard: {
+          writeText: async () => {}
+        }
+      },
+      configurable: true
+    });
+    global.setTimeout = (handler, delay) => {
+      timer = { handler, delay };
+      return timer;
+    };
+    global.clearTimeout = (timerRef) => {
+      if (timerRef === timer) {
+        timerCleared = true;
+      }
+    };
+
+    const { actions, cleanup } = buildTaskNotesActions({
+      task: { id: "task-actions-cleanup", notes: "Copy me" },
+      editorActions: {}
+    });
+
+    await actions.children[0].dispatchEvent({ type: "click", preventDefault() {}, stopPropagation() {} });
+    cleanup();
+    assert.strictEqual(timerCleared, true);
+  });
+
+  it("handles clipboard copy failures without throwing", async () => {
+    installDomStubs();
+    const originalWarn = console.warn;
+    let warned = false;
+    Object.defineProperty(globalThis, "navigator", {
+      value: {
+        clipboard: {
+          writeText: async () => {
+            throw new Error("blocked");
+          }
+        }
+      },
+      configurable: true
+    });
+    console.warn = () => {
+      warned = true;
+    };
+
+    try {
+      const { actions, cleanup } = buildTaskNotesActions({
+        task: { id: "task-copy-failure", notes: "Copy me" },
+        editorActions: {}
+      });
+      await actions.children[0].dispatchEvent({ type: "click", preventDefault() {}, stopPropagation() {} });
+      assert.strictEqual(warned, true);
+      cleanup();
+    } finally {
+      console.warn = originalWarn;
+    }
+  });
+
+  it("falls back to task note draft clearing when editor clear is unavailable", async () => {
+    installDomStubs();
+    const { actions, cleanup } = buildTaskNotesActions({
+      task: null,
+      editorActions: {}
+    });
+
+    await actions.children[1].dispatchEvent({ type: "click", preventDefault() {}, stopPropagation() {} });
+    cleanup();
   });
 
   it("renders notes details without wiring interactions when disabled", () => {

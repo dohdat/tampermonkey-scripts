@@ -195,7 +195,15 @@ describe("task selection shortcut", () => {
     });
     const notesEditorEvent = createKeyboardEvent("/", {
       closest(selector) {
-        if (selector === '[data-test-skedpal="task-notes-editorjs"]') {
+        if (selector.includes('[data-test-skedpal="task-notes-editorjs"]')) {
+          return {};
+        }
+        return null;
+      }
+    });
+    const notesPopoverEvent = createKeyboardEvent("u", {
+      closest(selector) {
+        if (selector.includes(".ce-popover")) {
           return {};
         }
         return null;
@@ -212,10 +220,14 @@ describe("task selection shortcut", () => {
     const notesEditorHandled = await handleTaskSelectionShortcutKeydown(notesEditorEvent, {
       getSelectedTaskCards: () => [selectedCard]
     });
+    const notesPopoverHandled = await handleTaskSelectionShortcutKeydown(notesPopoverEvent, {
+      getSelectedTaskCards: () => [selectedCard]
+    });
 
     assert.strictEqual(inputHandled, false);
     assert.strictEqual(buttonHandled, false);
     assert.strictEqual(notesEditorHandled, false);
+    assert.strictEqual(notesPopoverHandled, false);
     assert.strictEqual(selectedCard.buttons.get("task-menu-edit").clickCount, 0);
   });
 

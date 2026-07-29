@@ -770,6 +770,7 @@ describe("task notes", () => {
     let timer = null;
     let clearCount = 0;
     let destroyed = false;
+    let cleared = false;
     const editorConfigs = [];
     let editorConfig = null;
     class FakeEditor {
@@ -784,8 +785,39 @@ describe("task notes", () => {
           blocks: [{ type: "paragraph", data: { text: "Saved" } }]
         };
       }
+      async clear() {
+        cleared = true;
+      }
       destroy() {
         destroyed = true;
+      }
+    }
+    class FakeHeader {
+      static get conversionConfig() {
+        return { export: "text" };
+      }
+    }
+    class FakeList {
+      static get conversionConfig() {
+        return { export: "items" };
+      }
+      renderSettings() {
+        return [
+          { label: "Unordered" },
+          { label: "Ordered" },
+          { label: "Checklist" },
+          { label: "Start with" },
+          { label: "Counter type" },
+          { label: "Convert to" },
+          { label: "Move up" },
+          { label: "Delete" },
+          { label: "Move down" }
+        ];
+      }
+    }
+    class FakeCode {
+      static get conversionConfig() {
+        return { export: "code" };
       }
     }
     global.Element = FakeBrowserElement;
@@ -806,7 +838,7 @@ describe("task notes", () => {
         onSave: async (notes) => {
           savedNotes = notes;
         }
-      }, async () => ({ EditorJS: FakeEditor, Header: class {}, EditorjsList: class {}, Code: class FakeCode {} }));
+      }, async () => ({ EditorJS: FakeEditor, Header: FakeHeader, EditorjsList: FakeList, Code: FakeCode }));
       await Promise.resolve();
 
       assert.strictEqual(holder.dataset.editorState, "ready");
@@ -814,7 +846,15 @@ describe("task notes", () => {
       assert.deepStrictEqual(editorConfig.inlineToolbar, ["link", "bold", "italic", "strikethrough"]);
       assert.deepStrictEqual(editorConfig.tools.header.inlineToolbar, editorConfig.inlineToolbar);
       assert.deepStrictEqual(editorConfig.tools.list.inlineToolbar, editorConfig.inlineToolbar);
-      assert.strictEqual(editorConfig.tools.code.class.name, "FakeCode");
+      assert.deepStrictEqual(editorConfig.tools.header.class.conversionConfig, { export: "text" });
+      assert.deepStrictEqual(editorConfig.tools.list.class.conversionConfig, { export: "items" });
+      assert.strictEqual(editorConfig.tools.code.class.conversionConfig, undefined);
+      assert.strictEqual(editorConfig.tools.table, undefined);
+      const listTool = new editorConfig.tools.list.class();
+      assert.deepStrictEqual(
+        listTool.renderSettings().map((setting) => setting.label),
+        ["Convert to", "Move up", "Delete", "Move down"]
+      );
       assert.strictEqual(editorConfig.tools.strikethrough.class.isInline, true);
       assert.strictEqual(editorConfig.tools.strikethrough.class.title, "Strikethrough");
       assert.deepStrictEqual(editorConfig.tools.strikethrough.class.sanitize, {
@@ -822,6 +862,14 @@ describe("task notes", () => {
         strike: {},
         del: {}
       });
+      const strikeTool = new editorConfig.tools.strikethrough.class({
+        api: { styles: { inlineToolButton: "ce-inline-tool" } }
+      });
+      const strikeButton = strikeTool.render();
+      assert.ok(
+        strikeButton.innerHTML.includes('data-test-skedpal="task-notes-strikethrough-icon"')
+      );
+      assert.ok(strikeButton.innerHTML.includes(">S</span>"));
       let propagationStopped = false;
       let defaultPrevented = false;
       [
@@ -863,6 +911,13 @@ describe("task notes", () => {
 
       assert.ok(savedNotes.includes("Saved"));
       assert.strictEqual(task.notes, savedNotes);
+      assert.strictEqual(holder.dataset.editorState, "saved");
+      assert.strictEqual(await cleanup.getNotesText(), "Saved");
+      await cleanup.clearNotes();
+      assert.strictEqual(cleared, true);
+      assert.strictEqual(savedNotes, "");
+      assert.strictEqual(task.notes, "");
+      assert.strictEqual(holder.dataset.notesEmpty, "true");
       assert.strictEqual(holder.dataset.editorState, "saved");
       editorConfig.onChange();
       cleanup();

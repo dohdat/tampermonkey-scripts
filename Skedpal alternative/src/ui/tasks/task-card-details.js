@@ -1,6 +1,16 @@
-import { TASK_NOTES_EDITOR_TEST_ATTR, closeIconSvg, grammarSuccessIconSvg } from "../constants.js";
+import {
+  CALENDAR_EVENT_NOTES_COPY_FEEDBACK_MS,
+  TASK_NOTES_EDITOR_TEST_ATTR,
+  closeIconSvg,
+  copyIconSvg,
+  grammarSuccessIconSvg,
+  removeAllIconSvg
+} from "../constants.js";
+import { writeTextToClipboard } from "../clipboard.js";
+import { buildIconButton } from "../icon-button.js";
 import { formatDateTime as formatTaskDateTime } from "../utils.js";
 import {
+  extractTaskNotesPlainText,
   hasTaskNotesContent,
   renderTaskNotesHtml
 } from "./task-notes.js";
@@ -96,6 +106,101 @@ function buildTaskNotesEditorHolder({ notesEmpty = false } = {}) {
   return holder;
 }
 
+function setTaskNotesActionIcon(button, iconSvg, iconTestId) {
+  const icon = button.children[0];
+  if (!icon) {return;}
+  icon.innerHTML = iconSvg;
+  if (iconTestId) {
+    icon.setAttribute("data-test-skedpal", iconTestId);
+  }
+}
+
+function buildTaskNotesActionButton({ label, iconSvg, testId, iconTestId, variant }) {
+  return buildIconButton({
+    label,
+    iconSvg,
+    className: "task-notes-section__action",
+    testId,
+    iconTestId,
+    variant
+  });
+}
+
+export function buildTaskNotesActions({ task, editorActions }) {
+  const actions = document.createElement("div");
+  actions.className = "task-notes-section__actions";
+  actions.setAttribute("data-test-skedpal", "task-notes-actions");
+  let copyResetTimer = null;
+
+  const copyButton = buildTaskNotesActionButton({
+    label: "Copy notes",
+    iconSvg: copyIconSvg,
+    testId: "task-notes-copy",
+    iconTestId: "task-notes-copy-icon"
+  });
+  const clearButton = buildTaskNotesActionButton({
+    label: "Clear notes",
+    iconSvg: removeAllIconSvg,
+    testId: "task-notes-clear",
+    iconTestId: "task-notes-clear-icon",
+    variant: "delete"
+  });
+
+  async function handleCopyNotesClick(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    try {
+      const notesText = typeof editorActions.getNotesText === "function"
+        ? await editorActions.getNotesText()
+        : extractTaskNotesPlainText(task.notes || "");
+      await writeTextToClipboard(notesText);
+      copyButton.classList.add("task-notes-section__action--copied");
+      setTaskNotesActionIcon(copyButton, grammarSuccessIconSvg, "task-notes-copy-success-icon");
+      copyButton.setAttribute("aria-label", "Copied");
+      copyButton.setAttribute("data-skedpal-tooltip", "Copied");
+      if (copyResetTimer) {
+        clearTimeout(copyResetTimer);
+      }
+      copyResetTimer = setTimeout(() => {
+        copyResetTimer = null;
+        copyButton.classList.remove("task-notes-section__action--copied");
+        setTaskNotesActionIcon(copyButton, copyIconSvg, "task-notes-copy-icon");
+        copyButton.setAttribute("aria-label", "Copy notes");
+        copyButton.setAttribute("data-skedpal-tooltip", "Copy notes");
+      }, CALENDAR_EVENT_NOTES_COPY_FEEDBACK_MS);
+    } catch (error) {
+      console.warn("Failed to copy task notes.", error);
+    }
+  }
+
+  async function handleClearNotesClick(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (typeof editorActions.clearNotes === "function") {
+      await editorActions.clearNotes();
+      return;
+    }
+    await updateTaskNotesDraft(task, "");
+  }
+
+  copyButton.addEventListener("click", handleCopyNotesClick);
+  clearButton.addEventListener("click", handleClearNotesClick);
+  actions.appendChild(copyButton);
+  actions.appendChild(clearButton);
+
+  return {
+    actions,
+    cleanup: () => {
+      if (copyResetTimer) {
+        clearTimeout(copyResetTimer);
+        copyResetTimer = null;
+      }
+      copyButton.removeEventListener("click", handleCopyNotesClick);
+      clearButton.removeEventListener("click", handleClearNotesClick);
+    }
+  };
+}
+
 function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteractions }) {
   if (disableInteractions) {
     bodyWrap.appendChild(buildTaskNotesStaticBody(notesHtml));
@@ -105,12 +210,21 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteract
     notesEmpty: !hasTaskNotesContent(task?.notes || "")
   });
   bodyWrap.appendChild(holder);
-  return mountTaskNotesEditorJs({
+  const editorCleanup = mountTaskNotesEditorJs({
     holder,
     task,
     initialHtml: notesHtml,
     onSave: (notes) => updateTaskNotesDraft(task, notes)
   });
+  const { actions, cleanup: cleanupActions } = buildTaskNotesActions({
+    task,
+    editorActions: editorCleanup
+  });
+  bodyWrap.appendChild(actions);
+  return () => {
+    cleanupActions();
+    editorCleanup();
+  };
 }
 
 export function buildTaskNotesDetails(task, { disableInteractions = false } = {}) {

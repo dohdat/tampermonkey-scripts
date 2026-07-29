@@ -8,6 +8,7 @@ import {
   TASK_ACTION_MENU_POINTER_OFFSET_PX,
   TASK_ACTION_MENU_TOGGLE_OFFSET_PX,
   TASK_ACTION_MENU_VIEWPORT_PADDING_PX,
+  TASK_NOTES_INTERACTION_SELECTOR,
   UI_TOOLTIP_DEFAULT_VIEWPORT_HEIGHT_PX,
   UI_TOOLTIP_DEFAULT_VIEWPORT_WIDTH_PX
 } from "../constants.js";
@@ -244,6 +245,7 @@ function createTaskMenuHandlers(taskId, options = {}) {
   function isEditableTarget(target) {
     if (!(target instanceof HTMLElement)) {return false;}
     if (target.isContentEditable) {return true;}
+    if (target.closest(TASK_NOTES_INTERACTION_SELECTOR)) {return true;}
     const tag = target.tagName?.toLowerCase?.();
     return tag === "input" || tag === "textarea" || tag === "select";
   }

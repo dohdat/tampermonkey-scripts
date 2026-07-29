@@ -1,5 +1,6 @@
 import {
   buildTaskNotesEditorJsDataFromHtml,
+  extractTaskNotesEditorJsText,
   serializeTaskNotesEditorJsData
 } from "./task-notes-editorjs-data.js";
 
@@ -10,12 +11,16 @@ const TASK_NOTES_MAX_HEADER_LEVEL = 3;
 const TASK_NOTES_MAX_LIST_LEVEL = 3;
 const TASK_NOTES_LIST_COUNTER_TYPES = Object.freeze(["numeric"]);
 const TASK_NOTES_INLINE_TOOLBAR = Object.freeze(["link", "bold", "italic", "strikethrough"]);
-const TASK_NOTES_HIDDEN_LIST_SETTING_LABELS = new Set(["Start with", "Counter type"]);
+const TASK_NOTES_HIDDEN_LIST_SETTING_LABELS = new Set([
+  "Start with",
+  "Counter type",
+  "Unordered",
+  "Ordered",
+  "Checklist"
+]);
 const TASK_NOTES_STRIKETHROUGH_SELECTOR = "s,strike,del";
 const TASK_NOTES_STRIKETHROUGH_ICON = `
-  <svg data-test-skedpal="task-notes-strikethrough-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
-    <path fill="currentColor" d="M6.15 5.12c0-1.55 1.42-2.62 3.55-2.62 1.18 0 2.28.27 3.18.76l-.55 1.28a5.82 5.82 0 0 0-2.63-.66c-1.18 0-1.87.43-1.87 1.14 0 .62.46.96 1.82 1.34l.92.25c.83.23 1.51.51 2.03.84H5v-1.1h2.1a2.1 2.1 0 0 1-.95-1.23Zm7.7 7.19c0 1.72-1.5 2.82-3.85 2.82a7.54 7.54 0 0 1-3.78-.94l.55-1.31c.98.56 2.1.87 3.23.87 1.36 0 2.13-.48 2.13-1.28 0-.7-.52-1.07-1.93-1.46l-1-.27a7.67 7.67 0 0 1-1.47-.56H3.75V8.98h12.5v1.1h-5.92l.32.09c2.16.6 3.2 1.28 3.2 2.14Z"/>
-  </svg>
+  <span data-test-skedpal="task-notes-strikethrough-icon" aria-hidden="true">S</span>
 `;
 const TASK_NOTES_CONTAINED_EVENT_TYPES = Object.freeze([
   "pointerdown",
@@ -146,7 +151,12 @@ class StrikethroughInlineTool {
 }
 
 async function loadEditorJsModules() {
-  const [{ default: EditorJS }, { default: Header }, { default: EditorjsList }, { default: Code }] = await Promise.all([
+  const [
+    { default: EditorJS },
+    { default: Header },
+    { default: EditorjsList },
+    { default: Code }
+  ] = await Promise.all([
     import("@editorjs/editorjs"),
     import("@editorjs/header"),
     import("@editorjs/list"),
@@ -162,6 +172,12 @@ function buildEditorJsTools(Header, EditorjsList, Code) {
         const label = setting?.label;
         return !label || !TASK_NOTES_HIDDEN_LIST_SETTING_LABELS.has(label);
       });
+    }
+  }
+
+  class TaskNotesCodeTool extends Code {
+    static get conversionConfig() {
+      return undefined;
     }
   }
 
@@ -184,7 +200,7 @@ function buildEditorJsTools(Header, EditorjsList, Code) {
       }
     },
     code: {
-      class: Code
+      class: TaskNotesCodeTool
     },
     strikethrough: {
       class: StrikethroughInlineTool
@@ -220,31 +236,103 @@ async function saveEditorNotes(editor, task, onSave) {
   const serialized = serializeTaskNotesEditorJsData(data);
   await onSave(serialized);
   task.notes = serialized;
+  return serialized;
+}
+
+function buildMountedTaskNotesEditorActions({
+  holder,
+  task,
+  onSave,
+  getEditor,
+  isDestroyed,
+  clearPendingSaveTimer,
+  setClearing
+}) {
+  async function getCurrentSerializedNotes() {
+    const editor = getEditor();
+    if (!editor || isDestroyed()) {return task?.notes || "";}
+    const data = await editor.save();
+    return serializeTaskNotesEditorJsData(data);
+  }
+
+  async function getNotesText() {
+    return extractTaskNotesEditorJsText(await getCurrentSerializedNotes());
+  }
+
+  async function clearNotes() {
+    const editor = getEditor();
+    setClearing(true);
+    clearPendingSaveTimer();
+    try {
+      if (editor && !isDestroyed()) {
+        if (typeof editor.clear === "function") {
+          await editor.clear();
+        } else if (typeof editor.render === "function") {
+          await editor.render({ time: Date.now(), blocks: [] });
+        }
+      }
+      await onSave("");
+      task.notes = "";
+      holder.dataset.notesEmpty = "true";
+      setHolderState(holder, "saved");
+    } catch (error) {
+      setHolderState(holder, "error");
+      console.warn("Failed to clear task notes.", error);
+    } finally {
+      setClearing(false);
+    }
+  }
+
+  return {
+    clearNotes,
+    getNotesText
+  };
+}
+
+function buildTaskNotesEditorConfig({
+  holder,
+  data,
+  Header,
+  EditorjsList,
+  Code,
+  onReady,
+  onChange
+}) {
+  return {
+    holder,
+    autofocus: false,
+    placeholder: data.blocks.length ? "" : "Add notes...",
+    data,
+    inlineToolbar: TASK_NOTES_INLINE_TOOLBAR,
+    tools: buildEditorJsTools(Header, EditorjsList, Code),
+    onReady,
+    onChange
+  };
 }
 
 export function mountTaskNotesEditorJs(options) {
   return mountTaskNotesEditorJsWithLoader(options, loadEditorJsModules);
 }
 
-export function mountTaskNotesEditorJsWithLoader({
-  holder,
-  task,
-  initialHtml,
-  onSave
-}, loadModules = loadEditorJsModules) {
-  if (typeof Element === "undefined" || !(holder instanceof Element)) {
-    setHolderState(holder, "ready");
-    return () => {};
-  }
+export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, onSave }, loadModules = loadEditorJsModules) {
+  if (typeof Element === "undefined" || !(holder instanceof Element)) {setHolderState(holder, "ready"); return () => {};}
   let editor = null;
   let saveTimer = null;
   let destroyed = false;
+  let clearing = false;
   const cleanupHolderEvents = setupHolderEventContainment(holder);
+
+  function clearPendingSaveTimer() {
+    if (!saveTimer) {return;}
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
 
   async function flushSave() {
     if (!editor || destroyed) {return;}
     try {
-      await saveEditorNotes(editor, task, onSave);
+      const serialized = await saveEditorNotes(editor, task, onSave);
+      holder.dataset.notesEmpty = serialized ? "false" : "true";
       setHolderState(holder, "saved");
     } catch (error) {
       setHolderState(holder, "error");
@@ -253,10 +341,9 @@ export function mountTaskNotesEditorJsWithLoader({
   }
 
   function queueSave() {
+    if (clearing) {return;}
     setHolderState(holder, "dirty");
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-    }
+    if (saveTimer) {clearTimeout(saveTimer);}
     saveTimer = setTimeout(() => {
       saveTimer = null;
       void flushSave();
@@ -268,16 +355,15 @@ export function mountTaskNotesEditorJsWithLoader({
       const { EditorJS, Header, EditorjsList, Code } = await loadModules();
       if (destroyed) {return;}
       const data = buildTaskNotesEditorJsDataFromHtml(initialHtml);
-      editor = new EditorJS({
+      editor = new EditorJS(buildTaskNotesEditorConfig({
         holder,
-        autofocus: false,
-        placeholder: data.blocks.length ? "" : "Add notes...",
         data,
-        inlineToolbar: TASK_NOTES_INLINE_TOOLBAR,
-        tools: buildEditorJsTools(Header, EditorjsList, Code),
+        Header,
+        EditorjsList,
+        Code,
         onReady: () => setHolderState(holder, "ready"),
         onChange: queueSave
-      });
+      }));
     } catch (error) {
       setHolderState(holder, "error");
       console.warn("Failed to load task notes editor.", error);
@@ -285,16 +371,27 @@ export function mountTaskNotesEditorJsWithLoader({
   }
 
   void initEditor();
+  const actions = buildMountedTaskNotesEditorActions({
+    holder,
+    task,
+    onSave,
+    getEditor: () => editor,
+    isDestroyed: () => destroyed,
+    clearPendingSaveTimer,
+    setClearing: (value) => { clearing = value; }
+  });
 
-  return () => {
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-      void flushSave();
-    }
+  function cleanup() {
+    const hadPendingSave = Boolean(saveTimer);
+    clearPendingSaveTimer();
+    if (hadPendingSave) {void flushSave();}
     destroyed = true;
     cleanupHolderEvents();
     editor?.destroy?.();
     editor = null;
-  };
+  }
+
+  cleanup.getNotesText = actions.getNotesText;
+  cleanup.clearNotes = actions.clearNotes;
+  return cleanup;
 }

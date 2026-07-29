@@ -216,6 +216,9 @@ describe("task card layout styles", () => {
       css.includes(".task-notes-editorjs{position:relative;min-height:var(--size-36px);padding-left:calc(var(--size-38px) + var(--space-0-35));padding-right:calc((var(--size-28px) * 2) + var(--space-1));color:var(--color-slate-100)}")
     );
     assert.ok(
+      css.includes(".task-notes-editorjs .codex-editor,.task-notes-editorjs .ce-block,.task-notes-editorjs .ce-block__content,.task-notes-editorjs .ce-paragraph,.task-notes-editorjs .ce-header,.task-notes-editorjs .cdx-list{animation:none!important;transition:none!important}")
+    );
+    assert.ok(
       css.includes(".task-notes-editorjs .codex-editor{color:var(--color-slate-100)}")
     );
     assert.ok(

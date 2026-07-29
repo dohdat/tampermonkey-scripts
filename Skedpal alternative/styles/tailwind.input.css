@@ -373,6 +373,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-notes-section__action svg{width:var(--size-14px);height:var(--size-14px)}
 .task-notes-section__action--copied{color:var(--color-lime-300)}
 .task-notes-editorjs{position:relative;min-height:var(--size-36px);padding-left:calc(var(--size-38px) + var(--space-0-35));padding-right:calc((var(--size-28px) * 2) + var(--space-1));color:var(--color-slate-100)}
+.task-notes-editorjs .codex-editor,.task-notes-editorjs .ce-block,.task-notes-editorjs .ce-block__content,.task-notes-editorjs .ce-paragraph,.task-notes-editorjs .ce-header,.task-notes-editorjs .cdx-list{animation:none!important;transition:none!important}
 .task-notes-editorjs .codex-editor{color:var(--color-slate-100)}
 .task-notes-editorjs .codex-editor__redactor{padding-bottom:0!important}
 .task-notes-editorjs .ce-block__content,.task-notes-editorjs .ce-toolbar__content{max-width:none;margin:0}

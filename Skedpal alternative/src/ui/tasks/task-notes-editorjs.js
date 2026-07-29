@@ -1,6 +1,7 @@
 import {
   buildTaskNotesEditorJsDataFromHtml,
   extractTaskNotesEditorJsText,
+  normalizeTaskNotesEditorJsData,
   serializeTaskNotesEditorJsData
 } from "./task-notes-editorjs-data.js";
 
@@ -233,10 +234,13 @@ function setupHolderEventContainment(holder) {
 
 async function saveEditorNotes(editor, task, onSave) {
   const data = await editor.save();
-  const serialized = serializeTaskNotesEditorJsData(data);
+  const normalizedData = normalizeTaskNotesEditorJsData(data);
+  const rawNormalizedData = normalizeTaskNotesEditorJsData(data, { linkifyInline: false });
+  const shouldRenderNormalized = JSON.stringify(rawNormalizedData.blocks) !== JSON.stringify(normalizedData.blocks);
+  const serialized = serializeTaskNotesEditorJsData(normalizedData);
   await onSave(serialized);
   task.notes = serialized;
-  return serialized;
+  return { normalizedData, serialized, shouldRenderNormalized };
 }
 
 function buildMountedTaskNotesEditorActions({
@@ -320,6 +324,7 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
   let saveTimer = null;
   let destroyed = false;
   let clearing = false;
+  let renderingNormalizedNotes = false;
   const cleanupHolderEvents = setupHolderEventContainment(holder);
 
   function clearPendingSaveTimer() {
@@ -331,17 +336,21 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
   async function flushSave() {
     if (!editor || destroyed) {return;}
     try {
-      const serialized = await saveEditorNotes(editor, task, onSave);
+      const { normalizedData, serialized, shouldRenderNormalized } = await saveEditorNotes(editor, task, onSave);
+      if (shouldRenderNormalized && typeof editor.render === "function" && !destroyed) {
+        renderingNormalizedNotes = true; await editor.render(normalizedData); renderingNormalizedNotes = false;
+      }
       holder.dataset.notesEmpty = serialized ? "false" : "true";
       setHolderState(holder, "saved");
     } catch (error) {
+      renderingNormalizedNotes = false;
       setHolderState(holder, "error");
       console.warn("Failed to save task notes.", error);
     }
   }
 
   function queueSave() {
-    if (clearing) {return;}
+    if (clearing || renderingNormalizedNotes) {return;}
     setHolderState(holder, "dirty");
     if (saveTimer) {clearTimeout(saveTimer);}
     saveTimer = setTimeout(() => {

@@ -1,3 +1,5 @@
+import { linkifyTaskNotesInlineHtml } from "./task-notes-autolink.js";
+
 const EDITORJS_NOTES_SCHEMA = "skedpal-editorjs-notes-v1";
 const EDITORJS_PARAGRAPH_TYPE = "paragraph";
 const EDITORJS_CODE_TYPE = "code";
@@ -39,6 +41,11 @@ function parseChecklistMarkerContent(content) {
   };
 }
 
+function normalizeEditorJsInlineContent(value, options = {}) {
+  const content = String(value || "");
+  return options.linkifyInline === false ? content : linkifyTaskNotesInlineHtml(content);
+}
+
 export function parseTaskNotesEditorJsData(value) {
   if (looksLikeEditorJsData(value)) {return value;}
   if (typeof value !== "string") {return null;}
@@ -56,7 +63,7 @@ export function isTaskNotesEditorJsValue(value) {
   return Boolean(parseTaskNotesEditorJsData(value));
 }
 
-function normalizeEditorJsListItemsWithState(items = []) {
+function normalizeEditorJsListItemsWithState(items = [], options = {}) {
   let hasChecklistMarkers = false;
   const normalizedItems = (Array.isArray(items) ? items : [])
     .map((item) => {
@@ -64,16 +71,16 @@ function normalizeEditorJsListItemsWithState(items = []) {
         const parsedContent = parseChecklistMarkerContent(item);
         hasChecklistMarkers = hasChecklistMarkers || parsedContent.isChecklist;
         return {
-          content: parsedContent.content,
+          content: normalizeEditorJsInlineContent(parsedContent.content, options),
           meta: parsedContent.isChecklist ? { checked: parsedContent.checked } : {},
           items: []
         };
       }
       const parsedContent = parseChecklistMarkerContent(item?.content);
-      const childResult = normalizeEditorJsListItemsWithState(item?.items);
+      const childResult = normalizeEditorJsListItemsWithState(item?.items, options);
       hasChecklistMarkers = hasChecklistMarkers || parsedContent.isChecklist || childResult.hasChecklistMarkers;
       return {
-        content: parsedContent.content,
+        content: normalizeEditorJsInlineContent(parsedContent.content, options),
         meta: {
           ...(item?.meta && typeof item.meta === "object" ? item.meta : {}),
           ...(parsedContent.isChecklist ? { checked: parsedContent.checked } : {})
@@ -88,8 +95,8 @@ function normalizeEditorJsListItemsWithState(items = []) {
   };
 }
 
-function normalizeEditorJsListItems(items = []) {
-  return normalizeEditorJsListItemsWithState(items).items;
+function normalizeEditorJsListItems(items = [], options = {}) {
+  return normalizeEditorJsListItemsWithState(items, options).items;
 }
 
 function resolveNormalizedListStyle(style, listItemsResult) {
@@ -106,11 +113,11 @@ function normalizeEditorJsCodeBlock(block) {
   };
 }
 
-function normalizeEditorJsHeaderBlock(block, type) {
+function normalizeEditorJsHeaderBlock(block, type, options) {
   return {
     type,
     data: {
-      text: String(block?.data?.text || ""),
+      text: normalizeEditorJsInlineContent(block?.data?.text, options),
       level: Math.min(
         Math.max(Number(block?.data?.level) || EDITORJS_DEFAULT_HEADER_LEVEL, EDITORJS_MIN_HEADER_LEVEL),
         EDITORJS_MAX_HEADER_LEVEL
@@ -119,8 +126,8 @@ function normalizeEditorJsHeaderBlock(block, type) {
   };
 }
 
-function normalizeEditorJsListBlock(block, type) {
-  const listItemsResult = normalizeEditorJsListItemsWithState(block?.data?.items);
+function normalizeEditorJsListBlock(block, type, options) {
+  const listItemsResult = normalizeEditorJsListItemsWithState(block?.data?.items, options);
   return {
     type,
     data: {
@@ -131,28 +138,28 @@ function normalizeEditorJsListBlock(block, type) {
   };
 }
 
-function normalizeEditorJsBlock(block) {
+function normalizeEditorJsBlock(block, options = {}) {
   const type = String(block?.type || EDITORJS_PARAGRAPH_TYPE);
   if (type === EDITORJS_CODE_TYPE) {
     return normalizeEditorJsCodeBlock(block);
   }
   if (type === "header") {
-    return normalizeEditorJsHeaderBlock(block, type);
+    return normalizeEditorJsHeaderBlock(block, type, options);
   }
   if (type === "list") {
-    return normalizeEditorJsListBlock(block, type);
+    return normalizeEditorJsListBlock(block, type, options);
   }
   return {
     type: EDITORJS_PARAGRAPH_TYPE,
     data: {
-      text: String(block?.data?.text || "")
+      text: normalizeEditorJsInlineContent(block?.data?.text, options)
     }
   };
 }
 
-export function normalizeTaskNotesEditorJsData(data = {}) {
+export function normalizeTaskNotesEditorJsData(data = {}, options = {}) {
   const blocks = (Array.isArray(data.blocks) ? data.blocks : [])
-    .map((block) => normalizeEditorJsBlock(block))
+    .map((block) => normalizeEditorJsBlock(block, options))
     .filter((block) => {
       if (block.type === "list") {return block.data.items.length;}
       if (block.type === EDITORJS_CODE_TYPE) {return String(block.data.code || "").trim();}

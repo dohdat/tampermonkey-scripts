@@ -55,3 +55,8 @@ export const TASK_NOTES_INLINE_COMMAND_TAGS = Object.freeze({
   strikethrough: Object.freeze(["del", "s", "strike"]),
   codeblock: Object.freeze(["pre", "code"])
 });
+
+export const TASK_NOTES_AUTOLINK_PATTERN =
+  /\b((?:https?:\/\/|mailto:|tel:)[^\s<>"']+|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s<>"']*)?)/giu;
+export const TASK_NOTES_AUTOLINK_TRAILING_PUNCTUATION = /[.,!?;:]+$/u;
+export const TASK_NOTES_AUTOLINK_WRAPPED_TRAILING_PUNCTUATION = /[)\]}]+$/u;

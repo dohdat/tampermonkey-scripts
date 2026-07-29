@@ -436,6 +436,62 @@ describe("task notes", () => {
     );
   });
 
+  it("turns raw note urls into safe links through the DOM sanitizer path", () => {
+    global.DOMParser = class MockDomParser {
+      parseFromString() {
+        return {
+          body: {
+            firstElementChild: createElementNode("div", [
+              createElementNode("p", [
+                createTextNode("Open https://app.slack.com/client/T123/C456.")
+              ]),
+              createElementNode("p", [
+                createTextNode("Then read example.com/docs")
+              ])
+            ])
+          }
+        };
+      }
+    };
+
+    const html = sanitizeTaskNotesHtml("ignored");
+
+    assert.strictEqual(
+      html,
+      "<p>Open <a href=\"https://app.slack.com/client/T123/C456\" target=\"_blank\" rel=\"noopener noreferrer\">https://app.slack.com/client/T123/C456</a>.</p><p>Then read <a href=\"https://example.com/docs\" target=\"_blank\" rel=\"noopener noreferrer\">example.com/docs</a></p>"
+    );
+  });
+
+  it("does not relink existing anchors or code block urls", () => {
+    global.DOMParser = class MockDomParser {
+      parseFromString() {
+        return {
+          body: {
+            firstElementChild: createElementNode("div", [
+              createElementNode("p", [
+                createElementNode("a", [
+                  createTextNode("https://example.com")
+                ], { href: "https://example.com" })
+              ]),
+              createElementNode("pre", [
+                createElementNode("code", [
+                  createTextNode("curl https://api.example.com")
+                ])
+              ])
+            ])
+          }
+        };
+      }
+    };
+
+    const html = sanitizeTaskNotesHtml("ignored");
+
+    assert.strictEqual(
+      html,
+      "<p><a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\">https://example.com</a></p><pre><code>curl https://api.example.com</code></pre>"
+    );
+  });
+
   it("renders and extracts Editor.js task notes data", () => {
     const value = JSON.stringify({
       blocks: [
@@ -939,6 +995,74 @@ describe("task notes", () => {
       await Promise.resolve();
       assert.strictEqual(editorConfigs.at(-1)?.placeholder, "Add notes...");
       emptyCleanup();
+    } finally {
+      global.Element = originalElement;
+      global.setTimeout = originalSetTimeout;
+      global.clearTimeout = originalClearTimeout;
+    }
+  });
+
+  it("re-renders Editor.js notes when save linkifies pasted urls", async () => {
+    const originalElement = global.Element;
+    const originalSetTimeout = global.setTimeout;
+    const originalClearTimeout = global.clearTimeout;
+    class FakeBrowserElement {}
+    const holder = new FakeBrowserElement();
+    holder.dataset = {};
+    let savedNotes = "";
+    let timer = null;
+    let timeoutCount = 0;
+    let editorConfig = null;
+    let renderedData = null;
+    class FakeEditor {
+      constructor(config) {
+        editorConfig = config;
+        config.onReady();
+      }
+      async save() {
+        return {
+          version: "test",
+          blocks: [{ type: "paragraph", data: { text: "Open example.com/docs" } }]
+        };
+      }
+      async render(data) {
+        renderedData = data;
+        editorConfig.onChange();
+      }
+      destroy() {}
+    }
+    global.Element = FakeBrowserElement;
+    global.setTimeout = (handler, delay) => {
+      timeoutCount += 1;
+      timer = { handler, delay };
+      return timer;
+    };
+    global.clearTimeout = () => {
+      timer = null;
+    };
+
+    try {
+      const cleanup = mountTaskNotesEditorJsWithLoader({
+        holder,
+        task: { id: "task-linkify-editorjs", notes: "" },
+        initialHtml: "",
+        onSave: async (notes) => {
+          savedNotes = notes;
+        }
+      }, async () => ({ EditorJS: FakeEditor, Header: class {}, EditorjsList: class {}, Code: class {} }));
+      await Promise.resolve();
+
+      editorConfig.onChange();
+      timer.handler();
+      for (let index = 0; index < 4; index += 1) {
+        await Promise.resolve();
+      }
+
+      assert.ok(JSON.parse(savedNotes).blocks[0].data.text.includes("<a href=\"https://example.com/docs\""));
+      assert.ok(renderedData.blocks[0].data.text.includes("<a href=\"https://example.com/docs\""));
+      assert.strictEqual(timeoutCount, 1);
+      assert.strictEqual(holder.dataset.editorState, "saved");
+      cleanup();
     } finally {
       global.Element = originalElement;
       global.setTimeout = originalSetTimeout;

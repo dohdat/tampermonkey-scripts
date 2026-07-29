@@ -1,25 +1,10 @@
 import { domRefs } from "../constants.js";
-import {
-  TASK_NOTES_ALLOWED_TAGS,
-  TASK_NOTES_INLINE_COMMANDS,
-  TASK_NOTES_TOGGLE_COMMANDS
-} from "./task-notes-constants.js";
-import {
-  buildTaskNotesSanitizedAttributeString,
-  resolveTaskNotesSelectionLinkHref,
-  executeTaskNotesToolbarCommandById
-} from "./task-notes-command-actions.js";
-import {
-  clearLatchedTaskNotesBlockFormatting,
-  queueTaskNotesEmptyEditorFormattingReset,
-  resetTaskNotesEmptyFormattingResetQueue
-} from "./task-notes-block-format.js";
+import { TASK_NOTES_ALLOWED_TAGS, TASK_NOTES_INLINE_COMMANDS, TASK_NOTES_TOGGLE_COMMANDS } from "./task-notes-constants.js";
+import { buildTaskNotesSanitizedAttributeString, resolveTaskNotesSelectionLinkHref, executeTaskNotesToolbarCommandById } from "./task-notes-command-actions.js";
+import { clearLatchedTaskNotesBlockFormatting, queueTaskNotesEmptyEditorFormattingReset, resetTaskNotesEmptyFormattingResetQueue } from "./task-notes-block-format.js";
 import { consumeTaskNotesMouseDownState } from "./task-notes-mousedown-state.js";
 import { createTaskNotesEditorHandlers } from "./task-notes-editor-handlers.js";
-import {
-  resolveTaskNotesCommandState,
-  updateTaskNotesToolbarState
-} from "./task-notes-toolbar-state.js";
+import { resolveTaskNotesCommandState, updateTaskNotesToolbarState } from "./task-notes-toolbar-state.js";
 import {
   closeTaskNotesLinkEditor,
   ensureTaskNotesToolbar,
@@ -32,16 +17,9 @@ import {
   prepareTaskNotesEditorElement
 } from "./task-notes-toolbar.js";
 import { setupTaskNotesEditorListeners } from "./task-notes-listeners.js";
-import {
-  applyTaskNotesToolbarPosition,
-  resetTaskNotesToolbarPosition,
-  resolveTaskNotesSelectionAnchorRect
-} from "./task-notes-toolbar-position.js";
-import {
-  extractTaskNotesEditorJsText,
-  isTaskNotesEditorJsValue,
-  renderTaskNotesEditorJsHtml
-} from "./task-notes-editorjs-data.js";
+import { applyTaskNotesToolbarPosition, resetTaskNotesToolbarPosition, resolveTaskNotesSelectionAnchorRect } from "./task-notes-toolbar-position.js";
+import { extractTaskNotesEditorJsText, isTaskNotesEditorJsValue, renderTaskNotesEditorJsHtml } from "./task-notes-editorjs-data.js";
+import { linkifyTaskNotesText } from "./task-notes-autolink.js";
 
 const TASK_NOTES_ELEMENT_NODE = 1;
 const TASK_NOTES_TEXT_NODE = 3;
@@ -81,8 +59,8 @@ function normalizeNotesHtmlSource(value) {
   return looksLikeHtml(normalized) ? normalized : convertPlainTextNotesToHtml(normalized);
 }
 
-function sanitizeNotesNodes(nodes) {
-  return Array.from(nodes || []).map((node) => sanitizeNotesNode(node)).join("");
+function sanitizeNotesNodes(nodes, options = {}) {
+  return Array.from(nodes || []).map((node) => sanitizeNotesNode(node, options)).join("");
 }
 
 function isSanitizableTextNode(node) {
@@ -109,16 +87,25 @@ function buildSanitizedNotesTag(tagName, innerHtml, attributes = "") {
   return `<${tagName}${attributes}>${innerHtml}</${tagName}>`;
 }
 
-function sanitizeNotesNode(node) {
+function shouldLinkifyTaskNotesChildText(tagName, options) {
+  if (options.linkifyText === false) {return false;}
+  return !["a", "code", "pre"].includes(tagName);
+}
+
+function sanitizeNotesNode(node, options = {}) {
   if (!node) {return "";}
   if (isSanitizableTextNode(node)) {
-    return escapeHtml(node.textContent || "");
+    return options.linkifyText === false
+      ? escapeHtml(node.textContent || "")
+      : linkifyTaskNotesText(node.textContent || "");
   }
   if (!isSanitizableElementNode(node)) {
     return "";
   }
   const allowedTag = resolveAllowedNotesTag(node);
-  const innerHtml = sanitizeNotesNodes(node.childNodes);
+  const innerHtml = sanitizeNotesNodes(node.childNodes, {
+    linkifyText: shouldLinkifyTaskNotesChildText(allowedTag, options)
+  });
   const attributes = buildTaskNotesSanitizedAttributeString(allowedTag, node);
   return buildSanitizedNotesTag(allowedTag, innerHtml, attributes);
 }

@@ -378,6 +378,8 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-notes-editorjs .codex-editor__redactor{padding-bottom:0!important}
 .task-notes-editorjs .ce-block__content,.task-notes-editorjs .ce-toolbar__content{max-width:none;margin:0}
 .task-notes-editorjs .ce-paragraph,.task-notes-editorjs .ce-header,.task-notes-editorjs .cdx-list,.task-notes-editorjs .ce-code__textarea{color:var(--color-slate-100)}
+.task-notes-editorjs a{color:var(--color-lime-300);text-decoration:underline;text-decoration-color:var(--color-lime-400);text-underline-offset:2px;word-break:break-word}
+.task-notes-editorjs a:hover,.task-notes-editorjs a:focus-visible{color:var(--color-lime-200);text-decoration-color:var(--color-lime-300)}
 .task-notes-editorjs h1.ce-header{font-size:var(--font-size-lg);font-weight:var(--font-weight-bold);line-height:var(--line-height-tight)}
 .task-notes-editorjs h2.ce-header{font-size:var(--font-size-base-plus);font-weight:var(--font-weight-bold);line-height:var(--line-height-tight)}
 .task-notes-editorjs h3.ce-header{font-size:var(--font-size-base);font-weight:var(--font-weight-bold);line-height:var(--line-height-snug)}

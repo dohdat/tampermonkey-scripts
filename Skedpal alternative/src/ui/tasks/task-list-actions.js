@@ -587,7 +587,7 @@ export async function handleTaskListClick(event, options = {}) {
     event.target.closest?.("[data-view-task-attachments]") ||
     event.target.closest?.("button") ||
     null;
-  if (!btn) {return;}
+  if (!btn) {return false;}
   const action = parseTaskListClick(btn);
   const handlers = [
     () => handleAddTaskRowClick(btn),
@@ -604,8 +604,9 @@ export async function handleTaskListClick(event, options = {}) {
   ];
   for (const handler of handlers) {
     const handled = await handler();
-    if (handled) {return;}
+    if (handled) {return true;}
   }
+  return false;
 }
 
 export function handleTaskListInput(event) {

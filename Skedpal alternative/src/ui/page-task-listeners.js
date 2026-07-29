@@ -198,12 +198,28 @@ function handleDocumentTaskSelectionKeydown(event) {
   handleTaskSelectionKeydown(event, { closeBulkEditBanner });
 }
 
+function stopTaskCardButtonClickPropagation(event) {
+  const target = event?.target;
+  if (!target?.closest?.('[data-test-skedpal="task-card"]') || !target.closest("button, [data-view-task-attachments]")) {return;}
+  event.stopPropagation?.();
+}
+
+function handleTaskNotesButtonCaptureClick(event) {
+  if (!event?.target?.closest?.('[data-test-skedpal="task-notes-btn"]')) {return;}
+  event.preventDefault?.(); event.stopPropagation?.(); void handleTaskListClick(event);
+}
+
+async function handleTaskListActionClick(event, options = {}) {
+  stopTaskCardButtonClickPropagation(event);
+  if (await handleTaskListClick(event, options)) {event.stopPropagation?.();}
+}
+
 async function handleTaskListClickEvent(event) {
   if (handleTaskSelectionClick(event)) {return;}
   if (handleTaskTitleClick(event)) {return;}
   if (await handleAddTaskGrammarClick(event)) {return;}
   if (handleAddTaskLiteralClick(event)) {return;}
-  await handleTaskListClick(event);
+  await handleTaskListActionClick(event);
 }
 
 function handleTaskListInputEvent(event) {
@@ -217,7 +233,7 @@ function handleTaskListDoubleClickEvent(event) {
 
 async function handleTodayListClickEvent(event) {
   if (handleTaskTitleClick(event)) {return;}
-  await handleTaskListClick(event);
+  await handleTaskListActionClick(event);
 }
 
 function handleTodayListInputEvent(event) { handleTaskListInput(event); }
@@ -237,7 +253,7 @@ async function handleReportListClickEvent(event) {
   if (handleReportRepeatMoreToggleClick(event)) {return;}
   if (handleReportRepeatTaskClick(event)) {return;}
   if (handleTaskTitleClick(event)) {return;}
-  await handleTaskListClick(event, { switchView: false });
+  await handleTaskListActionClick(event, { switchView: false });
 }
 
 function handleReportListInputEvent(event) {
@@ -516,6 +532,7 @@ function setupTaskLists(cleanupFns) {
   setupTaskSelectionDocumentClick(cleanupFns);
   if (taskList) {
     taskList.addEventListener("mousedown", handleTaskSelectionPointerDown, true);
+    taskList.addEventListener("click", handleTaskNotesButtonCaptureClick, true);
     taskList.addEventListener("click", handleTaskListClickEvent);
     taskList.addEventListener("dblclick", handleTaskListDoubleClickEvent);
     taskList.addEventListener("contextmenu", handleTaskContextMenu);
@@ -525,6 +542,7 @@ function setupTaskLists(cleanupFns) {
     taskList.addEventListener("mouseup", handleAddTaskInputSelection);
     taskList.addEventListener("focusout", handleAddTaskInputSelection);
     cleanupFns.push(() => taskList.removeEventListener("mousedown", handleTaskSelectionPointerDown, true));
+    cleanupFns.push(() => taskList.removeEventListener("click", handleTaskNotesButtonCaptureClick, true));
     cleanupFns.push(() => taskList.removeEventListener("click", handleTaskListClickEvent));
     cleanupFns.push(() => taskList.removeEventListener("dblclick", handleTaskListDoubleClickEvent));
     cleanupFns.push(() => taskList.removeEventListener("contextmenu", handleTaskContextMenu));
@@ -535,9 +553,11 @@ function setupTaskLists(cleanupFns) {
     cleanupFns.push(() => taskList.removeEventListener("focusout", handleAddTaskInputSelection));
   }
   if (todayList) {
+    todayList.addEventListener("click", handleTaskNotesButtonCaptureClick, true);
     todayList.addEventListener("click", handleTodayListClickEvent);
     todayList.addEventListener("dblclick", handleTodayListDoubleClickEvent);
     todayList.addEventListener("input", handleTodayListInputEvent);
+    cleanupFns.push(() => todayList.removeEventListener("click", handleTaskNotesButtonCaptureClick, true));
     cleanupFns.push(() => todayList.removeEventListener("click", handleTodayListClickEvent));
     cleanupFns.push(() =>
       todayList.removeEventListener("dblclick", handleTodayListDoubleClickEvent)
@@ -545,6 +565,7 @@ function setupTaskLists(cleanupFns) {
     cleanupFns.push(() => todayList.removeEventListener("input", handleTodayListInputEvent));
   }
   if (reportList) {
+    reportList.addEventListener("click", handleTaskNotesButtonCaptureClick, true);
     reportList.addEventListener("click", handleReportListClickEvent);
     reportList.addEventListener("dblclick", handleReportListDoubleClickEvent);
     reportList.addEventListener("input", handleReportListInputEvent);
@@ -553,6 +574,7 @@ function setupTaskLists(cleanupFns) {
     reportList.addEventListener("dragleave", handleReportRepeatTaskDragLeave);
     reportList.addEventListener("drop", handleReportRepeatTaskDrop);
     reportList.addEventListener("dragend", handleReportRepeatTaskDragEnd);
+    cleanupFns.push(() => reportList.removeEventListener("click", handleTaskNotesButtonCaptureClick, true));
     cleanupFns.push(() => reportList.removeEventListener("click", handleReportListClickEvent));
     cleanupFns.push(() =>
       reportList.removeEventListener("dblclick", handleReportListDoubleClickEvent)

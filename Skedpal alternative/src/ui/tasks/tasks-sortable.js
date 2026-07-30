@@ -18,7 +18,7 @@ import { buildSortContext, getSortDropOrderContext } from "./task-sort-drop-cont
 import { buildTaskSubtaskDropUpdates } from "./task-subtask-drop-updates.js";
 import { clearTaskReorderDropPreview, isTaskReorderPointerOnDraggedTask, updateTaskReorderDropPreview } from "./task-reorder-drop-preview.js";
 import { clearTaskSubtaskDropPreview, getActiveTaskSubtaskDropPreviewTargetId, handleTaskSubtaskDropPreviewDragOver, updateTaskSubtaskDropPreview } from "./task-subtask-drop-preview.js";
-import { handleTaskSortableDeselect, handleTaskSortableSelect } from "./task-sortable-selection.js";
+import { clearTaskSelectionForUnselectedSortableDrag, handleTaskSortableDeselect, handleTaskSortableSelect } from "./task-sortable-selection.js";
 const getTaskList = () => domRefs.taskList;
 let multiDragMounted = false;
 let activeTaskSortableMoveEvent = null;
@@ -56,7 +56,7 @@ export function setTaskSortablesEnabled(enabled) {
 }
 
 export { ensureSortableStyles } from "../sortable-styles.js";
-export { handleTaskSortableDeselect, handleTaskSortableSelect } from "./task-sortable-selection.js";
+export { clearTaskSelectionForUnselectedSortableDrag, handleTaskSortableDeselect, handleTaskSortableSelect } from "./task-sortable-selection.js";
 export {
   buildOutdentUpdates,
   findIndentParentId,
@@ -511,6 +511,7 @@ function handleTaskSortableStart(event, taskList) {
   toggleZoneHighlight(event.from, true);
   activeTaskSortableMoveEvent = event;
   activeTaskSortableItem = getSortableEventItem(event);
+  clearTaskSelectionForUnselectedSortableDrag(event);
   activeTaskSortableMovedMultiple = didSortableEventMoveMultipleTasks(event);
   document.addEventListener("dragover", handleTaskSortableDocumentDragOver, true);
   suppressTaskDragTooltips(event);

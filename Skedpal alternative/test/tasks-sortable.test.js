@@ -705,6 +705,75 @@ describe("task sortable", () => {
     }
   });
 
+  it("clears existing task selection when dragging an unselected task", async () => {
+    installTasksSortableDomStubs();
+    const selectedClass = "sortable-selected";
+    const selected = new FakeSortableNode({ taskId: "selected" });
+    const dragged = new FakeSortableNode({ taskId: "dragged" });
+    const originalSelection = state.taskSelectionIds;
+    const originalAnchor = state.taskSelectionAnchorId;
+    const originalTaskList = domRefs.taskList;
+
+    try {
+      state.taskSelectionIds = new Set(["selected"]);
+      state.taskSelectionAnchorId = "selected";
+      selected.classList.add(selectedClass);
+      domRefs.taskList = { querySelectorAll: () => [selected, dragged] };
+      const { clearTaskSelectionForUnselectedSortableDrag } = await import(
+        "../src/ui/tasks/tasks-sortable.js"
+      );
+
+      assert.strictEqual(
+        clearTaskSelectionForUnselectedSortableDrag({ item: dragged }),
+        true
+      );
+
+      assert.deepStrictEqual([...state.taskSelectionIds], []);
+      assert.strictEqual(state.taskSelectionAnchorId, "");
+      assert.strictEqual(selected.classList.contains(selectedClass), false);
+    } finally {
+      state.taskSelectionIds = originalSelection;
+      state.taskSelectionAnchorId = originalAnchor;
+      domRefs.taskList = originalTaskList;
+      installTasksSortableDomStubs();
+    }
+  });
+
+  it("keeps selection when dragging a selected task", async () => {
+    installTasksSortableDomStubs();
+    const selectedClass = "sortable-selected";
+    const dragged = new FakeSortableNode({ taskId: "dragged" });
+    const selectedPeer = new FakeSortableNode({ taskId: "selected-peer" });
+    const originalSelection = state.taskSelectionIds;
+    const originalAnchor = state.taskSelectionAnchorId;
+    const originalTaskList = domRefs.taskList;
+
+    try {
+      state.taskSelectionIds = new Set(["dragged", "selected-peer"]);
+      state.taskSelectionAnchorId = "dragged";
+      dragged.classList.add(selectedClass);
+      selectedPeer.classList.add(selectedClass);
+      domRefs.taskList = { querySelectorAll: () => [dragged, selectedPeer] };
+      const { clearTaskSelectionForUnselectedSortableDrag } = await import(
+        "../src/ui/tasks/tasks-sortable.js"
+      );
+
+      assert.strictEqual(
+        clearTaskSelectionForUnselectedSortableDrag({ item: dragged }),
+        false
+      );
+
+      assert.deepStrictEqual([...state.taskSelectionIds], ["dragged", "selected-peer"]);
+      assert.strictEqual(dragged.classList.contains(selectedClass), true);
+      assert.strictEqual(selectedPeer.classList.contains(selectedClass), true);
+    } finally {
+      state.taskSelectionIds = originalSelection;
+      state.taskSelectionAnchorId = originalAnchor;
+      domRefs.taskList = originalTaskList;
+      installTasksSortableDomStubs();
+    }
+  });
+
   it("mirrors Sortable-selected cards on select", async () => {
     const selectedClass = "sortable-selected";
     const staleSelected = new FakeSortableNode({ taskId: "stale-selected" });

@@ -1609,6 +1609,7 @@ describe("task card", () => {
     const editMenuBtn = findByTestAttr(card, "task-menu-edit");
     const favoriteMenuBtn = findByTestAttr(card, "task-menu-favorite");
     assert.strictEqual(priorityBtn.dataset.taskMenuPanelToggle, "priority");
+    assert.strictEqual(priorityBtn.className.includes("task-action-menu-item"), true);
     assert.strictEqual(durationBtn.dataset.taskMenuPanelToggle, "duration");
     assert.strictEqual(minDurationBtn.dataset.taskMenuPanelToggle, "min-duration");
     assert.strictEqual(startFromBtn.dataset.taskMenuPanelToggle, "start-from");
@@ -1620,6 +1621,8 @@ describe("task card", () => {
     assert.ok(holdBtn.innerHTML.includes("Put on hold"));
     assert.strictEqual(completionModalBtn.dataset.openCompletionModal, task.id);
     assert.strictEqual(favoriteMenuBtn.dataset.favoriteTask, task.id);
+    assert.strictEqual(favoriteMenuBtn.className.includes("task-action-menu-item"), true);
+    assert.strictEqual(holdBtn.className.includes("task-action-menu-item"), true);
     assert.strictEqual(favoriteMenuBtn.innerHTML.includes("Favorite"), true);
     assert.strictEqual(editMenuBtn.style.borderColor, themeColors.green500);
     assert.strictEqual(editMenuBtn.style.color, themeColors.green500);

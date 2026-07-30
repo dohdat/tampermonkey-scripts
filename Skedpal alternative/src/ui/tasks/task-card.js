@@ -233,7 +233,7 @@ function buildTaskActionButton({ label, dataset, iconSvg, testAttr, color }) {
   });
   btn.setAttribute("role", "menuitem");
   btn.className =
-    "flex w-full items-center gap-2 rounded-lg border-slate-800 px-2 py-1 text-left text-xs text-slate-200 hover:border-lime-400";
+    "task-action-menu-item flex w-full items-center gap-2 rounded-lg border-slate-800 px-2 py-1 text-left text-xs text-slate-200 hover:border-lime-400";
   btn.setAttribute("data-skedpal-tooltip", label);
   btn.setAttribute("data-test-skedpal", testAttr);
   btn.innerHTML = `${iconSvg}<span>${label}</span>`;

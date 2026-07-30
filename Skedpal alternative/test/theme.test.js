@@ -81,6 +81,10 @@ describe("theme", () => {
     assert.strictEqual(themeVars["--size-3px"], "3px");
   });
 
+  it("defines the 28px size token used by notes actions", () => {
+    assert.strictEqual(themeVars["--size-28px"], "28px");
+  });
+
   it("no-ops when the target is missing or has no ownerDocument", () => {
     assert.doesNotThrow(() => applyTheme(null));
     const orphan = new FakeElement("div");

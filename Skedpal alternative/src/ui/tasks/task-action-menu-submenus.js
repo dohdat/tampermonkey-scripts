@@ -59,7 +59,7 @@ function buildTaskActionSubmenuToggle({
   btn.setAttribute("aria-haspopup", "true");
   btn.setAttribute("aria-expanded", "false");
   btn.className =
-    "flex w-full items-center gap-2 rounded-lg border-slate-800 px-2 py-1 text-left text-xs text-slate-200 hover:border-lime-400";
+    "task-action-menu-item flex w-full items-center gap-2 rounded-lg border-slate-800 px-2 py-1 text-left text-xs text-slate-200 hover:border-lime-400";
   btn.setAttribute("data-test-skedpal", testAttr);
   if (color) {
     btn.style.color = color;
@@ -160,7 +160,7 @@ function buildTaskActionSubmenuOptionButton({
     btn.setAttribute(getTaskActionDatasetAttrName(key), value);
   });
   btn.className =
-    "flex w-full items-center rounded-lg border border-transparent px-2 py-1 text-left text-xs text-slate-200 hover:border-lime-400";
+    "task-action-menu-item flex w-full items-center rounded-lg border border-transparent px-2 py-1 text-left text-xs text-slate-200 hover:border-lime-400";
   btn.setAttribute("data-test-skedpal", testAttr);
   btn.textContent = label;
   btn.disabled = disabled;

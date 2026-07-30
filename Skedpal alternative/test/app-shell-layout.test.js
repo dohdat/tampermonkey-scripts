@@ -796,6 +796,17 @@ describe("app shell layout", () => {
     assert.ok(css.includes(".favorite-context-menu__item:hover,.favorite-context-menu__item:focus-visible{background:rgba(var(--color-lime-400-rgb), .12);color:var(--color-lime-200);outline:none}"));
   });
 
+  it("styles task action menu rows on hover and open submenu state", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes(".task-action-menu-item:hover,.task-action-menu-item:focus-visible,.task-action-menu-item.task-actions-submenu-toggle-open{border-color:transparent!important;background:rgba(var(--color-lime-400-rgb),.12)!important;outline:none}")
+    );
+    assert.ok(
+      css.includes(".task-action-menu-item:focus-visible{box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.28)}")
+    );
+  });
+
   it("registers right-click removal for sidebar favorites", () => {
     const listeners = readProjectFile("src", "ui", "page-listeners.js");
     const sidebarListeners = readProjectFile("src", "ui", "favorite-sidebar-listeners.js");

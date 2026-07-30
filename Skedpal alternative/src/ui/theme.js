@@ -200,6 +200,7 @@ export const themeVars = {
   "--size-24px": "24px",
   "--size-25px": "25px",
   "--size-26px": "26px",
+  "--size-28px": "28px",
   "--size-30px": "30px",
   "--size-35px": "35px",
   "--size-38px": "38px",

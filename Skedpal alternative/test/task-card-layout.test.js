@@ -207,10 +207,13 @@ describe("task card layout styles", () => {
       css.includes(".task-notes-section__body{position:relative;padding:var(--space-0-45) var(--space-1) var(--space-0-75)}")
     );
     assert.ok(
-      css.includes(".task-notes-section__actions{position:absolute;right:var(--space-0-65);top:var(--space-0-65);z-index:2;display:flex;align-items:center;gap:var(--space-0-35)}")
+      css.includes(".task-notes-section__actions{position:absolute;right:var(--space-0-65);top:var(--space-0-45);z-index:2;display:flex;align-items:center;gap:var(--space-0-35)}")
     );
     assert.ok(
-      css.includes(".task-notes-section__action{display:inline-flex;align-items:center;justify-content:center;width:var(--size-28px);height:var(--size-28px);border:0;border-radius:var(--radius-ui-sm);")
+      css.includes(".task-notes-section__action{display:inline-flex;align-items:center;justify-content:center;width:var(--size-28px);height:var(--size-28px);border:0;border-radius:var(--radius-ui-sm);background:transparent;color:var(--color-slate-400);box-shadow:none}")
+    );
+    assert.ok(
+      css.includes(".task-notes-section__action:hover{background:rgba(var(--color-white-rgb),.08);color:var(--color-slate-100)}")
     );
     assert.ok(
       css.includes(".task-notes-editorjs{position:relative;min-height:var(--size-36px);padding-left:calc(var(--size-38px) + var(--space-0-35));padding-right:calc((var(--size-28px) * 2) + var(--space-1));color:var(--color-slate-100)}")
@@ -237,7 +240,10 @@ describe("task card layout styles", () => {
       css.includes(".task-notes-editorjs h3.ce-header{font-size:var(--font-size-base);font-weight:var(--font-weight-bold);line-height:var(--line-height-snug)}")
     );
     assert.ok(
-      css.includes(".task-notes-editorjs .ce-block--selected .ce-block__content,.task-notes-editorjs .ce-block--focused .ce-block__content{background:rgba(var(--color-slate-600-rgb),.72)!important;color:var(--color-white)!important}")
+      css.includes(".task-notes-editorjs .ce-block--selected,.task-notes-editorjs .ce-block--focused{margin-right:calc(((var(--size-28px) * 2) + var(--space-1)) * -1);padding-right:calc((var(--size-28px) * 2) + var(--space-1));border-radius:0 var(--radius-ui-sm) var(--radius-ui-sm) 0;background:linear-gradient(90deg,rgba(var(--color-slate-600-rgb),.72) 0,rgba(var(--color-slate-600-rgb),.72) calc(100% - ((var(--size-28px) * 2) + var(--space-1))),rgba(var(--color-slate-600-rgb),.32) calc(100% - var(--size-38px)),rgba(var(--color-slate-600-rgb),.12) 100%)!important}")
+    );
+    assert.ok(
+      css.includes(".task-notes-editorjs .ce-block--selected .ce-block__content,.task-notes-editorjs .ce-block--focused .ce-block__content{background:transparent!important;color:var(--color-white)!important}")
     );
     assert.ok(
       css.includes(".task-notes-editorjs .ce-toolbar__plus,.task-notes-editorjs .ce-toolbar__settings-btn{width:var(--size-24px);height:var(--size-24px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.72);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.56);color:rgba(var(--color-slate-300-rgb),.72);box-shadow:none;opacity:.72}")

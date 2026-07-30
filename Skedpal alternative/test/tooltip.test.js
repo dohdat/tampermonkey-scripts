@@ -632,6 +632,26 @@ describe("tooltip controller", () => {
     assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
   });
 
+  it("hides stale pointer tooltips when the pointer moves onto a non-tooltip target", () => {
+    initTooltipController();
+    const button = global.document.createElement("button");
+    const plain = global.document.createElement("div");
+    button.setAttribute("data-skedpal-tooltip", "Close bulk edit");
+    global.document.body.appendChild(button);
+    global.document.body.appendChild(plain);
+
+    global.document._dispatch("mouseover", { target: button });
+    flushTimers();
+
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.strictEqual(tooltip.children[0].textContent, "Close bulk edit");
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+
+    global.document._dispatch("mousemove", { target: plain });
+
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+  });
+
   it("hides the tooltip on escape, pointerdown, and when the anchor is removed", () => {
     initTooltipController();
     const button = global.document.createElement("button");

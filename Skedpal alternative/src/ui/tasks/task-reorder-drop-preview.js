@@ -12,6 +12,7 @@ import {
 import { state } from "../state/page-state.js";
 import { getTaskAndDescendants, isStartFromNotToday } from "../utils.js";
 import { isPointerOnTaskReorderControl } from "./task-drag-handle-hit-test.js";
+import { buildCardPreviewTarget, buildDraggedOverlayTopPreviewTarget } from "./task-reorder-drop-overlay.js";
 import { resolveTaskDropTargetMeta } from "./task-drop-target-meta.js";
 import { getSelectedTaskIds } from "./task-selection-utils.js";
 import { isPointerInTaskCardBody } from "./task-subtask-drop-preview.js";
@@ -371,48 +372,6 @@ function isNoopReorderPreview({ evt, zone, movedSubtreeIds, targetOrderIds, drop
   return previewOrderIds.join("\0") === originalOrderIds.join("\0");
 }
 
-function buildCardPreviewTarget({
-  evt,
-  card,
-  zone,
-  pointerY,
-  movedSubtreeIds,
-  targetOrderIds,
-  targetSection,
-  targetSubsection,
-  targetParent
-}) {
-  const position = isPointerBeforeCard(card, pointerY) ? "before" : "after";
-  const dropBeforeId = position === "before"
-    ? card.dataset.taskId
-    : getNextTaskIdAfterCard(card, movedSubtreeIds);
-  if (isNoopReorderPreview({ evt, zone, movedSubtreeIds, targetOrderIds, dropBeforeId })) {
-    return null;
-  }
-  return {
-    card,
-    zone,
-    position,
-    dropBeforeId,
-    targetOrderIds,
-    targetSection,
-    targetSubsection,
-    targetParent
-  };
-}
-
-function getNextTaskIdAfterCard(card, movedSubtreeIds) {
-  let node = card?.nextElementSibling || null;
-  while (node) {
-    const taskId = node.dataset?.taskId || "";
-    if (taskId && !movedSubtreeIds.has(taskId) && !isHiddenTaskDropNode(node)) {
-      return taskId;
-    }
-    node = node.nextElementSibling || null;
-  }
-  return null;
-}
-
 function isFutureStartSeparator(node) {
   return node?.getAttribute?.("data-test-skedpal") === TASK_FUTURE_START_SEPARATOR_TEST_ID;
 }
@@ -527,7 +486,6 @@ function buildPreviewTarget(evt, originalEvent) {
     return null;
   }
   const { zone, boundary } = getPreviewZoneContext(evt, originalEvent, card);
-  if (pointerOnMovedTask && !boundary) {return null;}
   if (!zone) {return null;}
   const isBottomAddTaskBoundary = !card && boundary === "bottom" && getAddTaskRowFromZone(zone);
   if (shouldBlockFutureStartReorder(evt, zone, card, originalEvent, isBottomAddTaskBoundary)) {
@@ -535,6 +493,23 @@ function buildPreviewTarget(evt, originalEvent) {
   }
   const { targetSection, targetSubsection, targetParent } = resolveTaskDropTargetMeta(zone);
   const targetOrderIds = getTaskIdsFromZoneDom(zone, movedSubtreeIds);
+  if (pointerOnMovedTask && !boundary) {
+    return buildDraggedOverlayTopPreviewTarget({
+      evt,
+      originalEvent,
+      zone,
+      movedSubtreeIds,
+      targetOrderIds,
+      targetSection,
+      targetSubsection,
+      targetParent,
+      getTaskCard,
+      getTaskCardsFromZoneDom,
+      isPointerBeforeCard,
+      shouldSkipTaskReorderCardPreview,
+      isNoopReorderPreview
+    });
+  }
   if (!card) {
     return buildZoneOnlyPreviewTarget({
       evt,
@@ -556,7 +531,10 @@ function buildPreviewTarget(evt, originalEvent) {
     targetOrderIds,
     targetSection,
     targetSubsection,
-    targetParent
+    targetParent,
+    isHiddenTaskDropNode,
+    isPointerBeforeCard,
+    isNoopReorderPreview
   });
 }
 

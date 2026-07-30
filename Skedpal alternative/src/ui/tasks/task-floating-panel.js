@@ -21,6 +21,11 @@ function setPanelAriaHidden(panel, hidden) {
   panel.setAttribute("aria-hidden", hidden ? "true" : "false");
 }
 
+function setPanelPointerEvents(panel, enabled) {
+  if (!panel?.style) {return;}
+  panel.style.pointerEvents = enabled ? "" : "none";
+}
+
 function applyTaskFloatingPanelState(panel, visible) {
   if (!panel?.classList) {return;}
   panel.classList.remove(
@@ -395,6 +400,7 @@ export function showTaskFloatingPanel(panel, options = {}) {
   scheduleTaskFloatingPanelSync();
   panel.classList?.remove("hidden");
   setPanelAriaHidden(panel, false);
+  setPanelPointerEvents(panel, true);
   if (options.instant) {
     applyTaskFloatingPanelState(panel, true);
     return;
@@ -415,6 +421,7 @@ export function hideTaskFloatingPanel(panel, options = {}) {
   scheduleTaskFloatingPanelSync();
   clearTaskFloatingPanelHideTimer(panel);
   setPanelAriaHidden(panel, true);
+  setPanelPointerEvents(panel, false);
   applyTaskFloatingPanelState(panel, false);
   if (options.instant) {
     panel.classList?.add("hidden");

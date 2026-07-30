@@ -532,17 +532,28 @@ function handleTaskSortableStart(event, taskList) {
 
 export function syncTaskDropPreviewsForEnd(event) {
   const syncedSubtaskDrop = syncTaskSubtaskDropPreviewForEnd(event);
+  const didMoveDom = didSortableEventMoveDom(event);
+  const reorderDropTarget = didMoveDom ? null : syncTaskReorderDropPreviewForEnd(event);
+  const shouldUseReorderDropTarget = isBeforeFirstReorderDropTarget(reorderDropTarget);
+  if (reorderDropTarget && !shouldUseReorderDropTarget) {
+    clearTaskReorderDropPreview();
+  }
   const pointerOnDraggedTask = !syncedSubtaskDrop && isTaskReorderPointerOnDraggedTask(
     activeTaskSortableMoveEvent || event,
     event?.originalEvent || null
   );
-  const skipReorder = pointerOnDraggedTask && !didSortableEventMoveDom(event);
+  const skipReorder = pointerOnDraggedTask && !didMoveDom && !shouldUseReorderDropTarget;
   const subtaskDropTargetId = getActiveTaskSubtaskDropPreviewTargetId();
   return {
     subtaskDropTargetId,
-    reorderDropTarget: null,
+    reorderDropTarget: shouldUseReorderDropTarget ? reorderDropTarget : null,
     skipReorder
   };
+}
+
+function isBeforeFirstReorderDropTarget(reorderDropTarget) {
+  const firstTargetId = reorderDropTarget?.targetOrderIds?.[0] || "";
+  return Boolean(firstTargetId && reorderDropTarget?.dropBeforeId === firstTargetId);
 }
 
 export function syncTaskSelectionAfterSortableEnd() {

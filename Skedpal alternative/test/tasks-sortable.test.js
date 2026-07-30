@@ -1742,6 +1742,94 @@ describe("task sortable", () => {
     }
   });
 
+  it("uses a before-first reorder target when Sortable reports no DOM movement at the top", async () => {
+    installTasksSortableDomStubs();
+    const {
+      destroyTaskSortables,
+      syncTaskDropPreviewsForEnd
+    } = await import("../src/ui/tasks/tasks-sortable.js");
+    const { clearTaskReorderDropPreview } = await import("../src/ui/tasks/task-reorder-drop-preview.js");
+    const { clearTaskSubtaskDropPreview } = await import("../src/ui/tasks/task-subtask-drop-preview.js");
+    const originalTasks = state.tasksCache;
+    const originalSelection = state.taskSelectionIds;
+    const originalDocument = global.document;
+    const first = new FakeSortableNode({ taskId: "first" });
+    const dragged = new FakeSortableNode({ taskId: "dragged" });
+    const last = new FakeSortableNode({ taskId: "last" });
+    const firstHandle = new FakeSortableNode({ taskDragHandle: "first" });
+    const zone = new FakeSortableNode({ dropSection: "section-1" });
+    zone.children = [first, dragged, last];
+    first.nextElementSibling = dragged;
+    dragged.previousElementSibling = first;
+    dragged.nextElementSibling = last;
+    last.previousElementSibling = dragged;
+    first.setAttribute("data-test-skedpal", "task-card");
+    dragged.setAttribute("data-test-skedpal", "task-card");
+    last.setAttribute("data-test-skedpal", "task-card");
+    first.getBoundingClientRect = () => ({ top: 20, height: 40, left: 100, width: 400 });
+    firstHandle.getBoundingClientRect = () => ({ top: 20, height: 40, left: 100, width: 32 });
+    first.closest = (selector) => {
+      if (selector === '[data-test-skedpal="task-card"]') {return first;}
+      return selector === "[data-drop-section]" ? zone : null;
+    };
+    dragged.closest = (selector) => {
+      if (selector === '[data-test-skedpal="task-card"]') {return dragged;}
+      return selector === "[data-drop-section]" ? zone : null;
+    };
+    last.closest = (selector) => {
+      if (selector === '[data-test-skedpal="task-card"]') {return last;}
+      return selector === "[data-drop-section]" ? zone : null;
+    };
+    first.querySelector = (selector) => (
+      selector.includes('[data-test-skedpal="task-drag-handle"]') ||
+      selector.includes("[data-task-drag-handle]")
+        ? firstHandle
+        : null
+    );
+
+    try {
+      state.tasksCache = [
+        { id: "first", title: "First", section: "section-1", order: 1 },
+        { id: "dragged", title: "Dragged", section: "section-1", order: 2 },
+        { id: "last", title: "Last", section: "section-1", order: 3 }
+      ];
+      state.taskSelectionIds = new Set();
+      global.document = {
+        ...originalDocument,
+        elementsFromPoint: () => [dragged],
+        querySelectorAll: () => []
+      };
+
+      const dropTargets = syncTaskDropPreviewsForEnd({
+        item: dragged,
+        dragged,
+        related: first,
+        to: zone,
+        from: zone,
+        oldIndex: 1,
+        newIndex: 1,
+        originalEvent: { clientX: 112, clientY: 30, target: dragged }
+      });
+
+      assert.strictEqual(dropTargets.skipReorder, false);
+      assert.deepStrictEqual(dropTargets.reorderDropTarget, {
+        dropBeforeId: "first",
+        targetOrderIds: ["first", "last"],
+        targetSection: "section-1",
+        targetSubsection: "",
+        targetParent: ""
+      });
+      assert.strictEqual(first.dataset.reorderDropPreview, "before");
+    } finally {
+      global.document = originalDocument;
+      clearTaskReorderDropPreview();
+      clearTaskSubtaskDropPreview();
+      destroyTaskSortables();
+      state.tasksCache = originalTasks;
+      state.taskSelectionIds = originalSelection;
+    }
+  });
+
   it("indents the active Sortable preview to the inferred nested drop depth", async () => {
     installTasksSortableDomStubs();
     const {

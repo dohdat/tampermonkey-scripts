@@ -795,6 +795,46 @@ describe("task subtask drop preview", () => {
     }
   });
 
+  it("uses the related first card when the dragged card covers the top drop slot", () => {
+    const originalDocument = global.document;
+    const first = new FakeTaskCard("first", { top: 20, height: 40, left: 100, width: 400 });
+    const dragged = new FakeTaskCard("dragged", { top: 70, height: 40, left: 100, width: 400 });
+    const last = new FakeTaskCard("last", { top: 120, height: 40, left: 100, width: 400 });
+    const zone = new FakeTaskZone({ dropSection: "section-1" });
+    zone.children = [first, dragged, last];
+    first.nextElementSibling = dragged;
+    dragged.previousElementSibling = first;
+    dragged.nextElementSibling = last;
+    last.previousElementSibling = dragged;
+    first.closest = buildTaskCardClosest(first, zone);
+    dragged.closest = (selector) => {
+      if (selector === '[data-test-skedpal="task-card"]') {return dragged;}
+      return selector === "[data-drop-section]" ? zone : null;
+    };
+    last.closest = buildTaskCardClosest(last, zone);
+    state.tasksCache = [{ id: "first" }, { id: "dragged" }, { id: "last" }];
+
+    try {
+      global.document = { elementsFromPoint: () => [dragged] };
+      const preview = updateTaskReorderDropPreview(
+        { dragged, related: first, to: zone },
+        { clientX: 112, clientY: 30, target: dragged }
+      );
+
+      assert.deepStrictEqual(preview, {
+        dropBeforeId: "first",
+        targetOrderIds: ["first", "last"],
+        targetSection: "section-1",
+        targetSubsection: "",
+        targetParent: ""
+      });
+      assert.strictEqual(first.dataset.reorderDropPreview, "before");
+    } finally {
+      global.document = originalDocument;
+      clearTaskReorderDropPreview();
+    }
+  });
+
   it("does not reuse stale related card over invalid space in a populated zone", () => {
     const originalDocument = global.document;
     const dragged = new FakeTaskCard("dragged", { top: 140, height: 28 });

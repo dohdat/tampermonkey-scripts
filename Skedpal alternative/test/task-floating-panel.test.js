@@ -92,6 +92,7 @@ function createFakePanel(initialValues = ["hidden", "opacity-0", "translate-y-2"
   return {
     classList: new FakeClassList(initialValues),
     attributes: {},
+    style: {},
     setAttribute(name, value) {
       this.attributes[name] = value;
     }
@@ -145,11 +146,13 @@ describe("task floating panel", () => {
     assert.strictEqual(panel.classList.contains("hidden"), false);
     assert.strictEqual(panel.classList.contains("opacity-100"), true);
     assert.strictEqual(panel.attributes["aria-hidden"], "false");
+    assert.strictEqual(panel.style.pointerEvents, "");
 
     hideTaskFloatingPanel(panel);
     assert.strictEqual(panel.classList.contains("hidden"), true);
     assert.strictEqual(panel.classList.contains("opacity-0"), true);
     assert.strictEqual(panel.attributes["aria-hidden"], "true");
+    assert.strictEqual(panel.style.pointerEvents, "none");
   });
 
   it("uses the animated path when requestAnimationFrame is available", () => {
@@ -188,6 +191,7 @@ describe("task floating panel", () => {
     hideTaskFloatingPanel(panel);
     assert.strictEqual(panel.classList.contains("hidden"), false);
     assert.strictEqual(panel.classList.contains("opacity-0"), true);
+    assert.strictEqual(panel.style.pointerEvents, "none");
 
     const pendingHide = [...timeouts.values()][0];
     pendingHide?.();
@@ -219,10 +223,12 @@ describe("task floating panel", () => {
     assert.strictEqual(panel.classList.contains("hidden"), false);
     assert.strictEqual(panel.classList.contains("opacity-100"), true);
     assert.strictEqual(panel.classList.contains("translate-y-0"), true);
+    assert.strictEqual(panel.style.pointerEvents, "");
 
     hideTaskFloatingPanel(panel, { instant: true });
     assert.strictEqual(panel.classList.contains("hidden"), true);
     assert.strictEqual(panel.classList.contains("opacity-0"), true);
+    assert.strictEqual(panel.style.pointerEvents, "none");
     assert.strictEqual(timeouts.size, 0);
   });
 

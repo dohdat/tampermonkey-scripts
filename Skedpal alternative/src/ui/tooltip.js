@@ -373,7 +373,13 @@ function handleDocumentMouseMove(event) {
 
 function handlePointerTooltipTarget(event) {
   const target = findTooltipTarget(event?.target || null);
-  if (!target) {return;}
+  if (!target) {
+    clearPendingPointerTooltip();
+    if (tooltipState.activeMode === "pointer") {
+      hideTooltip();
+    }
+    return;
+  }
   clearPendingPointerHide();
   if (tooltipState.activeAnchor === target && tooltipState.activeMode === "pointer") {
     positionTooltip(target);

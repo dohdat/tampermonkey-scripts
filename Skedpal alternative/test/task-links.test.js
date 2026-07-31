@@ -24,6 +24,20 @@ describe("task links", () => {
     );
   });
 
+  it("ignores ordinary pasted text around task links", () => {
+    const value = "https://a.co/d/0clsGd25\n\ntesting notes";
+
+    assert.deepStrictEqual(getTaskLinks(value), ["https://a.co/d/0clsGd25"]);
+    assert.strictEqual(normalizeTaskLinksInputValue(value), "https://a.co/d/0clsGd25");
+  });
+
+  it("keeps bare domain task links while dropping non-url tokens", () => {
+    const value = "example.com/spec testing notes";
+
+    assert.deepStrictEqual(getTaskLinks(value), ["example.com/spec"]);
+    assert.strictEqual(normalizeTaskLinksInputValue(value), "example.com/spec");
+  });
+
   it("resolves the primary task link from a task object", () => {
     const task = {
       link: "https://one.example/page\nhttps://two.example/spec"
@@ -48,6 +62,13 @@ describe("task links", () => {
       normalizeTaskLinksInputValue(value),
       "[Release Notes](https://one.example/page)\nhttps://two.example/spec"
     );
+  });
+
+  it("drops markdown-style task links without a url-shaped target", () => {
+    const value = "[Release Notes](testing)";
+
+    assert.deepStrictEqual(getTaskLinkItems(value), []);
+    assert.strictEqual(normalizeTaskLinksInputValue(value), "");
   });
 
   it("keeps a titled duplicate when the same URL is also pasted raw", () => {

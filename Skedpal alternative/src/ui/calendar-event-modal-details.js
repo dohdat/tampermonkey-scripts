@@ -112,7 +112,7 @@ function getTaskNotesLabel(task) {
 }
 
 function pushTaskLinkRows(rows, task) {
-  const links = getTaskLinkItems(task);
+  const links = getTaskLinkItems(task, { includeInvalid: true });
   links.forEach((link, index) => {
     pushDetailRow(rows, index === 0 ? "Link" : `Link ${index + 1}`, link.url, {
       isLink: true,

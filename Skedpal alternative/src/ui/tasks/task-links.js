@@ -1,4 +1,6 @@
 const MARKDOWN_LINK_PATTERN = /^\[([^\]]+)\]\(([^)]+)\)$/u;
+const EXPLICIT_URL_PATTERN = /^[a-z][a-z0-9+.-]*:\/\/\S+$/iu;
+const BARE_DOMAIN_URL_PATTERN = /^(?:www\.|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:[/:?#]\S*)?$/iu;
 
 function getTaskLinkSource(value) {
   return typeof value === "string" ? value : value?.link;
@@ -16,6 +18,11 @@ function splitTaskLinkLine(line) {
     .filter(Boolean);
 }
 
+function isTaskLinkUrlLike(value) {
+  const text = String(value || "").trim();
+  return EXPLICIT_URL_PATTERN.test(text) || BARE_DOMAIN_URL_PATTERN.test(text);
+}
+
 function splitTaskLinkEntries(value) {
   const source = getTaskLinkSource(value);
   const text = typeof source === "string" ? source.trim() : "";
@@ -25,14 +32,16 @@ function splitTaskLinkEntries(value) {
     .flatMap(splitTaskLinkLine);
 }
 
-function parseTaskLinkEntry(entry) {
+function parseTaskLinkEntry(entry, options = {}) {
   const text = String(entry).trim();
   const markdownMatch = text.match(MARKDOWN_LINK_PATTERN);
   if (!markdownMatch) {
-    return { url: text, title: "" };
+    return isTaskLinkUrlLike(text) || options.includeInvalid ? { url: text, title: "" } : null;
   }
+  const url = markdownMatch[2].trim();
+  if (!isTaskLinkUrlLike(url) && !options.includeInvalid) {return null;}
   return {
-    url: markdownMatch[2].trim(),
+    url,
     title: markdownMatch[1].trim()
   };
 }
@@ -51,11 +60,11 @@ export function serializeTaskLinkItems(items) {
     .join("\n");
 }
 
-export function getTaskLinkItems(value) {
+export function getTaskLinkItems(value, options = {}) {
   const itemsByUrl = new Map();
   splitTaskLinkEntries(value).forEach((entry) => {
-    const item = parseTaskLinkEntry(entry);
-    if (!item.url) {return;}
+    const item = parseTaskLinkEntry(entry, options);
+    if (!item?.url) {return;}
     const existing = itemsByUrl.get(item.url);
     if (!existing) {
       itemsByUrl.set(item.url, item);

@@ -4,7 +4,7 @@ export function setupBulkEditClickAway({ getNodes, isActive, shouldKeepOpen, clo
     const nodes = getNodes?.();
     const target = event?.target || null;
     if (nodes?.banner?.contains?.(target)) {return;}
-    if (shouldKeepOpen?.(target)) {return;}
+    if (shouldKeepOpen?.(target, event)) {return;}
     close?.();
   }
 

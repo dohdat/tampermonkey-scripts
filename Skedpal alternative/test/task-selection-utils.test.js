@@ -939,6 +939,59 @@ describe("task selection utils", () => {
     assert.strictEqual(cards[2].classList.contains("sortable-selected"), true);
   });
 
+  it("keeps Shift range selection working while bulk edit is active", () => {
+    const cards = [
+      createFakeCard("t1"),
+      createFakeCard("t2"),
+      createFakeCard("t3"),
+      createFakeCard("t4")
+    ];
+    domRefs.taskList = createTaskList(cards);
+    state.taskSelectionIds = new Set(["t3", "t4"]);
+    state.taskSelectionAnchorId = "t4";
+    state.bulkEditActive = true;
+    cards[2].classList.add("sortable-selected");
+    cards[3].classList.add("sortable-selected");
+    let prevented = 0;
+    let stopped = 0;
+    let stoppedImmediate = 0;
+
+    const handled = handleTaskSelectionPointerDown({
+      target: createTarget({ card: cards[1] }),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: true,
+      preventDefault() {
+        prevented += 1;
+      },
+      stopPropagation() {
+        stopped += 1;
+      },
+      stopImmediatePropagation() {
+        stoppedImmediate += 1;
+      }
+    });
+    handleTaskSelectionClick({
+      target: createTarget({ card: cards[1] }),
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: true,
+      preventDefault() {
+        prevented += 1;
+      }
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(prevented, 2);
+    assert.strictEqual(stopped, 1);
+    assert.strictEqual(stoppedImmediate, 1);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t2", "t3", "t4"]);
+    assert.strictEqual(state.taskSelectionAnchorId, "t4");
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+    assert.strictEqual(cards[2].classList.contains("sortable-selected"), true);
+    assert.strictEqual(cards[3].classList.contains("sortable-selected"), true);
+  });
+
   it("handles task card clicks and clears selection on empty-space clicks", () => {
     const cards = [createFakeCard("t1"), createFakeCard("t2")];
     domRefs.taskList = createTaskList(cards);

@@ -490,9 +490,14 @@ function isVisibleBulkEditModalTarget(modalId, target) {
   return Boolean(modal && !modal.classList?.contains?.("hidden") && modal.contains?.(target));
 }
 
-function isBulkEditSelectedTaskTarget(target) {
+function isBulkEditTaskSelectionModifierEvent(event) {
+  return Boolean(event?.shiftKey || event?.metaKey || event?.ctrlKey);
+}
+
+function isBulkEditSelectedTaskTarget(target, event) {
   if (BULK_EDIT_KEEP_OPEN_MODAL_IDS.some((modalId) => isVisibleBulkEditModalTarget(modalId, target))) {return true;}
   const taskCard = target?.closest?.('[data-test-skedpal="task-card"]');
+  if (taskCard && isBulkEditTaskSelectionModifierEvent(event)) {return true;}
   return Boolean(taskCard?.classList?.contains?.(TASK_SELECTED_CLASS));
 }
 function normalizeBulkEditSelectionIds(selectionIds = []) {

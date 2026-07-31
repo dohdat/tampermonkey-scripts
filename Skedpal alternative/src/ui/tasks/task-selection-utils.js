@@ -498,7 +498,7 @@ export function selectAllVisibleTasks() {
 }
 
 export function handleTaskSelectionClick(event) {
-  if (state.bulkEditActive) {return false;}
+  if (state.bulkEditActive && !isSelectionGestureModifier(event)) {return false;}
   const { target, taskCard, taskId } = resolveSelectionTargetFromEvent(event);
   if (!taskCard) {
     if (hasTaskSelection()) {
@@ -514,7 +514,7 @@ export function handleTaskSelectionClick(event) {
 }
 
 export function handleTaskSelectionPointerDown(event) {
-  if (!event?.shiftKey || state.bulkEditActive) {return false;}
+  if (!event?.shiftKey) {return false;}
   const { target, taskCard, taskId } = resolveSelectionTargetFromEvent(event);
   if (!taskCard) {return false;}
   ensureTaskCardSelectionScope(taskCard);

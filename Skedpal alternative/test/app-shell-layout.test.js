@@ -107,6 +107,17 @@ describe("app shell layout", () => {
     );
   });
 
+  it("keeps bulk edit more actions next to the visible field pills", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes(".task-bulk-edit-panel__fields{display:flex;align-items:center;gap:var(--space-0-25);order:3;min-width:0;flex:0 1 auto;padding:0;overflow:visible}")
+    );
+    assert.ok(
+      css.includes(".task-bulk-edit-panel__top-actions{display:flex;align-items:center;gap:var(--space-0-35);order:8;flex:0 0 auto;margin-left:auto}")
+    );
+  });
+
   it("animates task zoom entry without overriding reduced motion", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

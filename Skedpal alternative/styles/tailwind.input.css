@@ -711,13 +711,13 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-bulk-edit-panel__count{font-size:var(--font-size-sm);font-weight:var(--font-weight-bold);line-height:1;color:var(--color-slate-100);white-space:nowrap}
 .task-bulk-edit-panel__dot{width:var(--size-1px);height:24px;background:rgba(var(--color-slate-700-rgb),.85);flex:0 0 auto}
 .task-bulk-edit-panel__title{display:none}
-.task-bulk-edit-panel__top-actions{display:flex;align-items:center;gap:var(--space-0-35);order:8;flex:0 0 auto}
+.task-bulk-edit-panel__top-actions{display:flex;align-items:center;gap:var(--space-0-35);order:8;flex:0 0 auto;margin-left:auto}
 .task-bulk-edit-panel__top-button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;border-radius:var(--radius-ui-sm);padding:0 var(--space-0-75);font-size:var(--font-size-sm);font-weight:var(--font-weight-bold);line-height:1;transition:background-color var(--motion-base) ease,border-color var(--motion-base) ease,color var(--motion-base) ease}
 .task-bulk-edit-panel__top-button--cancel{border-color:transparent;color:var(--color-slate-100);background:transparent}
 .task-bulk-edit-panel__top-button--cancel:hover{border-color:transparent!important;background:rgba(var(--color-slate-700-rgb),.78)!important}
 .task-bulk-edit-panel__top-button--apply{border-color:rgba(var(--color-lime-400-rgb),.86)!important;background:var(--color-lime-400);color:var(--color-slate-950)}
 .task-bulk-edit-panel__top-button--apply:hover{background:var(--color-lime-300);color:var(--color-slate-950)}
-.task-bulk-edit-panel__fields{display:flex;align-items:center;gap:var(--space-0-25);order:3;min-width:0;flex:1 1 auto;padding:0;overflow:visible}
+.task-bulk-edit-panel__fields{display:flex;align-items:center;gap:var(--space-0-25);order:3;min-width:0;flex:0 1 auto;padding:0;overflow:visible}
 .task-bulk-edit-duration-sync-slot{display:flex;align-items:center;justify-content:center;order:3;flex:0 0 var(--size-14px);width:var(--size-14px);height:32px;margin-left:calc(-1 * var(--space-0-15));margin-right:calc(-1 * var(--space-0-15));pointer-events:none}
 .task-bulk-edit-duration-sync-slot .task-bulk-edit-duration-sync-btn{width:var(--size-16px);min-width:var(--size-16px);height:32px;min-height:32px;pointer-events:auto}
 .task-bulk-edit-duration-sync-slot .task-duration-sync-btn svg{width:var(--size-14px);height:var(--size-14px)}

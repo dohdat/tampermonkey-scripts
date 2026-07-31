@@ -1979,6 +1979,43 @@ describe("task bulk edit", () => {
     elements["task-bulk-edit-cancel"].click();
   });
 
+  it("keeps bulk edit open when modifier-selecting an unselected task", () => {
+    const documentListeners = {};
+    global.document = {
+      activeElement: null,
+      getElementById: (id) => elements[id] || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => new FakeElement(),
+      addEventListener: (type, handler) => {
+        documentListeners[type] = handler;
+      },
+      removeEventListener: (type, handler) => {
+        if (documentListeners[type] === handler) {
+          delete documentListeners[type];
+        }
+      }
+    };
+    const selectedCard = new FakeElement();
+    const unselectedCard = new FakeElement();
+    selectedCard.dataset.taskId = "task-selected";
+    selectedCard.setAttribute("data-test-skedpal", "task-card");
+    selectedCard.classList.add(TASK_SELECTED_CLASS);
+    unselectedCard.dataset.taskId = "task-unselected";
+    unselectedCard.setAttribute("data-test-skedpal", "task-card");
+    elements["task-list"].selectedCards = [selectedCard];
+    elements["task-bulk-edit-banner"].classList.add("hidden");
+    state.taskSelectionIds = new Set(["task-selected"]);
+
+    openBulkEditBanner("task-selected");
+    documentListeners.pointerdown({ target: unselectedCard, shiftKey: true });
+
+    assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
+    assert.strictEqual(state.bulkEditActive, true);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["task-selected"]);
+    elements["task-bulk-edit-cancel"].click();
+  });
+
   it("falls back to the clicked task when nothing is selected", () => {
     elements["task-list"].selectedCards = [];
     elements["task-bulk-edit-banner"].classList.add("hidden");

@@ -754,6 +754,9 @@ describe("app shell layout", () => {
       css.includes(".global-search-result:hover .global-search-result-priority-dot,.global-search-result:focus-visible .global-search-result-priority-dot{opacity:.92;")
     );
     assert.ok(
+      css.includes('.global-search-result-task-card [data-test-skedpal="task-card-surface"].global-search-result:hover,.global-search-result-task-card [data-test-skedpal="task-card-surface"].global-search-result:focus-visible{background:rgba(var(--color-slate-700-rgb),.48)!important;background-image:none!important}')
+    );
+    assert.ok(
       css.includes(".global-search-select-all,.global-search-bulk-edit{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-0-35);min-height:var(--size-30px);padding:0 var(--space-0-65);")
     );
     assert.ok(
@@ -1359,6 +1362,8 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="notification-center-tab-notifications"'));
     assert.ok(markup.includes('data-test-skedpal="notification-center-tab-activities"'));
     assert.ok(markup.includes('aria-label="Notifications"'));
+    assert.ok(/id="notification-toggle"[\s\S]*?data-skedpal-tooltip-ignore="true"[\s\S]*?data-test-skedpal="notification-toggle"/.test(markup));
+    assert.ok(/id="notification-toggle-header"[\s\S]*?data-skedpal-tooltip-ignore="true"[\s\S]*?data-test-skedpal="notification-toggle-header"/.test(markup));
     const brandRowIndex = markup.indexOf('data-test-skedpal="sidebar-brand-row"');
     const brandIndex = markup.indexOf('data-test-skedpal="sidebar-brand"');
     const notificationIndex = markup.indexOf('data-test-skedpal="notification-toggle"');

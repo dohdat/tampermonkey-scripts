@@ -210,6 +210,9 @@ describe("task card layout styles", () => {
       css.includes(".task-notes-section__actions{position:absolute;right:var(--space-0-65);top:var(--space-0-45);z-index:2;display:flex;align-items:center;gap:var(--space-0-35)}")
     );
     assert.ok(
+      css.includes('.task-notes-editorjs[data-notes-empty="true"] + .task-notes-section__actions{display:none}')
+    );
+    assert.ok(
       css.includes(".task-notes-section__action{display:inline-flex;align-items:center;justify-content:center;width:var(--size-28px);height:var(--size-28px);border:0;border-radius:var(--radius-ui-sm);background:transparent;color:var(--color-slate-400);box-shadow:none}")
     );
     assert.ok(

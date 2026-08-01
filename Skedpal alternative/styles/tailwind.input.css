@@ -368,6 +368,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-notes-section__hint{font-size:var(--font-size-xs);color:var(--color-slate-500)}
 .task-notes-section__body{position:relative;padding:var(--space-0-45) var(--space-1) var(--space-0-75)}
 .task-notes-section__actions{position:absolute;right:var(--space-0-65);top:var(--space-0-45);z-index:2;display:flex;align-items:center;gap:var(--space-0-35)}
+.task-notes-editorjs[data-notes-empty="true"] + .task-notes-section__actions{display:none}
 .task-notes-section__action{display:inline-flex;align-items:center;justify-content:center;width:var(--size-28px);height:var(--size-28px);border:0;border-radius:var(--radius-ui-sm);background:transparent;color:var(--color-slate-400);box-shadow:none}
 .task-notes-section__action:hover{background:rgba(var(--color-white-rgb),.08);color:var(--color-slate-100)}
 .task-notes-section__action svg{width:var(--size-14px);height:var(--size-14px)}
@@ -1715,8 +1716,9 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 .global-search-result-task-card.task-card--on-hold .global-search-result--active{border-color:rgba(var(--color-slate-600-rgb),.82)}
 .global-search-result-task-card button,.global-search-result-task-card a{cursor:pointer}
 .global-search-result--task{cursor:default}
-.global-search-result:hover{background:rgba(var(--color-slate-800-rgb),.74);color:var(--color-slate-100)}
-.global-search-result:focus-visible{outline:none;border-color:rgba(var(--color-slate-500-rgb),.82);background:rgba(var(--color-slate-800-rgb),.66);color:var(--color-slate-100)}
+.global-search-result:hover{background:rgba(var(--color-slate-700-rgb),.48);color:var(--color-slate-100)}
+.global-search-result:focus-visible{outline:none;border-color:rgba(var(--color-slate-500-rgb),.82);background:rgba(var(--color-slate-700-rgb),.44);color:var(--color-slate-100)}
+.global-search-result-task-card [data-test-skedpal="task-card-surface"].global-search-result:hover,.global-search-result-task-card [data-test-skedpal="task-card-surface"].global-search-result:focus-visible{background:rgba(var(--color-slate-700-rgb),.48)!important;background-image:none!important}
 .global-search-result-icon{background:rgba(var(--color-slate-800-rgb),.64);transition:border-color var(--motion-fast) ease,background-color var(--motion-fast) ease,color var(--motion-fast) ease}
 .global-search-result-priority-dot{display:block;width:var(--size-6px);height:var(--size-6px);flex:0 0 var(--size-6px);margin-left:var(--space-0-25);margin-right:var(--space-0-45);border-radius:var(--size-9999px);background:var(--color-slate-500);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-slate-950-rgb),.55);opacity:0;transition:opacity var(--motion-fast) ease,box-shadow var(--motion-fast) ease}
 .global-search-result:hover .global-search-result-priority-dot,.global-search-result:focus-visible .global-search-result-priority-dot{opacity:.92;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-slate-950-rgb),.7),0 0 0 var(--size-3px) rgba(var(--color-white-rgb),.04)}

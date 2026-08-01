@@ -1,7 +1,7 @@
 import { CALENDAR_DEFAULT_VIEW_MODE, CALENDAR_SPLIT_VIEW_MODE } from "../core/constants.js";
 import {
   MINUTES_PER_HOUR, MS_PER_MINUTE, SPLIT_VIEW_FOCUS_OFFSET_PX,
-  SPLIT_VIEW_FOCUS_PADDING_PX, THREE_THOUSAND_FIVE_HUNDRED, TASK_REPEAT_NONE,
+  SPLIT_VIEW_FOCUS_PADDING_PX, TASK_REPEAT_NONE,
   TASK_STATUS_COMPLETED, TASK_STATUS_UNSCHEDULED, domRefs
 } from "./constants.js";
 import { state } from "./state/page-state.js";
@@ -21,8 +21,7 @@ export {
 export { buildExternalUpdatePayload } from "./calendar-drag.js";
 export { focusCalendarEvent } from "./calendar-task-focus.js";
 import {
-  getEventMetaFromBlock, getExternalDeleteKey, getExternalDeletePayload,
-  resolveCalendarGridInteraction
+  getEventMetaFromBlock, resolveCalendarGridInteraction
 } from "./calendar-interaction-routing.js";
 import {
   buildCalendarRenderRequest, isCalendarRenderRequestCurrent, shouldApplyExternalFetchResult,
@@ -36,23 +35,19 @@ import {
 import { buildNowIndicator, positionNowIndicator } from "./calendar-now-indicator.js";
 import { getSplitViewFocusOffsetPx, scrollCalendarGridToIndicator } from "./calendar-focus-helpers.js";
 import {
-  removeExternalEventEntry, restoreExternalEventEntry, setDeleteButtonState
-} from "./calendar-external-delete-state.js";
-import {
   cleanupCalendarEventModal, initCalendarEventModal, openCalendarEventModal, openExternalEventModal
 } from "./calendar-event-modal.js";
 import { buildRepeatOccurrenceCompletionIso } from "./calendar-event-modal-models.js";
 import {
-  ensureExternalEvents, hydrateExternalEvents, cancelExternalEventsPrefetch,
-  markExternalEventsCacheDirty, syncExternalEventsCache
+  ensureExternalEvents, hydrateExternalEvents, cancelExternalEventsPrefetch
 } from "./calendar-external.js";
 import { ensureCalendarDragHandlers, cleanupCalendarDragHandlers } from "./calendar-drag.js";
 import {
   initCalendarCreateModal, openCalendarCreateFromClick, cleanupCalendarCreateModal
 } from "./calendar-create-event.js";
-import { buildExternalEventMeta, sendExternalDeleteRequest } from "./calendar-external-events.js";
+import { buildExternalEventMeta } from "./calendar-external-events.js";
 import { updateCalendarPastEventStates } from "./calendar-event-state.js";
-import { undoExternalDelete } from "./calendar-external-delete-undo.js";
+import { deleteExternalEventFromButton } from "./calendar-external-delete.js";
 import { saveSettings, saveTask, saveTasks } from "../data/db.js";
 import { getTaskAndDescendants } from "./utils.js";
 import { showNotificationBanner, showUndoBanner } from "./notifications.js";
@@ -71,8 +66,6 @@ import {
 } from "./calendar-scroll-performance.js";
 let nowIndicatorTimer = null, calendarViewInitialized = false;
 let calendarRenderVersion = 0, lastCalendarFrameSignature = "";
-const pendingExternalDeleteKeys = new Set(), externalDeleteQueue = [];
-let externalDeleteQueueRunning = false;
 const CALENDAR_UI_EXTERNAL_FETCH_OPTIONS = Object.freeze({ calendarUi: true });
 
 function getBlockEventMeta(block) {
@@ -83,46 +76,6 @@ function getBlockEventMeta(block) {
 }
 
 function getRuntime() { return globalThis.chrome?.runtime || null; }
-
-function getExternalDeletedKeySet() {
-  if (state.calendarExternalDeletedKeys instanceof Set) {
-    return state.calendarExternalDeletedKeys;
-  }
-  const normalized = Array.isArray(state.calendarExternalDeletedKeys)
-    ? new Set(state.calendarExternalDeletedKeys.filter(Boolean))
-    : new Set();
-  state.calendarExternalDeletedKeys = normalized;
-  return normalized;
-}
-
-function enqueueExternalDelete(task) {
-  return new Promise((resolve, reject) => {
-    externalDeleteQueue.push({ task, resolve, reject });
-    runNextExternalDelete();
-  });
-}
-
-function runNextExternalDelete() {
-  if (externalDeleteQueueRunning) {return;}
-  const next = externalDeleteQueue.shift();
-  if (!next) {return;}
-  externalDeleteQueueRunning = true;
-  let taskResult;
-  try {
-    taskResult = next.task();
-  } catch (error) {
-    externalDeleteQueueRunning = false;
-    next.reject(error);
-    runNextExternalDelete();
-    return;
-  }
-  Promise.resolve(taskResult)
-    .then(next.resolve, next.reject)
-    .finally(() => {
-      externalDeleteQueueRunning = false;
-      runNextExternalDelete();
-    });
-}
 
 function emitTasksUpdated() { window.dispatchEvent(new Event("skedpal:tasks-updated")); }
 function getOccurrenceIsoFromMeta(task, eventMeta, now = new Date()) {
@@ -179,22 +132,6 @@ export async function completeScheduledTask(eventMeta, options = {}) {
   });
 }
 
-function removeExternalEvent(payload) {
-  const result = removeExternalEventEntry(state.calendarExternalEvents, payload);
-  state.calendarExternalEvents = result.remainingEvents;
-  return result.removed;
-}
-
-function restoreExternalEvent(removed) {
-  state.calendarExternalEvents = restoreExternalEventEntry(state.calendarExternalEvents, removed);
-}
-
-function syncExternalEventsCacheInBackground(events) {
-  void syncExternalEventsCache(events).catch((error) => {
-    console.warn("Failed to persist external calendar cache after delete.", error);
-  });
-}
-
 async function togglePinnedTaskEvent(eventMeta) {
   const task = state.tasksCache.find((candidate) => candidate.id === eventMeta.taskId);
   if (!task) {return;}
@@ -212,54 +149,9 @@ async function togglePinnedTaskEvent(eventMeta) {
 }
 
 export async function deleteExternalEvent(deleteBtn) {
-  const payload = getExternalDeletePayload(deleteBtn);
-  if (!payload) {return;}
-  const deleteKey = getExternalDeleteKey(payload);
-  if (!deleteKey || pendingExternalDeleteKeys.has(deleteKey)) {return;}
-  pendingExternalDeleteKeys.add(deleteKey);
-  getExternalDeletedKeySet().add(deleteKey);
-  setDeleteButtonState(deleteBtn, true);
-  showNotificationBanner("Deleting event...");
-  const removed = removeExternalEvent(payload);
-  if (removed) {
-    renderCalendar();
-  }
-  await enqueueExternalDelete(async () => {
-    try {
-      const response = await sendExternalDeleteRequest(getRuntime(), payload);
-      if (!response?.ok) {
-        throw new Error(response?.error || "Failed to delete calendar event");
-      }
-      const reRemoved = removeExternalEvent(payload);
-      if (reRemoved) {
-        renderCalendar();
-      }
-      markExternalEventsCacheDirty();
-      const shouldRefreshAfterDelete =
-        pendingExternalDeleteKeys.size === 1 && externalDeleteQueue.length === 0;
-      if (shouldRefreshAfterDelete) {
-        state.calendarExternalAllowFetch = true;
-      }
-      syncExternalEventsCacheInBackground(state.calendarExternalEvents);
-      showUndoBanner("Event deleted.", async () => undoExternalDelete({
-        deleteKey,
-        deletedKeys: getExternalDeletedKeySet(),
-        onRender: renderCalendar,
-        removed,
-        runtime: getRuntime()
-      }));
-    } catch (error) {
-      getExternalDeletedKeySet().delete(deleteKey);
-      restoreExternalEvent(removed);
-      renderCalendar();
-      console.warn("Failed to delete Google Calendar event.", error);
-      showNotificationBanner("Delete failed.", {
-        autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
-      });
-    } finally {
-      pendingExternalDeleteKeys.delete(deleteKey);
-      setDeleteButtonState(deleteBtn, false);
-    }
+  return deleteExternalEventFromButton(deleteBtn, {
+    getRuntime,
+    renderCalendar
   });
 }
 

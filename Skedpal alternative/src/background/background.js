@@ -26,6 +26,7 @@ import {
   connectGoogleCalendarAuth,
   getAuthStatus
 } from "./google-calendar.js?v=0.1.4";
+import { fetchCalendarEvent } from "./google-calendar-event-fetch.js";
 import {
   initCalendarSyncAlarms,
   resumeCalendarSyncJob,
@@ -457,7 +458,17 @@ function handleCalendarDeleteMessage(message, sendResponse) {
   const eventId = message.eventId || "";
   deleteCalendarEvent(calendarId, eventId)
     .then(() => sendResponse({ ok: true }))
-    .catch((error) => sendResponse({ ok: false, error: error.message }));
+    .catch((error) => {
+      fetchCalendarEvent(calendarId, eventId)
+        .then((event) => {
+          if (!event) {
+            sendResponse({ ok: true, stale: true });
+            return;
+          }
+          sendResponse({ ok: false, error: error.message });
+        })
+        .catch(() => sendResponse({ ok: false, error: error.message }));
+    });
   return true;
 }
 

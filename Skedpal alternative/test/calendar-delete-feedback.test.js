@@ -188,6 +188,54 @@ describe("calendar external delete feedback", () => {
     assert.strictEqual(button.disabled, false);
   });
 
+  it("treats missing delete responses as successful stale cleanup", async () => {
+    let deleteCallback = null;
+    global.chrome.runtime.sendMessage = (_payload, callback) => {
+      deleteCallback = callback;
+    };
+
+    const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-stale-response");
+    const button = buildDeleteButton();
+    const pendingDelete = deleteExternalEvent(button);
+
+    assert.strictEqual(state.calendarExternalEvents.length, 0);
+    deleteCallback({
+      ok: false,
+      status: 404,
+      error: "Google Calendar delete error (404): Not Found"
+    });
+    await pendingDelete;
+
+    assert.strictEqual(state.calendarExternalEvents.length, 0);
+    assert.strictEqual(state.calendarExternalDeletedKeys.has("cal-1:evt-1"), true);
+    assert.strictEqual(state.calendarExternalAllowFetch, true);
+    assert.strictEqual(nodes.message.textContent, "Event deleted.");
+    assert.strictEqual(button.disabled, false);
+  });
+
+  it("treats gone delete errors as successful stale cleanup", async () => {
+    global.chrome.runtime.sendMessage = (_payload, callback) => {
+      global.chrome.runtime.lastError = {
+        message: "Google Calendar delete error (410): Gone"
+      };
+      callback({ ok: false });
+      global.chrome.runtime.lastError = null;
+    };
+
+    const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-stale-error");
+    const button = buildDeleteButton();
+    const pendingDelete = deleteExternalEvent(button);
+
+    assert.strictEqual(state.calendarExternalEvents.length, 0);
+    await pendingDelete;
+
+    assert.strictEqual(state.calendarExternalEvents.length, 0);
+    assert.strictEqual(state.calendarExternalDeletedKeys.has("cal-1:evt-1"), true);
+    assert.strictEqual(state.calendarExternalAllowFetch, true);
+    assert.strictEqual(nodes.message.textContent, "Event deleted.");
+    assert.strictEqual(button.disabled, false);
+  });
+
   it("restores a deleted external event from undo", async () => {
     const messages = [];
     const callbacks = [];

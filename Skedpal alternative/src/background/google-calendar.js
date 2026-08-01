@@ -114,7 +114,7 @@ function getCalendarIds(overrides) {
   return DEFAULT_CALENDAR_IDS;
 }
 
-async function fetchWithAuth(url, options = {}, authOptions = {}) {
+export async function fetchWithAuth(url, options = {}, authOptions = {}) {
   const interactive = authOptions.interactive === true;
   const token = await getAuthToken(interactive);
   const response = await fetch(url, {

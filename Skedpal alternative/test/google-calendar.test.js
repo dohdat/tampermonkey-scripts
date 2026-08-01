@@ -23,6 +23,7 @@ import {
   parseAllDayDate,
   parseGoogleEventTime
 } from "../src/background/google-calendar.js";
+import { fetchCalendarEvent } from "../src/background/google-calendar-event-fetch.js";
 import { CALENDAR_COLOR_OVERRIDES } from "../src/constants.js";
 
 describe("google calendar helpers", () => {
@@ -648,6 +649,63 @@ describe("google calendar helpers", () => {
       text: async () => "missing"
     });
     assert.strictEqual(await deleteCalendarEvent("cal-1", "evt-1"), true);
+  });
+
+  it("fetches a single calendar event", async () => {
+    installChrome();
+    let capturedUrl = "";
+    let capturedMethod = "";
+    globalThis.fetch = async (url, options) => {
+      capturedUrl = url;
+      capturedMethod = options?.method || "";
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: "evt-1",
+          summary: "Focus block",
+          start: { dateTime: "2026-01-08T09:00:00Z" },
+          end: { dateTime: "2026-01-08T09:30:00Z" }
+        }),
+        text: async () => ""
+      };
+    };
+
+    const event = await fetchCalendarEvent("cal-1", "evt-1");
+    assert.strictEqual(event.id, "evt-1");
+    assert.strictEqual(event.title, "Focus block");
+    assert.strictEqual(capturedMethod, "GET");
+    assert.ok(capturedUrl.includes("/calendars/cal-1/events/evt-1"));
+  });
+
+  it("returns null when a single calendar event is missing or gone", async () => {
+    installChrome();
+    globalThis.fetch = async () => ({
+      ok: false,
+      status: 404,
+      text: async () => "missing"
+    });
+    assert.strictEqual(await fetchCalendarEvent("cal-1", "evt-1"), null);
+
+    globalThis.fetch = async () => ({
+      ok: false,
+      status: 410,
+      text: async () => "gone"
+    });
+    assert.strictEqual(await fetchCalendarEvent("cal-1", "evt-1"), null);
+  });
+
+  it("throws when fetching a single calendar event fails", async () => {
+    installChrome();
+    globalThis.fetch = async () => ({
+      ok: false,
+      status: 500,
+      text: async () => "nope"
+    });
+    await assert.rejects(
+      () => fetchCalendarEvent("cal-1", "evt-1"),
+      /Google Calendar event fetch error/
+    );
   });
 
   it("updates calendar events", async () => {

@@ -27,7 +27,7 @@ export function fillCalendarVideoLinkInput(input, event) {
   if (input) {input.value = extractCalendarVideoLink(event);}
 }
 
-function removeVideoLinkLines(description) {
+export function stripCalendarVideoLinkLines(description) {
   return String(description || "")
     .split(/\r?\n/)
     .filter((line) => !findVideoMeetingUrl(line))
@@ -36,7 +36,7 @@ function removeVideoLinkLines(description) {
 }
 
 export function buildCalendarDescriptionWithVideoLink(description, videoLink) {
-  const baseDescription = removeVideoLinkLines(description);
+  const baseDescription = stripCalendarVideoLinkLines(description);
   const normalizedLink = normalizeCalendarVideoLink(videoLink);
   if (!normalizedLink) {return baseDescription;}
   return [baseDescription, `${CALENDAR_VIDEO_LINK_DESCRIPTION_PREFIX} ${normalizedLink}`]

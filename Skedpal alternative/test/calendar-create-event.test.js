@@ -89,7 +89,6 @@ const elementMap = new Map([
   ["calendar-create-panel", new FakeElement("div")],
   ["calendar-create-form", new FakeElement("form")],
   ["calendar-create-title-heading", new FakeElement("h3")],
-  ["calendar-create-subtitle", new FakeElement("p")],
   ["calendar-create-submit", new FakeElement("button")],
   ["calendar-create-title", new FakeElement("input")],
   ["calendar-create-date", new FakeElement("input")],
@@ -98,6 +97,7 @@ const elementMap = new Map([
   ["calendar-create-calendar", new FakeElement("select")],
   ["calendar-create-availability", new FakeElement("select")],
   ["calendar-create-video-link", new FakeElement("input")],
+  ["calendar-create-description", new FakeElement("div")],
   ["calendar-create-guests-field", new FakeElement("label")],
   ["calendar-create-guests", new FakeElement("input")],
   ["calendar-create-guests-entry", new FakeElement("input")],
@@ -145,9 +145,12 @@ function resetElements() {
     el.attributes = {};
     el.className = "";
     el.textContent = "";
+    el.innerHTML = "";
+    delete el.innerText;
     el.value = "";
     el.hidden = false;
     el.disabled = false;
+    el._listeners = {};
     el._classSet = new Set();
   });
   const createModal = elementMap.get("calendar-create-modal");
@@ -177,7 +180,6 @@ describe("calendar create modal", () => {
     domRefs.calendarCreateModal = elementMap.get("calendar-create-modal");
     domRefs.calendarCreateForm = elementMap.get("calendar-create-form");
     domRefs.calendarCreateHeading = elementMap.get("calendar-create-title-heading");
-    domRefs.calendarCreateSubtitle = elementMap.get("calendar-create-subtitle");
     domRefs.calendarCreateSubmit = elementMap.get("calendar-create-submit");
     domRefs.calendarCreateTitle = elementMap.get("calendar-create-title");
     domRefs.calendarCreateDate = elementMap.get("calendar-create-date");
@@ -186,6 +188,7 @@ describe("calendar create modal", () => {
     domRefs.calendarCreateCalendarSelect = elementMap.get("calendar-create-calendar");
     domRefs.calendarCreateAvailabilitySelect = elementMap.get("calendar-create-availability");
     domRefs.calendarCreateVideoLink = elementMap.get("calendar-create-video-link");
+    domRefs.calendarCreateDescription = elementMap.get("calendar-create-description");
     domRefs.calendarCreateGuestsField = elementMap.get("calendar-create-guests-field");
     domRefs.calendarCreateGuests = elementMap.get("calendar-create-guests");
     domRefs.calendarCreateGuestsEntry = elementMap.get("calendar-create-guests-entry");
@@ -275,11 +278,10 @@ describe("calendar create modal", () => {
       end: new Date(2026, 0, 8, 14, 0, 0),
       attendees: [{ email: "actual@example.com" }],
       isBlocking: false,
-      description: "Planning notes\n\nVideo link: https://zoom.us/j/123456"
+      description: "<h3><b>Planning notes</b></h3><br>Video link: https://zoom.us/j/123456"
     });
     assert.strictEqual(opened, true);
     assert.strictEqual(domRefs.calendarCreateHeading.textContent, "Edit event");
-    assert.strictEqual(domRefs.calendarCreateSubtitle.textContent, "Update this Google Calendar event.");
     assert.strictEqual(domRefs.calendarCreateSubmit.textContent, "Save changes");
     assert.strictEqual(domRefs.calendarCreateGuestsField.hidden, false);
     assert.strictEqual(domRefs.calendarCreateGuests.value, "actual@example.com");
@@ -287,12 +289,161 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarCreateTime.value, "13:15");
     assert.strictEqual(domRefs.calendarCreateDuration.value, "45m");
     assert.strictEqual(domRefs.calendarCreateTitle.value, "Planning sync");
+    assert.strictEqual(domRefs.calendarCreateDescription.value, "Planning notes");
     assert.strictEqual(domRefs.calendarCreateVideoLink.value, "https://zoom.us/j/123456");
     assert.strictEqual(domRefs.calendarCreateAvailabilitySelect.value, "transparent");
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "cal-1");
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.disabled, true);
     assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), false);
     assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 0);
+  });
+
+  it("renders description URLs as clickable links and refreshes them while editing", async () => {
+    const { initCalendarCreateModal, cleanupCalendarCreateModal, openCalendarEditModal } =
+      await import("../src/ui/calendar-create-event.js");
+    initCalendarCreateModal();
+    const opened = await openCalendarEditModal({
+      id: "evt-edit-links",
+      calendarId: "cal-1",
+      title: "Movie",
+      start: new Date(2026, 0, 8, 15, 30, 0),
+      end: new Date(2026, 0, 8, 16, 0, 0),
+      description:
+        "Tickets\nhttps://www.cinemark.com/Confirmation/123?tok=abc.\nhttps://www.cinemark.com/Confirmation/123?tok=abc."
+    });
+
+    assert.strictEqual(opened, true);
+    assert.ok(
+      domRefs.calendarCreateDescription.innerHTML.includes(
+        '<a href="https://www.cinemark.com/Confirmation/123?tok=abc" target="_blank" rel="noopener noreferrer">'
+      )
+    );
+    let openedUrl = "";
+    global.window.open = (url) => {
+      openedUrl = url;
+    };
+    domRefs.calendarCreateDescription._listeners.click({
+      target: {
+        closest: () => ({ href: "https://www.cinemark.com/Confirmation/123?tok=abc" })
+      },
+      preventDefault: () => {}
+    });
+    assert.strictEqual(openedUrl, "https://www.cinemark.com/Confirmation/123?tok=abc");
+    domRefs.calendarCreateDescription._listeners.click({
+      target: { closest: () => null },
+      preventDefault: () => {
+        throw new Error("no link click should not prevent default");
+      }
+    });
+
+    domRefs.calendarCreateDescription.value = "No links now";
+    domRefs.calendarCreateDescription._listeners.input();
+    domRefs.calendarCreateDescription._listeners.blur({ currentTarget: domRefs.calendarCreateDescription });
+    assert.strictEqual(domRefs.calendarCreateDescription.innerHTML, "No links now");
+
+    cleanupCalendarCreateModal();
+    assert.strictEqual(domRefs.calendarCreateDescription._listeners.input, undefined);
+    assert.strictEqual(domRefs.calendarCreateDescription._listeners.blur, undefined);
+    assert.strictEqual(domRefs.calendarCreateDescription._listeners.click, undefined);
+  });
+
+  it("handles description editor fallback branches", async () => {
+    const {
+      clearCalendarDescriptionInput,
+      fillCalendarDescriptionInput,
+      getCalendarDescriptionValue,
+      setupCalendarDescriptionLinks
+    } = await import("../src/ui/calendar-create-description-links.js");
+    const cleanupMissing = setupCalendarDescriptionLinks({});
+    cleanupMissing();
+    clearCalendarDescriptionInput({});
+
+    const editor = domRefs.calendarCreateDescription;
+    delete editor.innerText;
+    fillCalendarDescriptionInput({ calendarCreateDescription: editor }, { description: "Fallback text" });
+    assert.strictEqual(getCalendarDescriptionValue({ calendarCreateDescription: editor }), "Fallback text");
+
+    const cleanup = setupCalendarDescriptionLinks({ calendarCreateDescription: editor });
+    editor.innerText = "Target text";
+    editor._listeners.input({ target: editor });
+    assert.strictEqual(editor.value, "Target text");
+    editor._listeners.blur({ target: null });
+    editor._listeners.click({ target: null });
+
+    cleanup();
+  });
+
+  it("keeps the edit calendar visible when the calendar list omits it", async () => {
+    global.chrome.runtime.sendMessage = (_message, callback) => {
+      callback({
+        ok: true,
+        calendars: [{ id: "other-cal", summary: "Other calendar", primary: true }]
+      });
+    };
+    const { openCalendarEditModal } = await import("../src/ui/calendar-create-event.js");
+    const opened = await openCalendarEditModal({
+      id: "evt-missing-calendar",
+      calendarId: "missing-cal",
+      title: "Imported event",
+      start: new Date(2026, 0, 8, 13, 15, 0),
+      end: new Date(2026, 0, 8, 14, 0, 0)
+    });
+
+    assert.strictEqual(opened, true);
+    assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "missing-cal");
+    assert.strictEqual(
+      domRefs.calendarCreateCalendarSelect.children.at(-1).textContent,
+      "missing-cal"
+    );
+  });
+
+  it("seeds the edit calendar select before the calendar list loads", async () => {
+    let calendarListCallback = null;
+    global.chrome.runtime.sendMessage = (_message, callback) => {
+      calendarListCallback = callback;
+    };
+    const { openCalendarEditModal } = await import("../src/ui/calendar-create-event.js");
+    const pendingOpen = openCalendarEditModal({
+      id: "evt-pending-calendar",
+      calendarId: "pending-cal",
+      title: "Pending calendar",
+      start: new Date(2026, 0, 8, 13, 15, 0),
+      end: new Date(2026, 0, 8, 14, 0, 0)
+    });
+
+    assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "pending-cal");
+    assert.strictEqual(domRefs.calendarCreateCalendarSelect.children[0].textContent, "pending-cal");
+
+    calendarListCallback({
+      ok: true,
+      calendars: [{ id: "pending-cal", summary: "Pending Calendar", primary: true }]
+    });
+    assert.strictEqual(await pendingOpen, true);
+  });
+
+  it("keeps the existing calendar label while edit calendar options reload", async () => {
+    const option = document.createElement("option");
+    option.value = "cal-1";
+    option.textContent = "Dat Do (Personal)";
+    domRefs.calendarCreateCalendarSelect.appendChild(option);
+    let calendarListCallback = null;
+    global.chrome.runtime.sendMessage = (_message, callback) => {
+      calendarListCallback = callback;
+    };
+    const { openCalendarEditModal } = await import("../src/ui/calendar-create-event.js");
+    const pendingOpen = openCalendarEditModal({
+      id: "evt-existing-calendar",
+      calendarId: "cal-1",
+      title: "Existing calendar",
+      start: new Date(2026, 0, 8, 13, 15, 0),
+      end: new Date(2026, 0, 8, 14, 0, 0)
+    });
+
+    assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "cal-1");
+    assert.strictEqual(domRefs.calendarCreateCalendarSelect.children[0].textContent, "Dat Do (Personal)");
+
+    calendarListCallback({ ok: true, calendars: [{ id: "cal-1", summary: "Dat Do (Personal)" }] });
+    assert.strictEqual(await pendingOpen, true);
   });
 
   it("clears the new-event draft preview when switching to edit mode", async () => {
@@ -688,6 +839,7 @@ describe("calendar create modal", () => {
     domRefs.calendarCreateDate.value = "2026-01-08";
     domRefs.calendarCreateTime.value = "10:00";
     domRefs.calendarCreateDuration.value = "45";
+    domRefs.calendarCreateDescription.value = "Bring the launch notes.";
     domRefs.calendarCreateVideoLink.value = "https://cisco.webex.com/cisco/j.php?MTID=abc123";
 
     let createMessage = null;
@@ -708,7 +860,7 @@ describe("calendar create modal", () => {
     await domRefs.calendarCreateForm._listeners.submit(submitEvent);
     assert.strictEqual(
       createMessage.description,
-      "Video link: https://cisco.webex.com/cisco/j.php?MTID=abc123"
+      "Bring the launch notes.\n\nVideo link: https://cisco.webex.com/cisco/j.php?MTID=abc123"
     );
     assert.strictEqual(state.calendarExternalEvents.length, 1);
 
@@ -858,6 +1010,7 @@ describe("calendar create modal", () => {
     domRefs.calendarCreateDuration.value = "30";
     domRefs.calendarCreateAvailabilitySelect.value = "transparent";
     domRefs.calendarCreateGuests.value = "guest@example.com";
+    domRefs.calendarCreateDescription.value = "Updated notes";
     domRefs.calendarCreateVideoLink.value = "https://teams.microsoft.com/l/meetup-join/abc";
     await domRefs.calendarCreateForm._listeners.submit(submitEvent);
     await flushPromises();
@@ -869,7 +1022,7 @@ describe("calendar create modal", () => {
     assert.strictEqual(updateMessage.transparency, "transparent");
     assert.strictEqual(
       updateMessage.description,
-      "Existing notes\n\nVideo link: https://teams.microsoft.com/l/meetup-join/abc"
+      "Updated notes\n\nVideo link: https://teams.microsoft.com/l/meetup-join/abc"
     );
     assert.strictEqual(addGuestsMessage.type, "calendar-set-guests");
     assert.strictEqual(addGuestsMessage.calendarId, "cal-1");
@@ -879,7 +1032,7 @@ describe("calendar create modal", () => {
     assert.strictEqual(state.calendarExternalEvents[0].title, "Planning sync updated");
     assert.strictEqual(
       state.calendarExternalEvents[0].description,
-      "Existing notes\n\nVideo link: https://teams.microsoft.com/l/meetup-join/abc"
+      "Updated notes\n\nVideo link: https://teams.microsoft.com/l/meetup-join/abc"
     );
     assert.strictEqual(state.calendarExternalEvents[0].attendees[0].email, "guest@example.com");
     assert.strictEqual(state.calendarExternalEvents[0].isBlocking, false);

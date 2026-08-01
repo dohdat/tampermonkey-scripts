@@ -469,6 +469,12 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="calendar-create-panel"'));
     assert.ok(markup.includes('class="task-modal__panel task-modal__panel--surface task-modal__panel--task" data-test-skedpal="calendar-create-panel"'));
     assert.ok(!markup.includes('class="task-modal calendar-create-modal calendar-event-modal-overlay hidden"'));
+    assert.ok(markup.includes('<label class="field" data-test-skedpal="calendar-create-calendar-field">'));
+    assert.ok(markup.includes('<label class="field" data-test-skedpal="calendar-create-availability-field">'));
+    assert.ok(markup.includes('<span class="field-label">Video link (optional)</span>'));
+    assert.ok(markup.includes('data-test-skedpal="calendar-create-timezone-note"'));
+    assert.ok(markup.includes("Times use your local timezone."));
+    assert.ok(markup.includes('class="btn primary calendar-create-submit-btn"'));
     assert.ok(markup.includes('<span class="field-label">Deadline</span>'));
     assert.ok(!markup.includes("Deadline (optional)"));
   });

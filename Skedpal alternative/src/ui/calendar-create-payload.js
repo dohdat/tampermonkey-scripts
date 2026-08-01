@@ -3,6 +3,7 @@ import {
   buildCalendarDescriptionWithVideoLink,
   buildCalendarVideoLinkResult
 } from "./calendar-video-link.js";
+import { getCalendarDescriptionValue } from "./calendar-create-description-links.js";
 import {
   GOOGLE_CALENDAR_TRANSPARENCY_BUSY,
   GOOGLE_CALENDAR_TRANSPARENCY_FREE
@@ -21,10 +22,13 @@ function buildStartDate(dateValue, timeValue, parseTimeInput) {
 function buildVideoLinkPayload(domRefs) {
   const videoLinkResult = buildCalendarVideoLinkResult(domRefs.calendarCreateVideoLink?.value || "");
   if (videoLinkResult.error) {return { error: videoLinkResult.error };}
+  const description = domRefs.calendarCreateDescription
+    ? getCalendarDescriptionValue(domRefs)
+    : domRefs.calendarCreateVideoLink?.dataset?.originalDescription || "";
   return {
     videoLink: videoLinkResult.videoLink,
     description: buildCalendarDescriptionWithVideoLink(
-      domRefs.calendarCreateVideoLink?.dataset?.originalDescription || "",
+      description,
       videoLinkResult.videoLink
     )
   };

@@ -3415,7 +3415,6 @@
   role="dialog"
   aria-modal="true"
   aria-labelledby="calendar-create-title-heading"
-  aria-describedby="calendar-create-subtitle"
 >
   <div class="task-modal__panel task-modal__panel--surface task-modal__panel--task" data-test-skedpal="calendar-create-panel">
     <div class="task-modal__header task-modal__header--task">
@@ -3430,13 +3429,6 @@
         >
           New event
         </h3>
-        <p
-          class="task-modal__subtitle"
-          id="calendar-create-subtitle"
-          data-test-skedpal="calendar-create-subtitle"
-        >
-          Create a Google Calendar event.
-        </p>
       </div>
       <button
         type="button"
@@ -3463,7 +3455,7 @@
             data-test-skedpal="calendar-create-title-input"
           />
         </label>
-        <label class="field task-form-grid__full" data-test-skedpal="calendar-create-calendar-field">
+        <label class="field" data-test-skedpal="calendar-create-calendar-field">
           <span class="field-label">Calendar</span>
           <select
             id="calendar-create-calendar"
@@ -3471,7 +3463,7 @@
             data-test-skedpal="calendar-create-calendar-select"
           ></select>
         </label>
-        <label class="field task-form-grid__full" data-test-skedpal="calendar-create-availability-field">
+        <label class="field" data-test-skedpal="calendar-create-availability-field">
           <span class="field-label">Availability</span>
           <select
             id="calendar-create-availability"
@@ -3483,7 +3475,7 @@
           </select>
         </label>
         <label class="field task-form-grid__full" data-test-skedpal="calendar-create-video-link-field">
-          <span class="field-label">Video link</span>
+          <span class="field-label">Video link (optional)</span>
           <input
             id="calendar-create-video-link"
             class="field-input"
@@ -3493,6 +3485,18 @@
             autocomplete="off"
             data-test-skedpal="calendar-create-video-link-input"
           />
+        </label>
+        <label class="field task-form-grid__full" data-test-skedpal="calendar-create-description-field">
+          <span class="field-label">Description</span>
+          <div
+            id="calendar-create-description"
+            class="field-input calendar-create-description-editor"
+            contenteditable="true"
+            role="textbox"
+            aria-multiline="true"
+            data-placeholder="Add description"
+            data-test-skedpal="calendar-create-description-input"
+          ></div>
         </label>
         <label
           id="calendar-create-guests-field"
@@ -3579,6 +3583,9 @@
             </div>
           </div>
         </label>
+        <p class="calendar-create-timezone-note task-form-grid__full" data-test-skedpal="calendar-create-timezone-note">
+          Times use your local timezone.
+        </p>
       </div>
       <div class="task-modal__actions" data-test-skedpal="calendar-create-actions">
         <button
@@ -3592,7 +3599,7 @@
         <button
           id="calendar-create-submit"
           type="submit"
-          class="btn primary"
+          class="btn primary calendar-create-submit-btn"
           data-test-skedpal="calendar-create-submit"
         >
           Create event

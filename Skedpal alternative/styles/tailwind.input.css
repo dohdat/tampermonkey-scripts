@@ -242,16 +242,33 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-modal__panel--task{width:min(var(--space-45),100%);max-height:calc(100vh - var(--space-6))}
 .timemap-modal__panel{--timemap-day-label-column:32px;--timemap-row-control-column:12px;--timemap-row-actions-column:4.75rem;--timemap-row-control-gap:var(--space-0-25);--timemap-time-range-gap:var(--space-0-25);position:relative;width:min(70rem,calc(100vw - var(--space-2)));max-width:none;height:min(82vh,48rem);display:flex;flex-direction:column;overflow:hidden;padding:var(--space-1-5) var(--space-1-5) 0!important;background:linear-gradient(135deg,var(--color-slate-850),var(--color-slate-900))}
 .calendar-create-modal{justify-content:flex-start;align-items:flex-start;padding:0}
-.calendar-create-modal .task-modal__panel{position:relative;width:min(var(--size-520px),calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-2));animation:calendarModalIn .12s ease-out}
-.calendar-create-modal .task-modal__form{padding-bottom:calc(var(--size-35px) + var(--space-1-25))}
-.calendar-create-modal .task-form-grid{padding-bottom:var(--space-0-55)}
-.calendar-create-modal .task-modal__panel:has(> .task-modal__header) [data-test-skedpal="calendar-create-actions"]{position:absolute;right:0;bottom:0;left:0;z-index:3;align-items:center;min-height:calc(var(--size-35px) + var(--space-0-9));margin:0;padding:var(--space-0-45) var(--space-1);border-top:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 calc(var(--size-1px) * -1) 0 rgba(var(--color-slate-700-rgb),.72),0 -14px 22px rgba(var(--color-slate-900-rgb),.78)}
+.calendar-create-modal .task-modal__panel{position:relative;width:min(640px,calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-1));animation:calendarModalIn .12s ease-out}
+.calendar-create-modal .task-modal__header{padding:var(--space-1) var(--space-1) var(--space-0-55)}
+.calendar-create-modal .task-modal__title{margin-bottom:var(--space-0-15);font-size:var(--font-size-lg)}
+.calendar-create-modal .task-modal__subtitle{font-size:var(--font-size-sm)}
+.calendar-create-modal .task-modal__form{padding-bottom:calc(var(--size-35px) + var(--space-1-5))}
+.calendar-create-modal .task-form-grid{grid-template-columns:repeat(6,minmax(0,1fr));column-gap:var(--space-0-6);row-gap:var(--space-0-75);padding-bottom:var(--space-0-75)}
+.calendar-create-modal [data-test-skedpal="calendar-create-calendar-field"],.calendar-create-modal [data-test-skedpal="calendar-create-availability-field"]{grid-column:span 3}
+.calendar-create-modal [data-test-skedpal="calendar-create-date-field"],.calendar-create-modal [data-test-skedpal="calendar-create-time-field"],.calendar-create-modal [data-test-skedpal="calendar-create-duration-field"]{grid-column:span 2}
+.calendar-create-modal .field{gap:var(--space-0-25)}
+.calendar-create-modal .field-input{min-height:34px;padding-top:var(--space-0-5);padding-bottom:var(--space-0-5);font-size:var(--font-size-sm);line-height:var(--line-height-tight)}
+.calendar-create-modal input[type="time"].field-input{width:100%;height:34px}
+.calendar-create-description-editor{min-height:158px;line-height:var(--line-height-snug);white-space:pre-wrap;overflow:auto}
+.calendar-create-description-editor:empty::before{content:attr(data-placeholder);color:var(--color-slate-500)}
+.calendar-create-description-editor a{color:var(--color-blue-300);font-weight:var(--font-weight-semibold);text-decoration:underline;text-decoration-thickness:var(--size-1px);text-underline-offset:var(--size-2px)}
+.calendar-create-description-editor a:hover{color:var(--color-blue-400)}
+.calendar-create-description-editor a:focus-visible{outline:var(--size-2px) solid var(--color-lime-400);outline-offset:var(--size-2px);color:var(--color-lime-200)}
+.calendar-create-timezone-note{margin:calc(var(--space-0-45) * -1) 0 0;color:var(--color-slate-500);font-size:var(--font-size-xs);line-height:var(--line-height-tight)}
+.calendar-create-modal .calendar-guest-picker__input{min-height:var(--size-24px);padding:var(--space-0-2) 0}
+.calendar-create-submit-btn{min-width:112px}
+.calendar-create-modal .task-modal__panel:has(> .task-modal__header) [data-test-skedpal="calendar-create-actions"]{position:absolute;right:0;bottom:0;left:0;z-index:3;align-items:center;min-height:calc(var(--size-35px) + var(--space-1));margin:0;padding:var(--space-0-65) var(--space-1);border-top:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.82);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 calc(var(--size-1px) * -1) 0 rgba(var(--color-slate-700-rgb),.82),0 -18px 26px rgba(var(--color-slate-900-rgb),.84)}
 .task-reminder-modal{z-index:calc(var(--z-modal) + 5);justify-content:flex-end;align-items:flex-start}
 .task-reminder-modal .task-modal__panel{position:relative;width:min(360px,100%);border-radius:var(--radius-ui-sm) 0 0 var(--radius-ui-sm);animation:calendarCreateSlideIn .2s ease-out}
 .task-reminder-modal .task-modal__form{padding-bottom:calc(var(--space-4) + var(--space-1));overflow-y:auto}
 .task-reminder-modal .task-modal__panel:has(> .task-modal__header) .task-modal__actions{position:absolute;right:0;bottom:0;left:0;z-index:3;margin:0;padding:var(--space-0-75) var(--space-1) var(--space-0-85);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 calc(var(--size-1px) * -1) 0 rgba(var(--color-slate-700-rgb),.72),0 -18px 28px rgba(var(--color-slate-900-rgb),.88)}
 @keyframes calendarCreateSlideIn{0%{opacity:0;transform:translateX(40px)}100%{opacity:1;transform:translateX(0)}}
 @media (max-width:768px){.timemap-modal__panel{width:min(70rem,calc(100vw - var(--space-1)));height:min(86vh,48rem);padding:var(--space-1) var(--space-1) 0!important}} 
+@media (max-width:640px){.calendar-create-modal .task-form-grid{grid-template-columns:1fr}.calendar-create-modal [data-test-skedpal="calendar-create-calendar-field"],.calendar-create-modal [data-test-skedpal="calendar-create-availability-field"],.calendar-create-modal [data-test-skedpal="calendar-create-date-field"],.calendar-create-modal [data-test-skedpal="calendar-create-time-field"],.calendar-create-modal [data-test-skedpal="calendar-create-duration-field"]{grid-column:1/-1}}
 .task-modal__header{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-1);padding:var(--space-1-25) var(--space-1-25) var(--space-0-75) var(--space-1-25);border-bottom:var(--size-1px) solid var(--color-slate-700)}
 .task-modal__header--task{padding:var(--space-1) var(--space-1) var(--space-0-65) var(--space-1)}
 .task-modal__eyebrow{text-transform:uppercase;letter-spacing:var(--letter-spacing-wide);font-size:var(--font-size-xxs);font-weight:var(--font-weight-bold);color:var(--color-lime-400)}

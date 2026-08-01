@@ -1,5 +1,5 @@
 import { TASK_STATUS_COMPLETED, TASK_STATUS_UNSCHEDULED } from "./constants.js";
-import { saveTask } from "../data/db.js";
+import { getAllTasks, saveTask } from "../data/db.js";
 import { persistGoogleCalendarTaskCompletionSettings } from "./google-calendar-task-completion-settings.js";
 import { parseLocalDateInput } from "./utils.js";
 import { buildPinnedTaskForDate } from "./calendar-event-pin.js";
@@ -8,6 +8,7 @@ import {
   requestBackgroundReschedule
 } from "./background-reschedule.js";
 import { playTaskCompletionSound } from "./task-completion-sound.js";
+import { computeSubsectionPrioritySortUpdates } from "./tasks/task-priority-sort.js";
 
 export function emitTasksUpdated() {
   window.dispatchEvent(new Event("skedpal:tasks-updated"));
@@ -19,6 +20,45 @@ function parseDeferStartInput(value) {
   const date = value ? new Date(value) : null;
   if (!date || Number.isNaN(date.getTime())) {return null;}
   return date.toISOString();
+}
+
+function mergeTaskUpdates(tasks = [], updates = []) {
+  if (!updates.length) {return tasks;}
+  const updatesById = new Map(updates.map((task) => [task.id, task]));
+  return tasks.map((task) => updatesById.get(task.id) || task);
+}
+
+async function applyDeferredTaskPrioritySort(updatedTask) {
+  const tasks = await getAllTasks();
+  const { updates, changed } = computeSubsectionPrioritySortUpdates(
+    tasks,
+    updatedTask.section || "",
+    updatedTask.subsection || ""
+  );
+  if (!changed) {
+    return { updated: updatedTask, tasks };
+  }
+  await Promise.all(updates.map((task) => saveTask(task)));
+  const sortedTasks = mergeTaskUpdates(tasks, updates);
+  return {
+    updated: sortedTasks.find((task) => task.id === updatedTask.id) || updatedTask,
+    tasks: sortedTasks
+  };
+}
+
+async function saveDeferredTaskToDate(task, dateValue) {
+  const parsed = parseDeferStartInput(dateValue);
+  const updated = {
+    ...task,
+    startFrom: parsed,
+    scheduleStatus: TASK_STATUS_UNSCHEDULED,
+    scheduledStart: null,
+    scheduledEnd: null,
+    scheduledTimeMapId: null,
+    scheduledInstances: []
+  };
+  await saveTask(updated);
+  return applyDeferredTaskPrioritySort(updated);
 }
 
 export async function toggleTaskCompletionFallback(task) {
@@ -40,17 +80,7 @@ export async function toggleTaskCompletionFallback(task) {
 
 export async function deferTaskToDate(task, dateValue) {
   if (!task) {return null;}
-  const parsed = parseDeferStartInput(dateValue);
-  const updated = {
-    ...task,
-    startFrom: parsed,
-    scheduleStatus: TASK_STATUS_UNSCHEDULED,
-    scheduledStart: null,
-    scheduledEnd: null,
-    scheduledTimeMapId: null,
-    scheduledInstances: []
-  };
-  await saveTask(updated);
+  const { updated } = await saveDeferredTaskToDate(task, dateValue);
   emitTasksUpdated();
   return updated;
 }
@@ -131,11 +161,12 @@ export async function deferScheduledTaskToDate({
     });
     return { ...result, mode: "pin" };
   }
-  const updated = await deferTaskToDate(task, dateValue);
+  const { updated, tasks: sortedTasks } = await saveDeferredTaskToDate(task, dateValue);
+  emitTasksUpdated();
   return {
     ok: Boolean(updated),
     updated,
-    tasks: null,
+    tasks: sortedTasks,
     mode: "defer"
   };
 }

@@ -1,92 +1,22 @@
 import { DEFAULT_SETTINGS, saveTask } from "../../data/db.js";
 import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
-  DEFAULT_TASK_PRIORITY,
   DEFAULT_TASK_REPEAT,
   DEFAULT_TASK_STREAK_ENABLED,
   TASK_STATUS_UNSCHEDULED
 } from "../constants.js";
 import {
   getContainerKey,
-  getLocalDateKey,
-  getSubsectionDescendantIds,
   uuid
 } from "../utils.js";
+export {
+  computeSubsectionPrioritySortUpdates,
+  computeSubsectionTreePrioritySortUpdates
+} from "./task-priority-sort.js";
 export {
   computeTaskReorderUpdates,
   computeTaskReorderUpdatesForMultiple
 } from "./task-reorder.js";
-
-function getPriorityValue(value) {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : DEFAULT_TASK_PRIORITY;
-}
-
-function getOrderValue(value) {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
-}
-
-function getStartFromBucket(task, todayKey) {
-  const startKey = getLocalDateKey(task?.startFrom);
-  if (!startKey) {return 0;}
-  return startKey > todayKey ? 1 : 0;
-}
-
-export function computeSubsectionPrioritySortUpdates(
-  tasks,
-  sectionId,
-  subsectionId,
-  options = {}
-) {
-  const deprioritizeFutureStartFrom = options.deprioritizeFutureStartFrom ?? true;
-  const key = getContainerKey(sectionId, subsectionId);
-  const inContainer = (tasks || []).filter(
-    (task) => getContainerKey(task.section, task.subsection) === key
-  );
-  if (inContainer.length <= 1) {return { updates: [], changed: false };}
-  const idsInContainer = new Set(inContainer.map((task) => task.id));
-  const roots = inContainer.filter(
-    (task) => !task.subtaskParentId || !idsInContainer.has(task.subtaskParentId)
-  );
-  if (roots.length <= 1) {return { updates: [], changed: false };}
-  const todayKey = getLocalDateKey(new Date());
-  const sortedRoots = [...roots].sort((a, b) => {
-    if (deprioritizeFutureStartFrom) {
-      const startFromDiff = getStartFromBucket(a, todayKey) - getStartFromBucket(b, todayKey);
-      if (startFromDiff) {return startFromDiff;}
-    }
-    const priorityDiff = getPriorityValue(b.priority) - getPriorityValue(a.priority);
-    if (priorityDiff) {return priorityDiff;}
-    const orderDiff = getOrderValue(a.order) - getOrderValue(b.order);
-    if (orderDiff) {return orderDiff;}
-    return (a.title || "").localeCompare(b.title || "");
-  });
-  const originalById = new Map((tasks || []).map((task) => [task.id, task]));
-  const updates = [];
-  sortedRoots.forEach((task, index) => {
-    const desiredOrder = index + 1;
-    const original = originalById.get(task.id);
-    if (!original || original.order !== desiredOrder) {
-      updates.push({ ...task, order: desiredOrder });
-    }
-  });
-  return { updates, changed: updates.length > 0 };
-}
-
-export function computeSubsectionTreePrioritySortUpdates(
-  tasks,
-  sectionId,
-  subsectionId,
-  subsections = [],
-  options = {}
-) {
-  const subsectionIds = [...getSubsectionDescendantIds(subsections, subsectionId)];
-  const updates = subsectionIds.flatMap((id) =>
-    computeSubsectionPrioritySortUpdates(tasks, sectionId, id, options).updates
-  );
-  return { updates, changed: updates.length > 0 };
-}
 
 export async function ensureTaskIds(tasks) {
   const updates = [];

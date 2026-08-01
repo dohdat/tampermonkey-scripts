@@ -1131,9 +1131,10 @@ describe("global search", () => {
         ? ["task:task-tomorrow", "task:task-next-week"]
         : ["task:task-next-week"]
     );
-    assert.ok(
+    assert.strictEqual(
       filterGlobalSearchEntries(entries, "", 40, { deadline: "this-month" })
-        .some((entry) => entry.id === "task:task-tomorrow")
+        .some((entry) => entry.id === "task:task-tomorrow"),
+      today.getFullYear() === tomorrow.getFullYear() && today.getMonth() === tomorrow.getMonth()
     );
   });
 

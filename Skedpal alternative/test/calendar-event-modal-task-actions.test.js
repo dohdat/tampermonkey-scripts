@@ -2,9 +2,14 @@ import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
 
+global.document = {
+  getElementById: () => null,
+  querySelectorAll: () => []
+};
+
 const { DB_NAME, TASK_STATUS_COMPLETED, TASK_STATUS_UNSCHEDULED } =
   await import("../src/constants.js");
-const { getAllTasks } = await import("../src/data/db.js");
+const { getAllTasks, saveTask } = await import("../src/data/db.js");
 const {
   resetTaskCompletionSoundContext
 } = await import("../src/ui/task-completion-sound.js");
@@ -239,6 +244,52 @@ describe("calendar event modal task actions", () => {
     assert.strictEqual(updated.scheduledStart, null);
     assert.strictEqual(updated.scheduledEnd, null);
     assert.deepStrictEqual(updated.scheduledInstances, []);
+  });
+
+  it("sorts the deferred task container by priority after moving a task to the future", async () => {
+    const section = "section-personal";
+    const subsection = "cleaning";
+    await saveTask({
+      id: "current-low",
+      title: "Current low",
+      section,
+      subsection,
+      priority: 1,
+      order: 3
+    });
+    await saveTask({
+      id: "future-low",
+      title: "Future low",
+      section,
+      subsection,
+      startFrom: new Date(2099, 0, 1, 0, 0, 0, 0).toISOString(),
+      priority: 2,
+      order: 1
+    });
+
+    const updated = await actions.deferTaskToDate(
+      {
+        id: "future-high",
+        title: "Future high",
+        section,
+        subsection,
+        priority: 5,
+        order: 2,
+        scheduleStatus: "scheduled",
+        scheduledStart: "2026-04-11T16:00:00.000Z",
+        scheduledEnd: "2026-04-11T17:00:00.000Z",
+        scheduledTimeMapId: "tm-1",
+        scheduledInstances: [{ start: "2026-04-11T16:00:00.000Z", end: "2026-04-11T17:00:00.000Z" }]
+      },
+      "2099-01-02"
+    );
+
+    const savedById = new Map((await getAllTasks()).map((task) => [task.id, task]));
+    assert.strictEqual(savedById.get("current-low").order, 1);
+    assert.strictEqual(savedById.get("future-high").order, 2);
+    assert.strictEqual(savedById.get("future-low").order, 3);
+    assert.strictEqual(updated.order, 2);
+    assert.strictEqual(dispatchedEvents[0]?.type, "skedpal:tasks-updated");
   });
 
   it("uses the defer path when the chosen date is on or after the scheduled day", async () => {

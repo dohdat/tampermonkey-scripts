@@ -1,16 +1,4 @@
-import {
-  DEFAULT_TASK_MIN_BLOCK_MIN,
-  EIGHT,
-  EIGHTY,
-  HOURS_PER_DAY,
-  MINUTES_PER_HOUR,
-  MS_PER_MINUTE,
-  TWENTY,
-  TWO_FIFTY,
-  TWO_THOUSAND_FIVE_HUNDRED,
-  THREE_THOUSAND_FIVE_HUNDRED,
-  domRefs
-} from "./constants.js";
+import { DEFAULT_TASK_MIN_BLOCK_MIN, EIGHT, EIGHTY, HOURS_PER_DAY, MINUTES_PER_HOUR, MS_PER_MINUTE, TWENTY, TWO_FIFTY, TWO_THOUSAND_FIVE_HUNDRED, THREE_THOUSAND_FIVE_HUNDRED, domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 import {
   getDateFromDayKey,
@@ -236,7 +224,7 @@ function clearPendingDrag() {
 
 function beginCalendarDrag(pending) {
   if (!pending || pending !== pendingDrag) {return;}
-  const { block, dayCol, eventMeta, pointerId, lastClientY } = pending;
+  const { block, dayCol, eventMeta, pointerId, lastClientY, dragIndividually } = pending;
   if (!block || !dayCol || !eventMeta) {return;}
   const rect = dayCol.getBoundingClientRect();
   const y = clampMinutes(lastClientY - rect.top, 0, rect.height);
@@ -249,12 +237,14 @@ function beginCalendarDrag(pending) {
   );
   const dragGroup = buildCalendarDragGroup(block, dayCol, eventMeta, durationMinutes, {
     dragStepMinutes: DRAG_STEP_MINUTES,
-    getEventMetaFromBlock
+    getEventMetaFromBlock,
+    dragIndividually
   });
   dragState = {
     block,
     dayCol,
     eventMeta,
+    dragIndividually,
     durationMinutes,
     groupTargets: dragGroup.groupTargets,
     groupRail: dragGroup.groupRail,
@@ -336,6 +326,7 @@ function scheduleCalendarDrag(event) {
     startClientY: event.clientY,
     lastClientX: event.clientX,
     lastClientY: event.clientY,
+    dragIndividually: Boolean(event.shiftKey),
     timer: setTimeout(() => beginCalendarDrag(pendingDrag), DRAG_ACTIVATION_DELAY)
   };
 }
@@ -421,6 +412,7 @@ async function handleCalendarDragEnd() {
   if (!dragState) {return;}
   const { eventMeta, dayCol, minutes, durationMinutes, originDayKey, originMinutes } =
     dragState;
+  const includeScheduleGroup = !dragState.dragIndividually;
   lastDragCompletedAt = Date.now();
   lastDragMoved = Boolean(dragState.moved);
   clearDragState();
@@ -484,7 +476,7 @@ async function handleCalendarDragEnd() {
     }
   } else {
     await persistDraggedEvent(eventMeta, dayCol.dataset.day, minutes, durationMinutes, {
-      includeScheduleGroup: true
+      includeScheduleGroup
     });
   }
   calendarRenderHandler?.();

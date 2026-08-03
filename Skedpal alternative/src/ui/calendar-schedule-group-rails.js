@@ -4,6 +4,8 @@ import {
   MINUTES_PER_HOUR,
   ONE_TWENTY,
   TWO,
+  CALENDAR_TASK_BATCH_DRAG_TOOLTIP_PREFIX,
+  CALENDAR_TASK_BATCH_DRAG_TOOLTIP_SUFFIX,
   linkIconSvg
 } from "./constants.js";
 
@@ -52,15 +54,20 @@ function getCalendarItemRightExpression(item) {
   return `calc(100% - ${EVENT_EDGE_INSET}px)`;
 }
 
+function getCalendarTaskBatchTooltip(group) {
+  return `${CALENDAR_TASK_BATCH_DRAG_TOOLTIP_PREFIX}${group.name}${CALENDAR_TASK_BATCH_DRAG_TOOLTIP_SUFFIX}`;
+}
+
 function buildCalendarScheduleGroupRailIcon(group, item, railTop) {
   const icon = document.createElement("span");
+  const tooltip = getCalendarTaskBatchTooltip(group);
   icon.className = "calendar-schedule-group-rail__icon";
   icon.style.top = `${getCalendarItemCenter(item) - railTop}px`;
   icon.dataset.scheduleGroupId = group.id;
   icon.dataset.scheduleGroupName = group.name;
   icon.setAttribute("data-test-skedpal", "calendar-schedule-group-rail-icon");
-  icon.setAttribute("data-skedpal-tooltip", `Group: ${group.name}`);
-  icon.setAttribute("aria-label", `Group: ${group.name}`);
+  icon.setAttribute("data-skedpal-tooltip", tooltip);
+  icon.setAttribute("aria-label", tooltip);
   icon.innerHTML = linkIconSvg;
   return icon;
 }
@@ -69,6 +76,7 @@ function buildCalendarScheduleGroupRail(group) {
   const centers = group.items.map(getCalendarItemCenter);
   const railTop = Math.min(...centers);
   const railBottom = Math.max(...centers);
+  const tooltip = getCalendarTaskBatchTooltip(group);
   const rail = document.createElement("div");
   rail.className = "calendar-schedule-group-rail";
   rail.style.top = `${railTop}px`;
@@ -77,8 +85,8 @@ function buildCalendarScheduleGroupRail(group) {
   rail.dataset.scheduleGroupId = group.id;
   rail.dataset.scheduleGroupName = group.name;
   rail.setAttribute("data-test-skedpal", "calendar-schedule-group-rail");
-  rail.setAttribute("data-skedpal-tooltip", `Group: ${group.name}`);
-  rail.setAttribute("aria-label", `Group: ${group.name}`);
+  rail.setAttribute("data-skedpal-tooltip", tooltip);
+  rail.setAttribute("aria-label", tooltip);
   group.items.forEach((item) => {
     rail.appendChild(buildCalendarScheduleGroupRailIcon(group, item, railTop));
   });

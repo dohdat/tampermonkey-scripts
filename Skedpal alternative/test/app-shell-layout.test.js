@@ -1154,6 +1154,12 @@ describe("app shell layout", () => {
       css.includes(".calendar-event{contain:layout paint style;backface-visibility:hidden;transform:translateZ(0)}")
     );
     assert.ok(
+      css.includes(".calendar-schedule-group-rail{position:absolute;width:var(--size-14px);pointer-events:auto;z-index:8;isolation:isolate;cursor:help}")
+    );
+    assert.ok(
+      css.includes(".calendar-schedule-group-rail__icon{position:absolute;left:0;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:var(--size-14px);height:var(--size-14px);border-radius:var(--size-999px);background:var(--color-slate-950);color:var(--color-white);box-shadow:0 0 0 var(--size-1px) var(--color-slate-950),0 0 0 var(--size-2px) rgba(var(--color-lime-300-rgb),.95),0 var(--size-2px) var(--size-8px) rgba(var(--color-black-rgb),.55);transform:translateY(-50%);opacity:1;pointer-events:auto}")
+    );
+    assert.ok(
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event{transition:none;box-shadow:0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22)}')
     );
     assert.ok(

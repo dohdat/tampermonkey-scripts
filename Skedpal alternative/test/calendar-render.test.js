@@ -549,8 +549,10 @@ describe("calendar render", () => {
     assert.strictEqual(icons[1].style.top, "90px");
     assert.strictEqual(rails[0].dataset.scheduleGroupId, "parents-errands");
     assert.strictEqual(rails[0].dataset.scheduleGroupName, "Parents errands");
-    assert.strictEqual(rails[0].attributes["data-skedpal-tooltip"], "Group: Parents errands");
-    assert.strictEqual(rails[0].attributes["aria-label"], "Group: Parents errands");
+    const tooltip = "Task Batch: Parents errands. Drag any linked task to move the batch. Shift-drag to move only this task.";
+    assert.strictEqual(rails[0].attributes["data-skedpal-tooltip"], tooltip);
+    assert.strictEqual(rails[0].attributes["aria-label"], tooltip);
+    assert.strictEqual(icons[0].attributes["data-skedpal-tooltip"], tooltip);
   });
 
   it("aligns single-column schedule group connectors to the card edge", async () => {

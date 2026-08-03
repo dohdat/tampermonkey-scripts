@@ -102,6 +102,13 @@ function updateScheduleGroupRailTarget(rail, groupTargets, minutes) {
 
 export function buildCalendarDragGroup(block, dayCol, eventMeta, durationMinutes, options = {}) {
   const dragStepMinutes = options.dragStepMinutes || DEFAULT_TASK_MIN_BLOCK_MIN;
+  if (options.dragIndividually) {
+    return {
+      groupTargets: [],
+      groupRail: null,
+      ...buildGroupDragBounds([], durationMinutes)
+    };
+  }
   const groupTargets = buildGroupDragTargets(
     block,
     dayCol,

@@ -22,10 +22,10 @@ export const CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP = "timemap", CALENDAR_EVENT_DE
 export const TASK_AVAILABILITY_DEFAULT_START = "09:00", TASK_AVAILABILITY_DEFAULT_END = "23:59", TIME_MAP_COMPACT_LABEL_THRESHOLD_PERCENT = FOURTEEN;
 export const TIME_MAP_LABEL_HOURS = [ZERO, THREE, SIX, NINE, TWELVE, FIFTEEN, EIGHTEEN, TWENTY_ONE, TWENTY_FOUR];
 export const DATE_PICKER_SUGGESTED_COUNT = THREE;
-export const CALENDAR_ALL_DAY_LABEL = "All day";
-export const CALENDAR_ALL_DAY_VISIBLE_LIMIT = ONE, CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT = ONE;
+export const CALENDAR_ALL_DAY_LABEL = "All day", CALENDAR_ALL_DAY_VISIBLE_LIMIT = ONE, CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT = ONE;
 export const CALENDAR_HOLIDAY_RANGE_MAX_DAYS = 366;
 export const CALENDAR_VIDEO_LINK_DESCRIPTION_PREFIX = "Video link:";
+export const CALENDAR_TASK_BATCH_DRAG_TOOLTIP_PREFIX = "Task Batch: ", CALENDAR_TASK_BATCH_DRAG_TOOLTIP_SUFFIX = ". Drag any linked task to move the batch. Shift-drag to move only this task.";
 export const VIDEO_MEETING_HOST_PATTERNS = Object.freeze([/(^|\.)webex\.com$/i, /(^|\.)zoom\.us$/i, /(^|\.)meet\.google\.com$/i, /(^|\.)teams\.microsoft\.com$/i, /(^|\.)teams\.live\.com$/i, /(^|\.)meet\.jit\.si$/i, /(^|\.)jitsi\.org$/i, /(^|\.)whereby\.com$/i, /(^|\.)gotomeeting\.com$/i, /(^|\.)bluejeans\.com$/i, /(^|\.)ringcentral\.com$/i, /(^|\.)8x8\.vc$/i, /(^|\.)chime\.aws$/i]);
 export const SETTINGS_TASK_ORGANIZATION_BATCH_SIZE = 20;
 export const SETTINGS_TASK_ORGANIZATION_CACHE_LIMIT = 500;

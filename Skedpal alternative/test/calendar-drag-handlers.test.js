@@ -432,6 +432,79 @@ describe("calendar drag handlers", () => {
     cleanupCalendarDragHandlers();
   });
 
+  it("drags only the clicked schedule group block when Shift is held", async () => {
+    const { domRefs } = await import("../src/ui/constants.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const calendarGrid = new FakeElement("div");
+    calendarGrid.setAttribute("data-test-skedpal", "calendar-grid");
+
+    const dayCol = new FakeElement("div");
+    dayCol.dataset.day = "2026-02-01";
+    dayCol.getBoundingClientRect = () => ({ top: 0, height: 1440 });
+
+    const blockA = new FakeElement("div");
+    blockA.dataset.eventSource = "task";
+    blockA.dataset.eventTaskId = "task-group-a";
+    blockA.dataset.eventScheduleGroupId = "parents-errands";
+    blockA.dataset.eventStart = "2026-02-01T18:00:00.000Z";
+    blockA.dataset.eventEnd = "2026-02-01T18:30:00.000Z";
+    blockA.closest = (selector) => (selector === ".calendar-day-col" ? dayCol : null);
+    blockA.setPointerCapture = () => {};
+
+    const blockB = new FakeElement("div");
+    blockB.dataset.eventSource = "task";
+    blockB.dataset.eventTaskId = "task-group-b";
+    blockB.dataset.eventScheduleGroupId = "parents-errands";
+    blockB.dataset.eventStart = "2026-02-01T18:30:00.000Z";
+    blockB.dataset.eventEnd = "2026-02-01T19:30:00.000Z";
+    blockB.closest = (selector) => (selector === ".calendar-day-col" ? dayCol : null);
+
+    const rail = new FakeElement("div");
+    rail.dataset.scheduleGroupId = "parents-errands";
+    rail.children = [new FakeElement("span"), new FakeElement("span")];
+    dayCol.querySelectorAll = (selector) => {
+      if (selector === ".calendar-event") {return [blockA, blockB];}
+      if (selector === '[data-test-skedpal="calendar-schedule-group-rail"]') {return [rail];}
+      return [];
+    };
+
+    global.document.elementFromPoint = () => ({
+      closest: (selector) => (selector === ".calendar-day-col" ? dayCol : null)
+    });
+    domRefs.calendarGrid = calendarGrid;
+    state.tasksCache = [];
+
+    const {
+      ensureCalendarDragHandlers,
+      cleanupCalendarDragHandlers
+    } = await import("../src/ui/calendar-drag.js?ui=calendar-drag-group-shift-preview");
+
+    ensureCalendarDragHandlers({ onRender: () => {} });
+    const pointerDown = [...calendarGrid._handlers.get("pointerdown")][0];
+    const pointerMove = [...global.window._handlers.get("pointermove")][0];
+    const pointerUp = [...global.window._handlers.get("pointerup")][0];
+
+    pointerDown({
+      target: { closest: (selector) => (selector === ".calendar-event" ? blockA : null) },
+      button: 0,
+      pointerId: 9,
+      clientX: 10,
+      clientY: 600,
+      shiftKey: true
+    });
+    global.window._runTimers();
+    pointerMove({ clientX: 10, clientY: 660 });
+
+    assert.ok(blockA.style.top);
+    assert.strictEqual(blockB.style.top, undefined);
+    assert.strictEqual(rail.style.height, undefined);
+    assert.strictEqual(blockA.classList.contains("calendar-event--dragging"), true);
+    assert.strictEqual(blockB.classList.contains("calendar-event--dragging"), false);
+
+    await pointerUp();
+    cleanupCalendarDragHandlers();
+  });
+
   it("runs resize lifecycle and allows click after stale drag timestamp", async () => {
     const { domRefs } = await import("../src/ui/constants.js");
     const { state } = await import("../src/ui/state/page-state.js");

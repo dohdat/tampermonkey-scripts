@@ -821,7 +821,8 @@ describe("calendar render", () => {
     assert.strictEqual(pins[0].attributes.title, undefined);
     assert.strictEqual(pins[0].attributes["aria-label"], "Unpin task");
     assert.strictEqual(pins[0].attributes["aria-pressed"], "true");
-    assert.ok(pins[0].innerHTML.includes("calendar-event-pin-icon-filled"));
+    assert.ok(pins[0].innerHTML.includes("calendar-event-pin-icon-slanted"));
+    assert.ok(pins[0].innerHTML.includes('transform="rotate(-38 10 10)"'));
     assert.ok(events[0].className.includes("calendar-event--pinned"));
     const unpinnedPins = findByTestId(events[1], "calendar-event-pin");
     assert.strictEqual(unpinnedPins.length, 1);

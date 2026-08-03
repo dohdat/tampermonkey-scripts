@@ -282,7 +282,7 @@ describe("app shell layout", () => {
       !css.includes(".calendar-event-modal__body:has(.calendar-event-modal__notes-editor .ce-popover--opened)")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs{min-height:var(--size-110px);padding-left:calc((var(--size-24px) * 2) + var(--space-0-75))}")
+      css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs{min-height:var(--size-70px);padding-left:calc((var(--size-24px) * 2) + var(--space-0-75))}")
     );
     assert.ok(
       !css.includes('[data-test-skedpal="calendar-event-modal-extra-section"]:has(.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]){padding:')
@@ -297,7 +297,7 @@ describe("app shell layout", () => {
       !css.includes('[data-test-skedpal="calendar-event-modal-extra-section"]:has(.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]) .calendar-event-modal__detail-row')
     );
     assert.ok(
-      css.includes('.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]{min-height:var(--size-110px)}')
+      css.includes('.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]{min-height:var(--size-70px)}')
     );
     assert.ok(
       css.includes('.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"] + .task-notes-section__actions{display:flex}')

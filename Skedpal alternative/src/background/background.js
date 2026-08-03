@@ -3,6 +3,7 @@ import { scheduleTasks } from "../core/scheduler.js";
 import { getDueOccurrenceCount, getExpectedOccurrenceCount } from "./schedule-helpers.js";
 import { shouldClearMissedCount, shouldIncrementMissedCount } from "./schedule-metrics.js";
 import {
+  CALENDAR_SYNC_START_REQUEST_TYPE,
   COMPLETED_TASK_RETENTION_DAYS,
   END_OF_DAY_HOUR,
   END_OF_DAY_MINUTE,
@@ -384,6 +385,12 @@ function handleAutoRescheduleSettingsUpdatedMessage(_message, sendResponse) {
   return true;
 }
 
+function handleCalendarSyncStartMessage(_message, sendResponse) {
+  const queued = queueCalendarSyncJobStart(0);
+  sendResponse({ ok: true, queued });
+  return false;
+}
+
 function handleCalendarEventsMessage(message, sendResponse) {
   const timeMin = message.timeMin || new Date().toISOString();
   const timeMax = message.timeMax || null;
@@ -572,6 +579,7 @@ const MESSAGE_HANDLERS = {
   "auto-reschedule-settings-updated": handleAutoRescheduleSettingsUpdatedMessage,
   "calendar-event-reminder-settings-updated": handleCalendarEventReminderSettingsUpdatedMessage,
   "task-deadline-reminders-updated": handleTaskDeadlineReminderUpdatedMessage,
+  [CALENDAR_SYNC_START_REQUEST_TYPE]: handleCalendarSyncStartMessage,
   [CODEX_CHAT_REQUEST_TYPE]: handleCodexChatMessage,
   ping: (_message, sendResponse) => { sendResponse({ ok: true }); return false; }
 };

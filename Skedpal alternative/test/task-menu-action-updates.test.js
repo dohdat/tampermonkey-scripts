@@ -20,7 +20,9 @@ function installDomStubs() {
 
 installDomStubs();
 
-const { DB_NAME } = await import("../src/constants.js");
+const originalChrome = globalThis.chrome;
+
+const { DB_NAME, SUBSECTION_HOLD_UNTIL_RELEASE } = await import("../src/constants.js");
 const { getAllTasks, saveTask } = await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const {
@@ -46,10 +48,12 @@ describe("task menu action updates", () => {
   beforeEach(async () => {
     await clearDb();
     installDomStubs();
+    globalThis.chrome = undefined;
     state.tasksCache = [];
   });
 
   afterEach(async () => {
+    globalThis.chrome = originalChrome;
     await clearDb();
   });
 
@@ -147,6 +151,69 @@ describe("task menu action updates", () => {
     saved = await getAllTasks();
     updated = saved.find((entry) => entry.id === task.id);
     assert.strictEqual(updated?.schedulingHoldUntil, null);
+  });
+
+  it("clears active scheduled task and descendant placements when a task hold is set", async () => {
+    const messages = [];
+    globalThis.chrome = {
+      runtime: {
+        lastError: null,
+        sendMessage: (message, callback) => {
+          messages.push(message);
+          callback({ ok: true });
+        }
+      }
+    };
+    const parent = {
+      id: "task-menu-hold-parent",
+      title: "Hold parent",
+      priority: 2,
+      durationMin: 30,
+      section: "section-a",
+      subsection: "",
+      scheduleStatus: "scheduled",
+      scheduledStart: "2026-05-02T16:00:00.000Z",
+      scheduledEnd: "2026-05-02T17:00:00.000Z",
+      scheduledTimeMapId: "tm-1",
+      scheduledInstances: [
+        { start: "2026-05-02T16:00:00.000Z", end: "2026-05-02T17:00:00.000Z" }
+      ]
+    };
+    const child = {
+      id: "task-menu-hold-child",
+      title: "Hold child",
+      subtaskParentId: parent.id,
+      priority: 2,
+      durationMin: 30,
+      section: "section-a",
+      subsection: "",
+      scheduleStatus: "scheduled",
+      scheduledStart: "2026-05-02T17:00:00.000Z",
+      scheduledEnd: "2026-05-02T18:00:00.000Z",
+      scheduledTimeMapId: "tm-1",
+      scheduledInstances: [
+        { start: "2026-05-02T17:00:00.000Z", end: "2026-05-02T18:00:00.000Z" }
+      ]
+    };
+    state.tasksCache = [parent, child];
+    await Promise.all([saveTask(parent), saveTask(child)]);
+
+    assert.strictEqual(
+      await applyTaskMenuHoldUpdate(parent.id, SUBSECTION_HOLD_UNTIL_RELEASE),
+      true
+    );
+
+    const saved = await getAllTasks();
+    const updatedParent = saved.find((entry) => entry.id === parent.id);
+    const updatedChild = saved.find((entry) => entry.id === child.id);
+    assert.strictEqual(updatedParent?.schedulingHoldUntil, SUBSECTION_HOLD_UNTIL_RELEASE);
+    assert.strictEqual(updatedParent?.scheduleStatus, "unscheduled");
+    assert.strictEqual(updatedParent?.scheduledStart, null);
+    assert.deepStrictEqual(updatedParent?.scheduledInstances, []);
+    assert.strictEqual(updatedChild?.scheduleStatus, "unscheduled");
+    assert.strictEqual(updatedChild?.scheduledStart, null);
+    assert.deepStrictEqual(updatedChild?.scheduledInstances, []);
+    assert.deepStrictEqual(messages, [{ type: "calendar-sync-start" }]);
   });
 
   it("keeps menu date ranges valid when one side crosses the other", async () => {

@@ -1,10 +1,12 @@
 import { saveTask } from "../../data/db.js";
 import { SUBSECTION_HOLD_UNTIL_RELEASE } from "../../constants.js";
 import { state } from "../state/page-state.js";
+import { requestCalendarSyncJobStart } from "../calendar-sync-request.js";
 import { getTaskAndDescendants, parseLocalDateInput } from "../utils.js";
 import { resolveMergedDateRange } from "../title-date-utils.js";
 import { updateTaskDetailField } from "./task-detail-updates.js";
 import { decodeBulkEditMoveTarget } from "./task-bulk-edit-move.js";
+import { clearSchedulesForActiveHolds } from "./scheduling-hold-clear.js";
 
 function findTaskInCache(taskId) {
   if (!taskId) {return null;}
@@ -156,9 +158,16 @@ export async function applyTaskMenuHoldUpdate(taskId, holdValue) {
   if (!findTaskInCache(taskId)) {return false;}
   const schedulingHoldUntil = normalizeTaskMenuHoldValue(holdValue);
   if (schedulingHoldUntil === undefined) {return false;}
-  return updateTaskFromMenu(taskId, {
+  const updated = await updateTaskFromMenu(taskId, {
     schedulingHoldUntil
   });
+  if (updated && schedulingHoldUntil) {
+    const clearedTasks = await clearSchedulesForActiveHolds();
+    if (!clearedTasks.length) {
+      await requestCalendarSyncJobStart();
+    }
+  }
+  return updated;
 }
 
 export async function applyTaskMenuMoveUpdate(taskId, moveValue, options = {}) {

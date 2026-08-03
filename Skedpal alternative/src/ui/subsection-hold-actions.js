@@ -2,6 +2,7 @@ import { saveSettings } from "../data/db.js";
 import { SUBSECTION_HOLD_UNTIL_RELEASE } from "../constants.js";
 import { renderFavoriteShortcuts } from "./sections-favorites.js";
 import { state } from "./state/page-state.js";
+import { clearSchedulesForActiveHolds } from "./tasks/scheduling-hold-clear.js";
 
 const DATE_ONLY_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -98,6 +99,7 @@ function releaseSubsectionHoldAndDescendantReleaseFlags(sectionId, subsectionId)
 async function saveSubsectionHoldChanges() {
   await saveSettings(state.settingsCache);
   renderFavoriteShortcuts();
+  await clearSchedulesForActiveHolds();
   await runLoadTasks();
 }
 

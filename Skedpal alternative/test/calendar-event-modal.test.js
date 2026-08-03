@@ -274,6 +274,7 @@ describe("calendar event modal", () => {
       isCalendarEventModalOpen,
       formatCalendarEventWindow
     } = await import("../src/ui/calendar-event-modal.js"));
+    delete globalThis.__skedpalTestCalendarModalDeleteTask;
 
     domRefs.calendarEventModal = refs.modal;
     domRefs.calendarEventModalEyebrow = refs.eyebrow;
@@ -699,6 +700,38 @@ describe("calendar event modal", () => {
     refs.actions[1].listeners.click({ currentTarget: refs.actions[1] });
 
     assert.strictEqual(clicked, true);
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+  });
+
+  it("deletes the active task when no rendered task delete button exists", async () => {
+    const deletedTaskIds = [];
+    const task = {
+      id: "calendar-modal-delete-task",
+      title: "Delete from calendar modal",
+      durationMin: 30,
+      section: "section-work",
+      subsection: "subsection-1",
+      completed: false
+    };
+    state.tasksCache = [task];
+    document.querySelector = () => null;
+    globalThis.__skedpalTestCalendarModalDeleteTask = async (taskId) => {
+      deletedTaskIds.push(taskId);
+    };
+    const eventMeta = {
+      taskId: task.id,
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 9, 30, 0)
+    };
+
+    initCalendarEventModal();
+    openCalendarEventModal(eventMeta);
+    await getActionButton(refs, "delete").listeners.click({
+      currentTarget: getActionButton(refs, "delete")
+    });
+
+    assert.deepStrictEqual(deletedTaskIds, [task.id]);
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
   });
 

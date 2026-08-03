@@ -46,6 +46,7 @@ import {
   zoomFromCalendarEventModal,
   zoomTaskFromCalendarEventModal
 } from "./calendar-event-modal-navigation.js";
+import { deleteCalendarModalTaskWithUndo } from "./calendar-event-modal-delete.js";
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
 
 let calendarEventModalInitializedFor = null;
@@ -437,10 +438,13 @@ function handleEditAction() {
   closeCalendarEventModal();
 }
 
-function handleDeleteAction() {
+async function handleDeleteAction() {
   const { activeTask } = getActiveCalendarEventModalState();
   if (!activeTask) {return;}
-  triggerTaskButton(`[data-delete="${activeTask.id}"]`);
+  const handled = triggerTaskButton(`[data-delete="${activeTask.id}"]`);
+  if (!handled) {
+    await deleteCalendarModalTaskWithUndo(activeTask.id);
+  }
   closeCalendarEventModal();
 }
 

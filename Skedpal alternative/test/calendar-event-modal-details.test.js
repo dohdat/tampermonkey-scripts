@@ -557,6 +557,8 @@ describe("calendar event modal details", () => {
     assert.ok(editorHolder);
     assert.ok(editorHolder.className.includes("task-notes-editorjs"));
     assert.ok(editorHolder.className.includes("calendar-event-modal__notes-editor"));
+    assert.ok(findByTestId(notesRow, "task-notes-copy")?.[0]);
+    assert.ok(findByTestId(notesRow, "task-notes-clear")?.[0]);
     assert.strictEqual(findByTestId(notesRow, "calendar-event-modal-copy-notes")?.[0], undefined);
     assert.strictEqual(findByTestId(notesRow, "calendar-event-modal-edit-notes")?.[0], undefined);
     assert.strictEqual(editorHolder.dataset.notesEmpty, "true");

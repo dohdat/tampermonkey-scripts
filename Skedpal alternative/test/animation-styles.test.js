@@ -90,8 +90,11 @@ describe("animation styles", () => {
     assert.ok(css.includes(".calendar-event--selected{"));
     assert.ok(selectedRule.includes("border-color:var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.72))!important"));
     assert.ok(selectedRule.includes("box-shadow:inset var(--size-3px) 0 0 var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9))"));
+    assert.ok(selectedRule.includes("transform:translate3d(0,0,0)"));
+    assert.ok(!selectedRule.includes("calc(var(--size-1px) * -1)"));
     assert.ok(!css.includes(".calendar-event--selected::before"));
     assert.ok(css.includes(".calendar-event--selected.calendar-event--pinned,.calendar-event--selected[data-event-pinned=\"true\"]{box-shadow:inset var(--size-3px) 0 0 var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9)),inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98)"));
+    assert.ok(css.includes(".calendar-event--selected.calendar-event--grouped{box-shadow:inset var(--size-3px) 0 0 var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9)),0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22)}"));
     assert.ok(!selectedRule.includes("border-color:rgba(var(--color-amber-400-rgb),.92)!important"));
     assert.ok(!selectedRule.includes("border-color:rgba(var(--color-white-rgb),.72)!important"));
   });

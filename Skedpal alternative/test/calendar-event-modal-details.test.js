@@ -410,8 +410,11 @@ describe("calendar event modal details", () => {
 
       const notesRow = findRowByLabel(container, "Notes");
       const copyButton = findByTestId(notesRow, "calendar-event-modal-copy-notes")?.[0];
+      const editButton = findByTestId(notesRow, "calendar-event-modal-edit-notes")?.[0];
       assert.ok(notesRow);
       assert.ok(copyButton);
+      assert.ok(editButton);
+      assert.strictEqual(editButton.attributes["aria-label"], "Edit notes");
       assert.strictEqual(notesRow.children?.[1]?.textContent, "First line\nSecond line\nChecklist");
       assert.ok(
         notesRow.children?.[1]?.className.includes("calendar-event-modal__detail-value--multiline")
@@ -434,6 +437,7 @@ describe("calendar event modal details", () => {
       assert.ok(copyButton.innerHTML.includes("calendar-event-modal-copy-notes-icon"));
       cleanupCalendarEventModalDetails();
       assert.strictEqual(copyButton.listeners.click, undefined);
+      assert.strictEqual(editButton.listeners.click, undefined);
     } finally {
       globalThis.setTimeout = originalSetTimeout;
       globalThis.clearTimeout = originalClearTimeout;
@@ -442,6 +446,36 @@ describe("calendar event modal details", () => {
         value: originalNavigator
       });
     }
+  });
+
+  it("invokes the detail action handler when editing task notes", () => {
+    const container = new FakeElement("div");
+    let action = null;
+    renderTaskDetailRows(
+      {
+        id: "task-1",
+        notes: "Prep notes"
+      },
+      { timeMapId: "tm-1" },
+      container,
+      (payload) => {
+        action = payload;
+      }
+    );
+
+    const notesRow = findRowByLabel(container, "Notes");
+    const editButton = findByTestId(notesRow, "calendar-event-modal-edit-notes")?.[0];
+    assert.ok(editButton);
+    editButton.listeners.click({
+      currentTarget: editButton,
+      preventDefault() {},
+      stopPropagation() {}
+    });
+
+    assert.deepStrictEqual(action, {
+      type: "edit-notes",
+      taskId: "task-1"
+    });
   });
 
   it("renders multiple task links in modal details", () => {
@@ -760,9 +794,11 @@ describe("calendar event modal details", () => {
 
     const zoomButton = findZoomButton(container, "subsection");
     const timeMapButton = findActionButton(container, "timemap");
+    const notesEditButton = findByTestId(container, "calendar-event-modal-edit-notes")?.[0];
     const startClearButton = findClearDateButton(container, "startFrom");
     assert.ok(zoomButton?.listeners?.click);
     assert.ok(timeMapButton?.listeners?.click);
+    assert.strictEqual(notesEditButton, undefined);
     assert.strictEqual(startClearButton, null);
     cleanupCalendarEventModalDetails();
     assert.strictEqual(zoomButton.listeners.click, undefined);

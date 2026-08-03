@@ -772,6 +772,8 @@ describe("calendar render", () => {
     const { domRefs, renderCalendar } = testRefs;
     const start = new Date(2026, 0, 6, 11, 0, 0);
     const end = new Date(2026, 0, 6, 12, 0, 0);
+    const unpinnedStart = new Date(2026, 0, 6, 12, 0, 0);
+    const unpinnedEnd = new Date(2026, 0, 6, 13, 0, 0);
     const tasks = [
       {
         id: "task-1",
@@ -786,6 +788,20 @@ describe("calendar render", () => {
             pinned: true
           }
         ]
+      },
+      {
+        id: "task-2",
+        title: "Movable block",
+        scheduleStatus: "scheduled",
+        scheduledInstances: [
+          {
+            start: unpinnedStart.toISOString(),
+            end: unpinnedEnd.toISOString(),
+            timeMapId: "tm-1",
+            occurrenceId: "occ-2",
+            pinned: false
+          }
+        ]
       }
     ];
     state.tasksTimeMapsCache = [{ id: "tm-1", color: "#22c55e" }];
@@ -793,7 +809,7 @@ describe("calendar render", () => {
     await renderCalendar(tasks);
 
     const events = findByTestId(domRefs.calendarGrid, "calendar-event");
-    assert.strictEqual(events.length, 1);
+    assert.strictEqual(events.length, 2);
     const ribbons = findByTestId(events[0], "calendar-event-pin-ribbon");
     assert.strictEqual(ribbons.length, 1);
     assert.ok(ribbons[0].className.includes("calendar-event-pin-ribbon--active"));
@@ -803,7 +819,15 @@ describe("calendar render", () => {
     assert.strictEqual(pins[0].attributes.title, undefined);
     assert.strictEqual(pins[0].attributes["aria-label"], "Unpin task");
     assert.strictEqual(pins[0].attributes["aria-pressed"], "true");
+    assert.ok(pins[0].innerHTML.includes("calendar-event-pin-icon-filled"));
     assert.ok(events[0].className.includes("calendar-event--pinned"));
+    const unpinnedPins = findByTestId(events[1], "calendar-event-pin");
+    assert.strictEqual(unpinnedPins.length, 1);
+    assert.strictEqual(unpinnedPins[0].attributes["data-skedpal-tooltip"], "Pin task");
+    assert.strictEqual(unpinnedPins[0].attributes["aria-label"], "Pin task");
+    assert.strictEqual(unpinnedPins[0].attributes["aria-pressed"], "false");
+    assert.ok(unpinnedPins[0].innerHTML.includes("calendar-event-pin-icon-outline"));
+    assert.ok(!events[1].className.includes("calendar-event--pinned"));
   });
 
   it("renders an empty state when no events are in range", async () => {

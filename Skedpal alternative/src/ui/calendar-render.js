@@ -17,6 +17,7 @@ import {
   TWO,
   TWO_FIFTY_FIVE,
   removeIconSvg,
+  pinActiveIconSvg,
   pinIconSvg,
   checkboxCheckedIconSvg,
   checkboxIconSvg,
@@ -287,7 +288,7 @@ function buildPinButton(event) {
   const pinBtn = document.createElement("button");
   pinBtn.type = "button";
   pinBtn.className = "calendar-event-pin";
-  pinBtn.innerHTML = pinIconSvg;
+  pinBtn.innerHTML = event?.pinned ? pinActiveIconSvg : pinIconSvg;
   setCalendarControlTooltip(pinBtn, event?.pinned ? "Unpin task" : "Pin task");
   pinBtn.dataset.calendarEventPin = "true";
   pinBtn.setAttribute("aria-label", event?.pinned ? "Unpin task" : "Pin task");

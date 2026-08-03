@@ -1,15 +1,11 @@
-import { TASK_REPEAT_NONE } from "../constants.js";
-import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { findVideoMeetingUrl, parseExternalEventTitle } from "./calendar-external-title.js";
-import { resolveCalendarEventRootParentTask } from "./calendar-event-modal-models.js";
+import { buildTaskDetailRows } from "./calendar-event-modal-task-rows.js";
 import { createCalendarEventNotesCopyButton } from "./calendar-event-notes-copy.js";
-import { buildRepeatSummary } from "./repeat-summary.js";
-import { state } from "./state/page-state.js";
+import { createCalendarEventNotesEditButton } from "./calendar-event-notes-edit.js";
 import {
   calendarIconSvg,
   CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE,
-  CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH,
-  CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP,
+  CALENDAR_EVENT_DETAIL_ACTION_EDIT_NOTES,
   CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH,
   closeIconSvg,
   noteIconSvg,
@@ -18,8 +14,8 @@ import {
   TWO
 } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
-import { extractTaskNotesPlainText, hasTaskNotesContent } from "./tasks/task-notes.js";
-import { getTaskLinkItems, getTaskLinkLabel } from "./tasks/task-links.js";
+import { extractTaskNotesPlainText } from "./tasks/task-notes.js";
+import { getTaskLinkLabel } from "./tasks/task-links.js";
 
 let detailZoomButtons = [];
 let detailZoomHandler = null;
@@ -28,98 +24,6 @@ let detailActionHandler = null;
 let detailDateClearButtons = [];
 let detailDateClearHandler = null;
 let detailCopyCleanups = [];
-
-function getSectionLabel(sectionId) {
-  const match = (state.settingsCache?.sections || []).find((section) => section.id === sectionId);
-  return match?.name || "";
-}
-
-function getSubsectionLabel(sectionId, subsectionId) {
-  if (!sectionId || !subsectionId) {return "";}
-  const list = state.settingsCache?.subsections?.[sectionId] || [];
-  const match = list.find((subsection) => subsection.id === subsectionId);
-  return match?.name || "";
-}
-
-function getTimeMapLabel(timeMapId) {
-  if (!timeMapId) {return "";}
-  const timeMap = (state.tasksTimeMapsCache || []).find((map) => map.id === timeMapId);
-  return timeMap?.name || "";
-}
-
-function getTimeMapColor(timeMapId) {
-  if (!timeMapId) {return "";}
-  const timeMap = (state.tasksTimeMapsCache || []).find((map) => map.id === timeMapId);
-  return timeMap?.color || "";
-}
-
-function getTaskMinutesLabel(value) {
-  return value ? `${value} min` : "";
-}
-
-function getTaskDurationLabel(task) {
-  return getTaskMinutesLabel(task.durationMin);
-}
-
-function getTaskMinDurationLabel(task) {
-  return getTaskMinutesLabel(task.minBlockMin);
-}
-
-function getTaskTitleLabel(task) {
-  if (!task) {return "";}
-  return task.title || "Untitled task";
-}
-
-function getTaskDateLabel(value) {
-  return value ? new Date(value).toLocaleDateString() : "";
-}
-
-function getTaskRepeatScheduleLabel(task) {
-  if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return "";}
-  return buildRepeatSummary(task.repeat, []);
-}
-
-function getTaskTrackLabel(task) {
-  const streak = getRepeatStreak(task);
-  if (!streak?.shouldDisplay) {return "";}
-  const segments = [`Current ${streak.current}`, `Best ${Math.max(streak.best, streak.current)}`];
-  if (streak.isLastChance) {
-    segments.push("Last chance");
-  } else if (streak.isAtRisk) {
-    segments.push("At risk");
-  } else if (streak.hasOpenCycle && streak.dueAt) {
-    segments.push(`Due ${new Date(streak.dueAt).toLocaleDateString()}`);
-  } else if (streak.best > 0 && streak.current === 0) {
-    segments.push("Reset");
-  }
-  return segments.join(" | ");
-}
-
-function getTaskBatchLabel(task, eventMeta) {
-  return String(
-    task?.scheduleGroupName ||
-    eventMeta?.scheduleGroupName ||
-    task?.scheduleGroupId ||
-    eventMeta?.scheduleGroupId ||
-    ""
-  ).trim();
-}
-
-function getTaskNotesLabel(task) {
-  const notesValue = task?.notes || "";
-  if (!hasTaskNotesContent(notesValue)) {return "";}
-  return extractTaskNotesPlainText(notesValue);
-}
-
-function pushTaskLinkRows(rows, task) {
-  const links = getTaskLinkItems(task, { includeInvalid: true });
-  links.forEach((link, index) => {
-    pushDetailRow(rows, index === 0 ? "Link" : `Link ${index + 1}`, link.url, {
-      isLink: true,
-      linkTitle: link.title
-    });
-  });
-}
 
 function pushDetailRow(rows, label, value, extra = {}) {
   if (!value) {return;}
@@ -312,8 +216,18 @@ function appendTaskDetailRow(container, row, index) {
   if (row.multiline) {
     label.classList.add("calendar-event-modal__detail-label--multiline");
   }
-  if (row.copyText) {
+  if (row.copyText || row.editNotes) {
     label.classList.add("calendar-event-modal__detail-label--actionable");
+  }
+  if (row.editNotes) {
+    const { button, cleanup } = createCalendarEventNotesEditButton(
+      row.taskId,
+      handleDetailNotesEdit
+    );
+    label.appendChild(button);
+    detailCopyCleanups.push(cleanup);
+  }
+  if (row.copyText) {
     const { button, cleanup } = createCalendarEventNotesCopyButton(row.copyText);
     label.appendChild(button);
     detailCopyCleanups.push(cleanup);
@@ -363,54 +277,6 @@ function clearDetailContainer(container) {
   if (Array.isArray(container.children)) {
     container.children.length = 0;
   }
-}
-
-function buildTaskDetailRows(task, eventMeta) {
-  const rows = [];
-  const rootParentTask = resolveCalendarEventRootParentTask(task, state.tasksCache);
-  pushDetailRow(rows, "Parent task", getTaskTitleLabel(rootParentTask), {
-    zoomType: "task",
-    taskId: rootParentTask?.id || ""
-  });
-  pushDetailRow(rows, "TimeMap", getTimeMapLabel(eventMeta?.timeMapId), {
-    actionType: CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP,
-    timeMapId: eventMeta?.timeMapId || "",
-    title: "Edit TimeMap",
-    textColor: getTimeMapColor(eventMeta?.timeMapId)
-  });
-  pushDetailRow(rows, "Section", getSectionLabel(task.section), {
-    zoomType: "section",
-    sectionId: task.section || "",
-    subsectionId: ""
-  });
-  pushDetailRow(rows, "Subsection", getSubsectionLabel(task.section, task.subsection), {
-    zoomType: "subsection",
-    sectionId: task.section || "",
-    subsectionId: task.subsection || ""
-  });
-  pushDetailRow(rows, "Duration", getTaskDurationLabel(task));
-  pushDetailRow(rows, "Min duration", getTaskMinDurationLabel(task));
-  pushDetailRow(rows, "Task batch", getTaskBatchLabel(task, eventMeta), {
-    actionType: CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH,
-    scheduleGroupId: task?.scheduleGroupId || eventMeta?.scheduleGroupId || "",
-    title: "Open Task Batches report"
-  });
-  pushDetailRow(rows, "Deadline", getTaskDateLabel(task.deadline), {
-    clearDateField: "deadline",
-    clearDateLabel: "Clear due date",
-    taskId: task?.id || ""
-  });
-  pushDetailRow(rows, "Start from", getTaskDateLabel(task.startFrom), {
-    clearDateField: "startFrom",
-    clearDateLabel: "Clear start from",
-    taskId: task?.id || ""
-  });
-  pushDetailRow(rows, "Repeat schedule", getTaskRepeatScheduleLabel(task));
-  pushDetailRow(rows, "Track", getTaskTrackLabel(task));
-  pushTaskLinkRows(rows, task);
-  const notesLabel = getTaskNotesLabel(task);
-  pushDetailRow(rows, "Notes", notesLabel, { multiline: true, copyText: notesLabel });
-  return rows;
 }
 
 function normalizeComparableUrl(value) {
@@ -497,6 +363,15 @@ function handleDetailDateClearClick(event) {
     type: CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE,
     field,
     taskId: target.dataset.detailDateClearTaskId || ""
+  });
+}
+
+function handleDetailNotesEdit(taskId) {
+  if (typeof detailActionHandler !== "function") {return null;}
+  if (!taskId) {return null;}
+  return detailActionHandler({
+    type: CALENDAR_EVENT_DETAIL_ACTION_EDIT_NOTES,
+    taskId
   });
 }
 

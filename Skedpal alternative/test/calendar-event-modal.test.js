@@ -204,6 +204,7 @@ describe("calendar event modal", () => {
     refs = buildDomRefs();
     dispatchedWindowEvents = [];
     const documentListeners = {};
+    const windowListeners = {};
     global.document = {
       createElement: (tagName) => new FakeElement(tagName),
       querySelectorAll: () => [],
@@ -230,6 +231,14 @@ describe("calendar event modal", () => {
     global.document.body = new FakeElement("body");
     global.document.head = new FakeElement("head");
     global.window = {
+      addEventListener: (type, handler) => {
+        windowListeners[type] = handler;
+      },
+      removeEventListener: (type, handler) => {
+        if (windowListeners[type] === handler) {
+          delete windowListeners[type];
+        }
+      },
       dispatchEvent: (event) => {
         dispatchedWindowEvents.push(event);
       },
@@ -896,6 +905,37 @@ describe("calendar event modal", () => {
     assert.strictEqual(dispatched.detail.switchView, false);
     assert.strictEqual(dispatched.detail.skipOpenAnimation, true);
     assert.strictEqual(dispatched.detail.skipBodyScrollLock, true);
+  });
+
+  it("zooms to the task with notes open from the notes detail row", () => {
+    let dispatched = null;
+    window.dispatchEvent = (event) => {
+      dispatched = event;
+    };
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    openCalendarEventModal(eventMeta);
+    const notesRow = findDetailRow(refs.details, "Notes");
+    const editNotesButton = findByTestId(notesRow, "calendar-event-modal-edit-notes")?.[0];
+    assert.ok(editNotesButton);
+    editNotesButton.listeners.click({
+      currentTarget: editNotesButton,
+      preventDefault() {},
+      stopPropagation() {}
+    });
+
+    assert.strictEqual(dispatched, null);
+    assert.strictEqual(state.zoomFilter?.type, "task");
+    assert.strictEqual(state.zoomFilter?.taskId, "task-1");
+    assert.strictEqual(state.zoomFilter?.sectionId, "section-work");
+    assert.strictEqual(state.zoomFilter?.subsectionId, "subsection-1");
+    assert.strictEqual(state.expandedTaskDetails.has("task-1"), true);
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
   });
 
   it("dispatches delete through the matching task delete button", () => {

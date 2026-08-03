@@ -7,6 +7,11 @@ function runClose(options = {}) {
   }
 }
 
+function openTaskDetails(taskId, options = {}) {
+  if (!options.openDetails || !taskId) {return;}
+  state.expandedTaskDetails = new Set([taskId]);
+}
+
 export async function zoomFromCalendarEventModal(sectionId, subsectionId, type, options = {}) {
   if (!sectionId) {return;}
   if (typeof window !== "undefined" && typeof window.__skedpalZoomFromModal === "function") {
@@ -33,6 +38,7 @@ export async function zoomFromCalendarEventModal(sectionId, subsectionId, type, 
 
 export async function zoomTaskFromCalendarEventModal(task, options = {}) {
   if (!task) {return;}
+  openTaskDetails(task.id, options);
   const payload = {
     type: "task",
     taskId: task.id,

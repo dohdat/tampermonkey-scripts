@@ -223,7 +223,8 @@ function handleTaskEditEvent(event) {
   openTaskEditById(detail.taskId, {
     switchView: shouldSwitch,
     skipOpenAnimation: detail.skipOpenAnimation === true,
-    skipBodyScrollLock: detail.skipBodyScrollLock === true
+    skipBodyScrollLock: detail.skipBodyScrollLock === true,
+    focusTarget: detail.focusTarget || undefined
   });
 }
 

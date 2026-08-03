@@ -1,4 +1,4 @@
-import { CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE, CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH, CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP, domRefs } from "./constants.js";
+import { CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE, CALENDAR_EVENT_DETAIL_ACTION_EDIT_NOTES, CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH, CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP, domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 import {
   applyCalendarEventActionIcons,
@@ -87,6 +87,21 @@ function triggerTaskButton(selector) {
   if (!btn || typeof btn.click !== "function") {return false;}
   btn.click();
   return true;
+}
+
+function dispatchTaskEditEvent(taskId, options = {}) {
+  if (!taskId) {return;}
+  window.dispatchEvent(
+    new CustomEvent("skedpal:task-edit", {
+      detail: {
+        taskId,
+        switchView: false,
+        skipOpenAnimation: true,
+        skipBodyScrollLock: true,
+        ...(options.focusTarget ? { focusTarget: options.focusTarget } : {})
+      }
+    })
+  );
 }
 
 function isNodeInsideCalendarEventModal(calendarEventModal, node) {
@@ -216,36 +231,48 @@ function applyCalendarEventModalFields(task, eventMeta) {
     domRefs.calendarEventModalDetails,
     "calendar-event-modal-details"
   );
-  renderTaskDetailRows(task, eventMeta, calendarEventModalDetails, (payload) => {
-    if (!payload) {return null;}
-    if (payload.type === CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE) {
-      return clearTaskDateFromCalendarModal(payload, {
-        renderFields: applyCalendarEventModalFields
-      });
-    }
-    if (payload.type === CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP && payload.timeMapId) {
-      return openTimeMapEditFromCalendarEventModal(payload.timeMapId, {
-        onClose: closeCalendarEventModal
-      });
-    }
-    if (payload.type === CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH) {
-      return openTaskBatchesReportFromCalendarEventModal({
-        onClose: closeCalendarEventModal
-      });
-    }
-    if (payload.type === "task" && payload.taskId) {
-      const targetTask = state.tasksCache.find((entry) => entry.id === payload.taskId);
-      if (targetTask) {
-        return zoomTaskFromCalendarEventModal(targetTask, {
-          onClose: closeCalendarEventModal
-        });
-      }
-      return null;
-    }
-    return zoomFromCalendarEventModal(payload.sectionId, payload.subsectionId, payload.type, {
+  renderTaskDetailRows(task, eventMeta, calendarEventModalDetails, handleTaskDetailAction);
+}
+
+function openTaskDetailTaskZoom(taskId, options = {}) {
+  const targetTask = state.tasksCache.find((entry) => entry.id === taskId);
+  if (!targetTask) {return null;}
+  return zoomTaskFromCalendarEventModal(targetTask, {
+    onClose: closeCalendarEventModal,
+    ...options
+  });
+}
+
+function openTaskDetailNavigation(payload) {
+  if (payload.type === CALENDAR_EVENT_DETAIL_ACTION_EDIT_NOTES && payload.taskId) {
+    return openTaskDetailTaskZoom(payload.taskId, { openDetails: true });
+  }
+  if (payload.type === "task" && payload.taskId) {
+    return openTaskDetailTaskZoom(payload.taskId);
+  }
+  return zoomFromCalendarEventModal(payload.sectionId, payload.subsectionId, payload.type, {
+    onClose: closeCalendarEventModal
+  });
+}
+
+function handleTaskDetailAction(payload) {
+  if (!payload) {return null;}
+  if (payload.type === CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE) {
+    return clearTaskDateFromCalendarModal(payload, {
+      renderFields: applyCalendarEventModalFields
+    });
+  }
+  if (payload.type === CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP && payload.timeMapId) {
+    return openTimeMapEditFromCalendarEventModal(payload.timeMapId, {
       onClose: closeCalendarEventModal
     });
-  });
+  }
+  if (payload.type === CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH) {
+    return openTaskBatchesReportFromCalendarEventModal({
+      onClose: closeCalendarEventModal
+    });
+  }
+  return openTaskDetailNavigation(payload);
 }
 
 function scheduleModalPosition(anchorEl) {
@@ -409,16 +436,7 @@ async function handleHistoryAction() {
 function handleEditAction() {
   const { activeTask } = getActiveCalendarEventModalState();
   if (!activeTask) {return;}
-  window.dispatchEvent(
-    new CustomEvent("skedpal:task-edit", {
-      detail: {
-        taskId: activeTask.id,
-        switchView: false,
-        skipOpenAnimation: true,
-        skipBodyScrollLock: true
-      }
-    })
-  );
+  dispatchTaskEditEvent(activeTask.id);
   closeCalendarEventModal();
 }
 

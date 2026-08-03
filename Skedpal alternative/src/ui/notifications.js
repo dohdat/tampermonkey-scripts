@@ -45,6 +45,11 @@ import {
   setNodeDisabled,
   toggleNodeClass
 } from "./notification-center-nodes.js";
+import {
+  cancelScheduledNotificationCenterContentRender,
+  scheduleNotificationCenterContentRender
+} from "./notification-center-deferred-render.js";
+import { formatActivityTime } from "./notification-center-format.js";
 
 const NOTIFICATION_CENTER_TAB_NOTIFICATIONS = "notifications";
 const NOTIFICATION_CENTER_TAB_ACTIVITIES = "activities";
@@ -258,18 +263,9 @@ function getNotificationCenterItems(taskRows = []) {
   return items;
 }
 
-function formatActivityTime(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {return "";}
-  return date.toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit"
-  });
-}
-
 function renderNotificationCenterContent() {
   const { content } = getNotificationCenterNodes();
-  if (!content || typeof document?.createElement !== "function") {return;}
+  if (!content || typeof document?.createElement !== "function") {return null;}
   clearNodeChildren(content);
   if (state.notificationCenterTab === NOTIFICATION_CENTER_TAB_ACTIVITIES) {
     const activities = state.notificationActivityItems || [];
@@ -281,13 +277,13 @@ function renderNotificationCenterContent() {
         )
       );
       syncNotificationCenterReadControls();
-      return;
+      return null;
     }
     activities.forEach((item, index) => {
       content.appendChild(buildNotificationCenterActivityItem(item, index, formatActivityTime));
     });
     syncNotificationCenterReadControls();
-    return;
+    return null;
   }
   const allTaskRows = getNotificationTaskRows();
   const allItems = getNotificationCenterItems(allTaskRows);
@@ -308,7 +304,7 @@ function renderNotificationCenterContent() {
       )
     );
     syncNotificationCenterReadControls();
-    return;
+    return 0;
   }
   items.forEach((item, index) => {
     content.appendChild(buildNotificationCenterItem(item, index));
@@ -322,6 +318,7 @@ function renderNotificationCenterContent() {
     });
   }
   syncNotificationCenterReadControls();
+  return taskRows.length + items.filter((item) => item?.id !== "active-banner").length;
 }
 
 function syncNotificationCenterTabs() {
@@ -352,6 +349,7 @@ export function setNotificationCenterTab(tab) {
   ) {
     return;
   }
+  cancelScheduledNotificationCenterContentRender();
   state.notificationCenterTab = tab;
   syncNotificationCenterTabs();
   renderNotificationCenterContent();
@@ -422,17 +420,30 @@ export function openNotificationCenter(options = {}) {
   state.notificationCenterOpen = true;
   hideDuplicateTaskIssueBanner(options.tab || state.notificationCenterTab);
   if (options.tab) {
-    setNotificationCenterTab(options.tab);
-  } else {
-    syncNotificationCenterTabs();
-    renderNotificationCenterContent();
+    if (
+      options.tab === NOTIFICATION_CENTER_TAB_NOTIFICATIONS ||
+      options.tab === NOTIFICATION_CENTER_TAB_ACTIVITIES
+    ) {
+      state.notificationCenterTab = options.tab;
+    }
   }
-  syncNotificationToggleState();
+  syncNotificationCenterTabs();
+  const renderContentAndToggle = () => {
+    const issueCount = renderNotificationCenterContent();
+    syncNotificationToggleState({ issueCount, renderContent: false });
+  };
+  if (options.deferContent) {
+    scheduleNotificationCenterContentRender(renderContentAndToggle);
+    return;
+  }
+  cancelScheduledNotificationCenterContentRender();
+  renderContentAndToggle();
 }
 
 export function closeNotificationCenter() {
   if (!state.notificationCenterOpen) {return;}
   state.notificationCenterOpen = false;
+  cancelScheduledNotificationCenterContentRender();
   syncNotificationCenterTabs();
   syncNotificationToggleState();
 }
@@ -441,9 +452,13 @@ export function isNotificationBannerVisible(banner = getNotificationNodes().bann
   return Boolean(banner?.classList && !banner.classList.contains("hidden"));
 }
 
-export function syncNotificationToggleState() {
+export function syncNotificationToggleState(options = {}) {
   const { buttons, badges } = getNotificationToggleNodes();
-  const issueCount = getUnreadNotificationCount();
+  const hasProvidedIssueCount =
+    typeof options.issueCount === "number" && Number.isFinite(options.issueCount);
+  const issueCount = hasProvidedIssueCount
+    ? Math.max(0, Math.round(options.issueCount))
+    : getUnreadNotificationCount();
   const hasActiveAlert = isActiveAlertBannerVisible() || issueCount > 0;
   buttons.forEach((button) => {
     setNodeAttribute(button, "aria-pressed", state.notificationCenterOpen ? "true" : "false");
@@ -472,7 +487,7 @@ export function syncNotificationToggleState() {
     toggleNodeClass(badge, "bg-[color:var(--color-red-600)]", showCount);
   });
   syncNotificationCenterTabs();
-  if (state.notificationCenterOpen) {
+  if (state.notificationCenterOpen && options.renderContent !== false) {
     renderNotificationCenterContent();
   }
 }

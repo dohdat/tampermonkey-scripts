@@ -57,7 +57,10 @@ function getAllowedViewIds(views, navButtons) {
 }
 function syncNotificationCenterForView(viewId) {
   if (viewId === "notifications") {
-    openNotificationCenter({ tab: state.notificationCenterTab || "notifications" });
+    openNotificationCenter({
+      tab: state.notificationCenterTab || "notifications",
+      deferContent: true
+    });
     return;
   }
   if (state.notificationCenterOpen) {

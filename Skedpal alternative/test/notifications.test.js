@@ -285,6 +285,38 @@ describe("notifications", () => {
     assert.strictEqual(isTypingTarget({ tagName: "DIV" }), false);
   });
 
+  it("defers notification page content rendering when requested", () => {
+    const content = elements.get("notification-center-content");
+    const staleChild = new FakeElement("div");
+    staleChild.setAttribute("data-test-skedpal", "stale-notification-content");
+    content.appendChild(staleChild);
+    let scheduledRender = null;
+    const originalRequestAnimationFrame = global.requestAnimationFrame;
+    const originalCancelAnimationFrame = global.cancelAnimationFrame;
+    global.requestAnimationFrame = (callback) => {
+      scheduledRender = callback;
+      return 42;
+    };
+    global.cancelAnimationFrame = () => {};
+
+    try {
+      openNotificationCenter({ tab: "notifications", deferContent: true });
+
+      assert.strictEqual(state.notificationCenterOpen, true);
+      assert.strictEqual(state.notificationCenterTab, "notifications");
+      assert.strictEqual(content.children[0], staleChild);
+      assert.strictEqual(typeof scheduledRender, "function");
+
+      scheduledRender();
+
+      assert.strictEqual(findByTestId(content, "notification-center-empty").length, 1);
+      assert.strictEqual(findByTestId(content, "stale-notification-content").length, 0);
+    } finally {
+      global.requestAnimationFrame = originalRequestAnimationFrame;
+      global.cancelAnimationFrame = originalCancelAnimationFrame;
+    }
+  });
+
   it("returns early when undo nodes are missing", () => {
     const originalGetElementById = global.document.getElementById;
     const originalUndoRef = domRefs.notificationUndoButton;

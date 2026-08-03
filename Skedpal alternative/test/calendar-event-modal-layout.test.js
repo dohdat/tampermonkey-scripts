@@ -47,6 +47,7 @@ describe("calendar event modal layout", () => {
     assert.strictEqual(panel.style.position, "fixed");
     assert.ok(Number(panel.style.left.replace("px", "")) <= 8);
     assert.strictEqual(panel.style.top, "12px");
+    assert.strictEqual(panel.style.maxHeight, undefined);
   });
 
   it("repositions the modal when it would overflow on the right", () => {
@@ -63,6 +64,7 @@ describe("calendar event modal layout", () => {
     assert.strictEqual(panel.style.position, "fixed");
     assert.strictEqual(panel.style.left, "68px");
     assert.strictEqual(panel.style.top, "68px");
+    assert.strictEqual(panel.style.maxHeight, undefined);
   });
 
   it("uses documentElement viewport fallbacks when window size is zero", () => {
@@ -79,6 +81,7 @@ describe("calendar event modal layout", () => {
 
     assert.strictEqual(panel.style.position, "fixed");
     assert.ok(Number(panel.style.left.replace("px", "")) >= 12);
+    assert.strictEqual(panel.style.maxHeight, undefined);
   });
 
   it("resets position when no anchor is provided", () => {
@@ -87,11 +90,13 @@ describe("calendar event modal layout", () => {
     panel.style.position = "fixed";
     panel.style.top = "10px";
     panel.style.left = "10px";
+    panel.style.maxHeight = "120px";
 
     resetCalendarModalPosition(modal);
     assert.strictEqual(panel.style.position, "");
     assert.strictEqual(panel.style.top, "");
     assert.strictEqual(panel.style.left, "");
+    assert.strictEqual(panel.style.maxHeight, "");
   });
 
   it("returns early when modal or panel is missing", () => {

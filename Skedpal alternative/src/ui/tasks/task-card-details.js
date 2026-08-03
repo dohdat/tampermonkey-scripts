@@ -97,7 +97,7 @@ function buildTaskNotesStaticBody(notesHtml) {
   return body;
 }
 
-function buildTaskNotesEditorHolder({ notesEmpty = false } = {}) {
+export function buildTaskNotesEditorHolder({ notesEmpty = false } = {}) {
   const holder = document.createElement("div");
   holder.className = "task-notes-editorjs";
   holder.setAttribute("data-test-skedpal", TASK_NOTES_EDITOR_TEST_ATTR);

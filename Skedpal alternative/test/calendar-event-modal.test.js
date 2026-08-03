@@ -426,6 +426,7 @@ describe("calendar event modal", () => {
       start: new Date(2026, 0, 6, 9, 0, 0),
       end: new Date(2026, 0, 6, 10, 30, 0)
     };
+    state.zoomFilter = null;
 
     openCalendarEventModal(eventMeta);
     assert.strictEqual(isCalendarEventModalOpen(), true);
@@ -469,6 +470,7 @@ describe("calendar event modal", () => {
       start: new Date(2026, 0, 6, 9, 0, 0),
       end: new Date(2026, 0, 6, 10, 30, 0)
     };
+    state.zoomFilter = null;
 
     openCalendarEventModal(eventMeta);
 
@@ -907,7 +909,7 @@ describe("calendar event modal", () => {
     assert.strictEqual(dispatched.detail.skipBodyScrollLock, true);
   });
 
-  it("zooms to the task with notes open from the notes detail row", () => {
+  it("renders notes inline from the notes detail row", () => {
     let dispatched = null;
     window.dispatchEvent = (event) => {
       dispatched = event;
@@ -918,24 +920,20 @@ describe("calendar event modal", () => {
       start: new Date(2026, 0, 6, 9, 0, 0),
       end: new Date(2026, 0, 6, 10, 30, 0)
     };
+    state.zoomFilter = null;
 
     openCalendarEventModal(eventMeta);
     const notesRow = findDetailRow(refs.details, "Notes");
-    const editNotesButton = findByTestId(notesRow, "calendar-event-modal-edit-notes")?.[0];
-    assert.ok(editNotesButton);
-    editNotesButton.listeners.click({
-      currentTarget: editNotesButton,
-      preventDefault() {},
-      stopPropagation() {}
-    });
-
+    const editorHolder = findByTestId(notesRow, "task-notes-editorjs")?.[0];
     assert.strictEqual(dispatched, null);
-    assert.strictEqual(state.zoomFilter?.type, "task");
-    assert.strictEqual(state.zoomFilter?.taskId, "task-1");
-    assert.strictEqual(state.zoomFilter?.sectionId, "section-work");
-    assert.strictEqual(state.zoomFilter?.subsectionId, "subsection-1");
-    assert.strictEqual(state.expandedTaskDetails.has("task-1"), true);
-    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+    assert.ok(editorHolder);
+    assert.strictEqual(findByTestId(notesRow, "calendar-event-modal-edit-notes")?.[0], undefined);
+    assert.ok(findByTestId(notesRow, "task-notes-copy")?.[0]);
+    assert.ok(findByTestId(notesRow, "task-notes-clear")?.[0]);
+    assert.strictEqual(notesRow.children?.[1]?.dataset?.notesEditing, "true");
+    assert.strictEqual(state.zoomFilter?.type, undefined);
+    assert.strictEqual(state.expandedTaskDetails.has("task-1"), false);
+    assert.strictEqual(refs.modal.classList.contains("hidden"), false);
   });
 
   it("dispatches delete through the matching task delete button", () => {

@@ -109,10 +109,11 @@ function pushTaskLinkRows(rows, task) {
 
 function pushTaskNotesRow(rows, task) {
   const notesLabel = getTaskNotesLabel(task);
-  pushDetailRow(rows, "Notes", notesLabel, {
+  rows.push({
+    label: "Notes",
+    value: notesLabel,
     multiline: true,
-    copyText: notesLabel,
-    editNotes: true,
+    notesEditor: true,
     taskId: task?.id || ""
   });
 }

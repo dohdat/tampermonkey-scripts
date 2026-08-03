@@ -1,4 +1,4 @@
-import { CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE, CALENDAR_EVENT_DETAIL_ACTION_EDIT_NOTES, CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH, CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP, domRefs } from "./constants.js";
+import { CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE, CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH, CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP, domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 import {
   applyCalendarEventActionIcons,
@@ -244,9 +244,6 @@ function openTaskDetailTaskZoom(taskId, options = {}) {
 }
 
 function openTaskDetailNavigation(payload) {
-  if (payload.type === CALENDAR_EVENT_DETAIL_ACTION_EDIT_NOTES && payload.taskId) {
-    return openTaskDetailTaskZoom(payload.taskId, { openDetails: true });
-  }
   if (payload.type === "task" && payload.taskId) {
     return openTaskDetailTaskZoom(payload.taskId);
   }

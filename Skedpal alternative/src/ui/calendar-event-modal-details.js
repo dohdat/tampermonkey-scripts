@@ -1,11 +1,8 @@
 import { findVideoMeetingUrl, parseExternalEventTitle } from "./calendar-external-title.js";
 import { buildTaskDetailRows } from "./calendar-event-modal-task-rows.js";
-import { createCalendarEventNotesCopyButton } from "./calendar-event-notes-copy.js";
-import { createCalendarEventNotesEditButton } from "./calendar-event-notes-edit.js";
 import {
   calendarIconSvg,
   CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE,
-  CALENDAR_EVENT_DETAIL_ACTION_EDIT_NOTES,
   CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH,
   closeIconSvg,
   noteIconSvg,
@@ -14,7 +11,10 @@ import {
   TWO
 } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
-import { extractTaskNotesPlainText } from "./tasks/task-notes.js";
+import { updateTaskNotesDraft } from "./tasks/task-detail-updates.js";
+import { buildTaskNotesActions, buildTaskNotesEditorHolder } from "./tasks/task-card-details.js";
+import { mountTaskNotesEditorJs } from "./tasks/task-notes-editorjs.js";
+import { extractTaskNotesPlainText, renderTaskNotesHtml } from "./tasks/task-notes.js";
 import { getTaskLinkLabel } from "./tasks/task-links.js";
 
 let detailZoomButtons = [];
@@ -23,7 +23,14 @@ let detailActionButtons = [];
 let detailActionHandler = null;
 let detailDateClearButtons = [];
 let detailDateClearHandler = null;
-let detailCopyCleanups = [];
+let detailNotesEditorCleanups = [];
+const CALENDAR_EVENT_NOTES_SCROLL_CONTROL_CLASSES = Object.freeze([
+  "ce-toolbar__plus",
+  "ce-toolbar__settings-btn",
+  "ce-popover",
+  "ce-conversion-toolbar",
+  "ce-settings"
+]);
 
 function pushDetailRow(rows, label, value, extra = {}) {
   if (!value) {return;}
@@ -129,6 +136,143 @@ function buildDetailDateClearButton(row) {
   return button;
 }
 
+function buildCalendarEventNotesEditorHolder(task) {
+  const holder = buildTaskNotesEditorHolder({ notesEmpty: !task?.notes });
+  holder.classList?.add("calendar-event-modal__notes-editor");
+  return holder;
+}
+
+function getParentNode(node) {
+  return node?.parentElement || node?.parentNode || null;
+}
+
+function nodeHasClass(node, className) {
+  return Boolean(node?.classList?.contains?.(className) || node?.className?.split?.(" ").includes(className));
+}
+
+function isCalendarEventModalBodyNode(node) {
+  return Boolean(
+    nodeHasClass(node, "calendar-event-modal__body") ||
+    node?.attributes?.["data-test-skedpal"] === "calendar-event-modal-body" ||
+    node?.dataset?.testSkedpal === "calendar-event-modal-body"
+  );
+}
+
+function findCalendarEventModalBody(node) {
+  let current = node;
+  while (current) {
+    if (isCalendarEventModalBodyNode(current)) {return current;}
+    current = getParentNode(current);
+  }
+  return null;
+}
+
+function isCalendarEventNotesScrollControlTarget(target) {
+  let current = target;
+  while (current) {
+    for (const className of CALENDAR_EVENT_NOTES_SCROLL_CONTROL_CLASSES) {
+      if (nodeHasClass(current, className)) {return true;}
+    }
+    current = getParentNode(current);
+  }
+  return false;
+}
+
+function requestCalendarEventNotesScrollFrame(callback) {
+  const schedule = globalThis.requestAnimationFrame || ((handler) => setTimeout(handler, 0));
+  return schedule(callback);
+}
+
+function cancelCalendarEventNotesScrollFrame(frameId) {
+  if (frameId === null) {return;}
+  const cancel = globalThis.cancelAnimationFrame || clearTimeout;
+  cancel(frameId);
+}
+
+function setupCalendarEventNotesScrollPreservation(value) {
+  if (!value?.addEventListener || !value?.removeEventListener) {return () => {};}
+  let firstFrameId = null;
+  let secondFrameId = null;
+
+  function clearPendingScrollRestore() {
+    cancelCalendarEventNotesScrollFrame(firstFrameId);
+    cancelCalendarEventNotesScrollFrame(secondFrameId);
+    firstFrameId = null;
+    secondFrameId = null;
+  }
+
+  function restoreScroll(scrollContainer, scrollTop) {
+    scrollContainer.scrollTop = scrollTop;
+  }
+
+  function queueScrollRestore(scrollContainer, scrollTop) {
+    clearPendingScrollRestore();
+    firstFrameId = requestCalendarEventNotesScrollFrame(function restoreCalendarEventNotesScrollFirstFrame() {
+      firstFrameId = null;
+      restoreScroll(scrollContainer, scrollTop);
+      secondFrameId = requestCalendarEventNotesScrollFrame(function restoreCalendarEventNotesScrollSecondFrame() {
+        secondFrameId = null;
+        restoreScroll(scrollContainer, scrollTop);
+      });
+    });
+  }
+
+  function handleCalendarEventNotesControlPointer(event) {
+    if (!isCalendarEventNotesScrollControlTarget(event?.target)) {return;}
+    const scrollContainer = findCalendarEventModalBody(value);
+    if (!scrollContainer) {return;}
+    queueScrollRestore(scrollContainer, scrollContainer.scrollTop || 0);
+  }
+
+  value.addEventListener("pointerdown", handleCalendarEventNotesControlPointer, true);
+  value.addEventListener("mousedown", handleCalendarEventNotesControlPointer, true);
+  value.addEventListener("click", handleCalendarEventNotesControlPointer, true);
+
+  return () => {
+    clearPendingScrollRestore();
+    value.removeEventListener("pointerdown", handleCalendarEventNotesControlPointer, true);
+    value.removeEventListener("mousedown", handleCalendarEventNotesControlPointer, true);
+    value.removeEventListener("click", handleCalendarEventNotesControlPointer, true);
+  };
+}
+
+function clearNodeChildren(node) {
+  if (!node) {return;}
+  node.textContent = "";
+  node.innerHTML = "";
+  if (Array.isArray(node.children)) {
+    node.children.length = 0;
+  }
+}
+
+function mountCalendarEventNotesEditor({ task, value }) {
+  if (!task?.id || !value || value.dataset?.notesEditing === "true") {return null;}
+  value.dataset.notesEditing = "true";
+  value.classList?.add("calendar-event-modal__detail-value--notes-editor");
+  clearNodeChildren(value);
+  const holder = buildCalendarEventNotesEditorHolder(task);
+  value.appendChild(holder);
+  const cleanupScrollPreservation = setupCalendarEventNotesScrollPreservation(value);
+  const editorActions = mountTaskNotesEditorJs({
+    holder,
+    task,
+    initialHtml: renderTaskNotesHtml(task?.notes || ""),
+    onSave: (notes) => updateTaskNotesDraft(task, notes)
+  });
+  const { actions, cleanup: cleanupActions } = buildTaskNotesActions({
+    task,
+    editorActions
+  });
+  value.appendChild(actions);
+  const cleanup = () => {
+    cleanupScrollPreservation();
+    cleanupActions();
+    editorActions();
+  };
+  detailNotesEditorCleanups.push(cleanup);
+  return cleanup;
+}
+
 function appendDetailDateValue(value, row, index) {
   if (!row.clearDateField) {
     value.textContent = row.value;
@@ -205,7 +349,7 @@ function createExternalDetailSection(testId) {
   return { section, body };
 }
 
-function appendTaskDetailRow(container, row, index) {
+function appendTaskDetailRow(container, row, index, context = {}) {
   const wrap = document.createElement("div");
   wrap.className = "calendar-event-modal__detail-row";
   wrap.setAttribute("data-test-skedpal", "calendar-event-modal-detail-row");
@@ -216,25 +360,12 @@ function appendTaskDetailRow(container, row, index) {
   if (row.multiline) {
     label.classList.add("calendar-event-modal__detail-label--multiline");
   }
-  if (row.copyText || row.editNotes) {
-    label.classList.add("calendar-event-modal__detail-label--actionable");
-  }
-  if (row.editNotes) {
-    const { button, cleanup } = createCalendarEventNotesEditButton(
-      row.taskId,
-      handleDetailNotesEdit
-    );
-    label.appendChild(button);
-    detailCopyCleanups.push(cleanup);
-  }
-  if (row.copyText) {
-    const { button, cleanup } = createCalendarEventNotesCopyButton(row.copyText);
-    label.appendChild(button);
-    detailCopyCleanups.push(cleanup);
-  }
   const value = buildDetailValueNode(row);
   if (row.isLink) {
     applyLinkValueAttributes(value, row, index);
+  } else if (row.notesEditor && context.task?.id) {
+    value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
+    mountCalendarEventNotesEditor({ task: context.task, value });
   } else {
     appendDetailDateValue(value, row, index);
     if (row.multiline) {
@@ -366,15 +497,6 @@ function handleDetailDateClearClick(event) {
   });
 }
 
-function handleDetailNotesEdit(taskId) {
-  if (typeof detailActionHandler !== "function") {return null;}
-  if (!taskId) {return null;}
-  return detailActionHandler({
-    type: CALENDAR_EVENT_DETAIL_ACTION_EDIT_NOTES,
-    taskId
-  });
-}
-
 function clearDetailZoomListeners() {
   detailZoomButtons.forEach((button) => {
     button.removeEventListener("click", handleDetailZoomClick);
@@ -399,16 +521,16 @@ function clearDetailDateClearListeners() {
   detailDateClearHandler = null;
 }
 
-function clearDetailCopyListeners() {
-  detailCopyCleanups.forEach((cleanup) => cleanup());
-  detailCopyCleanups = [];
+function clearDetailNotesEditors() {
+  detailNotesEditorCleanups.forEach((cleanup) => cleanup());
+  detailNotesEditorCleanups = [];
 }
 
 export function cleanupCalendarEventModalDetails() {
   clearDetailZoomListeners();
   clearDetailActionListeners();
   clearDetailDateClearListeners();
-  clearDetailCopyListeners();
+  clearDetailNotesEditors();
 }
 
 export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
@@ -416,7 +538,7 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
   clearDetailZoomListeners();
   clearDetailActionListeners();
   clearDetailDateClearListeners();
-  clearDetailCopyListeners();
+  clearDetailNotesEditors();
   detailZoomHandler = onZoom;
   detailActionHandler = onZoom;
   detailDateClearHandler = onZoom;
@@ -454,7 +576,7 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
     if (typeof sectionConfig.render === "function") {
       sectionConfig.render(body, sectionRows);
     } else {
-      sectionRows.forEach(({ row, index }) => appendTaskDetailRow(body, row, index));
+      sectionRows.forEach(({ row, index }) => appendTaskDetailRow(body, row, index, { task }));
     }
     container.appendChild(section);
   });
@@ -465,7 +587,7 @@ export function renderExternalDetailRows(event, container) {
   clearDetailZoomListeners();
   clearDetailActionListeners();
   clearDetailDateClearListeners();
-  clearDetailCopyListeners();
+  clearDetailNotesEditors();
   clearDetailContainer(container);
   container.classList?.remove("calendar-event-modal__details--task");
   container.classList?.add("calendar-event-modal__details--external");

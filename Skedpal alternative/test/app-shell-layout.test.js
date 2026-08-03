@@ -273,6 +273,48 @@ describe("app shell layout", () => {
       css.includes(".calendar-event-modal__detail-link--zoom{display:inline-flex;justify-self:start;align-items:center;gap:var(--space-0-25);width:fit-content;padding:0;border:0;background:none;color:var(--color-blue-400);text-align:left;text-decoration:underline;text-decoration-thickness:var(--size-1px);text-underline-offset:var(--size-2px)}")
     );
     assert.ok(
+      css.includes(".calendar-event-modal__detail-value--notes-editor{position:relative;width:100%;align-self:stretch;white-space:normal}")
+    );
+    assert.ok(
+      !css.includes(".calendar-event-modal__panel:has(.calendar-event-modal__notes-editor .ce-popover--opened)")
+    );
+    assert.ok(
+      !css.includes(".calendar-event-modal__body:has(.calendar-event-modal__notes-editor .ce-popover--opened)")
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs{min-height:var(--size-38px);padding-left:calc((var(--size-24px) * 2) + var(--space-0-75))}")
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="calendar-event-modal-extra-section"]:has(.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]){padding:var(--space-0-35) var(--space-0-45)}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="calendar-event-modal-extra-section"]:has(.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]) .calendar-event-modal__detail-section-header{margin-bottom:var(--space-0-15)}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="calendar-event-modal-extra-section"]:has(.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]) .calendar-event-modal__detail-section-body{gap:var(--space-0-2)}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="calendar-event-modal-extra-section"]:has(.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]) .calendar-event-modal__detail-row{gap:0}')
+    );
+    assert.ok(
+      css.includes('.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]{min-height:var(--size-26px)}')
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__detail-value--notes-editor .task-notes-section__actions{top:calc(var(--size-28px) * -1);right:var(--space-0-35)}")
+    );
+    assert.ok(
+      !css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs > .codex-editor .ce-toolbar{transform:")
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs > .codex-editor .ce-toolbar__actions{right:auto!important;left:calc(((var(--size-24px) * 2) + var(--space-0-75)) * -1)!important}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs .ce-popover,.calendar-event-modal__notes-editor.task-notes-editorjs .ce-conversion-toolbar,.calendar-event-modal__notes-editor.task-notes-editorjs .ce-settings{z-index:calc(var(--z-modal) + 2)!important}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs .ce-popover:not(.ce-popover--inline) > .ce-popover__container{--popover-top:calc(-1 * (var(--offset-from-target) + var(--popover-height,var(--max-height))))}")
+    );
+    assert.ok(
       css.includes(".calendar-event-modal__title-row{display:flex;align-items:center;gap:var(--space-0-45);min-width:0}")
     );
     assert.ok(
@@ -294,7 +336,10 @@ describe("app shell layout", () => {
       css.includes('.calendar-event-modal__header::before{content:"";position:absolute;left:0;right:0;top:calc(var(--space-0-75) + var(--size-35px) + var(--space-0-35));height:var(--size-1px);background:rgba(var(--color-lime-400-rgb),.18);pointer-events:none}')
     );
     assert.ok(
-      css.includes(".calendar-event-modal__body{padding:var(--space-0-45) var(--space-0-75) var(--space-0-75);gap:var(--space-0-5)}")
+      css.includes(".calendar-event-modal__panel{display:flex;flex-direction:column;width:min(var(--size-520px),calc(100vw - var(--space-2)));max-width:var(--size-520px);max-height:calc(100vh - var(--space-1));overflow:hidden}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-modal__body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:var(--space-0-45) var(--space-0-75) var(--space-0-75);gap:var(--space-0-5)}")
     );
     assert.ok(
       css.includes(".calendar-event-modal__summary{display:flex;flex-direction:column;gap:var(--space-0-35);min-width:0;width:100%}")

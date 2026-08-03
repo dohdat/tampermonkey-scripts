@@ -104,6 +104,7 @@ const { domRefs, TASK_CACHE_UPDATED_EVENT } = await import("../src/ui/constants.
 const { getAllTasks, saveTask } = await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const {
+  refreshCalendarViewFromCache,
   updateTaskDetailField,
   updateTaskNotesDraft
 } = await import("../src/ui/tasks/task-detail-updates.js");
@@ -225,6 +226,33 @@ describe("task detail updates", () => {
     assert.strictEqual(titleActions.children[0], existingButton);
     assert.strictEqual(existingButton.attributes["aria-label"], "Show notes");
     assert.strictEqual(existingButton.attributes["aria-pressed"], "false");
+  });
+
+  it("refreshes the active calendar view after inline notes change", async () => {
+    const calendarGrid = new FakeElement("div");
+    const appShell = new FakeElement("div");
+    appShell.dataset.activeView = "calendar";
+    const refs = {
+      appShell,
+      calendarGrid,
+      tasksCalendarSplitWrap: null
+    };
+    const task = {
+      id: "calendar-notes",
+      title: "Calendar notes",
+      notes: "Updated notes"
+    };
+    state.tasksCache = [task];
+    let renderedTasks = null;
+
+    await refreshCalendarViewFromCache({
+      domRefs: refs,
+      renderCalendar: async (tasks) => {
+        renderedTasks = tasks;
+      }
+    });
+
+    assert.strictEqual(renderedTasks, state.tasksCache);
   });
 
   it("handles inline notes button sync when rendered targets are missing", async () => {

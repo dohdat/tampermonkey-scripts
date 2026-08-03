@@ -127,6 +127,7 @@ export async function updateTaskNotesDraft(task, notes) {
   state.tasksCache = mergeTasksIntoCache(state.tasksCache, [updatedTask]);
   task.notes = updatedTask.notes;
   syncTaskNotesSummaryButton(updatedTask);
+  await refreshCalendarViewFromCache();
   emitTaskCacheUpdated();
 }
 
@@ -187,6 +188,13 @@ async function syncCalendarView(domRefs, renderCalendar) {
     domRefs.appShell?.dataset?.activeView === "calendar";
   if (!domRefs.calendarGrid || !shouldRefreshCalendar) {return;}
   await renderCalendar(state.tasksCache);
+}
+
+export async function refreshCalendarViewFromCache(options = {}) {
+  if (!options.domRefs && !hasMountedTaskViews()) {return;}
+  const refs = options.domRefs || (await import("../constants.js")).domRefs;
+  const renderCalendar = options.renderCalendar || (await import("../calendar.js")).renderCalendar;
+  await syncCalendarView(refs, renderCalendar);
 }
 
 async function refreshTaskViewsFromCache() {

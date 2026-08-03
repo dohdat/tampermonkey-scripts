@@ -46,6 +46,7 @@ export function resetCalendarModalPosition(
   panel.style.position = "";
   panel.style.top = "";
   panel.style.left = "";
+  panel.style.maxHeight = "";
 }
 
 export function positionCalendarEventModal(

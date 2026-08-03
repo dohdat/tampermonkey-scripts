@@ -29,6 +29,7 @@ class FakeElement {
 
   appendChild(child) {
     child.parentElement = this;
+    child.parentNode = this;
     this.children.push(child);
     return child;
   }
@@ -370,7 +371,7 @@ describe("calendar event modal details", () => {
     assert.doesNotThrow(() => timeMapButton.listeners.click({ currentTarget: timeMapButton }));
   });
 
-  it("renders task notes with a nearby copy button", async () => {
+  it("renders task notes with shared editor actions", async () => {
     let copiedText = "";
     let resetTimer = null;
     const originalNavigator = globalThis.navigator;
@@ -409,35 +410,38 @@ describe("calendar event modal details", () => {
       );
 
       const notesRow = findRowByLabel(container, "Notes");
-      const copyButton = findByTestId(notesRow, "calendar-event-modal-copy-notes")?.[0];
-      const editButton = findByTestId(notesRow, "calendar-event-modal-edit-notes")?.[0];
+      const copyButton = findByTestId(notesRow, "task-notes-copy")?.[0];
+      const clearButton = findByTestId(notesRow, "task-notes-clear")?.[0];
+      const editorHolder = findByTestId(notesRow, "task-notes-editorjs")?.[0];
       assert.ok(notesRow);
       assert.ok(copyButton);
-      assert.ok(editButton);
-      assert.strictEqual(editButton.attributes["aria-label"], "Edit notes");
-      assert.strictEqual(notesRow.children?.[1]?.textContent, "First line\nSecond line\nChecklist");
+      assert.ok(clearButton);
+      assert.ok(editorHolder);
+      assert.strictEqual(findByTestId(notesRow, "calendar-event-modal-copy-notes")?.[0], undefined);
+      assert.strictEqual(findByTestId(notesRow, "calendar-event-modal-edit-notes")?.[0], undefined);
       assert.ok(
-        notesRow.children?.[1]?.className.includes("calendar-event-modal__detail-value--multiline")
+        notesRow.children?.[1]?.className.includes("calendar-event-modal__detail-value--notes-editor")
       );
+      assert.strictEqual(notesRow.children?.[1]?.dataset?.notesEditing, "true");
 
-      await copyButton.listeners.click({ preventDefault() {} });
+      await copyButton.listeners.click({ preventDefault() {}, stopPropagation() {} });
 
       assert.strictEqual(copiedText, "First line\nSecond line\nChecklist");
       assert.strictEqual(copyButton.attributes["aria-label"], "Copied");
       assert.strictEqual(copyButton.attributes["data-skedpal-tooltip"], "Copied");
-      assert.ok(copyButton.classList.contains("task-notes-copy--copied"));
-      assert.ok(copyButton.innerHTML.includes("calendar-event-modal-copy-notes-success-icon"));
+      assert.ok(copyButton.classList.contains("task-notes-section__action--copied"));
+      assert.strictEqual(copyButton.children?.[0]?.attributes?.["data-test-skedpal"], "task-notes-copy-success-icon");
       assert.strictEqual(resetTimer?.delay, 1200);
 
       resetTimer.handler();
 
       assert.strictEqual(copyButton.attributes["aria-label"], "Copy notes");
       assert.strictEqual(copyButton.attributes["data-skedpal-tooltip"], "Copy notes");
-      assert.strictEqual(copyButton.classList.contains("task-notes-copy--copied"), false);
-      assert.ok(copyButton.innerHTML.includes("calendar-event-modal-copy-notes-icon"));
+      assert.strictEqual(copyButton.classList.contains("task-notes-section__action--copied"), false);
+      assert.strictEqual(copyButton.children?.[0]?.attributes?.["data-test-skedpal"], "task-notes-copy-icon");
       cleanupCalendarEventModalDetails();
       assert.strictEqual(copyButton.listeners.click, undefined);
-      assert.strictEqual(editButton.listeners.click, undefined);
+      assert.strictEqual(clearButton.listeners.click, undefined);
     } finally {
       globalThis.setTimeout = originalSetTimeout;
       globalThis.clearTimeout = originalClearTimeout;
@@ -448,14 +452,74 @@ describe("calendar event modal details", () => {
     }
   });
 
-  it("invokes the detail action handler when editing task notes", () => {
+  it("preserves the modal scroll position when EditorJS notes controls add a block", () => {
+    const originalRaf = globalThis.requestAnimationFrame;
+    const originalCancelRaf = globalThis.cancelAnimationFrame;
+    const frames = [];
+    const canceledFrames = new Set();
+    globalThis.requestAnimationFrame = (handler) => {
+      const frameId = frames.length;
+      frames.push(handler);
+      return frameId;
+    };
+    globalThis.cancelAnimationFrame = (frameId) => {
+      canceledFrames.add(frameId);
+    };
+    const modalBody = new FakeElement("div");
+    modalBody.className = "calendar-event-modal__body";
+    modalBody.scrollTop = 120;
+    const container = new FakeElement("div");
+    modalBody.appendChild(container);
+
+    try {
+      renderTaskDetailRows(
+        {
+          id: "task-1",
+          notes: "Testing task"
+        },
+        { timeMapId: "tm-1" },
+        container,
+        null
+      );
+
+      const notesRow = findRowByLabel(container, "Notes");
+      const notesValue = notesRow.children?.[1];
+      const editorHolder = findByTestId(notesRow, "task-notes-editorjs")?.[0];
+      const addButton = new FakeElement("button");
+      addButton.className = "ce-toolbar__plus";
+      editorHolder.appendChild(addButton);
+
+      notesValue.listeners.click({ target: addButton });
+      modalBody.scrollTop = 360;
+      frames[0]();
+
+      assert.strictEqual(modalBody.scrollTop, 120);
+
+      modalBody.scrollTop = 420;
+      frames[1]();
+
+      assert.strictEqual(modalBody.scrollTop, 120);
+
+      cleanupCalendarEventModalDetails();
+
+      assert.strictEqual(notesValue.listeners.pointerdown, undefined);
+      assert.strictEqual(notesValue.listeners.mousedown, undefined);
+      assert.strictEqual(notesValue.listeners.click, undefined);
+    } finally {
+      globalThis.requestAnimationFrame = originalRaf;
+      globalThis.cancelAnimationFrame = originalCancelRaf;
+    }
+  });
+
+  it("renders the task notes editor without a label edit button", () => {
     const container = new FakeElement("div");
     let action = null;
+    const task = {
+      id: "task-1",
+      notes: "Prep notes"
+    };
     renderTaskDetailRows(
-      {
-        id: "task-1",
-        notes: "Prep notes"
-      },
+      task,
       { timeMapId: "tm-1" },
       container,
       (payload) => {
@@ -464,18 +528,61 @@ describe("calendar event modal details", () => {
     );
 
     const notesRow = findRowByLabel(container, "Notes");
-    const editButton = findByTestId(notesRow, "calendar-event-modal-edit-notes")?.[0];
-    assert.ok(editButton);
-    editButton.listeners.click({
-      currentTarget: editButton,
-      preventDefault() {},
-      stopPropagation() {}
-    });
+    const editorHolder = findByTestId(notesRow, "task-notes-editorjs")?.[0];
+    assert.strictEqual(action, null);
+    assert.ok(editorHolder);
+    assert.strictEqual(findByTestId(notesRow, "calendar-event-modal-edit-notes")?.[0], undefined);
+    assert.ok(notesRow.children?.[1]?.className.includes("calendar-event-modal__detail-value--notes-editor"));
+    assert.strictEqual(notesRow.children?.[1]?.dataset?.notesEditing, "true");
+  });
 
-    assert.deepStrictEqual(action, {
-      type: "edit-notes",
-      taskId: "task-1"
-    });
+  it("renders an editable empty notes row with the shared editor holder", () => {
+    const container = new FakeElement("div");
+    const task = {
+      id: "task-empty-notes",
+      notes: ""
+    };
+    renderTaskDetailRows(
+      task,
+      { timeMapId: "tm-1" },
+      container,
+      () => {
+        throw new Error("unexpected detail action");
+      }
+    );
+
+    const notesRow = findRowByLabel(container, "Notes");
+    assert.ok(notesRow);
+    const editorHolder = findByTestId(notesRow, "task-notes-editorjs")?.[0];
+    assert.ok(editorHolder);
+    assert.ok(editorHolder.className.includes("task-notes-editorjs"));
+    assert.ok(editorHolder.className.includes("calendar-event-modal__notes-editor"));
+    assert.strictEqual(findByTestId(notesRow, "calendar-event-modal-copy-notes")?.[0], undefined);
+    assert.strictEqual(findByTestId(notesRow, "calendar-event-modal-edit-notes")?.[0], undefined);
+    assert.strictEqual(editorHolder.dataset.notesEmpty, "true");
+    assert.strictEqual(editorHolder.dataset.editorState, "ready");
+  });
+
+  it("renders static notes when the task id is missing", () => {
+    const container = new FakeElement("div");
+    renderTaskDetailRows(
+      {
+        id: "",
+        notes: "Prep notes"
+      },
+      { timeMapId: "tm-1" },
+      container,
+      () => {
+        throw new Error("unexpected detail action");
+      }
+    );
+
+    const notesRow = findRowByLabel(container, "Notes");
+    assert.strictEqual(notesRow.children?.[1]?.textContent, "Prep notes");
+    assert.strictEqual(findByTestId(notesRow, "task-notes-editorjs")?.[0], undefined);
+    assert.strictEqual(findByTestId(notesRow, "task-notes-copy")?.[0], undefined);
+    assert.strictEqual(findByTestId(notesRow, "task-notes-clear")?.[0], undefined);
+    assert.strictEqual(notesRow.children?.[1]?.dataset?.notesEditing, undefined);
   });
 
   it("renders multiple task links in modal details", () => {
@@ -794,15 +901,19 @@ describe("calendar event modal details", () => {
 
     const zoomButton = findZoomButton(container, "subsection");
     const timeMapButton = findActionButton(container, "timemap");
-    const notesEditButton = findByTestId(container, "calendar-event-modal-edit-notes")?.[0];
+    const notesCopyButton = findByTestId(container, "task-notes-copy")?.[0];
+    const notesClearButton = findByTestId(container, "task-notes-clear")?.[0];
     const startClearButton = findClearDateButton(container, "startFrom");
     assert.ok(zoomButton?.listeners?.click);
     assert.ok(timeMapButton?.listeners?.click);
-    assert.strictEqual(notesEditButton, undefined);
+    assert.ok(notesCopyButton?.listeners?.click);
+    assert.ok(notesClearButton?.listeners?.click);
     assert.strictEqual(startClearButton, null);
     cleanupCalendarEventModalDetails();
     assert.strictEqual(zoomButton.listeners.click, undefined);
     assert.strictEqual(timeMapButton.listeners.click, undefined);
+    assert.strictEqual(notesCopyButton.listeners.click, undefined);
+    assert.strictEqual(notesClearButton.listeners.click, undefined);
 
     const externalContainer = new FakeElement("div");
     renderExternalDetailRows(

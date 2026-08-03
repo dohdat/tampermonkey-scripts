@@ -907,6 +907,9 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".task-action-menu-item:focus-visible{box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.28)}")
     );
+    assert.ok(
+      css.includes(".task-action-menu-item>svg{width:var(--size-16px);height:var(--size-16px);flex:0 0 var(--size-16px)}")
+    );
   });
 
   it("registers right-click removal for sidebar favorites", () => {

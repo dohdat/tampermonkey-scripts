@@ -327,10 +327,10 @@ export function buildTaskActionsMenu(task) {
       color: task.favorite ? themeColors.lime400 : null
     }),
     ...buildPriorityTaskMenuItem(task),
-    ...buildDurationTaskMenuItem(task),
-    ...buildMinDurationTaskMenuItem(task),
     ...buildStartFromTaskMenuItem(task),
     ...buildDueTaskMenuItem(task),
+    ...buildDurationTaskMenuItem(task),
+    ...buildMinDurationTaskMenuItem(task),
     ...buildMoveTaskMenuItem(task, state.settingsCache),
     ...buildTaskMoreMenuItem(task),
     buildTaskActionButton({

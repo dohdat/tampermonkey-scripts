@@ -1633,10 +1633,10 @@ describe("task card", () => {
         "task-menu-edit",
         "task-menu-favorite",
         "task-menu-priority-wrap",
-        "task-menu-duration-wrap",
-        "task-menu-min-duration-wrap",
         "task-menu-start-from-wrap",
         "task-menu-due-wrap",
+        "task-menu-duration-wrap",
+        "task-menu-min-duration-wrap",
         "task-menu-move-wrap",
         "task-menu-more-wrap",
         "task-menu-delete"

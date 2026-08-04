@@ -425,6 +425,62 @@ describe("calendar sync planning", () => {
     );
   });
 
+  it("renders Editor.js list notes before syncing Calendar descriptions", () => {
+    const now = new Date("2026-01-07T00:00:00Z");
+    const settings = {
+      schedulingHorizonDays: 2,
+      googleCalendarTaskSettings: {
+        "cal-1": { syncScheduledEvents: true, syncDays: 2 }
+      }
+    };
+    const tasks = [
+      {
+        id: "task-editorjs-grocery-notes",
+        title: "Groceries",
+        notes: JSON.stringify({
+          schema: "skedpal-editorjs-notes-v1",
+          time: 1785785681245,
+          version: "2.31.6",
+          blocks: [
+            {
+              type: "list",
+              data: {
+                style: "ordered",
+                meta: { counterType: "numeric" },
+                items: [
+                  { content: "Baby wipes", meta: {}, items: [] },
+                  { content: "Baby formula", meta: {}, items: [] }
+                ]
+              }
+            },
+            {
+              type: "list",
+              data: {
+                style: "ordered",
+                meta: { counterType: "numeric" },
+                items: [
+                  { content: "Paper towels", meta: {}, items: [] },
+                  { content: "Dish soap", meta: {}, items: [] }
+                ]
+              }
+            }
+          ]
+        }),
+        completed: false,
+        scheduleStatus: "scheduled",
+        scheduledInstances: [
+          { start: "2026-01-07T12:00:00Z", end: "2026-01-07T13:00:00Z" }
+        ]
+      }
+    ];
+    const plan = buildCalendarSyncPlan({ tasks, settings, now });
+    assert.strictEqual(plan.length, 1);
+    assert.strictEqual(
+      plan[0].description,
+      "1. Baby wipes<br>2. Baby formula<br>1. Paper towels<br>2. Dish soap<br><br>source=personal-skedpal"
+    );
+  });
+
   it("updates events when synced notes change", () => {
     const now = new Date("2026-01-07T00:00:00Z");
     const settings = {

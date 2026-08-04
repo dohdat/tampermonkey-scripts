@@ -2,6 +2,7 @@ import {
   GOOGLE_CALENDAR_SKEDPAL_SOURCE,
   SIXTEEN
 } from "../constants.js";
+import { renderTaskNotesEditorJsHtml } from "../ui/tasks/task-notes-editorjs-data.js";
 
 function decodeSyncNotesEntities(value) {
   return String(value || "")
@@ -77,6 +78,7 @@ function formatSyncNotesListBlock(listTag, body) {
 
 function formatSyncNotesListsForGoogle(value) {
   return String(value || "")
+    .replace(/<\/(ul|ol)>\s*<(ul|ol)>/gi, "</$1><br><$2>")
     .replace(/<(ul|ol)>([\s\S]*?)<\/\1>/gi, (_match, listTag, body) =>
       formatSyncNotesListBlock(listTag, body)
     )
@@ -98,7 +100,8 @@ function sanitizeTaskNotesSyncHtml(value) {
 }
 
 function extractTaskNotesSyncDescription(value) {
-  const normalized = typeof value === "string" ? value.replace(/\r\n/g, "\n").trim() : "";
+  const source = typeof value === "string" ? value.replace(/\r\n/g, "\n").trim() : "";
+  const normalized = renderTaskNotesEditorJsHtml(source) || source;
   if (!normalized) {return "";}
   if (looksLikeSyncNotesHtml(normalized)) {
     return sanitizeTaskNotesSyncHtml(normalized);

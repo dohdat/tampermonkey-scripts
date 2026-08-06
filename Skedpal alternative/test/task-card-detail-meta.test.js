@@ -152,6 +152,42 @@ describe("task card detail meta", () => {
     assert.doesNotThrow(() => cleanup());
   });
 
+  it("shows a read-only derived start from child tasks", () => {
+    const task = {
+      id: "parent-derived-start",
+      minBlockMin: 25,
+      durationMin: 45,
+      priority: 3,
+      timeMapIds: ["tm-1"],
+      repeat: { type: TASK_REPEAT_NONE },
+      reminders: []
+    };
+    const { meta } = buildTaskMeta(
+      task,
+      [{ id: "tm-1", label: "Focus" }],
+      "Does not repeat",
+      null,
+      {
+        disableInteractions: true,
+        derivedStartFrom: {
+          date: "2026-02-14T12:00:00.000Z",
+          tooltip: "Subtasks start on different dates. Earliest: Sat, Feb 14"
+        }
+      }
+    );
+    const start = findByTestAttr(meta, "task-start-from");
+    const value = findByTestAttr(meta, "task-start-from-value");
+
+    assert.ok(start);
+    assert.ok(value);
+    assert.ok(value.textContent.includes("2026"));
+    assert.strictEqual(findByTestAttr(meta, "task-start-from-clear"), null);
+    assert.strictEqual(
+      value.attributes["data-skedpal-tooltip"],
+      "Subtasks start on different dates. Earliest: Sat, Feb 14"
+    );
+  });
+
   it("builds task meta in interactive mode and cleanup removes listeners", () => {
     const task = {
       id: "task-2",

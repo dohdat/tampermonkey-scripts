@@ -10,7 +10,8 @@ import {
   buildSummaryIconFlags,
   buildTaskSummaryRow,
   getTaskDueReminderLabel,
-  getTaskMissedBadgeLabel
+  getTaskMissedBadgeLabel,
+  resolveFutureStartSummary
 } from "../src/ui/tasks/task-card-summary.js";
 import { state } from "../src/ui/state/page-state.js";
 
@@ -190,9 +191,87 @@ describe("task card summary", () => {
 
     assert.deepStrictEqual(flags, {
       showFutureStartIcon: false,
+      futureStartTooltip: "",
+      futureStartDate: null,
+      futureStartDerived: false,
       showOutOfRangeIcon: false,
       showUnscheduledIcon: false
     });
+  });
+
+  it("summarizes the earliest future start from active child tasks", () => {
+    const now = new Date("2026-04-12T09:00:00.000Z");
+    const parent = { id: "parent" };
+    const childTasks = [
+      {
+        id: "child-later",
+        subtaskParentId: "parent",
+        scheduledStart: "2026-04-18T10:00:00.000Z",
+        startFrom: "2026-04-18T09:00:00.000Z"
+      },
+      {
+        id: "child-earliest",
+        subtaskParentId: "parent",
+        startFrom: "2026-04-14T09:00:00.000Z"
+      },
+      {
+        id: "child-completed",
+        subtaskParentId: "parent",
+        completed: true
+      }
+    ];
+
+    const summary = resolveFutureStartSummary(parent, { childTasks, now });
+    const flags = buildSummaryIconFlags(parent, {
+      childTasks,
+      hasChildren: true,
+      now,
+      context: {
+        firstOccurrenceOutOfRangeByTaskId: new Map(),
+        firstOccurrenceUnscheduledByTaskId: new Map()
+      }
+    });
+    const row = buildTaskSummaryRow(parent, {
+      showFutureStartIcon: flags.showFutureStartIcon,
+      futureStartTooltip: flags.futureStartTooltip
+    });
+    const futureIcon = row.children.find(
+      (child) => child.dataset?.testSkedpal === "task-summary-future-start"
+    );
+
+    assert.ok(summary);
+    assert.strictEqual(summary.date.toISOString(), "2026-04-14T09:00:00.000Z");
+    assert.strictEqual(summary.derived, true);
+    assert.ok(summary.tooltip.includes("Earliest"));
+    assert.strictEqual(flags.showFutureStartIcon, true);
+    assert.strictEqual(flags.futureStartTooltip, summary.tooltip);
+    assert.strictEqual(flags.futureStartDate.toISOString(), "2026-04-14T09:00:00.000Z");
+    assert.strictEqual(flags.futureStartDerived, true);
+    assert.ok(futureIcon);
+    assert.strictEqual(futureIcon.attributes["data-skedpal-tooltip"], summary.tooltip);
+  });
+
+  it("does not derive a parent future start when an active child can start now", () => {
+    const now = new Date("2026-04-12T09:00:00.000Z");
+    const summary = resolveFutureStartSummary(
+      { id: "parent" },
+      {
+        childTasks: [
+          {
+            id: "child-now",
+            subtaskParentId: "parent"
+          },
+          {
+            id: "child-later",
+            subtaskParentId: "parent",
+            startFrom: "2026-04-18T09:00:00.000Z"
+          }
+        ],
+        now
+      }
+    );
+
+    assert.strictEqual(summary, null);
   });
 
   it("suppresses first-occurrence unscheduled icons when repeat alerts are skipped", () => {

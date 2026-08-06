@@ -14,14 +14,59 @@ import {
 import { themeColors } from "../theme.js";
 import { state } from "../state/page-state.js";
 import { getLocalDateKey } from "../utils.js";
+import { isTaskInactive } from "../../core/task-state.js";
 
-function shouldShowFutureStartIcon(task, now) {
+function getFutureStartDate(task, now, { ignoreScheduled = false } = {}) {
   if (!task || task.completed) {return false;}
-  if (task.scheduledStart) {return false;}
+  if (!ignoreScheduled && task.scheduledStart) {return false;}
   if (!task.startFrom) {return false;}
   const startFrom = new Date(task.startFrom);
   if (Number.isNaN(startFrom.getTime())) {return false;}
-  return startFrom > now;
+  return startFrom > now ? startFrom : null;
+}
+
+function formatFutureStartTooltipDate(date) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return date.toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric"
+  });
+}
+
+function resolveChildFutureStartSummary(childTasks = [], now) {
+  const activeChildren = childTasks.filter((child) => child?.id && !isTaskInactive(child));
+  if (!activeChildren.length) {return null;}
+  const childStartDates = [];
+  for (const child of activeChildren) {
+    const childStart = getFutureStartDate(child, now, { ignoreScheduled: true });
+    if (!childStart) {return null;}
+    childStartDates.push(childStart);
+  }
+  const earliestStart = childStartDates.reduce(
+    (earliest, childStart) => (childStart < earliest ? childStart : earliest),
+    childStartDates[0]
+  );
+  const distinctStartDays = new Set(childStartDates.map((childStart) => getLocalDateKey(childStart)));
+  const dateLabel = formatFutureStartTooltipDate(earliestStart);
+  const tooltip = distinctStartDays.size > 1
+    ? `Subtasks start on different dates. Earliest: ${dateLabel}`
+    : `Subtasks start in the future: ${dateLabel}`;
+  return { date: earliestStart, tooltip, derived: true };
+}
+
+export function resolveFutureStartSummary(task, { childTasks = [], now = new Date() } = {}) {
+  const ownStart = getFutureStartDate(task, now);
+  if (ownStart) {
+    return {
+      date: ownStart,
+      tooltip: "Starts in the future",
+      derived: false
+    };
+  }
+  return resolveChildFutureStartSummary(childTasks, now);
 }
 
 function shouldSuppressRepeatAlertIcons(task) {
@@ -30,12 +75,18 @@ function shouldSuppressRepeatAlertIcons(task) {
 }
 
 export function buildSummaryIconFlags(task, options) {
-  const { hasChildren, now, context } = options;
+  const { childTasks = [], hasChildren, now, context } = options;
   const isRepeating = task.repeat && task.repeat.type !== TASK_REPEAT_NONE;
   const suppressSummaryIcons = isRepeating && hasChildren;
   const suppressRepeatAlertIcons = shouldSuppressRepeatAlertIcons(task);
+  const futureStartSummary = suppressSummaryIcons
+    ? null
+    : resolveFutureStartSummary(task, { childTasks, now });
   return {
-    showFutureStartIcon: suppressSummaryIcons ? false : shouldShowFutureStartIcon(task, now),
+    showFutureStartIcon: Boolean(futureStartSummary),
+    futureStartTooltip: futureStartSummary?.tooltip || "",
+    futureStartDate: futureStartSummary?.date || null,
+    futureStartDerived: Boolean(futureStartSummary?.derived),
     showOutOfRangeIcon: suppressSummaryIcons
       ? false
       : Boolean(context.firstOccurrenceOutOfRangeByTaskId?.get(task.id)),
@@ -182,7 +233,7 @@ function appendOccurrenceStatusIcon(summaryRow, options) {
   }
   if (options.showFutureStartIcon) {
     summaryRow.appendChild(buildSummaryIcon({
-      tooltip: "Starts in the future",
+      tooltip: options.futureStartTooltip || "Starts in the future",
       testId: "task-summary-future-start",
       iconSvg: outOfRangeIconSvg,
       color: themeColors.lime400

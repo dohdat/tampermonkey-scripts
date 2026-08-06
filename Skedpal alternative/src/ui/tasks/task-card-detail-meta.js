@@ -109,6 +109,29 @@ function appendStartFromDetailItem(meta, task, cleanupFns, disableInteractions) 
   }
 }
 
+function appendDerivedStartFromDetailItem(meta, derivedStartFrom) {
+  if (!derivedStartFrom?.date) {return;}
+  const startDate = new Date(derivedStartFrom.date);
+  if (Number.isNaN(startDate.getTime())) {return;}
+  const { item, valueEl } = buildDetailItemElement({
+    key: "start-from",
+    label: "Start",
+    iconSvg: detailClockIconSvg,
+    valueTestId: "task-start-from"
+  });
+  const valueWrap = document.createElement("span");
+  valueWrap.className = "task-detail-value-wrap";
+  valueWrap.setAttribute("data-test-skedpal", "task-start-from-value");
+  valueWrap.textContent = formatDateTime(startDate);
+  if (derivedStartFrom.tooltip) {
+    item.setAttribute("data-skedpal-tooltip", derivedStartFrom.tooltip);
+    valueWrap.setAttribute("data-skedpal-tooltip", derivedStartFrom.tooltip);
+  }
+  valueEl.textContent = "";
+  valueEl.appendChild(valueWrap);
+  meta.appendChild(item);
+}
+
 function appendMinBlockDetailItem(meta, task, cleanupFns, disableInteractions) {
   const minBlockDetail = buildMinBlockDetailItem({
     task,
@@ -274,7 +297,7 @@ export function buildTaskMeta(
   timeMapOptions,
   repeatSummary,
   streak,
-  { disableInteractions = false } = {}
+  { disableInteractions = false, derivedStartFrom = null } = {}
 ) {
   const meta = document.createElement("div");
   meta.className = "task-details__grid";
@@ -283,6 +306,9 @@ export function buildTaskMeta(
   appendReminderDetailItem(meta, task);
   appendDeadlineDetailItem(meta, task, cleanupFns, disableInteractions);
   appendStartFromDetailItem(meta, task, cleanupFns, disableInteractions);
+  if (!task.startFrom) {
+    appendDerivedStartFromDetailItem(meta, derivedStartFrom);
+  }
   appendDurationDetailItem(meta, task, cleanupFns, disableInteractions);
   appendDurationSyncDetailItem(meta, task, cleanupFns, disableInteractions);
   appendMinBlockDetailItem(meta, task, cleanupFns, disableInteractions);

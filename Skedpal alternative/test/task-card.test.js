@@ -831,6 +831,60 @@ describe("task card", () => {
     ]);
   });
 
+  it("renders derived child start in expanded parent details", () => {
+    const parent = {
+      id: "parent-derived-start",
+      title: "Parent",
+      durationMin: 30,
+      minBlockMin: 15,
+      timeMapIds: ["tm-1"],
+      completed: false,
+      priority: 2
+    };
+    const children = [
+      {
+        id: "child-later",
+        title: "Child later",
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: ["tm-1"],
+        completed: false,
+        subtaskParentId: parent.id,
+        startFrom: new Date(2026, 8, 18, 9, 0).toISOString(),
+        scheduledStart: new Date(2026, 8, 18, 10, 0).toISOString()
+      },
+      {
+        id: "child-earlier",
+        title: "Child earlier",
+        durationMin: 30,
+        minBlockMin: 15,
+        timeMapIds: ["tm-1"],
+        completed: false,
+        subtaskParentId: parent.id,
+        startFrom: new Date(2026, 8, 15, 9, 0).toISOString()
+      }
+    ];
+    const context = {
+      tasks: [parent, ...children],
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus", color: "#22c55e" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set([parent.id]),
+      computeTotalDuration: () => 60,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(parent, context);
+    const start = findByTestAttr(card, "task-start-from");
+    const value = findByTestAttr(card, "task-start-from-value");
+
+    assert.ok(findByTestAttr(card, "task-summary-future-start"));
+    assert.ok(start);
+    assert.ok(value.textContent.includes("2026"));
+    assert.strictEqual(findByTestAttr(card, "task-start-from-clear"), null);
+  });
+
   it("uses priority colors for task backgrounds when selected", () => {
     const previousMode = state.settingsCache.taskBackgroundMode;
     state.settingsCache.taskBackgroundMode = "priority";

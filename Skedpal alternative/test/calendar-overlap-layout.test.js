@@ -6,7 +6,11 @@ global.document = {
   getElementById: () => null
 };
 
-const { buildDayEventLayout } = await import("../src/ui/calendar-layout.js");
+const {
+  buildDayEventLayout,
+  getCalendarItemHorizontalLayout,
+  getCalendarItemRightExpression
+} = await import("../src/ui/calendar-layout.js");
 
 function buildEvent(id, startIso, endIso) {
   return {
@@ -50,5 +54,40 @@ describe("calendar overlap layout", () => {
 
     assert.strictEqual(layout.length, 2);
     assert.deepStrictEqual(Array.from(columnCounts), [1]);
+  });
+
+  it("keeps overlapped cards aligned to the same outer edge as single cards", () => {
+    const single = getCalendarItemHorizontalLayout({ columnCount: 1, columnIndex: 0 });
+    const firstOverlap = getCalendarItemHorizontalLayout({ columnCount: 2, columnIndex: 0 });
+    const secondOverlap = getCalendarItemHorizontalLayout({ columnCount: 2, columnIndex: 1 });
+
+    assert.strictEqual(firstOverlap.left, single.left);
+    assert.strictEqual(firstOverlap.left, "8px");
+    assert.strictEqual(firstOverlap.width, "calc((100% - 16px - 2px) / 2)");
+    assert.strictEqual(secondOverlap.left, "calc(8px + 1 * ((100% - 16px - 2px) / 2) + 2px)");
+    assert.strictEqual(
+      getCalendarItemRightExpression({ columnCount: 2, columnIndex: 1 }),
+      "calc(8px + 2 * ((100% - 16px - 2px) / 2) + 2px)"
+    );
+  });
+
+  it("uses stable fallback geometry for incomplete layout items", () => {
+    assert.deepStrictEqual(getCalendarItemHorizontalLayout(null), {
+      left: "8px",
+      right: "8px",
+      width: ""
+    });
+    assert.strictEqual(
+      getCalendarItemHorizontalLayout({ columnCount: 2, columnIndex: -1 }).left,
+      "8px"
+    );
+    assert.strictEqual(
+      getCalendarItemRightExpression({ columnCount: 1, columnIndex: 0 }),
+      "calc(100% - 8px)"
+    );
+    assert.strictEqual(
+      getCalendarItemRightExpression({ columnCount: 2 }),
+      "calc(8px + 1 * ((100% - 16px - 2px) / 2) + 0px)"
+    );
   });
 });

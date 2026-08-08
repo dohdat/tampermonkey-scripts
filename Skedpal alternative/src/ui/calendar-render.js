@@ -1,11 +1,10 @@
 import { addCalendarDays, getDayKey } from "./calendar-utils.js";
-import { buildDayEventLayout } from "./calendar-layout.js";
+import { buildDayEventLayout, getCalendarItemHorizontalLayout } from "./calendar-layout.js";
 import {
   CALENDAR_ALL_DAY_LABEL,
   CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT,
   CALENDAR_ALL_DAY_VISIBLE_LIMIT,
   EIGHT,
-  FOUR,
   HOURS_PER_DAY,
   UI_PRIORITY_COLOR_HEX_BY_VALUE,
   MINUTES_PER_HOUR,
@@ -14,7 +13,6 @@ import {
   SEVEN,
   SIXTEEN,
   TWENTY,
-  TWO,
   TWO_FIFTY_FIVE,
   removeIconSvg,
   pinActiveIconSvg,
@@ -41,9 +39,6 @@ import {
   appendCalendarScheduleGroupRails
 } from "./calendar-schedule-group-rails.js";
 export const HOUR_HEIGHT = ONE_TWENTY;
-const EVENT_GUTTER = TWO;
-const EVENT_EDGE_INSET = EIGHT;
-const EVENT_OVERLAP_INSET = FOUR;
 const FALLBACK_EXTERNAL_RGB_VARS = [
   "--color-blue-500-rgb",
   "--color-green-500-rgb",
@@ -418,15 +413,11 @@ function buildCalendarEventBlock(item, timeMapColorById) {
   block.className = "calendar-event";
   block.style.top = `${top}px`;
   block.style.height = `${height}px`;
-  if (item.columnCount > 1) {
-    const inset = EVENT_OVERLAP_INSET;
-    const totalGutter = EVENT_GUTTER * (item.columnCount - 1);
-    block.style.width = `calc((100% - ${totalGutter}px) / ${item.columnCount} - ${inset * TWO}px)`;
-    block.style.left = `calc(${item.columnIndex} * ((100% - ${totalGutter}px) / ${item.columnCount}) + ${item.columnIndex * EVENT_GUTTER}px + ${inset}px)`;
-    block.style.right = "auto";
-  } else {
-    block.style.left = `${EVENT_EDGE_INSET}px`;
-    block.style.right = `${EVENT_EDGE_INSET}px`;
+  const horizontalLayout = getCalendarItemHorizontalLayout(item);
+  block.style.left = horizontalLayout.left;
+  block.style.right = horizontalLayout.right;
+  if (horizontalLayout.width) {
+    block.style.width = horizontalLayout.width;
   }
   const source = applyEventDataset(block, item);
   const showFutureStartIndicator = shouldShowFutureStartIndicator(item.event, source);

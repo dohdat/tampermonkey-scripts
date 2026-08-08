@@ -395,7 +395,7 @@ describe("calendar external events", () => {
     assert.deepStrictEqual(capturedMessage.calendarIds, ["calendar-1"]);
   });
 
-  it("sends cached sync tokens for incremental updates", async () => {
+  it("does not send cached sync tokens for range refreshes", async () => {
     state.settingsCache = {
       ...state.settingsCache,
       googleCalendarIds: ["calendar-1"]
@@ -425,8 +425,8 @@ describe("calendar external events", () => {
     };
     const updated = await ensureExternalEvents(range, viewMode);
     assert.strictEqual(updated, true);
-    assert.ok(capturedMessage?.syncTokensByCalendar);
-    assert.strictEqual(capturedMessage.syncTokensByCalendar["calendar-1"], "sync-1");
+    assert.ok(capturedMessage);
+    assert.strictEqual(capturedMessage.syncTokensByCalendar, undefined);
   });
 
   it("skips fetch when a pending key matches", async () => {
@@ -1060,6 +1060,51 @@ describe("calendar external events", () => {
     assert.ok(ids.includes("evt-keep"));
     assert.ok(ids.includes("evt-new"));
     assert.ok(!ids.includes("evt-drop"));
+  });
+
+  it("drops cached events that moved out of the refreshed range", async () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      googleCalendarIds: ["calendar-1"]
+    };
+    const cacheKey = buildKey(bufferedRange, viewMode, state.settingsCache.googleCalendarIds);
+    await saveCalendarCacheEntry({
+      key: cacheKey,
+      viewMode,
+      calendarIdsKey: "calendar-1",
+      range: {
+        start: bufferedRange.start.toISOString(),
+        end: bufferedRange.end.toISOString()
+      },
+      events: [
+        {
+          id: "evt-moved",
+          calendarId: "calendar-1",
+          title: "Moved later",
+          start: range.start.toISOString(),
+          end: range.end.toISOString()
+        }
+      ],
+      syncTokensByCalendar: { "calendar-1": "sync-1" },
+      updatedAt: new Date(0).toISOString()
+    });
+    globalThis.chrome = {
+      runtime: {
+        lastError: null,
+        sendMessage: (_msg, cb) => {
+          cb({
+            ok: true,
+            events: [],
+            syncTokensByCalendar: { "calendar-1": "sync-2" }
+          });
+        }
+      }
+    };
+
+    const updated = await ensureExternalEvents(range, viewMode);
+
+    assert.strictEqual(updated, true);
+    assert.deepStrictEqual(state.calendarExternalEvents.map((event) => event.id), []);
   });
 
   it("handles runtime lastError during fetch", async () => {

@@ -1,4 +1,8 @@
 import { addCalendarDays, getMinutesIntoDay } from "./calendar-utils.js";
+import { EIGHT, TWO } from "./constants.js";
+
+const EVENT_GUTTER = TWO;
+const EVENT_EDGE_INSET = EIGHT;
 
 function normalizeEventToDay(event, dayStart, dayEnd) {
   const eventStart = new Date(Math.max(event.start.getTime(), dayStart.getTime()));
@@ -66,4 +70,40 @@ export function buildDayEventLayout(dayEvents, day) {
     });
   });
   return layout;
+}
+
+function getCalendarItemColumnWidthExpression(item) {
+  const columnCount = Math.max(1, Number(item?.columnCount) || 1);
+  const totalGutter = EVENT_GUTTER * (columnCount - 1);
+  const totalEdgeInset = EVENT_EDGE_INSET * TWO;
+  return `(100% - ${totalEdgeInset}px - ${totalGutter}px) / ${columnCount}`;
+}
+
+export function getCalendarItemHorizontalLayout(item) {
+  if ((Number(item?.columnCount) || 1) <= 1) {
+    return {
+      left: `${EVENT_EDGE_INSET}px`,
+      right: `${EVENT_EDGE_INSET}px`,
+      width: ""
+    };
+  }
+  const columnIndex = Math.max(0, Number(item?.columnIndex) || 0);
+  const columnWidth = getCalendarItemColumnWidthExpression(item);
+  const left = columnIndex === 0
+    ? `${EVENT_EDGE_INSET}px`
+    : `calc(${EVENT_EDGE_INSET}px + ${columnIndex} * (${columnWidth}) + ${columnIndex * EVENT_GUTTER}px)`;
+  return {
+    left,
+    right: "auto",
+    width: `calc(${columnWidth})`
+  };
+}
+
+export function getCalendarItemRightExpression(item) {
+  if ((Number(item?.columnCount) || 1) <= 1) {
+    return `calc(100% - ${EVENT_EDGE_INSET}px)`;
+  }
+  const columnIndex = Math.max(0, Number(item?.columnIndex) || 0);
+  const columnWidth = getCalendarItemColumnWidthExpression(item);
+  return `calc(${EVENT_EDGE_INSET}px + ${columnIndex + 1} * (${columnWidth}) + ${columnIndex * EVENT_GUTTER}px)`;
 }

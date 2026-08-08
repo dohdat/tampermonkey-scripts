@@ -1,6 +1,4 @@
 import {
-  EIGHT,
-  FOUR,
   MINUTES_PER_HOUR,
   ONE_TWENTY,
   TWO,
@@ -8,11 +6,9 @@ import {
   CALENDAR_TASK_BATCH_DRAG_TOOLTIP_SUFFIX,
   linkIconSvg
 } from "./constants.js";
+import { getCalendarItemRightExpression } from "./calendar-layout.js";
 
 const HOUR_HEIGHT = ONE_TWENTY;
-const EVENT_GUTTER = TWO;
-const EVENT_EDGE_INSET = EIGHT;
-const EVENT_OVERLAP_INSET = FOUR;
 
 function getScheduleGroupName(event) {
   const groupId = String(event?.scheduleGroupId || "").trim();
@@ -44,14 +40,6 @@ function getCalendarItemCenter(item) {
   const start = (item.startMinutes / MINUTES_PER_HOUR) * HOUR_HEIGHT;
   const end = (item.endMinutes / MINUTES_PER_HOUR) * HOUR_HEIGHT;
   return (start + end) / TWO;
-}
-
-function getCalendarItemRightExpression(item) {
-  if (item.columnCount > 1) {
-    const totalGutter = EVENT_GUTTER * (item.columnCount - 1);
-    return `calc(${item.columnIndex + 1} * ((100% - ${totalGutter}px) / ${item.columnCount}) + ${item.columnIndex * EVENT_GUTTER}px - ${EVENT_OVERLAP_INSET}px)`;
-  }
-  return `calc(100% - ${EVENT_EDGE_INSET}px)`;
 }
 
 function getCalendarTaskBatchTooltip(group) {

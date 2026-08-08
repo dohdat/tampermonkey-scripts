@@ -546,8 +546,7 @@ async function fetchExternalEvents({
       type: "calendar-events",
       timeMin: fetchRange.start.toISOString(),
       timeMax: fetchRange.end.toISOString(),
-      calendarIds,
-      syncTokensByCalendar: existingEntry?.syncTokensByCalendar || {}
+      calendarIds
     }));
     const updatedEntry = await applyExternalEventsUpdate({
       fetchRange,

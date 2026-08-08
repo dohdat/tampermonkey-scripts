@@ -539,7 +539,8 @@ describe("calendar render", () => {
     assert.strictEqual(rails[0].parentElement, findByTestId(domRefs.calendarGrid, "calendar-day-col")[0]);
     assert.strictEqual(rails[0].style.top, "1350px");
     assert.strictEqual(rails[0].style.height, "90px");
-    assert.ok(rails[0].style.left.includes("2 * ((100% - 2px) / 2)"));
+    assert.ok(rails[0].style.left.includes("2 * ((100% - 16px - 2px) / 2)"));
+    assert.ok(rails[0].style.left.includes("+ 2px"));
     assert.ok(rails[0].style.left.includes("var(--size-14px) / 2"));
     const icons = findByTestId(domRefs.calendarGrid, "calendar-schedule-group-rail-icon");
     assert.strictEqual(icons.length, 2);

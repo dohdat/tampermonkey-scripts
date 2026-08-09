@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "prepare": "husky install .husky",
-    "build:css": "npx tailwindcss -i styles/tailwind.input.css -o styles/tailwind.css --content pages/index.html,pages/partials/app-shell.html,pages/partials/modals.html,src/ui/**/*.js --minify",
+    "build:css": "node scripts/build-css.mjs",
     "sync:runtime": "node scripts/sync-runtime.mjs",
     "smoke:webstore-auth": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-webstore-auth.ps1",
     "reload:extension": "npm run sync:runtime && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reload-extension.ps1",

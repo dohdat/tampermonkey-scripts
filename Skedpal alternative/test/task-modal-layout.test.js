@@ -213,6 +213,8 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) .task-modal__actions--spaced{margin-top:calc(var(--space-0-55) * -1)}"));
     assert.ok(styles.includes(".task-modal.task-modal--under-repeat{background:transparent;pointer-events:none}"));
     assert.ok(styles.includes(".task-modal.task-modal--under-repeat .task-modal__panel{opacity:0;transform:scale(.985)}"));
+    assert.ok(styles.includes(".calendar-event-modal-overlay--under-date-picker{background:transparent;pointer-events:none}"));
+    assert.ok(styles.includes(".calendar-event-modal-overlay--under-date-picker .calendar-event-modal__panel{opacity:0;transform:scale(.985);pointer-events:none}"));
     assert.ok(styles.includes("#repeat-modal:not(.hidden){animation:none}"));
     assert.ok(styles.includes("#repeat-modal .task-modal__panel{position:relative;max-height:calc(100vh - var(--space-1))}"));
     assert.ok(styles.includes("#repeat-modal .task-modal__panel.task-modal__panel--surface{animation:repeatModalPanelIn var(--motion-ui) ease-out}"));

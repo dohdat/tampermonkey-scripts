@@ -1070,6 +1070,14 @@ describe("calendar event modal", () => {
 
     assert.strictEqual(refs.modal.classList.contains("hidden"), false);
 
+    refs.defer.listeners["date-picker-open"]();
+    assert.strictEqual(refs.modal.classList.contains("hidden"), false);
+    assert.strictEqual(refs.modal.classList.contains("calendar-event-modal-overlay--under-date-picker"), true);
+
+    refs.defer.listeners["date-picker-close"]();
+    assert.strictEqual(refs.modal.classList.contains("hidden"), false);
+    assert.strictEqual(refs.modal.classList.contains("calendar-event-modal-overlay--under-date-picker"), false);
+
     refs.defer.value = "2026-01-08";
     await refs.defer.listeners.change({ target: refs.defer });
 

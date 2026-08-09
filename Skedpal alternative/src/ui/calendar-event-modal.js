@@ -47,6 +47,7 @@ import {
   zoomTaskFromCalendarEventModal
 } from "./calendar-event-modal-navigation.js";
 import { deleteCalendarModalTaskWithUndo } from "./calendar-event-modal-delete.js";
+import { bindCalendarEventModalDeferInput, clearCalendarEventModalDatePickerSuspension } from "./calendar-event-modal-date-picker-suspension.js";
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
 
 let calendarEventModalInitializedFor = null;
@@ -128,6 +129,7 @@ export function closeCalendarEventModal() {
   const calendarEventModal = domRefs.calendarEventModal;
   if (!calendarEventModal) {return;}
   blurCalendarEventModalFocus(calendarEventModal);
+  clearCalendarEventModalDatePickerSuspension(calendarEventModal);
   if (calendarEventModal.classList) {
     calendarEventModal.classList.add("hidden");
   }
@@ -158,15 +160,14 @@ function setCalendarEventPriorityBadge(task) {
 
 function showCalendarEventModal(calendarEventModal) {
   if (calendarEventModal?.classList) {
+    clearCalendarEventModalDatePickerSuspension(calendarEventModal);
     calendarEventModal.classList.remove("hidden");
   }
 }
 
 function canUseCalendarEventActionButton(button) {
   if (!button) {return false;}
-  if (button.hidden || button.disabled) {return false;}
-  if (button.classList?.contains("hidden")) {return false;}
-  return button.getAttribute?.("aria-hidden") !== "true";
+  return !button.hidden && !button.disabled && !button.classList?.contains("hidden") && button.getAttribute?.("aria-hidden") !== "true";
 }
 
 async function triggerCalendarEventShortcutAction(action) {
@@ -618,10 +619,9 @@ export function initCalendarEventModal() {
     });
   }
   if (calendarEventModalDeferInput) {
-    calendarEventModalDeferInput.addEventListener("change", handleDeferChange);
-    calendarEventModalCleanupFns.push(() => {
-      calendarEventModalDeferInput.removeEventListener("change", handleDeferChange);
-    });
+    calendarEventModalCleanupFns.push(
+      bindCalendarEventModalDeferInput(calendarEventModalDeferInput, handleDeferChange, () => domRefs.calendarEventModal)
+    );
   }
   document.addEventListener("click", handleCalendarModalOutsideClick);
   calendarEventModalCleanupFns.push(() => {

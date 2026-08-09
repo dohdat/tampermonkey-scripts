@@ -454,6 +454,7 @@ export function renderTaskCard(task, context) {
     streak,
     detailsOpen,
     disableInteractions,
+    hasChildren,
     derivedStartFrom: futureStartDerived
       ? { date: futureStartDate, tooltip: futureStartTooltip }
       : null

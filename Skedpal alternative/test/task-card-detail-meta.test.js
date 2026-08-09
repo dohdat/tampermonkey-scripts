@@ -145,11 +145,52 @@ describe("task card detail meta", () => {
     const minBlockIndex = meta.children.findIndex(
       (child) => child.dataset.testSkedpal === "task-detail-min-block"
     );
+    const priorityIndex = meta.children.findIndex(
+      (child) => child.dataset.testSkedpal === "task-detail-priority"
+    );
     assert.ok(durationIndex !== -1 && syncIndex !== -1 && minBlockIndex !== -1);
+    assert.ok(priorityIndex !== -1);
+    assert.ok(priorityIndex < durationIndex);
     assert.ok(durationIndex < syncIndex);
     assert.ok(syncIndex < minBlockIndex);
     assert.ok(findByTestAttr(meta, "task-detail-min-block-select"));
     assert.doesNotThrow(() => cleanup());
+  });
+
+  it("shows subtask schedule detail only for parent tasks", () => {
+    const task = {
+      id: "parent-task",
+      durationMin: 30,
+      minBlockMin: 30,
+      priority: 2,
+      timeMapIds: [],
+      subtaskScheduleMode: "sequential-single",
+      repeat: { type: TASK_REPEAT_NONE },
+      reminders: []
+    };
+    const childless = buildTaskMeta(
+      task,
+      [],
+      "Does not repeat",
+      null,
+      { disableInteractions: true }
+    );
+    assert.strictEqual(findByTestAttr(childless.meta, "task-detail-subtask-schedule"), null);
+    childless.cleanup();
+
+    const { meta, cleanup } = buildTaskMeta(
+      task,
+      [],
+      "Does not repeat",
+      null,
+      { disableInteractions: true, hasChildren: true }
+    );
+    const detail = findByTestAttr(meta, "task-detail-subtask-schedule");
+    const select = findByTestAttr(meta, "task-detail-subtask-schedule-select");
+    assert.ok(detail);
+    assert.ok(select);
+    assert.strictEqual(select.value, "sequential-single");
+    cleanup();
   });
 
   it("shows a read-only derived start from child tasks", () => {

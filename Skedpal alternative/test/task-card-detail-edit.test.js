@@ -7,6 +7,7 @@ import {
   buildDurationSyncDetailItem,
   buildMinBlockDetailItem,
   buildTimeMapDetailItem,
+  buildSubtaskScheduleDetailItem,
   buildStartFromDetailItem,
   buildDeadlineDetailItem,
   buildRepeatDetailItem
@@ -535,11 +536,95 @@ describe("task card detail edit builders", () => {
       }
     });
     const select = result.item.valueEl.children[0];
+    assert.deepStrictEqual(
+      select.children.map((child) => child.textContent),
+      ["Focus", "Deep work", "Custom..."]
+    );
+    assert.strictEqual(
+      select.children.some((child) => child.dataset.testSkedpal === "task-detail-timemap-option-none"),
+      false
+    );
+    assert.strictEqual(
+      select.children.at(-1).dataset.testSkedpal,
+      "task-detail-timemap-option-custom"
+    );
     select.value = "tm-2";
     const handlers = [...(select._handlers.get("change") || [])];
     await handlers[0]();
     assert.strictEqual(updateCalls, 1);
     result.cleanup();
+  });
+
+  it("opens custom timemap editing from the detail dropdown", async () => {
+    let updateCalls = 0;
+    let customCalls = 0;
+    const task = { timeMapIds: ["tm-1"] };
+    const result = buildTimeMapDetailItem({
+      task,
+      buildDetailItemElement,
+      iconSvg: "<svg />",
+      timeMapOptions: [{ id: "tm-1", label: "Focus" }],
+      onUpdate: async () => {
+        updateCalls += 1;
+      },
+      onCustom: async () => {
+        customCalls += 1;
+      }
+    });
+    const select = result.item.valueEl.children[0];
+    select.value = "__custom__";
+    const handlers = [...(select._handlers.get("change") || [])];
+    await handlers[0]();
+    assert.strictEqual(select.value, "tm-1");
+    assert.strictEqual(updateCalls, 0);
+    assert.strictEqual(customCalls, 1);
+    result.cleanup();
+  });
+
+  it("builds subtask schedule detail items", async () => {
+    let updateCalls = 0;
+    const task = { subtaskScheduleMode: "parallel" };
+    const result = buildSubtaskScheduleDetailItem({
+      task,
+      buildDetailItemElement,
+      iconSvg: "<svg />",
+      onUpdate: async (payload) => {
+        updateCalls += 1;
+        assert.deepStrictEqual(payload, { subtaskScheduleMode: "sequential" });
+      }
+    });
+    const select = result.item.valueEl.children[0];
+    assert.strictEqual(select.dataset.testSkedpal, "task-detail-subtask-schedule-select");
+    assert.deepStrictEqual(
+      select.children.map((child) => child.textContent),
+      ["Parallel", "Sequential", "Sequential (One at a time)"]
+    );
+    select.value = "sequential";
+    const handlers = [...(select._handlers.get("change") || [])];
+    await handlers[0]();
+    assert.strictEqual(updateCalls, 1);
+    result.cleanup();
+  });
+
+  it("normalizes invalid subtask schedule detail values and restores on failure", async () => {
+    const originalError = console.error;
+    console.error = () => {};
+    const result = buildSubtaskScheduleDetailItem({
+      task: { subtaskScheduleMode: "invalid" },
+      buildDetailItemElement,
+      iconSvg: "<svg />",
+      onUpdate: async () => {
+        throw new Error("fail");
+      }
+    });
+    const select = result.item.valueEl.children[0];
+    assert.strictEqual(select.value, "parallel");
+    select.value = "sequential-single";
+    const handlers = [...(select._handlers.get("change") || [])];
+    await handlers[0]();
+    assert.strictEqual(select.value, "parallel");
+    result.cleanup();
+    console.error = originalError;
   });
 
   it("handles multiple timemap selections and update failures", async () => {
@@ -565,10 +650,11 @@ describe("task card detail edit builders", () => {
     const handlers = [...(select._handlers.get("change") || [])];
     await handlers[0]();
     assert.strictEqual(updateCalls, 0);
+    assert.strictEqual(select.children.at(-1).dataset.testSkedpal, "task-detail-timemap-option-custom");
 
     select.value = "tm-1";
     await handlers[0]();
-    assert.strictEqual(select.value, "tm-1");
+    assert.strictEqual(select.value, "__multiple__");
     result.cleanup();
     console.error = originalError;
   });
@@ -718,6 +804,11 @@ describe("task card detail edit builders", () => {
         cleared += 1;
       }
     });
+    const select = result.item.valueEl.children[0];
+    assert.deepStrictEqual(
+      select.children.map((child) => child.textContent),
+      ["Every week", "Custom..."]
+    );
     const clearButton = result.item.valueEl.children[1];
     const handlers = [...(clearButton._handlers.get("click") || [])];
     handlers[0]({ preventDefault: () => {} });
@@ -734,6 +825,28 @@ describe("task card detail edit builders", () => {
       onClear: () => {}
     });
     assert.strictEqual(result.item.valueEl.children.length, 1);
+    assert.strictEqual(result.item.valueEl.children[0].dataset.testSkedpal, "task-detail-repeat-select");
+    result.cleanup();
+  });
+
+  it("opens custom repeat editing from the detail dropdown", async () => {
+    let customCalls = 0;
+    const result = buildRepeatDetailItem({
+      buildDetailItemElement,
+      iconSvg: "<svg />",
+      repeatSummary: "Does not repeat",
+      isRepeating: false,
+      onClear: () => {},
+      onCustom: async () => {
+        customCalls += 1;
+      }
+    });
+    const select = result.item.valueEl.children[0];
+    select.value = "__custom__";
+    const handlers = [...(select._handlers.get("change") || [])];
+    await handlers[0]();
+    assert.strictEqual(select.value, "__current__");
+    assert.strictEqual(customCalls, 1);
     result.cleanup();
   });
 
@@ -803,17 +916,27 @@ describe("task card detail edit builders", () => {
       onUpdate: async () => {},
       disableInteractions: true
     });
+    const subtaskScheduleResult = buildSubtaskScheduleDetailItem({
+      task,
+      buildDetailItemElement,
+      iconSvg: "<svg />",
+      onUpdate: async () => {},
+      disableInteractions: true
+    });
     const prioritySelect = priorityResult.item.valueEl.children[0];
     const durationSelect = durationResult.item.valueEl.children[0];
     const minBlockSelect = minBlockResult.item.valueEl.children[0];
     const timeMapSelect = timeMapResult.item.valueEl.children[0];
+    const subtaskScheduleSelect = subtaskScheduleResult.item.valueEl.children[0];
     assert.strictEqual(prioritySelect._handlers.size, 0);
     assert.strictEqual(durationSelect._handlers.size, 0);
     assert.strictEqual(minBlockSelect._handlers.size, 0);
     assert.strictEqual(timeMapSelect._handlers.size, 0);
+    assert.strictEqual(subtaskScheduleSelect._handlers.size, 0);
     priorityResult.cleanup();
     durationResult.cleanup();
     minBlockResult.cleanup();
     timeMapResult.cleanup();
+    subtaskScheduleResult.cleanup();
   });
 });

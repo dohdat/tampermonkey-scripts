@@ -14,6 +14,7 @@ class FakeElement {
     this.value = "";
     this.disabled = false;
     this.checked = false;
+    this._handlers = new Map();
     this._classSet = new Set();
     this.classList = {
       add: (...names) => names.forEach((n) => this._classSet.add(n)),
@@ -26,11 +27,97 @@ class FakeElement {
     this._focused = true;
     this._focusOptions = options;
   }
+
+  addEventListener(type, handler) {
+    if (!this._handlers.has(type)) {
+      this._handlers.set(type, new Set());
+    }
+    this._handlers.get(type).add(handler);
+  }
+
+  removeEventListener(type, handler) {
+    this._handlers.get(type)?.delete(handler);
+  }
+
+  dispatchEvent(event) {
+    try {
+      event.target = this;
+    } catch {
+      // Native Event.target can be read-only in the Node test environment.
+    }
+    this._handlers.get(event.type)?.forEach((handler) => handler(event));
+    return true;
+  }
+
+  appendChild(child) {
+    child.parentElement = this;
+    this.children.push(child);
+    return child;
+  }
+
+  setAttribute(name, value) {
+    const stringValue = String(value);
+    this.attributes[name] = stringValue;
+    if (name === "class") {
+      this.className = stringValue;
+      stringValue.split(/\s+/).forEach((entry) => {
+        if (entry) {this._classSet.add(entry);}
+      });
+    }
+    if (name.startsWith("data-")) {
+      const key = name
+        .slice(5)
+        .split("-")
+        .map((part, index) => (index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)))
+        .join("");
+      this.dataset[key] = stringValue;
+    }
+  }
+
+  closest(selector) {
+    if (selector === "form" && this.tagName === "FORM") {return this;}
+    if (selector === "form") {return this.parentElement?.closest?.(selector) || null;}
+    if (selector === '[data-collapsible="true"]' && this.dataset.collapsible === "true") {return this;}
+    return this.parentElement?.closest?.(selector) || null;
+  }
+
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+
+  querySelectorAll(selector) {
+    const matches = [];
+    const isMatch = (node) => {
+      const testMatch = selector.match(/^\[data-test-skedpal="([^"]+)"\]$/);
+      if (testMatch) {return node.dataset.testSkedpal === testMatch[1];}
+      if (selector === '[data-collapsible="true"]') {return node.dataset.collapsible === "true";}
+      if (selector === ".task-modal__section-toggle") {return node._classSet.has("task-modal__section-toggle");}
+      if (selector === ".task-modal__section-content") {return node._classSet.has("task-modal__section-content");}
+      if (selector === "input, button, select, textarea, [tabindex]:not([tabindex='-1'])") {
+        return ["INPUT", "BUTTON", "SELECT", "TEXTAREA"].includes(node.tagName);
+      }
+      return false;
+    };
+    const visit = (node) => {
+      if (isMatch(node)) {matches.push(node);}
+      node.children.forEach(visit);
+    };
+    this.children.forEach(visit);
+    return matches;
+  }
+
+  scrollIntoView(options) {
+    this._scrolled = true;
+    this._scrollOptions = options;
+  }
 }
 
 const elementMap = new Map([
   ["task-form-wrap", new FakeElement("div")],
-  ["task-title", new FakeElement("input")]
+  ["task-form", new FakeElement("form")],
+  ["task-title", new FakeElement("input")],
+  ["task-repeat", new FakeElement("select")],
+  ["task-timemap-options", new FakeElement("div")]
 ]);
 
 function resetElements() {
@@ -45,8 +132,11 @@ function resetElements() {
     el.value = "";
     el.disabled = false;
     el.checked = false;
+    el._handlers = new Map();
     el._classSet = new Set();
     delete el._focused;
+    delete el._scrolled;
+    delete el._scrollOptions;
   }
 }
 
@@ -121,6 +211,51 @@ describe("task form ui", () => {
       elementMap.get("task-title")._focusOptions,
       { preventScroll: true }
     );
+  });
+
+  it("expands and focuses the TimeMaps section when requested", () => {
+    const form = elementMap.get("task-form");
+    const setupSection = new FakeElement("section");
+    setupSection.setAttribute("data-test-skedpal", "task-modal-section-time");
+    setupSection.setAttribute("data-collapsible", "true");
+    const setupToggle = new FakeElement("button");
+    setupToggle.classList.add("task-modal__section-toggle");
+    setupSection.appendChild(setupToggle);
+    const timeMapsSection = new FakeElement("section");
+    timeMapsSection.setAttribute("data-test-skedpal", "task-modal-section-timemaps");
+    timeMapsSection.setAttribute("data-collapsible", "true");
+    const timeMapsToggle = new FakeElement("button");
+    timeMapsToggle.classList.add("task-modal__section-toggle");
+    const timeMapsContent = new FakeElement("div");
+    timeMapsContent.classList.add("task-modal__section-content");
+    timeMapsSection.appendChild(timeMapsToggle);
+    timeMapsSection.appendChild(timeMapsContent);
+    form.appendChild(setupSection);
+    form.appendChild(timeMapsSection);
+
+    openTaskForm({ focusTarget: "timemaps" });
+
+    assert.strictEqual(timeMapsSection.dataset.collapsed, "false");
+    assert.strictEqual(timeMapsToggle.attributes["aria-expanded"], "true");
+    assert.strictEqual(setupSection.dataset.collapsed, "true");
+    assert.strictEqual(elementMap.get("task-timemap-options")._focused, true);
+    assert.strictEqual(timeMapsSection._scrolled, true);
+  });
+
+  it("opens repeat editing through the task repeat select when requested", () => {
+    let changed = 0;
+    const repeatSelect = elementMap.get("task-repeat");
+    function handleRepeatSelectChange() {
+      changed += 1;
+    }
+    repeatSelect.addEventListener("change", handleRepeatSelectChange);
+
+    openTaskForm({ focusTarget: "repeat" });
+
+    assert.strictEqual(repeatSelect._focused, true);
+    assert.strictEqual(repeatSelect.value, "custom-new");
+    assert.strictEqual(changed, 1);
+    repeatSelect.removeEventListener("change", handleRepeatSelectChange);
   });
 
   it("can skip the opening animation for modal handoffs", () => {

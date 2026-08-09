@@ -1,8 +1,6 @@
 import { DEFAULT_TASK_DURATION_MIN, EIGHT, EIGHTEEN, FIFTEEN, FIFTY, FIVE, FOURTEEN, FOUR, HOURS_PER_DAY, MINUTES_PER_HOUR, NINE, NINETY, ONE, ONE_HUNDRED, ONE_TWENTY, SEVEN, SIX, SIX_THOUSAND_FIVE_HUNDRED, TWO, THREE, TWELVE, TWENTY, TWENTY_FOUR, TWENTY_ONE, ZERO } from "../constants.js";
 import { themeColors } from "./theme.js";
-
 export * from "../constants.js";
-
 export const dayOptions = [
   { label: "Sun", value: 0 },
   { label: "Mon", value: 1 },
@@ -12,7 +10,6 @@ export const dayOptions = [
   { label: "Fri", value: 5 },
   { label: "Sat", value: 6 }
 ];
-
 export const TIME_MAP_MINUTES_IN_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR, TIME_MAP_MINUTE_STEP = FIFTEEN, TIMEMAP_DUPLICATE_PICKER_EDGE_PADDING_PX = TWELVE, TIMEMAP_DUPLICATE_DAY_PRESETS = Object.freeze([{ label: "Weekdays", days: [ONE, TWO, THREE, FOUR, FIVE] }, { label: "Weekends", days: [ZERO, SIX] }]);
 export const TIME_MAP_RULE_FALLBACK_SUFFIX = " (Fallback)", CALENDAR_CREATE_CLICK_STEP_MINUTES = 30;
 export const CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH = 36, TASK_REPEAT_DAY_MODE_DEFAULT = "completion";

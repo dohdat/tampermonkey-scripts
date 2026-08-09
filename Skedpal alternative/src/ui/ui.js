@@ -1,5 +1,5 @@
 import { FIFTY, domRefs } from "./constants.js";
-import { expandTaskModalNotesSection, resetTaskModalSections } from "./task-modal-sections.js";
+import { expandTaskModalNotesSection, expandTaskModalSection, resetTaskModalSections } from "./task-modal-sections.js";
 import { focusTaskNotesEditor } from "./tasks/task-notes.js";
 
 function getTaskFormRefs() {
@@ -30,6 +30,40 @@ function setTaskFormBodyLockState(taskFormWrap, options = {}) {
   document.body.classList.add("modal-open");
 }
 
+function focusNodeForTaskForm(node) {
+  if (!node) {return false;}
+  node.focus?.({ preventScroll: true });
+  node.select?.();
+  return true;
+}
+
+function focusTaskModalTimeMapsSection() {
+  const section = expandTaskModalSection("task-modal-section-timemaps");
+  if (!section) {return false;}
+  const options = document.getElementById("task-timemap-options");
+  const interactiveTarget = options?.querySelector?.("input, button, select, textarea, [tabindex]:not([tabindex='-1'])");
+  const focusTarget = interactiveTarget || options || section;
+  if (!interactiveTarget) {
+    focusTarget.setAttribute?.("tabindex", "-1");
+  }
+  section.scrollIntoView?.({ block: "nearest" });
+  return focusNodeForTaskForm(focusTarget);
+}
+
+function dispatchTaskFormChange(node) {
+  if (!node?.dispatchEvent || typeof Event !== "function") {return;}
+  node.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+function openTaskModalRepeatEditor() {
+  const repeatSelect = document.getElementById("task-repeat");
+  if (!repeatSelect) {return false;}
+  focusNodeForTaskForm(repeatSelect);
+  repeatSelect.value = "custom-new";
+  dispatchTaskFormChange(repeatSelect);
+  return true;
+}
+
 export function openTaskForm(options = {}) {
   const { taskFormWrap, taskToggle } = getTaskFormRefs();
   if (!taskFormWrap) {return;}
@@ -48,15 +82,19 @@ export function openTaskForm(options = {}) {
         return;
       }
     }
+    if (focusTarget === "timemaps" && focusTaskModalTimeMapsSection()) {
+      return;
+    }
+    if (focusTarget === "repeat" && openTaskModalRepeatEditor()) {
+      return;
+    }
     const focusTargetIdByName = {
       duration: "task-duration",
       minBlock: "task-min-block"
     };
     const focusTargetId = focusTargetIdByName[focusTarget] || "";
     const focusTargetNode = focusTargetId ? document.getElementById(focusTargetId) : null;
-    if (focusTargetNode) {
-      focusTargetNode.focus?.({ preventScroll: true });
-      focusTargetNode.select?.();
+    if (focusNodeForTaskForm(focusTargetNode)) {
       return;
     }
     document.getElementById("task-title")?.focus({ preventScroll: true });

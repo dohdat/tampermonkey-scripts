@@ -23,6 +23,14 @@ function getTaskById(tasks) {
   );
 }
 
+function getTaskIdsWithChildren(tasks) {
+  return new Set(
+    (Array.isArray(tasks) ? tasks : [])
+      .map((task) => task?.subtaskParentId || "")
+      .filter(Boolean)
+  );
+}
+
 function runTaskDetailCleanup(state, taskId) {
   if (!taskId) {return;}
   const cleanup = state.taskDetailCleanup?.get?.(taskId);
@@ -58,7 +66,7 @@ function syncTaskDetailsButtons(card, open) {
   Array.from(buttons).forEach((button) => setTaskDetailsButtonState(button, open));
 }
 
-function syncTaskCardDetails(card, task, state, timeMapById) {
+function syncTaskCardDetails(card, task, state, timeMapById, parentTaskIds) {
   const taskId = task?.id || card?.dataset?.taskId || "";
   if (!taskId) {return;}
   const open = state.expandedTaskDetails?.has?.(taskId) || false;
@@ -71,15 +79,19 @@ function syncTaskCardDetails(card, task, state, timeMapById) {
     return;
   }
   if (detailsPanel || !task) {return;}
-  appendTaskDetailsToSurface(surface, task, timeMapById, { detailsOpen: true });
+  appendTaskDetailsToSurface(surface, task, timeMapById, {
+    detailsOpen: true,
+    hasChildren: parentTaskIds?.has?.(task.id) === true
+  });
 }
 
 export function applyTaskDetailsDomState(state) {
   const taskById = getTaskById(state.tasksCache);
+  const parentTaskIds = getTaskIdsWithChildren(state.tasksCache);
   const timeMapById = buildTimeMapById(state.tasksTimeMapsCache);
   getTaskCards().forEach((card) => {
     const taskId = card.dataset?.taskId || "";
-    syncTaskCardDetails(card, taskById.get(taskId), state, timeMapById);
+    syncTaskCardDetails(card, taskById.get(taskId), state, timeMapById, parentTaskIds);
   });
   syncRenderedTasksViewSignature(state.tasksCache, state.tasksTimeMapsCache);
 }

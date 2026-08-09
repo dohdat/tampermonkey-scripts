@@ -15,6 +15,7 @@ import {
   buildPriorityDetailItem,
   buildRepeatDetailItem,
   buildStartFromDetailItem,
+  buildSubtaskScheduleDetailItem,
   buildTimeMapDetailItem
 } from "./task-card-detail-edit.js";
 import { updateTaskDetailField } from "./task-detail-updates.js";
@@ -201,6 +202,7 @@ function appendTimeMapsDetailItem(meta, task, timeMapOptions, cleanupFns, disabl
     iconSvg: detailMapIconSvg,
     timeMapOptions,
     onUpdate: (updates) => updateTaskDetailField(task, updates),
+    onCustom: () => openTaskDetailEditor(task.id, "timemaps"),
     disableInteractions
   });
   meta.appendChild(timeMapsDetail.item);
@@ -221,11 +223,27 @@ function appendRepeatDetailItem(meta, task, repeatSummary, cleanupFns, disableIn
         repeat: { ...DEFAULT_TASK_REPEAT },
         streakEnabled: false
       }),
+    onCustom: () => openTaskDetailEditor(task.id, "repeat"),
     disableInteractions
   });
   meta.appendChild(repeatDetail.item);
   if (!disableInteractions) {
     cleanupFns.push(repeatDetail.cleanup);
+  }
+}
+
+function appendSubtaskScheduleDetailItem(meta, task, cleanupFns, disableInteractions, hasChildren) {
+  if (!hasChildren) {return;}
+  const subtaskScheduleDetail = buildSubtaskScheduleDetailItem({
+    task,
+    buildDetailItemElement,
+    iconSvg: detailStackIconSvg,
+    onUpdate: (updates) => updateTaskDetailField(task, updates),
+    disableInteractions
+  });
+  meta.appendChild(subtaskScheduleDetail.item);
+  if (!disableInteractions) {
+    cleanupFns.push(subtaskScheduleDetail.cleanup);
   }
 }
 
@@ -297,7 +315,7 @@ export function buildTaskMeta(
   timeMapOptions,
   repeatSummary,
   streak,
-  { disableInteractions = false, derivedStartFrom = null } = {}
+  { disableInteractions = false, derivedStartFrom = null, hasChildren = false } = {}
 ) {
   const meta = document.createElement("div");
   meta.className = "task-details__grid";
@@ -309,12 +327,13 @@ export function buildTaskMeta(
   if (!task.startFrom) {
     appendDerivedStartFromDetailItem(meta, derivedStartFrom);
   }
+  appendPriorityDetailItem(meta, task, cleanupFns, disableInteractions);
   appendDurationDetailItem(meta, task, cleanupFns, disableInteractions);
   appendDurationSyncDetailItem(meta, task, cleanupFns, disableInteractions);
   appendMinBlockDetailItem(meta, task, cleanupFns, disableInteractions);
-  appendPriorityDetailItem(meta, task, cleanupFns, disableInteractions);
   appendTimeMapsDetailItem(meta, task, timeMapOptions, cleanupFns, disableInteractions);
   appendRepeatDetailItem(meta, task, repeatSummary, cleanupFns, disableInteractions);
+  appendSubtaskScheduleDetailItem(meta, task, cleanupFns, disableInteractions, hasChildren);
   appendStreakDetailItem(meta, task, streak);
   appendLinksDetailItem(meta, task);
   return {

@@ -126,7 +126,8 @@ export function appendTaskDetailsToSurface(
   detailsWrap.setAttribute("data-test-skedpal", "task-details");
   const { meta, cleanup } = buildTaskMeta(task, timeMapOptions, repeatSummary, streak, {
     disableInteractions,
-    derivedStartFrom: options.derivedStartFrom || null
+    derivedStartFrom: options.derivedStartFrom || null,
+    hasChildren: Boolean(options.hasChildren)
   });
   const notesDetails = buildTaskNotesDetails(task, { disableInteractions });
   detailsWrap.appendChild(meta);

@@ -3,7 +3,9 @@ import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
   MINUTES_PER_HOUR,
   TASK_ACTION_MENU_DURATION_PRESET_COUNT,
+  TASK_DETAIL_SUBTASK_SCHEDULE_OPTIONS,
   TASK_DURATION_PRESET_MINUTES,
+  SUBTASK_SCHEDULE_PARALLEL,
   PRIORITY_MAX,
   PRIORITY_MIN
 } from "../constants.js";
@@ -12,9 +14,14 @@ import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
 
 const TASK_DETAIL_CUSTOM_DURATION_VALUE = "__custom__";
 const TASK_DETAIL_CUSTOM_DURATION_LABEL = "Custom...";
+const TASK_DETAIL_CUSTOM_TIMEMAP_VALUE = "__custom__";
+const TASK_DETAIL_CUSTOM_TIMEMAP_LABEL = "Custom...";
+const TASK_DETAIL_MULTIPLE_TIMEMAP_VALUE = "__multiple__";
 const TASK_DETAIL_DURATION_PRESET_OPTIONS = Object.freeze(
   TASK_DURATION_PRESET_MINUTES.slice(0, TASK_ACTION_MENU_DURATION_PRESET_COUNT)
 );
+
+export { buildRepeatDetailItem } from "./task-card-repeat-detail-edit.js";
 
 function formatDurationLabel(minutes) {
   const total = Number(minutes) || 0;
@@ -31,6 +38,12 @@ function buildSafeTestToken(value) {
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+function normalizeTaskDetailSubtaskScheduleMode(value) {
+  return TASK_DETAIL_SUBTASK_SCHEDULE_OPTIONS.some((option) => option.value === value)
+    ? value
+    : SUBTASK_SCHEDULE_PARALLEL;
 }
 
 function appendDurationPresetOptions(select, testPrefix) {
@@ -56,6 +69,60 @@ function getDurationSelectValue(minutes) {
   return TASK_DETAIL_DURATION_PRESET_OPTIONS.includes(value)
     ? String(value)
     : TASK_DETAIL_CUSTOM_DURATION_VALUE;
+}
+
+function getTaskTimeMapIds(task) {
+  return Array.isArray(task?.timeMapIds) ? task.timeMapIds : [];
+}
+
+function getTimeMapSelectValue(task) {
+  const timeMapIds = getTaskTimeMapIds(task);
+  return timeMapIds.length > 1
+    ? TASK_DETAIL_MULTIPLE_TIMEMAP_VALUE
+    : timeMapIds[0] || "";
+}
+
+function appendTimeMapOption(select, timeMap) {
+  const option = document.createElement("option");
+  option.value = timeMap.id;
+  option.textContent = timeMap.label;
+  option.setAttribute(
+    "data-test-skedpal",
+    `task-detail-timemap-option-${buildSafeTestToken(timeMap.id)}`
+  );
+  select.appendChild(option);
+}
+
+function appendCustomTimeMapOption(select) {
+  const customOption = document.createElement("option");
+  customOption.value = TASK_DETAIL_CUSTOM_TIMEMAP_VALUE;
+  customOption.textContent = TASK_DETAIL_CUSTOM_TIMEMAP_LABEL;
+  customOption.setAttribute("data-test-skedpal", "task-detail-timemap-option-custom");
+  select.appendChild(customOption);
+}
+
+function appendMultipleTimeMapOption(select) {
+  const multiOption = document.createElement("option");
+  multiOption.value = TASK_DETAIL_MULTIPLE_TIMEMAP_VALUE;
+  multiOption.textContent = "Multiple";
+  multiOption.disabled = true;
+  multiOption.selected = true;
+  multiOption.setAttribute("data-test-skedpal", "task-detail-timemap-option-multiple");
+  select.appendChild(multiOption);
+}
+
+function appendTimeMapDetailOptions(select, timeMapOptions, task) {
+  const timeMapList = Array.isArray(timeMapOptions) ? timeMapOptions : [];
+  timeMapList.forEach((timeMap) => appendTimeMapOption(select, timeMap));
+  if (getTaskTimeMapIds(task).length > 1) {
+    appendMultipleTimeMapOption(select);
+  }
+  appendCustomTimeMapOption(select);
+  select.value = getTimeMapSelectValue(task);
+}
+
+function hasSameTimeMapSelection(currentIds, nextIds) {
+  return currentIds.length === nextIds.length && currentIds[0] === nextIds[0];
 }
 
 export function buildPriorityDetailItem({
@@ -326,6 +393,7 @@ export function buildTimeMapDetailItem({
   iconSvg,
   timeMapOptions,
   onUpdate,
+  onCustom,
   disableInteractions = false
 }) {
   const { item, valueEl } = buildDetailItemElement({
@@ -337,57 +405,27 @@ export function buildTimeMapDetailItem({
   const select = document.createElement("select");
   select.className = "task-detail-select task-timemap-select";
   select.setAttribute("data-test-skedpal", "task-detail-timemap-select");
-  const noneOption = document.createElement("option");
-  noneOption.value = "";
-  noneOption.textContent = "None";
-  noneOption.setAttribute("data-test-skedpal", "task-detail-timemap-option-none");
-  select.appendChild(noneOption);
 
-  const timeMapList = Array.isArray(timeMapOptions) ? timeMapOptions : [];
-  timeMapList.forEach((timeMap) => {
-    const option = document.createElement("option");
-    option.value = timeMap.id;
-    option.textContent = timeMap.label;
-    option.setAttribute(
-      "data-test-skedpal",
-      `task-detail-timemap-option-${buildSafeTestToken(timeMap.id)}`
-    );
-    select.appendChild(option);
-  });
-
-  const timeMapIds = Array.isArray(task.timeMapIds) ? task.timeMapIds : [];
-  if (timeMapIds.length > 1) {
-    const multiOption = document.createElement("option");
-    multiOption.value = "__multiple__";
-    multiOption.textContent = "Multiple";
-    multiOption.disabled = true;
-    multiOption.selected = true;
-    multiOption.setAttribute("data-test-skedpal", "task-detail-timemap-option-multiple");
-    select.appendChild(multiOption);
-    select.value = "__multiple__";
-  } else {
-    const selected = timeMapIds[0] || "";
-    select.value = String(selected);
-  }
+  appendTimeMapDetailOptions(select, timeMapOptions, task);
 
   valueEl.textContent = "";
   valueEl.appendChild(select);
 
   async function handleTimeMapChange() {
     const nextValue = select.value;
-    if (nextValue === "__multiple__") {return;}
-    const nextIds = nextValue ? [nextValue] : [];
-    const currentIds = Array.isArray(task.timeMapIds) ? task.timeMapIds : [];
-    if (
-      currentIds.length === nextIds.length &&
-      currentIds[0] === nextIds[0]
-    ) {
+    const currentIds = getTaskTimeMapIds(task);
+    if (nextValue === TASK_DETAIL_CUSTOM_TIMEMAP_VALUE) {
+      select.value = getTimeMapSelectValue(task);
+      await onCustom?.();
       return;
     }
+    if (nextValue === TASK_DETAIL_MULTIPLE_TIMEMAP_VALUE) {return;}
+    const nextIds = nextValue ? [nextValue] : [];
+    if (hasSameTimeMapSelection(currentIds, nextIds)) {return;}
     try {
       await onUpdate({ timeMapIds: nextIds });
     } catch (error) {
-      select.value = currentIds[0] || "";
+      select.value = getTimeMapSelectValue(task);
       console.error("Failed to update task timemap", error);
     }
   }
@@ -403,6 +441,63 @@ export function buildTimeMapDetailItem({
       if (disableInteractions) {return;}
       select.removeEventListener("change", handleTimeMapChange);
       select.removeEventListener("input", handleTimeMapChange);
+    }
+  };
+}
+
+export function buildSubtaskScheduleDetailItem({
+  task,
+  buildDetailItemElement,
+  iconSvg,
+  onUpdate,
+  disableInteractions = false
+}) {
+  const { item, valueEl } = buildDetailItemElement({
+    key: "subtask-schedule",
+    label: "Subtasks",
+    iconSvg,
+    valueTestId: "task-subtask-schedule-detail"
+  });
+  const select = document.createElement("select");
+  select.className = "task-detail-select task-subtask-schedule-select";
+  select.setAttribute("data-test-skedpal", "task-detail-subtask-schedule-select");
+  TASK_DETAIL_SUBTASK_SCHEDULE_OPTIONS.forEach((scheduleMode) => {
+    const option = document.createElement("option");
+    option.value = scheduleMode.value;
+    option.textContent = scheduleMode.label;
+    option.setAttribute(
+      "data-test-skedpal",
+      `task-detail-subtask-schedule-option-${buildSafeTestToken(scheduleMode.value)}`
+    );
+    select.appendChild(option);
+  });
+  const currentMode = normalizeTaskDetailSubtaskScheduleMode(task?.subtaskScheduleMode);
+  select.value = currentMode;
+  valueEl.textContent = "";
+  valueEl.appendChild(select);
+
+  async function handleSubtaskScheduleChange() {
+    const nextMode = normalizeTaskDetailSubtaskScheduleMode(select.value);
+    if (nextMode === currentMode) {return;}
+    try {
+      await onUpdate({ subtaskScheduleMode: nextMode });
+    } catch (error) {
+      select.value = currentMode;
+      console.error("Failed to update task subtask scheduling", error);
+    }
+  }
+
+  if (!disableInteractions) {
+    select.addEventListener("change", handleSubtaskScheduleChange);
+    select.addEventListener("input", handleSubtaskScheduleChange);
+  }
+
+  return {
+    item,
+    cleanup: () => {
+      if (disableInteractions) {return;}
+      select.removeEventListener("change", handleSubtaskScheduleChange);
+      select.removeEventListener("input", handleSubtaskScheduleChange);
     }
   };
 }
@@ -481,55 +576,6 @@ export function buildDeadlineDetailItem({
   clearBtn.setAttribute("data-test-skedpal", "task-deadline-clear");
   clearBtn.textContent = "x";
   valueEl.appendChild(valueWrap);
-  valueEl.appendChild(clearBtn);
-
-  function handleClearClick(event) {
-    event.preventDefault();
-    onClear();
-  }
-
-  if (!disableInteractions) {
-    clearBtn.addEventListener("click", handleClearClick);
-  }
-
-  return {
-    item,
-    cleanup: () => {
-      if (disableInteractions) {return;}
-      clearBtn.removeEventListener("click", handleClearClick);
-    }
-  };
-}
-
-export function buildRepeatDetailItem({
-  buildDetailItemElement,
-  iconSvg,
-  repeatSummary,
-  isRepeating,
-  onClear,
-  disableInteractions = false
-}) {
-  const { item, valueEl } = buildDetailItemElement({
-    key: "repeat",
-    label: "Repeat",
-    iconSvg,
-    valueTestId: "task-repeat"
-  });
-  valueEl.textContent = "";
-  const valueWrap = document.createElement("span");
-  valueWrap.className = "task-detail-value-wrap";
-  valueWrap.setAttribute("data-test-skedpal", "task-repeat-value");
-  valueWrap.textContent = repeatSummary;
-  valueEl.appendChild(valueWrap);
-  if (!isRepeating) {
-    return { item, cleanup: () => {} };
-  }
-  const clearBtn = document.createElement("button");
-  clearBtn.type = "button";
-  clearBtn.className = "task-detail-clear-btn";
-  clearBtn.setAttribute("aria-label", "Clear repeat");
-  clearBtn.setAttribute("data-test-skedpal", "task-repeat-clear");
-  clearBtn.textContent = "x";
   valueEl.appendChild(clearBtn);
 
   function handleClearClick(event) {

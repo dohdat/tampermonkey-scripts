@@ -975,13 +975,13 @@ describe("task card", () => {
     assert.ok(title.innerHTML.includes('href="https://example.com"'));
     assert.ok(title.innerHTML.includes('class="task-title-link-text"'));
     assert.ok(title.innerHTML.includes('data-test-skedpal="task-title-link-icon"'));
-    const repeat = findByTestAttr(card, "task-repeat-value");
+    const repeat = findByTestAttr(card, "task-detail-repeat-select");
     const timeMaps = findByTestAttr(card, "task-timemaps");
     const unknownOption = findByTestAttr(card, "task-detail-timemap-option-missing");
     assert.ok(repeat);
     assert.ok(timeMaps);
     assert.ok(unknownOption);
-    assert.ok(repeat.textContent.includes("Every 2 weeks"));
+    assert.ok(repeat.children[0].textContent.includes("Every 2 weeks"));
     assert.ok(unknownOption.textContent.includes("Unknown"));
   });
 

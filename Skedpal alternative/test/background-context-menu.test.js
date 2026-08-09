@@ -562,6 +562,8 @@ describe("background context menu helpers", () => {
 
   it("falls back to a new tab when overlay injection throws", async () => {
     const createdTabs = [];
+    const originalConsoleWarn = console.warn;
+    const warnings = [];
     globalThis.chrome = {
       runtime: {
         getURL: (path) => `https://extension/${path}`
@@ -578,12 +580,21 @@ describe("background context menu helpers", () => {
       }
     };
 
-    await handleContextMenuClick(
-      { menuItemId: CREATE_TASK_MENU_ID, tabId: 9, pageUrl: "https://example.com/page" },
-      {}
-    );
+    console.warn = (...args) => {
+      warnings.push(args);
+    };
+    try {
+      await handleContextMenuClick(
+        { menuItemId: CREATE_TASK_MENU_ID, tabId: 9, pageUrl: "https://example.com/page" },
+        {}
+      );
+    } finally {
+      console.warn = originalConsoleWarn;
+    }
 
     assert.strictEqual(createdTabs.length, 1);
+    assert.strictEqual(warnings.length, 1);
+    assert.strictEqual(warnings[0][0], "Failed to open create task overlay.");
   });
 
   it("uses the page URL title when tab title lookup is unavailable", async () => {

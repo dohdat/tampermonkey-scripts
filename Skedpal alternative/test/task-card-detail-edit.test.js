@@ -210,6 +210,26 @@ describe("task card detail edit builders", () => {
     result.cleanup();
   });
 
+  it("keeps min block linked when duration detail dropdown changes", async () => {
+    let updateCalls = 0;
+    const task = { durationMin: 30, minBlockMin: 30 };
+    const result = buildDurationDetailItem({
+      task,
+      buildDetailItemElement,
+      iconSvg: "<svg />",
+      onUpdate: async (payload) => {
+        updateCalls += 1;
+        assert.deepStrictEqual(payload, { durationMin: 60, minBlockMin: 60 });
+      }
+    });
+    const select = result.item.valueEl.children[0];
+    select.value = "60";
+    const handlers = [...(select._handlers.get("change") || [])];
+    await handlers[0]();
+    assert.strictEqual(updateCalls, 1);
+    result.cleanup();
+  });
+
   it("adds a custom duration option when missing", () => {
     const task = { durationMin: 75 };
     const result = buildDurationDetailItem({
@@ -250,6 +270,26 @@ describe("task card detail edit builders", () => {
       undefined
     );
     select.value = "45";
+    const handlers = [...(select._handlers.get("change") || [])];
+    await handlers[0]();
+    assert.strictEqual(updateCalls, 1);
+    result.cleanup();
+  });
+
+  it("keeps duration linked when min block detail dropdown changes", async () => {
+    let updateCalls = 0;
+    const task = { durationMin: 60, minBlockMin: 60 };
+    const result = buildMinBlockDetailItem({
+      task,
+      buildDetailItemElement,
+      iconSvg: "<svg />",
+      onUpdate: async (payload) => {
+        updateCalls += 1;
+        assert.deepStrictEqual(payload, { minBlockMin: 30, durationMin: 30 });
+      }
+    });
+    const select = result.item.valueEl.children[0];
+    select.value = "30";
     const handlers = [...(select._handlers.get("change") || [])];
     await handlers[0]();
     assert.strictEqual(updateCalls, 1);

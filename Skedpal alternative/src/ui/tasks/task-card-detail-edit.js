@@ -153,7 +153,7 @@ export function buildDurationDetailItem({
     if (!Number.isFinite(nextDuration)) {return;}
     if (nextDuration === Number(task.durationMin)) {return;}
     try {
-      await onUpdate({ durationMin: nextDuration });
+      await onUpdate(buildDurationUpdatePayload(task, nextDuration));
     } catch (error) {
       select.value = getDurationSelectValue(task.durationMin);
       console.error("Failed to update task duration", error);
@@ -186,6 +186,22 @@ function getCurrentMinBlock(task) {
 
 function isDurationLinked(task) {
   return Number(task.durationMin) === getCurrentMinBlock(task);
+}
+
+function buildDurationUpdatePayload(task, nextDuration) {
+  const updates = { durationMin: nextDuration };
+  if (isDurationLinked(task)) {
+    updates.minBlockMin = nextDuration;
+  }
+  return updates;
+}
+
+function buildMinBlockUpdatePayload(task, nextMinBlock) {
+  const updates = { minBlockMin: nextMinBlock };
+  if (isDurationLinked(task)) {
+    updates.durationMin = nextMinBlock;
+  }
+  return updates;
 }
 
 function getUnlinkedMinBlock(task) {
@@ -282,7 +298,7 @@ export function buildMinBlockDetailItem({
     if (!Number.isFinite(nextMinBlock)) {return;}
     if (nextMinBlock === getCurrentMinBlock(task)) {return;}
     try {
-      await onUpdate({ minBlockMin: nextMinBlock });
+      await onUpdate(buildMinBlockUpdatePayload(task, nextMinBlock));
     } catch (error) {
       select.value = getDurationSelectValue(getCurrentMinBlock(task));
       console.error("Failed to update task minimum duration", error);

@@ -141,6 +141,7 @@ const {
   repeatStore,
   openRepeatModal,
   closeRepeatModal,
+  cancelRepeatModalChanges,
   renderRepeatUI,
   setRepeatFromSelection,
   registerRepeatEventHandlers,
@@ -148,6 +149,7 @@ const {
   syncRepeatSelectLabel,
   syncSubsectionRepeatLabel
 } = repeat;
+const { openTaskDetailRepeatModal } = await import("../src/ui/repeat-task-detail.js");
 
 describe("repeat utils", () => {
   beforeEach(() => {
@@ -155,7 +157,8 @@ describe("repeat utils", () => {
       createElement: (tag) => new FakeElement(tag),
       createTextNode: (text) => ({ nodeType: 3, textContent: text }),
       querySelectorAll: () => [],
-      getElementById: () => null
+      getElementById: () => null,
+      body: new FakeElement("body")
     };
     const selectSetup = (el, options) => {
       if (!el) {return;}
@@ -271,6 +274,8 @@ describe("repeat utils", () => {
     ]);
     domRefs.repeatModal.classList.add("hidden");
     repeatStore.repeatTarget = "task";
+    repeatStore.taskDetailRepeatTask = null;
+    repeatStore.taskDetailRepeatTaskId = "";
   });
 
   it("summarizes weekly and monthly repeats", () => {
@@ -715,41 +720,37 @@ describe("repeat utils", () => {
     assert.strictEqual(domRefs.taskFormWrap.attributes["aria-hidden"], "false");
   });
 
-  it("defers parent modal suspension until after the repeat modal opens", () => {
-    const originalRequestAnimationFrame = globalThis.requestAnimationFrame;
-    const originalCancelAnimationFrame = globalThis.cancelAnimationFrame;
-    const callbacks = new Map();
-    let frameId = 0;
-    globalThis.requestAnimationFrame = (callback) => {
-      frameId += 1;
-      callbacks.set(frameId, callback);
-      return frameId;
-    };
-    globalThis.cancelAnimationFrame = (id) => callbacks.delete(id);
+  it("suspends parent modals immediately when the repeat modal opens", () => {
     domRefs.taskFormWrap.classList.remove("hidden");
 
-    try {
-      openRepeatModal();
+    openRepeatModal();
 
-      assert.strictEqual(domRefs.repeatModal.classList.contains("hidden"), false);
-      assert.strictEqual(domRefs.taskFormWrap.classList.contains("task-modal--under-repeat"), false);
+    assert.strictEqual(domRefs.repeatModal.classList.contains("hidden"), false);
+    assert.strictEqual(domRefs.taskFormWrap.classList.contains("task-modal--under-repeat"), true);
 
-      [...callbacks.values()][0]();
+    closeRepeatModal();
+  });
 
-      assert.strictEqual(domRefs.taskFormWrap.classList.contains("task-modal--under-repeat"), true);
-    } finally {
-      closeRepeatModal();
-      if (originalRequestAnimationFrame === undefined) {
-        delete globalThis.requestAnimationFrame;
-      } else {
-        globalThis.requestAnimationFrame = originalRequestAnimationFrame;
-      }
-      if (originalCancelAnimationFrame === undefined) {
-        delete globalThis.cancelAnimationFrame;
-      } else {
-        globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
-      }
-    }
+  it("opens task detail repeat editing without opening the edit task modal", () => {
+    domRefs.taskFormWrap.classList.add("hidden");
+
+    const opened = openTaskDetailRepeatModal({
+      id: "task-detail-repeat",
+      deadline: "2026-02-15T12:00:00.000Z",
+      repeat: { type: "none" }
+    });
+
+    assert.strictEqual(opened, true);
+    assert.strictEqual(repeatStore.repeatTarget, "task-detail");
+    assert.strictEqual(domRefs.repeatModal.classList.contains("hidden"), false);
+    assert.strictEqual(domRefs.taskFormWrap.classList.contains("hidden"), true);
+    assert.strictEqual(domRefs.taskFormWrap.classList.contains("task-modal--under-repeat"), false);
+    assert.strictEqual(global.document.body.classList.contains("modal-open"), true);
+
+    cancelRepeatModalChanges();
+
+    assert.strictEqual(repeatStore.repeatTarget, "task");
+    assert.strictEqual(global.document.body.classList.contains("modal-open"), false);
   });
 
   it("updates weekly count inputs and persists them in repeat payloads", () => {

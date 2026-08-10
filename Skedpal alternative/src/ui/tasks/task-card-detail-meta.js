@@ -5,6 +5,7 @@ import {
   reminderIconSvg,
   streakIconSvg
 } from "../constants.js";
+import { openTaskDetailRepeatModal } from "../repeat-task-detail.js";
 import { applyPrioritySelectColor, formatDateTime } from "../utils.js";
 import { buildReminderDetailItem } from "./task-card-details.js";
 import {
@@ -180,6 +181,10 @@ async function openTaskDetailEditor(taskId, focusTarget) {
   openTaskEditById(taskId, { switchView: false, focusTarget });
 }
 
+function openTaskDetailRepeatEditor(task) {
+  openTaskDetailRepeatModal(task);
+}
+
 function appendPriorityDetailItem(meta, task, cleanupFns, disableInteractions) {
   const priorityDetail = buildPriorityDetailItem({
     task,
@@ -223,7 +228,7 @@ function appendRepeatDetailItem(meta, task, repeatSummary, cleanupFns, disableIn
         repeat: { ...DEFAULT_TASK_REPEAT },
         streakEnabled: false
       }),
-    onCustom: () => openTaskDetailEditor(task.id, "repeat"),
+    onCustom: () => openTaskDetailRepeatEditor(task),
     disableInteractions
   });
   meta.appendChild(repeatDetail.item);

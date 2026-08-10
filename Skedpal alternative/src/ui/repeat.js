@@ -35,7 +35,9 @@ import {
   syncWeeklyMinimumGap
 } from "./repeat-weekly.js";
 import { syncTaskCustomSelects } from "./tasks/task-custom-select.js";
+import { setRepeatModalBodyLock } from "./repeat-modal-body-lock.js";
 
+let repeatStoreReady = false;
 function getRepeatRefs() {
   return {
     taskDeadlineInput: domRefs.taskDeadlineInput,
@@ -82,6 +84,13 @@ function getRepeatRefs() {
 }
 
 export function getStartDate() {
+  if (repeatStoreReady && repeatStore.repeatTarget === "task-detail") {
+    const taskDate = repeatStore.taskDetailRepeatTask?.startFrom || repeatStore.taskDetailRepeatTask?.deadline;
+    const parsedTaskDate = taskDate ? new Date(taskDate) : null;
+    if (parsedTaskDate && !Number.isNaN(parsedTaskDate.getTime())) {
+      return parsedTaskDate;
+    }
+  }
   const { taskDeadlineInput } = getRepeatRefs();
   const raw = taskDeadlineInput?.value;
   const date = raw ? new Date(raw) : new Date();
@@ -120,17 +129,11 @@ export const repeatStore = {
   repeatSelectionBeforeModal: { ...DEFAULT_TASK_REPEAT },
   repeatTarget: "task",
   subsectionRepeatSelection: { ...DEFAULT_TASK_REPEAT },
-  subsectionRepeatBeforeModal: { ...DEFAULT_TASK_REPEAT }
+  subsectionRepeatBeforeModal: { ...DEFAULT_TASK_REPEAT },
+  taskDetailRepeatTask: null,
+  taskDetailRepeatTaskId: ""
 };
-let pendingParentModalSuspendFrame = 0;
-
-function cancelPendingParentModalSuspendFrame() {
-  if (!pendingParentModalSuspendFrame) {return;}
-  if (typeof cancelAnimationFrame === "function") {
-    cancelAnimationFrame(pendingParentModalSuspendFrame);
-  }
-  pendingParentModalSuspendFrame = 0;
-}
+repeatStoreReady = true;
 
 function setModalSuspendedByRepeat(modal, suspended) {
   if (!modal || modal.classList?.contains("hidden")) {return;}
@@ -142,27 +145,19 @@ function setParentModalsSuspended(suspended) {
   setModalSuspendedByRepeat(taskFormWrap, suspended);
   setModalSuspendedByRepeat(subsectionFormWrap, suspended);
 }
-function suspendParentModalsAfterRepeatPaint() {
-  cancelPendingParentModalSuspendFrame();
-  if (typeof requestAnimationFrame !== "function") {
-    setParentModalsSuspended(true);
-    return;
-  }
-  pendingParentModalSuspendFrame = requestAnimationFrame(() => {
-    pendingParentModalSuspendFrame = 0;
-    setParentModalsSuspended(true);
-  });
-}
 export function openRepeatModal() {
   const { repeatModal } = getRepeatRefs();
-  if (repeatModal) {repeatModal.classList.remove("hidden");}
-  suspendParentModalsAfterRepeatPaint();
+  if (repeatModal) {
+    repeatModal.classList.remove("hidden");
+    setRepeatModalBodyLock(true);
+  }
+  setParentModalsSuspended(true);
 }
 export function closeRepeatModal() {
-  cancelPendingParentModalSuspendFrame();
   setParentModalsSuspended(false);
   const { repeatModal } = getRepeatRefs();
   if (repeatModal) {repeatModal.classList.add("hidden");}
+  setRepeatModalBodyLock(false);
 }
 export function cancelRepeatModalChanges() {
   closeRepeatModal();
@@ -174,6 +169,9 @@ export function cancelRepeatModalChanges() {
       subsectionTaskRepeatSelect.value = prev.type === "custom" ? "custom" : TASK_REPEAT_NONE;
     }
     syncSubsectionRepeatLabel();
+  } else if (repeatStore.repeatTarget === "task-detail") {
+    repeatStore.taskDetailRepeatTask = null;
+    repeatStore.taskDetailRepeatTaskId = "";
   } else {
     const prev = repeatStore.repeatSelectionBeforeModal || { ...DEFAULT_TASK_REPEAT };
     setRepeatFromSelection(prev, "task");

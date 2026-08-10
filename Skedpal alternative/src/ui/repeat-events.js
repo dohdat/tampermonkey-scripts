@@ -319,9 +319,31 @@ function handleRepeatModalCloseClick() {
   cancelRepeatModalChanges();
 }
 
-function handleRepeatModalSaveClick() {
+async function handleRepeatModalSaveClick() {
   const repeat = buildRepeatFromState();
-  if (repeatStore.repeatTarget === "subsection") {
+  const repeatTarget = repeatStore.repeatTarget;
+  if (repeatTarget === "task-detail") {
+    const taskId = repeatStore.taskDetailRepeatTaskId || "";
+    const [{ state }, { updateTaskDetailField }, { resolveRepeatAnchor }] = await Promise.all([
+      import("./state/page-state.js"),
+      import("./tasks/task-detail-updates.js"),
+      import("./utils.js")
+    ]);
+    const task =
+      state.tasksCache?.find?.((entry) => entry?.id === taskId) ||
+      repeatStore.taskDetailRepeatTask;
+    if (task) {
+      await updateTaskDetailField(task, {
+        repeat,
+        repeatAnchor: resolveRepeatAnchor({
+          repeat,
+          startFrom: task.startFrom,
+          deadline: task.deadline,
+          existingAnchor: task.repeatAnchor
+        })
+      });
+    }
+  } else if (repeatTarget === "subsection") {
     repeatStore.subsectionRepeatSelection = repeat;
     setRepeatFromSelection(repeat, "subsection");
     const subsectionTaskRepeatSelect = getSubsectionRepeatSelect();
@@ -342,6 +364,10 @@ function handleRepeatModalSaveClick() {
     syncRepeatSelectLabel();
   }
   closeRepeatModal();
+  if (repeatTarget === "task-detail") {
+    repeatStore.taskDetailRepeatTask = null;
+    repeatStore.taskDetailRepeatTaskId = "";
+  }
   repeatStore.repeatTarget = "task";
 }
 

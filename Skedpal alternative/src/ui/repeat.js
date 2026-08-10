@@ -368,7 +368,7 @@ function setRepeatOptionAvailability(option, isAvailable) {
   if (!option) {return;}
   option.hidden = !isAvailable;
   option.disabled = !isAvailable;
-  option.setAttribute?.("aria-hidden", isAvailable ? "false" : "true");
+  option.removeAttribute?.("aria-hidden");
 }
 function resolveRepeatInterval(repeat) {
   return Math.max(1, Number(repeat.interval) || 1);

@@ -44,6 +44,10 @@ class FakeElement {
     this.attributes[name] = value;
   }
 
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
+
   addEventListener(type, handler) {
     this._handlers[type] = handler;
   }
@@ -1194,10 +1198,10 @@ describe("repeat utils", () => {
     assert.ok(customOpt);
     assert.strictEqual(customOpt.hidden, false);
     assert.strictEqual(customOpt.disabled, false);
-    assert.strictEqual(customOpt.attributes["aria-hidden"], "false");
+    assert.strictEqual(customOpt.attributes["aria-hidden"], undefined);
     assert.strictEqual(customNewOpt.hidden, true);
     assert.strictEqual(customNewOpt.disabled, true);
-    assert.strictEqual(customNewOpt.attributes["aria-hidden"], "true");
+    assert.strictEqual(customNewOpt.attributes["aria-hidden"], undefined);
   });
 
   it("hides saved repeat options when no custom repeat exists", () => {
@@ -1212,19 +1216,19 @@ describe("repeat utils", () => {
     assert.strictEqual(taskCustomOpt.textContent, "Saved pattern");
     assert.strictEqual(taskCustomOpt.hidden, true);
     assert.strictEqual(taskCustomOpt.disabled, true);
-    assert.strictEqual(taskCustomOpt.attributes["aria-hidden"], "true");
+    assert.strictEqual(taskCustomOpt.attributes["aria-hidden"], undefined);
     assert.strictEqual(taskCustomNewOpt.textContent, "Custom...");
     assert.strictEqual(taskCustomNewOpt.hidden, false);
     assert.strictEqual(taskCustomNewOpt.disabled, false);
-    assert.strictEqual(taskCustomNewOpt.attributes["aria-hidden"], "false");
+    assert.strictEqual(taskCustomNewOpt.attributes["aria-hidden"], undefined);
     assert.strictEqual(customOpt.textContent, "Saved pattern");
     assert.strictEqual(customOpt.hidden, true);
     assert.strictEqual(customOpt.disabled, true);
-    assert.strictEqual(customOpt.attributes["aria-hidden"], "true");
+    assert.strictEqual(customOpt.attributes["aria-hidden"], undefined);
     assert.strictEqual(customNewOpt.textContent, "Custom...");
     assert.strictEqual(customNewOpt.hidden, false);
     assert.strictEqual(customNewOpt.disabled, false);
-    assert.strictEqual(customNewOpt.attributes["aria-hidden"], "false");
+    assert.strictEqual(customNewOpt.attributes["aria-hidden"], undefined);
   });
 
   it("syncs repeat labels when selects only expose option arrays", () => {

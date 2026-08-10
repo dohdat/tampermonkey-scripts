@@ -292,6 +292,8 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-subsection-search-option.hidden,.task-subsection-search-option[hidden]{display:none}"));
     assert.ok(styles.includes(".task-subsection-search-option--active{border-color:var(--color-lime-400)!important;background:rgba(var(--color-slate-800-rgb),.9)}"));
     assert.ok(styles.includes(".task-subsection-search-panel--floating{position:fixed!important;right:auto!important;z-index:calc(var(--z-modal) + 6);display:flex;flex-direction:column;overflow:hidden}"));
+    assert.ok(styles.includes(".task-schedule-group-search-wrap>button.field-input:not(:hover):not(:focus-visible):not([aria-expanded=\"true\"]){border-color:var(--color-slate-700)!important}"));
+    assert.ok(styles.includes(".task-schedule-group-search-wrap>button.field-input[aria-expanded=\"true\"]{border-color:rgba(var(--color-lime-400-rgb),.58)!important;box-shadow:var(--shadow-input),0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.18)}"));
     assert.ok(styles.includes(".task-schedule-group-panel{top:calc(100% + var(--space-0-35));display:flex;flex-direction:column;overflow:hidden;border-radius:var(--radius-ui-sm)}"));
     assert.ok(styles.includes(".task-schedule-group-panel [data-test-skedpal$=\"task-schedule-group-options\"]{flex:1 1 auto;min-height:0}"));
     assert.ok(styles.includes(".task-schedule-group-panel--floating{position:fixed!important;right:auto!important;z-index:calc(var(--z-modal) + 6)}"));

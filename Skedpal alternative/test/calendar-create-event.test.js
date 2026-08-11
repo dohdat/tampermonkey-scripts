@@ -841,6 +841,7 @@ describe("calendar create modal", () => {
     domRefs.calendarCreateDuration.value = "45";
     domRefs.calendarCreateDescription.value = "Bring the launch notes.";
     domRefs.calendarCreateVideoLink.value = "https://cisco.webex.com/cisco/j.php?MTID=abc123";
+    domRefs.calendarCreateGuests.value = "Guest@example.com";
 
     let createMessage = null;
     global.chrome.runtime.sendMessage = (_message, callback) => {
@@ -862,6 +863,7 @@ describe("calendar create modal", () => {
       createMessage.description,
       "Bring the launch notes.\n\nVideo link: https://cisco.webex.com/cisco/j.php?MTID=abc123"
     );
+    assert.deepStrictEqual(createMessage.guestEmails, ["guest@example.com"]);
     assert.strictEqual(state.calendarExternalEvents.length, 1);
 
     global.chrome.runtime.sendMessage = (_message, callback) => {

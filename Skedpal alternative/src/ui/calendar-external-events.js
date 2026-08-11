@@ -212,7 +212,8 @@ export async function sendExternalCreateRequest(runtime, payload) {
         start: payload.start.toISOString(),
         end: payload.end.toISOString(),
         description: payload.description || "",
-        transparency: payload.transparency || ""
+        transparency: payload.transparency || "",
+        guestEmails: payload.guestEmails || []
       },
       (resp) => {
         if (runtime.lastError) {

@@ -8,6 +8,7 @@ import {
 } from "../constants.js";
 import { normalizeAvailabilityRules, normalizeTimeMapOverrides } from "../../core/scheduler/availability-utils.js";
 import { getSubsectionTemplate } from "../sections.js";
+import { normalizeGuestEmails } from "../calendar-create-guests.js";
 import { normalizeSubtaskScheduleMode, parseLocalDateInput } from "../utils.js";
 
 function resolveTemplateForLocation(sectionId, subsectionId, templateOverride) {
@@ -68,6 +69,7 @@ export function resolveQuickAddDefaults(resolvedTemplate, settings) {
     availabilityRules: normalizeAvailabilityRules(resolvedTemplate?.availabilityRules),
     timeMapOverrides: normalizeTimeMapOverrides(resolvedTemplate?.timeMapOverrides),
     zoneId: resolvedTemplate?.zoneId || "",
+    guestEmails: normalizeGuestEmails(resolvedTemplate?.guestEmails || []),
     streakEnabled: Boolean(resolvedTemplate?.streakEnabled),
     repeat: resolveTemplateRepeat(resolvedTemplate),
     ...resolveScheduleGroupDefaults(resolvedTemplate),

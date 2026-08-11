@@ -76,6 +76,7 @@ import { setupTaskDurationControls } from "./tasks/task-duration-listeners.js";
 import { setupTaskLinkEditor } from "./tasks/task-link-editor.js";
 import { setupTaskScheduleGroupListeners } from "./tasks/task-schedule-group-listeners.js";
 import { isGrammarFixEnabled, syncTaskGrammarFeature } from "./tasks/task-grammar-feature.js";
+import { setupSubsectionGuestPicker, setupTaskGuestPicker } from "./calendar-create-guests.js";
 import { setupReportTaskBatchListeners } from "./report-task-batches-listeners.js";
 import { setupReportTimeMapListeners } from "./report-timemap-listeners.js";
 import { setupReportZoneListeners } from "./report-zones-listeners.js";
@@ -619,10 +620,7 @@ function setupRescheduleButtons(cleanupFns) {
 }
 
 function setupTaskHelpers(cleanupFns) {
-  cleanupFns.push(setupTaskFormAttachments());
-  cleanupFns.push(initTaskTemplateSelect());
-  cleanupFns.push(initTaskCustomSelects());
-  cleanupFns.push(initTaskTimeMapOverrides());
+  cleanupFns.push(setupTaskGuestPicker(domRefs), setupSubsectionGuestPicker(domRefs), setupTaskFormAttachments(), initTaskTemplateSelect(), initTaskCustomSelects(), initTaskTimeMapOverrides());
 }
 
 export function registerTaskFormHandlers() {

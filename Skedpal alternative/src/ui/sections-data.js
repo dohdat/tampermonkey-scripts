@@ -7,6 +7,7 @@ import {
 } from "./constants.js";
 import { normalizeSubtaskScheduleMode } from "./utils.js";
 import { state } from "./state/page-state.js";
+import { normalizeGuestEmails } from "./calendar-create-guests.js";
 
 export function getSectionById(id) {
   return (state.settingsCache.sections || []).find((s) => s.id === id);
@@ -41,6 +42,7 @@ export function getSubsectionsFor(sectionId) {
       priority: DEFAULT_TASK_PRIORITY,
       deadline: "",
       startFrom: "",
+      guestEmails: [],
       scheduleGroupId: "",
       scheduleGroupName: "",
       scheduleGroupMode: "",
@@ -57,6 +59,7 @@ export function getSubsectionsFor(sectionId) {
       ...s,
       template: {
         ...template,
+        guestEmails: normalizeGuestEmails(template.guestEmails || []),
         subtaskScheduleMode: normalizeSubtaskScheduleMode(template.subtaskScheduleMode)
       }
     };

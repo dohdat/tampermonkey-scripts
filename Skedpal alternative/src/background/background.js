@@ -491,6 +491,9 @@ function buildCalendarUpdateOptions(message) {
   copyOptionalCalendarOption(options, message, "title");
   copyOptionalCalendarOption(options, message, "description");
   copyOptionalCalendarOption(options, message, "transparency");
+  if (Array.isArray(message?.guestEmails)) {
+    options.attendees = message.guestEmails;
+  }
   return options;
 }
 
@@ -498,6 +501,9 @@ function buildCalendarCreateOptions(message) {
   const options = {};
   copyOptionalCalendarOption(options, message, "description");
   copyOptionalCalendarOption(options, message, "transparency");
+  if (Array.isArray(message?.guestEmails)) {
+    options.attendees = message.guestEmails;
+  }
   return options;
 }
 

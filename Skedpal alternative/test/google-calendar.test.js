@@ -846,6 +846,27 @@ describe("google calendar helpers", () => {
     assert.strictEqual(parsed.transparency, "transparent");
   });
 
+  it("includes attendees when updating calendar events with guests", async () => {
+    installChrome();
+    let capturedUrl = "";
+    let capturedBody = "";
+    globalThis.fetch = async (url, options) => {
+      capturedUrl = url;
+      capturedBody = options?.body || "";
+      return { ok: true, status: 200, text: async () => "" };
+    };
+    await updateCalendarEvent(
+      "cal-1",
+      "evt-2",
+      "2026-01-07T12:00:00Z",
+      "2026-01-07T13:00:00Z",
+      { attendees: ["Guest@example.com"], sendUpdates: "all" }
+    );
+    const parsed = JSON.parse(capturedBody);
+    assert.deepStrictEqual(parsed.attendees, [{ email: "guest@example.com" }]);
+    assert.ok(capturedUrl.includes("sendUpdates=all"));
+  });
+
   it("adds calendar event guests without dropping existing attendees", async () => {
     installChrome();
     const requests = [];
@@ -1114,6 +1135,37 @@ describe("google calendar helpers", () => {
     const parsed = JSON.parse(capturedBody);
     assert.strictEqual(parsed.transparency, "transparent");
     assert.strictEqual(event.isBlocking, false);
+  });
+
+  it("includes attendees and sends updates when creating calendar events with guests", async () => {
+    installChrome();
+    let capturedUrl = "";
+    let capturedBody = "";
+    globalThis.fetch = async (url, options) => {
+      capturedUrl = url;
+      capturedBody = options?.body || "";
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: "evt-8",
+          summary: "Created",
+          start: { dateTime: "2026-01-07T10:00:00Z" },
+          end: { dateTime: "2026-01-07T11:00:00Z" },
+          attendees: [{ email: "guest@example.com" }]
+        })
+      };
+    };
+    await createCalendarEvent(
+      "cal-1",
+      "Created",
+      "2026-01-07T10:00:00Z",
+      "2026-01-07T11:00:00Z",
+      { attendees: ["Guest@example.com"] }
+    );
+    const parsed = JSON.parse(capturedBody);
+    assert.deepStrictEqual(parsed.attendees, [{ email: "guest@example.com" }]);
+    assert.ok(capturedUrl.includes("sendUpdates=all"));
   });
 
   it("throws when create responses fail", async () => {

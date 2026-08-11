@@ -174,6 +174,7 @@ const {
   validateAvailabilityRules,
   validateTaskForm
 } = await import("../src/ui/tasks/task-form-helpers.js");
+const { getTaskFormValues } = await import("../src/ui/tasks/task-form-values.js");
 const {
   buildDescendantTaskUpdates,
   buildParsedTaskFormValues,
@@ -196,6 +197,7 @@ const startFromInput = new FakeElement("input");
 const linkInput = new FakeElement("input");
 const minBlockInput = new FakeElement("input");
 const parentIdInput = new FakeElement("input");
+const taskGuestsInput = new FakeElement("input");
 const sectionSelect = elementMap.get("task-section");
 const subsectionSelect = elementMap.get("task-subsection");
 const templateSelect = elementMap.get("task-template-select");
@@ -213,6 +215,7 @@ domRefs.taskStartFromInput = startFromInput;
 domRefs.taskLinkInput = linkInput;
 domRefs.taskMinBlockInput = minBlockInput;
 domRefs.taskParentIdInput = parentIdInput;
+domRefs.taskGuestsInput = taskGuestsInput;
 domRefs.taskSectionSelect = sectionSelect;
 domRefs.taskSubsectionSelect = subsectionSelect;
 domRefs.taskSubtaskScheduleSelect = subtaskScheduleSelect;
@@ -390,6 +393,16 @@ describe("task form helpers", () => {
       availabilityRules: [{ days: [6], startTime: "18:00", endTime: "09:00" }]
     }), "Availability start time must be before end time.");
 
+    assert.strictEqual(validateTaskForm({
+      title: "Task",
+      durationMin: 30,
+      timeMapIds: ["tm-1"],
+      subsection: "sub-1",
+      startFrom: "",
+      deadline: "",
+      guestEmails: ["bad-email"]
+    }), "Enter a valid guest email.");
+
     assert.strictEqual(validateAvailabilityRules([
       { days: [], startTime: "09:00", endTime: "17:00" }
     ]), "Select at least one availability day.");
@@ -460,6 +473,7 @@ describe("task action state", () => {
         priority: 5,
         deadline: "2026-05-04",
         startFrom: "2026-05-02",
+        guestEmails: ["Guest@example.com"],
         parentId: "",
         link: "https://example.com",
         notes: "Fresh notes",
@@ -493,6 +507,7 @@ describe("task action state", () => {
 
     assert.strictEqual(payload.notes, "Fresh notes");
     assert.deepStrictEqual(payload.timeMapIds, ["tm-2"]);
+    assert.deepStrictEqual(payload.guestEmails, ["guest@example.com"]);
     assert.strictEqual(payload.scheduleGroupId, "group-1");
     assert.strictEqual(payload.scheduleGroupName, "Parents errands");
     assert.strictEqual(payload.scheduleGroupMode, "same-day");
@@ -926,11 +941,23 @@ describe("tasks actions", () => {
     resetElements();
     scheduleStatus.textContent = "";
     scheduleSummary.innerHTML = "";
+    domRefs.taskTimeMapOptions = timeMapOptions;
+    domRefs.taskDeadlineInput = deadlineInput;
+    domRefs.taskStartFromInput = startFromInput;
+    domRefs.taskLinkInput = linkInput;
+    domRefs.taskMinBlockInput = minBlockInput;
+    domRefs.taskParentIdInput = parentIdInput;
+    domRefs.taskGuestsInput = taskGuestsInput;
     domRefs.taskSectionSelect = sectionSelect;
     domRefs.taskSubsectionSelect = subsectionSelect;
+    domRefs.taskZoneSelect = elementMap.get("task-zone");
+    domRefs.taskTemplateSelect = templateSelect;
+    domRefs.taskStreakEnabledInput = streakEnabledInput;
+    domRefs.taskSuppressMissedRepeatNotificationsInput = suppressMissedRepeatNotificationsInput;
     repeatSelect.value = "custom";
     subtaskScheduleSelect.value = "sequential";
     subtaskScheduleWrap.classList.remove("hidden");
+    taskGuestsInput.value = "";
     taskTitleInput.dataset = {};
     state.settingsCache = {
       ...state.settingsCache,
@@ -951,6 +978,69 @@ describe("tasks actions", () => {
   afterEach(() => {
     scheduleStatus.textContent = "";
     scheduleSummary.innerHTML = "";
+  });
+
+  it("reads normalized guest emails from the task form", () => {
+    elementMap.get("task-id").value = "task-1";
+    elementMap.get("task-title").value = "  Focus block  ";
+    elementMap.get("task-duration").value = "45";
+    elementMap.get("task-priority").value = "4";
+    sectionSelect.value = "s1";
+    subsectionSelect.value = "sub-1";
+    minBlockInput.value = "15";
+    taskGuestsInput.value = "Guest@example.com, guest@example.com; owner@example.com";
+    const originalQuerySelectorAll = timeMapOptions.querySelectorAll;
+    timeMapOptions.querySelectorAll = () => [{ value: "tm-1" }];
+
+    let values;
+    try {
+      values = getTaskFormValues();
+    } finally {
+      timeMapOptions.querySelectorAll = originalQuerySelectorAll;
+    }
+
+    assert.strictEqual(values.id, "task-1");
+    assert.strictEqual(values.title, "Focus block");
+    assert.deepStrictEqual(values.timeMapIds, ["tm-1"]);
+    assert.deepStrictEqual(values.guestEmails, ["guest@example.com", "owner@example.com"]);
+  });
+
+  it("defaults optional task guest fields when refs are absent", () => {
+    elementMap.get("task-title").value = "Task";
+    elementMap.get("task-duration").value = "30";
+    elementMap.get("task-priority").value = "3";
+    sectionSelect.value = "";
+    subsectionSelect.value = "";
+    minBlockInput.value = "";
+    const originalRefs = {
+      taskGuestsInput: domRefs.taskGuestsInput,
+      taskZoneSelect: domRefs.taskZoneSelect,
+      taskTemplateSelect: domRefs.taskTemplateSelect,
+      taskStreakEnabledInput: domRefs.taskStreakEnabledInput,
+      taskSuppressMissedRepeatNotificationsInput:
+        domRefs.taskSuppressMissedRepeatNotificationsInput
+    };
+
+    let values;
+    try {
+      domRefs.taskGuestsInput = null;
+      domRefs.taskZoneSelect = null;
+      domRefs.taskTemplateSelect = null;
+      domRefs.taskStreakEnabledInput = null;
+      domRefs.taskSuppressMissedRepeatNotificationsInput = null;
+      values = getTaskFormValues();
+    } finally {
+      Object.assign(domRefs, originalRefs);
+    }
+
+    assert.strictEqual(values.id, "task-test-id");
+    assert.strictEqual(values.minBlockMin, 15);
+    assert.strictEqual(values.section, "s1");
+    assert.strictEqual(values.zoneId, "");
+    assert.deepStrictEqual(values.guestEmails, []);
+    assert.strictEqual(values.templateId, "");
+    assert.strictEqual(values.streakEnabled, false);
+    assert.strictEqual(values.suppressMissedRepeatNotifications, false);
   });
 
   it("loads tasks and refreshes timemap-related views", async () => {

@@ -233,6 +233,7 @@ function buildQuickAddBasePayload({
     availabilityRules: defaults.availabilityRules,
     timeMapOverrides: defaults.timeMapOverrides,
     zoneId: defaults.zoneId || "",
+    guestEmails: defaults.guestEmails || [],
     section: normalizeOptionalString(inheritedSection),
     subsection: normalizeOptionalString(inheritedSubsection),
     order,

@@ -41,6 +41,7 @@ import { collectSubsectionTimeMapOverrides, renderSubsectionTimeMapOverrides } f
 import { syncTaskCustomSelects } from "./tasks/task-custom-select.js";
 import { removeSubsectionWithUndo } from "./section-subsection-delete-undo.js";
 import { closeSectionForm, renderSections } from "./sections-render.js";
+import { applySubsectionGuestEmails, getSubsectionGuestEmails, hasInvalidSubsectionGuests } from "./sections-guests.js";
 
 export { findSubsectionMatchByReferenceLink } from "./sections-data.js";
 export {
@@ -191,6 +192,7 @@ function buildSubsectionTemplateFromInputs() {
     repeat: resolveSubsectionRepeatSelection(),
     startFrom: getInputValue(subsectionTaskStartFromInput, ""),
     reminderDays: getReminderDayValues(subsectionTaskReminderDaysInput),
+    guestEmails: getSubsectionGuestEmails(),
     ...getSubsectionScheduleGroupTemplateValues(domRefs),
     timeMapIds,
     timeMapOverrides: collectSubsectionTimeMapOverrides(timeMapIds),
@@ -285,6 +287,7 @@ function applySubsectionTemplateFields(template, existing = null) {
   setInputValue(subsectionTaskDeadlineInput, formatTemplateDate(template.deadline));
   setInputValue(subsectionTaskStartFromInput, formatTemplateDate(template.startFrom));
   setInputValue(subsectionTaskReminderDaysInput, formatReminderDayValue(template.reminderDays));
+  applySubsectionGuestEmails(template);
   applySubsectionScheduleGroupTemplate(domRefs, template);
   applySubsectionRepeatTemplate(template);
   applySubsectionSchedulingTemplate(template);
@@ -359,6 +362,7 @@ function validateUniqueSubsectionName(sectionId, name, ignoreId = "") {
 function canSubmitSubsectionForm(sectionId, name) {
   if (!sectionId || !name) {return false;}
   if (hasInvalidSubsectionDates()) {return false;}
+  if (hasInvalidSubsectionGuests()) {return false;}
   if (!validateSubsectionTimeMapContainer(subsectionTimeMapOptions)) {return false;}
   return validateUniqueSubsectionName(sectionId, name, editingSubsectionId);
 }

@@ -52,6 +52,7 @@ import { getTaskScheduleGroupEditValues, renderTaskScheduleGroupOptions, setTask
 import { setTaskTitleValue } from "./task-title-field.js";
 import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
 import { toDateTimeInputValue } from "../date-picker-utils.js";
+import { clearCalendarGuestsInput, fillTaskGuestsInput } from "../calendar-create-guests.js";
 export {
   handleTaskTitleConversionPreviewClick,
   handleTaskTitleInputBackspace,
@@ -82,6 +83,7 @@ const {
   taskCreatedHelper,
   taskModalSubmit,
   taskTemplateSelect,
+  taskGuestsInput,
   taskStreakEnabledInput,
   taskSuppressMissedRepeatNotificationsInput
 } = domRefs;
@@ -223,6 +225,10 @@ function setCheckboxValue(input, checked) {
   }
 }
 
+function getTaskGuestEmails(task) {
+  return Array.isArray(task?.guestEmails) ? task.guestEmails : [];
+}
+
 function setTaskDurationSyncValue(durationMin, minBlockMin) {
   setTaskDurationSyncButtonState(taskDurationSyncBtn, Number(durationMin) === Number(minBlockMin));
 }
@@ -256,6 +262,7 @@ export function resetTaskForm(shouldClose = false) {
   resetTaskTemplateSelect();
   setTaskTitleValue("");
   setTaskLinkValue("");
+  clearCalendarGuestsInput(taskGuestsInput);
   setTaskNotesEditorValue("");
   setMinutesInputValue(document.getElementById("task-duration"), DEFAULT_TASK_DURATION_MIN);
   setMinutesInputValue(taskMinBlockInput, DEFAULT_TASK_MIN_BLOCK_MIN);
@@ -302,6 +309,7 @@ function setTaskFormBasics({
   priority = DEFAULT_TASK_PRIORITY,
   deadline = "",
   startFrom = "",
+  guestEmails = [],
   availabilityRules = [],
   timeMapOverrides = {},
   zoneId = "",
@@ -331,6 +339,7 @@ function setTaskFormBasics({
   syncTaskDeadlineNotificationUi();
   taskStartFromInput.value = formatTaskDatePickerInputValue(startFrom);
   syncTaskDateClearButtons();
+  fillTaskGuestsInput(taskGuestsInput, { guestEmails });
   renderTaskAvailabilityRules(availabilityRules);
   renderTaskTimeMapOverrides(timeMapOverrides);
   renderTaskZoneOptions(zoneId);
@@ -459,6 +468,7 @@ function populateTaskEditBasics(task) {
     priority: task.priority,
     deadline: task.deadline || "",
     startFrom: task.startFrom || "",
+    guestEmails: getTaskGuestEmails(task),
     availabilityRules: task.availabilityRules || [],
     timeMapOverrides: task.timeMapOverrides || {},
     zoneId: getTaskZoneId(task),

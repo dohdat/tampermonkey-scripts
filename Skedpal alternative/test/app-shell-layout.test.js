@@ -131,10 +131,28 @@ describe("app shell layout", () => {
     const normalizedModals = modals.replace(/\r\n/g, "\n");
     assert.ok(/id="task-start-from"\n\s+type="text"\n\s+class="field-input field-input--clearable"\n\s+data-date-picker="true"\n\s+data-date-picker-hours="true"\n\s+data-date-picker-manual="true"/.test(normalizedModals));
     assert.ok(/id="task-deadline"\n\s+type="text"\n\s+class="field-input field-input--clearable"\n\s+data-date-picker="true"\n\s+data-date-picker-hours="true"\n\s+data-date-picker-manual="true"/.test(normalizedModals));
+    assert.ok(normalizedModals.includes('data-test-skedpal="task-guests-field"'));
+    assert.ok(normalizedModals.includes('id="task-guests-entry"'));
+    assert.ok(normalizedModals.includes('id="task-guests"'));
+    assert.ok(
+      css.includes('.task-organization-more__grid>[data-test-skedpal="task-guests-field"]{min-width:0}')
+    );
+    assert.ok(
+      css.includes('.task-organization-more__grid [data-test-skedpal="task-guests-picker"]{flex-wrap:nowrap}')
+    );
+    assert.ok(
+      css.includes('.task-organization-more__grid [data-test-skedpal="task-guests-picker"]:has(.calendar-guest-picker__chip) .calendar-guest-picker__chips{flex:1 1 auto;max-width:calc(100% - (var(--space-4) * 2));min-width:0}')
+    );
+    assert.ok(
+      css.includes('.task-organization-more__grid [data-test-skedpal="task-guests-picker"]:has(.calendar-guest-picker__chip) .calendar-guest-picker__input{flex:0 0 calc(var(--space-4) * 2);min-width:0}')
+    );
     const indexMarkup = readProjectFile("pages", "index.html");
     const normalizedIndexMarkup = indexMarkup.replace(/\r\n/g, "\n");
     assert.ok(/id="task-start-from"\n\s+type="text"\n\s+class="field-input field-input--clearable"\n\s+data-date-picker="true"\n\s+data-date-picker-hours="true"\n\s+data-date-picker-manual="true"/.test(normalizedIndexMarkup));
     assert.ok(/id="task-deadline"\n\s+type="text"\n\s+class="field-input field-input--clearable"\n\s+data-date-picker="true"\n\s+data-date-picker-hours="true"\n\s+data-date-picker-manual="true"/.test(normalizedIndexMarkup));
+    assert.ok(normalizedIndexMarkup.includes('data-test-skedpal="task-guests-field"'));
+    assert.ok(normalizedIndexMarkup.includes('id="task-guests-entry"'));
+    assert.ok(normalizedIndexMarkup.includes('id="task-guests"'));
     assert.ok(normalizedModals.includes('id="calendar-event-modal-defer-date"\n              type="text"\n              class="calendar-event-modal__defer-input"\n              data-date-picker="true"\n              data-date-picker-hours="true"\n              data-date-picker-manual="true"\n              data-date-picker-skip-open-animation="true"'));
     assert.ok(normalizedIndexMarkup.includes('id="calendar-event-modal-defer-date"\n              type="text"\n              class="calendar-event-modal__defer-input"\n              data-date-picker="true"\n              data-date-picker-hours="true"\n              data-date-picker-manual="true"\n              data-date-picker-skip-open-animation="true"'));
     assert.ok(appShell.includes('class="hidden task-modal__panel task-modal__panel--surface task-modal__panel--task timemap-modal__panel max-h-[85vh] overflow-hidden rounded-xl p-4"'));

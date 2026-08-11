@@ -45,7 +45,7 @@ import { buildTaskEventDescription } from "./calendar-sync-notes.js";
 
 const SYNC_ALARM_NAME = "skedpal-calendar-sync-step";
 const SYNC_EXISTING_EVENTS_FIELDS =
-  "items(id,summary,description,start,end,colorId,status,extendedProperties),nextPageToken";
+  "items(id,summary,description,start,end,colorId,status,attendees(email,displayName,responseStatus,self,organizer),extendedProperties),nextPageToken";
 let syncStepInFlight = false;
 let syncStartInFlight = false;
 let fallbackTimeoutId = null;
@@ -234,6 +234,25 @@ function isExistingEventMatchingDescription(existing, description) {
   return (existing?.description || "") === (description || "");
 }
 
+function normalizeGuestEmails(value = []) {
+  return [...new Set(
+    (Array.isArray(value) ? value : String(value || "").split(/[\s,;]+/))
+      .map((email) => String(email || "").trim().toLowerCase())
+      .filter(Boolean)
+  )];
+}
+
+function getEventAttendeeEmails(event) {
+  return normalizeGuestEmails((Array.isArray(event?.attendees) ? event.attendees : [])
+    .map((attendee) => attendee?.email || ""));
+}
+
+function isExistingEventMatchingAttendees(existing, guestEmails = []) {
+  const expected = normalizeGuestEmails(guestEmails);
+  const actual = getEventAttendeeEmails(existing);
+  return expected.length === actual.length && expected.every((email, index) => email === actual[index]);
+}
+
 function buildSyncItemPayload({
   existing,
   taskId,
@@ -245,6 +264,7 @@ function buildSyncItemPayload({
   endIso,
   colorId,
   instanceId,
+  guestEmails,
   skip
 }) {
   return {
@@ -259,6 +279,7 @@ function buildSyncItemPayload({
     occurrenceId: instance.occurrenceId || "",
     instanceId,
     colorId,
+    guestEmails,
     skip
   };
 }
@@ -279,6 +300,7 @@ function buildSyncItemFromInstance({
   const endIso = instance.end.toISOString();
   const title = task.title || "Scheduled task";
   const description = buildTaskEventDescription(task);
+  const guestEmails = normalizeGuestEmails(task.guestEmails || []);
   const colorHex = resolveTaskEventColorHex({
     task,
     instance,
@@ -288,7 +310,8 @@ function buildSyncItemFromInstance({
   const colorId = resolveGoogleColorId(colorHex);
   const skip =
     isExistingEventMatching(existing, startIso, endIso, colorId, title) &&
-    isExistingEventMatchingDescription(existing, description);
+    isExistingEventMatchingDescription(existing, description) &&
+    isExistingEventMatchingAttendees(existing, guestEmails);
   return {
     instanceId,
     item: buildSyncItemPayload({
@@ -302,6 +325,7 @@ function buildSyncItemFromInstance({
       endIso,
       colorId,
       instanceId,
+      guestEmails,
       skip
     })
   };
@@ -468,7 +492,9 @@ async function processCalendarSyncItem(item) {
       await updateCalendarEvent(item.calendarId, item.eventId, item.start, item.end, {
         colorId: item.colorId,
         title: item.title,
-        description: item.description
+        description: item.description,
+        attendees: item.guestEmails,
+        sendUpdates: item.guestEmails?.length ? "all" : "none"
       });
       return;
     }
@@ -480,6 +506,7 @@ async function processCalendarSyncItem(item) {
       {
         colorId: item.colorId,
         description: item.description,
+        attendees: item.guestEmails,
         extendedProperties: buildSkedpalExtendedProperties(item)
       }
     );

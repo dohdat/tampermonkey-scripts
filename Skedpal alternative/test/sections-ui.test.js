@@ -201,6 +201,10 @@ const elementIds = [
   "subsection-task-schedule-group-empty",
   "subsection-task-schedule-group-clear",
   "subsection-task-schedule-group-wrap",
+  "subsection-task-guests",
+  "subsection-task-guests-entry",
+  "subsection-task-guests-menu",
+  "subsection-task-guests-chip-list",
   "subsection-task-subtask-schedule",
   "subsection-task-scheduling-disabled",
   "subsection-show-empty-favorite",
@@ -235,6 +239,10 @@ const elementIds = [
   "task-subtask-schedule",
   "task-template-select",
   "task-zone",
+  "task-guests",
+  "task-guests-entry",
+  "task-guests-menu",
+  "task-guests-chip-list",
   "task-streak-enabled",
   "notification-banner",
   "notification-message",
@@ -253,6 +261,8 @@ elementMap.set("subsection-task-schedule-group-trigger", new FakeElement("button
 elementMap.set("subsection-task-schedule-group-search", new FakeElement("input"));
 elementMap.set("subsection-task-schedule-group-search-clear", new FakeElement("button"));
 elementMap.set("subsection-task-schedule-group-clear", new FakeElement("button"));
+elementMap.set("subsection-task-guests", new FakeElement("input"));
+elementMap.set("subsection-task-guests-entry", new FakeElement("input"));
 elementMap.set("subsection-task-scheduling-disabled", new FakeElement("input"));
 elementMap.set("subsection-show-empty-favorite", new FakeElement("input"));
 elementMap.set("task-priority", new FakeElement("select"));
@@ -265,6 +275,8 @@ elementMap.set("task-schedule-group-clear", new FakeElement("button"));
 elementMap.set("task-subtask-schedule", new FakeElement("select"));
 elementMap.set("task-template-select", new FakeElement("select"));
 elementMap.set("task-zone", new FakeElement("select"));
+elementMap.set("task-guests", new FakeElement("input"));
+elementMap.set("task-guests-entry", new FakeElement("input"));
 
 function resetElements() {
   for (const el of elementMap.values()) {
@@ -351,6 +363,10 @@ const originalTaskFormDomRefs = {
   taskSubtaskScheduleSelect: domRefs.taskSubtaskScheduleSelect,
   taskTemplateSelect: domRefs.taskTemplateSelect,
   taskZoneSelect: domRefs.taskZoneSelect,
+  taskGuestsInput: domRefs.taskGuestsInput,
+  taskGuestsEntry: domRefs.taskGuestsEntry,
+  taskGuestsMenu: domRefs.taskGuestsMenu,
+  taskGuestsChips: domRefs.taskGuestsChips,
   taskLinkClearBtn: domRefs.taskLinkClearBtn,
   taskTitleHelper: domRefs.taskTitleHelper,
   taskTitleConversionPreview: domRefs.taskTitleConversionPreview,
@@ -401,6 +417,10 @@ function wireDomRefs() {
   domRefs.subsectionTaskScheduleGroupEmptyState = elementMap.get("subsection-task-schedule-group-empty");
   domRefs.subsectionTaskScheduleGroupClearBtn = elementMap.get("subsection-task-schedule-group-clear");
   domRefs.subsectionTaskScheduleGroupWrap = elementMap.get("subsection-task-schedule-group-wrap");
+  domRefs.subsectionTaskGuestsInput = elementMap.get("subsection-task-guests");
+  domRefs.subsectionTaskGuestsEntry = elementMap.get("subsection-task-guests-entry");
+  domRefs.subsectionTaskGuestsMenu = elementMap.get("subsection-task-guests-menu");
+  domRefs.subsectionTaskGuestsChips = elementMap.get("subsection-task-guests-chip-list");
   domRefs.subsectionTaskSubtaskScheduleSelect = elementMap.get("subsection-task-subtask-schedule");
   domRefs.subsectionTaskSchedulingDisabledInput = elementMap.get("subsection-task-scheduling-disabled");
   domRefs.subsectionShowEmptyFavoriteInput = elementMap.get("subsection-show-empty-favorite");
@@ -432,6 +452,10 @@ function wireDomRefs() {
   domRefs.taskSubtaskScheduleSelect = elementMap.get("task-subtask-schedule");
   domRefs.taskTemplateSelect = elementMap.get("task-template-select");
   domRefs.taskZoneSelect = elementMap.get("task-zone");
+  domRefs.taskGuestsInput = elementMap.get("task-guests");
+  domRefs.taskGuestsEntry = elementMap.get("task-guests-entry");
+  domRefs.taskGuestsMenu = elementMap.get("task-guests-menu");
+  domRefs.taskGuestsChips = elementMap.get("task-guests-chip-list");
   domRefs.taskLinkClearBtn = null;
   domRefs.taskTitleHelper = elementMap.get("task-title-helper");
   domRefs.taskTitleConversionPreview = elementMap.get("task-title-conversion-preview");
@@ -1117,6 +1141,31 @@ describe("sections ui", () => {
     assert.strictEqual(domRefs.subsectionFormWrap.classList.contains("hidden"), false);
   });
 
+  it("blocks subsection modal save when guest emails are invalid", async () => {
+    let alertMessage = "";
+    global.alert = (message) => {
+      alertMessage = message;
+    };
+    state.settingsCache = {
+      ...state.settingsCache,
+      defaultTimeMapId: "tm-work",
+      sections: [{ id: "s1", name: "Work" }],
+      subsections: { s1: [] }
+    };
+    state.tasksTimeMapsCache = [{ id: "tm-work", name: "Work" }];
+
+    sectionsModule.openSubsectionModal("s1");
+    elementMap.get("subsection-name").value = "Planning";
+    domRefs.subsectionTaskGuestsInput.value = "not-an-email";
+
+    await sectionsModule.handleSubsectionFormSubmit();
+
+    assert.strictEqual(alertMessage, "Enter a valid guest email.");
+    assert.strictEqual(domRefs.subsectionTaskGuestsEntry._focused, true);
+    assert.strictEqual(state.settingsCache.subsections.s1.length, 0);
+    assert.strictEqual(domRefs.subsectionFormWrap.classList.contains("hidden"), false);
+  });
+
   it("requires a regular TimeMap selection for subsection templates", () => {
     assert.strictEqual(hasRequiredTimeMapSelection(["tm-work"]), true);
     assert.strictEqual(hasRequiredTimeMapSelection(["external-calendar:cal-1"]), false);
@@ -1151,6 +1200,7 @@ describe("sections ui", () => {
             deadline: "2026-01-05T00:00:00.000Z",
             startFrom: "2026-01-01T00:00:00.000Z",
             reminderDays: [3],
+            guestEmails: ["Parent@example.com"],
             scheduleGroupId: "group-parent",
             scheduleGroupName: "Parents errands",
             scheduleGroupMode: "same-day",
@@ -1179,6 +1229,7 @@ describe("sections ui", () => {
     assert.strictEqual(domRefs.subsectionTaskDeadlineInput.value, "2026-01-05");
     assert.strictEqual(domRefs.subsectionTaskStartFromInput.value, "2026-01-01");
     assert.strictEqual(domRefs.subsectionTaskReminderDaysInput.value, "3 days");
+    assert.strictEqual(domRefs.subsectionTaskGuestsInput.value, "parent@example.com");
     assert.strictEqual(domRefs.subsectionTaskScheduleGroupIdInput.value, "group-parent");
     assert.strictEqual(domRefs.subsectionTaskScheduleGroupNameInput.value, "Parents errands");
     assert.strictEqual(domRefs.subsectionTaskSubtaskScheduleSelect.value, "sequential");
@@ -1388,6 +1439,7 @@ describe("sections ui", () => {
     domRefs.subsectionTaskTemplateSelect.value = "tpl-1";
     domRefs.subsectionTaskZoneSelect.value = "zone-admin";
     domRefs.subsectionTaskReminderDaysInput.value = "4";
+    domRefs.subsectionTaskGuestsInput.value = "Guest@example.com, guest@example.com; Owner@example.com";
     domRefs.subsectionTaskScheduleGroupIdInput.value = "group-1";
     domRefs.subsectionTaskScheduleGroupNameInput.value = "Parents errands";
     domRefs.subsectionTaskSchedulingDisabledInput.checked = true;
@@ -1403,6 +1455,7 @@ describe("sections ui", () => {
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.taskTemplateId, "tpl-1");
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.zoneId, "zone-admin");
     assert.deepStrictEqual(state.settingsCache.subsections.s1[0].template.reminderDays, [4]);
+    assert.deepStrictEqual(state.settingsCache.subsections.s1[0].template.guestEmails, ["guest@example.com", "owner@example.com"]);
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.scheduleGroupId, "group-1");
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.scheduleGroupName, "Parents errands");
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.scheduleGroupMode, "same-day");
@@ -2262,6 +2315,7 @@ describe("sections ui", () => {
             priority: 2,
             deadline: "2026-01-10T00:00:00.000Z",
             startFrom: "2026-01-05T00:00:00.000Z",
+            guestEmails: ["Guest@example.com", "guest@example.com"],
             scheduleGroupId: "group-1",
             scheduleGroupName: "Parents errands",
             scheduleGroupMode: "same-day",
@@ -2295,6 +2349,7 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-priority").value, "2");
     assert.strictEqual(elementMap.get("task-deadline").value, "2026-01-10");
     assert.strictEqual(elementMap.get("task-start-from").value, "2026-01-05");
+    assert.strictEqual(elementMap.get("task-guests").value, "guest@example.com");
     assert.strictEqual(elementMap.get("task-schedule-group-id").value, "group-1");
     assert.strictEqual(elementMap.get("task-schedule-group-name").value, "Parents errands");
     assert.strictEqual(elementMap.get("task-subtask-schedule").value, "sequential");

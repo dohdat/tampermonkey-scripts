@@ -9,6 +9,39 @@ const EMAIL_SPLIT_PATTERN = /[\s,;]+/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const GUEST_PICKER_CLOSE_DELAY_MS = 120;
 const LAST_GUEST_OFFSET = 1;
+const CALENDAR_GUEST_PICKER_CONFIG = Object.freeze({
+  inputKey: "calendarCreateGuests",
+  entryKey: "calendarCreateGuestsEntry",
+  menuKey: "calendarCreateGuestsMenu",
+  chipsKey: "calendarCreateGuestsChips",
+  chipTestId: "calendar-create-guest-chip",
+  labelTestId: "calendar-create-guest-chip-label",
+  removeTestId: "calendar-create-guest-remove",
+  optionTestId: "calendar-create-guests-option",
+  optionClassName: "calendar-guest-picker__option"
+});
+const TASK_GUEST_PICKER_CONFIG = Object.freeze({
+  inputKey: "taskGuestsInput",
+  entryKey: "taskGuestsEntry",
+  menuKey: "taskGuestsMenu",
+  chipsKey: "taskGuestsChips",
+  chipTestId: "task-guest-chip",
+  labelTestId: "task-guest-chip-label",
+  removeTestId: "task-guest-remove",
+  optionTestId: "task-guests-option",
+  optionClassName: "calendar-guest-picker__option priority-dropdown__option task-custom-select__option"
+});
+const SUBSECTION_GUEST_PICKER_CONFIG = Object.freeze({
+  inputKey: "subsectionTaskGuestsInput",
+  entryKey: "subsectionTaskGuestsEntry",
+  menuKey: "subsectionTaskGuestsMenu",
+  chipsKey: "subsectionTaskGuestsChips",
+  chipTestId: "subsection-task-guest-chip",
+  labelTestId: "subsection-task-guest-chip-label",
+  removeTestId: "subsection-task-guest-remove",
+  optionTestId: "subsection-task-guests-option",
+  optionClassName: TASK_GUEST_PICKER_CONFIG.optionClassName
+});
 
 export function setCalendarGuestsFieldVisible(field, visible) {
   if (!field) {return;}
@@ -42,6 +75,16 @@ export function fillCalendarEventGuestsInput(input, event) {
   const attendees = Array.isArray(event?.attendees) ? event.attendees : [];
   input.value = normalizeGuestEmails(attendees.map((attendee) => attendee?.email || "")).join(", ");
   input._guestPickerSync?.();
+}
+
+export function fillTaskGuestsInput(input, task) {
+  if (!input) {return;}
+  input.value = normalizeGuestEmails(task?.guestEmails || []).join(", ");
+  input._guestPickerSync?.();
+}
+
+export function fillSubsectionGuestsInput(input, template) {
+  fillTaskGuestsInput(input, template);
 }
 
 export function normalizeGuestEmails(value) {
@@ -85,29 +128,33 @@ function buildGuestMenuItems(query, selectedEmails, settings = state.settingsCac
   return suggestions;
 }
 
-function createGuestChip(email) {
+function createGuestChip(email, config = CALENDAR_GUEST_PICKER_CONFIG) {
   const chip = document.createElement("span");
   chip.className = "calendar-guest-picker__chip";
-  chip.setAttribute("data-test-skedpal", "calendar-create-guest-chip");
-  chip.textContent = email;
+  chip.setAttribute("data-test-skedpal", config.chipTestId);
+  const label = document.createElement("span");
+  label.className = "calendar-guest-picker__chip-label";
+  label.setAttribute("data-test-skedpal", config.labelTestId);
+  label.textContent = email;
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "calendar-guest-picker__remove";
   remove.dataset.guestEmail = email;
   remove.setAttribute("aria-label", `Remove ${email}`);
-  remove.setAttribute("data-test-skedpal", "calendar-create-guest-remove");
+  remove.setAttribute("data-test-skedpal", config.removeTestId);
   remove.textContent = "x";
+  chip.appendChild(label);
   chip.appendChild(remove);
   return chip;
 }
 
-function createGuestMenuOption(email, query) {
+function createGuestMenuOption(email, query, config = CALENDAR_GUEST_PICKER_CONFIG) {
   const option = document.createElement("button");
   option.type = "button";
-  option.className = "calendar-guest-picker__option";
+  option.className = config.optionClassName || CALENDAR_GUEST_PICKER_CONFIG.optionClassName;
   option.dataset.guestEmail = email;
   option.setAttribute("role", "option");
-  option.setAttribute("data-test-skedpal", "calendar-create-guests-option");
+  option.setAttribute("data-test-skedpal", config.optionTestId);
   option.textContent = query && email === query ? `Add ${email}` : email;
   return option;
 }
@@ -117,29 +164,46 @@ function removeLastGuestEmail(input) {
   setGuestEmails(input, emails.slice(0, Math.max(0, emails.length - LAST_GUEST_OFFSET)));
 }
 
-export function syncCalendarGuestPicker(domRefs) {
-  const input = domRefs?.calendarCreateGuests;
-  const chips = domRefs?.calendarCreateGuestsChips;
-  const menu = domRefs?.calendarCreateGuestsMenu;
-  const entry = domRefs?.calendarCreateGuestsEntry;
+function getGuestPickerRefs(domRefs, config) {
+  return {
+    input: domRefs?.[config.inputKey],
+    entry: domRefs?.[config.entryKey],
+    menu: domRefs?.[config.menuKey],
+    chips: domRefs?.[config.chipsKey]
+  };
+}
+
+function syncGuestPicker(domRefs, config = CALENDAR_GUEST_PICKER_CONFIG) {
+  const { input, chips, menu, entry } = getGuestPickerRefs(domRefs, config);
   if (!input || !chips || !menu || !entry) {return;}
   const selectedEmails = normalizeGuestEmails(input.value);
   const query = entry.value || "";
   const menuItems = buildGuestMenuItems(query, selectedEmails);
   chips.innerHTML = "";
-  selectedEmails.forEach((email) => chips.appendChild(createGuestChip(email)));
+  selectedEmails.forEach((email) => chips.appendChild(createGuestChip(email, config)));
   menu.innerHTML = "";
-  menuItems.forEach((email) => menu.appendChild(createGuestMenuOption(email, normalizeGuestEmails(query)[0] || "")));
+  menuItems.forEach((email) => menu.appendChild(
+    createGuestMenuOption(email, normalizeGuestEmails(query)[0] || "", config)
+  ));
   const shouldShowMenu = Boolean(menuItems.length && document.activeElement === entry);
   menu.classList.toggle("hidden", !shouldShowMenu);
   entry.setAttribute("aria-expanded", shouldShowMenu ? "true" : "false");
 }
 
-export function setupCalendarGuestPicker(domRefs) {
-  const input = domRefs?.calendarCreateGuests;
-  const entry = domRefs?.calendarCreateGuestsEntry;
-  const menu = domRefs?.calendarCreateGuestsMenu;
-  const chips = domRefs?.calendarCreateGuestsChips;
+export function syncCalendarGuestPicker(domRefs) {
+  syncGuestPicker(domRefs, CALENDAR_GUEST_PICKER_CONFIG);
+}
+
+export function syncTaskGuestPicker(domRefs) {
+  syncGuestPicker(domRefs, TASK_GUEST_PICKER_CONFIG);
+}
+
+export function syncSubsectionGuestPicker(domRefs) {
+  syncGuestPicker(domRefs, SUBSECTION_GUEST_PICKER_CONFIG);
+}
+
+function setupGuestPicker(domRefs, config = CALENDAR_GUEST_PICKER_CONFIG) {
+  const { input, entry, menu, chips } = getGuestPickerRefs(domRefs, config);
   if (!input || !entry || !menu || !chips) {return () => {};}
   let closeTimer = 0;
 
@@ -153,16 +217,16 @@ export function setupCalendarGuestPicker(domRefs) {
     const next = normalizeGuestEmails([...normalizeGuestEmails(input.value), email]);
     setGuestEmails(input, next);
     entry.value = "";
-    syncCalendarGuestPicker(domRefs);
+    syncGuestPicker(domRefs, config);
   }
 
   function closeMenu() { menu.classList.add("hidden"); entry.setAttribute("aria-expanded", "false"); }
 
-  function onEntryInput() { syncCalendarGuestPicker(domRefs); }
+  function onEntryInput() { syncGuestPicker(domRefs, config); }
 
   function onEntryFocus() {
     clearCloseTimer();
-    syncCalendarGuestPicker(domRefs);
+    syncGuestPicker(domRefs, config);
   }
 
   function onEntryBlur() {
@@ -201,7 +265,7 @@ export function setupCalendarGuestPicker(domRefs) {
     );
     entry.focus?.();
   }
-  input._guestPickerSync = () => syncCalendarGuestPicker(domRefs);
+  input._guestPickerSync = () => syncGuestPicker(domRefs, config);
   entry.addEventListener("input", onEntryInput);
   entry.addEventListener("focus", onEntryFocus);
   entry.addEventListener("blur", onEntryBlur);
@@ -209,7 +273,7 @@ export function setupCalendarGuestPicker(domRefs) {
   menu.addEventListener("mousedown", onMenuMouseDown);
   menu.addEventListener("click", onMenuClick);
   chips.addEventListener("click", onChipsClick);
-  syncCalendarGuestPicker(domRefs);
+  syncGuestPicker(domRefs, config);
 
   return function cleanupGuestPicker() {
     clearCloseTimer();
@@ -222,6 +286,18 @@ export function setupCalendarGuestPicker(domRefs) {
     chips.removeEventListener("click", onChipsClick);
     delete input._guestPickerSync;
   };
+}
+
+export function setupCalendarGuestPicker(domRefs) {
+  return setupGuestPicker(domRefs, CALENDAR_GUEST_PICKER_CONFIG);
+}
+
+export function setupTaskGuestPicker(domRefs) {
+  return setupGuestPicker(domRefs, TASK_GUEST_PICKER_CONFIG);
+}
+
+export function setupSubsectionGuestPicker(domRefs) {
+  return setupGuestPicker(domRefs, SUBSECTION_GUEST_PICKER_CONFIG);
 }
 
 export function applyUpdatedEventAttendees(payload, attendees = []) {

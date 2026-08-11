@@ -74,6 +74,21 @@ describe("subsection templates", () => {
     assert.strictEqual(result[1].template.taskTemplateId, "tpl-1");
   });
 
+  it("defaults and normalizes subsection guest emails", () => {
+    state.settingsCache = {
+      ...state.settingsCache,
+      subsections: {
+        s1: [
+          { id: "sub1", name: "Subsection" },
+          { id: "sub2", name: "Guests", template: { guestEmails: ["Guest@example.com", "guest@example.com"] } }
+        ]
+      }
+    };
+    const result = getSubsectionsFor("s1");
+    assert.deepStrictEqual(result[0].template.guestEmails, []);
+    assert.deepStrictEqual(result[1].template.guestEmails, ["guest@example.com"]);
+  });
+
   it("falls back to name-keyed subsections when id key is missing", () => {
     state.settingsCache = {
       ...state.settingsCache,

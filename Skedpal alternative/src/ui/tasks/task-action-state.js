@@ -13,6 +13,7 @@ import {
   clearTaskSchedule,
   preserveOrClearTaskSchedule
 } from "./task-schedule-preservation.js";
+import { normalizeGuestEmails } from "../calendar-create-guests.js";
 
 function formatParsedTaskDateValue(value, formatLocalDateInputValue) {
   const date = new Date(value);
@@ -141,6 +142,10 @@ function resolveTaskScheduleGroup(values, existingTask) {
   };
 }
 
+function resolveTaskGuestEmails(values) {
+  return normalizeGuestEmails(values.guestEmails || []);
+}
+
 export function buildTaskActionPayload(options = {}) {
   const {
     values,
@@ -173,6 +178,7 @@ export function buildTaskActionPayload(options = {}) {
     priority: values.priority,
     deadline,
     startFrom,
+    guestEmails: resolveTaskGuestEmails(values),
     subtaskParentId: resolveTaskParentId(values, parentTask),
     link: values.link || "",
     notes: values.notes || "",

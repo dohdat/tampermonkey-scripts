@@ -94,6 +94,7 @@ describe("task add row helpers", () => {
           rules: [{ day: 2, startTime: "11:00", endTime: "12:00" }]
         }
       },
+      guestEmails: ["Guest@example.com", "guest@example.com"],
       scheduleGroupId: "group-1",
       scheduleGroupName: "Parents errands",
       scheduleGroupMode: "same-day",
@@ -118,6 +119,7 @@ describe("task add row helpers", () => {
     assert.deepStrictEqual(payload.timeMapIds, ["tm-a"]);
     assert.deepStrictEqual(payload.availabilityRules, template.availabilityRules);
     assert.deepStrictEqual(payload.timeMapOverrides, template.timeMapOverrides);
+    assert.deepStrictEqual(payload.guestEmails, ["guest@example.com"]);
     assert.strictEqual(payload.scheduleGroupId, "group-1");
     assert.strictEqual(payload.scheduleGroupName, "Parents errands");
     assert.strictEqual(payload.scheduleGroupMode, "same-day");
@@ -172,6 +174,7 @@ describe("task add row helpers", () => {
               priority: 4,
               timeMapIds: ["tm-template"],
               deadline: "2026-01-20",
+              guestEmails: ["Owner@example.com"],
               reminderDays: [2]
             }
           }
@@ -189,6 +192,7 @@ describe("task add row helpers", () => {
     assert.strictEqual(payload.minBlockMin, 20);
     assert.strictEqual(payload.priority, 4);
     assert.deepStrictEqual(payload.timeMapIds, ["tm-template"]);
+    assert.deepStrictEqual(payload.guestEmails, ["owner@example.com"]);
     assert.strictEqual(payload.deadline, parseLocalDateInput("2026-01-20"));
     assert.strictEqual(payload.reminders.length, 1);
     assert.strictEqual(payload.reminders[0].days, 2);

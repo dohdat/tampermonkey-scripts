@@ -18,11 +18,15 @@ describe("subsection modal layout", () => {
     const topGridIndex = markup.indexOf('data-test-skedpal="subsection-modal-top-grid"');
     const dividerIndex = markup.indexOf('data-test-skedpal="subsection-modal-divider"');
     const temporalGridIndex = markup.indexOf('data-test-skedpal="subsection-modal-temporal-grid"');
+    const repeatFieldIndex = markup.indexOf('data-test-skedpal="subsection-modal-repeat-field"');
+    const guestsFieldIndex = markup.indexOf('data-test-skedpal="subsection-task-guests-field"');
     const bottomGridIndex = markup.indexOf('data-test-skedpal="subsection-modal-bottom-grid"');
 
     assert.ok(topGridIndex > -1, "expected a top grid for name, title, and reference link");
     assert.ok(dividerIndex > topGridIndex, "expected the temporal divider after the top grid");
     assert.ok(temporalGridIndex > dividerIndex, "expected a temporal grid after the divider");
+    assert.ok(guestsFieldIndex > repeatFieldIndex, "expected Add guests after Repeat");
+    assert.ok(bottomGridIndex > guestsFieldIndex, "expected Add guests before the bottom layout");
     assert.ok(bottomGridIndex > temporalGridIndex, "expected scheduling and timemap cards below");
     assert.ok(markup.includes('data-test-skedpal="subsection-modal-scheduling-card"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-modal-scheduling-column"'));
@@ -40,10 +44,20 @@ describe("subsection modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-search-input-wrap"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-options"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-clear"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-guests-field"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-guests-picker"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-guests-entry"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-guests-menu"'));
     const indexMarkup = readProjectFile("pages", "index.html");
+    const indexRepeatFieldIndex = indexMarkup.indexOf('data-test-skedpal="subsection-modal-repeat-field"');
+    const indexGuestsFieldIndex = indexMarkup.indexOf('data-test-skedpal="subsection-task-guests-field"');
+    const indexBottomGridIndex = indexMarkup.indexOf('data-test-skedpal="subsection-modal-bottom-grid"');
     assert.ok(indexMarkup.includes('data-test-skedpal="subsection-task-schedule-group-name"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="subsection-task-schedule-group-trigger"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="subsection-task-schedule-group-search"'));
+    assert.ok(indexMarkup.includes('data-test-skedpal="subsection-task-guests-entry"'));
+    assert.ok(indexGuestsFieldIndex > indexRepeatFieldIndex);
+    assert.ok(indexBottomGridIndex > indexGuestsFieldIndex);
     assert.ok(markup.includes('data-test-skedpal="subsection-scheduling-disabled-field"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-scheduling-disabled"'));
     assert.ok(markup.includes("Exclude tasks in this subsection from scheduling"));
@@ -88,6 +102,12 @@ describe("subsection modal layout", () => {
     assert.ok(styles.includes(".subsection-duration-sync-slot{grid-column:1/3;grid-row:1}"));
     assert.ok(styles.includes(".subsection-duration-sync-slot + [data-test-skedpal=\"subsection-modal-min-block-field\"]{grid-column:2;grid-row:1;min-width:0}"));
     assert.ok(styles.includes(".subsection-modal__grid--temporal>[data-test-skedpal=\"subsection-modal-priority-field\"]{grid-column:3;grid-row:1;min-width:0}"));
+    assert.ok(styles.includes(".subsection-modal__grid--temporal>[data-test-skedpal=\"subsection-task-guests-field\"]{min-width:0}"));
+    assert.ok(styles.includes(".subsection-modal__grid--temporal [data-test-skedpal=\"subsection-task-guests-picker\"]{flex-wrap:nowrap}"));
+    assert.ok(styles.includes(".calendar-guest-picker__chip-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"));
+    assert.ok(styles.includes(".task-guest-picker .calendar-guest-picker__remove{flex:0 0 var(--size-16px)}"));
+    assert.ok(styles.includes(".subsection-modal__grid--temporal [data-test-skedpal=\"subsection-task-guests-picker\"]:has(.calendar-guest-picker__chip) .calendar-guest-picker__chips{flex:1 1 auto;max-width:calc(100% - (var(--space-4) * 2));min-width:0}"));
+    assert.ok(styles.includes(".subsection-modal__grid--temporal [data-test-skedpal=\"subsection-task-guests-picker\"]:has(.calendar-guest-picker__chip) .calendar-guest-picker__input{flex:0 0 calc(var(--space-4) * 2);min-width:0}"));
     assert.ok(styles.includes("@media (max-width:767px){.subsection-modal__grid--temporal{grid-template-columns:repeat(2,minmax(0,1fr))}.subsection-modal__grid--temporal>[data-test-skedpal=\"subsection-modal-priority-field\"]{grid-column:1/-1;grid-row:2}}"));
     assert.ok(styles.includes(".subsection-modal__divider::before,.subsection-modal__divider::after{content:\"\";"));
     assert.ok(styles.includes(".subsection-modal__split{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));"));
@@ -96,6 +116,7 @@ describe("subsection modal layout", () => {
     assert.ok(styles.includes('[data-test-skedpal="subsection-modal-scheduling-card"]{gap:var(--space-0-55);padding:var(--space-0-65)}'));
     assert.ok(styles.includes('[data-test-skedpal="subsection-modal-scheduling-card"] .subsection-modal__card-body{gap:var(--space-0-45)}'));
     assert.ok(styles.includes('[data-test-skedpal="subsection-modal-scheduling-card"] .field-input,[data-test-skedpal="subsection-modal-scheduling-card"] .priority-dropdown__trigger{min-height:var(--space-2-25);padding-top:var(--space-0-35);padding-bottom:var(--space-0-35)}'));
+    assert.ok(styles.includes(".subsection-modal__grid--temporal:has(.task-guest-picker .calendar-guest-picker__input[aria-expanded=\"true\"]){position:relative;z-index:calc(var(--z-modal) + 2)}"));
     assert.ok(styles.includes(".timemap-pills label{opacity:.58;filter:grayscale(1) saturate(.2);"));
     assert.ok(styles.includes(".timemap-pills label:has(input:checked){opacity:1;filter:none;"));
     assert.ok(styles.includes(".subsection-modal__form select.field-input{color-scheme:dark}"));

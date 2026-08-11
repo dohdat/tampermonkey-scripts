@@ -5,6 +5,7 @@ import {
 } from "../../core/scheduler/availability-utils.js";
 import { normalizeSubtaskScheduleMode, parseLocalDateInput } from "../utils.js";
 import { repeatStore } from "../repeat.js";
+import { normalizeGuestEmails } from "../calendar-create-guests.js";
 
 function getTemplateRepeatSelection() {
   return repeatStore.lastRepeatSelection || { ...DEFAULT_TASK_REPEAT };
@@ -29,6 +30,7 @@ export function buildTemplatePayload(values, existing = null, options = {}) {
     priority: values.priority,
     deadline: parseLocalDateInput(values.deadline),
     startFrom: parseLocalDateInput(values.startFrom),
+    guestEmails: normalizeGuestEmails(values.guestEmails || []),
     timeMapIds: values.timeMapIds,
     zoneId: values.zoneId || "",
     availabilityRules: normalizeAvailabilityRules(values.availabilityRules),
@@ -65,6 +67,7 @@ export function buildTemplateSubtaskPayload(
     priority: values.priority,
     deadline: parseLocalDateInput(values.deadline),
     startFrom: parseLocalDateInput(values.startFrom),
+    guestEmails: normalizeGuestEmails(values.guestEmails || []),
     timeMapIds: values.timeMapIds,
     zoneId: values.zoneId || "",
     availabilityRules: normalizeAvailabilityRules(values.availabilityRules),

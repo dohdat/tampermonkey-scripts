@@ -9,9 +9,14 @@ import { getTaskNotesEditorValue } from "./task-notes.js";
 import { readTaskDeadlineNotificationState } from "./task-deadline-notifications.js";
 import { getTaskScheduleGroupFormValues } from "./task-schedule-group-form.js";
 import { uuid } from "../utils.js";
+import { normalizeGuestEmails } from "../calendar-create-guests.js";
 
 function getTaskZoneId() {
   return (domRefs.taskZoneSelect?.value || "").trim();
+}
+
+function getTaskGuestsValue() {
+  return domRefs.taskGuestsInput ? domRefs.taskGuestsInput.value : "";
 }
 
 export function getTaskFormValues() {
@@ -26,6 +31,7 @@ export function getTaskFormValues() {
     deadline: domRefs.taskDeadlineInput.value,
     deadlineNotification: readTaskDeadlineNotificationState(),
     startFrom: domRefs.taskStartFromInput.value,
+    guestEmails: normalizeGuestEmails(getTaskGuestsValue()),
     link: normalizeTaskLinksInputValue(domRefs.taskLinkInput.value || ""),
     notes: getTaskNotesEditorValue(),
     timeMapIds,

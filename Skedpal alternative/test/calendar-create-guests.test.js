@@ -7,10 +7,17 @@ import {
   clearCalendarGuestsInput,
   fillCalendarEventGuestsInput,
   fillCalendarGuestsInput,
+  fillSubsectionGuestsInput,
+  fillTaskGuestsInput,
   getSavedGuestEmailValue,
   rememberGuestEmails,
   setCalendarGuestsFieldVisible,
   setupCalendarGuestPicker,
+  setupSubsectionGuestPicker,
+  setupTaskGuestPicker,
+  syncCalendarGuestPicker,
+  syncSubsectionGuestPicker,
+  syncTaskGuestPicker,
   submitAddGuestsPayload
 } from "../src/ui/calendar-create-guests.js";
 import { state } from "../src/ui/state/page-state.js";
@@ -166,6 +173,8 @@ describe("calendar create guests", () => {
       const cleanup = setupCalendarGuestPicker(refs);
       refs.calendarCreateGuestsEntry.focus();
       refs.calendarCreateGuestsEntry.value = "Guest@example.com";
+      syncCalendarGuestPicker(refs);
+      assert.strictEqual(refs.calendarCreateGuestsEntry.attributes["aria-expanded"], "true");
       refs.calendarCreateGuestsEntry._listeners.input({ target: refs.calendarCreateGuestsEntry });
       assert.strictEqual(refs.calendarCreateGuestsMenu.children.length, 1);
       assert.strictEqual(refs.calendarCreateGuestsMenu.children[0].textContent, "Add guest@example.com");
@@ -177,11 +186,126 @@ describe("calendar create guests", () => {
       assert.strictEqual(refs.calendarCreateGuests.value, "guest@example.com");
       assert.strictEqual(refs.calendarCreateGuestsChips.children.length, 1);
 
-      const remove = refs.calendarCreateGuestsChips.children[0].children[0];
+      assert.strictEqual(
+        refs.calendarCreateGuestsChips.children[0].children[0].attributes["data-test-skedpal"],
+        "calendar-create-guest-chip-label"
+      );
+      const remove = refs.calendarCreateGuestsChips.children[0].children[1];
       refs.calendarCreateGuestsChips._listeners.click({ target: remove });
       assert.strictEqual(refs.calendarCreateGuests.value, "");
       cleanup();
       assert.strictEqual(refs.calendarCreateGuestsEntry._listeners.input, undefined);
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("reuses the guest picker for task guest fields", () => {
+    const originalDocument = global.document;
+    const refs = {
+      taskGuestsInput: new FakeNode("input"),
+      taskGuestsEntry: new FakeNode("input"),
+      taskGuestsMenu: new FakeNode("div"),
+      taskGuestsChips: new FakeNode("div")
+    };
+    global.document = {
+      activeElement: null,
+      createElement: (tagName) => new FakeNode(tagName)
+    };
+    try {
+      fillTaskGuestsInput(refs.taskGuestsInput, {
+        guestEmails: ["Owner@example.com", "owner@example.com"]
+      });
+      assert.strictEqual(refs.taskGuestsInput.value, "owner@example.com");
+      syncTaskGuestPicker(refs);
+      assert.strictEqual(refs.taskGuestsChips.children.length, 1);
+
+      const cleanup = setupTaskGuestPicker(refs);
+      refs.taskGuestsEntry.focus();
+      refs.taskGuestsEntry.value = "Guest@example.com";
+      refs.taskGuestsEntry._listeners.input({ target: refs.taskGuestsEntry });
+      assert.strictEqual(
+        refs.taskGuestsMenu.children[0].attributes["data-test-skedpal"],
+        "task-guests-option"
+      );
+      refs.taskGuestsEntry._listeners.keydown({
+        key: "Enter",
+        preventDefault: () => {}
+      });
+
+      assert.strictEqual(refs.taskGuestsInput.value, "owner@example.com, guest@example.com");
+      assert.strictEqual(
+        refs.taskGuestsChips.children[0].attributes["data-test-skedpal"],
+        "task-guest-chip"
+      );
+      assert.strictEqual(
+        refs.taskGuestsChips.children[0].children[0].attributes["data-test-skedpal"],
+        "task-guest-chip-label"
+      );
+      assert.strictEqual(
+        refs.taskGuestsChips.children[0].children[1].attributes["data-test-skedpal"],
+        "task-guest-remove"
+      );
+      syncTaskGuestPicker({});
+      setupTaskGuestPicker({})();
+      cleanup();
+    } finally {
+      global.document = originalDocument;
+    }
+  });
+
+  it("reuses the task-style guest picker for subsection defaults", () => {
+    const originalDocument = global.document;
+    const refs = {
+      subsectionTaskGuestsInput: new FakeNode("input"),
+      subsectionTaskGuestsEntry: new FakeNode("input"),
+      subsectionTaskGuestsMenu: new FakeNode("div"),
+      subsectionTaskGuestsChips: new FakeNode("div")
+    };
+    global.document = {
+      activeElement: null,
+      createElement: (tagName) => new FakeNode(tagName)
+    };
+    try {
+      fillSubsectionGuestsInput(refs.subsectionTaskGuestsInput, {
+        guestEmails: ["Owner@example.com", "owner@example.com"]
+      });
+      assert.strictEqual(refs.subsectionTaskGuestsInput.value, "owner@example.com");
+      syncSubsectionGuestPicker(refs);
+      assert.strictEqual(refs.subsectionTaskGuestsChips.children.length, 1);
+
+      const cleanup = setupSubsectionGuestPicker(refs);
+      refs.subsectionTaskGuestsEntry.focus();
+      refs.subsectionTaskGuestsEntry.value = "Guest@example.com";
+      refs.subsectionTaskGuestsEntry._listeners.input({ target: refs.subsectionTaskGuestsEntry });
+
+      assert.strictEqual(
+        refs.subsectionTaskGuestsMenu.children[0].attributes["data-test-skedpal"],
+        "subsection-task-guests-option"
+      );
+      assert.ok(refs.subsectionTaskGuestsMenu.children[0].className.includes("task-custom-select__option"));
+
+      refs.subsectionTaskGuestsEntry._listeners.keydown({
+        key: "Enter",
+        preventDefault: () => {}
+      });
+
+      assert.strictEqual(refs.subsectionTaskGuestsInput.value, "owner@example.com, guest@example.com");
+      assert.strictEqual(
+        refs.subsectionTaskGuestsChips.children[0].attributes["data-test-skedpal"],
+        "subsection-task-guest-chip"
+      );
+      assert.strictEqual(
+        refs.subsectionTaskGuestsChips.children[0].children[0].attributes["data-test-skedpal"],
+        "subsection-task-guest-chip-label"
+      );
+      assert.strictEqual(
+        refs.subsectionTaskGuestsChips.children[0].children[1].attributes["data-test-skedpal"],
+        "subsection-task-guest-remove"
+      );
+      syncSubsectionGuestPicker({});
+      setupSubsectionGuestPicker({})();
+      cleanup();
     } finally {
       global.document = originalDocument;
     }

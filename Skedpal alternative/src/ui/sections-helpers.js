@@ -22,6 +22,7 @@ export const DEFAULT_SUBSECTION_TEMPLATE = {
   deadline: "",
   startFrom: "",
   reminderDays: [],
+  guestEmails: [],
   scheduleGroupId: "",
   scheduleGroupName: "",
   scheduleGroupMode: "",

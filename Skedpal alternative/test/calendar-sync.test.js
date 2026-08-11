@@ -536,6 +536,62 @@ describe("calendar sync planning", () => {
     assert.strictEqual(plan[0].description, "New notes\n\nsource=personal-skedpal");
   });
 
+  it("syncs task guests to scheduled Google Calendar events", () => {
+    const now = new Date("2026-01-07T00:00:00Z");
+    const settings = {
+      schedulingHorizonDays: 3,
+      googleCalendarTaskSettings: {
+        "cal-1": { syncScheduledEvents: true, syncDays: 2 }
+      }
+    };
+    const tasks = [
+      {
+        id: "task-guests",
+        title: "Guest sync",
+        guestEmails: ["Guest@example.com", "guest@example.com"],
+        completed: false,
+        scheduleStatus: "scheduled",
+        scheduledInstances: [
+          {
+            start: "2026-01-07T10:00:00Z",
+            end: "2026-01-07T11:00:00Z",
+            occurrenceId: "occ-1"
+          }
+        ]
+      }
+    ];
+    const existingEventsByCalendar = new Map([
+      [
+        "cal-1",
+        [
+          {
+            id: "evt-guests",
+            title: "Guest sync",
+            description: "source=personal-skedpal",
+            start: new Date("2026-01-07T10:00:00Z"),
+            end: new Date("2026-01-07T11:00:00Z"),
+            attendees: [{ email: "old@example.com" }],
+            extendedProperties: {
+              private: {
+                skedpalInstanceId: "task-guests:occ-1"
+              }
+            }
+          }
+        ]
+      ]
+    ]);
+    const plan = buildCalendarSyncPlan({
+      tasks,
+      settings,
+      now,
+      existingEventsByCalendar
+    });
+
+    assert.strictEqual(plan.length, 1);
+    assert.strictEqual(plan[0].skip, false);
+    assert.deepStrictEqual(plan[0].guestEmails, ["guest@example.com"]);
+  });
+
   it("ignores completed or unscheduled tasks", () => {
     const now = new Date("2026-01-07T00:00:00Z");
     const settings = {
@@ -825,7 +881,7 @@ describe("calendar sync planning", () => {
     assert.strictEqual(timeMax.getTime(), expectedEnd.getTime());
     assert.strictEqual(
       url.searchParams.get("fields"),
-      "items(id,summary,description,start,end,colorId,status,extendedProperties),nextPageToken"
+      "items(id,summary,description,start,end,colorId,status,attendees(email,displayName,responseStatus,self,organizer),extendedProperties),nextPageToken"
     );
   });
 

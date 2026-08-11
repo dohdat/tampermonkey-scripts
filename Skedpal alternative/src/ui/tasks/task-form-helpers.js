@@ -12,6 +12,7 @@ import { isStartAfterDeadline, isExternalCalendarTimeMapId, normalizeSubtaskSche
 import { state } from "../state/page-state.js";
 import { normalizeTimeMapOverrides } from "../../core/scheduler/availability-utils.js";
 import { getMinBlockDurationError } from "./task-duration-rules.js";
+import { buildGuestEmailResult, normalizeGuestEmails } from "../calendar-create-guests.js";
 
 function hasNonExternalTimeMapSelection(timeMapIds) {
   const ids = Array.isArray(timeMapIds) ? timeMapIds : [];
@@ -39,6 +40,7 @@ function buildCommonFormValues(source = {}) {
     priority = DEFAULT_TASK_PRIORITY,
     deadline = "",
     startFrom = "",
+    guestEmails = [],
     availabilityRules = [],
     timeMapOverrides = {},
     zoneId = "",
@@ -58,6 +60,7 @@ function buildCommonFormValues(source = {}) {
     priority,
     deadline,
     startFrom,
+    guestEmails: normalizeGuestEmails(guestEmails),
     availabilityRules: Array.isArray(availabilityRules)
       ? availabilityRules.map((rule) => ({ ...rule }))
       : [],
@@ -165,6 +168,10 @@ function validateTaskSchedulingFields(values) {
   return validateAvailabilityRules(values.availabilityRules);
 }
 
+function validateTaskGuests(values) {
+  return buildGuestEmailResult(values.guestEmails || []).error;
+}
+
 export function validateTaskForm(values) {
   const minBlockError = getMinBlockDurationError(values);
   if (!values.title || !values.durationMin) {
@@ -180,5 +187,7 @@ export function validateTaskForm(values) {
     return `Duration must be at least ${TASK_DURATION_STEP_MIN} minutes and in ${TASK_DURATION_STEP_MIN} minute steps.`;
   }
   if (minBlockError) {return minBlockError;}
+  const guestError = validateTaskGuests(values);
+  if (guestError) {return guestError;}
   return validateTaskSchedulingFields(values);
 }

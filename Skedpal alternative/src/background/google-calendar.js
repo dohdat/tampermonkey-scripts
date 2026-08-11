@@ -357,6 +357,7 @@ function buildUpdateEventPayload(start, end, options = {}) {
   if (Object.prototype.hasOwnProperty.call(options, "transparency")) {
     payload.transparency = normalizeGoogleTransparency(options.transparency);
   }
+  if (Object.prototype.hasOwnProperty.call(options, "attendees")) { payload.attendees = normalizeGuestEmails(options.attendees).map((email) => ({ email })); }
   return payload;
 }
 
@@ -366,9 +367,7 @@ export async function updateCalendarEvent(calendarId, eventId, start, end, optio
   }
   const payload = buildUpdateEventPayload(start, end, options);
   const params = new URLSearchParams({ sendUpdates: options.sendUpdates || "none" });
-  const url =
-    `${GOOGLE_API_BASE}/calendars/${encodeURIComponent(calendarId)}` +
-    `/events/${encodeURIComponent(eventId)}?${params}`;
+  const url = `${GOOGLE_API_BASE}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}?${params}`;
   const response = await fetchWithAuth(url, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -496,7 +495,7 @@ export async function setCalendarEventGuests(calendarId, eventId, emails = []) {
 function buildCreateEventPayload(title, start, end, options = {}) {
   const extendedProperties = options.extendedProperties || null;
   const description = options.description || "";
-  const colorId = options.colorId || "";
+  const colorId = options.colorId || "", attendees = normalizeGuestEmails(options.attendees);
   const transparency = Object.prototype.hasOwnProperty.call(options, "transparency")
     ? normalizeGoogleTransparency(options.transparency)
     : "";
@@ -507,7 +506,7 @@ function buildCreateEventPayload(title, start, end, options = {}) {
     description,
     ...(extendedProperties ? { extendedProperties } : {}),
     ...(colorId ? { colorId } : {}),
-    ...(transparency ? { transparency } : {})
+    ...(transparency ? { transparency } : {}), ...(attendees.length ? { attendees: attendees.map((email) => ({ email })) } : {})
   };
 }
 
@@ -515,7 +514,8 @@ export async function createCalendarEvent(calendarId, title, start, end, options
   if (!calendarId || !start || !end) {
     throw new Error("Missing calendar create data");
   }
-  const url = `${GOOGLE_API_BASE}/calendars/${encodeURIComponent(calendarId)}/events`;
+  const attendees = normalizeGuestEmails(options.attendees), params = attendees.length ? `?${new URLSearchParams({ sendUpdates: options.sendUpdates || "all" })}` : "";
+  const url = `${GOOGLE_API_BASE}/calendars/${encodeURIComponent(calendarId)}/events${params}`;
   const payload = buildCreateEventPayload(title, start, end, options);
   const response = await fetchWithAuth(url, {
     method: "POST",

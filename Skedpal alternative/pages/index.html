@@ -3143,6 +3143,43 @@
                       </option>
                     </select>
                   </label>
+                  <label
+                    class="field task-modal__optional-field task-organization-control"
+                    data-test-skedpal="task-guests-field"
+                  >
+                    <span class="field-label" data-test-skedpal="task-guests-label">Add guests</span>
+                    <div class="calendar-guest-picker task-guest-picker" data-test-skedpal="task-guests-picker">
+                      <div
+                        id="task-guests-chip-list"
+                        class="calendar-guest-picker__chips"
+                        data-test-skedpal="task-guests-chips"
+                      ></div>
+                      <input
+                        id="task-guests-entry"
+                        class="calendar-guest-picker__input"
+                        type="text"
+                        inputmode="email"
+                        autocomplete="email"
+                        placeholder="Add guest"
+                        role="combobox"
+                        aria-autocomplete="list"
+                        aria-expanded="false"
+                        aria-controls="task-guests-menu"
+                        data-test-skedpal="task-guests-entry"
+                      />
+                      <input
+                        id="task-guests"
+                        type="hidden"
+                        data-test-skedpal="task-guests-input"
+                      />
+                      <div
+                        id="task-guests-menu"
+                        class="calendar-guest-picker__menu priority-dropdown__menu task-custom-select__menu hidden"
+                        role="listbox"
+                        data-test-skedpal="task-guests-menu"
+                      ></div>
+                    </div>
+                  </label>
                 </div>
               </details>
             </div>
@@ -4901,6 +4938,34 @@
               <option value="custom">Saved pattern</option>
               <option value="custom-new">Custom...</option>
             </select>
+          </label>
+          <label class="field" data-test-skedpal="subsection-task-guests-field">
+            <span class="field-label" data-test-skedpal="subsection-task-guests-label">Add guests</span>
+            <div class="calendar-guest-picker task-guest-picker" data-test-skedpal="subsection-task-guests-picker">
+              <input type="hidden" id="subsection-task-guests" data-test-skedpal="subsection-task-guests" />
+              <div
+                id="subsection-task-guests-chip-list"
+                class="calendar-guest-picker__chips"
+                data-test-skedpal="subsection-task-guests-chip-list"
+              ></div>
+              <input
+                id="subsection-task-guests-entry"
+                type="text"
+                class="calendar-guest-picker__input"
+                placeholder="Add guest"
+                autocomplete="off"
+                aria-label="Add subsection task guest"
+                aria-controls="subsection-task-guests-menu"
+                aria-expanded="false"
+                data-test-skedpal="subsection-task-guests-entry"
+              />
+              <div
+                id="subsection-task-guests-menu"
+                class="calendar-guest-picker__menu priority-dropdown__menu task-custom-select__menu hidden"
+                data-test-skedpal="subsection-task-guests-menu"
+                role="listbox"
+              ></div>
+            </div>
           </label>
         </div>
 

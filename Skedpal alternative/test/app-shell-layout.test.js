@@ -133,6 +133,7 @@ describe("app shell layout", () => {
     assert.ok(/id="task-deadline"\n\s+type="text"\n\s+class="field-input field-input--clearable"\n\s+data-date-picker="true"\n\s+data-date-picker-hours="true"\n\s+data-date-picker-manual="true"/.test(normalizedModals));
     assert.ok(normalizedModals.includes('data-test-skedpal="task-guests-field"'));
     assert.ok(normalizedModals.includes('id="task-guests-entry"'));
+    assert.ok(normalizedModals.includes('placeholder="Add guest email"'));
     assert.ok(normalizedModals.includes('id="task-guests"'));
     assert.ok(
       css.includes('.task-organization-more__grid>[data-test-skedpal="task-guests-field"]{min-width:0}')
@@ -152,6 +153,7 @@ describe("app shell layout", () => {
     assert.ok(/id="task-deadline"\n\s+type="text"\n\s+class="field-input field-input--clearable"\n\s+data-date-picker="true"\n\s+data-date-picker-hours="true"\n\s+data-date-picker-manual="true"/.test(normalizedIndexMarkup));
     assert.ok(normalizedIndexMarkup.includes('data-test-skedpal="task-guests-field"'));
     assert.ok(normalizedIndexMarkup.includes('id="task-guests-entry"'));
+    assert.ok(normalizedIndexMarkup.includes('placeholder="Add guest email"'));
     assert.ok(normalizedIndexMarkup.includes('id="task-guests"'));
     assert.ok(normalizedModals.includes('id="calendar-event-modal-defer-date"\n              type="text"\n              class="calendar-event-modal__defer-input"\n              data-date-picker="true"\n              data-date-picker-hours="true"\n              data-date-picker-manual="true"\n              data-date-picker-skip-open-animation="true"'));
     assert.ok(normalizedIndexMarkup.includes('id="calendar-event-modal-defer-date"\n              type="text"\n              class="calendar-event-modal__defer-input"\n              data-date-picker="true"\n              data-date-picker-hours="true"\n              data-date-picker-manual="true"\n              data-date-picker-skip-open-animation="true"'));

@@ -47,6 +47,7 @@ describe("subsection modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="subsection-task-guests-field"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-guests-picker"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-guests-entry"'));
+    assert.ok(markup.includes('placeholder="Add guest email"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-guests-menu"'));
     const indexMarkup = readProjectFile("pages", "index.html");
     const indexRepeatFieldIndex = indexMarkup.indexOf('data-test-skedpal="subsection-modal-repeat-field"');
@@ -56,6 +57,7 @@ describe("subsection modal layout", () => {
     assert.ok(indexMarkup.includes('data-test-skedpal="subsection-task-schedule-group-trigger"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="subsection-task-schedule-group-search"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="subsection-task-guests-entry"'));
+    assert.ok(indexMarkup.includes('placeholder="Add guest email"'));
     assert.ok(indexGuestsFieldIndex > indexRepeatFieldIndex);
     assert.ok(indexBottomGridIndex > indexGuestsFieldIndex);
     assert.ok(markup.includes('data-test-skedpal="subsection-scheduling-disabled-field"'));

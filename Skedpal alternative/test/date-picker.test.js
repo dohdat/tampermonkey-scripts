@@ -10,6 +10,7 @@ import {
   buildReportDelaySuggestions,
   buildSuggestedQuickOptions
 } from "../src/ui/date-picker-suggestions.js";
+import { buildQuickPickSections } from "../src/ui/date-picker-utils.js";
 import { SUBSECTION_HOLD_UNTIL_RELEASE } from "../src/constants.js";
 import { DATE_PICKER_SUGGESTED_COUNT } from "../src/ui/constants.js";
 import { state as pageState } from "../src/ui/state/page-state.js";
@@ -19,6 +20,24 @@ describe("date picker suggested quick picks", () => {
     const task = { id: "t1", repeat: { type: "none" } };
     const options = buildSuggestedQuickOptions(task, new Date("2026-01-17T12:00:00Z"));
     assert.strictEqual(options.length, 0);
+  });
+
+  it("keeps Today real while building context-relative quick picks", () => {
+    const sections = buildQuickPickSections(new Date(2026, 7, 13), {
+      todayBase: new Date(2026, 7, 10),
+      nextDayLabel: "Next day"
+    });
+    const soonOptions = sections.find((section) => section.id === "soon")?.options || [];
+
+    assert.deepStrictEqual(
+      soonOptions.map((option) => [option.label, option.date.getDate()]),
+      [
+        ["Today", 10],
+        ["Next day", 14],
+        ["In 3 days", 16],
+        ["In 5 days", 18]
+      ]
+    );
   });
 
   it("returns weekend occurrences for a weekend-only repeat", () => {
@@ -741,6 +760,30 @@ describe("date picker suggested quick picks", () => {
     };
 
     initDatePicker();
+    input.dataset.datePickerInitialValue = "2099-01-12";
+    input.dataset.datePickerQuickBaseValue = "2099-01-12";
+    input.dispatchEvent(new Event("click", { bubbles: true }));
+    const initiallySelectedDay = grid.children.find(
+      (child) => child.dataset?.datePickerDay === "2099-01-12"
+    );
+    assert.strictEqual(initiallySelectedDay?.classList.contains("date-picker-day--selected"), true);
+    assert.strictEqual(initiallySelectedDay?.attributes["aria-selected"], "true");
+    assert.deepStrictEqual(
+      quickSoon.children.slice(0, 3).map((child) => [
+        child.children[0]?.textContent,
+        child.dataset.datePickerQuick
+      ]),
+      [
+        ["Today", quickSoon.children[0].dataset.datePickerQuick],
+        ["Next day", "2099-01-13"],
+        ["In 3 days", "2099-01-15"]
+      ]
+    );
+    assert.strictEqual(quickSoon.children.some((child) => child.attributes["aria-selected"] === "true"), false);
+    cancelBtn.dispatchEvent({ type: "click", currentTarget: cancelBtn });
+    delete input.dataset.datePickerInitialValue;
+    delete input.dataset.datePickerQuickBaseValue;
+
     input.dispatchEvent(new Event("click", { bubbles: true }));
     let quickButton = quickSoon.children.find((child) => child.dataset?.datePickerQuick);
     if (!quickButton) {

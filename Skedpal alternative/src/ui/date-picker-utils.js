@@ -132,17 +132,23 @@ export function buildHourQuickOptions(baseDate) {
   ];
 }
 
-export function buildQuickPickSections(baseDate) {
+function buildSoonQuickPickOptions(baseDate, options = {}) {
+  const todayBase = options.todayBase || baseDate;
+  const entries = [{ label: "Today", date: addDays(todayBase, 0) }];
+  entries.push(
+    { label: options.nextDayLabel || "Tomorrow", date: addDays(baseDate, 1) },
+    { label: "In 3 days", date: addDays(baseDate, THREE) },
+    { label: "In 5 days", date: addDays(baseDate, FIVE) }
+  );
+  return entries;
+}
+
+export function buildQuickPickSections(baseDate, options = {}) {
   return [
     {
       id: "soon",
       label: "Soon",
-      options: [
-        { label: "Today", date: addDays(baseDate, 0) },
-        { label: "Tomorrow", date: addDays(baseDate, 1) },
-        { label: "In 3 days", date: addDays(baseDate, THREE) },
-        { label: "In 5 days", date: addDays(baseDate, FIVE) }
-      ]
+      options: buildSoonQuickPickOptions(baseDate, options)
     },
     {
       id: "month",

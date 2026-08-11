@@ -18,6 +18,7 @@ export function resolveTaskDeferValue(task, now = new Date()) {
 }
 
 export function buildTaskCalendarEventModalModel(task, eventMeta, now = new Date()) {
+  const deferValue = resolveTaskDeferValue(task, now);
   return {
     title: task?.title || "Untitled task",
     timeText:
@@ -25,7 +26,8 @@ export function buildTaskCalendarEventModalModel(task, eventMeta, now = new Date
         ? formatCalendarEventWindow(eventMeta.start, eventMeta.end)
         : "",
     completeChecked: Boolean(task?.completed),
-    deferValue: resolveTaskDeferValue(task, now)
+    deferValue,
+    deferPickerContextValue: getLocalDateKey(eventMeta?.start) || deferValue
   };
 }
 

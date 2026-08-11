@@ -10,6 +10,17 @@ export function clearCalendarEventModalDatePickerSuspension(modal) {
   setCalendarEventModalDatePickerSuspended(modal, false);
 }
 
+export function setCalendarEventModalDeferPickerContext(input, value) {
+  if (!input?.dataset) {return;}
+  if (value) {
+    input.dataset.datePickerInitialValue = value;
+    input.dataset.datePickerQuickBaseValue = value;
+    return;
+  }
+  delete input.dataset.datePickerInitialValue;
+  delete input.dataset.datePickerQuickBaseValue;
+}
+
 export function bindCalendarEventModalDeferInput(input, onChange, getModal) {
   function handleDatePickerOpen() {
     setCalendarEventModalDatePickerSuspended(getModal?.(), true);

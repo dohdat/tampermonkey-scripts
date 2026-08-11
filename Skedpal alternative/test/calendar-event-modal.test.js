@@ -483,6 +483,20 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.defer.disabled, false);
   });
 
+  it("uses the scheduled event day as the defer picker context", () => {
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 8, 9, 0, 0),
+      end: new Date(2026, 0, 8, 9, 30, 0)
+    };
+
+    openCalendarEventModal(eventMeta);
+
+    assert.strictEqual(refs.defer.dataset.datePickerInitialValue, "2026-01-08");
+    assert.strictEqual(refs.defer.dataset.datePickerQuickBaseValue, "2026-01-08");
+  });
+
   it("renders detail rows without link markup", () => {
     state.tasksCache = [
       {

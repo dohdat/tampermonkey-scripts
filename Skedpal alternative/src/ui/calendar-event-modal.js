@@ -47,7 +47,7 @@ import {
   zoomTaskFromCalendarEventModal
 } from "./calendar-event-modal-navigation.js";
 import { deleteCalendarModalTaskWithUndo } from "./calendar-event-modal-delete.js";
-import { bindCalendarEventModalDeferInput, clearCalendarEventModalDatePickerSuspension } from "./calendar-event-modal-date-picker-suspension.js";
+import { bindCalendarEventModalDeferInput, clearCalendarEventModalDatePickerSuspension, setCalendarEventModalDeferPickerContext } from "./calendar-event-modal-date-picker-suspension.js";
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
 
 let calendarEventModalInitializedFor = null;
@@ -140,11 +140,8 @@ export function closeCalendarEventModal() {
 }
 
 function setDeferInputVisibility(visible) {
-  setCalendarActionInputVisibility(
-    domRefs.calendarEventModalDeferInput,
-    "calendar-event-modal-defer-date",
-    visible
-  );
+  setCalendarActionInputVisibility(domRefs.calendarEventModalDeferInput, "calendar-event-modal-defer-date", visible);
+  if (!visible) {setCalendarEventModalDeferPickerContext(resolveCalendarModalRef(domRefs.calendarEventModalDeferInput, "calendar-event-modal-defer-date"), "");}
 }
 
 function setCalendarEventPriorityBadge(task) {
@@ -229,6 +226,7 @@ function applyCalendarEventModalFields(task, eventMeta) {
     "calendar-event-modal-defer-date",
     model.deferValue
   );
+  setCalendarEventModalDeferPickerContext(resolveCalendarModalRef(domRefs.calendarEventModalDeferInput, "calendar-event-modal-defer-date"), model.deferPickerContextValue);
   const calendarEventModalDetails = resolveCalendarModalRef(
     domRefs.calendarEventModalDetails,
     "calendar-event-modal-details"

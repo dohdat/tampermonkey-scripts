@@ -78,6 +78,8 @@ function createDatePickerState() {
     selectedValue: "",
     supportsTime: false,
     timeEnabled: false,
+    quickPickBaseDate: null,
+    usesContextQuickPicks: false,
     timeQuickBaseDate: null,
     viewDate: new Date()
   };
@@ -144,8 +146,12 @@ function updateInputValue(state, date, value = "") {
 }
 
 function renderQuickPicks(state, nodes, quickPickMap) {
-  const base = new Date();
-  const sections = buildQuickPickSections(base);
+  const now = new Date();
+  const base = state.quickPickBaseDate || now;
+  const sections = buildQuickPickSections(base, {
+    todayBase: now,
+    nextDayLabel: state.usesContextQuickPicks ? "Next day" : "Tomorrow"
+  });
   sections.forEach((section) => {
     const wrap = quickPickMap.get(section.id);
     if (!wrap) {return;}
@@ -197,15 +203,33 @@ export function applyJumpToToday(state, nodes, now = new Date()) {
   selectDate(state, nodes, now, toDateInputValue(now));
 }
 
+function resolveInitialPickerValue(input) {
+  const inputValue = input.value || "";
+  const initialValue = input.dataset?.datePickerInitialValue || "";
+  const parsedInitialDate = parseDatePickerValue(initialValue);
+  if (parsedInitialDate) {
+    return { selectedDate: parsedInitialDate, selectedValue: initialValue };
+  }
+  return {
+    selectedDate: parseDatePickerValue(inputValue),
+    selectedValue: inputValue
+  };
+}
+
 function resolveInitialPickerSelection(input, now, supportsTime, timeEnabled = false) {
   if (isIndefiniteInputValue(input)) {return { selectedDate: now, selectedValue: input.value };}
-  const inputValue = input.value || "";
-  const selectedDate = parseDatePickerValue(inputValue) || now;
-  if (supportsTime && DATE_ONLY_VALUE_PATTERN.test(inputValue)) {
+  const initialSelection = resolveInitialPickerValue(input);
+  const selectedValue = initialSelection.selectedValue;
+  const selectedDate = initialSelection.selectedDate || now;
+  if (supportsTime && DATE_ONLY_VALUE_PATTERN.test(selectedValue)) {
     selectedDate.setHours(now.getHours(), now.getMinutes(), 0, 0);
   }
   if (supportsTime && timeEnabled) {return { selectedDate, selectedValue: toDateTimeInputValue(selectedDate) };}
-  return { selectedDate, selectedValue: inputValue || toDateInputValue(selectedDate) };
+  return { selectedDate, selectedValue: selectedValue || toDateInputValue(selectedDate) };
+}
+
+function resolveQuickPickBaseDate(input) {
+  return parseDatePickerValue(input?.dataset?.datePickerQuickBaseValue || "");
 }
 
 function setDatePickerOpenAnimationState(nodes, input) {
@@ -226,7 +250,10 @@ function openDatePicker(state, nodes, quickPickMap, input) {
   state.supportsTime = input.dataset.datePickerHours === "true";
   state.timeEnabled = state.supportsTime && valueIncludesTime(input.value);
   const initialSelection = resolveInitialPickerSelection(input, now, state.supportsTime, state.timeEnabled);
+  const quickPickBaseDate = resolveQuickPickBaseDate(input);
   state.selectedDate = initialSelection.selectedDate;
+  state.quickPickBaseDate = quickPickBaseDate || now;
+  state.usesContextQuickPicks = Boolean(quickPickBaseDate);
   state.timeQuickBaseDate = now;
   state.selectedValue = initialSelection.selectedValue;
   state.viewDate = new Date(state.selectedDate.getFullYear(), state.selectedDate.getMonth(), 1);
@@ -261,6 +288,8 @@ function closeDatePicker(state, nodes) {
   state.selectedValue = "";
   state.supportsTime = false;
   state.timeEnabled = false;
+  state.quickPickBaseDate = null;
+  state.usesContextQuickPicks = false;
   state.timeQuickBaseDate = null;
   nodes.activeInput = null;
   if (closingInput && typeof Event === "function") {closingInput.dispatchEvent(new Event("date-picker-close", { bubbles: true }));}

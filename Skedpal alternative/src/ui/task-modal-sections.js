@@ -28,6 +28,12 @@ function syncSectionState(section) {
   setSectionCollapsed(section, collapsed);
 }
 
+function resetTaskOrganizationMoreOptions(form) {
+  const moreOptions = form?.querySelector?.('[data-test-skedpal="task-organization-more"]');
+  if (!moreOptions) {return;}
+  moreOptions.open = false;
+}
+
 const DEFAULT_EXPANDED_SECTION_IDS = new Set([
   "task-modal-section-time"
 ]);
@@ -89,6 +95,7 @@ function setupTaskModalSectionToggles(form) {
 export function resetTaskModalSections() {
   const form = resolveTaskModalForm();
   if (!form) {return;}
+  resetTaskOrganizationMoreOptions(form);
   const sections = [...form.querySelectorAll('[data-collapsible="true"]')];
   sections.forEach((section) => {
     setSectionCollapsed(section, !shouldExpandSectionByDefault(section));

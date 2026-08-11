@@ -184,6 +184,17 @@ describe("task modal sections", () => {
     assert.strictEqual(sectionC.section.dataset.collapsed, "true");
   });
 
+  it("closes the nested more options disclosure when modal sections reset", () => {
+    const moreOptions = new FakeElement("details");
+    moreOptions.setAttribute("data-test-skedpal", "task-organization-more");
+    moreOptions.open = true;
+    form.appendChild(moreOptions);
+
+    resetTaskModalSections();
+
+    assert.strictEqual(moreOptions.open, false);
+  });
+
   it("does not expand the links section when notes already exist", () => {
     notesInput.value = "Existing notes";
 

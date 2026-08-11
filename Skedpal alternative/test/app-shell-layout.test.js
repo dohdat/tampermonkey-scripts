@@ -139,6 +139,9 @@ describe("app shell layout", () => {
       css.includes('.task-organization-more__grid>[data-test-skedpal="task-guests-field"]{min-width:0}')
     );
     assert.ok(
+      css.includes('@media (min-width:768px){.task-organization-more__grid>[data-test-skedpal="task-guests-field"]{grid-column:span 2}}')
+    );
+    assert.ok(
       css.includes('.task-organization-more__grid [data-test-skedpal="task-guests-picker"]{flex-wrap:nowrap}')
     );
     assert.ok(

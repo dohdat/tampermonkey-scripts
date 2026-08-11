@@ -93,6 +93,12 @@ class FakeNode {
     if (selector === "[data-guest-email]" && this.dataset?.guestEmail) {
       return this;
     }
+    if (
+      selector.startsWith(".") &&
+      String(this.className || "").split(/\s+/).includes(selector.slice(1))
+    ) {
+      return this;
+    }
     return this.parentElement?.closest?.(selector) || null;
   }
 }
@@ -159,6 +165,8 @@ describe("calendar create guests", () => {
 
   it("adds guests through the picker dropdown and chip controls", () => {
     const originalDocument = global.document;
+    const picker = new FakeNode("div");
+    picker.className = "calendar-guest-picker";
     const refs = {
       calendarCreateGuests: new FakeNode("input"),
       calendarCreateGuestsEntry: new FakeNode("input"),
@@ -170,6 +178,9 @@ describe("calendar create guests", () => {
       createElement: (tagName) => new FakeNode(tagName)
     };
     try {
+      picker.appendChild(refs.calendarCreateGuestsChips);
+      picker.appendChild(refs.calendarCreateGuestsEntry);
+      picker.appendChild(refs.calendarCreateGuestsMenu);
       const cleanup = setupCalendarGuestPicker(refs);
       refs.calendarCreateGuestsEntry.focus();
       refs.calendarCreateGuestsEntry.value = "Guest@example.com";
@@ -190,11 +201,34 @@ describe("calendar create guests", () => {
         refs.calendarCreateGuestsChips.children[0].children[0].attributes["data-test-skedpal"],
         "calendar-create-guest-chip-label"
       );
+      refs.calendarCreateGuestsChips._listeners.click({ target: refs.calendarCreateGuestsChips });
+      assert.strictEqual(refs.calendarCreateGuests.value, "guest@example.com");
+      refs.calendarCreateGuestsChips._listeners.click({ target: refs.calendarCreateGuestsChips.children[0].children[0] });
+      assert.strictEqual(refs.calendarCreateGuests.value, "guest@example.com");
+      let shellPrevented = false;
+      picker._listeners.mousedown({
+        target: picker,
+        preventDefault: () => { shellPrevented = true; }
+      });
+      assert.strictEqual(shellPrevented, true);
+      assert.strictEqual(global.document.activeElement, refs.calendarCreateGuestsEntry);
+      assert.strictEqual(refs.calendarCreateGuests.value, "guest@example.com");
+      let shellClickPrevented = false;
+      let shellClickStopped = false;
+      picker._listeners.click({
+        target: picker,
+        preventDefault: () => { shellClickPrevented = true; },
+        stopPropagation: () => { shellClickStopped = true; }
+      });
+      assert.strictEqual(shellClickPrevented, true);
+      assert.strictEqual(shellClickStopped, true);
+      assert.strictEqual(refs.calendarCreateGuests.value, "guest@example.com");
       const remove = refs.calendarCreateGuestsChips.children[0].children[1];
       refs.calendarCreateGuestsChips._listeners.click({ target: remove });
       assert.strictEqual(refs.calendarCreateGuests.value, "");
       cleanup();
       assert.strictEqual(refs.calendarCreateGuestsEntry._listeners.input, undefined);
+      assert.strictEqual(picker._listeners.click, undefined);
     } finally {
       global.document = originalDocument;
     }

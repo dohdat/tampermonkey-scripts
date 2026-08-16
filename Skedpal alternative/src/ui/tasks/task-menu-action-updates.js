@@ -7,6 +7,10 @@ import { resolveMergedDateRange } from "../title-date-utils.js";
 import { updateTaskDetailField } from "./task-detail-updates.js";
 import { decodeBulkEditMoveTarget } from "./task-bulk-edit-move.js";
 import { clearSchedulesForActiveHolds } from "./scheduling-hold-clear.js";
+import {
+  buildDurationUpdatePayload,
+  buildMinBlockUpdatePayload
+} from "./task-duration-rules.js";
 
 function findTaskInCache(taskId) {
   if (!taskId) {return null;}
@@ -125,21 +129,17 @@ export async function applyTaskMenuPriorityUpdate(taskId, priorityValue) {
 }
 
 export async function applyTaskMenuDurationUpdate(taskId, durationValue) {
+  const task = findTaskInCache(taskId);
   const durationMin = parseTaskMenuNumber(durationValue);
-  if (!Number.isFinite(durationMin)) {return false;}
-  return updateTaskFromMenu(taskId, { durationMin });
+  if (!task || !Number.isFinite(durationMin)) {return false;}
+  return updateTaskFromMenu(taskId, buildDurationUpdatePayload(task, durationMin));
 }
 
 export async function applyTaskMenuMinDurationUpdate(taskId, minDurationValue) {
   const task = findTaskInCache(taskId);
   const minBlockMin = parseTaskMenuNumber(minDurationValue);
   if (!task || !Number.isFinite(minBlockMin)) {return false;}
-  const durationMin = Number(task.durationMin);
-  const nextMinBlockMin =
-    Number.isFinite(durationMin) && durationMin > 0
-      ? Math.min(minBlockMin, durationMin)
-      : minBlockMin;
-  return updateTaskFromMenu(taskId, { minBlockMin: nextMinBlockMin });
+  return updateTaskFromMenu(taskId, buildMinBlockUpdatePayload(task, minBlockMin));
 }
 
 export async function applyTaskMenuStartFromUpdate(taskId, startFromValue) {

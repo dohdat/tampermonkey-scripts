@@ -11,6 +11,12 @@ import {
 } from "../constants.js";
 import { getPriorityShortLabel } from "./task-priority-dropdown.js";
 import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
+import {
+  buildDurationUpdatePayload,
+  buildMinBlockUpdatePayload,
+  getCurrentMinBlock,
+  isDurationLinked
+} from "./task-duration-rules.js";
 
 const TASK_DETAIL_CUSTOM_DURATION_VALUE = "__custom__";
 const TASK_DETAIL_CUSTOM_DURATION_LABEL = "Custom...";
@@ -240,35 +246,6 @@ export function buildDurationDetailItem({
       select.removeEventListener("input", handleDurationChange);
     }
   };
-}
-
-function getCurrentMinBlock(task) {
-  const currentDuration = Number(task.durationMin) || DEFAULT_TASK_DURATION_MIN;
-  const currentMinBlock = Number(task.minBlockMin);
-  if (Number.isFinite(currentMinBlock) && currentMinBlock > 0) {
-    return Math.min(currentMinBlock, currentDuration);
-  }
-  return Math.min(DEFAULT_TASK_MIN_BLOCK_MIN, currentDuration);
-}
-
-function isDurationLinked(task) {
-  return Number(task.durationMin) === getCurrentMinBlock(task);
-}
-
-function buildDurationUpdatePayload(task, nextDuration) {
-  const updates = { durationMin: nextDuration };
-  if (isDurationLinked(task)) {
-    updates.minBlockMin = nextDuration;
-  }
-  return updates;
-}
-
-function buildMinBlockUpdatePayload(task, nextMinBlock) {
-  const updates = { minBlockMin: nextMinBlock };
-  if (isDurationLinked(task)) {
-    updates.durationMin = nextMinBlock;
-  }
-  return updates;
 }
 
 function getUnlinkedMinBlock(task) {

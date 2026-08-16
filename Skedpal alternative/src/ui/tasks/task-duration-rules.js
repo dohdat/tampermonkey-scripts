@@ -1,3 +1,8 @@
+import {
+  DEFAULT_TASK_DURATION_MIN,
+  DEFAULT_TASK_MIN_BLOCK_MIN
+} from "../constants.js";
+
 export const MIN_BLOCK_EXCEEDS_DURATION_MESSAGE =
   "Min block length cannot be more than duration.";
 
@@ -25,3 +30,31 @@ export function clampMinBlockToDuration(task = {}) {
   };
 }
 
+export function getCurrentMinBlock(task = {}) {
+  const currentDuration = Number(task.durationMin) || DEFAULT_TASK_DURATION_MIN;
+  const currentMinBlock = Number(task.minBlockMin);
+  if (Number.isFinite(currentMinBlock) && currentMinBlock > 0) {
+    return Math.min(currentMinBlock, currentDuration);
+  }
+  return Math.min(DEFAULT_TASK_MIN_BLOCK_MIN, currentDuration);
+}
+
+export function isDurationLinked(task = {}) {
+  return Number(task.durationMin) === getCurrentMinBlock(task);
+}
+
+export function buildDurationUpdatePayload(task, nextDuration) {
+  const updates = { durationMin: nextDuration };
+  if (isDurationLinked(task)) {
+    updates.minBlockMin = nextDuration;
+  }
+  return updates;
+}
+
+export function buildMinBlockUpdatePayload(task, nextMinBlock) {
+  const updates = { minBlockMin: nextMinBlock };
+  if (isDurationLinked(task)) {
+    updates.durationMin = nextMinBlock;
+  }
+  return updates;
+}

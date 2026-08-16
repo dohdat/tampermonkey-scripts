@@ -82,6 +82,48 @@ describe("task menu action updates", () => {
     assert.strictEqual(state.tasksCache.find((entry) => entry.id === task.id)?.priority, 5);
   });
 
+  it("keeps min block linked when the menu changes a linked duration", async () => {
+    const task = {
+      id: "task-menu-linked-duration",
+      title: "Linked duration",
+      priority: 2,
+      durationMin: 30,
+      minBlockMin: 30,
+      section: "section-a",
+      subsection: ""
+    };
+    state.tasksCache = [task];
+    await saveTask(task);
+
+    assert.strictEqual(await applyTaskMenuDurationUpdate(task.id, "60"), true);
+
+    const saved = await getAllTasks();
+    const updated = saved.find((entry) => entry.id === task.id);
+    assert.strictEqual(updated?.durationMin, 60);
+    assert.strictEqual(updated?.minBlockMin, 60);
+  });
+
+  it("keeps duration linked when the menu changes a linked min duration", async () => {
+    const task = {
+      id: "task-menu-linked-min-duration",
+      title: "Linked min duration",
+      priority: 2,
+      durationMin: 30,
+      minBlockMin: 30,
+      section: "section-a",
+      subsection: ""
+    };
+    state.tasksCache = [task];
+    await saveTask(task);
+
+    assert.strictEqual(await applyTaskMenuMinDurationUpdate(task.id, "60"), true);
+
+    const saved = await getAllTasks();
+    const updated = saved.find((entry) => entry.id === task.id);
+    assert.strictEqual(updated?.durationMin, 60);
+    assert.strictEqual(updated?.minBlockMin, 60);
+  });
+
   it("clamps min duration when the menu lowers task duration", async () => {
     const task = {
       id: "task-menu-duration-clamp",

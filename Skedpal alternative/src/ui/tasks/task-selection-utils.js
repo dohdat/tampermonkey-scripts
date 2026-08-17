@@ -305,24 +305,14 @@ function getClosestTarget(target, selector) {
   return target.closest(selector);
 }
 
-function isTaskSelectionToggleTarget(target) {
-  return Boolean(getClosestTarget(target, '[data-test-skedpal="task-complete-btn"], [data-complete-task]'));
-}
-
 function isSelectionGestureModifier(event) {
   return Boolean(event?.shiftKey || event?.metaKey || event?.ctrlKey);
 }
 
-function shouldUseInteractiveTargetForSelection(target, event) {
-  if (!isTaskSelectionToggleTarget(target)) {return false;}
-  return ensureSelectionSet().size > 0 || isSelectionGestureModifier(event);
-}
-
-function isSelectionInteractiveTarget(target, event) {
+function isSelectionInteractiveTarget(target) {
   if (!target) {return false;}
   if (target.isContentEditable) {return true;}
   if (getClosestTarget(target, TASK_NOTES_INTERACTION_SELECTOR)) {return true;}
-  if (shouldUseInteractiveTargetForSelection(target, event)) {return false;}
   return Boolean(getClosestTarget(target, "button, a, input, textarea, select, label"));
 }
 

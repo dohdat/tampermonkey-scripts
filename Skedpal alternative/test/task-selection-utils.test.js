@@ -869,23 +869,23 @@ describe("task selection utils", () => {
     assert.deepStrictEqual([...state.taskSelectionIds], []);
   });
 
-  it("uses the complete button as a selector while task selection is active", () => {
+  it("keeps the selected complete button action available while task selection is active", () => {
     const cards = [createFakeCard("t1"), createFakeCard("t2")];
     domRefs.taskList = createTaskList(cards);
     selectSingleTask("t1");
 
     const handled = handleTaskSelectionClick({
-      target: createTarget({ card: cards[1], completeButton: true }),
+      target: createTarget({ card: cards[0], completeButton: true }),
       ctrlKey: false,
       metaKey: false,
       shiftKey: false,
       defaultPrevented: false
     });
 
-    assert.strictEqual(handled, true);
-    assert.deepStrictEqual([...state.taskSelectionIds], ["t2"]);
-    assert.strictEqual(cards[0].classList.contains("sortable-selected"), false);
-    assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+    assert.strictEqual(handled, false);
+    assert.deepStrictEqual([...state.taskSelectionIds], ["t1"]);
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), true);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), false);
   });
 
   it("handles default-prevented task card clicks from Sortable", () => {

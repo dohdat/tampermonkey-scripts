@@ -185,7 +185,8 @@ const {
 const { mergeReminderEntries } = await import("../src/ui/tasks/task-reminders-helpers.js");
 const {
   TASK_CACHE_UPDATED_EVENT,
-  TASK_DEADLINE_NOTIFICATION_SOURCE
+  TASK_DEADLINE_NOTIFICATION_SOURCE,
+  SCHEDULE_ISSUE_NOTIFICATION_SETTINGS_KEYS
 } = await import("../src/ui/constants.js");
 const { formatLocalDateInputValue } = await import("../src/ui/title-date-utils.js");
 
@@ -972,6 +973,7 @@ describe("tasks actions", () => {
     state.scheduleIssueNotificationsEnabled = false;
     state.needsSchedulingNoticeSignature = "";
     state.needsSchedulingNoticeCount = 0;
+    state.needsSchedulingNoticeRunAt = "";
     repeatStore.lastRepeatSelection = { type: "none" };
   });
 
@@ -1082,6 +1084,43 @@ describe("tasks actions", () => {
       "refresh-repeat-modal",
       "sync-notifications"
     ]);
+  });
+
+  it("hydrates persisted schedule issue notification state when loading tasks", async () => {
+    state.scheduleIssueNotificationsEnabled = false;
+    state.needsSchedulingNoticeSignature = "";
+    state.needsSchedulingNoticeCount = 0;
+    state.needsSchedulingNoticeRunAt = "";
+
+    await loadTasks({
+      getAllTasksFn: async () => [{ id: "task-1" }],
+      getAllTimeMapsFn: async () => [],
+      ensureTaskIdsFn: async (loadedTasks) => loadedTasks,
+      migrateSectionsAndTasksFn: async (loadedTasks) => ({
+        tasks: loadedTasks,
+        settings: {
+          [SCHEDULE_ISSUE_NOTIFICATION_SETTINGS_KEYS.enabled]: true,
+          [SCHEDULE_ISSUE_NOTIFICATION_SETTINGS_KEYS.signature]: "task-1",
+          [SCHEDULE_ISSUE_NOTIFICATION_SETTINGS_KEYS.count]: 1,
+          [SCHEDULE_ISSUE_NOTIFICATION_SETTINGS_KEYS.runAt]: "2026-08-16T12:00:00.000Z"
+        }
+      }),
+      ensureDefaultSectionsPresentFn: async () => {},
+      renderSectionsFn: () => {},
+      renderFavoriteShortcutsFn: () => {},
+      renderTaskSectionOptionsFn: () => {},
+      renderTaskTimeMapOptionsFn: () => {},
+      buildTimeMapsWithUsageCountsFn: () => [],
+      renderTimeMapsFn: () => {},
+      renderTimeMapsAndTasksFn: () => {},
+      refreshOpenRepeatCompleteModalFn: () => {},
+      syncNotificationToggleStateFn: () => {}
+    });
+
+    assert.strictEqual(state.scheduleIssueNotificationsEnabled, true);
+    assert.strictEqual(state.needsSchedulingNoticeSignature, "task-1");
+    assert.strictEqual(state.needsSchedulingNoticeCount, 1);
+    assert.strictEqual(state.needsSchedulingNoticeRunAt, "2026-08-16T12:00:00.000Z");
   });
 
   it("emits a task cache update event after loading tasks", async () => {
@@ -1800,9 +1839,13 @@ describe("tasks actions", () => {
 
   it("tracks needs scheduling notices without showing a banner", () => {
     const notices = [];
+    const persistedSettings = [];
     let syncCount = 0;
     const options = {
       showNotificationBannerFn: (message) => notices.push(message),
+      saveSettingsFn: async (settings) => {
+        persistedSettings.push(settings);
+      },
       syncNotificationToggleStateFn: () => {
         syncCount += 1;
       }
@@ -1817,6 +1860,9 @@ describe("tasks actions", () => {
     assert.strictEqual(state.needsSchedulingNoticeRunAt, "");
     assert.deepStrictEqual(notices, []);
     assert.strictEqual(syncCount, 1);
+    assert.strictEqual(persistedSettings.at(-1)?.scheduleIssueNotificationsEnabled, false);
+    assert.strictEqual(persistedSettings.at(-1)?.needsSchedulingNoticeSignature, "task-a|task-b");
+    assert.strictEqual(persistedSettings.at(-1)?.needsSchedulingNoticeCount, 2);
 
     assert.strictEqual(
       maybeNotifyNeedsSchedulingTasks([{ id: "task-a" }, { id: "task-b" }], options),
@@ -1828,6 +1874,8 @@ describe("tasks actions", () => {
     assert.strictEqual(state.needsSchedulingNoticeSignature, "");
     assert.strictEqual(state.needsSchedulingNoticeCount, 0);
     assert.strictEqual(syncCount, 2);
+    assert.strictEqual(persistedSettings.at(-1)?.needsSchedulingNoticeSignature, "");
+    assert.strictEqual(persistedSettings.at(-1)?.needsSchedulingNoticeCount, 0);
   });
 
   it("tracks a new needs scheduling notice for the same tasks after a later scheduler run", () => {

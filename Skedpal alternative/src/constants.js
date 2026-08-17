@@ -158,6 +158,12 @@ export const DEFAULT_SCHEDULING_HORIZON_DAYS = FOURTEEN;
 export const DEFAULT_SCHEDULE_GROUP_WINDOW_DAYS = DAYS_PER_WEEK;
 export const SCHEDULE_GROUP_WINDOW_DAYS_MIN = ONE;
 export const SCHEDULE_GROUP_WINDOW_DAYS_MAX = SIXTY;
+export const SCHEDULE_ISSUE_NOTIFICATION_SETTINGS_KEYS = Object.freeze({
+  enabled: "scheduleIssueNotificationsEnabled",
+  signature: "needsSchedulingNoticeSignature",
+  count: "needsSchedulingNoticeCount",
+  runAt: "needsSchedulingNoticeRunAt"
+});
 export const STALE_ONE_OFF_TASK_DAYS_DEFAULT = FOURTEEN;
 export const STALE_ONE_OFF_TASK_DAYS_MIN = ONE;
 export const STALE_ONE_OFF_TASK_DAYS_MAX = DAYS_PER_YEAR;

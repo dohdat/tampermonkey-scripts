@@ -22,6 +22,7 @@ import { setupScheduleSummaryInteractions } from "./schedule-summary-interaction
 import {
   clearScheduleIssueNotifications,
   enableScheduleIssueNotifications,
+  hydrateScheduleIssueNotificationState,
   maybeNotifyNeedsSchedulingTasks
 } from "./schedule-summary-notification.js";
 import {
@@ -220,6 +221,7 @@ export async function loadTasks(options = {}) {
     state.settingsCache
   );
   state.settingsCache = { ...state.settingsCache, ...normalizedSettings };
+  hydrateScheduleIssueNotificationState(state.settingsCache);
   await deps.ensureDefaultSectionsPresentFn();
   deps.renderSectionsFn();
   const timeMaps = timeMapsRaw.map(normalizeTimeMap);

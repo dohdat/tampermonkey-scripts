@@ -35,6 +35,16 @@ describe("calendar helpers", () => {
     assert.strictEqual(range.end.getDate(), 10);
   });
 
+  it("builds a full month grid range", () => {
+    const anchor = new Date(2026, 7, 17, 10, 0, 0);
+    const range = getCalendarRange(anchor, "month");
+    assert.strictEqual(range.days, 42);
+    assert.strictEqual(range.start.getMonth(), 6);
+    assert.strictEqual(range.start.getDate(), 26);
+    assert.strictEqual(range.end.getMonth(), 8);
+    assert.strictEqual(range.end.getDate(), 6);
+  });
+
   it("formats calendar titles for day and week", () => {
     const anchor = new Date(2026, 0, 7, 10, 0, 0);
     const dayTitle = getCalendarTitle(anchor, "day");

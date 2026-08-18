@@ -7,6 +7,7 @@ import {
   buildEmptyState,
   renderCalendarGrid
 } from "./calendar-render.js";
+import { renderCalendarMonthGrid } from "./calendar-month-render.js";
 import { updateCalendarTitle, updateViewToggle } from "./calendar-view-ui.js";
 import { focusCalendarEvent } from "./calendar-task-focus.js";
 
@@ -114,11 +115,15 @@ export function renderCalendarFrame(tasks, viewMode, range, splitVisible, update
   const frameData = buildCalendarFrameData(tasks, viewMode, range);
   updateCalendarTitle(viewMode);
   updateViewToggle(viewMode);
-  renderCalendarGrid(range, frameData.events, frameData.timeMapColorById, domRefs.calendarGrid, {
-    splitView: splitVisible,
-    holidayDates: state.settingsCache?.holidayDates
-  });
-  updateNowIndicator();
+  if (viewMode === "month") {
+    renderCalendarMonthGrid(range, frameData.events, frameData.timeMapColorById, domRefs.calendarGrid);
+  } else {
+    renderCalendarGrid(range, frameData.events, frameData.timeMapColorById, domRefs.calendarGrid, {
+      splitView: splitVisible,
+      holidayDates: state.settingsCache?.holidayDates
+    });
+    updateNowIndicator();
+  }
   if (state.calendarFocusTaskId) {
     focusCalendarEvent(state.calendarFocusTaskId, {
       behavior: state.calendarFocusBehavior || "auto",

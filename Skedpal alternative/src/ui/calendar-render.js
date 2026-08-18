@@ -403,7 +403,7 @@ function appendCalendarEventControls(block, { source, event, statusWrap }) {
   block.appendChild(buildPinRibbon(event));
 }
 
-function buildCalendarEventBlock(item, timeMapColorById) {
+export function buildCalendarEventBlock(item, timeMapColorById) {
   const top = (item.startMinutes / MINUTES_PER_HOUR) * HOUR_HEIGHT;
   const height = Math.max(
     TWENTY,
@@ -472,7 +472,7 @@ function sortAllDayEvents(events = []) {
   });
 }
 
-function buildAllDayEventBlock(event, timeMapColorById) {
+export function buildAllDayEventBlock(event, timeMapColorById) {
   const item = { event };
   const block = document.createElement("div");
   block.className = "calendar-event calendar-event--all-day";

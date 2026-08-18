@@ -535,7 +535,10 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="app-shell"][data-active-view="notifications"] [data-test-skedpal="app-header-main"]{max-width:none;margin-left:0;margin-right:0}')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"]{max-width:100%}')
+      css.includes('[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"],')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-main-content"][data-calendar-view-mode="month"]{max-width:100%}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="tasks-view"],')
@@ -1186,12 +1189,14 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="calendar-toolbar-title-wrap"'));
     assert.ok(markup.includes('data-test-skedpal="calendar-toolbar-actions"'));
     assert.ok(markup.includes('data-test-skedpal="calendar-reschedule-slot"'));
+    assert.ok(markup.includes('data-test-skedpal="calendar-view-month"'));
     const toolbarIndex = markup.indexOf('data-test-skedpal="calendar-toolbar"');
     const navGroupIndex = markup.indexOf('data-test-skedpal="calendar-toolbar-nav-group"');
     const sidebarSlotIndex = markup.indexOf('data-test-skedpal="calendar-sidebar-toggle-slot"');
     const todayIndex = markup.indexOf('data-test-skedpal="calendar-today"');
     const titleWrapIndex = markup.indexOf('data-test-skedpal="calendar-toolbar-title-wrap"');
     const viewOnlyIndex = markup.indexOf('data-test-skedpal="calendar-view-day-only"');
+    const monthIndex = markup.indexOf('data-test-skedpal="calendar-view-month"');
     const rescheduleSlotIndex = markup.indexOf('data-test-skedpal="calendar-reschedule-slot"');
     assert.ok(
       toolbarIndex !== -1 &&
@@ -1200,12 +1205,14 @@ describe("app shell layout", () => {
       todayIndex !== -1 &&
       titleWrapIndex !== -1 &&
       viewOnlyIndex !== -1 &&
+      monthIndex !== -1 &&
       rescheduleSlotIndex !== -1
     );
     assert.ok(toolbarIndex < sidebarSlotIndex);
     assert.ok(toolbarIndex < navGroupIndex);
     assert.ok(navGroupIndex < titleWrapIndex);
     assert.ok(sidebarSlotIndex < todayIndex);
+    assert.ok(viewOnlyIndex < monthIndex);
     assert.ok(viewOnlyIndex < rescheduleSlotIndex);
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.ok(css.includes('.calendar-toolbar-actions [data-test-skedpal="calendar-view-day-only"],.calendar-toolbar-actions [data-test-skedpal="reschedule-btn"]{border-radius:var(--radius-ui-sm)}'));

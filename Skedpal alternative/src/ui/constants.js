@@ -19,7 +19,7 @@ export const CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP = "timemap", CALENDAR_EVENT_DE
 export const TASK_AVAILABILITY_DEFAULT_START = "09:00", TASK_AVAILABILITY_DEFAULT_END = "23:59", TIME_MAP_COMPACT_LABEL_THRESHOLD_PERCENT = FOURTEEN;
 export const TIME_MAP_LABEL_HOURS = [ZERO, THREE, SIX, NINE, TWELVE, FIFTEEN, EIGHTEEN, TWENTY_ONE, TWENTY_FOUR];
 export const DATE_PICKER_SUGGESTED_COUNT = THREE;
-export const CALENDAR_ALL_DAY_LABEL = "All day", CALENDAR_ALL_DAY_VISIBLE_LIMIT = ONE, CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT = ONE;
+export const CALENDAR_ALL_DAY_LABEL = "All day", CALENDAR_ALL_DAY_VISIBLE_LIMIT = ONE, CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT = ONE, CALENDAR_MONTH_EVENT_VISIBLE_LIMIT = THREE;
 export const CALENDAR_HOLIDAY_RANGE_MAX_DAYS = 366;
 export const CALENDAR_VIDEO_LINK_DESCRIPTION_PREFIX = "Video link:";
 export const CALENDAR_TASK_BATCH_DRAG_TOOLTIP_PREFIX = "Task Batch: ", CALENDAR_TASK_BATCH_DRAG_TOOLTIP_SUFFIX = ". Drag any linked task to move the batch. Shift-drag to move only this task.";
@@ -571,7 +571,7 @@ export const domRefs = {
   calendarTodayBtn: document.getElementById("calendar-today"),
   calendarDayBtn: document.getElementById("calendar-view-day"),
   calendarThreeBtn: document.getElementById("calendar-view-three"),
-  calendarWeekBtn: document.getElementById("calendar-view-week"),
+  calendarWeekBtn: document.getElementById("calendar-view-week"), calendarMonthBtn: document.getElementById("calendar-view-month"),
   calendarEventModal: document.getElementById("calendar-event-modal"),
   calendarEventModalTitle: document.getElementById("calendar-event-modal-title"),
   calendarEventModalPriority: document.getElementById("calendar-event-modal-priority"),

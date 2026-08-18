@@ -1,3 +1,5 @@
+import { SORT_BEFORE } from "./constants.js";
+
 export function isCalendarSplitVisible(splitWrap) {
   return splitWrap?.dataset?.split === "true";
 }
@@ -29,9 +31,17 @@ export function resolveCalendarNavigationUpdate(
   const {
     getActiveCalendarViewModeFn,
     getCalendarViewStepFn,
-    addCalendarDaysFn
+    addCalendarDaysFn,
+    addCalendarMonthsFn
   } = options;
   const viewMode = getActiveCalendarViewModeFn(splitVisible);
+  if (viewMode === "month" && addCalendarMonthsFn) {
+    const monthStep = direction === "backward" ? SORT_BEFORE : 1;
+    return {
+      nextAnchorDate: addCalendarMonthsFn(anchorDate, monthStep),
+      allowExternalFetch: true
+    };
+  }
   const stepMagnitude = getCalendarViewStepFn(viewMode);
   const step = direction === "backward" ? -stepMagnitude : stepMagnitude;
   return {

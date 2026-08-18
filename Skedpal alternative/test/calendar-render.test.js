@@ -144,6 +144,7 @@ async function installDomStubs() {
   domRefs.calendarDayBtn = new FakeElement("button");
   domRefs.calendarThreeBtn = new FakeElement("button");
   domRefs.calendarWeekBtn = new FakeElement("button");
+  domRefs.calendarMonthBtn = new FakeElement("button");
   return { domRefs, renderCalendar };
 }
 
@@ -947,6 +948,70 @@ describe("calendar render", () => {
     assert.strictEqual(dayCols.length, 1);
     const timedEvents = findByTestId(dayCols[0], "calendar-event");
     assert.strictEqual(timedEvents.length, 0);
+  });
+
+  it("renders month view with compact event rows and overflow", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    state.calendarViewMode = "month";
+    state.calendarAnchorDate = new Date(2026, 7, 17, 0, 0, 0);
+    const tasks = [1, 2, 3, 4].map((index) => ({
+      id: `task-month-${index}`,
+      title: `Month task ${index}`,
+      scheduleStatus: "scheduled",
+      scheduledInstances: [
+        {
+          start: new Date(2026, 7, 18, 8 + index, 0, 0).toISOString(),
+          end: new Date(2026, 7, 18, 9 + index, 0, 0).toISOString(),
+          timeMapId: "tm-month"
+        }
+      ]
+    }));
+    state.tasksTimeMapsCache = [{ id: "tm-month", color: "#22c55e" }];
+    state.calendarExternalEvents = [
+      {
+        id: "ext-month-all-day",
+        calendarId: "cal-month",
+        title: "Month all day",
+        start: new Date(2026, 7, 18, 0, 0, 0),
+        end: new Date(2026, 7, 19, 0, 0, 0),
+        allDay: true,
+        source: "external"
+      }
+    ];
+    const range = getCalendarRange(state.calendarAnchorDate, state.calendarViewMode);
+    const bufferedRange = buildBufferedRange(range);
+    state.calendarExternalRange = bufferedRange;
+    state.calendarExternalRangeKey = buildRangeKey(
+      bufferedRange,
+      state.calendarViewMode,
+      state.settingsCache.googleCalendarIds
+    );
+
+    await renderCalendar(tasks);
+
+    const weekdayRows = findByTestId(domRefs.calendarGrid, "calendar-month-weekdays");
+    const weekdayLabels = findByTestId(domRefs.calendarGrid, "calendar-month-weekday");
+    const monthGrids = findByTestId(domRefs.calendarGrid, "calendar-month-grid");
+    const dayCells = findByTestId(domRefs.calendarGrid, "calendar-month-day");
+    const dayLabels = findByTestId(domRefs.calendarGrid, "calendar-month-day-label");
+    const monthEvents = findByTestId(domRefs.calendarGrid, "calendar-month-event");
+    const monthEventDots = findByTestId(domRefs.calendarGrid, "calendar-month-event-dot");
+    const monthEventTimes = findByTestId(domRefs.calendarGrid, "calendar-event-time");
+    const overflowTriggers = findByTestId(domRefs.calendarGrid, "calendar-month-overflow-trigger");
+    assert.strictEqual(weekdayRows.length, 1);
+    assert.strictEqual(weekdayLabels.length, 7);
+    assert.strictEqual(monthGrids.length, 1);
+    assert.strictEqual(dayCells.length, 42);
+    assert.strictEqual(dayCells[0].dataset.day, "2026-07-26");
+    assert.ok(dayCells[0].className.includes("calendar-month-day--outside"));
+    assert.strictEqual(dayLabels[6].textContent, "Aug 1");
+    assert.strictEqual(monthEvents.length, 5);
+    assert.strictEqual(monthEventDots.length, 4);
+    assert.strictEqual(monthEventTimes[0].textContent, "9am");
+    assert.strictEqual(monthEvents[1].style.height, "");
+    assert.strictEqual(overflowTriggers.length, 1);
+    assert.strictEqual(overflowTriggers[0].textContent, "2 more");
+    assert.strictEqual(domRefs.calendarMonthBtn.className.includes("calendar-view-btn--active"), true);
   });
 
   it("does not wrap split-view all-day events in the sticky header", async () => {

@@ -37,11 +37,25 @@ describe("calendar utils", () => {
     assert.strictEqual(threeRange.start.getHours(), 0);
   });
 
+  it("builds month ranges across the full visible grid", () => {
+    const anchor = new Date("2026-08-17T15:30:00");
+    const range = getCalendarRange(anchor, "month");
+    assert.strictEqual(range.days, 42);
+    assert.strictEqual(range.start.getFullYear(), 2026);
+    assert.strictEqual(range.start.getMonth(), 6);
+    assert.strictEqual(range.start.getDate(), 26);
+    assert.strictEqual(range.end.getFullYear(), 2026);
+    assert.strictEqual(range.end.getMonth(), 8);
+    assert.strictEqual(range.end.getDate(), 6);
+    assert.strictEqual(range.anchorMonth, 7);
+  });
+
   it("builds titles for day, three-day, and default modes", () => {
     const anchor = new Date("2026-01-07T10:00:00");
     const dayTitle = getCalendarTitle(anchor, "day");
     const threeTitle = getCalendarTitle(anchor, "three");
     const defaultTitle = getCalendarTitle(anchor, "week");
+    const monthTitle = getCalendarTitle(anchor, "month");
     assert.strictEqual(dayTitle, anchor.toLocaleDateString(undefined, {
       weekday: "short",
       month: "short",
@@ -50,6 +64,7 @@ describe("calendar utils", () => {
     }));
     assert.ok(threeTitle.includes(" - "));
     assert.strictEqual(defaultTitle, anchor.toLocaleDateString(undefined, { month: "long", year: "numeric" }));
+    assert.strictEqual(monthTitle, defaultTitle);
   });
 
   it("returns stable day keys and parses day keys safely", () => {

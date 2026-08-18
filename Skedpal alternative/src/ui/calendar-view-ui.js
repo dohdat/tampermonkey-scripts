@@ -15,7 +15,8 @@ import { areAnimationsEnabled } from "./theme.js";
 const CALENDAR_VIEW_ANIMATION_ORDER = Object.freeze({
   day: ZERO,
   three: ONE,
-  week: TWO
+  week: TWO,
+  month: THREE
 });
 
 function getCalendarViewAnimationOrder(viewMode) {
@@ -41,7 +42,7 @@ export function updateCalendarTitle(viewMode) {
 }
 
 export function updateViewToggle(viewMode) {
-  const { calendarDayBtn, calendarThreeBtn, calendarWeekBtn } = domRefs;
+  const { calendarDayBtn, calendarThreeBtn, calendarWeekBtn, calendarMonthBtn } = domRefs;
   if (domRefs.appMainContent) {domRefs.appMainContent.dataset.calendarViewMode = viewMode || "day";}
   if (calendarDayBtn) {
     calendarDayBtn.classList.toggle("calendar-view-btn--active", viewMode === "day");
@@ -54,6 +55,9 @@ export function updateViewToggle(viewMode) {
   }
   if (calendarWeekBtn) {
     calendarWeekBtn.classList.toggle("calendar-view-btn--active", viewMode === "week");
+  }
+  if (calendarMonthBtn) {
+    calendarMonthBtn.classList.toggle("calendar-view-btn--active", viewMode === "month");
   }
 }
 

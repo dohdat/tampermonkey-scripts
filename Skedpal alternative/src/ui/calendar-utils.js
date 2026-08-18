@@ -2,6 +2,8 @@ import {
   DAYS_PER_WEEK,
   DEFAULT_TASK_MIN_BLOCK_MIN,
   MINUTES_PER_HOUR,
+  MS_PER_DAY,
+  ONE,
   THREE,
   TWO
 } from "./constants.js";
@@ -24,6 +26,22 @@ function getWeekStartSunday(date) {
   return d;
 }
 
+function getMonthStart(date) {
+  const d = startOfDay(date);
+  d.setDate(ONE);
+  return d;
+}
+
+function getMonthGridStart(date) {
+  return getWeekStartSunday(getMonthStart(date));
+}
+
+function getMonthGridEnd(date) {
+  const d = getMonthStart(date);
+  d.setMonth(d.getMonth() + ONE);
+  return addDays(getWeekStartSunday(d), DAYS_PER_WEEK);
+}
+
 function clampDate(value) {
   const d = value instanceof Date ? new Date(value) : new Date(value || Date.now());
   return Number.isNaN(d.getTime()) ? new Date() : d;
@@ -39,9 +57,18 @@ export function getCalendarRange(anchorDate, viewMode) {
   } else if (viewMode === "three") {
     start = startOfDay(anchor);
     days = THREE;
+  } else if (viewMode === "month") {
+    start = getMonthGridStart(anchor);
+    days = Math.round((getMonthGridEnd(anchor).getTime() - start.getTime()) / MS_PER_DAY);
   }
   const end = addDays(start, days);
-  return { start, end, days };
+  return {
+    start,
+    end,
+    days,
+    anchorMonth: anchor.getMonth(),
+    anchorYear: anchor.getFullYear()
+  };
 }
 
 export function getCalendarTitle(anchorDate, viewMode) {
@@ -82,6 +109,17 @@ export function getDayKey(date) {
 
 export function addCalendarDays(date, days) {
   return addDays(date, days);
+}
+
+export function addCalendarMonths(date, months) {
+  const source = clampDate(date);
+  const d = startOfDay(source);
+  const target = new Date(d);
+  target.setDate(ONE);
+  target.setMonth(target.getMonth() + months);
+  const lastDay = new Date(target.getFullYear(), target.getMonth() + ONE, 0).getDate();
+  target.setDate(Math.min(source.getDate(), lastDay));
+  return target;
 }
 
 export function getMinutesIntoDay(date) {

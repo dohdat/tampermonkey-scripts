@@ -115,7 +115,7 @@ export function updateUrlWithCalendarView(viewMode, options = {}) {
 export function parseCalendarViewFromUrl(defaultView = CALENDAR_DEFAULT_VIEW_MODE) {
   const url = new URL(window.location.href);
   const view = url.searchParams.get("calendarView") || "";
-  const allowed = new Set(["day", "three", "week"]);
+  const allowed = new Set(["day", "three", "week", "month"]);
   return allowed.has(view) ? view : defaultView;
 }
 

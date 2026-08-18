@@ -651,6 +651,9 @@ describe("utils url helpers", () => {
     updateUrlWithCalendarView("week");
     assert.strictEqual(parseCalendarViewFromUrl("day"), "week");
 
+    updateUrlWithCalendarView("month");
+    assert.strictEqual(parseCalendarViewFromUrl("day"), "month");
+
     updateUrlWithCalendarView("");
     assert.strictEqual(parseCalendarViewFromUrl("day"), "day");
   });

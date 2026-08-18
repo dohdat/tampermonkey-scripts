@@ -6,7 +6,7 @@ import {
 } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { persistGoogleCalendarTaskCompletionSettings } from "./google-calendar-task-completion-settings.js";
-import { addCalendarDays, getCalendarRange, getDayKey } from "./calendar-utils.js";
+import { addCalendarDays, addCalendarMonths, getCalendarRange, getDayKey } from "./calendar-utils.js";
 import {
   animateCalendarGridTransition, applyCalendarViewModeAnimation, clearCalendarViewModeAnimation,
   getActiveCalendarViewMode, getCalendarViewStep
@@ -326,7 +326,8 @@ function handleCalendarPrevClick() {
     {
       getActiveCalendarViewModeFn: getActiveCalendarViewMode,
       getCalendarViewStepFn: getCalendarViewStep,
-      addCalendarDaysFn: addCalendarDays
+      addCalendarDaysFn: addCalendarDays,
+      addCalendarMonthsFn: addCalendarMonths
     }
   );
   state.calendarAnchorDate = update.nextAnchorDate;
@@ -343,7 +344,8 @@ function handleCalendarNextClick() {
     {
       getActiveCalendarViewModeFn: getActiveCalendarViewMode,
       getCalendarViewStepFn: getCalendarViewStep,
-      addCalendarDaysFn: addCalendarDays
+      addCalendarDaysFn: addCalendarDays,
+      addCalendarMonthsFn: addCalendarMonths
     }
   );
   state.calendarAnchorDate = update.nextAnchorDate;
@@ -371,6 +373,7 @@ function handleCalendarTodayClick() {
 function handleCalendarDayClick() { setCalendarViewMode("day"); }
 function handleCalendarThreeClick() { setCalendarViewMode("three"); }
 function handleCalendarWeekClick() { setCalendarViewMode("week"); }
+function handleCalendarMonthClick() { setCalendarViewMode("month"); }
 
 export function focusCalendarNow(options = {}) {
   const { behavior = "auto", block = "center" } = options;
@@ -467,7 +470,8 @@ export function cleanupCalendarView() {
     calendarTodayBtn,
     calendarDayBtn,
     calendarThreeBtn,
-    calendarWeekBtn
+    calendarWeekBtn,
+    calendarMonthBtn
   } = domRefs;
   calendarPrevBtn?.removeEventListener?.("click", handleCalendarPrevClick);
   calendarNextBtn?.removeEventListener?.("click", handleCalendarNextClick);
@@ -475,6 +479,7 @@ export function cleanupCalendarView() {
   calendarDayBtn?.removeEventListener?.("click", handleCalendarDayClick);
   calendarThreeBtn?.removeEventListener?.("click", handleCalendarThreeClick);
   calendarWeekBtn?.removeEventListener?.("click", handleCalendarWeekClick);
+  calendarMonthBtn?.removeEventListener?.("click", handleCalendarMonthClick);
   domRefs.calendarGrid?.removeEventListener?.("change", handleCalendarGridChange);
   domRefs.calendarGrid?.removeEventListener?.("keydown", handleCalendarGridKeydown);
   calendarRenderVersion += 1;
@@ -505,7 +510,8 @@ export function initCalendarView() {
     calendarTodayBtn,
     calendarDayBtn,
     calendarThreeBtn,
-    calendarWeekBtn
+    calendarWeekBtn,
+    calendarMonthBtn
   } = domRefs;
 
   calendarPrevBtn?.addEventListener?.("click", handleCalendarPrevClick);
@@ -514,6 +520,7 @@ export function initCalendarView() {
   calendarDayBtn?.addEventListener?.("click", handleCalendarDayClick);
   calendarThreeBtn?.addEventListener?.("click", handleCalendarThreeClick);
   calendarWeekBtn?.addEventListener?.("click", handleCalendarWeekClick);
+  calendarMonthBtn?.addEventListener?.("click", handleCalendarMonthClick);
   domRefs.calendarGrid?.addEventListener?.("change", handleCalendarGridChange);
   domRefs.calendarGrid?.addEventListener?.("keydown", handleCalendarGridKeydown);
   const renderPromise = renderCalendar();

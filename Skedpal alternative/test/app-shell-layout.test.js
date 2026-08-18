@@ -13,6 +13,14 @@ function readProjectFile(...segments) {
 }
 
 describe("app shell layout", () => {
+  it("reveals the task calendar jump button when the task card is hovered", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes(".task-card-shell:hover .task-summary-calendar,\n.task-card-shell:focus-within .task-summary-calendar,\n.task-summary-row:hover .task-summary-calendar,\n.task-summary-row:focus-within .task-summary-calendar{opacity:1;pointer-events:auto}")
+    );
+  });
+
   it("switches the sidebar into overlay mode below the wide-layout breakpoint", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

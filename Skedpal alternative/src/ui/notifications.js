@@ -2,7 +2,8 @@ import {
   SIX_THOUSAND_FIVE_HUNDRED,
   NOTIFICATION_TYPE_ACTIVE,
   NOTIFICATION_TYPE_NEEDS_SCHEDULING,
-  TASK_DEADLINE_NOTIFICATION_SOURCE
+  TASK_DEADLINE_NOTIFICATION_SOURCE,
+  domRefs
 } from "./constants.js";
 import { buildRescheduleFallbackNotificationItem } from "./reschedule-fallback-notification.js";
 import { persistSelectedStaleOneOffSnoozes } from "./notification-stale-snooze.js";
@@ -50,11 +51,8 @@ import {
   scheduleNotificationCenterContentRender
 } from "./notification-center-deferred-render.js";
 import { formatActivityTime } from "./notification-center-format.js";
-
-const NOTIFICATION_CENTER_TAB_NOTIFICATIONS = "notifications";
-const NOTIFICATION_CENTER_TAB_ACTIVITIES = "activities";
+const NOTIFICATION_CENTER_TAB_NOTIFICATIONS = "notifications", NOTIFICATION_CENTER_TAB_ACTIVITIES = "activities";
 const NOTIFICATION_BADGE_CAP = 99;
-
 function setNotificationBannerPosition(banner, position = "bottom") {
   if (!banner?.classList) {return;}
   banner.classList.remove("notification-banner--top");
@@ -163,6 +161,8 @@ function getUnreadNotificationCount() {
     .filter((item) => !isNotificationRead(getNotificationItemReadId(item))).length;
   return taskRowCount + itemCount;
 }
+
+const isNotificationsViewActive = () => domRefs.appShell?.dataset?.activeView === "notifications";
 
 function getNeedsSchedulingAffectedTasks() {
   const noticeCount = Number(state.needsSchedulingNoticeCount) || 0;
@@ -323,9 +323,10 @@ function renderNotificationCenterContent() {
 
 function syncNotificationCenterTabs() {
   const { panel, notificationsTab, activitiesTab } = getNotificationCenterNodes();
+  const shouldShowPanel = state.notificationCenterOpen || isNotificationsViewActive();
   if (panel) {
-    toggleNodeClass(panel, "hidden", !state.notificationCenterOpen);
-    setNodeAttribute(panel, "aria-hidden", state.notificationCenterOpen ? "false" : "true");
+    toggleNodeClass(panel, "hidden", !shouldShowPanel);
+    setNodeAttribute(panel, "aria-hidden", shouldShowPanel ? "false" : "true");
   }
   const showNotifications = state.notificationCenterTab !== NOTIFICATION_CENTER_TAB_ACTIVITIES;
   if (notificationsTab) {
@@ -487,7 +488,7 @@ export function syncNotificationToggleState(options = {}) {
     toggleNodeClass(badge, "bg-[color:var(--color-red-600)]", showCount);
   });
   syncNotificationCenterTabs();
-  if (state.notificationCenterOpen && options.renderContent !== false) {
+  if ((state.notificationCenterOpen || isNotificationsViewActive()) && options.renderContent !== false) {
     renderNotificationCenterContent();
   }
 }

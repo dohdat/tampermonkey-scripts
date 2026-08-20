@@ -272,6 +272,7 @@ describe("notifications", () => {
     state.notificationSelectedReadIds = new Set();
     state.reminderBannerCount = 0;
     state.tasksCache = [];
+    domRefs.appShell = null;
   });
 
   it("detects typing targets", () => {
@@ -990,6 +991,27 @@ describe("notifications", () => {
     openNotificationCenter({ tab: "activities" });
     const meta = findByTestId(content, "notification-center-activity-meta-0");
     assert.strictEqual(meta[0].textContent, "Just now");
+  });
+
+  it("rerenders the active notifications view when schedule issue notices clear", () => {
+    const content = elements.get("notification-center-content");
+    const panel = elements.get("notification-center-panel");
+    const staleChild = new FakeElement("div");
+    staleChild.setAttribute("data-test-skedpal", "stale-notification");
+    content.appendChild(staleChild);
+    domRefs.appShell = { dataset: { activeView: "notifications" } };
+    state.notificationCenterOpen = false;
+    state.scheduleIssueNotificationsEnabled = true;
+    state.needsSchedulingNoticeSignature = "";
+    state.needsSchedulingNoticeCount = 0;
+    state.tasksCache = [];
+
+    syncNotificationToggleState();
+
+    assert.strictEqual(panel.classList.contains("hidden"), false);
+    assert.strictEqual(panel.attributes["aria-hidden"], "false");
+    assert.strictEqual(findByTestId(content, "stale-notification").length, 0);
+    assert.strictEqual(findByTestId(content, "notification-center-empty").length, 1);
   });
 
   it("renders fallback reminder entries, singular summaries, and blank activities", () => {

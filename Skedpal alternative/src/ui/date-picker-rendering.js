@@ -46,6 +46,11 @@ function isSameDate(a, b) {
   );
 }
 
+function isSameDateValue(a, b) {
+  if (!a || !b) {return false;}
+  return isSameDate(a, b);
+}
+
 function createDayPlaceholder() {
   const placeholder = document.createElement("div");
   placeholder.className = "date-picker-day date-picker-day--empty";
@@ -55,8 +60,9 @@ function createDayPlaceholder() {
   return placeholder;
 }
 
-function createDayButton(date, { selectedDate, today }) {
+function createDayButton(date, { selectedDate, today, excludedDate }) {
   const button = document.createElement("button");
+  const isDisabled = isSameDateValue(date, excludedDate);
   button.type = "button";
   button.className = "date-picker-day";
   button.setAttribute("data-date-picker-day", toDateInputValue(date));
@@ -64,6 +70,11 @@ function createDayButton(date, { selectedDate, today }) {
   button.setAttribute("role", "gridcell");
   button.setAttribute("aria-label", formatLongDateLabel(date));
   button.textContent = `${date.getDate()}`;
+  if (isDisabled) {
+    button.disabled = true;
+    button.classList.add("date-picker-day--disabled");
+    button.setAttribute("aria-disabled", "true");
+  }
   if (isSameDate(date, today)) {
     button.classList.add("date-picker-day--today");
     button.setAttribute("aria-current", "date");
@@ -101,9 +112,9 @@ export function renderCalendar(state, nodes) {
   for (let day = 1; day <= daysInMonth; day += 1) {
     const date = new Date(year, monthIndex, day);
     if (fragment) {
-      fragment.appendChild(createDayButton(date, { selectedDate: state.selectedDate, today }));
+      fragment.appendChild(createDayButton(date, { selectedDate: state.selectedDate, today, excludedDate: state.excludedDate }));
     } else {
-      nodes.grid.appendChild(createDayButton(date, { selectedDate: state.selectedDate, today }));
+      nodes.grid.appendChild(createDayButton(date, { selectedDate: state.selectedDate, today, excludedDate: state.excludedDate }));
     }
   }
   if (!fragment) {return;}

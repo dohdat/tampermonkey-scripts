@@ -24,6 +24,24 @@ function resolveFirstScheduledDate(task) {
   return new Date(Math.min(...starts.map((date) => date.getTime())));
 }
 
+function parseScheduledDate(value) {
+  if (!value) {return null;}
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function findScheduledInstance(task, { occurrenceId = "", scheduledStart = "" } = {}) {
+  const scheduledStartDate = parseScheduledDate(scheduledStart);
+  const scheduledStartMs = scheduledStartDate?.getTime();
+  const instances = Array.isArray(task?.scheduledInstances) ? task.scheduledInstances : [];
+  return instances.find((instance) => {
+    if (occurrenceId && instance?.occurrenceId === occurrenceId) {return true;}
+    if (!Number.isFinite(scheduledStartMs)) {return false;}
+    const instanceStart = parseScheduledDate(instance?.start);
+    return Boolean(instanceStart && instanceStart.getTime() === scheduledStartMs);
+  }) || null;
+}
+
 function isRepeatingTask(task) {
   return Boolean(task?.repeat && task.repeat.type !== TASK_REPEAT_NONE);
 }
@@ -60,7 +78,23 @@ function resolveUpcomingOccurrenceTarget(task) {
   };
 }
 
-function resolveCalendarTarget(task) {
+export function resolveRequestedCalendarTarget(task, options = {}) {
+  const scheduledStart = parseScheduledDate(options.scheduledStart);
+  const matchedInstance = findScheduledInstance(task, options);
+  const matchedStart = parseScheduledDate(matchedInstance?.start);
+  const anchorDate = matchedStart || scheduledStart;
+  if (!anchorDate) {return null;}
+  return {
+    anchorDate,
+    occurrenceId: matchedInstance?.occurrenceId || options.occurrenceId || "",
+    dateKey: getLocalDateKey(anchorDate),
+    hasScheduledMatch: Boolean(matchedInstance || task?.scheduledStart)
+  };
+}
+
+function resolveCalendarTarget(task, options = {}) {
+  const requestedTarget = resolveRequestedCalendarTarget(task, options);
+  if (requestedTarget) {return requestedTarget;}
   const occurrenceTarget = resolveUpcomingOccurrenceTarget(task);
   if (occurrenceTarget) {return occurrenceTarget;}
   const scheduledDate = resolveFirstScheduledDate(task);
@@ -73,10 +107,10 @@ function resolveCalendarTarget(task) {
   };
 }
 
-export async function viewTaskOnCalendar(taskId) {
+export async function viewTaskOnCalendar(taskId, options = {}) {
   const task = state.tasksCache.find((entry) => entry.id === taskId);
   if (!task || task.scheduleStatus !== TASK_STATUS_SCHEDULED) {return false;}
-  const target = resolveCalendarTarget(task);
+  const target = resolveCalendarTarget(task, options);
   if (!target?.anchorDate) {return false;}
   switchView("calendar", { calendarAnchorDate: target.anchorDate, focusCalendar: false });
   await renderCalendar(state.tasksCache);

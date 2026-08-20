@@ -166,14 +166,27 @@ function buildViewCalendarLabels(scheduledDate) {
   };
 }
 
+function findScheduledInstanceForStart(task, scheduledDate) {
+  const targetMs = scheduledDate instanceof Date ? scheduledDate.getTime() : Number.NaN;
+  if (!Number.isFinite(targetMs)) {return null;}
+  const instances = Array.isArray(task?.scheduledInstances) ? task.scheduledInstances : [];
+  return instances.find((instance) => {
+    const start = new Date(instance?.start || "");
+    return !Number.isNaN(start.getTime()) && start.getTime() === targetMs;
+  }) || null;
+}
+
 function buildViewCalendarButton(task, scheduledDate) {
   const viewCalendarBtn = document.createElement("button");
   const { tooltip, ariaLabel } = buildViewCalendarLabels(scheduledDate);
+  const scheduledInstance = findScheduledInstanceForStart(task, scheduledDate);
   viewCalendarBtn.type = "button";
   viewCalendarBtn.className = "title-icon-btn task-summary-calendar";
   viewCalendarBtn.setAttribute("data-skedpal-tooltip", tooltip);
   viewCalendarBtn.setAttribute("aria-label", ariaLabel);
   viewCalendarBtn.dataset.viewCalendarTask = task.id;
+  viewCalendarBtn.dataset.viewCalendarStart = scheduledDate.toISOString();
+  viewCalendarBtn.dataset.viewCalendarOccurrenceId = scheduledInstance?.occurrenceId || "";
   viewCalendarBtn.setAttribute("data-test-skedpal", "task-summary-view-calendar");
   viewCalendarBtn.innerHTML = calendarIconSvg;
   return viewCalendarBtn;

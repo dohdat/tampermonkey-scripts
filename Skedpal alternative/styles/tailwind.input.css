@@ -234,6 +234,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .date-picker-day:hover{background:rgba(var(--color-lime-400-rgb),.1)}
 .date-picker-day--today{border-color:rgba(var(--color-lime-400-rgb),.7);color:var(--color-lime-200)}
 .date-picker-day--selected{border-color:var(--color-lime-400);background:rgba(var(--color-lime-400-rgb),.2);color:var(--color-lime-200);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.35)}
+.date-picker-day--disabled,.date-picker-day--disabled:hover{cursor:not-allowed;background:transparent;color:var(--color-slate-600);border-color:transparent;opacity:.55}
 .date-picker-day--empty{visibility:hidden}
 .date-picker-jump{margin-top:var(--space-0-55);padding:var(--space-0-55) var(--space-1);border-radius:var(--size-999px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.6);background:rgba(var(--color-slate-800-rgb),.7);color:var(--color-slate-200);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);transition:background-color var(--motion-base) ease,border-color var(--motion-base) ease,color var(--motion-base) ease}
 .date-picker-jump:hover{color:var(--color-lime-200);background:rgba(var(--color-lime-400-rgb),.1)}

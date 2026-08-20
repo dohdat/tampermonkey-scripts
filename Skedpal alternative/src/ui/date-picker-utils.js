@@ -134,7 +134,7 @@ export function buildHourQuickOptions(baseDate) {
 
 function buildSoonQuickPickOptions(baseDate, options = {}) {
   const todayBase = options.todayBase || baseDate;
-  const entries = [{ label: "Today", date: addDays(todayBase, 0) }];
+  const entries = options.includeToday === false ? [] : [{ label: "Today", date: addDays(todayBase, 0) }];
   entries.push(
     { label: options.nextDayLabel || "Tomorrow", date: addDays(baseDate, 1) },
     { label: "In 3 days", date: addDays(baseDate, THREE) },

@@ -192,6 +192,8 @@ function parseTaskListClick(btn) {
     reviewSectionOrganizationId: btn.dataset.reviewSectionOrganization,
     editId: btn.dataset.edit,
     taskMenuPanelToggleId: btn.dataset.taskMenuPanelToggle,
+    viewCalendarStart: btn.dataset.viewCalendarStart,
+    viewCalendarOccurrenceId: btn.dataset.viewCalendarOccurrenceId,
     setTaskPriorityId: btn.dataset.setTaskPriority,
     priorityValue: btn.dataset.priorityValue,
     setTaskDurationId: btn.dataset.setTaskDuration,
@@ -504,7 +506,10 @@ async function handleTaskActions(action, options = {}) {
     },
     {
       when: Boolean(action.viewCalendarTaskId),
-      run: () => viewTaskOnCalendar(action.viewCalendarTaskId)
+      run: () => viewTaskOnCalendar(action.viewCalendarTaskId, {
+        scheduledStart: action.viewCalendarStart || "",
+        occurrenceId: action.viewCalendarOccurrenceId || ""
+      })
     },
     {
       when: Boolean(action.duplicateTaskId),

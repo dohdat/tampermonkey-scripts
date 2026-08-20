@@ -15,10 +15,12 @@ export function setCalendarEventModalDeferPickerContext(input, value) {
   if (value) {
     input.dataset.datePickerInitialValue = value;
     input.dataset.datePickerQuickBaseValue = value;
+    input.dataset.datePickerExcludedValue = value;
     return;
   }
   delete input.dataset.datePickerInitialValue;
   delete input.dataset.datePickerQuickBaseValue;
+  delete input.dataset.datePickerExcludedValue;
 }
 
 export function bindCalendarEventModalDeferInput(input, onChange, getModal) {

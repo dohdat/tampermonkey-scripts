@@ -1,4 +1,5 @@
 import {
+  addDays,
   addMonths,
   buildQuickPickSections,
   formatLongDateTimeLabel,
@@ -81,6 +82,7 @@ function createDatePickerState() {
     quickPickBaseDate: null,
     usesContextQuickPicks: false,
     timeQuickBaseDate: null,
+    excludedDate: null,
     viewDate: new Date()
   };
 }
@@ -125,6 +127,12 @@ function setSummaryHintVisibility(nodes, visible) {
   nodes.summaryHint.setAttribute("aria-hidden", visible ? "false" : "true");
 }
 
+function setJumpTodayVisibility(nodes, visible) {
+  if (!nodes.jumpBtn) {return;}
+  nodes.jumpBtn.classList?.toggle("hidden", !visible);
+  nodes.jumpBtn.hidden = !visible;
+}
+
 function setDeadlineNotificationPickerVisibility(nodes, input) {
   if (!nodes.deadlineNotificationField) {return;}
   const visible = input?.id === "task-deadline";
@@ -156,7 +164,7 @@ function renderQuickPicks(state, nodes, quickPickMap) {
     const wrap = quickPickMap.get(section.id);
     if (!wrap) {return;}
     const fragment = createFragment(wrap);
-    const options = [...section.options];
+    const options = section.options.filter((option) => !isSameDate(option.date, state.excludedDate));
     const customOption = buildIndefiniteQuickPickOption(state, section.id);
     if (customOption) {
       options.push(customOption);
@@ -232,6 +240,28 @@ function resolveQuickPickBaseDate(input) {
   return parseDatePickerValue(input?.dataset?.datePickerQuickBaseValue || "");
 }
 
+function resolveExcludedDate(input) {
+  return parseDatePickerValue(input?.dataset?.datePickerExcludedValue || "");
+}
+
+function isSameDate(a, b) {
+  if (!a || !b) {return false;}
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+function resolveExcludedInitialSelection(selection, excludedDate, now) {
+  if (!isSameDate(selection.selectedDate, excludedDate)) {return selection;}
+  const fallbackDate = isSameDate(now, excludedDate) ? addDays(excludedDate, 1) : now;
+  return {
+    selectedDate: fallbackDate,
+    selectedValue: toDateInputValue(fallbackDate)
+  };
+}
+
 function setDatePickerOpenAnimationState(nodes, input) {
   if (!nodes?.modal?.dataset) {return;}
   const isOpeningHidden = nodes.modal.classList?.contains?.("hidden");
@@ -246,15 +276,21 @@ function setDatePickerOpenAnimationState(nodes, input) {
 function openDatePicker(state, nodes, quickPickMap, input) {
   if (!input) {return;}
   const now = new Date();
+  const excludedDate = resolveExcludedDate(input);
   state.activeInput = input;
   state.supportsTime = input.dataset.datePickerHours === "true";
   state.timeEnabled = state.supportsTime && valueIncludesTime(input.value);
-  const initialSelection = resolveInitialPickerSelection(input, now, state.supportsTime, state.timeEnabled);
+  const initialSelection = resolveExcludedInitialSelection(
+    resolveInitialPickerSelection(input, now, state.supportsTime, state.timeEnabled),
+    excludedDate,
+    now
+  );
   const quickPickBaseDate = resolveQuickPickBaseDate(input);
   state.selectedDate = initialSelection.selectedDate;
   state.quickPickBaseDate = quickPickBaseDate || now;
   state.usesContextQuickPicks = Boolean(quickPickBaseDate);
   state.timeQuickBaseDate = now;
+  state.excludedDate = excludedDate;
   state.selectedValue = initialSelection.selectedValue;
   state.viewDate = new Date(state.selectedDate.getFullYear(), state.selectedDate.getMonth(), 1);
   nodes.activeInput = input;
@@ -266,6 +302,7 @@ function openDatePicker(state, nodes, quickPickMap, input) {
   updateSummary(state, nodes);
   setFooterVisibility(nodes, true);
   setSummaryHintVisibility(nodes, true);
+  setJumpTodayVisibility(nodes, !isSameDate(now, excludedDate));
   setDeadlineNotificationPickerVisibility(nodes, input);
   setDatePickerOpenAnimationState(nodes, input);
   nodes.modal.classList.remove("hidden");
@@ -280,6 +317,7 @@ function closeDatePicker(state, nodes) {
   delete nodes.modal.dataset.datePickerSkipOpenAnimation;
   setFooterVisibility(nodes, true);
   setSummaryHintVisibility(nodes, true);
+  setJumpTodayVisibility(nodes, true);
   setDeadlineNotificationPickerVisibility(nodes, null);
   if (state.activeInput?.dataset?.reportDelayTask) {
     state.activeInput.dataset.reportDelayTask = "";
@@ -291,6 +329,7 @@ function closeDatePicker(state, nodes) {
   state.quickPickBaseDate = null;
   state.usesContextQuickPicks = false;
   state.timeQuickBaseDate = null;
+  state.excludedDate = null;
   nodes.activeInput = null;
   if (closingInput && typeof Event === "function") {closingInput.dispatchEvent(new Event("date-picker-close", { bubbles: true }));}
 }
@@ -384,6 +423,7 @@ function createDayGridHandler(state, nodes) {
   function onDayGridClick(event) {
     const btn = event.target.closest("[data-date-picker-day]");
     if (!btn) {return;}
+    if (btn.disabled) {return;}
     const date = parseDateInputValue(btn.dataset.datePickerDay);
     if (!date) {return;}
     selectDate(state, nodes, date);
@@ -542,6 +582,7 @@ function buildHandlers(state, nodes, quickPickMap, cleanup) {
   }
 
   function onJumpClick() {
+    if (isSameDate(new Date(), state.excludedDate)) {return;}
     applyJumpToToday(state, nodes);
   }
 

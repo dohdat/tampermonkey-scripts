@@ -355,7 +355,13 @@ describe("task card summary", () => {
 
     const row = buildTaskSummaryRow({
       id: "scheduled-task",
-      scheduledStart
+      scheduledStart,
+      scheduledInstances: [
+        {
+          start: scheduledStart,
+          occurrenceId: "scheduled-task-2026-04-18"
+        }
+      ]
     });
     const viewCalendarButton = row.children.find(
       (child) => child.dataset?.testSkedpal === "task-summary-view-calendar"
@@ -372,6 +378,11 @@ describe("task card summary", () => {
     assert.strictEqual(row.style.marginLeft, "0");
     assert.ok(row.children.some((child) => child.dataset?.testSkedpal === "task-summary-scheduled-time"));
     assert.ok(viewCalendarButton);
+    assert.strictEqual(viewCalendarButton.dataset.viewCalendarStart, scheduledStart);
+    assert.strictEqual(
+      viewCalendarButton.dataset.viewCalendarOccurrenceId,
+      "scheduled-task-2026-04-18"
+    );
     assert.strictEqual(viewCalendarButton.attributes["data-skedpal-tooltip"], expectedTooltip);
     assert.strictEqual(viewCalendarButton.attributes["aria-label"], `View on calendar: ${expectedTooltip}`);
   });

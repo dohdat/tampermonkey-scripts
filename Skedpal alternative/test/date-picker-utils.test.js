@@ -52,6 +52,21 @@ describe("date picker utils", () => {
     assert.strictEqual(toDateInputValue(sections[0].options[0].date), "2026-01-10");
   });
 
+  it("omits today for future-only quick pick sections", () => {
+    const sections = buildQuickPickSections(new Date(2026, 0, 10), {
+      includeToday: false,
+      nextDayLabel: "Next day"
+    });
+    assert.deepStrictEqual(
+      sections[0].options.map((option) => [option.label, toDateInputValue(option.date)]),
+      [
+        ["Next day", "2026-01-11"],
+        ["In 3 days", "2026-01-13"],
+        ["In 5 days", "2026-01-15"]
+      ]
+    );
+  });
+
   it("builds hour quick picks separately from date sections", () => {
     const base = new Date(2026, 0, 10, 10, 15, 0, 0);
     const sections = buildQuickPickSections(base);

@@ -616,7 +616,9 @@ describe("date picker suggested quick picks", () => {
   it("keeps quick pick selections open when manual mode is enabled", () => {
     const originalDocument = global.document;
     const originalEvent = global.Event;
+    const originalDate = global.Date;
     const originalWindow = global.window;
+    let fixedNow = new originalDate(2099, 0, 11, 9, 0, 0);
 
     class FakeElement {
       constructor(tagName = "div") {
@@ -702,6 +704,18 @@ describe("date picker suggested quick picks", () => {
       }
       preventDefault() {}
     };
+    global.Date = class extends originalDate {
+      constructor(...args) {
+        if (args.length === 0) {
+          super(fixedNow.getTime());
+          return;
+        }
+        super(...args);
+      }
+      static now() {
+        return fixedNow.getTime();
+      }
+    };
 
     const modal = new FakeElement("div");
     const subtitle = new FakeElement("div");
@@ -784,7 +798,57 @@ describe("date picker suggested quick picks", () => {
     delete input.dataset.datePickerInitialValue;
     delete input.dataset.datePickerQuickBaseValue;
 
+    input.dataset.datePickerInitialValue = "2099-01-12";
+    input.dataset.datePickerQuickBaseValue = "2099-01-12";
+    input.dataset.datePickerExcludedValue = "2099-01-12";
+    grid.children = [];
+    quickSoon.children = [];
+    quickMonth.children = [];
+    quickLater.children = [];
     input.dispatchEvent(new Event("click", { bubbles: true }));
+    const disabledCurrentDay = grid.children.find(
+      (child) => child.dataset?.datePickerDay === "2099-01-12"
+    );
+    const selectedToday = grid.children.find(
+      (child) => child.dataset?.datePickerDay === "2099-01-11"
+    );
+    assert.strictEqual(disabledCurrentDay?.disabled, true);
+    assert.strictEqual(disabledCurrentDay?.attributes["aria-disabled"], "true");
+    assert.strictEqual(disabledCurrentDay?.classList.contains("date-picker-day--selected"), false);
+    assert.strictEqual(selectedToday?.classList.contains("date-picker-day--selected"), true);
+    assert.deepStrictEqual(
+      quickSoon.children.slice(0, 3).map((child) => [
+        child.children[0]?.textContent,
+        child.dataset.datePickerQuick
+      ]),
+      [
+        ["Today", "2099-01-11"],
+        ["Next day", "2099-01-13"],
+        ["In 3 days", "2099-01-15"]
+      ]
+    );
+    assert.strictEqual(jumpBtn.hidden, false);
+    cancelBtn.dispatchEvent({ type: "click", currentTarget: cancelBtn });
+
+    fixedNow = new originalDate(2099, 0, 12, 9, 0, 0);
+    grid.children = [];
+    quickSoon.children = [];
+    quickMonth.children = [];
+    quickLater.children = [];
+    input.dispatchEvent(new Event("click", { bubbles: true }));
+    const selectedNextDay = grid.children.find(
+      (child) => child.dataset?.datePickerDay === "2099-01-13"
+    );
+    assert.strictEqual(selectedNextDay?.classList.contains("date-picker-day--selected"), true);
+    assert.strictEqual(quickSoon.children.some((child) => child.children[0]?.textContent === "Today"), false);
+    assert.strictEqual(jumpBtn.hidden, true);
+    cancelBtn.dispatchEvent({ type: "click", currentTarget: cancelBtn });
+    delete input.dataset.datePickerInitialValue;
+    delete input.dataset.datePickerQuickBaseValue;
+    delete input.dataset.datePickerExcludedValue;
+
+    input.dispatchEvent(new Event("click", { bubbles: true }));
+    assert.strictEqual(jumpBtn.hidden, false);
     let quickButton = quickSoon.children.find((child) => child.dataset?.datePickerQuick);
     if (!quickButton) {
       quickButton = new FakeElement("button");
@@ -798,6 +862,7 @@ describe("date picker suggested quick picks", () => {
     cleanupDatePicker();
     global.document = originalDocument;
     global.Event = originalEvent;
+    global.Date = originalDate;
     global.window = originalWindow;
   });
 

@@ -278,6 +278,107 @@ describe("task TimeMap overrides UI", () => {
     cleanup();
   });
 
+  it("opens and saves a task record TimeMap override without the task form", async () => {
+    const { state } = await import("../src/ui/state/page-state.js");
+    const {
+      initTaskTimeMapOverrides,
+      openTaskRecordTimeMapOverrideModal
+    } = await import("../src/ui/tasks/task-timemap-overrides.js");
+    const savedUpdates = [];
+    const task = {
+      id: "task-calendar",
+      timeMapIds: ["tm-calendar"],
+      timeMapOverrides: {
+        "tm-calendar": { rules: [{ day: 5, startTime: "13:00", endTime: "15:00" }] }
+      }
+    };
+    state.tasksTimeMapsCache = [{
+      id: "tm-calendar",
+      name: "Non-working hours",
+      color: "#84cc16",
+      rules: [{ day: 5, startTime: "09:00", endTime: "17:00" }]
+    }];
+    const cleanup = initTaskTimeMapOverrides();
+
+    const opened = openTaskRecordTimeMapOverrideModal(task, "tm-calendar", {
+      saveTaskOverridesFn: async (_task, updates) => {
+        savedUpdates.push(updates);
+        Object.assign(task, updates);
+      }
+    });
+    const rows = elements.get("task-timemap-override-day-rows");
+    const block = rows.querySelector("[data-block]");
+    block.dataset.startMinute = "840";
+    block.dataset.endMinute = "960";
+    await elements.get("task-timemap-override-save")._handlers.click();
+
+    assert.strictEqual(opened, true);
+    assert.deepStrictEqual(savedUpdates, [{
+      timeMapOverrides: {
+        "tm-calendar": { rules: [{ day: 5, startTime: "14:00", endTime: "16:00" }] }
+      }
+    }]);
+    assert.deepStrictEqual(task.timeMapIds, ["tm-calendar"]);
+    cleanup();
+  });
+
+  it("opens a task record override through calendar navigation without the task form", async () => {
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { initTaskTimeMapOverrides } = await import("../src/ui/tasks/task-timemap-overrides.js");
+    const {
+      openTaskTimeMapOverrideFromCalendarEventModal
+    } = await import("../src/ui/calendar-event-modal-navigation.js");
+    let closed = false;
+    const task = {
+      id: "task-calendar-nav",
+      timeMapOverrides: {
+        "tm-calendar-nav": { rules: [{ day: 5, startTime: "13:00", endTime: "15:00" }] }
+      }
+    };
+    state.tasksCache = [task];
+    state.tasksTimeMapsCache = [{
+      id: "tm-calendar-nav",
+      name: "Non-working hours",
+      color: "#84cc16",
+      rules: [{ day: 5, startTime: "09:00", endTime: "17:00" }]
+    }];
+    const cleanup = initTaskTimeMapOverrides();
+
+    await openTaskTimeMapOverrideFromCalendarEventModal("task-calendar-nav", "tm-calendar-nav", {
+      onClose: () => { closed = true; }
+    });
+
+    assert.strictEqual(closed, true);
+    assert.strictEqual(elements.get("task-timemap-override-title").textContent, "Non-working hours override");
+    assert.strictEqual(
+      elements.get("task-timemap-override-subtitle").textContent,
+      "Gray ranges use the global TimeMap. Bright ranges override it for this task."
+    );
+    cleanup();
+  });
+
+  it("ignores incomplete calendar TimeMap override navigation payloads", async () => {
+    const {
+      openCalendarEventTimeMapFromCalendarEventModal,
+      openTaskTimeMapOverrideFromCalendarEventModal
+    } = await import("../src/ui/calendar-event-modal-navigation.js");
+    let closed = false;
+    const closeOptions = { onClose: () => { closed = true; } };
+
+    await openTaskTimeMapOverrideFromCalendarEventModal("", "tm-missing", closeOptions);
+    await openTaskTimeMapOverrideFromCalendarEventModal("task-missing", "", closeOptions);
+    await openCalendarEventTimeMapFromCalendarEventModal({ id: "task-missing" }, "", closeOptions);
+
+    assert.strictEqual(closed, false);
+
+    const windowStub = global.window;
+    global.window = undefined;
+    await openTaskTimeMapOverrideFromCalendarEventModal("task-missing", "tm-missing", closeOptions);
+    global.window = windowStub;
+
+    assert.strictEqual(closed, true);
+  });
+
   it("creates a regular TimeMap from an active task override", async () => {
     const { domRefs } = await import("../src/ui/constants.js");
     const { state } = await import("../src/ui/state/page-state.js");

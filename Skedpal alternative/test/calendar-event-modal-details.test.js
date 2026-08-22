@@ -325,8 +325,38 @@ describe("calendar event modal details", () => {
     assert.strictEqual(timeMapRow?.children?.[1], timeMapButton);
     assert.strictEqual(timeMapButton.textContent, "Focus");
     assert.strictEqual(timeMapButton.dataset.timeMapId, "tm-1");
-    timeMapButton.listeners.click({ currentTarget: timeMapButton });
+    let prevented = false;
+    let stopped = false;
+    timeMapButton.listeners.click({
+      currentTarget: timeMapButton,
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => { stopped = true; }
+    });
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(stopped, true);
     assert.deepStrictEqual(action, { type: "timemap", timeMapId: "tm-1" });
+  });
+
+  it("marks overridden TimeMaps in the calendar task details", () => {
+    const container = new FakeElement("div");
+    renderTaskDetailRows(
+      {
+        id: "task-1",
+        durationMin: 45,
+        timeMapOverrides: {
+          "tm-1": { rules: [{ day: 5, startTime: "13:00", endTime: "15:00" }] }
+        }
+      },
+      { timeMapId: "tm-1" },
+      container,
+      null
+    );
+
+    const timeMapButton = findActionButton(container, "timemap");
+    assert.ok(timeMapButton);
+    assert.strictEqual(timeMapButton.textContent, "Focus");
+    assert.strictEqual(timeMapButton.title, "Edit TimeMap override");
+    assert.ok(findByTestId(timeMapButton, "calendar-event-modified-timemap-icon")?.[0]);
   });
 
   it("ignores malformed TimeMap detail actions", () => {

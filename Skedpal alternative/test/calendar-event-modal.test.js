@@ -275,6 +275,7 @@ describe("calendar event modal", () => {
       formatCalendarEventWindow
     } = await import("../src/ui/calendar-event-modal.js"));
     delete globalThis.__skedpalTestCalendarModalDeleteTask;
+    delete window.__skedpalOpenTaskTimeMapOverrideFromModal;
 
     domRefs.calendarEventModal = refs.modal;
     domRefs.calendarEventModalEyebrow = refs.eyebrow;
@@ -400,6 +401,41 @@ describe("calendar event modal", () => {
     assert.ok(btn.attributes["aria-label"]);
     });
     assert.strictEqual(refs.defer.lastDispatched?.type, "click");
+  });
+
+  it("opens the task TimeMap override editor for overridden calendar events", async () => {
+    let openedOverride = null;
+    window.__skedpalOpenTaskTimeMapOverrideFromModal = (payload) => {
+      openedOverride = payload;
+      return true;
+    };
+    state.tasksCache[0].timeMapOverrides = {
+      "tm-1": { rules: [{ day: 5, startTime: "13:00", endTime: "15:00" }] }
+    };
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    openCalendarEventModal(eventMeta);
+    const timeMapValue = findDetailRow(refs.details, "TimeMap")?.children?.[1];
+    assert.strictEqual(timeMapValue?.textContent, "Focus");
+    assert.ok(findByTestId(timeMapValue, "calendar-event-modified-timemap-icon")?.[0]);
+
+    let prevented = false;
+    let stopped = false;
+    await timeMapValue.listeners.click({
+      currentTarget: timeMapValue,
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => { stopped = true; }
+    });
+
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(stopped, true);
+    assert.deepStrictEqual(openedOverride, { taskId: "task-1", timeMapId: "tm-1" });
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
   });
 
   it("renders the checked complete icon when the active task is completed", () => {

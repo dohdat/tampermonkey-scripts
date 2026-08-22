@@ -1,5 +1,6 @@
 import { REPORT_SECTION_TASK_BATCHES } from "./constants.js";
 import { state } from "./state/page-state.js";
+import { hasTaskTimeMapOverride } from "./tasks/task-timemap-overrides-state.js";
 
 function runClose(options = {}) {
   if (typeof options.onClose === "function") {
@@ -60,6 +61,31 @@ export async function openTimeMapEditFromCalendarEventModal(timeMapId, options =
   const { openTimeMapEditById } = await import("./time-maps.js");
   runClose(options);
   await openTimeMapEditById(timeMapId, state.tasksTimeMapsCache || [], { openInPlace: true });
+}
+
+export async function openTaskTimeMapOverrideFromCalendarEventModal(taskId, timeMapId, options = {}) {
+  if (!taskId || !timeMapId) {return;}
+  if (
+    typeof window !== "undefined" &&
+    typeof window.__skedpalOpenTaskTimeMapOverrideFromModal === "function"
+  ) {
+    runClose(options);
+    await window.__skedpalOpenTaskTimeMapOverrideFromModal({ taskId, timeMapId });
+    return;
+  }
+  const { openTaskRecordTimeMapOverrideModal } = await import("./tasks/task-timemap-overrides.js");
+  const task = (state.tasksCache || []).find((entry) => entry?.id === taskId) || null;
+  runClose(options);
+  openTaskRecordTimeMapOverrideModal(task, timeMapId);
+}
+
+export async function openCalendarEventTimeMapFromCalendarEventModal(task, timeMapId, options = {}) {
+  if (!timeMapId) {return;}
+  if (hasTaskTimeMapOverride(task?.timeMapOverrides, timeMapId)) {
+    await openTaskTimeMapOverrideFromCalendarEventModal(task.id, timeMapId, options);
+    return;
+  }
+  await openTimeMapEditFromCalendarEventModal(timeMapId, options);
 }
 
 export async function openTaskBatchesReportFromCalendarEventModal(options = {}) {

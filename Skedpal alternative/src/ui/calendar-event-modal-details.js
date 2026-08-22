@@ -1,15 +1,7 @@
 import { findVideoMeetingUrl, parseExternalEventTitle } from "./calendar-external-title.js";
+import { buildTaskModifiedTimeMapIndicator } from "./calendar-event-icons.js";
 import { buildTaskDetailRows } from "./calendar-event-modal-task-rows.js";
-import {
-  calendarIconSvg,
-  CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE,
-  CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH,
-  closeIconSvg,
-  noteIconSvg,
-  subtaskIconSvg,
-  THREE,
-  TWO
-} from "./constants.js";
+import { calendarIconSvg, CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE, CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, closeIconSvg, noteIconSvg, subtaskIconSvg, THREE, TWO } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
 import { updateTaskNotesDraft } from "./tasks/task-detail-updates.js";
 import { buildTaskNotesActions, buildTaskNotesEditorHolder } from "./tasks/task-card-details.js";
@@ -24,13 +16,7 @@ let detailActionHandler = null;
 let detailDateClearButtons = [];
 let detailDateClearHandler = null;
 let detailNotesEditorCleanups = [];
-const CALENDAR_EVENT_NOTES_SCROLL_CONTROL_CLASSES = Object.freeze([
-  "ce-toolbar__plus",
-  "ce-toolbar__settings-btn",
-  "ce-popover",
-  "ce-conversion-toolbar",
-  "ce-settings"
-]);
+const CALENDAR_EVENT_NOTES_SCROLL_CONTROL_CLASSES = Object.freeze(["ce-toolbar__plus", "ce-toolbar__settings-btn", "ce-popover", "ce-conversion-toolbar", "ce-settings"]);
 
 function pushDetailRow(rows, label, value, extra = {}) {
   if (!value) {return;}
@@ -142,9 +128,7 @@ function buildCalendarEventNotesEditorHolder(task) {
   return holder;
 }
 
-function getParentNode(node) {
-  return node?.parentElement || node?.parentNode || null;
-}
+function getParentNode(node) { return node?.parentElement || node?.parentNode || null; }
 
 function nodeHasClass(node, className) {
   return Boolean(node?.classList?.contains?.(className) || node?.className?.split?.(" ").includes(className));
@@ -201,9 +185,7 @@ function setupCalendarEventNotesScrollPreservation(value) {
     secondFrameId = null;
   }
 
-  function restoreScroll(scrollContainer, scrollTop) {
-    scrollContainer.scrollTop = scrollTop;
-  }
+  function restoreScroll(scrollContainer, scrollTop) { scrollContainer.scrollTop = scrollTop; }
 
   function queueScrollRestore(scrollContainer, scrollTop) {
     clearPendingScrollRestore();
@@ -277,6 +259,7 @@ function appendDetailDateValue(value, row, index) {
   if (!row.clearDateField) {
     value.textContent = row.value;
     value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
+    appendDetailInlineIndicators(value, row);
     return;
   }
   value.classList.add("calendar-event-modal__detail-date-value");
@@ -287,6 +270,11 @@ function appendDetailDateValue(value, row, index) {
   text.setAttribute("data-test-skedpal", `calendar-event-modal-detail-date-text-${index}`);
   value.appendChild(text);
   value.appendChild(buildDetailDateClearButton(row));
+}
+
+function appendDetailInlineIndicators(value, row) {
+  if (!row.modifiedTimeMap) {return;}
+  value.appendChild(buildTaskModifiedTimeMapIndicator());
 }
 
 const TASK_DETAIL_SECTION_ICON_BY_TITLE = Object.freeze({
@@ -453,6 +441,8 @@ function buildExternalDetailRows(event) {
 }
 
 function handleDetailZoomClick(event) {
+  event?.preventDefault?.();
+  event?.stopPropagation?.();
   const target = event?.currentTarget || null;
   if (!target?.dataset) {return;}
   const zoomType = target.dataset.zoomType || "";
@@ -469,6 +459,8 @@ function handleDetailZoomClick(event) {
 }
 
 function handleDetailActionClick(event) {
+  event?.preventDefault?.();
+  event?.stopPropagation?.();
   const target = event?.currentTarget || null;
   if (!target?.dataset || typeof detailActionHandler !== "function") {return null;}
   const actionType = target.dataset.detailActionType || "";

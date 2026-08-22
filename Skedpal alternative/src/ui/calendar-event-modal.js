@@ -42,7 +42,7 @@ import { deferScheduledTaskToDate, toggleTaskCompletionFallback } from "./calend
 import { clearTaskDateFromCalendarModal } from "./calendar-event-modal-date-actions.js";
 import {
   openTaskBatchesReportFromCalendarEventModal,
-  openTimeMapEditFromCalendarEventModal,
+  openCalendarEventTimeMapFromCalendarEventModal,
   zoomFromCalendarEventModal,
   zoomTaskFromCalendarEventModal
 } from "./calendar-event-modal-navigation.js";
@@ -260,7 +260,8 @@ function handleTaskDetailAction(payload) {
     });
   }
   if (payload.type === CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP && payload.timeMapId) {
-    return openTimeMapEditFromCalendarEventModal(payload.timeMapId, {
+    const { activeTask } = getActiveCalendarEventModalState();
+    return openCalendarEventTimeMapFromCalendarEventModal(activeTask, payload.timeMapId, {
       onClose: closeCalendarEventModal
     });
   }

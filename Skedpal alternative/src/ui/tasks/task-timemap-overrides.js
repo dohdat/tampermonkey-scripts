@@ -1,56 +1,23 @@
-import {
-  HOURS_PER_DAY,
-  ONE,
-  ONE_HUNDRED,
-  TIME_MAP_MINUTES_IN_DAY,
-  TIME_MAP_LABEL_HOURS,
-  TASK_TIMEMAP_OVERRIDE_EMPTY_MESSAGE,
-  TWO,
-  domRefs
-} from "../constants.js";
+import { HOURS_PER_DAY, ONE, ONE_HUNDRED, TIME_MAP_MINUTES_IN_DAY, TIME_MAP_LABEL_HOURS, TASK_TIMEMAP_OVERRIDE_EMPTY_MESSAGE, TWO, domRefs } from "../constants.js";
 import { saveTimeMap } from "../../data/db.js";
 import { normalizeTimeMap, uuid } from "../utils.js";
 import { state } from "../state/page-state.js";
 import { pickTimeMapColor } from "../time-map-colors.js";
-import {
-  collectSelectedValues,
-  collectTimeMapRules,
-  renderTimeMapOptions,
-  renderDayRows,
-  renderTaskTimeMapOptions
-} from "../time-maps.js";
-import {
-  buildBulkEditTimeMapOverrideAction,
-  buildSubsectionTimeMapOverrideAction
-} from "../time-map-task-option-action.js";
-import {
-  setupTimeMapTimelineInteractions,
-  setupTimeMapTimelineRowReorderInteractions,
-  timeStringToMinutes
-} from "../time-map-timeline.js";
+import { collectSelectedValues, collectTimeMapRules, renderTimeMapOptions, renderDayRows, renderTaskTimeMapOptions } from "../time-maps.js";
+import { buildBulkEditTimeMapOverrideAction, buildSubsectionTimeMapOverrideAction } from "../time-map-task-option-action.js";
+import { setupTimeMapTimelineInteractions, setupTimeMapTimelineRowReorderInteractions, timeStringToMinutes } from "../time-map-timeline.js";
 import { appendTimeMapBlockRow, removeTimeMapBlockRow } from "../time-map-row-actions.js";
-import {
-  getDuplicatedRulesForSelectedDays,
-  removeTimeMapDay,
-  sortTimeMapDayRows,
-  syncTimeMapDayChips
-} from "../time-map-day-utils.js";
+import { getDuplicatedRulesForSelectedDays, removeTimeMapDay, sortTimeMapDayRows, syncTimeMapDayChips } from "../time-map-day-utils.js";
 import { createTimeMapDayRow } from "../time-map-day-row.js";
 import { handleDuplicateDayPickerClick, setupDuplicateDayPickerOutsideDismiss } from "../time-map-day-duplicate-actions.js";
 import { showTimeMapModal, hideTimeMapModal, initTimeMapModalInteractions } from "../time-map-modal.js";
 import { hideActiveTooltip } from "../tooltip.js";
-import {
-  filterTaskTimeMapOverrides,
-  readBulkEditTimeMapOverrides,
-  readSubsectionTimeMapOverrides,
-  readTaskTimeMapOverrides,
-  writeBulkEditTimeMapOverrides,
-  writeSubsectionTimeMapOverrides,
-  writeTaskTimeMapOverrides
-} from "./task-timemap-overrides-state.js";
+import { normalizeTimeMapOverrides } from "../../core/scheduler/availability-utils.js";
+import { filterTaskTimeMapOverrides, readBulkEditTimeMapOverrides, readSubsectionTimeMapOverrides, readTaskTimeMapOverrides, writeBulkEditTimeMapOverrides, writeSubsectionTimeMapOverrides, writeTaskTimeMapOverrides } from "./task-timemap-overrides-state.js";
 
 let activeTimeMapId = "";
 let activeOverrideContext = "task";
+let activeOverrideTask = null, activeOverrideSaveTaskFn = null;
 
 function getOverrideNodes() {
   return {
@@ -73,21 +40,36 @@ function getActiveTimeMap() {
     .find((timeMap) => String(timeMap.id) === String(activeTimeMapId)) || null;
 }
 
-function isSubsectionOverrideContext() {
-  return activeOverrideContext === "subsection";
-}
-
-function isBulkEditOverrideContext() {
-  return activeOverrideContext === "bulk-edit";
-}
+function isSubsectionOverrideContext() { return activeOverrideContext === "subsection"; }
+function isBulkEditOverrideContext() { return activeOverrideContext === "bulk-edit"; }
+function isTaskRecordOverrideContext() { return activeOverrideContext === "task-record"; }
 
 function readActiveTimeMapOverrides() {
+  if (isTaskRecordOverrideContext()) {return normalizeTimeMapOverrides(activeOverrideTask?.timeMapOverrides);}
   if (isBulkEditOverrideContext()) {return readBulkEditTimeMapOverrides();}
   if (isSubsectionOverrideContext()) {return readSubsectionTimeMapOverrides();}
   return readTaskTimeMapOverrides();
 }
 
-function writeActiveTimeMapOverrides(overrides) {
+async function saveTaskRecordOverrides(overrides, options = {}) {
+  if (!activeOverrideTask?.id) {return;}
+  const normalized = normalizeTimeMapOverrides(overrides);
+  const updates = { timeMapOverrides: normalized };
+  if (Array.isArray(options.selectedIds)) {updates.timeMapIds = options.selectedIds;}
+  if (typeof activeOverrideSaveTaskFn === "function") {
+    await activeOverrideSaveTaskFn(activeOverrideTask, updates);
+  } else {
+    const { updateTaskDetailField } = await import("./task-detail-updates.js");
+    await updateTaskDetailField(activeOverrideTask, updates);
+  }
+  Object.assign(activeOverrideTask, updates);
+}
+
+async function writeActiveTimeMapOverrides(overrides, options = {}) {
+  if (isTaskRecordOverrideContext()) {
+    await saveTaskRecordOverrides(overrides, options);
+    return;
+  }
   if (isBulkEditOverrideContext()) {
     writeBulkEditTimeMapOverrides(overrides);
     return;
@@ -212,31 +194,51 @@ function syncOverrideDayChips(dayChips, rows) {
   });
 }
 
-function openOverrideModal(timeMapId, context = "task") {
+function setActiveOverrideContext(context = "task", options = {}) {
+  activeOverrideContext = ["subsection", "bulk-edit", "task-record"].includes(context) ? context : "task";
+  activeOverrideTask = isTaskRecordOverrideContext() ? options.task || null : null;
+  activeOverrideSaveTaskFn = isTaskRecordOverrideContext() ? options.saveTaskOverridesFn || null : null;
+}
+
+function getOverrideSubtitle() {
+  if (isBulkEditOverrideContext()) {
+    return "Gray ranges use the global TimeMap. Bright ranges override it for tasks updated in this bulk edit.";
+  }
+  if (isSubsectionOverrideContext()) {
+    return "Gray ranges use the global TimeMap. Bright ranges override it for tasks created in this subsection.";
+  }
+  return "Gray ranges use the global TimeMap. Bright ranges override it for this task.";
+}
+
+function openOverrideModal(timeMapId, context = "task", options = {}) {
   hideActiveTooltip();
   activeTimeMapId = String(timeMapId || "");
-  activeOverrideContext = ["subsection", "bulk-edit"].includes(context) ? context : "task";
+  setActiveOverrideContext(context, options);
   const nodes = getOverrideNodes();
   const timeMap = getActiveTimeMap();
-  if (!nodes.rows || !timeMap) {return;}
+  if (!nodes.rows || !timeMap) {return false;}
   nodes.title.textContent = `${timeMap.name || "TimeMap"} override`;
-  if (isBulkEditOverrideContext()) {
-    nodes.subtitle.textContent = "Gray ranges use the global TimeMap. Bright ranges override it for tasks updated in this bulk edit.";
-  } else if (isSubsectionOverrideContext()) {
-    nodes.subtitle.textContent = "Gray ranges use the global TimeMap. Bright ranges override it for tasks created in this subsection.";
-  } else {
-    nodes.subtitle.textContent = "Gray ranges use the global TimeMap. Bright ranges override it for this task.";
-  }
+  nodes.subtitle.textContent = getOverrideSubtitle();
   syncOverrideTimelineHeader();
   renderDayRows(nodes.rows, getEditableRules(timeMap));
   syncOverrideRows(nodes.rows, nodes.dayChips, timeMap);
   showTimeMapModal(nodes.modal, nodes.panel);
+  return true;
+}
+
+export function openTaskTimeMapOverrideModal(timeMapId) { return openOverrideModal(timeMapId, "task"); }
+
+export function openTaskRecordTimeMapOverrideModal(task, timeMapId, options = {}) {
+  if (!task?.id) {return false;}
+  return openOverrideModal(timeMapId, "task-record", { ...options, task });
 }
 
 function closeOverrideModal() {
   const nodes = getOverrideNodes();
   activeTimeMapId = "";
   activeOverrideContext = "task";
+  activeOverrideTask = null;
+  activeOverrideSaveTaskFn = null;
   hideTimeMapModal(nodes.modal, nodes.panel);
 }
 
@@ -260,6 +262,7 @@ function refreshBulkEditTimeMapOptions(selectedOverride = null) {
 }
 
 function refreshActiveTimeMapOptions(selectedOverride = null) {
+  if (isTaskRecordOverrideContext()) {return;}
   if (isBulkEditOverrideContext()) {
     refreshBulkEditTimeMapOptions(selectedOverride);
     return;
@@ -421,7 +424,7 @@ function handleOverrideDayChipsClick(event) {
   syncOverrideRows(nodes.rows, nodes.dayChips, timeMap);
 }
 
-function handleOverrideSaveClick() {
+async function handleOverrideSaveClick() {
   const nodes = getOverrideNodes();
   const timeMap = getActiveTimeMap();
   if (!nodes.rows || !timeMap) {return;}
@@ -432,17 +435,17 @@ function handleOverrideSaveClick() {
   } else {
     overrides[timeMap.id] = { rules: nextRules };
   }
-  writeActiveTimeMapOverrides(overrides);
+  await writeActiveTimeMapOverrides(overrides);
   refreshActiveTimeMapOptions();
   closeOverrideModal();
 }
 
-function handleOverrideResetClick() {
+async function handleOverrideResetClick() {
   const timeMap = getActiveTimeMap();
   if (!timeMap) {return;}
   const overrides = readActiveTimeMapOverrides();
   delete overrides[timeMap.id];
-  writeActiveTimeMapOverrides(overrides);
+  await writeActiveTimeMapOverrides(overrides);
   refreshActiveTimeMapOptions();
   closeOverrideModal();
 }
@@ -468,8 +471,8 @@ export async function createTimeMapFromActiveOverride(options = {}) {
   await loadTasksFn({ reloadTimeMaps: true, renderTimeMapList: true });
   const overrides = readActiveTimeMapOverrides();
   delete overrides[timeMap.id];
-  writeActiveTimeMapOverrides(overrides);
   const selectedIds = replaceActiveSelectionWithTimeMapId(createdTimeMap.id);
+  await writeActiveTimeMapOverrides(overrides, { selectedIds });
   refreshActiveTimeMapOptions(selectedIds);
   closeOverrideModal();
   return createdTimeMap;

@@ -9,6 +9,7 @@ import {
 } from "./constants.js";
 import { extractTaskNotesPlainText, hasTaskNotesContent } from "./tasks/task-notes.js";
 import { getTaskLinkItems } from "./tasks/task-links.js";
+import { hasTaskTimeMapOverride } from "./tasks/task-timemap-overrides-state.js";
 
 function getSectionLabel(sectionId) {
   const match = (state.settingsCache?.sections || []).find((section) => section.id === sectionId);
@@ -26,6 +27,13 @@ function getTimeMapLabel(timeMapId) {
   if (!timeMapId) {return "";}
   const timeMap = (state.tasksTimeMapsCache || []).find((map) => map.id === timeMapId);
   return timeMap?.name || "";
+}
+
+function getTaskTimeMapActionTitle(task, timeMapId) {
+  if (hasTaskTimeMapOverride(task?.timeMapOverrides, timeMapId)) {
+    return "Edit TimeMap override";
+  }
+  return "Edit TimeMap";
 }
 
 function getTimeMapColor(timeMapId) {
@@ -128,7 +136,8 @@ export function buildTaskDetailRows(task, eventMeta) {
   pushDetailRow(rows, "TimeMap", getTimeMapLabel(eventMeta?.timeMapId), {
     actionType: CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP,
     timeMapId: eventMeta?.timeMapId || "",
-    title: "Edit TimeMap",
+    title: getTaskTimeMapActionTitle(task, eventMeta?.timeMapId),
+    modifiedTimeMap: hasTaskTimeMapOverride(task?.timeMapOverrides, eventMeta?.timeMapId),
     textColor: getTimeMapColor(eventMeta?.timeMapId)
   });
   pushDetailRow(rows, "Section", getSectionLabel(task.section), {

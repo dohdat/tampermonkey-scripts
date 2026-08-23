@@ -827,6 +827,71 @@ describe("calendar view", () => {
     });
   });
 
+  it("focuses the current time after switching from month to day view", async () => {
+    const originalWindow = globalThis.window;
+    const originalSetInterval = globalThis.setInterval;
+    const originalClearInterval = globalThis.clearInterval;
+    const originalSetTimeout = globalThis.setTimeout;
+    const originalClearTimeout = globalThis.clearTimeout;
+    const originalScrollIntoView = FakeElement.prototype.scrollIntoView;
+    const focusCalls = [];
+
+    globalThis.window = {
+      location: { href: "https://example.com/?view=calendar&calendarView=month" },
+      history: { replaceState: () => {}, pushState: () => {} },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      requestAnimationFrame: (callback) => {
+        callback();
+        return 1;
+      }
+    };
+    globalThis.setInterval = () => 1;
+    globalThis.clearInterval = () => {};
+    globalThis.setTimeout = () => 1;
+    globalThis.clearTimeout = () => {};
+    globalThis.window.setInterval = globalThis.setInterval;
+    globalThis.window.clearInterval = globalThis.clearInterval;
+    globalThis.window.setTimeout = globalThis.setTimeout;
+    globalThis.window.clearTimeout = globalThis.clearTimeout;
+    FakeElement.prototype.scrollIntoView = function scrollIntoView(options) {
+      if (this.attributes?.["data-test-skedpal"] === "calendar-now-indicator") {
+        focusCalls.push(options);
+      }
+    };
+
+    try {
+      domRefs.appShell.dataset.activeView = "calendar";
+      state.calendarAnchorDate = new Date();
+      await initCalendarView();
+      domRefs.calendarMonthBtn._handlers.click();
+      focusCalls.length = 0;
+
+      domRefs.calendarDayBtn._handlers.click();
+      await Promise.resolve();
+
+      assert.strictEqual(state.calendarViewMode, "day");
+      assert.strictEqual(focusCalls.length > 0, true);
+      assert.deepStrictEqual(focusCalls[0], {
+        block: "center",
+        inline: "nearest",
+        behavior: "auto"
+      });
+    } finally {
+      cleanupCalendarView();
+      globalThis.window = originalWindow;
+      globalThis.setInterval = originalSetInterval;
+      globalThis.clearInterval = originalClearInterval;
+      globalThis.setTimeout = originalSetTimeout;
+      globalThis.clearTimeout = originalClearTimeout;
+      if (originalScrollIntoView) {
+        FakeElement.prototype.scrollIntoView = originalScrollIntoView;
+      } else {
+        delete FakeElement.prototype.scrollIntoView;
+      }
+    }
+  });
+
   it("marks the calendar grid while scrolling and clears it after idle", () => {
     domRefs.appShell.dataset.activeView = "calendar";
 

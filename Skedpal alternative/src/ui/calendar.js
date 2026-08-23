@@ -64,6 +64,7 @@ import { buildTaskCompletionActivityMessage } from "./tasks/task-completion-acti
 import {
   cleanupCalendarScrollPerformanceHandlers, ensureCalendarScrollPerformanceHandlers
 } from "./calendar-scroll-performance.js";
+import { focusCalendarNowAfterRender } from "./navigation-calendar-scroll.js";
 let nowIndicatorTimer = null, calendarViewInitialized = false;
 let calendarRenderVersion = 0, lastCalendarFrameSignature = "";
 const CALENDAR_UI_EXTERNAL_FETCH_OPTIONS = Object.freeze({ calendarUi: true });
@@ -307,6 +308,7 @@ function setCalendarViewMode(viewMode) {
     CALENDAR_DEFAULT_VIEW_MODE
   );
   if (!update) {return;}
+  const shouldFocusNow = update.previousViewMode === "month" && update.nextViewMode !== "month";
   applyCalendarViewModeAnimation(
     update.previousViewMode,
     update.nextViewMode,
@@ -314,7 +316,10 @@ function setCalendarViewMode(viewMode) {
   );
   state.calendarViewMode = update.nextViewMode;
   state.calendarExternalAllowFetch = update.allowExternalFetch;
-  renderCalendar();
+  const renderPromise = renderCalendar();
+  if (shouldFocusNow) {
+    focusCalendarNowAfterRender(renderPromise, isCalendarSplitVisible(), { focusFn: focusCalendarNow });
+  }
 }
 function handleCalendarPrevClick() {
   const splitVisible = isCalendarSplitVisible();

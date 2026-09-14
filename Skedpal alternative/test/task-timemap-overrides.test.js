@@ -335,22 +335,29 @@ describe("task TimeMap overrides UI", () => {
       rules: [{ day: 5, startTime: "09:00", endTime: "17:00" }]
     }];
     const cleanup = initTaskTimeMapOverrides();
+    let saveError = new Error("storage unavailable");
 
     openTaskRecordTimeMapOverrideModal(
       { id: "task-save-error", timeMapOverrides: {} },
       "tm-save-error",
       {
         saveTaskOverridesFn: async () => {
-          throw new Error("storage unavailable");
+          throw saveError;
         }
       }
     );
     const saveButton = elements.get("task-timemap-override-save");
     await saveButton._handlers.click();
 
-    assert.deepStrictEqual(alerts, ["Could not save TimeMap override. Try again."]);
+    assert.deepStrictEqual(alerts, ["Could not save TimeMap override: storage unavailable"]);
     assert.strictEqual(elements.get("task-timemap-override-modal").classList.contains("hidden"), false);
     assert.strictEqual(saveButton.disabled, false);
+    saveError = "quota exceeded";
+    await saveButton._handlers.click();
+    assert.deepStrictEqual(alerts, [
+      "Could not save TimeMap override: storage unavailable",
+      "Could not save TimeMap override: quota exceeded"
+    ]);
     cleanup();
   });
 

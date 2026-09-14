@@ -44,6 +44,10 @@ function isSubsectionOverrideContext() { return activeOverrideContext === "subse
 function isBulkEditOverrideContext() { return activeOverrideContext === "bulk-edit"; }
 function isTaskRecordOverrideContext() { return activeOverrideContext === "task-record"; }
 
+function getOverrideSaveErrorMessage(error) {
+  return String(error?.message || error);
+}
+
 function readActiveTimeMapOverrides() {
   if (isTaskRecordOverrideContext()) {return normalizeTimeMapOverrides(activeOverrideTask?.timeMapOverrides);}
   if (isBulkEditOverrideContext()) {return readBulkEditTimeMapOverrides();}
@@ -442,7 +446,7 @@ async function handleOverrideSaveClick() {
     closeOverrideModal();
   } catch (error) {
     console.error("Failed to save TimeMap override.", error);
-    alert("Could not save TimeMap override. Try again.");
+    alert(`Could not save TimeMap override: ${getOverrideSaveErrorMessage(error)}`);
   } finally {
     if (nodes.saveBtn) {nodes.saveBtn.disabled = false;}
   }

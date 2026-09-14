@@ -150,6 +150,7 @@ function buildTaskActionSubmenuOptionButton({
   active = false,
   disabled = false,
   indentLevel = 0,
+  destructive = false,
   color = "",
   contentNode = null
 }) {
@@ -169,16 +170,16 @@ function buildTaskActionSubmenuOptionButton({
     btn.textContent = "";
     btn.appendChild(contentNode);
   }
-  if (color) {
-    btn.style.color = color;
+  if (color || destructive) {
+    btn.style.color = color || themeColors.red400;
   }
   if (disabled) {
     btn.style.opacity = "0.5";
     btn.style.cursor = "not-allowed";
   }
   if (active) {
-    btn.style.borderColor = themeColors.lime400;
-    btn.style.backgroundColor = `${themeColors.slate800}d9`;
+    btn.style.borderColor = destructive ? themeColors.red400 : themeColors.lime400;
+    btn.style.backgroundColor = destructive ? `${themeColors.red400}26` : `${themeColors.slate800}d9`;
     btn.setAttribute("aria-pressed", "true");
   }
   return btn;
@@ -372,7 +373,7 @@ function getTaskMenuDateKey(value) {
 
 function buildDateTaskMenuOptions({ task, field, datasetKey, valueKey, testPrefix }) {
   const currentKey = getTaskMenuDateKey(task?.[field]);
-  const options = TASK_DATE_QUICK_OPTIONS.map((option) => {
+  const buildOption = (option) => {
     const value = buildTaskMenuDateValue(option.offsetDays);
     const optionKey = option.offsetDays === null ? "" : getTaskMenuDateKey(value);
     const suffix = option.offsetDays === null ? "clear" : `${option.offsetDays}-days`;
@@ -383,9 +384,14 @@ function buildDateTaskMenuOptions({ task, field, datasetKey, valueKey, testPrefi
         [valueKey]: value
       },
       testAttr: `${testPrefix}-option-${suffix}`,
-      active: currentKey === optionKey
+      active: option.offsetDays !== null && currentKey === optionKey,
+      destructive: option.offsetDays === null
     });
-  });
+  };
+  const clearOption = TASK_DATE_QUICK_OPTIONS.find((option) => option.offsetDays === null);
+  const options = TASK_DATE_QUICK_OPTIONS
+    .filter((option) => option.offsetDays !== null)
+    .map(buildOption);
   const pickerDatasetKey =
     field === "startFrom" ? "openTaskStartFromPicker" : "openTaskDeadlinePicker";
   options.push(buildTaskActionSubmenuOptionButton({
@@ -395,6 +401,9 @@ function buildDateTaskMenuOptions({ task, field, datasetKey, valueKey, testPrefi
     },
     testAttr: `${testPrefix}-option-picker`
   }));
+  if (clearOption && currentKey) {
+    options.push(buildOption(clearOption));
+  }
   return options;
 }
 

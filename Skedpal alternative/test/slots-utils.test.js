@@ -32,9 +32,13 @@ describe("slots utils", () => {
         { days: [], startTime: "09:00", endTime: "17:00" },
         { days: [1], startTime: "18:00", endTime: "09:00" },
         { days: [2], startTime: "24:00", endTime: "25:00" },
+        { days: [3], startTime: "22:00", endTime: "24:00" },
         { days: ["bad", 8], startTime: 9, endTime: "10:00" }
       ]),
-      [{ days: [0, 6], startTime: "09:00", endTime: "17:00" }]
+      [
+        { days: [0, 6], startTime: "09:00", endTime: "17:00" },
+        { days: [3], startTime: "22:00", endTime: "24:00" }
+      ]
     );
   });
 
@@ -383,6 +387,24 @@ describe("slots utils", () => {
       { "tm-1": { rules: [{ day: 6, startTime: "09:00", endTime: "18:00" }] } }
     );
     assert.deepStrictEqual([constrained[0].start.getHours(), constrained[0].end.getHours()], [9, 18]);
+  });
+
+  it("preserves and applies task TimeMap overrides ending at midnight", () => {
+    const overrides = normalizeTimeMapOverrides({
+      "tm-1": { rules: [{ day: 6, startTime: "22:00", endTime: "24:00" }] }
+    });
+    assert.deepStrictEqual(overrides, {
+      "tm-1": { rules: [{ day: 6, startTime: "22:00", endTime: "24:00" }] }
+    });
+
+    const constrained = applyTimeMapOverridesToSlots(
+      [slot("2026-01-03T00:00:00.000", "2026-01-04T00:00:00.000", { timeMapId: "tm-1" })],
+      overrides
+    );
+    assert.deepStrictEqual(
+      [constrained[0].start.getHours(), constrained[0].end.getHours(), constrained[0].end.getDate()],
+      [22, 0, 4]
+    );
   });
 
   it("applies placement removals cumulatively", () => {

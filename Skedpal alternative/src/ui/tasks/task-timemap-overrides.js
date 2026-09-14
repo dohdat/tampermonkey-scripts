@@ -428,16 +428,24 @@ async function handleOverrideSaveClick() {
   const nodes = getOverrideNodes();
   const timeMap = getActiveTimeMap();
   if (!nodes.rows || !timeMap) {return;}
-  const nextRules = collectTimeMapRules(nodes.rows);
-  const overrides = readActiveTimeMapOverrides();
-  if (getRuleKey(nextRules) === getRuleKey(timeMap.rules)) {
-    delete overrides[timeMap.id];
-  } else {
-    overrides[timeMap.id] = { rules: nextRules };
+  if (nodes.saveBtn) {nodes.saveBtn.disabled = true;}
+  try {
+    const nextRules = collectTimeMapRules(nodes.rows);
+    const overrides = readActiveTimeMapOverrides();
+    if (getRuleKey(nextRules) === getRuleKey(timeMap.rules)) {
+      delete overrides[timeMap.id];
+    } else {
+      overrides[timeMap.id] = { rules: nextRules };
+    }
+    await writeActiveTimeMapOverrides(overrides);
+    refreshActiveTimeMapOptions();
+    closeOverrideModal();
+  } catch (error) {
+    console.error("Failed to save TimeMap override.", error);
+    alert("Could not save TimeMap override. Try again.");
+  } finally {
+    if (nodes.saveBtn) {nodes.saveBtn.disabled = false;}
   }
-  await writeActiveTimeMapOverrides(overrides);
-  refreshActiveTimeMapOptions();
-  closeOverrideModal();
 }
 
 async function handleOverrideResetClick() {

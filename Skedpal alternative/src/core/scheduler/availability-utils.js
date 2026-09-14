@@ -2,25 +2,18 @@ import {
   DAYS_PER_WEEK,
   HOURS_PER_DAY,
   MINUTES_PER_HOUR,
+  TWO,
   ZERO
 } from "../../constants.js";
 
-function parseAvailabilityTime(value) {
+function parseAvailabilityTime(value, allowEndOfDay = false) {
   if (typeof value !== "string") {return null;}
-  const match = value.match(/^(\d{2}):(\d{2})$/);
-  if (!match) {return null;}
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  if (
-    !Number.isInteger(hours) ||
-    !Number.isInteger(minutes) ||
-    hours < ZERO ||
-    hours >= HOURS_PER_DAY ||
-    minutes < ZERO ||
-    minutes >= MINUTES_PER_HOUR
-  ) {
-    return null;
+  if (value === `${String(HOURS_PER_DAY).padStart(TWO, "0")}:00`) {
+    return allowEndOfDay ? HOURS_PER_DAY * MINUTES_PER_HOUR : null;
   }
+  const match = value.match(/^(?:[01]\d|2[0-3]):[0-5]\d$/u);
+  if (!match) {return null;}
+  const [hours, minutes] = value.split(":").map(Number);
   return hours * MINUTES_PER_HOUR + minutes;
 }
 
@@ -38,7 +31,7 @@ export function normalizeAvailabilityRules(rules = []) {
     .map((rule) => {
       const days = normalizeAvailabilityDays(rule?.days);
       const startMinutes = parseAvailabilityTime(rule?.startTime);
-      const endMinutes = parseAvailabilityTime(rule?.endTime);
+      const endMinutes = parseAvailabilityTime(rule?.endTime, true);
       if (!days.length || startMinutes === null || endMinutes === null || startMinutes >= endMinutes) {
         return null;
       }
@@ -57,7 +50,7 @@ function normalizeTimeMapOverrideRules(rules = []) {
     .map((rule) => {
       const day = Number(rule?.day);
       const startMinutes = parseAvailabilityTime(rule?.startTime);
-      const endMinutes = parseAvailabilityTime(rule?.endTime);
+      const endMinutes = parseAvailabilityTime(rule?.endTime, true);
       if (
         !Number.isInteger(day) ||
         day < ZERO ||
@@ -128,7 +121,7 @@ export function applyAvailabilityRulesToSlots(slots = [], rules = []) {
     normalizedRules.forEach((rule) => {
       if (!rule.days.includes(slotDay)) {return;}
       const startMinutes = parseAvailabilityTime(rule.startTime);
-      const endMinutes = parseAvailabilityTime(rule.endTime);
+      const endMinutes = parseAvailabilityTime(rule.endTime, true);
       const ruleStart = buildRuleDate(slot.start, startMinutes);
       const ruleEnd = buildRuleDate(slot.start, endMinutes);
       const start = new Date(Math.max(slot.start.getTime(), ruleStart.getTime()));

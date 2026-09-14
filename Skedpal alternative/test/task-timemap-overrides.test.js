@@ -322,6 +322,38 @@ describe("task TimeMap overrides UI", () => {
     cleanup();
   });
 
+  it("warns and keeps the override modal open when saving fails", async () => {
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { initTaskTimeMapOverrides, openTaskRecordTimeMapOverrideModal } =
+      await import("../src/ui/tasks/task-timemap-overrides.js");
+    const alerts = [];
+    global.alert = (message) => alerts.push(message);
+    state.tasksTimeMapsCache = [{
+      id: "tm-save-error",
+      name: "Non-working hours",
+      color: "#84cc16",
+      rules: [{ day: 5, startTime: "09:00", endTime: "17:00" }]
+    }];
+    const cleanup = initTaskTimeMapOverrides();
+
+    openTaskRecordTimeMapOverrideModal(
+      { id: "task-save-error", timeMapOverrides: {} },
+      "tm-save-error",
+      {
+        saveTaskOverridesFn: async () => {
+          throw new Error("storage unavailable");
+        }
+      }
+    );
+    const saveButton = elements.get("task-timemap-override-save");
+    await saveButton._handlers.click();
+
+    assert.deepStrictEqual(alerts, ["Could not save TimeMap override. Try again."]);
+    assert.strictEqual(elements.get("task-timemap-override-modal").classList.contains("hidden"), false);
+    assert.strictEqual(saveButton.disabled, false);
+    cleanup();
+  });
+
   it("opens a task record override through calendar navigation without the task form", async () => {
     const { state } = await import("../src/ui/state/page-state.js");
     const { initTaskTimeMapOverrides } = await import("../src/ui/tasks/task-timemap-overrides.js");

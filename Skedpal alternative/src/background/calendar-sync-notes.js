@@ -3,6 +3,10 @@ import {
   SIXTEEN
 } from "../constants.js";
 import { renderTaskNotesEditorJsHtml } from "../ui/tasks/task-notes-editorjs-data.js";
+import {
+  getTaskLinkItems,
+  getTaskLinkLabel
+} from "../ui/tasks/task-links.js";
 
 function decodeSyncNotesEntities(value) {
   return String(value || "")
@@ -32,6 +36,19 @@ function sanitizeSyncNotesHref(value) {
   } catch {
     return "";
   }
+}
+
+function escapeSyncNotesHtml(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function normalizeTaskLinkHref(value) {
+  const safeHref = sanitizeSyncNotesHref(value);
+  if (!safeHref) {return "";}
+  return /^[a-z][a-z0-9+.-]*:/i.test(safeHref) ? safeHref : `https://${safeHref}`;
 }
 
 function extractSyncNotesAnchorHref(attributes) {
@@ -115,10 +132,31 @@ function extractTaskNotesSyncDescription(value) {
   return decodeSyncNotesEntities(text);
 }
 
+function formatTaskLinkDescription(link, index, useHtml) {
+  const prefix = index === 0 ? "Link" : `Link ${index + 1}`;
+  const url = String(link?.url || "").trim();
+  const href = normalizeTaskLinkHref(url);
+  if (!url || !href) {return "";}
+  const label = getTaskLinkLabel(link, "");
+  const text = label ? `${label} - ${url}` : url;
+  if (!useHtml) {return `${prefix}: ${text}`;}
+  return `${escapeSyncNotesHtml(prefix)}: ` +
+    `<a href="${escapeSyncNotesHtml(href)}">${escapeSyncNotesHtml(text)}</a>`;
+}
+
+function buildTaskLinksSyncDescription(task, useHtml) {
+  return getTaskLinkItems(task)
+    .map((link, index) => formatTaskLinkDescription(link, index, useHtml))
+    .filter(Boolean)
+    .join(useHtml ? "<br>" : "\n");
+}
+
 export function buildTaskEventDescription(task) {
   const notesText = extractTaskNotesSyncDescription(task?.notes || "");
+  const useHtml = looksLikeSyncNotesHtml(notesText);
+  const linksText = buildTaskLinksSyncDescription(task, useHtml);
   const sourceLine = `source=${GOOGLE_CALENDAR_SKEDPAL_SOURCE}`;
-  if (!notesText) {return sourceLine;}
-  if (looksLikeSyncNotesHtml(notesText)) {return `${notesText}<br><br>${sourceLine}`;}
-  return `${notesText}\n\n${sourceLine}`;
+  const body = [notesText, linksText].filter(Boolean).join(useHtml ? "<br><br>" : "\n\n");
+  if (!body) {return sourceLine;}
+  return useHtml ? `${body}<br><br>${sourceLine}` : `${body}\n\n${sourceLine}`;
 }

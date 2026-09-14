@@ -369,6 +369,60 @@ describe("calendar sync planning", () => {
     );
   });
 
+  it("includes task links in synced descriptions and updates stale events", () => {
+    const now = new Date("2026-01-07T00:00:00Z");
+    const settings = {
+      schedulingHorizonDays: 2,
+      googleCalendarTaskSettings: {
+        "cal-1": { syncScheduledEvents: true, syncDays: 2 }
+      }
+    };
+    const tasks = [
+      {
+        id: "task-link",
+        title: "Read rollout",
+        link: "[Rollout notes](https://example.com/rollout)\nhttps://example.com/spec",
+        completed: false,
+        scheduleStatus: "scheduled",
+        scheduledInstances: [
+          { start: "2026-01-07T12:00:00Z", end: "2026-01-07T13:00:00Z" }
+        ]
+      }
+    ];
+    const existingEventsByCalendar = new Map([
+      [
+        "cal-1",
+        [
+          {
+            id: "evt-link",
+            title: "Read rollout",
+            description: "source=personal-skedpal",
+            start: new Date("2026-01-07T12:00:00Z"),
+            end: new Date("2026-01-07T13:00:00Z"),
+            extendedProperties: {
+              private: {
+                skedpalInstanceId: "task-link:index:0"
+              }
+            }
+          }
+        ]
+      ]
+    ]);
+    const plan = buildCalendarSyncPlan({
+      tasks,
+      settings,
+      now,
+      existingEventsByCalendar
+    });
+    assert.strictEqual(plan.length, 1);
+    assert.strictEqual(plan[0].eventId, "evt-link");
+    assert.strictEqual(plan[0].skip, false);
+    assert.strictEqual(
+      plan[0].description,
+      "Link: Rollout notes - https://example.com/rollout\nLink 2: https://example.com/spec\n\nsource=personal-skedpal"
+    );
+  });
+
   it("preserves rich task note formatting in synced descriptions without raw list tags", () => {
     const now = new Date("2026-01-07T00:00:00Z");
     const settings = {

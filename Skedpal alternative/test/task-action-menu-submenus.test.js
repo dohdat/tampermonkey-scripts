@@ -143,7 +143,7 @@ describe("task action menu submenus", () => {
     assert.strictEqual(minDurationPanel.style.overflowY, undefined);
   });
 
-  it("builds start-from and due date submenus with clear and preset options", () => {
+  it("builds start-from and due date submenus without clear when dates are empty", () => {
     const [startWrap] = buildStartFromTaskMenuItem({
       id: "task-date",
       startFrom: null
@@ -157,17 +157,21 @@ describe("task action menu submenus", () => {
     const startTomorrow = findByTestAttr(startWrap, "task-menu-start-from-option-1-days");
     const startTwoWeeks = findByTestAttr(startWrap, "task-menu-start-from-option-14-days");
     const startPicker = findByTestAttr(startWrap, "task-menu-start-from-option-picker");
+    const startPanel = findByTestAttr(startWrap, "task-menu-start-from-panel");
     const dueToggle = findByTestAttr(dueWrap, "task-menu-due");
     const dueClear = findByTestAttr(dueWrap, "task-menu-due-option-clear");
     const dueTwoWeeks = findByTestAttr(dueWrap, "task-menu-due-option-14-days");
     const duePicker = findByTestAttr(dueWrap, "task-menu-due-option-picker");
+    const duePanel = findByTestAttr(dueWrap, "task-menu-due-panel");
 
     assert.ok(startToggle);
     assert.ok(startToggle.innerHTML.includes("Start from"));
     assert.ok(startToggle.innerHTML.includes("None"));
-    assert.strictEqual(startClear.dataset.setTaskStartFrom, "task-date");
-    assert.strictEqual(startClear.dataset.startFromValue, "");
-    assert.strictEqual(startClear.attributes["aria-pressed"], "true");
+    assert.deepStrictEqual(
+      startPanel.children.map((option) => option.textContent),
+      ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom..."]
+    );
+    assert.strictEqual(startClear, null);
     assert.strictEqual(startTomorrow.dataset.setTaskStartFrom, "task-date");
     assert.ok(startTomorrow.dataset.startFromValue);
     assert.strictEqual(startTwoWeeks.dataset.setTaskStartFrom, "task-date");
@@ -176,12 +180,49 @@ describe("task action menu submenus", () => {
     assert.strictEqual(startPicker.textContent, "Custom...");
     assert.ok(dueToggle);
     assert.ok(dueToggle.innerHTML.includes("Due"));
-    assert.strictEqual(dueClear.dataset.setTaskDeadline, "task-date");
-    assert.strictEqual(dueClear.dataset.deadlineValue, "");
+    assert.deepStrictEqual(
+      duePanel.children.map((option) => option.textContent),
+      ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom..."]
+    );
+    assert.strictEqual(dueClear, null);
     assert.strictEqual(dueTwoWeeks.dataset.setTaskDeadline, "task-date");
     assert.ok(dueTwoWeeks.dataset.deadlineValue);
     assert.strictEqual(duePicker.dataset.openTaskDeadlinePicker, "task-date");
     assert.strictEqual(duePicker.textContent, "Custom...");
+  });
+
+  it("puts destructive clear last when start-from and due dates exist", () => {
+    const existingDate = new Date();
+    existingDate.setDate(existingDate.getDate() + 30);
+    const [startWrap] = buildStartFromTaskMenuItem({
+      id: "task-date",
+      startFrom: existingDate.toISOString()
+    });
+    const [dueWrap] = buildDueTaskMenuItem({
+      id: "task-date",
+      deadline: existingDate.toISOString()
+    });
+    const startPanel = findByTestAttr(startWrap, "task-menu-start-from-panel");
+    const startClear = findByTestAttr(startWrap, "task-menu-start-from-option-clear");
+    const duePanel = findByTestAttr(dueWrap, "task-menu-due-panel");
+    const dueClear = findByTestAttr(dueWrap, "task-menu-due-option-clear");
+
+    assert.deepStrictEqual(
+      startPanel.children.map((option) => option.textContent),
+      ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom...", "Clear"]
+    );
+    assert.strictEqual(startClear.dataset.setTaskStartFrom, "task-date");
+    assert.strictEqual(startClear.dataset.startFromValue, "");
+    assert.strictEqual(startClear.attributes["aria-pressed"], undefined);
+    assert.strictEqual(startClear.style.color, themeColors.red400);
+    assert.deepStrictEqual(
+      duePanel.children.map((option) => option.textContent),
+      ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom...", "Clear"]
+    );
+    assert.strictEqual(dueClear.dataset.setTaskDeadline, "task-date");
+    assert.strictEqual(dueClear.dataset.deadlineValue, "");
+    assert.strictEqual(dueClear.attributes["aria-pressed"], undefined);
+    assert.strictEqual(dueClear.style.color, themeColors.red400);
   });
 
   it("keeps the move row clean and marks the current destination inside the submenu", () => {

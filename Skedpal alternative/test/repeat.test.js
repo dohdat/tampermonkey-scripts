@@ -99,6 +99,8 @@ initRef("taskStreakEnabledWrap", "div");
 initRef("taskStreakEnabledInput", "input");
 initRef("taskSuppressMissedRepeatNotificationsField", "div");
 initRef("taskSuppressMissedRepeatNotificationsInput", "input");
+initRef("taskRepeatSubtasksInOrder", "input");
+initRef("taskRepeatOrderedField", "div");
 initRef("taskRepeatCustom", "div");
 initRef("taskRepeatUnit", "select");
 initRef("taskRepeatInterval", "input");
@@ -204,6 +206,8 @@ describe("repeat utils", () => {
       "taskStreakEnabledInput",
       "taskSuppressMissedRepeatNotificationsField",
       "taskSuppressMissedRepeatNotificationsInput",
+      "taskRepeatSubtasksInOrder",
+      "taskRepeatOrderedField",
       "taskRepeatCustom",
       "taskRepeatUnit",
       "taskRepeatInterval",
@@ -597,6 +601,17 @@ describe("repeat utils", () => {
     repeatSelect.value = "custom";
     repeatSelect._handlers.change();
     assert.strictEqual(repeatModal.classList.contains("hidden"), false);
+  });
+
+  it("updates ordered subtask repeat state from the modal checkbox", () => {
+    registerRepeatEventHandlers();
+    repeatStore.repeatTarget = "task";
+    repeatStore.repeatState.unit = "week";
+    domRefs.taskRepeatSubtasksInOrder.checked = true;
+    domRefs.taskRepeatSubtasksInOrder._handlers.change();
+    assert.strictEqual(repeatStore.repeatState.repeatSubtasksInOrder, true);
+    const built = buildRepeatFromState();
+    assert.strictEqual(built.repeatSubtasksInOrder, true);
   });
 
   it("handles repeat select and end conditions", () => {

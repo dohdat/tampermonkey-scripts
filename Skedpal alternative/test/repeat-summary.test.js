@@ -115,4 +115,18 @@ describe("repeat summary helpers", () => {
       "Every 2 weeks, on Mon, Wed, min gap 4 hours, for 3 times"
     );
   });
+
+  it("includes ordered subtask behavior in the repeat summary", () => {
+    assert.strictEqual(
+      buildRepeatSummary({
+        type: "custom",
+        unit: "week",
+        interval: 1,
+        weeklyDays: [1],
+        repeatSubtasksInOrder: true,
+        end: { type: "never" }
+      }),
+      "Every 1 week, on Mon, ordered subtasks"
+    );
+  });
 });

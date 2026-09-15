@@ -36,7 +36,7 @@ import {
 } from "./repeat-weekly.js";
 import { syncTaskCustomSelects } from "./tasks/task-custom-select.js";
 import { setRepeatModalBodyLock } from "./repeat-modal-body-lock.js";
-
+import { syncRepeatSubtasksInOrderControl } from "./repeat-ordered.js";
 let repeatStoreReady = false;
 function getRepeatRefs() {
   return {
@@ -68,6 +68,7 @@ function getRepeatRefs() {
     taskRepeatYearlySection: domRefs.taskRepeatYearlySection,
     taskRepeatYearlyRangeStart: domRefs.taskRepeatYearlyRangeStart,
     taskRepeatYearlyRangeEnd: domRefs.taskRepeatYearlyRangeEnd,
+    taskRepeatSubtasksInOrder: domRefs.taskRepeatSubtasksInOrder, taskRepeatOrderedField: domRefs.taskRepeatOrderedField,
     taskRepeatMonthlyDayWrap: domRefs.taskRepeatMonthlyDayWrap,
     taskRepeatMonthlyNthWrap: domRefs.taskRepeatMonthlyNthWrap,
     taskRepeatMonthlyRangeWrap: domRefs.taskRepeatMonthlyRangeWrap,
@@ -82,7 +83,6 @@ function getRepeatRefs() {
     subsectionTaskRepeatSelect: domRefs.subsectionTaskRepeatSelect
   };
 }
-
 export function getStartDate() {
   if (repeatStoreReady && repeatStore.repeatTarget === "task-detail") {
     const taskDate = repeatStore.taskDetailRepeatTask?.startFrom || repeatStore.taskDetailRepeatTask?.deadline;
@@ -134,7 +134,6 @@ export const repeatStore = {
   taskDetailRepeatTaskId: ""
 };
 repeatStoreReady = true;
-
 function setModalSuspendedByRepeat(modal, suspended) {
   if (!modal || modal.classList?.contains("hidden")) {return;}
   modal.classList?.toggle("task-modal--under-repeat", suspended);
@@ -230,7 +229,6 @@ function syncRepeatTargetSelect(target) {
     syncSubsectionRepeatLabel();
   }
 }
-
 function syncTaskStreakEnabledControl() {
   const { taskStreakEnabledWrap, taskStreakEnabledInput } = getRepeatRefs();
   if (!taskStreakEnabledWrap || !taskStreakEnabledInput) {return;}
@@ -238,7 +236,6 @@ function syncTaskStreakEnabledControl() {
   taskStreakEnabledWrap.classList.toggle("hidden", !isRepeating);
   taskStreakEnabledInput.disabled = !isRepeating;
 }
-
 function syncTaskMissedRepeatAlertsControl() {
   const {
     taskSuppressMissedRepeatNotificationsField,
@@ -254,7 +251,6 @@ function syncTaskMissedRepeatAlertsControl() {
     taskSuppressMissedRepeatNotificationsInput.disabled = !isTaskRepeatDraft;
   }
 }
-
 export function renderRepeatUI(target = repeatStore.repeatTarget) {
   const {
     taskRepeatUnit,
@@ -318,6 +314,8 @@ export function renderRepeatUI(target = repeatStore.repeatTarget) {
   syncRepeatTargetSelect(target);
   syncTaskStreakEnabledControl();
   syncTaskMissedRepeatAlertsControl();
+  const { taskRepeatOrderedField, taskRepeatSubtasksInOrder } = getRepeatRefs();
+  syncRepeatSubtasksInOrderControl(repeatStore, taskRepeatOrderedField, taskRepeatSubtasksInOrder);
   syncTaskCustomSelects();
 }
 function resolveRepeatUnit(repeat) {
@@ -438,7 +436,8 @@ function applyRepeatSelection(
     yearlyDay: resolveYearlyDay(repeat, base),
     yearlyRangeStartDate: repeat.yearlyRangeStartDate || base.yearlyRangeStartDate,
     yearlyRangeEndDate: repeat.yearlyRangeEndDate || base.yearlyRangeEndDate,
-    end: resolveRepeatEnd(repeat)
+    end: resolveRepeatEnd(repeat),
+    repeatSubtasksInOrder: Boolean(repeat.repeatSubtasksInOrder)
   };
   if (commit) {
     resolveRepeatSelectionTarget(target, buildRepeatFromState());
@@ -568,6 +567,7 @@ export function buildRepeatFromState() {
     yearlyRangeStartDate: repeatState.yearlyRangeStartDate,
     yearlyRangeEndDate: repeatState.yearlyRangeEndDate,
     end,
+    repeatSubtasksInOrder: Boolean(repeatState.repeatSubtasksInOrder),
     rrule: rule
   };
 }

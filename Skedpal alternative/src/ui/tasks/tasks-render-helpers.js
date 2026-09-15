@@ -1,6 +1,6 @@
 import { DEFAULT_SCHEDULING_HORIZON_DAYS } from "../../data/db.js";
 import { getUpcomingOccurrences } from "../../core/scheduler.js";
-import { addDays, endOfDay } from "../../core/scheduler/date-utils.js";
+import { addDays, endOfDay, startOfDay } from "../../core/scheduler/date-utils.js";
 import { getOccurrenceEntries } from "../../core/scheduler/occurrences.js";
 import { getLocalDateKey } from "../../core/scheduler/date-utils.js";
 import { resolveOccurrenceDueDate } from "../../background/schedule-helpers.js";
@@ -368,6 +368,12 @@ function shouldDelayForFutureStartFrom(task, now) {
 }
 
 function shouldDelayFirstOccurrenceUnscheduledWarning(task, occurrenceDate, now, horizonEnd) {
+  if (
+    task?.repeat?.repeatSubtasksInOrder &&
+    startOfDay(occurrenceDate) > startOfDay(now)
+  ) {
+    return true;
+  }
   const repeat = task?.repeat;
   if (!repeat || repeat.unit !== "week" || repeat.weeklyMode !== "any") {
     return false;

@@ -458,6 +458,64 @@ describe("tasks render helpers", () => {
     assert.strictEqual(unscheduled.get("daily-weekday-map"), true);
   });
 
+  it("does not show an ordered child warning before its assigned occurrence date", async () => {
+    const { buildFirstOccurrenceUnscheduledMap } =
+      await import("../src/ui/tasks/tasks-render-helpers.js?ordered-future-warning=1");
+    const now = new Date(2026, 8, 15, 12, 0, 0, 0);
+    const repeat = {
+      type: "custom",
+      unit: "day",
+      interval: 3,
+      repeatSubtasksInOrder: true
+    };
+    const parent = {
+      id: "ordered-parent",
+      repeat,
+      repeatAnchor: new Date(2026, 8, 15, 8, 0, 0, 0).toISOString()
+    };
+    const firstChild = {
+      id: "ordered-first-child",
+      title: "Buy from Que Huong",
+      subtaskParentId: parent.id,
+      order: 1,
+      scheduleStatus: "scheduled",
+      durationMin: 30,
+      timeMapIds: ["all-days"],
+      repeat,
+      repeatAnchor: parent.repeatAnchor,
+      scheduledInstances: [{
+        start: new Date(2026, 8, 15, 13, 0, 0, 0).toISOString(),
+        end: new Date(2026, 8, 15, 13, 30, 0, 0).toISOString(),
+        occurrenceId: "ordered-first-child-2026-09-15"
+      }]
+    };
+    const child = {
+      id: "ordered-future-child",
+      title: "Buy from Sprouts",
+      subtaskParentId: parent.id,
+      order: 2,
+      scheduleStatus: "unscheduled",
+      durationMin: 30,
+      timeMapIds: ["all-days"],
+      repeat,
+      repeatAnchor: parent.repeatAnchor,
+      scheduledInstances: []
+    };
+    const unscheduled = buildFirstOccurrenceUnscheduledMap(
+      [parent, firstChild, child],
+      { schedulingHorizonDays: 14 },
+      now,
+      [{
+        id: "all-days",
+        days: [0, 1, 2, 3, 4, 5, 6],
+        startTime: "09:00",
+        endTime: "17:00"
+      }]
+    );
+
+    assert.strictEqual(unscheduled.has(child.id), false);
+  });
+
   it("respects task availability rules when suppressing unavailable repeat days", async () => {
     const { buildFirstOccurrenceUnscheduledMap } =
       await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=2ac");

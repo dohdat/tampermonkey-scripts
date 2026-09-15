@@ -8,6 +8,13 @@ import {
 } from "./date-utils.js";
 import { normalizeTask } from "./task-utils.js";
 import {
+  buildCompletionBasedOrderedRepeatEntry,
+  buildOrderedRepeatContext,
+  filterOrderedRepeatEntries,
+  getOrderedRepeatChildren,
+  resolveOrderedRepeatAnchor
+} from "./ordered-repeat-utils.js";
+import {
   DAYS_PER_WEEK,
   DAYS_PER_YEAR,
   TEN,
@@ -495,17 +502,8 @@ export function buildOccurrenceDates(task, now, horizonEnd) {
   return handler ? handler(context) : [];
 }
 
-export function getOccurrenceEntries(
-  task,
-  now = new Date(),
-  horizonEnd,
-  _allTasks = null
-) {
+function buildOccurrenceEntriesForTask(task, now, effectiveHorizonEnd) {
   if (!task) {return [];}
-  const effectiveHorizonEnd =
-    horizonEnd instanceof Date && !Number.isNaN(horizonEnd.getTime())
-      ? horizonEnd
-      : endOfDay(addDays(now, DAYS_PER_YEAR));
   const normalized = normalizeTask(task, now, effectiveHorizonEnd);
   if (normalized.repeat?.unit === "day" && normalized.repeat?.dayMode === "completion") {
     const context = buildRepeatContext(normalized, now, effectiveHorizonEnd, normalized.repeat);
@@ -513,6 +511,49 @@ export function getOccurrenceEntries(
     return entry ? [entry] : [];
   }
   return buildOccurrenceEntriesFromDates(buildOccurrenceDates(normalized, now, effectiveHorizonEnd));
+}
+
+function filterOrderedRepeatTaskEntries(task, now, horizonEnd, allTasks) {
+  if (!Array.isArray(allTasks) || !task?.subtaskParentId) {return null;}
+  const parent = allTasks.find((entry) => entry?.id === task.subtaskParentId);
+  if (!parent?.repeat?.repeatSubtasksInOrder) {return null;}
+  const children = getOrderedRepeatChildren(allTasks, parent.id);
+  const completionEntry = buildCompletionBasedOrderedRepeatEntry(
+    parent,
+    children,
+    now,
+    horizonEnd
+  );
+  if (completionEntry) {
+    const position = children.findIndex((child) => child.id === task.id);
+    return position === completionEntry.nextChildPosition ? [completionEntry] : [];
+  }
+  if (parent.repeat?.unit === "day" && parent.repeat?.dayMode === "completion") {
+    return [];
+  }
+  const parentEntries = buildOccurrenceEntriesForTask(
+    parent,
+    resolveOrderedRepeatAnchor(parent, now),
+    horizonEnd
+  );
+  const context = buildOrderedRepeatContext(allTasks, new Map([[parent.id, parentEntries]]));
+  return filterOrderedRepeatEntries(task, parentEntries, context);
+}
+
+export function getOccurrenceEntries(
+  task,
+  now = new Date(),
+  horizonEnd,
+  allTasks = null
+) {
+  if (!task) {return [];}
+  const effectiveHorizonEnd =
+    horizonEnd instanceof Date && !Number.isNaN(horizonEnd.getTime())
+      ? horizonEnd
+      : endOfDay(addDays(now, DAYS_PER_YEAR));
+  const entries = buildOccurrenceEntriesForTask(task, now, effectiveHorizonEnd);
+  const orderedEntries = filterOrderedRepeatTaskEntries(task, now, effectiveHorizonEnd, allTasks);
+  return orderedEntries === null ? entries : orderedEntries;
 }
 
 export function getUpcomingOccurrences(

@@ -95,6 +95,7 @@ export function buildRepeatSummary(repeat, fallbackWeeklyDays = []) {
     buildWeeklyMinimumGapPart(repeat, unit),
     buildMonthlySummaryPart(repeat, unit),
     buildYearlySummaryPart(repeat, unit),
+    repeat.repeatSubtasksInOrder ? "ordered subtasks" : "",
     buildRepeatEndPart(end)
   ].filter(Boolean);
   return parts.join(", ") || "Custom repeat";

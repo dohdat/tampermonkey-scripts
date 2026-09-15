@@ -3175,25 +3175,49 @@
           </label>
         </div>
       </div>
-      <label
-        class="task-repeat-alert-field cursor-pointer hidden"
-        data-test-skedpal="task-suppress-missed-repeat-notifications-field"
-      >
-        <span
-          class="task-repeat-alert-row"
-          data-test-skedpal="task-suppress-missed-repeat-notifications-row"
+      <div class="task-repeat-options" data-test-skedpal="task-repeat-options">
+        <label
+          class="task-repeat-option-field task-repeat-ordered-field hidden"
+          data-test-skedpal="task-repeat-ordered-field"
         >
-          <input
-            id="task-suppress-missed-repeat-notifications"
-            type="checkbox"
-            class="shrink-0 cursor-pointer"
-            data-test-skedpal="task-suppress-missed-repeat-notifications-input"
-          />
-          <span data-test-skedpal="task-suppress-missed-repeat-notifications-copy">
-            Skip missed repeat alerts
+          <span class="task-repeat-option-row task-repeat-ordered-row" data-test-skedpal="task-repeat-ordered-row">
+            <span class="task-repeat-option-control" data-test-skedpal="task-repeat-option-control">
+              <input
+                id="task-repeat-subtasks-in-order"
+                type="checkbox"
+                class="task-repeat-option-input"
+                data-test-skedpal="task-repeat-subtasks-in-order-input"
+              />
+              <span class="task-repeat-option-check" aria-hidden="true" data-test-skedpal="task-repeat-option-check"></span>
+            </span>
+            <span data-test-skedpal="task-repeat-subtasks-in-order-copy">
+              Repeat subtasks in order
+            </span>
           </span>
-        </span>
-      </label>
+        </label>
+        <label
+          class="task-repeat-option-field task-repeat-alert-field cursor-pointer hidden"
+          data-test-skedpal="task-suppress-missed-repeat-notifications-field"
+        >
+          <span
+            class="task-repeat-option-row task-repeat-alert-row"
+            data-test-skedpal="task-suppress-missed-repeat-notifications-row"
+          >
+            <span class="task-repeat-option-control" data-test-skedpal="task-repeat-option-control">
+              <input
+                id="task-suppress-missed-repeat-notifications"
+                type="checkbox"
+                class="task-repeat-option-input"
+                data-test-skedpal="task-suppress-missed-repeat-notifications-input"
+              />
+              <span class="task-repeat-option-check" aria-hidden="true" data-test-skedpal="task-repeat-option-check"></span>
+            </span>
+            <span data-test-skedpal="task-suppress-missed-repeat-notifications-copy">
+              Skip missed repeat alerts
+            </span>
+          </span>
+        </label>
+      </div>
       <div class="mt-3 space-y-2">
         <span class="field-label">Ends</span>
         <label class="flex items-center gap-2 text-xs text-slate-200">

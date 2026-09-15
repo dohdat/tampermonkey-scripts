@@ -20,11 +20,19 @@ function normalizeSubtaskScheduleMode(value) {
     : SUBTASK_SCHEDULE_PARALLEL;
 }
 
+function resolveParentScheduleMode(task) {
+  const repeat = task?.repeat;
+  if (repeat?.type && repeat.type !== "none" && repeat.repeatSubtasksInOrder) {
+    return SUBTASK_SCHEDULE_PARALLEL;
+  }
+  return normalizeSubtaskScheduleMode(task?.subtaskScheduleMode);
+}
+
 export function buildParentModeMap(tasks, extraParentModeById = new Map()) {
   const map = new Map();
   tasks.forEach((task) => {
     if (!task?.id) {return;}
-    map.set(task.id, normalizeSubtaskScheduleMode(task.subtaskScheduleMode));
+    map.set(task.id, resolveParentScheduleMode(task));
   });
   extraParentModeById.forEach((mode, parentId) => {
     if (!parentId) {return;}

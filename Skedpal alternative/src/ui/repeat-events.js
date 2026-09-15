@@ -29,6 +29,7 @@ function getRepeatEventRefs() {
     taskRepeatSelect: domRefs.taskRepeatSelect,
     taskRepeatUnit: domRefs.taskRepeatUnit,
     taskRepeatInterval: domRefs.taskRepeatInterval,
+    taskRepeatSubtasksInOrder: domRefs.taskRepeatSubtasksInOrder,
     taskRepeatDayMode: domRefs.taskRepeatDayMode,
     taskRepeatMonthlyMode: domRefs.taskRepeatMonthlyMode,
     taskRepeatMonthlyDay: domRefs.taskRepeatMonthlyDay,
@@ -319,6 +320,12 @@ function handleRepeatModalCloseClick() {
   cancelRepeatModalChanges();
 }
 
+function handleRepeatSubtasksInOrderChange() {
+  const { taskRepeatSubtasksInOrder } = getRepeatEventRefs();
+  if (!taskRepeatSubtasksInOrder) {return;}
+  repeatStore.repeatState.repeatSubtasksInOrder = Boolean(taskRepeatSubtasksInOrder.checked);
+}
+
 async function handleRepeatModalSaveClick() {
   const repeat = buildRepeatFromState();
   const repeatTarget = repeatStore.repeatTarget;
@@ -563,7 +570,17 @@ function registerRepeatStateHandlers() {
     ...registerRepeatWeeklyHandlers(),
     ...registerRepeatMonthlyHandlers(),
     ...registerRepeatYearlyHandlers(),
-    ...registerRepeatEndHandlers()
+    ...registerRepeatEndHandlers(),
+    ...registerRepeatSubtasksInOrderHandlers()
+  ];
+}
+
+function registerRepeatSubtasksInOrderHandlers() {
+  const { taskRepeatSubtasksInOrder } = getRepeatEventRefs();
+  if (!taskRepeatSubtasksInOrder) {return [];}
+  taskRepeatSubtasksInOrder.addEventListener("change", handleRepeatSubtasksInOrderChange);
+  return [() =>
+    taskRepeatSubtasksInOrder.removeEventListener("change", handleRepeatSubtasksInOrderChange)
   ];
 }
 

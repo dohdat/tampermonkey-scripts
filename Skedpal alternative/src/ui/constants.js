@@ -149,7 +149,6 @@ export const TITLE_REMINDER_REGEX =
 export const TITLE_REMINDER_PREFIX_REGEX = /(?:^|\s)(remind(?:er)?(?:\s+me)?)(?:\s+(?:in|on|at|by))?\s+/i;
 export const NOTIFICATION_TYPE_ACTIVE = "active", NOTIFICATION_TYPE_DUE_SOON = "due-soon", NOTIFICATION_TYPE_FALLBACK = "fallback", NOTIFICATION_TYPE_FIRST_UNSCHEDULED = "first-unscheduled", NOTIFICATION_TYPE_MISSED = "missed", NOTIFICATION_TYPE_NEEDS_SCHEDULING = "needs-scheduling", NOTIFICATION_TYPE_OVERDUE = "overdue", NOTIFICATION_TYPE_REMINDER = "reminder", NOTIFICATION_TYPE_STALE_ONE_OFF = "stale-one-off", NOTIFICATION_TYPE_STREAK = "streak", FIRST_UNSCHEDULED_TASK_MESSAGE = "Next repeat has no available time slot", STALE_ONE_OFF_SUMMARY_MARKER = " has been in backlog for more than ", STALE_ONE_OFF_SUMMARY_PREFIX = "Review this one-off task:";
 export const STALE_ONE_OFF_SUMMARY_REGEX = /(?: has been in backlog for more than |^Review this one-off task:|^Review one-off:)/;
-
 export const editIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path d="M14.7 2.3a1 1 0 0 1 1.4 0l1.6 1.6a1 1 0 0 1 0 1.4l-9.2 9.2-3.3.7a.5.5 0 0 1-.6-.6l.7-3.3 9.2-9.2Z"></path><path d="M2.5 17.5h15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>`;
 export const duplicateIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="10" height="10" rx="2"></rect><rect x="2.5" y="2.5" width="10" height="10" rx="2"></rect></svg>`;
 export const copyIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="5" width="9" height="11" rx="2"></rect><path d="M5 13H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v1"></path></svg>`;
@@ -386,7 +385,7 @@ export const domRefs = {
   taskAiButton: document.getElementById("task-ai-generate"),
   taskAiStatus: document.getElementById("task-ai-status"),
   taskAiOutput: document.getElementById("task-ai-output"),
-  taskRepeatCustom: document.getElementById("task-repeat-custom"),
+  taskRepeatCustom: document.getElementById("task-repeat-custom"), taskRepeatSubtasksInOrder: document.getElementById("task-repeat-subtasks-in-order"), taskRepeatOrderedField: document.querySelector ? document.querySelector("[data-test-skedpal='task-repeat-ordered-field']") : null,
   taskRepeatUnit: document.getElementById("task-repeat-unit"),
   taskRepeatInterval: document.getElementById("task-repeat-interval"),
   taskRepeatDayMode: document.getElementById("task-repeat-day-mode"),

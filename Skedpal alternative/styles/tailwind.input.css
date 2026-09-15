@@ -447,10 +447,22 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-duration-sync-slot + [data-test-skedpal="task-min-block-field"]{grid-column:2;grid-row:1;min-width:0}
 [data-test-skedpal="task-modal-section-time-grid"]>[data-test-skedpal="task-priority-field"]{grid-column:3;grid-row:1;min-width:0}
 .task-modal__section-grid--scheduling{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:var(--space-0-65)}
-.task-repeat-alert-field{display:inline-flex;width:max-content;max-width:100%;margin-top:var(--space-0-35);user-select:none}
-.task-repeat-alert-field.hidden{display:none}
-.task-repeat-alert-row{display:inline-flex;align-items:center;gap:var(--space-0-5);width:max-content;max-width:100%;min-height:var(--size-24px);padding:0;color:var(--color-slate-200);font-size:var(--font-size-xs);line-height:var(--line-height-tight);user-select:none}
-.task-repeat-alert-row input{width:var(--size-14px);height:var(--size-14px);margin:0;accent-color:var(--color-lime-400)}
+.task-repeat-options{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-0-5);margin-top:var(--space-0-75)}
+.task-repeat-option-field{display:flex;flex-direction:column;width:fit-content;max-width:100%;border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-900-rgb),.48);user-select:none;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,box-shadow var(--motion-base) ease}
+.task-repeat-option-field.hidden{display:none}
+.task-repeat-option-field:hover{border-color:rgba(var(--color-lime-400-rgb),.46);background:rgba(var(--color-lime-400-rgb),.06)}
+.task-repeat-option-field:focus-within{border-color:rgba(var(--color-lime-400-rgb),.72);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.18)}
+.task-repeat-option-field:has(.task-repeat-option-input:checked){border-color:rgba(var(--color-lime-400-rgb),.58);background:rgba(var(--color-lime-400-rgb),.08)}
+.task-repeat-option-row{display:flex;align-items:center;gap:var(--space-0-45);min-height:var(--size-24px);padding:var(--space-0-25) var(--space-0-5);color:var(--color-slate-200);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:var(--line-height-tight);cursor:pointer}
+.task-repeat-option-control{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:var(--size-14px);height:var(--size-14px)}
+.task-repeat-option-input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.task-repeat-option-check{display:inline-flex;align-items:center;justify-content:center;width:var(--size-14px);height:var(--size-14px);border:var(--size-1px) solid rgba(var(--color-slate-500-rgb),.92);border-radius:var(--space-0-25);background:rgba(var(--color-slate-950-rgb),.58);transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,box-shadow var(--motion-fast) ease}
+.task-repeat-option-input:checked+.task-repeat-option-check{border-color:var(--color-lime-400);background:var(--color-lime-400);box-shadow:0 0 0 var(--size-2px) rgba(var(--color-lime-400-rgb),.14)}
+.task-repeat-option-input:checked+.task-repeat-option-check::after{content:"";width:var(--size-6px);height:var(--size-8px);border-right:var(--size-2px) solid var(--color-slate-950);border-bottom:var(--size-2px) solid var(--color-slate-950);transform:translateY(calc(0px - var(--size-1px))) rotate(45deg)}
+.task-repeat-option-input:focus-visible+.task-repeat-option-check{outline:var(--size-2px) solid rgba(var(--color-lime-400-rgb),.48);outline-offset:var(--size-2px)}
+.task-repeat-alert-field{cursor:pointer}
+.task-repeat-alert-row{width:100%}
+.task-repeat-ordered-row{width:100%}
 .task-modal__section-grid--organization{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:var(--space-0-65);padding-top:var(--space-0-65);border-top:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.45)}
 .task-modal__section-grid--organization .task-modal__optional-field{max-width:none}
 .task-organization-control{min-width:0;width:100%;max-width:none}

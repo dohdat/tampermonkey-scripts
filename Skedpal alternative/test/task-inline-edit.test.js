@@ -1092,6 +1092,62 @@ describe("inline edit parsing guard", () => {
     }
   });
 
+  it("keeps the inline editor stable until the title save completes", async () => {
+    const { handleTaskTitleDoubleClick } = await import(
+      "../src/ui/tasks/task-inline-edit.js"
+    );
+    const { state } = await import("../src/ui/state/page-state.js");
+    const task = { id: "t-save-inline-pending", title: "Old title" };
+    state.tasksCache = [task];
+    let resolveSave;
+    state.inlineTitleEditHandlers = {
+      saveTask: () => new Promise((resolve) => { resolveSave = resolve; }),
+      loadTasks: async () => {},
+      updateParentTaskDescendants: async () => {}
+    };
+
+    try {
+      const card = document.createElement("div");
+      card.dataset.taskId = task.id;
+      const row = document.createElement("div");
+      row.classList.add("task-title-row");
+      const titleEl = document.createElement("div");
+      titleEl.setAttribute("data-test-skedpal", "task-title");
+      row.appendChild(titleEl);
+      card.appendChild(row);
+
+      handleTaskTitleDoubleClick({
+        target: titleEl,
+        clientX: 0,
+        preventDefault: () => {},
+        stopPropagation: () => {}
+      });
+
+      const input = findByTestAttr(titleEl, "task-title-inline-input");
+      assert.ok(input);
+      input.value = "New title";
+      const finishPromise = input.listeners.keydown({
+        type: "keydown",
+        key: "Enter",
+        preventDefault: () => {}
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      assert.strictEqual(row.classList.contains("task-title-row--editing"), true);
+      assert.strictEqual(row.classList.contains("task-title-row--saving"), true);
+      assert.strictEqual(input.readOnly, true);
+      assert.strictEqual(input.attributes["aria-busy"], "true");
+
+      resolveSave();
+      await finishPromise;
+      assert.strictEqual(row.classList.contains("task-title-row--editing"), false);
+      assert.strictEqual(row.classList.contains("task-title-row--saving"), false);
+      assert.strictEqual(titleEl.textContent, "New title");
+    } finally {
+      state.inlineTitleEditHandlers = null;
+    }
+  });
+
   it("ignores double click outside title", async () => {
     const { handleTaskTitleDoubleClick } = await import(
       "../src/ui/tasks/task-inline-edit.js"

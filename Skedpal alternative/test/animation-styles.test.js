@@ -20,7 +20,7 @@ describe("animation styles", () => {
     assert.ok(css.includes("@keyframes modalOverlayFadeIn"));
     assert.ok(css.includes("@keyframes taskModalPanelIn"));
     assert.ok(css.includes("@keyframes taskDropSettleFlash"));
-    assert.ok(css.includes("@keyframes taskQuickAddIn{from{opacity:0;transform:translateY(-5px) scale(.996)}to{opacity:1;transform:translateY(0) scale(1)}}"));
+    assert.ok(css.includes("@keyframes taskQuickAddIn{from{opacity:0}to{opacity:1}}"));
     assert.ok(!css.includes("@keyframes taskTitleInlineEditIn"));
     const dropSettleKeyframes = css
       .split("\n")
@@ -41,7 +41,7 @@ describe("animation styles", () => {
     assert.ok(css.includes(".task-modal[data-repeat-complete-skip-open-animation=\"true\"]:not(.hidden),.task-modal[data-repeat-complete-skip-open-animation=\"true\"] .repeat-complete-panel{animation:none}"));
     assert.ok(css.includes(".date-picker-modal[data-date-picker-skip-open-animation=\"true\"]:not(.hidden),.date-picker-modal[data-date-picker-skip-open-animation=\"true\"] .date-picker-panel{animation:none}"));
     assert.ok(css.includes(".task-card-shell--drop-settle [data-test-skedpal=\"task-card-surface\"]{animation:taskDropSettleFlash .52s ease-out}"));
-    assert.ok(css.includes(".task-card-shell--quick-add [data-test-skedpal=\"task-card-surface\"]{animation:taskQuickAddIn var(--motion-medium) cubic-bezier(.2,.9,.2,1) both}"));
+    assert.ok(css.includes(".task-card-shell--quick-add [data-test-skedpal=\"task-card-surface\"]{animation:taskQuickAddIn var(--motion-fast) ease-out both}"));
     assert.ok(!css.includes("animation:taskTitleInlineEditIn"));
     assert.ok(css.includes("animation:taskReorderMarkerLineIn .3s ease-out"));
     assert.ok(css.includes("animation:taskReorderMarkerDotIn .3s ease-out"));

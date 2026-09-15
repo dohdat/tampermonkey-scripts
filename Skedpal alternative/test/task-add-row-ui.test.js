@@ -539,6 +539,74 @@ describe("task add row ui helpers", () => {
     await Promise.all(tasks.map((task) => deleteTask(task.id)));
   });
 
+  it("keeps quick-add stable while the task save completes", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    const grammarButton = grammarWrap.children[1];
+    const preview = row.children[2];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarButton);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input._matches.add("[data-add-task-input]");
+    input.dataset.addTaskSection = "sec-1";
+    input.dataset.addTaskSubsection = "sub-1";
+    input.value = "Deferred quick add";
+    state.tasksCache = [];
+    let resolveSave;
+    const savePromise = new Promise((resolve) => { resolveSave = resolve; });
+
+    const submitPromise = handleAddTaskInputSubmit(input, {
+      saveQuickAddTaskFn: async () => savePromise
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.strictEqual(row.dataset.addTaskSaving, "true");
+    assert.strictEqual(row.classList.contains("task-add-row--saving"), true);
+    assert.strictEqual(input.readOnly, true);
+    assert.strictEqual(input.attributes["aria-busy"], "true");
+    assert.strictEqual(grammarButton.disabled, true);
+    assert.strictEqual(await handleAddTaskInputSubmit(input, {
+      saveQuickAddTaskFn: async () => savePromise
+    }), false);
+    resolveSave();
+    assert.strictEqual(await submitPromise, true);
+    assert.strictEqual(row.dataset.addTaskSaving, undefined);
+    assert.strictEqual(row.classList.contains("task-add-row--saving"), false);
+    assert.strictEqual(input.readOnly, false);
+    assert.strictEqual(input.attributes["aria-busy"], "false");
+  });
+
+  it("restores quick-add for a retry when saving fails", async () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1" });
+    const button = row.children[0];
+    const grammarWrap = row.children[1];
+    const input = grammarWrap.children[0];
+    row._query.set("[data-add-task-button]", button);
+    row._query.set("[data-add-task-input]", input);
+    row._query.set("[data-add-task-grammar-wrap]", grammarWrap);
+    row._query.set("[data-add-task-grammar-button]", grammarWrap.children[1]);
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', row.children[2]);
+    input.closest = (selector) => (selector === "[data-add-task-row]" ? row : null);
+    input._matches.add("[data-add-task-input]");
+    input.dataset.addTaskSection = "sec-1";
+    input.value = "Retry this task";
+
+    const result = await handleAddTaskInputSubmit(input, {
+      saveQuickAddTaskFn: async () => { throw new Error("storage unavailable"); }
+    });
+
+    assert.strictEqual(result, false);
+    assert.strictEqual(row.dataset.addTaskSaving, undefined);
+    assert.strictEqual(row.classList.contains("task-add-row--saving"), false);
+    assert.strictEqual(input.readOnly, false);
+    assert.strictEqual(input.value, "Retry this task");
+  });
+
   it("refreshes task cache immediately after quick-add submit", async () => {
     const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
     const button = row.children[0];

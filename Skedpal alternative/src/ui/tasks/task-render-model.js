@@ -66,7 +66,8 @@ function buildTaskCardContext(
   getTaskDepthById,
   hasCollapsedAncestor,
   nameLookups,
-  timeMaps
+  timeMaps,
+  taskAddAnimationIds
 ) {
   const now = new Date();
   const missedTaskRowById = new Map(
@@ -77,6 +78,7 @@ function buildTaskCardContext(
     timeMapById,
     collapsedTasks: state.collapsedTasks,
     expandedTaskDetails: state.expandedTaskDetails,
+    taskAddAnimationIds,
     computeTotalDuration,
     getTaskDepthById,
     hasCollapsedAncestor,
@@ -100,7 +102,7 @@ function buildTaskCardContext(
   };
 }
 
-export function buildTaskRenderModel(tasks, timeMaps) {
+export function buildTaskRenderModel(tasks, timeMaps, options = {}) {
   const timeMapById = new Map(timeMaps.map((tm) => [tm.id, normalizeTimeMap(tm)]));
   const baseTasks = tasks.filter((t) => !t.completed);
   const parentById = buildParentMap(tasks);
@@ -121,7 +123,8 @@ export function buildTaskRenderModel(tasks, timeMaps) {
     getTaskDepthById,
     hasCollapsedAncestor,
     nameLookups,
-    timeMaps
+    timeMaps,
+    options.taskAddAnimationIds || new Set()
   );
   const suppressPlaceholders = Boolean(state.zoomFilter);
   const sections = [...(state.settingsCache.sections || [])];

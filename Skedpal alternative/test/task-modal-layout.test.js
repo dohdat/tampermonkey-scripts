@@ -28,6 +28,12 @@ function readTimeMapMarkupSources() {
 }
 
 describe("task modal layout", () => {
+  it("gives quick-add saves a stable visual handoff", () => {
+    const css = readProjectFile("styles", "tailwind.css");
+    assert.ok(css.includes('.task-add-row--saving{opacity:.74;transition:opacity var(--motion-fast) ease}'));
+    assert.ok(css.includes('.task-add-row--saving [data-test-skedpal=task-add-input]{border-color:rgba(var(--color-lime-400-rgb),.52);'));
+  });
+
   it("keeps the task intake modal on shared field primitives", () => {
     const markup = readProjectFile("pages", "partials", "modals.html");
 

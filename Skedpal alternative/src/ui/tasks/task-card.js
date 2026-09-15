@@ -7,7 +7,8 @@ import {
   openInNewTabIconSvg,
   paperclipIconSvg,
   TASK_CHILD_INDENT_PX,
-  TASK_CHILD_SPLIT_INDENT_PX
+  TASK_CHILD_SPLIT_INDENT_PX,
+  TASK_QUICK_ADD_CLASS
 } from "../constants.js";
 import { isStartFromNotToday } from "../utils.js";
 import { formatDurationShort } from "../duration-utils.js";
@@ -102,6 +103,12 @@ function buildTaskCardSurface(task, depth, timeMapById) {
   }
   applyTaskBackgroundStyle(taskCardSurface, task, timeMapById);
   return taskCardSurface;
+}
+function applyTaskAddAnimation(taskCard, task, animationIds) {
+  if (!animationIds?.has?.(task.id)) {return;}
+  taskCard.classList.add(TASK_QUICK_ADD_CLASS);
+  taskCard.dataset.taskQuickAddAnimation = "true";
+  state.taskAddAnimationIds.delete(task.id);
 }
 function buildTaskCollapseButton(task, isCollapsed) {
   const tooltipText = isCollapsed ? "Expand subtasks" : "Collapse subtasks";
@@ -407,6 +414,7 @@ export function renderTaskCard(task, context) {
     timeMapById,
     hasChildren: hasChildren && !shouldSuppressCollapseHandle
   });
+  applyTaskAddAnimation(taskCard, task, context.taskAddAnimationIds);
   const taskCardSurface = taskCard.children[0];
   prependTaskCardControls(taskCard, task, taskCardSurface, context, hasChildren, isCollapsed);
   const titleMarkup = buildTitleMarkup(task);

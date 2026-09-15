@@ -17,6 +17,7 @@ export const state = {
   collapsedTasks: new Set(),
   collapsedFutureTaskZones: new Set(),
   expandedTaskDetails: new Set(),
+  taskAddAnimationIds: new Set(),
   taskDetailCleanup: new Map(),
   taskMenuCleanup: null,
   taskMenuOpenId: "",

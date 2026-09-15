@@ -831,6 +831,32 @@ describe("task card", () => {
     ]);
   });
 
+  it("marks a quick-added task card for its enter animation", () => {
+    const task = {
+      id: "quick-add-task",
+      title: "New task",
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: [],
+      completed: false
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map(),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      taskAddAnimationIds: new Set([task.id]),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+    assert.strictEqual(card.classList.contains("task-card-shell--quick-add"), true);
+    assert.strictEqual(card.dataset.taskQuickAddAnimation, "true");
+  });
+
   it("renders derived child start in expanded parent details", () => {
     const parent = {
       id: "parent-derived-start",

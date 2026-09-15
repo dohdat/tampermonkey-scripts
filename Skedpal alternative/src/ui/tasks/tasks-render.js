@@ -11,6 +11,7 @@ import { destroySectionSortables, setupSectionSortables } from "../sections-sort
 import { themeColors } from "../theme.js";
 import { destroyTaskVirtualizers, initializeTaskVirtualizers } from "./task-virtualization.js";
 import { buildAddTaskRow } from "./task-add-row.js";
+import { clearQuickAddTasksForAnimation } from "./task-add-row-animation.js";
 import { buildSectionSubsectionInput } from "./task-section-input.js";
 import { buildChildSubsectionInput, buildSubsectionZone } from "./task-subsection-zone.js";
 import { buildZoomTaskZone } from "./tasks-zoom-zone.js";
@@ -530,6 +531,7 @@ function finalizeSectionRender(renderToken) {
   initializeTaskVirtualizers();
   setupTaskSortables();
   setupSectionSortables(taskList);
+  clearQuickAddTasksForAnimation([...state.taskAddAnimationIds]);
 }
 
 function renderEmptyTasksState() {
@@ -585,15 +587,19 @@ export function renderTasks(tasks, timeMaps) {
   const wasTaskZoomRendered = hasRenderedTaskZoomView(taskList);
   taskList.innerHTML = "";
   const renderSignature = syncRenderedTasksViewSignature(tasks, timeMaps);
-  const model = takePrewarmedTaskRenderModel(renderSignature) || buildTaskRenderModel(tasks, timeMaps);
+  const taskAddAnimationIds = new Set(state.taskAddAnimationIds);
+  const model = takePrewarmedTaskRenderModel(renderSignature) || buildTaskRenderModel(tasks, timeMaps, { taskAddAnimationIds });
+  if (model.context) {model.context.taskAddAnimationIds = taskAddAnimationIds;}
   const renderToken = ++taskRenderToken;
   if (state.zoomFilter?.type === "task") {
     renderTaskZoomView(model.baseTasks, model.filteredTasks, model.context, renderToken, wasTaskZoomRendered);
+    clearQuickAddTasksForAnimation([...state.taskAddAnimationIds]);
     return;
   }
   lastTaskZoomAnimationKey = "";
   if (model.allSections.length === 0) {
     renderEmptyTasksState();
+    clearQuickAddTasksForAnimation([...state.taskAddAnimationIds]);
     return;
   }
   const sectionRenderOptions = {

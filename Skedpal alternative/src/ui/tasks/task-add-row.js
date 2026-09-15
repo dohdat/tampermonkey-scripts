@@ -8,7 +8,6 @@ import {
   showTaskTitleGrammarUndoBanner
 } from "./task-title-grammar-undo.js";
 import { saveQuickAddTaskWithTemplate } from "./task-quick-add-template.js";
-import { maybeAutoSortSubsectionOnAdd } from "./task-auto-sort.js";
 import { fixTaskTitleGrammar } from "./task-ai.js";
 import {
   applyAddTaskGrammarReplacement,
@@ -38,8 +37,9 @@ import {
   resolveQuickAddContext,
   resolveQuickAddDefaults
 } from "./task-add-row-defaults.js";
-const CLIPBOARD_LINE_REGEX = /\r?\n/;
-const CLIPBOARD_BULLET_REGEX = /^(?:[-*]|\d+[).])\s+/;
+import { persistQuickAddTask } from "./task-add-row-submit.js";
+import { markQuickAddTasksForAnimation, clearQuickAddTasksForAnimation } from "./task-add-row-animation.js";
+const CLIPBOARD_LINE_REGEX = /\r?\n/; const CLIPBOARD_BULLET_REGEX = /^(?:[-*]|\d+[).])\s+/;
 async function noopAsync() {} function getRowParts(row) {
   if (!row) {return { button: null, input: null, grammarWrap: null, grammarButton: null };}
   return {
@@ -55,6 +55,16 @@ function setAddTaskGrammarButtonLoading(button, isLoading) {
   button.dataset.loading = isLoading ? "true" : "false";
   button.setAttribute("aria-busy", isLoading ? "true" : "false");
 }
+function setAddTaskSavingState(input, isSaving) {
+  const row = input?.closest?.("[data-add-task-row]");
+  if (!row) {return;}
+  if (isSaving) {row.dataset.addTaskSaving = "true"; row.classList?.add("task-add-row--saving");}
+  else {row.removeAttribute?.("data-add-task-saving"); row.classList?.remove("task-add-row--saving");}
+  input.readOnly = Boolean(isSaving);
+  input.setAttribute?.("aria-busy", isSaving ? "true" : "false");
+  const { grammarButton } = getRowParts(row);
+  if (grammarButton) {grammarButton.disabled = Boolean(isSaving);}
+}
 function updateAddTaskGrammarButtonVisibility(input) {
   if (!input) {return;}
   const row = input.closest?.("[data-add-task-row]");
@@ -65,6 +75,7 @@ function updateAddTaskGrammarButtonVisibility(input) {
 }
 function collapseAddTaskRow(row, options = {}) {
   const { clear = true } = options;
+  if (row?.dataset?.addTaskSaving === "true") {return;}
   const { button, input, grammarWrap, grammarButton } = getRowParts(row);
   const preview = row?.querySelector?.('[data-test-skedpal="task-add-conversion-preview"]');
   row?.removeAttribute("data-add-task-active");
@@ -142,6 +153,7 @@ export function handleAddTaskOutsideClick(event) {
   rows.forEach((row) => {
     if (row === clickedRow) {return;}
     if (row.dataset?.addTaskActive !== "true") {return;}
+    if (row.dataset?.addTaskSaving === "true") {return;}
     collapseAddTaskRow(row);
     didCollapse = true;
   });
@@ -396,7 +408,12 @@ export function buildQuickAddTaskPayloadsFromTitles({
   });
   return payloads;
 }
-export async function handleAddTaskInputSubmit(input, { refreshTasksFn = noopAsync } = {}) { if (!input) {return false;}
+export async function handleAddTaskInputSubmit(input, {
+  refreshTasksFn = noopAsync,
+  saveQuickAddTaskFn = saveQuickAddTaskWithTemplate
+} = {}) { if (!input) {return false;}
+  const row = input.closest?.("[data-add-task-row]");
+  if (row?.dataset?.addTaskSaving === "true") {return false;}
   const rawTitle = input.value || "";
   if (!rawTitle.trim()) {
     collapseAddTaskRowForInput(input);
@@ -417,12 +434,21 @@ export async function handleAddTaskInputSubmit(input, { refreshTasksFn = noopAsy
     parentTask,
     titleLiterals: literals
   });
-  await saveQuickAddTaskWithTemplate(payload, state.tasksCache);
-  if (!payload.subtaskParentId) {await maybeAutoSortSubsectionOnAdd(payload.section, payload.subsection);}
-  await refreshTasksFn();
-  collapseAddTaskRowForInput(input);
-  window.dispatchEvent(new Event("skedpal:tasks-updated"));
-  return true;
+  markQuickAddTasksForAnimation([payload.id]);
+  setAddTaskSavingState(input, true);
+  try {
+    const didSave = await persistQuickAddTask(payload, state.tasksCache, { refreshTasksFn, saveQuickAddTaskFn });
+    if (!didSave) {
+      clearQuickAddTasksForAnimation([payload.id]);
+      return false;
+    }
+    setAddTaskSavingState(input, false);
+    collapseAddTaskRowForInput(input);
+    window.dispatchEvent(new Event("skedpal:tasks-updated"));
+    return true;
+  } finally {
+    setAddTaskSavingState(input, false);
+  }
 }
 export function handleAddTaskInputConversion(event) {
   const input = event.target;

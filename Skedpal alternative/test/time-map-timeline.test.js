@@ -252,6 +252,7 @@ describe("time map timeline helpers", () => {
     const label = block.querySelector("[data-block-label]");
     assert.ok(label.textContent.includes("09:00"));
     assert.strictEqual(block.attributes["aria-label"], "9:00 AM - 2:00 PM");
+    assert.strictEqual(block.attributes["data-skedpal-tooltip"], "9:00 AM - 2:00 PM");
     assert.strictEqual(block.attributes.title, undefined);
     assert.strictEqual(
       block.children.some((child) => child?.dataset?.blockRemove === "true"),
@@ -266,6 +267,7 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(block.dataset.blockCompact, "true");
     assert.strictEqual(label.textContent, "20-22");
     assert.strictEqual(block.attributes["aria-label"], "8:00 PM - 10:00 PM");
+    assert.strictEqual(block.attributes["data-skedpal-tooltip"], "8:00 PM - 10:00 PM");
     assert.strictEqual(block.attributes.title, undefined);
   });
 
@@ -276,6 +278,7 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(block.dataset.blockCompact, "true");
     assert.strictEqual(label.textContent, "20:30-22:15");
     assert.strictEqual(block.attributes["aria-label"], "8:30 PM - 10:15 PM");
+    assert.strictEqual(block.attributes["data-skedpal-tooltip"], "8:30 PM - 10:15 PM");
     assert.strictEqual(block.attributes.title, undefined);
   });
 

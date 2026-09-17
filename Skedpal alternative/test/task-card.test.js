@@ -858,6 +858,8 @@ describe("task card", () => {
   });
 
   it("renders derived child start in expanded parent details", () => {
+    const futureEarlierStart = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const futureLaterStart = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
     const parent = {
       id: "parent-derived-start",
       title: "Parent",
@@ -876,8 +878,8 @@ describe("task card", () => {
         timeMapIds: ["tm-1"],
         completed: false,
         subtaskParentId: parent.id,
-        startFrom: new Date(2026, 8, 18, 9, 0).toISOString(),
-        scheduledStart: new Date(2026, 8, 18, 10, 0).toISOString()
+        startFrom: futureLaterStart.toISOString(),
+        scheduledStart: new Date(futureLaterStart.getTime() + 60 * 60 * 1000).toISOString()
       },
       {
         id: "child-earlier",
@@ -887,7 +889,7 @@ describe("task card", () => {
         timeMapIds: ["tm-1"],
         completed: false,
         subtaskParentId: parent.id,
-        startFrom: new Date(2026, 8, 15, 9, 0).toISOString()
+        startFrom: futureEarlierStart.toISOString()
       }
     ];
     const context = {
@@ -907,7 +909,7 @@ describe("task card", () => {
 
     assert.ok(findByTestAttr(card, "task-summary-future-start"));
     assert.ok(start);
-    assert.ok(value.textContent.includes("2026"));
+    assert.ok(value.textContent.includes(String(futureEarlierStart.getFullYear())));
     assert.strictEqual(findByTestAttr(card, "task-start-from-clear"), null);
   });
 

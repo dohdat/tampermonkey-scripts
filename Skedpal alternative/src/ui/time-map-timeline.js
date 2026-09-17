@@ -95,7 +95,9 @@ function normalizeTimelineRowActions(rowActions) {
 }
 
 function syncTimeBlockAccessibleLabel(block) {
-  block.setAttribute("aria-label", buildTimeBlockAccessibleLabelFromDataset(block));
+  const label = buildTimeBlockAccessibleLabelFromDataset(block);
+  block.setAttribute("aria-label", label);
+  block.setAttribute("data-skedpal-tooltip", label);
 }
 
 function buildCompactTimeLabel(minutes) {

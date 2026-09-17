@@ -71,6 +71,15 @@ describe("subsection modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="subsection-timemap-overrides"'));
     assert.ok(readProjectFile("pages", "index.html").includes('data-test-skedpal="subsection-timemap-overrides"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-clear"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-days-clear"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-mode"'));
+    assert.ok(markup.includes('role="switch"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-mode-track"'));
+    assert.ok(markup.includes('<label class="settings-switch__control subsection-deadline-mode-control"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-label"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-input-row"'));
+    assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-days-input"'));
+    assert.ok(markup.includes('<div class="field" data-test-skedpal="subsection-modal-deadline-field">'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-start-from-clear"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-date-icon"'));
     assert.ok(markup.includes('data-test-skedpal="subsection-task-start-from-date-icon"'));
@@ -113,6 +122,11 @@ describe("subsection modal layout", () => {
     assert.ok(styles.includes(".task-guest-picker .calendar-guest-picker__remove{flex:0 0 var(--size-16px)}"));
     assert.ok(styles.includes(".subsection-modal__grid--temporal [data-test-skedpal=\"subsection-task-guests-picker\"]:has(.calendar-guest-picker__chip) .calendar-guest-picker__chips{flex:1 1 auto;max-width:calc(100% - (var(--space-4) * 2));min-width:0}"));
     assert.ok(styles.includes(".subsection-modal__grid--temporal [data-test-skedpal=\"subsection-task-guests-picker\"]:has(.calendar-guest-picker__chip) .calendar-guest-picker__input{flex:0 0 calc(var(--space-4) * 2);min-width:0}"));
+    assert.ok(styles.includes(".subsection-deadline-label{display:flex;align-items:center;gap:var(--space-0-45);min-height:var(--size-18px)}"));
+    assert.ok(styles.includes(".subsection-deadline-label .subsection-deadline-mode-control{flex:0 0 auto;width:var(--size-28px);height:var(--size-16px)}"));
+    assert.ok(styles.includes(".subsection-deadline-input{display:block;min-width:0}"));
+    assert.ok(styles.includes(".subsection-deadline-input [data-test-skedpal=\"subsection-task-deadline-days-clear\"]{margin-left:0;width:var(--size-35px);height:var(--size-35px);right:calc(var(--space-0-85) + var(--size-18px) + var(--space-0-45))}"));
+    assert.ok(styles.includes(".subsection-deadline-input>.field-input-wrap.hidden{display:none!important}"));
     assert.ok(styles.includes("@media (max-width:767px){.subsection-modal__grid--temporal{grid-template-columns:repeat(2,minmax(0,1fr))}.subsection-modal__grid--temporal>[data-test-skedpal=\"subsection-modal-priority-field\"]{grid-column:1/-1;grid-row:2}}"));
     assert.ok(styles.includes(".subsection-modal__divider::before,.subsection-modal__divider::after{content:\"\";"));
     assert.ok(styles.includes(".subsection-modal__split{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));"));

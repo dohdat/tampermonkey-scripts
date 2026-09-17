@@ -15,7 +15,7 @@ import { setupReportPrewarm } from "./report-prewarm.js";
 import { prewarmReportView } from "./report.js";
 import { initTaskReminderModal, cleanupTaskReminderModal } from "./tasks/task-reminders.js";
 import { registerTaskFormHandlers } from "./page-task-listeners.js";
-import { renderTaskSubsectionOptions, openSectionForm, closeSectionForm, handleAddSection, closeSubsectionModal, handleSubsectionFormSubmit, syncSubsectionDateClearButtons } from "./sections.js";
+import { renderTaskSubsectionOptions, openSectionForm, closeSectionForm, handleAddSection, closeSubsectionModal, handleSubsectionFormSubmit, handleSubsectionDeadlineModeChange, syncSubsectionDateClearButtons } from "./sections.js";
 import { syncTaskFormWithSelectedSubsection } from "./tasks/task-form-ui.js";
 import { handleSectionInputKeydown, handleSectionListClick } from "./section-inputs.js";
 import { applyNavigationFromUrl, handleNavigationShortcuts, handleNavigationMouseButtons, navigateToZoomFilter, switchView, goHome } from "./navigation.js";
@@ -73,8 +73,11 @@ const {
   repeatCompleteDatePickerInput,
   repeatCompleteCloseBtns,
   subsectionTaskPriorityInput,
+  subsectionTaskDeadlineModeInput,
   subsectionTaskDeadlineInput,
   subsectionTaskDeadlineClearBtn,
+  subsectionTaskDeadlineDaysInput,
+  subsectionTaskDeadlineDaysClearBtn,
   subsectionTaskStartFromInput,
   subsectionTaskStartFromClearBtn,
   subsectionTimeMapOptions,
@@ -183,6 +186,31 @@ function syncSubsectionDeadlineClear() {
   syncSubsectionDateClearButtons();
 }
 
+function setupSubsectionDeadlineClearListeners(cleanupFns) {
+  if (subsectionTaskDeadlineInput && subsectionTaskDeadlineClearBtn) {
+    subsectionTaskDeadlineInput.addEventListener("input", syncSubsectionDeadlineClear);
+    subsectionTaskDeadlineClearBtn.addEventListener("click", handleSubsectionDeadlineClearClick);
+    syncSubsectionDeadlineClear();
+    cleanupFns.push(() =>
+      subsectionTaskDeadlineInput.removeEventListener("input", syncSubsectionDeadlineClear)
+    );
+    cleanupFns.push(() =>
+      subsectionTaskDeadlineClearBtn.removeEventListener("click", handleSubsectionDeadlineClearClick)
+    );
+  }
+  if (subsectionTaskDeadlineDaysInput && subsectionTaskDeadlineDaysClearBtn) {
+    subsectionTaskDeadlineDaysInput.addEventListener("input", syncSubsectionDeadlineClear);
+    subsectionTaskDeadlineDaysClearBtn.addEventListener("click", handleSubsectionDeadlineDaysClearClick);
+    syncSubsectionDeadlineClear();
+    cleanupFns.push(() =>
+      subsectionTaskDeadlineDaysInput.removeEventListener("input", syncSubsectionDeadlineClear)
+    );
+    cleanupFns.push(() =>
+      subsectionTaskDeadlineDaysClearBtn.removeEventListener("click", handleSubsectionDeadlineDaysClearClick)
+    );
+  }
+}
+
 async function handleTaskListTabIndent(event) {
   if (event.key !== "Tab") {return;}
   const target = event.target;
@@ -226,6 +254,14 @@ function handleTaskEditEvent(event) {
     skipBodyScrollLock: detail.skipBodyScrollLock === true,
     focusTarget: detail.focusTarget || undefined
   });
+}
+
+function handleSubsectionDeadlineDaysClearClick() {
+  if (!subsectionTaskDeadlineDaysInput) {return;}
+  subsectionTaskDeadlineDaysInput.value = "";
+  subsectionTaskDeadlineDaysInput.dispatchEvent(new Event("input", { bubbles: true }));
+  subsectionTaskDeadlineDaysInput.dispatchEvent(new Event("change", { bubbles: true }));
+  subsectionTaskDeadlineDaysInput.focus();
 }
 
 function handleNotificationCenterOpenEvent() {
@@ -411,15 +447,11 @@ function registerListHandlers() {
       subsectionTaskStartFromClearBtn.removeEventListener("click", handleSubsectionStartFromClearClick)
     );
   }
-  if (subsectionTaskDeadlineInput && subsectionTaskDeadlineClearBtn) {
-    subsectionTaskDeadlineInput.addEventListener("input", syncSubsectionDeadlineClear);
-    subsectionTaskDeadlineClearBtn.addEventListener("click", handleSubsectionDeadlineClearClick);
-    syncSubsectionDeadlineClear();
+  setupSubsectionDeadlineClearListeners(cleanupFns);
+  if (subsectionTaskDeadlineModeInput) {
+    subsectionTaskDeadlineModeInput.addEventListener("change", handleSubsectionDeadlineModeChange);
     cleanupFns.push(() =>
-      subsectionTaskDeadlineInput.removeEventListener("input", syncSubsectionDeadlineClear)
-    );
-    cleanupFns.push(() =>
-      subsectionTaskDeadlineClearBtn.removeEventListener("click", handleSubsectionDeadlineClearClick)
+      subsectionTaskDeadlineModeInput.removeEventListener("change", handleSubsectionDeadlineModeChange)
     );
   }
   if (taskList) {

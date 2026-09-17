@@ -8,6 +8,7 @@ import {
 import { normalizeSubtaskScheduleMode } from "./utils.js";
 import { state } from "./state/page-state.js";
 import { normalizeGuestEmails } from "./calendar-create-guests.js";
+import { SUBSECTION_DEADLINE_MODE_DATE } from "../core/constants.js";
 
 export function getSectionById(id) {
   return (state.settingsCache.sections || []).find((s) => s.id === id);
@@ -40,7 +41,9 @@ export function getSubsectionsFor(sectionId) {
       durationMin: DEFAULT_TASK_DURATION_MIN,
       minBlockMin: DEFAULT_TASK_MIN_BLOCK_MIN,
       priority: DEFAULT_TASK_PRIORITY,
+      deadlineMode: SUBSECTION_DEADLINE_MODE_DATE,
       deadline: "",
+      deadlineDays: "",
       startFrom: "",
       guestEmails: [],
       scheduleGroupId: "",

@@ -186,7 +186,12 @@ const elementIds = [
   "subsection-task-duration-sync",
   "subsection-task-min-block",
   "subsection-task-priority",
+  "subsection-task-deadline-mode",
   "subsection-task-deadline",
+  "subsection-task-deadline-wrap",
+  "subsection-task-deadline-days",
+  "subsection-task-deadline-days-wrap",
+  "subsection-task-deadline-days-clear",
   "subsection-task-start-from",
   "subsection-task-reminder-days",
   "subsection-task-repeat",
@@ -255,6 +260,8 @@ elementMap.set("task-section", new FakeElement("select"));
 elementMap.set("task-subsection", new FakeElement("select"));
 elementMap.set("subsection-task-template", new FakeElement("select"));
 elementMap.set("subsection-task-zone", new FakeElement("select"));
+elementMap.set("subsection-task-deadline-mode", new FakeElement("input"));
+elementMap.set("subsection-task-deadline-days", new FakeElement("input"));
 elementMap.set("subsection-task-schedule-group-id", new FakeElement("input"));
 elementMap.set("subsection-task-schedule-group-name", new FakeElement("input"));
 elementMap.set("subsection-task-schedule-group-trigger", new FakeElement("button"));
@@ -402,7 +409,12 @@ function wireDomRefs() {
   domRefs.subsectionTaskDurationSyncBtn = elementMap.get("subsection-task-duration-sync");
   domRefs.subsectionTaskMinBlockInput = elementMap.get("subsection-task-min-block");
   domRefs.subsectionTaskPriorityInput = elementMap.get("subsection-task-priority");
+  domRefs.subsectionTaskDeadlineModeInput = elementMap.get("subsection-task-deadline-mode");
   domRefs.subsectionTaskDeadlineInput = elementMap.get("subsection-task-deadline");
+  domRefs.subsectionTaskDeadlineWrap = elementMap.get("subsection-task-deadline-wrap");
+  domRefs.subsectionTaskDeadlineDaysInput = elementMap.get("subsection-task-deadline-days");
+  domRefs.subsectionTaskDeadlineDaysWrap = elementMap.get("subsection-task-deadline-days-wrap");
+  domRefs.subsectionTaskDeadlineDaysClearBtn = elementMap.get("subsection-task-deadline-days-clear");
   domRefs.subsectionTaskStartFromInput = elementMap.get("subsection-task-start-from");
   domRefs.subsectionTaskReminderDaysInput = elementMap.get("subsection-task-reminder-days");
   domRefs.subsectionTaskRepeatSelect = elementMap.get("subsection-task-repeat");
@@ -1438,6 +1450,9 @@ describe("sections ui", () => {
     domRefs.subsectionNameInput.value = "Deep Work";
     domRefs.subsectionTaskTemplateSelect.value = "tpl-1";
     domRefs.subsectionTaskZoneSelect.value = "zone-admin";
+    domRefs.subsectionTaskDeadlineModeInput.checked = true;
+    sectionsModule.handleSubsectionDeadlineModeChange();
+    domRefs.subsectionTaskDeadlineDaysInput.value = "14";
     domRefs.subsectionTaskReminderDaysInput.value = "4";
     domRefs.subsectionTaskGuestsInput.value = "Guest@example.com, guest@example.com; Owner@example.com";
     domRefs.subsectionTaskScheduleGroupIdInput.value = "group-1";
@@ -1454,6 +1469,9 @@ describe("sections ui", () => {
     assert.strictEqual(state.settingsCache.subsections.s1[0].showWhenEmptyInFavorites, true);
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.taskTemplateId, "tpl-1");
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.zoneId, "zone-admin");
+    assert.strictEqual(state.settingsCache.subsections.s1[0].template.deadlineMode, "days");
+    assert.strictEqual(state.settingsCache.subsections.s1[0].template.deadlineDays, 14);
+    assert.strictEqual(state.settingsCache.subsections.s1[0].template.deadline, "");
     assert.deepStrictEqual(state.settingsCache.subsections.s1[0].template.reminderDays, [4]);
     assert.deepStrictEqual(state.settingsCache.subsections.s1[0].template.guestEmails, ["guest@example.com", "owner@example.com"]);
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.scheduleGroupId, "group-1");

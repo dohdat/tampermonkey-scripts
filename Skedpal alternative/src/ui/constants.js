@@ -471,10 +471,8 @@ export const domRefs = {
     ? document.querySelector("[data-test-skedpal='subsection-task-min-block-decrease']")
     : null,
   subsectionTaskPriorityInput: document.getElementById("subsection-task-priority"),
-  subsectionTaskDeadlineInput: document.getElementById("subsection-task-deadline"),
-  subsectionTaskDeadlineClearBtn: document.querySelector
-    ? document.querySelector('[data-test-skedpal="subsection-task-deadline-clear"]')
-    : null,
+  subsectionTaskDeadlineModeInput: document.getElementById("subsection-task-deadline-mode"), subsectionTaskDeadlineInput: document.getElementById("subsection-task-deadline"), subsectionTaskDeadlineWrap: document.querySelector ? document.querySelector('[data-test-skedpal="subsection-task-deadline-wrap"]') : null,
+  subsectionTaskDeadlineDaysInput: document.getElementById("subsection-task-deadline-days"), subsectionTaskDeadlineDaysWrap: document.querySelector ? document.querySelector('[data-test-skedpal="subsection-task-deadline-days-wrap"]') : null, subsectionTaskDeadlineClearBtn: document.querySelector ? document.querySelector('[data-test-skedpal="subsection-task-deadline-clear"]') : null, subsectionTaskDeadlineDaysClearBtn: document.querySelector ? document.querySelector('[data-test-skedpal="subsection-task-deadline-days-clear"]') : null,
   subsectionTaskStartFromInput: document.getElementById("subsection-task-start-from"),
   subsectionTaskStartFromClearBtn: document.querySelector
     ? document.querySelector('[data-test-skedpal="subsection-task-start-from-clear"]')

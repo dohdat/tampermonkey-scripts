@@ -53,6 +53,7 @@ import { setTaskTitleValue } from "./task-title-field.js";
 import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
 import { toDateTimeInputValue } from "../date-picker-utils.js";
 import { clearCalendarGuestsInput, fillTaskGuestsInput } from "../calendar-create-guests.js";
+import { resolveSubsectionDeadline } from "../../core/subsection-deadline.js";
 export {
   handleTaskTitleConversionPreviewClick,
   handleTaskTitleInputBackspace,
@@ -388,7 +389,10 @@ function applyTaskFormSubsectionTemplate(
   const shouldApplyTaskTemplate = !parentId;
   const template = resolveSubsectionTemplate(sectionId, subsectionId);
   const templateSubtaskScheduleMode = normalizeSubtaskScheduleMode(template?.subtaskScheduleMode);
-  const values = buildTemplateFormValues(template);
+  const values = buildTemplateFormValues(template ? {
+    ...template,
+    deadline: resolveSubsectionDeadline(template)
+  } : template);
   values.parentId = parentId;
   values.title = resolveSubsectionTemplateTitle(template, preserveTitle);
   values.link = preserveLink ? normalizeTaskLinksInputValue(taskLinkInput?.value || "") : "";

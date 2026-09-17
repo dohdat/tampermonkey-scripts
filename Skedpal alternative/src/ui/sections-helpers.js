@@ -11,6 +11,7 @@ import { repeatStore } from "./repeat.js";
 import { parseMinutesInputValue } from "./duration-utils.js";
 import { isExternalCalendarTimeMapId } from "./utils.js";
 import { toDateTimeInputValue } from "./date-picker-utils.js";
+import { SUBSECTION_DEADLINE_MODE_DATE } from "../core/constants.js";
 
 export const DEFAULT_SUBSECTION_TEMPLATE = {
   title: "",
@@ -19,7 +20,9 @@ export const DEFAULT_SUBSECTION_TEMPLATE = {
   durationMin: DEFAULT_TASK_DURATION_MIN,
   minBlockMin: DEFAULT_TASK_MIN_BLOCK_MIN,
   priority: DEFAULT_TASK_PRIORITY,
+  deadlineMode: SUBSECTION_DEADLINE_MODE_DATE,
   deadline: "",
+  deadlineDays: "",
   startFrom: "",
   reminderDays: [],
   guestEmails: [],

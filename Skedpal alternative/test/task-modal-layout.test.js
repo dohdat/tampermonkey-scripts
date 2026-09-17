@@ -93,7 +93,7 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-organization-more"'));
     assert.ok(markup.includes('data-test-skedpal="task-organization-more-summary"'));
     assert.ok(markup.includes('data-test-skedpal="task-organization-more-grid"'));
-    assert.ok(markup.includes('Dates, repeat, task batch, template, zone'));
+    assert.ok(markup.includes('Dates, task batch, template, zone'));
     assert.ok(markup.includes('class="field task-organization-control" data-test-skedpal="task-section-field"'));
     assert.ok(markup.includes('class="field task-organization-control" data-test-skedpal="task-subsection-field"'));
     assert.ok(markup.includes('class="field task-modal__optional-field task-organization-control" data-test-skedpal="task-template-field"'));
@@ -114,7 +114,7 @@ describe("task modal layout", () => {
       assert.ok(sourceMarkup.includes('class="modal-close-btn field-clear-btn hidden"'));
       assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-clear-icon"'));
       assert.ok(sourceMarkup.includes('data-test-skedpal="subsection-task-zone-select"'));
-      assert.ok(sourceMarkup.includes('Dates, repeat, task batch, template, zone'));
+      assert.ok(sourceMarkup.includes('Dates, task batch, template, zone'));
       assert.ok(!sourceMarkup.includes('data-test-skedpal="task-schedule-group-label">Schedule group</span>'));
 
       const startFromIndex = sourceMarkup.indexOf('data-test-skedpal="task-start-from-field"');
@@ -128,7 +128,6 @@ describe("task modal layout", () => {
       assert.ok(datePickerSummaryIndex !== -1);
       assert.ok(notificationIndex !== -1);
       assert.ok(startFromIndex < deadlineIndex);
-      assert.ok(deadlineIndex < repeatIndex);
       assert.ok(datePickerSummaryIndex < notificationIndex);
 
       const templateFieldIndex = sourceMarkup.indexOf('data-test-skedpal="task-template-field"');
@@ -139,7 +138,9 @@ describe("task modal layout", () => {
       assert.ok(moreOptionsIndex !== -1);
       assert.ok(subtaskScheduleIndex !== -1);
       assert.ok(schedulingGridIndex !== -1);
-      assert.ok(subtaskScheduleIndex < moreOptionsIndex);
+      assert.ok(repeatIndex < moreOptionsIndex);
+      assert.ok(moreOptionsIndex < subtaskScheduleIndex);
+      assert.ok(deadlineIndex < subtaskScheduleIndex);
       assert.ok(moreOptionsIndex < templateFieldIndex);
       assert.ok(moreOptionsIndex < schedulingGridIndex);
       assert.ok(schedulingGridIndex < templateFieldIndex);

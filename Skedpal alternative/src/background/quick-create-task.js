@@ -28,6 +28,8 @@ import {
   collapseQuickCreateTemplateSubtasks
 } from "./quick-create-template.js";
 import { mergeReminderEntries } from "../ui/tasks/task-reminders-helpers.js";
+import { resolveSubsectionDeadline } from "../core/subsection-deadline.js";
+import { SUBSECTION_DEADLINE_MODE_DATE } from "../core/constants.js";
 
 const UNTITLED_TASK_TITLE = "Untitled task";
 const DATE_ONLY_LENGTH = 10;
@@ -156,7 +158,9 @@ function normalizeSubsectionTemplate(template = {}) {
     durationMin: DEFAULT_TASK_DURATION_MIN,
     minBlockMin: DEFAULT_TASK_MIN_BLOCK_MIN,
     priority: DEFAULT_TASK_PRIORITY,
+    deadlineMode: SUBSECTION_DEADLINE_MODE_DATE,
     deadline: "",
+    deadlineDays: "",
     startFrom: "",
     repeat: { ...DEFAULT_TASK_REPEAT },
     timeMapIds: [],
@@ -307,7 +311,7 @@ export function buildQuickCreateTask({
     durationMin: toPositiveNumberOr(template?.durationMin, DEFAULT_TASK_DURATION_MIN),
     minBlockMin: toPositiveNumberOr(template?.minBlockMin, DEFAULT_TASK_MIN_BLOCK_MIN),
     priority: toPositiveNumberOr(template?.priority, DEFAULT_TASK_PRIORITY),
-    deadline: normalizeTaskDate(template?.deadline),
+    deadline: normalizeTaskDate(resolveSubsectionDeadline(template, now)),
     startFrom: normalizeTaskDate(template?.startFrom),
     subtaskParentId: null,
     link: String(link || "").trim(),

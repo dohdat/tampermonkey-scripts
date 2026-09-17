@@ -11,7 +11,6 @@ import {
 import { getNextFavoriteOrder, toggleFavoriteById } from "./favorites.js";
 import {
   applyPrioritySelectColor,
-  isStartAfterDeadline,
   normalizeSubtaskScheduleMode,
   toggleClearButtonVisibility,
   uuid
@@ -42,6 +41,17 @@ import { syncTaskCustomSelects } from "./tasks/task-custom-select.js";
 import { removeSubsectionWithUndo } from "./section-subsection-delete-undo.js";
 import { closeSectionForm, renderSections } from "./sections-render.js";
 import { applySubsectionGuestEmails, getSubsectionGuestEmails, hasInvalidSubsectionGuests } from "./sections-guests.js";
+import {
+  getSubsectionDeadlineTemplateValues,
+  applySubsectionDeadlineTemplate,
+  hasInvalidSubsectionDates,
+  syncSubsectionDeadlineClearButtons
+} from "./subsection-deadline-fields.js";
+
+export {
+  handleSubsectionDeadlineModeChange,
+  syncSubsectionDeadlineMode
+} from "./subsection-deadline-fields.js";
 
 export { findSubsectionMatchByReferenceLink } from "./sections-data.js";
 export {
@@ -63,8 +73,6 @@ const {
   subsectionTaskMinBlockInput,
   subsectionTaskDurationSyncBtn,
   subsectionTaskPriorityInput,
-  subsectionTaskDeadlineInput,
-  subsectionTaskDeadlineClearBtn,
   subsectionTaskStartFromInput,
   subsectionTaskStartFromClearBtn,
   subsectionTaskReminderDaysInput,
@@ -188,7 +196,7 @@ function buildSubsectionTemplateFromInputs() {
     durationMin: getMinutesInputValue(subsectionTaskDurationInput, DEFAULT_TASK_DURATION_MIN),
     minBlockMin: getMinutesInputValue(subsectionTaskMinBlockInput, DEFAULT_TASK_MIN_BLOCK_MIN),
     priority: getNumberInputValue(subsectionTaskPriorityInput, DEFAULT_TASK_PRIORITY),
-    deadline: getInputValue(subsectionTaskDeadlineInput, ""),
+    ...getSubsectionDeadlineTemplateValues(),
     repeat: resolveSubsectionRepeatSelection(),
     startFrom: getInputValue(subsectionTaskStartFromInput, ""),
     reminderDays: getReminderDayValues(subsectionTaskReminderDaysInput),
@@ -284,7 +292,7 @@ function applySubsectionTemplateFields(template, existing = null) {
   setInputValue(subsectionTaskPriorityInput, String(template.priority || DEFAULT_TASK_PRIORITY));
   applyPrioritySelectColor(subsectionTaskPriorityInput);
   notifySubsectionPriorityChange();
-  setInputValue(subsectionTaskDeadlineInput, formatTemplateDate(template.deadline));
+  applySubsectionDeadlineTemplate(template);
   setInputValue(subsectionTaskStartFromInput, formatTemplateDate(template.startFrom));
   setInputValue(subsectionTaskReminderDaysInput, formatReminderDayValue(template.reminderDays));
   applySubsectionGuestEmails(template);
@@ -297,23 +305,12 @@ function applySubsectionTemplateFields(template, existing = null) {
     buildActionNode: buildSubsectionTimeMapOverrideAction
   });
   clearSubsectionTimeMapValidation(subsectionTimeMapOptions);
-  syncSubsectionDateClearButtons();
   syncTaskCustomSelects();
 }
 
 export function syncSubsectionDateClearButtons() {
-  toggleClearButtonVisibility(subsectionTaskDeadlineInput, subsectionTaskDeadlineClearBtn);
+  syncSubsectionDeadlineClearButtons();
   toggleClearButtonVisibility(subsectionTaskStartFromInput, subsectionTaskStartFromClearBtn);
-}
-
-function hasInvalidSubsectionDates() {
-  if (
-    isStartAfterDeadline(subsectionTaskStartFromInput?.value || "", subsectionTaskDeadlineInput?.value || "")
-  ) {
-    alert("Start from cannot be after deadline.");
-    return true;
-  }
-  return false;
 }
 
 function findDuplicateSubsectionName(list, name, ignoreId = "") {

@@ -304,7 +304,7 @@ function buildQuickAddPayload({
     parentTask,
     template
   );
-  const defaults = resolveQuickAddDefaults(resolvedTemplate, settings);
+  const defaults = resolveQuickAddDefaults(resolvedTemplate, settings, now);
   const dateRange = resolveQuickAddDateRange(parsedStartFrom, parsedDeadline, defaults);
   const order = resolveQuickAddOrder(parentTask, inheritedSection, inheritedSubsection, tasks);
   const repeat = parsedRepeat || defaults.repeat;

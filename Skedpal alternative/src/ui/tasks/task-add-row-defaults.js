@@ -10,6 +10,7 @@ import { normalizeAvailabilityRules, normalizeTimeMapOverrides } from "../../cor
 import { getSubsectionTemplate } from "../sections.js";
 import { normalizeGuestEmails } from "../calendar-create-guests.js";
 import { normalizeSubtaskScheduleMode, parseLocalDateInput } from "../utils.js";
+import { resolveSubsectionDeadline } from "../../core/subsection-deadline.js";
 
 function resolveTemplateForLocation(sectionId, subsectionId, templateOverride) {
   if (templateOverride) {return templateOverride;}
@@ -60,7 +61,7 @@ export function resolveQuickAddContext(sectionId, subsectionId, parentTask, temp
   };
 }
 
-export function resolveQuickAddDefaults(resolvedTemplate, settings) {
+export function resolveQuickAddDefaults(resolvedTemplate, settings, now = new Date()) {
   return {
     durationMin: resolveNumber(resolvedTemplate?.durationMin, DEFAULT_TASK_DURATION_MIN),
     minBlockMin: resolveNumber(resolvedTemplate?.minBlockMin, DEFAULT_TASK_MIN_BLOCK_MIN),
@@ -74,7 +75,7 @@ export function resolveQuickAddDefaults(resolvedTemplate, settings) {
     repeat: resolveTemplateRepeat(resolvedTemplate),
     ...resolveScheduleGroupDefaults(resolvedTemplate),
     subtaskScheduleMode: resolveTemplateScheduleMode(resolvedTemplate),
-    deadline: parseLocalDateInput(resolvedTemplate?.deadline || ""),
+    deadline: parseLocalDateInput(resolveSubsectionDeadline(resolvedTemplate, now)),
     startFrom: parseLocalDateInput(resolvedTemplate?.startFrom || "")
   };
 }

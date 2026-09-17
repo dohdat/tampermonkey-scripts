@@ -133,6 +133,24 @@ describe("task add row helpers", () => {
     assert.strictEqual(payload.reminders[0].repeatMode, REMINDER_REPEAT_MODE_LAST_REMINDER);
   });
 
+  it("resolves a relative subsection deadline when creating a task", () => {
+    const now = new Date(2026, 6, 10, 15, 30);
+    const expected = new Date(now.getTime());
+    expected.setHours(0, 0, 0, 0);
+    expected.setDate(expected.getDate() + 14);
+    const payload = buildQuickAddTaskPayload({
+      id: "task-relative-deadline",
+      title: "Task with relative deadline",
+      sectionId: "section-b",
+      subsectionId: "sub-1",
+      template: { deadlineMode: "days", deadlineDays: 14 },
+      settings: {},
+      now
+    });
+
+    assert.strictEqual(payload.deadline, expected.toISOString());
+  });
+
   it("parses clipboard text into task titles", () => {
     const titles = parseClipboardTaskTitles(" - Alpha \n2) Beta\n\nGamma");
     assert.deepStrictEqual(titles, ["Alpha", "Beta", "Gamma"]);

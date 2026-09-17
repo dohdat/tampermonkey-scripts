@@ -186,5 +186,8 @@ describe("animation styles", () => {
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--external .calendar-event-title{padding-left:calc(var(--size-10px) + var(--size-4px));padding-right:0}'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="day"] .calendar-event--external .calendar-event-title,'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="three"] .calendar-event--external .calendar-event-title{padding-left:calc(var(--size-20px) + var(--space-0-15) - var(--size-12px) - var(--space-0-35))}'));
+    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="day"] .calendar-event--task .calendar-event-complete,'));
+    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="three"] .calendar-event--task .calendar-event-complete{top:calc(var(--space-0-35) - var(--size-2px))}'));
+    assert.ok(css.includes('.calendar-event{position:absolute;z-index:1;'));
   });
 });

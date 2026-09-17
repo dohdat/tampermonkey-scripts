@@ -531,7 +531,7 @@ describe("calendar event modal", () => {
 
     assert.strictEqual(refs.defer.dataset.datePickerInitialValue, "2026-01-08");
     assert.strictEqual(refs.defer.dataset.datePickerQuickBaseValue, "2026-01-08");
-    assert.strictEqual(refs.defer.dataset.datePickerExcludedValue, "2026-01-08");
+    assert.strictEqual(refs.defer.dataset.datePickerExcludedValue, undefined);
   });
 
   it("renders detail rows without link markup", () => {

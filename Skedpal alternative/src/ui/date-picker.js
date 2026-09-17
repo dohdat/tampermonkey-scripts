@@ -22,6 +22,7 @@ import {
   stepDatePickerTime
 } from "./date-picker-time-controls.js";
 import { createQuickOption, isQuickOptionSelected } from "./date-picker-quick-options.js";
+import { resolveDefaultNextDaySelection } from "./date-picker-defaults.js";
 import {
   buildQuickPickMap,
   clearNode,
@@ -280,10 +281,16 @@ function openDatePicker(state, nodes, quickPickMap, input) {
   state.activeInput = input;
   state.supportsTime = input.dataset.datePickerHours === "true";
   state.timeEnabled = state.supportsTime && valueIncludesTime(input.value);
-  const initialSelection = resolveExcludedInitialSelection(
-    resolveInitialPickerSelection(input, now, state.supportsTime, state.timeEnabled),
-    excludedDate,
-    now
+  const initialSelection = resolveDefaultNextDaySelection(
+    input,
+    resolveExcludedInitialSelection(
+      resolveInitialPickerSelection(input, now, state.supportsTime, state.timeEnabled),
+      excludedDate,
+      now
+    ),
+    now,
+    state.supportsTime,
+    state.timeEnabled
   );
   const quickPickBaseDate = resolveQuickPickBaseDate(input);
   state.selectedDate = initialSelection.selectedDate;

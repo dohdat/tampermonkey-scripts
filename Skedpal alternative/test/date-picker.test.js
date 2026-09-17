@@ -847,6 +847,23 @@ describe("date picker suggested quick picks", () => {
     delete input.dataset.datePickerQuickBaseValue;
     delete input.dataset.datePickerExcludedValue;
 
+    input.dataset.datePickerInitialValue = "2099-01-12";
+    input.dataset.datePickerQuickBaseValue = "2099-01-12";
+    input.dataset.datePickerDefaultNextDayWhenToday = "true";
+    input.dispatchEvent(new Event("click", { bubbles: true }));
+    const defaultNextDay = grid.children.find(
+      (child) => child.dataset?.datePickerDay === "2099-01-13"
+    );
+    const todayQuickPick = quickSoon.children.find(
+      (child) => child.children[0]?.textContent === "Today"
+    );
+    assert.strictEqual(defaultNextDay?.classList.contains("date-picker-day--selected"), true);
+    assert.strictEqual(todayQuickPick?.dataset.datePickerQuick, "2099-01-12");
+    cancelBtn.dispatchEvent({ type: "click", currentTarget: cancelBtn });
+    delete input.dataset.datePickerInitialValue;
+    delete input.dataset.datePickerQuickBaseValue;
+    delete input.dataset.datePickerDefaultNextDayWhenToday;
+
     input.dispatchEvent(new Event("click", { bubbles: true }));
     assert.strictEqual(jumpBtn.hidden, false);
     let quickButton = quickSoon.children.find((child) => child.dataset?.datePickerQuick);

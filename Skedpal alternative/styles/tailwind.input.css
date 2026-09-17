@@ -2184,8 +2184,9 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-month-overflow-trigger:hover,.calendar-month-overflow[open] .calendar-month-overflow-trigger{color:var(--color-lime-200);text-decoration:underline;text-underline-offset:var(--size-2px)}
 .calendar-month-overflow-popover{position:absolute;left:0;top:calc(100% + var(--space-0-25));z-index:calc(var(--z-toolbar) + 4);display:flex;width:min(var(--size-320px),calc(100vw - var(--space-2)));max-height:min(var(--size-320px),calc(100vh - var(--space-8)));overflow-y:auto;flex-direction:column;gap:var(--space-0-25);padding:var(--space-0-35);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.76);border-radius:var(--radius-ui-sm);background:var(--color-slate-900);box-shadow:var(--shadow-card)}
 .calendar-month-day:nth-child(7n) .calendar-month-overflow-popover{left:auto;right:0}
-[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{padding:var(--size-5px) var(--size-8px) var(--size-5px) var(--size-10px);border-radius:var(--radius-ui-sm)}
+[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{padding:var(--space-0-35) var(--size-8px);border-radius:var(--radius-ui-sm)}
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-title{-webkit-line-clamp:4}
+[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task .calendar-event-complete{top:calc(var(--space-0-15) + var(--size-1px))}
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-time,
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--all-day .calendar-event-time,
 [data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-action-link,

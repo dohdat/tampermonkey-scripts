@@ -1,6 +1,8 @@
 import {
   CREATE_TASK_MENU_ID,
   CREATE_TASK_QUICK_MENU_ID,
+  CREATE_TASK_MENU_TITLE,
+  CREATE_TASK_QUICK_MENU_TITLE,
   CREATE_TASK_OVERLAY_SCRIPT
 } from "../constants.js";
 import { quickCreateTask } from "./quick-create-task.js";
@@ -59,13 +61,13 @@ export function ensureContextMenu() {
   if (!chrome.contextMenus?.create) {return;}
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
-      id: CREATE_TASK_MENU_ID,
-      title: "Create task",
+      id: CREATE_TASK_QUICK_MENU_ID,
+      title: CREATE_TASK_QUICK_MENU_TITLE,
       contexts: ["page", "selection", "link"]
     });
     chrome.contextMenus.create({
-      id: CREATE_TASK_QUICK_MENU_ID,
-      title: "Quick create",
+      id: CREATE_TASK_MENU_ID,
+      title: CREATE_TASK_MENU_TITLE,
       contexts: ["page", "selection", "link"]
     });
   });

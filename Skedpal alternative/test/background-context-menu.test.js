@@ -10,7 +10,9 @@ import {
 } from "../src/background/context-menu.js";
 import {
   CREATE_TASK_MENU_ID,
-  CREATE_TASK_QUICK_MENU_ID
+  CREATE_TASK_QUICK_MENU_ID,
+  CREATE_TASK_MENU_TITLE,
+  CREATE_TASK_QUICK_MENU_TITLE
 } from "../src/constants.js";
 
 describe("background context menu helpers", () => {
@@ -263,13 +265,13 @@ describe("background context menu helpers", () => {
 
     assert.strictEqual(calls[0].type, "removeAll");
     assert.deepStrictEqual(calls[1].payload, {
-      id: CREATE_TASK_MENU_ID,
-      title: "Create task",
+      id: CREATE_TASK_QUICK_MENU_ID,
+      title: CREATE_TASK_QUICK_MENU_TITLE,
       contexts: ["page", "selection", "link"]
     });
     assert.deepStrictEqual(calls[2].payload, {
-      id: CREATE_TASK_QUICK_MENU_ID,
-      title: "Quick create",
+      id: CREATE_TASK_MENU_ID,
+      title: CREATE_TASK_MENU_TITLE,
       contexts: ["page", "selection", "link"]
     });
   });

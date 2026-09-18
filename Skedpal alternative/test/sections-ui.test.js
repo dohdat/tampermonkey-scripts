@@ -2203,6 +2203,33 @@ describe("sections ui", () => {
     );
   });
 
+  it("matches any comma-separated subsection reference link", () => {
+    state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.settingsCache.subsections = {
+      s1: [{
+        id: "sub-observability",
+        name: "Observability",
+        template: {
+          link: "https://observability.example.com/dashboards, https://observability.example.com/alerts"
+        }
+      }, {
+        id: "sub-no-reference",
+        name: "No reference",
+        template: {}
+      }]
+    };
+
+    assert.deepStrictEqual(
+      sectionsModule.findSubsectionMatchByReferenceLink(
+        "https://observability.example.com/alerts/123"
+      ),
+      {
+        sectionId: "s1",
+        subsectionId: "sub-observability"
+      }
+    );
+  });
+
   it("ignores partial reference-link matches and supports plain-text fallbacks", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.settingsCache.subsections = {

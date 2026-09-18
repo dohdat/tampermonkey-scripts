@@ -182,10 +182,26 @@ describe("task add row ui helpers", () => {
     assert.strictEqual(grammarWrap.className.includes("relative"), true);
     assert.strictEqual(grammarWrap.className.includes("w-full"), true);
     assert.strictEqual(row.className.includes("relative"), true);
+    assert.strictEqual(row.className.includes("task-add-row--subsection"), false);
     assert.strictEqual(preview.attributes["data-test-skedpal"], "task-add-conversion-preview");
     assert.strictEqual(preview.className.includes("task-title-parser-preview--add"), true);
     assert.strictEqual(button.dataset.addTaskParent, "parent-1");
     assert.strictEqual(input.dataset.addTaskSubsection, "sub-1");
+  });
+
+  it("aligns subsection quick-add rows with root tasks and nests child-task rows", () => {
+    state.tasksCalendarSplit = false;
+    state.tasksCache = [
+      { id: "root-task" },
+      { id: "task-1", subtaskParentId: "root-task" }
+    ];
+    const subsectionRow = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const childTaskRow = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1", parentId: "task-1" });
+
+    assert.strictEqual(subsectionRow.className.includes("task-add-row--subsection"), true);
+    assert.strictEqual(childTaskRow.className.includes("task-add-row--subsection"), false);
+    assert.strictEqual(subsectionRow.style.marginLeft, undefined);
+    assert.strictEqual(childTaskRow.style.marginLeft, "20px");
   });
 
   it("updates conversion preview only for matching add-task input elements", () => {

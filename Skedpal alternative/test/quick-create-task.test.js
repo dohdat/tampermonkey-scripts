@@ -108,6 +108,35 @@ describe("quick create task", () => {
     assert.strictEqual(task.reminders[0].repeatMode, "last-reminded");
   });
 
+  it("matches any comma-separated subsection reference link", () => {
+    const task = buildQuickCreateTask({
+      title: "Review alert",
+      link: "https://observability.example.com/alerts/123",
+      id: "task-multiple-references",
+      settings: {
+        sections: [{ id: "s1", name: "Work" }],
+        subsections: {
+          s1: [{
+            id: "observability",
+            name: "Observability",
+            template: {
+              title: "Observe",
+              link: "https://observability.example.com/dashboards, https://observability.example.com/alerts"
+            }
+          }, {
+            id: "no-reference",
+            name: "No reference",
+            template: {}
+          }]
+        }
+      }
+    });
+
+    assert.strictEqual(task.section, "s1");
+    assert.strictEqual(task.subsection, "observability");
+    assert.strictEqual(task.title, "Observe Review alert");
+  });
+
   it("uses the most specific leaf subsection reference match", () => {
     const task = buildQuickCreateTask({
       title: "Review nested PR",

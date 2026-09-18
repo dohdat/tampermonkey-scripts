@@ -112,6 +112,13 @@ function parseReferenceLink(rawValue) {
   return normalizeReferenceHost(value).replace(/\/+$/u, "").toLowerCase();
 }
 
+function getReferenceLinks(rawValue) {
+  return String(rawValue || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+}
+
 function hasReferenceMatch(targetValue, referenceValue) {
   if (!targetValue || !referenceValue) {return false;}
   if (targetValue === referenceValue) {return true;}
@@ -134,11 +141,13 @@ function getWildcardReferenceMatchScore(targetValue, referenceValue) {
 
 function getReferenceMatchScore(referenceLink, targetLink) {
   const targetValue = parseReferenceLink(targetLink);
-  const referenceValue = parseReferenceLink(referenceLink);
-  const wildcardScore = getWildcardReferenceMatchScore(targetValue, referenceValue);
-  if (wildcardScore) {return wildcardScore;}
-  if (!hasReferenceMatch(targetValue, referenceValue)) {return 0;}
-  return referenceValue.length;
+  return getReferenceLinks(referenceLink).reduce((bestScore, referenceLinkValue) => {
+    const referenceValue = parseReferenceLink(referenceLinkValue);
+    const wildcardScore = getWildcardReferenceMatchScore(targetValue, referenceValue);
+    if (wildcardScore) {return Math.max(bestScore, wildcardScore);}
+    if (!hasReferenceMatch(targetValue, referenceValue)) {return bestScore;}
+    return Math.max(bestScore, referenceValue.length);
+  }, 0);
 }
 
 export function findSubsectionMatchByReferenceLink(targetLink = "") {

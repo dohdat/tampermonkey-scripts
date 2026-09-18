@@ -19,6 +19,9 @@ describe("task add row layout", () => {
       css.includes(".task-add-row{padding-left:calc((var(--size-26px) * 2) + var(--space-0-3))}")
     );
     assert.ok(
+      css.includes(".task-add-row--subsection{margin-top:var(--space-0-35)}")
+    );
+    assert.ok(
       css.includes('[data-test-skedpal="task-add-button"]{min-height:var(--size-30px);line-height:1;padding-left:calc(var(--size-2px) + var(--size-4px) + var(--size-1px))}')
     );
     assert.ok(

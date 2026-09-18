@@ -38,7 +38,7 @@ import {
   resolveQuickAddDefaults
 } from "./task-add-row-defaults.js";
 import { persistQuickAddTask } from "./task-add-row-submit.js";
-import { markQuickAddTasksForAnimation, clearQuickAddTasksForAnimation } from "./task-add-row-animation.js";
+import { markQuickAddTasksForAnimation, clearQuickAddTasksForAnimation } from "./task-add-row-animation.js"; import { buildParentMap, buildTaskDepthGetter } from "./tasks-render-helpers.js";
 const CLIPBOARD_LINE_REGEX = /\r?\n/; const CLIPBOARD_BULLET_REGEX = /^(?:[-*]|\d+[).])\s+/;
 async function noopAsync() {} function getRowParts(row) {
   if (!row) {return { button: null, input: null, grammarWrap: null, grammarButton: null };}
@@ -534,15 +534,15 @@ export async function handleAddTaskGrammarClick(event, options = {}) {
 }
 export function buildAddTaskRow({ sectionId = "", subsectionId = "", parentId = "" } = {}) {
   const row = document.createElement("div");
-  const isSubtaskRow = Boolean(parentId);
+  const isSubtaskRow = Boolean(parentId), isSubsectionRow = Boolean(subsectionId && !parentId);
   row.className =
-    `task-add-row group relative opacity-40 transition-opacity hover:opacity-90 focus-within:opacity-100${isSubtaskRow ? " task-add-row--subtask" : ""}`;
+    `task-add-row group relative opacity-40 transition-opacity hover:opacity-90 focus-within:opacity-100${isSubtaskRow ? " task-add-row--subtask" : ""}${isSubsectionRow ? " task-add-row--subsection" : ""}`;
   row.dataset.addTaskRow = "true";
   row.dataset.sectionId = sectionId;
   row.dataset.subsectionId = subsectionId;
   row.dataset.addTaskParent = parentId;
   if (isSubtaskRow) {
-    const indentPx = state.tasksCalendarSplit ? TASK_CHILD_SPLIT_INDENT_PX : TASK_CHILD_INDENT_PX;
+    const indentPx = (state.tasksCalendarSplit ? TASK_CHILD_SPLIT_INDENT_PX : TASK_CHILD_INDENT_PX) * (buildTaskDepthGetter(buildParentMap(state.tasksCache))(parentId) + 1);
     row.style.marginLeft = `${indentPx}px`;
   }
   row.setAttribute("data-test-skedpal", ADD_TASK_ROW_TEST_ID);

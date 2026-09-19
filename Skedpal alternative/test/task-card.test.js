@@ -1721,6 +1721,7 @@ describe("task card", () => {
         "task-menu-min-duration-wrap",
         "task-menu-move-wrap",
         "task-menu-more-wrap",
+        "task-menu-delete-divider",
         "task-menu-delete"
       ]
     );

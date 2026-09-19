@@ -58,6 +58,14 @@ function buildTaskActionButton({ label, dataset, iconSvg, testAttr, color }) {
   return btn;
 }
 
+function buildTaskActionMenuDivider() {
+  const divider = document.createElement("div");
+  divider.className = "task-action-menu-divider my-1 border-t border-slate-700/80";
+  divider.setAttribute("aria-hidden", "true");
+  divider.setAttribute("data-test-skedpal", "task-menu-delete-divider");
+  return divider;
+}
+
 function buildTaskHoldMenuButton(task) {
   const holdUntil = getSchedulingHoldUntil(task);
   const isOnHold = isSchedulingOnHold(task);
@@ -147,6 +155,7 @@ export function buildTaskActionsMenu(task) {
     ...buildMinDurationTaskMenuItem(task),
     ...buildMoveTaskMenuItem(task, state.settingsCache),
     ...buildTaskMoreMenuItem(task),
+    buildTaskActionMenuDivider(),
     buildTaskActionButton({
       taskId: task.id,
       label: "Delete (X)",

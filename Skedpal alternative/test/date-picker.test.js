@@ -592,6 +592,10 @@ describe("date picker suggested quick picks", () => {
     assert.strictEqual(timeHour.textContent, "05");
     assert.strictEqual(timeMinute.textContent, "00");
     assert.strictEqual(timeMeridiem.textContent, "PM");
+    input.dataset.datePickerTimeEnabled = "false";
+    assert.strictEqual(openDatePickerForInput(input), true);
+    assert.strictEqual(timeToggle.attributes["aria-checked"], "false");
+    delete input.dataset.datePickerTimeEnabled;
     const indefiniteQuick = quickLater.children.find(
       (child) => child.dataset.datePickerQuick === SUBSECTION_HOLD_UNTIL_RELEASE
     );

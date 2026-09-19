@@ -280,7 +280,9 @@ function openDatePicker(state, nodes, quickPickMap, input) {
   const excludedDate = resolveExcludedDate(input);
   state.activeInput = input;
   state.supportsTime = input.dataset.datePickerHours === "true";
-  state.timeEnabled = state.supportsTime && valueIncludesTime(input.value);
+  state.timeEnabled = state.supportsTime &&
+    input.dataset.datePickerTimeEnabled !== "false" &&
+    valueIncludesTime(input.value);
   const initialSelection = resolveDefaultNextDaySelection(
     input,
     resolveExcludedInitialSelection(

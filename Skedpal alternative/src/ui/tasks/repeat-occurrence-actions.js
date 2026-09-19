@@ -7,6 +7,7 @@ import {
   TASK_REPEAT_NONE,
   TASK_STATUS_UNSCHEDULED
 } from "../constants.js";
+import { ONE } from "../../constants.js";
 import {
   parseCompletedOccurrenceDate,
   removeCompletedOccurrenceEntries
@@ -14,6 +15,7 @@ import {
 import { playTaskCompletionSound } from "../task-completion-sound.js";
 import { getLocalDateKey } from "../utils.js";
 import { buildRepeatCompletionActivityMessage } from "./task-completion-activity.js";
+import { buildPartialCompletionUpdate, clearPartialCompletion } from "../../core/partial-completion.js";
 
 let repeatOccurrenceRescheduleTimer = null;
 
@@ -25,9 +27,10 @@ function isCompletionBasedDailyRepeat(task) {
   return task?.repeat?.unit === "day" && task.repeat.dayMode === "completion";
 }
 
-function buildRepeatOccurrenceSavePayload(task, completedOccurrences) {
+function buildRepeatOccurrenceSavePayload(task, completedOccurrences, occurrenceId = "", occurrenceIso = "") {
+  const withoutPartialCompletion = clearPartialCompletion(task, occurrenceId, occurrenceIso);
   return {
-    ...task,
+    ...withoutPartialCompletion,
     completedOccurrences,
     completed: false,
     completedAt: task.completedAt || null,
@@ -175,6 +178,7 @@ export async function handleRepeatOccurrenceCompleteAction({
   showUndoBanner,
   completionDateMode,
   occurrenceId,
+  completedDurationMin,
   now,
 }) {
   if (!taskId || !occurrenceIso) {return;}
@@ -186,6 +190,28 @@ export async function handleRepeatOccurrenceCompleteAction({
     completionDateMode
   );
   const previous = JSON.parse(JSON.stringify(task));
+  const partialUpdate = buildPartialCompletionUpdate(task, {
+    occurrenceId,
+    occurrenceIso: storedOccurrenceIso,
+    completedDurationMin
+  });
+  if (partialUpdate) {
+    await saveTask(partialUpdate);
+    await loadTasks();
+    closeRepeatCompleteModal();
+    const remaining = Math.round(
+      Number(
+        partialUpdate.partialOccurrences?.[
+          (partialUpdate.partialOccurrences?.length || 0) - ONE
+        ]?.remainingDurationMin
+      ) || 0
+    );
+    showUndoBanner(`${Math.round(completedDurationMin)}m completed; ${remaining}m remaining`, async () => {
+      await saveTask(previous);
+      await loadTasks();
+    });
+    return;
+  }
   const completedOccurrences = Array.isArray(task.completedOccurrences)
     ? task.completedOccurrences
     : [];
@@ -197,7 +223,7 @@ export async function handleRepeatOccurrenceCompleteAction({
   const nextTask = buildRepeatOccurrenceSavePayload(task, [
     ...completedOccurrences,
     buildCompletedOccurrenceMarker(storedOccurrenceIso, now, occurrenceId)
-  ]);
+  ], occurrenceId, storedOccurrenceIso);
   await saveTask(nextTask);
   await loadTasks();
   closeRepeatCompleteModal();

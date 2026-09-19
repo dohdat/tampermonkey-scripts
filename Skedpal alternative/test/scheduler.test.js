@@ -27,6 +27,53 @@ function toLocalDateKey(date) {
 }
 
 describe("scheduler", () => {
+  it("schedules only the remaining time for a partially completed repeat occurrence", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const timeMaps = [{
+      id: "tm-1",
+      rules: Array.from({ length: 7 }, (_, day) => ({ day, startTime: "09:00", endTime: "12:00" }))
+    }];
+    const task = {
+      id: "repeat-partial",
+      title: "Repeat task",
+      durationMin: 60,
+      minBlockMin: 30,
+      timeMapIds: ["tm-1"],
+      repeat: { type: "custom", unit: "day", interval: 1 }
+    };
+    const initial = scheduleTasks({
+      tasks: [task], timeMaps, busy: [], schedulingHorizonDays: 2, now, settings: {}
+    });
+    const firstOccurrenceId = initial.scheduled[0].occurrenceId;
+    const firstOccurrenceDate = initial.scheduled[0].start.toISOString();
+    const result = scheduleTasks({
+      tasks: [{
+        ...task,
+        partialOccurrences: [{
+          occurrenceId: firstOccurrenceId,
+          occurrenceDate: firstOccurrenceDate,
+          remainingDurationMin: 30
+        }]
+      }],
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 2,
+      now,
+      settings: {}
+    });
+    const durationByOccurrence = new Map();
+    result.scheduled.forEach((placement) => {
+      const duration = (placement.end.getTime() - placement.start.getTime()) / 60000;
+      durationByOccurrence.set(
+        placement.occurrenceId,
+        (durationByOccurrence.get(placement.occurrenceId) || 0) + duration
+      );
+    });
+
+    assert.strictEqual(durationByOccurrence.get(firstOccurrenceId), 30);
+    assert.ok([...durationByOccurrence.entries()].some(([id, duration]) => id !== firstOccurrenceId && duration === 60));
+  });
+
   it("uses visible subsection hierarchy order before raw subsection ids", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [

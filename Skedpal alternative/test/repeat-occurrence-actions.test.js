@@ -258,6 +258,42 @@ describe("repeat occurrence actions", () => {
     }
   });
 
+  it("retains the unscheduled duration when a calendar block is partially completed", async () => {
+    let savedPayload = null;
+    let bannerMessage = "";
+    await handleRepeatOccurrenceCompleteAction({
+      taskId: "task-repeat-partial",
+      occurrenceIso: "2026-04-10T23:59:59.999Z",
+      occurrenceId: "task-repeat-partial-2026-04-10",
+      completedDurationMin: 30,
+      tasksCache: [{
+        id: "task-repeat-partial",
+        title: "Repeat task",
+        durationMin: 60,
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        completedOccurrences: []
+      }],
+      saveTask: async (payload) => {
+        savedPayload = payload;
+      },
+      loadTasks: async () => {},
+      closeRepeatCompleteModal: () => {},
+      showUndoBanner: (message) => {
+        bannerMessage = message;
+      }
+    });
+
+    assert.deepStrictEqual(savedPayload.completedOccurrences, []);
+    assert.deepStrictEqual(savedPayload.partialOccurrences, [{
+      occurrenceId: "task-repeat-partial-2026-04-10",
+      occurrenceDate: "2026-04-10T23:59:59.999Z",
+      remainingDurationMin: 30
+    }]);
+    assert.deepStrictEqual(savedPayload.scheduledInstances, []);
+    assert.strictEqual(savedPayload.scheduleStatus, "unscheduled");
+    assert.strictEqual(bannerMessage, "30m completed; 30m remaining");
+  });
+
   it("stores the selected occurrence day by default for completion-based daily repeats", async () => {
     let savedPayload = null;
     const completedAt = new Date("2026-05-23T16:56:00.000Z");

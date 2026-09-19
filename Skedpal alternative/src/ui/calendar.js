@@ -38,6 +38,7 @@ import {
   cleanupCalendarEventModal, initCalendarEventModal, openCalendarEventModal, openExternalEventModal
 } from "./calendar-event-modal.js";
 import { buildRepeatOccurrenceCompletionIso } from "./calendar-event-modal-models.js";
+import { buildPartialCompletionUpdate, getScheduledDurationMin } from "../core/partial-completion.js";
 import {
   ensureExternalEvents, hydrateExternalEvents, cancelExternalEventsPrefetch
 } from "./calendar-external.js";
@@ -99,7 +100,12 @@ export async function completeScheduledTask(eventMeta, options = {}) {
     await waitForTaskCompletionFeedback(shouldHoldForFeedback);
     window.dispatchEvent(
       new CustomEvent("skedpal:repeat-occurrence-complete", {
-        detail: { taskId: task.id, occurrenceIso }
+        detail: {
+          taskId: task.id,
+          occurrenceIso,
+          occurrenceId: eventMeta.occurrenceId || "",
+          completedDurationMin: getScheduledDurationMin(eventMeta)
+        }
       })
     );
     return;
@@ -107,6 +113,22 @@ export async function completeScheduledTask(eventMeta, options = {}) {
   const affected = getTaskAndDescendants(task.id, state.tasksCache);
   if (!affected.length) {return;}
   const snapshots = affected.map((t) => JSON.parse(JSON.stringify(t)));
+  const partialUpdate = buildPartialCompletionUpdate(task, {
+    occurrenceId: eventMeta.occurrenceId || "",
+    occurrenceIso: eventMeta.start,
+    completedDurationMin: getScheduledDurationMin(eventMeta)
+  });
+  if (partialUpdate) {
+    await waitForTaskCompletionFeedback(shouldHoldForFeedback);
+    await saveTask(partialUpdate);
+    emitTasksUpdated();
+    const remaining = Math.round(Number(partialUpdate.remainingDurationMin) || 0);
+    showUndoBanner(`${Math.round(getScheduledDurationMin(eventMeta))}m completed; ${remaining}m remaining`, async () => {
+      await saveTask(snapshots[0]);
+      emitTasksUpdated();
+    });
+    return;
+  }
   const timestamp = new Date().toISOString();
   const updates = affected.map((entry) => {
     const currentStatus = entry.scheduleStatus || TASK_STATUS_UNSCHEDULED;

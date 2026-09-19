@@ -170,6 +170,21 @@ describe("report", () => {
     assert.strictEqual(rows[0].missedLastRun, 4);
   });
 
+  it("does not report pending partial work as missed", () => {
+    const tasks = [{
+      id: "partially-completed-task",
+      title: "Long task",
+      scheduleStatus: "unscheduled",
+      durationMin: 60,
+      remainingDurationMin: 30,
+      missedCount: 1,
+      expectedCount: 1,
+      missedLastRun: 1
+    }];
+
+    assert.deepStrictEqual(getMissedTaskRows(tasks, {}), []);
+  });
+
   it("excludes repeat tasks that suppress missed repeat notifications", () => {
     const tasks = [
       {

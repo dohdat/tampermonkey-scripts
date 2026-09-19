@@ -54,6 +54,8 @@ export function promptForTaskMenuDate(
     input.type = "text";
     input.value = currentValue || "";
     input.dataset.datePicker = "true";
+    input.dataset.datePickerHours = "true";
+    input.dataset.datePickerTimeEnabled = "false";
     input.dataset.datePickerManual = "true";
     input.className = className;
     input.setAttribute("aria-label", ariaLabel);

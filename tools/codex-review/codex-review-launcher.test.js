@@ -271,9 +271,10 @@ test("runCodexSession spawns codex with prompt protected behind --", () => {
   assert.equal(launched.args[launched.args.length - 1], 'prompt with "quoted" text');
 });
 
-test("buildRemoteCodexCommand mirrors the remote app-itsi opener", () => {
+test("buildRemoteCodexCommand opens the remote olly workspace", () => {
   const command = buildRemoteCodexCommand();
 
+  assert.equal(REMOTE_CODEX_REPO_PATH, "/home/ddo/git/olly");
   assert.match(command, new RegExp("cd '" + REMOTE_CODEX_REPO_PATH.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "'", "u"));
   assert.match(command, /' && exec '/u);
   assert.match(command, /exec '\/home\/ddo\/\.nvm\/versions\/node\/v20\.19\.2\/bin\/codex'/u);

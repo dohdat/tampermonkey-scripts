@@ -10,6 +10,7 @@ import {
   getUpcomingOccurrences
 } from "./scheduler/occurrences.js";
 import { normalizeTask } from "./scheduler/task-utils.js";
+import { applyRemainingDurationToCandidate } from "./partial-completion.js";
 import {
   resolveSequentialCompletionEntries
 } from "./scheduler/sequential-repeat-utils.js";
@@ -195,8 +196,7 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
   const previousSequentialTaskById = options.previousSequentialTaskById || new Map();
   const schedulingDisabledTaskIds = options.schedulingDisabledTaskIds || new Set();
   const hierarchyRank = options.hierarchyRank || {};
-  const ignored = new Set();
-  const immediatelyUnscheduled = new Set();
+  const ignored = new Set(), immediatelyUnscheduled = new Set();
   const parentIds = new Set(
     tasks
       .filter((task) => task.subtaskParentId && !isTaskInactive(task))
@@ -264,7 +264,7 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
           deadline: schedulingDeadline,
           startFrom: earliestStart
         };
-        candidates.push(applyCandidateHierarchyRank(candidate, hierarchyRank));
+        candidates.push(applyCandidateHierarchyRank(applyRemainingDurationToCandidate(task, candidate, occurrenceId, occurrenceDate), hierarchyRank));
       });
     });
 

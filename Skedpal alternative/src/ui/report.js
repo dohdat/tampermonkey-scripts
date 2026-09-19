@@ -18,6 +18,7 @@ import {
   domRefs
 } from "./constants.js";
 import { DEFAULT_SCHEDULING_HORIZON_DAYS } from "../data/db.js";
+import { hasPendingPartialCompletion } from "../core/partial-completion.js";
 import {
   buildTaskReportMetrics
 } from "./report-repeat-metrics.js";
@@ -151,6 +152,7 @@ function shouldSuppressMissedRepeatNotifications(task) {
 
 function shouldIncludeMissedTask(task, parentIds, nextChildByParent, now) {
   if (task.completed) {return false;}
+  if (hasPendingPartialCompletion(task)) {return false;}
   if (shouldSuppressMissedRepeatNotifications(task)) {return false;}
   if (isStartFromInFuture(task, now)) {return false;}
   if (parentIds.has(task.id)) {return false;}

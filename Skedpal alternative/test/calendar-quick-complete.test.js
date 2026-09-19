@@ -240,6 +240,28 @@ describe("calendar quick complete", () => {
     window.removeEventListener("skedpal:repeat-occurrence-complete", handleRepeatComplete);
   });
 
+  it("keeps a one-off task open with only the unscheduled duration remaining", async () => {
+    const start = new Date("2026-01-07T09:00:00.000Z");
+    const end = new Date("2026-01-07T09:30:00.000Z");
+    state.tasksCache = [{
+      id: "task-partial",
+      title: "Long task",
+      durationMin: 60,
+      minBlockMin: 30,
+      scheduleStatus: "scheduled",
+      completed: false,
+      scheduledInstances: [{ start: start.toISOString(), end: end.toISOString() }]
+    }];
+
+    await completeScheduledTask({ taskId: "task-partial", start, end });
+
+    const [saved] = await getAllTasks();
+    assert.strictEqual(saved.completed, false);
+    assert.strictEqual(saved.remainingDurationMin, 30);
+    assert.deepStrictEqual(saved.scheduledInstances, []);
+    assert.strictEqual(saved.scheduleStatus, "unscheduled");
+  });
+
   it("dispatches the selected calendar day for completion-based daily repeats", async () => {
     let repeatEvent = null;
     const handleRepeatComplete = (event) => {

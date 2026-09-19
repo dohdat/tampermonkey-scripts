@@ -241,7 +241,10 @@ function handleDocumentKeydown(event) {
 async function handleRepeatOccurrenceCompleteEvent(event) {
   const detail = event?.detail || {};
   if (!detail.taskId || !detail.occurrenceIso) {return;}
-  await handleRepeatOccurrenceComplete(detail.taskId, detail.occurrenceIso);
+  await handleRepeatOccurrenceComplete(detail.taskId, detail.occurrenceIso, {
+    occurrenceId: detail.occurrenceId,
+    completedDurationMin: detail.completedDurationMin
+  });
 }
 
 function handleTaskEditEvent(event) {

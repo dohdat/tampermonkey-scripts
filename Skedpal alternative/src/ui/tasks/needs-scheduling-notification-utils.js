@@ -8,6 +8,7 @@ import {
 } from "../../constants.js";
 import { getUpcomingOccurrences } from "../../core/scheduler.js";
 import { addDays, endOfDay } from "../../core/scheduler/date-utils.js";
+import { hasPendingPartialCompletion } from "../../core/partial-completion.js";
 import { isTaskInactive } from "../../core/task-state.js";
 
 const NOTIFICATION_DEFERRED_SUBTASK_MODES = new Set([
@@ -154,6 +155,7 @@ export function filterActionableNeedsSchedulingTasks(tasks = [], options = {}) {
   const allTasks = Array.isArray(options.allTasks) ? options.allTasks : tasks;
   const context = buildTaskNotificationContext(allTasks);
   return tasks.filter((task) => {
+    if (hasPendingPartialCompletion(task)) {return false;}
     if (isDeferredByScheduledSibling(task, context)) {return false;}
     const actionDate = getTaskNotificationActionDate(task);
     if (actionDate && actionDate > now && !hasScheduleAttempt(task)) {return false;}

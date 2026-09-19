@@ -51,6 +51,27 @@ describe("needs scheduling notification utils", () => {
     assert.deepStrictEqual(filterActionableNeedsSchedulingTasks(tasks, { now }), []);
   });
 
+  it("keeps intentionally partial work out of needs scheduling alerts", () => {
+    const now = new Date("2026-07-05T21:00:00.000Z");
+    const tasks = [
+      {
+        id: "partially-completed-one-off",
+        scheduleStatus: TASK_STATUS_UNSCHEDULED,
+        remainingDurationMin: 30,
+        lastScheduledRun: "2026-07-05T21:00:00.000Z"
+      },
+      {
+        id: "partially-completed-repeat",
+        scheduleStatus: TASK_STATUS_UNSCHEDULED,
+        repeat: { type: "daily" },
+        partialOccurrences: [{ remainingDurationMin: 15 }],
+        lastScheduledRun: "2026-07-05T21:00:00.000Z"
+      }
+    ];
+
+    assert.deepStrictEqual(filterActionableNeedsSchedulingTasks(tasks, { now }), []);
+  });
+
   it("does not alert for sequenced subtasks waiting behind an earlier scheduled sibling", () => {
     const now = new Date("2026-07-05T21:00:00.000Z");
     const parent = {

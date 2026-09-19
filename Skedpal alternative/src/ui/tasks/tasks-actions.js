@@ -166,6 +166,7 @@ export async function handleRepeatOccurrenceComplete(taskId, occurrenceIso, opti
     showUndoBanner: deps.showUndoBannerFn,
     completionDateMode: options.completionDateMode,
     occurrenceId: options.occurrenceId,
+    completedDurationMin: options.completedDurationMin,
     now: options.now
   });
 }

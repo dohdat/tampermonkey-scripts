@@ -143,6 +143,14 @@ function buildTaskActionSubmenuEmptyState(testAttr, label) {
   return emptyState;
 }
 
+function buildTaskActionSubmenuDivider(testAttr) {
+  const divider = document.createElement("div");
+  divider.className = "task-action-menu-divider my-1 border-t border-slate-700/80";
+  divider.setAttribute("aria-hidden", "true");
+  divider.setAttribute("data-test-skedpal", testAttr);
+  return divider;
+}
+
 function buildTaskActionSubmenuOptionButton({
   label,
   dataset,
@@ -402,6 +410,7 @@ function buildDateTaskMenuOptions({ task, field, datasetKey, valueKey, testPrefi
     testAttr: `${testPrefix}-option-picker`
   }));
   if (clearOption && currentKey) {
+    options.push(buildTaskActionSubmenuDivider(`${testPrefix}-clear-divider`));
     options.push(buildOption(clearOption));
   }
   return options;

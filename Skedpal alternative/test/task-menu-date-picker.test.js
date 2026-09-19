@@ -89,6 +89,8 @@ describe("task menu date picker prompt", () => {
 
     assert.strictEqual(openedInput?.value, "2026-05-01T07:00:00.000Z");
     assert.strictEqual(openedInput.dataset.datePicker, "true");
+    assert.strictEqual(openedInput.dataset.datePickerHours, "true");
+    assert.strictEqual(openedInput.dataset.datePickerTimeEnabled, "false");
     assert.strictEqual(openedInput.dataset.datePickerManual, "true");
     assert.strictEqual(openedInput.attributes["aria-label"], "Pick task due date");
     assert.strictEqual(openedInput.attributes["data-test-skedpal"], "task-menu-due-date-input");

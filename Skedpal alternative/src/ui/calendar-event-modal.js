@@ -21,6 +21,7 @@ import {
   resolveCalendarEventZoomTargetTask,
   resolveExternalCalendarEventLink
 } from "./calendar-event-modal-models.js";
+import { buildPartialCompletionUpdate, getScheduledDurationMin } from "../core/partial-completion.js";
 import {
   clearActiveCalendarEventModalState,
   getActiveCalendarEventModalState,
@@ -49,9 +50,9 @@ import {
 import { deleteCalendarModalTaskWithUndo } from "./calendar-event-modal-delete.js";
 import { bindCalendarEventModalDeferInput, clearCalendarEventModalDatePickerSuspension, setCalendarEventModalDeferPickerContext } from "./calendar-event-modal-date-picker-suspension.js";
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
+import { setActionButtonTooltip, triggerTaskButton } from "./calendar-event-modal-helpers.js";
 
-let calendarEventModalInitializedFor = null;
-let calendarEventModalCleanupFns = [];
+let calendarEventModalInitializedFor = null; let calendarEventModalCleanupFns = [];
 let selectedCalendarEventAnchor = null;
 const CALENDAR_EVENT_MODAL_SHORTCUT_ACTIONS = Object.freeze({
   c: "complete",
@@ -61,13 +62,6 @@ const CALENDAR_EVENT_MODAL_SHORTCUT_ACTIONS = Object.freeze({
   e: "edit",
   x: "delete"
 });
-
-function setActionButtonTooltip(button, text) {
-  if (!button) {return;}
-  button.removeAttribute?.("title");
-  button.setAttribute("aria-label", text);
-  button.setAttribute("data-skedpal-tooltip", text);
-}
 
 export { formatCalendarEventWindow } from "./calendar-event-formatting.js";
 
@@ -80,15 +74,6 @@ function setSelectedCalendarEventAnchor(anchorEl = null) {
   if (!selectedCalendarEventAnchor) {return;}
   selectedCalendarEventAnchor.classList?.add("calendar-event--selected");
   selectedCalendarEventAnchor.setAttribute?.("aria-selected", "true");
-}
-
-function triggerTaskButton(selector) {
-  const btn = typeof document?.querySelector === "function"
-    ? document.querySelector(selector)
-    : null;
-  if (!btn || typeof btn.click !== "function") {return false;}
-  btn.click();
-  return true;
 }
 
 function dispatchTaskEditEvent(taskId, options = {}) {
@@ -382,7 +367,7 @@ export function openExternalEventModal(event, anchorEl = null) {
   scheduleModalPosition(anchorEl);
 }
 
-function handleCompleteAction() {
+async function handleCompleteAction() {
   const { activeTask, activeEventMeta } = getActiveCalendarEventModalState();
   if (!activeTask) {return;}
   const occurrenceIso = buildRepeatOccurrenceCompletionIso(activeTask, activeEventMeta);
@@ -391,10 +376,23 @@ function handleCompleteAction() {
       new CustomEvent("skedpal:repeat-occurrence-complete", {
         detail: {
           taskId: activeTask.id,
-          occurrenceIso
+          occurrenceIso,
+          occurrenceId: activeEventMeta?.occurrenceId || "",
+          completedDurationMin: getScheduledDurationMin(activeEventMeta)
         }
       })
     );
+    closeCalendarEventModal();
+    return;
+  }
+  const partialUpdate = buildPartialCompletionUpdate(activeTask, {
+    occurrenceId: activeEventMeta?.occurrenceId || "",
+    occurrenceIso: activeEventMeta?.start,
+    completedDurationMin: getScheduledDurationMin(activeEventMeta)
+  });
+  if (partialUpdate) {
+    const { completeScheduledTask } = await import("./calendar.js");
+    await completeScheduledTask(activeEventMeta);
     closeCalendarEventModal();
     return;
   }

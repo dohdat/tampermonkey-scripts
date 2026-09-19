@@ -154,12 +154,14 @@ describe("task action menu submenus", () => {
     });
     const startToggle = findByTestAttr(startWrap, "task-menu-start-from");
     const startClear = findByTestAttr(startWrap, "task-menu-start-from-option-clear");
+    const startClearDivider = findByTestAttr(startWrap, "task-menu-start-from-clear-divider");
     const startTomorrow = findByTestAttr(startWrap, "task-menu-start-from-option-1-days");
     const startTwoWeeks = findByTestAttr(startWrap, "task-menu-start-from-option-14-days");
     const startPicker = findByTestAttr(startWrap, "task-menu-start-from-option-picker");
     const startPanel = findByTestAttr(startWrap, "task-menu-start-from-panel");
     const dueToggle = findByTestAttr(dueWrap, "task-menu-due");
     const dueClear = findByTestAttr(dueWrap, "task-menu-due-option-clear");
+    const dueClearDivider = findByTestAttr(dueWrap, "task-menu-due-clear-divider");
     const dueTwoWeeks = findByTestAttr(dueWrap, "task-menu-due-option-14-days");
     const duePicker = findByTestAttr(dueWrap, "task-menu-due-option-picker");
     const duePanel = findByTestAttr(dueWrap, "task-menu-due-panel");
@@ -172,6 +174,7 @@ describe("task action menu submenus", () => {
       ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom..."]
     );
     assert.strictEqual(startClear, null);
+    assert.strictEqual(startClearDivider, null);
     assert.strictEqual(startTomorrow.dataset.setTaskStartFrom, "task-date");
     assert.ok(startTomorrow.dataset.startFromValue);
     assert.strictEqual(startTwoWeeks.dataset.setTaskStartFrom, "task-date");
@@ -185,6 +188,7 @@ describe("task action menu submenus", () => {
       ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom..."]
     );
     assert.strictEqual(dueClear, null);
+    assert.strictEqual(dueClearDivider, null);
     assert.strictEqual(dueTwoWeeks.dataset.setTaskDeadline, "task-date");
     assert.ok(dueTwoWeeks.dataset.deadlineValue);
     assert.strictEqual(duePicker.dataset.openTaskDeadlinePicker, "task-date");
@@ -204,21 +208,25 @@ describe("task action menu submenus", () => {
     });
     const startPanel = findByTestAttr(startWrap, "task-menu-start-from-panel");
     const startClear = findByTestAttr(startWrap, "task-menu-start-from-option-clear");
+    const startClearDivider = findByTestAttr(startWrap, "task-menu-start-from-clear-divider");
     const duePanel = findByTestAttr(dueWrap, "task-menu-due-panel");
     const dueClear = findByTestAttr(dueWrap, "task-menu-due-option-clear");
+    const dueClearDivider = findByTestAttr(dueWrap, "task-menu-due-clear-divider");
 
     assert.deepStrictEqual(
       startPanel.children.map((option) => option.textContent),
-      ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom...", "Clear"]
+      ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom...", "", "Clear"]
     );
+    assert.ok(startClearDivider.className.includes("border-t"));
     assert.strictEqual(startClear.dataset.setTaskStartFrom, "task-date");
     assert.strictEqual(startClear.dataset.startFromValue, "");
     assert.strictEqual(startClear.attributes["aria-pressed"], undefined);
     assert.strictEqual(startClear.style.color, themeColors.red400);
     assert.deepStrictEqual(
       duePanel.children.map((option) => option.textContent),
-      ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom...", "Clear"]
+      ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom...", "", "Clear"]
     );
+    assert.ok(dueClearDivider.className.includes("border-t"));
     assert.strictEqual(dueClear.dataset.setTaskDeadline, "task-date");
     assert.strictEqual(dueClear.dataset.deadlineValue, "");
     assert.strictEqual(dueClear.attributes["aria-pressed"], undefined);

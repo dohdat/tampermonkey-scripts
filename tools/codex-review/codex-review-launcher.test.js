@@ -276,8 +276,11 @@ test("buildRemoteCodexCommand opens the remote olly workspace", () => {
 
   assert.equal(REMOTE_CODEX_REPO_PATH, "/home/ddo/git/olly");
   assert.match(command, new RegExp("cd '" + REMOTE_CODEX_REPO_PATH.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "'", "u"));
-  assert.match(command, /' && exec '/u);
-  assert.match(command, /exec '\/home\/ddo\/\.nvm\/versions\/node\/v20\.19\.2\/bin\/codex'/u);
+  assert.match(command, /\. "\$HOME\/\.nvm\/nvm\.sh"/u);
+  assert.match(command, /nvm use --silent default/u);
+  assert.match(command, /command -v codex/u);
+  assert.match(command, /exec "\$CODEX_BIN"/u);
+  assert.doesNotMatch(command, /\/home\/ddo\/\.nvm\/versions\/node\/v20\.19\.2\/bin\/codex/u);
   REMOTE_CODEX_MCP_OVERRIDES.forEach(function (override) {
     assert.match(
       command,
@@ -291,7 +294,8 @@ test("buildRemoteCodexCommand opens the remote olly workspace", () => {
 test("buildRemoteCodexCommand passes a prompt after -- when provided", () => {
   const command = buildRemoteCodexCommand("prompt with 'quote'");
 
-  assert.match(command, /' && exec '/u);
+  assert.match(command, /command -v codex/u);
+  assert.match(command, /exec "\$CODEX_BIN"/u);
   assert.ok(command.includes("-- 'prompt with '\\''quote'"));
 });
 

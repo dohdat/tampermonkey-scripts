@@ -756,4 +756,34 @@ describe("scheduler occurrences", () => {
     assert.notStrictEqual(upcoming[0].date.getDate(), 12);
     assert.strictEqual(upcoming[0].date.getDate(), 15);
   });
+
+  it("advances an identified every-12-weeks any-day completion to the next cycle", () => {
+    const localNow = new Date(2026, 8, 24, 8, 0, 0, 0);
+    const task = {
+      id: "mortgage-check",
+      repeatAnchor: new Date(2026, 8, 23),
+      repeat: {
+        type: "custom",
+        unit: "week",
+        interval: 12,
+        weeklyMode: "any",
+        weeklyDays: [0, 1, 2, 3, 4, 5, 6],
+        weeklyAnyCount: 1
+      },
+      completedOccurrences: [
+        {
+          occurrenceDate: "2026-09-23",
+          occurrenceId: "mortgage-check-2026-09-23",
+          completedAt: "2026-09-23T20:00:00.000Z"
+        }
+      ]
+    };
+
+    const upcoming = getUpcomingOccurrences(task, localNow, 1, 100);
+
+    assert.strictEqual(upcoming.length, 1);
+    assert.strictEqual(upcoming[0].date.getFullYear(), 2026);
+    assert.strictEqual(upcoming[0].date.getMonth(), 11);
+    assert.strictEqual(upcoming[0].date.getDate(), 13);
+  });
 });

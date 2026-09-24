@@ -44,6 +44,49 @@ describe("completion utils", () => {
     assert.strictEqual(isOccurrenceCompleted(store, occurrenceDate, repeat), true);
   });
 
+  it("treats identified single weekly-any completions as complete for the whole week", () => {
+    const repeat = {
+      type: "custom",
+      unit: "week",
+      weeklyMode: "any",
+      weeklyDays: [0, 1, 2, 3, 4, 5, 6]
+    };
+    const store = buildCompletedOccurrenceStore([
+      {
+        occurrenceDate: "2026-09-23",
+        occurrenceId: "mortgage-2026-09-23",
+        completedAt: "2026-09-23T20:00:00.000Z"
+      }
+    ]);
+
+    assert.strictEqual(
+      isOccurrenceCompleted(store, new Date(2026, 8, 24), repeat, "mortgage-2026-09-24"),
+      true
+    );
+  });
+
+  it("keeps identified multi-count weekly-any occurrences independent", () => {
+    const repeat = {
+      type: "custom",
+      unit: "week",
+      weeklyMode: "any",
+      weeklyAnyCount: 2,
+      weeklyDays: [0, 1, 2, 3, 4, 5, 6]
+    };
+    const store = buildCompletedOccurrenceStore([
+      {
+        occurrenceDate: "2026-09-23",
+        occurrenceId: "mortgage-2026-09-23",
+        completedAt: "2026-09-23T20:00:00.000Z"
+      }
+    ]);
+
+    assert.strictEqual(
+      isOccurrenceCompleted(store, new Date(2026, 8, 24), repeat, "mortgage-2026-09-24"),
+      false
+    );
+  });
+
   it("matches completion markers by occurrence id when duplicate occurrences share a date", () => {
     const repeat = { type: "custom", unit: "week", weeklyMode: "all", weeklyAllCount: 2 };
     const occurrenceDate = new Date(2026, 1, 12);

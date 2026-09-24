@@ -16,7 +16,6 @@ const REMOTE_SESSION_MODE_FLAG = "--run-remote-session";
 const WINDOWS_TERMINAL_WINDOW_TARGET = "0";
 const REMOTE_CODEX_HOST = "10.214.35.206";
 const REMOTE_CODEX_REPO_PATH = "/home/ddo/git/olly";
-const REMOTE_CODEX_COMMAND_PATH = "/home/ddo/.nvm/versions/node/v20.19.2/bin/codex";
 const REMOTE_CODEX_MCP_OVERRIDES = [
   'mcp_servers.atlassian.enabled=false',
   'mcp_servers.gitlab.enabled=false',
@@ -139,7 +138,6 @@ function buildCodexBaseArgs(cwd) {
 
 function buildRemoteCodexCommand(promptText = "") {
   const codexParts = [
-    "exec '" + escapeBashSingleQuoted(REMOTE_CODEX_COMMAND_PATH) + "'",
     "-c 'model_reasoning_effort=\"high\"'",
     "-c 'service_tier=\"fast\"'",
     ...REMOTE_CODEX_MCP_OVERRIDES.map(function (override) {
@@ -153,8 +151,13 @@ function buildRemoteCodexCommand(promptText = "") {
     codexParts.push("-- '" + escapeBashSingleQuoted(promptText) + "'");
   }
 
-  return "cd '" + escapeBashSingleQuoted(REMOTE_CODEX_REPO_PATH) + "' && " +
-    codexParts.join(" ");
+  return "cd '" + escapeBashSingleQuoted(REMOTE_CODEX_REPO_PATH) + "' && { " +
+    "if [ -s \"$HOME/.nvm/nvm.sh\" ]; then . \"$HOME/.nvm/nvm.sh\"; nvm use --silent default >/dev/null 2>&1; fi; " +
+    "CODEX_BIN=\"$(command -v codex)\" && " +
+    "test -n \"$CODEX_BIN\" || { echo 'codex was not found on the remote PATH' >&2; exit 127; }; " +
+    "exec \"$CODEX_BIN\" " +
+    codexParts.join(" ") +
+    "; }";
 }
 
 function buildSessionCommand(
@@ -381,7 +384,6 @@ module.exports = {
   CODEX_APPROVAL_POLICY,
   DEFAULT_WINDOW_TITLE,
   LAST_PROMPT_FILE_PATH,
-  REMOTE_CODEX_COMMAND_PATH,
   REMOTE_CODEX_HOST,
   REMOTE_CODEX_MCP_OVERRIDES,
   REMOTE_CODEX_REPO_PATH,

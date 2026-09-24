@@ -117,6 +117,18 @@ function getWeeklyAnyWindow(repeat, occurrenceDate) {
   return { start: startOfDay(start), end: endOfDay(end) };
 }
 
+function isSingleWeeklyAnyOccurrence(repeat) {
+  return Boolean(
+    repeat?.unit === "week" &&
+    repeat.weeklyMode === "any" &&
+    Math.max(1, Number(repeat.weeklyAnyCount) || 1) === 1
+  );
+}
+
+function getCompletionDatesForRepeat(store, repeat) {
+  return isSingleWeeklyAnyOccurrence(repeat) ? store.dates : store.rangeDates;
+}
+
 export function buildCompletedOccurrenceStore(values) {
   const set = new Set();
   const occurrenceIds = new Set();
@@ -156,10 +168,11 @@ export function isOccurrenceCompleted(store, occurrenceDate, repeat, occurrenceI
   ) {
     return true;
   }
-  if (!store.rangeDates?.length) {return false;}
+  const completionDates = getCompletionDatesForRepeat(store, repeat);
+  if (!completionDates?.length) {return false;}
   const window = getOccurrenceCompletionWindow(repeat, occurrenceDate);
   if (!window) {return false;}
-  return store.rangeDates.some((date) => date >= window.start && date <= window.end);
+  return completionDates.some((date) => date >= window.start && date <= window.end);
 }
 
 export function getOccurrenceCompletionWindow(repeat, occurrenceDate) {

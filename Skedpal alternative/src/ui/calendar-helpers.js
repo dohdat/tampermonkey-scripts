@@ -15,6 +15,11 @@ function getCompletedOccurrenceDateValue(value) {
   return [value.occurrenceDate, value.date, value.occurrenceIso].find(Boolean) || "";
 }
 
+function getCompletedOccurrenceIdValue(value) {
+  if (!value || value instanceof Date || typeof value !== "object") {return "";}
+  return typeof value.occurrenceId === "string" ? value.occurrenceId.trim() : "";
+}
+
 function normalizeCompletedOccurrenceDateValue(value) {
   if (typeof value === "string" && LOCAL_DATE_KEY_PATTERN.test(value)) {
     return parseLocalDateInput(value);
@@ -22,7 +27,12 @@ function normalizeCompletedOccurrenceDateValue(value) {
   return value;
 }
 
-function addCompletedOccurrence(completed, value) {
+function addCompletedOccurrence(completed, occurrenceIds, value) {
+  const occurrenceId = getCompletedOccurrenceIdValue(value);
+  if (occurrenceId) {
+    occurrenceIds.add(occurrenceId);
+    return;
+  }
   const dateValue = getCompletedOccurrenceDateValue(value);
   if (typeof dateValue === "string" && dateValue.trim()) {
     completed.add(dateValue);
@@ -36,13 +46,14 @@ function addCompletedOccurrence(completed, value) {
   if (localKey) {completed.add(localKey);}
 }
 
-function buildCompletedOccurrenceSet(values) {
-  const completed = new Set();
+function buildCompletedOccurrenceSets(values) {
+  const completedDates = new Set();
+  const occurrenceIds = new Set();
   (values || []).forEach((value) => {
     if (!value) {return;}
-    addCompletedOccurrence(completed, value);
+    addCompletedOccurrence(completedDates, occurrenceIds, value);
   });
-  return completed;
+  return { completedDates, occurrenceIds };
 }
 
 export function endOfDay(date) {
@@ -59,8 +70,9 @@ export function parseInstanceDates(instance) {
   return { start, end };
 }
 
-export function isCompletedOccurrence(start, completedOccurrences) {
-  if (!completedOccurrences?.size) {return false;}
+export function isCompletedOccurrence(start, completedOccurrences, occurrenceId = "", completedOccurrenceIds = null) {
+  if (!completedOccurrences?.size && !completedOccurrenceIds?.size) {return false;}
+  if (occurrenceId && completedOccurrenceIds?.has(occurrenceId)) {return true;}
   const localKey = getLocalDateKey(start);
   if (localKey && completedOccurrences.has(localKey)) {return true;}
   const occurrenceIso = endOfDay(start).toISOString();
@@ -93,10 +105,33 @@ function resolveScheduledEventDates(instance, parsedDates) {
   return parseInstanceDates(instance);
 }
 
-export function buildScheduledEvent(task, instance, index, completedOccurrences, parsedDates = null) {
+function isScheduledInstanceCompleted(
+  dates,
+  instance,
+  completedOccurrences,
+  completedOccurrenceIds
+) {
+  return isCompletedOccurrence(
+    dates.start,
+    completedOccurrences,
+    instance?.occurrenceId || "",
+    completedOccurrenceIds
+  );
+}
+
+export function buildScheduledEvent(
+  task,
+  instance,
+  index,
+  completedOccurrences,
+  parsedDates = null,
+  completedOccurrenceIds = null
+) {
   const dates = resolveScheduledEventDates(instance, parsedDates);
   if (!dates) {return null;}
-  if (isCompletedOccurrence(dates.start, completedOccurrences)) {return null;}
+  if (isScheduledInstanceCompleted(dates, instance, completedOccurrences, completedOccurrenceIds)) {
+    return null;
+  }
   return {
     taskId: task.id,
     title: task.title || "Untitled task",
@@ -177,11 +212,11 @@ export function getScheduledEvents(tasks, range = null) {
     if (task.scheduleStatus !== TASK_STATUS_SCHEDULED) {return;}
     const instances = Array.isArray(task.scheduledInstances) ? task.scheduledInstances : [];
     if (!instances.length) {return;}
-    const completedOccurrences = buildCompletedOccurrenceSet(task.completedOccurrences);
+    const { completedDates, occurrenceIds } = buildCompletedOccurrenceSets(task.completedOccurrences);
     instances.forEach((instance, index) => {
       const dates = shouldFilterByRange ? parseInstanceDates(instance) : null;
       if (shouldFilterByRange && (!dates || !instanceOverlapsRange(dates, range))) {return;}
-      const event = buildScheduledEvent(task, instance, index, completedOccurrences, dates);
+      const event = buildScheduledEvent(task, instance, index, completedDates, dates, occurrenceIds);
       if (event) {
         events.push(event);
       }

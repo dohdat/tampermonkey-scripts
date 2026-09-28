@@ -93,6 +93,36 @@ describe("calendar helper branches", () => {
     assert.deepStrictEqual(events, []);
   });
 
+  it("keeps an uncompleted duplicate occurrence visible on the same day", () => {
+    const events = getScheduledEvents([
+      {
+        id: "task-duplicate",
+        title: "Twice daily",
+        scheduleStatus: "scheduled",
+        completedOccurrences: [{
+          occurrenceDate: "2026-01-07T23:59:59.999Z",
+          occurrenceId: "task-duplicate-2026-01-07",
+          completedAt: "2026-01-07T10:00:00.000Z"
+        }],
+        scheduledInstances: [
+          {
+            start: "2026-01-07T09:00:00Z",
+            end: "2026-01-07T09:15:00Z",
+            occurrenceId: "task-duplicate-2026-01-07"
+          },
+          {
+            start: "2026-01-07T17:00:00Z",
+            end: "2026-01-07T17:15:00Z",
+            occurrenceId: "task-duplicate-2026-01-07-2"
+          }
+        ]
+      }
+    ]);
+
+    assert.strictEqual(events.length, 1);
+    assert.strictEqual(events[0].occurrenceId, "task-duplicate-2026-01-07-2");
+  });
+
   it("filters scheduled instances to the visible calendar range before building events", () => {
     const events = getScheduledEvents(
       [

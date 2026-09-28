@@ -179,8 +179,9 @@ describe("repeat occurrence actions", () => {
     ]);
   });
 
-  it("adds a completed occurrence without auto-rescheduling", async () => {
+  it("adds a completed occurrence and refreshes its schedule", async () => {
     const OriginalDate = Date;
+    const originalSetTimeout = global.setTimeout;
     const fixedNow = new OriginalDate("2026-04-10T19:45:00.000Z");
     const callOrder = [];
     let undoHandler = null;
@@ -201,6 +202,7 @@ describe("repeat occurrence actions", () => {
     };
 
     try {
+      global.setTimeout = undefined;
       await handleRepeatOccurrenceCompleteAction({
         taskId: "task-repeat",
         occurrenceIso: "2026-04-10T23:59:59.999Z",
@@ -235,7 +237,9 @@ describe("repeat occurrence actions", () => {
         }
       });
 
-      assert.deepStrictEqual(callOrder, ["save", "load", "close", "undo"]);
+      await new Promise((resolve) => originalSetTimeout(resolve, 0));
+
+      assert.deepStrictEqual(callOrder, ["save", "load", "close", "undo", "reschedule", "load"]);
       assert.strictEqual(bannerMessage, "1 completion added");
       assert.strictEqual(activityMessage, 'Added completion for "Repeat task".');
       assert.deepStrictEqual(savedPayload.completedOccurrences[1], {
@@ -250,11 +254,14 @@ describe("repeat occurrence actions", () => {
         "load",
         "close",
         "undo",
+        "reschedule",
+        "load",
         "save",
         "load"
       ]);
     } finally {
       global.Date = OriginalDate;
+      global.setTimeout = originalSetTimeout;
     }
   });
 

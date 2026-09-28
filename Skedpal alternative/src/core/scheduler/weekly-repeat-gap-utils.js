@@ -31,17 +31,47 @@ function isSameTaskPlacement(task, placement) {
   return String(placement?.taskId || "") === String(task?.id || "");
 }
 
+function buildMinimumGapBusyBlock(start, minimumGapMs) {
+  const date = start instanceof Date ? start : new Date(start);
+  if (Number.isNaN(date.getTime())) {return null;}
+  return {
+    start: new Date(date.getTime() - minimumGapMs),
+    end: new Date(date.getTime() + minimumGapMs)
+  };
+}
+
+function getCompletedOccurrenceTime(value) {
+  if (!value || typeof value !== "object" || value instanceof Date) {return null;}
+  const completedAt = new Date(value.completedAt || "");
+  return Number.isNaN(completedAt.getTime()) ? null : completedAt;
+}
+
+function buildCompletedMinimumGapBusyBlocks(task, minimumGapMs) {
+  return (task?.completedOccurrences || [])
+    .map((value) => buildMinimumGapBusyBlock(getCompletedOccurrenceTime(value), minimumGapMs))
+    .filter(Boolean);
+}
+
+export function resolveCompletedMinimumGapStart(task) {
+  const minimumGapMs = Number(task?.minimumGapMs) || resolveWeeklyMinimumGapMs(task?.repeat);
+  if (minimumGapMs <= ZERO) {return null;}
+  const latestCompletedAt = (task?.completedOccurrences || [])
+    .map(getCompletedOccurrenceTime)
+    .filter(Boolean)
+    .reduce((latest, completedAt) => (!latest || completedAt > latest ? completedAt : latest), null);
+  return latestCompletedAt ? new Date(latestCompletedAt.getTime() + minimumGapMs) : null;
+}
+
 function buildMinimumGapBusyBlocks(task, scheduledPlacements = []) {
   const minimumGapMs = Number(task?.minimumGapMs) || ZERO;
   if (minimumGapMs <= ZERO) {return [];}
-  return scheduledPlacements
+  const scheduledBlocks = scheduledPlacements
     .filter((placement) => isSameTaskPlacement(task, placement))
     .filter((placement) => placement.occurrenceId !== task.occurrenceId)
-    .map((placement) => ({
-      start: new Date(placement.start.getTime() - minimumGapMs),
-      end: new Date(placement.start.getTime() + minimumGapMs)
-    }))
+    .map((placement) => buildMinimumGapBusyBlock(placement.start, minimumGapMs))
+    .filter(Boolean)
     .filter((block) => block.end > block.start);
+  return [...scheduledBlocks, ...buildCompletedMinimumGapBusyBlocks(task, minimumGapMs)];
 }
 
 export function buildTaskBusyWithMinimumGap(task, busy = [], scheduledPlacements = []) {

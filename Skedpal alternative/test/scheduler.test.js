@@ -1746,6 +1746,46 @@ describe("scheduler", () => {
     );
   });
 
+  it("spaces a remaining weekly repeat from its completed same-day occurrence", () => {
+    const now = new Date(2026, 0, 5, 10, 0, 0, 0); // Monday
+    const tasks = [{
+      id: "weekly-gap-completed",
+      title: "Weekly gap completed",
+      durationMin: 15,
+      minBlockMin: 15,
+      timeMapIds: ["tm-week-gap-completed"],
+      completedOccurrences: [{
+        occurrenceDate: "2026-01-05T23:59:59.999Z",
+        occurrenceId: "weekly-gap-completed-2026-01-05",
+        completedAt: "2026-01-05T17:00:00.000Z"
+      }],
+      repeat: {
+        type: "custom",
+        unit: "week",
+        interval: 1,
+        weeklyDays: [1],
+        weeklyMode: "all",
+        weeklyAllCount: 2,
+        weeklyMinimumGapHours: 6
+      }
+    }];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps: [{
+        id: "tm-week-gap-completed",
+        rules: [{ day: 1, startTime: "08:00", endTime: "21:00" }]
+      }],
+      busy: [],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    assert.strictEqual(result.scheduled.length, 1);
+    assert.strictEqual(result.scheduled[0].occurrenceId, "weekly-gap-completed-2026-01-05-2");
+    assert.strictEqual(result.scheduled[0].start.getHours(), 15);
+  });
+
   it("schedules weekly any-mode repeats later in the week when the first day is blocked", () => {
     const now = new Date(2026, 0, 5, 8, 0, 0, 0); // Monday
     const tuesday = new Date(2026, 0, 6, 9, 0, 0, 0);

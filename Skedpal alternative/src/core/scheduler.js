@@ -51,6 +51,7 @@ import {
 import { buildScheduleGroupSchedulingState } from "./scheduler/schedule-group-week-utils.js";
 import {
   buildTaskBusyWithMinimumGap,
+  resolveCompletedMinimumGapStart,
   resolveWeeklyMinimumGapMs
 } from "./scheduler/weekly-repeat-gap-utils.js";
 import { isTaskInactive } from "./task-state.js";
@@ -191,6 +192,53 @@ function buildCandidateOccurrenceId(task, normalized, occurrenceDate, index, occ
   );
 }
 
+function buildScheduleCandidate({
+  task,
+  normalized,
+  completedOccurrences,
+  entry,
+  index,
+  now,
+  horizonEnd,
+  hasExplicitDeadline,
+  hierarchyRank
+}) {
+  const occurrenceDate = entry.date;
+  const occurrenceId = buildCandidateOccurrenceId(task, normalized, occurrenceDate, index, entry.occurrenceIndex);
+  if (isOccurrenceCompleted(completedOccurrences, occurrenceDate, normalized.repeat, occurrenceId)) {
+    return null;
+  }
+  const isRepeating = normalized.repeat && normalized.repeat.type !== "none";
+  const occurrenceStart = isRepeating ? resolveOccurrenceStart(normalized.repeat, occurrenceDate) : null;
+  const schedulingDeadline = isRepeating
+    ? resolveWeeklyAnyDeadline(normalized.repeat, occurrenceDate, horizonEnd)
+    : occurrenceDate;
+  const minimumGapMs = resolveWeeklyMinimumGapMs(normalized.repeat);
+  const completedMinimumGapStart = resolveCompletedMinimumGapStart({ ...normalized, minimumGapMs });
+  const earliestStart = new Date(Math.max(
+    now.getTime(),
+    normalized.startFrom.getTime(),
+    occurrenceStart ? occurrenceStart.getTime() : 0,
+    completedMinimumGapStart ? completedMinimumGapStart.getTime() : 0
+  ));
+  const candidate = {
+    ...normalized,
+    hasExplicitDeadline,
+    isOverdue: isOverdueCandidate(isRepeating, occurrenceStart, occurrenceDate, now),
+    isRepeating,
+    repeatWindowDays: isRepeating ? computeRepeatWindowDays(occurrenceStart || earliestStart, schedulingDeadline) : 0,
+    minimumGapMs,
+    occurrenceCycleStart: entry.cycleStart || null,
+    occurrenceId,
+    deadline: schedulingDeadline,
+    startFrom: earliestStart
+  };
+  return applyCandidateHierarchyRank(
+    applyRemainingDurationToCandidate(task, candidate, occurrenceId, occurrenceDate),
+    hierarchyRank
+  );
+}
+
 function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
   const pinnedTaskIds = options.pinnedTaskIds || new Set();
   const previousSequentialTaskById = options.previousSequentialTaskById || new Map();
@@ -220,7 +268,6 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
         }
         return;
       }
-      const isRepeating = normalized.repeat && normalized.repeat.type !== "none";
       const hasExplicitDeadline = Boolean(task.deadline);
       const effectiveEntries = resolveSequentialCompletionEntries({
         task,
@@ -230,41 +277,10 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
         horizonEnd
       });
       effectiveEntries.forEach((entry, index) => {
-        const deadline = entry.date;
-        const occurrenceDate = deadline;
-        const occurrenceId = buildCandidateOccurrenceId(task, normalized, occurrenceDate, index, entry.occurrenceIndex);
-        if (isOccurrenceCompleted(completedOccurrences, occurrenceDate, normalized.repeat, occurrenceId)) {
-          return;
-        }
-        const occurrenceStart = isRepeating
-          ? resolveOccurrenceStart(normalized.repeat, occurrenceDate)
-          : null;
-        const schedulingDeadline = isRepeating
-          ? resolveWeeklyAnyDeadline(normalized.repeat, occurrenceDate, horizonEnd)
-          : occurrenceDate;
-        const earliestStart = new Date(
-          Math.max(
-            now.getTime(),
-            normalized.startFrom.getTime(),
-            occurrenceStart ? occurrenceStart.getTime() : 0
-          )
-        );
-        const repeatWindowDays = isRepeating
-          ? computeRepeatWindowDays(occurrenceStart || earliestStart, schedulingDeadline)
-          : 0;
-        const candidate = {
-          ...normalized,
-          hasExplicitDeadline,
-          isOverdue: isOverdueCandidate(isRepeating, occurrenceStart, occurrenceDate, now),
-          isRepeating,
-          repeatWindowDays,
-          minimumGapMs: resolveWeeklyMinimumGapMs(normalized.repeat),
-          occurrenceCycleStart: entry.cycleStart || null,
-          occurrenceId,
-          deadline: schedulingDeadline,
-          startFrom: earliestStart
-        };
-        candidates.push(applyCandidateHierarchyRank(applyRemainingDurationToCandidate(task, candidate, occurrenceId, occurrenceDate), hierarchyRank));
+        const candidate = buildScheduleCandidate({
+          task, normalized, completedOccurrences, entry, index, now, horizonEnd, hasExplicitDeadline, hierarchyRank
+        });
+        if (candidate) {candidates.push(candidate);}
       });
     });
 

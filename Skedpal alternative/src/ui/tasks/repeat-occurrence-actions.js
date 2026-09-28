@@ -174,6 +174,7 @@ export async function handleRepeatOccurrenceCompleteAction({
   tasksCache,
   saveTask,
   loadTasks,
+  requestBackgroundReschedule,
   closeRepeatCompleteModal,
   showUndoBanner,
   completionDateMode,
@@ -226,6 +227,9 @@ export async function handleRepeatOccurrenceCompleteAction({
   ], occurrenceId, storedOccurrenceIso);
   await saveTask(nextTask);
   await loadTasks();
+  if (typeof requestBackgroundReschedule === "function") {
+    queueRepeatOccurrenceReschedule(task, requestBackgroundReschedule, loadTasks);
+  }
   closeRepeatCompleteModal();
   showUndoBanner(formatCompletionCountLabel(1, "added"), async () => {
     await saveTask(previous);

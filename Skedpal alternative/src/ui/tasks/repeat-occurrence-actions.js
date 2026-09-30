@@ -3,8 +3,6 @@ import {
   END_OF_DAY_MINUTE,
   END_OF_DAY_MS,
   END_OF_DAY_SECOND,
-  REPEAT_OCCURRENCE_RESCHEDULE_DEBOUNCE_MS,
-  TASK_REPEAT_NONE,
   TASK_STATUS_UNSCHEDULED
 } from "../constants.js";
 import { ONE } from "../../constants.js";
@@ -16,12 +14,6 @@ import { playTaskCompletionSound } from "../task-completion-sound.js";
 import { getLocalDateKey } from "../utils.js";
 import { buildRepeatCompletionActivityMessage } from "./task-completion-activity.js";
 import { buildPartialCompletionUpdate, clearPartialCompletion } from "../../core/partial-completion.js";
-
-let repeatOccurrenceRescheduleTimer = null;
-
-function isRepeatingTask(task) {
-  return Boolean(task?.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE);
-}
 
 function isCompletionBasedDailyRepeat(task) {
   return task?.repeat?.unit === "day" && task.repeat.dayMode === "completion";
@@ -128,53 +120,12 @@ function buildMovedCompletedOccurrenceMarker(source, occurrenceIso) {
     : occurrenceIso;
 }
 
-function runQueuedRepeatOccurrenceReschedule(requestBackgroundReschedule, loadTasks) {
-  Promise.resolve()
-    .then(() => requestBackgroundReschedule?.())
-    .then(() => loadTasks?.())
-    .catch((error) => {
-      console.warn("Failed to refresh repeating task schedule.", error);
-    });
-}
-
-export function resetQueuedRepeatOccurrenceRescheduleForTest() {
-  if (repeatOccurrenceRescheduleTimer && typeof globalThis.clearTimeout === "function") {
-    globalThis.clearTimeout(repeatOccurrenceRescheduleTimer);
-  }
-  repeatOccurrenceRescheduleTimer = null;
-}
-
-export function queueRepeatOccurrenceReschedule(
-  task,
-  requestBackgroundReschedule,
-  loadTasks,
-  options = {}
-) {
-  if (!isRepeatingTask(task)) {return false;}
-  const debounceMs = Number.isFinite(options.debounceMs)
-    ? Math.max(0, options.debounceMs)
-    : REPEAT_OCCURRENCE_RESCHEDULE_DEBOUNCE_MS;
-  if (repeatOccurrenceRescheduleTimer && typeof globalThis.clearTimeout === "function") {
-    globalThis.clearTimeout(repeatOccurrenceRescheduleTimer);
-  }
-  if (typeof globalThis.setTimeout !== "function") {
-    runQueuedRepeatOccurrenceReschedule(requestBackgroundReschedule, loadTasks);
-    return true;
-  }
-  repeatOccurrenceRescheduleTimer = globalThis.setTimeout(() => {
-    repeatOccurrenceRescheduleTimer = null;
-    runQueuedRepeatOccurrenceReschedule(requestBackgroundReschedule, loadTasks);
-  }, debounceMs);
-  return true;
-}
-
 export async function handleRepeatOccurrenceCompleteAction({
   taskId,
   occurrenceIso,
   tasksCache,
   saveTask,
   loadTasks,
-  requestBackgroundReschedule,
   closeRepeatCompleteModal,
   showUndoBanner,
   completionDateMode,
@@ -227,9 +178,6 @@ export async function handleRepeatOccurrenceCompleteAction({
   ], occurrenceId, storedOccurrenceIso);
   await saveTask(nextTask);
   await loadTasks();
-  if (typeof requestBackgroundReschedule === "function") {
-    queueRepeatOccurrenceReschedule(task, requestBackgroundReschedule, loadTasks);
-  }
   closeRepeatCompleteModal();
   showUndoBanner(formatCompletionCountLabel(1, "added"), async () => {
     await saveTask(previous);

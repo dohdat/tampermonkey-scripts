@@ -1748,18 +1748,27 @@ describe("tasks actions", () => {
     assert.strictEqual(applied, false);
   });
 
-  it("delegates repeat occurrence actions with refresh dependencies", async () => {
+  it("does not pass background rescheduling to repeat completion actions", async () => {
     const calls = [];
     state.tasksCache = [{ id: "task-1" }];
 
     await handleRepeatOccurrenceComplete("task-1", "2026-05-02", {
       handleCompleteActionFn: async (options) => {
-        calls.push(["complete", options.taskId, options.occurrenceIso, options.tasksCache.length]);
+        calls.push([
+          "complete",
+          options.taskId,
+          options.occurrenceIso,
+          options.tasksCache.length,
+          options.requestBackgroundReschedule
+        ]);
       },
       loadTasksFn: async () => [],
       saveTaskFn: async () => {},
       closeRepeatCompleteModalFn: () => {},
-      showUndoBannerFn: () => {}
+      showUndoBannerFn: () => {},
+      requestBackgroundRescheduleFn: () => {
+        throw new Error("Repeat completion must not request background scheduling.");
+      }
     });
 
     await handleRepeatOccurrenceRemove("task-1", "2026-05-03", {
@@ -1789,7 +1798,7 @@ describe("tasks actions", () => {
     });
 
     assert.deepStrictEqual(calls, [
-      ["complete", "task-1", "2026-05-02", 1],
+      ["complete", "task-1", "2026-05-02", 1, undefined],
       ["remove", "task-1", "2026-05-03", 1],
       ["move", "task-1", "2026-05-03", "2026-05-04", 1]
     ]);

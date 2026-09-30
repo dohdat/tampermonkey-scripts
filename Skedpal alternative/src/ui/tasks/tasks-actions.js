@@ -84,7 +84,6 @@ import {
 import { closeRepeatCompleteModal } from "./repeat-complete.js";
 import { setRescheduleButtonsLoading } from "./reschedule-ui.js";
 import { requestReschedule } from "./reschedule-request.js";
-import { requestBackgroundReschedule } from "../background-reschedule.js";
 import { applyRescheduleTaskUpdates, refreshTasksAfterReschedule } from "./reschedule-refresh.js";
 import { cancelQueuedTasksUpdatedRefresh, queueTasksUpdatedRefresh } from "./tasks-updated-refresh.js";
 import { handleRepeatOccurrenceCompleteAction, handleRepeatOccurrenceRemoveAction } from "./repeat-occurrence-actions.js";
@@ -155,8 +154,7 @@ export async function handleRepeatOccurrenceComplete(taskId, occurrenceIso, opti
     saveTaskFn: saveTask,
     loadTasksFn: loadTasks,
     closeRepeatCompleteModalFn: closeRepeatCompleteModal,
-    showUndoBannerFn: showUndoBanner,
-    requestBackgroundRescheduleFn: requestBackgroundReschedule
+    showUndoBannerFn: showUndoBanner
   });
   await deps.handleCompleteActionFn({
     taskId,
@@ -166,7 +164,6 @@ export async function handleRepeatOccurrenceComplete(taskId, occurrenceIso, opti
     loadTasks: deps.loadTasksFn,
     closeRepeatCompleteModal: deps.closeRepeatCompleteModalFn,
     showUndoBanner: deps.showUndoBannerFn,
-    requestBackgroundReschedule: deps.requestBackgroundRescheduleFn,
     completionDateMode: options.completionDateMode,
     occurrenceId: options.occurrenceId,
     completedDurationMin: options.completedDurationMin,

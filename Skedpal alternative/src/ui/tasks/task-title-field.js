@@ -4,7 +4,7 @@ import {
   pruneTitleLiteralList,
   serializeTitleLiteralList
 } from "../title-date-utils.js";
-import { resolveTrailingTitleConversionLiteral } from "../title-conversion-backspace.js";
+import { resolveTitleConversionLiteralForBackspace } from "../title-conversion-backspace.js";
 import { renderTaskTitleParserPreview } from "./task-title-parser-preview.js";
 
 function getTitleNodes() {
@@ -92,7 +92,7 @@ function shouldHandleTaskTitleBackspace(event, input) {
   const value = input.value || "";
   const selectionStart = Number.isFinite(input.selectionStart) ? input.selectionStart : value.length;
   const selectionEnd = Number.isFinite(input.selectionEnd) ? input.selectionEnd : value.length;
-  return selectionStart === selectionEnd && selectionEnd === value.length;
+  return selectionStart === selectionEnd;
 }
 
 export function handleTaskTitleInputBackspace(event) {
@@ -102,7 +102,10 @@ export function handleTaskTitleInputBackspace(event) {
   }
   const value = input.value || "";
   const literals = readTitleLiterals(input, value);
-  const result = resolveTrailingTitleConversionLiteral(value, { literals });
+  const result = resolveTitleConversionLiteralForBackspace(value, {
+    cursor: input.selectionEnd,
+    literals
+  });
   if (!result.found) {
     return false;
   }

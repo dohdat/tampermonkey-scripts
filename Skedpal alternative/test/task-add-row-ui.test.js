@@ -975,6 +975,62 @@ describe("task add row ui helpers", () => {
     assert.strictEqual(preview.classList.contains("opacity-0"), true);
   });
 
+  it("removes the recurrence token from a pasted quick-add title on Backspace", () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const input = row.children[1].children[0];
+    const preview = row.children[2];
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input._matches.add("[data-add-task-input]");
+    input._closest.set("[data-add-task-row]", row);
+    input.value = "daily task";
+    input.selectionStart = input.value.length;
+    input.selectionEnd = input.value.length;
+    handleAddTaskInputConversion({ target: input });
+    let prevented = false;
+
+    const handled = handleAddTaskInputBackspace({
+      key: "Backspace",
+      target: input,
+      preventDefault() {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(input.value, "daily task");
+    assert.strictEqual(input.dataset.titleLiterals, '["daily"]');
+    assert.strictEqual(preview.classList.contains("opacity-0"), true);
+  });
+
+  it("removes a pasted recurrence token when Backspace follows that token", () => {
+    const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
+    const input = row.children[1].children[0];
+    const preview = row.children[2];
+    row._query.set('[data-test-skedpal="task-add-conversion-preview"]', preview);
+    input._matches.add("[data-add-task-input]");
+    input._closest.set("[data-add-task-row]", row);
+    input.value = "daily task";
+    input.selectionStart = "daily".length;
+    input.selectionEnd = "daily".length;
+    handleAddTaskInputConversion({ target: input });
+    let prevented = false;
+
+    const handled = handleAddTaskInputBackspace({
+      key: "Backspace",
+      target: input,
+      preventDefault() {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, true);
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(input.value, "daily task");
+    assert.strictEqual(input.dataset.titleLiterals, '["daily"]');
+    assert.strictEqual(preview.classList.contains("opacity-0"), true);
+  });
+
   it("keeps other quick-edit highlights visible when Backspace removes only the trailing token", async () => {
     const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
     const button = row.children[0];

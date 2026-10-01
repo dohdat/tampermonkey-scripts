@@ -12,7 +12,10 @@ const {
   resolveMergedDateRange,
   serializeTitleLiteralList
 } = await import("../src/ui/title-date-utils.js");
-const { resolveTrailingTitleConversionLiteral } = await import("../src/ui/title-conversion-backspace.js");
+const {
+  resolveTitleConversionLiteralForBackspace,
+  resolveTrailingTitleConversionLiteral
+} = await import("../src/ui/title-conversion-backspace.js");
 
 describe("title date utils", () => {
   it("parses title literals defensively", () => {
@@ -120,6 +123,43 @@ describe("title date utils", () => {
       referenceDate: new Date(2026, 0, 6)
     });
     assert.deepStrictEqual(result, {
+      found: false,
+      literal: ""
+    });
+  });
+
+  it("finds the final conversion literal before pasted title text for Backspace", () => {
+    const result = resolveTitleConversionLiteralForBackspace("daily task", {
+      referenceDate: new Date(2026, 0, 6)
+    });
+    assert.deepStrictEqual(result, {
+      found: true,
+      literal: "daily"
+    });
+  });
+
+  it("finds a conversion literal directly before the Backspace caret", () => {
+    const result = resolveTitleConversionLiteralForBackspace("daily task", {
+      cursor: "daily".length,
+      referenceDate: new Date(2026, 0, 6)
+    });
+    assert.deepStrictEqual(result, {
+      found: true,
+      literal: "daily"
+    });
+  });
+
+  it("returns false when Backspace has no conversion literal to undo", () => {
+    assert.deepStrictEqual(resolveTitleConversionLiteralForBackspace("Plain title"), {
+      found: false,
+      literal: ""
+    });
+  });
+
+  it("keeps normal Backspace behavior away from a conversion literal", () => {
+    assert.deepStrictEqual(resolveTitleConversionLiteralForBackspace("daily task", {
+      cursor: "daily t".length
+    }), {
       found: false,
       literal: ""
     });

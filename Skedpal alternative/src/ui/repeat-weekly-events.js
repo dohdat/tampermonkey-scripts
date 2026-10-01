@@ -6,7 +6,8 @@ import {
 } from "./repeat.js";
 import {
   normalizeWeeklyCount,
-  normalizeWeeklyMinimumGapHours
+  normalizeWeeklyMinimumGapHours,
+  syncRepeatWeekdaySelection
 } from "./repeat-weekly.js";
 import { attachNumberFieldStepper } from "./duration-stepper.js";
 
@@ -23,17 +24,29 @@ function getRepeatWeeklyEventRefs() {
 
 function handleRepeatWeekdaysClick(event) {
   const btn = event.target.closest("button[data-day-value]");
-  if (!btn) {return;}
-  const day = Number(btn.dataset.dayValue);
-  const set = new Set(repeatStore.repeatState.weeklyDays || []);
-  if (set.has(day)) {
-    set.delete(day);
+  const presetBtn = event.target.closest("button[data-weekday-preset]");
+  if (!btn && !presetBtn) {return;}
+  let set = new Set(repeatStore.repeatState.weeklyDays || []);
+  if (btn) {
+    const day = Number(btn.dataset.dayValue);
+    if (set.has(day)) {
+      set.delete(day);
+    } else {
+      set.add(day);
+    }
   } else {
-    set.add(day);
+    const days = String(presetBtn.dataset.weekdayPreset || "")
+      .split(",")
+      .map((value) => Number(value))
+      .filter((day) => Number.isFinite(day));
+    set = new Set(days);
   }
   if (set.size === 0) {set.add(getStartDate().getDay());}
-  repeatStore.repeatState.weeklyDays = Array.from(set);
-  renderRepeatUI();
+  repeatStore.repeatState.weeklyDays = Array.from(set).sort((a, b) => a - b);
+  syncRepeatWeekdaySelection(
+    domRefs.taskRepeatWeekdays,
+    repeatStore.repeatState.weeklyDays
+  );
 }
 
 function handleRepeatWeeklyModeAnyChange() {

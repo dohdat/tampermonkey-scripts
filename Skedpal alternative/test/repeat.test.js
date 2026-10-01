@@ -687,6 +687,39 @@ describe("repeat utils", () => {
     assert.ok(repeatStore.repeatState.weeklyDays.length > 0);
   });
 
+  it("renders weekday presets that replace the selected days", () => {
+    repeatStore.repeatState = { ...defaultRepeatState(), unit: "week", weeklyDays: [1, 2, 3, 4, 5] };
+    renderRepeatUI();
+
+    const [presets, days] = domRefs.taskRepeatWeekdays.children;
+    assert.strictEqual(presets.children.length, 2);
+    assert.strictEqual(presets.children[0].textContent, "Weekdays");
+    assert.strictEqual(presets.children[0].dataset.selected, "true");
+    assert.strictEqual(presets.children[1].textContent, "Weekends");
+    assert.strictEqual(presets.children[1].dataset.selected, "false");
+    assert.strictEqual(days.children.length, 7);
+    assert.strictEqual(days.children[1].dataset.selected, "true");
+
+    registerRepeatEventHandlers();
+    domRefs.taskRepeatWeekdays._handlers.click({
+      target: {
+        closest: (selector) => selector === "button[data-weekday-preset]"
+          ? { dataset: { weekdayPreset: "0,6" } }
+          : null
+      }
+    });
+    assert.deepStrictEqual(repeatStore.repeatState.weeklyDays, [0, 6]);
+
+    domRefs.taskRepeatWeekdays._handlers.click({
+      target: {
+        closest: (selector) => selector === "button[data-weekday-preset]"
+          ? { dataset: { weekdayPreset: "0,6" } }
+          : null
+      }
+    });
+    assert.deepStrictEqual(repeatStore.repeatState.weeklyDays, [0, 6]);
+  });
+
   it("falls back when removing the last weekly day", () => {
     domRefs.taskDeadlineInput.value = "2026-01-07";
     registerRepeatEventHandlers();

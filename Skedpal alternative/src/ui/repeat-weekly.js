@@ -1,22 +1,77 @@
-import { ONE, WEEKLY_REPEAT_MINIMUM_GAP_DEFAULT_HOURS, ZERO, dayOptions } from "./constants.js";
+import {
+  ONE,
+  TIMEMAP_DUPLICATE_DAY_PRESETS,
+  WEEKLY_REPEAT_MINIMUM_GAP_DEFAULT_HOURS,
+  ZERO,
+  dayOptions
+} from "./constants.js";
 import { getWeekdayShortLabel } from "./utils.js";
+
+function setRepeatWeekdayButtonSelection(button, isSelected) {
+  if (!button) {return;}
+  button.dataset.selected = isSelected ? "true" : "false";
+  button.setAttribute("aria-pressed", button.dataset.selected);
+}
+
+function getRepeatWeekdayPresetDays(button) {
+  return String(button?.dataset?.weekdayPreset || "")
+    .split(",")
+    .map((value) => Number(value))
+    .filter((day) => Number.isFinite(day));
+}
+
+export function syncRepeatWeekdaySelection(container, selected = []) {
+  if (!container) {return;}
+  const selectedDays = new Set(selected);
+  container.querySelectorAll?.("[data-weekday-preset]").forEach((button) => {
+    const presetDays = getRepeatWeekdayPresetDays(button);
+    setRepeatWeekdayButtonSelection(
+      button,
+      presetDays.length > 0 && presetDays.every((day) => selectedDays.has(day))
+    );
+  });
+  container.querySelectorAll?.("[data-day-value]").forEach((button) => {
+    setRepeatWeekdayButtonSelection(button, selectedDays.has(Number(button.dataset.dayValue)));
+  });
+}
 
 export function renderRepeatWeekdayOptions(container, selected = []) {
   if (!container) {return;}
   container.innerHTML = "";
+
+  const selectedDays = new Set(selected);
+  const presets = document.createElement("div");
+  presets.className = "repeat-weekday-picker__presets";
+  presets.setAttribute("data-test-skedpal", "task-repeat-weekday-presets");
+  TIMEMAP_DUPLICATE_DAY_PRESETS.forEach((preset) => {
+    const button = document.createElement("button");
+    const isSelected = preset.days.every((day) => selectedDays.has(day));
+    button.type = "button";
+    button.className = "repeat-weekday-picker__preset";
+    button.textContent = preset.label;
+    button.dataset.weekdayPreset = preset.days.join(",");
+    setRepeatWeekdayButtonSelection(button, isSelected);
+    button.setAttribute("aria-label", `Toggle ${preset.label}`);
+    button.setAttribute("data-test-skedpal", "task-repeat-weekday-preset");
+    presets.appendChild(button);
+  });
+  container.appendChild(presets);
+
+  const days = document.createElement("div");
+  days.className = "repeat-weekday-picker__days";
+  days.setAttribute("data-test-skedpal", "task-repeat-weekday-days");
   dayOptions.forEach((day) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.dataset.dayValue = String(day.value);
     btn.dataset.testSkedpal = "task-repeat-weekday-btn";
-    btn.className =
-      "rounded-lg border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200";
+    btn.className = "repeat-weekday-picker__day";
     btn.textContent = getWeekdayShortLabel(day.value);
-    if (selected.includes(day.value)) {
-      btn.classList.add("bg-lime-400/10", "border-lime-400", "text-lime-300");
-    }
-    container.appendChild(btn);
+    setRepeatWeekdayButtonSelection(btn, selectedDays.has(day.value));
+    btn.setAttribute("aria-label", `Toggle ${day.label}`);
+    days.appendChild(btn);
   });
+  container.appendChild(days);
 }
 
 export function resolveWeeklyMode(repeat, fallback = "all") {

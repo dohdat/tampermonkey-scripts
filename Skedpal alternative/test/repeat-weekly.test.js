@@ -6,8 +6,17 @@ function createFakeButton() {
   return {
     type: "",
     dataset: {},
+    attributes: {},
+    children: [],
     className: "",
     textContent: "",
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    setAttribute(name, value) {
+      this.attributes[name] = value;
+    },
     classList: {
       add: (...tokens) => tokens.forEach((token) => classes.add(token)),
       contains: (token) => classes.has(token)
@@ -24,6 +33,7 @@ global.document = {
 
 const {
   renderRepeatWeekdayOptions,
+  syncRepeatWeekdaySelection,
   normalizeWeeklyCount,
   normalizeWeeklyMinimumGapHours,
   resolveWeeklyMode,
@@ -34,23 +44,44 @@ const {
 } = await import("../src/ui/repeat-weekly.js");
 
 describe("repeat weekly helpers", () => {
-  it("renders weekday buttons with data-test and selection styles", () => {
+  it("renders Copy to-style weekday presets and selected days", () => {
     const appended = [];
     const container = {
       innerHTML: "old",
-      appendChild: (node) => appended.push(node)
+      appendChild: (node) => appended.push(node),
+      querySelectorAll: (selector) => {
+        if (selector === "[data-weekday-preset]") {return appended[0]?.children || [];}
+        if (selector === "[data-day-value]") {return appended[1]?.children || [];}
+        return [];
+      }
     };
     renderRepeatWeekdayOptions(container, [1, 3]);
     assert.strictEqual(container.innerHTML, "");
-    assert.strictEqual(appended.length, 7);
-    assert.strictEqual(appended[0].dataset.testSkedpal, "task-repeat-weekday-btn");
-    assert.strictEqual(appended[1].dataset.dayValue, "1");
-    assert.ok(appended[1].classList.contains("border-lime-400"));
-    assert.ok(!appended[2].classList.contains("border-lime-400"));
+    assert.strictEqual(appended.length, 2);
+    const [presets, days] = appended;
+    assert.strictEqual(presets.children.length, 2);
+    assert.strictEqual(presets.children[0].textContent, "Weekdays");
+    assert.strictEqual(presets.children[0].dataset.selected, "false");
+    assert.strictEqual(days.children.length, 7);
+    assert.strictEqual(days.children[1].dataset.testSkedpal, "task-repeat-weekday-btn");
+    assert.strictEqual(days.children[1].dataset.dayValue, "1");
+    assert.strictEqual(days.children[1].dataset.selected, "true");
+    assert.strictEqual(days.children[2].dataset.selected, "false");
+
+    syncRepeatWeekdaySelection(container, [0, 6]);
+    assert.strictEqual(presets.children[0].dataset.selected, "false");
+    assert.strictEqual(presets.children[1].dataset.selected, "true");
+    assert.strictEqual(days.children[0].dataset.selected, "true");
+    assert.strictEqual(days.children[1].dataset.selected, "false");
   });
 
   it("is a no-op when render container is missing", () => {
     assert.doesNotThrow(() => renderRepeatWeekdayOptions(null, [1]));
+  });
+
+  it("does not redraw when weekday selection syncing has no picker", () => {
+    assert.doesNotThrow(() => syncRepeatWeekdaySelection(null, [1]));
+    assert.doesNotThrow(() => syncRepeatWeekdaySelection({}, [1]));
   });
 
   it("resolves weekly mode from state with fallback", () => {

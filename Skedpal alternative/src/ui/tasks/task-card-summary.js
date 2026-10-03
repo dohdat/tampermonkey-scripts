@@ -42,18 +42,24 @@ function resolveChildFutureStartSummary(childTasks = [], now) {
   const childStartDates = [];
   for (const child of activeChildren) {
     const childStart = getFutureStartDate(child, now, { ignoreScheduled: true });
-    if (!childStart) {return null;}
-    childStartDates.push(childStart);
+    if (childStart) {
+      childStartDates.push(childStart);
+    }
   }
+  if (!childStartDates.length) {return null;}
   const earliestStart = childStartDates.reduce(
     (earliest, childStart) => (childStart < earliest ? childStart : earliest),
     childStartDates[0]
   );
   const distinctStartDays = new Set(childStartDates.map((childStart) => getLocalDateKey(childStart)));
   const dateLabel = formatFutureStartTooltipDate(earliestStart);
-  const tooltip = distinctStartDays.size > 1
-    ? `Subtasks start on different dates. Earliest: ${dateLabel}`
-    : `Subtasks start in the future: ${dateLabel}`;
+  const allActiveChildrenStartLater = childStartDates.length === activeChildren.length;
+  let tooltip = `Subtasks start in the future: ${dateLabel}`;
+  if (!allActiveChildrenStartLater) {
+    tooltip = `Some subtasks start later. Earliest: ${dateLabel}`;
+  } else if (distinctStartDays.size > 1) {
+    tooltip = `Subtasks start on different dates. Earliest: ${dateLabel}`;
+  }
   return { date: earliestStart, tooltip, derived: true };
 }
 

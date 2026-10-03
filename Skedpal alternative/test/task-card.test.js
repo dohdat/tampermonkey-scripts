@@ -408,6 +408,57 @@ describe("task card", () => {
     assert.strictEqual(card.attributes["data-skedpal-tooltip"], undefined);
   });
 
+  it("dims a parent when one active subtask starts later", () => {
+    const parent = {
+      id: "parent-start-later",
+      title: "Parent",
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: ["tm-1"],
+      completed: false,
+      scheduleStatus: "scheduled"
+    };
+    const tasks = [
+      parent,
+      {
+        id: "child-now",
+        title: "Child now",
+        subtaskParentId: parent.id,
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: ["tm-1"],
+        completed: false
+      },
+      {
+        id: "child-later",
+        title: "Child later",
+        subtaskParentId: parent.id,
+        durationMin: 30,
+        minBlockMin: 30,
+        timeMapIds: ["tm-1"],
+        completed: false,
+        startFrom: parseLocalDateInput("2099-01-01")
+      }
+    ];
+    const context = {
+      tasks,
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 60,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(parent, context);
+    const futureStartIcon = findByTestAttr(card, "task-summary-future-start");
+
+    assert.strictEqual(card.classList.contains("task-card--start-from-not-today"), true);
+    assert.ok(futureStartIcon);
+    assert.ok(futureStartIcon.attributes["data-skedpal-tooltip"].startsWith("Some subtasks start later."));
+  });
+
   it("dims subtasks blocked by an earlier sequential one-at-a-time sibling", () => {
     const tasks = [
       { id: "interview-parent", title: "Interview Tasks", subtaskScheduleMode: "sequential-single" },

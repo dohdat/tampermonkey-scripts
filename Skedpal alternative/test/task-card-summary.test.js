@@ -251,7 +251,7 @@ describe("task card summary", () => {
     assert.strictEqual(futureIcon.attributes["data-skedpal-tooltip"], summary.tooltip);
   });
 
-  it("does not derive a parent future start when an active child can start now", () => {
+  it("derives a parent future start when any active child starts later", () => {
     const now = new Date("2026-04-12T09:00:00.000Z");
     const summary = resolveFutureStartSummary(
       { id: "parent" },
@@ -271,7 +271,10 @@ describe("task card summary", () => {
       }
     );
 
-    assert.strictEqual(summary, null);
+    assert.ok(summary);
+    assert.strictEqual(summary.date.toISOString(), "2026-04-18T09:00:00.000Z");
+    assert.strictEqual(summary.tooltip, "Some subtasks start later. Earliest: Sat, Apr 18");
+    assert.strictEqual(summary.derived, true);
   });
 
   it("suppresses first-occurrence unscheduled icons when repeat alerts are skipped", () => {

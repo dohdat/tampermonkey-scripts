@@ -38,6 +38,13 @@ describe("task links", () => {
     assert.strictEqual(normalizeTaskLinksInputValue(value), "example.com/spec");
   });
 
+  it("preserves commas in URL query values when normalizing an edited link", () => {
+    const value = "https://www.redfin.com/city/11234/CA/Los-Gatos/filter/property-type=house,max-sqft=3000,school-rating=7";
+
+    assert.deepStrictEqual(getTaskLinks(value), [value]);
+    assert.strictEqual(normalizeTaskLinksInputValue(value), value);
+  });
+
   it("resolves the primary task link from a task object", () => {
     const task = {
       link: "https://one.example/page\nhttps://two.example/spec"

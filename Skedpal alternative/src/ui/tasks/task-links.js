@@ -1,6 +1,7 @@
 const MARKDOWN_LINK_PATTERN = /^\[([^\]]+)\]\(([^)]+)\)$/u;
 const EXPLICIT_URL_PATTERN = /^[a-z][a-z0-9+.-]*:\/\/\S+$/iu;
 const BARE_DOMAIN_URL_PATTERN = /^(?:www\.|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:[/:?#]\S*)?$/iu;
+const TASK_LINK_ENTRY_SEPARATOR = /(?:\s+|,(?=\s*(?:[a-z][a-z0-9+.-]*:\/\/|www\.)))+/iu;
 
 function getTaskLinkSource(value) {
   return typeof value === "string" ? value : value?.link;
@@ -13,7 +14,7 @@ function splitTaskLinkLine(line) {
     return [text];
   }
   return text
-    .split(/[\s,]+/u)
+    .split(TASK_LINK_ENTRY_SEPARATOR)
     .map((entry) => entry.trim())
     .filter(Boolean);
 }

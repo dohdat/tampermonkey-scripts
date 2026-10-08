@@ -78,6 +78,19 @@ test("buildCodexLaunchUrl requests the remote launcher when remote is set", () =
   assert.equal(parsedUrl.searchParams.get("remote"), "1");
 });
 
+test("buildCodexLaunchUrl omits a copied remote prompt from the protocol URL", () => {
+  const launchUrl = GitLabAutoReviewers.buildCodexLaunchUrl(
+    "feature/ITSI-44173",
+    "Fix reviewer flow",
+    "A review prompt that is already on the clipboard",
+    { remote: true, omitPrompt: true },
+  );
+  const parsedUrl = new URL(launchUrl);
+
+  assert.equal(parsedUrl.searchParams.get("remote"), "1");
+  assert.equal(parsedUrl.searchParams.get("prompt"), null);
+});
+
 test("buildReviewPrompt uses the merge request target branch for the diff base", () => {
   const prompt = GitLabAutoReviewers.buildReviewPrompt(
     "ITSI-45375",

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.52
+// @version      0.53
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -766,7 +766,7 @@ var GitLabAutoReviewers = (function () {
             title: buildCodexWindowTitle(branchName, mergeRequestTitle)
         });
 
-        if (promptText) {
+        if (promptText && !options.omitPrompt) {
             searchParams.set('prompt', promptText);
         }
 
@@ -837,6 +837,7 @@ var GitLabAutoReviewers = (function () {
     async function openReviewFlow(options) {
         options = options || {};
         var reviewContext = getReviewContext();
+        var promptCopied = false;
         if (!reviewContext) {
             return false;
         }
@@ -851,6 +852,7 @@ var GitLabAutoReviewers = (function () {
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 try {
                     await navigator.clipboard.writeText(promptText);
+                    promptCopied = true;
                 } catch (clipboardError) {
                     log('Clipboard write failed before launch: ' + clipboardError, 'warn');
                 }
@@ -860,7 +862,9 @@ var GitLabAutoReviewers = (function () {
                 reviewContext.branchName,
                 reviewContext.mergeRequestTitle,
                 promptText,
-                options
+                Object.assign({}, options, {
+                    omitPrompt: options.remote && promptCopied
+                })
             );
             log('Requested Codex launch via protocol handler');
         } catch (err) {

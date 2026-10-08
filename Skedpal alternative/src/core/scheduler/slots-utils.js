@@ -176,41 +176,71 @@ export function buildTaskTimeMapOverrideWindows(
   return windows.sort((a, b) => a.start - b.start);
 }
 
-function splitSlot(slot, busy) {
-  const noOverlap = busy.start >= slot.end || busy.end <= slot.start;
-  if (noOverlap) {
-    return [slot];
-  }
-  const parts = [];
-  if (busy.start > slot.start) {
-    parts.push({ ...slot, end: new Date(busy.start) });
-  }
-  if (busy.end < slot.end) {
-    parts.push({ ...slot, start: new Date(busy.end) });
-  }
-  return parts;
-}
-
 export function removeBlockFromSlots(slots, block) {
-  return slots
-    .flatMap((slot) => splitSlot(slot, block))
-    .filter((slot) => slot.end > slot.start)
-    .sort((a, b) => a.start - b.start);
+  const remaining = [];
+  let previousStart = null;
+  let slotsAreSorted = true;
+  slots.forEach((slot) => {
+    if (previousStart && slot.start < previousStart) {
+      slotsAreSorted = false;
+    }
+    previousStart = slot.start;
+    if (block.start >= slot.end || block.end <= slot.start) {
+      remaining.push(slot);
+      return;
+    }
+    if (block.start > slot.start) {
+      remaining.push({ ...slot, end: new Date(block.start) });
+    }
+    if (block.end < slot.end) {
+      remaining.push({ ...slot, start: new Date(block.end) });
+    }
+  });
+  return slotsAreSorted ? remaining : remaining.sort((a, b) => a.start - b.start);
 }
 
 export function subtractBusy(windows, busy) {
+  const sortedWindows = [...windows].sort((a, b) => a.start - b.start);
   const sortedBusy = [...busy].sort((a, b) => a.start - b.start);
   let free = [];
-  windows.forEach((window) => {
-    let current = [window];
-    sortedBusy.forEach((block) => {
-      current = current.flatMap((slot) => splitSlot(slot, block));
-    });
-    current
-      .filter((slot) => slot.end > slot.start)
-      .forEach((slot) => free.push(slot));
+  let firstRelevantBusyIndex = 0;
+
+  sortedWindows.forEach((window) => {
+    while (
+      firstRelevantBusyIndex < sortedBusy.length &&
+      sortedBusy[firstRelevantBusyIndex].end <= window.start
+    ) {
+      firstRelevantBusyIndex += 1;
+    }
+
+    let cursor = window.start;
+    let busyIndex = firstRelevantBusyIndex;
+    while (busyIndex < sortedBusy.length) {
+      const block = sortedBusy[busyIndex];
+      if (block.start >= window.end) {
+        break;
+      }
+      if (block.end <= cursor) {
+        busyIndex += 1;
+        continue;
+      }
+      if (block.start > cursor) {
+        free.push({ ...window, start: new Date(cursor), end: new Date(block.start) });
+      }
+      if (block.end > cursor) {
+        cursor = block.end;
+      }
+      if (cursor >= window.end) {
+        break;
+      }
+      busyIndex += 1;
+    }
+
+    if (cursor < window.end) {
+      free.push({ ...window, start: new Date(cursor), end: new Date(window.end) });
+    }
   });
-  return free.sort((a, b) => a.start - b.start);
+  return free;
 }
 
 export function getBlockingBusyForTask(busy, task) {
@@ -267,7 +297,5 @@ export function getAvailableSlotsForTask(slots, busy, task) {
 
 export function applyPlacementsToSlots(slots, placements) {
   if (!placements.length) {return slots;}
-  return placements.reduce((nextSlots, placement) => {
-    return removeBlockFromSlots(nextSlots, placement);
-  }, slots);
+  return subtractBusy(slots, placements);
 }

@@ -22,7 +22,7 @@ import {
   getAvailableSlotsForTask,
   removeBlockFromSlots,
   subtractBusy
-} from "./scheduler/slots-utils.js";
+} from "./scheduler/slots-utils.js?v=0.1.20";
 import { buildPinnedSchedulingState } from "./scheduler/pinned-utils.js";
 import { buildFilteredPinnedInputs } from "./scheduler/pinned-filter-utils.js";
 import { runSchedulingLoop } from "./scheduler/schedule-loop.js";

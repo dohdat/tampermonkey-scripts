@@ -261,6 +261,24 @@ describe("slots utils", () => {
     assert.strictEqual(free[1].end.toISOString(), "2026-01-05T12:00:00.000Z");
   });
 
+  it("keeps removal output sorted when the input slots are unsorted", () => {
+    const free = removeBlockFromSlots(
+      [
+        slot("2026-01-05T13:00:00.000Z", "2026-01-05T14:00:00.000Z"),
+        slot("2026-01-05T09:00:00.000Z", "2026-01-05T10:00:00.000Z")
+      ],
+      slot("2026-01-05T09:30:00.000Z", "2026-01-05T13:30:00.000Z")
+    );
+
+    assert.deepStrictEqual(
+      free.map((entry) => [entry.start.toISOString(), entry.end.toISOString()]),
+      [
+        ["2026-01-05T09:00:00.000Z", "2026-01-05T09:30:00.000Z"],
+        ["2026-01-05T13:30:00.000Z", "2026-01-05T14:00:00.000Z"]
+      ]
+    );
+  });
+
   it("subtracts multiple busy blocks across windows", () => {
     const free = subtractBusy(
       [slot("2026-01-05T09:00:00.000Z", "2026-01-05T12:00:00.000Z")],
@@ -332,6 +350,30 @@ describe("slots utils", () => {
     assert.deepStrictEqual(
       free.map((entry) => [entry.timeMapId, entry.start.getHours(), entry.end.getHours()]),
       [["tm-2", 6, 12], ["tm-1", 9, 11]]
+    );
+  });
+
+  it("subtracts overlapping unsorted busy blocks without repeatedly splitting slots", () => {
+    const free = subtractBusy(
+      [
+        slot("2026-01-05T13:00:00.000Z", "2026-01-05T16:00:00.000Z", { timeMapId: "pm" }),
+        slot("2026-01-05T09:00:00.000Z", "2026-01-05T12:00:00.000Z", { timeMapId: "am" })
+      ],
+      [
+        slot("2026-01-05T10:30:00.000Z", "2026-01-05T11:30:00.000Z"),
+        slot("2026-01-05T09:30:00.000Z", "2026-01-05T10:45:00.000Z"),
+        slot("2026-01-05T14:00:00.000Z", "2026-01-05T15:00:00.000Z")
+      ]
+    );
+
+    assert.deepStrictEqual(
+      free.map((entry) => [entry.start.toISOString(), entry.end.toISOString(), entry.timeMapId]),
+      [
+        ["2026-01-05T09:00:00.000Z", "2026-01-05T09:30:00.000Z", "am"],
+        ["2026-01-05T11:30:00.000Z", "2026-01-05T12:00:00.000Z", "am"],
+        ["2026-01-05T13:00:00.000Z", "2026-01-05T14:00:00.000Z", "pm"],
+        ["2026-01-05T15:00:00.000Z", "2026-01-05T16:00:00.000Z", "pm"]
+      ]
     );
   });
 
@@ -418,6 +460,24 @@ describe("slots utils", () => {
       [
         ["2026-01-05T09:00:00.000Z", "2026-01-05T09:30:00.000Z"],
         ["2026-01-05T10:00:00.000Z", "2026-01-05T11:00:00.000Z"],
+        ["2026-01-05T11:30:00.000Z", "2026-01-05T12:00:00.000Z"]
+      ]
+    );
+  });
+
+  it("applies overlapping placements in one pass", () => {
+    const next = applyPlacementsToSlots(
+      [slot("2026-01-05T09:00:00.000Z", "2026-01-05T12:00:00.000Z")],
+      [
+        slot("2026-01-05T10:00:00.000Z", "2026-01-05T11:00:00.000Z"),
+        slot("2026-01-05T10:30:00.000Z", "2026-01-05T11:30:00.000Z")
+      ]
+    );
+
+    assert.deepStrictEqual(
+      next.map((entry) => [entry.start.toISOString(), entry.end.toISOString()]),
+      [
+        ["2026-01-05T09:00:00.000Z", "2026-01-05T10:00:00.000Z"],
         ["2026-01-05T11:30:00.000Z", "2026-01-05T12:00:00.000Z"]
       ]
     );

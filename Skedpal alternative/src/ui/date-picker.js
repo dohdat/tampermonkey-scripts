@@ -21,6 +21,7 @@ import {
   renderTimeControls,
   stepDatePickerTime
 } from "./date-picker-time-controls.js";
+import { bindDatePickerTimeSpinner } from "./date-picker-time-spinner.js";
 import { createQuickOption, isQuickOptionSelected } from "./date-picker-quick-options.js";
 import { resolveDefaultNextDaySelection } from "./date-picker-defaults.js";
 import {
@@ -459,16 +460,13 @@ function createTimeToggleHandler(state, nodes) {
   return onTimeToggleClick;
 }
 
-function createTimeSpinnerHandler(state, nodes) {
-  function onTimeSpinnerClick(event) {
-    const btn = event.target.closest("[data-date-picker-time-step]");
-    if (!btn) {return;}
-    const direction = Number(btn.dataset.datePickerTimeDirection || 1);
-    const date = stepDatePickerTime(state, btn.dataset.datePickerTimeStep, direction);
+function createTimeSpinnerStepHandler(state, nodes) {
+  function onTimeSpinnerStep(part, direction) {
+    const date = stepDatePickerTime(state, part, direction);
     if (!date) {return;}
     selectDateTime(state, nodes, date, toDateTimeInputValue(date));
   }
-  return onTimeSpinnerClick;
+  return onTimeSpinnerStep;
 }
 
 function bindInputListeners(inputs, handlers, cleanupFns) {
@@ -498,7 +496,7 @@ function bindCalendarListeners(nodes, handlers, cleanupFns) {
     onNextClick,
     onJumpClick,
     onTimeQuickClick,
-    onTimeSpinnerClick,
+    onTimeSpinnerStep,
     onTimeToggleClick
   } = handlers;
   nodes.grid?.addEventListener("click", onDayGridClick);
@@ -516,8 +514,10 @@ function bindCalendarListeners(nodes, handlers, cleanupFns) {
   nodes.timeQuick?.addEventListener("click", onTimeQuickClick);
   cleanupFns.push(() => nodes.timeQuick?.removeEventListener("click", onTimeQuickClick));
 
-  nodes.timeSpinner?.addEventListener("click", onTimeSpinnerClick);
-  cleanupFns.push(() => nodes.timeSpinner?.removeEventListener("click", onTimeSpinnerClick));
+  cleanupFns.push(bindDatePickerTimeSpinner({
+    spinner: nodes.timeSpinner,
+    onStep: onTimeSpinnerStep
+  }));
 
   nodes.timeToggle?.addEventListener("click", onTimeToggleClick);
   cleanupFns.push(() => nodes.timeToggle?.removeEventListener("click", onTimeToggleClick));
@@ -577,7 +577,7 @@ function buildHandlers(state, nodes, quickPickMap, cleanup) {
   const onQuickClick = createQuickPickHandler(state, nodes);
   const onDayGridClick = createDayGridHandler(state, nodes);
   const onTimeQuickClick = createTimeQuickHandler(state, nodes);
-  const onTimeSpinnerClick = createTimeSpinnerHandler(state, nodes);
+  const onTimeSpinnerStep = createTimeSpinnerStepHandler(state, nodes);
   const onTimeToggleClick = createTimeToggleHandler(state, nodes);
 
   function onPrevClick() {
@@ -615,7 +615,7 @@ function buildHandlers(state, nodes, quickPickMap, cleanup) {
     onQuickClick,
     onDayGridClick,
     onTimeQuickClick,
-    onTimeSpinnerClick,
+    onTimeSpinnerStep,
     onTimeToggleClick,
     onPrevClick,
     onNextClick,

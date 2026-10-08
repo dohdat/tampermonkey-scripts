@@ -557,8 +557,8 @@ describe("date picker suggested quick picks", () => {
     assert.strictEqual(timeSpinner.hidden, false);
 
     timeSpinner.dispatchEvent({ type: "click", target: minuteIncrease });
-    assert.strictEqual(timeMinute.textContent, "52");
-    assert.ok(summaryValue.textContent.includes("3:52 PM"));
+    assert.strictEqual(timeMinute.textContent, "38");
+    assert.ok(summaryValue.textContent.includes("3:38 PM"));
 
     const firstQuick = timeQuick.children[0];
     const expectedValue = firstQuick.dataset.datePickerTimeQuick;

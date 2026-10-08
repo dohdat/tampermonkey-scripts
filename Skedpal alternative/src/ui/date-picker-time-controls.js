@@ -5,7 +5,7 @@ import {
   toDateTimeInputValue
 } from "./date-picker-utils.js";
 import {
-  FIFTEEN,
+  ONE,
   TWELVE,
   TWO
 } from "../constants.js";
@@ -118,7 +118,7 @@ export function stepDatePickerTime(state, part, direction) {
   if (part === TIME_STEP_HOUR) {
     date.setHours(date.getHours() + direction);
   } else if (part === TIME_STEP_MINUTE) {
-    date.setMinutes(date.getMinutes() + (direction * FIFTEEN));
+    date.setMinutes(date.getMinutes() + (direction * ONE));
   } else if (part === TIME_STEP_MERIDIEM) {
     date.setHours(date.getHours() + TWELVE);
   } else {

@@ -113,6 +113,11 @@ describe("date picker time controls", () => {
 
     const nextHour = stepDatePickerTime(state, "hour", 1);
     assert.strictEqual(nextHour.getHours(), 12);
+    const nextMinute = stepDatePickerTime(state, "minute", 1);
+    assert.strictEqual(nextMinute.getMinutes(), 1);
+    const previousMinute = stepDatePickerTime(state, "minute", -1);
+    assert.strictEqual(previousMinute.getMinutes(), 59);
+    assert.strictEqual(previousMinute.getHours(), 10);
     const nextMeridiem = stepDatePickerTime(state, "meridiem", 1);
     assert.strictEqual(nextMeridiem.getHours(), 23);
     assert.strictEqual(stepDatePickerTime(state, "unknown", 1), null);

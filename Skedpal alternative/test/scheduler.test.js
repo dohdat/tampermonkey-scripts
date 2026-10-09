@@ -166,6 +166,34 @@ describe("scheduler", () => {
     assert.strictEqual(result.scheduled[1].start.getMinutes(), 0);
   });
 
+  it("reuses globally free slots when no task allows external calendar overlap", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const timeMaps = [
+      { id: "tm-1", rules: [{ day: now.getDay(), startTime: "09:00", endTime: "12:00" }] }
+    ];
+    const tasks = ["first", "second"].map((id) => ({
+      id,
+      title: id,
+      durationMin: 60,
+      minBlockMin: 60,
+      timeMapIds: ["tm-1"],
+      deadline: shiftDate(now, 0, 23, 59)
+    }));
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [{ start: shiftDate(now, 0, 9, 0), end: shiftDate(now, 0, 10, 0) }],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    assert.deepStrictEqual(
+      result.scheduled.map((placement) => [placement.taskId, placement.start.getHours()]),
+      [["first", 10], ["second", 11]]
+    );
+  });
+
   it("rounds placements to the 15-minute grid after odd busy end times", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [

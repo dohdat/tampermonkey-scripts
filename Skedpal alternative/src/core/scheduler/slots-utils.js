@@ -176,7 +176,31 @@ export function buildTaskTimeMapOverrideWindows(
   return windows.sort((a, b) => a.start - b.start);
 }
 
-export function removeBlockFromSlots(slots, block) {
+function removeBlockFromSortedSlots(slots, block) {
+  const remaining = [];
+  for (let index = 0; index < slots.length; index += 1) {
+    const slot = slots[index];
+    if (block.end <= slot.start) {
+      return remaining.concat(slots.slice(index));
+    }
+    if (block.start >= slot.end) {
+      remaining.push(slot);
+      continue;
+    }
+    if (block.start > slot.start) {
+      remaining.push({ ...slot, end: new Date(block.start) });
+    }
+    if (block.end < slot.end) {
+      remaining.push({ ...slot, start: new Date(block.end) });
+    }
+  }
+  return remaining;
+}
+
+export function removeBlockFromSlots(slots, block, { sorted = false } = {}) {
+  if (sorted) {
+    return removeBlockFromSortedSlots(slots, block);
+  }
   const remaining = [];
   let previousStart = null;
   let slotsAreSorted = true;
@@ -199,9 +223,37 @@ export function removeBlockFromSlots(slots, block) {
   return slotsAreSorted ? remaining : remaining.sort((a, b) => a.start - b.start);
 }
 
+function doesReplacementKeepSlotsSorted(slots, index, segments) {
+  let previousStart = index > 0 ? slots[index - 1].start : null;
+  for (const segment of segments) {
+    if (previousStart && segment.start < previousStart) {
+      return false;
+    }
+    previousStart = segment.start;
+  }
+  const nextSlot = slots[index + 1];
+  return !previousStart || !nextSlot || nextSlot.start >= previousStart;
+}
+
+export function replaceSlotAndRemovePlacement(slots, index, segments, placement) {
+  const nextSlots = [...slots.slice(0, index), ...segments, ...slots.slice(index + 1)];
+  return removeBlockFromSlots(nextSlots, placement, {
+    sorted: doesReplacementKeepSlotsSorted(slots, index, segments)
+  });
+}
+
+function sortByStartIfNeeded(entries) {
+  for (let index = 1; index < entries.length; index += 1) {
+    if (entries[index].start < entries[index - 1].start) {
+      return [...entries].sort((a, b) => a.start - b.start);
+    }
+  }
+  return entries;
+}
+
 export function subtractBusy(windows, busy) {
-  const sortedWindows = [...windows].sort((a, b) => a.start - b.start);
-  const sortedBusy = [...busy].sort((a, b) => a.start - b.start);
+  const sortedWindows = sortByStartIfNeeded(windows);
+  const sortedBusy = sortByStartIfNeeded(busy);
   let free = [];
   let firstRelevantBusyIndex = 0;
 
@@ -297,5 +349,8 @@ export function getAvailableSlotsForTask(slots, busy, task) {
 
 export function applyPlacementsToSlots(slots, placements) {
   if (!placements.length) {return slots;}
+  if (placements.length === 1) {
+    return removeBlockFromSlots(slots, placements[0]);
+  }
   return subtractBusy(slots, placements);
 }

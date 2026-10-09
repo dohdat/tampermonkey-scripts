@@ -9,7 +9,7 @@ import {
   buildOccurrenceId,
   getUpcomingOccurrences
 } from "./scheduler/occurrences.js";
-import { normalizeTask } from "./scheduler/task-utils.js";
+import { hasTaskSpecificCalendarAvailability, normalizeTask } from "./scheduler/task-utils.js?v=0.1.23";
 import { applyRemainingDurationToCandidate } from "./partial-completion.js";
 import {
   resolveSequentialCompletionEntries
@@ -20,12 +20,12 @@ import {
   applyPlacementsToSlots,
   buildSchedulingWindows,
   getAvailableSlotsForTask,
-  removeBlockFromSlots,
+  replaceSlotAndRemovePlacement,
   subtractBusy
-} from "./scheduler/slots-utils.js?v=0.1.20";
+} from "./scheduler/slots-utils.js?v=0.1.22";
 import { buildPinnedSchedulingState } from "./scheduler/pinned-utils.js";
 import { buildFilteredPinnedInputs } from "./scheduler/pinned-filter-utils.js";
-import { runSchedulingLoop } from "./scheduler/schedule-loop.js";
+import { runSchedulingLoop } from "./scheduler/schedule-loop.js?v=0.1.23";
 import {
   addPlacementZoneUsage,
   addPlacementsZoneUsage,
@@ -48,13 +48,14 @@ import {
   buildCompletedOccurrenceStore,
   isOccurrenceCompleted
 } from "./scheduler/completion-utils.js";
-import { buildScheduleGroupSchedulingState } from "./scheduler/schedule-group-week-utils.js";
+import { buildScheduleGroupSchedulingState } from "./scheduler/schedule-group-week-utils.js?v=0.1.23";
 import {
   buildTaskBusyWithMinimumGap,
   resolveCompletedMinimumGapStart,
   resolveWeeklyMinimumGapMs
 } from "./scheduler/weekly-repeat-gap-utils.js";
 import { isTaskInactive } from "./task-state.js";
+import { resolvePlacementNextSlots } from "./scheduler/placement-slot-state.js";
 
 export { getUpcomingOccurrences };
 
@@ -347,14 +348,12 @@ function placeTaskInSingleSlot(task, freeSlots, now, options = {}) {
       task.durationMs,
       deadlineMs
     );
-    slots = removeBlockFromSlots(
-      [...slots.slice(0, i), ...segments, ...slots.slice(i + 1)],
-      placement
-    );
+    slots = replaceSlotAndRemovePlacement(slots, i, segments, placement);
     return {
       success: true,
       placements: [placement],
       nextSlots: slots,
+      nextSlotsSource: freeSlots,
       nextZoneUsage: options.zoneUsage
         ? addPlacementsZoneUsage(options.zoneUsage, task, [placement], options.zoneById)
         : null
@@ -411,17 +410,20 @@ function placeTaskInMultipleSlots(task, freeSlots, now, options = {}) {
       chunkMs,
       deadlineMs
     );
-    slots = removeBlockFromSlots(
-      [...slots.slice(0, i), ...segments, ...slots.slice(i + 1)],
-      placement
-    );
+    slots = replaceSlotAndRemovePlacement(slots, i, segments, placement);
     i = INDEX_NOT_FOUND; // restart scan with updated slots
   }
 
   if (remaining > 0) {
     return { success: false, placements: [], nextSlots: freeSlots };
   }
-  return { success: true, placements, nextSlots: slots, nextZoneUsage: zoneUsage };
+  return {
+    success: true,
+    placements,
+    nextSlots: slots,
+    nextSlotsSource: freeSlots,
+    nextZoneUsage: zoneUsage
+  };
 }
 
 function attemptPlaceTaskInSlots(task, freeSlots, now, options = {}) {
@@ -433,7 +435,8 @@ function attemptPlaceTaskInSlots(task, freeSlots, now, options = {}) {
 }
 
 function getRegularSlots(freeSlots) {
-  return freeSlots.filter((slot) => slot?.timeMapMode !== TIME_MAP_RULE_MODE_FALLBACK);
+  const regularSlots = freeSlots.filter((slot) => slot?.timeMapMode !== TIME_MAP_RULE_MODE_FALLBACK);
+  return regularSlots.length === freeSlots.length ? freeSlots : regularSlots;
 }
 
 function placeTaskInSlots(task, freeSlots, now, options = {}) {
@@ -524,7 +527,7 @@ function handleSequentialTask(task, state) {
     zoneById,
     zoneUsage
   });
-  const nextSlots = result.success ? applyPlacementsToSlots(slots, result.placements) : slots;
+  const nextSlots = resolvePlacementNextSlots(result, slots, applyPlacementsToSlots);
   const nextStates = stateEntries.map(({ ancestor, current }) => ({
     ancestorId: ancestor.id,
     state: buildSequentialState(current, ancestor.mode, result)
@@ -559,11 +562,14 @@ export function scheduleTasks({
   const { filteredPlacements, filteredOccurrenceIds, filteredTaskIds } = filteredPinned;
   const windows = buildSchedulingWindows(tasks, timeMaps, now, horizonEnd, settings);
   const freeSlots = subtractBusy(windows, busy);
+  const requiresTaskSpecificCalendarAvailability = hasTaskSpecificCalendarAvailability(tasks);
+  const initialSlots = requiresTaskSpecificCalendarAvailability ? windows : freeSlots;
+  const effectiveBusy = requiresTaskSpecificCalendarAvailability ? busy : [];
   const pinnedState = buildPinnedSchedulingState({
     pinnedPlacements: filteredPlacements,
     pinnedOccurrenceIds: filteredOccurrenceIds,
     pinnedTaskIds: filteredTaskIds,
-    windows
+    windows: initialSlots
   });
   const zoneContext = buildZoneSchedulingContext(settings, tasks, pinnedState.scheduled), hierarchyRank = buildCandidateHierarchyRank(settings);
   const { sequentialInfoById, previousSequentialTaskById } = buildSchedulerSequentialContext(tasks, settings);
@@ -583,7 +589,7 @@ export function scheduleTasks({
     candidates,
     pinnedState,
     sequentialInfoById,
-    busy,
+    busy: effectiveBusy,
     now,
     initialUnscheduled: immediatelyUnscheduled,
     handleSequentialTask,
@@ -597,7 +603,7 @@ export function scheduleTasks({
     sortedCandidates,
     slots: pinnedState.slots,
     now,
-    busy,
+    busy: effectiveBusy,
     sequentialInfoById,
     pinnedState,
     initialUnscheduled: immediatelyUnscheduled,

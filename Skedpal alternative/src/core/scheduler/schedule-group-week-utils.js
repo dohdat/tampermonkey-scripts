@@ -8,7 +8,7 @@ import {
 } from "../../constants.js";
 import { getLocalDateKey, startOfDay } from "./date-utils.js";
 import { sortCandidates } from "./candidate-order-utils.js";
-import { runSchedulingLoop } from "./schedule-loop.js";
+import { runSchedulingLoop } from "./schedule-loop.js?v=0.1.23";
 import {
   buildScheduleGroupPlanMap,
   buildScheduleGroupPlacementFn

@@ -22,6 +22,16 @@ function splitTimeMapIds(timeMapIds) {
   return { timeMapIds: taskTimeMapIds, externalCalendarIds };
 }
 
+export function hasTaskSpecificCalendarAvailability(tasks = []) {
+  return tasks.some((task) => (
+    Array.isArray(task?.externalCalendarIds) && task.externalCalendarIds.length > 0
+  ) || (
+    Array.isArray(task?.timeMapIds) && task.timeMapIds.some(
+      (timeMapId) => typeof timeMapId === "string" && timeMapId.startsWith(EXTERNAL_CALENDAR_TIMEMAP_PREFIX)
+    )
+  ));
+}
+
 export function normalizeTask(task, now, horizonEnd) {
   const durationMin = Math.max(DEFAULT_TASK_MIN_BLOCK_MIN, Number(task.durationMin) || 0);
   const minBlockMin = Math.max(

@@ -46,7 +46,7 @@ function Get-SkedPalExtensionId {
   param([object[]]$Targets)
 
   foreach ($target in $Targets) {
-    if ($target.url -match "^chrome-extension://([a-p]{32})/src/background/background\.js$") {
+    if ($target.url -match "^chrome-extension://([a-p]{32})/src/background/background(?:-v[\d.]+)?\.js$") {
       return $Matches[1]
     }
   }
@@ -68,9 +68,8 @@ function Test-CleanDebugTargets {
     return $false
   }
 
-  $serviceWorkerUrl = "chrome-extension://$extensionId/src/background/background.js"
   $hasServiceWorker = [bool]($Targets | Where-Object {
-      $_.type -eq "service_worker" -and $_.url -eq $serviceWorkerUrl
+      $_.type -eq "service_worker" -and $_.url -match "^chrome-extension://$extensionId/src/background/background(?:-v[\d.]+)?\.js$"
     } | Select-Object -First 1)
   $hasBadTarget = [bool]($Targets | Where-Object {
       $_.url -eq "chrome-error://chromewebdata/" -or $_.url -match "^https?://alternative/out"

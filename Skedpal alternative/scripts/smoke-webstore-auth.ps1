@@ -82,7 +82,7 @@ function Get-LoadedSkedPalExtensionId {
   param([object[]]$Targets)
 
   foreach ($target in $Targets) {
-    if ($target.url -match "^chrome-extension://([a-p]{32})/src/background/background\.js$") {
+    if ($target.url -match "^chrome-extension://([a-p]{32})/src/background/background(?:-v[\d.]+)?\.js$") {
       return $Matches[1]
     }
   }

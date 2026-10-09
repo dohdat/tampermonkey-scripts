@@ -1,5 +1,5 @@
 import { getAllTasks, getAllTimeMaps, getSettings, saveSettings, saveTasks, deleteTask, DEFAULT_SCHEDULING_HORIZON_DAYS } from "../data/db.js";
-import { scheduleTasks } from "../core/scheduler.js?v=0.1.20";
+import { scheduleTasks } from "../core/scheduler.js?v=0.1.27";
 import { getDueOccurrenceCount, getExpectedOccurrenceCount } from "./schedule-helpers.js";
 import { shouldClearMissedCount, shouldIncrementMissedCount } from "./schedule-metrics.js";
 import {

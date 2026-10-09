@@ -279,6 +279,28 @@ describe("slots utils", () => {
     );
   });
 
+  it("uses the sorted removal path without scanning unaffected later slots", () => {
+    const free = removeBlockFromSlots(
+      [
+        slot("2026-01-05T09:00:00.000Z", "2026-01-05T10:00:00.000Z"),
+        slot("2026-01-05T11:00:00.000Z", "2026-01-05T12:00:00.000Z"),
+        slot("2026-01-05T13:00:00.000Z", "2026-01-05T14:00:00.000Z")
+      ],
+      slot("2026-01-05T09:15:00.000Z", "2026-01-05T09:30:00.000Z"),
+      { sorted: true }
+    );
+
+    assert.deepStrictEqual(
+      free.map((entry) => [entry.start.toISOString(), entry.end.toISOString()]),
+      [
+        ["2026-01-05T09:00:00.000Z", "2026-01-05T09:15:00.000Z"],
+        ["2026-01-05T09:30:00.000Z", "2026-01-05T10:00:00.000Z"],
+        ["2026-01-05T11:00:00.000Z", "2026-01-05T12:00:00.000Z"],
+        ["2026-01-05T13:00:00.000Z", "2026-01-05T14:00:00.000Z"]
+      ]
+    );
+  });
+
   it("subtracts multiple busy blocks across windows", () => {
     const free = subtractBusy(
       [slot("2026-01-05T09:00:00.000Z", "2026-01-05T12:00:00.000Z")],

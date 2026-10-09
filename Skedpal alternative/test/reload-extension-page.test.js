@@ -166,6 +166,6 @@ describe("extension reload helper", () => {
     assert.match(script, /--disable-extensions-except=`"\$ResolvedExtensionRoot`"/);
     assert.match(script, /Stop-DedicatedDebugChromium/);
     assert.match(script, /Test-CleanDebugTargets/);
-    assert.match(script, /src\/background\/background\\\.js/);
+    assert.match(script, /src\/background\/background\(\?:-v/);
   });
 });

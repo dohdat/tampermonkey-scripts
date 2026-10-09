@@ -1,4 +1,5 @@
 import { cloneZoneUsage } from "./zone-utils.js";
+import { resolvePlacementNextSlots } from "./placement-slot-state.js";
 
 function updateSequentialStateForPinned(task, placements, parentState, sequentialInfoById, buildSequentialState) {
   if (!placements.length) {return;}
@@ -80,10 +81,20 @@ function applySequentialResult(sequentialResult, collections, loopState, parentS
   });
 }
 
-function applyPlacementResult(task, result, collections, loopState, applyPlacementsToSlots) {
+function applyPlacementResult(
+  task,
+  result,
+  collections,
+  loopState,
+  applyPlacementsToSlots
+) {
   if (result.success) {
     collections.scheduled.push(...result.placements);
-    loopState.workingSlots = applyPlacementsToSlots(loopState.workingSlots, result.placements);
+    loopState.workingSlots = resolvePlacementNextSlots(
+      result,
+      loopState.workingSlots,
+      applyPlacementsToSlots
+    );
     updateZoneUsage(loopState, result.nextZoneUsage);
   } else if (result.ignored) {
     collections.ignored.add(task.id);
@@ -159,7 +170,13 @@ export function runSchedulingLoop({
       busy: effectiveBusy,
       ...buildZonePlacementOptions(loopState)
     });
-    applyPlacementResult(task, result, collections, loopState, applyPlacementsToSlots);
+    applyPlacementResult(
+      task,
+      result,
+      collections,
+      loopState,
+      applyPlacementsToSlots
+    );
   });
 
   return {

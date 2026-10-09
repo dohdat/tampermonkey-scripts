@@ -2141,6 +2141,7 @@ describe("tasks actions", () => {
 
   it("handles successful reschedules and refreshes tasks afterward", async () => {
     const loadingCalls = [];
+    const calendarLoadingCalls = [];
     const fallbackNotifications = [];
     const needsSchedulingNotifications = [];
     const summaryCalls = [];
@@ -2150,6 +2151,9 @@ describe("tasks actions", () => {
       scheduleStatus,
       setRescheduleButtonsLoadingFn: (_buttons, isLoading) => {
         loadingCalls.push(isLoading);
+      },
+      setCalendarRescheduleLoadingFn: (_layer, isLoading) => {
+        calendarLoadingCalls.push(isLoading);
       },
       requestRescheduleFn: async () => ({
         ok: true,
@@ -2177,6 +2181,7 @@ describe("tasks actions", () => {
     });
 
     assert.deepStrictEqual(loadingCalls, [true, false]);
+    assert.deepStrictEqual(calendarLoadingCalls, [true, false]);
     assert.strictEqual(
       scheduleStatus.textContent,
       "Scheduled 3 (4 blocks), unscheduled 1, ignored 0. Fallback TimeMap windows used for 1 task."
@@ -2185,6 +2190,34 @@ describe("tasks actions", () => {
     assert.deepStrictEqual(needsSchedulingNotifications, [["needs-1"]]);
     assert.deepStrictEqual(summaryCalls, [["task-a"]]);
     assert.strictEqual(state.scheduleIssueNotificationsEnabled, true);
+  });
+
+  it("keeps the calendar loading veil visible until refreshed tasks are ready", async () => {
+    const calendarLoadingCalls = [];
+    let finishRefresh;
+    const refreshPending = new Promise((resolve) => {
+      finishRefresh = resolve;
+    });
+
+    const reschedulePending = handleReschedule({
+      rescheduleButtons,
+      scheduleStatus,
+      setCalendarRescheduleLoadingFn: (_layer, isLoading) => {
+        calendarLoadingCalls.push(isLoading);
+      },
+      requestRescheduleFn: async () => ({ ok: true, scheduled: 1, unscheduled: 0, ignored: 0 }),
+      loadTasksFn: async () => refreshPending,
+      updateScheduleSummaryFn: async () => ({ unscheduledTasks: [] })
+    });
+
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.deepStrictEqual(calendarLoadingCalls, [true]);
+
+    finishRefresh(["task-ready"]);
+    await reschedulePending;
+
+    assert.deepStrictEqual(calendarLoadingCalls, [true, false]);
   });
 
   it("merges reschedule updates without reloading all tasks", async () => {

@@ -5,6 +5,7 @@ import {
   RESCHEDULE_BUTTON_LOADING_LABEL
 } from "../src/ui/constants.js";
 import {
+  setCalendarRescheduleLoading,
   setRescheduleButtonLoading,
   setRescheduleButtonsLoading
 } from "../src/ui/tasks/reschedule-ui.js";
@@ -70,5 +71,24 @@ describe("reschedule ui helpers", () => {
     setRescheduleButtonsLoading([firstButton, secondButton], false);
     assert.strictEqual(firstButton.textContent, "Reschedule");
     assert.strictEqual(secondButton.textContent, "Reschedule now");
+  });
+
+  it("shows a calendar-local loading veil while scheduled blocks are refreshing", () => {
+    const loadingLayer = new FakeButton("");
+
+    setCalendarRescheduleLoading(loadingLayer, true);
+
+    assert.strictEqual(loadingLayer.dataset.loading, "true");
+    assert.strictEqual(loadingLayer.textContent, "Updating schedule…");
+    assert.strictEqual(loadingLayer.getAttribute("aria-hidden"), "false");
+    assert.strictEqual(loadingLayer.getAttribute("aria-busy"), "true");
+    assert.strictEqual(loadingLayer.classList.contains("hidden"), false);
+
+    setCalendarRescheduleLoading(loadingLayer, false);
+
+    assert.strictEqual(loadingLayer.dataset.loading, "false");
+    assert.strictEqual(loadingLayer.getAttribute("aria-hidden"), "true");
+    assert.strictEqual(loadingLayer.getAttribute("aria-busy"), "false");
+    assert.strictEqual(loadingLayer.classList.contains("hidden"), true);
   });
 });

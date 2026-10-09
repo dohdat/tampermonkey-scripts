@@ -1896,6 +1896,11 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 }
 
 /* Calendar view */
+.calendar-grid-wrap{position:relative;min-height:0}
+.calendar-reschedule-loading{position:absolute;inset:0;z-index:var(--z-banner);display:flex;align-items:center;justify-content:center;gap:var(--space-0-45);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.58);backdrop-filter:blur(var(--size-2px));color:var(--color-slate-100);font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);pointer-events:auto}
+.calendar-reschedule-loading::before{content:"";width:var(--size-16px);height:var(--size-16px);border:var(--size-2px) solid rgba(var(--color-slate-300-rgb),.38);border-top-color:var(--color-lime-300);border-radius:50%;animation:calendarRescheduleSpinner .7s linear infinite}
+.calendar-reschedule-loading.hidden{display:none}
+@keyframes calendarRescheduleSpinner{to{transform:rotate(360deg)}}
 .calendar-grid{--calendar-toolbar-height:var(--size-60px);--calendar-time-column-width:var(--size-90px);display:flex;flex-direction:column;gap:0;border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb), .6);overflow:visible}
 .calendar-grid--view-transition .calendar-grid-header,
 .calendar-grid--view-transition .calendar-all-day-row,
@@ -1926,7 +1931,8 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="task-list"]>*{min-width:0;max-width:100%}
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="tasks-view"] .task-summary-row{flex-wrap:wrap;white-space:normal;row-gap:var(--space-0-2)}
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-shell"]{display:flex;flex-direction:column;max-height:calc(100vh - var(--space-6))}
-[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-grid"]{flex:1;overflow-y:auto}
+[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-grid-wrap"]{display:grid;flex:1;min-height:0}
+[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-grid"]{min-height:0;overflow-y:auto}
 [data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-view-day-only"]{display:none}
 [data-test-skedpal="calendar-grid"]{scrollbar-width:none;-ms-overflow-style:none}
 [data-test-skedpal="calendar-grid"]{overscroll-behavior:contain;backface-visibility:hidden;transform:translateZ(0)}

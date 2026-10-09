@@ -82,7 +82,7 @@ import {
   openTemplateSubtaskEditor
 } from "./task-form-ui.js";
 import { closeRepeatCompleteModal } from "./repeat-complete.js";
-import { setRescheduleButtonsLoading } from "./reschedule-ui.js";
+import { setCalendarRescheduleLoading, setRescheduleButtonsLoading } from "./reschedule-ui.js";
 import { requestReschedule } from "./reschedule-request.js";
 import { applyRescheduleTaskUpdates, refreshTasksAfterReschedule } from "./reschedule-refresh.js";
 import { cancelQueuedTasksUpdatedRefresh, queueTasksUpdatedRefresh } from "./tasks-updated-refresh.js";
@@ -118,6 +118,7 @@ const {
   taskRepeatSelect,
   scheduleStatus,
   rescheduleButtons,
+  calendarRescheduleLoading,
   scheduleSummary
 } = domRefs;
 
@@ -518,8 +519,10 @@ export async function updateScheduleSummary(tasks = state.tasksCache, options = 
 export async function handleReschedule(options = {}) {
   const deps = resolveRescheduleDependencies(options, {
     rescheduleButtons,
+    calendarRescheduleLoading,
     scheduleStatus,
     setRescheduleButtonsLoadingFn: setRescheduleButtonsLoading,
+    setCalendarRescheduleLoadingFn: setCalendarRescheduleLoading,
     requestRescheduleFn: requestReschedule,
     buildRescheduleStatusMessageFn: buildRescheduleStatusMessage,
     maybeShowRescheduleFallbackNotificationFn: maybeShowRescheduleFallbackNotification,
@@ -533,6 +536,7 @@ export async function handleReschedule(options = {}) {
     warnFn: console.warn
   });
   deps.setRescheduleButtonsLoadingFn(deps.rescheduleButtons, true);
+  deps.setCalendarRescheduleLoadingFn(deps.calendarRescheduleLoading, true);
   let didReschedule = false;
   let response = null;
   if (deps.scheduleStatus) {
@@ -560,10 +564,14 @@ export async function handleReschedule(options = {}) {
     }
   } finally {
     deps.setRescheduleButtonsLoadingFn(deps.rescheduleButtons, false);
-    const tasks = await refreshTasksAfterReschedule({ deps, didReschedule, response });
-    const counts = await deps.updateScheduleSummaryFn(tasks);
-    if (didReschedule) {
-      deps.maybeNotifyNeedsSchedulingTasksFn(counts?.unscheduledTasks || [], { allTasks: tasks, settings: state.settingsCache });
+    try {
+      const tasks = await refreshTasksAfterReschedule({ deps, didReschedule, response });
+      const counts = await deps.updateScheduleSummaryFn(tasks);
+      if (didReschedule) {
+        deps.maybeNotifyNeedsSchedulingTasksFn(counts?.unscheduledTasks || [], { allTasks: tasks, settings: state.settingsCache });
+      }
+    } finally {
+      deps.setCalendarRescheduleLoadingFn(deps.calendarRescheduleLoading, false);
     }
   }
 }

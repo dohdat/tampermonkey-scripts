@@ -35,7 +35,7 @@ export const SETTINGS_TASK_ORGANIZATION_REQUEST_TOKEN_BUDGET = SIX_THOUSAND_FIVE
 export const SETTINGS_TASK_ORGANIZATION_ESTIMATED_CHARS_PER_TOKEN = THREE;
 export const SETTINGS_TASK_ORGANIZATION_SPARSE_LEAF_MAX_TASKS = TWO;
 export const TASK_DATE_QUICK_OPTIONS = Object.freeze([{ label: "Clear", offsetDays: null }, { label: "Today", offsetDays: ZERO }, { label: "Tomorrow", offsetDays: ONE }, { label: "In 2 days", offsetDays: TWO }, { label: "Next week", offsetDays: SEVEN }, { label: "In 2 weeks", offsetDays: FOURTEEN }]);
-export const RESCHEDULE_BUTTON_LABEL = "Reschedule", RESCHEDULE_BUTTON_LOADING_LABEL = "Rescheduling...";
+export const RESCHEDULE_BUTTON_LABEL = "Reschedule", RESCHEDULE_BUTTON_LOADING_LABEL = "Rescheduling...", RESCHEDULE_CALENDAR_LOADING_LABEL = "Updating schedule…";
 export const REPORT_TIMEMAP_ASSIGNED_PREVIEW_COUNT = THREE;
 export const REPORT_REPEAT_TASK_PREVIEW_COUNT = THREE;
 export const REPORT_TIMEMAP_TASK_SEARCH_PLACEHOLDER = "Search tasks...";
@@ -564,6 +564,7 @@ export const domRefs = {
   taskBackgroundModeSelect: document.getElementById("task-background-mode"),
   calendarView: document.getElementById("calendar"),
   calendarGrid: document.getElementById("calendar-grid"),
+  calendarRescheduleLoading: queryByTestId("calendar-reschedule-loading"),
   calendarTitle: document.getElementById("calendar-title"),
   calendarPrevBtn: document.getElementById("calendar-prev"),
   calendarNextBtn: document.getElementById("calendar-next"),

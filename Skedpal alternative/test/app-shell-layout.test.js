@@ -1197,6 +1197,8 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="calendar-toolbar-title-wrap"'));
     assert.ok(markup.includes('data-test-skedpal="calendar-toolbar-actions"'));
     assert.ok(markup.includes('data-test-skedpal="calendar-reschedule-slot"'));
+    assert.ok(markup.includes('data-test-skedpal="calendar-grid-wrap"'));
+    assert.ok(markup.includes('data-test-skedpal="calendar-reschedule-loading"'));
     assert.ok(markup.includes('data-test-skedpal="calendar-view-month"'));
     const toolbarIndex = markup.indexOf('data-test-skedpal="calendar-toolbar"');
     const navGroupIndex = markup.indexOf('data-test-skedpal="calendar-toolbar-nav-group"');
@@ -1206,6 +1208,8 @@ describe("app shell layout", () => {
     const viewOnlyIndex = markup.indexOf('data-test-skedpal="calendar-view-day-only"');
     const monthIndex = markup.indexOf('data-test-skedpal="calendar-view-month"');
     const rescheduleSlotIndex = markup.indexOf('data-test-skedpal="calendar-reschedule-slot"');
+    const calendarGridIndex = markup.indexOf('data-test-skedpal="calendar-grid"');
+    const calendarLoadingIndex = markup.indexOf('data-test-skedpal="calendar-reschedule-loading"');
     assert.ok(
       toolbarIndex !== -1 &&
       navGroupIndex !== -1 &&
@@ -1214,7 +1218,9 @@ describe("app shell layout", () => {
       titleWrapIndex !== -1 &&
       viewOnlyIndex !== -1 &&
       monthIndex !== -1 &&
-      rescheduleSlotIndex !== -1
+      rescheduleSlotIndex !== -1 &&
+      calendarGridIndex !== -1 &&
+      calendarLoadingIndex !== -1
     );
     assert.ok(toolbarIndex < sidebarSlotIndex);
     assert.ok(toolbarIndex < navGroupIndex);
@@ -1222,9 +1228,11 @@ describe("app shell layout", () => {
     assert.ok(sidebarSlotIndex < todayIndex);
     assert.ok(viewOnlyIndex < monthIndex);
     assert.ok(viewOnlyIndex < rescheduleSlotIndex);
+    assert.ok(calendarGridIndex < calendarLoadingIndex);
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.ok(css.includes('.calendar-toolbar-actions [data-test-skedpal="calendar-view-day-only"],.calendar-toolbar-actions [data-test-skedpal="reschedule-btn"]{border-radius:var(--radius-ui-sm)}'));
     assert.ok(css.includes(".calendar-view-btn{display:inline-flex;align-items:center;justify-content:center;min-height:var(--size-35px);padding:0 var(--space-0-85);border-radius:var(--radius-ui-sm);"));
+    assert.ok(css.includes(".calendar-reschedule-loading{position:absolute;inset:0;z-index:var(--z-banner);"));
   });
 
   it("applies scroll performance rules to the calendar grid", () => {

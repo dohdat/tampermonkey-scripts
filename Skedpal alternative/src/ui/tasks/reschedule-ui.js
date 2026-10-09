@@ -1,6 +1,7 @@
 import {
   RESCHEDULE_BUTTON_LABEL,
-  RESCHEDULE_BUTTON_LOADING_LABEL
+  RESCHEDULE_BUTTON_LOADING_LABEL,
+  RESCHEDULE_CALENDAR_LOADING_LABEL
 } from "../constants.js";
 
 export function setRescheduleButtonLoading(button, isLoading) {
@@ -26,4 +27,17 @@ export function setRescheduleButtonsLoading(buttons, isLoading) {
   (buttons || []).forEach((button) => {
     setRescheduleButtonLoading(button, isLoading);
   });
+}
+
+export function setCalendarRescheduleLoading(loadingLayer, isLoading) {
+  if (!loadingLayer) {return;}
+  loadingLayer.dataset.loading = isLoading ? "true" : "false";
+  loadingLayer.textContent = RESCHEDULE_CALENDAR_LOADING_LABEL;
+  if (isLoading) {
+    loadingLayer.classList.remove("hidden");
+  } else {
+    loadingLayer.classList.add("hidden");
+  }
+  loadingLayer.setAttribute("aria-hidden", isLoading ? "false" : "true");
+  loadingLayer.setAttribute("aria-busy", isLoading ? "true" : "false");
 }

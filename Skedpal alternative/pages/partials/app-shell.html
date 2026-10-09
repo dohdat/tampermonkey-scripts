@@ -1059,7 +1059,17 @@
               <div data-test-skedpal="calendar-split-toggle-slot"></div>
             </div>
           </div>
-          <div id="calendar-grid" class="calendar-grid" data-test-skedpal="calendar-grid"></div>
+          <div class="calendar-grid-wrap" data-test-skedpal="calendar-grid-wrap">
+            <div id="calendar-grid" class="calendar-grid" data-test-skedpal="calendar-grid"></div>
+            <div
+              class="calendar-reschedule-loading hidden"
+              data-test-skedpal="calendar-reschedule-loading"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              aria-hidden="true"
+            >Updating schedule…</div>
+          </div>
         </div>
       </section>
       </div>

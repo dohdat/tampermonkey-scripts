@@ -1107,7 +1107,6 @@
             </div>
           </div>
           <div class="calendar-grid-wrap" data-test-skedpal="calendar-grid-wrap">
-            <div id="calendar-grid" class="calendar-grid" data-test-skedpal="calendar-grid"></div>
             <div
               class="calendar-reschedule-loading hidden"
               data-test-skedpal="calendar-reschedule-loading"
@@ -1115,7 +1114,9 @@
               aria-live="polite"
               aria-atomic="true"
               aria-hidden="true"
-            >Updating schedule…</div>
+            ><span class="calendar-reschedule-loading__message" data-test-skedpal="calendar-reschedule-loading-message">Updating schedule…</span></div>
+            <div id="calendar-grid" class="calendar-grid" data-test-skedpal="calendar-grid"></div>
+            <div class="calendar-reschedule-veil hidden" data-test-skedpal="calendar-reschedule-veil" aria-hidden="true"></div>
           </div>
         </div>
       </section>

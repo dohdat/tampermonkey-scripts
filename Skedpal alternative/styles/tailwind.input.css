@@ -1897,9 +1897,12 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 
 /* Calendar view */
 .calendar-grid-wrap{position:relative;min-height:0}
-.calendar-reschedule-loading{position:absolute;inset:0;z-index:var(--z-banner);display:flex;align-items:center;justify-content:center;gap:var(--space-0-45);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.58);backdrop-filter:blur(var(--size-2px));color:var(--color-slate-100);font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);pointer-events:auto}
-.calendar-reschedule-loading::before{content:"";width:var(--size-16px);height:var(--size-16px);border:var(--size-2px) solid rgba(var(--color-slate-300-rgb),.38);border-top-color:var(--color-lime-300);border-radius:50%;animation:calendarRescheduleSpinner .7s linear infinite}
+.calendar-reschedule-loading{position:fixed;inset:0;z-index:var(--z-tooltip);display:flex;align-items:center;justify-content:center;pointer-events:none}
+.calendar-reschedule-loading__message{display:flex;align-items:center;gap:var(--space-0-45);padding:var(--space-0-55) var(--space-0-85);border:var(--size-1px) solid rgba(var(--color-lime-300-rgb),.42);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.88);backdrop-filter:blur(var(--size-2px));box-shadow:var(--shadow-card);color:var(--color-slate-100);font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);pointer-events:auto}
+.calendar-reschedule-loading__message::before{content:"";width:var(--size-16px);height:var(--size-16px);border:var(--size-2px) solid rgba(var(--color-slate-300-rgb),.38);border-top-color:var(--color-lime-300);border-radius:50%;animation:calendarRescheduleSpinner .7s linear infinite}
 .calendar-reschedule-loading.hidden{display:none}
+.calendar-reschedule-veil{position:absolute;inset:0;z-index:var(--z-banner);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.58);backdrop-filter:blur(var(--size-2px));pointer-events:auto}
+.calendar-reschedule-veil.hidden{display:none}
 @keyframes calendarRescheduleSpinner{to{transform:rotate(360deg)}}
 .calendar-grid{--calendar-toolbar-height:var(--size-60px);--calendar-time-column-width:var(--size-90px);display:flex;flex-direction:column;gap:0;border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb), .6);overflow:visible}
 .calendar-grid--view-transition .calendar-grid-header,

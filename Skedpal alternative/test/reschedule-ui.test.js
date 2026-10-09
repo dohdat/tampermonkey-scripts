@@ -6,6 +6,7 @@ import {
 } from "../src/ui/constants.js";
 import {
   setCalendarRescheduleLoading,
+  setCalendarRescheduleVeilLoading,
   setRescheduleButtonLoading,
   setRescheduleButtonsLoading
 } from "../src/ui/tasks/reschedule-ui.js";
@@ -74,12 +75,14 @@ describe("reschedule ui helpers", () => {
   });
 
   it("shows a calendar-local loading veil while scheduled blocks are refreshing", () => {
-    const loadingLayer = new FakeButton("");
+    const loadingLayer = new FakeButton();
+    const loadingMessage = new FakeButton("");
+    loadingLayer.querySelector = () => loadingMessage;
 
     setCalendarRescheduleLoading(loadingLayer, true);
 
     assert.strictEqual(loadingLayer.dataset.loading, "true");
-    assert.strictEqual(loadingLayer.textContent, "Updating schedule…");
+    assert.strictEqual(loadingMessage.textContent, "Updating schedule…");
     assert.strictEqual(loadingLayer.getAttribute("aria-hidden"), "false");
     assert.strictEqual(loadingLayer.getAttribute("aria-busy"), "true");
     assert.strictEqual(loadingLayer.classList.contains("hidden"), false);
@@ -90,5 +93,21 @@ describe("reschedule ui helpers", () => {
     assert.strictEqual(loadingLayer.getAttribute("aria-hidden"), "true");
     assert.strictEqual(loadingLayer.getAttribute("aria-busy"), "false");
     assert.strictEqual(loadingLayer.classList.contains("hidden"), true);
+  });
+
+  it("dims the calendar while the sticky reschedule status is visible", () => {
+    const veil = new FakeButton();
+
+    setCalendarRescheduleVeilLoading(veil, true);
+
+    assert.strictEqual(veil.dataset.loading, "true");
+    assert.strictEqual(veil.getAttribute("aria-hidden"), "true");
+    assert.strictEqual(veil.classList.contains("hidden"), false);
+
+    setCalendarRescheduleVeilLoading(veil, false);
+
+    assert.strictEqual(veil.dataset.loading, "false");
+    assert.strictEqual(veil.getAttribute("aria-hidden"), "true");
+    assert.strictEqual(veil.classList.contains("hidden"), true);
   });
 });

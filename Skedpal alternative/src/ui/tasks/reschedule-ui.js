@@ -32,7 +32,8 @@ export function setRescheduleButtonsLoading(buttons, isLoading) {
 export function setCalendarRescheduleLoading(loadingLayer, isLoading) {
   if (!loadingLayer) {return;}
   loadingLayer.dataset.loading = isLoading ? "true" : "false";
-  loadingLayer.textContent = RESCHEDULE_CALENDAR_LOADING_LABEL;
+  const message = loadingLayer.querySelector?.('[data-test-skedpal="calendar-reschedule-loading-message"]');
+  if (message) {message.textContent = RESCHEDULE_CALENDAR_LOADING_LABEL;}
   if (isLoading) {
     loadingLayer.classList.remove("hidden");
   } else {
@@ -40,4 +41,15 @@ export function setCalendarRescheduleLoading(loadingLayer, isLoading) {
   }
   loadingLayer.setAttribute("aria-hidden", isLoading ? "false" : "true");
   loadingLayer.setAttribute("aria-busy", isLoading ? "true" : "false");
+}
+
+export function setCalendarRescheduleVeilLoading(veil, isLoading) {
+  if (!veil) {return;}
+  veil.dataset.loading = isLoading ? "true" : "false";
+  if (isLoading) {
+    veil.classList.remove("hidden");
+  } else {
+    veil.classList.add("hidden");
+  }
+  veil.setAttribute("aria-hidden", "true");
 }

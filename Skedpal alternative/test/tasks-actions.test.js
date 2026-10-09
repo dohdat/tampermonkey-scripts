@@ -2142,6 +2142,7 @@ describe("tasks actions", () => {
   it("handles successful reschedules and refreshes tasks afterward", async () => {
     const loadingCalls = [];
     const calendarLoadingCalls = [];
+    const calendarVeilLoadingCalls = [];
     const fallbackNotifications = [];
     const needsSchedulingNotifications = [];
     const summaryCalls = [];
@@ -2154,6 +2155,9 @@ describe("tasks actions", () => {
       },
       setCalendarRescheduleLoadingFn: (_layer, isLoading) => {
         calendarLoadingCalls.push(isLoading);
+      },
+      setCalendarRescheduleVeilLoadingFn: (_veil, isLoading) => {
+        calendarVeilLoadingCalls.push(isLoading);
       },
       requestRescheduleFn: async () => ({
         ok: true,
@@ -2182,6 +2186,7 @@ describe("tasks actions", () => {
 
     assert.deepStrictEqual(loadingCalls, [true, false]);
     assert.deepStrictEqual(calendarLoadingCalls, [true, false]);
+    assert.deepStrictEqual(calendarVeilLoadingCalls, [true, false]);
     assert.strictEqual(
       scheduleStatus.textContent,
       "Scheduled 3 (4 blocks), unscheduled 1, ignored 0. Fallback TimeMap windows used for 1 task."

@@ -82,7 +82,7 @@ import {
   openTemplateSubtaskEditor
 } from "./task-form-ui.js";
 import { closeRepeatCompleteModal } from "./repeat-complete.js";
-import { setCalendarRescheduleLoading, setRescheduleButtonsLoading } from "./reschedule-ui.js";
+import { setCalendarRescheduleLoading, setCalendarRescheduleVeilLoading, setRescheduleButtonsLoading } from "./reschedule-ui.js";
 import { requestReschedule } from "./reschedule-request.js";
 import { applyRescheduleTaskUpdates, refreshTasksAfterReschedule } from "./reschedule-refresh.js";
 import { cancelQueuedTasksUpdatedRefresh, queueTasksUpdatedRefresh } from "./tasks-updated-refresh.js";
@@ -119,6 +119,7 @@ const {
   scheduleStatus,
   rescheduleButtons,
   calendarRescheduleLoading,
+  calendarRescheduleVeil,
   scheduleSummary
 } = domRefs;
 
@@ -520,9 +521,11 @@ export async function handleReschedule(options = {}) {
   const deps = resolveRescheduleDependencies(options, {
     rescheduleButtons,
     calendarRescheduleLoading,
+    calendarRescheduleVeil,
     scheduleStatus,
     setRescheduleButtonsLoadingFn: setRescheduleButtonsLoading,
     setCalendarRescheduleLoadingFn: setCalendarRescheduleLoading,
+    setCalendarRescheduleVeilLoadingFn: setCalendarRescheduleVeilLoading,
     requestRescheduleFn: requestReschedule,
     buildRescheduleStatusMessageFn: buildRescheduleStatusMessage,
     maybeShowRescheduleFallbackNotificationFn: maybeShowRescheduleFallbackNotification,
@@ -537,6 +540,7 @@ export async function handleReschedule(options = {}) {
   });
   deps.setRescheduleButtonsLoadingFn(deps.rescheduleButtons, true);
   deps.setCalendarRescheduleLoadingFn(deps.calendarRescheduleLoading, true);
+  deps.setCalendarRescheduleVeilLoadingFn(deps.calendarRescheduleVeil, true);
   let didReschedule = false;
   let response = null;
   if (deps.scheduleStatus) {
@@ -572,6 +576,7 @@ export async function handleReschedule(options = {}) {
       }
     } finally {
       deps.setCalendarRescheduleLoadingFn(deps.calendarRescheduleLoading, false);
+      deps.setCalendarRescheduleVeilLoadingFn(deps.calendarRescheduleVeil, false);
     }
   }
 }

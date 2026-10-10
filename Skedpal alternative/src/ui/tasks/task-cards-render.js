@@ -1,5 +1,5 @@
 import { renderTaskCard } from "./task-card.js";
-import { isStartFromNotToday, sortTasksByHierarchy, renderInBatches } from "../utils.js";
+import { isStartFromInFuture, sortTasksByHierarchy, renderInBatches } from "../utils.js";
 import {
   FORTY,
   INDEX_NOT_FOUND,
@@ -13,7 +13,7 @@ import {
 
 function isTaskStartingInFuture(task, now = new Date()) {
   if (!task || task.completed) {return false;}
-  return isStartFromNotToday(task.startFrom, now);
+  return isStartFromInFuture(task.startFrom, now);
 }
 
 export function buildFutureTaskZoneId(sectionId = "", subsectionId = "") {

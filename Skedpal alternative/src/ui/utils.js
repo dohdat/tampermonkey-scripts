@@ -296,6 +296,14 @@ export function isStartFromNotToday(startFrom, now) {
   return startKey > todayKey;
 }
 
+export function isStartFromInFuture(startFrom, now = new Date()) {
+  if (!startFrom) {return false;}
+  const start = new Date(startFrom);
+  const reference = new Date(now);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(reference.getTime())) {return false;}
+  return start.getTime() > reference.getTime();
+}
+
 function parseDateTimeInput(value) {
   const readableDateTime = parseReadableDateTimeInput(value);
   if (readableDateTime) {return readableDateTime.toISOString();}

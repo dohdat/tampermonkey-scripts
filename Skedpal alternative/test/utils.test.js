@@ -18,6 +18,7 @@ const {
   formatOrdinal,
   getSectionColorMap,
   parseLocalDateInput,
+  isStartFromInFuture,
   isStartFromNotToday,
   isStartAfterDeadline,
   sortTasksByOrder,
@@ -88,6 +89,13 @@ describe("utils date parsing", () => {
     assert.strictEqual(isStartFromNotToday(todayStart, today), false);
     assert.strictEqual(isStartFromNotToday(otherStart, today), true);
     assert.strictEqual(isStartFromNotToday(null, today), false);
+  });
+
+  it("detects start-from timestamps later today", () => {
+    const now = new Date("2026-04-14T08:00:00.000Z");
+    assert.strictEqual(isStartFromInFuture("2026-04-14T14:40:00.000Z", now), true);
+    assert.strictEqual(isStartFromInFuture("2026-04-14T08:00:00.000Z", now), false);
+    assert.strictEqual(isStartFromInFuture("invalid", now), false);
   });
 
   it("formats local date input values", () => {

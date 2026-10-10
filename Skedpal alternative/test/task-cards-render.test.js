@@ -141,6 +141,20 @@ describe("task cards render", () => {
     );
   });
 
+  it("puts a task that starts later today after the future-start separator", () => {
+    const now = new Date("2026-04-14T08:00:00.000Z");
+    assert.strictEqual(
+      getFutureTaskSeparatorIndex(
+        [
+          { id: "available-now", startFrom: "2026-04-14T07:30:00.000Z" },
+          { id: "later-today", startFrom: "2026-04-14T14:40:00.000Z" }
+        ],
+        now
+      ),
+      1
+    );
+  });
+
   it("places the separator before the reordered future-start task groups", () => {
     const now = new Date("2026-04-14T12:00:00.000Z");
     assert.strictEqual(

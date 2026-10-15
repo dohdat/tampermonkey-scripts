@@ -1862,6 +1862,7 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
   .app-shell[data-sidebar-pinned="true"] .sidebar{transform:translate3d(0,0,0)}
   .app-shell[data-sidebar-pinned="true"] .sidebar-backdrop{opacity:0;visibility:hidden;pointer-events:none}
   .app-shell[data-sidebar-pinned="true"] .sidebar-toggle{display:none}
+  .app-shell[data-sidebar-pinned="true"] .header-notification-toggle{display:none}
   .app-shell[data-sidebar-pinned="true"] .app-main{flex:0 1 calc(100% - var(--app-sidebar-width));width:calc(100% - var(--app-sidebar-width));margin-left:var(--app-sidebar-width)}
   .app-shell[data-sidebar-pinned="true"] [data-test-skedpal="tasks-calendar-split"][data-split="true"]{grid-template-columns:minmax(0,11fr) minmax(0,9fr)}
   [data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-header"]{padding-left:calc(1.5rem - 15px)}

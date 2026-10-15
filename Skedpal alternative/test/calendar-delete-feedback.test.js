@@ -362,7 +362,7 @@ describe("calendar external delete feedback", () => {
     assert.strictEqual(nodes.message.textContent, "Restore failed.");
   });
 
-  it("shows an error banner when delete fails", async () => {
+  it("keeps an event hidden locally when delete fails", async () => {
     let deleteCallback = null;
     global.chrome.runtime.sendMessage = (_payload, callback) => {
       deleteCallback = callback;
@@ -378,10 +378,27 @@ describe("calendar external delete feedback", () => {
     deleteCallback({ ok: false, error: "Delete failed" });
     await pendingDelete;
 
-    assert.strictEqual(state.calendarExternalEvents.length, 1);
-    assert.strictEqual(state.calendarExternalEvents[0].id, "evt-1");
-    assert.strictEqual(nodes.message.textContent, "Delete failed.");
+    assert.strictEqual(state.calendarExternalEvents.length, 0);
+    assert.strictEqual(state.calendarExternalDeletedKeys.has("cal-1:evt-1"), true);
+    assert.strictEqual(state.calendarExternalAllowFetch, true);
+    assert.strictEqual(
+      state.settingsCache.googleCalendarEventOverrides["cal-1::evt-1"].hidden,
+      true
+    );
+    assert.strictEqual(nodes.message.textContent, "Delete failed; event hidden locally.");
+    assert.strictEqual(nodes.undo.classList.contains("hidden"), false);
+    assert.strictEqual(typeof nodes.undo.onclick, "function");
     assert.strictEqual(button.disabled, false);
+
+    await nodes.undo.onclick();
+
+    assert.strictEqual(state.calendarExternalEvents.length, 1);
+    assert.strictEqual(state.calendarExternalDeletedKeys.has("cal-1:evt-1"), false);
+    assert.strictEqual(
+      state.settingsCache.googleCalendarEventOverrides["cal-1::evt-1"].hidden,
+      undefined
+    );
+    assert.strictEqual(nodes.message.textContent, "Event restored locally.");
   });
 
   it("queues rapid deletes and processes both requests", async () => {

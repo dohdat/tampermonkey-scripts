@@ -6,6 +6,7 @@ import { state } from "../src/ui/state/page-state.js";
 import {
   applyExternalEventOverrides,
   buildExternalEventOverrideKey,
+  clearExternalEventHiddenOverride,
   normalizeExternalEventOverrides,
   persistExternalEventOverride
 } from "../src/ui/calendar-external-overrides.js";
@@ -69,6 +70,53 @@ describe("calendar external event overrides", () => {
     assert.strictEqual(events[0].title, "Personal title");
     assert.strictEqual(events[0].isBlocking, false);
     assert.strictEqual(events[0].localOverride, true);
+  });
+
+  it("omits events with a locally hidden override", () => {
+    state.settingsCache.googleCalendarEventOverrides = {
+      "cal-1::evt-1": {
+        calendarId: "cal-1",
+        eventId: "evt-1",
+        start: "2026-05-10T10:00:00.000Z",
+        end: "2026-05-10T11:00:00.000Z",
+        hidden: true
+      }
+    };
+
+    const events = applyExternalEventOverrides([
+      {
+        id: "evt-1",
+        calendarId: "cal-1",
+        start: new Date("2026-05-10T10:00:00.000Z"),
+        end: new Date("2026-05-10T11:00:00.000Z")
+      }
+    ]);
+
+    assert.deepStrictEqual(events, []);
+  });
+
+  it("clears only the hidden flag when restoring a locally hidden event", async () => {
+    state.settingsCache.googleCalendarEventOverrides = {
+      "cal-1::evt-1": {
+        calendarId: "cal-1",
+        eventId: "evt-1",
+        start: "2026-05-10T10:00:00.000Z",
+        end: "2026-05-10T11:00:00.000Z",
+        title: "Personal title",
+        hidden: true
+      }
+    };
+    let saved = null;
+
+    const cleared = await clearExternalEventHiddenOverride("cal-1", "evt-1", {
+      saveSettingsFn: async (settings) => {
+        saved = settings;
+      }
+    });
+
+    assert.strictEqual(cleared, true);
+    assert.strictEqual(saved.googleCalendarEventOverrides["cal-1::evt-1"].hidden, undefined);
+    assert.strictEqual(saved.googleCalendarEventOverrides["cal-1::evt-1"].title, "Personal title");
   });
 
   it("persists overrides into settings", async () => {

@@ -238,6 +238,7 @@ describe("db", () => {
       DEFAULT_SETTINGS.collapsedFutureTaskZones
     );
     assert.strictEqual(settings.autoSortNewTasks, DEFAULT_SETTINGS.autoSortNewTasks);
+    assert.strictEqual(settings.sidebarAlwaysOpen, DEFAULT_SETTINGS.sidebarAlwaysOpen);
     assert.strictEqual(
       settings.taskCompletionSoundEnabled,
       DEFAULT_SETTINGS.taskCompletionSoundEnabled
@@ -270,6 +271,7 @@ describe("db", () => {
     assert.strictEqual(settings.codexChatEnabled, false);
     assert.deepStrictEqual(settings.globalSearchSavedFilters, DEFAULT_SETTINGS.globalSearchSavedFilters);
     assert.strictEqual(settings.autoSortNewTasks, DEFAULT_SETTINGS.autoSortNewTasks);
+    assert.strictEqual(settings.sidebarAlwaysOpen, DEFAULT_SETTINGS.sidebarAlwaysOpen);
     assert.strictEqual(
       settings.taskCompletionSoundEnabled,
       DEFAULT_SETTINGS.taskCompletionSoundEnabled

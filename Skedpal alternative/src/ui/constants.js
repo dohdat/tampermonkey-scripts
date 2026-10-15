@@ -507,6 +507,7 @@ export const domRefs = {
   scheduleGroupWindowDaysInput: document.getElementById("schedule-group-window-days"),
   staleOneOffTaskDaysInput: document.getElementById("stale-one-off-task-days"),
   autoSortNewTasksCheckbox: document.getElementById("auto-sort-new-tasks"),
+  sidebarAlwaysOpenCheckbox: document.getElementById("sidebar-always-open"),
   taskCompletionSoundEnabledCheckbox: document.getElementById("task-completion-sound-enabled"),
   animationsEnabledCheckbox: document.getElementById("animations-enabled"),
   autoRescheduleEnabledCheckbox: document.getElementById("auto-reschedule-enabled"),

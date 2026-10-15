@@ -14,7 +14,22 @@ function setSidebarExpanded(appShell, toggleBtn, isExpanded) {
   }
 }
 
+export function syncSidebarPinnedPreference(
+  isPinned,
+  { appShell = domRefs.appShell, sidebarToggleBtn = domRefs.sidebarToggleBtn } = {}
+) {
+  if (!appShell || !sidebarToggleBtn) {return;}
+  if (isPinned) {
+    appShell.dataset.sidebarPinned = "true";
+    setSidebarExpanded(appShell, sidebarToggleBtn, true);
+    return;
+  }
+  delete appShell.dataset.sidebarPinned;
+  setSidebarExpanded(appShell, sidebarToggleBtn, false);
+}
+
 function handleSidebarToggleClick(appShell, toggleBtn, nextExpanded) {
+  if (appShell?.dataset?.sidebarPinned === "true") {return;}
   const isExpanded = appShell?.dataset?.sidebarExpanded === "true";
   const shouldExpand = typeof nextExpanded === "boolean" ? nextExpanded : !isExpanded;
   setSidebarExpanded(appShell, toggleBtn, shouldExpand);

@@ -54,6 +54,7 @@ import {
 } from "./settings-schedule-group-window.js";
 import { applyAnimationsSetting } from "./theme.js";
 import { resetTaskCompletionSoundContext } from "./task-completion-sound.js";
+import { initSidebarAlwaysOpenSetting } from "./settings-sidebar.js";
 
 const {
   horizonInput,
@@ -603,6 +604,7 @@ export async function initSettings(prefetchedSettings) {
   cleanupFns.push(initScheduleGroupWindowSetting(persistSettings));
   cleanupFns.push(initStaleOneOffTaskDaysSetting(persistSettings));
   cleanupFns.push(initAutoSortNewTasksSetting(persistSettingsSafely));
+  cleanupFns.push(initSidebarAlwaysOpenSetting(persistSettingsSafely));
   cleanupFns.push(initTaskCompletionSoundSetting(persistSettingsSafely));
   cleanupFns.push(initAnimationsSetting(persistSettingsSafely));
   cleanupFns.push(initCodexFeatureSettings(persistSettingsSafely));

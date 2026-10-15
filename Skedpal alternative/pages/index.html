@@ -1493,6 +1493,42 @@
               </label>
             </div>
 
+            <div class="hidden settings-general-card" data-test-skedpal="settings-side-panel" data-settings-panel="general">
+              <div class="settings-general-card__header" data-test-skedpal="side-panel-header">
+                <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="side-panel-icon">
+                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="side-panel-icon-svg">
+                    <rect x="3.5" y="3.5" width="13" height="13" rx="1.5"></rect>
+                    <path d="M8 3.5v13M5.5 6.5h.1M5.5 10h.1M5.5 13.5h.1" stroke-linecap="round"></path>
+                  </svg>
+                </span>
+                <div class="settings-general-card__title-block" data-test-skedpal="side-panel-title-block">
+                  <h3 class="settings-general-card__title" data-test-skedpal="side-panel-title">Navigation</h3>
+                  <p class="settings-general-card__subtitle" data-test-skedpal="side-panel-subtitle">Choose how the side panel behaves.</p>
+                </div>
+              </div>
+              <label class="settings-general-field-row settings-general-field-row--switch" data-test-skedpal="sidebar-always-open-label">
+                <span class="settings-general-field-copy" data-test-skedpal="sidebar-always-open-copy">
+                  <span class="settings-general-field-label" data-test-skedpal="sidebar-always-open-text">Always keep side panel open</span>
+                  <span class="settings-general-field-help" data-test-skedpal="sidebar-always-open-help">
+                    Keep navigation visible beside the current view
+                  </span>
+                </span>
+                <span class="settings-switch__control shrink-0" data-test-skedpal="sidebar-always-open-control">
+                  <input
+                    id="sidebar-always-open"
+                    type="checkbox"
+                    class="settings-switch__input"
+                    role="switch"
+                    data-test-skedpal="sidebar-always-open-checkbox"
+                    aria-label="Always keep side panel open"
+                  />
+                  <span class="settings-switch__track" data-test-skedpal="sidebar-always-open-track">
+                    <span class="settings-switch__thumb" data-test-skedpal="sidebar-always-open-thumb"></span>
+                  </span>
+                </span>
+              </label>
+            </div>
+
             <div class="hidden settings-general-card" data-test-skedpal="settings-task-organization" data-settings-panel="general">
               <div class="settings-general-card__header" data-test-skedpal="task-organization-header">
                 <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="task-organization-icon">

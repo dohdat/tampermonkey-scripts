@@ -23,6 +23,9 @@ function hasValidOverrideRange(start, end) {
 }
 
 function applyOptionalTextFields(override, value) {
+  if (hasOwn(value, "hidden")) {
+    override.hidden = Boolean(value.hidden);
+  }
   if (hasOwn(value, "title")) {
     override.title = value.title || "";
   }
@@ -76,10 +79,14 @@ export function normalizeExternalEventOverrides(overrides = {}) {
 export function applyExternalEventOverrides(events = [], settings = state.settingsCache) {
   const overrides = normalizeExternalEventOverrides(settings?.googleCalendarEventOverrides);
   if (!Object.keys(overrides).length) {return events || [];}
-  return (events || []).map((event) => {
+  return (events || []).reduce((result, event) => {
     const key = buildExternalEventOverrideKey(event?.calendarId, event?.id);
     const override = key ? overrides[key] : null;
-    if (!override) {return event;}
+    if (override?.hidden) {return result;}
+    if (!override) {
+      result.push(event);
+      return result;
+    }
     const next = {
       ...event,
       start: new Date(override.start),
@@ -95,8 +102,9 @@ export function applyExternalEventOverrides(events = [], settings = state.settin
     if (hasOwn(override, "isBlocking")) {
       next.isBlocking = override.isBlocking !== false;
     }
-    return next;
-  });
+    result.push(next);
+    return result;
+  }, []);
 }
 
 export async function persistExternalEventOverride(payload, options = {}) {
@@ -109,11 +117,34 @@ export async function persistExternalEventOverride(payload, options = {}) {
     ...state.settingsCache,
     googleCalendarEventOverrides: {
       ...existing,
-      [key]: serialized
+      [key]: {
+        ...(existing[key] || {}),
+        ...serialized
+      }
     }
   };
   state.settingsCache = nextSettings;
   const saveSettingsFn = options.saveSettingsFn || saveSettings;
   await saveSettingsFn(nextSettings);
+  return true;
+}
+
+export async function clearExternalEventHiddenOverride(calendarId, eventId, options = {}) {
+  const key = buildExternalEventOverrideKey(calendarId, eventId);
+  const existing = state.settingsCache?.googleCalendarEventOverrides || {};
+  const override = existing[key];
+  if (!key || !override?.hidden) {return false;}
+  const visibleOverride = { ...override };
+  delete visibleOverride.hidden;
+  const nextSettings = {
+    ...state.settingsCache,
+    googleCalendarEventOverrides: {
+      ...existing,
+      [key]: visibleOverride
+    }
+  };
+  const saveSettingsFn = options.saveSettingsFn || saveSettings;
+  await saveSettingsFn(nextSettings);
+  state.settingsCache = nextSettings;
   return true;
 }

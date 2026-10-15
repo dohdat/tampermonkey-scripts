@@ -9,6 +9,10 @@ import {
 } from "./calendar-external-delete-state.js";
 import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calendar-external.js";
 import { sendExternalDeleteRequest } from "./calendar-external-events.js";
+import {
+  clearExternalEventHiddenOverride,
+  persistExternalEventOverride
+} from "./calendar-external-overrides.js";
 import { undoExternalDelete } from "./calendar-external-delete-undo.js";
 import { showNotificationBanner, showUndoBanner } from "./notifications.js";
 
@@ -103,6 +107,35 @@ function finalizeExternalDelete(payload, deleteKey, removed, options) {
   }));
 }
 
+async function persistLocallyHiddenEvent(removed) {
+  const event = removed?.event;
+  if (!event) {return false;}
+  return persistExternalEventOverride({
+    calendarId: event.calendarId,
+    eventId: event.id,
+    start: event.start,
+    end: event.end,
+    hidden: true
+  });
+}
+
+async function undoLocallyHiddenEvent(deleteKey, removed, wasPersisted, options) {
+  const event = removed?.event;
+  if (!event) {return;}
+  if (wasPersisted) {
+    await clearExternalEventHiddenOverride(event.calendarId, event.id);
+  }
+  getExternalDeletedKeySet().delete(deleteKey);
+  restoreExternalEvent(removed);
+  markExternalEventsCacheDirty();
+  state.calendarExternalAllowFetch = true;
+  syncExternalEventsCacheInBackground(state.calendarExternalEvents);
+  options.renderCalendar?.();
+  showNotificationBanner("Event restored locally.", {
+    autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
+  });
+}
+
 export async function deleteExternalEventFromButton(deleteBtn, options = {}) {
   const payload = getExternalDeletePayload(deleteBtn);
   if (!payload) {return;}
@@ -132,13 +165,20 @@ export async function deleteExternalEventFromButton(deleteBtn, options = {}) {
         finalizeExternalDelete(payload, deleteKey, removed, options);
         return;
       }
-      getExternalDeletedKeySet().delete(deleteKey);
-      restoreExternalEvent(removed);
-      options.renderCalendar?.();
-      console.warn("Failed to delete Google Calendar event.", error);
-      showNotificationBanner("Delete failed.", {
-        autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
-      });
+      markExternalEventsCacheDirty();
+      state.calendarExternalAllowFetch = true;
+      syncExternalEventsCacheInBackground(state.calendarExternalEvents);
+      let locallyHiddenPersisted = false;
+      try {
+        locallyHiddenPersisted = await persistLocallyHiddenEvent(removed);
+      } catch (persistError) {
+        console.warn("Failed to save locally hidden calendar event.", persistError);
+      }
+      console.warn("Failed to delete Google Calendar event; hiding it locally.", error);
+      showUndoBanner(
+        "Delete failed; event hidden locally.",
+        () => undoLocallyHiddenEvent(deleteKey, removed, locallyHiddenPersisted, options)
+      );
     } finally {
       pendingExternalDeleteKeys.delete(deleteKey);
       setDeleteButtonState(deleteBtn, false);

@@ -552,6 +552,15 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="tasks-view"],')
     );
     assert.ok(
+      css.includes('@media (min-width:768px) and (max-width:1280px){[data-test-skedpal="tasks-calendar-split"][data-split="true"]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}')
+    );
+    assert.ok(
+      css.includes('@media (min-width:1281px){[data-test-skedpal="tasks-calendar-split"][data-split="true"]{grid-template-columns:minmax(0,7fr) minmax(0,3fr)}}')
+    );
+    assert.ok(
+      css.includes('.app-shell[data-sidebar-pinned="true"] [data-test-skedpal="tasks-calendar-split"][data-split="true"]{grid-template-columns:minmax(0,11fr) minmax(0,9fr)}')
+    );
+    assert.ok(
       css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="tasks-view"] .task-summary-row{flex-wrap:wrap;white-space:normal;row-gap:var(--space-0-2)}')
     );
     assert.ok(

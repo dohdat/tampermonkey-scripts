@@ -1,6 +1,6 @@
 import assert from "assert";
 import { describe, it } from "mocha";
-import { initSidebarToggle } from "../src/ui/sidebar-toggle.js";
+import { initSidebarToggle, syncSidebarPinnedPreference } from "../src/ui/sidebar-toggle.js";
 
 class FakeElement {
   constructor() {
@@ -105,5 +105,29 @@ describe("sidebar toggle", () => {
 
     assert.strictEqual(typeof cleanup, "function");
     assert.doesNotThrow(() => cleanup());
+  });
+
+  it("pins the side panel and restores the normal collapsed state when unpinned", () => {
+    const appShell = new FakeElement();
+    const toggleBtn = new FakeElement();
+    const backdrop = new FakeElement();
+    const sidebar = new FakeElement();
+    const cleanup = initSidebarToggle({
+      appShell,
+      sidebarToggleBtn: toggleBtn,
+      sidebarBackdrop: backdrop,
+      sidebar
+    });
+
+    syncSidebarPinnedPreference(true, { appShell, sidebarToggleBtn: toggleBtn });
+    assert.strictEqual(appShell.dataset.sidebarPinned, "true");
+    assert.strictEqual(appShell.dataset.sidebarExpanded, "true");
+    sidebar.listeners.click();
+    assert.strictEqual(appShell.dataset.sidebarExpanded, "true");
+
+    syncSidebarPinnedPreference(false, { appShell, sidebarToggleBtn: toggleBtn });
+    assert.ok(!("sidebarPinned" in appShell.dataset));
+    assert.ok(!("sidebarExpanded" in appShell.dataset));
+    cleanup();
   });
 });

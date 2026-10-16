@@ -1245,6 +1245,7 @@ describe("app shell layout", () => {
     assert.ok(css.includes(".calendar-view-btn{display:inline-flex;align-items:center;justify-content:center;min-height:var(--size-35px);padding:0 var(--space-0-85);border-radius:var(--radius-ui-sm);"));
     assert.ok(css.includes(".calendar-reschedule-loading{position:fixed;inset:0;z-index:var(--z-tooltip);"));
     assert.ok(css.includes(".calendar-reschedule-veil{position:absolute;inset:0;z-index:var(--z-banner);"));
+    assert.ok(css.includes('.calendar-reschedule-loading[data-loading="true"]{pointer-events:auto;touch-action:none}'));
   });
 
   it("applies scroll performance rules to the calendar grid", () => {

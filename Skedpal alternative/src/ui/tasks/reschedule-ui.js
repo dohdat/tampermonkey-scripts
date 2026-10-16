@@ -1,8 +1,21 @@
 import {
   RESCHEDULE_BUTTON_LABEL,
   RESCHEDULE_BUTTON_LOADING_LABEL,
-  RESCHEDULE_CALENDAR_LOADING_LABEL
+  RESCHEDULE_CALENDAR_LOADING_LABEL,
+  RESCHEDULE_SCROLL_KEYS
 } from "../constants.js";
+
+const rescheduleScrollLockCleanups = new WeakMap();
+
+function preventRescheduleScroll(event) {
+  event.preventDefault();
+}
+
+function preventRescheduleKeyboardScroll(event) {
+  if (RESCHEDULE_SCROLL_KEYS.includes(event.key)) {
+    event.preventDefault();
+  }
+}
 
 export function setRescheduleButtonLoading(button, isLoading) {
   if (!button) {return;}
@@ -52,4 +65,21 @@ export function setCalendarRescheduleVeilLoading(veil, isLoading) {
     veil.classList.add("hidden");
   }
   veil.setAttribute("aria-hidden", "true");
+}
+
+export function setCalendarRescheduleScrollLock(loadingLayer, isLoading, eventTarget = globalThis.document) {
+  const cleanup = rescheduleScrollLockCleanups.get(loadingLayer);
+  if (cleanup) {
+    cleanup();
+    rescheduleScrollLockCleanups.delete(loadingLayer);
+  }
+  if (!isLoading || !loadingLayer?.addEventListener) {return;}
+  loadingLayer.addEventListener("wheel", preventRescheduleScroll, { passive: false });
+  loadingLayer.addEventListener("touchmove", preventRescheduleScroll, { passive: false });
+  eventTarget?.addEventListener?.("keydown", preventRescheduleKeyboardScroll);
+  rescheduleScrollLockCleanups.set(loadingLayer, () => {
+    loadingLayer.removeEventListener("wheel", preventRescheduleScroll);
+    loadingLayer.removeEventListener("touchmove", preventRescheduleScroll);
+    eventTarget?.removeEventListener?.("keydown", preventRescheduleKeyboardScroll);
+  });
 }

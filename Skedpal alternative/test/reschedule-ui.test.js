@@ -6,6 +6,7 @@ import {
 } from "../src/ui/constants.js";
 import {
   setCalendarRescheduleLoading,
+  setCalendarRescheduleScrollLock,
   setCalendarRescheduleVeilLoading,
   setRescheduleButtonLoading,
   setRescheduleButtonsLoading
@@ -17,6 +18,7 @@ class FakeButton {
     this.disabled = false;
     this.textContent = label;
     this.attributes = new Map();
+    this.listeners = new Map();
     this._classSet = new Set();
     this.classList = {
       add: (...names) => names.forEach((name) => this._classSet.add(name)),
@@ -35,6 +37,16 @@ class FakeButton {
 
   getAttribute(name) {
     return this.attributes.get(name);
+  }
+
+  addEventListener(name, handler, options) {
+    this.listeners.set(name, { handler, options });
+  }
+
+  removeEventListener(name, handler) {
+    if (this.listeners.get(name)?.handler === handler) {
+      this.listeners.delete(name);
+    }
   }
 }
 
@@ -109,5 +121,27 @@ describe("reschedule ui helpers", () => {
     assert.strictEqual(veil.dataset.loading, "false");
     assert.strictEqual(veil.getAttribute("aria-hidden"), "true");
     assert.strictEqual(veil.classList.contains("hidden"), true);
+  });
+
+  it("locks document scrolling while rescheduling is active", () => {
+    const loadingLayer = new FakeButton();
+    const keyTarget = new FakeButton();
+    const wheelEvent = { preventDefaultCalled: false, preventDefault() { this.preventDefaultCalled = true; } };
+    const pageDownEvent = { key: "PageDown", preventDefaultCalled: false, preventDefault() { this.preventDefaultCalled = true; } };
+    const letterEvent = { key: "a", preventDefaultCalled: false, preventDefault() { this.preventDefaultCalled = true; } };
+
+    setCalendarRescheduleScrollLock(loadingLayer, true, keyTarget);
+    assert.strictEqual(loadingLayer.listeners.get("wheel").options.passive, false);
+    loadingLayer.listeners.get("wheel").handler(wheelEvent);
+    keyTarget.listeners.get("keydown").handler(pageDownEvent);
+    keyTarget.listeners.get("keydown").handler(letterEvent);
+    assert.strictEqual(wheelEvent.preventDefaultCalled, true);
+    assert.strictEqual(pageDownEvent.preventDefaultCalled, true);
+    assert.strictEqual(letterEvent.preventDefaultCalled, false);
+
+    setCalendarRescheduleScrollLock(loadingLayer, false, keyTarget);
+    assert.strictEqual(loadingLayer.listeners.has("wheel"), false);
+    assert.strictEqual(loadingLayer.listeners.has("touchmove"), false);
+    assert.strictEqual(keyTarget.listeners.has("keydown"), false);
   });
 });

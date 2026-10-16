@@ -82,7 +82,12 @@ import {
   openTemplateSubtaskEditor
 } from "./task-form-ui.js";
 import { closeRepeatCompleteModal } from "./repeat-complete.js";
-import { setCalendarRescheduleLoading, setCalendarRescheduleVeilLoading, setRescheduleButtonsLoading } from "./reschedule-ui.js";
+import {
+  setCalendarRescheduleLoading,
+  setCalendarRescheduleScrollLock,
+  setCalendarRescheduleVeilLoading,
+  setRescheduleButtonsLoading
+} from "./reschedule-ui.js";
 import { requestReschedule } from "./reschedule-request.js";
 import { applyRescheduleTaskUpdates, refreshTasksAfterReschedule } from "./reschedule-refresh.js";
 import { cancelQueuedTasksUpdatedRefresh, queueTasksUpdatedRefresh } from "./tasks-updated-refresh.js";
@@ -525,6 +530,7 @@ export async function handleReschedule(options = {}) {
     scheduleStatus,
     setRescheduleButtonsLoadingFn: setRescheduleButtonsLoading,
     setCalendarRescheduleLoadingFn: setCalendarRescheduleLoading,
+    setCalendarRescheduleScrollLockFn: setCalendarRescheduleScrollLock,
     setCalendarRescheduleVeilLoadingFn: setCalendarRescheduleVeilLoading,
     requestRescheduleFn: requestReschedule,
     buildRescheduleStatusMessageFn: buildRescheduleStatusMessage,
@@ -540,6 +546,7 @@ export async function handleReschedule(options = {}) {
   });
   deps.setRescheduleButtonsLoadingFn(deps.rescheduleButtons, true);
   deps.setCalendarRescheduleLoadingFn(deps.calendarRescheduleLoading, true);
+  deps.setCalendarRescheduleScrollLockFn(deps.calendarRescheduleLoading, true);
   deps.setCalendarRescheduleVeilLoadingFn(deps.calendarRescheduleVeil, true);
   let didReschedule = false;
   let response = null;
@@ -576,6 +583,7 @@ export async function handleReschedule(options = {}) {
       }
     } finally {
       deps.setCalendarRescheduleLoadingFn(deps.calendarRescheduleLoading, false);
+      deps.setCalendarRescheduleScrollLockFn(deps.calendarRescheduleLoading, false);
       deps.setCalendarRescheduleVeilLoadingFn(deps.calendarRescheduleVeil, false);
     }
   }

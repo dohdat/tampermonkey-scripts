@@ -2142,6 +2142,7 @@ describe("tasks actions", () => {
   it("handles successful reschedules and refreshes tasks afterward", async () => {
     const loadingCalls = [];
     const calendarLoadingCalls = [];
+    const calendarScrollLockCalls = [];
     const calendarVeilLoadingCalls = [];
     const fallbackNotifications = [];
     const needsSchedulingNotifications = [];
@@ -2155,6 +2156,9 @@ describe("tasks actions", () => {
       },
       setCalendarRescheduleLoadingFn: (_layer, isLoading) => {
         calendarLoadingCalls.push(isLoading);
+      },
+      setCalendarRescheduleScrollLockFn: (_loadingLayer, isLoading) => {
+        calendarScrollLockCalls.push(isLoading);
       },
       setCalendarRescheduleVeilLoadingFn: (_veil, isLoading) => {
         calendarVeilLoadingCalls.push(isLoading);
@@ -2186,6 +2190,7 @@ describe("tasks actions", () => {
 
     assert.deepStrictEqual(loadingCalls, [true, false]);
     assert.deepStrictEqual(calendarLoadingCalls, [true, false]);
+    assert.deepStrictEqual(calendarScrollLockCalls, [true, false]);
     assert.deepStrictEqual(calendarVeilLoadingCalls, [true, false]);
     assert.strictEqual(
       scheduleStatus.textContent,

@@ -603,6 +603,7 @@ describe("app shell layout", () => {
     assert.ok(css.includes('.task-bulk-edit-more-trigger::before{content:"...";display:block;font-size:var(--font-size-sm);font-weight:var(--font-weight-bold);line-height:1;letter-spacing:0;transform:translate(1px,-2px)}'));
     assert.ok(css.includes(".task-bulk-edit-more-panel{position:absolute;right:0;bottom:calc(100% + var(--space-0-55));z-index:calc(var(--z-modal) + 9);display:grid"));
     assert.ok(css.includes("max-width:min(24rem,calc(100vw - var(--space-2)));overflow:visible"));
+    assert.ok(css.includes("background:var(--color-slate-950);padding:var(--space-0-5);box-shadow:0 18px 44px rgba(var(--color-black-rgb),.42);isolation:isolate"));
     assert.ok(css.includes(".task-bulk-edit-more-panel .task-bulk-edit-popover{position:absolute;left:calc(100% + var(--space-0-45));top:0;bottom:auto"));
     assert.ok(css.includes("background:var(--color-slate-950);box-shadow:0 18px 44px rgba(var(--color-black-rgb),.42);isolation:isolate"));
     assert.ok(css.includes(".task-bulk-edit-more-panel .task-bulk-edit-select-list{min-width:0;max-height:12rem;overflow-y:auto"));

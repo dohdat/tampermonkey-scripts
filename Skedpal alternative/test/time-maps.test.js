@@ -2197,7 +2197,7 @@ describe("time maps", () => {
     cleanup();
   });
 
-  it("handles day-add and modal-dismiss interaction branches", () => {
+  it("handles day-add interactions without backdrop dismissal", () => {
     global.Element = FakeElement;
     global.window = {
       addEventListener: () => {},
@@ -2222,10 +2222,10 @@ describe("time maps", () => {
     dayChips._handlers.click({ target: tuesdayChip });
     assert.strictEqual(dayRows.children.length, 1);
 
-    domRefs.timeMapModal._handlers.click({ target: domRefs.timeMapModal });
-    assert.strictEqual(elements.get("timemap-id").value, "");
-    assert.strictEqual(elements.get("timemap-name").value, "");
-    assert.strictEqual(elements.get("timemap-modal").classList.contains("hidden"), true);
+    assert.strictEqual(domRefs.timeMapModal._handlers.click, undefined);
+    assert.strictEqual(elements.get("timemap-id").value, "tm-dismiss");
+    assert.strictEqual(elements.get("timemap-name").value, "Dismiss me");
+    assert.strictEqual(elements.get("timemap-modal").classList.contains("hidden"), false);
 
     cleanup();
   });

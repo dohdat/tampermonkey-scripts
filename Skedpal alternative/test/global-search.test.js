@@ -1889,6 +1889,9 @@ describe("global search", () => {
     assert.strictEqual(fakeDocument.activeElement, input);
 
     modal.listeners.click({ target: modal });
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+
+    fakeDocument.listeners.keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });
     assert.strictEqual(modal.classList.contains("hidden"), true);
 
     cleanup();
@@ -4893,8 +4896,8 @@ describe("global search", () => {
     assert.ok(results.children.length > 0);
 
     modal.listeners.click({ target: modal });
-    assert.strictEqual(modal.classList.contains("hidden"), true);
-    assert.strictEqual(results.innerHTML, "");
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.ok(results.children.length > 0);
 
     cleanup();
   });

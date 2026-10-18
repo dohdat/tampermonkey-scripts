@@ -289,7 +289,7 @@ describe("task batch settings modal", () => {
     assert.strictEqual(root.listeners.keydown, undefined);
   });
 
-  it("closes add flow through cancel, overlay click, Escape, and ignores blank names", () => {
+  it("keeps add flow open on backdrop clicks and closes through explicit controls", () => {
     const root = global.document;
     initTaskBatchesSettings(
       () => Promise.resolve(),
@@ -303,10 +303,8 @@ describe("task batch settings modal", () => {
     assert.strictEqual(root.getElementById("task-batch-name").value, "");
 
     root.getElementById("task-batch-new").listeners.click();
-    root.getElementById("task-batch-modal").listeners.click({ target: root.getElementById("task-batch-form") });
+    assert.strictEqual(root.getElementById("task-batch-modal").listeners.click, undefined);
     assert.strictEqual(root.getElementById("task-batch-modal").classList.contains("hidden"), false);
-    root.getElementById("task-batch-modal").listeners.click({ target: root.getElementById("task-batch-modal") });
-    assert.strictEqual(root.getElementById("task-batch-modal").classList.contains("hidden"), true);
 
     root.getElementById("task-batch-new").listeners.click();
     root.listeners.keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });

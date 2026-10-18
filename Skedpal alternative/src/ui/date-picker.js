@@ -528,7 +528,6 @@ function bindModalListeners(nodes, handlers, cleanupFns) {
     onCloseClick,
     onCancelClick,
     onApplyClick,
-    onOverlayClick,
     onKeydown,
     onPageHide
   } = handlers;
@@ -540,9 +539,6 @@ function bindModalListeners(nodes, handlers, cleanupFns) {
 
   nodes.applyBtn?.addEventListener("click", onApplyClick);
   cleanupFns.push(() => nodes.applyBtn?.removeEventListener("click", onApplyClick));
-
-  nodes.modal.addEventListener("click", onOverlayClick);
-  cleanupFns.push(() => nodes.modal.removeEventListener("click", onOverlayClick));
 
   document.addEventListener("keydown", onKeydown);
   cleanupFns.push(() => document.removeEventListener("keydown", onKeydown));
@@ -561,11 +557,6 @@ function buildHandlers(state, nodes, quickPickMap, cleanup) {
     if (event.key !== ENTER_KEY && event.key !== SPACE_KEY) {return;}
     event.preventDefault();
     openDatePicker(state, nodes, quickPickMap, event.currentTarget);
-  }
-
-  function onOverlayClick(event) {
-    if (event.target !== nodes.modal) {return;}
-    closeDatePicker(state, nodes);
   }
 
   function onCloseClick() {
@@ -608,7 +599,6 @@ function buildHandlers(state, nodes, quickPickMap, cleanup) {
   return {
     onInputClick,
     onInputKeydown,
-    onOverlayClick,
     onCloseClick,
     onCancelClick,
     onApplyClick,

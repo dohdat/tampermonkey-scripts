@@ -42,8 +42,6 @@ let draftBlock = null;
 let draftDayKey = "";
 let editExternalEventMeta = null;
 let activeCalendarCreateAnchor = null;
-let ignoreCalendarCreateOutsideClick = false;
-let calendarCreateOutsideClickTimer = 0;
 const CALENDAR_CREATE_PANEL_SELECTOR = '[data-test-skedpal="calendar-create-panel"]';
 
 function getRuntime() { return globalThis.chrome?.runtime || null; }
@@ -224,18 +222,6 @@ function scheduleCalendarCreatePosition(anchorEl = null) {
   );
 }
 
-function suppressCalendarCreateOutsideClickOnce() {
-  ignoreCalendarCreateOutsideClick = true;
-  if (calendarCreateOutsideClickTimer) {
-    globalThis.clearTimeout?.(calendarCreateOutsideClickTimer);
-  }
-  const release = globalThis.setTimeout || ((callback) => callback());
-  calendarCreateOutsideClickTimer = release(() => {
-    ignoreCalendarCreateOutsideClick = false;
-    calendarCreateOutsideClickTimer = 0;
-  }, 0);
-}
-
 function buildCreateAnchor(dayCol, pointerX, pointerY) {
   const rect = dayCol?.getBoundingClientRect?.();
   if (!rect) {return null;}
@@ -341,7 +327,6 @@ export async function openCalendarCreateModal(options) {
   if (!calendarCreateModal) {return;}
   editExternalEventMeta = null;
   activeCalendarCreateAnchor = options?.anchorEl || null;
-  suppressCalendarCreateOutsideClickOnce();
   setCalendarCreateMode(domRefs, "create");
   setCalendarSelectDisabled(false);
   setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, false);
@@ -374,7 +359,6 @@ export async function openCalendarEditModal(event, anchorEl = null) {
   if (!defaults) {return false;}
   clearDraftBlock();
   activeCalendarCreateAnchor = anchorEl;
-  suppressCalendarCreateOutsideClickOnce();
   editExternalEventMeta = {
     eventId: defaults.eventId,
     calendarId: defaults.calendarId
@@ -422,12 +406,7 @@ function closeCalendarCreateModal() {
   const { calendarCreateModal } = domRefs;
   editExternalEventMeta = null;
   activeCalendarCreateAnchor = null;
-  ignoreCalendarCreateOutsideClick = false;
   setCalendarCreateMode(domRefs, "create");
-  if (calendarCreateOutsideClickTimer) {
-    globalThis.clearTimeout?.(calendarCreateOutsideClickTimer);
-    calendarCreateOutsideClickTimer = 0;
-  }
   setCalendarSelectDisabled(false);
   setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, false);
   clearCalendarGuestsInput(domRefs.calendarCreateGuests);
@@ -439,30 +418,9 @@ function closeCalendarCreateModal() {
   clearDraftBlock();
 }
 
-function handleCalendarCreateOverlayClick(event) {
-  if (event.target === domRefs.calendarCreateModal) {
-    closeCalendarCreateModal();
-  }
-}
-
 function isCalendarCreateModalOpen() {
   const { calendarCreateModal } = domRefs;
   return Boolean(calendarCreateModal && !calendarCreateModal.classList.contains("hidden"));
-}
-
-function isCalendarCreatePanelNode(node) { return node?.dataset?.testSkedpal === "calendar-create-panel"; }
-
-function isClickInsideCreatePanel(event) {
-  const path = typeof event?.composedPath === "function" ? event.composedPath() : [];
-  if (path.some(isCalendarCreatePanelNode)) {return true;}
-  return Boolean(event?.target?.closest?.('[data-test-skedpal="calendar-create-panel"]'));
-}
-
-function handleCalendarCreateOutsideClick(event) {
-  if (!isCalendarCreateModalOpen()) {return;}
-  if (ignoreCalendarCreateOutsideClick) {return;}
-  if (isClickInsideCreatePanel(event)) {return;}
-  closeCalendarCreateModal();
 }
 
 function buildCreatePayload() {
@@ -588,7 +546,6 @@ export function initCalendarCreateModal(options = {}) {
   if (!calendarCreateModal || !calendarCreateForm) {return;}
   if (calendarCreateModal.dataset.modalReady === "true") {return;}
   calendarCreateModal.dataset.modalReady = "true";
-  calendarCreateModal.addEventListener("click", handleCalendarCreateOverlayClick);
   calendarCreateForm.addEventListener("submit", handleCalendarCreateSubmit);
   calendarCreateDate?.addEventListener("change", updateDraftFromInputs);
   calendarCreateTime?.addEventListener("change", updateDraftFromInputs);
@@ -603,9 +560,7 @@ export function initCalendarCreateModal(options = {}) {
   calendarCreateCloseButtons.forEach((btn) => {
     btn.addEventListener("click", closeCalendarCreateModal);
   });
-  document.addEventListener("click", handleCalendarCreateOutsideClick);
   calendarCreateCleanup = () => {
-    calendarCreateModal.removeEventListener("click", handleCalendarCreateOverlayClick);
     calendarCreateForm.removeEventListener("submit", handleCalendarCreateSubmit);
     calendarCreateDate?.removeEventListener("change", updateDraftFromInputs);
     calendarCreateTime?.removeEventListener("change", updateDraftFromInputs);
@@ -615,7 +570,6 @@ export function initCalendarCreateModal(options = {}) {
     calendarCreateCloseButtons.forEach((btn) => {
       btn.removeEventListener("click", closeCalendarCreateModal);
     });
-    document.removeEventListener("click", handleCalendarCreateOutsideClick);
     calendarCreateModal.dataset.modalReady = "false";
   };
   const cleanupKeyboardShortcuts = initModalKeyboardShortcuts([

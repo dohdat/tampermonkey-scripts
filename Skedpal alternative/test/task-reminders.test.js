@@ -1899,10 +1899,8 @@ describe("task reminders", () => {
       state.tasksCache = [task];
       taskReminderModal.classList.remove("hidden");
       module.openTaskReminderModal("task-1");
-      const overlayHandler = [...(taskReminderModal._listeners.get("click") || [])][0];
-      overlayHandler({ target: taskReminderModal });
-      assert.strictEqual(taskReminderModal.classList.contains("hidden"), true);
-      taskReminderModal.classList.remove("hidden");
+      assert.strictEqual(taskReminderModal._listeners.get("click")?.size || 0, 0);
+      assert.strictEqual(taskReminderModal.classList.contains("hidden"), false);
       module.openTaskReminderModal("task-1");
       state.tasksCache = [];
       const dayHandler = [...(taskReminderDays._listeners.get("click") || [])][0];

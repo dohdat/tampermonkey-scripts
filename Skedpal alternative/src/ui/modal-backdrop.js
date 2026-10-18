@@ -1,19 +1,5 @@
-export function isModalBackdropClick(event, modal) {
-  return Boolean(modal && event?.target === modal);
-}
-
-export function initModalBackdropClose(modal, onClose) {
-  if (!modal || typeof modal.addEventListener !== "function" || typeof onClose !== "function") {
-    return () => {};
-  }
-
-  function handleModalBackdropClick(event) {
-    if (!isModalBackdropClick(event, modal)) {return;}
-    onClose(event);
-  }
-
-  modal.addEventListener("click", handleModalBackdropClick);
-  return () => {
-    modal.removeEventListener("click", handleModalBackdropClick);
-  };
+// Modal drafts must only be dismissed through their explicit controls or keyboard shortcut.
+// Keep this compatibility helper while callers are migrated from backdrop dismissal.
+export function initModalBackdropClose() {
+  return () => {};
 }

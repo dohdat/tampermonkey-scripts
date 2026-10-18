@@ -230,7 +230,7 @@ describe("create task overlay", () => {
     assert.strictEqual(windowStub._listenerCount("message"), 1);
     assert.strictEqual(windowStub._listenerCount("focusin"), 1);
     assert.strictEqual(windowStub._listenerCount("focus"), 1);
-    assert.strictEqual(overlay._listeners.get("click")?.size || 0, 1);
+    assert.strictEqual(overlay._listeners.get("click")?.size || 0, 0);
 
     assert.strictEqual(closeCreateTaskOverlay(), true);
 
@@ -271,15 +271,14 @@ describe("create task overlay", () => {
     assert.strictEqual(documentStub.getElementById("skedpal-create-task-overlay"), overlay);
   });
 
-  it("closes when clicking the overlay backdrop", () => {
+  it("stays open when clicking the overlay backdrop", () => {
     const url = "chrome-extension://test/pages/index.html?newTask=1";
     openCreateTaskOverlay(url);
 
     const overlay = documentStub.getElementById("skedpal-create-task-overlay");
-    const handler = [...(overlay._listeners.get("click") || [])][0];
-    handler({ target: overlay });
+    assert.strictEqual(overlay._listeners.get("click")?.size || 0, 0);
 
-    assert.strictEqual(documentStub.getElementById("skedpal-create-task-overlay"), null);
+    assert.strictEqual(documentStub.getElementById("skedpal-create-task-overlay"), overlay);
   });
 
   it("closes when clicking the close button", () => {
@@ -291,18 +290,6 @@ describe("create task overlay", () => {
     handler();
 
     assert.strictEqual(documentStub.getElementById("skedpal-create-task-overlay"), null);
-  });
-
-  it("ignores overlay clicks that are not on the backdrop", () => {
-    const url = "chrome-extension://test/pages/index.html?newTask=1";
-    openCreateTaskOverlay(url);
-
-    const overlay = documentStub.getElementById("skedpal-create-task-overlay");
-    const panel = overlay.children[0];
-    const handler = [...(overlay._listeners.get("click") || [])][0];
-    handler({ target: panel });
-
-    assert.strictEqual(documentStub.getElementById("skedpal-create-task-overlay"), overlay);
   });
 
   it("stops focus traps from seeing iframe focus", () => {

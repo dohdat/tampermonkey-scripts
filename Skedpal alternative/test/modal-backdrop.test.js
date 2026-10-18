@@ -1,9 +1,6 @@
 import assert from "assert";
 import { describe, it } from "mocha";
-import {
-  initModalBackdropClose,
-  isModalBackdropClick
-} from "../src/ui/modal-backdrop.js";
+import { initModalBackdropClose } from "../src/ui/modal-backdrop.js";
 
 function createModal() {
   const listeners = new Map();
@@ -23,26 +20,15 @@ function createModal() {
 }
 
 describe("modal backdrop close", () => {
-  it("detects direct modal backdrop clicks", () => {
-    const modal = {};
-
-    assert.strictEqual(isModalBackdropClick({ target: modal }, modal), true);
-    assert.strictEqual(isModalBackdropClick({ target: {} }, modal), false);
-    assert.strictEqual(isModalBackdropClick(null, modal), false);
-  });
-
-  it("closes only for direct backdrop clicks and cleans up the listener", () => {
+  it("does not register a backdrop-dismiss listener", () => {
     const modal = createModal();
     let closeCalls = 0;
     const cleanup = initModalBackdropClose(modal, () => {
       closeCalls += 1;
     });
 
-    modal.dispatch("click", { target: {} });
-    assert.strictEqual(closeCalls, 0);
-
     modal.dispatch("click", { target: modal });
-    assert.strictEqual(closeCalls, 1);
+    assert.strictEqual(closeCalls, 0);
 
     cleanup();
     assert.strictEqual(modal.getListener("click"), undefined);

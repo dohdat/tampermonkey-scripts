@@ -171,9 +171,9 @@ describe("task zone modal", () => {
     assert.strictEqual(root.getElementById("task-zone-name").value, "House work");
     assert.strictEqual(root.getElementById("task-zone-max-day").value, 2);
 
-    root.getElementById("task-zone-modal").listeners.click({ target: root.getElementById("task-zone-form") });
+    assert.strictEqual(root.getElementById("task-zone-modal").listeners.click, undefined);
     assert.strictEqual(root.getElementById("task-zone-modal").classList.contains("hidden"), false);
-    root.getElementById("task-zone-modal").listeners.click({ target: root.getElementById("task-zone-modal") });
+    root.getElementById("task-zone-cancel").listeners.click();
     assert.strictEqual(root.getElementById("task-zone-modal").classList.contains("hidden"), true);
 
     root.getElementById("task-zone-new").listeners.click();

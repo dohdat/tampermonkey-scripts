@@ -187,11 +187,6 @@ export function initTaskZonesSettings(persistSettings) {
     resetZoneForm(nodes);
     closeZoneModal(nodes);
   };
-  const handleModalClick = function handleTaskZoneModalClick(event) {
-    if (event.target === nodes.modal) {
-      handleCancelClick();
-    }
-  };
   const handleSubmit = function handleTaskZoneSubmit(event) {
     event.preventDefault();
     const zone = readZoneForm(nodes);
@@ -233,14 +228,12 @@ export function initTaskZonesSettings(persistSettings) {
   ]);
   nodes.newBtn?.addEventListener("click", handleNewClick);
   nodes.closeButtons.forEach((button) => button.addEventListener("click", handleCancelClick));
-  nodes.modal.addEventListener("click", handleModalClick);
   nodes.form.addEventListener("submit", handleSubmit);
   nodes.list.addEventListener("click", handleListClick);
   updateTaskZonesSettingsUi();
   return () => {
     nodes.newBtn?.removeEventListener("click", handleNewClick);
     nodes.closeButtons.forEach((button) => button.removeEventListener("click", handleCancelClick));
-    nodes.modal.removeEventListener("click", handleModalClick);
     nodes.form.removeEventListener("submit", handleSubmit);
     nodes.list.removeEventListener("click", handleListClick);
     cleanupKeyboardShortcuts();

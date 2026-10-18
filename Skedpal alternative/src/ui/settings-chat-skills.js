@@ -259,13 +259,6 @@ function handleCancelClick(event) {
   setStatus(refs, "");
 }
 
-function handleModalClick(event) {
-  const refs = getRefs();
-  if (event?.target === refs.modal) {
-    handleCancelClick(event);
-  }
-}
-
 function handleDocumentKeydown(event) {
   if (event?.key !== "Escape") {return;}
   const refs = getRefs();
@@ -290,7 +283,6 @@ export function initChatSkillsSettings(root = document) {
   refs.form.addEventListener("submit", handleSubmit);
   refs.list.addEventListener("click", handleListClick);
   refs.cancel?.addEventListener("click", handleCancelClick);
-  refs.modal?.addEventListener("click", handleModalClick);
   refs.trigger?.addEventListener("blur", handleTriggerBlur);
   document.addEventListener("keydown", handleDocumentKeydown);
   return () => {
@@ -298,7 +290,6 @@ export function initChatSkillsSettings(root = document) {
     refs.form?.removeEventListener("submit", handleSubmit);
     refs.list?.removeEventListener("click", handleListClick);
     refs.cancel?.removeEventListener("click", handleCancelClick);
-    refs.modal?.removeEventListener("click", handleModalClick);
     refs.trigger?.removeEventListener("blur", handleTriggerBlur);
     document.removeEventListener("keydown", handleDocumentKeydown);
   };

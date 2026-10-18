@@ -424,8 +424,6 @@ export function openTaskReminderModal(taskId, options = {}) { return openReminde
 
 export function openBulkTaskReminderModal(taskIds, options = {}) { return openReminderModalWithTargets(taskIds, options); }
 
-function handleReminderOverlayClick(event) { if (event.target === domRefs.taskReminderModal) {closeTaskReminderModal();} }
-
 function handleReminderDayClick(event) {
   const btn = event.target.closest("[data-reminder-day], [data-reminder-seconds]");
   if (!btn) {return;}
@@ -580,7 +578,6 @@ export function initTaskReminderModal(options = {}) {
   if (taskReminderModal.dataset.modalReady === "true") {return;}
   reminderModalPersistenceOverrides = options.persistence || null;
   taskReminderModal.dataset.modalReady = "true";
-  taskReminderModal.addEventListener("click", handleReminderOverlayClick);
   taskReminderDays?.addEventListener("click", handleReminderDayClick);
   taskReminderCustomInput?.addEventListener("input", handleReminderInputChange);
   taskReminderCustomAdd?.addEventListener("click", handleReminderCustomAdd);
@@ -606,7 +603,6 @@ export function initTaskReminderModal(options = {}) {
   syncReminderAddButtons();
   syncReminderSaveButton();
   reminderModalCleanup = () => {
-    taskReminderModal.removeEventListener("click", handleReminderOverlayClick);
     taskReminderDays?.removeEventListener("click", handleReminderDayClick);
     taskReminderCustomInput?.removeEventListener("input", handleReminderInputChange);
     taskReminderCustomAdd?.removeEventListener("click", handleReminderCustomAdd);

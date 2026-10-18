@@ -73,7 +73,7 @@ describe("time map modal", () => {
     assert.strictEqual(global.document.body.classList.contains("modal-open"), false);
   });
 
-  it("dismisses from overlay clicks, escape, and command-enter", () => {
+  it("ignores overlay clicks while retaining keyboard dismissal", () => {
     const modal = createModal();
     modal.classList.remove("hidden");
     let dismissCalls = 0;
@@ -92,7 +92,7 @@ describe("time map modal", () => {
     assert.strictEqual(dismissCalls, 0);
 
     modal.dispatch("click", { target: modal });
-    assert.strictEqual(dismissCalls, 1);
+    assert.strictEqual(dismissCalls, 0);
 
     documentListeners.keydown({
       key: "Escape",
@@ -110,7 +110,7 @@ describe("time map modal", () => {
       stopPropagation: () => {}
     });
 
-    assert.strictEqual(dismissCalls, 2);
+    assert.strictEqual(dismissCalls, 1);
     assert.strictEqual(primaryCalls, 1);
 
     cleanup();

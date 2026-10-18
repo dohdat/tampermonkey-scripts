@@ -266,15 +266,9 @@ describe("settings chat skills", () => {
     assert.strictEqual(root.getElementById("chat-skill-modal").hidden, true);
 
     root.getElementById("chat-skill-add").listeners.click({ preventDefault() {} });
-    await root.getElementById("chat-skill-modal").listeners.click({
-      preventDefault() {},
-      target: root.getElementById("chat-skill-form")
-    });
+    assert.strictEqual(root.getElementById("chat-skill-modal").listeners.click, undefined);
     assert.strictEqual(root.getElementById("chat-skill-modal").hidden, false);
-    await root.getElementById("chat-skill-modal").listeners.click({
-      preventDefault() {},
-      target: root.getElementById("chat-skill-modal")
-    });
+    root.getElementById("chat-skill-cancel").listeners.click({ preventDefault() {} });
     assert.strictEqual(root.getElementById("chat-skill-modal").hidden, true);
 
     await root.getElementById("chat-skill-list").listeners.click({

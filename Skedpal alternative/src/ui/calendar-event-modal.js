@@ -8,7 +8,7 @@ import {
   setActionButtonVisibility,
   TASK_CALENDAR_EVENT_ACTION_VISIBILITY
 } from "./calendar-event-actions.js";
-import { getCalendarEventModalPanel, resetCalendarModalPosition, scheduleCalendarEventModalPosition } from "./calendar-event-modal-layout.js";
+import { resetCalendarModalPosition, scheduleCalendarEventModalPosition } from "./calendar-event-modal-layout.js";
 import {
   cleanupCalendarEventModalDetails,
   renderExternalDetailRows,
@@ -271,43 +271,6 @@ function isCalendarModalOpen() {
 
 export function isCalendarEventModalOpen() {
   return isCalendarModalOpen();
-}
-
-function isClickInsideModal(target, panel) {
-  if (!target || !panel) {return false;}
-  if (typeof target.closest === "function") {
-    return Boolean(target.closest(".calendar-event-modal__panel"));
-  }
-  return target === panel;
-}
-
-function isClickOnCalendarEvent(target) {
-  if (!target) {return false;}
-  if (typeof target.closest === "function") {
-    return Boolean(target.closest(".calendar-event"));
-  }
-  return false;
-}
-
-function isClickInsideDatePicker(event) {
-  const path = typeof event?.composedPath === "function" ? event.composedPath() : [];
-  if (path.some((node) => node?.classList?.contains?.("date-picker-modal"))) {
-    return true;
-  }
-  const target = event?.target;
-  if (!target || typeof target.closest !== "function") {return false;}
-  return Boolean(target.closest(".date-picker-modal"));
-}
-
-function handleCalendarModalOutsideClick(event) {
-  if (!isCalendarModalOpen()) {return;}
-  const calendarEventModal = domRefs.calendarEventModal;
-  const panel = getCalendarEventModalPanel(calendarEventModal);
-  if (!panel) {return;}
-  if (isClickInsideModal(event?.target, panel)) {return;}
-  if (isClickInsideDatePicker(event)) {return;}
-  if (isClickOnCalendarEvent(event?.target)) {return;}
-  closeCalendarEventModal();
 }
 
 export function openCalendarEventModal(eventMeta, anchorEl = null) {
@@ -620,10 +583,6 @@ export function initCalendarEventModal() {
       bindCalendarEventModalDeferInput(calendarEventModalDeferInput, handleDeferChange, () => domRefs.calendarEventModal)
     );
   }
-  document.addEventListener("click", handleCalendarModalOutsideClick);
-  calendarEventModalCleanupFns.push(() => {
-    document.removeEventListener("click", handleCalendarModalOutsideClick);
-  });
   calendarEventModalCleanupFns.push(
     initModalKeyboardShortcuts([
       {

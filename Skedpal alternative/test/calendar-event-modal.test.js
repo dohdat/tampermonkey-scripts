@@ -1114,10 +1114,7 @@ describe("calendar event modal", () => {
     openCalendarEventModal(eventMeta);
     datePickerModal.children = [];
     dayButton.parentElement = null;
-    refs.documentListeners.click({
-      target: dayButton,
-      composedPath: () => [dayButton, datePickerModal, document.body]
-    });
+    assert.strictEqual(refs.documentListeners.click, undefined);
 
     assert.strictEqual(refs.modal.classList.contains("hidden"), false);
 
@@ -1336,13 +1333,12 @@ describe("calendar event modal", () => {
     domRefs.calendarEventModalDeferInput = originalDeferInput;
   });
 
-  it("ignores outside clicks when the modal is closed", () => {
+  it("does not register outside-click dismissal", () => {
     initCalendarEventModal();
-    refs.documentListeners.click({ target: new FakeElement("div") });
-    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+    assert.strictEqual(refs.documentListeners.click, undefined);
   });
 
-  it("keeps the modal open when clicking inside the panel without closest", () => {
+  it("keeps the modal open without an outside-click listener", () => {
     const panel = { className: "calendar-event-modal__panel", style: {} };
     refs.modal.querySelector = (selector) =>
       selector === ".calendar-event-modal__panel" ? panel : null;
@@ -1355,8 +1351,6 @@ describe("calendar event modal", () => {
 
     initCalendarEventModal();
     openCalendarEventModal(eventMeta);
-    refs.documentListeners.click({ target: panel });
-
     assert.strictEqual(refs.modal.classList.contains("hidden"), false);
   });
 
@@ -1405,7 +1399,7 @@ describe("calendar event modal", () => {
     refs.modal.querySelectorAll = null;
 
     assert.doesNotThrow(() => initCalendarEventModal());
-    assert.strictEqual(typeof refs.documentListeners.click, "function");
+    assert.strictEqual(refs.documentListeners.click, undefined);
   });
 
   it("falls back to opening the external event link when inline edit is unavailable", async () => {
@@ -1430,7 +1424,7 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
   });
 
-  it("closes the modal when clicking outside the panel", () => {
+  it("keeps the modal open when clicking outside the panel", () => {
     const panel = new FakeElement("div");
     panel.className = "calendar-event-modal__panel";
     refs.modal.querySelector = (selector) =>
@@ -1447,10 +1441,8 @@ describe("calendar event modal", () => {
     openCalendarEventModal(eventMeta);
     assert.strictEqual(refs.modal.classList.contains("hidden"), false);
 
-    const outsideTarget = new FakeElement("div");
-    refs.documentListeners.click({ target: outsideTarget });
-
-    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+    assert.strictEqual(refs.documentListeners.click, undefined);
+    assert.strictEqual(refs.modal.classList.contains("hidden"), false);
   });
 
   it("keeps the modal open when clicking on another calendar event", () => {
@@ -1469,11 +1461,6 @@ describe("calendar event modal", () => {
     initCalendarEventModal();
     openCalendarEventModal(eventMeta);
     assert.strictEqual(refs.modal.classList.contains("hidden"), false);
-
-    const eventTarget = {
-      closest: (selector) => (selector === ".calendar-event" ? {} : null)
-    };
-    refs.documentListeners.click({ target: eventTarget });
 
     assert.strictEqual(refs.modal.classList.contains("hidden"), false);
   });

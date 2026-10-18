@@ -532,7 +532,7 @@ function registerGlobalSearchListeners(controller) {
     openGlobalSearch(controller);
   }
 
-  function handleModalClick(event) { if (event.target === modal) { closeGlobalSearch(controller); return; } closeGlobalSearchFilterCategoryFromModalClick(controller, event); }
+  function handleModalClick(event) { closeGlobalSearchFilterCategoryFromModalClick(controller, event); }
 
   function handleInput(event) {
     const query = event.currentTarget?.value || "";

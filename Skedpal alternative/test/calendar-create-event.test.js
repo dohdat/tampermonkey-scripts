@@ -1287,7 +1287,7 @@ describe("calendar create modal", () => {
     global.chrome.runtime.lastError = null;
   });
 
-  it("closes the modal via overlay click and escape key", async () => {
+  it("keeps the modal open on backdrop clicks and closes it with Escape", async () => {
     const {
       initCalendarCreateModal,
       openCalendarCreateModal
@@ -1303,15 +1303,14 @@ describe("calendar create modal", () => {
     initCalendarCreateModal();
     await openCalendarCreateModal({ dayKey: "2026-01-08", startMinutes: 60 });
 
-    domRefs.calendarCreateModal._listeners.click({ target: domRefs.calendarCreateModal });
-    assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), true);
+    assert.strictEqual(domRefs.calendarCreateModal._listeners.click, undefined);
+    assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), false);
 
-    await openCalendarCreateModal({ dayKey: "2026-01-08", startMinutes: 60 });
     keydownHandler({ key: "Escape" });
     assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), true);
   });
 
-  it("keeps the modal open when a re-rendered guest option click bubbles", async () => {
+  it("does not register a document click listener for modal dismissal", async () => {
     const { initCalendarCreateModal } = await import("../src/ui/calendar-create-event.js");
     let documentClickHandler = null;
     global.document.addEventListener = (type, handler) => {
@@ -1321,26 +1320,7 @@ describe("calendar create modal", () => {
     };
     global.document.removeEventListener = () => {};
     initCalendarCreateModal();
-    domRefs.calendarCreateModal.classList.remove("hidden");
-
-    const detachedOption = new FakeElement("button");
-    documentClickHandler({
-      target: detachedOption,
-      composedPath: () => [
-        detachedOption,
-        domRefs.calendarCreateGuestsMenu,
-        domRefs.calendarCreateModal.children[0],
-        domRefs.calendarCreateModal
-      ]
-    });
-
-    assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), false);
-
-    documentClickHandler({
-      target: new FakeElement("div"),
-      composedPath: () => []
-    });
-    assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), true);
+    assert.strictEqual(documentClickHandler, null);
   });
 
   it("guards init and cleanup when missing modal refs", async () => {

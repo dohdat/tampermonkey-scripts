@@ -231,6 +231,7 @@ function renderFakeLightGallery(instance, body) {
   container.appendChild(backdrop);
   container.appendChild(outer);
   function handleContainerClick(event) {
+    if (!instance.settings.closeOnTap) {return;}
     if (event.target === container || event.target === backdrop) {
       instance.closeGallery();
     }
@@ -1514,7 +1515,7 @@ describe("task image viewer", () => {
     assert.strictEqual(await openTaskImageViewer(task.id), false);
   });
 
-  it("handles single-image viewers and closes from overlay or close button", async () => {
+  it("keeps single-image viewers open on the overlay and closes from the close button", async () => {
     const { body } = installDomStubs();
     const task = { id: "task-single-image", title: "Single attachment", imageIds: ["img-single"] };
     state.tasksCache = [task];
@@ -1538,9 +1539,7 @@ describe("task image viewer", () => {
     overlay.dispatchEvent({ type: "click", target: panel });
     assert.ok(findByTestAttr(body, "task-image-viewer"));
     overlay.dispatchEvent({ type: "click", target: overlay });
-    assert.strictEqual(findByTestAttr(body, "task-image-viewer"), null);
-
-    assert.strictEqual(await openTaskImageViewer(task.id), true);
+    assert.ok(findByTestAttr(body, "task-image-viewer"));
     findByTestAttr(body, "task-image-viewer-close").dispatchEvent({ type: "click" });
     assert.strictEqual(findByTestAttr(body, "task-image-viewer"), null);
   });

@@ -1197,6 +1197,9 @@ describe("date picker suggested quick picks", () => {
 
     input.dispatchEvent(new Event("click", { bubbles: true }));
     modal.dispatchEvent({ type: "click", target: modal });
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+
+    closeBtn.dispatchEvent({ type: "click", currentTarget: closeBtn });
     assert.strictEqual(modal.classList.contains("hidden"), true);
 
     cleanupDatePicker();

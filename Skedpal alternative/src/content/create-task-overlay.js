@@ -98,7 +98,6 @@
     function cleanup() {
       if (closed) {return;}
       closed = true;
-      overlay.removeEventListener("click", handleOverlayClick);
       closeButton.removeEventListener("click", handleCloseClick);
       window.removeEventListener("keydown", handleKeydown);
       window.removeEventListener("message", handleMessage);
@@ -114,11 +113,6 @@
     }
 
     function handleCloseClick() {
-      cleanup();
-    }
-
-    function handleOverlayClick(event) {
-      if (event?.target !== overlay) {return;}
       cleanup();
     }
 
@@ -148,7 +142,6 @@
       }, 0);
     }
 
-    overlay.addEventListener("click", handleOverlayClick);
     closeButton.addEventListener("click", handleCloseClick);
     window.addEventListener("keydown", handleKeydown);
     window.addEventListener("message", handleMessage);

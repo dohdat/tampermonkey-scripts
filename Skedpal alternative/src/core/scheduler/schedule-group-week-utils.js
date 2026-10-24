@@ -54,6 +54,50 @@ function isWithinScheduleGroupWindow(candidateStart, windowStart, windowDays) {
   return diffDays >= 0 && diffDays < windowDays;
 }
 
+function assignRecurringPlanKeys(entries, groupId, planKeyByCandidateKey) {
+  const entriesByDate = new Map();
+  entries.forEach((entry) => {
+    const dateKey = getLocalDateKey(entry.placementStart);
+    if (!dateKey) {return;}
+    if (!entriesByDate.has(dateKey)) {
+      entriesByDate.set(dateKey, []);
+    }
+    entriesByDate.get(dateKey).push(entry);
+  });
+  entriesByDate.forEach((dateEntries, dateKey) => {
+    if (dateEntries.length < TWO) {return;}
+    const planKey = `${groupId}::${dateKey}::recurring`;
+    dateEntries.forEach((entry) => {
+      planKeyByCandidateKey.set(entry.candidateKey, planKey);
+    });
+  });
+}
+
+function assignWindowPlanKeys(entries, groupId, windowDays, planKeyByCandidateKey) {
+  const sorted = entries
+    .slice()
+    .sort((a, b) => a.placementStart.getTime() - b.placementStart.getTime());
+  let windowStart = null;
+  let windowEntries = [];
+  const flushWindow = () => {
+    if (windowEntries.length < TWO || !windowStart) {return;}
+    const groupWindowKey = `${groupId}::${getLocalDateKey(windowStart)}::${windowDays}`;
+    windowEntries.forEach((entry) => {
+      planKeyByCandidateKey.set(entry.candidateKey, groupWindowKey);
+    });
+  };
+  sorted.forEach((entry) => {
+    if (!windowStart || !isWithinScheduleGroupWindow(entry.placementStart, windowStart, windowDays)) {
+      flushWindow();
+      windowStart = entry.placementStart;
+      windowEntries = [entry];
+      return;
+    }
+    windowEntries.push(entry);
+  });
+  flushWindow();
+}
+
 function buildScheduleGroupPlanKeyMap(
   candidates,
   naturalScheduled,
@@ -71,32 +115,15 @@ function buildScheduleGroupPlanKeyMap(
     if (!candidatesByGroup.has(groupId)) {
       candidatesByGroup.set(groupId, []);
     }
-    candidatesByGroup.get(groupId).push({ candidateKey, placementStart });
+    candidatesByGroup.get(groupId).push({ candidate, candidateKey, placementStart });
   });
   const planKeyByCandidateKey = new Map();
   candidatesByGroup.forEach((entries, groupId) => {
-    const sorted = entries
-      .slice()
-      .sort((a, b) => a.placementStart.getTime() - b.placementStart.getTime());
-    let windowStart = null;
-    let windowEntries = [];
-    const flushWindow = () => {
-      if (windowEntries.length < TWO || !windowStart) {return;}
-      const groupWindowKey = `${groupId}::${getLocalDateKey(windowStart)}::${windowDays}`;
-      windowEntries.forEach((entry) => {
-        planKeyByCandidateKey.set(entry.candidateKey, groupWindowKey);
-      });
-    };
-    sorted.forEach((entry) => {
-      if (!windowStart || !isWithinScheduleGroupWindow(entry.placementStart, windowStart, windowDays)) {
-        flushWindow();
-        windowStart = entry.placementStart;
-        windowEntries = [entry];
-        return;
-      }
-      windowEntries.push(entry);
-    });
-    flushWindow();
+    if (entries.some((entry) => entry.candidate?.isRepeating)) {
+      assignRecurringPlanKeys(entries, groupId, planKeyByCandidateKey);
+      return;
+    }
+    assignWindowPlanKeys(entries, groupId, windowDays, planKeyByCandidateKey);
   });
   return planKeyByCandidateKey;
 }

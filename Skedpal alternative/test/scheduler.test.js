@@ -455,6 +455,69 @@ describe("scheduler", () => {
     assert.strictEqual(byTask.get("group-early").end.getTime(), byTask.get("group-later").start.getTime());
   });
 
+  it("keeps recurring schedule group occurrences together only on their matching dates", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const tomorrow = shiftDate(now, 1, 8, 0);
+    const timeMaps = [{
+      id: "tm-1",
+      rules: [
+        { day: now.getDay(), startTime: "09:00", endTime: "10:00" },
+        { day: tomorrow.getDay(), startTime: "09:00", endTime: "10:00" }
+      ]
+    }];
+    const tasks = [
+      {
+        id: "daily-a",
+        title: "Daily A",
+        durationMin: 15,
+        minBlockMin: 15,
+        priority: 2,
+        timeMapIds: ["tm-1"],
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        scheduleGroupId: "daily-batch",
+        scheduleGroupName: "Daily batch"
+      },
+      {
+        id: "daily-b",
+        title: "Daily B",
+        durationMin: 15,
+        minBlockMin: 15,
+        priority: 1,
+        timeMapIds: ["tm-1"],
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        scheduleGroupId: "daily-batch",
+        scheduleGroupName: "Daily batch"
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      settings: { scheduleGroupWindowDays: 4 },
+      now
+    });
+
+    const placementsByDate = new Map();
+    result.scheduled.forEach((placement) => {
+      const dateKey = toLocalDateKey(placement.start);
+      if (!placementsByDate.has(dateKey)) {
+        placementsByDate.set(dateKey, []);
+      }
+      placementsByDate.get(dateKey).push(placement);
+    });
+    assert.strictEqual(result.unscheduled.length, 0);
+    assert.deepStrictEqual([...placementsByDate.keys()], [
+      toLocalDateKey(now),
+      toLocalDateKey(tomorrow)
+    ]);
+    placementsByDate.forEach((placements) => {
+      assert.strictEqual(placements.length, 2);
+      assert.strictEqual(placements[0].end.getTime(), placements[1].start.getTime());
+    });
+  });
+
   it("replans a group when earlier tasks consume the initial consecutive block", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [

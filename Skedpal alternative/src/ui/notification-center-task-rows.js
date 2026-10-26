@@ -469,16 +469,34 @@ function isSchedulingDisabledTask(task, schedulingDisabledTaskIds) {
   return Boolean(task?.id && schedulingDisabledTaskIds?.has(task.id));
 }
 
+function getOverdueDeadlineNotificationTask(task, tasksById) {
+  let notificationTask = task;
+  const visited = new Set([task?.id]);
+  let parentId = task?.subtaskParentId;
+  while (parentId && !visited.has(parentId)) {
+    visited.add(parentId);
+    const parent = tasksById.get(parentId);
+    if (!parent || parent.completed) {break;}
+    notificationTask = parent;
+    parentId = parent.subtaskParentId;
+  }
+  return notificationTask;
+}
+
 function appendOverdueDeadlineRows(tasks, rows, rowsById, nowTime) {
+  const tasksById = new Map(
+    (tasks || []).filter((task) => task?.id).map((task) => [task.id, task])
+  );
   (tasks || []).forEach((task) => {
     const overdueDeadlineSummary = buildOverdueDeadlineSummary(task, nowTime);
     if (!overdueDeadlineSummary) {return;}
-    const existing = rowsById.get(task?.id || "");
+    const notificationTask = getOverdueDeadlineNotificationTask(task, tasksById);
+    const existing = rowsById.get(notificationTask?.id || "");
     if (existing) {
       appendOverdueDeadlineSummary(existing, overdueDeadlineSummary);
       return;
     }
-    const overdueRow = buildReminderNotificationRow(task, {
+    const overdueRow = buildReminderNotificationRow(notificationTask, {
       earliestTime: overdueDeadlineSummary.deadlineTime
     });
     overdueRow.notificationTypes = [NOTIFICATION_TYPE_OVERDUE];
@@ -488,8 +506,8 @@ function appendOverdueDeadlineRows(tasks, rows, rowsById, nowTime) {
         ? new Date(overdueDeadlineSummary.deadlineTime).toISOString()
         : "";
     rows.push(overdueRow);
-    if (task?.id) {
-      rowsById.set(task.id, overdueRow);
+    if (notificationTask?.id) {
+      rowsById.set(notificationTask.id, overdueRow);
     }
   });
 }

@@ -332,6 +332,86 @@ describe("notification center task rows", () => {
     );
   });
 
+  it("shows overdue subtask deadlines on their active parent", () => {
+    const now = new Date(2026, 6, 21, 12, 0, 0);
+    const firstDeadline = new Date(2026, 6, 19, 17, 0, 0).toISOString();
+    const secondDeadline = new Date(2026, 6, 20, 17, 0, 0).toISOString();
+    const firstLabel = new Date(firstDeadline).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric"
+    });
+    const secondLabel = new Date(secondDeadline).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric"
+    });
+    const rows = getNotificationTaskRows([
+      {
+        id: "parent-task",
+        title: "File paperwork",
+        scheduleStatus: "unscheduled",
+        priority: 2,
+        durationMin: 30,
+        timeMapIds: [],
+        repeat: { type: "none" }
+      },
+      {
+        id: "first-child-task",
+        title: "Find forms",
+        deadline: firstDeadline,
+        subtaskParentId: "parent-task",
+        repeat: { type: "none" }
+      },
+      {
+        id: "second-child-task",
+        title: "Submit forms",
+        deadline: secondDeadline,
+        subtaskParentId: "parent-task",
+        repeat: { type: "none" }
+      }
+    ], { now });
+
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].id, "parent-task");
+    assert.strictEqual(rows[0].title, "File paperwork");
+    assert.deepStrictEqual(rows[0].notificationTypes, [NOTIFICATION_TYPE_OVERDUE]);
+    assert.deepStrictEqual(rows[0].notificationSummaryTexts, [
+      `Overdue: ${firstLabel}`,
+      `Overdue: ${secondLabel}`
+    ]);
+  });
+
+  it("shows nested overdue subtask deadlines on the top-level active parent", () => {
+    const now = new Date(2026, 6, 21, 12, 0, 0);
+    const overdueDeadline = new Date(2026, 6, 20, 17, 0, 0).toISOString();
+    const rows = getNotificationTaskRows([
+      {
+        id: "root-task",
+        title: "Release preparation",
+        repeat: { type: "none" }
+      },
+      {
+        id: "parent-task",
+        title: "Integration work",
+        deadline: overdueDeadline,
+        subtaskParentId: "root-task",
+        repeat: { type: "none" }
+      },
+      {
+        id: "child-task",
+        title: "Verify preview",
+        deadline: overdueDeadline,
+        subtaskParentId: "parent-task",
+        repeat: { type: "none" }
+      }
+    ], { now });
+
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].id, "root-task");
+    assert.strictEqual(rows[0].title, "Release preparation");
+  });
+
   it("merges overdue deadline notifications into existing task rows", () => {
     const now = new Date(2026, 6, 21, 12, 0, 0);
     const overdueDeadline = new Date(2026, 6, 20, 17, 0, 0).toISOString();

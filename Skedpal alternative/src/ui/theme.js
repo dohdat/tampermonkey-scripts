@@ -316,8 +316,8 @@ function buildThemePalette({ mode, page, panel, border, muted, text, accent, acc
     "--color-lime-200": accentSoft,
     "--color-lime-100": accentSoft,
     "--color-lime-400-rgb": accentRgb,
-    "--color-lime-500": accent,
-    "--color-lime-500-rgb": accentRgb
+    "--color-lime-500": mode === "light" ? accentSoft : accent,
+    "--color-lime-500-rgb": mode === "light" ? rgbFromHex(accentSoft) : accentRgb
   };
 }
 

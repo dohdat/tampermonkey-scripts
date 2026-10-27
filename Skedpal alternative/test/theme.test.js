@@ -89,6 +89,14 @@ describe("theme", () => {
     assert.ok(doc.getElementById("skedpal-theme").textContent.includes("--color-lime-400:#0284c7"));
   });
 
+  it("gives light-theme primary buttons a distinct hover color", () => {
+    THEME_OPTIONS
+      .filter((theme) => theme.mode === "light")
+      .forEach((theme) => {
+        assert.notStrictEqual(theme.vars["--color-lime-500"], theme.vars["--color-lime-400"]);
+      });
+  });
+
   it("defines a shared compact UI radius token", () => {
     assert.strictEqual(themeVars["--radius-ui-sm"], "6px");
   });

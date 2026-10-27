@@ -1,22 +1,29 @@
-import { REPORT_SECTION_OPTIONS } from "./constants.js";
+import { REPORT_SECTION_ICON_BY_ID, REPORT_SECTION_OPTIONS } from "./constants.js";
 
 function buildReportSectionButton(option, activeSectionId) {
   const isActive = option.id === activeSectionId;
   const button = document.createElement("button");
   button.type = "button";
   button.className = isActive
-    ? "w-full rounded-xl border-lime-400/60 bg-lime-400/10 px-3 py-2 text-left text-sm text-lime-200"
-    : "w-full rounded-xl border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100";
+    ? "inline-flex w-full items-center gap-2 rounded-xl border-lime-400/60 bg-lime-400/10 px-3 py-2 text-left text-sm text-lime-200"
+    : "inline-flex w-full items-center gap-2 rounded-xl border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100";
   button.setAttribute("data-test-skedpal", "report-section-button");
   button.setAttribute("data-report-section", option.id);
   button.setAttribute("aria-pressed", isActive ? "true" : "false");
   button.dataset.reportSection = option.id;
 
-  const label = document.createElement("div");
+  const icon = document.createElement("span");
+  icon.className = "inline-flex shrink-0";
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("data-test-skedpal", "report-section-nav-icon");
+  icon.innerHTML = REPORT_SECTION_ICON_BY_ID[option.id] || "";
+
+  const label = document.createElement("span");
   label.className = "font-semibold";
   label.setAttribute("data-test-skedpal", "report-section-label");
   label.textContent = option.label;
 
+  button.appendChild(icon);
   button.appendChild(label);
   return button;
 }

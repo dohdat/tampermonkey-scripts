@@ -1,5 +1,5 @@
 import { PRIORITY_MAX, PRIORITY_MIN } from "../constants.js";
-import { REPORT_PRIORITY_RGB_VAR_BY_VALUE } from "./constants.js";
+import { REPORT_PRIORITY_RGB_VAR_BY_VALUE, REPORT_ZONE_TASK_PREVIEW_COUNT } from "./constants.js";
 import { formatDurationLong } from "./duration-utils.js";
 import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
 
@@ -173,11 +173,45 @@ function buildZoneRow(row) {
   item.appendChild(header);
 
   const tasks = document.createElement("div");
-  tasks.className = "mt-2 flex min-h-8 flex-wrap gap-1.5 rounded-lg border border-dashed border-transparent px-1 py-1";
+  tasks.className = "mt-2 rounded-lg border border-dashed border-transparent px-1 py-1";
   tasks.setAttribute("data-test-skedpal", "report-zone-tasks");
-  row.tasks.forEach((task) => {
-    tasks.appendChild(buildZoneTaskChip(task));
+
+  const previewList = document.createElement("div");
+  previewList.className = "flex min-h-8 flex-wrap gap-1.5";
+  previewList.setAttribute("data-test-skedpal", "report-zone-preview");
+  const previewTasks = row.tasks.slice(0, REPORT_ZONE_TASK_PREVIEW_COUNT);
+  const hiddenTasks = row.tasks.slice(REPORT_ZONE_TASK_PREVIEW_COUNT);
+  previewTasks.forEach((task) => {
+    previewList.appendChild(buildZoneTaskChip(task));
   });
+  tasks.appendChild(previewList);
+
+  if (hiddenTasks.length) {
+    const moreWrap = document.createElement("div");
+    moreWrap.className = "mt-1 grid gap-1";
+    moreWrap.setAttribute("data-test-skedpal", "report-zone-more");
+
+    const moreList = document.createElement("div");
+    moreList.className = "hidden flex min-h-8 flex-wrap gap-1.5";
+    moreList.setAttribute("data-test-skedpal", "report-zone-more-list");
+    hiddenTasks.forEach((task) => {
+      moreList.appendChild(buildZoneTaskChip(task));
+    });
+
+    const toggleBtn = document.createElement("button");
+    toggleBtn.type = "button";
+    toggleBtn.className =
+      "justify-self-start rounded border-slate-700 bg-slate-900/50 px-1.5 py-0.5 text-xs text-slate-300 hover:border-lime-400/70";
+    toggleBtn.setAttribute("data-test-skedpal", "report-zone-more-toggle");
+    toggleBtn.setAttribute("data-report-zone-more-toggle", "true");
+    toggleBtn.setAttribute("aria-expanded", "false");
+    toggleBtn.dataset.hiddenCount = String(hiddenTasks.length);
+    toggleBtn.textContent = `+${hiddenTasks.length} more`;
+
+    moreWrap.appendChild(moreList);
+    moreWrap.appendChild(toggleBtn);
+    tasks.appendChild(moreWrap);
+  }
   item.appendChild(tasks);
   return item;
 }

@@ -91,10 +91,21 @@ export function handleReportTimeMapTaskClick(event) {
 }
 
 export function handleReportTimeMapMoreToggleClick(event) {
-  const btn = event.target.closest?.("[data-report-timemap-more-toggle]");
+  const btn = event.target.closest?.(
+    "[data-report-timemap-more-toggle],[data-report-zone-more-toggle]"
+  );
   if (!btn) {return false;}
-  const wrap = btn.closest?.('[data-test-skedpal="report-timemap-assigned-more"]');
-  const moreList = wrap?.querySelector?.('[data-test-skedpal="report-timemap-assigned-more-list"]');
+  const isZone = Boolean(btn.getAttribute("data-report-zone-more-toggle"));
+  const wrap = btn.closest?.(
+    isZone
+      ? '[data-test-skedpal="report-zone-more"]'
+      : '[data-test-skedpal="report-timemap-assigned-more"]'
+  );
+  const moreList = wrap?.querySelector?.(
+    isZone
+      ? '[data-test-skedpal="report-zone-more-list"]'
+      : '[data-test-skedpal="report-timemap-assigned-more-list"]'
+  );
   if (!moreList) {return true;}
   const hiddenCount = Number(btn.dataset.hiddenCount) || 0;
   const isExpanded = btn.getAttribute("aria-expanded") === "true";

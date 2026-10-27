@@ -1004,7 +1004,7 @@ describe("app shell layout", () => {
     const navSource = readProjectFile("src", "ui", "settings-section-nav.js");
 
     assert.ok(markup.includes('data-test-skedpal="settings-section-layout"'));
-    assert.ok(indexMarkup.includes('href="../styles/tailwind.css?v=theme-light-settings-v2"'));
+    assert.ok(indexMarkup.includes('href="../styles/tailwind.css?v=theme-light-settings-v4"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-sidebar"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-nav"'));
     assert.ok(!markup.includes('data-settings-section="sections"'));
@@ -1016,6 +1016,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-settings-section="general"'));
     assert.ok(markup.includes('data-settings-section="theme"'));
     assert.ok(constantsSource.includes("export const SETTINGS_SECTION_ICON_BY_ID"));
+    assert.ok(constantsSource.includes("export const REPORT_SECTION_ICON_BY_ID"));
     assert.ok(navSource.includes('data-test-skedpal", "settings-section-nav-icon"'));
     assert.ok(navSource.includes('data-test-skedpal", "settings-section-nav-label"'));
     assert.ok(markup.includes('class="hidden w-full rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"\n                data-test-skedpal="settings-section-button"\n                data-settings-section="skills"\n                aria-pressed="false"\n                hidden'));
@@ -1074,8 +1075,15 @@ describe("app shell layout", () => {
     assert.ok(styles.includes('[data-test-skedpal="settings-section-button"][aria-pressed="false"]:hover'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .settings-general-card{border-color:rgba(var(--color-slate-700-rgb),.38);'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .calendar-event--external{background:rgba(var(--color-amber-400-rgb),.22);border-color:rgba(var(--color-amber-400-rgb),.76);color:var(--color-amber-900)}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] .calendar-event-delete{background:rgba(var(--color-slate-980-rgb),.88);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-red-400-rgb),.18),0 var(--size-3px) var(--size-8px) rgba(var(--color-black-rgb),.12)}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] .calendar-event-delete:hover{box-shadow:0 0 0 var(--size-1px) rgba(var(--color-red-400-rgb),.28),0 var(--size-4px) var(--size-10px) rgba(var(--color-black-rgb),.16)}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="task-title-link"]:hover,:root[data-theme-mode="light"] [data-test-skedpal="task-title-link"]:focus-visible{color:var(--color-slate-100)!important}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="report-section-button"][aria-pressed="false"]{border-color:rgba(var(--color-slate-700-rgb),.32)!important;background-color:rgba(var(--color-slate-980-rgb),.2);color:var(--color-slate-300)}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="report-section-button"][aria-pressed="true"]{border-color:rgba(var(--color-lime-400-rgb),.64)!important;background-color:rgba(var(--color-lime-400-rgb),.13)!important;color:var(--color-lime-200)!important;box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.18),0 12px 24px rgba(var(--color-black-rgb),.16)}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="report-section-button"][aria-pressed="false"]:hover,:root[data-theme-mode="light"] [data-test-skedpal="report-section-button"][aria-pressed="false"]:focus-visible{color:var(--color-slate-100)!important}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="timemap-skip-holidays-badge"]{border-color:rgba(var(--color-sky-400-rgb),.72)!important;background-color:rgba(var(--color-sky-400-rgb),.18)!important;color:var(--color-slate-100)!important}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] .timemap-editor-config [data-test-skedpal="timemap-set-default-label"],:root[data-theme-mode="light"] .timemap-editor-config [data-test-skedpal="timemap-skip-holidays-label"]{border-color:rgba(var(--color-slate-700-rgb),.4)!important;background-color:rgba(var(--color-slate-980-rgb),.16)!important;color:var(--color-slate-100)!important}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] .timemap-editor-config [data-test-skedpal="timemap-set-default-label"]:has(input:checked),:root[data-theme-mode="light"] .timemap-editor-config [data-test-skedpal="timemap-skip-holidays-label"]:has(input:checked){border-color:rgba(var(--color-lime-400-rgb),.64)!important;background-color:rgba(var(--color-lime-400-rgb),.14)!important}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="settings-section-button"][aria-pressed="false"]{border-color:rgba(var(--color-slate-700-rgb),.32)!important;'));
     assert.ok(styles.includes('.bg-slate-950\\/50{background-color:rgba(var(--color-slate-980-rgb),.5)}'));
     assert.ok(styles.includes('.hover\\:text-slate-100:hover{color:var(--color-slate-100)!important}'));

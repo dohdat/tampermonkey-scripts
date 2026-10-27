@@ -220,6 +220,7 @@ describe("report render", () => {
     assert.strictEqual(sectionButtons.length, 5);
     assert.strictEqual(sectionButtons[0].dataset.reportSection, "timemaps");
     assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "true");
+    assert.ok(findByTestAttr(sectionButtons[0], "report-section-nav-icon")?.innerHTML.includes("<svg"));
     assert.strictEqual(sectionButtons[1].dataset.reportSection, "zones");
     assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
     assert.strictEqual(sectionButtons[2].dataset.reportSection, "repeats");
@@ -228,6 +229,7 @@ describe("report render", () => {
     assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "false");
     assert.strictEqual(sectionButtons[4].dataset.reportSection, "task-batches");
     assert.strictEqual(sectionButtons[4].attributes["aria-pressed"], "false");
+    assert.strictEqual(findAllByTestAttr(domRefs.reportList, "report-section-nav-icon").length, 5);
     assert.strictEqual(domRefs.reportBadge.textContent, "");
     assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), true);
   });
@@ -330,6 +332,38 @@ describe("report render", () => {
     assert.strictEqual(chips[0].draggable, false);
     assert.strictEqual(chips[0].dataset.zoneTaskId, "");
     assert.strictEqual(chips[0].dataset.priority, "0");
+  });
+
+  it("collapses long zone task lists behind a more expander", () => {
+    const card = buildZonesReportCard([
+      {
+        zoneId: "deep",
+        zoneName: "Deep Work",
+        capLabel: "3h/day / No week cap",
+        taskCount: 4,
+        totalDurationMin: 120,
+        tasks: [
+          { id: "task-1", title: "Task 1", priority: 1 },
+          { id: "task-2", title: "Task 2", priority: 1 },
+          { id: "task-3", title: "Task 3", priority: 1 },
+          { id: "task-4", title: "Task 4", priority: 1 }
+        ]
+      }
+    ]);
+    const previewList = findByTestAttr(card, "report-zone-preview");
+    const moreWrap = findByTestAttr(card, "report-zone-more");
+    const moreList = findByTestAttr(card, "report-zone-more-list");
+    const moreToggle = findByTestAttr(card, "report-zone-more-toggle");
+
+    assert.ok(previewList);
+    assert.ok(moreWrap);
+    assert.ok(moreList);
+    assert.ok(moreToggle);
+    assert.strictEqual(previewList.children.length, 3);
+    assert.strictEqual(moreList.children.length, 1);
+    assert.strictEqual(moreToggle.textContent, "+1 more");
+    assert.strictEqual(moreToggle.attributes["aria-expanded"], "false");
+
   });
 
   it("renders task batches from schedule groups", () => {

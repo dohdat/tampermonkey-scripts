@@ -189,5 +189,7 @@ describe("animation styles", () => {
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="day"] .calendar-event--task .calendar-event-complete,'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="three"] .calendar-event--task .calendar-event-complete{top:calc(var(--space-0-35) - var(--size-2px))}'));
     assert.ok(css.includes('.calendar-event{position:absolute;z-index:1;'));
+    assert.ok(css.includes(".calendar-event-complete__icon{display:inline-flex;align-items:center;justify-content:center;transition:opacity var(--motion-base) ease}"));
+    assert.ok(!css.includes(".calendar-event-complete__icon--hover{position:absolute;inset:0;opacity:0;transform:scale(.72)}"));
   });
 });

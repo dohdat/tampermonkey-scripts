@@ -950,6 +950,8 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".task-action-menu-item:hover,.task-action-menu-item:focus-visible,.task-action-menu-item.task-actions-submenu-toggle-open{border-color:transparent!important;background:rgba(var(--color-lime-400-rgb),.12)!important;outline:none}")
     );
+    assert.ok(css.includes(':root[data-theme-mode="light"] [data-task-menu-move-search-text][aria-pressed="true"]{border-color:rgba(var(--color-lime-400-rgb),.64)!important;background-color:rgba(var(--color-lime-400-rgb),.14)!important;color:var(--color-slate-100)!important}'));
+    assert.ok(css.includes(':root[data-theme-mode="light"] [data-task-menu-move-search-text][aria-pressed="true"] [data-test-skedpal$="-check"]{color:var(--color-slate-100)!important}'));
     assert.ok(
       css.includes(".task-action-menu-item:focus-visible{box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.28)}")
     );
@@ -1069,6 +1071,7 @@ describe("app shell layout", () => {
     assert.ok(styles.includes(':root[data-theme-mode="light"] .settings-general-card{border-color:rgba(var(--color-slate-700-rgb),.38);'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .calendar-event--external{background:rgba(var(--color-amber-400-rgb),.22);border-color:rgba(var(--color-amber-400-rgb),.76);color:var(--color-amber-900)}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="task-title-link"]:hover,:root[data-theme-mode="light"] [data-test-skedpal="task-title-link"]:focus-visible{color:var(--color-slate-100)!important}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="report-section-button"][aria-pressed="false"]:hover,:root[data-theme-mode="light"] [data-test-skedpal="report-section-button"][aria-pressed="false"]:focus-visible{color:var(--color-slate-100)!important}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="settings-section-button"][aria-pressed="false"]{border-color:rgba(var(--color-slate-700-rgb),.32)!important;'));
     assert.ok(styles.includes('.bg-slate-950\\/50{background-color:rgba(var(--color-slate-980-rgb),.5)}'));
     assert.ok(styles.includes('.hover\\:text-slate-100:hover{color:var(--color-slate-100)!important}'));

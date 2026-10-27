@@ -997,12 +997,14 @@ describe("app shell layout", () => {
   });
 
   it("splits settings into a left nav with sections folded into general", () => {
+    const indexMarkup = readProjectFile("pages", "index.html");
     const markup = readProjectFile("pages", "partials", "app-shell.html").replace(/\r\n/g, "\n");
     const styles = readProjectFile("styles", "tailwind.input.css");
     const constantsSource = readProjectFile("src", "ui", "constants.js");
     const navSource = readProjectFile("src", "ui", "settings-section-nav.js");
 
     assert.ok(markup.includes('data-test-skedpal="settings-section-layout"'));
+    assert.ok(indexMarkup.includes('href="../styles/tailwind.css?v=theme-light-settings-v2"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-sidebar"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-nav"'));
     assert.ok(!markup.includes('data-settings-section="sections"'));
@@ -1066,6 +1068,8 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('class="settings-general-section-row" data-test-skedpal="settings-sections-grid"'));
     assert.ok(markup.includes('data-test-skedpal="settings-reschedule-panel"'));
     assert.ok(styles.includes('[data-test-skedpal="settings-section-sidebar"]{position:sticky;top:var(--space-1);'));
+    assert.ok(styles.includes('[data-test-skedpal="settings-section-button"]{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-0-75);min-width:0;padding:var(--space-0-75) var(--space-1);border-radius:var(--radius-ui-sm);font-size:var(--font-size-base);'));
+    assert.ok(styles.includes('[data-test-skedpal="settings-section-button"].hidden{display:none!important}'));
     assert.ok(styles.includes('[data-test-skedpal="settings-theme-panel"]:not(.hidden){display:grid}'));
     assert.ok(styles.includes('[data-test-skedpal="settings-section-button"][aria-pressed="false"]:hover'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .settings-general-card{border-color:rgba(var(--color-slate-700-rgb),.38);'));

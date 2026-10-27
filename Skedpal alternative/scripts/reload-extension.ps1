@@ -214,11 +214,12 @@ $openArguments = @(
 
 if (-not $SkipPin) {
   $OpenUrl = Add-UrlQueryParameter -Url $OpenUrl -Name "pinTab" -Value "1"
-  $openArguments = @(
-    "--profile-directory=`"$ProfileName`"",
-    $OpenUrl
-  )
 }
+$OpenUrl = Add-UrlQueryParameter -Url $OpenUrl -Name "reloadToken" -Value ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
+$openArguments = @(
+  "--profile-directory=`"$ProfileName`"",
+  $OpenUrl
+)
 
 if ($DryRun) {
   Write-Output "Chrome: $ChromePath"

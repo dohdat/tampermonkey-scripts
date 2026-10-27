@@ -142,6 +142,8 @@ describe("extension reload helper", () => {
     assert.match(script, /--profile-directory/);
     assert.match(script, /pages\/index\.html\?view=calendar/);
     assert.match(script, /pinTab/);
+    assert.match(script, /reloadToken/);
+    assert.match(script, /ToUnixTimeMilliseconds/);
     assert.match(script, /Add-UrlQueryParameter/);
     assert.match(script, /\[switch\]\$SkipPin/);
     assert.match(script, /Start-Sleep -Milliseconds \$ReopenDelayMilliseconds/);

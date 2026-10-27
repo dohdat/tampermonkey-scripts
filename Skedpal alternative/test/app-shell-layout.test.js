@@ -938,10 +938,10 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
-      css.includes(':root[data-theme-mode="light"] .sidebar-fav-item:hover,:root[data-theme-mode="light"] .sidebar-fav-item:focus-visible{background:rgba(var(--color-slate-700-rgb),.08);color:var(--color-slate-100);box-shadow:none;outline:none}')
+      css.includes(':root[data-theme-mode="light"] .sidebar-fav-item:hover,:root[data-theme-mode="light"] .sidebar-fav-item:focus-visible{background:rgba(var(--color-lime-400-rgb),.08);color:var(--color-slate-100);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.22);outline:none}')
     );
     assert.ok(
-      css.includes(':root[data-theme-mode="light"] .sidebar-fav-item.is-active,:root[data-theme-mode="light"] .sidebar-fav-group-header.is-active{box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-slate-700-rgb),.12)}')
+      css.includes(':root[data-theme-mode="light"] .sidebar-fav-item.is-active,:root[data-theme-mode="light"] .sidebar-fav-group-header.is-active{background:rgba(var(--color-lime-400-rgb),.14);color:var(--color-slate-100);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.34)}')
     );
   });
 

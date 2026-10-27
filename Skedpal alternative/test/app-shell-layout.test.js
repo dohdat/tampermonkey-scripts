@@ -28,7 +28,7 @@ describe("app shell layout", () => {
       css.includes("@media (max-width:95.9375rem){")
     );
     assert.ok(
-      css.includes(".sidebar{position:fixed;left:0;top:0;z-index:var(--z-modal);transform:translate3d(-100%,0,0);will-change:transform;backface-visibility:hidden;contain:paint}")
+      css.includes(".sidebar{position:fixed;left:0;top:0;z-index:var(--z-modal);height:100dvh;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;transform:translate3d(-100%,0,0);will-change:transform;backface-visibility:hidden;contain:paint}")
     );
     assert.ok(
       css.includes(".sidebar-backdrop{display:block;position:fixed;inset:0;background:rgba(var(--color-slate-980-rgb), .78);z-index:calc(var(--z-modal) - 1);opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--motion-base) ease,visibility 0s linear var(--motion-base);will-change:opacity}")

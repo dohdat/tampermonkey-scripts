@@ -1855,7 +1855,7 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 .favorite-context-menu__item{display:flex;align-items:center;gap:var(--space-0-45);width:100%;min-height:2rem;border:0;border-radius:var(--radius-ui-sm);padding:0 var(--space-0-5);color:var(--color-lime-300);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);text-align:left;background:transparent}
 .favorite-context-menu__item:hover,.favorite-context-menu__item:focus-visible{background:rgba(var(--color-lime-400-rgb), .12);color:var(--color-lime-200);outline:none}
 @media (max-width:95.9375rem){
-  .sidebar{position:fixed;left:0;top:0;z-index:var(--z-modal);transform:translate3d(-100%,0,0);will-change:transform;backface-visibility:hidden;contain:paint}
+  .sidebar{position:fixed;left:0;top:0;z-index:var(--z-modal);height:100dvh;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;transform:translate3d(-100%,0,0);will-change:transform;backface-visibility:hidden;contain:paint}
   .sidebar-toggle{display:inline-flex}
   .header-notification-toggle{display:inline-flex}
   .sidebar-backdrop{display:block;position:fixed;inset:0;background:rgba(var(--color-slate-980-rgb), .78);z-index:calc(var(--z-modal) - 1);opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--motion-base) ease,visibility 0s linear var(--motion-base);will-change:opacity}

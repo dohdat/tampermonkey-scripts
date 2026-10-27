@@ -583,7 +583,7 @@ function initBackupSettings() {
 export async function initSettings(prefetchedSettings) {
   const settings = prefetchedSettings || (await getSettings());
   state.settingsCache = { ...DEFAULT_SETTINGS, ...settings };
-  applyTheme(globalThis.document?.documentElement || null, state.settingsCache.themeId);
+  applyTheme(globalThis.document?.documentElement || null, state.settingsCache.themeId, state.settingsCache.priorityColors);
   applyAnimationsPreference();
   try {
     state.googleCalendarListCache = await loadCalendarListCache();

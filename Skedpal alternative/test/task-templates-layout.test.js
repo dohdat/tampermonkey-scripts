@@ -30,7 +30,7 @@ describe("task templates layout", () => {
     );
     assert.ok(source.includes('"task-title-row title-hover-group"'));
     assert.ok(source.includes('"task-title-cluster"'));
-    assert.ok(source.includes("task-title-main ${isSubtask ? \"text-sm\" : \"text-base\"}"));
+    assert.ok(source.includes('task-title-main text-sm'));
     assert.ok(source.includes('"task-title-text"'));
     assert.ok(!source.includes('surface.style.padding = "var(--space-0-55)"'));
     assert.ok(source.includes('"title-icon-btn task-drag-handle cursor-all-scroll"'));

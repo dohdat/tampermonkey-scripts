@@ -4,14 +4,6 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Personal SkedPal Scheduler</title>
-    <style id="skedpal-theme">
-      :root{}
-    </style>
-    <style id="skedpal-bootstrap-style">
-      html,body{background:var(--skedpal-bootstrap-page,var(--color-slate-950,#09090b))!important;}
-      body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],
-      body[data-skedpal-booting="true"] [data-test-skedpal="floating-actions"]{visibility:hidden;opacity:0;pointer-events:none;}
-    </style>
     <script>
       (() => {
         const pagesByThemeId = {
@@ -27,11 +19,20 @@
           root.dataset.themeMode = "light";
           root.classList.remove("dark");
           root.style.setProperty("--skedpal-bootstrap-page", page);
+          root.style.backgroundColor = page;
         } catch {
           // Theme persistence in IndexedDB remains authoritative when storage is unavailable.
         }
       })();
     </script>
+    <style id="skedpal-theme">
+      :root{}
+    </style>
+    <style id="skedpal-bootstrap-style">
+      html,body{background:var(--skedpal-bootstrap-page,var(--color-slate-950,#09090b))!important;}
+      body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],
+      body[data-skedpal-booting="true"] [data-test-skedpal="floating-actions"]{visibility:hidden;opacity:0;pointer-events:none;}
+    </style>
     <link rel="stylesheet" href="../vendor/lightgallery/css/lightgallery-bundle.min.css" />
     <link rel="stylesheet" href="../styles/tailwind.css?v=theme-light-settings-v4" />
   </head>
@@ -169,7 +170,7 @@
           </svg>
         </span>
         <span class="relative inline-flex items-start pr-3" data-test-skedpal="nav-report-wrap">
-          <span class="sidebar-label" data-test-skedpal="nav-report">Report</span>
+          <span class="sidebar-label" data-test-skedpal="nav-report">Organization</span>
           <span
             class="absolute -top-2 left-full hidden flex h-[18px] min-w-[18px] -translate-x-1/2 items-center justify-center rounded-full bg-[color:var(--color-orange-500)] px-1 text-[10px] font-semibold text-white"
             data-test-skedpal="nav-report-badge"
@@ -1146,9 +1147,9 @@
         <div class="rounded-2xl border-slate-800 bg-slate-900/70 p-4 shadow-lg space-y-3" data-test-skedpal="report-shell">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-base font-semibold" data-test-skedpal="report-title">Report</h3>
+              <h3 class="text-base font-semibold" data-test-skedpal="report-title">Organization</h3>
                 <p class="text-xs text-slate-400" data-test-skedpal="report-subtitle">
-                  Review tasks with missed repeats or missing schedules, sorted by the most missed runs.
+                  Manage TimeMaps, zones, task batches, repeats, and reminders.
                 </p>
             </div>
           </div>
@@ -1697,6 +1698,17 @@
                   <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-ember" aria-pressed="false">Ember</button>
                 </div>
               </div>
+              <div class="settings-theme-group" data-test-skedpal="settings-theme-priority-group">
+                <h3 class="settings-theme-group__title" data-test-skedpal="settings-theme-priority-title">Priority colors</h3>
+                <p class="settings-theme-panel__subtitle">Choose the colors used when task cards use priority colors.</p>
+                <div class="settings-theme-priority-grid" data-test-skedpal="settings-theme-priority-options">
+                  <label class="settings-theme-priority-option">P1<input type="color" value="#e41e40" data-priority-color="5" data-test-skedpal="priority-color-5" aria-label="Priority 1 color" /></label>
+                  <label class="settings-theme-priority-option">P2<input type="color" value="#fbbf25" data-priority-color="4" data-test-skedpal="priority-color-4" aria-label="Priority 2 color" /></label>
+                  <label class="settings-theme-priority-option">P3<input type="color" value="#38bdf9" data-priority-color="3" data-test-skedpal="priority-color-3" aria-label="Priority 3 color" /></label>
+                  <label class="settings-theme-priority-option">P4<input type="color" value="#a3e635" data-priority-color="2" data-test-skedpal="priority-color-2" aria-label="Priority 4 color" /></label>
+                  <label class="settings-theme-priority-option">P5<input type="color" value="#22c55f" data-priority-color="1" data-test-skedpal="priority-color-1" aria-label="Priority 5 color" /></label>
+                </div>
+              </div>
             </section>
             <div class="hidden px-4 py-3" data-test-skedpal="settings-timemaps" data-settings-panel="timemaps">
               <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start" data-test-skedpal="timemaps-grid">
@@ -2149,7 +2161,7 @@
                       <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="task-batch-new-icon">
                         <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
                       </svg>
-                      <span data-test-skedpal="task-batch-new-label">Add task batch</span>
+                      <span data-test-skedpal="task-batch-new-label">Add Task Batch</span>
                     </button>
                   </div>
                   <p class="text-xs text-slate-400" data-test-skedpal="task-batches-subtitle">Keep related tasks scheduled together.</p>

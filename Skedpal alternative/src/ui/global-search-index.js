@@ -205,10 +205,10 @@ function buildNavigationEntries() {
       id: "view:report",
       kind: "view",
       group: "Navigation",
-      title: "Go to Report",
-      subtitle: "Review missed work, repeats, and reminders",
+      title: "Go to Organization",
+      subtitle: "Manage TimeMaps, zones, task batches, repeats, and reminders",
       iconSvg: sparklesIconSvg,
-      keywords: "report analytics timemaps repeats reminders navigation",
+      keywords: "organization report analytics timemaps zones task batches repeats reminders navigation",
       weight: SEARCH_WEIGHT_BASE.navigation,
       payload: { viewId: "report" }
     }),
@@ -245,10 +245,10 @@ function buildReportEntries() {
     buildGlobalSearchEntry({
       id: `report:${option.id}`,
       kind: "report-section",
-      group: "Reports",
+      group: "Organization",
       title: option.label,
-      subtitle: "Report section",
-      keywords: `${option.label} report analytics`,
+      subtitle: "Organization section",
+      keywords: `${option.label} organization report analytics`,
       weight: SEARCH_WEIGHT_BASE.report - index,
       payload: { sectionId: option.id }
     })

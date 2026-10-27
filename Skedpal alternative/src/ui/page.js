@@ -128,7 +128,7 @@ function markPageBooted() {
   scheduleFrame(() => waitForStableRender());
 }
 
-applyTheme();
+applyTheme(document.documentElement, document.documentElement.dataset.themeId);
 initSidebarVersion();
 pinCurrentExtensionTabFromUrl();
 initViewFromUrl(parseViewFromUrl);

@@ -16,8 +16,9 @@ class FakeElement {
 }
 
 class FakeDocument {
-  constructor(buttons = []) {
+  constructor(buttons = [], priorityInputs = []) {
     this.buttons = buttons;
+    this.priorityInputs = priorityInputs;
     this.listeners = {};
     this.head = new FakeElement();
     this.head.children = [];
@@ -32,7 +33,8 @@ class FakeDocument {
   }
 
   querySelectorAll(selector) {
-    return selector === "[data-theme-option]" ? this.buttons : [];
+    if (selector === "[data-theme-option]") {return this.buttons;}
+    return selector === "[data-priority-color]" ? this.priorityInputs : [];
   }
 
   addEventListener(type, handler) {
@@ -60,6 +62,13 @@ function createThemeButton(themeId) {
   return button;
 }
 
+function createPriorityInput(priority, value = "#000000") {
+  const input = new FakeElement();
+  input.dataset.priorityColor = priority;
+  input.value = value;
+  return input;
+}
+
 FakeElement.prototype.appendChild = function appendChild(child) {
   this.children.push(child);
   return child;
@@ -69,6 +78,7 @@ const { state } = await import("../src/ui/state/page-state.js");
 const {
   applyThemePreference,
   initThemeSettings,
+  syncPriorityColorSettingUi,
   syncThemeSettingUi
 } = await import("../src/ui/settings-theme.js");
 
@@ -109,6 +119,23 @@ describe("settings theme", () => {
     assert.strictEqual(buttons[1].attributes["aria-pressed"], "true");
     cleanup();
     assert.strictEqual(root.listeners.click, undefined);
+  });
+
+  it("applies and persists custom priority colors", () => {
+    const priorityInputs = [createPriorityInput("5")];
+    root = new FakeDocument(buttons, priorityInputs);
+    state.settingsCache = { themeId: "dark-graphite", priorityColors: {} };
+    const saved = [];
+    const cleanup = initThemeSettings((partial, message) => saved.push([partial, message]), root);
+
+    priorityInputs[0].value = "#123456";
+    root.listeners.input({ target: { closest: () => priorityInputs[0] } });
+
+    assert.strictEqual(syncPriorityColorSettingUi({ 5: "#123456" }, root)[5], "#123456");
+    assert.strictEqual(state.settingsCache.priorityColors[5], "#123456");
+    assert.ok(saved.some(([partial]) => partial.priorityColors?.[5] === "#123456"));
+    assert.ok(root.getElementById("skedpal-theme").textContent.includes("--color-priority-5:#123456"));
+    cleanup();
   });
 
   it("ignores clicks outside a theme option and tolerates missing roots", () => {

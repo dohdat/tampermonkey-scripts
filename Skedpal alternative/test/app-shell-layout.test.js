@@ -1072,6 +1072,11 @@ describe("app shell layout", () => {
     assert.ok(styles.includes('[data-test-skedpal="settings-section-button"]{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-0-75);min-width:0;padding:var(--space-0-75) var(--space-1);border-radius:var(--radius-ui-sm);font-size:var(--font-size-base);'));
     assert.ok(styles.includes('[data-test-skedpal="settings-section-button"].hidden{display:none!important}'));
     assert.ok(styles.includes('[data-test-skedpal="settings-theme-panel"]:not(.hidden){display:grid}'));
+    assert.ok(markup.includes('data-test-skedpal="settings-theme-priority-group"'));
+    assert.ok(markup.includes('data-priority-color="5"'));
+    assert.ok(styles.includes('.settings-theme-priority-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));'));
+    assert.ok(styles.includes('.settings-theme-option:hover{border-color:var(--theme-preview-accent)!important;background:var(--color-slate-900)!important}'));
+    assert.ok(!styles.includes('.settings-theme-option:hover{border-color:var(--theme-preview-accent)!important;background:var(--color-slate-900)!important;transform:translateY(-1px)}'));
     assert.ok(styles.includes('[data-test-skedpal="settings-section-button"][aria-pressed="false"]:hover'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .settings-general-card{border-color:rgba(var(--color-slate-700-rgb),.38);'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .calendar-event--external{background:rgba(var(--color-amber-400-rgb),.22);border-color:rgba(var(--color-amber-400-rgb),.76);color:var(--color-amber-900)}'));
@@ -1081,6 +1086,13 @@ describe("app shell layout", () => {
     assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="report-section-button"][aria-pressed="false"]{border-color:rgba(var(--color-slate-700-rgb),.32)!important;background-color:rgba(var(--color-slate-980-rgb),.2);color:var(--color-slate-300)}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="report-section-button"][aria-pressed="true"]{border-color:rgba(var(--color-lime-400-rgb),.64)!important;background-color:rgba(var(--color-lime-400-rgb),.13)!important;color:var(--color-lime-200)!important;box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.18),0 12px 24px rgba(var(--color-black-rgb),.16)}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="report-section-button"][aria-pressed="false"]:hover,:root[data-theme-mode="light"] [data-test-skedpal="report-section-button"][aria-pressed="false"]:focus-visible{color:var(--color-slate-100)!important}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] .task-actions-submenu .task-action-menu-item[aria-pressed="true"]{border-color:rgba(var(--color-lime-400-rgb),.64)!important;background-color:rgba(var(--color-lime-400-rgb),.14)!important;color:var(--color-slate-100)!important}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="task-reminder-days-wrap"],:root[data-theme-mode="light"] [data-test-skedpal="task-reminder-custom-wrap"],:root[data-theme-mode="light"] [data-test-skedpal="task-reminder-repeat-wrap"],:root[data-theme-mode="light"] [data-test-skedpal="task-reminder-existing"]{border-color:rgba(var(--color-slate-700-rgb),.32)!important;background-color:rgba(var(--color-slate-980-rgb),.2)!important;color:var(--color-slate-100)}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="task-reminder-day-option"],:root[data-theme-mode="light"] [data-test-skedpal="task-reminder-existing-item"]{border-color:rgba(var(--color-slate-700-rgb),.32)!important;background-color:rgba(var(--color-slate-980-rgb),.72)!important;color:var(--color-slate-100)!important}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="task-reminder-custom"],:root[data-theme-mode="light"] [data-test-skedpal="task-reminder-repeat-custom"]{border-color:rgba(var(--color-slate-700-rgb),.4)!important;background-color:rgba(var(--color-slate-980-rgb),.72)!important;color:var(--color-slate-100)!important}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="task-add-button"]{border-color:rgba(var(--color-slate-700-rgb),.32)!important;background-color:rgba(var(--color-slate-800-rgb),.72)!important;color:var(--color-slate-500)!important}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="task-add-button"]:hover,:root[data-theme-mode="light"] [data-test-skedpal="task-add-button"]:focus-visible{border-color:rgba(var(--color-lime-400-rgb),.64)!important;background-color:rgba(var(--color-lime-400-rgb),.13)!important;color:var(--color-lime-200)!important;outline:none}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="task-add-button"] [data-test-skedpal="task-add-icon"]{color:inherit!important}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="timemap-skip-holidays-badge"]{border-color:rgba(var(--color-sky-400-rgb),.72)!important;background-color:rgba(var(--color-sky-400-rgb),.18)!important;color:var(--color-slate-100)!important}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .timemap-editor-config [data-test-skedpal="timemap-set-default-label"],:root[data-theme-mode="light"] .timemap-editor-config [data-test-skedpal="timemap-skip-holidays-label"]{border-color:rgba(var(--color-slate-700-rgb),.4)!important;background-color:rgba(var(--color-slate-980-rgb),.16)!important;color:var(--color-slate-100)!important}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .timemap-editor-config [data-test-skedpal="timemap-set-default-label"]:has(input:checked),:root[data-theme-mode="light"] .timemap-editor-config [data-test-skedpal="timemap-skip-holidays-label"]:has(input:checked){border-color:rgba(var(--color-lime-400-rgb),.64)!important;background-color:rgba(var(--color-lime-400-rgb),.14)!important}'));
@@ -1090,6 +1102,17 @@ describe("app shell layout", () => {
     assert.ok(styles.includes('.bg-slate-950\\/60{background-color:rgba(var(--color-slate-980-rgb),.6)}'));
     assert.ok(styles.includes('[data-test-skedpal="section-chip"],'));
     assert.ok(styles.includes('[data-test-skedpal="section-new-name"]{border-radius:var(--radius-ui-sm)!important}'));
+  });
+
+  it("labels the organizational report workspace consistently", () => {
+    const indexMarkup = readProjectFile("pages", "index.html");
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+
+    [indexMarkup, markup].forEach((source) => {
+      assert.ok(source.includes('data-test-skedpal="nav-report">Organization</span>'));
+      assert.ok(source.includes('data-test-skedpal="report-title">Organization</h3>'));
+      assert.ok(source.includes("Manage TimeMaps, zones, task batches, repeats, and reminders."));
+    });
   });
 
   it("uses compact checkbox controls and holiday fallback options", () => {
@@ -1360,7 +1383,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-batches-grid"'));
     assert.ok(markup.includes('data-test-skedpal="task-batch-actions"'));
     assert.ok(markup.includes('data-test-skedpal="task-batch-new"'));
-    assert.ok(markup.includes("Add task batch"));
+    assert.ok(markup.includes("Add Task Batch"));
     const taskBatchesGridIndex = markup.indexOf('data-test-skedpal="task-batches-grid"');
     const taskBatchesActionsIndex = markup.indexOf('data-test-skedpal="task-batch-actions"', taskBatchesGridIndex);
     const taskBatchesSubtitleIndex = markup.indexOf('data-test-skedpal="task-batches-subtitle"', taskBatchesGridIndex);

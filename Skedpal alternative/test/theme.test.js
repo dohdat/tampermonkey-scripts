@@ -65,6 +65,14 @@ describe("theme", () => {
     assert.strictEqual(themeVars["--color-priority-5-rgb"], "228, 30, 63");
   });
 
+  it("overrides priority palette variables with saved custom colors", () => {
+    const doc = buildDocumentStub();
+    applyTheme(doc.documentElement, "light-daylight", { 5: "#123456" });
+
+    assert.ok(doc.getElementById("skedpal-theme").textContent.includes("--color-priority-5:#123456"));
+    assert.ok(doc.getElementById("skedpal-theme").textContent.includes("--color-priority-5-rgb:18, 52, 86"));
+  });
+
   it("offers six light themes and six dark themes", () => {
     assert.strictEqual(THEME_OPTIONS.filter((theme) => theme.mode === "light").length, 6);
     assert.strictEqual(THEME_OPTIONS.filter((theme) => theme.mode === "dark").length, 6);

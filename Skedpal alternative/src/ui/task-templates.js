@@ -302,7 +302,7 @@ function renderSubtaskTree(container, templateId, subtasks) {
 
 function buildTemplateTitle(template, subtaskCount, { isSubtask = false, showCount = true } = {}) {
   const titleWrap = document.createElement("h3");
-  titleWrap.className = `task-title-main ${isSubtask ? "text-sm" : "text-base"} ${
+  titleWrap.className = `task-title-main text-sm ${
     subtaskCount > 0 ? "font-semibold" : "font-normal"
   }`;
   titleWrap.setAttribute("data-test-skedpal", "task-template-title-wrap");

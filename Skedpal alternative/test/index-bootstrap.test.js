@@ -50,12 +50,17 @@ describe("index bootstrap", () => {
 
   it("uses the cached light theme before the first page paint", () => {
     const markup = readProjectFile("pages", "index.html");
+    const pageScript = readProjectFile("src", "ui", "page.js");
 
     assert.ok(markup.includes("skedpal-theme-id-v1"));
     assert.ok(markup.includes("pagesByThemeId"));
     assert.ok(markup.includes('root.dataset.themeMode = "light"'));
     assert.ok(markup.includes('root.style.setProperty("--skedpal-bootstrap-page", page)'));
+    assert.ok(markup.includes("root.style.backgroundColor = page"));
     assert.ok(markup.includes("--skedpal-bootstrap-page"));
+    assert.ok(markup.indexOf('root.style.setProperty("--skedpal-bootstrap-page", page)') < markup.indexOf('<style id="skedpal-theme">'));
+    assert.ok(markup.indexOf('root.style.setProperty("--skedpal-bootstrap-page", page)') < markup.indexOf('<style id="skedpal-bootstrap-style">'));
+    assert.ok(pageScript.includes("applyTheme(document.documentElement, document.documentElement.dataset.themeId);"));
   });
 
   it("opens right-click create-task intents before slow calendar hydration work", () => {

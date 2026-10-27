@@ -1,9 +1,22 @@
-import { getThemeOption, applyTheme } from "./theme.js";
+import { getThemeOption, applyTheme, normalizePriorityColors } from "./theme.js";
+import { TASK_PRIORITY_COLOR_HEX } from "../core/constants.js";
 import { THEME_BOOTSTRAP_STORAGE_KEY } from "../core/constants.js";
 import { state } from "./state/page-state.js";
 
 function getThemeButtons(root) {
   return root?.querySelectorAll ? [...root.querySelectorAll("[data-theme-option]")] : [];
+}
+
+function getPriorityColorInputs(root) {
+  return root?.querySelectorAll ? [...root.querySelectorAll("[data-priority-color]")] : [];
+}
+
+export function syncPriorityColorSettingUi(priorityColors, root = globalThis.document) {
+  const colors = normalizePriorityColors(priorityColors);
+  getPriorityColorInputs(root).forEach((input) => {
+    input.value = colors[input.dataset.priorityColor] || TASK_PRIORITY_COLOR_HEX[input.dataset.priorityColor];
+  });
+  return colors;
 }
 
 export function syncThemeSettingUi(themeId, root = globalThis.document) {
@@ -15,9 +28,9 @@ export function syncThemeSettingUi(themeId, root = globalThis.document) {
   return selectedTheme;
 }
 
-export function applyThemePreference(themeId, root = globalThis.document) {
+export function applyThemePreference(themeId, root = globalThis.document, priorityColors = state.settingsCache?.priorityColors) {
   const theme = getThemeOption(themeId);
-  applyTheme(root?.documentElement || null, theme.id);
+  applyTheme(root?.documentElement || null, theme.id, priorityColors);
   try {
     root?.defaultView?.localStorage?.setItem?.(THEME_BOOTSTRAP_STORAGE_KEY, theme.id);
   } catch {
@@ -28,22 +41,34 @@ export function applyThemePreference(themeId, root = globalThis.document) {
 
 export function initThemeSettings(persistSettingsSafely, root = globalThis.document) {
   const selectedTheme = syncThemeSettingUi(state.settingsCache?.themeId, root);
-  applyThemePreference(selectedTheme.id, root);
+  const priorityColors = syncPriorityColorSettingUi(state.settingsCache?.priorityColors, root);
+  applyThemePreference(selectedTheme.id, root, priorityColors);
   if (!root?.addEventListener) {return () => {};}
 
   function handleThemeOptionClick(event) {
     const button = event.target?.closest?.("[data-theme-option]");
     if (!button || !getThemeButtons(root).includes(button)) {return;}
     const theme = syncThemeSettingUi(button.dataset.themeOption, root);
-    applyThemePreference(theme.id, root);
+    applyThemePreference(theme.id, root, state.settingsCache?.priorityColors);
     persistSettingsSafely(
       { themeId: theme.id },
       "Failed to save theme preference."
     );
   }
 
+  function handlePriorityColorInput(event) {
+    const input = event.target?.closest?.("[data-priority-color]");
+    if (!input || !getPriorityColorInputs(root).includes(input)) {return;}
+    const colors = syncPriorityColorSettingUi({ ...state.settingsCache?.priorityColors, [input.dataset.priorityColor]: input.value }, root);
+    state.settingsCache = { ...state.settingsCache, priorityColors: colors };
+    applyThemePreference(state.settingsCache.themeId, root, colors);
+    persistSettingsSafely({ priorityColors: colors }, "Failed to save priority colors.");
+  }
+
   root.addEventListener("click", handleThemeOptionClick);
+  root.addEventListener("input", handlePriorityColorInput);
   return () => {
     root.removeEventListener("click", handleThemeOptionClick);
+    root.removeEventListener("input", handlePriorityColorInput);
   };
 }

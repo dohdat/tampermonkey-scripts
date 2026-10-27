@@ -1,3 +1,5 @@
+import { TASK_PRIORITY_COLOR_HEX } from "../core/constants.js";
+
 export const themeColors = {
   slate100: "#f5f5f5",
   slate400: "#a1a1aa",
@@ -124,11 +126,11 @@ export const themeVars = {
   "--color-orange-500-rgb": "228, 30, 63",
   "--color-orange-400-rgb": "251, 146, 60",
   "--color-orange-300-rgb": "251, 146, 60",
-  "--color-priority-1": themeColors.green500,
-  "--color-priority-2": themeColors.lime400,
-  "--color-priority-3": themeColors.sky400,
-  "--color-priority-4": themeColors.amber400,
-  "--color-priority-5": themeColors.orange500,
+  "--color-priority-1": TASK_PRIORITY_COLOR_HEX[1],
+  "--color-priority-2": TASK_PRIORITY_COLOR_HEX[2],
+  "--color-priority-3": TASK_PRIORITY_COLOR_HEX[3],
+  "--color-priority-4": TASK_PRIORITY_COLOR_HEX[4],
+  "--color-priority-5": TASK_PRIORITY_COLOR_HEX[5],
   "--color-priority-1-rgb": "34, 197, 94",
   "--color-priority-2-rgb": "163, 230, 53",
   "--color-priority-3-rgb": "56, 189, 248",
@@ -353,6 +355,22 @@ export function getThemeOption(themeId) {
     || THEME_OPTIONS.find((option) => option.id === DEFAULT_THEME_ID);
 }
 
+export function normalizePriorityColors(colors = {}) {
+  return Object.fromEntries(Object.entries(TASK_PRIORITY_COLOR_HEX).map(([priority, fallback]) => {
+    const value = String(colors?.[priority] || "").trim();
+    const color = /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : fallback;
+    return [priority, color];
+  }));
+}
+
+function buildPriorityThemeVars(colors) {
+  return Object.fromEntries(Object.entries(colors || {}).flatMap(([priority, value]) => {
+    const color = String(value || "").trim();
+    if (!TASK_PRIORITY_COLOR_HEX[priority] || !/^#[0-9a-f]{6}$/i.test(color)) {return [];}
+    return [[`--color-priority-${priority}`, color.toLowerCase()], [`--color-priority-${priority}-rgb`, rgbFromHex(color)]];
+  }));
+}
+
 export function areAnimationsEnabled(
   target = typeof document !== "undefined" ? document.documentElement : null
 ) {
@@ -369,7 +387,8 @@ export function applyAnimationsSetting(
 
 export function applyTheme(
   target = typeof document !== "undefined" ? document.documentElement : null,
-  themeId = DEFAULT_THEME_ID
+  themeId = DEFAULT_THEME_ID,
+  priorityColors = {}
 ) {
   if (!target || !target.ownerDocument) {return;}
   const doc = target.ownerDocument;
@@ -380,7 +399,7 @@ export function applyTheme(
     style.id = "skedpal-theme";
     doc.head?.appendChild(style);
   }
-  const vars = Object.entries({ ...themeVars, ...theme.vars })
+  const vars = Object.entries({ ...themeVars, ...theme.vars, ...buildPriorityThemeVars(priorityColors) })
     .map(([key, value]) => `${key}:${value};`)
     .join("");
   target.dataset.themeId = theme.id;

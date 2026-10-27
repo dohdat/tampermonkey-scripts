@@ -938,6 +938,12 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
+      css.includes(':root[data-theme-mode="light"] .sidebar-link:not(.sidebar-search-trigger){border-color:rgba(var(--color-slate-700-rgb),.32);background:rgba(var(--color-slate-700-rgb),.22);color:var(--color-slate-300);box-shadow:0 var(--size-1px) var(--size-2px) rgba(var(--color-black-rgb),.04)}')
+    );
+    assert.ok(
+      css.includes(':root[data-theme-mode="light"] .sidebar-link:not(.sidebar-search-trigger).is-active{border-color:rgba(var(--color-lime-400-rgb),.44);background:rgba(var(--color-lime-400-rgb),.16);color:var(--color-slate-100);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.14),0 var(--size-1px) var(--size-2px) rgba(var(--color-black-rgb),.04)}')
+    );
+    assert.ok(
       css.includes(':root[data-theme-mode="light"] .sidebar-fav-item:hover,:root[data-theme-mode="light"] .sidebar-fav-item:focus-visible{background:rgba(var(--color-lime-400-rgb),.08);color:var(--color-slate-100);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.22);outline:none}')
     );
     assert.ok(

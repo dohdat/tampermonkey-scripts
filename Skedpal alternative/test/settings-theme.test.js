@@ -8,6 +8,14 @@ class FakeElement {
     this.children = [];
     this.id = "";
     this.textContent = "";
+    this.style = { setProperty() {} };
+    const classes = new Set(["hidden"]);
+    this.classList = {
+      add: (className) => classes.add(className),
+      contains: (className) => classes.has(className),
+      remove: (className) => classes.delete(className),
+      toggle: (className, force) => force ? classes.add(className) : classes.delete(className)
+    };
   }
 
   setAttribute(name, value) {
@@ -16,10 +24,16 @@ class FakeElement {
 }
 
 class FakeDocument {
-  constructor(buttons = [], priorityInputs = [], priorityResetButtons = []) {
+  constructor(buttons = [], priorityInputs = [], priorityResetButtons = [], priorityPresetButtons = [], priorityHexInputs = [], priorityOpenButtons = [], priorityModal = null, themeModeButtons = [], themeModeGroups = []) {
     this.buttons = buttons;
     this.priorityInputs = priorityInputs;
     this.priorityResetButtons = priorityResetButtons;
+    this.priorityPresetButtons = priorityPresetButtons;
+    this.priorityHexInputs = priorityHexInputs;
+    this.priorityOpenButtons = priorityOpenButtons;
+    this.priorityModal = priorityModal;
+    this.themeModeButtons = themeModeButtons;
+    this.themeModeGroups = themeModeGroups;
     this.listeners = {};
     this.head = new FakeElement();
     this.head.children = [];
@@ -35,8 +49,18 @@ class FakeDocument {
 
   querySelectorAll(selector) {
     if (selector === "[data-theme-option]") {return this.buttons;}
+    if (selector === "[data-theme-mode-option]") {return this.themeModeButtons;}
+    if (selector === "[data-theme-mode-group]") {return this.themeModeGroups;}
     if (selector === "[data-priority-color]") {return this.priorityInputs;}
+    if (selector === "[data-priority-color-preset-container]") {return [];}
+    if (selector === "[data-priority-color-preset]") {return this.priorityPresetButtons;}
+    if (selector === "[data-priority-color-hex]") {return this.priorityHexInputs;}
+    if (selector === "[data-priority-color-open]") {return this.priorityOpenButtons;}
     return selector === "[data-priority-colors-reset]" ? this.priorityResetButtons : [];
+  }
+
+  querySelector(selector) {
+    return selector === "[data-priority-color-modal]" ? this.priorityModal : null;
   }
 
   addEventListener(type, handler) {
@@ -64,6 +88,18 @@ function createThemeButton(themeId) {
   return button;
 }
 
+function createThemeModeButton(mode) {
+  const button = new FakeElement();
+  button.dataset.themeModeOption = mode;
+  return button;
+}
+
+function createThemeModeGroup(mode) {
+  const group = new FakeElement();
+  group.dataset.themeModeGroup = mode;
+  return group;
+}
+
 function createPriorityInput(priority, value = "#000000") {
   const input = new FakeElement();
   input.dataset.priorityColor = priority;
@@ -71,9 +107,47 @@ function createPriorityInput(priority, value = "#000000") {
   return input;
 }
 
+function createPriorityPresetButton(priority, value) {
+  const button = new FakeElement();
+  button.dataset.priorityColorPreset = priority;
+  button.dataset.priorityColorValue = value;
+  return button;
+}
+
+function createPriorityHexInput(priority, value = "#000000") {
+  const input = new FakeElement();
+  input.dataset.priorityColor = priority;
+  input.value = value;
+  return input;
+}
+
+function createPriorityOpenButton(priority) {
+  const button = new FakeElement();
+  button.dataset.priorityColorOpen = priority;
+  return button;
+}
+
+function createPriorityModal(root, priorityInput, priorityHexInput) {
+  const modal = new FakeElement();
+  const title = new FakeElement();
+  const presetContainer = new FakeElement();
+  modal.ownerDocument = root;
+  modal.querySelector = (selector) => selector === '[data-test-skedpal="priority-color-modal-title"]' ? title : null;
+  modal.querySelectorAll = (selector) => {
+    if (selector === "[data-priority-color]") {return [priorityInput];}
+    if (selector === "[data-priority-color-hex]") {return [priorityHexInput];}
+    return selector === "[data-priority-color-preset-container]" ? [presetContainer] : [];
+  };
+  return { modal, title };
+}
+
 FakeElement.prototype.appendChild = function appendChild(child) {
   this.children.push(child);
   return child;
+};
+
+FakeElement.prototype.replaceChildren = function replaceChildren(...children) {
+  this.children = children;
 };
 
 const { state } = await import("../src/ui/state/page-state.js");
@@ -100,6 +174,24 @@ describe("settings theme", () => {
     assert.strictEqual(selected.id, "light-sky");
     assert.strictEqual(buttons[0].attributes["aria-pressed"], "false");
     assert.strictEqual(buttons[1].attributes["aria-pressed"], "true");
+  });
+
+  it("switches the visible theme mode without changing the selected theme", () => {
+    const lightModeButton = createThemeModeButton("light");
+    const darkModeButton = createThemeModeButton("dark");
+    const lightGroup = createThemeModeGroup("light");
+    const darkGroup = createThemeModeGroup("dark");
+    darkModeButton.closest = (selector) => selector === "[data-theme-mode-option]" ? darkModeButton : null;
+    root = new FakeDocument(buttons, [], [], [], [], [], null, [lightModeButton, darkModeButton], [lightGroup, darkGroup]);
+    const cleanup = initThemeSettings(() => {}, root);
+
+    root.listeners.click({ target: darkModeButton });
+
+    assert.strictEqual(lightModeButton.attributes["aria-selected"], "false");
+    assert.strictEqual(darkModeButton.attributes["aria-selected"], "true");
+    assert.strictEqual(lightGroup.classList.contains("hidden"), true);
+    assert.strictEqual(darkGroup.classList.contains("hidden"), false);
+    cleanup();
   });
 
   it("applies a saved preference to the document root", () => {
@@ -154,6 +246,68 @@ describe("settings theme", () => {
     assert.strictEqual(priorityInputs[0].value, "#e41e40");
     assert.deepStrictEqual(saved.at(-1), [{ priorityColors: {} }, "Failed to reset priority colors."]);
     assert.ok(root.getElementById("skedpal-theme").textContent.includes("--color-priority-5:#e41e40"));
+    cleanup();
+  });
+
+  it("applies common swatches and custom hex colors to a priority", () => {
+    const priorityInput = createPriorityInput("4");
+    const priorityHexInput = createPriorityHexInput("4");
+    const purplePreset = createPriorityPresetButton("4", "#8b5cf6");
+    purplePreset.closest = (selector) => selector === "[data-priority-color-preset]" ? purplePreset : null;
+    priorityHexInput.closest = (selector) => selector === "[data-priority-color],[data-priority-color-hex]" ? priorityHexInput : null;
+    root = new FakeDocument(buttons, [priorityInput], [], [purplePreset], [priorityHexInput]);
+    state.settingsCache = { themeId: "dark-graphite", priorityColors: {} };
+    const saved = [];
+    const cleanup = initThemeSettings((partial, message) => saved.push([partial, message]), root);
+
+    root.listeners.click({ target: purplePreset });
+    assert.strictEqual(priorityInput.value, "#8b5cf6");
+    assert.strictEqual(priorityHexInput.value, "#8b5cf6");
+
+    priorityHexInput.value = "#7c3aed";
+    root.listeners.input({ target: priorityHexInput });
+    assert.strictEqual(state.settingsCache.priorityColors[4], "#7c3aed");
+    assert.ok(saved.some(([partial]) => partial.priorityColors?.[4] === "#7c3aed"));
+    cleanup();
+  });
+
+  it("opens and closes a compact priority color picker", () => {
+    const priorityInput = createPriorityInput("4");
+    const priorityHexInput = createPriorityHexInput("4");
+    const openButton = createPriorityOpenButton("4");
+    const saveButton = new FakeElement();
+    saveButton.dataset.priorityColorModalAction = "save";
+    const cancelButton = new FakeElement();
+    cancelButton.dataset.priorityColorModalAction = "cancel";
+    openButton.closest = (selector) => selector === "[data-priority-color-open]" ? openButton : null;
+    priorityHexInput.closest = (selector) => selector === "[data-priority-color],[data-priority-color-hex]" ? priorityHexInput : null;
+    saveButton.closest = (selector) => selector === "[data-priority-color-modal-action]" ? saveButton : null;
+    cancelButton.closest = (selector) => selector === "[data-priority-color-modal-action]" ? cancelButton : null;
+    root = new FakeDocument(buttons, [priorityInput], [], [], [priorityHexInput], [openButton]);
+    const { modal, title } = createPriorityModal(root, priorityInput, priorityHexInput);
+    root.priorityModal = modal;
+    state.settingsCache = { themeId: "dark-graphite", priorityColors: {} };
+    const saved = [];
+    const cleanup = initThemeSettings((partial) => saved.push(partial), root);
+
+    root.listeners.click({ target: openButton });
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.strictEqual(modal.attributes["aria-hidden"], "false");
+    assert.strictEqual(title.textContent, "Priority 2");
+
+    priorityHexInput.value = "#7c3aed";
+    root.listeners.input({ target: priorityHexInput });
+    assert.strictEqual(state.settingsCache.priorityColors[4], undefined);
+    root.listeners.click({ target: cancelButton });
+    assert.strictEqual(modal.classList.contains("hidden"), true);
+
+    root.listeners.click({ target: openButton });
+    priorityHexInput.value = "#7c3aed";
+    root.listeners.input({ target: priorityHexInput });
+    root.listeners.click({ target: saveButton });
+    assert.strictEqual(state.settingsCache.priorityColors[4], "#7c3aed");
+    assert.ok(saved.some((partial) => partial.priorityColors?.[4] === "#7c3aed"));
+    assert.strictEqual(modal.classList.contains("hidden"), true);
     cleanup();
   });
 

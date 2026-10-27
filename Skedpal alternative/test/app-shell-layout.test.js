@@ -934,6 +934,22 @@ describe("app shell layout", () => {
     );
   });
 
+  it("uses a subtle favorite hover state in the light theme", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes(':root[data-theme-mode="light"] .sidebar-fav-item:hover,:root[data-theme-mode="light"] .sidebar-fav-item:focus-visible{background:rgba(var(--color-slate-700-rgb),.08);color:var(--color-slate-100);box-shadow:none;outline:none}')
+    );
+  });
+
+  it("leaves space between the priority hex input and its shared modal footer", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes('.priority-color-modal__panel:has(> .task-modal__header) .task-modal__actions{margin-top:var(--space-0-75)}')
+    );
+  });
+
   it("styles the sidebar favorite context menu", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
@@ -1030,6 +1046,9 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="settings-theme-panel"'));
     assert.strictEqual((markup.match(/data-theme-option="light-/g) || []).length, 6);
     assert.strictEqual((markup.match(/data-theme-option="dark-/g) || []).length, 6);
+    assert.ok(markup.includes('data-test-skedpal="settings-theme-mode-tabs"'));
+    assert.ok(markup.includes('data-theme-mode-option="light"'));
+    assert.ok(markup.includes('data-theme-mode-option="dark"'));
     assert.ok(markup.includes('data-test-skedpal="settings-codex-features"'));
     assert.ok(markup.includes('data-test-skedpal="codex-chat-enabled-checkbox"'));
     assert.ok(markup.includes('aria-label="Enable Codex Chat and Skills"'));
@@ -1067,16 +1086,31 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('class="hidden settings-general-card" data-test-skedpal="settings-sections" data-settings-panel="general"'));
     assert.ok(markup.includes('class="settings-general-card__header" data-test-skedpal="settings-sections-header"'));
     assert.ok(markup.includes('class="settings-general-section-row" data-test-skedpal="settings-sections-grid"'));
+    assert.ok(markup.includes('data-test-skedpal="task-background-title">Task appearance</h3>'));
+    assert.ok(markup.includes('data-test-skedpal="task-organization-title">Task behavior</h3>'));
+    assert.ok(markup.includes('data-test-skedpal="codex-features-title">Codex tools</h3>'));
     assert.ok(markup.includes('data-test-skedpal="settings-reschedule-panel"'));
     assert.ok(styles.includes('[data-test-skedpal="settings-section-sidebar"]{position:sticky;top:var(--space-1);'));
+    assert.ok(styles.includes('@media (min-width:900px){[data-test-skedpal="settings-compact-card"]:has([data-settings-panel="general"]:not(.hidden)) [data-test-skedpal="settings-compact-rows"]{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}'));
+    assert.ok(styles.includes('[data-test-skedpal="settings-feedback-notifications"],[data-test-skedpal="settings-reschedule-panel"],[data-test-skedpal="settings-task-status"]{grid-column:1/-1}'));
     assert.ok(styles.includes('[data-test-skedpal="settings-section-button"]{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-0-75);min-width:0;padding:var(--space-0-75) var(--space-1);border-radius:var(--radius-ui-sm);font-size:var(--font-size-base);'));
     assert.ok(styles.includes('[data-test-skedpal="settings-section-button"].hidden{display:none!important}'));
     assert.ok(styles.includes('[data-test-skedpal="settings-theme-panel"]:not(.hidden){display:grid}'));
     assert.ok(markup.includes('data-test-skedpal="settings-theme-priority-group"'));
     assert.ok(markup.includes('data-priority-color="5"'));
+    assert.ok(markup.includes('data-priority-color-open="5"'));
+    assert.ok(markup.includes('data-test-skedpal="priority-color-modal"'));
+    assert.ok(markup.includes('data-test-skedpal="priority-color-modal-cancel"'));
+    assert.ok(markup.includes('data-test-skedpal="priority-color-modal-save"'));
+    assert.ok(markup.includes('class="task-modal__actions" data-test-skedpal="priority-color-modal-actions"'));
+    assert.ok(markup.includes('class="btn muted" data-priority-color-modal-action="cancel"'));
+    assert.ok(markup.includes('class="btn primary" data-priority-color-modal-action="save"'));
+    assert.ok(markup.includes('data-priority-color-hex'));
     assert.ok(markup.includes('data-test-skedpal="priority-colors-reset"'));
     assert.ok(styles.includes('.settings-theme-priority-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));'));
     assert.ok(styles.includes('.settings-theme-option:hover{border-color:var(--theme-preview-accent)!important;background:var(--color-slate-900)!important}'));
+    assert.ok(styles.includes('.settings-theme-mode-tabs{display:inline-flex;'));
+    assert.ok(styles.includes('[data-test-skedpal="settings-theme-panel"] .settings-theme-group.hidden{display:none!important}'));
     assert.ok(!styles.includes('.settings-theme-option:hover{border-color:var(--theme-preview-accent)!important;background:var(--color-slate-900)!important;transform:translateY(-1px)}'));
     assert.ok(styles.includes('[data-test-skedpal="settings-section-button"][aria-pressed="false"]:hover'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .settings-general-card{border-color:rgba(var(--color-slate-700-rgb),.38);'));
@@ -1223,7 +1257,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="auto-reschedule-last-run-value"'));
     assert.ok(markup.includes('id="stale-one-off-task-days"'));
     assert.ok(markup.includes('data-test-skedpal="stale-one-off-task-days-input"'));
-    assert.ok(markup.includes("Task Organization"));
+    assert.ok(markup.includes("Task behavior"));
     assert.ok(markup.includes("Feedback & Notifications"));
     assert.ok(markup.includes("Planning & Automation"));
     assert.ok(markup.includes("Planning window"));

@@ -1,11 +1,17 @@
 import {
   FIFTEEN,
+  EIGHT,
+  ELEVEN,
   FIVE,
   FOURTEEN,
   MINUTES_PER_HOUR,
   MS_PER_DAY,
   ONE,
+  SEVEN,
+  NINE,
   TEN,
+  THIRTEEN,
+  TWELVE,
   TWO,
   TWENTY_FOUR,
   ZERO
@@ -18,6 +24,10 @@ export const TASK_PRIORITY_COLOR_HEX = Object.freeze({
   4: "#fbbf25",
   5: "#e41e40"
 });
+
+const PRIORITY_COLOR_PRESET_VALUES = Object.freeze("#0494b4,#0883bf,#0c6ac6,#0e4cc8,#0c29c6,#0908bf,#1e04b4,#08b8bf,#12b0d3,#1b98de,#2677df,#2650df,#1b21de,#2f12d3,#3e08bf,#0ec8af,#1de1e2,#43bfdb,#59a5d9,#5f87d8,#5962d9,#5a43db,#5e1de2,#650ec8,#11d093,#30dfbb,#5ad8d2,#7ec7d7,#8eb3d7,#8e99d7,#8c7ed7,#8a5ad8,#8e30df,#8d11d0,#0fcc6d,#31dd93,#65d7b3,#92d8cf,#aed3db,#bbc6dd,#b5aedb,#b392d8,#af65d7,#b531dd,#ad0fcc,#0ac245,#24e067,#5fd890,#92d8b5,#bedfd5,#d9e5e7,#dbd9e7,#d4bedf,#cc92d8,#cf5fd8,#dc24e0,#c20ac0,#04b421,#17d937,#48db60,#83d891,#b2dcb9,#dce9df,#fdfcfd,#e9dce7,#dcb2d5,#d883ca,#db48c2,#d917b9,#b40497,#0ac20c,#28e024,#68d85f,#9ed892,#cadfbe,#e5e7d9,#e7dcd9,#dfbec9,#d892b5,#d85fa7,#e0249d,#c20a87,#2ecc0f,#5add31,#8dd765,#b7d892,#d4dbae,#ddd2bb,#dbb6ae,#d8929c,#d76589,#dd317b,#cc0f6e,#53d011,#80df30,#a8d85a,#cad77e,#d7cc8e,#d7b28e,#d78f7e,#d85a60,#df3054,#d0114d,#71c80e,#a1e21d,#c4db43,#d9d059,#d8b05f,#d98d59,#db5e43,#e21e1d,#c80e27,#88bf08,#b6d312,#ded91b,#dfb426,#df8d26,#de621b,#d33612,#bf0e08,#99b404,#bebf08,#c6a80c,#c88a0e,#c6670c,#bf4408,#b42404".split(","));
+export const PRIORITY_COLOR_PRESETS = Object.freeze(PRIORITY_COLOR_PRESET_VALUES.map((value) => ({ id: value.slice(ONE), label: value.toUpperCase(), value })));
+export const PRIORITY_COLOR_PRESET_ROW_LENGTHS = Object.freeze([SEVEN, EIGHT, NINE, TEN, ELEVEN, TWELVE, THIRTEEN, TWELVE, ELEVEN, TEN, NINE, EIGHT, SEVEN]);
 
 export const TASK_BACKGROUND_NONE_COLOR_HEX = "#94a3b8";
 

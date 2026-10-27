@@ -1121,6 +1121,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-priority-color-hex'));
     assert.ok(markup.includes('data-test-skedpal="priority-colors-reset"'));
     assert.ok(styles.includes('.settings-theme-priority-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));'));
+    assert.ok(styles.includes('.settings-theme-priority-reset{border:0;border-radius:var(--radius-ui-sm);background:transparent;padding:var(--space-0-25) var(--space-0-45);color:var(--color-slate-400);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);cursor:pointer}.settings-theme-priority-reset:hover,.settings-theme-priority-reset:focus-visible{background:rgba(var(--color-lime-400-rgb),.14);color:var(--color-lime-200);outline:none}'));
     assert.ok(styles.includes('.settings-theme-option:hover{border-color:var(--theme-preview-accent)!important;background:var(--color-slate-900)!important}'));
     assert.ok(styles.includes('.settings-theme-mode-tabs{display:inline-flex;'));
     assert.ok(styles.includes('[data-test-skedpal="settings-theme-panel"] .settings-theme-group.hidden{display:none!important}'));

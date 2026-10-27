@@ -1666,8 +1666,9 @@ describe("app shell layout", () => {
     assert.ok(versionIndex < asideEndIndex);
   });
 
-  it("keeps the Google Calendar actions left-aligned in settings", () => {
+  it("keeps Google Calendar and Backup on dedicated settings rows", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
+    const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
       markup.includes(
@@ -1680,6 +1681,11 @@ describe("app shell layout", () => {
     assert.ok(actionsIndex !== -1 && disconnectIndex !== -1 && toggleIndex !== -1);
     assert.ok(actionsIndex < disconnectIndex);
     assert.ok(disconnectIndex < toggleIndex);
+    assert.ok(
+      css.includes(
+        '@media (min-width:900px){[data-test-skedpal="settings-google-calendar"],[data-test-skedpal="settings-backup"]{grid-column:1/-1}}'
+      )
+    );
   });
 
   it("groups feedback controls with one-off notifications", () => {

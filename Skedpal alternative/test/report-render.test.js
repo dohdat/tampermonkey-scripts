@@ -39,6 +39,10 @@ class FakeElement {
     return child;
   }
 
+  replaceChildren(...children) {
+    this.children = children;
+  }
+
   setAttribute(name, value) {
     this.attributes[name] = value;
   }

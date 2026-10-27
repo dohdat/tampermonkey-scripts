@@ -945,6 +945,8 @@ describe("app shell layout", () => {
   it("styles task action menu rows on hover and open submenu state", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
+    assert.ok(css.includes(".bg-slate-900\\/95{background-color:rgba(var(--color-slate-800-rgb),.95)}"));
+    assert.ok(css.includes(".bg-slate-950\\/90{background-color:rgba(var(--color-slate-980-rgb),.9)}"));
     assert.ok(
       css.includes(".task-action-menu-item:hover,.task-action-menu-item:focus-visible,.task-action-menu-item.task-actions-submenu-toggle-open{border-color:transparent!important;background:rgba(var(--color-lime-400-rgb),.12)!important;outline:none}")
     );
@@ -995,6 +997,8 @@ describe("app shell layout", () => {
   it("splits settings into a left nav with sections folded into general", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html").replace(/\r\n/g, "\n");
     const styles = readProjectFile("styles", "tailwind.input.css");
+    const constantsSource = readProjectFile("src", "ui", "constants.js");
+    const navSource = readProjectFile("src", "ui", "settings-section-nav.js");
 
     assert.ok(markup.includes('data-test-skedpal="settings-section-layout"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-sidebar"'));
@@ -1006,6 +1010,10 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-settings-section="zones"'));
     assert.ok(markup.includes('data-settings-section="task-batches"'));
     assert.ok(markup.includes('data-settings-section="general"'));
+    assert.ok(markup.includes('data-settings-section="theme"'));
+    assert.ok(constantsSource.includes("export const SETTINGS_SECTION_ICON_BY_ID"));
+    assert.ok(navSource.includes('data-test-skedpal", "settings-section-nav-icon"'));
+    assert.ok(navSource.includes('data-test-skedpal", "settings-section-nav-label"'));
     assert.ok(markup.includes('class="hidden w-full rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"\n                data-test-skedpal="settings-section-button"\n                data-settings-section="skills"\n                aria-pressed="false"\n                hidden'));
     assert.ok(markup.includes('data-settings-panel="templates"'));
     assert.ok(markup.includes('data-settings-panel="skills"'));
@@ -1013,6 +1021,10 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-settings-panel="zones"'));
     assert.ok(markup.includes('data-settings-panel="task-batches"'));
     assert.ok(markup.includes('data-settings-panel="general"'));
+    assert.ok(markup.includes('data-settings-panel="theme"'));
+    assert.ok(markup.includes('data-test-skedpal="settings-theme-panel"'));
+    assert.strictEqual((markup.match(/data-theme-option="light-/g) || []).length, 6);
+    assert.strictEqual((markup.match(/data-theme-option="dark-/g) || []).length, 6);
     assert.ok(markup.includes('data-test-skedpal="settings-codex-features"'));
     assert.ok(markup.includes('data-test-skedpal="codex-chat-enabled-checkbox"'));
     assert.ok(markup.includes('aria-label="Enable Codex Chat and Skills"'));
@@ -1020,12 +1032,18 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('aria-label="Enable Fix grammar"'));
     assert.ok(!markup.includes('data-test-skedpal="chat-skills-enabled-checkbox"'));
     const generalIndex = markup.indexOf('data-settings-section="general"');
+    const themeIndex = markup.indexOf('data-settings-section="theme"');
+    const themePanelIndex = markup.indexOf('data-settings-panel="theme"');
     const templatesIndex = markup.indexOf('data-settings-section="templates"');
+    const timeMapsPanelIndex = markup.indexOf('data-settings-panel="timemaps"');
     const timemapsIndex = markup.indexOf('data-settings-section="timemaps"');
     const zonesIndex = markup.indexOf('data-settings-section="zones"');
     const taskBatchesIndex = markup.indexOf('data-settings-section="task-batches"');
     const skillsIndex = markup.indexOf('data-settings-section="skills"');
     assert.ok(generalIndex < templatesIndex);
+    assert.ok(generalIndex < themeIndex);
+    assert.ok(themeIndex < templatesIndex);
+    assert.ok(themePanelIndex < timeMapsPanelIndex);
     assert.ok(templatesIndex < timemapsIndex);
     assert.ok(timemapsIndex < zonesIndex);
     assert.ok(zonesIndex < taskBatchesIndex);
@@ -1046,6 +1064,15 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('class="settings-general-section-row" data-test-skedpal="settings-sections-grid"'));
     assert.ok(markup.includes('data-test-skedpal="settings-reschedule-panel"'));
     assert.ok(styles.includes('[data-test-skedpal="settings-section-sidebar"]{position:sticky;top:var(--space-1);'));
+    assert.ok(styles.includes('[data-test-skedpal="settings-theme-panel"]:not(.hidden){display:grid}'));
+    assert.ok(styles.includes('[data-test-skedpal="settings-section-button"][aria-pressed="false"]:hover'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] .settings-general-card{border-color:rgba(var(--color-slate-700-rgb),.38);'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] .calendar-event--external{background:rgba(var(--color-amber-400-rgb),.22);border-color:rgba(var(--color-amber-400-rgb),.76);color:var(--color-amber-900)}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="task-title-link"]:hover,:root[data-theme-mode="light"] [data-test-skedpal="task-title-link"]:focus-visible{color:var(--color-slate-100)!important}'));
+    assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="settings-section-button"][aria-pressed="false"]{border-color:rgba(var(--color-slate-700-rgb),.32)!important;'));
+    assert.ok(styles.includes('.bg-slate-950\\/50{background-color:rgba(var(--color-slate-980-rgb),.5)}'));
+    assert.ok(styles.includes('.hover\\:text-slate-100:hover{color:var(--color-slate-100)!important}'));
+    assert.ok(styles.includes('.bg-slate-950\\/60{background-color:rgba(var(--color-slate-980-rgb),.6)}'));
     assert.ok(styles.includes('[data-test-skedpal="section-chip"],'));
     assert.ok(styles.includes('[data-test-skedpal="section-new-name"]{border-radius:var(--radius-ui-sm)!important}'));
   });

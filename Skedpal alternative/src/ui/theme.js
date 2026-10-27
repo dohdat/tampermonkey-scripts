@@ -274,6 +274,85 @@ export const themeVars = {
   "--z-tooltip": "1200"
 };
 
+export const DEFAULT_THEME_ID = "dark-graphite";
+
+function rgbFromHex(value) {
+  const normalized = String(value || "").replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(normalized)) {return "";}
+  return normalized.match(/[0-9a-f]{2}/gi).map((channel) => Number.parseInt(channel, 16)).join(", ");
+}
+
+function buildThemePalette({ mode, page, panel, border, muted, text, accent, accentSoft }) {
+  const pageRgb = rgbFromHex(page);
+  const panelRgb = rgbFromHex(panel);
+  const borderRgb = rgbFromHex(border);
+  const mutedRgb = rgbFromHex(muted);
+  const accentRgb = rgbFromHex(accent);
+  return {
+    "--color-black-rgb": mode === "light" ? "15, 23, 42" : "0, 0, 0",
+    "--color-slate-980": page,
+    "--color-slate-980-rgb": pageRgb,
+    "--color-slate-950": page,
+    "--color-slate-900": panel,
+    "--color-slate-850": panel,
+    "--color-slate-800": panel,
+    "--color-slate-700": border,
+    "--color-slate-600": border,
+    "--color-slate-500": muted,
+    "--color-slate-500-alt": muted,
+    "--color-slate-400": muted,
+    "--color-slate-300": text,
+    "--color-slate-200": text,
+    "--color-slate-100": text,
+    "--color-slate-800-rgb": panelRgb,
+    "--color-slate-700-rgb": borderRgb,
+    "--color-slate-600-rgb": borderRgb,
+    "--color-slate-500-rgb": mutedRgb,
+    "--color-slate-400-rgb": mutedRgb,
+    "--color-lime-400": accent,
+    "--color-lime-300": accentSoft,
+    "--color-lime-200": accentSoft,
+    "--color-lime-100": accentSoft,
+    "--color-lime-400-rgb": accentRgb,
+    "--color-lime-500": accent,
+    "--color-lime-500-rgb": accentRgb
+  };
+}
+
+function createTheme(id, label, mode, palette) {
+  return Object.freeze({ id, label, mode, vars: Object.freeze(palette) });
+}
+
+const lightTheme = (id, label, accent, accentSoft, page = "#f8fafc", panel = "#ffffff") =>
+  createTheme(id, label, "light", buildThemePalette({
+    mode: "light", page, panel, border: "#cbd5e1", muted: "#475569", text: "#0f172a", accent, accentSoft
+  }));
+
+const darkTheme = (id, label, accent, accentSoft, page, panel) =>
+  createTheme(id, label, "dark", buildThemePalette({
+    mode: "dark", page, panel, border: "#52525b", muted: "#a1a1aa", text: "#f5f5f5", accent, accentSoft
+  }));
+
+export const THEME_OPTIONS = Object.freeze([
+  lightTheme("light-daylight", "Daylight", "#84cc16", "#4d7c0f"),
+  lightTheme("light-sky", "Sky", "#0284c7", "#0369a1", "#f0f9ff", "#ffffff"),
+  lightTheme("light-lilac", "Lilac", "#7c3aed", "#6d28d9", "#faf5ff", "#ffffff"),
+  lightTheme("light-blush", "Blush", "#db2777", "#be185d", "#fff1f2", "#ffffff"),
+  lightTheme("light-mint", "Mint", "#059669", "#047857", "#ecfdf5", "#ffffff"),
+  lightTheme("light-sand", "Sand", "#b45309", "#92400e", "#fffbeb", "#ffffff"),
+  createTheme(DEFAULT_THEME_ID, "Graphite", "dark", {}),
+  darkTheme("dark-midnight", "Midnight", "#38bdf8", "#bae6fd", "#0f172a", "#172554"),
+  darkTheme("dark-violet", "Violet", "#a78bfa", "#ddd6fe", "#1e1b4b", "#2e1065"),
+  darkTheme("dark-forest", "Forest", "#4ade80", "#bbf7d0", "#061b11", "#052e16"),
+  darkTheme("dark-ocean", "Ocean", "#22d3ee", "#a5f3fc", "#0c1c28", "#083344"),
+  darkTheme("dark-ember", "Ember", "#fb923c", "#fed7aa", "#24160e", "#431407")
+]);
+
+export function getThemeOption(themeId) {
+  return THEME_OPTIONS.find((option) => option.id === themeId)
+    || THEME_OPTIONS.find((option) => option.id === DEFAULT_THEME_ID);
+}
+
 export function areAnimationsEnabled(
   target = typeof document !== "undefined" ? document.documentElement : null
 ) {
@@ -288,17 +367,23 @@ export function applyAnimationsSetting(
   target.dataset.animationsEnabled = animationsEnabled === false ? "false" : "true";
 }
 
-export function applyTheme(target = typeof document !== "undefined" ? document.documentElement : null) {
+export function applyTheme(
+  target = typeof document !== "undefined" ? document.documentElement : null,
+  themeId = DEFAULT_THEME_ID
+) {
   if (!target || !target.ownerDocument) {return;}
   const doc = target.ownerDocument;
+  const theme = getThemeOption(themeId);
   let style = doc.getElementById("skedpal-theme");
   if (!style) {
     style = doc.createElement("style");
     style.id = "skedpal-theme";
     doc.head?.appendChild(style);
   }
-  const vars = Object.entries(themeVars)
+  const vars = Object.entries({ ...themeVars, ...theme.vars })
     .map(([key, value]) => `${key}:${value};`)
     .join("");
-  style.textContent = `:root{${vars}}`;
+  target.dataset.themeId = theme.id;
+  target.dataset.themeMode = theme.mode;
+  style.textContent = `:root{${vars}color-scheme:${theme.mode};}`;
 }

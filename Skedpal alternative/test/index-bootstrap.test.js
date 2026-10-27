@@ -48,6 +48,16 @@ describe("index bootstrap", () => {
     assert.ok(pageScript.includes("window.setTimeout(completeBoot, TWO_THOUSAND_FIVE_HUNDRED)"));
   });
 
+  it("uses the cached light theme before the first page paint", () => {
+    const markup = readProjectFile("pages", "index.html");
+
+    assert.ok(markup.includes("skedpal-theme-id-v1"));
+    assert.ok(markup.includes("pagesByThemeId"));
+    assert.ok(markup.includes('root.dataset.themeMode = "light"'));
+    assert.ok(markup.includes('root.style.setProperty("--skedpal-bootstrap-page", page)'));
+    assert.ok(markup.includes("--skedpal-bootstrap-page"));
+  });
+
   it("opens right-click create-task intents before slow calendar hydration work", () => {
     const pageScript = readProjectFile("src", "ui", "page.js");
     const loadTemplatesIndex = pageScript.indexOf("await loadTaskTemplates();");

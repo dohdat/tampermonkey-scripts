@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS = {
   autoSortNewTasks: AUTO_SORT_NEW_TASKS_DEFAULT, sidebarAlwaysOpen: SIDEBAR_ALWAYS_OPEN_DEFAULT,
   taskCompletionSoundEnabled: TASK_COMPLETION_SOUND_ENABLED_DEFAULT,
   animationsEnabled: true,
+  themeId: "dark-graphite",
   autoReschedule: AUTO_RESCHEDULE_DEFAULT,
   autoRescheduleIntervalHours: AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT,
   autoRescheduleLastRunAt: AUTO_RESCHEDULE_LAST_RUN_DEFAULT,
@@ -63,8 +64,7 @@ const FRESH_DEFAULT_SETTINGS = {
   defaultTimeMapId: DEFAULT_WORK_TIMEMAP.id
 };
 
-let dbPromise = null;
-let cachedIndexedDbFactory = null;
+let dbPromise = null, cachedIndexedDbFactory = null;
 
 function resetCachedDb() {
   cachedIndexedDbFactory = indexedDB;

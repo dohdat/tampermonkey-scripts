@@ -92,6 +92,7 @@ describe("settings section nav", () => {
     syncSettingsSectionNav(settingsView);
 
     assert.strictEqual(buttons[0].attributes["aria-pressed"], "true");
+    assert.ok(buttons[0].className.includes("inline-flex"));
     assert.strictEqual(buttons[1].attributes["aria-pressed"], "false");
     assert.strictEqual(buttons[2].attributes["aria-pressed"], "false");
     assert.strictEqual(panels[0].hidden, false);
@@ -127,10 +128,11 @@ describe("settings section nav", () => {
     assert.strictEqual(settingsView.listeners.click, undefined);
   });
 
-  it("maps old smaller section ids to general", () => {
-    assert.strictEqual(setActiveSettingsSection("colors"), false);
+  it("maps the legacy colors section to theme and other smaller sections to general", () => {
+    assert.strictEqual(setActiveSettingsSection("colors"), true);
+    assert.strictEqual(state.settingsActiveSection, "theme");
+    assert.strictEqual(setActiveSettingsSection("calendar"), true);
     assert.strictEqual(state.settingsActiveSection, "general");
-    assert.strictEqual(setActiveSettingsSection("calendar"), false);
     assert.strictEqual(setActiveSettingsSection("backup"), false);
     assert.strictEqual(setActiveSettingsSection("reschedule"), false);
   });

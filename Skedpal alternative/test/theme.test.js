@@ -5,6 +5,9 @@ import {
   applyAnimationsSetting,
   applyTheme,
   areAnimationsEnabled,
+  DEFAULT_THEME_ID,
+  getThemeOption,
+  THEME_OPTIONS,
   themeVars
 } from "../src/ui/theme.js";
 
@@ -60,6 +63,22 @@ describe("theme", () => {
     assert.strictEqual(themeVars["--color-priority-3-rgb"], "56, 189, 248");
     assert.strictEqual(themeVars["--color-priority-4-rgb"], "251, 191, 36");
     assert.strictEqual(themeVars["--color-priority-5-rgb"], "228, 30, 63");
+  });
+
+  it("offers six light themes and six dark themes", () => {
+    assert.strictEqual(THEME_OPTIONS.filter((theme) => theme.mode === "light").length, 6);
+    assert.strictEqual(THEME_OPTIONS.filter((theme) => theme.mode === "dark").length, 6);
+    assert.strictEqual(getThemeOption("missing-theme").id, DEFAULT_THEME_ID);
+  });
+
+  it("applies a selected light theme and records it on the root element", () => {
+    const doc = buildDocumentStub();
+    applyTheme(doc.documentElement, "light-sky");
+
+    assert.strictEqual(doc.documentElement.dataset.themeId, "light-sky");
+    assert.strictEqual(doc.documentElement.dataset.themeMode, "light");
+    assert.ok(doc.getElementById("skedpal-theme").textContent.includes("color-scheme:light"));
+    assert.ok(doc.getElementById("skedpal-theme").textContent.includes("--color-lime-400:#0284c7"));
   });
 
   it("defines a shared compact UI radius token", () => {

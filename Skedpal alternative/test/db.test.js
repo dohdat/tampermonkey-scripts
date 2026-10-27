@@ -244,6 +244,7 @@ describe("db", () => {
       DEFAULT_SETTINGS.taskCompletionSoundEnabled
     );
     assert.strictEqual(settings.animationsEnabled, DEFAULT_SETTINGS.animationsEnabled);
+    assert.strictEqual(settings.themeId, DEFAULT_SETTINGS.themeId);
     assert.strictEqual(settings.autoReschedule, DEFAULT_SETTINGS.autoReschedule);
     assert.strictEqual(
       settings.autoRescheduleIntervalHours,
@@ -277,6 +278,7 @@ describe("db", () => {
       DEFAULT_SETTINGS.taskCompletionSoundEnabled
     );
     assert.strictEqual(settings.animationsEnabled, DEFAULT_SETTINGS.animationsEnabled);
+    assert.strictEqual(settings.themeId, DEFAULT_SETTINGS.themeId);
     assert.strictEqual(settings.autoReschedule, DEFAULT_SETTINGS.autoReschedule);
     assert.strictEqual(
       settings.autoRescheduleIntervalHours,

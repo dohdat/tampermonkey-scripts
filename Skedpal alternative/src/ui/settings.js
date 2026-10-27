@@ -52,9 +52,10 @@ import {
   initScheduleGroupWindowSetting,
   updateScheduleGroupWindowInputValue
 } from "./settings-schedule-group-window.js";
-import { applyAnimationsSetting } from "./theme.js";
+import { applyAnimationsSetting, applyTheme } from "./theme.js";
 import { resetTaskCompletionSoundContext } from "./task-completion-sound.js";
 import { initSidebarAlwaysOpenSetting } from "./settings-sidebar.js";
+import { initThemeSettings } from "./settings-theme.js";
 
 const {
   horizonInput,
@@ -582,6 +583,7 @@ function initBackupSettings() {
 export async function initSettings(prefetchedSettings) {
   const settings = prefetchedSettings || (await getSettings());
   state.settingsCache = { ...DEFAULT_SETTINGS, ...settings };
+  applyTheme(globalThis.document?.documentElement || null, state.settingsCache.themeId);
   applyAnimationsPreference();
   try {
     state.googleCalendarListCache = await loadCalendarListCache();
@@ -607,6 +609,7 @@ export async function initSettings(prefetchedSettings) {
   cleanupFns.push(initSidebarAlwaysOpenSetting(persistSettingsSafely));
   cleanupFns.push(initTaskCompletionSoundSetting(persistSettingsSafely));
   cleanupFns.push(initAnimationsSetting(persistSettingsSafely));
+  cleanupFns.push(initThemeSettings(persistSettingsSafely));
   cleanupFns.push(initCodexFeatureSettings(persistSettingsSafely));
   cleanupFns.push(initAutoRescheduleSetting(persistSettings));
   cleanupFns.push(initTaskBackgroundSetting(persistSettingsSafely));

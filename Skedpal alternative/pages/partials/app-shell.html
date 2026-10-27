@@ -1116,6 +1116,15 @@
                 type="button"
                 class="w-full rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
                 data-test-skedpal="settings-section-button"
+                data-settings-section="theme"
+                aria-pressed="false"
+              >
+                Theme
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
+                data-test-skedpal="settings-section-button"
                 data-settings-section="templates"
                 aria-pressed="false"
               >
@@ -1594,6 +1603,34 @@
               </div>
             </div>
 
+            <section class="hidden" data-test-skedpal="settings-theme-panel" data-settings-panel="theme">
+              <div class="settings-theme-panel__header" data-test-skedpal="settings-theme-header">
+                <h2 class="settings-theme-panel__title" data-test-skedpal="settings-theme-title">Theme</h2>
+                <p class="settings-theme-panel__subtitle" data-test-skedpal="settings-theme-subtitle">Choose a color theme for your workspace.</p>
+              </div>
+              <div class="settings-theme-group" data-test-skedpal="settings-theme-light-group">
+                <h3 class="settings-theme-group__title" data-test-skedpal="settings-theme-light-title">Light themes</h3>
+                <div class="settings-theme-grid" data-test-skedpal="settings-theme-light-options">
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-daylight" aria-pressed="false">Daylight</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-sky" aria-pressed="false">Sky</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-lilac" aria-pressed="false">Lilac</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-blush" aria-pressed="false">Blush</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-mint" aria-pressed="false">Mint</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-sand" aria-pressed="false">Sand</button>
+                </div>
+              </div>
+              <div class="settings-theme-group" data-test-skedpal="settings-theme-dark-group">
+                <h3 class="settings-theme-group__title" data-test-skedpal="settings-theme-dark-title">Dark themes</h3>
+                <div class="settings-theme-grid" data-test-skedpal="settings-theme-dark-options">
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-graphite" aria-pressed="true">Graphite</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-midnight" aria-pressed="false">Midnight</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-violet" aria-pressed="false">Violet</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-forest" aria-pressed="false">Forest</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-ocean" aria-pressed="false">Ocean</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-ember" aria-pressed="false">Ember</button>
+                </div>
+              </div>
+            </section>
             <div class="hidden px-4 py-3" data-test-skedpal="settings-timemaps" data-settings-panel="timemaps">
               <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start" data-test-skedpal="timemaps-grid">
                 <div data-test-skedpal="timemaps-title-block">

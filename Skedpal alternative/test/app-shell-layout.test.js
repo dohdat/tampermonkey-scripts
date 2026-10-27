@@ -940,6 +940,9 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(':root[data-theme-mode="light"] .sidebar-fav-item:hover,:root[data-theme-mode="light"] .sidebar-fav-item:focus-visible{background:rgba(var(--color-slate-700-rgb),.08);color:var(--color-slate-100);box-shadow:none;outline:none}')
     );
+    assert.ok(
+      css.includes(':root[data-theme-mode="light"] .sidebar-fav-item.is-active,:root[data-theme-mode="light"] .sidebar-fav-group-header.is-active{box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-slate-700-rgb),.12)}')
+    );
   });
 
   it("leaves space between the priority hex input and its shared modal footer", () => {

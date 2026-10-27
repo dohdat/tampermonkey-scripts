@@ -11,6 +11,10 @@ function getPriorityColorInputs(root) {
   return root?.querySelectorAll ? [...root.querySelectorAll("[data-priority-color]")] : [];
 }
 
+function getPriorityColorResetButtons(root) {
+  return root?.querySelectorAll ? [...root.querySelectorAll("[data-priority-colors-reset]")] : [];
+}
+
 export function syncPriorityColorSettingUi(priorityColors, root = globalThis.document) {
   const colors = normalizePriorityColors(priorityColors);
   getPriorityColorInputs(root).forEach((input) => {
@@ -46,6 +50,15 @@ export function initThemeSettings(persistSettingsSafely, root = globalThis.docum
   if (!root?.addEventListener) {return () => {};}
 
   function handleThemeOptionClick(event) {
+    const resetButton = event.target?.closest?.("[data-priority-colors-reset]");
+    if (resetButton && getPriorityColorResetButtons(root).includes(resetButton)) {
+      const priorityColors = {};
+      syncPriorityColorSettingUi(priorityColors, root);
+      state.settingsCache = { ...state.settingsCache, priorityColors };
+      applyThemePreference(state.settingsCache.themeId, root, priorityColors);
+      persistSettingsSafely({ priorityColors }, "Failed to reset priority colors.");
+      return;
+    }
     const button = event.target?.closest?.("[data-theme-option]");
     if (!button || !getThemeButtons(root).includes(button)) {return;}
     const theme = syncThemeSettingUi(button.dataset.themeOption, root);

@@ -1,7 +1,7 @@
 import { themeColors } from "../theme.js";
 import { state } from "../state/page-state.js";
 import { isExternalCalendarTimeMapId } from "../utils.js";
-import { UI_PRIORITY_COLOR_HEX_BY_VALUE } from "../constants.js";
+import { REPORT_PRIORITY_RGB_VAR_BY_VALUE } from "../constants.js";
 
 function resolveTaskBackgroundMode() {
   const mode = state.settingsCache?.taskBackgroundMode || "priority";
@@ -12,8 +12,8 @@ function resolveTaskBackgroundMode() {
 }
 
 function resolvePriorityBackgroundColor(priorityValue) {
-  const color = UI_PRIORITY_COLOR_HEX_BY_VALUE[priorityValue];
-  return color ? `${color}1a` : "";
+  const rgbVar = REPORT_PRIORITY_RGB_VAR_BY_VALUE[priorityValue];
+  return rgbVar ? `rgba(var(${rgbVar}), .1)` : "";
 }
 
 export function applyTaskBackgroundStyle(taskCard, task, timeMapById) {

@@ -356,7 +356,6 @@ const {
   TASK_CACHE_UPDATED_EVENT,
   TIME_MAP_RULE_MODE_FALLBACK,
   UI_GLOBAL_SEARCH_FILTER_DEFS,
-  UI_PRIORITY_COLOR_HEX_BY_VALUE,
   holdIconSvg,
   priorityFlagFilledIconSvg
 } = await import("../src/ui/constants.js");
@@ -1964,7 +1963,7 @@ describe("global search", () => {
     assert.strictEqual(result?.attributes["data-global-search-task-priority"], "3");
     assert.ok(result?.className.includes("global-search-result--active"));
     assert.strictEqual(hoverActions?.className, "title-actions task-title-hover-actions");
-    assert.strictEqual(taskSurface?.style.backgroundColor, `${UI_PRIORITY_COLOR_HEX_BY_VALUE[3]}1a`);
+    assert.strictEqual(taskSurface?.style.backgroundColor, "rgba(var(--color-priority-3-rgb), .1)");
     assert.strictEqual(selectBtn?.dataset.completeTask, undefined);
     assert.strictEqual(selectBtn?.dataset.globalSearchSelectTask, "task-held");
     assert.strictEqual(selectBtn?.attributes["aria-label"], "Select task for bulk edit");

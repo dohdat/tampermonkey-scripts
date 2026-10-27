@@ -6,11 +6,10 @@ import {
   CALENDAR_ALL_DAY_VISIBLE_LIMIT,
   EIGHT,
   HOURS_PER_DAY,
-  UI_PRIORITY_COLOR_HEX_BY_VALUE,
+  REPORT_PRIORITY_RGB_VAR_BY_VALUE,
   MINUTES_PER_HOUR,
   ONE_TWENTY,
   OPACITY_TWENTY_TWO,
-  SEVEN,
   SIXTEEN,
   TWENTY,
   TWO_FIFTY_FIVE,
@@ -62,8 +61,8 @@ function resolveTaskBackgroundMode() {
 }
 
 function resolvePriorityBackgroundColor(priorityValue) {
-  const color = UI_PRIORITY_COLOR_HEX_BY_VALUE[priorityValue];
-  return color ? `${color}1a` : "";
+  const rgbVar = REPORT_PRIORITY_RGB_VAR_BY_VALUE[priorityValue];
+  return rgbVar ? `rgba(var(${rgbVar}), .1)` : "";
 }
 
 function getPaletteIndex(value, count) {
@@ -129,7 +128,7 @@ export function getCalendarEventStyles(event, timeMapColorById) {
     if (!color) {return null;}
     return {
       backgroundColor: color,
-      borderColor: color.slice(0, SEVEN)
+      borderColor: `rgb(var(${REPORT_PRIORITY_RGB_VAR_BY_VALUE[Number(event?.priority) || 0]}))`
     };
   }
   if (backgroundMode === "none") {

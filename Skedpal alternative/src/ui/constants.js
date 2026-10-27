@@ -130,13 +130,8 @@ export const CODEX_CHATBOT_QUERY_OPEN_TAG = "<skedpal-queries>", CODEX_CHATBOT_Q
 export const CODEX_CHATBOT_CONFIRM_APPLY_LABEL = "Confirm";
 export const CODEX_CHATBOT_CONFIRM_CANCEL_LABEL = "Cancel";
 export const TASK_COMPLETE_SOUND_NOTES = Object.freeze([TASK_COMPLETE_SOUND_NOTE_E5, TASK_COMPLETE_SOUND_NOTE_G5, TASK_COMPLETE_SOUND_NOTE_C6]);
-export const REPORT_PRIORITY_RGB_VAR_BY_VALUE = {
-  1: "--color-green-500-rgb",
-  2: "--color-lime-400-rgb",
-  3: "--color-sky-400-rgb",
-  4: "--color-amber-400-rgb",
-  5: "--color-orange-500-rgb"
-};
+export const REPORT_PRIORITY_RGB_VAR_BY_VALUE = Object.freeze({ 1: "--color-priority-1-rgb", 2: "--color-priority-2-rgb", 3: "--color-priority-3-rgb", 4: "--color-priority-4-rgb", 5: "--color-priority-5-rgb" });
+export const UI_PRIORITY_COLOR_VAR_BY_VALUE = Object.freeze({ 1: "var(--color-priority-1)", 2: "var(--color-priority-2)", 3: "var(--color-priority-3)", 4: "var(--color-priority-4)", 5: "var(--color-priority-5)" });
 export const UI_PRIORITY_COLOR_HEX_BY_VALUE = Object.freeze({
   1: themeColors.green500,
   2: themeColors.lime400,

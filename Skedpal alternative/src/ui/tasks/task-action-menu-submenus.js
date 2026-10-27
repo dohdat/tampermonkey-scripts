@@ -13,7 +13,7 @@ import {
   TASK_ACTION_MENU_DURATION_PRESET_COUNT,
   TASK_DATE_QUICK_OPTIONS,
   TASK_DURATION_PRESET_MINUTES,
-  UI_PRIORITY_COLOR_HEX_BY_VALUE,
+  UI_PRIORITY_COLOR_VAR_BY_VALUE,
   caretRightIconSvg,
   calendarIconSvg,
   clockIconSvg,
@@ -284,7 +284,7 @@ export function buildPriorityTaskMenuItem(task) {
       },
       testAttr: `task-menu-priority-option-${priority}`,
       active: priority === currentPriority,
-      color: UI_PRIORITY_COLOR_HEX_BY_VALUE[priority] || "",
+      color: UI_PRIORITY_COLOR_VAR_BY_VALUE[priority] || "",
       contentNode: buildPriorityTaskMenuOptionContent(priority, priority === currentPriority)
     })
   );

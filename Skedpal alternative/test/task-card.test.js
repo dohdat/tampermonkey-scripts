@@ -989,7 +989,7 @@ describe("task card", () => {
     try {
       const card = renderTaskCard(task, context);
       const surface = findByTestAttr(card, "task-card-surface");
-      assert.strictEqual(surface.style.backgroundColor, `${themeColors.amber400}1a`);
+      assert.strictEqual(surface.style.backgroundColor, "rgba(var(--color-priority-4-rgb), .1)");
     } finally {
       state.settingsCache.taskBackgroundMode = previousMode;
     }

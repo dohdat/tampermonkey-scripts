@@ -419,8 +419,8 @@ describe("report render", () => {
       ["pay-parents", "haircut"]
     );
     assert.deepStrictEqual(chips.map((chip) => chip.dataset.priority), ["5", "2"]);
-    assert.ok((chips[0].style.backgroundColor || "").includes("--color-orange-500-rgb"));
-    assert.ok((chips[1].style.backgroundColor || "").includes("--color-lime-400-rgb"));
+    assert.ok((chips[0].style.backgroundColor || "").includes("--color-priority-5-rgb"));
+    assert.ok((chips[1].style.backgroundColor || "").includes("--color-priority-2-rgb"));
     assert.strictEqual(
       chips[0].attributes["aria-label"],
       "Pay parents for childcare - Priority: P1 - highest priority - Open task in Tasks view"
@@ -660,8 +660,8 @@ describe("report render", () => {
     );
     assert.deepStrictEqual(weeklyLabels.map((chip) => chip.textContent), ["Weekly cleanup"]);
     assert.strictEqual(previewChips[0].dataset.priority, "5");
-    assert.ok((previewChips[0].style.backgroundColor || "").includes("--color-orange-500-rgb"));
-    assert.ok((previewChips[1].style.backgroundColor || "").includes("--color-amber-400-rgb"));
+    assert.ok((previewChips[0].style.backgroundColor || "").includes("--color-priority-5-rgb"));
+    assert.ok((previewChips[1].style.backgroundColor || "").includes("--color-priority-4-rgb"));
     assert.strictEqual(previewChips[0].title, undefined);
     assert.strictEqual(
       previewChips[0].attributes["data-skedpal-tooltip"],
@@ -721,7 +721,7 @@ describe("report render", () => {
     assert.strictEqual(chips[gammaIndex].dataset.priority, "0");
     assert.strictEqual(chips[gammaIndex].title, undefined);
     assert.strictEqual(chips[gammaIndex].attributes["data-skedpal-tooltip"], "Repeat schedule");
-    assert.ok((chips[gammaIndex].style.backgroundColor || "").includes("--color-green-500-rgb"));
+    assert.ok((chips[gammaIndex].style.backgroundColor || "").includes("--color-priority-1-rgb"));
     assert.deepStrictEqual(
       labels.map((chip) => chip.textContent),
       ["Alpha", "Beta", "Gamma preview", "Alpha", "Beta", "Delta", "Gamma preview", "Gamma"]
@@ -1079,7 +1079,7 @@ describe("report render", () => {
     assert.strictEqual(chips[deltaIndex].dataset.priority, "0");
     assert.strictEqual(chips[deltaIndex].title, undefined);
     assert.strictEqual(chips[deltaIndex].attributes["data-skedpal-tooltip"], "Reminder");
-    assert.ok((chips[deltaIndex].style.backgroundColor || "").includes("--color-green-500-rgb"));
+    assert.ok((chips[deltaIndex].style.backgroundColor || "").includes("--color-priority-1-rgb"));
   });
 
   it("falls back to an empty reminder schedule label on toggle metadata", () => {
@@ -1420,8 +1420,8 @@ describe("report render", () => {
       assert.strictEqual(assignedLabels[1].textContent, "Alpha task");
       assert.strictEqual(assignedTasks[0].dataset.priority, "4");
       assert.strictEqual(assignedTasks[1].dataset.priority, "1");
-      assert.ok((assignedTasks[0].style.backgroundColor || "").includes("--color-amber-400-rgb"));
-      assert.ok((assignedTasks[1].style.backgroundColor || "").includes("--color-green-500-rgb"));
+      assert.ok((assignedTasks[0].style.backgroundColor || "").includes("--color-priority-4-rgb"));
+      assert.ok((assignedTasks[1].style.backgroundColor || "").includes("--color-priority-1-rgb"));
       assert.strictEqual(assignedTasks[0].dataset.reportTimemapTask, "t201");
       assert.strictEqual(assignedTasks[1].dataset.reportTimemapTask, "t200");
       assert.strictEqual(assignedTasks[0].dataset.reportTimemapSourceId, "tm-over");
@@ -1892,7 +1892,7 @@ describe("report render", () => {
     const chip = findByTestAttr(block, "report-timemap-assigned-task");
     const label = findByTestAttr(block, "report-timemap-assigned-task-label");
     assert.ok(chip);
-    assert.ok((chip.style.backgroundColor || "").includes("--color-orange-500-rgb"));
+    assert.ok((chip.style.backgroundColor || "").includes("--color-priority-5-rgb"));
     assert.ok(label);
     assert.strictEqual(label.textContent, "Untitled task");
   });

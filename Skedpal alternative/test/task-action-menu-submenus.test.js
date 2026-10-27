@@ -1,6 +1,6 @@
 import assert from "assert";
 import { beforeEach, describe, it } from "mocha";
-import { UI_PRIORITY_COLOR_HEX_BY_VALUE } from "../src/ui/constants.js";
+import { UI_PRIORITY_COLOR_VAR_BY_VALUE } from "../src/ui/constants.js";
 import { themeColors } from "../src/ui/theme.js";
 
 class FakeElement {
@@ -85,8 +85,8 @@ describe("task action menu submenus", () => {
     assert.ok(normalOption);
     assert.strictEqual(urgentLabel?.textContent, "P1");
     assert.strictEqual(normalLabel?.textContent, "P3");
-    assert.strictEqual(urgentOption.style.color, UI_PRIORITY_COLOR_HEX_BY_VALUE[5]);
-    assert.strictEqual(normalOption.style.color, UI_PRIORITY_COLOR_HEX_BY_VALUE[3]);
+    assert.strictEqual(urgentOption.style.color, UI_PRIORITY_COLOR_VAR_BY_VALUE[5]);
+    assert.strictEqual(normalOption.style.color, UI_PRIORITY_COLOR_VAR_BY_VALUE[3]);
     assert.ok(normalIcon?.innerHTML.includes('width="16"'));
     assert.ok(normalIcon?.innerHTML.includes('fill="currentColor"'));
     assert.ok(normalCheck);

@@ -16,9 +16,10 @@ class FakeElement {
 }
 
 class FakeDocument {
-  constructor(buttons = [], priorityInputs = []) {
+  constructor(buttons = [], priorityInputs = [], priorityResetButtons = []) {
     this.buttons = buttons;
     this.priorityInputs = priorityInputs;
+    this.priorityResetButtons = priorityResetButtons;
     this.listeners = {};
     this.head = new FakeElement();
     this.head.children = [];
@@ -34,7 +35,8 @@ class FakeDocument {
 
   querySelectorAll(selector) {
     if (selector === "[data-theme-option]") {return this.buttons;}
-    return selector === "[data-priority-color]" ? this.priorityInputs : [];
+    if (selector === "[data-priority-color]") {return this.priorityInputs;}
+    return selector === "[data-priority-colors-reset]" ? this.priorityResetButtons : [];
   }
 
   addEventListener(type, handler) {
@@ -135,6 +137,23 @@ describe("settings theme", () => {
     assert.strictEqual(state.settingsCache.priorityColors[5], "#123456");
     assert.ok(saved.some(([partial]) => partial.priorityColors?.[5] === "#123456"));
     assert.ok(root.getElementById("skedpal-theme").textContent.includes("--color-priority-5:#123456"));
+    cleanup();
+  });
+
+  it("resets priority colors to their defaults", () => {
+    const priorityInputs = [createPriorityInput("5")];
+    const resetButton = new FakeElement();
+    root = new FakeDocument(buttons, priorityInputs, [resetButton]);
+    state.settingsCache = { themeId: "dark-graphite", priorityColors: { 5: "#123456" } };
+    const saved = [];
+    const cleanup = initThemeSettings((partial, message) => saved.push([partial, message]), root);
+
+    root.listeners.click({ target: { closest: () => resetButton } });
+
+    assert.deepStrictEqual(state.settingsCache.priorityColors, {});
+    assert.strictEqual(priorityInputs[0].value, "#e41e40");
+    assert.deepStrictEqual(saved.at(-1), [{ priorityColors: {} }, "Failed to reset priority colors."]);
+    assert.ok(root.getElementById("skedpal-theme").textContent.includes("--color-priority-5:#e41e40"));
     cleanup();
   });
 

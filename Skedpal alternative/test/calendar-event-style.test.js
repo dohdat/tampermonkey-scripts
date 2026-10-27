@@ -38,8 +38,8 @@ describe("calendar event styles", () => {
     const styles = getCalendarEventStyles({ priority: 2 }, new Map());
     state.settingsCache.taskBackgroundMode = previousMode;
     assert.deepStrictEqual(styles, {
-      backgroundColor: `${themeColors.lime400}1a`,
-      borderColor: themeColors.lime400
+      backgroundColor: "rgba(var(--color-priority-2-rgb), .1)",
+      borderColor: "rgb(var(--color-priority-2-rgb))"
     });
   });
 

@@ -715,6 +715,56 @@ describe("calendar sync planning", () => {
     assert.strictEqual(plan[0].eventId, "evt-9");
   });
 
+  it("deletes redundant Google events for one SkedPal instance", () => {
+    const now = new Date("2026-01-07T00:00:00Z");
+    const settings = {
+      schedulingHorizonDays: 2,
+      googleCalendarTaskSettings: {
+        "cal-1": { syncScheduledEvents: true, syncDays: 2 }
+      }
+    };
+    const task = {
+      id: "task-duplicate",
+      title: "Only once",
+      completed: false,
+      scheduleStatus: "scheduled",
+      scheduledInstances: [
+        { start: "2026-01-07T12:00:00Z", end: "2026-01-07T13:00:00Z", occurrenceId: "occ-1" }
+      ]
+    };
+    const existingEventsByCalendar = new Map([["cal-1", [
+      {
+        id: "evt-old",
+        title: "Only once",
+        description: "source=personal-skedpal",
+        start: new Date("2026-01-07T12:00:00Z"),
+        end: new Date("2026-01-07T13:00:00Z"),
+        extendedProperties: { private: { skedpalInstanceId: "task-duplicate:occ-1" } }
+      },
+      {
+        id: "evt-current",
+        title: "Only once",
+        description: "source=personal-skedpal",
+        start: new Date("2026-01-07T12:00:00Z"),
+        end: new Date("2026-01-07T13:00:00Z"),
+        extendedProperties: { private: { skedpalInstanceId: "task-duplicate:occ-1" } }
+      }
+    ]]]);
+
+    const plan = buildCalendarSyncPlan({
+      tasks: [task],
+      settings,
+      now,
+      existingEventsByCalendar
+    });
+
+    assert.strictEqual(plan[0].action, "delete");
+    assert.strictEqual(plan[0].eventId, "evt-old");
+    assert.strictEqual(plan[1].action, "update");
+    assert.strictEqual(plan[1].eventId, "evt-current");
+    assert.strictEqual(plan[1].calendarEventId, "skedpal7461736b2d6475706c69636174653a6f63632d31");
+  });
+
   it("starts a sync job and stores it in cache", async () => {
     let alarmCreated = null;
     globalThis.chrome = {

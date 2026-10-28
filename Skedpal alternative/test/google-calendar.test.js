@@ -1033,6 +1033,25 @@ describe("google calendar helpers", () => {
     );
   });
 
+  it("treats a deterministic event-id conflict as an already-created event", async () => {
+    installChrome();
+    globalThis.fetch = async () => ({
+      ok: false,
+      status: 409,
+      text: async () => "Already exists"
+    });
+    const created = await createCalendarEvent(
+      "cal-1",
+      "Created",
+      "2026-01-07T10:00:00Z",
+      "2026-01-07T11:00:00Z",
+      { eventId: "skedpal7461736b" }
+    );
+
+    assert.strictEqual(created.id, "skedpal7461736b");
+    assert.strictEqual(created.title, "Created");
+  });
+
   it("creates calendar events and normalizes responses", async () => {
     installChrome();
     globalThis.fetch = async () => ({

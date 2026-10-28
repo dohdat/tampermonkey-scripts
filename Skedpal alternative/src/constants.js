@@ -78,6 +78,7 @@ export const OPACITY_SIXTY = 0.6;
 export const OPACITY_EIGHTY = 0.8;
 
 export const HTTP_STATUS_UNAUTHORIZED = 401;
+export const HTTP_STATUS_CONFLICT = 409;
 export const HTTP_STATUS_BAD_REQUEST = 400;
 export const HTTP_STATUS_TOO_MANY_REQUESTS = 429;
 export const HTTP_STATUS_NOT_FOUND = 404;

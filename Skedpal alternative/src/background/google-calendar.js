@@ -6,6 +6,7 @@ import {
   getAuthToken,
   removeCachedToken
 } from "./google-calendar-auth.js";
+import { buildCreateEventPayload, isDuplicateCreateEventResponse } from "./google-calendar-create.js";
 
 function parseIsoDate(value) {
   if (!value) {return null;}
@@ -492,24 +493,6 @@ export async function setCalendarEventGuests(calendarId, eventId, emails = []) {
   return normalizeGoogleEventAttendees(data.attendees || attendees);
 }
 
-function buildCreateEventPayload(title, start, end, options = {}) {
-  const extendedProperties = options.extendedProperties || null;
-  const description = options.description || "";
-  const colorId = options.colorId || "", attendees = normalizeGuestEmails(options.attendees);
-  const transparency = Object.prototype.hasOwnProperty.call(options, "transparency")
-    ? normalizeGoogleTransparency(options.transparency)
-    : "";
-  return {
-    summary: title || "",
-    start: { dateTime: start },
-    end: { dateTime: end },
-    description,
-    ...(extendedProperties ? { extendedProperties } : {}),
-    ...(colorId ? { colorId } : {}),
-    ...(transparency ? { transparency } : {}), ...(attendees.length ? { attendees: attendees.map((email) => ({ email })) } : {})
-  };
-}
-
 export async function createCalendarEvent(calendarId, title, start, end, options = {}) {
   if (!calendarId || !start || !end) {
     throw new Error("Missing calendar create data");
@@ -522,6 +505,7 @@ export async function createCalendarEvent(calendarId, title, start, end, options
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   });
+  if (isDuplicateCreateEventResponse(response, options)) {return normalizeGoogleEvent(payload, calendarId);}
   if (!response.ok) {
     const text = await response.text();
     throw new Error(`Google Calendar create error (${response.status}): ${text}`);

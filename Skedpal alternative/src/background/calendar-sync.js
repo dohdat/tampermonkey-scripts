@@ -125,15 +125,21 @@ function buildSkedpalExtendedProperties(item) {
 }
 
 function buildExistingEventIndex(events = []) {
-  const map = new Map();
+  const eventsByInstance = new Map();
+  const duplicateEventIds = new Set();
   (events || []).forEach((event) => {
-    const instanceId =
-      event?.extendedProperties?.private?.[GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY] || "";
+    const instanceId = event?.extendedProperties?.private?.[GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY] || "";
     if (instanceId) {
-      map.set(instanceId, event);
+      const existing = eventsByInstance.get(instanceId);
+      if (existing?.id) {duplicateEventIds.add(existing.id);}
+      eventsByInstance.set(instanceId, event);
     }
   });
-  return map;
+  return { eventsByInstance, duplicateEventIds };
+}
+
+function buildSkedpalEventId(instanceId) {
+  return `skedpal${Array.from(new TextEncoder().encode(String(instanceId || ""))).map((byte) => byte.toString(SIXTEEN).padStart(TWO, "0")).join("")}`;
 }
 
 function normalizeHexColor(value) {
@@ -263,7 +269,7 @@ function buildSyncItemPayload({
   startIso,
   endIso,
   colorId,
-  instanceId,
+  instanceId, calendarEventId,
   guestEmails,
   skip
 }) {
@@ -278,6 +284,7 @@ function buildSyncItemPayload({
     taskId,
     occurrenceId: instance.occurrenceId || "",
     instanceId,
+    calendarEventId,
     colorId,
     guestEmails,
     skip
@@ -324,7 +331,7 @@ function buildSyncItemFromInstance({
       startIso,
       endIso,
       colorId,
-      instanceId,
+      instanceId, calendarEventId: buildSkedpalEventId(instanceId),
       guestEmails,
       skip
     })
@@ -339,7 +346,7 @@ function buildCalendarSyncItems({
   settings = {},
   timeMapColorById = new Map()
 }) {
-  const existingByInstance = buildExistingEventIndex(existingEvents);
+  const { eventsByInstance, duplicateEventIds } = buildExistingEventIndex(existingEvents);
   const desiredInstanceIds = new Set();
   const items = [];
   (tasks || []).forEach((task) => {
@@ -351,7 +358,7 @@ function buildCalendarSyncItems({
         instance,
         calendarId,
         range,
-        existingByInstance,
+        existingByInstance: eventsByInstance,
         settings,
         timeMapColorById
       });
@@ -363,7 +370,7 @@ function buildCalendarSyncItems({
   existingEvents.forEach((event) => {
     const instanceId =
       event?.extendedProperties?.private?.[GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY] || "";
-    if (instanceId && desiredInstanceIds.has(instanceId)) {return;}
+    if (instanceId && desiredInstanceIds.has(instanceId) && !duplicateEventIds.has(event?.id)) {return;}
     items.push({
       action: "delete",
       calendarId,
@@ -507,7 +514,7 @@ async function processCalendarSyncItem(item) {
         colorId: item.colorId,
         description: item.description,
         attendees: item.guestEmails,
-        extendedProperties: buildSkedpalExtendedProperties(item)
+        extendedProperties: buildSkedpalExtendedProperties(item), eventId: item.calendarEventId
       }
     );
   } catch (error) {

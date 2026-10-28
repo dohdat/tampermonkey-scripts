@@ -98,3 +98,38 @@ export function bindDatePickerTimeSpinner({ spinner, onStep } = {}) {
     spinner.removeEventListener("pointercancel", onSpinnerPointerEnd);
   };
 }
+
+export function bindDatePickerTimeInputs({ hourInput, minuteInput, onChange } = {}) {
+  if (typeof onChange !== "function") {return () => {};}
+  const inputs = [hourInput, minuteInput].filter(Boolean);
+
+  function onTimeInputChange(event) {
+    const input = event.currentTarget;
+    onChange(input?.dataset?.datePickerTimeInput, input?.value || "");
+  }
+
+  function onTimeInputKeydown(event) {
+    if (event.key !== "Enter") {return;}
+    event.preventDefault();
+    onTimeInputChange(event);
+    event.currentTarget?.blur?.();
+  }
+
+  function onTimeInputFocus(event) {
+    event.currentTarget?.select?.();
+  }
+
+  inputs.forEach((input) => {
+    input.addEventListener("change", onTimeInputChange);
+    input.addEventListener("keydown", onTimeInputKeydown);
+    input.addEventListener("focus", onTimeInputFocus);
+  });
+
+  return () => {
+    inputs.forEach((input) => {
+      input.removeEventListener("change", onTimeInputChange);
+      input.removeEventListener("keydown", onTimeInputKeydown);
+      input.removeEventListener("focus", onTimeInputFocus);
+    });
+  };
+}

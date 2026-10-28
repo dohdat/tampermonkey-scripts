@@ -528,19 +528,22 @@ describe("date picker suggested quick picks", () => {
 
     timeToggle.dispatchEvent({ type: "click", currentTarget: timeToggle });
     assert.strictEqual(timeToggle.attributes["aria-checked"], "true");
-    assert.strictEqual(timeQuick.hidden, false);
-    assert.strictEqual(timeCaption.hidden, false);
+    assert.strictEqual(timeQuick.hidden, true);
+    assert.strictEqual(timeCaption.hidden, true);
     assert.strictEqual(timeSpinner.hidden, false);
-    assert.deepStrictEqual(
-      timeQuick.children.map((child) => child.children[0]?.textContent),
-      ["+1h", "+2h", "+4h", "+6h"]
-    );
+    assert.deepStrictEqual(timeQuick.children.map((child) => child.children[0]?.textContent), []);
 
     const dateQuick = quickSoon.children[0];
     quickSoon.dispatchEvent({ type: "click", target: dateQuick });
     assert.strictEqual(input.value, "2026-01-20");
     assert.strictEqual(modal.classList.contains("hidden"), false);
     assert.strictEqual(quickSoon.children[0].attributes["aria-selected"], "true");
+    assert.strictEqual(timeQuick.hidden, false);
+    assert.strictEqual(timeCaption.hidden, false);
+    assert.deepStrictEqual(
+      timeQuick.children.map((child) => child.children[0]?.textContent),
+      ["+1h", "+2h", "+4h", "+6h"]
+    );
 
     timeToggle.dispatchEvent({ type: "click", currentTarget: timeToggle });
     assert.strictEqual(timeToggle.attributes["aria-checked"], "false");

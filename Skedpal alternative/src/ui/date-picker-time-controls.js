@@ -6,6 +6,7 @@ import {
 } from "./date-picker-utils.js";
 import {
   ONE,
+  MINUTES_PER_HOUR,
   TWELVE,
   TWO
 } from "../constants.js";
@@ -16,6 +17,10 @@ const TIME_STEP_MINUTE = "minute";
 
 function setNodeText(node, value) {
   if (!node) {return;}
+  if (node.tagName === "INPUT") {
+    node.value = value;
+    return;
+  }
   node.textContent = value;
 }
 
@@ -88,19 +93,33 @@ function renderTimeSpinner(state, nodes) {
   setNodeText(nodes.timeMeridiem, getMeridiemLabel(state.selectedDate));
 }
 
+function shouldShowFromNowOptions(state) {
+  const selectedDate = state.selectedDate;
+  const now = state.timeQuickBaseDate || new Date();
+  return Boolean(
+    state.supportsTime &&
+    state.timeEnabled &&
+    selectedDate &&
+    selectedDate.getFullYear() === now.getFullYear() &&
+    selectedDate.getMonth() === now.getMonth() &&
+    selectedDate.getDate() === now.getDate()
+  );
+}
+
 export function renderTimeControls(state, nodes) {
   if (!nodes.timeSection || !nodes.timeQuick) {return;}
+  const showFromNowOptions = shouldShowFromNowOptions(state);
   nodes.timeSection.classList.toggle("hidden", !state.supportsTime);
   nodes.timeSection.hidden = !state.supportsTime;
   nodes.timeToggle?.setAttribute("aria-checked", state.timeEnabled ? "true" : "false");
-  nodes.timeCaption?.classList.toggle("hidden", !state.timeEnabled);
-  nodes.timeCaption.hidden = !state.timeEnabled;
-  nodes.timeQuick.classList.toggle("hidden", !state.timeEnabled);
-  nodes.timeQuick.hidden = !state.timeEnabled;
+  nodes.timeCaption?.classList.toggle("hidden", !showFromNowOptions);
+  nodes.timeCaption.hidden = !showFromNowOptions;
+  nodes.timeQuick.classList.toggle("hidden", !showFromNowOptions);
+  nodes.timeQuick.hidden = !showFromNowOptions;
   nodes.timeSpinner?.classList.toggle("hidden", !state.timeEnabled);
   if (nodes.timeSpinner) {nodes.timeSpinner.hidden = !state.timeEnabled;}
   renderTimeSpinner(state, nodes);
-  if (!state.supportsTime || !state.timeEnabled) {clearNode(nodes.timeQuick); return;}
+  if (!showFromNowOptions) {clearNode(nodes.timeQuick); return;}
   const fragment = createFragment(nodes.timeQuick);
   const options = buildHourQuickOptions(state.timeQuickBaseDate || new Date());
   clearNode(nodes.timeQuick);
@@ -123,6 +142,32 @@ export function stepDatePickerTime(state, part, direction) {
     date.setHours(date.getHours() + TWELVE);
   } else {
     return null;
+  }
+  return date;
+}
+
+function getValidTimePartValue(part, value) {
+  const numericValue = Number(value);
+  if (!Number.isInteger(numericValue)) {return null;}
+  if (part === TIME_STEP_HOUR && numericValue >= ONE && numericValue <= TWELVE) {
+    return numericValue;
+  }
+  if (part === TIME_STEP_MINUTE && numericValue >= 0 && numericValue < MINUTES_PER_HOUR) {
+    return numericValue;
+  }
+  return null;
+}
+
+export function setDatePickerTimePart(state, part, value) {
+  if (!state.supportsTime || !state.selectedDate) {return null;}
+  const numericValue = getValidTimePartValue(part, value);
+  if (numericValue === null) {return null;}
+  const date = new Date(state.selectedDate);
+  if (part === TIME_STEP_HOUR) {
+    const isPm = date.getHours() >= TWELVE;
+    date.setHours((numericValue % TWELVE) + (isPm ? TWELVE : 0));
+  } else {
+    date.setMinutes(numericValue);
   }
   return date;
 }

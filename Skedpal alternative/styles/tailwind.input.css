@@ -224,6 +224,8 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .date-picker-time-spinner__step--up::before{border-bottom:var(--size-4px) solid currentColor}
 .date-picker-time-spinner__step--down::before{border-top:var(--size-4px) solid currentColor}
 .date-picker-time-spinner__value,.date-picker-time-spinner__meridiem{display:inline-flex;align-items:center;justify-content:center;min-width:calc(var(--size-35px) + var(--size-14px));height:var(--size-35px);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.72);color:var(--color-slate-100);font-size:var(--font-size-base-plus);font-weight:var(--font-weight-bold);font-variant-numeric:tabular-nums;line-height:1}
+.date-picker-time-spinner__value[type=text]{flex:0 0 calc(var(--size-35px) + var(--size-14px));width:calc(var(--size-35px) + var(--size-14px));border:0;text-align:center;outline:none}
+.date-picker-time-spinner__value[type=text]:focus{background:rgba(var(--color-lime-400-rgb),.14);box-shadow:0 0 0 var(--size-1px) var(--color-lime-400)}
 .date-picker-time-spinner__separator{align-self:center;margin-top:var(--size-1px);color:var(--color-slate-300);font-size:var(--font-size-lg);font-weight:var(--font-weight-bold);line-height:1}
 .date-picker-time-spinner__meridiem{align-self:center;min-width:calc(var(--size-38px) + var(--size-6px));border:0!important;font-size:var(--font-size-sm);letter-spacing:0}
 .date-picker-time-spinner__meridiem:hover{background:rgba(var(--color-lime-400-rgb),.12);color:var(--color-lime-200)}

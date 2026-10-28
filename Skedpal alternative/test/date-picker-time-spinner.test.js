@@ -1,7 +1,7 @@
 import assert from "assert";
 import { describe, it } from "mocha";
 
-import { bindDatePickerTimeSpinner } from "../src/ui/date-picker-time-spinner.js";
+import { bindDatePickerTimeInputs, bindDatePickerTimeSpinner } from "../src/ui/date-picker-time-spinner.js";
 
 class FakeSpinner {
   constructor() {
@@ -112,5 +112,34 @@ describe("date picker time spinner", () => {
 
     assert.deepStrictEqual(steps, [["meridiem", 1], ["minute", 1]]);
     cleanup();
+  });
+
+  it("commits typed hour and minute values on change or Enter", () => {
+    const hourInput = new FakeSpinner();
+    hourInput.dataset = { datePickerTimeInput: "hour" };
+    hourInput.value = "05";
+    hourInput.blur = () => {hourInput.didBlur = true;};
+    const minuteInput = new FakeSpinner();
+    minuteInput.dataset = { datePickerTimeInput: "minute" };
+    minuteInput.value = "07";
+    const changes = [];
+    const cleanup = bindDatePickerTimeInputs({
+      hourInput,
+      minuteInput,
+      onChange: (part, value) => changes.push([part, value])
+    });
+
+    minuteInput.listeners.change({ currentTarget: minuteInput });
+    hourInput.listeners.keydown({
+      key: "Enter",
+      currentTarget: hourInput,
+      preventDefault() {this.prevented = true;}
+    });
+
+    assert.deepStrictEqual(changes, [["minute", "07"], ["hour", "05"]]);
+    assert.strictEqual(hourInput.didBlur, true);
+    cleanup();
+    assert.deepStrictEqual(hourInput.listeners, {});
+    assert.deepStrictEqual(minuteInput.listeners, {});
   });
 });

@@ -7,6 +7,7 @@ import { describe, it } from "mocha";
 import {
   getTimeControlDateValue,
   renderTimeControls,
+  setDatePickerTimePart,
   stepDatePickerTime
 } from "../src/ui/date-picker-time-controls.js";
 import { toDateTimeInputValue } from "../src/ui/date-picker-utils.js";
@@ -123,9 +124,56 @@ describe("date picker time controls", () => {
     assert.strictEqual(stepDatePickerTime(state, "unknown", 1), null);
     assert.strictEqual(stepDatePickerTime({ supportsTime: false }, "hour", 1), null);
 
+    const typedHour = setDatePickerTimePart(state, "hour", "12");
+    assert.strictEqual(typedHour.getHours(), 0);
+    const typedMinute = setDatePickerTimePart(state, "minute", "59");
+    assert.strictEqual(typedMinute.getMinutes(), 59);
+    assert.strictEqual(setDatePickerTimePart(state, "hour", "13"), null);
+    assert.strictEqual(setDatePickerTimePart(state, "minute", "60"), null);
+    assert.strictEqual(setDatePickerTimePart(state, "unknown", "1"), null);
+
     assert.strictEqual(getTimeControlDateValue(state), toDateTimeInputValue(selectedDate));
     state.timeEnabled = false;
     assert.strictEqual(getTimeControlDateValue(state), "2026-01-10");
+
+    global.document = originalDocument;
+  });
+
+  it("shows from-now shortcuts only when the selected date is today", () => {
+    const originalDocument = global.document;
+    global.document = {
+      createElement: (tagName) => new FakeElement(tagName)
+    };
+
+    const now = new Date(2026, 9, 27, 16, 1, 0, 0);
+    const state = {
+      selectedDate: new Date(2026, 9, 30, 17, 1, 0, 0),
+      selectedValue: "2026-10-30T17:01:00.000Z",
+      supportsTime: true,
+      timeEnabled: true,
+      timeQuickBaseDate: now
+    };
+    const nodes = {
+      timeSection: new FakeElement(),
+      timeCaption: new FakeElement(),
+      timeQuick: new FakeElement(),
+      timeSpinner: new FakeElement(),
+      timeHour: new FakeElement("span"),
+      timeMinute: new FakeElement("span"),
+      timeMeridiem: new FakeElement("button")
+    };
+
+    renderTimeControls(state, nodes);
+    assert.strictEqual(nodes.timeCaption.hidden, true);
+    assert.strictEqual(nodes.timeQuick.hidden, true);
+    assert.strictEqual(nodes.timeQuick.children.length, 0);
+    assert.strictEqual(nodes.timeSpinner.hidden, false);
+
+    state.selectedDate = new Date(2026, 9, 27, 17, 1, 0, 0);
+    renderTimeControls(state, nodes);
+    assert.strictEqual(nodes.timeCaption.hidden, false);
+    assert.strictEqual(nodes.timeQuick.hidden, false);
+    assert.strictEqual(nodes.timeQuick.children.length, 4);
 
     global.document = originalDocument;
   });

@@ -743,6 +743,45 @@ var GitLabAutoReviewers = (function () {
         return title.slice(0, CODEX_LAUNCHER.TITLE_MAX_LENGTH);
     }
 
+    function getGitLabProjectPath() {
+        var pathname = (typeof window !== 'undefined' && window.location && window.location.pathname) || '';
+        var mergeRequestMarker = '/-/merge_requests/';
+        var markerIndex = pathname.indexOf(mergeRequestMarker);
+
+        if (markerIndex <= 1) {
+            return '';
+        }
+
+        return decodeURIComponent(pathname.slice(1, markerIndex));
+    }
+
+    function getGitLabRepositoryUrl(projectPath) {
+        if (!projectPath || !/^(?:[a-zA-Z0-9._-]+\/)+[a-zA-Z0-9._-]+$/.test(projectPath)) {
+            return '';
+        }
+
+        var origin = typeof window !== 'undefined' && window.location && window.location.origin
+            ? window.location.origin
+            : '';
+
+        return origin + '/' + projectPath + '.git';
+    }
+
+    function getLocalReviewRepositoryPath(projectPath) {
+        var projectSegments = (projectPath || '').split('/');
+        var repositoryName = projectSegments[projectSegments.length - 1];
+        var separatorIndex = Math.max(
+            CODEX_LAUNCHER.PROJECT_PATH.lastIndexOf('\\'),
+            CODEX_LAUNCHER.PROJECT_PATH.lastIndexOf('/')
+        );
+
+        if (!repositoryName || !/^[a-zA-Z0-9._-]+$/.test(repositoryName) || separatorIndex === -1) {
+            return CODEX_LAUNCHER.PROJECT_PATH;
+        }
+
+        return CODEX_LAUNCHER.PROJECT_PATH.slice(0, separatorIndex + 1) + repositoryName;
+    }
+
     function getPowerShellFlowButtonLabel() {
         return 'Open the PowerShell flow';
     }
@@ -772,6 +811,12 @@ var GitLabAutoReviewers = (function () {
 
         if (options.remote) {
             searchParams.set('remote', '1');
+        }
+
+        if (options.gitLabProjectPath) {
+            searchParams.set('project', options.gitLabProjectPath);
+            searchParams.set('repository', getGitLabRepositoryUrl(options.gitLabProjectPath));
+            searchParams.set('cwd', getLocalReviewRepositoryPath(options.gitLabProjectPath));
         }
 
         return CODEX_LAUNCHER.URL + '?' + searchParams.toString();
@@ -804,7 +849,8 @@ var GitLabAutoReviewers = (function () {
             author: authorLink ? authorLink.getAttribute('data-username') : 'author',
             branchName: branchNames.source,
             targetBranchName: branchNames.target,
-            mergeRequestTitle: getMergeRequestTitle()
+            mergeRequestTitle: getMergeRequestTitle(),
+            gitLabProjectPath: getGitLabProjectPath()
         };
     }
 
@@ -863,6 +909,7 @@ var GitLabAutoReviewers = (function () {
                 reviewContext.mergeRequestTitle,
                 promptText,
                 Object.assign({}, options, {
+                    gitLabProjectPath: reviewContext.gitLabProjectPath,
                     omitPrompt: options.remote && promptCopied
                 })
             );

@@ -17,6 +17,7 @@ const {
   WINDOWS_TERMINAL_WINDOW_TARGET,
   buildCodexBaseArgs,
   buildRemoteCodexCommand,
+  buildSshRemoteCommand,
   buildRemoteSessionCommand,
   buildSessionCommand,
   buildLauncherArgs,
@@ -128,6 +129,19 @@ test("buildSessionCommand uses the protocol prompt when one is provided", () => 
   assert.match(command, /\$prompt = 'Review this branch carefully';/u);
   assert.match(command, /Set-Clipboard -Value \$prompt/u);
   assert.doesNotMatch(command, /Get-Clipboard -Raw/u);
+});
+
+test("buildSessionCommand clones a missing local checkout from the protocol repository URL", () => {
+  const command = buildSessionCommand(
+    "C:\\Users\\datd\\Repos\\olly",
+    LAST_PROMPT_FILE_PATH,
+    "feature/OLLY-123 review",
+    "Review this branch",
+    "https://cd.splunkdev.com/observability/shared/olly.git",
+  );
+
+  assert.match(command, /git clone 'https:\/\/cd\.splunkdev\.com\/observability\/shared\/olly\.git'/u);
+  assert.match(command, /Unable to clone the repository/u);
 });
 
 test("buildRemoteSessionCommand launches the remote helper with the prompt file", () => {
@@ -299,6 +313,25 @@ test("buildRemoteCodexCommand passes a prompt after -- when provided", () => {
   assert.ok(command.includes("-- 'prompt with '\\''quote'"));
 });
 
+test("buildRemoteCodexCommand clones a missing remote checkout from the protocol repository URL", () => {
+  const command = buildRemoteCodexCommand(
+    "",
+    "https://cd.splunkdev.com/observability/shared/olly.git",
+  );
+
+  assert.match(command, /git clone 'https:\/\/cd\.splunkdev\.com\/observability\/shared\/olly\.git'/u);
+  assert.match(command, /cd '\/home\/ddo\/git\/olly'/u);
+});
+
+test("buildSshRemoteCommand keeps a compound remote command as one bash -lc argument", () => {
+  const command = buildSshRemoteCommand("if [ ! -e '/home/ddo/git/olly' ]; then exit 1; fi");
+
+  assert.equal(
+    command,
+    "bash -lc 'if [ ! -e '\\''/home/ddo/git/olly'\\'' ]; then exit 1; fi'",
+  );
+});
+
 test("runRemoteCodexSession spawns ssh to the remote VM", () => {
   const originalExistsSync = require("node:fs").existsSync;
   const originalReadFileSync = require("node:fs").readFileSync;
@@ -329,8 +362,10 @@ test("runRemoteCodexSession spawns ssh to the remote VM", () => {
   }
 
   assert.equal(launched.command, "ssh");
-  assert.deepEqual(launched.args.slice(0, 4), ["-tt", REMOTE_CODEX_HOST, "bash", "-lc"]);
-  assert.match(launched.args[4], /-- 'Review this branch'/u);
+  assert.deepEqual(launched.args.slice(0, 2), ["-tt", REMOTE_CODEX_HOST]);
+  assert.equal(launched.args.length, 3);
+  assert.match(launched.args[2], /^bash -lc '/u);
+  assert.match(launched.args[2], /Review this branch/u);
   assert.equal(launched.options.stdio, "inherit");
 });
 

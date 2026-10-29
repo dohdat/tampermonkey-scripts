@@ -4,27 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Personal SkedPal Scheduler</title>
-    <script>
-      (() => {
-        const pagesByThemeId = {
-          "light-daylight": "#f8fafc", "light-sky": "#f0f9ff", "light-lilac": "#faf5ff",
-          "light-blush": "#fff1f2", "light-mint": "#ecfdf5", "light-sand": "#fffbeb"
-        };
-        try {
-          const root = document.documentElement;
-          const themeId = localStorage.getItem("skedpal-theme-id-v1");
-          const page = pagesByThemeId[themeId];
-          if (!page) {return;}
-          root.dataset.themeId = themeId;
-          root.dataset.themeMode = "light";
-          root.classList.remove("dark");
-          root.style.setProperty("--skedpal-bootstrap-page", page);
-          root.style.backgroundColor = page;
-        } catch {
-          // Theme persistence in IndexedDB remains authoritative when storage is unavailable.
-        }
-      })();
-    </script>
+    <script src="../src/ui/theme-bootstrap.js"></script>
     <style id="skedpal-theme">
       :root{}
     </style>

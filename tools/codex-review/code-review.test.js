@@ -78,6 +78,33 @@ test("buildCodexLaunchUrl requests the remote launcher when remote is set", () =
   assert.equal(parsedUrl.searchParams.get("remote"), "1");
 });
 
+test("buildCodexLaunchUrl includes the GitLab repository URL and matching local checkout", () => {
+  const originalWindow = global.window;
+  global.window = {
+    location: {
+      origin: "https://cd.splunkdev.com",
+    },
+  };
+
+  try {
+    const launchUrl = GitLabAutoReviewers.buildCodexLaunchUrl(
+      "feature/OLLY-123",
+      "Review Olly",
+      "Review this branch",
+      { gitLabProjectPath: "observability/shared/olly" },
+    );
+    const parsedUrl = new URL(launchUrl);
+
+    assert.equal(
+      parsedUrl.searchParams.get("repository"),
+      "https://cd.splunkdev.com/observability/shared/olly.git",
+    );
+    assert.equal(parsedUrl.searchParams.get("cwd"), "C:\\Users\\datd\\Repos\\olly");
+  } finally {
+    global.window = originalWindow;
+  }
+});
+
 test("buildCodexLaunchUrl omits a copied remote prompt from the protocol URL", () => {
   const launchUrl = GitLabAutoReviewers.buildCodexLaunchUrl(
     "feature/ITSI-44173",

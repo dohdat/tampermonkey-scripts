@@ -19,7 +19,7 @@ describe("index bootstrap", () => {
     assert.ok(markup.includes('data-test-skedpal="app-shell"'));
     assert.ok(markup.includes('data-test-skedpal="task-form-wrap"'));
     assert.ok(markup.includes('src="../src/ui/page.js"'));
-    assert.ok(!markup.includes("bootstrap.js"));
+    assert.ok(!markup.includes('src="../src/ui/bootstrap.js"'));
     assert.ok(!markup.includes('id="app-shell-root"'));
     assert.ok(!markup.includes('id="modals-root"'));
   });
@@ -51,15 +51,18 @@ describe("index bootstrap", () => {
   it("uses the cached light theme before the first page paint", () => {
     const markup = readProjectFile("pages", "index.html");
     const pageScript = readProjectFile("src", "ui", "page.js");
+    const bootstrapScript = readProjectFile("src", "ui", "theme-bootstrap.js");
 
-    assert.ok(markup.includes("skedpal-theme-id-v1"));
-    assert.ok(markup.includes("pagesByThemeId"));
-    assert.ok(markup.includes('root.dataset.themeMode = "light"'));
-    assert.ok(markup.includes('root.style.setProperty("--skedpal-bootstrap-page", page)'));
-    assert.ok(markup.includes("root.style.backgroundColor = page"));
+    assert.ok(markup.includes('src="../src/ui/theme-bootstrap.js"'));
+    assert.ok(!markup.includes("skedpal-theme-id-v1"));
+    assert.ok(bootstrapScript.includes("skedpal-theme-id-v1"));
+    assert.ok(bootstrapScript.includes("pagesByThemeId"));
+    assert.ok(bootstrapScript.includes('root.dataset.themeMode = "light"'));
+    assert.ok(bootstrapScript.includes('root.style.setProperty("--skedpal-bootstrap-page", page)'));
+    assert.ok(bootstrapScript.includes("root.style.backgroundColor = page"));
     assert.ok(markup.includes("--skedpal-bootstrap-page"));
-    assert.ok(markup.indexOf('root.style.setProperty("--skedpal-bootstrap-page", page)') < markup.indexOf('<style id="skedpal-theme">'));
-    assert.ok(markup.indexOf('root.style.setProperty("--skedpal-bootstrap-page", page)') < markup.indexOf('<style id="skedpal-bootstrap-style">'));
+    assert.ok(markup.indexOf('src="../src/ui/theme-bootstrap.js"') < markup.indexOf('<style id="skedpal-theme">'));
+    assert.ok(markup.indexOf('src="../src/ui/theme-bootstrap.js"') < markup.indexOf('<style id="skedpal-bootstrap-style">'));
     assert.ok(pageScript.includes("applyTheme(document.documentElement, document.documentElement.dataset.themeId);"));
   });
 

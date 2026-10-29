@@ -67,8 +67,62 @@ function parseProtocolUrl(protocolUrl) {
     cwd: path.resolve(cwd),
     prompt: parsedUrl.searchParams.get("prompt") || "",
     remote: parsedUrl.searchParams.get("remote") === "1",
+    repositoryUrl: parsedUrl.searchParams.get("repository") || "",
     title: sanitizeWindowTitle(parsedUrl.searchParams.get("title")),
   };
+}
+
+function getRepositoryName(repositoryUrl) {
+  if (!repositoryUrl) {
+    return "";
+  }
+
+  try {
+    const repositoryPath = decodeURIComponent(new URL(repositoryUrl).pathname)
+      .replace(/\.git$/iu, "")
+      .split("/")
+      .filter(Boolean)
+      .pop();
+
+    return /^[a-zA-Z0-9._-]+$/u.test(repositoryPath || "")
+      ? repositoryPath
+      : "";
+  } catch (error) {
+    return "";
+  }
+}
+
+function getRemoteRepositoryPath(repositoryUrl) {
+  const repositoryName = getRepositoryName(repositoryUrl);
+
+  return repositoryName
+    ? path.posix.join(path.posix.dirname(REMOTE_CODEX_REPO_PATH), repositoryName)
+    : REMOTE_CODEX_REPO_PATH;
+}
+
+function buildEnsureLocalRepositoryCommand(cwd, repositoryUrl) {
+  const escapedCwd = escapePowerShellSingleQuoted(cwd);
+
+  if (!repositoryUrl) {
+    return [
+      "if (-not (Test-Path -LiteralPath '" + escapedCwd + "')) {",
+      "throw 'The repository is not present and no repository URL was supplied.';",
+      "}",
+    ].join(" ");
+  }
+
+  const escapedRepositoryUrl = escapePowerShellSingleQuoted(repositoryUrl);
+  const escapedParentDirectory = escapePowerShellSingleQuoted(path.dirname(cwd));
+
+  return [
+    "if (-not (Test-Path -LiteralPath '" + escapedCwd + "')) {",
+    "New-Item -ItemType Directory -Force -Path '" + escapedParentDirectory + "' | Out-Null;",
+    "git clone '" + escapedRepositoryUrl + "' '" + escapedCwd + "';",
+    "if ($LASTEXITCODE -ne 0) { throw 'Unable to clone the repository.'; }",
+    "} elseif (-not (Test-Path -LiteralPath '" + escapedCwd + "\\.git')) {",
+    "throw 'The repository directory exists but is not a Git checkout.';",
+    "}",
+  ].join(" ");
 }
 
 function findCodexCommand(searchPath) {
@@ -136,7 +190,8 @@ function buildCodexBaseArgs(cwd) {
   );
 }
 
-function buildRemoteCodexCommand(promptText = "") {
+function buildRemoteCodexCommand(promptText = "", repositoryUrl = "") {
+  const remoteRepositoryPath = getRemoteRepositoryPath(repositoryUrl);
   const codexParts = [
     "-c 'model_reasoning_effort=\"high\"'",
     "-c 'service_tier=\"fast\"'",
@@ -144,14 +199,22 @@ function buildRemoteCodexCommand(promptText = "") {
       return "-c '" + escapeBashSingleQuoted(override) + "'";
     }),
     "--dangerously-bypass-approvals-and-sandbox",
-    "-C '" + escapeBashSingleQuoted(REMOTE_CODEX_REPO_PATH) + "'",
+    "-C '" + escapeBashSingleQuoted(remoteRepositoryPath) + "'",
   ];
 
   if (promptText) {
     codexParts.push("-- '" + escapeBashSingleQuoted(promptText) + "'");
   }
 
-  return "cd '" + escapeBashSingleQuoted(REMOTE_CODEX_REPO_PATH) + "' && { " +
+  const ensureRepositoryCommand = repositoryUrl
+    ? "if [ ! -e '" + escapeBashSingleQuoted(remoteRepositoryPath) + "' ]; then " +
+      "mkdir -p '" + escapeBashSingleQuoted(path.posix.dirname(remoteRepositoryPath)) + "' && " +
+      "git clone '" + escapeBashSingleQuoted(repositoryUrl) + "' '" + escapeBashSingleQuoted(remoteRepositoryPath) + "' || exit $?; " +
+      "elif ! git -C '" + escapeBashSingleQuoted(remoteRepositoryPath) + "' rev-parse --is-inside-work-tree >/dev/null 2>&1; then " +
+      "echo 'The repository directory exists but is not a Git checkout.' >&2; exit 1; fi; "
+    : "";
+
+  return ensureRepositoryCommand + "cd '" + escapeBashSingleQuoted(remoteRepositoryPath) + "' && { " +
     "if [ -s \"$HOME/.nvm/nvm.sh\" ]; then . \"$HOME/.nvm/nvm.sh\"; nvm use --silent default >/dev/null 2>&1; fi; " +
     "CODEX_BIN=\"$(command -v codex)\" && " +
     "test -n \"$CODEX_BIN\" || { echo 'codex was not found on the remote PATH' >&2; exit 127; }; " +
@@ -160,11 +223,16 @@ function buildRemoteCodexCommand(promptText = "") {
     "; }";
 }
 
+function buildSshRemoteCommand(command) {
+  return "bash -lc '" + escapeBashSingleQuoted(command) + "'";
+}
+
 function buildSessionCommand(
   cwd,
   promptFilePath,
   windowTitle = DEFAULT_WINDOW_TITLE,
   promptText = "",
+  repositoryUrl = "",
 ) {
   const escapedCwd = escapePowerShellSingleQuoted(cwd);
   const escapedLauncherPath = escapePowerShellSingleQuoted(__filename);
@@ -187,6 +255,7 @@ function buildSessionCommand(
     "$Host.UI.RawUI.WindowTitle = '" + escapedWindowTitle + "';",
     promptSetupCommand,
     "Set-Content -LiteralPath '" + escapedLastPromptFilePath + "' -Value $prompt -Encoding UTF8;",
+    buildEnsureLocalRepositoryCommand(cwd, repositoryUrl),
     "Set-Location -LiteralPath '" + escapedCwd + "';",
     "& '" +
       escapedNodePath +
@@ -206,6 +275,7 @@ function buildRemoteSessionCommand(
   promptFilePath,
   windowTitle = DEFAULT_WINDOW_TITLE,
   promptText = "",
+  repositoryUrl = "",
 ) {
   const escapedLauncherPath = escapePowerShellSingleQuoted(__filename);
   const escapedNodePath = escapePowerShellSingleQuoted(process.execPath);
@@ -235,6 +305,8 @@ function buildRemoteSessionCommand(
       REMOTE_SESSION_MODE_FLAG +
       " '" +
       escapedLastPromptFilePath +
+      "' '" +
+      escapePowerShellSingleQuoted(repositoryUrl) +
       "'",
   ].join(" ");
 }
@@ -267,9 +339,10 @@ function buildWindowsTerminalArgs(
   promptText = "",
   options = {},
 ) {
+  const terminalStartingDirectory = fs.existsSync(cwd) ? cwd : path.dirname(cwd);
   const sessionCommand = options.remote
-    ? buildRemoteSessionCommand(promptFilePath, windowTitle, promptText)
-    : buildSessionCommand(cwd, promptFilePath, windowTitle, promptText);
+    ? buildRemoteSessionCommand(promptFilePath, windowTitle, promptText, options.repositoryUrl)
+    : buildSessionCommand(cwd, promptFilePath, windowTitle, promptText, options.repositoryUrl);
   const launcherArgs = [
     "-NoExit",
     "-ExecutionPolicy",
@@ -286,7 +359,7 @@ function buildWindowsTerminalArgs(
     sanitizeWindowTitle(windowTitle),
     "--suppressApplicationTitle",
     "--startingDirectory",
-    cwd,
+    terminalStartingDirectory,
     "powershell.exe",
     ...launcherArgs,
   ];
@@ -299,6 +372,7 @@ function launchCodexSession(
   spawnFn = spawn,
   options = {},
 ) {
+  const launcherCwd = fs.existsSync(cwd) ? cwd : path.dirname(cwd);
   const args = buildWindowsTerminalArgs(
     cwd,
     LAST_PROMPT_FILE_PATH,
@@ -307,7 +381,7 @@ function launchCodexSession(
     options,
   );
   const child = spawnFn("wt.exe", args, {
-    cwd,
+    cwd: launcherCwd,
     detached: true,
     stdio: "ignore",
     windowsHide: false,
@@ -345,14 +419,23 @@ function runCodexSession(cwd, promptFilePath, spawnFn = spawn) {
   });
 }
 
-function runRemoteCodexSession(promptFilePath, spawnFn = spawn) {
+function runRemoteCodexSession(promptFilePath, repositoryUrl, spawnFn = spawn) {
+  if (typeof repositoryUrl === "function") {
+    spawnFn = repositoryUrl;
+    repositoryUrl = "";
+  }
+
   const prompt = promptFilePath && fs.existsSync(promptFilePath)
     ? fs.readFileSync(promptFilePath, "utf8").trim()
     : "";
 
   return spawnFn(
     "ssh",
-    ["-tt", REMOTE_CODEX_HOST, "bash", "-lc", buildRemoteCodexCommand(prompt)],
+    [
+      "-tt",
+      REMOTE_CODEX_HOST,
+      buildSshRemoteCommand(buildRemoteCodexCommand(prompt, repositoryUrl)),
+    ],
     {
       stdio: "inherit",
       windowsHide: false,
@@ -361,8 +444,8 @@ function runRemoteCodexSession(promptFilePath, spawnFn = spawn) {
 }
 
 function launchFromProtocol(protocolUrl, spawnFn = spawn) {
-  const { cwd, prompt, remote, title } = parseProtocolUrl(protocolUrl);
-  return launchCodexSession(cwd, title, prompt, spawnFn, { remote });
+  const { cwd, prompt, remote, repositoryUrl, title } = parseProtocolUrl(protocolUrl);
+  return launchCodexSession(cwd, title, prompt, spawnFn, { remote, repositoryUrl });
 }
 
 if (require.main === module) {
@@ -370,7 +453,7 @@ if (require.main === module) {
     if (process.argv[2] === SESSION_MODE_FLAG) {
       runCodexSession(process.argv[3], process.argv[4]);
     } else if (process.argv[2] === REMOTE_SESSION_MODE_FLAG) {
-      runRemoteCodexSession(process.argv[3]);
+      runRemoteCodexSession(process.argv[3], process.argv[4]);
     } else {
       launchFromProtocol(process.argv[2]);
     }
@@ -395,7 +478,9 @@ module.exports = {
   CODEX_SANDBOX_MODE,
   CODEX_SERVICE_TIER,
   buildCodexBaseArgs,
+  buildEnsureLocalRepositoryCommand,
   buildRemoteCodexCommand,
+  buildSshRemoteCommand,
   buildRemoteSessionCommand,
   buildSessionCommand,
   findCodexInvocation,

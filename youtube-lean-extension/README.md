@@ -19,6 +19,7 @@ Personal unpacked Chrome MV3 extension that combines conservative request filter
 - Keeps the transition thumbnail at full size throughout its loading animation instead of scaling it up into the player frame.
 - Loads additional lightweight search cards as the user scrolls, using YouTube's search continuation data.
 - Waits for the native player, then uses a passive observer to click a visible Skip Ad button immediately.
+- Mutes and fast-forwards an unskippable in-player ad, then restores the previous sound and playback rate for the video.
 - Removes the persistent sidebar plus current, legacy, and view-model-based Shorts shelves, promoted cards, side recommendations, comments, and live chat.
 - Limits extension work on search pages: ad checks run only on video pages, Shorts cleanup is route-bound, and off-screen results defer rendering.
 - Suppresses video-tile hover events that trigger thumbnail previews; clicking a normal video link still works.

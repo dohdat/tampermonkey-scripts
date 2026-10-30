@@ -6,6 +6,7 @@
   let headerSetupTimers = [];
   let adSkipObserver = null;
   let adSkipPlayerObserver = null;
+  let adPlaybackState = null;
   let headerSuggestionsTimer = null;
   let headerSuggestionsRequest = null;
   let headerSuggestionIndex = -1;
@@ -272,6 +273,7 @@
 
   function onAdPlayerMutations() {
     clickVisibleAdSkipButton();
+    speedUpUnskippableAd();
   }
 
   function onAdPlayerRootMutations() {
@@ -287,6 +289,54 @@
       adSkipPlayerObserver.disconnect();
       adSkipPlayerObserver = null;
     }
+    restoreAdPlayback();
+  }
+
+  function restoreAdPlayback() {
+    if (!adPlaybackState) {
+      return;
+    }
+    const video = document.querySelector("video.html5-main-video");
+    if (video) {
+      video.muted = adPlaybackState.muted;
+      video.volume = adPlaybackState.volume;
+      video.playbackRate = adPlaybackState.playbackRate;
+    }
+    adPlaybackState = null;
+  }
+
+  function speedUpUnskippableAd() {
+    const player = document.querySelector("#movie_player");
+    const video = document.querySelector("video.html5-main-video");
+    if (!player || !video || !player.classList.contains("ad-showing")) {
+      restoreAdPlayback();
+      return;
+    }
+    if (!adPlaybackState) {
+      adPlaybackState = {
+        muted: video.muted,
+        playbackRate: video.playbackRate,
+        volume: video.volume
+      };
+    }
+    video.muted = true;
+    video.playbackRate = 16;
+    fastForwardAd(video);
+    video.play().catch(onAdPlaybackError);
+  }
+
+  function fastForwardAd(video) {
+    if (!Number.isFinite(video.duration) || video.duration <= 0) {
+      return;
+    }
+    const adEnd = Math.max(0, video.duration - 0.1);
+    if (video.currentTime < adEnd) {
+      video.currentTime = adEnd;
+    }
+  }
+
+  function onAdPlaybackError() {
+    // Playback can be user-gesture gated; the skip observer remains active.
   }
 
   function setupAdSkipObserver() {
@@ -313,6 +363,7 @@
       adSkipPlayerObserver = null;
     }
     clickVisibleAdSkipButton();
+    speedUpUnskippableAd();
     adSkipObserver = new MutationObserver(onAdPlayerMutations);
     adSkipObserver.observe(player, {
       attributes: true,

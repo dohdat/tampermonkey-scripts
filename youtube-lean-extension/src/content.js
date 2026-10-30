@@ -4,16 +4,15 @@
   let removeListeners = null;
   let shortsCleanupTimers = [];
   let headerSetupTimers = [];
-  let adSkipSetupTimers = [];
   let adSkipObserver = null;
+  let adSkipPlayerObserver = null;
   let headerSuggestionsTimer = null;
   let headerSuggestionsRequest = null;
   let headerSuggestionIndex = -1;
   let leanHeaderInput = null;
   let leanHeaderSuggestions = null;
   let removeLeanHeader = null;
-  let leanPlayerSetupTimers = [];
-  let removeLeanPlayer = null;
+  let mastheadResizeObserver = null;
 
   function getLocalSearchPageUrl() {
     const runtime = globalThis.chrome && globalThis.chrome.runtime;
@@ -39,14 +38,12 @@
     document.documentElement.setAttribute(globalThis.YouTubeLeanConstants.homeAttribute, String(globalThis.YouTubeLeanCore.isHomePath(pathname)));
     document.documentElement.setAttribute(globalThis.YouTubeLeanConstants.leanAttribute, "true");
     document.documentElement.setAttribute("data-youtube-lean-watch", String(globalThis.YouTubeLeanCore.isWatchPath(pathname)));
+    if (!globalThis.YouTubeLeanCore.isWatchPath(pathname)) {
+      stopMastheadHeightObserver();
+    }
 
     if (globalThis.YouTubeLeanCore.isShortsPath(pathname)) {
       window.location.replace("https://www.youtube.com/");
-      return;
-    }
-
-    if (globalThis.YouTubeLeanCore.isLeanPlayerRequest(pathname, window.location.search)) {
-      scheduleLeanPlayer();
       return;
     }
 
@@ -56,7 +53,7 @@
   }
 
   function onNavigationFinished() {
-    removeLeanPlayerShell();
+    stopMastheadHeightObserver();
     if (removeLeanHeader) {
       removeLeanHeader();
       removeLeanHeader = null;
@@ -64,70 +61,29 @@
     updateRouteState();
   }
 
-  function clearLeanPlayerSetupTimers() {
-    for (const timer of leanPlayerSetupTimers) {
-      window.clearTimeout(timer);
+  function stopMastheadHeightObserver() {
+    if (mastheadResizeObserver) {
+      mastheadResizeObserver.disconnect();
+      mastheadResizeObserver = null;
     }
-    leanPlayerSetupTimers = [];
+    document.documentElement.style.removeProperty(globalThis.YouTubeLeanConstants.mastheadHeightVariable);
   }
 
-  function removeLeanPlayerShell() {
-    clearLeanPlayerSetupTimers();
-    if (removeLeanPlayer) {
-      removeLeanPlayer();
-      removeLeanPlayer = null;
+  function onMastheadResize(entries) {
+    const masthead = entries[0] && entries[0].target;
+    const height = masthead ? masthead.getBoundingClientRect().height : 0;
+    if (height > 0) {
+      document.documentElement.style.setProperty(globalThis.YouTubeLeanConstants.mastheadHeightVariable, `${height}px`);
     }
   }
 
-  function setupLeanPlayer() {
-    if (removeLeanPlayer || !document.body || !globalThis.YouTubeLeanCore.isLeanPlayerRequest(window.location.pathname, window.location.search)) {
+  function observeMastheadHeight(masthead) {
+    if (!globalThis.YouTubeLeanCore.isWatchPath(window.location.pathname) || mastheadResizeObserver) {
       return;
     }
-    const videoId = globalThis.YouTubeLeanPlayerCore.getVideoId(window.location.search);
-    const embedUrl = globalThis.YouTubeLeanPlayerCore.buildEmbedUrl(videoId);
-    if (!embedUrl) {
-      return;
-    }
-
-    const shell = document.createElement("section");
-    const toolbar = document.createElement("div");
-    const backLink = document.createElement("a");
-    const hint = document.createElement("p");
-    const iframe = document.createElement("iframe");
-    shell.id = "youtube-lean-player-overlay";
-    shell.dataset.testSkedpal = "youtube-lean-player-overlay";
-    toolbar.className = "youtube-lean-player-toolbar";
-    toolbar.dataset.testSkedpal = "youtube-lean-player-toolbar";
-    backLink.className = "youtube-lean-player-back";
-    backLink.dataset.testSkedpal = "youtube-lean-player-back";
-    backLink.href = getLocalSearchPageUrl() || "https://www.youtube.com/";
-    backLink.textContent = "Back to YouTube";
-    hint.className = "youtube-lean-player-hint";
-    hint.dataset.testSkedpal = "youtube-lean-player-hint";
-    hint.textContent = "Captions are enabled when available. Use the player's fullscreen control for a larger view.";
-    iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
-    iframe.allowFullscreen = true;
-    iframe.className = "youtube-lean-player-frame";
-    iframe.dataset.testSkedpal = "youtube-lean-player-frame";
-    iframe.referrerPolicy = "strict-origin-when-cross-origin";
-    iframe.src = embedUrl;
-    iframe.title = "YouTube video player";
-    toolbar.append(backLink, hint);
-    shell.append(toolbar, iframe);
-    document.body.append(shell);
-
-    removeLeanPlayer = function removePlayer() {
-      shell.remove();
-    };
-  }
-
-  function scheduleLeanPlayer() {
-    removeLeanPlayerShell();
-    setupLeanPlayer();
-    for (const delay of [120, 600]) {
-      const timer = window.setTimeout(setupLeanPlayer, delay);
-      leanPlayerSetupTimers.push(timer);
-    }
+    mastheadResizeObserver = new ResizeObserver(onMastheadResize);
+    mastheadResizeObserver.observe(masthead);
+    onMastheadResize([{ target: masthead }]);
   }
 
   function onTilePointerOver(event) {
@@ -318,20 +274,43 @@
     clickVisibleAdSkipButton();
   }
 
+  function onAdPlayerRootMutations() {
+    setupAdSkipObserver();
+  }
+
   function stopAdSkipObserver() {
     if (adSkipObserver) {
       adSkipObserver.disconnect();
       adSkipObserver = null;
     }
+    if (adSkipPlayerObserver) {
+      adSkipPlayerObserver.disconnect();
+      adSkipPlayerObserver = null;
+    }
   }
 
   function setupAdSkipObserver() {
-    if (adSkipObserver || !globalThis.YouTubeLeanCore.isWatchPath(window.location.pathname)) {
+    if (!globalThis.YouTubeLeanCore.isWatchPath(window.location.pathname)) {
       return;
     }
     const player = document.querySelector("#movie_player");
     if (!player) {
+      if (adSkipPlayerObserver) {
+        return;
+      }
+      adSkipPlayerObserver = new MutationObserver(onAdPlayerRootMutations);
+      adSkipPlayerObserver.observe(document.documentElement, {
+        childList: true,
+        subtree: true
+      });
       return;
+    }
+    if (adSkipObserver) {
+      return;
+    }
+    if (adSkipPlayerObserver) {
+      adSkipPlayerObserver.disconnect();
+      adSkipPlayerObserver = null;
     }
     clickVisibleAdSkipButton();
     adSkipObserver = new MutationObserver(onAdPlayerMutations);
@@ -343,21 +322,9 @@
     });
   }
 
-  function clearAdSkipSetupTimers() {
-    for (const timer of adSkipSetupTimers) {
-      window.clearTimeout(timer);
-    }
-    adSkipSetupTimers = [];
-  }
-
   function scheduleAdSkipObserver() {
-    clearAdSkipSetupTimers();
     stopAdSkipObserver();
     setupAdSkipObserver();
-    for (const delay of [400, 1500]) {
-      const timer = window.setTimeout(setupAdSkipObserver, delay);
-      adSkipSetupTimers.push(timer);
-    }
   }
 
   function setupLeanHeader() {
@@ -367,6 +334,10 @@
 
     const masthead = document.querySelector("ytd-masthead");
     if (!masthead) {
+      return;
+    }
+    observeMastheadHeight(masthead);
+    if (globalThis.YouTubeLeanCore.isWatchPath(window.location.pathname)) {
       return;
     }
 
@@ -453,10 +424,9 @@
   }
 
   function scheduleShortsCleanups() {
-    removeLeanPlayerShell();
+    stopMastheadHeightObserver();
     clearShortsCleanupTimers();
     clearHeaderSetupTimers();
-    clearAdSkipSetupTimers();
     stopAdSkipObserver();
     if (removeLeanHeader) {
       removeLeanHeader();
@@ -473,8 +443,9 @@
       removeListeners();
       removeListeners = null;
     }
-    removeLeanPlayerShell();
+    stopMastheadHeightObserver();
     clearShortsCleanupTimers();
+    stopAdSkipObserver();
   }
 
   function onPageHide() {

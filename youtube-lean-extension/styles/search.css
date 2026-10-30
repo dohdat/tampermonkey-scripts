@@ -172,10 +172,9 @@ button {
 .video-loading-skeleton {
   display: grid;
   gap: 16px;
-  max-width: 1120px;
   opacity: 0;
   transform: translateY(12px);
-  width: min(88vw, 1120px);
+  width: min(100vw, calc((100dvh - 3.5rem) * 1.7777778));
 }
 
 .video-loading-title,
@@ -197,7 +196,7 @@ button {
   background-size: cover;
   overflow: hidden;
   position: relative;
-  transform: scale(.985);
+  transform: none;
 }
 
 .video-loading-player::before {
@@ -258,11 +257,11 @@ button {
 @keyframes video-loading-player-settle {
   from {
     opacity: .72;
-    transform: scale(.985);
+    transform: none;
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: none;
   }
 }
 

@@ -11,20 +11,15 @@ html[data-youtube-lean-mode="true"] ytd-masthead #end {
   display: none !important;
 }
 
-html[data-youtube-lean-watch="true"] ytd-masthead {
+html[data-youtube-lean-watch="true"] ytd-masthead #guide-button,
+html[data-youtube-lean-watch="true"] ytd-masthead #center,
+html[data-youtube-lean-watch="true"] ytd-masthead #end,
+html[data-youtube-lean-watch="true"] .youtube-lean-header-search {
+  display: none !important;
+}
+
+html[data-youtube-lean-watch="true"] ytd-masthead ytd-topbar-logo-renderer {
   opacity: .22;
-  transition: opacity 140ms ease;
-}
-
-html[data-youtube-lean-watch="true"] ytd-masthead:hover,
-html[data-youtube-lean-watch="true"] ytd-masthead:focus-within {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html[data-youtube-lean-watch="true"] ytd-masthead {
-    transition: none;
-  }
 }
 
 .youtube-lean-header-search {
@@ -126,55 +121,18 @@ ytd-watch-flexy ytd-live-chat-frame {
   display: none !important;
 }
 
-#youtube-lean-player-overlay {
-  background: #000;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  inset: 0;
-  position: fixed;
-  z-index: 10000;
+html[data-youtube-lean-watch="true"] {
+  --youtube-lean-masthead-height: 5.6rem;
+  overflow-y: scroll !important;
+  scrollbar-gutter: stable;
 }
 
-.youtube-lean-player-toolbar {
-  align-items: center;
-  background: #0f0f0f;
-  display: flex;
-  gap: 16px;
-  min-height: 40px;
-  padding: 0 16px;
-}
-
-.youtube-lean-player-back {
-  color: #f1f1f1;
-  font-size: 14px;
-  text-decoration: none;
-}
-
-.youtube-lean-player-back:hover,
-.youtube-lean-player-back:focus-visible {
-  color: #ff0033;
-  outline: 0;
-  text-decoration: underline;
-}
-
-.youtube-lean-player-hint {
-  color: #aaa;
-  font-size: 12px;
-  margin: 0;
-}
-
-.youtube-lean-player-frame {
-  border: 0;
-  height: 100%;
-  min-height: 0;
-  width: 100%;
-}
-
-@media (max-width: 640px) {
-  .youtube-lean-player-toolbar {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 4px;
-    padding: 8px 12px;
-  }
+html[data-youtube-lean-watch="true"] #movie_player {
+  height: min(calc(100dvh - var(--youtube-lean-masthead-height)), 56.25vw) !important;
+  left: 50% !important;
+  position: fixed !important;
+  top: var(--youtube-lean-masthead-height) !important;
+  transform: translateX(-50%) !important;
+  width: min(100vw, calc((100dvh - var(--youtube-lean-masthead-height)) * 1.7777778)) !important;
+  z-index: 2000 !important;
 }

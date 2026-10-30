@@ -29,19 +29,11 @@
     return `${searchPageUrl}?q=${encodeURIComponent(query)}`;
   }
 
-  function isLeanPlayerRequest(pathname, search) {
-    return isWatchPath(pathname) && new URLSearchParams(search).get(globalThis.YouTubeLeanConstants.leanPlayerQueryParameter) === globalThis.YouTubeLeanConstants.leanPlayerQueryValue;
-  }
-
   function buildLeanWatchUrl(videoId) {
     if (!globalThis.YouTubeLeanConstants.youtubeVideoIdPattern.test(videoId)) {
       return "";
     }
-    const params = new URLSearchParams({
-      v: videoId,
-      [globalThis.YouTubeLeanConstants.leanPlayerQueryParameter]: globalThis.YouTubeLeanConstants.leanPlayerQueryValue
-    });
-    return `https://www.youtube.com/watch?${params}`;
+    return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
   }
 
   globalThis.YouTubeLeanCore = Object.freeze({
@@ -52,7 +44,6 @@
     isShortsLabel,
     buildLeanWatchUrl,
     buildLocalSearchUrl,
-    isLeanPlayerRequest,
     isTopbarLogo
   });
 })();

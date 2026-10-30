@@ -2,10 +2,8 @@
   "use strict";
 
   globalThis.YouTubeLeanConstants = Object.freeze({
-    youtubeEmbedBaseUrl: "https://www.youtube.com/embed/",
     youtubeVideoIdPattern: /^[A-Za-z0-9_-]{11}$/,
-    leanPlayerQueryParameter: "youtubeLeanPlayer",
-    leanPlayerQueryValue: "1",
+    mastheadHeightVariable: "--youtube-lean-masthead-height",
     homeAttribute: "data-youtube-lean-home",
     leanAttribute: "data-youtube-lean-mode",
     videoTileSelector: [

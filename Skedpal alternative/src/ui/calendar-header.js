@@ -13,19 +13,27 @@ function normalizeHolidayDateSet(holidayDates = []) {
   );
 }
 
-function buildHolidayToggle(dayKey, isHoliday) {
+export function buildCalendarHolidayToggle(dayKey, isHoliday, options = {}) {
+  const {
+    className = "calendar-day-header__holiday-btn",
+    activeClassName = "calendar-day-header__holiday-btn--active",
+    testId = "calendar-holiday-toggle",
+    iconTestId = "calendar-holiday-toggle-icon",
+    labelTestId = "calendar-holiday-toggle-label",
+    dataset = {}
+  } = options;
   const holidayClass = [
-    "calendar-day-header__holiday-btn",
-    isHoliday ? "calendar-day-header__holiday-btn--active" : ""
+    className,
+    isHoliday ? activeClassName : ""
   ].filter(Boolean).join(" ");
   const holidayBtn = buildIconButton({
     label: "Holiday options",
     iconSvg: calendarIconSvg,
     className: holidayClass,
-    dataset: { holidayRangeTrigger: dayKey },
-    testId: "calendar-holiday-toggle",
-    iconTestId: "calendar-holiday-toggle-icon",
-    labelTestId: "calendar-holiday-toggle-label"
+    dataset: { ...dataset, holidayRangeTrigger: dayKey },
+    testId,
+    iconTestId,
+    labelTestId
   });
   holidayBtn.setAttribute("aria-pressed", isHoliday ? "true" : "false");
   return holidayBtn;
@@ -64,7 +72,7 @@ function buildCalendarDayHeader(day, holidayDateSet) {
   text.textContent = formatHeaderText(labelText, isHoliday);
   text.setAttribute("data-test-skedpal", "calendar-day-header-text");
   content.appendChild(text);
-  content.appendChild(buildHolidayToggle(dayKey, isHoliday));
+  content.appendChild(buildCalendarHolidayToggle(dayKey, isHoliday));
   dayLabel.appendChild(content);
   dayLabel.setAttribute("aria-label", `${labelText}${isHoliday ? ", holiday" : ""}`);
   if (dayKey === getDayKey(new Date())) {

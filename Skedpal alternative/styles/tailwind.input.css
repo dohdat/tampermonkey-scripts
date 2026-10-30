@@ -1988,7 +1988,10 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 .calendar-toolbar{position:sticky;top:0;z-index:calc(var(--z-toolbar) + 3);display:flex;align-items:center;justify-content:space-between;gap:var(--space-0-75);background:var(--color-slate-900);padding:var(--size-10px) 0;box-shadow:0 var(--size-12px) var(--size-24px) rgba(var(--color-slate-950-rgb),.24);isolation:isolate}
 .calendar-toolbar-primary{display:flex;align-items:center;gap:var(--space-0-65);min-width:0;flex:1 1 auto}
 .calendar-toolbar-nav-group{display:flex;align-items:center;gap:var(--space-0-5);padding:var(--space-0-25);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72);border-radius:var(--radius-ui-sm);background:linear-gradient(180deg,rgba(var(--color-slate-950-rgb),.84),rgba(var(--color-slate-900-rgb),.78));box-shadow:0 12px 24px rgba(var(--color-black-rgb),.16)}
-.calendar-toolbar-title-wrap{display:flex;align-items:center;min-width:0;flex:1 1 18rem}
+.calendar-toolbar-title-wrap{position:relative;display:flex;align-items:center;min-width:0;flex:1 1 18rem}
+.calendar-split-holiday-toggle{display:none}
+[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-toolbar-title-wrap{flex:0 1 auto}
+[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-split-holiday-toggle{display:inline-flex;flex:0 0 auto;margin-left:var(--space-0-35)}
 .calendar-toolbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-0-5);flex:0 0 auto}
 .calendar-toolbar-actions [data-test-skedpal="calendar-view-day-only"],.calendar-toolbar-actions [data-test-skedpal="reschedule-btn"]{border-radius:var(--radius-ui-sm)}
 [data-test-skedpal="calendar-nav"]{display:inline-flex;align-items:center;gap:var(--space-0-35)}
@@ -2010,10 +2013,11 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 .calendar-day-header__content{display:flex;min-width:0;align-items:center;justify-content:center;gap:var(--space-0-5)}
 .calendar-day-header__text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .calendar-day-header__text--holiday{font-weight:var(--font-weight-bold)}
-.calendar-day-header__holiday-btn{display:inline-flex;width:var(--size-24px);height:var(--size-24px);flex:0 0 auto;align-items:center;justify-content:center;border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb), .55);color:var(--color-slate-400);background:rgba(var(--color-slate-900-rgb), .65);opacity:0;pointer-events:none;transition:opacity var(--motion-fast) ease,border-color var(--motion-fast) ease,color var(--motion-fast) ease,background-color var(--motion-fast) ease}
-.calendar-day-header:hover .calendar-day-header__holiday-btn,.calendar-day-header:focus-within .calendar-day-header__holiday-btn{opacity:1;pointer-events:auto}
-.calendar-day-header__holiday-btn:hover{border-color:rgba(var(--color-sky-400-rgb), .75);color:var(--color-sky-200);background:rgba(var(--color-sky-400-rgb), .12)}
-.calendar-day-header__holiday-btn--active{border-color:rgba(var(--color-sky-400-rgb), .85);color:var(--color-sky-200);background:rgba(var(--color-sky-400-rgb), .18)}
+.calendar-day-header__holiday-btn,.calendar-split-holiday-toggle{width:var(--size-24px);height:var(--size-24px);flex:0 0 auto;align-items:center;justify-content:center;border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb), .55);color:var(--color-slate-400);background:rgba(var(--color-slate-900-rgb), .65);opacity:0;pointer-events:none;transition:opacity var(--motion-fast) ease,border-color var(--motion-fast) ease,color var(--motion-fast) ease,background-color var(--motion-fast) ease}
+.calendar-day-header__holiday-btn{display:inline-flex}
+.calendar-day-header:hover .calendar-day-header__holiday-btn,.calendar-day-header:focus-within .calendar-day-header__holiday-btn,[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-toolbar-title-wrap:hover .calendar-split-holiday-toggle,[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-toolbar-title-wrap:focus-within .calendar-split-holiday-toggle{opacity:1;pointer-events:auto}
+.calendar-day-header__holiday-btn:hover,[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-split-holiday-toggle:hover{border-color:rgba(var(--color-sky-400-rgb), .75)!important;color:var(--color-sky-200);background:rgba(var(--color-sky-400-rgb), .12)!important}
+.calendar-day-header__holiday-btn--active,[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-split-holiday-toggle--active{border-color:rgba(var(--color-sky-400-rgb), .85)!important;color:var(--color-sky-200);background:rgba(var(--color-sky-400-rgb), .18)!important}
 .calendar-holiday-range-popover{position:absolute;right:var(--space-0-5);top:calc(100% + var(--space-0-25));z-index:calc(var(--z-toolbar) + 7);display:flex;width:min(24rem,calc(100vw - var(--space-2)));flex-direction:column;overflow:hidden;border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.82);border-radius:var(--radius-ui-sm);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:var(--shadow-modal);color:var(--color-slate-100);text-align:left}
 .calendar-day-header:nth-last-child(-n+2) .calendar-holiday-range-popover{left:auto;right:var(--space-0-5)}
 .calendar-holiday-range-popover__header{align-items:flex-start;padding:var(--space-1) var(--space-1) var(--space-0-65)}

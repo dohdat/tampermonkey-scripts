@@ -10,7 +10,7 @@ import {
   TASK_CHILD_SPLIT_INDENT_PX,
   TASK_QUICK_ADD_CLASS
 } from "../constants.js";
-import { isStartFromNotToday } from "../utils.js";
+import { isStartFromInFuture } from "../utils.js";
 import { formatDurationShort } from "../duration-utils.js";
 import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
 import { hasTaskNotesContent } from "./task-notes.js";
@@ -368,7 +368,7 @@ function applyTaskCardIndicators(taskCard, task, now, context = {}, options = {}
     taskCard.classList.add("task-card--reminder-alert");
     taskCard.dataset.reminderAlert = "true";
   }
-  const startsLater = isStartFromNotToday(task.startFrom, now) || Boolean(options.showFutureStartIcon);
+  const startsLater = isStartFromInFuture(task.startFrom, now) || Boolean(options.showFutureStartIcon);
   const sequentialReason = context.sequentialFutureBlockedReasonByTaskId?.get(task.id) || "";
   if (startsLater || sequentialReason) {
     taskCard.classList.add("task-card--start-from-not-today");

@@ -8,7 +8,8 @@ import {
   ZERO,
   domRefs
 } from "./constants.js";
-import { getCalendarTitle } from "./calendar-utils.js";
+import { getCalendarTitle, getDayKey } from "./calendar-utils.js";
+import { buildCalendarHolidayToggle } from "./calendar-header.js";
 import { state } from "./state/page-state.js";
 import { areAnimationsEnabled } from "./theme.js";
 
@@ -35,10 +36,45 @@ export function getCalendarViewStep(viewMode) {
   return DAYS_PER_WEEK;
 }
 
+function isCalendarHoliday(dateKey) {
+  return Array.isArray(state.settingsCache?.holidayDates) &&
+    state.settingsCache.holidayDates.includes(dateKey);
+}
+
+function getCalendarSplitHolidayToggle() {
+  const { calendarToolbarTitleWrap } = domRefs;
+  if (!calendarToolbarTitleWrap) {return null;}
+  if (domRefs.calendarSplitHolidayToggle?.parentElement === calendarToolbarTitleWrap) {
+    return domRefs.calendarSplitHolidayToggle;
+  }
+  const holidayToggle = buildCalendarHolidayToggle("", false, {
+    className: "calendar-split-holiday-toggle",
+    activeClassName: "calendar-split-holiday-toggle--active",
+    testId: "calendar-split-holiday-toggle",
+    iconTestId: "calendar-split-holiday-toggle-icon",
+    labelTestId: "calendar-split-holiday-toggle-label",
+    dataset: { calendarSplitHolidayToggle: "true" }
+  });
+  calendarToolbarTitleWrap.appendChild(holidayToggle);
+  domRefs.calendarSplitHolidayToggle = holidayToggle;
+  return holidayToggle;
+}
+
+function syncCalendarSplitHolidayToggle() {
+  const holidayToggle = getCalendarSplitHolidayToggle();
+  if (!holidayToggle) {return;}
+  const dayKey = getDayKey(state.calendarAnchorDate);
+  const isHoliday = isCalendarHoliday(dayKey);
+  holidayToggle.dataset.holidayRangeTrigger = dayKey;
+  holidayToggle.setAttribute("aria-pressed", isHoliday ? "true" : "false");
+  holidayToggle.classList.toggle("calendar-split-holiday-toggle--active", isHoliday);
+}
+
 export function updateCalendarTitle(viewMode) {
   const { calendarTitle } = domRefs;
   if (!calendarTitle) {return;}
   calendarTitle.textContent = getCalendarTitle(state.calendarAnchorDate, viewMode);
+  syncCalendarSplitHolidayToggle();
 }
 
 export function updateViewToggle(viewMode) {

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>YouTube Search</title>
+    <link rel="dns-prefetch" href="//www.youtube.com">
+    <link rel="preconnect" href="https://www.youtube.com">
+    <link rel="preconnect" href="https://i.ytimg.com">
+    <link rel="icon" href="icons/youtube-play.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles/search.css">
+  </head>
+  <body data-test-skedpal="youtube-lean-search-page">
+    <main class="search-page" data-test-skedpal="youtube-lean-search-main">
+      <h1 id="youtube-page-title" data-test-skedpal="youtube-lean-page-title">YouTube</h1>
+      <form id="youtube-search-form" class="search-form" data-test-skedpal="youtube-lean-search-form">
+        <label for="youtube-search-input">Search YouTube</label>
+        <div class="search-row">
+          <input id="youtube-search-input" data-test-skedpal="youtube-lean-search-input" name="query" type="search" autocomplete="off" aria-autocomplete="list" aria-controls="youtube-suggestions" autofocus>
+          <button data-test-skedpal="youtube-lean-search-submit" type="submit">Search</button>
+        </div>
+        <div id="youtube-suggestions" data-test-skedpal="youtube-lean-suggestions" role="listbox" aria-label="YouTube search suggestions"></div>
+      </form>
+      <p id="youtube-search-status" data-test-skedpal="youtube-lean-search-status" aria-live="polite"></p>
+      <section id="youtube-search-results" data-test-skedpal="youtube-lean-search-results" aria-label="Video results"></section>
+      <div id="youtube-search-sentinel" data-test-skedpal="youtube-lean-search-sentinel" aria-hidden="true"></div>
+    </main>
+    <div id="youtube-video-loading" data-test-skedpal="youtube-lean-video-loading" aria-live="polite">
+      <div class="video-loading-skeleton" data-test-skedpal="youtube-lean-video-skeleton">
+        <div class="video-loading-player" data-test-skedpal="youtube-lean-video-skeleton-player"></div>
+        <div class="video-loading-title" data-test-skedpal="youtube-lean-video-skeleton-title"></div>
+        <div class="video-loading-metadata" data-test-skedpal="youtube-lean-video-skeleton-metadata"></div>
+      </div>
+    </div>
+    <script src="src/core/search-core.js"></script>
+    <script src="src/core/youtube-search-core.js"></script>
+    <script src="src/core/home-cache-core.js"></script>
+    <script src="src/core/home-cache.js"></script>
+    <script src="src/core/constants.js"></script>
+    <script src="src/core/lean-core.js"></script>
+    <script src="src/core/player-core.js"></script>
+    <script src="src/search.js"></script>
+  </body>
+</html>

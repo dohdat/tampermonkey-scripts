@@ -173,6 +173,8 @@ describe("calendar render", () => {
       state.calendarExternalEvents = [];
       state.calendarExternalRangeKey = "";
       state.calendarExternalRange = null;
+      domRefs.calendarToolbarTitleWrap = null;
+      domRefs.calendarSplitHolidayToggle = null;
       testRefs = { domRefs, renderCalendar };
     });
   });
@@ -255,6 +257,36 @@ describe("calendar render", () => {
     assert.strictEqual(toggles[0].dataset.holidayRangeTrigger, "2026-01-06");
     assert.strictEqual(toggles[0].attributes["aria-pressed"], "true");
     assert.strictEqual(toggles[0].attributes["data-skedpal-tooltip"], "Holiday options");
+  });
+
+  it("renders the same holiday control in the split calendar toolbar", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const titleWrap = new FakeElement("div");
+    titleWrap.appendChild(domRefs.calendarTitle);
+    domRefs.calendarToolbarTitleWrap = titleWrap;
+    domRefs.calendarSplitHolidayToggle = null;
+    state.settingsCache = {
+      ...state.settingsCache,
+      holidayDates: ["2026-01-06"]
+    };
+    state.tasksCalendarSplit = true;
+
+    await renderCalendar([]);
+
+    const toggles = findByTestId(titleWrap, "calendar-split-holiday-toggle");
+    assert.strictEqual(toggles.length, 1);
+    assert.strictEqual(toggles[0].dataset.holidayRangeTrigger, "2026-01-06");
+    assert.strictEqual(toggles[0].attributes["aria-pressed"], "true");
+    assert.strictEqual(toggles[0].attributes["data-skedpal-tooltip"], "Holiday options");
+    assert.ok(toggles[0].className.includes("calendar-split-holiday-toggle--active"));
+
+    await renderCalendar([]);
+    assert.strictEqual(findByTestId(titleWrap, "calendar-split-holiday-toggle").length, 1);
+
+    state.settingsCache = { ...state.settingsCache, holidayDates: [] };
+    await renderCalendar([]);
+    assert.strictEqual(toggles[0].attributes["aria-pressed"], "false");
+    assert.strictEqual(toggles[0].className.includes("calendar-split-holiday-toggle--active"), false);
   });
 
   it("builds holiday date toggle updates", () => {

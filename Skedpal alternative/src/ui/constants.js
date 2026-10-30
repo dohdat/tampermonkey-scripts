@@ -561,6 +561,7 @@ export const domRefs = {
   calendarView: document.getElementById("calendar"),
   calendarGrid: document.getElementById("calendar-grid"), calendarRescheduleLoading: queryByTestId("calendar-reschedule-loading"), calendarRescheduleVeil: queryByTestId("calendar-reschedule-veil"),
   calendarTitle: document.getElementById("calendar-title"),
+  calendarToolbarTitleWrap: queryByTestId("calendar-toolbar-title-wrap"), calendarSplitHolidayToggle: null,
   calendarPrevBtn: document.getElementById("calendar-prev"),
   calendarNextBtn: document.getElementById("calendar-next"),
   calendarTodayBtn: document.getElementById("calendar-today"),

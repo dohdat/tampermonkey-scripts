@@ -1358,6 +1358,12 @@ describe("app shell layout", () => {
     assert.ok(viewOnlyIndex < rescheduleSlotIndex);
     assert.ok(calendarLoadingIndex < calendarGridIndex);
     const css = readProjectFile("styles", "tailwind.input.css");
+    assert.ok(css.includes('.calendar-split-holiday-toggle{display:none}'));
+    assert.ok(css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-toolbar-title-wrap{flex:0 1 auto}'));
+    assert.ok(css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-split-holiday-toggle{display:inline-flex'));
+    assert.ok(css.includes('.calendar-day-header__holiday-btn,.calendar-split-holiday-toggle{width:var(--size-24px);height:var(--size-24px)'));
+    assert.ok(css.includes('.calendar-toolbar-title-wrap:hover .calendar-split-holiday-toggle'));
+    assert.ok(css.includes('.calendar-toolbar-title-wrap:focus-within .calendar-split-holiday-toggle{opacity:1;pointer-events:auto}'));
     assert.ok(css.includes('.calendar-toolbar-actions [data-test-skedpal="calendar-view-day-only"],.calendar-toolbar-actions [data-test-skedpal="reschedule-btn"]{border-radius:var(--radius-ui-sm)}'));
     assert.ok(css.includes(".calendar-view-btn{display:inline-flex;align-items:center;justify-content:center;min-height:var(--size-35px);padding:0 var(--space-0-85);border-radius:var(--radius-ui-sm);"));
     assert.ok(css.includes(".calendar-reschedule-loading{position:fixed;inset:0;z-index:var(--z-tooltip);"));

@@ -408,6 +408,36 @@ describe("task card", () => {
     assert.strictEqual(card.attributes["data-skedpal-tooltip"], undefined);
   });
 
+  it("dims a scheduled task whose start-from is later today", () => {
+    const startFrom = new Date(Date.now() + 60 * 1000);
+    const scheduledStart = new Date(startFrom.getTime() + 30 * 60 * 1000);
+    const task = {
+      id: "t-scheduled-start-later",
+      title: "Scheduled later today",
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: ["tm-1"],
+      completed: false,
+      scheduleStatus: "scheduled",
+      startFrom: startFrom.toISOString(),
+      scheduledStart: scheduledStart.toISOString()
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+
+    const card = renderTaskCard(task, context);
+
+    assert.strictEqual(card.classList.contains("task-card--start-from-not-today"), true);
+  });
+
   it("dims a parent when one active subtask starts later", () => {
     const parent = {
       id: "parent-start-later",

@@ -411,7 +411,8 @@ function closeHolidayRangePopovers(root) {
 }
 
 function findHolidayRangeRoot(trigger, options = {}) {
-  return options.calendarGrid || trigger?.closest?.('[data-test-skedpal="calendar-grid"]') || document;
+  return options.holidayRangeRoot || options.calendarGrid ||
+    trigger?.closest?.('[data-test-skedpal="calendar-grid"]') || document;
 }
 
 function openHolidayRangePopover(trigger, dateKey, options = {}) {

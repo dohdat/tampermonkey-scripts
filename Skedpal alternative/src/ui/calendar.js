@@ -288,14 +288,7 @@ export function syncCalendarViewRuntime() {
 }
 
 function handleCalendarGridClick(event) {
-  if (handleHolidayToggleClick(event, {
-    settings: state.settingsCache,
-    saveSettingsFn: saveSettings,
-    applySettingsFn: applyCalendarHolidaySettings,
-    renderCalendarFn: renderCalendar,
-    calendarGrid: domRefs.calendarGrid,
-    onError: handleCalendarHolidayToggleError
-  })) {
+  if (handleHolidayToggleClick(event, getCalendarHolidayOptions())) {
     return true;
   }
   const interaction = resolveCalendarGridInteraction(event, {
@@ -307,6 +300,30 @@ function handleCalendarGridClick(event) {
     return true;
   }
   return openCalendarCreateFromClick(event);
+}
+
+function getCalendarHolidayOptions() {
+  return {
+    settings: state.settingsCache,
+    saveSettingsFn: saveSettings,
+    applySettingsFn: applyCalendarHolidaySettings,
+    renderCalendarFn: renderCalendar,
+    calendarGrid: domRefs.calendarGrid,
+    holidayRangeRoot: domRefs.calendarView,
+    onError: handleCalendarHolidayToggleError
+  };
+}
+
+function handleCalendarToolbarTitleClick(event) {
+  handleHolidayToggleClick(event, getCalendarHolidayOptions());
+}
+
+function handleCalendarToolbarTitleChange(event) {
+  handleHolidayRangeInputChange(event);
+}
+
+function handleCalendarToolbarTitleKeydown(event) {
+  handleHolidayRangePickerKeydown(event);
 }
 
 function handleCalendarGridChange(event) {
@@ -498,7 +515,8 @@ export function cleanupCalendarView() {
     calendarDayBtn,
     calendarThreeBtn,
     calendarWeekBtn,
-    calendarMonthBtn
+    calendarMonthBtn,
+    calendarToolbarTitleWrap
   } = domRefs;
   calendarPrevBtn?.removeEventListener?.("click", handleCalendarPrevClick);
   calendarNextBtn?.removeEventListener?.("click", handleCalendarNextClick);
@@ -507,6 +525,9 @@ export function cleanupCalendarView() {
   calendarThreeBtn?.removeEventListener?.("click", handleCalendarThreeClick);
   calendarWeekBtn?.removeEventListener?.("click", handleCalendarWeekClick);
   calendarMonthBtn?.removeEventListener?.("click", handleCalendarMonthClick);
+  calendarToolbarTitleWrap?.removeEventListener?.("click", handleCalendarToolbarTitleClick);
+  calendarToolbarTitleWrap?.removeEventListener?.("change", handleCalendarToolbarTitleChange);
+  calendarToolbarTitleWrap?.removeEventListener?.("keydown", handleCalendarToolbarTitleKeydown);
   domRefs.calendarGrid?.removeEventListener?.("change", handleCalendarGridChange);
   domRefs.calendarGrid?.removeEventListener?.("keydown", handleCalendarGridKeydown);
   calendarRenderVersion += 1;
@@ -538,7 +559,8 @@ export function initCalendarView() {
     calendarDayBtn,
     calendarThreeBtn,
     calendarWeekBtn,
-    calendarMonthBtn
+    calendarMonthBtn,
+    calendarToolbarTitleWrap
   } = domRefs;
 
   calendarPrevBtn?.addEventListener?.("click", handleCalendarPrevClick);
@@ -548,6 +570,9 @@ export function initCalendarView() {
   calendarThreeBtn?.addEventListener?.("click", handleCalendarThreeClick);
   calendarWeekBtn?.addEventListener?.("click", handleCalendarWeekClick);
   calendarMonthBtn?.addEventListener?.("click", handleCalendarMonthClick);
+  calendarToolbarTitleWrap?.addEventListener?.("click", handleCalendarToolbarTitleClick);
+  calendarToolbarTitleWrap?.addEventListener?.("change", handleCalendarToolbarTitleChange);
+  calendarToolbarTitleWrap?.addEventListener?.("keydown", handleCalendarToolbarTitleKeydown);
   domRefs.calendarGrid?.addEventListener?.("change", handleCalendarGridChange);
   domRefs.calendarGrid?.addEventListener?.("keydown", handleCalendarGridKeydown);
   const renderPromise = renderCalendar();

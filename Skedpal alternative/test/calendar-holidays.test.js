@@ -101,6 +101,18 @@ function appendHolidayTrigger(root, dateKey) {
   return { header, trigger };
 }
 
+function buildToolbarHolidayTrigger() {
+  const root = new FakeElement("div");
+  root.setAttribute("data-test-skedpal", "calendar-view");
+  const titleWrap = new FakeElement("div");
+  titleWrap.setAttribute("data-test-skedpal", "calendar-toolbar-title-wrap");
+  const trigger = new FakeElement("button");
+  trigger.setAttribute("data-holiday-range-trigger", "2026-01-06");
+  titleWrap.appendChild(trigger);
+  root.appendChild(titleWrap);
+  return { root, titleWrap, trigger };
+}
+
 async function flushAsyncHandlers() {
   await Promise.resolve();
   await Promise.resolve();
@@ -329,6 +341,25 @@ describe("calendar holidays", () => {
       stopPropagation: () => {}
     }, { calendarGrid: root, settings: {} }), true);
     assert.strictEqual(findByTestId(header, "calendar-holiday-range-popover"), null);
+  });
+
+  it("opens the same holiday range popover from the split calendar toolbar", async () => {
+    const { handleHolidayToggleClick } = await import("../src/ui/calendar-holidays.js?split-toolbar=1");
+    const { root, titleWrap, trigger } = buildToolbarHolidayTrigger();
+
+    assert.strictEqual(handleHolidayToggleClick({
+      target: trigger,
+      preventDefault: () => {},
+      stopPropagation: () => {}
+    }, { holidayRangeRoot: root, settings: {} }), true);
+    assert.ok(findByTestId(titleWrap, "calendar-holiday-range-popover"));
+
+    assert.strictEqual(handleHolidayToggleClick({
+      target: trigger,
+      preventDefault: () => {},
+      stopPropagation: () => {}
+    }, { holidayRangeRoot: root, settings: {} }), true);
+    assert.strictEqual(findByTestId(titleWrap, "calendar-holiday-range-popover"), null);
   });
 
   it("handles popover close and ignores unrelated clicks", async () => {

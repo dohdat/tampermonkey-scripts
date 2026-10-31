@@ -24,6 +24,8 @@
   let pendingVideoUrl = "";
   let navigationTimer = null;
   let displayedHomeItems = [];
+  let pendingHomeItems = null;
+  let pendingHomeReconcileTimer = null;
 
   function getSuggestionButtons() {
     return [...suggestions.querySelectorAll("button[data-test-skedpal='youtube-lean-suggestion']")];
@@ -148,6 +150,66 @@
     });
   }
 
+  function getResultDetailsText(item) {
+    return [item.channelName, item.viewsText, item.publishedText].filter(Boolean).join(" · ");
+  }
+
+  function createHomeResultCard(item) {
+    const playerUrl = globalThis.YouTubeLeanCore.buildLeanWatchUrl(item.videoId);
+    if (!playerUrl) {
+      return null;
+    }
+    const link = document.createElement("a");
+    const image = document.createElement("img");
+    const detailsContainer = document.createElement("div");
+    const title = document.createElement("h2");
+    const metadata = document.createElement("p");
+
+    link.className = "result";
+    link.dataset.testSkedpal = "youtube-lean-search-result";
+    link.dataset.youtubeLeanVideoId = item.videoId;
+    link.href = playerUrl;
+    image.alt = "";
+    image.className = "result-thumbnail";
+    image.dataset.testSkedpal = "youtube-lean-search-result-thumbnail";
+    image.decoding = "async";
+    image.loading = "lazy";
+    image.src = item.thumbnailUrl;
+    detailsContainer.className = "result-details";
+    detailsContainer.dataset.testSkedpal = "youtube-lean-search-result-details";
+    title.className = "result-title";
+    title.dataset.testSkedpal = "youtube-lean-search-result-title";
+    title.textContent = item.title;
+    metadata.className = "result-metadata";
+    metadata.dataset.testSkedpal = "youtube-lean-search-result-metadata";
+    metadata.textContent = getResultDetailsText(item);
+    detailsContainer.append(title, metadata);
+    link.append(image, detailsContainer);
+    return link;
+  }
+
+  function updateHomeResultCard(link, item) {
+    const playerUrl = globalThis.YouTubeLeanCore.buildLeanWatchUrl(item.videoId);
+    if (!playerUrl) {
+      return false;
+    }
+    const image = link.querySelector(".result-thumbnail");
+    const title = link.querySelector(".result-title");
+    const metadata = link.querySelector(".result-metadata");
+    link.dataset.youtubeLeanVideoId = item.videoId;
+    link.href = playerUrl;
+    if (image && image.src !== item.thumbnailUrl) {
+      image.src = item.thumbnailUrl;
+    }
+    if (title) {
+      title.textContent = item.title;
+    }
+    if (metadata) {
+      metadata.textContent = getResultDetailsText(item);
+    }
+    return true;
+  }
+
   function appendResults(items) {
     let appendedCount = 0;
     for (const item of items) {
@@ -164,6 +226,7 @@
 
       link.className = "result";
       link.dataset.testSkedpal = "youtube-lean-search-result";
+      link.dataset.youtubeLeanVideoId = item.videoId;
       link.href = playerUrl;
       image.alt = "";
       image.className = "result-thumbnail";
@@ -295,6 +358,88 @@
     }
   }
 
+  function isHomeResultInteractionActive() {
+    const hoveredCard = results.querySelector(".result:hover");
+    const focusedCard = document.activeElement && document.activeElement.closest(".result");
+    return Boolean(hoveredCard || (focusedCard && results.contains(focusedCard)));
+  }
+
+  function reconcileHomeVideos(items) {
+    const cardsByVideoId = new Map();
+    for (const card of results.querySelectorAll("a[data-test-skedpal='youtube-lean-search-result']")) {
+      if (card.dataset.youtubeLeanVideoId) {
+        cardsByVideoId.set(card.dataset.youtubeLeanVideoId, card);
+      }
+    }
+
+    const nextCards = [];
+    for (const item of items) {
+      let card = cardsByVideoId.get(item.videoId);
+      if (card) {
+        cardsByVideoId.delete(item.videoId);
+        if (!updateHomeResultCard(card, item)) {
+          card.remove();
+          card = null;
+        }
+      }
+      if (!card) {
+        card = createHomeResultCard(item);
+      }
+      if (card) {
+        nextCards.push(card);
+      }
+    }
+
+    let referenceNode = results.firstElementChild;
+    for (const card of nextCards) {
+      if (card !== referenceNode) {
+        results.insertBefore(card, referenceNode);
+      }
+      referenceNode = card.nextElementSibling;
+    }
+    for (const card of cardsByVideoId.values()) {
+      card.remove();
+    }
+
+    resultCount = nextCards.length;
+    displayedHomeItems = items;
+    pageTitle.textContent = "Your YouTube Home";
+    status.textContent = `${nextCards.length} videos from your Home`;
+  }
+
+  function flushPendingHomeReconciliation() {
+    pendingHomeReconcileTimer = null;
+    if (!pendingHomeItems || isHomeResultInteractionActive()) {
+      return;
+    }
+    const items = pendingHomeItems;
+    pendingHomeItems = null;
+    reconcileHomeVideos(items);
+  }
+
+  function schedulePendingHomeReconciliation() {
+    if (!pendingHomeItems || pendingHomeReconcileTimer !== null) {
+      return;
+    }
+    pendingHomeReconcileTimer = window.setTimeout(flushPendingHomeReconciliation, 0);
+  }
+
+  function requestHomeReconciliation(items) {
+    if (isHomeResultInteractionActive()) {
+      pendingHomeItems = items;
+      return;
+    }
+    reconcileHomeVideos(items);
+  }
+
+  function onResultsPointerOut() {
+    schedulePendingHomeReconciliation();
+  }
+
+  function onResultsFocusOut() {
+    schedulePendingHomeReconciliation();
+  }
+
   function renderHomeVideos(items) {
     results.replaceChildren();
     resultCount = 0;
@@ -324,8 +469,10 @@
       }
       const items = globalThis.YouTubeLeanSearchResultsCore.extractHomeVideos(html);
       if (items.length) {
-        if (showLoading || !globalThis.YouTubeLeanHomeCacheCore.areSameHomeVideos(displayedHomeItems, items)) {
+        if (showLoading) {
           renderHomeVideos(items);
+        } else if (!globalThis.YouTubeLeanHomeCacheCore.areSameHomeVideos(displayedHomeItems, items)) {
+          requestHomeReconciliation(items);
         }
         globalThis.YouTubeLeanHomeCache.writeHomeCache(items).catch(() => {});
       } else if (showLoading) {
@@ -401,6 +548,8 @@
     input.removeEventListener("keydown", onSearchKeyDown);
     suggestions.removeEventListener("click", onSuggestionClick);
     results.removeEventListener("click", onResultClick);
+    results.removeEventListener("pointerout", onResultsPointerOut);
+    results.removeEventListener("focusout", onResultsFocusOut);
     window.removeEventListener("pagehide", cleanup, true);
     if (suggestionsTimer !== null) {
       window.clearTimeout(suggestionsTimer);
@@ -427,6 +576,11 @@
       window.clearTimeout(navigationTimer);
       navigationTimer = null;
     }
+    if (pendingHomeReconcileTimer !== null) {
+      window.clearTimeout(pendingHomeReconcileTimer);
+      pendingHomeReconcileTimer = null;
+    }
+    pendingHomeItems = null;
   }
 
   form.addEventListener("submit", onSearchSubmit);
@@ -434,6 +588,8 @@
   input.addEventListener("keydown", onSearchKeyDown);
   suggestions.addEventListener("click", onSuggestionClick);
   results.addEventListener("click", onResultClick);
+  results.addEventListener("pointerout", onResultsPointerOut);
+  results.addEventListener("focusout", onResultsFocusOut);
   window.addEventListener("pagehide", cleanup, true);
   warmUpYouTube();
 

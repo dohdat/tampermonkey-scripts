@@ -22,6 +22,18 @@ html[data-youtube-lean-watch="true"] ytd-masthead ytd-topbar-logo-renderer {
   opacity: .22;
 }
 
+html[data-youtube-lean-watch="true"] #movie_player .ytp-ad-player-overlay,
+html[data-youtube-lean-watch="true"] #movie_player .ytp-ad-player-overlay-instream-info,
+html[data-youtube-lean-watch="true"] #movie_player .ytp-ad-text,
+html[data-youtube-lean-watch="true"] #movie_player .ytp-ad-message-container,
+html[data-youtube-lean-watch="true"] #movie_player .ytp-ad-preview-container,
+html[data-youtube-lean-watch="true"] #movie_player .ytp-ad-image-overlay,
+html[data-youtube-lean-watch="true"] #movie_player .ytp-video-interstitial-buttoned-centered-layout__content {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
 .youtube-lean-header-search {
   align-items: center;
   display: flex;
@@ -135,4 +147,13 @@ html[data-youtube-lean-watch="true"] #movie_player {
   transform: translateX(-50%) !important;
   width: min(100vw, calc((100dvh - var(--youtube-lean-masthead-height)) * 1.7777778)) !important;
   z-index: 2000 !important;
+}
+
+html[data-youtube-lean-watch="true"] #movie_player.ytp-fullscreen,
+html[data-youtube-lean-watch="true"] #movie_player:fullscreen {
+  height: 100dvh !important;
+  left: 0 !important;
+  top: 0 !important;
+  transform: none !important;
+  width: 100vw !important;
 }

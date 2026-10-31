@@ -6,6 +6,8 @@
   let headerSetupTimers = [];
   let adSkipObserver = null;
   let adSkipPlayerObserver = null;
+  let adSkipFrame = null;
+  let clickedAdSkipButtons = new WeakSet();
   let adPlaybackState = null;
   let headerSuggestionsTimer = null;
   let headerSuggestionsRequest = null;
@@ -261,9 +263,14 @@
   }
 
   function clickVisibleAdSkipButton() {
-    const skipButtons = document.querySelectorAll(globalThis.YouTubeLeanConstants.adSkipSelector);
+    const player = document.querySelector("#movie_player");
+    if (!player || !player.classList.contains("ad-showing")) {
+      return false;
+    }
+    const skipButtons = player.querySelectorAll(globalThis.YouTubeLeanConstants.adSkipSelector);
     for (const button of skipButtons) {
-      if (button.getClientRects().length > 0 && !button.disabled) {
+      if (isEnabledAdSkipButton(button) && !clickedAdSkipButtons.has(button)) {
+        clickedAdSkipButtons.add(button);
         button.click();
         return true;
       }
@@ -271,13 +278,38 @@
     return false;
   }
 
+  function isEnabledAdSkipButton(button) {
+    return button.getClientRects().length > 0 &&
+      !button.disabled &&
+      button.getAttribute("aria-disabled") !== "true" &&
+      !button.classList.contains("ytp-ad-skip-button-disabled") &&
+      !button.classList.contains("ytp-button-disabled");
+  }
+
   function onAdPlayerMutations() {
-    clickVisibleAdSkipButton();
-    speedUpUnskippableAd();
+    handleAdPlayback();
+    scheduleAdSkipFrame();
   }
 
   function onAdPlayerRootMutations() {
     setupAdSkipObserver();
+  }
+
+  function handleAdPlayback() {
+    if (!clickVisibleAdSkipButton()) {
+      speedUpUnskippableAd();
+    }
+  }
+
+  function onAdSkipAnimationFrame() {
+    adSkipFrame = null;
+    handleAdPlayback();
+  }
+
+  function scheduleAdSkipFrame() {
+    if (adSkipFrame === null) {
+      adSkipFrame = window.requestAnimationFrame(onAdSkipAnimationFrame);
+    }
   }
 
   function stopAdSkipObserver() {
@@ -289,6 +321,11 @@
       adSkipPlayerObserver.disconnect();
       adSkipPlayerObserver = null;
     }
+    if (adSkipFrame !== null) {
+      window.cancelAnimationFrame(adSkipFrame);
+      adSkipFrame = null;
+    }
+    clickedAdSkipButtons = new WeakSet();
     restoreAdPlayback();
   }
 
@@ -362,12 +399,11 @@
       adSkipPlayerObserver.disconnect();
       adSkipPlayerObserver = null;
     }
-    clickVisibleAdSkipButton();
-    speedUpUnskippableAd();
+    handleAdPlayback();
     adSkipObserver = new MutationObserver(onAdPlayerMutations);
     adSkipObserver.observe(player, {
       attributes: true,
-      attributeFilter: ["class", "disabled"],
+      attributeFilter: ["aria-disabled", "aria-hidden", "class", "disabled", "style"],
       childList: true,
       subtree: true
     });

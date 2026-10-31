@@ -21,6 +21,7 @@ assert.equal(core.isShortsLabel("Shorts feed"), false);
 assert.equal(core.isTopbarLogo({ closest: (selector) => selector.includes("ytd-topbar-logo-renderer") ? {} : null }), true);
 assert.equal(core.isTopbarLogo({ closest: () => null }), false);
 assert.equal(context.globalThis.YouTubeLeanConstants.adSkipSelector.includes("ytp-ad-skip-button-modern"), true);
+assert.equal(context.globalThis.YouTubeLeanConstants.adSkipSelector.includes("ytp-skip-ad-button"), true);
 assert.equal(core.buildLocalSearchUrl("chrome-extension://test/search.html", "pixel art games"), "chrome-extension://test/search.html?q=pixel%20art%20games");
 assert.equal(core.buildLeanWatchUrl("dQw4w9WgXcQ"), "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
 assert.equal(core.buildLeanWatchUrl("invalid"), "");

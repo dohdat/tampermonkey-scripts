@@ -30,10 +30,15 @@ describe("time map layout styles", () => {
     );
     assert.ok(css.includes(".timemap-block-drag-handle *{cursor:inherit}"));
     assert.ok(
-      css.includes(".timemap-block-handle{position:absolute;top:var(--size-4px);bottom:var(--size-4px);width:var(--size-10px);border-radius:var(--radius-ui-sm);display:flex;align-items:center;justify-content:center;background:transparent;color:transparent;cursor:ew-resize;opacity:1}")
+      css.includes(".timemap-block-range[data-block-compact=\"true\"]{min-width:var(--size-48px,48px);padding:0 var(--space-0-45)}")
     );
-    assert.ok(css.includes(".timemap-block-handle--start{left:0}"));
-    assert.ok(css.includes(".timemap-block-handle--end{right:0}"));
+    assert.ok(
+      css.includes(".timemap-block-handle{position:absolute;z-index:1;top:calc(var(--size-4px) * -1);bottom:calc(var(--size-4px) * -1);width:var(--size-24px);border-radius:var(--radius-ui-sm);display:flex;align-items:center;justify-content:center;background:transparent;color:transparent;cursor:ew-resize;opacity:1}")
+    );
+    assert.ok(css.includes(".timemap-block-handle--start{left:calc(var(--size-24px) / -2)}"));
+    assert.ok(css.includes(".timemap-block-handle--end{right:calc(var(--size-24px) / -2)}"));
+    assert.ok(css.includes(".timemap-block-time-editor{position:absolute;z-index:2;"));
+    assert.ok(css.includes(".timemap-block-time-editor[data-editor-placement=\"below\"]::before{top:calc(var(--size-10px) * -1);border-bottom:var(--size-10px) solid var(--color-slate-900)}"));
     assert.ok(!css.includes(".timemap-block-handle svg"));
   });
 });

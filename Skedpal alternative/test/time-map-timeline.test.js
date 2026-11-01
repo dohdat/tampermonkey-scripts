@@ -13,9 +13,11 @@ import {
   timeStringToMinutes
 } from "../src/ui/time-map-timeline.js";
 import {
+  ONE,
   TIME_MAP_LABEL_HOURS,
   TIME_MAP_MINUTES_IN_DAY,
-  TIME_MAP_MINUTE_STEP
+  TIME_MAP_MINUTE_STEP,
+  ZERO
 } from "../src/ui/constants.js";
 import {
   TIME_MAP_RULE_MODE_FALLBACK,
@@ -102,6 +104,12 @@ class FakeElement {
     return child;
   }
 
+  remove() {
+    if (!this.parentElement) {return;}
+    this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
+    this.parentElement = null;
+  }
+
   setAttribute(name, value) {
     this.attributes[name] = value;
     if (name.startsWith("data-")) {
@@ -186,7 +194,7 @@ class FakeElement {
   }
 
   getBoundingClientRect() {
-    return this._rect || { width: 200, left: 0 };
+    return this._rect || this._defaultRect || { width: 200, left: 0 };
   }
 
   setPointerCapture(pointerId) {
@@ -347,92 +355,7 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(revertedMode, TIME_MAP_RULE_MODE_FALLBACK);
     assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_FALLBACK);
     assert.strictEqual(block.attributes["aria-label"], "4:00 PM - 5:00 PM (Fallback)");
-  });
-
-  it("toggles fallback mode on block double click and cleans up the listener", () => {
-    const originalElement = global.Element;
-    installDomStubs();
-    const container = new FakeElement("div");
-    const timeline = new FakeElement("div");
-    timeline.dataset.timeline = "mon";
-    const block = createTimeBlock("mon", {
-      startTime: "09:00",
-      endTime: "10:00",
-      mode: TIME_MAP_RULE_MODE_REGULAR
-    });
-    timeline.appendChild(block);
-    container.appendChild(timeline);
-
-    global.Element = FakeElement;
-    global.window = {
-      _handlers: new Map(),
-      addEventListener(type, handler) {
-        if (!this._handlers.has(type)) {
-          this._handlers.set(type, new Set());
-        }
-        this._handlers.get(type).add(handler);
-      },
-      removeEventListener(type, handler) {
-        this._handlers.get(type)?.delete(handler);
-      }
-    };
-
-    const cleanup = setupTimeMapTimelineInteractions(container);
-    const doubleClickHandlers = [...(container._handlers.get("dblclick") || [])];
-    doubleClickHandlers[0]({ type: "dblclick", target: block });
-
-    assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_FALLBACK);
-
-    cleanup();
-    assert.strictEqual((container._handlers.get("dblclick") || new Set()).size, 0);
-    global.Element = originalElement;
-  });
-
-  it("ignores remove-button double clicks and resolves closest block toggles", () => {
-    const originalElement = global.Element;
-    installDomStubs();
-    const container = new FakeElement("div");
-    const timeline = new FakeElement("div");
-    timeline.dataset.timeline = "mon";
-    const block = createTimeBlock("mon", {
-      startTime: "09:00",
-      endTime: "10:00",
-      mode: TIME_MAP_RULE_MODE_REGULAR
-    });
-    const removeButton = new FakeElement("button");
-    removeButton.setAttribute("data-block-remove", "true");
-    timeline.appendChild(block);
-    container.appendChild(timeline);
-
-    global.Element = FakeElement;
-    global.window = {
-      _handlers: new Map(),
-      addEventListener(type, handler) {
-        if (!this._handlers.has(type)) {
-          this._handlers.set(type, new Set());
-        }
-        this._handlers.get(type).add(handler);
-      },
-      removeEventListener(type, handler) {
-        this._handlers.get(type)?.delete(handler);
-      }
-    };
-
-    const cleanup = setupTimeMapTimelineInteractions(container);
-    const doubleClick = [...(container._handlers.get("dblclick") || [])][0];
-    doubleClick({ type: "dblclick", target: removeButton });
-    assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_REGULAR);
-
-    assert.strictEqual(
-      toggleTimeBlockMode({
-        closest: (selector) => (selector === "[data-block]" ? block : null)
-      }),
-      TIME_MAP_RULE_MODE_FALLBACK
-    );
     assert.strictEqual(toggleTimeBlockMode({ closest: () => null }), null);
-
-    cleanup();
-    global.Element = originalElement;
   });
 
   it("syncs timeline headers when present or missing", () => {
@@ -694,6 +617,137 @@ describe("time map timeline helpers", () => {
     assert.ok(block.attributes["aria-label"].includes(" - "));
 
     cleanup();
+    global.Element = originalElement;
+  });
+
+  it("opens precise time fields after clicking a compact range", () => {
+    const originalElement = global.Element;
+    const defaultRect = FakeElement.prototype._defaultRect;
+    installDomStubs();
+    const container = new FakeElement("div");
+    const timeline = new FakeElement("div");
+    timeline.dataset.timeline = "mon";
+    const block = createTimeBlock("mon", { startTime: "16:30", endTime: "16:45" });
+    timeline._rect = { left: 100, width: 800, top: 200, bottom: 230 };
+    block._rect = { left: 500, width: 20, top: 202, bottom: 228 };
+    FakeElement.prototype._defaultRect = { left: 0, width: 200, top: 0, bottom: 30, height: 30 };
+    timeline.appendChild(block);
+    container.appendChild(timeline);
+
+    global.Element = FakeElement;
+    global.window = {
+      innerHeight: 240,
+      _handlers: new Map(),
+      addEventListener(type, handler) {
+        if (!this._handlers.has(type)) {
+          this._handlers.set(type, new Set());
+        }
+        this._handlers.get(type).add(handler);
+      },
+      removeEventListener(type, handler) {
+        this._handlers.get(type)?.delete(handler);
+      }
+    };
+
+    const cleanup = setupTimeMapTimelineInteractions(container);
+    const pointerDown = [...(container._handlers.get("pointerdown") || [])][0];
+    const pointerUp = () => [...(global.window._handlers.get("pointerup") || [])][0];
+    pointerDown({
+      target: block,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 170,
+      pointerId: 12,
+      preventDefault() {}
+    });
+    pointerUp()?.({ pointerId: 12 });
+
+    const editor = timeline.children.find((child) => child.dataset?.blockTimeEditor);
+    const startInput = editor.children[0].children[1];
+    const endInput = editor.children[1].children[1];
+    const fallbackButton = editor.children[2];
+    const doneButton = editor.children[3];
+    assert.strictEqual(block.dataset.blockCompact, "true");
+    assert.strictEqual(startInput.value, "16:30");
+    assert.strictEqual(endInput.value, "16:45");
+    assert.strictEqual(startInput.attributes.title, undefined);
+    assert.strictEqual(endInput.attributes.title, undefined);
+    assert.strictEqual(editor.style.left, "310px");
+    assert.strictEqual(editor.style["--timemap-editor-arrow-left"], "100px");
+    assert.strictEqual(editor.style.top, "auto");
+    assert.strictEqual(editor.style.bottom, "34px");
+    assert.strictEqual(editor.dataset.editorPlacement, "above");
+    assert.strictEqual(fallbackButton.textContent, "Fallback");
+    assert.strictEqual(
+      fallbackButton.attributes["data-skedpal-tooltip"],
+      "Fallback ranges are used only when no regular time is available"
+    );
+    fallbackButton.dispatchEvent({ type: "click" });
+    assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_FALLBACK);
+    assert.strictEqual(fallbackButton.textContent, "Regular");
+    assert.strictEqual(fallbackButton.attributes["data-skedpal-tooltip"], "Use this range as regular TimeMap time");
+    fallbackButton.dispatchEvent({ type: "click" });
+    assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_REGULAR);
+    assert.strictEqual(fallbackButton.textContent, "Fallback");
+
+    pointerDown({
+      target: block,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 170,
+      pointerId: 14,
+      preventDefault() {}
+    });
+    pointerUp()?.({ pointerId: 14 });
+    assert.strictEqual(timeline.children.find((child) => child.dataset?.blockTimeEditor), editor);
+
+    startInput.value = "16:15";
+    startInput.dispatchEvent({ type: "input" });
+    assert.strictEqual(block.dataset.startMinute, "975");
+    endInput.value = "17:00";
+    endInput.dispatchEvent({ type: "input" });
+    assert.strictEqual(block.dataset.endMinute, "1020");
+
+    startInput.dispatchEvent({ type: "wheel", deltaY: ZERO, preventDefault() {} });
+    endInput.dispatchEvent({ type: "wheel", deltaY: ZERO, preventDefault() {} });
+    assert.strictEqual(block.dataset.startMinute, "975");
+    assert.strictEqual(block.dataset.endMinute, "1020");
+
+    let preventedWheel = false;
+    startInput.dispatchEvent({
+      type: "wheel",
+      deltaY: -ONE,
+      preventDefault() { preventedWheel = true; }
+    });
+    endInput.dispatchEvent({ type: "wheel", deltaY: ONE, preventDefault() {} });
+    assert.strictEqual(preventedWheel, true);
+    assert.strictEqual(block.dataset.startMinute, "990");
+    assert.strictEqual(block.dataset.endMinute, "1005");
+    startInput.dispatchEvent({ type: "wheel", deltaY: ONE, preventDefault() {} });
+    endInput.dispatchEvent({ type: "wheel", deltaY: -ONE, preventDefault() {} });
+    assert.strictEqual(block.dataset.startMinute, "975");
+    assert.strictEqual(block.dataset.endMinute, "1020");
+
+    doneButton.dispatchEvent({ type: "click" });
+    assert.ok(!timeline.children.includes(editor));
+
+    global.window.innerHeight = 1000;
+    pointerDown({
+      target: block,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 170,
+      pointerId: 13,
+      preventDefault() {}
+    });
+    pointerUp()?.({ pointerId: 13 });
+    const belowEditor = timeline.children.find((child) => child.dataset?.blockTimeEditor);
+    assert.strictEqual(belowEditor.style.top, "34px");
+    assert.strictEqual(belowEditor.style.bottom, "auto");
+    assert.strictEqual(belowEditor.dataset.editorPlacement, "below");
+    belowEditor.children[3].dispatchEvent({ type: "click" });
+    cleanup();
+    FakeElement.prototype._defaultRect = defaultRect;
     global.Element = originalElement;
   });
 

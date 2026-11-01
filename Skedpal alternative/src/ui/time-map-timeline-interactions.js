@@ -1,0 +1,171 @@
+import { createTimeMapInlineEditor } from "./time-map-inline-editor.js";
+import { TWO } from "../constants.js";
+import { TIME_MAP_EDITOR_EDGE_GAP_PX } from "./constants.js";
+
+export function applyTimeMapDragUpdate(active, clientX, helpers) {
+  const {
+    clampNumber,
+    clientXToTimelineMinutes,
+    setTimeBlockMinutes,
+    snapMinutes,
+    timeMapMinuteStep,
+    timeMapMinutesInDay,
+    zero
+  } = helpers;
+  const rect = active.timeline.getBoundingClientRect();
+  if (!rect.width) {return;}
+  if (active.mode === "move") {
+    const pointerMinutes = clientXToTimelineMinutes(active.timeline, clientX);
+    const nextStart = clampNumber(
+      pointerMinutes - active.pointerOffsetMinutes,
+      zero,
+      timeMapMinutesInDay - active.durationMinutes
+    );
+    setTimeBlockMinutes(active.block, nextStart, nextStart + active.durationMinutes);
+    return;
+  }
+  const snappedDelta = snapMinutes(((clientX - active.startX) / rect.width) * timeMapMinutesInDay);
+  if (active.mode === "start") {
+    const nextStart = clampNumber(
+      active.startMinutes + snappedDelta,
+      zero,
+      active.endMinutes - timeMapMinuteStep
+    );
+    setTimeBlockMinutes(active.block, nextStart, active.endMinutes);
+    return;
+  }
+  const nextEnd = clampNumber(
+    active.endMinutes + snappedDelta,
+    active.startMinutes + timeMapMinuteStep,
+    timeMapMinutesInDay
+  );
+  setTimeBlockMinutes(active.block, active.startMinutes, nextEnd);
+}
+
+function createTimeEditorController() {
+  let activeEditor = null;
+
+  function closeTimeEditor() {
+    if (!activeEditor) {return;}
+    activeEditor.cleanup();
+    activeEditor.node.remove?.();
+    activeEditor = null;
+  }
+
+  function positionTimeEditor(block, timeline, editor) {
+    const blockRect = block.getBoundingClientRect?.();
+    const timelineRect = timeline.getBoundingClientRect?.();
+    if (!Number.isFinite(blockRect?.left) || !Number.isFinite(timelineRect?.left)) {return;}
+    const editorRect = editor.getBoundingClientRect?.() || {};
+    const editorWidth = Number(editorRect.width) || 0;
+    const desiredLeft = blockRect.left - timelineRect.left + (blockRect.width / TWO) - (editorWidth / TWO);
+    const maxLeft = Math.max(0, timelineRect.width - editorWidth);
+    const editorLeft = Math.max(0, Math.min(desiredLeft, maxLeft));
+    const arrowLeft = Math.max(
+      TIME_MAP_EDITOR_EDGE_GAP_PX,
+      Math.min(blockRect.left - timelineRect.left + (blockRect.width / TWO) - editorLeft, editorWidth - TIME_MAP_EDITOR_EDGE_GAP_PX)
+    );
+    editor.style.left = `${editorLeft}px`;
+    editor.style["--timemap-editor-arrow-left"] = `${arrowLeft}px`;
+    const shouldPlaceAbove = Number.isFinite(blockRect.top)
+      && Number.isFinite(editorRect.height)
+      && typeof window !== "undefined"
+      && window.innerHeight - blockRect.bottom < editorRect.height
+      && blockRect.top > editorRect.height;
+    if (shouldPlaceAbove) {
+      editor.dataset.editorPlacement = "above";
+      editor.style.top = "auto";
+      editor.style.bottom = `${timelineRect.bottom - blockRect.top + TIME_MAP_EDITOR_EDGE_GAP_PX}px`;
+      return;
+    }
+    editor.dataset.editorPlacement = "below";
+    editor.style.top = `${blockRect.bottom - timelineRect.top + TIME_MAP_EDITOR_EDGE_GAP_PX}px`;
+    editor.style.bottom = "auto";
+  }
+
+  function openTimeEditor(block, timeline, createEditorHelpers) {
+    if (!block || !timeline || activeEditor?.block === block) {return;}
+    closeTimeEditor();
+    activeEditor = createTimeMapInlineEditor({
+      block,
+      onClose: closeTimeEditor,
+      ...createEditorHelpers(block, timeline)
+    });
+    timeline.appendChild(activeEditor.node);
+    positionTimeEditor(block, timeline, activeEditor.node);
+  }
+
+  function isOpenFor(block) {
+    return activeEditor?.block === block;
+  }
+
+  return { closeTimeEditor, isOpenFor, openTimeEditor };
+}
+
+export function setupTimeMapTimelineInteractionController({
+  applyDragUpdate,
+  container,
+  createEditorHelpers,
+  dragThresholdPx,
+  resolveDragTarget,
+  buildDragState
+}) {
+  let active = null;
+  const editor = createTimeEditorController();
+
+  function clearActiveDrag() {
+    if (active?.block) {
+      active.block.classList.remove("timemap-block--dragging");
+      active.block.releasePointerCapture?.(active.pointerId);
+    }
+    active = null;
+    if (typeof window !== "undefined") {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
+    }
+  }
+
+  function handlePointerMove(event) {
+    if (!active || event.pointerId !== active.pointerId) {return;}
+    event.preventDefault?.();
+    const hasMoved = Math.abs(event.clientX - active.startX) >= dragThresholdPx;
+    if (!active.hasMoved && hasMoved) {
+      active.hasMoved = true;
+      editor.closeTimeEditor();
+    }
+    applyDragUpdate(active, event.clientX);
+  }
+
+  function handlePointerUp(event) {
+    if (!active || event.pointerId !== active.pointerId) {return;}
+    const completed = active;
+    clearActiveDrag();
+    if (!completed.hasMoved && !completed.isTrackDrag) {
+      editor.openTimeEditor(completed.block, completed.timeline, createEditorHelpers);
+    }
+  }
+
+  function handlePointerDown(event) {
+    const resolved = resolveDragTarget(event);
+    if (!resolved) {return;}
+    const nextState = buildDragState(resolved.target, resolved.block, resolved.timeline, event);
+    if (!nextState) {return;}
+    event.preventDefault?.();
+    if (active) {clearActiveDrag();}
+    if (!editor.isOpenFor(nextState.block)) {editor.closeTimeEditor();}
+    active = nextState;
+    active.block.classList.add("timemap-block--dragging");
+    active.block.setPointerCapture?.(event.pointerId);
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerUp);
+  }
+
+  container.addEventListener("pointerdown", handlePointerDown);
+  return () => {
+    container.removeEventListener("pointerdown", handlePointerDown);
+    clearActiveDrag();
+    editor.closeTimeEditor();
+  };
+}

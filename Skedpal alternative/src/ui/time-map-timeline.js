@@ -9,6 +9,7 @@ import {
   ZERO,
   TIME_MAP_DEFAULT_END,
   TIME_MAP_DEFAULT_START,
+  TIME_MAP_DRAG_THRESHOLD_PX,
   TIME_MAP_LABEL_HOURS,
   TIME_MAP_MINUTES_IN_DAY,
   TIME_MAP_MINUTE_STEP,
@@ -19,6 +20,7 @@ import {
   TIME_MAP_RULE_MODE_REGULAR
 } from "../constants.js";
 import { buildIconButton } from "./icon-button.js";
+import { applyTimeMapDragUpdate, setupTimeMapTimelineInteractionController } from "./time-map-timeline-interactions.js";
 
 const clampNumber = (value, min, max) => Math.min(Math.max(value, min), max);
 const snapMinutes = (value) => Math.round(value / TIME_MAP_MINUTE_STEP) * TIME_MAP_MINUTE_STEP;
@@ -289,6 +291,7 @@ function isTimelineRowActionTarget(target) {
     || target?.closest?.("[data-block-add]")
     || target?.closest?.("[data-day-duplicate]")
     || target?.closest?.("[data-day-duplicate-picker]")
+    || target?.closest?.("[data-block-time-editor]")
   );
 }
 
@@ -472,102 +475,38 @@ function buildDragState(target, block, timeline, event) {
     endMinutes,
     pointerId: event.pointerId,
     durationMinutes,
+    isTrackDrag,
+    hasMoved: false,
     pointerOffsetMinutes: isTrackDrag
       ? durationMinutes / TWO
       : pointerMinutes - startMinutes
   };
 }
 
-function applyDragUpdate(active, clientX) {
-  const rect = active.timeline.getBoundingClientRect();
-  if (!rect.width) {return;}
-  if (active.mode === "move") {
-    const duration = active.durationMinutes;
-    const pointerMinutes = clientXToTimelineMinutes(active.timeline, clientX);
-    const nextStart = clampNumber(
-      pointerMinutes - active.pointerOffsetMinutes,
-      ZERO,
-      TIME_MAP_MINUTES_IN_DAY - duration
-    );
-    setTimeBlockMinutes(active.block, nextStart, nextStart + duration);
-    return;
-  }
-  const deltaMinutes = ((clientX - active.startX) / rect.width) * TIME_MAP_MINUTES_IN_DAY;
-  const snappedDelta = snapMinutes(deltaMinutes);
-  if (active.mode === "start") {
-    const nextStart = clampNumber(
-      active.startMinutes + snappedDelta,
-      ZERO,
-      active.endMinutes - TIME_MAP_MINUTE_STEP
-    );
-    setTimeBlockMinutes(active.block, nextStart, active.endMinutes);
-    return;
-  }
-  const nextEnd = clampNumber(
-    active.endMinutes + snappedDelta,
-    active.startMinutes + TIME_MAP_MINUTE_STEP,
-    TIME_MAP_MINUTES_IN_DAY
-  );
-  setTimeBlockMinutes(active.block, active.startMinutes, nextEnd);
-}
-
 export function setupTimeMapTimelineInteractions(container) {
-  let active = null;
-
-  function clearActiveDrag() {
-    if (active?.block) {
-      active.block.classList.remove("timemap-block--dragging");
-      active.block.releasePointerCapture?.(active.pointerId);
-    }
-    active = null;
-    if (typeof window !== "undefined") {
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerup", handlePointerUp);
-      window.removeEventListener("pointercancel", handlePointerUp);
-    }
-  }
-
-  function handlePointerMove(event) {
-    if (!active || event.pointerId !== active.pointerId) {return;}
-    event.preventDefault?.();
-    applyDragUpdate(active, event.clientX);
-  }
-
-  function handlePointerUp(event) {
-    if (!active || event.pointerId !== active.pointerId) {return;}
-    clearActiveDrag();
-  }
-
-  function handlePointerDown(event) {
-    const resolved = resolveDragTarget(event);
-    if (!resolved) {return;}
-    const nextState = buildDragState(resolved.target, resolved.block, resolved.timeline, event);
-    if (!nextState) {return;}
-    event.preventDefault?.();
-    if (active) {
-      clearActiveDrag();
-    }
-    active = nextState;
-    active.block.classList.add("timemap-block--dragging");
-    active.block.setPointerCapture?.(event.pointerId);
-    window.addEventListener("pointermove", handlePointerMove);
-    window.addEventListener("pointerup", handlePointerUp);
-    window.addEventListener("pointercancel", handlePointerUp);
-  }
-
-  function handleTimelineDoubleClick(event) {
-    const target = getEventTargetElement(event);
-    if (!target || target.closest?.("[data-block-remove]")) {return;}
-    toggleTimeBlockMode(target);
-  }
-
-  container.addEventListener("pointerdown", handlePointerDown);
-  container.addEventListener("dblclick", handleTimelineDoubleClick);
-  return () => {
-    container.removeEventListener("pointerdown", handlePointerDown);
-    container.removeEventListener("dblclick", handleTimelineDoubleClick);
-    clearActiveDrag();
+  const dragHelpers = {
+    clampNumber,
+    clientXToTimelineMinutes,
+    setTimeBlockMinutes,
+    snapMinutes,
+    timeMapMinuteStep: TIME_MAP_MINUTE_STEP,
+    timeMapMinutesInDay: TIME_MAP_MINUTES_IN_DAY,
+    zero: ZERO
   };
+  return setupTimeMapTimelineInteractionController({
+    applyDragUpdate: (active, clientX) => applyTimeMapDragUpdate(active, clientX, dragHelpers),
+    buildDragState,
+    container,
+    createEditorHelpers: (block) => ({
+      isFallback: () => normalizeTimeMapRuleMode(block.dataset.blockMode) === TIME_MAP_RULE_MODE_FALLBACK,
+      onToggleFallback: () => toggleTimeBlockMode(block),
+      setTimeBlockMinutes,
+      minutesToTimeString,
+      timeStringToMinutes
+    }),
+    dragThresholdPx: TIME_MAP_DRAG_THRESHOLD_PX,
+    resolveDragTarget
+  });
 }
 
 export function setupTimeMapTimelineRowReorderInteractions(container) {

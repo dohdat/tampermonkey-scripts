@@ -7,6 +7,7 @@ Personal unpacked Chrome MV3 extension that combines conservative request filter
 - Blocks requests to dedicated Google ad hosts and a small set of YouTube ad endpoints.
 - Routes Home and the YouTube logo to a tiny local search page, so the expensive Home feed never loads.
 - Shows up to 12 data-only cards from the user's regular YouTube Home response on that landing page.
+- Keeps cached Home cards fixed for 10 minutes, then refreshes them automatically on your next Home visit; you can also refresh them manually at any time.
 - Reconciles refreshed Home cards by video ID, preserving a card while it is hovered or focused instead of rebuilding the grid beneath it.
 - Uses a responsive Home-card grid and preserves channel, view-count, and publish-age metadata when YouTube provides it.
 - Keeps only a subdued YouTube logo on watch pages, hiding masthead controls so the video remains the focus.
@@ -46,6 +47,7 @@ node tests/search-core.test.js
 node tests/youtube-search-core.test.js
 node tests/home-cache-core.test.js
 node tests/home-card-reconciliation.test.js
+node tests/home-refresh.test.js
 node tests/search-page-scripts.test.js
 node tests/watch-masthead-style.test.js
 node tests/loading-thumbnail-layout.test.js

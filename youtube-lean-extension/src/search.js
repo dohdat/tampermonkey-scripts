@@ -7,6 +7,7 @@
   const suggestions = document.querySelector("#youtube-suggestions");
   const status = document.querySelector("#youtube-search-status");
   const results = document.querySelector("#youtube-search-results");
+  const homeRefreshButton = document.querySelector("#youtube-home-refresh");
   const loadingPlayer = document.querySelector("#youtube-video-loading .video-loading-player");
   const loadingTitle = document.querySelector("#youtube-video-loading .video-loading-title");
   const loadingMetadata = document.querySelector("#youtube-video-loading .video-loading-metadata");
@@ -449,13 +450,25 @@
     status.textContent = `${items.length} videos from your Home`;
   }
 
-  async function refreshHomeVideos(showLoading) {
+  function updateHomeRefreshButton(isRefreshing) {
+    homeRefreshButton.disabled = isRefreshing;
+    homeRefreshButton.dataset.refreshing = String(isRefreshing);
+    homeRefreshButton.setAttribute("aria-busy", String(isRefreshing));
+    homeRefreshButton.setAttribute("aria-label", isRefreshing ? "Refreshing Home videos" : "Refresh Home videos");
+    homeRefreshButton.title = isRefreshing ? "Refreshing Home videos" : "Refresh Home videos";
+  }
+
+  async function refreshHomeVideos(showLoading, isManualRefresh = false) {
     const request = new AbortController();
     resultsRequest = request;
     if (showLoading) {
       status.textContent = "Loading your YouTube Home...";
       results.replaceChildren();
       resultCount = 0;
+    }
+    if (isManualRefresh) {
+      status.textContent = "Refreshing your YouTube Home...";
+      updateHomeRefreshButton(true);
     }
 
     try {
@@ -473,6 +486,8 @@
           renderHomeVideos(items);
         } else if (!globalThis.YouTubeLeanHomeCacheCore.areSameHomeVideos(displayedHomeItems, items)) {
           requestHomeReconciliation(items);
+        } else if (isManualRefresh) {
+          status.textContent = `${items.length} videos from your Home`;
         }
         globalThis.YouTubeLeanHomeCache.writeHomeCache(items).catch(() => {});
       } else if (showLoading) {
@@ -482,6 +497,15 @@
     } catch (error) {
       if (error.name !== "AbortError" && showLoading) {
         status.textContent = "Your Home videos could not be loaded. Search for a video instead.";
+      } else if (error.name !== "AbortError" && isManualRefresh) {
+        status.textContent = "Could not refresh your Home videos. Showing the last loaded videos.";
+      }
+    } finally {
+      if (resultsRequest === request) {
+        resultsRequest = null;
+        if (isManualRefresh) {
+          updateHomeRefreshButton(false);
+        }
       }
     }
   }
@@ -495,7 +519,9 @@
     }
     if (cachedHome) {
       renderHomeVideos(cachedHome.items);
-      refreshHomeVideos(false);
+      if (globalThis.YouTubeLeanHomeCacheCore.shouldRefreshHomeCache(cachedHome)) {
+        refreshHomeVideos(false);
+      }
       return;
     }
     refreshHomeVideos(true);
@@ -542,6 +568,13 @@
     searchFor(query);
   }
 
+  function onHomeRefreshClick() {
+    if (resultsRequest) {
+      resultsRequest.abort();
+    }
+    refreshHomeVideos(false, true);
+  }
+
   function cleanup() {
     form.removeEventListener("submit", onSearchSubmit);
     input.removeEventListener("input", onSearchInput);
@@ -550,6 +583,7 @@
     results.removeEventListener("click", onResultClick);
     results.removeEventListener("pointerout", onResultsPointerOut);
     results.removeEventListener("focusout", onResultsFocusOut);
+    homeRefreshButton.removeEventListener("click", onHomeRefreshClick);
     window.removeEventListener("pagehide", cleanup, true);
     if (suggestionsTimer !== null) {
       window.clearTimeout(suggestionsTimer);
@@ -590,6 +624,7 @@
   results.addEventListener("click", onResultClick);
   results.addEventListener("pointerout", onResultsPointerOut);
   results.addEventListener("focusout", onResultsFocusOut);
+  homeRefreshButton.addEventListener("click", onHomeRefreshClick);
   window.addEventListener("pagehide", cleanup, true);
   warmUpYouTube();
 

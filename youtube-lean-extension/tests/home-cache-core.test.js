@@ -12,5 +12,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(cache)), { items: [{ title: "Home vid
 assert.equal(core.normalizeHomeCache({ items: [], savedAt }), null);
 assert.equal(core.areSameHomeVideos([{ videoId: "one" }, { videoId: "two" }], [{ videoId: "one" }, { videoId: "two" }]), true);
 assert.equal(core.areSameHomeVideos([{ videoId: "one" }], [{ videoId: "two" }]), false);
+assert.equal(core.shouldRefreshHomeCache(cache, savedAt + (10 * 60 * 1000) - 1), false);
+assert.equal(core.shouldRefreshHomeCache(cache, savedAt + (10 * 60 * 1000)), true);
 
 console.log("home-cache-core tests passed");

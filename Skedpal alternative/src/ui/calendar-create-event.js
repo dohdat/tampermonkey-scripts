@@ -329,7 +329,7 @@ export async function openCalendarCreateModal(options) {
   activeCalendarCreateAnchor = options?.anchorEl || null;
   setCalendarCreateMode(domRefs, "create");
   setCalendarSelectDisabled(false);
-  setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, false);
+  setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, true);
   clearCalendarGuestsInput(domRefs.calendarCreateGuests);
   clearCalendarVideoLinkInput(domRefs.calendarCreateVideoLink);
   clearCalendarDescriptionInput(domRefs);

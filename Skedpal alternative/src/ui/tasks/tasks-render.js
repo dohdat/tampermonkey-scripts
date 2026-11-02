@@ -1,4 +1,4 @@
-import { TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS, TASK_ZONE_CLASS, TASK_ZOOM_ENTER_CLASS, caretDownIconSvg, caretRightIconSvg, editIconSvg, favoriteIconSvg, sortIconSvg, subtaskIconSvg, removeIconSvg, scheduleDisabledIconSvg, holdIconSvg, releaseHoldIconSvg, domRefs } from "../constants.js";
+import { TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS, TASK_ZONE_CLASS, TASK_ZOOM_ENTER_CLASS, addSubsectionIconSvg, caretDownIconSvg, caretRightIconSvg, editIconSvg, favoriteIconSvg, sortIconSvg, removeIconSvg, scheduleDisabledIconSvg, holdIconSvg, releaseHoldIconSvg, domRefs } from "../constants.js";
 import {
   buildSchedulingOnHoldSubsectionInfoMap,
   isSubsectionSchedulingOnHold
@@ -100,7 +100,7 @@ function buildSectionHeader(section, options, getSectionName) {
       editIconSvg,
       favoriteIconSvg,
       removeIconSvg,
-      subtaskIconSvg
+      addSubsectionIconSvg
     }
   });
   title.appendChild(dragHandle);
@@ -272,7 +272,7 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
       removeIconSvg,
       holdIconSvg,
       releaseHoldIconSvg,
-      subtaskIconSvg,
+      addSubsectionIconSvg,
       sortIconSvg
     }
   });

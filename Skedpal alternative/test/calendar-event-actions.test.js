@@ -36,6 +36,7 @@ class FakeButton {
 describe("calendar event actions", () => {
   let applyCalendarEventActionIcons = null;
   let resolveCalendarEventAction = null;
+  let setCalendarEventPinButtonState = null;
   let setActionButtonVisibility = null;
 
   beforeEach(async () => {
@@ -48,6 +49,7 @@ describe("calendar event actions", () => {
     ({
       applyCalendarEventActionIcons,
       resolveCalendarEventAction,
+      setCalendarEventPinButtonState,
       setActionButtonVisibility
     } = await import("../src/ui/calendar-event-actions.js"));
   });
@@ -100,6 +102,7 @@ describe("calendar event actions", () => {
 
   it("resolves task handlers and ignores unknown actions", () => {
     const onEdit = () => "edit";
+    const onPin = () => "pin";
     const resolved = resolveCalendarEventAction("edit", {
       activeTask: { id: "t1" },
       activeExternalEvent: null,
@@ -107,8 +110,24 @@ describe("calendar event actions", () => {
     });
 
     assert.strictEqual(resolved, onEdit);
+    assert.strictEqual(resolveCalendarEventAction("pin", {
+      activeTask: { id: "t1" },
+      activeExternalEvent: null,
+      onPin
+    }), onPin);
     assert.strictEqual(resolveCalendarEventAction("", { activeTask: {} }), null);
     assert.strictEqual(resolveCalendarEventAction("unknown", { activeTask: {} }), null);
+  });
+
+  it("updates the pin icon and accessibility state", () => {
+    const pin = new FakeButton("pin");
+    let tooltip = "";
+
+    setCalendarEventPinButtonState([pin], true, (_button, value) => { tooltip = value; });
+
+    assert.ok(pin.innerHTML.includes("calendar-event-pin-icon-slanted"));
+    assert.strictEqual(pin.getAttribute("aria-pressed"), "true");
+    assert.strictEqual(tooltip, "Unpin task");
   });
 
   it("prefers external handlers when viewing external events", () => {

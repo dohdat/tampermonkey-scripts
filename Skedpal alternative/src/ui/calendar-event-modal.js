@@ -5,6 +5,7 @@ import {
   EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY,
   resolveCalendarEventAction,
   setCalendarEventCompleteButtonState,
+  setCalendarEventPinButtonState,
   setActionButtonVisibility,
   TASK_CALENDAR_EVENT_ACTION_VISIBILITY
 } from "./calendar-event-actions.js";
@@ -171,6 +172,7 @@ async function triggerCalendarEventShortcutAction(action) {
     onZoom: handleZoomAction,
     onHistory: handleHistoryAction,
     onDefer: handleDeferAction,
+    onPin: handlePinAction,
     onEdit: handleEditAction,
     onDelete: handleDeleteAction,
     onExternalEdit: handleExternalEditAction,
@@ -204,6 +206,11 @@ function applyCalendarEventModalFields(task, eventMeta) {
   setCalendarEventCompleteButtonState(
     getCalendarEventActionButtons(domRefs.calendarEventModal),
     model.completeChecked,
+    setActionButtonTooltip
+  );
+  setCalendarEventPinButtonState(
+    getCalendarEventActionButtons(domRefs.calendarEventModal),
+    Boolean(eventMeta?.pinned),
     setActionButtonTooltip
   );
   setCalendarModalValue(
@@ -468,12 +475,43 @@ async function handleCalendarEventActionClick(event) {
     onZoom: handleZoomAction,
     onHistory: handleHistoryAction,
     onDefer: handleDeferAction,
+    onPin: handlePinAction,
     onEdit: handleEditAction,
     onDelete: handleDeleteAction,
     onExternalEdit: handleExternalEditAction,
     onExternalDelete: handleExternalDeleteAction
   });
   await handler?.();
+}
+
+function resolveCurrentCalendarEventPinButton(eventMeta) {
+  const startIso = eventMeta?.start instanceof Date ? eventMeta.start.toISOString() : "";
+  const endIso = eventMeta?.end instanceof Date ? eventMeta.end.toISOString() : "";
+  const blocks = document?.querySelectorAll?.(".calendar-event") || [];
+  const currentBlock = [...blocks].find((block) =>
+    block?.dataset?.eventTaskId === eventMeta?.taskId &&
+    block.dataset.eventOccurrenceId === (eventMeta?.occurrenceId || "") &&
+    block.dataset.eventStart === startIso &&
+    block.dataset.eventEnd === endIso
+  );
+  return currentBlock?.querySelector?.("[data-calendar-event-pin]") ||
+    selectedCalendarEventAnchor?.querySelector?.("[data-calendar-event-pin]") ||
+    null;
+}
+
+function handlePinAction() {
+  const { activeEventMeta } = getActiveCalendarEventModalState();
+  const pinButton = resolveCurrentCalendarEventPinButton(activeEventMeta);
+  if (!pinButton || typeof pinButton.click !== "function") {return;}
+  const nextPinned = !activeEventMeta?.pinned;
+  pinButton.click();
+  if (!activeEventMeta) {return;}
+  activeEventMeta.pinned = nextPinned;
+  setCalendarEventPinButtonState(
+    getCalendarEventActionButtons(domRefs.calendarEventModal),
+    nextPinned,
+    setActionButtonTooltip
+  );
 }
 
 async function handleExternalEditAction() {

@@ -520,7 +520,7 @@ export function buildSubsectionActionButtons({
   addChildSubBtn.className = "title-icon-btn";
   addChildSubBtn.setAttribute("data-skedpal-tooltip", "Add subsection");
   addChildSubBtn.setAttribute("aria-label", "Add subsection");
-  addChildSubBtn.innerHTML = icons.subtaskIconSvg;
+  addChildSubBtn.innerHTML = icons.addSubsectionIconSvg;
   addChildSubBtn.style.borderColor = themeColors.lime400;
   addChildSubBtn.style.color = themeColors.lime400;
   addChildSubBtn.setAttribute("data-test-skedpal", "subsection-add-child");
@@ -596,7 +596,7 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
   addSubsectionToggle.className = "title-icon-btn";
   addSubsectionToggle.setAttribute("data-skedpal-tooltip", "Add subsection");
   addSubsectionToggle.setAttribute("aria-label", "Add subsection");
-  addSubsectionToggle.innerHTML = icons.subtaskIconSvg;
+  addSubsectionToggle.innerHTML = icons.addSubsectionIconSvg;
   addSubsectionToggle.style.borderColor = themeColors.lime400;
   addSubsectionToggle.style.color = themeColors.lime400;
   addSubsectionToggle.setAttribute("data-test-skedpal", "section-add-subsection-btn");

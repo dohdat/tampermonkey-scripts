@@ -78,7 +78,7 @@ describe("tasks render helpers", () => {
       holdIconSvg: "<svg></svg>",
       releaseHoldIconSvg: "<svg data-release='true'></svg>",
       removeIconSvg: "<svg></svg>",
-      subtaskIconSvg: "<svg></svg>",
+      addSubsectionIconSvg: "<svg data-test-skedpal='add-subsection-icon'></svg>",
       sortIconSvg: "<svg></svg>"
     };
 
@@ -187,6 +187,14 @@ describe("tasks render helpers", () => {
     );
     assert.strictEqual(noSectionSubsectionButtons.addChildSubBtn.dataset.sectionId, "");
     assert.strictEqual(noSectionSubsectionButtons.addChildSubBtn.attributes["aria-label"], "Add subsection");
+    assert.strictEqual(
+      sectionButtons.addSubsectionToggle.innerHTML,
+      icons.addSubsectionIconSvg
+    );
+    assert.strictEqual(
+      subsectionButtons.addChildSubBtn.innerHTML,
+      icons.addSubsectionIconSvg
+    );
     assert.strictEqual(dragHandle.dataset.subsectionDragHandle, "sub-cleaning");
     assert.strictEqual(dragHandle.attributes["data-test-skedpal"], "drag-handle");
     assert.strictEqual(dragHandle.attributes["data-skedpal-tooltip"], "Drag subsection");

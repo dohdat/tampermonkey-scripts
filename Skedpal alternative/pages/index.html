@@ -4194,6 +4194,13 @@
           <button
             type="button"
             class="calendar-event-modal__icon-btn"
+            data-calendar-event-action="pin"
+            data-test-skedpal="calendar-event-modal-pin"
+            aria-label="Pin task"
+          ></button>
+          <button
+            type="button"
+            class="calendar-event-modal__icon-btn"
             data-calendar-event-action="history"
             data-test-skedpal="calendar-event-modal-history"
             aria-label="Open completion history"
@@ -5487,7 +5494,7 @@
                 id="task-repeat-weekly-any-count"
                 data-test-skedpal="task-repeat-weekly-any-count"
               />
-              time(s) a week on any selected days
+              time(s) a week on ANY selected days
             </span>
           </label>
           <label
@@ -5516,7 +5523,7 @@
                 id="task-repeat-weekly-all-count"
                 data-test-skedpal="task-repeat-weekly-all-count"
               />
-              time(s) on every selected day
+              time(s) on EVERY selected day
             </span>
           </label>
         </div>

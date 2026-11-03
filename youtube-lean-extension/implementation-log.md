@@ -19,3 +19,5 @@
 - Removed the stale logo click interception. Dedicated Chromium confirmed the active Lean Home attributes remain present after a physical native-logo click from a watch page, and the destination is `https://www.youtube.com/`, never the extension search page.
 - Removed the native Home masthead's Ask YouTube chip and voice-search button while preserving the normal YouTube search input and submit button.
 - Returned watch-page sizing to YouTube by removing Lean's fixed player-frame and masthead-height overrides.
+- Removed the Home masthead's Create and notification controls while retaining search and the profile menu.
+- Restored left padding on the native masthead start area and hide Create through its current button selector.

@@ -39,6 +39,10 @@ It deliberately does **not** block `googlevideo.com` or broad YouTube API reques
 
 To disable it, toggle the extension off from `chrome://extensions`; it makes no changes to your browser profile beyond the loaded extension.
 
+## SkedPal window shortcut
+
+`Ctrl+Shift+9` is a global command that separates normal Chrome tabs into two windows: every tab whose title contains `SkedPal` goes into one window, and all other normal tabs go into the other. It reuses those windows on later runs, avoiding Chrome's new-window offset. The updated `TypeClipboard.ahk` maps `F6` to this command and then switches between SkedPal and the last app.
+
 ## Validation
 
 ```powershell

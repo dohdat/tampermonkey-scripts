@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YouTube Lean Player",
-  "version": "0.2.8",
+  "version": "0.2.10",
   "description": "A lean YouTube Home and theater-style playback interface with captions enabled by default.",
   "icons": {
     "16": "icons/youtube-16.png",
@@ -13,6 +13,19 @@
     "*://*.youtube.com/*",
     "*://youtube.com/*"
   ],
+  "permissions": ["tabs"],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "commands": {
+    "separate-skedpal-tabs": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+9"
+      },
+      "description": "Put SkedPal tabs in their own Chrome window",
+      "global": true
+    }
+  },
   "content_scripts": [
     {
       "matches": ["*://www.youtube.com/*", "*://youtube.com/*"],

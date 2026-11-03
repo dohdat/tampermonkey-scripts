@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YouTube Lean Player",
-  "version": "0.2.4",
+  "version": "0.2.6",
   "description": "A lean YouTube Home and theater-style playback interface with captions enabled by default.",
   "icons": {
     "16": "icons/youtube-16.png",

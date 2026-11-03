@@ -11,6 +11,11 @@ html[data-youtube-lean-mode="true"]:not([data-youtube-lean-home="true"]) ytd-mas
   display: none !important;
 }
 
+html[data-youtube-lean-home="true"] ytd-masthead button[aria-label="Ask YouTube"],
+html[data-youtube-lean-home="true"] ytd-masthead #voice-search-button {
+  display: none !important;
+}
+
 html[data-youtube-lean-watch="true"] ytd-masthead #guide-button,
 html[data-youtube-lean-watch="true"] ytd-masthead #center,
 html[data-youtube-lean-watch="true"] ytd-masthead #end,
@@ -116,29 +121,4 @@ ytd-watch-flexy #below,
 ytd-watch-flexy ytd-comments,
 ytd-watch-flexy ytd-live-chat-frame {
   display: none !important;
-}
-
-html[data-youtube-lean-watch="true"] {
-  --youtube-lean-masthead-height: 5.6rem;
-  overflow-y: scroll !important;
-  scrollbar-gutter: stable;
-}
-
-html[data-youtube-lean-watch="true"] #movie_player {
-  height: min(calc(100dvh - var(--youtube-lean-masthead-height)), 56.25vw) !important;
-  left: 50% !important;
-  position: fixed !important;
-  top: var(--youtube-lean-masthead-height) !important;
-  transform: translateX(-50%) !important;
-  width: min(100vw, calc((100dvh - var(--youtube-lean-masthead-height)) * 1.7777778)) !important;
-  z-index: 2000 !important;
-}
-
-html[data-youtube-lean-watch="true"] #movie_player.ytp-fullscreen,
-html[data-youtube-lean-watch="true"] #movie_player:fullscreen {
-  height: 100dvh !important;
-  left: 0 !important;
-  top: 0 !important;
-  transform: none !important;
-  width: 100vw !important;
 }

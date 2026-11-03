@@ -10,7 +10,6 @@
   let leanHeaderInput = null;
   let leanHeaderSuggestions = null;
   let removeLeanHeader = null;
-  let mastheadResizeObserver = null;
 
   function getLocalSearchPageUrl() {
     const runtime = globalThis.chrome && globalThis.chrome.runtime;
@@ -38,10 +37,6 @@
     document.documentElement.setAttribute(globalThis.YouTubeLeanConstants.homeAttribute, String(globalThis.YouTubeLeanCore.isHomePath(pathname)));
     document.documentElement.setAttribute(globalThis.YouTubeLeanConstants.leanAttribute, "true");
     document.documentElement.setAttribute("data-youtube-lean-watch", String(isWatchPage));
-    if (!isWatchPage) {
-      stopMastheadHeightObserver();
-    }
-
     if (globalThis.YouTubeLeanCore.isShortsPath(pathname)) {
       window.location.replace("https://www.youtube.com/");
       return;
@@ -52,37 +47,11 @@
   }
 
   function onNavigationFinished() {
-    stopMastheadHeightObserver();
     if (removeLeanHeader) {
       removeLeanHeader();
       removeLeanHeader = null;
     }
     updateRouteState();
-  }
-
-  function stopMastheadHeightObserver() {
-    if (mastheadResizeObserver) {
-      mastheadResizeObserver.disconnect();
-      mastheadResizeObserver = null;
-    }
-    document.documentElement.style.removeProperty(globalThis.YouTubeLeanConstants.mastheadHeightVariable);
-  }
-
-  function onMastheadResize(entries) {
-    const masthead = entries[0] && entries[0].target;
-    const height = masthead ? masthead.getBoundingClientRect().height : 0;
-    if (height > 0) {
-      document.documentElement.style.setProperty(globalThis.YouTubeLeanConstants.mastheadHeightVariable, `${height}px`);
-    }
-  }
-
-  function observeMastheadHeight(masthead) {
-    if (!globalThis.YouTubeLeanCore.isWatchPath(window.location.pathname) || mastheadResizeObserver) {
-      return;
-    }
-    mastheadResizeObserver = new ResizeObserver(onMastheadResize);
-    mastheadResizeObserver.observe(masthead);
-    onMastheadResize([{ target: masthead }]);
   }
 
   function onTilePointerOver(event) {
@@ -250,7 +219,6 @@
     if (!masthead) {
       return;
     }
-    observeMastheadHeight(masthead);
     if (globalThis.YouTubeLeanCore.isWatchPath(window.location.pathname)) {
       return;
     }
@@ -338,7 +306,6 @@
   }
 
   function scheduleShortsCleanups() {
-    stopMastheadHeightObserver();
     clearShortsCleanupTimers();
     clearHeaderSetupTimers();
     if (removeLeanHeader) {
@@ -356,7 +323,6 @@
       removeListeners();
       removeListeners = null;
     }
-    stopMastheadHeightObserver();
     clearShortsCleanupTimers();
   }
 

@@ -3,10 +3,8 @@ const fs = require("node:fs");
 
 const source = fs.readFileSync("src/content.js", "utf8");
 
-assert.match(source, /function observeMastheadHeight\(masthead\)/);
-assert.match(source, /if \(globalThis\.YouTubeLeanCore\.isWatchPath\(window\.location\.pathname\)\) \{\s+return;/);
-assert.match(source, /new ResizeObserver\(onMastheadResize\)/);
-assert.match(source, /function stopMastheadHeightObserver\(\)/);
-assert.match(source, /removeProperty\(globalThis\.YouTubeLeanConstants\.mastheadHeightVariable\)/);
+assert.doesNotMatch(source, /mastheadResizeObserver/);
+assert.doesNotMatch(source, /observeMastheadHeight/);
+assert.doesNotMatch(source, /mastheadHeightVariable/);
 
-console.log("masthead-height observer tests passed");
+console.log("native player sizing tests passed");
